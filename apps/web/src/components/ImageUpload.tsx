@@ -37,6 +37,13 @@ export interface ImageUploadCheck {
   fallbackImage?: string;
 }
 
+/** Lädt das Bild, bevor es erscheint: Erst dann hat es seine Höhe, sonst schöbe es Knopf und Meldung darunter aus dem Fenster */
+async function vorladen(adresse: string): Promise<void> {
+  const bild = new Image();
+  bild.src = adresse;
+  await bild.decode().catch(() => undefined);
+}
+
 /** Bild hochladen oder entfernen; wird sofort gespeichert. Der Loader bleibt außen, damit das Feld auch im Belegeditor passt */
 export function ImageUpload({
   sha256,
@@ -74,13 +81,20 @@ export function ImageUpload({
   const hochladen = useRef<HTMLButtonElement>(null);
   useFokusNachSperre(busy);
 
+  const adresse = (sha256: string) => `${url}${url.includes("?") ? "&" : "?"}v=${sha256.slice(0, 12)}`;
+
   // Erst melden, dann zeigen: So ist der Loader frisch, sobald das Bild dasteht
+  async function zeigen() {
+    const neu = (await load())?.sha256 ?? null;
+    if (neu) await vorladen(adresse(neu));
+    await onChanged?.(neu);
+    setCurrent(neu);
+  }
+
   const change = (work: () => Promise<unknown>, text?: string) =>
     run(async () => {
       await work();
-      const info = await load();
-      await onChanged?.(info?.sha256 ?? null);
-      setCurrent(info?.sha256 ?? null);
+      await zeigen();
     }, text);
 
   async function entfernen() {
@@ -101,16 +115,14 @@ export function ImageUpload({
         return;
       }
       await upload({ data: { base64 } });
-      const info = await load();
-      await onChanged?.(info?.sha256 ?? null);
-      setCurrent(info?.sha256 ?? null);
+      await zeigen();
       setNotice({ tone: "ok", text: texts.saved });
     });
   }
 
   return (
     <div ref={karte} className="logo-upload">
-      {current ? <img src={`${url}${url.includes("?") ? "&" : "?"}v=${current.slice(0, 12)}`} alt={texts.alt} /> : <p className="small">{texts.empty}</p>}
+      {current ? <img src={adresse(current)} alt={texts.alt} /> : <p className="small">{texts.empty}</p>}
       <div className="actions">
         <UploadButton
           accept={accept}

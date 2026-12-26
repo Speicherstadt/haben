@@ -7,7 +7,7 @@ import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
 import { SESSION } from "./daten.ts";
 import { LAYOUT_PAKETE_PORT } from "./durchlaeufe.ts";
-import { aufrufScheitert, neueDatenSpaeter } from "./gestaltung.ts";
+import { aktionenEinzeln, aufrufScheitert, neueDatenSpaeter } from "./gestaltung.ts";
 import { bilder, fokusAuf, gehe, warteAufHydrierung, weiterIn } from "./warten.ts";
 
 /*
@@ -536,6 +536,26 @@ test("Muster und Auswahl je Belegart: Nach jeder Aktion bleibt der Fokus (#4246)
   await page.context().close();
 });
 
+test("Muster: „Gespeichert, außer für …“ kommt ins Bild, auch wenn man schon woanders ist (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await datei(page, "Hausstil", await startvorlage(page));
+  await expect(eigene(page).getByText("Hausstil", { exact: true })).toBeVisible();
+  await kachel(page, "Hausstil").getByRole("button", { name: "Verwenden" }).press("Enter");
+  const naechste = await aktionenEinzeln(page);
+  await karte(page).getByRole("button", { name: "Übernehmen" }).press("Enter");
+  const zuordnen = await naechste();
+  const hex = page.getByRole("form", { name: "Akzentfarbe" }).getByLabel("Hex-Wert");
+  await weiterIn(page, hex);
+  await zuordnen.continue();
+  await (await naechste()).continue();
+  await expect(karte(page).getByRole("status").filter({ hasText: "Gespeichert, außer für Mahnung" })).toBeInViewport({ ratio: 1 });
+  await expect(hex).toBeFocused();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await loeschen(page, "Hausstil");
+  await page.context().close();
+});
+
 test("Eigene Schriften: Jeder Knopf nennt seine Schrift, der Fokus bleibt, die Meldung auch nach der letzten (#4246)", async ({ browser }) => {
   const page = await einstellungen(browser);
   const schriften = karte(page).getByRole("region", { name: "Eigene Schriften" });
@@ -582,16 +602,22 @@ test("Eigene Schriften: Jeder Knopf nennt seine Schrift, der Fokus bleibt, die M
   await nachfrage.getByRole("button", { name: "Schrift löschen" }).press("Enter");
   await expect(schriften.getByRole("alert")).toBeVisible();
   await fokusAuf(page, italic);
-  // Solange eine gelöscht wird, lassen sich die anderen nicht drücken
+  // Eine Aktion zur Zeit: Solange eine gelöscht wird, lassen sich weder andere löschen noch neue hochladen, und umgekehrt
   await italic.press("Enter");
   await expect(nachfrage).toContainText("Kein eigenes Layout braucht nur diese Datei.");
   const weiter = await serverAnhalten(page);
   await nachfrage.getByRole("button", { name: "Schrift löschen" }).press("Enter");
-  for (const name of ["Testschrift A Regular löschen", "Alle 3 Schriften löschen"])
+  for (const name of ["Testschrift A Regular löschen", "Alle 3 Schriften löschen", "Schriften hochladen"])
     await expect(schriften.getByRole("button", { name, exact: true })).toBeDisabled();
   weiter();
   await fokusAuf(page, geloescht("Schrift „Testschrift A Italic“ gelöscht."));
-  await loeschen("Alle 2 Schriften löschen", "Alle Schriften löschen");
+  const hochladenWeiter = await serverAnhalten(page);
+  await laden(schrift("Italic"));
+  for (const name of ["Testschrift A Regular löschen", "Alle 2 Schriften löschen"])
+    await expect(schriften.getByRole("button", { name, exact: true })).toBeDisabled();
+  hochladenWeiter();
+  await fokusAuf(page, knopf);
+  await loeschen("Alle 3 Schriften löschen", "Alle Schriften löschen");
   await expect(schriften.getByText("Noch keine eigenen Schriften.")).toBeVisible();
   await fokusAuf(page, geloescht("Alle eigenen Schriften gelöscht."));
   // „Hochgeladen: …“ gilt nicht mehr, und nach dem Hochladen gilt „gelöscht“ nicht mehr

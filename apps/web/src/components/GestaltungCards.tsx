@@ -33,7 +33,8 @@ function useDesignSpeichern(draft: ReturnType<typeof useDesignDraft>) {
       const sent = draft.changes;
       await save({ data: { ...sent, profil } });
       draft.commit(sent);
-      await router.invalidate();
+      // sync: Beim ersten Speichern erscheint oben die Liste der Markenprofile und schöbe eine frühere Meldung aus dem Bild
+      await router.invalidate({ sync: true });
     });
     if (ok) setNotice(meldungMitFokus("Gespeichert. Gilt für alles, was ab jetzt erzeugt wird.", knopf.current));
   };
@@ -59,7 +60,7 @@ export function LetterheadOptionsCard({ design, logo, hints }: { design: Letterh
         logoUpload={
           <LogoUpload
             sha256={logo}
-            onChanged={() => router.invalidate()}
+            onChanged={() => router.invalidate({ sync: true })}
             disabled={layoutHint(hints, "logo")?.aus}
             describedBy={layoutHintId("logo", layoutHint(hints, "logo"))}
           />
@@ -144,7 +145,7 @@ export function LetterheadBackgroundCard({
         describedBy={layoutHintId("background", backgroundHint)}
         onChanged={async (sha256) => {
           if (sha256 === null) draft.set(OHNE_BRIEFPAPIER);
-          await router.invalidate();
+          await router.invalidate({ sync: true });
         }}
       />
       <LayoutHintText option="background" hint={backgroundHint} />

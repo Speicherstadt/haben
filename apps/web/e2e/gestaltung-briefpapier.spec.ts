@@ -13,7 +13,10 @@ import {
   fuss,
   briefbogenPng,
   gestaltungEinrichten,
+  amUnterenRandDruecken,
   aufrufScheitert,
+  meldungMitNeuenDaten,
+  neueDatenSpaeter,
 } from "./gestaltung.ts";
 
 /**
@@ -50,7 +53,7 @@ test("Briefpapier: hochladen, Seiten wählen, entfernen", async ({ browser }) =>
   await expect(karte.getByText("Noch kein Briefpapier.")).toBeVisible();
   // Der Fokus bleibt auf dem Knopf, bei Fehler und Erfolg; der heißt danach „Anderes Briefpapier wählen“ (#4225)
   const waehlen = async (knopf: string, datei: string | { name: string; mimeType: string; buffer: Buffer }) => {
-    const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), karte.getByRole("button", { name: knopf }).press("Enter")]);
+    const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), amUnterenRandDruecken(karte.getByRole("button", { name: knopf }))]);
     await auswahl.setFiles(datei);
   };
   await waehlen("Briefpapier hochladen", { name: "zu-gross.png", mimeType: "image/png", buffer: Buffer.alloc(2 * 1024 * 1024 + 1) });
@@ -81,7 +84,7 @@ test("Briefpapier: hochladen, Seiten wählen, entfernen", async ({ browser }) =>
   await karte.getByRole("button", { name: "Speichern" }).click();
   await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
   const entfernen = async () => {
-    await karte.getByRole("button", { name: "Entfernen" }).press("Enter");
+    await amUnterenRandDruecken(karte.getByRole("button", { name: "Entfernen" }));
     await page.getByRole("dialog", { name: "Briefpapier entfernen?" }).getByRole("button", { name: "Entfernen" }).press("Enter");
   };
   // Wer inzwischen in einer anderen Karte ist, behält den Fokus dort (#4225)
@@ -95,13 +98,15 @@ test("Briefpapier: hochladen, Seiten wählen, entfernen", async ({ browser }) =>
   await expect(karte.getByText("Noch kein Briefpapier.")).toBeVisible();
   await bilder(page);
   await expect(logo).toBeFocused();
-  await waehlen("Briefpapier hochladen", "public/icon-192.png");
+  // Auch wenn die neuen Daten später kommen, bleiben Fokus und Meldung im Bild (#4246)
+  const meldung = (text: string) => karte.getByRole("status").filter({ hasText: text });
+  await neueDatenSpaeter(page);
+  await meldungMitNeuenDaten(page, meldung("Briefpapier gespeichert."), () => waehlen("Briefpapier hochladen", "public/icon-192.png"));
   await expect(karte.getByRole("img", { name: "Aktuelles Briefpapier" })).toBeVisible();
-  await entfernen();
+  await meldungMitNeuenDaten(page, meldung("Briefpapier entfernt."), entfernen);
   await expect(karte.getByText("Noch kein Briefpapier.")).toBeVisible();
   // „Entfernen“ gibt es ohne Briefpapier nicht mehr, der Fokus geht auf die Meldung (#4225)
-  await bilder(page);
-  await expect(karte.getByRole("status").filter({ hasText: "Briefpapier entfernt." })).toBeFocused();
+  await fokusAuf(page, meldung("Briefpapier entfernt."));
   await page.context().close();
 });
 

@@ -3,7 +3,7 @@ import { serverAnhalten } from "./bank-panel.ts";
 import { day, SESSION } from "./daten.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
-import { aufrufScheitert } from "./gestaltung.ts";
+import { aktionenEinzeln, aufrufScheitert, neueDatenSpaeter } from "./gestaltung.ts";
 import { fokusAuf, gehe, mitServerAufrufen, warteAufHydrierung, weiterIn } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
@@ -231,6 +231,8 @@ test("Das Formular führt ins Feld „Name“ und zurück auf seinen Knopf, Lös
   server.anhalten();
   await feld.press("Enter");
   await server.wartet();
+  // Was man jetzt noch tippte, wäre nach dem Speichern weg
+  await expect(feld).toBeDisabled();
   const hex = page.getByRole("form", { name: "Akzentfarbe" }).getByLabel("Hex-Wert");
   await weiterIn(page, hex);
   await server.freigeben();
@@ -290,6 +292,29 @@ test("Ein Markenprofil löschen, während man es bearbeitet oder schon woanders 
   await server.freigeben();
   await expect(geloescht).toBeVisible();
   await fokusAuf(page, hex);
+});
+
+test("Wer gleich nach „Markenprofil anlegen“ den Bereich wechselt, bleibt dort (#4246)", async ({ page }) => {
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  await neueDatenSpaeter(page);
+  const naechste = await aktionenEinzeln(page);
+  await karte(page).getByRole("button", { name: "Markenprofil hinzufügen" }).press("Enter");
+  await karte(page).getByRole("form").getByLabel("Name", { exact: true }).fill(NAME);
+  await karte(page).getByRole("button", { name: "Markenprofil anlegen" }).press("Enter");
+  const anlegen = await naechste();
+  await anlegen.continue();
+  await anlegen.request().response();
+  // Angelegt ist es, die neuen Daten sind noch unterwegs
+  await mitServerAufrufen(page, () =>
+    page
+      .getByRole("navigation", { name: "Bereiche der Einstellungen" })
+      .getByRole("link", { name: /^Rechnungen/ })
+      .click(),
+  );
+  await expect(page.getByRole("form", { name: "Nummernformat" })).toBeVisible();
+  await expect(page).toHaveURL(/bereich=rechnungen/);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await loeschen(page);
 });
 
 test("Nach dem zehnten Markenprofil fehlt „hinzufügen“, der Fokus geht auf die Meldung (#4246)", async ({ page }) => {

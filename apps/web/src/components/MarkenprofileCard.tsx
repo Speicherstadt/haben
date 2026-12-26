@@ -111,6 +111,8 @@ export function MarkenprofileCard({
       // sync und erst danach zuklappen: Der Router stellt nach dem Laden die Rollposition von davor her, die zur Seite ohne
       // Formular nicht mehr passt
       await router.invalidate({ sync: true });
+      // Das Formular ist weg: Wer inzwischen einen anderen Bereich der Einstellungen gewählt hat, bleibt dort
+      if (!namensfeld.current) return;
       schliessen();
       if (neu) {
         // Gleich die Gestaltung des neuen Profils zeigen: Logo und Briefpapier lädt man für die Marke selbst hoch
@@ -164,14 +166,16 @@ export function MarkenprofileCard({
         )
       ) : (
         <form ref={form} onSubmit={onSubmit} className="stack" aria-label={offen === "neu" ? "Neues Markenprofil" : "Markenprofil bearbeiten"} noValidate>
-          <MarkenprofilFelder
-            namensfeld={namensfeld}
-            eingabe={eingabe}
-            setEingabe={setEingabe}
-            error={error}
-            bankverbindungen={bankverbindungen}
-            kostenstellen={kostenstellen}
-          />
+          <fieldset className="fieldset-plain stack" disabled={busy}>
+            <MarkenprofilFelder
+              namensfeld={namensfeld}
+              eingabe={eingabe}
+              setEingabe={setEingabe}
+              error={error}
+              bankverbindungen={bankverbindungen}
+              kostenstellen={kostenstellen}
+            />
+          </fieldset>
           <div className="actions">
             <button type="button" className="btn" onClick={abbrechen} disabled={busy}>
               Abbrechen

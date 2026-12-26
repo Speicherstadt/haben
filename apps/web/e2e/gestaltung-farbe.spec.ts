@@ -27,7 +27,9 @@ import {
   bereichHinUndZurueck,
   gestaltungEinrichten,
   aktionenEinzeln,
+  amUnterenRandDruecken,
   aufrufScheitert,
+  meldungMitNeuenDaten,
   neueDatenSpaeter,
 } from "./gestaltung.ts";
 
@@ -382,6 +384,25 @@ test("Logo und Blatt, Akzentfarbe: Nach jeder Aktion bleibt der Fokus auf dem El
     expect(await vomLayout.isChecked()).toBe(an);
     await fokusAuf(page, vomLayout);
   }
+  await page.context().close();
+});
+
+test("Logo und Blatt: Fokus und Meldung bleiben im Bild, auch wenn die neuen Daten später kommen (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const karte = page.getByRole("region", { name: "Logo und Blatt" });
+  const meldung = (text: string) => karte.getByRole("status").filter({ hasText: text });
+  await neueDatenSpaeter(page);
+  await karte.getByLabel("GiroCode").click();
+  await meldungMitNeuenDaten(page, meldung("Gespeichert. Gilt"), () => amUnterenRandDruecken(karte.getByRole("button", { name: "Speichern" })));
+  await fokusAuf(page, meldung("Gespeichert. Gilt"));
+
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), amUnterenRandDruecken(karte.getByRole("button", { name: "Logo hochladen" }))]);
+  await meldungMitNeuenDaten(page, meldung("Logo gespeichert."), () => auswahl.setFiles("public/icon-192.png"));
+  await fokusAuf(page, karte.getByRole("button", { name: "Anderes Logo wählen" }));
+  await amUnterenRandDruecken(karte.getByRole("button", { name: "Entfernen" }));
+  const bestaetigen = page.getByRole("dialog", { name: "Logo entfernen?" }).getByRole("button", { name: "Entfernen" });
+  await meldungMitNeuenDaten(page, meldung("Logo entfernt."), () => bestaetigen.press("Enter"));
+  await fokusAuf(page, meldung("Logo entfernt."));
   await page.context().close();
 });
 

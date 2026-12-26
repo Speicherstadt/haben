@@ -36,7 +36,9 @@ function readBase64(file: File): Promise<string> {
 export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
   const loeschen = useAction();
   const hochladen = useAction();
-  useFokusNachSperre(loeschen.busy || hochladen.busy);
+  // Eine Aktion zur Zeit: Liefen beide, wüsste danach niemand mehr, wohin der Fokus gehört
+  const gesperrt = loeschen.busy || hochladen.busy;
+  useFokusNachSperre(gesperrt);
   // Jede Aktion nimmt die Meldung der anderen weg: „Hochgeladen: …“ gilt nach dem Löschen nicht mehr und umgekehrt
   return (
     <section aria-labelledby="eigene-schriften-heading">
@@ -45,8 +47,8 @@ export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
         Für eigene Layouts: je Schnitt eine OTF- oder TTF-Datei. Im Layout nennst du die Familie, etwa <code>#set text(font: "Hausschrift")</code>. Haben bettet
         die Schrift in jedes PDF ein, das sie verwendet.
       </p>
-      <FontList fonts={fonts} action={loeschen} onStart={() => hochladen.setNotice(null)} />
-      <FontUpload action={hochladen} onStart={() => loeschen.setNotice(null)} />
+      <FontList fonts={fonts} action={loeschen} gesperrt={gesperrt} onStart={() => hochladen.setNotice(null)} />
+      <FontUpload action={hochladen} gesperrt={gesperrt} onStart={() => loeschen.setNotice(null)} />
     </section>
   );
 }
@@ -54,17 +56,17 @@ export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
 /** Was gelöscht werden soll: eine Datei oder alle; layouts sind die, die danach eine Familie nicht mehr fänden (null: wird geprüft) */
 type Loeschen = { font: FontRow | "alle"; layouts: string[] | null };
 
-type AktionProps = { action: ReturnType<typeof useAction>; onStart: () => void };
+type AktionProps = { action: ReturnType<typeof useAction>; gesperrt: boolean; onStart: () => void };
 
 const schriftName = (font: FontRow) => `${font.family} ${font.style}`;
 
 /** Die hochgeladenen Schriften; die Meldung bleibt auch stehen, wenn die letzte gelöscht ist */
-function FontList({ fonts, action, onStart }: AktionProps & { fonts: FontRow[] }) {
+function FontList({ fonts, action, gesperrt, onStart }: AktionProps & { fonts: FontRow[] }) {
   const router = useRouter();
   const remove = useServerFn(deleteFont);
   const removeAll = useServerFn(deleteAllFonts);
   const usage = useServerFn(getFontUsage);
-  const { busy, notice, setNotice, run } = action;
+  const { notice, setNotice, run } = action;
   const [deleting, setDeleting] = useState<Loeschen | null>(null);
   const liste = useRef<HTMLDivElement>(null);
 
@@ -115,7 +117,7 @@ function FontList({ fonts, action, onStart }: AktionProps & { fonts: FontRow[] }
                 <button
                   type="button"
                   className="btn btn-sm btn-danger"
-                  disabled={busy}
+                  disabled={gesperrt}
                   aria-label={`${schriftName(font)} löschen`}
                   onClick={() => askDelete(font)}
                 >
@@ -128,7 +130,7 @@ function FontList({ fonts, action, onStart }: AktionProps & { fonts: FontRow[] }
       )}
       {fonts.length > 1 && (
         <div className="actions">
-          <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => askDelete("alle")}>
+          <button type="button" className="btn btn-sm btn-danger" disabled={gesperrt} onClick={() => askDelete("alle")}>
             Alle {fonts.length} Schriften löschen
           </button>
         </div>
@@ -156,10 +158,10 @@ function FontList({ fonts, action, onStart }: AktionProps & { fonts: FontRow[] }
   );
 }
 
-function FontUpload({ action, onStart }: AktionProps) {
+function FontUpload({ action, gesperrt, onStart }: AktionProps) {
   const router = useRouter();
   const upload = useServerFn(uploadFont);
-  const { busy, notice, setNotice, run } = action;
+  const { notice, setNotice, run } = action;
   const [files, setFiles] = useState<File[]>([]);
   const [license, setLicense] = useState(false);
   // Neuer key leert die Dateiauswahl samt Anzeige nach dem Speichern
@@ -226,7 +228,7 @@ function FontUpload({ action, onStart }: AktionProps) {
         </div>
         <LicenseCheckbox checked={license} onChange={setLicense} message={error("license")} />
         <div className="actions">
-          <button type="submit" className="btn" disabled={busy}>
+          <button type="submit" className="btn" disabled={gesperrt}>
             Schriften hochladen
           </button>
         </div>

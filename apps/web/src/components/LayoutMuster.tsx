@@ -135,7 +135,9 @@ export function LayoutMusterWahl({
     });
     if (!ok) return;
     const text = ohne.length === 0 ? GESPEICHERT : `Gespeichert, außer für ${ohne.join(", ")}: Dort passt das Layout nicht, es bleibt beim bisherigen.`;
-    setNotice(meldungMitFokus(text, weg));
+    const meldung = meldungMitFokus(text, weg);
+    // Was nicht gespeichert ist, kommt auch dann ins Bild, wenn man schon woanders ist
+    setNotice(ohne.length === 0 ? meldung : { ...meldung, ruhig: undefined });
   };
 
   return (

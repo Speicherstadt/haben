@@ -1,7 +1,7 @@
 import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { type Browser, expect, type Locator, type Page, type Route, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Request, type Route, test } from "@playwright/test";
 import { optionList } from "./pick-option.ts";
 import { einrichten } from "./einrichtung.ts";
 import { bilder, gehe } from "./warten.ts";
@@ -192,6 +192,35 @@ export async function neueDatenSpaeter(page: Page): Promise<void> {
     if (route.request().method() === "GET") await new Promise((weiter) => setTimeout(weiter, 500));
     await route.fallback();
   });
+}
+
+/**
+ * Führt die Aktion aus und wartet auf ihre Meldung: Sie kommt erst mit den neuen Daten der Seite. Käme sie früher, schöbe
+ * sie aus dem Bild, was mit den Daten darüber erscheint, etwa beim ersten Speichern die Liste der Markenprofile. Davor
+ * `neueDatenSpaeter`, sonst sind die Daten oft zufällig schon da
+ */
+export async function meldungMitNeuenDaten(page: Page, meldung: Locator, aktion: () => Promise<unknown>): Promise<void> {
+  const offen = new Set<Request>();
+  const rein = (anfrage: Request) => {
+    if (anfrage.method() === "GET" && new URL(anfrage.url()).pathname.startsWith("/_serverFn/")) offen.add(anfrage);
+  };
+  const raus = (anfrage: Request) => offen.delete(anfrage);
+  page.on("request", rein);
+  page.on("requestfinished", raus);
+  page.on("requestfailed", raus);
+  await aktion();
+  await expect(meldung).toBeVisible();
+  expect(offen.size, "Abfragen, die beim Erscheinen der Meldung noch laufen").toBe(0);
+  await expect(meldung).toBeInViewport({ ratio: 1 });
+  page.off("request", rein);
+  page.off("requestfinished", raus);
+  page.off("requestfailed", raus);
+}
+
+/** Drückt den Knopf am unteren Rand des Fensters: Was darunter erscheint, ist nur zu sehen, wenn die Seite dorthin rollt */
+export async function amUnterenRandDruecken(knopf: Locator): Promise<void> {
+  await knopf.evaluate((element) => element.scrollIntoView({ block: "end" }));
+  await knopf.press("Enter");
 }
 
 export const einstellungenNav = (p: Page) => p.getByRole("navigation", { name: "Bereiche der Einstellungen" });

@@ -2,7 +2,7 @@ import type { Notice } from "./use-action.ts";
 import { zuletztFokussiert } from "./zuletzt-fokussiert.ts";
 
 /** Was zuletzt den Fokus hatte und jetzt gesperrt ist: Dort läuft eine Aktion, die ihn danach selbst zurückgibt */
-function gesperrtVonAktion(): Element | null {
+export function gesperrtVonAktion(): Element | null {
   const zuletzt = zuletztFokussiert();
   return zuletzt?.isConnected && zuletzt.matches(":disabled") ? zuletzt : null;
 }
