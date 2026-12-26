@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { currentDay, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { pickOption } from "./pick-option.ts";
 import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /*
@@ -39,10 +40,13 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   await expect(page).toHaveURL(/regler=1000/);
   await expect(miete).toContainText("6.000,00 €");
 
+  await mitServerAufrufen(page, () => pickOption(page.getByLabel("Verteilung auf die Monate"), "Gleichmäßig"));
+  await expect(page).toHaveURL(/verteilung=gleichmaessig/);
+
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
   await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeFocused();
   try {
-    await expect(page.getByText(/^Angelegt aus Buchungen vom .*, Veränderung 10 %, verteilt wie bisher gebucht\.$/)).toBeVisible();
+    await expect(page.getByText(/^Angelegt aus Buchungen vom .*, Veränderung 10 %, gleichmäßig verteilt\.$/)).toBeVisible();
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
     await expect(page.getByRole("button", { name: "Plan anlegen" })).toHaveCount(0);
     await expect(plan(page, "Plan").getByRole("rowheader", { name: /Raumkosten/ })).toContainText("Dauerbelege");

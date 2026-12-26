@@ -203,6 +203,17 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     expect(meldung()).toMatch(/^Noch nicht angelegt/);
   });
 
+  it("sagt nur dann, dass die Veränderung nicht wirkt, wenn wirklich nichts mit ihr gerechnet ist", () => {
+    const ohneWirkung = () => zeige().some((e) => String(e.props.children).startsWith("Nichts in diesem Vorschlag ist geschätzt"));
+    const seite = vorschlagSeite();
+    // Beendeter Dauerbeleg: Er trägt den Betrag des Vorjahres mit der Veränderung, sobald man ihn übernimmt
+    const beendet = zeile({ herkunft: "dauerbeleg", herkunftId: "c3", ausgenommen: "Dauerbeleg beendet" });
+    t.seite = { ...seite, vorschlag: { ...seite.vorschlag!, zeilen: [zeile({ herkunft: "dauerbeleg", herkunftId: "d4", basis: null }), beendet] } };
+    expect(ohneWirkung()).toBe(true);
+    uebernehmen(beendet);
+    expect(ohneWirkung()).toBe(false);
+  });
+
   it("zeigt im Rumpfjahr nur die Monate ab der Gründung", () => {
     t.gruendung = "2027-10-15";
     zeige();
