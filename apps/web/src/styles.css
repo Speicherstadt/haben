@@ -1040,6 +1040,9 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253): bündig mit den Karten, ohne Einzug des Formulars */
 .main > .form-section-zu > details > summary, .main > .form-section-zu .form-section-inhalt,
 .stack > .form-section-zu > details > summary, .stack > .form-section-zu .form-section-inhalt { padding-left: 0; padding-right: 0; }
+/* Bricht die Auskunft um, steht sie bündig unter dem Titel, nicht unter dem Pfeil (12px Pfeil plus 12px Abstand) */
+.main > .form-section-zu > details > summary { padding-left: 24px; }
+.main > .form-section-zu > details > summary::before { margin-left: -24px; }
 .stack > .form-section-zu { border-top: 0; }
 /* In der schmalen Spalte steht die Auskunft unter der Überschrift, bündig mit ihr (12px Pfeil plus 12px Abstand) */
 .stack > .form-section-zu > details > summary > .form-section-kurz { flex-basis: 100%; padding-left: 24px; }
@@ -2556,6 +2559,7 @@ p.filter-zip { margin: 0; font-size: 13px; color: var(--muted); }
   .filter-leiste > .zeitraum-picker { flex-basis: 100%; width: auto; }
   /* Kostenstellen (#3669): je eine Zeile, sonst ist der gewählte Name abgeschnitten */
   .filter-leiste > .field.filter-kost, .filter-leiste > .field.filter-lastschrift { flex-basis: 100%; }
+  .filter-leiste > .field.filter-halb { flex-basis: 40%; }
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
   .filter-ende { flex-basis: 100%; }
   .filter-ende > .filter-zaehler:not(:only-child) { flex-basis: auto; margin: 0 auto 0 0; text-align: left; }
