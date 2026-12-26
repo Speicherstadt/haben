@@ -2,10 +2,9 @@ import { belegartWorte, formatEuro, positionNumbers } from "@haben/core";
 import { useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
+import { MailVerlauf } from "../../../components/MailVerlauf.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
-import { formatDateTime } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
@@ -14,7 +13,6 @@ import type { CorrectionSelection } from "../../../server/modules/rechnungen/ind
 import { cancelFinalInvoice, correctFinalInvoice } from "../../../server/functions/invoices.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { KorrekturAktionen } from "../../../components/KorrekturAktionen.tsx";
-import { OutcomeStatus } from "../../../components/Status.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { Ausbuchungen, Payments, useAusbuchen } from "./-rechnung-zahlungen.tsx";
 import { beimKunden, type Detail, naechsterSchritt, titleOf, versendet } from "./-rechnung-daten.ts";
@@ -134,27 +132,7 @@ function MailKarte({
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
-      {data.mails.length > 0 ? (
-        data.mails.map((m) => (
-          <div key={m.id} className="history-row">
-            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-              {m.kind === "mahnung" ? "Mahnung" : titleOf(invoice)} an {m.recipient}
-              <span className="small muted" style={{ display: "block" }}>
-                {formatDateTime(m.createdAt)}
-                {!m.ok && ` · ${m.error}`}
-                {m.ok && m.sentFolder && ` · abgelegt in „${m.sentFolder}“`}
-                {m.ok && m.sentFolderError && ` · ${m.sentFolderError}`}
-              </span>
-              <AttachmentNames names={m.attachments} />
-            </div>
-            <OutcomeStatus ok={m.ok}>{m.ok ? "Gesendet" : "Fehlgeschlagen"}</OutcomeStatus>
-          </div>
-        ))
-      ) : (
-        <p className="small muted" style={{ margin: 0 }}>
-          Noch nicht per E-Mail versendet.
-        </p>
-      )}
+      <MailVerlauf mails={data.mails} titel={(m) => (m.kind === "mahnung" ? "Mahnung" : titleOf(invoice))} />
       {notice && (
         <div className="banner banner-ok" role="status">
           {notice}

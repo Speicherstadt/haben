@@ -372,6 +372,22 @@ test("Stammdaten eines Mitarbeiters ohne axe-Verstöße", async ({ page }) => {
   expect(await axe(page), path!).toEqual([]);
 });
 
+// Kontakt aus dem Grundbestand und seine offenen Rechnungen (#4060); ansehen und herunterladen prüft kontakt-offene-rechnungen.spec.ts
+for (const theme of THEMES) {
+  test(`Kontakt und seine offenen Rechnungen ohne axe-Verstöße (${theme})`, async ({ page }) => {
+    await withTheme(page, theme);
+    await open(page, "/kontakte");
+    // Seine Rechnung ist im Grundbestand noch offen
+    const link = page.getByRole("link", { name: "Rheinpixel GmbH" }).first();
+    const id = (await link.getAttribute("href"))!.split("/").at(-1);
+    await open(page, `/kontakte/${id}`);
+    expect(await axe(page), "Kontakt").toEqual([]);
+    await open(page, `/kontakte/${id}/offene-rechnungen`);
+    await expect(page.getByRole("region", { name: "Per E-Mail" })).toBeVisible();
+    expect(await axe(page), "Offene Rechnungen").toEqual([]);
+  });
+}
+
 // Dauerbeleg aus dem Grundbestand mit angelegtem Beleg
 test("Dauerbeleg ohne axe-Verstöße", async ({ page }) => {
   await withTheme(page, "wald");

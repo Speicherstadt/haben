@@ -156,6 +156,32 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   }
 });
 
+test("Offene Rechnungen am Kunden: Entwurf aus der Vorlage, Rechnungen einzeln mitsenden, Versand im Protokoll (#4060)", async () => {
+  await go((await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/))!);
+  const kunde = (await page.getByRole("region", { name: "Angaben" }).locator("dd").first().textContent())!;
+  await go("/kontakte");
+  await page.getByRole("link", { name: kunde }).first().click();
+  await page.getByRole("link", { name: "Offene Rechnungen senden" }).click();
+  const formular = page.getByRole("form", { name: "Offene Rechnungen per E-Mail senden" });
+  await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Übersicht offener Rechnungen von Mustermann IT/);
+  await expect(formular.getByLabel("Text", { exact: true })).toHaveValue(/Offen sind insgesamt [\d.]+,\d{2}\u00a0€\./);
+  // Die Rechnungen hat der Kunde schon: ab Werk geht nur die Übersicht mit
+  const rechnungen = formular.getByRole("group", { name: "Rechnungen mitsenden" });
+  await expect(rechnungen.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await rechnungen.getByRole("checkbox").first().check();
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await formular.getByLabel("An", { exact: true }).fill("buchhaltung@nordwerk.example");
+  await formular.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  await page.reload();
+  await warteAufHydrierung(page);
+  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Übersicht an buchhaltung@nordwerk.example");
+  await expect(anhaengeImProtokoll()).toHaveText([
+    new RegExp(`^Offene-Rechnungen-[\\d-]+-${BETRIEB}\\.pdf$`),
+    new RegExp(`^Rechnung-\\d{4}-\\d{3}-${BETRIEB}\\.pdf$`),
+  ]);
+});
+
 test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil, das Versandformular nennt den Absender (#245)", async () => {
   await go("/einstellungen?bereich=email");
   const absender = page.getByRole("region", { name: "Absender je Markenprofil" });

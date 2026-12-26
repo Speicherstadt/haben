@@ -1233,7 +1233,7 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
 /** Gesendete E-Mails; Fristen-Erinnerungen merken sich, welche Frist zu welcher Stufe schon erinnert wurde */
 export const mailLog = pgTable("mail_log", {
   id: uuid("id").primaryKey().defaultRandom(),
-  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert"] }).notNull(),
+  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert", "uebersicht"] }).notNull(),
   /** Versandweg dieses Versuchs; ältere Zeilen sind SMTP */
   transport: text("transport", { enum: ["smtp", "graph"] })
     .notNull()
@@ -1247,6 +1247,8 @@ export const mailLog = pgTable("mail_log", {
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   dunningId: uuid("dunning_id").references(() => dunnings.id),
   quoteId: uuid("quote_id").references(() => quotes.id),
+  /** Nur an der Übersicht offener Rechnungen (#4060): Sie gehört zu einem Kunden, nicht zu einem Beleg */
+  contactId: uuid("contact_id").references(() => contacts.id),
   /** Dateinamen der Anhänge */
   attachments: text("attachments").array().notNull().default(sql`'{}'::text[]`),
   subject: text("subject").notNull(),

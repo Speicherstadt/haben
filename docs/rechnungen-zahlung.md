@@ -106,6 +106,18 @@ Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechn
 
 Gebucht wird beim Erzeugen nichts. Die Rechnung bleibt offen, bis der Bankabgleich die Gutschrift zuordnet. Unter **Erzeugte Dateien** lädst du jede Datei erneut herunter; Datei und Lastschriften lassen sich nicht ändern oder löschen.
 
+## Offene Rechnungen senden
+
+Fragt ein Kunde, was noch offen ist, schickst du ihm alles auf einem Blatt: Auf der Seite des [Kontakts](kontakte.md) öffnet **Offene Rechnungen senden** die Übersicht mit dem Stand von heute. Den Knopf gibt es, sobald eine Rechnung des Kunden offen ist, auch vor der Fälligkeit.
+
+- **Inhalt:** je Rechnung Nummer, Datum, Fälligkeit, Betrag, was schon beglichen ist, und der offene Rest; Überfälliges ist gekennzeichnet. Darunter steht die Summe; in Euro entspricht sie den offenen Beträgen der Rechnungsliste. Entwürfe und Ausgebuchtes fehlen, eine nicht verrechnete Korrektur oder Erstattung steht mit Minus darin.
+- **Zahlung:** Ist etwas zu überweisen, nennt das Blatt das [Zahlungskonto](#zahlungskonto), das auf den Rechnungen steht, bei übernommenen den Standard vom Tag der Übernahme. Haben sie verschiedene, steht es bei jeder Rechnung; ebenso, wenn der Kunde in einer Währung nach Abzug der Korrekturen nichts schuldet. Deren Rechnungen nennen dann keines. Bei Lastschrift, „Bereits bezahlt“ und einer Rechnung mit abweichendem Zahlungsempfänger sagt ein Hinweis, wie sie gezahlt wird.
+- **Fremdwährung:** Beträge in der Währung der Rechnung, je Währung mit eigener Summe. Nach einer Teilzahlung rechnet Haben den Rest zum Kurs der Rechnung um, weil die Bank nur den Euro-Betrag bucht. Er kann deshalb von dem abweichen, was der Kunde noch schuldet; Seite und Blatt weisen darauf hin.
+- **Aussehen:** Briefbogen aus dem [Markenprofil](beleggestaltung.md#markenprofile) und Sprache des Kontakts. Eigene Vorlagen für Rechnung und Mahnung gelten hier nicht.
+- **Herunterladen** speichert das PDF, **Jetzt senden** schickt es mit der Vorlage „Übersicht offener Rechnungen“ an die Adresse, an die auch Mahnungen gehen ([Per E-Mail versenden](rechnungen.md#per-e-mail-versenden)). Unter **Rechnungen mitsenden** wählst du, welche Rechnungen mitgehen, höchstens 50. Kommt nach dem Öffnen eine Zahlung dazu oder beginnt ein neuer Tag, sendet Haben nicht und bittet dich, die Seite neu zu laden.
+
+Die Übersicht ist eine Auskunft: keine Belegnummer, keine Umsatzsteuer, keine Buchung, und die Mahnstufe bleibt, wie sie ist. Haben speichert das Blatt nicht; wann es an wen ging, steht auf derselben Seite unter **Per E-Mail**. Ist nichts mehr offen, führt am Kontakt **Gesendete Übersichten** dorthin.
+
 ## Mahnwesen
 
 Die folgenden Einstiege zum Mahnen erscheinen, wenn **Mahnwesen** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) eingeschaltet ist. Bereits erstellte Mahnungen kannst du weiterhin als PDF öffnen.

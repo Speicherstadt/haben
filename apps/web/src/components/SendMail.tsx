@@ -14,11 +14,11 @@ import { Select } from "./Select.tsx";
 import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 
-/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052) */
+/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052), „uebersicht“ sind die offenen Rechnungen eines Kunden */
 type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
-/** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272) und Angebot (#415) */
+/** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272), Angebot (#415) und der Übersicht offener Rechnungen (#4060) */
 function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
   return "extraAttachments" in draft ? (draft.extraAttachments as { id: string; filename: string }[]) : [];
 }
@@ -51,7 +51,8 @@ function useMailFormState(kind: MailKind, id: string) {
         setTo(d.to);
         setSubject(d.subject);
         setBody(d.body);
-        setAttachmentIds(extraAttachmentsOf(d).map((a) => a.id));
+        // Die Rechnungen hat der Kunde schon; zur Übersicht gehen sie nur auf Wunsch mit
+        setAttachmentIds(kind === "uebersicht" ? [] : extraAttachmentsOf(d).map((a) => a.id));
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)));
     return () => {
@@ -100,24 +101,38 @@ function useMailFormState(kind: MailKind, id: string) {
 /** Name des Formulars für Screenreader */
 function formName(kind: MailKind, art?: Belegart): string {
   if (kind === "nachfassen") return "Zum Angebot nachfassen";
-  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`;
+  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", uebersicht: "Offene Rechnungen" }[kind]} per E-Mail senden`;
+}
+
+/** Eine Mahnung hat keine Anhänge zur Auswahl; die Übersicht nennt den angezeigten Stand, damit nur geht, was man gesehen hat */
+function versandDaten(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, attachmentIds: string[]) {
+  const { to, subject, body, copyToMe, ansprechpartnerCopy, draft } = state;
+  const mail = { to, subject, body, copyToMe, ansprechpartnerCopy };
+  if (kind === "mahnung") return { kind, id, mail };
+  if (kind === "uebersicht") return { kind, id, mail: { ...mail, attachmentIds, stand: draft && "stand" in draft ? draft.stand : "" } };
+  return { kind, id, mail: { ...mail, attachmentIds } };
 }
 
 /**
- * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
+ * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger,
+ * Betreff und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache
+ * (#2501), wählt man darunter.
  */
 export function SendMailForm({
   kind,
   art,
   id,
+  fokus = true,
   onDone,
   onCancel,
 }: {
   kind: MailKind;
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
+  /** Beleg, bei der Übersicht der Kontakt */
   id: string;
+  /** false, wenn das Formular schon beim Öffnen der Seite dasteht und keinen Knopf ablöst */
+  fokus?: boolean;
   onDone: (message: string) => void;
   /** Schließt das Formular ohne zu senden, etwa wenn es mehrere zur Wahl gibt; ohne Angabe kein Knopf */
   onCancel?: () => void;
@@ -144,8 +159,7 @@ export function SendMailForm({
   async function submit(): Promise<string | null> {
     const prepared = await state.prepareAttachmentIds();
     if (prepared.error) return prepared.error;
-    const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
+    const result = await send({ data: versandDaten(kind, id, state, prepared.ids) });
     if (!result.ok) return `Nicht gesendet: ${result.error}`;
     onDone(`An ${state.to} gesendet.`);
     return null;
@@ -178,7 +192,14 @@ export function SendMailForm({
           Absender: {state.draft.absender}
         </p>
       )}
-      <EmpfaengerFeld to={state.to} onTo={state.setTo} quelle={state.draft.empfaengerQuelle} vorbelegt={Boolean(state.draft.to)} error={fehler("to")} />
+      <EmpfaengerFeld
+        to={state.to}
+        onTo={state.setTo}
+        quelle={state.draft.empfaengerQuelle}
+        vorbelegt={Boolean(state.draft.to)}
+        fokus={fokus}
+        error={fehler("to")}
+      />
       <TemplateChoice choices={state.draft.templates} subject={state.subject} body={state.body} setSubject={state.setSubject} setBody={state.setBody} />
       <Field label="Betreff" error={fehler("subject")}>
         {(control) => <input {...control} value={state.subject} onChange={(e) => state.setSubject(e.target.value)} required />}
@@ -195,6 +216,7 @@ export function SendMailForm({
       <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         art={art}
+        titel={kind === "uebersicht" ? "Rechnungen mitsenden" : undefined}
         anhaenge={extraAttachmentsOf(state.draft)}
         gewaehlt={state.attachmentIds}
         onGewaehlt={state.setAttachmentIds}
@@ -286,6 +308,7 @@ function EmpfaengerFeld({
   onTo,
   quelle,
   vorbelegt,
+  fokus,
   error,
 }: {
   to: string;
@@ -293,11 +316,14 @@ function EmpfaengerFeld({
   quelle: string;
   /** Der Entwurf hatte schon eine Adresse; sonst steht der Hinweis zum Nachtragen */
   vorbelegt: boolean;
+  fokus: boolean;
   error: string | null | undefined;
 }) {
   // Das Formular ersetzt den Knopf, der es geöffnet hat; ohne neues Ziel ginge der Fokus verloren (docs/barrierefreiheit.md)
   const feld = useRef<HTMLInputElement>(null);
-  useEffect(() => feld.current?.focus(), []);
+  useEffect(() => {
+    if (fokus) feld.current?.focus();
+  }, [fokus]);
   return (
     <>
       <Field label="An" error={error}>

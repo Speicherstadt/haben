@@ -24,6 +24,7 @@ export const CONTACT_REFERENCES: { label: string; columns: PgColumn[] }[] = [
   { label: "Rabatte an Artikeln", columns: [schema.articleDiscounts.contactId] },
   { label: "Textbausteine", columns: [schema.textBlocks.contactId] },
   { label: "DATEV-Export", columns: [schema.datevPersonenkonten.contactId] },
+  { label: "E-Mails", columns: [schema.mailLog.contactId] },
   { label: "Altbestand", columns: [schema.legacyOrderDocuments.contactId, schema.legacyDunnings.contactId, schema.lexofficeVouchers.contactId] },
 ];
 

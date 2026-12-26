@@ -129,6 +129,7 @@ import { Route as ApiMahnungIdRouteImport } from './routes/api/mahnung/$id'
 import { Route as ApiMandatIdRouteImport } from './routes/api/mandat/$id'
 import { Route as ApiOauthRegisterRouteImport } from './routes/api/oauth/register'
 import { Route as ApiOauthTokenRouteImport } from './routes/api/oauth/token'
+import { Route as ApiOffeneRechnungenIdRouteImport } from './routes/api/offene-rechnungen/$id'
 import { Route as ApiPostfachIdRouteImport } from './routes/api/postfach/$id'
 import { Route as ApiProtokollIdRouteImport } from './routes/api/protokoll/$id'
 import { Route as ApiRechnungsanhangIdRouteImport } from './routes/api/rechnungsanhang/$id'
@@ -146,6 +147,7 @@ import { Route as AppArchivAuftragIdRouteImport } from './routes/_app/archiv/auf
 import { Route as AppArchivBelegIdRouteImport } from './routes/_app/archiv/beleg.$id'
 import { Route as AppAuswertungenLiquiditaetRueckblickRouteImport } from './routes/_app/auswertungen_.liquiditaet_.rueckblick'
 import { Route as AppBankVerbindenAnbieterRouteImport } from './routes/_app/bank_.verbinden.$anbieter'
+import { Route as AppKontakteIdOffeneRechnungenRouteImport } from './routes/_app/kontakte/$id_.offene-rechnungen'
 import { Route as AppLohnAnmeldungIndexRouteImport } from './routes/_app/lohn/anmeldung.index'
 import { Route as AppLohnAnmeldungZeitraumRouteImport } from './routes/_app/lohn/anmeldung.$zeitraum'
 import { Route as AppLohnBescheinigungJahrRouteImport } from './routes/_app/lohn/bescheinigung.$jahr'
@@ -791,6 +793,11 @@ const ApiOauthTokenRoute = ApiOauthTokenRouteImport.update({
   path: '/api/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOffeneRechnungenIdRoute = ApiOffeneRechnungenIdRouteImport.update({
+  id: '/api/offene-rechnungen/$id',
+  path: '/api/offene-rechnungen/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPostfachIdRoute = ApiPostfachIdRouteImport.update({
   id: '/api/postfach/$id',
   path: '/api/postfach/$id',
@@ -877,6 +884,12 @@ const AppBankVerbindenAnbieterRoute =
   AppBankVerbindenAnbieterRouteImport.update({
     id: '/bank_/verbinden/$anbieter',
     path: '/bank/verbinden/$anbieter',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppKontakteIdOffeneRechnungenRoute =
+  AppKontakteIdOffeneRechnungenRouteImport.update({
+    id: '/kontakte/$id_/offene-rechnungen',
+    path: '/kontakte/$id/offene-rechnungen',
     getParentRoute: () => AppRoute,
   } as any)
 const AppLohnAnmeldungIndexRoute = AppLohnAnmeldungIndexRouteImport.update({
@@ -1153,6 +1166,7 @@ export interface FileRoutesByFullPath {
   '/api/mandat/$id': typeof ApiMandatIdRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/api/offene-rechnungen/$id': typeof ApiOffeneRechnungenIdRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
@@ -1187,6 +1201,7 @@ export interface FileRoutesByFullPath {
   '/archiv/beleg/$id': typeof AppArchivBelegIdRoute
   '/auswertungen/liquiditaet/rueckblick': typeof AppAuswertungenLiquiditaetRueckblickRoute
   '/bank/verbinden/$anbieter': typeof AppBankVerbindenAnbieterRoute
+  '/kontakte/$id/offene-rechnungen': typeof AppKontakteIdOffeneRechnungenRoute
   '/lohn/anmeldung/$zeitraum': typeof AppLohnAnmeldungZeitraumRoute
   '/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
@@ -1321,6 +1336,7 @@ export interface FileRoutesByTo {
   '/api/mandat/$id': typeof ApiMandatIdRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/api/offene-rechnungen/$id': typeof ApiOffeneRechnungenIdRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
@@ -1355,6 +1371,7 @@ export interface FileRoutesByTo {
   '/archiv/beleg/$id': typeof AppArchivBelegIdRoute
   '/auswertungen/liquiditaet/rueckblick': typeof AppAuswertungenLiquiditaetRueckblickRoute
   '/bank/verbinden/$anbieter': typeof AppBankVerbindenAnbieterRoute
+  '/kontakte/$id/offene-rechnungen': typeof AppKontakteIdOffeneRechnungenRoute
   '/lohn/anmeldung/$zeitraum': typeof AppLohnAnmeldungZeitraumRoute
   '/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
@@ -1491,6 +1508,7 @@ export interface FileRoutesById {
   '/api/mandat/$id': typeof ApiMandatIdRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/api/offene-rechnungen/$id': typeof ApiOffeneRechnungenIdRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
@@ -1525,6 +1543,7 @@ export interface FileRoutesById {
   '/_app/archiv/beleg/$id': typeof AppArchivBelegIdRoute
   '/_app/auswertungen_/liquiditaet_/rueckblick': typeof AppAuswertungenLiquiditaetRueckblickRoute
   '/_app/bank_/verbinden/$anbieter': typeof AppBankVerbindenAnbieterRoute
+  '/_app/kontakte/$id_/offene-rechnungen': typeof AppKontakteIdOffeneRechnungenRoute
   '/_app/lohn/anmeldung/$zeitraum': typeof AppLohnAnmeldungZeitraumRoute
   '/_app/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/_app/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
@@ -1661,6 +1680,7 @@ export interface FileRouteTypes {
     | '/api/mandat/$id'
     | '/api/oauth/register'
     | '/api/oauth/token'
+    | '/api/offene-rechnungen/$id'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
     | '/api/rechnungsanhang/$id'
@@ -1695,6 +1715,7 @@ export interface FileRouteTypes {
     | '/archiv/beleg/$id'
     | '/auswertungen/liquiditaet/rueckblick'
     | '/bank/verbinden/$anbieter'
+    | '/kontakte/$id/offene-rechnungen'
     | '/lohn/anmeldung/$zeitraum'
     | '/lohn/bescheinigung/$jahr'
     | '/lohn/mitarbeiter/$id'
@@ -1829,6 +1850,7 @@ export interface FileRouteTypes {
     | '/api/mandat/$id'
     | '/api/oauth/register'
     | '/api/oauth/token'
+    | '/api/offene-rechnungen/$id'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
     | '/api/rechnungsanhang/$id'
@@ -1863,6 +1885,7 @@ export interface FileRouteTypes {
     | '/archiv/beleg/$id'
     | '/auswertungen/liquiditaet/rueckblick'
     | '/bank/verbinden/$anbieter'
+    | '/kontakte/$id/offene-rechnungen'
     | '/lohn/anmeldung/$zeitraum'
     | '/lohn/bescheinigung/$jahr'
     | '/lohn/mitarbeiter/$id'
@@ -1998,6 +2021,7 @@ export interface FileRouteTypes {
     | '/api/mandat/$id'
     | '/api/oauth/register'
     | '/api/oauth/token'
+    | '/api/offene-rechnungen/$id'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
     | '/api/rechnungsanhang/$id'
@@ -2032,6 +2056,7 @@ export interface FileRouteTypes {
     | '/_app/archiv/beleg/$id'
     | '/_app/auswertungen_/liquiditaet_/rueckblick'
     | '/_app/bank_/verbinden/$anbieter'
+    | '/_app/kontakte/$id_/offene-rechnungen'
     | '/_app/lohn/anmeldung/$zeitraum'
     | '/_app/lohn/bescheinigung/$jahr'
     | '/_app/lohn/mitarbeiter/$id'
@@ -2118,6 +2143,7 @@ export interface RootRouteChildren {
   ApiMandatIdRoute: typeof ApiMandatIdRoute
   ApiOauthRegisterRoute: typeof ApiOauthRegisterRoute
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
+  ApiOffeneRechnungenIdRoute: typeof ApiOffeneRechnungenIdRoute
   ApiPostfachIdRoute: typeof ApiPostfachIdRoute
   ApiProtokollIdRoute: typeof ApiProtokollIdRoute
   ApiRechnungsanhangIdRoute: typeof ApiRechnungsanhangIdRoute
@@ -2992,6 +3018,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/offene-rechnungen/$id': {
+      id: '/api/offene-rechnungen/$id'
+      path: '/api/offene-rechnungen/$id'
+      fullPath: '/api/offene-rechnungen/$id'
+      preLoaderRoute: typeof ApiOffeneRechnungenIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/postfach/$id': {
       id: '/api/postfach/$id'
       path: '/api/postfach/$id'
@@ -3109,6 +3142,13 @@ declare module '@tanstack/react-router' {
       path: '/bank/verbinden/$anbieter'
       fullPath: '/bank/verbinden/$anbieter'
       preLoaderRoute: typeof AppBankVerbindenAnbieterRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kontakte/$id_/offene-rechnungen': {
+      id: '/_app/kontakte/$id_/offene-rechnungen'
+      path: '/kontakte/$id/offene-rechnungen'
+      fullPath: '/kontakte/$id/offene-rechnungen'
+      preLoaderRoute: typeof AppKontakteIdOffeneRechnungenRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/lohn/anmeldung/': {
@@ -3397,6 +3437,7 @@ interface AppRouteChildren {
   AppArchivBelegIdRoute: typeof AppArchivBelegIdRoute
   AppAuswertungenLiquiditaetRueckblickRoute: typeof AppAuswertungenLiquiditaetRueckblickRoute
   AppBankVerbindenAnbieterRoute: typeof AppBankVerbindenAnbieterRoute
+  AppKontakteIdOffeneRechnungenRoute: typeof AppKontakteIdOffeneRechnungenRoute
   AppLohnAnmeldungZeitraumRoute: typeof AppLohnAnmeldungZeitraumRoute
   AppLohnBescheinigungJahrRoute: typeof AppLohnBescheinigungJahrRoute
   AppLohnMitarbeiterIdRoute: typeof AppLohnMitarbeiterIdRoute
@@ -3485,6 +3526,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuswertungenLiquiditaetRueckblickRoute:
     AppAuswertungenLiquiditaetRueckblickRoute,
   AppBankVerbindenAnbieterRoute: AppBankVerbindenAnbieterRoute,
+  AppKontakteIdOffeneRechnungenRoute: AppKontakteIdOffeneRechnungenRoute,
   AppLohnAnmeldungZeitraumRoute: AppLohnAnmeldungZeitraumRoute,
   AppLohnBescheinigungJahrRoute: AppLohnBescheinigungJahrRoute,
   AppLohnMitarbeiterIdRoute: AppLohnMitarbeiterIdRoute,
@@ -3571,6 +3613,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMandatIdRoute: ApiMandatIdRoute,
   ApiOauthRegisterRoute: ApiOauthRegisterRoute,
   ApiOauthTokenRoute: ApiOauthTokenRoute,
+  ApiOffeneRechnungenIdRoute: ApiOffeneRechnungenIdRoute,
   ApiPostfachIdRoute: ApiPostfachIdRoute,
   ApiProtokollIdRoute: ApiProtokollIdRoute,
   ApiRechnungsanhangIdRoute: ApiRechnungsanhangIdRoute,

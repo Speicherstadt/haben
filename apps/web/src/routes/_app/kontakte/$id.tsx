@@ -71,12 +71,9 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
 });
 
 function ContactPage() {
-  const { contact, deletable, notes, tags, allTags, history, service, bankverbindungen, markenprofile, kleinunternehmer, firmenZahlungsziel } =
-    Route.useLoaderData();
+  const { contact, notes, tags, allTags, history, bankverbindungen, markenprofile, kleinunternehmer, firmenZahlungsziel } = Route.useLoaderData();
   const { bestaetigen } = Route.useSearch();
-  const router = useRouter();
   const navigate = useNavigate({ from: Route.fullPath });
-  const archive = useServerFn(archiveContact);
   const { busy, notice, setNotice, run } = useAction();
   // Gerade gespeichert; das Formular entsteht danach mit dem neuen Stand neu (key) und zeigt die Meldung von hier
   const [saved, setSaved] = useState(false);
@@ -85,8 +82,6 @@ function ContactPage() {
   const [formStand, setFormStand] = useState(0);
   // Nach dem Anlegen (Suchparameter) oder Speichern einmal beim BZSt nachfragen
   const [pruefen, setPruefen] = useState(false);
-  const schreiben = useBereichAktiv("rechnungserstellung");
-  const zeiteintraege = useBereichAktiv("/leistungen");
   // Den Suchparameter gleich nehmen, solange die Seite den Kontakt zeigt; später träfe die Navigation die Seite, auf der man dann ist
   useEffect(() => {
     if (!bestaetigen) return;
@@ -95,42 +90,7 @@ function ContactPage() {
   }, [bestaetigen, navigate]);
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">
-            <Link to="/kontakte">Kontakte</Link>
-          </div>
-          <h1>{contact.name}</h1>
-          <TagList tags={tags} />
-        </div>
-        <div className="actions">
-          {/* Zeiteinträge bei Kunden und bei jedem Kontakt mit Einträgen (#1557); offene führen gleich zum Stand „offen“ */}
-          {zeiteintraege && (contact.isCustomer || service.entries > 0) && (
-            <Link to="/leistungen" search={{ kunde: contact.id, stand: service.openMinutes > 0 ? "offen" : undefined }} className="btn">
-              Zeiteinträge{service.openMinutes > 0 && ` · ${formatDuration(service.openMinutes)} offen`}
-            </Link>
-          )}
-          {schreiben && (
-            <Link to="/rechnungen/neu" search={contact.isCustomer && !contact.archivedAt ? { kunde: contact.id } : {}} className="btn">
-              Rechnung schreiben
-            </Link>
-          )}
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await archive({ data: { id: contact.id, archived: !contact.archivedAt } });
-                await router.invalidate();
-              })
-            }
-          >
-            {contact.archivedAt ? "Wiederherstellen" : "Archivieren"}
-          </button>
-          {deletable && <DeleteContactButton contact={contact} busy={busy} run={run} setNotice={setNotice} />}
-        </div>
-      </div>
+      <ContactHead busy={busy} run={run} setNotice={setNotice} />
       <NoticeBanner notice={notice} />
       <div className="grid-main">
         <ContactForm
@@ -153,6 +113,58 @@ function ContactPage() {
       <ContactNotes key={contact.id} contactId={contact.id} notes={notes} />
       <ContactHistory contactId={contact.id} isCustomer={contact.isCustomer} isSupplier={contact.isSupplier} history={history} />
     </>
+  );
+}
+
+/** Seitenkopf: Name, Tags und was man vom Kontakt aus tut */
+function ContactHead({ busy, run, setNotice }: Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice">) {
+  const { contact, deletable, offeneRechnungen, uebersichtVerschickt, tags, service } = Route.useLoaderData();
+  const router = useRouter();
+  const archive = useServerFn(archiveContact);
+  const schreiben = useBereichAktiv("rechnungserstellung");
+  const zeiteintraege = useBereichAktiv("/leistungen");
+  return (
+    <div className="page-head">
+      <div>
+        <div className="eyebrow">
+          <Link to="/kontakte">Kontakte</Link>
+        </div>
+        <h1>{contact.name}</h1>
+        <TagList tags={tags} />
+      </div>
+      <div className="actions">
+        {/* Zeiteinträge bei Kunden und bei jedem Kontakt mit Einträgen (#1557); offene führen gleich zum Stand „offen“ */}
+        {zeiteintraege && (contact.isCustomer || service.entries > 0) && (
+          <Link to="/leistungen" search={{ kunde: contact.id, stand: service.openMinutes > 0 ? "offen" : undefined }} className="btn">
+            Zeiteinträge{service.openMinutes > 0 && ` · ${formatDuration(service.openMinutes)} offen`}
+          </Link>
+        )}
+        {(offeneRechnungen || uebersichtVerschickt) && (
+          <Link to="/kontakte/$id/offene-rechnungen" params={{ id: contact.id }} className="btn">
+            {offeneRechnungen ? "Offene Rechnungen senden" : "Gesendete Übersichten"}
+          </Link>
+        )}
+        {schreiben && (
+          <Link to="/rechnungen/neu" search={contact.isCustomer && !contact.archivedAt ? { kunde: contact.id } : {}} className="btn">
+            Rechnung schreiben
+          </Link>
+        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              await archive({ data: { id: contact.id, archived: !contact.archivedAt } });
+              await router.invalidate();
+            })
+          }
+        >
+          {contact.archivedAt ? "Wiederherstellen" : "Archivieren"}
+        </button>
+        {deletable && <DeleteContactButton contact={contact} busy={busy} run={run} setNotice={setNotice} />}
+      </div>
+    </div>
   );
 }
 

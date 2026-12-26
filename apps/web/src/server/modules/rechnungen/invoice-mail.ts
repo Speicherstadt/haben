@@ -49,7 +49,7 @@ export function legalSignature(company: Company, language: Language = "de"): str
 }
 
 /** Text der E-Mail als Klartext und HTML, mit der Signatur darunter */
-function mailBody(body: string, signature: string) {
+export function mailBody(body: string, signature: string) {
   const text = signature ? `${body}\n\n${signature}` : body;
   return { text, html: textToHtml(text) };
 }
@@ -92,7 +92,7 @@ export const invoiceMailSchema = outgoingMailSchema.extend({
 
 export type InvoiceMail = z.input<typeof invoiceMailSchema>;
 
-function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
+export function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
   const bcc = copyToMe ? copyAddress(settings) : "";
   return bcc ? { bcc } : {};
 }
@@ -108,7 +108,7 @@ async function loadInvoice(id: string) {
 }
 
 /** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
-async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
+export async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
   if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });

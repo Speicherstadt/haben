@@ -1,11 +1,11 @@
-import { datumDeutsch, DUNNING_LEVELS, type DunningLevel, formatEuro, formatPercent, type MAIL_PLACEHOLDERS, skontoFristen } from "@haben/core";
-import { invoiceKindTitle, texts } from "@haben/dokumente";
+import { type Cents, datumDeutsch, DUNNING_LEVELS, type DunningLevel, formatEuro, formatPercent, type MAIL_PLACEHOLDERS, skontoFristen } from "@haben/core";
+import { invoiceKindTitle, type Language, texts } from "@haben/dokumente";
 import type { schema } from "../../db/index.ts";
 import { kundenNamen } from "./beleg-platzhalter.ts";
 import { invoiceTitle } from "./invoice-document.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 
-/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung und Angebot, für invoice-mail.ts */
+/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung, Angebot und Übersicht, für den Versand (invoice-mail.ts, offene-rechnungen-mail.ts) */
 
 /** Betrag für die E-Mail in der Währung der Rechnung, wie auf dem PDF */
 export async function displayGross(invoice: typeof schema.invoices.$inferSelect): Promise<string> {
@@ -73,5 +73,29 @@ export function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValue
     // In der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
     betrag: t.money(quote.gross),
     ...kundenNamen(quote.buyer),
+  };
+}
+
+/**
+ * Übersicht offener Rechnungen (#4060): bei mehreren Währungen je ein Betrag, nie zusammengerechnet. Übersteigen Korrekturen die
+ * offenen Rechnungen einer Währung, schuldet der Kunde darin nichts; das Guthaben steht im Blatt.
+ */
+export function uebersichtValues(uebersicht: {
+  heute: string;
+  language: Language;
+  kunde: string;
+  rechnungen: readonly { kind: string; open: Cents }[];
+  summen: readonly { waehrung: string; offen: Cents }[];
+}): MailValues<"uebersicht"> {
+  const { language, summen, rechnungen } = uebersicht;
+  const geschuldet = summen.filter((s) => s.offen > 0);
+  const betraege = (geschuldet.length > 0 ? geschuldet : [{ waehrung: summen[0]?.waehrung ?? "EUR", offen: 0 }]).map((s) =>
+    texts(language, s.waehrung).money(s.offen),
+  );
+  return {
+    datum: texts(language).date(uebersicht.heute),
+    betrag: new Intl.ListFormat(language === "en" ? "en-GB" : "de").format(betraege),
+    anzahl: String(rechnungen.filter((r) => r.kind === "rechnung" && r.open > 0).length),
+    kunde: uebersicht.kunde,
   };
 }
