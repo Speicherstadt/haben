@@ -80,6 +80,8 @@ Die Wahl der Konten änderst du ohne neue Anmeldung unter **Verbindungen** mit *
 
 Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das Datum steht an der Verbindung. Zwei Wochen vor Ablauf steht **Läuft ab** an Karte und Zeile, dazu der Knopf **Neu anmelden**: dieselbe Anmeldung bei der Bank noch einmal, mit der Wahl der Konten wie oben. Der Abruf macht danach dort weiter, wo er aufgehört hat. Hast du die Freigabe im Online-Banking widerrufen, steht die Verbindung auf **Abgelaufen**.
 
+Beginnst du das Verbinden noch einmal, während Haben die erste Freigabe speichert, gelingen beide; bei derselben Bank gilt die des neueren Versuchs.
+
 **Trennen** beendet die Zustimmung auch bei Enable Banking. Die schon abgerufenen Umsätze bleiben.
 
 ### Welche Umsätze abgerufen werden
