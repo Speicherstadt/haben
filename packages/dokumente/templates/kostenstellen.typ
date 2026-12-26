@@ -28,7 +28,7 @@
 )
 
 // Eine Zeile bleibt auf einer Seite; nur ungewöhnlich lange Texte brechen um, sonst fehlte, was nicht auf die Seite passt
-#let zeilen(liste) = liste.map(z => { let lang = z.any(t => t.len() > 300); z.map(t => table.cell(breakable: lang, t)) }).flatten()
+#let zeilen(liste) = liste.map(z => { let lang = z.any(t => t.clusters().len() > 300); z.map(t => table.cell(breakable: lang, t)) }).flatten()
 
 #show heading.where(level: 2): it => block(above: 1.8em, below: 0.8em, semibold(text(size: 1.3em, it.body)))
 

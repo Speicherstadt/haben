@@ -42,6 +42,8 @@ describe("Kostenstellen als PDF", () => {
 
   it("heißt nach EÜR-Datum Einnahmen und Ausgaben", () => {
     const d = kostenstellenPdfData({ ...beispiel, modus: "euer" }, "2026-12-26");
+    expect(d.summenTitel).toBe("Einnahmen und Ausgaben in Euro");
+    expect(kostenstellenPdfData(beispiel, "2026-12-26").summenTitel).toBe("Erträge und Aufwendungen in Euro");
     expect(d.summenSpalten).toEqual(["KOST1", "KOST2", "Einnahmen", "Ausgaben", "Ergebnis"]);
     expect(d.buchungenSpalten.slice(-2)).toEqual(["Einnahmen", "Ausgaben"]);
   });
@@ -55,6 +57,13 @@ describe("Kostenstellen als PDF", () => {
     const { h1, fenstertitel } = await lesbar(pdf);
     expect(h1).toEqual(["Kostenstellen 01.01.2025–31.12.2026"]);
     expect(fenstertitel).toBe(true);
+  });
+
+  it("bricht einen Buchungstext um, der nicht auf eine Seite passt, statt ihn abzuschneiden", async () => {
+    const seiten = async (text: string) =>
+      (await PDFDocument.load(buildKostenstellenPdf({ ...beispiel, buchungen: [{ ...beispiel.buchungen[0]!, text }] }, "2026-12-26"))).getPageCount();
+    expect(await seiten("Material")).toBe(1);
+    expect(await seiten("Material ".repeat(2_000))).toBeGreaterThan(2);
   });
 
   it("setzt auch eine Auswertung ohne Beträge", async () => {
