@@ -81,7 +81,13 @@ describe("Nächster Kündigungstermin (#4050)", () => {
   });
 
   it("überspringt an keinem Tag einen Termin, der noch zu schaffen wäre", () => {
-    for (const laufzeit of [software, vertrag("2026-01-31", 1, "P3M"), vertrag("2025-08-30", 5, "P6W"), vertrag("2026-02-28", 24, "P1M")]) {
+    for (const laufzeit of [
+      software,
+      vertrag("2026-01-31", 1, "P3M"),
+      vertrag("2025-08-30", 5, "P6W"),
+      vertrag("2026-02-28", 24, "P1M"),
+      vertrag("2026-01-31", 1, "P1W"),
+    ]) {
       const alle = Array.from(
         { length: 80 },
         (_, i) => naechsterKuendigungstermin({ ...laufzeit, renewalMonths: null, minTermEnd: ende(laufzeit, i) }, "0001-01-01")!,

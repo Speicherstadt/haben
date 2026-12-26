@@ -134,6 +134,28 @@ describe.skipIf(!testDatabaseUrl)("Laufzeit und Kündigung am Dauerbeleg (Postgr
     await expect(abhaken(id)).rejects.toThrow("Der Dauerbeleg ist beendet.");
   });
 
+  it("der Haken übersteht das Speichern des Formulars, das die Laufzeit immer mitschickt", async () => {
+    const { id } = await anlegen();
+    await abhaken(id);
+    await dauer.updateDauerbeleg(ACTOR, id, software({ name: "Software neu" }), null);
+    expect(await zeile(id)).toMatchObject({ min_term_end: ENDE, notice_done_for: ENDE });
+  });
+
+  it("mit Ende: Ein Beleg am Tag des Vertragsendes entsteht noch", async () => {
+    const { id } = await anlegen({ recurrence: "P1M", nextDate: ENDE });
+    await abhaken(id, { endeEintragen: true });
+    expect(await zeile(id)).toMatchObject({ end_date: ENDE, status: "aktiv" });
+    await lauf.runDueDauerbelege(ENDE);
+    expect((await sql`select document_date::text from documents`).map((b) => b.document_date)).toEqual([ENDE]);
+  });
+
+  it("mit Ende steigt updatedAt, sonst überschriebe das offene Formular das Ende beim nächsten Speichern", async () => {
+    const { id } = await anlegen({ recurrence: "P1M", nextDate: "2027-04-01" });
+    const vorher = await zeile(id);
+    await abhaken(id, { endeEintragen: true });
+    expect((await zeile(id)).updated_at).not.toBe(vorher.updated_at);
+  });
+
   it("hakt nur den Termin ab, der gerade gilt", async () => {
     const { id } = await anlegen();
     // Am 31.01. geht es noch, am 01.02. hat sich der Vertrag bis Ende April 2028 verlängert

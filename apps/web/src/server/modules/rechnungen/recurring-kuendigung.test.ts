@@ -96,6 +96,28 @@ describe.skipIf(!testDatabaseUrl)("Laufzeit und Kündigung der wiederkehrenden R
     expect(await zeile(jaehrlich.id)).toMatchObject({ end_date: ENDE, active: false });
   });
 
+  it("der Haken übersteht das Speichern des Formulars, das die Laufzeit immer mitschickt", async () => {
+    const { id } = await recurring.createRecurring(ACTOR, wartung());
+    await abhaken(id);
+    await recurring.updateRecurring(ACTOR, id, wartung({ name: "Wartung neu" }));
+    expect(await zeile(id)).toMatchObject({ min_term_end: ENDE, notice_done_for: ENDE });
+  });
+
+  it("mit Ende: Eine Rechnung am Tag des Vertragsendes entsteht noch", async () => {
+    const { id } = await recurring.createRecurring(ACTOR, wartung({ nextDate: ENDE }));
+    await abhaken(id, true);
+    expect(await zeile(id)).toMatchObject({ end_date: ENDE, active: true });
+    await recurring.runDueRecurring(ENDE, kleinunternehmerStand);
+    expect(await sql`select id from invoices`).toHaveLength(1);
+  });
+
+  it("mit Ende steigt updatedAt, daran erkennt ein laufender Lauf die Änderung", async () => {
+    const { id } = await recurring.createRecurring(ACTOR, wartung());
+    const vorher = await zeile(id);
+    await abhaken(id, true);
+    expect((await zeile(id)).updated_at).not.toBe(vorher.updated_at);
+  });
+
   it("hakt weder einen vergangenen Termin ab noch den einer inaktiven Vorlage", async () => {
     const { id } = await recurring.createRecurring(ACTOR, wartung());
     // Sechs Wochen vor dem 30.06. ist der 19.05.
