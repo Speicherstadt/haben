@@ -290,6 +290,8 @@ describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
     expect(await satz({ priceMode: "brutto", lines: [line(11_000), line(10_700, 700)] })).toEqual([700]);
     // Gewählt ist auch die optionale Position über 300,00 € zu 19 %
     expect(await satz({ lines: [line(20_000, 700), { ...line(30_000), kind: "optional" }] }, [2])).toEqual([1900]);
+    // Gleich viel zu beiden Sätzen: Der höhere gilt, unabhängig von der Reihenfolge
+    expect(await satz({ lines: [line(10_000, 700), line(10_000)] })).toEqual([1900]);
   });
 
   it("Abschläge mit Bezug zum Angebot; die Schlussrechnung zieht nur die Abschläge dieses Angebots ab", async () => {

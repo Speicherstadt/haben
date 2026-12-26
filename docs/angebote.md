@@ -152,7 +152,7 @@ Eigene Werkzeuge lesen Angebote und legen Entwürfe über die [REST-API](api.md#
 Bei größeren Aufträgen rechnest du das Angebot in Teilen ab ([Abschlags- und Schlussrechnung](rechnungen.md#abschlags--und-schlussrechnung)):
 
 1. **Mit Zahlungsplan:** Die Übersicht **Zahlungsplan** am Angebot zeigt je Zahlung Plan, Rechnung und Status. **Abschlagsrechnung erstellen** legt zu einer Zahlung den Entwurf an, den Betrag anteilig je Steuersatz aus dem Auftrag; im Entwurf kannst du ihn ändern. Je Zahlung gibt es eine Abschlagsrechnung.
-2. **Ohne Zahlungsplan:** **Abschlagsrechnung erstellen** legt einen Entwurf mit einer Position zu 0,00 € an; den Betrag trägst du ein. Sie hat den Steuersatz mit dem größten Nettoanteil am Auftrag. Enthält der Auftrag mehrere Sätze, prüfe ihn vor dem Festschreiben.
+2. **Ohne Zahlungsplan:** **Abschlagsrechnung erstellen** legt einen Entwurf mit einer Position zu 0,00 € an; den Betrag trägst du ein. Sie hat den Steuersatz mit dem größten Nettoanteil am Auftrag. Enthält der Auftrag mehrere Sätze, teile den Betrag auf eine Position je Satz auf ([§ 14 Abs. 4 Satz 1 Nr. 7 und Abs. 5 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)).
 3. **Schlussrechnung erstellen** erscheint, sobald ein Abschlag festgeschrieben ist, und verschwindet wieder, wenn du den einzigen stornierst. Die Schlussrechnung übernimmt alle Positionen des Angebots und zieht die Abschläge **dieses** Angebots ab. Erst sie rechnet das Angebot ab.
 
 Unter **Rechnungen zu diesem Angebot** stehen alle Abschläge und die Schlussrechnung mit Status, darunter wie viel schon abgerechnet ist.
