@@ -16,7 +16,7 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
     description:
       "Stand auf einen Blick: aktuelle Umsatzsteuer-Voranmeldung mit Zahllast und Fälligkeit, offene und überfällige Rechnungen, " +
       "Umsatz netto im Monat und im Vormonat (Erlöskonten nach Buchungsdatum), Belege zu prüfen, Bankumsätze ohne Zuordnung, ausstehende AfA, Einspruchsfristen, ELSTER-Zertifikat und die " +
-      "nächsten offenen Fristen. Guter Einstieg vor jeder anderen Frage.",
+      "nächsten offenen Fristen ohne Kündigungstage. Guter Einstieg vor jeder anderen Frage.",
     scope: "haben:lesen",
     input: {},
     run: async (_args, { today }) => {
