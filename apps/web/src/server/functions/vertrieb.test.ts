@@ -196,23 +196,71 @@ describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ nicht erfährt (Postgres, 
     expect(text).not.toContain("Hafenstraße 5");
   }, 60_000);
 
+  const position = { description: "Verlegen", quantity: 1000, unit: "Psch." as const, taxRate: 1900 as const, arbeitskosten: true };
+  const eingabe = (kunde: string, unitPrice: number, mehr: object = {}) => ({
+    contactId: kunde,
+    issueDate: "2026-09-01",
+    serviceFrom: null,
+    serviceTo: null,
+    paymentTermDays: 14,
+    format: "zugferd" as const,
+    note: "",
+    lines: [{ ...position, unitPrice }],
+    ...mehr,
+  });
+  const festgeschrieben = async (kunde: string, unitPrice: number, mehr: object = {}) => {
+    const { id } = await invoices.createDraft(actor, eingabe(kunde, unitPrice, mehr));
+    return invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+  };
+  const andererKunde = async () => (await contacts.createContact(actor, { ...basisKontakt, kundennummer: "10002", name: "Südwerk GmbH" })).id;
+  /** Speichert wie der Editor; ohne `user` als „vertrieb“ */
+  const speichere = (draft: object, id: string | null = null, user: object = context.user): Promise<{ id: string }> =>
+    (fns.saveInvoiceDraft as unknown as Fn)({ data: { id, draft }, context: { user } });
+  const inhaber = { id: actor, role: "inhaber", name: "I" };
+
+  it("nennt beim Speichern keine Nummer einer Rechnung, die sich nicht abziehen lässt", async () => {
+    const gewoehnlich = await festgeschrieben(contactId, 777_77);
+    const abgezogen = await festgeschrieben(contactId, 100_00, { variant: "abschlag" });
+    const schluss = await festgeschrieben(contactId, 500_00, { variant: "schluss", deducts: [abgezogen.id] });
+    for (const id of [gewoehnlich.id, abgezogen.id]) {
+      const fehler: Error = await speichere(eingabe(contactId, 900_00, { variant: "schluss", deducts: [id] })).then(
+        () => expect.unreachable(),
+        (e) => e,
+      );
+      expect(fehler.message).toMatch(/lässt sich nicht abziehen/);
+      for (const { number } of [gewoehnlich, abgezogen, schluss]) expect(fehler.message).not.toContain(number);
+    }
+    // Der Inhaber erfährt weiter, welche Rechnung im Weg ist
+    await expect(speichere(eingabe(contactId, 900_00, { variant: "schluss", deducts: [abgezogen.id] }), null, inhaber)).rejects.toThrow(schluss.number!);
+  }, 60_000);
+
+  it("zieht offene Abschläge des Kunden ab, auch beim erneuten Speichern", async () => {
+    const abschlag = await festgeschrieben(contactId, 100_00, { variant: "abschlag" });
+    const draft = eingabe(contactId, 900_00, { variant: "schluss", deducts: [abschlag.id] });
+    const { id } = await speichere(draft);
+    await speichere(draft, id);
+    expect((await hole(id)).deducts).toEqual([{ id: abschlag.id, number: abschlag.number }]);
+    await expect(speichere({ ...draft, contactId: await andererKunde() }, id)).rejects.toThrow("anderen Kunden");
+  }, 60_000);
+
+  it("setzt keinen Bezug auf eine ersetzte Rechnung, behält aber einen vorhandenen", async () => {
+    const [erste, zweite] = [await festgeschrieben(contactId, 100_00), await festgeschrieben(contactId, 100_00)];
+    const mitBezug = (replacesInvoiceId: string | null) => eingabe(contactId, 100_00, { replacesInvoiceId });
+    await expect(speichere(mitBezug(erste.id))).rejects.toThrow("nur der Inhaber");
+    const { id } = await speichere(mitBezug(null));
+    await expect(speichere(mitBezug(erste.id), id)).rejects.toThrow("nur der Inhaber");
+    expect((await hole(id)).replaces).toBeNull();
+
+    await speichere(mitBezug(erste.id), id, inhaber);
+    await speichere(mitBezug(erste.id), id);
+    // Der Editor schickt den Bezug nicht mit; er bleibt am Entwurf
+    await speichere(eingabe(contactId, 100_00), id);
+    expect((await hole(id)).replaces.id).toBe(erste.id);
+    await expect(speichere(mitBezug(zweite.id), id)).rejects.toThrow("nur der Inhaber");
+  }, 60_000);
+
   it("nennt in der Vorschau nur Abschläge, die der Editor für diesen Kunden anbietet", async () => {
-    const position = { description: "Verlegen", quantity: 1000, unit: "Psch.", taxRate: 1900, arbeitskosten: true };
-    const festgeschrieben = async (kunde: string, unitPrice: number, variant?: "abschlag") => {
-      const { id } = await invoices.createDraft(actor, {
-        contactId: kunde,
-        issueDate: "2026-09-01",
-        serviceFrom: null,
-        serviceTo: null,
-        paymentTermDays: 14,
-        format: "zugferd",
-        note: "",
-        ...(variant ? { variant } : {}),
-        lines: [{ ...position, unit: "Psch.", taxRate: 1900, unitPrice }],
-      });
-      return (await invoices.finalizeInvoice(actor, id, kleinunternehmerStand)).id;
-    };
-    const anderer = (await contacts.createContact(actor, { ...basisKontakt, kundennummer: "10002", name: "Südwerk GmbH" })).id;
+    const anderer = await andererKunde();
     const blatt = async (deductionOf: string) =>
       (
         await vorschau({
@@ -225,8 +273,8 @@ describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ nicht erfährt (Postgres, 
         })
       ).replace(/\s+/g, " ");
     // Je 777,77 € netto, 925,55 € brutto Arbeitskosten: eine gewöhnliche Rechnung, der Abschlag eines anderen Kunden, der eigene
-    expect(await blatt(await festgeschrieben(contactId, 777_77))).not.toContain("925,55");
-    expect(await blatt(await festgeschrieben(anderer, 777_77, "abschlag"))).not.toContain("925,55");
-    expect(await blatt(await festgeschrieben(contactId, 777_77, "abschlag"))).toContain("925,55");
+    expect(await blatt((await festgeschrieben(contactId, 777_77)).id)).not.toContain("925,55");
+    expect(await blatt((await festgeschrieben(anderer, 777_77, { variant: "abschlag" })).id)).not.toContain("925,55");
+    expect(await blatt((await festgeschrieben(contactId, 777_77, { variant: "abschlag" })).id)).toContain("925,55");
   }, 60_000);
 });
