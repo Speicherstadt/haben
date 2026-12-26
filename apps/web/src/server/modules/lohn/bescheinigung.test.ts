@@ -1,4 +1,3 @@
-import { toElsterSteuernummer } from "@haben/core";
 import type { ElsterClient } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -362,10 +361,6 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
       // Ohne pdftotext (null) nur der Dateiname
       return { filename, text: pdfText(pdf) };
     };
-    const heutige = (firmenname: string, strasse: string, nachname: string) => ({
-      arbeitgeber: expect.objectContaining({ name: firmenname, strasse }),
-      arbeitnehmer: expect.objectContaining({ nachname }),
-    });
     await vermerk("neu", "et1");
     const [erste] = await gespeichert();
 
@@ -387,7 +382,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
         strasse: "Neuer Weg 5",
         plz: "27568",
         ort: "Bremerhaven",
-        steuernummer13: toElsterSteuernummer("75/146/12345", "HB"),
+        steuernummer13: "2475014612345",
         finanzamt: "Finanzamt Bremerhaven",
         bundesland: "HB",
       },
@@ -408,8 +403,14 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     await vermerk("neu", "et4");
     const alle = await gespeichert();
     expect(alle.slice(0, 3)).toEqual([erste, korrektur, korrektur]);
-    expect(alle[3]).toEqual(heutige("Dritte Firma GmbH", "Dritter Weg 7", "Neumann"));
-    expect((await ausdruck()).filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Dritte-Firma-GmbH.pdf");
+    expect(alle[3]).toEqual({
+      arbeitgeber: expect.objectContaining({ name: "Dritte Firma GmbH", strasse: "Dritter Weg 7" }),
+      arbeitnehmer: expect.objectContaining({ nachname: "Neumann" }),
+    });
+    const neue = await ausdruck();
+    expect(neue.filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Dritte-Firma-GmbH.pdf");
+    expect(neue.text ?? "Dritte Firma GmbH").toContain("Dritte Firma GmbH");
+    expect(neue.text ?? "Steuernummer 2475014612345").toContain("Steuernummer 2475014612345");
   }, 120_000);
 
   it("ohne Finanzamt auch keine Korrektur, das Storno aber schon: Es behält die gespeicherten Angaben (#4120)", async () => {

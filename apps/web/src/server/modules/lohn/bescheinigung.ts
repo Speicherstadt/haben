@@ -242,8 +242,8 @@ function vermerkWerte(art: z.infer<typeof lstbVermerkSchema>["art"], ergebnis: L
 /**
  * Vermerkt eine im ELSTER-Portal übermittelte Bescheinigung, Korrektur oder Stornierung mit Tag und Transferticket. Neu und
  * Korrektur halten die Werte und die Angaben zu Firma und Person fest, wie Haben sie beim Vermerk hat, wie beim Senden über
- * ERiC; das Storno behält die Angaben der Bescheinigung, die es aufhebt. Kann Haben für den Mitarbeiter nicht bescheinigen,
- * steht die Bescheinigung ohne Werte im Verlauf.
+ * ERiC: Eine Korrektur trägt eigene Angaben zu beiden (§ 93c Abs. 3 Satz 2 mit Abs. 1 Nr. 2 AO). Das Storno behält die der
+ * Bescheinigung, die es aufhebt. Kann Haben für den Mitarbeiter nicht bescheinigen, steht sie ohne Werte im Verlauf.
  */
 export async function vermerkeLstb(actor: string, input: z.input<typeof lstbVermerkSchema>, heute: string): Promise<void> {
   const v = lstbVermerkSchema.parse(input);
@@ -254,7 +254,6 @@ export async function vermerkeLstb(actor: string, input: z.input<typeof lstbVerm
     if (v.art === "neu" && !offen) throw new LohnError("Für das Jahr ist schon eine Bescheinigung übermittelt; vermerke eine Korrektur oder ein Storno.");
     if (v.art !== "neu" && offen) throw new LohnError("Es gibt keine übermittelte Bescheinigung, die sich korrigieren oder stornieren ließe.");
     const werte = vermerkWerte(v.art, m.ergebnis);
-    const storniert = v.art === "storno" ? m.aktuell?.angaben : undefined;
     await tx.insert(schema.lstbSubmissions).values({
       employeeId: v.employeeId,
       year: v.year,
@@ -263,7 +262,7 @@ export async function vermerkeLstb(actor: string, input: z.input<typeof lstbVerm
       kmId: null,
       refKmId: v.art === "neu" ? null : (m.aktuell?.kmId ?? null),
       werte,
-      angaben: storniert ?? (await angaben(v.employeeId, v.year, tx)),
+      angaben: v.art === "storno" && m.aktuell ? m.aktuell.angaben : await angaben(v.employeeId, v.year, tx),
       datum: v.datum,
       grund: v.grund,
       ok: true,
