@@ -80,7 +80,12 @@ vi.mock("../../components/NoticeBanner.tsx", () => ({ NoticeBanner: merke("meldu
 vi.mock("../../components/ConfirmDialog.tsx", () => ({ ConfirmDialog: merke("frage") }));
 vi.mock("../../components/Zeitraumwahl.tsx", () => ({ Zeitraumwahl: merke("jahr"), JahrAuswahl: merke("auswahl") }));
 const { Route } = (await import("./auswertungen_.planung.tsx")) as unknown as {
-  Route: { component: ComponentType; loader: (kontext: { deps: Suche }) => Promise<unknown> };
+  Route: {
+    component: ComponentType;
+    loader: (kontext: { deps: Suche }) => Promise<unknown>;
+    loaderDeps: (kontext: { search: Suche }) => Suche;
+    validateSearch: { safeParse: (suche: unknown) => { success: boolean } };
+  };
 };
 
 const MONATE = 12;
@@ -160,7 +165,7 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     uebernehmen(MESSE);
     expect(bauteil("tabelle").zeilen).toEqual([REST, { ...NOTAR, ausgenommen: null }, { ...MESSE, ausgenommen: null }]);
     ausnehmen(MESSE);
-    expect(meldung()).toBe("Messe zählt im Plan nicht mehr.");
+    expect(meldung()).toBe("Messe zählt im Vorschlag nicht mehr.");
     await klick("Plan anlegen");
     const gespeichert: Parameters<typeof createBwaPlan>[0] = {
       data: {
@@ -169,6 +174,26 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
       },
     };
     expect(t.anlegen).toHaveBeenCalledExactlyOnceWith(gespeichert);
+  });
+
+  it("behält Übernommenes beim Neuladen, auch wenn sich die Vorgaben ändern", () => {
+    uebernehmen(NOTAR);
+    bauteil("vorgaben").onVerteilung("saisonal");
+    // Neu geladen: Es bleibt nur die Adresse
+    t.slots = [];
+    zeige();
+    expect(t.search).toEqual({ regler: 500, verteilung: "saisonal", uebernommen: ["sonstigeKosten|vorjahr|a1"] });
+    expect(bauteil("tabelle").zeilen).toEqual([REST, { ...NOTAR, ausgenommen: null }, MESSE]);
+    ausnehmen(NOTAR);
+    expect(t.search.uebernommen).toBeUndefined();
+  });
+
+  it("nimmt nicht mehr Posten in die Adresse, als sie fasst, und sagt es", () => {
+    const viele = Array.from({ length: 50 }, (_, i) => `raum|vorjahr|${i}`);
+    t.search = { uebernommen: viele };
+    uebernehmen(NOTAR);
+    expect(t.search.uebernommen).toEqual(viele);
+    expect(meldung()).toMatch(/^Mehr als 50 Posten/);
   });
 
   it("legt nicht an, solange der neue Vorschlag lädt", async () => {
@@ -239,5 +264,18 @@ describe("Planungsseite: Adresse (#1611)", () => {
   it("lädt Jahr, Regler und Verteilung aus der Adresse", async () => {
     await Route.loader({ deps: { jahr: 2028, regler: 500, verteilung: "gleichmaessig" } });
     expect(t.laden).toHaveBeenLastCalledWith({ data: { jahr: 2028, vorgaben: { regler: 500, verteilung: "gleichmaessig", reglerJeKostenart: {} } } });
+  });
+
+  it("rechnet nicht neu, wenn sich nur Zeile oder Übernommenes ändern", () => {
+    expect(Route.loaderDeps({ search: { jahr: 2028, zeile: "raum", uebernommen: ["raum|vorjahr|"] } })).toEqual({ jahr: 2028 });
+  });
+
+  it("lässt in die Adresse nur Schlüssel von Planzeilen, höchstens 50", () => {
+    const gilt = (uebernommen: unknown) => Route.validateSearch.safeParse({ uebernommen }).success;
+    const schluessel = "raum|vorjahr|723bf34b-f8ab-48f0-b391-656af4b72a96";
+    expect([gilt([schluessel]), gilt(["neutralAufwand|vorjahr|"]), gilt(Array(50).fill(schluessel))]).toEqual([true, true, true]);
+    expect([gilt(schluessel), gilt(["raum"]), gilt(["miete|vorjahr|"]), gilt([`${schluessel}<b>`]), gilt(Array(51).fill(schluessel))]).toEqual(
+      Array(5).fill(false),
+    );
   });
 });

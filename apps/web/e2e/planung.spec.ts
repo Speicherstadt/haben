@@ -1,13 +1,13 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { SESSION, YEAR } from "./daten.ts";
+import { currentDay, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /*
  * Auswertungen › Planung (#1611): aus dem Vorschlag einen Plan für das nächste Jahr anlegen, ansehen, am Handy lesen und wieder
- * löschen. Andere Dateien buchen und legen nebenher Vorlagen an, deshalb stehen hier nur Beträge des Dauerbelegs Miete; gerechnet
- * wird in packages/core/src/bwa-plan*.test.ts und auswertungen/plan-*.test.ts.
+ * löschen. Andere Dateien buchen und legen nebenher Vorlagen an, deshalb stehen hier nur Beträge des Dauerbelegs Miete und einer
+ * eigenen Buchung, die danach storniert ist; gerechnet wird in packages/core/src/bwa-plan*.test.ts und auswertungen/plan-*.test.ts.
  */
 
 test.use({ storageState: SESSION });
@@ -51,6 +51,76 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   }
   await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} gelöscht.` })).toBeFocused();
   await expect(page.getByRole("button", { name: "Plan anlegen" })).toBeVisible();
+});
+
+const BUCHUNG = "Kursdifferenz für die Planung";
+
+/** Kursverlust und -gewinn im letzten vollen Monat, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt */
+async function betriebsfremdesBuchen(page: Page) {
+  const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
+  await gehe(page, "/buchungen/neu");
+  const form = page.getByRole("form", { name: "Manuelle Buchung" });
+  await form.getByLabel("Datum").fill(new Date(Date.UTC(jahr, monat - 2, 15)).toISOString().slice(0, 10));
+  await form.getByLabel("Buchungstext").fill(BUCHUNG);
+  await form.getByLabel("Konto Zeile 1").fill("2150");
+  await form.getByLabel("Soll Zeile 1").fill("120,00");
+  await form.getByLabel("Konto Zeile 2").fill("2660");
+  await form.getByLabel("Haben Zeile 2").fill("120,00");
+  await form.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(BUCHUNG) })).toBeVisible();
+  return page.url();
+}
+
+test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über das Neuladen hinweg und am gespeicherten Plan", async ({ page }) => {
+  const buchung = await betriebsfremdesBuchen(page);
+  const nichtEingeplant = page.getByRole("table", { name: "Nicht eingeplant" });
+  const posten = nichtEingeplant.getByRole("row", { name: /^Zinsen und sonstige Aufwendungen/ });
+  const uebernehmen = page.getByRole("button", { name: "Zinsen und sonstige Aufwendungen übernehmen" });
+  const nichtEinplanen = page.getByRole("button", { name: "Sonstiger neutraler Aufwand nicht einplanen" });
+  const meldung = (text: string) => page.getByRole("status").filter({ hasText: text });
+  const zeile = (titel: "Plan" | "Vorschlag") => plan(page, titel).getByRole("row", { name: /^Zinsen und sonstige Aufwendungen/ });
+  try {
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+    await expect(posten).toContainText("Betriebs- oder periodenfremd");
+    await expect(posten).toContainText("120,00 €");
+    await expect(zeile("Vorschlag")).toHaveCount(0);
+
+    await uebernehmen.click();
+    await expect(meldung("zählt im Vorschlag jetzt mit.")).toBeFocused();
+    await page.reload();
+    await expect(zeile("Vorschlag")).toContainText("120,00 €");
+    await expect(uebernehmen).toHaveCount(0);
+
+    await nichtEinplanen.click();
+    await expect(meldung("zählt im Vorschlag nicht mehr.")).toBeFocused();
+    await expect(posten).toBeVisible();
+    await expect(page).not.toHaveURL(/uebernommen=/);
+
+    await mitServerAufrufen(page, () => uebernehmen.click());
+    await expect(zeile("Vorschlag")).toBeVisible();
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(meldung(`Plan ${JAHR} angelegt.`)).toBeFocused();
+    try {
+      await expect(zeile("Plan")).toContainText("120,00 €");
+      // Der Knopf steht am Ende der Zeile, hinter dem Betrag
+      await expect(page.getByRole("table", { name: "Woraus Zinsen und sonstige Aufwendungen besteht" }).locator("tbody td").last()).toContainText("Nicht einplanen");
+      await mitServerAufrufen(page, () => nichtEinplanen.click());
+      await expect(meldung("zählt im Plan nicht mehr.")).toBeFocused();
+      await page.reload();
+      await expect(posten).toContainText("Von Hand ausgenommen");
+      await expect(zeile("Plan")).toHaveCount(0);
+      await mitServerAufrufen(page, () => uebernehmen.click());
+      await expect(meldung("zählt im Plan jetzt mit.")).toBeFocused();
+      await expect(zeile("Plan")).toContainText("120,00 €");
+    } finally {
+      await loeschen(page);
+    }
+  } finally {
+    await gehe(page, buchung);
+    await page.getByRole("row", { name: new RegExp(BUCHUNG) }).getByRole("button", { name: "Buchungszeilen anzeigen" }).click();
+    await page.getByRole("button", { name: `${BUCHUNG} stornieren` }).click();
+    await mitServerAufrufen(page, () => page.getByRole("dialog").getByRole("button", { name: "Stornieren" }).click());
+  }
 });
 
 test("Planung: Eine Veränderung direkt vor dem Klick wird erst gerechnet, nicht mit dem alten Stand gespeichert", async ({ page }) => {
