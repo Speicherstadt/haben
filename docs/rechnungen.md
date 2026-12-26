@@ -400,10 +400,10 @@ Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen 
 
 **Teilen** öffnet das Teilen-Menü deines Geräts mit der Rechnung, etwa um sie nach dem Termin per Messenger zu schicken. Es gibt den Punkt auch bei Angeboten, Auftragsbestätigungen und Lieferscheinen und in der Karte **Mahnungen** der Rechnung.
 
-- Geteilt wird dieselbe Datei wie beim Herunterladen, ohne [Anhänge](#zusätzliche-anhänge). Bei einer XRechnung gehen PDF und XML mit, denn das XML ist die Rechnung. Chrome und Edge teilen keine XML-Dateien; Haben bietet dort das Herunterladen an.
+- Geteilt wird dieselbe Datei wie beim Herunterladen, ohne die [Anhänge](#zusätzliche-anhänge), die in der E-Mail als eigene Dateien mitgehen. Bei einer XRechnung gehen PDF und XML mit, denn das XML ist die Rechnung. Chrome und Edge teilen keine XML-Dateien; Haben bietet dort das Herunterladen an.
 - Entwürfe lassen sich nicht teilen. Eine Mahnung auch nicht, solange die Rechnung [vom Mahnen ausgenommen](rechnungen-zahlung.md#vom-mahnen-ausnehmen) ist.
 - Haben erfährt nicht, ob und an wen du geteilt hast. Die Rechnung gilt danach nicht als versendet, und unter [Per E-Mail](#per-e-mail-versenden) steht nichts davon.
-- Fehlt der Punkt, kann dein Browser keine Dateien teilen, etwa Firefox. Außerdem braucht es HTTPS.
+- Fehlt der Punkt, kann dein Browser keine Dateien teilen, etwa Firefox am Rechner und unter Android. Außerdem braucht es HTTPS.
 
 ## Zusätzliche Anhänge
 

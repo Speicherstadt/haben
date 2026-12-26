@@ -171,7 +171,6 @@ const PATHS = {
   pencil: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />,
   /** Als Artikel speichern: Lesezeichen */
   bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
-  /** Belege hochladen: Pfeil aus der Ablage nach oben */
   /** Teilen-Menü des Geräts: ein Punkt, der sich verzweigt */
   share: (
     <>
@@ -181,6 +180,7 @@ const PATHS = {
       <path d="M8.2 10.7l7.6-4.4M8.2 13.3l7.6 4.4" />
     </>
   ),
+  /** Belege hochladen: Pfeil aus der Ablage nach oben */
   upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
   /** Datei herunterladen: Pfeil in die Ablage nach unten */
   download: <path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,

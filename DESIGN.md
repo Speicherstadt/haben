@@ -144,7 +144,7 @@ Gibt es zu einer Aktion mehrere Wege, steht statt mehrerer Knöpfe ein Menüknop
 
 Hat eine Aktion einen häufigen Weg und seltene Varianten, steht der häufige als Knopf und die Varianten hinter einem Pfeil daneben (`split-btn`), etwa „Position hinzufügen“ im Angebot mit „Optionale Position“. Die Variante wiederholt das Verb des Knopfs nicht, sonst wird das Menü breiter als er. Der Pfeil ist ein `MoreActionsMenu` mit `chevron-down` und eigenem Namen („Weitere Arten von Positionen“).
 
-**Teilen** (`TeilenKnopf`, im Menü einer Zeile `teilen` an `ZeilenAktionen`) steht direkt hinter „PDF herunterladen“ bzw. „XML herunterladen“ und nur, wo der Browser Dateien teilen kann; ein gesperrter Knopf erklärte dort nichts. Lädt die Datei länger als eine Sekunde oder lehnt der Browser ab, sagt es ein `ConfirmDialog` mit dem nächsten Schritt als Hauptaktion („Teilen“, „Herunterladen“, „Erneut versuchen“). Abbrechen im Teilen-Menü zeigt nichts.
+**Teilen** (`TeilenKnopf`, im Menü einer Zeile `teilen` an `ZeilenAktionen`) steht hinter „PDF herunterladen“ bzw. „XML herunterladen“, am Rechner allein im Menü `⋯` der Zeile, und nur, wo der Browser Dateien teilen kann; ein gesperrter Knopf erklärte dort nichts. Lädt die Datei länger als eine Sekunde oder lehnt der Browser ab, sagt es ein `ConfirmDialog` mit dem nächsten Schritt als Hauptaktion („Teilen“, „Herunterladen“, „Erneut versuchen“). Abbrechen im Teilen-Menü zeigt nichts.
 
 ### Beleg-Editoren
 

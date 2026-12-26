@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { saveBlob } from "../lib/download.ts";
 import { errorMessage } from "../lib/format.ts";
 import { ladeDateien, teileDateien, useKannTeilen } from "../lib/teilen.ts";
@@ -19,6 +19,8 @@ export function useTeilen(pfade: readonly string[] | undefined): { teilen: (() =
   const kann = useKannTeilen();
   const [stand, setStand] = useState<Stand | null>(null);
   const laden = useRef<AbortController | null>(null);
+  // Verlässt man die Seite beim Laden, soll sich das Menü nicht auf der nächsten öffnen
+  useEffect(() => () => laden.current?.abort(), []);
 
   function schliessen() {
     laden.current?.abort();
@@ -73,7 +75,10 @@ function TeilenDialog({
   if (stand.art === "fehler") {
     return (
       <ConfirmDialog open title="Teilen hat nicht geklappt" confirmLabel="Erneut versuchen" onConfirm={onErneut} onClose={onClose}>
-        <p>{stand.text}</p>
+        {/* Eigener Absatz, nicht der umbenannte vom Laden: Nur ein neuer Alert wird angesagt */}
+        <p key="fehler" role="alert">
+          {stand.text}
+        </p>
       </ConfirmDialog>
     );
   }
@@ -91,7 +96,7 @@ function TeilenDialog({
       >
         <p>
           {dateien.some(({ name }) => name.endsWith(".xml"))
-            ? "Er nimmt keine XML-Dateien an, und bei einer XRechnung ist das XML die Rechnung. Lade PDF und XML herunter oder verschicke die Rechnung per E-Mail."
+            ? "Er nimmt keine XML-Dateien an, und bei einer XRechnung ist das XML die Rechnung. Lade PDF und XML herunter und verschicke beide von dort."
             : "Lade die Datei herunter und teile sie von dort."}
         </p>
       </ConfirmDialog>
@@ -101,7 +106,7 @@ function TeilenDialog({
   return (
     <ConfirmDialog
       open
-      title={dateien ? "Jetzt teilen?" : "Wird geladen …"}
+      title={dateien ? "Jetzt teilen?" : "Lädt …"}
       confirmLabel="Teilen"
       gesperrt={!dateien}
       onConfirm={() => dateien && onTeilen(dateien)}

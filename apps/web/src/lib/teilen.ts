@@ -44,7 +44,7 @@ export function ladeDateien(pfade: readonly string[], signal: AbortSignal): Prom
 /**
  * Öffnet das Teilen-Menü. Der Browser verlangt dafür einen Tipp, der höchstens fünf Sekunden her ist, und lehnt mit
  * demselben Fehler auch Dateiarten ab, die er nicht teilt (Chrome: XML). Zurück kommt
- * - `fertig`: geteilt oder abgebrochen,
+ * - `fertig`: geteilt, abgebrochen oder ein zweiter Tipp bei offenem Menü,
  * - `bereit`: Der Tipp ist zu lange her, ein neuer (`erneut`) genügt,
  * - `gesperrt`: Der Browser teilt diese Dateien nicht.
  */
@@ -55,8 +55,8 @@ export async function teileDateien(files: File[], erneut: boolean, nav: Navigato
     return "fertig";
   } catch (error) {
     const name = error instanceof DOMException ? error.name : "";
-    if (name === "AbortError") return "fertig";
+    if (name === "AbortError" || name === "InvalidStateError") return "fertig";
     if (name === "NotAllowedError") return getippt ? "gesperrt" : "bereit";
-    throw error;
+    throw new Error("Das Teilen-Menü ließ sich nicht öffnen.", { cause: error });
   }
 }
