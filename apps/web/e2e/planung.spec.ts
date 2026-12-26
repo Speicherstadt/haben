@@ -151,6 +151,21 @@ test("Planung: Eine Veränderung direkt vor dem Klick wird erst gerechnet, nicht
   await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
 });
 
+test("Planung: Der Klick auf „Plan anlegen“ zählt auch, wenn darüber noch die Meldung vom letzten steht", async ({ page }) => {
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+  const feld = page.getByLabel("Veränderung in %");
+  for (const [prozent, regler] of [
+    ["50", "5000"],
+    ["40", "4000"],
+  ] as const) {
+    await feld.fill(prozent);
+    await page.getByRole("button", { name: "Plan anlegen" }).click();
+    await expect(page).toHaveURL(new RegExp(`regler=${regler}`));
+    await expect(page.getByText(/^Noch nicht angelegt/)).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
+});
+
 test("Planung: ungültige Veränderung meldet das Feld, der Vorschlag bleibt", async ({ page }) => {
   await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
   const feld = page.getByLabel("Veränderung in %");
