@@ -114,6 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsdienstleister nach einem neuen HABEN_
     const { id, vorher } = await verbundenMitAltemSchluessel("ebay", await anmelden(EBAY_APP), config);
 
     await expect(anmelden({}, id)).rejects.toThrow("Client-ID, Client Secret und RuName der eBay-App fehlen.");
+    await expect(anmelden({ ...EBAY_APP, ruName: "" }, id)).rejects.toMatchObject({ message: "RuName der eBay-App fehlt.", felder: ["ruName"] });
     await speichern("ebay", await anmelden(EBAY_APP, id), config, id);
     expect(await verbindung()).toMatchObject({ unlesbar: false, lastError: null, naechsterAbrufAb: STAND, bankAccountId: vorher.bankAccountId });
   });

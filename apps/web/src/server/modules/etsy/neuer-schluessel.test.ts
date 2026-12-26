@@ -74,6 +74,12 @@ describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (P
     expect(abrufe).toEqual(["2026-06-28"]);
   });
 
+  it("behält den Stand auch, wenn das Geheimnis vor der Freigabe berichtigt wird", async () => {
+    await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "vertippt" });
+    await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
+    expect(await etsy.etsySummary()).toMatchObject({ connected: false, naechsterAbrufAb: "2026-06-28" });
+  });
+
   it("beginnt beim gewählten Monat, wenn er sich beim neuen Eintragen ändert", async () => {
     await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim", fetchFrom: "2026-02" });
     expect(await etsy.etsySummary()).toMatchObject({ fetchFrom: "2026-02", naechsterAbrufAb: "2026-02-01" });
