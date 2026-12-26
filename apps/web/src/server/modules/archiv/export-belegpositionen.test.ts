@@ -85,9 +85,17 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
     await kostenstellen.setCostCenterArchived(actor, kost2Id, true);
 
     // Altbestand: Kategorie und Privatanteil am Beleg, keine Zeilen in document_splits
-    const alt = await entwurf("Altbestand KG", { positions: [{ category: "telefon", taxRate: 1900, net: 10_000 }] });
-    await sql`delete from document_splits where document_id = ${alt}`;
-    await sql`update documents set category = 'telefon', private_share = 40 where id = ${alt}`;
+    const altbestand = async (supplier: string, extra: Record<string, unknown>) => {
+      const id = await entwurf(supplier, extra);
+      await sql`delete from document_splits where document_id = ${id}`;
+      await sql`update documents set category = 'telefon', private_share = 40 where id = ${id}`;
+    };
+    await altbestand("Altbestand KG", { positions: [{ category: "telefon", taxRate: 1900, net: 10_000 }] });
+    await altbestand("Altbestand Overseas", {
+      currency: "USD",
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
+      positions: [{ category: "telefon", taxRate: 1900, net: 10_000 }],
+    });
 
     const chunks: Uint8Array[] = [];
     for await (const chunk of exporter.exportYear(2026, new Date("2026-10-02T10:00:00Z"))) chunks.push(chunk);
@@ -150,12 +158,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
 
   it("Altbestand ohne gespeicherte Positionen steht mit einer Zeile je Steuersatz darin", () => {
     expect(von("Altbestand KG").map((p) => [p.Position, p.Kategorie, p.Netto, p.Steuer])).toEqual([["1", "telefon", "100,00", "19,00"]]);
+    expect(von("Altbestand Overseas").map((p) => [p.Netto, p.Währung, p["Netto in Währung"]])).toEqual([["50,00", "USD", "100,00"]]);
   });
 
   it("die Positionen ergeben je Beleg Netto und Steuer der belege.csv", () => {
     const cent = (betrag: string) => Math.round(Number(betrag.replace(",", ".")) * 100);
     const summe = (id: string, spalte: string) => positionen.filter((p) => p["Beleg-ID"] === id).reduce((s, p) => s + cent(p[spalte]!), 0);
-    expect(belege).toHaveLength(5);
+    expect(belege).toHaveLength(6);
     for (const b of belege) expect([summe(b.ID!, "Netto"), summe(b.ID!, "Steuer")], b.Lieferant).toEqual([cent(b.Netto!), cent(b.Vorsteuer!)]);
   });
 

@@ -32,3 +32,7 @@ description: >-
   - Entnahmezeilen in Dauerbelegen, deren Vorlage keinen `parentKey` trägt, etwa aus einem Import. Das Formular setzt ihn an der Zeile nach Fläche (#2812) selbst; bei einer Prozent-Entnahme setzt ihn die Datenmigration der Vorlagen mit Prozentwert (#1975), der Lauf macht daraus `parent_id`.
   - Belege, die im bisherigen Aufteilungsformular gespeichert werden: Es kennt den Verweis nicht, die Beträge bleiben.
 - **Nicht nach außen:** REST-API, `belege.csv` und der Feldvertrag der Belegvorlagen geben den Verweis nicht aus.
+
+### Nachtrag (26. Dezember 2026): das Jahresarchiv nennt den Verweis
+
+`belege/positionen.csv` im Jahresarchiv gibt den Verweis als Nummer der Position aus („Gehört zu Position“). Ohne ihn ließe sich in einer Prüfung nicht sagen, zu welcher Ausgabe ein Privatanteil gehört. `belege.csv`, REST-API und Feldvertrag bleiben ohne Verweis.

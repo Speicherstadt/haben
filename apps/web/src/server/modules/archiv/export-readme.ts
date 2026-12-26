@@ -59,7 +59,16 @@ lieferscheine/           Nur wenn vorhanden: festgeschriebene Lieferscheine als
 belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und
-                         ursprünglichem Dateinamen.
+                         ursprünglichem Dateinamen. „Privatanteil %“ ist leer, wenn
+                         der private Teil als Betrag in positionen.csv steht.
+belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
+                         Konto, Beschreibung, Steuersatz, Netto, Steuer, Netto in
+                         Belegwährung und Kostenstellen; die Beleg-ID ist die ID in
+                         belege.csv. Ein Privatanteil hat die Kategorie
+                         „privatentnahme“ und nennt die Position, zu der er gehört.
+                         Belege von vor den Positionen haben eine Zeile je Steuersatz
+                         mit dem ganzen Betrag, ihr Privatanteil steht als
+                         Prozentsatz in belege.csv.
 belege/verrechnungen.csv Nur wenn vorhanden: Verrechnungen zweier Eingangsbelege ohne
                          Zahlung (etwa eine Gutschrift gegen eine Rechnung), je
                          Verrechnung beide Seiten mit Datum, Betrag und Grund;
