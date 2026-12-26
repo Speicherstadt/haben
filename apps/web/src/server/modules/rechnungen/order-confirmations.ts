@@ -53,7 +53,10 @@ export const directConfirmationSchema = z.strictObject({
   issueDate: issueDate.optional(),
   contactId: z.uuid(),
   // Kostenstellen trägt erst die Rechnung; das strenge Schema lehnt sie ab, statt sie zu verwerfen
-  lines: z.array(invoiceDraftLineSchema.omit({ kost1Id: true, kost2Id: true }).strict()).min(1, "Mindestens eine Position eintragen.").max(200),
+  lines: z
+    .array(invoiceDraftLineSchema.omit({ kost1Id: true, kost2Id: true }).strict())
+    .min(1, "Mindestens eine Position eintragen.")
+    .max(200),
   serviceFrom: fields.serviceFrom.optional(),
   serviceTo: fields.serviceTo.optional(),
   buyerOrderReference: fields.buyerOrderReference,
