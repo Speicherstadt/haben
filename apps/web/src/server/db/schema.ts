@@ -83,6 +83,7 @@ import {
   type Prozent,
   PAYMENT_PROVIDER_KEYS,
   INVOICE_RECURRENCE_PATTERN,
+  PLANPOSTEN_RHYTHMEN,
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
 } from "@haben/core";
@@ -4245,6 +4246,30 @@ export const bankTransactions = pgTable(
 );
 
 /**
+ * Vorgemerkte Umsätze (#1394): von der Bank angekündigt, noch nicht gebucht. Nur zur Anzeige; jeder Abruf ersetzt, was die Bank
+ * nicht mehr nennt (vormerkungen.ts). Eigene Tabelle, weil `bank_transactions` ab Import unveränderlich ist.
+ */
+export const bankPendingTransactions = pgTable(
+  "bank_pending_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id),
+    /** Tag, den die Bank nennt; null ohne Angabe */
+    bookingDate: date("booking_date", { mode: "string" }),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    // Eigene Spaltennamen: haben_audit_omitted_columns lässt diese drei im Änderungsprotokoll weg. Vieles bucht die Bank nie,
+    // und aus dem Protokoll lässt sich nichts löschen
+    counterpartyName: text("pending_counterparty_name").notNull().default(""),
+    counterpartyIban: text("pending_counterparty_iban"),
+    purpose: text("pending_purpose").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bank_pending_transactions_account").on(t.bankAccountId)],
+);
+
+/**
  * Quellenbindung des Importvertrags (#306): Konto und Kennung beim Anbieter. Eine neue Verbindung oder erneute Zustimmung
  * mit derselben Kennung findet dieselbe Bindung, es entsteht kein zweites logisches Konto. Nur anhängen.
  */
@@ -4886,6 +4911,35 @@ export const liquiditySnapshots = pgTable(
   (t) => [
     uniqueIndex("liquidity_snapshots_week").on(t.week),
     check("liquidity_snapshots_week_of_date", sql`${t.week} = ${t.date} - (extract(isodow from ${t.date})::int - 1)`),
+  ],
+);
+
+/** Planposten der Liquiditätsvorschau (#2760): erwartete Zahlungen von Hand, ohne Rechnung oder Beleg; sie buchen nichts */
+export const liquidityPlanItems = pgTable(
+  "liquidity_plan_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    text: text("text").notNull(),
+    direction: text("direction", { enum: ["ein", "aus"] }).notNull(),
+    /** Brutto, immer positiv */
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    firstDate: date("first_date", { mode: "string" }).notNull(),
+    /** Leer: einmalig */
+    recurrence: text("recurrence", { enum: PLANPOSTEN_RHYTHMEN }),
+    /** Letzter möglicher Tag, einschließlich */
+    endDate: date("end_date", { mode: "string" }),
+    certainty: text("certainty", { enum: ["fest", "erwartet", "geschaetzt"] }).notNull(),
+    /** Steigt mit jeder Änderung: Ein zweites Fenster mit altem Stand überschreibt nichts */
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("liquidity_plan_items_text", sql`length(btrim(${t.text})) > 0`),
+    check("liquidity_plan_items_direction", sql`${t.direction} in ('ein', 'aus')`),
+    check("liquidity_plan_items_amount", sql`${t.amount} > 0`),
+    check("liquidity_plan_items_recurrence", sql`${t.recurrence} in ('P1M', 'P3M', 'P1Y')`),
+    check("liquidity_plan_items_end", sql`${t.endDate} is null or (${t.recurrence} is not null and ${t.endDate} >= ${t.firstDate})`),
+    check("liquidity_plan_items_certainty", sql`${t.certainty} in ('fest', 'erwartet', 'geschaetzt')`),
   ],
 );
 
