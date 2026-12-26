@@ -157,7 +157,7 @@ export const INVOICE_DUNNING_ROUTES: ApiRoute[] = [
       "kommt diese Mahnung zurück; eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist, die Rechnung offen ist, " +
       "ihre Frist noch läuft und es keine höhere Stufe gibt. Liegt im Bankabgleich ein nicht zugeordneter Eingang, der zur Rechnung passt (Rechnungsnummer im " +
       "Verwendungszweck oder genau der offene Betrag), mahnt Haben nicht. Bei einer Ratenzahlung fordert die Mahnung nur die fehlenden Raten; " +
-      "ist eine gemahnte Rate bezahlt, beginnt die nächste verpasste wieder bei Stufe 1. Gebühren und Zinsen bucht Haben nicht.",
+      "sind alle gemahnten Raten bezahlt, beginnt die nächste verpasste wieder bei Stufe 1. Gebühren und Zinsen bucht Haben nicht.",
     requestBody: "DunningCreate",
     responses: {
       200: { schema: "DunningCreated", description: "Die Mahnung, mit diesem Aufruf erstellt oder schon vorhanden, mit dem Ergebnis des Versands" },

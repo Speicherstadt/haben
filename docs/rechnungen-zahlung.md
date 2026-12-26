@@ -108,9 +108,9 @@ Gebucht wird beim Erzeugen nichts. Die Rechnung bleibt offen, bis der Bankabglei
 
 ## Ratenzahlung
 
-Kann ein Kunde eine offene Rechnung nicht auf einmal zahlen, vereinbarst du Raten: auf der Seite der Rechnung unter **Zahlungen** mit **Ratenzahlung vereinbaren**. Du gibst die Zahl der Raten oder den Betrag je Rate, den ersten Termin und den Abstand an. Haben rechnet die Raten aus, der Rest steht in der letzten; jeder Termin und jeder Betrag lässt sich ändern. Fällt ein Termin auf ein Wochenende oder einen Feiertag, gilt wie bei der [Fälligkeit](#fälligkeit) der nächste Werktag. Zusammen ergeben sie den offenen Betrag, es sind 2 bis 60 Raten.
+Kann ein Kunde eine offene Rechnung nicht auf einmal zahlen, vereinbarst du Raten: auf der Seite der Rechnung unter **Zahlungen** mit **Ratenzahlung vereinbaren**. Du gibst die Zahl der Raten oder den Betrag je Rate, den ersten Termin und den Abstand an. Haben rechnet die Raten aus, der Rest steht in der letzten; jeder Termin und jeder Betrag lässt sich ändern. Fällt ein Termin auf ein Wochenende oder einen Feiertag, gilt wie bei der [Fälligkeit](#fälligkeit) der nächste Werktag. Zusammen ergeben sie den offenen Betrag, es sind 2 bis 60 Raten. Eine offene Rechnungskorrektur verrechnest du vorher.
 
-- **Unverändert bleiben** die Rechnung, ihre Buchung und die Umsatzsteuer. Bei Sollversteuerung ist die Steuer schon mit der Leistung fällig, auch wenn der Kunde später zahlt.
+- **Unverändert bleiben** die Rechnung, ihre Buchung und die Umsatzsteuer. Bei Sollversteuerung entsteht die Steuer schon im Voranmeldungszeitraum der Leistung ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)), auch wenn der Kunde später zahlt.
 - **Fällig wird nur die verpasste Rate**, am Tag nach ihrem Termin. Zahlungen füllen die Raten der Reihe nach, egal wie viel auf einmal kommt; Skonto, Ausbuchung und Verrechnung zählen mit. Rechnungsliste, [Mahnwesen](#mahnwesen), [offene Posten](auswertungen.md#offene-posten) und [Liquiditätsvorschau](liquiditaet.md) rechnen mit den Raten.
 - **Schreiben:** Haben legt die Vereinbarung als PDF im Briefbogen ab, in der Sprache der Rechnung. Du findest es unter **Ratenzahlung** und schickst es dort **per E-Mail**. Es nennt Rechnung, offenen Betrag, Termine und Bankverbindung, aber keine Zinsen und nicht, was bei Verzug gilt. Willst du das vereinbaren, brauchst du ein eigenes Schreiben.
 - **Rest fällig stellen** macht alle späteren Raten heute fällig, ab morgen lassen sie sich mahnen. Von selbst passiert das nie. Ob du es verlangen darfst, hängt von eurer Vereinbarung ab.
@@ -138,7 +138,7 @@ Bei einer aus sevDesk übernommenen Rechnung zählt die Mahnstufe aus sevDesk mi
 
 Rechnungen, die ein eigener Dienst über die REST-API anlegt, kann er mit eigenem Recht auch selbst mahnen, nie aber, solange eine passende Zahlung im Bankabgleich auf ihre Zuordnung wartet ([Rechnungen mahnen](api-mahnen.md)).
 
-Gemahnt wird der volle offene Betrag, bei einer [Ratenzahlung](#ratenzahlung) nur, was an Raten fehlt. Das Schreiben nennt dann jede fehlende Rate mit ihrem Termin; ist sie bezahlt, beginnt die nächste verpasste wieder mit der Zahlungserinnerung. Bot die Rechnung [Skonto](#skonto) an, ist dessen Frist bei der Mahnung vorbei (sie endet spätestens mit dem Zahlungsziel); das Schreiben sagt deshalb unter der Zahlungsaufforderung, dass das Skonto entfallen ist.
+Gemahnt wird der volle offene Betrag, bei einer [Ratenzahlung](#ratenzahlung) nur, was an Raten fehlt. Das Schreiben nennt dann jede fehlende Rate mit ihrem Termin. Sind alle gemahnten Raten bezahlt, beginnt die nächste verpasste wieder mit der Zahlungserinnerung. Bot die Rechnung [Skonto](#skonto) an, ist dessen Frist bei der Mahnung vorbei (sie endet spätestens mit dem Zahlungsziel); das Schreiben sagt deshalb unter der Zahlungsaufforderung, dass das Skonto entfallen ist.
 
 Im Formular legst du fest:
 

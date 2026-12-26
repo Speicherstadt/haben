@@ -104,7 +104,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `fristen` | offene Steuerfristen, auf Wunsch auch Erledigtes der letzten 60 Tage |
 | `offene_posten` | offene Forderungen und Verbindlichkeiten mit Summen und Tagen über Fälligkeit |
 | `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten samt Link zur Quelle; `skonto` nimmt Verbindlichkeiten zum Skonto-Termin, `szenario` und `tage` rechnen daneben, dass [ein Kunde später zahlt](liquiditaet.md#szenario-kunde-zahlt-später), `ohnePlanposten` lässt [Planposten](liquiditaet.md#szenario-ohne-planposten) weg |
-| `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe, „nicht mahnen bis“ und bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) den fehlenden Raten |
+| `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe, „nicht mahnen bis“ und dem überfälligen Teil, bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) nur die fehlenden Raten |
 | `rechnungen` | Ausgangsrechnungen, filterbar nach Status, Jahr und Kunde oder Rechnungsnummer |
 | `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde, Auftragsbestätigung oder Rechnung |
 | `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf zu einer Auftragsbestätigung mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
