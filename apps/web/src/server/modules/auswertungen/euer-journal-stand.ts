@@ -29,6 +29,8 @@ export interface Stand {
 export interface Rahmen {
   zeilen: Zeile[];
   gesamt: number;
+  /** Nach Verrechnungen: was sie je Zeile nur von einer Kostenstelle auf die andere hängen; `zeilen` haben es nicht */
+  umgehaengt?: Kostenanteile;
 }
 
 export function kostenZusammen(a: EuerKostenanteil[] | undefined, b: EuerKostenanteil[] | undefined, vorzeichen: 1 | -1 = 1) {
@@ -42,6 +44,31 @@ export function kostenZusammen(a: EuerKostenanteil[] | undefined, b: EuerKostena
   for (const teil of b ?? []) add(teil, vorzeichen);
   return [...gruppen.values()];
 }
+
+/**
+ * Eine Zeile, deren Kostenstellen sich zum Teil aufheben, als zwei: was sie mindert, und leer das, was sie nur von einer
+ * Kostenstelle auf die andere hängt. −100,00 € ohne und +99,99 € mit „LEHRE“ mindern um 0,01 € und hängen 99,99 € um.
+ */
+export function umhaengungGetrennt(z: Zeile): Zeile[] {
+  const teile = kostenZusammen(z.kostenanteile, undefined) ?? [];
+  const seite = (vorzeichen: 1 | -1) => teile.filter((t) => vorzeichen * t.betrag > 0);
+  const umgehaengt = Math.min(...([1, -1] as const).map((v) => Math.abs(seite(v).reduce((summe, t) => summe + t.betrag, 0))));
+  if (umgehaengt === 0) return [z];
+  const kostenanteile = kostenZusammen(euerKostenanteile(seite(1), umgehaengt), euerKostenanteile(seite(-1), -umgehaengt));
+  return [
+    { ...z, kostenanteile: kostenZusammen(teile, kostenanteile, -1) },
+    { ...z, debit: 0, credit: 0, kostenanteile },
+  ];
+}
+
+/** Hängt mehr um, als sie mindert */
+const haengtVorAllemUm = (z: Zeile) => (z.kostenanteile ?? []).reduce((summe, t) => summe + Math.abs(t.betrag), 0) > 3 * Math.abs(z.debit - z.credit);
+
+/**
+ * Die Zeilen einer Korrektur, wenn sie erstattet wird. Hängt eine vor allem um, zählt das nach dem erstatteten Teil, wie bei einer
+ * Verrechnung: Nach dem gerundeten Anteil der Zeile hinge es an einem Cent, und Erstattung und Verrechnung gingen nicht auf.
+ */
+export const zeilenDerKorrektur = (zeilen: readonly Zeile[]): Zeile[] => zeilen.flatMap((z) => (haengtVorAllemUm(z) ? umhaengungGetrennt(z) : [z]));
 
 /** `anteile` je Zeile nach deren Kostenstellen, wenn `betrag` ausgeglichen ist */
 const kostenBei = (rahmen: Rahmen, betrag: number, anteile: readonly number[]): Kostenanteile =>

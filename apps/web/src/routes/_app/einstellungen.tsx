@@ -298,6 +298,8 @@ function SettingsPage() {
           )}
           {bereich === "rechnungen" && (
             <>
+              {/* Zuerst: Die Nummern der Belege können die Kundennummer enthalten ({KUNDENNR}), umgekehrt nicht (#4169) */}
+              <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
               {([numbering.invoice, numbering.quote, numbering.orderConfirmation, numbering.deliveryNote] as const).map((kreis) => (
                 <NumberingCard key={kreis.kind} numbering={kreis} />
               ))}
@@ -305,7 +307,6 @@ function SettingsPage() {
               <PlanTemplatesCard templates={company.paymentPlanTemplates} />
               <InvoiceAttachments kind="standard" attachments={quoteDefaultAttachments} editable />
               <QuoteReminderCard days={company.quoteReminderDays} />
-              <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
             </>
           )}
           {bereich === "belegtexte" && <BelegtexteCard texte={company.belegtexte} markenprofile={markenprofile} />}
