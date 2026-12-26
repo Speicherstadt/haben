@@ -51,6 +51,14 @@ describe("ladeDateien", () => {
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/rechnung/a/pdf?download", "/api/rechnung/a/xml?download"]);
   });
 
+  it("lässt sich abbrechen", async () => {
+    vi.stubGlobal("fetch", async (_url: string, { signal }: RequestInit) => {
+      signal?.throwIfAborted();
+      return antwort("Angebot-1.pdf", "application/pdf");
+    });
+    await expect(ladeDateien(["/api/angebot/a"], AbortSignal.abort())).rejects.toThrow(expect.objectContaining({ name: "AbortError" }));
+  });
+
   it("wirft den Text des Servers, wenn eine Datei fehlt", async () => {
     vi.stubGlobal("fetch", async () => new Response("Nicht gefunden", { status: 404 }));
     await expect(ladeDateien(["/api/angebot/a"], new AbortController().signal)).rejects.toThrow("Nicht gefunden");
@@ -81,7 +89,11 @@ describe("teileDateien", () => {
     expect(await teileDateien([pdf], true, { share })).toBe("gesperrt");
   });
 
-  it("wirft jeden anderen Fehler", async () => {
-    await expect(teileDateien([pdf], false, { share: abgelehnt("DataError") })).rejects.toThrow();
+  it("übergeht einen zweiten Tipp, solange das Teilen-Menü offen ist", async () => {
+    expect(await teileDateien([pdf], false, { share: abgelehnt("InvalidStateError") })).toBe("fertig");
+  });
+
+  it("nennt jeden anderen Fehler auf Deutsch statt mit dem Text des Browsers", async () => {
+    await expect(teileDateien([pdf], false, { share: abgelehnt("DataError") })).rejects.toThrow("Das Teilen-Menü ließ sich nicht öffnen.");
   });
 });

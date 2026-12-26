@@ -3,7 +3,8 @@ import { SESSION } from "./daten.ts";
 import { axeVerstoesse, bestaetigen, editorMenue, kundeWaehlen } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe } from "./warten.ts";
+import { geteilt, teilenNachstellen } from "./teilen.ts";
+import { abgearbeitet, gehe } from "./warten.ts";
 
 /** Schnellaktionen (Herunterladen, Drucken, ⋯-Menü) in den Beleglisten (#3468) */
 
@@ -88,6 +89,7 @@ test.afterAll(async ({ browser }) => {
 });
 
 test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffnen, Kopieren und axe", async ({ page }) => {
+  await teilenNachstellen(page);
   await gehe(page, "/rechnungen");
   const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
   await expect(zeile).toBeVisible();
@@ -132,6 +134,7 @@ test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffne
   const entwurfZeile = page.locator(`.doc-wrap:has(a.table-row[href="/rechnungen/${draftId}"])`);
   await expect(entwurfZeile).toBeVisible();
   await entwurfZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await expect(entwurfZeile.getByRole("menuitem", { name: "Teilen" })).toHaveCount(0);
   await entwurfZeile.getByRole("menuitem", { name: "Entwurf löschen" }).click();
   await expect(page.getByRole("dialog")).toContainText("Entwurf löschen?");
   await bestaetigen(page, "Abbrechen");
@@ -163,6 +166,7 @@ test("Rechnungsliste bündelt Schnellaktionen am Handy im ⋯-Menü ohne Überla
 });
 
 test("Angebotsliste: PDF-Download, Drucken und Kopieren mit Aufräumen", async ({ page }) => {
+  await teilenNachstellen(page);
   await gehe(page, "/angebote");
   const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
   await expect(zeile).toBeVisible();
@@ -182,6 +186,7 @@ test("Angebotsliste: PDF-Download, Drucken und Kopieren mit Aufräumen", async (
   const entwurfZeile = page.locator(`.doc-wrap:has(a.table-row[href="/angebote/${draftId}"])`);
   await expect(entwurfZeile).toBeVisible();
   await entwurfZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await expect(entwurfZeile.getByRole("menuitem", { name: "Teilen" })).toHaveCount(0);
   await entwurfZeile.getByRole("menuitem", { name: "Entwurf löschen" }).click();
   await expect(page.getByRole("dialog")).toContainText("Entwurf löschen?");
   await bestaetigen(page, "Abbrechen");
@@ -235,31 +240,6 @@ test("Lieferscheine: festgeschriebener mit PDF-Knöpfen, Entwurf ohne PDF-Knöpf
     }
   }
 });
-
-type Geteilt = { name: string; type: string; anfang: string }[];
-
-/**
- * Stellt das Teilen-Menü nach, das Chromium unter Linux nicht hat, und merkt sich, was ankommt. Mit `fehler` lehnt es ab:
- * `AbortError` ist Abbrechen, `NotAllowedError` eine Datei, die der Browser nicht teilt.
- */
-async function teilenNachstellen(page: Page, fehler?: "AbortError" | "NotAllowedError") {
-  await page.addInitScript((name) => {
-    const geteilt: Geteilt[] = [];
-    const lesen = async (datei: File) => ({ name: datei.name, type: datei.type, anfang: (await datei.text()).slice(0, 5) });
-    Object.assign(window, { geteilt });
-    Object.defineProperty(navigator, "canShare", { configurable: true, value: (data?: ShareData) => Boolean(data?.files?.length) });
-    Object.defineProperty(navigator, "share", {
-      configurable: true,
-      value: async (data: ShareData) => {
-        if (!navigator.userActivation.isActive) throw new DOMException("Kein Tipp", "NotAllowedError");
-        geteilt.push(await Promise.all((data.files ?? []).map(lesen)));
-        if (name) throw new DOMException("Nachgestellt", name);
-      },
-    });
-  }, fehler);
-}
-
-const geteilt = (page: Page) => page.evaluate(() => (window as unknown as { geteilt: Geteilt[] }).geteilt);
 
 const zeileMit = (page: Page, text: string | RegExp) => page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasText: text }).first();
 const festgeschrieben = (page: Page) => page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasNotText: "Entwurf" }).first();
@@ -346,4 +326,39 @@ test("Teilen fragt nach langem Laden noch einmal und bietet sonst das Herunterla
   await expect(dialog).toContainText("Haben ist gerade nicht erreichbar.");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test("Teilen hört auf, wenn man das Laden abbricht oder die Seite verlässt (#4054)", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await teilenNachstellen(page);
+  await gehe(page, "/angebote");
+  const { promise: angekommen, resolve: liefern } = Promise.withResolvers<void>();
+  await page.route("**/api/angebot/*?download", async (route) => {
+    await angekommen;
+    // Die Anfrage gibt es dann nicht mehr
+    await route.continue().catch(() => {});
+  });
+  const abgebrochen = () => page.waitForEvent("requestfailed", (request) => request.url().includes("/api/angebot/"));
+  const dialog = page.getByRole("dialog");
+
+  await teilenAusMenue(festgeschrieben(page));
+  await expect(dialog).toContainText("Wird geladen …");
+  const nachAbbrechen = abgebrochen();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await nachAbbrechen;
+  await expect(dialog).toHaveCount(0);
+
+  await festgeschrieben(page).locator("a.table-row").click();
+  await page.waitForURL(/\/angebote\/[0-9a-f-]{36}$/);
+  const unterwegs = page.waitForRequest("**/api/angebot/*?download");
+  await page.getByRole("button", { name: "Teilen", exact: true }).click();
+  await unterwegs;
+  const nachVerlassen = abgebrochen();
+  await page.goBack();
+  await nachVerlassen;
+
+  liefern();
+  await abgearbeitet(page);
+  await expect(dialog).toHaveCount(0);
+  expect(await geteilt(page)).toHaveLength(0);
 });
