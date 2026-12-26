@@ -287,6 +287,11 @@ test("Kundenart: am Kontakt gewählt, im Entwurf zu sehen; das festgeschriebene 
   // Aus dem Namen schließt Haben nichts
   await expect(kundenart()).toHaveText("Ungeklärt");
   await pickOption(kundenart(), "GmbH");
+  // Die Auswahl allein zählt als ungespeicherte Änderung (#2550)
+  await page.getByRole("link", { name: "Rechnungen", exact: true }).first().click();
+  const rueckfrage = page.getByRole("dialog", { name: "Ohne Speichern verlassen?" });
+  await expect(rueckfrage).toBeVisible();
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
   // Die Rolle kurz abgewählt: Die Auswahl steht danach noch da
   const kunde = page.getByRole("checkbox", { name: "Kunde", exact: true });
   await kunde.uncheck();

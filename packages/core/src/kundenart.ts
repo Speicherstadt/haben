@@ -1,6 +1,7 @@
 /*
  * Kundenart eines Kontakts (#781): Privatperson oder Rechtsform, gepflegt nur von Hand und nie aus Name oder USt-IdNr.
- * abgeleitet. An Steuer und Buchungen ändert sie nichts. Die Rechtsform der eigenen Firma steht in rechtsform.ts.
+ * abgeleitet. An Steuer und Buchungen ändert sie nichts. Die Schlüssel stehen in festgeschriebenen Angeboten: nie umbenennen
+ * oder entfernen. Die Rechtsform der eigenen Firma steht in rechtsform.ts.
  */
 export const KUNDENARTEN = {
   ungeklaert: "Ungeklärt",
