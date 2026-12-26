@@ -409,7 +409,7 @@ Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bund
 Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen und Mahnungen. Auf der Seite der Rechnung unter **Per E-Mail**:
 
 1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular, vorbelegt mit dem Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte.md)) und Betreff und Text aus der Vorlage; unter dem Feld steht, woher die Adresse kommt. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
-2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** oder **Versand planen** über **Entfernen** wieder aus der Auswahl nehmen. Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den geplanten Versand danach abbrichst.
+2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** oder **Versand planen** über **Entfernen** wieder aus der Auswahl nehmen. Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den geplanten Versand danach zurücknimmst.
 3. **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
 4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen. Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht sie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist. Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
 5. **Jetzt senden** verschickt die Mail sofort, **Später senden …** [zu einem gewählten Zeitpunkt](#später-senden).
@@ -426,14 +426,14 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 ### Später senden
 
-**Später senden …** blendet Datum und volle Stunde in deutscher Zeit ein, vorgeschlagen ist der nächste Werktag um 8 Uhr. **Versand planen** hält Empfänger, Kopien, Betreff, Text und Anhänge so fest, wie sie im Formular stehen; Absender und Signatur kommen beim Senden aus den Einstellungen. Unter **Per E-Mail** steht dann „Geplant für 12.05., 8 Uhr“ mit **Ändern** und **Abbrechen**. Über **Ändern** und **Jetzt senden …** schickst du die E-Mail doch sofort.
+**Später senden …** blendet Datum und volle Stunde in deutscher Zeit ein, vorgeschlagen ist der nächste Werktag um 8 Uhr. **Versand planen** hält Empfänger, Kopien, Betreff, Text und Anhänge so fest, wie sie im Formular stehen; Absender und Signatur kommen beim Senden aus den Einstellungen. Unter **Per E-Mail** steht dann „Geplant für 12.05., 8 Uhr“ mit **Ändern** und **Versand zurücknehmen**. Über **Ändern** und **Jetzt senden …** schickst du die E-Mail doch sofort.
 
-- **Entfällt:** Stornierst du die Rechnung vorher oder sendest sie von Hand, geht die geplante E-Mail nicht mehr hinaus. Der Grund steht am Beleg.
+- **Entfällt:** Stornierst oder korrigierst du die Rechnung vorher oder sendest sie von Hand, geht die geplante E-Mail nicht mehr hinaus. Der Grund steht am Beleg.
 - **Haben lief zum Termin nicht:** Die E-Mail geht nach dem nächsten Start hinaus, wenn der Termin höchstens einen Tag her ist. Sonst bleibt sie liegen.
-- **Nicht gesendet:** Eine gescheiterte oder liegen gebliebene E-Mail steht auf der Übersicht unter **Zu erledigen**. Haben versucht es nicht von selbst noch einmal. Am Beleg sendest oder planst du sie mit **Neu senden** oder nimmst die Meldung mit **Verwerfen** weg. Wer nur [Angebote und Rechnungsentwürfe](steuerberatung.md#angebote-und-rechnungen) bearbeitet, hat keine Übersicht und sieht die Meldung am Angebot.
+- **Nicht gesendet:** Eine gescheiterte oder liegen gebliebene E-Mail steht auf der Übersicht unter **Zu erledigen**. Haben versucht es nicht von selbst noch einmal. Am Beleg sendest oder planst du sie mit **Neu senden** oder nimmst die Meldung mit **Meldung verwerfen** weg. Wer nur [Angebote und Rechnungsentwürfe](steuerberatung.md#angebote-und-rechnungen) bearbeitet, hat keine Übersicht und sieht die Meldung am Angebot.
 - **Ungeklärt:** Endete Haben mitten im Senden oder antwortete der Mailserver nicht mehr, kann die E-Mail schon hinausgegangen sein. Auch das steht unter **Zu erledigen**; frag beim Kunden nach, bevor du sie noch einmal sendest.
 
-Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, ersetzt oder beantwortet sind; Entwürfe und Mahnungen nicht.
+Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, korrigiert, ersetzt oder beantwortet sind; Entwürfe, Mahnungen und das [Nachfassen](angebote.md#nachfassen) nicht.
 
 ### Vorlagen
 

@@ -171,7 +171,7 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand: gescheitert oder ungeklär
       expect(u.sent).toHaveLength(1);
     });
 
-    it("„Abbrechen“ auf einer alten Seite meldet, dass sie schon hinausging", async () => {
+    it("„Versand zurücknehmen“ auf einer alten Seite meldet, dass sie schon hinausging", async () => {
       await planen();
       const seen = await gezeigt();
       await lauf();

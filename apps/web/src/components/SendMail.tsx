@@ -268,7 +268,15 @@ export function SendMailForm({
         copyToMe={state.copyToMe}
         onCopyToMe={state.setCopyToMe}
       />
-      {state.sendTime && <SendTimeFields time={state.sendTime} onTime={state.setSendTime} error={fehler("date")} focus={state.timeClicked} />}
+      {state.sendTime && (
+        <SendTimeFields
+          time={state.sendTime}
+          onTime={state.setSendTime}
+          error={fehler("date")}
+          focus={state.timeClicked}
+          schedulerOff={state.schedule?.schedulerOff === true}
+        />
+      )}
       {error && (
         <div className="banner banner-danger" role="alert" style={{ overflowWrap: "anywhere" }}>
           {error}

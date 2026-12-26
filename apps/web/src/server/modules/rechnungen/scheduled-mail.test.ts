@@ -1,5 +1,5 @@
 import { berlinInstant } from "@haben/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { actor, faellig, jetzt, lines, nachricht, postfachVoll, spaeter, termin, versandUmgebung } from "./test-geplanter-versand.ts";
@@ -7,10 +7,18 @@ import { actor, faellig, jetzt, lines, nachricht, postfachVoll, spaeter, termin,
 /* Geplanter Versand (#4062): genau einmal, zur Berliner Stunde, und nie für ein Dokument, das inzwischen überholt ist */
 describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
   const { u, planen, lauf, stand, angebot } = versandUmgebung({ mailTransport: () => import("../mail/mail.ts"), umsatzStand: kleinunternehmerStand });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("sendet zum Termin genau einmal, mit dem beim Planen gewählten Inhalt, und das Protokoll nennt den tatsächlichen Zeitpunkt", async () => {
     await planen();
-    expect(await stand()).toEqual({ id: expect.any(String), status: "planned", note: null, label: "12.05., 8 Uhr", to: nachricht.to });
+    expect(await stand()).toEqual({
+      id: expect.any(String),
+      status: "planned",
+      note: null,
+      label: "12.05., 8 Uhr",
+      to: nachricht.to,
+      schedulerOff: false,
+    });
     await lauf(new Date(faellig.getTime() - 1000));
     expect(u.sent).toEqual([]);
 
@@ -100,6 +108,54 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
     expect(u.sent).toHaveLength(0);
     expect(await stand()).toMatchObject({ status: "dropped", note: expect.stringMatching(/storniert/) });
     await expect(planen()).rejects.toThrow(/storniert/);
+  });
+
+  it("sendet eine korrigierte Rechnung nicht und nennt die Korrektur; deren Entwurf ändert noch nichts, das spätere Storno geht vor", async () => {
+    await planen();
+    const korrektur = await u.rechnungen.createCorrection(actor, u.rechnung.id, "2026-05-11");
+    expect(await stand()).toMatchObject({ status: "planned" });
+    const { draftInputOf } = await import("./external-reference.ts");
+    const { invoice, lines: rows } = (await u.rechnungen.getInvoice(korrektur.id))!;
+    const input = draftInputOf(invoice, rows);
+    await u.rechnungen.updateDraft(actor, korrektur.id, { ...input, lines: [{ ...input.lines[0]!, unitPrice: -20_000 }] });
+    const { number } = await u.rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+    const entfallen = { status: "dropped", note: `Die Rechnung ist korrigiert mit ${number}.` };
+    expect(await stand()).toMatchObject(entfallen);
+    expect(await lauf()).toEqual({ sent: 0, dropped: 1, errors: [] });
+    expect(await stand()).toMatchObject(entfallen);
+    await expect(planen()).rejects.toThrow(entfallen.note);
+    expect(await u.rechnungen.scheduleDraft(u.rechnung, jetzt)).toBeNull();
+
+    // Die Korrektur selbst lässt sich planen
+    await planen({ kind: "rechnung", id: korrektur.id });
+    expect(await lauf()).toEqual({ sent: 1, dropped: 0, errors: [] });
+    expect(u.sent[0]!.attachments!.map((a) => a.filename)).toEqual([expect.stringContaining(number!)]);
+
+    await u.rechnungen.cancelInvoice(actor, u.rechnung.id, "2026-05-12");
+    await expect(planen()).rejects.toThrow(/storniert mit/);
+  });
+
+  it("Nachfassen (#4052) ist eine weitere E-Mail: Der geplante Versand des Angebots bleibt und geht zum Termin hinaus", async () => {
+    const doc = await angebot();
+    await planen(doc);
+    const geplant = await stand(doc);
+    const nachfassen = () => u.rechnungen.sendQuoteReminderMail(actor, doc.id, { ...nachricht, subject: "Kurze Frage" }, "2026-05-11");
+    u.beimSenden = postfachVoll;
+    expect(await nachfassen()).toMatchObject({ ok: false });
+    expect(await stand(doc)).toEqual(geplant);
+    u.beimSenden = async () => {};
+    expect(await nachfassen()).toMatchObject({ ok: true });
+    expect(await stand(doc)).toEqual(geplant);
+    expect(await lauf()).toEqual({ sent: 1, dropped: 0, errors: [] });
+    expect(u.sent.map((s) => s.subject)).toEqual(["Kurze Frage", "Ihre Rechnung"]);
+  });
+
+  it("sagt am Beleg und im Formular, wenn dieser Server Geplantes nicht sendet (HABEN_SCHEDULER=off)", async () => {
+    vi.stubEnv("HABEN_SCHEDULER", "off");
+    expect(await u.rechnungen.scheduleDraft(u.rechnung, jetzt)).toMatchObject({ planned: null, schedulerOff: true });
+    // Sperren wäre falsch: Auf derselben Datenbank kann eine andere Instanz senden
+    await planen();
+    expect(await stand()).toMatchObject({ status: "planned", schedulerOff: true });
   });
 
   it("sendet ein ersetztes, angenommenes oder abgelehntes Angebot nicht", async () => {
@@ -197,7 +253,11 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
   it("schlägt den nächsten Werktag um 8 Uhr vor, nach dem Bundesland der Firma; nach einem gescheiterten ist keiner vorgewählt", async () => {
     // Fronleichnam (4. Juni 2026) ist in Bayern Feiertag, in Hamburg nicht
     const mittwoch = new Date("2026-06-03T10:00:00Z");
-    expect(await u.rechnungen.scheduleDraft(u.rechnung, mittwoch))?.toEqual({ suggestion: { date: "2026-06-05", hour: 8 }, planned: null });
+    expect(await u.rechnungen.scheduleDraft(u.rechnung, mittwoch))?.toEqual({
+      suggestion: { date: "2026-06-05", hour: 8 },
+      schedulerOff: false,
+      planned: null,
+    });
     await u.sql`update company set bundesland = 'HH'`;
     expect((await u.rechnungen.scheduleDraft(u.rechnung, mittwoch))?.suggestion).toEqual({ date: "2026-06-04", hour: 8 });
 

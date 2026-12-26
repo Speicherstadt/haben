@@ -20,31 +20,46 @@ export interface SendTime {
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${hour} Uhr` }));
 
+/** Mit HABEN_SCHEDULER=off stünde sonst „Geplant“ da, ohne dass etwas hinausgeht */
+function SchedulerOffNote() {
+  return (
+    <div className="banner banner-warn" role="note">
+      Dieser Server sendet geplante E-Mails nicht, HABEN_SCHEDULER steht auf „off“. Die E-Mail geht nur hinaus, wenn eine andere Instanz auf derselben Datenbank
+      sie sendet.
+    </div>
+  );
+}
+
 /** Termin im Versandformular (#4062). Erscheint er auf einen Klick, nimmt das Datum den Fokus */
 export function SendTimeFields({
   time,
   onTime,
   error,
   focus,
+  schedulerOff,
 }: {
   time: SendTime;
   onTime: (time: SendTime) => void;
   error: string | undefined;
   focus: boolean;
+  schedulerOff: boolean;
 }) {
   const fields = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focus) fields.current?.querySelector("input")?.focus();
   }, [focus]);
   return (
-    <div className="form-row cols-2" ref={fields}>
-      <Field label="Datum" error={error}>
-        {(control) => <DatumFeld {...control} value={time.date} onChange={(date) => onTime({ ...time, date })} required />}
-      </Field>
-      <Field label="Uhrzeit (deutsche Zeit)">
-        {(control) => <Select {...control} value={String(time.hour)} options={HOURS} onChange={(hour) => onTime({ ...time, hour: Number(hour) })} />}
-      </Field>
-    </div>
+    <>
+      <div className="form-row cols-2" ref={fields}>
+        <Field label="Datum" error={error}>
+          {(control) => <DatumFeld {...control} value={time.date} onChange={(date) => onTime({ ...time, date })} required />}
+        </Field>
+        <Field label="Uhrzeit (deutsche Zeit)">
+          {(control) => <Select {...control} value={String(time.hour)} options={HOURS} onChange={(hour) => onTime({ ...time, hour: Number(hour) })} />}
+        </Field>
+      </div>
+      {schedulerOff && <SchedulerOffNote />}
+    </>
   );
 }
 
@@ -81,24 +96,20 @@ function useReloadWhileSending(sending: boolean) {
 /** Was ein Klick zurücknimmt: den Termin oder nur die Meldung, dass die E-Mail nicht hinausging */
 const WITHDRAW = {
   planned: {
-    button: "Abbrechen",
-    label: "Geplanten Versand abbrechen",
+    button: "Versand zurücknehmen",
     title: "Geplanten Versand zurücknehmen?",
-    confirm: "Versand zurücknehmen",
     text: "Die E-Mail geht nicht hinaus. Geänderter Betreff und Text gehen verloren.",
-    done: "Geplanter Versand abgebrochen.",
+    done: "Geplanter Versand zurückgenommen.",
   },
   unsent: {
-    button: "Verwerfen",
-    label: "Meldung verwerfen",
+    button: "Meldung verwerfen",
     title: "Meldung verwerfen?",
-    confirm: "Meldung verwerfen",
     text: "Sie steht dann auch nicht mehr unter „Zu erledigen“. Geänderter Betreff und Text gehen verloren.",
     done: "Meldung verworfen.",
   },
 };
 
-/** Geplanter Versand am Beleg (#4062): der Termin mit Ändern und Abbrechen oder warum er entfiel, scheiterte oder ungeklärt ist */
+/** Geplanter Versand am Beleg (#4062): der Termin mit Ändern und Zurücknehmen oder warum er entfiel, scheiterte oder ungeklärt ist */
 export function ScheduledMailEntry({
   kind,
   id,
@@ -163,10 +174,11 @@ export function ScheduledMailEntry({
           </Status>
         )}
       </div>
+      {status === "planned" && scheduled.schedulerOff && <SchedulerOffNote />}
       <NoticeBanner notice={notice} />
       {!readOnly && status !== "sending" && (
         <div className="actions">
-          <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(true)} aria-label={withdraw.label}>
+          <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(true)}>
             {withdraw.button}
           </button>
           {onEdit && (
@@ -179,7 +191,7 @@ export function ScheduledMailEntry({
       <ConfirmDialog
         open={confirming}
         title={withdraw.title}
-        confirmLabel={withdraw.confirm}
+        confirmLabel={withdraw.button}
         onConfirm={() => {
           setConfirming(false);
           void onWithdraw();

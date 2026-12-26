@@ -66,18 +66,23 @@ export async function dropReason(doc: MailDocument): Promise<string | null> {
     const [quote] = await db.select({ decision: schema.quotes.decision }).from(schema.quotes).where(eq(schema.quotes.id, doc.id));
     return quote?.decision ? `Das Angebot ist ${quote.decision}.` : null;
   }
-  // Ersetzen lässt sich nur eine stornierte Rechnung; eine Korrektur lässt sie gelten
+  // Nach einer Korrektur ginge die Rechnung allein hinaus, mit dem alten Betrag. Der Grund nennt das Storno, sonst die erste Korrektur
   const { invoices } = schema;
-  const [storno] = await db
-    .select({ number: invoices.number })
+  const [successor] = await db
+    .select({ number: invoices.number, kind: invoices.kind })
     .from(invoices)
-    .where(and(eq(invoices.correctsId, doc.id), eq(invoices.kind, "storno"), eq(invoices.status, "final")));
-  return storno ? `Die Rechnung ist storniert mit ${storno.number}.` : null;
+    .where(and(eq(invoices.correctsId, doc.id), inArray(invoices.kind, ["storno", "korrektur"]), eq(invoices.status, "final")))
+    .orderBy(desc(eq(invoices.kind, "storno")), invoices.createdAt)
+    .limit(1);
+  return successor ? `Die Rechnung ist ${successor.kind === "storno" ? "storniert" : "korrigiert"} mit ${successor.number}.` : null;
 }
+
+/** Dieser Server sendet nichts Geplantes (scheduler.ts). Planen geht trotzdem: Auf derselben Datenbank kann eine andere Instanz senden */
+const schedulerOff = () => process.env.HABEN_SCHEDULER === "off";
 
 /**
  * Was am Dokument über den geplanten Versand steht: der offene Eintrag oder der Vermerk, wenn der letzte entfiel. Null, wenn nichts
- * geplant ist, der Versand abgebrochen wurde oder schon im Protokoll steht. Ein überholtes Dokument gilt sofort als entfallen, auch
+ * geplant ist, der Versand zurückgenommen wurde oder schon im Protokoll steht. Ein überholtes Dokument gilt sofort als entfallen, auch
  * bevor der nächste Lauf es einträgt.
  */
 export async function scheduledMailOf(doc: MailDocument, now = new Date()) {
@@ -95,6 +100,7 @@ export async function scheduledMailOf(doc: MailDocument, now = new Date()) {
     note: reason ?? row.note,
     label: sendTimeLabel(row.sendAt, now),
     to: row.recipient,
+    schedulerOff: schedulerOff(),
   };
 }
 
@@ -111,10 +117,10 @@ export async function scheduleDraft(doc: MailDocument, now = new Date()) {
     .from(mails)
     .where(and(eq(column(doc), doc.id), inArray(mails.status, [...WAITING])));
   const [company] = await db.select({ bundesland: schema.company.bundesland }).from(schema.company);
-  const suggestion = suggestedSendTime(now, (company?.bundesland as Bundesland | null) ?? null);
-  if (!row) return { suggestion, planned: null };
+  const draft = { suggestion: suggestedSendTime(now, (company?.bundesland as Bundesland | null) ?? null), schedulerOff: schedulerOff() };
+  if (!row) return { ...draft, planned: null };
   return {
-    suggestion,
+    ...draft,
     planned: {
       id: row.id,
       unresolved: row.status === "unresolved",

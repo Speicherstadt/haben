@@ -15,17 +15,22 @@ const mail = (overrides: Partial<ScheduledMail> = {}): ScheduledMail => ({
   note: null,
   label: "12.05., 8 Uhr",
   to: "einkauf@nordwerk.example",
+  schedulerOff: false,
   ...overrides,
 });
 const html = (scheduled: ScheduledMail, readOnly = false) =>
   renderToStaticMarkup(createElement(ScheduledMailEntry, { kind: "rechnung", id: "r", scheduled, readOnly, onEdit: () => {}, onCancelled: () => {} }));
 
+const HINWEIS = "Dieser Server sendet geplante E-Mails nicht";
+
 describe("Geplanter Versand am Beleg (#4062)", () => {
-  it("nennt Termin und Empfänger, mit Ändern und Abbrechen", () => {
+  it("nennt Termin und Empfänger, mit Ändern und Zurücknehmen", () => {
     const geplant = html(mail());
     expect(geplant).toContain("Geplant für 12.05., 8 Uhr");
     expect(geplant).toContain("An einkauf@nordwerk.example");
-    expect(geplant).toContain(">Abbrechen</button>");
+    // „Abbrechen“ behielte in der Rückfrage den Versand; der Knopf davor darf nicht genauso heißen
+    expect(geplant).toContain(">Versand zurücknehmen</button>");
+    expect(geplant).not.toContain(HINWEIS);
     expect(geplant).toContain(">Ändern</button>");
   });
 
@@ -36,11 +41,17 @@ describe("Geplanter Versand am Beleg (#4062)", () => {
     expect(html(mail({ status: "sending" }))).not.toContain("<button");
   });
 
+  it("warnt, wenn dieser Server nicht sendet, solange die E-Mail noch auf den Termin wartet", () => {
+    expect(html(mail({ schedulerOff: true }))).toContain(HINWEIS);
+    expect(html(mail({ schedulerOff: true }), true)).toContain(HINWEIS);
+    for (const status of ["failed", "unresolved", "dropped"] as const) expect(html(mail({ schedulerOff: true, status, note: "Grund" }))).not.toContain(HINWEIS);
+  });
+
   it("nennt, warum ein Versand scheiterte oder entfiel", () => {
     const gescheitert = html(mail({ status: "failed", note: "Postfach voll" }));
     expect(gescheitert).toContain("Postfach voll");
     expect(gescheitert).toContain("Nicht gesendet");
-    expect(gescheitert).toContain(">Verwerfen</button>");
+    expect(gescheitert).toContain(">Meldung verwerfen</button>");
     expect(gescheitert).toContain(">Neu senden</button>");
     // Vielleicht ist sie doch hinausgegangen: „Nicht gesendet“ lüde zum zweiten Senden ein
     const ungeklaert = html(mail({ status: "unresolved", note: "Ob die E-Mail hinausging, ist ungeklärt." }));
@@ -61,7 +72,7 @@ describe("Geplanter Versand am Beleg (#4062)", () => {
       onCancelled: () => {},
     });
     const ersetzt = renderToStaticMarkup(eintrag);
-    expect(ersetzt).toContain(">Verwerfen</button>");
+    expect(ersetzt).toContain(">Meldung verwerfen</button>");
     expect(ersetzt).not.toContain("Neu senden");
   });
 

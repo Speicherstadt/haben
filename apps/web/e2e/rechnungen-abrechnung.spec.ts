@@ -455,7 +455,7 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await expect((await editorAbschnittOeffnen(page, "Anhänge")).getByRole("button", { name: "AGB.pdf entfernen" })).toBeVisible();
 });
 
-test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des Kunden entfällt er (#4062)", async () => {
+test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen lässt ihn stehen, mit der Antwort des Kunden entfällt er (#4062)", async () => {
   await go("/angebote/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await bezeichnungFeld(page, 1).fill("Umzug des Servers");
@@ -493,6 +493,9 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   const datum = formular.getByLabel("Datum", { exact: true });
   await expect(datum).toBeFocused();
   await expect(formular.getByLabel("Uhrzeit (deutsche Zeit)")).toContainText("8 Uhr");
+  // Dieser Server läuft mit HABEN_SCHEDULER=off (playwright.config.ts)
+  const hinweis = karte.getByText("Dieser Server sendet geplante E-Mails nicht");
+  await expect(hinweis).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Ein vergangener Termin geht nicht
@@ -510,13 +513,28 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   const label = (hour: number) => sendTimeLabel(berlinInstant(termin, hour)!, new Date());
   await expect(karte).toContainText(`Geplant für ${label(8)}`);
   await expect(karte).toContainText("An einkauf@rheinpixel.example");
+  await expect(hinweis).toBeVisible();
   await expect(karte.getByRole("button", { name: "Angebot senden" })).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);
 
-  // Ändern zeigt, was gewählt war; Zurück lässt es, wie es ist
+  // Nachfassen lässt sich nicht planen und ändert am geplanten Versand nichts
+  await karte.getByRole("button", { name: "Nachfassen" }).click();
+  const nachfassen = karte.getByRole("form", { name: "Zum Angebot nachfassen" });
+  await expect(nachfassen.getByLabel("Betreff")).toHaveValue(/: gültig bis /);
+  await expect(nachfassen.getByRole("button", { name: "Später senden …" })).toHaveCount(0);
+  await nachfassen.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await nachfassen.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(nachfassen.getByRole("alert")).toContainText("Nicht gesendet");
+  await expect(karte).toContainText(`Geplant für ${label(8)}`);
+  await expect(karte.getByRole("button", { name: "Ändern" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await nachfassen.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(karte.getByRole("button", { name: "Nachfassen" })).toBeFocused();
+
+  // Ändern zeigt, was gewählt war; Abbrechen lässt es, wie es ist
   await karte.getByRole("button", { name: "Ändern" }).click();
   await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
-  await formular.getByRole("button", { name: "Zurück" }).click();
+  await formular.getByRole("button", { name: "Abbrechen" }).click();
   await expect(karte.getByRole("button", { name: "Ändern" })).toBeFocused();
   await karte.getByRole("button", { name: "Ändern" }).click();
   await pickOption(formular.getByLabel("Uhrzeit (deutsche Zeit)", { exact: true }), "14 Uhr");
@@ -529,9 +547,9 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   const karteVorher = seiteVorher.getByRole("region", { name: "Per E-Mail" });
   await karteVorher.getByRole("button", { name: "Angebot senden" }).click();
   await expect(karteVorher.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
-  await karte.getByRole("button", { name: "Geplanten Versand abbrechen" }).click();
+  await karte.getByRole("button", { name: "Versand zurücknehmen" }).click();
   await bestaetigen(page, "Versand zurücknehmen");
-  await expect(meldung).toHaveText("Geplanter Versand abgebrochen.");
+  await expect(meldung).toHaveText("Geplanter Versand zurückgenommen.");
   await expect(meldung).toBeInViewport();
 
   // Der abgebrochene Termin lebt aus dem Formular der anderen Seite nicht wieder auf
@@ -546,7 +564,7 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   await alteKarte.getByRole("button", { name: "Später senden …" }).click();
   await alteKarte.getByRole("button", { name: "Versand planen" }).click();
   await expect(alteKarte.getByRole("alert")).toContainText("schon gesendet, abgebrochen oder entfallen");
-  await alteKarte.getByRole("button", { name: "Zurück" }).click();
+  await alteKarte.getByRole("button", { name: "Abbrechen" }).click();
   await expect(alteKarte.getByRole("button", { name: "Angebot senden" })).toBeFocused();
   await alteSeite.close();
 
