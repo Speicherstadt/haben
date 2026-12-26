@@ -116,14 +116,12 @@ describe.skipIf(!poppler)("Bilder auf dem Blatt", () => {
     expect(seiten.map((seite) => seite.text.match(/Artikel-\d+-Ende/g)?.length ?? 0)).toEqual(seiten.map((seite) => seite.bilder.length));
   });
 
-  it("ein langer Text zur Position läuft unter dem Bild auf die nächste Seite weiter", () => {
+  it.each(ALLE)("%s: ein langer Text zur Position läuft unter dem Bild auf die nächste Seite weiter", (_vorlage, layout) => {
     const lang = Array.from({ length: 90 }, (_, i) => `Zeile ${i + 1} der Beschreibung`).join("\n");
-    for (const [, layout] of ALLE) {
-      const seiten = blaetter(angebot([{ image: HOCH, detail: lang }]), layout);
-      expect(seiten.length).toBeGreaterThan(1);
-      expect(seiten[0]!.bilder).toHaveLength(1);
-      // pdftotext setzt in schmalen Spalten nicht jeden Leerraum
-      expect(seiten.map((seite) => seite.text.replace(/\s/g, "")).join()).toContain("Zeile90derBeschreibung");
-    }
+    const seiten = blaetter(angebot([{ image: HOCH, detail: lang }]), layout);
+    expect(seiten.length).toBeGreaterThan(1);
+    expect(seiten[0]!.bilder).toHaveLength(1);
+    // pdftotext setzt in schmalen Spalten nicht jeden Leerraum
+    expect(seiten.map((seite) => seite.text.replace(/\s/g, "")).join()).toContain("Zeile90derBeschreibung");
   });
 });
