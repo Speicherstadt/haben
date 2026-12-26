@@ -222,6 +222,20 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     expect(meldung()).toMatch(/^Noch nicht angelegt/);
   });
 
+  it("übernimmt beim Verlassen eine gültige Veränderung, eine ungültige bleibt ohne Fehler stehen", () => {
+    zeige();
+    bauteil("vorgaben").eingabe.setText("-120");
+    zeige();
+    bauteil("vorgaben").eingabe.verlassen();
+    zeige();
+    expect(t.search.regler).toBe(500);
+    expect(bauteil("vorgaben").eingabe).toMatchObject({ text: "-120", fehler: null });
+    bauteil("vorgaben").eingabe.setText("7,5");
+    zeige();
+    bauteil("vorgaben").eingabe.verlassen();
+    expect(t.search.regler).toBe(750);
+  });
+
   it("räumt „Noch nicht angelegt“ weg, sobald eine neue Vorgabe gilt", async () => {
     t.laedt = true;
     await klick("Plan anlegen");
