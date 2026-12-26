@@ -37,6 +37,14 @@ describe.skipIf(!testDatabaseUrl)("Früher ohne KOST1 gebuchte Umsatzsteuer bei 
       ),
     );
 
+  /** Fällige Umsatzsteuer der Buchungen im Oktober */
+  async function imOktober() {
+    const rows = await u.sql<{ kost1: string; saldo: number }[]>`
+      select coalesce(l.kost1, 'ohne') as kost1, sum(l.credit - l.debit)::int as saldo from journal_lines l join journal_entries e on e.id = l.entry_id
+       where l.account = ${ACCOUNTS[u.kr].ust[1900]} and to_char(e.date, 'YYYY-MM') = '2026-10' group by 1 having sum(l.credit - l.debit) <> 0`;
+    return Object.fromEntries(rows.map((r) => [r.kost1, r.saldo]));
+  }
+
   describe("Ist", () => {
     it("die Restzahlung trägt sie, das Gebuchte bleibt, und nach der Erstattung ist alles null", async () => {
       await gmbh("ist");
@@ -165,17 +173,23 @@ describe.skipIf(!testDatabaseUrl)("Früher ohne KOST1 gebuchte Umsatzsteuer bei 
       expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
     });
 
+    // 19,00 € bleiben bis zur Rückzahlung geschuldet und nehmen das Skonto zurück: am Leistungstag, nicht mit der Zahlung davor
+    it("zahlt der Kunde trotz Korrektur vor der Leistung, geht das alte Skonto erst mit ihr zurück", async () => {
+      await gmbh("soll", "2026-12-01");
+      const id = await rechnung();
+      await skonto(id, 5_950, "2026-09-05");
+      await ohneKost1("2026-12-01");
+      await korrektur(id);
+      await zahle(id, 124_950, "2026-10-06");
+      expect(await imOktober()).toEqual({ PV: 18_136, LEHRE: 1_814 });
+      expect((await steuer()).faellig).toEqual({ PV: 18_136, LEHRE: 1_814 });
+    });
+
     // Die Zahlung zieht die Steuer nur vor: Zum Leistungstag geht zurück, was sie im Oktober meldet
     it.each([
       { name: "jeder Erlös mit KOST1", positionen: [PV, LEHRE], oktober: { PV: 17_100, LEHRE: 1_710 } },
       { name: "ein Erlös ohne KOST1", positionen: [PV, LEHRE, OHNE], oktober: { PV: 17_258, LEHRE: 1_726, ohne: 1_726 } },
     ])("eine Zahlung vor der Leistung nimmt vom alten Skonto nichts zurück, $name", async ({ positionen, oktober }) => {
-      const imOktober = async () => {
-        const rows = await u.sql<{ kost1: string; saldo: number }[]>`
-          select coalesce(l.kost1, 'ohne') as kost1, sum(l.credit - l.debit)::int as saldo from journal_lines l join journal_entries e on e.id = l.entry_id
-           where l.account = ${ACCOUNTS[u.kr].ust[1900]} and to_char(e.date, 'YYYY-MM') = '2026-10' group by 1 having sum(l.credit - l.debit) <> 0`;
-        return Object.fromEntries(rows.map((r) => [r.kost1, r.saldo]));
-      };
       await gmbh("soll", "2026-12-01");
       const id = await rechnung(positionen);
       const [{ gross } = { gross: 0 }] = await u.sql<{ gross: number }[]>`select gross::int from invoices where id = ${id}`;
