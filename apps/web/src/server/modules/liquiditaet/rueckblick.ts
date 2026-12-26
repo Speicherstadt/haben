@@ -3,7 +3,7 @@ import { checkBalanceContinuity } from "@haben/import";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
-import { listAccounts } from "../bank/index.ts";
+import { abgerufenBis, listAccounts } from "../bank/index.ts";
 import { kontoStand } from "./konten.ts";
 
 /*
@@ -57,7 +57,7 @@ interface AufnahmeKonto {
   stand: Cents | null;
   /** So weit gehen die Umsätze im Stand; null: alle Umsätze zählen */
   standBis: string | null;
-  /** So weit sind Umsätze bekannt; null: das Konto begrenzt den Vergleich nicht */
+  /** So weit sind Umsätze bekannt: letzter Import oder letzter vollständiger Abruf (#4137), was später ist; null: das Konto begrenzt den Vergleich nicht */
   bekanntBis: string | null;
   privat: boolean;
   annahme: "ohneUmsaetze" | "restbetrag" | null;
@@ -98,10 +98,13 @@ export async function liquiditaetsRueckblick(
 
 /** Die Konten im Startstand mit ihrem heutigen Stand; `fehlend` zählt die inzwischen ausgeschlossenen */
 async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ konten: AufnahmeKonto[]; fehlend: number }> {
+  const abgerufen = await abgerufenBis();
   const konten = (await listAccounts())
     .filter((a) => ids.includes(a.id))
     .map((a): AufnahmeKonto => {
       const { stand, datum } = kontoStand(a);
+      const abruf = abgerufen.get(a.id) ?? null;
+      const bekannt = datum && (!abruf || datum > abruf) ? datum : abruf;
       const ausAuszug = a.purpose !== "zahlungsdienstleister" && a.lastImport?.closingBalance != null;
       // Nach der Stilllegung kommt nichts mehr: Der letzte Stand gilt weiter
       const stillgelegt = a.closedOn !== null && a.closedOn < heute;
@@ -112,9 +115,9 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
         name: a.name,
         stand,
         standBis: ausAuszug ? datum : null,
-        bekanntBis: stillgelegt ? null : datum,
+        bekanntBis: stillgelegt ? null : bekannt,
         privat: a.purpose === "privat",
-        annahme: !stand || nurSumme ? null : stillgelegt ? "restbetrag" : datum === null ? "ohneUmsaetze" : null,
+        annahme: !stand || nurSumme ? null : stillgelegt ? "restbetrag" : bekannt === null ? "ohneUmsaetze" : null,
       };
     });
   return { konten, fehlend: ids.length - konten.length };
