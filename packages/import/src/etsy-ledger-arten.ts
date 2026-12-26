@@ -10,6 +10,14 @@ import type { EtsyLedgerEntry } from "./etsy-ledger.ts";
  *
  * - `shipping_transaction` ist die Transaktionsgebühr auf das Porto (Rechnungsposition „Transaction Fees“), kein Versand.
  * - `transaction_quantity` ist die Einstellgebühr für weitere verkaufte Stücke (Position „Listing Fees“) und trägt Geld.
+ *
+ * Später dazugekommen (#4256), nicht aus diesem Verlauf:
+ *
+ * - `renew_sold` ist die Verlängerung eines verkauften Angebots von Hand: Die frühere API v2 von Etsy beschreibt den
+ *   gleichnamigen Gebührentyp (BillCharge) als „Seller fee for renewing sold listing.“, neben `renew_sold_auto`.
+ * - `tier_2_subscription` (Etsy-Plus-Abo, Position „Etsy Subscription Plan fees“) und `etsy_plus_credit` (positive
+ *   Gutschriften, Position „Promotional discount“) nennt keine Etsy-Doku. Beleg ist die Abstimmung eines Anwenders in
+ *   #4256: Die Monatssumme mit beiden ergibt die Summe seiner Gebührenrechnung auf den Cent.
  */
 
 /** Wie Haben eine Zeile des Verlaufs bucht */
@@ -20,6 +28,8 @@ export type Kind =
   | "einstellgebuehr"
   | "verlaengerung"
   | "verkaufsverlaengerung"
+  | "abo"
+  | "aktionsrabatt"
   | "transaktionsgebuehr"
   | "zahlungsgebuehr"
   | "etsyads"
@@ -40,6 +50,7 @@ export const KINDS: Record<string, Kind> = {
   transaction_quantity: "einstellgebuehr",
   renew_expired: "verlaengerung",
   auto_renew_expired: "verlaengerung",
+  renew_sold: "verkaufsverlaengerung",
   renew_sold_auto: "verkaufsverlaengerung",
   renew_sold_auto_refund: "verkaufsverlaengerung",
   transaction: "transaktionsgebuehr",
@@ -50,6 +61,8 @@ export const KINDS: Record<string, Kind> = {
   REFUND_PROCESSING_FEE: "zahlungsgebuehr",
   prolist: "etsyads",
   offsite_ads_fee: "offsiteads",
+  tier_2_subscription: "abo",
+  etsy_plus_credit: "aktionsrabatt",
   // Umsatzsteuer auf die Gebühren: Die OpenAPI von Etsy bindet vat_seller_services über parent_entry_id an die Gebühr.
   // Shops in der EU ohne hinterlegte USt-IdNr. belastet Etsy damit das Guthaben und listet sie auf der monatlichen
   // Rechnung (help.etsy.com, „How VAT Is Collected on Seller Fees“). Nicht an einem echten Verlauf ohne USt-IdNr. geprüft.
@@ -75,6 +88,8 @@ export const BUCKETS: Partial<Record<Kind, { purpose: string; type: string; pref
   zahlungsgebuehr: { purpose: "Zahlungsabwicklung (Processing Fees)", type: "Gebühr", prefix: "Gebühr", reference: "zahlungsgebuehren" },
   etsyads: { purpose: "Etsy Ads (Etsy Ads Fees)", type: "Werbung", prefix: "Gebühr", reference: "etsyads" },
   offsiteads: { purpose: "Offsite Ads (Offsite Ads Fees)", type: "Werbung", prefix: "Gebühr", reference: "offsiteads" },
+  abo: { purpose: "Etsy-Abo (Subscription Plan fees)", type: "Gebühr", prefix: "Gebühr", reference: "abo" },
+  aktionsrabatt: { purpose: "Aktionsrabatt (Promotional discount)", type: "Gebühr", prefix: "Gebühr", reference: "aktionsrabatt" },
   gebuehrenumsatzsteuer: { purpose: "Umsatzsteuer auf Gebühren (VAT)", type: "Gebühr", prefix: "Gebühr", reference: "gebuehrenumsatzsteuer" },
 };
 
