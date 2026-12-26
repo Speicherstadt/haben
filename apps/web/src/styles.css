@@ -3016,9 +3016,11 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .segmented .btn[aria-current="page"],
 .segmented .btn[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 /* Die anderen Ansichten einer Seite (`.ansichten`, Auswertungen: BWA, Kostenstellen, Liquidität) stehen verbunden wie der
-   Stand-Schalter, aber als eigene Gruppe (DESIGN.md › Seitenkopf). Am Handy löst sich die Gruppe auf, die Knöpfe füllen die Zeile */
+   Stand-Schalter, aber als eigene Gruppe (DESIGN.md › Seitenkopf). Sie bricht um, wenn der Platz neben der Seitenleiste
+   nicht reicht. Am Handy löst sich die Gruppe auf, die Knöpfe füllen die Zeile */
+.page-head .actions > .ansichten { flex-wrap: wrap; row-gap: 8px; }
 @media (max-width: 720px) {
-  .page-head .actions > .ansichten { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 8px; }
+  .page-head .actions > .ansichten { display: flex; flex: 1 1 auto; gap: 8px; }
   .page-head .actions > .ansichten .btn { flex: 1 1 auto; margin-left: 0; border-radius: var(--control-radius); justify-content: center; }
 }
 .color-swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
