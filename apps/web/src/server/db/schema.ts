@@ -61,6 +61,7 @@ import {
   type PrivateUse,
   type PrivateUseRate,
   type AssetWithdrawal,
+  E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
   type MailNamedTemplate,
   type MailTemplates,
@@ -82,6 +83,7 @@ import {
   type Prozent,
   PAYMENT_PROVIDER_KEYS,
   INVOICE_RECURRENCE_PATTERN,
+  PLANPOSTEN_RHYTHMEN,
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
 } from "@haben/core";
@@ -1546,6 +1548,8 @@ export const contacts = pgTable(
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }),
     /** Vorschrift nach § 4 UStG zur Vorgabe „steuerfrei“ (#2512), sonst null */
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
+    /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
+    eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -3877,7 +3881,10 @@ export const bankAccounts = pgTable(
     purpose: text("purpose", { enum: ["geschaeft", "steuer", "ruecklage", "privat", "kreditkarte", "zahlungsdienstleister"] })
       .notNull()
       .default("geschaeft"),
-    /** Nur Zahlungsdienstleister: Anbieter (PAYMENT_PROVIDERS). Verrechnungskonto (1361 … bzw. 1461 …) bei ihm und der Kreditkarte */
+    /**
+     * Anbieter (PAYMENT_PROVIDERS) am Konto eines Zahlungsdienstleisters, auch wenn es ein Privatkonto ist (#2864).
+     * Verrechnungskonto (1361 … bzw. 1461 …) beim Zahlungsdienstleister und bei der Kreditkarte, nie beim Privatkonto
+     */
     provider: text("provider", { enum: PAYMENT_PROVIDER_KEYS }),
     /** Nur Amazon: Marktplatz der Abrechnung (marketplace-name, z. B. „Amazon.de“); Pflicht beim Anlegen, nur solange das Konto keine Umsätze hat änderbar */
     marketplace: text("marketplace"),
@@ -3932,13 +3939,16 @@ export const bankAccounts = pgTable(
     uniqueIndex("bank_accounts_one_default").on(t.openByDefault).where(sql`${t.openByDefault}`),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'kreditkarte', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto. Kreditkarte: Verrechnungskonto oder
-    // Kreditkartenabrechnung, IBAN freiwillig. Alle anderen: IBAN, weder Anbieter noch eines der Kartenkonten
+    // Kreditkartenabrechnung, IBAN freiwillig. Privatkonto bei einem Zahlungsdienstleister (#2864): Anbieter, weder IBAN noch
+    // Geldkonto. Alle anderen: IBAN, weder Anbieter noch eines der Kartenkonten
     check(
       "bank_accounts_provider",
       sql`(${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not null and ${t.iban} is null and not ${t.cardClearingAccount}
         and ((${t.ledgerIndex} between 1 and 9 and ${t.bankLedgerIndex} is null) or (${t.ledgerIndex} is null and ${t.bankLedgerIndex} is not null)))
       or (${t.purpose} = 'kreditkarte' and ${t.provider} is null and ${t.bankLedgerIndex} is null
         and ((${t.cardClearingAccount} and ${t.ledgerIndex} is null) or (not ${t.cardClearingAccount} and ${t.ledgerIndex} is not null and ${t.ledgerIndex} between 1 and 9)))
+      or (${t.purpose} = 'privat' and ${t.provider} is not null and ${t.iban} is null and ${t.ledgerIndex} is null and ${t.bankLedgerIndex} is null
+        and not ${t.cardClearingAccount})
       or (${t.purpose} not in ('zahlungsdienstleister', 'kreditkarte') and ${t.provider} is null and ${t.ledgerIndex} is null and ${t.iban} is not null
         and not ${t.cardClearingAccount})`,
     ),
@@ -4233,6 +4243,30 @@ export const bankTransactions = pgTable(
     index("bank_transactions_amount_search_idx").on(t.amount),
     index("bank_transactions_booking_date_search_idx").on(t.bookingDate),
   ],
+);
+
+/**
+ * Vorgemerkte Umsätze (#1394): von der Bank angekündigt, noch nicht gebucht. Nur zur Anzeige; jeder Abruf ersetzt, was die Bank
+ * nicht mehr nennt (vormerkungen.ts). Eigene Tabelle, weil `bank_transactions` ab Import unveränderlich ist.
+ */
+export const bankPendingTransactions = pgTable(
+  "bank_pending_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id),
+    /** Tag, den die Bank nennt; null ohne Angabe */
+    bookingDate: date("booking_date", { mode: "string" }),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    // Eigene Spaltennamen: haben_audit_omitted_columns lässt diese drei im Änderungsprotokoll weg. Vieles bucht die Bank nie,
+    // und aus dem Protokoll lässt sich nichts löschen
+    counterpartyName: text("pending_counterparty_name").notNull().default(""),
+    counterpartyIban: text("pending_counterparty_iban"),
+    purpose: text("pending_purpose").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bank_pending_transactions_account").on(t.bankAccountId)],
 );
 
 /**
@@ -4880,6 +4914,35 @@ export const liquiditySnapshots = pgTable(
   ],
 );
 
+/** Planposten der Liquiditätsvorschau (#2760): erwartete Zahlungen von Hand, ohne Rechnung oder Beleg; sie buchen nichts */
+export const liquidityPlanItems = pgTable(
+  "liquidity_plan_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    text: text("text").notNull(),
+    direction: text("direction", { enum: ["ein", "aus"] }).notNull(),
+    /** Brutto, immer positiv */
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    firstDate: date("first_date", { mode: "string" }).notNull(),
+    /** Leer: einmalig */
+    recurrence: text("recurrence", { enum: PLANPOSTEN_RHYTHMEN }),
+    /** Letzter möglicher Tag, einschließlich */
+    endDate: date("end_date", { mode: "string" }),
+    certainty: text("certainty", { enum: ["fest", "erwartet", "geschaetzt"] }).notNull(),
+    /** Steigt mit jeder Änderung: Ein zweites Fenster mit altem Stand überschreibt nichts */
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("liquidity_plan_items_text", sql`length(btrim(${t.text})) > 0`),
+    check("liquidity_plan_items_direction", sql`${t.direction} in ('ein', 'aus')`),
+    check("liquidity_plan_items_amount", sql`${t.amount} > 0`),
+    check("liquidity_plan_items_recurrence", sql`${t.recurrence} in ('P1M', 'P3M', 'P1Y')`),
+    check("liquidity_plan_items_end", sql`${t.endDate} is null or (${t.recurrence} is not null and ${t.endDate} >= ${t.firstDate})`),
+    check("liquidity_plan_items_certainty", sql`${t.certainty} in ('fest', 'erwartet', 'geschaetzt')`),
+  ],
+);
+
 /**
  * Notiz zu einer Direktbuchung (#2438), außerhalb der versiegelten `allocations`, damit sie sich auch nach dem Buchen
  * ergänzen lässt. Nur anhängen: die jüngste Zeile gilt, eine leere Notiz entfernt sie.
@@ -5096,12 +5159,12 @@ export const documentSettlements = pgTable(
     documentId: uuid("document_id")
       .notNull()
       .references(() => documents.id),
-    /** Beleg, gegen den verrechnet wird */
-    counterDocumentId: uuid("counter_document_id")
-      .notNull()
-      .references(() => documents.id),
+    /** Beleg, gegen den verrechnet wird; leer bei der Verrechnung mit einer Aufladung */
+    counterDocumentId: uuid("counter_document_id").references(() => documents.id),
+    /** Aufladung (allocations.kind 'aufladung'), die der Beleg verbraucht (#1908); dann nur eine Zeile, die des Belegs */
+    counterAllocationId: uuid("counter_allocation_id").references((): AnyPgColumn => allocations.id),
     /**
-     * Kennung des Paars: beide Zeilen einer Verrechnung tragen dieselbe. Die Aufhebung findet damit genau dieses Paar,
+     * Kennung des Paars: beide Zeilen einer Verrechnung zweier Belege tragen dieselbe. Die Aufhebung findet damit genau dieses Paar,
      * auch wenn zwischen denselben Belegen mehrfach derselbe Betrag verrechnet wurde; die Gegenzeilen einer Aufhebung
      * bilden ein neues Paar.
      */
@@ -5117,11 +5180,13 @@ export const documentSettlements = pgTable(
   },
   (t) => [
     check("document_settlements_two", sql`${t.documentId} <> ${t.counterDocumentId}`),
+    check("document_settlements_one_counter", sql`num_nonnulls(${t.counterDocumentId}, ${t.counterAllocationId}) = 1`),
     check("document_settlements_amount", sql`${t.amount} <> 0`),
     index("document_settlements_document").on(t.documentId),
     index("document_settlements_counter").on(t.counterDocumentId),
+    index("document_settlements_counter_allocation").on(t.counterAllocationId),
     index("document_settlements_settlement").on(t.settlementId),
-    /** Je Paar höchstens eine Zeile pro Beleg: genau zwei Zeilen, eine je Seite */
+    /** Je Paar höchstens eine Zeile pro Beleg: genau zwei Zeilen, eine je Seite; mit einer Aufladung eine */
     uniqueIndex("document_settlements_settlement_document").on(t.settlementId, t.documentId),
     uniqueIndex("document_settlements_reverses").on(t.reversesId),
     foreignKey({ name: "document_settlements_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
