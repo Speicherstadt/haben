@@ -133,7 +133,10 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
   const anlegen = useServerFn(createBwaPlan);
-  const waehlen = (wahl: { regler?: number; verteilung?: typeof verteilung }) => void navigate({ search: (s) => ({ ...s, ...wahl }), resetScroll: false });
+  const waehlen = (wahl: { regler?: number; verteilung?: typeof verteilung }) => {
+    setNotice(null);
+    void navigate({ search: (s) => ({ ...s, ...wahl }), resetScroll: false });
+  };
   const eingabe = useReglerEingabe(regler, (neu) => waehlen({ regler: neu }));
   // Übernommenes bleibt beim Ändern der Vorgaben: Der Schlüssel hängt nicht am Betrag
   const [uebernommen, setUebernommen] = useState<ReadonlySet<string>>(new Set());
@@ -153,6 +156,8 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
     setNotice({ tone: "ok", text: planText(zeile, ja), fokus: true });
   };
   const planAnlegen = () => {
+    setNotice(null);
+    if (!eingabe.pruefen()) return;
     // Gespeichert wird nur, was die Tabelle zeigt: Eine Eingabe direkt vor dem Klick muss erst gerechnet sein
     if (!eingabe.gilt || router.state.isLoading) {
       eingabe.uebernehmen();

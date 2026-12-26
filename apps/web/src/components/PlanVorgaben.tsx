@@ -1,5 +1,5 @@
 import { parsePercent, type BasisPoints, type PlanVorgaben as Vorgaben } from "@haben/core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Field } from "./Field.tsx";
 
 /*
@@ -39,7 +39,16 @@ export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPo
     setFehler(eingabe.fehler);
     if (!eingabe.fehler && eingabe.regler !== regler) onChange(eingabe.regler);
   };
-  return { text, setText, fehler, uebernehmen, gilt: !eingabe.fehler && eingabe.regler === regler };
+  const feld = useRef<HTMLInputElement>(null);
+  /** Vor dem Anlegen: Eine ungültige Eingabe zeigt ihren Fehler und bekommt den Fokus (DESIGN.md, Gesperrte Knöpfe) */
+  const pruefen = () => {
+    if (!eingabe.fehler) return true;
+    setFehler(eingabe.fehler);
+    feld.current?.focus();
+    return false;
+  };
+  // Der Fehler verschwindet, sobald die Angabe stimmt, nicht erst beim Verlassen
+  return { text, setText, fehler: eingabe.fehler && fehler, uebernehmen, pruefen, feld, gilt: !eingabe.fehler && eingabe.regler === regler };
 }
 
 interface PlanVorgabenProps {
@@ -60,6 +69,7 @@ export function PlanVorgaben({ eingabe, verteilung, onVerteilung }: PlanVorgaben
         {(control) => (
           <input
             {...control}
+            ref={eingabe.feld}
             inputMode="text"
             autoComplete="off"
             value={eingabe.text}
