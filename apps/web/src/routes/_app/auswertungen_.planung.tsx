@@ -184,11 +184,18 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
   const anlegen = useServerFn(createBwaPlan);
-  const waehlen = (wahl: { regler?: number; verteilung?: typeof verteilung }) => {
+  const waehlen = (wahl: { regler?: number; verteilung?: typeof verteilung }) => void navigate({ search: (s) => ({ ...s, ...wahl }), resetScroll: false });
+  // Eine alte Meldung geht beim Tippen, nicht beim Verlassen des Felds: Das löst schon das Drücken auf einen Knopf aus, er rückte
+  // vor dem Loslassen weg und bekäme keinen Klick
+  const eingabe = useReglerEingabe(
+    regler,
+    (neu) => waehlen({ regler: neu }),
+    () => setNotice(null),
+  );
+  const verteilen = (neu: typeof verteilung) => {
     setNotice(null);
-    void navigate({ search: (s) => ({ ...s, ...wahl }), resetScroll: false });
+    waehlen({ verteilung: neu });
   };
-  const eingabe = useReglerEingabe(regler, (neu) => waehlen({ regler: neu }));
   const { zeilen, planen } = useUebernommen(vorschlag.zeilen, setNotice);
   const { basis } = vorschlag;
   if (!basis) {
@@ -227,13 +234,13 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
           )}
         {vorschlag.andereGewinnermittlung &&
           hinweis("Im Zeitraum der Buchungen galt eine andere Gewinnermittlung. Beträge können in einem anderen Monat stehen.")}
-        <PlanVorgaben eingabe={eingabe} verteilung={verteilung} onVerteilung={(neu) => waehlen({ verteilung: neu })} />
+        <PlanVorgaben eingabe={eingabe} verteilung={verteilung} onVerteilung={verteilen} />
         {regler !== 0 &&
           !zeilen.some((z) => z.basis !== null && z.ausgenommen === null) &&
           hinweis("Nichts in diesem Vorschlag ist geschätzt, die Veränderung wirkt hier nicht.")}
         <div className="actions">
-          {/* Drücken verlässt das Feld nicht: Sonst änderte sich darüber eine Meldung, der Knopf rückte vor dem Loslassen weg und bekäme
-              keinen Klick. Was im Feld steht, übernimmt planAnlegen */}
+          {/* Drücken verlässt das Feld nicht: Sonst könnte der neue Vorschlag schon vor dem Loslassen da sein, und der Klick speicherte ihn
+              ungesehen. Was im Feld steht, übernimmt planAnlegen */}
           <button type="button" className="btn btn-primary" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={planAnlegen}>
             Plan anlegen
           </button>

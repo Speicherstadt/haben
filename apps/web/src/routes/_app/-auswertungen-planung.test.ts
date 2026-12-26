@@ -270,6 +270,16 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     t.search = danach;
     zeige();
     expect(text()).toBe("40");
+    // Wer den alten Wert wieder eintippt, bekommt auch den alten Vorschlag, obwohl die Adresse ihn noch nennt
+    bauteil("vorgaben").eingabe.uebernehmen();
+    t.search = danach;
+    zeige();
+    bauteil("vorgaben").eingabe.setText("50");
+    zeige();
+    t.search = {};
+    bauteil("vorgaben").eingabe.uebernehmen();
+    expect(t.search.regler).toBe(5_000);
+    t.search = danach;
     // Zurück und wieder vor: Beide Male steht im Feld, was in der Adresse steht
     for (const [regler, feld] of [
       [500, "5"],

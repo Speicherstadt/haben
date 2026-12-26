@@ -23,22 +23,30 @@ export const prozentText = (regler: BasisPoints) =>
 
 /**
  * Der getippte Regler. Er gilt erst nach `uebernehmen` (mit Enter und, wenn er stimmt, beim Verlassen, nicht bei jeder Ziffer): Jede Änderung rechnet
- * den Vorschlag neu. Bis dahin ist `gilt` falsch.
+ * den Vorschlag neu. Bis dahin ist `gilt` falsch. `onTippen` meldet jede Änderung am Text.
  */
-export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPoints) => void) {
+export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPoints) => void, onTippen: () => void) {
   const [text, setText] = useState(prozentText(regler));
+  /** Übernommen, aber noch nicht in der Adresse, solange der neue Vorschlag lädt */
+  const [unterwegs, setUnterwegs] = useState<{ regler: BasisPoints; text: string } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [stand, setStand] = useState(regler);
-  // Neuer Regler aus der Adresse, auch über „Zurück“: angleichen, ohne das Feld neu aufzubauen
+  // Neuer Regler aus der Adresse, auch über „Zurück“: angleichen, ohne das Feld neu aufzubauen. Was inzwischen neu getippt ist, bleibt
   if (stand !== regler) {
     setStand(regler);
-    setText(prozentText(regler));
-    setFehler(null);
+    setUnterwegs(null);
+    if (unterwegs?.regler !== regler || unterwegs.text === text) {
+      setText(prozentText(regler));
+      setFehler(null);
+    }
   }
   const eingabe = reglerEingabe(text);
   const uebernehmen = () => {
     setFehler(eingabe.fehler);
-    if (!eingabe.fehler && eingabe.regler !== regler) onChange(eingabe.regler);
+    const zurueck = eingabe.regler === regler;
+    if (eingabe.fehler || (zurueck && !unterwegs)) return;
+    setUnterwegs(zurueck ? null : { regler: eingabe.regler, text });
+    onChange(eingabe.regler);
   };
   // Rot wird das Feld erst, wenn eine Aktion daran scheitert (DESIGN.md, Gesperrte Knöpfe)
   const verlassen = () => {
@@ -52,8 +60,12 @@ export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPo
     feld.current?.focus();
     return false;
   };
+  const tippen = (neu: string) => {
+    setText(neu);
+    onTippen();
+  };
   // Der Fehler verschwindet, sobald die Angabe stimmt, nicht erst beim Verlassen
-  return { text, setText, fehler: eingabe.fehler && fehler, uebernehmen, verlassen, pruefen, feld, gilt: !eingabe.fehler && eingabe.regler === regler };
+  return { text, setText: tippen, fehler: eingabe.fehler && fehler, uebernehmen, verlassen, pruefen, feld, gilt: !eingabe.fehler && eingabe.regler === regler };
 }
 
 const VERTEILUNGEN = [
