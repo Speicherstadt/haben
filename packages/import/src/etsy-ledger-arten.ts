@@ -3,7 +3,7 @@ import type { EtsyLedgerEntry } from "./etsy-ledger.ts";
 /*
  * Ledger-Typen des Etsy-Zahlungsverlaufs und wie Haben sie bucht (etsy-ledger.ts).
  *
- * Die Typen sind nirgends beschrieben; die Zuordnung stammt aus dem echten Verlauf (2.347 Zeilen, Juli 2022 bis
+ * Die API v3 beschreibt die Typen nirgends; die Zuordnung stammt aus dem echten Verlauf (2.347 Zeilen, Juli 2022 bis
  * Mai 2026) und ist gegen alle 25 Gebührenrechnungen von Juli 2022 bis April 2026 geprüft: Die Summe der Gebühren
  * und Werbung eines Monats (nach dem Tag der Zeile) ergibt jede Rechnungssumme auf den Cent, auch je Rechnungsposition
  * bis auf Rundungscents der Rechnung selbst. Zwei Typen sind leicht zu verkennen:
@@ -13,8 +13,9 @@ import type { EtsyLedgerEntry } from "./etsy-ledger.ts";
  *
  * Später dazugekommen (#4256), nicht aus diesem Verlauf:
  *
- * - `renew_sold` ist die Verlängerung eines verkauften Angebots von Hand: Die frühere API v2 von Etsy beschreibt den
- *   gleichnamigen Gebührentyp (BillCharge) als „Seller fee for renewing sold listing.“, neben `renew_sold_auto`.
+ * - `renew_sold`: Die frühere API v2 von Etsy beschreibt den gleichnamigen Gebührentyp (BillCharge) als „Seller fee for
+ *   renewing sold listing.“, neben `renew_sold_auto` („(automatically) renewing listing after a sale“). Dass er auf der
+ *   Rechnung in derselben Position „Renew Sold Fees“ steht, ist angenommen, nicht geprüft.
  * - `tier_2_subscription` (Etsy-Plus-Abo, Position „Etsy Subscription Plan fees“) und `etsy_plus_credit` (positive
  *   Gutschriften, Position „Promotional discount“) nennt keine Etsy-Doku. Beleg ist die Abstimmung eines Anwenders in
  *   #4256: Die Monatssumme mit beiden ergibt die Summe seiner Gebührenrechnung auf den Cent.
@@ -39,7 +40,7 @@ export type Kind =
   | "karteneinzug"
   | "ausgleich";
 
-/** Zuordnung der Ledger-Typen; geprüft gegen die Gebührenrechnungen 07/2022 bis 04/2026 */
+/** Zuordnung der Ledger-Typen; geprüft gegen die Gebührenrechnungen 07/2022 bis 04/2026, außer den Typen aus #4256 (oben) */
 export const KINDS: Record<string, Kind> = {
   PAYMENT_GROSS: "verkauf",
   REFUND_GROSS: "erstattung",

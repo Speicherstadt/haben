@@ -308,7 +308,7 @@ Zwischen zwei Abrufen meldet die Kachel des Kontos [auf der Bankseite](bank.md#k
 
 **Grenzen:**
 
-- Eine unbekannte Art kommt einzeln mit Hinweis. Kennt eine spätere Version die Art, bleiben diese Umsätze, wie sie sind: Sie fehlen in den Sammelzeilen, und **Alle offenen Gebühren … zuordnen** nimmt sie nicht mit.
+- Eine unbekannte Art kommt einzeln mit Hinweis. Kennt eine spätere Version die Art, bleiben diese Umsätze, wie sie sind: Sie fehlen in den Sammelzeilen, und **Alle offenen Gebühren … zuordnen** nimmt sie nicht mit. Ordne solche Gebühren einzeln zu. Gutschriften lassen sich einem Beleg nicht zuordnen: Buche sie und den Teil der Gebühren, der den Beleg dann übersteigt, als **Kontoführung und Bankgebühren**, dort heben sie sich auf.
 - Die Umsatzsteuer auf Gebühren ist noch nicht an einem echten Verlauf geprüft.
 - Rechnungen an Kunden legt der Abruf nicht an.
 - Ob Etsy die Rechte für deine App freigibt, entscheidet Etsy.

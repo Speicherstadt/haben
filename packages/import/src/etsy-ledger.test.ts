@@ -364,7 +364,7 @@ describe("Etsy-Zahlungsverlauf als Kontoauszug", () => {
   });
 });
 
-describe("Etsy Plus und Verlängerung von Hand (#4256)", () => {
+describe("Etsy Plus und renew_sold (#4256)", () => {
   const zeile = (entry_id: number, ledger_type: string, amount: number, tag: string): EtsyLedgerEntry => ({
     entry_id,
     amount,
