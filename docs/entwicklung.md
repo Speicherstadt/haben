@@ -336,6 +336,7 @@ Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn 
 - nach dem Klick auf einen Bankumsatz, bis er im Panel steht: `umsatzWaehlen` in `e2e/bank-panel.ts`
 - nach Speichern oder Buchen auf die Server-Functions: `mitServerAufrufen`
 - nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist: `aufgeklappt`
+- nach einem Wechsel der Fensterbreite ganz nach unten rollen, bis die Seite dort stehen bleibt: `ganzNachUnten`
 - auf eine Antwort des Servers: `page.waitForResponse`
 - auf das, was die Seite danach zeigt: Assertionen wie `toBeVisible`, `expect.poll`
 - auf Zeit, die in der App vergehen muss: `page.clock`

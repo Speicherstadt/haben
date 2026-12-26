@@ -8,7 +8,7 @@ import { editorAbschnittKopf, editorAbschnittOeffnen, gesamtrabattEintragen, ges
 import { abzugEinspielen } from "./abzug.ts";
 import { pickAndClear } from "./pick-option.ts";
 import { bezeichnungFeld, alleBezeichnungsfelder } from "./positionen.ts";
-import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import { ganzNachUnten, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -1008,7 +1008,7 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
     await page.setViewportSize(viewport);
     // Ganz unten steht die Aktionsleiste am Handy an ihrem Platz und deckt kein Feld halb zu; sonst hinge target-size davon
     // ab, welche Zeile beim Fokus gerade an ihrer Kante steht
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await ganzNachUnten(page);
     expect(await axeVerstoesse(page), `${viewport.width} px`).toEqual([]);
   }
   await page.setViewportSize(vorher);
