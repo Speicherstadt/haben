@@ -133,6 +133,17 @@ describe("Privatanteil einer Abrechnung", () => {
       expect(abrechnungPrivatteil(differenz, positionen)).toEqual({ verschieden: false, privatteil: [{ rate: 1900, base: privat.net, tax: privat.tax }] });
     });
 
+    it("nimmt keinen ganzen Prozentsatz, den die Summe der Positionen ausschließt", () => {
+      // 18,75 % von 9,46 € sind 1,77 €; 19 % wären 1,80 €. Jede Position für sich ließe beides zu
+      const zeilen = [260, 265, 270].map((net) => ({ net, tax: taxOf(net, 1900) }));
+      const teile = bruttoAnteileGruppe(zeilen.map((betrag) => ({ betrag, anteil: { prozent: 18.75 } })));
+      const positionen = aufstellung(teile.map((t) => mitEntnahme([t.business.net, t.business.tax], [t.private.net, t.private.tax])));
+      expect(abrechnungPrivatteil([{ taxRate: 1900, net: 795, tax: 151 }], positionen)).toEqual({
+        verschieden: false,
+        privatteil: [{ rate: 1900, base: 149, tax: 28 }],
+      });
+    });
+
     it("lässt sich von einer kostenlosen Zeile und einer Centzeile ohne Entnahme nicht aufhalten", () => {
       // 20 % von 0,02 € sind gerundet 0,00 €: Haben speichert dann keine Entnahme
       const positionen = [position({ net: 8_000, tax: 1_520 }), position({ category: "privatentnahme", net: 2_000, tax: 380, parentId: 1 })];

@@ -124,45 +124,96 @@ interface Spanne {
 
 const HUNDERT_PROZENT = 10_000;
 
+/** Um wie viele Cent ein privater Teil neben seinem genauen Anteil liegen darf und wie weit das Ganze verschoben sein kann */
+interface Spielraum {
+  teil: Cents;
+  ganz: Cents;
+}
+
 /**
- * Welche Anteile in hundertstel Prozent ergeben gerundet `teil` von `ganz`? Beim Verteilen des Rundungscents (#3035,
- * bruttoAnteileGruppe) liegt der Teil weniger als einen Cent neben seinem genauen Anteil. Das Ganze kann um höchstens einen
- * Cent anders sein als beim Teilen: Beim Speichern einer Abrechnung trägt der betriebliche Teil wieder die Steuer seines
- * eigenen Netto (positionenDerAbrechnung). Gesucht ist also jedes p mit p · (ganz + 1) > teil − 1 und p · (ganz − 1) < teil + 1.
+ * Beim Verteilen des Rundungscents (#3035, bruttoAnteileGruppe) liegt eine Entnahme weniger als einen Cent neben ihrem
+ * genauen Anteil. Ihre Position kann um höchstens einen Cent anders sein als beim Teilen: Beim Speichern einer Abrechnung
+ * trägt der betriebliche Teil wieder die Steuer seines eigenen Netto (positionenDerAbrechnung).
+ */
+const JE_POSITION: Spielraum = { teil: 1, ganz: 1 };
+
+/** Das Netto einer Entnahme ist der Rest aus Brutto und Steuer und liegt bis zu zwei Cent daneben */
+const NUR_NETTO: Spielraum = { teil: 2, ganz: 0 };
+
+/**
+ * Welche Anteile in hundertstel Prozent ergeben gerundet `teil` von `ganz`? Gesucht ist jedes p mit
+ * p · (ganz + Spielraum) > teil − Spielraum und p · (ganz − Spielraum) < teil + Spielraum.
  * 0 % und 100 % gelten nur ohne Entnahme und ohne betrieblichen Teil. Umgekehrt kann beides gerundet sein: 20 % von 0,02 €
  * sind keine Entnahme, 99 % von 0,30 € sind der ganze Betrag.
  */
-function anteilSpanne(ganzMitVorzeichen: Cents, teilMitVorzeichen: Cents): Spanne {
+function anteilSpanne(ganzMitVorzeichen: Cents, teilMitVorzeichen: Cents, spielraum: Spielraum): Spanne {
   if (ganzMitVorzeichen * teilMitVorzeichen < 0) return { von: 1, bis: 0 };
   const [ganz, teil] = [Math.abs(ganzMitVorzeichen), Math.abs(teilMitVorzeichen)];
-  const ueber = Math.floor(((teil - 1) * HUNDERT_PROZENT) / (ganz + 1)) + 1;
-  const unter = ganz <= 1 ? HUNDERT_PROZENT : Math.ceil(((teil + 1) * HUNDERT_PROZENT) / (ganz - 1)) - 1;
+  const ueber = Math.floor(((teil - spielraum.teil) * HUNDERT_PROZENT) / Math.max(1, ganz + spielraum.ganz)) + 1;
+  const unter = ganz <= spielraum.ganz ? HUNDERT_PROZENT : Math.ceil(((teil + spielraum.teil) * HUNDERT_PROZENT) / (ganz - spielraum.ganz)) - 1;
   return { von: Math.max(ueber, teil > 0 ? 1 : 0), bis: Math.min(unter, teil < ganz ? HUNDERT_PROZENT - 1 : HUNDERT_PROZENT) };
 }
 
-/** Die Anteile, zu denen Brutto und Steuer der Position passen; ein fester Anteil lässt nur sich selbst zu */
-function spannen({ fest, prozent, gesamt, privat, gesamtBrutto, privatBrutto }: Anteileinheit): Spanne[] {
-  if (fest && prozent !== null) return [{ von: Math.round(prozent * 100), bis: Math.round(prozent * 100) }];
-  return [anteilSpanne(gesamtBrutto, privatBrutto), anteilSpanne(gesamt.tax, privat.tax)];
-}
+const schnitt = (spannen: readonly Spanne[]): Spanne => ({
+  von: Math.max(...spannen.map((s) => s.von)),
+  bis: Math.min(...spannen.map((s) => s.bis)),
+});
+
+const summe = (werte: readonly Cents[]) => werte.reduce((s, wert) => s + wert, 0);
 
 /**
- * Der eine Prozentsatz, aus dem die Entnahmen aller Positionen gerundet sein können; null, wenn es keinen gibt. Beim
- * Auslesen wie im Formular fällt der Rundungscent einer Gruppe auf einzelne Positionen: 20 % von zwei Positionen sind dann
- * einzeln gelesen 20 % und 19,99 %. Unter mehreren möglichen Sätzen gilt wie in anteilProzent zuerst der ganze, dann der mit
- * zwei Stellen, der dem Anteil an der Summe am nächsten liegt.
+ * Der Prozentsatz einer Spanne, wie in anteilProzent zuerst der ganze, dann der mit zwei Stellen, der `teil` von `ganz` am
+ * nächsten liegt; null, wenn die Spanne leer ist
  */
-function gemeinsamerProzentsatz(einheiten: readonly Anteileinheit[]): Prozent | null {
-  const alle = einheiten.flatMap(spannen);
-  const von = Math.max(...alle.map((s) => s.von));
-  const bis = Math.min(...alle.map((s) => s.bis));
-  const summe = (feld: "gesamtBrutto" | "privatBrutto") => einheiten.reduce((s, e) => s + Math.abs(e[feld]), 0);
-  const verhaeltnis = (summe("privatBrutto") * HUNDERT_PROZENT) / Math.max(1, summe("gesamtBrutto"));
+function prozentAusSpanne({ von, bis }: Spanne, ganz: Cents, teil: Cents): Prozent | null {
+  const verhaeltnis = (teil * HUNDERT_PROZENT) / Math.max(1, ganz);
   const naechster = (schritt: number) => {
     const [erster, letzter] = [Math.ceil(von / schritt), Math.floor(bis / schritt)];
     return erster > letzter ? null : (Math.min(Math.max(Math.round(verhaeltnis / schritt), erster), letzter) * schritt) / 100;
   };
   return naechster(100) ?? naechster(1);
+}
+
+/** Die Anteile, zu denen Brutto und Steuer der Position passen; ein fester Anteil lässt nur sich selbst zu */
+function spannen({ fest, prozent, gesamt, privat, gesamtBrutto, privatBrutto }: Anteileinheit): Spanne[] {
+  if (fest && prozent !== null) return [{ von: Math.round(prozent * 100), bis: Math.round(prozent * 100) }];
+  return [anteilSpanne(gesamtBrutto, privatBrutto, JE_POSITION), anteilSpanne(gesamt.tax, privat.tax, JE_POSITION)];
+}
+
+/**
+ * Die Anteile, zu denen die Summe je Steuersatz passt: Positionen eines Satzes runden gemeinsam, ihre Summe liegt deshalb
+ * höchstens einen halben Cent neben dem Anteil, zuzüglich des Cents, um den jede Position verschoben sein kann. Drei kleine
+ * Positionen zu 18,75 % lassen einzeln auch 19 % zu, zusammen nicht.
+ */
+function gruppenspannen(einheiten: readonly Anteileinheit[]): Spanne[] {
+  return [...new Set(einheiten.map((e) => e.taxRate))].map((satz) => {
+    const gruppe = einheiten.filter((e) => e.taxRate === satz);
+    // Einen Hauch über dem halben Cent: Genau der halbe ist auch gerundet, die Grenzen in anteilSpanne sind ausgeschlossen
+    return anteilSpanne(summe(gruppe.map((e) => e.gesamtBrutto)), summe(gruppe.map((e) => e.privatBrutto)), { teil: 0.51, ganz: gruppe.length });
+  });
+}
+
+/**
+ * Der eine Prozentsatz, aus dem die Entnahmen aller Positionen gerundet sein können; null, wenn es keinen gibt. Beim
+ * Auslesen wie im Formular fällt der Rundungscent einer Gruppe auf einzelne Positionen: 20 % von zwei Positionen sind dann
+ * einzeln gelesen 20 % und 19,99 %. Die Summe entscheidet nur zwischen möglichen Sätzen: Einzeln geänderte Positionen und
+ * Plus neben Minus runden nicht gemeinsam.
+ */
+function gemeinsamerProzentsatz(einheiten: readonly Anteileinheit[]): Prozent | null {
+  const ganz = summe(einheiten.map((e) => Math.abs(e.gesamtBrutto)));
+  const teil = summe(einheiten.map((e) => Math.abs(e.privatBrutto)));
+  const einzeln = schnitt(einheiten.flatMap(spannen));
+  return prozentAusSpanne(schnitt([einzeln, ...gruppenspannen(einheiten)]), ganz, teil) ?? prozentAusSpanne(einzeln, ganz, teil);
+}
+
+/**
+ * Der gemeinsame Prozentsatz mehrerer Entnahmen allein aus ihrem Netto, wenn ihre Steuer nicht stimmt
+ * (entnahmenNeuTeilen in apps/web); null, wenn es keinen gibt
+ */
+export function prozentAusNetto(entnahmen: readonly { gesamt: Cents; privat: Cents }[]): Prozent | null {
+  if (entnahmen.length === 0) return null;
+  const spanne = schnitt(entnahmen.map((e) => anteilSpanne(e.gesamt, e.privat, NUR_NETTO)));
+  return prozentAusSpanne(spanne, summe(entnahmen.map((e) => Math.abs(e.gesamt))), summe(entnahmen.map((e) => Math.abs(e.privat))));
 }
 
 /** Der gemeinsame Anteil aller Positionen: genau gleich gelesen, sonst ein Prozentsatz, zu dem alle Beträge passen */

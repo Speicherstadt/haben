@@ -1,9 +1,18 @@
-import { betraegeAusPositionen, steuerDerBelegpositionen, positionenInEuro, taxOf, type BasisPoints, type Cents, PRIVATENTNAHME } from "@haben/core";
+import {
+  betraegeAusPositionen,
+  steuerDerBelegpositionen,
+  positionenInEuro,
+  prozentAusNetto,
+  taxOf,
+  type BasisPoints,
+  type Cents,
+  PRIVATENTNAHME,
+} from "@haben/core";
 import { UserError } from "../../errors.ts";
 import { saetzeGegenlaeufig } from "./abrechnung-rundung.ts";
 import { abrechnungBetraege, type AbrechnungMerker, type Betragszeile } from "./extraction-abrechnung.ts";
 import { istVorgabePosition } from "./kostenstellen-vorgabe.ts";
-import { ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
+import { anteileJeZeile, ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput } from "./splits.ts";
 
 /*
@@ -128,16 +137,41 @@ export const steuerPasstZumNetto = ({ net, tax, taxRate }: Betragszeile): boolea
  * Aufstellung; aus ihnen ist keine Steuer zu verteilen. Jede Position trägt deshalb die Steuer ihres eigenen Netto, eine
  * Entnahme die von ihr angegebene. Ohne sie stünde die Aufstellung ohne Steuer da: Das Speichern wiese eine Fläche ab
  * (Steuer der Entnahme gegen die der Position) und die Buchung könnte den privaten Teil der Vorsteuer nicht abziehen.
- *
- * Passt die Steuer einer Entnahme nicht zu ihrem Netto, gilt auch für sie die ihres Netto: Bis v0.19.1 gab die Auslesung den
- * Positionen die Steuer der Differenz (3,80 € statt 38,00 €). Das Formular schickt sie so zurück, und die Position daneben
- * trüge schon die richtige; Brutto und Steuer ergäben dann einen zu kleinen Anteil.
  */
 export function positionenDerAbrechnung(eingabe: Kontierungseingabe): NeuePosition[] {
-  return positionenDerEingabe({ ...eingabe, amounts: [] }, []).map((p, i) => {
-    const tax = eingabe.positions[i]?.tax;
-    return { ...p, tax: tax != null && steuerPasstZumNetto({ ...p, tax }) ? tax : taxOf(p.net, p.taxRate) };
+  const positionen = positionenDerEingabe({ ...eingabe, amounts: [] }, []);
+  return entnahmenNeuTeilen(positionen.map((p, i) => ({ ...p, tax: eingabe.positions[i]?.tax ?? taxOf(p.net, p.taxRate) })));
+}
+
+/**
+ * Entnahmen mit einer Steuer, die nicht zu ihrem Netto passt: Bis v0.19.1 teilte die Auslesung mit der Steuer der Differenz
+ * (3,80 € statt 38,00 €), und das Formular schickt die Entnahme so zurück. Die Position daneben trägt schon die eigene
+ * Steuer; zusammen ergäben sie einen zu kleinen Anteil. Auch das Netto der Entnahme ist dann um Rundungscents verschoben.
+ * Tragen alle Entnahmen einen Prozentsatz, wird deshalb neu geteilt wie bei der Auslesung; sonst bekommt nur die falsche
+ * Steuer ihren richtigen Wert.
+ */
+function entnahmenNeuTeilen(positionen: readonly NeuePosition[]): NeuePosition[] {
+  const falsch = (p: NeuePosition) => p.category === PRIVATENTNAHME && !steuerPasstZumNetto(p);
+  if (!positionen.some(falsch)) return [...positionen];
+  const paare = positionen.flatMap((p, i) => {
+    const kosten = p.category === PRIVATENTNAHME && !p.allocation && p.parentId ? positionen[p.parentId - 1] : undefined;
+    return kosten ? [{ entnahme: i, kosten: p.parentId! - 1, taxRate: p.taxRate, gesamt: kosten.net + p.net, privat: p.net }] : [];
   });
+  const prozent = prozentAusNetto(paare);
+  const privat = anteileJeZeile(
+    paare,
+    paare.map((p) => p.gesamt),
+    paare.map((p) => taxOf(p.gesamt, p.taxRate)),
+    paare.map(() => prozent ?? 0),
+  );
+  const neu = new Map<number, { net: Cents; tax: Cents }>();
+  if (prozent !== null)
+    paare.forEach((p, i) => {
+      const net = p.gesamt - privat[i]!.net;
+      neu.set(p.kosten, { net, tax: taxOf(net, p.taxRate) });
+      neu.set(p.entnahme, privat[i]!);
+    });
+  return positionen.map((p, i) => ({ ...p, ...(neu.get(i) ?? (falsch(p) ? { tax: taxOf(p.net, p.taxRate) } : {})) }));
 }
 
 /** Eine mitgeschickte Steuer in Euro ist nur an der Privatentnahme erlaubt. */

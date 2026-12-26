@@ -178,6 +178,28 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung mit Privatanteil in Prozent: ausle
     expect(Object.fromEntries(await buchen(id))).toEqual({ "1576": 1_520, "1600": -11_900, "1800": 2_380, "4920": 8_000 });
   }, 30_000);
 
+  it("Speichern teilt auch das Netto der Entnahmen einer älteren Auslesung neu, sonst blieben die Anteile verschieden", async () => {
+    await firma();
+    // 161,42 € und 562,63 € netto, Kosten 861,62 €, Zahlungen 742,62 €. Mit der Steuer der Differenz (19,00 €) geteilt
+    // sind die Entnahmen 32,29 € und 112,52 € netto, mit ihrer eigenen Steuer 32,28 € und 112,53 €
+    const id = await hochladen({
+      ...zweiPosten,
+      betraege: [{ steuersatz: "19", netto: "724.05", steuer: "137.57" }],
+      positionen: [
+        { beschreibung: "Anschluss", steuersatz: "19", netto: "161.42" },
+        { beschreibung: "Verbindungen", steuersatz: "19", netto: "562.63" },
+      ],
+      abrechnung: { aufwand: "861.62", zahlungen: ["742.62"], saldo: "119.00" },
+    });
+    await speichern(id);
+    const neu = await zeilen(id);
+    await sql`update document_splits set net = v.net, tax = v.tax from (values (1, 12913, 339), (2, 45011, 1181), (3, 3229, 85), (4, 11252, 295))
+      as v(position, net, tax) where document_id = ${id} and document_splits.position = v.position`;
+    await speichern(id);
+    expect(await zeilen(id)).toEqual(neu);
+    expect(Object.fromEntries(await buchen(id))).toEqual({ "1576": 1_520, "1600": -11_900, "1800": 2_380, "4920": 8_000 });
+  }, 30_000);
+
   it("eine ältere Auslesung, die niemand gespeichert hat, bucht weiter den richtigen Anteil", async () => {
     await firma();
     const id = await hochladen(einPosten);
