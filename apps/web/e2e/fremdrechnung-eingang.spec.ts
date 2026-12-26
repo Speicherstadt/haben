@@ -402,6 +402,30 @@ test("Ausgangsrechnung hochladen: mehrere auf einmal warten unter „Zu überneh
     await expect(karte.getByText("wartet schon")).toBeVisible();
     await expect(liste.getByText("3 offen")).toBeVisible();
 
+    // Eine hineingezogene Nicht-PDF-Datei lässt das Formular der vorher gewählten nicht stehen
+    await auswahl.setInputFiles([alsPdf("UP-3.pdf", await fremdesPdf(page, "UP-3"))]);
+    await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+    await hineinziehen([{ name: "foto.png", buffer: Buffer.from("kein PDF") }]);
+    await expect(karte.getByRole("alert")).toContainText("foto.png: Ausgangsrechnungen übernimmt Haben nur als PDF.");
+    await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeHidden();
+
+    // Während des Hochladens abgelegt: Der Browser darf die Datei nicht öffnen
+    let weiter = () => {};
+    const gehalten = new Promise<void>((resolve) => (weiter = resolve));
+    await page.route("**/_serverFn/**", async (route) => {
+      if (route.request().method() === "POST") await gehalten;
+      await route.continue();
+    });
+    await auswahl.setInputFiles([alsPdf("scan.pdf", ohneXml), alsPdf("scan2.pdf", ohneXml)]);
+    await expect(auswahl).toBeDisabled();
+    const abgefangen = await page.locator(".file-picker").evaluate((flaeche) =>
+      ["dragover", "drop"].map((art) => !flaeche.dispatchEvent(new DragEvent(art, { bubbles: true, cancelable: true }))),
+    );
+    weiter();
+    await expect(auswahl).toBeEnabled();
+    await page.unroute("**/_serverFn/**");
+    expect(abgefangen).toEqual([true, true]);
+
     // Eine hochgeladene öffnet im Formular wie jede andere
     await liste.getByRole("button", { name: "Übernehmen scan" }).click();
     await expect(page.getByText("Hochgeladen:")).toContainText("scan.pdf");

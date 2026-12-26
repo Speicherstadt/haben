@@ -88,7 +88,7 @@ Ebenfalls unter **Weitere Rechte** liegen `belege:dateien`, `belege:bearbeiten` 
 
 ## Grundlagen
 
-- **Adresse:** `https://<deine Adresse>/api/v1`. Die Version steht im Pfad. Innerhalb von `v1` kommen höchstens Felder und Endpunkte dazu, bei [Bankumsätzen](api-bankumsaetze.md) auch Arten in `kind`; ein Client sollte Unbekanntes in Antworten deshalb übergehen. Was nicht mehr dazu passt, kommt als `v2`.
+- **Adresse:** `https://<deine Adresse>/api/v1`. Die Version steht im Pfad. Innerhalb von `v1` kommen höchstens Felder und Endpunkte dazu, bei [Bankumsätzen](api-bankumsaetze.md) auch Arten in `kind` und bei eingelieferten Ausgangsrechnungen Werte in `herkunft`; ein Client sollte Unbekanntes in Antworten deshalb übergehen. Was nicht mehr dazu passt, kommt als `v2`.
 - **Anmeldung:** Header `Authorization: Bearer hb_…`. Die Sitzung aus dem Browser reicht der API nicht, das Cookie zählt dort nicht.
 - **Format:** JSON mit `Content-Type: application/json`, höchstens 1 MB je Anfrage. Nur das Hochladen von Belegen und von Anhängen an Rechnungsentwürfe nimmt `multipart/form-data`, mit der Grenze des Uploads unter Belege (20 MB je Datei).
 - **Einheiten wie überall in Haben:** Beträge in ganzen Cent (`5712` = 57,12 €), Steuersätze in Basispunkten (`1900` = 19 %, `700` = 7 %, `0`), Mengen in Tausendsteln (`1000` = 1 Stück, `1500` = 1,5 Stunden), Datum als `JJJJ-MM-TT`.

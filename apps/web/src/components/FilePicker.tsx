@@ -44,14 +44,16 @@ export function FilePicker({
 }) {
   const [files, setFiles] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
-  const ziehen = onAblegen && !disabled;
+  // Auch deaktiviert abfangen: Sonst öffnet der Browser die abgelegte Datei und verlässt die Seite
+  const ziehen = onAblegen !== undefined;
   const ueber = (event: DragEvent) => {
     event.preventDefault();
-    setDragging(true);
+    setDragging(!disabled);
   };
   const ablegen = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
+    if (disabled) return;
     const abgelegt = [...event.dataTransfer.files];
     if (abgelegt.length === 0) return;
     setFiles(abgelegt.map((f) => f.name));

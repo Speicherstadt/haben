@@ -91,7 +91,15 @@ export function ForeignInvoiceImport({
                 {vorgabe.quelle}: <span className="mono small">{vorgabe.file.name}</span>
               </p>
             ) : (
-              <Dateiauswahl disabled={mehrere.stand?.busy ?? false} onWahl={(files) => void choose(files)} onFehler={setError} />
+              <Dateiauswahl
+                disabled={mehrere.stand?.busy ?? false}
+                onWahl={(files) => void choose(files)}
+                onFehler={(text) => {
+                  // Formular und Liste der vorigen Auswahl gehen mit, sonst bucht „Übernehmen“ die alte Datei
+                  void choose([]);
+                  setError(text);
+                }}
+              />
             )}
           </div>
         )}

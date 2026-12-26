@@ -10,8 +10,8 @@ import { documentFileProblem } from "./belegdatei.ts";
 /**
  * Ausgangsrechnungen, die auf das Übernehmen warten: aus dem Ordner für Ausgangsrechnungen des Postfachs (#660), über die
  * REST-API eingeliefert (#297) oder zu mehreren hochgeladen (#4170). Abgelegt wird das PDF mit Absender und Betreff bzw. dem
- * Namen des Tokens; gebucht wird erst,
- * wenn der Nutzer die Angaben geprüft hat (Rechnungen, „Zu übernehmen“).
+ * Namen des Tokens;
+ * gebucht wird erst, wenn der Nutzer die Angaben geprüft hat (Rechnungen, „Zu übernehmen“).
  */
 
 export type OutgoingRow = typeof schema.inboxOutgoing.$inferSelect;

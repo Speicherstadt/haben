@@ -9,7 +9,8 @@ import { useErsterPlatz } from "../lib/use-erster-platz.ts";
 
 /**
  * Ausgangsrechnungen, die auf das Übernehmen warten: vom Abruf aus dem Ordner für Ausgangsrechnungen des Postfachs (#660) oder
- * von einem Fremdsystem über die REST-API eingeliefert (#297). Gebucht ist noch nichts: „Übernehmen“ öffnet dasselbe Formular
+ * von einem Fremdsystem über die REST-API eingeliefert (#297)
+ * oder zu mehreren hochgeladen (#4170). Gebucht ist noch nichts: „Übernehmen“ öffnet dasselbe Formular
  * wie „Ausgangsrechnung hochladen“, mit dem eingelieferten PDF. Mit „Alle übernehmen“ (oder der Auswahl) folgen die Formulare
  * nacheinander. „Alle eindeutigen übernehmen“ übernimmt nach einer Rückfrage, was das Formular unverändert übernähme (#2628), und
  * öffnet nur für die übrigen das Formular.
