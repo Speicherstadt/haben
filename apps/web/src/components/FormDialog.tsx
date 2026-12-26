@@ -64,7 +64,8 @@ function OpenFormDialog({ title, onClose, gesperrt = false, children }: FormDial
 
 /**
  * Hält das Element mit Fokus über der stehenden Knopfzeile (WCAG 2.4.11). Der Browser scrollt beim Fokus nur, wenn das
- * Element ganz außer Sicht liegt; halb hinter der Knopfzeile bliebe es verdeckt, scroll-padding greift dann nicht.
+ * Element ganz außer Sicht liegt; halb hinter der Knopfzeile bliebe es verdeckt, scroll-padding greift dann nicht. Beim
+ * Tippen greift es: Dafür kennt das CSS die Höhe der Knopfzeile, die am Handy umbrechen kann (`--dialog-footer-hoehe`).
  */
 function fokusSichtbarHalten(event: FocusEvent<HTMLDialogElement>) {
   const form = event.currentTarget.querySelector<HTMLElement>(":scope > form");
@@ -75,7 +76,9 @@ function fokusSichtbarHalten(event: FocusEvent<HTMLDialogElement>) {
   if (!form || !knopfzeile || !(ziel instanceof Element) || ziel === form || !form.contains(ziel) || knopfzeile.contains(ziel)) return;
   // Der FilePicker versteckt sein <input type="file">; zu sehen ist der Knopf daneben
   const sichtbar = (ziel.closest(".file-picker") ?? ziel).getBoundingClientRect();
-  const unten = knopfzeile.getBoundingClientRect().top - 16;
+  const leiste = knopfzeile.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--dialog-footer-hoehe", `${leiste.height}px`);
+  const unten = leiste.top - 16;
   const oben = form.getBoundingClientRect().top + 16;
   if (sichtbar.bottom > unten) form.scrollTop += sichtbar.bottom - unten;
   else if (sichtbar.top < oben) form.scrollTop -= oben - sichtbar.top;

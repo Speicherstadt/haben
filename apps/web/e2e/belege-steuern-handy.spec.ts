@@ -217,7 +217,10 @@ test("Handy: Unter „Leistung“ steht in beiden Feldern das ganze Datum (#4123
           const stil = getComputedStyle(el);
           const stift = document.createElement("canvas").getContext("2d")!;
           stift.font = stil.font;
-          return { text: stift.measureText(el.value).width, platz: el.clientWidth - Number.parseFloat(stil.paddingLeft) - Number.parseFloat(stil.paddingRight) };
+          return {
+            text: stift.measureText(el.value).width,
+            platz: el.clientWidth - Number.parseFloat(stil.paddingLeft) - Number.parseFloat(stil.paddingRight),
+          };
         });
         expect(platz, `${width} px`).toBeGreaterThanOrEqual(text);
         for (const knopf of await feld.locator("xpath=..").getByRole("button").all()) {
