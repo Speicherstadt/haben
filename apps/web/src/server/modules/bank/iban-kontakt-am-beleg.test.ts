@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import {
   ACCOUNT_IBAN,
   bookedEInvoice,
@@ -169,6 +170,20 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
       await expect(bank.saveDocumentIban(actor, id, gesehen, alsWeitere)).rejects.toThrow("Der Kontakt wurde zwischenzeitlich geändert");
       expect(await candidate(id)).toMatchObject({ iban: null });
     });
+
+    it("auch, während jemand den Kontakt ändert (#4049)", async () => {
+      const contact = await contacts.createContact(actor, contactInput(""));
+      const id = await bookedEInvoice(contact.id);
+      const gesehen = await stand(contact.id);
+      const { gleichzeitig, protokoll } = sperrtest(sql);
+      const fehler = await gleichzeitig(
+        protokoll,
+        () => bank.saveDocumentIban(actor, id, gesehen, alsWeitere),
+        () => contacts.updateContact(actor, contact.id, { ...contactInput(RECHNUNG_IBAN), ort: "Hamburg" }),
+      );
+      expect(fehler).toEqual([]);
+      expect(await sql`select iban, ort from contacts where id = ${contact.id}`).toEqual([{ iban: RECHNUNG_IBAN, ort: "Hamburg" }]);
+    }, 30_000);
 
     it("ohne Kontakt am Beleg geht es nicht", async () => {
       const id = await bookedEInvoice(null);

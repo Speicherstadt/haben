@@ -151,11 +151,10 @@ export async function sammelkreditorFreihalten(tx: Tx, nr: number): Promise<void
 /** Nummer je Kontakt und Rolle (Schlüssel personenkontoKey): die vorhandene, sonst eine neu vergebene */
 export async function vergibPersonenkonten(actor: string, wanted: readonly { contactId: string; rolle: PersonenkontoRolle }[]): Promise<Map<string, number>> {
   return withActor(actor, async (tx) => {
-    await lockLedgerAccounts(tx);
-    // Alle Kontakte vor dem ersten Schreiben: Danach hält die Vergabe das Änderungsprotokoll und darf auf keinen mehr warten (#915)
-    const { contacts } = schema;
-    const alle = wanted.map((w) => w.contactId);
-    await tx.select({ id: contacts.id }).from(contacts).where(inArray(contacts.id, alle)).orderBy(contacts.id).for("no key update");
+    await lockLedgerAccounts(
+      tx,
+      wanted.map((w) => w.contactId),
+    );
     const result = new Map<string, number>();
     for (const rolle of ["debitor", "kreditor"] as const) {
       const ids = [...new Set(wanted.filter((w) => w.rolle === rolle).map((w) => w.contactId))];

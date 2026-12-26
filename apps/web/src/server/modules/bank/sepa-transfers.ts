@@ -22,7 +22,7 @@ import { withActor } from "../../db/actor.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { loadCompany, lockContacts } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
 import { documentPayments } from "./settled-amounts.ts";
 import { documentPayees, ibanDecisions, ibanQuellen, type DocumentPayee } from "./document-payees.ts";
@@ -245,11 +245,18 @@ export function ueberweisung(c: TransferCandidate, skonto: { percent: number; am
  * löscht, während die Datei entsteht, soll sich darauf verlassen können (#915).
  */
 async function assertZieleGelten(tx: Tx, geplant: { documentId: string; supplierName: string; transaction: SepaTransaction }[]): Promise<void> {
-  const { contacts, documents } = schema;
+  const { documents } = schema;
   const ids = geplant.map((p) => p.documentId);
-  await tx.select({ id: documents.id }).from(documents).where(inArray(documents.id, ids)).orderBy(documents.id).for("share");
-  const lieferanten = tx.select({ id: documents.supplierContactId }).from(documents).where(inArray(documents.id, ids));
-  await tx.select({ id: contacts.id }).from(contacts).where(inArray(contacts.id, lieferanten)).orderBy(contacts.id).for("share");
+  const belege = await tx
+    .select({ lieferant: documents.supplierContactId })
+    .from(documents)
+    .where(inArray(documents.id, ids))
+    .orderBy(documents.id)
+    .for("share");
+  await lockContacts(
+    tx,
+    belege.flatMap((b) => b.lieferant ?? []),
+  );
   const [payees, decisions] = await Promise.all([documentPayees(ids, tx), ibanDecisions(ids, tx)]);
   const anders = geplant.find((p) => payeeAccount(payees.get(p.documentId), decisions.get(p.documentId) ?? []).iban !== p.transaction.creditor.iban);
   if (anders) throw new BankError(`${anders.supplierName}: Die Bankverbindung hat sich gerade geändert. Lade die Seite neu.`);
