@@ -167,7 +167,7 @@ Mit **Als Entwurf übernehmen** legst du ein neues Angebot auf Basis des Origina
 
 ## Auftragsbestätigung und Lieferschein
 
-In den Listen haben Auftragsbestätigungen und festgeschriebene Lieferscheine **PDF herunterladen** und **Drucken**, Lieferschein-Entwürfe **Entwurf löschen** im Menü `⋯`.
+In den Listen haben Auftragsbestätigungen und festgeschriebene Lieferscheine **PDF herunterladen**, **Drucken** und, wo der Browser es kann, [**Teilen**](rechnungen.md#teilen), Lieferschein-Entwürfe **Entwurf löschen** im Menü `⋯`.
 
 Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
 
