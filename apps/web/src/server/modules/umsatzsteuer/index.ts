@@ -48,7 +48,7 @@ export { gesendeteAbweichungen, gesendetText, type GesendetAbweichung } from "./
 export { quartalVon, ZM_POSTEN, zmAbweichungen, zmAbweichungenImJahr, type ZmAbweichung } from "./zm-pruefen.ts";
 export { bestaetigeZmNummern, zuBestaetigendeNummern } from "./zm-bestaetigung.ts";
 export { runDueUstIdPruefung, ungueltigeUstIdNrn, type UngueltigeUstId } from "./ustid-pruefung.ts";
-export { anteileJeTag, ausfuehrungMitFreigabe, belegTotals, parkart, PARKKONTEN, vorsteuerAnteile, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+export { anteilZumRechnungsdatum, ausfuehrungMitFreigabe, belegTotals, parkart, PARKKONTEN, vorsteuerAnteile, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 export {
   ausstehendeFreigaben,
   faelligeFreigabenNachholen,

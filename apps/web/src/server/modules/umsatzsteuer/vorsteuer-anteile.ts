@@ -1,6 +1,5 @@
 import {
   ACCOUNTS,
-  addDays,
   abziehbareSteuer,
   ausfuehrungstag13b,
   belegPrivat,
@@ -218,118 +217,10 @@ async function bisherUmgebucht(tx: Tx, documentId: string, ausfuehrung: string |
   });
 }
 
-/** Erledigter Betrag (Zahlung auf einen Beleg negativ, wie in `settledOn`), dem Betrag nach höchstens der Bruttobetrag */
-const bisZumBrutto = (gross: number, erledigt: number) => Math.sign(erledigt) * Math.min(Math.abs(gross), Math.abs(erledigt));
-
-/**
- * Was vor dem Tag `vor` (null: insgesamt) noch umzubuchen ist, je Steuersatz: Ziel nach dem bis dahin Gezahlten samt
- * `amount`, abzüglich dessen, was bis dahin schon umgebucht ist.
- */
-async function offenerAnteil(
-  tx: Tx,
-  doc: { id: string; privateShare: Prozent },
-  totals: InvoiceTotals,
-  amount: number,
-  ausfuehrung: string | null,
-  vor: string | null,
-): Promise<TaxShare[]> {
-  const bisher = await bisherUmgebucht(tx, doc.id, vor);
-  // Der Privatanteil und der nicht abziehbare Teil (§ 15 Abs. 4 UStG) stehen schon beim Buchen nicht auf dem
-  // Zwischenkonto: Das Ziel wird deshalb vor dem Abzug der bisherigen Umbuchungen auf den geschäftlichen, abziehbaren
-  // Teil gebracht, kumuliert gerundet. So endet das Konto bei null statt um diese Teile im Soll.
-  // Trägt der Beleg Zeilen privatentnahme, steht deren Anteil schon beim Buchen nicht auf dem Zwischenkonto (#1975);
-  // sonst gilt der Privatanteil in Prozent
-  const privat = belegPrivat(doc.privateShare, (await entnahmeZeilen([doc.id], tx)).get(doc.id) ?? []);
-  // Vor der Ausführung zählt nur, was vor ihr gezahlt ist, auch wenn eine spätere Zahlung zuerst zugeordnet wurde (#2202),
-  // und höchstens der Bruttobetrag: Eine falsche Zuordnung, die erst nach der Ausführung aufgehoben wird, bleibt bis dahin
-  // gezahlt (#782), die richtige kommt hinzu
-  const gezahlt = bisZumBrutto(totals.gross, (await steuerlichAusgeglichen(tx, doc.id, ausfuehrung, vor)) + amount);
-  return paidTaxShares(totals, gezahlt).map((s) => {
-    const gesamt = totals.taxes.find((t) => t.rate === s.rate);
-    const recorded = bisher.filter((r) => r.rate === s.rate);
-    const base = betrieblichNetto(privat, s.rate, s.base, gesamt?.base ?? s.base);
-    const tax = abziehbareSteuer(betrieblichSteuer(privat, s.rate, s.tax, gesamt?.tax ?? s.tax), gespeicherterAnteil({}, gesamt?.vorsteuerAnteil));
-    return { rate: s.rate, base: base - recorded.reduce((sum, r) => sum + r.base, 0), tax: tax - recorded.reduce((sum, r) => sum + r.tax, 0) };
-  });
-}
-
-/**
- * Tage nach `datum` und vor der Ausführung, an denen sich das Gezahlte ändert, wenn darunter eine Aufhebung ist; sonst
- * leer. Ohne Aufhebung bleibt der Anteil ganz am Tag des Ausgleichs: Ein nachgereichter, älterer Auszug verteilt ihn nicht neu.
- */
-async function tageMitAufhebung(tx: Tx, documentId: string, datum: string, ausfuehrung: string): Promise<string[]> {
-  const rows = await tx.execute<{ date: string; aufhebung: boolean }>(sql`
-    select date::text as date, bool_or(aufhebung) as aufhebung from (
-      select coalesce(a.date, t.booking_date) as date, a.reverses_id is not null as aufhebung
-        from allocations a join bank_transactions t on t.id = a.transaction_id where a.document_id = ${documentId}
-      union all select date, reverses_id is not null from document_settlements where document_id = ${documentId}
-      union all select date, reverses_id is not null from write_offs where document_id = ${documentId}
-    ) ausgleiche
-    where date > ${datum}::date and date < ${ausfuehrung}::date
-    group by date order by date`);
-  return [...rows].some((r) => r.aufhebung) ? [...rows].map((r) => r.date) : [];
-}
-
-/** Begrenzt `ganz` auf das, was `offen` je Satz noch zulässt, ohne das Vorzeichen zu wechseln */
-function begrenzt(ganz: TaxShare[], offen: TaxShare[]): TaxShare[] {
-  const grenze = (g: number, o: number) => (g < 0 ? Math.min(0, Math.max(g, o)) : Math.max(0, Math.min(g, o)));
-  return ganz.map((g) => {
-    const o = offen.find((x) => x.rate === g.rate);
-    const tax = grenze(g.tax, o?.tax ?? 0);
-    return { rate: g.rate, base: tax === 0 && g.tax !== 0 ? 0 : grenze(g.base, o?.base ?? 0), tax };
-  });
-}
-
-/**
- * Anteil eines Ausgleichs wie vorsteuerAnteile, verteilt auf die Tage, an denen er abziehbar wird; der erste ist `datum`.
- *
- * Mehr als ein Tag wird es nur, wenn nach `datum` ein anderer Ausgleich aufgehoben wurde: Bis zu dessen Tag gilt er als
- * gezahlt (#782), und seine Steuer ist schon umgebucht. Zu keinem Tag ist deshalb mehr umgebucht, als bis dahin gezahlt
- * ist (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 Satz 2); der Rest kommt am Tag der Aufhebung hinzu und
- * gleicht deren Minderung aus.
- */
-export async function anteileJeTag(
-  tx: Tx,
-  doc: { id: string; privateShare: Prozent },
-  totals: InvoiceTotals,
-  amount: number,
-  datum: string,
-  kursdifferenz = false,
-): Promise<{ tag: string; anteile: TaxShare[] }[] | null> {
-  // Der Saldo kann nach einem Wechsel des Kontenrahmens auf dem Konto des alten Rahmens stehen; die Umbuchung selbst
-  // bucht dann im eingestellten Rahmen, mit dessen Vorsteuerkonto, damit Kz 66 sie sieht
-  // Die geparkte Steuer nach § 13b rechnet steuer13b-anteil.ts (#2181); dort steht keine Vorsteuer zu 19 % oder 7 %
-  if ((await parkart(tx, doc.id)) !== "vorsteuer") return null;
-  keinGemischterAbzug((await abzugZeilen([doc.id], tx)).get(doc.id) ?? []);
-  const ausfuehrung = await ausfuehrungMitFreigabe(tx, doc.id);
-  if (ausfuehrung !== null && datum >= ausfuehrung) return null;
-  if (kursdifferenz && ausfuehrung !== null) return [];
-  const ganz = await offenerAnteil(tx, doc, totals, amount, ausfuehrung, ausfuehrung);
-  const spaeter = ausfuehrung === null ? [] : await tageMitAufhebung(tx, doc.id, datum, ausfuehrung);
-  if (spaeter.length === 0) return [{ tag: datum, anteile: ganz }];
-
-  // Rückwärts: Bis zu einem Tag darf nur umgebucht sein, was er selbst und jeder spätere zulässt
-  // let: was bis zum jeweils nächsten Tag umgebucht sein darf
-  let bis = ganz;
-  const kumuliert: { tag: string; bis: TaxShare[] }[] = [];
-  for (const tag of [datum, ...spaeter].reverse()) {
-    bis = begrenzt(bis, await offenerAnteil(tx, doc, totals, amount, ausfuehrung, addDays(tag, 1)));
-    kumuliert.unshift({ tag, bis });
-  }
-  return kumuliert.map(({ tag, bis: dann }, i) => ({
-    tag,
-    anteile: dann.map((s, j) => {
-      const davor = kumuliert[i - 1]?.bis[j];
-      return { rate: s.rate, base: s.base - (davor?.base ?? 0), tax: s.tax - (davor?.tax ?? 0) };
-    }),
-  }));
-}
-
 /**
  * Anteil eines Ausgleichs auf diesen Beleg, je Steuersatz, mit dem Vorzeichen des Ausgleichs (negativ heißt: Steuer wird
  * frei); null, wenn seine Buchung nichts auf das Zwischenkonto gelegt hat (Altbestand, Kleinunternehmer, 0 %, kein
- * Leistungsdatum nach dem Belegdatum). Was erst mit einer späteren Aufhebung frei wird (anteileJeTag), bucht
- * freigabeNachziehen an deren Tag. `amount` trägt das Vorzeichen des Ausgleichs (Zuordnung, Kursdifferenz,
+ * Leistungsdatum nach dem Belegdatum). `amount` trägt das Vorzeichen des Ausgleichs (Zuordnung, Kursdifferenz,
  * Verrechnung), wie in `settledOn`, `datum` ist der Tag seiner Buchung; erst nach dem Sperren von Beleg und Umsatz
  * aufrufen.
  *
@@ -339,7 +230,67 @@ export async function anteileJeTag(
  * Freigabe: Eine Zahlung vor dem Rechnungsdatum wird schon zum Rechnungsdatum freigegeben, abziehbar wird die
  * ganze Steuer aber erst mit der Leistung. Eine Kursdifferenz vor der Ausführung zieht nichts.
  */
-export async function vorsteuerAnteile(...eingabe: Parameters<typeof anteileJeTag>): Promise<TaxShare[] | null> {
-  const jeTag = await anteileJeTag(...eingabe);
-  return jeTag && (jeTag[0]?.anteile ?? []);
+/** Erledigter Betrag (Zahlung auf einen Beleg negativ, wie in `settledOn`), dem Betrag nach höchstens der Bruttobetrag */
+const bisZumBrutto = (gross: number, erledigt: number) => Math.sign(erledigt) * Math.min(Math.abs(gross), Math.abs(erledigt));
+
+export async function vorsteuerAnteile(
+  tx: Tx,
+  doc: { id: string; privateShare: Prozent },
+  totals: InvoiceTotals,
+  amount: number,
+  datum: string,
+  kursdifferenz = false,
+): Promise<TaxShare[] | null> {
+  // Der Saldo kann nach einem Wechsel des Kontenrahmens auf dem Konto des alten Rahmens stehen; die Umbuchung selbst
+  // bucht dann im eingestellten Rahmen, mit dessen Vorsteuerkonto, damit Kz 66 sie sieht
+  // Die geparkte Steuer nach § 13b rechnet steuer13b-anteil.ts (#2181); dort steht keine Vorsteuer zu 19 % oder 7 %
+  if ((await parkart(tx, doc.id)) !== "vorsteuer") return null;
+  keinGemischterAbzug((await abzugZeilen([doc.id], tx)).get(doc.id) ?? []);
+  const ausfuehrung = await ausfuehrungMitFreigabe(tx, doc.id);
+  if (ausfuehrung !== null && datum >= ausfuehrung) return null;
+  if (kursdifferenz && ausfuehrung !== null && datum < ausfuehrung) return [];
+  const bisher = await bisherUmgebucht(tx, doc.id, ausfuehrung);
+  // Der Privatanteil und der nicht abziehbare Teil (§ 15 Abs. 4 UStG) stehen schon beim Buchen nicht auf dem
+  // Zwischenkonto: Das Ziel wird deshalb vor dem Abzug der bisherigen Umbuchungen auf den geschäftlichen, abziehbaren
+  // Teil gebracht, kumuliert gerundet. So endet das Konto bei null statt um diese Teile im Soll.
+  // Trägt der Beleg Zeilen privatentnahme, steht deren Anteil schon beim Buchen nicht auf dem Zwischenkonto (#1975);
+  // sonst gilt der Privatanteil in Prozent
+  const privat = belegPrivat(doc.privateShare, (await entnahmeZeilen([doc.id], tx)).get(doc.id) ?? []);
+  // Vor der Ausführung zählt nur, was vor ihr gezahlt ist, auch wenn eine spätere Zahlung zuerst zugeordnet wurde (#2202),
+  // und höchstens der Bruttobetrag: Eine falsche Zuordnung, die erst nach der Ausführung aufgehoben wird, bleibt bis dahin
+  // gezahlt (#782), die richtige kommt hinzu
+  const gezahlt = bisZumBrutto(totals.gross, (await steuerlichAusgeglichen(tx, doc.id, ausfuehrung, ausfuehrung)) + amount);
+  const ziel = paidTaxShares(totals, gezahlt).map((s) => {
+    const gesamt = totals.taxes.find((t) => t.rate === s.rate);
+    return {
+      rate: s.rate,
+      base: betrieblichNetto(privat, s.rate, s.base, gesamt?.base ?? s.base),
+      tax: abziehbareSteuer(betrieblichSteuer(privat, s.rate, s.tax, gesamt?.tax ?? s.tax), gespeicherterAnteil({}, gesamt?.vorsteuerAnteil)),
+    };
+  });
+  return ziel.map((t) => {
+    const recorded = bisher.filter((r) => r.rate === t.rate);
+    return {
+      rate: t.rate,
+      base: t.base - recorded.reduce((sum, r) => sum + r.base, 0),
+      tax: t.tax - recorded.reduce((sum, r) => sum + r.tax, 0),
+    };
+  });
+}
+
+/**
+ * Anteil der Zahlungen, die vor dem Rechnungsdatum liegen: Er ist mit der Rechnung abziehbar, nicht schon mit der
+ * Zahlung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 Satz 2), und deshalb bucht ihn
+ * umsatzsteuer/vorsteuer-freigabe.ts als eigene Freigabe zum Rechnungsdatum. Zurück kommt, was die Ausgleiche und die
+ * Freigaben bis `tag` (frühestens das Rechnungsdatum) noch nicht gezogen haben — also der noch offene Unterschied, nach
+ * einer Aufhebung mit positivem Vorzeichen; leer, wenn es keinen gibt.
+ */
+export async function anteilZumRechnungsdatum(
+  tx: Tx,
+  doc: { id: string; privateShare: Prozent; documentDate: string | null },
+  totals: InvoiceTotals,
+  tag: string,
+): Promise<TaxShare[]> {
+  if (!doc.documentDate) return [];
+  return (await vorsteuerAnteile(tx, doc, totals, 0, tag)) ?? [];
 }

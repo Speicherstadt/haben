@@ -251,12 +251,9 @@ function zeilenDerZahlungen(
   const privat = belegPrivat(k.privateShare, entnahme);
   const zeilen: VorsteuerZeile[] = [];
   let erledigt = 0;
-  // let: Summe ohne Grenze: Zahlt eine zweite Zuordnung über den Bruttobetrag hinaus, gilt sie nach der Aufhebung der ersten weiter
-  let summe = 0;
   for (const z of zahlungen) {
     const vorher = erledigt;
-    summe += z.amount;
-    erledigt = Math.max(0, Math.min(totals.gross, summe));
+    erledigt = Math.max(0, Math.min(totals.gross, erledigt + z.amount));
     if (erledigt === vorher || z.erlass) continue;
     // Die Rechnung muss vorliegen: nie früher als ihr Datum
     const tag = spaetererTag(z.date, k.datum);
