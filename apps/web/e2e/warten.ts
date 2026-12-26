@@ -29,6 +29,13 @@ export async function bilder(page: Page, anzahl = 2): Promise<void> {
   await abgearbeitet(page);
 }
 
+/** Der Fokus liegt auf `element`, erst nach zwei Bildern geprüft: Einem Knopf, der gesperrt wird oder verschwindet, nimmt Chromium den Fokus erst beim nächsten Zeichnen */
+export async function fokusAuf(page: Page, element: Locator): Promise<void> {
+  await expect(element).toBeVisible();
+  await bilder(page);
+  await expect(element).toBeFocused();
+}
+
 /**
  * Rollt ganz nach unten und wartet, bis die Seite nach einigen Bildern noch dort steht. Nach einem Wechsel der Breite baut
  * sie sich in mehreren Schritten um: Der Editor nimmt die angeheftete Vorschau erst weg, wenn sein ResizeObserver die neue

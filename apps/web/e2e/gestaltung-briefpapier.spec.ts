@@ -1,8 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { bilder, warteAufHydrierung } from "./warten.ts";
+import { bilder, fokusAuf, warteAufHydrierung } from "./warten.ts";
 import { serverAnhalten } from "./bank-panel.ts";
 import { belegTextFeld } from "./editor-abschnitte.ts";
-import { pdfMitFormularfeld, einstellungen, vorschauKnopf, blatt, svg, gesetzt, panel, fuss, briefbogenPng, gestaltungEinrichten } from "./gestaltung.ts";
+import {
+  pdfMitFormularfeld,
+  einstellungen,
+  vorschauKnopf,
+  blatt,
+  svg,
+  gesetzt,
+  panel,
+  fuss,
+  briefbogenPng,
+  gestaltungEinrichten,
+  aufrufScheitert,
+} from "./gestaltung.ts";
 
 /**
  * Gestaltung der Belege (#113), Briefpapier: hochladen, Seiten, Fußzeile weglassen und die Vorschau auf einem langen Blatt. Eigener Durchlauf mit eigener Firma (e2e/gestaltung.ts).
@@ -53,8 +65,14 @@ test("Briefpapier: hochladen, Seiten wählen, entfernen", async ({ browser }) =>
   await bilder(page);
   await expect(karte.getByRole("button", { name: "Anderes Briefpapier wählen" })).toBeFocused();
   await karte.getByRole("button", { name: "Alle Seiten" }).click();
-  await karte.getByRole("button", { name: "Speichern" }).click();
-  await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
+  // Scheitert das Speichern, behält der Knopf den Fokus; danach ist er gesperrt und die Meldung bekommt ihn (#4246)
+  const speichern = karte.getByRole("button", { name: "Speichern" });
+  await aufrufScheitert(page);
+  await speichern.press("Enter");
+  await expect(karte.getByRole("alert")).toBeVisible();
+  await fokusAuf(page, speichern);
+  await speichern.press("Enter");
+  await fokusAuf(page, karte.getByRole("status").filter({ hasText: "Gespeichert. Gilt" }));
 
   await page.reload();
   await warteAufHydrierung(page);

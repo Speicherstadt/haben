@@ -1,8 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
+import { serverAnhalten } from "./bank-panel.ts";
 import { day, SESSION } from "./daten.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
-import { gehe, mitServerAufrufen, warteAufHydrierung } from "./warten.ts";
+import { aufrufScheitert } from "./gestaltung.ts";
+import { fokusAuf, gehe, mitServerAufrufen, warteAufHydrierung } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { vorlageAnlegen, vorlageLoeschen } from "./serie.ts";
@@ -180,6 +182,96 @@ test("Markenprofil anlegen, seine Gestaltung wählen, am Kontakt bevorzugen, im 
   await loeschen(page);
   await kontaktOeffnen(page);
   await expect(page.getByLabel("Markenprofil", { exact: true })).toHaveCount(0);
+});
+
+test("Das Formular führt ins Feld „Name“ und zurück auf seinen Knopf, Löschen und „Als Standard“ auf die Meldung (#4246)", async ({ page }) => {
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  const hinzufuegen = karte(page).getByRole("button", { name: "Markenprofil hinzufügen" });
+  const bearbeiten = (name: string) => karte(page).getByRole("button", { name: `${name} bearbeiten` });
+  const feld = karte(page).getByRole("form").getByLabel("Name", { exact: true });
+  const meldung = (text: string) => karte(page).getByRole("status").filter({ hasText: text });
+  await hinzufuegen.press("Enter");
+  await fokusAuf(page, feld);
+  await karte(page).getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await fokusAuf(page, hinzufuegen);
+  await hinzufuegen.press("Enter");
+  await feld.fill(NAME);
+  await aufrufScheitert(page);
+  const anlegen = karte(page).getByRole("button", { name: "Markenprofil anlegen" });
+  await anlegen.press("Enter");
+  await expect(karte(page).getByRole("alert")).toBeVisible();
+  await fokusAuf(page, anlegen);
+  await anlegen.press("Enter");
+  await expect(meldung(`Markenprofil „${NAME}“ angelegt.`)).toBeVisible();
+  await fokusAuf(page, hinzufuegen);
+
+  await bearbeiten(NAME).press("Enter");
+  await fokusAuf(page, feld);
+  // „Bearbeiten“ der anderen Zeile, während das Formular schon offen ist
+  await bearbeiten("Standard").press("Enter");
+  await fokusAuf(page, feld);
+  await expect(feld).toHaveValue("Standard");
+  await karte(page).getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await fokusAuf(page, bearbeiten("Standard"));
+  await bearbeiten(NAME).press("Enter");
+  await feld.press("Enter");
+  await expect(meldung(`Markenprofil „${NAME}“ gespeichert.`)).toBeVisible();
+  await fokusAuf(page, bearbeiten(NAME));
+
+  // Wer während des Speicherns woanders weiterarbeitet, bleibt dort
+  await bearbeiten(NAME).press("Enter");
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await feld.press("Enter");
+  await server.wartet();
+  const hex = page.getByRole("form", { name: "Akzentfarbe" }).getByLabel("Hex-Wert");
+  await hex.focus();
+  await server.freigeben();
+  await expect(feld).toHaveCount(0);
+  await expect(bearbeiten(NAME)).toBeEnabled();
+  await fokusAuf(page, hex);
+
+  // „Als Standard“ und „Löschen“ verschwinden aus der Zeile
+  for (const name of [NAME, "Standard"]) {
+    await karte(page)
+      .getByRole("button", { name: `${name} als Standard` })
+      .press("Enter");
+    await fokusAuf(page, meldung(`„${name}“ ist jetzt das Standardprofil.`));
+    await expect(karte(page).getByRole("button", { name: `${name} als Standard` })).toHaveCount(0);
+  }
+  await karte(page)
+    .getByRole("button", { name: `${NAME} löschen` })
+    .press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).press("Enter");
+  await fokusAuf(page, meldung(`Markenprofil „${NAME}“ gelöscht.`));
+});
+
+test("Nach dem zehnten Markenprofil fehlt „hinzufügen“, der Fokus geht auf die Meldung (#4246)", async ({ page }) => {
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  const hinzufuegen = karte(page).getByRole("button", { name: "Markenprofil hinzufügen" });
+  const zeilen = karte(page).getByRole("button", { name: /^Marke \d+ löschen$/ });
+  const anlegen = async (name: string) => {
+    await hinzufuegen.press("Enter");
+    await karte(page).getByRole("form").getByLabel("Name", { exact: true }).fill(name);
+    await karte(page).getByRole("button", { name: "Markenprofil anlegen" }).press("Enter");
+  };
+  try {
+    for (const n of [2, 3, 4, 5, 6, 7, 8, 9]) {
+      await anlegen(`Marke ${n}`);
+      await expect(zeilen).toHaveCount(n - 1);
+    }
+    await anlegen("Marke 10");
+    await expect(zeilen).toHaveCount(9);
+    await expect(hinzufuegen).toHaveCount(0);
+    await fokusAuf(page, karte(page).getByRole("status").filter({ hasText: "Markenprofil „Marke 10“ angelegt." }));
+  } finally {
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    for (let rest = await zeilen.count(); rest > 0; rest--) {
+      await zeilen.first().click();
+      await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).click();
+      await expect(zeilen).toHaveCount(rest - 1);
+    }
+  }
 });
 
 /** Rechnungsentwurf für den Kunden des Profils: Vorgabe und Position folgen dem Profil und der Rechnungsart */

@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { pickOption } from "./pick-option.ts";
 import { HANDY, ziehen } from "./kopfzeile.ts";
-import { warteAufHydrierung } from "./warten.ts";
+import { serverAnhalten } from "./bank-panel.ts";
+import { fokusAuf, warteAufHydrierung } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import {
   WCAG,
@@ -25,6 +26,7 @@ import {
   einstellungenNav,
   bereichHinUndZurueck,
   gestaltungEinrichten,
+  aufrufScheitert,
 } from "./gestaltung.ts";
 
 /**
@@ -330,6 +332,52 @@ test("Das Logo lässt sich mittig setzen, die Wahl bleibt nach dem Speichern", a
     await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
     await page.context().close();
   }
+});
+
+test("Logo und Blatt, Akzentfarbe: Nach jeder Aktion bleibt der Fokus auf dem Element oder geht auf die Meldung (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const karte = page.getByRole("region", { name: "Logo und Blatt" });
+  const farbe = page.getByRole("form", { name: "Akzentfarbe" });
+  const speichern = karte.getByRole("button", { name: "Speichern" });
+  const gespeichert = karte.getByRole("status").filter({ hasText: "Gespeichert. Gilt" });
+  const zuruecksetzen = farbe.getByRole("button", { name: "Auf Standard zurücksetzen" });
+  const uebernommen = farbe.getByRole("status").filter({ hasText: "Akzentfarbe gespeichert." });
+  await karte.getByLabel("GiroCode").click();
+  await aufrufScheitert(page);
+  await speichern.press("Enter");
+  await expect(karte.getByRole("alert")).toBeVisible();
+  await fokusAuf(page, speichern);
+  // Gespeichert ist „Speichern“ gesperrt, weil nichts mehr zu speichern ist
+  await speichern.press("Enter");
+  await fokusAuf(page, gespeichert);
+
+  // Wer während des Speicherns woanders weiterarbeitet, bleibt dort
+  await karte.getByLabel("GiroCode").click();
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await speichern.press("Enter");
+  await server.wartet();
+  const hex = farbe.getByLabel("Hex-Wert");
+  await hex.focus();
+  await server.freigeben();
+  await expect(gespeichert).toBeVisible();
+  await fokusAuf(page, hex);
+
+  await hex.fill("#123456");
+  await farbe.getByRole("button", { name: "Übernehmen" }).press("Enter");
+  await expect(uebernommen).toBeVisible();
+  await fokusAuf(page, farbe.getByRole("button", { name: "Übernehmen" }));
+  await zuruecksetzen.press("Enter");
+  await expect(zuruecksetzen).toHaveCount(0);
+  await fokusAuf(page, uebernommen);
+  const vomLayout = farbe.getByLabel("Farbe des Layouts");
+  const vorher = await vomLayout.isChecked();
+  for (const text of vorher ? ["Alle Layouts", "Jedes Layout"] : ["Jedes Layout", "Alle Layouts"]) {
+    await vomLayout.press("Space");
+    await expect(farbe.getByRole("status").filter({ hasText: `Gespeichert. ${text}` })).toBeVisible();
+    await fokusAuf(page, vomLayout);
+  }
+  await page.context().close();
 });
 
 test("Ein hochgeladenes Logo steht nach dem Wechsel des Bereichs noch da", async ({ browser }) => {

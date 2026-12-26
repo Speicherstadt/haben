@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fokusWoanders } from "./fokus-woanders.ts";
+import { fokusWoanders, meldungMitFokus } from "./fokus-woanders.ts";
 
 /** Ein Element mit diesem Tag; `matches` kennt nur Listen von Tags, mehr fragt `fokusWoanders` nicht */
 const element = (tag: string) => ({ matches: (selektor: string) => selektor.split(", ").includes(tag) }) as unknown as Element;
@@ -31,5 +31,20 @@ describe("fokusWoanders: Wer woanders arbeitet, behält den Fokus", () => {
     fokusAuf(element("input"));
     expect(fokusWoanders(bereichMit(element("button")))).toBe(true);
     expect(fokusWoanders(null)).toBe(true);
+  });
+});
+
+describe("meldungMitFokus: Die Meldung holt den Fokus nur, wenn er sonst verloren wäre", () => {
+  it("nimmt ihn, wenn er mit dem Auslöser verschwindet oder schon weg ist", () => {
+    const knopf = element("button");
+    fokusAuf(knopf);
+    expect(meldungMitFokus("Gelöscht.", bereichMit(knopf))).toEqual({ tone: "ok", text: "Gelöscht.", fokus: true });
+    fokusAuf(element("body"));
+    expect(meldungMitFokus("Gelöscht.", null)).toEqual({ tone: "ok", text: "Gelöscht.", fokus: true });
+  });
+
+  it("lässt ihn, wo man inzwischen weiterarbeitet", () => {
+    fokusAuf(element("input"));
+    expect(meldungMitFokus("Gelöscht.", bereichMit(element("button")))).toEqual({ tone: "ok", text: "Gelöscht." });
   });
 });

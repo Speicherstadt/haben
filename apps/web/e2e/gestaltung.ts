@@ -1,10 +1,10 @@
 import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { optionList } from "./pick-option.ts";
 import { einrichten } from "./einrichtung.ts";
-import { gehe } from "./warten.ts";
+import { bilder, gehe } from "./warten.ts";
 
 /**
  * Gemeinsames der Durchläufe gestaltung-* (Gestaltung der Belege, #113): Zahnrad in der Vorschau, Spalte neben dem Blatt,
@@ -159,6 +159,22 @@ export async function gestaltungOeffnen(p: Page): Promise<void> {
   await dialog(p).evaluate((leiste) => Promise.all(leiste.getAnimations().map((animation) => animation.finished)));
   await dialog(p).getByRole("button", { name: "Gestaltung" }).click();
   await expect(panel(p)).toBeVisible();
+}
+
+/**
+ * Lässt die nächste Aktion unter „Beleggestaltung“ scheitern, und zwar erst, wenn der gesperrte Knopf den Fokus verloren hat.
+ * Die Muster der Layouts setzt Haben nebenher, auch nach jeder Änderung; ihre Aufrufe (`optionen`) laufen weiter.
+ */
+export async function aufrufScheitert(page: Page): Promise<void> {
+  const adresse = "**/_serverFn/**";
+  const scheitern = async (route: Route) => {
+    const anfrage = route.request();
+    if (anfrage.method() !== "POST" || anfrage.postData()?.includes('"optionen"')) return route.fallback();
+    await bilder(page, 4);
+    await route.abort();
+    await page.unroute(adresse, scheitern);
+  };
+  await page.route(adresse, scheitern);
 }
 
 export const einstellungenNav = (p: Page) => p.getByRole("navigation", { name: "Bereiche der Einstellungen" });

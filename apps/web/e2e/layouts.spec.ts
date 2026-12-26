@@ -7,7 +7,8 @@ import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
 import { SESSION } from "./daten.ts";
 import { LAYOUT_PAKETE_PORT } from "./durchlaeufe.ts";
-import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
+import { aufrufScheitert } from "./gestaltung.ts";
+import { bilder, fokusAuf, gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Eigene Belegvorlagen (#113): hochladen mit Prüfung, Rückfrage bei Paketen, zuordnen, in der Vorschau sehen, löschen.
@@ -72,13 +73,6 @@ const erledigt = (p: Page, text: string) => karte(p).getByRole("status").filter(
 async function dateiWaehlen(page: Page, knopf: Locator, inhalt: string) {
   const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), knopf.press("Enter")]);
   await auswahl.setFiles({ name: "layout.typ", mimeType: "text/plain", buffer: Buffer.from(inhalt) });
-}
-
-/** Erst nach zwei Bildern: Einem Knopf, der gesperrt wird oder verschwindet, nimmt Chromium den Fokus erst beim nächsten Zeichnen */
-async function fokusAuf(page: Page, element: Locator) {
-  await expect(element).toBeVisible();
-  await bilder(page);
-  await expect(element).toBeFocused();
 }
 
 /** Löscht ein eigenes Layout mit der Tastatur; `loeschen` wartet auch, bis es weg ist */
@@ -328,6 +322,16 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   await expect(eigene(page).getByRole("alert")).toHaveCount(0);
   await fokusAuf(page, umbenennen);
 
+  // Esc bricht ab wie „Abbrechen“ (#4246)
+  await umbenennen.press("Enter");
+  await feld.fill("Beistil");
+  await page.keyboard.press("Enter");
+  await expect(eigene(page).getByRole("alert")).toContainText("Es gibt schon ein Layout");
+  await feld.press("Escape");
+  await expect(feld).toHaveCount(0);
+  await expect(eigene(page).getByRole("alert")).toHaveCount(0);
+  await fokusAuf(page, umbenennen);
+
   await umbenennen.press("Enter");
   await feld.fill("Zweitstil");
   await eigene(page).getByRole("button", { name: "Speichern" }).press("Enter");
@@ -362,19 +366,22 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   const loeschenWeiter = await serverAnhalten(page);
   await loeschenDruecken(page, "Hausstil");
   await naechstes.focus();
+  // Beim Löschen setzt Haben nichts (#4246)
+  await expect(eigene(page).getByRole("button", { name: "Hausstil löschen", exact: true })).toBeDisabled();
+  await expect(eigene(page).getByText("Haben setzt das Layout")).toHaveCount(0);
   loeschenWeiter();
-  await expect(erledigt(page, "Gelöscht. Wo es zugeordnet war")).toBeVisible();
+  await expect(erledigt(page, "„Hausstil“ gelöscht. Wo es zugeordnet war")).toBeVisible();
   await fokusAuf(page, naechstes);
 
   // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus
-  await page.route("**/_serverFn/**", (route) => route.abort(), { times: 1 });
+  await aufrufScheitert(page);
   await loeschenDruecken(page, "Beistil");
   await expect(eigene(page).getByRole("alert")).toBeVisible();
   await fokusAuf(page, eigene(page).getByRole("button", { name: "Beistil löschen", exact: true }));
 
   // Mit dem letzten Layout ist auch die Liste weg, die Meldung bleibt
   await loeschen(page, "Beistil");
-  await fokusAuf(page, erledigt(page, "Gelöscht. Wo es zugeordnet war"));
+  await fokusAuf(page, erledigt(page, "„Beistil“ gelöscht. Wo es zugeordnet war"));
   await expect(karte(page).getByText("Noch keine eigenen Layouts.")).toBeVisible();
   await page.context().close();
 });
@@ -397,6 +404,18 @@ test("Lange Liste: Der Knopf mit dem Fokus und die Meldung nach dem Ersetzen ble
     await fokusAuf(page, knopf);
     await expect(knopf).toBeInViewport({ ratio: 1 });
   };
+  // Der Rand der Liste schneidet den Fokusrahmen nicht ab: 2 px Abstand und 2 px Linie (#4246)
+  const luft = (knopf: Locator) =>
+    knopf.evaluate((element) => {
+      const liste = element.closest("ul")!;
+      const [innen, rand] = [element.getBoundingClientRect(), liste.getBoundingClientRect()];
+      return Math.min(innen.left - rand.left, rand.left + liste.clientWidth - innen.right);
+    });
+  expect(await luft(eigene(page).getByRole("button", { name: "L1 löschen", exact: true }))).toBeGreaterThanOrEqual(4);
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect(await luft(eigene(page).getByRole("link", { name: "L1 herunterladen", exact: true }))).toBeGreaterThanOrEqual(4);
+  await page.setViewportSize({ width: 1400, height: 1000 });
+
   // Ab sieben rollt die Liste: Die Zeile wandert ans Ende und wieder an den Anfang
   await umbenennen("L1", "L9");
   await umbenennen("L9", "L0");
@@ -404,11 +423,139 @@ test("Lange Liste: Der Knopf mit dem Fokus und die Meldung nach dem Ersetzen ble
   // Quer am Handy passen Zeile und Meldung nicht zugleich ins Bild
   await page.setViewportSize({ width: 844, height: 390 });
   await umbenennen("L0", "L1");
+  const ersetzenWeiter = await serverAnhalten(page);
   await dateiWaehlen(page, eigene(page).getByRole("button", { name: "L1 ersetzen" }), `${vorlage}\n// geändert\n`);
+  await expect(eigene(page).getByText("Haben setzt das Layout")).toBeVisible();
+  ersetzenWeiter();
   await expect(erledigt(page, "„L1“ geprüft und ersetzt.")).toBeVisible();
   await bilder(page);
   await expect(erledigt(page, "„L1“ geprüft und ersetzt.")).toBeInViewport({ ratio: 1 });
   for (const name of namen) await loeschen(page, name);
+  await page.context().close();
+});
+
+test("Ein langer Name ohne Leerzeichen macht die Seite nicht breiter als das Fenster (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const lang = "Rechnungslayoutmitsehrlangemnamenohneleerzeichenundohneende1";
+  await datei(page, lang, await startvorlage(page));
+  await expect(kachel(page, lang)).toBeVisible();
+  await expect(eigene(page).getByText(lang, { exact: true })).toBeVisible();
+  // Auch in der Auswahl je Belegart und in der Rückfrage steht der ganze Name
+  await layoutFuer(page, "Angebot");
+  await eigene(page)
+    .getByRole("button", { name: `${lang} löschen` })
+    .press("Enter");
+  for (const width of [1400, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await bilder(page);
+    for (const selektor of ["html", "dialog.confirm-dialog"]) {
+      const zuBreit = await page.locator(selektor).evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(zuBreit, `${selektor} bei ${width} px`).toBeLessThanOrEqual(0);
+    }
+  }
+  await page.getByRole("dialog").getByRole("button", { name: "Layout löschen" }).press("Enter");
+  await expect(kachel(page, lang)).toHaveCount(0);
+  await page.context().close();
+});
+
+test("Muster und Auswahl je Belegart: Nach jeder Aktion bleibt der Fokus (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const verwenden = (name: string) => kachel(page, name).getByRole("button", { name: "Verwenden" });
+  const uebernehmen = karte(page).getByRole("button", { name: "Übernehmen" });
+  const verworfen = karte(page).getByRole("status").filter({ hasText: "Verworfen." });
+  try {
+    // „Verwerfen“ und „Übernehmen“ verschwinden mit der Aktion, der Fokus geht auf die Meldung
+    await verwenden("Atelier").press("Enter");
+    await karte(page).getByRole("button", { name: "Verwerfen" }).press("Enter");
+    await fokusAuf(page, verworfen);
+    await verwenden("Atelier").press("Enter");
+    await expect(verworfen).toHaveCount(0);
+    await aufrufScheitert(page);
+    await uebernehmen.press("Enter");
+    await expect(karte(page).getByRole("alert")).toBeVisible();
+    await fokusAuf(page, uebernehmen);
+    await uebernehmen.press("Enter");
+    await fokusAuf(page, gespeichert(page));
+
+    const auswahl = await layoutFuer(page, "Angebot");
+    await auswahl.focus();
+    await auswahl.selectOption({ label: "Modern (eingebaut)" });
+    await expect(karte(page).locator("details.layouts-je-beleg").getByRole("status")).toContainText("Gespeichert");
+    await fokusAuf(page, auswahl);
+
+    // Wer während des Speicherns woanders weiterarbeitet, bleibt dort
+    await verwenden("Klar").press("Enter");
+    const weiter = await serverAnhalten(page);
+    await uebernehmen.press("Enter");
+    await expect(uebernehmen).toBeDisabled();
+    const name = hochladen(page).getByLabel("Name");
+    await name.focus();
+    weiter();
+    await expect(uebernehmen).toHaveCount(0);
+    await fokusAuf(page, name);
+  } finally {
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    const aktuell = kachel(page, "Klar").locator(".layout-kachel-aktuell");
+    if ((await aktuell.count()) === 0 || (await aktuell.textContent()) !== "Aktuell: alle Belegarten") {
+      await verwenden("Klar").click();
+      await uebernehmen.click();
+    }
+    await expect(aktuell).toHaveText("Aktuell: alle Belegarten");
+  }
+  await page.context().close();
+});
+
+test("Eigene Schriften: Jeder Knopf nennt seine Schrift, der Fokus bleibt, die Meldung auch nach der letzten (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const schriften = karte(page).getByRole("region", { name: "Eigene Schriften" });
+  const knopf = schriften.getByRole("button", { name: "Schriften hochladen" });
+  const schrift = (schnitt: string) => ({ name: `Testschrift-${schnitt}.ttf`, mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt })) });
+  const laden = async (...dateien: ReturnType<typeof schrift>[]) => {
+    await schriften.getByLabel("Schriftdateien").setInputFiles(dateien);
+    await schriften.getByRole("checkbox").check();
+    await knopf.press("Enter");
+  };
+  const loeschen = async (name: string, bestaetigen: string) => {
+    await schriften.getByRole("button", { name, exact: true }).press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: bestaetigen }).press("Enter");
+  };
+  const geloescht = (text: string) => schriften.getByRole("status").filter({ hasText: text });
+
+  await laden({ ...schrift("Regular"), buffer: Buffer.from("keine Schrift") });
+  await expect(schriften.locator(".banner")).toContainText("Nicht hochgeladen: Testschrift-Regular.ttf");
+  await fokusAuf(page, knopf);
+  await laden(schrift("Regular"), schrift("Italic"), schrift("SemiBold"));
+  await expect(schriften.locator(".banner")).toContainText("Hochgeladen: Testschrift A Regular");
+  await fokusAuf(page, knopf);
+  // Der Knopf klebt weder am Häkchen darüber noch an der Meldung darunter
+  const rahmen = async (element: Locator) => (await element.boundingBox())!;
+  const [haken, unten, meldungDarunter] = [
+    await rahmen(schriften.locator(".checkbox-hinted")),
+    await rahmen(knopf),
+    await rahmen(schriften.locator(".banner")),
+  ];
+  expect(unten.y - (haken.y + haken.height)).toBeGreaterThanOrEqual(12);
+  expect(meldungDarunter.y - (unten.y + unten.height)).toBeGreaterThanOrEqual(12);
+
+  // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus; bis dahin lassen sich die anderen nicht drücken
+  const italic = schriften.getByRole("button", { name: "Testschrift A Italic löschen", exact: true });
+  await italic.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("Kein eigenes Layout braucht nur diese Datei.");
+  await aufrufScheitert(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Schrift löschen" }).press("Enter");
+  await expect(schriften.getByRole("button", { name: "Testschrift A Regular löschen", exact: true })).toBeDisabled();
+  await expect(schriften.getByRole("alert")).toBeVisible();
+  await fokusAuf(page, italic);
+  await loeschen("Testschrift A Italic löschen", "Schrift löschen");
+  await fokusAuf(page, geloescht("„Testschrift A Italic“ gelöscht."));
+  await loeschen("Alle 2 Schriften löschen", "Alle Schriften löschen");
+  await expect(schriften.getByText("Noch keine eigenen Schriften.")).toBeVisible();
+  await fokusAuf(page, geloescht("Alle eigenen Schriften gelöscht."));
+
+  await laden(schrift("Regular"));
+  await loeschen("Testschrift A Regular löschen", "Schrift löschen");
+  await expect(schriften.getByText("Noch keine eigenen Schriften.")).toBeVisible();
+  await fokusAuf(page, geloescht("„Testschrift A Regular“ gelöscht."));
   await page.context().close();
 });
 

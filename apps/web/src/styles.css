@@ -3052,7 +3052,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .layout-kachel-seite img { position: absolute; left: 0; top: 0; width: 100%; max-width: none; }
 .layout-kachel-wartet { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; padding: 12px; color: #5b6b63; text-align: center; cursor: default; }
 .layout-kachel-fuss { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.layout-kachel-fuss > strong { font-size: 14px; }
+.layout-kachel-fuss > strong { font-size: 14px; overflow-wrap: anywhere; }
 /* Der Knopf sitzt unten, auch wenn die Marke „Aktuell“ eine Zeile mehr hat: die Knöpfe einer Reihe stehen auf einer Linie */
 .layout-kachel-fuss > .btn { align-self: stretch; justify-content: center; margin-top: auto; }
 .layout-kachel-aktuell { color: var(--accent-ink); font-weight: 500; }
@@ -3170,9 +3170,11 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .footer-preview[data-stelle="rand"] .footer-columns { max-width: 224px; gap: 12px; }
 /* Eigene Layouts in den Einstellungen; ab sieben Einträgen scrollt die Liste */
 .own-layouts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line-soft); }
-.own-layouts[data-scrolls] { max-height: 420px; overflow-y: auto; scroll-padding-block: 8px; }
+/* Die Zeilen stehen 8px über die Karte hinaus, sonst schnitte der Rand der rollenden Liste den Fokusring ab */
+.own-layouts[data-scrolls] { max-height: 420px; margin-inline: -8px; overflow-y: auto; scroll-padding-block: 8px; }
+.own-layouts[data-scrolls] > li { padding-inline: 8px; }
 .own-layouts > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
-.own-layout-name { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.own-layout-name { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .own-layout-rename { display: flex; flex-wrap: wrap; gap: 8px; }
 .own-layouts .actions { flex-wrap: wrap; }
 

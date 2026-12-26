@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { LetterheadDesign } from "@haben/core";
-import { fokusWoanders } from "../lib/fokus-woanders.ts";
+import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useFokusBeimUmsortieren } from "../lib/use-fokus-beim-umsortieren.ts";
@@ -12,13 +12,13 @@ import { fehlendeSchriftenText } from "../lib/schriften-meldungen.ts";
 import { EigeneSchriften, type FontRow } from "./EigeneSchriften.tsx";
 import { EingebauteLayouts } from "./EingebauteLayouts.tsx";
 import { LayoutMusterWahl } from "./LayoutMuster.tsx";
-import { reloadLayoutPackages, removeLayout, renameLayoutFn, replaceLayout, uploadLayout } from "../server/functions/layouts.ts";
+import { LayoutUmbenennen } from "./LayoutUmbenennen.tsx";
+import { reloadLayoutPackages, removeLayout, replaceLayout, uploadLayout } from "../server/functions/layouts.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
 import { PackageDialog } from "./PackageDialog.tsx";
 import { UploadButton } from "./UploadButton.tsx";
@@ -100,11 +100,23 @@ export function LayoutsCard({
   );
 }
 
-type Action = ReturnType<typeof useAction>;
+/** Aktionen der Liste; `setzen` ist `run` für alles, wofür Haben das Layout mit Beispieldaten setzt, und `setzt` sagt es an */
+function useListenAktion() {
+  const action = useAction();
+  const [setzt, setSetzt] = useState(false);
+  const setzen: typeof action.run = async (work) => {
+    setSetzt(true);
+    const ok = await action.run(work);
+    setSetzt(false);
+    return ok;
+  };
+  return { ...action, setzt, setzen };
+}
+type Action = ReturnType<typeof useListenAktion>;
 
 /** Die hochgeladenen Layouts; ab sieben scrollt die Liste. Die Meldung bleibt auch stehen, wenn das letzte gelöscht ist */
 function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
-  const action = useAction();
+  const action = useListenAktion();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   useFokusNachSperre(action.busy);
   // Nach Namen sortiert: Umbenennen kann Zeilen vertauschen
@@ -133,7 +145,7 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
             ))}
           </ul>
         )}
-        {action.busy && (
+        {action.setzt && (
           <p className="small muted" role="status" style={{ margin: 0 }}>
             Haben setzt das Layout mit Beispieldaten …
           </p>
@@ -154,33 +166,27 @@ interface OwnLayoutProps {
 
 /** Ein eigenes Layout mit seinen Aktionen */
 function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
-  const { busy, run, setNotice } = action;
+  const { busy, run, setzen, setNotice } = action;
   const router = useRouter();
-  const rename = useServerFn(renameLayoutFn);
   const remove = useServerFn(removeLayout);
   const reload = useServerFn(reloadLayoutPackages);
   const [deleting, setDeleting] = useState(false);
   const zeile = useRef<HTMLLIElement>(null);
-  const formular = useRef<HTMLFormElement>(null);
   const feld = useRef<HTMLInputElement>(null);
   const umbenennen = useRef<HTMLButtonElement>(null);
 
   /** Der Auslöser verschwindet mit der Aktion, der Fokus geht auf die Meldung; `weg` ist, was mit ihm verschwindet */
-  const mitFokus = async (work: () => Promise<unknown>, text: string, weg: Element | null) => {
-    const ok = await run(async () => {
+  const mitFokus = async (aktion: Action["run"], work: () => Promise<unknown>, text: string, weg: Element | null) => {
+    const ok = await aktion(async () => {
       await work();
       await router.invalidate();
     });
-    if (ok) setNotice({ tone: "ok", text, ...(!fokusWoanders(weg) && { fokus: true }) });
+    if (ok) setNotice(meldungMitFokus(text, weg));
   };
 
   const feldAuf = () => {
     flushSync(() => setName(layout.name));
     feld.current?.focus();
-  };
-  const feldZu = () => {
-    if (!fokusWoanders(formular.current)) umbenennen.current?.focus();
-    setName(null);
   };
 
   return (
@@ -193,37 +199,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
           </span>
         </div>
       ) : (
-        <form
-          ref={formular}
-          noValidate
-          className="own-layout-rename"
-          onSubmit={nachPruefung((event) => {
-            event.preventDefault();
-            void run(async () => {
-              await rename({ data: { id: layout.id, name } });
-              feldZu();
-              await router.invalidate();
-              // Ruhig: Den neuen Namen zeigt die Zeile, und der Knopf mit dem Fokus bleibt im Bild
-              setNotice({ tone: "ok", text: "Umbenannt.", ruhig: true });
-            });
-          })}
-        >
-          <input ref={feld} aria-label={`Neuer Name für ${layout.name}`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
-          <button type="submit" className="btn btn-sm" disabled={busy}>
-            Speichern
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              feldZu();
-              // Nur die Ablehnung des Namens: Ein Hinweis vom Ersetzen gilt weiter
-              setNotice((notice) => (notice?.tone === "danger" ? null : notice));
-            }}
-          >
-            Abbrechen
-          </button>
-        </form>
+        <LayoutUmbenennen layout={layout} action={action} name={name} setName={setName} feld={feld} knopf={umbenennen} />
       )}
       {layout.packagesMissing && (
         <div className="banner banner-warn" role="status">
@@ -233,7 +209,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
             className="btn btn-sm"
             disabled={busy}
             aria-label={`Pakete neu laden für ${layout.name}`}
-            onClick={(event) => void mitFokus(() => reload({ data: layout.id }), "Pakete geladen und geprüft.", event.currentTarget)}
+            onClick={(event) => void mitFokus(setzen, () => reload({ data: layout.id }), "Pakete geladen und geprüft.", event.currentTarget)}
           >
             Pakete neu laden
           </button>
@@ -243,7 +219,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
         <a className="btn btn-sm" href={`${DOWNLOAD}?datei=layout&id=${layout.id}`} download aria-label={`${layout.name} herunterladen`}>
           Herunterladen
         </a>
-        <LayoutReplace layout={layout} busy={busy} run={run} setNotice={setNotice} />
+        <LayoutReplace layout={layout} busy={busy} setzen={setzen} setNotice={setNotice} />
         <button ref={umbenennen} type="button" className="btn btn-sm" aria-label={`${layout.name} umbenennen`} onClick={feldAuf}>
           Umbenennen
         </button>
@@ -256,7 +232,14 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
         title={`Layout „${layout.name}“ löschen?`}
         confirmLabel="Layout löschen"
         danger
-        onConfirm={() => void mitFokus(() => remove({ data: layout.id }), "Gelöscht. Wo es zugeordnet war, gilt wieder das eingebaute Layout.", zeile.current)}
+        onConfirm={() =>
+          void mitFokus(
+            run,
+            () => remove({ data: layout.id }),
+            `„${layout.name}“ gelöscht. Wo es zugeordnet war, gilt wieder das eingebaute Layout.`,
+            zeile.current,
+          )
+        }
         onClose={() => setDeleting(false)}
       >
         <p>Wo es zugeordnet ist, gilt danach wieder das eingebaute Layout. Festgeschriebene Belege behalten ihr PDF.</p>
@@ -266,14 +249,14 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
 }
 
 /** Neue Datei für ein Layout der Liste; braucht sie Pakete, fragt Haben erst nach */
-function LayoutReplace({ layout, busy, run, setNotice }: { layout: LayoutRow } & Pick<Action, "busy" | "run" | "setNotice">) {
+function LayoutReplace({ layout, busy, setzen, setNotice }: { layout: LayoutRow } & Pick<Action, "busy" | "setzen" | "setNotice">) {
   const router = useRouter();
   const replace = useServerFn(replaceLayout);
   const knopf = useRef<HTMLButtonElement>(null);
   const [approving, setApproving] = useState<{ source: string; packages: string[] } | null>(null);
 
   const replaceWith = (source: string, approve?: string[]) =>
-    run(async () => {
+    setzen(async () => {
       const result = await replace({ data: { id: layout.id, source, ...(approve ? { approve } : {}) } });
       // Ohne Meldung: Was fehlt, sagt die Rückfrage, und nach „Abbrechen“ gibt es nichts mehr zu bestätigen
       if ("needsApproval" in result) return setApproving({ source, packages: result.needsApproval });

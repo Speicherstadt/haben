@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { fokusWoanders } from "../lib/fokus-woanders.ts";
+import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useLoadedState } from "../lib/use-loaded-state.ts";
@@ -85,7 +85,7 @@ export function ImageUpload({
 
   async function entfernen() {
     // „Entfernen“ ist danach weg, der Fokus geht auf die Meldung
-    if (await change(remove)) setNotice({ tone: "ok", text: texts.removed, ...(!fokusWoanders(karte.current) && { fokus: true }) });
+    if (await change(remove)) setNotice(meldungMitFokus(texts.removed, karte.current));
   }
 
   async function onFile(file: File) {
