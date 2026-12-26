@@ -1,4 +1,5 @@
-// Klar mit Kerndaten auf Karte (#113) für Mahnungen: die Kerndaten rechts auf einer hellen Karte in der Akzentfarbe, der Absender groß links oben.
+// Klar mit Kerndaten auf Karte oder als Kacheln (#113, #1953, Option „Kerndaten“ von Klar) für Mahnungen: die Kerndaten rechts auf hellen
+// Flächen in der Akzentfarbe, der Absender groß links oben.
 // Vorgabe Inter. Anschriftfeld nach DIN 5008 Form B.
 #import "layout-basis.typ": *
 
