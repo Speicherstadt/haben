@@ -235,7 +235,7 @@ Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fe
 Zu Bestell- und Lieferscheinnummer gilt:
 
 - **Aus dem Kopf der Rechnung:** Nennt sie mehrere Lieferscheine, steht der erste da; Lieferscheine je Position liest Haben nicht.
-- **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide, ebenso an einer [Neuerfassung](#stornieren-und-neu-erfassen); der stornierte Beleg behält sie. Auch an früher hochgeladenen Belegen können sie fehlen; Haben liest deren Datei nicht von selbst noch einmal.
+- **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide. Auch an früher hochgeladenen oder [neu erfassten](#stornieren-und-neu-erfassen) Belegen können sie fehlen; Haben liest deren Datei nicht von selbst noch einmal.
 - **Bereinigt:** Es stehen höchstens die ersten 100 Zeichen da. Zeilenumbrüche und andere Steuerzeichen werden zum Leerzeichen; unsichtbare Formatzeichen, auch die für die Schreibrichtung, fallen weg.
 
 ### Rechnungen ohne E-Rechnung ab 2027
@@ -721,7 +721,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 
 1. Den gebuchten Beleg öffnen und **Beleg stornieren** klicken. Im Dialog stehen die Folgen des Stornos, die betroffenen Bankzuordnungen und das Feld **Grund** (optional, z. B. „Brutto als Netto erfasst“).
 2. Im Dialog **Stornieren** klicken. Der Beleg zeigt danach „Storniert mit einer Gegenbuchung zum …“, in der Liste steht er als **Storniert**.
-3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an. Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
+3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an, bei einer E-Rechnung auch mit IBAN, Skonto, Bestell- und Lieferscheinnummer. Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
 
 Was dabei passiert:
 
