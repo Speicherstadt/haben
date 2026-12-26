@@ -296,8 +296,7 @@ function LayoutUpload() {
   // Neuer key leert die Dateiauswahl samt Anzeige nach dem Speichern
   const [saved, setSaved] = useState(0);
   const [approving, setApproving] = useState<{ source: string; packages: string[] } | null>(null);
-  /** Womit abgeschickt wurde: das Feld, in dem Enter gedrückt wurde, sonst der Knopf */
-  const abgeschicktMit = useRef<HTMLElement>(null);
+  const pruefen = useRef<HTMLButtonElement>(null);
   const { form, error, check } = useSubmitCheck({
     name: name.trim() === "" ? "Trag einen Namen für das Layout ein." : null,
     file: file ? null : "Wähle die Typst-Datei.",
@@ -327,9 +326,6 @@ function LayoutUpload() {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        // Safari gibt einem angeklickten Knopf den Fokus nicht
-        const aktiv = document.activeElement;
-        abgeschicktMit.current = aktiv instanceof HTMLElement && event.currentTarget.contains(aktiv) ? aktiv : event.nativeEvent.submitter;
         if (check() && file) void readText(file).then((source) => send(source));
       }}
     >
@@ -359,7 +355,7 @@ function LayoutUpload() {
         </Field>
       </div>
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button ref={pruefen} type="submit" className="btn btn-primary" disabled={busy}>
           Prüfen und speichern
         </button>
       </div>
@@ -371,7 +367,7 @@ function LayoutUpload() {
       <NoticeBanner notice={notice} />
       <PackageDialog
         packages={approving?.packages ?? null}
-        fokusDanach={abgeschicktMit}
+        fokusDanach={pruefen}
         onConfirm={() => approving && void send(approving.source, approving.packages)}
         onClose={() => setApproving(null)}
       />
