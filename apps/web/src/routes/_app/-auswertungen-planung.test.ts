@@ -291,6 +291,32 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     }
   });
 
+  it("zeigt im Feld den Regler der Adresse, sobald sie sich ändert", () => {
+    /** Die Seite mit diesem Regler in der Adresse und was dann im Feld steht */
+    const adresse = (regler: number) => {
+      t.search = { regler };
+      zeige();
+      zeige();
+      return bauteil("vorgaben").eingabe.text;
+    };
+    const uebernimm = (text: string) => {
+      bauteil("vorgaben").eingabe.setText(text);
+      zeige();
+      bauteil("vorgaben").eingabe.uebernehmen();
+      t.search = { regler: 500 };
+      zeige();
+    };
+    zeige();
+    uebernimm("7,50");
+    expect(adresse(750)).toBe("7,5");
+    // Zurück und wieder vor
+    expect([adresse(500), adresse(750), adresse(500)]).toEqual(["5", "7,5", "5"]);
+    // Ein anderer als der übernommene Wert gilt auch über Getipptes
+    uebernimm("50");
+    bauteil("vorgaben").eingabe.setText("40");
+    expect(adresse(900)).toBe("9");
+  });
+
   it("räumt „Noch nicht angelegt“ weg, sobald eine neue Vorgabe gilt", async () => {
     t.laedt = true;
     await klick("Plan anlegen");

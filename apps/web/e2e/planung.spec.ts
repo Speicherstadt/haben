@@ -223,7 +223,13 @@ test("Planung: Bleibt nach „Nicht einplanen“ nur, was feststeht, geht der Fo
 
 /** Löst `knopf` mit der Tastatur aus, während der Server nichts annimmt: Der Fehler steht da, der Fokus ist wieder am Knopf */
 async function scheitert(page: Page, knopf: Locator, ausloesen = () => knopf.press("Enter")) {
-  const ablehnen = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.continue());
+  const ablehnen = async (route: Route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    // Erst mit dem nächsten Bild nimmt der Browser dem gesperrten Knopf den Fokus
+    await expect(knopf).toBeDisabled();
+    await bilder(page);
+    await route.abort();
+  };
   await page.route("**/_serverFn/**", ablehnen);
   await ausloesen();
   await expect(knopf).toBeEnabled();
