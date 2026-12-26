@@ -1,5 +1,5 @@
 {
-  "id": "1d0e38d5-427a-41dc-a1fc-301326810dd7",
+  "id": "9bcf8226-32e8-48bc-847e-6ef1363e5abe",
   "prevId": "6d9e3233-05ef-4ed3-ba5b-0b4c21488f68",
   "version": "7",
   "dialect": "postgresql",
@@ -19479,13 +19479,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "mail_signature": {
-          "name": "mail_signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -21185,20 +21178,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "signature": {
-          "name": "signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "signature_logo": {
-          "name": "signature_logo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "pruefwert_mail": {
           "name": "pruefwert_mail",
@@ -28726,6 +28705,12 @@
         "password_login_disabled_at": {
           "name": "password_login_disabled_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overview_cards": {
+          "name": "overview_cards",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }
