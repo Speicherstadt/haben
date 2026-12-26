@@ -65,7 +65,8 @@ export function DunningDataCard({ draft, form }: CardProps) {
       <h2 id="mahndaten">Mahndaten</h2>
       <p className="small muted">
         {wort} {invoice.number} an {invoice.customer} vom {formatDate(invoice.issueDate)}, {raten && `${ratenWort(raten)} `}fällig seit{" "}
-        {formatDate(invoice.dueDate)}, offen {formatEuro(invoice.open)}.{raten && " Spätere Raten mahnst du damit nicht."}
+        {formatDate(invoice.dueDate)}, offen {formatEuro(invoice.open)}.
+        {raten && raten.at(-1)!.nr < raten.at(-1)!.von && " Spätere Raten mahnst du damit nicht."}
       </p>
       <EditorHeaderGrid>
         <Field className="ek-halb" label="Stufe">

@@ -41,7 +41,8 @@ function ratenDetail(stand: readonly OffeneRate[]): string | null {
   const nummer = `Rate ${naechste.nr} von ${stand.length}`;
   if (tage >= 0) return `${nummer} fällig ${formatDayMonth(naechste.dueDate)}`;
   const fehlend = stand.filter((r) => r.open > 0 && daysUntil(r.dueDate) < 0);
-  return `${fehlend.length === 1 ? nummer : `${fehlend.length} Raten`} ${relativeDays(tage)}, ${formatEuro(summeOffen(fehlend))} offen`;
+  // Tage und Betrag zuerst: In der Liste am Handy ist nur dafür Platz
+  return `${relativeDays(tage)}, ${formatEuro(summeOffen(fehlend))} · ${fehlend.length === 1 ? nummer : `${fehlend.length} von ${stand.length} Raten`}`;
 }
 
 /** Auskunft unter dem Status: was er für diese Rechnung gerade heißt */

@@ -23,7 +23,8 @@ function Row({ invoice, today, last, action }: { invoice: OverdueItem; today: st
       <div>{invoice.customer}</div>
       <div className="small">
         {tageText(daysOverdue(invoice.dueDate, today))}
-        <span className="overdue-word"> überfällig</span>
+        {/* In der schmalen Ansicht entfällt die Zeile darunter, die Rate steht dann hier */}
+        <span className="overdue-word"> überfällig{raten && `, ${ratenWort(raten)}`}</span>
         <div className="muted">
           {raten && `${ratenWort(raten)}, `}fällig {formatDate(invoice.dueDate)}
         </div>

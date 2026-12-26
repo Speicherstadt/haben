@@ -2856,17 +2856,15 @@ summary { cursor: pointer; min-height: 24px; }
 /* Zahlungsplan im Angebot und in den Vorlagen: je Zahlung Bezeichnung, Anteil, Fälligkeit, Betrag */
 .plan-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: end; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line-soft); min-width: 0; }
 .plan-amount { align-self: center; color: var(--muted); font-variant-numeric: tabular-nums; }
-/* Ratenzahlung vereinbaren: je Rate Nummer, Termin, Betrag; so schmal, dass Termin und Betrag beieinander stehen */
-.raten-formular { max-width: 720px; }
-.raten-zeile { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; align-items: start; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line-soft); min-width: 0; }
+/* Ratenzahlung vereinbaren: je Rate Nummer, Termin, Betrag; die Felder so schmal, dass Termin und Betrag beieinander stehen */
+.raten-zeile { display: grid; grid-template-columns: 20px minmax(0, 240px) minmax(0, 240px) 44px; gap: 8px; align-items: start; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line-soft); min-width: 0; }
 .raten-zeile > .btn-icon { margin-top: 24px; }
 .raten-nr { margin-top: 36px; color: var(--muted); font-variant-numeric: tabular-nums; }
-/* Am Handy stehen Nummer und Kreuz über den Feldern, sonst ist das Datum abgeschnitten */
+/* Am Handy steht der Betrag mit dem Mülleimer unter dem Termin, sonst ist das Datum abgeschnitten; die Folge bleibt die im Markup */
 @media (max-width: 640px) {
-  .raten-zeile { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .raten-zeile > .raten-nr { order: -2; align-self: center; margin-top: 0; }
-  .raten-zeile > .raten-nr::before { content: "Rate "; }
-  .raten-zeile > .btn-icon { order: -1; justify-self: end; margin-top: 0; }
+  .raten-zeile { grid-template-columns: 20px minmax(0, 1fr) 44px; }
+  .raten-zeile > .raten-nr + .field { grid-column: 2 / -1; }
+  .raten-zeile > .raten-nr + .field + .field { grid-column: 2; }
 }
 .raten-summe { text-align: right; min-height: 1.4em; }
 /* Auswahl des Kunden im Angebot und Vorlagen in den Einstellungen */

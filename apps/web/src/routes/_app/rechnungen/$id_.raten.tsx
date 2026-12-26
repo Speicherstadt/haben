@@ -1,13 +1,12 @@
-import { addMonthsAnchored, anWerktagen, belegartWorte, formatEuro, MAX_RATEN, RATEN_ABSTAENDE, type RatenAbstand, ratenVorschlag } from "@haben/core";
+import { addDays, addMonthsAnchored, anWerktagen, belegartWorte, formatEuro, MAX_RATEN, RATEN_ABSTAENDE, type RatenAbstand, ratenVorschlag } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { AddButton } from "../../../components/AddButton.tsx";
 import { ComboField } from "../../../components/ComboField.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
-import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";
 import { Field } from "../../../components/Field.tsx";
-import { Icon } from "../../../components/Icon.tsx";
+import { RemoveButton } from "../../../components/LineHeader.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Select } from "../../../components/Select.tsx";
 import { TotalsTable } from "../../../components/TotalsTable.tsx";
@@ -16,7 +15,18 @@ import { tabTitel } from "../../../lib/tab-titel.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { getRatenzahlungVorschlag, ratenzahlungVereinbarenFn } from "../../../server/functions/ratenzahlung.ts";
-import { ratenAus, type RatenZeile, summeDer, summeText, type Teilung, teilungFehler, teilungWerte, zeilenAus, zeilenFehler } from "./-raten-formular.ts";
+import {
+  formularFehler,
+  letzterBetrag,
+  ratenAus,
+  type RatenZeile,
+  summeDer,
+  summeText,
+  type Teilung,
+  teilungFehler,
+  teilungWerte,
+  zeilenAus,
+} from "./-raten-formular.ts";
 
 /** Ratenzahlung zu einer offenen Rechnung vereinbaren (#4065); die Rechnung selbst ändert sich dadurch nicht */
 export const Route = createFileRoute("/_app/rechnungen/$id_/raten")({
@@ -73,18 +83,27 @@ function useRaten({ open, today, bundesland }: Vorschlag) {
       ? zeilenAus(anWerktagen(ratenVorschlag({ open, ersterTermin: plan.ersterTermin, abstand: plan.abstand, ...teilungWerte(plan.teilung) }), bundesland))
       : null;
   const [zeilen, setZeilen] = useState<RatenZeile[]>(() => berechnet({ teilung, ersterTermin, abstand }) ?? []);
+  const [vonHand, setVonHand] = useState(false);
   const plan = { teilung, ersterTermin, abstand };
   return {
     ...plan,
     zeilen,
-    setZeilen,
+    /** Eine Zeile ist von Hand geändert: Das nächste `aendern` ersetzt sie */
+    vonHand,
+    zeilenVonHand(neu: RatenZeile[]) {
+      setZeilen(neu);
+      setVonHand(true);
+    },
     /** Unfertiges („1“ auf dem Weg zu „12“) lässt die Zeilen stehen */
     aendern(neu: Partial<typeof plan>) {
       const naechster = { ...plan, ...neu };
       setTeilung(naechster.teilung);
       setErsterTermin(naechster.ersterTermin);
       setAbstand(naechster.abstand);
-      setZeilen(berechnet(naechster) ?? zeilen);
+      const neueZeilen = berechnet(naechster);
+      if (!neueZeilen) return;
+      setZeilen(neueZeilen);
+      setVonHand(false);
     },
   };
 }
@@ -99,10 +118,7 @@ function RatenFormular({ vorschlag }: { vorschlag: Vorschlag }) {
   const { busy, notice, run } = useAction();
   const raten = useRaten(vorschlag);
   const summe = summeText(raten.zeilen, open);
-  const zeilen = zeilenFehler(raten.zeilen, today);
-  // Stimmt nur die Summe nicht, steht der Fehler an der letzten Rate: Dort landet beim Aufteilen auch der Rest
-  const letzte = `betrag-${raten.zeilen.at(-1)?.key}`;
-  const { form, error, check } = useSubmitCheck<string>({ ...zeilen, [letzte]: zeilen[letzte] ?? summe });
+  const { form, error, check } = useSubmitCheck<string>(formularFehler({ ...raten, open, today }));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -114,7 +130,7 @@ function RatenFormular({ vorschlag }: { vorschlag: Vorschlag }) {
   }
 
   return (
-    <form ref={form} className="stack raten-formular" aria-label="Ratenzahlung" onSubmit={onSubmit} noValidate>
+    <form ref={form} className="stack" aria-label="Ratenzahlung" onSubmit={onSubmit} noValidate>
       <NoticeBanner notice={notice} />
       <section className="card stack" aria-labelledby="aufteilung">
         <h2 id="aufteilung">Aufteilung</h2>
@@ -122,7 +138,11 @@ function RatenFormular({ vorschlag }: { vorschlag: Vorschlag }) {
           {customer} schuldet noch <span className="amount">{formatEuro(open)}</span>, fällig laut Rechnung am {formatDate(dueDate)}. Die Rechnung, ihre Buchung
           und die Umsatzsteuer bleiben, wie sie sind.
         </p>
-        <AufteilungFelder raten={raten} open={open} today={today} />
+        <AufteilungFelder raten={raten} fehler={error} open={open} today={today} />
+        {/* Leer bereit, damit der Screenreader ihn nach der ersten Änderung an einer Rate ansagt */}
+        <div className="small muted" aria-live="polite">
+          {raten.vonHand && "Änderst du hier noch etwas, rechnet Haben alle Raten neu. Deine Änderungen an einzelnen Raten gehen dabei verloren."}
+        </div>
       </section>
       <section className="card stack" aria-labelledby="raten">
         <h2 id="raten">Raten</h2>
@@ -135,10 +155,8 @@ function RatenFormular({ vorschlag }: { vorschlag: Vorschlag }) {
           rows={[{ label: "Offener Betrag", amount: formatEuro(open) }]}
           total={{ label: "Summe der Raten", amount: formatEuro(summeDer(raten.zeilen)) }}
         />
-        {/* Steht leer bereit: Der Screenreader sagt an, wie viel fehlt, sobald sich ein Betrag ändert (DESIGN.md, Felder) */}
-        <div className="small muted raten-summe" aria-live="polite">
-          {error(letzte) ? null : summe}
-        </div>
+        {/* Ohne aria-live: Er wechselt mit jeder Ziffer; beim Speichern steht er als Fehler an der letzten Rate (DESIGN.md, Felder) */}
+        <div className="small muted raten-summe">{error(letzterBetrag(raten.zeilen)) ? null : summe}</div>
         <div className="actions">
           <Link className="btn" to="/rechnungen/$id" params={{ id }}>
             Abbrechen
@@ -152,19 +170,19 @@ function RatenFormular({ vorschlag }: { vorschlag: Vorschlag }) {
   );
 }
 
-function AufteilungFelder({ raten, open, today }: { raten: Raten; open: number; today: string }) {
+function AufteilungFelder({ raten, fehler, open, today }: { raten: Raten; fehler: Fehler; open: number; today: string }) {
   const { teilung, ersterTermin, abstand, aendern } = raten;
   const inRaten = teilung.art === "anzahl";
   return (
-    <EditorHeaderGrid>
-      <Field className="ek-halb" label="Aufteilen in" error={teilung.wert.trim() ? (teilungFehler(teilung, open) ?? undefined) : undefined}>
+    <div className="form-grid">
+      <Field label="Aufteilen in" error={fehler("teilung") ?? (teilung.wert.trim() ? (teilungFehler(teilung, open) ?? undefined) : undefined)}>
         {(control) => (
           <ComboField name="Aufteilen in">
             <input
               {...control}
               className="amount"
               inputMode={inRaten ? "numeric" : "decimal"}
-              aria-label={inRaten ? "Anzahl der Raten" : "Betrag je Rate in Euro"}
+              aria-label={`Aufteilen in: ${inRaten ? "Anzahl der Raten" : "Betrag je Rate in Euro"}`}
               value={teilung.wert}
               onChange={(e) => aendern({ teilung: { ...teilung, wert: e.target.value } })}
             />
@@ -180,10 +198,10 @@ function AufteilungFelder({ raten, open, today }: { raten: Raten; open: number; 
           </ComboField>
         )}
       </Field>
-      <Field className="ek-halb" label="Erster Termin">
+      <Field label="Erster Termin" error={fehler("ersterTermin")}>
         {(control) => <DatumFeld {...control} required min={today} value={ersterTermin} onChange={(wert) => aendern({ ersterTermin: wert })} />}
       </Field>
-      <Field className="ek-halb" label="Abstand">
+      <Field label="Abstand">
         {(control) => (
           <Select
             {...control}
@@ -193,14 +211,23 @@ function AufteilungFelder({ raten, open, today }: { raten: Raten; open: number; 
           />
         )}
       </Field>
-    </EditorHeaderGrid>
+    </div>
   );
 }
 
-function RatenZeilen({ raten: { zeilen, setZeilen }, fehler, today }: { raten: Raten; fehler: Fehler; today: string }) {
-  const update = (key: string, neu: Partial<RatenZeile>) => setZeilen(zeilen.map((z) => (z.key === key ? { ...z, ...neu } : z)));
+function RatenZeilen({ raten: { zeilen, zeilenVonHand }, fehler, today }: { raten: Raten; fehler: Fehler; today: string }) {
+  const liste = useRef<HTMLDivElement>(null);
+  const update = (key: string, neu: Partial<RatenZeile>) => zeilenVonHand(zeilen.map((z) => (z.key === key ? { ...z, ...neu } : z)));
+  /** Frühester Tag einer Rate: nach der davor, die erste ab heute */
+  const ab = (i: number) => (zeilen[i - 1]?.dueDate ? addDays(zeilen[i - 1]!.dueDate, 1) : today);
+  /** Nach dem Entfernen: der Mülleimer der Rate, die nachrückt, sonst der letzten; bei zwei Raten gibt es keinen, dann ihr Termin */
+  const fokusAn = (i: number) => {
+    const reihen = [...(liste.current?.querySelectorAll<HTMLElement>(".raten-zeile") ?? [])];
+    const reihe = reihen[Math.min(i, reihen.length - 1)];
+    return reihe?.querySelector<HTMLElement>(".btn-danger") ?? reihe?.querySelector<HTMLElement>("input");
+  };
   return (
-    <>
+    <div className="stack" ref={liste}>
       {zeilen.map((zeile, i) => (
         <fieldset key={zeile.key} className="raten-zeile">
           <legend className="visually-hidden">Rate {i + 1}</legend>
@@ -208,7 +235,7 @@ function RatenZeilen({ raten: { zeilen, setZeilen }, fehler, today }: { raten: R
             {i + 1}
           </span>
           <Field label="Fällig am" error={fehler(`termin-${zeile.key}`)}>
-            {(control) => <DatumFeld {...control} required min={today} value={zeile.dueDate} onChange={(dueDate) => update(zeile.key, { dueDate })} />}
+            {(control) => <DatumFeld {...control} required min={ab(i)} value={zeile.dueDate} onChange={(dueDate) => update(zeile.key, { dueDate })} />}
           </Field>
           <Field label="Betrag (€)" error={fehler(`betrag-${zeile.key}`)}>
             {(control) => (
@@ -223,22 +250,24 @@ function RatenZeilen({ raten: { zeilen, setZeilen }, fehler, today }: { raten: R
             )}
           </Field>
           {zeilen.length > 2 && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-danger"
-              aria-label={`Rate ${i + 1} entfernen`}
-              onClick={() => setZeilen(zeilen.filter((z) => z.key !== zeile.key))}
-            >
-              <Icon name="close" size={16} />
-            </button>
+            <RemoveButton
+              name={`Rate ${i + 1} entfernen`}
+              tip="Rate entfernen"
+              onClick={() => zeilenVonHand(zeilen.filter((z) => z.key !== zeile.key))}
+              danach={() => fokusAn(i)}
+            />
           )}
         </fieldset>
       ))}
-      {zeilen.length < MAX_RATEN && (
-        <AddButton flush onClick={() => setZeilen([...zeilen, ...zeilenAus([{ dueDate: "", amount: 0 }])])}>
+      {zeilen.length < MAX_RATEN ? (
+        <AddButton flush onClick={() => zeilenVonHand([...zeilen, ...zeilenAus([{ dueDate: "", amount: 0 }])])}>
           Rate hinzufügen
         </AddButton>
+      ) : (
+        <p className="small muted" style={{ margin: 0 }}>
+          Höchstens {MAX_RATEN} Raten.
+        </p>
       )}
-    </>
+    </div>
   );
 }

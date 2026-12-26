@@ -938,7 +938,8 @@ test("Ratenzahlung: Raten vereinbaren, Schreiben senden, Rest fällig stellen un
   await page.getByRole("region", { name: "Zahlungen" }).getByRole("link", { name: "Ratenzahlung vereinbaren" }).click();
   await page.waitForURL(`${adresse}/raten`);
   await warteAufSeite(page);
-  await page.getByLabel("Anzahl der Raten").fill("4");
+  const anzahl = page.getByLabel("Aufteilen in: Anzahl der Raten");
+  await anzahl.fill("4");
   const termin = naechsterWerktag(currentDay(), "BY");
   await page.getByLabel("Erster Termin").fill(termin);
   const rate = (nr: number) => page.getByRole("group", { name: `Rate ${nr}`, exact: true });
@@ -953,12 +954,24 @@ test("Ratenzahlung: Raten vereinbaren, Schreiben senden, Rest fällig stellen un
   await expect(rate(4).getByLabel("Betrag (€)")).toBeFocused();
   await expect(rate(4).getByLabel("Betrag (€)")).toHaveAccessibleDescription(/2,50\s€ mehr als offen/);
   expect(await axeVerstoesse(page)).toEqual([]);
-  await rate(4).getByLabel("Betrag (€)").fill("295,00");
+  // Eine Anzahl, aus der keine Raten werden, hält das Speichern auf; danach rechnet Haben neu und ersetzt die Änderung von Hand
+  await expect(page.getByText(/rechnet Haben alle Raten neu/)).toBeVisible();
+  await anzahl.fill("100");
+  await vereinbaren.click();
+  await expect(anzahl).toBeFocused();
+  await expect(anzahl).toHaveAccessibleDescription(/Trag 2 bis 60 Raten ein\./);
+  await anzahl.fill("5");
+  await expect(rate(5).getByLabel("Betrag (€)")).toHaveValue("238,00");
+  // Nach dem Entfernen steht der Fokus an der Rate, die nachrückt
+  await rate(2).getByRole("button", { name: "Rate 2 entfernen" }).click();
+  await expect(rate(2).getByRole("button", { name: "Rate 2 entfernen" })).toBeFocused();
+  await rate(1).getByLabel("Betrag (€)").fill("300,00");
+  await rate(4).getByLabel("Betrag (€)").fill("414,00");
   await vereinbaren.click();
   await page.waitForURL(new RegExp(`${adresse}$`));
 
   const karte = page.getByRole("region", { name: "Ratenzahlung" });
-  await expect(karte.getByText(/^Rate \d von 4$/)).toHaveCount(4);
+  await expect(karte.getByText(/^Rate \d von 4/)).toHaveCount(4);
   await expect(page.locator(".page-head")).toContainText("Rate 1 von 4 fällig");
   const schreiben = karte.getByRole("link", { name: /^Vereinbarung vom/ });
   const pdf = await page.request.get((await schreiben.getAttribute("href"))!);
@@ -971,7 +984,8 @@ test("Ratenzahlung: Raten vereinbaren, Schreiben senden, Rest fällig stellen un
   expect(await axeVerstoesse(page)).toEqual([]);
 
   await karte.getByRole("button", { name: "Rest fällig stellen" }).click();
-  await expect(page.getByRole("dialog")).toContainText(/890,00\s€/);
+  // Am Wochenende und an Feiertagen liegt auch der erste Termin noch vor uns
+  await expect(page.getByRole("dialog")).toContainText(termin > currentDay() ? /1\.190,00\s€/ : /890,00\s€/);
   await bestaetigen(page, "Rest fällig stellen");
   await expect(karte.getByRole("status")).toContainText("Der Rest ist heute fällig");
   await expect(karte.getByRole("button", { name: "Rest fällig stellen" })).toHaveCount(0);
@@ -979,7 +993,7 @@ test("Ratenzahlung: Raten vereinbaren, Schreiben senden, Rest fällig stellen un
   await karte.getByRole("button", { name: "Aufheben" }).click();
   await bestaetigen(page, "Ratenzahlung aufheben");
   await expect(karte.getByText(/^aufgehoben am/)).toBeVisible();
-  await expect(karte.getByText(/^Rate \d von 4$/)).toHaveCount(0);
+  await expect(karte.getByText(/^Rate \d von 4/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Ratenzahlung vereinbaren" })).toBeVisible();
 });
 

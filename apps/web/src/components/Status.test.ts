@@ -89,10 +89,10 @@ describe("Auskunft unter dem Status", () => {
     });
     expect(invoiceStatusDetail({ ...invoice, listStatus: "teilbezahlt", raten: raten(0, 0, 100_000) })).toBe("Rate 3 von 3 fällig 06.12.");
     expect(invoiceStatusDetail({ ...invoice, listStatus: "ueberfaellig", raten: raten(0, 40_000, 100_000) })).toBe(
-      `Rate 2 von 3 seit 1 Tag, ${formatEuro(40_000)} offen`,
+      `seit 1 Tag, ${formatEuro(40_000)} · Rate 2 von 3`,
     );
     expect(invoiceStatusDetail({ ...invoice, listStatus: "ueberfaellig", raten: raten(100_000, 100_000, 100_000) })).toBe(
-      `2 Raten seit 40 Tagen, ${formatEuro(200_000)} offen`,
+      `seit 40 Tagen, ${formatEuro(200_000)} · 2 von 3 Raten`,
     );
     expect(invoiceStatusDetail({ ...invoice, listStatus: "bezahlt", settledOn: "2026-10-30", raten: raten(0, 0, 0) })).toBe("am 30.10.");
     expect(invoiceStatusDetail({ ...invoice, listStatus: "bezahlt", settledOn: "2026-10-30" })).toBe("am 30.10.");

@@ -52,6 +52,23 @@ export function zeilenFehler(zeilen: readonly RatenZeile[], today: string): Reco
   );
 }
 
+/** Alle Fehler des Formulars; auch einer in der Aufteilung hält das Speichern auf, denn die Zeilen stammen dann noch aus der Angabe davor */
+export function formularFehler(stand: { teilung: Teilung; ersterTermin: string; zeilen: readonly RatenZeile[]; open: Cents; today: string }) {
+  const { teilung, ersterTermin, zeilen, open, today } = stand;
+  const jeZeile = zeilenFehler(zeilen, today);
+  // Stimmt nur die Summe nicht, steht der Fehler an der letzten Rate: Dort landet beim Aufteilen auch der Rest
+  const letzte = letzterBetrag(zeilen);
+  return {
+    teilung: teilungFehler(teilung, open),
+    ersterTermin: ersterTermin ? null : "Wähle das Datum.",
+    ...jeZeile,
+    [letzte]: jeZeile[letzte] ?? summeText(zeilen, open),
+  };
+}
+
+/** Schlüssel des Betrags der letzten Rate in `formularFehler` */
+export const letzterBetrag = (zeilen: readonly RatenZeile[]) => `betrag-${zeilen.at(-1)?.key}`;
+
 export const summeDer = (zeilen: readonly RatenZeile[]): Cents => ratenAus(zeilen).reduce((s, r) => s + r.amount, 0);
 
 /** Was an der Summe noch nicht stimmt, null wenn sie dem offenen Betrag entspricht */
