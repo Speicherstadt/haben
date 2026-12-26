@@ -81,9 +81,9 @@ export function amazonApi() {
           { errors: [{ code: "QuotaExceeded" }] },
           { status: 429, headers: stand.retryAfter === null ? {} : { "retry-after": stand.retryAfter } },
         );
-      return Response.json({ url: `https://s3.example/${doc[1]}` });
+      return Response.json({ url: `https://tortuga-prod-eu.s3-eu-west-1.amazonaws.com/${doc[1]}` });
     }
-    if (url.origin === "https://s3.example") {
+    if (url.origin === "https://tortuga-prod-eu.s3-eu-west-1.amazonaws.com") {
       if (stand.haengt === "download") return haengen(init);
       if (stand.halten) await stand.halten;
       const report = stand.reports.find((r) => r.reportId === url.pathname.slice(1));

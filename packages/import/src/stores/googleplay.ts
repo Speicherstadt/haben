@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveRuntime, signJwt, statusPrefix, StoreApiError, storeRequest, type StoreRuntime } from "./http.ts";
+import { reportBytes, resolveRuntime, signJwt, statusPrefix, StoreApiError, storeRequest, type StoreRuntime } from "./http.ts";
 
 /*
  * Finanzberichte aus der Google Play Console. Google legt sie monatlich als ZIP in einen eigenen Cloud-Storage-Bucket
@@ -159,7 +159,7 @@ export function createGooglePlayClient(options: GooglePlayClientOptions): Google
     async download(name) {
       if (earningsMonth(name) === null) throw new StoreApiError(`Kein Einnahmenbericht: ${name}`, 0, name);
       const response = await get(`${storageUrl}/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(name)}?alt=media`);
-      return new Uint8Array(await response.arrayBuffer());
+      return reportBytes(LABEL, name, response);
     },
   };
 }
