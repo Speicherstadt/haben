@@ -4408,15 +4408,29 @@
     {
       "idx": 629,
       "version": "7",
-      "when": 1798261128386,
-      "tag": "0629_bewirtung_angaben",
+      "when": 1798249515421,
+      "tag": "0629_angebot_nachfassen",
       "breakpoints": true
     },
     {
       "idx": 630,
       "version": "7",
-      "when": 1798261133720,
-      "tag": "0630_bewirtung_angaben_trigger",
+      "when": 1798268351373,
+      "tag": "0630_uebersicht_karten",
+      "breakpoints": true
+    },
+    {
+      "idx": 631,
+      "version": "7",
+      "when": 1798271203148,
+      "tag": "0631_bewirtung_angaben",
+      "breakpoints": true
+    },
+    {
+      "idx": 632,
+      "version": "7",
+      "when": 1798271231596,
+      "tag": "0632_bewirtung_angaben_trigger",
       "breakpoints": true
     }
   ]
