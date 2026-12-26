@@ -4136,6 +4136,8 @@ export type BankConnectionAccount = {
   syncedTo: string | null;
   /** Erster Abruf eines Kontos ohne Umsätze in Haben ab diesem Tag statt ab Jahresbeginn (Umzug unter dem Jahr) */
   fetchFrom?: string;
+  /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
+  fetchFromDerived?: true;
 };
 
 /**
