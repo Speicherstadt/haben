@@ -78,6 +78,7 @@ export {
 } from "./positionen.ts";
 export { auswertungsKontierung, splitLines } from "./splits.ts";
 export { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
+export { entnahmeMitSteuerDerDifferenz } from "./abrechnung-buchungsreife.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
 export { belegZeilen, kostenstellenDerPositionen, wirksameVorsteuer } from "./belegbuchung.ts";
 export { belegOhneSphaere } from "./beleg-sphaeren.ts";
