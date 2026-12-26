@@ -18,10 +18,10 @@ const GRUND = "Nur in einem Monat und mehr als ein Viertel der Kostenart";
 const POLICE = z({ kostenart: "versicherungen", herkunftId: "p", bezeichnung: "Haftpflicht AG", betraege: [90_000], ausgenommen: GRUND });
 
 type Klick = ((zeile: PlanZeile) => void) | undefined;
-const ausgenommen = (onUebernehmen: Klick) =>
-  renderToStaticMarkup(createElement(PlanAusgenommen, { form: "form43", zeilen: [POLICE], busy: false, onUebernehmen }));
+const ausgenommen = (onUebernehmen: Klick, zeile = POLICE) =>
+  renderToStaticMarkup(createElement(PlanAusgenommen, { form: "form43", zeilen: [zeile], busy: false, onUebernehmen }));
 /** Die Planung mit geöffneter Zeile „Steuern, Versicherungen, Beiträge“ */
-const tabelle = (zeilen: PlanZeile[], onAusnehmen: Klick) =>
+const tabelle = (zeilen: PlanZeile[], onAusnehmen: Klick, offen = "steuernVersicherungenBeitraege") =>
   renderToStaticMarkup(
     createElement(PlanTabelle, {
       ...{
@@ -30,7 +30,7 @@ const tabelle = (zeilen: PlanZeile[], onAusnehmen: Klick) =>
         monate: ["2027-01-01"],
         titel: "Plan 2027",
         jahr: "2027",
-        offen: "steuernVersicherungenBeitraege",
+        offen,
         onAusnehmen,
         busy: false,
       },
@@ -60,7 +60,19 @@ describe("Tabellen der Planung (#1611)", () => {
     expect(beide).toContain(`<th scope="row">Versicherungen und Beiträge${herkunft}</div>`);
     expect(beide).toContain(`<th scope="row">Betriebliche Steuern${herkunft}</div>`);
     expect(beide).toContain(`Haftpflicht AG${herkunft} · Versicherungen und Beiträge</div>`);
-    expect(tabelle([versicherung], undefined)).not.toContain("Versicherungen und Beiträge");
+    expect(tabelle([{ ...POLICE, ausgenommen: null }], undefined)).not.toContain("Versicherungen und Beiträge");
+  });
+
+  it("nennt einen Posten ohne Namen überall nach seiner Kostenart", () => {
+    const fremd = z({ kostenart: "neutralAufwand", betraege: [12_000] });
+    const zeile = tabelle([fremd], () => {}, "sonstigeAufwendungen");
+    expect(zeile).toContain('<th scope="row">Sonstiger neutraler Aufwand<div class="small muted">Bisherige Buchungen</div>');
+    expect(zeile).toContain('aria-label="Sonstiger neutraler Aufwand nicht einplanen"');
+    const liste = ausgenommen(() => {}, { ...fremd, ausgenommen: "Betriebs- oder periodenfremd" });
+    expect(liste).toContain('<th scope="row">Sonstiger neutraler Aufwand<div class="small muted">Zinsen und sonstige Aufwendungen · Betriebs- oder periodenfremd');
+    expect(liste).toContain('aria-label="Sonstiger neutraler Aufwand übernehmen"');
+    // Heißt die Zeile der BWA wie die Kostenart, steht der Name nur einmal da
+    expect(ausgenommen(() => {}, z({ kostenart: "raum", betraege: [100], ausgenommen: GRUND }))).toContain(`Raumkosten<div class="small muted">${GRUND}`);
   });
 
   it("stellt „Nicht einplanen“ ans Ende der Zeile und unterscheidet gleichnamige Posten", () => {

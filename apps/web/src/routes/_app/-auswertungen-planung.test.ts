@@ -283,6 +283,12 @@ describe("Planungsseite: gespeicherter Plan (#1611)", () => {
     });
   });
 
+  it("nennt in der Meldung einen Posten ohne Namen nach seiner Kostenart, wie Zeile und Knopf", async () => {
+    ausnehmen(zeile({ kostenart: "neutralAufwand" }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(meldung()).toBe("Sonstiger neutraler Aufwand zählt im Plan nicht mehr.");
+  });
+
   it("nennt Vorgaben mit Komma und Minus", () => {
     t.seite = planSeite({ regler: -250 });
     zeige();
