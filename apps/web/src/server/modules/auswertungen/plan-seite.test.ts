@@ -37,6 +37,7 @@ describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
       jahr: 2027,
       jahre: [2026, 2027, 2028],
       form: "form43",
+      planbar: true,
       plan: null,
       vorschlag: { basis: null, zeilen: [], andereGewinnermittlung: false },
     });
@@ -48,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
   });
 
   it("schlägt in einem Jahr, das sich nicht planen lässt, nichts vor", async () => {
-    expect(await auswertungen.planSeite(2024, VORGABEN, true)).toMatchObject({ jahr: 2024, plan: null, vorschlag: null });
+    expect(await auswertungen.planSeite(2024, VORGABEN, true)).toMatchObject({ jahr: 2024, planbar: false, plan: null, vorschlag: null });
   });
 
   it("nimmt für eine GmbH die Zeilen der Form 01", async () => {
@@ -72,7 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
     await firma("gmbh");
     await auswertungen.planAnlegen("test-user", 2026, { ...VORGABEN, basis: { von: "2025-01-01", bis: "2025-12-31" }, zeilen: [] });
     uhr.heute = "2028-02-15";
-    expect(await auswertungen.planSeite(2026, VORGABEN, true)).toMatchObject({ jahr: 2026, form: "form01", plan: { jahr: 2026 } });
+    expect(await auswertungen.planSeite(2026, VORGABEN, true)).toMatchObject({ jahr: 2026, form: "form01", planbar: false, plan: { jahr: 2026 } });
   });
 
   it("rechnet den Vorschlag mit den Vorgaben der Seite", async () => {

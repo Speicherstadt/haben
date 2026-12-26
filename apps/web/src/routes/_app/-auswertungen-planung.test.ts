@@ -94,7 +94,7 @@ const NOTAR = zeile({ herkunftId: "a1", bezeichnung: "Notar", ausgenommen: "Erst
 const MESSE = zeile({ kostenart: "werbeReise", herkunftId: "b2", bezeichnung: "Messe", ausgenommen: "Nur in einem Monat" });
 const BASIS = { von: "2026-01-01", bis: "2026-12-31" };
 
-type Element = ReactElement<{ children?: ReactNode; onClick?: () => void }>;
+type Element = ReactElement<{ children?: ReactNode; onClick?: () => void; role?: string }>;
 /** Alle Elemente der Seite; eigene Komponenten werden dafür aufgerufen */
 function elemente(knoten: ReactNode): Element[] {
   if (Array.isArray(knoten)) return knoten.flatMap(elemente);
@@ -130,11 +130,11 @@ const ausnehmen = (z: PlanZeile) => {
 };
 
 const vorschlagSeite = (): PlanSeite => ({
-  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", plan: null },
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, plan: null },
   vorschlag: { basis: { ...BASIS, art: "vorjahr" }, zeilen: [REST, NOTAR, MESSE], andereGewinnermittlung: false },
 });
 const planSeite = (plan: Partial<Plan> = {}): PlanSeite => ({
-  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", vorschlag: null },
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, vorschlag: null },
   plan: {
     ...{ id: "plan-1", version: 3, jahr: 2027, zeitraum: { von: "2027-01-01", bis: "2027-12-31" }, werte: [] },
     ...{ basis: BASIS, verteilung: "gleichmaessig", regler: 250, reglerJeKostenart: { raum: 700 }, zeilen: [REST, NOTAR, MESSE] },
@@ -210,6 +210,22 @@ describe("Planungsseite: gespeicherter Plan (#1611)", () => {
     t.seite = planSeite({ regler: -250 });
     zeige();
     expect(bauteil("tabelle").herkunft).toBe("Angelegt aus Buchungen vom 01.01.2026 bis 31.12.2026, Veränderung −2,5 %, gleichmäßig verteilt.");
+  });
+
+  it("verspricht vor dem Löschen einen Vorschlag nur, solange sich das Jahr noch planen lässt", () => {
+    const vorherSehen = (planbar: boolean) => {
+      t.seite = { ...planSeite({ zeitraumGeaendert: true }), planbar };
+      const hinweis = zeige().find((e) => e.props.role === "note")!.props.children;
+      return [bauteil("frage").children, [hinweis].flat().join("")];
+    };
+    const [frage, hinweis] = vorherSehen(true);
+    expect(frage).toBe("Buchungen sind nicht betroffen. Danach zeigt die Seite wieder den Vorschlag.");
+    expect(hinweis).toMatch(/Lösche den Plan und leg ihn neu an\.$/);
+    const [endgueltig, ohneRat] = vorherSehen(false);
+    expect(endgueltig).toBe(
+      "Der Plan ist danach endgültig weg: Für 2027 lässt sich keiner mehr anlegen, und einen neuen Vorschlag gibt es nicht. Buchungen sind nicht betroffen.",
+    );
+    expect(ohneRat).toMatch(/Neu anlegen lässt er sich für dieses Jahr nicht mehr\.$/);
   });
 
   it("gibt der Steuerberatung nichts zum Ändern", () => {
