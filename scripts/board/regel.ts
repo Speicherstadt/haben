@@ -149,7 +149,7 @@ export async function heutigeBeschreibungen(
       if (user && (await hatSchreibrecht(user.login))) beschreibungen.set(pr, body ?? "");
       else melden(`#${pr}: Autor ohne Schreibrecht, es zählt nur der Commit`);
     } catch (fehler) {
-      melden(`#${pr}: Beschreibung nicht lesbar, es zählt nur der Commit (${fehler instanceof Error ? fehler.message : fehler})`);
+      melden(`#${pr}: Beschreibung oder Recht des Autors nicht lesbar, es zählt nur der Commit (${fehler instanceof Error ? fehler.message : fehler})`);
     }
   }
   return beschreibungen;

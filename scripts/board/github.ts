@@ -176,7 +176,16 @@ export async function zuweisungAufheben(token: string, repo: string, nummer: num
   await anfrage(token, `/repos/${repo}/issues/${nummer}/assignees`, { method: "DELETE", body: JSON.stringify({ assignees: personen }) });
 }
 
-/** Collaborator des Repositorys (Schreibrecht); im Zweifel nein */
+/**
+ * Darf die Person in das Repository schreiben? `maintain` meldet GitHub hier als `write`, `triage` als `read`
+ * (https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user).
+ */
+export async function hatSchreibrecht(token: string, repo: string, person: string): Promise<boolean> {
+  const { permission } = await anfrage<{ permission: string }>(token, `/repos/${repo}/collaborators/${encodeURIComponent(person)}/permission`);
+  return permission === "admin" || permission === "write";
+}
+
+/** Collaborator des Repositorys, auch einer, der nur lesen darf; im Zweifel nein. Fürs Schreibrecht: `hatSchreibrecht` */
 export async function istCollaborator(token: string, repo: string, person: string): Promise<boolean> {
   const antwort = await fetch(`${API}/repos/${repo}/collaborators/${person}`, {
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "haben-board" },
