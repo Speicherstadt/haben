@@ -291,7 +291,7 @@ test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an
   await dialog.getByRole("button", { name: "Klären" }).click();
   await expect(dialog).toBeHidden();
   await expect(abruf).toHaveCount(0);
-  await fokusAuf(page, page.getByRole("status").filter({ hasText: "Geschäftskonto: Geklärt; der nächste Abruf übernimmt das Konto wieder." }));
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "Geschäftskonto: Konflikt geklärt." }));
 
   // Am bisherigen Umsatz der Verweis auf den neuen, dort zurück auf den bisherigen
   await gehe(page, `/bank?umsatz=${bisher!}`);
@@ -379,9 +379,11 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
   await klaeren.getByRole("button", { name: "Klären" }).click();
   await expect(klaeren).toBeHidden();
   await expect(page.locator(".konto-hinweis")).toHaveCount(0);
+  // Kein Wort von einem Abruf: Der Dienst liefert über REST, Haben ruft hier nichts ab
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: /^eBay: Konflikt geklärt\.$/ }));
 });
 
-test("Verbindungen: „Trennen“ nimmt die Meldung zum geklärten Konflikt weg, danach folgt kein Abruf mehr (#4267)", async () => {
+test("Verbindungen: „Trennen“ nimmt die Meldung zum geklärten Konflikt weg (#4267)", async () => {
   const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   try {
     const geliefert = { bookingDate: day(-3), amount: -9900, currency: "EUR", counterpartyName: "Hosting Nord GmbH", purpose: "Kundennummer 4711", index: 0 };
@@ -396,7 +398,7 @@ test("Verbindungen: „Trennen“ nimmt die Meldung zum geklärten Konflikt weg,
   await zeile.getByRole("button", { name: "Klären" }).click();
   const klaeren = page.getByRole("dialog", { name: "Konflikt klären" });
   await klaeren.getByRole("button", { name: "Klären" }).click();
-  const meldung = page.getByRole("status").filter({ hasText: "Geschäftskonto: Geklärt; der nächste Abruf übernimmt das Konto wieder." });
+  const meldung = page.getByRole("status").filter({ hasText: "Geschäftskonto: Konflikt geklärt." });
   await fokusAuf(page, meldung);
 
   await zeile.getByRole("button", { name: "Weitere Aktionen für Geschäftskonto" }).click();

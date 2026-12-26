@@ -62,6 +62,11 @@ function TagRowItem({ tag, others, busy, run, setNotice }: { tag: ManagedTag; ot
   const remove = useServerFn(deleteTagFn);
   const [editing, setEditing] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
+  const zusammenfuehren = () => {
+    // Ein Fehler von vorher, etwa beim Umbenennen, stünde sonst noch hinter dem Dialog
+    setNotice(null);
+    setMerging(true);
+  };
   // Nach dem Umbenennen oder Abbrechen zurück auf ⋯ der Zeile, sonst stünde der Fokus auf der Seite
   const trigger = useRef<HTMLButtonElement>(null);
   const focusTrigger = useRef(false);
@@ -153,7 +158,7 @@ function TagRowItem({ tag, others, busy, run, setNotice }: { tag: ManagedTag; ot
           triggerRef={trigger}
           items={[
             { key: "umbenennen", label: "Umbenennen", disabled: busy, onSelect: () => setEditing(tag.name) },
-            { key: "zusammen", label: "Zusammenführen …", disabled: others.length === 0, onSelect: () => setMerging(true) },
+            { key: "zusammen", label: "Zusammenführen …", disabled: others.length === 0, onSelect: zusammenfuehren },
             { key: "loeschen", label: "Löschen", danger: true, onSelect: () => setDeleting(true) },
           ]}
         />

@@ -75,9 +75,8 @@ export function EtsyPaymentsCard({ data }: { data: Data }) {
           <KonfliktKlaeren konflikte={data.konflikte} disabled={busy} quelle="etsy" onGeklaert={setGeklaert} />
         </div>
       ) : (
-        // Die Karte hält die Bestätigung selbst: Nach dem Neuladen verschwindet die Zeile der geklärten Konflikte.
-        // Nur solange verbunden: Trennen und Zugang entfernen machen die Zusage „der nächste Abruf …“ gegenstandslos.
-        data.connected && <NoticeBanner notice={geklaert} />
+        // Die Karte hält die Bestätigung selbst: Nach dem Neuladen verschwindet die Zeile der geklärten Konflikte
+        <NoticeBanner notice={geklaert} />
       )}
 
       <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)}>

@@ -419,7 +419,27 @@ test("Konflikt beim ersten Abruf in der Einrichtung klären: Der Fokus geht auf 
   await dialog.getByRole("button", { name: "Klären", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(ergebnis.getByRole("button", { name: "Konflikt klären" })).toHaveCount(0);
-  await fokusAuf(page, ergebnis.getByRole("status").filter({ hasText: "Geklärt; der nächste Abruf übernimmt das Konto wieder." }));
+  await fokusAuf(page, ergebnis.getByRole("status").filter({ hasText: "Konflikt geklärt." }));
+
+  // Die Meldung gilt nur bis zum nächsten Abruf, in der Einrichtung, am Konto und über „Alle abrufen“
+  await ergebnis.getByRole("button", { name: "Erneut abrufen" }).click();
+  await expect(ergebnis.getByText("Fertig", { exact: true })).toBeVisible();
+  await expect(ergebnis.getByText("Konflikt geklärt.")).toHaveCount(0);
+  for (const [betrag, name] of [
+    [-5200, "Shop DE jetzt abrufen"],
+    [-5300, "Alle abrufen"],
+  ] as const) {
+    auszahlung = betrag;
+    await gehe(page, "/einstellungen?bereich=bank");
+    await zeile().getByRole("button", { name: "Shop DE jetzt abrufen" }).click();
+    await zeile().getByRole("button", { name: "Klären" }).click();
+    await dialog.getByRole("button", { name: "Klären", exact: true }).click();
+    const meldung = page.getByRole("status").filter({ hasText: "Shop DE: Konflikt geklärt." });
+    await fokusAuf(page, meldung);
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(abrufBereich().getByText(/Abruf durchgelaufen\./)).toBeVisible();
+    await expect(meldung).toHaveCount(0);
+  }
 
   // Die Tests danach erwarten Shop DE ohne Verbindung
   auszahlung = -5000;

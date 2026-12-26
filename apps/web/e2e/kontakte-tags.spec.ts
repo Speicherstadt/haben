@@ -286,6 +286,51 @@ test("Unberührtes Feld: Nach Umbenennen im zweiten Tab bringt das Speichern der
   await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Neuname"]);
 });
 
+/** Zusammenführen von „Neuname“ abschicken, während der Server hängt; `scheitern` lässt die Anfrage danach abbrechen */
+async function zusammenfuehrenHaengt(page: Page) {
+  await gehe(page, "/einstellungen?bereich=stammdaten");
+  const karte = page.getByRole("region", { name: "Tags", exact: true });
+  await karte.getByRole("button", { name: "Aktionen für Tag Neuname" }).click();
+  await page.getByRole("menuitem", { name: "Zusammenführen …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Tag „Neuname“ zusammenführen" });
+  await dialog.getByRole("combobox", { name: "Aufgehen in" }).click();
+  await page.getByRole("option", { name: /^Stammkunde/ }).click();
+  let scheitern = () => {};
+  const gehalten = new Promise<void>((resolve) => {
+    scheitern = resolve;
+  });
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await gehalten;
+    await route.abort();
+  });
+  const absenden = dialog.getByRole("button", { name: "Zusammenführen" });
+  await absenden.focus();
+  await absenden.press("Enter");
+  await expect(absenden).toBeDisabled();
+  return { dialog, absenden, scheitern };
+}
+
+test("Zusammenführen: Der Dialog bleibt mit Esc offen, solange er speichert, und zeigt einen Fehler (#4267)", async ({ page }) => {
+  const { dialog, scheitern } = await zusammenfuehrenHaengt(page);
+  // Zweimal: Beim zweiten schließt Chrome auch einen Dialog, der das erste abgelehnt hat
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  scheitern();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+test("Zusammenführen: Scheitert es, steht der Fokus wieder auf „Zusammenführen“ (#4267)", async ({ page }) => {
+  const { dialog, absenden, scheitern } = await zusammenfuehrenHaengt(page);
+  scheitern();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(absenden).toBeEnabled();
+  await fokusAuf(page, absenden);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test.describe("Handy", () => {
   test.use({ viewport: HANDY, hasTouch: true, isMobile: true });
 

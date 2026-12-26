@@ -4,7 +4,6 @@ import { type FormEvent, type RefCallback, useId, useRef, useState } from "react
 import { flushSync } from "react-dom";
 import { KARTEN, KARTEN_AB_WERK, type Karte, type KarteId, karteVerschieben } from "../lib/uebersicht-karten.ts";
 import { useAction } from "../lib/use-action.ts";
-import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { saveOverviewCardsFn } from "../server/functions/uebersicht.ts";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { FormDialog } from "./FormDialog.tsx";
@@ -55,7 +54,6 @@ export function KartenFormular({ onClose, gespeichert, inhalt, aktion: { busy, n
   const save = useServerFn(saveOverviewCardsFn);
   const [karten, setKarten] = useState(gespeichert);
   const [ansage, setAnsage] = useState("");
-  useFokusNachSperre(busy);
   const pfeile = useRef(new Map<string, HTMLButtonElement>());
 
   function verschieben(id: KarteId, richtung: Richtung) {

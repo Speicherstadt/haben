@@ -603,6 +603,36 @@ test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufne
   });
 });
 
+test("Einstellungen › Bank: „Wieder aufnehmen“ ersetzt die Meldung zum stillgelegten Konto (#4267)", async () => {
+  await sql.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'e2e', true)`;
+    await tx`insert into bank_accounts (name, iban) values ('Zweitkonto alt', 'DE02120300000000202051')`;
+  });
+  await go("/einstellungen?bereich=bank");
+  const konten = page.getByRole("region", { name: "Banken", exact: true }).locator("tbody tr");
+  await konten
+    .filter({ hasText: "Zweitkonto alt" })
+    .getByRole("button", { name: /^Weitere Aktionen für / })
+    .click();
+  await page.getByRole("menuitem", { name: "Konto stilllegen …" }).click();
+  await page.getByRole("dialog", { name: "Konto stilllegen", exact: true }).getByRole("button", { name: "Konto stilllegen", exact: true }).click();
+  const meldung = page.getByRole("status").filter({ hasText: "„Zweitkonto alt“ ist stillgelegt" });
+  await expect(meldung).toBeVisible();
+
+  // Ohne Neuladen, wie nach einem Fehlgriff: Das Konto läuft wieder, dann darf dort nicht „ist stillgelegt“ stehen
+  const liste = page.getByRole("region", { name: "Stillgelegte Konten" });
+  await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
+  await liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" }).click();
+  await expect(konten.filter({ hasText: "Zweitkonto alt" })).toHaveCount(1);
+  // Mit dem Eintrag verschwindet der Knopf, der Fokus geht auf die Meldung
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "„Zweitkonto alt“ ist wieder aufgenommen." }));
+  await expect(meldung).toHaveCount(0);
+  await sql.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'e2e', true)`;
+    await tx`delete from bank_accounts where iban = 'DE02120300000000202051'`;
+  });
+});
+
 test("Schnellsuche: „Alle anzeigen“ bei Bankumsätzen öffnet die Umsätze aller Konten (#617)", async () => {
   await go("/");
   await page.keyboard.press("Control+k");

@@ -91,7 +91,14 @@ export function KontoStilllegenDialog({
 export type ClosedAccount = { id: string; name: string; iban: string | null; closedOn: string; transactionCount: number };
 
 /** Eingeklappte Liste der stillgelegten Konten zum Wiederaufnehmen; ohne stillgelegte Konten gibt es sie nicht */
-export function StillgelegteKonten({ accounts }: { accounts: ClosedAccount[] }) {
+export function StillgelegteKonten({
+  accounts,
+  melden,
+}: {
+  accounts: ClosedAccount[];
+  /** Der Eintrag mit dem Knopf verschwindet, die Meldung zeigt die Seite; sie ersetzt auch die zum Stilllegen */
+  melden: (meldung: Notice) => void;
+}) {
   const router = useRouter();
   const reopenFn = useServerFn(reopenBankAccount);
   const { busy, notice, run } = useAction();
@@ -128,7 +135,8 @@ export function StillgelegteKonten({ accounts }: { accounts: ClosedAccount[] }) 
                 onClick={() =>
                   void run(async () => {
                     await reopenFn({ data: { id: account.id } });
-                    await router.invalidate();
+                    await router.invalidate({ sync: true });
+                    melden({ tone: "ok", text: `„${account.name}“ ist wieder aufgenommen.`, fokus: true });
                   })
                 }
               >

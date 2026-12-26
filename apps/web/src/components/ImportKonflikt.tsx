@@ -95,8 +95,8 @@ export function KonfliktKlaeren({
     setEntscheidung("keep");
     if (konflikte.length > 1) return;
     setOpen(false);
-    // Die Meldung an der Verbindung stammt vom letzten Abruf und bleibt bis zum nächsten stehen
-    onGeklaert({ tone: "ok", text: "Geklärt; der nächste Abruf übernimmt das Konto wieder.", fokus: true });
+    // Kein Wort vom nächsten Abruf: Getrennte Verbindungen und externe Quellen haben keinen
+    onGeklaert({ tone: "ok", text: "Konflikt geklärt.", fokus: true });
   }
 
   const { wer, von, angaben, abruf } = quelleTexte(quelle);

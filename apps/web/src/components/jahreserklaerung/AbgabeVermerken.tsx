@@ -25,8 +25,8 @@ const nachJahr = (year: number) => kalenderjahrZeitraum(year + 1).von;
 /** Betrieb, für den die Anlage EÜR vermerkt wird, bei eingeschalteten Betrieben (#484); `weitereOffen`: andere Betriebe des Jahres ohne Abgabe */
 type Betrieb = { id: string; name: string; weitereOffen?: number | undefined };
 
-const dialogTitel = (art: VermerkArt, year: number, betrieb: Betrieb | undefined) =>
-  `${LABEL[art]}${betrieb ? ` „${betrieb.name}“` : ""} ${year} als abgegeben vermerken`;
+/** Im Titel des Dialogs und in der Meldung danach: Sind andere Betriebe noch offen, sagt nur der Name, welcher gemeint ist */
+const erklaerung = (art: VermerkArt, year: number, betrieb: Betrieb | undefined) => `${LABEL[art]}${betrieb ? ` „${betrieb.name}“` : ""} ${year}`;
 
 /** Ein Vermerk, wie ihn annualOverview je Formular liefert */
 export interface JahresvermerkStand {
@@ -123,7 +123,7 @@ export function AbgabeVermerken({
       if (!result.ok) throw new Error(result.message);
       await router.invalidate({ sync: true });
       setOpen(false);
-      const text = `${LABEL[art]} ${year} als abgegeben vermerkt.`;
+      const text = `${erklaerung(art, year, betrieb)} als abgegeben vermerkt.`;
       melden({ tone: result.hinweis ? "info" : "ok", text: result.hinweis ? `${text}\n${result.hinweis}` : text, fokus: true });
     });
   }
@@ -134,7 +134,7 @@ export function AbgabeVermerken({
   if (vermerkt) return <VermerktKarte art={art} year={year} berechnet={berechnet} vermerkt={vermerkt} meldung={meldung} />;
 
   const formular = (
-    <FormDialog open={open} title={dialogTitel(art, year, betrieb)} onClose={() => setOpen(false)} gesperrt={busy}>
+    <FormDialog open={open} title={`${erklaerung(art, year, betrieb)} als abgegeben vermerken`} onClose={() => setOpen(false)} gesperrt={busy}>
       <form ref={form} onSubmit={absenden} noValidate>
         {dialog && (
           <p className="small muted" style={{ margin: 0 }}>
@@ -353,7 +353,6 @@ function VermerktKarte({
           </>
         )}
       </p>
-      <NoticeBanner notice={meldung} />
       {/* Offen, nicht eingeklappt (#355): höchstens zwei kurze Zeilen */}
       {vermerkt.note && (
         <p className="small" style={{ margin: 0 }}>
@@ -365,6 +364,7 @@ function VermerktKarte({
           <NewTabLink href={`/api/protokoll/${vermerkt.id}`}>Übermittlungsprotokoll (PDF)</NewTabLink>
         </p>
       )}
+      <NoticeBanner notice={meldung} />
     </section>
   );
 }
