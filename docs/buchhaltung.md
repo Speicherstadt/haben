@@ -405,6 +405,8 @@ Bei Belegdatum und Leistungsdatum gilt:
 
 Beim **EÜR-Datum** übernehmen Teilzahlungen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs. Gibt eine [verrechnete Rechnungskorrektur](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) einem Umsatz eine Kostenstelle oder nimmt sie ihm eine, wechselt der schon bezahlte Teil am Tag der Verrechnung die Kostenstelle, der Rest zählt mit der Zahlung an der neuen.
 
+Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit der nächsten Zahlung nach der Verrechnung auch das schon Bezahlte auf das, was von der Rechnung bleibt. Bei Soll geschieht das spätestens, wenn die Rechnung erledigt ist; kommt bei Ist keine Zahlung mehr, bleibt es verteilt wie gebucht.
+
 Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort. Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR. Enthält der Zeitraum ein Bilanzjahr, fehlt **EÜR-Datum** in der Auswahl.
 
 Das **Ergebnis** ist die Differenz zwischen Ertrag und Aufwand beziehungsweise zwischen Einnahmen und Ausgaben. Zahlungen der Umsatzsteuer an das Finanzamt, auch für Leistungen nach § 13b UStG, stehen in der EÜR unter **Ohne Kostenstelle**. Eine Kostenstelle an der Gebühr ordnet nur den zugehörigen Aufwand zu.
