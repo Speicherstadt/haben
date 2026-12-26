@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bruttoAnteile, bruttoAnteileGruppe } from "./beleg-anteile.ts";
 import { taxOf } from "./money.ts";
-import { abrechnungPrivatteil, type Abrechnungsposition } from "./abrechnung-privatanteil.ts";
+import { abrechnungPrivatteil, prozentAusNetto, type Abrechnungsposition } from "./abrechnung-privatanteil.ts";
 
 /*
  * Privatanteil einer Abrechnung über einen Zeitraum (#3005, docs/adr/privatanteil-rundung.md): Die Entnahme gilt für die
@@ -144,6 +144,37 @@ describe("Privatanteil einer Abrechnung", () => {
       });
     });
 
+    // Plus neben Minus und einzeln geänderte Positionen runden je für sich: Ihre Summe liegt weiter neben dem Anteil
+    it.each([
+      // 47,07 € und −30,67 € netto; 5 % von 19,52 € sind 0,98 €
+      [
+        "Plus und Minus",
+        [1_640, 312],
+        [
+          [4_472, 850, 235, 45],
+          [-2_913, -553, -154, -29],
+        ],
+        [82, 16],
+      ],
+      // Sechs Entnahmen zu 5 %, jede einzeln gerundet
+      [
+        "einzeln gerundeten Positionen",
+        [10_000, 1_900],
+        [
+          [424, 81, 23, 4],
+          [264, 50, 14, 3],
+          [268, 51, 14, 3],
+          [215, 41, 12, 2],
+          [342, 65, 19, 3],
+          [233, 44, 13, 2],
+        ],
+        [500, 95],
+      ],
+    ] as const)("findet 5 %% bei %s", (_name, [net, tax], zeilen, [base, steuer]) => {
+      const positionen = aufstellung(zeilen.map(([n, t, pn, pt]) => mitEntnahme([n, t], [pn, pt])));
+      expect(abrechnungPrivatteil([{ taxRate: 1900, net, tax }], positionen)).toEqual({ verschieden: false, privatteil: [{ rate: 1900, base, tax: steuer }] });
+    });
+
     it("lässt sich von einer kostenlosen Zeile und einer Centzeile ohne Entnahme nicht aufhalten", () => {
       // 20 % von 0,02 € sind gerundet 0,00 €: Haben speichert dann keine Entnahme
       const positionen = [position({ net: 8_000, tax: 1_520 }), position({ category: "privatentnahme", net: 2_000, tax: 380, parentId: 1 })];
@@ -199,5 +230,47 @@ describe("Privatanteil einer Abrechnung", () => {
       const positionen = aufstellung([mitEntnahme([80_000, 15_200], [20_000, 380]), mitEntnahme([80_000, 15_200], [20_000, 3_800])]);
       expect(abrechnungPrivatteil(differenz, positionen)).toEqual({ verschieden: true });
     });
+  });
+});
+
+describe("prozentAusNetto: der gemeinsame Satz von Entnahmen, deren Steuer nicht stimmt", () => {
+  const entnahmen = (werte: readonly (readonly [number, number])[]) => werte.map(([gesamt, privat]) => ({ taxRate: 1900 as const, gesamt, privat }));
+
+  it("lässt zwei Cent Spielraum und nimmt den ganzen Prozentsatz zuerst", () => {
+    // 30 % von 263,45 € sind 79,04 €, von 302,17 € 90,65 €; das Netto ist der Rest aus Brutto und Steuer
+    expect(
+      prozentAusNetto(
+        entnahmen([
+          [26_345, 7_905],
+          [30_217, 9_064],
+        ]),
+      ),
+    ).toBe(30);
+    expect(
+      prozentAusNetto(
+        entnahmen([
+          [26_345, 7_902],
+          [30_217, 9_066],
+        ]),
+      ),
+    ).toBe(30);
+  });
+
+  it("nimmt keinen ganzen Prozentsatz, den die Summe ausschließt", () => {
+    const netto = [761, 746, 426, 519, 470, 540, 659, 505];
+    // 18,75 % je Position; 19 % ergäben zusammen 8,79 € statt 8,67 €
+    expect(prozentAusNetto(entnahmen(netto.map((n) => [n, Math.round(n * 0.1875)] as const)))).not.toBe(19);
+  });
+
+  it("findet keinen Satz bei verschiedenen Anteilen oder ohne Entnahme", () => {
+    expect(
+      prozentAusNetto(
+        entnahmen([
+          [100_000, 20_000],
+          [100_000, 30_000],
+        ]),
+      ),
+    ).toBeNull();
+    expect(prozentAusNetto([])).toBeNull();
   });
 });

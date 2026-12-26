@@ -143,6 +143,10 @@ describe.skipIf(!testDatabaseUrl)("MCP: einen Beleg lesen (Postgres)", () => {
     const beleg = await werkzeuge.beleg({ id }, link, "2026-09-20");
     expect(beleg.privatanteil).toEqual({ unklar: true });
     expect(beleg.offenePunkte).toEqual([expect.stringContaining("Die Steuer der Privatentnahme passt nicht")]);
+    // Gebucht nennt er, was in den Büchern steht: 17,63 € + 3,35 € wie in v0.19.1
+    await sql`update documents set locked_at = now(), status = 'gebucht' where id = ${id}`;
+    const gebucht = await werkzeuge.beleg({ id }, link, "2026-09-20");
+    expect(gebucht.privatanteil).toEqual({ steuersaetze: [{ satz: 19, netto: 17.63, steuer: 3.35 }] });
   });
 
   it("Altbestand: Privatanteil als Prozent am Beleg, ohne daraus Beträge zu machen", async () => {

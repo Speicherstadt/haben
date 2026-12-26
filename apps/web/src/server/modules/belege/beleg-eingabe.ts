@@ -2,6 +2,7 @@ import {
   betraegeAusPositionen,
   steuerDerBelegpositionen,
   positionenInEuro,
+  entnahmePasstZuProzent,
   prozentAusNetto,
   taxOf,
   type BasisPoints,
@@ -143,35 +144,43 @@ export function positionenDerAbrechnung(eingabe: Kontierungseingabe): NeuePositi
   return entnahmenNeuTeilen(positionen.map((p, i) => ({ ...p, tax: eingabe.positions[i]?.tax ?? taxOf(p.net, p.taxRate) })));
 }
 
+const steuerFalsch = (p: NeuePosition) => p.category === PRIVATENTNAHME && !steuerPasstZumNetto(p);
+
 /**
  * Entnahmen mit einer Steuer, die nicht zu ihrem Netto passt: Bis v0.19.1 teilte die Auslesung mit der Steuer der Differenz
  * (3,80 € statt 38,00 €), und das Formular schickt die Entnahme so zurück. Die Position daneben trägt schon die eigene
  * Steuer; zusammen ergäben sie einen zu kleinen Anteil. Auch das Netto der Entnahme ist dann um Rundungscents verschoben.
- * Tragen alle Entnahmen einen Prozentsatz, wird deshalb neu geteilt wie bei der Auslesung; sonst bekommt nur die falsche
- * Steuer ihren richtigen Wert.
+ * Tragen alle Entnahmen einen Prozentsatz, wird deshalb neu geteilt wie bei der Auslesung, außer wo Netto und Steuer schon
+ * passen. Sonst bekommt nur die falsche Steuer ihren richtigen Wert.
  */
 function entnahmenNeuTeilen(positionen: readonly NeuePosition[]): NeuePosition[] {
-  const falsch = (p: NeuePosition) => p.category === PRIVATENTNAHME && !steuerPasstZumNetto(p);
-  if (!positionen.some(falsch)) return [...positionen];
-  const paare = positionen.flatMap((p, i) => {
-    const kosten = p.category === PRIVATENTNAHME && !p.allocation && p.parentId ? positionen[p.parentId - 1] : undefined;
-    return kosten ? [{ entnahme: i, kosten: p.parentId! - 1, taxRate: p.taxRate, gesamt: kosten.net + p.net, privat: p.net }] : [];
+  if (!positionen.some(steuerFalsch)) return [...positionen];
+  const neu = neuGeteilt(positionen);
+  return positionen.map((p, i) => ({ ...p, ...(neu.get(i) ?? (steuerFalsch(p) ? { tax: taxOf(p.net, p.taxRate) } : {})) }));
+}
+
+/** Netto und Steuer der neu geteilten Kostenpositionen und Entnahmen nach ihrem Platz; leer ohne gemeinsamen Prozentsatz */
+function neuGeteilt(positionen: readonly NeuePosition[]): Map<number, { net: Cents; tax: Cents }> {
+  const paare = positionen.flatMap((entnahme, i) => {
+    const platz = entnahme.category === PRIVATENTNAHME && !entnahme.allocation && entnahme.parentId ? entnahme.parentId - 1 : -1;
+    const kosten = positionen[platz];
+    return kosten ? [{ entnahme, i, kosten, platz, taxRate: entnahme.taxRate, gesamt: kosten.net + entnahme.net, privat: entnahme.net }] : [];
   });
   const prozent = prozentAusNetto(paare);
+  if (prozent === null) return new Map();
+  const falsch = paare.filter((p) => !entnahmePasstZuProzent({ net: p.gesamt, tax: p.kosten.tax + p.entnahme.tax }, p.entnahme, prozent));
   const privat = anteileJeZeile(
-    paare,
-    paare.map((p) => p.gesamt),
-    paare.map((p) => taxOf(p.gesamt, p.taxRate)),
-    paare.map(() => prozent ?? 0),
+    falsch,
+    falsch.map((p) => p.gesamt),
+    falsch.map((p) => taxOf(p.gesamt, p.taxRate)),
+    falsch.map(() => prozent),
   );
-  const neu = new Map<number, { net: Cents; tax: Cents }>();
-  if (prozent !== null)
-    paare.forEach((p, i) => {
-      const net = p.gesamt - privat[i]!.net;
-      neu.set(p.kosten, { net, tax: taxOf(net, p.taxRate) });
-      neu.set(p.entnahme, privat[i]!);
-    });
-  return positionen.map((p, i) => ({ ...p, ...(neu.get(i) ?? (falsch(p) ? { tax: taxOf(p.net, p.taxRate) } : {})) }));
+  return new Map(
+    falsch.flatMap((p, k) => {
+      const net = p.gesamt - privat[k]!.net;
+      return [[p.platz, { net, tax: taxOf(net, p.taxRate) }] as const, [p.i, privat[k]!] as const];
+    }),
+  );
 }
 
 /** Eine mitgeschickte Steuer in Euro ist nur an der Privatentnahme erlaubt. */
