@@ -73,8 +73,9 @@ describe("Korrektur einer Schlussrechnung nach dem gebuchten Stand (#4140)", () 
         lauf.berechnet.push(...korrektur);
         lauf.gebucht.push(...gebucht);
       }
-      const steht = Map.groupBy(lauf.gebucht, ({ kost1 }) => kost1);
-      expect([...steht.values()].map((teile) => teile.reduce((n, { net }) => n + net, 0))).toEqual([0, 0, 0]);
+      const steht = new Map<string | null | undefined, number>();
+      for (const { kost1, net } of lauf.gebucht) steht.set(kost1, (steht.get(kost1) ?? 0) + net);
+      expect([...steht.values()]).toEqual([0, 0, 0]);
     }
   });
 });

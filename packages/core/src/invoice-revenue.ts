@@ -118,10 +118,13 @@ export function invoiceRevenueShares(
 function ziehtDortAb(base: Cents, zeilen: readonly KostenstellenBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
   const erloese = zeilen.map((zeile) => dort.reduce((summe, erloes) => (gruppe(erloes) === gruppe(zeile) ? summe + erloes.net : summe), 0));
   const woanders = dort.reduce((summe, { net }) => summe + net, 0) - erloese.reduce((summe, net) => summe + net, 0);
-  const vorzeichen = Math.sign(base);
+  // Jede Position mit ihrem Vorzeichen: Ein Nachlass als eigene Zeile mindert beide Belege, statt den Abzug zu verschieben
   return distribute(base, [...erloese, woanders])
     .slice(0, -1)
-    .map((anteil, i) => vorzeichen * Math.max(0, Math.min(vorzeichen * anteil, vorzeichen * zeilen[i]!.betrag)));
+    .map((anteil, i) => {
+      const { betrag } = zeilen[i]!;
+      return Math.sign(anteil) === Math.sign(betrag) ? Math.sign(anteil) * Math.min(Math.abs(anteil), Math.abs(betrag)) : 0;
+    });
 }
 
 /**

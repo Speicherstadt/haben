@@ -187,6 +187,19 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
     expect(await erloese(await korrektur(schluss, [{ ...PV, netto: -20_000 }]))).toEqual({ PV: -14_545, LEHRE: -5_455 });
   });
 
+  it.each(["einzelunternehmen", "gmbh"] as const)("%s: Ein Nachlass als eigene Position in beiden Belegen steht nur einmal", async (rechtsform) => {
+    await mitFirma({ kontenrahmen: "SKR03", versteuerung: "soll" }, rechtsform);
+    const nachlass: Position = { netto: -20_000, satz: 1900 };
+    const teil = await abschlag("teilleistung", [{ ...PV, netto: 50_000 }, nachlass]);
+    const schluss = await schlussrechnung([teil], [PV, LEHRE, nachlass]);
+    expect(await erloese()).toEqual({ PV: 100_000, LEHRE: 10_000, ohne: -20_000 });
+    await korrektur(schluss);
+    expect(await erloese()).toEqual({ PV: 100_000, ohne: -20_000 });
+    await u.invoices.cancelInvoice(actor, schluss, "2026-10-12");
+    expect(await erloese()).toEqual({ PV: 50_000, ohne: -20_000 });
+    await ohneAbweichung(u);
+  });
+
   it("eine berichtigte Teilleistung geht dort ab, wo nach der Berichtigung ihr Erlös steht", async () => {
     await mitFirma({ kontenrahmen: "SKR04", versteuerung: "soll" });
     const teil = await abschlag("teilleistung", [{ ...ANGEZAHLT, kost1: "PV" }, LEHRE]);
@@ -223,6 +236,17 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
       const ersatz = await schlussrechnung([anzahlung, teil]);
       expect(await erloese(ersatz)).toEqual({});
       expect(await erloese(await korrektur(ersatz))).toEqual({ LEHRE: -7_273, PV: -2_727 });
+    });
+
+    it("eine Korrektur mit Gesamtrabatt, vor dem Rabatt gebucht: Das Storno folgt der Buchung", async () => {
+      await mitFirma({ kontenrahmen: "SKR03", versteuerung: "soll" });
+      const discount = { kind: "prozent", value: 1_000 } as const;
+      const schluss = await schlussrechnung([await abschlag("anzahlung", [ANGEZAHLT])], undefined, { discount });
+      const k = await beleg([minus(LEHRE), { netto: 9_999, satz: 1900 }], "2026-09-10", schluss, { discount });
+      // 10 % auf −0,01 € sind 0,00 €: Früher trug deshalb keine der beiden Seiten einen Rabatt
+      await frueherGebucht(k, { LEHRE: -10_000, ohne: 9_999 });
+      await u.invoices.cancelInvoice(actor, schluss, "2026-10-12");
+      expect(await erloese()).toEqual({ ohne: 30_000 });
     });
 
     it("eine ungeteilte Korrektur: Die nächste und das Storno folgen der Buchung", async () => {

@@ -84,6 +84,14 @@ describe("Teilleistung in der Schlussrechnung (#4140)", () => {
     expect(verteilt([...leistungen, { ...OHNE, net: 8_000 }], { teil: 30_000 }, { teil: erloese }).rest).toEqual({ PV: 80_000, LEHRE: 5_000, ohne: 3_000 });
   });
 
+  it("nimmt auch einen Nachlass mit, der als eigene Position in beiden Belegen steht", () => {
+    const nachlass = { ...OHNE, net: -20_000 };
+    expect(verteilt([...leistungen, nachlass], { teil: 30_000 }, { teil: [{ ...PV, net: 50_000 }, nachlass] })).toEqual({
+      teil: { PV: 50_000, ohne: -20_000 },
+      rest: { PV: 50_000, LEHRE: 10_000, ohne: 0 },
+    });
+  });
+
   it("mindert ihre Kostenstelle höchstens auf null, der Rest verteilt sich nach den übrigen Leistungen", () => {
     expect(verteilt(leistungen, { teil: 30_000 }, { teil: [{ ...LEHRE, net: 30_000 }] }).rest).toEqual({ PV: 80_000, LEHRE: 0 });
     expect(verteilt(leistungen, { teil: 30_000 }, { teil: [{ ...PV, kost1: "STUDIO", net: 30_000 }] })).toEqual(verteilt(leistungen, { teil: 30_000 }, {}));
