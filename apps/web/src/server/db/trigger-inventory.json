@@ -1317,6 +1317,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.datev_exports",
+      "name": "datev_exports_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER datev_exports_append_only BEFORE DELETE OR UPDATE ON public.datev_exports FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.datev_exports",
+      "name": "datev_exports_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER datev_exports_audit AFTER INSERT ON public.datev_exports FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.datev_exports",
+      "name": "datev_exports_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER datev_exports_no_truncate BEFORE TRUNCATE ON public.datev_exports FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.datev_personenkonten",
       "name": "datev_personenkonten_append_only",
       "enabled": "O",
@@ -4913,8 +4934,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "91bebc4b4a125ef1824dbcd3e3ab87d2161c6bb8024ef79678cb0a2f97ba97b0",
-      "definitionHash": "2c2ba7b31bb16991481d161a8fa9e8395ad4943fa4acc0e239919922870f151c"
+      "sourceHash": "40d7512ab1e4bad25c6db092abfe225aabbdfc396b1d247ac4c9c5d294aa2ca3",
+      "definitionHash": "c30369d307ca94e694f48b24cf550e95acd8bdb181ee5d459aaaffae466e1aa9"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

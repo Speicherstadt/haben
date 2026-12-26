@@ -220,6 +220,40 @@ test("Papierkram: Startjahr und Restkontingent nach einem abgebrochenen Abruf an
   await expect(startjahr).toHaveValue("2025");
 });
 
+test("DATEV-Export: Karte und Seite der Steuerberatung nennen, was nach dem Export dazukam (#4056)", async () => {
+  await go("/einstellungen?bereich=export");
+  const karte = page.getByRole("form", { name: "DATEV-Export" });
+  const exportiert = /Buchungsstapel zuletzt exportiert am [\d.]+, \d\d:\d\d Uhr von Max Mustermann, mit den Buchungen vom 01\.01\.\d{4} bis 31\.12\.\d{4}\./;
+  const download = page.waitForEvent("download");
+  await karte.getByRole("link", { name: "Buchungsstapel herunterladen" }).click();
+  await download;
+  await expect(karte.getByText(exportiert)).toContainText("Seitdem hat sich nichts geändert.");
+
+  await go("/buchungen/neu");
+  const buchung = page.getByRole("form", { name: "Manuelle Buchung" });
+  await buchung.getByLabel("Buchungstext").fill("Nachtrag für die Steuerberatung");
+  await buchung.getByLabel("Konto Zeile 1").fill("1800");
+  await buchung.getByLabel("Soll Zeile 1").fill("119,00");
+  await buchung.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
+  await buchung.getByLabel("Haben Zeile 2").fill("119,00");
+  await buchung.getByRole("button", { name: "Buchen" }).click();
+  await expect(page).toHaveURL(/\/buchungen\?/);
+  // Ein Aufruf ohne den Knopf bekommt die Datei, zählt aber nicht als Export: Die neue Buchung bleibt gemeldet
+  expect((await page.request.get(`/api/datev/${YEAR}`)).status()).toBe(200);
+
+  for (const [pfad, bereich] of [
+    ["/einstellungen?bereich=export", karte],
+    ["/steuerberatung", page.getByRole("region", { name: "Exporte" })],
+  ] as const) {
+    await go(pfad);
+    await expect(bereich.getByText(exportiert)).toContainText("Seitdem 1 neue Buchung.");
+    await bereich.locator("summary", { hasText: "Nachträglich gebucht" }).click();
+    await expect(bereich.locator(".history-row")).toContainText(/Nachtrag für die Steuerberatung.*119,00\s€/s);
+  }
+  await page.getByRole("link", { name: "Nachtrag für die Steuerberatung" }).click();
+  await expect(page).toHaveURL(/\/buchungen\?.*#buchung-[0-9a-f-]{36}$/);
+});
+
 // Auf main prüfte ablauf die Kette erst nach diesen Tests
 test("Kette prüfen: Kette, Siegel und Sperren nach den Tests dieses Abschnitts unverändert", async () => {
   await ketteUnveraendert(page);
