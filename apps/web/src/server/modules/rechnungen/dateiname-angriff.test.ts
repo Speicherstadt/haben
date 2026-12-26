@@ -41,6 +41,7 @@ describe("Angriff auf den Dateinamen (reine Logik)", () => {
       expect(name).toMatch(/^Rechnung-RE-2026-001/);
       expect(name.endsWith(`.${extension}`)).toBe(true);
       expect(name).not.toMatch(/[\\/:*?"<>|\r\n\t]/);
+      expect(name).not.toMatch(/[\p{Cc}\p{Bidi_Control}]/u);
       expect(bytes(name)).toBeLessThanOrEqual(200);
       // Kein halbes Surrogatpaar: encodeURIComponent würfe sonst beim Download
       expect(() => encodeURIComponent(name)).not.toThrow();

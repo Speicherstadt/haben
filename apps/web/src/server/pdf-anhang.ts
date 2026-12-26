@@ -1,3 +1,4 @@
+import { ohneSteuerzeichen } from "@haben/core";
 import { lockFileUse } from "./db/file-in-use.ts";
 import type { Tx } from "./db/index.ts";
 import { MAX_DOCUMENT_SIZE, type FileProblem } from "./grenzen.ts";
@@ -26,9 +27,7 @@ export function attachmentFileProblem(file: AttachmentFile): string | null {
 
 /** Dateiname ohne Pfad und Steuerzeichen, wie er in der E-Mail und im Archiv erscheint */
 export function attachmentFilename(raw: string): string {
-  const name = (raw.split(/[\\/]/).pop() ?? "")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen gehören nicht in einen Dateinamen
-    .replace(/[\u0000-\u001f\u007f]/g, "")
+  const name = ohneSteuerzeichen(raw.split(/[\\/]/).pop() ?? "")
     .trim()
     .slice(0, 200);
   if (!name) return "Anhang.pdf";
