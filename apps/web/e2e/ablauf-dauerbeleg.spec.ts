@@ -104,80 +104,6 @@ test("Lohn: Minijob anlegen und den laufenden Monat abrechnen", async ({ browser
   await expect(abrechnung.getByRole("row", { name: "Auszahlung" })).toContainText("501,28");
 });
 
-test("Anders abgebucht als im Dauerbeleg: Aufgabe, Hinweis am Umsatz und neuer Betrag im Dauerbeleg (#4053)", async () => {
-  // Kontakt, Dauerbeleg und Umsatz über die Server-Module; geprüft wird der Weg von der Übersicht bis zum Speichern.
-  // Die Verbindung schließt der Test zur Umsatzsteuer
-  serverUmgebung();
-  const contacts = await import("../src/server/modules/stammdaten/contacts.ts");
-  const dauer = await import("../src/server/modules/belege/dauerbelege.ts");
-  const lauf = await import("../src/server/modules/belege/dauerbelege-lauf.ts");
-  const bank = await import("../src/server/modules/bank/index.ts");
-  const termin = day(-5);
-  const iban = "DE02120300000000202051";
-  const adresse = { kundennummer: "", strasse: "Teststraße 2", plz: "93047", ort: "Regensburg", land: "DE", email: "", ustId: "", leitwegId: "" };
-  const { id: supplierContactId } = await contacts.createContact("e2e-ablauf", {
-    ...adresse,
-    name: "Klarwerk Software GmbH",
-    iban,
-    defaultFormat: null,
-    isCustomer: false,
-    isSupplier: true,
-  });
-  const vorlage = {
-    ...{ name: "Software", supplierName: "Klarwerk Software GmbH", supplierUstId: "", supplierContactId, reference: "", note: "" },
-    ...{ payment: "bank" as const, taxShown: true, recurrence: "P1Y" as const, nextDate: termin, endDate: null, dueDays: 0 },
-    amounts: [{ taxRate: 1900 as const, net: 41_18, tax: 7_82, category: "software" as const }],
-  };
-  const { id } = await dauer.createDauerbeleg("e2e-ablauf", vorlage, { bytes: new Uint8Array(textPdf(["Vertrag Software"])), filename: "software.pdf" });
-  await lauf.runDueDauerbelege(termin);
-  const csv =
-    `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n` +
-    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
-    `"${dkb(termin)}";"${dkb(termin)}";"Gebucht";"Max Mustermann";"Klarwerk Software GmbH";"Monatsabo";"Ausgang";"${iban}";"-59,00";"";"";""\n`;
-  await bank.importStatement("e2e-ablauf", { bytes: new TextEncoder().encode(csv), filename: "software.csv" }, null);
-  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
-  const beleg = async () => (await sql`select id, status, gross::int as gross from documents where recurring_document_id = ${id}`)[0]!;
-  const { id: belegId } = await beleg();
-
-  const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: /Dauerbeleg Software: 59,00\s€ statt 49,00\s€/ });
-  await go("/");
-  // Nahe Fristen stehen vorn und können die Aufgabe hinter „n weitere“ schieben (TrimmedList)
-  const weitere = page.getByRole("region", { name: "Zu erledigen" }).getByRole("button", { name: /^\d+ weitere$/ });
-  if ((await weitere.count()) > 0) await weitere.click();
-  await aufgabe.click();
-  await page.waitForURL(/\/bank\?/);
-  await warteAufSeite(page);
-  const hinweis = page.getByRole("region", { name: "Anderer Betrag als im Dauerbeleg" });
-  await expect(hinweis).toContainText(/Dauerbeleg Software: 59,00\s€ statt 49,00\s€/);
-  await expect(page.getByRole("button", { name: "Buchen und zuordnen" })).toHaveCount(0);
-  await expect(hinweis.getByRole("link", { name: "Beleg prüfen" })).toHaveAttribute("href", `/belege/${belegId}`);
-  expect(await axeVerstoesse(page)).toEqual([]);
-
-  await hinweis.getByRole("link", { name: /Ab jetzt 59,00\s€/ }).click();
-  await page.waitForURL(`**/dauerbelege/${id}?betrag=5900`);
-  await warteAufSeite(page);
-  await expect(page.getByText("noch nicht gespeichert")).toBeVisible();
-  await expect(betragFeld(page, "Netto", 1)).toHaveValue("49,58");
-  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("9,42");
-  expect(await axeVerstoesse(page)).toEqual([]);
-  // Der eingetragene Betrag zählt als ungespeichert: Pausieren fragt erst nach
-  await kopfAktion(page, "Pausieren");
-  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
-  await mitServerAufrufen(page, () => page.getByRole("button", { name: "Speichern", exact: true }).first().click());
-  await page.waitForURL(`**/dauerbelege/${id}`);
-  await expect(page.getByText("Gespeichert. Die Änderung gilt für künftige Belege.")).toBeVisible();
-  await expect(page.getByText("noch nicht gespeichert")).toBeHidden();
-  await expect(summen(page)).toContainText(/Gesamt je Beleg\s*59,00\s€/);
-
-  // Der angelegte Beleg bleibt ungebucht bei 49,00 €, zugeordnet ist nichts; die Aufgabe ist erledigt
-  expect(await beleg()).toEqual({ id: belegId, status: "neu", gross: 49_00 });
-  expect(await sql`select id from allocations where document_id = ${belegId}`).toHaveLength(0);
-  await sql.end();
-  await go("/");
-  if ((await weitere.count()) > 0) await weitere.click();
-  await expect(aufgabe).toHaveCount(0);
-});
-
 test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich buchen und zuordnen", async () => {
   const termin = day(-4);
   await go("/dauerbelege");
@@ -370,6 +296,80 @@ test("Regelmäßige Abbuchung: vorschlagen, nicht mehr vorschlagen und als Dauer
   await go("/auswertungen/vertraege");
   await expect(page.getByRole("region", { name: "Feste Ausgaben" })).toContainText("Tarifwerk Software GmbH");
   await expect(karte).toBeHidden();
+});
+
+test("Anders abgebucht als im Dauerbeleg: Aufgabe, Hinweis am Umsatz und neuer Betrag im Dauerbeleg (#4053)", async () => {
+  // Kontakt, Dauerbeleg und Umsatz über die Server-Module; geprüft wird der Weg von der Übersicht bis zum Speichern.
+  // Die Verbindung schließt der Test zur Umsatzsteuer
+  serverUmgebung();
+  const contacts = await import("../src/server/modules/stammdaten/contacts.ts");
+  const dauer = await import("../src/server/modules/belege/dauerbelege.ts");
+  const lauf = await import("../src/server/modules/belege/dauerbelege-lauf.ts");
+  const bank = await import("../src/server/modules/bank/index.ts");
+  const termin = day(-5);
+  const iban = "DE02120300000000202051";
+  const adresse = { kundennummer: "", strasse: "Teststraße 2", plz: "93047", ort: "Regensburg", land: "DE", email: "", ustId: "", leitwegId: "" };
+  const { id: supplierContactId } = await contacts.createContact("e2e-ablauf", {
+    ...adresse,
+    name: "Klarwerk Software GmbH",
+    iban,
+    defaultFormat: null,
+    isCustomer: false,
+    isSupplier: true,
+  });
+  const vorlage = {
+    ...{ name: "Software", supplierName: "Klarwerk Software GmbH", supplierUstId: "", supplierContactId, reference: "", note: "" },
+    ...{ payment: "bank" as const, taxShown: true, recurrence: "P1Y" as const, nextDate: termin, endDate: null, dueDays: 0 },
+    amounts: [{ taxRate: 1900 as const, net: 41_18, tax: 7_82, category: "software" as const }],
+  };
+  const { id } = await dauer.createDauerbeleg("e2e-ablauf", vorlage, { bytes: new Uint8Array(textPdf(["Vertrag Software"])), filename: "software.pdf" });
+  await lauf.runDueDauerbelege(termin);
+  const csv =
+    `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n` +
+    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+    `"${dkb(termin)}";"${dkb(termin)}";"Gebucht";"Max Mustermann";"Klarwerk Software GmbH";"Monatsabo";"Ausgang";"${iban}";"-59,00";"";"";""\n`;
+  await bank.importStatement("e2e-ablauf", { bytes: new TextEncoder().encode(csv), filename: "software.csv" }, null);
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const beleg = async () => (await sql`select id, status, gross::int as gross from documents where recurring_document_id = ${id}`)[0]!;
+  const { id: belegId } = await beleg();
+
+  const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: /Dauerbeleg Software: 59,00\s€ statt 49,00\s€/ });
+  await go("/");
+  // Nahe Fristen stehen vorn und können die Aufgabe hinter „n weitere“ schieben (TrimmedList)
+  const weitere = page.getByRole("region", { name: "Zu erledigen" }).getByRole("button", { name: /^\d+ weitere$/ });
+  if ((await weitere.count()) > 0) await weitere.click();
+  await aufgabe.click();
+  await page.waitForURL(/\/bank\?/);
+  await warteAufSeite(page);
+  const hinweis = page.getByRole("region", { name: "Anderer Betrag als im Dauerbeleg" });
+  await expect(hinweis).toContainText(/Dauerbeleg Software: 59,00\s€ statt 49,00\s€/);
+  await expect(page.getByRole("button", { name: "Buchen und zuordnen" })).toHaveCount(0);
+  await expect(hinweis.getByRole("link", { name: "Beleg prüfen" })).toHaveAttribute("href", `/belege/${belegId}`);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await hinweis.getByRole("link", { name: /Ab jetzt 59,00\s€/ }).click();
+  await page.waitForURL(`**/dauerbelege/${id}?betrag=5900`);
+  await warteAufSeite(page);
+  await expect(page.getByText("noch nicht gespeichert")).toBeVisible();
+  await expect(betragFeld(page, "Netto", 1)).toHaveValue("49,58");
+  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("9,42");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  // Der eingetragene Betrag zählt als ungespeichert: Pausieren fragt erst nach
+  await kopfAktion(page, "Pausieren");
+  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+  await mitServerAufrufen(page, () => page.getByRole("button", { name: "Speichern", exact: true }).first().click());
+  await page.waitForURL(`**/dauerbelege/${id}`);
+  await expect(page.getByText("Gespeichert. Die Änderung gilt für künftige Belege.")).toBeVisible();
+  await expect(page.getByText("noch nicht gespeichert")).toBeHidden();
+  await expect(summen(page)).toContainText(/Gesamt je Beleg\s*59,00\s€/);
+
+  // Der angelegte Beleg bleibt ungebucht bei 49,00 €, zugeordnet ist nichts; die Aufgabe ist erledigt
+  expect(await beleg()).toEqual({ id: belegId, status: "neu", gross: 49_00 });
+  expect(await sql`select id from allocations where document_id = ${belegId}`).toHaveLength(0);
+  await sql.end();
+  await go("/");
+  if ((await weitere.count()) > 0) await weitere.click();
+  await expect(aufgabe).toHaveCount(0);
 });
 
 test("Umsatzsteuer an das Finanzamt ohne Beleg, für den Drilldown der BWA (#1635)", async () => {
