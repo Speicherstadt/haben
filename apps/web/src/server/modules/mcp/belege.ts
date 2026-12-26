@@ -1,4 +1,4 @@
-import { gemischterAbzug, gespeicherterAnteil } from "@haben/core";
+import { gemischterAbzug, gespeicherterAnteil, type TaxShare } from "@haben/core";
 import { z } from "zod";
 import {
   abrechnungPrivatteil,
@@ -81,8 +81,7 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
     loadCompany(),
     loadOwnAccountNumbers(),
   ]);
-  const abrechnung = d.abrechnung ? abrechnungPrivatteil(amounts, positionen) : null;
-  const privat = abrechnung ? (abrechnung.verschieden ? 0 : abrechnung.privatteil) : privatteil(d, positionen);
+  const privat = d.abrechnung ? abrechnungPrivatteil(amounts, positionen) : privatteil(d, positionen);
   // Ohne Kurs stehen die Euro-Beträge eines Belegs in fremder Währung noch nicht fest (sie sind dann 0); nur die in seiner Währung
   const inEuro = amounts.length > 0 && (d.currency === "EUR" || d.exchangeRate !== null);
   const fremd = d.currency !== "EUR";
@@ -149,10 +148,17 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   };
 }
 
-/** Altbestand: Prozent am Beleg; mit Positionen: Netto und Steuer der Entnahmen je Satz, schon in den Beträgen des Belegs enthalten */
-function privatanteil(privat: ReturnType<typeof privatteil>, inEuro: boolean) {
+/**
+ * Altbestand: Prozent am Beleg; mit Positionen: Netto und Steuer der Entnahmen je Satz, schon in den Beträgen des Belegs
+ * enthalten. Tragen die Positionen einer Abrechnung verschiedene Anteile, gibt es keine Entnahme; `null` hieße „nichts privat“.
+ */
+function privatanteil(privat: ReturnType<typeof privatteil> | ReturnType<typeof abrechnungPrivatteil>, inEuro: boolean) {
+  if (typeof privat === "object" && "verschieden" in privat) return privat.verschieden ? { verschieden: true } : jeSteuersatz(privat.privatteil, inEuro);
   if (typeof privat === "number") return privat === 0 ? null : { prozent: privat };
-  return privat.length === 0
+  return jeSteuersatz(privat, inEuro);
+}
+
+const jeSteuersatz = (privat: readonly TaxShare[], inEuro: boolean) =>
+  privat.length === 0
     ? null
     : { steuersaetze: privat.map((s) => ({ satz: prozent(s.rate), netto: inEuro ? euro(s.base) : null, steuer: inEuro ? euro(s.tax) : null })) };
-}

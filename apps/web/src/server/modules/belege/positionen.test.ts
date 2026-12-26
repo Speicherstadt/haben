@@ -713,6 +713,27 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       expect(verweisIssues(ergebnis)).toEqual([]);
     });
 
+    it("Kostenpositionen einer Abrechnung tragen die Steuer ihres eigenen Netto, nicht die der Differenz (#3005)", () => {
+      // Beträge des Belegs sind die Differenz: 100,00 € und 19,00 €
+      const ergebnis = positionenModul.positionenAusZeilen(
+        [
+          { description: "Strom", taxRate: 1900 as const, net: 100_000 },
+          { description: "Wasser", taxRate: 700 as const, net: 10_000 },
+          { description: "Gutschrift", taxRate: 1900 as const, net: -5_000 },
+        ],
+        { ...altbeleg(20), abrechnung: true },
+        [{ taxRate: 1900 as const, net: 10_000, tax: 1_900 }],
+      );
+      expect(ergebnis.map((p) => [p.category, p.net, p.tax, p.parentId ?? null])).toEqual([
+        ["edv", 80_000, 15_200, null],
+        ["edv", 8_000, 560, null],
+        ["edv", -4_000, -760, null],
+        ["privatentnahme", 20_000, 3_800, 1],
+        ["privatentnahme", 2_000, 140, 2],
+        ["privatentnahme", -1_000, -190, 3],
+      ]);
+    });
+
     it("Zeilen mit eigener Kategorie tragen deren Privatanteil, die übrigen den des Belegs (#3636)", () => {
       const ergebnis = positionenModul.positionenAusZeilen(
         [

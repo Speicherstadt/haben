@@ -110,6 +110,25 @@ describe.skipIf(!testDatabaseUrl)("MCP: einen Beleg lesen (Postgres)", () => {
     });
   }
 
+  it("Abrechnung mit verschiedenen Privatanteilen: nennt sie verschieden, statt den Privatanteil wegzulassen (#3005)", async () => {
+    await reset("SKR03");
+    const id = await upload();
+    // 40 % und 20 % privat, je 100,00 € netto zu 19 %; Kosten 238,00 €, Zahlungen 119,00 €
+    const position = (net: number, parentId: number | null = null, business = 0) => ({
+      category: parentId ? "privatentnahme" : "miete",
+      taxRate: 1900,
+      net,
+      parentId,
+      ...(parentId ? { allocation: { kind: "area", business, total: 10 } } : {}),
+    });
+    const positions = [position(6_000), position(4_000, 1, 6), position(8_000), position(2_000, 3, 8)];
+    const abrechnung = { aufwand: 23_800, zahlungen: [11_900], saldo: 11_900, kostensumme: 23_800, betrag: 11_900 };
+    await documents.updateDocument(actor, id, felder({ amounts: [], positions, abrechnung } as unknown as Partial<Eingabe>));
+    const beleg = await werkzeuge.beleg({ id }, link, "2026-09-20");
+    expect(beleg.privatanteil).toEqual({ verschieden: true });
+    expect(beleg.offenePunkte).toEqual([expect.stringContaining("die Positionen tragen verschiedene")]);
+  });
+
   it("Altbestand: Privatanteil als Prozent am Beleg, ohne daraus Beträge zu machen", async () => {
     await reset("SKR03");
     const id = await upload();

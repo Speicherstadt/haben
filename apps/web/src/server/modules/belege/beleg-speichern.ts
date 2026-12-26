@@ -36,7 +36,7 @@ export interface BelegSpeichernOptionen {
   /**
    * Die Eingabe trägt die gespeicherten Positionen (REST-API ohne lines): Ihre Steuer bleibt auf den Cent, solange sie die
    * Steuer des Satzes ergibt. Neu verteilt bekäme eine Position aus dem Brutto oder aus der Auslesung mit Privatanteil zum
-   * Teil einen anderen Cent
+   * Teil einen anderen Cent. Eine Abrechnung über einen Zeitraum verteilt keine Steuer (positionenDerAbrechnung).
    */
   positionenBehalten?: boolean;
 }
@@ -73,7 +73,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput,
     ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, Boolean(parsed.reverseCharge))
     : euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
   const verteilt = kosten ?? positionenDerEingabe(parsed, amounts);
-  const positionen = optionen.positionenBehalten ? mitGespeicherterSteuer(verteilt, bisherigePositionen, amounts) : verteilt;
+  const positionen = optionen.positionenBehalten && !abrechnung ? mitGespeicherterSteuer(verteilt, bisherigePositionen, amounts) : verteilt;
   await pruefeBelegKostenstellen(tx, positionen, bisherigePositionen);
   const category = belegKategorie(positionen);
   if (parsed.erstattetBezahltes) {

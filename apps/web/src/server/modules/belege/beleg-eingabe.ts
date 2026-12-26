@@ -118,13 +118,26 @@ export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: Abrec
 }
 
 /**
+ * Gehört die Steuer einer Kostenposition oder Entnahme zu ihrem Netto? Beim Teilen vom Brutto weichen Netto und Steuer der
+ * Entnahme um zusammen bis zu 2 Cent ab (docs/adr/privatanteil-rundung.md).
+ */
+export const steuerPasstZumNetto = ({ net, tax, taxRate }: Betragszeile): boolean => Math.abs(tax - taxOf(net, taxRate)) <= 2;
+
+/**
  * Positionen einer Abrechnung (#3005): Die Beträge des Belegs sind die Differenz aus Aufwand und Zahlungen, nicht die
  * Aufstellung; aus ihnen ist keine Steuer zu verteilen. Jede Position trägt deshalb die Steuer ihres eigenen Netto, eine
  * Entnahme die von ihr angegebene. Ohne sie stünde die Aufstellung ohne Steuer da: Das Speichern wiese eine Fläche ab
  * (Steuer der Entnahme gegen die der Position) und die Buchung könnte den privaten Teil der Vorsteuer nicht abziehen.
+ *
+ * Passt die Steuer einer Entnahme nicht zu ihrem Netto, gilt auch für sie die ihres Netto: Bis v0.19.1 gab die Auslesung den
+ * Positionen die Steuer der Differenz (3,80 € statt 38,00 €). Das Formular schickt sie so zurück, und die Position daneben
+ * trüge schon die richtige; Brutto und Steuer ergäben dann einen zu kleinen Anteil.
  */
 export function positionenDerAbrechnung(eingabe: Kontierungseingabe): NeuePosition[] {
-  return positionenDerEingabe({ ...eingabe, amounts: [] }, []).map((p, i) => ({ ...p, tax: eingabe.positions[i]?.tax ?? taxOf(p.net, p.taxRate) }));
+  return positionenDerEingabe({ ...eingabe, amounts: [] }, []).map((p, i) => {
+    const tax = eingabe.positions[i]?.tax;
+    return { ...p, tax: tax != null && steuerPasstZumNetto({ ...p, tax }) ? tax : taxOf(p.net, p.taxRate) };
+  });
 }
 
 /** Eine mitgeschickte Steuer in Euro ist nur an der Privatentnahme erlaubt. */
