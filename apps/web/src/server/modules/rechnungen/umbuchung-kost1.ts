@@ -169,7 +169,7 @@ export async function umbuchungKost1(
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
   const fertig = await ziel(q, plan, kette, belege, ausfall);
-  const zuordenbar = mitErloesOhneKost1(gewichte.size === 0 ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
+  const zuordenbar = mitErloesOhneKost1(gewichte, belege);
   const gebucht = [await gebuchteUmbuchungen(q, [original.id])];
   return (stand, shares) => {
     const fehlt = kost1Summe(fertig, ...gebucht.map(minus));

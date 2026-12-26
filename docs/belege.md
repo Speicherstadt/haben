@@ -235,7 +235,7 @@ Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fe
 Zu Bestell- und Lieferscheinnummer gilt:
 
 - **Aus dem Kopf der Rechnung:** Nennt sie mehrere Lieferscheine, steht der erste da; Lieferscheine je Position liest Haben nicht.
-- **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide, ebenso an einer [Neuerfassung](#stornieren-und-neu-erfassen); der stornierte Beleg behält sie. Auch an früher hochgeladenen Belegen können sie fehlen; Haben liest deren Datei nicht von selbst noch einmal.
+- **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide. Auch an früher hochgeladenen oder [neu erfassten](#stornieren-und-neu-erfassen) Belegen können sie fehlen; Haben liest deren Datei nicht von selbst noch einmal.
 - **Bereinigt:** Es stehen höchstens die ersten 100 Zeichen da. Zeilenumbrüche und andere Steuerzeichen werden zum Leerzeichen; unsichtbare Formatzeichen, auch die für die Schreibrichtung, fallen weg.
 
 ### Rechnungen ohne E-Rechnung ab 2027
@@ -612,10 +612,11 @@ Erkennt die KI-Auslesung § 13b oder Erwerb nicht, kann sie Steuer aus einem Bet
 > - **Mehrere Steuersätze**, mit einer Minus-Position oder ohne Vorauszahlungen: Aufwand und Vorsteuer können falsch aufgeteilt sein. Meldet **Buchen** nach der Neuerfassung, dass wenige Cent nicht verteilt sind, stell die **Beträge** der Positionen auf **Netto**.
 > - **§ 13b und innergemeinschaftlicher Erwerb**, wenn der Beleg keinen Saldo nennt: Die Verbindlichkeit muss Kosten minus Zahlungen sein. Ist sie kleiner, etwa 97,01 € statt 115,44 €, sind auch Aufwand und Steuer falsch; ein Guthaben ist dann zu klein gebucht.
 > - **Abrechnung ohne ausgewiesene Umsatzsteuer**, etwa von einem ausländischen Lieferanten, aber mit Vorsteuer gebucht: Haben hat die Steuer aus dem Betrag herausgerechnet und weder § 13b noch Erwerb vorgeschlagen. Die Neuerfassung übernimmt das: Wähle dort die Behandlung unter **Umsatzsteuer** und trag die Kosten ohne Abzug ein.
+> - **Privatanteil in Prozent**, wenn die Positionen aus der KI-Auslesung kommen und der Beleg danach gespeichert wurde: Die Entnahme kann zu klein sein, bei 1.190,00 € Kosten, 119,00 € Nachzahlung und 20 % etwa 20,98 € statt 23,80 €. Aufwand und Vorsteuer sind dann zu hoch, bei einem Guthaben zu niedrig.
 
 Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Nennt der Beleg keinen Saldo, entfällt die Probe des Betrags; bei § 13b und Erwerb hält **Buchen** auch dann an, wenn der gespeicherte Betrag nicht die Differenz ist. Der Betrag gehört nie auf die Kostensumme.
 
-Gebucht wird die Differenz auf die Kontierung (Kategorie, eigenes Konto, Kostenstelle) der Positionen. Ein Privatanteil an einer Kostenposition, nach Fläche oder als Entnahme, gilt für die Differenz; der Betrag des Belegs bleibt der Saldo, und die Vorsteuer trägt nur der betriebliche Teil ([Entscheidung](adr/abrechnung-privatanteil.md)). Bei mehreren Kontierungen oder verschiedenen Privatanteilen in einer Abrechnung hält Haben an: Die Differenz bucht auf eine Kontierung und einen Anteil, für jede weitere gehört ein eigener Beleg. Eine Abrechnung in Fremdwährung gibt es nicht.
+Gebucht wird die Differenz auf die Kontierung (Kategorie, eigenes Konto, Kostenstelle) der Positionen. Ein Privatanteil an einer Kostenposition, nach Fläche oder als Entnahme, gilt für die Differenz; der Betrag des Belegs bleibt der Saldo, und die Vorsteuer trägt nur der betriebliche Teil ([Entscheidung](adr/abrechnung-privatanteil.md)). Bei mehreren Kontierungen oder verschiedenen Privatanteilen in einer Abrechnung hält Haben an: Die Differenz bucht auf eine Kontierung und einen Anteil, für jede weitere gehört ein eigener Beleg. Rundungscents zählen nicht als verschiedene Anteile, und bei Positionen von wenigen Euro kann Haben nahe Prozentsätze wie 20 % und 21 % nicht auseinanderhalten. Eine Abrechnung in Fremdwährung gibt es nicht.
 
 ## Buchen
 
@@ -721,7 +722,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 
 1. Den gebuchten Beleg öffnen und **Beleg stornieren** klicken. Im Dialog stehen die Folgen des Stornos, die betroffenen Bankzuordnungen und das Feld **Grund** (optional, z. B. „Brutto als Netto erfasst“).
 2. Im Dialog **Stornieren** klicken. Der Beleg zeigt danach „Storniert mit einer Gegenbuchung zum …“, in der Liste steht er als **Storniert**.
-3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an. Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
+3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an, bei einer E-Rechnung auch mit IBAN, Skonto, Bestell- und Lieferscheinnummer. Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
 
 Was dabei passiert:
 

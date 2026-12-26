@@ -1,4 +1,4 @@
-import { euerKostenanteile, istAusbuchung, istEuerSteueranteil, zahlungsStand, type BasisPoints, type Kontenrahmen } from "@haben/core";
+import { euerKostenanteile, istAusbuchung, istEuerSteueranteil, saldierterKostenstand, zahlungsStand, type BasisPoints, type Kontenrahmen } from "@haben/core";
 import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { KorrekturUndAusbuchung, Verrechnung } from "./euer-journal-ausgleiche.ts";
 import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -7,16 +7,19 @@ import {
   kostenDerAusbuchung,
   kostenNachVorlagen,
   kostenZusammen,
+  nachSteuerVerteilt,
   naechster,
   standBei,
   standWieGebucht,
   steuerJeSchluessel,
+  umhaengungGetrennt,
   verrechneStand,
   vorlagenFuer,
   type Kostenanteile,
   type Rahmen,
   type Stand,
 } from "./euer-journal-stand.ts";
+import { berichtigungen, bringtNichts, gemessenAn, jeGegenrechnung, verrechnetNach, type Ereignis, type Zwischenstand } from "./euer-journal-zwischenstand.ts";
 
 export const offenerSaldo = (b: Buchung) => b.zeilen.filter((z) => offenerPosten(b.kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
 
@@ -77,16 +80,21 @@ function restNachVerrechnungen(
     const alt = jeSatz.get(satz);
     if (alt === undefined || Math.abs(saldo[i]!) > Math.abs(saldo[alt]!)) jeSatz.set(satz, i);
   });
+  const umgehaengt: Kostenanteile = zeilen.map(() => undefined);
   let abgezogen = 0;
   for (const v of verrechnungen) {
     if (v.gesamt === 0 || v.betrag === 0) continue;
     // Der Anteil der Gegenrechnung an ihren eigenen Zeilen, ausgeglichen so weit wie ihr offener Posten reicht
-    const anteil = zahlungsStand(v.kontenrahmen, v.zeilen, v.gesamt, Math.sign(v.gesamt) * v.betrag);
+    const ausgeglichen = Math.sign(v.gesamt) * v.betrag;
+    const anteil = zahlungsStand(v.kontenrahmen, v.zeilen, v.gesamt, ausgeglichen);
     anteil.forEach((a, i) => {
-      if (a === 0) return;
       const quelle = v.zeilen[i]!;
       const ziel = jeZeile.get(zeilenSchluessel(quelle)) ?? jeSatz.get(artUndSatz(v.kontenrahmen, quelle));
       if (ziel === undefined) return;
+      if (a === 0) {
+        umgehaengt[ziel] = kostenZusammen(umgehaengt[ziel], saldierterKostenstand(quelle.kostenanteile, v.gesamt, ausgeglichen));
+        return;
+      }
       const korrektur = euerKostenanteile(quelle.kostenanteile, a);
       if (korrektur) {
         const bisher = kosten[ziel] ?? [{ kost1: null, kost2: null, betrag: saldo[ziel]! }];
@@ -102,20 +110,8 @@ function restNachVerrechnungen(
   return {
     zeilen: zeilen.map((z, i) => ({ ...z, debit: Math.max(saldo[i]!, 0), credit: saldo[i]! < 0 ? -saldo[i]! : 0, kostenanteile: kosten[i] })),
     gesamt: gesamt - abgezogen,
+    umgehaengt,
   };
-}
-
-/**
- * Mehrere Verrechnungen mit derselben Gegenrechnung als eine: einzeln gerundet wiche ihre Summe um einen Cent ab. Höchstens deren
- * ganzer Betrag: Hebst du eine auf und buchst sie mit früherem Datum neu, gibt es bis zum Tag der Aufhebung beide.
- */
-function jeGegenrechnung(verrechnungen: readonly Verrechnung[]): Verrechnung[] {
-  const je = new Map<string, Verrechnung>();
-  for (const v of verrechnungen) {
-    const gegen = v.gegen ?? v.id;
-    je.set(gegen, { ...v, betrag: Math.min(Math.abs(v.gesamt), (je.get(gegen)?.betrag ?? 0) + v.betrag) });
-  }
-  return [...je.values()];
 }
 
 /**
@@ -174,60 +170,86 @@ function sichten(kr: Kontenrahmen, zeilen: RechnungsZeile[], gesamt: number): { 
     rest: (weg, traegt = () => true) => {
       const ohneLeere = besetzt.map((i) => zusammen[i]!);
       const rest = restNachVerrechnungen(kr, ohneLeere, gesamt, weg, traegt);
-      return { ...rest, zeilen: zusammen.map((z, i) => rest.zeilen[besetzt.indexOf(i)] ?? z) };
+      const umgehaengt = rest.umgehaengt && zusammen.map((_, i) => rest.umgehaengt![besetzt.indexOf(i)]);
+      return { ...rest, zeilen: zusammen.map((z, i) => rest.zeilen[besetzt.indexOf(i)] ?? z), umgehaengt };
     },
     stand,
   };
   return { jeZeile, jeSchluessel };
 }
 
-/** Ein Ausgleich oder eine Verrechnung in der Reihenfolge der Buchungen; `id` ist bei einer Verrechnung ihre Zeile in invoice_settlements */
-interface Ereignis {
-  id: string;
-  date: string;
-  hebtAuf: string | null;
-  position: number;
-  zahlung?: Buchung;
-  verrechnung?: Verrechnung;
+function inReihenfolge(ausgleiche: readonly Buchung[], verrechnungen: readonly Verrechnung[]): Ereignis[] {
+  const ausgleich = (b: Buchung) => ({ id: b.id, date: b.date, hebtAuf: b.reversesId, position: b.position ?? Number.MAX_SAFE_INTEGER });
+  const gegenrechnungen = new Map(verrechnungen.map((v) => [v.gegen ?? v.id, v]));
+  return [
+    ...ausgleiche.map((b) => ({ ...ausgleich(b), zahlung: b })),
+    ...verrechnungen.map((v) => ({
+      id: v.id,
+      date: v.date,
+      hebtAuf: v.hebtAuf ?? null,
+      position: v.position,
+      verrechnung: { ...v, zeilen: v.zeilen.flatMap(umhaengungGetrennt) },
+      gegen: v.gegen ?? v.id,
+    })),
+    ...[...gegenrechnungen].flatMap(([gegen, { gesamt, erstattungen = [] }]) =>
+      erstattungen.map((b) => ({ ...ausgleich(b), gegen, erstattet: -Math.sign(gesamt) * offenerSaldo(b) })),
+    ),
+  ].sort((a, b) => a.position - b.position);
 }
 
-const inReihenfolge = (ausgleiche: readonly Buchung[], verrechnungen: readonly Verrechnung[]): Ereignis[] =>
-  [
-    ...ausgleiche.map((b) => ({ id: b.id, date: b.date, hebtAuf: b.reversesId, position: b.position ?? Number.MAX_SAFE_INTEGER, zahlung: b })),
-    ...verrechnungen.map((v) => ({ id: v.id, date: v.date, hebtAuf: v.hebtAuf ?? null, position: v.position, verrechnung: v })),
-  ].sort((a, b) => a.position - b.position);
-
-/** Die Verrechnungen, die nach `ereignis` gelten: Eine Aufhebung gibt das Entgelt ab ihrer Stelle zurück */
-const verrechnetNach = (aktiv: Verrechnung[], { hebtAuf, verrechnung }: Ereignis) =>
-  verrechnung ? (hebtAuf ? aktiv.filter((a) => a.id !== hebtAuf) : [...aktiv, verrechnung]) : aktiv;
-
-/** Was dem Erfassten zum Rest nach den Verrechnungen `aktiv` fehlt, wenn die Rechnung erledigt ist */
-function fehlbetrag(kr: Kontenrahmen, sicht: Sicht, erfasst: Stand, aktiv: readonly Verrechnung[], leer: Stand): Stand {
-  const rest = sicht.rest(jeGegenrechnung(aktiv));
-  return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", leer.kosten.length > 0), erfasst, -1) : leer;
+/** Was dem Erfassten zum Rest nach den Verrechnungen fehlt, wenn die Rechnung erledigt ist */
+function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | undefined {
+  return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", erfasst.kosten.length > 0), erfasst, -1) : undefined;
 }
 
 /**
- * Je Buchung, was sich mit ihr an der Berichtigung ändert (rechnungsAnteile). Nach Datum, nicht in der Reihenfolge der Buchungen:
- * Hebst du 2026 eine Zahlung zu ihrem Tag in 2025 auf, fiele sonst 2025 eine Berichtigung weg, die es erst 2026 gab.
+ * Was galt, nachdem eine Buchung gebucht war: die Verrechnungen, und Zahlungen und Ausbuchungen mit dem Betrag je Zeile, nach dem sie
+ * Umgehängtes mitziehen
  */
-function berichtigungen(
-  ereignisse: readonly Ereignis[],
-  eigene: ReadonlyMap<string, Stand>,
-  leer: Stand,
-  noetigNach: (e: Ereignis, erfasst: Stand, aktiv: Verrechnung[]) => Stand,
-) {
-  const result = new Map<string, Stand>();
-  // let: der Stand nach jedem Ereignis, und die Berichtigung, die seitdem gilt; das nächste zählt nur den Unterschied dazu.
-  let [erfasst, aktiv, gilt] = [leer, [] as Verrechnung[], leer];
-  for (const e of [...ereignisse].sort((a, b) => a.date.localeCompare(b.date))) {
-    aktiv = verrechnetNach(aktiv, e);
-    erfasst = verrechneStand(erfasst, eigene.get(e.id)!, 1);
-    const noetig = noetigNach(e, erfasst, aktiv);
-    result.set(e.id, verrechneStand(noetig, gilt, -1));
-    gilt = noetig;
-  }
-  return result;
+interface Damals {
+  verrechnet: readonly Verrechnung[];
+  gebucht: ReadonlyMap<string, readonly number[]>;
+}
+
+/**
+ * Was die Verrechnungen nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null.
+ *
+ * Eine Zahlung nach der Verrechnung verteilt sich so, dass mit ihr alles bis dahin Gebuchte zum Rest der Rechnung passt; die
+ * Berichtigung einer erledigten Rechnung (`erledigt`, ihr offener Posten) tut dasselbe. Also zieht mit ihr der ganze gebuchte Teil
+ * um, bis auf das, was Ausbuchungen und inzwischen aufgehobene Zahlungen davon tragen. Deren Teil misst sich an dem, was bei ihnen
+ * offen war: Eine spätere Korrektur ändert ihn nicht mehr. Kam nach der Verrechnung keine Zahlung, zählt das Bezahlte gegen den
+ * Rest bei ihr. Nach Datum kann das mehr als offen sein, wenn sie vor die Aufhebung einer Zahlung datiert ist.
+ *
+ * Eine Ausbuchung, die ihrer gebuchten Umsatzsteuer folgt (kostenDerAusbuchung), steht schon bei der neuen Kostenstelle. Sie zieht
+ * nichts mit (`gebucht` ist 0), die Zahlung, die sie nachholt, dafür deren Teil.
+ */
+function umgehaengt(sicht: Sicht, stand: Zwischenstand, leer: Stand, bei: ReadonlyMap<string, Damals>, erledigt?: number): Stand {
+  const gebucht = stand.gelten.filter((e) => e.zahlung);
+  const gezahlt = gebucht.filter((e) => !bringtNichts(e)).map((e) => e.id);
+  const zieht = (id: string) => bei.get(id)!.gebucht.get(id)!;
+  const summe = (ids: readonly string[]) => leer.anteile.map((_, i) => ids.reduce((s, id) => s + zieht(id)[i]!, 0));
+  const teile = stand.verrechnet.flatMap((v) => {
+    const { umgehaengt: kosten } = sicht.rest([v]);
+    const teil = (offen: number, betraege: readonly number[], vorzeichen: 1 | -1 = 1) => ({ kosten, offen, betraege, vorzeichen });
+    const letzte = gemessenAn(stand, v.gegen ?? v.id);
+    const offen = erledigt ?? sicht.rest(bei.get(letzte.id)!.verrechnet).gesamt;
+    const bezahlt = summe(gezahlt).map((betrag) => Math.min(betrag, offen));
+    if (erledigt === undefined && !letzte.zahlung) return [teil(offen, bezahlt)];
+    const nachgeholt = erledigt === undefined ? [...bei.get(letzte.id)!.gebucht.keys()] : gebucht.map((e) => e.id);
+    // Als hätte `v` bei der Buchung schon gegolten wie jetzt
+    const offenBei = (id: string) => sicht.rest([...bei.get(id)!.verrechnet.filter((d) => (d.gegen ?? d.id) !== (v.gegen ?? v.id)), v]).gesamt;
+    return [
+      teil(offen, erledigt === undefined ? summe(nachgeholt) : leer.anteile.map(() => erledigt)),
+      ...nachgeholt.filter((id) => !gezahlt.includes(id)).map((id) => teil(offenBei(id), zieht(id), -1)),
+      ...gezahlt.filter((id) => !nachgeholt.includes(id)).map((id) => teil(offenBei(id), zieht(id))),
+    ];
+  });
+  const kostenDer = (i: number) =>
+    teile.reduce<Kostenanteile[number]>(
+      (summe, t) => kostenZusammen(summe, saldierterKostenstand(t.kosten?.[i], t.offen, t.betraege[i]!), t.vorzeichen),
+      undefined,
+    );
+  return { ...leer, kosten: leer.kosten.map((_, i) => kostenDer(i) ?? []) };
 }
 
 /**
@@ -245,6 +267,10 @@ function berichtigungen(
  * eine Berichtigung: Entgelt gegen Umsatzsteuer, zusammen null. Sie zählt am Tag, an dem die Rechnung erledigt ist, damit ein
  * früheres Jahr bleibt, wie es war, und fällt am Tag der Aufhebung weg, die sie wieder öffnet (berichtigungen). Bei Ist melden
  * die Zahlungen, die EÜR folgt ihnen ohne Berichtigung.
+ *
+ * Hängt eine verrechnete Korrektur Umsatz nur auf eine andere Kostenstelle um, zieht davon so viel um, wie die Rechnung bezahlt
+ * ist, bei Ist und Soll am Tag einer Zahlung oder ihrer eigenen Verrechnung. Bliebe es im Mix der Zahlungen, stünde es nach einer
+ * Aufhebung noch dort und käme mit der Erstattung der Korrektur ein zweites Mal.
  *
  * Eine Erstattung auf ein Storno, dessen Rechnung verrechnet war oder eine Korrektur und eine Ausbuchung hatte (`unbezahlt`,
  * unbezahlterTeil), nimmt die Sätze der Zahlungen zurück, vor #3862 bzw. #4136 die des Stornos. Welches von beidem, sagt ihr
@@ -264,7 +290,10 @@ export function rechnungsAnteile(
   const leer: Stand = { betrag: 0, anteile: zeilen.map(() => 0), kosten: mitKosten ? zeilen.map(() => undefined) : [] };
   /** Was jede Buchung selbst ausgleicht, ohne Berichtigung; genau das nimmt ihre Aufhebung zurück */
   const eigene = new Map<string, Stand>();
+  const bei = new Map<string, Damals>();
   let aktiv: Verrechnung[] = [];
+  // let: Zahlungen und Ausbuchungen, die nach jedem Ereignis gelten
+  let gebucht: Damals["gebucht"] = new Map();
   let erfasst = leer;
 
   const { jeZeile, jeSchluessel } = sichten(kr, zeilen, gesamt);
@@ -283,13 +312,13 @@ export function rechnungsAnteile(
   const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht, bisher: Stand) => {
     const betrag = -offenerSaldo(b);
     const restOhne = (weg: readonly Verrechnung[]) => sicht.rest(weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
-    const standNach = (rest: Rahmen) => standBei(kr, rest, bisher.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
+    const verteiltAuf = (rest: Rahmen) => standBei(kr, rest, bisher.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
     const rest = restOhne(aktiv);
     const gezahlt = unbezahlt ? restOhne([unbezahlt(position)]) : undefined;
-    if (wieGezahlt && gezahlt?.gesamt) return verrechneStand(standNach(gezahlt), bisher, -1);
-    const moeglich = [standNach(rest)];
+    if (wieGezahlt && gezahlt?.gesamt) return verrechneStand(verteiltAuf(gezahlt), bisher, -1);
+    const moeglich = [verteiltAuf(rest)];
     // Passen beide je Steuersatz, gilt die Zahlung: Dann weicht nur die Kostenstelle ab. Ohne gespeicherten Anteil gilt das Storno.
-    if (gezahlt) moeglich[b.anteile ? "unshift" : "push"](standNach(gezahlt));
+    if (gezahlt) moeglich[b.anteile ? "unshift" : "push"](verteiltAuf(gezahlt));
     const vorlagen = vorlagenFuer(rest, sicht.rest([]), bisher);
     const nachBuchung = wieGebucht ? standWieGebucht(kr, vorlagen, bisher, betrag, b.anteile) : undefined;
     if (nachBuchung) moeglich.push(nachBuchung);
@@ -311,15 +340,25 @@ export function rechnungsAnteile(
    * Bei Ist trägt eine Zahlung, deren Schritt danach den Rest ausbucht, je Kostenstelle nur, was nach der Ausbuchung übrig ist, wie
    * sie gebucht ist (zahlungMitAusbuchung im Bankabgleich, #4180). Bei Soll gleicht die Berichtigung es aus.
    */
-  const mitAusbuchungDanach = (eigen: Stand, zahlung: Buchung, sicht: Sicht): Stand => {
-    if (!mitKosten || !korrektur?.zahlungenMelden) return eigen;
-    const danach = ausgleiche.find((a) => ausbuchungFolgt(zahlung, a));
-    if (!danach || wieVor4180(danach)) return eigen;
+  const mitAusbuchungDanach = (eigen: Stand, danach: Buchung, sicht: Sicht): Stand => {
     const bezahlt = verrechneStand(erfasst, eigen, 1);
     const ausbuchung = eigenerAnteil(danach, danach.position!, true, sicht, bezahlt);
     const { betrag, anteile } = verrechneStand(bezahlt, ausbuchung, 1);
     const zusammen = { betrag, anteile, kosten: kostenNachVorlagen(vorlagenFuer(sicht.rest(aktiv), sicht.rest([]), erfasst), betrag, anteile) };
     return { ...eigen, kosten: verrechneStand(verrechneStand(zusammen, erfasst, -1), ausbuchung, -1).kosten };
+  };
+  const ausbuchungDanach = (zahlung: Buchung) =>
+    mitKosten && korrektur?.zahlungenMelden ? ausgleiche.find((a) => ausbuchungFolgt(zahlung, a) && !wieVor4180(a)) : undefined;
+  /** Wonach `b` je Zeile Umgehängtes mitzieht (umgehaengt), wenn mit ihr `erfasst` ausgeglichen ist */
+  const zieht = (b: Buchung, mitBeidem: boolean, danach?: Buchung): number[] => {
+    const nachSteuer = (a: Buchung) => (mitBeidem && !wieVor4180(a) ? nachSteuerVerteilt(kr, a, zeilen) : () => false);
+    if (istAusbuchung(b.kontenrahmen, b.zeilen)) {
+      const steht = nachSteuer(b);
+      return zeilen.map((z) => (steht(z) ? 0 : -offenerSaldo(b)));
+    }
+    const nimmtMit = danach ? nachSteuer(danach) : () => false;
+    const zuvor = (i: number) => [...gebucht.values()].reduce((summe, betraege) => summe + betraege[i]!, 0);
+    return zeilen.map((z, i) => erfasst.betrag + (nimmtMit(z) ? -offenerSaldo(danach!) : 0) - zuvor(i));
   };
 
   const ereignisse = inReihenfolge(ausgleiche, verrechnungen);
@@ -333,21 +372,24 @@ export function rechnungsAnteile(
     const sicht = mitBeidem ? jeSchluessel : jeZeile;
     erfasst = sicht.stand(erfasst);
     const anteil = zahlung ? eigenerAnteil(zahlung, position, mitBeidem, sicht, erfasst) : leer;
-    const eigen = original ? verrechneStand(leer, original, -1) : zahlung && mitBeidem ? mitAusbuchungDanach(anteil, zahlung, sicht) : anteil;
+    const danach = zahlung && mitBeidem ? ausbuchungDanach(zahlung) : undefined;
+    const eigen = original ? verrechneStand(leer, original, -1) : danach ? mitAusbuchungDanach(anteil, danach, sicht) : anteil;
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
     eigene.set(id, eigen);
+    if (zahlung)
+      gebucht = new Map(hebtAuf ? [...gebucht].filter(([g]) => g !== hebtAuf) : [...gebucht, [id, mitKosten ? zieht(zahlung, mitBeidem, danach) : []]]);
+    bei.set(id, { verrechnet: jeGegenrechnung(aktiv, new Map()), gebucht });
   }
   // let: ob die Rechnung bis zu diesem Tag beides hat; davor gibt es keine Berichtigung.
   let gibtBeides = false;
-  const berichtigung = berichtigungen(ereignisse, eigene, leer, ({ position }, stand, verrechnet) => {
-    gibtBeides ||= korrektur !== undefined && position >= korrektur.ab;
-    return gibtBeides && !korrektur!.zahlungenMelden ? fehlbetrag(kr, jeSchluessel, jeSchluessel.stand(stand), verrechnet, leer) : leer;
+  const berichtigung = berichtigungen(ereignisse, eigene, leer, ({ position, erstattet }, stand) => {
+    gibtBeides ||= korrektur !== undefined && erstattet === undefined && position >= korrektur.ab;
+    const rest = gibtBeides && !korrektur!.zahlungenMelden ? jeSchluessel.rest(stand.verrechnet) : undefined;
+    const fehlt = rest && fehlbetrag(kr, rest, jeSchluessel.stand(stand.erfasst));
+    if (!mitKosten) return fehlt ?? leer;
+    return verrechneStand(fehlt ?? leer, umgehaengt(gibtBeides ? jeSchluessel : jeZeile, stand, leer, bei, fehlt && rest?.gesamt), 1);
   });
-  const wirkungen = ereignisse.map(({ id, zahlung }) => {
-    // Von Skonto und Forderungsausfall zählt nur die Berichtigung
-    const ausbuchung = zahlung && istAusbuchung(zahlung.kontenrahmen, zahlung.zeilen);
-    return [id, verrechneStand(ausbuchung ? leer : eigene.get(id)!, berichtigung.get(id)!, 1)] as const;
-  });
+  const wirkungen = ereignisse.map((e) => [e.id, verrechneStand(bringtNichts(e) ? leer : eigene.get(e.id)!, berichtigung.get(e.id)!, 1)] as const);
   if (mitKosten) for (const [id, w] of wirkungen) kosten!.set(id, w.kosten);
   return new Map(wirkungen.map(([id, w]) => [id, w.anteile]));
 }

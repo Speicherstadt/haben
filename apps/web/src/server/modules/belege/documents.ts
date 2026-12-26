@@ -122,7 +122,7 @@ async function applyFields(
     }
     // Neu ausgelesen gilt die ausgelesene Kategorie als Position je Satz, der Privatanteil der Firmendaten gleich
     // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen, nur ihre Kostenstelle bleibt (#3501)
-    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR" };
+    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR", abrechnung: Boolean(fields.abrechnung) };
     const zeilen = mitPositionsvorschlag((fields.positionen ?? []).map(mitSatz), positionen, { ...fields, reverseCharge }, company.privateShares);
     await schreibePositionenMitVorgabe(tx, id, vorgabe, kontierung, amounts, zeilen);
     await tx

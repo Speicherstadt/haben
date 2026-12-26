@@ -1,5 +1,5 @@
 import { istAusbuchung, type Kontenrahmen } from "@haben/core";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, positionen, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -95,6 +95,8 @@ export interface Verrechnung {
   zeilen: Zeile[];
   /** Offener Posten der Gegenrechnung (Soll − Haben, bei einer Korrektur negativ) */
   gesamt: number;
+  /** Was die Gegenrechnung sonst ausgleicht, etwa ihre Erstattung */
+  erstattungen?: Buchung[];
   /** Verrechneter Betrag, positiv */
   betrag: number;
   /** Tag der Verrechnung bzw. ihrer Aufhebung */
@@ -141,7 +143,9 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
     q,
     gebucht.map((b) => b.id),
   );
-  const gegen = await buchungenJe(q, "invoice", [...new Set(offen.map((z) => z.counterInvoiceId))], { mitKostenstellen });
+  const gegenIds = [...new Set(offen.map((z) => z.counterInvoiceId))];
+  const gegen = await buchungenJe(q, "invoice", gegenIds, { mitKostenstellen });
+  const erstattungenVon = await ausgleichsBuchungenJe(q, gegenIds);
   const wann = ({ id, date }: { id: string; date: string }) => {
     const buchung = gebucht.find((b) => b.sourceId === id);
     return { date: buchung?.date ?? date, position: (buchung && position.get(buchung.id)) ?? Number.MAX_SAFE_INTEGER };
@@ -160,6 +164,7 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
       kontenrahmen,
       zeilen: alle.filter((x) => !offenerPosten(kontenrahmen, x)),
       gesamt,
+      erstattungen: erstattungenVon.get(z.counterInvoiceId) ?? [],
       betrag: z.amount,
       ...wann(z),
     };
@@ -167,6 +172,19 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
     for (const a of aufhebungen.filter((x) => x.reversesId === z.id)) liste.push({ ...v, id: a.id, hebtAuf: z.id, ...wann(a) });
     result.set(z.invoiceId, liste);
   }
+  return result;
+}
+
+/** Je Gegenrechnung unter `ids`, meist eine Korrektur, die Rechnungen, mit denen sie verrechnet ist oder war */
+export async function verrechneteRechnungen(q: Db | Tx, ids: string[]): Promise<Map<string, string[]>> {
+  const s = schema.invoiceSettlements;
+  const result = new Map<string, string[]>();
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .selectDistinct({ gegen: s.counterInvoiceId, rechnung: s.invoiceId })
+      .from(s)
+      .where(and(inArray(s.counterInvoiceId, block), gt(s.amount, 0), isNull(s.reversesId))))
+      anhaengen(result, r.gegen, r.rechnung);
   return result;
 }
 
@@ -228,5 +246,19 @@ export async function korrekturUndAusbuchungJe(
       const ab = Math.max(korrigiert, zahlungenMelden ? schritt : ausbuchung);
       result.set(r.id, { ab, zahlungenMelden, belege: belegeVon.get(r.id), erstattungen: erstattungenVon.get(r.id) });
     }
+  return result;
+}
+
+/** Rechnungskorrekturen unter `ids` und die Stornos von Korrekturen */
+export async function rechnungskorrekturen(q: Db | Tx, ids: string[]): Promise<Set<string>> {
+  const i = schema.invoices;
+  const result = new Set<string>();
+  const korrekturen = q.select({ id: i.id }).from(i).where(eq(i.kind, "korrektur"));
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ id: i.id })
+      .from(i)
+      .where(and(inArray(i.id, block), or(eq(i.kind, "korrektur"), inArray(i.correctsId, korrekturen)))))
+      result.add(r.id);
   return result;
 }
