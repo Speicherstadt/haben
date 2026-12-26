@@ -96,7 +96,7 @@ function TeilenDialog({
       >
         <p>
           {dateien.some(({ name }) => name.endsWith(".xml"))
-            ? "Er nimmt keine XML-Dateien an, und bei einer XRechnung ist das XML die Rechnung. Lade PDF und XML herunter und verschicke beide von dort."
+            ? "Er nimmt keine XML-Dateien an, und bei einer XRechnung ist das XML die Rechnung. Lade PDF und XML herunter und verschicke beide von dort. Fragt er dabei nach mehreren Dateien, erlaube es."
             : "Lade die Datei herunter und teile sie von dort."}
         </p>
       </ConfirmDialog>
