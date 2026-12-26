@@ -4446,6 +4446,20 @@
       "when": 1798281479791,
       "tag": "0634_leistungen_artikel_sperre",
       "breakpoints": true
+    },
+    {
+      "idx": 635,
+      "version": "7",
+      "when": 1798287663668,
+      "tag": "0635_ratenzahlung",
+      "breakpoints": true
+    },
+    {
+      "idx": 636,
+      "version": "7",
+      "when": 1798287669258,
+      "tag": "0636_ratenzahlung_trigger",
+      "breakpoints": true
     }
   ]
 }

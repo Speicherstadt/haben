@@ -1,6 +1,6 @@
 /*
- * Vorlagen für E-Mails zu Rechnungen, Angeboten und Mahnungen: Betreff und Text je Art und Sprache, mit Platzhaltern
- * wie {nummer} oder {betrag}. Eine leere Vorlage fällt zurück auf die allgemeine ihrer Gruppe in derselben Sprache
+ * Vorlagen für E-Mails zu Rechnungen, Angeboten, Mahnungen und Ratenzahlungen: Betreff und Text je Art und Sprache, mit
+ * Platzhaltern wie {nummer} oder {betrag}. Eine leere Vorlage fällt zurück auf die allgemeine ihrer Gruppe in derselben Sprache
  * (etwa Abschlagsrechnung → Rechnung) und danach auf den eingebauten Standardtext. Betreff und Text fallen einzeln
  * zurück, eine Vorlage nur mit eigenem Betreff behält also den Standardtext. Vorlagen eines Markenprofils (#245) gehen
  * denen der Firma vor.
@@ -14,6 +14,8 @@ import type { PlaceholderCatalog } from "./placeholders.ts";
 export type MailLanguage = "de" | "en";
 
 export const MAIL_LANGUAGES: Record<MailLanguage, string> = { de: "Deutsch", en: "Englisch" };
+
+type Gruppe = "rechnung" | "angebot" | "nachfassen" | "mahnung" | "ratenzahlung";
 
 /** Arten mit eigener Vorlage. general: die allgemeine Vorlage, auf die die Art zurückfällt */
 export const MAIL_TEMPLATE_KINDS = {
@@ -30,17 +32,15 @@ export const MAIL_TEMPLATE_KINDS = {
   "mahnung-1": { label: "Zahlungserinnerung", group: "mahnung", general: "mahnung", languages: ["de"] },
   "mahnung-2": { label: "1. Mahnung", group: "mahnung", general: "mahnung", languages: ["de"] },
   "mahnung-3": { label: "Letzte Mahnung", group: "mahnung", general: "mahnung", languages: ["de"] },
-} as const satisfies Record<
-  string,
-  { label: string; group: "rechnung" | "angebot" | "nachfassen" | "mahnung"; general: string | null; languages: readonly MailLanguage[] }
->;
+  ratenzahlung: { label: "Ratenzahlung", group: "ratenzahlung", general: null, languages: ["de", "en"] },
+} as const satisfies Record<string, { label: string; group: Gruppe; general: string | null; languages: readonly MailLanguage[] }>;
 
 export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
 type MailTemplateGroup = (typeof MAIL_TEMPLATE_KINDS)[MailTemplateKind]["group"];
 
 /**
- * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues und dunningValues in
- * apps/web, rechnungen/invoice-mail.ts); deren Rückgabetyp nimmt die Namen von hier, so bleiben beide gleich. Ein Angebot
+ * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues, dunningValues und
+ * ratenzahlungValues in apps/web, rechnungen/mail-werte.ts); deren Rückgabetyp nimmt die Namen von hier, so bleiben beide gleich. Ein Angebot
  * kennt kein {art}.
  */
 const BELEG = "Beleg";
@@ -86,6 +86,19 @@ export const MAIL_PLACEHOLDERS = {
     betrag: { label: "Offener Gesamtbetrag", group: BELEG },
     stufe: { label: "Mahnstufe", group: "Mahnung", description: "Zahlungserinnerung, 1. Mahnung oder Letzte Mahnung" },
     frist: { label: "Neue Zahlungsfrist", group: "Mahnung" },
+  },
+  ratenzahlung: {
+    art: RECHNUNG_MAIL_PLACEHOLDERS.art,
+    nummer: RECHNUNG_MAIL_PLACEHOLDERS.nummer,
+    datum: RECHNUNG_MAIL_PLACEHOLDERS.datum,
+    betrag: { label: "Summe der Raten", group: "Ratenzahlung" },
+    anzahl: { label: "Anzahl der Raten", group: "Ratenzahlung" },
+    termin: { label: "Termin der ersten Rate", group: "Ratenzahlung" },
+    kunde: BELEG_PLATZHALTER.kunde,
+    ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
+    firma: { label: "Dein Firmenname", group: PARTEIEN },
+    marke: MARKE,
+    absender: ABSENDER,
   },
 } as const satisfies Record<MailTemplateGroup, PlaceholderCatalog>;
 
@@ -196,6 +209,26 @@ Kind regards
     },
   },
   mahnung: { de: mahnungVorlage("rechnung") },
+  ratenzahlung: {
+    de: {
+      subject: "Ratenzahlung zur {art} {nummer}",
+      body: `Guten Tag,
+
+anbei erhalten Sie unsere Vereinbarung zur {art} {nummer} vom {datum}: Sie zahlen in {anzahl} Raten über zusammen {betrag}. Die erste Rate ist am {termin} fällig, alle weiteren Termine stehen im Schreiben.
+
+Mit freundlichen Grüßen
+{firma}`,
+    },
+    en: {
+      subject: "Instalments for {art} {nummer}",
+      body: `Dear Sir or Madam,
+
+please find attached our agreement on {art} {nummer} dated {datum}: you will pay {betrag} in {anzahl} instalments. The first instalment is due on {termin}, all other dates are in the letter.
+
+Kind regards
+{firma}`,
+    },
+  },
 };
 
 /**
@@ -226,7 +259,7 @@ export const MAX_NAMED_MAIL_TEMPLATES = 50;
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
 
 /**
- * Fehler am Namen einer benannten Vorlage, null wenn er passt. Je Gruppe (Rechnungen, Angebote, Nachfassen, Mahnungen) und
+ * Fehler am Namen einer benannten Vorlage, null wenn er passt. Je Gruppe (Rechnungen, Angebote, Nachfassen, Mahnungen, Ratenzahlungen) und
  * Sprache gibt es jeden Namen einmal, denn beim Versand einer Abschlagsrechnung stehen auch die Vorlagen zu „Rechnung“ zur Wahl; und
  * keine heißt wie die Vorgabe.
  */

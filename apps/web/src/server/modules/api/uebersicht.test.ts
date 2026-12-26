@@ -133,6 +133,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
         gross: 11_900,
         open: 11_900,
         daysOverdue: expect.any(Number),
+        installment: null,
       },
     ]);
     expect(posten.receivables.data[0]!.daysOverdue).toBeGreaterThan(0);

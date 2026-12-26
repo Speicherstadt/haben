@@ -14,7 +14,7 @@ import { Select } from "./Select.tsx";
 import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 
-/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052) */
+/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052), „ratenzahlung“ die Vereinbarung über Raten (#4065) */
 type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
@@ -100,12 +100,12 @@ function useMailFormState(kind: MailKind, id: string) {
 /** Name des Formulars für Screenreader */
 function formName(kind: MailKind, art?: Belegart): string {
   if (kind === "nachfassen") return "Zum Angebot nachfassen";
-  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`;
+  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", ratenzahlung: "Ratenzahlung" }[kind]} per E-Mail senden`;
 }
 
 /**
- * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
+ * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Vereinbarung über Raten per E-Mail. Empfänger, Betreff
+ * und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
  */
 export function SendMailForm({
   kind,
@@ -145,7 +145,8 @@ export function SendMailForm({
     const prepared = await state.prepareAttachmentIds();
     if (prepared.error) return prepared.error;
     const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
+    const ohneAuswahl = kind === "mahnung" || kind === "ratenzahlung";
+    const result = await send({ data: ohneAuswahl ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
     if (!result.ok) return `Nicht gesendet: ${result.error}`;
     onDone(`An ${state.to} gesendet.`);
     return null;

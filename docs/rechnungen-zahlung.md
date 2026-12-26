@@ -1,8 +1,8 @@
 ---
 title: "Zahlung und Mahnung bei Rechnungen"
 description: >-
-  Fälligkeit, Skonto, GiroCode, SEPA-Lastschrift mit Sammeldatei für die Bank und Mahnwesen
-  für Rechnungen in Haben.
+  Fälligkeit, Skonto, GiroCode, SEPA-Lastschrift mit Sammeldatei für die Bank, Ratenzahlung und
+  Mahnwesen für Rechnungen in Haben.
 ---
 
 # Zahlung und Mahnung
@@ -106,6 +106,18 @@ Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechn
 
 Gebucht wird beim Erzeugen nichts. Die Rechnung bleibt offen, bis der Bankabgleich die Gutschrift zuordnet. Unter **Erzeugte Dateien** lädst du jede Datei erneut herunter; Datei und Lastschriften lassen sich nicht ändern oder löschen.
 
+## Ratenzahlung
+
+Kann ein Kunde eine offene Rechnung nicht auf einmal zahlen, vereinbarst du Raten: auf der Seite der Rechnung unter **Zahlungen** mit **Ratenzahlung vereinbaren**. Du gibst die Zahl der Raten oder den Betrag je Rate, den ersten Termin und den Abstand an. Haben rechnet die Raten aus, der Rest steht in der letzten; jeder Termin und jeder Betrag lässt sich ändern. Fällt ein Termin auf ein Wochenende oder einen Feiertag, gilt wie bei der [Fälligkeit](#fälligkeit) der nächste Werktag. Zusammen ergeben sie den offenen Betrag, es sind 2 bis 60 Raten zu mindestens einem Cent. Eine offene Rechnungskorrektur verrechnest du vorher.
+
+- **Unverändert bleiben** die Rechnung, ihre Buchung und die Umsatzsteuer. Bei Sollversteuerung entsteht die Steuer schon mit Ablauf des Voranmeldungszeitraums der Leistung ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)), auch wenn der Kunde später zahlt.
+- **Fällig wird nur die verpasste Rate**, am Tag nach ihrem Termin. Zahlungen füllen die Raten der Reihe nach, egal wie viel auf einmal kommt; Skonto, Ausbuchung und Verrechnung zählen mit. Rechnungsliste, [Mahnwesen](#mahnwesen), [offene Posten](auswertungen.md#offene-posten) und [Liquiditätsvorschau](liquiditaet.md) rechnen mit den Raten.
+- **Schreiben:** Haben legt die Vereinbarung als PDF im Briefbogen ab, in der Sprache der Rechnung. Du findest es unter **Ratenzahlung** und schickst es dort **per E-Mail**. Es nennt Rechnung, offenen Betrag, Termine und Bankverbindung, aber keine Zinsen und nicht, was bei Verzug gilt. Willst du das vereinbaren, brauchst du ein eigenes Schreiben.
+- **Rest fällig stellen** macht alle späteren Raten heute fällig, ab morgen lassen sie sich mahnen. Von selbst passiert das nie. Ob du es verlangen darfst, hängt von eurer Vereinbarung ab.
+- **Aufheben:** Danach gilt wieder die Fälligkeit der Rechnung für alles, was offen ist, und frühere Mahnungen zählen wieder: Dran ist die Stufe nach der höchsten. Für andere Termine oder Beträge hebst du auf und vereinbarst neu; das alte Schreiben bleibt gespeichert.
+
+Nicht möglich ist das bei Rechnungen in Fremdwährung, per [Lastschrift](#lastschrift), mit [abweichendem Zahlungsempfänger](#abweichender-zahlungsempfänger) und mit dem Vermerk [Bereits bezahlt](#bereits-bezahlt). Ersetzt du eine Rechnung, gilt die Vereinbarung nicht für die neue.
+
 ## Mahnwesen
 
 Die folgenden Einstiege zum Mahnen erscheinen, wenn **Mahnwesen** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) eingeschaltet ist. Bereits erstellte Mahnungen kannst du weiterhin als PDF öffnen.
@@ -126,7 +138,7 @@ Bei einer aus sevDesk übernommenen Rechnung zählt die Mahnstufe aus sevDesk mi
 
 Rechnungen, die ein eigener Dienst über die REST-API anlegt, kann er mit eigenem Recht auch selbst mahnen, nie aber, solange eine passende Zahlung im Bankabgleich auf ihre Zuordnung wartet ([Rechnungen mahnen](api-mahnen.md)).
 
-Gemahnt wird immer der volle offene Betrag. Bot die Rechnung [Skonto](#skonto) an, ist dessen Frist bei der Mahnung vorbei (sie endet spätestens mit dem Zahlungsziel); das Schreiben sagt deshalb unter der Zahlungsaufforderung, dass das Skonto entfallen ist.
+Gemahnt wird der volle offene Betrag, bei einer [Ratenzahlung](#ratenzahlung) nur, was an Raten fehlt. Das Schreiben nennt dann jede fehlende Rate mit ihrem Termin. Sind alle gemahnten Raten bezahlt, beginnt die nächste verpasste wieder mit der Zahlungserinnerung. Bot die Rechnung [Skonto](#skonto) an, ist dessen Frist bei der Mahnung vorbei (sie endet spätestens mit dem Zahlungsziel); das Schreiben sagt deshalb unter der Zahlungsaufforderung, dass das Skonto entfallen ist.
 
 Im Formular legst du fest:
 
@@ -135,7 +147,7 @@ Im Formular legst du fest:
 | Stufe | Vorschlag ist die nächste, frühere sind gesperrt; beim Wechsel tauscht Haben Einleitung und Schluss gegen die Vorlage der Stufe |
 | Neue Zahlungsfrist | Vorschlag: heute plus die Frist aus den Einstellungen (10 Tage) |
 | Mahngebühr | Vorschlag je Stufe aus den Einstellungen, höchstens 1.000 € |
-| Verzugszinsen | Geschäftskunde: Basiszinssatz plus 9 Prozentpunkte, Verbraucher: plus 5 (§ 288 BGB). Taggenau ab dem Tag nach der Fälligkeit bis heute, auf 365 Tage, auf den offenen Betrag. Nur mit Basiszinssatz in den Einstellungen. |
+| Verzugszinsen | Geschäftskunde: Basiszinssatz plus 9 Prozentpunkte, Verbraucher: plus 5 (§ 288 BGB). Taggenau ab dem Tag nach der Fälligkeit bis heute, auf 365 Tage, auf den offenen Betrag, bei Raten auf jede fehlende ab dem vereinbarten Termin, auch wenn du den Rest früher fällig gestellt hast (§ 286 BGB). Nur mit Basiszinssatz in den Einstellungen. |
 | Verzugspauschale | 40 € nach § 288 Abs. 5 BGB, nur gegenüber Geschäftskunden. Von Mahngebühr und Pauschale zählt nur der höhere Betrag. |
 | Einleitung und Schluss | Vorlage je Stufe oder der [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) der Stufe, frei änderbar, auch [fett, kursiv und Listen](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen). Die Anrede ist die erste Zeile der Einleitung. Du kannst sie ändern oder löschen |
 

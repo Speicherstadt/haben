@@ -277,7 +277,23 @@ const invoiceSummaryShape = {
   contactId: z.uuid().nullable(),
   customer: z.string().describe("Name des Kunden"),
   issueDate: isoDate,
-  dueDate: isoDate,
+  dueDate: isoDate.describe("Fällig am; bei einer Ratenzahlung (installments) der Termin der nächsten offenen Rate"),
+  installments: z
+    .object({
+      agreedOn: isoDate.describe("Vereinbart am"),
+      invoiceDueDate: isoDate.describe("Fälligkeit auf der Rechnung, bevor Raten vereinbart waren"),
+      count: z.number().int().describe("Anzahl der Raten"),
+      next: z
+        .object({
+          number: z.number().int().describe("Die wievielte Rate"),
+          dueDate: isoDate,
+          open: inCents(z.number().int()).describe(`An dieser Rate noch offen; ${CENTS}`),
+        })
+        .nullable()
+        .describe("Nächste offene Rate; null = alle bezahlt"),
+    })
+    .nullable()
+    .describe("Ratenzahlung zur Rechnung, vereinbart wird sie in Haben; null = keine"),
   net: inCents(z.number().int()).describe(CENTS),
   gross: inCents(z.number().int()).describe(CENTS),
   paid: inCents(z.number().int()).describe(`Bezahlt laut Bankabgleich; ${CENTS}`),

@@ -88,7 +88,7 @@ import {
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
 } from "@haben/core";
-import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
+import type { DauerbelegBetrag, LstbWerte, Rate } from "@haben/core";
 import { geprueftesJsonb, gespeichertesMahnwesen, pauschalenDetails } from "./jsonb.ts";
 import { freitexte, positionsText, suchformSpalte, textebeneVektor } from "./volltext.ts";
 
@@ -1233,7 +1233,7 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
 /** Gesendete E-Mails; Fristen-Erinnerungen merken sich, welche Frist zu welcher Stufe schon erinnert wurde */
 export const mailLog = pgTable("mail_log", {
   id: uuid("id").primaryKey().defaultRandom(),
-  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert"] }).notNull(),
+  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert", "ratenzahlung"] }).notNull(),
   /** Versandweg dieses Versuchs; ältere Zeilen sind SMTP */
   transport: text("transport", { enum: ["smtp", "graph"] })
     .notNull()
@@ -6776,6 +6776,37 @@ export const dunningHolds = pgTable(
     reason: text("reason").notNull(),
   },
   (t) => [check("dunning_holds_reason", sql`length(btrim(${t.reason})) > 0`)],
+);
+
+/**
+ * Ratenzahlung zu einer offenen Rechnung (#4065) mit dem Schreiben dazu, je Rechnung höchstens eine geltende. Wie eine Mahnung
+ * unveränderlich, nur Fälligstellen und Aufheben kommen dazu; eine aufgehobene bleibt stehen. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Rechnung, Buchung und Steuer. Was an welcher Rate fehlt, steht nicht hier, sondern folgt aus dem offenen Betrag
+ * (packages/core/src/ratenzahlung.ts).
+ */
+export const installmentPlans = pgTable(
+  "installment_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id),
+    /** Tag der Vereinbarung; ein Stichtag davor rechnet mit der Fälligkeit der Rechnung */
+    agreedOn: date("agreed_on", { mode: "string" }).notNull(),
+    installments: jsonb("installments").$type<Rate[]>().notNull(),
+    /** Rest fällig gestellt an diesem Tag */
+    calledOn: date("called_on", { mode: "string" }),
+    /** Aufgehoben an diesem Tag; von da an gilt wieder die Fälligkeit der Rechnung */
+    liftedOn: date("lifted_on", { mode: "string" }),
+    /** Das Schreiben im Dokumentenspeicher */
+    pdfSha256: text("pdf_sha256").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("installment_plans_installments", sql`jsonb_array_length(${t.installments}) >= 2`),
+    index("installment_plans_invoice").on(t.invoiceId),
+    uniqueIndex("installment_plans_geltend").on(t.invoiceId).where(sql`${t.liftedOn} is null`),
+  ],
 );
 
 /**

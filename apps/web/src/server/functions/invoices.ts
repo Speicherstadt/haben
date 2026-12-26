@@ -1,6 +1,6 @@
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { assistantName } from "../modules/mcp/index.ts";
-import { previousMonthKey } from "@haben/core";
+import { hoechstensRaten, previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
   confirmationFrame,
@@ -12,6 +12,8 @@ import {
   leistungsmonatHinweisFuer,
   listDeliveryNotes,
   mailsForInvoice,
+  ratenHindernis,
+  ratenzahlungenZu,
 } from "../modules/rechnungen/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { and, eq, isNull } from "drizzle-orm";
@@ -54,7 +56,7 @@ import {
   updateDraft,
 } from "../modules/rechnungen/index.ts";
 import { db, schema } from "../db/index.ts";
-import { dunningHoldsFor, dunningsFor, invoiceEditorQuotes, invoiceWithVersion, quoteOfInvoice } from "../modules/rechnungen/index.ts";
+import { dunningHoldsFor, dunningsFor, invoiceEditorQuotes, invoiceWithVersion, quoteOfInvoice, schonGemahnt } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, draftVersionSchema, gezeigterAbzugSchema, textSucheSchema } from "./schemas.ts";
 
@@ -215,6 +217,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
     const leistungsmonat = await leistungsmonatHinweisFuer(result.invoice);
     // Mahnungen und ob die Rechnung gerade überfällig ist (offen und Fälligkeit vorbei)
     const listed = result.invoice.status === "final" ? (await listInvoices(today(), data))[0] : undefined;
+    const dunnings = await dunningsFor([data]);
     return {
       ...result,
       contact: result.contact && kontaktFuerRolle(result.contact, context.user.role),
@@ -227,7 +230,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       ...(context.user.role === "inhaber" ? await correctionDetails(result.invoice) : { correctionBasis: null, correctionRemainder: null }),
       leistungsmonat,
       attachments: attachments.map(({ id, filename, size }) => ({ id, filename, size })),
-      dunnings: await dunningsFor([data]),
+      dunnings,
+      gemahnt: await schonGemahnt(data, dunnings, today()),
       dunningHold: (await dunningHoldsFor([data], today())).get(data) ?? null,
       // Lieferscheine aus der festgeschriebenen Rechnung (#2995); nur für den Inhaber, die Steuerberatung sieht keine Lieferscheine
       deliveryNotes:
@@ -254,8 +258,12 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
             settledOn: listed.settledOn,
             cancelledBy: listed.cancelledBy,
             correctsNumber: listed.correctsNumber,
+            raten: listed.raten,
           }
         : null,
+      /** Vereinbarungen über Raten (#4065), die neueste zuerst; der Stand der Raten steht in statusFacts.raten */
+      ratenzahlungen: result.invoice.kind === "rechnung" ? await ratenzahlungenZu(data) : [],
+      ratenMoeglich: result.invoice.kind === "rechnung" && hoechstensRaten(listed?.open ?? 0) > 1 && !listed?.raten && ratenHindernis(result.invoice) === null,
       writeOffs: result.invoice.status === "final" ? await listWriteOffs({ invoiceId: data }) : [],
       /** Höchstens ausbuchbar: offen, gemindert um offene Korrekturen (#2136), wie es das Ausbuchen auf dem Server prüft */
       ausbuchbar: (listed?.open ?? 0) > 0 ? (await ausbuchbarerRest(data)).rest : 0,
