@@ -6,6 +6,7 @@ import { db, schema } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
 import { lstaZahlbetraege } from "../lohn/index.ts";
 import { offeneSvBeitraege } from "./sv-offen.ts";
+import { dauerbelegPreise } from "./dauerbeleg-preis.ts";
 import { dauerbelegSuggestions } from "./dauerbeleg-vorschlaege.ts";
 import { ustvaOpenItems } from "../umsatzsteuer/index.ts";
 import { directDebitMatch } from "./lastschrift-abgleich.ts";
@@ -92,6 +93,7 @@ export async function transactionDetail(id: string) {
     candidates,
     splitCandidates: items,
     dauerbelege: ohneBelege ? [] : dauerbelege,
+    dauerbelegPreise: automatic && !ohneBelege ? await dauerbelegPreise(tx) : [],
     direct: direct ? { ...direct, counterpart } : null,
     freieGegenbuchungen: freieGegenbuchung,
   };
