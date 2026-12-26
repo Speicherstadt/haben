@@ -42,6 +42,7 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
   const [errorAt, setErrorAt] = useState<string | null>(null);
   // Der Formulardialog verschwindet aus dem Dokument, ohne den Fokus zurückzugeben: zurück auf seinen Auslöser (WCAG 2.4.3)
   const trigger = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
 
   function open(target: ContactFileRow | "neu", button: HTMLButtonElement) {
     setErrorAt(null);
@@ -53,7 +54,10 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
   function close() {
     setEditing(null);
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body) trigger.current?.focus();
+      if (document.activeElement !== document.body) return;
+      trigger.current?.focus();
+      // Mit einem neuen Datum kann die Zeile hinter „n weitere“ gerutscht sein, ihr alter Knopf ist dann weg
+      if (document.activeElement === document.body) addButton.current?.focus();
     });
   }
 
@@ -102,7 +106,7 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
         </p>
       )}
       <div className="actions">
-        <button type="button" className="btn" disabled={busy} onClick={(event) => open("neu", event.currentTarget)}>
+        <button ref={addButton} type="button" className="btn" disabled={busy} onClick={(event) => open("neu", event.currentTarget)}>
           Unterlage hinzufügen
         </button>
       </div>
