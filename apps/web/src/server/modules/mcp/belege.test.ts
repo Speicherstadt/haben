@@ -129,6 +129,22 @@ describe.skipIf(!testDatabaseUrl)("MCP: einen Beleg lesen (Postgres)", () => {
     expect(beleg.offenePunkte).toEqual([expect.stringContaining("die Positionen tragen verschiedene")]);
   });
 
+  it("Abrechnung mit einer Entnahme aus v0.19.1: nennt den Privatanteil unklar, solange ihre Steuer nicht stimmt (#3005)", async () => {
+    await reset("SKR03");
+    const id = await upload();
+    // 1.000,00 € netto zu 19 %, 20 % privat, Differenz 119,00 €; die Entnahme trug die Steuer der Differenz (3,80 € statt 38,00 €)
+    const positions = [
+      { category: "miete", taxRate: 1900, net: 80_000 },
+      { category: "privatentnahme", taxRate: 1900, net: 20_000, parentId: 1 },
+    ];
+    const abrechnung = { aufwand: 119_000, zahlungen: [107_100], saldo: 11_900, kostensumme: 119_000, betrag: 11_900 };
+    await documents.updateDocument(actor, id, felder({ amounts: [], positions, abrechnung } as unknown as Partial<Eingabe>));
+    await sql`update document_splits set tax = 380 where document_id = ${id} and parent_id is not null`;
+    const beleg = await werkzeuge.beleg({ id }, link, "2026-09-20");
+    expect(beleg.privatanteil).toEqual({ unklar: true });
+    expect(beleg.offenePunkte).toEqual([expect.stringContaining("Die Steuer der Privatentnahme passt nicht")]);
+  });
+
   it("Altbestand: Privatanteil als Prozent am Beleg, ohne daraus Beträge zu machen", async () => {
     await reset("SKR03");
     const id = await upload();

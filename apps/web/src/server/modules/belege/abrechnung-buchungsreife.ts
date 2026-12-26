@@ -68,7 +68,7 @@ const NEU_SPEICHERN = "speichere den Beleg neu";
  * richtig, nicht an ihrer Entnahme: 800,00 € mit 152,00 € neben 200,00 € mit 3,80 €. Der Anteil käme zu klein heraus. Tragen
  * beide noch die Steuer der Differenz, stimmt das Verhältnis, und der Beleg bucht richtig.
  */
-const entnahmeMitSteuerDerDifferenz = (positionen: readonly Belegposition[]): boolean =>
+export const entnahmeMitSteuerDerDifferenz = (positionen: readonly Belegposition[]): boolean =>
   positionen.some((p) => {
     const kosten = istEntnahme(p) && p.parentId ? positionen[p.parentId - 1] : undefined;
     return kosten !== undefined && steuerPasstZumNetto(kosten) && !steuerPasstZumNetto(p);

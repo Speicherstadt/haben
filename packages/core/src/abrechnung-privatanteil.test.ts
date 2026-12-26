@@ -63,9 +63,9 @@ describe("Privatanteil einer Abrechnung", () => {
   const mitEntnahme = (
     [net, tax]: [number, number],
     [privatNet, privatTax]: [number, number],
-    über: Partial<Abrechnungsposition> & { flaeche?: Abrechnungsposition["allocation"] } = {},
+    abweichend: Partial<Abrechnungsposition> & { flaeche?: Abrechnungsposition["allocation"] } = {},
   ) => {
-    const { flaeche, ...rest } = über;
+    const { flaeche, ...rest } = abweichend;
     return {
       betrieb: position({ net, tax, ...rest }),
       entnahme: position({ category: "privatentnahme", net: privatNet, tax: privatTax, allocation: flaeche ?? null, ...rest }),

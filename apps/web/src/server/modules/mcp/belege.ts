@@ -6,6 +6,7 @@ import {
   bookingIssues,
   countDocuments,
   documentCancellation,
+  entnahmeMitSteuerDerDifferenz,
   getDocument,
   inVorlageLautKi,
   listDocuments,
@@ -142,7 +143,7 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
           steuer: inEuro ? euro(p.tax) : null,
           ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
         })),
-    privatanteil: privatanteil(privat, inEuro),
+    privatanteil: !d.lockedAt && d.abrechnung && entnahmeMitSteuerDerDifferenz(positionen) ? { unklar: true } : privatanteil(privat, inEuro),
     offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, { ...company, betriebe, ohneSphaere }),
     link: link(`/belege/${id}`),
   };
@@ -151,6 +152,7 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
 /**
  * Altbestand: Prozent am Beleg; mit Positionen: Netto und Steuer der Entnahmen je Satz, schon in den Beträgen des Belegs
  * enthalten. Tragen die Positionen einer Abrechnung verschiedene Anteile, gibt es keine Entnahme; `null` hieße „nichts privat“.
+ * Ein Entwurf aus v0.19.1 mit falscher Steuer an der Entnahme ist `unklar`: Der Grund steht unter offenePunkte.
  */
 function privatanteil(privat: ReturnType<typeof privatteil> | ReturnType<typeof abrechnungPrivatteil>, inEuro: boolean) {
   if (typeof privat === "object" && "verschieden" in privat) return privat.verschieden ? { verschieden: true } : jeSteuersatz(privat.privatteil, inEuro);

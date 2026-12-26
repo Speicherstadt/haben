@@ -216,7 +216,11 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung mit Privatanteil in Prozent: ausle
       await firma();
       const id = await hochladen(antwort);
       await steuerSetzen(id, steuern);
-      expect(await hinweise(id)).toEqual(["Die Steuer der Privatentnahme passt nicht zu ihrem Netto; speichere den Beleg neu"]);
+      // Am Feld `amounts` erkennt das Formular den Beleg als geändert, sonst speicherte „Buchen“ ihn nicht
+      const { document, amounts, positionen } = await laden(id);
+      expect(documents.bookingIssueList(document, amounts, today(), positionen)).toEqual([
+        { text: "Die Steuer der Privatentnahme passt nicht zu ihrem Netto; speichere den Beleg neu", feld: "amounts" },
+      ]);
       await expect(documents.bookDocument(actor, id)).rejects.toThrow(/speichere den Beleg neu/);
       await speichern(id);
       expect(Object.fromEntries(await buchen(id))).toEqual({ "1576": 1_520, "1600": -11_900, "1800": 2_380, "4920": 8_000 });
