@@ -1,3 +1,5 @@
+import { fetchAnZiel } from "../../ziel.ts";
+
 /**
  * Lässt sich eine eigene Seite im Rahmen von Haben zeigen (#636)? Viele Seiten verbieten das Einbetten, etwa
  * Paperless-ngx; der Rahmen bleibt dann leer oder der Browser meldet „Verbindung abgelehnt“. Haben ruft die Adresse
@@ -18,13 +20,30 @@ export type EmbeddingResult = { status: "allowed" } | { status: "blocked"; heade
 /** Wie lange Haben auf die Seite wartet; der Hinweis soll erscheinen, während man noch im Formular ist */
 const TIMEOUT_MS = 5000;
 
-export async function checkEmbedding(url: string, habenUrl: string, fetchFn: typeof fetch = fetch): Promise<EmbeddingResult> {
+/** Weiterleitungen, etwa von http auf https und zur Anmeldeseite; mehr folgen auch Browser nur bis zu einer Grenze */
+const MAX_WEITERLEITUNGEN = 5;
+
+/** Folgt Weiterleitungen einzeln, damit fetchAnZiel jedes Ziel prüft; der Inhalt interessiert nicht, nur die Header */
+async function letzteAntwort(
+  url: string,
+  fetchFn: typeof fetchAnZiel,
+  signal: AbortSignal,
+  uebrig = MAX_WEITERLEITUNGEN,
+): Promise<{ url: string; headers: Headers }> {
+  const response = await fetchFn(url, { signal, headers: { accept: "text/html" } });
+  await response.body?.cancel();
+  const weiter = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+  if (weiter === null) return { url, headers: response.headers };
+  const naechste = new URL(weiter, url);
+  if (uebrig === 0 || !["http:", "https:"].includes(naechste.protocol)) throw new Error("Weiterleitung ohne Seite am Ende");
+  return letzteAntwort(naechste.href, fetchFn, signal, uebrig - 1);
+}
+
+export async function checkEmbedding(url: string, habenUrl: string, fetchFn: typeof fetchAnZiel = fetchAnZiel): Promise<EmbeddingResult> {
   try {
-    const response = await fetchFn(url, { redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "text/html" } });
-    // Der Inhalt interessiert nicht, nur die Header
-    await response.body?.cancel();
     // Nach Weiterleitungen gilt die Richtlinie der letzten Adresse; ihr Schema zählt für Quellen ohne Schema
-    return frameVerdict(response.headers, habenUrl, response.url || url);
+    const seite = await letzteAntwort(url, fetchFn, AbortSignal.timeout(TIMEOUT_MS));
+    return frameVerdict(seite.headers, habenUrl, seite.url);
   } catch {
     return { status: "unknown", reason: "unreachable" };
   }

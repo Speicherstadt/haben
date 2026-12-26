@@ -372,6 +372,10 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS (Postgres)", () => {
     await expect(vorgang.vorgangFortsetzen(ACTOR, wahl.vorgang, { verfahren: 1 })).rejects.toThrow(/bietet die Bank nicht an/);
   });
 
+  it("schickt die Zugangsdaten nicht an Link-Local", async () => {
+    await expect(fints.fintsVerbinden(ACTOR, { ...zugang(), url: "https://169.254.169.254/fints" }, "2026-10-29")).rejects.toThrow("Gesperrte Adresse");
+  });
+
   it("meldet eine falsche PIN beim Verbinden und legt nichts an", async () => {
     await sql`delete from fints_connections`;
     const antwort = await fints.fintsVerbinden(ACTOR, { ...zugang(), pin: "99999" }, "2026-10-29");

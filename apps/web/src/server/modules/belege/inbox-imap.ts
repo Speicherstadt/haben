@@ -3,6 +3,7 @@ import { type FetchMessageObject, ImapFlow, type MessageStructureObject } from "
 import type { schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
+import { zielPruefen } from "../../ziel.ts";
 import { errorCause } from "../mail/index.ts";
 
 /** Der IMAP-Teil des Postfachs für Belege: Verbindung, Umschlag und Quelltext einer Mail */
@@ -185,6 +186,7 @@ export async function imapConnect(settings: InboxSettings, password: string, fol
   const { host, port, secure, username } = settings;
   // Die Tabelle erzwingt das für `imap` (CHECK inbox_settings_transport); die Prüfung ist für die Typen
   if (host === null || port === null || secure === null) throw new InboxError("Der IMAP-Zugang ist unvollständig.");
+  await zielPruefen(host);
   const client = new ImapFlow(imapOptions({ host, port, secure, username }, password));
   await client.connect();
   try {

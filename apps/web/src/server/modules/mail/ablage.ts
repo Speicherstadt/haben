@@ -2,6 +2,7 @@ import { ImapFlow } from "imapflow";
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
 import { smtpAccess } from "./transport-smtp.ts";
 import { decrypt } from "../../crypto.ts";
+import { zielPruefen } from "../../ziel.ts";
 import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
 import type { MailSettingsRow, OutgoingMail } from "./transport.ts";
@@ -48,8 +49,10 @@ function imapSentFolder(settings: MailSettingsRow): SentFolder {
   return {
     append: async (folder, raw) => {
       const access = settings.managed ? smtpAccess(settings) : null;
+      const host = imapHostFor(access ? { host: access.host, imapHost: "" } : settings);
+      await zielPruefen(host);
       const client = new ImapFlow({
-        host: imapHostFor(access ? { host: access.host, imapHost: "" } : settings),
+        host,
         port: IMAP_PORT,
         secure: true,
         auth: access

@@ -1,7 +1,9 @@
+import { fetchAnZiel, GesperrtesZiel } from "../../ziel.ts";
+
 /*
  * Eine Datei per multipart/form-data an eine Adresse schicken, wie es Dokumentenarchive für neue Dokumente erwarten.
  * Haben folgt keiner Weiterleitung: Die Kopfzeile mit dem Token geht nur an die eingestellte Adresse (Fetch Standard,
- * redirect "manual"). Erfolg ist jede Antwort 2xx; nennt sie als JSON eine id, merkt Haben sie sich für den Link.
+ * redirect "manual") und nur, wenn sie erlaubt ist (server/ziel.ts). Erfolg ist jede Antwort 2xx; nennt sie als JSON eine id, merkt Haben sie sich für den Link.
  */
 
 /** So lange darf das Archiv für eine Datei samt Antwort brauchen */
@@ -100,14 +102,14 @@ export async function sendFile(sendung: Sendung, timeoutMs = SENDEN_TIMEOUT_MS):
   body.append(sendung.fileField, new File([bytes as Uint8Array<ArrayBuffer>], filename, { type: mimeType }));
   let response: Response;
   try {
-    response = await fetch(sendung.url, {
+    response = await fetchAnZiel(sendung.url, {
       method: "POST",
       body,
-      redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: "application/json", ...(sendung.header ? { [sendung.header.name]: sendung.header.value } : {}) },
     });
   } catch (error) {
+    if (error instanceof GesperrtesZiel) return { ok: false, httpStatus: null, error: error.message };
     // Verbindung abgelehnt, Name unbekannt, TLS, Zeitlimit; die Meldung nennt die Adresse, nie die Kopfzeile
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : error instanceof Error ? error.message : String(error);
     const zeit = error instanceof Error && error.name === "TimeoutError";

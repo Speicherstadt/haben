@@ -105,6 +105,16 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     contactId = contact.id;
   });
 
+  it("schickt einen gespeicherten Wert der Kopfzeile nie an eine andere Adresse", async () => {
+    await ablage.saveArchiveTarget(actor, zielMitId());
+    await expect(ablage.saveArchiveTarget(actor, { ...zielMitId(), url: ohneId.url, headerValue: "" })).rejects.toThrow(
+      "Bitte den Wert der Kopfzeile neu eingeben",
+    );
+    expect((await ablage.archiveTargetSummary()).target).toMatchObject({ url: mitId.url });
+    await ablage.saveArchiveTarget(actor, { ...zielMitId(), url: ohneId.url, headerName: "", headerValue: "" });
+    expect((await ablage.archiveTargetSummary()).target).toMatchObject({ url: ohneId.url, headerSet: false });
+  });
+
   it("legt den Wert der Kopfzeile nur verschlüsselt ab, nicht im Änderungsprotokoll und nicht in der Übersicht", async () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     const [row] = await sql`select header_name, ciphertext, fields from archive_target`;
