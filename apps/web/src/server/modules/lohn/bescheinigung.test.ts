@@ -427,7 +427,52 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     expect(storno!.angaben).toEqual(neu!.angaben);
   }, 120_000);
 
-  it("ohne Finanzamt in den Firmendaten kein Vermerk; nicht unterstützte Fälle ohne Werte vermerkbar", async () => {
+  it("nicht unterstützt: Vermerke ohne Werte, mit den Angaben wie sonst", async () => {
+    await firma("SKR03", "ist");
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, austritt: null });
+    // Dezember erst im Februar gezahlt: sonstiger Bezug des Folgejahres, das bescheinigt Haben nicht
+    for (let m = 1; m <= 12; m++) {
+      const zahltag = m === 12 ? "2027-02-10" : `2026-${String(m).padStart(2, "0")}-28`;
+      await lohn.abrechnen(actor, { year: 2026, month: m, zahltag });
+      const drafts = await sql<{ id: string }[]>`select id from payslips where year = 2026 and month = ${m} and locked_at is null`;
+      for (const d of drafts) await lohn.festschreiben(actor, { id: d.id }, zahltag);
+    }
+    const tag = "2027-03-01";
+    const vermerk = (art: "neu" | "korrektur" | "storno") =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: tag, transferTicket: art }, tag);
+    await vermerk("neu");
+    await sql`update company set name = 'Neue Firma GmbH'`;
+    await vermerk("korrektur");
+    await vermerk("storno");
+    await vermerk("neu");
+    const { verlauf } = await stand("Erika Muster", 2026, tag);
+    expect(verlauf.map((s) => [s.art, s.werte, s.angaben.arbeitgeber.name])).toEqual([
+      ["neu", null, "Nordlicht Software GmbH"],
+      ["korrektur", null, "Neue Firma GmbH"],
+      ["storno", null, "Neue Firma GmbH"],
+      ["neu", null, "Neue Firma GmbH"],
+    ]);
+  }, 120_000);
+
+  it("offener Entwurf: weder Korrektur noch neue Bescheinigung, das Storno schon", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const vermerk = (art: "neu" | "korrektur" | "storno") =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: heute, transferTicket: art }, heute);
+    await vermerk("neu");
+    const [maerz] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: maerz!.id, grund: "Gehalt korrigiert" }, heute);
+    await expect(vermerk("korrektur")).rejects.toThrow(/März/);
+    await vermerk("storno");
+    await expect(vermerk("neu")).rejects.toThrow(/März/);
+    expect((await stand("Erika Muster")).verlauf.map((s) => [s.art, s.werte === null])).toEqual([
+      ["neu", false],
+      ["storno", true],
+    ]);
+  }, 120_000);
+
+  it("ohne Finanzamt in den Firmendaten kein Vermerk", async () => {
     await firma("SKR03", "ist", "");
     const id = await lohn.saveEmployee(actor, null, GGF);
     for (const m of [1, 2, 3]) await abrechnen(2026, m);

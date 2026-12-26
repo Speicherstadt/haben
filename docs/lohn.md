@@ -353,7 +353,7 @@ Hast du die Bescheinigung über Haben gesendet, sendest du auch die Korrektur od
 
 Jede Übermittlung, jeder Vermerk und jede Prüfung steht im Verlauf der Karte. Die Einträge lassen sich nicht ändern oder löschen und stehen im Änderungsprotokoll. In den [Fristen](fristen.md) steht die Lohnsteuerbescheinigung je Jahr, bis für jeden Arbeitnehmer eine passende übermittelt oder sie storniert ist.
 
-Den Namen des Finanzamts, an das die Lohnsteuer abgeführt wird, trägst du in den [Firmendaten](einrichtung.md#firmendaten) ein; er steht auf der Bescheinigung.
+Das Finanzamt, an das die Lohnsteuer abgeführt wird, steht auf der Bescheinigung; Haben nimmt es aus den [Firmendaten](einrichtung.md#firmendaten).
 
 ## Quellen
 
