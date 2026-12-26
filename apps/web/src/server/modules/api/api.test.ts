@@ -727,6 +727,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(half.status).toBe(400);
       expect(half.json!.error!.message).toMatch(/zusammen/);
       expect((await call(t, "POST", "/rechnungen", draft({ externalSource: "Etsy Shop", externalId: "1" }))).status).toBe(400);
+      // Die Quelle übernommener Rechnungen, die sich über ihre Nummer wiederfinden, steht keinem Programm offen
+      const reserviert = await call(t, "POST", "/rechnungen", draft({ externalSource: "fremdsystem", externalId: "RE-2026-0001" }));
+      expect(reserviert.status).toBe(400);
+      expect(JSON.stringify(reserviert.json)).toContain("reserviert für übernommene Rechnungen");
     });
 
     /** Entwurf über die API anlegen und in Haben festschreiben */
