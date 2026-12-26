@@ -76,12 +76,11 @@ export async function ausZustimmungenNehmen(tx: Tx, bankAccountIds: Set<string>,
 /**
  * „Umsätze abrufen ab“ eines Kontos nach dem Verbinden: Ein schon abgerufenes Konto behält seinen bisherigen Tag, sonst
  * ginge der Folgeabruf nach dem Erneuern der Zustimmung wieder davor zurück (siehe followUpStart in abruf-beginn.ts). Der
- * neu gewählte Tag gilt für alle anderen Konten, auch für ein abgewähltes und wieder angehaktes; ohne neuen Tag bleibt der
- * frühere (#4119).
+ * neu gewählte Tag gilt für alle anderen Konten, auch für ein abgewähltes und wieder angehaktes.
  */
 export function accountFetchFrom(previous: BankConnectionAccount | undefined, chosen: string | null): { fetchFrom?: string } {
-  const fetchFrom = previous?.syncedTo ? previous.fetchFrom : (chosen ?? previous?.fetchFrom);
-  return fetchFrom ? { fetchFrom } : {};
+  if (previous?.syncedTo) return previous.fetchFrom ? { fetchFrom: previous.fetchFrom } : {};
+  return chosen ? { fetchFrom: chosen } : {};
 }
 
 /** Hinweis nach dem Verbinden auf Konten, die Haben dabei angelegt hat */

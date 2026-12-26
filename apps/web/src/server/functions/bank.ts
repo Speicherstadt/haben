@@ -305,7 +305,7 @@ export const connectBank = createServerFn({ method: "POST" })
     z.object({
       aspspName: z.string().min(1).max(200),
       psuType: z.enum(["personal", "business"]),
-      /** Erster Abruf neuer Konten ab diesem Tag; fehlt = Tag der erneuerten Verbindung oder des Kontos, sonst ab Jahresbeginn */
+      /** Erster Abruf neuer Konten ab diesem Tag; fehlt = Tag der erneuerten Verbindung, sonst ab Jahresbeginn */
       fetchFrom: z.iso.date().nullish(),
       /** „Neu anmelden“: die Verbindung, die erneuert wird */
       renewedConnectionId: z.uuid().optional(),

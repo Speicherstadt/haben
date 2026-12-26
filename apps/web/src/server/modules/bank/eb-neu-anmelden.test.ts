@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { defaultFetchFrom, fetchFromForConnect } from "../../../lib/bank-connect.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
 import { verbindenMitAllen } from "./test-eb-wahl.ts";
@@ -111,25 +112,17 @@ describe.skipIf(!testDatabaseUrl)("„Neu anmelden“ mit gewähltem Abruftag (P
     expect(await abrufTage(freigeben)).toEqual({ [GIRO]: GEWAEHLT, [TAGESGELD]: GEWAEHLT });
   });
 
-  it("behält den Tag des Kontos, wenn die erneuerte Zeile selbst keinen hat", async () => {
+  it.each([
+    ["ein anderer Tag", tag(-10), tag(-10)],
+    ["der Jahresbeginn", defaultFetchFrom(today()), `${today().slice(0, 4)}-01-01`],
+  ])("über „Bank hinzufügen“ geht der Tag im Formular vor: %s", async (_fall, imFormular, erwartet) => {
     await starten({ fetchFrom: GEWAEHLT });
     api.state.gestoert = true;
     await freigeben();
     api.state.gestoert = false;
-    // Zweiter Versuch über „Bank hinzufügen“ mit der Vorgabe, abgelehnt: Seine Zeile steht neben der Verbindung
-    await starten({});
-    await ablehnen();
-    await neuAnmelden("fehler");
-    expect(await abrufTage(freigeben)).toEqual({ [GIRO]: GEWAEHLT });
-  });
-
-  it("ein über „Bank hinzufügen“ gewählter Tag geht vor", async () => {
-    await starten({ fetchFrom: GEWAEHLT });
-    api.state.gestoert = true;
-    await freigeben();
-    api.state.gestoert = false;
-    await starten({ fetchFrom: tag(-10) });
-    expect(await abrufTage(freigeben)).toEqual({ [GIRO]: tag(-10) });
+    // Wie das Formular: Den vorgegebenen Jahresbeginn schickt es nicht mit
+    await starten({ fetchFrom: fetchFromForConnect(imFormular, today()) });
+    expect(await abrufTage(freigeben)).toEqual({ [GIRO]: erwartet });
   });
 
   it("ein schon abgerufenes Konto macht dort weiter, wo der Abruf aufgehört hat", async () => {
