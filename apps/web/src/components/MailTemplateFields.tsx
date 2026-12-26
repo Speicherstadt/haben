@@ -19,6 +19,7 @@ import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
 const PLACEHOLDERS = {
   rechnung: placeholderGroups(MAIL_PLACEHOLDERS.rechnung),
   angebot: placeholderGroups(MAIL_PLACEHOLDERS.angebot),
+  nachfassen: placeholderGroups(MAIL_PLACEHOLDERS.nachfassen),
   mahnung: placeholderGroups(MAIL_PLACEHOLDERS.mahnung),
   uebersicht: placeholderGroups(MAIL_PLACEHOLDERS.uebersicht),
 };

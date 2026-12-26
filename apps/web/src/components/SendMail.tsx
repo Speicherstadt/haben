@@ -1,20 +1,22 @@
 import { type Belegart, belegartWorte } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
 import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail.ts";
+import { getAuthState } from "../server/functions/setup.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
+import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 
+/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052), „uebersicht“ sind die offenen Rechnungen eines Kunden */
+type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
-
-type Kind = "rechnung" | "mahnung" | "angebot" | "uebersicht";
 
 /** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272), Angebot (#415) und der Übersicht offener Rechnungen (#4060) */
 function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
@@ -22,8 +24,7 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 }
 
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
-function useMailFormState(kind: Kind, id: string) {
-  const router = useRouter();
+function useMailFormState(kind: MailKind, id: string) {
   const load = useServerFn(getMailDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -50,8 +51,7 @@ function useMailFormState(kind: Kind, id: string) {
         setTo(d.to);
         setSubject(d.subject);
         setBody(d.body);
-        // Die Rechnungen hat der Kunde schon; zur Übersicht gehen sie nur auf Wunsch mit
-        setAttachmentIds(kind === "uebersicht" ? [] : extraAttachmentsOf(d).map((a) => a.id));
+        setAttachmentIds(extraAttachmentsOf(d).map((a) => a.id));
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)));
     return () => {
@@ -59,8 +59,8 @@ function useMailFormState(kind: Kind, id: string) {
     };
   }, [load, kind, id]);
 
-  async function prepareAttachmentIds(): Promise<{ ids: string[]; uploaded: boolean; error: string | null }> {
-    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, uploaded: false, error: null };
+  async function prepareAttachmentIds(): Promise<{ ids: string[]; error: string | null }> {
+    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, error: null };
     const { uploadedIds, addedRows, failedFiles, errors } = await uploadPendingAttachments(upload, id, pendingFiles);
     const nextIds = addedRows.length > 0 ? [...new Set([...attachmentIds, ...uploadedIds])] : attachmentIds;
     if (addedRows.length > 0) {
@@ -73,11 +73,10 @@ function useMailFormState(kind: Kind, id: string) {
       setAttachmentIds(nextIds);
     }
     setPendingFiles(failedFiles);
-    return { ids: nextIds, uploaded: addedRows.length > 0, error: errors.length > 0 ? errors.join(" ") : null };
+    return { ids: nextIds, error: errors.length > 0 ? errors.join(" ") : null };
   }
 
   return {
-    router,
     draft,
     loadError,
     to,
@@ -98,8 +97,14 @@ function useMailFormState(kind: Kind, id: string) {
   };
 }
 
+/** Name des Formulars für Screenreader */
+function formName(kind: MailKind, art?: Belegart): string {
+  if (kind === "nachfassen") return "Zum Angebot nachfassen";
+  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", uebersicht: "Offene Rechnungen" }[kind]} per E-Mail senden`;
+}
+
 /** Eine Mahnung hat keine Anhänge zur Auswahl; die Übersicht nennt den angezeigten Stand, damit nur geht, was man gesehen hat */
-function versandDaten(kind: Kind, id: string, state: ReturnType<typeof useMailFormState>, attachmentIds: string[]) {
+function versandDaten(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, attachmentIds: string[]) {
   const { to, subject, body, copyToMe, ansprechpartnerCopy, draft } = state;
   const mail = { to, subject, body, copyToMe, ansprechpartnerCopy };
   if (kind === "mahnung") return { kind, id, mail };
@@ -107,50 +112,31 @@ function versandDaten(kind: Kind, id: string, state: ReturnType<typeof useMailFo
   return { kind, id, mail: { ...mail, attachmentIds } };
 }
 
-/** Statt des Formulars: solange der Entwurf lädt, wenn er nicht kam oder ohne E-Mail-Zugang */
-function NochKeinFormular({ geladen, error }: { geladen: boolean; error: string | null }) {
-  if (geladen)
-    return (
-      <p className="small" style={{ margin: 0 }}>
-        Für den Versand fehlt noch der E-Mail-Zugang:{" "}
-        <Link to="/einstellungen" search={{ bereich: "email" }}>
-          Einstellungen › E-Mail
-        </Link>
-        .
-      </p>
-    );
-  return error ? (
-    <div className="banner banner-danger" role="alert">
-      {error}
-    </div>
-  ) : (
-    <p className="small muted" style={{ margin: 0 }}>
-      Lädt …
-    </p>
-  );
-}
-
 /**
- * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger,
- * Betreff und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache
- * (#2501), wählt man darunter.
+ * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
+ * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
  */
 export function SendMailForm({
   kind,
   art,
   id,
-  fokus = false,
+  fokus = true,
   onDone,
+  onCancel,
 }: {
-  kind: Kind;
+  kind: MailKind;
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
   /** Beleg, bei der Übersicht der Kontakt */
   id: string;
-  /** Das Formular löst einen Knopf ab, der den Fokus hatte („Erneut senden“): Er geht dann ins Feld „An“ */
+  /** false, wenn das Formular schon beim Öffnen der Seite dasteht und keinen Knopf ablöst */
   fokus?: boolean;
   onDone: (message: string) => void;
+  /** Schließt das Formular ohne zu senden, etwa wenn es mehrere zur Wahl gibt; ohne Angabe kein Knopf */
+  onCancel?: () => void;
 }) {
+  const router = useRouter();
+  const loadUser = useServerFn(getAuthState);
   const send = useServerFn(sendDocumentMail);
   const state = useMailFormState(kind, id);
   const [busy, setBusy] = useState(false);
@@ -167,43 +153,38 @@ export function SendMailForm({
     body: state.body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
   });
 
+  /** Was schiefging, oder null; dann hat `onDone` das Formular geschlossen */
+  async function submit(): Promise<string | null> {
+    const prepared = await state.prepareAttachmentIds();
+    if (prepared.error) return prepared.error;
+    const result = await send({ data: versandDaten(kind, id, state, prepared.ids) });
+    if (!result.ok) return `Nicht gesendet: ${result.error}`;
+    onDone(`An ${state.to} gesendet.`);
+    return null;
+  }
+
+  /** Lädt die Seite nur neu, wenn der Server antwortet und die Sitzung gilt; sonst träte eine andere Seite an die Stelle des Formulars */
+  async function reload() {
+    const auth = await loadUser().catch(() => null);
+    if (auth?.user) await router.invalidate();
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!check()) return;
     setBusy(true);
     setSubmitError(null);
-    try {
-      const prepared = await state.prepareAttachmentIds();
-      if (prepared.error) {
-        if (prepared.uploaded) void state.router.invalidate();
-        setSubmitError(prepared.error);
-        return;
-      }
-      const result = await send({ data: versandDaten(kind, id, state, prepared.ids) });
-      if (result.ok) {
-        onDone(`An ${state.to} gesendet.`);
-        return;
-      }
-      if (prepared.uploaded) void state.router.invalidate();
-      setSubmitError(`Nicht gesendet: ${result.error}`);
-    } catch (e) {
-      setSubmitError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    const problem = await submit().catch(errorMessage);
+    // Auch ein gescheiterter Versuch steht im Protokoll
+    if (problem) void reload();
+    setSubmitError(problem);
+    setBusy(false);
   }
 
-  if (!state.draft?.configured) return <NochKeinFormular geladen={state.draft !== null} error={error} />;
+  if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onCancel={onCancel} />;
 
   return (
-    <form
-      ref={form}
-      className="stack"
-      style={{ gap: 10 }}
-      onSubmit={onSubmit}
-      noValidate
-      aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", uebersicht: "Offene Rechnungen" }[kind]} per E-Mail senden`}
-    >
+    <form ref={form} className="stack" style={{ gap: 10 }} onSubmit={onSubmit} noValidate aria-label={formName(kind, art)}>
       {state.draft.absender && (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
           Absender: {state.draft.absender}
@@ -233,7 +214,6 @@ export function SendMailForm({
       <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         art={art}
-        titel={kind === "uebersicht" ? "Rechnungen mitsenden" : undefined}
         anhaenge={extraAttachmentsOf(state.draft)}
         gewaehlt={state.attachmentIds}
         onGewaehlt={state.setAttachmentIds}
@@ -250,7 +230,7 @@ export function SendMailForm({
         busy={busy}
       />
       <KopieWahl
-        ansprechpartnerEmail={kind !== "angebot" && "ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
+        ansprechpartnerEmail={"ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
         ansprechpartnerCopy={state.ansprechpartnerCopy}
         onAnsprechpartnerCopy={state.setAnsprechpartnerCopy}
         copyPossible={state.draft.copyPossible}
@@ -262,12 +242,23 @@ export function SendMailForm({
           {error}
         </div>
       )}
-      <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Sendet …" : "Jetzt senden"}
-        </button>
-      </div>
+      <FormActions busy={busy} onCancel={onCancel} />
     </form>
+  );
+}
+
+function FormActions({ busy, onCancel }: { busy: boolean; onCancel?: () => void }) {
+  return (
+    <div className="actions">
+      {onCancel && (
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+          Abbrechen
+        </button>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={busy}>
+        {busy ? "Sendet …" : "Jetzt senden"}
+      </button>
+    </div>
   );
 }
 
@@ -325,10 +316,15 @@ function EmpfaengerFeld({
   fokus: boolean;
   error: string | null | undefined;
 }) {
+  // Das Formular ersetzt den Knopf, der es geöffnet hat; ohne neues Ziel ginge der Fokus verloren (docs/barrierefreiheit.md)
+  const feld = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (fokus) feld.current?.focus();
+  }, [fokus]);
   return (
     <>
       <Field label="An" error={error}>
-        {(control) => <input {...control} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" autoFocus={fokus} required />}
+        {(control) => <input {...control} ref={feld} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
       </Field>
       {quelle && (
         <p className="small muted" style={{ margin: "-4px 0 0" }}>
