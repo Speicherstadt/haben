@@ -103,7 +103,6 @@ import { Route as ApiAngebotsanhangIdRouteImport } from './routes/api/angebotsan
 import { Route as ApiArchivIdRouteImport } from './routes/api/archiv/$id'
 import { Route as ApiAuftragsbestaetigungIdRouteImport } from './routes/api/auftragsbestaetigung/$id'
 import { Route as ApiAuswertungenJahrRouteImport } from './routes/api/auswertungen/$jahr'
-import { Route as ApiAuswertungenKostenstellenRouteImport } from './routes/api/auswertungen/kostenstellen'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBankCallbackRouteImport } from './routes/api/bank/callback'
 import { Route as ApiBankauszugIdRouteImport } from './routes/api/bankauszug/$id'
@@ -163,6 +162,7 @@ import { Route as ApiArchivAuftragsdateiIdRouteImport } from './routes/api/archi
 import { Route as ApiArchivMahnungsdateiIdRouteImport } from './routes/api/archiv/mahnungsdatei.$id'
 import { Route as ApiArchivVoranmeldungsdateiIdRouteImport } from './routes/api/archiv/voranmeldungsdatei.$id'
 import { Route as ApiAuswertungenBwaFormatRouteImport } from './routes/api/auswertungen/bwa.$format'
+import { Route as ApiAuswertungenKostenstellenFormatRouteImport } from './routes/api/auswertungen/kostenstellen.$format'
 import { Route as ApiAuswertungenKundenFormatRouteImport } from './routes/api/auswertungen/kunden.$format'
 import { Route as ApiBelegseiteIdNrRouteImport } from './routes/api/belegseite/$id.$nr'
 import { Route as ApiDokumentArtIdRouteImport } from './routes/api/dokument/$art.$id'
@@ -660,12 +660,6 @@ const ApiAuswertungenJahrRoute = ApiAuswertungenJahrRouteImport.update({
   path: '/api/auswertungen/$jahr',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuswertungenKostenstellenRoute =
-  ApiAuswertungenKostenstellenRouteImport.update({
-    id: '/api/auswertungen/kostenstellen',
-    path: '/api/auswertungen/kostenstellen',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -979,6 +973,12 @@ const ApiAuswertungenBwaFormatRoute =
     path: '/api/auswertungen/bwa/$format',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuswertungenKostenstellenFormatRoute =
+  ApiAuswertungenKostenstellenFormatRouteImport.update({
+    id: '/api/auswertungen/kostenstellen/$format',
+    path: '/api/auswertungen/kostenstellen/$format',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuswertungenKundenFormatRoute =
   ApiAuswertungenKundenFormatRouteImport.update({
     id: '/api/auswertungen/kunden/$format',
@@ -1134,7 +1134,6 @@ export interface FileRoutesByFullPath {
   '/api/archiv/$id': typeof ApiArchivIdRoute
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
-  '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
   '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
@@ -1208,6 +1207,7 @@ export interface FileRoutesByFullPath {
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
+  '/api/auswertungen/kostenstellen/$format': typeof ApiAuswertungenKostenstellenFormatRoute
   '/api/auswertungen/kunden/$format': typeof ApiAuswertungenKundenFormatRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
@@ -1303,7 +1303,6 @@ export interface FileRoutesByTo {
   '/api/archiv/$id': typeof ApiArchivIdRoute
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
-  '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
   '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
@@ -1377,6 +1376,7 @@ export interface FileRoutesByTo {
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
+  '/api/auswertungen/kostenstellen/$format': typeof ApiAuswertungenKostenstellenFormatRoute
   '/api/auswertungen/kunden/$format': typeof ApiAuswertungenKundenFormatRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
@@ -1474,7 +1474,6 @@ export interface FileRoutesById {
   '/api/archiv/$id': typeof ApiArchivIdRoute
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
-  '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
   '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
@@ -1548,6 +1547,7 @@ export interface FileRoutesById {
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
+  '/api/auswertungen/kostenstellen/$format': typeof ApiAuswertungenKostenstellenFormatRoute
   '/api/auswertungen/kunden/$format': typeof ApiAuswertungenKundenFormatRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
@@ -1645,7 +1645,6 @@ export interface FileRouteTypes {
     | '/api/archiv/$id'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
-    | '/api/auswertungen/kostenstellen'
     | '/api/auth/$'
     | '/api/bank/callback'
     | '/api/bankauszug/$id'
@@ -1719,6 +1718,7 @@ export interface FileRouteTypes {
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
     | '/api/auswertungen/bwa/$format'
+    | '/api/auswertungen/kostenstellen/$format'
     | '/api/auswertungen/kunden/$format'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
@@ -1814,7 +1814,6 @@ export interface FileRouteTypes {
     | '/api/archiv/$id'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
-    | '/api/auswertungen/kostenstellen'
     | '/api/auth/$'
     | '/api/bank/callback'
     | '/api/bankauszug/$id'
@@ -1888,6 +1887,7 @@ export interface FileRouteTypes {
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
     | '/api/auswertungen/bwa/$format'
+    | '/api/auswertungen/kostenstellen/$format'
     | '/api/auswertungen/kunden/$format'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
@@ -1984,7 +1984,6 @@ export interface FileRouteTypes {
     | '/api/archiv/$id'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
-    | '/api/auswertungen/kostenstellen'
     | '/api/auth/$'
     | '/api/bank/callback'
     | '/api/bankauszug/$id'
@@ -2058,6 +2057,7 @@ export interface FileRouteTypes {
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
     | '/api/auswertungen/bwa/$format'
+    | '/api/auswertungen/kostenstellen/$format'
     | '/api/auswertungen/kunden/$format'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
@@ -2105,7 +2105,6 @@ export interface RootRouteChildren {
   ApiArchivIdRoute: typeof ApiArchivIdRoute
   ApiAuftragsbestaetigungIdRoute: typeof ApiAuftragsbestaetigungIdRoute
   ApiAuswertungenJahrRoute: typeof ApiAuswertungenJahrRoute
-  ApiAuswertungenKostenstellenRoute: typeof ApiAuswertungenKostenstellenRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiBankCallbackRoute: typeof ApiBankCallbackRoute
   ApiBankauszugIdRoute: typeof ApiBankauszugIdRoute
@@ -2147,6 +2146,7 @@ export interface RootRouteChildren {
   ApiArchivMahnungsdateiIdRoute: typeof ApiArchivMahnungsdateiIdRoute
   ApiArchivVoranmeldungsdateiIdRoute: typeof ApiArchivVoranmeldungsdateiIdRoute
   ApiAuswertungenBwaFormatRoute: typeof ApiAuswertungenBwaFormatRoute
+  ApiAuswertungenKostenstellenFormatRoute: typeof ApiAuswertungenKostenstellenFormatRoute
   ApiAuswertungenKundenFormatRoute: typeof ApiAuswertungenKundenFormatRoute
   ApiBelegseiteIdNrRoute: typeof ApiBelegseiteIdNrRoute
   ApiDokumentArtIdRoute: typeof ApiDokumentArtIdRoute
@@ -2823,13 +2823,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuswertungenJahrRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/auswertungen/kostenstellen': {
-      id: '/api/auswertungen/kostenstellen'
-      path: '/api/auswertungen/kostenstellen'
-      fullPath: '/api/auswertungen/kostenstellen'
-      preLoaderRoute: typeof ApiAuswertungenKostenstellenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -3243,6 +3236,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuswertungenBwaFormatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auswertungen/kostenstellen/$format': {
+      id: '/api/auswertungen/kostenstellen/$format'
+      path: '/api/auswertungen/kostenstellen/$format'
+      fullPath: '/api/auswertungen/kostenstellen/$format'
+      preLoaderRoute: typeof ApiAuswertungenKostenstellenFormatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auswertungen/kunden/$format': {
       id: '/api/auswertungen/kunden/$format'
       path: '/api/auswertungen/kunden/$format'
@@ -3567,7 +3567,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiArchivIdRoute: ApiArchivIdRoute,
   ApiAuftragsbestaetigungIdRoute: ApiAuftragsbestaetigungIdRoute,
   ApiAuswertungenJahrRoute: ApiAuswertungenJahrRoute,
-  ApiAuswertungenKostenstellenRoute: ApiAuswertungenKostenstellenRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiBankCallbackRoute: ApiBankCallbackRoute,
   ApiBankauszugIdRoute: ApiBankauszugIdRoute,
@@ -3609,6 +3608,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiArchivMahnungsdateiIdRoute: ApiArchivMahnungsdateiIdRoute,
   ApiArchivVoranmeldungsdateiIdRoute: ApiArchivVoranmeldungsdateiIdRoute,
   ApiAuswertungenBwaFormatRoute: ApiAuswertungenBwaFormatRoute,
+  ApiAuswertungenKostenstellenFormatRoute:
+    ApiAuswertungenKostenstellenFormatRoute,
   ApiAuswertungenKundenFormatRoute: ApiAuswertungenKundenFormatRoute,
   ApiBelegseiteIdNrRoute: ApiBelegseiteIdNrRoute,
   ApiDokumentArtIdRoute: ApiDokumentArtIdRoute,
