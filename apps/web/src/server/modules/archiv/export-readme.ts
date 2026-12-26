@@ -64,9 +64,9 @@ belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          in positionen.csv steht, und 100, wenn der ganze Beleg
                          privat ist.
 belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
-                         Konto, Beschreibung, Steuersatz, Netto, Steuer, Netto in
-                         Belegwährung und Kostenstellen; die Beleg-ID ist die ID in
-                         belege.csv. Ein Privatanteil hat die Kategorie
+                         Konto, Beschreibung, Steuersatz, Netto, Steuer, Währung,
+                         Netto in Währung und Kostenstellen; die Beleg-ID ist die ID
+                         in belege.csv. Ein Privatanteil hat die Kategorie
                          „privatentnahme“ und nennt die Position, zu der er gehört.
                          Belege von vor den Positionen haben eine Zeile je Steuersatz
                          mit dem ganzen Betrag, ihr Privatanteil steht als
@@ -75,7 +75,10 @@ belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
                          Positionen die Aufstellung der Kosten, gebucht ist nur die
                          Differenz zu den Vorauszahlungen aus belege.csv. Ein
                          Privatanteil gilt dort im selben Verhältnis für die
-                         Differenz.
+                         Differenz. Fehlt die Aufstellung am Beleg, steht als
+                         Position nur die Differenz. „Netto in Währung“ ist leer,
+                         wenn ein älterer Beleg es nur für mehrere Positionen
+                         zusammen nennt.
 belege/verrechnungen.csv Nur wenn vorhanden: Verrechnungen zweier Eingangsbelege ohne
                          Zahlung (etwa eine Gutschrift gegen eine Rechnung), je
                          Verrechnung beide Seiten mit Datum, Betrag und Grund;

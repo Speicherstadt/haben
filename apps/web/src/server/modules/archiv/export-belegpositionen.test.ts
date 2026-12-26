@@ -112,6 +112,17 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
       amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
       positions: [{ category: "telefon", taxRate: 1900, net: 10_000 }],
     });
+    await altbestand("Altbestand zwei Sätze", {
+      currency: "USD",
+      amounts: [
+        { taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 },
+        { taxRate: 700, net: 0, tax: 0, originalNet: 4_000, originalTax: 280 },
+      ],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 10_000 },
+        { category: "telefon", taxRate: 700, net: 4_000 },
+      ],
+    });
 
     const chunks: Uint8Array[] = [];
     for await (const chunk of exporter.exportYear(2026, new Date("2026-10-02T10:00:00Z"))) chunks.push(chunk);
@@ -183,6 +194,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
   it("Altbestand ohne gespeicherte Positionen steht mit einer Zeile je Steuersatz darin", () => {
     expect(von("Altbestand KG").map((p) => [p.Position, p.Kategorie, p.Netto, p.Steuer])).toEqual([["1", "telefon", "100,00", "19,00"]]);
     expect(von("Altbestand Overseas").map((p) => [p.Netto, p.Währung, p["Netto in Währung"]])).toEqual([["50,00", "USD", "100,00"]]);
+    expect(von("Altbestand zwei Sätze").map((p) => [p["Steuersatz %"], p["Netto in Währung"]])).toEqual([
+      ["19,00", "100,00"],
+      ["7,00", "40,00"],
+    ]);
   });
 
   it("kennzeichnet Positionen einer Abrechnung über einen Zeitraum, gebucht ist die Differenz am Beleg", () => {
@@ -193,7 +208,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
   it("sonst ergeben die Positionen je Beleg Netto und Steuer der belege.csv", () => {
     const cent = (betrag: string) => Math.round(Number(betrag.replace(",", ".")) * 100);
     const summe = (id: string, spalte: string) => positionen.filter((p) => p["Beleg-ID"] === id).reduce((s, p) => s + cent(p[spalte]!), 0);
-    expect(belege).toHaveLength(8);
+    expect(belege).toHaveLength(9);
     for (const b of belege.filter((r) => r.Lieferant !== "Hausverwaltung Süd"))
       expect([summe(b.ID!, "Netto"), summe(b.ID!, "Steuer")], b.Lieferant).toEqual([cent(b.Netto!), cent(b.Vorsteuer!)]);
   });
