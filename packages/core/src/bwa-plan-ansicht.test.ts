@@ -93,3 +93,15 @@ describe("planBestandteile und planAusgenommen (#1611)", () => {
     expect(einzelnUebernommen({ ...MIETE, herkunft: "hand", basis: [1, 1, 1] })).toBe(false);
   });
 });
+
+describe("Übernommenes und Reihenfolge (#1611)", () => {
+  it("lässt sich auch bei übernommenem neutralem Aufwand wieder ausnehmen", () => {
+    expect(einzelnUebernommen(zeile({ kostenart: "neutralAufwand", betraege: [5_000, 0, 0] }))).toBe(true);
+  });
+
+  it("ordnet nach dem Betrag ohne Vorzeichen: eine große Erstattung steht vor einem kleinen Posten", () => {
+    const erstattung = zeile({ kostenart: "raum", herkunftId: "erstattung", betraege: [-90_000, 0, 0], ausgenommen: "Erstattung" });
+    const klein = zeile({ kostenart: "raum", herkunftId: "klein", betraege: [100, 0, 0], ausgenommen: "Einmalig" });
+    expect(planAusgenommen("form43", [klein, erstattung]).map((a) => a.jahr)).toEqual([-90_000, 100]);
+  });
+});

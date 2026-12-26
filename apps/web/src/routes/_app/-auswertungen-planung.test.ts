@@ -1,0 +1,227 @@
+import { VON_HAND_AUSGENOMMEN, type PlanZeile } from "@haben/core";
+import { createElement, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import type { NoticeBanner } from "../../components/NoticeBanner.tsx";
+import type { PlanAusgenommen } from "../../components/PlanAusgenommen.tsx";
+import type { PlanTabelle } from "../../components/PlanTabelle.tsx";
+import type { PlanVorgaben } from "../../components/PlanVorgaben.tsx";
+import type { createBwaPlan, updateBwaPlan } from "../../server/functions/bwa-plan.ts";
+import type { Plan, PlanSeite } from "../../server/modules/auswertungen/index.ts";
+
+type Suche = Record<string, unknown>;
+interface Bauteile {
+  tabelle: ComponentProps<typeof PlanTabelle>;
+  ausgenommen: ComponentProps<typeof PlanAusgenommen>;
+  vorgaben: ComponentProps<typeof PlanVorgaben>;
+  meldung: ComponentProps<typeof NoticeBanner>;
+  frage: ComponentProps<typeof ConfirmDialog>;
+}
+
+/* Was die Planungsseite speichert (#1611). Ohne DOM: useState behält seinen Stand über mehrere Aufrufe von `zeige`, navigate die Adresse. */
+const t = vi.hoisted(() => ({
+  slots: [] as unknown[],
+  index: 0,
+  props: {} as Record<string, unknown>,
+  seite: {} as unknown,
+  search: {} as Record<string, unknown>,
+  gruendung: null as string | null,
+  rolle: "inhaber",
+  laedt: false,
+  anlegen: vi.fn(),
+  aendern: vi.fn(),
+  laden: vi.fn(),
+  loeschen: vi.fn(),
+}));
+const slot = vi.hoisted(() => (start: unknown) => {
+  const i = t.index++;
+  if (!(i in t.slots)) t.slots[i] = start;
+  return i;
+});
+vi.mock("react", async (original) => ({
+  ...(await original<typeof import("react")>()),
+  useRef: (start: unknown) => t.slots[slot({ current: start })],
+  useState: (start: unknown) => {
+    const i = slot(start);
+    return [t.slots[i], (wert: unknown) => (t.slots[i] = typeof wert === "function" ? (wert as (vorher: unknown) => unknown)(t.slots[i]) : wert)];
+  },
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }) => children,
+  useNavigate:
+    () =>
+    ({ search }: { search: Suche | ((vorher: Suche) => Suche) }) => {
+      t.search = typeof search === "function" ? search(t.search) : search;
+    },
+  useRouter: () => ({ state: { isLoading: t.laedt }, invalidate: async () => undefined }),
+  createFileRoute: () => (options: object) => ({
+    ...options,
+    fullPath: "/auswertungen/planung",
+    useLoaderData: () => t.seite,
+    useSearch: () => t.search,
+    useRouteContext: () => ({ user: { role: t.rolle }, wirtschaftsjahr: { beginnMonat: 1, gruendung: t.gruendung } }),
+  }),
+}));
+vi.mock("../../server/functions/bwa-plan.ts", () => ({
+  createBwaPlan: t.anlegen,
+  updateBwaPlan: t.aendern,
+  deleteBwaPlan: t.loeschen,
+  getBwaPlanSeite: t.laden,
+}));
+const merke = vi.hoisted(() => (name: string) => (props: unknown) => {
+  t.props[name] = props;
+  return null;
+});
+vi.mock("../../components/PlanTabelle.tsx", () => ({ PlanTabelle: merke("tabelle") }));
+vi.mock("../../components/PlanAusgenommen.tsx", () => ({ PlanAusgenommen: merke("ausgenommen") }));
+vi.mock("../../components/PlanVorgaben.tsx", async (original) => ({ ...(await original<object>()), PlanVorgaben: merke("vorgaben") }));
+vi.mock("../../components/NoticeBanner.tsx", () => ({ NoticeBanner: merke("meldung") }));
+vi.mock("../../components/ConfirmDialog.tsx", () => ({ ConfirmDialog: merke("frage") }));
+vi.mock("../../components/Zeitraumwahl.tsx", () => ({ Zeitraumwahl: merke("jahr"), JahrAuswahl: merke("auswahl") }));
+const { Route } = (await import("./auswertungen_.planung.tsx")) as unknown as {
+  Route: { component: ComponentType; loader: (kontext: { deps: Suche }) => Promise<unknown> };
+};
+
+const MONATE = 12;
+const zeile = (teil: Partial<PlanZeile>): PlanZeile => ({
+  ...{ kostenart: "sonstigeKosten", herkunft: "vorjahr", herkunftId: null, bezeichnung: "", basis: Array<number>(MONATE).fill(1_000), ausgenommen: null },
+  betraege: Array<number>(MONATE).fill(1_000),
+  ...teil,
+});
+const REST = zeile({});
+const NOTAR = zeile({ herkunftId: "a1", bezeichnung: "Notar", ausgenommen: "Erstattung" });
+const MESSE = zeile({ kostenart: "werbeReise", herkunftId: "b2", bezeichnung: "Messe", ausgenommen: "Nur in einem Monat" });
+const BASIS = { von: "2026-01-01", bis: "2026-12-31" };
+
+type Element = ReactElement<{ children?: ReactNode; onClick?: () => void }>;
+/** Alle Elemente der Seite; eigene Komponenten werden dafür aufgerufen */
+function elemente(knoten: ReactNode): Element[] {
+  if (Array.isArray(knoten)) return knoten.flatMap(elemente);
+  if (!knoten || typeof knoten !== "object" || !("props" in knoten)) return [];
+  const el = knoten as Element;
+  return [el, ...elemente(typeof el.type === "function" ? (el.type as (props: unknown) => ReactNode)(el.props) : el.props.children)];
+}
+function zeige() {
+  t.index = 0;
+  t.props = {};
+  return elemente(createElement(Route.component));
+}
+/** Was die Seite dem Bauteil beim letzten `zeige` gegeben hat */
+const bauteil = <K extends keyof Bauteile>(name: K) => t.props[name] as Bauteile[K];
+const meldung = () => {
+  zeige();
+  return bauteil("meldung").notice?.text;
+};
+const knopf = (name: string) => zeige().find((e) => e.type === "button" && e.props.children === name);
+const klick = async (name: string) => {
+  knopf(name)!.props.onClick!();
+  await new Promise((r) => setTimeout(r, 0));
+};
+const uebernehmen = (z: PlanZeile) => {
+  zeige();
+  bauteil("ausgenommen").onUebernehmen!(z);
+  zeige();
+};
+const ausnehmen = (z: PlanZeile) => {
+  zeige();
+  bauteil("tabelle").onAusnehmen!(z);
+  zeige();
+};
+
+const vorschlagSeite = (): PlanSeite => ({
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", plan: null },
+  vorschlag: { basis: { ...BASIS, art: "vorjahr" }, zeilen: [REST, NOTAR, MESSE], andereGewinnermittlung: false },
+});
+const planSeite = (plan: Partial<Plan> = {}): PlanSeite => ({
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", vorschlag: null },
+  plan: {
+    ...{ id: "plan-1", version: 3, jahr: 2027, zeitraum: { von: "2027-01-01", bis: "2027-12-31" }, werte: [] },
+    ...{ basis: BASIS, verteilung: "gleichmaessig", regler: 250, reglerJeKostenart: { raum: 700 }, zeilen: [REST, NOTAR, MESSE] },
+    ...{ monate: ["2027-01-01"], zeitraumGeaendert: false },
+    ...plan,
+  },
+});
+
+beforeEach(() => {
+  t.slots = [];
+  Object.assign(t, { search: {}, gruendung: null, rolle: "inhaber", laedt: false });
+  for (const f of [t.anlegen, t.aendern, t.loeschen]) f.mockClear();
+});
+
+describe("Planungsseite: Vorschlag (#1611)", () => {
+  beforeEach(() => {
+    t.seite = vorschlagSeite();
+    t.search = { regler: 500, verteilung: "gleichmaessig" };
+  });
+
+  it("speichert Übernommenes als zählend, wieder Ausgenommenes mit seinem Grund, dazu die Vorgaben", async () => {
+    uebernehmen(NOTAR);
+    uebernehmen(MESSE);
+    expect(bauteil("tabelle").zeilen).toEqual([REST, { ...NOTAR, ausgenommen: null }, { ...MESSE, ausgenommen: null }]);
+    ausnehmen(MESSE);
+    expect(meldung()).toBe("Messe zählt im Plan nicht mehr.");
+    await klick("Plan anlegen");
+    const gespeichert: Parameters<typeof createBwaPlan>[0] = {
+      data: {
+        jahr: 2027,
+        plan: { basis: BASIS, verteilung: "gleichmaessig", regler: 500, reglerJeKostenart: {}, zeilen: [REST, { ...NOTAR, ausgenommen: null }, MESSE] },
+      },
+    };
+    expect(t.anlegen).toHaveBeenCalledExactlyOnceWith(gespeichert);
+  });
+
+  it("legt nicht an, solange der neue Vorschlag lädt", async () => {
+    t.laedt = true;
+    await klick("Plan anlegen");
+    expect(t.anlegen).not.toHaveBeenCalled();
+    expect(meldung()).toMatch(/^Noch nicht angelegt/);
+  });
+
+  it("zeigt im Rumpfjahr nur die Monate ab der Gründung", () => {
+    t.gruendung = "2027-10-15";
+    zeige();
+    expect(bauteil("tabelle").monate).toEqual(["2027-10-01", "2027-11-01", "2027-12-01"]);
+  });
+});
+
+describe("Planungsseite: gespeicherter Plan (#1611)", () => {
+  beforeEach(() => {
+    t.seite = planSeite();
+  });
+  const kopf = { basis: BASIS, verteilung: "gleichmaessig" as const, regler: 250, reglerJeKostenart: { raum: 700 } };
+
+  it("übernimmt genau den gewählten Posten, der Rest und die Vorgaben bleiben", () => {
+    uebernehmen(NOTAR);
+    const gespeichert: Parameters<typeof updateBwaPlan>[0] = {
+      data: { id: "plan-1", version: 3, plan: { ...kopf, zeilen: [REST, { ...NOTAR, ausgenommen: null }, MESSE] } },
+    };
+    expect(t.aendern).toHaveBeenCalledExactlyOnceWith(gespeichert);
+  });
+
+  it("nimmt einen Posten mit Grund wieder heraus", () => {
+    ausnehmen(REST);
+    expect(t.aendern).toHaveBeenCalledExactlyOnceWith({
+      data: { id: "plan-1", version: 3, plan: { ...kopf, zeilen: [{ ...REST, ausgenommen: VON_HAND_AUSGENOMMEN }, NOTAR, MESSE] } },
+    });
+  });
+
+  it("nennt Vorgaben mit Komma und Minus", () => {
+    t.seite = planSeite({ regler: -250 });
+    zeige();
+    expect(bauteil("tabelle").herkunft).toBe("Angelegt aus Buchungen vom 01.01.2026 bis 31.12.2026, Veränderung −2,5 %, gleichmäßig verteilt.");
+  });
+
+  it("gibt der Steuerberatung nichts zum Ändern", () => {
+    t.rolle = "steuerberatung";
+    expect(knopf("Plan löschen")).toBeUndefined();
+    expect([bauteil("tabelle").onAusnehmen, bauteil("ausgenommen").onUebernehmen]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("Planungsseite: Adresse (#1611)", () => {
+  it("lädt Jahr, Regler und Verteilung aus der Adresse", async () => {
+    await Route.loader({ deps: { jahr: 2028, regler: 500, verteilung: "gleichmaessig" } });
+    expect(t.laden).toHaveBeenLastCalledWith({ data: { jahr: 2028, vorgaben: { regler: 500, verteilung: "gleichmaessig", reglerJeKostenart: {} } } });
+  });
+});
