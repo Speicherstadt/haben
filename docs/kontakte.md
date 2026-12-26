@@ -185,7 +185,7 @@ Unter dem Formular zeigt die Detailseite, was mit dem Kontakt gelaufen ist:
 - **Restguthaben:** nur mit Aufladungen, siehe [unten](#restguthaben-beim-anbieter).
 - **Ausgaben und Belege** (Lieferant): gebuchte [Belege](belege.md), mit Kategorie und Konto, und die Ausgaben aus dem Archiv. Stornierte und ungebuchte Belege zählen nicht.
 
-Bei beiden stehen oben die Summen je Jahr, netto und brutto; ein Klick auf ein Jahr zeigt seine Einträge.
+Bei Umsatz und Ausgaben stehen oben die Summen je Jahr, netto und brutto; ein Klick auf ein Jahr zeigt seine Einträge.
 
 - **Zugeordnet werden Rechnungen und Belege nur über den Kontakt**, nie über den Namen: Ein zweiter Kontakt mit gleichem Namen zählt nicht mit, ebenso wenig eine Rechnung, ein Beleg oder ein archivierter Beleg ohne Kontakt.
 - **Das Jahr ist das Rechnungs- bzw. Belegdatum.** Die Seite ist eine Übersicht, keine EÜR: Zahlungsdatum, Ist- und Soll-Versteuerung spielen keine Rolle.
@@ -193,14 +193,14 @@ Bei beiden stehen oben die Summen je Jahr, netto und brutto; ein Klick auf ein J
 
 ### Restguthaben beim Anbieter
 
-Hast du bei einem Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), zeigt sein Kontakt unter **Restguthaben**, was davon übrig ist: jede Aufladung mit den Rechnungen, die du [damit verrechnet](belege-bezahlen.md#mit-einer-aufladung-verrechnen) hast, und ihrem Rest. Verbrauchte Aufladungen stehen eingeklappt darunter. Aufgehobene Aufladungen und Verrechnungen zählen nicht, ebenso wenig ein Guthaben aus der Zeit vor Haben.
+Hast du bei einem Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), zeigt sein Kontakt unter **Restguthaben**, was davon übrig ist: jede Aufladung mit den Rechnungen, die du [damit verrechnet](belege-bezahlen.md#mit-einer-aufladung-verrechnen) hast, und ihrem Rest. Verbrauchte Aufladungen stehen eingeklappt darunter. Aufgehobene Aufladungen und Verrechnungen zählen nicht, ebenso wenig ein Guthaben aus der Zeit vor Haben. Zahlt dir der Anbieter Guthaben zurück, zieht Haben das hier nicht ab.
 
 Am Bankumsatz steht kein Kontakt. Haben ordnet eine Aufladung deshalb so zu:
 
-1. Hat eine Rechnung sie schon verbraucht, gehört sie zu deren Kontakt, auch wenn du über einen Zahlungsdienst gezahlt hast.
-2. Sonst zählt die IBAN der Gegenseite, danach ihr Name, wenn sie zu genau einem Kontakt passen. Tragen mehrere Kontakte dieselbe Angabe, zählt der einzige aktive Lieferant darunter.
+1. Ist sie schon mit einer Rechnung verrechnet, gehört sie zu deren Kontakt, auch wenn du über einen Zahlungsdienst gezahlt hast. Haben Rechnungen mehrerer Kontakte sie verbraucht, steht sie bei jedem davon.
+2. Sonst zählt die IBAN der Gegenseite, danach ihr Name, wenn er genauso am Kontakt steht (Groß- und Kleinschreibung egal). Tragen mehrere Kontakte dieselbe Angabe, zählt der einzige aktive Lieferant darunter.
 
-Fehlt eine Aufladung, trag die IBAN der Gegenseite am Kontakt ein. Oder verrechne die erste Rechnung, in der dieser Kontakt als Lieferant gewählt ist.
+Fehlt eine Aufladung, verrechne sie mit einer Rechnung, in der dieser Kontakt als Lieferant gewählt ist. Hast du direkt an den Anbieter gezahlt, kannst du stattdessen seine IBAN am Kontakt eintragen. Die IBAN eines Zahlungsdienstes gehört dort nicht hin: Haben schlägt sie für Überweisungen an den Anbieter vor.
 
 ## SEPA-Lastschriftmandate
 

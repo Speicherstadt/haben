@@ -48,7 +48,7 @@ export async function firma(u: Umgebung, kontenrahmen: "SKR03" | "SKR04" = "SKR0
 }
 
 /** Umsatz auf dem Geschäftskonto; Ausgaben negativ */
-export async function umsatz(u: Umgebung, tag: string, betrag: number, zweck: string, name = "Funknetz Mobil", iban = "") {
+export async function umsatz(u: Umgebung, tag: string, betrag: number, zweck: string, name = "Funknetz Mobil", iban: string | null = null) {
   const nr = `t-${laufend++}`;
   const [zeile] = await u.sql<{ id: string }[]>`
     with i as (insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
@@ -59,7 +59,7 @@ export async function umsatz(u: Umgebung, tag: string, betrag: number, zweck: st
 }
 
 /** Aufladung über das Bankkonto, gebucht am Tag der Zahlung; gibt die Zuordnung zurück */
-export async function aufladung(u: Umgebung, tag: string, betrag: number, kategorie = "telefon", name = "Funknetz Mobil", iban = "") {
+export async function aufladung(u: Umgebung, tag: string, betrag: number, kategorie = "telefon", name = "Funknetz Mobil", iban: string | null = null) {
   const transactionId = await umsatz(u, tag, -betrag, "Guthaben aufladen", name, iban);
   await u.bank.allocate(actor, { kind: "aufladung", transactionId, amount: -betrag, kategorie: { kategorie: kategorie as "telefon", steuersatz: 0 } });
   const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;

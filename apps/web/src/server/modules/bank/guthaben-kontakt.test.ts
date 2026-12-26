@@ -108,6 +108,24 @@ describe.skipIf(!testDatabaseUrl)("Restguthaben am Kontakt (Postgres)", () => {
     expect([await guthaben(anbieter), await guthaben(zahlungsdienst)]).toEqual([[[40_00, 16_20, [23_80]]], []]);
   });
 
+  it("haben Rechnungen zweier Kontakte dieselbe Aufladung verbraucht, steht sie bei beiden mit demselben Rest", async () => {
+    await firma(u);
+    const [erster, zweiter] = [await kontakt("Funknetz Mobil"), await kontakt("Funknetz Festnetz")];
+    const gemeinsam = await aufladung(u, "2026-01-05", 40_00);
+    await verrechne(u, await rechnung(erster, "2026-01-31", 10_00, 1_90), gemeinsam, 11_90, "2026-01-31");
+    await verrechne(u, await rechnung(zweiter, "2026-02-28", 20_00, 3_80), gemeinsam, 23_80, "2026-02-28");
+    const beide = [[40_00, 4_30, [23_80, 11_90]]];
+    expect([await guthaben(erster), await guthaben(zweiter)]).toEqual([beide, beide]);
+  });
+
+  it("tragen mehrere aktive Lieferanten die IBAN, entscheidet der Name", async () => {
+    await firma(u);
+    const mitNamen = await kontakt("Funknetz Mobil");
+    const [vertrieb, technik] = [await kontakt("Funknetz Vertrieb", { iban: IBAN }), await kontakt("Funknetz Technik", { iban: IBAN })];
+    await aufladung(u, "2026-01-05", 40_00, "telefon", "Funknetz Mobil", IBAN);
+    expect([await guthaben(mitNamen), await guthaben(vertrieb), await guthaben(technik)]).toEqual([[[40_00, 40_00, []]], [], []]);
+  });
+
   it("findet den Kontakt ohne Rechnung über die IBAN, sonst über den Namen; eine Rechnung ohne Kontakt ändert daran nichts", async () => {
     await firma(u);
     const mitIban = await kontakt("Funknetz Vertrieb", { iban: IBAN });

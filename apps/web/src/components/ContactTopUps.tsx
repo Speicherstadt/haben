@@ -26,7 +26,8 @@ export function ContactTopUps({ topUps }: { topUps: readonly ContactTopUp[] }) {
         <span className="amount">{formatEuro(aufgeladen - rest)}</span> mit Rechnungen verrechnet.
       </p>
       <p className="small muted" style={{ margin: 0 }}>
-        Aufladungen über die Bank und die Rechnungen, die du am Beleg damit verrechnet hast. Ein Guthaben aus der Zeit vor Haben fehlt hier.
+        Aufladungen über die Bank und die Rechnungen, die du am Beleg damit verrechnet hast. Ein Guthaben aus der Zeit vor Haben fehlt hier, eine Rückzahlung
+        des Anbieters ist nicht abgezogen.
       </p>
       {mitRest.length > 0 && <TopUpTable topUps={mitRest} label="Aufladungen mit Rest" />}
       {verbraucht.length > 0 && (
@@ -34,7 +35,7 @@ export function ContactTopUps({ topUps }: { topUps: readonly ContactTopUp[] }) {
           <EinklappAbschnitt
             id="guthaben-verbraucht"
             titel="Verbrauchte Aufladungen"
-            kurz={`${verbraucht.length} mit zusammen ${formatEuro(summe(verbraucht.map((a) => a.amount)))}`}
+            kurz={`${verbraucht.length} ${verbraucht.length === 1 ? "Aufladung" : "Aufladungen"}, ${formatEuro(summe(verbraucht.map((a) => a.amount)))}`}
             offen={offen}
             onOffen={setOffen}
           >
@@ -68,7 +69,7 @@ function TopUpRows({ topUp }: { topUp: ContactTopUp }) {
     <>
       <Link to="/bank" search={{ umsatz: topUp.transactionId, konto: "alle", filter: "alle" }} className="table-row contact-topup-cols">
         <div className="small">{formatDate(topUp.date)}</div>
-        <div className="ellipsis">Aufladung · {topUp.counterparty || topUp.purpose}</div>
+        <div className="ellipsis">{["Aufladung", topUp.counterparty || topUp.purpose].filter(Boolean).join(" · ")}</div>
         <div className="num">{formatEuro(topUp.amount)}</div>
         <div className="num">
           <span className="contact-topup-rest muted">Rest </span>
@@ -78,7 +79,10 @@ function TopUpRows({ topUp }: { topUp: ContactTopUp }) {
       {topUp.settlements.map((s) => (
         <Link key={s.id} to="/belege/$id" params={{ id: s.documentId }} className="table-row contact-topup-cols verbraucht">
           <div className="small">{formatDate(s.date)}</div>
-          <div className="small ellipsis">Rechnung {s.number}</div>
+          <div className="small contact-topup-nummer">
+            Rechnung <span className="mono">{s.number}</span>
+            <span className="visually-hidden">, verrechnet mit der Aufladung vom {formatDate(topUp.date)}</span>
+          </div>
           <div className="num">{formatEuro(-s.amount)}</div>
           <div />
         </Link>

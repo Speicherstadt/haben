@@ -1,4 +1,4 @@
-import { compactIban } from "@haben/core";
+import { compactIban, jeSchluessel } from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadTopUps, type TopUp } from "./guthaben-verrechnung.ts";
@@ -43,14 +43,15 @@ async function kontaktSuche(topUps: readonly TopUp[], q: Db | Tx) {
   const kontakte = await q.select({ id: c.id, name: c.name, iban: c.iban, isSupplier: c.isSupplier, archivedAt: c.archivedAt }).from(c);
   const umsaetze = topUps.map((a) => a.transactionId);
   const ibans = new Map((await q.select({ id: t.id, iban: t.counterpartyIban }).from(t).where(inArray(t.id, umsaetze))).map((r) => [r.id, r.iban]));
-  const einziger = (treffer: typeof kontakte) => {
+  const jeIban = jeSchluessel(kontakte, (k) => compactIban(k.iban));
+  const jeName = jeSchluessel(kontakte, (k) => lieferant(k.name));
+  const einziger = (angabe: string, je: typeof jeIban) => {
+    const treffer = angabe ? (je.get(angabe) ?? []) : [];
     const passend = treffer.length > 1 ? treffer.filter((k) => k.isSupplier && !k.archivedAt) : treffer;
     return passend.length === 1 ? passend[0]!.id : null;
   };
-  const mitAngabe = (angabe: string, am: (k: (typeof kontakte)[number]) => string) => (angabe ? einziger(kontakte.filter((k) => am(k) === angabe)) : null);
   return (topUp: TopUp): string | null =>
-    mitAngabe(compactIban(ibans.get(topUp.transactionId) ?? ""), (k) => compactIban(k.iban)) ??
-    mitAngabe(lieferant(topUp.counterparty), (k) => lieferant(k.name));
+    einziger(compactIban(ibans.get(topUp.transactionId) ?? ""), jeIban) ?? einziger(lieferant(topUp.counterparty), jeName);
 }
 
 /**

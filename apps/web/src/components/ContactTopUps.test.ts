@@ -36,14 +36,14 @@ describe("Restguthaben am Kontakt (#4124)", () => {
     const html = zeige(aufladung("a", 100_00, [35_70]));
     expect(html).toContain('href="/bank?umsatz=umsatz-a&amp;konto=alle&amp;filter=alle"');
     expect(html).toContain('href="/belege/beleg-a-0"');
-    expect(text(html)).toMatch(/Aufladung · Funknetz Mobil 100,00 € Rest 64,30 €.*Rechnung FM-0 -35,70 €/);
+    expect(text(html)).toMatch(/Aufladung · Funknetz Mobil 100,00 € Rest 64,30 €.*Rechnung FM-0 , verrechnet mit der Aufladung vom 05\.01\.2026 -35,70 €/);
   });
 
   it("klappt verbrauchte Aufladungen ein und zählt sie in der Summe mit", () => {
     const html = zeige(aufladung("b", 50_00, []), aufladung("a", 35_70, [35_70]));
     expect(text(html)).toContain("50,00 € übrig: 85,70 € aufgeladen, 35,70 € mit Rechnungen verrechnet.");
     expect(html).toContain("<details>");
-    expect(text(html.slice(html.indexOf("<details>")))).toContain("Verbrauchte Aufladungen 1 mit zusammen 35,70 €");
+    expect(text(html.slice(html.indexOf("<details>")))).toContain("Verbrauchte Aufladungen 1 Aufladung, 35,70 €");
     expect(html.slice(0, html.indexOf("<details>"))).not.toContain("umsatz-a");
   });
 
