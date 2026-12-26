@@ -213,12 +213,13 @@ export async function umbuchungKost1(q: Db | Tx, plan: ManagedAdvancePlan, gewic
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
   const mitAltem = await ziel(q, plan, kette, belege);
-  const zuordenbar = mitErloesOhneKost1(gewichte.size === 0 ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
+  // Die Erlöse aus der Abgrenzung nennen nur die Sätze der Rechnung, eine Korrektur kann einen neuen bringen (#4223)
+  const zuordenbar = mitErloesOhneKost1(plan.abgegrenzt || gewichte.size === 0 ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
   // Zu einem Satz mit einem Erlös ohne KOST1 gleicht schon das Ziel aus, was früher ohne sie gebucht ist
   const alt = altesZu(new Map([...zuordenbar].filter(([, erloese]) => erloese.every(({ kost1 }) => kost1))));
   const gebucht = [...umbuchungen, minus(alt)];
   // Auch das Ziel zählt ohne das Alte, nach den Erlösen geteilt: Sonst fehlte je KOST1, was dort schon ohne sie steht
-  const fertig = kost1Summe(mitAltem, minus(kost1Geteilt(kost1Anteile(alt), { entgelt: zuordenbar, steuer: zuordenbar })));
+  const fertig = kost1Summe(mitAltem, minus(kost1Geteilt(kost1Anteile(alt), { entgelt: gewichte, steuer: gewichte })));
   return altesZuerst(alt, (stand, shares) => {
     const fehlt = kost1Summe(fertig, ...gebucht.map(minus));
     const alle = [...shares, ...umgehaengt(fehlt, shares)];

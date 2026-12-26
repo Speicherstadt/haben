@@ -13,6 +13,8 @@ import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
  */
 
 const MIT_LEISTUNG = FAELLE.filter((f) => f.leistung);
+/** Jeder Kontenrahmen und jede Versteuerung einmal; der Kontenrahmen ändert nur die Kontonummern */
+const JE_EINMAL = MIT_LEISTUNG.filter((f) => f.kontenrahmen === (f.versteuerung === "ist" ? "SKR03" : "SKR04"));
 const BEIDE = { PV: 19_000, LEHRE: 1_900 };
 
 describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Leistungsdatum (Postgres, #4242)", () => {
@@ -41,8 +43,9 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     expect(row!.n).toBe(0);
   }
 
-  const ERLEDIGT: { name: string; faellig: Record<string, number>; ablauf: (id: string) => Promise<unknown> }[] = [
-    { name: "voll bezahlt", faellig: BEIDE, ablauf: (id) => zahle(id, 130_900, "2026-10-06") },
+  /** Die Fälle der Tabelle aus #4242 (`ausIssue`) laufen mit jedem Kontenrahmen bei Ist und Soll */
+  const ERLEDIGT: { name: string; ausIssue?: true; faellig: Record<string, number>; ablauf: (id: string) => Promise<unknown> }[] = [
+    { name: "voll bezahlt", ausIssue: true, faellig: BEIDE, ablauf: (id) => zahle(id, 130_900, "2026-10-06") },
     { name: "vor der Leistung bezahlt", faellig: BEIDE, ablauf: (id) => zahle(id, 130_900, "2026-08-20") },
     {
       name: "in Raten bezahlt",
@@ -54,6 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     },
     {
       name: "Skonto, dann der Rest bezahlt",
+      ausIssue: true,
       faellig: { PV: 17_100, LEHRE: 1_710 },
       ablauf: async (id) => {
         await buche("skonto", id, 13_090);
@@ -68,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
         await buche("forderungsausfall", id, 65_450);
       },
     },
-    { name: "storniert", faellig: {}, ablauf: storniere },
+    { name: "storniert", ausIssue: true, faellig: {}, ablauf: storniere },
     {
       name: "bezahlt, storniert, in zwei Teilen erstattet",
       faellig: {},
@@ -107,7 +111,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     },
   ];
 
-  it.each(MIT_LEISTUNG.flatMap((fall) => ERLEDIGT.map((erledigt) => ({ ...fall, ...erledigt }))))(
+  it.each(ERLEDIGT.flatMap((erledigt) => (erledigt.ausIssue ? MIT_LEISTUNG : JE_EINMAL).map((fall) => ({ ...fall, ...erledigt }))))(
     "GmbH, $kontenrahmen/$versteuerung: $name",
     async (fall) => {
       await gmbh(fall);
@@ -118,6 +122,17 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     },
     60_000,
   );
+
+  // Den Satz zu 7 % gibt es nur in der Korrektur, nicht in den Erlösen der Rechnung (#4223)
+  it.each(JE_EINMAL)("GmbH, $kontenrahmen/$versteuerung: Korrektur auf einen neuen Steuersatz", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung([PV, LEHRE, OHNE]);
+    await zahle(id, 142_800, "2026-09-05");
+    const siebenProzent = [LEHRE, OHNE].map((p) => ({ ...p, satz: 700 as const }));
+    await zahle(await korrektur(id, [minus(LEHRE), minus(OHNE), ...siebenProzent]), -2_400, "2026-10-05");
+    expect(await steuer()).toEqual({ faellig: { PV: 19_000, LEHRE: 700, ohne: 700 }, nichtFaellig: {} });
+    await nichtFaelligOhneKost1();
+  });
 
   it.each(MIT_LEISTUNG)("GmbH, $kontenrahmen/$versteuerung: noch offen", async (fall) => {
     await gmbh(fall);
@@ -144,9 +159,8 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
 
   describe("bilanzierendes Einzelunternehmen mit zwei Betrieben", () => {
     const NICHTS = { PV: [0, 0], LEHRE: [0, 0], zusammen: [0, 0] };
-    const FAELLE_BETRIEB = MIT_LEISTUNG.filter((f) => f.kontenrahmen === (f.versteuerung === "ist" ? "SKR03" : "SKR04"));
 
-    it.each(FAELLE_BETRIEB)("$kontenrahmen/$versteuerung: Skonto und Zahlung zählen bei ihrem Betrieb", async (fall) => {
+    it.each(JE_EINMAL)("$kontenrahmen/$versteuerung: Skonto und Zahlung zählen bei ihrem Betrieb", async (fall) => {
       await bilanzierendesEinzelunternehmen(fall);
       const id = await rechnung();
       await buche("skonto", id, 13_090);
@@ -154,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
       expect(await kennzahlen()).toEqual({ PV: [90_000, 17_100], LEHRE: [9_000, 1_710], zusammen: [99_000, 18_810] });
     });
 
-    it.each(FAELLE_BETRIEB)("$kontenrahmen/$versteuerung: nach dem Storno bleibt bei keinem Betrieb etwas stehen", async (fall) => {
+    it.each(JE_EINMAL)("$kontenrahmen/$versteuerung: nach dem Storno bleibt bei keinem Betrieb etwas stehen", async (fall) => {
       await bilanzierendesEinzelunternehmen(fall);
       await storniere(await rechnung());
       expect(await kennzahlen()).toEqual(NICHTS);
@@ -199,6 +213,16 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
       await zahle(storno.id, -80_000, "2026-10-20");
       await zahle(storno.id, -62_800, "2026-10-21");
       expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+    });
+
+    it("SKR03/ist: trägt ein Erlös keine KOST1, gleicht die Zahlung nach einer Korrektur das Alte aus", async () => {
+      await gmbh({ kontenrahmen: "SKR03", versteuerung: "ist", leistung: "2026-09-01" });
+      const id = await rechnung([PV, LEHRE, OHNE]);
+      await zahle(id, 71_400, "2026-09-05");
+      await ohneKost1();
+      await verrechne(id, await korrektur(id), 11_900);
+      await zahle(id, 59_500, "2026-10-05");
+      expect(await steuer()).toEqual({ faellig: { PV: 19_000, ohne: 1_900 }, nichtFaellig: {} });
     });
 
     it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "ist"))("$kontenrahmen/ist: eine Korrektur erstattet ohne KOST1", async (fall) => {
