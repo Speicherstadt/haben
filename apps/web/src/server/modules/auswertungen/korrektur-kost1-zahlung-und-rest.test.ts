@@ -30,15 +30,7 @@ const WEGE: Weg[] = ["Bank", "Kasse", "Ausbuchung zuerst"];
 
 describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danach Zahlung und Ausbuchung (Postgres, #4180)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, genannt } = kost1Korrektur(u);
-
-  /** Einnahmen der EÜR je Betrieb: Entgelt und vereinnahmte Umsatzsteuer */
-  async function euer() {
-    const { euerJeBetrieb } = await import("./betriebe-euer.ts");
-    const { zuordnung, je } = (await euerJeBetrieb(2026))!;
-    const zeile = (id: string, key: string) => je.get(id)!.euer.einnahmen.find((z) => z.key === key)?.amount ?? 0;
-    return Object.fromEntries(zuordnung.betriebe.map(({ id, name }) => [name, [zeile(id, "einnahmenSteuerpflichtig"), zeile(id, "vereinnahmteUst")]]));
-  }
+  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, euer, genannt } = kost1Korrektur(u);
 
   const brutto = async (id: string) => (await u.sql<{ gross: number }[]>`select gross::int from invoices where id = ${id}`)[0]!.gross;
 
@@ -58,6 +50,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
   interface Ablauf {
     positionen?: Position[];
     zurueck?: Position[];
+    /** Vor der Korrektur als Skonto ausgebucht */
+    frueher?: number;
     /** Vor der Korrektur bezahlt */
     vorher?: number;
     /** Von der Korrektur verrechnet statt erstattet */
@@ -66,14 +60,15 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
     rest?: number;
   }
 
-  async function ablauf(fall: Fall, weg: Weg, { positionen, zurueck, vorher = 0, verrechnet = 0, art = "skonto", rest = 2_380 }: Ablauf = {}) {
+  async function ablauf(fall: Fall, weg: Weg, { positionen, zurueck, frueher = 0, vorher = 0, verrechnet = 0, art = "skonto", rest = 2_380 }: Ablauf = {}) {
     await firma(fall);
     const id = await rechnung(positionen);
+    if (frueher) await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, amount: frueher, date: "2026-09-03" });
     if (vorher) await zahle(id, vorher, "2026-09-05");
     const korrekturId = await korrektur(id, zurueck);
     if (verrechnet) await verrechne(id, korrekturId, verrechnet);
     await zahle(korrekturId, (await brutto(korrekturId)) + verrechnet, "2026-09-20");
-    await begleiche(weg, id, (await brutto(id)) - vorher - verrechnet, art, rest);
+    await begleiche(weg, id, (await brutto(id)) - frueher - vorher - verrechnet, art, rest);
   }
 
   /** Die letzte Zahlung auf die Rechnung aufheben, samt der Ausbuchung aus demselben Schritt */
@@ -93,12 +88,14 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
   }
 
   /** Umsatzsteuer der Voranmeldung und der EÜR je Betrieb gleich, das Entgelt bis auf die Rundung der Voranmeldung */
-  async function erwarteWieVoranmeldung() {
-    const [{ zusammen, ...jeBetrieb }, einnahmen] = [await kennzahlen(), await euer()];
+  async function erwarteWieVoranmeldung(rundung = 3) {
+    const [{ zusammen, LEHRE }, einnahmen] = [await kennzahlen(), await euer()];
+    // „PV“ ist der Betrieb für alles ohne Kostenstelle
+    const jeBetrieb = { PV: [zusammen[0]! - LEHRE[0]!, zusammen[1]! - LEHRE[1]!], LEHRE };
     expect(einnahmen.PV![0]! + einnahmen.LEHRE![0]!).toBe(zusammen[0]);
     for (const name of ["PV", "LEHRE"] as const) {
       expect(einnahmen[name]![1]).toBe(jeBetrieb[name][1]);
-      expect(Math.abs(einnahmen[name]![0]! - jeBetrieb[name][0]!)).toBeLessThanOrEqual(3);
+      expect(Math.abs(einnahmen[name]![0]! - jeBetrieb[name][0]!)).toBeLessThanOrEqual(rundung);
     }
   }
 
@@ -223,6 +220,28 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
       faellig: { PV: 19_012, ohne: 1_867 },
       EUER: { PV: [102_991, 18_979], LEHRE: [10_000, 1_900] },
     },
+    {
+      name: "119,00 € Skonto davor, ganz zurückgenommen",
+      angaben: { frueher: 11_900 },
+      faellig: { PV: 16_928, LEHRE: -208 },
+      EUER: { PV: [89_091, 16_928], LEHRE: [-1_091, -208] },
+    },
+    {
+      name: "Nachlass auf „LEHRE“, „PV“ zum Teil zurückgenommen",
+      angaben: { positionen: [PV, { ...PV, netto: 20_000 }, minus(LEHRE)], zurueck: [{ ...PV, netto: -20_000 }] },
+      faellig: { PV: 18_585, LEHRE: -1_865 },
+      EUER: { PV: [97_818, 18_585], LEHRE: [-9_818, -1_865] },
+    },
+    {
+      name: "1.200,00 € Skonto davor, zum Teil umgehängt",
+      angaben: {
+        positionen: [PV, OHNE, SIEBEN],
+        frueher: 120_000,
+        zurueck: [{ ...OHNE, netto: -6_000 }, { ...LEHRE, netto: 6_000 }, minus({ ...SIEBEN, netto: 1_000 })],
+      },
+      faellig: { PV: 2_535, ohne: 246 },
+      EUER: { PV: [9_369, 1_641], LEHRE: [6_000, 1_140] },
+    },
   ];
   it.each(IST.flatMap((fall) => (["Bank", "Kasse"] as const).flatMap((weg) => ALT.map((alt) => ({ ...fall, weg, ...alt })))))(
     "$kontenrahmen/Ist, Leistung $leistung, $weg, $name: Ein vor #4180 gebuchter Schritt bleibt, auch in der EÜR; Aufheben und neu Buchen berichtigt ihn",
@@ -234,8 +253,9 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
       altfall.an = false;
       const { id } = (await u.sql<{ id: string }[]>`select id from invoices where kind = 'rechnung'`)[0]!;
       await hebeAuf(weg, id);
-      await begleiche(weg, id, await brutto(id), "skonto", 2_380);
-      await erwarteWieVoranmeldung();
+      await begleiche(weg, id, (await brutto(id)) - (angaben.frueher ?? 0), "skonto", 2_380);
+      // Zwei Cent Umsatzsteuer sind gut zehn Cent Entgelt
+      await erwarteWieVoranmeldung(11);
       expect((await steuer()).faellig.LEHRE ?? 0).not.toBe(faellig.LEHRE ?? 0);
     },
     60_000,

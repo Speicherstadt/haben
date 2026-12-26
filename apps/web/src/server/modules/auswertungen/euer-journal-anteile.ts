@@ -289,7 +289,14 @@ export function rechnungsAnteile(
     if (!mitKosten || !wieGebucht || !istAusbuchung(b.kontenrahmen, b.zeilen)) return eigen;
     // Stehen Zahlungen noch bei der Kostenstelle einer zurückgenommenen Position, verschiebt sie die nächste Zahlung oder die
     // Berichtigung. Eine Ausbuchung nähme die Verschiebung auf sich, und dort zählt sie nicht.
-    const nachZahlung = Boolean(korrektur?.zahlungenMelden && ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b)));
+    const bisDahin = (a: Buchung) => a.position! <= b.position!;
+    const nachZahlung =
+      korrektur?.zahlungenMelden && ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b))
+        ? {
+            ausbuchungen: ausgleiche.filter((a) => bisDahin(a) && istAusbuchung(a.kontenrahmen, a.zeilen)),
+            belege: [{ kontenrahmen: kr, zeilen }, ...(korrektur.belege ?? []).filter(bisDahin)],
+          }
+        : undefined;
     return { ...eigen, kosten: kostenDerAusbuchung(kr, b, vorlagen, { betrag, anteile: eigen.anteile }, nachZahlung) };
   };
   /**

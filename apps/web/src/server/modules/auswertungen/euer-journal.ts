@@ -181,7 +181,7 @@ export async function euerAusJournal(
   const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds, mitKostenstellen);
   const belegHistorie = await belegZahlungsHistorie(q, belegIds);
   const nebenbuchVon = await belegNebenbuecher(q, belegIds, belegHistorie);
-  const korrekturVon = await korrekturUndAusbuchungJe(q, ausgleicheVon);
+  const korrekturVon = await korrekturUndAusbuchungJe(q, ausgleicheVon, mitKostenstellen);
   const lauf: EuerLauf = {
     year,
     q,

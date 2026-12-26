@@ -130,14 +130,17 @@ export const kostenNachVorlagen = (vorlagen: Vorlagen, betrag: number, anteile: 
     return ausRest ?? kostenZusammen(verschoben, sonst.find(Boolean) ?? [{ kost1: null, kost2: null, betrag: anteil }]);
   });
 
-/** Je Satz die Umsatzsteuer der Zeilen nach Kostenstellen */
-function steuerJeKost1(kr: Kontenrahmen, zeilen: readonly Zeile[]): Map<BasisPoints, EuerKostenanteil[]> {
+type Gebucht = Pick<Buchung, "kontenrahmen" | "zeilen">;
+
+/** Je Satz die Umsatzsteuer der Buchungen nach Kostenstellen, oder deren Entgelt */
+function jeSatzUndKost1(buchungen: readonly Gebucht[], art: "steuer" | "entgelt" = "steuer"): Map<BasisPoints, EuerKostenanteil[]> {
   const jeSatz = new Map<BasisPoints, EuerKostenanteil[]>();
-  for (const z of zeilen) {
-    if (!z.taxCode || !istEuerSteueranteil(kr, z, "sonst")) continue;
-    const teile = z.kostenanteile ?? [{ kost1: null, kost2: null, betrag: z.debit - z.credit }];
-    jeSatz.set(satzDer(z), [...(jeSatz.get(satzDer(z)) ?? []), ...teile]);
-  }
+  for (const { kontenrahmen, zeilen } of buchungen)
+    for (const z of zeilen) {
+      if (!z.taxCode || istEuerSteueranteil(kontenrahmen, z, "sonst") !== (art === "steuer")) continue;
+      const teile = z.kostenanteile ?? [{ kost1: null, kost2: null, betrag: z.debit - z.credit }];
+      jeSatz.set(satzDer(z), [...(jeSatz.get(satzDer(z)) ?? []), ...teile]);
+    }
   return jeSatz;
 }
 
@@ -149,41 +152,47 @@ const jeKost1 = (teile: readonly EuerKostenanteil[] = []) => {
   return summen;
 };
 
+/** Eine Ausbuchung, vor der im selben Schritt eine Zahlung gebucht ist, die die Umsatzsteuer meldet */
+export interface NachZahlung {
+  /** Alle Ausbuchungen der Rechnung bis dahin, auch diese */
+  ausbuchungen: readonly Gebucht[];
+  /** Die Rechnung und ihre Korrekturen bis dahin */
+  belege: readonly Gebucht[];
+}
+
 /**
- * Ob die Ausbuchung nach einer Zahlung im selben Schritt noch wie vor #4180 gebucht ist: Die Zahlung ging nach den Vorlagen
- * (`berechnet`), und die Ausbuchung räumte je KOST1, was danach offen war. Das ist dieselbe Teilung oder, wenn eine Korrektur Umsatz
- * umgehängt hat, eine gegenläufige.
+ * Ob der Schritt noch wie vor #4180 gebucht ist. Seitdem teilen sich die Ausbuchungen einer Rechnung zusammen je KOST1 nach den
+ * Erlösen, die nach allen Korrekturen bleiben (ausbuchungKost1), bis auf die Rundung. Davor ging die Zahlung nach den Vorlagen, und
+ * die Ausbuchung räumte je KOST1, was danach offen war.
  */
-function gebuchtVor4180(gebucht: readonly EuerKostenanteil[] | undefined, berechnet: readonly EuerKostenanteil[] | undefined): boolean {
-  const [ist, soll] = [jeKost1(gebucht), jeKost1(berechnet)];
-  const gegenlaeufig = [...ist.values()].some((n) => n > 0) && [...ist.values()].some((n) => n < 0);
-  return gegenlaeufig || [...soll].every(([kost1, betrag]) => betrag !== 0 && Math.abs(ist.get(kost1) ?? 0) === Math.abs(betrag));
+function gebuchtVor4180({ ausbuchungen, belege }: NachZahlung, satz: BasisPoints): boolean {
+  const [steuer, erloese] = [jeKost1(jeSatzUndKost1(ausbuchungen).get(satz)), jeKost1(jeSatzUndKost1(belege, "entgelt").get(satz))];
+  const summe = (je: ReadonlyMap<string | null, number>) => [...je.values()].reduce((s, betrag) => s + betrag, 0);
+  const [ausgebucht, gesamt] = [summe(steuer), summe(erloese)];
+  // Je ein Cent aus der Steuer des Belegs und aus der Teilung
+  const folgt = (kost1: string | null) => Math.abs((steuer.get(kost1) ?? 0) * gesamt - ausgebucht * (erloese.get(kost1) ?? 0)) <= 2 * Math.abs(gesamt);
+  return gesamt !== 0 && ![...steuer.keys(), ...erloese.keys()].every(folgt);
 }
 
 /**
  * Die Kostenstellen zu `anteile`, dem eigenen Anteil einer Ausbuchung: je Satz auf den KOST1, die ihre Umsatzsteuer trägt, denn so
  * steht sie auch in der Voranmeldung je Betrieb (#4180). KOST2 trägt die Steuer nicht, sie folgt je KOST1 den `vorlagen`; ebenso
  * alles, wozu weder Ausbuchung noch Rechnung Steuer mit KOST1 gebucht haben, etwa 0 %. Auch ein Schritt von vor #4180 folgt ihnen,
- * damit frühere Jahre bleiben, wie sie waren (`nachZahlung`: Die Zahlung dieses Schritts ging voraus und meldet die Steuer).
+ * damit frühere Jahre bleiben, wie sie waren.
  */
 export function kostenDerAusbuchung(
   kr: Kontenrahmen,
   ausbuchung: Buchung,
   vorlagen: Vorlagen,
   { betrag, anteile }: Pick<Stand, "betrag" | "anteile">,
-  nachZahlung: boolean,
+  nachZahlung: NachZahlung | undefined,
 ): Kostenanteile {
   const nachVorlagen = kostenNachVorlagen(vorlagen, betrag, anteile);
-  const berechnet = vorlagen[0].zeilen.flatMap((z, i) => (anteile[i] ? [{ ...z, kostenanteile: nachVorlagen[i] }] : []));
-  const [gebucht, rechnung, wieVorlagen] = [
-    steuerJeKost1(ausbuchung.kontenrahmen, ausbuchung.zeilen),
-    steuerJeKost1(kr, vorlagen[1].zeilen),
-    steuerJeKost1(kr, berechnet),
-  ];
+  const [gebucht, rechnung] = [jeSatzUndKost1([ausbuchung]), jeSatzUndKost1([{ kontenrahmen: kr, zeilen: vorlagen[1].zeilen }])];
   return anteile.map((anteil, i) => {
     const satz = satzDer(vorlagen[0].zeilen[i]!);
     if (![gebucht, rechnung].some((jeSatz) => mitKost1(jeSatz.get(satz)))) return nachVorlagen[i];
-    if (nachZahlung && gebuchtVor4180(gebucht.get(satz), wieVorlagen.get(satz))) return nachVorlagen[i];
+    if (nachZahlung && gebuchtVor4180(nachZahlung, satz)) return nachVorlagen[i];
     const mitKost2 = (teil: EuerKostenanteil) =>
       vorlagen
         .map(({ zeilen }) =>
