@@ -41,4 +41,27 @@ describe("Tabellen der Planung (#1611)", () => {
     expect(tabelle(zeilen, () => {}).match(/nicht einplanen"/g)).toHaveLength(1);
     expect(tabelle(zeilen, undefined)).not.toContain("<button");
   });
+
+  it("nennt die Kostenart, wenn eine Zeile der BWA mehrere fasst, sonst nicht", () => {
+    const versicherung = z({ kostenart: "versicherungen", betraege: [60_000] });
+    const steuern = z({ kostenart: "betrieblicheSteuern", betraege: [42_000] });
+    const beide = tabelle([versicherung, steuern, { ...POLICE, ausgenommen: null }], undefined);
+    expect(beide).toContain('<th scope="row">Versicherungen und Beiträge</th>');
+    expect(beide).toContain('<th scope="row">Betriebliche Steuern</th>');
+    expect(beide).toContain('Haftpflicht AG<div class="small muted">Versicherungen und Beiträge</div>');
+    expect(tabelle([versicherung], undefined)).not.toContain("Versicherungen und Beiträge");
+  });
+
+  it("stellt „Nicht einplanen“ ans Ende der Zeile und unterscheidet gleichnamige Posten", () => {
+    const zeilen = [{ ...POLICE, ausgenommen: null }, z({ kostenart: "betrieblicheSteuern", herkunftId: "p", bezeichnung: "Haftpflicht AG", betraege: [42_000] })];
+    const html = tabelle(zeilen, () => {});
+    expect(html.match(/aria-label="[^"]* nicht einplanen"/g)).toEqual([
+      'aria-label="Haftpflicht AG, Versicherungen und Beiträge, nicht einplanen"',
+      'aria-label="Haftpflicht AG, Betriebliche Steuern, nicht einplanen"',
+    ]);
+    expect(html.match(/<\/td><td class="num"><button/g)).toHaveLength(2);
+    expect(html).toContain("Aktion");
+    // Ohne einen Posten, den man ausnehmen kann, bleibt keine leere Spalte
+    expect(tabelle([z({ kostenart: "versicherungen", betraege: [12_000] })], () => {})).not.toContain("Aktion");
+  });
 });

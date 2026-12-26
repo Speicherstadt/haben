@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { einzelnUebernommen, planAnsicht, planAusgenommen, planBestandteile } from "./bwa-plan-ansicht.ts";
+import { PLAN_KOSTENARTEN } from "./bwa-plan.ts";
+import { einzelnUebernommen, planAnsicht, planAusgenommen, planBestandteile, planKostenartText } from "./bwa-plan-ansicht.ts";
 import type { PlanZeile } from "./bwa-plan-zeilen.ts";
 
 const MONATE = ["2027-01-01", "2027-02-01", "2027-03-01"];
@@ -103,5 +104,13 @@ describe("Übernommenes und Reihenfolge (#1611)", () => {
     const erstattung = zeile({ kostenart: "raum", herkunftId: "erstattung", betraege: [-90_000, 0, 0], ausgenommen: "Erstattung" });
     const klein = zeile({ kostenart: "raum", herkunftId: "klein", betraege: [100, 0, 0], ausgenommen: "Einmalig" });
     expect(planAusgenommen("form43", [klein, erstattung]).map((a) => a.jahr)).toEqual([-90_000, 100]);
+  });
+});
+
+describe("planKostenartText (#1611)", () => {
+  it("gibt jeder Kostenart einen eigenen Namen, auch wo eine Form zwei zusammenfasst", () => {
+    expect(planKostenartText("betrieblicheSteuern")).toBe("Betriebliche Steuern");
+    expect(planKostenartText("fremdleistungen")).toBe("Fremdleistungen");
+    expect(new Set(PLAN_KOSTENARTEN.map(planKostenartText)).size).toBe(PLAN_KOSTENARTEN.length);
   });
 });
