@@ -1,5 +1,5 @@
 import { type Belegart, belegartWorte } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
@@ -10,6 +10,7 @@ import { AttachmentNames } from "./AttachmentNames.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
+import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 
 /** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052) */
@@ -165,28 +166,7 @@ export function SendMailForm({
     }
   }
 
-  if (!state.draft) {
-    return error ? (
-      <div className="banner banner-danger" role="alert">
-        {error}
-      </div>
-    ) : (
-      <p className="small muted" style={{ margin: 0 }}>
-        Lädt …
-      </p>
-    );
-  }
-  if (!state.draft.configured) {
-    return (
-      <p className="small" style={{ margin: 0 }}>
-        Für den Versand fehlt noch der E-Mail-Zugang:{" "}
-        <Link to="/einstellungen" search={{ bereich: "email" }}>
-          Einstellungen › E-Mail
-        </Link>
-        .
-      </p>
-    );
-  }
+  if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onCancel={onCancel} />;
 
   return (
     <form ref={form} className="stack" style={{ gap: 10 }} onSubmit={onSubmit} noValidate aria-label={formName(kind, art)}>
