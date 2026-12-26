@@ -192,8 +192,12 @@ describe.skipIf(!testDatabaseUrl).each([
   });
 
   it("sperrt einen Beleg, der nur teils auf einem solchen Konto steht", () => {
-    expect(item("B-2025-0105")?.blocker).toMatch(/^teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /);
-    expect(item("B-2025-0107")?.blocker).toMatch(/^teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /);
+    expect(item("B-2025-0105")?.blocker).toMatch(
+      /^teils Privates, Gesellschafter, Darlehen, Geldtransit, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /,
+    );
+    expect(item("B-2025-0107")?.blocker).toMatch(
+      /^teils Privates, Gesellschafter, Darlehen, Geldtransit, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /,
+    );
   });
 
   it("sperrt bei EÜR ein Anlagegut, dessen Konto nur der Kontostamm nennt (#3629)", () => {
@@ -326,7 +330,7 @@ describe.skipIf(!testDatabaseUrl).each([
     expect(blocker("ZI-2025")).toBe("keine Datei aus Lexoffice");
     // Neben einer Ausgabe lässt sich der Beleg nicht als Ganzes übernehmen
     for (const number of ["GewSt-Büro", "PE-Büro"])
-      expect(blocker(number), number).toMatch(/^teils Privates, Darlehen, .* – in Lexoffice prüfen und von Hand erfassen$/);
+      expect(blocker(number), number).toMatch(/^teils Privates, .* – in Lexoffice prüfen, nur den betrieblichen Teil von Hand erfassen und /);
   });
 
   it("sperrt ein Anlagegut bei EÜR; mit Bilanz steht es in den alten Büchern (#3629)", async () => {

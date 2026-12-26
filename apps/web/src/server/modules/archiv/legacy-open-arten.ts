@@ -1,5 +1,6 @@
 import { GWG_LIMIT, hatEigenschaft, isKapitalgesellschaft, legacyNeutralKind, PRIVATENTNAHME, type LegacyAccountKind, type Rechtsform } from "@haben/core";
 import type { LegacyCategoryRow, LegacySource } from "../../db/schema.ts";
+import { papierkramCategoryAccountKind } from "@haben/import";
 import { categoryTexts, ownKeyOf } from "./legacy-kategorie.ts";
 import { sevdeskPositionAccountsOf, sevdeskPositionCategories, type SevdeskAccountCategories } from "./sevdesk-kategorie.ts";
 
@@ -28,25 +29,36 @@ const PRIVATE_COSTS =
 
 // Bezeichnungen in Lexware Office: „Privatentnahmen allgemein“, „Privateinlagen“, „Darlehen“, „Tilgung“ (Hilfe-Artikel 548152 und 548673).
 // Entnahme und Einlage bleiben es, auch wenn der Name sagt, wofür („Privatentnahme Miete“)
+const LOAN = /darlehen|(?<!ak)kredit(?!karte|or|it)/i;
+const REPAYMENT = /tilgung|r(ü|ue)ckzahlung/i;
 const WITHDRAWAL = /privat(e[nrs]?)?[\s-]*(entnahme|einlage)/i;
-/** „Privat“ allein oder mit Konto, Vorsorge und Ähnlichem, nicht „Privatunterricht“ oder „Privatpatienten“ */
-const PRIVATE = /(?<!\p{L})privat(?![\p{L}-])|privat(e[nrs]?)?[\s-]*(ausgabe|konto|steuer|spende|vorsorge|\p{L}*versicherung)/iu;
+/** Steuer auf Kapitalerträge, im Einzelunternehmen auf die Einkommensteuer angerechnet (§ 36 Abs. 2 Nr. 2 EStG) */
+const CAPITAL_TAX = /kapitalertragsteuer|abgeltungsteuer|zinsabschlag/i;
+/** Spenden sind Sonderausgabe (§ 10b EStG); „Privat“ allein oder mit Konto, Vorsorge und Ähnlichem, nicht „Privatunterricht“ oder „Privatpatienten“ */
+const PRIVATE = /(?<!\p{L})privat(?![\p{L}-])|privat(e[nrs]?)?[\s-]*(ausgabe|konto|steuer|spende|vorsorge|\p{L}*versicherung)|(?<!\p{L})spenden?(?!\p{L})/iu;
+
+/** Tilgung und Zinsen in einem Betrag */
+const repaysWithCosts = (name: string): boolean => REPAYMENT.test(name) && (LOAN.test(name) || /tilgung/i.test(name)) && LOAN_COSTS.test(name);
 
 /**
  * Kontoarten eines Namens im Einzelunternehmen, zwei nur bei „Tilgung und Zinsen“. Gewerbesteuer (§ 4 Abs. 5b EStG) und
  * Einkommensteuer auch mit ihren Nebenleistungen wie Zinsen. `expense`: Die Quelle nennt eine Ausgabenkategorie von Haben, dann
- * zählen nur noch die Steuern am Namen. Die Standardnamen von Papierkram ordnet vorher papierkramCategoryKind ein (openAccountKinds).
+ * zählen nur noch die Steuern am Namen.
  */
 function ownerKinds(name: string, expense: boolean): (LegacyAccountKind | null)[] {
   if (/gewerbesteuer/i.test(name)) return ["ertragsteuern"];
-  if (isIncomeTaxName(name)) return ["privat"];
+  if (isIncomeTaxName(name) || CAPITAL_TAX.test(name)) return ["privat"];
   if (expense) return [null];
   if (WITHDRAWAL.test(name)) return ["privat"];
-  if (/tilgung/i.test(name)) return LOAN_COSTS.test(name) ? ["darlehen", null] : ["darlehen"];
-  if (/darlehen/i.test(name)) return [LOAN_COSTS.test(name) ? null : "darlehen"];
+  if (repaysWithCosts(name)) return ["darlehen", null];
+  if (LOAN.test(name) || /tilgung/i.test(name)) return [LOAN_COSTS.test(name) ? null : "darlehen"];
   if (/geldtransit/i.test(name)) return [LOAN_COSTS.test(name) ? null : "geldtransit"];
   return [PRIVATE.test(name) && !PRIVATE_COSTS.test(name) ? "privat" : null];
 }
+
+/** GmbH und UG wie im Abgleich; der hält „Tilgung und Zinsen“ für Zinsen */
+const corporateKinds = (name: string, rechtsform: Rechtsform): (LegacyAccountKind | null)[] =>
+  repaysWithCosts(name) ? ["kapital", null] : [legacyNeutralKind({ privat: false, categories: [name], tax: 0 }, rechtsform)];
 
 /** Positionen mit Betrag; nennt die Quelle zu keiner einen, alle */
 function countedPositions(voucher: KindVoucher): readonly LegacyCategoryRow[] {
@@ -69,11 +81,12 @@ export function namedAccountKinds(voucher: KindVoucher, rechtsform: Rechtsform):
   return countedPositions(voucher).flatMap((position) => {
     if (position.tax !== 0) return [null];
     if (ownKeyOf(position.categoryId, voucher.source) === PRIVATENTNAHME) return ["privat" as const];
-    return categoryTexts(voucher, position).flatMap((name) =>
-      isKapitalgesellschaft(rechtsform)
-        ? [legacyNeutralKind({ privat: false, categories: [name], tax: 0 }, rechtsform)]
-        : ownerKinds(name, hasExpenseKey(position, voucher.source)),
-    );
+    return categoryTexts(voucher, position).flatMap((name) => {
+      // Umsatzsteuer an das Finanzamt und weitere Standardnamen von Papierkram, hier je Kategorie statt für den ganzen Beleg
+      const stated = voucher.source === "papierkram-export" ? papierkramCategoryAccountKind(name) : null;
+      if (stated) return [stated];
+      return isKapitalgesellschaft(rechtsform) ? corporateKinds(name, rechtsform) : ownerKinds(name, hasExpenseKey(position, voucher.source));
+    });
   });
 }
 
@@ -88,20 +101,21 @@ export function openAccountKinds(
 
 /** Das Anlagevermögen selbst oder Güter, die nie geringwertig sind: § 6 Abs. 2 EStG gilt nur für bewegliche abnutzbare */
 const FIXED_ASSETS =
-  /anlagevermögen|anlagevermoegen|anlagegut|anlagegüter|sachanlage|(?<!\p{L})(grundstücke?|grund und boden|\p{L}*gebäude|immobilien?|beteiligung(en)?|finanzanlagen?|wertpapiere?)(?!\p{L})/iu;
+  /anlagevermögen|anlagevermoegen|anlagegut|anlagegüter|sachanlage|(?<!\p{L})(grundstücke?|grund und boden|\p{L}*gebäude|immobilien?|beteiligung(en)?|finanzanlagen?|wertpapiere?|(firmen|geschäfts|praxis)wert|immaterielle\p{L}*)(?!\p{L})/iu;
 /** Namen wie die DATEV-Anlagekonten (ASSET_ACCOUNT_NAMES), dazu „Anschaffungen“ aus Lexware Office (Hilfe-Artikel 548146) */
 const ASSET_NAMES =
-  /(?<!\p{L})((büro)?maschinen?|pkw|lkw|(kraft|personenkraft|lastkraft|firmen|dienst|geschäfts)?(fahrzeuge?|wagen)|fahrzeugkauf|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en)?)(?!\p{L})/iu;
+  /(?<!\p{L})(\p{L}*maschinen?|technische anlagen|pkw|lkw|\p{L}*fahrzeuge?|(kraft|personenkraft|lastkraft|firmen|dienst|geschäfts)?wagen|fahrzeugkauf|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en|skosten)?)(?!\p{L})/iu;
 const RUNNING_COSTS =
-  /kosten|aufwand|aufwend|reparatur|wartung|instandhaltung|miete|leasing|versicherung|steuer|zins|gebühr|abschreibung|nutzung|reinigung|treibstoff|kraftstoff|benzin|diesel|tanken|maut|tüv|ersatzteil|betriebsstoff|hilfsstoff|pacht|hausmeister|heizung|müll|abgabe|renovierung/i;
+  /kosten|aufwand|aufwend|reparatur|wartung|instandhaltung|(?<!ver)miet|leih|leasing|versicherung|steuer|zins|gebühr|abschreibung|nutzung|reinigung|treibstoff|kraftstoff|benzin|diesel|tanken|maut|tüv|ersatzteil|betriebsstoff|hilfsstoff|pacht|hausmeister|heizung|müll|abgabe|renovierung/i;
 
-function isNamedAsset(name: string, net: number): boolean {
-  if (RUNNING_COSTS.test(name)) return false;
+/** `credit`: Gutschrift. Die GWG-Grenze gilt für die Anschaffung, deren Betrag eine Gutschrift nicht nennt */
+function isNamedAsset(name: string, net: number, credit: boolean): boolean {
+  if (RUNNING_COSTS.test(name.replace(/anschaffungskosten/gi, "Anschaffung"))) return false;
   // Über fünf Jahre verteilt, schon ab 250,01 € (§ 6 Abs. 2a EStG)
   if (/sammelposten/i.test(name)) return true;
   if (/gwg|geringwertig/i.test(name)) return false;
   // Bis zur GWG-Grenze ist der ganze Betrag im Jahr der Anschaffung abziehbar (§ 6 Abs. 2 EStG)
-  return FIXED_ASSETS.test(name) || (Math.abs(net) > GWG_LIMIT && ASSET_NAMES.test(name));
+  return FIXED_ASSETS.test(name) || ((credit || net > GWG_LIMIT) && ASSET_NAMES.test(name));
 }
 
 /** Ob eine Position eines Ausgabebelegs ins Anlagenverzeichnis gehört: Übernommen stünde sie ganz im Aufwand, neben der AfA der Anlage */
@@ -111,9 +125,10 @@ export function hasAsset(voucher: KindVoucher, known: SevdeskAccountCategories):
     const categories = sevdeskPositionCategories(voucher.positions, sevdeskPositionAccountsOf(voucher.raw), known) ?? [];
     return categories.some((category, i) => category?.art === "anlage" && (voucher.positions[i]!.net !== 0 || voucher.positions[i]!.tax !== 0));
   }
+  const credit = voucher.positions.reduce((sum, p) => sum + p.net, 0) < 0;
   return countedPositions(voucher).some(
     (position) =>
       ownKeyOf(position.categoryId, voucher.source) === "anlage" ||
-      (!hasExpenseKey(position, voucher.source) && categoryTexts(voucher, position).some((name) => isNamedAsset(name, position.net))),
+      (!hasExpenseKey(position, voucher.source) && categoryTexts(voucher, position).some((name) => isNamedAsset(name, position.net, credit))),
   );
 }

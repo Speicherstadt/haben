@@ -156,7 +156,7 @@ Ein übernommener offener Ausgabebeleg behält die Kategorie jeder Position. Pos
 
 ### Weder Einnahme noch Ausgabe
 
-sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Umsatzsteuer weg, deren Positionen alle auf Privat- ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Geldtransit- oder Darlehenskonten oder den [Verrechnungskonten der Umsatzsteuer](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) stehen, etwa SKR03 1780 oder 1545 bzw. SKR04 3820 oder 1420, bei GmbH und UG auch die Konten für Gesellschafter, Kapital und Steuern vom Einkommen. Steht bei einem offenen Posten nur ein Teil auf einem solchen Konto, heißt der Grund „teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen“: in sevDesk prüfen und von Hand erfassen.
+sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Umsatzsteuer weg, deren Positionen alle auf Privat- ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Geldtransit- oder Darlehenskonten oder den [Verrechnungskonten der Umsatzsteuer](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) stehen, etwa SKR03 1780 oder 1545 bzw. SKR04 3820 oder 1420, bei GmbH und UG auch die Konten für Gesellschafter, Kapital und Steuern vom Einkommen. Steht bei einem offenen Posten nur ein Teil auf einem solchen Konto, ist er mit dem Grund „teils Privates …“ gesperrt ([was du tust](umzug.md#was-nicht-übernommen-wird)).
 
 ### Steuerarten im Abgleich
 

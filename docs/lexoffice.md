@@ -110,7 +110,7 @@ Bei Schlussrechnungen rechnet Haben die verrechneten Abschläge je Steuersatz he
 
 - **Zahllast der Voranmeldung:** Lexware Office führt sie als Ausgabebeleg des Finanzamts mit einer Nummer wie „UStVA-2026-10“. Haben erkennt sie daran oder am Finanzamt als Kontakt mit Umsatzsteuer in Kategorie oder Nummer und übernimmt sie nicht als Beleg ([Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)).
 - **Kategorie** eines übernommenen Ausgabebelegs leitet Haben je Position grob aus dem Kategorienamen ab.
-- **Privates, Darlehen, Gewerbesteuer, Einkommensteuer und Anlagegüter** erkennt Haben am Namen der Kategorie und übernimmt solche Belege nicht, Anlagegüter nur bei EÜR ([Gründe](umzug.md#was-nicht-übernommen-wird)). Einen frei vergebenen Namen, der es nicht sagt, erkennt Haben nicht.
+- **Privates, Darlehen, Gewerbesteuer, Einkommensteuer und Anlagegüter** erkennt Haben am Namen der Kategorie und übernimmt solche Belege nicht, Anlagegüter nur bei EÜR ([Gründe](umzug.md#was-nicht-übernommen-wird)).
 - **Exporte:** den IDEA-Export für die Betriebsprüfung und den DATEV-Export findest du unter **Einstellungen › Export**.
 
 ### Einordnung bei GmbH und UG

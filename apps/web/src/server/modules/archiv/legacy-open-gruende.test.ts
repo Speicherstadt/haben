@@ -43,7 +43,7 @@ describe("Gründe gegen die Übernahme", () => {
 
   it("nennt bei Umsatzsteuer und Säumniszuschlag (SKR03 2103, SKR04 7303) im selben Beleg auch die Umsatzsteuer", () => {
     expect(blockerFor(voucher(0), input(["umsatzsteuer", null]))).toBe(
-      "teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in sevDesk prüfen und von Hand erfassen",
+      "teils Privates, Gesellschafter, Darlehen, Geldtransit, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in sevDesk prüfen, nur den betrieblichen Teil von Hand erfassen und den Rest der Zahlung im Bankabgleich zuordnen",
     );
   });
 

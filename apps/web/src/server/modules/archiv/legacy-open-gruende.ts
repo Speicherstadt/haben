@@ -12,6 +12,7 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import type { LegacyFileState } from "../../db/schema.ts";
 import type { schema } from "../../db/index.ts";
 import { takeoverFileIssue } from "./dateistand.ts";
+import { categoryTexts } from "./legacy-kategorie.ts";
 import { isIncomeTaxName } from "./legacy-open-arten.ts";
 import { VAT_REASON, vatPaymentBlocker } from "./legacy-open-ust.ts";
 import type { PositionsProblem } from "./legacy-open-positionen.ts";
@@ -62,15 +63,15 @@ const INCOME_TAX_REASON = "Einkommensteuer – privat, kein offener Posten; die 
 
 function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
   if (isKapitalgesellschaft(rechtsform) || !accountKinds?.length) return null;
-  const names = voucher.categories.map((c) => c.name);
+  const names = voucher.categories.flatMap((c) => categoryTexts(voucher, c));
   // sevDesk nennt das Konto; dessen Kontoart „privat“ sagt schon genug
-  if (voucher.source !== "sevdesk" && accountKinds.every((k) => k === "privat") && names.every(isIncomeTaxName)) return INCOME_TAX_REASON;
+  if (voucher.source !== "sevdesk" && accountKinds.every((k) => k === "privat") && names.length > 0 && names.every(isIncomeTaxName)) return INCOME_TAX_REASON;
   const trade = accountKinds.filter((k) => k === "ertragsteuern").length;
   return trade === 0 ? null : trade === accountKinds.length ? TRADE_TAX_REASON : mixedReason(voucher);
 }
 
 const mixedReason = (voucher: LegacyVoucher) =>
-  `teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
+  `teils Privates, Gesellschafter, Darlehen, Geldtransit, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen, nur den betrieblichen Teil von Hand erfassen und den Rest der Zahlung im Bankabgleich zuordnen`;
 
 function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
   // Kontoart je Position, bei sevDesk auch mit Umsatzsteuer. Liegt nur ein Teil auf einem solchen Konto, lässt sich der Beleg
@@ -103,7 +104,7 @@ const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
 
 /** Nur bei EÜR, wie NON_DEDUCTIBLE_REASONS: Mit Bilanz steht das Anlagegut in den alten Büchern, gebucht wird nur die Verbindlichkeit */
 const ASSET_REASON =
-  "Anlagegut – abziehbar ist nur die Abschreibung, ohne Abnutzung erst der Verkauf oder die Entnahme, Haben zöge aber die ganze Zahlung ab; unter Anlagen übernehmen und die Zahlung mit der Steuerberatung klären";
+  "Anlagegut – Haben zöge die ganze Zahlung als Ausgabe ab, abziehbar ist aber nur die Abschreibung, bei Grund und Boden oder Beteiligungen sind es die Kosten erst bei Verkauf oder Entnahme; nicht als Beleg erfassen, bewegliche Güter unter Anlagen übernehmen, falls sie dort fehlen, und die Zahlung mit der Steuerberatung klären";
 
 /** Sie mindert die Anschaffungskosten; Gutschriften zu Anlagen kann Haben nicht buchen (docs/anlagen.md) */
 const ASSET_CREDIT_REASON =
