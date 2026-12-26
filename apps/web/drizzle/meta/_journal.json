@@ -4387,8 +4387,22 @@
     {
       "idx": 626,
       "version": "7",
-      "when": 1798241714348,
-      "tag": "0626_kontakt_kundenart",
+      "when": 1798240914508,
+      "tag": "0626_planposten",
+      "breakpoints": true
+    },
+    {
+      "idx": 627,
+      "version": "7",
+      "when": 1798240926228,
+      "tag": "0627_planposten_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 628,
+      "version": "7",
+      "when": 1798245048623,
+      "tag": "0628_kontakt_kundenart",
       "breakpoints": true
     }
   ]
