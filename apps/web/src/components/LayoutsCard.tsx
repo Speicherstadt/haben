@@ -205,7 +205,7 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
               <a className="btn btn-sm" href={`${DOWNLOAD}?datei=layout&id=${layout.id}`} download>
                 Herunterladen
               </a>
-              <LayoutErsetzen layout={layout} busy={busy} run={run} setNotice={setNotice} />
+              <LayoutReplace layout={layout} busy={busy} run={run} setNotice={setNotice} />
               <button type="button" className="btn btn-sm" onClick={() => setEditing({ id: layout.id, name: layout.name })}>
                 Umbenennen
               </button>
@@ -242,7 +242,7 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
 }
 
 /** Neue Datei für ein Layout der Liste; braucht sie Pakete, fragt Haben erst nach */
-function LayoutErsetzen({ layout, busy, run, setNotice }: { layout: LayoutRow } & Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice">) {
+function LayoutReplace({ layout, busy, run, setNotice }: { layout: LayoutRow } & Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice">) {
   const router = useRouter();
   const replace = useServerFn(replaceLayout);
   const knopf = useRef<HTMLButtonElement>(null);

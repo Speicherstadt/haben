@@ -123,6 +123,11 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   await hochladen(page).getByLabel("Name").press("Enter");
   await abbrechen();
   await expect(hochladen(page).getByLabel("Name")).toBeFocused();
+  // Safari gibt einem angeklickten Knopf den Fokus nicht; hier nachgestellt mit einem Klick, bei dem nichts den Fokus hat
+  await hochladen(page).getByLabel("Name").blur();
+  await pruefen.dispatchEvent("click");
+  await abbrechen();
+  await expect(pruefen).toBeFocused();
 
   await datei(page, "Mit Paket", quelltext);
   await frage.getByRole("button", { name: "Pakete laden und prüfen" }).click();
