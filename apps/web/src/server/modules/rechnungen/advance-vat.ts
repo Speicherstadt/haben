@@ -18,7 +18,7 @@ import { abgrenzungenEinzeln } from "./abgrenzung-ruecknahme.ts";
 import { gebuchteAbgrenzung, gebuchteSteueranteile, hatVerrechnung, UMBUCHUNGSTEXTE, verrechnungstage } from "./advance-vat-gebucht.ts";
 import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly, type ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { rechnungKost1Gewichte } from "./rechnung-kost1.ts";
+import { type Ausfall, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
 import { mitNeuerKorrektur, umbuchungKost1 } from "./umbuchung-kost1.ts";
 import { invoiceTaxReader, zeilenZurRechnung } from "./invoice-tax.ts";
 
@@ -196,7 +196,7 @@ export async function steuerUmbuchungen(
   before: Stand & Pick<ManagedAdvancePlan, "kette" | "mitLeistung">,
   after: ManagedAdvancePlan,
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
-  verrechnetAm?: string,
+  { verrechnetAm, ausfall }: { verrechnetAm?: string | undefined; ausfall?: Ausfall | undefined } = {},
 ): Promise<{ books: Awaited<ReturnType<typeof openBooks>>; postings: Posting[] } | null> {
   const { steuer, bilanz, stand: davor } = await nochZuBuchen(tx, before, after, verrechnetAm);
   const changes = mitNeuerKorrektur(steuer, before.kette, after.kette);
@@ -205,7 +205,7 @@ export async function steuerUmbuchungen(
   const books = await openBooks(tx);
   const postings: Posting[] = [];
   const stand: TaxShare[] = davor.flatMap((change) => change.shares);
-  const teilung = await umbuchungKost1(tx, after, gewichte);
+  const teilung = await umbuchungKost1(tx, after, gewichte, ausfall);
   for (const { date, shares: aenderung } of changes) {
     const { shares, kost1 } = teilung(stand, aenderung);
     stand.push(...shares);
@@ -259,11 +259,14 @@ export async function withAdvanceVatChange<T>(
   {
     erloese,
     verrechnetAm,
+    ausfall,
   }: {
     /** Beim Festschreiben: die Erlöse je Satz und KOST1, solange die Buchung der Rechnung noch nicht im Journal steht (#484) */
     erloese?: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>;
     /** Beim Verrechnen und Aufheben einer Verrechnung: deren Tag */
     verrechnetAm?: string;
+    /** Bei einer Zahlung: der Rest, den derselbe Schritt danach ausbucht */
+    ausfall?: Ausfall | undefined;
   } = {},
 ): Promise<T> {
   if (!invoiceId) return work();
@@ -275,7 +278,7 @@ export async function withAdvanceVatChange<T>(
     const after = await loadAdvanceVatPlan(original, tx);
     // KOST1 der Steuer und Meldebasis folgt den Erlösen der Rechnung (#484); bis dahin Gebuchtes ist der Stand davor
     const gewichte = erloese && erloese.size > 0 && original.id === invoiceId ? erloese : await rechnungKost1Gewichte(tx, original.id);
-    const umbuchungen = await steuerUmbuchungen(tx, original.id, before[i]!, after, gewichte, verrechnetAm);
+    const umbuchungen = await steuerUmbuchungen(tx, original.id, before[i]!, after, gewichte, { verrechnetAm, ausfall });
     if (!umbuchungen) continue;
     for (const posting of umbuchungen.postings) await post(tx, umbuchungen.books, posting);
   }

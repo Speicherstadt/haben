@@ -36,6 +36,16 @@ import { verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-ste
 type Gewichte = Map<BasisPoints, readonly Kost1Betrag[]>;
 
 /**
+ * Skonto oder Forderungsausfall auf die Rechnung, den derselbe Schritt gleich nach einer Zahlung bucht: Anteile je Satz und, falls
+ * die Erlöse eine KOST1 tragen, deren Teile (ausbuchungKost1)
+ */
+export interface Ausfall {
+  invoiceId: string;
+  shares: TaxShare[];
+  kost1?: Kost1JeSatz | undefined;
+}
+
+/**
  * Die Erlöse der Rechnung je Satz und KOST1, wie ihre eigene Buchung sie trägt: Zeilen auf Erlös- und Anlagenabgangskonten
  * mit Steuerschlüssel, mit dem Vorzeichen von Haben minus Soll. Eine Ersatzrechnung bucht nur die Gegenbuchung des
  * Papierstornos (restorePaperCancellation); deren Zeilen sind ihre Erlöse und zählen mit. Die Abgrenzung bei Bilanz und die
