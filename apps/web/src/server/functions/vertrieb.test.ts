@@ -259,6 +259,49 @@ describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ nicht erfährt (Postgres, 
     await expect(speichere(mitBezug(zweite.id), id)).rejects.toThrow("nur der Inhaber");
   }, 60_000);
 
+  /** Festgeschriebener Lieferschein, den noch keine Position abrechnet */
+  const lieferschein = async (kunde: string) => {
+    const rechnung = await festgeschrieben(kunde, 100_00);
+    const { id } = await invoices.createInvoiceDeliveryNoteDraft(actor, rechnung.id, "2026-09-02");
+    const { number } = await invoices.finalizeDeliveryNote(actor, id);
+    return { id, number };
+  };
+  const mitLieferschein = (deliveryNoteId: string | null) => eingabe(contactId, 100_00, { lines: [{ ...position, unitPrice: 100_00, deliveryNoteId }] });
+
+  it("ordnet keinen Lieferschein neu zu und nennt dabei weder dessen Nummer noch die Rechnung", async () => {
+    const [frei, abgerechnet, fremd] = [await lieferschein(contactId), await lieferschein(contactId), await lieferschein(await andererKunde())];
+    const entwurfMit = await speichere(mitLieferschein(abgerechnet.id), null, inhaber);
+    const { number } = await invoices.finalizeInvoice(actor, entwurfMit.id, kleinunternehmerStand);
+    const { id } = await speichere(mitLieferschein(null));
+    for (const note of [frei, abgerechnet, fremd]) {
+      for (const ziel of [null, id]) {
+        const fehler: Error = await speichere(mitLieferschein(note.id), ziel).then(
+          () => expect.unreachable(),
+          (e) => e,
+        );
+        expect(fehler.message).toMatch(/nur der Inhaber/);
+        expect(fehler.message).not.toContain(note.number);
+        expect(fehler.message).not.toContain(number);
+      }
+    }
+  }, 60_000);
+
+  it("speichert einen Entwurf mit Lieferschein weiter und kann dessen Position entfernen", async () => {
+    const { id } = await speichere(mitLieferschein((await lieferschein(contactId)).id), null, inhaber);
+    const [zeile] = await sql`select delivery_note_id from invoice_lines where invoice_id = ${id}`;
+    await speichere(mitLieferschein(zeile!.delivery_note_id), id);
+    expect((await hole(id)).lines[0].deliveryNoteId).toBe(zeile!.delivery_note_id);
+    await speichere(mitLieferschein(null), id);
+    expect((await hole(id)).lines[0].deliveryNoteId).toBeNull();
+  }, 60_000);
+
+  it("nennt in der Vorschau keinen Lieferschein", async () => {
+    const { id, number } = await lieferschein(contactId);
+    const text = await vorschau({ contactId, lines: [{ ...position, unitPrice: 100_00, deliveryNoteId: id }] });
+    expect(text).toContain("Verlegen");
+    expect(text).not.toContain(number);
+  }, 60_000);
+
   it("nennt in der Vorschau nur Abschläge, die der Editor für diesen Kunden anbietet", async () => {
     const anderer = await andererKunde();
     const blatt = async (deductionOf: string) =>
