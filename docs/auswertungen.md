@@ -115,7 +115,7 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 
 Hat eine Rechnung eine Korrektur, teilt die EÜR ihre Einnahmen so auf Netto und Umsatzsteuer auf wie die Voranmeldung, auch mit Skonto oder Forderungsausfall:
 
-- **Ist:** Die Voranmeldung meldet die Zahlungen, die EÜR teilt jede genauso auf.
+- **Ist**, bei Soll auch [Anzahlungen vor Leistung](rechnungen.md#abschlags--und-schlussrechnung): Die Voranmeldung meldet die Zahlungen, die EÜR teilt jede genauso auf.
 - **Soll:** Die Voranmeldung meldet Rechnung, Korrektur und [Ausbuchung](rechnungen-korrigieren.md#ausbuchen). Eine Zahlung vor der [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) ist dagegen noch nach der ganzen Rechnung aufgeteilt, auch auf die zurückgenommene Position. Den Unterschied berichtigt Haben an dem Tag, an dem die Rechnung erledigt ist, etwa durch die Verrechnung. Liegt er in einem späteren Jahr als die Zahlung, bleibt das Jahr der Zahlung, wie es war.
 
 Beispiel bei Soll: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto. Eine Korrektur nimmt die 100,00 € zurück, der Kunde zahlt 1.190,00 €, danach verrechnest du Rechnung und Korrektur.
@@ -126,7 +126,7 @@ Beispiel bei Soll: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % net
 | Berichtigung am Tag der Verrechnung | −9,25 € | 9,25 € |
 | Einnahmen wie in der Voranmeldung | 1.000,00 € | 190,00 € |
 
-Die Summe der Einnahmen und der Gewinn ändern sich dadurch nicht.
+Die Summe der Einnahmen und der Gewinn der ganzen Firma ändern sich dadurch nicht, die Aufteilung auf [Kostenstellen](buchhaltung.md#kostenstellen) und Betriebe schon.
 
 ### Steuerkonten im übernommenen Journal
 
@@ -268,6 +268,7 @@ Die Auswertung ist eine Vorschau und ersetzt nicht die Anlage EÜR. Bekannte Lü
 
 - Die Auswertung nennt keine Zeilennummern der Anlage EÜR; die ordnet Haben unter [Jahreserklärungen](jahreserklaerung.md#anlage-eür) zu.
 - Bei Regelbesteuerten landen Umsätze zu 0 %, Reverse Charge, Drittland und steuerfreie Umsätze gemeinsam unter „Umsatzsteuerfreie und nicht steuerbare Betriebseinnahmen“.
+- Bei Soll und einer [Vorauszahlung](rechnungen.md#vorauszahlung-auf-normale-rechnungen) berichtigt die EÜR Netto und Umsatzsteuer schon, wenn die Rechnung durch die Verrechnung erledigt ist, die Voranmeldung erst mit der Leistung. Liegt der Jahreswechsel dazwischen, stimmen beide nur über beide Jahre zusammen überein.
 - Bei GmbH und UG zählt eine übernommene Buchung ohne Forderung oder Verbindlichkeit mit ihrem Datum, auch eine Abschlussbuchung ohne Zahlung wie eine Rückstellung.
 - Private Kfz-Nutzung rechnet Haben nur nach der 1-%-Regel ([Anlagen](anlagen.md)), ein Fahrtenbuch fehlt. Für das häusliche Arbeitszimmer gibt es die Jahrespauschale und die Kategorie `arbeitszimmer` ([Pauschalen](pauschalen.md#arbeitszimmer-jahrespauschale)); ob es den Mittelpunkt deiner Arbeit bildet, prüft Haben nicht.
 

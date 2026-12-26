@@ -20,7 +20,7 @@ const WIE_GEZAHLT = { einnahmenSteuerpflichtig: 100_925, vereinnahmteUst: 18_075
 
 describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuchung (Postgres, #3907)", () => {
   const u = umgebung();
-  const { beleg, rechnung, korrektur, ausbuchen, verrechne, zahle, gemeldet, einnahmen } = zweiSaetze(u);
+  const { beleg, rechnung, korrektur, ausbuchen, verrechne, zahle, gemeldet, kennzahlen, einnahmen } = zweiSaetze(u);
 
   async function hebeZahlungAuf(umsatz: string, date: string) {
     const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${umsatz} and reverses_id is null`;
@@ -131,6 +131,19 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
     60_000,
   );
 
+  it("soll: Beginnt die Leistung erst im neuen Jahr, berichtigt die Voranmeldung mit ihr, die EÜR schon mit der Verrechnung", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await rechnung({ serviceFrom: "2026-01-15", serviceTo: "2026-01-31" }, "2025-11-03");
+    const korrekturId = await korrektur(id, "2025-11-20");
+    await zahle(id, 119_000, "2025-12-05");
+    await verrechne(id, korrekturId, 10_700, "2025-12-10");
+    // Bis zur Leistung meldet die Voranmeldung die Zahlung: 1.009,25 € / 180,75 €
+    expect(await kennzahlen(12, 2025)).toEqual({ kz81: 91_750, tax81: 17_433, kz86: 9_175, tax86: 642 });
+    expect(await kennzahlen(1)).toEqual({ kz81: 8_250, tax81: 1_567, kz86: -9_175, tax86: -642 });
+    expect(await einnahmen(2025)).toEqual(NACH_DER_KORREKTUR);
+    expect(await einnahmen(2026)).toEqual({});
+  });
+
   describe("danach aufgehoben oder storniert", () => {
     it.each(VERSTEUERUNG)("%s: Verrechnung aufgehoben und mit anderem Datum neu gebucht", async (versteuerung) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
@@ -140,6 +153,21 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
       await verrechne(id, korrekturId, 10_700, "2026-11-11");
       expect(await einnahmen()).toEqual(versteuerung === "soll" ? NACH_DER_KORREKTUR : WIE_GEZAHLT);
       expect(await einnahmen()).toEqual(await gemeldet());
+    });
+
+    it.each(["SKR03", "SKR04"] as const)("%s/soll: 2025 verrechnet, 2026 aufgehoben und neu gebucht: 2025 bleibt", async (kontenrahmen) => {
+      await firma(u, { kontenrahmen, versteuerung: "soll" });
+      const id = await rechnung(undefined, "2025-11-03");
+      const korrekturId = await korrektur(id, "2025-11-20");
+      await zahle(id, 119_000, "2025-12-05");
+      const verrechnung = await verrechne(id, korrekturId, 10_700, "2025-12-10");
+      expect(await einnahmen(2025)).toEqual(NACH_DER_KORREKTUR);
+      await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-01-10", "falsches Datum");
+      expect(await einnahmen(2025)).toEqual(NACH_DER_KORREKTUR);
+      expect(await einnahmen(2026)).toEqual({ einnahmenSteuerpflichtig: 925, vereinnahmteUst: -925 });
+      await verrechne(id, korrekturId, 10_700, "2026-01-11");
+      expect(await einnahmen(2025)).toEqual(NACH_DER_KORREKTUR);
+      expect(await einnahmen(2026)).toEqual({});
     });
 
     it.each(VERSTEUERUNG)("%s: Zuordnung aufgehoben und neu gebucht", async (versteuerung) => {
@@ -169,6 +197,23 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
       const storno = await u.invoices.cancelInvoice(actor, id, "2026-11-11");
       await zahle(storno.id, -50_000, "2026-11-12");
       await zahle(storno.id, -69_000, "2026-11-13");
+      expect(await einnahmen()).toEqual({});
+    });
+
+    it.each(RAHMEN)("$kontenrahmen/soll, $name: Storno, vor #3862 mit seinen Sätzen erstattet: keine Einnahmen", async ({ kontenrahmen, angaben }) => {
+      await firma(u, { kontenrahmen, versteuerung: "soll" });
+      const id = await rechnung(angaben);
+      const verrechnung = await verrechne(id, await korrektur(id), 10_700, "2026-09-15");
+      await zahle(id, 119_000, "2026-10-06");
+      await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-11-10", "Auftrag geplatzt");
+      const storno = await u.invoices.cancelInvoice(actor, id, "2026-11-11");
+      await zahle(storno.id, -119_000, "2026-11-12");
+      // 1.190,00 € nach den 1.190,00 € und 107,00 € des Stornos
+      const wieStorno = [
+        { rate: 1900, base: -91_750, tax: -17_433 },
+        { rate: 700, base: -9_175, tax: -642 },
+      ];
+      await speichereAnteile(u, wieStorno, storno.id);
       expect(await einnahmen()).toEqual({});
     });
 
