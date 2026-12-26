@@ -15,7 +15,7 @@ import {
 import { and, asc, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql, echterImport } from "../../db/bank-open.ts";
 import { today } from "../../today.ts";
 import { anfangsbestandEintragen, anfangsbestandMoeglich, anfangsbestandSchema, saldoAngaben } from "./dienstleister-saldo.ts";
@@ -350,8 +350,8 @@ export async function accountForIban(tx: Tx, iban: string, name?: string) {
 }
 
 /** Alle eigenen Konten mit Zweck, für Vorschläge ohne Rechnung */
-export async function ownAccounts(): Promise<OwnAccount[]> {
-  return db
+export async function ownAccounts(q: Db | Tx = db): Promise<OwnAccount[]> {
+  return q
     .select({
       id: schema.bankAccounts.id,
       name: schema.bankAccounts.name,

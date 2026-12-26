@@ -44,8 +44,8 @@ function attachSharedOrderReferences(
 }
 
 /** Festgeschriebene Rechnungen und Korrekturen, dazu die Stornos, mit Kontakt und Bestellnummern */
-async function finalInvoiceRows() {
-  const invoices = await db
+async function finalInvoiceRows(q: Db | Tx) {
+  const invoices = await q
     .select({
       id: schema.invoices.id,
       kind: schema.invoices.kind,
@@ -69,7 +69,7 @@ async function finalInvoiceRows() {
     .leftJoin(schema.contacts, eq(schema.contacts.id, schema.invoices.contactId))
     .where(and(eq(schema.invoices.status, "final"), inArray(schema.invoices.kind, ["rechnung", "korrektur"])))
     .orderBy(asc(schema.invoices.number));
-  const stornos = await db
+  const stornos = await q
     .select({
       id: schema.invoices.id,
       correctsId: schema.invoices.correctsId,
@@ -89,9 +89,9 @@ async function finalInvoiceRows() {
 }
 
 /** Gebuchte Belege mit Zahlung über die Bank, nicht storniert */
-function bookedBankDocuments() {
+function bookedBankDocuments(q: Db | Tx) {
   return (
-    db
+    q
       .select({
         id: schema.documents.id,
         invoiceNumber: schema.documents.invoiceNumber,
@@ -200,10 +200,11 @@ async function attachSkontoNachKorrektur(
   items: OpenItem[],
   invoices: { id: string; skonto: Parameters<typeof skontoZahlfristen>[0]; issueDate: string; gross: number }[],
   bundesland: Parameters<typeof skontoZahlfristen>[3],
+  q: Db | Tx,
 ): Promise<void> {
   const byId = new Map(invoices.map((inv) => [inv.id, inv]));
   const kandidaten = items.filter((item) => item.skonto && item.openCorrections);
-  const mixe = await restMixeNachKorrekturen(new Map(kandidaten.map((item) => [item.id, item.openCorrections!])));
+  const mixe = await restMixeNachKorrekturen(new Map(kandidaten.map((item) => [item.id, item.openCorrections!])), q);
   for (const item of kandidaten) {
     const inv = byId.get(item.id);
     if (!inv || !item.openCorrections || !mixe.has(item.id)) continue;
@@ -214,33 +215,40 @@ async function attachSkontoNachKorrektur(
 }
 
 /** Offene Rechnungen und Belege für den Abgleich */
-export async function openItems(): Promise<OpenItem[]> {
-  const { invoices, stornos } = await finalInvoiceRows();
+export async function openItems(q: Db | Tx = db): Promise<OpenItem[]> {
+  const { invoices, stornos } = await finalInvoiceRows(q);
   const cancelled = new Set(stornos.map((r) => r.correctsId));
   // Die eindeutige externe Referenz bleibt am Original. Für den Abgleich zählen Korrektur und Storno zur selben Bestellung.
   const externalIds = new Map(invoices.map((inv) => [inv.id, inv.externalId]));
   for (const inv of invoices) {
     if (inv.correctsId && !inv.externalId) externalIds.set(inv.id, externalIds.get(inv.correctsId) ?? null);
   }
-  const invoicePaid = await invoicePayments([...invoices.map((i) => i.id), ...stornos.map((st) => st.id)]);
-  const paperStornos = await paperCancellationIds(stornos.map((st) => st.id));
+  const invoicePaid = await invoicePayments([...invoices.map((i) => i.id), ...stornos.map((st) => st.id)], q);
+  const paperStornos = await paperCancellationIds(
+    stornos.map((st) => st.id),
+    q,
+  );
   // EndToEndIds der Lastschriften aus Haben (#445): ein Einzelumsatz aus einem CAMT-Auszug findet so seine Rechnung
-  const directDebitRefs = await directDebitReferences(invoices.map((i) => i.id));
+  const directDebitRefs = await directDebitReferences(
+    invoices.map((i) => i.id),
+    q,
+  );
 
-  const documents = await bookedBankDocuments();
+  const documents = await bookedBankDocuments(q);
   const documentPaid = await paidByTarget(
     "document_id",
     documents.map((d) => d.id),
+    q,
   );
   // Konto des Lieferanten und Referenzen der SEPA-Überweisungen aus Haben: Die Abbuchung findet so ihren Beleg
   const ids = documents.map((d) => d.id);
-  const [payees, decisions] = await Promise.all([documentPayees(ids), ibanDecisions(ids)]);
+  const [payees, decisions] = await Promise.all([documentPayees(ids, q), ibanDecisions(ids, q)]);
   // Feiertage für das Ende der Skontofrist (§ 193 BGB) wie beim Zahlungsziel: die im Bundesland der Firma
-  const { bundesland } = await loadCompany();
+  const { bundesland } = await loadCompany(q);
 
   // Erst wenn eine Rechnung auf ein weiteres Zahlungskonto lautet (#1887), sagt das Konto etwas; sonst stünde es an jedem
   // Vorschlag, auch nach einem Wechsel der eigenen IBAN
-  const weitere = new Set((await listBankverbindungen()).map((b) => b.iban));
+  const weitere = new Set((await listBankverbindungen(q)).map((b) => b.iban));
   const mitZielkonto = invoices.some((inv) => inv.zielIban && weitere.has(compactIban(inv.zielIban)));
   const items: OpenItem[] = [];
   for (const inv of invoices) {
@@ -269,7 +277,7 @@ export async function openItems(): Promise<OpenItem[]> {
   }
   attachSharedOrderReferences(items, invoices, cancelled);
   attachOpenCorrections(items, invoices);
-  await attachSkontoNachKorrektur(items, invoices, bundesland);
+  await attachSkontoNachKorrektur(items, invoices, bundesland, q);
   // Storno einer schon bezahlten Rechnung: die Erstattung wird der Stornorechnung zugeordnet
   for (const storno of stornos) {
     if (paperStornos.has(storno.id)) continue;

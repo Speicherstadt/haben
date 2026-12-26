@@ -257,7 +257,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(await text()).not.toContain("Umbuchungen untereinander");
     await sql`update bank_accounts set auto_transfer_enabled = true where name = 'Steuerkonto'`;
     expect(await text()).toMatch(
-      /Auf den Konten „Geschäftskonto“, „Steuerkonto“ bucht Haben Umbuchungen untereinander ohne Klick als Geldtransit.*fünf Tage.*IBAN des anderen Kontos.*noch nie zugeordnet.*REST-API.*gemeldeter Zeitraum.*„system:bank-zuordnung“.*aufheben/,
+      /Auf den Konten „Geschäftskonto“, „Steuerkonto“ bucht Haben Umbuchungen untereinander ohne Klick als Geldtransit.*fünf Tage.*IBAN des anderen Kontos.*noch nie zugeordnet.*REST-API.*gemeldeter Zeitraum.*abgeschlossenen Jahr oder vor der Eröffnung.*ohne Meldung offen.*„system:bank-zuordnung“.*aufheben/,
     );
     // Ein stillgelegtes Konto bucht nichts mehr, dann fehlt dem anderen die Gegenseite
     await sql`update bank_accounts set closed_on = '2026-01-31' where name = 'Steuerkonto'`;

@@ -69,6 +69,16 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
   const abgang = (tag: string, { iban = STEUER, betrag = 50_000, currency }: Angaben = {}) => umsatz(geschaeft, tag, -betrag, iban, currency);
   const zugang = (tag: string, { iban = GESCHAEFT, betrag = 50_000, currency }: Angaben = {}) => umsatz(steuer, tag, betrag, iban, currency);
 
+  /** Gebuchter Eingangsbeleg über 595 €, noch nicht bezahlt */
+  async function offenerBeleg() {
+    const belege = await import("../belege/index.ts");
+    const { id } = await belege.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x57]), filename: "software.jpg" });
+    const amounts = [{ taxRate: 1900 as const, net: 500_00, tax: 95_00 }];
+    const angaben = { supplierName: "Papierhaus Nord GmbH", supplierUstId: "", invoiceNumber: "PN-1", documentDate: "2026-09-15", dueDate: null };
+    await belege.updateDocument(actor, id, mitKontierung({ ...angaben, category: "software", payment: "bank", note: "", amounts }));
+    await belege.bookDocument(actor, id);
+  }
+
   /** Umsätze mit einer Zuordnung */
   const zugeordnet = async () => (await sql<{ id: string }[]>`select distinct transaction_id as id from allocations`).map((z) => z.id).toSorted();
 
@@ -197,12 +207,14 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
 
   it.each<[string, (tx: postgres.TransactionSql) => Promise<unknown>]>([
     ["verliert ein Konto den Haken", (tx) => tx`update bank_accounts set auto_transfer_enabled = false where id = ${steuer}`],
-    ["kommt ein zweiter Zugang dazu", (tx) => umsatz(steuer, "2026-10-03", 50_000, GESCHAEFT, "EUR", tx)],
+    ["kommt ein zweiter Zugang dazu", (tx) => umsatz(steuer, "2026-10-03", 59_500, GESCHAEFT, "EUR", tx)],
+    ["wird eine Rechnung über den Betrag festgeschrieben", async () => testrechnung(await testkunde())],
+    ["wird ein Beleg über den Betrag gebucht", () => offenerBeleg()],
   ])(
     "%s zwischen Auswahl und Buchung, bleibt es ein Vorschlag",
     async (_was, aendern) => {
-      await abgang("2026-10-01");
-      await zugang("2026-10-02");
+      await abgang("2026-10-01", { betrag: 59_500 });
+      await zugang("2026-10-02", { betrag: 59_500 });
       const { lauf } = await sql.begin(async (tx) => {
         // Hält die Buchung an, nachdem die Automatik das Paar ausgewählt hat
         const [sperre] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid from bank_accounts where id = ${steuer} for update`;
@@ -243,12 +255,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
   });
 
   it("nicht, wenn ein offener Beleg denselben Betrag hat: Der Abgang könnte seine Zahlung sein", async () => {
-    const belege = await import("../belege/index.ts");
-    const { id } = await belege.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x57]), filename: "software.jpg" });
-    const amounts = [{ taxRate: 1900 as const, net: 500_00, tax: 95_00 }];
-    const angaben = { supplierName: "Papierhaus Nord GmbH", supplierUstId: "", invoiceNumber: "PN-1", documentDate: "2026-09-15", dueDate: null };
-    await belege.updateDocument(actor, id, mitKontierung({ ...angaben, category: "software", payment: "bank", note: "", amounts }));
-    await belege.bookDocument(actor, id);
+    await offenerBeleg();
     await abgang("2026-10-01", { betrag: 59_500 });
     await zugang("2026-10-02", { betrag: 59_500 });
     expect(await auto.automatischZuordnen()).toEqual(NICHTS);
@@ -275,6 +282,18 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
     await abgang("2025-12-30");
     await zugang("2026-01-02");
     expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+  });
+
+  it("lässt Paare in einem abgeschlossenen Jahr ohne Meldung offen", async () => {
+    await sql`insert into year_closings (year) values (2025)`;
+    try {
+      await abgang("2025-12-30");
+      await zugang("2026-01-02");
+      expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+      expect(await zugeordnet()).toEqual([]);
+    } finally {
+      await leeren(sql)`truncate year_closings cascade`;
+    }
   });
 
   it("nennt in einer Fehlermeldung, um welche Umbuchung es geht", async () => {

@@ -16,10 +16,11 @@ import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
 import { externeHerkunft } from "./externe-herkunft.ts";
 import { openItems } from "./offene-posten.ts";
 import { lockTransactions } from "./payment-booking.ts";
-import { listTransactions } from "./transaction-list.ts";
+import { listTransactions, offeneMitBetrag } from "./transaction-list.ts";
 import { allocateTransferIn } from "./transfers.ts";
 import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
 import { mitHinweisen } from "./umsatzauswahl.ts";
+import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
 
 /** Eingeschaltet, weder stillgelegt noch ausgeschlossen, wie bei den Zahlungseingängen (auto-zuordnung.ts) */
 const mitAutomatik = (konto: Record<"autoTransferEnabled" | "closedOn" | "excludedAt", AnyPgColumn>) =>
@@ -109,24 +110,31 @@ async function vorgeschlagen(paare: readonly Paar[]): Promise<Paar[]> {
   );
 }
 
-/** Ob das Paar noch das einzige ist: Seit dem Vorschlag kann ein Import einen zweiten Umsatz gebracht haben */
-async function nochEindeutig(tx: Tx, { abgang, zugang }: Paar, konten: readonly { id: string; iban: string | null }[]): Promise<boolean> {
+/**
+ * Ob beide Seiten noch so vorgeschlagen würden wie bei der Auswahl: Seitdem kann ein Import einen zweiten Umsatz gebracht haben
+ * oder eine Rechnung oder ein Beleg über den Betrag offen geworden sein
+ */
+async function nochVorgeschlagen(tx: Tx, { abgang, zugang }: Paar): Promise<boolean> {
+  const own = await ownAccounts(tx);
   const [von, bis] = [abgang.bookingDate, zugang.bookingDate].toSorted();
   const vorrat = await offeneUebertragsKandidaten([abgang.amount, zugang.amount], von!, bis!, tx);
   const selbst = vorrat.find((umsatz) => umsatz.id === abgang.id);
-  return selbst !== undefined && eindeutigeGegenbuchung(selbst, (id) => konten.find((k) => k.id === id)?.iban, vorrat)?.id === zugang.id;
+  if (!selbst || eindeutigeGegenbuchung(selbst, (id) => own.find((k) => k.id === id)?.iban, vorrat)?.id !== zugang.id) return false;
+  const seiten = (await offeneMitBetrag([abgang.amount, zugang.amount], tx)).filter(({ id }) => id === abgang.id || id === zugang.id);
+  const posten = await vorschlagsverteilung(await openItems(tx), own, tx)(seiten);
+  return seiten.length === 2 && seiten.every(({ id }) => !posten.get(id)?.length);
 }
 
 /**
- * Bucht beide Seiten wie „Beide Seiten als Geldtransit buchen“; false, wenn eine inzwischen zugeordnet ist, ein weiterer Umsatz
- * in Frage kommt oder ein Konto den Haken nicht mehr hat. Die Sperre an den Konten, vor der an den Umsätzen wie beim Import,
- * hält es bis zur Buchung so.
+ * Bucht beide Seiten wie „Beide Seiten als Geldtransit buchen“; false, wenn eine inzwischen zugeordnet ist, ein Konto den Haken
+ * nicht mehr hat oder ein weiterer Umsatz oder offener Posten in Frage kommt. Die Sperre an den Konten, vor der an den Umsätzen
+ * wie beim Import, hält Haken und Umsätze bis zur Buchung so.
  */
 function paarBuchen({ abgang, zugang }: Paar): Promise<boolean> {
   return withActor(AUTO_ZUORDNUNG_ACTOR, async (tx) => {
     const a = schema.bankAccounts;
     const konten = await tx
-      .select({ id: a.id, iban: a.iban })
+      .select({ id: a.id })
       .from(a)
       .where(and(inArray(a.id, [abgang.bankAccountId, zugang.bankAccountId]), mitAutomatik(a)))
       .orderBy(asc(a.id))
@@ -134,7 +142,7 @@ function paarBuchen({ abgang, zugang }: Paar): Promise<boolean> {
     if (konten.length !== 2) return false;
     const ids = [abgang.id, zugang.id];
     await lockTransactions(tx, ids);
-    if ((await zugeordnet(ids, tx)) || !(await nochEindeutig(tx, { abgang, zugang }, konten))) return false;
+    if ((await zugeordnet(ids, tx)) || !(await nochVorgeschlagen(tx, { abgang, zugang }))) return false;
     await allocateTransferIn(tx, { transactionId: abgang.id, counterpartId: zugang.id });
     return true;
   });
