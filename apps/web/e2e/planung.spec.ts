@@ -3,7 +3,7 @@ import { currentDay, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
-import { bilder, gehe, mitServerAufrufen } from "./warten.ts";
+import { bilder, gehe, mitServerAufrufen, serverAufrufe } from "./warten.ts";
 
 /*
  * Auswertungen › Planung (#1611): aus dem Vorschlag einen Plan für das nächste Jahr anlegen, ansehen, am Handy lesen und wieder
@@ -400,3 +400,72 @@ for (const [name, groesse] of [
     await expect(feld).toHaveAttribute("aria-invalid", "true");
     await expect(feld).toBeFocused();
   });
+
+/** „Nicht eingeplant“ zeigt zwei Posten, oben steht schon eine einzeilige Meldung: Die Liste rückt um eine Zeile nach, sonst nichts */
+async function zweiPosten(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+  const uebernehmen = page.getByRole("button", { name: `${AUFWAND} übernehmen` });
+  await uebernehmen.click();
+  await page.getByRole("button", { name: `${AUFWAND} nicht einplanen` }).click();
+  await expect(page.getByRole("heading", { name: `Vorschlag ${JAHR}`, exact: true })).toBeFocused();
+  return uebernehmen;
+}
+
+test("Planung: Ein Doppelklick auf „Übernehmen“ übernimmt nur diesen Posten", async ({ page }) => {
+  await mitBetriebsfremdem(page, "Doppelklick", async () => {
+    await (await zweiPosten(page)).dblclick({ delay: 80 });
+    await expect(page.getByText(/ zählt im Vorschlag jetzt mit\.$/)).toBeVisible();
+    await bilder(page, 10);
+    await expect(page.getByRole("button", { name: "Sonstiger neutraler Ertrag übernehmen" })).toBeVisible();
+  });
+});
+
+test("Planung: Eine gehaltene Eingabetaste auf „Übernehmen“ übernimmt nur diesen Posten", async ({ page }) => {
+  await mitBetriebsfremdem(page, "gehalten", async () => {
+    await (await zweiPosten(page)).focus();
+    await page.keyboard.down("Enter");
+    await expect(page.getByRole("button", { name: `${AUFWAND} übernehmen` })).toHaveCount(0);
+    await bilder(page, 10);
+    // Playwright meldet den zweiten Druck ohne Loslassen als Wiederholung (`repeat`)
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await bilder(page, 10);
+    await expect(page.getByRole("button", { name: "Sonstiger neutraler Ertrag übernehmen" })).toBeVisible();
+  });
+});
+
+test("Planung: „Zurück“, während der neue Vorschlag lädt, stellt auch das Feld zurück", async ({ page }) => {
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+  const feld = page.getByLabel("Veränderung in %");
+  await feld.fill("5");
+  await mitServerAufrufen(page, () => feld.press("Enter"));
+  await expect(page).toHaveURL(/regler=500$/);
+  const tor = Promise.withResolvers<void>();
+  await page.route("**/_serverFn/**", async (route) => {
+    await tor.promise;
+    await route.continue().catch(() => undefined);
+  });
+  await feld.fill("50");
+  await feld.press("Enter");
+  await expect(page).toHaveURL(/regler=5000$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/regler=500$/);
+  tor.resolve();
+  await bilder(page, 10);
+  await expect(feld).toHaveValue("5");
+});
+
+test("Planung: Wer „Plan anlegen“ lange drückt, speichert keinen Vorschlag, der erst währenddessen kam", async ({ page }) => {
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+  await page.getByLabel("Veränderung in %").fill("50");
+  await page.getByRole("button", { name: "Plan anlegen" }).hover();
+  const aufrufe = serverAufrufe(page);
+  await page.mouse.down();
+  await bilder(page, 10);
+  await aufrufe.fertig({ keinerNoetig: true });
+  await page.mouse.up();
+  await expect(page.getByText(/^Noch nicht angelegt/)).toBeVisible();
+  await expect(page).toHaveURL(/regler=5000/);
+  await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
+});

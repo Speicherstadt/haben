@@ -317,6 +317,22 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     expect(adresse(900)).toBe("9");
   });
 
+  it("lädt nichts neu, wenn man das Feld ohne neue Veränderung verlässt, auch nicht nach einem zurückgenommenen Wert", () => {
+    const verlassen = (text?: string) => {
+      zeige();
+      if (text !== undefined) bauteil("vorgaben").eingabe.setText(text);
+      zeige();
+      const vorher = t.search;
+      bauteil("vorgaben").eingabe.verlassen();
+      const geladen = t.search !== vorher;
+      // Solange der Server rechnet, gilt noch die alte Adresse
+      t.search = vorher;
+      return geladen;
+    };
+    expect(verlassen()).toBe(false);
+    expect([verlassen("50"), verlassen("5"), verlassen()]).toEqual([true, true, false]);
+  });
+
   it("räumt „Noch nicht angelegt“ weg, sobald eine neue Vorgabe gilt", async () => {
     t.laedt = true;
     await klick("Plan anlegen");
