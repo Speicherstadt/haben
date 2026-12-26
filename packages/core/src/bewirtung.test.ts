@@ -100,9 +100,10 @@ describe("Positionen einer Bewirtung", () => {
     expect(bewirtungsbetraege(altbestand, { ...EURO, currency: "CHF", amounts }).gross).toBe(8_400);
   });
 
+  // Netto und Steuer je für sich gerundet, wie dieser Beleg gebucht ist (docs/adr/privatanteil-rundung.md)
   it.each([
-    ["EUR", 50, 4_200],
-    ["CHF", 50, 4_200],
+    ["EUR", 50, 4_199],
+    ["CHF", 50, 4_199],
     ["EUR", 33, 5_628],
     ["EUR", 100, 0],
   ])("zieht dort den Privatanteil ab, der am Beleg steht: %s, %i %%", (currency, privateShare, gross) => {

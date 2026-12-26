@@ -237,7 +237,7 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
 
   it.each([
     ["in Fremdwährung mit der Höhe laut Beleg", { currency: "CHF", exchangeRate: "0,95" }, 0, 8_400],
-    ["ohne seinen Privatanteil", { currency: "EUR" }, 50, 4_200],
+    ["ohne seinen Privatanteil", { currency: "EUR" }, 50, 4_199],
   ])("ergänzt einen gebuchten Beleg aus der Zeit vor den Positionen %s", async (_name, waehrung, privatanteil, gross) => {
     const id = await entwurf(waehrung);
     await belege.bookDocument(actor, id);
