@@ -75,6 +75,48 @@ test("Kette prüfen unterscheidet Betreiberhinweise von abgeschalteten und fehle
   }
 });
 
+// #2267: Der Befund entsteht an einem Eintrag im Audit-Log und verschwindet am Ende wieder; der Vermerk dazu bleibt und passt zu nichts mehr
+test("Kette prüfen führt einen Befund nach dem Vermerk getrennt als erklärt", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const akteur = (actor: string) =>
+    sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update audit_log set actor = ${actor} where seq = 2`;
+    });
+  const [original] = await sql`select actor from audit_log where seq = 2`;
+  try {
+    await akteur("e2e-eingriff");
+    await go("/einstellungen?bereich=betrieb");
+    const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
+    await card.getByRole("button", { name: "Kette prüfen", exact: true }).click();
+    await expect(card.getByRole("alert")).toContainText("1 Befunde");
+    await card.getByRole("button", { name: "Erklären: Audit-Log Nr. 2: Inhalt passt nicht zum Hash" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "Befund erklären" });
+    await dialog.getByRole("button", { name: "Als erklärt vermerken" }).click();
+    await expect(dialog).toContainText("Gib eine Begründung ein.");
+    await dialog.getByLabel("Begründung").fill("Eingriff bei der Umstellung, mit der Steuerberatung geklärt");
+    await dialog.getByRole("button", { name: "Als erklärt vermerken" }).click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(card.getByRole("status")).toContainText("zeigen keinen neuen Befund, 1 ist erklärt");
+    await expect(card.getByRole("status")).toBeFocused();
+    const erklaert = card.getByRole("region", { name: "Erklärte Befunde" });
+    await expect(erklaert).toContainText("Audit-Log Nr. 2: Inhalt passt nicht zum Hash");
+    await expect(erklaert).toContainText("Eingriff bei der Umstellung, mit der Steuerberatung geklärt");
+    await expect(card.getByRole("button", { name: /^Erklären/ })).toHaveCount(0);
+
+    // Noch einmal geändert: wieder ein neuer Befund
+    await akteur("e2e-eingriff-2");
+    await card.getByRole("button", { name: "Kette prüfen", exact: true }).click();
+    await expect(card.getByRole("alert")).toContainText("1 Befunde");
+    await expect(erklaert).toHaveCount(0);
+  } finally {
+    await akteur(original!.actor);
+    await sql.end();
+  }
+});
+
 // Die beiden sevDesk-Tests räumen ihre Daten an den Triggern vorbei weg (session_replication_role = replica). Danach meldet
 // „Kette prüfen“ die gelöschten Zeilen, weil sie im Audit-Log stehen (Abgleich nur anhängbarer Tabellen, #861). Deshalb
 // laufen sie erst nach den Tests zu „Kette prüfen“.

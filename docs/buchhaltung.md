@@ -88,6 +88,17 @@ Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.m
 
 Haben repariert nichts automatisch.
 
+#### Befund erklären
+
+Manche Befunde lassen sich klären, aber nicht mehr beseitigen, etwa ein Siegel, das nach einem Eingriff in die Datenbank fehlt. Der Inhaber vermerkt einen solchen Befund mit **Erklären** und einer Begründung. Danach steht er unter **Erklärte Befunde** mit Begründung, Datum und Person, getrennt von neuen, ebenso in der wöchentlichen Mail. Nur neue Befunde melden Prüfung und Mail als Alarm.
+
+- **Dauerhaft:** Der Vermerk steht im Änderungsprotokoll und lässt sich weder ändern noch löschen. Einen Vermerk, der im Protokoll fehlt oder davon abweicht, lässt die Prüfung nicht gelten und meldet ihn.
+- **Nur für diesen Stand:** Haben hält fest, wie der Datensatz beim Vermerk aussah. Ändert ihn danach jemand, ist der Befund wieder neu, auch bei gleichem Wortlaut. Das kann auch nach einem Update passieren, das der Tabelle eine vorbelegte Spalte hinzufügt.
+- **Nicht erklären** lassen sich abgeschaltete oder veränderte Sperren, der Kopf der Kette, eine abgebrochene Prüfung und Befunde, die keinen Datensatz nennen. Dafür fehlt der Knopf.
+- **Prüfwert und Test-Restore:** Der Vergleich mit einem Prüfwert und der [Test-Restore](installation-backup.md#test-restore) melden auch erklärte Befunde.
+
+Ein Vermerk hebt keine Festschreibung auf und ersetzt nicht die Klärung mit der Steuerberatung.
+
 ## Abgleich im Journal
 
 <a id="abgleich-von-journal-umsatzsteuer-und-eür"></a>
