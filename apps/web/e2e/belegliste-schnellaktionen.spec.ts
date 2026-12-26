@@ -305,7 +305,7 @@ test("Teilen fragt nach langem Laden noch einmal und bietet sonst das Herunterla
     await route.continue();
   });
   await teilenAusMenue(zeile);
-  await expect(dialog).toContainText("Wird geladen …");
+  await expect(dialog).toContainText("Lädt …");
   await expect(dialog.getByRole("button", { name: "Teilen" })).toBeDisabled();
   liefern();
   await expect(dialog).toContainText("Jetzt teilen?");
@@ -326,6 +326,19 @@ test("Teilen fragt nach langem Laden noch einmal und bietet sonst das Herunterla
   await expect(dialog).toContainText("Haben ist gerade nicht erreichbar.");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toHaveCount(0);
+
+  // Kommt der Fehler erst im offenen Dialog, bleibt der Fokus, wo er war: Der Screenreader muss den Text ansagen
+  await page.unroute("**/api/angebot/*?download");
+  const { promise: gescheitert, resolve: scheitern } = Promise.withResolvers<void>();
+  await page.route("**/api/angebot/*?download", async (route) => {
+    await gescheitert;
+    await route.fulfill({ status: 500, body: "Die Datei ist nicht lesbar." });
+  });
+  await teilenAusMenue(zeile);
+  await expect(dialog).toContainText("Lädt …");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  scheitern();
+  await expect(dialog.getByRole("alert")).toHaveText("Die Datei ist nicht lesbar.");
 });
 
 test("Teilen hört auf, wenn man das Laden abbricht oder die Seite verlässt (#4054)", async ({ page }) => {
@@ -342,7 +355,7 @@ test("Teilen hört auf, wenn man das Laden abbricht oder die Seite verlässt (#4
   const dialog = page.getByRole("dialog");
 
   await teilenAusMenue(festgeschrieben(page));
-  await expect(dialog).toContainText("Wird geladen …");
+  await expect(dialog).toContainText("Lädt …");
   const nachAbbrechen = abgebrochen();
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await nachAbbrechen;
