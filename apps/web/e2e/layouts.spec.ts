@@ -292,6 +292,11 @@ test("Hochladen und Ersetzen ohne Pakete: Der Fokus bleibt auf dem Knopf, bei Fe
   await dateiWaehlen(page, ersetzen, `${vorlage}\n// geändert\n`);
   await expect(erledigt(page, "„Hausstil“ geprüft und ersetzt.")).toBeVisible();
   await fokusAuf(page, ersetzen);
+  // Die Meldung kann einen Hinweis tragen, etwa auf eine fehlende Schrift: „Umbenennen“ abzubrechen nimmt sie nicht weg
+  await eigene(page).getByRole("button", { name: "Hausstil umbenennen", exact: true }).press("Enter");
+  await eigene(page).getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await bilder(page);
+  await expect(erledigt(page, "„Hausstil“ geprüft und ersetzt.")).toBeVisible();
   await loeschen(page, "Hausstil");
   await page.context().close();
 });

@@ -217,7 +217,8 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
             className="btn btn-sm"
             onClick={() => {
               feldZu();
-              setNotice(null);
+              // Nur die Ablehnung des Namens: Ein Hinweis vom Ersetzen gilt weiter
+              setNotice((notice) => (notice?.tone === "danger" ? null : notice));
             }}
           >
             Abbrechen
