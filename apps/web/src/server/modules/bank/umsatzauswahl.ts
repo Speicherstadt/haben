@@ -342,9 +342,8 @@ export async function umsatzauswahl(
   const sqlFilter = proposalsOnly ? "offen" : filter;
   let rows = await listTransactions(ids, sqlFilter, search, sortierung, proposalsOnly ? 0 : undefined);
   if (!proposalsOnly) rows = mitGebuehrPartnern(rows, await gebuehrPartnerLaden(dienstleister, sqlFilter, search, sortierung, rows), new Set(dienstleister));
-  const { posten, konten: eigene, verteilung: verteile } = jeAufruf;
   const [items, own, verteilung] = rows.some((row) => row.open !== 0)
-    ? await Promise.all([posten(), eigene(), verteile()])
+    ? await Promise.all([jeAufruf.posten(), jeAufruf.konten(), jeAufruf.verteilung()])
     : [[], [], vorschlagsverteilung([], [])];
   const withHints = await mitHinweisen(rows, items, own, konten, verteilung);
   if (!proposalsOnly) return sortierung.feld === "status" ? nachStatusSortieren(withHints, sortierung.richtung) : withHints;

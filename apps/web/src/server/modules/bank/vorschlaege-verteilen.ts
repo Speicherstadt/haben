@@ -49,10 +49,8 @@ export function vorschlagsverteilung(items: OpenItem[], konten: readonly OwnAcco
  */
 export async function vorschlaegeImDetail(
   umsatz: Umsatz,
-  items: OpenItem[],
   voranmeldungen: OpenItem[],
-  konten: Parameters<typeof vorschlagsverteilung>[1],
-  verteilung = vorschlagsverteilung(items, konten),
+  verteilung: ReturnType<typeof vorschlagsverteilung>,
 ): Promise<Suggestion[]> {
   const posten = (await verteilung([umsatz])).get(umsatz.id) ?? [];
   const tx = { ...umsatz, amount: umsatz.open };

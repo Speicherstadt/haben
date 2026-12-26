@@ -52,7 +52,7 @@ export async function transactionDetail(id: string, jeAufruf = postenJeAufruf())
   const accounts = await jeAufruf.konten();
   const account = accounts.find((a) => a.id === tx.bankAccountId);
   // Für den noch offenen Teil; was die Liste einem anderen Umsatz vorschlägt, fehlt, außer der Umsatz nennt seinen Posten (#3739)
-  const suggestions = !automatic || tx.open === 0 ? [] : await vorschlaegeImDetail(tx, posten, voranmeldungen, accounts, await jeAufruf.verteilung());
+  const suggestions = !automatic || tx.open === 0 ? [] : await vorschlaegeImDetail(tx, voranmeldungen, await jeAufruf.verteilung());
   const candidates = items.filter((i) => Math.sign(i.open) === Math.sign(tx.amount));
   // Sammelrechnung des Monats an einer Gebührenzeile eines Zahlungsdienstleisters (#680)
   const { sammelrechnung, sammelbeleg } = automatic ? await sammelrechnungVorschlag(tx, account?.purpose, items) : { sammelrechnung: null, sammelbeleg: null };

@@ -13,6 +13,13 @@ vi.mock("./offene-posten.ts", async (original) => {
   return { ...modul, openItems: vi.fn(modul.openItems) };
 });
 
+// Der Seitenaufruf läuft als schlichte Funktion, ohne HTTP und Anmeldung
+vi.mock("@tanstack/react-start", async (original) => {
+  const kette = { middleware: () => kette, validator: () => kette, handler: (handler: unknown) => handler };
+  return { ...(await original<object>()), createServerFn: () => kette };
+});
+vi.mock("../../middleware.ts", () => ({ authMiddleware: {}, adminMiddleware: {} }));
+
 type Zeile = {
   konto: "Giro" | "Privat" | "PayPal";
   betrag: number;
@@ -191,6 +198,18 @@ describe.skipIf(!testDatabaseUrl).each(["SKR03", "SKR04"] as const)(
         }
       },
     );
+
+    it("die Bankseite verteilt erst für die Liste: Ein Link auf einen privat gekennzeichneten Umsatz nimmt ihr keinen Vorschlag weg", async () => {
+      const { getBankOverview } = await import("../../functions/bank.ts");
+      const seite = (umsatz?: string) => getBankOverview({ data: { konto: "alle", filter: "offen", suche: "", sort: "datum", dir: "ab", umsatz } });
+      const ohneLink = await seite();
+      expect(ohneLink.transactions.filter((u) => u.suggestion)).toHaveLength(3);
+      for (const zweck of ["Fahrt privat", "Fahrt zwei"]) {
+        const mitLink = await seite(id(zweck));
+        expect(mitLink.detail?.transaction.purpose).toBe(zweck);
+        expect(mitLink.transactions).toEqual(ohneLink.transactions);
+      }
+    });
 
     it("nennt an der Grenze der Liste alle Treffer, ohne Verrechnetes und Dubletten im Filter „Offen“", async () => {
       await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, purpose, dedup_hash)

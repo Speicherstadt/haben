@@ -24,5 +24,3 @@ export function postenJeAufruf() {
   const verteilung = einmal(async () => vorschlagsverteilung(await posten(), await konten()));
   return { posten, konten, verteilung };
 }
-
-export type PostenJeAufruf = ReturnType<typeof postenJeAufruf>;
