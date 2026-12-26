@@ -1,4 +1,4 @@
-import { periodRange, type VatPeriod } from "@haben/core";
+import { gekuerzterDateiname, periodRange, type VatPeriod } from "@haben/core";
 import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import { sniff } from "../../storage.ts";
 
@@ -23,13 +23,9 @@ export function protokollProblem(bytes: Uint8Array): string | null {
   return null;
 }
 
-/** Dateiname des Protokolls ohne Pfad und Steuerzeichen, mit der Endung .pdf */
+/** Dateiname des Protokolls ohne Pfad, Steuer- und Richtungszeichen, mit der Endung .pdf */
 export function protocolFilename(raw: string): string {
-  const name = (raw.split(/[\\/]/).pop() ?? "")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen gehören nicht in einen Dateinamen
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .trim()
-    .slice(0, 200);
+  const name = gekuerzterDateiname(raw.split(/[\\/]/).pop() ?? "");
   if (!name) return "Übermittlungsprotokoll.pdf";
   return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
 }
