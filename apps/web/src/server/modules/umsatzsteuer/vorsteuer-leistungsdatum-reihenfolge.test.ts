@@ -238,6 +238,47 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       expect({ ...q, zw: await zw() }).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
     });
 
+    // Der umgekehrte Fall: Bis zur Aufhebung im Februar sind beide zugeordnet, die richtige vom Dezember reicht schon allein
+    it(`${n} falsche Zahlung vom Januar aufgehoben, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+      await wiederholt(-11_900, -11_900, { zuerst: "2026-01-05", aufgehoben: "2026-02-08", danach: "2025-12-10" });
+      const q = await beideQuellen(M([2025, 12], 7));
+      expect({ ...q, zw: await zw() }).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
+    });
+
+    // 100 € und 19 € Steuer; je Monat zählt der Unterschied dessen, was zu seinem Ende zugeordnet ist, höchstens 119 €
+    const teile = async (vorgaenge: ({ zahlung: number; am: string } | { aufheben: number; am: string })[]) => {
+      await firma({ journalAb: 2025, ...p });
+      const id = await beleg({ datum: "2025-12-01", von: "2026-06-01", bis: "2026-06-30", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] });
+      const zuordnungen: string[] = [];
+      for (const v of vorgaenge) {
+        if ("zahlung" in v) zuordnungen.push(await zahlung(id, v.zahlung, v.am));
+        else await bank.reverseAllocation(actor, zuordnungen[v.aufheben]!, v.am);
+      }
+      return { journal: (await beideQuellen(M([2025, 12], 7))).journal, zw: await zw() };
+    };
+
+    it(`${n} Hälfte im Dezember, falsche Hälfte im Januar, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+      const q = await teile([
+        { zahlung: -5_950, am: "2025-12-05" },
+        { zahlung: -5_950, am: "2026-01-05" },
+        { aufheben: 1, am: "2026-02-08" },
+        { zahlung: -5_950, am: "2025-12-10" },
+      ]);
+      expect(q).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
+    });
+
+    it(`${n} drei Teile, der erste aufgehoben und ersetzt: Februar mindert, März holt nach`, async () => {
+      const q = await teile([
+        { zahlung: -5_950, am: "2025-12-05" },
+        { zahlung: -2_975, am: "2026-01-20" },
+        { aufheben: 0, am: "2026-02-08" },
+        { zahlung: -5_950, am: "2025-12-10" },
+        { zahlung: -2_975, am: "2026-03-10" },
+      ]);
+      // Zugeordnet: Dezember 119,00 €, bis 08.02. gedeckelt auf 119,00 €, danach 89,25 € (14,25 €), im März wieder 119,00 €
+      expect(q).toEqual({ journal: [1_900, 0, -475, 475, 0, 0, 0], zw: 0 });
+    });
+
     it(`${n} ebenso mit Teilzahlungen: der Unterschied im Januar, der Rest mit der Leistung`, async () => {
       await wiederholt(-5_950, -2_975, imDezember);
       const q = await beideQuellen(M([2025, 12], 7));

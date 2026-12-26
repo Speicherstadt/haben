@@ -270,23 +270,13 @@ async function tageMitAufhebung(tx: Tx, documentId: string, datum: string, ausfu
   return [...rows].some((r) => r.aufhebung) ? [...rows].map((r) => r.date) : [];
 }
 
-/** Begrenzt `ganz` auf das, was `offen` je Satz noch zulässt, ohne das Vorzeichen zu wechseln */
-function begrenzt(ganz: TaxShare[], offen: TaxShare[]): TaxShare[] {
-  const grenze = (g: number, o: number) => (g < 0 ? Math.min(0, Math.max(g, o)) : Math.max(0, Math.min(g, o)));
-  return ganz.map((g) => {
-    const o = offen.find((x) => x.rate === g.rate);
-    const tax = grenze(g.tax, o?.tax ?? 0);
-    return { rate: g.rate, base: tax === 0 && g.tax !== 0 ? 0 : grenze(g.base, o?.base ?? 0), tax };
-  });
-}
-
 /**
  * Anteil eines Ausgleichs wie vorsteuerAnteile, verteilt auf die Tage, an denen er abziehbar wird; der erste ist `datum`.
  *
  * Mehr als ein Tag wird es nur, wenn nach `datum` ein anderer Ausgleich aufgehoben wurde: Bis zu dessen Tag gilt er als
- * gezahlt (#782), und seine Steuer ist schon umgebucht. Zu keinem Tag ist deshalb mehr umgebucht, als bis dahin gezahlt
- * ist (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 Satz 2); der Rest kommt am Tag der Aufhebung hinzu und
- * gleicht deren Minderung aus.
+ * gezahlt (#782), und seine Steuer ist schon umgebucht. An jedem Tag wird deshalb umgebucht, was bis dahin gezahlt ist
+ * (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 Satz 2), abzüglich dessen, was schon umgebucht ist. Ein späterer
+ * Tag kann dabei auch mindern: wenn die ältere Zahlung schon trägt, was bisher erst die spätere brachte.
  */
 export async function anteileJeTag(
   tx: Tx,
@@ -308,13 +298,9 @@ export async function anteileJeTag(
   const spaeter = ausfuehrung === null ? [] : await tageMitAufhebung(tx, doc.id, datum, ausfuehrung);
   if (spaeter.length === 0) return [{ tag: datum, anteile: ganz }];
 
-  // Rückwärts: Bis zu einem Tag darf nur umgebucht sein, was er selbst und jeder spätere zulässt
-  // let: was bis zum jeweils nächsten Tag umgebucht sein darf
-  let bis = ganz;
   const kumuliert: { tag: string; bis: TaxShare[] }[] = [];
-  for (const tag of [datum, ...spaeter].reverse()) {
-    bis = begrenzt(bis, await offenerAnteil(tx, doc, totals, amount, ausfuehrung, addDays(tag, 1)));
-    kumuliert.unshift({ tag, bis });
+  for (const tag of [datum, ...spaeter]) {
+    kumuliert.push({ tag, bis: tag === spaeter.at(-1) ? ganz : await offenerAnteil(tx, doc, totals, amount, ausfuehrung, addDays(tag, 1)) });
   }
   return kumuliert.map(({ tag, bis: dann }, i) => ({
     tag,
