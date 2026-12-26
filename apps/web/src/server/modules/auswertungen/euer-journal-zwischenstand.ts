@@ -54,25 +54,22 @@ export interface Zwischenstand {
   erstattet: ReadonlyMap<string, number>;
   /** Je Gegenrechnung, was dann verrechnet ist */
   verrechnet: Verrechnung[];
-  /** Zahlungen und Verrechnungen, die dann gelten */
+  /** Zahlungen, Ausbuchungen und Verrechnungen, die dann gelten */
   gelten: Ereignis[];
 }
 
 /**
- * Der offene Posten, an dem sich misst, wie weit bezahlt ist, was `gegen` umhängt: nicht der am Tag, sondern der, als die letzte
- * geltende Zahlung oder Verrechnung von `gegen` gebucht wurde (`offenBei`), denn nach ihm verteilt sich die Zahlung. Erlässt danach
- * eine andere Korrektur den Rest, fließt nichts, und nichts zieht um.
+ * Die letzte geltende Zahlung oder Verrechnung von `gegen`: Nach ihrem offenen Posten misst sich, wie weit bezahlt ist, was `gegen`
+ * umhängt, nicht nach dem am Tag. Erlässt danach eine andere Korrektur den Rest, fließt nichts, und nichts zieht um.
  */
-export function gemessenAn({ gelten }: Zwischenstand, gegen: string, offenBei: ReadonlyMap<string, number>): number {
-  const letzte = gelten.filter((e) => e.zahlung || e.gegen === gegen).reduce((a, b) => (b.position > a.position ? b : a));
-  return offenBei.get(letzte.id)!;
-}
+export const gemessenAn = ({ gelten }: Zwischenstand, gegen: string): Ereignis =>
+  gelten.filter((e) => (e.zahlung && !bringtNichts(e)) || e.gegen === gegen).reduce((a, b) => (b.position > a.position ? b : a));
 
 /** `stand` nach dem Ereignis `e`, das selbst `eigen` ausgleicht */
 function standNach(stand: Zwischenstand, e: Ereignis, eigen: Stand): Zwischenstand {
   const aktiv = verrechnetNach(stand.aktiv, e);
   const erstattet = e.gegen && e.erstattet ? new Map(stand.erstattet).set(e.gegen, (stand.erstattet.get(e.gegen) ?? 0) + e.erstattet) : stand.erstattet;
-  const gilt = (e.zahlung && !bringtNichts(e)) || e.verrechnung ? [e] : [];
+  const gilt = e.zahlung || e.verrechnung ? [e] : [];
   return {
     erfasst: verrechneStand(stand.erfasst, eigen, 1),
     bezahlt: stand.bezahlt + (bringtNichts(e) ? 0 : eigen.betrag),

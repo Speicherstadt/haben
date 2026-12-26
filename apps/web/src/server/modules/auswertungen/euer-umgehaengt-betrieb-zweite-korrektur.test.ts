@@ -10,7 +10,7 @@ import { FAELLE, umgehaengtJeBetrieb } from "./test-umgehaengt-betrieb.ts";
  */
 describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung und einer zweiten Korrektur (Postgres)", { timeout: 60_000 }, () => {
   const u = umgebung();
-  const { beleg, verrechne, zahle, position, entgelt, hebeZahlungAuf } = umgehaengtJeBetrieb(u);
+  const { beleg, verrechne, zahle, position, entgelt, hebeZahlungAuf, bucheAus } = umgehaengtJeBetrieb(u);
   const beideJahre = async () => [await entgelt(2025), await entgelt(2026)];
 
   describe.each(FAELLE)("$kontenrahmen/$versteuerung $leistung", ({ kontenrahmen, versteuerung, mitLeistung }) => {
@@ -54,6 +54,43 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung und ein
       expect(await beideJahre()).toEqual([
         { PV: 70_000, LEHRE: 0 },
         { PV: 0, LEHRE: 0 },
+      ]);
+    });
+
+    it("Skonto vor der zweiten Korrektur, die den Rest erledigt", async () => {
+      const { id, zweite } = await belege();
+      await zahle(id, 83_300, "2025-10-05");
+      await bucheAus(id, "skonto", 23_800, "2025-10-10");
+      await zweite("2026-01-05");
+      expect(await beideJahre()).toEqual([
+        { PV: 70_000, LEHRE: 0 },
+        { PV: 0, LEHRE: 0 },
+      ]);
+    });
+
+    // Die Zahlungen danach holen nach, was Zahlung und Skonto davor nach dem früheren Rest getragen haben
+    it("Zahlung und Skonto vor der zweiten Korrektur, danach noch zwei Zahlungen", async () => {
+      const { id, zweite } = await belege();
+      await zahle(id, 41_650, "2025-10-05");
+      await bucheAus(id, "skonto", 23_800, "2025-10-10");
+      await zweite("2025-11-05");
+      await zahle(id, 20_825, "2025-12-05");
+      await zahle(id, 20_825, "2026-01-08");
+      expect(await beideJahre()).toEqual([
+        { PV: 52_500, LEHRE: 0 },
+        { PV: 17_500, LEHRE: 0 },
+      ]);
+    });
+
+    it("Zahlung von vor der zweiten Korrektur nach einer weiteren Zahlung aufgehoben", async () => {
+      const { id, zweite } = await belege();
+      const erste = await zahle(id, 83_300, "2025-10-05");
+      await zweite("2025-11-05");
+      await zahle(id, 11_900, "2025-12-05");
+      await hebeZahlungAuf(erste, "2026-01-08");
+      expect(await beideJahre()).toEqual([
+        { PV: 80_000, LEHRE: 0 },
+        { PV: -70_000, LEHRE: 0 },
       ]);
     });
 
