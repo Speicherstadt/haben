@@ -7,7 +7,6 @@ import {
   ausgleichsBuchungenJe,
   korrigierteRechnungen,
   rechnungskorrekturen,
-  stornosNachAusbuchung,
   verrechneteRechnungen,
   verrechnungenJeRechnung,
 } from "./euer-journal-ausgleiche.ts";
@@ -19,7 +18,7 @@ import { umgebuchteVortragssteuer } from "./euer-import-steuer.ts";
 import { dazu, type EuerLauf, type Verrechnung, wirkung, wirkungVerrechnung, type Ziel } from "./euer-journal-wirkung.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { rechnungenVorWechsel } from "./regel-vor-wechsel.ts";
-import { stornosNachVerrechnung } from "../rechnungen/index.ts";
+import { stornosWieGezahlt } from "../rechnungen/index.ts";
 
 /*
  * EÜR aus dem Journal (#542, Schritt 5b), als Schattenrechnung neben euerForYear. Eine Buchung ohne Forderungen und
@@ -75,16 +74,15 @@ async function darlehenFuerAnlagen(q: Db | Tx, zielVon: ReadonlyMap<string, Ziel
 }
 
 /**
- * Rechnungen, die die Zahlungen des Jahres ausgleichen, und je Storno nach einer Verrechnung oder Ausbuchung die stornierte: Die
- * Erstattung richtet sich nach deren Zahlungen, auch aus anderen Jahren (#3862, #3907)
+ * Rechnungen, die die Zahlungen des Jahres ausgleichen, und je Storno nach einer Verrechnung oder nach Korrektur und Ausbuchung
+ * die stornierte: Die Erstattung richtet sich nach deren Zahlungen, auch aus anderen Jahren (#3862, #3907)
  */
 async function ausgeglicheneRechnungen(q: Db | Tx, zielVon: ReadonlyMap<string, Ziel>) {
   const ids = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
-  const nachVerrechnung = new Map([...(await stornosNachVerrechnung(ids, q))].map(([storno, { rechnung }]) => [storno, rechnung]));
-  const nachAusbuchung = await stornosNachAusbuchung(q, ids);
+  const stornierteVon = new Map([...(await stornosWieGezahlt(ids, q))].map(([storno, { rechnung }]) => [storno, rechnung]));
   const verrechnetMit = await verrechneteRechnungen(q, ids);
-  const rechnungIds = [...new Set([...ids, ...nachVerrechnung.values(), ...nachAusbuchung.values(), ...[...verrechnetMit.values()].flat()])];
-  return { rechnungIds, nachVerrechnung, nachAusbuchung, verrechnetMit };
+  const rechnungIds = [...new Set([...ids, ...stornierteVon.values(), ...[...verrechnetMit.values()].flat()])];
+  return { rechnungIds, stornierteVon, verrechnetMit };
 }
 
 /**
@@ -172,7 +170,7 @@ export async function euerAusJournal(
   const anlageDarlehen = await darlehenFuerAnlagen(q, zielVon);
 
   // Was die Zahlungen ausgleichen, gesammelt für alle Rechnungen und Belege des Jahres statt je Posten (#542, Schritt 9)
-  const { rechnungIds, nachVerrechnung, nachAusbuchung, verrechnetMit } = await ausgeglicheneRechnungen(q, zielVon);
+  const { rechnungIds, stornierteVon, verrechnetMit } = await ausgeglicheneRechnungen(q, zielVon);
   // Verrechnungen des Jahres (#274): Sie wirken wie Zahlungen auf beide Belege, auch wenn in dem Jahr keine Zahlung sie ausgleicht
   const verrechnet = await verrechnungenImJahr(q, year);
   const einfacheBelege = [...zielVon.values()].flatMap((z) => (!z.invoiceId && z.documentId ? [z.documentId] : []));
@@ -205,7 +203,7 @@ export async function euerAusJournal(
     verrechnungenVon,
     verrechnetMit,
     korrekturVon,
-    stornierteVon: new Map([...nachVerrechnung, ...[...nachAusbuchung].filter(([, rechnung]) => korrekturVon.get(rechnung)?.zahlungenMelden === false)]),
+    stornierteVon,
     rechnungskorrekturen: mitKostenstellen ? await rechnungskorrekturen(q, rechnungIds) : new Set(),
     nebenbuchVon,
     // Ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
