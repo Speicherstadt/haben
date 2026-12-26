@@ -89,9 +89,9 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
     seq += 1;
     const [row] = await sql<{ id: string }[]>`
       insert into documents (sha256, filename, mime_type, size, extracted_by, supplier_name, supplier_ust_id, supplier_contact_id, invoice_number, document_date,
-        gross, net, tax, category, payment)
+        gross, net, tax, payment)
       values (${String(seq).padStart(64, "b")}, 'rechnung.pdf', 'application/pdf', 100, 'hand', 'Tarifwerk Software GmbH', 'DE123456788', ${kontakt},
-        ${`TW-${seq}`}, ${datum}, 4900, 4118, 782, 'software', 'bank') returning id`;
+        ${`TW-${seq}`}, ${datum}, 4900, 4118, 782, 'bank') returning id`;
     await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${row!.id}, 1900, 4118, 782)`;
     await sql`insert into document_splits (document_id, position, tax_rate, net, tax, category) values (${row!.id}, 1, 1900, 4118, 782, 'software')`;
     await belege.bookDocument(actor, row!.id);
@@ -219,6 +219,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
     const werte = async () => (await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE))?.initial.amounts;
     await sql`set session_replication_role = replica`;
     await sql`delete from document_splits where document_id = ${altbeleg}`;
+    await sql`update documents set category = 'software' where id = ${altbeleg}`;
     await sql`set session_replication_role = default`;
     expect(await werte()).toMatchObject([{ taxRate: 1900, net: 4_118, tax: 782, category: "software" }]);
     await sql`set session_replication_role = replica`;

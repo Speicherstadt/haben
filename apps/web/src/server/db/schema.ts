@@ -3566,8 +3566,12 @@ export const documents = pgTable(
     /** Leistungszeitraum aus dem Beleg (#693); „ausgeführt am“ ist der letzte Tag, siehe leistungsdatum() in @haben/core */
     serviceFrom: date("service_from", { mode: "string" }),
     serviceTo: date("service_to", { mode: "string" }),
+    /**
+     * Abgelöst durch `document_splits.category` (#1975), nicht mehr füllen: Die Kategorie steht je Position. Werte tragen nur
+     * Belege aus der Zeit davor, festgeschriebene ohne Positionen und offene, die schon aufgeteilt waren (belege/positionen.ts).
+     */
     category: text("category"),
-    /** Eigenes Sachkonto (#270) der Kategorie; `category` bleibt die Elternkategorie, auf die Steuer und EÜR rechnen */
+    /** Eigenes Sachkonto (#270). Abgelöst durch `document_splits.own_account_id` (#1975), nicht mehr füllen; Altbestand wie bei `category` */
     ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
@@ -3624,7 +3628,10 @@ export const documents = pgTable(
      * hält fest, ob irgendein Satz Abzug erlaubt; ältere Belege tragen allein diesen Boolean.
      */
     vorsteuerAnteil: smallint("vorsteuer_anteil").$type<BasisPoints>(),
-    /** Privatanteil in Prozent (Handy, Internet): nur der Rest ist Aufwand und Vorsteuer */
+    /**
+     * Abgelöst durch Positionen `privatentnahme` in `document_splits` (#1975), nicht mehr füllen: Neue Belege tragen 0.
+     * Altbestand wie bei `category`: Privatanteil in Prozent, nur der Rest ist Aufwand und Vorsteuer.
+     */
     privateShare: smallint("private_share").$type<Prozent>().notNull().default(0),
     /**
      * Gutschrift erstattet bereits Bezahltes (#786), etwa ein Guthaben aus der Jahresabrechnung oder ein Bonus auf eine
