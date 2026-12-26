@@ -1,6 +1,5 @@
 import { type EntpackBudget, EntpackGrenzeError, unzipBegrenzt } from "@haben/import/entpack-grenze";
 import { and, eq, sql } from "drizzle-orm";
-import { unzipSync } from "fflate";
 import { z } from "zod";
 import { jahreAufzaehlung } from "../../../lib/jahre.ts";
 import { db, schema } from "../../db/index.ts";
@@ -16,14 +15,16 @@ import { addArchiveFile, ArchiveError, type ArchiveUploadResult } from "./archiv
 /** Format des ZIPs aus dem Browser-Skript public/fastbill-datev.js */
 export const FASTBILL_DATEV_FORMAT = "haben-fastbill-datev";
 
+const MAX_MANIFEST = 1024 * 1024;
+
 /**
  * Stammt die Datei aus dem Skript? Nur dann übernimmt uploadFastbillDatev sie; jede andere ZIP, etwa ein Export als
- * „Sonstiges“, geht wie bisher unverändert ins Archiv. Entpackt wird dafür nur manifest.json.
+ * „Sonstiges“, geht wie bisher unverändert ins Archiv. Entpackt wird dafür nur manifest.json, höchstens 1 MiB.
  */
 export function isFastbillDatevZip(bytes: Uint8Array): boolean {
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) return false;
   try {
-    const manifest = unzipSync(bytes, { filter: (file) => file.name === "manifest.json" && file.originalSize < 1024 * 1024 })["manifest.json"];
+    const manifest = unzipBegrenzt(bytes, { left: MAX_MANIFEST }, (name) => name === "manifest.json")["manifest.json"];
     return manifest !== undefined && (JSON.parse(new TextDecoder().decode(manifest)) as { format?: unknown }).format === FASTBILL_DATEV_FORMAT;
   } catch {
     return false;

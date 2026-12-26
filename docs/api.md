@@ -90,7 +90,7 @@ Ebenfalls unter **Weitere Rechte** liegen `belege:dateien`, `belege:bearbeiten` 
 
 - **Adresse:** `https://<deine Adresse>/api/v1`. Die Version steht im Pfad. Innerhalb von `v1` kommen höchstens Felder und Endpunkte dazu, bei [Bankumsätzen](api-bankumsaetze.md) auch Arten in `kind`; ein Client sollte Unbekanntes in Antworten deshalb übergehen. Was nicht mehr dazu passt, kommt als `v2`.
 - **Anmeldung:** Header `Authorization: Bearer hb_…`. Die Sitzung aus dem Browser reicht der API nicht, das Cookie zählt dort nicht.
-- **Format:** JSON mit `Content-Type: application/json`, höchstens 1 MB je Anfrage. Nur das Hochladen von Belegen und von Anhängen an Rechnungsentwürfe nimmt `multipart/form-data`, mit der Grenze des Uploads unter Belege (20 MB je Datei).
+- **Format:** JSON mit `Content-Type: application/json`, höchstens 1 MB je Anfrage. Nur das Hochladen von Belegen und von Anhängen an Rechnungsentwürfe nimmt `multipart/form-data`, mit der Grenze des Uploads unter Belege (20 MB je Datei) und höchstens 100 Feldern.
 - **Einheiten wie überall in Haben:** Beträge in ganzen Cent (`5712` = 57,12 €), Steuersätze in Basispunkten (`1900` = 19 %, `700` = 7 %, `0`), Mengen in Tausendsteln (`1000` = 1 Stück, `1500` = 1,5 Stunden), Datum als `JJJJ-MM-TT`.
 - **Fremdwährung:** Bei Rechnungen sind `net`, `tax` und `gross` in Euro umgerechnet, die Einzelpreise und ein Gesamtrabatt als Betrag stehen in der Währung der Rechnung; bei Angeboten stehen die Beträge in der Währung des Angebots. Auch bei Eingangsbelegen sind `net`, `tax` und `gross` in Euro umgerechnet; die Einzelansicht nennt in `amounts` und `lines` daneben die Beträge laut Beleg, und `PATCH` nimmt sie [in der Währung des Belegs](api-buchen.md).
 - **Listen** haben `limit` (1 bis 500, Vorgabe 100) und `offset` und antworten mit `{ "data": […], "total": …, "limit": …, "offset": … }`.
@@ -188,7 +188,7 @@ Ein Rechnungsentwurf kann in `replacesInvoiceId` eine frühere festgeschriebene 
 
 ## Externe Referenz: eine Rechnung je Bestellung
 
-Ein Rechnungsentwurf kann eine externe Referenz tragen: `externalSource` ist die Plattform (Kleinbuchstaben, Ziffern, `.`, `-`, `_`, etwa `etsy` oder `ebay`), `externalId` die Bestellnummer dort. Beide gibt es nur zusammen, und zu jeder Referenz gibt es höchstens eine Rechnung, die nicht storniert ist. [Entwürfe eines KI-Assistenten](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) tragen `_haben-ki-assistent`; diese Plattform lässt sich nicht setzen.
+Ein Rechnungsentwurf kann eine externe Referenz tragen: `externalSource` ist die Plattform (Kleinbuchstaben, Ziffern, `.`, `-`, `_`, etwa `etsy` oder `ebay`; `fremdsystem` ist reserviert für [übernommene Rechnungen](#ausgangsrechnungen-aus-einem-fremdsystem)), `externalId` die Bestellnummer dort. Beide gibt es nur zusammen, und zu jeder Referenz gibt es höchstens eine Rechnung, die nicht storniert ist. [Entwürfe eines KI-Assistenten](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) tragen `_haben-ki-assistent`; diese Plattform lässt sich nicht setzen.
 
 - **Kein Duplikat:** Schickt ein Workflow dieselbe Bestellung ein zweites Mal, legt Haben nichts an, solange die Rechnung nicht storniert ist, sondern antwortet mit `200` und der vorhandenen Rechnung, unverändert. Neu angelegt heißt `201`. Das gilt auch, wenn zwei Anfragen gleichzeitig kommen.
 - **Rechnung zur Bestellung finden:** `GET /rechnungen?externalSource=etsy&externalId=3141592653` liefert die jüngste Rechnung mit dieser Referenz, auch wenn sie storniert ist. Filter wie `status` gelten für diese eine: Ist sie ein Entwurf, liefert `status=final` nichts. Ältere, stornierte findest du mit `externalSource` allein; jede Rechnung nennt ihre `externalId`.
@@ -697,7 +697,7 @@ Ein Dokumentenarchiv, ein Scanner mit eigenem Skript oder ein Werkzeug, das Rech
 - **Formate und Größe** wie beim Upload: PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML (XRechnung, ZUGFeRD), höchstens 20 MB. Haben erkennt das Format am Inhalt, nicht am Dateinamen. Genau eine Datei je Anfrage, im Feld `datei` oder `file` (für Werkzeuge mit festem Feldnamen wie [Paperless-ngx](#paperless-ngx)); beide zugleich lehnt die API mit `400` ab.
 - **Auslesen:** Eine E-Rechnung liest Haben sofort, die Antwort enthält dann schon Lieferant, Nummer, Datum und Beträge. Andere PDFs und Fotos liest die [KI-Auslesung](belege.md#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist, der Reihe nach ([Warteschlange](belege.md#warteschlange-und-grenzen)); bis dahin steht `extractionStatus` auf `wartet` und dann auf `laeuft`.
 - **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), eine [Vorlagegrundlage](belege.md#anhänge-die-kein-beleg-sind) (abgelegt oder in Vorlage) ist nicht buchbar. Kategorie, Zahlungsweg und Buchen folgen in Haben oder mit eigenen Rechten [über die API](api-buchen.md).
-- **Anzeigename:** Kennt die Quelle einen besseren Namen als den der hochgeladenen Datei, gibt sie ihn im Feld `dateiname` mit.
+- **Anzeigename:** Kennt die Quelle einen besseren Namen als den der hochgeladenen Datei, gibt sie ihn im Feld `dateiname` mit. Fehlt die Endung, hängt Haben die des erkannten Formats an.
 - **Vorbelegen** lassen sich beim Hochladen eine Notiz (`note`) und die [Kostenstelle](#kostenstelle-beim-hochladen). Lieferant, Nummer, Datum und Beträge nimmt `POST /belege` bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe. Danach ändert sie [`PATCH /belege/{id}`](api-buchen.md), nach einem Upload mit Kostenstelle [nicht alle](#kostenstelle-beim-hochladen).
 
 Hochladen, mit einer Referenz auf das Dokument im Archiv:
@@ -836,6 +836,7 @@ Jede Bewegung hat eine feste Kennung beim Anbieter (`sourceEventId`) und eine Ko
 
 - **Gebühren und Auszahlungen:** Die Gebühr wird ein eigener Umsatz mit „Gebühr“ vorn im Verwendungszweck, eine Auszahlung (`kind: "payout"`) schlägt der Abgleich als Geldtransit zum Eingang auf der Bank vor. Bezug einer Erstattung (`relatedEventId`) und Bestellung (`orderId`) stehen im Verwendungszweck.
 - **Wiederholen:** Dieselbe Lieferung (gleicher `idempotencyKey`, gleicher Inhalt) noch einmal gibt das bisherige Ergebnis mit `200` zurück, ohne etwas anzulegen; derselbe Schlüssel mit anderem Inhalt ist ein Konflikt. Bekannte Bewegungen in einem überlappenden Fenster überspringt Haben.
+- **Längen:** Verwendungszweck höchstens 2.000 Zeichen, `reason` 1.000, alle anderen Texte 500; sonst `422` mit dem Feld in `issues`.
 - **Seiten:** höchstens 1.000 Bewegungen je Lieferung, mehr als Teile desselben Abrufs (`part`); erst mit allen Teilen gilt der Zeitraum als vollständig.
 - **Konflikt:** Kommt eine schon übernommene Bewegung verändert wieder, überschreibt Haben nichts, antwortet mit `409` und sperrt die Quelle, bis du den Konflikt am Konto mit **Klären** löst ([Externe Quelle](bank.md#externe-quelle)).
 - **Stand:** `GET /bankquellen` nennt je Quelle Stichtag, bis wann vollständig geliefert ist (`checkpoint`) und offene Konflikte.
@@ -882,7 +883,7 @@ Die Antwort (`201`):
 | 201 | Angenommen, Umsätze angelegt |
 | 200 | Dieselbe Lieferung kam schon; nichts neu angelegt |
 | 404 | Quelle nicht freigegeben |
-| 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
+| 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie mit den gelieferten Werten, die bisherigen stehen in Haben), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
 | 413 | Mehr als 1.000 Bewegungen |
 | 422 | Verstoß gegen den Vertrag, etwa andere Version, ungültiges Feld oder ein Fenster, das nach dem Abruf endet; `issues` nennt den Grund |
 

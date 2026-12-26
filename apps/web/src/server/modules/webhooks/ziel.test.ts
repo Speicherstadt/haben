@@ -34,6 +34,8 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
   beforeAll(async () => {
     sql = await setupTestDb();
     process.env.HABEN_SCHEDULER = "off";
+    // Ein Proxy des Rechners bekäme die Namen dieses Tests; den Weg über ihn prüft ausgehender-proxy.test.ts
+    for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"]) for (const n of [name, name.toLowerCase()]) vi.stubEnv(n, "");
     webhooks = await import("./index.ts");
     webhooks.setAnstossenForTests(false);
     ({ senden } = await import("./zustellen.ts"));
@@ -41,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
   }, 30_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await empfaenger.close();
   });
 
@@ -51,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
     namen({});
   });
 
-  it("sendet nie an Link-Local oder unbestimmte Adressen, auch nicht als IPv4-mapped IPv6", async () => {
+  it("sendet nie an Link-Local oder unbestimmte Adressen, auch nicht als IPv4-Adresse in IPv6", async () => {
     const { port } = new URL(empfaenger.url);
     // 0.0.0.0 erreicht auf vielen Systemen den eigenen Rechner, hier den Empfänger
     for (const url of [
@@ -59,6 +62,9 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
       "http://169.254.169.254/latest/meta-data",
       "http://[::ffff:169.254.169.254]/",
       "http://[::ffff:a9fe:a9fe]/",
+      "http://[64:ff9b::a9fe:a9fe]/",
+      "http://[2002:a9fe:a9fe::]/",
+      "http://[::a9fe:a9fe]/",
       "http://[::]/",
       "http://[fe80::1]/",
     ]) {

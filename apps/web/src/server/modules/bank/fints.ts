@@ -16,6 +16,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { hostOf, zielPruefen } from "../../ziel.ts";
 
 /*
  * Kontoabruf über FinTS (#654), Verbinden: Zugang prüfen, TAN-Verfahren wählen, Konten wählen, über die IBAN zuordnen
@@ -76,6 +77,7 @@ export async function fintsVerbinden(actor: string, input: z.input<typeof fintsV
   const produkt = fintsProduktOderFehler();
   const data = fintsVerbindenSchema.parse(input);
   if (data.fetchFrom && data.fetchFrom > today) throw new BankError("Der Abruf kann nicht in der Zukunft beginnen.");
+  await zielPruefen(hostOf(new URL(data.url)));
   const zugang: FintsZugang = { url: data.url, blz: data.blz, benutzer: data.benutzer, kundenId: data.kundenId || null, pin: data.pin };
   const v: Verbindung = { actor, client: fintsClient(produkt, zugang), zugang, fetchFrom: data.fetchFrom ?? null, today };
   return imDialog(() => synchronisieren(v, () => verfahrenWaehlen(v)));

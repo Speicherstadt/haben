@@ -34,7 +34,6 @@ export type VerbindungenDaten = Awaited<ReturnType<typeof ladeVerbindungen>>;
 /** Rückleitung der Bank (#2168) in der Adresse der Einstellungen */
 export type VerbindungenSuche = {
   abruf?: "ok" | "fehler";
-  meldung?: string;
   wahl?: string;
   /** Filter des Abrufprotokolls (#2874); sie stehen wie über allen Listen in der Adresse */
   anbieter?: AbrufAnbieter;

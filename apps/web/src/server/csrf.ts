@@ -1,5 +1,6 @@
 import { createServerOnlyFn, type createCsrfMiddleware } from "@tanstack/react-start";
 import { env } from "./env.ts";
+import { ohneEndSchraegstriche } from "./pfad.ts";
 
 type CsrfOptions = NonNullable<Parameters<typeof createCsrfMiddleware>[0]>;
 
@@ -19,7 +20,7 @@ const API_PREFIX = "/api/v1/";
 export const csrfOptions: CsrfOptions = {
   filter: ({ request, pathname }) =>
     // Wie der Router: Schrägstrich am Ende und Großschreibung führen auf dieselbe Route
-    LESEN_GEPRUEFT.has(pathname.replace(/\/+$/, "").toLowerCase()) ||
+    LESEN_GEPRUEFT.has(ohneEndSchraegstriche(pathname).toLowerCase()) ||
     (!SAFE_METHODS.has(request.method) && !OWN_CHECK.has(pathname) && !pathname.startsWith(API_PREFIX) && !pathname.startsWith("/api/eingang/")),
   // „none“ heißt eingetippte Adresse oder Lesezeichen: Keine fremde Seite hat dann ein Fenster, um die Antwort zu beobachten
   secFetchSite: (seite, { request }) => seite === "same-origin" || (seite === "none" && SAFE_METHODS.has(request.method)),

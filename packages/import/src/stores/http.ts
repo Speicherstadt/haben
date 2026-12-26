@@ -1,5 +1,6 @@
 import { createSign } from "node:crypto";
 import { networkErrorText } from "@haben/core";
+import { ladeBegrenzt } from "../begrenzt-laden.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 
 /*
@@ -25,12 +26,20 @@ export interface StoreRuntime {
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Für Tests kürzer; Standard REQUEST_TIMEOUT_MS */
+  requestTimeoutMs?: number;
 }
+
+/** Längste Zeit, die eine einzelne Anfrage samt Bericht dauern darf, wie bei der SP-API von Amazon */
+const REQUEST_TIMEOUT_MS = 120_000;
+/** Größter Bericht, so wie der Anbieter ihn liefert (gepackt) */
+export const MAX_STORE_REPORT_BYTES = 50 * 1024 * 1024;
 
 export interface ResolvedRuntime {
   fetch: typeof fetch;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
+  requestTimeoutMs: number;
 }
 
 export function resolveRuntime(runtime: StoreRuntime): ResolvedRuntime {
@@ -38,6 +47,7 @@ export function resolveRuntime(runtime: StoreRuntime): ResolvedRuntime {
     fetch: runtime.fetch ?? globalThis.fetch.bind(globalThis),
     now: runtime.now ?? Date.now,
     sleep: runtime.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+    requestTimeoutMs: runtime.requestTimeoutMs ?? REQUEST_TIMEOUT_MS,
   };
 }
 
@@ -54,6 +64,22 @@ export function signJwt(alg: "RS256" | "ES256", header: Record<string, string>, 
       ? createSign("RSA-SHA256").update(input).sign(privateKey)
       : createSign("SHA256").update(input).sign({ key: privateKey, dsaEncoding: "ieee-p1363" });
   return `${input}.${base64url(signature)}`;
+}
+
+/** Netzwerkfehler oder Zeitgrenze (`zeitgrenze`), beim Senden wie beim Lesen des Berichts */
+function connectionError(label: string, path: string, cause: unknown) {
+  const zeitgrenze = cause instanceof DOMException && cause.name === "TimeoutError";
+  const message = zeitgrenze ? `${label} antwortet nicht` : `${label} nicht erreichbar: ${networkErrorText(cause)}`;
+  return { zeitgrenze, error: new StoreApiError(message, 0, path, { cause }) };
+}
+
+/** Die Datei aus der Antwort, höchstens MAX_STORE_REPORT_BYTES */
+export async function reportBytes(label: string, path: string, response: Response): Promise<Uint8Array> {
+  const bytes = await ladeBegrenzt(response, MAX_STORE_REPORT_BYTES).catch((cause: unknown) => {
+    throw connectionError(label, path, cause).error;
+  });
+  if (!bytes) throw new StoreApiError(`${label}: Der Bericht ist größer als ${MAX_STORE_REPORT_BYTES / 1024 / 1024} MB.`, 0, path);
+  return bytes;
 }
 
 /** Wiederholungen lesender Abrufe bei 429/502/503/504 und Netzwerkfehlern */
@@ -76,13 +102,15 @@ export async function storeRequest(
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
-      response = await rt.fetch(url, { method, headers: init.headers, body: init.body });
+      const signal = AbortSignal.timeout(rt.requestTimeoutMs);
+      response = await rt.fetch(url, { method, headers: init.headers, body: init.body, redirect: "error", signal });
     } catch (cause) {
-      if (attempt < retries) {
+      const { zeitgrenze, error } = connectionError(label, path, cause);
+      if (!zeitgrenze && attempt < retries) {
         await rt.sleep(backoff(attempt));
         continue;
       }
-      throw new StoreApiError(`${label} nicht erreichbar: ${networkErrorText(cause)}`, 0, path, { cause });
+      throw error;
     }
     if (response.ok || init.accept?.includes(response.status)) return response;
     const text = await response.text().catch(() => "");

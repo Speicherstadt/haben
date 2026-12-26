@@ -140,7 +140,7 @@ export async function statusLesen(token: string, itemId: string): Promise<string
 
 /** REST für Issues mit GITHUB_TOKEN: Kommentar schreiben und als erledigt schließen */
 export async function issueLesen(token: string, repo: string, nummer: number) {
-  return anfrage<{ state: string; body?: string | null; pull_request?: unknown }>(token, `/repos/${repo}/issues/${nummer}`);
+  return anfrage<{ state: string; body?: string | null; user?: { login: string } | null; pull_request?: unknown }>(token, `/repos/${repo}/issues/${nummer}`);
 }
 
 export async function kommentieren(token: string, repo: string, nummer: number, text: string): Promise<void> {
@@ -176,7 +176,16 @@ export async function zuweisungAufheben(token: string, repo: string, nummer: num
   await anfrage(token, `/repos/${repo}/issues/${nummer}/assignees`, { method: "DELETE", body: JSON.stringify({ assignees: personen }) });
 }
 
-/** Collaborator des Repositorys (Schreibrecht); im Zweifel nein */
+/**
+ * Darf die Person in das Repository schreiben? `maintain` meldet GitHub hier als `write`, `triage` als `read`
+ * (https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user).
+ */
+export async function hatSchreibrecht(token: string, repo: string, person: string): Promise<boolean> {
+  const { permission } = await anfrage<{ permission: string }>(token, `/repos/${repo}/collaborators/${encodeURIComponent(person)}/permission`);
+  return permission === "admin" || permission === "write";
+}
+
+/** Collaborator des Repositorys, auch einer, der nur lesen darf; im Zweifel nein. Fürs Schreibrecht: `hatSchreibrecht` */
 export async function istCollaborator(token: string, repo: string, person: string): Promise<boolean> {
   const antwort = await fetch(`${API}/repos/${repo}/collaborators/${person}`, {
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "haben-board" },

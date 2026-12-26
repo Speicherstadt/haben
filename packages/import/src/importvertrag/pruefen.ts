@@ -1,4 +1,4 @@
-import { batchSchema, IMPORT_CONTRACT_VERSION, type ImportBatch, type ImportMovement, type SourceBinding } from "./types.ts";
+import { batchSchema, type externalBatchSchema, IMPORT_CONTRACT_VERSION, type ImportBatch, type ImportMovement, type SourceBinding } from "./types.ts";
 
 /** Bewegung, die Haben nicht übernimmt. `blocking`: Der Zeitraum gilt damit nicht als vollständig abgerufen. */
 export interface RejectedMovement {
@@ -69,17 +69,21 @@ function rejection(m: ImportMovement, binding: SourceBinding): Omit<RejectedMove
 /**
  * Prüft eine Lieferung gegen den Vertrag und die Quellenbindung des Kontos. Ungültiger Inhalt lehnt die ganze Lieferung
  * ab; einzelne Bewegungen in fremder Währung, vor dem Stichtag oder mit Betrag 0 weist Haben mit Grund zurück.
+ * Lieferungen von außen prüft externalBatchSchema.
  */
-export function validateBatch(input: unknown, binding: SourceBinding): BatchValidation {
+export function validateBatch(input: unknown, binding: SourceBinding, vertrag: typeof batchSchema | typeof externalBatchSchema = batchSchema): BatchValidation {
   // Die Version zuerst: Eine neuere bringt oft Felder mit, die das Schema dieser Version nicht kennt
   const version = typeof input === "object" && input !== null ? (input as { contractVersion?: unknown }).contractVersion : undefined;
   if (typeof version === "number" && version !== IMPORT_CONTRACT_VERSION) {
     return { ok: false, problems: [`Vertragsversion ${version} wird nicht unterstützt, erwartet ${IMPORT_CONTRACT_VERSION}.`] };
   }
-  const parsed = batchSchema.safeParse(input);
+  const parsed = vertrag.safeParse(input);
   if (!parsed.success) {
-    const fields = [...new Set(parsed.error.issues.map((i) => i.path.join(".") || "Lieferung"))];
-    return { ok: false, problems: fields.map((f) => `Feld ${f} ist ungültig.`) };
+    const texte = parsed.error.issues.map((i) => {
+      const grund = i.code === "too_big" && i.origin === "string" ? `zu lang, höchstens ${i.maximum} Zeichen` : "ungültig";
+      return `Feld ${i.path.join(".") || "Lieferung"} ist ${grund}.`;
+    });
+    return { ok: false, problems: [...new Set(texte)] };
   }
   const batch = parsed.data;
   const problems = hardProblems(batch, binding);

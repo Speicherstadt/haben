@@ -219,7 +219,7 @@ describe("Grenzen beim Entpacken (Zip-Bombe)", () => {
     expect(result).toEqual({ ok: false, reason: "Die ZIP-Datei hat mehr als 40 Einträge." });
   });
 
-  it("bricht nach der Grenze für Einträge ab, auch wenn das Verzeichnis 100 Millionen nennt", () => {
+  it("lehnt eine Datei sofort ab, deren Ende 100 Millionen Einträge nennt, ohne dass einer im Verzeichnis steht", () => {
     // 98 Bytes: nur das Ende einer ZIP64-Datei (Record, Locator, EOCD), deren Verzeichnis 100 Millionen Einträge nennt
     const ende = new Uint8Array(56 + 20 + 22);
     const view = new DataView(ende.buffer);
@@ -232,7 +232,7 @@ describe("Grenzen beim Entpacken (Zip-Bombe)", () => {
     const start = performance.now();
     const result = readSevdeskExport(ende, { kontenrahmen: "SKR03" });
     const dauer = performance.now() - start;
-    expect(result).toEqual({ ok: false, reason: "Die ZIP-Datei hat mehr als 20000 Einträge." });
+    expect(result).toEqual({ ok: false, reason: expect.stringContaining("beschädigt") });
     expect(dauer).toBeLessThan(1000);
   });
 });

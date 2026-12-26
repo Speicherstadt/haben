@@ -33,6 +33,8 @@ function exchange(options: { pageSize?: number; failFirst?: { status: number; re
     const method = init?.method ?? "GET";
     calls.push({ method, url, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer token-1");
+    // Die Mails und das Token gehen nur an Graph selbst
+    expect(init?.redirect).toBe("error");
     if (failures > 0 && options.failFirst) {
       failures--;
       return new Response(JSON.stringify({ error: { code: "TooManyRequests", message: "throttled" } }), {

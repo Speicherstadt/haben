@@ -26,7 +26,7 @@ Die Steuerberatung sieht:
 - **Rechnungen**, nur festgeschriebene, mit PDF, XML und Anhängen, dazu ihre Mahnungen
 - die [Schnellsuche](suche.md#steuerberatung) über diese Seiten, Rechnungen, Belege, Buchungen und Sachkonten
 - die gefilterten [Rechnungen](rechnungen.md#liste-als-zip) und [Belege](belege.md#liste-und-status) als ZIP
-- **Exporte**: Jahresarchiv (ZIP), DATEV-Buchungsstapel, Saldenliste; mit [Personenkonten](exporte.md#personenkonten) lädt der Inhaber einen Stapel mit neuen Debitoren oder Kreditoren einmal selbst herunter
+- **Exporte**: Jahresarchiv (ZIP; alte und neue Werte nennt das [Änderungsprotokoll](exporte.md#jahresexport) darin nur bei Buchhaltung und Stammdaten, für eine Prüfung (Z3) lädt der Inhaber das Archiv), DATEV-Buchungsstapel, Saldenliste; mit [Personenkonten](exporte.md#personenkonten) lädt der Inhaber einen Stapel mit neuen Debitoren oder Kreditoren einmal selbst herunter
 
 Nicht für die Steuerberatung sind:
 
@@ -41,7 +41,7 @@ Die Namen der Konten aus **Bank** sieht sie trotzdem, hinter der Kontobezeichnun
 Für Mitarbeiter, die Projekte eigenständig bearbeiten und die Abrechnung vorbereiten. Eingeladen wird wie die Steuerberatung ([Einladen](#einladen)), mit der Rolle **Angebote und Rechnungen**.
 
 - **Angebote** anlegen, ändern, festschreiben, per E-Mail versenden, als angenommen oder abgelehnt markieren.
-- **Rechnungen** nur als Entwurf: neu, aus Angebot oder Zeiteinträgen, ändern, löschen, auch Entwürfe anderer. Festschreiben und versenden kann nur der Inhaber; festgeschriebene Rechnungen öffnet die Rolle nicht, am Angebot stehen von ihnen nur Nummer, Datum, Betrag (auch der nach Korrekturen) und Stand.
+- **Rechnungen** nur als Entwurf: neu, aus Angebot oder Zeiteinträgen, ändern, löschen, auch Entwürfe anderer. Festschreiben und versenden kann nur der Inhaber; festgeschriebene Rechnungen öffnet die Rolle nicht, am Angebot stehen von ihnen nur Nummer, Datum, Betrag (auch der nach Korrekturen) und Stand. Lieferscheine ordnet nur der Inhaber einer Position zu; vorhandene bleiben beim Speichern stehen.
 - **Zeiteinträge** sehen und abrechnen, nicht anlegen oder ändern.
 - Kunden, Ansprechpartner und Artikel sind in den Formularen wählbar, aber nicht anzulegen oder zu ändern.
 - **Passkeys und Authenticator** verwaltet der Zugang unter **Mein Zugang**.

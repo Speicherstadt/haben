@@ -3,6 +3,7 @@ import { type FetchMessageObject, ImapFlow, type MessageStructureObject } from "
 import type { schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
+import { geprueftesLookup, verbindungsfehler } from "../../ziel.ts";
 import { errorCause } from "../mail/index.ts";
 
 /** Der IMAP-Teil des Postfachs für Belege: Verbindung, Umschlag und Quelltext einer Mail */
@@ -181,12 +182,15 @@ export function imapOptions(settings: { host: string; port: number; secure: bool
   return buildImapOptions({ host: settings.host, port: settings.port, security, user: settings.username, password });
 }
 
-export async function imapConnect(settings: InboxSettings, password: string, folder: string): Promise<InboxConnection> {
+export async function imapConnect(settings: InboxSettings, password: string, folder: string, ca?: string): Promise<InboxConnection> {
   const { host, port, secure, username } = settings;
   // Die Tabelle erzwingt das für `imap` (CHECK inbox_settings_transport); die Prüfung ist für die Typen
   if (host === null || port === null || secure === null) throw new InboxError("Der IMAP-Zugang ist unvollständig.");
-  const client = new ImapFlow(imapOptions({ host, port, secure, username }, password));
-  await client.connect();
+  const client = new ImapFlow({
+    ...imapOptions({ host, port, secure, username }, password),
+    tls: { lookup: await geprueftesLookup(host), ...(ca ? { ca } : {}) },
+  });
+  await client.connect().catch((error: unknown) => Promise.reject(verbindungsfehler(error)));
   try {
     unterstuetzt(client.capabilities, settings.afterFetch);
   } catch (error) {

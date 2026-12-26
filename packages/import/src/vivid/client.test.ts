@@ -6,6 +6,7 @@ interface Call {
   url: string;
   headers: Record<string, string>;
   body: Record<string, unknown>;
+  redirect: RequestRedirect | undefined;
 }
 
 function setup(handler: (call: Call, index: number) => Response, sleeps: number[] = []) {
@@ -16,6 +17,7 @@ function setup(handler: (call: Call, index: number) => Response, sleeps: number[
       url: String(input),
       headers: Object.fromEntries(new Headers(init?.headers).entries()),
       body: JSON.parse(String(init?.body)),
+      redirect: init?.redirect,
     };
     calls.push(call);
     return handler(call, calls.length - 1);
@@ -45,6 +47,7 @@ describe("vividClient", () => {
         url: "https://api.prime.vivid.money/sme-integration/api/v1/ping",
         headers: expect.objectContaining({ authorization: "vivid_sk_v1_geheim", "content-type": "application/json" }),
         body: {},
+        redirect: "error",
       },
     ]);
   });

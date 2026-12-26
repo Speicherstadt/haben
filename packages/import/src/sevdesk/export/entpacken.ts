@@ -1,11 +1,11 @@
-import { unzipSync, type UnzipFileInfo } from "fflate";
+import type { UnzipFileInfo } from "fflate";
+import { zipLesen } from "../../zip-lesen.ts";
 import type { SevExportLimits } from "./types.ts";
 
 /*
- * Entpacken mit Grenzen gegen Zip-Bomben. fflate legt für jeden Eintrag einen Puffer der Größe an, die das
- * Inhaltsverzeichnis nennt (`originalSize`), und vergrößert ihn nicht: Eine gelogene Größe kürzt die Datei, mehr
- * Speicher belegt sie nicht. Gespeicherte Einträge sind nie größer als die ZIP selbst. Deshalb reicht es, im
- * `filter` vor dem Entpacken die angegebenen Größen zu zählen. Das Budget teilen sich äußere und innere ZIPs.
+ * Entpacken mit Grenzen gegen Zip-Bomben. zipLesen entpackt keinen Eintrag weiter, als das
+ * Inhaltsverzeichnis sagt (`originalSize`). Deshalb reicht es, im `filter` vor dem Entpacken die angegebenen Größen zu
+ * zählen. Das Budget teilen sich äußere und innere ZIPs.
  */
 
 export const DEFAULT_LIMITS: SevExportLimits = { maxEntries: 20_000, maxUnpackedBytes: 512 * 1024 * 1024 };
@@ -22,9 +22,8 @@ export type UnzipResult = { ok: true; files: Record<string, Uint8Array> } | { ok
 const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
 
 /**
- * Entpackt die Einträge, die `wanted` auswählt; Ordner und alles andere zählen nur als Eintrag. fflate ruft `filter`
- * für jeden Eintrag auf, den das Ende der ZIP nennt (bei ZIP64 bis 2³²−1), auch ohne Daten dahinter. Deshalb bricht
- * `filter` an der Grenze mit einer Ausnahme ab, statt nur `false` zu liefern.
+ * Entpackt die Einträge, die `wanted` auswählt; Ordner und alles andere zählen nur als Eintrag. An der Grenze bricht
+ * `filter` mit einer Ausnahme ab, statt nur `false` zu liefern, sonst liefe zipLesen durch alle übrigen Einträge.
  */
 export function unzipLimited(archive: Uint8Array, budget: Budget, wanted: (name: string) => boolean): UnzipResult {
   let exceeded: string | null = null;
@@ -41,7 +40,7 @@ export function unzipLimited(archive: Uint8Array, budget: Budget, wanted: (name:
     return true;
   };
   try {
-    return { ok: true, files: unzipSync(archive, { filter }) };
+    return { ok: true, files: zipLesen(archive, filter) };
   } catch {
     if (exceeded) return { ok: false, reason: exceeded, limit: true };
     return { ok: false, reason: "Die Datei ist keine ZIP-Datei oder beschädigt.", limit: false };

@@ -330,6 +330,13 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       expect(liste.find((e) => e.startsWith(art))).toContain("der Zähler beginnt jeden Monat neu");
   });
 
+  it("maskiert im Markdown auch Zeilen, die ein einzelner Wagenrücklauf trennt", async () => {
+    await doku.saveProcedureDetails("inhaber-1", { ...DETAILS, datensicherung: "Täglich\r# Eigene Überschrift\r\n- Punkt\r1. Eins" });
+    const markdown = await doku.procedureMarkdown(now);
+    expect(markdown).not.toContain("\r");
+    expect(markdown).toContain("Täglich  \n\\# Eigene Überschrift  \n\\- Punkt  \n1\\. Eins");
+  });
+
   it("enthält keine Geheimnisse, weder im Datenmodell noch im Markdown", async () => {
     await seed();
     const document = doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now);

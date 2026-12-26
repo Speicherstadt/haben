@@ -31,7 +31,9 @@ export const externalReferenceSchema = z.object({
     .trim()
     .min(1)
     .max(40)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy"),
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy")
+    // Übernommene Fremdrechnungen: Haben erkennt sie an dieser Quelle und ihrer Nummer als ID, etwa beim Storno
+    .refine((source) => source !== schema.FREMDSYSTEM, { error: () => `„${schema.FREMDSYSTEM}“ ist reserviert für übernommene Rechnungen` }),
   /** Bestell- oder Vorgangsnummer auf der Plattform */
   externalId: z
     .string()

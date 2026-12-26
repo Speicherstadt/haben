@@ -231,11 +231,26 @@ export async function saveMailPreferences(actor: string, input: MailPreferences)
   await withActor(actor, (tx) => savePreferences(tx, { ...data, reminderDays }));
 }
 
-/** Die Spalten des gewählten Versandwegs samt Geheimnis; ein leeres Geheimnis behält das gespeicherte, wenn es zum selben Weg gehört */
+type Eingabe<Weg extends "smtp" | "graph"> = Extract<z.output<typeof mailSettingsSchema>, { transport: Weg }>;
+type Gespeichert = NonNullable<Awaited<ReturnType<typeof loadMailSettings>>>;
+
+/** Ob das Passwort an einen anderen Server ginge oder zu einem anderen Benutzer gehörte */
+const andererServer = (existing: Gespeichert, data: Eingabe<"smtp">) =>
+  (["host", "port", "secure", "username"] as const).some((key) => existing[key] !== data[key]) || (existing.imapHost ?? "") !== data.imapHost;
+
+/** Ob das Geheimnis zu einer anderen App-Registrierung oder Anmeldeart gehörte */
+const andereApp = (existing: Gespeichert, data: Eingabe<"graph">) =>
+  (["graphTenantId", "graphClientId", "graphAuth"] as const).some((key) => existing[key] !== data[key]);
+
+/**
+ * Die Spalten des gewählten Versandwegs samt Geheimnis. Ein leeres Geheimnis behält das gespeicherte nur für dasselbe Ziel:
+ * Sonst ginge es an einen Server, für den es niemand eingegeben hat.
+ */
 function credentials(data: z.output<typeof mailSettingsSchema>, existing: Awaited<ReturnType<typeof loadMailSettings>>) {
   if (data.transport === "smtp") {
     const keep = existing?.transport === "smtp" ? existing.ciphertext : null;
     if (!data.password && !keep) throw new MailError("Das Passwort fehlt.");
+    if (!data.password && andererServer(existing!, data)) throw new MailError("Server oder Benutzername sind neu. Bitte das Passwort neu eingeben.");
     return {
       ...NO_GRAPH,
       transport: "smtp" as const,
@@ -256,7 +271,7 @@ function credentials(data: z.output<typeof mailSettingsSchema>, existing: Awaite
     graphAuth: data.graphAuth,
     graphMailbox: data.graphMailbox || null,
   };
-  const kept = existing?.transport === "graph" && existing.graphAuth === data.graphAuth;
+  const kept = existing?.transport === "graph" && !andereApp(existing, data);
   if (data.graphAuth === "secret") {
     if (!data.clientSecret && !(kept && existing.ciphertext)) throw new MailError("Das Client Secret fehlt.");
     return {
@@ -284,15 +299,10 @@ export async function mailTargetChanged(input: MailSettingsInput): Promise<boole
   const data = mailSettingsSchema.parse(input);
   const existing = await loadMailSettings();
   if (existing?.transport !== data.transport) return true;
-  if (data.transport === "smtp")
-    return (
-      Boolean(data.password) ||
-      (["host", "port", "secure", "username"] as const).some((key) => existing[key] !== data[key]) ||
-      (existing.imapHost ?? "") !== data.imapHost
-    );
+  if (data.transport === "smtp") return Boolean(data.password) || andererServer(existing, data);
   return (
     Boolean(data.clientSecret || data.certificatePem || data.privateKeyPem) ||
-    (["graphTenantId", "graphClientId", "graphAuth"] as const).some((key) => existing[key] !== data[key]) ||
+    andereApp(existing, data) ||
     (existing.graphMailbox || existing.fromAddress) !== (data.graphMailbox || data.fromAddress)
   );
 }

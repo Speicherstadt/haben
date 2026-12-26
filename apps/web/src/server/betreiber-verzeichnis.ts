@@ -3,7 +3,7 @@ import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { z } from "zod";
 import { de } from "zod/locales";
-import { checkPageUrl, seitenFelder } from "../lib/seiten-url.ts";
+import { checkPageUrl, seitenFelder, sharesHost } from "../lib/seiten-url.ts";
 import type { EigeneSeiteNav } from "../lib/navigation.ts";
 import { THEMES, type ModeId, type ThemeId } from "../lib/theme.ts";
 
@@ -47,7 +47,7 @@ function leseToml(datei: Buffer, habenUrl?: string) {
   if (result.success) {
     const links = result.data.links.map(({ name, url, position, open, mode }, index): EigeneSeiteNav => {
       if (!habenUrl) throw new Error("BETTER_AUTH_URL fehlt für die Prüfung der Links.");
-      const geprueft = checkPageUrl(url, habenUrl);
+      const geprueft = checkPageUrl(url, habenUrl, { vorhanden: true });
       if (!geprueft.ok) throw new Error(`links[${index + 1}].url: ${geprueft.message}`);
       // Die Serverfunktionen für eigene Seiten nehmen nur UUIDs entgegen.
       return {
@@ -57,6 +57,7 @@ function leseToml(datei: Buffer, habenUrl?: string) {
         position,
         openMode: open === "frame" ? "frame" : open === "same-tab" ? "same_tab" : "new_tab",
         ...(mode ? { passesMode: true as const } : {}),
+        ...(sharesHost(geprueft.url, habenUrl) ? { blocked: true as const } : {}),
       };
     });
     return { ...result.data, links };

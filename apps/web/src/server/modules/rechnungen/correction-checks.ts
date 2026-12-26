@@ -11,8 +11,16 @@ import { invoiceEntgeltWrittenOff } from "./zahlungsstand.ts";
 
 /* Was gegen Storno oder Korrektur einer Rechnung spricht; geprüft beim Anlegen und beim Festschreiben */
 
-/** Was gegen Storno oder Korrektur einer Rechnung spricht; null = in Ordnung */
+/**
+ * Storno und Korrektur nennen den Käufer der ursprünglichen Rechnung (beleg-kaeufer.ts), also gehören sie auch zu ihrem
+ * Kunden: Sonst stünde der Beleg bei einem Kunden und ginge an dessen Adresse, der darauf nicht genannt ist.
+ */
+export const gehoertZumKunden = (original: Pick<Invoice, "contactId">, contactId: string | null) =>
+  original.contactId === null || original.contactId === contactId;
+
+/** Was gegen Storno oder Korrektur (`of`) einer Rechnung spricht; null = in Ordnung */
 export async function originalProblem(original: Invoice, q: Db | Tx = db, of?: Invoice): Promise<string | null> {
+  if (of && !gehoertZumKunden(original, of.contactId)) return "Der Entwurf nennt einen anderen Kunden als die ursprüngliche Rechnung";
   if (original.lexofficeVoucherId) {
     const [source] = await q
       .select({ source: schema.lexofficeVouchers.source })

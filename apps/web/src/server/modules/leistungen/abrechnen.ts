@@ -220,8 +220,9 @@ async function linkEntries(tx: Tx, invoiceId: string, entries: OpenEntry[], lang
 export async function billServiceEntries(actor: string, input: BillingInput, today: string): Promise<{ invoiceId: string; entries: number }> {
   const data = billingSchema.parse(input);
   return withActor(actor, async (tx) => {
-    await assertCustomer(tx, data.contactId);
+    // Erst die Einträge: Die Meldung zum Kunden nennt seinen Namen, „vertrieb“ (#607) kennt ihn nur mit Einträgen
     const entries = await openEntries(tx, data, true);
+    await assertCustomer(tx, data.contactId);
     const preview = billingPreview(entries);
     if (preview.withoutRate > 0) {
       throw new ServiceEntryError(

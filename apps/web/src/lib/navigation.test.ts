@@ -294,6 +294,10 @@ describe("eigeneSeiteZiel (#3394)", () => {
     expect(eigeneSeiteZiel({ ...seite, openMode: "same_tab", passesMode: true }, null).to).toBe(seite.url);
   });
 
+  it.each(["frame", "new_tab", "same_tab"] as const)("führt gesperrte Seiten mit %s zum Hinweis in Haben statt zur Seite", (openMode) => {
+    expect(eigeneSeiteZiel({ ...seite, openMode, blocked: true }, "hell")).toEqual({ to: "/seiten/$id", params: { id: "betreiber-1" }, icon: "embed" });
+  });
+
   it("lässt eingebettete Seiten bei ihrer Route", () => {
     expect(eigeneSeiteZiel({ ...seite, openMode: "frame", passesMode: true }, "hell")).toEqual({
       to: "/seiten/$id",

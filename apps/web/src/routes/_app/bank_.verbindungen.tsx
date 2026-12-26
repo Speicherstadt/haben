@@ -5,7 +5,6 @@ import { z } from "zod/mini";
 export const Route = createFileRoute("/_app/bank_/verbindungen")({
   validateSearch: z.object({
     abruf: z.optional(z.enum(["ok", "fehler"])),
-    meldung: z.optional(z.string().check(z.maxLength(500))),
     wahl: z.optional(z.uuid()),
   }),
   beforeLoad: ({ search }) => {

@@ -17,8 +17,8 @@ import {
   findContactsByUstId,
   getContact,
   letzteBestaetigungen,
-  listContacts,
   listUstIdBestaetigungen,
+  searchContactAddresses,
   type UstIdBestaetigung,
 } from "../stammdaten/index.ts";
 import { zmOverview, zmQuartale, zuBestaetigendeNummern } from "../umsatzsteuer/index.ts";
@@ -38,7 +38,7 @@ const KONTAKTE_HOECHSTENS = 10;
 
 export const ustidBestaetigungenInput = {
   ustid: z.string().max(20).optional().describe("USt-IdNr., etwa ATU12345678"),
-  kontakt: z.string().max(100).optional().describe("Name oder Kundennummer des Kontakts"),
+  kontakt: z.string().max(100).optional().describe("Teil des Namens, der Kunden- oder Lieferantennummer oder der USt-IdNr. des Kontakts"),
   quartal: z
     .string()
     .regex(/^\d{4}-Q[1-4]$/)
@@ -86,7 +86,7 @@ async function zurNummer(ustid: string, jetzt: Date, link: Link) {
 
 /** Zu Kontakten nach Name oder Nummer: je Nummer die letzte Antwort am Kontakt, auch zu früheren Nummern, wie die Karte */
 async function zuKontakten(suche: string, jetzt: Date, link: Link) {
-  const treffer = await listContacts(true, undefined, suche.trim());
+  const treffer = await searchContactAddresses(suche.trim(), { mitArchivierten: true });
   const kontakte = await Promise.all(
     treffer.slice(0, KONTAKTE_HOECHSTENS).map(async (k) => {
       const antworten = await listUstIdBestaetigungen(k.id);

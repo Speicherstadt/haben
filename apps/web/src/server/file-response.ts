@@ -1,6 +1,8 @@
-/** Dateiname für `filename*` nach RFC 8187: encodeURIComponent lässt ' ( ) * stehen, die dort keine attr-char sind */
+import { ohneSteuerzeichen } from "@haben/core";
+
+/** Dateiname für `filename*` nach RFC 8187: encodeURIComponent lässt ' ( ) * stehen, die dort keine attr-char sind. Auch vor längerer Zeit gespeicherte Namen gehen ohne Steuer- und Richtungszeichen hinaus. */
 function encodeFilename(filename: string): string {
-  return encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return encodeURIComponent(ohneSteuerzeichen(filename)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
 /** Auslieferung gespeicherter Dateien: nur PDF und Bilder inline, alles andere als Download ohne Ausführung */

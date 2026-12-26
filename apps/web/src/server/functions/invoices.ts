@@ -45,6 +45,7 @@ import {
   abschlagLinks,
   abzugVeraltet,
   openAbschlaege,
+  pruefeVertriebsentwurf,
   invoiceSettlementReversalSchema,
   invoiceSettlementSchema,
   invoiceSettlementView,
@@ -301,8 +302,10 @@ export const saveInvoiceDraft = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid().nullable(), draft: draftSchema, basis: draftVersionSchema.optional(), gezeigt: gezeigterAbzugSchema.optional() }))
   .handler(async ({ data, context }) => {
     const { basis, gezeigt, id } = data;
+    const vertrieb = context.user.role === "vertrieb";
+    if (vertrieb) await pruefeVertriebsentwurf(id, data.draft);
     // Wohin der Kunde zahlt, legt allein der Inhaber fest (#607): ohne die Angabe bleibt, was am Entwurf steht
-    const draft = context.user.role === "vertrieb" ? { ...data.draft, factoring: undefined } : data.draft;
+    const draft = vertrieb ? { ...data.draft, factoring: undefined } : data.draft;
     const saved = id ? await updateDraft(context.user.id, id, draft, basis, undefined, gezeigt) : await createDraft(context.user.id, draft, {}, { gezeigt });
     return { id: saved.id, version: saved.version };
   });

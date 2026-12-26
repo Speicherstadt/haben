@@ -12,6 +12,8 @@ const ID = "amzn1.application-oa2-client.beispiel1234";
 const SECRET = "amzn1.oa2-cs.v1.geheimeswert5678";
 const TOKEN = "Atzr|IwEBIbeispielrefreshtoken9012";
 const NOW = Date.parse("2026-11-25T10:00:00Z");
+/** Dateispeicher von Amazon für die Reports */
+const S3 = "https://tortuga-prod-eu.s3-eu-west-1.amazonaws.com";
 const TOKEN_URL = "https://lwa.example/auth/o2/token";
 
 interface Call {
@@ -19,12 +21,19 @@ interface Call {
   url: URL;
   headers: Record<string, string>;
   body: string | undefined;
+  redirect: RequestRedirect | undefined;
 }
 type Bericht = { reportId: string; doc: string; created: string };
 type Datei = { bytes: Uint8Array<ArrayBuffer>; gzip?: boolean };
 
 function api(
-  o: { seiten?: Bericht[][]; dateien?: Record<string, Datei>; respond?: (call: Call) => Response | undefined; haengt?: (call: Call) => boolean } = {},
+  o: {
+    seiten?: Bericht[][];
+    dateien?: Record<string, Datei>;
+    respond?: (call: Call) => Response | undefined;
+    haengt?: (call: Call) => boolean;
+    dateiAdresse?: string;
+  } = {},
 ) {
   const calls: Call[] = [];
   const seiten = o.seiten ?? [[{ reportId: "R1", doc: "D1", created: "2026-11-17T21:16:17+00:00" }]];
@@ -35,6 +44,7 @@ function api(
       url,
       headers: (init?.headers ?? {}) as Record<string, string>,
       body: init?.body ? String(init.body) : undefined,
+      redirect: init?.redirect,
     };
     calls.push(call);
     // Wie ein echter fetch: antwortet nie, endet aber mit dem Signal
@@ -63,9 +73,9 @@ function api(
     const doc = /^\/reports\/2021-06-30\/documents\/(.+)$/.exec(url.pathname);
     if (doc) {
       const datei = o.dateien?.[doc[1]!];
-      return Response.json({ reportDocumentId: doc[1], url: `https://s3.example/${doc[1]}`, ...(datei?.gzip ? { compressionAlgorithm: "GZIP" } : {}) });
+      return Response.json({ reportDocumentId: doc[1], url: o.dateiAdresse ?? `${S3}/${doc[1]}`, ...(datei?.gzip ? { compressionAlgorithm: "GZIP" } : {}) });
     }
-    if (url.origin === "https://s3.example") {
+    if (url.origin === S3) {
       const datei = o.dateien?.[url.pathname.slice(1)];
       return datei ? new Response(datei.gzip ? gzipSync(datei.bytes) : datei.bytes) : new Response("", { status: 404 });
     }
@@ -115,6 +125,8 @@ describe("AmazonSpClient", () => {
     const api_ = calls.filter((x) => x.url.href !== TOKEN_URL);
     expect(new Set(api_.map((x) => x.url.origin))).toEqual(new Set(["https://sellingpartnerapi-eu.amazon.com"]));
     expect(api_.every((x) => x.headers["x-amz-access-token"] === "Atza|zugang")).toBe(true);
+    // Client-Secret und Zugangstoken gehen nur an diese beiden Adressen
+    expect(calls.every((x) => x.redirect === "error")).toBe(true);
   });
 
   it("prüft mit einer Seite der Settlement Reports", async () => {
@@ -148,15 +160,14 @@ describe("AmazonSpClient", () => {
     expect(new TextDecoder().decode(await c.download("D1"))).toBe("eins");
     expect(new TextDecoder().decode(await c.download("D2"))).toBe("zwei");
     // Die vorsignierte URL bekommt kein Zugangstoken
-    expect(calls.filter((x) => x.url.origin === "https://s3.example").every((x) => !x.headers["x-amz-access-token"])).toBe(true);
+    expect(calls.filter((x) => x.url.origin === S3).every((x) => !x.headers["x-amz-access-token"])).toBe(true);
   });
 
   it("holt eine abgelaufene URL einmal neu", async () => {
     let s3 = 0;
     const { calls, client } = api({
       dateien: { D1: { bytes: text("eins") } },
-      respond: (call) =>
-        call.url.origin === "https://s3.example" && ++s3 === 1 ? new Response("<Error>Request has expired</Error>", { status: 403 }) : undefined,
+      respond: (call) => (call.url.origin === S3 && ++s3 === 1 ? new Response("<Error>Request has expired</Error>", { status: 403 }) : undefined),
     });
     expect(new TextDecoder().decode(await client().download("D1"))).toBe("eins");
     expect(calls.filter((x) => x.url.pathname === "/reports/2021-06-30/documents/D1")).toHaveLength(2);
@@ -166,6 +177,38 @@ describe("AmazonSpClient", () => {
     const { client } = api({ dateien: { D1: { bytes: new Uint8Array(50) }, D2: { bytes: new Uint8Array(50), gzip: true } } });
     expect((await fehlerVon(client({ maxBytes: 40 }).download("D1"))).message).toMatch(/größer als 20 MB/);
     expect((await fehlerVon(client({ maxBytes: 40 }).download("D2"))).message).toMatch(/größer als 20 MB/);
+  });
+
+  it("hört beim Entpacken an der Grenze auf, statt die Datei erst ganz zu entpacken", async () => {
+    // Das Ende fehlt: Wer bis dorthin entpackt, meldet eine kaputte Datei statt der Größe
+    const abgeschnitten = gzipSync(new Uint8Array(1024 * 1024)).slice(0, -100);
+    const { client } = api({
+      dateien: { D1: { bytes: new Uint8Array(), gzip: true } },
+      respond: (call) => (call.url.origin === S3 ? new Response(abgeschnitten) : undefined),
+    });
+    expect((await fehlerVon(client({ maxBytes: 100_000 }).download("D1"))).message).toMatch(/größer als/);
+  });
+
+  it.each([
+    "http://tortuga-prod-eu.s3-eu-west-1.amazonaws.com/D1",
+    "https://127.0.0.1/D1",
+    "https://169.254.169.254/latest/meta-data",
+    "https://haben-db:5432/",
+    "https://amazonaws.com.example/D1",
+    "https://xamazonaws.com/D1",
+    "https://ec2-203-0-113-7.eu-west-1.compute.amazonaws.com/D1",
+    "https://name:wort@tortuga-prod-eu.s3-eu-west-1.amazonaws.com/D1",
+  ])("lädt eine Report-Datei nur per https vom Dateispeicher von Amazon, nicht von %s", async (dateiAdresse) => {
+    const { calls, client } = api({ dateien: { D1: { bytes: text("eins") } }, dateiAdresse });
+    expect((await fehlerVon(client().download("D1"))).message).toMatch(/Dateispeicher von Amazon/);
+    expect(calls.at(-1)!.url.pathname).toBe("/reports/2021-06-30/documents/D1");
+  });
+
+  it("nimmt auch CloudFront an und folgt beim Laden keiner Weiterleitung", async () => {
+    const dateiAdresse = "https://d1234.cloudfront.net/D1";
+    const { calls, client } = api({ dateiAdresse, respond: (call) => (call.url.href === dateiAdresse ? new Response("eins") : undefined) });
+    expect(new TextDecoder().decode(await client().download("D1"))).toBe("eins");
+    expect(calls.at(-1)!.redirect).toBe("error");
   });
 
   it("meldet einen ungültigen Zugang als Art „zugang“ und nennt keine Geheimnisse", async () => {
@@ -278,7 +321,7 @@ describe("AmazonSpClient", () => {
       Anmeldung: (call: Call) => call.url.href === TOKEN_URL,
       Liste: (call: Call) => call.url.pathname === "/reports/2021-06-30/reports",
       "Dokument-Info": (call: Call) => call.url.pathname === "/reports/2021-06-30/documents/D1",
-      Download: (call: Call) => call.url.origin === "https://s3.example",
+      Download: (call: Call) => call.url.origin === S3,
     };
 
     it.each(Object.entries(stellen))(

@@ -44,6 +44,12 @@ const reason = (promise: Promise<unknown>) =>
   );
 
 describe("Versand über Microsoft Graph (gemocktes fetch)", () => {
+  it("folgt mit Mail und Token keiner Weiterleitung", async () => {
+    const { transport, calls } = setup([accepted()]);
+    await transport.sendMail(mail);
+    expect(calls.map((call) => call.init.redirect)).toEqual(["error"]);
+  });
+
   it("sendet an das Postfach, mit Token, als JSON, und gilt bei 202 als gesendet", async () => {
     const { transport, calls } = setup([accepted()]);
     await transport.sendMail(mail);

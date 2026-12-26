@@ -1,3 +1,4 @@
+import { ladeBegrenzt } from "../begrenzt-laden.ts";
 import { SevdeskApiError } from "./error.ts";
 
 /** Größte ZIP-Datei, die Haben über die API lädt; wie beim Upload von Hand (MAX_SEVDESK_EXPORT_SIZE) */
@@ -24,29 +25,7 @@ export async function downloadDatevExport(
     throw new SevdeskApiError("Der Link zum DATEV-Export zeigt nicht auf den Dateispeicher von sevDesk.", 0, PATH);
   const res = await fetchFn(url, { method: "GET", signal, redirect: "error" });
   if (!res.ok) throw new SevdeskApiError(`Download des DATEV-Exports fehlgeschlagen (${res.status}).`, res.status, PATH);
-  const tooLarge = () => new SevdeskApiError(`Der DATEV-Export ist größer als ${Math.floor(maxBytes / 1024 / 1024)} MB.`, 0, PATH);
-  if (Number(res.headers.get("content-length") ?? 0) > maxBytes) {
-    await res.body?.cancel();
-    throw tooLarge();
-  }
-  const chunks: Uint8Array[] = [];
-  let read = 0;
-  const reader = res.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    read += value.byteLength;
-    if (read > maxBytes) {
-      await reader.cancel();
-      throw tooLarge();
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(read);
-  let pos = 0;
-  for (const c of chunks) {
-    out.set(c, pos);
-    pos += c.byteLength;
-  }
-  return out;
+  const bytes = await ladeBegrenzt(res, maxBytes);
+  if (!bytes) throw new SevdeskApiError(`Der DATEV-Export ist größer als ${Math.floor(maxBytes / 1024 / 1024)} MB.`, 0, PATH);
+  return bytes;
 }

@@ -133,6 +133,13 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     expect(await status(etsy.id)).toBe("draft");
   }, 30_000);
 
+  it("schreibt keinen Entwurf mit der Quelle übernommener Rechnungen fest, auch nicht einen aus einer früheren Version", async () => {
+    const draft = await ebayDraft({}, { externalSource: "fremdsystem", externalId: "RE-2026-0001" });
+    const result = await external.finalizeExternalDraft(apiActor, draft.id, { source: "fremdsystem", senden: false, umsatzStand: kleinunternehmerStand });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    expect((await rechnungen.getInvoice(draft.id))!.invoice.status).toBe("draft");
+  });
+
   it("verlangt „Bereits bezahlt“ und meldet die Hinweise des Editors, ohne etwas zu schreiben", async () => {
     const offen = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "1" });
     expect(await run(offen.id)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/Bereits bezahlt/) });

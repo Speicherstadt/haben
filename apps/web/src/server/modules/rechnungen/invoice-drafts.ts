@@ -31,6 +31,7 @@ import { lockInvoice, lockInvoices } from "./advance-vat.ts";
 import { attachmentFiles, removeFiles, unusedFiles } from "./attachments.ts";
 import { bankverbindungFuerEntwurf } from "./beleg-bankverbindung.ts";
 import { rechnungsentwurfMarkenprofil } from "./beleg-markenprofil.ts";
+import { gehoertZumKunden } from "./correction-checks.ts";
 import { draftRate, MAX_EURO_CENTS } from "./draft-rate.ts";
 import { assertDraftVersion, draftVersion } from "./draft-version.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
@@ -190,6 +191,20 @@ export async function assertCustomer(tx: Tx, contactId: string | null | undefine
   if (problem) throw new InvoiceError(problem);
 }
 
+/** Neuer Kunde an einem Entwurf; eine Korrektur bleibt beim Kunden ihrer Rechnung, auch wenn er kein Kunde mehr ist */
+async function pruefeKundenwechsel(tx: Tx, draft: Invoice, contactId: string | null | undefined) {
+  const entriesProblem = await customerChangeProblem(tx, draft.id, contactId ?? null);
+  if (entriesProblem) throw new InvoiceError(entriesProblem);
+  if (!draft.correctsId) return assertCustomer(tx, contactId);
+  const [original] = await tx.select({ contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, draft.correctsId));
+  if (original && !gehoertZumKunden(original, contactId ?? null)) {
+    throw new InvoiceError(
+      "Eine Korrektur bleibt beim Kunden der ursprünglichen Rechnung. Ging die Rechnung an den falschen Kunden, storniere sie und stelle dem richtigen eine neue aus.",
+      { felder: ["contactId"] },
+    );
+  }
+}
+
 /** Mit dem Stand des Entwurfs (draft-version.ts), wie updateDraft */
 export async function createDraft(actor: string, input: DraftInput, extra: DraftExtra = {}, options: DeductionOptions = {}) {
   return withActor(actor, async (tx) => {
@@ -299,11 +314,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     const discountProblem = positionen && documentDiscountProblem(input.lines, input.discount);
     if (discountProblem) throw new InvoiceError(`${discountProblem}.`, { felder: ["discount"] });
     // Nur ein neuer Kunde wird geprüft: ein Kontakt, der inzwischen kein Kunde mehr ist, bleibt an der Rechnung
-    if (input.contactId !== draft.contactId) {
-      const entriesProblem = await customerChangeProblem(tx, id, input.contactId);
-      if (entriesProblem) throw new InvoiceError(entriesProblem);
-      await assertCustomer(tx, input.contactId);
-    }
+    if (input.contactId !== draft.contactId) await pruefeKundenwechsel(tx, draft, input.contactId);
     const { bundesland } = await loadCompany(tx);
     if (draft.kind === "rechnung") await checkQuote(tx, input.quoteId);
     const lines =

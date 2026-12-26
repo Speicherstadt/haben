@@ -204,4 +204,20 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
       ],
     });
   });
+
+  it("hält die PIN aus Verbindung, Abrufprotokoll und Audit-Log heraus, wenn die Bank sie in der Ablehnung wiederholt", async () => {
+    const pin = "Abend-Rot7";
+    bank.zustand.pins = [pin];
+    await verbinden(pin, [IBAN_A, IBAN_B]);
+    Object.assign(bank.zustand, { pins: [NEU], pinImText: true });
+    const schritt = await abruf.fintsAbrufen(ACTOR, (await verbindung()).id, "2026-10-23");
+    bank.zustand.pinImText = false;
+
+    expect(schritt).toMatchObject({ art: "fertig", ok: false, meldung: "Abruf fehlgeschlagen: PIN [entfernt] ungültig. (9942)" });
+    expect(await zugang()).toMatchObject({ status: "fehler", fehler: "Abruf fehlgeschlagen: PIN [entfernt] ungültig. (9942)" });
+    const gespeichert = await sql`select meldung from abruf_laeufe where ergebnis = 'fehler'`;
+    expect(gespeichert).toHaveLength(1);
+    expect(gespeichert[0]!.meldung).not.toContain(pin);
+    expect(await sql`select id from audit_log t where t::text like ${`%${pin}%`}`).toHaveLength(0);
+  });
 });

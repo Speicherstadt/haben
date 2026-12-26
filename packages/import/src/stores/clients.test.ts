@@ -2,7 +2,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { checkAppStoreCredentials, createAppStoreClient } from "./appstore.ts";
 import { createGooglePlayClient, earningsMonth, googlePlayBucket, parseServiceAccount } from "./googleplay.ts";
-import { addReportMonths, reportMonthsBetween, StoreApiError } from "./http.ts";
+import { addReportMonths, MAX_STORE_REPORT_BYTES, reportMonthsBetween, StoreApiError } from "./http.ts";
 
 const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const p8 = ec.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -11,6 +11,7 @@ const rsaPem = rsa.privateKey.export({ type: "pkcs8", format: "pem" }).toString(
 
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 const noSleep = async () => {};
+const BERICHT = "earnings/earnings_202610_1-1.zip";
 
 interface Call {
   url: string;
@@ -152,6 +153,12 @@ describe("Google Play", () => {
     expect(calls[1]!.url).toContain("/o/earnings%2Fearnings_202610_1-1.zip?alt=media");
   });
 
+  it("folgt weder bei der Anmeldung noch beim Bericht einer Weiterleitung", async () => {
+    const { fetch, calls } = fakeFetch([json({ access_token: "t" }), () => new Response(new Uint8Array([0x50, 0x4b]))]);
+    await createGooglePlayClient({ serviceAccount, bucket: "pubsite_prod_rev_1", fetch, now: () => NOW, sleep: noSleep }).download(BERICHT);
+    expect(calls.map((call) => call.init?.redirect)).toEqual(["error", "error"]);
+  });
+
   it("meldet fehlende Finanzrechte mit Hinweis", async () => {
     const { fetch } = fakeFetch([json({ access_token: "t" }), json({ error: { code: 403, message: "does not have storage.objects.list access" } }, 403)]);
     const client = createGooglePlayClient({ serviceAccount, bucket: "pubsite_prod_rev_1", fetch, now: () => NOW, sleep: noSleep });
@@ -171,6 +178,46 @@ describe("Google Play", () => {
     expect(parseServiceAccount(file)).toEqual(serviceAccount);
     expect(() => parseServiceAccount("{")).toThrow(/kein JSON/);
     expect(() => parseServiceAccount(JSON.stringify({ type: "authorized_user" }))).toThrow(/Servicekonto/);
+  });
+});
+
+describe("Grenzen beim Laden der Berichte", () => {
+  const play = (fetch: typeof globalThis.fetch, zeitMs?: number) =>
+    createGooglePlayClient({ serviceAccount, bucket: "pubsite_prod_rev_1", fetch, now: () => NOW, sleep: noSleep, requestTimeoutMs: zeitMs });
+  const apple = (fetch: typeof globalThis.fetch, zeitMs?: number) =>
+    createAppStoreClient({ credentials, fetch, now: () => NOW, sleep: noSleep, requestTimeoutMs: zeitMs });
+  const zuGross = () => new Response(new Uint8Array(1), { headers: { "content-length": String(MAX_STORE_REPORT_BYTES + 1) } });
+
+  it("lehnt einen Bericht über der Grenze mit lesbarer Meldung ab", async () => {
+    await expect(play(fakeFetch([json({ access_token: "t" }), zuGross]).fetch).download(BERICHT)).rejects.toThrow(/größer als 50 MB/);
+    await expect(apple(fakeFetch([zuGross]).fetch).financeDetail("2026-10")).rejects.toThrow(/größer als 50 MB/);
+  });
+
+  /** Antwortet nie; bricht wie ein echter fetch mit dem Signal ab */
+  const haengt = (calls: number[]) =>
+    ((_: unknown, init?: RequestInit) => {
+      calls.push(1);
+      return new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    }) as unknown as typeof globalThis.fetch;
+
+  it("beendet eine Anfrage ohne Antwort nach der Zeitgrenze und wiederholt sie nicht", async () => {
+    const calls: number[] = [];
+    await expect(apple(haengt(calls), 20).financeDetail("2026-10")).rejects.toThrow(/antwortet nicht/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("beendet auch einen Bericht, der nach dem Kopf stehen bleibt", async () => {
+    const fetch = (async (_: unknown, init?: RequestInit) =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => init?.signal?.addEventListener("abort", () => controller.error(init.signal!.reason)),
+        }),
+      )) as typeof globalThis.fetch;
+    const error = await apple(fetch, 20)
+      .financeDetail("2026-10")
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(StoreApiError);
+    expect((error as Error).message).toMatch(/antwortet nicht/);
   });
 });
 

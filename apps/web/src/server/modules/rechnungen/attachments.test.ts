@@ -113,10 +113,12 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
     const { id } = await draft();
     const { id: attachmentId } = await attachments.addInvoiceAttachment(actor, id, { bytes: pdf("Stundenzettel"), filename: "stundenzettel.pdf" });
     await expect(attachments.nurEntwurf(id)).resolves.toBeUndefined();
-    expect(await attachments.loadInvoiceAttachment(attachmentId, { nurEntwuerfe: true })).not.toBeNull();
+    expect(await attachments.loadInvoiceAttachment(attachmentId, "entwuerfe")).not.toBeNull();
+    expect(await attachments.loadInvoiceAttachment(attachmentId, "festgeschriebene")).toBeNull();
     await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
     await expect(attachments.nurEntwurf(id)).rejects.toThrow("Nur an Entwürfen.");
-    expect(await attachments.loadInvoiceAttachment(attachmentId, { nurEntwuerfe: true })).toBeNull();
+    expect(await attachments.loadInvoiceAttachment(attachmentId, "entwuerfe")).toBeNull();
+    expect(await attachments.loadInvoiceAttachment(attachmentId, "festgeschriebene")).not.toBeNull();
     expect(await attachments.loadInvoiceAttachment(attachmentId)).not.toBeNull();
   });
 

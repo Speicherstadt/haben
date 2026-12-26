@@ -238,5 +238,6 @@ export * from "./gewinnermittlungswechsel.ts";
 
 export * from "./ertragsteuer-konten.ts";
 export { einzelKapitalZuordnung } from "./ebilanz-privatkapital.ts";
+export { gekuerzterDateiname, ohneSteuerzeichen } from "./dateiname.ts";
 export * from "./tags.ts";
 export * from "./textzeilen.ts";

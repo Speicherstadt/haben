@@ -129,7 +129,7 @@ Aufgaben stehen im [Project „Roadmap Haben“](https://github.com/orgs/Speiche
 - **Issues in der Beschreibung:** `Umgesetzt #…`, wenn der Pull Request das Issue fertig macht, sonst `Refs #…` (ein Teil).
     - Hält der Pull Request nur etwas zu einem Issue fest, ohne daran zu arbeiten (etwa eine Entscheidung in `roadmap.md`), steht `#…` ohne Stichwort; mit `Refs` schöbe das Board die Karte nach „In Arbeit“.
     - Mehrere gehen als Liste: `Umgesetzt #12, #13`. Kommt ein Issue in mehreren Pull Requests, trägt der letzte Teil `Umgesetzt`; sonst bleibt das Issue nach dem Release offen.
-    - Wird `Refs #…` erst nach dem Merge zu `Umgesetzt #…`, zählt das Release es trotzdem, aber nur für ein Issue, das schon beim Merge mit `Refs` dastand.
+    - Wird `Refs #…` erst nach dem Merge zu `Umgesetzt #…`, zählt das Release es trotzdem, aber nur für ein Issue, das schon beim Merge mit `Refs` dastand, und nur, wenn der Autor des Pull Requests Schreibrecht hat. Bei anderen schließt ein Maintainer das Issue von Hand.
     - Nie `Closes` oder `Fixes`: GitHub schlösse das Issue schon beim Merge, die Nutzer haben es aber erst mit dem Release; „PR-Regeln“ meldet es als Fehler.
 - **Commits im Pull Request:** gern im Stil von [Conventional Commits](https://www.conventionalcommits.org/de/) auf Deutsch, etwa `fix(belege): Fremdwährung in der Rechnungswährung vergleichen` (Empfehlung, keine Prüfung).
 

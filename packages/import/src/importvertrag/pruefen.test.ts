@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_CONTRACT_VERSION, type SourceBinding, validateBatch } from "./index.ts";
+import { externalBatchSchema, IMPORT_CONTRACT_VERSION, type SourceBinding, validateBatch } from "./index.ts";
 
 const binding: SourceBinding = { provider: "beispielbank", externalAccountId: "konto-1", accountKind: "bank" };
 
@@ -52,6 +52,29 @@ describe("validateBatch", () => {
     expect(problems(batch({ externalAccountId: "konto-2" }))).toEqual([
       "Die Lieferung gehört zu beispielbank/konto-2, das Konto ist mit beispielbank/konto-1 verknüpft.",
     ]);
+  });
+
+  it("begrenzt Texte einer Lieferung von außen und nennt Feld und Grenze; ein Abruf von Haben selbst bleibt unbegrenzt", () => {
+    const lang = batch({
+      idempotencyKey: "k".repeat(501),
+      movements: [
+        movement({ purpose: "z".repeat(2001), counterpartyName: "n".repeat(501), references: { orderId: "o".repeat(501) } }),
+        movement({ sourceEventId: "e".repeat(501), purpose: "z".repeat(2000), counterpartyName: "n".repeat(500) }),
+      ],
+      unsupported: [{ reason: "g".repeat(1001) }],
+    });
+    const result = validateBatch(lang, binding, externalBatchSchema);
+    expect(result.ok ? [] : result.problems.sort()).toEqual([
+      "Feld idempotencyKey ist zu lang, höchstens 500 Zeichen.",
+      "Feld movements.0.counterpartyName ist zu lang, höchstens 500 Zeichen.",
+      "Feld movements.0.purpose ist zu lang, höchstens 2000 Zeichen.",
+      "Feld movements.0.references.orderId ist zu lang, höchstens 500 Zeichen.",
+      "Feld movements.1.sourceEventId ist zu lang, höchstens 500 Zeichen.",
+      "Feld unsupported.0.reason ist zu lang, höchstens 1000 Zeichen.",
+    ]);
+    expect(validateBatch(lang, binding).ok).toBe(true);
+    // Unbekannte Felder lehnt auch die Fassung für Lieferungen von außen ab
+    expect(validateBatch(batch({ movements: [movement({ netto: 1 })] }), binding, externalBatchSchema).ok).toBe(false);
   });
 
   it("meldet ungültige Felder mit Pfad, ohne Teile anzunehmen", () => {

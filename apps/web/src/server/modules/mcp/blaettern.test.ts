@@ -253,6 +253,18 @@ describe.skipIf(!testDatabaseUrl)("MCP-Listen mit offset weiterblättern (Postgr
     });
   });
 
+  it("archiv_auftragsdokumente sucht nach Nummer und Kontakt, nicht im Text der PDFs", async () => {
+    const [dokument] = await sql`select id from legacy_order_documents limit 1`;
+    const [datei] = await sql`insert into legacy_order_files (order_id, filename, sha256, mime_type, size, origin)
+      values (${dokument!.id}, 'angebot.pdf', 'sha-angebot', 'application/pdf', 1, 'sevdesk') returning id`;
+    await sql`insert into file_texts (legacy_order_file_id, source, text) values (${datei!.id}, 'test', 'Sonderkonditionen Leuchtturm')`;
+    const { listOrderDocuments } = await import("../archiv/index.ts");
+    // Die Suche im Archiv findet das Dokument weiter über sein PDF
+    expect(await listOrderDocuments({ year: 2025, search: "Leuchtturm" })).toMatchObject([{ id: dokument!.id }]);
+    expect(await run("archiv_auftragsdokumente", { jahr: 2025, suche: "Leuchtturm", limit: 50, offset: 0 })).toMatchObject({ gesamt: 0, dokumente: [] });
+    expect(await run("archiv_auftragsdokumente", { jahr: 2025, suche: "Kunde", limit: 50, offset: 0 })).toMatchObject({ gesamt: 120 });
+  });
+
   it("lexoffice_belege: gekuerzt, solange hinter der Seite noch etwas kommt", async () => {
     const args = { zeitraum: "2025", richtung: "alle", suche: "", nachZahlung: false };
     await blaettern(

@@ -12,6 +12,10 @@ describe("Redirect-URIs bei der Registrierung", () => {
       expect(allowedRedirectUri(uri), uri).toBe(true);
     for (const uri of [
       "http://claude.ai/api/mcp/auth_callback",
+      "https://claude.ai/",
+      "https://claude.ai/cb",
+      "https://claude.ai/api/mcp/auth_callback/",
+      `${CLAUDE}?weiter=https://evil.example`,
       "https://claude.ai.evil.example/cb",
       "https://evil.example/cb",
       "https://claude.ai:8443/cb",
@@ -222,6 +226,19 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     expect(denied.searchParams.get("code")).toBeNull();
   });
 
+  it("über der Grenze verdrängt eine neue Registrierung den ältesten Client ohne Verbindung, nie einen verbundenen", async () => {
+    await sql`insert into mcp_oauth_clients (client_id, name, redirect_uris, created_at)
+      select 'alt-' || n, 'Alt', array[${CLAUDE}], now() - interval '2 hours' + n * interval '1 minute' from generate_series(0, 50) n`;
+    await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, expires_at, oauth_client_id)
+      select 'Verbunden', 'hash-alt', 'hb_', array['haben:lesen'], now() + interval '1 day', id from mcp_oauth_clients where client_id = 'alt-0'`;
+    const neu = await register({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "none" });
+    expect(neu.status).toBe(201);
+    const ids = (await sql`select client_id from mcp_oauth_clients`).map((r) => r.client_id);
+    expect(ids).toHaveLength(51);
+    expect(ids).toEqual(expect.arrayContaining(["alt-0", "alt-2", "alt-50", neu.body.client_id]));
+    expect(ids).not.toContain("alt-1");
+  });
+
   it("tauscht einen Code genau einmal und nur mit passendem PKCE-Verifier", async () => {
     const { body: client } = await register({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "none" });
     const { verifier, challenge } = pkce();
@@ -306,6 +323,33 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     expect((await token({ grant_type: "refresh_token", refresh_token: String(second.body.refresh_token), client_id: first.clientId })).body.error).toBe(
       "invalid_grant",
     );
+  });
+
+  it("beendet die Verbindung auch, wenn dasselbe Refresh-Token gleichzeitig zweimal kommt", async () => {
+    const connection = await connect();
+    const form = { grant_type: "refresh_token", refresh_token: connection.refresh_token, client_id: connection.clientId };
+    // Die gesperrte Zeile hält beide Anfragen an, nachdem sie das noch gültige Token gelesen haben
+    const beide = await sql.begin(async (tx) => {
+      await tx`select 1 from mcp_tokens for update`;
+      const anfragen = Promise.all([token(form), token(form)]);
+      await expect
+        .poll(
+          async () => {
+            const [wartend] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+            return wartend!.n;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(2);
+      return { anfragen };
+    });
+    const antworten = await beide.anfragen;
+    expect(antworten.map((a) => a.status).sort()).toEqual([200, 400]);
+    const erneuert = antworten.find((a) => a.status === 200)!.body;
+    expect((await rpc(String(erneuert.access_token))).status).toBe(401);
+    expect((await mcp.listMcpTokens())[0]!.status).toBe("widerrufen");
+    const ereignisse = await sql`select * from token_events`;
+    expect(ereignisse.filter((e) => JSON.stringify(e).includes("doppelt benutzt"))).toHaveLength(1);
   });
 
   it("widerrufen in den Einstellungen sperrt Access- und Refresh-Token", async () => {
