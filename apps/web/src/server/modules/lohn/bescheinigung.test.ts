@@ -1,3 +1,4 @@
+import { toElsterSteuernummer } from "@haben/core";
 import type { ElsterClient } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -347,6 +348,82 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "Ka\u0308the", nachname: "Mu\u0308ller" });
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
     expect((await lohn.lstbAusdruck(id, 2026, heute))!.filename).toBe("Lohnsteuerbescheinigung-2026-K\u00e4the-M\u00fcller-Entwurf.pdf");
+  }, 120_000);
+
+  it("Vermerk nach geänderten Firmendaten: neu und Korrektur mit den heutigen Angaben, Storno mit denen der stornierten (#4120)", async () => {
+    await firma("SKR03", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const vermerk = (art: "neu" | "korrektur" | "storno", transferTicket: string) =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: heute, transferTicket }, heute);
+    const gespeichert = async () => (await lohn.lstbUebersicht(2026, heute)).mitarbeiter[0]!.verlauf.map((s) => s.angaben);
+    const ausdruck = async () => {
+      const { filename, pdf } = (await lohn.lstbAusdruck(id, 2026, heute))!;
+      // Ohne pdftotext (null) nur der Dateiname
+      return { filename, text: pdfText(pdf) };
+    };
+    const heutige = (firmenname: string, strasse: string, nachname: string) => ({
+      arbeitgeber: expect.objectContaining({ name: firmenname, strasse }),
+      arbeitnehmer: expect.objectContaining({ nachname }),
+    });
+    await vermerk("neu", "et1");
+    const [erste] = await gespeichert();
+
+    await sql`update company set name = 'Neue Firma GmbH', strasse = 'Neuer Weg 5', plz = '27568', ort = 'Bremerhaven',
+      steuernummer = '75/146/12345', finanzamt = 'Finanzamt Bremerhaven'`;
+    // Die Angaben zur Person kommen aus der letzten festgeschriebenen Abrechnung: März neu mit neuem Namen und Gehalt
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neumann", strasse: "Am Deich 2", monatsgehalt: 6500_00 });
+    const [maerz] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: maerz!.id, grund: "Gehalt korrigiert" }, heute);
+    const [neu] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is null`;
+    await lohn.festschreiben(actor, { id: neu!.id }, heute);
+    await vermerk("korrektur", "et2");
+    const [unveraendert, korrektur] = await gespeichert();
+    expect(unveraendert).toEqual(erste);
+    expect(korrektur).toEqual({
+      arbeitnehmer: expect.objectContaining({ nachname: "Neumann", strasse: "Am Deich 2" }),
+      arbeitgeber: {
+        name: "Neue Firma GmbH",
+        strasse: "Neuer Weg 5",
+        plz: "27568",
+        ort: "Bremerhaven",
+        steuernummer13: toElsterSteuernummer("75/146/12345", "HB"),
+        finanzamt: "Finanzamt Bremerhaven",
+        bundesland: "HB",
+      },
+    });
+    const nachKorrektur = await ausdruck();
+    expect(nachKorrektur.filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Neue-Firma-GmbH.pdf");
+    expect(nachKorrektur.text ?? "Neue Firma GmbH Neuer Weg 5 Finanzamt Bremerhaven").toContain("Neue Firma GmbH");
+    expect(nachKorrektur.text ?? "Neuer Weg 5").toContain("Neuer Weg 5");
+    expect(nachKorrektur.text ?? "Finanzamt Bremerhaven").toContain("Finanzamt Bremerhaven");
+    expect(nachKorrektur.text ?? "").not.toContain("Nordlicht");
+
+    // Das Storno nennt, was storniert wird, auch wenn die Firma inzwischen wieder anders heißt
+    await sql`update company set name = 'Dritte Firma GmbH', strasse = 'Dritter Weg 7'`;
+    await vermerk("storno", "et3");
+    expect((await gespeichert())[2]).toEqual(korrektur);
+    expect((await ausdruck()).filename).toBe(nachKorrektur.filename);
+
+    await vermerk("neu", "et4");
+    const alle = await gespeichert();
+    expect(alle.slice(0, 3)).toEqual([erste, korrektur, korrektur]);
+    expect(alle[3]).toEqual(heutige("Dritte Firma GmbH", "Dritter Weg 7", "Neumann"));
+    expect((await ausdruck()).filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Dritte-Firma-GmbH.pdf");
+  }, 120_000);
+
+  it("ohne Finanzamt auch keine Korrektur, das Storno aber schon: Es behält die gespeicherten Angaben (#4120)", async () => {
+    await firma("SKR04", "ist");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const vermerk = (art: "neu" | "korrektur" | "storno") =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: heute, transferTicket: "et" }, heute);
+    await vermerk("neu");
+    await sql`update company set finanzamt = ''`;
+    await expect(vermerk("korrektur")).rejects.toThrow("In den Firmendaten fehlt Finanzamt.");
+    await vermerk("storno");
+    const [neu, storno] = (await stand("Erika Muster")).verlauf;
+    expect(storno!.angaben).toEqual(neu!.angaben);
   }, 120_000);
 
   it("ohne Finanzamt in den Firmendaten kein Vermerk; nicht unterstützte Fälle ohne Werte vermerkbar", async () => {
