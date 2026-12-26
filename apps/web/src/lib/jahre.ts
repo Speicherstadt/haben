@@ -23,6 +23,12 @@ export const LETZTES_JAHR = 2100;
 export const ERSTES_DATUM = kalenderjahrZeitraum(ERSTES_JAHR).von;
 export const LETZTES_DATUM = kalenderjahrZeitraum(LETZTES_JAHR).bis;
 
+/** Warum ein Tag außerhalb dieser Jahre nicht geht, ohne das Subjekt des Satzes; null = er liegt darin. Meist ist das Jahr vertippt */
+export const jahrFehler = (tag: string): string | null =>
+  tag >= ERSTES_DATUM && tag <= LETZTES_DATUM
+    ? null
+    : `liegt nicht zwischen dem ${datumDeutsch(ERSTES_DATUM)} und dem ${datumDeutsch(LETZTES_DATUM)}, bitte das Jahr prüfen`;
+
 /** Höchstens so viele Jahre rechnet ein freier Zeitraum von BWA und Kunden; in der BWA ist jedes Jahr eine ganze EÜR aus dem Journal */
 export const HOECHSTENS_JAHRE = 3;
 

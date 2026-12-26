@@ -1,6 +1,7 @@
-import { ACCOUNTS, type Cents, ERSTER_ZEITRAUMTAG, type KontoSaldo, type Kontenrahmen, LETZTER_ZEITRAUMTAG } from "@haben/core";
+import { ACCOUNTS, type Cents, type KontoSaldo, type Kontenrahmen } from "@haben/core";
 import { and, asc, between, eq, gt, gte, inArray, isNotNull, isNull, lt, min, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { ERSTES_DATUM, jahrFehler, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /*
@@ -48,7 +49,7 @@ export interface BeginnDerBuecher {
  * Buchungen in den Jahren, für die Haben Voranmeldungen und Erklärungen kennt. Eine außerhalb hat ein vertipptes Jahr und
  * ist nicht der Beginn der Bücher: Sie bleibt stehen, auch storniert, und zöge sonst hunderte Zeiträume und Fristen nach.
  */
-export const inKalenderjahren = between(e.date, ERSTER_ZEITRAUMTAG, LETZTER_ZEITRAUMTAG);
+export const inKalenderjahren = between(e.date, ERSTES_DATUM, LETZTES_DATUM);
 
 /**
  * Tag, an dem die Bücher beginnen, und ob mit einer Eröffnung. Nur dann übernimmt sie einen älteren Betrieb: nicht die
@@ -64,7 +65,7 @@ export async function beginnDerBuecher(q: Q = db): Promise<BeginnDerBuecher> {
       .where(and(ne(e.sourceType, "eroeffnung"), inKalenderjahren)),
     activeOpenings(q),
   ]);
-  const eroeffnung = eroeffnungen.find((o) => o.date >= ERSTER_ZEITRAUMTAG && o.date <= LETZTER_ZEITRAUMTAG);
+  const eroeffnung = eroeffnungen.find((o) => !jahrFehler(o.date));
   const ersteAndere = andere?.date ?? null;
   if (eroeffnung && (ersteAndere === null || eroeffnung.date <= ersteAndere)) return { date: eroeffnung.date, eroeffnung: true };
   return { date: ersteAndere, eroeffnung: false };

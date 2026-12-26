@@ -14,8 +14,6 @@ import {
   assetIssues,
   wertgrenzenIssues,
   datumDeutsch,
-  ERSTER_ZEITRAUMTAG,
-  LETZTER_ZEITRAUMTAG,
   LETZTES_ANLAGEDATUM,
   maxDegressiveRate,
   privatZulaessig,
@@ -32,6 +30,7 @@ import {
   type Cents,
   type Rechtsform,
 } from "@haben/core";
+import { jahrFehler } from "../../../lib/jahre.ts";
 import type { Tx } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
@@ -180,11 +179,11 @@ function anteilNachFirma(
  * vertipptes Jahr. Gebucht ließe es sich nicht mehr ändern und stünde in keiner Voranmeldung; speichern lässt es sich.
  */
 function tageAusserhalb(doc: Pick<DocumentMitZustand, "documentDate" | "serviceFrom" | "serviceTo">): BookingIssue[] {
-  const grenzen = `zwischen dem ${datumDeutsch(ERSTER_ZEITRAUMTAG)} und dem ${datumDeutsch(LETZTER_ZEITRAUMTAG)}`;
   const tage = { documentDate: "Belegdatum", serviceFrom: "Leistungsbeginn", serviceTo: "Leistungsende" };
-  return (["documentDate", "serviceFrom", "serviceTo"] as const)
-    .filter((feld) => doc[feld] && (doc[feld] < ERSTER_ZEITRAUMTAG || doc[feld] > LETZTER_ZEITRAUMTAG))
-    .map((feld) => ({ text: `${tage[feld]} liegt nicht ${grenzen}, bitte das Jahr prüfen`, feld }));
+  return (["documentDate", "serviceFrom", "serviceTo"] as const).flatMap((feld) => {
+    const fehler = doc[feld] && jahrFehler(doc[feld]);
+    return fehler ? [{ text: `${tage[feld]} ${fehler}`, feld }] : [];
+  });
 }
 
 /**

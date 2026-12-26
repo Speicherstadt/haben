@@ -135,10 +135,6 @@ export function germanDay(now: Date = new Date()): string {
   return berlinDay.format(now);
 }
 
-/** Erster und letzter Tag, zu dem es bei Haben einen Zeitraum gibt (`vatPeriodSchema`) */
-export const ERSTER_ZEITRAUMTAG = "2000-01-01";
-export const LETZTER_ZEITRAUMTAG = "2100-12-31";
-
 /**
  * Der Zeitraum, der zu einem Zeitpunkt gerade abzugeben ist (Vormonat). Maßgeblich ist der Monat in Deutschland, nicht
  * die Zeitzone des Servers (im Container UTC) oder des Browsers.
