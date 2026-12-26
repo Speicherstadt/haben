@@ -110,7 +110,7 @@ export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile[
   if (stored && findSavedHeader(records, stored.header) >= 0) return zuordnungBeginnen(records, stored);
   if (!bisher.gespeichert) return bisher;
   const neu = vorschlagMitAenderungen(bisher, bisher.gespeichert, records);
-  const hakenBleibt = neu.mapping.invertSign && bisher.gespeichert.invertSign && bisher.haken !== "selbst";
+  const hakenBleibt = neu.mapping.invertSign && bisher.haken !== "selbst";
   return {
     ...neu,
     ...(hakenBleibt && { haken: "voriges Konto" }),

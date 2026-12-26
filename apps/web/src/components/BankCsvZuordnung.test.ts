@@ -606,6 +606,13 @@ describe("Haken aus der Zuordnung des vorigen Kontos (#521)", () => {
     expect(steht(danach)).toBe(true);
   });
 
+  it("steht neben dem Hinweis am Konto, wenn der Wechsel auch sonst etwas ändert", () => {
+    const start = zuordnungBeginnen(DATEI, { ...KARTE, columns: { bookingDate: 0, amount: 1 } });
+    const danach = wechseln(spalteWaehlen(start, "amount", 2));
+    expect(danach.mapping.columns).toMatchObject({ amount: 2, purpose: 3 });
+    expect([steht(danach), zeigtZurueckgesetzt(danach, "konto-b", DATEI, null)]).toEqual([true, true]);
+  });
+
   it("geht weg, wenn man den Haken wegnimmt, und kommt mit dem eigenen Haken nicht wieder", () => {
     const danach = wechseln(spalteWaehlen(beiKarte(), "amount", 2));
     const ohne = hakenSetzen(danach, false);
