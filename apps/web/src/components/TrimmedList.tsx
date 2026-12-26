@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import type { Notice } from "../lib/use-action.ts";
 import { FormDialog } from "./FormDialog.tsx";
+import { NoticeBanner } from "./NoticeBanner.tsx";
 
 /** Bis zu so vielen Einträgen steht die Liste ganz da */
 export const ALL_UP_TO = 6;
@@ -26,9 +28,22 @@ export const shownAtFirst = (count: number) => (trimMode(count) === "all" ? coun
 /**
  * Liste, die sich nach ihrer Länge kürzt (`trimMode`). Die Einträge stehen ohne eigenen Rahmen nebeneinander im Elternteil,
  * wie die Zeilen von „Zu erledigen“; für Tabellen ist sie nicht gedacht. `noun` ist die Mehrzahl für „Alle 24 Aufgaben“,
- * `title` die Überschrift des Dialogs.
+ * `title` die Überschrift des Dialogs. `notice` ist das Ergebnis einer Aktion an einem Eintrag: Es steht auch im offenen
+ * Dialog, denn die Meldung auf der Seite liegt dahinter.
  */
-export function TrimmedList<T>({ items, renderItem, noun, title }: { items: readonly T[]; renderItem: (item: T) => ReactNode; noun: string; title: string }) {
+export function TrimmedList<T>({
+  items,
+  renderItem,
+  noun,
+  title,
+  notice = null,
+}: {
+  items: readonly T[];
+  renderItem: (item: T) => ReactNode;
+  noun: string;
+  title: string;
+  notice?: Notice;
+}) {
   const [restOpen, setRestOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const mode = trimMode(items.length);
@@ -71,6 +86,7 @@ export function TrimmedList<T>({ items, renderItem, noun, title }: { items: read
           ihn jemand schließt, statt samt Fokus aus dem Dokument zu fallen */}
       <FormDialog open={dialogOpen} title={title} onClose={closeDialog}>
         <form method="dialog" noValidate className="trimmed-dialog">
+          <NoticeBanner notice={notice} />
           <div className="trimmed-dialog-items">{items.map(renderItem)}</div>
           <div className="actions">
             <button ref={closeRef} type="submit" className="btn">

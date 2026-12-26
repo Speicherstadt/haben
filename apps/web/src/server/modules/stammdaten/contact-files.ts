@@ -82,20 +82,21 @@ export async function addContactFile(actor: string, contactId: string, input: Co
   });
 }
 
-/** Neue Bezeichnung oder neues Datum; Unverändertes zählt nicht als Änderung */
-export async function updateContactFile(actor: string, id: string, input: ContactFileInput): Promise<void> {
+/** Neue Bezeichnung oder neues Datum; Unverändertes zählt nicht als Änderung. false = gibt es nicht mehr, etwa in einem anderen Tab gelöscht */
+export async function updateContactFile(actor: string, id: string, input: ContactFileInput): Promise<boolean> {
   const values = contactFileInputSchema.parse(input);
-  await withActor(actor, async (tx) => {
+  return withActor(actor, async (tx) => {
     const [file] = await tx.select({ label: f.label, date: f.date }).from(f).where(eq(f.id, id)).for("update");
-    if (!file) throw new ContactFileError("Unterlage nicht gefunden.");
-    if (file.label === values.label && file.date === values.date) return;
-    await tx.update(f).set(values).where(eq(f.id, id));
+    if (!file) return false;
+    if (file.label !== values.label || file.date !== values.date) await tx.update(f).set(values).where(eq(f.id, id));
+    return true;
   });
 }
 
-/** Löscht eine Unterlage; die Datei geht mit, solange sie sonst niemand nutzt. Bezeichnung und Dateiname bleiben im Audit-Log */
-export async function deleteContactFile(actor: string, id: string): Promise<void> {
+/** Löscht eine Unterlage; die Datei geht mit, solange sie sonst niemand nutzt. Bezeichnung und Dateiname bleiben im Audit-Log. false = gab es nicht mehr */
+export async function deleteContactFile(actor: string, id: string): Promise<boolean> {
   const [deleted] = await withActor(actor, (tx) => tx.delete(f).where(eq(f.id, id)).returning({ sha256: f.sha256 }));
-  if (!deleted) throw new ContactFileError("Unterlage nicht gefunden.");
+  if (!deleted) return false;
   await removeFiles([deleted.sha256]);
+  return true;
 }

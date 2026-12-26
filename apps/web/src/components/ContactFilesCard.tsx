@@ -61,13 +61,11 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
     // Vor dem Aufruf: Die Meldung steht sonst erst oben, und die Seite springt
     setErrorAt(file.id);
     void run(async () => {
-      await remove({ data: { id: file.id } });
+      const { found } = await remove({ data: { id: file.id } });
       await router.invalidate({ sync: true });
-    }).then((ok) => {
-      if (!ok) return;
       // Die Zeile mit dem Knopf ist weg, der Fokus geht auf die Meldung
       setErrorAt(null);
-      setNotice({ tone: "ok", text: `Unterlage „${file.label}“ gelöscht.`, fokus: true });
+      setNotice({ tone: "ok", text: `Unterlage „${file.label}“ ${found ? "gelöscht" : "war schon gelöscht"}.`, fokus: true });
     });
   }
 
@@ -75,7 +73,8 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
     <section className="card" aria-labelledby="unterlagen-heading">
       <h2 id="unterlagen-heading">Unterlagen</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Was zu keinem Beleg gehört, etwa Verträge, AVV oder Vollmachten. In Haben sieht sie nur der Inhaber, und sie gehen mit keiner E-Mail hinaus.
+        Was zu keinem Beleg gehört, etwa Vertrag, Vollmacht oder Vertrag zur Auftragsverarbeitung (AVV). In Haben sehen sie nur Inhaber, und sie gehen mit
+        keiner E-Mail hinaus.
       </p>
       {errorAt === null && <NoticeBanner notice={notice} />}
       {files.length > 0 ? (
@@ -84,6 +83,7 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
             items={files}
             noun="Unterlagen"
             title="Unterlagen"
+            notice={errorAt === null ? notice : null}
             renderItem={(file) => (
               <FileRow
                 key={file.id}
@@ -113,7 +113,7 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
           file={editing === "neu" ? null : editing}
           today={today}
           onClose={close}
-          onSaved={(text) => setNotice({ tone: "ok", text })}
+          onDone={setNotice}
         />
       )}
       <ConfirmDialog
@@ -124,10 +124,10 @@ export function ContactFilesCard({ contactId, files, today }: { contactId: strin
         onConfirm={() => deleting && onDelete(deleting)}
         onClose={() => setDeleting(null)}
       >
-        <p>Die Datei lässt sich danach nicht wiederherstellen.</p>
+        <p>Haben entfernt die Datei. In älteren Backups bleibt sie, bis diese ablaufen; Bezeichnung und Dateiname bleiben im Änderungsprotokoll.</p>
         <p>
-          Verträge und andere Unterlagen, die für die Steuer von Bedeutung sind, musst du mindestens sechs Jahre aufbewahren (§ 147 AO). Haben prüft das hier
-          nicht.
+          Für Verträge und Geschäftsbriefe gelten mindestens sechs Jahre Aufbewahrung ab Jahresende, für Buchungsbelege acht, und länger, solange sie für eine
+          offene Steuer zählen (§ 147 AO). Haben prüft das hier nicht.
         </p>
       </ConfirmDialog>
     </section>
@@ -173,40 +173,50 @@ interface FileDialogProps {
   file: ContactFileRow | null;
   today: string;
   onClose: () => void;
-  onSaved: (text: string) => void;
+  /** Ergebnis für die Karte; der Dialog schließt danach */
+  onDone: (notice: Notice) => void;
 }
 
 /** Hochladen mit Bezeichnung und Datum, oder beides ändern; die Datei selbst lässt sich nicht tauschen */
-function FileDialog({ contactId, file, today, onClose, onSaved }: FileDialogProps) {
+function FileDialog({ contactId, file, today, onClose, onDone }: FileDialogProps) {
   const router = useRouter();
   const upload = useServerFn(uploadContactFile);
   const save = useServerFn(saveContactFile);
-  const { busy, notice, run } = useAction();
+  const { busy, notice, setNotice, run } = useAction();
   const [label, setLabel] = useState(file?.label ?? "");
   // Der letzte Vorschlag aus dem Dateinamen: Eine andere Datei ersetzt ihn, eine getippte Bezeichnung bleibt
   const suggested = useRef("");
   useFokusNachSperre(busy);
 
   function onFile(event: ChangeEvent<HTMLInputElement>) {
+    // Die Meldung zur vorigen Datei stünde sonst neben der neuen
+    setNotice(null);
     const suggestion = labelFromFilename(event.target.files?.[0]?.name ?? "");
     if (label === suggested.current) setLabel(suggestion);
     suggested.current = suggestion;
+  }
+
+  async function add(form: FormData): Promise<Notice> {
+    form.set("contactId", contactId);
+    await upload({ data: form });
+    return { tone: "ok", text: "Unterlage hinzugefügt." };
+  }
+
+  async function change(id: string, date: string): Promise<Notice> {
+    const { found } = await save({ data: { id, input: { label, date } } });
+    if (found) return { tone: "ok", text: "Unterlage gespeichert." };
+    // Mit der Zeile ist auch „Ändern“ weg, der Fokus geht auf die Meldung
+    return { tone: "danger", text: "Die Unterlage wurde inzwischen gelöscht. Deine Änderung ist nicht gespeichert.", fokus: true };
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     void run(async () => {
-      if (file) await save({ data: { id: file.id, input: { label, date: String(form.get("date") ?? "") } } });
-      else {
-        form.set("contactId", contactId);
-        await upload({ data: form });
-      }
+      const done = file ? await change(file.id, String(form.get("date") ?? "")) : await add(form);
       // sync: erst die neue Liste, sonst öffnet der nächste Dialog mit dem alten Stand
       await router.invalidate({ sync: true });
-    }).then((ok) => {
-      if (!ok) return;
-      onSaved(file ? "Unterlage gespeichert." : "Unterlage hinzugefügt.");
+      onDone(done);
       onClose();
     });
   }
@@ -235,7 +245,7 @@ function FileDialog({ contactId, file, today, onClose, onSaved }: FileDialogProp
             Abbrechen
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {file ? "Speichern" : "Hinzufügen"}
+            {file ? (busy ? "Speichere …" : "Speichern") : busy ? "Wird hochgeladen …" : "Hinzufügen"}
           </button>
         </div>
       </form>

@@ -32,15 +32,9 @@ export const uploadContactFile = createServerFn({ method: "POST" })
 export const saveContactFile = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), input: contactFileInputSchema }))
-  .handler(async ({ data, context }) => {
-    await updateContactFile(context.user.id, data.id, data.input);
-    return { ok: true };
-  });
+  .handler(async ({ data, context }) => ({ found: await updateContactFile(context.user.id, data.id, data.input) }));
 
 export const deleteContactFileFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid() }))
-  .handler(async ({ data, context }) => {
-    await deleteContactFile(context.user.id, data.id);
-    return { ok: true };
-  });
+  .handler(async ({ data, context }) => ({ found: await deleteContactFile(context.user.id, data.id) }));

@@ -94,15 +94,16 @@ Unter den Karten eines Kontakts steht eingeklappt der Abschnitt **Notizen und Ve
 
 ## Unterlagen
 
-In der Karte **Unterlagen** neben dem Formular legst du ab, was zu keinem Beleg gehört, etwa Vertrag, AVV, Vollmacht oder eine unterschriebene Vereinbarung.
+In der Karte **Unterlagen** neben dem Formular legst du ab, was zu keinem Beleg gehört, etwa Vertrag, Vollmacht oder Vertrag zur Auftragsverarbeitung (AVV).
 
 - **Hinzufügen:** **Unterlage hinzufügen**, Datei wählen, Bezeichnung und Datum eintragen. Es gehen PDF und Bilder (JPEG, PNG, WebP, HEIC) bis 20 MB. Als Bezeichnung schlägt Haben den Dateinamen vor, als Datum heute; die Liste zeigt das jüngste Datum zuerst. Dieselbe Datei nimmt ein Kontakt nur einmal.
 - **Ansehen und Herunterladen:** Die Bezeichnung öffnet die Datei in einem neuen Tab, **Herunterladen** speichert sie.
 - **Ändern:** Bezeichnung und Datum. Die Datei selbst tauschst du nicht aus, eine neue Fassung legst du daneben ab.
-- **Löschen** fragt nach und entfernt die Datei, eine Sperre gibt es nicht. Unterlagen, die für die Steuer von Bedeutung sind, musst du mindestens sechs Jahre aufbewahren ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)); Haben prüft das hier nicht.
-- **Wer sie sieht:** in Haben nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md). Unterlagen gehen mit keiner E-Mail hinaus.
-- **Änderungsprotokoll:** Hochladen, Ändern und Löschen stehen im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll), auch Bezeichnung und Dateiname einer gelöschten Unterlage. Im [Jahresarchiv](exporte.md#jahresexport) fehlen beide, und die Dateien liegen nicht darin.
-- **Nicht dabei:** Suche, REST-API, KI-Assistent und der [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md). Lade Unterlagen vor dem Umzug herunter und in der neuen Instanz wieder hoch. In der [Sicherung](installation-backup.md) sind sie enthalten.
+- **Löschen** fragt nach, eine Sperre gibt es nicht. Haben entfernt die Datei, außer sie liegt noch an anderer Stelle, etwa als Beleg oder an einem zweiten Kontakt. In älteren [Backups](installation-backup.md) bleibt sie, bis diese ablaufen.
+- **Aufbewahrung:** Für Verträge und Geschäftsbriefe gelten mindestens sechs Jahre ab Jahresende, für Buchungsbelege acht, und länger, solange sie für eine offene Steuer zählen ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html), [Fristen](exporte.md#aufbewahrung)). Haben prüft das hier nicht.
+- **Wer sie sieht:** in Haben nur Inhaber, nicht die [Steuerberatung](steuerberatung.md) und nicht Zugänge für Angebote und Rechnungen. Unterlagen gehen mit keiner E-Mail hinaus.
+- **Änderungsprotokoll:** Hochladen, Ändern und Löschen stehen im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll), auch Bezeichnung und Dateiname einer gelöschten Unterlage. Schreib deshalb nichts hinein, was du später ganz entfernen können musst. Im [Jahresarchiv](exporte.md#jahresexport) steht nur, dass sich etwas geändert hat, ohne Bezeichnung und Dateiname; die Dateien liegen nicht darin.
+- **Nicht dabei:** Suche, REST-API, KI-Assistent und der [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md). Lade Unterlagen vor dem Umzug herunter und in der neuen Instanz wieder hoch. Im [Backup](installation-backup.md) sind sie enthalten.
 
 ## Lieferanschriften
 
