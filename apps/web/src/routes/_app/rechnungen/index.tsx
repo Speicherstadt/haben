@@ -21,6 +21,7 @@ import { PostfachAusgang } from "../../../components/PostfachAusgang.tsx";
 import { InvoiceTabs } from "../../../components/InvoiceTabs.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
 import { rechnungBild } from "../../../lib/dokument-vorschau.ts";
+import { rechnungsdateien } from "../../../lib/teilen.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { formatDate } from "../../../lib/format.ts";
@@ -271,6 +272,7 @@ function InvoicesPage() {
                 <ZeilenAktionen
                   name={`${invoice.number ?? "Entwurf"}, ${invoice.customer}`}
                   pdfUrl={invoice.number ? `/api/rechnung/${invoice.id}/pdf` : `/api/entwurf/rechnung/${invoice.id}`}
+                  teilen={invoice.number ? rechnungsdateien(invoice) : undefined}
                   busy={busy}
                   items={rechnungMenue(
                     invoice,
