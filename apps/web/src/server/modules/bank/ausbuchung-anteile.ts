@@ -55,9 +55,12 @@ export async function ausbuchungsAnteile(
   // Stellte eine Korrektur die ganze Rechnung auf einen neuen Satz um, trägt eine Zahlung von vor #3862 gar keinen Anteil. Der
   // Unterschied ist dann ihr ganzer Betrag; den kann nur eine Zahlung nachholen, die Ausbuchung ginge nicht auf.
   const shares = summe(berechnet.flatMap((s) => [s.base, s.tax])) === amount ? berechnet : anteile(false);
-  const nachErstattung = entgelt !== zuErledigen;
+  // Mit einem neuen Satz mindert sie die Entgelte nicht (restNachKorrekturen), kann aber einer Kostenstelle ihren Umsatz genommen
+  // haben (#4180). Fällt mehr aus, als nach allen Korrekturen bleibt, zählt sie auch dann nicht.
+  const bleibt = totals.gross + summe(korrekturen.map((k) => k.offen + k.verrechnet + k.erstattet));
+  const nachErstattung = entgelt !== zuErledigen || (korrekturen.some((k) => k.erstattet !== 0) && ausgebucht <= bleibt);
   return {
-    shares: nachErstattung || korrekturen.some((k) => k.offen < 0) ? mitAllenSaetzen(totals, shares) : shares,
+    shares: entgelt !== zuErledigen || korrekturen.some((k) => k.offen < 0) ? mitAllenSaetzen(totals, shares) : shares,
     recorded,
     nachErstattung,
   };

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { FAELLE, type Fall, kost1Korrektur, LEHRE, NACHGETRAGEN, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
+import { FAELLE, type Fall, kost1Korrektur, LEHRE, minus, NACHGETRAGEN, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -125,12 +125,29 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
   const VARIANTEN: { name: string; angaben: Ablauf; PV: [number, number]; LEHRE: [number, number] }[] = [
     { name: "595,00 € vor der Korrektur bezahlt", angaben: { vorher: 59_500 }, PV: [98_000, 18_620], LEHRE: [0, 0] },
     { name: "die Korrektur teils verrechnet, teils erstattet", angaben: { verrechnet: 5_900 }, PV: [98_000, 18_620], LEHRE: [0, 0] },
+    {
+      name: "Korrektur mit neuem Steuersatz",
+      angaben: { zurueck: [minus(LEHRE), { ...LEHRE, satz: 700 }] },
+      PV: [98_000, 18_620],
+      LEHRE: [10_000, 700],
+    },
   ];
   it.each(SKR04.flatMap((fall) => WEGE.flatMap((weg) => VARIANTEN.map((v) => ({ ...fall, weg, ...v })))))(
     "$versteuerung, Leistung $leistung, $weg: $name",
     async ({ weg, name: _, angaben, PV, LEHRE, ...fall }) => {
       await ablauf(fall, weg, angaben);
       await erwarte(PV, LEHRE);
+    },
+    60_000,
+  );
+
+  // „PV“ ganz erstattet (1.190,00 €), 809,00 € bezahlt, 500,00 € fallen aus: mehr als die 119,00 €, die von „LEHRE“ bleiben. Der
+  // Überschuss ist eine Erstattung zu „PV“, kein Ausfall bei „LEHRE“: Die Zahlung deckt 61,8 % der Rechnung, davon geht „PV“ ab
+  it.each(SKR04.filter((f) => f.versteuerung === "ist"))(
+    "Ist, Leistung $leistung: Fällt mehr aus, als nach der Korrektur bleibt, trägt es nicht die übrige Kostenstelle",
+    async (fall) => {
+      await ablauf(fall, "Bank", { zurueck: [minus(PV)], art: "forderungsausfall", rest: 50_000 });
+      await erwarte([-38_197, -7_257], [6_180, 1_174]);
     },
     60_000,
   );
