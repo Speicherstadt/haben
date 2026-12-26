@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
 import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail.ts";
+import { getAuthState } from "../server/functions/setup.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -24,7 +25,6 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
 function useMailFormState(kind: MailKind, id: string) {
-  const router = useRouter();
   const load = useServerFn(getMailDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -59,8 +59,8 @@ function useMailFormState(kind: MailKind, id: string) {
     };
   }, [load, kind, id]);
 
-  async function prepareAttachmentIds(): Promise<{ ids: string[]; uploaded: boolean; error: string | null }> {
-    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, uploaded: false, error: null };
+  async function prepareAttachmentIds(): Promise<{ ids: string[]; error: string | null }> {
+    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, error: null };
     const { uploadedIds, addedRows, failedFiles, errors } = await uploadPendingAttachments(upload, id, pendingFiles);
     const nextIds = addedRows.length > 0 ? [...new Set([...attachmentIds, ...uploadedIds])] : attachmentIds;
     if (addedRows.length > 0) {
@@ -73,11 +73,10 @@ function useMailFormState(kind: MailKind, id: string) {
       setAttachmentIds(nextIds);
     }
     setPendingFiles(failedFiles);
-    return { ids: nextIds, uploaded: addedRows.length > 0, error: errors.length > 0 ? errors.join(" ") : null };
+    return { ids: nextIds, error: errors.length > 0 ? errors.join(" ") : null };
   }
 
   return {
-    router,
     draft,
     loadError,
     to,
@@ -123,6 +122,8 @@ export function SendMailForm({
   /** Schließt das Formular ohne zu senden, etwa wenn es mehrere zur Wahl gibt; ohne Angabe kein Knopf */
   onCancel?: () => void;
 }) {
+  const router = useRouter();
+  const loadUser = useServerFn(getAuthState);
   const send = useServerFn(sendDocumentMail);
   const state = useMailFormState(kind, id);
   const [busy, setBusy] = useState(false);
@@ -139,31 +140,33 @@ export function SendMailForm({
     body: state.body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
   });
 
+  /** Was schiefging, oder null; dann hat `onDone` das Formular geschlossen */
+  async function submit(): Promise<string | null> {
+    const prepared = await state.prepareAttachmentIds();
+    if (prepared.error) return prepared.error;
+    const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
+    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
+    if (!result.ok) return `Nicht gesendet: ${result.error}`;
+    onDone(`An ${state.to} gesendet.`);
+    return null;
+  }
+
+  /** Lädt die Seite nur neu, wenn der Server antwortet und die Sitzung gilt; sonst träte eine andere Seite an die Stelle des Formulars */
+  async function reload() {
+    const auth = await loadUser().catch(() => null);
+    if (auth?.user) await router.invalidate();
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!check()) return;
     setBusy(true);
     setSubmitError(null);
-    try {
-      const prepared = await state.prepareAttachmentIds();
-      if (prepared.error) {
-        if (prepared.uploaded) void state.router.invalidate();
-        setSubmitError(prepared.error);
-        return;
-      }
-      const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-      const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
-      if (result.ok) {
-        onDone(`An ${state.to} gesendet.`);
-        return;
-      }
-      if (prepared.uploaded) void state.router.invalidate();
-      setSubmitError(`Nicht gesendet: ${result.error}`);
-    } catch (e) {
-      setSubmitError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    const problem = await submit().catch(errorMessage);
+    // Auch ein gescheiterter Versuch steht im Protokoll
+    if (problem) void reload();
+    setSubmitError(problem);
+    setBusy(false);
   }
 
   if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onCancel={onCancel} />;

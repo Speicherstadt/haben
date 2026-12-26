@@ -145,11 +145,15 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue("Wartung Januar");
   await expect(vorlage).toHaveText("Wartung");
   await formular.getByLabel("An", { exact: true }).fill("buchhaltung@nordwerk.example");
-  await formular.getByRole("button", { name: "Jetzt senden" }).click();
-  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
-  await page.reload();
-  await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Fehlgeschlagen");
+  // Jeder Versuch steht gleich im Protokoll, das Getippte bleibt im Formular darunter stehen
+  const fehlversuche = bereich.getByText("Fehlgeschlagen", { exact: true });
+  const vorher = await fehlversuche.count();
+  for (const versuch of [1, 2]) {
+    await formular.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect(fehlversuche).toHaveCount(vorher + versuch);
+    await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+    await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue("Wartung Januar");
+  }
 });
 
 test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil, das Versandformular nennt den Absender (#245)", async () => {
@@ -487,8 +491,16 @@ test("Angebot nachfassen: Hinweis in „Zu erledigen“, eigene Vorlage, Tage ei
   // Kein Mailserver: Der Versand scheitert, deshalb bleibt der Hinweis. Den gelungenen prüft quote-reminder.test.ts
   await karte.getByRole("button", { name: "Nachfassen" }).click();
   await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
-  await formular.getByRole("button", { name: "Jetzt senden" }).click();
-  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  await formular.getByLabel("Text", { exact: true }).fill("Passt das Angebot so?");
+  // Jeder Versuch steht gleich im Protokoll; Text und Meldung bleiben, obwohl es über dem Formular wächst
+  for (const versuche of [1, 2]) {
+    await formular.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect(karte.getByText("Fehlgeschlagen", { exact: true })).toHaveCount(versuche);
+    await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+    await expect(formular.getByLabel("Text", { exact: true })).toHaveValue("Passt das Angebot so?");
+  }
+  await formular.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(karte).not.toContainText("Noch nicht per E-Mail versendet");
   await go("/");
   await expect(aufgabe).toBeVisible();
 

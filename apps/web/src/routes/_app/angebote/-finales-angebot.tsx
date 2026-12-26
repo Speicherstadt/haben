@@ -1,7 +1,7 @@
 import { finalAbschlaege, formatCurrency, TAX_TREATMENTS } from "@haben/core";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
@@ -231,7 +231,8 @@ function MailCard({ quote, mails, canRemind }: { quote: Detail["quote"]; mails: 
           {`Ersetzt durch ${quote.replacedBy}; gesendet wird die jüngste Revision.`}
         </p>
       ) : mailing ? (
-        <>
+        // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde das Formular nach einem Fehlversuch neu, das Getippte wäre weg
+        <Fragment key="mail">
           {mailing === "nachfassen" && <h3>Nachfassen</h3>}
           <SendMailForm
             kind={mailing}
@@ -243,7 +244,7 @@ function MailCard({ quote, mails, canRemind }: { quote: Detail["quote"]; mails: 
             }}
             onCancel={close}
           />
-        </>
+        </Fragment>
       ) : (
         <div className="actions">
           <button type="button" id="mail-angebot" className="btn" onClick={() => open("angebot")}>
