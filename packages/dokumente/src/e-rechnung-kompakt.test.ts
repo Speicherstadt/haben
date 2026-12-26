@@ -82,6 +82,23 @@ describe("verschlankt", () => {
     expect([lieferung?.kurz, lieferung?.text]).toEqual(["wie Käufer", ["Lieferanschrift wie beim Käufer"]]);
   });
 
+  const cii = (zusatz: string) =>
+    `<PostalTradeAddress><PostcodeCode>20095</PostcodeCode><LineOne>Markt 12</LineOne><LineTwo>${zusatz}</LineTwo><CityName>Hamburg</CityName><CountryID>DE</CountryID></PostalTradeAddress>`;
+  const ubl = (zusatz: string) =>
+    `<StreetName>Markt 12</StreetName><AdditionalStreetName>${zusatz}</AdditionalStreetName><CityName>Hamburg</CityName><PostalZone>20095</PostalZone><Country><IdentificationCode>DE</IdentificationCode></Country>`;
+  it.each([
+    [
+      "CII",
+      `<CrossIndustryInvoice><SupplyChainTradeTransaction><ApplicableHeaderTradeAgreement><BuyerTradeParty>${cii("Einkauf")}</BuyerTradeParty></ApplicableHeaderTradeAgreement><ApplicableHeaderTradeDelivery><ShipToTradeParty>${cii("Warenannahme")}</ShipToTradeParty></ApplicableHeaderTradeDelivery></SupplyChainTradeTransaction></CrossIndustryInvoice>`,
+    ],
+    [
+      "UBL",
+      `<Invoice><AccountingCustomerParty><Party><PostalAddress>${ubl("Einkauf")}</PostalAddress></Party></AccountingCustomerParty><Delivery><DeliveryLocation><Address>${ubl("Warenannahme")}</Address></DeliveryLocation></Delivery></Invoice>`,
+    ],
+  ])("fasst eine Lieferanschrift aus %s mit anderer zweiter Adresszeile nicht als „wie Käufer“ zusammen", (_, xml) => {
+    expect(gruppe(xml, "BG-13")?.kurz).toContain("Markt 12, Warenannahme, 20095 Hamburg");
+  });
+
   it("nennt einen Nachlass an der Position nur einmal beim Namen", () => {
     const xml = readFileSync(new URL("../test-fixtures/e-rechnung/rabatt-brutto-zugferd.xml", import.meta.url), "utf8");
     const weitere = gruppe(xml, "BG-25")?.positionen?.flatMap((position) => position.weitere) ?? [];
