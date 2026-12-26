@@ -50,7 +50,7 @@ export function useReglerEingabe(
   if (ziel !== adresse) {
     setZiel(adresse);
     if (unterwegs && unterwegs.regler !== adresse) {
-      setUnterwegs(null);
+      setUnterwegs(adresse === regler ? null : { regler: adresse, text: prozentText(adresse) });
       setText(prozentText(adresse));
       setFehler(null);
     }
