@@ -399,6 +399,7 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
     `/buchungen?jahr=${YEAR}&monat=${month}`,
     "/buchungen/neu",
     `/konten/1200?jahr=${YEAR}`,
+    "/auswertungen",
     `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`,
     "/auswertungen/liquiditaet?horizont=12m",
     "/auswertungen/planung",
