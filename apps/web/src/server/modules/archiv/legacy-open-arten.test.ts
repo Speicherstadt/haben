@@ -50,6 +50,13 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     // Spenden sind Sonderausgabe, Kapitalertragsteuer wird auf die Einkommensteuer angerechnet
     ["Spenden", "privat"],
     ["Kapitalertragsteuer", "privat"],
+    ["Kapitalertragssteuer", "privat"],
+    ["Abgeltungsteuer", "privat"],
+    ["Abgeltungssteuer", "privat"],
+    ["Einkommenssteuer", "privat"],
+    ["Kreditvermittlung", null],
+    ["Rückzahlung Mahngebühren", null],
+    ["Tilgungsgebühr", null],
     ["Privatunterricht", null],
     ["Privatpatienten Labor", null],
     ["Kilometergeld Privatwagen", null],
@@ -74,7 +81,8 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     expect(kinds("Tilgung und Zinsen", "einzelunternehmen")).toEqual(["darlehen", null]);
     expect(kinds("Kreditrückzahlung mit Zinsen", "einzelunternehmen")).toEqual(["darlehen", null]);
     expect(kinds("Tilgung und Zinsen", "gmbh")).toEqual(["kapital", null]);
-    expect(kinds("Zinsen Darlehen", "gmbh")).toEqual([null]);
+    for (const name of ["Zinsen Darlehen", "Tilgungsgebühr", "Kreditzinsen", "Kreditvermittlung"]) expect(kinds(name, "gmbh"), name).toEqual([null]);
+    for (const name of ["Kredit", "Kreditrückzahlung", "Rückzahlung Kredit"]) expect(kinds(name, "gmbh"), name).toEqual(["kapital"]);
   });
 
   it("ordnet bei der GmbH ein wie der Abgleich", () => {
@@ -95,6 +103,7 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
   it("liest jede Kategorie eines Betrags und den Schlüssel von Haben", () => {
     const kinds = (source: LegacySource, positions: Row[], raw?: object) => namedAccountKinds(voucher(source, positions, raw), "einzelunternehmen");
     expect(kinds("papierkram-export", [row("", 5_000, "Privatentnahmen allgemein, Unbekanntes")])).toEqual(["privat", null]);
+    expect(kinds("papierkram-export", [row("", 5_000, "Werbung Privatkunden, Marketing")])).toEqual([null, null]);
     expect(kinds("fastbill", [row("Unbekanntes")], { CATEGORY: ["Unbekanntes", "Gewerbesteuer"] })).toEqual([null, "ertragsteuern"]);
     expect(kinds("import", [row("Sonstiges", 5_000, "privatentnahme")])).toEqual(["privat"]);
     // Eine Ausgabenkategorie von Haben geht dem Namen vor, „Sonstiges“ sagt nichts, und Steuern bleiben Steuern
@@ -143,6 +152,9 @@ describe("Anlagegut", () => {
     ["Finanzanlagen", 50_000, true],
     ["Wertpapiere", 50_000, true],
     ["Geschäfts- oder Firmenwert", 50_000, true],
+    ["Praxiswert", 50_000, true],
+    ["Immaterielle Wirtschaftsgüter", 50_000, true],
+    ["Wertpapiere und Anleihen", 50_000, true],
     ["Vermietete Gebäude", 50_000, true],
     ["Nutzfahrzeuge", 300_000, true],
     ["Produktionsmaschinen", 300_000, true],
@@ -153,6 +165,8 @@ describe("Anlagegut", () => {
     ["Reparatur Maschinen", -10_000, false],
     // Laufende Kosten
     ["Mietfahrzeuge", 300_000, false],
+    ["Vermietung Nutzfahrzeuge", 300_000, false],
+    ["Suchmaschinen-Marketing", 300_000, false],
     ["Miete Maschinen", 300_000, false],
     ["Leihwagen", 300_000, false],
     ["Pkw-Reparaturkosten", 300_000, false],
