@@ -1,5 +1,5 @@
 {
-  "id": "f0e49ff4-078b-42de-a465-f10b583ce35e",
+  "id": "8a7f1865-55c2-4be3-ab9b-64b4cdc588cd",
   "prevId": "9ed114e5-c6bb-4524-808f-a92aad42a92a",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,13 +3304,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_transfer_enabled": {
-          "name": "auto_transfer_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "auto_fee_booking_enabled": {
           "name": "auto_fee_booking_enabled",
           "type": "boolean",
@@ -3424,10 +3417,6 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
-        },
-        "bank_accounts_auto_transfer": {
-          "name": "bank_accounts_auto_transfer",
-          "value": "not \"bank_accounts\".\"auto_transfer_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -20133,6 +20122,107 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.liquidity_plan_items": {
+      "name": "liquidity_plan_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_date": {
+          "name": "first_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recurrence": {
+          "name": "recurrence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certainty": {
+          "name": "certainty",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "liquidity_plan_items_text": {
+          "name": "liquidity_plan_items_text",
+          "value": "length(btrim(\"liquidity_plan_items\".\"text\")) > 0"
+        },
+        "liquidity_plan_items_direction": {
+          "name": "liquidity_plan_items_direction",
+          "value": "\"liquidity_plan_items\".\"direction\" in ('ein', 'aus')"
+        },
+        "liquidity_plan_items_amount": {
+          "name": "liquidity_plan_items_amount",
+          "value": "\"liquidity_plan_items\".\"amount\" > 0"
+        },
+        "liquidity_plan_items_recurrence": {
+          "name": "liquidity_plan_items_recurrence",
+          "value": "\"liquidity_plan_items\".\"recurrence\" in ('P1M', 'P3M', 'P1Y')"
+        },
+        "liquidity_plan_items_end": {
+          "name": "liquidity_plan_items_end",
+          "value": "\"liquidity_plan_items\".\"end_date\" is null or (\"liquidity_plan_items\".\"recurrence\" is not null and \"liquidity_plan_items\".\"end_date\" >= \"liquidity_plan_items\".\"first_date\")"
+        },
+        "liquidity_plan_items_certainty": {
+          "name": "liquidity_plan_items_certainty",
+          "value": "\"liquidity_plan_items\".\"certainty\" in ('fest', 'erwartet', 'geschaetzt')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.liquidity_snapshots": {
