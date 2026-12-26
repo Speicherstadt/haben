@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
-import { bilder, gehe, warteAufSeite } from "./warten.ts";
+import { anhalten, bilder, gehe, warteAufSeite } from "./warten.ts";
 
 /*
  * Rollposition beim Neuladen und beim Seitenwechsel (lib/rollposition.ts): Nach dem Speichern lädt die Seite ihre Daten
@@ -30,19 +30,12 @@ async function rolle(page: Page, y: number, selector = "html"): Promise<void> {
 
 /** Löst mit `aktion` das Neuladen aus und führt `waehrenddessen` aus, bevor der Server eine Leseanfrage beantwortet */
 async function neuLaden(page: Page, aktion: () => Promise<unknown>, waehrenddessen: () => Promise<void>): Promise<void> {
-  const frei = Promise.withResolvers<void>();
-  await page.route("**/_serverFn/**", async (route) => {
-    // Speichern geht durch, nur das Laden wartet
-    if (route.request().method() === "GET") await frei.promise;
-    await route.continue();
-  });
+  const freigeben = await anhalten(page, { nurLaden: true });
   const laden = page.waitForRequest((anfrage) => anfrage.url().includes("/_serverFn/") && anfrage.method() === "GET");
   await aktion();
   await laden;
   await waehrenddessen();
-  frei.resolve();
-  // Erst wenn die angehaltenen Anfragen weitergelaufen sind; sonst trifft route.continue() eine schon abgemeldete Route
-  await page.unrouteAll({ behavior: "wait" });
+  await freigeben();
   await warteAufSeite(page);
 }
 

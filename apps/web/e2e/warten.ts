@@ -82,6 +82,20 @@ export function serverAufrufe(page: Page) {
   };
 }
 
+/** Hält Anfragen an Server-Funktionen zurück, bis `freigeben()` läuft; mit `nurLaden` geht durch, was schreibt (POST) */
+export async function anhalten(page: Page, { nurLaden = false } = {}): Promise<() => Promise<void>> {
+  const frei = Promise.withResolvers<void>();
+  await page.route("**/_serverFn/**", async (route) => {
+    if (!nurLaden || route.request().method() === "GET") await frei.promise;
+    await route.continue();
+  });
+  return async () => {
+    frei.resolve();
+    // Erst wenn die angehaltenen Anfragen weitergelaufen sind; sonst trifft route.continue() eine schon abgemeldete Route
+    await page.unrouteAll({ behavior: "wait" });
+  };
+}
+
 /** Wartet, bis React die Seite im Browser hydriert hat (routes/__root.tsx setzt dann data-bereit), ohne die 500 ms von networkidle */
 export async function warteAufHydrierung(page: Page): Promise<void> {
   await page.locator('html[data-bereit="1"]').waitFor();
