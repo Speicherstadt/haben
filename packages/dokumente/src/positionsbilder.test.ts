@@ -1,4 +1,4 @@
-import { EINGEBAUTE_LAYOUTS, layoutVorlagen, wertErlaubt } from "@haben/core";
+import { EINGEBAUTE_LAYOUTS, layoutVarianten, layoutVorlagen } from "@haben/core";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,16 +68,11 @@ describe("Bilder in den Daten der Vorlage", () => {
   });
 });
 
-/** Eine Auswahl der Optionen je eingebauter Vorlage */
-const VORLAGEN = EINGEBAUTE_LAYOUTS.flatMap((layout) => {
-  const auswahl = layout.optionen.reduce<Record<string, string>[]>(
-    (bisher, option) => bisher.flatMap((werte) => option.werte.filter((wert) => wertErlaubt(wert, werte)).map((wert) => ({ ...werte, [option.id]: wert.id }))),
-    [{}],
-  );
-  const jeVorlage = new Map(auswahl.map((optionen) => [layoutVorlagen(layout, optionen).beleg, optionen]));
-  return [...jeVorlage].map(([vorlage, optionen]) => [vorlage, { id: layout.id, optionen }] as const);
-});
-const ALLE = [["rechnung.typ", undefined] as const, ...VORLAGEN];
+/** Die Vorlage ab Werk und jede Variante der eingebauten Layouts */
+const VARIANTEN = EINGEBAUTE_LAYOUTS.flatMap((layout) =>
+  layoutVarianten(layout).map((optionen) => [`${layoutVorlagen(layout, optionen).beleg} ${JSON.stringify(optionen)}`, { id: layout.id, optionen }] as const),
+);
+const ALLE = [["rechnung.typ", undefined] as const, ...VARIANTEN];
 
 const poppler = spawnSync("pdfimages", ["-v"]).status === 0;
 
@@ -110,7 +105,7 @@ describe.skipIf(!poppler)("Bilder auf dem Blatt", () => {
       expect(hoehe).toBeLessThanOrEqual(30.2);
       expect(breite).toBeLessThanOrEqual(40.2);
       // Auch in den schmalen Briefspalten bleibt das Bild erkennbar; sonst ist eine der beiden Grenzen ausgenutzt
-      expect(hoehe > 29.8 || breite > (vorlage === "layout-elegant-rechts.typ" ? 30 : 39.8), `${breite} × ${hoehe}`).toBe(true);
+      expect(hoehe > 29.8 || breite > (vorlage.startsWith("layout-elegant-rechts.typ") ? 30 : 39.8), `${breite} × ${hoehe}`).toBe(true);
     }
   });
 
