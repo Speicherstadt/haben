@@ -36,10 +36,10 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
   afterAll(async () => {
     await sql?.end();
   });
-  async function setup(kr: "SKR03" | "SKR04" = "SKR03", art: "ist" | "soll" = "ist", rechtsform: "gmbh" | "ug" = "gmbh", eroeffnungsjahr = 2025) {
+  async function setup(kr: "SKR03" | "SKR04" = "SKR03", art: "ist" | "soll" = "ist", rechtsform: "gmbh" | "ug" = "gmbh", eroeffnungsjahr = 2025, beginn = 1) {
     await leeren(sql)`truncate seals, audit_log, audit_chain, company, journal_entries, year_closings, shareholder_resolutions, corporate_tax_inputs cascade`;
-    await sql`insert into company(id,name,strasse,plz,ort,sitz,registergericht,registernummer,rechtsform,kontenrahmen,versteuerung)
-      values(1,'Nordlicht GmbH','Hafenstraße 1','28195','Bremen','Bremen','Amtsgericht Bremen','HRB 12345 HB',${rechtsform},${kr},${art})`;
+    await sql`insert into company(id,name,strasse,plz,ort,sitz,registergericht,registernummer,rechtsform,kontenrahmen,versteuerung,wirtschaftsjahr_beginn)
+      values(1,'Nordlicht GmbH','Hafenstraße 1','28195','Bremen','Bremen','Amtsgericht Bremen','HRB 12345 HB',${rechtsform},${kr},${art},${beginn})`;
     const k =
       kr === "SKR03"
         ? { bank: "1200", gegenkonto: "0730", kapital: "0800", verlust: "0868", aufwand: "4900" }
@@ -48,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
       "test-user",
       {
         kind: "eroeffnung",
-        date: `${eroeffnungsjahr}-01-01`,
+        date: `${eroeffnungsjahr}-${String(beginn).padStart(2, "0")}-01`,
         description: "Eröffnung",
         lines: [
           { account: k.bank, debit: 2250000, credit: 0 },
@@ -364,6 +364,11 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     const [unterschrift] = (await mod.beschlussStand(2025)).vorlagen.find((x) => x.id === id)!.dateien;
     expect(await dateiname(unterschrift!.id, "unterschrift")).toBe("Scan vom Notar.pdf");
     expect(await problems(sql)).toEqual([]);
+  });
+  it("Dateiname bei abweichendem Wirtschaftsjahr: das Jahr, in dem es endet (#2535)", async () => {
+    // Das Wirtschaftsjahr 2025 läuft vom 01.10.2024 bis 30.09.2025
+    await setup("SKR03", "ist", "gmbh", 2024, 10);
+    expect((await mod.beschlussDatei(await erstellen(), "vorlage"))!.filename).toBe("Gesellschafterbeschluss-2025-Nordlicht-GmbH.pdf");
   });
   it("nimmt keine beliebigen oder unbestätigten Dateien als Unterschrift an", async () => {
     await setup();

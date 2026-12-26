@@ -59,12 +59,12 @@ describe.skipIf(!testDatabaseUrl)("Bilanz zur Hinterlegung beim Unternehmensregi
     );
   }
 
-  async function eroeffnung(bank: string, kapital: string) {
+  async function eroeffnung(bank: string, kapital: string, date = "2026-01-01") {
     await manual.createManualEntry(
       actor,
       {
         kind: "eroeffnung",
-        date: "2026-01-01",
+        date,
         description: "Eröffnungsbilanz",
         lines: [
           { account: bank, debit: 2_500_000, credit: 0 },
@@ -195,6 +195,17 @@ describe.skipIf(!testDatabaseUrl)("Bilanz zur Hinterlegung beim Unternehmensregi
     expect(await dateiname('Evil"\r\nBcc: x@example.com; filename="../x.exe')).toBe("Bilanz-2026-Hinterlegung-Evil-Bcc-x@example.com;-filename=-..-x.exe.pdf");
     // 200 Byte − 24 − „-“ − „.pdf“ = 171: 85 Umlaute
     expect(await dateiname("ü".repeat(200))).toBe(`Bilanz-2026-Hinterlegung-${"ü".repeat(85)}.pdf`);
+  });
+
+  it("Dateiname bei abweichendem Wirtschaftsjahr: das Jahr, in dem es endet (#2535)", async () => {
+    await setup("gmbh", "SKR03", "ist");
+    // Das Wirtschaftsjahr 2025 läuft vom 01.10.2024 bis 30.09.2025
+    await sql`update company set wirtschaftsjahr_beginn = 10 where id = 1`;
+    await eroeffnung("1200", "0800", "2024-10-01");
+    const { filename, pdf } = await hinterlegung.hinterlegungPdf(2025, { ...KEINE, festgestelltAm: "2026-02-01" }, today);
+    expect(filename).toBe("Bilanz-2025-Hinterlegung-Nordlicht-GmbH.pdf");
+    // Ohne pdftotext (null) nur der Dateiname
+    expect(pdfText(pdf) ?? "30.09.2025").toContain("30.09.2025");
   });
 
   it("nur GmbH und UG, nur vergangene Jahre, Feststellung nach dem Stichtag", async () => {

@@ -319,8 +319,16 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     expect(await mitPerson({})).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Nordlicht-Software-GmbH.pdf");
     expect(await mitPerson({ vorname: "", nachname: " " })).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Nordlicht-Software-GmbH.pdf");
     expect(await mitPerson({ nachname: "Muster" })).toBe("Lohnsteuerbescheinigung-2026-Muster-Nordlicht-Software-GmbH.pdf");
+    expect(await mitPerson({ vorname: "Erika" })).toBe("Lohnsteuerbescheinigung-2026-Erika-Nordlicht-Software-GmbH.pdf");
     // Ein zerlegter Umlaut bleibt ganz
     expect(await mitPerson({ vorname: "Ka\u0308the", nachname: "Muster" })).toBe("Lohnsteuerbescheinigung-2026-K\u00e4the-Muster-Nordlicht-Software-GmbH.pdf");
+  }, 120_000);
+
+  it("Dateiname des Entwurfs: zerlegte Umlaute im Namen des Mitarbeiters bleiben ganz (#2535)", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "Ka\u0308the", nachname: "Mu\u0308ller" });
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    expect((await lohn.lstbAusdruck(id, 2026, heute))!.filename).toBe("Lohnsteuerbescheinigung-2026-K\u00e4the-M\u00fcller-Entwurf.pdf");
   }, 120_000);
 
   it("ohne Finanzamt in den Firmendaten kein Vermerk; nicht unterstützte Fälle ohne Werte vermerkbar", async () => {
