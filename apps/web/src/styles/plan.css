@@ -4,7 +4,7 @@
 .plan-je-monat caption { text-align: left; font-weight: 600; padding: 0 8px 8px; }
 @media (max-width: 720px) {
   .plan-monat { display: none; }
-  .report-table.plan-je-monat { width: 100%; max-width: none; }
+  .plan-je-monat { max-width: none; }
 }
 @media (pointer: coarse) {
   .plan-tabelle tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
