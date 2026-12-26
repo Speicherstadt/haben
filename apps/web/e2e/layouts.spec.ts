@@ -279,11 +279,14 @@ test("Hochladen und Ersetzen ohne Pakete: Der Fokus bleibt auf dem Knopf, bei Fe
   await expect(meldung(page)).toContainText("Geprüft und gespeichert");
   await fokusAuf(page, pruefen);
 
-  // Der Knopf klebt weder am Feld darüber noch an der Meldung darunter
-  const knopf = (await pruefen.boundingBox())!;
-  const felder = (await hochladen(page).locator(".form-grid").boundingBox())!;
-  expect(knopf.y - (felder.y + felder.height)).toBeGreaterThanOrEqual(12);
-  expect((await meldung(page).boundingBox())!.y - (knopf.y + knopf.height)).toBeGreaterThanOrEqual(12);
+  // Der Knopf klebt weder am Feld darüber noch an der Meldung darunter. In einem Schritt gemessen: Die Seite kann noch rollen
+  const abstand = await hochladen(page).evaluate((form) => {
+    const lage = (was: string) => form.querySelector(was)!.getBoundingClientRect();
+    const knopf = lage("button[type=submit]");
+    return { oben: knopf.top - lage(".form-grid").bottom, unten: lage(".banner:not(.banner-warn)").top - knopf.bottom };
+  });
+  expect(abstand.oben).toBeGreaterThanOrEqual(12);
+  expect(abstand.unten).toBeGreaterThanOrEqual(12);
 
   const ersetzen = eigene(page).getByRole("button", { name: "Hausstil ersetzen" });
   await dateiWaehlen(page, ersetzen, OHNE_PFLICHTANGABEN);
