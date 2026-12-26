@@ -64,10 +64,15 @@ async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<Basis
  * #877): Eine Verrechnung nimmt den Anteil der Gegenrechnung weg, geteilt nach deren Erlösen, eine Aufhebung gibt ihn zurück.
  * Ohne diesen Schritt teilte die Zahlung den Rest einer Rechnung nach Erlösen, die die Korrektur schon zurückgenommen hat.
  * Mit `alleKorrekturen` geht jede Korrektur ganz ab, auch offen oder erstattet, für eine Ausbuchung: Sie mindert nur, was dem
- * Kunden nach den Korrekturen berechnet bleibt.
+ * Kunden nach den Korrekturen berechnet bleibt. Mit `bis` (ms) zählen nur die Verrechnungen, die es da schon gab.
  */
-export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, alleKorrekturen = false): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
-  const weg = verrechnetJeGegenrechnung(await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q));
+export async function gewichteNachVerrechnungen(
+  q: Db | Tx,
+  invoiceId: string,
+  { alleKorrekturen = false, bis = Number.POSITIVE_INFINITY }: { alleKorrekturen?: boolean; bis?: number } = {},
+): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
+  const verrechnungen = await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q);
+  const weg = verrechnetJeGegenrechnung(verrechnungen.filter(({ createdAt }) => createdAt <= bis));
   const ganz = alleKorrekturen ? await korrekturenVon([invoiceId], q) : [];
   const totals = await invoiceTotalsById([...new Set([invoiceId, ...weg.keys(), ...ganz])], q);
   for (const id of ganz) weg.set(id, -totals.get(id)!.gross);
@@ -160,7 +165,7 @@ export async function ausbuchungKost1(
 ): Promise<Kost1JeSatz | undefined> {
   const gruppe = await korrigierteRechnungen(q, invoiceId);
   if (!gruppe) return rechnungKost1(q, invoiceId, vorher, anteile);
-  const [davor, danach] = [await gewichteNachVerrechnungen(q, invoiceId), await gewichteNachVerrechnungen(q, invoiceId, true)];
+  const [davor, danach] = [await gewichteNachVerrechnungen(q, invoiceId), await gewichteNachVerrechnungen(q, invoiceId, { alleKorrekturen: true })];
   const bleibt = (rate: BasisPoints) => danach.entgelt.get(rate)?.reduce((summe, { betrag }) => summe + betrag, 0) !== 0;
   const mitRest = (alle: Gewichte, rest: Gewichte): Gewichte => new Map([...alle, ...[...rest].filter(([rate]) => bleibt(rate))]);
   const [entgelt, steuer] = [mitRest(davor.entgelt, danach.entgelt), mitRest(davor.steuer, danach.steuer)];
