@@ -21,7 +21,7 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 - **Seite oder Datei fehlt:** Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Zeigt Haben eine Datei gar nicht an, etwa ein PDF mit Passwort, nennt es den Grund und bietet **Datei herunterladen** an.
 - **Text:** In einem PDF lässt er sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
 
-Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Leiste über den Seiten wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
+Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Leiste über den Seiten wählst du in **Wort übernehmen in** das Feld (**Rechnungssteller**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl. Mit der Tastatur kommst du von der Wahl mit zweimal `Tab` auf ein Wort der gezeigten Seite, mit den Pfeiltasten zu den anderen, auch auf den nächsten Seiten, und mit `Enter` übernimmst du es.
 
 <a id="seitenansicht-im-archiv"></a>Unter **Archiv › Belege** und **Archiv › Auftragsdokumente** zeigt Haben PDFs und Bilder in derselben Ansicht wie einen Beleg, nur ohne Wort übernehmen und Fundstellen. Du kannst zoomen, die Ansicht drehen, in PDFs suchen und Text kopieren. Der Downloadlink im Seitenkopf liefert die Originaldatei auch dann, wenn die Vorschau sie nicht öffnen kann.
 
@@ -737,6 +737,7 @@ Nicht stornieren lassen sich:
 | Fall | Was stattdessen |
 | --- | --- |
 | Es bleibt eine separate Ausbuchung ohne zugehörige Bankzuordnung offen | Erst die Ausbuchung im [Bankabgleich](bank.md) aufheben, dann stornieren. |
+| Der Beleg ist [verrechnet](belege-bezahlen.md#verrechnen-ohne-zahlung) | Erst die Verrechnung am Beleg aufheben, dann stornieren. |
 | Anlagegut | Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. Erfasse den Abgang im [Anlagenverzeichnis](anlagen.md). |
 | Beim Umzug als offener Posten übernommen (aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md)) | Er ist im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet; korrigiere den Beleg dort. |
 | Das Jahr des Stornos oder der Zahlung ist abgeschlossen (GmbH, UG) | In ein abgeschlossenes Jahr bucht Haben nichts mehr. Korrigiere den Vorgang mit einer Buchung im offenen Jahr, etwa einer Direktbuchung auf die betroffene Kategorie. |
@@ -761,6 +762,8 @@ Hat derselbe Lieferant die Rechnungsnummer noch auf einem anderen, nicht stornie
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
 Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt dieselbe Liste.
+
+**Als ZIP herunterladen (14)** über der Liste packt alle Belege, die der Filter gerade findet, etwa die eines Lieferanten aus einem Quartal für einen Förderantrag: je Beleg die Originaldatei mit Datum, Nummer und Lieferant im Namen (`2026-04-14_4711-Bürobedarf-Köhler.pdf`), dazu `belege.csv` mit den Beträgen in Euro. Aufbau und Grenze sind wie bei der [Rechnungsliste](rechnungen.md#liste-als-zip). Bei § 13b und innergemeinschaftlichem Erwerb steht dort wie auf dem Beleg keine Steuer; abgelegte Belege und Verträge stehen ohne Betrag da. Auch ungebuchte Belege kommen mit; ohne Belegdatum beginnt der Name mit `ohne-Datum`.
 
 | Status | Bedeutung |
 | --- | --- |

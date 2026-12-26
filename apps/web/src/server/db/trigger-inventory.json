@@ -501,7 +501,7 @@
       "table": "public.bank_accounts",
       "name": "bank_accounts_geldkonto_fest",
       "enabled": "O",
-      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index, card_clearing_account ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
+      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index, card_clearing_account, purpose ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
       "function": "public.haben_check_bank_account_ledger()"
     },
     {
@@ -768,6 +768,20 @@
       "name": "bank_opening_balances_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER bank_opening_balances_no_truncate BEFORE TRUNCATE ON public.bank_opening_balances FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.bank_pending_transactions",
+      "name": "bank_pending_transactions_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_pending_transactions_audit AFTER INSERT OR DELETE OR UPDATE ON public.bank_pending_transactions FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_pending_transactions",
+      "name": "bank_pending_transactions_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_pending_transactions_no_truncate BEFORE TRUNCATE ON public.bank_pending_transactions FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -2962,6 +2976,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.liquidity_plan_items",
+      "name": "liquidity_plan_items_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER liquidity_plan_items_audit AFTER INSERT OR DELETE OR UPDATE ON public.liquidity_plan_items FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.liquidity_plan_items",
+      "name": "liquidity_plan_items_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER liquidity_plan_items_no_truncate BEFORE TRUNCATE ON public.liquidity_plan_items FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.liquidity_snapshots",
       "name": "liquidity_snapshots_audit",
       "enabled": "O",
@@ -4847,8 +4875,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "84e8b763d0b053530024af810bef89be693aefe9ff847236edfacd83e7a66add",
-      "definitionHash": "bb09c06eb6f247901f4ee132902235ea16c5e77311db191f54c3f8ff2a70b26c"
+      "sourceHash": "7784ed64d99226ce40dcb353efef6fbef5d2cb06e34c1d43fb9e36c3f214e3a7",
+      "definitionHash": "b13208ace0c1547d176dddfe14ca12ae35bc0f58b9dce324812fb67bb3480b20"
     },
     {
       "name": "public.haben_audit_omitted_sha256(rec anyelement)",
@@ -4999,16 +5027,16 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "805161df3a450046912b48bfeb876f277976ca4057081bbd1a0fd2e79b0f1b22",
-      "definitionHash": "2f02d7d9feca309219d57cb99a4c96ac7cf1332ba36a70f948aef65218bfcec4"
+      "sourceHash": "30c573411e20448f89f9d4b63eb4957a318de00b0bd9c1357b252009d402b5a6",
+      "definitionHash": "dbb8a5eac6bfd611a8dbd55c4ee5fe3132ca11dcb09f5b78f4e8d5c2a3769b25"
     },
     {
       "name": "public.haben_check_bank_account_ledger()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "dc45819b9b5bd35136385628e83693cc4d421371d8f0d4b36fb2ea4fbc80b7b8",
-      "definitionHash": "cbcda35f462dc5ced0246ec9f98b801c25ce63702b32c8b82599ac521f194fa2"
+      "sourceHash": "9ae2ba053d8bc2dd86b0a4542b5d041bb69b90d35f1c4141cbcd022c4dce1367",
+      "definitionHash": "3aca03e8cd0c9a67fffb0dfdd42e69e10fb6473eed20bcf64aa88a0bff880292"
     },
     {
       "name": "public.haben_check_bank_duplicate_decision()",
