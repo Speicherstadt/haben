@@ -9,12 +9,15 @@ import {
   type TaxShare,
 } from "@haben/core";
 import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
-import type { Buchung, Zeile } from "./euer-journal-buchungen.ts";
+import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
 /*
  * Wie viel von einer Rechnung ausgeglichen ist und wie sich das auf ihre Zeilen verteilt: das Rechenwerk für die Anteile je
  * Zahlung (rechnungsAnteile in euer-journal-anteile.ts).
  */
+
+/** Was eine Buchung am offenen Posten ändert, Soll minus Haben */
+export const offenerSaldo = (b: Buchung) => b.zeilen.filter((z) => offenerPosten(b.kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
 
 export type Kostenanteile = (EuerKostenanteil[] | undefined)[];
 

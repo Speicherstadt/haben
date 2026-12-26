@@ -1,7 +1,7 @@
 import { euerKostenanteile, istAusbuchung, istEuerSteueranteil, saldierterKostenstand, zahlungsStand, type BasisPoints, type Kontenrahmen } from "@haben/core";
 import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { KorrekturUndAusbuchung, Verrechnung } from "./euer-journal-ausgleiche.ts";
-import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
+import type { Buchung, Zeile } from "./euer-journal-buchungen.ts";
 import {
   gebuchtVor4180,
   kostenDerAusbuchung,
@@ -9,6 +9,7 @@ import {
   kostenZusammen,
   nachSteuerVerteilt,
   naechster,
+  offenerSaldo,
   standBei,
   standWieGebucht,
   steuerJeSchluessel,
@@ -19,9 +20,8 @@ import {
   type Rahmen,
   type Stand,
 } from "./euer-journal-stand.ts";
-import { berichtigungen, bringtNichts, gemessenAn, jeGegenrechnung, verrechnetNach, type Ereignis, type Zwischenstand } from "./euer-journal-zwischenstand.ts";
-
-export const offenerSaldo = (b: Buchung) => b.zeilen.filter((z) => offenerPosten(b.kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
+import { mitgezogen, umgehaengt, type Damals, type Sicht } from "./euer-journal-umgehaengt.ts";
+import { berichtigungen, bringtNichts, jeGegenrechnung, verrechnetNach, type Ereignis } from "./euer-journal-zwischenstand.ts";
 
 export type Rechnungskosten = Map<string, Kostenanteile>;
 
@@ -140,6 +140,19 @@ export function unbezahlterTeil(
 const ausbuchungFolgt = (z: Buchung, a: Buchung) =>
   !a.reversesId && z.schritt !== undefined && a.schritt === z.schritt && a.position! > z.position! && istAusbuchung(a.kontenrahmen, a.zeilen);
 
+/**
+ * Ob `b` bei Ist den Rest im Schritt einer Zahlung ausbucht und beide gebucht sind wie vor #4180: ohne erstattete Korrektur immer,
+ * sonst nur ältere (gebuchtVor4180). Dann zählen sie auch wie davor, damit frühere Jahre bleiben, wie sie waren.
+ */
+function zaehltWieVor4180(b: Buchung, rechnung: Pick<Buchung, "kontenrahmen" | "zeilen">, ausgleiche: readonly Buchung[], korrektur?: KorrekturUndAusbuchung) {
+  if (!korrektur?.zahlungenMelden || !ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b))) return false;
+  const bisDahin = (a: Buchung) => a.position! <= b.position!;
+  const { belege = [], erstattungen = [] } = korrektur;
+  if (erstattungen.filter(bisDahin).reduce((summe, e) => summe + offenerSaldo(e), 0) === 0) return true;
+  const ausbuchungen = ausgleiche.filter((a) => bisDahin(a) && istAusbuchung(a.kontenrahmen, a.zeilen));
+  return gebuchtVor4180(ausbuchungen, [rechnung, ...belege.filter(bisDahin)]);
+}
+
 /** Womit rechnungsAnteile neben den Ausgleichen rechnet */
 interface Umstaende {
   verrechnungen?: readonly Verrechnung[];
@@ -154,12 +167,6 @@ interface Umstaende {
   wieGezahlt?: boolean;
   /** Eine Rechnung mit Korrektur und Ausbuchung (korrekturUndAusbuchungJe) */
   korrektur?: KorrekturUndAusbuchung | undefined;
-}
-
-/** Was nach Verrechnungen von der Rechnung bleibt, und das Erfasste (`stand`) an denselben Zeilen */
-interface Sicht {
-  rest: (weg: readonly Verrechnung[], traegt?: (satz: BasisPoints) => boolean) => Rahmen;
-  stand: (stand: Stand) => Stand;
 }
 
 /** Mit jeder Steuerzeile für sich oder je Steuerschlüssel mit einer (steuerJeSchluessel) */
@@ -200,56 +207,6 @@ function inReihenfolge(ausgleiche: readonly Buchung[], verrechnungen: readonly V
 /** Was dem Erfassten zum Rest nach den Verrechnungen fehlt, wenn die Rechnung erledigt ist */
 function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | undefined {
   return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", erfasst.kosten.length > 0), erfasst, -1) : undefined;
-}
-
-/**
- * Was galt, nachdem eine Buchung gebucht war: die Verrechnungen, und Zahlungen und Ausbuchungen mit dem Betrag je Zeile, nach dem sie
- * Umgehängtes mitziehen
- */
-interface Damals {
-  verrechnet: readonly Verrechnung[];
-  gebucht: ReadonlyMap<string, readonly number[]>;
-}
-
-/**
- * Was die Verrechnungen nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null.
- *
- * Eine Zahlung nach der Verrechnung verteilt sich so, dass mit ihr alles bis dahin Gebuchte zum Rest der Rechnung passt; die
- * Berichtigung einer erledigten Rechnung (`erledigt`, ihr offener Posten) tut dasselbe. Also zieht mit ihr der ganze gebuchte Teil
- * um, bis auf das, was Ausbuchungen und inzwischen aufgehobene Zahlungen davon tragen. Deren Teil misst sich an dem, was bei ihnen
- * offen war: Eine spätere Korrektur ändert ihn nicht mehr. Kam nach der Verrechnung keine Zahlung, zählt das Bezahlte gegen den
- * Rest bei ihr. Nach Datum kann das mehr als offen sein, wenn sie vor die Aufhebung einer Zahlung datiert ist.
- *
- * Eine Ausbuchung, die ihrer gebuchten Umsatzsteuer folgt (kostenDerAusbuchung), steht schon bei der neuen Kostenstelle. Sie zieht
- * nichts mit (`gebucht` ist 0), die Zahlung, die sie nachholt, dafür deren Teil.
- */
-function umgehaengt(sicht: Sicht, stand: Zwischenstand, leer: Stand, bei: ReadonlyMap<string, Damals>, erledigt?: number): Stand {
-  const gebucht = stand.gelten.filter((e) => e.zahlung);
-  const gezahlt = gebucht.filter((e) => !bringtNichts(e)).map((e) => e.id);
-  const zieht = (id: string) => bei.get(id)!.gebucht.get(id)!;
-  const summe = (ids: readonly string[]) => leer.anteile.map((_, i) => ids.reduce((s, id) => s + zieht(id)[i]!, 0));
-  const teile = stand.verrechnet.flatMap((v) => {
-    const { umgehaengt: kosten } = sicht.rest([v]);
-    const teil = (offen: number, betraege: readonly number[], vorzeichen: 1 | -1 = 1) => ({ kosten, offen, betraege, vorzeichen });
-    const letzte = gemessenAn(stand, v.gegen ?? v.id);
-    const offen = erledigt ?? sicht.rest(bei.get(letzte.id)!.verrechnet).gesamt;
-    const bezahlt = summe(gezahlt).map((betrag) => Math.min(betrag, offen));
-    if (erledigt === undefined && !letzte.zahlung) return [teil(offen, bezahlt)];
-    const nachgeholt = erledigt === undefined ? [...bei.get(letzte.id)!.gebucht.keys()] : gebucht.map((e) => e.id);
-    // Als hätte `v` bei der Buchung schon gegolten wie jetzt
-    const offenBei = (id: string) => sicht.rest([...bei.get(id)!.verrechnet.filter((d) => (d.gegen ?? d.id) !== (v.gegen ?? v.id)), v]).gesamt;
-    return [
-      teil(offen, erledigt === undefined ? summe(nachgeholt) : leer.anteile.map(() => erledigt)),
-      ...nachgeholt.filter((id) => !gezahlt.includes(id)).map((id) => teil(offenBei(id), zieht(id), -1)),
-      ...gezahlt.filter((id) => !nachgeholt.includes(id)).map((id) => teil(offenBei(id), zieht(id))),
-    ];
-  });
-  const kostenDer = (i: number) =>
-    teile.reduce<Kostenanteile[number]>(
-      (summe, t) => kostenZusammen(summe, saldierterKostenstand(t.kosten?.[i], t.offen, t.betraege[i]!), t.vorzeichen),
-      undefined,
-    );
-  return { ...leer, kosten: leer.kosten.map((_, i) => kostenDer(i) ?? []) };
 }
 
 /**
@@ -297,18 +254,7 @@ export function rechnungsAnteile(
   let erfasst = leer;
 
   const { jeZeile, jeSchluessel } = sichten(kr, zeilen, gesamt);
-  /**
-   * Ob `b` bei Ist den Rest im Schritt einer Zahlung ausbucht und beide gebucht sind wie vor #4180: ohne erstattete Korrektur immer,
-   * sonst nur ältere (gebuchtVor4180). Dann zählen sie auch wie davor, damit frühere Jahre bleiben, wie sie waren.
-   */
-  const wieVor4180 = (b: Buchung) => {
-    if (!korrektur?.zahlungenMelden || !ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b))) return false;
-    const bisDahin = (a: Buchung) => a.position! <= b.position!;
-    const { belege = [], erstattungen = [] } = korrektur;
-    if (erstattungen.filter(bisDahin).reduce((summe, e) => summe + offenerSaldo(e), 0) === 0) return true;
-    const ausbuchungen = ausgleiche.filter((a) => bisDahin(a) && istAusbuchung(a.kontenrahmen, a.zeilen));
-    return gebuchtVor4180(ausbuchungen, [{ kontenrahmen: kr, zeilen }, ...belege.filter(bisDahin)]);
-  };
+  const wieVor4180 = (b: Buchung) => zaehltWieVor4180(b, { kontenrahmen: kr, zeilen }, ausgleiche, korrektur);
   const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht, bisher: Stand) => {
     const betrag = -offenerSaldo(b);
     const restOhne = (weg: readonly Verrechnung[]) => sicht.rest(weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
@@ -349,17 +295,7 @@ export function rechnungsAnteile(
   };
   const ausbuchungDanach = (zahlung: Buchung) =>
     mitKosten && korrektur?.zahlungenMelden ? ausgleiche.find((a) => ausbuchungFolgt(zahlung, a) && !wieVor4180(a)) : undefined;
-  /** Wonach `b` je Zeile Umgehängtes mitzieht (umgehaengt), wenn mit ihr `erfasst` ausgeglichen ist */
-  const zieht = (b: Buchung, mitBeidem: boolean, danach?: Buchung): number[] => {
-    const nachSteuer = (a: Buchung) => (mitBeidem && !wieVor4180(a) ? nachSteuerVerteilt(kr, a, zeilen) : () => false);
-    if (istAusbuchung(b.kontenrahmen, b.zeilen)) {
-      const steht = nachSteuer(b);
-      return zeilen.map((z) => (steht(z) ? 0 : -offenerSaldo(b)));
-    }
-    const nimmtMit = danach ? nachSteuer(danach) : () => false;
-    const zuvor = (i: number) => [...gebucht.values()].reduce((summe, betraege) => summe + betraege[i]!, 0);
-    return zeilen.map((z, i) => erfasst.betrag + (nimmtMit(z) ? -offenerSaldo(danach!) : 0) - zuvor(i));
-  };
+  const folgtSteuer = (a: Buchung) => (wieVor4180(a) ? () => false : nachSteuerVerteilt(kr, a, zeilen));
 
   const ereignisse = inReihenfolge(ausgleiche, verrechnungen);
   for (const ereignis of ereignisse) {
@@ -377,7 +313,11 @@ export function rechnungsAnteile(
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
     eigene.set(id, eigen);
     if (zahlung)
-      gebucht = new Map(hebtAuf ? [...gebucht].filter(([g]) => g !== hebtAuf) : [...gebucht, [id, mitKosten ? zieht(zahlung, mitBeidem, danach) : []]]);
+      gebucht = new Map(
+        hebtAuf
+          ? [...gebucht].filter(([g]) => g !== hebtAuf)
+          : [...gebucht, [id, mitKosten ? mitgezogen(zahlung, zeilen, { erfasst, gebucht, folgtSteuer: mitBeidem ? folgtSteuer : undefined, danach }) : []]],
+      );
     bei.set(id, { verrechnet: jeGegenrechnung(aktiv, new Map()), gebucht });
   }
   // let: ob die Rechnung bis zu diesem Tag beides hat; davor gibt es keine Berichtigung.
