@@ -94,7 +94,7 @@ async function bisherigenStandardLoesen(tx: Tx, contactId: string, neu?: string)
 export async function insertContactPerson(tx: Tx, actor: string, contactId: string, input: ContactPersonInput): Promise<string> {
   const data = contactPersonInputSchema.parse(input);
   // Wartet auf ein laufendes Löschen des Kontakts (#3830) und sieht danach, dass es ihn nicht mehr gibt. Für den Standard gleich
-  // so stark wie in kontaktFuerStandardSperren: Erst danach verstärkt, verklemmte es sich mit einem DATEV-Export (#4049)
+  // so stark wie in kontaktFuerStandardSperren, das erspart eine zweite Sperre
   const staerke = data.isDefault ? "no key update" : "key share";
   const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId)).for(staerke);
   if (!contact) throw new ContactPersonError("Kontakt nicht gefunden.");

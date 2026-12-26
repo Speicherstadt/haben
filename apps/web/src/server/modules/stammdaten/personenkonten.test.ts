@@ -78,7 +78,9 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Debitor und -Kreditor am Kontakt (Postg
 
   it("schützt Eindeutigkeit und Bereich auch in der Datenbank", async () => {
     await contacts.createContact(actor, input("Erster", { debitorNr: 10042 }));
+    await contacts.createContact(actor, input("Lieferant", { isCustomer: false, isSupplier: true, kreditorNr: 70087 }));
     await expect(sql`insert into contacts (name, debitor_nr) values ('Direkt', 10042)`).rejects.toThrow(/contacts_debitor_nr_unique/);
+    await expect(sql`insert into contacts (name, kreditor_nr) values ('Direkt', 70087)`).rejects.toThrow(/contacts_kreditor_nr_unique/);
     await expect(sql`insert into contacts (name, debitor_nr) values ('Direkt', 70000)`).rejects.toThrow(/contacts_debitor_nr_bereich/);
     await expect(sql`insert into contacts (name, kreditor_nr) values ('Direkt', 69999)`).rejects.toThrow(/contacts_kreditor_nr_bereich/);
   });
