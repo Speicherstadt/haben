@@ -68,7 +68,7 @@ function useDirectFields(direct: NewConfirmation["direct"]) {
 
 type DirectFields = ReturnType<typeof useDirectFields>;
 
-function directInput(fields: DirectFields, issueDate: string) {
+export function directInput(fields: DirectFields, issueDate: string) {
   return {
     contactId: fields.contactId,
     issueDate,
@@ -78,8 +78,10 @@ function directInput(fields: DirectFields, issueDate: string) {
     priceMode: fields.priceMode,
     intro: fields.intro,
     note: fields.note,
-    // confirmationPosition gibt es nur an Rechnungszeilen (#2828); das Schema der Bestätigung ist streng
-    lines: fields.parsed.map(({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, ...line }) => line),
+    // confirmationPosition gibt es nur an Rechnungszeilen (#2828), Bilder nur an Angebotszeilen (#3342); das Schema der Bestätigung ist streng
+    lines: fields.parsed.map(
+      ({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, imageSha256: _bild, hideImage: _ohneBild, ...line }) => line,
+    ),
   };
 }
 

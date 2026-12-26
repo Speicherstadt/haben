@@ -58,9 +58,9 @@ export async function knownArticleImages(q: Db | Tx, hashes: readonly string[]):
   return new Set(rows.flatMap(({ sha256 }) => sha256 ?? []));
 }
 
-/** Das Bild für den Browser; null, wenn es keins mit diesem SHA-256 gibt */
+/** Das Bild für den Browser; null, wenn es keins mit diesem SHA-256 gibt. Der Wert kommt aus der Adresse, ein Nullbyte darin lehnt Postgres ab */
 export async function loadArticleImage(sha256: string) {
-  if (!(await knownArticleImages(db, [sha256])).has(sha256)) return null;
+  if (!/^[0-9a-f]{64}$/.test(sha256) || !(await knownArticleImages(db, [sha256])).has(sha256)) return null;
   const bytes = await loadFile(sha256);
   const format = bildFormat(bytes);
   return { bytes, mimeType: format === "png" ? "image/png" : "image/jpeg", filename: `artikelbild.${format ?? "jpg"}` };

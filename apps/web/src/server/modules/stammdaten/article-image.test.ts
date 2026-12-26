@@ -126,5 +126,6 @@ describe.skipIf(!testDatabaseUrl)("Bild eines Artikels (Postgres)", () => {
     const fremd = await storage.storeFile(GRUEN);
     expect(await bilder.loadArticleImage(fremd)).toBeNull();
     expect(await bilder.loadArticleImage("../../etc/passwd")).toBeNull();
+    expect(await bilder.loadArticleImage(`${sha256.slice(0, -1)}\0`)).toBeNull();
   });
 });
