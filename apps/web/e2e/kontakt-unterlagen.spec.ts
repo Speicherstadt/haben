@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { type Kontakt, kontaktAnlegen } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Unterlagen am Kontakt (#4066, docs/kontakte.md): hochladen, öffnen, herunterladen, umbenennen und löschen. Solange eine da
@@ -66,6 +67,14 @@ test("Unterlage hochladen, öffnen, umbenennen und löschen", async ({ page }) =
   await karte.getByRole("button", { name: "AVV löschen" }).click();
   const rueckfrage = page.getByRole("dialog", { name: "Unterlage „AVV“ löschen?" });
   await expect(rueckfrage).toContainText("§ 147 AO");
+  const zweiterTab = await page.context().newPage();
+  await gehe(zweiterTab, page.url());
+  const dort = zweiterTab.getByRole("region", { name: "Unterlagen", exact: true });
+  const loeschenDort = async () => {
+    await dort.getByRole("button", { name: "AVV löschen" }).click();
+    await zweiterTab.getByRole("dialog", { name: "Unterlage „AVV“ löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  };
+
   // Scheitert das Löschen, steht der Grund an der Unterlage (wie bei den Notizen)
   await page.route(/_serverFn/, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
   await rueckfrage.getByRole("button", { name: "Löschen" }).click();
@@ -75,6 +84,25 @@ test("Unterlage hochladen, öffnen, umbenennen und löschen", async ({ page }) =
   await rueckfrage.getByRole("button", { name: "Löschen" }).click();
   await expect(karte.getByText("Unterlage „AVV“ gelöscht.")).toBeFocused();
   expect((await page.request.get(adresse)).status()).toBe(404);
+
+  // Der zweite Tab zeigt sie noch: Er lädt neu und sagt, dass sie schon weg war
+  await loeschenDort();
+  await expect(dort.getByText("Unterlage „AVV“ war schon gelöscht.")).toBeVisible();
+  await expect(dort.getByText("Noch keine Unterlage.")).toBeVisible();
+
+  // Dort gelöscht, während hier jemand ändert: nicht „gespeichert“
+  await hinzufuegen.click();
+  await neu.getByLabel("Datei").setInputFiles(pdf("AVV.pdf"));
+  await neu.getByRole("button", { name: "Hinzufügen" }).click();
+  await karte.getByRole("button", { name: "AVV ändern" }).click();
+  await gehe(zweiterTab, page.url());
+  await loeschenDort();
+  await expect(dort.getByText("Unterlage „AVV“ gelöscht.")).toBeVisible();
+  await zweiterTab.close();
+  await aendern.getByLabel("Bezeichnung").fill("AVV 2027");
+  await aendern.getByRole("button", { name: "Speichern" }).click();
+  await expect(karte.getByText("Die Unterlage wurde inzwischen gelöscht. Deine Änderung ist nicht gespeichert.")).toBeFocused();
+  await expect(karte.getByText("Noch keine Unterlage.")).toBeVisible();
 
   await kontaktLoeschen.click();
   await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).click();

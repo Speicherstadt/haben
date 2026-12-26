@@ -53,7 +53,6 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv: Notizen 
     expect(rows.map((row) => row.split(";")[4])).toEqual(["INSERT", "UPDATE", "DELETE"]);
     for (const row of rows) expect(row).toContain(file!.id as string);
     expect(csv).not.toMatch(/vertraulich/i);
-    // Wer eine Datei selbst hat, soll nicht nachsehen können, ob sie an einem Kontakt liegt
     expect(csv).not.toContain(sha256);
     expect(csv).not.toContain("987654321");
   });

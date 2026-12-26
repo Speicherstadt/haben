@@ -13,7 +13,7 @@ const SECRET_KEYS = new Set(["ciphertext", "pin_ciphertext", "calendar_token_has
 
 /**
  * Die Steuerberatung lädt das Archiv herunter und sieht Notizen (#2378) und Unterlagen (#4066) am Kontakt nicht; was darin steht, bleibt im Audit-Log.
- * Auch die Prüfsumme fehlt: Wer eine Datei selbst hat, sähe sonst, ob sie an einem Kontakt liegt.
+ * Auch Prüfsumme und Größe der Datei fehlen.
  */
 const OWNER_ONLY: Record<string, readonly string[]> = { contact_notes: ["text"], contact_files: ["label", "filename", "sha256", "size"] };
 

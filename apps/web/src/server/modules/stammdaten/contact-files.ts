@@ -11,8 +11,8 @@ import { lockContacts } from "./contact-sperre.ts";
 /**
  * Unterlagen am Kontakt (#4066): Vertrag, AVV, Vollmacht und was sonst zu keinem Beleg gehört. Bezeichnung und Datum sind
  * änderbar, die Datei bleibt, wie sie hochgeladen wurde; jede Änderung steht im Audit-Log. Nur für den Inhaber: Seite und
- * Datei sind für die Steuerberatung zu, im Änderungsprotokoll des Jahresarchivs fehlen Bezeichnung und Dateiname
- * (archiv/export-audit.ts). Haben prüft keine Aufbewahrungsfrist, die Seite weist beim Löschen darauf hin.
+ * Datei sind für die Steuerberatung zu, im Änderungsprotokoll des Jahresarchivs fehlen Bezeichnung, Dateiname, Größe und
+ * Prüfsumme (archiv/export-audit.ts). Haben prüft keine Aufbewahrungsfrist, die Seite weist beim Löschen darauf hin.
  */
 
 export class ContactFileError extends UserError {}
