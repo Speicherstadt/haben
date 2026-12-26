@@ -17,6 +17,8 @@ const ZUGANG = { keystring: "abc", fetchFrom: "2026-03" };
 describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (Postgres)", () => {
   let etsy: typeof import("./index.ts");
   let sql: postgres.Sql;
+  /** Shop, den Etsy nach der Freigabe nennt */
+  let shopId = "";
   /** Beginn jedes Abrufs bei der nachgebauten API */
   const abrufe: string[] = [];
 
@@ -29,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (P
         return [];
       },
       ordersFor: async () => new Map(),
-      shop: async () => ({ shopId: "12345678", shopName: "BeispielShop" }),
+      shop: async () => ({ shopId, shopName: "BeispielShop" }),
       tokens: () => ({ accessToken: "gut", refreshToken: "erneuern", expiresAt: 4_000_000_000 }),
     };
     etsy.setEtsyClientFactory(() => client);
@@ -39,6 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (P
   // Verbunden und bis zum 28. Juni abgerufen, danach mit neuem Schlüssel gestartet
   beforeEach(async () => {
     abrufe.length = 0;
+    shopId = "12345678";
     await leeren(sql)`truncate etsy_connections, import_sources, bank_transactions, bank_imports, bank_accounts cascade`;
     await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
     await verbinden();
@@ -78,6 +81,53 @@ describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (P
     await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "vertippt" });
     await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
     expect(await etsy.etsySummary()).toMatchObject({ connected: false, naechsterAbrufAb: "2026-06-28" });
+  });
+
+  describe("ein anderer Shop beginnt beim gewählten Monat, denn der Stand gehört zum bisherigen", () => {
+    it("nach dem neuen Eintragen", async () => {
+      await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
+      shopId = "87654321";
+      await verbinden();
+      expect(await etsy.etsySummary()).toMatchObject({ shopId: "87654321", naechsterAbrufAb: "2026-03-01" });
+    });
+
+    it("nach Trennen und neuem Eintragen", async () => {
+      await etsy.disconnectEtsyConnection(ACTOR);
+      await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
+      shopId = "87654321";
+      await verbinden();
+      expect(await etsy.etsySummary()).toMatchObject({ shopId: "87654321", naechsterAbrufAb: "2026-03-01" });
+    });
+
+    it("mit lesbarem Zugang nach Trennen und Speichern", async () => {
+      await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
+      await verbinden();
+      await sql`update etsy_connections set fetch_from = '2026-06-28'`;
+      await etsy.disconnectEtsyConnection(ACTOR);
+      await etsy.saveEtsyConnection(ACTOR, ZUGANG);
+      shopId = "87654321";
+      await verbinden();
+      expect(await etsy.etsySummary()).toMatchObject({ shopId: "87654321", naechsterAbrufAb: "2026-03-01" });
+    });
+  });
+
+  it("beginnt mit einer anderen App beim gewählten Monat", async () => {
+    await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, keystring: "andere", sharedSecret: "geheim" });
+    expect(await etsy.etsySummary()).toMatchObject({ naechsterAbrufAb: "2026-03-01" });
+  });
+
+  it("nimmt Shop und alten Fehler beim neuen Eintragen weg", async () => {
+    await sql`update etsy_connections set last_error = 'alter Fehler'`;
+    await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
+    expect(await etsy.etsySummary()).toMatchObject({ shopId: "", shopName: "", lastError: null });
+    expect(await etsy.etsyAbrufStand()).toBeNull();
+  });
+
+  it("bleibt mit lesbarem Zugang beim Speichern ohne Geheimnis verbunden und beginnt wie bisher beim Monat", async () => {
+    await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
+    await verbinden();
+    await etsy.saveEtsyConnection(ACTOR, ZUGANG);
+    expect(await etsy.etsySummary()).toMatchObject({ connected: true, zugangFehlt: false, naechsterAbrufAb: "2026-03-01" });
   });
 
   it("beginnt beim gewählten Monat, wenn er sich beim neuen Eintragen ändert", async () => {

@@ -240,7 +240,8 @@ Die Abrechnungen von Amazon holt Haben getrennt davon ([Amazon-Abrechnungen übe
 
 Läuft Haben mit einem neuen `HABEN_ENCRYPTION_KEY`, etwa nach einer Wiederherstellung ohne den alten, kann es die gespeicherten Zugänge nicht mehr lesen. Der Abruf schlägt dann fehl, und unter **Einstellungen › Bank** steht an der Verbindung, dass du den Zugang vollständig neu eintragen musst. Konto, Einstellungen und Umsätze bleiben, und der Abruf macht dort weiter, wo er aufgehört hat.
 
-- **PayPal, Stripe, eBay:** **Zugang ändern** an der Zeile; bei eBay gibst du den Zugriff danach noch einmal frei.
+- **PayPal, Stripe:** **Zugang ändern** an der Zeile.
+- **eBay:** ebenfalls **Zugang ändern**, dort die Angaben der App eintragen, dann weiter wie beim [Einrichten](#ebay-umsätze-über-die-api) ab **Mit eBay verbinden**.
 - **Google Play, App Store, Amazon:** im Abschnitt unter **Stores und Marktplätze**.
 - **Etsy:** in der Karte **Etsy Payments** das gemeinsame Geheimnis eintragen, **Speichern**, dann **Verbinden**. Lass dabei App-Schlüssel und **Abruf ab Monat** unverändert, sonst beginnt der Abruf wieder ab diesem Monat.
 

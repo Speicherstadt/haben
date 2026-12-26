@@ -52,6 +52,8 @@ interface EtsySecret {
   refreshToken?: string;
   /** Ablauf in Sekunden seit Epoch */
   expiresAt?: number;
+  /** Ohne Verbindung der Shop, zu dem der Stand des Abrufs (fetchFrom) gehört; nicht geheim, aber nur hier gebraucht */
+  standShop?: string;
   /** Offene Anmeldung: state und PKCE-Verifier, bis Etsy zurückleitet */
   pending?: { state: string; verifier: string; ts: number };
 }
@@ -145,6 +147,9 @@ export async function storeEtsySecret(actor: string, secret: EtsySecret, values:
   );
 }
 
+/** Der Shop, zu dem der Stand des Abrufs gehört: der verbundene, nach Trennen oder neuem Eintragen der bisherige */
+const shopDesStands = ({ row, secret }: { row: EtsyConnection["row"]; secret: EtsySecret | null }) => row.shopId || secret?.standShop;
+
 const GEHEIMNIS_FEHLT = "Das gemeinsame Geheimnis der Etsy-App (shared secret) fehlt.";
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat als JJJJ-MM");
@@ -164,8 +169,8 @@ export const etsySettingsSchema = z.object({
 /**
  * Speichert App-Schlüssel und Geheimnis. Ohne Geheimnis bleibt das gespeicherte stehen; wechselt der Schlüssel, werden
  * die Token verworfen, weil sie zu einer anderen App gehören. Ebenso, wenn das gespeicherte Geheimnis fehlt oder nicht mehr lesbar
- * ist (#4189). Ohne Token bleibt der Stand des Abrufs, solange App und Monat gleich bleiben: Nach der neuen Freigabe macht er
- * dort weiter, wo er aufgehört hat.
+ * ist (#4189). Ohne Token bleibt der Stand des Abrufs, solange App und Monat gleich bleiben: Gibt man denselben Shop
+ * wieder frei, macht er dort weiter, wo er aufgehört hat.
  */
 export async function saveEtsyConnection(actor: string, input: z.input<typeof etsySettingsSchema>): Promise<void> {
   const data = etsySettingsSchema.parse(input);
@@ -178,11 +183,12 @@ export async function saveEtsyConnection(actor: string, input: z.input<typeof et
   if (data.fetchFrom > today().slice(0, 7)) throw new EtsyError("Der erste Monat des Abrufs liegt in der Zukunft.");
   const gleicheApp = existing?.row.keystring === data.keystring;
   const start = `${data.fetchFrom}-01`;
-  const weiter = gleicheApp && !bisher?.refreshToken && existing?.row.abrufStart === start;
+  const standShop = existing ? shopDesStands(existing) : undefined;
+  const weiter = gleicheApp && !bisher?.refreshToken && standShop && existing?.row.abrufStart === start;
   const behalten = gleicheApp ? bisher : null;
   await storeEtsySecret(
     actor,
-    { ...behalten, sharedSecret },
+    { ...behalten, sharedSecret, standShop: behalten?.refreshToken ? undefined : standShop },
     {
       keystring: data.keystring,
       fetchFrom: weiter ? existing.row.fetchFrom : start,
@@ -257,7 +263,11 @@ export async function completeEtsyConnection(
     await storeEtsySecret(actor, { ...connection.secret, pending: undefined });
     return fehlschlag(grund);
   }
-  await storeEtsySecret(actor, secret, { shopId: shop.shopId, shopName: shop.shopName, lastError: null });
+  // Der Stand gehört zum bisherigen Shop: Ein anderer beginnt beim gewählten Monat, sonst fehlten seine älteren Umsätze
+  const bisherigerShop = shopDesStands(connection);
+  const neuerShop = bisherigerShop && bisherigerShop !== shop.shopId ? { fetchFrom: connection.row.abrufStart } : {};
+  delete secret.standShop;
+  await storeEtsySecret(actor, secret, { shopId: shop.shopId, shopName: shop.shopName, lastError: null, ...neuerShop });
   await kontoFuerEtsy(actor);
   return { ok: true, message: `Verbunden mit ${shop.shopName || "dem Shop"} (${shop.shopId}).` };
 }
@@ -297,7 +307,11 @@ async function kontoFuerEtsy(actor: string) {
 export async function disconnectEtsyConnection(actor: string): Promise<void> {
   const connection = await loadStored();
   if (!connection) return;
-  await storeEtsySecret(actor, { sharedSecret: connection.secret?.sharedSecret ?? "" }, { shopId: "", shopName: "", lastError: null });
+  await storeEtsySecret(
+    actor,
+    { sharedSecret: connection.secret?.sharedSecret ?? "", standShop: shopDesStands(connection) },
+    { shopId: "", shopName: "", lastError: null },
+  );
 }
 
 /** Entfernt den Zugang ganz; importierte Umsätze bleiben im Konto stehen */

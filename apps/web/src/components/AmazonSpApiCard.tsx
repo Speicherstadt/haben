@@ -86,7 +86,8 @@ export function AmazonSpApiCard({
     setStunde(data.pruefStunde);
     setAktiv(data.aktiv);
   }, [data.pruefIntervall, data.pruefStunde, data.aktiv]);
-  const behalten = data.configured && !data.unlesbar ? " (leer lassen zum Behalten)" : "";
+  const noetig = !data.configured || data.unlesbar;
+  const behalten = noetig ? "" : " (leer lassen zum Behalten)";
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -187,14 +188,16 @@ export function AmazonSpApiCard({
       )}
       <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)}>
         <Field label={`Client-ID${behalten}`} hint="Aus der App im Solution Provider Portal; alle drei Werte liegen verschlüsselt in der Datenbank.">
-          {(control) => <input {...control} name="clientId" type="text" autoComplete="off" />}
+          {(control) => <input {...control} name="clientId" type="text" autoComplete="off" required={noetig} />}
         </Field>
-        <Field label={`Client-Secret${behalten}`}>{(control) => <input {...control} name="clientSecret" type="password" autoComplete="off" />}</Field>
+        <Field label={`Client-Secret${behalten}`}>
+          {(control) => <input {...control} name="clientSecret" type="password" autoComplete="off" required={noetig} />}
+        </Field>
         <Field
           label={`Refresh-Token${behalten}`}
           hint="Erscheint beim Autorisieren der App. Amazon schaltet eine länger als 365 Tage ungenutzte Autorisierung ab; dann neu autorisieren und den neuen Wert eintragen."
         >
-          {(control) => <input {...control} name="refreshToken" type="password" autoComplete="off" />}
+          {(control) => <input {...control} name="refreshToken" type="password" autoComplete="off" required={noetig} />}
         </Field>
         <div className="actions">
           <button type="button" className="btn btn-danger" disabled={busy || !data.configured} onClick={() => setConfirmingRemove(true)}>

@@ -95,7 +95,7 @@ export function EtsyPaymentsCard({ data }: { data: Data }) {
           label={!data.zugangFehlt ? "Gemeinsames Geheimnis (leer lassen zum Behalten)" : "Gemeinsames Geheimnis"}
           hint="Der shared secret der Etsy-App; er liegt verschlüsselt in der Datenbank"
         >
-          {(control) => <input {...control} name="sharedSecret" type="password" autoComplete="off" />}
+          {(control) => <input {...control} name="sharedSecret" type="password" autoComplete="off" required={data.zugangFehlt} />}
         </Field>
         <Field label="Abruf ab Monat" hint="Erster Monat, den Haben holt (JJJJ-MM)">
           {(control) => <input {...control} name="fetchFrom" value={fetchFrom} onChange={(event) => setFetchFrom(event.target.value)} />}

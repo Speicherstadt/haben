@@ -151,7 +151,7 @@ function StoreForm({ store, connection, contacts }: { store: Store; connection: 
         </>
       )}
       {connection?.lastError && (
-        <div className="banner banner-warn" role="status">
+        <div className={`banner ${connection.unlesbar ? "banner-danger" : "banner-warn"}`} role="status">
           {connection.lastError}
         </div>
       )}

@@ -290,7 +290,9 @@ test("Zugang nicht mehr lesbar: Die Seite lädt und sagt es, neu eingetragen lä
 
   await expect(karte().getByLabel("Gemeinsames Geheimnis (leer lassen zum Behalten)")).toHaveCount(0);
   await karte().getByRole("button", { name: "Speichern" }).click();
-  await expect(karte().getByText("Das gemeinsame Geheimnis der Etsy-App (shared secret) fehlt.")).toBeVisible();
+  // Der Fehler steht am Feld, das den Fokus bekommt
+  await expect(karte().getByText("Gemeinsames Geheimnis fehlt.")).toBeVisible();
+  await expect(karte().getByLabel("Gemeinsames Geheimnis")).toBeFocused();
   await geheimnisEintragenUndVerbinden();
   expect(await mitDatenbank((sql) => sql`select fetch_from::text from etsy_connections`)).toEqual([vorher]);
   await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
