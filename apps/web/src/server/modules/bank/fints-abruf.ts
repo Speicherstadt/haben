@@ -18,6 +18,7 @@ import type { BankConnectionAccount } from "../../db/schema.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { hostOf, zielPruefen } from "../../ziel.ts";
 import { type AbrufAusloeser, type AbrufBezug, bewerteUmsatzlauf, schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
 
 /*
@@ -229,6 +230,7 @@ async function mitGespeichertemZugang(actor: string, id: string, today: string, 
     const { pin, bankdaten } = fintsGeheimnisLesen(c.ciphertext);
     // Produkt und Client entstehen vor dem Lauf; ein Fehler hier gehört noch als Zeile ins Protokoll (#2874)
     fintsProduktOderFehler();
+    await zielPruefen(hostOf(new URL(c.url)));
     start = { pin, bankdaten };
   } catch (error) {
     await schreibeAbrufLauf(actor, {

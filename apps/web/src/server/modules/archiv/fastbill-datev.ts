@@ -1,6 +1,5 @@
-import { type EntpackBudget, EntpackGrenzeError, unzipBegrenzt } from "@haben/import/entpack-grenze";
+import { type EntpackBudget, EntpackGrenzeError, unzipBegrenzt, zipLesen } from "@haben/import/entpack-grenze";
 import { and, eq, sql } from "drizzle-orm";
-import { unzipSync } from "fflate";
 import { z } from "zod";
 import { jahreAufzaehlung } from "../../../lib/jahre.ts";
 import { db, schema } from "../../db/index.ts";
@@ -23,7 +22,7 @@ export const FASTBILL_DATEV_FORMAT = "haben-fastbill-datev";
 export function isFastbillDatevZip(bytes: Uint8Array): boolean {
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) return false;
   try {
-    const manifest = unzipSync(bytes, { filter: (file) => file.name === "manifest.json" && file.originalSize < 1024 * 1024 })["manifest.json"];
+    const manifest = zipLesen(bytes, (file) => file.name === "manifest.json" && file.originalSize < 1024 * 1024)["manifest.json"];
     return manifest !== undefined && (JSON.parse(new TextDecoder().decode(manifest)) as { format?: unknown }).format === FASTBILL_DATEV_FORMAT;
   } catch {
     return false;

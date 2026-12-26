@@ -197,8 +197,9 @@ export async function completeEtsyConnection(
   if (!connection) throw new EtsyError("Die Verbindung ist nicht eingerichtet.");
   const pending = connection.secret.pending;
   const fehlschlag = (text: string) => merkeFehler(actor, text);
-  if (input.error) return fehlschlag(`Etsy meldet: ${input.errorDescription ?? input.error}`);
+  // Zuerst der state: Ein fremder Link brächte sonst einen beliebigen Text als Meldung von Etsy auf die Karte
   if (!pending || pending.state !== input.state) return fehlschlag("Die Rückleitung von Etsy passt nicht zur offenen Anmeldung.");
+  if (input.error) return fehlschlag(`Etsy meldet: ${input.errorDescription ?? input.error}`);
   if (!input.code) return fehlschlag("In der Rückleitung von Etsy fehlt der Code.");
   // Eine Anmeldung gilt 15 Minuten; danach neu verbinden
   if (Date.now() - pending.ts > 15 * 60 * 1000) return fehlschlag("Die Anmeldung bei Etsy ist abgelaufen. Bitte erneut verbinden.");

@@ -7,7 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { EREIGNIS_ARTEN, WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { neuesSecret } from "./signatur.ts";
-import { hostOf, zielAufloesen } from "./ziel.ts";
+import { hostOf, zielAufloesen } from "../../ziel.ts";
 import { anstossen, habenUrl, senden, zustellbar, type Ergebnis } from "./zustellen.ts";
 
 /*

@@ -63,7 +63,8 @@ Den Stand zeigt jede Rechnung unter **Archiv** ([Festgeschriebene Rechnung](rech
 
 ## Sicherheit
 
-- Die Kopfzeile geht nur an die eingestellte Adresse. Einer Weiterleitung folgt Haben nicht, sie zählt als Fehler.
+- Die Kopfzeile geht nur an die eingestellte Adresse; mit einer neuen Adresse gibst du ihren Wert neu ein. Einer Weiterleitung folgt Haben nicht, sie zählt als Fehler.
+- Link-Local-Adressen wie `169.254.169.254` (die Metadaten eines Cloud-Servers) und unbestimmte wie `0.0.0.0` sind gesperrt, auch hinter einem Namen; das eigene Netz ist erlaubt.
 - Ein Token gehört in die Kopfzeile, nicht in die Adresse: Die Adresse steht im Klartext im Änderungsprotokoll.
 - Der Wert der Kopfzeile liegt verschlüsselt in der Datenbank und erscheint weder in der Oberfläche noch im Änderungsprotokoll noch in der [Verfahrensdokumentation](verfahrensdokumentation.md); diese nennt nur den Server des Archivs.
 - Geht nach der Übertragung die Antwort verloren, etwa durch einen Abbruch der Verbindung, wiederholt Haben die Übertragung, und das Archiv kann die Rechnung zweimal haben.

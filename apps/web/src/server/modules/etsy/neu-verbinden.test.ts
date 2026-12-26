@@ -64,6 +64,19 @@ describe.skipIf(!testDatabaseUrl)("Etsy-Shop neu verbinden (Postgres)", () => {
     return etsy.completeEtsyConnection(actor, { state, code: "code" });
   }
 
+  it("zeigt den Fehlertext einer Rückleitung nur, wenn sie zur offenen Anmeldung gehört", async () => {
+    await etsy.saveEtsyConnection(actor, { keystring: "abc", sharedSecret: "geheim", fetchFrom: "2026-06" });
+    const state = new URL(await etsy.startEtsyConnection(actor)).searchParams.get("state") ?? "";
+    const fehler = { error: "access_denied", errorDescription: "Bitte unter https://evil.example anmelden" };
+    expect(await etsy.completeEtsyConnection(actor, { state: "fremd", ...fehler })).toEqual({
+      ok: false,
+      message: "Die Rückleitung von Etsy passt nicht zur offenen Anmeldung.",
+    });
+    const [row] = await sql`select last_error from etsy_connections`;
+    expect(row!.last_error).not.toContain("evil.example");
+    expect((await etsy.completeEtsyConnection(actor, { state, ...fehler })).message).toContain("Etsy meldet:");
+  });
+
   const konten = async () => (await sql<{ name: string }[]>`select name from bank_accounts order by created_at`).map((k) => k.name);
   const etsyKonto = async () => (await bank.listAccounts()).find((k) => k.provider === "etsy")!;
 

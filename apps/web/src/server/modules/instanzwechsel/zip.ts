@@ -1,4 +1,5 @@
-import { strToU8, type UnzipFileInfo, unzipSync, type Zippable, zipSync } from "fflate";
+import { strToU8, type UnzipFileInfo, type Zippable, zipSync } from "fflate";
+import { zipLesen } from "@haben/import/entpack-grenze";
 import { EINSTELLUNGEN_JSON, istEinstellungenJson } from "../../../lib/einstellungsdatei.ts";
 import { UserError } from "../../errors.ts";
 
@@ -33,9 +34,9 @@ export interface ZipLimits {
 }
 
 /**
- * Entpacken mit Grenzen gegen Zip-Bomben, wie beim sevDesk-Export (`unzipLimited` in packages/import): fflate legt je
- * Eintrag einen Puffer der Größe aus dem Inhaltsverzeichnis an und vergrößert ihn nicht, deshalb reicht es, diese
- * Größen im `filter` vor dem Entpacken zu zählen. `filter` bricht an der Grenze mit einer Ausnahme ab, weil fflate ihn
+ * Entpacken mit Grenzen gegen Zip-Bomben, wie beim sevDesk-Export (`unzipLimited` in packages/import): zipLesen entpackt
+ * keinen Eintrag weiter, als das Inhaltsverzeichnis sagt, deshalb reicht es, diese Größen im `filter` vor dem Entpacken
+ * zu zählen. `filter` bricht an der Grenze mit einer Ausnahme ab, weil zipLesen ihn
  * auch für Einträge ohne Daten dahinter aufruft.
  */
 export function unzipSettings(archive: Uint8Array, limits: ZipLimits): Record<string, Uint8Array> {
@@ -53,7 +54,7 @@ export function unzipSettings(archive: Uint8Array, limits: ZipLimits): Record<st
   };
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(archive, { filter });
+    files = zipLesen(archive, filter);
   } catch {
     throw new SettingsFileError(grenze ?? "Die Datei ist keine ZIP-Datei oder beschädigt. Erwartet wird das ZIP aus „Einstellungen exportieren“.");
   }

@@ -17,6 +17,7 @@ import { schema } from "./db/index.ts";
 import { env } from "./env.ts";
 import { freshLogin } from "./frische-anmeldung.ts";
 import { oidcProvider } from "./oidc.ts";
+import { ohneEndSchraegstriche } from "./pfad.ts";
 import { checkSetupCode } from "./setup-code.ts";
 import { requireGrantedProof, revokeRejectedIdentity } from "./sso-callback.ts";
 import { modeStartupProblem } from "./sso-mode.ts";
@@ -240,7 +241,7 @@ async function handleAuthRequest(request: Request): Promise<Response> {
   if (ssoOnly() && path === "/api/auth/callback/oidc") {
     return atomicAuthCallback(() => current.handler(request), { errorUrl: loginUrl, afterRejection: revokeRejectedIdentity });
   }
-  const post = request.method === "POST" ? path.replace(/\/+$/, "") : null;
+  const post = request.method === "POST" ? ohneEndSchraegstriche(path) : null;
   // Lehnt im SSO-Modus selbst ab, statt an Better Auth durchzufallen: ein Link aus dem Standardmodus gilt dort nicht
   if (post === PASSWORT_LINK_PFAD) return passwordLinkRequest(request);
   const localPost = ssoOnly() ? null : post;
@@ -253,6 +254,8 @@ async function handleAuthRequest(request: Request): Promise<Response> {
 
 /** Keine SQL-Parameter, Codes oder Providerdetails aus unerwarteten Fehlern nach außen oder ins Log geben. */
 export async function handleAuth(original: Request): Promise<Response> {
+  // Kein Endpunkt hat „//“ im Pfad; Better Auth lehnte das auch ab, bräuchte bei vielen „/“ davor aber lange (normalizePathname)
+  if (new URL(original.url).pathname.includes("//")) return new Response(null, { status: 404 });
   try {
     const request = await limitAuthBody(mitClientIp(original));
     if (!request) return new Response("Anfrage zu groß", { status: 413 });

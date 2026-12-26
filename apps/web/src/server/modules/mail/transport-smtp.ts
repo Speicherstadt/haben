@@ -2,6 +2,7 @@ import { smtpOptions } from "@speicherstadt/mail/smtp";
 import nodemailer from "nodemailer";
 import { env } from "../../env.ts";
 import { decrypt } from "../../crypto.ts";
+import { zielPruefen } from "../../ziel.ts";
 import { MailError } from "./errors.ts";
 import type { MailSettingsRow, MailTransport, Sender } from "./transport.ts";
 
@@ -32,5 +33,11 @@ export function smtpAccess(settings: MailSettingsRow) {
 
 export function smtpTransport(settings: Sender, ca?: string): MailTransport {
   const access = "system" in settings ? settings.system : smtpAccess(settings);
-  return nodemailer.createTransport({ ...smtpOptions(access, { connectMs: 15_000, socketMs: 30_000 }), ...(ca ? { tls: { ca } } : {}) });
+  const transport = nodemailer.createTransport({ ...smtpOptions(access, { connectMs: 15_000, socketMs: 30_000 }), ...(ca ? { tls: { ca } } : {}) });
+  return {
+    sendMail: async (mail) => {
+      await zielPruefen(access.host);
+      return transport.sendMail(mail);
+    },
+  };
 }

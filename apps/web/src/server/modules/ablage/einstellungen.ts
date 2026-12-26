@@ -116,7 +116,8 @@ export async function archiveTargetChanged(input: ArchiveTargetInput): Promise<b
  * Speichert das Ziel. Mit neuer Adresse beginnt `since` neu: Haben schickt nur, was ab dann festgeschrieben wird, nicht
  * den ganzen Bestand an eine Adresse, die ihn vielleicht nicht erwartet. Aus- und Wiedereinschalten lässt `since`
  * stehen, damit auch die Rechnungen aus der Pause ins Archiv gehen. Fehlversuche an die Adresse beginnen von vorn,
- * damit eine korrigierte Kopfzeile gleich wirkt.
+ * damit eine korrigierte Kopfzeile gleich wirkt. Der gespeicherte Wert der Kopfzeile gilt nur für die Adresse, für die
+ * er eingegeben wurde.
  */
 export async function saveArchiveTarget(actor: string, input: ArchiveTargetInput): Promise<void> {
   const { headerValue, linkTemplate, headerName, ...rest } = archiveTargetSchema.parse(input);
@@ -124,6 +125,7 @@ export async function saveArchiveTarget(actor: string, input: ArchiveTargetInput
   const keepValue = !headerValue && existing?.headerName && headerName;
   if (headerName && !headerValue && !keepValue) throw new AblageError("Wert der Kopfzeile fehlt.");
   const restart = !existing || existing.url !== rest.url;
+  if (keepValue && restart) throw new AblageError("Die Adresse ist neu. Bitte den Wert der Kopfzeile neu eingeben.");
   const values = {
     ...rest,
     headerName: headerName || null,
