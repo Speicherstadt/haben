@@ -5,6 +5,7 @@ import {
   type BasisPoints,
   folgeKost1,
   type Kost1Betrag,
+  type Kost1Gewichte,
   type Kost1JeSatz,
   kost1AlsGewichte,
   kost1Anteile,
@@ -55,6 +56,29 @@ async function ausbuchungen(q: Db | Tx, ids: readonly string[]): Promise<Kost1Je
   return kost1Summe(...staende);
 }
 
+type Zahlung = Awaited<ReturnType<typeof advancePayments>>[number];
+
+/**
+ * Je Satz die Erlöse des Belegs, die bei der letzten Zahlung mit diesem Satz galten, wie ohne Leistungsdatum (rechnungKost1): Wird
+ * eine Verrechnung danach aufgehoben, behält die Zahlung ihre Sätze (mixeNachVerrechnungen), auch einen, den nur die Korrektur hat.
+ */
+async function gewichteDerZahlungen(q: Db | Tx, belegId: string, zahlungen: readonly Zahlung[]): Promise<Kost1Gewichte> {
+  const entgelt = new Map<BasisPoints, readonly Kost1Betrag[]>();
+  const steuer = new Map<BasisPoints, readonly Kost1Betrag[]>();
+  for (const { gebucht, shares } of zahlungen.toSorted((a, b) => b.gebucht - a.gebucht)) {
+    const saetze = shares.map(({ rate }) => rate).filter((rate) => !entgelt.has(rate));
+    if (saetze.length === 0) continue;
+    const damals = await gewichteNachVerrechnungen(q, belegId, { bis: gebucht });
+    for (const rate of saetze) {
+      const erloese = damals.entgelt.get(rate) ?? [];
+      if (erloese.reduce((summe, { betrag }) => summe + betrag, 0) === 0) continue;
+      entgelt.set(rate, erloese);
+      steuer.set(rate, damals.steuer.get(rate) ?? []);
+    }
+  }
+  return { entgelt, steuer };
+}
+
 /** Zahlungen samt Ausbuchungen je KOST1, je Beleg nach dessen Erlösen; was ein Storno erstattet, kommt von der stornierten Rechnung */
 async function vereinnahmt(q: Db | Tx, { original, invoices }: Kette): Promise<Kost1JeSatz> {
   const zahlungen = await advancePayments(
@@ -69,10 +93,11 @@ async function vereinnahmt(q: Db | Tx, { original, invoices }: Kette): Promise<K
   const empfaenger = (id: string) => (belege.get(id)?.kind === "rechnung" ? rechnung.id : id);
   const jeBeleg = new Map<string, Kost1JeSatz>();
   for (const beleg of [...invoices.filter((i) => i.kind !== "storno"), ...invoices.filter((i) => i.kind === "storno")]) {
-    const shares = zahlungen.filter((z) => z.kind !== "settlement" && empfaenger(z.invoiceId) === beleg.id).flatMap((z) => z.shares);
+    const eigene = zahlungen.filter((z) => z.kind !== "settlement" && empfaenger(z.invoiceId) === beleg.id);
+    const shares = eigene.flatMap((z) => z.shares);
     if (shares.length === 0) continue;
     const storniert = beleg.kind === "storno" && beleg.correctsId ? jeBeleg.get(empfaenger(beleg.correctsId)) : undefined;
-    const gewichte = storniert ? kost1AlsGewichte(storniert) : await gewichteNachVerrechnungen(q, beleg.id);
+    const gewichte = storniert ? kost1AlsGewichte(storniert) : await gewichteDerZahlungen(q, beleg.id, eigene);
     jeBeleg.set(beleg.id, kost1Geteilt(zusammen(shares), gewichte));
   }
   return kost1Summe(...jeBeleg.values());

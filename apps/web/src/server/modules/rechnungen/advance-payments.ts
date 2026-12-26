@@ -13,10 +13,11 @@ import { mixNachVerrechnungen } from "./verrechnung-steuermix.ts";
 export async function advancePayments(ids: string[], q: Db | Tx, mode: "plan" | { cutoff: string }) {
   const totals = await invoiceTotalsById(ids, q);
   const until = (date: SQL) => (mode === "plan" ? sql`` : sql` and ${date} <= ${mode.cutoff}`);
+  const gebucht = sql`extract(epoch from created_at)::float8`;
   // Nur der Plan braucht die Verrechnung alter Korrekturen. Sie ist kein Zufluss.
   const settlements =
     mode === "plan"
-      ? sql`union all select invoice_id, date::text, amount, null, null, 'settlement' from invoice_settlements where invoice_id in ${ids}`
+      ? sql`union all select invoice_id, date::text, amount, null, null, 'settlement', ${gebucht} from invoice_settlements where invoice_id in ${ids}`
       : sql``;
   // Gegenzeile einer Aufhebung am eigenen Tag wie im Journal (#782), sonst am Buchungstag des Umsatzes
   const bankDate = sql`coalesce(a.date, b.booking_date)`;
@@ -27,12 +28,13 @@ export async function advancePayments(ids: string[], q: Db | Tx, mode: "plan" | 
     tax_shares: TaxShare[] | null;
     tax_shares_invoice_id: string | null;
     kind: "payment" | "skonto" | "forderungsausfall" | "settlement";
-  }>(sql`select a.invoice_id, ${bankDate}::text as date, a.amount, a.tax_shares, a.tax_shares_invoice_id, 'payment' as kind
+    gebucht: number;
+  }>(sql`select a.invoice_id, ${bankDate}::text as date, a.amount, a.tax_shares, a.tax_shares_invoice_id, 'payment' as kind, extract(epoch from a.created_at)::float8 as gebucht
     from allocations a join bank_transactions b on b.id = a.transaction_id where a.invoice_id in ${ids}${until(bankDate)}
-    union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id, 'payment'
+    union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id, 'payment', ${gebucht}
       from cash_entries where invoice_id in ${ids}${until(sql`date`)}
     union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id,
-      case when kind = 'kursdifferenz' then 'payment' else kind end
+      case when kind = 'kursdifferenz' then 'payment' else kind end, ${gebucht}
       from write_offs where invoice_id in ${ids}${until(sql`date`)}
     ${settlements}`);
   // Nach einer Verrechnung trägt die Zahlung nur die verbliebenen Sätze, wie in Voranmeldung und EÜR (#3820)
@@ -42,6 +44,6 @@ export async function advancePayments(ids: string[], q: Db | Tx, mode: "plan" | 
     const amount = Number(row.amount);
     const stored = row.tax_shares_invoice_id === row.invoice_id ? row.tax_shares : null;
     const shares = recordedTaxShares(totals.get(row.invoice_id)!, amount, stored, mixe.get(row.invoice_id));
-    return { invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares };
+    return { invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares, gebucht: row.gebucht };
   });
 }

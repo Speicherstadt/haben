@@ -32,15 +32,24 @@ export function verrechnetJeGegenrechnung(zeilen: readonly { counterInvoiceId: s
   return new Map([...netto].filter(([, betrag]) => betrag > 0));
 }
 
-/** Verrechnungszeilen der Rechnungen in der Reihenfolge, in der sie entstanden sind (die Gegenzeile einer Aufhebung danach) */
+/**
+ * Verrechnungszeilen der Rechnungen in der Reihenfolge, in der sie entstanden sind (die Gegenzeile einer Aufhebung danach);
+ * `gebucht` ist dieser Zeitpunkt, wie bei den Zahlungen in advancePayments.
+ */
 export async function verrechnungsZeilen(
   ids: readonly string[],
   q: Db | Tx,
-): Promise<{ invoiceId: string; counterInvoiceId: string; amount: number; date: string }[]> {
+): Promise<{ invoiceId: string; counterInvoiceId: string; amount: number; date: string; gebucht: number }[]> {
   if (ids.length === 0) return [];
   const s = schema.invoiceSettlements;
   return q
-    .select({ invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount, date: s.date })
+    .select({
+      invoiceId: s.invoiceId,
+      counterInvoiceId: s.counterInvoiceId,
+      amount: s.amount,
+      date: s.date,
+      gebucht: sql<number>`extract(epoch from ${s.createdAt})::float8`,
+    })
     .from(s)
     .where(inArray(s.invoiceId, [...ids]))
     .orderBy(asc(s.createdAt), asc(s.id));
