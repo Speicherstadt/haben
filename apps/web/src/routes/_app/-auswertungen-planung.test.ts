@@ -222,6 +222,14 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     expect(meldung()).toMatch(/^Noch nicht angelegt/);
   });
 
+  it("räumt „Noch nicht angelegt“ weg, sobald eine neue Vorgabe gilt", async () => {
+    t.laedt = true;
+    await klick("Plan anlegen");
+    expect(meldung()).toMatch(/^Noch nicht angelegt/);
+    bauteil("vorgaben").onVerteilung("saisonal");
+    expect(meldung()).toBeUndefined();
+  });
+
   it("sagt nur dann, dass die Veränderung nicht wirkt, wenn wirklich nichts mit ihr gerechnet ist", () => {
     const ohneWirkung = () => zeige().some((e) => String(e.props.children).startsWith("Nichts in diesem Vorschlag ist geschätzt"));
     const seite = vorschlagSeite();
@@ -281,6 +289,13 @@ describe("Planungsseite: gespeicherter Plan (#1611)", () => {
       "Der Plan ist danach endgültig weg: Für 2027 lässt sich keiner mehr anlegen, und einen neuen Vorschlag gibt es nicht. Buchungen sind nicht betroffen.",
     );
     expect(ohneRat).toMatch(/Neu anlegen lässt er sich für dieses Jahr nicht mehr\.$/);
+  });
+
+  it("rät der Steuerberatung nach einer Umstellung nicht zum Löschen", () => {
+    t.rolle = "steuerberatung";
+    t.seite = planSeite({ zeitraumGeaendert: true });
+    const hinweis = zeige().find((e) => e.props.role === "note")!.props.children;
+    expect([hinweis].flat().filter(Boolean).join("")).toMatch(/die Monate passen nicht mehr\.$/);
   });
 
   it("gibt der Steuerberatung nichts zum Ändern", () => {
