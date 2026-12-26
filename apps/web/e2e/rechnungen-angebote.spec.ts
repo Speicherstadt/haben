@@ -805,6 +805,9 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
 
   const zahlungsplan = page.getByRole("region", { name: "Zahlungsplan" });
   await expect(zahlungsplan).toContainText("Abgerechnet 0,00 € von 10.115,00 €");
+  // Ohne festgeschriebenen Abschlag ließe sich die Schlussrechnung nicht festschreiben (#4047)
+  await expect(zahlungsplan).toContainText("nach der ersten Abschlagsrechnung");
+  await expect(page.getByRole("button", { name: /^Schlussrechnung erstellen/ })).toHaveCount(0);
   await zahlungsplan.getByRole("button", { name: "Abschlagsrechnung erstellen: Zahlung 1" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByLabel("Rechnungsart", { exact: true })).toContainText("Abschlagsrechnung");

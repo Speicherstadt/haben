@@ -20,7 +20,6 @@ import {
   inCents,
   inMillis,
 } from "@haben/core";
-import { land } from "../../../lib/land.ts";
 import {
   asDraft,
   type Buyer,
@@ -47,11 +46,8 @@ import {
   customLayoutJob,
   fontsForRender,
   dataForVersion,
-  ansprechpartnerSnapshot,
   backgroundPreview,
-  contactPersonProblem,
   deliveryAddressSchema,
-  getContact,
   layoutRenderer,
   loadCompany,
   loadLetterhead,
@@ -60,7 +56,8 @@ import {
 } from "../stammdaten/index.ts";
 import { deductedRefs } from "./advance-deductions.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
-import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
+import { vorschauKaeufer } from "./beleg-kaeufer.ts";
+import { draftSeller, lineLayoutOf } from "./invoice-document.ts";
 import { directDebitFor } from "./lastschrift.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
@@ -84,6 +81,8 @@ const date = z
 
 export const documentPreviewSchema = z.object({
   kind: z.enum(["rechnung", "storno", "korrektur", "angebot"]),
+  /** Gespeicherter Entwurf einer Korrektur: Sie geht an den Käufer der ursprünglichen Rechnung (#4048) */
+  draftId: z.uuid().optional(),
   number: z.string().max(100),
   issueDate: date,
   dueDate: date,
@@ -184,18 +183,6 @@ export function withDesign(letterhead: Letterhead, design: PreviewInput["design"
   return { ...letterhead, ...(accent ? { accent } : {}), options: { ...DEFAULT_OPTIONS, ...letterhead.options, ...eigeneFarbe, ...options } };
 }
 
-async function previewBuyer(contactId: string | null, contactPersonId: string | null, nurKunden: boolean): Promise<Buyer> {
-  const stored = contactId ? await getContact(contactId) : null;
-  // „vertrieb“ (#607) sieht von den Kontakten nur Kunden
-  const found = nurKunden && !stored?.contact.isCustomer ? null : stored;
-  // Die Vorschau zeigt „z. Hd.“ wie das spätere PDF: nur eine Person dieses Kunden, sonst keine Zeile
-  const person =
-    found && (await contactPersonProblem(db, found.contact.id, contactPersonId, contactPersonId)) === null
-      ? await ansprechpartnerSnapshot(db, contactPersonId)
-      : undefined;
-  return found ? buyerFrom(found.contact, person) : { name: "[Kunde wählen]", strasse: "", plz: "", ort: "", land: land.inland };
-}
-
 function invoiceDocument(
   input: PreviewInput,
   seller: Seller,
@@ -264,11 +251,8 @@ function invoiceDocument(
 
 /** Das Blatt als SVG samt Text für Screenreader; statt des GiroCodes ein Platzhalter, damit niemand eine Vorschau bezahlt */
 export async function documentPreview(input: PreviewInput, { vertrieb = false } = {}): Promise<DocumentPreview> {
-  const [company, stored, buyer] = await Promise.all([
-    loadCompany(),
-    loadLetterhead(db, input.letterheadProfileId),
-    previewBuyer(input.contactId, input.contactPersonId, vertrieb),
-  ]);
+  const [company, stored] = await Promise.all([loadCompany(), loadLetterhead(db, input.letterheadProfileId)]);
+  const buyer = await vorschauKaeufer(company, input, vertrieb);
   const letterhead = withDesign(stored, input.design);
   const directDebit = input.dueDate
     ? await directDebitFor(
