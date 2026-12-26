@@ -1,7 +1,7 @@
 import { ASSET_KINDS, ASSET_METHODS, CAR_DRIVES, formatDegressiveRate, PAUSCHALE_LABEL } from "@haben/core";
 import { and, asc, between, getTableColumns, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { cashBookFiles, cashEntryFiles } from "../bank/index.ts";
+import { cashBookFiles, cashCountsPdf, cashEntryFiles } from "../bank/index.ts";
 import { accountName, kost1DerPauschale, listAssets, listLeasedVehicles, openingCash, privateUseForYear, vehicleUseForYear } from "../buchhaltung/index.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
 import { gbrPartnerDerBuchung } from "../stammdaten/index.ts";
@@ -49,7 +49,7 @@ export function sourceLabel(sourceType: string): string {
   return SOURCE_LABELS[sourceType as JournalSource] ?? sourceType;
 }
 
-/** Buchungen, Anlagen, Fahrzeuge, Pauschalen (Eigenbelege) und Kassenbuch des Jahres; heute steht als Stand im PDF des Kassenbuchs */
+/** Buchungen, Anlagen, Fahrzeuge, Pauschalen (Eigenbelege), Kassenbuch und Zählprotokolle des Jahres; heute steht als Stand in den PDFs der Kasse */
 export async function* bookingFiles(year: number, gbr: boolean, problems: string[] = [], heute = today()): AsyncGenerator<ArchiveFile> {
   yield await journalFile(year, gbr);
   yield await assetsFile(year);
@@ -61,13 +61,19 @@ export async function* bookingFiles(year: number, gbr: boolean, problems: string
   if ((await db.select({ id: schema.cashEntries.id }).from(schema.cashEntries).limit(1)).length > 0 || (await openingCash()).length > 0) {
     const { csv, pdf } = await cashBookFiles(year, heute);
     yield { path: "kasse/kassenbuch.csv", content: encoder.encode(csv), compress: true };
-    // Ein Bericht, der sich nicht setzen lässt, hält das Archiv nicht auf; die Zeilen stehen in der CSV
-    try {
-      yield { path: "kasse/kassenbuch.pdf", content: pdf(), compress: false };
-    } catch (error) {
-      problems.push(`Kassenbuch ${year}: PDF nicht erstellt – ${error instanceof Error ? error.message : String(error)}`);
-    }
+    yield* cashPdf("kasse/kassenbuch.pdf", `Kassenbuch ${year}`, pdf, problems);
     yield* cashEntryFilesOfYear(year, problems);
+  }
+  const zaehlprotokolle = await cashCountsPdf(year, heute);
+  if (zaehlprotokolle) yield* cashPdf("kasse/zaehlprotokolle.pdf", `Zählprotokolle ${year}`, zaehlprotokolle, problems);
+}
+
+/** Ein Bericht, der sich nicht setzen lässt, hält das Archiv nicht auf: Kassenzeilen stehen auch in kassenbuch.csv, Zählungen im Änderungsprotokoll */
+function* cashPdf(path: string, title: string, pdf: () => Uint8Array, problems: string[]): Generator<ArchiveFile> {
+  try {
+    yield { path, content: pdf(), compress: false };
+  } catch (error) {
+    problems.push(`${title}: PDF nicht erstellt – ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

@@ -2,17 +2,22 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   addCashEntryFile,
+  cashBalance,
   cashBook,
+  cashCountInputSchema,
+  cashCounts,
   cashInputSchema,
   cashInvoiceCandidates,
   cashInvoiceInputSchema,
+  createCashCount,
   createCashEntry,
   createCashInvoiceEntry,
   cashIncomeInputSchema,
   createCashIncome,
+  latestCashCount,
   reverseCashEntry,
 } from "../modules/bank/index.ts";
-import { countDocuments } from "../modules/belege/index.ts";
+import { countDocuments, listDocuments } from "../modules/belege/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { kleinunternehmerStand, listGbrPartners } from "../modules/stammdaten/index.ts";
 import { UserError } from "../errors.ts";
@@ -32,6 +37,8 @@ export const getCashBook = createServerFn({ method: "GET" })
       gbrPartners: book.rechtsform === "gbr" ? await listGbrPartners() : null,
       openInvoices: await cashInvoiceCandidates(),
       kostenstellen: await kostenstellenZurWahl(),
+      counts: await cashCounts(zeitraum),
+      latestCount: await latestCashCount(),
       today: today(),
       /** Bar bezahlt, aber ohne Zeile im Kassenbuch: noch nicht gebucht oder freigegeben und wartend auf den Kurs der Fremdwährung */
       unbookedDocuments: {
@@ -105,3 +112,38 @@ export const reverseCashEntryFn = createServerFn({ method: "POST" })
     const row = await reverseCashEntry(context.user.id, data, today());
     return { number: row.number };
   });
+
+/** So viele fehlende Belege nennt die Seite „Kasse zählen“ einzeln */
+const MISSING_DOCUMENTS_SHOWN = 5;
+
+/** Zum Zählen (#3364): Bestand laut Kassenbuch und bar bezahlte Belege, die darin noch fehlen */
+export const getCashCountForm = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    // Noch nicht gebucht und freigegeben, aber wartend auf den Kurs der Fremdwährung
+    const fehlend = (["neu", "wartend"] as const).map((status) => ({ status, payment: "kasse" as const }));
+    const anzahlen = await Promise.all(fehlend.map((filter) => countDocuments(filter)));
+    const belege = await Promise.all(fehlend.map((filter) => listDocuments(filter, { limit: MISSING_DOCUMENTS_SHOWN, offset: 0 })));
+    return {
+      expected: await cashBalance(),
+      missingCount: anzahlen.reduce((summe, n) => summe + n, 0),
+      missingDocuments: belege
+        .flat()
+        .slice(0, MISSING_DOCUMENTS_SHOWN)
+        .map(({ id, supplierName, filename, documentDate, gross, currency, status }) => ({
+          id,
+          supplierName,
+          filename,
+          documentDate,
+          gross,
+          currency,
+          status,
+        })),
+    };
+  });
+
+/** Zählung speichern; sie lässt sich danach nicht ändern oder löschen */
+export const createCashCountFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(cashCountInputSchema)
+  .handler(({ data, context }) => createCashCount(context.user.id, data));
