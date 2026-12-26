@@ -4408,8 +4408,15 @@
     {
       "idx": 629,
       "version": "7",
-      "when": 1798267759682,
-      "tag": "0629_bank_umbuchung_automatisch",
+      "when": 1798249515421,
+      "tag": "0629_angebot_nachfassen",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1798269212306,
+      "tag": "0630_bank_umbuchung_automatisch",
       "breakpoints": true
     }
   ]

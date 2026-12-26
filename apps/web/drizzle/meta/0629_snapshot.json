@@ -1,5 +1,5 @@
 {
-  "id": "d369fb4e-e8c6-47ff-8a7d-0991aa23aaa5",
+  "id": "6d9e3233-05ef-4ed3-ba5b-0b4c21488f68",
   "prevId": "72d085dd-1f1b-4996-b825-2c92b43ac709",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,13 +3304,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_transfer_enabled": {
-          "name": "auto_transfer_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "auto_fee_booking_enabled": {
           "name": "auto_fee_booking_enabled",
           "type": "boolean",
@@ -3424,10 +3417,6 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
-        },
-        "bank_accounts_auto_transfer": {
-          "name": "bank_accounts_auto_transfer",
-          "value": "not \"bank_accounts\".\"auto_transfer_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -6685,6 +6674,13 @@
           "notNull": true,
           "default": true
         },
+        "quote_reminder_days": {
+          "name": "quote_reminder_days",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
+        },
         "mindestbestand": {
           "name": "mindestbestand",
           "type": "bigint",
@@ -6801,6 +6797,10 @@
         "company_erste_jahreserklaerung": {
           "name": "company_erste_jahreserklaerung",
           "value": "\"company\".\"erste_jahreserklaerung\" between 2000 and 2099"
+        },
+        "company_quote_reminder_days": {
+          "name": "company_quote_reminder_days",
+          "value": "\"company\".\"quote_reminder_days\" between 0 and 90"
         },
         "company_mindestbestand": {
           "name": "company_mindestbestand",
