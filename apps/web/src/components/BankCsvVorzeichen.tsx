@@ -26,6 +26,8 @@ export function VorzeichenFeld({
   geaendert: boolean;
   /** Der Haken war gesetzt und entfällt durch eine zugeordnete Spalte */
   entfallen: boolean;
+  /** Der Haken kommt noch aus der Zuordnung des vorigen Kontos (hakenVomVorigenKonto) */
+  vomVorigenKonto?: boolean;
   /** Name der Spalte, die wohl die Richtung nennt und die man selbst zuordnen muss */
   offen: string | null;
   onInvertSign: (invertSign: boolean) => void;

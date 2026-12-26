@@ -23,6 +23,8 @@ import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import {
   type ZuordnungStart,
+  hakenSetzen,
+  hakenVomVorigenKonto,
   hinweiseZurZuordnung,
   kontoNachladen,
   richtungenText,
@@ -31,6 +33,7 @@ import {
   zuordnungBeginnen,
   zuordnungFuerKonto,
   zuordnungNachladen,
+  zurueckgesetztText,
 } from "./bank-csv-zuordnung-start.ts";
 
 export type ImportedCsv = Awaited<ReturnType<typeof importBankCsv>>;
@@ -68,7 +71,11 @@ function useZuordnung(records: BankCsvFile["records"] | null, stored: BankCsvMap
     setBearbeitet(true);
     setStart((bisher) => bisher && spalteWaehlen(bisher, key, value === "" ? null : Number(value)));
   };
-  return { start, setStart, setBearbeitet, changeMapping, setColumn };
+  const setHaken = (invertSign: boolean) => {
+    setBearbeitet(true);
+    setStart((bisher) => bisher && hakenSetzen(bisher, invertSign));
+  };
+  return { start, setStart, setBearbeitet, changeMapping, setColumn, setHaken };
 }
 
 /** Felder nach Gewicht: ohne Pflicht kein Umsatz, die Gegenseite braucht der Abgleich, der Rest ist eingeklappt */
@@ -77,9 +84,6 @@ const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyIb
 const WEITERE: readonly BankCsvField[] = ["valueDate", "currency", "type", "bankReference"];
 /** Welcher Tag bei einer Kreditkarte zählt (docs/bank.md, Kreditkarte): Viele Exporte nennen den Einkauf und seine Buchung */
 const KARTENTAG = "Bei Kreditkarten am besten der Tag des Einkaufs, gleich ab dem ersten Import. In der EÜR bestimmt er das Jahr.";
-/** Hinweis am Konto, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt) */
-const ZURUECKGESETZT =
-  "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.";
 /** So viele fehlerfreie Zeilen zeigt die Vorschau; Fehler stehen alle davor */
 const SHOWN_OK = 5;
 
@@ -110,13 +114,14 @@ export function BankCsvZuordnung({
   const gewaehlt = accounts.find((a) => a.id === konto);
   const stored = gewaehlt?.csvMapping ?? null;
 
-  const { start, setStart, setBearbeitet, changeMapping, setColumn } = useZuordnung(records, stored);
+  const { start, setStart, setBearbeitet, changeMapping, setColumn, setHaken } = useZuordnung(records, stored);
 
   const result = useMemo(() => (records && start ? parseMappedStatement(records, start.headerRow, start.mapping) : null), [records, start]);
   const offen = useMemo(() => (records && start ? unassignedDirection(records, start.headerRow, start.mapping) : null), [records, start]);
   // Die Datei hat die Kopfzeile der Zuordnung am Konto: „Zuordnung ändern“ statt einer unbekannten Bank
   const bekannt = Boolean(stored && start && sameHeader(stored.header, start.mapping.header));
   const geaendert = start && hinweiseZurZuordnung(stored, start.mapping);
+  const vomVorigenKonto = hakenVomVorigenKonto(start, stored);
   const ok = result?.rows.filter((r) => r.transaction).length ?? 0;
 
   const onSubmit = (event: FormEvent) => {
@@ -163,7 +168,12 @@ export function BankCsvZuordnung({
             ? `„${file.name}“ mit der Zuordnung dieses Kontos. Eine geänderte gilt ab diesem Import.`
             : `Haben kennt das Format von „${file.name}“ nicht. Die Zuordnung merkt sich Haben am Konto.`}
         </p>
-        <Field label="Konto" error={error("konto")} hint={zeigtZurueckgesetzt(start, konto, records, stored) ? ZURUECKGESETZT : undefined} announceHint>
+        <Field
+          label="Konto"
+          error={error("konto")}
+          hint={zeigtZurueckgesetzt(start, konto, records, stored) ? zurueckgesetztText(vomVorigenKonto) : undefined}
+          announceHint
+        >
           {(control) => (
             <select
               {...control}
@@ -206,8 +216,9 @@ export function BankCsvZuordnung({
                 mapping={start.mapping}
                 geaendert={geaendert?.vorzeichen ?? false}
                 entfallen={start.umkehrenEntfallen ?? false}
+                vomVorigenKonto={vomVorigenKonto}
                 offen={offen}
-                onInvertSign={(invertSign) => changeMapping({ invertSign })}
+                onInvertSign={setHaken}
               />
             </section>
             <section className="form-section" aria-labelledby="csv-zuordnung-gegenseite">

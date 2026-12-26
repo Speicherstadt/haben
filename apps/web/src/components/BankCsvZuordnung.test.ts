@@ -14,6 +14,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DublettenHinweis, VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
 import {
+  hakenSetzen,
+  hakenVomVorigenKonto,
   hinweiseZurZuordnung,
   kontoNachladen,
   mitSpalte,
@@ -25,6 +27,7 @@ import {
   zuordnungBeginnen,
   zuordnungFuerKonto,
   zuordnungNachladen,
+  zurueckgesetztText,
 } from "./bank-csv-zuordnung-start.ts";
 
 const RECORDS = [
@@ -567,6 +570,155 @@ describe("Zusammengehörige Felder beim Kontowechsel (#521)", () => {
     }
     expect(gueltig).toBeGreaterThan(5000);
     expect({ anzahl: falsch.length, beispiel: falsch[0] }).toEqual({ anzahl: 0, beispiel: undefined });
+  });
+});
+
+/*
+ * Bleibt „Vorzeichen umkehren“ aus der Zuordnung des vorigen Kontos nach dem Wechsel gesetzt, sagt es ein Satz am Haken. Ein
+ * selbst gesetzter Haken und einer aus der Zuordnung des gewählten Kontos brauchen ihn nicht.
+ */
+describe("Haken aus der Zuordnung des vorigen Kontos (#521)", () => {
+  const DATEI = [
+    { line: 1, cells: ["Buchungstag", "Betrag", "Betrag gebucht", "Zweck"] },
+    { line: 2, cells: ["01.10.2026", "5,00", "4,00", "Miete"] },
+    { line: 3, cells: ["02.10.2026", "-8,00", "-7,00", "Pfand"] },
+  ];
+  const KARTE: BankCsvMapping = { header: DATEI[0]!.cells, columns: { bookingDate: 0, amount: 1, purpose: 3 }, amountFormat: "de", invertSign: true };
+  const FREMD: BankCsvMapping = { ...KARTE, header: ["Datum", "Wert"], columns: { bookingDate: 0, amount: 1 } };
+  const OHNE_HAKEN: BankCsvMapping = { ...KARTE, invertSign: false };
+  const beiKarte = () => zuordnungBeginnen(DATEI, KARTE);
+  const wechseln = (start: ZuordnungStart, stored: BankCsvMapping | null = null) => zuordnungFuerKonto(start, DATEI, stored);
+  const steht = (start: ZuordnungStart, stored: BankCsvMapping | null = null) => hakenVomVorigenKonto(start, stored);
+
+  it("steht nach einer anderen Spalte für den Betrag, auch wenn der Wechsel sonst nichts ändert", () => {
+    const danach = wechseln(spalteWaehlen(beiKarte(), "amount", 2));
+    expect(danach).toMatchObject({ mapping: { invertSign: true, columns: { amount: 2 } } });
+    // Am Konto steht nichts, dort hat sich nichts geändert
+    expect(danach.zurueckgesetzt ?? false).toBe(false);
+    expect(steht(danach)).toBe(true);
+    expect(steht(wechseln(danach, FREMD), FREMD)).toBe(true);
+  });
+
+  it("steht auch, wenn niemand den Betrag angefasst hat: Seine vorgeschlagene Spalte ist vergeben", () => {
+    const start = zuordnungBeginnen(DATEI, { ...KARTE, columns: { bookingDate: 0, amount: 2, purpose: 3 } });
+    const danach = wechseln(spalteWaehlen(start, "counterpartyName", 1));
+    expect(danach.mapping).toMatchObject({ invertSign: true, columns: { amount: 2, counterpartyName: 1 } });
+    expect(steht(danach)).toBe(true);
+  });
+
+  it("geht weg, wenn man den Haken wegnimmt, und kommt mit dem eigenen Haken nicht wieder", () => {
+    const danach = wechseln(spalteWaehlen(beiKarte(), "amount", 2));
+    const ohne = hakenSetzen(danach, false);
+    expect(steht(ohne)).toBe(false);
+    const selbst = hakenSetzen(ohne, true);
+    expect(selbst.mapping.invertSign).toBe(true);
+    expect(steht(selbst)).toBe(false);
+    expect(steht(wechseln(selbst, FREMD), FREMD)).toBe(false);
+    // Eine andere Spalte ändert nichts daran, woher der Haken kommt
+    expect(steht(spalteWaehlen(danach, "amount", 1))).toBe(true);
+    // Mit Richtung gibt es keinen Haken; nimmt man sie weg, bleibt er weg
+    const richtung = spalteWaehlen(danach, "direction", 3);
+    expect([steht(richtung), steht(spalteWaehlen(richtung, "direction", null))]).toEqual([false, false]);
+  });
+
+  it("fehlt vor dem Wechsel, ohne Haken und beim eigenen Haken", () => {
+    expect(steht(beiKarte(), KARTE)).toBe(false);
+    expect(steht(spalteWaehlen(beiKarte(), "amount", 2), KARTE)).toBe(false);
+    expect(steht(wechseln(beiKarte()))).toBe(false);
+    expect(hakenVomVorigenKonto(null, null)).toBe(false);
+    const ohneHaken = spalteWaehlen(zuordnungBeginnen(DATEI, OHNE_HAKEN), "amount", 2);
+    expect(steht(wechseln(hakenSetzen(ohneHaken, true)))).toBe(false);
+    // Weggenommen und selbst wieder gesetzt: Die Person hat entschieden
+    expect(steht(wechseln(hakenSetzen(hakenSetzen(spalteWaehlen(beiKarte(), "amount", 2), false), true)))).toBe(false);
+  });
+
+  it("fehlt, wenn der Haken in der Zuordnung des gewählten Kontos steht, auch wenn die erst später eintrifft", () => {
+    const danach = wechseln(spalteWaehlen(beiKarte(), "amount", 2));
+    const eigene = wechseln(danach, KARTE);
+    expect([eigene.mapping.invertSign, steht(eigene, KARTE)]).toEqual([true, false]);
+    const nachgeladen = zuordnungNachladen(danach, DATEI, KARTE, true);
+    expect(steht(nachgeladen, KARTE)).toBe(false);
+    // Ohne Haken in der eigenen Zuordnung stimmt der Satz weiter
+    expect(steht(zuordnungNachladen(danach, DATEI, OHNE_HAKEN, true), OHNE_HAKEN)).toBe(true);
+  });
+
+  it("steht in jeder Folge von Schritten genau dann, wenn der Haken von einem vorigen Konto kommt", () => {
+    type Stand = { start: ZuordnungStart; stored: BankCsvMapping | null; herkunft: "eigenes Konto" | "voriges Konto" | "Person" };
+    const ruhend = (s: Stand, start: ZuordnungStart): Stand => ({ ...s, start });
+    const spalte = (key: BankCsvField, index: number | null) => (s: Stand) => ruhend(s, spalteWaehlen(s.start, key, index));
+    const konto =
+      (stored: BankCsvMapping | null) =>
+      (s: Stand): Stand => ({
+        start: wechseln(s.start, stored),
+        stored,
+        herkunft: stored && stored !== FREMD ? "eigenes Konto" : s.herkunft === "eigenes Konto" ? "voriges Konto" : s.herkunft,
+      });
+    const schritte: ((s: Stand) => Stand)[] = [
+      spalte("amount", 2),
+      spalte("amount", 1),
+      spalte("counterpartyName", 1),
+      spalte("counterpartyName", null),
+      spalte("direction", 3),
+      spalte("direction", null),
+      (s) => ({ ...s, start: hakenSetzen(s.start, !s.start.mapping.invertSign), herkunft: "Person" }),
+      (s) => ruhend(s, { ...s.start, saved: false, mapping: { ...s.start.mapping, amountFormat: s.start.mapping.amountFormat === "de" ? "en" : "de" } }),
+      konto(null),
+      konto(FREMD),
+      konto(KARTE),
+      konto(OHNE_HAKEN),
+    ];
+    const zahl = { gesamt: 0, steht: 0, falsch: 0 };
+    const gehe = (stand: Stand, tiefe: number) => {
+      const soll = Boolean(stand.start.mapping.invertSign) && stand.herkunft === "voriges Konto";
+      const ist = steht(stand.start, stand.stored);
+      zahl.gesamt++;
+      if (ist) zahl.steht++;
+      if (ist !== soll) zahl.falsch++;
+      if (tiefe > 0) for (const schritt of schritte) gehe(schritt(stand), tiefe - 1);
+    };
+    for (const stored of [KARTE, { ...KARTE, columns: { bookingDate: 0, amount: 2 } }, OHNE_HAKEN, null]) {
+      gehe({ start: zuordnungBeginnen(DATEI, stored), stored, herkunft: "eigenes Konto" }, 4);
+    }
+    expect(zahl.gesamt).toBeGreaterThan(80_000);
+    expect(zahl.steht).toBeGreaterThan(1000);
+    expect(zahl.falsch).toBe(0);
+  });
+
+  describe("Darstellung", () => {
+    const html = (props: { vomVorigenKonto?: boolean; offen?: string; geaendert?: boolean; mapping?: BankCsvMapping }) =>
+      renderToStaticMarkup(
+        createElement(VorzeichenFeld, {
+          mapping: KARTE,
+          geaendert: false,
+          entfallen: false,
+          offen: null,
+          onInvertSign: () => {},
+          vomVorigenKonto: true,
+          ...props,
+        }),
+      );
+    const satz = "„Vorzeichen umkehren“ kommt noch aus der Zuordnung des vorigen Kontos.";
+    const pruefe = "Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.";
+
+    it("steht in der Live-Region und beschreibt den Haken", () => {
+      expect(html({})).toContain(`aria-live="polite"><span id="csv-zuordnung-haken-herkunft">${satz} ${pruefe}</span></div>`);
+      expect(html({})).toMatch(/<input[^>]* aria-describedby="csv-zuordnung-haken-herkunft csv-zuordnung-vorzeichen-hint"/);
+      expect(html({ vomVorigenKonto: false })).not.toContain(satz);
+      expect(html({ vomVorigenKonto: false })).toMatch(/<input[^>]* aria-describedby="csv-zuordnung-vorzeichen-hint"/);
+    });
+
+    it("bittet nur einmal, die Vorschau zu prüfen", () => {
+      for (const props of [{ offen: "Soll/Haben-Kennzeichen" }, { geaendert: true }]) {
+        expect(html(props)).toContain(satz);
+        expect(html(props)).not.toContain(pruefe);
+        expect(html(props)).toContain("Prüfe die Vorschau: ");
+      }
+      // Steht am Konto auch etwas, bleibt die Bitte beim Haken, und der Satz dort sagt, was nicht vom Vorschlag kommt
+      expect(zurueckgesetztText(false)).toContain(`Haben zeigt deshalb den Vorschlag. ${pruefe}`);
+      expect(zurueckgesetztText(true)).toBe(
+        "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag, liest den Betrag aber wie vor dem Wechsel.",
+      );
+    });
   });
 });
 

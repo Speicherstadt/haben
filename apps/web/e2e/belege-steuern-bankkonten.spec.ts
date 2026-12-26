@@ -480,7 +480,7 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(page.locator(".tx-row", { hasText: "Reisebüro Beispiel GmbH" })).toContainText("40,00 €");
 
   // Andere Kopfzeile, Ausgaben ohne Minus
-  await zuordnen("ohne-minus.csv", Buffer.from("Datum;Betrag;Zweck\n15.01.2026;64,90;Bürobedarf\n16.01.2026;-12,00;Rückgabe\n"));
+  await zuordnen("ohne-minus.csv", Buffer.from("Datum;Betrag;Zweck;Betrag gebucht\n15.01.2026;64,90;Bürobedarf;64,90\n16.01.2026;-12,00;Rückgabe;-12,00\n"));
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.202664,90 €Bürobedarf");
   await expect(dialog.getByRole("status")).toContainText("2 Umsätze. 1 Ausgang, 1 Eingang.");
   // Die Zuordnung am Konto gilt für eine andere Kopfzeile: nichts, womit Haben vergleichen könnte
@@ -537,6 +537,19 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(dialog.getByText(zurueckgesetzt)).toHaveCount(0);
   await expect(vomLetztenImport).toBeVisible();
   await expect(umkehren).toBeChecked();
+  // Am Betrag selbst etwas geändert: Der Haken der Karte bleibt, und am Haken steht, woher er kommt
+  const vonDerKarte = /^„Vorzeichen umkehren“ kommt noch aus der Zuordnung des vorigen Kontos\. Prüfe in der Vorschau/;
+  await dialog.getByLabel("Betrag", { exact: true }).selectOption("3");
+  await expect(dialog.getByText(vonDerKarte)).toHaveCount(0);
+  await konto.selectOption({ label: "Konto ohne Format" });
+  await expect(umkehren).toBeChecked();
+  await expect(umkehren).toHaveAccessibleDescription(vonDerKarte);
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.2026-64,90 €Bürobedarf");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await umkehren.uncheck();
+  await expect(dialog.getByText(vonDerKarte)).toHaveCount(0);
+  await umkehren.check();
+  await expect(dialog.getByText(vonDerKarte)).toHaveCount(0);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 

@@ -46,6 +46,21 @@ export function spalteWaehlen(start: ZuordnungStart, key: BankCsvField, index: n
   return { ...start, mapping, saved: false, umkehrenEntfallen: entfallen };
 }
 
+/** Haken „Vorzeichen umkehren“ im Dialog */
+export function hakenSetzen(start: ZuordnungStart, invertSign: boolean): ZuordnungStart {
+  return { ...start, mapping: { ...start.mapping, invertSign }, saved: false };
+}
+
+/** Steht am Haken, dass er noch aus der Zuordnung des vorigen Kontos kommt? */
+export function hakenVomVorigenKonto(_start: ZuordnungStart | null, _stored: BankCsvMapping | null): boolean {
+  return false;
+}
+
+/** Hinweis am Feld „Konto“, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt) */
+export function zurueckgesetztText(_hakenBleibt: boolean): string {
+  return "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.";
+}
+
 /** „2 Ausgänge, 1 Eingang“: Umgekehrte Vorzeichen fallen so auch ohne Blick auf jeden Betrag auf */
 export function richtungenText(amounts: readonly number[]): string {
   const ausgaenge = amounts.filter((amount) => amount < 0).length;
