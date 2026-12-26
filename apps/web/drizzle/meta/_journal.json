@@ -4401,15 +4401,22 @@
     {
       "idx": 628,
       "version": "7",
-      "when": 1798246191386,
-      "tag": "0628_dauerbeleg_vorschlag",
+      "when": 1798244193329,
+      "tag": "0628_guthaben_verrechnung",
       "breakpoints": true
     },
     {
       "idx": 629,
       "version": "7",
-      "when": 1798246196768,
-      "tag": "0629_dauerbeleg_vorschlag_trigger",
+      "when": 1798267696469,
+      "tag": "0629_dauerbeleg_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1798267706906,
+      "tag": "0630_dauerbeleg_vorschlag_trigger",
       "breakpoints": true
     }
   ]
