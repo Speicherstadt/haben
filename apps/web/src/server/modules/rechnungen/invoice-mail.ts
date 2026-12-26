@@ -13,6 +13,7 @@ import { copyAddress, escapeHtml, MailError, send } from "../mail/index.ts";
 import { fillTemplate } from "./beleg-platzhalter.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { displayGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
+import { quoteReminderProblemOf } from "./quote-reminder.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 import { gemahnteFaelligkeit } from "./ratenzahlung.ts";
 import { quoteFilename } from "./quotes.ts";
@@ -254,23 +255,28 @@ export async function invoicesSentByMail(): Promise<Set<string>> {
   return new Set(rows.flatMap((r) => (r.invoiceId ? [r.invoiceId] : [])));
 }
 
-async function loadQuote(id: string) {
+/** „nachfassen“ (#4052) ist dasselbe Angebot mit eigener Vorlage und eigenem Eintrag im Protokoll */
+export type QuoteMailKind = "angebot" | "nachfassen";
+
+async function loadQuote(id: string, kind: QuoteMailKind, today: string) {
   const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   if (!quote) throw new MailError("Angebot nicht gefunden.");
   if (quote.status !== "final" || !quote.number || !(quote.pdf || quote.pdfSha256)) throw new MailError("Nur festgeschriebene Angebote lassen sich versenden.");
   // Nur die jüngste Fassung geht hinaus, sonst bekäme der Kunde einen veralteten Preis (#1570)
   const nachfolger = await replacedByNumber(id);
   if (nachfolger) throw new MailError(`Das Angebot ist ersetzt durch ${nachfolger}; sende die jüngste Revision.`);
+  const problem = kind === "nachfassen" ? await quoteReminderProblemOf(id, today) : null;
+  if (problem) throw new MailError(problem);
   return quote;
 }
 
 /** Vorschlag für das Formular beim Angebot */
-export async function quoteMailDraft(quoteId: string, senderName = "") {
-  const quote = await loadQuote(quoteId);
+export async function quoteMailDraft(quoteId: string, senderName = "", kind: QuoteMailKind = "angebot", today = serverToday()) {
+  const quote = await loadQuote(quoteId, kind, today);
   const versand = await belegVersand(quote);
   const { company, settings } = versand;
   const values = quoteValues(quote);
-  const templates = mailChoices(versand, "angebot", quote.language, values, senderName);
+  const templates = mailChoices(versand, kind, quote.language, values, senderName);
   const empfaenger = await empfaengerMitQuelle(quote, "angebot");
   return {
     to: empfaenger.to,
@@ -289,14 +295,14 @@ export async function quoteMailDraft(quoteId: string, senderName = "") {
 }
 
 /** Versand mit dem PDF und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
-export async function sendQuoteMail(actor: string, quoteId: string, input: InvoiceMail) {
+export async function sendQuoteMail(actor: string, quoteId: string, input: InvoiceMail, kind: QuoteMailKind = "angebot", today = serverToday()) {
   const mail = invoiceMailSchema.parse(input);
-  const quote = await loadQuote(quoteId);
+  const quote = await loadQuote(quoteId, kind, today);
   const { settings, company, marke } = await belegVersand(quote);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   const extra = await quoteAttachmentsForMail(quoteId, mail.attachmentIds);
   return send(actor, {
-    kind: "angebot",
+    kind,
     to: mail.to,
     ...blindCopy(mail, settings),
     ...(marke ? { absender: marke } : {}),
@@ -312,6 +318,7 @@ export async function mailsForQuote(quoteId: string) {
   return db
     .select({
       id: schema.mailLog.id,
+      kind: schema.mailLog.kind,
       recipient: schema.mailLog.recipient,
       subject: schema.mailLog.subject,
       ok: schema.mailLog.ok,
@@ -324,11 +331,11 @@ export async function mailsForQuote(quoteId: string) {
     .orderBy(desc(schema.mailLog.createdAt));
 }
 
-/** Erfolgreich per E-Mail versandte Angebote, für die Liste */
+/** Erfolgreich per E-Mail versandte Angebote, für die Liste; auch beim Nachfassen geht das PDF mit */
 export async function quotesSentByMail(): Promise<Set<string>> {
   const rows = await db
     .selectDistinct({ quoteId: schema.mailLog.quoteId })
     .from(schema.mailLog)
-    .where(and(eq(schema.mailLog.kind, "angebot"), eq(schema.mailLog.ok, true)));
+    .where(and(inArray(schema.mailLog.kind, ["angebot", "nachfassen"]), eq(schema.mailLog.ok, true)));
   return new Set(rows.flatMap((r) => (r.quoteId ? [r.quoteId] : [])));
 }

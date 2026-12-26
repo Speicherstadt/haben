@@ -4387,15 +4387,43 @@
     {
       "idx": 626,
       "version": "7",
-      "when": 1798242543007,
-      "tag": "0626_ratenzahlung",
+      "when": 1798240914508,
+      "tag": "0626_planposten",
       "breakpoints": true
     },
     {
       "idx": 627,
       "version": "7",
-      "when": 1798242549658,
-      "tag": "0627_ratenzahlung_trigger",
+      "when": 1798240926228,
+      "tag": "0627_planposten_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 628,
+      "version": "7",
+      "when": 1798244193329,
+      "tag": "0628_guthaben_verrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 629,
+      "version": "7",
+      "when": 1798249515421,
+      "tag": "0629_angebot_nachfassen",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1798268313658,
+      "tag": "0630_ratenzahlung",
+      "breakpoints": true
+    },
+    {
+      "idx": 631,
+      "version": "7",
+      "when": 1798268333226,
+      "tag": "0631_ratenzahlung_trigger",
       "breakpoints": true
     }
   ]

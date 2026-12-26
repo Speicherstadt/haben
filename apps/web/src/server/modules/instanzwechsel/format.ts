@@ -92,6 +92,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (articleInputSchema in stammdaten/articles.ts).
 // 50: Vermerk zur E-Rechnung am Lieferanten (eInvoiceExemption, #4058). Eine ältere Datei hat keinen; ihre Kontakte kommen ohne
 // an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
-// 51: E-Mail-Vorlage „Ratenzahlung“ (#4065). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz kennt die
+// 51: Tage vor dem Ablauf eines Angebots in den Firmendaten (quoteReminderDays, #4052). Eine ältere Datei hat keine; die Firma
+// bekommt sieben (firmaErgaenzen in stammdaten/uebernahme.ts). Dazu Mailvorlagen der Art „nachfassen“.
+// 52: E-Mail-Vorlage „Ratenzahlung“ (#4065). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz kennt die
 // Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
-export const SETTINGS_EXPORT_VERSION = 51;
+export const SETTINGS_EXPORT_VERSION = 52;

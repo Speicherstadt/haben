@@ -1,6 +1,6 @@
 {
-  "id": "478fffd3-940e-47ff-884d-536075444446",
-  "prevId": "69e18b34-4322-4067-bce9-100bd81a0b6a",
+  "id": "6a345333-59ee-4e46-9ddf-31fdd65266f0",
+  "prevId": "8a7f1865-55c2-4be3-ab9b-64b4cdc588cd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14804,120 +14804,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.installment_plans": {
-      "name": "installment_plans",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agreed_on": {
-          "name": "agreed_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "installments": {
-          "name": "installments",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "called_on": {
-          "name": "called_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lifted_on": {
-          "name": "lifted_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "installment_plans_invoice": {
-          "name": "installment_plans_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "installment_plans_geltend": {
-          "name": "installment_plans_geltend",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"installment_plans\".\"lifted_on\" is null",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "installment_plans_invoice_id_invoices_id_fk": {
-          "name": "installment_plans_invoice_id_invoices_id_fk",
-          "tableFrom": "installment_plans",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "tableTo": "invoices",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "installment_plans_installments": {
-          "name": "installment_plans_installments",
-          "value": "jsonb_array_length(\"installment_plans\".\"installments\") >= 2"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.invitations": {
       "name": "invitations",
       "schema": "",
@@ -20236,6 +20122,107 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.liquidity_plan_items": {
+      "name": "liquidity_plan_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_date": {
+          "name": "first_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recurrence": {
+          "name": "recurrence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certainty": {
+          "name": "certainty",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "liquidity_plan_items_text": {
+          "name": "liquidity_plan_items_text",
+          "value": "length(btrim(\"liquidity_plan_items\".\"text\")) > 0"
+        },
+        "liquidity_plan_items_direction": {
+          "name": "liquidity_plan_items_direction",
+          "value": "\"liquidity_plan_items\".\"direction\" in ('ein', 'aus')"
+        },
+        "liquidity_plan_items_amount": {
+          "name": "liquidity_plan_items_amount",
+          "value": "\"liquidity_plan_items\".\"amount\" > 0"
+        },
+        "liquidity_plan_items_recurrence": {
+          "name": "liquidity_plan_items_recurrence",
+          "value": "\"liquidity_plan_items\".\"recurrence\" in ('P1M', 'P3M', 'P1Y')"
+        },
+        "liquidity_plan_items_end": {
+          "name": "liquidity_plan_items_end",
+          "value": "\"liquidity_plan_items\".\"end_date\" is null or (\"liquidity_plan_items\".\"recurrence\" is not null and \"liquidity_plan_items\".\"end_date\" >= \"liquidity_plan_items\".\"first_date\")"
+        },
+        "liquidity_plan_items_certainty": {
+          "name": "liquidity_plan_items_certainty",
+          "value": "\"liquidity_plan_items\".\"certainty\" in ('fest', 'erwartet', 'geschaetzt')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.liquidity_snapshots": {
