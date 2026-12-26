@@ -1,5 +1,5 @@
-import { type Abbuchungsreihe, type Cents, kategorienMit } from "@haben/core";
-import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { type Abbuchungsreihe, bekannteIbans, type Cents, kategorienMit } from "@haben/core";
+import { and, asc, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { type DauerbelegValues, ohneFremdeKonten } from "../../../lib/dauerbeleg-werte.ts";
 import { db, schema } from "../../db/index.ts";
 import { dauerbelegReiheZu } from "../bank/index.ts";
@@ -95,17 +95,17 @@ async function belegMitPositionen(id: string) {
   return { ...beleg, zeilen };
 }
 
-/** Der Lieferant unter den Kontakten: der des letzten Belegs, sonst der einzige mit der IBAN der Abbuchung */
+/** Der Lieferant unter den Kontakten: der des letzten Belegs, sonst der einzige, bei dem die IBAN der Abbuchung bekannt ist */
 async function lieferantenKontakt(contactId: string | null, iban: string | null) {
   const c = schema.contacts;
   const lieferanten = (bedingung: SQL) =>
     db
-      .select({ id: c.id, name: c.name, ustId: c.ustId })
+      .select({ id: c.id, name: c.name, ustId: c.ustId, iban: c.iban, bankverbindungen: c.bankverbindungen })
       .from(c)
       .where(and(eq(c.isSupplier, true), isNull(c.archivedAt), bedingung));
   const [ausBeleg] = contactId ? await lieferanten(eq(c.id, contactId)) : [];
   if (ausBeleg) return ausBeleg;
-  const mitIban = iban ? await lieferanten(sql`upper(replace(${c.iban}, ' ', '')) = ${iban}`) : [];
+  const mitIban = iban ? (await lieferanten(ne(c.iban, ""))).filter((k) => bekannteIbans(k).includes(iban)) : [];
   return mitIban.length === 1 ? mitIban[0]! : null;
 }
 
