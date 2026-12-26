@@ -110,13 +110,13 @@ const FIXED_ASSETS =
   /anlagevermögen|anlagevermoegen|anlagegut|anlagegüter|sachanlage|(?<!\p{L})(grundstücke?|grund und boden|\p{L}*gebäude|immobilien?|beteiligung(en)?|finanzanlagen?|wertpapiere?|(firmen|geschäfts|praxis)wert|immaterielle\p{L}*)(?!\p{L})/iu;
 /** Namen wie die DATEV-Anlagekonten (ASSET_ACCOUNT_NAMES), dazu „Anschaffungen“ aus Lexware Office (Hilfe-Artikel 548146) */
 const ASSET_NAMES =
-  /(?<!\p{L})((?!suchmaschine)\p{L}*maschinen?|technische anlagen|pkw|lkw|\p{L}*fahrzeuge?|(kraft|personenkraft|lastkraft|firmen|dienst|geschäfts)?wagen|fahrzeugkauf|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en|skosten)?)(?!\p{L})/iu;
+  /(?<!\p{L})((?!suchmaschine)\p{L}*maschinen?|technische anlagen|pkw|lkw|\p{L}*fahrzeuge?|(kraft|personenkraft|lastkraft|firmen|dienst|geschäfts)?wagen|fahrzeugkauf|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en|s(neben)?kosten)?)(?!\p{L})/iu;
 const RUNNING_COSTS =
   /kosten|aufwand|aufwend|reparatur|wartung|instandhaltung|(?<!ver)miet|vermietung|(?<!an)leih|leasing|versicherung|steuer|zins|gebühr|abschreibung|nutzung|reinigung|treibstoff|kraftstoff|benzin|diesel|tanken|maut|tüv|ersatzteil|betriebsstoff|hilfsstoff|pacht|hausmeister|heizung|müll|abgabe|renovierung/i;
 
 /** `credit`: Gutschrift. Die GWG-Grenze gilt für die Anschaffung, deren Betrag eine Gutschrift nicht nennt */
 function isNamedAsset(name: string, net: number, credit: boolean): boolean {
-  if (RUNNING_COSTS.test(name.replace(/anschaffungskosten/gi, "Anschaffung"))) return false;
+  if (RUNNING_COSTS.test(name.replace(/anschaffungs(neben)?kosten/gi, "Anschaffung"))) return false;
   // Über fünf Jahre verteilt, schon ab 250,01 € (§ 6 Abs. 2a EStG)
   if (/sammelposten/i.test(name)) return true;
   if (/gwg|geringwertig/i.test(name)) return false;
