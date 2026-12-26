@@ -249,7 +249,7 @@ const nextVersion = (id: string) => sql<number>`(select coalesce(max(v.version),
 const personenkontoError = (message: string, rolle: PersonenkontoRolle) => new ContactError(message, { felder: [`${rolle}Nr`] });
 
 /**
- * Debitor und Kreditor sind eindeutig (Unique-Constraints in contacts). Statt des Fehlers der Datenbank nennt die Meldung
+ * Debitor und Kreditor sind eindeutig (Teilindizes in contacts). Statt des Fehlers der Datenbank nennt die Meldung
  * den Kontakt, der die Nummer schon hat. Ein Savepoint hält die Transaktion des Aufrufers für die Abfrage benutzbar.
  */
 async function samePersonenkonto<T>(tx: Tx, write: () => Promise<T>): Promise<T> {

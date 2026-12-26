@@ -1577,8 +1577,8 @@ export const contacts = pgTable(
      * DATEV-Personenkonten für den Buchungsstapel (#327), getrennt von Kunden- und Lieferantennummer; beide an einem
      * Kontakt möglich. Bereiche bei vierstelligen Sachkonten nach DATEV-Kontenrahmen SKR 03/04 2026, S. 36.
      */
-    debitorNr: integer("debitor_nr").unique(),
-    kreditorNr: integer("kreditor_nr").unique(),
+    debitorNr: integer("debitor_nr"),
+    kreditorNr: integer("kreditor_nr"),
     /** Bevorzugtes Zahlungskonto für Rechnungen und Angebote an diesen Kunden (#1887); null = Standard aus den Firmendaten */
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),
     /** Markenprofil für Rechnungen und Angebote an diesen Kunden (#245); null = Standardprofil */
@@ -1613,6 +1613,10 @@ export const contacts = pgTable(
     index("contacts_email_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.email)} gin_trgm_ops`),
     index("contacts_ort_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ort)} gin_trgm_ops`),
     index("contacts_ust_id_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ustId)} gin_trgm_ops`),
+    // Nur über vergebene Nummern: Ein Index über alle Zeilen machte die Nummer für Postgres zum Schlüssel des Kontakts, und wer
+    // sie schreibt, wartete auf jeden Vorgang, der gerade neu auf den Kontakt verweist (#4049)
+    uniqueIndex("contacts_debitor_nr_unique").on(t.debitorNr).where(sql`${t.debitorNr} is not null`),
+    uniqueIndex("contacts_kreditor_nr_unique").on(t.kreditorNr).where(sql`${t.kreditorNr} is not null`),
     check("contacts_debitor_nr_bereich", sql`${t.debitorNr} between 10000 and 69999`),
     check("contacts_kreditor_nr_bereich", sql`${t.kreditorNr} between 70000 and 99999`),
     check("contacts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
