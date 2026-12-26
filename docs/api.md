@@ -877,7 +877,7 @@ Die Antwort (`201`):
 | 201 | Angenommen, Umsätze angelegt |
 | 200 | Dieselbe Lieferung kam schon; nichts neu angelegt |
 | 404 | Quelle nicht freigegeben |
-| 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
+| 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie mit den gelieferten Werten, die bisherigen stehen in Haben), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
 | 413 | Mehr als 1.000 Bewegungen |
 | 422 | Verstoß gegen den Vertrag, etwa andere Version, ungültiges Feld oder ein Fenster, das nach dem Abruf endet; `issues` nennt den Grund |
 

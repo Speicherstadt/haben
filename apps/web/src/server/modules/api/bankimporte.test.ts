@@ -125,7 +125,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/bankimporte und /bankquellen
     const t = await token(["bank:importieren"]);
     const konflikt = await call(t, "POST", "/bankimporte", lieferung("l-2", 5099));
     expect(konflikt.status).toBe(409);
-    expect(konflikt.json!.error).toMatchObject({ code: "conflict", issues: [{ path: "SALE-0001/main" }] });
+    expect(konflikt.json!.error).toMatchObject({ code: "conflict", issues: [{ path: "SALE-0001/main", message: expect.stringContaining("5099 Cent") }] });
+    // Das Token darf Umsätze nur liefern, nicht lesen: Der gespeicherte Betrag steht nur in Haben
+    expect(konflikt.json!.error!.message).toContain("SALE-0001/main");
+    expect(JSON.stringify(konflikt.json)).not.toMatch(/49,99|4999/);
+    const [protokoll] = await sql`select warnings from bank_imports where bank_account_id = ${konto} order by created_at desc limit 1`;
+    expect(JSON.stringify(protokoll!.warnings)).toContain("49,99");
     expect((await call(t, "GET", "/bankquellen")).json).toMatchObject({ data: [{ openConflicts: 1 }] });
 
     const kaputt = await call(t, "POST", "/bankimporte", { ...lieferung("l-3"), contractVersion: 2 });

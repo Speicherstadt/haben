@@ -205,9 +205,11 @@ export async function importExternalBatch(actor: string, body: unknown): Promise
     // Abgelehnt: gespeichert ist nichts; der Grund steht wie bei Enable Banking und Etsy im Importprotokoll
     await withActor(actor, (tx) => recordRefusedBatch(tx, source.bankAccountId, input, error));
     if (error instanceof MovementConflictError) {
+      const bewegungen = error.conflicts.map(({ movement: m }) => `${m.sourceEventId}/${m.component}`).join(", ");
       return {
         status: "conflict",
-        message: error.message,
+        // Ohne die Werte in Haben: Das Token darf liefern, nicht lesen. Alt und neu stehen im Importprotokoll und beim Klären
+        message: `Konflikt mit schon übernommenen Umsätzen: ${bewegungen}. Haben hat nichts überschrieben; die bisherigen Werte stehen dort unter Bank bei „Klären“.`,
         conflicts: error.conflicts.map(({ movement: m }) => ({
           sourceEventId: m.sourceEventId,
           component: m.component,
