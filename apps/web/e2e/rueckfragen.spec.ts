@@ -17,7 +17,7 @@ import {
   umzugSchritt,
 } from "./einrichtung.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
-import { abgearbeitet, gehe, mitServerAufrufen, serverAufrufe, warteAufSeite } from "./warten.ts";
+import { abgearbeitet, fokusAuf, gehe, mitServerAufrufen, serverAufrufe, warteAufSeite } from "./warten.ts";
 
 /**
  * Rückfragen vor Aktionen, die früher mit einem Klick auslösten (#404), in eigener, leerer Datenbank (Projekt
@@ -575,10 +575,13 @@ test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufne
   await stilllegen("Zweitkonto alt");
   await expect(dialog).toContainText("Gelöscht wird nichts");
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await fokusAuf(page, konten.filter({ hasText: "Zweitkonto alt" }).getByRole("button", { name: /^Weitere Aktionen für / }));
   await expect(konten).toHaveCount(3);
   await stilllegen("Zweitkonto alt");
   await dialog.getByRole("button", { name: "Konto stilllegen", exact: true }).click();
   await expect(konten).toHaveCount(2);
+  // Mit der Zeile verschwindet ⋯, der Fokus geht auf die Meldung
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "„Zweitkonto alt“ ist stillgelegt und steht jetzt unter „Stillgelegte Konten“." }));
   const liste = page.getByRole("region", { name: "Stillgelegte Konten" });
   await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
   await expect(liste).toContainText("Zweitkonto alt");

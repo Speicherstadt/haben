@@ -163,6 +163,7 @@ export function VerbindungenBereich({ data, search }: { data: VerbindungenDaten;
           account={konto}
           letzterUmsatz={data.closeStates[konto.id]?.lastBookingDate ?? null}
           heute={data.heute}
+          melden={setHinweis}
           onClose={() => setDialog(null)}
         />
       )}

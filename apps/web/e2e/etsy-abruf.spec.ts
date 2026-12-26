@@ -5,7 +5,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
 import { databaseUrlFuer, ETSY_PORT } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
-import { aufgeklappt, gehe } from "./warten.ts";
+import { aufgeklappt, fokusAuf, gehe } from "./warten.ts";
 
 /**
  * Etsy Payments (#1133) in eigener, leerer Datenbank (Projekt „etsy-abruf“, e2e/durchlaeufe.ts): Zugang speichern,
@@ -257,7 +257,7 @@ test("Konflikt klären an der Karte: Etsy liefert den Verkauf anders, nach „Bi
   expect(await axeVerstoesse(page), "Dialog „Konflikt klären“ an der Etsy-Karte").toEqual([]);
   await dialog.getByRole("button", { name: "Klären" }).click();
   await expect(dialog).toBeHidden();
-  await expect(karte().getByRole("status").filter({ hasText: "Geklärt; der nächste Abruf übernimmt das Konto wieder." })).toBeVisible();
+  await fokusAuf(page, karte().getByRole("status").filter({ hasText: "Geklärt; der nächste Abruf übernimmt das Konto wieder." }));
 
   await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
   await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();

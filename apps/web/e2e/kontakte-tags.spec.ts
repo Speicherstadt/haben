@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { einrichten } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
-import { gehe, warteAufSeite } from "./warten.ts";
+import { fokusAuf, gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Tags an Kontakten (#2377): im Formular per Tastatur und Maus vergeben, in der Liste mit ODER filtern und unter
@@ -240,6 +240,8 @@ test("Einstellungen › Stammdaten: umbenennen, zusammenführen und löschen mit
   await page.getByRole("option", { name: /^Stammkunde/ }).click();
   await dialog.getByRole("button", { name: "Zusammenführen" }).click();
   await expect(zeile("Messe Hamburg")).toHaveCount(0);
+  // Mit der Zeile verschwindet ⋯, der Fokus geht auf die Meldung
+  await fokusAuf(page, karte.getByRole("status").filter({ hasText: "„Messe Hamburg“ ist jetzt „Stammkunde“." }));
   await expect(zeile("Stammkunde")).toContainText("1 Kontakt");
 
   await menue("Agentur").click();

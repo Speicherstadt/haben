@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { formatDate } from "../lib/format.ts";
-import { useAction } from "../lib/use-action.ts";
+import { type Notice, useAction } from "../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { closeBankAccount, reopenBankAccount } from "../server/functions/bank-verbindungen.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -24,12 +24,15 @@ export function KontoStilllegenDialog({
   account,
   letzterUmsatz,
   heute,
+  melden,
   onClose,
 }: {
   account: { id: string; name: string; iban: string | null };
   /** Frühester Tag: der letzte Umsatz des Kontos; null ohne Umsätze */
   letzterUmsatz: string | null;
   heute: string;
+  /** Die Zeile mit dem Auslöser verschwindet, die Meldung zeigt die Seite */
+  melden: (meldung: Notice) => void;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -43,13 +46,14 @@ export function KontoStilllegenDialog({
     if (!check()) return;
     void run(async () => {
       await closeFn({ data: { id: account.id, closedOn } });
-      await router.invalidate();
+      await router.invalidate({ sync: true });
       onClose();
+      melden({ tone: "ok", text: `„${account.name}“ ist stillgelegt und steht jetzt unter „Stillgelegte Konten“.`, fokus: true });
     });
   }
 
   return (
-    <FormDialog open title="Konto stilllegen" onClose={onClose}>
+    <FormDialog open title="Konto stilllegen" onClose={onClose} gesperrt={busy}>
       <form ref={form} onSubmit={onSubmit} aria-label={`${account.name} stilllegen`} noValidate>
         <p style={{ margin: 0 }}>
           {account.name}

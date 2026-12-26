@@ -5,7 +5,7 @@ import { alleFristenZeigen, bestaetigen, faktenZeigen, ueberSchnellsuche } from 
 import { currentDay } from "./daten.ts";
 import { anzahlungsbilanzPruefen } from "./anzahlung-bilanz.ts";
 import { ericSenden } from "./elster-senden.ts";
-import { gehe, warteAufSeite } from "./warten.ts";
+import { fokusAuf, gehe, warteAufSeite } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { wegWaehlen } from "./bank-panel.ts";
@@ -487,6 +487,16 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
   await expect(ruecknahme.getByLabel("Grund")).toBeFocused();
   await ruecknahme.getByRole("button", { name: "Abbrechen" }).click();
   await expect(ruecknahme).toBeHidden();
+  await fokusAuf(page, nachweis.getByRole("button", { name: "Vermerk zurücknehmen" }));
+  await expect(nachweis.getByText("Abgegeben", { exact: true })).toBeVisible();
+  // Mit Grund zurückgenommen: Die Zeile mit dem Knopf verschwindet, der Fokus geht auf die Meldung. Danach neu vermerkt
+  await nachweis.getByRole("button", { name: "Vermerk zurücknehmen" }).click();
+  await ruecknahme.getByLabel("Grund").fill("Falscher Monat");
+  await ruecknahme.getByRole("button", { name: "Vermerk zurücknehmen" }).click();
+  await expect(nachweis.getByText("Offen", { exact: true })).toBeVisible();
+  await expect(nachweis.getByText(/zurückgenommen: Falscher Monat$/)).toBeVisible();
+  await fokusAuf(page, nachweis.getByRole("status").filter({ hasText: "Vermerk zurückgenommen." }));
+  await vermerk.getByRole("button", { name: "Im Portal abgegeben" }).click();
   await expect(nachweis.getByText("Abgegeben", { exact: true })).toBeVisible();
 
   // Fristen: die Anmeldung ist offen, der Beitragsnachweis erledigt

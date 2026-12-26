@@ -6,7 +6,7 @@ import { currentDay, day } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { nettoEintragen } from "./beleg-positionen.ts";
-import { gehe, warteAufSeite } from "./warten.ts";
+import { fokusAuf, gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Verrechnung zweier Eingangsbelege ohne Zahlung (#274), eigener Durchlauf mit leerer Datenbank (e2e/durchlaeufe.ts,
@@ -291,6 +291,7 @@ test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an
   await dialog.getByRole("button", { name: "Klären" }).click();
   await expect(dialog).toBeHidden();
   await expect(abruf).toHaveCount(0);
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "Geschäftskonto: Geklärt; der nächste Abruf übernimmt das Konto wieder." }));
 
   // Am bisherigen Umsatz der Verweis auf den neuen, dort zurück auf den bisherigen
   await gehe(page, `/bank?umsatz=${bisher!}`);

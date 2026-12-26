@@ -1,10 +1,13 @@
 import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useFintsAbruf, type FintsZustand } from "../../components/FintsAbruf.tsx";
 import { KonfliktKlaeren } from "../../components/ImportKonflikt.tsx";
+import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { usePspAbruf } from "../../components/ZahlungsdienstleisterAbruf.tsx";
 import { quelleZuAnbieter } from "../../lib/import-quelle.ts";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { hinweisText, type Loesung, loesungFuer, sammelHinweis, verbindungsAnker } from "../../lib/verbindungen.ts";
+import type { Notice } from "../../lib/use-action.ts";
 import type { Data } from "./-bank-daten.ts";
 import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
 import { useEnableBankingAbruf } from "./-bank-verbindung.tsx";
@@ -46,6 +49,8 @@ export function useKontoAbruf(
   const eb = useEnableBankingAbruf({ sync: data.sync, connecting, setConnecting, result, wahl, von });
   const fints = useFintsAbruf(data.fints, fintsZustand);
   const psp = usePspAbruf(data.zahlungsdienstleister);
+  /** Ein Konflikt ist geklärt, bis zum nächsten Abruf */
+  const [geklaert, setGeklaert] = useState<Notice>(null);
 
   const finde = (z: Zugang) => ({
     eb: z.art === "enablebanking" ? data.sync.connections.find((c) => c.id === z.verbindungId) : undefined,
@@ -63,6 +68,7 @@ export function useKontoAbruf(
   }
 
   async function abrufen(z: Zugang) {
+    setGeklaert(null);
     const v = finde(z);
     if (v.eb) await eb.abrufen(v.eb);
     else if (v.fints) await fints.abrufen(v.fints);
@@ -105,6 +111,7 @@ export function useKontoAbruf(
    * FinTS, sonst ersetzte der Schritt ihren (#3863)
    */
   async function alleAbrufen() {
+    setGeklaert(null);
     fintsZustand.setAlleLaeuft(true);
     try {
       await eb.alleAbrufen();
@@ -130,6 +137,7 @@ export function useKontoAbruf(
     kontenWaehlen,
     trennen,
     alleAbrufen,
+    setGeklaert,
     beschaeftigt,
     /** „Alle abrufen“ wartet auch auf das offene Formular „Über FinTS verbinden“ (#3863) */
     alleGesperrt: beschaeftigt || fints.verbinden,
@@ -146,6 +154,7 @@ export function useKontoAbruf(
         {eb.bereich}
         {fints.bereich}
         {psp.bereich}
+        <NoticeBanner notice={geklaert} />
       </>
     ),
   };
@@ -189,7 +198,16 @@ export function LoesungKnopf({
   const klasse = `btn${klein ? " btn-sm" : ""}`;
   if (loesung.art === "klaeren") {
     const { konflikte, quelle } = konflikteVon(data, karte.id);
-    return <KonfliktKlaeren konflikte={konflikte} disabled={abruf.beschaeftigt} quelle={quelle} label={loesung.label} className={klasse} />;
+    return (
+      <KonfliktKlaeren
+        konflikte={konflikte}
+        disabled={abruf.beschaeftigt}
+        quelle={quelle}
+        onGeklaert={(meldung) => abruf.setGeklaert({ ...meldung, text: `${karte.name}: ${meldung.text}` })}
+        label={loesung.label}
+        className={klasse}
+      />
+    );
   }
   const z = karte.zugang;
   const onClick = () => {

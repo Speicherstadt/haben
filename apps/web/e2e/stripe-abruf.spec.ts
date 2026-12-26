@@ -5,7 +5,7 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, STRIPE_PORT } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
-import { gehe } from "./warten.ts";
+import { fokusAuf, gehe } from "./warten.ts";
 
 /**
  * Stripe (#1280, #1729) in eigener, leerer Datenbank (Projekt „stripe-abruf“, e2e/durchlaeufe.ts), verbunden über die
@@ -25,6 +25,8 @@ let pageErrors: string[] = [];
 let stripe: Server;
 /** Was Haben an die nachgebaute API geschickt hat: Methode, Pfad mit Abfrage und der Schlüssel aus dem Kopf */
 const anfragen: { pfad: string; schluessel: string }[] = [];
+/** Betrag der Auszahlung in Cent; ein anderer als beim ersten Abruf ist ein Konflikt (#306) */
+let auszahlung = -5000;
 
 function bewegungen() {
   const jetzt = Math.floor(Date.now() / 1000) - 60;
@@ -52,12 +54,12 @@ function bewegungen() {
     {
       id: "txn_e2eAuszahlung",
       object: "balance_transaction",
-      amount: -5000,
+      amount: auszahlung,
       created: jetzt,
       currency: "eur",
       description: "STRIPE PAYOUT",
       fee: 0,
-      net: -5000,
+      net: auszahlung,
       reporting_category: "payout",
       source: { id: "po_e2eAuszahlung", object: "payout" },
       status: "pending",
@@ -377,12 +379,17 @@ test("Abrufprotokoll: jeder Lauf steht aufklappbar unter der Tabelle (#2874)", a
   expect(await axeVerstoesse(page), "Abrufprotokoll geöffnet").toEqual([]);
 });
 
-test("Verbindung entfernen löscht den Schlüssel, die Umsätze bleiben", async () => {
+/** Auf Einstellungen › Bank: die Verbindung von Shop DE über `⋯` entfernen */
+async function verbindungEntfernen() {
   await zeile().getByRole("button", { name: "Weitere Aktionen für Shop DE" }).click();
   await page.getByRole("menuitem", { name: "Verbindung entfernen" }).click();
   const dialog = page.getByRole("dialog", { name: "Verbindung Shop DE entfernen?" });
   await dialog.getByRole("button", { name: "Entfernen" }).click();
   await expect(abrufBereich().getByText("Verbindung entfernt. Übernommene Umsätze bleiben im Konto stehen.")).toBeVisible();
+}
+
+test("Verbindung entfernen löscht den Schlüssel, die Umsätze bleiben", async () => {
+  await verbindungEntfernen();
   // Das Konto bleibt, ohne Verbindung und ohne Abruf
   await expect(zeile().getByRole("button", { name: "Shop DE jetzt abrufen" })).toHaveCount(0);
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from psp_connections`)).toEqual([{ n: 0 }]);
@@ -392,6 +399,32 @@ test("Verbindung entfernen löscht den Schlüssel, die Umsätze bleiben", async 
   await expect(page.getByRole("heading", { name: "Verbindungen", exact: true })).toBeVisible();
   await expect(zeile().getByRole("button", { name: "Shop DE", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Zahlungsdienstleister und Stores", exact: true })).toHaveCount(0);
+});
+
+test("Konflikt beim ersten Abruf in der Einrichtung klären: Der Fokus geht auf die Meldung", async () => {
+  auszahlung = -5100;
+  await gehe(page, "/bank/verbinden/stripe");
+  await page.getByRole("form", { name: "Weg" }).getByRole("button", { name: "Weiter" }).click();
+  await zugang().getByLabel("API-Schlüssel").fill(SCHLUESSEL);
+  await zugang().getByRole("button", { name: "Zugang prüfen" }).click();
+  await expect(geprueft()).toContainText("OK");
+  await zugang().getByRole("button", { name: "Weiter" }).click();
+  const einstellungen = page.getByRole("form", { name: "Name und Zeitraum" });
+  await einstellungen.getByLabel("Name").fill("Shop DE");
+  await einstellungen.getByRole("button", { name: "Speichern und abrufen" }).click();
+
+  const ergebnis = page.getByRole("region", { name: "Erster Abruf" });
+  await ergebnis.getByRole("button", { name: "Konflikt klären" }).click();
+  const dialog = page.getByRole("dialog", { name: "Konflikt klären" });
+  await dialog.getByRole("button", { name: "Klären", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(ergebnis.getByRole("button", { name: "Konflikt klären" })).toHaveCount(0);
+  await fokusAuf(page, ergebnis.getByRole("status").filter({ hasText: "Geklärt; der nächste Abruf übernimmt das Konto wieder." }));
+
+  // Die Tests danach erwarten Shop DE ohne Verbindung
+  auszahlung = -5000;
+  await gehe(page, "/einstellungen?bereich=bank");
+  await verbindungEntfernen();
 });
 
 // Zahlungsdienstleister mit Exportdatei oder nur als Konto, über dieselbe Einrichtung (#2008)
