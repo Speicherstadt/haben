@@ -77,9 +77,9 @@ function Kettenbefunde({ report, busy, onExplain }: { report: IntegrityReport; b
           <h3 id="explained-findings-heading">Erklärte Befunde</h3>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {report.erklaert.map((p, i) => (
-              <li key={i} style={{ overflowWrap: "anywhere" }}>
+              <li key={i} style={{ overflowWrap: "anywhere", marginTop: i > 0 ? 8 : 0 }}>
                 <Kettenbefund problem={p} />
-                <div style={{ whiteSpace: "pre-line" }}>{p.erklaerung.begruendung}</div>
+                <div style={{ whiteSpace: "pre-line" }}>Begründung: {p.erklaerung.begruendung}</div>
                 <div className="muted">
                   Erklärt am {formatDateTime(p.erklaerung.am)} von {p.erklaerung.von}
                 </div>

@@ -40,6 +40,9 @@ export function BefundErklaerenDialog({
     <FormDialog open title="Befund erklären" onClose={onClose} gesperrt={busy}>
       <form ref={form} onSubmit={onSubmit} aria-label="Befund erklären" noValidate>
         <p style={{ marginBottom: 0, overflowWrap: "anywhere" }}>{kettenbefundText(problem)}</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Der Befund bleibt sichtbar, zählt aber nicht mehr als neu. Ändert jemand den Datensatz noch einmal, meldet Haben ihn wieder.
+        </p>
         <Field
           label="Begründung"
           hint="Was ist passiert, und wer hat es geklärt? Der Vermerk steht dauerhaft im Änderungsprotokoll und lässt sich nicht ändern."
@@ -56,9 +59,6 @@ export function BefundErklaerenDialog({
             />
           )}
         </Field>
-        <p className="small muted" style={{ marginBottom: 0 }}>
-          Der Befund bleibt sichtbar, zählt aber nicht mehr als neu. Ändert jemand den Datensatz noch einmal, meldet Haben ihn wieder.
-        </p>
         <NoticeBanner notice={notice} />
         <div className="actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
