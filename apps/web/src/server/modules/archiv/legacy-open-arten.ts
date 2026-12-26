@@ -65,9 +65,9 @@ function corporateKinds(name: string, rechtsform: Rechtsform): (LegacyAccountKin
 }
 
 /** Positionen mit Betrag; nennt die Quelle zu keiner einen, alle */
-function countedPositions(voucher: KindVoucher): readonly LegacyCategoryRow[] {
-  const withAmount = voucher.positions.filter((p) => p.net !== 0 || p.tax !== 0);
-  return withAmount.length > 0 ? withAmount : voucher.positions;
+export function countedPositions(positions: readonly LegacyCategoryRow[]): readonly LegacyCategoryRow[] {
+  const withAmount = positions.filter((p) => p.net !== 0 || p.tax !== 0);
+  return withAmount.length > 0 ? withAmount : positions;
 }
 
 /** Der Schlüssel nennt eine Ausgabenkategorie von Haben und geht dem Namen vor (categoryFor); „Sonstiges“ sagt nichts */
@@ -82,7 +82,7 @@ function hasExpenseKey(position: LegacyCategoryRow, source: LegacySource): boole
  */
 export function namedAccountKinds(voucher: KindVoucher, rechtsform: Rechtsform): (LegacyAccountKind | null)[] | null {
   if (voucher.source === "sevdesk") return null;
-  return countedPositions(voucher).flatMap((position) => {
+  return countedPositions(voucher.positions).flatMap((position) => {
     if (position.tax !== 0) return [null];
     if (ownKeyOf(position.categoryId, voucher.source) === PRIVATENTNAHME) return ["privat" as const];
     return categoryTexts(voucher, position).flatMap((name) => {
@@ -132,7 +132,7 @@ export function hasAsset(voucher: KindVoucher, known: SevdeskAccountCategories):
     return categories.some((category, i) => category?.art === "anlage" && (voucher.positions[i]!.net !== 0 || voucher.positions[i]!.tax !== 0));
   }
   const credit = voucher.positions.reduce((sum, p) => sum + p.net, 0) < 0;
-  return countedPositions(voucher).some(
+  return countedPositions(voucher.positions).some(
     (position) =>
       ownKeyOf(position.categoryId, voucher.source) === "anlage" ||
       (!hasExpenseKey(position, voucher.source) && categoryTexts(voucher, position).some((name) => isNamedAsset(name, position.net, credit))),
