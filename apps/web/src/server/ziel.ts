@@ -1,11 +1,12 @@
 import { lookup } from "node:dns/promises";
-import { inNetwork, parseIp, parseNetwork } from "@speicherstadt/auth-security/ip";
+import { parseIp, parseNetwork } from "@speicherstadt/auth-security/ip";
 import { UserError } from "./errors.ts";
+import { inGesperrtemNetz } from "./gesperrte-netze.ts";
 
 /*
  * Ziele, die in Haben eingetragen werden (Webhooks #3186, Archiv, eigene Seiten, Mailserver, FinTS): Link-Local, die
  * Metadaten der Cloud und unbestimmte Adressen (0.0.0.0 erreicht oft den eigenen Rechner) sind gesperrt, auch als
- * IPv4-mapped IPv6 und hinter einem Namen. Das eigene Netz und Loopback bleiben erlaubt: Paperless, n8n oder der Mailserver
+ * IPv4-Adresse in IPv6 und hinter einem Namen. Das eigene Netz und Loopback bleiben erlaubt: Paperless, n8n oder der Mailserver
  * laufen oft im selben Docker-Netz oder auf demselben Rechner.
  */
 
@@ -15,10 +16,7 @@ const GESPERRT = [
   ...["fd00:ec2::254/128", "fd20:ce::254/128", "100.100.100.200/32"],
 ].map(parseNetwork);
 
-const gesperrt = (adresse: string) => {
-  const ip = parseIp(adresse);
-  return ip !== null && GESPERRT.some((netz) => inNetwork(ip, netz));
-};
+const gesperrt = (adresse: string) => inGesperrtemNetz(adresse, GESPERRT);
 
 /** Hostname der URL ohne Klammern einer IPv6-Adresse */
 export const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");

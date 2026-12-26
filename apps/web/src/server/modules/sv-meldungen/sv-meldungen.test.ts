@@ -125,7 +125,7 @@ describe.skipIf(!testDatabaseUrl)("SV-Meldeportal (Postgres)", () => {
     await oktoberFestgeschrieben();
     const id = await sv.vermerken(actor, { gegenstand: nachweis, datum: "2026-10-24", notiz: "Ticket 123" }, heute, {
       bytes: PDF,
-      filename: "../protokoll.pdf",
+      filename: "../proto\u202ekoll.pdf",
     });
     const [v] = await sql`select titel, art, datum::text, protokoll_dateiname, protokoll_sha256, werte from sv_portal_filings where id = ${id}`;
     expect(v).toMatchObject({

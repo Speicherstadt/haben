@@ -1,12 +1,12 @@
-import type { InvoiceDocumentType } from "@haben/core";
+import { type InvoiceDocumentType, ohneSteuerzeichen } from "@haben/core";
 import { invoiceKindTitle, texts, type Language } from "./i18n.ts";
 import type { InvoiceFormat, InvoiceKind, InvoiceVariant, Seller } from "./types.ts";
 
 /**
  * Zeichen, die Windows, macOS oder Linux in Dateinamen nicht erlauben, und Leerraum werden zu einem „-“, etwa
- * „RE/2026/1“ zu „RE-2026-1“. Gilt für alle Dateinamen aus Nummern und Belegarten.
+ * „RE/2026/1“ zu „RE-2026-1“; Steuer- und Richtungszeichen fallen weg. Gilt für alle Dateinamen aus Nummern und Belegarten.
  */
-export const fileSafe = (value: string) => value.replace(/[\\/:*?"<>|\s]+/g, "-");
+export const fileSafe = (value: string) => ohneSteuerzeichen(value.replace(/[\\/:*?"<>|\s]+/g, "-"));
 
 /**
  * Längster Dateiname in Byte (UTF-8). Dateisysteme erlauben meist 255 Byte; der Abstand lässt Platz für Zusätze anderer

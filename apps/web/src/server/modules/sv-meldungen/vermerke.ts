@@ -9,7 +9,7 @@ import { UserError } from "../../errors.ts";
 import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
 import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { alleMeldungen, beitragsnachweiseImMonat, beitragsnachweisTitel, listenDaten, werteVon } from "./liste.ts";
-import { kalenderjahr } from "@haben/core";
+import { kalenderjahr, ohneSteuerzeichen } from "@haben/core";
 
 /*
  * Vermerk „im Portal abgegeben“: Der Nutzer hält fest, dass er einen Beitragsnachweis oder eine Meldung im
@@ -37,8 +37,7 @@ export interface Protokoll {
 
 /** Dateiname ohne Pfad und Steuerzeichen */
 function dateiname(raw: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen gehören nicht in einen Dateinamen
-  const name = (raw.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const name = ohneSteuerzeichen(raw.split(/[\\/]/).pop() ?? "").trim();
   return name.slice(0, 200) || "Protokoll";
 }
 

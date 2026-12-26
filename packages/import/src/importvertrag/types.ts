@@ -120,5 +120,41 @@ export const batchSchema = z.strictObject({
     .default([]),
 });
 
+const kennung = (feld: z.ZodString) => feld.max(500);
+const referenzen = movementSchema.shape.references.unwrap();
+const nichtUnterstuetzt = batchSchema.shape.unsupported.unwrap().element;
+
+/**
+ * Lieferung eines fremden Dienstes über die REST-API: derselbe Vertrag mit begrenzten Texten. Übernommene Umsätze sind
+ * unveränderlich, ein Text ohne Grenze bliebe also in jeder Liste. Die Grenzen liegen weit über dem, was Banken und
+ * Zahlungsdienstleister liefern (Verwendungszweck einer SEPA-Überweisung: 140 Zeichen).
+ */
+export const externalBatchSchema = batchSchema.extend({
+  provider: kennung(text),
+  externalAccountId: kennung(text),
+  idempotencyKey: kennung(text),
+  part: batchSchema.shape.part.extend({ fetchId: kennung(text) }),
+  movements: z.array(
+    movementSchema.extend({
+      sourceEventId: kennung(text),
+      sourceTimestamp: kennung(z.string()).optional(),
+      counterpartyName: z.string().max(500).optional(),
+      counterpartyIban: kennung(z.string()).optional(),
+      purpose: z.string().max(2000).default(""),
+      references: z
+        .strictObject({
+          providerReference: kennung(z.string()).optional(),
+          eventCode: kennung(z.string()).optional(),
+          endToEndId: kennung(z.string()).optional(),
+          relatedEventId: kennung(z.string()).optional(),
+          payoutId: kennung(z.string()).optional(),
+          orderId: kennung(z.string()).optional(),
+        } satisfies Record<keyof typeof referenzen.shape, z.ZodType>)
+        .default({}),
+    }),
+  ),
+  unsupported: z.array(nichtUnterstuetzt.extend({ sourceEventId: kennung(z.string()).optional(), reason: text.max(1000) })).default([]),
+});
+
 export type ImportBatch = z.infer<typeof batchSchema>;
 export type ImportMovement = ImportBatch["movements"][number];
