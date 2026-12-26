@@ -1,0 +1,111 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Unterlagen am Kontakt (#4066): PDF und Bilder mit Bezeichnung und Datum, umbenennbar und löschbar, jede Änderung im Audit-Log.
+ * Alle Daten sind erfunden.
+ */
+
+const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.7\n${text}\n%%EOF`);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+describe.skipIf(!testDatabaseUrl)("Unterlagen am Kontakt (Postgres, #4066)", () => {
+  let sql: postgres.Sql;
+  let files: typeof import("./contact-files.ts");
+  let storage: typeof import("../../storage.ts");
+  const lena = "nutzer-lena";
+  let nordwerk: string;
+  let rheinpixel: string;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    files = await import("./contact-files.ts");
+    storage = await import("../../storage.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate contact_files, contact_notes, contact_persons, contact_versions, contacts, "user", audit_log cascade`;
+    await sql`insert into "user" (id, name, email) values (${lena}, 'Lena Beispiel', 'lena@example.invalid')`;
+    const rows = await sql`insert into contacts (name) values ('Nordwerk Software GmbH'), ('Rheinpixel GmbH') returning id`;
+    [nordwerk, rheinpixel] = rows.map((row) => row.id as string) as [string, string];
+  });
+
+  const audit = async () =>
+    (
+      await sql`select action, actor, old_value ->> 'label' as alt, new_value ->> 'label' as neu from audit_log where table_name = 'contact_files' order by seq`
+    ).map((row) => ({ ...row }));
+  const add = (bytes: Uint8Array, over: Partial<{ label: string; date: string; filename: string }> = {}, contactId = nordwerk) =>
+    files.addContactFile(
+      lena,
+      contactId,
+      { label: over.label ?? "Wartungsvertrag", date: over.date ?? "2026-03-01" },
+      { bytes, filename: over.filename ?? "v.pdf" },
+    );
+
+  it("legt PDF und Bild ab, das mit dem neuesten Datum zuerst, und gibt die Datei unverändert zurück", async () => {
+    const vertrag = await add(pdf("vertrag"), { label: "  Wartungsvertrag 2026 ", filename: "C:\\Ablage\\vertrag.pdf" });
+    const foto = await add(PNG, { label: "Vollmacht", date: "2026-05-10", filename: "vollmacht.png" });
+    expect(await files.listContactFiles(nordwerk)).toMatchObject([
+      { id: foto, label: "Vollmacht", date: "2026-05-10", filename: "vollmacht.png", createdByName: "Lena Beispiel" },
+      { id: vertrag, label: "Wartungsvertrag 2026", date: "2026-03-01", filename: "vertrag.pdf", size: pdf("vertrag").byteLength },
+    ]);
+    expect(await files.listContactFiles(rheinpixel)).toEqual([]);
+    const geladen = await files.loadContactFile(foto);
+    expect(geladen).toMatchObject({ filename: "vollmacht.png", mimeType: "image/png" });
+    expect(new Uint8Array(geladen!.bytes)).toEqual(PNG);
+    expect(await files.loadContactFile(crypto.randomUUID())).toBeNull();
+  });
+
+  it("schreibt Hochladen, Umbenennen und Löschen ins Audit-Log; Unverändertes zählt nicht", async () => {
+    const id = await add(pdf("vertrag"));
+    await files.updateContactFile(lena, id, { label: "Rahmenvertrag", date: "2026-04-01" });
+    await files.updateContactFile(lena, id, { label: " Rahmenvertrag ", date: "2026-04-01" });
+    expect(await files.listContactFiles(nordwerk)).toMatchObject([{ label: "Rahmenvertrag", date: "2026-04-01" }]);
+    await files.deleteContactFile(lena, id);
+    expect(await files.listContactFiles(nordwerk)).toEqual([]);
+    expect(await audit()).toEqual([
+      { action: "INSERT", actor: lena, alt: null, neu: "Wartungsvertrag" },
+      { action: "UPDATE", actor: lena, alt: "Wartungsvertrag", neu: "Rahmenvertrag" },
+      { action: "DELETE", actor: lena, alt: "Rahmenvertrag", neu: null },
+    ]);
+    await expect(files.deleteContactFile(lena, id)).rejects.toThrow("Unterlage nicht gefunden.");
+    await expect(files.updateContactFile(lena, id, { label: "x", date: "2026-04-01" })).rejects.toThrow("Unterlage nicht gefunden.");
+  });
+
+  it("entfernt die Datei erst aus dem Speicher, wenn sie an keinem anderen Kontakt mehr liegt", async () => {
+    const bytes = pdf("rahmenvertrag für beide");
+    const sha256 = storage.sha256Of(bytes);
+    const hier = await add(bytes);
+    const dort = await add(bytes, {}, rheinpixel);
+    await files.deleteContactFile(lena, hier);
+    expect(new Uint8Array(await storage.loadFile(sha256))).toEqual(bytes);
+    await files.deleteContactFile(lena, dort);
+    await expect(storage.loadFile(sha256)).rejects.toThrow();
+  });
+
+  it("nimmt dieselbe Datei je Kontakt nur einmal, nichts Leeres, zu Großes oder Fremdes und keinen unbekannten Kontakt", async () => {
+    await add(pdf("vertrag"));
+    await expect(add(pdf("vertrag"), { label: "Noch einmal" })).rejects.toThrow("Diese Datei liegt schon am Kontakt, als „Wartungsvertrag“.");
+    await expect(add(new Uint8Array())).rejects.toThrow("v.pdf: Die Datei ist leer.");
+    await expect(add(new Uint8Array(20 * 1024 * 1024 + 1))).rejects.toThrow("v.pdf: größer als 20 MB.");
+    await expect(add(new TextEncoder().encode("<?xml version='1.0'?><a/>"), { filename: "a.xml" })).rejects.toThrow(/^a\.xml: Als Unterlage sind PDF/);
+    await expect(add(pdf("x"), { label: "  " })).rejects.toThrow("Bezeichnung fehlt");
+    await expect(add(pdf("x"), { date: "2026-02-30" })).rejects.toThrow("Datum fehlt oder gibt es nicht");
+    await expect(add(pdf("x"), {}, crypto.randomUUID())).rejects.toThrow("Kontakt nicht gefunden.");
+    expect(await files.listContactFiles(nordwerk)).toHaveLength(1);
+  });
+
+  it("lässt einen Kontakt erst löschen, wenn keine Unterlage mehr da ist", async () => {
+    const { deleteContact } = await import("./contact-loeschen.ts");
+    const id = await add(pdf("vertrag"));
+    await expect(deleteContact(lena, nordwerk)).rejects.toThrow("darauf verweisen: Unterlagen.");
+    await files.deleteContactFile(lena, id);
+    await deleteContact(lena, nordwerk);
+    expect(await sql`select name from contacts`).toMatchObject([{ name: "Rheinpixel GmbH" }]);
+  });
+});
