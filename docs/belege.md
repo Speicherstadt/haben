@@ -36,7 +36,7 @@ Haben umrahmt im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Re
 
 Gesucht wird im Text des PDF, so wie der Wert im Feld steht, ein Datum auch als „30. September 2025“ oder „30.09.25“, ein Betrag mit und ohne Tausenderpunkt. Nach dem Speichern sucht Haben neu. Scans, Fotos und Seiten nach der zehnten bekommen keine Boxen.
 
-Bei einem ausgelesenen Beleg (E-Rechnung oder KI) steht an Rechnungsnummer, Belegdatum, USt-IdNr. sowie an so ausgelesener Steuer oder Gesamt ein „!“ in Warnfarbe, wenn der Wert im Text fehlt, etwa nach einem Lesefehler; prüfe ihn dann besonders. Lieferant und Positionen bekommen kein „!“, weil der Kontaktname oft vom Briefkopf abweicht und du Positionen auch selbst aufteilst.
+Bei einem ausgelesenen Beleg (E-Rechnung oder KI) steht an Rechnungsnummer, Belegdatum, USt-IdNr. sowie an so ausgelesener Steuer oder Gesamt ein „!“ in Warnfarbe, wenn der Wert im Text fehlt, etwa nach einem Lesefehler; prüfe ihn dann besonders. Lieferant und Positionen bekommen kein „!“, weil der Kontaktname oft vom Briefkopf abweicht und du Positionen auch selbst aufteilst. Überlange Namen und Nummern einer E-Rechnung kürzt Haben auf die Länge der Felder und nennt sie im Hinweis.
 
 ## So gehst du vor
 

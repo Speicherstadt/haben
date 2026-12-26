@@ -67,3 +67,23 @@ describe("E-Rechnung mit eigenem Satz (#696)", () => {
     ]);
   });
 });
+
+describe("überlange Angaben einer E-Rechnung", () => {
+  const normal = rechnung([{ rate: 1900, base: 10_000, tax: 1_900 }]);
+
+  it("kürzt auf die Längen der Maske und nennt die gekürzten Felder", () => {
+    const lang = "x".repeat(50_000);
+    const fields = fieldsFromEInvoice({ ...normal, number: lang, currency: lang, seller: { ...normal.seller, name: lang, vatId: lang } });
+    expect(fields.supplierName).toHaveLength(200);
+    expect(fields.invoiceNumber).toHaveLength(100);
+    expect(fields.supplierUstId).toHaveLength(20);
+    expect(fields.currency).toHaveLength(10);
+    expect(fields.warnings).toContain("Zu lang und gekürzt: Lieferant, USt-IdNr., Rechnungsnummer, Währung. Bitte mit dem Original vergleichen");
+    expect(fields.warnings.join("").length).toBeLessThan(1_000);
+  });
+
+  it("lässt übliche Angaben ohne Hinweis stehen", () => {
+    const fields = fieldsFromEInvoice(normal);
+    expect(fields).toMatchObject({ supplierName: "Hofladen Kramer", invoiceNumber: "2026/118", currency: "EUR", warnings: [] });
+  });
+});
