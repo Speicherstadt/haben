@@ -469,3 +469,50 @@ test("Planung: Wer „Plan anlegen“ lange drückt, speichert keinen Vorschlag,
   await expect(page).toHaveURL(/regler=5000/);
   await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
 });
+
+test("Planung: Zweimal „Zurück“, während der Vorschlag lädt, stellt das Feld auf den gezeigten Vorschlag zurück", async ({ page }) => {
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+  const feld = page.getByLabel("Veränderung in %");
+  const tor = Promise.withResolvers<void>();
+  await page.route("**/_serverFn/**", async (route) => {
+    await tor.promise;
+    await route.continue().catch(() => undefined);
+  });
+  for (const [prozent, regler] of [
+    ["5", 500],
+    ["50", 5000],
+  ] as const) {
+    await feld.fill(prozent);
+    await feld.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`regler=${regler}$`));
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/regler=500$/);
+  await expect(feld).toHaveValue("5");
+  await page.goBack();
+  await expect(page).not.toHaveURL(/regler=/);
+  tor.resolve();
+  await bilder(page, 10);
+  await expect(feld).toHaveValue("0");
+});
+
+test("Planung: „Zurück“ und gleich wieder „Vor“, während der Vorschlag lädt: Das Feld folgt dem Vorschlag", async ({ page }) => {
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+  const feld = page.getByLabel("Veränderung in %");
+  const tor = Promise.withResolvers<void>();
+  await page.route("**/_serverFn/**", async (route) => {
+    await tor.promise;
+    await route.continue().catch(() => undefined);
+  });
+  await feld.fill("50");
+  await feld.press("Enter");
+  await expect(page).toHaveURL(/regler=5000$/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/regler=/);
+  await expect(feld).toHaveValue("0");
+  await page.goForward();
+  await expect(page).toHaveURL(/regler=5000$/);
+  tor.resolve();
+  await bilder(page, 10);
+  await expect(feld).toHaveValue("50");
+});
