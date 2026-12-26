@@ -313,7 +313,10 @@ describe("Kontakte", () => {
 
   describe("gleiche E-Mail-Adresse (#4167)", () => {
     const plan = (rows: string[], existing: { label: string; value: string }[] = []) => {
-      const { t, mapping } = mapped(["Kundennummer;Debitorennummer;Name;E-Mail;USt-IdNr.", ...rows].join("\n"), CONTACT_FIELDS);
+      const { t, mapping } = mapped(
+        ["Kundennummer;Debitorennummer;Name;E-Mail;USt-IdNr.;Lieferantennummer;Kreditorennummer", ...rows].join("\n"),
+        CONTACT_FIELDS,
+      );
       return planContacts(contactCandidates(t, mapping), existing).map((r) => [
         r.status,
         r.message,
@@ -343,10 +346,20 @@ describe("Kontakte", () => {
       ["Kundennummer", "7;;Zwei GmbH;post@beispiel.example;", "7"],
       ["Debitor", ";10007;Zwei GmbH;post@beispiel.example;", "10007"],
       ["USt-IdNr.", ";;Zwei GmbH;post@beispiel.example;DE136695976", "de136695976"],
+      ["Lieferantennummer", ";;Zwei GmbH;post@beispiel.example;;L-7;", "l-7"],
+      ["Kreditor", ";;Zwei GmbH;post@beispiel.example;;;70007", "70007"],
       ["Name", ";;Zwei GmbH;post@beispiel.example;", "zwei gmbh"],
     ])("nicht, wenn auch %s übereinstimmt; die Meldung nennt das", (label, row, value) => {
       const email = { label: "E-Mail", value: "post@beispiel.example" };
       expect(plan([row], [email, { label, value }])).toEqual([["dublette", `Gibt es schon (${label} ${value})`, null]]);
+    });
+
+    it("nennt auch den gekürzten Tag, mit dem die Zeile angelegt würde", () => {
+      const tag = "Hausverwaltung und Immobilienbetreuung Freiburg";
+      const { t, mapping } = mapped(`Name;E-Mail;Tags\nEins GmbH;post@beispiel.example;\nZwei GmbH;post@beispiel.example;${tag}\n`, CONTACT_FIELDS);
+      const zweite = planContacts(contactCandidates(t, mapping), [])[1]!;
+      expect(zweite).toMatchObject({ status: "dublette", createAnyway: { tags: [tag.slice(0, 40).trim()] } });
+      expect(zweite.message).toMatch(/^Wie Zeile 2 \(E-Mail post@beispiel\.example\); .*Auf 40 Zeichen gekürzt/);
     });
 
     it("nicht, wenn eine neue Zeile weiter unten mehr als die E-Mail teilt; diese bleibt neu", () => {

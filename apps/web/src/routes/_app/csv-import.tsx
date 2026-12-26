@@ -107,7 +107,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
     existingArticles: "ueberspringen",
   });
   const [preview, setPreview] = useState<Preview | null>(null);
-  // DATEV-Stammdaten: je Vorschlag (erste Zeile) die Wahl; fehlt die Zeile, wird sie übersprungen
+  // Je Vorschlag aus DATEV-Stammdaten (erste Zeile) und je Kontakt mit gleicher E-Mail-Adresse die Wahl; fehlt die Zeile, wird sie übersprungen
   const [choices, setChoices] = useState<Choices>(new Map());
   const { busy, notice, setNotice, run } = useAction();
   // Die Vorschau gilt nur für die Einstellungen, mit denen sie gerechnet ist; der Import schickt die aktuellen

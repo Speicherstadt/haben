@@ -84,12 +84,12 @@ function offerShared<T>(plan: readonly PlannedRow<T>[], candidates: readonly Row
   const taken = linesByKey();
   for (const [i, row] of plan.entries()) if (row.status === "neu") taken.remember(unique[i]!, row.line);
   return plan.map((row, i): PlannedRow<T> => {
-    const { value } = candidates[i]!;
+    const { value, hint } = candidates[i]!;
     if (row.status !== "dublette" || value === null || unique[i]!.some((k) => known.has(id(k)))) return row;
     const twice = unique[i]!.find(taken.has);
     if (twice) return { ...row, message: taken.message(twice) };
     taken.remember(unique[i]!, row.line);
-    return { ...row, createAnyway: value };
+    return { ...row, message: [row.message, hint].filter(Boolean).join("; "), createAnyway: value };
   });
 }
 

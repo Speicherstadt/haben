@@ -48,7 +48,8 @@ function PreviewSummary({ preview, shared }: { preview: Preview; shared: number 
       {proposals > 0 && `${proposals} ${proposals === 1 ? "Vorschlag" : "Vorschläge"} zum Bestätigen, `}
       {counts.dublette} {counts.dublette === 1 ? "Dublette" : "Dubletten"}, {counts.fehler} mit Fehlern. Übernommen werden die neuen
       {changed > 0 && " und die geänderten Artikel"}
-      {proposals > 0 && " und die bestätigten Vorschläge"}; Dubletten und fehlerhafte Zeilen überspringt Haben.
+      {proposals > 0 && " und die bestätigten Vorschläge"}
+      {shared > 0 && " und die gewählten"}; Dubletten und fehlerhafte Zeilen überspringt Haben.
       {shared > 0 && " Stimmt nur die E-Mail-Adresse überein, kannst du den Kontakt trotzdem anlegen."}
     </p>
   );
@@ -65,7 +66,7 @@ function RowChoice({ row, value, busy, onChange }: { row: Row; value: Choice | n
         type="checkbox"
         checked={value === choice}
         disabled={busy}
-        aria-describedby={`csv-hint-${row.line}`}
+        aria-describedby={`csv-title-${row.line} csv-hint-${row.line}`}
         onChange={(e) => onChange(e.target.checked ? choice : null)}
       />
       {choice === "neu" ? "Trotzdem anlegen" : "Bestätigen"}
@@ -126,7 +127,9 @@ function PreviewTable({
         {rows.map((row) => (
           <tr key={row.line}>
             <td className="num">{row.lines.join(", ")}</td>
-            <td style={{ overflowWrap: "anywhere" }}>{row.title}</td>
+            <td id={`csv-title-${row.line}`} style={{ overflowWrap: "anywhere" }}>
+              {row.title}
+            </td>
             <td className="small" style={{ overflowWrap: "anywhere" }}>
               {row.message && <span id={`csv-hint-${row.line}`}>{row.message}</span>}
               <RowChoice row={row} value={choices.get(row.line) ?? null} busy={busy} onChange={(choice) => choose(row.line, choice)} />
