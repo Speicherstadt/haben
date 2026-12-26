@@ -32,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungen mit vertipptem Jahr (Postgres)", ()
   let contacts: typeof import("../stammdaten/contacts.ts");
   let invoices: typeof import("../rechnungen/index.ts");
   let umsatzsteuer: typeof import("../umsatzsteuer/index.ts");
+  let auswertungen: typeof import("./index.ts");
   let abgleich: typeof import("./abgleich.ts");
   let zeitraum: typeof import("../umsatzsteuer/zeitraum.ts");
   let nr = 0;
@@ -44,6 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungen mit vertipptem Jahr (Postgres)", ()
     contacts = await import("../stammdaten/contacts.ts");
     invoices = await import("../rechnungen/index.ts");
     umsatzsteuer = await import("../umsatzsteuer/index.ts");
+    auswertungen = await import("./index.ts");
     abgleich = await import("./abgleich.ts");
     zeitraum = await import("../umsatzsteuer/zeitraum.ts");
   }, 30_000);
@@ -135,6 +137,8 @@ describe.skipIf(!testDatabaseUrl)("Buchungen mit vertipptem Jahr (Postgres)", ()
     const { kz66, ...figures } = await umsatzsteuer.computeVatFigures(NOVEMBER);
     return { kz66, umsatzsteuer: Math.round((figures.kz81 * 19) / 100), jahr: await zeitraum.yearTax(2026) };
   };
+  const hinweise = async () =>
+    (await auswertungen.monatsVorpruefung(NOVEMBER, HEUTE)).hinweise.filter((h) => h.text.includes("Voranmeldung:")).map((h) => [h.tone, h.link, h.text]);
   const journal = async () => (await sql`select 1 from journal_entries`).length;
 
   describe("Neue Buchungen lehnt das Hauptbuch ab", () => {
@@ -238,4 +242,28 @@ describe.skipIf(!testDatabaseUrl)("Buchungen mit vertipptem Jahr (Postgres)", ()
       60_000,
     );
   });
+
+  it("die Vorprüfung nennt die Buchung, bis sie storniert ist", async () => {
+    await firma("SKR03", "soll");
+    await beleg("2026-11-10", 10_000);
+    const alt = await beleg(RICHTIG, 100_000);
+    expect(await hinweise()).toEqual([]);
+    await vertippen(alt);
+    const { vorpruefungAdresse } = await import("../../../lib/vorpruefung-ziel.ts");
+    const [hinweis] = (await auswertungen.monatsVorpruefung(NOVEMBER, HEUTE)).hinweise;
+    expect(vorpruefungAdresse(hinweis!, NOVEMBER)).toBe("/buchungen?jahr=1026&monat=11");
+    expect((await buchhaltung.loadJournal(1026, 11)).map((b) => b.date)).toEqual([FALSCH]);
+    expect(await buchhaltung.loadJournal(26, 11)).toEqual([]);
+    expect(await hinweise()).toEqual([
+      ["warn", "/buchungen", "Die Buchung vom 12.11.1026 steht in keiner Voranmeldung: Storniere sie und erfasse sie mit richtigem Datum neu."],
+    ]);
+    await belege.cancelDocument(ACTOR, alt, {}, HEUTE);
+    expect(await hinweise()).toEqual([]);
+
+    const rechnungAlt = await rechnung(RICHTIG, 100_000);
+    await vertippen(rechnungAlt);
+    expect(await hinweise()).toHaveLength(1);
+    await invoices.cancelInvoice(ACTOR, rechnungAlt, HEUTE);
+    expect(await hinweise()).toEqual([]);
+  }, 60_000);
 });

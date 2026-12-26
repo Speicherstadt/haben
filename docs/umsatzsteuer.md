@@ -449,6 +449,7 @@ Ein noch nicht freigegebener Beleg ohne Kurs löst nur eine Warnung aus, wenn se
 | Hinweis | Gewicht | Prüfung |
 | --- | --- | --- |
 | Umsätze vom Konto … nur bis TT.MM. | Warnung, bei GmbH und UG Hinweis | Die Umsätze eines Kontos hören vor dem Ende des Zeitraums auf, höchstens drei Monate vor seinem Anfang, gezählt wie in der [BWA](bwa.md). |
+| Die Buchung vom TT.MM.JJJJ steht in keiner Voranmeldung | Warnung | Eine nicht stornierte Buchung vor 2000 oder nach 2100, meist mit vertipptem Jahr, siehe [Buchung mit vertipptem Jahr](#buchung-mit-vertipptem-jahr). |
 | … wiederkehrende Rechnungen oder Dauerbelege sind fällig und noch nicht angelegt | Warnung | Haben legt sie sonst am Termin selbst an; den Grund nennt die Vorlage. |
 | … Ausgaben im Zeitraum ohne Beleg oder Zuordnung | Warnung | Bankausgänge im Monat, die nicht voll zugeordnet sind. Ohne Beleg wird keine Vorsteuer angesetzt. |
 | … Zahlungseingänge im Zeitraum noch nicht zugeordnet | Warnung bei Ist, Hinweis bei Soll | Bankeingänge im Monat ohne volle Zuordnung. Bei Ist fehlt sonst Umsatzsteuer. |
@@ -461,6 +462,14 @@ Ein noch nicht freigegebener Beleg ohne Kurs löst nur eine Warnung aus, wenn se
 | Bitte prüfen: Vorsteuer … | Hinweis | Die Vorsteuer eines Belegs weicht von Netto mal Satz ab, meist weil der Lieferant je Position rundet. |
 
 Verrechnete und als [privat gekennzeichnete](bank.md#privates-konto-umsätze-ohne-buchungsart) Bankumsätze zählen nicht.
+
+### Buchung mit vertipptem Jahr
+
+Haben bucht nur zwischen dem 01.01.2000 und dem 31.12.2100. Ältere Versionen nahmen auch ein vertipptes Datum wie den 12.11.1026 an; die Steuer einer solchen Buchung steht in keiner Voranmeldung. So holst du sie nach:
+
+1. **Zu den Buchungen** im Hinweis öffnet den Monat der Buchung; von dort geht es zu Beleg oder Rechnung.
+2. Den [Beleg](belege.md#stornieren-und-neu-erfassen), die [Rechnung](rechnungen-korrigieren.md) oder die freie Buchung stornieren. Die Gegenbuchung steht am selben vertippten Tag und ändert deshalb keine Voranmeldung.
+3. Mit richtigem Datum neu erfassen. Ist die Voranmeldung für diesen Monat schon abgegeben, ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) nötig.
 
 ## Fälligkeit
 
