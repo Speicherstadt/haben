@@ -374,6 +374,15 @@ Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht 
 - **Soll:** Schon die Korrektur nimmt die Umsatzsteuer bei ihrer KOST1 zurück. Bei Zahlungen vor der Leistung stimmt die Aufteilung spätestens mit der Leistung. Umsatzsteuer, die erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) wegfällt, steht bis dahin bei der KOST1, deren Erlös die Korrektur mindert.
 - **Skonto vor der Korrektur:** Was es bei der zurückgenommenen KOST1 gemindert hat, bleibt dort stehen, bis eine weitere Ausbuchung es ausgleicht.
 
+Zieht eine Schlussrechnung [Abschläge](rechnungen.md#abschlags--und-schlussrechnung) ab, kommt es auf deren Art an:
+
+- **Teilleistung:** Ihr Erlös ist schon gebucht. Haben zieht sie bei den Kostenstellen ab, bei denen er steht, höchstens bis zu dem, was die Schlussrechnung dort berechnet. Ein Rest verteilt sich nach den übrigen Leistungen.
+- **Anzahlung:** Sie verteilt sich nach den Leistungen. Bei EÜR bleibt ihr Erlös ohne Kostenstelle, bei Bilanzierung kommt er mit der Leistung zu deren Kostenstellen.
+
+Eine Korrektur der Schlussrechnung nimmt je Kostenstelle nur zurück, was dort gebucht ist, und den Rest dort, wo er steht. Beispiel bei EÜR: 1.000,00 € bei `PV`, 100,00 € bei `LEHRE`, davon 300,00 € angezahlt. Die Schlussrechnung bucht 727,27 € bei `PV` und 72,73 € bei `LEHRE`. Eine Korrektur über 100,00 € bei `LEHRE` bucht dort −72,73 € und −27,27 € ohne Kostenstelle; bei `LEHRE` bleiben Erlös und Umsatzsteuer auf 0,00 €. Bei Bilanzierung bucht sie −100,00 € bei `LEHRE`. Dort bleiben dann −5,18 € Umsatzsteuer stehen, denn die der Anzahlung trägt keine Kostenstelle.
+
+Ältere Versionen haben auch eine Teilleistung nach den Leistungen verteilt und Korrekturen gebucht, wie sie eingegeben sind. Diese Buchungen ändert Haben nicht; das Storno und weitere Korrekturen richten sich nach ihnen.
+
 Bei Belegen teilen die Umbuchungen vom [Zwischenkonto](umsatzsteuer.md#vorsteuer-kz-66) (zum Leistungsdatum, bei Erstattung oder Verrechnung einer Gutschrift) und die Steuer nach § 13b im Verhältnis des Zwischenkontos je KOST1; das Skonto ebenso, solange dort Vorsteuer steht, sonst im Verhältnis der gebuchten Vorsteuer je KOST1.
 
 Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Kombination aus KOST1 und KOST2. Die Filter **KOST1** und **KOST2** gelten gemeinsam, jeweils auch als **Ohne Kostenstelle**; sobald einer gesetzt ist, stehen darunter die zugehörigen Buchungen. Den Zeitraum wählst du als Jahr, Monat, **Alle Zeiträume** oder **Von–bis**. **CSV** (im [Format der Exporte](exporte.md#csv-format)) und **PDF** laden die gezeigte Auswahl mit den Summen und allen ihren Buchungen herunter. Hat das Markenprofil Kostenstellen, siehst du hier den [Umsatz je Marke](beleggestaltung.md#umsatz-je-marke).

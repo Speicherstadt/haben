@@ -26,12 +26,15 @@ interface Kostenstellenerloes extends Kostenstellen {
   discount?: DocumentDiscountShare | undefined;
 }
 
+/** Vergleichbar je KOST1 und KOST2 */
+export const gruppe = ({ kost1, kost2 }: Kostenstellen) => JSON.stringify([kost1 ?? null, kost2 ?? null]);
+
 function gruppiere(positionen: readonly InvoiceRevenuePosition[]) {
   const saetze = new Map<BasisPoints, Map<string, Kostenstellenerloes>>();
   for (const { taxRate, net, deductionOf, discount, kost1, kost2 } of positionen) {
     const teile = saetze.get(taxRate) ?? new Map<string, Kostenstellenerloes>();
     saetze.set(taxRate, teile);
-    const key = JSON.stringify([kost1 ?? null, kost2 ?? null]);
+    const key = gruppe({ kost1, kost2 });
     const teil: Kostenstellenerloes = teile.get(key) ?? { net: 0, rabattbasis: 0, ...(kost1 ? { kost1 } : {}), ...(kost2 ? { kost2 } : {}) };
     teile.set(key, teil);
     teil.net += net;
@@ -111,11 +114,26 @@ export function invoiceRevenueShares(
   return new Map(steuern.map(({ rate, base }) => [rate, erloeseInEuro(jeSatz.get(rate) ?? [], waehrung.kurs, base)]));
 }
 
-/** Teilt den Erlös der Schlussleistung centgenau auf die Abzüge und den direkt gebuchten Rest auf. */
+/** Nimmt den Erlös einer Teilleistung dort weg, wo er steht, höchstens bis zu dem, was die Schlussrechnung dort berechnet */
+function ziehtDortAb(base: Cents, zeilen: readonly KostenstellenBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
+  const erloese = zeilen.map((zeile) => dort.reduce((summe, erloes) => (gruppe(erloes) === gruppe(zeile) ? summe + erloes.net : summe), 0));
+  const woanders = dort.reduce((summe, { net }) => summe + net, 0) - erloese.reduce((summe, net) => summe + net, 0);
+  const vorzeichen = Math.sign(base);
+  return distribute(base, [...erloese, woanders])
+    .slice(0, -1)
+    .map((anteil, i) => vorzeichen * Math.max(0, Math.min(vorzeichen * anteil, vorzeichen * zeilen[i]!.betrag)));
+}
+
+/**
+ * Teilt den Erlös der Schlussleistung centgenau auf die Abzüge und den direkt gebuchten Rest auf. Eine Teilleistung hat ihren
+ * Erlös schon gebucht: `teilleistungen` nennt ihn je Kostenstelle, dort geht sie zuerst ab (#4140). Was die Schlussrechnung dort
+ * nicht berechnet, und jede Anzahlung, verteilt sich nach den übrigen Leistungen.
+ */
 export function schlussErloesPositionen(
   positionen: readonly InvoiceRevenuePosition[],
   rest: readonly TaxBreakdown[],
   abzuege: ReadonlyMap<string, readonly TaxBreakdown[]>,
+  teilleistungen: ReadonlyMap<string, readonly InvoiceRevenuePosition[]> = new Map(),
 ): Map<string | null, InvoiceRevenuePosition[]> {
   const zuweisung = positionen.filter((zeile) => !zeile.deductionOf);
   const saetze = new Map<BasisPoints, Cents>(zuweisung.map(({ taxRate }) => [taxRate, 0]));
@@ -123,21 +141,22 @@ export function schlussErloesPositionen(
   const gesamt = [...saetze].map(([rate, base]) => ({ rate, base, tax: 0 }));
   const uebrig = invoiceRevenueShares(zuweisung, gesamt);
   const erloese = new Map<string | null, InvoiceRevenuePosition[]>();
-  for (const [id, betraege] of abzuege) {
+  for (const [id, betraege] of [...abzuege].toSorted(([a], [b]) => Number(teilleistungen.has(b)) - Number(teilleistungen.has(a)))) {
     const anteile = betraege.flatMap(({ rate, base }) => {
       const zeilen = uebrig.get(rate) ?? [];
+      const dort = ziehtDortAb(base, zeilen, teilleistungen.get(id)?.filter(({ taxRate }) => taxRate === rate) ?? []);
       const verteilung = verteileErloesabzug(
-        base,
-        zeilen.map((z) => z.betrag),
+        base - dort.reduce((summe, betrag) => summe + betrag, 0),
+        zeilen.map((z, i) => z.betrag - dort[i]!),
       );
       const verteilt = zeilen.flatMap((zeile, i) => {
         const { betrag: _, ...kostenstellen } = zeile;
-        const net = verteilung[i]!;
+        const net = dort[i]! + verteilung[i]!;
         zeile.betrag -= net;
         return net === 0 ? [] : [{ taxRate: rate, net, ...kostenstellen }];
       });
       // Ein Satz ohne Leistungsanteil bleibt sowohl am Abzug als auch im Schlussrest ohne Kostenstelle.
-      const nichtZuordenbar = base - verteilung.reduce((summe, betrag) => summe + betrag, 0);
+      const nichtZuordenbar = base - verteilt.reduce((summe, { net }) => summe + net, 0);
       if (nichtZuordenbar !== 0) {
         zeilen.push({ betrag: -nichtZuordenbar });
         uebrig.set(rate, zeilen);

@@ -47,6 +47,49 @@ describe("Kostenstellenanteile einer Schlussrechnung", () => {
   });
 });
 
+describe("Teilleistung in der Schlussrechnung (#4140)", () => {
+  const steuern = (base: number, rate: 1900 | 700 = 1900) => [{ rate, base, tax: 0 }];
+  const PV = { taxRate: 1900, kost1: "PV" } as const;
+  const LEHRE = { taxRate: 1900, kost1: "LEHRE" } as const;
+  const OHNE = { taxRate: 1900 } as const;
+  const verteilt = (positionen: InvoiceRevenuePosition[], abzuege: Record<string, number>, teilleistungen: Record<string, InvoiceRevenuePosition[]>) => {
+    const rest = [...positionen.map(({ net }) => net), ...Object.values(abzuege).map((abzug) => -abzug)].reduce((summe, net) => summe + net, 0);
+    const teile = schlussErloesPositionen(
+      positionen,
+      steuern(rest),
+      new Map(Object.entries(abzuege).map(([id, base]) => [id, steuern(base)])),
+      new Map(Object.entries(teilleistungen)),
+    );
+    return Object.fromEntries([...teile].map(([id, zeilen]) => [id ?? "rest", Object.fromEntries(zeilen.map((z) => [z.kost1 ?? "ohne", z.net]))]));
+  };
+  const leistungen = [
+    { ...PV, net: 100_000 },
+    { ...LEHRE, net: 10_000 },
+  ];
+
+  it("geht bei ihrer Kostenstelle ab, vor jeder Anzahlung", () => {
+    expect(verteilt(leistungen, { anzahlung: 30_000, teil: 30_000 }, { teil: [{ ...PV, net: 30_000 }] })).toEqual({
+      teil: { PV: 30_000 },
+      anzahlung: { PV: 26_250, LEHRE: 3_750 },
+      rest: { PV: 43_750, LEHRE: 6_250 },
+    });
+  });
+
+  it("teilt sich wie ihr eigener Erlös, auch ohne Kostenstelle", () => {
+    const erloese = [
+      { ...PV, net: 20_000 },
+      { ...LEHRE, net: 5_000 },
+      { ...OHNE, net: 5_000 },
+    ];
+    expect(verteilt([...leistungen, { ...OHNE, net: 8_000 }], { teil: 30_000 }, { teil: erloese }).rest).toEqual({ PV: 80_000, LEHRE: 5_000, ohne: 3_000 });
+  });
+
+  it("mindert ihre Kostenstelle höchstens auf null, der Rest verteilt sich nach den übrigen Leistungen", () => {
+    expect(verteilt(leistungen, { teil: 30_000 }, { teil: [{ ...LEHRE, net: 30_000 }] }).rest).toEqual({ PV: 80_000, LEHRE: 0 });
+    expect(verteilt(leistungen, { teil: 30_000 }, { teil: [{ ...PV, kost1: "STUDIO", net: 30_000 }] })).toEqual(verteilt(leistungen, { teil: 30_000 }, {}));
+  });
+});
+
 type Zeile = { netto: number; satz: 1900 | 700 | 0; kost1?: string; kost2?: string };
 
 /** Erlöse je Satz und Kostenstelle eines Belegs, gerechnet wie im Server: Zeilen und Summen aus computeInvoice */
