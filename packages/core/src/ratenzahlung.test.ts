@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { dunningAmounts, lateInterest } from "./dunning.ts";
-import { anWerktagen, fehlendeRaten, naechsteRate, type Ratenplan, ratenProblem, ratenStand, ratenVorschlag, summeOffen } from "./ratenzahlung.ts";
+import {
+  anWerktagen,
+  fehlendeRaten,
+  hoechstensRaten,
+  naechsteRate,
+  type Ratenplan,
+  ratenProblem,
+  ratenStand,
+  ratenVorschlag,
+  summeOffen,
+} from "./ratenzahlung.ts";
 
 const TERMINE = ["2027-01-01", "2027-02-01", "2027-03-01", "2027-04-01", "2027-05-01", "2027-06-01"];
 const plan = (felder: Partial<Ratenplan> = {}): Ratenplan => ({
@@ -55,6 +65,8 @@ describe("Raten vorschlagen (#4065)", () => {
 
   it("schlägt nichts vor, wenn sich der Betrag so nicht teilen lässt", () => {
     expect(ratenVorschlag({ open: 5, anzahl: 6, ersterTermin: "2027-01-01", abstand: "monat" })).toEqual([]);
+    expect(ratenVorschlag({ open: 5, anzahl: 2, ersterTermin: "2027-01-01", abstand: "monat" }).map((r) => r.amount)).toEqual([2, 3]);
+    expect([100_000, 5, 1].map(hoechstensRaten)).toEqual([60, 5, 1]);
     expect(ratenVorschlag({ open: 100_000, betrag: 0, ersterTermin: "2027-01-01", abstand: "monat" })).toEqual([]);
     expect(ratenVorschlag({ open: 100_000, betrag: 10, ersterTermin: "2027-01-01", abstand: "monat" })).toEqual([]);
   });

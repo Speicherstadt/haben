@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, formatEuro, MAX_RATEN, parseEuro, type Cents, type Rate } from "@haben/core";
+import { amountError, formatDecimal, formatEuro, hoechstensRaten, MAX_RATEN, parseEuro, type Cents, type Rate } from "@haben/core";
 import { formatDate } from "../../../lib/format.ts";
 
 /*
@@ -22,9 +22,19 @@ export const zeilenAus = (raten: readonly Rate[]): RatenZeile[] =>
 
 export const ratenAus = (zeilen: readonly RatenZeile[]): Rate[] => zeilen.map(({ dueDate, betrag }) => ({ dueDate, amount: parseEuro(betrag) ?? 0 }));
 
-/** Fehler der Aufteilung als Satz für das Feld, null wenn daraus 2 bis 60 Raten werden */
+/** Anzahl, mit der das Formular beginnt: drei Raten, bei einem Rest von zwei Cent zwei */
+export const vorgabeAnzahl = (open: Cents) => String(Math.min(3, hoechstensRaten(open)));
+
+function anzahlFehler(wert: string, open: Cents): string | null {
+  const hoechstens = hoechstensRaten(open);
+  if (/^\d+$/.test(wert.trim()) && Number(wert) >= 2 && Number(wert) <= hoechstens) return null;
+  const grund = hoechstens < MAX_RATEN ? ", jede braucht mindestens einen Cent" : "";
+  return `Trag ${hoechstens > 2 ? `2 bis ${hoechstens}` : "2"} Raten ein${grund}.`;
+}
+
+/** Fehler der Aufteilung als Satz für das Feld, null wenn daraus mindestens zwei und nicht zu viele Raten werden */
 export function teilungFehler({ art, wert }: Teilung, open: Cents): string | null {
-  if (art === "anzahl") return /^\d+$/.test(wert.trim()) && Number(wert) >= 2 && Number(wert) <= MAX_RATEN ? null : `Trag 2 bis ${MAX_RATEN} Raten ein.`;
+  if (art === "anzahl") return anzahlFehler(wert, open);
   const betrag = parseEuro(wert);
   if (betrag === null || betrag <= 0) return amountError("den Betrag je Rate", 40_000);
   if (betrag >= open) return `Trag einen Betrag kleiner als ${formatEuro(open)} ein.`;
@@ -62,7 +72,7 @@ export function formularFehler(stand: { teilung: Teilung; ersterTermin: string; 
     teilung: teilungFehler(teilung, open),
     ersterTermin: ersterTermin ? null : "Wähle das Datum.",
     ...jeZeile,
-    [letzte]: jeZeile[letzte] ?? summeText(zeilen, open),
+    ...(zeilen.length > 0 ? { [letzte]: jeZeile[letzte] ?? summeText(zeilen, open) } : {}),
   };
 }
 

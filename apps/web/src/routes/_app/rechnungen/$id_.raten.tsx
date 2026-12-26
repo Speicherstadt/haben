@@ -1,4 +1,14 @@
-import { addDays, addMonthsAnchored, anWerktagen, belegartWorte, formatEuro, MAX_RATEN, RATEN_ABSTAENDE, type RatenAbstand, ratenVorschlag } from "@haben/core";
+import {
+  addDays,
+  addMonthsAnchored,
+  anWerktagen,
+  belegartWorte,
+  formatEuro,
+  hoechstensRaten,
+  RATEN_ABSTAENDE,
+  type RatenAbstand,
+  ratenVorschlag,
+} from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
@@ -25,6 +35,7 @@ import {
   type Teilung,
   teilungFehler,
   teilungWerte,
+  vorgabeAnzahl,
   zeilenAus,
 } from "./-raten-formular.ts";
 
@@ -75,7 +86,7 @@ function RatenPage() {
 
 /** Aufteilung und die Raten daraus; jede Änderung oben rechnet die Zeilen neu, danach bleibt jede Zeile änderbar */
 function useRaten({ open, today, bundesland }: Vorschlag) {
-  const [teilung, setTeilung] = useState<Teilung>({ art: "anzahl", wert: "3" });
+  const [teilung, setTeilung] = useState<Teilung>({ art: "anzahl", wert: vorgabeAnzahl(open) });
   const [ersterTermin, setErsterTermin] = useState(() => naechsterErster(today));
   const [abstand, setAbstand] = useState<RatenAbstand>("monat");
   const berechnet = (plan: { teilung: Teilung; ersterTermin: string; abstand: RatenAbstand }) =>
@@ -149,7 +160,7 @@ function RatenFormular({ vorschlag }: { vorschlag: Vorschlag }) {
         <p className="small muted" style={{ margin: 0 }}>
           Fällt ein Termin auf ein Wochenende oder einen Feiertag, gilt der nächste Werktag.
         </p>
-        <RatenZeilen raten={raten} fehler={error} today={today} />
+        <RatenZeilen raten={raten} fehler={error} hoechstens={hoechstensRaten(open)} today={today} />
         <TotalsTable
           caption="Summe der Raten"
           rows={[{ label: "Offener Betrag", amount: formatEuro(open) }]}
@@ -193,7 +204,7 @@ function AufteilungFelder({ raten, fehler, open, today }: { raten: Raten; fehler
                 { value: "anzahl", label: "Raten" },
                 { value: "betrag", label: "€ je Rate" },
               ]}
-              onChange={(art) => aendern({ teilung: { art: art as Teilung["art"], wert: art === "anzahl" ? "3" : "" } })}
+              onChange={(art) => aendern({ teilung: { art: art as Teilung["art"], wert: art === "anzahl" ? vorgabeAnzahl(open) : "" } })}
             />
           </ComboField>
         )}
@@ -215,7 +226,7 @@ function AufteilungFelder({ raten, fehler, open, today }: { raten: Raten; fehler
   );
 }
 
-function RatenZeilen({ raten: { zeilen, zeilenVonHand }, fehler, today }: { raten: Raten; fehler: Fehler; today: string }) {
+function RatenZeilen({ raten: { zeilen, zeilenVonHand }, fehler, hoechstens, today }: { raten: Raten; fehler: Fehler; hoechstens: number; today: string }) {
   const liste = useRef<HTMLDivElement>(null);
   const update = (key: string, neu: Partial<RatenZeile>) => zeilenVonHand(zeilen.map((z) => (z.key === key ? { ...z, ...neu } : z)));
   /** Frühester Tag einer Rate: nach der davor, die erste ab heute */
@@ -259,13 +270,13 @@ function RatenZeilen({ raten: { zeilen, zeilenVonHand }, fehler, today }: { rate
           )}
         </fieldset>
       ))}
-      {zeilen.length < MAX_RATEN ? (
+      {zeilen.length < hoechstens ? (
         <AddButton flush onClick={() => zeilenVonHand([...zeilen, ...zeilenAus([{ dueDate: "", amount: 0 }])])}>
           Rate hinzufügen
         </AddButton>
       ) : (
         <p className="small muted" style={{ margin: 0 }}>
-          Höchstens {MAX_RATEN} Raten.
+          Höchstens {hoechstens} Raten.
         </p>
       )}
     </div>

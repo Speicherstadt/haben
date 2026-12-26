@@ -1,6 +1,6 @@
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { assistantName } from "../modules/mcp/index.ts";
-import { previousMonthKey } from "@haben/core";
+import { hoechstensRaten, previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
   confirmationFrame,
@@ -263,7 +263,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
         : null,
       /** Vereinbarungen über Raten (#4065), die neueste zuerst; der Stand der Raten steht in statusFacts.raten */
       ratenzahlungen: result.invoice.kind === "rechnung" ? await ratenzahlungenZu(data) : [],
-      ratenMoeglich: result.invoice.kind === "rechnung" && (listed?.open ?? 0) > 0 && !listed?.raten && ratenHindernis(result.invoice) === null,
+      ratenMoeglich: result.invoice.kind === "rechnung" && hoechstensRaten(listed?.open ?? 0) > 1 && !listed?.raten && ratenHindernis(result.invoice) === null,
       writeOffs: result.invoice.status === "final" ? await listWriteOffs({ invoiceId: data }) : [],
       /** Höchstens ausbuchbar: offen, gemindert um offene Korrekturen (#2136), wie es das Ausbuchen auf dem Server prüft */
       ausbuchbar: (listed?.open ?? 0) > 0 ? (await ausbuchbarerRest(data)).rest : 0,

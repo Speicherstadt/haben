@@ -37,6 +37,9 @@ export type RatenAbstand = keyof typeof RATEN_ABSTAENDE;
 /** Fünf Jahre in Monatsraten */
 export const MAX_RATEN = 60;
 
+/** So viele Raten gehen bei diesem Rest höchstens: Jede braucht mindestens einen Cent */
+export const hoechstensRaten = (open: Cents) => Math.min(MAX_RATEN, open);
+
 /** Termin der Rate; Monate immer vom ersten Termin aus, damit der 31. nach dem Februar wieder der 31. ist */
 function terminNach(ersterTermin: string, abstand: RatenAbstand, schritte: number): string {
   if (abstand === "woche") return addDays(ersterTermin, 7 * schritte);
@@ -49,7 +52,7 @@ type Aufteilung = { anzahl: number; betrag?: undefined } | { betrag: Cents; anza
 /** Gleiche Raten nach Anzahl oder Betrag; was beim Teilen übrig bleibt, steckt in der letzten. Leer, wenn es so nicht geht */
 export function ratenVorschlag({ open, ersterTermin, abstand, ...teilung }: { open: Cents; ersterTermin: string; abstand: RatenAbstand } & Aufteilung): Rate[] {
   const anzahl = teilung.anzahl ?? (teilung.betrag > 0 ? Math.ceil(open / teilung.betrag) : 0);
-  if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > MAX_RATEN || open < anzahl) return [];
+  if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > hoechstensRaten(open)) return [];
   const rate = teilung.betrag ?? Math.floor(open / anzahl);
   return Array.from({ length: anzahl }, (_, i) => ({
     dueDate: terminNach(ersterTermin, abstand, i),

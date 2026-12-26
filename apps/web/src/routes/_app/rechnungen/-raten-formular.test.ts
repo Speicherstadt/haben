@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formularFehler, ratenAus, summeText, teilungFehler, zeilenAus, zeilenFehler } from "./-raten-formular.ts";
+import { formularFehler, ratenAus, summeText, teilungFehler, vorgabeAnzahl, zeilenAus, zeilenFehler } from "./-raten-formular.ts";
 
 const HEUTE = "2026-10-15";
 
@@ -44,6 +44,17 @@ describe("Raten im Formular (#4065)", () => {
     expect(offen({ teilung: { art: "betrag", wert: "" } })).toEqual([["teilung", expect.stringMatching(/Betrag je Rate/)]]);
     expect(offen({ ersterTermin: "" })).toEqual([["ersterTermin", "Wähle das Datum."]]);
     expect(offen({ open: 90_000 })).toEqual([[`betrag-${zeilen[1]!.key}`, "Es fehlen noch 100,00\u00a0€ bis zum offenen Betrag."]]);
+  });
+
+  it("sagt bei einem Rest unter 60 Cent, dass jede Rate mindestens einen Cent braucht", () => {
+    const anzahl = (wert: string) => ({ art: "anzahl", wert }) as const;
+    expect(teilungFehler(anzahl("5"), 5)).toBeNull();
+    expect(teilungFehler(anzahl("6"), 5)).toBe("Trag 2 bis 5 Raten ein, jede braucht mindestens einen Cent.");
+    expect(teilungFehler(anzahl("3"), 2)).toBe("Trag 2 Raten ein, jede braucht mindestens einen Cent.");
+    // Daraus entstehen keine Raten: Der Grund steht am Feld, ein Fehler an einer Rate hinge an keinem
+    const fehler = formularFehler({ teilung: anzahl("6"), ersterTermin: "2026-11-02", zeilen: [], open: 5, today: HEUTE });
+    expect(Object.entries(fehler).filter(([, text]) => text !== null)).toEqual([["teilung", expect.stringContaining("mindestens einen Cent")]]);
+    expect([240_000, 5, 2].map(vorgabeAnzahl)).toEqual(["3", "3", "2"]);
   });
 
   it("sagt, wie viel in der Summe fehlt oder zu viel ist", () => {

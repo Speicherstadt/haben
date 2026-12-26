@@ -141,6 +141,25 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung, Randfälle (Postgres, #4065)", 
     expect(await sql`select id from installment_plans`).toHaveLength(0);
   });
 
+  it("lässt sich für den letzten Cent nicht vereinbaren und sagt warum", async () => {
+    const zahlen = (amount: number, bookingDate: string) =>
+      bank.umsatzEintragen(actor, {
+        id: crypto.randomUUID(),
+        bankAccountId: konto,
+        bookingDate,
+        amount,
+        counterpartyName: "Nordwerk Software GmbH",
+        purpose: "Teilzahlung",
+        ziel: { kind: "invoice", invoiceId },
+      });
+    await zahlen(118_998, "2026-10-01");
+    expect(await rechnungen.ratenzahlungVorschlag(invoiceId, "2026-10-15")).toMatchObject({ open: 2, problem: null });
+    await zahlen(1, "2026-10-02");
+    const grund = "Offen ist nur noch ein Cent, der lässt sich nicht auf Raten verteilen.";
+    expect((await rechnungen.ratenzahlungVorschlag(invoiceId, "2026-10-15"))!.problem).toBe(grund);
+    await expect(vereinbaren([{ dueDate: "2026-11-02", amount: 1 }])).rejects.toThrow(grund);
+  });
+
   it("kennt an einem Stichtag vor „Rest fällig stellen“ noch die vereinbarten Termine", async () => {
     await vereinbaren();
     await rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-20");

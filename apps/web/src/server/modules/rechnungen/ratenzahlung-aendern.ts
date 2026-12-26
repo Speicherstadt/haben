@@ -1,4 +1,4 @@
-import { anWerktagen, belegartWorte, inCents, MAX_RATEN, naechsteRate, ratenProblem } from "@haben/core";
+import { anWerktagen, belegartWorte, hoechstensRaten, inCents, MAX_RATEN, naechsteRate, ratenProblem } from "@haben/core";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -52,6 +52,7 @@ async function pruefen(q: Db | Tx, zeile: Rechnungszeile, today: string): Promis
   const [listed] = await listInvoices(today, zeile.id, q);
   if (zeile.kind !== "rechnung" || !listed || listed.open <= 0) return nein(`Für diese ${wort} ist nichts offen.`);
   if (listed.raten) return nein(`Zu dieser ${wort} gibt es schon eine Ratenzahlung. Heb sie zuerst auf.`);
+  if (hoechstensRaten(listed.open) < 2) return nein("Offen ist nur noch ein Cent, der lässt sich nicht auf Raten verteilen.");
   if ((await finalInvoice(zeile.id, today, q))?.open !== listed.open) {
     return nein(`Zu dieser ${wort} ist noch eine Korrektur offen. Verrechne sie zuerst, dann stehen die Raten für den richtigen Betrag.`);
   }
