@@ -56,7 +56,7 @@ import {
   updateDraft,
 } from "../modules/rechnungen/index.ts";
 import { db, schema } from "../db/index.ts";
-import { dunningHoldsFor, dunningsFor, geltendeMahnungen, invoiceEditorQuotes, invoiceWithVersion, quoteOfInvoice } from "../modules/rechnungen/index.ts";
+import { dunningHoldsFor, dunningsFor, invoiceEditorQuotes, invoiceWithVersion, quoteOfInvoice, schonGemahnt } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, draftVersionSchema, gezeigterAbzugSchema, textSucheSchema } from "./schemas.ts";
 
@@ -231,8 +231,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       leistungsmonat,
       attachments: attachments.map(({ id, filename, size }) => ({ id, filename, size })),
       dunnings,
-      /** Zur heutigen Forderung schon gemahnt; bei einer Ratenzahlung (#4065) beginnt die nächste verpasste Rate von vorn */
-      gemahnt: listed ? geltendeMahnungen(listed, dunnings).length > 0 : false,
+      gemahnt: await schonGemahnt(data, dunnings, today()),
       dunningHold: (await dunningHoldsFor([data], today())).get(data) ?? null,
       // Lieferscheine aus der festgeschriebenen Rechnung (#2995); nur für den Inhaber, die Steuerberatung sieht keine Lieferscheine
       deliveryNotes:

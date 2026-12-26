@@ -61,9 +61,9 @@ export {
   dunningsFor,
   loadDunningPdf,
   overdueInvoices,
+  schonGemahnt,
 } from "./dunning.ts";
 export { dunningHoldsFor } from "./dunning-hold.ts";
-export { geltendeMahnungen } from "./mahnstufe.ts";
 export { type GemahnteRate, ratenplaeneFor, type RatenStand } from "./ratenzahlung.ts";
 export {
   ratenHindernis,

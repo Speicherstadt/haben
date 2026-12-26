@@ -14,8 +14,8 @@ describe("Mahnstufe aus der bisherigen Buchhaltung (#4065)", () => {
   it("zählt bei einer Ratenzahlung nicht: Die verpasste Rate ist eine neue Forderung", () => {
     const vorher = new Map([["r1", { level: 2 as const, sourceLevel: 2, source: "sevdesk", date: "2026-08-20", dueDate: null, fileId: null }]]);
     const stufe = (raten: Parameters<typeof letzteStufe>[0]["raten"]) => {
-      const { last, before } = letzteStufe({ id: "r1", dueDate: "2026-11-02", raten }, [], vorher);
-      return nextLevel(last as undefined, before);
+      const { hoechste, before } = letzteStufe({ id: "r1", dueDate: "2026-11-02", raten }, [], vorher);
+      return nextLevel(hoechste as undefined, before);
     };
     expect(stufe(null)).toBe(3);
     expect(stufe({ agreedOn: "2026-10-15", calledOn: null, faelligLautRechnung: "2026-08-01", stand: [] })).toBe(1);
@@ -118,20 +118,24 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung, Randfälle (Postgres, #4065)", 
       ...(templates ? { templates } : {}),
     } as never);
 
-  it("lässt sich nicht vereinbaren, solange eine Rechnungskorrektur offen ist", async () => {
-    const korrektur = await rechnungen.createCorrection(actor, invoiceId, "2026-10-05");
+  /** Rechnungskorrektur über den Nettobetrag, nicht verrechnet */
+  const korrigieren = async (issueDate: string, unitPrice: number) => {
+    const korrektur = await rechnungen.createCorrection(actor, invoiceId, issueDate);
     await rechnungen.updateDraft(actor, korrektur.id, {
       contactId: kunde,
-      issueDate: "2026-10-05",
+      issueDate,
       serviceFrom: null,
       serviceTo: "2026-09-01",
       paymentTermDays: 0,
       format: "zugferd",
       note: "",
-      lines: [{ description: "Beratung", quantity: -1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }],
+      lines: [{ description: "Beratung", quantity: -1000, unit: "Psch.", unitPrice, taxRate: 1900 }],
     } as never);
     await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+  };
 
+  it("lässt sich nicht vereinbaren, solange eine Rechnungskorrektur offen ist", async () => {
+    await korrigieren("2026-10-05", 10_000);
     expect((await rechnungen.ratenzahlungVorschlag(invoiceId, "2026-10-15"))!.problem).toContain("noch eine Korrektur offen");
     await expect(vereinbaren()).rejects.toThrow("noch eine Korrektur offen");
     expect(await sql`select id from installment_plans`).toHaveLength(0);
@@ -184,6 +188,19 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung, Randfälle (Postgres, #4065)", 
     expect((await rechnungen.overdueInvoices("2026-11-25"))[0]).toMatchObject({ dueDate: "2026-09-15", raten: null, nextLevel: 3 });
     expect((await rechnungen.dunningDraft(invoiceId, "2026-11-25"))!.level).toBe(3);
     await expect(mahnen("2026-11-25", 2)).rejects.toThrow("Als Nächstes folgt „Letzte Mahnung“");
+  });
+
+  it("beginnt an der Rechnung wie im Mahnwesen von vorn, wenn eine offene Korrektur die gemahnte Rate deckt", async () => {
+    await vereinbaren(ZWEI_RATEN);
+    const schonGemahnt = async (today: string) => rechnungen.schonGemahnt(invoiceId, await rechnungen.dunningsFor([invoiceId]), today);
+    expect(await schonGemahnt("2026-11-10")).toBe(false);
+    await mahnen("2026-11-10", 1);
+    expect(await schonGemahnt("2026-11-20")).toBe(true);
+    // 500,00 € brutto, genau die erste Rate
+    await korrigieren("2026-11-25", 42_017);
+
+    expect((await rechnungen.overdueInvoices("2026-12-05"))[0]).toMatchObject({ dueDate: "2026-12-01", faellig: { betrag: 69_000 }, nextLevel: 1 });
+    expect(await schonGemahnt("2026-12-05")).toBe(false);
   });
 
   it("geht bei der ersten Rate dort weiter, wo sie war, wenn ihre Zahlung zurückgenommen wird", async () => {

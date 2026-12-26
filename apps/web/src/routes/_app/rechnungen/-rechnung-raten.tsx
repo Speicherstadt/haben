@@ -45,7 +45,7 @@ export function Ratenzahlung({
       {erledigt.length > 0 && <ErledigteRaten raten={erledigt} von={stand.length} />}
       <TrimmedList
         items={offen}
-        noun="Raten"
+        noun="offenen Raten"
         title="Offene Raten"
         renderItem={(rate) => <RateZeile key={rate.nr} rate={rate} von={stand.length} today={today} />}
       />

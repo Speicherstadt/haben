@@ -33,7 +33,7 @@ import { type DocumentPreview, renderPreview, withDesign } from "./document-prev
 import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { assertNotHeld, dunningHoldsFor } from "./dunning-hold.ts";
 import { listInvoices } from "./invoices.ts";
-import { earlierLevelReason, letzteStufe, nextLevel } from "./mahnstufe.ts";
+import { earlierLevelReason, geltendeMahnungen, letzteStufe, nextLevel } from "./mahnstufe.ts";
 import { importedDunnings } from "./mahnung-altbestand.ts";
 import { mahnTexte } from "./mahnung-texte.ts";
 import { faelligeForderung, type Forderung, mitRaten, planAus } from "./ratenzahlung.ts";
@@ -127,6 +127,12 @@ function owed(list: Awaited<ReturnType<typeof listInvoices>>) {
 export async function finalInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
   const invoice = owed(await listInvoices(today, undefined, q)).find((i) => i.id === invoiceId);
   return invoice?.status === "final" ? invoice : undefined;
+}
+
+/** Ist die heutige Forderung schon gemahnt? Bei einer Ratenzahlung (#4065) beginnt die nächste verpasste Rate von vorn */
+export async function schonGemahnt(invoiceId: string, dunnings: readonly Dunning[], today: string): Promise<boolean> {
+  const invoice = dunnings.length > 0 ? await finalInvoice(invoiceId, today) : undefined;
+  return invoice !== undefined && geltendeMahnungen(invoice, dunnings).length > 0;
 }
 
 export function assertOpen<T extends { kind: string; open: number; abgetreten: boolean; documentType: InvoiceDocumentType | null }>(invoice: T): T {

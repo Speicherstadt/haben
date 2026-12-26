@@ -93,6 +93,25 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API bei einer Ratenzahlung 
     expect(await (await mahnungen({ level: nextLevel })).json()).toMatchObject({ gemahnt: true, date: "2026-11-25", open: 3_570 });
   });
 
+  it("schickt nach dem Aufheben keine frühere Stufe mehr, auch wenn sie die neueste Mahnung ist", async () => {
+    am("2026-09-20");
+    await mahnungen({ level: 1 });
+    am("2026-10-05");
+    await mahnungen({ level: 2 });
+    await vereinbaren();
+    am("2026-11-10");
+    // Während der Ratenzahlung zählen die Mahnungen von vorher nicht: Die Erinnerung zur ersten Rate scheitert erst am fehlenden Mailversand
+    expect(await (await mahnungen({ level: 1, senden: true })).json()).not.toMatchObject({ error: { message: expect.stringContaining("frühere Stufe") } });
+    expect(await (await mahnungen({ level: 1 })).json()).toMatchObject({ gemahnt: true, open: 1_190 });
+    await rechnungen.ratenzahlungAufheben(actor, id, "2026-11-12");
+
+    am("2026-11-15");
+    expect(await (await mahnungen()).json()).toMatchObject({ nextLevel: 3 });
+    const antwort = await mahnungen({ level: 1, senden: true });
+    expect(antwort.status).toBe(422);
+    expect(JSON.stringify(await antwort.json())).toContain("Zu dieser Rechnung gibt es schon die 1. Mahnung; eine frühere Stufe geht nicht mehr hinaus.");
+  });
+
   it("mahnt nicht, solange ein Eingang über alle fehlenden Raten im Bankabgleich wartet", async () => {
     await vereinbaren();
     const [konto] = await sql`insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE89370400440532013000') returning id`;

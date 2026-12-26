@@ -157,7 +157,7 @@ export async function dunExternalInvoice(
   const keine = before ? "Keine Mahnung gesendet." : "Keine Mahnung erstellt.";
   const { invoice } = checked;
   const worte = belegartWorte(invoice.documentType);
-  const veraltet = before ? await nichtMehrZuSenden(before, input.today, worte.wort) : null;
+  const veraltet = before && listed ? await nichtMehrZuSenden(before, listed, input.today, worte.wort) : null;
   if (veraltet) return abgelehnt("unprocessable", `${veraltet} ${keine}`);
   const problem = input.senden ? await mailProblem(invoice) : null;
   if (problem) return abgelehnt("unprocessable", `${problem} ${keine}`);
@@ -174,13 +174,13 @@ export async function dunExternalInvoice(
 }
 
 /**
- * Warum eine vorhandene Mahnung nicht mehr per Mail hinausgeht, sonst null: Es gibt schon eine höhere Stufe (wie in Haben
- * geht eine frühere nicht mehr), oder ihre Frist ist abgelaufen, dann ist die nächste Stufe dran.
+ * Warum eine vorhandene Mahnung nicht mehr per Mail hinausgeht, sonst null: Es gibt zur heutigen Forderung schon eine höhere
+ * Stufe (wie in Haben geht eine frühere nicht mehr), oder ihre Frist ist abgelaufen, dann ist die nächste Stufe dran.
  */
-async function nichtMehrZuSenden(dunning: Dunning, today: string, wort: string): Promise<string | null> {
-  const [neueste] = await dunningsFor([dunning.invoiceId]);
-  if (neueste && neueste.level > dunning.level) {
-    return `Zu dieser ${wort} gibt es schon die ${DUNNING_LEVELS[neueste.level as DunningLevel].label}; eine frühere Stufe geht nicht mehr hinaus.`;
+async function nichtMehrZuSenden(dunning: Dunning, invoice: Gelistet, today: string, wort: string): Promise<string | null> {
+  const { hoechste } = letzteStufe(invoice, await dunningsFor([invoice.id]), new Map());
+  if (hoechste && hoechste.level > dunning.level) {
+    return `Zu dieser ${wort} gibt es schon die ${DUNNING_LEVELS[hoechste.level as DunningLevel].label}; eine frühere Stufe geht nicht mehr hinaus.`;
   }
   if (dunning.dueDate < today) return `Die Frist dieser Mahnung ist am ${formatDate(dunning.dueDate)} abgelaufen; dran ist die nächste Stufe.`;
   return null;
