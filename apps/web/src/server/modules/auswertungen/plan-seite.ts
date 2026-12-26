@@ -22,6 +22,12 @@ export interface PlanSeite {
   vorschlag: PlanVorschlag | null;
 }
 
+/** Wirtschaftsjahre, die einen Plan haben oder für die sich einer anlegen lässt */
+export async function planJahre(company: Parameters<typeof planbareJahre>[0], q: Db | Tx = db): Promise<number[]> {
+  const geplant = await q.select({ jahr: schema.businessPlans.fiscalYear }).from(schema.businessPlans);
+  return [...new Set([...planbareJahre(company, today()), ...geplant].map((w) => w.jahr))].sort((a, b) => a - b);
+}
+
 export async function planSeite(
   gewaehlt: number | undefined,
   vorgaben: Pick<PlanVorgaben, "verteilung" | "regler" | "reglerJeKostenart">,
@@ -30,14 +36,12 @@ export async function planSeite(
 ): Promise<PlanSeite> {
   const company = await loadCompany(q);
   const jahr = gewaehlt ?? wirtschaftsjahrZu(today(), wirtschaftsjahrEinstellung(company)).jahr;
-  const planbar = planbareJahre(company, today());
   const plan = await planLaden(jahr, q);
-  const geplant = await q.select({ jahr: schema.businessPlans.fiscalYear }).from(schema.businessPlans);
-  const planjahr = planbar.find((w) => w.jahr === jahr);
+  const planjahr = planbareJahre(company, today()).find((w) => w.jahr === jahr);
   const zeitraum = plan?.zeitraum ?? planjahr;
   return {
     jahr,
-    jahre: [...new Set([...planbar, ...geplant].map((w) => w.jahr))].sort((a, b) => a - b),
+    jahre: await planJahre(company, q),
     form: zeitraum && gewinnermittlungImZeitraum(company, zeitraum.von, zeitraum.bis) === "bilanz" ? "form01" : "form43",
     planbar: planjahr !== undefined,
     plan,
