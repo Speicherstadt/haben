@@ -2,12 +2,13 @@ import { formatEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDateTime } from "../lib/format.ts";
-import { integrityNotice, pruefwertNotice, verwaisteDateienText, weitereText } from "../lib/pruefbericht.ts";
+import { erklaerbar, integrityNotice, kettenbefundTeile, kettenbefundText, pruefwertNotice, verwaisteDateienText, weitereText } from "../lib/pruefbericht.ts";
 import { releaseNotesUrl } from "../lib/release-notes.ts";
 import { useAction } from "../lib/use-action.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { comparePruefwert, runFileAndIntegrityCheck, runIntegrityCheck, type getChainHead } from "../server/functions/integrity.ts";
-import type { IntegrityReport } from "../server/modules/auswertungen/index.ts";
+import type { IntegrityProblem, IntegrityReport } from "../server/modules/auswertungen/index.ts";
+import { BefundErklaerenDialog } from "./BefundErklaerenDialog.tsx";
 import { Field } from "./Field.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 
@@ -19,22 +20,6 @@ const BEREICH: Record<IntegrityReport["abgleich"]["abweichungen"][number]["berei
   opos: "Anzahlungsbestände",
   beleg: "Beleg",
   bank: "Bank",
-};
-
-const TABELLEN: Record<string, string> = {
-  audit_log: "Audit-Log",
-  audit_chain: "Kopf der Kette",
-  journal_entries: "Buchung",
-  invoices: "Rechnung",
-  documents: "Beleg",
-  vat_returns: "Voranmeldung",
-  cash_entries: "Kassenbuch",
-  allocations: "Zuordnung",
-  pauschalen: "Pauschale",
-  asset_depreciations: "AfA",
-  quotes: "Angebot",
-  assets: "Anlage",
-  seal_formats: "Format der Siegel",
 };
 
 /** Prüfsumme der Sperren (#1683), zum Vergleich mit der Prüfsumme in den Versionshinweisen auf GitHub */
@@ -52,6 +37,58 @@ function InventoryChecksumResult({ checksum }: { checksum: IntegrityReport["inve
         </div>
       )}
     </div>
+  );
+}
+
+function Kettenbefund({ problem }: { problem: IntegrityProblem }) {
+  const { tabelle, nummer, zeile } = kettenbefundTeile(problem);
+  return (
+    <>
+      <strong>{tabelle}</strong>
+      {nummer}
+      {zeile && <span className="mono muted">{zeile}</span>}: {problem.befund}
+    </>
+  );
+}
+
+/** Neue Befunde zu Kette, Siegeln und Sperren, darunter getrennt die erklärten (#2267) */
+function Kettenbefunde({ report, busy, onExplain }: { report: IntegrityReport; busy: boolean; onExplain: (problem: IntegrityProblem) => void }) {
+  return (
+    <>
+      {report.problems.length > 0 && (
+        <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
+          {report.problems.map((p, i) => (
+            <li key={i} style={{ overflowWrap: "anywhere" }}>
+              <Kettenbefund problem={p} />
+              {erklaerbar(p) && (
+                <>
+                  {" "}
+                  <button type="button" className="link-button" disabled={busy} aria-label={`Erklären: ${kettenbefundText(p)}`} onClick={() => onExplain(p)}>
+                    Erklären
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {report.erklaert.length > 0 && (
+        <section className="small" aria-labelledby="explained-findings-heading">
+          <h3 id="explained-findings-heading">Erklärte Befunde</h3>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>
+            {report.erklaert.map((p, i) => (
+              <li key={i} style={{ overflowWrap: "anywhere" }}>
+                <Kettenbefund problem={p} />
+                <div style={{ whiteSpace: "pre-line" }}>{p.erklaerung.begruendung}</div>
+                <div className="muted">
+                  Erklärt am {formatDateTime(p.erklaerung.am)} von {p.erklaerung.von}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -89,6 +126,7 @@ export function IntegrityCard({ head }: { head: Head }) {
   const [report, setReport] = useState<IntegrityReport | null>(null);
   const [running, setRunning] = useState<"kette" | "dateien" | null>(null);
   const [text, setText] = useState("");
+  const [explaining, setExplaining] = useState<IntegrityProblem | null>(null);
   const action = useAction();
   const { busy, notice } = action;
   const current = report?.head ?? head;
@@ -102,6 +140,11 @@ export function IntegrityCard({ head }: { head: Head }) {
         action.setNotice(integrityNotice(result));
       })
       .finally(() => setRunning(null));
+  }
+
+  function onExplained(result: IntegrityReport) {
+    setReport(result);
+    action.setNotice({ ...integrityNotice(result), fokus: true });
   }
 
   function onCompare(event: FormEvent) {
@@ -140,17 +183,7 @@ export function IntegrityCard({ head }: { head: Head }) {
           {running === "kette" ? "Prüft …" : "Kette prüfen"}
         </button>
       </div>
-      {report && report.problems.length > 0 && (
-        <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
-          {report.problems.map((p, i) => (
-            <li key={i} style={{ overflowWrap: "anywhere" }}>
-              <strong>{TABELLEN[p.tabelle] ?? p.tabelle}</strong>
-              {p.seq !== null && ` Nr. ${p.seq}`}
-              {(p.art === "siegel" || p.art === "abgleich") && p.zeile && <span className="mono muted"> {p.zeile}</span>}: {p.befund}
-            </li>
-          ))}
-        </ul>
-      )}
+      {report && <Kettenbefunde report={report} busy={busy} onExplain={setExplaining} />}
       {report && report.triggerHints.length > 0 && (
         <div className="small">
           <div className="muted">Hinweise zu Sperrtriggern</div>
@@ -231,6 +264,7 @@ export function IntegrityCard({ head }: { head: Head }) {
         </button>
       </form>
       <NoticeBanner notice={notice} />
+      {explaining && <BefundErklaerenDialog problem={explaining} onClose={() => setExplaining(null)} onDone={onExplained} />}
     </section>
   );
 }

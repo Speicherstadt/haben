@@ -2192,6 +2192,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.integrity_explanations",
+      "name": "integrity_explanations_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER integrity_explanations_append_only BEFORE DELETE OR UPDATE ON public.integrity_explanations FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.integrity_explanations",
+      "name": "integrity_explanations_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER integrity_explanations_audit AFTER INSERT ON public.integrity_explanations FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.integrity_explanations",
+      "name": "integrity_explanations_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER integrity_explanations_no_truncate BEFORE TRUNCATE ON public.integrity_explanations FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.invitations",
       "name": "invitations_audit",
       "enabled": "O",
@@ -4913,8 +4934,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "91bebc4b4a125ef1824dbcd3e3ab87d2161c6bb8024ef79678cb0a2f97ba97b0",
-      "definitionHash": "2c2ba7b31bb16991481d161a8fa9e8395ad4943fa4acc0e239919922870f151c"
+      "sourceHash": "44b222690fb5b1fb82e85bf5c9e125c418df4fa4161bfdfa5b960eed70c6e3a5",
+      "definitionHash": "605ddf3a8c2bf3f3227e65216fdf8789cbc9580b91963166c92dea202c1aae58"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4963,6 +4984,22 @@
       "securityDefiner": false,
       "sourceHash": "130cea69d88a86a48ef995b4c6c6c9b3df8e2cb4ecda12510937335f23e0edf5",
       "definitionHash": "ea37e4985a386347d2f45f0b7819db938f5b2fed889e252a2f4b036081d160da"
+    },
+    {
+      "name": "public.haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text)",
+      "config": [
+        "DateStyle=ISO, MDY",
+        "IntervalStyle=postgres",
+        "TimeZone=UTC",
+        "bytea_output=hex",
+        "extra_float_digits=1",
+        "lc_monetary=C",
+        "search_path=public, pg_temp"
+      ],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "c469e9487c860c03b2258a25c6e03ff1207000b2a5c7f3eab382f426ab1b13e1",
+      "definitionHash": "7eb7c580f40dd2dea96a7809ef7e8fbd2faa139914034664f3a017611fe2332d"
     },
     {
       "name": "public.haben_betriebe_fest()",

@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { dateiBefund, dateienText, verwaisteDateienText } from "../../../lib/pruefbericht.ts";
+import { kettenbefundText, dateiBefund, dateienText, verwaisteDateienText } from "../../../lib/pruefbericht.ts";
+import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { baseUrl, berlinHour, escapeHtml, loadReminderSettings, MAIL_ACTOR, MailError, send } from "../mail/index.ts";
 import { chainHead, checkIntegrity, fehlerGrund, formatPruefwert, type IntegrityReport } from "./integrity.ts";
@@ -42,6 +43,15 @@ function dateienAbsatz(files: IntegrityReport["files"]): string {
       ? `${files.files} vorhanden und unverändert.`
       : `${dateienText(files.problemCount)} (${erste}${files.problemCount > 3 ? " …" : ""}).`;
   return [`Belegdateien (Prüfung vom ${zeitpunkt.format(files.at)}): ${stand}`, verwaisteDateienText(files, "hinweis")].filter(Boolean).join(" ");
+}
+
+/** Erklärte Befunde (#2267) stehen getrennt von neuen und allein nie als Alarm in der Mail; wie bei den Dateien die ersten drei */
+function erklaertAbsatz(erklaert: IntegrityReport["erklaert"]): string {
+  if (erklaert.length === 0) return "";
+  const erste = erklaert
+    .slice(0, 3)
+    .map((p) => `${kettenbefundText(p)} (erklärt am ${formatDate(p.erklaerung.am)} von ${p.erklaerung.von}: „${p.erklaerung.begruendung}“)`);
+  return `${erklaert.length} ${erklaert.length === 1 ? "erklärter Befund" : "erklärte Befunde"}: ${erste.join("; ")}${erklaert.length > 3 ? " …" : ""}.`;
 }
 
 /**
@@ -137,7 +147,10 @@ export async function runDuePruefwertMail(now = new Date(), zusatz?: () => Promi
   const pruefwert = formatPruefwert(head);
   const stand = zeitpunkt.format(now);
   const befund = [
-    mitBefund ? findings.join(" ") : `Prüfung von Kette, Siegeln und Sperren: unverändert (${report?.entries} Einträge, ${report?.seals} Siegel).`,
+    mitBefund
+      ? findings.join(" ")
+      : `Prüfung von Kette, Siegeln und Sperren: ${report?.erklaert.length ? "kein neuer Befund" : "unverändert"} (${report?.entries} Einträge, ${report?.seals} Siegel).`,
+    erklaertAbsatz(report?.erklaert ?? []),
     dateienAbsatz(report?.files ?? null),
     mitBefund ? `Einzelheiten unter ${baseUrl()}/einstellungen?bereich=betrieb` : "",
   ]

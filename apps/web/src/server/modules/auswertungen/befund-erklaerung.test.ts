@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { erklaerbar } from "../../../lib/pruefbericht.ts";
 import { runReadOnly } from "../../db/actor.ts";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { IntegrityProblem } from "./integrity.ts";
@@ -46,9 +47,8 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     return { neu: problems.filter((p) => p.zeile === zeile), erklaert: erklaert.filter((p) => p.zeile === zeile) };
   }
 
-  const angaben = ({ art, tabelle, zeile, seq, befund, stand }: IntegrityProblem) => ({ art, tabelle, zeile: zeile!, seq, befund, stand: stand! });
   const erklaere = (befund: IntegrityProblem, begruendung = "Mit der Steuerberatung geklärt") =>
-    erklaerung.explainFinding("max", { ...angaben(befund), begruendung });
+    erklaerung.explainFinding("max", { ...erklaerbar(befund)!, begruendung });
 
   it("führt einen gelöschten Datensatz samt Siegel nach dem Vermerk als erklärt, mit Begründung, Datum und Benutzer", async () => {
     const id = await kassenzeile();
@@ -95,8 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
 
   it("meldet auch eine weitere Änderung am Dokument eines Siegels und am Siegel selbst", async () => {
     const id = await kassenzeile();
-    const dokument = (text: string) =>
-      vorbei((tx) => tx`update seal_documents set body = ${text} where seal_id = (select id from seals where row_id = ${id})`);
+    const dokument = (text: string) => vorbei((tx) => tx`update seal_documents set body = ${text} where seal_id = (select id from seals where row_id = ${id})`);
     await dokument('{"id": 1}');
     for (const p of (await befunde(id)).neu) await erklaere(p);
     expect((await befunde(id)).neu).toEqual([]);
@@ -172,9 +171,9 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
       const offen = problems.filter((p) => p.art === "sperre" || p.art === "kopf");
       expect(offen.map((p) => p.art).sort()).toEqual(["kopf", "sperre"]);
       for (const p of offen) {
-        expect(p.stand ?? null).toBeNull();
+        expect(erklaerbar(p)).toBeNull();
         await expect(
-          erklaerung.explainFinding("max", { ...angaben(p), zeile: p.zeile ?? "", stand: "0".repeat(64), begruendung: "Geht nicht" } as never),
+          erklaerung.explainFinding("max", { ...p, zeile: p.zeile ?? "", stand: "0".repeat(64), begruendung: "Geht nicht" } as never),
         ).rejects.toThrow("Diesen Befund gibt es so nicht mehr.");
       }
     } finally {
@@ -287,7 +286,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwe
     expect(sent[0]!.text).not.toContain("rklärt");
 
     const [p] = (await checkIntegrity()).problems;
-    await explainFinding("max", { ...p!, zeile: p!.zeile!, stand: p!.stand!, begruendung: "Betrag nach Beleg berichtigt" });
+    await explainFinding("max", { ...erklaerbar(p!)!, begruendung: "Betrag nach Beleg berichtigt" });
     expect(await runDuePruefwertMail(at(9))).toMatchObject({ problems: 0 });
     expect(sent[1]!.subject).toMatch(/^Haben: Prüfwert des Änderungsprotokolls/);
     expect(sent[1]!.text).toContain("Prüfung von Kette, Siegeln und Sperren: kein neuer Befund");
