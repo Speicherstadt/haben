@@ -81,8 +81,8 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
       {/* Ein Element: .banner ist ein Flex-Container und setzte Text und Links sonst in Spalten */}
       <div className="banner banner-info" style={{ maxWidth: 760 }}>
         <span>
-          Die Seite braucht einen anderen Hostnamen als Haben. Bei gleichem Hostnamen sendet der Browser das Sitzungscookie auch an einen anderen Port. Für
-          Daten aus Haben braucht die Seite einen eigenen API-Token (
+          Die Seite braucht einen anderen Hostnamen als Haben, ein anderer Port reicht nicht: Sonst schickt ihr der Browser deine Anmeldung mit. Für Daten aus
+          Haben braucht sie einen eigenen API-Token (
           <Link to="/einstellungen" search={{ bereich: "ki" }}>
             KI-Assistenten und API
           </Link>
@@ -105,7 +105,7 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
                 </span>
                 <span className="small muted">
                   {page.position === "before" ? "Vor der Navigation" : "Hinter der Navigation"} ·{" "}
-                  <span>{page.blocked ? "Gesperrt, gleicher Hostname wie Haben" : OPENS[page.openMode]}</span>
+                  <span>{page.blocked ? "Gesperrt: gleicher Hostname" : OPENS[page.openMode]}</span>
                 </span>
               </div>
               {vomBetreiber(page) ? (

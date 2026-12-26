@@ -59,23 +59,18 @@ function CustomPage() {
 
 /** Statt der Seite, wenn sie auf dem Hostnamen von Haben liegt (lib/seiten-url.ts) */
 function BlockedHint({ page }: { page: EigeneSeiteNav }) {
+  const vorgegeben = vomBetreiber(page);
   return (
-    <div className="banner banner-warn" style={{ maxWidth: 760 }}>
+    <div className={`banner banner-warn${vorgegeben ? "" : " banner-aktion"}`} role="status" style={{ maxWidth: 760 }}>
       <span>
-        Haben öffnet diese Seite nicht mehr: Sie liegt auf demselben Hostnamen wie Haben, und der Browser würde ihr das Sitzungscookie von Haben mitschicken.
-        Gib ihr einen eigenen Hostnamen, etwa eine Subdomain, und{" "}
-        {vomBetreiber(page) ? (
-          "lass den Link vom Betreiber ändern."
-        ) : (
-          <>
-            ändere die Adresse unter{" "}
-            <Link to="/einstellungen" search={{ bereich: "seiten" }}>
-              Einstellungen › Eigene Seiten
-            </Link>
-            .
-          </>
-        )}
+        Haben öffnet diese Seite nicht: Sie hat denselben Hostnamen wie Haben, und der Browser würde ihr deine Anmeldung mitschicken. Sie braucht einen eigenen
+        Hostnamen, etwa eine Subdomain.{vorgegeben && " Den Link kann nur der Betreiber ändern."}
       </span>
+      {!vorgegeben && (
+        <Link to="/einstellungen" search={{ bereich: "seiten" }} className="btn btn-sm">
+          Adresse ändern
+        </Link>
+      )}
     </div>
   );
 }
