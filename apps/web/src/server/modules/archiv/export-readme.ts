@@ -68,7 +68,9 @@ belege/bewirtung.csv     Nur wenn vorhanden: jede Fassung der Angaben zur Bewirt
 belege/verrechnungen.csv Nur wenn vorhanden: Verrechnungen zweier Eingangsbelege ohne
                          Zahlung (etwa eine Gutschrift gegen eine Rechnung), je
                          Verrechnung beide Seiten mit Datum, Betrag und Grund;
-                         aufgehobene als Gegenzeile.
+                         aufgehobene als Gegenzeile. Ein Beleg, der eine Aufladung
+                         verbraucht, steht mit einer Zeile und der Zuordnungs-ID der
+                         Aufladung aus bank/zuordnungen.csv.
 buchungen/journal.csv    Journal, eine Zeile je Buchungszeile (Konto, Soll, Haben,
                          Steuerschlüssel, Bemessungsgrundlage bei Ist-Versteuerung an
                          der Zahlung); Stornos verweisen auf die Ursprungsbuchung.

@@ -4373,15 +4373,50 @@
     {
       "idx": 624,
       "version": "7",
-      "when": 1798235967519,
-      "tag": "0624_bewirtung_angaben",
+      "when": 1798238211842,
+      "tag": "0624_vorgemerkte_umsaetze",
       "breakpoints": true
     },
     {
       "idx": 625,
       "version": "7",
-      "when": 1798235974408,
-      "tag": "0625_bewirtung_angaben_trigger",
+      "when": 1798238223785,
+      "tag": "0625_vorgemerkte_umsaetze_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 626,
+      "version": "7",
+      "when": 1798240914508,
+      "tag": "0626_planposten",
+      "breakpoints": true
+    },
+    {
+      "idx": 627,
+      "version": "7",
+      "when": 1798240926228,
+      "tag": "0627_planposten_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 628,
+      "version": "7",
+      "when": 1798244193329,
+      "tag": "0628_guthaben_verrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 629,
+      "version": "7",
+      "when": 1798261128386,
+      "tag": "0629_bewirtung_angaben",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1798261133720,
+      "tag": "0630_bewirtung_angaben_trigger",
       "breakpoints": true
     }
   ]
