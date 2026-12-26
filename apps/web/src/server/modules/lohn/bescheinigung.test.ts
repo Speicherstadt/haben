@@ -237,6 +237,24 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     ]);
   }, 120_000);
 
+  it("Angaben zur Person aus der letzten nicht stornierten Abrechnung (Nachprüfung #4213)", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2]) await abrechnen(2026, m);
+    await lohn.saveEmployee(actor, id, { ...GGF, strasse: "Irrtumsweg 9" });
+    await abrechnen(2026, 3);
+    // Die März-Abrechnung war ein Irrtum: storniert, der neue Entwurf gelöscht, Austritt Ende Februar
+    const [maerz] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: maerz!.id, grund: "nach Austritt abgerechnet" }, heute);
+    const [entwurf] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is null`;
+    await lohn.entwurfLoeschen(actor, entwurf!.id);
+    await lohn.saveEmployee(actor, id, { ...GGF, austritt: "2026-02-28" });
+    expect((await stand("Erika Muster")).status).toBe("bereit");
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et-4213" }, heute);
+    const [neu] = (await stand("Erika Muster")).verlauf;
+    expect(neu!.angaben.arbeitnehmer.strasse).toBe("Lindenweg 1");
+  }, 120_000);
+
   const abruf = async (id: string, jahr: string) => {
     const { Route } = await import("../../../routes/api/lohn/bescheinigung.$id.$jahr.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "jahr">) => Promise<Response> } };
