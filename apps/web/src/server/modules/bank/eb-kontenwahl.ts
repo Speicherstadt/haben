@@ -4,9 +4,9 @@ import { externeQuellen } from "./abruf-bindung.ts";
 import { accountForIban, normalizeIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { ABGELAUFEN, abgelaufen } from "./eb-abrufstand.ts";
+import { sitzungVon } from "./eb-verbindungen.ts";
 import { accountFetchFrom, ausZustimmungenNehmen, kontenUebernehmen } from "./konto-uebernahme.ts";
 import { uebernommeneVormerkungenLoeschen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
-import { decrypt } from "../../crypto.ts";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount, BankConnectionReleasedAccount } from "../../db/schema.ts";
 
@@ -110,15 +110,6 @@ export async function kontenwahlLaden(id: string) {
   if (!z) throw new BankError("Verbindung nicht gefunden.");
   wahlPruefen(z);
   return { id: z.id, aspspName: z.aspspName, konten: await kontenZurWahl(db, z) };
-}
-
-/** Sitzung einer Zustimmung; keine, wenn sie mit einem früheren HABEN_ENCRYPTION_KEY verschlüsselt ist: Dann läuft sie einfach aus */
-function sitzungVon({ ciphertext }: Zustimmung): string[] {
-  try {
-    return ciphertext ? [decrypt(ciphertext).toString("utf8")] : [];
-  } catch {
-    return [];
-  }
 }
 
 /**
