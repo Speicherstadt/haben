@@ -1,6 +1,7 @@
 import { parsePercent, type BasisPoints, type PlanVorgaben as Vorgaben } from "@haben/core";
 import { useRef, useState } from "react";
 import { Field } from "./Field.tsx";
+import { Select } from "./Select.tsx";
 
 /*
  * Vorgaben für einen neuen Plan (#1611): Regler und Verteilung. Beide stehen in der Adresse, der Server rechnet den Vorschlag neu.
@@ -51,6 +52,11 @@ export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPo
   return { text, setText, fehler: eingabe.fehler && fehler, uebernehmen, pruefen, feld, gilt: !eingabe.fehler && eingabe.regler === regler };
 }
 
+const VERTEILUNGEN = [
+  { value: "saisonal", label: "Wie bisher gebucht" },
+  { value: "gleichmaessig", label: "Gleichmäßig" },
+] satisfies { value: Vorgaben["verteilung"]; label: string }[];
+
 interface PlanVorgabenProps {
   eingabe: ReturnType<typeof useReglerEingabe>;
   verteilung: Vorgaben["verteilung"];
@@ -62,7 +68,7 @@ export function PlanVorgaben({ eingabe, verteilung, onVerteilung }: PlanVorgaben
     <div className="form-row plan-vorgaben">
       <Field
         label="Veränderung in %"
-        hint="Gilt für alles Geschätzte; Dauerbelege, Vorlagen, AfA und Zinsen bleiben, wie sie sind"
+        hint="Gilt für alles Geschätzte und Übernommene, nicht für Dauerbelege, wiederkehrende Rechnungen, Abschreibungen und Zinsen, die weiterlaufen"
         error={eingabe.fehler}
         announceError
       >
@@ -80,12 +86,7 @@ export function PlanVorgaben({ eingabe, verteilung, onVerteilung }: PlanVorgaben
         )}
       </Field>
       <Field label="Verteilung auf die Monate">
-        {(control) => (
-          <select {...control} value={verteilung} onChange={(e) => onVerteilung(e.target.value as Vorgaben["verteilung"])}>
-            <option value="saisonal">Wie bisher gebucht</option>
-            <option value="gleichmaessig">Gleichmäßig</option>
-          </select>
-        )}
+        {(control) => <Select {...control} value={verteilung} options={VERTEILUNGEN} onChange={(neu) => onVerteilung(neu as Vorgaben["verteilung"])} />}
       </Field>
     </div>
   );

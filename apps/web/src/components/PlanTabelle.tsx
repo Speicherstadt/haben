@@ -61,7 +61,7 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
         <h2 id="plan-titel">{titel}</h2>
         {herkunft && <p className="small muted">{herkunft}</p>}
         <p className="small muted">
-          Beträge ohne Umsatzsteuer<span className="plan-monat">, Monate in ganzen Euro</span>. Ein Klick auf eine Zeile zeigt, woraus sie besteht, und die
+          Beträge ohne Umsatzsteuer<span className="plan-monat">, Monate in ganzen Euro</span>. Ein Klick auf eine Position zeigt, woraus sie besteht, und die
           Monate auf den Cent.
         </p>
         <ScrollBox label={`${titel} je Monat`}>

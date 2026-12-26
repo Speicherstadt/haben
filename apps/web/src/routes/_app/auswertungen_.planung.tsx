@@ -78,9 +78,6 @@ function PlanungPage() {
           <h1>Planung {jahrText(jahr, wj)}</h1>
         </div>
         <div className="actions">
-          <Link className="btn btn-ghost" to="/auswertungen/bwa" search={{ jahr }}>
-            BWA
-          </Link>
           <Zeitraumwahl label="Jahr wählen" zurueck={ziel(-1)} vor={ziel(1)}>
             <JahrAuswahl
               jahr={jahr}
@@ -89,6 +86,9 @@ function PlanungPage() {
               onWahl={(j) => void navigate({ search: { jahr: j } })}
             />
           </Zeitraumwahl>
+          <Link className="btn" to="/auswertungen/bwa" search={{ jahr }}>
+            BWA
+          </Link>
         </div>
       </div>
       <PlanInhalt key={jahr} seite={seite} schreiben={schreiben} />
@@ -184,7 +184,10 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
   if (!basis) {
     return (
       <section className="card">
-        <p className="muted">Ein Vorschlag braucht mindestens einen vollen gebuchten Monat. Buche zuerst Belege und Rechnungen.</p>
+        <p className="muted">
+          Ein Vorschlag braucht mindestens einen vollen gebuchten Monat. Buche zuerst <Link to="/belege">Belege</Link> und{" "}
+          <Link to="/rechnungen">Rechnungen</Link>.
+        </p>
       </section>
     );
   }
@@ -216,7 +219,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
           hinweis("Im Zeitraum der Buchungen galt eine andere Gewinnermittlung. Beträge können in einem anderen Monat stehen.")}
         <PlanVorgaben eingabe={eingabe} verteilung={verteilung} onVerteilung={(neu) => waehlen({ verteilung: neu })} />
         {regler !== 0 &&
-          !zeilen.some((z) => z.herkunft === "vorjahr" && z.ausgenommen === null) &&
+          !zeilen.some((z) => z.basis !== null && z.ausgenommen === null) &&
           hinweis("Nichts in diesem Vorschlag ist geschätzt, die Veränderung wirkt hier nicht.")}
         <div className="actions">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={planAnlegen}>

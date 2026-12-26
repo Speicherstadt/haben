@@ -20,7 +20,12 @@ export function PlanAusgenommen({
   return (
     <section className="card" aria-labelledby="plan-ausgenommen-titel">
       <h2 id="plan-ausgenommen-titel">Nicht eingeplant</h2>
-      <p className="small muted">Einmaliges und Beendetes aus deinen Buchungen. Kommt etwas davon wieder, etwa eine jährliche Versicherung, übernimm es.</p>
+      <p className="small muted">
+        Einmaliges und Beendetes aus deinen Buchungen{" "}
+        {onUebernehmen
+          ? "und was du ausgenommen hast. Kommt etwas davon wieder, etwa eine jährliche Versicherung, übernimm es."
+          : "und von Hand Ausgenommenes."}
+      </p>
       <ScrollBox label="Nicht eingeplant">
         <table className="report-table">
           <caption className="visually-hidden">Nicht eingeplant</caption>
