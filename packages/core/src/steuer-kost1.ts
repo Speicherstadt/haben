@@ -226,7 +226,10 @@ export function mitErloesOhneKost1(
   belege: readonly Kost1JeSatz[],
 ): Map<BasisPoints, readonly Kost1Betrag[]> {
   const saetzeOhneKost1 = belege.flatMap((beleg) => [...beleg].filter(([, teile]) => teile.some(({ kost1 }) => !kost1)).map(([rate]) => rate));
-  return new Map([...gewichte, ...saetzeOhneKost1.map((rate) => [rate, [...(gewichte.get(rate) ?? []), { kost1: null, betrag: 0 }]] as const)]);
+  return new Map<BasisPoints, readonly Kost1Betrag[]>([
+    ...gewichte,
+    ...saetzeOhneKost1.map((rate) => [rate, [...(gewichte.get(rate) ?? []), { kost1: null, betrag: 0 }]] as const),
+  ]);
 }
 
 /** Ein gebuchter Stand als Gewichte, etwa für die Erstattung nach einem Storno */
