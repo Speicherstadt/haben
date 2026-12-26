@@ -197,10 +197,10 @@ Hast du bei einem Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabe
 
 Am Bankumsatz steht kein Kontakt. Haben ordnet eine Aufladung deshalb so zu:
 
-1. Ist sie schon mit einer Rechnung verrechnet, gehört sie zu deren Kontakt, auch wenn du über einen Zahlungsdienst gezahlt hast. Haben Rechnungen mehrerer Kontakte sie verbraucht, steht sie bei jedem davon.
+1. Ist sie schon mit einer Rechnung verrechnet, gehört sie zu deren Kontakt, auch wenn du über einen Zahlungsdienst gezahlt hast. Sind Rechnungen mehrerer Kontakte mit ihr verrechnet, steht sie bei jedem davon mit demselben Rest.
 2. Sonst zählt die IBAN der Gegenseite, danach ihr Name, wenn er genauso am Kontakt steht (Groß- und Kleinschreibung egal). Tragen mehrere Kontakte dieselbe Angabe, zählt der einzige aktive Lieferant darunter.
 
-Fehlt eine Aufladung, verrechne sie mit einer Rechnung, in der dieser Kontakt als Lieferant gewählt ist. Hast du direkt an den Anbieter gezahlt, kannst du stattdessen seine IBAN am Kontakt eintragen. Die IBAN eines Zahlungsdienstes gehört dort nicht hin: Haben schlägt sie für Überweisungen an den Anbieter vor.
+Fehlt eine Aufladung, verrechne sie mit einer Rechnung, in der dieser Kontakt als Lieferant gewählt ist. Hast du direkt an den Anbieter gezahlt, kannst du stattdessen seine IBAN am Kontakt eintragen. Die IBAN eines Zahlungsdienstes gehört dort nicht hin: Haben überweist an sie, wenn du Rechnungen des Anbieters bezahlst.
 
 ## SEPA-Lastschriftmandate
 
