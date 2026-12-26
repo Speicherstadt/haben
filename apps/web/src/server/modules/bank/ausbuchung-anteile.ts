@@ -5,6 +5,7 @@ import {
   kost1Summe,
   mitAllenSaetzen,
   settlementTaxShares,
+  type BasisPoints,
   type Cents,
   type InvoiceTotals,
   type TaxShare,
@@ -56,9 +57,13 @@ export async function ausbuchungsAnteile(
   // Unterschied ist dann ihr ganzer Betrag; den kann nur eine Zahlung nachholen, die Ausbuchung ginge nicht auf.
   const shares = summe(berechnet.flatMap((s) => [s.base, s.tax])) === amount ? berechnet : anteile(false);
   // Mit einem neuen Satz mindert sie die Entgelte nicht (restNachKorrekturen), kann aber einer Kostenstelle ihren Umsatz genommen
-  // haben (#4180). Fällt mehr aus, als nach allen Korrekturen bleibt, zählt sie auch dann nicht.
-  const bleibt = totals.gross + summe(korrekturen.map((k) => k.offen + k.verrechnet + k.erstattet));
-  const nachErstattung = entgelt !== zuErledigen || (korrekturen.some((k) => k.erstattet !== 0) && ausgebucht <= bleibt);
+  // haben (#4180). Fällt zu einem Satz mehr aus, als nach allen Korrekturen bleibt, zählt sie auch dann nicht: Der Überschuss
+  // träfe sonst eine Kostenstelle, die sie nicht berührt.
+  const jeSatz = (rate: BasisPoints, teile: readonly TaxShare[]) => summe(teile.flatMap((t) => (t.rate === rate ? [t.base, t.tax] : [])));
+  const belege = [totals, ...korrekturen.map((k) => korrekturTotals.get(k.id)!)].flatMap((beleg) => beleg.taxes);
+  const ausfall = [...bisher.filter((b) => !b.zahlung).flatMap((b) => b.shares), ...shares];
+  const passt = shares.every(({ rate }) => jeSatz(rate, ausfall) <= jeSatz(rate, belege));
+  const nachErstattung = entgelt !== zuErledigen || (korrekturen.some((k) => k.erstattet !== 0) && passt);
   return {
     shares: entgelt !== zuErledigen || korrekturen.some((k) => k.offen < 0) ? mitAllenSaetzen(totals, shares) : shares,
     recorded,

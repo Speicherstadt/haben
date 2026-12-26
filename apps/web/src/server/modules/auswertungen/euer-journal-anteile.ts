@@ -3,6 +3,7 @@ import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { KorrekturUndAusbuchung, Verrechnung } from "./euer-journal-ausgleiche.ts";
 import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 import {
+  gebuchtVor4180,
   kostenDerAusbuchung,
   kostenNachVorlagen,
   kostenZusammen,
@@ -267,6 +268,18 @@ export function rechnungsAnteile(
   let erfasst = leer;
 
   const { jeZeile, jeSchluessel } = sichten(kr, zeilen, gesamt);
+  /**
+   * Ob `b` bei Ist den Rest im Schritt einer Zahlung ausbucht und beide gebucht sind wie vor #4180: ohne erstattete Korrektur immer,
+   * sonst nur ältere (gebuchtVor4180). Dann zählen sie auch wie davor, damit frühere Jahre bleiben, wie sie waren.
+   */
+  const wieVor4180 = (b: Buchung) => {
+    if (!korrektur?.zahlungenMelden || !ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b))) return false;
+    const bisDahin = (a: Buchung) => a.position! <= b.position!;
+    const { belege = [], erstattungen = [] } = korrektur;
+    if (erstattungen.filter(bisDahin).reduce((summe, e) => summe + offenerSaldo(e), 0) === 0) return true;
+    const ausbuchungen = ausgleiche.filter((a) => bisDahin(a) && istAusbuchung(a.kontenrahmen, a.zeilen));
+    return gebuchtVor4180(ausbuchungen, [{ kontenrahmen: kr, zeilen }, ...belege.filter(bisDahin)]);
+  };
   const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht, bisher: Stand) => {
     const betrag = -offenerSaldo(b);
     const restOhne = (weg: readonly Verrechnung[]) => sicht.rest(weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
@@ -289,15 +302,10 @@ export function rechnungsAnteile(
     if (!mitKosten || !wieGebucht || !istAusbuchung(b.kontenrahmen, b.zeilen)) return eigen;
     // Stehen Zahlungen noch bei der Kostenstelle einer zurückgenommenen Position, verschiebt sie die nächste Zahlung oder die
     // Berichtigung. Eine Ausbuchung nähme die Verschiebung auf sich, und dort zählt sie nicht.
-    const bisDahin = (a: Buchung) => a.position! <= b.position!;
-    const nachZahlung =
-      korrektur?.zahlungenMelden && ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b))
-        ? {
-            ausbuchungen: ausgleiche.filter((a) => bisDahin(a) && istAusbuchung(a.kontenrahmen, a.zeilen)),
-            belege: [{ kontenrahmen: kr, zeilen }, ...(korrektur.belege ?? []).filter(bisDahin)],
-          }
-        : undefined;
-    return { ...eigen, kosten: kostenDerAusbuchung(kr, b, vorlagen, { betrag, anteile: eigen.anteile }, nachZahlung) };
+    const kostenanteile = wieVor4180(b)
+      ? kostenNachVorlagen(vorlagen, betrag, eigen.anteile)
+      : kostenDerAusbuchung(kr, b, vorlagen, { betrag, anteile: eigen.anteile });
+    return { ...eigen, kosten: kostenanteile };
   };
   /**
    * Bei Ist trägt eine Zahlung, deren Schritt danach den Rest ausbucht, je Kostenstelle nur, was nach der Ausbuchung übrig ist, wie
@@ -306,7 +314,7 @@ export function rechnungsAnteile(
   const mitAusbuchungDanach = (eigen: Stand, zahlung: Buchung, sicht: Sicht): Stand => {
     if (!mitKosten || !korrektur?.zahlungenMelden) return eigen;
     const danach = ausgleiche.find((a) => ausbuchungFolgt(zahlung, a));
-    if (!danach) return eigen;
+    if (!danach || wieVor4180(danach)) return eigen;
     const bezahlt = verrechneStand(erfasst, eigen, 1);
     const ausbuchung = eigenerAnteil(danach, danach.position!, true, sicht, bezahlt);
     const { betrag, anteile } = verrechneStand(bezahlt, ausbuchung, 1);

@@ -179,8 +179,9 @@ export interface KorrekturUndAusbuchung {
   ab: number;
   /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlung vor Leistung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
   zahlungenMelden: boolean;
-  /** Nur mit Kostenstellen: die Buchungen ihrer Korrekturen */
+  /** Nur mit Kostenstellen: die Buchungen ihrer Korrekturen und die über Bank oder Kasse, die sie erstatten */
   belege?: readonly Buchung[] | undefined;
+  erstattungen?: readonly Buchung[] | undefined;
 }
 
 /** Je Rechnung mit Ausbuchung unter `ausgleiche`, ab wann sie eine Korrektur hat; ohne gebuchte Korrektur fehlt sie */
@@ -213,6 +214,10 @@ export async function korrekturUndAusbuchungJe(
   const position = await positionen(q, [...[...korrekturen.values()].flat(), ...belege.map((b) => b.id)]);
   const belegeVon = new Map<string, Buchung[]>();
   for (const b of belege) anhaengen(belegeVon, rechnungVon.get(b.sourceId)!, { ...b, position: position.get(b.id) ?? Infinity });
+  const erstattungenVon = new Map<string, Buchung[]>();
+  if (mitKostenstellen)
+    for (const [id, liste] of await ausgleichsBuchungenJe(q, [...rechnungVon.keys()]))
+      for (const b of liste) if (!istAusbuchung(b.kontenrahmen, b.zeilen)) anhaengen(erstattungenVon, rechnungVon.get(id)!, b);
   const taxes = invoiceTaxReader(q);
   const result = new Map<string, KorrekturUndAusbuchung>();
   for (const block of bloecke([...korrekturen.keys()]))
@@ -220,7 +225,8 @@ export async function korrekturUndAusbuchungJe(
       const korrigiert = Math.min(...korrekturen.get(r.id)!.map((id) => position.get(id) ?? Infinity));
       const zahlungenMelden = await taxes.paymentsReportVat(r);
       const { position: ausbuchung, schritt } = ausgebucht.get(r.id)!;
-      result.set(r.id, { ab: Math.max(korrigiert, zahlungenMelden ? schritt : ausbuchung), zahlungenMelden, belege: belegeVon.get(r.id) });
+      const ab = Math.max(korrigiert, zahlungenMelden ? schritt : ausbuchung);
+      result.set(r.id, { ab, zahlungenMelden, belege: belegeVon.get(r.id), erstattungen: erstattungenVon.get(r.id) });
     }
   return result;
 }
