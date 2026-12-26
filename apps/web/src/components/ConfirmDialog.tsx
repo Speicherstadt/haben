@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSwipeToClose } from "../lib/use-swipe-to-close.ts";
 import { SheetGrip } from "./SheetGrip.tsx";
@@ -29,6 +29,12 @@ type ConfirmDialogProps = {
    * Knopf, bei `gesperrt` ebenso gesperrt
    */
   zweite?: { label: string; onConfirm: () => void };
+  /**
+   * Der Auslöser, wenn er beim Öffnen noch gesperrt ist, weil die Rückfrage erst mit der Antwort des Servers kommt (#4135):
+   * Er hat den Fokus dann schon verloren und bekommt ihn nach dem Schließen. Steht der Fokus beim Öffnen woanders, etwa in
+   * einem Feld, in dem man inzwischen schreibt, geht er dorthin zurück
+   */
+  fokusDanach?: RefObject<HTMLElement | null>;
   /** Die Folgen, als ein oder mehrere Absätze */
   children: ReactNode;
 };
@@ -80,6 +86,7 @@ function OpenConfirmDialog({
   acknowledge,
   gesperrt = false,
   zweite,
+  fokusDanach,
   children,
 }: Omit<ConfirmDialogProps, "open">) {
   const titleId = useId();
@@ -96,9 +103,14 @@ function OpenConfirmDialog({
     cancel.current?.focus();
     // Der Dialog verschwindet aus dem Dokument, ohne close(): Dann gibt der Browser den Fokus nicht von selbst zurück
     return () => {
-      if (trigger instanceof HTMLElement) returnFocus(trigger);
+      const ausloeser = fokusDanach?.current;
+      // Verloren heißt: auf body oder, in Safari nach einem Klick, auf <main>. Beide enthalten den Auslöser
+      const ziel = ausloeser && trigger?.contains(ausloeser) ? ausloeser : trigger;
+      if (ziel instanceof HTMLElement) returnFocus(ziel);
+      // Das Element kann inzwischen weg oder versteckt sein, etwa in einem Flyout, das sich mit dem Öffnen geschlossen hat
+      if (ausloeser && ziel !== ausloeser && document.activeElement === document.body) returnFocus(ausloeser);
     };
-  }, []);
+  }, [fokusDanach]);
 
   return (
     <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={bodyId} onClose={onClose}>
