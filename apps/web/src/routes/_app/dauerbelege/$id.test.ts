@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
+  search: {} as { betrag?: number },
   context: { rechtsform: "einzelunternehmen" },
 }));
 
@@ -29,6 +30,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
     options,
     useLoaderData: () => state.data,
+    useSearch: () => state.search,
     useRouteContext: () => state.context,
   }),
   notFound: () => new Error("notFound"),
@@ -138,5 +140,48 @@ describe("Eigenes Konto aus einem anderen Kontenrahmen (#3673)", () => {
     expect(renderDetail()).not.toContain("anderen Kontenrahmen");
     state.data = mit([], { status: "beendet" });
     expect(renderDetail()).not.toContain("anderen Kontenrahmen");
+  });
+});
+
+describe("Neuer Betrag aus dem Bankabgleich (#4053)", () => {
+  const software = { taxRate: 1900, net: 41_18, tax: 7_82, category: "software" } as Vorlage["amounts"][number];
+  const zeige = (betrag: number | undefined, felder: Partial<Vorlage> = {}) => {
+    state.search = betrag === undefined ? {} : { betrag };
+    state.data = detail(vorlage({ amounts: [software], ...felder }));
+    return renderDetail();
+  };
+  /** Wert des Felds mit diesem Namen, etwa „Netto Position 1 in Euro“ */
+  const feld = (html: string, name: string) => {
+    const [eingabe] = [...html.matchAll(/<input[^>]*>/g)].map(([tag]) => tag).filter((tag) => tag.includes(`aria-label="${name}"`));
+    return /value="([^"]*)"/.exec(eingabe ?? "")?.[1];
+  };
+  beforeEach(() => {
+    state.search = {};
+  });
+
+  it("trägt 59,00 € statt 49,00 € ein und sagt, dass noch nichts gespeichert ist", () => {
+    const html = zeige(59_00);
+    expect(html).toContain("Neuer Betrag aus dem Bankabgleich: 59,00\u00a0€ statt 49,00\u00a0€.");
+    expect(html).toContain("noch nicht gespeichert");
+    expect(feld(html, "Netto Position 1 in Euro")).toBe("49,58");
+    expect(feld(html, "Umsatzsteuer Position 1 in Euro")).toBe("9,42");
+  });
+
+  it("ohne Betrag oder mit dem geltenden bleibt die Seite wie bisher", () => {
+    for (const html of [zeige(undefined), zeige(49_00)]) {
+      expect(html).not.toContain("Neuer Betrag aus dem Bankabgleich");
+      expect(feld(html, "Netto Position 1 in Euro")).toBe("41,18");
+    }
+  });
+
+  it("mehrere Positionen: Beträge bleiben, der Hinweis nennt den neuen", () => {
+    const html = zeige(70_00, { amounts: [software, { ...software, taxRate: 700, net: 10_00, tax: 70 } as Vorlage["amounts"][number]] });
+    expect(html).toContain("Neuer Betrag aus dem Bankabgleich: 70,00\u00a0€ statt 59,70\u00a0€.");
+    expect(html).toContain("mehrere Positionen");
+    expect(feld(html, "Netto Position 1 in Euro")).toBe("41,18");
+  });
+
+  it("beendet: kein Formular, also auch kein Hinweis", () => {
+    expect(zeige(59_00, { status: "beendet" })).not.toContain("Neuer Betrag aus dem Bankabgleich");
   });
 });

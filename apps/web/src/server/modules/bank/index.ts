@@ -77,6 +77,7 @@ export { addAllocationFile, allocationFile } from "./allocation-files.ts";
 export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-notes.ts";
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
+export { type DauerbelegPreis, umsaetzeMitNeuemPreis, type UmsatzMitNeuemPreis } from "./dauerbeleg-preis.ts";
 export { umsaetzeMitStand, umsatzMitStand, type UmsatzMitStand } from "./umsatz-stand.ts";
 export { openItems } from "./offene-posten.ts";
 export { korrekturStaende, restNachKorrekturen, type StandDerKorrektur } from "./rest-nach-korrekturen.ts";

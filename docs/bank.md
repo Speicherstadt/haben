@@ -456,6 +456,26 @@ Belege aus einem [Dauerbeleg](belege.md#dauerbelege) (Miete, Versicherung, Leasi
 
 Haben bucht einen Dauerbeleg nie von selbst, auch nicht bei einem eindeutigen Treffer.
 
+#### Anders abgebucht als im Dauerbeleg
+
+Werden statt 49,00 € auf einmal 59,00 € abgebucht, steht am Umsatz „Dauerbeleg Software: 59,00 € statt 49,00 €“, solange der Umsatz noch ganz offen ist. Auf der [Übersicht](einrichtung.md#die-übersicht) steht dafür eine Aufgabe unter **Zu erledigen**.
+
+- **Beleg prüfen** öffnet den angelegten Beleg. Trägst du dort den neuen Betrag ein und speicherst, schlägt Haben ihn zum Buchen und Zuordnen vor; bei § 13b oder innergemeinschaftlichem Erwerb buchst du auf der Belegseite.
+- **Ab jetzt 59,00 €** öffnet den Dauerbeleg mit dem neuen Betrag im Formular. Er gilt erst, wenn du speicherst, und nur für künftige Belege. Bei mehreren Positionen trägst du die neuen Beträge selbst ein. Der Knopf fehlt, wenn der Dauerbeleg beendet ist oder den Betrag schon trägt und wenn der Beleg auf § 13b oder innergemeinschaftlichen Erwerb umgestellt ist.
+
+Haben ändert, bucht und ordnet dabei nichts von selbst zu. Zum neuen Preis gehört in der Regel eine neue Rechnung.
+
+Der Hinweis erscheint nur, wenn alles davon zutrifft:
+
+- Der Ausgang geht an die IBAN, die am [Kontakt](kontakte.md) des Lieferanten steht.
+- Der Betrag weicht um höchstens die Hälfte vom Betrag des Belegs ab, bei 49,00 € also von 24,50 € bis 73,50 €.
+- Zwischen Buchungstag und Datum des Belegs liegen höchstens zehn Tage.
+- Der Beleg ist in Euro, noch nicht gebucht und wird über das Geschäftskonto bezahlt.
+- Kein anderer ungebuchter Beleg aus einem Dauerbeleg dieses Lieferanten passt genau zum Betrag. Belege, deren Datum mehr als zehn Tage nach der Buchung liegt, zählen dabei nicht.
+- Der Umsatz steht nicht unter Verdacht, doppelt importiert zu sein.
+
+Passen mehrere Dauerbelege desselben Lieferanten, nennt Haben alle, bis einer angepasst ist, und wählt keinen aus. Ist der Dauerbeleg angepasst, verschwindet die Aufgabe, und am Umsatz bleibt der alte Beleg zu prüfen.
+
 ### Regelmäßige Abbuchung: Dauerbeleg vorschlagen
 
 Bucht dieselbe Gegenpartei im gleichen Abstand denselben Betrag ab, etwa ein Abo oder eine Versicherung, steht am Umsatz **Regelmäßige Abbuchung** mit dem Intervall und dem Tag, um den die nächste zu erwarten ist. Alle Vorschläge zusammen stehen unter [Auswertungen › Verträge](auswertungen.md#verträge).
