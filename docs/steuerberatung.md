@@ -26,7 +26,7 @@ Die Steuerberatung sieht:
 - **Rechnungen**, nur festgeschriebene, mit PDF, XML und Anhängen, dazu ihre Mahnungen
 - die [Schnellsuche](suche.md#steuerberatung) über diese Seiten, Rechnungen, Belege, Buchungen und Sachkonten
 - die gefilterten [Rechnungen](rechnungen.md#liste-als-zip) und [Belege](belege.md#liste-und-status) als ZIP
-- **Exporte**: Jahresarchiv (ZIP; bei Rechnungsentwürfen, Angeboten, Lohn, Einstellungen und Zugängen nennt das [Änderungsprotokoll](exporte.md#jahresexport) darin nur, dass sich etwas geändert hat, nicht was), DATEV-Buchungsstapel, Saldenliste; mit [Personenkonten](exporte.md#personenkonten) lädt der Inhaber einen Stapel mit neuen Debitoren oder Kreditoren einmal selbst herunter
+- **Exporte**: Jahresarchiv (ZIP; alte und neue Werte nennt das [Änderungsprotokoll](exporte.md#jahresexport) darin nur bei Buchhaltung und Stammdaten, für eine Prüfung (Z3) lädt der Inhaber das Archiv), DATEV-Buchungsstapel, Saldenliste; mit [Personenkonten](exporte.md#personenkonten) lädt der Inhaber einen Stapel mit neuen Debitoren oder Kreditoren einmal selbst herunter
 
 Nicht für die Steuerberatung sind:
 

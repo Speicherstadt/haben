@@ -19,9 +19,11 @@ kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbesta
 kasse/belege/<Nr.>/      Nur wenn vorhanden: Dateien zu Einlagen, Entnahmen und Geld von
                          oder zur Bank, je Nummer im Kassenbuch ein Ordner.`;
 
-const OHNE_WERTE = `Dieses Archiv ist mit dem Zugang der Steuerberatung geladen: Bei Rechnungsentwürfen,
-Angeboten, Lohn, Einstellungen und Zugängen steht in audit.csv nur, dass sich etwas
-geändert hat, ohne alten und neuen Wert. Vollständig lädt der Inhaber das Archiv.
+const OHNE_WERTE = `Dieses Archiv ist mit dem Zugang der Steuerberatung geladen: Alte und neue
+Werte stehen in audit.csv nur bei Buchhaltung und Stammdaten, also festgeschriebenen
+Rechnungen, Belegen, Buchungen, Bank, Kasse, Umsatzsteuer, Anlagen, Kontakten und
+Firmendaten. Bei allem anderen steht dort nur, dass sich etwas geändert hat.
+Für eine Prüfung (Z3) lädt der Inhaber das Archiv.
 `;
 
 export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined, leser: ArchivLeser = "inhaber"): string {
