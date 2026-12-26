@@ -113,7 +113,9 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
       {!leer && <h3 id="eigene-layouts-heading">Eigene Layouts</h3>}
       <div className="stack">
         {leer ? (
-          <p className="small muted">Noch keine eigenen Layouts.</p>
+          <p className="small muted" style={{ marginBottom: 0 }}>
+            Noch keine eigenen Layouts.
+          </p>
         ) : (
           <ul className="own-layouts" data-scrolls={layouts.length >= 7 || undefined}>
             {layouts.map((layout) => (
@@ -156,17 +158,17 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
   const reload = useServerFn(reloadLayoutPackages);
   const [deleting, setDeleting] = useState(false);
   const zeile = useRef<HTMLLIElement>(null);
+  const formular = useRef<HTMLFormElement>(null);
   const feld = useRef<HTMLInputElement>(null);
   const umbenennen = useRef<HTMLButtonElement>(null);
 
-  /** Der Auslöser verschwindet mit der Aktion, der Fokus geht auf die Meldung */
-  const mitFokus = async (work: () => Promise<unknown>, text: string) => {
-    const li = zeile.current;
+  /** Der Auslöser verschwindet mit der Aktion, der Fokus geht auf die Meldung; `weg` ist, was mit ihm verschwindet */
+  const mitFokus = async (work: () => Promise<unknown>, text: string, weg: Element | null = null) => {
     const ok = await run(async () => {
       await work();
       await router.invalidate();
     });
-    if (ok) setNotice({ tone: "ok", text, ...(!fokusWoanders(li) && { fokus: true }) });
+    if (ok) setNotice({ tone: "ok", text, ...(!fokusWoanders(weg) && { fokus: true }) });
   };
 
   const feldAuf = () => {
@@ -174,7 +176,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
     feld.current?.focus();
   };
   const feldZu = () => {
-    if (!fokusWoanders(zeile.current)) umbenennen.current?.focus();
+    if (!fokusWoanders(formular.current)) umbenennen.current?.focus();
     setName(null);
   };
 
@@ -189,6 +191,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
         </div>
       ) : (
         <form
+          ref={formular}
           noValidate
           className="own-layout-rename"
           onSubmit={nachPruefung((event) => {
@@ -240,7 +243,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
         title={`Layout „${layout.name}“ löschen?`}
         confirmLabel="Layout löschen"
         danger
-        onConfirm={() => void mitFokus(() => remove({ data: layout.id }), "Gelöscht. Wo es zugeordnet war, gilt wieder das eingebaute Layout.")}
+        onConfirm={() => void mitFokus(() => remove({ data: layout.id }), "Gelöscht. Wo es zugeordnet war, gilt wieder das eingebaute Layout.", zeile.current)}
         onClose={() => setDeleting(false)}
       >
         <p>Wo es zugeordnet ist, gilt danach wieder das eingebaute Layout. Festgeschriebene Belege behalten ihr PDF.</p>
