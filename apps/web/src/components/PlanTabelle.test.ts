@@ -56,9 +56,10 @@ describe("Tabellen der Planung (#1611)", () => {
     const versicherung = z({ kostenart: "versicherungen", betraege: [60_000] });
     const steuern = z({ kostenart: "betrieblicheSteuern", betraege: [42_000] });
     const beide = tabelle([versicherung, steuern, { ...POLICE, ausgenommen: null }], undefined);
-    expect(beide).toContain('<th scope="row">Versicherungen und Beiträge</th>');
-    expect(beide).toContain('<th scope="row">Betriebliche Steuern</th>');
-    expect(beide).toContain('Haftpflicht AG<div class="small muted">Versicherungen und Beiträge</div>');
+    const herkunft = '<div class="small muted">Bisherige Buchungen';
+    expect(beide).toContain(`<th scope="row">Versicherungen und Beiträge${herkunft}</div>`);
+    expect(beide).toContain(`<th scope="row">Betriebliche Steuern${herkunft}</div>`);
+    expect(beide).toContain(`Haftpflicht AG${herkunft} · Versicherungen und Beiträge</div>`);
     expect(tabelle([versicherung], undefined)).not.toContain("Versicherungen und Beiträge");
   });
 

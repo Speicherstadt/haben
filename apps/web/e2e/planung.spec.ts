@@ -95,6 +95,15 @@ test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über d
     await expect(zeile("Vorschlag")).toContainText("120,00 €");
     await expect(uebernehmen).toHaveCount(0);
 
+    // Am Handy steht der Knopf ganz in der Karte, nicht hinter dem Rand der Tabelle
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize(HANDY);
+    const breite = async (el: Locator) => (await el.boundingBox())!.width;
+    const details = page.getByRole("region", { name: `Zinsen und sonstige Aufwendungen · ${JAHR}` });
+    const [zeileBreit, karteBreit] = [await breite(details.getByRole("row").filter({ has: nichtEinplanen })), await breite(details.getByRole("heading"))];
+    await page.setViewportSize(desktop);
+    expect(zeileBreit).toBeCloseTo(karteBreit, 0);
+
     await nichtEinplanen.click();
     await expect(meldung("zählt im Vorschlag nicht mehr.")).toBeFocused();
     await expect(posten).toBeVisible();
