@@ -1,4 +1,5 @@
-import { formatDecimal, formatEuro, taxOf, type BasisPoints, type Cents } from "./money.ts";
+import { belegAnteile } from "./beleg-anteile.ts";
+import { formatDecimal, formatEuro, taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 
 /*
  * Angaben zu einer Bewirtung von Geschäftspartnern (#4055). § 4 Abs. 5 Satz 1 Nr. 2 EStG verlangt Ort, Tag, Teilnehmer,
@@ -53,6 +54,8 @@ export interface BelegDerBewirtung {
   currency: string;
   /** § 13b oder Erwerb: Gezahlt wird netto, die selbst berechnete Steuer gehört nicht zur Höhe (wie restLautBeleg) */
   reverseCharge: string | null;
+  /** Nur an einem gebuchten Beleg aus der Zeit vor den Positionen (#1975); mit Positionen 0, dort ist „davon privat“ eine Entnahme */
+  privateShare: Prozent;
   /** Beträge je Satz; gebraucht nur bei Fremdwährung */
   amounts: readonly { taxRate: BasisPoints; originalNet?: Cents | null; originalTax?: Cents | null }[];
 }
@@ -73,11 +76,12 @@ function lautBeleg(positionen: readonly Bewirtungsposition[], taxRate: BasisPoin
  * Höhe und Trinkgeld aus den Positionen. Bei Fremdwährung laut Beleg: In Euro änderte sie der Kurs, der erst nach dem
  * Bestätigen kommen kann, und die Bestätigung gälte nicht mehr
  */
-export function bewirtungsbetraege(positionen: readonly Bewirtungsposition[], { currency, reverseCharge, amounts }: BelegDerBewirtung): Bewirtungsbetraege {
+export function bewirtungsbetraege(positionen: readonly Bewirtungsposition[], beleg: BelegDerBewirtung): Bewirtungsbetraege {
+  const { currency, reverseCharge, privateShare, amounts } = beleg;
   const summe = (liste: readonly Bewirtungsposition[]): Cents => {
     const saetze = [...new Set(liste.map((p) => p.taxRate))];
     const betraege = currency === "EUR" ? liste : saetze.map((satz) => lautBeleg(liste, satz, amounts));
-    return betraege.reduce((s, b) => s + b.net + (reverseCharge ? 0 : b.tax), 0);
+    return betraege.reduce((s, b) => s + belegAnteile(b.net + (reverseCharge ? 0 : b.tax), privateShare).business, 0);
   };
   const bewirtung = positionen.filter((p) => p.category === BEWIRTUNG);
   return { gross: summe(bewirtung), tip: summe(bewirtung.filter(istTrinkgeld)), currency };

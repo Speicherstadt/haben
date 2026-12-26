@@ -14,7 +14,7 @@ import {
 
 /* Angaben zur Bewirtung (#4055): § 4 Abs. 5 Satz 1 Nr. 2 EStG, BMF 19.11.2025 (BStBl I S. 1938). Alle Namen und Beträge erfunden. */
 
-const EURO = { currency: "EUR", reverseCharge: null, amounts: [] };
+const EURO = { currency: "EUR", reverseCharge: null, privateShare: 0, amounts: [] };
 
 const angaben: Bewirtungsangaben = {
   occasion: "Abstimmung zum Relaunch der Website",
@@ -73,13 +73,13 @@ describe("Positionen einer Bewirtung", () => {
       { taxRate: 1900, originalNet: 5_000, originalTax: 950 },
       { taxRate: 0, originalNet: 500, originalTax: 0 },
     ];
-    expect(bewirtungsbetraege(positionen, { currency: "USD", reverseCharge: null, amounts })).toEqual({ gross: 6_450, tip: 500, currency: "USD" });
+    expect(bewirtungsbetraege(positionen, { ...EURO, currency: "USD", amounts })).toEqual({ gross: 6_450, tip: 500, currency: "USD" });
   });
 
   it("nimmt bei Fremdwährung die Steuer laut Beleg auf den Cent, bei gemischten Kategorien anteilig", () => {
     // 119,00 CHF zu 7 %: aus dem Netto gerechnet wären es 118,99
     const amounts = [{ taxRate: 700, originalNet: 11_121, originalTax: 779 }];
-    const chf = { currency: "CHF", reverseCharge: null, amounts };
+    const chf = { ...EURO, currency: "CHF", amounts };
     const allein = [
       { ...position(700, 5_000, 350), originalNet: 5_560 },
       { ...position(700, 5_000, 350), originalNet: 5_561 },
@@ -97,14 +97,33 @@ describe("Positionen einer Bewirtung", () => {
       { ...position(700, 5_504, 386), originalNet: null },
       { ...position(1900, 1_757, 334), originalNet: null },
     ];
-    expect(bewirtungsbetraege(altbestand, { currency: "CHF", reverseCharge: null, amounts }).gross).toBe(8_400);
+    expect(bewirtungsbetraege(altbestand, { ...EURO, currency: "CHF", amounts }).gross).toBe(8_400);
+  });
+
+  it.each([
+    ["EUR", 50, 4_200],
+    ["CHF", 50, 4_200],
+    ["EUR", 33, 5_628],
+    ["EUR", 100, 0],
+  ])("zieht dort den Privatanteil ab, der am Beleg steht: %s, %i %%", (currency, privateShare, gross) => {
+    const saetze = [position(700, 5_794, 406), position(1900, 1_849, 351)];
+    const amounts = saetze.map((p) => ({ taxRate: p.taxRate, originalNet: p.net, originalTax: p.tax }));
+    const beleg = { ...EURO, currency, amounts, privateShare };
+    expect(
+      bewirtungsbetraege(
+        saetze.map((p) => ({ ...p, originalNet: null })),
+        beleg,
+      ),
+    ).toEqual({ gross, tip: 0, currency });
   });
 
   it("zählt bei § 13b und Erwerb nur, was gezahlt wird", () => {
     const catering = [position(1900, 10_000, 1_900)];
     expect(bewirtungsbetraege(catering, { ...EURO, reverseCharge: "drittland" }).gross).toBe(10_000);
     const amounts = [{ taxRate: 1900, originalNet: 12_000, originalTax: 2_280 }];
-    expect(bewirtungsbetraege([{ ...catering[0]!, originalNet: 12_000 }], { currency: "USD", reverseCharge: "drittland", amounts }).gross).toBe(12_000);
+    expect(bewirtungsbetraege([{ ...catering[0]!, originalNet: 12_000 }], { ...EURO, currency: "USD", reverseCharge: "drittland", amounts }).gross).toBe(
+      12_000,
+    );
   });
 });
 

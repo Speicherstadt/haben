@@ -18,6 +18,11 @@ import { aenderePosition, aenderePositionen, type Basis, gefuellt, neuePosition,
  * Teilnehmer, Ort und Tag. Der Abschnitt steht in -beleg-bewirtung-abschnitt.tsx.
  */
 
+const alsKategorie = (p: PositionState) => ({ category: p.category || null });
+
+/** Bewirtung, die Haben speichert und bucht; eine leere Zeile zählt noch nicht (gefuellt) */
+const traegtBewirtung = (positionen: readonly PositionState[]): boolean => hatBewirtung(gefuellt(positionen).map(alsKategorie));
+
 const nettosumme = (positionen: readonly PositionState[]): Cents => positionen.reduce((summe, p) => summe + (p.net ?? 0), 0);
 
 /** Trinkgeld aus den Positionen und die Bewirtung daneben (netto), in der Währung des Belegs */
@@ -114,10 +119,8 @@ export function bewirtungFuerSpeichern(
   daten: Bewirtungsdaten,
   positionen: readonly PositionState[],
 ): Bewirtungsangaben | undefined {
-  return hatBewirtung(gefuellt(positionen).map(alsKategorie)) && eingetragen(felder, beleg, daten) ? bewirtungsangaben(felder, beleg) : undefined;
+  return traegtBewirtung(positionen) && eingetragen(felder, beleg, daten) ? bewirtungsangaben(felder, beleg) : undefined;
 }
-
-const alsKategorie = (p: PositionState) => ({ category: p.category || null });
 
 /**
  * Angaben an einer Position ohne Betrag gingen beim Speichern still verloren, denn die Position zählt noch nicht (gefuellt):
@@ -130,7 +133,7 @@ export function bewirtungOhneBetrag(
   positionen: readonly PositionState[],
 ): Record<string, string> {
   const leer = positionen.find((p) => p.category === "bewirtung");
-  if (!leer || hatBewirtung(gefuellt(positionen).map(alsKategorie)) || !eingetragen(felder, beleg, daten)) return {};
+  if (!leer || traegtBewirtung(positionen) || !eingetragen(felder, beleg, daten)) return {};
   return { [`position-betrag-${leer.key}`]: "Trag zuerst den Betrag ein. Ohne ihn speichert Haben die Angaben zur Bewirtung nicht." };
 }
 
@@ -157,3 +160,6 @@ export function hinweisImFormular(
   const gleich = !eingetragen(felder, beleg, daten) && daten.fassungen.length > 0 && hoeheGleich;
   return bewirtungHinweis(gleich ? daten.fassungen : [{ ...bewirtungsangaben(felder, beleg), ...betraege, confirmed: false }, ...daten.fassungen], betraege);
 }
+
+/** Der Hinweis im Dialog „Beleg buchen?“; eine leere Zeile der Bewirtung bucht Haben nicht, dazu fehlt dort nichts */
+export const hinweisVorBuchen = (hinweis: string | null, positionen: readonly PositionState[]): string | null => (traegtBewirtung(positionen) ? hinweis : null);

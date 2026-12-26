@@ -8,6 +8,7 @@ import {
   bewirtungOhneBetrag,
   bewirtungsangaben,
   hinweisImFormular,
+  hinweisVorBuchen,
   hoehenstand,
 } from "./-beleg-bewirtung.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
@@ -29,13 +30,15 @@ export function useBewirtung(
   const [felder, setFelder] = useState<BewirtungFelder>(() => bewirtungFelder(data.document, daten));
   const hoehe = hoehenstand({ positionen, steuerLautBeleg, currency: fields.currency, reverseCharge: fields.reverseCharge });
   const [geladen] = useState(hoehe);
+  const hinweis = hinweisImFormular(felder, fields, daten, { positionen, hoeheGleich: hoehe === geladen, betraege: gespeicherteBewirtung(data).betraege });
   return {
     felder,
     /** Trägt der Beleg eine Position der Bewirtung? Sonst fehlt der Abschnitt */
     vorhanden: hatBewirtung(positionen.map((p) => ({ category: p.category || null }))),
     angaben: bewirtungsangaben(felder, fields),
     /** Was vor dem Buchen noch fehlt; sperrt nichts */
-    hinweis: hinweisImFormular(felder, fields, daten, { positionen, hoeheGleich: hoehe === geladen, betraege: gespeicherteBewirtung(data).betraege }),
+    hinweis,
+    hinweisVorBuchen: hinweisVorBuchen(hinweis, positionen),
     feldfehler: bewirtungOhneBetrag(felder, fields, daten, positionen),
     fuerSpeichern: bewirtungFuerSpeichern(felder, fields, daten, positionen),
     aendern: (patch: Partial<BewirtungFelder>) => setFelder((prev) => ({ ...prev, ...patch })),

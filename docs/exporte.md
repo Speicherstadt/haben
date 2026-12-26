@@ -144,7 +144,7 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | `protokoll/pruefwert.txt` | Prüfwert (Kopf der Hash-Kette) beim Erstellen des Archivs und am Ende des Jahres, zum Aufbewahren außerhalb des Servers |
 | `protokoll/versionen.csv` | Eingesetzte Haben- und PostgreSQL-Versionen im Jahr mit Startzeitpunkt, Bestands-Hinweis (sofern vorhanden) und Link auf die Versionshinweise, einschließlich eines noch aus dem Vorjahr laufenden Stands |
 | `verfahrensdokumentation.md` | [Verfahrensdokumentation](verfahrensdokumentation.md) in der Fassung vom Tag der Erstellung, mit Stand und Haben-Version |
-| `FEHLER.txt` | Nur wenn eine Datei nicht lesbar war oder sich das PDF des Kassenbuchs nicht erstellen ließ, mit Liste der betroffenen Dateien |
+| `FEHLER.txt` | Nur wenn eine Datei nicht lesbar war, sich das PDF des Kassenbuchs nicht erstellen ließ oder ein Bewirtungsbeleg fehlt oder die Rechnung nicht abbildet, obwohl ihr Format geht; mit Liste der betroffenen Dateien |
 | `index.xml` | Beschreibung aller CSV-Dateien für die Prüfsoftware, siehe [unten](#indexxml-für-die-prüfsoftware) |
 | `pruefsummen.sha256` | SHA-256 jeder anderen Datei im Archiv |
 

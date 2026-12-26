@@ -40,7 +40,7 @@ function zeige({
   const f = { locked: true, readOnly: true, busy: false, running: false, bewirtung: { vorhanden } } as unknown as DocumentFormState;
   const detail = {
     zustand: "gebucht",
-    document: { id: "b1", lockedAt: GEBUCHT, currency: "EUR", reverseCharge: null },
+    document: { id: "b1", lockedAt: GEBUCHT, currency: "EUR", reverseCharge: null, privateShare: 0 },
     amounts: [],
     positionen: [
       { category: "bewirtung", description: "Speisen", taxRate: 700, net: 6_000, tax: 420 },
@@ -56,7 +56,9 @@ function zeige({
 describe("Hinweis im Dialog „Beleg buchen?“", () => {
   const dialog = (hinweis: string | null, occasion: string) => {
     const angaben = { ...fassung(), occasion };
-    return renderToStaticMarkup(createElement(BewirtungVorBuchen, { f: { bewirtung: { hinweis, angaben } } as unknown as DocumentFormState }));
+    return renderToStaticMarkup(
+      createElement(BewirtungVorBuchen, { f: { bewirtung: { hinweisVorBuchen: hinweis, angaben } } as unknown as DocumentFormState }),
+    );
   };
 
   it("nennt die Folge nur, wenn etwas fehlt, und schweigt nach dem Bestätigen", () => {

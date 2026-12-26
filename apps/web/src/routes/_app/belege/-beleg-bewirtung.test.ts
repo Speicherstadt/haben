@@ -7,6 +7,7 @@ import {
   bewirtungsangaben,
   bewirtungOhneBetrag,
   hinweisImFormular,
+  hinweisVorBuchen,
   hoehenstand,
   trinkgeldSetzen,
   trinkgeldText,
@@ -145,6 +146,13 @@ describe("Angaben zur Bewirtung im Formular", () => {
         rechnung().map((p) => ({ ...p, category: "buero" as const })),
       ),
     ).toBeNull();
+  });
+
+  it("schweigt im Dialog „Beleg buchen?“ zu einer leeren Zeile, die Haben nicht bucht", () => {
+    const leer = { ...neuePosition([], 1900), category: "bewirtung" as const };
+    const buero = rechnung().map((p) => ({ ...p, category: "buero" as const }));
+    expect(hinweisVorBuchen("Zur Bewirtung fehlt noch der Anlass.", [...buero, leer])).toBeNull();
+    expect(hinweisVorBuchen("Zur Bewirtung fehlt noch der Anlass.", [...rechnung(), leer])).toBe("Zur Bewirtung fehlt noch der Anlass.");
   });
 
   it("merkt vor dem Speichern alles, was die Höhe ändert", () => {

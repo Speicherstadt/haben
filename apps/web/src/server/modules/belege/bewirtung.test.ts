@@ -127,13 +127,13 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
     expect(await freigabe.belegMitVersionBuchen(actor, id, await version(id), {})).toEqual({ ok: true, gebucht: true });
   });
 
-  it("rechnet Trinkgeld mit Privatanteil in der REST-API wie im Formular", async () => {
+  it.each([{}, { currency: "CHF", exchangeRate: "0,95" }])("rechnet Trinkgeld mit Privatanteil in der REST-API wie im Formular: %o", async (waehrung) => {
     const positions = [
       ...eingabe().positions!,
       { ...TRINKGELD, net: 300 },
       { category: "privatentnahme", taxRate: 0, net: 300, description: "", parentId: 3 },
     ] as DocumentInput["positions"];
-    expect(await freigabe.belegBuchungsvorschau(await entwurf({ positions }))).not.toHaveProperty("problem");
+    expect(await freigabe.belegBuchungsvorschau(await entwurf({ positions, ...waehrung }))).not.toHaveProperty("problem");
   });
 
   it("nennt in der Buchungsvorschau der REST-API, was zur Bewirtung fehlt, und bucht trotzdem", async () => {
@@ -235,16 +235,19 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
     expect((await belege.hospitalityVersions(id))[0]).toMatchObject({ gross: 10_000, confirmed: true });
   });
 
-  it("ergänzt einen gebuchten Beleg in Fremdwährung aus der Zeit vor den Positionen mit der Höhe laut Beleg", async () => {
-    const id = await entwurf({ currency: "CHF", exchangeRate: "0,95" });
+  it.each([
+    ["in Fremdwährung mit der Höhe laut Beleg", { currency: "CHF", exchangeRate: "0,95" }, 0, 8_400],
+    ["ohne seinen Privatanteil", { currency: "EUR" }, 50, 4_200],
+  ])("ergänzt einen gebuchten Beleg aus der Zeit vor den Positionen %s", async (_name, waehrung, privatanteil, gross) => {
+    const id = await entwurf(waehrung);
     await belege.bookDocument(actor, id);
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from document_splits where document_id = ${id}`;
-      await tx`update documents set category = 'bewirtung' where id = ${id}`;
+      await tx`update documents set category = 'bewirtung', private_share = ${privatanteil} where id = ${id}`;
     });
     await bestaetigen(id);
-    expect((await belege.hospitalityVersions(id))[0]).toMatchObject({ gross: 8_400, tip: 0, currency: "CHF" });
+    expect((await belege.hospitalityVersions(id))[0]).toMatchObject({ gross, tip: 0, currency: waehrung.currency });
   });
 
   it("bucht auch ohne Angaben und ergänzt sie danach, ohne Buchung oder Siegel zu ändern", async () => {

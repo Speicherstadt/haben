@@ -145,7 +145,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput,
   if (amounts.length > 0) {
     await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
   }
-  await saveHospitality(tx, id, hospitality, { ...fields, positionen, amounts });
+  await saveHospitality(tx, id, hospitality, { ...fields, privateShare: 0, positionen, amounts });
   return belegVersion({ updatedAt });
 }
 

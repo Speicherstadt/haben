@@ -338,7 +338,7 @@ function FruehereFassungen({ fassungen, data }: { fassungen: Fassung[]; data: De
 
 /** Absatz im Dialog „Beleg buchen?“: Haben warnt und sperrt nicht */
 export function BewirtungVorBuchen({ f }: { f: DocumentFormState }) {
-  const { hinweis, angaben } = f.bewirtung;
+  const { hinweisVorBuchen: hinweis, angaben } = f.bewirtung;
   if (!hinweis) return null;
   const unvollstaendig = fehlendeBewirtungsangaben(angaben).length > 0;
   return (
