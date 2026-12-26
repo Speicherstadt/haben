@@ -1,11 +1,13 @@
 import { gunzipSync as gunzipNode } from "node:zlib";
-import { unzipSync } from "fflate";
+import { zipLesen } from "./zip-lesen.ts";
 
 /*
  * Grenze beim Entpacken hochgeladener Archive (Zip-Bombe). Eine kleine ZIP- oder gzip-Datei kann zu Gigabytes
  * anschwellen und den Speicher der App füllen, bevor der Import merkt, dass der Inhalt nicht passt. Auslösen kann das
  * nur, wer angemeldet ist und importieren darf; die Grenze schützt trotzdem vor einer präparierten Datei aus fremder Hand.
  */
+
+export { zipLesen };
 
 /** Das Archiv ist entpackt viel größer als die Datei selbst und wird nicht gelesen */
 export class EntpackGrenzeError extends Error {}
@@ -34,24 +36,21 @@ export function entpackBudget(packedBytes: number): EntpackBudget {
 }
 
 /**
- * `unzipSync` mit Grenze. fflate legt den Speicher je Eintrag nach der Größe im ZIP-Verzeichnis an und schneidet
- * Überlanges ab; die Summe dieser Angaben zu prüfen, bevor entpackt wird, begrenzt deshalb den Speicherbedarf. Gezählt
- * wird das Größere aus entpackter und gepackter Größe: Ein gespeicherter Eintrag (ohne Kompression) liest fflate mit der
- * gepackten Größe, mehrere Einträge dürfen auf denselben Datenblock zeigen, und eine falsche „0“ als entpackte Größe darf
- * die Grenze nicht umgehen. Zu groß: EntpackGrenzeError; ein kaputtes ZIP: der Fehler von fflate wie bisher.
+ * Entpackt ein ZIP mit Grenze: Gezählt werden vor dem Entpacken die Größen aus dem Inhaltsverzeichnis, und kein Eintrag wird
+ * weiter entpackt, als dort steht (zip-lesen.ts). Es zählt das Größere aus entpackter und gepackter Größe: Ein gespeicherter
+ * Eintrag (ohne Kompression) hat die gepackte, und mehrere Einträge dürfen auf denselben Datenblock zeigen. Zu groß:
+ * EntpackGrenzeError; ein kaputtes ZIP: ein anderer Fehler.
  */
 export function unzipBegrenzt(bytes: Uint8Array, budget: EntpackBudget = entpackBudget(bytes.length)): Record<string, Uint8Array> {
   let tooLarge = false;
   try {
-    return unzipSync(bytes, {
-      filter: (file) => {
-        budget.left -= Math.max(file.size, file.originalSize);
-        if (budget.left < 0) {
-          tooLarge = true;
-          throw new Error("zu groß");
-        }
-        return true;
-      },
+    return zipLesen(bytes, (file) => {
+      budget.left -= Math.max(file.size, file.originalSize);
+      if (budget.left < 0) {
+        tooLarge = true;
+        throw new Error("zu groß");
+      }
+      return true;
     });
   } catch (error) {
     if (tooLarge) throw new EntpackGrenzeError("Die Datei ist entpackt viel größer als gepackt und wird nicht gelesen.");
