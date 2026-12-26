@@ -16,11 +16,12 @@ export function getRouter() {
     defaultRemountDeps: ({ params }) => params,
   });
   // Beim Neuladen derselben Seite (`router.invalidate()` nach dem Speichern) merkt sich der Router die Rollposition zu Beginn
-  // und setzt sie, sobald die neuen Daten zu sehen sind: Wer dazwischen weiterrollt, spränge zurück. Bei `onLoad` sind die
-  // Daten da, aber noch nicht zu sehen; das zweite `onBeforeLoad` lässt ihn die Position dort noch einmal merken.
-  // TanStack/router#9416 behebt das. Mit einer Version, die es enthält, zeigt rollposition.spec.ts, ob diese Zeilen entfallen können
+  // und setzt sie nach dem nächsten Aufbau: Wer dazwischen weiterrollt, spränge zurück. `onLoad` kommt unmittelbar vor dem
+  // Aufbau; das zweite `onBeforeLoad` lässt ihn die Position dort noch einmal merken.
+  // Mit TanStack/router#9416 setzt er beim Neuladen nichts mehr. Dann entfallen diese Zeilen, und eine Seite, die beim
+  // Speichern wächst, oder ein neu gebauter Bereich braucht eine andere Lösung (rollposition.spec.ts)
   router.subscribe("onLoad", (geladen) => {
-    if (geladen.fromLocation?.state.__TSR_key === geladen.toLocation.state.__TSR_key) router.emit({ ...geladen, type: "onBeforeLoad" });
+    if (!geladen.hrefChanged) router.emit({ ...geladen, type: "onBeforeLoad" });
   });
   return router;
 }

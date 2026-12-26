@@ -118,12 +118,14 @@ test("Wächst die Seite beim Speichern, bleibt sie stehen, auch wenn der Browser
   // In der Mitte des Bilds rollt weder der Klick noch die Meldung darunter, und der Browser hält den Abschnitt danach fest
   await speichern.evaluate((element) => scrollBy(0, Math.round(element.getBoundingClientRect().top - innerHeight / 2)));
   await bilder(page);
-  const vorher = await position(page);
+  const hoehe = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const [vorher, niedriger] = [await position(page), await hoehe()];
   expect(vorher).toBeGreaterThan(100);
   await speichern.click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeInViewport({ ratio: 1 });
   await warteAufSeite(page);
   await bilder(page);
+  expect(await hoehe()).toBeGreaterThan(niedriger + 100);
   expect(await position(page)).toBe(vorher);
 });
 
@@ -136,10 +138,12 @@ test("Entsteht ein Bereich beim Speichern neu, steht er wieder, wohin er gerollt
     const seite = page.getByLabel("Vorschau der nächsten Rechnung", { exact: true }).getByRole("img").first();
     await expect(seite).toBeVisible();
     await rolle(page, 120, ".preview-pane-body");
+    const alterBereich = await page.locator(".preview-pane-body").elementHandle();
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(page.getByText("Gespeichert.")).toBeVisible();
     await expect(seite).toBeVisible();
     await bilder(page);
+    expect(await alterBereich?.evaluate((element) => element.isConnected)).toBe(false);
     expect(await page.locator(".preview-pane-body").evaluate((element) => element.scrollTop)).toBe(120);
   } finally {
     await vorlageLoeschen(page, url);
