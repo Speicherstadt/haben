@@ -3,7 +3,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
-import { activeOpenings } from "../buchhaltung/index.ts";
+import { activeOpenings, inKalenderjahren } from "../buchhaltung/index.ts";
 import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 
 export class TakeoverError extends UserError {}
@@ -48,13 +48,16 @@ async function firstTakeoverDate(q: Db | Tx): Promise<string | null> {
 
 /**
  * Erster Tag in Haben (#2911): nach einem festen Stichtag des Umzugs der Tag danach, sonst der Tag der ersten Buchung im
- * Journal (Entscheidung des Maintainers im Issue); null, solange nichts gebucht ist. Was davor liegt, steht in den alten
- * Büchern.
+ * Journal (Entscheidung des Maintainers im Issue), ohne vertippte Jahre (`inKalenderjahren`);
+ * null, solange nichts gebucht ist. Was davor liegt, steht in den alten Büchern.
  */
 export async function startInHaben(q: Db | Tx = db): Promise<string | null> {
   const cutoff = await legacyTakeoverCutoff(null, q);
   if (cutoff.fixed) return cutoff.bookingDate;
-  const [row] = await q.select({ first: sql<string | null>`min(${schema.journalEntries.date})::text` }).from(schema.journalEntries);
+  const [row] = await q
+    .select({ first: sql<string | null>`min(${schema.journalEntries.date})::text` })
+    .from(schema.journalEntries)
+    .where(inKalenderjahren);
   return row?.first ?? null;
 }
 
