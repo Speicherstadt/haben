@@ -81,13 +81,17 @@ test("„Spalten zuordnen“: Bricht die Knopfzeile um, bleiben beide Knöpfe ga
   await expect(dialog).toBeHidden();
 });
 
-test("Beim Tippen kommt ein Feld hinter der umgebrochenen Knopfzeile eines Dialogs hervor (#4123)", async ({ page }) => {
-  await page.setViewportSize(SCHMAL);
+test("Beim Tippen kommt ein Feld hinter der Knopfzeile eines Dialogs hervor, auch wenn sie erst beim Drehen umbricht (#4123)", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 640 });
   await laden(page, "/rechnungen/neu");
   await neuenKontaktOeffnen(page);
   const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
   const feld = dialog.getByLabel("Straße und Hausnummer");
+  const knopfzeile = dialog.locator("form > .actions");
   await feld.focus();
+  const einzeilig = (await knopfzeile.boundingBox())!.height;
+  await page.setViewportSize(SCHMAL);
+  await expect.poll(async () => (await knopfzeile.boundingBox())!.height, "umgebrochen").toBeGreaterThan(einzeilig + 30);
   /** Wie weit das Feld unter die Knopfzeile reicht */
   const verdeckt = () =>
     feld.evaluate((el) => el.getBoundingClientRect().bottom - el.closest("form")!.querySelector(":scope > .actions")!.getBoundingClientRect().top);
