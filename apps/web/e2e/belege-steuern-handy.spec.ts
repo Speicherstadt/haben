@@ -203,15 +203,16 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   await expect(positionKnopf(handy, 1)).toContainText("Telefon");
 });
 
-/** Breite des Texts in einem Feld und der Platz, den × und Kalender ihm lassen */
+/** Breite des Texts in einem Feld und der Platz, den × und Kalender ihm lassen, aus dem Rahmen des Felds gerechnet */
 const textUndPlatz = (feld: Locator) =>
   feld.evaluate((el: HTMLInputElement) => {
     const stil = getComputedStyle(el);
+    const rand = [stil.borderLeftWidth, stil.paddingLeft, stil.paddingRight, stil.borderRightWidth].map(Number.parseFloat);
     const stift = document.createElement("canvas").getContext("2d")!;
     stift.font = stil.font;
     return {
       text: stift.measureText(el.value).width,
-      platz: el.clientWidth - Number.parseFloat(stil.paddingLeft) - Number.parseFloat(stil.paddingRight),
+      platz: el.getBoundingClientRect().width - rand.reduce((summe, breite) => summe + breite, 0),
     };
   });
 
