@@ -330,12 +330,16 @@ function invalidAnswer(): ExtractionError {
   );
 }
 
+const THINKING_END = "</think>";
+
 /**
  * JSON aus der Antwort, auch wenn das Modell ohne strukturierte Ausgabe Text drumherum schreibt (Denkblock, ```json).
  * Geprüft wird gegen dasselbe Schema wie bei Anthropic; nur Zahlen statt Dezimaltext werden angenommen.
  */
 export function parseExtraction(text: string) {
-  const withoutThinking = text.replace(/<think>[\s\S]*?<\/think>/g, "");
+  // Nur bis zum letzten Ende eines Denkblocks suchen: Sonst liefe die Suche für jedes offene <think> bis zum Ende des Textes
+  const thinkingEnd = text.lastIndexOf(THINKING_END) + THINKING_END.length;
+  const withoutThinking = text.slice(0, thinkingEnd).replace(/<think>[\s\S]*?<\/think>/g, "") + text.slice(thinkingEnd);
   const start = withoutThinking.indexOf("{");
   const end = withoutThinking.lastIndexOf("}");
   if (start < 0 || end < start) throw invalidAnswer();
