@@ -22,9 +22,8 @@ export type UnzipResult = { ok: true; files: Record<string, Uint8Array> } | { ok
 const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
 
 /**
- * Entpackt die Einträge, die `wanted` auswählt; Ordner und alles andere zählen nur als Eintrag. zipLesen ruft `filter`
- * für jeden Eintrag auf, den das Ende der ZIP nennt (bei ZIP64 bis 2³²−1), auch ohne Daten dahinter. Deshalb bricht
- * `filter` an der Grenze mit einer Ausnahme ab, statt nur `false` zu liefern.
+ * Entpackt die Einträge, die `wanted` auswählt; Ordner und alles andere zählen nur als Eintrag. An der Grenze bricht
+ * `filter` mit einer Ausnahme ab, statt nur `false` zu liefern, sonst liefe zipLesen durch alle übrigen Einträge.
  */
 export function unzipLimited(archive: Uint8Array, budget: Budget, wanted: (name: string) => boolean): UnzipResult {
   let exceeded: string | null = null;

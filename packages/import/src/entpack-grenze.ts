@@ -39,12 +39,17 @@ export function entpackBudget(packedBytes: number): EntpackBudget {
  * Entpackt ein ZIP mit Grenze: Gezählt werden vor dem Entpacken die Größen aus dem Inhaltsverzeichnis, und kein Eintrag wird
  * weiter entpackt, als dort steht (zip-lesen.ts). Es zählt das Größere aus entpackter und gepackter Größe: Ein gespeicherter
  * Eintrag (ohne Kompression) hat die gepackte, und mehrere Einträge dürfen auf denselben Datenblock zeigen. Zu groß:
- * EntpackGrenzeError; ein kaputtes ZIP: ein anderer Fehler.
+ * EntpackGrenzeError; ein kaputtes ZIP: ein anderer Fehler. `wanted` wählt Einträge nach Namen; die übrigen zählen nicht.
  */
-export function unzipBegrenzt(bytes: Uint8Array, budget: EntpackBudget = entpackBudget(bytes.length)): Record<string, Uint8Array> {
+export function unzipBegrenzt(
+  bytes: Uint8Array,
+  budget: EntpackBudget = entpackBudget(bytes.length),
+  wanted: (name: string) => boolean = () => true,
+): Record<string, Uint8Array> {
   let tooLarge = false;
   try {
     return zipLesen(bytes, (file) => {
+      if (!wanted(file.name)) return false;
       budget.left -= Math.max(file.size, file.originalSize);
       if (budget.left < 0) {
         tooLarge = true;

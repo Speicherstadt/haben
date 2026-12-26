@@ -60,6 +60,34 @@ describe("zipLesen", () => {
     expect(() => zipLesen(zip.slice(0, -10), () => true)).toThrow();
   });
 
+  it("wirft, wenn das Ende mehr Einträge nennt, als im Verzeichnis stehen", () => {
+    const zip = zipSync({ "a.txt": strToU8("a") });
+    const view = new DataView(zip.buffer);
+    view.setUint16(zip.length - 14, 2, true);
+    expect(() => zipLesen(zip, () => true)).toThrow("Verzeichnis");
+    // ZIP64 (APPNOTE 4.3.14, 4.3.15): Ende mit 2^40 Einträgen und Verweis darauf, ohne einen einzigen Eintrag davor
+    const zip64 = new Uint8Array(56 + 20 + 22);
+    const ende = new DataView(zip64.buffer);
+    ende.setUint32(0, 0x06064b50, true);
+    ende.setUint32(36, 2 ** 8, true);
+    ende.setUint32(56, 0x07064b50, true);
+    ende.setUint32(76, 0x06054b50, true);
+    let gesehen = 0;
+    const filter = () => {
+      if (++gesehen > 1_000) throw new Error("läuft weiter");
+      return false;
+    };
+    expect(() => zipLesen(zip64, filter)).toThrow("Verzeichnis");
+    expect(gesehen).toBeLessThanOrEqual(1);
+  });
+
+  it("wirft bei einem ungepackten Eintrag, dessen zwei Größen nicht übereinstimmen", () => {
+    const zip = zipSync({ "a.txt": [strToU8("ungepackt"), { level: 0 }] });
+    const view = new DataView(zip.buffer);
+    view.setUint32(view.getUint32(zip.length - 6, true) + 24, 1, true);
+    expect(() => zipLesen(zip, () => true)).toThrow("Größe");
+  });
+
   it("bricht ab, sobald ein Eintrag mehr enthält, als das Verzeichnis sagt", () => {
     const zip = mitAngabe("a.bin", new Uint8Array(200 * 1024 * 1024), 10);
     const ms = dauer(() => {

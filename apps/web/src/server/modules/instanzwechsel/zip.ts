@@ -36,8 +36,8 @@ export interface ZipLimits {
 /**
  * Entpacken mit Grenzen gegen Zip-Bomben, wie beim sevDesk-Export (`unzipLimited` in packages/import): zipLesen entpackt
  * keinen Eintrag weiter, als das Inhaltsverzeichnis sagt, deshalb reicht es, diese Größen im `filter` vor dem Entpacken
- * zu zählen. `filter` bricht an der Grenze mit einer Ausnahme ab, weil zipLesen ihn
- * auch für Einträge ohne Daten dahinter aufruft.
+ * zu zählen. `filter` bricht an der Grenze mit einer Ausnahme ab, sonst liefe zipLesen
+ * durch alle übrigen Einträge.
  */
 export function unzipSettings(archive: Uint8Array, limits: ZipLimits): Record<string, Uint8Array> {
   let grenze: string | null = null;
