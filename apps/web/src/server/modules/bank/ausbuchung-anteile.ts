@@ -20,8 +20,9 @@ const summe = (betraege: readonly Cents[]) => betraege.reduce((sum, betrag) => s
 
 /**
  * Steueranteile von Skonto oder Forderungsausfall auf eine Rechnung, verteilt über den Rest nach ihren Korrekturen
- * (restNachKorrekturen), dazu die bis dahin erfassten (`recorded`) und ob eine erstattete Korrektur den Rest gemindert hat. Null,
- * wenn sich der Rest nicht je Satz bestimmen lässt. Erst nach dem Sperren der Rechnung aufrufen.
+ * (restNachKorrekturen), dazu die bis dahin erfassten (`recorded`), ob eine erstattete Korrektur den Rest gemindert hat und ob sie
+ * zu jedem Satz in ihn passen (`passt`). Null, wenn sich der Rest nicht je Satz bestimmen lässt. Erst nach dem Sperren der Rechnung
+ * aufrufen.
  *
  * `gleichtAus`: Bei Ist meldet nur eine Zahlung den Unterschied früherer Zahlungen zum Rest nach einer Korrektur (#3906). Ein Teil
  * lässt ihn für die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“. Bei Soll meldet ihn
@@ -34,7 +35,7 @@ export async function ausbuchungsAnteile(
   totals: InvoiceTotals,
   amount: Cents,
   gleichtAus: boolean,
-): Promise<{ shares: TaxShare[]; recorded: TaxShare[]; nachErstattung: boolean } | null> {
+): Promise<{ shares: TaxShare[]; recorded: TaxShare[]; nachErstattung: boolean; passt: boolean } | null> {
   const { settled, bisher, mixe, nachVerrechnungen } = await erfasstAuf(tx, invoiceId, totals);
   const staende = await korrekturStaende(sql`select ${invoiceId}::uuid, ${invoiceId}::uuid, 'infinity'::timestamptz`, tx);
   const korrekturen = staende.get(invoiceId) ?? [];
@@ -56,18 +57,19 @@ export async function ausbuchungsAnteile(
   // Stellte eine Korrektur die ganze Rechnung auf einen neuen Satz um, trägt eine Zahlung von vor #3862 gar keinen Anteil. Der
   // Unterschied ist dann ihr ganzer Betrag; den kann nur eine Zahlung nachholen, die Ausbuchung ginge nicht auf.
   const shares = summe(berechnet.flatMap((s) => [s.base, s.tax])) === amount ? berechnet : anteile(false);
-  // Mit einem neuen Satz mindert sie die Entgelte nicht (restNachKorrekturen), kann aber einer Kostenstelle ihren Umsatz genommen
-  // haben (#4180). Fällt zu einem Satz mehr aus, als nach allen Korrekturen bleibt, zählt sie auch dann nicht: Der Überschuss
-  // träfe sonst eine Kostenstelle, die sie nicht berührt.
+  // Stellt eine Korrektur Umsatz auf einen neuen Satz um, kann zum alten mehr ausfallen, als nach allen Korrekturen bleibt. Der
+  // Überschuss träfe eine Kostenstelle, die sie nicht berührt (#4180).
   const jeSatz = (rate: BasisPoints, teile: readonly TaxShare[]) => summe(teile.flatMap((t) => (t.rate === rate ? [t.base, t.tax] : [])));
   const belege = [totals, ...korrekturen.map((k) => korrekturTotals.get(k.id)!)].flatMap((beleg) => beleg.taxes);
   const ausfall = [...bisher.filter((b) => !b.zahlung).flatMap((b) => b.shares), ...shares];
   const passt = shares.every(({ rate }) => jeSatz(rate, ausfall) <= jeSatz(rate, belege));
+  // Mit einem neuen Satz mindert sie die Entgelte nicht (restNachKorrekturen), kann aber einer Kostenstelle ihren Umsatz genommen haben
   const nachErstattung = entgelt !== zuErledigen || (korrekturen.some((k) => k.erstattet !== 0) && passt);
   return {
     shares: entgelt !== zuErledigen || korrekturen.some((k) => k.offen < 0) ? mitAllenSaetzen(totals, shares) : shares,
     recorded,
     nachErstattung,
+    passt,
   };
 }
 
@@ -75,15 +77,15 @@ export async function ausbuchungsAnteile(
  * Anteile und KOST1-Teile des Rests, den ein Schritt zusammen mit einer Zahlung als Skonto oder Forderungsausfall ausbucht, wenn
  * eine erstattete Korrektur ihn gemindert hat; vor der Zahlung zu rechnen. Zahlung (zahlungMitAusbuchung) und Ausbuchung (`vorgabe`
  * in bookWriteOff) nehmen dann beide diese Anteile, so gehen sie je Satz und je KOST1 zusammen auf. Sonst undefined: Die Zahlung
- * verteilt sich für sich, die Ausbuchung danach trägt den Rest.
+ * verteilt sich für sich, die Ausbuchung danach trägt den Rest. Ebenso nur die KOST1, wenn mehr ausfällt, als zu einem Satz bleibt.
  */
 export async function ausfallNachErstattung(tx: Tx, invoiceId: string, rest: Cents): Promise<Ausfall | undefined> {
   if (rest <= 0) return undefined;
   const totals = (await invoiceTotalsById([invoiceId], tx)).get(invoiceId)!;
   const anteile = await ausbuchungsAnteile(tx, invoiceId, totals, rest, false);
   if (!anteile?.nachErstattung) return undefined;
-  const { shares, recorded } = anteile;
-  return { invoiceId, shares, kost1: await ausbuchungKost1(tx, invoiceId, recorded, shares, false) };
+  const { shares, recorded, passt } = anteile;
+  return { invoiceId, shares, kost1: passt ? await ausbuchungKost1(tx, invoiceId, recorded, shares, false) : undefined };
 }
 
 /**

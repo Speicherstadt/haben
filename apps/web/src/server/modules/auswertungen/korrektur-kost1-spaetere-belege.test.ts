@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { FAELLE, kost1Korrektur, LEHRE, PV } from "./test-kost1-korrektur.ts";
+import { FAELLE, kost1Korrektur, LEHRE, minus, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 // Wie in korrektur-kost1-zahlung-und-rest.test.ts: Mit `an` bucht der gemeinsame Schritt wie vor #4180
@@ -25,7 +25,7 @@ afterEach(() => {
  */
 describe.skipIf(!testDatabaseUrl)("Spätere Buchungen ändern die EÜR eines früheren Schritts nicht (Postgres, #4180)", () => {
   const u = umgebung();
-  const { firma, rechnung, beleg, korrektur, zahle } = kost1Korrektur(u);
+  const { firma, rechnung, beleg, korrektur, verrechne, zahle } = kost1Korrektur(u);
 
   /** Rechnung über 1.309,00 €: 1.285,20 € kommen, 23,80 € werden im selben Schritt Skonto */
   async function schritt(id: string, datum: string) {
@@ -75,6 +75,21 @@ describe.skipIf(!testDatabaseUrl)("Spätere Buchungen ändern die EÜR eines fr�
       // Eine zweite Korrektur, noch nicht erstattet, lässt „PV“ 600,00 €: Zu 600,00 € und 60,00 € passt die alte Teilung, nicht die neue
       await beleg([{ ...PV, netto: -40_000 }], "2026-11-02", id);
       expect(await euer(2026)).toEqual(davor);
+    },
+    60_000,
+  );
+
+  it.each(IST)(
+    "$kontenrahmen/Ist, Leistung $leistung: Eine Erstattung im Folgejahr ändert einen Schritt ohne erstattete Korrektur nicht",
+    async (fall) => {
+      await firma(fall);
+      const ohne: Position = { netto: 100_000, satz: 1900 };
+      const id = await rechnung([PV, LEHRE, ohne]);
+      await verrechne(id, await korrektur(id, [minus(ohne)]), 119_000);
+      const transactionId = await umsatz(u, 65_450, "2026-10-06");
+      await u.bank.allocateWithRest(actor, { transactionId, offen: 65_450, target: { kind: "invoice", invoiceId: id }, rest: "forderungsausfall" });
+      await zahle(await beleg([{ ...PV, netto: -10_000 }], "2027-01-10", id), -11_900, "2027-01-15");
+      expect(await euer(2026)).toEqual({ PV: [52_381, 9_952], LEHRE: [2_619, 498] });
     },
     60_000,
   );

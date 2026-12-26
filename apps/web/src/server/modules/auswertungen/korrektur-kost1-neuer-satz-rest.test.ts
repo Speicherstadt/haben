@@ -9,7 +9,7 @@ import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
  */
 describe.skipIf(!testDatabaseUrl)("Korrektur auf einen neuen Satz erstattet, zum alten Satz bleibt weniger als ausfällt (Postgres, #4180)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, zahle, kennzahlen, euer } = kost1Korrektur(u);
+  const { firma, rechnung, beleg, korrektur, zahle, kennzahlen, euer } = kost1Korrektur(u);
 
   async function ablauf(fall: Fall, weg: "Bank" | "Kasse", lehre: Position, rest: number, art: "skonto" | "forderungsausfall") {
     await firma(fall);
@@ -43,6 +43,41 @@ describe.skipIf(!testDatabaseUrl)("Korrektur auf einen neuen Satz erstattet, zum
       await ablauf(fall, weg, { ...LEHRE, netto: 1_000 }, 2_164, "skonto");
       expect(await kennzahlen()).toMatchObject({ PV: [98_200, 6_657], LEHRE: [982, 187] });
       expect(await euer()).toEqual({ PV: [98_200, 6_657], LEHRE: [982, 187] });
+    },
+    60_000,
+  );
+
+  // Die erste Korrektur mindert „PV“ um 50,00 €, die zweite stellt die übrigen 950,00 € auf 7 % um. Gemessen am Code vor #4180
+  it.each(IST)(
+    "$kontenrahmen/Ist, Leistung $leistung: Auch nach zwei erstatteten Korrekturen wird „LEHRE“ nicht negativ",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE]);
+      await zahle(await korrektur(id, [{ ...PV, netto: -5_000 }]), -5_950, "2026-09-20");
+      const umgestellt: Position[] = [
+        { ...PV, netto: -95_000 },
+        { ...PV, netto: 95_000, satz: 700 },
+      ];
+      await zahle(await beleg(umgestellt, "2026-09-11", id), -11_400, "2026-09-21");
+      const transactionId = await umsatz(u, 80_900, "2026-10-06");
+      await u.bank.allocateWithRest(actor, { transactionId, offen: 80_900, target: { kind: "invoice", invoiceId: id }, rest: "forderungsausfall" });
+      expect(await kennzahlen()).toMatchObject({ PV: [56_803, -607], LEHRE: [6_180, 1_174] });
+      expect(await euer()).toEqual({ PV: [56_803, -607], LEHRE: [6_180, 1_174] });
+    },
+    60_000,
+  );
+
+  // 83,30 € passen für sich in die 119,00 € zu 19 %, mit den 59,50 € Skonto von vor der Korrektur zusammen nicht. Ebenso gemessen
+  it.each(IST)(
+    "$kontenrahmen/Ist, Leistung $leistung: Ein früheres Skonto zählt mit",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, amount: 5_950, date: "2026-09-03" });
+      await zahle(await korrektur(id, [minus(PV), { ...PV, satz: 700 }]), -12_000, "2026-09-20");
+      const transactionId = await umsatz(u, 116_620, "2026-10-06");
+      await u.bank.allocateWithRest(actor, { transactionId, offen: 116_620, target: { kind: "invoice", invoiceId: id }, rest: "skonto" });
+      expect(await kennzahlen()).toMatchObject({ PV: [89_089, 4_927], LEHRE: [8_911, 1_693] });
     },
     60_000,
   );
