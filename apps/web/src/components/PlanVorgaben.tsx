@@ -22,7 +22,7 @@ export const prozentText = (regler: BasisPoints) =>
     .replace("-", "−");
 
 /**
- * Der getippte Regler. Er gilt erst nach `uebernehmen` (beim Verlassen und mit Enter, nicht bei jeder Ziffer): Jede Änderung rechnet
+ * Der getippte Regler. Er gilt erst nach `uebernehmen` (mit Enter und, wenn er stimmt, beim Verlassen, nicht bei jeder Ziffer): Jede Änderung rechnet
  * den Vorschlag neu. Bis dahin ist `gilt` falsch.
  */
 export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPoints) => void) {
@@ -40,6 +40,10 @@ export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPo
     setFehler(eingabe.fehler);
     if (!eingabe.fehler && eingabe.regler !== regler) onChange(eingabe.regler);
   };
+  // Ein Fehler schon beim Verlassen schöbe „Plan anlegen“ zwischen Drücken und Loslassen weg, der Klick ginge verloren
+  const verlassen = () => {
+    if (!eingabe.fehler) uebernehmen();
+  };
   const feld = useRef<HTMLInputElement>(null);
   /** Vor dem Anlegen: Eine ungültige Eingabe zeigt ihren Fehler und bekommt den Fokus (DESIGN.md, Gesperrte Knöpfe) */
   const pruefen = () => {
@@ -49,7 +53,7 @@ export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPo
     return false;
   };
   // Der Fehler verschwindet, sobald die Angabe stimmt, nicht erst beim Verlassen
-  return { text, setText, fehler: eingabe.fehler && fehler, uebernehmen, pruefen, feld, gilt: !eingabe.fehler && eingabe.regler === regler };
+  return { text, setText, fehler: eingabe.fehler && fehler, uebernehmen, verlassen, pruefen, feld, gilt: !eingabe.fehler && eingabe.regler === regler };
 }
 
 const VERTEILUNGEN = [
@@ -80,7 +84,7 @@ export function PlanVorgaben({ eingabe, verteilung, onVerteilung }: PlanVorgaben
             autoComplete="off"
             value={eingabe.text}
             onChange={(e) => eingabe.setText(e.target.value)}
-            onBlur={eingabe.uebernehmen}
+            onBlur={eingabe.verlassen}
             onKeyDown={(e) => e.key === "Enter" && eingabe.uebernehmen()}
           />
         )}
