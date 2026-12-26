@@ -294,6 +294,7 @@ export function rechnungsAnteile(
   };
   const ausbuchungDanach = (zahlung: Buchung) =>
     mitKosten && korrektur?.zahlungenMelden ? ausgleiche.find((a) => ausbuchungFolgt(zahlung, a) && !wieVor4180(a)) : undefined;
+  // Auch eine Ausbuchung von vor der Korrektur: Was sie bei einer neuen Kostenstelle nicht mindert, holt die nächste nach
   const folgtSteuer = (a: Buchung) => (wieVor4180(a) ? () => false : nachSteuerVerteilt(kr, a, zeilen));
 
   const ereignisse = inReihenfolge(ausgleiche, verrechnungen);
@@ -307,7 +308,7 @@ export function rechnungsAnteile(
     const sicht = korrigiert ? jeSchluessel : jeZeile;
     erfasst = sicht.stand(erfasst);
     const anteil = zahlung ? eigenerAnteil(zahlung, position, korrigiert, sicht, erfasst) : leer;
-    const danach = zahlung && korrigiert ? ausbuchungDanach(zahlung) : undefined;
+    const danach = zahlung && ausbuchungDanach(zahlung);
     const eigen = original ? verrechneStand(leer, original, -1) : danach ? mitAusbuchungDanach(anteil, danach, sicht) : anteil;
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
     eigene.set(id, eigen);
@@ -315,7 +316,7 @@ export function rechnungsAnteile(
       gebucht = new Map(
         hebtAuf
           ? [...gebucht].filter(([g]) => g !== hebtAuf)
-          : [...gebucht, [id, mitKosten ? mitgezogen(zahlung, zeilen, { erfasst, gebucht, folgtSteuer: korrigiert ? folgtSteuer : undefined, danach }) : []]],
+          : [...gebucht, [id, mitKosten ? mitgezogen(zahlung, zeilen, { erfasst, gebucht, folgtSteuer, danach }) : []]],
       );
     bei.set(id, { verrechnet: jeGegenrechnung(aktiv, new Map()), gebucht });
   }

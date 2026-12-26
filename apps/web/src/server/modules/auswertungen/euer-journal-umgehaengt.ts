@@ -68,7 +68,7 @@ export function umgehaengt(sicht: Sicht, stand: Zwischenstand, leer: Stand, bei:
 /** Was mitgezogen neben der Buchung braucht */
 interface Bisher extends Pick<Damals, "gebucht"> {
   erfasst: Stand;
-  folgtSteuer?: ((ausbuchung: Buchung) => (z: Zeile) => boolean) | undefined;
+  folgtSteuer: (ausbuchung: Buchung) => (z: Zeile) => boolean;
   danach?: Buchung | undefined;
 }
 
@@ -76,7 +76,7 @@ interface Bisher extends Pick<Damals, "gebucht"> {
  * Nach welchem Betrag `b` je Zeile Umgehängtes mitzieht (Damals), wenn mit ihr `erfasst` ausgeglichen ist. `folgtSteuer` sagt, ob
  * eine Ausbuchung an einer Zeile ihrer gebuchten Umsatzsteuer folgt, `danach` ist der Rest, den der Schritt der Zahlung ausbucht.
  */
-export function mitgezogen(b: Buchung, zeilen: readonly Zeile[], { erfasst, gebucht, folgtSteuer = () => () => false, danach }: Bisher): number[] {
+export function mitgezogen(b: Buchung, zeilen: readonly Zeile[], { erfasst, gebucht, folgtSteuer, danach }: Bisher): number[] {
   if (istAusbuchung(b.kontenrahmen, b.zeilen)) {
     const steht = folgtSteuer(b);
     return zeilen.map((z) => (steht(z) ? 0 : -offenerSaldo(b)));
