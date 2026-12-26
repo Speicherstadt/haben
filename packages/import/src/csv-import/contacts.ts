@@ -184,7 +184,6 @@ const readAddress = (text: (key: string) => string) => ({
   strasse: text("strasse"),
   plz: text("plz"),
   ort: text("ort"),
-  leitwegId: text("leitwegId"),
 });
 
 export function contactCandidates(table: CsvTable, mapping: ColumnMapping): RowCandidate<ContactRow>[] {
@@ -225,7 +224,7 @@ export function contactCandidates(table: CsvTable, mapping: ColumnMapping): RowC
     const emails = joinEmails(splitEmails(read.text("email")));
     const ustId = rawUstId ? normalizeUstId(rawUstId) : "";
     // Alle Texte vor der Entscheidung lesen: auch eine Formel in der Straße macht die Zeile fehlerhaft
-    const address = readAddress(read.text);
+    const address = { ...readAddress(read.text), leitwegId: read.text("leitwegId") };
     const { tags, hint } = parseTags(read.text("tags"));
     const value: ContactRow | null =
       errors.length > 0 || typeof role === "string" || !land.ok || !telefon.ok || !debitor.ok || !kreditor.ok

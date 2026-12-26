@@ -228,6 +228,22 @@ describe("Kontakte", () => {
     ]);
   });
 
+  it("übernimmt Anschrift und Leitweg-ID, eine Formel darin bleibt ein Fehler", () => {
+    const { t, mapping } = mapped(
+      "Firmenname;Adresszusatz;Straße;PLZ;Ort;Leitweg-ID\nStadt Beispiel;Amt 3;Rathausplatz 1;50667;Köln;04011000-1234512345-06\nB GmbH;;;;;=1+1\n",
+      CONTACT_FIELDS,
+    );
+    const rows = contactCandidates(t, mapping);
+    expect(rows[0]!.value).toMatchObject({
+      adresszusatz: "Amt 3",
+      strasse: "Rathausplatz 1",
+      plz: "50667",
+      ort: "Köln",
+      leitwegId: "04011000-1234512345-06",
+    });
+    expect(rows[1]!.errors).toEqual(["Leitweg-ID: beginnt mit „=“ und sähe in Excel wie eine Formel aus; Zeichen am Anfang entfernen"]);
+  });
+
   it("liest die Rolle aus der Spalte, auch beides", () => {
     const { t, mapping } = mapped("Name;Typ\nA;Kunde\nB;Lieferant\nC;Kunde und Lieferant\nD;Partner\n", CONTACT_FIELDS);
     const rows = contactCandidates(t, mapping);
