@@ -8,7 +8,8 @@ export type VorpruefungZiel =
   | { to: "/belege"; search: { status: "gebucht" } | { status: "unvollstaendig"; von: string; bis: string } }
   | { to: "/rechnungen"; search: { status: "entwurf"; von: string; bis: string } }
   | { to: "/konten/$konto"; params: { konto: string }; search: { von: string; bis: string } }
-  | { to: "/rechnungen/wiederkehrend" | "/dauerbelege" | "/konten" | "/buchungen"; search?: undefined };
+  | { to: "/rechnungen/wiederkehrend" | "/dauerbelege" | "/konten"; search?: undefined }
+  | { to: "/buchungen"; search?: { jahr: number; monat: number } | undefined };
 
 export const VORPRUEFUNG_ZIEL_NAME: Record<PreflightIssue["link"], string> = {
   "/bank": "Zur Bank",
@@ -34,6 +35,8 @@ export function vorpruefungZiel(issue: PreflightIssue, period: VatPeriod): Vorpr
       return { to: "/rechnungen", search: { status: "entwurf", ...zeitraum } };
     case "/konten":
       return issue.sachkonto ? { to: "/konten/$konto", params: { konto: issue.sachkonto }, search: zeitraum } : { to: "/konten" };
+    case "/buchungen":
+      return issue.buchungsmonat ? { to: "/buchungen", search: { jahr: issue.buchungsmonat.year, monat: issue.buchungsmonat.month } } : { to: "/buchungen" };
     default:
       return { to: issue.link };
   }
@@ -43,5 +46,5 @@ export function vorpruefungZiel(issue: PreflightIssue, period: VatPeriod): Vorpr
 export function vorpruefungAdresse(issue: PreflightIssue, period: VatPeriod): string {
   const ziel = vorpruefungZiel(issue, period);
   const pfad = ziel.to === "/konten/$konto" ? `/konten/${ziel.params.konto}` : ziel.to;
-  return ziel.search ? `${pfad}?${new URLSearchParams(ziel.search)}` : pfad;
+  return ziel.search ? `${pfad}?${new URLSearchParams(Object.entries(ziel.search).map(([name, wert]) => [name, String(wert)]))}` : pfad;
 }

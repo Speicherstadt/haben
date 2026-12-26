@@ -56,6 +56,21 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag der Sondervorauszahlung (Postgres)"
 
   const monate = (...months: number[]) => months.map((month) => ({ year: 2025, month }));
 
+  // 4.000 € in vier Monaten, auf das Jahr 12.000 €, davon ein Elftel (§ 47 Abs. 2 UStDV); über zwölf Monate wären es 363 €
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("eine Buchung aus einem vertippten Jahr ist nicht der Beginn der Tätigkeit (%s, %s)", async (kontenrahmen, versteuerung) => {
+    await firma(kontenrahmen, versteuerung, null);
+    await ersteBuchung("2026-09-10", kontenrahmen);
+    for (const month of [9, 10, 11, 12]) await gesendet(2026, month, 100_000);
+    const ohne = await vorschlag(2027, null);
+    expect(ohne).toMatchObject({ months: 4, periods: 4, vorauszahlungen: 400_000, fehlend: [] });
+    expect(Math.floor(ohne!.betrag! / 100)).toBe(1_090);
+    await ersteBuchung("1026-11-12", kontenrahmen);
+    expect(await vorschlag(2027, null)).toEqual(ohne);
+  });
+
   it("ein Elftel der Vorauszahlungen des Vorjahres zuzüglich der angerechneten Sondervorauszahlung", async () => {
     await firma("SKR03", "soll", null);
     await ersteBuchung("2024-03-01", "SKR03");

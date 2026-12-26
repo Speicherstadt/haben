@@ -30,6 +30,7 @@ import {
   type Cents,
   type Rechtsform,
 } from "@haben/core";
+import { jahrFehler } from "../../../lib/jahre.ts";
 import type { Tx } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
@@ -174,6 +175,18 @@ function anteilNachFirma(
 }
 
 /**
+ * Belegdatum und Leistungszeitraum außerhalb der Zeiträume, für die Haben Voranmeldungen und Erklärungen kennt: meist ein
+ * vertipptes Jahr. Gebucht ließe es sich nicht mehr ändern und stünde in keiner Voranmeldung; speichern lässt es sich.
+ */
+function tageAusserhalb(doc: Pick<DocumentMitZustand, "documentDate" | "serviceFrom" | "serviceTo">): BookingIssue[] {
+  const tage = { documentDate: "Belegdatum", serviceFrom: "Leistungsbeginn", serviceTo: "Leistungsende" };
+  return (["documentDate", "serviceFrom", "serviceTo"] as const).flatMap((feld) => {
+    const fehler = doc[feld] && jahrFehler(doc[feld]);
+    return fehler ? [{ text: `${tage[feld]} ${fehler}`, feld }] : [];
+  });
+}
+
+/**
  * Wie bookingIssues, je Hinweis mit dem Feld, an dem er liegt. `buchungstag`: der Tag, zu dem gebucht und angeschafft
  * wird; beim Buchen steht er fest (Rückfall auf das Belegdatum, wenn sich am Wunschtag nicht buchen lässt), sonst der Wunschtag.
  */
@@ -219,6 +232,7 @@ export function bookingIssueList(
   if (rateProblem) amFeld(onlyConfirmation ? "averageTaxRateApplies" : "positions", rateProblem.replace(/\.$/, ""));
   if (!doc.supplierName) amFeld("supplierName", "Lieferant fehlt");
   if (!doc.documentDate) amFeld("documentDate", "Belegdatum fehlt");
+  issues.push(...tageAusserhalb(doc));
   // „Bezahlt am“ (#3625): nur bei privat bezahlt, nie vor dem Belegdatum und nicht in der Zukunft; ein Entwurf verstößt nicht dagegen (Schema)
   if (doc.paidAt != null && doc.payment !== "privat") issues.push({ text: "„Bezahlt am“ gibt es nur bei „Privat bezahlt (Privateinlage)“" });
   else if (doc.paidAt != null && doc.documentDate !== null && doc.paidAt < doc.documentDate)

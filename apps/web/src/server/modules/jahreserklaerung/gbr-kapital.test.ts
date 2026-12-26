@@ -143,6 +143,27 @@ describe.skipIf(!testDatabaseUrl)("GbR: Kapitalkonten je Gesellschafter (Postgre
     ]);
   }, 60_000);
 
+  it.each(["1999-11-12", "2101-11-12"])(
+    "Kapitalkonten beginnen nicht mit einer Buchung aus einem vertippten Jahr (%s)",
+    async (datum) => {
+      await firma("SKR03", "ist");
+      await sql.begin(async (tx) => {
+        const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values (${datum}, 'Vertipptes Jahr', 'manuell', gen_random_uuid(), 'SKR03') returning id`;
+        await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '1800', 100, 0), (${e!.id}, '1200', 0, 100)`;
+        await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
+      });
+      await entnahme("1800", "8400", 11_900, 2);
+      const k = await jahreserklaerung.gbrKapitalkonten(2025);
+      // Gerechnet wird je Jahr ab dem ersten: 1999 stünde sonst als Jahr mit einer Entnahme ohne Gesellschafter da
+      expect(k.ohneZuordnung).toEqual([]);
+      expect(k.konten.map((konto) => konto.ende)).toEqual([0, -11_900]);
+      const { startInHaben } = await import("../auswertungen/index.ts");
+      expect(await startInHaben()).toBe("2025-05-02");
+    },
+    60_000,
+  );
+
   it("Kapitalkonten über zwei Jahre mit Gewinn und Schlüssel, ungerader Cent, einer mit und einer ohne Anfangsstand", async () => {
     await firma("SKR03", "ist");
     for (const year of [2024, 2025]) {

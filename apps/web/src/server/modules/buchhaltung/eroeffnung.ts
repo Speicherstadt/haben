@@ -1,6 +1,7 @@
 import { ACCOUNTS, type Cents, type KontoSaldo, type Kontenrahmen } from "@haben/core";
-import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, min, ne, or, sql } from "drizzle-orm";
+import { and, asc, between, eq, gt, gte, inArray, isNotNull, isNull, lt, min, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { ERSTES_DATUM, jahrFehler, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /*
@@ -45,18 +46,26 @@ export interface BeginnDerBuecher {
 }
 
 /**
+ * Buchungen in den Jahren, für die Haben Voranmeldungen und Erklärungen kennt. Eine außerhalb hat ein vertipptes Jahr und
+ * ist nicht der Beginn der Bücher: Sie bleibt stehen, auch storniert, und zöge sonst hunderte Zeiträume und Fristen nach.
+ */
+export const inKalenderjahren = between(e.date, ERSTES_DATUM, LETZTES_DATUM);
+
+/**
  * Tag, an dem die Bücher beginnen, und ob mit einer Eröffnung. Nur dann übernimmt sie einen älteren Betrieb: nicht die
  * Eröffnungsbilanz beim Wechsel von der EÜR zur Bilanz, sie steht nach den Buchungen, die Haben schon führt. Eine
- * stornierte Eröffnung zählt nicht, auch nicht ihr Tag; ihre Gegenbuchung trägt dieselbe Herkunft (Review #3879).
+ * stornierte Eröffnung zählt nicht, auch nicht ihr Tag; ihre Gegenbuchung trägt dieselbe Herkunft (Review #3879). Ebenso
+ * keine Buchung außerhalb der Kalenderjahre (`inKalenderjahren`).
  */
 export async function beginnDerBuecher(q: Q = db): Promise<BeginnDerBuecher> {
-  const [[andere], [eroeffnung]] = await Promise.all([
+  const [[andere], eroeffnungen] = await Promise.all([
     q
       .select({ date: min(e.date) })
       .from(e)
-      .where(ne(e.sourceType, "eroeffnung")),
+      .where(and(ne(e.sourceType, "eroeffnung"), inKalenderjahren)),
     activeOpenings(q),
   ]);
+  const eroeffnung = eroeffnungen.find((o) => !jahrFehler(o.date));
   const ersteAndere = andere?.date ?? null;
   if (eroeffnung && (ersteAndere === null || eroeffnung.date <= ersteAndere)) return { date: eroeffnung.date, eroeffnung: true };
   return { date: ersteAndere, eroeffnung: false };

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { inKalenderjahren } from "../buchhaltung/index.ts";
 import { gbrPartnerNumberSchema, jahrDesTages, listGbrPartners, loadCompany } from "../stammdaten/index.ts";
 import { euerYear } from "./annual.ts";
 import { gbrReport } from "./gbr.ts";
@@ -59,9 +60,12 @@ export interface Kapitalkonto {
   ende: Cents;
 }
 
-/** Erstes Jahr mit Buchungen; ohne Buchungen das angefragte */
+/** Erstes Jahr mit Buchungen, ohne vertippte Jahre (`inKalenderjahren`); ohne Buchungen das angefragte */
 async function erstesBuchungsjahr(year: number): Promise<number> {
-  const [row] = await db.select({ min: sql<string | null>`min(${schema.journalEntries.date})` }).from(schema.journalEntries);
+  const [row] = await db
+    .select({ min: sql<string | null>`min(${schema.journalEntries.date})` })
+    .from(schema.journalEntries)
+    .where(inKalenderjahren);
   return row?.min ? Math.min(year, await jahrDesTages(String(row.min))) : year;
 }
 

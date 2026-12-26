@@ -46,7 +46,7 @@ export async function voranmeldungDesTags(datum: string, q: Db | Tx = db): Promi
 
 /**
  * Erster Buchungsmonat (JJJJ-MM): davor war noch nichts in Haben, eine stornierte Eröffnung zählt nicht (#3892); ohne
- * Buchung der Monat von `today` (JJJJ-MM-TT)
+ * Buchung der Monat von `today` (JJJJ-MM-TT).
  */
 export async function ersterBuchungsmonat(today: string, q: Db | Tx = db): Promise<string> {
   const { date } = await beginnDerBuecher(q);
