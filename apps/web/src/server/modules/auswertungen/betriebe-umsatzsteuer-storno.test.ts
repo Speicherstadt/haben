@@ -213,12 +213,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Storno und Korre
   it("nur 60,00 € bezahlt, Korrektur nie erstattet, dann Storno: Der Rest teilt sich wie die korrigierte Rechnung", () =>
     pruefe(
       SKR04_SOLL,
-      [
-        zahlung("2026-09-05", "Rechnung", 6_000),
-        korrektur("2026-09-10", frei(-5_000, "LEHRE")),
-        STORNO,
-        zahlung("2026-11-05", "Storno der Rechnung", -6_000),
-      ],
+      [zahlung("2026-09-05", "Rechnung", 6_000), korrektur("2026-09-10", frei(-5_000, "LEHRE")), STORNO, zahlung("2026-11-05", "Storno der Rechnung", -6_000)],
       { PV: [20_000, -15_200, -4_800, 0], LEHRE: [5_000, -3_800, -1_200, 0] },
     ));
 

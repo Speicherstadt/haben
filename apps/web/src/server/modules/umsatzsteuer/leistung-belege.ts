@@ -117,10 +117,9 @@ async function ausgleicheJeBeleg(ids: string[], q: Db | Tx): Promise<Map<string,
  * als Minderung. Nur Ketten mit einem Storno oder einer Korrektur mit Kennzeichen der Rückgewähr (#1228) vor dem Ende des
  * Zeitraums, vorher hält nichts.
  *
- * Mit `jeKost1` (Bericht je Betrieb, #484) trägt jede Quelle ihren Betrag je KOST1 (`kost1Teile`) aus einem Bestand je
- * mindernden Beleg (bestandAm), je KOST1 nach den Erlösen des Belegs. Nicht exakt ist nur ein Tag, dessen Änderungen sich
- * aufheben, etwa eine festgeschriebene und eine gleich hohe erstattete Korrektur: Ihn nennt `verlauf` nicht, er wirkt erst
- * mit der nächsten Änderung.
+ * Mit `jeKost1` (Bericht je Betrieb, #484) trägt jede Quelle ihren Betrag je KOST1 (`kost1Teile`): die Änderung des Bestands
+ * je mindernden Beleg (bestandAm), je KOST1 nach den Erlösen des Belegs. Ein Tag, dessen Änderungen sich zusammen aufheben,
+ * bekommt dafür eine Quelle über 0 (tageDerKette).
  */
 export async function gehalteneMinderungen(
   period: VatPeriod,
@@ -171,9 +170,10 @@ export async function gehalteneMinderungen(
   );
   const result: RevenueSource[] = [];
   for (const r of gezaehlt) {
-    const aenderungen = (await verlauf(r, taxes)).filter(({ date }) => date < end);
-    if (!aenderungen.some(({ date }) => date >= start)) continue;
     const kette = { belege: mindernde.get(r.id) ?? [], ausgleiche, erloese };
+    const verlaufJeTag = await verlauf(r, taxes);
+    const aenderungen = (jeKost1 ? tageDerKette(verlaufJeTag, kette) : verlaufJeTag).filter(({ date }) => date < end);
+    if (!aenderungen.some(({ date }) => date >= start)) continue;
     // let: Bestand nach jeder Änderung
     let bestand: Bestand = new Map();
     for (const { date, shares } of aenderungen) {
@@ -200,7 +200,7 @@ export async function gehalteneMinderungen(
   return result;
 }
 
-type MinderndeBelege = { id: string; issueDate: string }[];
+type MinderndeBelege = { id: string; issueDate: string; storno: boolean }[];
 /** Gehaltener Betrag je mindernden Beleg; null, wenn die Kette keinen hat */
 type Bestand = ReadonlyMap<string | null, number>;
 /** Die mindernden Belege einer Kette in Datumsfolge, was sie ausgleicht, und ihre Erlöse je KOST1 */
@@ -208,30 +208,42 @@ type MinderndeKette = { belege: MinderndeBelege; ausgleiche: ReadonlyMap<string,
 
 const zusammen = (betraege: Iterable<number>) => [...betraege].reduce((s, b) => s + b, 0);
 
+/** Der Verlauf und jeder Tag, an dem sich nur die Verteilung auf die Belege ändert: Eine Korrektur entsteht, eine gleich hohe wird erstattet */
+function tageDerKette(verlauf: AdvanceVatChange[], { belege, ausgleiche }: MinderndeKette): AdvanceVatChange[] {
+  const tage = new Set(belege.flatMap((b) => [b.issueDate, ...(ausgleiche.get(b.id) ?? []).map((a) => a.date)]));
+  const ohneAenderung = [...tage].filter((tag) => !verlauf.some(({ date }) => date === tag)).map((date) => ({ date, shares: [] }));
+  return [...verlauf, ...ohneAenderung].toSorted((a, b) => a.date.localeCompare(b.date));
+}
+
 /**
  * Wie sich der gehaltene Betrag am Ende eines Tages auf die mindernden Belege verteilt: Jeder hält, was von ihm noch zu
- * erstatten ist. Das Storno einer Korrektur ist negativ, bis der Kunde es bezahlt, und mindert so, was das Storno der Rechnung
- * zu viel hält. Ist die Rechnung nicht voll bezahlt, hält die Kette weniger: Der offene Rest geht zuerst vom ältesten Beleg ab.
- * Hält sie mehr (abgezogene Anzahlung), teilt das nach den Erlösen der Belege.
+ * erstatten ist. Das Storno einer Korrektur ist negativ, bis der Kunde es bezahlt (nachträgliche Erhöhung des Entgelts, UStAE 17.1
+ * Abs. 2 Satz 4), und mindert so, was das Storno der Rechnung zu viel hält.
+ *
+ * Ist die Rechnung nicht voll bezahlt, hält die Kette weniger: Der offene Rest geht zuerst von den Korrekturen ab, von der
+ * ältesten an, dann von den Stornos im Verhältnis ihres Bestands. Hält sie nichts, steht jeder Beleg auf 0. Hält sie mehr
+ * (abgezogene Anzahlung), teilt das nach den Erlösen der Belege.
  */
 async function bestandAm(date: string, gehalten: number, kette: MinderndeKette): Promise<Bestand> {
   const bestand = new Map<string | null, number>();
   if (gehalten === 0) return bestand;
+  const belege = kette.belege.filter((b) => b.issueDate <= date);
   const erloese: Kost1Betrag[] = [];
-  for (const { id } of kette.belege.filter((b) => b.issueDate <= date)) {
-    const erloes = zusammen((await kette.erloese(id)).map((e) => e.betrag));
-    const ausgeglichen = zusammen((kette.ausgleiche.get(id) ?? []).filter((a) => a.date <= date).map((a) => a.base));
-    erloese.push({ kost1: id, betrag: erloes });
-    bestand.set(id, ausgeglichen - erloes);
+  for (const { id } of belege) {
+    const betrag = zusammen((await kette.erloese(id)).map((e) => e.betrag));
+    erloese.push({ kost1: id, betrag });
+    bestand.set(id, zusammen((kette.ausgleiche.get(id) ?? []).filter((a) => a.date <= date).map((a) => a.base)) - betrag);
   }
-  // let: Was die Kette weniger hält, läuft über die Belege
+  // let: Was die Kette weniger hält, läuft über die Korrekturen
   let rest = zusammen(bestand.values()) - gehalten;
-  for (const [id, betrag] of bestand) {
-    const ab = Math.max(0, Math.min(betrag, rest));
-    bestand.set(id, betrag - ab);
+  for (const { id } of belege.filter((b) => !b.storno)) {
+    const ab = Math.max(0, Math.min(bestand.get(id)!, rest));
+    bestand.set(id, bestand.get(id)! - ab);
     rest -= ab;
   }
-  if (rest !== 0) for (const { kost1: id, betrag } of nachKost1(-rest, erloese)) bestand.set(id, (bestand.get(id) ?? 0) + betrag);
+  if (rest === 0) return bestand;
+  const gewichte = rest > 0 ? [...bestand].map(([kost1, betrag]) => ({ kost1, betrag })) : erloese;
+  for (const { kost1: id, betrag } of nachKost1(-rest, gewichte)) bestand.set(id, (bestand.get(id) ?? 0) + betrag);
   return bestand;
 }
 
@@ -247,11 +259,11 @@ async function bestandsaenderung(vorher: Bestand, nachher: Bestand, kette: Minde
 async function minderndeBelege(rechnungen: readonly Rechnung[], q: Db | Tx): Promise<Map<string, MinderndeBelege>> {
   const result = new Map<string, MinderndeBelege>();
   if (rechnungen.length === 0) return result;
-  const rows = await q.execute<{ wurzel: string; id: string; issue_date: string }>(sql`with recursive kette(wurzel, id) as (
+  const rows = await q.execute<{ wurzel: string; id: string; issue_date: string; storno: boolean }>(sql`with recursive kette(wurzel, id) as (
     select id, id from invoices where id in ${rechnungen.map((r) => r.id)}
     union select k.wurzel, i.id from invoices i join kette k on i.corrects_id = k.id where i.status = 'final'
-  ) select k.wurzel, i.id, i.issue_date::text as issue_date from invoices i join kette k on k.id = i.id where i.reduction_rule is not null
-    order by i.issue_date, i.number`);
-  for (const { wurzel, id, issue_date } of rows) result.set(wurzel, [...(result.get(wurzel) ?? []), { id, issueDate: issue_date }]);
+  ) select k.wurzel, i.id, i.issue_date::text as issue_date, i.kind = 'storno' as storno
+    from invoices i join kette k on k.id = i.id where i.reduction_rule is not null order by i.issue_date, i.number_year, i.number_counter`);
+  for (const { wurzel, id, issue_date, storno } of rows) result.set(wurzel, [...(result.get(wurzel) ?? []), { id, issueDate: issue_date, storno }]);
   return result;
 }
