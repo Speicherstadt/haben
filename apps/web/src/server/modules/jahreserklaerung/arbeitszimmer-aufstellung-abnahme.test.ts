@@ -331,6 +331,11 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Abnahme und 
     // 200 Byte − 36 − „-“ − „.pdf“ = 159: 79 Umlaute
     await sql`update company set name = ${"ü".repeat(200)} where id = 1`;
     expect(dateiname(await abruf("2025"))).toBe(`Jahresaufstellung-Arbeitszimmer-2025-${"ü".repeat(79)}.pdf`);
+    // Eine unpassende Adresse gibt keinen Dateinamen
+    for (const jahr of ["abc", "2025\r\nSet-Cookie: a=1", "../2025", "2025.5", "1999"]) {
+      const unpassend = await abruf(jahr);
+      expect([jahr, unpassend.status, unpassend.headers.get("content-disposition")]).toEqual([jahr, 404, null]);
+    }
   }, 60_000);
 
   it("Stornozeile trägt ihr Minus in den Spalten des PDF und die Summe in Euro steht auf 0,00", async () => {

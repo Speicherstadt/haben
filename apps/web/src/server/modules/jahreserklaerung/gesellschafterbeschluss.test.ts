@@ -333,8 +333,10 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await setup("SKR04", "soll");
     const { Route } = await import("../../../routes/api/gesellschafterbeschluss/$id.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id">) => Promise<Response> } };
-    const dateiname = async (id: string, art: "vorlage" | "unterschrift" = "vorlage") => {
-      const antwort = await handlers.GET({ request: new Request(`http://localhost/api/gesellschafterbeschluss/${id}?art=${art}`), params: { id } });
+    const abruf = (id: string, abfrage: string) =>
+      handlers.GET({ request: new Request(`http://localhost/api/gesellschafterbeschluss${abfrage}`), params: { id } });
+    const dateiname = async (id: string, art = "vorlage") => {
+      const antwort = await abruf(id, `?art=${art}`);
       expect(antwort.status).toBe(200);
       const header = antwort.headers.get("Content-Disposition")!;
       expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
@@ -363,6 +365,18 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, scan, heute);
     const [unterschrift] = (await mod.beschlussStand(2025)).vorlagen.find((x) => x.id === id)!.dateien;
     expect(await dateiname(unterschrift!.id, "unterschrift")).toBe("Scan vom Notar.pdf");
+    // Andere Angaben der Adresse zählen nicht, eine unpassende gibt keinen Dateinamen
+    expect(await dateiname(id, "vorlage&filename=e.exe")).toBe("Gesellschafterbeschluss-2025-Nordlicht-GmbH.pdf");
+    for (const [wer, abfrage] of [
+      ["abc", "?art=vorlage"],
+      [`${id}\r\nSet-Cookie: a=1`, "?art=vorlage"],
+      [id, ""],
+      [id, "?art=vorlage%0d%0a"],
+      [id, "?art=unterschrift"],
+    ] as const) {
+      const unpassend = await abruf(wer, abfrage);
+      expect([wer, abfrage, unpassend.status, unpassend.headers.get("Content-Disposition")]).toEqual([wer, abfrage, 404, null]);
+    }
     expect(await problems(sql)).toEqual([]);
   });
   it("Dateiname bei abweichendem Wirtschaftsjahr: das Jahr, in dem es endet (#2535)", async () => {

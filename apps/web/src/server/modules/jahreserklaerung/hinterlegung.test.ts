@@ -178,10 +178,11 @@ describe.skipIf(!testDatabaseUrl)("Bilanz zur Hinterlegung beim Unternehmensregi
     await eroeffnung("1800", "2900");
     const { Route } = await import("../../../routes/api/hinterlegung/$jahr.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"jahr">) => Promise<Response> } };
-    const dateiname = async (firma: string) => {
+    const abruf = (jahr: string, angaben: Record<string, string> = {}) =>
+      handlers.GET({ request: new Request(`http://localhost/api/hinterlegung?${new URLSearchParams({ ...KEINE, ...angaben })}`), params: { jahr } });
+    const dateiname = async (firma: string, angaben?: Record<string, string>) => {
       await sql`update company set name = ${firma} where id = 1`;
-      const url = `http://localhost/api/hinterlegung/2026?${new URLSearchParams(KEINE)}`;
-      const antwort = await handlers.GET({ request: new Request(url), params: { jahr: "2026" } });
+      const antwort = await abruf("2026", angaben);
       expect(antwort.status).toBe(200);
       // Ohne pdftotext (null) nur der Dateiname
       if (firma.endsWith(" GmbH")) expect(pdfText(new Uint8Array(await antwort.arrayBuffer())) ?? firma).toContain(firma);
@@ -195,6 +196,13 @@ describe.skipIf(!testDatabaseUrl)("Bilanz zur Hinterlegung beim Unternehmensregi
     expect(await dateiname('Evil"\r\nBcc: x@example.com; filename="../x.exe')).toBe("Bilanz-2026-Hinterlegung-Evil-Bcc-x@example.com;-filename=-..-x.exe.pdf");
     // 200 Byte − 24 − „-“ − „.pdf“ = 171: 85 Umlaute
     expect(await dateiname("ü".repeat(200))).toBe(`Bilanz-2026-Hinterlegung-${"ü".repeat(85)}.pdf`);
+    // Angaben aus der Adresse kommen nicht in den Header, eine unpassende gibt keinen Dateinamen
+    const angaben = { haftungsverhaeltnisse: 'x"; filename="e.exe\r\nSet-Cookie: a=1', organkredite: "../../e", filename: "e.exe" };
+    expect(await dateiname("Nordlicht GmbH", angaben)).toBe("Bilanz-2026-Hinterlegung-Nordlicht-GmbH.pdf");
+    for (const jahr of ["abc", "2026\r\nSet-Cookie: a=1", "../2026", "2026.5"]) {
+      const unpassend = await abruf(jahr);
+      expect([jahr, unpassend.status, unpassend.headers.get("Content-Disposition")]).toEqual([jahr, 404, null]);
+    }
   });
 
   it("Dateiname bei abweichendem Wirtschaftsjahr: das Jahr, in dem es endet (#2535)", async () => {

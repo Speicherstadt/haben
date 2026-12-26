@@ -112,6 +112,7 @@ describe("Name einer Person im Dateinamen (#2535)", () => {
     // Eine römische Zwei als ein Zeichen zählt als Ziffer und bleibt, wie sie ist
     ["Erika Muster Ⅱ.", "Erika-Muster-Ⅱ"],
     ['Max"; filename="../x.exe\r\nSet-Cookie: a=1', "Max-filename-x-exe-Set-Cookie-a-1"],
+    ["..\\..\\Muster%0d%0aX: 1", "Muster-0d-0aX-1"],
     ["", ""],
     ["„…“ --", ""],
   ])("nimmt aus %j nur Buchstaben und Ziffern, mit „-“ verbunden", (name, part) => {

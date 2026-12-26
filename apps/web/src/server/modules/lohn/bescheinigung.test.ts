@@ -237,21 +237,29 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     ]);
   }, 120_000);
 
+  const abruf = async (id: string, jahr: string) => {
+    const { Route } = await import("../../../routes/api/lohn/bescheinigung.$id.$jahr.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "jahr">) => Promise<Response> } };
+    return handlers.GET({ request: new Request("http://localhost/api/lohn/bescheinigung"), params: { id, jahr } });
+  };
+
+  /** Der Ausdruck 2026 mit dem Dateinamen, wie ihn der Browser aus dem Header liest */
+  const ueberRoute = async (id: string) => {
+    const antwort = await abruf(id, "2026");
+    expect(antwort.status).toBe(200);
+    expect(antwort.headers.get("Set-Cookie")).toBeNull();
+    const header = antwort.headers.get("Content-Disposition")!;
+    expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
+    return { pdf: Buffer.from(await antwort.arrayBuffer()), filename: decodeURIComponent(header.split("''")[1]!) };
+  };
+
   it("Dateiname des Ausdrucks: Entwurf ohne Betrieb, übermittelt mit dem Namen aus der Übermittlung (#2535)", async () => {
     await firma("SKR04", "ist");
     await sql`update company set name = ${'Müller · "Bau"\r\n& Söhne; ../GmbH & Co. KG.'}`;
     const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "„Erika“", nachname: "Groß (jun.)" });
     const zweiter = await lohn.saveEmployee(actor, null, ZWEITER_GGF);
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
-    const { Route } = await import("../../../routes/api/lohn/bescheinigung.$id.$jahr.ts");
-    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "jahr">) => Promise<Response> } };
-    const ausdruck = async (wer = id) => {
-      const antwort = await handlers.GET({ request: new Request(`http://localhost/api/lohn/bescheinigung/${wer}/2026`), params: { id: wer, jahr: "2026" } });
-      expect(antwort.status).toBe(200);
-      const header = antwort.headers.get("Content-Disposition")!;
-      expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
-      return { pdf: Buffer.from(await antwort.arrayBuffer()), filename: decodeURIComponent(header.split("''")[1]!) };
-    };
+    const ausdruck = (wer = id) => ueberRoute(wer);
     expect((await ausdruck()).filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Groß-jun-Entwurf.pdf");
 
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
@@ -277,13 +285,23 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: 'Max"; filename="../x.exe', nachname: "Muster\r\nSet-Cookie: a=1" });
     const langer = await lohn.saveEmployee(actor, null, { ...ZWEITER_GGF, vorname: "ü".repeat(100), nachname: "ü".repeat(100) });
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
-    const dateiname = async (wer = id) => (await lohn.lstbAusdruck(wer, 2026, heute))!.filename;
+    const dateiname = async (wer = id) => (await ueberRoute(wer)).filename;
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Entwurf.pdf");
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Nordlicht-Software-GmbH.pdf");
     // Füllt der Name die 200 Byte, fällt der Betrieb weg: 200 − 29 − „.pdf“ = 83 Umlaute
     await lohn.vermerkeLstb(actor, { employeeId: langer, year: 2026, art: "neu", datum: heute, transferTicket: "et2" }, heute);
     expect(await dateiname(langer)).toBe(`Lohnsteuerbescheinigung-2026-${"ü".repeat(83)}.pdf`);
+    // Eine unpassende Adresse gibt keinen Dateinamen
+    for (const [wer, jahr] of [
+      ["abc", "2026"],
+      [`${id}\r\nSet-Cookie: a=1`, "2026"],
+      [id, "../2026"],
+      ["00000000-0000-4000-8000-000000000000", "2026"],
+    ] as const) {
+      const antwort = await abruf(wer, jahr);
+      expect([antwort.status, antwort.headers.get("Content-Disposition")]).toEqual([404, null]);
+    }
   }, 120_000);
 
   it("Dateiname nach einer Umbenennung des Mitarbeiters: übermittelt der Name aus der Übermittlung, wie im Ausdruck (#2535)", async () => {
