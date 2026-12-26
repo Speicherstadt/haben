@@ -376,6 +376,15 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     expect(await versand.mailsForContact(kunde)).toMatchObject([{ ok: false, error: expect.stringContaining("Postfach voll") }]);
   });
 
+  it("zählt einen gescheiterten Versand nicht als gesendete Übersicht", async () => {
+    await rechnung(100_000);
+    const { to, subject, body, stand } = (await versand.offeneRechnungenMailDraft(kunde, "", HEUTE))!;
+    postfachVoll = true;
+    await versand.sendOffeneRechnungenMail(actor, kunde, { to, subject, body, stand }, HEUTE);
+    expect(await versand.mailsForContact(kunde)).toMatchObject([{ ok: false }]);
+    expect(await versand.uebersichtGesendet(kunde)).toBe(false);
+  });
+
   it("nennt das Konto, das auf der Rechnung steht, auch wenn Firma und Kontakt heute ein anderes haben", async () => {
     const [objekt] = await sql<{ id: string }[]>`insert into bankverbindungen (bezeichnung, iban) values ('Objekt', 'DE02120300000000202051') returning id`;
     await rechnung(100_000, { bankverbindungId: objekt!.id });
@@ -391,6 +400,26 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     const zwei = await blatt();
     expect(zwei.rows.map((r) => r.hints.join(" "))).toEqual([expect.stringContaining("DE02 1203"), expect.stringContaining("DE89 3704")]);
     expect(zwei.notes[0]).toContain("das bei der Rechnung genannte Konto");
+  });
+
+  it("nennt nach einer Umbenennung der Firma den Inhaber, auf den das Konto der Rechnung lautet, mit BIC und Bank", async () => {
+    await rechnung(100_000);
+    await sql`update company set name = 'Testfirma Neu'`;
+    await offene.offeneRechnungenPdf(kunde, HEUTE);
+    const { notes, footer } = offeneRechnungenPdfData(gesetzt.blaetter.at(-1)!);
+    expect(notes[0]).toContain("DE89 3704 0044 0532 0130 00 (BIC COBADEFFXXX, Kontoinhaber: Testfirma)");
+    expect(footer[1]).toEqual(["Commerzbank", "Kontoinhaber Testfirma", "IBAN DE89 3704 0044 0532 0130 00", "BIC COBADEFFXXX"]);
+  });
+
+  it("nimmt für eine Rechnung ohne Konto das bevorzugte des Kunden", async () => {
+    const [objekt] = await sql<{ id: string }[]>`insert into bankverbindungen (bezeichnung, iban) values ('Objekt', 'DE02120300000000202051') returning id`;
+    await sql`update contacts set bankverbindung_id = ${objekt!.id} where id = ${kunde}`;
+    await rechnung(100_000);
+    const uebersicht = (await offene.offeneRechnungen(kunde, HEUTE))!;
+    await offene.uebersichtBlatt({ ...uebersicht, rechnungen: uebersicht.rechnungen.map((r) => ({ ...r, konto: null })) });
+    const data = offeneRechnungenPdfData(gesetzt.blaetter.at(-1)!);
+    expect(data.notes[0]).toContain("DE02 1203 0000 0000 2020 51");
+    expect(JSON.stringify(data)).not.toContain("DE89");
   });
 
   it("nennt den Zahlungsempfänger einer abgetretenen Rechnung und das Konto nur für die eigenen", async () => {

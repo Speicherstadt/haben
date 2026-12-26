@@ -1,5 +1,5 @@
 import { invoiceFilename, offeneRechnungenFilename } from "@haben/dokumente";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
 import { today as serverToday } from "../../today.ts";
@@ -96,9 +96,9 @@ export async function sendOffeneRechnungenMail(actor: string, contactId: string,
   });
 }
 
-/** Ob dieser Kunde schon eine Übersicht bekam: Dann führt der Kontakt zum Protokoll, auch wenn nichts mehr offen ist */
+/** Ob dieser Kunde schon eine Übersicht bekam, ein gescheiterter Versand zählt nicht: Dann führt der Kontakt zum Protokoll, auch wenn nichts mehr offen ist */
 export async function uebersichtGesendet(contactId: string): Promise<boolean> {
-  return (await db.$count(schema.mailLog, eq(schema.mailLog.contactId, contactId))) > 0;
+  return (await db.$count(schema.mailLog, and(eq(schema.mailLog.contactId, contactId), schema.mailLog.ok))) > 0;
 }
 
 /** Versand der Übersicht an diesen Kunden, neueste zuerst */
