@@ -485,6 +485,8 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
       ["wörtlich", PIN, PIN],
       ["HTML-kodiert", KODIERT, PIN],
       ["mit Nummern kodiert", "g&#60;B&#x3E;&#038;&#x22;1&apos;+X", PIN],
+      ["mit Umlauten", "Äpfel-süß", "Äpfel-süß"],
+      ["mit Umlauten HTML-kodiert", "&Auml;&ouml;&uuml;&auml;&Ouml;&Uuml;&szlig;1", "ÄöüäÖÜß1"],
     ])("in der TAN-Anfrage, %s", async (_, gezeigt, pin) => {
       const antwort = await mitAntwort({ requiresTan: true, tanReference: "R2", tanChallenge: `<p>PIN ${gezeigt} gesehen.</p>TAN eingeben` }, pin);
       expect(antwort).toMatchObject({ art: "tan", anfrage: { referenz: "R2", text: "PIN [entfernt] gesehen.\nTAN eingeben" } });

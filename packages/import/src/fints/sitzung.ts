@@ -147,7 +147,20 @@ const FREIGABE_IN_DER_APP = new Set([3955, 3956]);
 const VOR_DEM_ZITAT = /^(Invalid CAMT XML structure|Failed to parse CAMT document|Expected \w+ token at position \d+).*$/s;
 
 /** Zeichen, für die HTML einen Namen hat, der in den Texten der Bank vorkommen kann */
-const HTML_NAMEN: Record<string, string> = { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "apos" };
+const HTML_NAMEN: Record<string, string> = {
+  "&": "amp",
+  "<": "lt",
+  ">": "gt",
+  '"': "quot",
+  "'": "apos",
+  ä: "auml",
+  ö: "ouml",
+  ü: "uuml",
+  Ä: "Auml",
+  Ö: "Ouml",
+  Ü: "Uuml",
+  ß: "szlig",
+};
 
 /** Ein Zeichen der PIN, wie es dasteht oder HTML-kodiert */
 function pinZeichen(zeichen: string): string {
