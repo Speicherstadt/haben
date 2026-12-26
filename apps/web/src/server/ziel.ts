@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { inNetwork, parseIp, parseNetwork } from "@speicherstadt/auth-security/ip";
+import { ueberProxy } from "./ausgehender-proxy.ts";
 import { UserError } from "./errors.ts";
 
 /*
@@ -61,12 +62,18 @@ export async function zielPruefen(host: string): Promise<void> {
 
 /**
  * fetch an die geprüfte Adresse des Hosts, mit dem Namen im Host-Header und bei HTTPS für das Zertifikat. Folgt keiner
- * Weiterleitung. `signal` ist eine Frist für Auflösung und alle Adressen zusammen. Wirft wie fetch, dazu GesperrtesZiel.
+ * Weiterleitung. Geht die Anfrage über den ausgehenden Proxy, bekommt er den Namen und löst ihn auf; Haben prüft dann nur ein
+ * Ziel, das selbst eine IP-Adresse ist, denn hinter dem Proxy kennt es die Adresse nicht. `signal` ist eine Frist für Auflösung
+ * und alle Adressen zusammen. Wirft wie fetch, dazu GesperrtesZiel.
  */
 export async function fetchAnZiel(url: string, init: Omit<RequestInit, "headers" | "redirect"> & { signal: AbortSignal; headers: Record<string, string> }) {
   const ziel = new URL(url);
   const host = hostOf(ziel);
   const { signal } = init;
+  if (ueberProxy(ziel)) {
+    if (gesperrt(host)) throw new GesperrtesZiel(host);
+    return fetch(url, { ...init, redirect: "manual" });
+  }
   const abgelaufen = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
   const aufgeloest = await Promise.race([zielAufloesen(host), abgelaufen]);
   if ("gesperrt" in aufgeloest) throw new GesperrtesZiel(aufgeloest.gesperrt);
@@ -80,7 +87,9 @@ export async function fetchAnZiel(url: string, init: Omit<RequestInit, "headers"
         ...init,
         redirect: "manual",
         headers: { ...init.headers, host: ziel.host },
-        // Option von Bun: das Zertifikat gilt für den Namen, nicht für die Adresse
+        // Optionen von Bun: Der Name steht in NO_PROXY, die IP womöglich nicht, sie ginge sonst doch an den Proxy
+        proxy: false,
+        // Das Zertifikat gilt für den Namen, nicht für die Adresse
         ...(host === adresse ? {} : { tls: { serverName: host } }),
       } as RequestInit);
     } catch (error) {

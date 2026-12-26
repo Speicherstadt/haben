@@ -34,6 +34,8 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
   beforeAll(async () => {
     sql = await setupTestDb();
     process.env.HABEN_SCHEDULER = "off";
+    // Ein Proxy des Rechners bekäme die Namen dieses Tests; den Weg über ihn prüft ausgehender-proxy.test.ts
+    for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"]) for (const n of [name, name.toLowerCase()]) vi.stubEnv(n, "");
     webhooks = await import("./index.ts");
     webhooks.setAnstossenForTests(false);
     ({ senden } = await import("./zustellen.ts"));
@@ -41,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
   }, 30_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await empfaenger.close();
   });
 

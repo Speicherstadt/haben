@@ -72,6 +72,10 @@ function echt(secret, headers, body) {
 - Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz, oder auf demselben Rechner. Gesperrt sind Link-Local-Adressen wie `169.254.169.254` (die Metadaten eines Cloud-Servers) und unbestimmte wie `0.0.0.0`, auch hinter einem Namen: Haben prüft die Adresse beim Anlegen und vor jedem Senden und sendet an die geprüfte. Löst ein Name auf mehrere Adressen auf, etwa `localhost` auf `::1` und `127.0.0.1`, versucht Haben die nächste, wenn die Verbindung abgelehnt wird; alle Versuche zusammen haben 15 Sekunden. Erlaubt ist aus Link-Local nur `169.254.1.2`, darüber erreicht ein Container mit Podman den eigenen Server (`host.containers.internal`). Über das Internet nimm HTTPS: Mit HTTP kann jeder auf dem Weg die Ereignisse mitlesen.
 - **Letzte Zustellungen** in den Einstellungen zeigt die letzten 50 Zustellungen, höchstens 30 Tage zurück: was wann an welchen Webhook ging, ohne Inhalte.
 
+### Ausgehender Proxy
+
+Setzt du `HTTPS_PROXY`, `HTTP_PROXY` oder `ALL_PROXY` am Container, gehen Webhooks, die Ablage im [Dokumentenarchiv](dokumentenarchiv.md) und die Prüfung [eigener Seiten](eigene-seiten.md) über den Proxy. Er löst den Namen auf; Haben sieht die Adresse dahinter nicht und sperrt dann nur Ziele, die selbst als gesperrte IP-Adresse eingetragen sind. Welche internen Adressen der Proxy erreichen darf, regelst du dort. Ziele aus `NO_PROXY` prüft und erreicht Haben direkt.
+
 ## Webhooks über die API
 
 Ein Werkzeug wie ein n8n-Trigger legt seinen Webhook selbst an und löscht ihn wieder. Das Token braucht dafür `webhooks:verwalten` und für jedes Ereignis das Leserecht aus der Tabelle oben; sonst antwortet Haben mit `403` und nennt das fehlende Recht.
