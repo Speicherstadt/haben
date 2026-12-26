@@ -81,6 +81,16 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
         { category: "software", taxRate: 1900, net: 3_000, description: "Backup" },
       ],
     });
+    // Aufteilung aus dem früheren Formular: mehrere Positionen je Satz ohne ihr Netto laut Beleg
+    const aufteilung = await entwurf("Aufteilung Overseas", {
+      currency: "USD",
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 7_500 },
+        { category: "privatentnahme", taxRate: 1900, net: 2_500, parentId: 1 },
+      ],
+    });
+    await sql`update document_splits set original_net = null where document_id = ${aufteilung}`;
     // Kosten 100,00 € und 20,00 € Vorauszahlung: Gebucht wird nur die Differenz, die Positionen sind die Aufstellung der Kosten
     await beleg("Hausverwaltung Süd", {
       amounts: [{ taxRate: 0, net: 8_000, tax: 0 }],
@@ -163,6 +173,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
     ]);
   });
 
+  it("bei Fremdwährung bleibt das Netto laut Beleg leer, wenn es nur für mehrere Positionen zusammen bekannt ist", () => {
+    expect(von("Aufteilung Overseas").map((p) => [p.Netto, p["Netto in Währung"]])).toEqual([
+      ["37,50", ""],
+      ["12,50", ""],
+    ]);
+  });
+
   it("Altbestand ohne gespeicherte Positionen steht mit einer Zeile je Steuersatz darin", () => {
     expect(von("Altbestand KG").map((p) => [p.Position, p.Kategorie, p.Netto, p.Steuer])).toEqual([["1", "telefon", "100,00", "19,00"]]);
     expect(von("Altbestand Overseas").map((p) => [p.Netto, p.Währung, p["Netto in Währung"]])).toEqual([["50,00", "USD", "100,00"]]);
@@ -176,7 +193,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
   it("sonst ergeben die Positionen je Beleg Netto und Steuer der belege.csv", () => {
     const cent = (betrag: string) => Math.round(Number(betrag.replace(",", ".")) * 100);
     const summe = (id: string, spalte: string) => positionen.filter((p) => p["Beleg-ID"] === id).reduce((s, p) => s + cent(p[spalte]!), 0);
-    expect(belege).toHaveLength(7);
+    expect(belege).toHaveLength(8);
     for (const b of belege.filter((r) => r.Lieferant !== "Hausverwaltung Süd"))
       expect([summe(b.ID!, "Netto"), summe(b.ID!, "Steuer")], b.Lieferant).toEqual([cent(b.Netto!), cent(b.Vorsteuer!)]);
   });

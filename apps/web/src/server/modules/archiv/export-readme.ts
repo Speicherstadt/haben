@@ -60,7 +60,9 @@ belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und
                          ursprünglichem Dateinamen. „Privatanteil %“ ist leer, wenn
-                         der private Teil als Betrag in positionen.csv steht.
+                         neben betrieblichen Positionen ein Privatanteil als Betrag
+                         in positionen.csv steht, und 100, wenn der ganze Beleg
+                         privat ist.
 belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
                          Konto, Beschreibung, Steuersatz, Netto, Steuer, Netto in
                          Belegwährung und Kostenstellen; die Beleg-ID ist die ID in
@@ -71,7 +73,9 @@ belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
                          Prozentsatz in belege.csv. „Abrechnung“ steht auf ja bei
                          einer Abrechnung über einen Zeitraum: Dort sind die
                          Positionen die Aufstellung der Kosten, gebucht ist nur die
-                         Differenz zu den Vorauszahlungen aus belege.csv.
+                         Differenz zu den Vorauszahlungen aus belege.csv. Ein
+                         Privatanteil gilt dort im selben Verhältnis für die
+                         Differenz.
 belege/verrechnungen.csv Nur wenn vorhanden: Verrechnungen zweier Eingangsbelege ohne
                          Zahlung (etwa eine Gutschrift gegen eine Rechnung), je
                          Verrechnung beide Seiten mit Datum, Betrag und Grund;
