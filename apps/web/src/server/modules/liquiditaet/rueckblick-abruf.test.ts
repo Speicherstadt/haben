@@ -61,6 +61,19 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped)
       values (${kontoId}, 'auszug.csv', ${String(++nr).padStart(64, "0")}, 'csv', '2026-11-01', ${bis}, ${ende}, ${ende}, 1, 0)`;
 
+  const paypal = (id: string, tag: string, status: "P" | "S") =>
+    ({
+      id,
+      eventCode: "T0006",
+      status,
+      initiated: `${tag}T12:00:00Z`,
+      created: Date.parse(`${tag}T12:00:00Z`) / 1000,
+      amount: 5_000,
+      currency: "EUR",
+      fee: 0,
+      feeCurrency: "EUR",
+    }) as unknown as StripeBalanceTransaction;
+
   const zugaenge = {
     stripe: { apiKey: "rk_live_beispielbeispiel" },
     paypal: { clientId: "BeispielClientId", clientSecret: "BeispielSecret" },
@@ -86,6 +99,14 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     net: betrag,
     type: art,
   });
+
+  /** Etwas tun, während Stripe eine andere Kontokennung nennt */
+  async function mitKennung<T>(accountId: string, tun: () => Promise<T>) {
+    psp.setStripeClientFactory(() => ({ accountId: async () => accountId, balanceTransactions: liefern }) as unknown as StripeClient);
+    const ergebnis = await tun();
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_beispiel", balanceTransactions: liefern }) as unknown as StripeClient);
+    return ergebnis;
+  }
 
   const abrufen = (id: string, tag: string) => psp.abrufen(ACTOR, id, new Date(`${tag}T10:00:00Z`));
   const aufnahme = () => liquiditaet.runDueMomentaufnahme("2026-11-16");
@@ -180,15 +201,54 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     it("rückt nicht über eine offene Lieferung hinaus, auch wenn danach noch eine kam", async () => {
       const { id } = await verbunden("stripe");
       await abrufen(id, "2026-11-04");
-      // Ohne Tag gilt das ganze Fenster ab 1.11. als offen
+      // Stripe nennt zum Übertrag keinen Tag: Es bleibt beim 3.11., bis zu dem der leere Abruf davor reichte
       beimAnbieter = [bewegung("txn_offen", "2026-11-20", 5_000, "transfer"), bewegung("txn_1", "2026-11-26", 7_000)];
       await abrufen(id, "2026-11-24");
-      const [offen] = await sql`select (coalesce(open_from, coverage_from) - 1)::text as bis from import_batches`;
       for (const tag of ["2026-11-27", "2026-12-01"]) {
         await wieVorher();
         await abrufen(id, tag);
-        expect(await abgerufenBis()).toBe(offen!.bis);
+        expect(await abgerufenBis()).toBe("2026-11-03");
       }
+    });
+
+    it("bleibt vor einer ausstehenden PayPal-Zahlung stehen und rückt vor, sobald sie nachgeholt ist, auch neben einer neuen", async () => {
+      const { id } = await verbunden("paypal");
+      beimAnbieter = [paypal("A", "2026-11-15", "P")];
+      for (const tag of ["2026-11-21", "2026-11-22"]) {
+        await wieVorher();
+        await abrufen(id, tag);
+        expect(await abgerufenBis()).toBe("2026-11-14");
+      }
+      beimAnbieter = [paypal("A", "2026-11-15", "S"), paypal("B", "2026-11-29", "P")];
+      await abrufen(id, "2026-11-30");
+      beimAnbieter = [paypal("A", "2026-11-15", "S"), paypal("B", "2026-11-29", "S")];
+      await abrufen(id, "2026-12-09");
+      beimAnbieter = [];
+      await wieVorher();
+      await abrufen(id, "2026-12-20");
+      expect(await abgerufenBis()).toBe("2026-12-19");
+    });
+
+    it("sieht nicht auf die Lieferungen eines anderen Kontos beim selben Anbieter", async () => {
+      const { id } = await verbunden("stripe");
+      beimAnbieter = [bewegung("txn_offen", "2026-11-20", 5_000, "transfer")];
+      await abrufen(id, "2026-11-24");
+      beimAnbieter = [];
+      const zweites = await mitKennung("acct_zweites", () => verbunden("stripe"));
+      await abrufen(zweites.id, "2026-12-01");
+      expect(await sql`select covered_to::text as bis from psp_connections where id = ${zweites.id}`).toEqual([{ bis: "2026-11-30" }]);
+    });
+
+    it.each([true, false])("behält die Lücke vor einem später gewählten ersten Tag (mit Lieferung danach: %s)", async (mitLieferung) => {
+      const { id, eingabe } = await verbunden("stripe");
+      beimAnbieter = [bewegung("txn_1", "2026-11-09", 5_000)];
+      await abrufen(id, "2026-11-10");
+      await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-11-20" });
+      if (mitLieferung) beimAnbieter.push(bewegung("txn_2", "2026-11-23", 7_000));
+      await abrufen(id, "2026-11-24");
+      await wieVorher();
+      await abrufen(id, "2026-12-01");
+      expect(await abgerufenBis()).toBe("2026-11-10");
     });
   });
 
@@ -206,9 +266,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     await psp.speichereVerbindung(ACTOR, { ...eingabe, rhythmus: "woechentlich" });
     await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-10-01" });
     expect(await abgerufenBis()).toBe("2026-11-24");
-    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_anderes", balanceTransactions: liefern }) as unknown as StripeClient);
-    await psp.speichereVerbindung(ACTOR, { ...eingabe, bankAccountId: null, eingabe: zugaenge.stripe });
-    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_beispiel", balanceTransactions: liefern }) as unknown as StripeClient);
+    await mitKennung("acct_anderes", () => psp.speichereVerbindung(ACTOR, { ...eingabe, bankAccountId: null, eingabe: zugaenge.stripe }));
     expect(await abgerufenBis()).toBeNull();
   });
 
@@ -236,6 +294,27 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     });
   });
 
+  it("die erste Lieferung überspringt nach leeren Abrufen und späterem ersten Tag keine Lücke", async () => {
+    const { id, eingabe } = await verbunden("stripe");
+    await abrufen(id, "2026-11-10");
+    await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-11-25" });
+    beimAnbieter = [bewegung("txn_1", "2026-11-27", 5_000)];
+    expect(await abrufen(id, "2026-11-28")).toMatchObject({ added: 1, complete: false });
+    expect(await abgerufenBis()).toBe("2026-11-09");
+  });
+
+  it("ein Abruf, währenddessen der erste Tag geändert wird, überschreibt den neuen Start nicht", async () => {
+    const { id, eingabe } = await verbunden("stripe");
+    const waehrenddessen = async () => {
+      await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-10-01" });
+      return [];
+    };
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_beispiel", balanceTransactions: waehrenddessen }) as unknown as StripeClient);
+    await abrufen(id, "2026-11-25");
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_beispiel", balanceTransactions: liefern }) as unknown as StripeClient);
+    expect(await sql`select fetch_from::text as ab, covered_to::text as bis from psp_connections`).toEqual([{ ab: "2026-10-01", bis: null }]);
+  });
+
   it("kurz nach Mitternacht zählt der Vortag noch nicht: PayPal zeigt Umsätze bis zu drei Stunden später", async () => {
     const { id } = await verbunden("paypal");
     await psp.abrufen(ACTOR, id, new Date("2026-12-01T00:30:00Z"));
@@ -249,6 +328,19 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     await aufnahme();
     await abrufen(id, "2026-12-01");
     expect(await blick()).toEqual({ bekanntBis: "2026-11-30", hinweise: [] });
+  });
+
+  it("Tage zwischen dem letzten Datei-Import und dem ersten Tag des Abrufs gelten nicht als bekannt", async () => {
+    const { id, kontoId, eingabe } = await verbunden("stripe");
+    await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-11-25" });
+    await auszug(kontoId, "2026-11-17", null);
+    await aufnahme();
+    await abrufen(id, "2026-12-01");
+    expect((await blick()).bekanntBis).toBe("2026-11-17");
+    // Ein früherer erster Tag schließt an
+    await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-11-18" });
+    await abrufen(id, "2026-12-01");
+    expect((await blick()).bekanntBis).toBe("2026-11-30");
   });
 
   it("Bankkonto: ein Abruf ohne Umsätze hält den Vergleich nicht an, ein gescheiterter verschiebt nichts", async () => {
