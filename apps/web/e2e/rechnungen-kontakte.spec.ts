@@ -2547,7 +2547,7 @@ test("Rechnungsliste: höchstens 500 Zeilen, Filter, Suche und Zähler gelten f�
     await expect(zaehler).toHaveText(`${entwuerfe} von ${alle} Rechnungen`);
     await expect(liste).toContainText(`Angezeigt sind die ersten 500 von ${entwuerfe} Rechnungen.`);
 
-    // Bis die Antwort da ist, stehen die alten Zeilen blass da, ohne ihre Zahlen
+    // Bis die Antwort da ist, stehen die alten Zeilen und ihre Zahl blass da, ohne den Satz darunter
     await page.route(listenAbruf, async (route) => {
       await new Promise((weiter) => setTimeout(weiter, 1500));
       await route.continue().catch(() => {});
