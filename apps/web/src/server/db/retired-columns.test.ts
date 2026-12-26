@@ -50,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Abgelöste Spalten nehmen keine neuen Werte a
     expect(triggers.map((t) => ({ ...t }))).toEqual(expected.sort((a, b) => (a.name < b.name ? -1 : 1)));
   });
 
-  describe.each(RETIRED_COLUMNS)("$table.$column", ({ table, column, empty, replacement, issue }) => {
+  describe.each(RETIRED_COLUMNS)("$table $column", ({ table, column, empty, replacement, issue }) => {
     const [content, otherContent] = VALUES[`${table}.${column}`];
     const { row, other } = ROWS[table];
     const rejected = `${table}.${column} ist abgelöst und nimmt keine neuen Werte an, sie gehören in ${replacement} (${issue})`;
@@ -106,6 +106,17 @@ describe.skipIf(!testDatabaseUrl)("Abgelöste Spalten nehmen keine neuen Werte a
       const locked = `documents ${doc!.id} ist festgeschrieben und kann nicht geändert werden`;
       await expect(sql`update documents set ${sql(values)} where id = ${doc!.id}`).rejects.toThrow(locked);
       await expect(altbestandSchreiben(sql, (tx) => tx`update documents set ${tx(values)} where id = ${doc!.id}`)).rejects.toThrow(locked);
+    },
+  );
+
+  it.each(RETIRED_COLUMNS.filter((c) => c.table === "documents"))(
+    "Festschreiben: Ein neuer Wert in $column scheitert auch im selben UPDATE und gelangt nicht unter das Siegel",
+    async ({ column, empty }) => {
+      const [doc] = await sql<{ id: string }[]>`insert into documents ${sql(ROWS.documents.row())} returning id`;
+      const values = { [column]: VALUES[`documents.${column}`][0], locked_at: "2026-12-01T12:00:00Z" };
+      await expect(sql`update documents set ${sql(values)} where id = ${doc!.id}`).rejects.toThrow(`documents.${column} ist abgelöst`);
+      const [after] = await sql`select ${sql(column)} as value, locked_at from documents where id = ${doc!.id}`;
+      expect(after).toEqual({ value: empty, locked_at: null });
     },
   );
 });
