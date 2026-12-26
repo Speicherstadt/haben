@@ -75,14 +75,18 @@ const BELEG = sql`
   with recursive ${KETTE}
   select z.entry_id, case
       when z.quelle = 'document' and z.gebucht <> z.urspruenglich then z.gebucht
-      when z.quelle = 'invoice' and r.advance_accounting = 'deferred' and exists (
-        select 1 from kette join invoices k on k.id = kette.id where kette.anfang = r.id and k.id <> r.id and k.status = 'final' and k.issue_date = z.gebucht
-      ) then z.gebucht
+      when z.quelle = 'invoice' and r.advance_accounting = 'deferred' and korrektur.tag is not null then z.gebucht
       else coalesce(r.issue_date, d.document_date, z.gebucht)
     end as datum
   from (${ZIELE}) z
   left join invoices r on r.id = z.invoice_id
-  left join documents d on d.id = z.document_id`;
+  left join documents d on d.id = z.document_id
+  -- Als Join statt exists: Je Buchung die Kette zu durchsuchen dauert bei tausenden Rechnungen Sekunden
+  left join (
+    select distinct kette.anfang, k.issue_date as tag
+    from kette join invoices k on k.id = kette.id
+    where k.id <> kette.anfang and k.status = 'final'
+  ) korrektur on korrektur.anfang = r.id and korrektur.tag = z.gebucht`;
 
 /** Datum einer Buchung und, außer beim Buchungsdatum, die Unterabfrage, die es liefert (Spalten entry_id und datum) */
 export interface Datumsbezug {
