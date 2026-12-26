@@ -177,7 +177,7 @@ export function BankCsvZuordnung({
         <Field
           label="Konto"
           error={error("konto")}
-          hint={zeigtZurueckgesetzt(start, konto, records, stored) ? zurueckgesetztText(vomVorigenKonto) : undefined}
+          hint={zeigtZurueckgesetzt(start, konto, records, stored) ? zurueckgesetztText(start, vomVorigenKonto, offen) : undefined}
           announceHint
         >
           {(control) => (

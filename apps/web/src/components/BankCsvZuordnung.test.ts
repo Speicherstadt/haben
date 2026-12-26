@@ -88,9 +88,9 @@ describe("zuordnungNachladen", () => {
 });
 
 /*
- * Regel: Nach dem Wechsel auf Konto B zeigt der Dialog, was er zeigte, wäre B zuerst gewählt worden. Was die Person im
- * Dialog selbst gewählt hat, bleibt; was aus der Zuordnung von Konto A kam, geht. Felder, die nur zusammen gelten, bleiben
- * dabei zusammen, siehe „Zusammengehörige Felder beim Kontowechsel“.
+ * Regel: Hat die Person nichts geändert, zeigt der Dialog nach dem Wechsel auf Konto B, was er zeigte, wäre B zuerst gewählt
+ * worden. Was sie selbst gewählt hat, bleibt, samt den Feldern, die dazugehören („Zusammengehörige Felder beim
+ * Kontowechsel“); der Rest aus der Zuordnung von Konto A geht.
  */
 describe("Konto im Dialog wechseln (#521)", () => {
   // Haben schlägt für diese Kopfzeile Buchungstag, Name der Gegenseite, Zweck, Betrag und die Richtung vor
@@ -720,12 +720,122 @@ describe("Haken aus der Zuordnung des vorigen Kontos (#521)", () => {
         expect(html(props)).not.toContain(pruefe);
         expect(html(props)).toContain("Prüfe die Vorschau: ");
       }
-      // Steht am Konto auch etwas, bleibt die Bitte beim Haken, und der Satz dort sagt, was nicht vom Vorschlag kommt
-      expect(zurueckgesetztText(false)).toContain(`Haben zeigt deshalb den Vorschlag. ${pruefe}`);
-      expect(zurueckgesetztText(true)).toBe(
-        "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag, liest den Betrag aber wie vor dem Wechsel.",
-      );
     });
+  });
+});
+
+/*
+ * Unter „Konto“ steht, dass Haben den Vorschlag zeigt. Hat der Wechsel die Felder zum Betrag behalten, gehören sie nicht zum
+ * Vorschlag; das sagt der Text, bis man daran wieder etwas ändert. Um die Prüfung der Vorschau bittet immer nur eine Stelle.
+ */
+describe("Text am Konto nach dem Wechsel (#521)", () => {
+  // Haben schlägt Buchungstag, Betrag, Richtung und Verwendungszweck vor
+  const DATEI = [
+    { line: 1, cells: ["Buchungstag", "Betrag", "S/H", "Zweck", "Umsatz alt", "Umsatz neu"] },
+    { line: 2, cells: ["01.10.2026", "5,00", "S", "Miete", "-4,00", "-3,00"] },
+    { line: 3, cells: ["02.10.2026", "8,00", "H", "Pacht", "7,00", "6,00"] },
+  ];
+  const mit = (columns: BankCsvMapping["columns"], extra: Partial<BankCsvMapping> = {}): BankCsvMapping => ({
+    header: DATEI[0]!.cells,
+    columns: { bookingDate: 0, ...columns },
+    amountFormat: "de",
+    ...extra,
+  });
+  const FREMD: BankCsvMapping = { ...mit({ amount: 1 }), header: ["Datum", "Wert"] };
+  const wechseln = (start: ZuordnungStart, stored: BankCsvMapping | null = null) => zuordnungFuerKonto(start, DATEI, stored);
+  const text = (start: ZuordnungStart, offen: string | null = null) => zurueckgesetztText(start, hakenVomVorigenKonto(start, null), offen);
+  const vorschlag = "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag";
+  const betrag = ", liest den Betrag aber wie vor dem Wechsel.";
+  const pruefe = " Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.";
+
+  it("nennt nur den Vorschlag, wenn auch der Betrag daraus kommt", () => {
+    const danach = wechseln(spalteWaehlen(zuordnungBeginnen(DATEI, mit({ amount: 4 }, { invertSign: true })), "type", 3));
+    expect(danach).toMatchObject({ zurueckgesetzt: true, mapping: { columns: { amount: 1, direction: 2 } } });
+    expect(text(danach)).toBe(`${vorschlag}.${pruefe}`);
+  });
+
+  it.each<[string, BankCsvMapping, (start: ZuordnungStart) => ZuordnungStart]>([
+    ["Soll und Haben", mit({ debit: 4, credit: 1 }), (start) => spalteWaehlen(start, "debit", 5)],
+    ["Betrag mit Richtung", mit({ amount: 4, direction: 2 }), (start) => spalteWaehlen(start, "amount", 5)],
+    ["ein selbst gesetzter Haken", mit({ amount: 4 }), (start) => hakenSetzen(start, true)],
+    ["eine andere Spalte ohne Haken", mit({ amount: 4 }), (start) => spalteWaehlen(start, "amount", 5)],
+  ])("sagt auch ohne Haken vom vorigen Konto, dass der Betrag bleibt, und bittet um die Prüfung: %s", (_fall, stored, aendern) => {
+    const danach = wechseln(aendern(zuordnungBeginnen(DATEI, stored)));
+    expect([danach.zurueckgesetzt, hakenVomVorigenKonto(danach, null)]).toEqual([true, false]);
+    expect(text(danach)).toBe(`${vorschlag}${betrag}${pruefe}`);
+  });
+
+  it("nennt den Betrag nicht mehr, sobald man daran wieder etwas ändert", () => {
+    const danach = wechseln(spalteWaehlen(zuordnungBeginnen(DATEI, mit({ amount: 4 }, { invertSign: true })), "amount", 5));
+    // Der Haken kommt vom vorigen Konto: Um die Prüfung bittet der Satz dort
+    expect(text(danach)).toBe(`${vorschlag}${betrag}`);
+    const andereSpalte = spalteWaehlen(danach, "amount", 1);
+    expect(text(andereSpalte)).toBe(`${vorschlag}.`);
+    expect(text(hakenSetzen(danach, false))).toBe(`${vorschlag}.${pruefe}`);
+    expect(text({ ...danach, mapping: { ...danach.mapping, amountFormat: "en" } })).toBe(`${vorschlag}.`);
+    // Zurückgestellt stimmt es wieder; ein anderes Feld ändert daran nichts
+    expect(text(spalteWaehlen(andereSpalte, "amount", 5))).toBe(`${vorschlag}${betrag}`);
+    expect(text(spalteWaehlen(danach, "purpose", null))).toBe(`${vorschlag}${betrag}`);
+    // Der nächste Wechsel behält auch die spätere Änderung
+    expect(text(wechseln(hakenSetzen(danach, false), FREMD))).toBe(`${vorschlag}${betrag}${pruefe}`);
+  });
+
+  it("bittet nicht, wenn die Warnung zu „Soll/Haben-Kennzeichen“ es schon tut", () => {
+    const danach = wechseln(spalteWaehlen(zuordnungBeginnen(DATEI, mit({ amount: 4 })), "amount", 5));
+    expect(text(danach, "Soll/Haben-Kennzeichen")).toBe(`${vorschlag}${betrag}`);
+    const nurVorschlag = wechseln(zuordnungBeginnen(DATEI, mit({ amount: 4 })));
+    expect(text(nurVorschlag, "Soll/Haben-Kennzeichen")).toBe(`${vorschlag}.`);
+  });
+
+  it("stimmt in jeder Folge von Schritten: Der Betrag ist genannt, solange er wie nach dem letzten Wechsel und nicht aus dem Vorschlag ist", () => {
+    /** Alles, was bestimmt, wie Haben den Betrag liest */
+    const lesart = ({ columns: c, amountFormat, invertSign }: BankCsvMapping) =>
+      JSON.stringify([c.amount ?? null, c.direction ?? null, c.debit ?? null, c.credit ?? null, amountFormat, invertSign ?? false]);
+    const ausVorschlag = lesart(zuordnungBeginnen(DATEI, null).mapping);
+    type Stand = { start: ZuordnungStart; behalten: string | null };
+    const spalte = (key: BankCsvField, index: number | null) => (s: Stand) => ({ ...s, start: spalteWaehlen(s.start, key, index) });
+    const zahl = { gesamt: 0, genannt: 0, sonst: 0, falsch: 0, wederNoch: 0 };
+    const konto = (stored: BankCsvMapping | null) => (s: Stand) => {
+      const start = wechseln(s.start, stored);
+      const nachher = lesart(start.mapping);
+      const passt = stored !== null && stored !== FREMD;
+      // Nach dem Wechsel liest Haben den Betrag wie vorher oder wie vorgeschlagen, nie gemischt
+      if (!passt && nachher !== lesart(s.start.mapping) && nachher !== ausVorschlag) zahl.wederNoch++;
+      return { start, behalten: !passt && nachher !== ausVorschlag ? nachher : null };
+    };
+    const schritte: ((s: Stand) => Stand)[] = [
+      spalte("amount", 5),
+      spalte("amount", 1),
+      spalte("amount", null),
+      spalte("direction", 2),
+      spalte("direction", null),
+      spalte("debit", 5),
+      spalte("type", 1),
+      spalte("purpose", null),
+      (s) => ({ ...s, start: hakenSetzen(s.start, !s.start.mapping.invertSign) }),
+      (s) => ({ ...s, start: { ...s.start, mapping: { ...s.start.mapping, amountFormat: s.start.mapping.amountFormat === "de" ? "en" : "de" } } }),
+      konto(null),
+      konto(FREMD),
+      konto(mit({ amount: 4 }, { invertSign: true })),
+    ];
+    const gehe = (stand: Stand, tiefe: number) => {
+      zahl.gesamt++;
+      if (stand.start.zurueckgesetzt) {
+        const soll = stand.behalten !== null && lesart(stand.start.mapping) === stand.behalten;
+        const ist = text(stand.start).includes(betrag);
+        const bitte = text(stand.start).includes(pruefe) !== hakenVomVorigenKonto(stand.start, null);
+        if (ist) zahl.genannt++;
+        else zahl.sonst++;
+        if (ist !== soll || !bitte) zahl.falsch++;
+      }
+      if (tiefe > 0) for (const schritt of schritte) gehe(schritt(stand), tiefe - 1);
+    };
+    for (const stored of [mit({ amount: 4 }, { invertSign: true }), mit({ amount: 4, direction: 2 }), mit({ debit: 4, credit: 1 }), null]) {
+      gehe({ start: zuordnungBeginnen(DATEI, stored), behalten: null }, 4);
+    }
+    expect(zahl.gesamt).toBeGreaterThan(100_000);
+    expect(Math.min(zahl.genannt, zahl.sonst)).toBeGreaterThan(1000);
+    expect({ falsch: zahl.falsch, wederNoch: zahl.wederNoch }).toEqual({ falsch: 0, wederNoch: 0 });
   });
 });
 

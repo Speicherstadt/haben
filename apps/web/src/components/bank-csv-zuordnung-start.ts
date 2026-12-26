@@ -66,7 +66,7 @@ export function hakenVomVorigenKonto(start: ZuordnungStart | null, stored: BankC
  * Hinweis am Feld „Konto“, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt). Bleibt der
  * Haken des vorigen Kontos, steht die Bitte, die Vorschau zu prüfen, schon dort.
  */
-export function zurueckgesetztText(hakenBleibt: boolean): string {
+export function zurueckgesetztText(_start: ZuordnungStart | null, hakenBleibt: boolean, _offen: string | null): string {
   const vorschlag = "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag";
   return hakenBleibt ? `${vorschlag}, liest den Betrag aber wie vor dem Wechsel.` : `${vorschlag}. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.`;
 }
