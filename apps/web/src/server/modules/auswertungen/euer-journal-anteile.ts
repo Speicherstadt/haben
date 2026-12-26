@@ -139,6 +139,10 @@ export function unbezahlterTeil(
   return { id: "unbezahlt", kontenrahmen, zeilen: offen, gesamt, betrag: Math.abs(gesamt), date: "", position: 0 };
 }
 
+/** Ob `a` der Rest ist, den der Schritt der Zahlung `z` gleich nach ihr ausbucht */
+const ausbuchungFolgt = (z: Buchung, a: Buchung) =>
+  !a.reversesId && z.schritt !== undefined && a.schritt === z.schritt && a.position! > z.position! && istAusbuchung(a.kontenrahmen, a.zeilen);
+
 /** Womit rechnungsAnteile neben den Ausgleichen rechnet */
 interface Umstaende {
   verrechnungen?: readonly Verrechnung[];
@@ -263,39 +267,38 @@ export function rechnungsAnteile(
   let erfasst = leer;
 
   const { jeZeile, jeSchluessel } = sichten(kr, zeilen, gesamt);
-  const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht, erfasst: Stand) => {
+  const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht, bisher: Stand) => {
     const betrag = -offenerSaldo(b);
     const restOhne = (weg: readonly Verrechnung[]) => sicht.rest(weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
-    const standNach = (rest: Rahmen) => standBei(kr, rest, erfasst.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
+    const standNach = (rest: Rahmen) => standBei(kr, rest, bisher.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
     const rest = restOhne(aktiv);
     const gezahlt = unbezahlt ? restOhne([unbezahlt(position)]) : undefined;
-    if (wieGezahlt && gezahlt?.gesamt) return verrechneStand(standNach(gezahlt), erfasst, -1);
+    if (wieGezahlt && gezahlt?.gesamt) return verrechneStand(standNach(gezahlt), bisher, -1);
     const moeglich = [standNach(rest)];
     // Passen beide je Steuersatz, gilt die Zahlung: Dann weicht nur die Kostenstelle ab. Ohne gespeicherten Anteil gilt das Storno.
     if (gezahlt) moeglich[b.anteile ? "unshift" : "push"](standNach(gezahlt));
-    const vorlagen = vorlagenFuer(rest, sicht.rest([]), erfasst);
-    const nachBuchung = wieGebucht ? standWieGebucht(kr, vorlagen, erfasst, betrag, b.anteile) : undefined;
+    const vorlagen = vorlagenFuer(rest, sicht.rest([]), bisher);
+    const nachBuchung = wieGebucht ? standWieGebucht(kr, vorlagen, bisher, betrag, b.anteile) : undefined;
     if (nachBuchung) moeglich.push(nachBuchung);
     const eigen = naechster(
       kr,
       zeilen,
-      moeglich.map((stand) => verrechneStand(stand, erfasst, -1)),
+      moeglich.map((stand) => verrechneStand(stand, bisher, -1)),
       b.anteile,
     );
     if (!mitKosten || !wieGebucht || !istAusbuchung(b.kontenrahmen, b.zeilen)) return eigen;
     // Stehen Zahlungen noch bei der Kostenstelle einer zurückgenommenen Position, verschiebt sie die nächste Zahlung oder die
     // Berichtigung. Eine Ausbuchung nähme die Verschiebung auf sich, und dort zählt sie nicht.
-    return { ...eigen, kosten: kostenDerAusbuchung(kr, b, vorlagen, betrag, eigen.anteile) };
+    const nachZahlung = Boolean(korrektur?.zahlungenMelden && ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b)));
+    return { ...eigen, kosten: kostenDerAusbuchung(kr, b, vorlagen, { betrag, anteile: eigen.anteile }, nachZahlung) };
   };
   /**
    * Bei Ist trägt eine Zahlung, deren Schritt danach den Rest ausbucht, je Kostenstelle nur, was nach der Ausbuchung übrig ist, wie
    * sie gebucht ist (zahlungMitAusbuchung im Bankabgleich, #4180). Bei Soll gleicht die Berichtigung es aus.
    */
-  const mitAusbuchungDanach = (eigen: Stand, zahlung: Buchung, position: number, sicht: Sicht): Stand => {
-    if (!mitKosten || !korrektur?.zahlungenMelden || !zahlung.schritt) return eigen;
-    const danach = ausgleiche.find(
-      (a) => !a.reversesId && a.schritt === zahlung.schritt && a.position !== undefined && a.position > position && istAusbuchung(a.kontenrahmen, a.zeilen),
-    );
+  const mitAusbuchungDanach = (eigen: Stand, zahlung: Buchung, sicht: Sicht): Stand => {
+    if (!mitKosten || !korrektur?.zahlungenMelden) return eigen;
+    const danach = ausgleiche.find((a) => ausbuchungFolgt(zahlung, a));
     if (!danach) return eigen;
     const bezahlt = verrechneStand(erfasst, eigen, 1);
     const ausbuchung = eigenerAnteil(danach, danach.position!, true, sicht, bezahlt);
@@ -315,7 +318,7 @@ export function rechnungsAnteile(
     const sicht = mitBeidem ? jeSchluessel : jeZeile;
     erfasst = sicht.stand(erfasst);
     const anteil = zahlung ? eigenerAnteil(zahlung, position, mitBeidem, sicht, erfasst) : leer;
-    const eigen = original ? verrechneStand(leer, original, -1) : zahlung && mitBeidem ? mitAusbuchungDanach(anteil, zahlung, position, sicht) : anteil;
+    const eigen = original ? verrechneStand(leer, original, -1) : zahlung && mitBeidem ? mitAusbuchungDanach(anteil, zahlung, sicht) : anteil;
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
     eigene.set(id, eigen);
   }

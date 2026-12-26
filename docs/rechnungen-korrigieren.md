@@ -103,7 +103,7 @@ Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung 
 
 Ältere Versionen haben eine Ausbuchung nach einer Korrektur oft falsch auf die Steuersätze verteilt, vor allem nach einer Teilzahlung, einer Erstattung oder mit einem neuen Steuersatz der Korrektur. Haben ändert sie nicht von selbst. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt sie als „(Ausbuchung nach der Korrektur): Entgelt zu …“. Bei Ist meldet erst die nächste Zahlung die Umsatzsteuer falsch; danach nennt er stattdessen die Zahlungen des Jahres als „(Zahlung nach der Ausbuchung): Entgelt zu …“. Zum Berichtigen hebst du die Ausbuchung und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu ([So hebst du auf und buchst neu](#verrechnen-ohne-zahlung)).
 
-Bei Ist haben sie außerdem einer [Kostenstelle](buchhaltung.md#kostenstellen), deren Position eine erstattete Korrektur ganz zurückgenommen hat, einen Teil der Ausbuchung gelassen, wenn du sie zusammen mit der Zahlung gebucht hast. Der Abgleich nennt das nicht; hebst du die Zahlung auf und buchst beide neu, stimmt es.
+Ältere Versionen haben bei Ist auch eine Zahlung, die den Rest im selben Schritt ausbucht, falsch auf die [Kostenstellen](buchhaltung.md#kostenstellen) verteilt, wenn eine erstattete Korrektur die Position einer Kostenstelle zurückgenommen oder umgehängt hat. Der Abgleich nennt das nicht. Hebst du die Zahlung auf und buchst beide neu, stimmt es.
 
 ## Verrechnen ohne Zahlung
 

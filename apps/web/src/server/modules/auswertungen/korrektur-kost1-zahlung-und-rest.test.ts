@@ -92,6 +92,16 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
     expect(await genannt()).toEqual([]);
   }
 
+  /** Umsatzsteuer der Voranmeldung und der EÜR je Betrieb gleich, das Entgelt bis auf die Rundung der Voranmeldung */
+  async function erwarteWieVoranmeldung() {
+    const [{ zusammen, ...jeBetrieb }, einnahmen] = [await kennzahlen(), await euer()];
+    expect(einnahmen.PV![0]! + einnahmen.LEHRE![0]!).toBe(zusammen[0]);
+    for (const name of ["PV", "LEHRE"] as const) {
+      expect(einnahmen[name]![1]).toBe(jeBetrieb[name][1]);
+      expect(Math.abs(einnahmen[name]![0]! - jeBetrieb[name][0]!)).toBeLessThanOrEqual(3);
+    }
+  }
+
   // 23,80 € sind 20,00 € und 3,80 € Umsatzsteuer
   it.each(FAELLE.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg }))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, $weg: Skonto mindert nur die Kostenstelle, der etwas bleibt",
@@ -133,6 +143,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
       await ablauf(fall, weg, { zurueck: [{ ...LEHRE, netto: -4_000 }] });
       expect(await steuer()).toEqual({ faellig: { PV: 18_642, LEHRE: 1_118 }, nichtFaellig: {} });
       expect(await euer()).toEqual({ PV: [98_116, 18_642], LEHRE: [5_884, 1_118] });
+      await erwarteWieVoranmeldung();
     },
     60_000,
   );
@@ -144,6 +155,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
       await ablauf(fall, weg, { positionen: [PV, OHNE, SIEBEN], zurueck: NACHGETRAGEN });
       expect(await steuer()).toEqual({ faellig: { PV: 19_012, LEHRE: 1_867 }, nichtFaellig: {} });
       expect(await euer()).toEqual({ PV: [103_165, 19_012], LEHRE: [9_826, 1_867] });
+      await erwarteWieVoranmeldung();
     },
     60_000,
   );
@@ -179,21 +191,35 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
     60_000,
   );
 
-  it.each(IST.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg }))))(
-    "$kontenrahmen/Ist, Leistung $leistung, $weg: Einen vor #4180 gebuchten Schritt berichtigen Aufheben und neu Buchen",
-    async ({ weg, ...fall }) => {
+  // Gemessen mit dem Code vor #4180; `faellig` ist auch der Stand der Voranmeldung
+  const ALT: { name: string; angaben: Ablauf; faellig: Record<string, number>; EUER: Record<"PV" | "LEHRE", [number, number]> }[] = [
+    { name: "ganz zurückgenommen", angaben: {}, faellig: { PV: 18_655, LEHRE: -35 }, EUER: { PV: [98_182, 18_655], LEHRE: [-182, -35] } },
+    {
+      name: "teilweise zurückgenommen",
+      angaben: { zurueck: [{ ...LEHRE, netto: -4_000 }] },
+      faellig: { PV: 18_655, LEHRE: 1_105 },
+      EUER: { PV: [98_182, 18_655], LEHRE: [5_818, 1_105] },
+    },
+    {
+      name: "umgehängt",
+      angaben: { positionen: [PV, OHNE, SIEBEN], zurueck: NACHGETRAGEN },
+      faellig: { PV: 19_012, ohne: 1_867 },
+      EUER: { PV: [102_991, 18_979], LEHRE: [10_000, 1_900] },
+    },
+  ];
+  it.each(IST.flatMap((fall) => (["Bank", "Kasse"] as const).flatMap((weg) => ALT.map((alt) => ({ ...fall, weg, ...alt })))))(
+    "$kontenrahmen/Ist, Leistung $leistung, $weg, $name: Ein vor #4180 gebuchter Schritt bleibt, auch in der EÜR; Aufheben und neu Buchen berichtigt ihn",
+    async ({ weg, name: _, angaben, faellig, EUER, ...fall }) => {
       altfall.an = true;
-      await firma(fall);
-      const id = await rechnung();
-      await zahle(await korrektur(id), -11_900, "2026-09-20");
-      const davor = await steuer();
-      await begleiche(weg, id, 130_900, "skonto", 2_380);
-      expect((await steuer()).faellig).toEqual({ PV: 18_655, LEHRE: -35 });
+      await ablauf(fall, weg, angaben);
+      expect((await steuer()).faellig).toEqual(faellig);
+      expect(await euer()).toEqual(EUER);
       altfall.an = false;
+      const { id } = (await u.sql<{ id: string }[]>`select id from invoices where kind = 'rechnung'`)[0]!;
       await hebeAuf(weg, id);
-      expect(await steuer()).toEqual(davor);
-      await begleiche(weg, id, 130_900, "skonto", 2_380);
-      await erwarte([98_000, 18_620], [0, 0]);
+      await begleiche(weg, id, await brutto(id), "skonto", 2_380);
+      await erwarteWieVoranmeldung();
+      expect((await steuer()).faellig.LEHRE ?? 0).not.toBe(faellig.LEHRE ?? 0);
     },
     60_000,
   );
