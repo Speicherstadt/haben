@@ -418,9 +418,9 @@ test("Ausgangsrechnung hochladen: mehrere auf einmal warten unter „Zu überneh
     });
     await auswahl.setInputFiles([alsPdf("scan.pdf", ohneXml), alsPdf("scan2.pdf", ohneXml)]);
     await expect(auswahl).toBeDisabled();
-    const abgefangen = await page.locator(".file-picker").evaluate((flaeche) =>
-      ["dragover", "drop"].map((art) => !flaeche.dispatchEvent(new DragEvent(art, { bubbles: true, cancelable: true }))),
-    );
+    const abgefangen = await page
+      .locator(".file-picker")
+      .evaluate((flaeche) => ["dragover", "drop"].map((art) => !flaeche.dispatchEvent(new DragEvent(art, { bubbles: true, cancelable: true }))));
     weiter();
     await expect(auswahl).toBeEnabled();
     await page.unroute("**/_serverFn/**");
