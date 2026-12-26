@@ -4,13 +4,15 @@ import { NewTabLink } from "./NewTabLink.tsx";
 
 /** Text der Warnung zu „Soll/Haben-Kennzeichen“; das Feld „Richtung“ nennt ihn als Beschreibung */
 export const KENNZEICHEN_ID = "csv-zuordnung-kennzeichen";
+const HAKEN_ID = "csv-zuordnung-haken-herkunft";
 
 const DOKU = "https://haben.app/bank-spaltenzuordnung.html";
 
 /**
  * „Vorzeichen umkehren“ und die Hinweise dazu (#521). Den Haken gibt es nur, solange das Vorzeichen am Betrag die Richtung
  * angibt. Die Live-Region darunter sagt an, was eine Änderung an einem anderen Feld bewirkt: Der gesetzte Haken
- * entfällt, oder Richtung und Vorzeichen weichen von der Zuordnung am Konto ab. Die Warnung zu einer Spalte, die wohl
+ * entfällt, er kommt nach dem Wechsel des Kontos noch vom vorigen, oder Richtung und Vorzeichen weichen von der Zuordnung
+ * am Konto ab. Um die Prüfung der Vorschau bittet dabei nur ein Text. Die Warnung zu einer Spalte, die wohl
  * die Richtung nennt (`unassignedDirection`), steht meist schon beim Öffnen da und wird dann nicht angesagt; sie hängt
  * deshalb auch per `describedBy` am Feld „Richtung“.
  */
@@ -18,6 +20,7 @@ export function VorzeichenFeld({
   mapping,
   geaendert,
   entfallen,
+  vomVorigenKonto,
   offen,
   onInvertSign,
 }: {
@@ -27,7 +30,7 @@ export function VorzeichenFeld({
   /** Der Haken war gesetzt und entfällt durch eine zugeordnete Spalte */
   entfallen: boolean;
   /** Der Haken kommt noch aus der Zuordnung des vorigen Kontos (hakenVomVorigenKonto) */
-  vomVorigenKonto?: boolean;
+  vomVorigenKonto: boolean;
   /** Name der Spalte, die wohl die Richtung nennt und die man selbst zuordnen muss */
   offen: string | null;
   onInvertSign: (invertSign: boolean) => void;
@@ -41,7 +44,7 @@ export function VorzeichenFeld({
               type="checkbox"
               checked={mapping.invertSign ?? false}
               onChange={(e) => onInvertSign(e.target.checked)}
-              aria-describedby="csv-zuordnung-vorzeichen-hint"
+              aria-describedby={vomVorigenKonto ? `${HAKEN_ID} csv-zuordnung-vorzeichen-hint` : "csv-zuordnung-vorzeichen-hint"}
             />
             Vorzeichen umkehren
           </label>
@@ -52,6 +55,11 @@ export function VorzeichenFeld({
       )}
       <div className="field-hint stack" aria-live="polite">
         {entfallen && <span>„Vorzeichen umkehren“ entfällt: Eine zugeordnete Spalte sagt schon, was ein Ausgang ist.</span>}
+        {vomVorigenKonto && (
+          <span id={HAKEN_ID}>
+            {`„Vorzeichen umkehren“ kommt noch aus der Zuordnung des vorigen Kontos.${offen || geaendert ? "" : " Prüfe in der Vorschau, ob Ausgänge ein Minus tragen."}`}
+          </span>
+        )}
         {offen && (
           <div className="banner">
             <span style={{ position: "relative" }}>

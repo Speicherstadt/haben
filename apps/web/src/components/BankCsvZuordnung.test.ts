@@ -807,7 +807,17 @@ describe("Ansagen zum Vorzeichen im Dialog (#521)", () => {
 
 describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
   const html = (props: { geaendert?: boolean; entfallen?: boolean; offen?: string | null; mapping?: BankCsvMapping }) =>
-    renderToStaticMarkup(createElement(VorzeichenFeld, { mapping: STORED, geaendert: false, entfallen: false, offen: null, onInvertSign: () => {}, ...props }));
+    renderToStaticMarkup(
+      createElement(VorzeichenFeld, {
+        mapping: STORED,
+        geaendert: false,
+        entfallen: false,
+        vomVorigenKonto: false,
+        offen: null,
+        onInvertSign: () => {},
+        ...props,
+      }),
+    );
 
   it("hält die Live-Region leer bereit, damit der Screenreader einen neuen Hinweis ansagt", () => {
     expect(html({})).toContain('aria-live="polite"></div>');
@@ -836,7 +846,9 @@ describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
 
 describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
   const html = (offen: string | null, geaendert = false) =>
-    renderToStaticMarkup(createElement(VorzeichenFeld, { mapping: STORED, geaendert, entfallen: false, offen, onInvertSign: () => {} }));
+    renderToStaticMarkup(
+      createElement(VorzeichenFeld, { mapping: STORED, geaendert, entfallen: false, vomVorigenKonto: false, offen, onInvertSign: () => {} }),
+    );
 
   it("warnt mit dem Namen der Spalte, solange sie nicht zugeordnet ist, und führt zur Doku", () => {
     const warnung = html("Soll-/Haben-Kennzeichen");

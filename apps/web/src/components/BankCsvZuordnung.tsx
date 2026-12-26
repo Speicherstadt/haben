@@ -78,6 +78,18 @@ function useZuordnung(records: BankCsvFile["records"] | null, stored: BankCsvMap
   return { start, setStart, setBearbeitet, changeMapping, setColumn, setHaken };
 }
 
+/** Was die Zuordnung im Dialog ergibt und welche Hinweise dazu stehen */
+function useAuswertung(records: BankCsvFile["records"] | null, start: ZuordnungStart | null, stored: BankCsvMapping | null) {
+  const result = useMemo(() => (records && start ? parseMappedStatement(records, start.headerRow, start.mapping) : null), [records, start]);
+  const offen = useMemo(() => (records && start ? unassignedDirection(records, start.headerRow, start.mapping) : null), [records, start]);
+  // Die Datei hat die Kopfzeile der Zuordnung am Konto: „Zuordnung ändern“ statt einer unbekannten Bank
+  const bekannt = Boolean(stored && start && sameHeader(stored.header, start.mapping.header));
+  const geaendert = start && hinweiseZurZuordnung(stored, start.mapping);
+  const vomVorigenKonto = hakenVomVorigenKonto(start, stored);
+  const ok = result?.rows.filter((r) => r.transaction).length ?? 0;
+  return { result, ok, offen, bekannt, geaendert, vomVorigenKonto };
+}
+
 /** Felder nach Gewicht: ohne Pflicht kein Umsatz, die Gegenseite braucht der Abgleich, der Rest ist eingeklappt */
 const PFLICHT: readonly BankCsvField[] = ["bookingDate", "amount", "direction", "debit", "credit"];
 const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyIban", "purpose"];
@@ -116,13 +128,7 @@ export function BankCsvZuordnung({
 
   const { start, setStart, setBearbeitet, changeMapping, setColumn, setHaken } = useZuordnung(records, stored);
 
-  const result = useMemo(() => (records && start ? parseMappedStatement(records, start.headerRow, start.mapping) : null), [records, start]);
-  const offen = useMemo(() => (records && start ? unassignedDirection(records, start.headerRow, start.mapping) : null), [records, start]);
-  // Die Datei hat die Kopfzeile der Zuordnung am Konto: „Zuordnung ändern“ statt einer unbekannten Bank
-  const bekannt = Boolean(stored && start && sameHeader(stored.header, start.mapping.header));
-  const geaendert = start && hinweiseZurZuordnung(stored, start.mapping);
-  const vomVorigenKonto = hakenVomVorigenKonto(start, stored);
-  const ok = result?.rows.filter((r) => r.transaction).length ?? 0;
+  const { result, ok, offen, bekannt, geaendert, vomVorigenKonto } = useAuswertung(records, start, stored);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();

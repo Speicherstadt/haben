@@ -24,6 +24,8 @@ export type ZuordnungStart = {
    * oder seine Zuordnung gilt nach dem Nachladen für eine andere Kopfzeile. Der Dialog sagt es (zeigtZurueckgesetzt).
    */
   zurueckgesetzt?: boolean;
+  /** Woher „Vorzeichen umkehren“ kommt, wenn nicht aus der Zuordnung des gewählten Kontos (hakenVomVorigenKonto) */
+  haken?: "selbst" | "voriges Konto";
   /** Die Person hat die Kopfzeile selbst gewählt */
   kopfzeileGewaehlt?: boolean;
 };
@@ -46,19 +48,27 @@ export function spalteWaehlen(start: ZuordnungStart, key: BankCsvField, index: n
   return { ...start, mapping, saved: false, umkehrenEntfallen: entfallen };
 }
 
-/** Haken „Vorzeichen umkehren“ im Dialog */
+/** Die Person setzt den Haken „Vorzeichen umkehren“ oder nimmt ihn weg */
 export function hakenSetzen(start: ZuordnungStart, invertSign: boolean): ZuordnungStart {
-  return { ...start, mapping: { ...start.mapping, invertSign }, saved: false };
+  return { ...start, mapping: { ...start.mapping, invertSign }, saved: false, haken: "selbst" };
 }
 
-/** Steht am Haken, dass er noch aus der Zuordnung des vorigen Kontos kommt? */
-export function hakenVomVorigenKonto(_start: ZuordnungStart | null, _stored: BankCsvMapping | null): boolean {
-  return false;
+/**
+ * Steht am Haken, dass er noch aus der Zuordnung des vorigen Kontos kommt? Nach dem Wechsel bleibt er, wenn die Felder zum
+ * Betrag bleiben (bleibendeGruppen). Nicht, wenn die Kontenliste danach für das gewählte Konto denselben Haken bringt.
+ */
+export function hakenVomVorigenKonto(start: ZuordnungStart | null, stored: BankCsvMapping | null): boolean {
+  if (!start?.mapping.invertSign || start.haken !== "voriges Konto") return false;
+  return !(stored?.invertSign && sameHeader(stored.header, start.mapping.header));
 }
 
-/** Hinweis am Feld „Konto“, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt) */
-export function zurueckgesetztText(_hakenBleibt: boolean): string {
-  return "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.";
+/**
+ * Hinweis am Feld „Konto“, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt). Bleibt der
+ * Haken des vorigen Kontos, steht die Bitte, die Vorschau zu prüfen, schon dort.
+ */
+export function zurueckgesetztText(hakenBleibt: boolean): string {
+  const vorschlag = "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag";
+  return hakenBleibt ? `${vorschlag}, liest den Betrag aber wie vor dem Wechsel.` : `${vorschlag}. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.`;
 }
 
 /** „2 Ausgänge, 1 Eingang“: Umgekehrte Vorzeichen fallen so auch ohne Blick auf jeden Betrag auf */
@@ -100,7 +110,12 @@ export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile[
   if (stored && findSavedHeader(records, stored.header) >= 0) return zuordnungBeginnen(records, stored);
   if (!bisher.gespeichert) return bisher;
   const neu = vorschlagMitAenderungen(bisher, bisher.gespeichert, records);
-  return sameMapping(bisher.mapping, neu.mapping) ? neu : { ...neu, zurueckgesetzt: true };
+  const hakenBleibt = neu.mapping.invertSign && bisher.gespeichert.invertSign && bisher.haken !== "selbst";
+  return {
+    ...neu,
+    ...(hakenBleibt && { haken: "voriges Konto" }),
+    ...(!sameMapping(bisher.mapping, neu.mapping) && { zurueckgesetzt: true }),
+  };
 }
 
 /**
