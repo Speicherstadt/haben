@@ -726,7 +726,8 @@ describe("Haken aus der Zuordnung des vorigen Kontos (#521)", () => {
 
 /*
  * Unter „Konto“ steht, dass Haben den Vorschlag zeigt. Hat der Wechsel die Felder zum Betrag behalten, gehören sie nicht zum
- * Vorschlag; das sagt der Text, bis man daran wieder etwas ändert. Um die Prüfung der Vorschau bittet immer nur eine Stelle.
+ * Vorschlag; das sagt der Text, bis man daran wieder etwas ändert. Er bittet auch um die Prüfung der
+ * Vorschau, außer der Satz am Haken oder die Warnung zu „Soll/Haben-Kennzeichen“ tut es schon.
  */
 describe("Text am Konto nach dem Wechsel (#521)", () => {
   // Haben schlägt Buchungstag, Betrag, Richtung und Verwendungszweck vor

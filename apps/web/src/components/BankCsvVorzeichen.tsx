@@ -12,7 +12,7 @@ const DOKU = "https://haben.app/bank-spaltenzuordnung.html";
  * „Vorzeichen umkehren“ und die Hinweise dazu (#521). Den Haken gibt es nur, solange das Vorzeichen am Betrag die Richtung
  * angibt. Die Live-Region darunter sagt an, was eine Änderung an einem anderen Feld bewirkt: Der gesetzte Haken
  * entfällt, er kommt nach dem Wechsel des Kontos noch vom vorigen, oder Richtung und Vorzeichen weichen von der Zuordnung
- * am Konto ab. Um die Prüfung der Vorschau bittet dabei nur ein Text. Die Warnung zu einer Spalte, die wohl
+ * am Konto ab. Der Satz zur Herkunft bittet nicht um die Prüfung der Vorschau, wenn eine Warnung es schon tut. Die Warnung zu einer Spalte, die wohl
  * die Richtung nennt (`unassignedDirection`), steht meist schon beim Öffnen da und wird dann nicht angesagt; sie hängt
  * deshalb auch per `describedBy` am Feld „Richtung“.
  */
