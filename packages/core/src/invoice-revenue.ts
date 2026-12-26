@@ -117,12 +117,12 @@ export function invoiceRevenueShares(
 /**
  * Nimmt den Erlös einer Teilleistung dort weg, wo er steht: eine Leistung höchstens bis zu dem, was die Schlussrechnung dort
  * berechnet, einen Nachlass ganz. Fehlt er in der Schlussrechnung, bekommt `zeilen` dafür eine eigene. Berechnet sie zu dem
- * Satz weniger, als abgeht, bleibt hier alles auf null: Zwei KOST1 mit entgegengesetztem Vorzeichen passen in keinen DATEV-Satz.
+ * Satz weniger, als abgeht, oder ein Minus, bleibt hier alles auf null: Zwei KOST1 mit entgegengesetztem Vorzeichen passen in
+ * keinen DATEV-Satz.
  */
 function ziehtDortAb(base: Cents, zeilen: KostenstellenBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
   const gesamt = zeilen.reduce((summe, { betrag }) => summe + betrag, 0);
-  const vorzeichen = Math.sign(gesamt);
-  if (vorzeichen * (gesamt - base) < 0) return zeilen.map(() => 0);
+  if (gesamt <= 0 || gesamt < base) return zeilen.map(() => 0);
   const erloese = new Map<string, Kostenstellen & { net: Cents }>();
   for (const { net, kost1, kost2 } of dort) {
     const bisher = erloese.get(gruppe({ kost1, kost2 }));
@@ -130,10 +130,10 @@ function ziehtDortAb(base: Cents, zeilen: KostenstellenBetrag[], dort: readonly 
   }
   const genannt = new Set(zeilen.map(gruppe));
   const fehlend = [...erloese.values()].filter((erloes) => !genannt.has(gruppe(erloes)));
-  zeilen.push(...fehlend.filter(({ net }) => vorzeichen * net < 0).map(({ net: _, ...kostenstellen }) => ({ betrag: 0, ...kostenstellen })));
-  const woanders = fehlend.filter(({ net }) => vorzeichen * net > 0).reduce((summe, { net }) => summe + net, 0);
+  zeilen.push(...fehlend.filter(({ net }) => net < 0).map(({ net: _, ...kostenstellen }) => ({ betrag: 0, ...kostenstellen })));
+  const woanders = fehlend.filter(({ net }) => net > 0).reduce((summe, { net }) => summe + net, 0);
   const anteile = distribute(base, [...zeilen.map((zeile) => erloese.get(gruppe(zeile))?.net ?? 0), woanders]);
-  return zeilen.map(({ betrag }, i) => vorzeichen * Math.min(vorzeichen * anteile[i]!, Math.max(vorzeichen * betrag, 0)));
+  return zeilen.map(({ betrag }, i) => Math.min(anteile[i]!, Math.max(betrag, 0)));
 }
 
 /**

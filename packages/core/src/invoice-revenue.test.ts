@@ -109,6 +109,12 @@ describe("Teilleistung in der Schlussrechnung (#4140)", () => {
     // Bei PV −100,00 € und bei LEHRE 50,00 € wäre genau, zwei KOST1 mit entgegengesetztem Vorzeichen nimmt DATEV aber nicht an
     expect(verteilt(wenig, { teil: 30_000 }, { teil: [{ ...PV, net: 30_000 }] }).rest).toEqual({ PV: -4_000, LEHRE: -1_000 });
     expect(verteilt(wenig.slice(0, 1), { teil: 30_000 }, { teil: [{ ...PV, net: 30_000 }] }).rest).toEqual({ PV: -10_000 });
+    // Auch wenn der Satz in der Schlussrechnung selbst im Minus steht, hier durch einen Nachlass ohne Kostenstelle
+    const imMinus = [
+      { ...LEHRE, net: 10_000 },
+      { ...OHNE, net: -15_000 },
+    ];
+    expect(verteilt(imMinus, { teil: 10_000 }, { teil: [{ ...PV, net: 10_000 }] })).toEqual(verteilt(imMinus, { teil: 10_000 }, {}));
   });
 
   it("mindert ihre Kostenstelle höchstens auf null, der Rest verteilt sich nach den übrigen Leistungen", () => {
