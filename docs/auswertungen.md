@@ -47,6 +47,7 @@ Haben rechnet die EÜR nach § 4 Abs. 3 EStG: Es zählt, wann Geld fließt, nich
 | Bankumsatz „Steuerzahlung oder Erstattung“ | Buchungstag | je nach Steuerart und Teil ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen)); Gewerbesteuer nur nachrichtlich, private Steuern gar nicht |
 | Bankumsatz „Einnahme oder Ausgabe (Kategorie, Steuersatz)“ | Buchungstag | Einnahme netto und vereinnahmte Umsatzsteuer; Ausgabe brutto in der Kategorie ([Auf eine Kategorie buchen](bank.md#auf-eine-kategorie-buchen)) |
 | Bankumsatz „Aufladung Guthaben“ | Buchungstag | Ausgabe brutto in der Kategorie, ohne Vorsteuer ([Aufladung eines Guthabens](bank.md#aufladung-eines-guthabens)) |
+| Beleg, mit einer Aufladung verrechnet | Tag der Aufrechnung | Ausgabe und Vorsteuer wie bei einer Zahlung des Belegs; die Kategorie der Aufladung sinkt um den verrechneten Betrag ([Mit einer Aufladung verrechnen](belege-bezahlen.md#mit-einer-aufladung-verrechnen)) |
 | Bankumsatz „Darlehen“ | Buchungstag | Zinsen und Gebühren als „Schuldzinsen zur Finanzierung von Anlagevermögen“ bzw. „Übrige Schuldzinsen“; Auszahlung und Tilgung zählen nicht ([Darlehen](bank-steuern-darlehen.md#darlehen)) |
 | Bankumsatz „Überzahlung eines Kunden“ oder „Rückzahlung einer Überzahlung“ | Buchungstag | zählt nicht ([Überzahlung eines Kunden](bank.md#überzahlung-eines-kunden)) |
 | Bankumsatz „Lohn/Gehalt an Mitarbeiter“, „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ oder „SV-Beiträge an Krankenkasse oder Minijob-Zentrale“ | Buchungstag | Löhne und Gehälter einschließlich Lohnsteuer und Sozialversicherung; eine Rückzahlung mindert sie ([Lohn](lohn.md#buchung)) |
@@ -245,7 +246,7 @@ Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen (auch ü
 
 ## Verträge
 
-„Verträge“ zeigt, was im Monat fest hereinkommt und hinausgeht: Einnahmen aus aktiven [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Ausgaben aus aktiven [Dauerbelegen](belege.md#dauerbelege). Oben stehen feste Einnahmen, feste Ausgaben und die Differenz je Monat und im Jahr, darunter beide Listen. Die Seite rechnet nur und bucht nichts; die Steuerberatung sieht sie auch.
+„Verträge“ zeigt, was im Monat fest hereinkommt und hinausgeht: Einnahmen aus aktiven [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Ausgaben aus aktiven [Dauerbelegen](belege.md#dauerbelege). Oben stehen feste Einnahmen, feste Ausgaben und die Differenz je Monat und im Jahr, darunter beide Listen. Die Seite bucht nichts; die Steuerberatung sieht sie auch.
 
 Ein Beispiel: Drei Wartungsverträge zu 89 € im Monat und ein Hosting zu 240 € im Jahr ergeben 287 € feste Einnahmen je Monat. Software zu 49 € im Monat und eine Versicherung zu 360 € im Jahr ergeben 79 € feste Ausgaben, bleiben 208 €.
 
@@ -254,6 +255,7 @@ Ein Beispiel: Drei Wartungsverträge zu 89 € im Monat und ein Hosting zu 240 �
 - **Privatanteil:** Er zählt nicht zu den Ausgaben und steht unter dem Lieferanten. Ein ganz privater Dauerbeleg fehlt.
 - **Was zählt:** jede aktive Vorlage ab dem Anlegen, auch wenn ihr erster Termin noch kommt. Pausierte, inaktive und beendete fehlen, ebenso solche, vor deren Ende kein Termin mehr liegt: Ein jährlicher Vertrag fällt also mit seinem letzten Termin heraus, auch wenn er noch Monate läuft.
 - **Endet bald:** Verträge, die in den nächsten 90 Tagen enden, stehen oben. Danach folgt der höchste Betrag je Monat.
+- **Regelmäßige Abbuchungen ohne Dauerbeleg:** Erkennt Haben auf dem Konto eine [regelmäßige Abbuchung](bank.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen), steht sie unter den Zahlen zum Anlegen bereit. Mitgerechnet wird sie erst als Dauerbeleg. Die Steuerberatung sieht diese Vorschläge nicht.
 - **Markenprofil:** Ab zwei [Markenprofilen](beleggestaltung.md#markenprofile) filterst du die Einnahmen danach. Ohne eigenes Profil gilt das des Kunden, sonst das Standardprofil. Die drei Zahlen oben gelten immer für die ganze Firma.
 
 ## EÜR als CSV

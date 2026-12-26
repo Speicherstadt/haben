@@ -37,7 +37,7 @@ Weist Haben auf einen älteren Entwurf mit übernommenen Abschlägen hin, bleibe
 Für beide gilt:
 
 - Sie bekommen eine eigene Nummer aus demselben Nummernkreis und das heutige Datum.
-- Sie gehen an die Anschrift der ursprünglichen Rechnung und übernehmen Umsatzsteuer-Behandlung, USt-IdNr. des Kunden, Hinweis, Preismodus, Kurs, Sprache und [Bestell-, Auftrags- und Lieferscheinnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein).
+- Sie gehen an Anschrift und Ansprechpartner der ursprünglichen Rechnung, auch wenn sich der Kontakt seither geändert hat, und übernehmen Umsatzsteuer-Behandlung, USt-IdNr. des Kunden, Hinweis, Preismodus, Kurs, Sprache und [Bestell-, Auftrags- und Lieferscheinnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein).
 - PDF und E-Rechnung verweisen auf die ursprüngliche Rechnung („zur Rechnung 2026-034 vom …“); in der E-Rechnung sind sie eine Gutschrift.
 - Eine stornierte Rechnung lässt sich nicht noch einmal stornieren oder korrigieren, Storno und Korrektur selbst nicht weiter korrigieren.
 - Ausgebuchte oder verrechnete Rechnungen stornierst du erst, wenn du [Ausbuchung](#ausbuchen) bzw. [Verrechnung](#verrechnen-ohne-zahlung) aufgehoben hast.
@@ -62,6 +62,8 @@ Ein Storno nimmt jeden Beleg genau mit den Beträgen zurück, die auf ihm stehen
 Ändert sich nur der Beleg, nicht die Leistung oder das Entgelt, stornierst du die Rechnung und wählst auf ihrer Seite **Ersatzrechnung erstellen**. Kunde, Leistungszeitraum, Währung, Steuerbehandlung und Beträge je Steuersatz müssen gleich bleiben, bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen auch deren Positionen und Mengen. Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1 und KOST2. Eine Entgeltänderung ist eine Rechnungskorrektur.
 
 Ist auf dem Storno schon etwas erstattet oder verrechnet, lehnt Haben den Austausch ab, ebenso wenn die Leistung seit dem Storno über die [Auftragsbestätigung](angebote.md#ersatzrechnung-zur-auftragsbestätigung) oder aus einem [Lieferschein](angebote.md#rechnung-aus-lieferscheinen) neu berechnet ist oder ihr Lieferschein nicht mehr gilt.
+
+Ob der Kunde [Privatkunde in einem anderen EU-Land](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) ist, darfst du an der Ersatzrechnung nachholen, außer bei Rechnungen nach § 19 UStG. Nach einer festgeschriebenen Rechnungskorrektur lehnt Haben den Austausch ab.
 
 Der neue Beleg verweist auf den Vorgänger; die Umsatzsteuer wird einmal erfasst, und bisherige Zahlungen zählen auf den offenen Betrag der Ersatzrechnung. Das Storno begründet dann keine Erstattung. Den Austausch eines Stornos aus einem abgeschlossenen Jahr klärst du im Abschluss dieses Jahres.
 

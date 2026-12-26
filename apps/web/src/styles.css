@@ -541,7 +541,7 @@ code { overflow-wrap: anywhere; }
 }
 .grid-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
 .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-/* Übersicht: Fehlt „Letzte Voranmeldungen“ (Kleinunternehmer, Befreite), nimmt „Letzte Rechnungen“ die ganze Breite */
+/* Übersicht: Steht eine Karte allein in ihrer Reihe (ohne Voranmeldungen, ausgeblendet, verschoben), nimmt sie die ganze Breite */
 .uebersicht-listen > :only-child { grid-column: 1 / -1; }
 @media (max-width: 1100px) { .grid-main { grid-template-columns: minmax(0, 1fr); } }
 
@@ -1040,6 +1040,9 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253): bündig mit den Karten, ohne Einzug des Formulars */
 .main > .form-section-zu > details > summary, .main > .form-section-zu .form-section-inhalt,
 .stack > .form-section-zu > details > summary, .stack > .form-section-zu .form-section-inhalt { padding-left: 0; padding-right: 0; }
+/* Bricht die Auskunft um, steht sie bündig unter dem Titel, nicht unter dem Pfeil (12px Pfeil plus 12px Abstand) */
+.main > .form-section-zu > details > summary { padding-left: 24px; }
+.main > .form-section-zu > details > summary::before { margin-left: -24px; }
 .stack > .form-section-zu { border-top: 0; }
 /* In der schmalen Spalte steht die Auskunft unter der Überschrift, bündig mit ihr (12px Pfeil plus 12px Abstand) */
 .stack > .form-section-zu > details > summary > .form-section-kurz { flex-basis: 100%; padding-left: 24px; }
@@ -1209,6 +1212,8 @@ section.elster-zu { gap: 4px; }
 /* Nur ⋯ in der Zeile: Es bleibt auch am Handy rechts neben dem Tag, statt wie Knöpfe die Zeile zu füllen */
 .tags-card-list > .history-row { flex-wrap: nowrap; }
 .tags-card-list > .history-row > .actions { width: auto; flex: none; }
+/* Verrechnungen am Beleg und an der Rechnung: Zeilen in der Flucht der Karte, ohne Punkte und Einzug */
+.plain-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .multi-combobox .pill { height: 24px; padding-right: 0; }
 .multi-combobox-input { display: flex; flex: 1 1 64px; min-width: 64px; }
 .multi-combobox .multi-combobox-input input { width: 100%; min-height: calc(var(--control-h) - 10px); padding: 0 4px; border: 0; background: transparent none; }
@@ -2544,6 +2549,9 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .filter-leiste > .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px; padding: 4px; }
 .filter-leiste > .chip-row > .chip { flex: none; min-height: 32px; padding: 0 12px; }
 .filter-zaehler { margin: 0 0 0 auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+/* Zähler und die Aktion daneben, etwa „Als ZIP herunterladen (14)“ (#4059), brechen zusammen um */
+.filter-ende { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+p.filter-zip { margin: 0; font-size: 13px; color: var(--muted); }
 @media (max-width: 640px) {
   .filter-leiste > .filter-suche { flex-basis: 100%; max-width: none; }
   .filter-leiste > .field:not(.filter-suche) { flex: 1 1 0; min-width: 0; }
@@ -2552,6 +2560,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
   /* Kostenstellen (#3669): je eine Zeile, sonst ist der gewählte Name abgeschnitten */
   .filter-leiste > .field.filter-kost, .filter-leiste > .field.filter-lastschrift { flex-basis: 100%; }
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
+  .filter-ende { flex-basis: 100%; }
+  .filter-ende > .filter-zaehler:not(:only-child) { flex-basis: auto; margin: 0 auto 0 0; text-align: left; }
 }
 .search-box { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font-size: 13px; color: var(--muted); min-width: 200px; }
 .search-box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }

@@ -61,6 +61,7 @@ import {
   type PrivateUse,
   type PrivateUseRate,
   type AssetWithdrawal,
+  DEFAULT_QUOTE_REMINDER_DAYS,
   E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
   type MailNamedTemplate,
@@ -300,6 +301,8 @@ export const company = pgTable(
     navLogo: boolean("nav_logo").notNull().default(false),
     /** Archiv aus dem Umzug in der Schnellsuche mitdurchsuchen (#617); Vorgabe an */
     archiveSearch: boolean("archive_search").notNull().default(true),
+    /** „Zu erledigen“ erinnert so viele Tage vor „Gültig bis“ an offene Angebote (#4052); 0 = gar nicht */
+    quoteReminderDays: smallint("quote_reminder_days").notNull().default(DEFAULT_QUOTE_REMINDER_DAYS),
     /** Liquiditätsvorschau (#1381): Fällt der erwartete Kontostand darunter, warnen Übersicht und Fristen-Mail; null = keine Warnung */
     mindestbestand: bigint("mindestbestand", { mode: "number" }).$type<Cents>(),
     /**
@@ -349,6 +352,7 @@ export const company = pgTable(
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
     check("company_erste_voranmeldung", sql`${t.ersteVoranmeldung} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`),
     check("company_erste_jahreserklaerung", sql`${t.ersteJahreserklaerung} between 2000 and 2099`),
+    check("company_quote_reminder_days", sql`${t.quoteReminderDays} between 0 and 90`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
     // Kreditoren 70000 bis 99999: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, jeweils S. 36 (PERSONENKONTO_BEREICH)
     check("company_datev_sammelkreditor", sql`${t.datevSammelkreditor} between 70000 and 99999`),
@@ -1229,7 +1233,7 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
 /** Gesendete E-Mails; Fristen-Erinnerungen merken sich, welche Frist zu welcher Stufe schon erinnert wurde */
 export const mailLog = pgTable("mail_log", {
   id: uuid("id").primaryKey().defaultRandom(),
-  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "pruefwert"] }).notNull(),
+  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert"] }).notNull(),
   /** Versandweg dieses Versuchs; ältere Zeilen sind SMTP */
   transport: text("transport", { enum: ["smtp", "graph"] })
     .notNull()
@@ -3470,6 +3474,17 @@ export const recurringDocuments = pgTable(
 );
 
 /**
+ * „Nicht mehr vorschlagen“ an einer regelmäßigen Abbuchung (#4063): Für diese Gegenpartei bietet Haben keinen Dauerbeleg
+ * mehr an, auch nicht nach dem nächsten Abruf oder zu einem anderen Betrag. Ohne Wirkung auf Buchung und Dauerbelege.
+ */
+export const recurringDocumentDismissals = pgTable("recurring_document_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** IBAN, sonst Name der Gegenpartei, wie `gegenparteiSchluessel` (core) ihn bildet */
+  counterparty: text("counterparty").notNull().unique(),
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * wartend: in Fremdwährung gebucht, bevor der USt-Umrechnungskurs des Monats veröffentlicht ist; Haben bucht den Beleg,
  * sobald der Kurs da ist (applyPublishedRates). Bis dahin ungesperrt wie „neu“
  */
@@ -5159,12 +5174,12 @@ export const documentSettlements = pgTable(
     documentId: uuid("document_id")
       .notNull()
       .references(() => documents.id),
-    /** Beleg, gegen den verrechnet wird */
-    counterDocumentId: uuid("counter_document_id")
-      .notNull()
-      .references(() => documents.id),
+    /** Beleg, gegen den verrechnet wird; leer bei der Verrechnung mit einer Aufladung */
+    counterDocumentId: uuid("counter_document_id").references(() => documents.id),
+    /** Aufladung (allocations.kind 'aufladung'), die der Beleg verbraucht (#1908); dann nur eine Zeile, die des Belegs */
+    counterAllocationId: uuid("counter_allocation_id").references((): AnyPgColumn => allocations.id),
     /**
-     * Kennung des Paars: beide Zeilen einer Verrechnung tragen dieselbe. Die Aufhebung findet damit genau dieses Paar,
+     * Kennung des Paars: beide Zeilen einer Verrechnung zweier Belege tragen dieselbe. Die Aufhebung findet damit genau dieses Paar,
      * auch wenn zwischen denselben Belegen mehrfach derselbe Betrag verrechnet wurde; die Gegenzeilen einer Aufhebung
      * bilden ein neues Paar.
      */
@@ -5180,11 +5195,13 @@ export const documentSettlements = pgTable(
   },
   (t) => [
     check("document_settlements_two", sql`${t.documentId} <> ${t.counterDocumentId}`),
+    check("document_settlements_one_counter", sql`num_nonnulls(${t.counterDocumentId}, ${t.counterAllocationId}) = 1`),
     check("document_settlements_amount", sql`${t.amount} <> 0`),
     index("document_settlements_document").on(t.documentId),
     index("document_settlements_counter").on(t.counterDocumentId),
+    index("document_settlements_counter_allocation").on(t.counterAllocationId),
     index("document_settlements_settlement").on(t.settlementId),
-    /** Je Paar höchstens eine Zeile pro Beleg: genau zwei Zeilen, eine je Seite */
+    /** Je Paar höchstens eine Zeile pro Beleg: genau zwei Zeilen, eine je Seite; mit einer Aufladung eine */
     uniqueIndex("document_settlements_settlement_document").on(t.settlementId, t.documentId),
     uniqueIndex("document_settlements_reverses").on(t.reversesId),
     foreignKey({ name: "document_settlements_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
