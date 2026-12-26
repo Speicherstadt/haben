@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ARTICLE_FIELDS, articleCandidates } from "./articles.ts";
 import { ASSET_FIELDS, assetCandidates } from "./assets.ts";
-import { CONTACT_FIELDS, contactCandidates, ustIdImportProblem } from "./contacts.ts";
+import { CONTACT_FIELDS, contactCandidates, planContacts, ustIdImportProblem } from "./contacts.ts";
 import { type ImportField, suggestMapping } from "./mapping.ts";
 import { planCounts, planRows } from "./plan.ts";
 import { readCsvTable } from "./read.ts";
@@ -309,6 +309,72 @@ describe("Kontakte", () => {
       ["neu", null],
     ]);
     expect(planCounts(plan)).toEqual({ neu: 2, dublette: 3, fehler: 0 });
+  });
+
+  describe("gleiche E-Mail-Adresse (#4167)", () => {
+    const plan = (rows: string[], existing: { label: string; value: string }[] = []) => {
+      const { t, mapping } = mapped(["Kundennummer;Debitorennummer;Name;E-Mail;USt-IdNr.", ...rows].join("\n"), CONTACT_FIELDS);
+      return planContacts(contactCandidates(t, mapping), existing).map((r) => [
+        r.status,
+        r.message,
+        r.status === "dublette" ? (r.createAnyway?.name ?? null) : null,
+      ]);
+    };
+
+    it("lässt sich trotzdem anlegen, wenn sonst nichts übereinstimmt, mit allen Angaben", () => {
+      const { t, mapping } = mapped(
+        "Kundennummer;Debitorennummer;Name;E-Mail\n1;10001;Eins GmbH;post@beispiel.example\n2;10002;Zwei GmbH;POST@beispiel.example\n",
+        CONTACT_FIELDS,
+      );
+      const [erste, zweite] = planContacts(contactCandidates(t, mapping), []);
+      expect(erste).not.toHaveProperty("createAnyway");
+      expect(zweite).toMatchObject({
+        status: "dublette",
+        value: null,
+        message: "Wie Zeile 2 (E-Mail post@beispiel.example)",
+        createAnyway: { kundennummer: "2", debitorNr: 10002, name: "Zwei GmbH", email: "POST@beispiel.example" },
+      });
+      expect(plan(["3;;Drei GmbH;neu@beispiel.example, alt@beispiel.example;"], [{ label: "E-Mail", value: "alt@beispiel.example" }])).toEqual([
+        ["dublette", "Gibt es schon (E-Mail alt@beispiel.example)", "Drei GmbH"],
+      ]);
+    });
+
+    it.each([
+      ["Kundennummer", "7;;Zwei GmbH;post@beispiel.example;", "7"],
+      ["Debitor", ";10007;Zwei GmbH;post@beispiel.example;", "10007"],
+      ["USt-IdNr.", ";;Zwei GmbH;post@beispiel.example;DE136695976", "de136695976"],
+      ["Name", ";;Zwei GmbH;post@beispiel.example;", "zwei gmbh"],
+    ])("nicht, wenn auch %s übereinstimmt; die Meldung nennt das", (label, row, value) => {
+      const email = { label: "E-Mail", value: "post@beispiel.example" };
+      expect(plan([row], [email, { label, value }])).toEqual([["dublette", `Gibt es schon (${label} ${value})`, null]]);
+    });
+
+    it("nicht, wenn eine neue Zeile weiter unten mehr als die E-Mail teilt; diese bleibt neu", () => {
+      expect(plan(["1;;Eins GmbH;post@beispiel.example;", "2;;Zwei GmbH;post@beispiel.example;", "3;;Zwei GmbH;zwei@beispiel.example;"])).toEqual([
+        ["neu", null, null],
+        ["dublette", "Wie Zeile 4 (Name zwei gmbh)", null],
+        ["neu", null, null],
+      ]);
+    });
+
+    it("nur für die erste von zwei Dubletten, die mehr als die E-Mail teilen", () => {
+      expect(
+        plan(
+          ["1;;Eins GmbH;post@beispiel.example;", "2;;Zwei GmbH;post@beispiel.example;", "3;;Eins GmbH;post@beispiel.example;"],
+          [{ label: "E-Mail", value: "post@beispiel.example" }],
+        ),
+      ).toEqual([
+        ["dublette", "Gibt es schon (E-Mail post@beispiel.example)", "Eins GmbH"],
+        ["dublette", "Gibt es schon (E-Mail post@beispiel.example)", "Zwei GmbH"],
+        ["dublette", "Wie Zeile 2 (Name eins gmbh)", null],
+      ]);
+    });
+
+    it("eine fehlerhafte Zeile bleibt ein Fehler", () => {
+      expect(plan(["1;99;Eins GmbH;post@beispiel.example;"], [{ label: "E-Mail", value: "post@beispiel.example" }])).toEqual([
+        ["fehler", expect.stringContaining("Debitor"), null],
+      ]);
+    });
   });
 });
 

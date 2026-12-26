@@ -2189,6 +2189,62 @@ test("CSV-Import: Bei gleichem Namen wählt die Vorschau zuordnen, neu anlegen o
   await expect(page.getByRole("region", { name: "Kontaktliste" }).getByText("Weinhaus Ahr GmbH")).toHaveCount(2);
 });
 
+test("CSV-Import: Ein Kontakt mit nur gleicher E-Mail-Adresse lässt sich trotzdem anlegen, einzeln oder alle (#4167)", async ({ browser }) => {
+  const zeilen = [
+    "Kundennummer;Debitorennummer;Firmenname;E-Mail",
+    "K-951;10951;Lindner Immobilien GmbH;post@lindner.example",
+    "K-952;10952;Lindner Verwaltung GmbH;post@lindner.example",
+    "K-953;10953;Lindner Hosting GmbH;post@lindner.example",
+    "K-954;;Lindner Immobilien GmbH;post@lindner.example",
+  ];
+  const datei = [{ name: "gleiche-adresse.csv", mimeType: "text/csv", buffer: Buffer.from(zeilen.join("\r\n")) }];
+  await go("/csv-import?art=kontakte");
+  await page.getByLabel("CSV-Datei").setInputFiles(datei);
+  await page.getByRole("button", { name: "Vorschau" }).click();
+  const preview = page.getByRole("region", { name: "Vorschau" });
+  await expect(preview).toContainText("1 neu, 3 Dubletten, 0 mit Fehlern");
+  await expect(preview.getByRole("button", { name: "1 Kontakt übernehmen" })).toBeEnabled();
+  // Zeile 5 teilt auch den Namen, deshalb gibt es dort keine Wahl
+  const wahl = (name: string) => preview.getByRole("row", { name }).getByRole("checkbox", { name: "Trotzdem anlegen" });
+  await expect(preview.getByRole("row", { name: "Wie Zeile 2 (Name lindner immobilien gmbh)" })).toBeVisible();
+  await expect(preview.getByRole("checkbox", { name: "Trotzdem anlegen", exact: true })).toHaveCount(2);
+
+  // Mit der Tastatur: erst alle, dann eine wieder ab
+  const alle = preview.getByRole("checkbox", { name: "Alle 2 Kontakte mit gleicher E-Mail-Adresse trotzdem anlegen" });
+  await alle.focus();
+  await page.keyboard.press("Space");
+  await expect(wahl("Lindner Verwaltung GmbH")).toBeChecked();
+  await expect(wahl("Lindner Hosting GmbH")).toBeChecked();
+  await expect(preview.getByRole("button", { name: "3 Kontakte übernehmen" })).toBeEnabled();
+  await page.keyboard.press("Tab");
+  await expect(wahl("Lindner Verwaltung GmbH")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await expect(wahl("Lindner Hosting GmbH")).not.toBeChecked();
+  await expect(alle).toBeChecked({ indeterminate: true });
+
+  // Barrierefreiheit mit den Kontrollkästchen in der Tabelle, in eigenem Kontext wie in den Tests davor
+  const context = await browser.newContext({ storageState: await page.context().storageState() });
+  const axePage = await context.newPage();
+  await axePage.goto(new URL("/csv-import?art=kontakte", page.url()).toString());
+  await warteAufHydrierung(axePage);
+  await axePage.getByLabel("CSV-Datei").setInputFiles(datei);
+  await axePage.getByRole("button", { name: "Vorschau" }).click();
+  await expect(axePage.getByRole("checkbox", { name: "Trotzdem anlegen", exact: true }).first()).toBeVisible();
+  expect(await axeVerstoesse(axePage)).toEqual([]);
+  await context.close();
+
+  await preview.getByRole("button", { name: "2 Kontakte übernehmen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "übernommen" })).toHaveText("2 Kontakte übernommen, 2 Dubletten übersprungen.");
+  // Ein zweiter Import derselben Datei bietet nur noch den übersprungenen an
+  await page.getByRole("button", { name: "Vorschau" }).click();
+  await expect(preview).toContainText("0 neu, 4 Dubletten, 0 mit Fehlern");
+  await expect(preview.getByRole("checkbox")).toHaveCount(1);
+  await expect(wahl("Lindner Hosting GmbH")).not.toBeChecked();
+  await go("/kontakte");
+  await expect(page.getByRole("region", { name: "Kontaktliste" })).toContainText("K-952");
+});
+
 test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als Kopie gespeichert, am Handy ändern und löschen (#913)", async () => {
   await go("/kontakte");
   const kontakt = (await page.getByRole("link", { name: "Rheinpixel GmbH" }).first().getAttribute("href"))!;
