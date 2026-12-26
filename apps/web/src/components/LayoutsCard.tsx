@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import type { LetterheadDesign } from "@haben/core";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
@@ -16,6 +16,7 @@ import { FilePicker } from "./FilePicker.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
+import { UploadButton } from "./UploadButton.tsx";
 
 export interface LayoutRow {
   id: string;
@@ -27,13 +28,25 @@ export interface LayoutRow {
 }
 
 /** Rückfrage, bevor Haben Pakete aus dem Netz lädt; erst „Pakete laden“ schickt die Freigabe mit */
-function PackageDialog({ packages, onConfirm, onClose }: { packages: string[] | null; onConfirm: () => void; onClose: () => void }) {
+function PackageDialog({
+  packages,
+  fokusDanach,
+  onConfirm,
+  onClose,
+}: {
+  packages: string[] | null;
+  /** Womit die Datei hochgeladen wurde, siehe ConfirmDialog */
+  fokusDanach: RefObject<HTMLElement | null>;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
   return (
     <ConfirmDialog
       open={packages !== null}
       title="Pakete aus dem Netz laden?"
       confirmLabel="Pakete laden und prüfen"
       danger
+      fokusDanach={fokusDanach}
       onConfirm={onConfirm}
       onClose={onClose}
     >
@@ -123,26 +136,10 @@ export function LayoutsCard({
 function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
   const router = useRouter();
   const rename = useServerFn(renameLayoutFn);
-  const replace = useServerFn(replaceLayout);
   const remove = useServerFn(removeLayout);
   const reload = useServerFn(reloadLayoutPackages);
   const { busy, notice, setNotice, run } = useAction();
   const [deleting, setDeleting] = useState<LayoutRow | null>(null);
-  const [approving, setApproving] = useState<{ id: string; name: string; source: string; packages: string[] } | null>(null);
-
-  const replaceWith = async (layout: { id: string; name: string }, source: string, approve?: string[]) => {
-    let missing: string[] = [];
-    const ok = await run(async () => {
-      const result = await replace({ data: { id: layout.id, source, ...(approve ? { approve } : {}) } });
-      if ("needsApproval" in result) {
-        setApproving({ ...layout, source, packages: result.needsApproval });
-        throw new Error("Das Layout braucht Pakete. Bestätige sie, damit Haben es prüfen kann.");
-      }
-      missing = result.missingFonts;
-      await router.invalidate();
-    });
-    if (ok) setNotice(saveNotice(`„${layout.name}“ geprüft und ersetzt.`, missing));
-  };
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
 
   if (layouts.length === 0) return <p className="small muted">Noch keine eigenen Layouts.</p>;
@@ -208,21 +205,7 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
               <a className="btn btn-sm" href={`${DOWNLOAD}?datei=layout&id=${layout.id}`} download>
                 Herunterladen
               </a>
-              <label className="btn btn-sm">
-                Ersetzen
-                <input
-                  type="file"
-                  accept=".typ,text/plain"
-                  className="visually-hidden"
-                  aria-label={`Neue Datei für ${layout.name}`}
-                  disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void readText(file).then((source) => replaceWith(layout, source));
-                  }}
-                />
-              </label>
+              <LayoutErsetzen layout={layout} busy={busy} run={run} setNotice={setNotice} />
               <button type="button" className="btn btn-sm" onClick={() => setEditing({ id: layout.id, name: layout.name })}>
                 Umbenennen
               </button>
@@ -254,12 +237,50 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
       >
         <p>Wo es zugeordnet ist, gilt danach wieder das eingebaute Layout. Festgeschriebene Belege behalten ihr PDF.</p>
       </ConfirmDialog>
+    </section>
+  );
+}
+
+/** Neue Datei für ein Layout der Liste; braucht sie Pakete, fragt Haben erst nach */
+function LayoutErsetzen({ layout, busy, run, setNotice }: { layout: LayoutRow } & Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice">) {
+  const router = useRouter();
+  const replace = useServerFn(replaceLayout);
+  const knopf = useRef<HTMLButtonElement>(null);
+  const [approving, setApproving] = useState<{ source: string; packages: string[] } | null>(null);
+
+  const replaceWith = async (source: string, approve?: string[]) => {
+    let missing: string[] = [];
+    const ok = await run(async () => {
+      const result = await replace({ data: { id: layout.id, source, ...(approve ? { approve } : {}) } });
+      if ("needsApproval" in result) {
+        setApproving({ source, packages: result.needsApproval });
+        throw new Error("Das Layout braucht Pakete. Bestätige sie, damit Haben es prüfen kann.");
+      }
+      missing = result.missingFonts;
+      await router.invalidate();
+    });
+    if (ok) setNotice(saveNotice(`„${layout.name}“ geprüft und ersetzt.`, missing));
+  };
+
+  return (
+    <>
+      <UploadButton
+        className="btn btn-sm"
+        accept=".typ,text/plain"
+        disabled={busy}
+        inputLabel={`Neue Datei für ${layout.name}`}
+        knopfRef={knopf}
+        onFiles={([file]) => file && readText(file).then((source) => replaceWith(source))}
+      >
+        Ersetzen
+      </UploadButton>
       <PackageDialog
         packages={approving?.packages ?? null}
-        onConfirm={() => approving && void replaceWith(approving, approving.source, approving.packages)}
+        fokusDanach={knopf}
+        onConfirm={() => approving && void replaceWith(approving.source, approving.packages)}
         onClose={() => setApproving(null)}
       />
-    </section>
+    </>
   );
 }
 
@@ -274,6 +295,8 @@ function LayoutUpload() {
   // Neuer key leert die Dateiauswahl samt Anzeige nach dem Speichern
   const [saved, setSaved] = useState(0);
   const [approving, setApproving] = useState<{ source: string; packages: string[] } | null>(null);
+  /** Womit abgeschickt wurde: das Feld, in dem Enter gedrückt wurde, sonst der Knopf */
+  const abgeschicktMit = useRef<HTMLElement>(null);
   const { form, error, check } = useSubmitCheck({
     name: name.trim() === "" ? "Trag einen Namen für das Layout ein." : null,
     file: file ? null : "Wähle die Typst-Datei.",
@@ -303,6 +326,9 @@ function LayoutUpload() {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        // Safari gibt einem angeklickten Knopf den Fokus nicht
+        const aktiv = document.activeElement;
+        abgeschicktMit.current = aktiv instanceof HTMLElement && event.currentTarget.contains(aktiv) ? aktiv : event.nativeEvent.submitter;
         if (check() && file) void readText(file).then((source) => send(source));
       }}
     >
@@ -344,6 +370,7 @@ function LayoutUpload() {
       <NoticeBanner notice={notice} />
       <PackageDialog
         packages={approving?.packages ?? null}
+        fokusDanach={abgeschicktMit}
         onConfirm={() => approving && void send(approving.source, approving.packages)}
         onClose={() => setApproving(null)}
       />

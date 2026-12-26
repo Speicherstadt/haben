@@ -110,13 +110,32 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   const frage = page.getByRole("dialog", { name: "Pakete aus dem Netz laden?" });
   await expect(frage).toContainText("@preview/marke:0.1.0");
   await expect(frage).toContainText("@preview/hilfe:1.0.0");
-  await frage.getByRole("button", { name: "Abbrechen" }).click();
+  const abbrechen = async () => {
+    await expect(frage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(frage).toHaveCount(0);
+  };
+  await abbrechen();
+  // Der Fokus steht wieder dort, wo abgeschickt wurde, nicht am Seitenanfang: auf dem Knopf, nach Enter im Feld
+  const pruefen = hochladen(page).getByRole("button", { name: "Prüfen und speichern" });
+  await expect(pruefen).toBeFocused();
   await expect(karte(page).getByText("Mit Paket", { exact: true })).toHaveCount(0);
+  await hochladen(page).getByLabel("Name").press("Enter");
+  await abbrechen();
+  await expect(hochladen(page).getByLabel("Name")).toBeFocused();
 
   await datei(page, "Mit Paket", quelltext);
   await frage.getByRole("button", { name: "Pakete laden und prüfen" }).click();
   await expect(meldung(page)).toContainText("Geprüft und gespeichert");
+  await expect(pruefen).toBeFocused();
   const zeile = karte(page).getByRole("listitem").filter({ hasText: "Mit Paket" });
+
+  // Ersetzen fragt bei geänderter Vorlage erneut; nach dem Abbruch steht der Fokus auf dem Knopf der Zeile
+  const ersetzen = zeile.getByRole("button", { name: "Ersetzen" });
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), ersetzen.press("Enter")]);
+  await auswahl.setFiles({ name: "Mit Paket.typ", mimeType: "text/plain", buffer: Buffer.from(`${quelltext}\n// geändert\n`) });
+  await abbrechen();
+  await expect(ersetzen).toBeFocused();
   await zeile.getByRole("button", { name: "Löschen" }).click();
   await page
     .getByRole("dialog", { name: /Layout „Mit Paket“ löschen\?/ })

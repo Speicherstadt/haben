@@ -58,12 +58,17 @@ test("ungeeignetes PDF erst nach Bestätigung nur als Bild speichern", async ({ 
   const karte = page.getByRole("region", { name: "Briefpapier" });
   const datei = { name: "briefpapier.pdf", mimeType: "application/pdf", buffer: pdfMitFormularfeld() };
 
-  await karte.getByLabel("Datei für das Briefpapier").setInputFiles(datei);
+  // Über den Knopf statt direkt ins Eingabefeld: Nur dann hat er vor der Rückfrage den Fokus
+  const hochladen = karte.getByRole("button", { name: "Briefpapier hochladen" });
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), hochladen.press("Enter")]);
+  await auswahl.setFiles(datei);
   const rueckfrage = page.getByRole("dialog", { name: "PDF nur als Bild verwenden?" });
   await expect(rueckfrage.getByText("Dieses PDF lässt sich nicht verlustfrei als Briefpapier einbinden.")).toBeVisible();
   await expect(rueckfrage.getByText("Das PDF enthält Formularfelder.")).toBeVisible();
   await expect(rueckfrage.getByRole("button", { name: "Als Bild speichern" })).toBeVisible();
-  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await expect(rueckfrage).toHaveCount(0);
+  await expect(hochladen).toBeFocused();
   await expect(karte.getByText("Noch kein Briefpapier.")).toBeVisible();
 
   await karte.getByLabel("Datei für das Briefpapier").setInputFiles(datei);
