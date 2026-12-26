@@ -202,6 +202,7 @@ describe("Struktur der Module", () => {
         "fehlertext.ts",
         "file-response.ts",
         "frische-anmeldung.ts",
+        "gesperrte-netze.ts",
         "grenzen.ts",
         "lese-route.ts",
         "log-kontext.ts",

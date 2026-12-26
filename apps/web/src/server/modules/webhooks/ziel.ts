@@ -1,18 +1,16 @@
 import { lookup } from "node:dns/promises";
-import { inNetwork, parseIp, parseNetwork } from "@speicherstadt/auth-security/ip";
+import { parseIp, parseNetwork } from "@speicherstadt/auth-security/ip";
+import { inGesperrtemNetz } from "../../gesperrte-netze.ts";
 
 /*
  * Ziele der Webhooks (#3186): Link-Local (darunter die Metadaten der Cloud unter 169.254.169.254) und unbestimmte Adressen
- * (0.0.0.0 erreicht oft den eigenen Rechner) sind gesperrt, auch als IPv4-mapped IPv6 und hinter einem Namen. Das eigene
+ * (0.0.0.0 erreicht oft den eigenen Rechner) sind gesperrt, auch als IPv4-Adresse in IPv6 und hinter einem Namen. Das eigene
  * Netz und Loopback bleiben erlaubt: n8n läuft oft im selben Docker-Netz oder auf demselben Rechner.
  */
 
 const GESPERRT = ["0.0.0.0/8", "169.254.0.0/16", "::/128", "fe80::/10"].map(parseNetwork);
 
-export const gesperrt = (adresse: string) => {
-  const ip = parseIp(adresse);
-  return ip !== null && GESPERRT.some((netz) => inNetwork(ip, netz));
-};
+export const gesperrt = (adresse: string) => inGesperrtemNetz(adresse, GESPERRT);
 
 /** Hostname der URL ohne Klammern einer IPv6-Adresse */
 export const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");

@@ -51,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
     namen({});
   });
 
-  it("sendet nie an Link-Local oder unbestimmte Adressen, auch nicht als IPv4-mapped IPv6", async () => {
+  it("sendet nie an Link-Local oder unbestimmte Adressen, auch nicht als IPv4-Adresse in IPv6", async () => {
     const { port } = new URL(empfaenger.url);
     // 0.0.0.0 erreicht auf vielen Systemen den eigenen Rechner, hier den Empfänger
     for (const url of [
@@ -59,6 +59,9 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
       "http://169.254.169.254/latest/meta-data",
       "http://[::ffff:169.254.169.254]/",
       "http://[::ffff:a9fe:a9fe]/",
+      "http://[64:ff9b::a9fe:a9fe]/",
+      "http://[2002:a9fe:a9fe::]/",
+      "http://[::a9fe:a9fe]/",
       "http://[::]/",
       "http://[fe80::1]/",
     ]) {
