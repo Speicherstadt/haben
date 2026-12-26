@@ -1,4 +1,4 @@
-import { formatRateMonth, outgoingTaxIssues, rateMonth, TAX_TREATMENTS } from "@haben/core";
+import { formatRateMonth, outgoingTaxIssues, rateMonth, TAX_TREATMENTS, type InvoiceTotals } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -9,15 +9,17 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
-import { ansprechpartnerSnapshot, type Company, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
+import { type Company, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
 import { advanceCurrencyIssue } from "./advance-currency.ts";
 import { deductedRefs, deductionExcess, deductionIds, storedDeductionProblems } from "./advance-deductions.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
+import { pruefeEuSchwelle } from "./eu-schwelle.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
 import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
-import { buyerFrom, buyerIssues, documentFor, draftSeller, invoiceTitle, numberedBuyer } from "./invoice-document.ts";
+import { belegKaeufer } from "./beleg-kaeufer.ts";
+import { buyerIssues, documentFor, draftSeller, invoiceTitle } from "./invoice-document.ts";
 import { lockDraft } from "./invoice-drafts.ts";
 import { correctionRecalculation, storeCorrectionRecalculation } from "./korrektur-neuberechnung.ts";
 import { deliveryNoteProblems, lockForNotes } from "./delivery-note-check.ts";
@@ -116,7 +118,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
         await invoiceDocumentTotals(id, q),
         (await invoiceTotalsById([id], q)).get(id)!,
         await draftSeller(q, company, invoice),
-        buyerFrom(contact, await ansprechpartnerSnapshot(q, invoice.contactPersonId)),
+        await belegKaeufer(q, company, { original: data.corrects, contact, contactPersonId: invoice.contactPersonId }),
         "VORSCHAU",
         documentReference(data.corrects ?? replacement),
         await deductedRefs(lines, q),
@@ -215,16 +217,13 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   // Rechnung im Kreis, den die Einstellung beim Festschreiben ergibt — nicht im Kreis des Originals (#1426).
   const circle = await circleFor(tx, "rechnung", invoice.issueDate);
   const numberContactId = circleContact(company.invoiceCounterPerCustomer, invoice.contactId!);
-  // Storno/Korrektur: Anschrift des Originals. {KUNDENNR} ist im gemeinsamen Kreis die Nummer des Originals, solange
-  // sie taugt, sonst die heutige; im Kundenkreis muss sie zum Kreis gehören und ist die des Kontakts (#1426).
   const seller = await draftSeller(tx, company, invoice);
   const buyer = await buyerForFinalization(tx, company, invoice, corrects, contact!, numberContactId);
   const counter = await peekNumber(tx, "rechnung", circle, numberContactId);
   const number = await documentNumber(tx, "rechnung", company.invoiceNumberFormat, invoice.issueDate, counter, buyer.kundennummer);
   const totals = recalculated?.totals ?? (await invoiceTotalsById([id], tx)).get(id)!;
   const { positionen, waehrung } = await kostenstellenFuerBuchung(tx, invoice, lines, totals, replacement, corrects, recalculated);
-  await pruefeNullsatz(tx, invoice, totals.taxes, corrects, bestaetigt?.nullsatz);
-  await pruefeUmsatzgrenze(tx, invoice, totals.net, company, umsatzStand, bestaetigt?.umsatzgrenze);
+  await pruefeRueckfragen(tx, { invoice, buyer, corrects, company, totals, umsatzStand }, bestaetigt);
   const { doc, rendered, nachweis } = await renderFinal(tx, invoice, lines, recalculated, totals, {
     seller,
     buyer,
@@ -240,6 +239,8 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   await takeInvoiceNumber(tx, circle, counter, number, numberContactId);
   const used = { format: company.invoiceNumberFormat, date: invoice.issueDate, year: circle, contactId: numberContactId };
   await assertNumberingCurrent(tx, "rechnung", used, invoice.contactId!);
+  // Noch einmal unter der Sperre der Hash-Kette: Zähler je Kunde und je Monat lassen zwei Rechnungen zugleich bis hierher (#3656)
+  await pruefeEuSchwelle(tx, invoice, buyer, totals.net, company, bestaetigt?.euSchwelle);
   // Vor dem Statuswechsel: danach sperrt die Datenbank die Anhänge (invoice_attachments_locked)
   await attachTimesheet(tx, id, nachweis);
   const [finalized] = await withAdvanceVatChange(
@@ -289,6 +290,18 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   return finalized!;
 }
 
+/** Rückfragen vor dem Festschreiben; bestätigt gilt jede nur für die Beträge, die die Person gesehen hat */
+async function pruefeRueckfragen(
+  tx: Tx,
+  beleg: { invoice: Invoice; buyer: Buyer; corrects: Invoice | undefined; company: Company; totals: InvoiceTotals; umsatzStand: UmsatzStand },
+  bestaetigt: FestschreibBestaetigung | undefined,
+): Promise<void> {
+  const { invoice, buyer, corrects, company, totals, umsatzStand } = beleg;
+  await pruefeNullsatz(tx, invoice, totals.taxes, corrects, bestaetigt?.nullsatz);
+  await pruefeUmsatzgrenze(tx, invoice, totals.net, company, umsatzStand, bestaetigt?.umsatzgrenze);
+  await pruefeEuSchwelle(tx, invoice, buyer, totals.net, company, bestaetigt?.euSchwelle);
+}
+
 /** Käufer für Nummer und Beleg plus die Eindeutigkeit der Kundennummer für neue Belege im Kundenkreis (#1426) */
 async function buyerForFinalization(
   tx: Tx,
@@ -298,13 +311,7 @@ async function buyerForFinalization(
   contact: Contact,
   numberContactId: string | null,
 ): Promise<Buyer> {
-  const buyer = numberedBuyer(
-    corrects?.buyer ?? null,
-    contact,
-    await ansprechpartnerSnapshot(tx, invoice.contactPersonId),
-    company.invoiceNumberFormat,
-    numberContactId !== null,
-  );
+  const buyer = await belegKaeufer(tx, company, { original: corrects, contact, contactPersonId: invoice.contactPersonId });
   // Storno und Korrektur bleiben immer möglich (GoBD), auch wenn die Kundennummer inzwischen zweimal vorkommt;
   // die Eindeutigkeit zählt nur für neue Belege im Kundenkreis
   if (!corrects && numberContactId !== null) {

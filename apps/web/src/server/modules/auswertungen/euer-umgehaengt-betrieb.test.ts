@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
+import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { FAELLE, SKR03_IST, SKR04_SOLL, umgehaengtJeBetrieb } from "./test-umgehaengt-betrieb.ts";
 
 describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz umhängt (Postgres)", { timeout: 60_000 }, () => {
@@ -62,17 +62,25 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
   );
 
   // Von 1.362,50 € kommen 1.352,50 € an: zu 19 % 1.091,93 € und 207,47 €, zu 7 % 49,63 € und 3,47 €; „LEHRE“ 100,00 € · 1.352,50 / 1.362,50
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: verrechnet, 10,00 € Skonto, Rest bezahlt", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
-    await firma(u, { kontenrahmen, versteuerung });
-    const { id, korrektur } = await umgehaengt(mitLeistung);
-    await verrechne(id, korrektur, 5_350);
-    await bucheAus(id, "skonto", 1_000, "2026-10-05");
-    await zahle(id, 135_250, "2026-10-06");
-    expect(await entgelt()).toEqual({ PV: 104_229, LEHRE: 9_927 });
-    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 114_156, vereinnahmteUst: 21_094 });
-    const { PV, LEHRE } = await jeBetrieb();
-    expect(PV.steuer + LEHRE.steuer).toBe(21_094);
-  });
+  it.each(FAELLE.flatMap((fall) => ["vor der Zahlung", "im selben Schritt"].map((skonto) => ({ ...fall, skonto }))))(
+    "$kontenrahmen/$versteuerung $leistung: verrechnet, 10,00 € Skonto $skonto, Rest bezahlt",
+    async ({ kontenrahmen, versteuerung, mitLeistung, skonto }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung);
+      await verrechne(id, korrektur, 5_350);
+      if (skonto === "vor der Zahlung") {
+        await bucheAus(id, "skonto", 1_000, "2026-10-05");
+        await zahle(id, 135_250, "2026-10-06");
+      } else {
+        const transactionId = await umsatz(u, 135_250, "2026-10-06");
+        await u.bank.allocateWithRest(actor, { transactionId, target: { kind: "invoice", invoiceId: id }, rest: "skonto" });
+      }
+      expect(await entgelt()).toEqual({ PV: 104_229, LEHRE: 9_927 });
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 114_156, vereinnahmteUst: 21_094 });
+      const { PV, LEHRE } = await jeBetrieb();
+      expect(PV.steuer + LEHRE.steuer).toBe(21_094);
+    },
+  );
 
   it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: zwei Korrekturen hängen je einen Teil um", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
@@ -152,10 +160,10 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     expect(await entgelt()).toEqual({ PV: 120_000, LEHRE: 0 });
   });
 
-  // Bei Soll zählt die EÜR wie die Voranmeldung: Von den 53,50 € sind nach der ganzen Rechnung 45,34 € Entgelt
+  // Bei Soll zählt die EÜR wie die Voranmeldung: Der Ausfall mindert, was nach der Korrektur übrig ist (#4136), mit 45,16 € Entgelt
   it.each([
     { ...SKR03_IST, gesamt: 110_000 },
-    { ...SKR04_SOLL, gesamt: 110_466 },
+    { ...SKR04_SOLL, gesamt: 110_484 },
   ])("$kontenrahmen/$versteuerung: aufgehoben und erstattet, der Rest fällt aus", async ({ kontenrahmen, versteuerung, mitLeistung, gesamt }) => {
     await firma(u, { kontenrahmen, versteuerung });
     const { id, korrektur } = await umgehaengt(mitLeistung);
