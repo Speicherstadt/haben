@@ -62,8 +62,13 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
         <h2 id="plan-titel" tabIndex={-1}>
           {titel}
         </h2>
-        {herkunft && <p className="small muted">{herkunft}</p>}
         <p className="small muted">
+          {herkunft && (
+            <>
+              {herkunft}
+              <br />
+            </>
+          )}
           Beträge ohne Umsatzsteuer<span className="plan-monat">, Monate in ganzen Euro</span>. Ein Klick auf eine Position zeigt, woraus sie besteht, und die
           Monate auf den Cent.
         </p>
@@ -86,12 +91,18 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
             </thead>
             <tbody>
               {ansicht.map((z) => (
-                <tr key={z.key} className={z.art === "summe" ? "euer-total" : z.art === "ergebnis" ? "euer-result" : undefined}>
+                <tr
+                  key={z.key}
+                  className={z.art === "summe" ? "euer-total" : z.art === "ergebnis" ? "euer-result" : undefined}
+                  aria-current={z.key === offen || undefined}
+                >
                   <th scope="row" className={z.art === "zeile" ? "euer-label" : undefined}>
                     <Link
                       from="/auswertungen/planung"
                       search={(s) => ({ ...s, zeile: z.key === offen ? undefined : z.key })}
                       hash={z.key === offen ? undefined : "details"}
+                      // Schließen hat kein Ziel: Die Seite bleibt, wo sie ist
+                      resetScroll={z.key !== offen}
                       aria-expanded={z.key === offen}
                     >
                       {z.label}

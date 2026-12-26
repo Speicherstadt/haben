@@ -46,7 +46,7 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
   await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeFocused();
   try {
-    await expect(page.getByText(/^Angelegt aus Buchungen vom .*, Veränderung 10 %, gleichmäßig verteilt\.$/)).toBeVisible();
+    await expect(page.getByText(/^Angelegt aus Buchungen vom .*, Veränderung 10 %, gleichmäßig verteilt\./)).toBeVisible();
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
     await expect(page.getByRole("button", { name: "Plan anlegen" })).toHaveCount(0);
     await expect(plan(page, "Plan").getByRole("rowheader", { name: /Raumkosten/ })).toContainText("Dauerbelege");
