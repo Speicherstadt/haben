@@ -137,6 +137,29 @@ describe("Übersicht offener Rechnungen (#4060)", () => {
       expect.stringContaining("Muster Factoring GmbH"),
     ]);
     expect(mehrere.footer.join(" ")).not.toContain("IBAN");
+    // Auch wenn die erste Rechnung keines nennt, weil in den Firmendaten keines steht
+    const { iban: _iban, bic: _bic, ...ohneKonto } = sampleSeller;
+    const nurEine = offeneRechnungenPdfData(doc([rechnung(), rechnung({ number: "2026-035", konto: objektkonto })], { seller: ohneKonto }));
+    expect(nurEine.rows.map((r) => r.hints.length)).toEqual([0, 1]);
+  });
+
+  it("nennt das Konto nur an der Rechnung, wenn eine andere Währung unter dem Strich nichts schuldet", () => {
+    const eur = rechnung({ gross: 10_000, open: 10_000 });
+    const korrektur = rechnung({ kind: "korrektur", number: "2026-036", gross: -15_000, open: -15_000 });
+    const gbp = rechnung({ number: "2026-037", currency: "GBP", gross: 10_000, open: 10_000, konto: objektkonto });
+    const data = offeneRechnungenPdfData(doc([eur, korrektur, gbp]));
+    expect(data.totals.map((t) => [t.label, glatt(t.value)])).toEqual([
+      ["Offen in EUR", "-50,00 €"],
+      ["Offen in GBP", "100,00 GBP"],
+    ]);
+    // Im allgemeinen Satz gälte das Konto der GBP-Rechnung auch für die offene EUR-Rechnung
+    expect(data.notes[0]).toBe("Bitte überweisen Sie offene Beträge auf das bei der Rechnung genannte Konto und geben Sie die Rechnungsnummer an.");
+    expect(data.rows.map((r) => r.hints)).toEqual([[], [], ["Konto: IBAN DE02 1203 0000 0000 2020 51 (BIC BYLADEM1001, Kontoinhaber: Muster Alt GmbH)"]]);
+    expect(data.footer.join(" ")).not.toContain("IBAN");
+
+    // Ohne eigenes Konto fehlt jeder Zahlungssatz, sonst verwiese er auf eines, das nirgends steht
+    const { iban: _iban, bic: _bic, ...ohneKonto } = sampleSeller;
+    expect(zahlsatz([eur, korrektur, rechnung({ currency: "GBP" })], { seller: ohneKonto })).toBeUndefined();
   });
 
   it("ist auf Englisch vollständig englisch", () => {

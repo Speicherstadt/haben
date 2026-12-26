@@ -140,7 +140,7 @@ function kontoText(seller: Seller, language: Language): string | null {
   return `IBAN ${formatIban(seller.iban)}${zusatz.length > 0 ? ` (${zusatz.join(", ")})` : ""}`;
 }
 
-/** Wohin der Kunde überweist: das Konto der Rechnungen, bei verschiedenen je Rechnung ihres. Fußzeile und Zahlungssatz nennen dasselbe */
+/** Wohin der Kunde überweist: das Konto der Rechnungen, wenn es nicht für alle gilt, je Rechnung ihres. Fußzeile und Zahlungssatz nennen dasselbe */
 function ueberweisung({ language, seller, rechnungen, summen }: OffeneRechnungenDocument) {
   const l = LABELS[language];
   const mitKonto = (konto: Zahlkonto): Seller => ({ ...seller, iban: "", bic: "", bank: "", kontoinhaber: "", ...konto });
@@ -148,7 +148,9 @@ function ueberweisung({ language, seller, rechnungen, summen }: OffeneRechnungen
   const geschuldet = new Set(summen.filter((s) => s.offen > 0).map((s) => s.waehrung));
   const offen = new Map(rechnungen.filter((r) => anUnsZuUeberweisen(r) && geschuldet.has(r.currency)).map((r) => [r, mitKonto(r.konto ?? seller)]));
   const konten = [...new Map([...offen.values()].map((konto) => [konto.iban, konto])).values()];
-  if (konten.length > 1) {
+  // Ist eine Rechnung offen, deren Währung nichts schuldet, bezöge der allgemeine Satz das Konto auch auf sie
+  const giltFuerAlle = konten.length === 1 && !rechnungen.some((r) => anUnsZuUeberweisen(r) && !geschuldet.has(r.currency));
+  if (!giltFuerAlle && konten.some((konto) => konto.iban)) {
     const jeRechnung = (r: OffeneRechnung) => {
       const konto = offen.get(r);
       const text = konto && kontoText(konto, language);
