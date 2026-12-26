@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { validateXML } from "xmllint-wasm";
 import { collectionDateFor, isTargetDay, pain008, sepaDirectDebitProblems, type SepaDirectDebitOrder } from "./sepa-lastschrift.ts";
-import { DK_LASTSCHRIFT, loadVerifiedSchema } from "./sepa-test-schema.ts";
+import { loadDkSchemas } from "./sepa-test-schema.ts";
 
 /*
  * Schemas für die Prüfung der Lastschriftdatei:
@@ -16,9 +16,7 @@ const ISO_XSD = readFileSync(new URL("../test-fixtures/sepa/pain.008.001.08.xsd"
 let dkXsd: string | null = null;
 
 beforeAll(async () => {
-  dkXsd = await loadVerifiedSchema(DK_LASTSCHRIFT.url, DK_LASTSCHRIFT.sha256);
-  // In der CI muss das Schema der DK da sein; lokal ohne Netz wird die Prüfung übersprungen
-  if (!dkXsd && process.env.CI) throw new Error(`Schema der DK nicht geladen: ${DK_LASTSCHRIFT.url}`);
+  dkXsd = (await loadDkSchemas())?.lastschrift ?? null;
 }, 30_000);
 
 async function schemaErrors(xml: string, xsd: string): Promise<string[]> {

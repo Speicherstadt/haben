@@ -283,7 +283,7 @@ Ohne Linux x86_64 (arm64) laufen die Tests mit `ERIC_WORKER_COMMAND` wie unter [
 
 ### Schemas der SEPA-Überweisung und -Lastschrift
 
-`sepa.test.ts` (pain.001.001.09) und `sepa-lastschrift.test.ts` (pain.008.001.08) in `packages/core/src` prüfen die Dateien gegen das Schema von ISO 20022 und gegen das Technical Validation Subset der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens). Die ISO-Schemas dürfen frei weitergegeben werden und liegen in `packages/core/test-fixtures/sepa/`. Die der DK stehen auf ebics.de ohne Lizenzangabe; der Test lädt sie deshalb von einem festen Commit und prüft den SHA-256. Ohne Netz wird das lokal übersprungen, in der CI schlägt es fehl. Eine neue Version der Anlage 3 bringt neues Schema, URL und Prüfsumme in den Test.
+`sepa.test.ts` (pain.001.001.09) und `sepa-lastschrift.test.ts` (pain.008.001.08) in `packages/core/src` prüfen die Dateien gegen das Schema von ISO 20022 und gegen das Technical Validation Subset der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens). Die ISO-Schemas dürfen frei weitergegeben werden und liegen in `packages/core/test-fixtures/sepa/`. Die der DK stehen auf ebics.de ohne Lizenzangabe und deshalb nicht im Repository: Die Tests laden sie von einem festen Commit, prüfen den SHA-256 und behalten sie in `.cache/dk-schemas`, die CI im Cache von GitHub Actions. Was ohne sie passiert, steht unter [Übersprungene Tests](#übersprungene-tests). Eine neue Version der Anlage 3 bringt neue Adressen und Prüfsummen in `sepa-test-schema.ts`.
 
 ### KoSIT-Validator
 

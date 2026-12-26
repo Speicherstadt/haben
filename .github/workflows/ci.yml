@@ -186,14 +186,12 @@ jobs:
       # Unabhängige Prüfungen der erzeugten PDFs
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       # Schemas der Deutschen Kreditwirtschaft für die SEPA-Tests, ohne Lizenzangabe und deshalb nicht im Repository: aus dem
-      # Cache statt bei jedem Lauf aus dem Netz. Die Prüfsumme prüfen die Tests bei jedem Lesen
-      - id: dk-schemas
-        uses: actions/cache@v6
+      # Cache statt bei jedem Lauf aus dem Netz. Fehlen sie dort, laden sie die SEPA-Tests, die auch bei jedem Lesen die
+      # Prüfsumme prüfen (sepa-test-schema.ts). Ein Teil ohne SEPA-Test speichert nichts und meldet dann nur eine Warnung
+      - uses: actions/cache@v6
         with:
           path: .cache/dk-schemas
           key: dk-schemas-${{ hashFiles('packages/core/src/sepa-test-schema.ts') }}
-      - if: steps.dk-schemas.outputs.cache-hit != 'true'
-        run: bun scripts/ci/dk-schemas.ts
       - run: echo "TEST_START=$(date +%s)" >> "$GITHUB_ENV"
       # Jeder Worker von Vitest klont seine Datenbank einmal aus der Vorlage und leert sie zwischen Dateien per DELETE (apps/web/src/server/test-db.ts)
       # Temp-Ordner (mit den Belegordnern der Worker) im Arbeitsspeicher: Die Dateiablage ruft fsync für jede neue Datei auf,
