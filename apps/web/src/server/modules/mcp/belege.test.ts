@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { altbestandSchreiben, leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /** Werkzeug beleg (#2657) */
 describe.skipIf(!testDatabaseUrl)("MCP: einen Beleg lesen (Postgres)", () => {
@@ -113,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: einen Beleg lesen (Postgres)", () => {
   it("Altbestand: Privatanteil als Prozent am Beleg, ohne daraus Beträge zu machen", async () => {
     await reset("SKR03");
     const id = await upload();
-    await sql`update documents set private_share = 25 where id = ${id}`;
+    await altbestandSchreiben(sql, (tx) => tx`update documents set private_share = 25 where id = ${id}`);
     expect((await werkzeuge.beleg({ id }, link, "2026-09-20")).privatanteil).toEqual({ prozent: 25 });
   });
 
