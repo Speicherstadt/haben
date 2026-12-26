@@ -40,7 +40,7 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   await expect(page).toHaveURL(/regler=1000/);
   await expect(miete).toContainText("6.000,00 €");
 
-  await mitServerAufrufen(page, () => pickOption(page.getByLabel("Verteilung auf die Monate"), "Gleichmäßig"));
+  await mitServerAufrufen(page, () => pickOption(page.getByRole("combobox", { name: "Verteilung auf die Monate", exact: true }), "Gleichmäßig"));
   await expect(page).toHaveURL(/verteilung=gleichmaessig/);
 
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
@@ -100,7 +100,8 @@ test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über d
     await expect(posten).toBeVisible();
     await expect(page).not.toHaveURL(/uebernommen=/);
 
-    await mitServerAufrufen(page, () => uebernehmen.click());
+    // Nur die Adresse ändert sich, der Server rechnet nicht neu
+    await uebernehmen.click();
     await expect(zeile("Vorschlag")).toBeVisible();
     await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
     await expect(meldung(`Plan ${JAHR} angelegt.`)).toBeFocused();
