@@ -45,6 +45,14 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv (Postgres
     expect(kette(kanzlei)).toEqual(kette(voll));
   });
 
+  it("die LIESMICH der Steuerberatung sagt, wo die Werte stehen, nicht nur, wo einzelne fehlen", async () => {
+    const { readme } = await import("./export-readme.ts");
+    const text = readme(2026, new Date(), undefined, "steuerberatung").replace(/\s+/g, " ");
+    expect(text).toContain("Werte stehen in audit.csv nur bei Buchhaltung und Stammdaten");
+    expect(text).toContain("Für eine Prüfung (Z3) lädt der Inhaber das Archiv.");
+    expect(readme(2026, new Date(), undefined)).not.toContain("Zugang der Steuerberatung geladen");
+  });
+
   it("nennt jede Änderung einer Notiz, aber nicht ihren Text", async () => {
     const [contact] = await sql`insert into contacts (name) values ('Nordwerk GmbH') returning id`;
     const [note] = await sql`insert into contact_notes (contact_id, text, created_by) values (${contact!.id}, 'Streng vertraulich', 'x') returning id`;

@@ -1,10 +1,13 @@
+import type { Socket } from "node:net";
 import { smtpOptions } from "@speicherstadt/mail/smtp";
 import nodemailer from "nodemailer";
 import { env } from "../../env.ts";
 import { decrypt } from "../../crypto.ts";
-import { zielPruefen } from "../../ziel.ts";
+import { GesperrtesZiel, zielVerbinden } from "../../ziel.ts";
 import { MailError } from "./errors.ts";
 import type { MailSettingsRow, MailTransport, Sender } from "./transport.ts";
+
+const CONNECT_MS = 15_000;
 
 /** Zugang der Instanz aus der Umgebung oder der eigene mit dem verschlüsselten Passwort aus `mail_settings.ciphertext`. */
 export function smtpAccess(settings: MailSettingsRow) {
@@ -33,11 +36,15 @@ export function smtpAccess(settings: MailSettingsRow) {
 
 export function smtpTransport(settings: Sender, ca?: string): MailTransport {
   const access = "system" in settings ? settings.system : smtpAccess(settings);
-  const transport = nodemailer.createTransport({ ...smtpOptions(access, { connectMs: 15_000, socketMs: 30_000 }), ...(ca ? { tls: { ca } } : {}) });
-  return {
-    sendMail: async (mail) => {
-      await zielPruefen(access.host);
-      return transport.sendMail(mail);
+  return nodemailer.createTransport({
+    ...smtpOptions(access, { connectMs: CONNECT_MS, socketMs: 30_000 }),
+    ...(ca ? { tls: { ca } } : {}),
+    // nodemailer löste den Namen selbst noch einmal auf; TLS und das Zertifikat gelten weiter für `host`
+    getSocket: (_options: unknown, callback: (error: Error | null, socket: { connection: Socket } | false) => void) => {
+      zielVerbinden(access.host, access.port, CONNECT_MS).then(
+        (connection) => callback(null, { connection }),
+        (error: Error) => callback(error instanceof GesperrtesZiel ? error : Object.assign(error, { command: "CONN" }), false),
+      );
     },
-  };
+  });
 }

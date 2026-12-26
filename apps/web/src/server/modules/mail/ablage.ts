@@ -2,7 +2,7 @@ import { ImapFlow } from "imapflow";
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
 import { smtpAccess } from "./transport-smtp.ts";
 import { decrypt } from "../../crypto.ts";
-import { zielPruefen } from "../../ziel.ts";
+import { geprueftesLookup, verbindungsfehler } from "../../ziel.ts";
 import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
 import type { MailSettingsRow, OutgoingMail } from "./transport.ts";
@@ -50,7 +50,6 @@ function imapSentFolder(settings: MailSettingsRow): SentFolder {
     append: async (folder, raw) => {
       const access = settings.managed ? smtpAccess(settings) : null;
       const host = imapHostFor(access ? { host: access.host, imapHost: "" } : settings);
-      await zielPruefen(host);
       const client = new ImapFlow({
         host,
         port: IMAP_PORT,
@@ -59,6 +58,7 @@ function imapSentFolder(settings: MailSettingsRow): SentFolder {
           ? { user: access.user, pass: access.password }
           : { user: settings.username ?? "", pass: new TextDecoder().decode(decrypt(settings.ciphertext!)) },
         logger: false,
+        tls: { lookup: await geprueftesLookup(host) },
         // wie beim SMTP-Zugang (transport-smtp.ts): ein nicht erreichbarer Server hält den Versand nicht lange auf
         connectionTimeout: 15_000,
         greetingTimeout: 15_000,
@@ -67,7 +67,7 @@ function imapSentFolder(settings: MailSettingsRow): SentFolder {
       // Bricht die Verbindung nach connect() ab (etwa Socket timeout im APPEND), meldet imapflow das als Ereignis „error“
       // und lässt den laufenden Befehl scheitern; ohne Listener würfe emit() außerhalb jeder Promise und beendete den Server
       client.on("error", () => {});
-      await client.connect();
+      await client.connect().catch((error: unknown) => Promise.reject(verbindungsfehler(error)));
       try {
         // imapflow setzt in mailboxCreate und append das Präfix des Namensraums davor (etwa „INBOX.“), list() nennt es mit
         const praefix = client.namespace?.prefix ?? "";

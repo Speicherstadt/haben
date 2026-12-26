@@ -241,6 +241,11 @@ describe("Struktur der Module", () => {
         "test-umgebung.ts",
         "today.ts",
         "two-factor-request.ts",
+        "ausgehender-proxy.ts",
+        "meldung-siegel.ts",
+        "pfad.ts",
+        "pfad-middleware.ts",
+        "ziel.ts",
         "zugang-name.ts",
       ].sort(),
     );

@@ -38,7 +38,11 @@ function zip64Werte(d: Uint8Array, von: number, bis: number, werte: number[]): n
 }
 
 function entpacke(gepackt: Uint8Array, { compression, originalSize }: UnzipFileInfo): Uint8Array {
-  if (compression === 0) return gepackt.slice();
+  if (compression === 0) {
+    // Ungepackt sind beide Größen gleich (4.4.8, 4.4.9)
+    if (gepackt.length !== originalSize) throw new Error("Die Größe des Eintrags stimmt nicht");
+    return gepackt.slice();
+  }
   if (compression !== 8) throw new Error(`Unbekannte Kompression ${compression}`);
   // zlib verlangt eine Grenze von mindestens 1
   const out = new Uint8Array(inflateRawSync(gepackt, { maxOutputLength: Math.max(1, originalSize) }));
@@ -47,9 +51,9 @@ function entpacke(gepackt: Uint8Array, { compression, originalSize }: UnzipFileI
 }
 
 /**
- * Entpackt die Einträge, die `filter` auswählt. `filter` läuft wie bei fflate für jeden Eintrag, den das Ende der ZIP nennt,
- * auch ohne Daten dahinter, und darf mit einer Ausnahme abbrechen. Wirft, wenn die Datei kein ZIP oder beschädigt ist oder ein
- * Eintrag größer ist, als das Inhaltsverzeichnis sagt: Die dort genannten Größen zu zählen, begrenzt deshalb Speicher und
+ * Entpackt die Einträge, die `filter` auswählt. `filter` läuft wie bei fflate für jeden Eintrag des Inhaltsverzeichnisses,
+ * auch wenn dessen Daten fehlen, und darf mit einer Ausnahme abbrechen. Wirft, wenn die Datei kein ZIP oder beschädigt ist,
+ * das Verzeichnis weniger Einträge hat, als das Ende der ZIP nennt, oder ein Eintrag größer ist, als das Verzeichnis sagt: Die dort genannten Größen zu zählen, begrenzt deshalb Speicher und
  * Rechenzeit, auch wenn mehrere Einträge auf denselben Datenblock zeigen.
  */
 export function zipLesen(d: Uint8Array, filter: (file: UnzipFileInfo) => boolean): Record<string, Uint8Array> {
@@ -59,6 +63,8 @@ export function zipLesen(d: Uint8Array, filter: (file: UnzipFileInfo) => boolean
   let at = start;
   // let: Zähler; die Anzahl nennt die Datei, ein Array dieser Größe legt Haben deshalb nicht an
   for (let i = 0; i < anzahl; i++) {
+    // Die Anzahl steht nur im Ende der Datei; ohne diese Prüfung läse die Schleife hinter den Einträgen Nullen weiter
+    if (at + 46 > d.length || u32(d, at) !== 0x02014b50) throw new Error("Im Verzeichnis fehlen Einträge");
     const zusatz = at + 46 + u16(d, at + 28);
     const zusatzEnde = zusatz + u16(d, at + 30);
     // Bit 11: Name in UTF-8, sonst ein Zeichen je Byte

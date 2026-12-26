@@ -5,6 +5,7 @@ import { sendFile } from "./modules/ablage/senden.ts";
 import { imapConnect } from "./modules/belege/inbox-imap.ts";
 import { checkEmbedding } from "./modules/eigene-seiten/embedding.ts";
 import { smtpTransport } from "./modules/mail/transport-smtp.ts";
+import { zielAufloesen } from "./ziel.ts";
 
 /*
  * Eingetragene Ziele außerhalb der Webhooks (die prüft webhooks/ziel.test.ts). 0.0.0.0 erreicht den eigenen Rechner und
@@ -43,6 +44,11 @@ describe("gesperrte Ziele", () => {
     expect(angekommen).toEqual([]);
     expect(await sendFile({ url: `http://localhost:${port}/`, ...datei })).toMatchObject({ ok: true, httpStatus: 200 });
     expect(angekommen).toEqual([`localhost:${port}/`]);
+  });
+
+  it("host.containers.internal von Podman (169.254.1.2) ist erlaubt, der Rest von Link-Local nicht", async () => {
+    for (const host of ["169.254.1.2", "::ffff:169.254.1.2"]) expect(await zielAufloesen(host)).toEqual({ adressen: [host] });
+    for (const host of ["169.254.1.1", "169.254.1.3", "169.254.169.254", "::ffff:169.254.1.3"]) expect(await zielAufloesen(host)).toEqual({ gesperrt: host });
   });
 
   it("die Prüfung einer eigenen Seite folgt einer Weiterleitung nur zu einer erlaubten Adresse", async () => {
