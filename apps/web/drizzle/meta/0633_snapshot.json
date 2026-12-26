@@ -1,5 +1,5 @@
 {
-  "id": "5bd34777-4dbe-49d9-8b19-12cf81b5b952",
+  "id": "180a4c0e-6b40-4b28-be7c-4868b84f9031",
   "prevId": "afe12403-5a48-45ad-8382-a5c12178f95c",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,13 +3304,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_transfer_enabled": {
-          "name": "auto_transfer_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "auto_fee_booking_enabled": {
           "name": "auto_fee_booking_enabled",
           "type": "boolean",
@@ -3424,10 +3417,6 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
-        },
-        "bank_accounts_auto_transfer": {
-          "name": "bank_accounts_auto_transfer",
-          "value": "not \"bank_accounts\".\"auto_transfer_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -26528,6 +26517,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "article_id": {
+          "name": "article_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billed_rate_cents": {
+          "name": "billed_rate_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billed_description": {
+          "name": "billed_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "non_billable": {
           "name": "non_billable",
           "type": "boolean",
@@ -26702,6 +26709,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "service_entries_article_id_articles_id_fk": {
+          "name": "service_entries_article_id_articles_id_fk",
+          "tableFrom": "service_entries",
+          "tableTo": "articles",
+          "columnsFrom": [
+            "article_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "service_entries_invoice_id_invoices_id_fk": {
           "name": "service_entries_invoice_id_invoices_id_fk",
           "tableFrom": "service_entries",
@@ -26720,6 +26740,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "service_entries_article_rate": {
+          "name": "service_entries_article_rate",
+          "value": "\"service_entries\".\"article_id\" is null or \"service_entries\".\"hourly_rate_cents\" is null"
+        },
         "service_entries_minutes": {
           "name": "service_entries_minutes",
           "value": "\"service_entries\".\"minutes\" between 1 and 1440"
