@@ -103,7 +103,7 @@ const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
 
 /** Nur bei EÜR, wie NON_DEDUCTIBLE_REASONS: Mit Bilanz steht das Anlagegut in den alten Büchern, gebucht wird nur die Verbindlichkeit */
 const ASSET_REASON =
-  "Anlagegut – Haben zöge den ganzen Betrag mit der Zahlung als Betriebsausgabe ab, neben der Abschreibung; unter Anlagen übernehmen und die Zahlung mit der Steuerberatung klären";
+  "Anlagegut – abziehbar ist nur die Abschreibung, ohne Abnutzung erst der Verkauf oder die Entnahme, Haben zöge aber die ganze Zahlung ab; unter Anlagen übernehmen und die Zahlung mit der Steuerberatung klären";
 
 /** Sie mindert die Anschaffungskosten; Gutschriften zu Anlagen kann Haben nicht buchen (docs/anlagen.md) */
 const ASSET_CREDIT_REASON =

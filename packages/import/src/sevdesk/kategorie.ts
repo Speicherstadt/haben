@@ -28,7 +28,8 @@ import { RANGES, type Kontenrahmen } from "../datev.ts";
  *   Standardkonten von sevDesk ohne eigene Kategorie (STANDARD_AUFWAND): die Kategorie mit derselben Zeile der Anlage EÜR
  *   oder „Sonstiger Aufwand“ unter dem Namen des DATEV-Kontos.
  * - Anlagekonto (afa.ts): „anlage“ mit dem Namen des Kontos, keine Ausgabe einer Kategorie, das Anlagegut braucht das
- *   Anlagenverzeichnis. Jedes andere Konto des Anlagevermögens (postenOf), etwa Maschinen oder der Sammelposten: „Anlagevermögen“. Die Einfuhrumsatzsteuer bleibt außen vor, sie braucht den Bescheid.
+ *   Anlagenverzeichnis. Jedes andere Konto des Anlagevermögens (postenOf), etwa Maschinen oder der Sammelposten:
+ *   „Anlagevermögen“. Die Einfuhrumsatzsteuer bleibt außen vor, sie braucht den Bescheid.
  * - Neutrale Konten (NEUTRAL_NAMES): Name des DATEV-Kontos und Kontoart. legacyNeutralKind ordnet den Namen bei GmbH und UG
  *   ein wie den einer Kategorie aus Lexoffice; die Kontoart trägt dieselben Werte wie LegacyAccountKind in @haben/core.
  * - Nebenleistungen zu Steuern (steuerzahlung.ts): abziehbare (Zinsen und Verspätungszuschläge zur Umsatzsteuer) sind

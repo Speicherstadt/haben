@@ -20,27 +20,32 @@ export interface KindVoucher {
 /** Einkommensteuer samt Zuschlagsteuern, privat (§ 12 Nr. 3 EStG); mit „Lohn“ ist es die der Angestellten und Betriebsausgabe */
 export const isIncomeTaxName = (name: string): boolean => /einkommensteuer|kirchensteuer|solidarit(ä|ae)tszuschlag/i.test(name) && !/lohn/i.test(name);
 
-/** Kosten, auch wenn der Name Privates oder ein Darlehen nennt: „Zinsen Darlehen“, „Private Kfz-Nutzung“, „Fahrten Privat-Pkw“ */
-const COSTS =
-  /zins|gebühr|gebuehr|kosten|aufwand|aufwend|lohn|gehalt|nutzung|fahrt|reise|pkw|kfz|fahrzeug|anteil|kunde|miete|beratung|werbung|provision|disagio|damnum/i;
+/** Kosten der Finanzierung, auch wenn der Name ein Darlehen nennt: „Zinsen Darlehen“ */
+const LOAN_COSTS = /zins|gebühr|gebuehr|kosten|aufwand|aufwend|beratung|versicherung|provision|disagio|damnum/i;
+/** Kosten, auch wenn der Name Privates nennt: „Private Kfz-Nutzung“, „Fahrten Privat-Pkw“ */
+const PRIVATE_COSTS =
+  /zins|gebühr|gebuehr|kosten|aufwand|aufwend|lohn|gehalt|nutzung|fahrt|reise|pkw|kfz|fahrzeug|anteil|kunde|miete|beratung|werbung|provision/i;
 
-const OWNER_KINDS: [RegExp, LegacyAccountKind][] = [
-  // Bezeichnungen in Lexware Office: „Privatentnahmen allgemein“, „Privateinlagen“, „Darlehen“, „Tilgung“ (Hilfe-Artikel 548152 und 548673)
-  // „Privat“ allein oder mit Entnahme, Einlage und Ähnlichem, nicht „Privatunterricht“ oder „Privatpatienten“
-  [/(?<!\p{L})privat(?![\p{L}-])|privat(e[nrs]?)?[\s-]*(entnahme|einlage|ausgabe|konto|steuer|spende|vorsorge|\p{L}*versicherung)/iu, "privat"],
-  [/darlehen|tilgung/i, "darlehen"],
-  [/geldtransit/i, "geldtransit"],
-];
+// Bezeichnungen in Lexware Office: „Privatentnahmen allgemein“, „Privateinlagen“, „Darlehen“, „Tilgung“ (Hilfe-Artikel 548152 und 548673).
+// Entnahme und Einlage bleiben es, auch wenn der Name sagt, wofür („Privatentnahme Miete“)
+const WITHDRAWAL = /privat(e[nrs]?)?[\s-]*(entnahme|einlage)/i;
+/** „Privat“ allein oder mit Konto, Vorsorge und Ähnlichem, nicht „Privatunterricht“ oder „Privatpatienten“ */
+const PRIVATE = /(?<!\p{L})privat(?![\p{L}-])|privat(e[nrs]?)?[\s-]*(ausgabe|konto|steuer|spende|vorsorge|\p{L}*versicherung)/iu;
 
 /**
- * Kontoart im Einzelunternehmen. Gewerbesteuer (§ 4 Abs. 5b EStG) und Einkommensteuer auch mit ihren Nebenleistungen wie Zinsen.
- * `expense`: Die Quelle nennt eine Ausgabenkategorie von Haben, dann zählen nur noch die Steuern am Namen.
+ * Kontoarten eines Namens im Einzelunternehmen, zwei nur bei „Tilgung und Zinsen“. Gewerbesteuer (§ 4 Abs. 5b EStG) und
+ * Einkommensteuer auch mit ihren Nebenleistungen wie Zinsen. `expense`: Die Quelle nennt eine Ausgabenkategorie von Haben, dann
+ * zählen nur noch die Steuern am Namen. Die Standardnamen von Papierkram ordnet vorher papierkramCategoryKind ein (openAccountKinds).
  */
-function ownerKind(name: string, expense: boolean): LegacyAccountKind | null {
-  if (/gewerbesteuer/i.test(name)) return "ertragsteuern";
-  if (isIncomeTaxName(name)) return "privat";
-  if (expense || COSTS.test(name)) return null;
-  return OWNER_KINDS.find(([pattern]) => pattern.test(name))?.[1] ?? null;
+function ownerKinds(name: string, expense: boolean): (LegacyAccountKind | null)[] {
+  if (/gewerbesteuer/i.test(name)) return ["ertragsteuern"];
+  if (isIncomeTaxName(name)) return ["privat"];
+  if (expense) return [null];
+  if (WITHDRAWAL.test(name)) return ["privat"];
+  if (/tilgung/i.test(name)) return LOAN_COSTS.test(name) ? ["darlehen", null] : ["darlehen"];
+  if (/darlehen/i.test(name)) return [LOAN_COSTS.test(name) ? null : "darlehen"];
+  if (/geldtransit/i.test(name)) return [LOAN_COSTS.test(name) ? null : "geldtransit"];
+  return [PRIVATE.test(name) && !PRIVATE_COSTS.test(name) ? "privat" : null];
 }
 
 /** Positionen mit Betrag; nennt die Quelle zu keiner einen, alle */
@@ -64,10 +69,10 @@ export function namedAccountKinds(voucher: KindVoucher, rechtsform: Rechtsform):
   return countedPositions(voucher).flatMap((position) => {
     if (position.tax !== 0) return [null];
     if (ownKeyOf(position.categoryId, voucher.source) === PRIVATENTNAHME) return ["privat" as const];
-    return categoryTexts(voucher, position).map((name) =>
+    return categoryTexts(voucher, position).flatMap((name) =>
       isKapitalgesellschaft(rechtsform)
-        ? legacyNeutralKind({ privat: false, categories: [name], tax: 0 }, rechtsform)
-        : ownerKind(name, hasExpenseKey(position, voucher.source)),
+        ? [legacyNeutralKind({ privat: false, categories: [name], tax: 0 }, rechtsform)]
+        : ownerKinds(name, hasExpenseKey(position, voucher.source)),
     );
   });
 }
@@ -81,13 +86,14 @@ export function openAccountKinds(
   return stated?.some((kind) => kind !== null) ? stated : (namedAccountKinds(voucher, rechtsform) ?? stated);
 }
 
-/** Der Name nennt das Anlagevermögen selbst */
-const FIXED_ASSETS = /anlagevermögen|anlagevermoegen|anlagegut|anlagegüter|sachanlage/i;
+/** Das Anlagevermögen selbst oder Güter, die nie geringwertig sind: § 6 Abs. 2 EStG gilt nur für bewegliche abnutzbare */
+const FIXED_ASSETS =
+  /anlagevermögen|anlagevermoegen|anlagegut|anlagegüter|sachanlage|(?<!\p{L})(grundstücke?|grund und boden|\p{L}*gebäude|immobilien?|beteiligung(en)?|finanzanlagen?|wertpapiere?)(?!\p{L})/iu;
 /** Namen wie die DATEV-Anlagekonten (ASSET_ACCOUNT_NAMES), dazu „Anschaffungen“ aus Lexware Office (Hilfe-Artikel 548146) */
 const ASSET_NAMES =
-  /(?<!\p{L})((büro)?maschinen?|pkw|lkw|(kraft|personenkraft|lastkraft)?(fahrzeuge?|wagen)|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en)?)(?!\p{L})/iu;
+  /(?<!\p{L})((büro)?maschinen?|pkw|lkw|(kraft|personenkraft|lastkraft|firmen|dienst|geschäfts)?(fahrzeuge?|wagen)|fahrzeugkauf|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en)?)(?!\p{L})/iu;
 const RUNNING_COSTS =
-  /kosten|aufwand|aufwend|reparatur|wartung|instandhaltung|miete|leasing|versicherung|steuer|zins|gebühr|abschreibung|nutzung|reinigung|treibstoff|kraftstoff|benzin|diesel|tanken|maut|tüv|ersatzteil|betriebsstoff|hilfsstoff/i;
+  /kosten|aufwand|aufwend|reparatur|wartung|instandhaltung|miete|leasing|versicherung|steuer|zins|gebühr|abschreibung|nutzung|reinigung|treibstoff|kraftstoff|benzin|diesel|tanken|maut|tüv|ersatzteil|betriebsstoff|hilfsstoff|pacht|hausmeister|heizung|müll|abgabe|renovierung/i;
 
 function isNamedAsset(name: string, net: number): boolean {
   if (RUNNING_COSTS.test(name)) return false;

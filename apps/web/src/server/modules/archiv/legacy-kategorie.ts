@@ -67,7 +67,8 @@ export function categoryTexts(voucher: { source: LegacySource; raw: Record<strin
 }
 
 /**
- * Ob die Quelle zu einem Betrag mehrere verschiedene Kategorien nennt, ohne Betrag je Kategorie (categoryTexts). Ein Komma im Namen („Zeitschriften, Bücher“) ändert nichts, solange beide Teile dieselbe Kategorie ergeben.
+ * Ob die Quelle zu einem Betrag mehrere verschiedene Kategorien nennt, ohne Betrag je Kategorie (categoryTexts). Ein Komma im
+ * Namen („Zeitschriften, Bücher“) ändert nichts, solange beide Teile dieselbe Kategorie ergeben.
  */
 export function hasUnsplitCategories(voucher: { source: LegacySource; raw: Record<string, unknown>; positions: readonly LegacyCategoryRow[] }): boolean {
   if (voucher.source !== "papierkram-export" && voucher.source !== "fastbill") return false;
