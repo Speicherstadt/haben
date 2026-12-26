@@ -16,6 +16,14 @@ export const KOSTENSTELLEN_DATUM = {
 
 export type KostenstellenDatum = keyof typeof KOSTENSTELLEN_DATUM;
 
+/** Der Satz dazu auf der Seite und im PDF */
+export const KOSTENSTELLEN_DATUM_ERKLAERUNG: Record<KostenstellenDatum, string> = {
+  buchung: "Nach Buchungsdatum, einschließlich Abschreibungen und Gegenbuchungen.",
+  euer: "Nach dem in der EÜR wirksamen Datum. Jahreswerte ohne Zahlungsdatum erscheinen nur bei ganzen Jahren.",
+  beleg: "Nach dem Datum der Rechnung oder des Belegs. Buchungen ohne beides zählen nach Buchungsdatum.",
+  leistung: "Nach dem letzten Tag der Leistung, ohne Angabe nach Belegdatum. Buchungen ohne Rechnung oder Beleg zählen nach Buchungsdatum.",
+};
+
 export interface Kostenstelle {
   code: string;
   name: string;
@@ -57,7 +65,7 @@ export function kostenstellenKopf({ firma, modus, kost1, kost2, auswahl }: Koste
   const filter = (code: string | undefined, liste: readonly Kostenstelle[]) => (code === undefined ? "Alle" : kostenstelleText(code || null, liste));
   return [
     ["Firma", firma],
-    ["Datum", KOSTENSTELLEN_DATUM[modus]],
+    ["Auswertung nach", KOSTENSTELLEN_DATUM[modus]],
     ["KOST1", filter(kost1, auswahl.kost1)],
     ["KOST2", filter(kost2, auswahl.kost2)],
   ];

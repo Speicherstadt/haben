@@ -27,6 +27,9 @@
   },
 )
 
+// Eine Zeile bleibt auf einer Seite; nur ungewöhnlich lange Texte brechen um, sonst fehlte, was nicht auf die Seite passt
+#let zeilen(liste) = liste.map(z => { let lang = z.any(t => t.len() > 300); z.map(t => table.cell(breakable: lang, t)) }).flatten()
+
 #show heading.where(level: 2): it => block(above: 1.8em, below: 0.8em, semibold(text(size: 1.3em, it.body)))
 
 #titel-h1[#semibold(text(size: 1.75em, d.title))]
@@ -39,6 +42,8 @@
   ..d.kopf.map(k => (text(fill: muted, k.label), k.wert)).flatten(),
 )
 
+#text(fill: muted, d.hinweis)
+
 #if d.leer != none { block(above: 1.8em, text(fill: muted, d.leer)) } else [
   #heading(level: 2, outlined: false, d.summenTitel)
   #table(
@@ -47,18 +52,19 @@
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else if y == d.summen.len() + 1 { (top: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
     inset: (x: 0.6em, y: 0.5em),
     table.header(..d.summenSpalten.map(s => text(fill: muted, s))),
-    ..d.summen.flatten(),
-    ..d.gesamt.map(semibold),
+    ..zeilen(d.summen.slice(0, -1)),
+    // Ein Fuß bleibt zusammen: „Gesamt“ steht nie ohne eine Summenzeile auf einer Seite
+    table.footer(repeat: false, ..d.summen.last(), ..d.gesamt.map(semibold)),
   )
 
   #heading(level: 2, outlined: false)[Buchungen]
   #table(
     // Feste Breiten: Bei tausenden Buchungen müsste Typst sonst jede Zelle für die Spaltenbreite vermessen
-    columns: (6em, 1fr, 5em, 15em, 15em, 9em, 9em),
+    columns: (7em, 1fr, 6em, 15em, 15em, 9em, 9em),
     align: (x, y) => if x >= 5 { right + top } else { left + top },
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
     inset: (x: 0.6em, y: 0.5em),
     table.header(..d.buchungenSpalten.map(s => text(fill: muted, s))),
-    ..d.buchungen.flatten(),
+    ..zeilen(d.buchungen),
   )
 ]

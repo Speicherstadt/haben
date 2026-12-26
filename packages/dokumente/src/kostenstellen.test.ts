@@ -26,7 +26,7 @@ describe("Kostenstellen als PDF", () => {
     expect(d.title).toBe("Kostenstellen 01.01.2025–31.12.2026");
     expect(d.kopf.map((k) => [k.label, k.wert])).toEqual([
       ["Firma", "Muster & Söhne #1"],
-      ["Datum", "Leistungsdatum"],
+      ["Auswertung nach", "Leistungsdatum"],
       ["KOST1", "100 · Werkstatt"],
       ["KOST2", "Alle"],
     ]);
@@ -36,6 +36,7 @@ describe("Kostenstellen als PDF", () => {
       ["02.03.2026", "Material *fein* □", "4970", "100 · Werkstatt", "Ohne Kostenstelle", "0,00", "10,00"],
       ["", "EÜR-Jahreswert 2025", "", "100 · Werkstatt", "Ohne Kostenstelle", "12.345,67", "0,00"],
     ]);
+    expect(d.hinweis).toContain("Nach dem letzten Tag der Leistung");
     expect(d.leer).toBeNull();
   });
 
@@ -59,6 +60,7 @@ describe("Kostenstellen als PDF", () => {
   it("setzt auch eine Auswertung ohne Beträge", async () => {
     const leer = { ...beispiel, gruppen: [], buchungen: [] };
     expect(kostenstellenPdfData(leer, "2026-12-26").leer).toBe("Keine Beträge für diese Auswahl.");
+    expect(kostenstellenPdfData({ ...leer, kost1: undefined }, "2026-12-26").leer).toBe("Keine Beträge in diesem Zeitraum.");
     expect((await PDFDocument.load(buildKostenstellenPdf(leer, "2026-12-26"))).getPageCount()).toBe(1);
   });
 });

@@ -1,6 +1,7 @@
 import {
   formatEuro,
   KOSTENSTELLEN_DATUM,
+  KOSTENSTELLEN_DATUM_ERKLAERUNG,
   kostenstellenSpalten,
   kostenstellenSumme,
   kostenstelleText,
@@ -115,7 +116,7 @@ function Kopfaktionen({ data, ziel, wj, waehle }: { data: Bericht; ziel: Ziel; w
           onWahl={(neu) => waehle({ jahr: neu })}
         />
       </Zeitraumwahl>
-      <Field label="Auswertung nach" hideLabel>
+      <Field label="Auswertung nach" hideLabel className="kopf-auswahl">
         {(control) => (
           <Select
             {...control}
@@ -197,13 +198,6 @@ function Betraege({ namen: [einnahmen, ausgaben], ertrag, betrag }: { namen: [st
   );
 }
 
-const DATUM_ERKLAERUNG: Record<KostenstellenDatum, string> = {
-  buchung: "Nach Buchungsdatum, einschließlich Abschreibungen und Gegenbuchungen.",
-  euer: "Nach dem in der EÜR wirksamen Datum. Jahreswerte ohne Zahlungsdatum erscheinen nur bei ganzen Jahren.",
-  beleg: "Nach dem Datum der Rechnung oder des Belegs. Buchungen ohne beides zählen nach Buchungsdatum.",
-  leistung: "Nach dem letzten Tag der Leistung, ohne Angabe nach Belegdatum. Buchungen ohne Rechnung oder Beleg zählen nach Buchungsdatum.",
-};
-
 function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
   const euer = data.modus === "euer";
   const gefiltert = ziel.kost1 !== undefined || ziel.kost2 !== undefined;
@@ -213,7 +207,7 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
   return (
     <section className="card" aria-labelledby="kostenstellen-summen">
       <h2 id="kostenstellen-summen">{euer ? "Einnahmen und Ausgaben" : "Erträge und Aufwendungen"}</h2>
-      <p className="muted small">{DATUM_ERKLAERUNG[data.modus]}</p>
+      <p className="muted small">{KOSTENSTELLEN_DATUM_ERKLAERUNG[data.modus]}</p>
       {data.gruppen.length === 0 ? (
         <p className="muted">
           {gefiltert ? "Keine Beträge für diese Auswahl." : "Keine Beträge in diesem Zeitraum."}{" "}

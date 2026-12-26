@@ -185,6 +185,44 @@ describe.skipIf(!testDatabaseUrl)("Datumsbezug der Kostenstellenauswertung (Post
       await alleGleich();
     });
 
+    it("Beleg nur mit „Leistung von“, nach dem Belegdatum", async () => {
+      await beleg("2026-03-11", "2026-08-05", null);
+      expect(await jeMonat("leistung")).toEqual({ "2026-08": -10_000 });
+      expect(await jeMonat("beleg")).toEqual({ "2026-03": -10_000 });
+      await alleGleich();
+    });
+
+    it("die Verrechnung mit einer Aufladung zählt mit dem Beleg", async () => {
+      const zahlung = await umsatz(u, -9_000, "2026-03-02");
+      await u.bank.allocate(actor, { kind: "aufladung", transactionId: zahlung, amount: -9_000, kategorie: { kategorie: "telefon", steuersatz: 0 } });
+      const [guthaben] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zahlung}`;
+      const documentId = await beleg("2026-05-10", "2026-04-01", "2026-04-20");
+      await u.bank.settleWithTopUp(actor, { documentId, allocationId: guthaben!.id, amount: 5_000, date: "2026-07-01", note: "" });
+      expect(await jeMonat("beleg")).toEqual({ "2026-03": -9_000, "2026-05": -5_000 });
+      expect(await jeMonat("leistung")).toEqual({ "2026-03": -9_000, "2026-04": -5_000 });
+      await alleGleich();
+    });
+
+    it("sortiert nach dem gewählten Datum, über Seiten ohne Lücke und Dopplung", async () => {
+      await rechnung("2026-12-10", "2026-02-01", "2026-02-15");
+      const aufwand = kontenrahmen === "SKR03" ? "4930" : "6815";
+      const bank = kontenrahmen === "SKR03" ? "1200" : "1800";
+      await u.sql.begin(async (tx) => {
+        await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+          select date '2026-01-01' + n * 5, 'Von Hand ' || n, 'manuell', gen_random_uuid(), ${kontenrahmen} from generate_series(1, 60) n`;
+        await tx`insert into journal_lines (entry_id, account, debit, credit)
+          select e.id, k.konto, k.soll, k.haben from journal_entries e, (values (${aufwand}, 500, 0), (${bank}, 0, 500)) k(konto, soll, haben) where e.source_type = 'manuell'`;
+        await tx`update journal_entries set locked_at = now() where source_type = 'manuell'`;
+      });
+      const suche = { jahr: 2026, zeitraum: "alle" as const, kost1: "", modus: "leistung" as const };
+      const alle = (await ansicht.kostenstellenAnsicht(suche, "alle")).buchungen;
+      const tage = alle.map((b) => b.datum!);
+      expect(tage).toHaveLength(61);
+      expect(tage).toEqual([...tage].sort().reverse());
+      const seiten = await Promise.all([1, 2].map((seite) => ansicht.kostenstellenAnsicht(suche, seite)));
+      expect(seiten.flatMap((s) => s.buchungen.map((b) => b.id))).toEqual(alle.map((b) => b.id));
+    });
+
     it("Seiten, Filterauswahl und CSV folgen demselben Datum", async () => {
       await u.sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'NORD', 'Nord', 'test') on conflict do nothing`;
       const [k] = await u.sql<{ id: string }[]>`select id from cost_centers where code = 'NORD'`;
@@ -200,7 +238,7 @@ describe.skipIf(!testDatabaseUrl)("Datumsbezug der Kostenstellenauswertung (Post
       expect(seite.buchungen.map((b) => b.datum)).toEqual(["2026-12-18"]);
       const datei = await ansicht.kostenstellenDatei(suche, "csv", "2026-12-26");
       const csv = datei.format === "csv" ? datei.csv : "";
-      expect(csv).toContain("Datum;Leistungsdatum");
+      expect(csv).toContain("Auswertung nach;Leistungsdatum");
       expect(csv).toContain("2026-12-18;");
       expect(csv).not.toContain("2025-12-18");
     });

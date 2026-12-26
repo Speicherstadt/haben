@@ -864,7 +864,7 @@ test("Kostenstellen auswerten: KOST1 und KOST2 gemeinsam filtern, alle Zeiträum
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "CSV", exact: true }).click();
   const csv = await text(await (await download).createReadStream());
-  expect(csv).toContain("Datum;Leistungsdatum");
+  expect(csv).toContain("Auswertung nach;Leistungsdatum");
   expect(csv).toContain("KOST1;AUSW1 · Werkstatt");
   expect(csv).toContain("2024-06-03;Werkstattbedarf 2024");
   expect(csv).not.toContain("Projektmaterial 2024");
