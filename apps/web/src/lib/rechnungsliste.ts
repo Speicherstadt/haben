@@ -9,9 +9,17 @@ type Filter = (typeof RECHNUNGSFILTER)[number];
 
 export const FILTER_NAME: Record<Filter, string> = { entwurf: "Entwürfe", offen: "Offen", ueberfaellig: "Überfällig", erledigt: "Erledigt" };
 
+/** So lang darf die Suche sein, wie bei den Belegen: Über der Grenze der Liste geht sie in einer Adresse an den Server */
+export const RECHNUNG_SUCHE_HOECHSTENS = 200;
+
 /** Filter der Rechnungsliste in der Adresse, für die Seite und die ZIP (#4059) */
 export const rechnungenAuswahl = z.object({
-  suche: z.optional(textInAdresse(z.string())),
+  suche: z.optional(
+    z.pipe(
+      textInAdresse(z.string()),
+      z.transform((suche) => suche.slice(0, RECHNUNG_SUCHE_HOECHSTENS)),
+    ),
+  ),
   status: z.optional(z.enum(RECHNUNGSFILTER)),
   von: z.optional(isoDatum),
   bis: z.optional(isoDatum),

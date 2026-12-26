@@ -59,7 +59,7 @@ const zeile = (r: Rechnung, mailed: boolean) => ({
 
 /**
  * Die Liste unter Rechnungen. Passen alle Rechnungen, die die Rolle sieht, unter die Grenze, schickt der Server sie ohne
- * Filter und Suche (`auswahl` ist null), und der Browser filtert, sucht und zählt darin ohne Anfrage. Sonst wendet der Server
+ * Filter und Suche (`auswahl` ist null), und der Browser filtert, sucht und zählt darin, ohne sie neu zu laden. Sonst wendet der Server
  * die Auswahl über alle an, schickt höchstens die Grenze und nennt die Zahlen dazu (#4128).
  *
  * Gelesen werden immer alle: Suche und Filter nehmen Kunde und Status, wie `listInvoices` sie ableitet. Teuer war, alle an
@@ -86,4 +86,3 @@ export async function rechnungsliste(auswahl: RechnungenAuswahl, rolle: string, 
     },
   };
 }
-export type Rechnungsliste = Awaited<ReturnType<typeof rechnungsliste>>;

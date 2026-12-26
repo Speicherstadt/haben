@@ -10,7 +10,7 @@ import { EntwurfLoeschenDialog, useEntwurfLoeschen } from "../../../components/Z
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
 import { ListeAlsZip } from "../../../components/ListeAlsZip.tsx";
 import { zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
-import { FILTER_NAME, profileMitRechnungen, RECHNUNGSFILTER, rechnungenAuswahl } from "../../../lib/rechnungsliste.ts";
+import { FILTER_NAME, profileMitRechnungen, RECHNUNG_SUCHE_HOECHSTENS, RECHNUNGSFILTER, rechnungenAuswahl } from "../../../lib/rechnungsliste.ts";
 import { FreigabeHinweis } from "../../../components/FreigabeHinweis.tsx";
 import { ForeignInvoiceImport } from "../../../components/ForeignInvoiceImport.tsx";
 import { PostfachAusgang } from "../../../components/PostfachAusgang.tsx";
@@ -31,7 +31,8 @@ export const Route = createFileRoute("/_app/rechnungen/")({
     uebernehmen: z.optional(z.uuid()),
   }),
   // Filter und Suche fehlen in den Deps, damit sie allein nicht neu laden: Unter der Grenze hat die Seite alle Rechnungen,
-  // darüber lädt `useRechnungsliste` neu (#4128)
+  // darüber lädt `useRechnungsliste` neu (#4128). Anders als bei den Belegen ohne `staleReloadMode: "blocking"`: Zurück zur
+  // Liste ginge sonst auch unter der Grenze erst nach der Antwort. Darüber lädt sie dann mit anderer Auswahl zweimal
   loader: async ({ location }) => {
     const [liste, markenprofile] = await Promise.all([getInvoices({ data: rechnungenAuswahl.parse(location.search) }), getMarkenprofilNamen()]);
     return { liste, markenprofile };
@@ -88,7 +89,13 @@ function RechnungsFilter({
         <ListeAlsZip adresse={zip} anzahl={veraltet ? 0 : festgeschrieben} art="Rechnungen" />
       }
     >
-      <FilterSuche label="Rechnungen durchsuchen" placeholder="Suchen: Nummer, Kunde oder Text" value={query} onChange={setQuery} />
+      <FilterSuche
+        label="Rechnungen durchsuchen"
+        placeholder="Suchen: Nummer, Kunde oder Text"
+        value={query}
+        onChange={setQuery}
+        maxLength={RECHNUNG_SUCHE_HOECHSTENS}
+      />
       <ZeitraumPicker
         zeitraum={{ von, bis }}
         onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
@@ -139,6 +146,8 @@ function InvoicesPage() {
   const [query, setQuery] = useTextInAdresse(
     suche,
     (suche) => void navigate({ search: { suche, status, von, bis, marke }, replace: true, resetScroll: false }),
+    "suche",
+    RECHNUNG_SUCHE_HOECHSTENS,
   );
   const [importing, setImporting] = useState(false);
   const schreiben = useBereichAktiv("rechnungserstellung");

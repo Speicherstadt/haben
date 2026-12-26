@@ -202,7 +202,7 @@ export { invoicedByPosition } from "./confirmation-invoiced.ts";
 export { confirmationInvoiceOfQuote, quoteOfInvoice } from "./quote-billing.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
-export { RECHNUNGSLISTE_GRENZE, rechnungsliste, type Rechnungsliste, rechnungstreffer } from "./rechnungsliste.ts";
+export { RECHNUNGSLISTE_GRENZE, rechnungsliste, rechnungstreffer } from "./rechnungsliste.ts";
 export {
   createRecurring,
   deleteRecurring,

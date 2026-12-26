@@ -1,6 +1,6 @@
 import type { InvoiceListStatus } from "@haben/core";
 import { expect, it } from "vitest";
-import { filterRechnungen, profileMitRechnungen, rechnungenAuswahl, rechnungenZipAdresse } from "./rechnungsliste.ts";
+import { filterRechnungen, profileMitRechnungen, RECHNUNG_SUCHE_HOECHSTENS, rechnungenAuswahl, rechnungenZipAdresse } from "./rechnungsliste.ts";
 import { type DurchsuchbareRechnung, sucheRechnungen } from "./rechnungssuche.ts";
 
 const alle: InvoiceListStatus[] = ["entwurf", "offen", "teilbezahlt", "bezahlt", "ausgebucht", "ueberfaellig", "storniert", "storno", "korrektur"];
@@ -94,4 +94,10 @@ it("tr채gt den Filter der Liste in die Adresse der ZIP und liest ihn dort unver�
   expect(rechnungenAuswahl.parse(Object.fromEntries(adresse.searchParams))).toEqual(filter);
   expect(rechnungenZipAdresse({ suche: "", status: undefined })).toBe("/api/rechnungen-zip");
   expect(rechnungenAuswahl.safeParse({ von: "2026-02-30" }).success).toBe(false);
+});
+
+it("k체rzt eine 체berlange Suche in der Adresse, statt die Seite scheitern zu lassen, und liest eine Zahl als Text (#4128)", () => {
+  expect(rechnungenAuswahl.parse({ suche: `${"a".repeat(RECHNUNG_SUCHE_HOECHSTENS)}체berz채hlig` })).toEqual({ suche: "a".repeat(200) });
+  expect(rechnungenAuswahl.parse({ suche: 2026 })).toEqual({ suche: "2026" });
+  expect(rechnungenAuswahl.parse({})).toEqual({});
 });
