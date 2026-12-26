@@ -73,13 +73,20 @@ export async function ausZustimmungenNehmen(tx: Tx, bankAccountIds: Set<string>,
   return sitzungen;
 }
 
+export type FetchFrom = Pick<BankConnectionAccount, "fetchFrom" | "fetchFromAfterFile">;
+
+/** Der Tag, den das Konto schon hat, samt seiner Herkunft */
+export function previousFetchFrom({ fetchFrom, fetchFromAfterFile }: BankConnectionAccount): FetchFrom {
+  return { ...(fetchFrom && { fetchFrom }), ...(fetchFromAfterFile && { fetchFromAfterFile }) };
+}
+
 /**
  * „Umsätze abrufen ab“ eines Kontos nach dem Verbinden: Ein schon abgerufenes Konto behält seinen bisherigen Tag, sonst
  * ginge der Folgeabruf nach dem Erneuern der Zustimmung wieder davor zurück (siehe followUpStart in abruf-beginn.ts). Der
  * neu gewählte Tag gilt für alle anderen Konten, auch für ein abgewähltes und wieder angehaktes.
  */
-export function accountFetchFrom(previous: BankConnectionAccount | undefined, chosen: string | null): { fetchFrom?: string } {
-  if (previous?.syncedTo) return previous.fetchFrom ? { fetchFrom: previous.fetchFrom } : {};
+export function accountFetchFrom(previous: BankConnectionAccount | undefined, chosen: string | null): FetchFrom {
+  if (previous?.syncedTo) return previousFetchFrom(previous);
   return chosen ? { fetchFrom: chosen } : {};
 }
 

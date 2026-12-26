@@ -180,7 +180,7 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
         kundenId: kundenId.trim() || undefined,
         pin,
         fetchFrom: fetchFromForConnect(fetchFrom, today),
-        fetchFromUnchanged: vorlage !== null && fetchFrom === storedFrom,
+        fetchFromUnchanged: vorlage ? fetchFrom === storedFrom : undefined,
       };
       await antwort(await connect({ data }));
     } catch (e) {

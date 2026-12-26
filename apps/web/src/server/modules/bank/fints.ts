@@ -11,12 +11,22 @@ import { fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan, vorgangMerken, vorgaengeBeenden } from "./fints-vorgang.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
-import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, nichtMehrAbgerufen, verbindungenSperren } from "./konto-uebernahme.ts";
+import {
+  accountFetchFrom,
+  type FetchFrom,
+  fremdwaehrung,
+  kontenUebernehmen,
+  neuAngelegt,
+  nichtMehrAbgerufen,
+  previousFetchFrom,
+  verbindungenSperren,
+} from "./konto-uebernahme.ts";
 import { uebernommeneVormerkungenLoeschen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { fetchFromForConnect } from "../../../lib/bank-connect.ts";
 
 /*
  * Kontoabruf über FinTS (#654), Verbinden: Zugang prüfen, TAN-Verfahren wählen, Konten wählen, über die IBAN zuordnen
@@ -44,7 +54,7 @@ export const fintsVerbindenSchema = z.object({
   pin: z.string().min(1, "Die PIN fehlt.").max(100),
   /** Erster Abruf neuer Konten ab diesem Tag; fehlt = ab Jahresbeginn */
   fetchFrom: z.iso.date().nullish(),
-  /** „Zugang ändern“, und die Person hat den Tag im Formular stehen lassen */
+  /** Bei „Zugang ändern“: ob die Person den Tag im Formular stehen gelassen hat; fehlt beim Hinzufügen einer Bank */
   fetchFromUnchanged: z.boolean().optional(),
 });
 
@@ -53,7 +63,7 @@ interface Verbindung {
   client: FintsClient;
   zugang: FintsZugang;
   fetchFrom: string | null;
-  fetchFromUnchanged: boolean;
+  fetchFromUnchanged: boolean | undefined;
   today: string;
 }
 
@@ -81,7 +91,7 @@ export async function fintsVerbinden(actor: string, input: z.input<typeof fintsV
   const data = fintsVerbindenSchema.parse(input);
   if (data.fetchFrom && data.fetchFrom > today) throw new BankError("Der Abruf kann nicht in der Zukunft beginnen.");
   const zugang: FintsZugang = { url: data.url, blz: data.blz, benutzer: data.benutzer, kundenId: data.kundenId || null, pin: data.pin };
-  const abruf = { fetchFrom: data.fetchFrom ?? null, fetchFromUnchanged: data.fetchFromUnchanged ?? false };
+  const abruf = { fetchFrom: data.fetchFrom ?? null, fetchFromUnchanged: data.fetchFromUnchanged };
   const v: Verbindung = { actor, client: fintsClient(produkt, zugang), zugang, ...abruf, today };
   return imDialog(() => synchronisieren(v, () => verfahrenWaehlen(v)));
 }
@@ -187,19 +197,22 @@ async function fintsAbgerufenAb(tx: Tx, bankAccountId: string): Promise<string |
 }
 
 /**
- * „Umsätze abrufen ab“ für ein Konto, das Haben noch nicht abruft. Hat die Person den Tag stehen lassen, gilt er nur, wo es
- * keinen eigenen gibt (#4211): Ein Konto behält seinen Tag, und Umsätze, die davor enden, setzt der Abruf ohne Lücke fort.
+ * „Umsätze abrufen ab“ eines Kontos nach dem Verbinden. Lässt die Person den Tag bei „Zugang ändern“ stehen, behält jedes
+ * Konto seinen; er gilt dann nur, wo es keinen gibt, und Umsätze, die davor enden, setzt der Abruf ohne Lücke fort (#4211).
  */
-async function ersterAbrufTag(tx: Tx, v: Verbindung, bankAccountId: string, vorher: BankConnectionAccount | undefined): Promise<string | null> {
-  if (!v.fetchFromUnchanged && (v.fetchFrom || vorher)) return v.fetchFrom;
-  const eigener = vorher?.fetchFrom ?? (await fintsAbgerufenAb(tx, bankAccountId));
-  if (eigener || !v.fetchFrom) return eigener;
+async function kontoAbrufTag(tx: Tx, v: Verbindung, bankAccountId: string, vorher: BankConnectionAccount | undefined): Promise<FetchFrom> {
+  const { fetchFrom: tag, fetchFromUnchanged: unveraendert } = v;
+  if (vorher?.syncedTo || unveraendert === false || (tag && !unveraendert)) return accountFetchFrom(vorher, tag);
+  if (vorher?.fetchFrom && unveraendert) return previousFetchFrom(vorher);
+  // Begann der frühere Abruf am Jahresbeginn, war kein Tag gewählt
+  const frueher = vorher ? null : fetchFromForConnect((await fintsAbgerufenAb(tx, bankAccountId)) ?? "", v.today);
+  if (frueher || !tag) return accountFetchFrom(vorher, frueher);
   const [letzter] = await tx
     .select({ tag: max(schema.bankTransactions.bookingDate) })
     .from(schema.bankTransactions)
     .where(eq(schema.bankTransactions.bankAccountId, bankAccountId));
   const danach = letzter?.tag ? addDays(letzter.tag, 1) : null;
-  return danach && danach < v.fetchFrom ? danach : v.fetchFrom;
+  return danach && danach < tag ? { fetchFrom: danach, fetchFromAfterFile: true } : { fetchFrom: tag };
 }
 
 /**
@@ -230,7 +243,7 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
         name: bankAccount.name,
         bankAccountId: bankAccount.id,
         syncedTo: vorher?.syncedTo ?? null,
-        ...accountFetchFrom(vorher, await ersterAbrufTag(tx, v, bankAccount.id, vorher)),
+        ...(await kontoAbrufTag(tx, v, bankAccount.id, vorher)),
       });
     }
     const bisher = alle.find((o) => o.bankCode === v.zugang.blz && o.login === v.zugang.benutzer);

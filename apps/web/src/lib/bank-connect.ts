@@ -10,15 +10,17 @@ export function defaultFetchFrom(today: string): string {
 interface StoredAccount {
   syncedTo: string | null;
   fetchFrom?: string;
+  fetchFromAfterFile?: true;
   ohneAbruf?: boolean;
 }
 
 /**
  * Der Tag, mit dem „Zugang ändern“ das Formular öffnet (#4211): der Konten, die Haben noch nicht abgerufen hat, denn nur
- * dort wirkt ein anderer, sonst der übrigen. Bei verschiedenen der früheste; ein Konto ohne gewählten Tag zählt als Vorgabe.
+ * dort wirkt ein anderer, sonst der übrigen. Bei verschiedenen der früheste; ein Konto ohne gewählten Tag zählt als Vorgabe,
+ * eines, das nur an seine Datei anschließt, gar nicht.
  */
 export function storedFetchFrom(accounts: readonly StoredAccount[], today: string): string {
-  const active = accounts.filter((a) => !a.ohneAbruf);
+  const active = accounts.filter((a) => !a.ohneAbruf && !a.fetchFromAfterFile);
   const neverSynced = active.filter((a) => !a.syncedTo);
   const days = (neverSynced.length > 0 ? neverSynced : active).map((a) => a.fetchFrom);
   if (!days.every((day) => day !== undefined)) return defaultFetchFrom(today);

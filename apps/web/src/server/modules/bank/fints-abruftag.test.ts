@@ -52,9 +52,9 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
   afterAll(() => sql?.end());
 
   /** Der Tag, mit dem „Zugang ändern“ das Formular öffnet; null ohne Verbindung */
-  async function imFormular() {
+  async function imFormular(heute = HEUTE) {
     const [verbindung] = await fints.listFintsConnections();
-    return verbindung ? storedFetchFrom(verbindung.accounts, HEUTE) : null;
+    return verbindung ? storedFetchFrom(verbindung.accounts, heute) : null;
   }
   /** Schickt das Formular bis zum ersten Abruf der gewählten Konten ab; ohne gewaehlt bleibt der Tag darin stehen */
   async function absenden(konten: string[], gewaehlt?: string) {
@@ -62,7 +62,7 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
     const tag = gewaehlt ?? vorbelegt ?? "2026-01-01";
     const zugang = {
       ...{ blz: BLZ, url: bank.url, benutzer: "max", pin: "12345" },
-      ...{ fetchFrom: fetchFromForConnect(tag, HEUTE), fetchFromUnchanged: tag === vorbelegt },
+      ...{ fetchFrom: fetchFromForConnect(tag, HEUTE), fetchFromUnchanged: vorbelegt === null ? undefined : tag === vorbelegt },
     };
     const wahl = await fints.fintsVerbinden(ACTOR, zugang, HEUTE);
     if (wahl.art !== "verfahren") throw new Error(`Verfahren erwartet, nicht ${wahl.art}`);
@@ -132,7 +132,17 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       await absenden([GIRO], "2026-09-01");
       await datei(RUECKLAGE, "2026-06-30");
       await abgebrochen([GIRO, RUECKLAGE, STEUER]);
+      expect(await imFormular()).toBe("2026-09-01");
       expect(await abrufTage(() => absenden([GIRO, RUECKLAGE, STEUER]))).toMatchObject({ [RUECKLAGE]: "2026-07-01", [STEUER]: "2026-09-01" });
+      expect(await imFormular()).toBe("2026-09-01");
+    });
+
+    it("merkt sich den Tag im Formular, wenn die Datei des Kontos darüber hinausreicht", async () => {
+      await absenden([GIRO], UMZUG);
+      await datei(RUECKLAGE, "2026-08-31");
+      expect(await abrufTage(() => absenden([GIRO, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: "2026-09-01" });
+      await absenden([RUECKLAGE]);
+      expect(await imFormular()).toBe(UMZUG);
     });
 
     it("beginnt auch bei einer Datei am Tag, den die Person dafür wählt", async () => {
@@ -148,6 +158,21 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       await absenden([STEUER]);
       expect(await imFormular()).toBe("2026-09-01");
       expect(await abrufTage(() => absenden([STEUER, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: UMZUG });
+    });
+
+    it("nimmt den neu gewählten Jahresbeginn auch für ein wieder angehaktes Konto, auch nach einem Abbruch", async () => {
+      await absenden([GIRO, RUECKLAGE], UMZUG);
+      await absenden([GIRO]);
+      await abgebrochen([GIRO, RUECKLAGE], "2026-01-01");
+      expect(await imFormular()).toBe("2026-01-01");
+      expect(await abrufTage(() => absenden([GIRO, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: "2026-01-01" });
+    });
+
+    it("zeigt im neuen Jahr dessen Beginn, wenn nie jemand einen Tag gewählt hat", async () => {
+      await absenden([GIRO]);
+      await absenden([RUECKLAGE]);
+      await absenden([GIRO]);
+      expect(await imFormular("2027-02-01")).toBe("2027-01-01");
     });
 
     it("übergeht ein ausgeschlossenes Konto, das noch nie abgerufen wurde", async () => {
