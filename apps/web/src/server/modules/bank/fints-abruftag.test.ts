@@ -57,8 +57,8 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
     return verbindung ? storedFetchFrom(verbindung.accounts, heute) : null;
   }
   /** Schickt das Formular bis zum ersten Abruf der gewählten Konten ab; ohne gewaehlt bleibt der Tag darin stehen */
-  async function absenden(konten: string[], gewaehlt?: string) {
-    const vorbelegt = await imFormular();
+  async function absenden(konten: string[], gewaehlt?: string, hinzufuegen = false) {
+    const vorbelegt = hinzufuegen ? null : await imFormular();
     const tag = gewaehlt ?? vorbelegt ?? "2026-01-01";
     const zugang = {
       ...{ blz: BLZ, url: bank.url, benutzer: "max", pin: "12345" },
@@ -135,6 +135,12 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       expect(await imFormular()).toBe("2026-09-01");
       expect(await abrufTage(() => absenden([GIRO, RUECKLAGE, STEUER]))).toMatchObject({ [RUECKLAGE]: "2026-07-01", [STEUER]: "2026-09-01" });
       expect(await imFormular()).toBe("2026-09-01");
+      // Auch nach einem weiteren „Zugang ändern“ und wieder angehakt gilt der Tag nach der Datei nicht als gewählt
+      await absenden([GIRO, RUECKLAGE]);
+      expect(await imFormular()).toBe("2026-09-01");
+      await absenden([GIRO]);
+      await absenden([GIRO, RUECKLAGE]);
+      expect(await imFormular()).toBe("2026-09-01");
     });
 
     it("merkt sich den Tag im Formular, wenn die Datei des Kontos darüber hinausreicht", async () => {
@@ -151,13 +157,15 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       expect(await abrufTage(() => absenden([GIRO, RUECKLAGE], "2026-08-01"))).toMatchObject({ [RUECKLAGE]: "2026-08-01" });
     });
 
-    it("macht bei einem wieder angehakten Konto ohne Umsätze an dessen früherem Tag weiter", async () => {
-      await absenden([GIRO, RUECKLAGE], UMZUG);
-      await absenden([GIRO]);
-      await absenden([GIRO, STEUER], "2026-09-01");
-      await absenden([STEUER]);
+    it.each([
+      ["am gewählten Tag", UMZUG],
+      ["am Jahresbeginn", "2026-01-01"],
+    ])("lässt bei einem wieder angehakten Konto ohne Umsätze keine Lücke, wenn es %s begann, auch nach einem Abbruch", async (_fall, begann) => {
+      await absenden([RUECKLAGE], begann);
+      await absenden([STEUER], "2026-09-01");
+      await abgebrochen([STEUER, RUECKLAGE]);
       expect(await imFormular()).toBe("2026-09-01");
-      expect(await abrufTage(() => absenden([STEUER, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: UMZUG });
+      expect(await abrufTage(() => absenden([STEUER, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: begann });
     });
 
     it("nimmt den neu gewählten Jahresbeginn auch für ein wieder angehaktes Konto, auch nach einem Abbruch", async () => {
@@ -173,6 +181,37 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       await absenden([RUECKLAGE]);
       await absenden([GIRO]);
       expect(await imFormular("2027-02-01")).toBe("2027-01-01");
+    });
+
+    it("lässt den Tag eines schon abgerufenen Kontos, wenn ein anderes auf seinen ersten Abruf wartet", async () => {
+      await absenden([GIRO]);
+      await abgebrochen([GIRO, STEUER], "2026-09-01");
+      expect(await imFormular()).toBe("2026-09-01");
+      await absenden([GIRO, STEUER]);
+      expect(await imFormular()).toBe("2026-01-01");
+    });
+
+    it("kennt den gewählten Tag eines wieder angehakten Kontos weiter, auch wenn davor eine Datei endet", async () => {
+      await datei(RUECKLAGE, "2026-06-15");
+      await absenden([GIRO, RUECKLAGE], UMZUG);
+      await absenden([GIRO]);
+      expect(await abrufTage(() => absenden([GIRO, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: UMZUG });
+      await absenden([RUECKLAGE]);
+      expect(await imFormular()).toBe(UMZUG);
+    });
+
+    it("zeigt nach „Trennen“ und neuem Verbinden den Tag des früheren Abrufs", async () => {
+      await absenden([GIRO], UMZUG);
+      await fints.removeFintsConnection(ACTOR, (await fints.listFintsConnections())[0]!.id);
+      await absenden([GIRO]);
+      expect(await imFormular()).toBe(UMZUG);
+    });
+
+    it("nimmt bei „Bank hinzufügen“ den Tag aus dem Formular, auch bei einer Datei und einem bekannten Zugang", async () => {
+      await datei(RUECKLAGE, "2026-06-30");
+      expect(await abrufTage(() => absenden([RUECKLAGE], "2026-09-01", true))).toEqual({ [RUECKLAGE]: "2026-09-01" });
+      await abgebrochen([GIRO], UMZUG);
+      expect(await abrufTage(() => absenden([GIRO], undefined, true))).toEqual({ [GIRO]: "2026-01-01" });
     });
 
     it("übergeht ein ausgeschlossenes Konto, das noch nie abgerufen wurde", async () => {

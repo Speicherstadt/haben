@@ -73,11 +73,11 @@ export async function ausZustimmungenNehmen(tx: Tx, bankAccountIds: Set<string>,
   return sitzungen;
 }
 
-export type FetchFrom = Pick<BankConnectionAccount, "fetchFrom" | "fetchFromAfterFile">;
+export type FetchFrom = Pick<BankConnectionAccount, "fetchFrom" | "fetchFromDerived">;
 
 /** Der Tag, den das Konto schon hat, samt seiner Herkunft */
-export function previousFetchFrom({ fetchFrom, fetchFromAfterFile }: BankConnectionAccount): FetchFrom {
-  return { ...(fetchFrom && { fetchFrom }), ...(fetchFromAfterFile && { fetchFromAfterFile }) };
+export function previousFetchFrom({ fetchFrom, fetchFromDerived }: BankConnectionAccount): FetchFrom {
+  return { ...(fetchFrom && { fetchFrom }), ...(fetchFromDerived && { fetchFromDerived }) };
 }
 
 /**
