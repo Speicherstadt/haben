@@ -2,6 +2,7 @@ import { andererMix, ohneSteueranteile, paidTaxShares, type InvoiceTotals, type 
 import { asc, inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
+import { momentOf } from "./predecessors.ts";
 
 /**
  * Stände des Steuermix einer Rechnung, Zeile für Zeile ihrer Verrechnungen in der Reihenfolge, in der sie entstanden sind:
@@ -32,14 +33,11 @@ export function verrechnetJeGegenrechnung(zeilen: readonly { counterInvoiceId: s
   return new Map([...netto].filter(([, betrag]) => betrag > 0));
 }
 
-/**
- * Verrechnungszeilen der Rechnungen in der Reihenfolge, in der sie entstanden sind (die Gegenzeile einer Aufhebung danach);
- * `gebucht` ist dieser Zeitpunkt, wie bei den Zahlungen in advancePayments.
- */
+/** Verrechnungszeilen der Rechnungen in der Reihenfolge, in der sie entstanden sind (die Gegenzeile einer Aufhebung danach) */
 export async function verrechnungsZeilen(
   ids: readonly string[],
   q: Db | Tx,
-): Promise<{ invoiceId: string; counterInvoiceId: string; amount: number; date: string; gebucht: number }[]> {
+): Promise<{ invoiceId: string; counterInvoiceId: string; amount: number; date: string; createdAt: number }[]> {
   if (ids.length === 0) return [];
   const s = schema.invoiceSettlements;
   return q
@@ -48,7 +46,7 @@ export async function verrechnungsZeilen(
       counterInvoiceId: s.counterInvoiceId,
       amount: s.amount,
       date: s.date,
-      gebucht: sql<number>`extract(epoch from ${s.createdAt})::float8`,
+      createdAt: momentOf(sql`${s.createdAt}`),
     })
     .from(s)
     .where(inArray(s.invoiceId, [...ids]))

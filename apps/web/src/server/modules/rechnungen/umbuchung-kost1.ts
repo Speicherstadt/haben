@@ -58,17 +58,21 @@ async function ausbuchungen(q: Db | Tx, ids: readonly string[]): Promise<Kost1Je
 
 type Zahlung = Awaited<ReturnType<typeof advancePayments>>[number];
 
+/** Eine aufgehobene Zahlung und ihre Gegenzeile gelten nicht mehr, und eine Ausbuchung teilt sich selbst (ausbuchungKost1) */
+const gilt = ({ kind, aufgehoben }: Zahlung) => kind === "payment" && !aufgehoben;
+
 /**
  * Je Satz die Erlöse des Belegs, die bei der letzten Zahlung mit diesem Satz galten, wie ohne Leistungsdatum (rechnungKost1): Wird
  * eine Verrechnung danach aufgehoben, behält die Zahlung ihre Sätze (mixeNachVerrechnungen), auch einen, den nur die Korrektur hat.
+ * Gab es bei keiner gültigen Zahlung Erlöse zu dem Satz, zählt die letzte übrige Zeile, etwa ein Skonto, das die Zahlung ausgleicht.
  */
 async function gewichteDerZahlungen(q: Db | Tx, belegId: string, zahlungen: readonly Zahlung[]): Promise<Kost1Gewichte> {
   const entgelt = new Map<BasisPoints, readonly Kost1Betrag[]>();
   const steuer = new Map<BasisPoints, readonly Kost1Betrag[]>();
-  for (const { gebucht, shares } of zahlungen.toSorted((a, b) => b.gebucht - a.gebucht)) {
+  for (const { createdAt, shares } of zahlungen.toSorted((a, b) => Number(gilt(b)) - Number(gilt(a)) || b.createdAt - a.createdAt)) {
     const saetze = shares.map(({ rate }) => rate).filter((rate) => !entgelt.has(rate));
     if (saetze.length === 0) continue;
-    const damals = await gewichteNachVerrechnungen(q, belegId, { bis: gebucht });
+    const damals = await gewichteNachVerrechnungen(q, belegId, { bis: createdAt });
     for (const rate of saetze) {
       const erloese = damals.entgelt.get(rate) ?? [];
       if (erloese.reduce((summe, { betrag }) => summe + betrag, 0) === 0) continue;

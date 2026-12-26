@@ -96,13 +96,17 @@ describe.skipIf(!testDatabaseUrl)("Korrektur stellt Positionen mit und ohne Kost
   );
 
   // Die Erstattung der Korrektur bucht bei „LEHRE“ −19,00 € und 7,00 €, dazu kommen die 7,00 € aus der Zahlung
-  it.each(IST)("$kontenrahmen/ist, Leistung $leistung: Wird danach die Korrektur erstattet, bleibt die Steuer der Zahlung, wo sie steht", async (fall) => {
-    const { id, korrekturId } = await nachDemAufheben(fall);
-    await zahle(korrekturId, -1_200, "2026-10-12");
-    expect((await steuer()).faellig).toEqual({ PV: 19_000, LEHRE: -500 });
-    await zahle(id, 1_200, "2026-10-14");
-    expect(await steuer()).toEqual({ faellig: { PV: 19_000, LEHRE: 700 }, nichtFaellig: {} });
-  });
+  it.each(IST)(
+    "$kontenrahmen/ist, Leistung $leistung: Wird danach die Korrektur erstattet, bleibt die Steuer der Zahlung, wo sie steht",
+    async (fall) => {
+      const { id, korrekturId } = await nachDemAufheben(fall);
+      await zahle(korrekturId, -1_200, "2026-10-12");
+      expect((await steuer()).faellig).toEqual({ PV: 19_000, LEHRE: -500 });
+      await zahle(id, 1_200, "2026-10-14");
+      expect(await steuer()).toEqual({ faellig: { PV: 19_000, LEHRE: 700 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
 
   /** Die Umbuchungen zum neuen Satz, wie v0.19.1 sie gebucht hat: ganz ohne KOST1 */
   const wieV0191 = () =>
@@ -132,10 +136,15 @@ describe.skipIf(!testDatabaseUrl)("Korrektur stellt Positionen mit und ohne Kost
     expect(await steuer()).toEqual({ faellig: { PV: 18_810, LEHRE: 700, ohne: 700 }, nichtFaellig: {} });
   }, 60_000);
 
-  it.each(MIT_LEISTUNG)("$kontenrahmen/$versteuerung: Was v0.19.1 ohne KOST1 gebucht hat, geht nach dem Storno auch ohne KOST1 zurück", async (fall) => {
-    const { id } = await nachDemAufheben(fall);
-    await wieV0191();
-    await (await erstatteStorno(id))();
-    expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
-  });
+  // Bei Ist fehlt der neue Satz in v0.19.1 nach einer Verrechnung ganz, darum nur Soll
+  it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "soll"))(
+    "$kontenrahmen/soll: Was v0.19.1 ohne KOST1 gebucht hat, geht nach dem Storno auch ohne KOST1 zurück",
+    async (fall) => {
+      const { id } = await nachDemAufheben(fall);
+      await wieV0191();
+      await (await erstatteStorno(id))();
+      expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+    },
+    60_000,
+  );
 });

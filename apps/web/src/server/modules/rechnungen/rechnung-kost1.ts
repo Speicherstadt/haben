@@ -64,7 +64,7 @@ async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<Basis
  * #877): Eine Verrechnung nimmt den Anteil der Gegenrechnung weg, geteilt nach deren Erlösen, eine Aufhebung gibt ihn zurück.
  * Ohne diesen Schritt teilte die Zahlung den Rest einer Rechnung nach Erlösen, die die Korrektur schon zurückgenommen hat.
  * Mit `alleKorrekturen` geht jede Korrektur ganz ab, auch offen oder erstattet, für eine Ausbuchung: Sie mindert nur, was dem
- * Kunden nach den Korrekturen berechnet bleibt. Mit `bis` zählen nur die Verrechnungen, die es zu diesem Zeitpunkt gab.
+ * Kunden nach den Korrekturen berechnet bleibt. Mit `bis` (ms) zählen nur die Verrechnungen, die es da schon gab.
  */
 export async function gewichteNachVerrechnungen(
   q: Db | Tx,
@@ -72,7 +72,7 @@ export async function gewichteNachVerrechnungen(
   { alleKorrekturen = false, bis = Number.POSITIVE_INFINITY }: { alleKorrekturen?: boolean; bis?: number } = {},
 ): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
   const verrechnungen = await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q);
-  const weg = verrechnetJeGegenrechnung(verrechnungen.filter(({ gebucht }) => gebucht <= bis));
+  const weg = verrechnetJeGegenrechnung(verrechnungen.filter(({ createdAt }) => createdAt <= bis));
   const ganz = alleKorrekturen ? await korrekturenVon([invoiceId], q) : [];
   const totals = await invoiceTotalsById([...new Set([invoiceId, ...weg.keys(), ...ganz])], q);
   for (const id of ganz) weg.set(id, -totals.get(id)!.gross);
