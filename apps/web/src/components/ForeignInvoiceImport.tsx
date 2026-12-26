@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { ActionBar } from "./ActionBar.tsx";
 import { type DocumentPreview, PreviewLayout } from "./DocumentPreview.tsx";
@@ -48,7 +48,11 @@ export function ForeignInvoiceImport({
   const [belegt, setBelegt] = useState(false);
   const mehrere = useMehrereHochladen(onEingeliefert);
 
+  // Zählt die Auswahlen: Was für eine frühere noch eintrifft, zählt nicht mehr
+  const auswahl = useRef(0);
+
   async function choose(files: File[]) {
+    const diese = ++auswahl.current;
     setRead(null);
     setError(null);
     mehrere.leeren();
@@ -61,9 +65,12 @@ export function ForeignInvoiceImport({
     const form = new FormData();
     form.set("file", file);
     try {
-      setRead({ file, data: await readForeignInvoice({ data: form }) });
+      const data = await readForeignInvoice({ data: form });
+      if (diese !== auswahl.current) return;
+      setRead({ file, data });
       setBelegt(true);
     } catch (e) {
+      if (diese !== auswahl.current) return;
       setBelegt(false);
       setError(e instanceof Error ? e.message : "Die Datei lässt sich nicht lesen.");
     }

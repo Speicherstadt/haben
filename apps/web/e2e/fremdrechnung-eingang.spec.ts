@@ -409,6 +409,26 @@ test("Ausgangsrechnung hochladen: mehrere auf einmal warten unter „Zu überneh
     await expect(karte.getByRole("alert")).toContainText("foto.png: Ausgangsrechnungen übernimmt Haben nur als PDF.");
     await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeHidden();
 
+    // Eine Antwort, die nach einer neuen Auswahl kommt, zählt nicht mehr
+    let lesen = () => {};
+    const liest = new Promise<void>((resolve) => (lesen = resolve));
+    let erste = true;
+    await page.route("**/_serverFn/**", async (route) => {
+      const warten = route.request().method() === "POST" && erste;
+      if (warten) erste = false;
+      if (warten) await liest;
+      await route.continue();
+    });
+    await auswahl.setInputFiles([alsPdf("spaet.pdf", await fremdesPdf(page, "UP-4"))]);
+    await expect.poll(() => erste).toBe(false);
+    await auswahl.setInputFiles([alsPdf("scan.pdf", ohneXml), alsPdf("scan3.pdf", ohneXml)]);
+    await expect(karte.getByRole("status")).toContainText("unter „Zu übernehmen“");
+    const antwort = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("_serverFn"));
+    lesen();
+    await (await antwort).finished();
+    await page.unroute("**/_serverFn/**");
+    await expect(page.getByText("spaet.pdf")).toHaveCount(0);
+
     // Während des Hochladens abgelegt: Der Browser darf die Datei nicht öffnen
     let weiter = () => {};
     const gehalten = new Promise<void>((resolve) => (weiter = resolve));

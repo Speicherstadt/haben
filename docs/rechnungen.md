@@ -497,10 +497,10 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 **Mehrere auf einmal:** Unter **Ausgangsrechnung hochladen** wählst du bis zu 50 PDFs oder ziehst sie auf die Dateiauswahl. Ab zwei Dateien füllst du nichts aus: Sie warten unter **Zu übernehmen**, gebucht ist noch nichts. Eine Liste nennt je Datei die Nummer (nur aus einer E-Rechnung) und was auffällt:
 
 - **Abgelehnt:** kein PDF, leer oder größer als 20 MB; die übrigen kommen trotzdem an.
-- **Dieselbe Datei:** Sie wartet schon, ist übernommen oder ist das Original einer Rechnung in Haben. Eine früher verworfene wartet wieder.
+- **Dieselbe Datei:** Sie wartet schon, ist übernommen oder ist das Original einer Rechnung in Haben.
 - **Nummer gibt es schon** oder **Nummer doppelt:** Die Datei wartet, prüf sie vor dem Übernehmen.
 
-Die Liste siehst du nur direkt nach dem Hochladen.
+Eine früher verworfene Datei wartet wieder. Die Liste siehst du nur direkt nach dem Hochladen.
 
 **Das PDF beim Übernehmen:** Sobald die Datei gewählt ist, steht sie neben dem Formular in derselben Seitenansicht [wie ein Beleg](belege.md), nur ohne Wort übernehmen und Fundstellen, auch bei Storno, Korrektur und **Zu übernehmen**; gespeichert oder gebucht ist dabei noch nichts. Am Handy öffnet **Beleg** unten sie, bei wenig Platz oder ausgeblendet **Vorschau** neben der Überschrift. Sind **Ausgangsrechnung hochladen** und **Zu übernehmen** zugleich offen, steht nur die daneben, die zuerst da war.
 

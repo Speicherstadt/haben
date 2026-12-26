@@ -57,6 +57,9 @@ export function FilePicker({
     const abgelegt = [...event.dataTransfer.files];
     if (abgelegt.length === 0) return;
     setFiles(abgelegt.map((f) => f.name));
+    // Die frühere Auswahl aus dem Dialog leeren, sonst meldet er dieselbe nicht noch einmal
+    const feld = event.currentTarget.querySelector("input");
+    if (feld) feld.value = "";
     onAblegen?.(abgelegt);
   };
   const open = (event: MouseEvent<HTMLSpanElement>) => {

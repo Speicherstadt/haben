@@ -15,6 +15,11 @@ export function doppelteNummern(liste: readonly Hochgeladen[]): Set<string> {
 /** Wie viele verschiedene Dateien der Auswahl jetzt unter „Zu übernehmen“ warten */
 export const anzahlWartend = (liste: readonly Hochgeladen[]) => new Set(liste.filter(wartet).map((e) => e.sha256)).size;
 
+export function ergebnisText(liste: readonly Hochgeladen[], gesamt: number): string {
+  const anzahl = anzahlWartend(liste);
+  return `${anzahl} von ${gesamt} Dateien ${anzahl === 1 ? "wartet" : "warten"} unter „Zu übernehmen“. Gebucht ist noch nichts.`;
+}
+
 export function hinweisOf(e: Hochgeladen, doppelt: ReadonlySet<string>): StatusLook & { detail: string | null } {
   const vergeben = e.nummerVergeben ? "Nummer gibt es schon" : null;
   const dieselbe = (detail: string) => ({ text: "Dieselbe Datei", tone: "warn" as const, detail });
@@ -25,5 +30,5 @@ export function hinweisOf(e: Hochgeladen, doppelt: ReadonlySet<string>): StatusL
   const verworfen = e.stand === "wieder" ? "war verworfen" : null;
   if (vergeben) return { text: vergeben, tone: "warn", detail: verworfen };
   if (e.nummer && doppelt.has(e.nummer)) return { text: "Nummer doppelt", tone: "warn", detail: "mehrfach in dieser Auswahl" };
-  return { text: "Wartet", tone: verworfen ? "info" : "ok", detail: verworfen };
+  return { text: "Wartet", tone: "neutral", detail: verworfen };
 }

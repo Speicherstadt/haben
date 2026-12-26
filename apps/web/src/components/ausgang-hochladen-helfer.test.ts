@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Hochgeladen } from "../server/modules/belege/index.ts";
-import { anzahlWartend, doppelteNummern, hinweisOf } from "./ausgang-hochladen-helfer.ts";
+import { anzahlWartend, doppelteNummern, ergebnisText, hinweisOf } from "./ausgang-hochladen-helfer.ts";
 import { eingeliefertOf, quelleOf } from "./postfach-ausgang-helfer.ts";
 
 const datei = (over: Partial<Hochgeladen> = {}): Hochgeladen => ({
@@ -21,6 +21,15 @@ describe("Hinweise je hochgeladener Datei", () => {
     expect(doppelteNummern([datei(), datei({ sha256: "b", stand: "wieder" })])).toEqual(new Set(["SHOP-1"]));
     expect(doppelteNummern([datei(), datei({ sha256: "b", stand: "vorhanden" })])).toEqual(new Set());
     expect(doppelteNummern([datei({ nummer: null }), datei({ nummer: null, sha256: "b" })])).toEqual(new Set());
+  });
+
+  it("nennt das Ergebnis in Einzahl und Mehrzahl", () => {
+    expect(ergebnisText([datei()], 2)).toBe("1 von 2 Dateien wartet unter „Zu übernehmen“. Gebucht ist noch nichts.");
+    expect(ergebnisText([datei(), datei({ sha256: "b" })], 2)).toBe("2 von 2 Dateien warten unter „Zu übernehmen“. Gebucht ist noch nichts.");
+  });
+
+  it("zeigt Wartendes ruhig (DESIGN.md › Status)", () => {
+    expect(hinweisOf(datei(), new Set()).tone).toBe("neutral");
   });
 
   it("zählt jede wartende Datei einmal", () => {

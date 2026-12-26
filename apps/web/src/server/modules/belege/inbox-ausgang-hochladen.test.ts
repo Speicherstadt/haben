@@ -92,10 +92,10 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Ausgangsrechnungen hochladen (Postgre
     const text = { bytes: new TextEncoder().encode("kein PDF"), filename: "notiz.pdf" };
     const ergebnis = await hochladen(png, leer, gross, text, await eRechnung("SHOP-2"));
     expect(ergebnis.map((r) => [r.filename, r.stand, r.grund])).toEqual([
-      ["foto.png", "abgelehnt", "foto.png: Ausgangsrechnungen übernimmt Haben nur als PDF."],
-      ["leer.pdf", "abgelehnt", "leer.pdf: Die Datei ist leer."],
-      ["gross.pdf", "abgelehnt", "gross.pdf: größer als 20 MB."],
-      ["notiz.pdf", "abgelehnt", "notiz.pdf: Ausgangsrechnungen übernimmt Haben nur als PDF."],
+      ["foto.png", "abgelehnt", "Ausgangsrechnungen übernimmt Haben nur als PDF."],
+      ["leer.pdf", "abgelehnt", "Die Datei ist leer."],
+      ["gross.pdf", "abgelehnt", "Größer als 20 MB."],
+      ["notiz.pdf", "abgelehnt", "Ausgangsrechnungen übernimmt Haben nur als PDF."],
       ["SHOP-2.pdf", "neu", null],
     ]);
     expect(await anzahl("inbox_outgoing")).toBe(1);
@@ -141,5 +141,16 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Ausgangsrechnungen hochladen (Postgre
     const [ergebnis] = await hochladen(file);
     expect(ergebnis).toMatchObject({ stand: "uebernommen" });
     expect(await belege.listOutgoing()).toEqual([]);
+  });
+
+  it("zwei gleichzeitige Uploads einer verworfenen Datei melden beide, dass sie wartet (TDD-Review)", async () => {
+    for (const name of ["gleichzeitig-1", "gleichzeitig-2", "gleichzeitig-3"]) {
+      const file = ohneERechnung(name);
+      await hochladen(file);
+      const eintrag = (await belege.listOutgoing()).find((r) => r.filename === file.filename)!;
+      await belege.discardOutgoing(actor, eintrag.id);
+      const staende = (await Promise.all([hochladen(file), hochladen(file)])).map(([e]) => e!.stand);
+      expect(staende).not.toContain("uebernommen");
+    }
   });
 });

@@ -34,7 +34,8 @@ export interface Hochgeladen {
 
 const LEER = { sha256: null, nummer: null, nummerVergeben: false, rechnung: null, grund: null };
 
-const abgelehnt = (filename: string, grund: string): Hochgeladen => ({ ...LEER, filename, stand: "abgelehnt", grund });
+// Der Grund steht neben dem Dateinamen und wiederholt ihn nicht (DESIGN.md › Status)
+const abgelehnt = (filename: string, grund: string): Hochgeladen => ({ ...LEER, filename, stand: "abgelehnt", grund: grund.replace(`${filename}: `, "") });
 
 /** Legt die Datei ab, falls sie noch nicht wartet und noch keine Rechnung aus ihr entstanden ist */
 async function ablegen(actor: string, file: { bytes: Uint8Array; filename: string }, sha256: string): Promise<Pick<Hochgeladen, "stand" | "rechnung">> {
@@ -44,8 +45,9 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
   if (!eintrag) return { stand: (await hochladenAblegen(actor, file)).duplicate ? "wartet" : "neu", rechnung: null };
   if (eintrag.status === "offen") return { stand: "wartet", rechnung: null };
   // Bewusst noch einmal hochgeladen: Die verworfene Datei wartet wieder, eine übernommene bleibt erledigt
-  const wieder = eintrag.status === "verworfen" && (await wiederOeffnen(actor, eintrag.id));
-  return { stand: wieder ? "wieder" : "uebernommen", rechnung: null };
+  if (eintrag.status === "verworfen" && (await wiederOeffnen(actor, eintrag.id))) return { stand: "wieder", rechnung: null };
+  // Ein gleichzeitiger Upload kann den Eintrag inzwischen wieder geöffnet haben
+  return { stand: (await outgoingBySha256(sha256))?.status === "offen" ? "wartet" : "uebernommen", rechnung: null };
 }
 
 async function nummerDer(file: { bytes: Uint8Array; filename: string }): Promise<Pick<Hochgeladen, "nummer" | "nummerVergeben">> {
@@ -60,12 +62,12 @@ async function nummerDer(file: { bytes: Uint8Array; filename: string }): Promise
 function ablehnungsgrund(file: { bytes: Uint8Array; filename: string }): string | null {
   const problem = documentFileProblem(file);
   if (problem && problem.kind !== "format") return problem.message;
-  return sniff(file.bytes)?.kind === "pdf" ? null : `${file.filename}: Ausgangsrechnungen übernimmt Haben nur als PDF.`;
+  return sniff(file.bytes)?.kind === "pdf" ? null : "Ausgangsrechnungen übernimmt Haben nur als PDF.";
 }
 
 async function hochladenDatei(actor: string, upload: FormDatei): Promise<Hochgeladen> {
   // Vor dem Einlesen prüfen, die anderen Dateien laufen trotzdem durch
-  if (upload.size > MAX_DOCUMENT_SIZE) return abgelehnt(upload.name, `${upload.name}: größer als 20 MB.`);
+  if (upload.size > MAX_DOCUMENT_SIZE) return abgelehnt(upload.name, "Größer als 20 MB.");
   const file = { bytes: new Uint8Array(await upload.arrayBuffer()), filename: upload.name || "Rechnung.pdf" };
   const grund = ablehnungsgrund(file);
   if (grund) return abgelehnt(file.filename, grund);

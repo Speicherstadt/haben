@@ -1,4 +1,4 @@
-import { anzahlWartend, doppelteNummern, hinweisOf } from "./ausgang-hochladen-helfer.ts";
+import { doppelteNummern, ergebnisText, hinweisOf } from "./ausgang-hochladen-helfer.ts";
 import { FehlerBanner } from "./ForeignInvoiceParts.tsx";
 import { Status } from "./Status.tsx";
 import type { MehrereStand } from "./use-mehrere-hochladen.ts";
@@ -12,9 +12,7 @@ export function MehrereHochgeladen({ stand, onClose }: { stand: MehrereStand; on
       <div className="form-section">
         <FehlerBanner text={error} />
         <p role="status" style={{ margin: 0 }}>
-          {busy
-            ? `Wird hochgeladen: ${liste.length} von ${gesamt} …`
-            : liste.length > 0 && `${anzahlWartend(liste)} von ${gesamt} Dateien warten unter „Zu übernehmen“. Gebucht ist noch nichts.`}
+          {busy ? `Wird hochgeladen: ${liste.length} von ${gesamt} …` : liste.length > 0 && ergebnisText(liste, gesamt)}
         </p>
         {liste.length > 0 && (
           <div className="table">

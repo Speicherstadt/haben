@@ -2104,7 +2104,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .dropzone-titel { font-weight: 500; }
 .dropzone-hinweis { margin: 0; text-align: center; }
 .dropzone > .actions { justify-content: center; }
-.upload-zeile { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); padding-block: 8px; }
+.upload-zeile { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); align-items: first baseline; padding-block: 8px; }
 .upload-datei { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .upload-zeile { grid-template-columns: minmax(0, 1fr); gap: 4px; }
