@@ -8,9 +8,10 @@ import { DocumentError } from "./document-error.ts";
 import { documentFileProblem } from "./belegdatei.ts";
 
 /**
- * Ausgangsrechnungen, die auf das Übernehmen warten: aus dem Ordner für Ausgangsrechnungen des Postfachs (#660) oder über die
- * REST-API eingeliefert (#297). Abgelegt wird das PDF mit Absender und Betreff bzw. dem Namen des Tokens; gebucht wird erst,
- * wenn der Nutzer die Angaben geprüft hat (Rechnungen, „Zu übernehmen“).
+ * Ausgangsrechnungen, die auf das Übernehmen warten: aus dem Ordner für Ausgangsrechnungen des Postfachs (#660), über die
+ * REST-API eingeliefert (#297) oder zu mehreren hochgeladen (#4170). Abgelegt wird das PDF mit Absender und Betreff bzw. dem
+ * Namen des Tokens;
+ * gebucht wird erst, wenn der Nutzer die Angaben geprüft hat (Rechnungen, „Zu übernehmen“).
  */
 
 export type OutgoingRow = typeof schema.inboxOutgoing.$inferSelect;
@@ -80,6 +81,11 @@ export function einliefernAusgang(
   api: { tokenName: string; angaben: Record<string, unknown> | null },
 ): Promise<{ row: OutgoingRow; duplicate: boolean }> {
   return ablegen(actor, file, { herkunft: "api", sender: api.tokenName, subject: "", receivedAt: new Date(), angaben: api.angaben });
+}
+
+/** Eines von mehreren PDFs, die der Inhaber selbst hochgeladen hat (#4170) */
+export function hochladenAblegen(actor: string, file: { bytes: Uint8Array; filename: string }): Promise<{ row: OutgoingRow; duplicate: boolean }> {
+  return ablegen(actor, file, { herkunft: "upload", sender: "", subject: "", receivedAt: new Date() });
 }
 
 /**

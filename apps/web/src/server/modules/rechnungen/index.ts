@@ -112,7 +112,7 @@ export { gemeldeterZeitraum, leistungsmonatHinweis, zeitraumLabel } from "./leis
 export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
 export { istNachgebucht, lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 export { advancePayments } from "./advance-payments.ts";
-export { gebuchteSteueranteile, hatVerrechnung } from "./advance-vat-gebucht.ts";
+export { gebuchteSteueranteile, hatVerrechnung, UMBUCHUNGSTEXTE } from "./advance-vat-gebucht.ts";
 export { advanceVatPlans, refundOnly } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
@@ -202,6 +202,7 @@ export { invoicedByPosition } from "./confirmation-invoiced.ts";
 export { confirmationInvoiceOfQuote, quoteOfInvoice } from "./quote-billing.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
+export { RECHNUNGSLISTE_GRENZE, rechnungsliste, rechnungstreffer } from "./rechnungsliste.ts";
 export {
   createRecurring,
   deleteRecurring,
@@ -257,6 +258,7 @@ export {
   foreignInvoiceSchema,
   type ForeignInvoiceInput,
   type ForeignInvoiceProposal,
+  readForeignFile,
 } from "./fremdrechnung.ts";
 export { UEBERNAHME_ARTEN, uebernahmeVorschau, type UebernahmeArt, type UebernahmeBuchung, type Uebernahmevorschau } from "./fremdrechnung-vorschau.ts";
 export { merkeVorschauDatei, vorschauDatei } from "./vorschau-datei.ts";
