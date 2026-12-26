@@ -200,11 +200,20 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       expect(await imFormular()).toBe(UMZUG);
     });
 
-    it("zeigt nach „Trennen“ und neuem Verbinden den Tag des früheren Abrufs", async () => {
-      await absenden([GIRO], UMZUG);
+    it("hält nach „Trennen“ und neuem Verbinden den Tag nach einer Datei nicht für gewählt", async () => {
+      await datei(GIRO, "2026-06-30");
+      await absenden([GIRO]);
       await fints.removeFintsConnection(ACTOR, (await fints.listFintsConnections())[0]!.id);
       await absenden([GIRO]);
-      expect(await imFormular()).toBe(UMZUG);
+      expect(await imFormular()).toBe("2026-01-01");
+      expect(await abrufTage(() => absenden([GIRO, STEUER]))).toMatchObject({ [STEUER]: "2026-01-01" });
+    });
+
+    it("holt bei einem wieder angehakten Konto nichts vor dem früheren Abruf, auch wenn seitdem eine ältere Datei dazukam", async () => {
+      await absenden([RUECKLAGE]);
+      await datei(RUECKLAGE, "2025-05-01");
+      await absenden([GIRO]);
+      expect(await abrufTage(() => absenden([GIRO, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: "2026-01-01" });
     });
 
     it("nimmt bei „Bank hinzufügen“ den Tag aus dem Formular, auch bei einer Datei und einem bekannten Zugang", async () => {

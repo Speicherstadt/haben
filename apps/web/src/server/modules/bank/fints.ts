@@ -26,7 +26,6 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { today as todayInGermany } from "../../today.ts";
-import { defaultFetchFrom } from "../../../lib/bank-connect.ts";
 
 /*
  * Kontoabruf über FinTS (#654), Verbinden: Zugang prüfen, TAN-Verfahren wählen, Konten wählen, über die IBAN zuordnen
@@ -198,15 +197,15 @@ async function fintsAbgerufenAb(tx: Tx, bankAccountId: string): Promise<string |
 
 /**
  * „Umsätze abrufen ab“ eines Kontos nach dem Verbinden. Lässt die Person den Tag bei „Zugang ändern“ stehen, behält jedes
- * Konto seinen; er gilt dann nur, wo es keinen gibt und keine Umsätze davor enden, sonst entstünde still eine Lücke (#4211).
+ * Konto seinen; für eines, das dazukommt, gilt er nur, wenn es keinen früheren Abruf gibt und keine Umsätze davor enden,
+ * sonst entstünde still eine Lücke (#4211).
  */
 async function kontoAbrufTag(tx: Tx, v: Verbindung, bankAccountId: string, vorher: BankConnectionAccount | undefined): Promise<FetchFrom> {
   const { fetchFrom: tag, fetchFromUnchanged: unveraendert } = v;
-  if (vorher?.syncedTo || unveraendert === false || (tag && !unveraendert)) return accountFetchFrom(vorher, tag);
-  if (vorher?.fetchFrom && unveraendert) return previousFetchFrom(vorher);
-  const frueher = vorher ? null : await fintsAbgerufenAb(tx, bankAccountId);
-  if (!unveraendert) return accountFetchFrom(vorher, frueher);
-  if (frueher && frueher !== (tag ?? defaultFetchFrom(v.today))) return { fetchFrom: frueher, fetchFromDerived: true };
+  if (unveraendert === false || (!unveraendert && (tag || vorher))) return accountFetchFrom(vorher, tag);
+  if (vorher) return previousFetchFrom(vorher);
+  const frueher = await fintsAbgerufenAb(tx, bankAccountId);
+  if (frueher && frueher !== tag) return { fetchFrom: frueher, fetchFromDerived: true };
   if (frueher || !tag) return accountFetchFrom(vorher, tag);
   const [letzter] = await tx
     .select({ tag: max(schema.bankTransactions.bookingDate) })
