@@ -42,7 +42,8 @@ async function eigeneErloese(q: Db | Tx, { totals, neu, invoices }: Kette, beleg
 }
 
 /** Skonto und Forderungsausfall der Kette je KOST1, samt der Ausbuchung, deren eigene Buchung nach der Umbuchung folgt */
-async function ausbuchungen(q: Db | Tx, ids: readonly string[]): Promise<Kost1JeSatz> {
+async function ausbuchungen(q: Db | Tx, { invoices }: Kette): Promise<Kost1JeSatz> {
+  const ids = invoices.map((i) => i.id);
   const offen = await q.execute<{ invoice_id: string; tax_shares: TaxShare[] | null; reverses_id: string | null }>(sql`
     select w.invoice_id, w.tax_shares, w.reverses_id from write_offs w
      where w.invoice_id in ${ids} and w.kind <> 'kursdifferenz'
@@ -120,14 +121,8 @@ async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
  * Zahlung kann vor der Verrechnung gekommen sein und noch nach den alten geteilt sein.
  * Sonderumsätze mit eigener Rechnung im Plan (ManagedAdvancePlan.postingChanges) sind Anzahlungen und tragen keine KOST1.
  */
-async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {
+async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[], ausgebucht: Kost1JeSatz): Promise<Kost1JeSatz> {
   if (plan.kind === "refund") return gehalten(q, kette);
-  const ausgebucht = plan.abgegrenzt
-    ? await abgegrenzteAusbuchungen(q, kette, belege)
-    : await ausbuchungen(
-        q,
-        kette.invoices.map((i) => i.id),
-      );
   const entgelt = kost1Summe(...belege, minus(ausgebucht));
   if (kette.ausgefuehrtAm) return kost1Summe(entgelt, await gehalten(q, kette));
   const bezahlt = kost1Summe(await vereinnahmt(q, kette), minus(ausgebucht));
@@ -139,45 +134,74 @@ async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: 
 type Betraege = Pick<TaxShare, "base" | "tax">;
 const NICHTS: Betraege = { base: 0, tax: 0 };
 const plus = (a: Betraege, b: Betraege): Betraege => ({ base: a.base + b.base, tax: a.tax + b.tax });
+const istNull = ({ base, tax }: Betraege) => base === 0 && tax === 0;
 const ohneKost1 = (rate: BasisPoints, { base, tax }: Betraege): [BasisPoints, Kost1Teil[]] => [rate, [{ kost1: null, base, tax }]];
+const zumSatz = (anteile: readonly TaxShare[], rate: BasisPoints) => anteile.filter((a) => a.rate === rate).reduce<Betraege>(plus, NICHTS);
 
-/** Der Teil von `anteil`, der `bestand` abbaut, Entgelt und Steuer je für sich */
-function abbau(anteil: Betraege, bestand: Betraege): Betraege {
-  const teil = (betrag: number, offen: number) => (betrag * offen < 0 ? Math.sign(betrag) * Math.min(Math.abs(betrag), Math.abs(offen)) : 0);
-  return { base: teil(anteil.base, bestand.base), tax: teil(anteil.tax, bestand.tax) };
+/**
+ * Was eine Änderung vom Altbestand eines Satzes übrig lässt: Nimmt sie etwas zurück, geht es zuerst von ihm ab, Entgelt und Steuer je
+ * für sich. Steht der Satz danach (`stand`) auf null, bleibt auch vom Alten nichts.
+ */
+function altesNach(alt: Betraege, aenderung: Betraege, stand: Betraege): Betraege {
+  if (istNull(stand)) return NICHTS;
+  const rest = (offen: number, betrag: number) => (offen * betrag >= 0 ? offen : Math.abs(betrag) >= Math.abs(offen) ? 0 : offen + betrag);
+  return { base: rest(alt.base, aenderung.base), tax: rest(alt.tax, aenderung.tax) };
 }
 
 /**
  * Was bei Bilanzierung von Umbuchungen ohne KOST1 aus der Zeit vor #4242 noch steht. Trägt jeder Erlös des Satzes eine KOST1, ist
- * es alles ohne. Sonst kann auch Neues ohne sein: Dann zählen die Buchungen ganz ohne, und jede spätere nahm wie in altesZuerst
- * zuerst davon zurück.
+ * es alles ohne. Sonst kann auch Neues ohne sein: Dann zählen die Buchungen ganz ohne, abzüglich was spätere davon zurücknahmen.
  */
 function altbestand(umbuchungen: readonly Kost1JeSatz[], gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Kost1JeSatz {
   return new Map(
     [...gewichte].map(([rate, erloese]) => {
       const buchungen = umbuchungen.map((umbuchung) => umbuchung.get(rate) ?? []);
       if (erloese.every(({ kost1 }) => kost1)) return [rate, buchungen.flat().filter(({ kost1 }) => !kost1)];
-      const alt = buchungen.reduce<Betraege>((offen, teile) => {
-        const summe = teile.reduce<Betraege>(plus, NICHTS);
-        return plus(offen, teile.some(({ kost1 }) => kost1) ? abbau(summe, offen) : summe);
-      }, NICHTS);
+      const { alt } = buchungen.reduce(
+        ({ alt, stand }, teile) => {
+          const summe = teile.reduce<Betraege>(plus, NICHTS);
+          const danach = plus(stand, summe);
+          return { alt: teile.some(({ kost1 }) => kost1) ? altesNach(alt, summe, danach) : plus(alt, summe), stand: danach };
+        },
+        { alt: NICHTS, stand: NICHTS },
+      );
       return ohneKost1(rate, alt);
     }),
   );
 }
 
-/** Altbestand bleibt, wie er ist: Was Haben zurücknimmt, geht zuerst von ihm ab, ebenso ohne KOST1; den Rest teilt `teilung`, als gäbe es ihn nicht */
-function altesZuerst(alt: Kost1JeSatz, teilung: Teilung): Teilung {
+/**
+ * Was vom Altbestand nach allen Änderungen bleibt. Es zählt ihre Summe: Eine Zahlung vor der Leistung zieht die Steuer nur vor und
+ * nimmt nichts zurück. `plan` ist der Stand danach.
+ */
+const bleibtVomAlten = (alt: Kost1JeSatz, plan: ManagedAdvancePlan, changes: readonly AdvanceVatChange[]): Kost1JeSatz => {
+  const [aenderungen, danach] = [changes, plan.postingChanges].map((alle) => alle.flatMap(({ shares }) => shares));
+  return new Map(
+    kost1Anteile(alt).map((offen) => {
+      const betroffen = aenderungen!.some(({ rate }) => rate === offen.rate);
+      return ohneKost1(offen.rate, betroffen ? altesNach(offen, zumSatz(aenderungen!, offen.rate), zumSatz(danach!, offen.rate)) : offen);
+    }),
+  );
+};
+
+/**
+ * Bucht ohne KOST1 zurück, was vom Alten abgeht (`alt` bis `bleibt`), mit der letzten Änderung des Satzes. Den Rest teilt `teilung`,
+ * als gäbe es das Alte nicht; ist er null, bucht sie zu dem Satz nichts.
+ */
+function altesZuerst(alt: Kost1JeSatz, bleibt: Kost1JeSatz, changes: readonly AdvanceVatChange[], teilung: Teilung): Teilung {
+  const zurueck = kost1Anteile(kost1Summe(bleibt, minus(alt))).filter((anteil) => !istNull(anteil));
   if (alt.size === 0) return teilung;
-  const bestand = [alt];
+  const letzte = new Map(changes.flatMap(({ shares }) => shares).map((share) => [share.rate, share]));
   return (stand, shares) => {
-    const offen = kost1Anteile(kost1Summe(...bestand));
-    const zurueck = shares.map((share) => abbau(share, offen.find(({ rate }) => rate === share.rate) ?? NICHTS));
-    const rest = shares.map((share, i) => ({ ...share, base: share.base - zurueck[i]!.base, tax: share.tax - zurueck[i]!.tax }));
-    const neu = teilung([...stand, ...offen.map((o) => ({ ...o, base: -o.base, tax: -o.tax }))], rest);
-    const altes: Kost1JeSatz = new Map(shares.map(({ rate }, i) => ohneKost1(rate, zurueck[i]!)));
-    bestand.push(altes);
-    return { shares: [...shares, ...neu.shares.slice(shares.length)], kost1: neu.kost1 && kost1Summe(neu.kost1, altes) };
+    const altes = zurueck.filter(({ rate }) => shares.includes(letzte.get(rate)!));
+    const rest = shares.map((share) => {
+      const { base, tax } = zumSatz(altes, share.rate);
+      return { ...share, base: share.base - base, tax: share.tax - tax };
+    });
+    const neu = teilung([...stand, ...kost1Anteile(minus(alt))], rest);
+    const nurAltes = new Set(rest.filter((r) => istNull(r) && altes.some(({ rate }) => rate === r.rate)).map(({ rate }) => rate));
+    const kost1 = neu.kost1 && new Map([...neu.kost1].filter(([rate]) => !nurAltes.has(rate)));
+    return { shares: [...shares, ...neu.shares.slice(shares.length)], kost1: kost1 && kost1Summe(kost1, new Map(altes.map((a) => ohneKost1(a.rate, a)))) };
   };
 }
 
@@ -204,23 +228,35 @@ export function mitNeuerKorrektur(changes: AdvanceVatChange[], davor: Kette | un
  * deren Anteile nicht mehr mit den früheren Umbuchungen überein; die letzte Umbuchung je Satz trägt darum je KOST1, was zum Ziel
  * fehlt. Passt die Summe nicht (Umbuchungen vor einer Berichtigung des Plans, Ausbuchungen zu 0 %), bleibt es bei den Erlösen.
  */
-export async function umbuchungKost1(q: Db | Tx, plan: ManagedAdvancePlan, gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Promise<Teilung> {
+export async function umbuchungKost1(
+  q: Db | Tx,
+  plan: ManagedAdvancePlan,
+  gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
+  changes: readonly AdvanceVatChange[],
+): Promise<Teilung> {
   const { kette, original } = plan;
   const umbuchungen = await einzelneUmbuchungen(q, [original.id]);
   const altesZu = (saetze: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Kost1JeSatz => (plan.abgegrenzt ? altbestand(umbuchungen, saetze) : new Map());
-  if (!kette?.korrekturen.some((k) => k.kind === "korrektur"))
-    return altesZuerst(altesZu(gewichte), (stand, shares) => ({ shares, kost1: gewichte.size === 0 ? undefined : folgeKost1(gewichte, stand, shares) }));
+  if (!kette?.korrekturen.some((k) => k.kind === "korrektur")) {
+    const alt = altesZu(gewichte);
+    const nachErloesen: Teilung = (stand, shares) => ({ shares, kost1: gewichte.size === 0 ? undefined : folgeKost1(gewichte, stand, shares) });
+    return altesZuerst(alt, bleibtVomAlten(alt, plan, changes), changes, nachErloesen);
+  }
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
-  const mitAltem = await ziel(q, plan, kette, belege);
+  const ausgebucht = await (plan.abgegrenzt ? abgegrenzteAusbuchungen(q, kette, belege) : ausbuchungen(q, kette));
+  const mitAltem = await ziel(q, plan, kette, belege, ausgebucht);
   // Die Erlöse aus der Abgrenzung nennen nur die Sätze der Rechnung, eine Korrektur kann einen neuen bringen (#4223)
   const zuordenbar = mitErloesOhneKost1(plan.abgegrenzt || gewichte.size === 0 ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
   // Zu einem Satz mit einem Erlös ohne KOST1 gleicht schon das Ziel aus, was früher ohne sie gebucht ist
   const alt = altesZu(new Map([...zuordenbar].filter(([, erloese]) => erloese.every(({ kost1 }) => kost1))));
+  const bleibt = bleibtVomAlten(alt, plan, changes);
   const gebucht = [...umbuchungen, minus(alt)];
-  // Auch das Ziel zählt ohne das Alte, nach den Erlösen geteilt: Sonst fehlte je KOST1, was dort schon ohne sie steht
-  const fertig = kost1Summe(mitAltem, minus(kost1Geteilt(kost1Anteile(alt), { entgelt: gewichte, steuer: gewichte })));
-  return altesZuerst(alt, (stand, shares) => {
+  // Auch das Ziel zählt ohne das Alte: Sonst fehlte je KOST1, was dort schon ohne sie steht. Bei Ist sind das Zahlungen und folgen
+  // den Erlösen, bei Soll nach der Leistung Ausbuchungen
+  const anteilig = kette.ausgefuehrtAm ? kost1AlsGewichte(ausgebucht) : { entgelt: gewichte, steuer: gewichte };
+  const fertig = kost1Summe(mitAltem, minus(kost1Geteilt(kost1Anteile(bleibt), anteilig)));
+  return altesZuerst(alt, bleibt, changes, (stand, shares) => {
     const fehlt = kost1Summe(fertig, ...gebucht.map(minus));
     const alle = [...shares, ...umgehaengt(fehlt, shares)];
     const kost1: Kost1JeSatz = new Map([...folgeKost1(gewichte, stand, shares), ...kost1WieRest(alle, fehlt, zuordenbar)]);

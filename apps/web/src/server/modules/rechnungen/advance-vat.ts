@@ -206,7 +206,7 @@ export async function steuerUmbuchungen(
   const books = await openBooks(tx);
   const postings: Posting[] = [];
   const stand: TaxShare[] = davor.flatMap((change) => change.shares);
-  const teilung = await umbuchungKost1(tx, after, gewichte);
+  const teilung = await umbuchungKost1(tx, after, gewichte, changes);
   for (const { date, shares: aenderung } of changes) {
     const { shares, kost1 } = teilung(stand, aenderung);
     stand.push(...shares);

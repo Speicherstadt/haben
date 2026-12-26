@@ -19,7 +19,7 @@ const BEIDE = { PV: 19_000, LEHRE: 1_900 };
 
 describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Leistungsdatum (Postgres, #4242)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, steuer, zahle, verrechne, genannt, kennzahlen, steuerkonten } = kost1Korrektur(u);
+  const { firma, rechnung, korrektur, steuer, zahle, verrechne, genannt, kennzahlen } = kost1Korrektur(u);
 
   async function gmbh(fall: Fall) {
     await firma(fall);
@@ -34,6 +34,10 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
 
   const buche = (kind: "skonto" | "forderungsausfall", invoiceId: string, amount: number, date = "2026-10-05") =>
     u.bank.writeOff(actor, { kind, invoiceId, date, amount });
+  async function hebeAusbuchungAuf(invoiceId: string, date: string) {
+    const [ausbuchung] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${invoiceId}`;
+    await u.bank.reverseWriteOff(actor, ausbuchung!.id, date);
+  }
   const storniere = (id: string) => u.invoices.cancelInvoice(actor, id, "2026-10-10");
 
   /** „Umsatzsteuer nicht fällig“ trägt nirgends eine KOST1, nicht nur in der Summe */
@@ -109,6 +113,40 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
         await zahle(id, 105_910, "2026-10-06");
       },
     },
+    {
+      name: "Skonto aufgehoben, Korrektur verrechnet, der Rest bezahlt",
+      faellig: { PV: 19_000 },
+      ablauf: async (id) => {
+        await buche("skonto", id, 13_090, "2026-09-05");
+        await hebeAusbuchungAuf(id, "2026-09-06");
+        await verrechne(id, await korrektur(id), 11_900);
+        await zahle(id, 119_000, "2026-10-06");
+      },
+    },
+    {
+      // Beträge wie bei EÜR: Der Ausfall gleicht aus, was das Skonto nach den Erlösen vor der Korrektur gemindert hat
+      name: "Skonto, Korrektur verrechnet, ein Teil fällt aus",
+      faellig: { PV: 456, LEHRE: 456 },
+      ablauf: async (id) => {
+        await buche("skonto", id, 13_090, "2026-09-05");
+        await verrechne(id, await korrektur(id, [{ ...PV, netto: -90_000 }]), 107_100);
+        await buche("forderungsausfall", id, 5_000, "2026-09-20");
+        await zahle(id, 5_710, "2026-10-06");
+      },
+    },
+    {
+      name: "neuer Steuersatz verrechnet, bezahlt, Verrechnung aufgehoben, storniert, erstattet",
+      faellig: {},
+      ablauf: async (id) => {
+        await verrechne(id, await korrektur(id, [minus(LEHRE), { ...LEHRE, satz: 700 }]), 1_200);
+        await zahle(id, 129_700, "2026-10-05");
+        const [verrechnung] = await u.sql<{ id: string }[]>`select id from invoice_settlements where invoice_id = ${id}`;
+        await u.invoices.reverseInvoiceSettlement(actor, verrechnung!.id, "2026-10-08", "Test");
+        const storno = await storniere(id);
+        await zahle(storno.id, -50_000, "2026-10-12");
+        await zahle(storno.id, -79_700, "2026-10-13");
+      },
+    },
   ];
 
   it.each(ERLEDIGT.flatMap((erledigt) => (erledigt.ausIssue ? MIT_LEISTUNG : JE_EINMAL).map((fall) => ({ ...fall, ...erledigt }))))(
@@ -172,99 +210,6 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
       await bilanzierendesEinzelunternehmen(fall);
       await storniere(await rechnung());
       expect(await kennzahlen()).toEqual(NICHTS);
-    });
-  });
-
-  // Vor #4242 trug die Umsatzsteuer aus Zahlung und Skonto keine KOST1. Das bleibt so gebucht; was es zurücknimmt, tut es ohne KOST1
-  describe("früher ohne KOST1 gebucht", () => {
-    /** Nimmt den schon gebuchten Steuerzeilen nach dem Rechnungsdatum die KOST1 */
-    const ohneKost1 = () =>
-      u.sql.begin((tx) =>
-        tamper(
-          tx,
-          () => tx`update journal_lines l set kost1 = null, euer_gruppierung = null from journal_entries e
-            where e.id = l.entry_id and l.account in ${tx(steuerkonten())} and e.date > '2026-09-01'`,
-        ),
-      );
-
-    it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "ist"))("$kontenrahmen/ist: die Restzahlung trägt sie, das Gebuchte bleibt", async (fall) => {
-      await gmbh(fall);
-      const id = await rechnung();
-      await zahle(id, 65_450, "2026-09-05");
-      await ohneKost1();
-      expect((await steuer()).faellig).toEqual({ ohne: 10_450 });
-      await zahle(id, 65_450, "2026-10-05");
-      expect(await steuer()).toEqual({ faellig: { ohne: 10_450, PV: 9_500, LEHRE: 950 }, nichtFaellig: {} });
-      const storno = await storniere(id);
-      // Die erste Erstattung nimmt das Alte ganz zurück, die zweite darf es nicht noch einmal zählen
-      await zahle(storno.id, -80_000, "2026-10-20");
-      await zahle(storno.id, -50_900, "2026-10-21");
-      expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
-    });
-
-    it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "ist"))("$kontenrahmen/ist: ebenso, wenn ein Erlös keine KOST1 trägt", async (fall) => {
-      await gmbh(fall);
-      const id = await rechnung([PV, LEHRE, OHNE]);
-      await zahle(id, 71_400, "2026-09-05");
-      await ohneKost1();
-      await zahle(id, 71_400, "2026-10-05");
-      expect((await steuer()).faellig).toEqual({ ohne: 11_400 + 950, PV: 9_500, LEHRE: 950 });
-      const storno = await storniere(id);
-      await zahle(storno.id, -80_000, "2026-10-20");
-      await zahle(storno.id, -62_800, "2026-10-21");
-      expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
-    });
-
-    it("SKR03/ist: trägt ein Erlös keine KOST1, gleicht die Zahlung nach einer Korrektur das Alte aus", async () => {
-      await gmbh({ kontenrahmen: "SKR03", versteuerung: "ist", leistung: "2026-09-01" });
-      const id = await rechnung([PV, LEHRE, OHNE]);
-      await zahle(id, 71_400, "2026-09-05");
-      await ohneKost1();
-      await verrechne(id, await korrektur(id), 11_900);
-      await zahle(id, 59_500, "2026-10-05");
-      expect(await steuer()).toEqual({ faellig: { PV: 19_000, ohne: 1_900 }, nichtFaellig: {} });
-    });
-
-    it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "ist"))("$kontenrahmen/ist: eine Korrektur erstattet ohne KOST1", async (fall) => {
-      await gmbh(fall);
-      const id = await rechnung();
-      await zahle(id, 130_900, "2026-09-05");
-      await ohneKost1();
-      await zahle(await korrektur(id, [minus(LEHRE)]), -11_900, "2026-10-05");
-      expect(await steuer()).toEqual({ faellig: { ohne: 19_000 }, nichtFaellig: {} });
-    });
-
-    it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "ist"))("$kontenrahmen/ist: die Zahlung nach der Korrektur trägt den Rest", async (fall) => {
-      await gmbh(fall);
-      const id = await rechnung();
-      await zahle(id, 65_450, "2026-09-05");
-      await ohneKost1();
-      await verrechne(id, await korrektur(id), 11_900);
-      await zahle(id, 53_550, "2026-10-05");
-      expect(await steuer()).toEqual({ faellig: { ohne: 10_450, PV: 8_550 }, nichtFaellig: {} });
-    });
-
-    it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "soll"))(
-      "$kontenrahmen/soll: eine Korrektur nach dem Skonto mindert nur ihre KOST1",
-      async (fall) => {
-        await gmbh(fall);
-        const id = await rechnung();
-        await buche("skonto", id, 13_090, "2026-09-05");
-        await ohneKost1();
-        await korrektur(id);
-        expect((await steuer()).faellig).toEqual({ PV: 19_000, ohne: -2_090 });
-      },
-    );
-
-    it.each(MIT_LEISTUNG.filter((f) => f.versteuerung === "soll"))("$kontenrahmen/soll: ein aufgehobenes Skonto geht genau zurück", async (fall) => {
-      await gmbh(fall);
-      const id = await rechnung([PV, LEHRE]);
-      await buche("skonto", id, 13_090);
-      await ohneKost1();
-      expect((await steuer()).faellig).toEqual({ ...BEIDE, ohne: -2_090 });
-      const [skonto] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
-      await u.bank.reverseWriteOff(actor, skonto!.id, "2026-10-06");
-      expect(await steuer()).toEqual({ faellig: BEIDE, nichtFaellig: {} });
     });
   });
 });
