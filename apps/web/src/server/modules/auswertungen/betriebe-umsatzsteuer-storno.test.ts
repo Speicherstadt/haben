@@ -209,6 +209,32 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Storno und Korre
       }));
   });
 
+  // Von Hand: Nach dem Storno sind 60,00 € zu erstatten, sie verteilen sich wie die korrigierte Rechnung (200 : 50)
+  it("nur 60,00 € bezahlt, Korrektur nie erstattet, dann Storno: Der Rest teilt sich wie die korrigierte Rechnung", () =>
+    pruefe(
+      SKR04_SOLL,
+      [
+        zahlung("2026-09-05", "Rechnung", 6_000),
+        korrektur("2026-09-10", frei(-5_000, "LEHRE")),
+        STORNO,
+        zahlung("2026-11-05", "Storno der Rechnung", -6_000),
+      ],
+      { PV: [20_000, -15_200, -4_800, 0], LEHRE: [5_000, -3_800, -1_200, 0] },
+    ));
+
+  it("Korrektur der „LEHRE“ am Tag erstattet, an dem eine gleich hohe der „PV“ entsteht: Jede zählt in ihrem Monat", () =>
+    pruefe(
+      SKR03_SOLL,
+      [
+        zahlung("2026-09-05", "Rechnung", 30_000),
+        korrektur("2026-09-10", frei(-5_000, "LEHRE")),
+        korrektur("2026-10-05", frei(-5_000, "PV")),
+        zahlung("2026-10-05", "Korrektur 1", -5_000),
+        zahlung("2026-11-05", "Korrektur 2", -5_000),
+      ],
+      { PV: [20_000, 0, -5_000, 0], LEHRE: [10_000, -5_000, 0, 0] },
+    ));
+
   it("nicht voll bezahlt, zweite Korrektur am Tag der ersten Erstattung: Der offene Rest geht von der ältesten Korrektur ab", () =>
     pruefe(
       SKR03_IST,
