@@ -549,6 +549,24 @@ describe("Meldungen des Dienstes", () => {
 });
 
 describe("Antwort ohne strukturierte Ausgabe lesen", () => {
+  it("überspringt Denkblöcke, auch mehrere und solche mit Klammern", () => {
+    const json = JSON.stringify({ ...ANSWER, brutto: "38.56" });
+    for (const text of [
+      `<think>{"a":1}</think>${json}`,
+      `<think>{</think>\n<think>\n}{</think>${json}`,
+      `<think><think>{</think>${json}<think>`,
+      `</think>${json}`,
+    ]) {
+      expect(parseExtraction(text).brutto).toBe("38.56");
+    }
+  });
+
+  it("lehnt eine lange Antwort mit offenen Denkblöcken zügig ab", () => {
+    const start = performance.now();
+    expect(() => parseExtraction("<think>".repeat(40_000))).toThrow(/Belegschema/);
+    expect(performance.now() - start).toBeLessThan(300);
+  });
+
   it("nimmt Zahlen als Dezimaltext an", () => {
     const parsed = parseExtraction(JSON.stringify({ ...ANSWER, betraege: [{ steuersatz: 19, netto: 32.4, steuer: 6.16 }], brutto: 38.56 }));
     expect(parsed.betraege).toEqual([{ steuersatz: "19", netto: "32.4", steuer: "6.16", vorzeichen: null }]);

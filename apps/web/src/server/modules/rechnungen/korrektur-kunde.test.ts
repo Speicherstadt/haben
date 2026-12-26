@@ -64,7 +64,9 @@ describe.skipIf(!testDatabaseUrl)("Kunde einer Korrektur (Postgres)", () => {
     ["einen anderen Kunden", () => anderer],
     ["keinen Kunden", () => null],
   ] as const)("speichert für den Entwurf %s nicht", async (_, wahl) => {
-    await expect(rechnungen.updateDraft(actor, korrektur, entwurf(wahl(), -20_00))).rejects.toThrow("Kunden der ursprünglichen Rechnung");
+    await expect(rechnungen.updateDraft(actor, korrektur, entwurf(wahl(), -20_00))).rejects.toThrow(
+      /Kunden der ursprünglichen Rechnung\. .*storniere sie und stelle dem richtigen eine neue aus/,
+    );
     const [zeile] = await sql`select contact_id from invoices where id = ${korrektur}`;
     expect(zeile!.contact_id).toBe(kunde);
   });

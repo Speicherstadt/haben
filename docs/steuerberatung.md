@@ -41,7 +41,7 @@ Die Namen der Konten aus **Bank** sieht sie trotzdem, hinter der Kontobezeichnun
 Für Mitarbeiter, die Projekte eigenständig bearbeiten und die Abrechnung vorbereiten. Eingeladen wird wie die Steuerberatung ([Einladen](#einladen)), mit der Rolle **Angebote und Rechnungen**.
 
 - **Angebote** anlegen, ändern, festschreiben, per E-Mail versenden, als angenommen oder abgelehnt markieren.
-- **Rechnungen** nur als Entwurf: neu, aus Angebot oder Zeiteinträgen, ändern, löschen, auch Entwürfe anderer. Festschreiben und versenden kann nur der Inhaber; festgeschriebene Rechnungen öffnet die Rolle nicht, am Angebot stehen von ihnen nur Nummer, Datum, Betrag (auch der nach Korrekturen) und Stand.
+- **Rechnungen** nur als Entwurf: neu, aus Angebot oder Zeiteinträgen, ändern, löschen, auch Entwürfe anderer. Festschreiben und versenden kann nur der Inhaber; festgeschriebene Rechnungen öffnet die Rolle nicht, am Angebot stehen von ihnen nur Nummer, Datum, Betrag (auch der nach Korrekturen) und Stand. Lieferscheine ordnet nur der Inhaber einer Position zu; vorhandene bleiben beim Speichern stehen.
 - **Zeiteinträge** sehen und abrechnen, nicht anlegen oder ändern.
 - Kunden, Ansprechpartner und Artikel sind in den Formularen wählbar, aber nicht anzulegen oder zu ändern.
 - **Passkeys und Authenticator** verwaltet der Zugang unter **Mein Zugang**.

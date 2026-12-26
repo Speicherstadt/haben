@@ -27,6 +27,17 @@ describe("Text der Seiten für das Modell (#329)", () => {
     expect(textForModel(["", "  "])).toEqual({ text: null, missingPages: [1, 2], cut: false });
   });
 
+  it("nimmt Leerraum am Zeilenende weg und lässt ihn in der Zeile stehen", () => {
+    const { text } = textForModel([`Rechnung  Nr. 1 \t \nMusterwerke GmbH\t\r\n \t\n  Leistung\t100 EUR im Oktober 2026  `]);
+    expect(text).toBe("--- Seite 1 ---\nRechnung  Nr. 1\nMusterwerke GmbH\r\n\n  Leistung\t100 EUR im Oktober 2026");
+  });
+
+  it("liest eine Zeile mit sehr viel Leerraum zügig", () => {
+    const start = performance.now();
+    expect(textForModel([`${RECHNUNG}${" ".repeat(40_000)}EUR`]).text).toContain("EUR");
+    expect(performance.now() - start).toBeLessThan(300);
+  });
+
   it("kürzt sehr langen Text und sagt es", () => {
     const result = textForModel([`${RECHNUNG}\n${"Position 1 Hosting 10,00 EUR\n".repeat(5000)}`]);
     expect(result.cut).toBe(true);
