@@ -1,4 +1,4 @@
-import { ohneSteuerzeichen } from "@haben/core";
+import { gekuerzterDateiname } from "@haben/core";
 import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import { sha256Of, sniff } from "../../storage.ts";
 import { BankError } from "./bank-error.ts";
@@ -13,6 +13,6 @@ export function dateiPruefen(file: BankDatei, art: "Kontoauszug" | "Beleg"): { s
   if (file.bytes.byteLength > MAX_DOCUMENT_SIZE) throw new BankError(`${file.filename}: größer als 20 MB.`);
   const typ = sniff(file.bytes);
   if (!typ || !ERLAUBT.has(typ.kind)) throw new BankError(`${file.filename}: Als ${art} sind PDF, JPEG und PNG erlaubt.`);
-  const name = ohneSteuerzeichen(file.filename.split(/[\\/]/).pop() ?? "").trim();
-  return { sha256: sha256Of(file.bytes), mimeType: typ.mimeType, filename: name.slice(-200) || art };
+  const name = gekuerzterDateiname(file.filename.split(/[\\/]/).pop() ?? "", 200, "ende");
+  return { sha256: sha256Of(file.bytes), mimeType: typ.mimeType, filename: name || art };
 }

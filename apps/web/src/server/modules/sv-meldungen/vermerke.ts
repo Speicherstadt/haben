@@ -9,7 +9,7 @@ import { UserError } from "../../errors.ts";
 import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
 import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { alleMeldungen, beitragsnachweiseImMonat, beitragsnachweisTitel, listenDaten, werteVon } from "./liste.ts";
-import { kalenderjahr, ohneSteuerzeichen } from "@haben/core";
+import { gekuerzterDateiname, kalenderjahr } from "@haben/core";
 
 /*
  * Vermerk „im Portal abgegeben“: Der Nutzer hält fest, dass er einen Beitragsnachweis oder eine Meldung im
@@ -37,8 +37,8 @@ export interface Protokoll {
 
 /** Dateiname ohne Pfad und Steuerzeichen */
 function dateiname(raw: string): string {
-  const name = ohneSteuerzeichen(raw.split(/[\\/]/).pop() ?? "").trim();
-  return name.slice(0, 200) || "Protokoll";
+  const name = gekuerzterDateiname(raw.split(/[\\/]/).pop() ?? "");
+  return name || "Protokoll";
 }
 
 /** PDF oder Bildschirmfoto, am Inhalt erkannt, höchstens 20 MB wie Belege */

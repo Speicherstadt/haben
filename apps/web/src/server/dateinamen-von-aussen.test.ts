@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileResponse } from "./file-response.ts";
 import { dateiPruefen } from "./modules/bank/datei-pruefen.ts";
+import { belegDateiname } from "./modules/belege/belegdatei.ts";
 import { attachmentFilename } from "./pdf-anhang.ts";
 
 /** Richtungszeichen drehen die Anzeige eines Dateinamens um: Die Endung, die man liest, ist dann nicht die der Datei */
@@ -20,5 +21,25 @@ describe("Dateinamen von außen ohne Steuer- und Richtungszeichen", () => {
     // Andere Schriften und zusammengesetzte Emoji bleiben ganz
     const emoji = fileResponse(PDF, { mimeType: "application/pdf", filename: "חשבונית 👩‍💻.pdf" }, true).headers.get("Content-Disposition")!;
     expect(decodeURIComponent(emoji.split("''")[1]!)).toBe("חשבונית 👩‍💻.pdf");
+  });
+});
+
+describe("Lange Dateinamen von außen", () => {
+  /** Ein Emoji zählt in JavaScript zwei Zeichen; der Schnitt nach `davor` + 1 fiele mitten hinein */
+  const lang = (davor: number) => `${"a".repeat(davor)}😀abc`;
+
+  it("werden nicht mitten in einem Emoji geschnitten", () => {
+    expect(belegDateiname(lang(195), "pdf")).toBe(`${"a".repeat(195)}.pdf`);
+    expect(belegDateiname(lang(194), "pdf")).toBe(`${"a".repeat(194)}😀.pdf`);
+    expect(attachmentFilename(lang(199))).toBe(`${"a".repeat(199)}.pdf`);
+    // Der Kontoauszug behält das Ende des Namens
+    expect(dateiPruefen({ bytes: PDF, filename: `😀${"a".repeat(195)}.pdf` }, "Kontoauszug").filename).toBe(`${"a".repeat(195)}.pdf`);
+  });
+
+  it("lassen sich herunterladen", () => {
+    for (const filename of [belegDateiname(lang(195), "pdf"), `${"a".repeat(9)}\ud83d.pdf`]) {
+      const header = fileResponse(PDF, { mimeType: "application/pdf", filename }, true).headers.get("Content-Disposition");
+      expect(header).toMatch(/^attachment; filename\*=UTF-8''a+\.pdf$/);
+    }
   });
 });

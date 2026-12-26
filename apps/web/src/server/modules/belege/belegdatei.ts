@@ -1,4 +1,4 @@
-import { ohneSteuerzeichen } from "@haben/core";
+import { gekuerzterDateiname, ohneSteuerzeichen } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { MAX_DOCUMENT_SIZE, type FileProblem } from "../../grenzen.ts";
@@ -27,7 +27,7 @@ export function belegDateiname(filename: string, kind: DocumentKind): string {
   const vorhanden = DATEIENDUNG.exec(name)?.[0];
   const endung = vorhanden ?? (kind === "jpeg" ? ".jpg" : `.${kind}`);
   const stamm = vorhanden ? name.slice(0, -vorhanden.length) : name;
-  return `${stamm.slice(0, 200 - endung.length) || "Beleg"}${endung}`;
+  return `${gekuerzterDateiname(stamm, 200 - endung.length) || "Beleg"}${endung}`;
 }
 
 /**
