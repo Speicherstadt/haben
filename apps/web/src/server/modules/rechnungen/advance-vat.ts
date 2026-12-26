@@ -5,6 +5,7 @@ import {
   advanceVatDifference,
   type AdvanceVatChange,
   invoicePaymentPosting,
+  nichtFaelligOhneKost1,
   type BasisPoints,
   type Kost1Betrag,
   type TaxShare,
@@ -205,17 +206,18 @@ export async function steuerUmbuchungen(
   const books = await openBooks(tx);
   const postings: Posting[] = [];
   const stand: TaxShare[] = davor.flatMap((change) => change.shares);
-  const teilung = await umbuchungKost1(tx, after, gewichte);
+  const teilung = await umbuchungKost1(tx, after, gewichte, changes);
   for (const { date, shares: aenderung } of changes) {
     const { shares, kost1 } = teilung(stand, aenderung);
     stand.push(...shares);
-    const lines = advanceUsesPayments(after.original.taxTreatment)
+    const zeilen = advanceUsesPayments(after.original.taxTreatment)
       ? await zeilenZurRechnung(
           tx,
           after.original,
           invoicePaymentPosting(totalsFromTaxes(shares), 0, books.kontenrahmen, "ist", shares, after.original.taxTreatment, kost1),
         )
       : advanceReportingPosting(shares, books.kontenrahmen, after.original.taxTreatment, kost1);
+    const lines = after.abgegrenzt ? nichtFaelligOhneKost1(zeilen, books.kontenrahmen) : zeilen;
     if (!lines.length) continue;
     postings.push({
       date,
