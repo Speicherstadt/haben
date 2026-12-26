@@ -1,6 +1,7 @@
 import type { KostenstellenDatum } from "@haben/core";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { schema } from "../../db/index.ts";
+import { UMBUCHUNGSTEXTE } from "../rechnungen/index.ts";
 
 /*
  * Datumsbezug der Kostenstellenauswertung (#3669): das Datum, mit dem eine Buchung bei „Belegdatum“ und „Leistungsdatum“ zählt.
@@ -16,9 +17,18 @@ import { schema } from "../../db/index.ts";
 
 const e = schema.journalEntries;
 
+/**
+ * Bei Bilanzierung bucht Haben den Erlös erst mit der Leistung, auch den von Stornos, Korrekturen und Ersatzrechnungen, und zwar
+ * alles an der ursprünglichen Rechnung bzw. Anzahlung (steuerUmbuchungen in rechnungen/advance-vat.ts).
+ */
+const BILANZBUCHUNG = sql`(${e.sourceType} = 'invoice' and (${sql.join(
+  Object.values(UMBUCHUNGSTEXTE.bilanz).map((text) => sql`starts_with(${e.description}, ${`${text} `})`),
+  sql` or `,
+)}))`;
+
 /** Rechnung bzw. Beleg jeder Buchung; leer ohne beide. Die Quelle einer Verrechnung ist ihre Zeile, also genau eine Seite. */
 const ZIELE = sql`
-  select ${e.id} as entry_id, ${e.date} as gebucht, ${e.sourceType} as quelle, u.date as urspruenglich,
+  select ${e.id} as entry_id, ${e.date} as gebucht, ${e.sourceType} as quelle, u.date as urspruenglich, ${BILANZBUCHUNG} as bilanz,
     coalesce(case when ${e.sourceType} = 'invoice' then ${e.sourceId} end, a.invoice_id, w.invoice_id, c.invoice_id, rv.invoice_id, geteilt.invoice_id) as invoice_id,
     coalesce(case when ${e.sourceType} in ('document', 'freigabe', 'belegzahlung') then ${e.sourceId} end,
       a.document_id, w.document_id, c.document_id, bv.document_id, geteilt.document_id) as document_id
@@ -46,8 +56,8 @@ const KETTE = sql`kette(id, anfang) as (
 const leistungstag = (r: SQL) => sql`coalesce(${r}.service_date, ${r}.service_to, ${r}.service_from, ${r}.issue_date)`;
 
 /**
- * Leistungsdatum nach dem Anfang der Kette. Den Erlös einer Anzahlung bei Bilanzierung bucht Haben erst mit der Leistung der
- * Schlussrechnung (advance-invoice.ts), an der Quelle steht aber die Anzahlung: Es zählt der Leistungstag der Schlussrechnung.
+ * Leistungsdatum nach dem Anfang der Kette. Der Erlös einer Anzahlung entsteht bei Bilanzierung erst mit der Leistung der
+ * Schlussrechnung, an der Quelle steht aber die Anzahlung: Es zählt der Leistungstag der Schlussrechnung.
  */
 const LEISTUNG = sql`
   with recursive ${KETTE}
@@ -59,34 +69,52 @@ const LEISTUNG = sql`
   left join lateral (
     select min(${leistungstag(sql`s`)}) as tag
     from invoice_lines p join invoices s on s.id = p.invoice_id
-    where r.advance_type = 'anzahlung' and r.advance_accounting = 'deferred' and p.deduction_of = r.id
+    where z.bilanz and r.advance_type = 'anzahlung' and p.deduction_of = r.id
       and s.kind = 'rechnung' and s.status = 'final' and s.replaces_invoice_id is null
   ) schluss on true`;
 
 /**
- * Belegdatum der Rechnung bzw. des Belegs. Zwei Gegenbuchungen haben keinen eigenen Beleg:
+ * Welcher Beleg eine Bilanzbuchung ausgelöst hat: der aus der Kette ihrer Quelle, der in derselben Transaktion festgeschrieben
+ * wurde. Beide Zeitpunkte setzt now() der Datenbank, sie sind dann gleich; locked_at der Rechnung käme von der Uhr der App.
+ */
+const AUSLOESER = sql`bilanz as (
+    select ${e.id}, ${e.sourceId}, ${e.createdAt} from ${e} where ${BILANZBUCHUNG}
+  ), folge as (
+    select id, coalesce(corrects_id, case when variant is null then replaces_invoice_id end) as vorgaenger from invoices where status = 'final'
+  ), belege(anfang, id) as (
+    select distinct source_id, source_id from bilanz
+    union
+    select b.anfang, f.id from folge f join belege b on f.vorgaenger = b.id
+  ), ausloeser as (
+    select b.id as entry_id, min(i.issue_date) as tag
+    from bilanz b
+    join belege on belege.anfang = b.source_id
+    join invoices i on i.id = belege.id
+    join audit_log a on a.table_name = 'invoices' and a.row_id = i.id::text and a.at = b.created_at
+      and a.new_value ->> 'locked_at' is not null and a.old_value ->> 'locked_at' is null
+    group by b.id
+  )`;
+
+/**
+ * Belegdatum der Rechnung bzw. des Belegs, mit zwei Ausnahmen:
  *
- * - Das Storno eines Eingangsbelegs hebt ihn im selben Zeitraum auf, solange der nicht gemeldet ist (cancellationDate, gleiches
- *   Buchungsdatum): Es zählt dann mit dem Beleg, sonst am Tag des Stornos.
- * - Die Korrektur einer Rechnung mit späterer Leistung bei Bilanzierung bucht Haben an der ursprünglichen Rechnung
- *   (advance-vat.ts): Sie zählt am Tag der Korrektur.
+ * - Das Storno eines Eingangsbelegs hat keinen eigenen Beleg. Es hebt ihn meist im selben Zeitraum auf (cancellationDate,
+ *   gleiches Buchungsdatum) und zählt dann mit ihm; ist der Zeitraum gemeldet oder war es eine Barzahlung, am Tag des Stornos.
+ * - Eine Bilanzbuchung zählt mit dem Beleg, der sie ausgelöst hat. Löst eine Schlussrechnung den Erlös der Anzahlung aus, zählt er
+ *   mit der Anzahlung; stammt die noch aus der EÜR, steht ihr Erlös dort schon, und die Bilanzbuchung zählt am Buchungstag.
  */
 const BELEG = sql`
-  with recursive ${KETTE}
+  with recursive ${AUSLOESER}
   select z.entry_id, case
       when z.quelle = 'document' and z.gebucht <> z.urspruenglich then z.gebucht
-      when z.quelle = 'invoice' and r.advance_accounting = 'deferred' and korrektur.tag is not null then z.gebucht
+      when z.bilanz and ausloeser.tag is not null then ausloeser.tag
+      when z.bilanz and r.advance_accounting is null then z.gebucht
       else coalesce(r.issue_date, d.document_date, z.gebucht)
     end as datum
   from (${ZIELE}) z
+  left join ausloeser on ausloeser.entry_id = z.entry_id
   left join invoices r on r.id = z.invoice_id
-  left join documents d on d.id = z.document_id
-  -- Als Join statt exists: Je Buchung die Kette zu durchsuchen dauert bei tausenden Rechnungen Sekunden
-  left join (
-    select distinct kette.anfang, k.issue_date as tag
-    from kette join invoices k on k.id = kette.id
-    where k.id <> kette.anfang and k.status = 'final'
-  ) korrektur on korrektur.anfang = r.id and korrektur.tag = z.gebucht`;
+  left join documents d on d.id = z.document_id`;
 
 /** Datum einer Buchung und, außer beim Buchungsdatum, die Unterabfrage, die es liefert (Spalten entry_id und datum) */
 export interface Datumsbezug {

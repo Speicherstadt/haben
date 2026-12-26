@@ -390,9 +390,9 @@ Welches Datum einer Buchung über den Zeitraum entscheidet, wählst du daneben:
 Bei Belegdatum und Leistungsdatum gilt:
 
 - Skonto, Kursdifferenzen, Ausbuchungen und Verrechnungen zählen mit ihrer Rechnung oder ihrem Beleg, auch wenn sie später gebucht sind.
-- Storno und Korrektur einer Rechnung zählen beim Leistungsdatum wie die ursprüngliche Rechnung, beim Belegdatum mit ihrem eigenen Datum. Stornierst du einen Beleg, hebt das Storno ihn an seinem Belegdatum auf; ist der Zeitraum schon gemeldet, zählt es am Tag des Stornos.
+- Storno und Korrektur einer Rechnung zählen beim Leistungsdatum wie die ursprüngliche Rechnung, beim Belegdatum mit ihrem eigenen Datum. Stornierst du einen Beleg, hebt das Storno ihn an seinem Belegdatum auf; bei Barzahlung oder in einem schon gemeldeten Zeitraum zählt es am Tag des Stornos.
 - Ein Leistungszeitraum wird nicht aufgeteilt: Der ganze Betrag zählt am letzten Tag.
-- Bei Bilanzierung zählt der Erlös einer Anzahlung beim Leistungsdatum mit der Leistung der Schlussrechnung.
+- Eine Anzahlung zählt beim Leistungsdatum an ihrem eigenen Tag, bei Bilanzierung mit der Leistung der Schlussrechnung.
 - Buchungen ohne Rechnung oder Beleg zählen nach Buchungsdatum, etwa Abschreibungen, Löhne, Pauschalen, Direktbuchungen und Buchungen von Hand.
 
 Über **Alle Zeiträume** ergeben Buchungs-, Beleg- und Leistungsdatum dieselben Summen.

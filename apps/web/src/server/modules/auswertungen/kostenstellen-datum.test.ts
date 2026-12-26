@@ -18,7 +18,7 @@ describe.skipIf(!testDatabaseUrl)("Datumsbezug der Kostenstellenauswertung (Post
     ansicht = await import("./kostenstellen-ansicht.ts");
     belege = await import("../belege/index.ts");
     // Die gemeldete Voranmeldung eines Tests, den Rest leert die Umgebung
-    await leeren(u.sql)`truncate vat_returns cascade`;
+    await leeren(u.sql)`truncate vat_returns, accounting_transitions, audit_log cascade`;
   });
 
   /** Ertrag minus Aufwand je Monat (JJJJ-MM), Monate ohne Betrag fehlen; aus den Buchungen, geprüft gegen die Summen der Monate */
@@ -219,12 +219,59 @@ describe.skipIf(!testDatabaseUrl)("Datumsbezug der Kostenstellenauswertung (Post
     await alleGleich();
   });
 
-  it("GmbH: Korrektur einer Rechnung mit späterer Leistung zählt nach Belegdatum am eigenen Tag", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll", rechtsform: "gmbh" });
-    const r = await rechnung("2026-10-05", "2026-11-01", "2026-11-30");
-    await korrektur(u, r.id, [{ netto: -20_000, satz: 1900 }], { datum: "2027-01-15" });
-    expect(await jeMonat("leistung")).toEqual({ "2026-11": 80_000 });
-    expect(await jeMonat("beleg")).toEqual({ "2026-10": 100_000, "2027-01": -20_000 });
+  describe("GmbH: Storno und Korrektur, die Haben an der ursprünglichen Rechnung bucht, zählen nach Belegdatum am eigenen Tag", () => {
+    beforeEach(() => firma(u, { kontenrahmen: "SKR04", versteuerung: "soll", rechtsform: "gmbh" }));
+
+    it.each([
+      ["vor", "2027-01-15"],
+      ["am Tag", "2027-01-31"],
+      ["nach", "2027-03-01"],
+    ])("Korrektur %s der Leistung", async (_, datum) => {
+      const r = await rechnung("2026-12-10", "2027-01-01", "2027-01-31");
+      await korrektur(u, r.id, [{ netto: -20_000, satz: 1900 }], { datum });
+      expect(await jeMonat("beleg")).toEqual({ "2026-12": 100_000, [datum.slice(0, 7)]: -20_000 });
+      expect(await jeMonat("leistung")).toEqual({ "2027-01": 80_000 });
+      await alleGleich();
+    });
+
+    it("Storno vor der Leistung, auch mit einer Korrektur", async () => {
+      const r = await rechnung("2026-12-10", "2027-02-01", "2027-02-28");
+      await korrektur(u, r.id, [{ netto: -20_000, satz: 1900 }], { datum: "2026-12-20" });
+      await u.invoices.cancelInvoice(actor, r.id, "2027-01-15");
+      expect(await jeMonat("beleg")).toEqual({ "2026-12": 80_000, "2027-01": -80_000 });
+      expect(await jeMonat("leistung")).toEqual({});
+      await alleGleich();
+    });
+
+    it("Ersatzrechnung nach einem Storno und deren Korrektur", async () => {
+      const r = await rechnung("2026-10-05", "2026-11-01", "2026-11-30");
+      await u.invoices.cancelInvoice(actor, r.id, "2026-12-20");
+      const ersatz = await rechnung("2027-01-10", "2026-11-01", "2026-11-30", 100_000, { replacesInvoiceId: r.id });
+      await korrektur(u, ersatz.id, [{ netto: -20_000, satz: 1900 }], { datum: "2027-03-01" });
+      expect(await jeMonat("beleg")).toEqual({ "2026-10": 100_000, "2026-12": -100_000, "2027-01": 100_000, "2027-03": -20_000 });
+      expect(await jeMonat("leistung")).toEqual({ "2026-11": 80_000 });
+      await alleGleich();
+    });
+  });
+
+  it("Einzelunternehmen mit Soll: Korrektur am Tag der Leistung lässt die Rechnung an ihrem Belegdatum", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const r = await rechnung("2026-12-10", "2027-01-01", "2027-01-31");
+    await korrektur(u, r.id, [{ netto: -20_000, satz: 1900 }], { datum: "2027-01-31" });
+    expect(await jeMonat("beleg")).toEqual({ "2026-12": 100_000, "2027-01": -20_000 });
+    await alleGleich();
+  });
+
+  it("Wechsel von der EÜR zur Bilanz: Die Bilanzbuchung einer früheren Anzahlung zählt mit der Leistung, nicht noch einmal im alten Jahr", async () => {
+    const wechsel = await import("../gewinnermittlung/index.ts");
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const anzahlung = await rechnung("2026-10-05", null, null, 30_000, { variant: "abschlag", advanceType: "anzahlung" });
+    await u.sql`insert into year_closings (year) values (2026)`;
+    const { stand, balances } = await wechsel.bilanzEntwurf({ year: 2027, kind: "wechsel" }, "2028-03-01");
+    await wechsel.bilanzFestschreiben(actor, { year: 2027, kind: "wechsel", stand, balances, corrections: [], bestaetigt: true }, "2028-03-01");
+    await rechnung("2027-02-10", "2027-01-01", "2027-01-20", 100_000, { variant: "schluss", deducts: [anzahlung.id] });
+    expect(await jeMonat("leistung")).toEqual(await jeMonat("buchung"));
+    expect((await jeMonat("beleg"))["2026-10"]).toBe(30_000);
     await alleGleich();
   });
 });
