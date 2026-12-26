@@ -1,7 +1,7 @@
 import { type FintsTestbank, startFintsTestbank } from "@haben/import/fints-testbank";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fetchFromForConnect, storedFetchFrom } from "../../../lib/bank-connect.ts";
+import { fetchFromFields, storedFetchFrom } from "../../../lib/bank-connect.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 const PRODUKT = "HABENTESTPRODUKT01";
@@ -60,10 +60,7 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
   async function absenden(konten: string[], gewaehlt?: string, hinzufuegen = false) {
     const vorbelegt = hinzufuegen ? null : await imFormular();
     const tag = gewaehlt ?? vorbelegt ?? "2026-01-01";
-    const zugang = {
-      ...{ blz: BLZ, url: bank.url, benutzer: "max", pin: "12345" },
-      ...{ fetchFrom: fetchFromForConnect(tag, HEUTE), fetchFromUnchanged: vorbelegt === null ? undefined : tag === vorbelegt },
-    };
+    const zugang = { blz: BLZ, url: bank.url, benutzer: "max", pin: "12345", ...fetchFromFields(tag, vorbelegt, HEUTE) };
     const wahl = await fints.fintsVerbinden(ACTOR, zugang, HEUTE);
     if (wahl.art !== "verfahren") throw new Error(`Verfahren erwartet, nicht ${wahl.art}`);
     const schritt = await vorgang.vorgangFortsetzen(ACTOR, wahl.vorgang, { verfahren: 921 });
@@ -91,7 +88,7 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
     await sql`
       with datei as (
         insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
-        select id, 'umsaetze.csv', 'datei', 'csv', '2025-12-01', ${bis}, 1, 0 from bank_accounts where iban = ${iban} returning id, bank_account_id)
+        select id, 'umsaetze.csv', 'datei', 'csv', ${bis}, ${bis}, 1, 0 from bank_accounts where iban = ${iban} returning id, bank_account_id)
       insert into bank_transactions (bank_account_id, import_id, booking_date, amount, purpose, dedup_hash)
       select bank_account_id, id, ${bis}, 500, 'Aus einer Datei', 'datei' from datei`;
   }
@@ -118,6 +115,13 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
     await abgebrochen([GIRO], gewaehlt);
     expect(await imFormular()).toBe(gewaehlt);
     expect(await abrufTage(() => absenden([GIRO]))).toEqual({ [GIRO]: gewaehlt });
+  });
+
+  it("behält den Tag, wenn die Person das Feld leert, auch bei einem wieder angehakten Konto", async () => {
+    await abgebrochen([RUECKLAGE], UMZUG);
+    expect(await abrufTage(() => absenden([RUECKLAGE], ""))).toEqual({ [RUECKLAGE]: UMZUG });
+    await absenden([STEUER], "2026-09-01");
+    expect(await abrufTage(() => absenden([STEUER, RUECKLAGE], ""))).toMatchObject({ [RUECKLAGE]: UMZUG });
   });
 
   it("schließt ohne gewählten Tag weiter an Umsätze aus einer Datei an", async () => {
@@ -221,6 +225,13 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       expect(await abrufTage(() => absenden([RUECKLAGE], "2026-09-01", true))).toEqual({ [RUECKLAGE]: "2026-09-01" });
       await abgebrochen([GIRO], UMZUG);
       expect(await abrufTage(() => absenden([GIRO], undefined, true))).toEqual({ [GIRO]: "2026-01-01" });
+    });
+
+    it("nimmt den Tag im Formular auch für ein Konto, das ohne gewählten Tag bei einem anderen Zugang wartet", async () => {
+      await abgebrochen([STEUER]);
+      await sql`update fints_connections set login = 'erika'`;
+      await absenden([GIRO], UMZUG, true);
+      expect(await abrufTage(() => absenden([GIRO, STEUER]))).toMatchObject({ [STEUER]: UMZUG });
     });
 
     it("übergeht ein ausgeschlossenes Konto, das noch nie abgerufen wurde", async () => {

@@ -35,3 +35,9 @@ export function storedFetchFrom(accounts: readonly StoredAccount[], today: strin
 export function fetchFromForConnect(value: string, today: string): string | null {
   return !value || value === defaultFetchFrom(today) ? null : value;
 }
+
+/** Was FinTS zum Tag mitschickt; stored: der vorbelegte bei „Zugang ändern“, sonst null. Ein geleertes Feld ändert ihn nicht. */
+export function fetchFromFields(value: string, stored: string | null, today: string) {
+  const day = value || stored || "";
+  return { fetchFrom: fetchFromForConnect(day, today), fetchFromUnchanged: stored === null ? undefined : day === stored };
+}

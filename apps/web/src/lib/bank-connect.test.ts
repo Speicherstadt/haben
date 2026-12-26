@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultFetchFrom, fetchFromForConnect, storedFetchFrom } from "./bank-connect.ts";
+import { defaultFetchFrom, fetchFromFields, fetchFromForConnect, storedFetchFrom } from "./bank-connect.ts";
 
 describe("Umsätze abrufen ab", () => {
   it("steht anfangs auf dem Jahresbeginn", () => {
@@ -14,6 +14,17 @@ describe("Umsätze abrufen ab", () => {
   it("schickt einen selbst gewählten Tag mit (Umzug unter dem Jahr)", () => {
     expect(fetchFromForConnect("2026-11-01", "2026-11-02")).toBe("2026-11-01");
     expect(fetchFromForConnect("2025-12-01", "2026-11-02")).toBe("2025-12-01");
+  });
+
+  it.each([
+    ["stehen gelassen", "2026-07-01", "2026-07-01", { fetchFrom: "2026-07-01", fetchFromUnchanged: true }],
+    ["geleert, also stehen gelassen", "", "2026-07-01", { fetchFrom: "2026-07-01", fetchFromUnchanged: true }],
+    ["neu gewählt", "2026-09-01", "2026-07-01", { fetchFrom: "2026-09-01", fetchFromUnchanged: false }],
+    ["neu gewählter Jahresbeginn", "2026-01-01", "2026-07-01", { fetchFrom: null, fetchFromUnchanged: false }],
+    ["Bank hinzufügen", "2026-07-01", null, { fetchFrom: "2026-07-01", fetchFromUnchanged: undefined }],
+    ["Bank hinzufügen, geleert", "", null, { fetchFrom: null, fetchFromUnchanged: undefined }],
+  ])("schickt bei FinTS mit, ob der Tag stehen geblieben ist: %s", (_fall, value, stored, erwartet) => {
+    expect(fetchFromFields(value, stored, "2026-11-02")).toEqual(erwartet);
   });
 
   describe("bei „Zugang ändern“", () => {

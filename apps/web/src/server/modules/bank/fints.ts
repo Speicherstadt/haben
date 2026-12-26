@@ -195,6 +195,15 @@ async function fintsAbgerufenAb(tx: Tx, bankAccountId: string): Promise<string |
   return row?.von ?? null;
 }
 
+type MitKonten = Pick<typeof schema.fintsConnections.$inferSelect, "accounts">;
+
+/** Das Konto, wie es bisher verbunden ist. Wartet es bei einem anderen Zugang ohne gewählten Tag auf den ersten Abruf, gilt es als neu (#4211). */
+function bisherigesKonto(alle: MitKonten[], bisher: MitKonten | undefined, bankAccountId: string): BankConnectionAccount | undefined {
+  const konto = alle.flatMap((o) => o.accounts).find((a) => a.bankAccountId === bankAccountId);
+  const wartet = konto && !konto.syncedTo && !konto.fetchFrom;
+  return wartet && !bisher?.accounts.includes(konto) ? undefined : konto;
+}
+
 /**
  * „Umsätze abrufen ab“ eines Kontos nach dem Verbinden. Lässt die Person den Tag bei „Zugang ändern“ stehen, behält jedes
  * Konto seinen; für eines, das dazukommt, gilt er nur, wenn es keinen früheren Abruf gibt und keine Umsätze davor enden,
@@ -230,13 +239,14 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
   const { id, accounts, beenden, abgewaehlt } = await withActor(v.actor, async (tx) => {
     await verbindungenSperren(tx);
     const alle = await tx.select().from(schema.fintsConnections);
+    const bisher = alle.find((o) => o.bankCode === v.zugang.blz && o.login === v.zugang.benutzer);
     const accounts: BankConnectionAccount[] = [];
     for (const konto of gewaehlt) {
       const iban = ibanVon(konto);
       const [bekannt] = await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, iban));
       const bankAccount = await accountForIban(tx, iban, `${bankName}${konto.product ? ` ${konto.product}` : ""} …${iban.slice(-4)}`.slice(0, 100));
       if (!bekannt) neu.push(bankAccount.name);
-      const vorher = alle.flatMap((o) => o.accounts).find((a) => a.bankAccountId === bankAccount.id);
+      const vorher = bisherigesKonto(alle, bisher, bankAccount.id);
       accounts.push({
         uid: iban,
         iban,
@@ -246,7 +256,6 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
         ...(await kontoAbrufTag(tx, v, bankAccount.id, vorher)),
       });
     }
-    const bisher = alle.find((o) => o.bankCode === v.zugang.blz && o.login === v.zugang.benutzer);
     const weg = (bisher?.accounts ?? []).map((a) => a.bankAccountId).filter((bid) => !accounts.some((a) => a.bankAccountId === bid));
     const abgewaehlt =
       weg.length === 0

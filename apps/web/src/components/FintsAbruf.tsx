@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
-import { fetchFromForConnect, storedFetchFrom } from "../lib/bank-connect.ts";
+import { defaultFetchFrom, fetchFromFields, storedFetchFrom } from "../lib/bank-connect.ts";
 import { errorMessage, formatDate } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { getBankOverview } from "../server/functions/bank.ts";
@@ -151,8 +151,8 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
   const [benutzer, setBenutzer] = useState(vorlage?.login ?? "");
   const [kundenId, setKundenId] = useState(vorlage?.customerId ?? "");
   const [pin, setPin] = useState("");
-  const [storedFrom] = useState(storedFetchFrom(vorlage?.accounts ?? [], today));
-  const [fetchFrom, setFetchFrom] = useState(storedFrom);
+  const [storedFrom] = useState(vorlage && storedFetchFrom(vorlage.accounts, today));
+  const [fetchFrom, setFetchFrom] = useState(storedFrom ?? defaultFetchFrom(today));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
@@ -179,8 +179,7 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
         benutzer,
         kundenId: kundenId.trim() || undefined,
         pin,
-        fetchFrom: fetchFromForConnect(fetchFrom, today),
-        fetchFromUnchanged: vorlage ? fetchFrom === storedFrom : undefined,
+        ...fetchFromFields(fetchFrom, storedFrom, today),
       };
       await antwort(await connect({ data }));
     } catch (e) {
