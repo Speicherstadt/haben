@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { fehlertext } from "../../fehlertext.ts";
@@ -110,6 +110,17 @@ async function protokolliert(actor: string, id: string, now: Date, ausloeser: Ab
   );
 }
 
+/** Den Stand nach dem Abruf festhalten; hat jemand währenddessen Konto oder ersten Tag geändert, gilt die Einstellung (#4137) */
+function standFesthalten(actor: string, { row }: Verbindung, values: Partial<typeof schema.pspConnections.$inferInsert>) {
+  const { id, accountId, abrufStart } = schema.pspConnections;
+  return withActor(actor, (tx) =>
+    tx
+      .update(schema.pspConnections)
+      .set(values)
+      .where(and(eq(id, row.id), eq(accountId, row.accountId), eq(abrufStart, row.abrufStart))),
+  );
+}
+
 async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: string, now: Date): Promise<AbrufErgebnis> {
   const { row, adapter } = verbindung;
   const result: AbrufErgebnis = {
@@ -137,12 +148,12 @@ async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: s
     result.entries = lieferung.eintraege;
     result.messages.push(...lieferung.hinweise);
     const stand = await uebernehmen(actor, verbindung, lieferung, fenster, now, result);
-    await update(actor, id, { lastSyncAt: now, lastError: null, fetchFrom: startNachFehler, ...stand });
+    await standFesthalten(actor, verbindung, { lastSyncAt: now, lastError: null, fetchFrom: startNachFehler, ...stand });
   } catch (error) {
     const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Ein Konflikt hält nur das Konto an; der Abruf selbst lief (#2874)
     result.konflikt = error instanceof BankError;
-    await update(actor, id, { lastError: meldung, fetchFrom: startNachFehler });
+    await standFesthalten(actor, verbindung, { lastError: meldung, fetchFrom: startNachFehler });
     result.error = meldung;
   }
   return result;

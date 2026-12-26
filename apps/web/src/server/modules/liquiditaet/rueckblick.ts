@@ -3,7 +3,7 @@ import { checkBalanceContinuity } from "@haben/import";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
-import { abgerufenBis, listAccounts } from "../bank/index.ts";
+import { abgerufeneZeitraeume, listAccounts } from "../bank/index.ts";
 import { kontoStand } from "./konten.ts";
 
 /*
@@ -96,15 +96,20 @@ export async function liquiditaetsRueckblick(
   return { aufnahmen: liste.map((a) => a.datum), rueckblick: ergebnis, hinweise };
 }
 
+/** Der spätere Tag aus letztem Import und Abruf; ein Abruf, der erst nach einer Lücke zum Import beginnt, zählt nicht */
+function bekanntBis(datum: string | null, abruf: { von: string; bis: string } | undefined): string | null {
+  if (!abruf || (datum && (abruf.bis <= datum || abruf.von > addDays(datum, 1)))) return datum;
+  return abruf.bis;
+}
+
 /** Die Konten im Startstand mit ihrem heutigen Stand; `fehlend` zählt die inzwischen ausgeschlossenen */
 async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ konten: AufnahmeKonto[]; fehlend: number }> {
-  const abgerufen = await abgerufenBis();
+  const abgerufen = await abgerufeneZeitraeume();
   const konten = (await listAccounts())
     .filter((a) => ids.includes(a.id))
     .map((a): AufnahmeKonto => {
       const { stand, datum } = kontoStand(a);
-      const abruf = abgerufen.get(a.id) ?? null;
-      const bekannt = datum && (!abruf || datum > abruf) ? datum : abruf;
+      const bekannt = bekanntBis(datum, abgerufen.get(a.id));
       const ausAuszug = a.purpose !== "zahlungsdienstleister" && a.lastImport?.closingBalance != null;
       // Nach der Stilllegung kommt nichts mehr: Der letzte Stand gilt weiter
       const stillgelegt = a.closedOn !== null && a.closedOn < heute;
