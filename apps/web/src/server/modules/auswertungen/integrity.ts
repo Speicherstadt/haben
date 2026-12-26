@@ -122,6 +122,7 @@ async function integrityRows(tx: Tx): Promise<{ rows: IntegrityRow[]; limit: num
               from integrity_explanations x
               join audit_log a on a.table_name = 'integrity_explanations' and a.row_id = x.id::text and a.action = 'INSERT'
                and a.actor = x.created_by and to_jsonb(x) @> (a.new_value - 'created_at')
+               and x.created_at = (a.new_value ->> 'created_at')::timestamptz
              where x.kind = p.art and x.table_name = p.tabelle and x.row_id = p.zeile
                and x.audit_seq is not distinct from p.seq and x.finding = p.befund
                and x.state_hash = haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund, split_part(x.state_hash, ':', 1)::int)
@@ -136,15 +137,13 @@ async function integrityRows(tx: Tx): Promise<{ rows: IntegrityRow[]; limit: num
   }
 }
 
-/** Trennt erklärte Befunde von neuen. Ein Vermerk, den die Prüfung selbst meldet, etwa wegen seines Datums, gilt nicht. */
+/** Trennt erklärte Befunde von neuen */
 function trenneErklaerte(rows: IntegrityRow[]): { problems: IntegrityProblem[]; erklaert: ExplainedProblem[] } {
-  const ungueltig = new Set(rows.filter((r) => r.tabelle === "integrity_explanations").map((r) => r.zeile));
   const problems: IntegrityProblem[] = [];
   const erklaert: ExplainedProblem[] = [];
   for (const { vermerk, begruendung, von, am, nr, seq, ...rest } of rows) {
     const problem = { ...rest, seq: seq === null ? null : Number(seq) };
-    if (vermerk && !ungueltig.has(vermerk))
-      erklaert.push({ ...problem, erklaerung: { begruendung: begruendung!, von: von!, am: new Date(am!), nr: Number(nr) } });
+    if (vermerk) erklaert.push({ ...problem, erklaerung: { begruendung: begruendung!, von: von!, am: new Date(am!), nr: Number(nr) } });
     else problems.push(problem);
   }
   return { problems, erklaert };

@@ -182,6 +182,23 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     expect(erklaert.map((x) => x.erklaerung.begruendung)).toEqual(["Vom Inhaber geklärt"]);
   });
 
+  it.each([
+    ["Begründung", (tx: postgres.TransactionSql, id: string) => tx`update integrity_explanations set reason = 'Anders' where row_id = ${id}`],
+    [
+      "Datum",
+      (tx: postgres.TransactionSql, id: string) => tx`update integrity_explanations set created_at = created_at - interval '1 year' where row_id = ${id}`,
+    ],
+  ])("lässt nach einem Vermerk mit geändertem Feld (%s) einen neuen zu", async (_feld, aendere) => {
+    const id = await kassenzeile();
+    await vorbei((tx) => tx`update cash_entries set amount = 654 where id = ${id}`);
+    const [p] = (await befunde(id)).neu;
+    await erklaere(p!, "Erster");
+    await vorbei((tx) => aendere(tx, id));
+    expect(await befunde(id)).toEqual({ neu: [p], erklaert: [] });
+    await erklaere(p!, "Zweiter");
+    expect((await befunde(id)).erklaert.map((x) => x.erklaerung.begruendung)).toEqual(["Zweiter"]);
+  });
+
   it("meldet einen Abbruch der Prüfung, wenn die Tabelle der Vermerke fehlt, statt mit einem Fehler zu enden", async () => {
     await sql`alter table integrity_explanations rename to weg`;
     try {
