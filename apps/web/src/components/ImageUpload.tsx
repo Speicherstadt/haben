@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
 import { useLoadedState } from "../lib/use-loaded-state.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -68,6 +68,7 @@ export function ImageUpload({
   const { busy, notice, run, setNotice } = useAction();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pendingFallback, setPendingFallback] = useState<{ base64: string; reasons: string[] } | null>(null);
+  const hochladen = useRef<HTMLButtonElement>(null);
 
   // Erst melden, dann zeigen: So ist der Loader frisch, sobald das Bild dasteht
   const change = (work: () => Promise<unknown>, text: string) =>
@@ -107,6 +108,7 @@ export function ImageUpload({
           disabled={busy || disabled}
           aria-describedby={describedBy}
           inputLabel={texts.fileLabel}
+          knopfRef={hochladen}
           onFiles={([file]) => file && onFile(file)}
         >
           {current ? texts.replace : texts.upload}
@@ -131,6 +133,7 @@ export function ImageUpload({
         open={pendingFallback !== null}
         title="PDF nur als Bild verwenden?"
         confirmLabel="Als Bild speichern"
+        fokusDanach={hochladen}
         onConfirm={() => {
           if (!pendingFallback) return;
           const base64 = pendingFallback.base64;

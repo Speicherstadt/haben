@@ -692,7 +692,7 @@ test("Feld aus der gemeinsamen Komponente: Nur der Name klickt, der Hinweis geh�
   await expect(feld).toBeFocused();
 
   const adresszusatz = page.getByRole("textbox", { name: "Adresszusatz", exact: true });
-  await expect(adresszusatz).toHaveAccessibleDescription(/Abteilung, c\/o, Gebäude/);
+  await expect(adresszusatz).toHaveAccessibleDescription("c/o, Gebäude, Stockwerk");
 });
 
 /**
