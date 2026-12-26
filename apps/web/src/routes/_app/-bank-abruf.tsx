@@ -49,7 +49,7 @@ export function useKontoAbruf(
   const eb = useEnableBankingAbruf({ sync: data.sync, connecting, setConnecting, result, wahl, von });
   const fints = useFintsAbruf(data.fints, fintsZustand);
   const psp = usePspAbruf(data.zahlungsdienstleister);
-  /** Ein Konflikt ist geklärt, bis zum nächsten Abruf */
+  /** Ein Konflikt ist geklärt, bis zum nächsten Abruf oder zum Trennen */
   const [geklaert, setGeklaert] = useState<Notice>(null);
 
   const finde = (z: Zugang) => ({
@@ -99,6 +99,7 @@ export function useKontoAbruf(
   }
 
   function trennen(z: Zugang) {
+    setGeklaert(null);
     const v = finde(z);
     if (v.eb) eb.trennenFragen(v.eb);
     else if (v.fints) fints.trennenFragen(v.fints);

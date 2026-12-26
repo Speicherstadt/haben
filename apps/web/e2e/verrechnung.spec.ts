@@ -381,6 +381,32 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
   await expect(page.locator(".konto-hinweis")).toHaveCount(0);
 });
 
+test("Verbindungen: „Trennen“ nimmt die Meldung zum geklärten Konflikt weg, danach folgt kein Abruf mehr (#4267)", async () => {
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  try {
+    const geliefert = { bookingDate: day(-3), amount: -9900, currency: "EUR", counterpartyName: "Hosting Nord GmbH", purpose: "Kundennummer 4711", index: 0 };
+    await sql`insert into import_conflicts (movement_id, kind, booking_date, amount, currency, details, transaction, bank_import_id)
+      select id, 'payment', booking_date, -9900, 'EUR', 'd3', ${sql.json(geliefert)}, (select id from bank_imports where sha256 = ${"b".repeat(64)})
+      from import_movements where source_event_id = 'ER-1003' and component = 'main'`;
+  } finally {
+    await sql.end();
+  }
+  await gehe(page, "/einstellungen?bereich=bank");
+  const zeile = page.getByRole("row").filter({ hasText: "Geschäftskonto" });
+  await zeile.getByRole("button", { name: "Klären" }).click();
+  const klaeren = page.getByRole("dialog", { name: "Konflikt klären" });
+  await klaeren.getByRole("button", { name: "Klären" }).click();
+  const meldung = page.getByRole("status").filter({ hasText: "Geschäftskonto: Geklärt; der nächste Abruf übernimmt das Konto wieder." });
+  await fokusAuf(page, meldung);
+
+  await zeile.getByRole("button", { name: "Weitere Aktionen für Geschäftskonto" }).click();
+  await page.getByRole("menuitem", { name: "Trennen" }).click();
+  const trennen = page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "trennen" });
+  await expect(trennen).toBeVisible();
+  await expect(meldung).toHaveCount(0);
+  await trennen.getByRole("button", { name: "Abbrechen" }).click();
+});
+
 test("Keine Fehler im Browser", () => {
   expect(pageErrors).toEqual([]);
 });
