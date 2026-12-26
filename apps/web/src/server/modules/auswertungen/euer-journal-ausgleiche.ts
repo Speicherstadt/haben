@@ -188,38 +188,31 @@ export async function verrechneteRechnungen(q: Db | Tx, ids: string[]): Promise<
   return result;
 }
 
-/** Eine Rechnung, zu der es eine Korrektur und einen Skonto oder Forderungsausfall gibt, auch einen aufgehobenen (#3907) */
-export interface KorrekturUndAusbuchung {
+/** Eine Rechnung, deren Einnahmen die EÜR nach einer Korrektur so aufteilt wie die Voranmeldung (#3907) */
+export interface KorrigierteRechnung {
   /**
-   * Ab dieser Position im Audit-Log gibt es beides; was davor gebucht ist, rechnet wie ohne, damit es bleibt, wie es war. Melden die
-   * Zahlungen, zählt die Zahlung mit, die den Rest im selben Schritt ausbucht: Ihr Anteil richtet sich schon nach ihm (#4136).
+   * Ab dieser Position im Audit-Log gibt es eine Korrektur und einen Skonto oder Forderungsausfall, auch einen aufgehobenen; bei
+   * Soll genügt eine Verrechnung. Was davor gebucht ist, rechnet wie ohne, damit es bleibt, wie es war. Melden die Zahlungen, zählt
+   * die Zahlung mit, die den Rest im selben Schritt ausbucht: Ihr Anteil richtet sich schon nach ihm (#4136).
    */
   ab: number;
-  /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlung vor Leistung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
+  /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlungsrechnung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
   zahlungenMelden: boolean;
   /** Nur mit Kostenstellen: die Buchungen ihrer Korrekturen und die über Bank oder Kasse, die sie erstatten */
   belege?: readonly Buchung[] | undefined;
   erstattungen?: readonly Buchung[] | undefined;
 }
 
-/** Je Rechnung mit Ausbuchung unter `ausgleiche`, ab wann sie eine Korrektur hat; ohne gebuchte Korrektur fehlt sie */
-export async function korrekturUndAusbuchungJe(
+/** Je Rechnung unter `ids` die Position ihrer ersten gebuchten Korrektur, mit Kostenstellen auch `belege` und `erstattungen` */
+async function korrekturenJe(
   q: Db | Tx,
-  ausgleiche: ReadonlyMap<string, Buchung[]>,
-  mitKostenstellen = false,
-): Promise<Map<string, KorrekturUndAusbuchung>> {
-  /** Je Rechnung die Positionen ihrer ersten Ausbuchung und der ersten Buchung in deren Schritt */
-  const ausgebucht = new Map(
-    [...ausgleiche].flatMap(([id, liste]) => {
-      const erste = liste.find((b) => istAusbuchung(b.kontenrahmen, b.zeilen));
-      const beginn = liste.find((b) => b.schritt === erste?.schritt);
-      return erste ? [[id, { position: erste.position ?? Infinity, schritt: beginn?.position ?? Infinity }] as const] : [];
-    }),
-  );
+  ids: string[],
+  mitKostenstellen: boolean,
+): Promise<Map<string, { position: number } & Pick<KorrigierteRechnung, "belege" | "erstattungen">>> {
   const { invoices: i, journalEntries: e } = schema;
   const korrekturen = new Map<string, string[]>();
   const rechnungVon = new Map<string, string>();
-  for (const block of bloecke([...ausgebucht.keys()]))
+  for (const block of bloecke(ids))
     for (const r of await q
       .select({ rechnung: i.correctsId, buchung: e.id, korrektur: i.id })
       .from(i)
@@ -236,15 +229,39 @@ export async function korrekturUndAusbuchungJe(
   if (mitKostenstellen)
     for (const [id, liste] of await ausgleichsBuchungenJe(q, [...rechnungVon.keys()]))
       for (const b of liste) if (!istAusbuchung(b.kontenrahmen, b.zeilen)) anhaengen(erstattungenVon, rechnungVon.get(id)!, b);
+  const erste = (buchungen: string[]) => Math.min(...buchungen.map((buchung) => position.get(buchung) ?? Infinity));
+  return new Map([...korrekturen].map(([id, liste]) => [id, { position: erste(liste), belege: belegeVon.get(id), erstattungen: erstattungenVon.get(id) }]));
+}
+
+/** Unter den Rechnungen mit Ausbuchung (`ausgleiche`) oder Verrechnung die, für die KorrigierteRechnung gilt */
+export async function korrigierteRechnungen(
+  q: Db | Tx,
+  ausgleiche: ReadonlyMap<string, Buchung[]>,
+  verrechnungen: ReadonlyMap<string, readonly Verrechnung[]>,
+  mitKostenstellen = false,
+): Promise<Map<string, KorrigierteRechnung>> {
+  /** Je Rechnung die Positionen ihrer ersten Ausbuchung und der ersten Buchung in deren Schritt */
+  const ausgebucht = new Map(
+    [...ausgleiche].flatMap(([id, liste]) => {
+      const erste = liste.find((b) => istAusbuchung(b.kontenrahmen, b.zeilen));
+      const beginn = liste.find((b) => b.schritt === erste?.schritt);
+      return erste ? [[id, { position: erste.position ?? Infinity, schritt: beginn?.position ?? Infinity }] as const] : [];
+    }),
+  );
+  const korrigiert = await korrekturenJe(q, [...ausgebucht.keys()], mitKostenstellen);
+  const { invoices: i } = schema;
   const taxes = invoiceTaxReader(q);
-  const result = new Map<string, KorrekturUndAusbuchung>();
-  for (const block of bloecke([...korrekturen.keys()]))
+  const result = new Map<string, KorrigierteRechnung>();
+  const ids = [...new Set([...korrigiert.keys(), ...verrechnungen.keys()])];
+  await taxes.preload(ids);
+  for (const block of bloecke(ids))
     for (const r of await q.select({ id: i.id, issueDate: i.issueDate, correctsId: i.correctsId }).from(i).where(inArray(i.id, block))) {
-      const korrigiert = Math.min(...korrekturen.get(r.id)!.map((id) => position.get(id) ?? Infinity));
       const zahlungenMelden = await taxes.paymentsReportVat(r);
-      const { position: ausbuchung, schritt } = ausgebucht.get(r.id)!;
-      const ab = Math.max(korrigiert, zahlungenMelden ? schritt : ausbuchung);
-      result.set(r.id, { ab, zahlungenMelden, belege: belegeVon.get(r.id), erstattungen: erstattungenVon.get(r.id) });
+      const verrechnet = zahlungenMelden ? [] : (verrechnungen.get(r.id) ?? []).map((v) => v.position);
+      const ausbuchung = ausgebucht.get(r.id)?.[zahlungenMelden ? "schritt" : "position"];
+      const { position, ...buchungen } = korrigiert.get(r.id) ?? {};
+      const beides = position === undefined ? [] : [Math.max(position, ausbuchung!)];
+      if (verrechnet.length + beides.length > 0) result.set(r.id, { ab: Math.min(...verrechnet, ...beides), zahlungenMelden, ...buchungen });
     }
   return result;
 }

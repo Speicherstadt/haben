@@ -1,6 +1,6 @@
 import { euerKostenanteile, istAusbuchung, istEuerSteueranteil, saldierterKostenstand, zahlungsStand, type BasisPoints, type Kontenrahmen } from "@haben/core";
 import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
-import type { KorrekturUndAusbuchung, Verrechnung } from "./euer-journal-ausgleiche.ts";
+import type { KorrigierteRechnung, Verrechnung } from "./euer-journal-ausgleiche.ts";
 import type { Buchung, Zeile } from "./euer-journal-buchungen.ts";
 import {
   gebuchtVor4180,
@@ -144,7 +144,7 @@ const ausbuchungFolgt = (z: Buchung, a: Buchung) =>
  * Ob `b` bei Ist den Rest im Schritt einer Zahlung ausbucht und beide gebucht sind wie vor #4180: ohne erstattete Korrektur immer,
  * sonst nur ältere (gebuchtVor4180). Dann zählen sie auch wie davor, damit frühere Jahre bleiben, wie sie waren.
  */
-function zaehltWieVor4180(b: Buchung, rechnung: Pick<Buchung, "kontenrahmen" | "zeilen">, ausgleiche: readonly Buchung[], korrektur?: KorrekturUndAusbuchung) {
+function zaehltWieVor4180(b: Buchung, rechnung: Pick<Buchung, "kontenrahmen" | "zeilen">, ausgleiche: readonly Buchung[], korrektur?: KorrigierteRechnung) {
   if (!korrektur?.zahlungenMelden || !ausgleiche.some((zahlung) => ausbuchungFolgt(zahlung, b))) return false;
   const bisDahin = (a: Buchung) => a.position! <= b.position!;
   const { belege = [], erstattungen = [] } = korrektur;
@@ -163,10 +163,9 @@ interface Umstaende {
    * (unbezahlterTeil), wie er an einer Position im Audit-Log war
    */
   unbezahlt?: ((position: number) => Verrechnung) | undefined;
-  /** Zweiteres: Die Erstattung nimmt die Sätze der Zahlungen zurück, gleich was gespeichert ist */
+  /** Bei Soll, wenn für jene Rechnung `korrektur` gilt: Die Erstattung nimmt die Sätze der Zahlungen zurück, gleich was gespeichert ist */
   wieGezahlt?: boolean;
-  /** Eine Rechnung mit Korrektur und Ausbuchung (korrekturUndAusbuchungJe) */
-  korrektur?: KorrekturUndAusbuchung | undefined;
+  korrektur?: KorrigierteRechnung | undefined;
 }
 
 /** Mit jeder Steuerzeile für sich oder je Steuerschlüssel mit einer (steuerJeSchluessel) */
@@ -215,9 +214,9 @@ function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | und
  * nehmen das Entgelt der Gegenrechnung aus dem Mix, und zwar an ihrer Stelle in der Reihenfolge der Buchungen — eine Zahlung
  * davor verteilt sich über die volle Rechnung, eine danach über den Rest (#877).
  *
- * Sobald die Rechnung eine Korrektur und eine Ausbuchung hat (`korrektur`), zählen Ausbuchungen und Zahlungen, wie sie gebucht
- * sind (#3907): Die Ausbuchung trägt dann nur die Sätze, die nach der Korrektur übrig sind, auch wenn noch nichts verrechnet ist,
- * und der gespeicherte Anteil steht auch in der Voranmeldung.
+ * Sobald die Rechnung eine Korrektur und eine Ausbuchung hat, bei Soll schon mit einer Verrechnung (`korrektur`), zählen
+ * Ausbuchungen und Zahlungen, wie sie gebucht sind (#3907): Die Ausbuchung trägt dann nur die Sätze, die nach der Korrektur übrig
+ * sind, auch wenn noch nichts verrechnet ist, und der gespeicherte Anteil steht auch in der Voranmeldung.
  *
  * Bei Soll meldet die Voranmeldung Rechnung, Korrektur und Ausbuchung, nicht die Zahlungen. Tragen Zahlungen von vor der
  * Verrechnung noch die Sätze der vollen Rechnung, wichen die Einnahmen davon ab. Solange die Rechnung erledigt ist, gilt deshalb
@@ -231,8 +230,8 @@ function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | und
  *
  * Eine Erstattung auf ein Storno, dessen Rechnung verrechnet war oder eine Korrektur und eine Ausbuchung hatte (`unbezahlt`,
  * unbezahlterTeil), nimmt die Sätze der Zahlungen zurück, vor #3862 bzw. #4136 die des Stornos. Welches von beidem, sagt ihr
- * gespeicherter Anteil. Mit Korrektur und Ausbuchung sind es bei Soll immer die der Zahlungen (`wieGezahlt`): Die Voranmeldung
- * meldet die Erstattung nicht, und am Ende bleibt keine Einnahme.
+ * gespeicherter Anteil. Gilt `korrektur`, sind es bei Soll immer die der Zahlungen (`wieGezahlt`): Die Voranmeldung meldet die
+ * Erstattung nicht, und am Ende bleibt keine Einnahme.
  */
 export function rechnungsAnteile(
   kr: Kontenrahmen,
@@ -303,12 +302,12 @@ export function rechnungsAnteile(
     // Zahlungen vor einer Aufhebung bleiben beim damaligen Rest
     aktiv = verrechnetNach(aktiv, ereignis);
     const original = hebtAuf ? eigene.get(hebtAuf) : undefined;
-    const mitBeidem = korrektur !== undefined && position >= korrektur.ab;
-    // Davor bleibt jede Steuerzeile für sich, sonst verschöbe die Ausbuchung Cents früherer Zahlungen
-    const sicht = mitBeidem ? jeSchluessel : jeZeile;
+    const korrigiert = korrektur !== undefined && position >= korrektur.ab;
+    // Davor bleibt jede Steuerzeile für sich, sonst verschöben sich Cents früherer Zahlungen
+    const sicht = korrigiert ? jeSchluessel : jeZeile;
     erfasst = sicht.stand(erfasst);
-    const anteil = zahlung ? eigenerAnteil(zahlung, position, mitBeidem, sicht, erfasst) : leer;
-    const danach = zahlung && mitBeidem ? ausbuchungDanach(zahlung) : undefined;
+    const anteil = zahlung ? eigenerAnteil(zahlung, position, korrigiert, sicht, erfasst) : leer;
+    const danach = zahlung && korrigiert ? ausbuchungDanach(zahlung) : undefined;
     const eigen = original ? verrechneStand(leer, original, -1) : danach ? mitAusbuchungDanach(anteil, danach, sicht) : anteil;
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
     eigene.set(id, eigen);
@@ -316,18 +315,18 @@ export function rechnungsAnteile(
       gebucht = new Map(
         hebtAuf
           ? [...gebucht].filter(([g]) => g !== hebtAuf)
-          : [...gebucht, [id, mitKosten ? mitgezogen(zahlung, zeilen, { erfasst, gebucht, folgtSteuer: mitBeidem ? folgtSteuer : undefined, danach }) : []]],
+          : [...gebucht, [id, mitKosten ? mitgezogen(zahlung, zeilen, { erfasst, gebucht, folgtSteuer: korrigiert ? folgtSteuer : undefined, danach }) : []]],
       );
     bei.set(id, { verrechnet: jeGegenrechnung(aktiv, new Map()), gebucht });
   }
-  // let: ob die Rechnung bis zu diesem Tag beides hat; davor gibt es keine Berichtigung.
-  let gibtBeides = false;
+  // let: ob `korrektur` an diesem Tag gilt; davor gibt es keine Berichtigung.
+  let korrekturGilt = false;
   const berichtigung = berichtigungen(ereignisse, eigene, leer, ({ position, erstattet }, stand) => {
-    gibtBeides ||= korrektur !== undefined && erstattet === undefined && position >= korrektur.ab;
-    const rest = gibtBeides && !korrektur!.zahlungenMelden ? jeSchluessel.rest(stand.verrechnet) : undefined;
+    korrekturGilt ||= korrektur !== undefined && erstattet === undefined && position >= korrektur.ab;
+    const rest = korrekturGilt && !korrektur!.zahlungenMelden ? jeSchluessel.rest(stand.verrechnet) : undefined;
     const fehlt = rest && fehlbetrag(kr, rest, jeSchluessel.stand(stand.erfasst));
     if (!mitKosten) return fehlt ?? leer;
-    return verrechneStand(fehlt ?? leer, umgehaengt(gibtBeides ? jeSchluessel : jeZeile, stand, leer, bei, fehlt && rest?.gesamt), 1);
+    return verrechneStand(fehlt ?? leer, umgehaengt(korrekturGilt ? jeSchluessel : jeZeile, stand, leer, bei, fehlt && rest?.gesamt), 1);
   });
   const wirkungen = ereignisse.map((e) => [e.id, verrechneStand(bringtNichts(e) ? leer : eigene.get(e.id)!, berichtigung.get(e.id)!, 1)] as const);
   if (mitKosten) for (const [id, w] of wirkungen) kosten!.set(id, w.kosten);
