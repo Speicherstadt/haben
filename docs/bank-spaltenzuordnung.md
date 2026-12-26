@@ -18,7 +18,10 @@ Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau
 
 Manche Banken und Kreditkarten schreiben Ausgänge nicht mit einem Minus:
 
-- **Soll und Haben:** Jeder Betrag unter „Soll“ ist ein Ausgang, mit und ohne Minus, ein Betrag unter „Haben“ ein Eingang. Trägt er dort ein Minus, könnte er ein Storno sein, etwa eine zurückgebuchte Gutschrift; Haben übernimmt die Zeile dann nicht. Sieh auf dem Kontoauszug nach und trag den Umsatz [von Hand](bank-von-hand.md) ein, das geht bei Konten ohne Abruf.
+- **Soll und Haben:** Jeder Betrag unter „Soll“ ist ein Ausgang, mit und ohne Minus, ein Betrag unter „Haben“ ein Eingang. Trägt er dort ein Minus, könnte er ein Storno sein, etwa eine zurückgebuchte Gutschrift; Haben übernimmt die Zeile dann nicht.
+
+    Zeigt der Kontoauszug einen Ausgang, importierst du zuerst die übrigen Umsätze und holst die Zeile danach aus derselben Datei nach: **Zuordnung ändern**, „Soll“ und „Haben“ auf **nicht übernehmen**, **Betrag** auf die Spalte „Haben“. Schon vorhandene Umsätze überspringt Haben hier, auch wenn der Dialog vor Dubletten warnt. Stell die Zuordnung danach auf demselben Weg zurück, sonst fehlen im nächsten Export alle Ausgänge.
+
 - **Richtung:** Steht neben einem Betrag ohne Vorzeichen eine Spalte, die Ausgang oder Eingang nennt, ordnest du sie als **Richtung** zu. Heißt sie etwa `CdtDbtInd` oder „S/H“, schlägt Haben sie vor, bei „Soll/Haben“ und „Richtung“ nur, wenn darin eine der Angaben unten steht. Tragen Beträge schon ein Plus oder Minus und widerspricht ihnen keine Angabe, schlägt Haben die Richtung nicht vor: Dann zählt das Vorzeichen. Groß- und Kleinschreibung ist egal:
 
     | Ausgang | Eingang |
