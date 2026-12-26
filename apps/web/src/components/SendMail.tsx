@@ -11,7 +11,7 @@ import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
 import { Field } from "./Field.tsx";
-import { type SendTime, SendTimeFields, seenMail } from "./ScheduledMail.tsx";
+import { type SendTime, SendTimeFields, seenAfterSend, seenInForm, seenMail } from "./ScheduledMail.tsx";
 import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 import { TemplateChoice } from "./SendMailTemplate.tsx";
@@ -132,7 +132,8 @@ function useMailSubmit(
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // Der Stand beim Öffnen: Lädt die Seite im Hintergrund nach, hat ihn hier noch niemand gesehen
-  const [seen, setSeen] = useState(() => seenMail(scheduled));
+  const [seenOnPage, setSeen] = useState(() => seenMail(scheduled));
+  const seen = seenInForm(seenOnPage, state.schedule?.planned);
   useFokusNachSperre(busy);
   const { sendTime } = state;
   const {
@@ -158,9 +159,10 @@ function useMailSubmit(
       return null;
     }
     const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen, seen } });
-    // Die Meldung steht gleich im Formular; wer danach noch einmal sendet, weiß es
-    if (!result.ok && result.unresolved) setSeen(seen && { ...seen, unresolved: true });
-    if (!result.ok) return `${result.unresolved ? "Ungeklärt" : "Nicht gesendet"}: ${result.error}`;
+    if (!result.ok) {
+      setSeen(seenAfterSend(seen, result));
+      return `${result.unresolved ? "Ungeklärt" : "Nicht gesendet"}: ${result.error}`;
+    }
     await onDone(`An ${state.to} gesendet.`);
     return null;
   }

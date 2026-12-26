@@ -7,7 +7,7 @@ vi.mock("../server/functions/invoice-mail.ts", () => ({ cancelPlannedMail: () =>
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: () => undefined }) }));
 
-const { isOpen, ScheduledMailEntry, seenMail } = await import("./ScheduledMail.tsx");
+const { isOpen, ScheduledMailEntry, seenAfterSend, seenInForm, seenMail } = await import("./ScheduledMail.tsx");
 
 const mail = (overrides: Partial<ScheduledMail> = {}): ScheduledMail => ({
   id: "geplant",
@@ -76,5 +76,19 @@ describe("Geplanter Versand am Beleg (#4062)", () => {
     expect(seenMail(mail({ status: "unresolved" }))).toEqual({ id: "geplant", unresolved: true });
     // Ein entfallener ist nicht mehr offen: „Angebot senden“ muss danach gehen
     expect([seenMail(mail({ status: "dropped" })), seenMail(null)]).toEqual([null, null]);
+  });
+
+  it("kennt erst das Formular den geplanten Versand, meldet es ihn, ohne eine Warnung zu behaupten", () => {
+    const seite = { id: "geplant", unresolved: true };
+    expect(seenInForm(null, { id: "formular" })).toEqual({ id: "formular", unresolved: false });
+    expect(seenInForm(seite, { id: "formular" })).toBe(seite);
+    expect([seenInForm(null, null), seenInForm(null, undefined)]).toEqual([null, null]);
+  });
+
+  it("weiß nach der Meldung „Ungeklärt“ davon, nach einem gescheiterten Versand nicht", () => {
+    const seen = { id: "geplant", unresolved: false };
+    expect(seenAfterSend(seen, { unresolved: true })).toEqual({ id: "geplant", unresolved: true });
+    expect(seenAfterSend(seen, {})).toBe(seen);
+    expect(seenAfterSend(null, { unresolved: true })).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Notice, useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { cancelPlannedMail } from "../server/functions/invoice-mail.ts";
-import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
+import type { ScheduledMail, SeenMail } from "../server/modules/rechnungen/index.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
@@ -52,7 +52,15 @@ export function SendTimeFields({
 export const isOpen = (scheduled: ScheduledMail | null): scheduled is ScheduledMail => scheduled !== null && scheduled.status !== "dropped";
 
 /** Was die Seite gerade zeigt, für den Server: Ging der Eintrag inzwischen hinaus oder ist das ungeklärt, lehnt er ab, statt doppelt zu senden */
-export const seenMail = (scheduled: ScheduledMail | null) => (isOpen(scheduled) ? { id: scheduled.id, unresolved: scheduled.status === "unresolved" } : null);
+export const seenMail = (scheduled: ScheduledMail | null): SeenMail =>
+  isOpen(scheduled) ? { id: scheduled.id, unresolved: scheduled.status === "unresolved" } : null;
+
+/** Geplant wurde erst, nachdem die Seite geladen war: Dann zeigt ihn nur das Formular, und eine Warnung dazu stand nirgends */
+export const seenInForm = (page: SeenMail, planned: { id: string } | null | undefined): SeenMail =>
+  page ?? (planned ? { id: planned.id, unresolved: false } : null);
+
+/** „Ungeklärt“ steht danach im Formular; wer von dort noch einmal sendet, weiß es */
+export const seenAfterSend = (seen: SeenMail, result: { unresolved?: boolean }): SeenMail => (seen && result.unresolved ? { ...seen, unresolved: true } : seen);
 
 /** Kennung des Knopfs, der das Versandformular öffnet: am geplanten Eintrag oder, ohne einen, darunter; es gibt immer nur einen */
 export const OPEN_MAIL_ID = "open-mail-form";
