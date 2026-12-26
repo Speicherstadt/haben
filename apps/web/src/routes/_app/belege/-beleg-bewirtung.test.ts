@@ -131,6 +131,8 @@ describe("Angaben zur Bewirtung im Formular", () => {
         betraege: gespeichert84,
       });
     expect(hinweis(daten())).toBe("Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.");
+    // Auch solange der Betrag noch fehlt: Der Abschnitt steht schon da
+    expect(hinweis(daten(), [{ ...neuePosition([], 1900), category: "bewirtung" }])).toBe("Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.");
     expect(hinweis(daten(), rechnung(), { occasion: "Relaunch", participants: "Max Mustermann\nErika Beispiel" })).toBe(
       "Die Angaben zur Bewirtung sind noch nicht bestätigt.",
     );

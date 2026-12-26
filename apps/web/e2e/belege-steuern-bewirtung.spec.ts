@@ -5,7 +5,7 @@ import { receiptJpeg } from "./belegbild.ts";
 import { blattFertig, bruttoFeld, gesamtLautBeleg, kategorieFeld, positionKnopf, positionOeffnen, positionsKarte } from "./beleg-positionen.ts";
 import { day, USER } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, belegMenue, durchlaufSeite } from "./einrichtung.ts";
+import { axeVerstoesse, belegMenue, durchlaufSeite, enterFreeText } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
@@ -63,7 +63,7 @@ async function fotografieren(browser: Browser, datei: string): Promise<void> {
   await handy.goto(`/belege/${(await sql`select id from documents where filename = ${datei}`)[0]!.id}`);
   await warteAufHydrierung(handy);
   belegUrl = new URL(handy.url()).pathname;
-  await handy.getByLabel("Lieferant", { exact: true }).fill("Gasthaus Zur Linde");
+  await enterFreeText(handy.getByLabel("Lieferant", { exact: true }), "Gasthaus Zur Linde");
   await handy.getByLabel("Belegdatum").fill(day(-1));
 }
 
@@ -73,9 +73,12 @@ test("Handy: Der Abschnitt erscheint mit der Kategorie Bewirtung und sagt, was f
   await positionOeffnen(handy);
   await waehleKategorie(kategorieFeld(handy), "bewirtung");
   await blattFertig(handy);
+  await expect(stand()).toContainText("Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.");
   // Ohne Betrag gingen die Angaben beim Speichern verloren; Haben fragt zuerst danach
   await angaben().getByLabel("Anlass").fill("Relaunch");
   await handy.locator(".action-bar").getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(positionKnopf(handy)).toHaveAccessibleDescription(/Trag zuerst den Betrag ein\./);
+  await positionOeffnen(handy);
   await expect(bruttoFeld(handy)).toHaveAccessibleDescription(/Trag zuerst den Betrag ein\./);
   await bruttoFeld(handy).fill("119,00");
   await blattFertig(handy);

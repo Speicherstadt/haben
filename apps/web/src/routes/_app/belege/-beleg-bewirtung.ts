@@ -153,7 +153,7 @@ export function hinweisImFormular(
   /** `betraege`: die Höhe, die der Server beim Öffnen gespeichert hatte; `hoeheGleich`: Das Formular trägt sie noch (hoehenstand) */
   { positionen, hoeheGleich, betraege }: { positionen: readonly PositionState[]; hoeheGleich: boolean; betraege: Bewirtungsbetraege },
 ): string | null {
-  if (!hatBewirtung(gefuellt(positionen).map(alsKategorie))) return null;
+  if (!hatBewirtung(positionen.map(alsKategorie))) return null;
   const gleich = !eingetragen(felder, beleg, daten) && daten.fassungen.length > 0 && hoeheGleich;
   return bewirtungHinweis(gleich ? daten.fassungen : [{ ...bewirtungsangaben(felder, beleg), ...betraege, confirmed: false }, ...daten.fassungen], betraege);
 }
