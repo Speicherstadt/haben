@@ -1,5 +1,5 @@
 {
-  "id": "1c6984b3-613b-4eeb-9e3e-26ed4cf0fec1",
+  "id": "6d9e3233-05ef-4ed3-ba5b-0b4c21488f68",
   "prevId": "72d085dd-1f1b-4996-b825-2c92b43ac709",
   "version": "7",
   "dialect": "postgresql",
@@ -6674,6 +6674,13 @@
           "notNull": true,
           "default": true
         },
+        "quote_reminder_days": {
+          "name": "quote_reminder_days",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
+        },
         "mindestbestand": {
           "name": "mindestbestand",
           "type": "bigint",
@@ -6790,6 +6797,10 @@
         "company_erste_jahreserklaerung": {
           "name": "company_erste_jahreserklaerung",
           "value": "\"company\".\"erste_jahreserklaerung\" between 2000 and 2099"
+        },
+        "company_quote_reminder_days": {
+          "name": "company_quote_reminder_days",
+          "value": "\"company\".\"quote_reminder_days\" between 0 and 90"
         },
         "company_mindestbestand": {
           "name": "company_mindestbestand",
@@ -28694,12 +28705,6 @@
         "password_login_disabled_at": {
           "name": "password_login_disabled_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "overview_cards": {
-          "name": "overview_cards",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

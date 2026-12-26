@@ -4408,8 +4408,15 @@
     {
       "idx": 629,
       "version": "7",
-      "when": 1798267678900,
-      "tag": "0629_uebersicht_karten",
+      "when": 1798249515421,
+      "tag": "0629_angebot_nachfassen",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1798268351373,
+      "tag": "0630_uebersicht_karten",
       "breakpoints": true
     }
   ]

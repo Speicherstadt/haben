@@ -5,7 +5,15 @@ import { daysUntil, formatDate, formatDateTime, formatLongDate } from "../../lib
 import { EricHinweis } from "../../components/EricHinweis.tsx";
 import { KleinunternehmerHinweise } from "../../components/KleinunternehmerHinweise.tsx";
 import { shownAtFirst } from "../../components/TrimmedList.tsx";
-import { UebersichtAufgaben, belegeAufgaben, fristAufgaben, mindestbestandAufgaben, ordneAufgaben, type Todo } from "../../components/UebersichtAufgaben.tsx";
+import {
+  UebersichtAufgaben,
+  angebotAufgaben,
+  belegeAufgaben,
+  fristAufgaben,
+  mindestbestandAufgaben,
+  ordneAufgaben,
+  type Todo,
+} from "../../components/UebersichtAufgaben.tsx";
 import { umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { UebersichtAnpassen } from "../../components/UebersichtAnpassen.tsx";
 import { UebersichtKarten, type KartenInhalt } from "../../components/UebersichtKarten.tsx";
@@ -15,6 +23,7 @@ import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../.
 import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getInvoiceSummary } from "../../server/functions/invoices.ts";
 import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts";
+import { getExpiringQuotes } from "../../server/functions/quotes.ts";
 import { getOverviewCards } from "../../server/functions/uebersicht.ts";
 import { getOverview } from "../../server/functions/vat.ts";
 import { einrichtungsAufgaben } from "../../lib/einrichtung.ts";
@@ -25,14 +34,15 @@ import styles from "../../styles/uebersicht.css?url";
 
 export const Route = createFileRoute("/_app/")({
   loader: async () => {
-    const [vat, invoices, backup, mindestbestand, karten] = await Promise.all([
+    const [vat, invoices, backup, mindestbestand, angebote, karten] = await Promise.all([
       getOverview(),
       getInvoiceSummary(),
       getBackupStatus(),
       getMindestbestandWarnung(),
+      getExpiringQuotes(),
       getOverviewCards(),
     ]);
-    return { ...vat, invoices, backup, mindestbestand, karten };
+    return { ...vat, invoices, backup, mindestbestand, angebote, karten };
   },
   head: () => ({ meta: [{ title: tabTitel("Übersicht") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: OverviewPage,
@@ -176,11 +186,13 @@ function OverviewPage() {
   const schreiben = useBereichAktiv("rechnungserstellung");
   const mahnwesen = useBereichAktiv("mahnwesen");
   const elsterHinweise = useBereichAktiv("elsterhinweise");
+  const angebote = useBereichAktiv("/angebote");
   const todos: Todo[] = [...einrichtungsAufgaben(einrichtung), ...ustIdAufgaben(data.ustIdUngueltig)];
   todos.push(
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
+    ...(angebote ? angebotAufgaben(data.angebote) : []),
     ...bankAufgaben(data),
   );
   if (data.invoices.overdueCount > 0) {
