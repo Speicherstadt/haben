@@ -135,6 +135,7 @@ import { Route as ApiRechnungsanhangIdRouteImport } from './routes/api/rechnungs
 import { Route as ApiStandardanhangIdRouteImport } from './routes/api/standardanhang/$id'
 import { Route as ApiSvProtokollIdRouteImport } from './routes/api/sv-protokoll/$id'
 import { Route as ApiUeberweisungIdRouteImport } from './routes/api/ueberweisung/$id'
+import { Route as ApiUnterlageIdRouteImport } from './routes/api/unterlage/$id'
 import { Route as ApiUstidBestaetigungIdRouteImport } from './routes/api/ustid-bestaetigung/$id'
 import { Route as ApiUstvaIdRouteImport } from './routes/api/ustva/$id'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
@@ -821,6 +822,11 @@ const ApiUeberweisungIdRoute = ApiUeberweisungIdRouteImport.update({
   path: '/api/ueberweisung/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUnterlageIdRoute = ApiUnterlageIdRouteImport.update({
+  id: '/api/unterlage/$id',
+  path: '/api/unterlage/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUstidBestaetigungIdRoute = ApiUstidBestaetigungIdRouteImport.update({
   id: '/api/ustid-bestaetigung/$id',
   path: '/api/ustid-bestaetigung/$id',
@@ -1159,6 +1165,7 @@ export interface FileRoutesByFullPath {
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
   '/api/ueberweisung/$id': typeof ApiUeberweisungIdRoute
+  '/api/unterlage/$id': typeof ApiUnterlageIdRoute
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -1327,6 +1334,7 @@ export interface FileRoutesByTo {
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
   '/api/ueberweisung/$id': typeof ApiUeberweisungIdRoute
+  '/api/unterlage/$id': typeof ApiUnterlageIdRoute
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -1497,6 +1505,7 @@ export interface FileRoutesById {
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
   '/api/ueberweisung/$id': typeof ApiUeberweisungIdRoute
+  '/api/unterlage/$id': typeof ApiUnterlageIdRoute
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -1667,6 +1676,7 @@ export interface FileRouteTypes {
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
     | '/api/ueberweisung/$id'
+    | '/api/unterlage/$id'
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
@@ -1835,6 +1845,7 @@ export interface FileRouteTypes {
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
     | '/api/ueberweisung/$id'
+    | '/api/unterlage/$id'
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
@@ -2004,6 +2015,7 @@ export interface FileRouteTypes {
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
     | '/api/ueberweisung/$id'
+    | '/api/unterlage/$id'
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
@@ -2124,6 +2136,7 @@ export interface RootRouteChildren {
   ApiStandardanhangIdRoute: typeof ApiStandardanhangIdRoute
   ApiSvProtokollIdRoute: typeof ApiSvProtokollIdRoute
   ApiUeberweisungIdRoute: typeof ApiUeberweisungIdRoute
+  ApiUnterlageIdRoute: typeof ApiUnterlageIdRoute
   ApiUstidBestaetigungIdRoute: typeof ApiUstidBestaetigungIdRoute
   ApiUstvaIdRoute: typeof ApiUstvaIdRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
@@ -3034,6 +3047,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUeberweisungIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/unterlage/$id': {
+      id: '/api/unterlage/$id'
+      path: '/api/unterlage/$id'
+      fullPath: '/api/unterlage/$id'
+      preLoaderRoute: typeof ApiUnterlageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ustid-bestaetigung/$id': {
       id: '/api/ustid-bestaetigung/$id'
       path: '/api/ustid-bestaetigung/$id'
@@ -3577,6 +3597,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStandardanhangIdRoute: ApiStandardanhangIdRoute,
   ApiSvProtokollIdRoute: ApiSvProtokollIdRoute,
   ApiUeberweisungIdRoute: ApiUeberweisungIdRoute,
+  ApiUnterlageIdRoute: ApiUnterlageIdRoute,
   ApiUstidBestaetigungIdRoute: ApiUstidBestaetigungIdRoute,
   ApiUstvaIdRoute: ApiUstvaIdRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
