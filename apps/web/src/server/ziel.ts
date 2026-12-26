@@ -1,4 +1,5 @@
 import { lookup } from "node:dns/promises";
+import { connect, type LookupFunction, type Socket } from "node:net";
 import { inNetwork, parseIp, parseNetwork } from "@speicherstadt/auth-security/ip";
 import { ueberProxy } from "./ausgehender-proxy.ts";
 import { UserError } from "./errors.ts";
@@ -28,6 +29,8 @@ const gesperrt = (adresse: string) => {
   return ip !== null && !inNetwork(ip, PODMAN_HOST) && GESPERRT.some((netz) => inNetwork(ip, netz));
 };
 
+const OHNE_ADRESSE = "Der Name löst auf keine Adresse auf";
+
 /** Hostname der URL ohne Klammern einer IPv6-Adresse */
 export const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");
 
@@ -52,12 +55,51 @@ export class GesperrtesZiel extends UserError {
 }
 
 /**
- * Für Verbindungen, die eine Bibliothek selbst aufbaut (SMTP, IMAP, FinTS): wirft bei einem gesperrten Ziel. Löst der Name
- * nicht auf, meldet das die Bibliothek mit ihrer eigenen Meldung.
+ * Nur für FinTS: wirft bei einem gesperrten Ziel. lib-fints ruft das globale fetch mit der Adresse der Bank auf und nimmt weder
+ * eine IP mit eigenem Namen fürs Zertifikat noch ein anderes fetch entgegen; es löst den Namen also selbst noch einmal auf. Bei
+ * HTTPS muss auch dann das Zertifikat zum Namen passen, bevor die PIN hinausgeht. Löst der Name nicht auf, meldet das lib-fints.
  */
 export async function zielPruefen(host: string): Promise<void> {
   const ziel = await zielAufloesen(host).catch(() => null);
   if (ziel && "gesperrt" in ziel) throw new GesperrtesZiel(ziel.gesperrt);
+}
+
+/**
+ * Auflösung für `net.connect` und `tls.connect`, die nur die geprüften Adressen nennt: Der Host bleibt der Name, gegen ihn gilt
+ * das Zertifikat, und mehrere Adressen versucht die Verbindung der Reihe nach (autoSelectFamily). Wirft bei einem gesperrten
+ * Ziel; löst der Name nicht auf, scheitert erst die Verbindung daran, mit der Meldung der Bibliothek.
+ */
+export async function geprueftesLookup(host: string): Promise<LookupFunction> {
+  const ziel = await zielAufloesen(host).catch((error: NodeJS.ErrnoException) => error);
+  if ("gesperrt" in ziel) throw new GesperrtesZiel(ziel.gesperrt);
+  return (_host, { all }, callback) => {
+    if (ziel instanceof Error) return callback(ziel, "");
+    if (ziel.adressen.length === 0) return callback(new Error(OHNE_ADRESSE), "");
+    const adressen = ziel.adressen.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
+    if (all) callback(null, adressen);
+    else callback(null, adressen[0]!.address, adressen[0]!.family);
+  };
+}
+
+/** Der Grund, wenn keine der Adressen erreichbar war: AggregateError selbst hat keine Meldung */
+export const verbindungsfehler = (error: unknown) => (error instanceof AggregateError ? (error.errors.at(-1) ?? error) : error);
+
+/** Offene TCP-Verbindung zur geprüften Adresse, für eine Bibliothek, die kein `lookup` annimmt (nodemailer) */
+export async function zielVerbinden(host: string, port: number, timeoutMs: number): Promise<Socket> {
+  const socket = connect({ host, port, autoSelectFamily: true, lookup: await geprueftesLookup(host) });
+  return new Promise((resolve, reject) => {
+    const scheitern = (error: unknown) => {
+      clearTimeout(frist);
+      socket.destroy();
+      reject(verbindungsfehler(error));
+    };
+    const frist = setTimeout(() => scheitern(Object.assign(new Error("Connection timeout"), { code: "ETIMEDOUT" })), timeoutMs);
+    socket.once("error", scheitern);
+    socket.once("connect", () => {
+      clearTimeout(frist);
+      resolve(socket);
+    });
+  });
 }
 
 /**
@@ -78,7 +120,7 @@ export async function fetchAnZiel(url: string, init: Omit<RequestInit, "headers"
   const aufgeloest = await Promise.race([zielAufloesen(host), abgelaufen]);
   if ("gesperrt" in aufgeloest) throw new GesperrtesZiel(aufgeloest.gesperrt);
   // let: Adressen der Reihe nach wie die Auflösung, etwa ::1 vor 127.0.0.1; die nächste nur, wenn keine Verbindung zustande kam
-  let fehler: unknown = new Error("Der Name löst auf keine Adresse auf");
+  let fehler: unknown = new Error(OHNE_ADRESSE);
   for (const adresse of aufgeloest.adressen) {
     const an = new URL(url);
     an.hostname = adresse.includes(":") ? `[${adresse}]` : adresse;
