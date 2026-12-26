@@ -125,10 +125,11 @@ Unter **Einstellungen › Bereiche** öffnet „Fragen erneut durchgehen“ die 
 
 Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen wie in der Navigation, darunter die Funktionen ohne Menüpunkt. Mit einem Haken blendest du jeden einzeln ein oder aus, mit dem Haken der Gruppe alle auf einmal; ist nur ein Teil ausgeblendet, steht er halb. Im Einrichtungsassistenten blendet „Nein“ die Menüpunkte der Frage aus, „Ja“ zeigt sie, „Weiß ich noch nicht“ lässt sie, wie sie sind.
 
-- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Einige nehmen Knöpfe an anderer Stelle mit:
+- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Einige nehmen Knöpfe oder Hinweise an anderer Stelle mit:
 
     | Menüpunkt | Fällt auch weg |
     | --- | --- |
+    | Angebote | der Hinweis auf [ablaufende Angebote](angebote.md#nachfassen) unter **Zu erledigen** |
     | Auftragsbestätigungen | die Knöpfe zur Auftragsbestätigung am Angebot |
     | Lieferscheine | „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung, und solange es noch keinen Lieferschein gibt, „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot |
     | Artikel | die Rabatte auf Artikel am Kontakt |
@@ -150,6 +151,8 @@ Darunter legt **Schnellsuche** fest, ob die [Schnellsuche](suche.md) auch Belege
 **Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
 
 Offene [Belege](belege.md) unter **Zu prüfen** stehen dort als „n Belege zu prüfen“ mit „Noch nicht gebucht“ und führen direkt zur Belegliste mit diesem Filter; gibt es keinen, fehlt der Eintrag.
+
+Mit **Anpassen** oben auf der Seite ordnest du Kennzahlen, Letzte Voranmeldungen und Letzte Rechnungen mit den Pfeilen und blendest aus, was du nicht brauchst. Die Wahl hängt an deinem Zugang: Sie gilt auf allen deinen Geräten und ändert nichts bei weiteren Inhabern. **Zu erledigen** bleibt immer oben, damit keine Frist verschwindet. **Zurücksetzen** und dann **Speichern** stellt alles wieder her. Bringt ein Update eine neue Karte mit, erscheint sie von selbst.
 
 Voranmeldungen für Zeiträume vor dem [eingestellten Beginn](fristen.md#beginn-nach-einem-umzug), ohne Angabe vor deinem ersten Buchungsmonat, zeigt die Übersicht nicht als fällig. War dein Unternehmen damals schon tätig, bleiben sie trotzdem beim Finanzamt abzugeben, wenn das niemand getan hat (§ 18 Abs. 1 UStG).
 
@@ -578,6 +581,10 @@ Unter **Einstellungen › Rechnungen › Standardanhänge für Angebote** hinter
 - Jedes **neue Angebot** bekommt sie beim ersten Speichern als Anhänge. Beim Versand sind sie vorausgewählt; im Entwurf nimmst du einen mit **Entfernen** nach einer Rückfrage heraus, wenn er für dieses Angebot nicht passt.
 - Mit dem Festschreiben sind sie wie alle Anhänge mit dem Angebot gesperrt. So bleibt nachvollziehbar, welche Fassung der AGB mit welchem Angebot ging.
 - Änderst du die Standardanhänge später, etwa mit neuen AGB, bekommen erst die danach angelegten Angebote die neue Fassung; bestehende Angebote und Entwürfe bleiben, wie sie sind. **Kopieren** übernimmt die Anhänge des kopierten Angebots, nicht die aktuellen Standardanhänge.
+
+### Ablaufende Angebote
+
+Unter **Einstellungen › Rechnungen › Ablaufende Angebote** stellst du ein, wie viele Tage vor „Gültig bis“ ein offenes Angebot zum [Nachfassen](angebote.md#nachfassen) unter **Zu erledigen** steht: ab Werk sieben, höchstens 90, mit 0 gar nicht.
 
 ### Kundennummern
 

@@ -4408,8 +4408,22 @@
     {
       "idx": 629,
       "version": "7",
-      "when": 1798249904658,
-      "tag": "0629_artikelbilder",
+      "when": 1798249515421,
+      "tag": "0629_angebot_nachfassen",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1798268351373,
+      "tag": "0630_uebersicht_karten",
+      "breakpoints": true
+    },
+    {
+      "idx": 631,
+      "version": "7",
+      "when": 1798271248475,
+      "tag": "0631_artikelbilder",
       "breakpoints": true
     }
   ]
