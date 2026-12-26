@@ -1,3 +1,4 @@
+import { sql as raw } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -214,6 +215,33 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
       await vorbei((tx) => tx`update audit_log set new_value = ${vorher!.inhalt}::text::jsonb where seq = ${vorher!.seq}`);
     }
     expect((await befunde(id)).erklaert).toHaveLength(1);
+  });
+
+  it("lässt einen Vermerk nach einem Update mit neuem Siegelformat gelten, bis jemand die neue Spalte ändert", async () => {
+    const { db } = await import("../../db/index.ts");
+    const id = await kassenzeile();
+    await vorbei((tx) => tx`delete from seals where row_id = ${id}`);
+    const offen = (await befunde(id)).neu;
+    for (const p of offen) await erklaere(p);
+    const zurueck = new Error("zurückrollen");
+    const lauf = db.transaction(async (tx) => {
+      const zahl = async () => {
+        const { problems, erklaert } = await integrity.chainProblems(tx);
+        return { neu: problems.filter((p) => p.zeile === id).length, erklaert: erklaert.filter((p) => p.zeile === id).length };
+      };
+      await tx.execute(raw`select haben_migration_begin()`);
+      await tx.execute(raw`alter table cash_entries add column vermerk boolean not null default false`);
+      const [neu] = await tx.execute<{ q: string }>(raw`select haben_seal_builder_sql('haben_doc_cash_entries_99', '{"tabelle": "cash_entries"}') as q`);
+      await tx.execute(raw.raw(neu!.q));
+      await tx.execute(raw`select haben_seal_format('cash_entries', 'haben_doc_cash_entries_99')`);
+      expect(await zahl()).toEqual({ neu: 0, erklaert: offen.length });
+      await tx.execute(raw`set local session_replication_role = replica`);
+      await tx.execute(raw`update cash_entries set vermerk = true where id = ${id}`);
+      expect(await zahl()).toEqual({ neu: offen.length, erklaert: 0 });
+      throw zurueck;
+    });
+    await expect(lauf).rejects.toBe(zurueck);
+    expect(offen.length).toBeGreaterThan(0);
   });
 
   it("meldet einen Abbruch der Prüfung, wenn die Tabelle der Vermerke fehlt, statt mit einem Fehler zu enden", async () => {
