@@ -74,6 +74,10 @@ export function planAusgenommen(form: BwaForm, zeilen: readonly PlanZeile[]): (P
     .sort(nachBetrag);
 }
 
+/** Name einer Kostenart, um die Bestandteile einer Zeile zu unterscheiden; Form 01 trennt alle außer den Fremdleistungen */
+export const planKostenartText = (kostenart: PlanKostenart): string =>
+  kostenart === "fremdleistungen" ? "Fremdleistungen" : FORM01.find((d) => d.key === form01KostenartZeile(kostenart))!.label;
+
 /** Schlüssel einer Planzeile: Je Kostenart und Herkunft gibt es jede Quelle nur einmal */
 export const planZeileSchluessel = ({ kostenart, herkunft, herkunftId }: Pick<PlanZeile, "kostenart" | "herkunft" | "herkunftId">): string =>
   `${kostenart}|${herkunft}|${herkunftId ?? ""}`;

@@ -4,6 +4,7 @@ import {
   MONTHS,
   planAnsicht,
   planBestandteile,
+  planKostenartText,
   planZeileSchluessel,
   type BwaForm,
   type Cents,
@@ -134,6 +135,9 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
 type BestandteileProps = Pick<PlanTabelleProps, "form" | "zeilen" | "onAusnehmen" | "busy"> & { zeile: PlanAnsichtZeile };
 
 function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }: BestandteileProps) {
+  const bestandteile = planBestandteile(form, zeilen, key);
+  const mehrereKostenarten = new Set(bestandteile.map((b) => b.zeile.kostenart)).size > 1;
+  const mitAktion = onAusnehmen !== undefined && bestandteile.some((b) => einzelnUebernommen(b.zeile));
   return (
     <ScrollBox label={`Woraus ${label} besteht`}>
       <table className="report-table">
@@ -145,32 +149,43 @@ function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }
             <th scope="col" className="num">
               Jahr
             </th>
+            {mitAktion && (
+              <th scope="col">
+                <span className="visually-hidden">Aktion</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
-          {planBestandteile(form, zeilen, key).map(({ zeile, jahr: betrag }) => (
-            <tr key={planZeileSchluessel(zeile)}>
-              <td>{HERKUNFT_TEXT[zeile.herkunft]}</td>
-              <th scope="row">
-                {zeile.bezeichnung || "Ohne eigenen Posten"}
-                {onAusnehmen && einzelnUebernommen(zeile) && (
-                  <>
-                    {" "}
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={busy}
-                      aria-label={`${zeile.bezeichnung || "Posten"} nicht einplanen`}
-                      onClick={() => onAusnehmen(zeile)}
-                    >
-                      Nicht einplanen
-                    </button>
-                  </>
+          {bestandteile.map(({ zeile, jahr: betrag }) => {
+            const { bezeichnung } = zeile;
+            const kostenart = planKostenartText(zeile.kostenart);
+            return (
+              <tr key={planZeileSchluessel(zeile)}>
+                <td>{HERKUNFT_TEXT[zeile.herkunft]}</td>
+                <th scope="row">
+                  {bezeichnung || (mehrereKostenarten ? kostenart : "Ohne eigenen Posten")}
+                  {bezeichnung && mehrereKostenarten && <div className="small muted">{kostenart}</div>}
+                </th>
+                <td className="num">{formatEuro(betrag)}</td>
+                {mitAktion && (
+                  <td className="num">
+                    {einzelnUebernommen(zeile) && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={busy}
+                        aria-label={`${bezeichnung && mehrereKostenarten ? `${bezeichnung}, ${kostenart},` : bezeichnung || kostenart} nicht einplanen`}
+                        onClick={() => onAusnehmen(zeile)}
+                      >
+                        Nicht einplanen
+                      </button>
+                    )}
+                  </td>
                 )}
-              </th>
-              <td className="num">{formatEuro(betrag)}</td>
-            </tr>
-          ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </ScrollBox>
