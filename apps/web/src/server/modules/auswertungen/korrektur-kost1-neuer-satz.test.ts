@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { tamper } from "./test-anhaengbar.ts";
-import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
+import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -51,6 +51,58 @@ describe.skipIf(!testDatabaseUrl)("Korrektur stellt Positionen mit und ohne Kost
     },
     60_000,
   );
+
+  /** Korrektur auf 7 % verrechnet, alles bezahlt, Verrechnung aufgehoben: Die Zahlung behält ihren Anteil zu 7 % (#4268) */
+  async function nachDemAufheben(fall: Fall) {
+    await firma(fall);
+    const id = await rechnung();
+    const korrekturId = await korrektur(id, [minus(LEHRE), { ...LEHRE, satz: 700 }]);
+    const verrechnung = await verrechne(id, korrekturId, 1_200);
+    await zahle(id, 129_700, "2026-10-05");
+    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-08");
+    return { id, korrekturId };
+  }
+  const erstatteStorno = async (id: string) => {
+    const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
+    await zahle(storno.id, -50_000, "2026-10-12");
+    return () => zahle(storno.id, -79_700, "2026-10-13");
+  };
+  const MIT_LEISTUNG = FAELLE.filter((f) => f.leistung);
+  const IST = FAELLE.filter((f) => f.versteuerung === "ist");
+
+  // 797,00 € der 1.297,00 € bleiben vorerst: 190,00 € und 7,00 € Umsatzsteuer im selben Verhältnis
+  it.each([...MIT_LEISTUNG, ...IST.filter((f) => !f.leistung)])(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Die Erstattung nach dem Storno nimmt die Steuer bei der KOST1 zurück, bei der die Zahlung sie gebucht hat",
+    async (fall) => {
+      const erstatteRest = await erstatteStorno((await nachDemAufheben(fall)).id);
+      expect((await steuer()).faellig).toEqual({ PV: 11_676, LEHRE: 430 });
+      await erstatteRest();
+      expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+      expect(await kennzahlen()).toEqual({ PV: [0, 0], LEHRE: [0, 0], zusammen: [0, 0] });
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
+
+  it.each(MIT_LEISTUNG)(
+    "$kontenrahmen/$versteuerung mit Leistungsdatum: ebenso, wenn eine zweite Korrektur die Position zu 7 % ganz zurücknimmt",
+    async (fall) => {
+      const { id } = await nachDemAufheben(fall);
+      await beleg([{ ...LEHRE, netto: -10_000, satz: 700 }], "2026-10-09", id);
+      await (await erstatteStorno(id))();
+      expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  // Die Erstattung der Korrektur bucht bei „LEHRE“ −19,00 € und 7,00 €, dazu kommen die 7,00 € aus der Zahlung
+  it.each(IST)("$kontenrahmen/ist, Leistung $leistung: Wird danach die Korrektur erstattet, bleibt die Steuer der Zahlung, wo sie steht", async (fall) => {
+    const { id, korrekturId } = await nachDemAufheben(fall);
+    await zahle(korrekturId, -1_200, "2026-10-12");
+    expect((await steuer()).faellig).toEqual({ PV: 19_000, LEHRE: -500 });
+    await zahle(id, 1_200, "2026-10-14");
+    expect(await steuer()).toEqual({ faellig: { PV: 19_000, LEHRE: 700 }, nichtFaellig: {} });
+  });
 
   /** Die Umbuchungen zum neuen Satz, wie v0.19.1 sie gebucht hat: ganz ohne KOST1 */
   const wieV0191 = () =>
