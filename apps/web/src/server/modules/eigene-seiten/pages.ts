@@ -5,7 +5,8 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { checkEmbedding, type EmbeddingResult } from "./embedding.ts";
-import { checkPageUrl, seitenFelder } from "../../../lib/seiten-url.ts";
+import type { EigeneSeiteNav } from "../../../lib/navigation.ts";
+import { checkPageUrl, seitenFelder, sharesHost } from "../../../lib/seiten-url.ts";
 
 export type CustomPage = typeof schema.customPages.$inferSelect;
 
@@ -24,9 +25,21 @@ export async function listCustomPages(): Promise<CustomPage[]> {
   return db.select().from(schema.customPages).orderBy(asc(schema.customPages.position), asc(schema.customPages.name), asc(schema.customPages.createdAt));
 }
 
-function validate(input: CustomPageInput) {
+/** Fürs Menü: Seiten von früher auf dem Hostnamen von Haben bleiben gespeichert, sind aber gesperrt */
+export async function customPagesForNavigation(): Promise<EigeneSeiteNav[]> {
+  return (await listCustomPages()).map(({ id, name, url, position, openMode }) => ({
+    id,
+    name,
+    url,
+    position,
+    openMode,
+    ...(sharesHost(url, env().BETTER_AUTH_URL) ? { blocked: true as const } : {}),
+  }));
+}
+
+function validate(input: CustomPageInput, vorhanden = false) {
   const { url, ...page } = customPageInputSchema.parse(input);
-  const checked = checkPageUrl(url, env().BETTER_AUTH_URL);
+  const checked = checkPageUrl(url, env().BETTER_AUTH_URL, { vorhanden });
   if (!checked.ok) throw new CustomPageError(checked.message);
   return { ...page, url: checked.url };
 }
@@ -35,9 +48,9 @@ export async function createCustomPage(actor: string, input: CustomPageInput): P
   return withActor(actor, (tx) => insertCustomPage(tx, input));
 }
 
-/** createCustomPage in der Transaktion des Aufrufers */
-export async function insertCustomPage(tx: Tx, input: CustomPageInput): Promise<CustomPage> {
-  const [row] = await tx.insert(schema.customPages).values(validate(input)).returning();
+/** createCustomPage in der Transaktion des Aufrufers; `vorhanden` für Seiten aus einer anderen Instanz (checkPageUrl) */
+export async function insertCustomPage(tx: Tx, input: CustomPageInput, { vorhanden = false } = {}): Promise<CustomPage> {
+  const [row] = await tx.insert(schema.customPages).values(validate(input, vorhanden)).returning();
   return row!;
 }
 

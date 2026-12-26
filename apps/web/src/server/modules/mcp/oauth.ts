@@ -1,14 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { readBodyLimited } from "../../body-limit.ts";
-import { rateLimitKey } from "@speicherstadt/auth-security/ip";
-import { clientIp } from "../../client-ip.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { freshLogin } from "../../frische-anmeldung.ts";
 import { currentTokenOwners, tokenEvent } from "../../token-responsibility.ts";
 import { AUTH_METHODS, authenticateClient, findClient, hashSecret, OAuthError, registerClient, type OAuthClient } from "./oauth-clients.ts";
+import { limited, resetOAuthRateLimit } from "./oauth-rate-limit.ts";
 import { redirectUriMatches } from "./oauth-redirect.ts";
 import { mcpEnabled, OAUTH_ACCESS_PREFIX, type TokenScope } from "./tokens.ts";
 
@@ -139,7 +138,7 @@ const codes = new Map<string, PendingCode>();
 
 export function resetOAuthStateForTests() {
   codes.clear();
-  hits.clear();
+  resetOAuthRateLimit();
 }
 
 /** Der Inhaber auf der Zustimmungsseite und wann er sich angemeldet hat */
@@ -236,9 +235,22 @@ async function exchangeCode(client: OAuthClient, form: URLSearchParams, now: Dat
   return tokens.response;
 }
 
+/** Beendet die Verbindung, deren Refresh-Token zweimal kam; ist sie schon widerrufen, bleibt es dabei */
+async function revokeReused({ id, responsibleId }: { id: string; responsibleId: string | null }, now: Date) {
+  const t = schema.mcpTokens;
+  await withActor(SYSTEM_ACTOR, async (tx) => {
+    const revoked = await tx
+      .update(t)
+      .set({ revokedAt: now })
+      .where(and(eq(t.id, id), isNull(t.revokedAt)))
+      .returning({ id: t.id });
+    if (revoked.length) await tokenEvent(tx, SYSTEM_ACTOR, "api", id, "widerrufen (Refresh-Token doppelt benutzt)", responsibleId);
+  });
+}
+
 /**
  * Refresh mit Rotation (OAuth 2.1, 4.3.1): jedes Refresh-Token gilt einmal. Taucht ein schon getauschtes wieder auf, hat
- * jemand es kopiert; dann endet die ganze Verbindung.
+ * jemand es kopiert; dann endet die ganze Verbindung, auch wenn beide Anfragen gleichzeitig kommen.
  */
 async function refresh(client: OAuthClient, form: URLSearchParams, now: Date) {
   const presented = hashSecret(form.get("refresh_token") ?? "");
@@ -252,39 +264,24 @@ async function refresh(client: OAuthClient, form: URLSearchParams, now: Date) {
       .select({ id: t.id, responsibleId: t.responsibleId })
       .from(t)
       .where(and(eq(t.previousRefreshHash, presented), eq(t.oauthClientId, client.id), isNull(t.revokedAt)));
-    if (reused)
-      await withActor(SYSTEM_ACTOR, async (tx) => {
-        await tx.update(t).set({ revokedAt: now }).where(eq(t.id, reused.id));
-        await tokenEvent(tx, SYSTEM_ACTOR, "api", reused.id, "widerrufen (Refresh-Token doppelt benutzt)", reused.responsibleId);
-      });
+    if (reused) await revokeReused(reused, now);
     throw new OAuthError("invalid_grant", "Refresh-Token ungültig.");
   }
   const owners = await currentTokenOwners(db, now);
   if (row.revokedAt || row.disabledAt || row.expiresAt <= now || !row.responsibleId || !owners.has(row.responsibleId))
     throw new OAuthError("invalid_grant", "Die Verbindung gilt nicht mehr.");
   const tokens = issueTokens(now, row.scopes);
-  // Nur tauschen, wenn noch niemand anderes mit demselben Refresh-Token schneller war
+  // Nur tauschen, wenn noch niemand anderes mit demselben Refresh-Token schneller war; sonst ist es doppelt benutzt
   const [rotated] = await db
     .update(t)
     .set({ ...tokens.columns, previousRefreshHash: presented })
     .where(and(eq(t.id, row.id), eq(t.refreshHash, presented)))
     .returning({ id: t.id });
-  if (!rotated) throw new OAuthError("invalid_grant", "Refresh-Token ungültig.");
+  if (!rotated) {
+    await revokeReused(row, now);
+    throw new OAuthError("invalid_grant", "Refresh-Token ungültig.");
+  }
   return tokens.response;
-}
-
-/* ---------- Rate-Limit je Adresse ---------- */
-
-const hits = new Map<string, number[]>();
-
-/** Gleitendes Fenster im Speicher je Client-Adresse (client-ip.ts), IPv6 je /64 wie bei Better Auth */
-function limited(request: Request, endpoint: string, max: number, windowMs: number, now = Date.now()): boolean {
-  const ip = rateLimitKey(clientIp(request) ?? "") ?? "unbekannt";
-  const key = `${endpoint}:${ip}`;
-  const recent = (hits.get(key) ?? []).filter((at) => at > now - windowMs);
-  recent.push(now);
-  hits.set(key, recent);
-  return recent.length > max;
 }
 
 /* ---------- HTTP ---------- */

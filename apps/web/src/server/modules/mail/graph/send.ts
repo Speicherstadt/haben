@@ -48,6 +48,8 @@ export function createGraphTransport(mailbox: string, deps: GraphDeps): MailTran
             method: "POST",
             headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "client-request-id": randomUUID() },
             body,
+            // Empfänger, Text und Anhänge gehen nur an Microsoft
+            redirect: "error",
             signal: AbortSignal.timeout(TIMEOUT_MS),
           });
         } catch (error) {

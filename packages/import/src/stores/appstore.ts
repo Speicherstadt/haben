@@ -1,5 +1,5 @@
 import { createPrivateKey } from "node:crypto";
-import { addReportMonths, resolveRuntime, signJwt, statusPrefix, StoreApiError, storeRequest, type StoreRuntime } from "./http.ts";
+import { addReportMonths, reportBytes, resolveRuntime, signJwt, statusPrefix, StoreApiError, storeRequest, type StoreRuntime } from "./http.ts";
 
 /*
  * Finanzberichte aus App Store Connect (GET /v1/financeReports). Für die Buchhaltung gilt der Bericht FINANCE_DETAIL
@@ -105,7 +105,7 @@ export function createAppStoreClient(options: AppStoreClientOptions): AppStoreCl
         await response.body?.cancel();
         return null;
       }
-      return new Uint8Array(await response.arrayBuffer());
+      return reportBytes(LABEL, "/v1/financeReports", response);
     },
   };
 }

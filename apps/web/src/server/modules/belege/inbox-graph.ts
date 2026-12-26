@@ -95,6 +95,7 @@ function graphClient(mailbox: string, deps: GraphInboxDeps) {
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }).catch((error: unknown) => {
       throw new InboxError(`Keine Verbindung zu Microsoft 365: ${error instanceof Error ? error.message : String(error)}`);

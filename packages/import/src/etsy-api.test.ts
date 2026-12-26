@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { authorizationUrl, createEtsyClient, createPkce, EtsyApiError, tokenFromResponse, type EtsyTokens } from "./etsy-api.ts";
+import { authorizationUrl, createEtsyClient, createPkce, EtsyApiError, exchangeCode, tokenFromResponse, type EtsyTokens } from "./etsy-api.ts";
 
 /*
  * Schnittstelle zur Etsy-API: Anmeldung, Seitenweise Abruf des Verlaufs, Erneuerung des Zugangstokens und der
@@ -98,6 +98,25 @@ describe("Etsy-Client", () => {
     const entries = await client.ledger(from, to);
 
     expect(entries.map((e) => e.entry_id)).toEqual([1, 2, 3]);
+  });
+
+  it("folgt mit Schlüssel und Token keiner Weiterleitung, weder beim Abruf noch bei der Anmeldung", async () => {
+    const wege: [string, RequestRedirect | undefined][] = [];
+    const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const { pathname } = new URL(String(input));
+      wege.push([pathname, init?.redirect]);
+      return Response.json(pathname === "/oauth/token" ? { access_token: "neu", refresh_token: "r", expires_in: 3600 } : { user_id: 1, shop_id: 2 });
+    }) as typeof globalThis.fetch;
+    const tokenUrl = "https://etsy.test/oauth/token";
+    const runtime = { ...lauf, fetch };
+    await exchangeCode({ keystring: "abc", redirectUri: "https://haben.example.de/cb", code: "c", verifier: "v", tokenUrl, runtime });
+    await createEtsyClient({ keystring: "abc", shopId: "2", tokens: ABGELAUFEN, tokenUrl, baseUrl: "https://etsy.test/v3/application", runtime }).shop();
+    expect(wege).toEqual([
+      ["/oauth/token", "error"],
+      ["/oauth/token", "error"],
+      ["/v3/application/users/me", "error"],
+      ["/v3/application/users/1/shops", "error"],
+    ]);
   });
 
   it("erneuert ein abgelaufenes Zugangstoken und meldet es zurück", async () => {

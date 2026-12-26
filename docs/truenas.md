@@ -30,7 +30,7 @@ Dienst `schluessel`, der beim ersten Start die Schlüssel erzeugt. Du änderst d
 
 Ist Port 3000 schon belegt, änderst du die linke Zahl in `3000:3000` und nimmst sie auch im Proxy.
 
-Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; die Zugänge kommen unter `app.environment`, das Passwort des Eigentümers steht als `db-passwort` im Volume `schluessel`.
+Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; das Passwort des Eigentümers steht als `db-passwort` im Volume `schluessel`. Trag beide Adressen oben in der Vorlage unter `x-datenbank` ein: Dann kann nur noch root diese Datei lesen, die App nicht mehr. Stehen sie bei dir noch unter `app.environment`, übernimm die aktuelle Vorlage.
 
 ## Schlüssel sichern
 

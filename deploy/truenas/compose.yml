@@ -9,6 +9,11 @@
 # für den Proxy, ohne Caddy, feste Containernamen. Das Backup hängt die Belege schreibbar ein, damit restore.sh ohne
 # Compose-Datei im Container haben-backup läuft (docs/truenas.md, Backup).
 
+# Optional: getrennte App- und Eigentümerzugänge (docs/truenas.md). Leer bleibt der bisherige Zugang aus db-passwort.
+x-datenbank: &datenbank
+  DATABASE_URL: ""
+  MIGRATION_DATABASE_URL: ""
+
 x-backup: &backup
   image: tristanteu/haben-backup:latest
   depends_on:
@@ -40,6 +45,8 @@ services:
     restart: "no"
     volumes:
       - schluessel:/run/haben
+    environment:
+      <<: *datenbank
     entrypoint:
       - bash
       - -c
@@ -55,6 +62,8 @@ services:
         neu backup-passwort
         # Die App läuft als Nutzer 1000; Datenbank und Backup lesen als root
         chown 1000:1000 db-passwort auth-secret encryption-key backup-passwort
+        # Mit eigenem Zugang der App liest das Passwort des Eigentümers nur noch root
+        [ -z "$${DATABASE_URL:-}" ] || chown 0:0 db-passwort
         chmod 400 db-passwort auth-secret encryption-key backup-passwort
         # Für pg_dump und psql im Backup (root); libpq liest die Datei nur, wenn andere sie nicht lesen dürfen
         printf '*:*:*:haben:%s\n' "$$(cat db-passwort)" > pgpass
@@ -111,11 +120,9 @@ services:
         export DATABASE_URL="$${DATABASE_URL:-postgres://haben:$$(cat /run/haben/db-passwort)@db:5432/haben}"
         exec haben-entrypoint
     environment:
+      <<: *datenbank
       # HIER ÄNDERN: die Adresse, unter der du Haben aufrufst, mit https://. Passkeys hängen daran; später nicht mehr ändern.
       BETTER_AUTH_URL: https://haben.example.de
-      # Optional: getrennte App- und Eigentümerzugänge (docs/truenas.md). Leer bleibt der bisherige Zugang aus db-passwort.
-      DATABASE_URL: ""
-      MIGRATION_DATABASE_URL: ""
       # Optional: ERiC beim Start von download.elster.de laden (ja = Zustimmung zu den Nutzungsbedingungen von ERiC),
       # nur auf Geräten mit Intel- oder AMD-Prozessor. Alternativ unter Einstellungen › ELSTER › ERiC per Knopf.
       ERIC_AUTO_INSTALL: ""
