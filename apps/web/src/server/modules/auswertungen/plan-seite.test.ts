@@ -82,13 +82,18 @@ describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
       ["2026-01-10", 100_000],
       ["2026-07-10", 300_000],
     ] as const)
-      await createManualEntry("test-user", {
-        ...{ date: datum, description: "Miete", reason: "Test" },
-        lines: [
-          { account: "4210", debit: betrag, credit: 0, text: "" },
-          { account: "1890", debit: 0, credit: betrag, text: "" },
-        ],
-      } as never);
+      await createManualEntry(
+        "test-user",
+        {
+          date: datum,
+          description: "Miete",
+          lines: [
+            { account: "4210", debit: betrag, credit: 0 },
+            { account: "1890", debit: 0, credit: betrag },
+          ],
+        },
+        uhr.heute,
+      );
     // 4.000 € + 5 % = 4.200 €, saisonal ein Viertel im Januar, gleichmäßig ein Zwölftel
     const januar = async (vorgaben: Parameters<typeof auswertungen.planSeite>[1]) =>
       (await auswertungen.planSeite(2027, vorgaben, true)).vorschlag!.zeilen.map((z) => [z.betraege[0], z.betraege.reduce<number>((s, b) => s + b!, 0)]);
