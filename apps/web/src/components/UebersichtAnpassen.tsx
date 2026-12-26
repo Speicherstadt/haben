@@ -28,22 +28,35 @@ export function UebersichtAnpassen({ karten, inhalt }: { karten: readonly Karte[
       <button type="button" className="btn btn-ghost" aria-haspopup="dialog" onClick={() => setOffen(true)}>
         Anpassen
       </button>
-      <FormDialog open={offen} title="Übersicht anpassen" onClose={() => setOffen(false)}>
-        <KartenFormular gespeichert={karten} inhalt={inhalt} />
-      </FormDialog>
+      {offen && <AnpassenFenster gespeichert={karten} inhalt={inhalt} onClose={() => setOffen(false)} />}
     </>
+  );
+}
+
+interface FormularProps {
+  gespeichert: readonly Karte[];
+  inhalt: KartenInhalt;
+  /** Das Speichern: Solange es läuft, sperrt es auch das Fenster drumherum */
+  aktion: Pick<ReturnType<typeof useAction>, "busy" | "notice" | "run">;
+}
+
+function AnpassenFenster({ onClose, ...formular }: Omit<FormularProps, "aktion"> & { onClose: () => void }) {
+  const aktion = useAction();
+  return (
+    <FormDialog open title="Übersicht anpassen" onClose={onClose} gesperrt={aktion.busy}>
+      <KartenFormular {...formular} aktion={aktion} />
+    </FormDialog>
   );
 }
 
 /** Schließt den Dialog selbst statt nur seinen Zustand: Dann gibt der Browser den Fokus an „Anpassen“ zurück */
 const schliessen = (ausloeser: HTMLElement) => ausloeser.closest("dialog")?.close();
 
-export function KartenFormular({ gespeichert, inhalt }: { gespeichert: readonly Karte[]; inhalt: KartenInhalt }) {
+export function KartenFormular({ gespeichert, inhalt, aktion: { busy, notice, run } }: FormularProps) {
   const router = useRouter();
   const save = useServerFn(saveOverviewCardsFn);
   const [karten, setKarten] = useState(gespeichert);
   const [ansage, setAnsage] = useState("");
-  const { busy, notice, run } = useAction();
   useFokusNachSperre(busy);
   const pfeile = useRef(new Map<string, HTMLButtonElement>());
 

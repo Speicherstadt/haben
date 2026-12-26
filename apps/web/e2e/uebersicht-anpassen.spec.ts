@@ -79,13 +79,23 @@ test("Karten ordnen und ausblenden: gilt nur für diesen Zugang, auch nach dem A
     expect(await karten(owner)).toEqual(AB_WERK);
   });
 
-  await test.step("Schlägt das Speichern fehl, bleibt das Fenster mit Meldung offen und der Fokus auf „Speichern“", async () => {
-    const speichernFehlt = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.fallback());
+  await test.step("Schlägt das Speichern fehl, bleibt das Fenster trotz Escape mit Meldung offen und der Fokus auf „Speichern“", async () => {
+    const { promise: gehalten, resolve: scheitern } = Promise.withResolvers<void>();
+    const speichernFehlt = async (route: Route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await gehalten;
+      await route.abort();
+    };
     await page.route("**/_serverFn/**", speichernFehlt);
     await page.getByRole("button", { name: "Anpassen" }).click();
     const knopf = fenster(page).getByRole("button", { name: "Speichern" });
     await knopf.focus();
     await page.keyboard.press("Enter");
+    await expect(knopf).toBeDisabled();
+    // Zweimal: Beim zweiten schließt Chrome auch einen Dialog, der das erste abgelehnt hat
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    scheitern();
     await expect(fenster(page).getByRole("alert")).toBeVisible();
     await expect(knopf).toBeFocused();
     await page.unroute("**/_serverFn/**", speichernFehlt);

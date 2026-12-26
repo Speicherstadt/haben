@@ -9,9 +9,13 @@ import { KARTEN_AB_WERK } from "../lib/uebersicht-karten.ts";
 import { KartenFormular } from "./UebersichtAnpassen.tsx";
 import type { KartenInhalt } from "./UebersichtKarten.tsx";
 
+const RUHT = { busy: false, notice: null, run: async () => true };
+
 /** Fenster „Übersicht anpassen“ (#4067) */
 const hinweise = (inhalt: KartenInhalt, gespeichert = KARTEN_AB_WERK) =>
-  [...renderToStaticMarkup(createElement(KartenFormular, { gespeichert, inhalt })).matchAll(/class="field-hint"[^>]*>([^<]*)</g)].map((treffer) => treffer[1]);
+  [...renderToStaticMarkup(createElement(KartenFormular, { gespeichert, inhalt, aktion: RUHT })).matchAll(/class="field-hint"[^>]*>([^<]*)</g)].map(
+    (treffer) => treffer[1],
+  );
 
 it("sagt bei einer Karte ohne Inhalt, wann sie erscheint: Sonst wirkte der gesetzte Haken kaputt", () => {
   expect(hinweise({ kennzahlen: "Karte", voranmeldungen: null, rechnungen: "Karte" })).toEqual(["Erscheint, sobald du Voranmeldungen abgeben musst."]);
