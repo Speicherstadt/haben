@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultFetchFrom, fetchFromForConnect } from "./bank-connect.ts";
+import { defaultFetchFrom, fetchFromForConnect, storedFetchFrom } from "./bank-connect.ts";
 
 describe("Umsätze abrufen ab", () => {
   it("steht anfangs auf dem Jahresbeginn", () => {
@@ -14,5 +14,20 @@ describe("Umsätze abrufen ab", () => {
   it("schickt einen selbst gewählten Tag mit (Umzug unter dem Jahr)", () => {
     expect(fetchFromForConnect("2026-11-01", "2026-11-02")).toBe("2026-11-01");
     expect(fetchFromForConnect("2025-12-01", "2026-11-02")).toBe("2025-12-01");
+  });
+
+  describe("bei „Zugang ändern“", () => {
+    const abgerufen = (fetchFrom?: string) => ({ syncedTo: "2026-10-20", fetchFrom });
+    const offen = (fetchFrom?: string) => ({ syncedTo: null, fetchFrom });
+    it.each([
+      ["der gespeicherte Tag", [abgerufen("2026-07-01")], "2026-07-01"],
+      ["ohne gespeicherten der Jahresbeginn", [abgerufen(), offen()], "2026-01-01"],
+      ["ohne Konten der Jahresbeginn", [], "2026-01-01"],
+      ["der Tag des Kontos, das noch nicht abgerufen ist", [abgerufen("2026-07-01"), offen("2026-03-01")], "2026-03-01"],
+      ["der Jahresbeginn, wenn er für dieses Konto gilt", [abgerufen("2026-07-01"), offen()], "2026-01-01"],
+      ["bei verschiedenen der späteste", [abgerufen("2026-09-01"), abgerufen(), abgerufen("2026-07-01")], "2026-09-01"],
+    ])("%s", (_fall, konten, erwartet) => {
+      expect(storedFetchFrom(konten, "2026-11-02")).toBe(erwartet);
+    });
   });
 });

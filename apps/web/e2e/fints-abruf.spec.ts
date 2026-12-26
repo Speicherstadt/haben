@@ -32,12 +32,16 @@ const ZWEIT_GIRO = "DE39500105175407324924";
 /** Zweite Verbindung zu einer Bank, die ebenfalls „Testbank“ heißt, mit eigenem Girokonto (#1677) */
 const DRITT_BLZ = "37040044";
 const DRITT_GIRO = "DE62370400440532013001";
+/** Bank, deren erster Abruf abbricht (#4211) */
+const VIERT_BLZ = "21050170";
+const VIERT_GIRO = "DE68210501700012345678";
 
 let page: Page;
 let pageErrors: string[] = [];
 let bank: FintsTestbank;
 let zweit: FintsTestbank | undefined;
 let dritt: FintsTestbank | undefined;
+let viert: FintsTestbank | undefined;
 const umsaetze: Record<string, FintsTestbankUmsatz[]> = {
   [GIRO]: [
     { tag: tag(-20), betrag: "1190,00", name: "Muster GmbH", iban: "DE89370400440532013000", zweck: "Rechnung RE-2026-0042", ref: "G1" },
@@ -65,6 +69,7 @@ test.afterAll(async () => {
   await bank?.schliessen();
   await zweit?.schliessen();
   await dritt?.schliessen();
+  await viert?.schliessen();
 });
 
 test.afterEach(() => {
@@ -1006,4 +1011,50 @@ test("Eine Verbindung über Enable Banking ohne Konto bleibt sichtbar und lässt
   await (await punkt(leer, "Trennen")).click();
   await bestaetigen(page, "Trennen");
   await expect(leer).toHaveCount(0);
+});
+
+test("Nach abgebrochenem erstem Abruf zeigt „Zugang ändern“ den gewählten Tag, und der Abruf beginnt dort (#4211)", async () => {
+  // Nicht tag(): Der Tag darf im Vorjahr liegen, er ist gewählt
+  const vorTagen = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const deutsch = (iso: string) => iso.split("-").reverse().join(".");
+  const gewaehlt = vorTagen(10);
+  viert = await startFintsTestbank({
+    produktId: FINTS_PRODUKT_E2E,
+    bankname: "Viertbank",
+    blz: VIERT_BLZ,
+    konten: [{ iban: VIERT_GIRO, nummer: "0012345678", name: "Girokonto" }],
+    umsaetze: {
+      [VIERT_GIRO]: [
+        { tag: vorTagen(20), betrag: "12,00", name: "Bank", zweck: "Vor dem Umzug", ref: "V1" },
+        { tag: vorTagen(5), betrag: "300,00", name: "Kunde AG", zweck: "RE-2026-0070", ref: "V2" },
+      ],
+    },
+  });
+  viert.zustand.scaBeiUmsaetzen = true;
+  await gehe(page, "/einstellungen?bereich=bank");
+  await fintsVerbinden();
+  const form = page.getByRole("form", { name: "Über FinTS verbinden" });
+  const ab = form.getByLabel("Umsätze abrufen ab");
+  await ab.fill(deutsch(gewaehlt));
+  await zugangEingeben("12345", viert, VIERT_BLZ);
+  await freigabe().getByLabel("TAN-Verfahren").selectOption({ label: "chipTAN manuell" });
+  await freigabe().getByRole("button", { name: "Weiter" }).click();
+  await expect(freigabe().getByLabel("TAN", { exact: true })).toBeVisible();
+  await freigabe().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(freigabe()).toHaveCount(0);
+  viert.zustand.scaBeiUmsaetzen = false;
+
+  await (await punkt(zeile("Viertbank"), "Zugang ändern")).click();
+  await expect(ab).toHaveValue(deutsch(gewaehlt));
+  await form.getByLabel("PIN").fill("12345");
+  await form.getByRole("button", { name: "Verbinden" }).click();
+  await freigabe().getByLabel("TAN-Verfahren").selectOption({ label: "chipTAN manuell" });
+  await freigabe().getByRole("button", { name: "Weiter" }).click();
+  await expect(abruf().getByText("Viertbank verbunden, 1 neue Umsätze.")).toBeVisible();
+  expect((await umsaetzeInHaben()).map((u) => u.purpose)).not.toContain("Vor dem Umzug");
+
+  // Auch danach nennt das Formular den Tag, ab dem Haben das Konto abruft
+  await (await punkt(zeile("Viertbank"), "Zugang ändern")).click();
+  await expect(ab).toHaveValue(deutsch(gewaehlt));
+  await form.getByRole("button", { name: "Abbrechen" }).click();
 });
