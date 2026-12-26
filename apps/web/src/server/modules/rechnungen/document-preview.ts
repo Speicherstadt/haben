@@ -56,7 +56,7 @@ import {
   rendererFor,
   typstMeldung,
 } from "../stammdaten/index.ts";
-import { deductedRefs } from "./advance-deductions.ts";
+import { deductedRefs, waehlbareAbzuege } from "./advance-deductions.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
 import { vorschauKaeufer } from "./beleg-kaeufer.ts";
 import { draftSeller, lineLayoutOf } from "./invoice-document.ts";
@@ -320,7 +320,9 @@ export async function documentPreview(input: Input, { vertrieb = false } = {}): 
     letterheadProfileId: input.letterheadProfileId,
   });
   // Abgezogene Abschlagsrechnungen wie im Entwurfs-PDF, mit ihrem Anteil nach § 35a EStG (#1667); nur IDs, die es geben kann
-  const deducted = input.kind === "rechnung" ? await deductedRefs(input.lines.filter((line) => z.uuid().safeParse(line.deductionOf).success)) : [];
+  const abzuege = input.kind === "rechnung" ? input.lines.filter((line) => z.uuid().safeParse(line.deductionOf).success) : [];
+  // „vertrieb“ (#607) öffnet keine festgeschriebene Rechnung: nur Abschläge, die ihm auch der Editor zur Wahl stellt
+  const deducted = await deductedRefs(vertrieb ? await waehlbareAbzuege(abzuege, input.contactId) : abzuege);
   const saetze = await belegSaetze(db, company, { seller });
   const t = texts(input.language, input.currency);
   // Lieferscheine führt der Inhaber; „vertrieb“ (#607) bekommt über eine geratene id auch keine Nummer

@@ -107,6 +107,13 @@ export async function openAbschlaege(exceptInvoiceId: string | null = null, q: D
   return (await nichtAbgezogene(exceptInvoiceId, q)).filter((a) => a.rates.length > 0);
 }
 
+/** Abzugspositionen, deren Abschlagsrechnung der Editor für diesen Kunden anbietet */
+export async function waehlbareAbzuege<L extends { deductionOf?: string | undefined }>(lines: L[], contactId: string | null): Promise<L[]> {
+  if (lines.length === 0) return [];
+  const waehlbar = new Set((await openAbschlaege()).filter((a) => a.contactId === contactId).map((a) => a.id));
+  return lines.filter((line) => line.deductionOf && waehlbar.has(line.deductionOf));
+}
+
 /**
  * Abzugspositionen der Schlussrechnung: je Abschlagsrechnung und verbliebenem Steuersatz eine negative Position,
  * bei Bruttopreisen über Netto und Umsatzsteuer der Abschlagsrechnung

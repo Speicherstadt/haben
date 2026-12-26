@@ -125,7 +125,13 @@ describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ nicht erfährt (Postgres, 
       isSupplier: true,
     });
   /** Text der Blattvorschau, wie „vertrieb“ sie im Editor abruft */
-  const vorschau = async (eingabe: { contactId: string; draftId?: string; corrects?: { number: string; issueDate: string } }) => {
+  const vorschau = async (eingabe: {
+    contactId: string;
+    draftId?: string;
+    corrects?: { number: string; issueDate: string };
+    variant?: "schluss";
+    lines?: object[];
+  }) => {
     const { documentPreviewSchema } = await import("../modules/rechnungen/document-preview.ts");
     const data = documentPreviewSchema.parse({
       kind: "rechnung",
@@ -188,5 +194,39 @@ describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ nicht erfährt (Postgres, 
     const text = await vorschau({ contactId, draftId: korrektur.id });
     expect(text).toContain("Neue Straße 9");
     expect(text).not.toContain("Hafenstraße 5");
+  }, 60_000);
+
+  it("nennt in der Vorschau nur Abschläge, die der Editor für diesen Kunden anbietet", async () => {
+    const position = { description: "Verlegen", quantity: 1000, unit: "Psch.", taxRate: 1900, arbeitskosten: true };
+    const festgeschrieben = async (kunde: string, unitPrice: number, variant?: "abschlag") => {
+      const { id } = await invoices.createDraft(actor, {
+        contactId: kunde,
+        issueDate: "2026-09-01",
+        serviceFrom: null,
+        serviceTo: null,
+        paymentTermDays: 14,
+        format: "zugferd",
+        note: "",
+        ...(variant ? { variant } : {}),
+        lines: [{ ...position, unit: "Psch.", taxRate: 1900, unitPrice }],
+      });
+      return (await invoices.finalizeInvoice(actor, id, kleinunternehmerStand)).id;
+    };
+    const anderer = (await contacts.createContact(actor, { ...basisKontakt, kundennummer: "10002", name: "Südwerk GmbH" })).id;
+    const blatt = async (deductionOf: string) =>
+      (
+        await vorschau({
+          contactId,
+          variant: "schluss",
+          lines: [
+            { ...position, unitPrice: 10_000_00 },
+            { ...position, arbeitskosten: false, unitPrice: -1, deductionOf },
+          ],
+        })
+      ).replace(/\s+/g, " ");
+    // Je 777,77 € netto, 925,55 € brutto Arbeitskosten: eine gewöhnliche Rechnung, der Abschlag eines anderen Kunden, der eigene
+    expect(await blatt(await festgeschrieben(contactId, 777_77))).not.toContain("925,55");
+    expect(await blatt(await festgeschrieben(anderer, 777_77, "abschlag"))).not.toContain("925,55");
+    expect(await blatt(await festgeschrieben(contactId, 777_77, "abschlag"))).toContain("925,55");
   }, 60_000);
 });
