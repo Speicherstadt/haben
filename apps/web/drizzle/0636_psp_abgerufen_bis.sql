@@ -1,0 +1,1 @@
+ALTER TABLE "psp_connections" ADD COLUMN "covered_to" date;

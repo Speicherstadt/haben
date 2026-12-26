@@ -7447,6 +7447,8 @@ export const pspConnections = pgTable(
     zugangGueltigBis: timestamp("zugang_gueltig_bis", { withTimezone: true }),
     /** Erster Tag, den der nächste Abruf holt (Stand des Abrufs, rückt mit jedem Lauf vor) */
     fetchFrom: date("fetch_from").notNull(),
+    /** Vollständig abgerufen bis einschließlich, auch durch Abrufe ohne neue Umsätze; null: noch kein vollständiger Abruf (#4137) */
+    coveredTo: date("covered_to"),
     /** Der in den Einstellungen gewählte erste Tag */
     abrufStart: date("abruf_start").notNull(),
     /** Wie oft der Zeitplan abruft: stuendlich, taeglich oder woechentlich */
