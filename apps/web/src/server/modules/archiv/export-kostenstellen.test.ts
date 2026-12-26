@@ -129,7 +129,12 @@ describe.skipIf(!testDatabaseUrl).each([
         expect(kopf.slice(-4)).toEqual(["Erfasst", "Beteiligtennummer", "KOST1", "KOST2"]);
         // Auch die Werte stehen unter ihrer Spalte (#4034)
         const rechnung = zeilen.filter((z) => z.Quelle === "Rechnung").map((z) => [z.Konto, z.Haben, z.KOST1, z.KOST2]);
-        expect(rechnung).toEqual(expect.arrayContaining([[erloes, "600,00", "01", "PROJEKT"], [steuer, "114,00", "01", ""]]));
+        expect(rechnung).toEqual(
+          expect.arrayContaining([
+            [erloes, "600,00", "01", "PROJEKT"],
+            [steuer, "114,00", "01", ""],
+          ]),
+        );
       }
   });
 
