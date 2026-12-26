@@ -55,6 +55,7 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     ["Abgeltungssteuer", "privat"],
     ["Einkommenssteuer", "privat"],
     ["Kreditvermittlung", null],
+    ["Kreditinstitute", null],
     ["Rückzahlung Mahngebühren", null],
     ["Tilgungsgebühr", null],
     ["Privatunterricht", null],
@@ -112,6 +113,10 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     expect(kinds("import", [row("Gewerbesteuer", 5_000, "beitraege")])).toEqual(["ertragsteuern"]);
     // sevDesk nennt das Buchungskonto, dort zählt kein Name
     expect(kinds("sevdesk", [row("Privatentnahme")])).toBeNull();
+  });
+
+  it("sieht bei Papierkram die Entnahme auch bei der GmbH, wenn der Name sagt, wofür", () => {
+    expect(namedAccountKinds(voucher("papierkram-export", [row("", 5_000, "Privatentnahme Miete, Unbekanntes")]), "gmbh")).toEqual(["privat", null]);
   });
 
   it("zählt nur Positionen mit Betrag, auch bei Einnahmen", () => {
