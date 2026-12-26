@@ -70,6 +70,14 @@ test("Planung: ungültige Veränderung meldet das Feld, der Vorschlag bleibt", a
   await expect(page.getByText("Trag Prozent von −100 bis 1000 ein, etwa 5 oder −10.")).toBeVisible();
   await expect(feld).toHaveAttribute("aria-invalid", "true");
   await expect(page).not.toHaveURL(/regler=/);
+
+  // Direkt aus dem Feld auf „Plan anlegen“: Der Fokus geht zurück ins Feld, und die Vorgaben haben sich nicht geändert
+  await feld.fill("-120");
+  await page.getByRole("button", { name: "Plan anlegen" }).click();
+  await expect(feld).toBeFocused();
+  await expect(feld).toHaveAccessibleDescription(/^Trag Prozent von −100 bis 1000 ein/);
+  await expect(page.getByText(/^Noch nicht angelegt/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
 });
 
 for (const modus of ["hell", "dunkel"] as const)
