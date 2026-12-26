@@ -7,6 +7,7 @@ import { lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, storeFile } from "../../storage.ts";
+import { lockContacts } from "./contact-sperre.ts";
 
 /**
  * Unterlagen am Kontakt (#4066): Vertrag, AVV, Vollmacht und was sonst zu keinem Beleg gehört. Bezeichnung und Datum sind
@@ -62,7 +63,8 @@ export async function addContactFile(actor: string, contactId: string, input: Co
   });
   return withActor(actor, async (tx) => {
     // Wartet auf ein laufendes Löschen des Kontakts (#3830) und auf ein gleichzeitiges Hochladen am selben Kontakt
-    const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId)).for("no key update");
+    await lockContacts(tx, [contactId]);
+    const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
     if (!contact) throw new ContactFileError("Kontakt nicht gefunden.");
     const [same] = await tx
       .select({ label: f.label })
