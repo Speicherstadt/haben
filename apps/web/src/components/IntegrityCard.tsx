@@ -55,15 +55,23 @@ function Kettenbefund({ problem }: { problem: IntegrityProblem }) {
 function Kettenbefunde({ report, busy, onExplain }: { report: IntegrityReport; busy: boolean; onExplain: (problem: IntegrityProblem) => void }) {
   return (
     <>
+      {report.erklaert.length > 0 && report.problems.length > 0 && <h3>Neue Befunde</h3>}
       {report.problems.length > 0 && (
         <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
           {report.problems.map((p, i) => (
-            <li key={i} style={{ overflowWrap: "anywhere" }}>
+            <li key={i} style={{ overflowWrap: "anywhere", marginTop: i > 0 ? 8 : 0 }}>
               <Kettenbefund problem={p} />
               {erklaerbar(p) && (
                 <>
                   {" "}
-                  <button type="button" className="link-button" disabled={busy} aria-label={`Erklären: ${kettenbefundText(p)}`} onClick={() => onExplain(p)}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    aria-haspopup="dialog"
+                    disabled={busy}
+                    aria-label={`Erklären: ${kettenbefundText(p)}`}
+                    onClick={() => onExplain(p)}
+                  >
                     Erklären
                   </button>
                 </>

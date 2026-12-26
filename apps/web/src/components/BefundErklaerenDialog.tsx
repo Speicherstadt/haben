@@ -45,7 +45,7 @@ export function BefundErklaerenDialog({
         </p>
         <Field
           label="Begründung"
-          hint="Was ist passiert, und wer hat es geklärt? Der Vermerk steht dauerhaft im Änderungsprotokoll und lässt sich nicht ändern."
+          hint="Was ist passiert, und wer hat es geklärt? Der Vermerk steht dauerhaft im Änderungsprotokoll und lässt sich weder ändern noch löschen."
           error={error("begruendung")}
         >
           {(control) => (

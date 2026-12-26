@@ -70,6 +70,13 @@ export function integrityNotice(result: IntegrityReport): NonNullable<Notice> {
   return { tone: notice.tone === "danger" ? "danger" : "info", text: `${notice.text}\n${verwaisteDateienText(result.files, "hinweis")}` };
 }
 
+/** „3 Befunde“, bei mehr als den angezeigten „100 oder mehr Befunde“; neben erklärten „1 neuer Befund“ */
+export function kettenbefundeAnzahl({ problems, erklaert, truncated }: Pick<IntegrityReport, "problems" | "erklaert" | "truncated">): string {
+  const einer = problems.length === 1 && !truncated;
+  const neu = erklaert.length > 0 ? (einer ? "neuer " : "neue ") : "";
+  return `${problems.length}${truncated ? " oder mehr" : ""} ${neu}${einer ? "Befund" : "Befunde"}`;
+}
+
 /** Ergebnis ohne neuen Befund; gibt es erklärte, heißt es nicht „unverändert“ (#2267) */
 const ohneNeue = (erklaert: number) =>
   erklaert === 0
@@ -88,7 +95,7 @@ function pruefmeldung(result: IntegrityReport): NonNullable<Notice> {
   if (result.problems.length > 0)
     return {
       tone: "danger",
-      text: `${result.problems.length}${result.truncated ? " oder mehr" : ""} Befunde. Die Datenbank wurde außerhalb von Haben verändert.${erklaert > 0 ? ` ${erklaert} ${erklaert === 1 ? "weiterer ist" : "weitere sind"} erklärt.` : ""}${dateien}${abweichungen}`,
+      text: `${kettenbefundeAnzahl(result)}. Die Datenbank wurde außerhalb von Haben verändert.${erklaert > 0 ? ` ${erklaert} ${erklaert === 1 ? "weiterer ist" : "weitere sind"} erklärt.` : ""}${dateien}${abweichungen}`,
     };
   if (fileProblems > 0) return { tone: "danger", text: `${kette}, aber ${dateienText(fileProblems)}.${abweichungen}` };
   if (differences > 0)
@@ -103,7 +110,7 @@ function pruefmeldung(result: IntegrityReport): NonNullable<Notice> {
     };
   return {
     tone: erklaert > 0 ? "info" : "ok",
-    text: `${kette}: ${result.entries} Einträge, ${result.seals} Siegel geprüft. Die geprüften Journal-, Steuer- und OPOS-Werte stimmen überein.`,
+    text: `${kette}${erklaert > 0 ? ". Geprüft: " : ": "}${result.entries} Einträge, ${result.seals} Siegel${erklaert > 0 ? "" : " geprüft"}. Die geprüften Journal-, Steuer- und OPOS-Werte stimmen überein.`,
   };
 }
 

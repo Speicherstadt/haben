@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { BEGRUENDUNG_MAX_ZEICHEN } from "../../../lib/pruefbericht.ts";
 import { withActor } from "../../db/actor.ts";
@@ -14,11 +15,13 @@ export const explainFindingSchema = z.object({
   zeile: z.string().max(500),
   seq: z.number().int().nullable(),
   befund: z.string().max(1000),
-  stand: z.string().regex(/^[0-9a-f]{64}$/),
+  stand: z.string().regex(/^[0-9]{1,6}:[0-9a-f]{64}$/),
   begruendung: z
     .string()
     .trim()
     .min(1, "Gib eine Begründung ein.")
+    // Postgres speichert kein NUL-Zeichen
+    .refine((text) => !text.includes("\u0000"), "Die Begründung enthält ein ungültiges Zeichen.")
     .max(BEGRUENDUNG_MAX_ZEICHEN, `Die Begründung hat höchstens ${BEGRUENDUNG_MAX_ZEICHEN} Zeichen.`),
 });
 
@@ -36,6 +39,8 @@ export async function explainFinding(actor: string, input: z.input<typeof explai
   }
   const { begruendung, ...gesehen } = parsed.data;
   await withActor(actor, async (tx) => {
+    // Zwei Vermerke zugleich: Der zweite wartet und sieht den ersten
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.befund-erklaeren'))`);
     const { problems, erklaert } = await chainProblems(tx);
     const gleich = (p: IntegrityProblem) =>
       p.art === gesehen.art &&
@@ -46,18 +51,15 @@ export async function explainFinding(actor: string, input: z.input<typeof explai
       p.stand === gesehen.stand;
     if (erklaert.some(gleich)) return;
     if (!problems.some(gleich)) throw new UserError(VERALTET);
-    await tx
-      .insert(schema.integrityExplanations)
-      .values({
-        kind: gesehen.art,
-        tableName: gesehen.tabelle,
-        rowId: gesehen.zeile,
-        auditSeq: gesehen.seq,
-        finding: gesehen.befund,
-        stateHash: gesehen.stand,
-        reason: begruendung,
-        createdBy: actor,
-      })
-      .onConflictDoNothing();
+    await tx.insert(schema.integrityExplanations).values({
+      kind: gesehen.art,
+      tableName: gesehen.tabelle,
+      rowId: gesehen.zeile,
+      auditSeq: gesehen.seq,
+      finding: gesehen.befund,
+      stateHash: gesehen.stand,
+      reason: begruendung,
+      createdBy: actor,
+    });
   });
 }

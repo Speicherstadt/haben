@@ -38,13 +38,14 @@ export interface IntegrityProblem {
   zeile: string | null;
   seq: number | null;
   befund: string;
-  /** Hash über den Stand des Datensatzes (haben_befund_stand); fehlt er, lässt sich der Befund nicht erklären (#2267) */
+  /** Siegelformat und Hash über den Stand des Datensatzes (haben_befund_stand); fehlt er, lässt sich der Befund nicht erklären (#2267) */
   stand?: string | null;
 }
 
 /** Vom Inhaber erklärter Befund: Der Datensatz ist seit dem Vermerk derselbe */
 export interface ExplainedProblem extends IntegrityProblem {
-  erklaerung: { begruendung: string; von: string; am: Date };
+  /** nr: Eintrag des Vermerks im Audit-Log, am: dessen Zeitpunkt */
+  erklaerung: { begruendung: string; von: string; am: Date; nr: number };
 }
 
 export interface IntegrityReport {
@@ -94,6 +95,7 @@ type IntegrityRow = Omit<IntegrityProblem, "seq"> & {
   begruendung?: string | null;
   von?: string | null;
   am?: string | null;
+  nr?: string | null;
 };
 
 /**
@@ -102,39 +104,47 @@ type IntegrityRow = Omit<IntegrityProblem, "seq"> & {
  * hält die Transaktion für die übrigen Prüfungen offen, und „Kette prüfen“ und die Prüfwert-Mail melden den Abbruch,
  * statt mit einem Fehler zu enden. Über Kette und Siegel sagt der Bericht dann nichts aus.
  * `limit` wächst mit den Vermerken, damit erklärte Befunde keinen neuen aus der Liste drängen (#2267).
+ * Ein Vermerk zählt nur, wenn sein Eintrag im Audit-Log denselben Inhalt hat und von derselben Person stammt; mit dem
+ * Siegelformat, das er nennt, bleibt sein Stand auch nach einem Update vergleichbar.
  */
 async function integrityRows(tx: Tx): Promise<{ rows: IntegrityRow[]; limit: number }> {
-  const [vermerke] = await tx.select({ n: count() }).from(schema.integrityExplanations);
-  const limit = MAX_ROWS + vermerke!.n;
   try {
-    const rows = await tx.transaction((sp) =>
-      sp.execute<IntegrityRow>(sql`
-        select p.art, p.tabelle, p.zeile, p.seq, p.befund, s.stand,
-               e.id as vermerk, e.reason as begruendung, coalesce(u.name, e.created_by) as von, e.created_at as am
+    return await tx.transaction(async (sp) => {
+      const [vermerke] = await sp.select({ n: count() }).from(schema.integrityExplanations);
+      const limit = MAX_ROWS + vermerke!.n;
+      const rows = await sp.execute<IntegrityRow>(sql`
+        select p.art, p.tabelle, p.zeile, p.seq, p.befund,
+               coalesce(e.state_hash, haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund)) as stand,
+               e.id as vermerk, e.reason as begruendung, coalesce(u.name, e.created_by) as von, e.at as am, e.nr
           from haben_integrity_problems(${limit}) p
-         cross join lateral (select haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund) as stand) s
-          left join integrity_explanations e on e.kind = p.art and e.table_name = p.tabelle and e.row_id = p.zeile
-           and e.audit_seq is not distinct from p.seq and e.finding = p.befund and e.state_hash = s.stand
-          left join "user" u on u.id = e.created_by`),
-    );
-    return { rows: [...rows], limit };
+          left join lateral (
+            select x.id, x.reason, x.created_by, x.state_hash, a.at, a.seq as nr
+              from integrity_explanations x
+              join audit_log a on a.table_name = 'integrity_explanations' and a.row_id = x.id::text and a.action = 'INSERT'
+               and a.actor = x.created_by and to_jsonb(x) @> (a.new_value - 'created_at')
+             where x.kind = p.art and x.table_name = p.tabelle and x.row_id = p.zeile
+               and x.audit_seq is not distinct from p.seq and x.finding = p.befund
+               and x.state_hash = haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund, split_part(x.state_hash, ':', 1)::int)
+             order by a.seq limit 1
+          ) e on true
+          left join "user" u on u.id = e.created_by`);
+      return { rows: [...rows], limit };
+    });
   } catch (error) {
     const befund = `${PRUEFUNG_ABGEBROCHEN}: ${fehlerGrund(error)}`;
-    return { rows: [{ art: "sperre", tabelle: "haben_integrity_problems", zeile: null, seq: null, befund }], limit };
+    return { rows: [{ art: "sperre", tabelle: "haben_integrity_problems", zeile: null, seq: null, befund }], limit: MAX_ROWS };
   }
 }
 
-/**
- * Trennt erklärte Befunde von neuen. Ein Vermerk, den die Prüfung selbst meldet, weil er nicht im Audit-Log steht oder
- * von ihm abweicht, gilt nicht.
- */
+/** Trennt erklärte Befunde von neuen. Ein Vermerk, den die Prüfung selbst meldet, etwa wegen seines Datums, gilt nicht. */
 function trenneErklaerte(rows: IntegrityRow[]): { problems: IntegrityProblem[]; erklaert: ExplainedProblem[] } {
   const ungueltig = new Set(rows.filter((r) => r.tabelle === "integrity_explanations").map((r) => r.zeile));
   const problems: IntegrityProblem[] = [];
   const erklaert: ExplainedProblem[] = [];
-  for (const { vermerk, begruendung, von, am, seq, ...rest } of rows) {
+  for (const { vermerk, begruendung, von, am, nr, seq, ...rest } of rows) {
     const problem = { ...rest, seq: seq === null ? null : Number(seq) };
-    if (vermerk && !ungueltig.has(vermerk)) erklaert.push({ ...problem, erklaerung: { begruendung: begruendung!, von: von!, am: new Date(am!) } });
+    if (vermerk && !ungueltig.has(vermerk))
+      erklaert.push({ ...problem, erklaerung: { begruendung: begruendung!, von: von!, am: new Date(am!), nr: Number(nr) } });
     else problems.push(problem);
   }
   return { problems, erklaert };

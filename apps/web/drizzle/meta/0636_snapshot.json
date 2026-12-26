@@ -1,5 +1,5 @@
 {
-  "id": "c5e6f3b5-524b-4a74-bec5-a3cd59a1d49e",
+  "id": "813b7dee-6141-4cb3-9a5c-8078df7b4f24",
   "prevId": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "version": "7",
   "dialect": "postgresql",
@@ -14927,28 +14927,41 @@
           "default": "now()"
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "integrity_explanations_befund": {
-          "name": "integrity_explanations_befund",
-          "nullsNotDistinct": true,
+      "indexes": {
+        "integrity_explanations_row": {
+          "name": "integrity_explanations_row",
           "columns": [
-            "kind",
-            "table_name",
-            "row_id",
-            "audit_seq",
-            "finding",
-            "state_hash"
-          ]
+            {
+              "expression": "table_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "row_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "integrity_explanations_kind": {
           "name": "integrity_explanations_kind",
           "value": "\"integrity_explanations\".\"kind\" in ('kette', 'siegel', 'abgleich')"
+        },
+        "integrity_explanations_state_hash": {
+          "name": "integrity_explanations_state_hash",
+          "value": "\"integrity_explanations\".\"state_hash\" ~ '^[0-9]{1,6}:[0-9a-f]{64}$'"
         },
         "integrity_explanations_reason": {
           "name": "integrity_explanations_reason",

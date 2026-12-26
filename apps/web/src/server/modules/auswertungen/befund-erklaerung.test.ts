@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     expect(nachher.erklaert).toEqual([
       {
         ...vorher.neu[0],
-        erklaerung: { begruendung: "Doppelt erfasst und in der Datenbank entfernt", von: "Max Muster", am: expect.any(Date) },
+        erklaerung: { begruendung: "Doppelt erfasst und in der Datenbank entfernt", von: "Max Muster", am: expect.any(Date), nr: expect.any(Number) },
       },
     ]);
     const [eintrag] = await sql`select actor, new_value ->> 'reason' as grund from audit_log
@@ -97,7 +97,12 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     const id = await kassenzeile();
     const dokument = (text: string) => vorbei((tx) => tx`update seal_documents set body = ${text} where seal_id = (select id from seals where row_id = ${id})`);
     await dokument('{"id": 1}');
-    for (const p of (await befunde(id)).neu) await erklaere(p);
+    // Beide Befunde haben denselben Stand; ein Vermerk gilt trotzdem nur für seinen
+    const beide = (await befunde(id)).neu;
+    expect(beide.map((p) => p.befund).sort()).toEqual(["Inhalt passt nicht zum Siegel", "Tabellen weichen vom Dokument ab"]);
+    await erklaere(beide[0]!);
+    expect((await befunde(id)).neu).toEqual([beide[1]]);
+    await erklaere(beide[1]!);
     expect((await befunde(id)).neu).toEqual([]);
     await dokument('{"id": 2}');
     expect((await befunde(id)).neu.map((p) => p.befund)).toContain("Inhalt passt nicht zum Siegel");
@@ -163,6 +168,30 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     await vorbei((tx) => tx`delete from integrity_explanations where row_id = ${gefaelscht}`);
   });
 
+  it("lässt einen Vermerk nicht gelten, dessen Eintrag im Audit-Log von jemand anderem stammt, und nimmt danach einen echten an", async () => {
+    const id = await kassenzeile();
+    await vorbei((tx) => tx`update cash_entries set amount = 321 where id = ${id}`);
+    const [p] = (await befunde(id)).neu;
+    // Mit eingeschalteten Triggern, aber ohne Akteur: Das Protokoll nennt niemanden, der Vermerk nennt Max
+    await sql`insert into integrity_explanations (kind, table_name, row_id, finding, state_hash, reason, created_by)
+      values (${p!.art}, ${p!.tabelle}, ${id}, ${p!.befund}, ${p!.stand!}, 'Alles in Ordnung', 'max')`;
+    expect(await befunde(id)).toEqual({ neu: [p], erklaert: [] });
+    await erklaere(p!, "Vom Inhaber geklärt");
+    const { neu, erklaert } = await befunde(id);
+    expect(neu).toEqual([]);
+    expect(erklaert.map((x) => x.erklaerung.begruendung)).toEqual(["Vom Inhaber geklärt"]);
+  });
+
+  it("meldet einen Abbruch der Prüfung, wenn die Tabelle der Vermerke fehlt, statt mit einem Fehler zu enden", async () => {
+    await sql`alter table integrity_explanations rename to weg`;
+    try {
+      const { problems } = await integrity.checkIntegrity();
+      expect(problems.map((p) => p.befund)).toContainEqual(expect.stringContaining("Prüfung von Kette und Siegeln abgebrochen"));
+    } finally {
+      await sql`alter table weg rename to integrity_explanations`;
+    }
+  });
+
   it("nimmt Befunde zu Sperren und zum Kopf der Kette nicht an", async () => {
     await sql`alter table year_closings disable trigger year_closings_append_only`;
     await vorbei((tx) => tx`update audit_chain set hash = decode(repeat('00', 32), 'hex')`);
@@ -173,7 +202,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
       for (const p of offen) {
         expect(erklaerbar(p)).toBeNull();
         await expect(
-          erklaerung.explainFinding("max", { ...p, zeile: p.zeile ?? "", stand: "0".repeat(64), begruendung: "Geht nicht" } as never),
+          erklaerung.explainFinding("max", { ...p, zeile: p.zeile ?? "", stand: `0:${"0".repeat(64)}`, begruendung: "Geht nicht" } as never),
         ).rejects.toThrow("Diesen Befund gibt es so nicht mehr.");
       }
     } finally {
@@ -187,6 +216,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     await vorbei((tx) => tx`update cash_entries set amount = 555 where id = ${id}`);
     const [p] = (await befunde(id)).neu;
     await expect(erklaere(p!, "   ")).rejects.toThrow("Gib eine Begründung ein.");
+    await expect(erklaere(p!, "a\u0000b")).rejects.toThrow("ungültiges Zeichen");
     await expect(erklaere(p!, "x".repeat(501))).rejects.toThrow("höchstens 500 Zeichen");
     await expect(erklaere({ ...p!, befund: "Versiegelter Datensatz fehlt" })).rejects.toThrow("Diesen Befund gibt es so nicht mehr.");
     // Zwischen Anzeige und Vermerk noch einmal geändert
@@ -214,15 +244,25 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     nr = start + je + 1;
     const [neu, ...alte] = [ids.at(-1)!, ...ids.slice(0, je)];
     await vorbei((tx) => tx`update cash_entries set amount = 700 where id = any(${alte}::uuid[])`);
-    await sql`insert into integrity_explanations (kind, table_name, row_id, finding, state_hash, reason, created_by)
-      select p.art, p.tabelle, p.zeile, p.befund, haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund), 'Testdaten', 'max'
-        from haben_integrity_problems(500) p where p.zeile = any(${alte}::text[])`;
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'max', true)`;
+      await tx`insert into integrity_explanations (kind, table_name, row_id, finding, state_hash, reason, created_by)
+        select p.art, p.tabelle, p.zeile, p.befund, haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund), 'Testdaten', 'max'
+          from haben_integrity_problems(500) p where p.zeile = any(${alte}::text[])`;
+    });
     await vorbei((tx) => tx`update cash_entries set amount = 700 where id = ${neu}`);
 
     const report = await integrity.checkIntegrity();
     expect(report.erklaert.filter((p) => alte.includes(p.zeile!))).toHaveLength(je);
     expect(report.problems.filter((p) => p.zeile === neu)).toHaveLength(1);
     expect(report.truncated).toBe(false);
+
+    // Mehr neue, als die Liste zeigt: Dann sagt der Bericht „oder mehr“
+    await sql`insert into cash_entries (number, date, amount, kind, text)
+      select ${nr} + i, '2026-03-02', 100, 'einlage', 'Weitere ' || i from generate_series(1, 150) i`;
+    nr += 150;
+    await vorbei((tx) => tx`update cash_entries set amount = 700 where date = '2026-03-02'`);
+    expect((await integrity.checkIntegrity()).truncated).toBe(true);
   }, 60_000);
 });
 
@@ -291,7 +331,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwe
     expect(sent[1]!.subject).toMatch(/^Haben: Prüfwert des Änderungsprotokolls/);
     expect(sent[1]!.text).toContain("Prüfung von Kette, Siegeln und Sperren: kein neuer Befund");
     expect(sent[1]!.text).not.toContain("unverändert (");
-    expect(sent[1]!.text).toContain("1 erklärter Befund:");
+    expect(sent[1]!.text).toContain("1 erklärter Befund, 1 davon seit der letzten Mail vermerkt:");
     expect(sent[1]!.text).toContain(`Kassenbuch ${ids[0]}: Tabellen weichen vom Dokument ab`);
     expect(sent[1]!.text).toMatch(/erklärt am \d{2}\.\d{2}\.\d{4} von Max <Muster>: „Betrag nach Beleg berichtigt“/);
     expect(sent[1]!.html).toContain("Max &lt;Muster&gt;");
@@ -302,7 +342,25 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwe
     await aendern(ids[1]!);
     expect(await runDuePruefwertMail(at(19))).toMatchObject({ problems: 1 });
     expect(sent[2]!.subject).toMatch(/^Haben: Änderungsprotokoll mit Befunden/);
-    expect(sent[2]!.text).toContain("1 Befunde. Die Datenbank wurde außerhalb von Haben verändert.");
+    expect(sent[2]!.text).toContain("1 neuer Befund. Die Datenbank wurde außerhalb von Haben verändert.");
     expect(sent[2]!.text).toContain("1 erklärter Befund:");
+
+    // Vermerke seit der letzten Mail stehen immer einzeln da, sonst ginge ein untergeschobener zwischen älteren unter
+    const weitere = (
+      await sql<{ id: string }[]>`insert into cash_entries (number, date, amount, kind, text)
+        select 2 + i, '2026-03-01', 100, 'einlage', 'Weitere ' || i from generate_series(1, 4) i returning id`
+    ).map((r) => r.id);
+    for (const id of weitere) await aendern(id);
+    for (const p of (await checkIntegrity()).problems) await explainFinding("max", { ...erklaerbar(p)!, begruendung: "Geklärt" });
+    expect(await runDuePruefwertMail(at(27))).toMatchObject({ problems: 0 });
+    expect(sent[3]!.text).toContain("6 erklärte Befunde, 5 davon seit der letzten Mail vermerkt:");
+    for (const id of [ids[1]!, ...weitere]) expect(sent[3]!.text).toContain(id);
+    expect(sent[3]!.text).not.toContain(ids[0]!);
+    expect(sent[3]!.text).toContain("Einzelheiten unter");
+
+    await sql`insert into bank_accounts (name, iban) values ('Neu', 'DE00ERKLAERT')`;
+    expect(await runDuePruefwertMail(at(35))).toMatchObject({ problems: 0 });
+    expect(sent[4]!.text).toMatch(/6 erklärte Befunde: .* …\./);
+    expect(sent[4]!.text.match(/erklärt am/g)).toHaveLength(3);
   });
 });

@@ -1448,6 +1448,7 @@ export const integrityExplanations = pgTable(
     /** Nummer im Audit-Log, wenn der Befund eine nennt */
     auditSeq: bigint("audit_seq", { mode: "number" }),
     finding: text("finding").notNull(),
+    /** „<Siegelformat>:<SHA-256>“ */
     stateHash: text("state_hash").notNull(),
     reason: text("reason").notNull(),
     /** Benutzer-ID wie im Audit-Log */
@@ -1455,8 +1456,9 @@ export const integrityExplanations = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("integrity_explanations_befund").on(t.kind, t.tableName, t.rowId, t.auditSeq, t.finding, t.stateHash).nullsNotDistinct(),
+    index("integrity_explanations_row").on(t.tableName, t.rowId),
     check("integrity_explanations_kind", sql`${t.kind} in ('kette', 'siegel', 'abgleich')`),
+    check("integrity_explanations_state_hash", sql`${t.stateHash} ~ '^[0-9]{1,6}:[0-9a-f]{64}$'`),
     check("integrity_explanations_reason", sql`char_length(btrim(${t.reason})) between 1 and 500`),
   ],
 );

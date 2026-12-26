@@ -4986,7 +4986,7 @@
       "definitionHash": "ea37e4985a386347d2f45f0b7819db938f5b2fed889e252a2f4b036081d160da"
     },
     {
-      "name": "public.haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text)",
+      "name": "public.haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text, bis_format integer)",
       "config": [
         "DateStyle=ISO, MDY",
         "IntervalStyle=postgres",
@@ -4998,8 +4998,8 @@
       ],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "c469e9487c860c03b2258a25c6e03ff1207000b2a5c7f3eab382f426ab1b13e1",
-      "definitionHash": "7eb7c580f40dd2dea96a7809ef7e8fbd2faa139914034664f3a017611fe2332d"
+      "sourceHash": "4d0e96296c8c4613865b8efa55a97df8f4d8bd7ada1f5769a2f7d9710443a93c",
+      "definitionHash": "6f98e66d8dee0f1ac77196d39eeb6f6f7f721ed69b8004357a36a5b0d7346628"
     },
     {
       "name": "public.haben_betriebe_fest()",
@@ -5920,6 +5920,14 @@
       "securityDefiner": false,
       "sourceHash": "6bdfdce0a839f7dc2312362f9de4d8de14dcb5519c448bb1eb0bd07233a88f86",
       "definitionHash": "fbc08a334095578986137c8cbdce3f5b98a92905c47a37e5b3cc59f77b9ee524"
+    },
+    {
+      "name": "public.haben_ohne_leere_felder(datensatz jsonb)",
+      "config": ["search_path=public, pg_temp"],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "de2a94465e76dace6668af3663efed8270665d7e58a96e65944999d07de629df",
+      "definitionHash": "86b1be3a3bb12772e2d3f49f6429858dfd017389104983798e71609bfdccce37"
     },
     {
       "name": "public.haben_own_accounts_fest()",

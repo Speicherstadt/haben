@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IntegrityReport } from "../server/modules/auswertungen/index.ts";
-import { kettenbefundText, dateiBefund, dateienText, integrityNotice, pruefwertNotice, verwaisteDateienText } from "./pruefbericht.ts";
+import { kettenbefundeAnzahl, kettenbefundText, dateiBefund, dateienText, integrityNotice, pruefwertNotice, verwaisteDateienText } from "./pruefbericht.ts";
 
 const fehlt = { tabelle: "documents", art: "Beleg", zeile: "1", datei: "hosting.pdf", sha256: "ab".repeat(32), befund: "fehlt" as const, weitere: 0 };
 const dateien = { at: new Date(), files: 4, problemCount: 0, problems: [], orphanCount: 0, orphanBytes: 0 };
@@ -38,7 +38,7 @@ describe("Prüfbericht", () => {
       befund: "Siegel fehlt, steht aber im Audit-Log",
       stand: "a".repeat(64),
     };
-    const erklaert = [{ ...befund, erklaerung: { begruendung: "Geklärt", von: "Max", am: new Date() } }];
+    const erklaert = [{ ...befund, erklaerung: { begruendung: "Geklärt", von: "Max", am: new Date(), nr: 95 } }];
     expect(kettenbefundText(befund)).toBe("Rechnung Nr. 94 1: Siegel fehlt, steht aber im Audit-Log");
     expect(kettenbefundText({ ...befund, art: "kette", tabelle: "audit_log", befund: "Inhalt passt nicht zum Hash" })).toBe(
       "Audit-Log Nr. 94: Inhalt passt nicht zum Hash",
@@ -46,15 +46,18 @@ describe("Prüfbericht", () => {
 
     expect(integrityNotice(bericht({ erklaert }))).toEqual({
       tone: "info",
-      text: "Kette, Siegel und Sperren zeigen keinen neuen Befund, 1 ist erklärt: 7 Einträge, 2 Siegel geprüft. Die geprüften Journal-, Steuer- und OPOS-Werte stimmen überein.",
+      text: "Kette, Siegel und Sperren zeigen keinen neuen Befund, 1 ist erklärt. Geprüft: 7 Einträge, 2 Siegel. Die geprüften Journal-, Steuer- und OPOS-Werte stimmen überein.",
     });
     expect(integrityNotice(bericht({ erklaert: [...erklaert, ...erklaert], files: { ...dateien, problemCount: 1, problems: [fehlt] } }))).toEqual({
       tone: "danger",
       text: "Kette, Siegel und Sperren zeigen keinen neuen Befund, 2 sind erklärt, aber 1 Datei fehlt oder ist verändert.",
     });
+    expect(kettenbefundeAnzahl(bericht({ problems: [befund] }))).toBe("1 Befund");
+    expect(kettenbefundeAnzahl(bericht({ problems: [befund, befund] }))).toBe("2 Befunde");
+    expect(kettenbefundeAnzahl(bericht({ problems: [befund, befund], erklaert, truncated: true }))).toBe("2 oder mehr neue Befunde");
     expect(integrityNotice(bericht({ erklaert, problems: [befund] }))).toEqual({
       tone: "danger",
-      text: "1 Befunde. Die Datenbank wurde außerhalb von Haben verändert. 1 weiterer ist erklärt.",
+      text: "1 neuer Befund. Die Datenbank wurde außerhalb von Haben verändert. 1 weiterer ist erklärt.",
     });
   });
 

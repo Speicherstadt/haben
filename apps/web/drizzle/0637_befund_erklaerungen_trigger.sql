@@ -8,17 +8,26 @@ CREATE TRIGGER integrity_explanations_audit AFTER INSERT ON integrity_explanatio
 CREATE TRIGGER integrity_explanations_no_truncate BEFORE TRUNCATE ON integrity_explanations
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
--- Hash über den Stand hinter einem Befund von haben_integrity_problems. Der Text eines Befunds bleibt gleich, wenn jemand
--- denselben Datensatz noch einmal ändert; am Hash fällt es auf, und ein Vermerk gilt dann nicht mehr. Er umfasst alles,
--- was die Prüfung bei diesem Befund vergleicht oder seinetwegen auslässt:
+-- Ein Datensatz ohne die Felder, die NULL sind: Eine Spalte, die ein Update leer hinzufügt, ändert so keinen Hash. Nur die
+-- oberste Ebene; innerhalb einer Spalte vom Typ jsonb ist NULL ein Wert.
+CREATE FUNCTION haben_ohne_leere_felder(datensatz jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
+  SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(datensatz) e WHERE e.value <> 'null'::jsonb
+$$;
+--> statement-breakpoint
+-- Stand hinter einem Befund von haben_integrity_problems als „<Siegelformat>:<SHA-256>“. Der Text eines Befunds bleibt
+-- gleich, wenn jemand denselben Datensatz noch einmal ändert; am Hash fällt es auf, und ein Vermerk gilt dann nicht mehr.
+-- Er umfasst alles, was die Prüfung bei diesem Befund vergleicht oder seinetwegen auslässt:
 --  * kette: der Eintrag im Audit-Log und der Hash seines Vorgängers
 --  * versiegelte Datensätze: Siegel, sein Dokument, fehlende Inhalte und die Daten von heute, gelesen mit der
---    Dokumentfunktion seines Formats; die ändert kein Update. Gibt es kein Siegel oder geht es um eine Spalte, die es nicht
---    abdeckt, dazu die Daten im neuesten Format.
+--    Dokumentfunktion seines Formats. Gibt es kein Siegel oder geht es um eine Spalte, die es nicht abdeckt, dazu die Daten
+--    in allen Formaten bis bis_format. Ein Vermerk nennt das neueste von damals, denn eine Dokumentfunktion ändert kein
+--    Update, es legt höchstens ein neues Format an.
 --  * nur anhängbare Tabellen: die Zeile und ihr Eintrag im Audit-Log
 -- NULL heißt: nicht erklärbar. Das sind Sperren, der Kopf der Kette, Befunde ohne Datensatz, die Vermerke selbst und
 -- alles, was sich nicht lesen lässt.
-CREATE FUNCTION haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text) RETURNS text
+CREATE FUNCTION haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text, bis_format integer DEFAULT NULL)
+RETURNS text
 LANGUAGE plpgsql STABLE
 SET TimeZone = 'UTC' SET DateStyle = 'ISO, MDY' SET bytea_output = 'hex' SET IntervalStyle = 'postgres' SET extra_float_digits = 1
 SET lc_monetary = 'C' SET search_path = public, pg_temp
@@ -26,13 +35,14 @@ AS $$
 DECLARE
   protokoll jsonb;
   daten jsonb;
-  neuestes jsonb;
-  schluessel text;
+  formate jsonb;
+  bedingung text;
 BEGIN
   IF zeile IS NULL OR art IS NULL OR art NOT IN ('kette', 'siegel', 'abgleich') OR tabelle = 'integrity_explanations' THEN
     RETURN NULL;
   END IF;
-  SELECT to_jsonb(a) INTO protokoll FROM audit_log a WHERE a.seq = eintrag;
+  SELECT haben_ohne_leere_felder(to_jsonb(a)) INTO protokoll FROM audit_log a WHERE a.seq = eintrag;
+  bis_format := coalesce(bis_format, (SELECT max(f.format) FROM seal_formats f WHERE f.table_name = tabelle), 0);
 
   IF art = 'kette' THEN
     IF protokoll IS NULL THEN
@@ -40,17 +50,18 @@ BEGIN
     END IF;
     SELECT to_jsonb(a.row_hash) INTO daten FROM audit_log a WHERE a.seq < eintrag ORDER BY a.seq DESC LIMIT 1;
   ELSIF tabelle = ANY (haben_audited_append_only_tables()) THEN
-    -- Schlüssel wie in haben_append_only_problems
-    SELECT format('concat_ws(%L, %s)', ':', string_agg(format('t.%I', a.attname), ', ' ORDER BY k.nr))
-      INTO schluessel
+    -- Schlüssel wie in haben_append_only_problems; eine einzelne Spalte im eigenen Typ, damit ihr Index greift
+    SELECT CASE WHEN count(*) = 1 THEN max(format('t.%I = $1::%s', a.attname, format_type(a.atttypid, a.atttypmod)))
+                ELSE format('concat_ws(%L, %s) = $1', ':', string_agg(format('t.%I', a.attname), ', ' ORDER BY k.nr)) END
+      INTO bedingung
       FROM pg_index i
      CROSS JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY k(attnum, nr)
       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
      WHERE i.indrelid = to_regclass(tabelle) AND i.indisprimary;
-    EXECUTE format('SELECT jsonb_strip_nulls(to_jsonb(t)) FROM %I t WHERE %s = $1', tabelle, schluessel) INTO daten USING zeile;
+    EXECUTE format('SELECT haben_ohne_leere_felder(to_jsonb(t)) FROM %I t WHERE %s', tabelle, bedingung) INTO daten USING zeile;
   ELSIF EXISTS (SELECT 1 FROM seal_formats f WHERE f.table_name = tabelle) THEN
     SELECT jsonb_agg(jsonb_build_object(
-             'siegel', to_jsonb(s),
+             'siegel', haben_ohne_leere_felder(to_jsonb(s)),
              'dokument', encode(sha256(convert_to(d.body, 'UTF8')), 'hex'),
              'fehlt', (SELECT jsonb_agg(q ORDER BY q) FROM haben_seal_refs(d.body, f.content_paths) q
                         WHERE NOT EXISTS (SELECT 1 FROM seal_contents c WHERE c.sha256 = q)),
@@ -61,14 +72,14 @@ BEGIN
       LEFT JOIN seal_formats f ON f.table_name = s.table_name AND f.format = s.format
      WHERE s.table_name = tabelle AND s.row_id = zeile::uuid;
     IF daten IS NULL OR befund LIKE '%das Siegel nicht abdeckt' THEN
-      SELECT haben_seal_build(f.builder, zeile::uuid) INTO neuestes
-        FROM seal_formats f WHERE f.table_name = tabelle ORDER BY f.format DESC LIMIT 1;
+      SELECT jsonb_agg(haben_seal_build(f.builder, zeile::uuid) ORDER BY f.format) INTO formate
+        FROM seal_formats f WHERE f.table_name = tabelle AND f.format <= bis_format;
     END IF;
   ELSE
     RETURN NULL;
   END IF;
 
-  RETURN encode(sha256(convert_to(jsonb_build_array(protokoll, daten, neuestes)::text, 'UTF8')), 'hex');
+  RETURN format('%s:%s', bis_format, encode(sha256(convert_to(jsonb_build_array(protokoll, daten, formate)::text, 'UTF8')), 'hex'));
 EXCEPTION WHEN OTHERS THEN
   -- Ein Datensatz, der sich nicht lesen lässt, darf die übrige Prüfung nicht abbrechen; sein Befund bleibt neu.
   RETURN NULL;

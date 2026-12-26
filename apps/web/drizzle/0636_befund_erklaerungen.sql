@@ -9,7 +9,9 @@ CREATE TABLE "integrity_explanations" (
 	"reason" text NOT NULL,
 	"created_by" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "integrity_explanations_befund" UNIQUE NULLS NOT DISTINCT("kind","table_name","row_id","audit_seq","finding","state_hash"),
 	CONSTRAINT "integrity_explanations_kind" CHECK ("integrity_explanations"."kind" in ('kette', 'siegel', 'abgleich')),
+	CONSTRAINT "integrity_explanations_state_hash" CHECK ("integrity_explanations"."state_hash" ~ '^[0-9]{1,6}:[0-9a-f]{64}$'),
 	CONSTRAINT "integrity_explanations_reason" CHECK (char_length(btrim("integrity_explanations"."reason")) between 1 and 500)
 );
+--> statement-breakpoint
+CREATE INDEX "integrity_explanations_row" ON "integrity_explanations" USING btree ("table_name","row_id");
