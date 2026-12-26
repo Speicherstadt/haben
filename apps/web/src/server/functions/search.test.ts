@@ -795,6 +795,9 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche: Indexpläne bei großen
       await tx`insert into journal_lines (entry_id, account, debit, credit)
         select md5('jb' || i)::uuid, a.account, case when a.debit > 0 then a.debit + i else 0 end, case when a.credit > 0 then a.credit + i else 0 end
         from generate_series(1, 20000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
+      // Autovacuum sieht die Zeilen dieser offenen Transaktion nicht und merkt sich beide Tabellen womöglich als leer. Das Siegel
+      // jeder Buchung liest dann alle Buchungszeilen, und das Festschreiben dauert Minuten statt Sekunden.
+      await tx`analyze journal_entries, journal_lines`;
       await tx`update journal_entries set locked_at = now() where locked_at is null`;
     });
     const [ba] = await sql`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft') returning id`;

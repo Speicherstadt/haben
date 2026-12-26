@@ -108,6 +108,8 @@ describe.skipIf(!testDatabaseUrl)("Pläne der Schnellsuche (#1051, Postgres)", (
       await tx`insert into journal_lines (entry_id, account, debit, credit)
         select md5('jk' || i)::uuid, a.account, a.debit, a.credit
         from generate_series(1, 20000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
+      // Sonst dauert das Festschreiben Minuten, wenn Autovacuum die Tabellen gerade noch leer sah (siehe search.test.ts)
+      await tx`analyze journal_entries, journal_lines`;
       await tx`update journal_entries set locked_at = now() where locked_at is null`;
     });
     for (const tabelle of ["journal_entries", "journal_lines"]) await sql.unsafe(`vacuum analyze ${tabelle}`);
