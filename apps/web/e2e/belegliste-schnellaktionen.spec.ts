@@ -337,8 +337,11 @@ test("Teilen fragt nach langem Laden noch einmal und bietet sonst das Herunterla
   await teilenAusMenue(zeile);
   await expect(dialog).toContainText("Lädt …");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
+  const absatz = (await dialog.getByRole("status").elementHandle())!;
   scheitern();
   await expect(dialog.getByRole("alert")).toHaveText("Die Datei ist nicht lesbar.");
+  // Ein neuer Absatz, nicht der umbenannte vom Laden
+  expect(await absatz.evaluate((element) => element.isConnected)).toBe(false);
 });
 
 test("Teilen hört auf, wenn man das Laden abbricht oder die Seite verlässt (#4054)", async ({ page }) => {

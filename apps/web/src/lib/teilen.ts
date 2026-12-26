@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 import { holeDatei } from "./download.ts";
 
 /*
- * Dateien über das Teilen-Menü des Geräts weitergeben (Web Share API, #4054). Haben erfährt nicht, ob und an wen geteilt
- * wurde, und schreibt deshalb nichts ins E-Mail-Protokoll.
+ * Dateien über das Teilen-Menü des Geräts weitergeben (Web Share API, #4054). Haben erfährt nicht, an wen und ob es
+ * ankommt, und schreibt deshalb nichts ins E-Mail-Protokoll.
  */
 
 type NavigatorWie = {
