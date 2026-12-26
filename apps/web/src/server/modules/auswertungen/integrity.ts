@@ -121,8 +121,7 @@ async function integrityRows(tx: Tx): Promise<{ rows: IntegrityRow[]; limit: num
             select x.id, x.reason, x.created_by, x.state_hash, a.at, a.seq as nr
               from integrity_explanations x
               join audit_log a on a.table_name = 'integrity_explanations' and a.row_id = x.id::text and a.action = 'INSERT'
-               and a.actor = x.created_by and haben_ohne_leere_felder(to_jsonb(x) - 'created_at') = haben_ohne_leere_felder(a.new_value - 'created_at')
-               and x.created_at = (a.new_value ->> 'created_at')::timestamptz
+               and a.actor = x.created_by and x is not distinct from haben_audit_zeile(null::integrity_explanations, a.new_value)
              where x.kind = p.art and x.table_name = p.tabelle and x.row_id = p.zeile
                and x.audit_seq is not distinct from p.seq and x.finding = p.befund
                and x.state_hash = haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund, a.seq)

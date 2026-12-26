@@ -37,7 +37,7 @@ LANGUAGE sql IMMUTABLE AS $$
    ) b
 $$;
 --> statement-breakpoint
--- Wie in 0501, nur mit haben_seal_neue_felder statt der eigenen Fassung der Regel.
+-- Wie in 0480, nur mit haben_seal_neue_felder statt der eigenen Fassung der Regel.
 CREATE OR REPLACE FUNCTION haben_seal_later_problems(kind text, nr integer, max_rows integer)
 RETURNS TABLE(art text, tabelle text, zeile text, seq bigint, befund text)
 LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$

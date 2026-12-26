@@ -208,9 +208,14 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     const eintrag = () =>
       sql`select seq, new_value::text as inhalt from audit_log where table_name = 'integrity_explanations' and new_value ->> 'row_id' = ${id}`;
     const [vorher] = await eintrag();
-    await vorbei((tx) => tx`update audit_log set new_value = new_value - 'reason' where seq = ${vorher!.seq}`);
     try {
+      await vorbei((tx) => tx`update audit_log set new_value = new_value - 'reason' where seq = ${vorher!.seq}`);
       expect(await befunde(id)).toEqual({ neu: [p], erklaert: [] });
+      // Ein Eintrag, der sich nicht als Vermerk lesen lässt, bricht die übrige Prüfung nicht ab
+      for (const kaputt of ["5", "[]", `{"created_at": "gestern"}`]) {
+        await vorbei((tx) => tx`update audit_log set new_value = ${kaputt}::text::jsonb where seq = ${vorher!.seq}`);
+        expect(await befunde(id)).toEqual({ neu: [p], erklaert: [] });
+      }
     } finally {
       await vorbei((tx) => tx`update audit_log set new_value = ${vorher!.inhalt}::text::jsonb where seq = ${vorher!.seq}`);
     }
