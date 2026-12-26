@@ -62,6 +62,8 @@ export {
   loadDunningPdf,
   overdueInvoices,
 } from "./dunning.ts";
+export { dunningHoldsFor } from "./dunning-hold.ts";
+export { dunningHoldSchema, liftDunningHold, setDunningHold } from "./dunning-hold-change.ts";
 export {
   dunningMailDraft,
   invoiceMailDraft,
@@ -88,7 +90,9 @@ export { activeInvoiceByReference, findInvoiceByReference, latestInvoiceIds } fr
 export { rebuildInvoiceLines, type RebuiltInvoice } from "./positionen-nachbilden.ts";
 export { createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
 export { copyInvoice } from "./rechnung-kopieren.ts";
-export { rechnungKost1, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
+export { satzZumErloesSchluessel } from "./kost1-gebucht.ts";
+export { offeneKorrekturen } from "./offene-korrekturen.ts";
+export { ausbuchungKost1, rechnungKost1, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
 export { correctionBasis, invoiceDocumentTotals, invoiceTotalsById, storeInvoiceTaxes } from "./invoice-taxes.ts";
 export {
   invoiceTaxReader,
@@ -97,6 +101,7 @@ export {
   invoiceVatDate,
   igMinderungVorLieferung,
   invoicePostingMode,
+  paymentsReportVat,
   korrekturVorStart,
   leistungstag,
   leistungstagDerKette,
@@ -108,7 +113,7 @@ export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
 export { istNachgebucht, lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 export { advancePayments } from "./advance-payments.ts";
 export { gebuchteSteueranteile, hatVerrechnung } from "./advance-vat-gebucht.ts";
-export { advanceVatPlans } from "./advance-vat-plan.ts";
+export { advanceVatPlans, refundOnly } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
 export {
@@ -127,6 +132,7 @@ export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
 export { NullsatzError } from "./nullsatz.ts";
 export { abschlagLinks, abzugVeraltet, anzahlungsAbzuege, deductedRefs, deductionIds, type GezeigterAbzug, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
+export { arbeitsanteilIssues } from "./draft-line.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
 export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
@@ -230,7 +236,15 @@ export {
   type InvoiceSettlementInput,
   type SettlementCandidate,
 } from "./verrechnung.ts";
-export { mixeNachVerrechnungen, mixNachKorrekturen, mixNachVerrechnungen, verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
+export {
+  gegenMix,
+  mixeNachVerrechnungen,
+  mixNachKorrekturen,
+  mixNachVerrechnungen,
+  stornosNachVerrechnung,
+  verrechnetJeGegenrechnung,
+  verrechnungsZeilen,
+} from "./verrechnung-steuermix.ts";
 export { NumberFormatError, saveNumberFormats, type NumberFormats } from "./number-formats.ts";
 
 export { documentPaymentList, invoicePaymentList, type InvoicePayment } from "./invoice-payment-history.ts";

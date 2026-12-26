@@ -217,6 +217,45 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
       expect(vorschlag?.unvollstaendig).toContain("Fiel davor Steuer an, rechne sie hinzu.");
     });
   });
+  describe("Jahr des Wechsels vom Kleinunternehmer zur Regelbesteuerung (#4093): keine Befreiung (Abschn. 18.2 Abs. 2 Satz 3 UStAE)", () => {
+    const wechsel = { previousYearTax: 0, firstActivity: "2020-01", wechselVomKleinunternehmer: true };
+    it.each([
+      [2025, 0],
+      [2026, 200_000],
+      [2027, 0],
+    ])("Jahr %s, %s Cent Steuer: vierteljährlich statt befreit, mit Quelle", (year, previousYearTax) => {
+      const basis = { ...wechsel, year, previousYearTax };
+      expect(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false })?.frequency).toBe("keine");
+      expect(suggestFrequency(basis)?.frequency).toBe("vierteljaehrlich");
+      expect(suggestFrequency(basis)?.reason).toContain("Abschn. 18.2 Abs. 2 Satz 3 UStAE");
+    });
+    it("Beginn unbekannt: ebenso vierteljährlich", () => {
+      expect(suggestFrequency({ ...wechsel, year: 2026, firstActivity: null })?.frequency).toBe("vierteljaehrlich");
+    });
+    it.each([200_001, 900_000, 900_001])("mit %s Cent Steuer: derselbe Vorschlag wie ohne Wechsel", (previousYearTax) => {
+      const basis = { ...wechsel, year: 2026, previousYearTax };
+      expect(suggestFrequency(basis)).toEqual(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false }));
+    });
+    it("Überschuss über 9.000 €: monatlich bleibt wählbar", () => {
+      expect(suggestFrequency({ ...wechsel, year: 2026, previousYearTax: -900_001 })?.reason).toContain("§ 18 Abs. 2a UStG");
+      expect(suggestFrequency({ ...wechsel, year: 2026, previousYearTax: -900_000 })?.reason).not.toContain("§ 18 Abs. 2a UStG");
+    });
+    it("unvollständige Bücher: Die Grenze, ab der monatlich gilt, steht im Hinweis; die für die Befreiung zählt nicht", () => {
+      const basis = { ...wechsel, year: 2026, firstEntry: "2025-07" };
+      expect(suggestFrequency(basis)?.unvollstaendig).toContain("rechne sie hinzu; über 9.000 € im Jahr gilt monatlich.");
+      expect(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false })?.unvollstaendig).toContain("über 2.000 € im Jahr gilt vierteljährlich");
+    });
+    it("bis 2024 stand der Fall nicht im Erlass: Befreiung wie bisher möglich", () => {
+      expect(suggestFrequency({ ...wechsel, year: 2024 })?.frequency).toBe("keine");
+    });
+    it.each([
+      [2026, "2025-03"],
+      [2027, "2026-03"],
+    ])("Jahr %s, Gründung %s: Die Regel für Neugründungen geht vor", (year, firstActivity) => {
+      const basis = { ...wechsel, year, firstActivity };
+      expect(suggestFrequency(basis)).toEqual(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false }));
+    });
+  });
   it("Beginn erst nach dem Jahr: kein Vorschlag", () => {
     expect(suggestFrequency({ year: 2027, previousYearTax: null, firstActivity: "2028-01" })).toBeNull();
     // Buchungen vor dem Gründungsdatum: das Vorjahr war keine Tätigkeit, die sich hochrechnen ließe

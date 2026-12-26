@@ -17,6 +17,7 @@ export {
 export { applyDatevContactImport, planDatevContactImport, type DatevContactImportPlan } from "./datev-kontakte-import.ts";
 export { assertKnownUnit, createUnit, listUnits, loadUnitCodes, setUnitArchived, UnitError, type Unit } from "./units.ts";
 export {
+  activeArticlesByNumber,
   articleInputSchema,
   customerDiscountsSchema,
   discountsForContact,
@@ -108,7 +109,14 @@ export {
   type UstIdMatch,
 } from "./contacts.ts";
 export { contactReferenceSchema, createContactForReference, findContactByReference, type ContactReference } from "./contact-reference.ts";
-export { contactsLastUsed, listContactChoices, listCustomerChoicesWithDelivery, type ContactChoice } from "./contact-choices.ts";
+export {
+  contactsLastUsed,
+  eInvoiceSupplier,
+  listContactChoices,
+  listCustomerChoicesWithDelivery,
+  listSupplierChoicesWithEInvoice,
+  type ContactChoice,
+} from "./contact-choices.ts";
 export { searchContactAddresses, searchContacts, type ContactHit } from "./contact-search.ts";
 export {
   deleteExchangeRate,

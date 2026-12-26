@@ -143,6 +143,13 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(text((await preview.documentPreview(input())).text)).not.toMatch(/§\s*35a/);
   });
 
+  it.each(["rechnung", "angebot"] as const)("rechnet im Hinweis zu § 35a EStG nur den Arbeitsanteil der Position (%s, #3620)", async (kind) => {
+    const teils = { description: "Rauchwarnmelder", quantity: 3000, unit: "Stk.", unitPrice: 4000, taxRate: 1900, arbeitskosten: true };
+    const lines = [{ ...teils, arbeitsanteil: { kind: "betrag" as const, value: 2400 } }];
+    // 3 × 24,00 € netto + 19 % = 85,68 €
+    expect(text((await preview.documentPreview(input({ kind, lines }))).text).replace(/\s+/g, " ")).toContain("Fahrtkosten von 85,68 € inkl. USt");
+  });
+
   it("zeigt ungespeicherte Gestaltung, ohne etwas zu speichern", async () => {
     const standard = await preview.documentPreview(input());
     const farbig = await preview.documentPreview(input({ design: { accent: "#9B1C1C" } }));
