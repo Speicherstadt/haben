@@ -4408,15 +4408,22 @@
     {
       "idx": 629,
       "version": "7",
-      "when": 1798249562819,
-      "tag": "0629_geplanter_versand",
+      "when": 1798249515421,
+      "tag": "0629_angebot_nachfassen",
       "breakpoints": true
     },
     {
       "idx": 630,
       "version": "7",
-      "when": 1798249568185,
-      "tag": "0630_geplanter_versand_trigger",
+      "when": 1798268903266,
+      "tag": "0630_geplanter_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 631,
+      "version": "7",
+      "when": 1798268941380,
+      "tag": "0631_geplanter_versand_trigger",
       "breakpoints": true
     }
   ]

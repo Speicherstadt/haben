@@ -7,6 +7,7 @@ import { KleinunternehmerHinweise } from "../../components/KleinunternehmerHinwe
 import { shownAtFirst } from "../../components/TrimmedList.tsx";
 import {
   UebersichtAufgaben,
+  angebotAufgaben,
   belegeAufgaben,
   fristAufgaben,
   mailAufgaben,
@@ -20,6 +21,7 @@ import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../.
 import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getInvoiceSummary } from "../../server/functions/invoices.ts";
 import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts";
+import { getExpiringQuotes } from "../../server/functions/quotes.ts";
 import { getOverview } from "../../server/functions/vat.ts";
 import { einrichtungsAufgaben } from "../../lib/einrichtung.ts";
 import { offeneAfaText } from "../../lib/offene-afa.ts";
@@ -28,8 +30,14 @@ import { useBereichAktiv } from "../../lib/use-bereich.ts";
 
 export const Route = createFileRoute("/_app/")({
   loader: async () => {
-    const [vat, invoices, backup, mindestbestand] = await Promise.all([getOverview(), getInvoiceSummary(), getBackupStatus(), getMindestbestandWarnung()]);
-    return { ...vat, invoices, backup, mindestbestand };
+    const [vat, invoices, backup, mindestbestand, angebote] = await Promise.all([
+      getOverview(),
+      getInvoiceSummary(),
+      getBackupStatus(),
+      getMindestbestandWarnung(),
+      getExpiringQuotes(),
+    ]);
+    return { ...vat, invoices, backup, mindestbestand, angebote };
   },
   head: () => ({ meta: [{ title: tabTitel("Übersicht") }] }),
   component: OverviewPage,
@@ -183,12 +191,14 @@ function OverviewPage() {
   const schreiben = useBereichAktiv("rechnungserstellung");
   const mahnwesen = useBereichAktiv("mahnwesen");
   const elsterHinweise = useBereichAktiv("elsterhinweise");
+  const angebote = useBereichAktiv("/angebote");
   const todos: Todo[] = [...einrichtungsAufgaben(einrichtung), ...ustIdAufgaben(data.ustIdUngueltig)];
   todos.push(
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
     ...mailAufgaben(data.invoices.failedMails),
+    ...(angebote ? angebotAufgaben(data.angebote) : []),
     ...bankAufgaben(data),
   );
   if (data.invoices.overdueCount > 0) {

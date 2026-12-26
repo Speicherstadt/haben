@@ -12,11 +12,12 @@ import {
   sendDunningMail,
   sendInvoiceMail,
   sendQuoteMail,
+  sendQuoteReminderMail,
 } from "../modules/rechnungen/index.ts";
 import { UserError } from "../errors.ts";
 import { verkaufMiddleware } from "../middleware.ts";
 
-const target = z.object({ kind: z.enum(["rechnung", "mahnung", "angebot"]), id: z.uuid() });
+const target = z.object({ kind: z.enum(["rechnung", "mahnung", "angebot", "nachfassen"]), id: z.uuid() });
 
 /** Der geplante Versand, wie ihn die Seite zeigte (#4062) */
 const seen = z.object({ id: z.uuid(), unresolved: z.boolean() }).nullable().default(null);
@@ -26,14 +27,15 @@ const outgoing = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rechnung"), id: z.uuid(), mail: invoiceMailSchema, seen }),
   z.object({ kind: z.literal("mahnung"), id: z.uuid(), mail: outgoingMailSchema }),
   z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema, seen }),
+  z.object({ kind: z.literal("nachfassen"), id: z.uuid(), mail: invoiceMailSchema }),
 ]);
 
-/** Planen lassen sich Rechnung und Angebot, keine Mahnung (#4062) */
+/** Planen lassen sich Rechnung und Angebot, weder Mahnung noch Nachfassen (#4062) */
 const plannable = z.object({ kind: z.enum(["rechnung", "angebot"]), id: z.uuid() });
 
 /** „vertrieb“ versendet Angebote, keine Rechnungen und Mahnungen (#607) */
 function nurAngebot(role: string, kind: string) {
-  if (role === "vertrieb" && kind !== "angebot") throw new UserError("Rechnungen und Mahnungen versendet der Inhaber.");
+  if (role === "vertrieb" && kind !== "angebot" && kind !== "nachfassen") throw new UserError("Rechnungen und Mahnungen versendet der Inhaber.");
 }
 
 /** Vorschlag für Empfänger, Betreff und Text samt Anhängen */
@@ -44,8 +46,8 @@ export const getMailDraft = createServerFn({ method: "GET" })
     nurAngebot(context.user.role, data.kind);
     const { name } = context.user;
     if (data.kind === "rechnung") return invoiceMailDraft(data.id, name);
-    if (data.kind === "angebot") return quoteMailDraft(data.id, name);
-    return dunningMailDraft(data.id, name);
+    if (data.kind === "mahnung") return dunningMailDraft(data.id, name);
+    return quoteMailDraft(data.id, name, data.kind);
   });
 
 export const sendDocumentMail = createServerFn({ method: "POST" })
@@ -53,11 +55,10 @@ export const sendDocumentMail = createServerFn({ method: "POST" })
   .validator(outgoing)
   .handler(({ data, context }) => {
     nurAngebot(context.user.role, data.kind);
-    return data.kind === "rechnung"
-      ? sendInvoiceMail(context.user.id, data.id, data.mail, data.seen)
-      : data.kind === "angebot"
-        ? sendQuoteMail(context.user.id, data.id, data.mail, data.seen)
-        : sendDunningMail(context.user.id, data.id, data.mail);
+    if (data.kind === "rechnung") return sendInvoiceMail(context.user.id, data.id, data.mail, data.seen);
+    if (data.kind === "mahnung") return sendDunningMail(context.user.id, data.id, data.mail);
+    if (data.kind === "nachfassen") return sendQuoteReminderMail(context.user.id, data.id, data.mail);
+    return sendQuoteMail(context.user.id, data.id, data.mail, data.seen);
   });
 
 /** Vorgeschlagener Termin und, was schon geplant ist */

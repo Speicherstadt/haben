@@ -66,7 +66,7 @@ export const seenAfterSend = (seen: SeenMail, result: { unresolved?: boolean }):
 export const OPEN_MAIL_ID = "open-mail-form";
 
 /** Nach dem Schließen des Formulars kehrt der Fokus auf den Knopf zurück, der es geöffnet hat */
-export const focusOpenMail = () => requestAnimationFrame(() => document.getElementById(OPEN_MAIL_ID)?.focus());
+export const focusOpenMail = (id = OPEN_MAIL_ID) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
 /** Lädt den Stand nach, solange die geplante E-Mail gerade hinausgeht */
 function useReloadWhileSending(sending: boolean) {

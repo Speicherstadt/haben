@@ -16,7 +16,12 @@ import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 import { TemplateChoice } from "./SendMailTemplate.tsx";
 
+/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052) */
+type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
+
+/** Planen lassen sich nur Rechnung und Angebot (#4062) */
+const isPlannable = (kind: MailKind) => kind === "rechnung" || kind === "angebot";
 
 /** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272) und Angebot (#415) */
 function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
@@ -24,7 +29,7 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 }
 
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
-function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) {
+function useMailFormState(kind: MailKind, id: string) {
   const load = useServerFn(getMailDraft);
   const loadSchedule = useServerFn(getScheduleDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
@@ -48,7 +53,7 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
     const key = `${kind}:${id}`;
     if (loadedKey.current === key) return;
     let active = true;
-    Promise.all([load({ data: { kind, id } }), kind === "mahnung" ? null : loadSchedule({ data: { kind, id } })])
+    Promise.all([load({ data: { kind, id } }), isPlannable(kind) ? loadSchedule({ data: { kind, id } }) : null])
       .then(([d, s]) => {
         if (!active) return;
         loadedKey.current = key;
@@ -118,13 +123,7 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
 type OnDone = (message: string) => void | Promise<void>;
 
 /** Prüft und sendet das Formular, oder plant den Versand, wenn ein Termin gewählt ist */
-function useMailSubmit(
-  kind: "rechnung" | "mahnung" | "angebot",
-  id: string,
-  state: ReturnType<typeof useMailFormState>,
-  scheduled: ScheduledMail | null,
-  onDone: OnDone,
-) {
+function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, scheduled: ScheduledMail | null, onDone: OnDone) {
   const router = useRouter();
   const loadUser = useServerFn(getAuthState);
   const send = useServerFn(sendDocumentMail);
@@ -153,7 +152,7 @@ function useMailSubmit(
     if (prepared.error) return prepared.error;
     const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
     const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
-    if (kind !== "mahnung" && sendTime) {
+    if (isPlannable(kind) && sendTime) {
       await plan({ data: { kind, id, mail: mitAnhaengen, seen, ...sendTime } });
       await onDone("Versand geplant.");
       return null;
@@ -185,7 +184,13 @@ function useMailSubmit(
     setBusy(false);
   }
 
-  return { form, fehler, busy, seen, error: submitError ?? state.loadError, onSubmit };
+  return { form, fehler, busy, error: submitError ?? state.loadError, onSubmit };
+}
+
+/** Name des Formulars für Screenreader */
+function formName(kind: MailKind, art?: Belegart): string {
+  if (kind === "nachfassen") return "Zum Angebot nachfassen";
+  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`;
 }
 
 /**
@@ -198,32 +203,25 @@ export function SendMailForm({
   id,
   scheduled = null,
   onDone,
-  onBack,
+  onCancel,
 }: {
-  kind: "rechnung" | "mahnung" | "angebot";
+  kind: MailKind;
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
   id: string;
   /** Geplanter Versand, den die Seite zeigt (#4062) */
   scheduled?: ScheduledMail | null;
   onDone: OnDone;
-  /** Schließt das Formular, ohne einen geplanten Versand zu ändern (#4062) */
-  onBack?: () => void;
+  /** Schließt das Formular, ohne zu senden oder einen geplanten Versand zu ändern; ohne Angabe kein Knopf */
+  onCancel?: () => void;
 }) {
   const state = useMailFormState(kind, id);
-  const { form, fehler, busy, seen, error, onSubmit } = useMailSubmit(kind, id, state, scheduled, onDone);
+  const { form, fehler, busy, error, onSubmit } = useMailSubmit(kind, id, state, scheduled, onDone);
 
-  if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onBack={onBack} />;
+  if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onCancel={onCancel} />;
 
   return (
-    <form
-      ref={form}
-      className="stack"
-      style={{ gap: 10 }}
-      onSubmit={onSubmit}
-      noValidate
-      aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`}
-    >
+    <form ref={form} className="stack" style={{ gap: 10 }} onSubmit={onSubmit} noValidate aria-label={formName(kind, art)}>
       {state.draft.absender && (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
           Absender: {state.draft.absender}
@@ -263,7 +261,7 @@ export function SendMailForm({
         planned={state.sendTime !== null}
       />
       <KopieWahl
-        ansprechpartnerEmail={kind !== "angebot" && "ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
+        ansprechpartnerEmail={"ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
         ansprechpartnerCopy={state.ansprechpartnerCopy}
         onAnsprechpartnerCopy={state.setAnsprechpartnerCopy}
         copyPossible={state.draft.copyPossible}
@@ -276,13 +274,13 @@ export function SendMailForm({
           {error}
         </div>
       )}
-      <SendActions state={state} busy={busy} onBack={seen ? onBack : undefined} />
+      <SendActions state={state} busy={busy} onCancel={onCancel} />
     </form>
   );
 }
 
 /** Knöpfe unter dem Formular; einer davon sendet oder plant, je nachdem, ob ein Termin gewählt ist (#4062) */
-function SendActions({ state, busy, onBack }: { state: ReturnType<typeof useMailFormState>; busy: boolean; onBack: (() => void) | undefined }) {
+function SendActions({ state, busy, onCancel }: { state: ReturnType<typeof useMailFormState>; busy: boolean; onCancel: (() => void) | undefined }) {
   const { schedule, sendTime, setSendTime, setTimeClicked } = state;
   const planned = schedule?.planned;
   const onToggle = () => {
@@ -291,9 +289,9 @@ function SendActions({ state, busy, onBack }: { state: ReturnType<typeof useMail
   };
   return (
     <div className="actions">
-      {onBack && (
-        <button type="button" className="btn" disabled={busy} onClick={onBack}>
-          Zurück
+      {onCancel && (
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+          Abbrechen
         </button>
       )}
       {schedule && (

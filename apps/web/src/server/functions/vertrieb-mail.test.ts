@@ -9,11 +9,13 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("../middleware.ts", () => ({ authMiddleware: {}, readMiddleware: {}, verkaufMiddleware: {}, verkaufLesenMiddleware: {} }));
 const send = vi.fn(async () => ({}));
+const sendReminder = vi.fn(async () => ({}));
 vi.mock("../errors.ts", () => ({ UserError: class extends Error {} }));
 vi.mock("../modules/rechnungen/index.ts", async () => ({
   sendInvoiceMail: send,
   sendDunningMail: send,
   sendQuoteMail: send,
+  sendQuoteReminderMail: sendReminder,
   invoiceMailDraft: send,
   quoteMailDraft: send,
   dunningMailDraft: send,
@@ -42,5 +44,15 @@ describe("Belegversand durch „vertrieb“ (#607)", () => {
     expect(send).not.toHaveBeenCalled();
     for (const fn of [mail.planDocumentMail, mail.cancelPlannedMail, mail.getScheduleDraft]) await call(fn, { ...rechnung, kind: "angebot" });
     expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["angebot", send],
+    ["nachfassen", sendReminder],
+  ])("„vertrieb“ versendet %s, mit der Vorlage dieser Art (#4052)", async (kind, versand) => {
+    await call(mail.getMailDraft, { kind, id: "x" });
+    expect(send).toHaveBeenLastCalledWith("x", "V", kind);
+    await call(mail.sendDocumentMail, { kind, id: "x", mail: {} });
+    expect(versand.mock.lastCall?.slice(0, 3)).toEqual(["u", "x", {}]);
   });
 });

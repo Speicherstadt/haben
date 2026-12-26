@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 
 /** Solange der Entwurf fehlt: Er lädt noch, ließ sich nicht laden, oder es gibt keinen E-Mail-Zugang */
-export function FormUnavailable({ loading, error, onBack }: { loading: boolean; error: string | null; onBack: (() => void) | undefined }) {
+export function FormUnavailable({ loading, error, onCancel }: { loading: boolean; error: string | null; onCancel: (() => void) | undefined }) {
   if (loading && !error)
     return (
       <p className="small muted" style={{ margin: 0 }}>
@@ -23,13 +24,20 @@ export function FormUnavailable({ loading, error, onBack }: { loading: boolean; 
           .
         </p>
       )}
-      {onBack && (
-        <div className="actions">
-          <button type="button" className="btn" onClick={onBack}>
-            Zurück
-          </button>
-        </div>
-      )}
+      {onCancel && <CancelButton onCancel={onCancel} />}
     </>
+  );
+}
+
+/** Nimmt den Fokus: Der Knopf, der das Formular geöffnet hat, ist nicht mehr da */
+function CancelButton({ onCancel }: { onCancel: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => button.current?.focus(), []);
+  return (
+    <div className="actions">
+      <button type="button" className="btn" ref={button} onClick={onCancel}>
+        Abbrechen
+      </button>
+    </div>
   );
 }

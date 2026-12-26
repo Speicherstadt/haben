@@ -75,7 +75,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
             notice={mailNotice}
             onSend={() => startMail("rechnung", invoice.id)}
             onDone={mailDone}
-            onBack={() => {
+            onCancel={() => {
               setMailing(null);
               focusOpenMail();
             }}
@@ -128,7 +128,7 @@ function MailKarte({
   notice,
   onSend,
   onDone,
-  onBack,
+  onCancel,
   onCancelled,
 }: {
   data: Detail;
@@ -138,7 +138,7 @@ function MailKarte({
   notice: Notice;
   onSend: () => void;
   onDone: (message: string) => void;
-  onBack: () => void;
+  onCancel: () => void;
   onCancelled: (notice: Notice) => void;
 }) {
   const { invoice, scheduledMail } = data;
@@ -180,14 +180,14 @@ function MailKarte({
       )}
       {!inhaber ? null : formOffen ? (
         <SendMailForm
-          // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde es nach einem Fehlversuch neu, das Getippte wäre weg
+          // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde das Formular nach einem Fehlversuch neu, das Getippte wäre weg
           key="mail"
           kind="rechnung"
           art={invoice.documentType}
           id={invoice.id}
           scheduled={scheduledMail}
           onDone={onDone}
-          onBack={onBack}
+          onCancel={isOpen(scheduledMail) ? onCancel : undefined}
         />
       ) : isOpen(scheduledMail) ? null : (
         <div className="actions">

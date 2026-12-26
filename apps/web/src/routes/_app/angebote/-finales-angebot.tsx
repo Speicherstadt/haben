@@ -1,7 +1,7 @@
 import { finalAbschlaege, formatCurrency, TAX_TREATMENTS } from "@haben/core";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
@@ -23,6 +23,8 @@ import { OrderConfirmationsCard } from "./-auftragsbestaetigungen.tsx";
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { RechnungLink, useVertrieb } from "../../../lib/use-rolle.tsx";
+
+const OPEN_REMINDER_ID = "mail-nachfassen";
 
 export type Detail = Awaited<ReturnType<typeof getQuoteDetail>>;
 
@@ -126,7 +128,7 @@ export function FinalQuote({ data }: { data: Detail }) {
 
           <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable={false} />
 
-          <MailCard quote={quote} mails={data.mails} scheduledMail={data.scheduledMail} />
+          <MailCard quote={quote} mails={data.mails} scheduledMail={data.scheduledMail} canRemind={data.canRemind} />
 
           <div className="banner banner-info">
             <Icon name="info" />
@@ -185,14 +187,14 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
   );
 }
 
-/** Versandhistorie und Formular zum (erneuten) Versenden des Angebots */
-function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails" | "scheduledMail">) {
+/** Versandhistorie und Formulare: das Angebot (erneut) senden oder nachfassen (#4052) */
+function MailCard({ quote, mails, scheduledMail, canRemind }: Pick<Detail, "quote" | "mails" | "scheduledMail" | "canRemind">) {
   const router = useRouter();
-  const [mailing, setMailing] = useState(false);
+  const [mailing, setMailing] = useState<"angebot" | "nachfassen" | null>(null);
   const [mailNotice, setMailNotice] = useState<Notice>(null);
-  const openForm = () => {
+  const open = (kind: "angebot" | "nachfassen") => {
     setMailNotice(null);
-    setMailing(true);
+    setMailing(kind);
   };
   return (
     <section className="card" aria-labelledby="mail-heading">
@@ -208,7 +210,7 @@ function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails
               </span>
               <AttachmentNames names={m.attachments} />
             </div>
-            <OutcomeStatus ok={m.ok}>{m.ok ? "Gesendet" : "Fehlgeschlagen"}</OutcomeStatus>
+            <OutcomeStatus ok={m.ok}>{m.ok ? (m.kind === "nachfassen" ? "Nachgefasst" : "Gesendet") : "Fehlgeschlagen"}</OutcomeStatus>
           </div>
         ))
       ) : (
@@ -217,12 +219,14 @@ function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails
         </p>
       )}
       <NoticeBanner notice={mailNotice} />
-      {scheduledMail && !mailing && (
+      {/* Beim Nachfassen bleibt er stehen: Es ist eine weitere E-Mail und ändert ihn nicht */}
+      {scheduledMail && mailing !== "angebot" && (
         <ScheduledMailEntry
           kind="angebot"
           id={quote.id}
           scheduled={scheduledMail}
-          onEdit={quote.replacedBy ? undefined : openForm}
+          readOnly={mailing !== null}
+          onEdit={quote.replacedBy ? undefined : () => open("angebot")}
           onCancelled={setMailNotice}
         />
       )}
@@ -232,28 +236,37 @@ function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails
           {`Ersetzt durch ${quote.replacedBy}; gesendet wird die jüngste Revision.`}
         </p>
       ) : mailing ? (
-        <SendMailForm
-          // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde es nach einem Fehlversuch neu, das Getippte wäre weg
-          key="mail"
-          kind="angebot"
-          id={quote.id}
-          scheduled={scheduledMail}
-          onDone={async (message) => {
-            // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
-            await router.invalidate({ sync: true });
-            setMailing(false);
-            setMailNotice({ tone: "ok", text: message, fokus: true });
-          }}
-          onBack={() => {
-            setMailing(false);
-            focusOpenMail();
-          }}
-        />
-      ) : isOpen(scheduledMail) ? null : (
+        // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde das Formular nach einem Fehlversuch neu, das Getippte wäre weg
+        <Fragment key="mail">
+          {mailing === "nachfassen" && <h3>Nachfassen</h3>}
+          <SendMailForm
+            kind={mailing}
+            id={quote.id}
+            scheduled={mailing === "angebot" ? scheduledMail : null}
+            onDone={async (message) => {
+              // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
+              await router.invalidate({ sync: true });
+              setMailing(null);
+              setMailNotice({ tone: "ok", text: message, fokus: true });
+            }}
+            onCancel={() => {
+              setMailing(null);
+              focusOpenMail(mailing === "nachfassen" ? OPEN_REMINDER_ID : OPEN_MAIL_ID);
+            }}
+          />
+        </Fragment>
+      ) : isOpen(scheduledMail) && !canRemind ? null : (
         <div className="actions">
-          <button type="button" id={OPEN_MAIL_ID} className="btn" onClick={openForm}>
-            {mails.some((m) => m.ok) ? "Erneut senden" : "Angebot senden"}
-          </button>
+          {!isOpen(scheduledMail) && (
+            <button type="button" id={OPEN_MAIL_ID} className="btn" onClick={() => open("angebot")}>
+              {mails.some((m) => m.ok) ? "Erneut senden" : "Angebot senden"}
+            </button>
+          )}
+          {canRemind && (
+            <button type="button" id={OPEN_REMINDER_ID} className="btn" onClick={() => open("nachfassen")}>
+              Nachfassen
+            </button>
+          )}
         </div>
       )}
     </section>
