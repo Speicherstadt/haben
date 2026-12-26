@@ -461,6 +461,15 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
     expect(antwort).toEqual({ art: "abgelehnt", meldung: "PIN ungültig. (9942)", codes: [9800, 9942] });
   });
 
+  it("nimmt die PIN aus dem Text der Bank, auch eine mit Buchstaben und Sonderzeichen", async () => {
+    bank.zustand.pinImText = true;
+    for (const pin of ["99999", "Geh+eim(1)", "ge$&heim"]) {
+      const antwort = await fintsSynchronisieren(fintsClient(PRODUKT, { ...zugang, pin }));
+      expect(antwort).toEqual({ art: "abgelehnt", meldung: "PIN [entfernt] ungültig. (9942)", codes: [9800, 9942] });
+    }
+    bank.zustand.pinImText = false;
+  });
+
   it("meldet, wenn die Bank die Produktnummer nicht kennt", async () => {
     const antwort = await fintsSynchronisieren(fintsClient({ ...PRODUKT, id: "UNBEKANNT" }, zugang));
     expect(antwort).toEqual({ art: "abgelehnt", meldung: "Das Kundenprodukt wird nicht unterstützt. (9952)", codes: [9050, 9952] });

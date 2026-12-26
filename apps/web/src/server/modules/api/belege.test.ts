@@ -303,6 +303,22 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
       expect(await count()).toBe(0);
     });
 
+    it("lehnt ein Formular mit sehr vielen Feldern sofort ab", async () => {
+      const t = await token(["belege:anlegen"]);
+      const felder = (zahl: number, name: (i: number) => string) =>
+        `${Array.from({ length: zahl }, (_, i) => `--x\r\nContent-Disposition: form-data; name="${name(i)}"\r\n\r\n\r\n`).join("")}--x--\r\n`;
+      const sende = (body: string) => send(t, "POST", "/belege", { body, headers: { "Content-Type": "multipart/form-data; boundary=x" } });
+      for (const name of [(i: number) => `f${i}`, () => "note"]) {
+        const start = performance.now();
+        const viele = await sende(felder(40_000, name));
+        expect(viele.status).toBe(400);
+        expect(viele.json!.error).toMatchObject({ code: "invalid_multipart", message: expect.stringContaining("100 Felder") });
+        expect(performance.now() - start).toBeLessThan(2_000);
+      }
+      // Wenige unbekannte Felder nennt weiter die Prüfung des Endpunkts
+      expect((await sende(felder(3, (i) => `f${i}`))).json!.error).toMatchObject({ code: "validation_failed" });
+    });
+
     it("nimmt die Datei auch im Feld file an, wie die Webhook-Aktion von Paperless-ngx sie schickt (#104)", async () => {
       const t = await token(["belege:anlegen"]);
       const form = new FormData();

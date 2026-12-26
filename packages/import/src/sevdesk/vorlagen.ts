@@ -122,8 +122,10 @@ function periodsLikeBis(templateId: string, invoices: SevInvoice[], recurrence: 
     });
 }
 
-const BLOCK_TAGS = /<\s*(?:br\s*\/?|\/p|\/div|\/li)\s*>/gi;
-const INLINE_TAGS = /<\s*\/?\s*(?:p|div|span|strong|b|em|i|u|ul|ol|li|font)(?:\s[^>]*)?>/gi;
+// Texte aus fremden Daten: Kein Muster darf bei langem Leerraum oder Tags ohne Ende denselben Text immer wieder lesen
+const BLOCK_TAGS = /<\s*(?:br\s*(?:\/\s*)?|\/(?:p|div|li)\s*)>/gi;
+const INLINE_TAGS = /<\s*(?:\/\s*)?(?:p|div|span|strong|b|em|i|u|ul|ol|li|font)(?:\s[^>]*)?>/gi;
+const TRAILING_SPACE = /(?<![ \t])[ \t]+\n/g;
 const ENTITIES: Record<string, string> = {
   "&nbsp;": " ",
   "&amp;": "&",
@@ -133,18 +135,21 @@ const ENTITIES: Record<string, string> = {
   "&#39;": "'",
 };
 
+/** Ersetzt Tags nur bis zum letzten „>“: Dahinter endet keines mehr */
+export function replaceTags(text: string, tags: RegExp, by: (tag: string, ...groups: string[]) => string): string {
+  const end = text.lastIndexOf(">") + 1;
+  return text.slice(0, end).replace(tags, by) + text.slice(end);
+}
+
 /**
  * Text eines Feldes von sevDesk als schlichter Text: Absätze und Zeilenumbrüche werden zu Zeilen, andere bekannte
  * Auszeichnungen fallen weg. Unbekanntes in spitzen Klammern bleibt stehen, Platzhalter ebenso.
  */
 export function sevPlainText(value: string | null | undefined): string {
   if (!value) return "";
-  return value
-    .replace(/\r\n?/g, "\n")
-    .replace(BLOCK_TAGS, "\n")
-    .replace(INLINE_TAGS, "")
+  return replaceTags(value.replace(/\r\n?/g, "\n").replace(BLOCK_TAGS, "\n"), INLINE_TAGS, () => "")
     .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]!)
-    .replace(/[ \t]+\n/g, "\n")
+    .replace(TRAILING_SPACE, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
