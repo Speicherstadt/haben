@@ -76,7 +76,7 @@ export { countOpenTransactions, listTransactions, listenGrenze, UMSATZ_LISTENLIM
 export { addAllocationFile, allocationFile } from "./allocation-files.ts";
 export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-notes.ts";
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
-export { kontoDesUmsatzes, transactionDetail } from "./transaction-detail.ts";
+export { transactionDetail } from "./transaction-detail.ts";
 export { umsaetzeMitStand, umsatzMitStand, type UmsatzMitStand } from "./umsatz-stand.ts";
 export { openItems } from "./offene-posten.ts";
 export { korrekturStaende, restNachKorrekturen, type StandDerKorrektur } from "./rest-nach-korrekturen.ts";
@@ -91,7 +91,7 @@ export { ausbuchbarerRest } from "./ausbuchbarer-rest.ts";
 export { allocateFeesToDocument, feesSchema } from "./sammelzuordnung.ts";
 export { allocatePaymentWithFee, zahlungMitGebuehrSchema } from "./zahlung-gebuehr.ts";
 export { documentBankAllocations } from "./document-allocations.ts";
-export { umsatzauswahl } from "./umsatzauswahl.ts";
+export { kontoDesUmsatzes, umsatzauswahl } from "./umsatzauswahl.ts";
 export { postenJeAufruf } from "./posten-je-aufruf.ts";
 export { offeneUmsaetze } from "./offene-umsaetze.ts";
 export { umsaetzeZumBeleg, umsaetzeZumGespeichertenBeleg } from "./beleg-umsaetze.ts";

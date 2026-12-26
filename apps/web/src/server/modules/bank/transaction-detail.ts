@@ -20,12 +20,6 @@ import { duplicateReviewsForTransaction } from "./duplicate-review.ts";
 import { transactionAllocations } from "./transaction-allocations.ts";
 import { reassignmentSources } from "./allocation-reassignment.ts";
 
-/** Das Konto eines Umsatzes; undefined, wenn es ihn nicht gibt */
-export async function kontoDesUmsatzes(id: string): Promise<string | undefined> {
-  const [umsatz] = await db.select({ konto: schema.bankTransactions.bankAccountId }).from(schema.bankTransactions).where(eq(schema.bankTransactions.id, id));
-  return umsatz?.konto;
-}
-
 export async function transactionDetail(id: string, jeAufruf = postenJeAufruf()) {
   const [tx] = await db
     .select({

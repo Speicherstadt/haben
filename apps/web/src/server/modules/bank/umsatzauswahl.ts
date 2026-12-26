@@ -19,7 +19,8 @@ import {
   zahlungsReferenz,
 } from "@haben/core";
 import { paypalKundenzahlungsart } from "@haben/import";
-import { db } from "../../db/index.ts";
+import { eq } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
 import { lstaZahlbetraege } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -313,6 +314,12 @@ async function uebertraegeErgaenzen(
     zeile.bestaetigung = geldtransitBestaetigung(zeile.id, gegen.id, gegenkonto);
     zeile.hint = "vorschlag";
   }
+}
+
+/** Das Konto eines Umsatzes, damit ein Link auf ihn das richtige Konto zeigt (`kontowahl`); undefined, wenn es ihn nicht gibt */
+export async function kontoDesUmsatzes(id: string): Promise<string | undefined> {
+  const [umsatz] = await db.select({ konto: schema.bankTransactions.bankAccountId }).from(schema.bankTransactions).where(eq(schema.bankTransactions.id, id));
+  return umsatz?.konto;
 }
 
 type UmsatzAuswahlFilter = Parameters<typeof listTransactions>[1] | "vorschlag";
