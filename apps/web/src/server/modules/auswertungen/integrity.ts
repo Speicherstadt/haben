@@ -38,7 +38,7 @@ export interface IntegrityProblem {
   zeile: string | null;
   seq: number | null;
   befund: string;
-  /** Siegelformat und Hash über den Stand des Datensatzes (haben_befund_stand); fehlt er, lässt sich der Befund nicht erklären (#2267) */
+  /** Hash über den Stand des Datensatzes (haben_befund_stand); fehlt er, lässt sich der Befund nicht erklären (#2267) */
   stand?: string | null;
 }
 
@@ -104,8 +104,8 @@ type IntegrityRow = Omit<IntegrityProblem, "seq"> & {
  * hält die Transaktion für die übrigen Prüfungen offen, und „Kette prüfen“ und die Prüfwert-Mail melden den Abbruch,
  * statt mit einem Fehler zu enden. Über Kette und Siegel sagt der Bericht dann nichts aus.
  * `limit` wächst mit den Vermerken, damit erklärte Befunde keinen neuen aus der Liste drängen (#2267).
- * Ein Vermerk zählt nur, wenn sein Eintrag im Audit-Log denselben Inhalt hat und von derselben Person stammt; mit dem
- * Siegelformat, das er nennt, bleibt sein Stand auch nach einem Update vergleichbar.
+ * Ein Vermerk zählt nur, wenn sein Eintrag im Audit-Log denselben Inhalt hat und von derselben Person stammt. Dessen
+ * Nummer sagt haben_befund_stand, welche Siegelformate es damals gab; so bleibt der Stand nach einem Update vergleichbar.
  */
 async function integrityRows(tx: Tx): Promise<{ rows: IntegrityRow[]; limit: number }> {
   try {
@@ -121,11 +121,11 @@ async function integrityRows(tx: Tx): Promise<{ rows: IntegrityRow[]; limit: num
             select x.id, x.reason, x.created_by, x.state_hash, a.at, a.seq as nr
               from integrity_explanations x
               join audit_log a on a.table_name = 'integrity_explanations' and a.row_id = x.id::text and a.action = 'INSERT'
-               and a.actor = x.created_by and to_jsonb(x) @> (a.new_value - 'created_at')
+               and a.actor = x.created_by and haben_ohne_leere_felder(to_jsonb(x) - 'created_at') = haben_ohne_leere_felder(a.new_value - 'created_at')
                and x.created_at = (a.new_value ->> 'created_at')::timestamptz
              where x.kind = p.art and x.table_name = p.tabelle and x.row_id = p.zeile
                and x.audit_seq is not distinct from p.seq and x.finding = p.befund
-               and x.state_hash = haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund, split_part(x.state_hash, ':', 1)::int)
+               and x.state_hash = haben_befund_stand(p.art, p.tabelle, p.zeile, p.seq, p.befund, a.seq)
              order by a.seq limit 1
           ) e on true
           left join "user" u on u.id = e.created_by`);

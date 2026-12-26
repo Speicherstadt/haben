@@ -15,18 +15,57 @@ LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
   SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(datensatz) e WHERE e.value <> 'null'::jsonb
 $$;
 --> statement-breakpoint
--- Stand hinter einem Befund von haben_integrity_problems als „<Siegelformat>:<SHA-256>“. Der Text eines Befunds bleibt
+-- Neue Felder eines späteren Formats (seal_formats.new_fields), die in einem Dokument nicht ihren Standard haben: eine Stelle
+-- für haben_seal_later_problems und haben_befund_stand
+CREATE FUNCTION haben_seal_neue_felder(felder jsonb, doc jsonb) RETURNS SETOF text
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT b.befund
+    FROM jsonb_array_elements(felder) AS e(e)
+   CROSS JOIN LATERAL (
+     SELECT format('Zeile in %s eingefügt, die das Siegel nicht abdeckt', e.e ->> 'teil') AS befund
+      WHERE e.e ? 'leer' AND jsonb_typeof(doc -> (e.e ->> 'teil')) = 'array' AND jsonb_array_length(doc -> (e.e ->> 'teil')) > 0
+     UNION ALL
+     SELECT format('Spalte %s.%s geändert, die das Siegel nicht abdeckt', e.e ->> 'tabelle', e.e ->> 'feld')
+      WHERE e.e ? 'feld' AND EXISTS (
+        SELECT 1
+          FROM jsonb_array_elements(CASE WHEN NOT e.e ? 'teil' THEN jsonb_build_array(doc)
+                                         WHEN jsonb_typeof(doc -> (e.e ->> 'teil')) = 'array' THEN doc -> (e.e ->> 'teil')
+                                         WHEN jsonb_typeof(doc -> (e.e ->> 'teil')) = 'object' THEN jsonb_build_array(doc -> (e.e ->> 'teil'))
+                                         ELSE '[]'::jsonb END) AS x(x)
+         WHERE nullif(x.x -> (e.e ->> 'feld'), 'null'::jsonb) IS NOT NULL
+           AND x.x -> (e.e ->> 'feld') IS DISTINCT FROM e.e -> 'standard')
+   ) b
+$$;
+--> statement-breakpoint
+-- Wie in 0501, nur mit haben_seal_neue_felder statt der eigenen Fassung der Regel.
+CREATE OR REPLACE FUNCTION haben_seal_later_problems(kind text, nr integer, max_rows integer)
+RETURNS TABLE(art text, tabelle text, zeile text, seq bigint, befund text)
+LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
+  SELECT DISTINCT 'siegel'::text, kind, s.row_id::text, NULL::bigint, b.befund
+    FROM seals s
+    JOIN seal_formats l ON l.table_name = kind AND l.format > nr AND jsonb_array_length(l.new_fields) > 0
+   -- Fehlt die Dokumentfunktion des späteren Formats, meldet das dessen eigener Durchlauf; die übrigen Siegel prüft die
+   -- Prüfung weiter (Review #3096)
+   CROSS JOIN LATERAL (SELECT CASE WHEN to_regprocedure(format('public.%I(uuid)', l.builder)) IS NOT NULL
+                                   THEN haben_seal_build(l.builder, s.row_id) END AS doc) z
+   CROSS JOIN LATERAL haben_seal_neue_felder(l.new_fields, z.doc) AS b(befund)
+   WHERE s.table_name = kind AND s.format = nr AND z.doc IS NOT NULL
+   ORDER BY 3, 5
+   LIMIT max_rows
+$$;
+--> statement-breakpoint
+-- Stand hinter einem Befund von haben_integrity_problems als SHA-256. Der Text eines Befunds bleibt
 -- gleich, wenn jemand denselben Datensatz noch einmal ändert; am Hash fällt es auf, und ein Vermerk gilt dann nicht mehr.
 -- Er umfasst alles, was die Prüfung bei diesem Befund vergleicht oder seinetwegen auslässt:
 --  * kette: der Eintrag im Audit-Log und der Hash seines Vorgängers
 --  * versiegelte Datensätze: Siegel, sein Dokument, fehlende Inhalte und die Daten von heute, gelesen mit der
 --    Dokumentfunktion seines Formats. Gibt es kein Siegel oder geht es um eine Spalte, die es nicht abdeckt, dazu die Daten
---    in allen Formaten bis bis_format. Ein Vermerk nennt das neueste von damals, denn eine Dokumentfunktion ändert kein
---    Update, es legt höchstens ein neues Format an.
+--    in allen Formaten, die im Audit-Log vor bis_eintrag stehen, dem Eintrag des Vermerks. Was danach kam, zählt erst, wenn
+--    ein neues Feld nicht seinen Standard hat; so entwertet ein Update keinen Vermerk, und es verdeckt auch nichts.
 --  * nur anhängbare Tabellen: die Zeile und ihr Eintrag im Audit-Log
 -- NULL heißt: nicht erklärbar. Das sind Sperren, der Kopf der Kette, Befunde ohne Datensatz, die Vermerke selbst und
 -- alles, was sich nicht lesen lässt.
-CREATE FUNCTION haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text, bis_format integer DEFAULT NULL)
+CREATE FUNCTION haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text, bis_eintrag bigint DEFAULT NULL)
 RETURNS text
 LANGUAGE plpgsql STABLE
 SET TimeZone = 'UTC' SET DateStyle = 'ISO, MDY' SET bytea_output = 'hex' SET IntervalStyle = 'postgres' SET extra_float_digits = 1
@@ -36,13 +75,13 @@ DECLARE
   protokoll jsonb;
   daten jsonb;
   formate jsonb;
+  spaeter jsonb;
   bedingung text;
 BEGIN
   IF zeile IS NULL OR art IS NULL OR art NOT IN ('kette', 'siegel', 'abgleich') OR tabelle = 'integrity_explanations' THEN
     RETURN NULL;
   END IF;
   SELECT haben_ohne_leere_felder(to_jsonb(a)) INTO protokoll FROM audit_log a WHERE a.seq = eintrag;
-  bis_format := coalesce(bis_format, (SELECT max(f.format) FROM seal_formats f WHERE f.table_name = tabelle), 0);
 
   IF art = 'kette' THEN
     IF protokoll IS NULL THEN
@@ -72,14 +111,21 @@ BEGIN
       LEFT JOIN seal_formats f ON f.table_name = s.table_name AND f.format = s.format
      WHERE s.table_name = tabelle AND s.row_id = zeile::uuid;
     IF daten IS NULL OR befund LIKE '%das Siegel nicht abdeckt' THEN
-      SELECT jsonb_agg(haben_seal_build(f.builder, zeile::uuid) ORDER BY f.format) INTO formate
-        FROM seal_formats f WHERE f.table_name = tabelle AND f.format <= bis_format;
+      SELECT jsonb_agg(z.doc ORDER BY f.format) FILTER (WHERE z.bekannt), jsonb_agg(n.felder ORDER BY f.format) FILTER (WHERE NOT z.bekannt)
+        INTO formate, spaeter
+        FROM seal_formats f
+       CROSS JOIN LATERAL (SELECT haben_seal_build(f.builder, zeile::uuid) AS doc,
+                                  EXISTS (SELECT 1 FROM audit_log a
+                                           WHERE a.table_name = 'seal_formats' AND a.action = 'INSERT' AND a.seq < coalesce(bis_eintrag, a.seq + 1)
+                                             AND a.new_value ->> 'table_name' = f.table_name AND a.new_value ->> 'format' = f.format::text) AS bekannt) z
+        LEFT JOIN LATERAL (SELECT jsonb_agg(q ORDER BY q) AS felder FROM haben_seal_neue_felder(f.new_fields, z.doc) q) n ON true
+       WHERE f.table_name = tabelle AND (z.bekannt OR n.felder IS NOT NULL);
     END IF;
   ELSE
     RETURN NULL;
   END IF;
 
-  RETURN format('%s:%s', bis_format, encode(sha256(convert_to(jsonb_build_array(protokoll, daten, formate)::text, 'UTF8')), 'hex'));
+  RETURN encode(sha256(convert_to(jsonb_build_array(protokoll, daten, formate, spaeter)::text, 'UTF8')), 'hex');
 EXCEPTION WHEN OTHERS THEN
   -- Ein Datensatz, der sich nicht lesen lässt, darf die übrige Prüfung nicht abbrechen; sein Befund bleibt neu.
   RETURN NULL;

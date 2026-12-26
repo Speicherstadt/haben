@@ -4986,7 +4986,7 @@
       "definitionHash": "ea37e4985a386347d2f45f0b7819db938f5b2fed889e252a2f4b036081d160da"
     },
     {
-      "name": "public.haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text, bis_format integer)",
+      "name": "public.haben_befund_stand(art text, tabelle text, zeile text, eintrag bigint, befund text, bis_eintrag bigint)",
       "config": [
         "DateStyle=ISO, MDY",
         "IntervalStyle=postgres",
@@ -4998,8 +4998,8 @@
       ],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "4d0e96296c8c4613865b8efa55a97df8f4d8bd7ada1f5769a2f7d9710443a93c",
-      "definitionHash": "6f98e66d8dee0f1ac77196d39eeb6f6f7f721ed69b8004357a36a5b0d7346628"
+      "sourceHash": "eae056707f8cbb147160e55d692904903d9e93ec59ec0bc31d50f74086a61361",
+      "definitionHash": "a25ddfc92753609cfe76caa54a4362c26c55ca9a62df6d658a81506aa354811c"
     },
     {
       "name": "public.haben_betriebe_fest()",
@@ -6206,8 +6206,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "29afd80a684666ba8c7e1595a4f8d1ea930bdacf4f13d4250f6240c37a9ffd20",
-      "definitionHash": "0eedf5ee30145b1fb207af8fc446a8c9d0429d2e5621681bc05fd2eb4198c7b0"
+      "sourceHash": "b842ce8895b81c8976eae0d70d7c230163000305a67a7c84c758f6d8ed55fdd3",
+      "definitionHash": "7a049e1ff9552dc5cea5bc0b3ab385be11f4f99fd4b0c0f0b434cc22e76b9730"
     },
     {
       "name": "public.haben_seal_legacy(doc jsonb, cols jsonb)",
@@ -6232,6 +6232,14 @@
       "securityDefiner": false,
       "sourceHash": "1e05ac2647ffa561f44ba97b41c141716886f28b97bfa83fdeace2859675d43c",
       "definitionHash": "ccc1706473e6b8e3cf6c9d2f8306f4f8e285090e4206118a8c0b6b3239ff93ea"
+    },
+    {
+      "name": "public.haben_seal_neue_felder(felder jsonb, doc jsonb)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "321a5b65305701fa5260f383def7523191bfb8f9af489f55be02220aaf7ce03b",
+      "definitionHash": "07e49f5e8f59424486ac5cf3505892495a9e5abb81214a7bc3753235b7ed2e48"
     },
     {
       "name": "public.haben_seal_path(VARIADIC keys text[])",

@@ -27,9 +27,9 @@ describe.skipIf(!testDatabaseUrl)("Stand hinter einem Befund der Kettenprüfung 
     await tx`set local session_replication_role = origin`;
   }
 
-  async function stand(tx: postgres.TransactionSql, f: { art?: string; tabelle: string; zeile: string; seq?: number; befund?: string; format?: number }) {
+  async function stand(tx: postgres.TransactionSql, f: { art?: string; tabelle: string; zeile: string; seq?: number; befund?: string; bis?: number }) {
     const [row] = await tx`select haben_befund_stand(${f.art ?? "siegel"}, ${f.tabelle}, ${f.zeile}, ${f.seq ?? null}, ${f.befund ?? "Befund"},
-      ${f.format ?? null}) as s`;
+      ${f.bis ?? null}) as s`;
     return row!.s as string | null;
   }
 
@@ -47,7 +47,6 @@ describe.skipIf(!testDatabaseUrl)("Stand hinter einem Befund der Kettenprüfung 
     const [neu] = await tx`select haben_seal_builder_sql(${name}, '{"tabelle": "cash_entries"}') as q`;
     await tx.unsafe(neu!.q);
     await tx`select haben_seal_format('cash_entries', ${name})`;
-    return bisher!.n as number;
   }
 
   it("bleibt für einen Datensatz ohne Siegel nach einem Update mit neuem Format vergleichbar und erkennt Änderungen", async () => {
@@ -57,14 +56,20 @@ describe.skipIf(!testDatabaseUrl)("Stand hinter einem Befund der Kettenprüfung 
       const mitSiegel = await stand(tx, zeile);
       await vorbei(tx, () => tx`delete from seals where row_id = ${id}`);
       const vorher = await stand(tx, zeile);
-      expect(vorher).toMatch(/^\d+:[0-9a-f]{64}$/);
+      expect(vorher).toMatch(/^[0-9a-f]{64}$/);
       expect(vorher).not.toBe(mitSiegel);
-      const format = await neuesFormat(tx, "vermerk boolean not null default false");
-      expect(vorher!.split(":")[0]).toBe(String(format));
-      expect(await stand(tx, { ...zeile, format })).toBe(vorher);
-      expect(await stand(tx, zeile)).toMatch(new RegExp(`^${format + 1}:`));
+      const [vermerk] = await tx`select max(seq) + 1 as seq from audit_log`;
+      const bis = Number(vermerk!.seq);
+      await neuesFormat(tx, "vermerk boolean not null default false");
+      expect(await stand(tx, { ...zeile, bis })).toBe(vorher);
+      expect(await stand(tx, zeile)).not.toBe(vorher);
+      // Die neue Spalte gehört zu keinem Format von damals; ihr Standardwert ändert nichts, ein anderer schon
+      await vorbei(tx, () => tx`update cash_entries set vermerk = true where id = ${id}`);
+      expect(await stand(tx, { ...zeile, bis })).not.toBe(vorher);
+      await vorbei(tx, () => tx`update cash_entries set vermerk = false where id = ${id}`);
+      expect(await stand(tx, { ...zeile, bis })).toBe(vorher);
       await vorbei(tx, () => tx`update cash_entries set amount = 200 where id = ${id}`);
-      expect(await stand(tx, { ...zeile, format })).not.toBe(vorher);
+      expect(await stand(tx, { ...zeile, bis })).not.toBe(vorher);
     });
   });
 
@@ -127,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Stand hinter einem Befund der Kettenprüfung 
     await rolledBack(async (tx) => {
       const [t] = await tx<{ tabelle: string }[]>`select t as tabelle from unnest(haben_audited_append_only_tables()) t
         join pg_index i on i.indrelid = to_regclass(t) and i.indisprimary where i.indnatts > 1 limit 1`;
-      expect(await stand(tx, { tabelle: t!.tabelle, zeile: "gibt:es:nicht" })).toMatch(/^0:/);
+      expect(await stand(tx, { tabelle: t!.tabelle, zeile: "gibt:es:nicht" })).toMatch(/^[0-9a-f]{64}$/);
       expect(await stand(tx, { tabelle: "cash_entries", zeile: "keine-uuid" })).toBeNull();
       expect(await stand(tx, { tabelle: "contacts", zeile: "1" })).toBeNull();
       expect(await stand(tx, { tabelle: "integrity_explanations", zeile: "1" })).toBeNull();

@@ -14961,7 +14961,7 @@
         },
         "integrity_explanations_state_hash": {
           "name": "integrity_explanations_state_hash",
-          "value": "\"integrity_explanations\".\"state_hash\" ~ '^[0-9]{1,6}:[0-9a-f]{64}$'"
+          "value": "\"integrity_explanations\".\"state_hash\" ~ '^[0-9a-f]{64}$'"
         },
         "integrity_explanations_reason": {
           "name": "integrity_explanations_reason",

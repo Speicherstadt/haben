@@ -1,8 +1,8 @@
-import { sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { BEGRUENDUNG_MAX_ZEICHEN } from "../../../lib/pruefbericht.ts";
 import { withActor } from "../../db/actor.ts";
-import { schema } from "../../db/index.ts";
+import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { chainProblems, type IntegrityProblem } from "./integrity.ts";
 
@@ -15,7 +15,7 @@ export const explainFindingSchema = z.object({
   zeile: z.string().max(500),
   seq: z.number().int().nullable(),
   befund: z.string().max(1000),
-  stand: z.string().regex(/^[0-9]{1,6}:[0-9a-f]{64}$/),
+  stand: z.string().regex(/^[0-9a-f]{64}$/),
   begruendung: z
     .string()
     .trim()
@@ -26,6 +26,35 @@ export const explainFindingSchema = z.object({
 });
 
 const VERALTET = "Diesen Befund gibt es so nicht mehr. Prüfe die Kette noch einmal.";
+
+/**
+ * Vermerke nach einem Eintrag im Audit-Log, die neuesten zuerst. Gelesen aus dem Protokoll selbst: Auch einer, zu dem gerade
+ * kein Befund passt oder den eine abgebrochene Prüfung nicht liefert, steht so in der nächsten Mail.
+ */
+export async function vermerkeSeit(seq: number) {
+  const feld = (name: string) => sql<string>`coalesce(${schema.auditLog.newValue} ->> ${sql.raw(`'${name}'`)}, '')`;
+  const rows = await db
+    .select({
+      nr: schema.auditLog.seq,
+      am: schema.auditLog.at,
+      von: sql<string>`coalesce(${schema.user.name}, ${schema.auditLog.actor}, 'unbekannt')`,
+      art: feld("kind") as SQL<IntegrityProblem["art"]>,
+      tabelle: feld("table_name"),
+      zeile: feld("row_id"),
+      seq: sql<string | null>`${schema.auditLog.newValue} ->> 'audit_seq'`,
+      befund: feld("finding"),
+      begruendung: feld("reason"),
+    })
+    .from(schema.auditLog)
+    .leftJoin(schema.user, eq(schema.user.id, schema.auditLog.actor))
+    .where(and(eq(schema.auditLog.tableName, "integrity_explanations"), eq(schema.auditLog.action, "INSERT"), gt(schema.auditLog.seq, seq)))
+    .orderBy(desc(schema.auditLog.seq));
+  return rows.map(({ nr, am, von, begruendung, seq: eintrag, ...rest }) => ({
+    ...rest,
+    seq: eintrag === null ? null : Number(eintrag),
+    erklaerung: { begruendung, von, am, nr },
+  }));
+}
 
 /**
  * Hängt den Vermerk an. Vorher prüft Haben noch einmal: Erklären lässt sich nur ein Befund, den es gerade gibt, im Stand,

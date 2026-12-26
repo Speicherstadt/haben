@@ -4,6 +4,7 @@ import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { baseUrl, berlinHour, escapeHtml, loadReminderSettings, MAIL_ACTOR, MailError, send } from "../mail/index.ts";
 import { chainHead, checkIntegrity, fehlerGrund, formatPruefwert, type IntegrityReport } from "./integrity.ts";
+import { vermerkeSeit } from "./befund-erklaerung.ts";
 import type { AbgleichZeile } from "./abgleich.ts";
 
 /** Wöchentliche Mail mit dem Prüfwert des Änderungsprotokolls; Versand und Protokoll über mail */
@@ -45,21 +46,25 @@ function dateienAbsatz(files: IntegrityReport["files"]): string {
   return [`Belegdateien (Prüfung vom ${zeitpunkt.format(files.at)}): ${stand}`, verwaisteDateienText(files, "hinweis")].filter(Boolean).join(" ");
 }
 
+type Vermerke = Awaited<ReturnType<typeof vermerkeSeit>>;
+
 /**
- * Erklärte Befunde (#2267) stehen getrennt von neuen und lösen allein keinen Alarm aus. Was seit der letzten Mail (`seit`,
- * Nummer im Audit-Log) vermerkt wurde, steht immer einzeln da: So fällt ein Vermerk auf, den jemand anders angelegt hat.
- * Sonst wie bei den Dateien die ersten drei, die neuesten zuerst.
+ * Erklärte Befunde (#2267) stehen getrennt von neuen und lösen allein keinen Alarm aus. Jeder Vermerk seit der letzten Mail
+ * steht einzeln da, auch ohne passenden Befund: So fällt einer auf, den jemand anders angelegt hat. Gibt es keinen, nennt die
+ * Mail wie bei den Dateien drei, die neuesten zuerst.
  */
-function erklaertAbsatz(erklaert: IntegrityReport["erklaert"], seit: number | null): { text: string; gekuerzt: boolean } {
+function erklaertAbsatz(erklaert: IntegrityReport["erklaert"], neu: Vermerke, ersteMail: boolean): { text: string; gekuerzt: boolean } {
+  const einzeln = (liste: IntegrityReport["erklaert"]) =>
+    liste.map((p) => `${kettenbefundText(p)} (erklärt am ${formatDate(p.erklaerung.am)} von ${p.erklaerung.von}: „${p.erklaerung.begruendung}“)`).join("; ");
+  const anzahl = `${erklaert.length} ${erklaert.length === 1 ? "erklärter Befund" : "erklärte Befunde"}`;
+  if (neu.length > 0) {
+    const vermerke = `${neu.length} ${neu.length === 1 ? "Vermerk" : "Vermerke"}${ersteMail ? "" : " seit der letzten Mail"}: ${einzeln(neu)}.`;
+    return { text: erklaert.length > 0 ? `${anzahl}. ${vermerke}` : vermerke, gekuerzt: erklaert.length > neu.length };
+  }
   if (erklaert.length === 0) return { text: "", gekuerzt: false };
-  const neu = seit === null ? 0 : erklaert.filter((p) => p.erklaerung.nr > seit).length;
-  const gezeigt = [...erklaert].sort((a, b) => b.erklaerung.nr - a.erklaerung.nr).slice(0, Math.max(3, seit === null ? erklaert.length : neu));
-  const einzeln = gezeigt.map(
-    (p) => `${kettenbefundText(p)} (erklärt am ${formatDate(p.erklaerung.am)} von ${p.erklaerung.von}: „${p.erklaerung.begruendung}“)`,
-  );
-  const gekuerzt = gezeigt.length < erklaert.length;
-  const anzahl = `${erklaert.length} ${erklaert.length === 1 ? "erklärter Befund" : "erklärte Befunde"}${neu > 0 ? `, ${neu} davon seit der letzten Mail vermerkt` : ""}`;
-  return { text: `${anzahl}: ${einzeln.join("; ")}${gekuerzt ? " …" : ""}.`, gekuerzt };
+  const gekuerzt = erklaert.length > 3;
+  const neueste = [...erklaert].sort((a, b) => b.erklaerung.nr - a.erklaerung.nr).slice(0, 3);
+  return { text: `${anzahl}: ${einzeln(neueste)}${gekuerzt ? " …" : ""}.`, gekuerzt };
 }
 
 /**
@@ -152,7 +157,7 @@ export async function runDuePruefwertMail(now = new Date(), zusatz?: () => Promi
     return null;
   }
 
-  const erklaert = erklaertAbsatz(report?.erklaert ?? [], known ? lastSeq : null);
+  const erklaert = erklaertAbsatz(report?.erklaert ?? [], await vermerkeSeit(known ? lastSeq : 0), !known);
   const pruefwert = formatPruefwert(head);
   const stand = zeitpunkt.format(now);
   const befund = [

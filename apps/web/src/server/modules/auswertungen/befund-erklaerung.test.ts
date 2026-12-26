@@ -199,6 +199,23 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
     expect((await befunde(id)).erklaert.map((x) => x.erklaerung.begruendung)).toEqual(["Zweiter"]);
   });
 
+  it("verlangt, dass der Eintrag im Audit-Log jedes Feld des Vermerks nennt", async () => {
+    const id = await kassenzeile();
+    await vorbei((tx) => tx`update cash_entries set amount = 432 where id = ${id}`);
+    const [p] = (await befunde(id)).neu;
+    await erklaere(p!);
+    const eintrag = () =>
+      sql`select seq, new_value::text as inhalt from audit_log where table_name = 'integrity_explanations' and new_value ->> 'row_id' = ${id}`;
+    const [vorher] = await eintrag();
+    await vorbei((tx) => tx`update audit_log set new_value = new_value - 'reason' where seq = ${vorher!.seq}`);
+    try {
+      expect(await befunde(id)).toEqual({ neu: [p], erklaert: [] });
+    } finally {
+      await vorbei((tx) => tx`update audit_log set new_value = ${vorher!.inhalt}::text::jsonb where seq = ${vorher!.seq}`);
+    }
+    expect((await befunde(id)).erklaert).toHaveLength(1);
+  });
+
   it("meldet einen Abbruch der Prüfung, wenn die Tabelle der Vermerke fehlt, statt mit einem Fehler zu enden", async () => {
     await sql`alter table integrity_explanations rename to weg`;
     try {
@@ -348,7 +365,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwe
     expect(sent[1]!.subject).toMatch(/^Haben: Prüfwert des Änderungsprotokolls/);
     expect(sent[1]!.text).toContain("Prüfung von Kette, Siegeln und Sperren: kein neuer Befund");
     expect(sent[1]!.text).not.toContain("unverändert (");
-    expect(sent[1]!.text).toContain("1 erklärter Befund, 1 davon seit der letzten Mail vermerkt:");
+    expect(sent[1]!.text).toContain("1 erklärter Befund. 1 Vermerk seit der letzten Mail:");
     expect(sent[1]!.text).toContain(`Kassenbuch ${ids[0]}: Tabellen weichen vom Dokument ab`);
     expect(sent[1]!.text).toMatch(/erklärt am \d{2}\.\d{2}\.\d{4} von Max <Muster>: „Betrag nach Beleg berichtigt“/);
     expect(sent[1]!.html).toContain("Max &lt;Muster&gt;");
@@ -370,7 +387,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwe
     for (const id of weitere) await aendern(id);
     for (const p of (await checkIntegrity()).problems) await explainFinding("max", { ...erklaerbar(p)!, begruendung: "Geklärt" });
     expect(await runDuePruefwertMail(at(27))).toMatchObject({ problems: 0 });
-    expect(sent[3]!.text).toContain("6 erklärte Befunde, 5 davon seit der letzten Mail vermerkt:");
+    expect(sent[3]!.text).toContain("6 erklärte Befunde. 5 Vermerke seit der letzten Mail:");
     for (const id of [ids[1]!, ...weitere]) expect(sent[3]!.text).toContain(id);
     expect(sent[3]!.text).not.toContain(ids[0]!);
     expect(sent[3]!.text).toContain("Einzelheiten unter");
@@ -379,5 +396,30 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwe
     expect(await runDuePruefwertMail(at(35))).toMatchObject({ problems: 0 });
     expect(sent[4]!.text).toMatch(/6 erklärte Befunde: .* …\./);
     expect(sent[4]!.text.match(/erklärt am/g)).toHaveLength(3);
+  });
+
+  it("nennt einen Vermerk auch, wenn kein Befund zu ihm passt oder die Prüfung abbricht", async () => {
+    const { runDuePruefwertMail } = await import("./pruefwert-mail.ts");
+    const vermerke = async (begruendung: string) => {
+      const [k] = await sql`select id from cash_entries where number = 1`;
+      await sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'max', true)`;
+        await tx`insert into integrity_explanations (kind, table_name, row_id, finding, state_hash, reason, created_by)
+          values ('abgleich', 'cash_entries', ${k!.id}, 'Auf Vorrat', ${"0".repeat(64)}, ${begruendung}, 'max')`;
+      });
+    };
+    await vermerke("Nie gesehen");
+    expect(await runDuePruefwertMail(at(43))).toMatchObject({ problems: 0 });
+    expect(sent.at(-1)!.text).toMatch(/6 erklärte Befunde\. 1 Vermerk seit der letzten Mail: Kassenbuch .*Auf Vorrat .*„Nie gesehen“/);
+
+    await vermerke("Beim Abbruch");
+    await sql`alter table integrity_explanations rename to weg`;
+    try {
+      expect(await runDuePruefwertMail(at(51))).not.toBeNull();
+    } finally {
+      await sql`alter table weg rename to integrity_explanations`;
+    }
+    expect(sent.at(-1)!.text).toContain("Prüfung von Kette und Siegeln abgebrochen");
+    expect(sent.at(-1)!.text).toMatch(/1 Vermerk seit der letzten Mail: .*„Beim Abbruch“/);
   });
 });
