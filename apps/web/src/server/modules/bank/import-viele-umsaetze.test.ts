@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { BankCsvMapping, ImportMovement, ParsedTransaction } from "@haben/import";
+import { type BankCsvMapping, type ImportMovement, knownMovement, type ParsedTransaction, transactionHash } from "@haben/import";
 import { sql as rawSql } from "drizzle-orm";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, ohneTrigger, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { type DkbZeile, dkbCsv } from "./test-auszuege.ts";
 
 /*
@@ -65,7 +65,10 @@ describe.skipIf(!testDatabaseUrl)("Import mit vielen Umsätzen (Postgres, #4115)
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate allocations, bank_transactions, bank_imports, bank_accounts, audit_log cascade`;
+    await leeren(sql)`truncate allocations, bank_transactions, bank_imports, bank_accounts cascade`;
+    // Mit TRUNCATE, `leeren` löscht per DELETE: Solange irgendwo auf dem Server eine ältere Transaktion offen ist, etwa in einem anderen
+    // Worker, räumt Postgres die gelöschten Einträge nicht weg. Jeder neue Eintrag liest sie dann alle, und zwei Sekunden werden fünfzig
+    await ohneTrigger(sql, (tx) => tx`truncate audit_log cascade`);
   });
 
   const account = (iban = "DE89370400440532013000") => bank.createAccount(ACTOR, { name: "Geschäftskonto", iban });
@@ -153,34 +156,61 @@ describe.skipIf(!testDatabaseUrl)("Import mit vielen Umsätzen (Postgres, #4115)
 
   /*
    * Jede weitere Abfrage und jedes Einfügen auf dem Weg eines Imports einzeln: Ein erster und ein zweiter Abruf über die
-   * Grenze dauerten zusammen rund 20 Sekunden.
+   * Grenze würden zusammen rund 20 Sekunden dauern. Was schon im Konto steht, ist jeweils der letzte Eintrag der Liste, kommt also
+   * erst im letzten Block an die Reihe.
    */
   describe("Abfragen auf dem Weg", () => {
     const rows = liste(UEBER_DER_GRENZE, umsatz);
     const ids = liste(UEBER_DER_GRENZE, () => randomUUID());
     const quelle = { createdAt: new Date(), cutoverDate: null, provider: "enablebanking" };
     const eventOf = (t: ParsedTransaction) => t.bankReference;
+    const LETZTER = UEBER_DER_GRENZE - 1;
+    /** Legt einen Umsatz im Konto an und liefert seine Kennung */
+    const vorhanden = async (accountId: string, t: ParsedTransaction, format: "csv-zuordnung" | "paypal-api" = "csv-zuordnung") => {
+      const statement = { format, currency: "EUR", transactions: [t], warnings: [] };
+      await actors.withActor(ACTOR, (tx) => bank.storeStatement(tx, statement, { filename: "vorher", sha256: "x" }, accountId));
+      return (await sql`select id from bank_transactions where purpose = ${t.purpose}`)[0]!.id as string;
+    };
 
-    it("sucht schon übernommene Bewegungen", async () => {
+    it("sucht schon übernommene Bewegungen, auch die nach einem Konflikt geklärten", async () => {
       const { knownMovements } = await import("./import-batch.ts");
       const binding = { provider: "enablebanking", externalAccountId: "x", accountKind: "bank" as const };
-      const { known } = await actors.withActor(ACTOR, (tx) => knownMovements(tx, { id: randomUUID() }, binding, liste(UEBER_DER_GRENZE, bewegung)));
-      expect(known.size).toBe(0);
+      const [quelleId, bewegungId, konfliktId, umsatzId] = ids as [string, string, string, string];
+      const { details } = knownMovement(bewegung(LETZTER));
+      await sql.begin(async (tx) => {
+        // Ohne Trigger und Fremdschlüssel: Quelle, Lieferung und Umsatz dazu braucht die Suche nicht
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into import_movements (id, source_id, batch_id, source_event_id, component, kind, booking_date, amount, currency, details, transaction_id)
+          values (${bewegungId}, ${quelleId}, ${quelleId}, ${`R-${LETZTER}`}, 'main', 'payment', '2025-03-01', -100, 'EUR', ${details}, ${umsatzId})`;
+        await tx`insert into import_conflicts (id, movement_id, kind, booking_date, amount, currency, details, transaction, bank_import_id)
+          values (${konfliktId}, ${bewegungId}, 'payment', '2025-03-01', -250, 'EUR', 'anders', '{}', ${quelleId})`;
+        await tx`insert into import_resolutions (conflict_id, decision, created_by) values (${konfliktId}, 'keep', ${ACTOR})`;
+      });
+      const { known, observedIds } = await actors.withActor(ACTOR, (tx) => knownMovements(tx, { id: quelleId }, binding, liste(UEBER_DER_GRENZE, bewegung)));
+      expect([...known.values()].map((kerne) => kerne.map(({ core }) => core.amount))).toEqual([[-100, -250]]);
+      expect(observedIds).toEqual([umsatzId]);
     });
 
     it("plant neue Bewegungen, auch neben Umsätzen aus der Zeit vor der Quellenbindung", async () => {
       const { planRows } = await import("./import-batch-plan.ts");
       const { id } = await account();
+      const alt = await vorhanden(id, rows[LETZTER]!);
+      const mitHash = rows.with(LETZTER, { ...rows[LETZTER]!, dedupHash: transactionHash(rows[LETZTER]!, 0) });
       const fresh = new Map(liste(UEBER_DER_GRENZE, bewegung).map((m) => [m.sourceEventId, m]));
-      const plan = await actors.withActor(ACTOR, (tx) => planRows(tx, id, quelle, rows, fresh, eventOf, undefined));
-      expect(plan.insert).toHaveLength(UEBER_DER_GRENZE);
+      const spaeterGebunden = { ...quelle, createdAt: new Date(Date.now() + 60_000) };
+      const plan = await actors.withActor(ACTOR, (tx) => planRows(tx, id, spaeterGebunden, mitHash, fresh, eventOf, undefined));
+      expect(plan.insert).toHaveLength(UEBER_DER_GRENZE - 1);
       expect(plan.linked).toHaveLength(UEBER_DER_GRENZE);
+      // Verbunden ist die Bewegung mit demselben Inhalt, nicht eine andere mit gleichem Tag und Betrag
+      expect(plan.linked.filter((l) => l.transactionId).map((l) => [l.movement.sourceEventId, l.transactionId])).toEqual([[`R-${LETZTER}`, alt]]);
     });
 
     it("plant Umsätze ohne Kennung neben schon erkannten", async () => {
       const { planRows } = await import("./import-batch-plan.ts");
       const { id } = await account();
-      const fallback = { events: new Set<string>(), accepted: new Set<string>(), stableIds: ids };
+      // Schon an seiner Kennung erkannt: Der gleiche Umsatz ohne Kennung ist deshalb eine zweite Zahlung
+      const erkannt = await vorhanden(id, umsatz(1));
+      const fallback = { events: new Set<string>(), accepted: new Set<string>(), stableIds: [...ids, erkannt] };
       const plan = await actors.withActor(ACTOR, (tx) => planRows(tx, id, quelle, [umsatz(1)], new Map(), () => undefined, undefined, fallback));
       expect(plan.insert).toHaveLength(1);
     });
@@ -188,22 +218,25 @@ describe.skipIf(!testDatabaseUrl)("Import mit vielen Umsätzen (Postgres, #4115)
     it("lässt schon verbundene Umsätze anderer Importe aus", async () => {
       const { otherImports } = await import("./andere-importe.ts");
       const { id } = await account();
-      const statement = { format: "csv-zuordnung" as const, currency: "EUR", transactions: [umsatz(1), umsatz(2)], warnings: [] };
+      const statement = { format: "csv-zuordnung" as const, currency: "EUR", transactions: liste(9, umsatz), warnings: [] };
       await actors.withActor(ACTOR, (tx) => bank.storeStatement(tx, statement, { filename: "a.csv", sha256: "x" }, id));
-      const [verbunden, frei] = await sql`select id from bank_transactions order by purpose`;
+      const [verbunden, ...frei] = await sql`select id from bank_transactions order by purpose`;
       const andere = await actors.withActor(ACTOR, (tx) => otherImports(tx, id, ["2025-03-01"], [...ids, verbunden!.id]));
-      expect([...andere]).toEqual([["2025-03-01|-100", [frei!.id]]]);
+      // Zusammen gespeichert, also nach Kennung sortiert
+      expect([...andere]).toEqual([["2025-03-01|-100", frei.map((u) => u.id).sort()]]);
     });
 
     it("sperrt die wieder gelieferten Umsätze und liefert nur sie", async () => {
       const { lockImportObservations } = await import("./import-observations.ts");
       const { id } = await account();
-      const statement = { format: "csv-zuordnung" as const, currency: "EUR", transactions: [umsatz(1), umsatz(2), umsatz(3), umsatz(4)], warnings: [] };
+      const statement = { format: "csv-zuordnung" as const, currency: "EUR", transactions: liste(12, umsatz), warnings: [] };
       await actors.withActor(ACTOR, (tx) => bank.storeStatement(tx, statement, { filename: "a.csv", sha256: "x" }, id));
-      const [eins, zwei, drei] = await sql`select id, dedup_hash as "dedupHash", currency from bank_transactions order by purpose`;
-      const wieder = { ids: [...ids, eins!.id], hashes: [...rows, { dedupHash: zwei!.dedupHash, currency: "EUR" }], alsoLock: [drei!.id] };
+      const alle = await sql<{ id: string; dedupHash: string; currency: string }[]>`select id, dedup_hash as "dedupHash", currency from bank_transactions`;
+      // Je fünf an Kennung und Hash: So viele zufällige Kennungen stehen nicht von selbst in ihrer Reihenfolge
+      const [anKennung, anHash, nurGesperrt] = [alle.slice(0, 5), alle.slice(5, 10), alle.slice(10, 11)];
+      const wieder = { ids: [...ids, ...anKennung.map((u) => u.id)], hashes: [...rows, ...anHash], alsoLock: nurGesperrt.map((u) => u.id) };
       const gefunden = await actors.withActor(ACTOR, (tx) => lockImportObservations(tx, id, [], wieder));
-      expect(gefunden).toEqual([eins!.id, zwei!.id].sort());
+      expect(gefunden).toEqual([...anKennung, ...anHash].map((u) => u.id).sort());
     });
 
     it(
@@ -244,7 +277,12 @@ describe.skipIf(!testDatabaseUrl)("Import mit vielen Umsätzen (Postgres, #4115)
 
     it("gleicht viele PayPal-Umsätze mit der anderen Quelle ab", async () => {
       const { paypalDateiabgleich } = await import("./paypal-dateiabgleich.ts");
-      expect((await actors.withActor(ACTOR, (tx) => paypalDateiabgleich(tx, randomUUID(), rows, "datei"))).size).toBe(0);
+      const [paypal] =
+        await sql`insert into bank_accounts (name, purpose, provider, ledger_index) values ('PayPal', 'zahlungsdienstleister', 'paypal', 3) returning id`;
+      const id = paypal!.id as string;
+      const ausAbruf = await vorhanden(id, rows[LETZTER]!, "paypal-api");
+      const treffer = await actors.withActor(ACTOR, (tx) => paypalDateiabgleich(tx, id, rows, "datei"));
+      expect([...treffer].map(([row, originale]) => [row.bankReference, originale])).toEqual([[`R-${LETZTER}`, [ausAbruf]]]);
     });
   });
 });
