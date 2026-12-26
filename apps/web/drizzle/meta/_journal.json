@@ -4415,8 +4415,15 @@
     {
       "idx": 630,
       "version": "7",
-      "when": 1798268551600,
-      "tag": "0630_kontakt_kundenart",
+      "when": 1798268351373,
+      "tag": "0630_uebersicht_karten",
+      "breakpoints": true
+    },
+    {
+      "idx": 631,
+      "version": "7",
+      "when": 1798272065353,
+      "tag": "0631_kontakt_kundenart",
       "breakpoints": true
     }
   ]

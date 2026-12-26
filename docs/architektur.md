@@ -83,7 +83,7 @@ Die Browser-Erweiterung „Haben für Mein ELSTER“ (Manifest V3): Sie trägt W
 
 ### apps/firmenportal
 
-Das Firmenportal über den Instanzen der eigenen Firmen (#504), ein eigener Container ohne Datenbank. Es meldet über OpenID Connect an (`openid-client`, Authorization Code mit PKCE), zeigt die Firmen aus `PORTAL_FIRMEN`, in deren Inhaber-Gruppe die Person ist, und leitet zur Anmeldung der Instanz weiter. Die Regeln für Firmen und Gruppen teilt es mit Haben über `packages/core/src/firmen.ts`. Sitzung, Abmelden, CSP und Begrenzung stehen in den Kommentaren unter `apps/firmenportal/src/`; die Einrichtung unter [Single Sign-on](installation-sso.md).
+Das Firmenportal über den Instanzen der eigenen Firmen (#504), ein eigener Container ohne Datenbank. Es meldet über OpenID Connect an (`openid-client`, Authorization Code mit PKCE), zeigt die Firmen aus `PORTAL_FIRMEN` oder `PORTAL_FIRMEN_FILE`, in deren Inhaber-Gruppe die Person ist, und leitet zur Anmeldung der Instanz weiter. Die Regeln für Firmen und Gruppen teilt es mit Haben über `packages/core/src/firmen.ts`. Sitzung, Abmelden, CSP und Begrenzung stehen in den Kommentaren unter `apps/firmenportal/src/`; die Einrichtung unter [Firmenportal](installation-instanzen.md#firmenportal).
 
 ### apps/web
 
@@ -106,7 +106,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 
 | Modul | Aufgabe |
 | --- | --- |
-| `zugang` | Zugänge anderer Personen: Einladungen, Links für ein neues Passwort, Konten mit Rolle sperren und entfernen |
+| `zugang` | Zugänge anderer Personen: Einladungen, Links für ein neues Passwort, Konten mit Rolle sperren und entfernen; dazu die Karten der Übersicht je Benutzer |
 | `eigene-seiten` | Eigene Menüeinträge, die eine Seite außerhalb von Haben zeigen, mit Prüfung der Adresse |
 | `abrufprotokoll` | Verlauf der Abrufe von Banken und Zahlungsdienstleistern, Stores, Marktplätzen und Wechselkursen: je Lauf eine Zeile, nur anhängbar (#2874) |
 | `tags` | Tags anlegen, umbenennen, zusammenführen und löschen, ihre Zuordnung an Kontakten, der Filter danach und die Übernahme aus einem Umzug (#2377) |
@@ -136,7 +136,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `finanzamt` | Postfach und Bescheide, Fristen und Erinnerungen |
 | `liquiditaet` | Liquiditätsvorschau (#1381), je Quelle ein Adapter, und Steuer-Rücklage (#1629); schreibt nur Planposten (#2760) und die wöchentliche Momentaufnahme |
 | `verfahrensdoku` | Angaben zum Betrieb und die [Verfahrensdokumentation](verfahrensdokumentation.md) aus dem Stand der Instanz |
-| `archiv` | Jahresarchiv mit `index.xml` als Download oder für alle Jahre mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren), Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
+| `archiv` | Jahresarchiv mit `index.xml` als Download oder für alle Jahre mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren), gefilterte Rechnungs- und Beleglisten als ZIP, Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
 | `datenimport` | CSV-Import und der geprüfte Belegimport per Betreiber-CLI ([Belegimport](belegimport.md)) |
 | `instanzwechsel` | Einstellungen und Stammdaten in eine neue Instanz übernehmen (#488) |
 | `stores`, `amazon`, `etsy` | Abruf der Finanzberichte von Google Play und App Store, Amazon und Etsy |
@@ -213,6 +213,7 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
     - Kann eine spätere Rechnungszahlung die IBAN eines Kunden ergänzen, sperrt Haben nach den Rechnungen auch die betroffenen Kontakte nach ID (`FOR NO KEY UPDATE`).
     - Bei Aufteilungen und ihrer Aufhebung folgen die Umsatzsteuer-Voranmeldungen, die Darlehen und die ursprünglichen Überzahlungen, jeweils nach ID. Beim Buchen sperrt Haben danach bei Bedarf die Lohnzahlungen (`haben.lohnzahlung`) und zuletzt die Steuerrückstellung (`haben.steuerrueckstellung`), noch vor dem ersten Teil. Haben bucht die Teile in Eingabereihenfolge und ermittelt offene Beträge erst beim jeweiligen Teil.
     - Storno und Privatkennzeichnung prüfen erst in einer zweiten Abfrage, ob der Umsatz noch offen ist. Das Storno prüft dabei auch die Privatkennzeichnung. So sehen sie auch Änderungen, die während des Wartens auf die Umsatzsperre abgeschlossen wurden.
+    - Wer an vorhandene Kontakte Debitoren oder Kreditoren vergibt (DATEV-Export, DATEV-Stammdaten, Umzug), sperrt mit `lockLedgerAccounts` erst alle diese Kontakte nach ID (`FOR NO KEY UPDATE`), dann die Firmenzeile. `updateContact` hält seinen Kontakt schon und nimmt die Firmenzeile danach.
     - Verbindet jemand eine Bank oder wählt Konten, sperrt `verbindungenSperren` zuerst alle Bankverbindungen: Dabei kann ein Konto neu entstehen und ein anderes aus einer bestehenden Verbindung fallen.
 - **Webhooks.** `melden` nimmt die Hash-Kette, bevor es die Webhooks sperrt, auch wenn die Aktion noch nichts Protokolliertes geschrieben hat. Deshalb nimmt auch das Löschen eines Webhooks die Kette vor seiner Zeile.
 
