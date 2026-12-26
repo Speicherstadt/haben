@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  heutigeBeschreibungen,
   istFertigeVersion,
   kommentar,
   prNummer,
@@ -164,6 +165,35 @@ describe("Release", () => {
     ]);
     expect(zuSchliessen(commits, beschreibungen)).toEqual(new Map([[1419, [1441]]]));
     expect(zuSchliessen(commits)).toEqual(new Map());
+  });
+
+  it("liest die heutige Beschreibung nur, wenn der Autor Schreibrecht hat", async () => {
+    const commits = ["A (#1)\n\nRefs #10", "B (#2)\n\nRefs #20", "C (#3)\n\nUmgesetzt #30"];
+    const gelesen: number[] = [];
+    const lesen = async (pr: number) => {
+      gelesen.push(pr);
+      return { body: `Umgesetzt #${pr}0`, user: { login: pr === 1 ? "fremd" : "intern" } };
+    };
+    const beschreibungen = await heutigeBeschreibungen(commits, lesen, async (person) => person === "intern");
+    expect(zuSchliessen(commits, beschreibungen)).toEqual(
+      new Map([
+        [20, [2]],
+        [30, [3]],
+      ]),
+    );
+    expect(gelesen).toEqual([1, 2]);
+  });
+
+  it("zählt nur den Commit, wenn der Pull Request oder das Recht nicht lesbar ist oder das Konto gelöscht ist", async () => {
+    const commits = ["A (#1)\n\nRefs #10", "B (#2)\n\nRefs #20", "C (#3)\n\nRefs #30"];
+    const lesen = async (pr: number) => {
+      if (pr === 1) throw new Error("502");
+      return { body: `Umgesetzt #${pr}0`, user: pr === 2 ? null : { login: "wer" } };
+    };
+    const recht = async () => {
+      throw new Error("502");
+    };
+    expect(await heutigeBeschreibungen(commits, lesen, recht)).toEqual(new Map());
   });
 
   it("schließt kein Issue, das erst nach dem Merge in die Beschreibung kam", () => {
