@@ -187,7 +187,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
   });
 
   describe("Verbindung von vor der Spalte covered_to", () => {
-    const wieVorher = () => sql`update psp_connections set covered_to = null`;
+    const wieVorher = () => sql`update psp_connections set covered_from = null, covered_to = null`;
 
     it("nimmt an, dass die Abrufe bis zum Start des nächsten vollständig waren", async () => {
       const { id } = await verbunden("stripe");
@@ -337,10 +337,40 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     await aufnahme();
     await abrufen(id, "2026-12-01");
     expect((await blick()).bekanntBis).toBe("2026-11-17");
-    // Ein früherer erster Tag schließt an
+    // Ein früherer erster Tag schließt an, aber erst, wenn der Abruf gelingt
     await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-11-18" });
+    beimAnbieter = new Error("503");
+    await abrufen(id, "2026-12-01");
+    expect((await blick()).bekanntBis).toBe("2026-11-17");
+    beimAnbieter = [];
     await abrufen(id, "2026-12-01");
     expect((await blick()).bekanntBis).toBe("2026-11-30");
+  });
+
+  it("ein späterer erster Tag, der an leere Abrufe anschließt, hält den Vergleich nicht an", async () => {
+    const { id, eingabe } = await verbunden("stripe");
+    beimAnbieter = [bewegung("txn_1", "2026-11-17", 5_000)];
+    for (const tag of ["2026-11-18", "2026-11-24"]) await abrufen(id, tag);
+    await aufnahme();
+    await abrufen(id, "2026-11-28");
+    await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-11-25" });
+    await abrufen(id, "2026-12-01");
+    expect((await blick()).bekanntBis).toBe("2026-11-30");
+  });
+
+  it.each([null, new Error("503")])("ein anderes Konto beim Anbieter, während abgerufen wird, erbt keinen Stand (Fehler: %s)", async (fehler) => {
+    const { id, eingabe } = await verbunden("stripe");
+    const waehrenddessen = async () => {
+      await mitKennung("acct_anderes", () => psp.speichereVerbindung(ACTOR, { ...eingabe, bankAccountId: null, eingabe: zugaenge.stripe }));
+      if (fehler) throw fehler;
+      return [];
+    };
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_beispiel", balanceTransactions: waehrenddessen }) as unknown as StripeClient);
+    await abrufen(id, "2026-11-25");
+    await mitKennung("acct_beispiel", async () => {});
+    expect(await sql`select fetch_from::text as ab, covered_to::text as bis, last_error as fehler from psp_connections`).toEqual([
+      { ab: "2026-11-01", bis: null, fehler: null },
+    ]);
   });
 
   it("Bankkonto: ein Abruf ohne Umsätze hält den Vergleich nicht an, ein gescheiterter verschiebt nichts", async () => {

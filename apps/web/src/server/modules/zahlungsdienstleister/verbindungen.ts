@@ -161,7 +161,7 @@ export async function speichereVerbindung(actor: string, input: z.input<typeof v
     rhythmus: data.rhythmus,
     // Ein anderer Start oder ein anderes Konto beginnt wieder am gewählten Tag
     fetchFrom: anderesKonto || startGeaendert || !existing ? data.fetchFrom : existing.row.fetchFrom,
-    ...(anderesKonto ? { coveredTo: null } : {}),
+    ...(anderesKonto ? { coveredFrom: null, coveredTo: null } : {}),
     ...(anderesKonto || neuerZugang ? { lastError: null } : {}),
     // Ohne Fehler gilt last_sync_at als erfolgreicher Abruf (BWA, kontoAbdeckung); der fehlgeschlagene Anlauf oder der Abruf
     // eines anderen Kontos ist keiner. Der Zeitplan ruft dann gleich ab.

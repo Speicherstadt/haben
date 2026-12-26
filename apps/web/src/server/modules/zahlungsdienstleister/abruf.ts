@@ -5,7 +5,7 @@ import { db, schema } from "../../db/index.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { type AbrufAnbieter, type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, recordRefusedBatch, storeBatch, zuordnenNachImport } from "../bank/index.ts";
-import { leerAbgerufenBis, nachAbruf, standVorAbruf } from "./abrufstand.ts";
+import { type Abgerufen, leerAbgerufen, nachAbruf, standVorAbruf } from "./abrufstand.ts";
 import type { Fenster, Lieferung } from "./adapter.ts";
 import { erneuereZugang } from "./zugang-erneuern.ts";
 import { bereinigeOAuth } from "./oauth.ts";
@@ -22,7 +22,7 @@ import { ZahlungsdienstleisterError } from "./psp-error.ts";
  * - Gespeichert wird über `storeBatch` mit der Kontokennung beim Anbieter als Quelle (Konto der Art „psp“). Umsätze, die vor der
  *   Quellenbindung aus dem CSV-Export kamen, verbindet `storeBatch` über den Dubletten-Hash mit ihrer Kennung, statt sie neu
  *   anzulegen; eine Lieferung, die der Vertrag ablehnt, speichert nichts und steht mit Grund im Importprotokoll.
- * - Bis wann vollständig abgerufen ist (`covered_to`), rückt auch ein Abruf ohne neue Umsätze vor (abrufstand.ts, #4137).
+ * - Den lückenlos abgerufenen Zeitraum (`covered_from`, `covered_to`), erweitert auch ein Abruf ohne neue Umsätze (abrufstand.ts, #4137).
  * - Ein Fehler landet an der Verbindung (lastError) und im Ergebnis; der nächste Lauf versucht es erneut.
  * - Ohne Konto in Haben ist nichts gespeichert: Der Startpunkt bleibt, sonst holte kein späterer Abruf diese Umsätze mehr.
  */
@@ -172,9 +172,9 @@ async function uebernehmen(actor: string, verbindung: Verbindung, lieferung: Lie
   result.accountName = konto.name;
   result.messages.push(...lieferung.meldungen);
   const stand = await standVorAbruf(row);
-  const bis = lieferung.leer ? leerAbgerufenBis(stand, fenster) : await speichern(actor, verbindung, konto.id, mitStand(lieferung, stand), now, result);
+  const abgerufen = lieferung.leer ? leerAbgerufen(stand, fenster) : await speichern(actor, verbindung, konto.id, mitStand(lieferung, stand.bis), now, result);
   return {
-    coveredTo: nachAbruf(stand, bis, now),
+    ...nachAbruf(stand, abgerufen, fenster, now),
     fetchFrom: adapter.naechsterStart({ ...fenster, fetchFrom: row.fetchFrom }, now, lieferung),
   };
 }
@@ -195,7 +195,7 @@ async function stillgelegtesKonto(bankAccountId: string | null) {
 const mitStand = (lieferung: Lieferung, coveredTo: string): Lieferung => ({ ...lieferung, input: { ...lieferung.input, coveredTo } });
 
 /** Die Lieferung ins Konto übernehmen, gibt ihren Abrufstand zurück; abgelehnt steht sie mit Grund im Importprotokoll */
-async function speichern(actor: string, { row }: Verbindung, kontoId: string, lieferung: Lieferung, now: Date, result: AbrufErgebnis) {
+async function speichern(actor: string, { row }: Verbindung, kontoId: string, lieferung: Lieferung, now: Date, result: AbrufErgebnis): Promise<Abgerufen> {
   const sha256 = createHash("sha256")
     .update(new TextEncoder().encode(JSON.stringify(lieferung.inhalt)))
     .digest("hex");
@@ -220,7 +220,7 @@ async function speichern(actor: string, { row }: Verbindung, kontoId: string, li
   result.messages.push(...imported.warnings);
   if (imported.quelle) result.messages.push(imported.quelle);
   if (imported.gap) result.messages.push(imported.gap);
-  return imported.checkpoint;
+  return { bis: imported.checkpoint, vollstaendig: imported.complete };
 }
 
 export interface Zeitplanergebnis {
