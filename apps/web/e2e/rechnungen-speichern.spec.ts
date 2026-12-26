@@ -630,6 +630,17 @@ test("0 % auf „Regulär“: Rückfrage vor dem Festschreiben, Abbrechen lässt
   await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(rueckfrage).toHaveCount(0);
+  // Der Fokus steht wieder auf dem gedrückten Knopf, nicht am Seitenanfang (#4135): im Kopf, am Handy in der Leiste, auch nach Esc
+  await expect(festschreiben).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const inDerLeiste = page.locator(".main > .action-bar").getByRole("button", { name: "Festschreiben" });
+  await inDerLeiste.press("Enter");
+  await bestaetigen(page, "Festschreiben");
+  await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rueckfrage).toHaveCount(0);
+  await expect(inDerLeiste).toBeFocused();
+  if (viewport) await page.setViewportSize(viewport);
   await page.reload();
   await warteAufHydrierung(page);
   await expect(page.getByText(/Festgeschrieben/)).toHaveCount(0);
@@ -672,6 +683,7 @@ test("Privatkunde im EU-Ausland: Rückfrage über der Schwelle, danach Ergebnis 
   await expect(rueckfrage).toContainText("10.000,01 €");
   await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
   await expect(rueckfrage).toHaveCount(0);
+  await expect(festschreiben).toBeFocused();
   await expect(page.getByText(/Festgeschrieben/)).toHaveCount(0);
 
   await festschreiben.click();

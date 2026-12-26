@@ -2,7 +2,7 @@ import { countsInTotal, keepLayout, TAX_TREATMENTS } from "@haben/core";
 import { deliveryAddressInput } from "./DeliveryAddressFields.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
 import { downloadFrom } from "../lib/download.ts";
 import type { FestschreibBestaetigung } from "../lib/festschreib-bestaetigung.ts";
 import { finalizeInvoiceDraft } from "../server/functions/invoice-finalize.ts";
@@ -106,6 +106,7 @@ function useInvoiceEditorFinalize(
   const {
     anhangLaeuft,
     dirty,
+    festschreibenRef,
     id,
     initialId,
     pruefe,
@@ -123,7 +124,8 @@ function useInvoiceEditorFinalize(
   const finalize = useServerFn(finalizeInvoiceDraft);
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
-  const onFinalize = () => {
+  const onFinalize = (event: MouseEvent<HTMLButtonElement>) => {
+    festschreibenRef.current = event.currentTarget;
     if (pruefe()) setConfirming(true);
   };
 
