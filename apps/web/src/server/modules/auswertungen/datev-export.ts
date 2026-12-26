@@ -29,6 +29,7 @@ import {
 import { ReadOnlyError, withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { darf, type Rolle } from "../../../lib/rollen.ts";
+import { exportFesthalten } from "./datev-stand.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
 import { DatevExportError, datevJournal, exportZeilen, zeilenJeBuchung } from "./datev-journal.ts";
 
@@ -191,12 +192,15 @@ function personenkontenProblem(probleme: string[]): DatevExportError {
 export interface DatevExporteur {
   id: string;
   role: Rolle;
+  /** Über den Knopf in Haben ausgelöst: Nur dann steht der Stapel danach im Protokoll der Exporte (#4056) */
+  festhalten?: boolean;
 }
 
 /**
  * Mit Personenkonten (Schalter in den Firmendaten) hält der Export fest, welche Nummern er geschrieben hat; ab dann sind
  * sie am Kontakt fest (datev_personenkonten, Trigger in 0172). Neue Nummern festschreiben darf nur der Inhaber; wer nur
  * lesen darf, bekommt den Stapel, solange alle Nummern darin schon festgeschrieben sind, und schreibt dabei nichts (#452).
+ * Lädt ihn der Inhaber über den Knopf, steht ein fertiger Stapel danach im Protokoll der Exporte (datev-stand.ts).
  */
 export async function datevExport(
   year: number,
@@ -238,6 +242,11 @@ export async function datevExport(
     exportEntries,
   );
   if (verwendet.length > 0) await festschreiben(exporteur, verwendet, year);
+  await exportFesthalten(
+    exporteur,
+    { periodFrom: header.dateFrom, periodTo: header.dateTo },
+    journal.map((e) => e.id),
+  );
   return { bytes, filename: `EXTF_Buchungsstapel_${key}.csv`, bookings: rows.length, warnings };
 }
 

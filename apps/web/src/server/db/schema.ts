@@ -5328,6 +5328,25 @@ export const datevPersonenkonten = pgTable(
 );
 
 /**
+ * Jeder DATEV-Export des Inhabers (#4056): Zeitraum und letzte enthaltene Buchung. Was danach in den Zeitraum gebucht wurde,
+ * kennt die Steuerberatung noch nicht. Nur anhängen; der Stapel selbst steht hier nicht, er lässt sich neu erzeugen.
+ */
+export const datevExports = pgTable(
+  "datev_exports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Erster und letzter Tag des Stapels, beide einschließlich */
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    /** Zuletzt gebuchte Buchung im Stapel, nach der Kette des Änderungsprotokolls; null = der Zeitraum war leer */
+    lastEntryId: uuid("last_entry_id").references(() => journalEntries.id),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("datev_exports_period", sql`${t.periodFrom} <= ${t.periodTo}`)],
+);
+
+/**
  * Personenkonten, die kein Kontakt in Haben trägt und die Haben trotzdem nie vergibt (Refs #2315): Nummern gelöschter
  * Kontakte aus einem Umzug, unter denen die Steuerberatung noch Buchungen des alten Partners führt, und jeder Sammelkreditor
  * des DATEV-Exports, auch ein früherer (source `sammelkreditor`, #1439). Nur anhängen.

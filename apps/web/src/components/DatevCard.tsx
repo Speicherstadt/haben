@@ -2,8 +2,9 @@ import { parsePersonenkonto, personenkontenBetroffen, sammelkreditorBetroffen } 
 import { useRouteContext } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { downloadFrom } from "../lib/download.ts";
+import { EXPORT_HEADER, downloadFrom } from "../lib/download.ts";
 import { errorMessage, fehlerFelder } from "../lib/format.ts";
+import { datevZeitraumZuArt } from "../lib/datev-zeitraum.ts";
 import { jahrText, monateImJahr } from "../lib/jahre.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -11,6 +12,7 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { saveDatevNumbersFn } from "../server/functions/datev-export.ts";
 import type { datevNumbers } from "../server/modules/auswertungen/index.ts";
 import { Field } from "./Field.tsx";
+import { DatevExportStand } from "./DatevExportStand.tsx";
 import { sammelkreditorZumSpeichern } from "./DatevSammelkreditor.ts";
 
 const QUARTALE = [
@@ -144,8 +146,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
           Speichern
         </button>
       </div>
-      <DatevDownload years={years} aktuellesJahr={numbers.aktuellesJahr} saved={saved} run={run} setNotice={setNotice} />
-      <NoticeBanner notice={notice} />
+      <DatevDownload years={years} aktuellesJahr={numbers.aktuellesJahr} saved={saved} run={run} notice={notice} setNotice={setNotice} />
     </form>
   );
 }
@@ -185,17 +186,19 @@ function DatevDownload({
   aktuellesJahr,
   saved,
   run,
+  notice,
   setNotice,
 }: {
   years: number[];
   aktuellesJahr: number;
   saved: boolean;
-} & Pick<ReturnType<typeof useAction>, "run" | "setNotice">) {
-  const { wirtschaftsjahrBeginn, wirtschaftsjahr } = useRouteContext({ from: "/_app" });
-  // Voreingestellt das laufende Wirtschaftsjahr, Monate in seiner Reihenfolge (#2881)
+} & Pick<ReturnType<typeof useAction>, "run" | "notice" | "setNotice">) {
+  const { wirtschaftsjahr } = useRouteContext({ from: "/_app" });
+  // Voreingestellt das laufende Wirtschaftsjahr (#2881)
   const [year, setYear] = useState(aktuellesJahr);
   const [zeitraumKey, setZeitraumKey] = useState("");
   const filename = `EXTF_Buchungsstapel_${zeitraumKey ? `${year}-${zeitraumKey}` : year}.csv`;
+  const [exporte, setExporte] = useState(0);
   const downloadHref = zeitraumKey ? `/api/datev/${year}?zeitraum=${zeitraumKey}` : `/api/datev/${year}`;
 
   /** Herunterladen über fetch, damit eine Ablehnung (etwa fehlende Personenkonten) und Nummern, die im Belegfeld 1 zusammenfallen, hier lesbar erscheinen */
@@ -203,58 +206,71 @@ function DatevDownload({
     event.preventDefault();
     const href = event.currentTarget.href;
     void run(async () => {
-      const hinweis = await downloadFrom(href, filename);
+      const hinweis = await downloadFrom(href, filename, { [EXPORT_HEADER]: "1" });
+      setExporte((n) => n + 1);
       if (hinweis) setNotice({ tone: "info", text: hinweis });
     });
   }
 
   return (
-    <div className="actions" style={{ alignItems: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }}>
-      <Field label="Jahr" style={{ minWidth: 120 }}>
-        {(control) => (
-          <select {...control} value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {jahrText(y, wirtschaftsjahr)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field label="Zeitraum" style={{ minWidth: 160 }}>
-        {(control) => (
-          <select {...control} value={zeitraumKey} onChange={(e) => setZeitraumKey(e.target.value)}>
-            <option value="">Ganzes Jahr</option>
-            <optgroup label="Quartal">
-              {QUARTALE.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
+    <>
+      <div className="actions" style={{ alignItems: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }}>
+        <Field label="Jahr" style={{ minWidth: 120 }}>
+          {(control) => (
+            <select {...control} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {jahrText(y, wirtschaftsjahr)}
                 </option>
               ))}
-            </optgroup>
-            <optgroup label="Monat">
-              {monateImJahr(year, wirtschaftsjahrBeginn).map((monat) => {
-                const key = String(monat.index + 1).padStart(2, "0");
-                return (
-                  <option key={key} value={key}>
-                    {monat.name}
-                  </option>
-                );
-              })}
-            </optgroup>
-          </select>
+            </select>
+          )}
+        </Field>
+        <ZeitraumFeld year={year} value={zeitraumKey} onChange={setZeitraumKey} />
+        {saved ? (
+          <a className="btn btn-primary" href={downloadHref} download={filename} onClick={onDownload}>
+            Buchungsstapel herunterladen
+          </a>
+        ) : (
+          <span className="small muted" style={{ alignSelf: "center" }}>
+            Zum Herunterladen erst speichern.
+          </span>
         )}
-      </Field>
-      {saved ? (
-        <a className="btn btn-primary" href={downloadHref} download={filename} onClick={onDownload}>
-          Buchungsstapel herunterladen
-        </a>
-      ) : (
-        <span className="small muted" style={{ alignSelf: "center" }}>
-          Zum Herunterladen erst speichern.
-        </span>
+      </div>
+      <NoticeBanner notice={notice} />
+      <DatevExportStand year={year} period={datevZeitraumZuArt(zeitraumKey) ?? "jahr"} exporte={exporte} />
+    </>
+  );
+}
+
+/** Ganzes Jahr, Quartal oder Monat; Monate in der Reihenfolge des Wirtschaftsjahres (#2881) */
+function ZeitraumFeld({ year, value, onChange }: { year: number; value: string; onChange: (key: string) => void }) {
+  const { wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
+  return (
+    <Field label="Zeitraum" style={{ minWidth: 160 }}>
+      {(control) => (
+        <select {...control} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Ganzes Jahr</option>
+          <optgroup label="Quartal">
+            {QUARTALE.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Monat">
+            {monateImJahr(year, wirtschaftsjahrBeginn).map((monat) => {
+              const key = String(monat.index + 1).padStart(2, "0");
+              return (
+                <option key={key} value={key}>
+                  {monat.name}
+                </option>
+              );
+            })}
+          </optgroup>
+        </select>
       )}
-    </div>
+    </Field>
   );
 }
 

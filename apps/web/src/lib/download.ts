@@ -23,6 +23,12 @@ export function filenameFrom(disposition: string | null, fallback: string): stri
 export const HINWEIS_HEADER = "X-Haben-Hinweis";
 
 /**
+ * Schickt der Knopf beim DATEV-Export mit: Nur dann hält Haben den Export fest (#4056). Ein kopierter Link
+ * liefert nur die Datei.
+ */
+export const EXPORT_HEADER = "X-Haben-Export";
+
+/**
  * Obergrenze für den kodierten Hinweis: nginx legt alle Antwort-Header in einen Puffer von einer Speicherseite
  * (`proxy_buffer_size`, 4 oder 8 KiB); passen sie nicht hinein, bekommt der Browser statt der Datei einen 502.
  */
@@ -51,8 +57,8 @@ export function hinweisHeader(zeilen: string[]): string {
 }
 
 /** Datei einer API-Route laden und speichern; bei einem Fehler wirft sie dessen Text. Liefert den Hinweis zur Datei oder "" */
-export async function downloadFrom(url: string, fallback: string): Promise<string> {
-  const response = await fetch(url);
+export async function downloadFrom(url: string, fallback: string, headers: Record<string, string> = {}): Promise<string> {
+  const response = await fetch(url, { headers });
   if (!response.ok) throw new Error((await response.text()) || "Die Datei ließ sich nicht laden.");
   saveBlob(await response.blob(), filenameFrom(response.headers.get("Content-Disposition"), fallback));
   const hinweis = response.headers.get(HINWEIS_HEADER);

@@ -96,6 +96,8 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await stb.waitForURL(/\/steuerberatung$/);
   await expect(stb.getByRole("heading", { name: "Steuerberatung", level: 1 })).toBeVisible();
   await expect(stb.getByText("Erster Besuch")).toBeVisible();
+  // Den letzten DATEV-Export liest auch sie (#4056); im Grundbestand gibt es keinen
+  await expect(stb.getByText("Für diesen Zeitraum ist noch kein DATEV-Export festgehalten.")).toBeVisible();
   expect(await axe(stb), "/steuerberatung").toEqual([]);
 
   // Derselbe Link gilt nur einmal
