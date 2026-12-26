@@ -43,6 +43,15 @@ describe("kostenstellenToCsv", () => {
     ]);
   });
 
+  it.each([
+    ["beleg", "Belegdatum"],
+    ["leistung", "Leistungsdatum"],
+  ] as const)("nennt den Datumsbezug %s im Kopf, mit Ertrag und Aufwand", (modus, name) => {
+    const csv = zeilen(kostenstellenToCsv({ ...beispiel, modus }));
+    expect(csv).toContain(`Datum;${name}`);
+    expect(csv).toContain("KOST1;KOST1 Bezeichnung;KOST2;KOST2 Bezeichnung;Ertrag;Aufwand;Ergebnis");
+  });
+
   it("heißt nach EÜR-Datum Einnahmen und Ausgaben und nennt eine gefilterte Kostenstelle mit Namen", () => {
     const csv = zeilen(kostenstellenToCsv({ ...beispiel, modus: "euer", kost1: "100" }));
     expect(csv).toContain("Datum;EÜR-Datum");
