@@ -295,6 +295,49 @@ describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ nicht erfährt (Postgres, 
     expect((await hole(id)).lines[0].deliveryNoteId).toBeNull();
   }, 60_000);
 
+  describe("Kontakt, der kein Kunde ist", () => {
+    const NEUTRAL = "Dieser Kontakt lässt sich nicht wählen. Bitte wähle einen Kunden.";
+    const angebot = (kunde: string) => ({
+      contactId: kunde,
+      issueDate: "2026-09-01",
+      validUntil: "2026-09-30",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines: [],
+    });
+    const speichereAngebot = async (draft: object, id: string | null = null, user: object = context.user): Promise<{ id: string }> =>
+      ((await import("./quotes.ts")).saveQuoteDraft as unknown as Fn)({ data: { id, draft }, context: { user } });
+    const unbekannt = "00000000-0000-4000-8000-000000000000";
+
+    it.each([
+      ["Rechnung", (kunde: string) => eingabe(kunde, 100_00), speichere],
+      ["Angebot", angebot, speichereAngebot],
+    ] as const)(
+      "nennt %s seinen Namen nicht, behält aber den gespeicherten",
+      async (_, draft, sichern) => {
+        const lieferant = (await lieferantAnlegen()).id;
+        const { id } = await sichern(draft(contactId));
+        for (const kontakt of [lieferant, unbekannt]) {
+          for (const ziel of [null, id]) await expect(sichern(draft(kontakt), ziel)).rejects.toThrow(NEUTRAL);
+        }
+        await expect(sichern(draft(lieferant), id, inhaber)).rejects.toThrow("Geheimlieferant AG");
+
+        await sql`update contacts set is_customer = false, is_supplier = true where id = ${contactId}`;
+        expect((await sichern(draft(contactId), id)).id).toBe(id);
+      },
+      60_000,
+    );
+
+    it("nennt das Abrechnen von Zeiteinträgen seinen Namen nicht", async () => {
+      const { billEntries, billManyEntries } = await import("./leistungen.ts");
+      const auswahl = { contactId: (await lieferantAnlegen()).id, entryIds: [unbekannt] };
+      await expect((billEntries as unknown as Fn)({ data: auswahl, context })).rejects.toThrow("nicht mehr offen");
+      const [ergebnis] = await (billManyEntries as unknown as Fn)({ data: { kunden: [auswahl] }, context });
+      expect(ergebnis.error).toMatch(/nicht mehr offen/);
+    }, 60_000);
+  });
+
   it("nennt in der Vorschau keinen Lieferschein", async () => {
     const { id, number } = await lieferschein(contactId);
     const text = await vorschau({ contactId, lines: [{ ...position, unitPrice: 100_00, deliveryNoteId: id }] });
