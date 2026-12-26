@@ -188,3 +188,18 @@ for (const modus of ["hell", "dunkel"] as const)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(await axeVerstoesse(page)).toEqual([]);
   });
+
+for (const [name, groesse] of [
+  ["Desktop", { width: 1440, height: 900 }],
+  ["Handy", HANDY],
+] as const)
+  test(`Planung (${name}): Eine frisch getippte ungültige Veränderung führt beim ersten Klick auf „Plan anlegen“ ins Feld`, async ({ page }) => {
+    await page.setViewportSize(groesse);
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+    const feld = page.getByLabel("Veränderung in %");
+    await feld.fill("-120");
+    // Schon das Drücken verlässt das Feld: Erscheint dabei der Fehler, rückt der Knopf vor dem Loslassen weg und bekommt keinen Klick
+    await page.getByRole("button", { name: "Plan anlegen" }).click();
+    await expect(feld).toHaveAttribute("aria-invalid", "true");
+    await expect(feld).toBeFocused();
+  });
