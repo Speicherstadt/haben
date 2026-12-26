@@ -59,6 +59,13 @@ describe.skipIf(!testDatabaseUrl)("Vergabe fehlender DATEV-Personenkonten (Postg
     expect(await sql`select count(*)::int as n from audit_log where table_name = 'contacts' and actor = ${actor}`).toEqual([{ n: 4 }]);
   });
 
+  // Der Export nennt den Kontakt je Buchung; Postgres nimmt höchstens 65.534 Parameter je Abfrage (#4049)
+  it("vergibt eine Nummer, auch wenn sehr viele Buchungen denselben Kontakt nennen", async () => {
+    const { id } = await contacts.createContact(actor, input("Viel GmbH"));
+    const result = await vergabe.vergibPersonenkonten(actor, Array(70_000).fill({ contactId: id, rolle: "debitor" }));
+    expect(Object.fromEntries(result)).toEqual({ [`${id}:debitor`]: 10000 });
+  });
+
   it("verwendet keine Nummer wieder, die einmal an einem Kontakt stand", async () => {
     const alt = await contacts.createContact(actor, input("Alt GmbH", { debitorNr: 10005 }));
     await contacts.updateContact(actor, alt.id, input("Alt GmbH", { debitorNr: null }));
