@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { echterImport } from "../../db/bank-open.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import type { BankConnectionAccount } from "../../db/schema.ts";
 import { feldFilter, type TransactionFilter, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 
 /*
@@ -71,14 +72,31 @@ export function speichernMitVormerkungen<T>(
 
 /**
  * Nach dem Trennen, Abwählen, Stilllegen oder Ausschließen, einer abgelaufenen Zustimmung, einem abgelehnten Zugang oder einer TAN beim
- * täglichen Abruf:
- * Vormerkungen der Konten, die kein Abruf mehr abgleicht. Käme die Buchung dann per Datei, stünden sie sonst daneben.
+ * Abruf im Hintergrund oder durch den KI-Assistenten: Vormerkungen der Konten, die kein Abruf mehr abgleicht. Käme die Buchung dann per Datei, stünden sie sonst daneben.
  */
 export async function verwaisteVormerkungenLoeschen(tx: Tx): Promise<void> {
   // Zuerst die Sperre wie in abgleichen, sonst könnten sich beide verklemmen
   await tx.execute(sql`select haben_lock_audit_chain()`);
   const abgerufen = tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(inVerbindung(sql`c.status = 'aktiv'`));
   await tx.delete(v).where(notInArray(v.bankAccountId, abgerufen));
+}
+
+/**
+ * Nach dem Verbinden: Vormerkungen der Konten, die bisher eine andere Verbindung abgerufen hat. Der erste Abruf kann an einer TAN
+ * hängen oder scheitern; bis dahin gleicht sie niemand ab, obwohl das Konto schon in der neuen, aktiven Verbindung steht.
+ *
+ * @param bisher Konten, die diese Verbindung oder eine desselben Anbieters schon abgerufen hat: Sie behalten ihren letzten Stand
+ */
+export async function uebernommeneVormerkungenLoeschen(
+  tx: Tx,
+  konten: readonly BankConnectionAccount[],
+  bisher: readonly BankConnectionAccount[],
+): Promise<void> {
+  const uebernommen = konten.map((k) => k.bankAccountId).filter((id) => !bisher.some((b) => b.bankAccountId === id));
+  if (uebernommen.length === 0) return;
+  // Zuerst die Sperre wie in abgleichen
+  await tx.execute(sql`select haben_lock_audit_chain()`);
+  await tx.delete(v).where(inArray(v.bankAccountId, uebernommen));
 }
 
 /**

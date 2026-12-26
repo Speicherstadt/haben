@@ -11,7 +11,7 @@ import { fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan, vorgangMerken, vorgaengeBeenden } from "./fints-vorgang.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, nichtMehrAbgerufen, verbindungenSperren } from "./konto-uebernahme.ts";
-import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
+import { uebernommeneVormerkungenLoeschen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -244,6 +244,7 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
           .returning(zeile);
     // Schon hier: Der Abruf danach kann an einer TAN hängen bleiben
     await verwaisteVormerkungenLoeschen(tx);
+    await uebernommeneVormerkungenLoeschen(tx, accounts, bisher?.accounts ?? []);
     return { id: row!.id, accounts, beenden, abgewaehlt: abgewaehlt.map((a) => a.name) };
   });
   // Ein Abruf, der noch auf eine Freigabe wartet, gilt dem alten Zugang; er sperrte „Jetzt abrufen“ sonst bis zu zehn Minuten

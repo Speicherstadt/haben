@@ -56,7 +56,9 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate bank_pending_transactions, import_sources, bank_connections, vivid_connections, fints_connections, bank_transactions, bank_imports, bank_accounts, company cascade`;
+    await leeren(
+      sql,
+    )`truncate bank_pending_transactions, import_sources, bank_connections, vivid_connections, fints_connections, bank_transactions, bank_imports, bank_accounts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', '198/113/10010', 'BY', 'ist', 'SKR03')`;
     kontoA = (await bank.createAccount(ACTOR, { name: "Geschäftskonto", iban: IBAN_A, purpose: "geschaeft" })).id;
