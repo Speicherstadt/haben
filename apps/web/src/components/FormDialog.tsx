@@ -1,4 +1,4 @@
-import { type FocusEvent, useEffect, useId, useRef, type ReactNode } from "react";
+import { type FocusEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
 type FormDialogProps = {
@@ -24,6 +24,7 @@ function OpenFormDialog({ title, onClose, gesperrt = false, children }: FormDial
   // Eigene ID je Dialog: Öffnet ein Dialog einen zweiten (Nachricht aus „Alle Nachrichten“), nennt sonst der Name des
   // ersten auch den zweiten
   const titleId = useId();
+  const knopfzeileMessen = useKnopfzeilenHoehe(ref);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -51,7 +52,10 @@ function OpenFormDialog({ title, onClose, gesperrt = false, children }: FormDial
       onClose={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      onFocus={fokusSichtbarHalten}
+      onFocus={(event) => {
+        knopfzeileMessen();
+        fokusSichtbarHalten(event);
+      }}
       // React reicht das Absenden über das Portal an ein Formular weiter, in dem der Dialog im Baum steht (etwa der Stift der
       // Kontaktauswahl im Beleg oder in der Fremdrechnung); dieses schickte sonst mit ab
       onSubmit={(event) => event.stopPropagation()}
@@ -62,10 +66,30 @@ function OpenFormDialog({ title, onClose, gesperrt = false, children }: FormDial
   );
 }
 
+const KNOPFZEILE = ":scope > form > .actions:last-child";
+
+/**
+ * Höhe der stehenden Knopfzeile als `--dialog-footer-hoehe` am Dialog: So weit über ihr hält der Browser ein Feld beim
+ * Tippen. Am Handy kann sie umbrechen, beim Drehen auch ohne neuen Fokus (#4123). Die Rückgabe sucht die Knopfzeile neu,
+ * denn manches Formular zeigt sie erst später.
+ */
+function useKnopfzeilenHoehe(ref: RefObject<HTMLDialogElement | null>): () => void {
+  const beobachter = useRef<ResizeObserver | null>(null);
+  useEffect(() => () => beobachter.current?.disconnect(), []);
+  return () => {
+    const dialog = ref.current;
+    const knopfzeile = dialog?.querySelector(KNOPFZEILE);
+    if (!dialog || !knopfzeile || typeof ResizeObserver === "undefined") return;
+    beobachter.current?.disconnect();
+    beobachter.current = new ResizeObserver(() => dialog.style.setProperty("--dialog-footer-hoehe", `${knopfzeile.getBoundingClientRect().height}px`));
+    beobachter.current.observe(knopfzeile);
+  };
+}
+
 /**
  * Hält das Element mit Fokus über der stehenden Knopfzeile (WCAG 2.4.11). Der Browser scrollt beim Fokus nur, wenn das
  * Element ganz außer Sicht liegt; halb hinter der Knopfzeile bliebe es verdeckt, scroll-padding greift dann nicht. Beim
- * Tippen greift es: Dafür kennt das CSS die Höhe der Knopfzeile, die am Handy umbrechen kann (`--dialog-footer-hoehe`).
+ * Tippen greift es, dafür misst `useKnopfzeilenHoehe`.
  */
 function fokusSichtbarHalten(event: FocusEvent<HTMLDialogElement>) {
   const form = event.currentTarget.querySelector<HTMLElement>(":scope > form");
@@ -76,9 +100,7 @@ function fokusSichtbarHalten(event: FocusEvent<HTMLDialogElement>) {
   if (!form || !knopfzeile || !(ziel instanceof Element) || ziel === form || !form.contains(ziel) || knopfzeile.contains(ziel)) return;
   // Der FilePicker versteckt sein <input type="file">; zu sehen ist der Knopf daneben
   const sichtbar = (ziel.closest(".file-picker") ?? ziel).getBoundingClientRect();
-  const leiste = knopfzeile.getBoundingClientRect();
-  event.currentTarget.style.setProperty("--dialog-footer-hoehe", `${leiste.height}px`);
-  const unten = leiste.top - 16;
+  const unten = knopfzeile.getBoundingClientRect().top - 16;
   const oben = form.getBoundingClientRect().top + 16;
   if (sichtbar.bottom > unten) form.scrollTop += sichtbar.bottom - unten;
   else if (sichtbar.top < oben) form.scrollTop -= oben - sichtbar.top;
