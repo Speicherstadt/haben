@@ -279,6 +279,18 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       expect(q).toEqual({ journal: [1_900, 0, -475, 475, 0, 0, 0], zw: 0 });
     });
 
+    // 2025 ist schon abgeschlossen und behält seine 19 €: Die Minderung kommt am nächsten offenen Tag, dem der Aufhebung
+    it(`${n} falsche Zahlung im abgeschlossenen Jahr: die Minderung steht im Monat der Aufhebung`, async () => {
+      await firma({ journalAb: 2024, ...p });
+      const id = await beleg({ datum: "2024-12-01", von: "2026-06-01", bis: "2026-06-30", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] });
+      const z = await zahlung(id, -11_900, "2025-12-05");
+      await bank.reverseAllocation(actor, z, "2026-02-08");
+      await sql`insert into year_closings (year) values (2025)`;
+      await zahlung(id, -11_900, "2024-12-10");
+      const { journal } = await beideQuellen([...M([2024, 12], 1), ...M([2025, 12], 7)]);
+      expect({ journal, zw: await zw() }).toEqual({ journal: [1_900, 1_900, 0, -1_900, 0, 0, 0, 0], zw: 0 });
+    });
+
     it(`${n} ebenso mit Teilzahlungen: der Unterschied im Januar, der Rest mit der Leistung`, async () => {
       await wiederholt(-5_950, -2_975, imDezember);
       const q = await beideQuellen(M([2025, 12], 7));

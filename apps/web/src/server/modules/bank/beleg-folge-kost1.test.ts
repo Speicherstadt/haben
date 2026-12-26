@@ -172,6 +172,26 @@ describe.skipIf(!testDatabaseUrl)("KOST1 an Folgebuchungen auf Belege (Postgres,
       expect((await saldoJeKost1([vorsteuer])).length).toBe(2);
     }, 60_000);
 
+    // Die falsche Zahlung vom Januar ist im Februar aufgehoben, die richtige vom Dezember trägt den Abzug: Was Januar und
+    // Februar deshalb gegenbuchen, steht auf denselben Betrieben wie die Zahlung selbst
+    it("falsche Zahlung durch eine ältere ersetzt: Vorsteuer je Betrieb nur im Dezember", async () => {
+      await firma(p);
+      const id = await beleg(true, { documentDate: "2025-12-01", serviceFrom: "2026-06-01", serviceTo: "2026-06-30" });
+      await zahlung(id, -11_900, "2026-01-05");
+      const [falsche] = await sql`select id from allocations where reverses_id is null`;
+      await bank.reverseAllocation(actor, falsche!.id as string, "2026-02-08");
+      await zahlung(id, -11_900, "2025-12-10");
+      const jeMonat = await sql`
+        select to_char(e.date, 'YYYY-MM') as monat, l.kost1, sum(l.debit - l.credit)::int as saldo
+          from journal_lines l join journal_entries e on e.id = l.entry_id
+         where l.account = ${vorsteuer} group by 1, 2 having sum(l.debit - l.credit) <> 0 order by 1, 2`;
+      expect(await saldoJeKost1([zwischen])).toEqual([]);
+      expect([...jeMonat]).toEqual([
+        { monat: "2025-12", kost1: "KOST_A", saldo: 1_140 },
+        { monat: "2025-12", kost1: "KOST_B", saldo: 760 },
+      ]);
+    }, 60_000);
+
     it("Beleg ohne KOST1: die Folgebuchungen bleiben ohne KOST1", async () => {
       await firma(p);
       const id = await beleg(false, { serviceFrom: "2026-03-01", serviceTo: "2026-03-31" });
