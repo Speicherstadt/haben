@@ -108,7 +108,7 @@ function OpenConfirmDialog({
       const ziel = ausloeser && trigger?.contains(ausloeser) ? ausloeser : trigger;
       if (ziel instanceof HTMLElement) returnFocus(ziel);
       // Das Element kann inzwischen weg oder versteckt sein, etwa in einem Flyout, das sich mit dem Öffnen geschlossen hat
-      if (ausloeser && document.activeElement === document.body) returnFocus(ausloeser);
+      if (ausloeser && ziel !== ausloeser && document.activeElement === document.body) returnFocus(ausloeser);
     };
   }, [fokusDanach]);
 
