@@ -194,18 +194,45 @@ function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | und
   return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", erfasst.kosten.length > 0), erfasst, -1) : undefined;
 }
 
+/** Was galt, nachdem eine Buchung gebucht war: die Verrechnungen, und Zahlungen und Ausbuchungen mit ihrem Betrag */
+interface Damals {
+  verrechnet: readonly Verrechnung[];
+  gebucht: ReadonlyMap<string, number>;
+}
+
 /**
- * Was die Verrechnungen nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null. Gemessen je
- * Gegenrechnung (gemessenAn) oder für alle an `offen`. Nach Datum kann mehr bezahlt als offen sein, wenn die Verrechnung vor die
- * Aufhebung einer Zahlung datiert ist.
+ * Was die Verrechnungen nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null.
+ *
+ * Eine Zahlung nach der Verrechnung verteilt sich so, dass mit ihr alles bis dahin Gebuchte zum Rest der Rechnung passt; die
+ * Berichtigung einer erledigten Rechnung (`erledigt`, ihr offener Posten) tut dasselbe. Also zieht mit ihr der ganze gebuchte Teil
+ * um, bis auf das, was Ausbuchungen und inzwischen aufgehobene Zahlungen davon tragen. Deren Teil misst sich an dem, was bei ihnen
+ * offen war: Eine spätere Korrektur ändert ihn nicht mehr. Kam nach der Verrechnung keine Zahlung, zählt das Bezahlte gegen den
+ * Rest bei ihr. Nach Datum kann das mehr als offen sein, wenn sie vor die Aufhebung einer Zahlung datiert ist.
  */
-function umgehaengt(sicht: Sicht, stand: Zwischenstand, leer: Stand, offenBei: ReadonlyMap<string, number>, offen?: number): Stand {
-  const teile = stand.verrechnet.map((v) => ({ kosten: sicht.rest([v]).umgehaengt, gesamt: offen ?? gemessenAn(stand, v.gegen ?? v.id, offenBei) }));
+function umgehaengt(sicht: Sicht, stand: Zwischenstand, leer: Stand, bei: ReadonlyMap<string, Damals>, erledigt?: number): Stand {
+  const gebucht = stand.gelten.filter((e) => e.zahlung);
+  const gezahlt = gebucht.filter((e) => !bringtNichts(e)).map((e) => e.id);
+  const betragVon = (id: string) => bei.get(id)!.gebucht.get(id)!;
+  const teile = stand.verrechnet.flatMap((v) => {
+    const { umgehaengt: kosten } = sicht.rest([v]);
+    const teil = (offen: number, betrag: number, vorzeichen: 1 | -1 = 1) => ({ kosten, offen, betrag, vorzeichen });
+    const letzte = gemessenAn(stand, v.gegen ?? v.id);
+    const offen = erledigt ?? sicht.rest(bei.get(letzte.id)!.verrechnet).gesamt;
+    if (erledigt === undefined && !letzte.zahlung) return [teil(offen, Math.min(stand.bezahlt, offen))];
+    const nachgeholt = erledigt === undefined ? [...bei.get(letzte.id)!.gebucht.keys()] : gebucht.map((e) => e.id);
+    // Als hätte `v` bei der Buchung schon gegolten wie jetzt
+    const offenBei = (id: string) => sicht.rest([...bei.get(id)!.verrechnet.filter((d) => (d.gegen ?? d.id) !== (v.gegen ?? v.id)), v]).gesamt;
+    return [
+      teil(
+        offen,
+        nachgeholt.reduce((summe, id) => summe + betragVon(id), 0),
+      ),
+      ...nachgeholt.filter((id) => !gezahlt.includes(id)).map((id) => teil(offenBei(id), betragVon(id), -1)),
+      ...gezahlt.filter((id) => !nachgeholt.includes(id)).map((id) => teil(offenBei(id), betragVon(id))),
+    ];
+  });
   const kostenDer = (i: number) =>
-    teile.reduce<Kostenanteile[number]>(
-      (summe, t) => kostenZusammen(summe, saldierterKostenstand(t.kosten?.[i], t.gesamt, Math.min(stand.bezahlt, t.gesamt))),
-      undefined,
-    );
+    teile.reduce<Kostenanteile[number]>((summe, t) => kostenZusammen(summe, saldierterKostenstand(t.kosten?.[i], t.offen, t.betrag), t.vorzeichen), undefined);
   return { ...leer, kosten: leer.kosten.map((_, i) => kostenDer(i) ?? []) };
 }
 
@@ -247,9 +274,10 @@ export function rechnungsAnteile(
   const leer: Stand = { betrag: 0, anteile: zeilen.map(() => 0), kosten: mitKosten ? zeilen.map(() => undefined) : [] };
   /** Was jede Buchung selbst ausgleicht, ohne Berichtigung; genau das nimmt ihre Aufhebung zurück */
   const eigene = new Map<string, Stand>();
-  /** Der offene Posten der Rechnung, nachdem sie gebucht ist */
-  const offenBei = new Map<string, number>();
+  const bei = new Map<string, Damals>();
   let aktiv: Verrechnung[] = [];
+  // let: Zahlungen und Ausbuchungen, die nach jedem Ereignis gelten
+  let gebucht: ReadonlyMap<string, number> = new Map();
   let erfasst = leer;
 
   const { jeZeile, jeSchluessel } = sichten(kr, zeilen, gesamt);
@@ -291,7 +319,8 @@ export function rechnungsAnteile(
     const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, position, korrigiert, sicht) : leer;
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
     eigene.set(id, eigen);
-    offenBei.set(id, jeZeile.rest(jeGegenrechnung(aktiv, new Map())).gesamt);
+    if (zahlung) gebucht = new Map(hebtAuf ? [...gebucht].filter(([g]) => g !== hebtAuf) : [...gebucht, [id, eigen.betrag]]);
+    bei.set(id, { verrechnet: jeGegenrechnung(aktiv, new Map()), gebucht });
   }
   // let: ob `korrektur` an diesem Tag gilt; davor gibt es keine Berichtigung.
   let korrekturGilt = false;
@@ -300,7 +329,7 @@ export function rechnungsAnteile(
     const rest = korrekturGilt && !korrektur!.zahlungenMelden ? jeSchluessel.rest(stand.verrechnet) : undefined;
     const fehlt = rest && fehlbetrag(kr, rest, jeSchluessel.stand(stand.erfasst));
     if (!mitKosten) return fehlt ?? leer;
-    return verrechneStand(fehlt ?? leer, umgehaengt(korrekturGilt ? jeSchluessel : jeZeile, stand, leer, offenBei, fehlt && rest?.gesamt), 1);
+    return verrechneStand(fehlt ?? leer, umgehaengt(korrekturGilt ? jeSchluessel : jeZeile, stand, leer, bei, fehlt && rest?.gesamt), 1);
   });
   const wirkungen = ereignisse.map((e) => [e.id, verrechneStand(bringtNichts(e) ? leer : eigene.get(e.id)!, berichtigung.get(e.id)!, 1)] as const);
   if (mitKosten) for (const [id, w] of wirkungen) kosten!.set(id, w.kosten);
