@@ -374,6 +374,11 @@ Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht 
 - **Soll:** Schon die Korrektur nimmt die Umsatzsteuer bei ihrer KOST1 zurück. Bei Zahlungen vor der Leistung stimmt die Aufteilung spätestens mit der Leistung. Umsatzsteuer, die erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) wegfällt, steht bis dahin bei der KOST1, deren Erlös die Korrektur mindert.
 - **Skonto vor der Korrektur:** Was es bei der zurückgenommenen KOST1 gemindert hat, bleibt dort stehen, bis eine weitere Ausbuchung es ausgleicht.
 
+**Ältere Buchungen zu einem neuen Steuersatz:** Führt die Korrektur einer Rechnung mit Leistungsdatum einen Satz ein, den die Rechnung nicht hatte, steht dessen Umsatzsteuer in Buchungen bis v0.19.1 ganz ohne KOST1. Die Summe stimmt, darum nennt der [Abgleich](#abgleich-im-journal) es nicht. Nur wenn du die Korrektur bei Ist verrechnet hast, fehlt der Satz in den Zahlungen danach, und der Abgleich nennt die Rechnung.
+
+- **Ist:** Hebe zuerst eine Verrechnung der beiden auf, dann die Zahlungen auf Rechnung und Korrektur, und buche alles in derselben Reihenfolge neu ([So hebst du auf und buchst neu](rechnungen-korrigieren.md#verrechnen-ohne-zahlung)). Liegt eine Bankzahlung in einem abgeschlossenen Jahr, geht das nicht mehr; lass dann auch die Verrechnung stehen.
+- **Soll:** Gehört zum neuen Satz auch eine Position ohne KOST1, berichtigt das nächste Skonto, ein Forderungsausfall, eine weitere Korrektur oder die Erstattung einer Überzahlung die Aufteilung. Ist die Überzahlung schon erstattet, hebst du die Erstattung auf und ordnest sie neu zu. Andere Zahlungen ändern nichts. Trägt zum neuen Satz jede Position eine KOST1, bleibt es, wie es ist.
+
 Bei Belegen teilen die Umbuchungen vom [Zwischenkonto](umsatzsteuer.md#vorsteuer-kz-66) (zum Leistungsdatum, bei Erstattung oder Verrechnung einer Gutschrift) und die Steuer nach § 13b im Verhältnis des Zwischenkontos je KOST1; das Skonto ebenso, solange dort Vorsteuer steht, sonst im Verhältnis der gebuchten Vorsteuer je KOST1.
 
 Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Kombination aus KOST1 und KOST2. Die Filter **KOST1** und **KOST2** gelten gemeinsam, jeweils auch als **Ohne Kostenstelle**; sobald einer gesetzt ist, stehen darunter die zugehörigen Buchungen. Den Zeitraum wählst du als Jahr, Monat, **Alle Zeiträume** oder **Von–bis**. **CSV** (im [Format der Exporte](exporte.md#csv-format)) und **PDF** laden die gezeigte Auswahl mit den Summen und allen ihren Buchungen herunter. Hat das Markenprofil Kostenstellen, siehst du hier den [Umsatz je Marke](beleggestaltung.md#umsatz-je-marke).
@@ -666,7 +671,7 @@ Beides gibt es über „CSV“ als Datei, im selben Format wie die übrigen Expo
 
 Die CSV der Saldenliste ist zugleich die **Summen- und Saldenliste**: Nach Konto, Bezeichnung, Kontenklasse, Eröffnung, Soll und Haben im Zeitraum, Saldo und S/H folgen der EB-Wert (Saldenvortrag und Eröffnungsbuchungen, nur bei Bilanzierung) und die Verkehrszahlen ab Jahresbeginn bis zum Ende des Zeitraums (Soll kumuliert, Haben kumuliert), ohne den EB-Wert.
 
-Dasselbe Journal steht im [Jahresexport](exporte.md#jahresexport) als `buchungen/journal.csv`, eine Zeile je Buchungszeile, mit Buchungs-ID, Quelle, Kontenrahmen und Verweis auf die Ursprungsbuchung bei Gegenbuchungen.
+Dasselbe Journal steht im [Jahresexport](exporte.md#jahresexport) als `buchungen/journal.csv`, eine Zeile je Buchungszeile, mit Buchungs-ID, Quelle, Kontenrahmen, KOST1, KOST2 und Verweis auf die Ursprungsbuchung bei Gegenbuchungen.
 
 ## Was Haben nicht bucht
 
