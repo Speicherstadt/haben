@@ -168,6 +168,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `inbox_messages` | Abgerufene Mails je Message-ID und Ordner mit angelegten Belegen, Dubletten und übersprungenen Anhängen | nur anhängen, Audit |
 | `archive_target` | Ablage im Dokumentenarchiv (eine Zeile): Adresse, Dateifeld, Name der Kopfzeile, ihr Wert verschlüsselt in `ciphertext`, Zusatzfelder, Datei, Link-Vorlage, ab wann übertragen wird, letzter Lauf | Audit nur bei Änderungen am Ziel, ohne Geheimnis |
 | `archive_deliveries` | Weitergabe je Rechnung und Adresse: Datei mit SHA-256, Ergebnis, HTTP-Status, id und Link aus der Antwort, Versuche | Audit bei neuem Ergebnis |
+| `scheduled_mails` | Geplanter Versand einer festgeschriebenen Rechnung oder eines Angebots mit Termin, Empfänger, Betreff, Text, Anhängen, Stand und Vermerk (#4062); je Dokument höchstens ein offener; außerhalb jedes Siegels | änderbar, Audit, kein `TRUNCATE` |
 | `mail_log` | Gesendete E-Mails mit Versandweg, Empfänger, Kopie, Blindkopie, Anhängen, Fehler, Ordner der Ablage im Postfach bzw. warum sie scheiterte, Bezug zu Rechnung, Mahnung bzw. Angebot und den erinnerten Fristen (Schlüssel Frist:Stufe) | nur anhängen, Audit |
 | `dividends` | Gewinnausschüttungen einer GmbH oder UG: Beschluss, Zufluss, Bruttobetrag, Steuerabzug je Gesellschafter (JSON), Buchung | nur anhängen, Audit |
 | `kapest_submissions` | Prüfungen und Übermittlungen der Kapitalertragsteuer-Anmeldung je Ausschüttung mit XML und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |

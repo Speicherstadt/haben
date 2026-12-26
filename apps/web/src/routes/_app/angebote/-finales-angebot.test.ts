@@ -57,6 +57,7 @@ function seite(felder: Record<string, unknown>) {
     deliveryNotes: [],
     attachments: [],
     mails: [],
+    scheduledMail: null,
     listStatus: "angenommen",
     canRemind: false,
     confirmationInvoice: null,
@@ -166,6 +167,11 @@ it("zeigt „Nachfassen“ nur, solange es geht, und nennt nachgefasste Mails im
   expect(seite(offen)).toMatch(/<button[^>]*>Erneut senden<\/button><button[^>]*>Nachfassen<\/button>/);
   expect(seite(offen)).not.toContain("Nachgefasst");
   expect(seite({ ...offen, canRemind: false })).not.toContain("Nachfassen");
+  // Der geplante Versand (#4062) ersetzt nur den Knopf zum Senden, denn Nachfassen lässt ihn, wie er ist
+  const scheduledMail = { id: "s1", status: "planned", note: null, label: "12.05., 8 Uhr", to: "einkauf@nordwerk.example", schedulerOff: false };
+  const geplant = seite({ ...offen, scheduledMail });
+  expect(geplant).toMatch(/Geplant für 12\.05\., 8 Uhr.*<button[^>]*>Nachfassen<\/button>/s);
+  expect(geplant).not.toContain("Erneut senden");
   expect(seite({ ...offen, mails: [{ ...mail, id: "m2", kind: "nachfassen" }, mail] })).toMatch(/Nachgefasst.*Gesendet/s);
   expect(seite({ ...offen, mails: [{ ...mail, kind: "nachfassen", ok: false, error: "Postfach voll" }] })).toMatch(/Postfach voll.*Fehlgeschlagen/s);
 });

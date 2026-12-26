@@ -28,14 +28,15 @@ export interface Todo {
     | "/auswertungen/liquiditaet"
     | "/fristen"
     | "/belege"
+    | "/rechnungen/$id"
     | "/angebote"
     | "/angebote/$id";
   /** Bereich der Einstellungen, wenn to „/einstellungen“ ist */
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
   kontakt?: string;
-  /** Das Angebot, wenn to „/angebote/$id“ ist; der Link führt zur Karte „Per E-Mail“ */
-  angebot?: string;
+  /** Der Beleg, wenn to „/rechnungen/$id“ oder „/angebote/$id“ ist; der Link führt zur Karte „Per E-Mail“ */
+  beleg?: string;
   /** Das Konto, wenn to „/bank“ ist; ohne Angabe alle, das Standardkonto versteckte sonst offene Umsätze anderer */
   konto?: string;
   /** Pfad einer Seite, den der Server liefert (Link einer Frist, gefilterte Belegliste); geht vor `to` */
@@ -91,6 +92,32 @@ export function fristAufgaben(fristen: { id: string; titel: string; datum: strin
   ];
 }
 
+interface UnsentMail {
+  kind: "rechnung" | "angebot";
+  id: string;
+  number: string;
+  customer: string;
+  label: string;
+  note: string;
+  /** Vielleicht ist die E-Mail doch hinausgegangen */
+  unresolved: boolean;
+}
+
+/** Geplante E-Mails, die nicht hinausgingen oder bei denen das ungeklärt ist (#4062) */
+export function mailAufgaben(mails: UnsentMail[]): Todo[] {
+  return mails.map((m) => ({
+    id: `mail-${m.id}`,
+    title: m.unresolved
+      ? `Versand ${m.kind === "angebot" ? "des Angebots" : "der Rechnung"} ${m.number} ungeklärt`
+      : `${m.kind === "angebot" ? "Angebot" : "Rechnung"} ${m.number} nicht gesendet`,
+    detail: `Geplant für ${m.label} an ${m.customer}: ${m.note}`,
+    action: "Öffnen",
+    tone: "warn",
+    to: m.kind === "angebot" ? "/angebote/$id" : "/rechnungen/$id",
+    beleg: m.id,
+  }));
+}
+
 /**
  * Offene Angebote vor dem Ablauf (#4052), das früheste zuerst; der letzte Tag zählt wie eine Frist. Eines führt direkt dorthin,
  * wo man nachfasst, mehrere sind wie die überfälligen Fristen ein Eintrag
@@ -107,7 +134,7 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
         detail: `${erstes.customer} · gültig bis ${formatDate(erstes.validUntil)}`,
         action: "Nachfassen",
         to: "/angebote/$id",
-        angebot: erstes.id,
+        beleg: erstes.id,
       },
     ];
   return [
@@ -169,8 +196,8 @@ function Eintrag({ todo, zeitraum, onErledigen }: { todo: Todo; zeitraum: string
     <Link to="/kontakte/$id" params={{ id: todo.kontakt ?? "" }} className="todo">
       {inhalt}
     </Link>
-  ) : todo.to === "/angebote/$id" ? (
-    <Link to="/angebote/$id" params={{ id: todo.angebot ?? "" }} hash="mail-heading" className="todo">
+  ) : todo.to === "/rechnungen/$id" || todo.to === "/angebote/$id" ? (
+    <Link to={todo.to} params={{ id: todo.beleg ?? "" }} hash="mail-heading" className="todo">
       {inhalt}
     </Link>
   ) : (

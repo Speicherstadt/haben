@@ -160,6 +160,7 @@ export * from "./lohnsteuerbescheinigung.ts";
 export * from "./einspruch.ts";
 export * from "./ledger.ts";
 export * from "./fristen.ts";
+export * from "./send-time.ts";
 export * from "./pauschalen.ts";
 export * from "./arbeitszimmer-aufstellung.ts";
 export * from "./auslandspauschalen.ts";

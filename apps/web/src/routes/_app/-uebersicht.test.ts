@@ -71,6 +71,7 @@ function fixture() {
       bank: [],
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
+      failedMails: [],
     },
     backup: { failed: [], overdue: false, state: "ok" },
     karten: KARTEN_AB_WERK,

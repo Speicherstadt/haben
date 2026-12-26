@@ -4,11 +4,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
+import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { useAction } from "../../../lib/use-action.ts";
+import { type Notice, useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import type { CorrectionSelection } from "../../../server/modules/rechnungen/index.ts";
 import { cancelFinalInvoice, correctFinalInvoice } from "../../../server/functions/invoices.ts";
@@ -38,15 +39,16 @@ export function FinalInvoice({ data }: { data: Detail }) {
   const ausbuchen = useAusbuchen();
   /** Was gerade per E-Mail versendet wird: die Rechnung oder eine Mahnung */
   const [mailing, setMailing] = useState<{ kind: "rechnung" | "mahnung"; id: string } | null>(null);
-  const [mailNotice, setMailNotice] = useState<string | null>(null);
+  const [mailNotice, setMailNotice] = useState<Notice>(null);
   const startMail = (kind: "rechnung" | "mahnung", id: string) => {
     setMailNotice(null);
     setMailing({ kind, id });
   };
-  const mailDone = (message: string) => {
+  const mailDone = async (message: string) => {
+    // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
+    await router.invalidate({ sync: true });
     setMailing(null);
-    setMailNotice(message);
-    void router.invalidate();
+    setMailNotice({ tone: "ok", text: message, fokus: true });
   };
   const cancelled = correctedBy.find((c) => c.kind === "storno" && c.status === "final");
   const canAmend = inhaber && invoice.kind === "rechnung" && !cancelled;
@@ -73,6 +75,11 @@ export function FinalInvoice({ data }: { data: Detail }) {
             notice={mailNotice}
             onSend={() => startMail("rechnung", invoice.id)}
             onDone={mailDone}
+            onCancel={() => {
+              setMailing(null);
+              focusOpenMail();
+            }}
+            onCancelled={setMailNotice}
           />
 
           <Mahnverlauf
@@ -121,16 +128,20 @@ function MailKarte({
   notice,
   onSend,
   onDone,
+  onCancel,
+  onCancelled,
 }: {
   data: Detail;
   inhaber: boolean;
   primaer: boolean;
   formOffen: boolean;
-  notice: string | null;
+  notice: Notice;
   onSend: () => void;
   onDone: (message: string) => void;
+  onCancel: () => void;
+  onCancelled: (notice: Notice) => void;
 }) {
-  const { invoice } = data;
+  const { invoice, scheduledMail } = data;
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
@@ -155,17 +166,32 @@ function MailKarte({
           Noch nicht per E-Mail versendet.
         </p>
       )}
-      {notice && (
-        <div className="banner banner-ok" role="status">
-          {notice}
-        </div>
+      <NoticeBanner notice={notice} />
+      {scheduledMail && !formOffen && (
+        <ScheduledMailEntry
+          kind="rechnung"
+          id={invoice.id}
+          scheduled={scheduledMail}
+          readOnly={!inhaber}
+          primary={primaer}
+          onEdit={onSend}
+          onCancelled={onCancelled}
+        />
       )}
       {!inhaber ? null : formOffen ? (
-        // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde das Formular nach einem Fehlversuch neu, das Getippte wäre weg
-        <SendMailForm key="mail" kind="rechnung" art={invoice.documentType} id={invoice.id} onDone={onDone} />
-      ) : (
+        <SendMailForm
+          // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde das Formular nach einem Fehlversuch neu, das Getippte wäre weg
+          key="mail"
+          kind="rechnung"
+          art={invoice.documentType}
+          id={invoice.id}
+          scheduled={scheduledMail}
+          onDone={onDone}
+          onCancel={isOpen(scheduledMail) ? onCancel : undefined}
+        />
+      ) : isOpen(scheduledMail) ? null : (
         <div className="actions">
-          <button type="button" className={primaer ? "btn btn-primary" : "btn"} onClick={onSend}>
+          <button type="button" id={OPEN_MAIL_ID} className={primaer ? "btn btn-primary" : "btn"} onClick={onSend}>
             {versendet(data.mails) ? "Erneut senden" : `${titleOf(invoice)} senden`}
           </button>
         </div>

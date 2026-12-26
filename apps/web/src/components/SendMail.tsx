@@ -1,22 +1,27 @@
-import { type Belegart, belegartWorte } from "@haben/core";
+import { type Belegart, belegartWorte, sendTimeProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
-import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail.ts";
+import { getMailDraft, getScheduleDraft, planDocumentMail, sendDocumentMail } from "../server/functions/invoice-mail.ts";
 import { getAuthState } from "../server/functions/setup.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
-import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
-import { Select } from "./Select.tsx";
+import { type SendTime, SendTimeFields, seenAfterSend, seenInForm, seenMail } from "./ScheduledMail.tsx";
 import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
+import { TemplateChoice } from "./SendMailTemplate.tsx";
 
 /** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052) */
 type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
+
+/** Planen lassen sich nur Rechnung und Angebot (#4062) */
+const isPlannable = (kind: MailKind) => kind === "rechnung" || kind === "angebot";
 
 /** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272) und Angebot (#415) */
 function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
@@ -26,8 +31,13 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
 function useMailFormState(kind: MailKind, id: string) {
   const load = useServerFn(getMailDraft);
+  const loadSchedule = useServerFn(getScheduleDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [schedule, setSchedule] = useState<Awaited<ReturnType<typeof getScheduleDraft>> | null>(null);
+  /** Gewählter Termin (#4062); null heißt jetzt senden */
+  const [sendTime, setSendTime] = useState<SendTime | null>(null);
+  const [timeClicked, setTimeClicked] = useState(false);
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -43,21 +53,28 @@ function useMailFormState(kind: MailKind, id: string) {
     const key = `${kind}:${id}`;
     if (loadedKey.current === key) return;
     let active = true;
-    load({ data: { kind, id } })
-      .then((d) => {
+    Promise.all([load({ data: { kind, id } }), isPlannable(kind) ? loadSchedule({ data: { kind, id } }) : null])
+      .then(([d, s]) => {
         if (!active) return;
         loadedKey.current = key;
+        const planned = s?.planned;
+        const extra = extraAttachmentsOf(d).map((a) => a.id);
         setDraft(d);
-        setTo(d.to);
-        setSubject(d.subject);
-        setBody(d.body);
-        setAttachmentIds(extraAttachmentsOf(d).map((a) => a.id));
+        setSchedule(s);
+        setTo(planned?.to ?? d.to);
+        setSubject(planned?.subject ?? d.subject);
+        setBody(planned?.body ?? d.body);
+        setAttachmentIds(planned ? extra.filter((a) => planned.attachmentIds.includes(a)) : extra);
+        if (!planned) return;
+        setCopyToMe(planned.copyToMe);
+        setAnsprechpartnerCopy(planned.ansprechpartnerCopy);
+        setSendTime(planned.time);
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)));
     return () => {
       active = false;
     };
-  }, [load, kind, id]);
+  }, [load, loadSchedule, kind, id]);
 
   async function prepareAttachmentIds(): Promise<{ ids: string[]; error: string | null }> {
     if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, error: null };
@@ -78,6 +95,11 @@ function useMailFormState(kind: MailKind, id: string) {
 
   return {
     draft,
+    schedule,
+    sendTime,
+    setSendTime,
+    timeClicked,
+    setTimeClicked,
     loadError,
     to,
     setTo,
@@ -97,39 +119,22 @@ function useMailFormState(kind: MailKind, id: string) {
   };
 }
 
-/** Name des Formulars für Screenreader */
-function formName(kind: MailKind, art?: Belegart): string {
-  if (kind === "nachfassen") return "Zum Angebot nachfassen";
-  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`;
-}
+/** Schließt das Formular; bis der neue Stand geladen ist, bleiben die Knöpfe gesperrt */
+type OnDone = (message: string) => void | Promise<void>;
 
-/**
- * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
- */
-export function SendMailForm({
-  kind,
-  art,
-  id,
-  onDone,
-  onCancel,
-}: {
-  kind: MailKind;
-  /** Belegart der Rechnung (#3744) */
-  art?: Belegart;
-  id: string;
-  onDone: (message: string) => void;
-  /** Schließt das Formular ohne zu senden, etwa wenn es mehrere zur Wahl gibt; ohne Angabe kein Knopf */
-  onCancel?: () => void;
-}) {
+/** Prüft und sendet das Formular, oder plant den Versand, wenn ein Termin gewählt ist */
+function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, scheduled: ScheduledMail | null, onDone: OnDone) {
   const router = useRouter();
   const loadUser = useServerFn(getAuthState);
   const send = useServerFn(sendDocumentMail);
-  const state = useMailFormState(kind, id);
+  const plan = useServerFn(planDocumentMail);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const error = submitError ?? state.loadError;
-
+  // Der Stand beim Öffnen: Lädt die Seite im Hintergrund nach, hat ihn hier noch niemand gesehen
+  const [seenOnPage, setSeen] = useState(() => seenMail(scheduled));
+  const seen = seenInForm(seenOnPage, state.schedule?.planned);
+  useFokusNachSperre(busy);
+  const { sendTime } = state;
   const {
     form,
     error: fehler,
@@ -138,6 +143,7 @@ export function SendMailForm({
     to: state.to.trim() === "" ? "Trag die E-Mail-Adresse ein." : null,
     subject: state.subject.trim() === "" ? "Trag einen Betreff ein." : null,
     body: state.body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
+    date: sendTime && (sendTime.date === "" ? "Trag das Datum ein." : sendTimeProblem(sendTime.date, sendTime.hour, new Date())),
   });
 
   /** Was schiefging, oder null; dann hat `onDone` das Formular geschlossen */
@@ -145,9 +151,18 @@ export function SendMailForm({
     const prepared = await state.prepareAttachmentIds();
     if (prepared.error) return prepared.error;
     const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
-    if (!result.ok) return `Nicht gesendet: ${result.error}`;
-    onDone(`An ${state.to} gesendet.`);
+    const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
+    if (isPlannable(kind) && sendTime) {
+      await plan({ data: { kind, id, mail: mitAnhaengen, seen, ...sendTime } });
+      await onDone("Versand geplant.");
+      return null;
+    }
+    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen, seen } });
+    if (!result.ok) {
+      setSeen(seenAfterSend(seen, result));
+      return `${result.unresolved ? "Ungeklärt" : "Nicht gesendet"}: ${result.error}`;
+    }
+    await onDone(`An ${state.to} gesendet.`);
     return null;
   }
 
@@ -163,11 +178,45 @@ export function SendMailForm({
     setBusy(true);
     setSubmitError(null);
     const problem = await submit().catch(errorMessage);
-    // Auch ein gescheiterter Versuch steht im Protokoll
+    // Auch was scheitert, steht im Protokoll und kann den geplanten Versand geändert haben
     if (problem) void reload();
     setSubmitError(problem);
     setBusy(false);
   }
+
+  return { form, fehler, busy, error: submitError ?? state.loadError, onSubmit };
+}
+
+/** Name des Formulars für Screenreader */
+function formName(kind: MailKind, art?: Belegart): string {
+  if (kind === "nachfassen") return "Zum Angebot nachfassen";
+  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`;
+}
+
+/**
+ * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
+ * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
+ */
+export function SendMailForm({
+  kind,
+  art,
+  id,
+  scheduled = null,
+  onDone,
+  onCancel,
+}: {
+  kind: MailKind;
+  /** Belegart der Rechnung (#3744) */
+  art?: Belegart;
+  id: string;
+  /** Geplanter Versand, den die Seite zeigt (#4062) */
+  scheduled?: ScheduledMail | null;
+  onDone: OnDone;
+  /** Schließt das Formular, ohne zu senden oder einen geplanten Versand zu ändern; ohne Angabe kein Knopf */
+  onCancel?: () => void;
+}) {
+  const state = useMailFormState(kind, id);
+  const { form, fehler, busy, error, onSubmit } = useMailSubmit(kind, id, state, scheduled, onDone);
 
   if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onCancel={onCancel} />;
 
@@ -209,6 +258,7 @@ export function SendMailForm({
         }
         onRemovePending={(index) => state.setPendingFiles((prev) => prev.filter((_, i) => i !== index))}
         busy={busy}
+        planned={state.sendTime !== null}
       />
       <KopieWahl
         ansprechpartnerEmail={"ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
@@ -218,26 +268,47 @@ export function SendMailForm({
         copyToMe={state.copyToMe}
         onCopyToMe={state.setCopyToMe}
       />
+      {state.sendTime && (
+        <SendTimeFields
+          time={state.sendTime}
+          onTime={state.setSendTime}
+          error={fehler("date")}
+          focus={state.timeClicked}
+          schedulerOff={state.schedule?.schedulerOff === true}
+        />
+      )}
       {error && (
         <div className="banner banner-danger" role="alert" style={{ overflowWrap: "anywhere" }}>
           {error}
         </div>
       )}
-      <FormActions busy={busy} onCancel={onCancel} />
+      <SendActions state={state} busy={busy} onCancel={onCancel} />
     </form>
   );
 }
 
-function FormActions({ busy, onCancel }: { busy: boolean; onCancel?: () => void }) {
+/** Knöpfe unter dem Formular; einer davon sendet oder plant, je nachdem, ob ein Termin gewählt ist (#4062) */
+function SendActions({ state, busy, onCancel }: { state: ReturnType<typeof useMailFormState>; busy: boolean; onCancel: (() => void) | undefined }) {
+  const { schedule, sendTime, setSendTime, setTimeClicked } = state;
+  const planned = schedule?.planned;
+  const onToggle = () => {
+    setTimeClicked(true);
+    setSendTime(sendTime ? null : (planned?.time ?? schedule?.suggestion ?? null));
+  };
   return (
     <div className="actions">
       {onCancel && (
-        <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
           Abbrechen
         </button>
       )}
+      {schedule && (
+        <button type="button" className="btn" disabled={busy} onClick={onToggle}>
+          {sendTime ? "Jetzt senden …" : "Später senden …"}
+        </button>
+      )}
       <button type="submit" className="btn btn-primary" disabled={busy}>
-        {busy ? "Sendet …" : "Jetzt senden"}
+        {sendTime ? (busy ? "Plant …" : "Versand planen") : busy ? "Sendet …" : "Jetzt senden"}
       </button>
     </div>
   );
@@ -313,61 +384,6 @@ function EmpfaengerFeld({
           Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
         </p>
       )}
-    </>
-  );
-}
-
-type Choice = Draft["templates"][number];
-const STANDARD = "standard";
-
-/**
- * Auswahl der Vorlage (#2501), nur bei mehr als einer für Art und Sprache. Ein Wechsel setzt Betreff und Text neu; sind sie
- * schon geändert, fragt sie vorher, denn die Änderungen gingen verloren.
- */
-function TemplateChoice({
-  choices,
-  subject,
-  body,
-  setSubject,
-  setBody,
-}: {
-  choices: Choice[];
-  subject: string;
-  body: string;
-  setSubject: (text: string) => void;
-  setBody: (text: string) => void;
-}) {
-  const [chosenId, setChosenId] = useState(STANDARD);
-  const [pending, setPending] = useState<string | null>(null);
-  if (choices.length < 2) return null;
-  const find = (id: string) => choices.find((c) => (c.id ?? STANDARD) === id);
-  const apply = (id: string) => {
-    const choice = find(id);
-    if (!choice) return;
-    setChosenId(id);
-    setSubject(choice.subject);
-    setBody(choice.body);
-  };
-  const chosen = find(chosenId);
-  const choose = (id: string) => (chosen && (subject !== chosen.subject || body !== chosen.body) ? setPending(id) : apply(id));
-  return (
-    <>
-      <Field label="Vorlage">
-        {(control) => <Select {...control} value={chosenId} options={choices.map((c) => ({ value: c.id ?? STANDARD, label: c.name }))} onChange={choose} />}
-      </Field>
-      <ConfirmDialog
-        open={pending !== null}
-        title="Betreff und Text ersetzen?"
-        confirmLabel="Ersetzen"
-        danger
-        onConfirm={() => {
-          if (pending !== null) apply(pending);
-          setPending(null);
-        }}
-        onClose={() => setPending(null)}
-      >
-        <p>Du hast Betreff oder Text geändert. Mit der anderen Vorlage gehen diese Änderungen verloren.</p>
-      </ConfirmDialog>
     </>
   );
 }

@@ -15,6 +15,7 @@ import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { displayGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
 import { quoteReminderProblemOf } from "./quote-reminder.ts";
 import { replacedByNumber } from "./quote-revision.ts";
+import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
@@ -92,6 +93,8 @@ export const invoiceMailSchema = outgoingMailSchema.extend({
 
 export type InvoiceMail = z.input<typeof invoiceMailSchema>;
 
+const NO_ACCESS = "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
+
 function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
   const bcc = copyToMe ? copyAddress(settings) : "";
   return bcc ? { bcc } : {};
@@ -144,12 +147,23 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   };
 }
 
+/** Prüft beim Planen (#4062), was sonst erst zum Termin auffiele: festgeschrieben, Zugang eingerichtet, Anhänge vorhanden */
+export async function assertMailable({ kind, id }: MailDocument, attachmentIds: string[]): Promise<void> {
+  const { settings } = await belegVersand(kind === "rechnung" ? await loadInvoice(id) : await loadQuote(id));
+  if (!settings) throw new MailError(NO_ACCESS);
+  await (kind === "rechnung" ? attachmentsForMail(id, attachmentIds) : quoteAttachmentsForMail(id, attachmentIds));
+}
+
+/** Versand von Hand; einen geplanten Versand derselben Rechnung löst er ab (#4062). `seen`: der, den das Formular zeigte */
+export const sendInvoiceMail = (actor: string, invoiceId: string, input: InvoiceMail, seen: SeenMail = null) =>
+  sendByHand(actor, { kind: "rechnung", id: invoiceId }, seen, () => deliverInvoiceMail(actor, invoiceId, input));
+
 /** Versand mit PDF (und bei XRechnung XML) und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
-export async function sendInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
+export async function deliverInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
   const mail = invoiceMailSchema.parse(input);
   const invoice = await loadInvoice(invoiceId);
   const { settings, company, marke } = await belegVersand(invoice);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   const extra = await attachmentsForMail(invoiceId, mail.attachmentIds);
   return send(actor, {
     kind: "rechnung",
@@ -209,7 +223,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
   // Eine frühere Mahnung erneut zu senden, mahnt auch
   await assertNotHeld(invoice, today);
   const { settings, company, marke } = await belegVersand(invoice);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   return send(actor, {
     kind: "mahnung",
     to: mail.to,
@@ -257,7 +271,7 @@ export async function invoicesSentByMail(): Promise<Set<string>> {
 /** „nachfassen“ (#4052) ist dasselbe Angebot mit eigener Vorlage und eigenem Eintrag im Protokoll */
 export type QuoteMailKind = "angebot" | "nachfassen";
 
-async function loadQuote(id: string, kind: QuoteMailKind, today: string) {
+async function loadQuote(id: string, kind: QuoteMailKind = "angebot", today = serverToday()) {
   const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   if (!quote) throw new MailError("Angebot nicht gefunden.");
   if (quote.status !== "final" || !quote.number || !(quote.pdf || quote.pdfSha256)) throw new MailError("Nur festgeschriebene Angebote lassen sich versenden.");
@@ -293,12 +307,20 @@ export async function quoteMailDraft(quoteId: string, senderName = "", kind: Quo
   };
 }
 
+/** Versand von Hand; einen geplanten Versand desselben Angebots löst er ab (#4062). `seen`: der, den das Formular zeigte */
+export const sendQuoteMail = (actor: string, quoteId: string, input: InvoiceMail, seen: SeenMail = null) =>
+  sendByHand(actor, { kind: "angebot", id: quoteId }, seen, () => deliverQuoteMail(actor, quoteId, input));
+
+/** Nachfassen (#4052) ist eine weitere E-Mail: Ein geplanter Versand des Angebots bleibt, wie er ist */
+export const sendQuoteReminderMail = (actor: string, quoteId: string, input: InvoiceMail, today = serverToday()) =>
+  deliverQuoteMail(actor, quoteId, input, "nachfassen", today);
+
 /** Versand mit dem PDF und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
-export async function sendQuoteMail(actor: string, quoteId: string, input: InvoiceMail, kind: QuoteMailKind = "angebot", today = serverToday()) {
+export async function deliverQuoteMail(actor: string, quoteId: string, input: InvoiceMail, kind: QuoteMailKind = "angebot", today = serverToday()) {
   const mail = invoiceMailSchema.parse(input);
   const quote = await loadQuote(quoteId, kind, today);
   const { settings, company, marke } = await belegVersand(quote);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   const extra = await quoteAttachmentsForMail(quoteId, mail.attachmentIds);
   return send(actor, {
     kind,

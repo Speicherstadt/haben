@@ -1,4 +1,4 @@
-import { addDays } from "@haben/core";
+import { addDays, berlinInstant, sendTimeLabel } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
@@ -453,6 +453,148 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await page.waitForURL((url) => /angebote\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== original);
   await warteAufSeite(page);
   await expect((await editorAbschnittOeffnen(page, "Anhänge")).getByRole("button", { name: "AGB.pdf entfernen" })).toBeVisible();
+});
+
+test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen lässt ihn stehen, mit der Antwort des Kunden entfällt er (#4062)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await bezeichnungFeld(page, 1).fill("Umzug des Servers");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("450,00");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const karte = page.getByRole("region", { name: "Per E-Mail" });
+  await karte.getByRole("button", { name: "Angebot senden" }).click({ timeout: 30_000 });
+
+  // Vorschlag: der nächste Werktag um 8 Uhr. Welche Feiertage zählen, prüft scheduled-mail.test.ts
+  const formular = karte.getByRole("form", { name: "Angebot per E-Mail senden" });
+  await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await formular.getByLabel("Betreff").fill("Unser Angebot zum Umzug");
+
+  // Der Zugang zeigt auf einen Port ohne Mailserver. Was getippt ist, übersteht das Neuladen danach, auch ohne Netz
+  for (const versuche of [1, 2]) {
+    await formular.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect(karte.getByText("Fehlgeschlagen")).toHaveCount(versuche);
+  }
+  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  await page.context().setOffline(true);
+  await formular.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(formular.getByRole("alert")).not.toContainText("Nicht gesendet");
+  await page.context().setOffline(false);
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  // Diese Seite weiß nichts vom Termin; erst ihr Formular holt ihn
+  const seiteVorher = await page.context().newPage();
+  await seiteVorher.goto(page.url());
+  await warteAufSeite(seiteVorher);
+  await formular.getByRole("button", { name: "Später senden …" }).click();
+  const datum = formular.getByLabel("Datum", { exact: true });
+  await expect(datum).toBeFocused();
+  await expect(formular.getByLabel("Uhrzeit (deutsche Zeit)")).toContainText("8 Uhr");
+  // Dieser Server läuft mit HABEN_SCHEDULER=off (playwright.config.ts)
+  const hinweis = karte.getByText("Dieser Server sendet geplante E-Mails nicht");
+  await expect(hinweis).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Ein vergangener Termin geht nicht
+  await datum.fill(addDays(currentDay(), -1));
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  await expect(datum).toHaveAttribute("aria-invalid", "true");
+  await expect(formular).toContainText("Wähl einen Termin in der Zukunft.");
+  const termin = addDays(currentDay(), 20);
+  await datum.fill(termin);
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  const meldung = karte.getByRole("status").filter({ hasText: "Versand" });
+  await expect(meldung).toHaveText("Versand geplant.");
+  await expect(meldung).toBeFocused();
+  await expect(meldung).toBeInViewport();
+  const label = (hour: number) => sendTimeLabel(berlinInstant(termin, hour)!, new Date());
+  await expect(karte).toContainText(`Geplant für ${label(8)}`);
+  await expect(karte).toContainText("An einkauf@rheinpixel.example");
+  await expect(hinweis).toBeVisible();
+  await expect(karte.getByRole("button", { name: "Angebot senden" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Nachfassen lässt sich nicht planen und ändert am geplanten Versand nichts
+  await karte.getByRole("button", { name: "Nachfassen" }).click();
+  const nachfassen = karte.getByRole("form", { name: "Zum Angebot nachfassen" });
+  await expect(nachfassen.getByLabel("Betreff")).toHaveValue(/: gültig bis /);
+  await expect(nachfassen.getByRole("button", { name: "Später senden …" })).toHaveCount(0);
+  await nachfassen.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await nachfassen.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(nachfassen.getByRole("alert")).toContainText("Nicht gesendet");
+  await expect(karte).toContainText(`Geplant für ${label(8)}`);
+  await expect(karte.getByRole("button", { name: "Ändern" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await nachfassen.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(karte.getByRole("button", { name: "Nachfassen" })).toBeFocused();
+
+  // Ändern zeigt, was gewählt war; Abbrechen lässt es, wie es ist
+  await karte.getByRole("button", { name: "Ändern" }).click();
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  await formular.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(karte.getByRole("button", { name: "Ändern" })).toBeFocused();
+  await karte.getByRole("button", { name: "Ändern" }).click();
+  await pickOption(formular.getByLabel("Uhrzeit (deutsche Zeit)", { exact: true }), "14 Uhr");
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  await expect(karte).toContainText(`Geplant für ${label(14)}`);
+
+  const alteSeite = await page.context().newPage();
+  await alteSeite.goto(page.url());
+  await warteAufSeite(alteSeite);
+  const karteVorher = seiteVorher.getByRole("region", { name: "Per E-Mail" });
+  await karteVorher.getByRole("button", { name: "Angebot senden" }).click();
+  await expect(karteVorher.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  await karte.getByRole("button", { name: "Versand zurücknehmen" }).click();
+  await bestaetigen(page, "Versand zurücknehmen");
+  await expect(meldung).toHaveText("Geplanter Versand zurückgenommen.");
+  await expect(meldung).toBeInViewport();
+
+  // Der zurückgenommene Termin lebt aus dem Formular der anderen Seite nicht wieder auf
+  await karteVorher.getByRole("button", { name: "Versand planen" }).click();
+  await expect(karteVorher.getByRole("alert")).toContainText("schon gesendet, zurückgenommen oder entfallen");
+  await seiteVorher.close();
+
+  // Eine alte Seite zeigt den Eintrag noch; öffnet sie erst jetzt das Formular, sendet und plant sie trotzdem nichts
+  const alteKarte = alteSeite.getByRole("region", { name: "Per E-Mail" });
+  await alteKarte.getByRole("button", { name: "Ändern" }).click();
+  await alteKarte.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await alteKarte.getByRole("button", { name: "Später senden …" }).click();
+  await alteKarte.getByRole("button", { name: "Versand planen" }).click();
+  await expect(alteKarte.getByRole("alert")).toContainText("schon gesendet, zurückgenommen oder entfallen");
+  await alteKarte.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(alteKarte.getByRole("button", { name: "Angebot senden" })).toBeFocused();
+  await alteSeite.close();
+
+  await karte.getByRole("button", { name: "Angebot senden" }).click();
+  await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await formular.getByRole("button", { name: "Später senden …" }).click();
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  await expect(karte).toContainText(/Geplant für .*, 8 Uhr/);
+
+  await page.getByRole("button", { name: "Abgelehnt", exact: true }).click();
+  await expect(karte).toContainText("geplante Versand ist entfallen: Das Angebot ist abgelehnt.");
+  await expect(karte.getByRole("button", { name: "Ändern" })).toHaveCount(0);
+
+  // Ist das Angebot inzwischen ersetzt, zeigt es eine alte Seite nach der Ablehnung an
+  const vorRevision = await page.context().newPage();
+  await vorRevision.goto(page.url());
+  await warteAufSeite(vorRevision);
+  const karteVorRevision = vorRevision.getByRole("region", { name: "Per E-Mail" });
+  await karteVorRevision.getByRole("button", { name: "Angebot senden" }).click();
+  await karteVorRevision.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  const ersetzt = page.url();
+  await page.getByRole("button", { name: "Neue Revision" }).click();
+  await page.waitForURL((url) => /angebote\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== ersetzt);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(karte.getByRole("button", { name: "Angebot senden" })).toBeVisible({ timeout: 30_000 });
+  await karteVorRevision.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(karteVorRevision).toContainText("Ersetzt durch");
+  await vorRevision.close();
 });
 
 test("Angebot nachfassen: Hinweis in „Zu erledigen“, eigene Vorlage, Tage einstellbar (#4052)", async () => {

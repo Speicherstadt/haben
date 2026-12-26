@@ -107,6 +107,7 @@ function fixture() {
       bank: [] as unknown[],
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
+      failedMails: [] as { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string; unresolved: boolean }[],
     },
     backup: { failed: [] as unknown[], overdue: false, state: "ok", lastBackup: null as { at: string } | null },
     karten: KARTEN_AB_WERK,
@@ -252,6 +253,37 @@ describe("Übersicht: Reihenfolge der Aufgaben", () => {
     const html = render();
     expect(titel(html)).toEqual(["2 Rechnungsentwürfe"]);
     expect(html).not.toContain("Genieß den Moment");
+  });
+});
+
+describe("Übersicht: geplanter Versand (#4062)", () => {
+  const mail = {
+    kind: "rechnung" as "rechnung" | "angebot",
+    id: "r1",
+    number: "2026-004",
+    customer: "Nordwerk Software GmbH",
+    label: "12.05., 8 Uhr",
+    note: "Postfach voll",
+    unresolved: false,
+  };
+
+  it("eine nicht gesendete E-Mail steht als Warnung mit Termin, Kunde und Grund", () => {
+    data.invoices.failedMails = [mail, { ...mail, kind: "angebot", id: "a1", number: "AN-2026-002" }];
+    const html = render();
+    expect(titel(html).slice(0, 2)).toEqual(["Rechnung 2026-004 nicht gesendet", "Angebot AN-2026-002 nicht gesendet"]);
+    expect(aufgabe(html, "Rechnung 2026-004 nicht gesendet")).toEqual({
+      href: "/rechnungen/r1#mail-heading",
+      detail: "Geplant für 12.05., 8 Uhr an Nordwerk Software GmbH: Postfach voll",
+    });
+    expect(aufgabe(html, "Angebot AN-2026-002 nicht gesendet")!.href).toBe("/angebote/a1#mail-heading");
+  });
+
+  it("ging die E-Mail vielleicht doch hinaus, sagt der Titel das und nicht „nicht gesendet“", () => {
+    data.invoices.failedMails = [
+      { ...mail, unresolved: true },
+      { ...mail, unresolved: true, kind: "angebot", id: "a1", number: "AN-2026-002" },
+    ];
+    expect(titel(render()).slice(0, 2)).toEqual(["Versand der Rechnung 2026-004 ungeklärt", "Versand des Angebots AN-2026-002 ungeklärt"]);
   });
 });
 

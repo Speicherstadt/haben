@@ -10,6 +10,7 @@ import {
   angebotAufgaben,
   belegeAufgaben,
   fristAufgaben,
+  mailAufgaben,
   mindestbestandAufgaben,
   ordneAufgaben,
   type Todo,
@@ -192,6 +193,7 @@ function OverviewPage() {
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
+    ...mailAufgaben(data.invoices.failedMails),
     ...(angebote ? angebotAufgaben(data.angebote) : []),
     ...bankAufgaben(data),
   );
