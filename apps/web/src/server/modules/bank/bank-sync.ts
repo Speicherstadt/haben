@@ -171,6 +171,19 @@ export async function chooseConnectionAccounts(actor: string, id: string, uids: 
   return verbunden(actor, connection, gespeichert, []);
 }
 
+/** Ersetzt ein neuerer Versuch die Verbindung schon während ihres ersten Abrufs, nennt die Meldung das statt eines Fehlers der Bank (#4117) */
+async function ersterAbruf(actor: string, id: string): Promise<SyncResult> {
+  const nochDa = async () =>
+    (await db.select({ id: schema.bankConnections.id }).from(schema.bankConnections).where(eq(schema.bankConnections.id, id))).length > 0;
+  try {
+    const sync = await syncConnection(actor, id);
+    if (sync.error === null || (await nochDa())) return sync;
+  } catch (error) {
+    if (await nochDa()) throw error;
+  }
+  throw new BankError("Diese Verbindung wurde inzwischen getrennt oder durch einen neueren Versuch ersetzt.");
+}
+
 /** Erster Abruf nach der Wahl, mit den Hinweisen zu den Konten */
 async function verbunden(actor: string, connection: { id: string; aspspName: string }, gespeichert: Gespeichert, hinweise: (string | null)[]) {
   const note = [neuAngelegt(gespeichert.neu), nichtMehrAbgerufen(gespeichert.nichtMehr), ...hinweise].map((n) => (n ? ` ${n}` : "")).join("");
@@ -178,7 +191,7 @@ async function verbunden(actor: string, connection: { id: string; aspspName: str
     const message = `${connection.aspspName} verbunden. ${SCHON_IM_ABRUF}${note}`;
     return { connectionId: connection.id, ok: true, wahl: false, message };
   }
-  const sync = await syncConnection(actor, connection.id);
+  const sync = await ersterAbruf(actor, connection.id);
   return {
     connectionId: connection.id,
     ok: sync.error === null,

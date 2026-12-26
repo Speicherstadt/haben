@@ -17,6 +17,10 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 function fakeApi() {
   const state = { konten: {} as Record<string, Konto[]>, states: [] as string[], beendet: [] as string[], angehalten: new Map<string, Promise<void>>() };
   const eingeloest: string[] = [];
+  const ankunft = (stelle: string) => {
+    eingeloest.push(stelle);
+    return state.angehalten.get(stelle);
+  };
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input));
     const body = init?.body ? (JSON.parse(String(init.body)) as { state: string; code: string }) : undefined;
@@ -29,8 +33,7 @@ function fakeApi() {
       return json({ url: "https://bank.example/login", authorization_id: "a1" });
     }
     if (pathname === "/sessions") {
-      eingeloest.push(body!.code);
-      await state.angehalten.get(body!.code);
+      await ankunft(body!.code);
       const accounts = state.konten[body!.code]!.map((k) => ({
         uid: `${body!.code}-${k.product}`,
         account_id: k.iban ? { iban: k.iban } : {},
@@ -41,9 +44,15 @@ function fakeApi() {
       return json({ session_id: `sitzung-${body!.code}`, access: { valid_until: "2099-12-31T00:00:00Z" }, accounts });
     }
     if (init?.method === "DELETE") {
-      state.beendet.push(pathname.split("/").pop()!);
+      const sitzung = pathname.split("/").pop()!;
+      await ankunft(`ende-${sitzung}`);
+      state.beendet.push(sitzung);
       return new Response(null, { status: 204 });
     }
+    const code = pathname.split("/")[2]!.split("-")[0]!;
+    if (pathname.endsWith("/transactions")) await ankunft(`umsaetze-${code}`);
+    // Eine beendete Sitzung liefert nichts mehr
+    if (state.beendet.includes(`sitzung-${code}`)) return new Response(JSON.stringify({ message: "Session closed" }), { status: 401 });
     return json(pathname.endsWith("/balances") ? { balances: [] } : { transactions: [], continuation_key: null });
   }) as typeof fetch;
   /** Hält das Einlösen eines Codes an; zurück kommt, was es weiterlaufen lässt */
@@ -192,6 +201,43 @@ describe.skipIf(!testDatabaseUrl)("Freigabe über Enable Banking neben einem zwe
       await sql`alter table bank_connections drop constraint nicht_speicherbar`;
     }
     expect(api.state.beendet).toEqual(["sitzung-erste"]);
+  });
+
+  it.each(["ende-sitzung-alte", "umsaetze-erste"])("nennt den neueren Versuch, der die schon gespeicherte erste Freigabe ablöst: %s", async (stelle) => {
+    await einloesen(await starten(), "alte", [GIRO]);
+    const einloesenLassen = api.anhalten("erste");
+    const weiter = api.anhalten(stelle);
+    const erste = einloesen(await starten(), "erste", [GIRO]).then(
+      (r) => r.message,
+      (e: Error) => e.message,
+    );
+    await api.angekommen("erste");
+    const zweiter = await starten();
+    einloesenLassen();
+    await api.angekommen(stelle);
+    const zweite = await einloesen(zweiter, "zweite", [GIRO]);
+    weiter();
+    expect(await erste).toBe("Diese Verbindung wurde inzwischen getrennt oder durch einen neueren Versuch ersetzt.");
+    expect(await verbindungen()).toEqual([{ id: zweite.connectionId, status: "aktiv" }]);
+  });
+
+  it.each(["aktiv", "abgelaufen", "wahl", "fehler"])("lässt beim nächsten Start eine ältere Verbindung stehen: %s", async (status) => {
+    const { connectionId } = await einloesen(await starten(), "erste", [GIRO]);
+    await sql`update bank_connections set status = ${status}, created_at = now() - interval '2 hours'`;
+    await starten();
+    expect(await verbindungen()).toEqual([{ id: connectionId, status }]);
+  });
+
+  it("lässt beim nächsten Start eine Rückleitung stehen, die noch gilt", async () => {
+    await starten();
+    await sql`update bank_connections set state = null, created_at = now() - interval '59 minutes'`;
+    await starten();
+    expect(await wartende()).toBe(2);
+  });
+
+  it("übernimmt das Ende der Zustimmung, das die Bank nennt", async () => {
+    await einloesen(await starten(), "erste", [GIRO]);
+    expect((await bank.listConnections()).map((c) => c.validUntil)).toEqual(["2099-12-31T00:00:00.000Z"]);
   });
 
   /** Beide warten auf die Zeile der alten Verbindung; wer sie zuerst bekommt, ist zuerst fertig */
