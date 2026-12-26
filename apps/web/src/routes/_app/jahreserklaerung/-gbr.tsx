@@ -210,7 +210,8 @@ function NichtFestgehalten({ filedOn }: { filedOn: string }) {
   return (
     <div className="banner banner-info" role="note">
       Stand bei Abgabe nicht festgehalten: Beim Vermerk der Anlage EÜR vom {formatDate(filedOn)} waren weniger als zwei Gesellschafter erfasst und kein
-      Verteilungsschlüssel gespeichert. Vergleiche die Werte hier selbst mit der abgegebenen Feststellungserklärung.
+      Verteilungsschlüssel gespeichert. Haben kann deshalb nicht anzeigen, was sich seitdem geändert hat. Hast du die Feststellungserklärung schon abgegeben,
+      vergleiche sie selbst mit den Werten hier.
     </div>
   );
 }

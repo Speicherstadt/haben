@@ -39,7 +39,7 @@ export function zuordnungFehler(gewaehlt: number | undefined, bisher: number | n
 export function nachAbgabeHinweis(year: number, festgehalten: boolean): string {
   const abweichung = festgehalten
     ? "die Feststellung nennt die Abweichung vom abgegebenen Stand"
-    : "eine Abweichung nennt die Feststellung nicht, weil der Stand bei Abgabe nicht festgehalten ist";
+    : "die Abweichung vom abgegebenen Stand kann Haben nicht nennen, weil er nicht festgehalten ist";
   return `Die Anlage EÜR ${year} ist als abgegeben vermerkt. Eine Zuordnung ändert danach Feststellung, Kapitalkonten und Vortrag ins Folgejahr; ${abweichung}.`;
 }
 
@@ -48,18 +48,13 @@ export function nachAbgabeHinweis(year: number, festgehalten: boolean): string {
  * Dauerbelegen: Hier ordnet man sie zu. Die Buchung bleibt, wie sie ist; die Zuordnung steht mit Protokoll daneben.
  */
 export function GbrZuordnungSection({
-  year,
+  report: { year, rows: partners, abgegeben },
   buchungen,
-  partners,
   vermerkt,
-  festgehalten,
 }: {
-  year: number;
+  report: Pick<NonNullable<Data["gbr"]>, "year" | "abgegeben"> & { rows: readonly Partner[] };
   buchungen: readonly Buchung[];
-  partners: readonly Partner[];
   vermerkt: boolean;
-  /** Ob der Vermerk die Feststellung festgehalten hat */
-  festgehalten: boolean;
 }) {
   if (buchungen.length === 0) return null;
   return (
@@ -73,7 +68,7 @@ export function GbrZuordnungSection({
       </p>
       {vermerkt && (
         <div className="banner banner-warn" role="note">
-          {nachAbgabeHinweis(year, festgehalten)}
+          {nachAbgabeHinweis(year, abgegeben !== null)}
         </div>
       )}
       <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
