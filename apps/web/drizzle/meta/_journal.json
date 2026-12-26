@@ -4436,8 +4436,22 @@
     {
       "idx": 633,
       "version": "7",
-      "when": 1798280368894,
-      "tag": "0633_kontakt_kundenart",
+      "when": 1798281473943,
+      "tag": "0633_leistungen_artikel",
+      "breakpoints": true
+    },
+    {
+      "idx": 634,
+      "version": "7",
+      "when": 1798281479791,
+      "tag": "0634_leistungen_artikel_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 635,
+      "version": "7",
+      "when": 1798287821825,
+      "tag": "0635_kontakt_kundenart",
       "breakpoints": true
     }
   ]
