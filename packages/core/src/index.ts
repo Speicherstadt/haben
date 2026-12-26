@@ -4,6 +4,7 @@ export * from "./money.ts";
 export * from "./abrechnung-privatanteil.ts";
 export * from "./beleg-anteile.ts";
 export * from "./beleg-positionen.ts";
+export * from "./bewirtung.ts";
 export * from "./positionen-in-euro.ts";
 export * from "./einheit-schema.ts";
 export * from "./privatanteile.ts";

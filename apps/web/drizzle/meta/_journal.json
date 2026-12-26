@@ -4446,6 +4446,20 @@
       "when": 1798281479791,
       "tag": "0634_leistungen_artikel_sperre",
       "breakpoints": true
+    },
+    {
+      "idx": 635,
+      "version": "7",
+      "when": 1798290533035,
+      "tag": "0635_bewirtung_angaben",
+      "breakpoints": true
+    },
+    {
+      "idx": 636,
+      "version": "7",
+      "when": 1798290539049,
+      "tag": "0636_bewirtung_angaben_trigger",
+      "breakpoints": true
     }
   ]
 }

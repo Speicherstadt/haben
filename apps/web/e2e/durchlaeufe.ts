@@ -167,6 +167,8 @@ export const DURCHLAEUFE = {
   // Ansprechpartner und Anrede aus rechnungen-kasse getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts). 116 bis 123
   // bleiben frei: Ab dem Standard 3100 sind das die festen Ports der SSO-Specs
   "rechnungen-ansprechpartner": 124,
+  // Angaben zur Bewirtung am Beleg (#4055), der ganze Weg am Handy; in belege-steuern-handy läge der Abschnitt zu nah an 240 s
+  "belege-steuern-bewirtung": 125,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -187,6 +189,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-einstellungen": "belege-steuern",
   "belege-steuern-steuersatz": "belege-steuern",
   "belege-steuern-handy": "belege-steuern",
+  "belege-steuern-bewirtung": "belege-steuern",
   "belege-steuern-positionen": "belege-steuern",
   "belege-steuern-vorsteuer": "belege-steuern",
   "belege-steuern-kostenstellen": "belege-steuern",
