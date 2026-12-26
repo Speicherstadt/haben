@@ -81,6 +81,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
         { category: "software", taxRate: 1900, net: 3_000, description: "Backup" },
       ],
     });
+    // Kosten 100,00 € und 20,00 € Vorauszahlung: Gebucht wird nur die Differenz, die Positionen sind die Aufstellung der Kosten
+    await beleg("Hausverwaltung Süd", {
+      amounts: [{ taxRate: 0, net: 8_000, tax: 0 }],
+      positions: [{ category: "miete", taxRate: 0, net: 10_000, description: "Heizung" }],
+      abrechnung: { aufwand: 10_000, zahlungen: [2_000], saldo: 8_000, kostensumme: 10_000, betrag: 8_000 },
+    });
     // Eine archivierte Kostenstelle bleibt am Beleg und im Archiv lesbar
     await kostenstellen.setCostCenterArchived(actor, kost2Id, true);
 
@@ -137,6 +143,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
       "Netto in Währung": "",
       KOST1: "BUERO",
       KOST2: "P7",
+      Abrechnung: "nein",
       "Beleg-ID": belege.find((r) => r.Lieferant === "Mobilfunk Nord")!.ID,
     });
   });
@@ -161,11 +168,17 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
     expect(von("Altbestand Overseas").map((p) => [p.Netto, p.Währung, p["Netto in Währung"]])).toEqual([["50,00", "USD", "100,00"]]);
   });
 
-  it("die Positionen ergeben je Beleg Netto und Steuer der belege.csv", () => {
+  it("kennzeichnet Positionen einer Abrechnung über einen Zeitraum, gebucht ist die Differenz am Beleg", () => {
+    expect(von("Hausverwaltung Süd").map((p) => [p.Beschreibung, p.Netto, p.Abrechnung])).toEqual([["Heizung", "100,00", "ja"]]);
+    expect(belege.find((r) => r.Lieferant === "Hausverwaltung Süd")!.Netto).toBe("80,00");
+  });
+
+  it("sonst ergeben die Positionen je Beleg Netto und Steuer der belege.csv", () => {
     const cent = (betrag: string) => Math.round(Number(betrag.replace(",", ".")) * 100);
     const summe = (id: string, spalte: string) => positionen.filter((p) => p["Beleg-ID"] === id).reduce((s, p) => s + cent(p[spalte]!), 0);
-    expect(belege).toHaveLength(6);
-    for (const b of belege) expect([summe(b.ID!, "Netto"), summe(b.ID!, "Steuer")], b.Lieferant).toEqual([cent(b.Netto!), cent(b.Vorsteuer!)]);
+    expect(belege).toHaveLength(7);
+    for (const b of belege.filter((r) => r.Lieferant !== "Hausverwaltung Süd"))
+      expect([summe(b.ID!, "Netto"), summe(b.ID!, "Steuer")], b.Lieferant).toEqual([cent(b.Netto!), cent(b.Vorsteuer!)]);
   });
 
   it("index.xml beschreibt positionen.csv mit Beträgen als Numeric", () => {

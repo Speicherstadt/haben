@@ -141,6 +141,7 @@ async function documentsOfYear(year: number) {
       tax: schema.documents.tax,
       gross: schema.documents.gross,
       privateShare: schema.documents.privateShare,
+      abrechnung: schema.documents.abrechnung,
       lockedAt: schema.documents.lockedAt,
       uploadedAt: schema.documents.uploadedAt,
       // Storno (#237): der Beleg bleibt gebucht, die Gegenbuchung steht im Journal

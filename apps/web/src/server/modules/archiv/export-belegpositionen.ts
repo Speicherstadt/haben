@@ -13,6 +13,8 @@ interface ArchivBeleg {
   invoiceNumber: string;
   currency: string;
   privateShare: number;
+  /** Abrechnung über einen Zeitraum (#3005): Die Positionen stellen die Kosten auf, gebucht ist die Differenz am Beleg */
+  abrechnung: unknown;
 }
 
 const HEADER = [
@@ -31,6 +33,7 @@ const HEADER = [
   "Netto in Währung",
   "KOST1",
   "KOST2",
+  "Abrechnung",
   "Beleg-ID",
 ];
 
@@ -94,6 +97,7 @@ function positionRow(beleg: ArchivBeleg, p: Belegposition, { inWaehrung, gehoert
     money(inWaehrung),
     kost.kost1,
     kost.kost2,
+    beleg.abrechnung !== null,
     beleg.id,
   ];
 }

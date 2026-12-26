@@ -68,7 +68,10 @@ belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
                          „privatentnahme“ und nennt die Position, zu der er gehört.
                          Belege von vor den Positionen haben eine Zeile je Steuersatz
                          mit dem ganzen Betrag, ihr Privatanteil steht als
-                         Prozentsatz in belege.csv.
+                         Prozentsatz in belege.csv. „Abrechnung“ steht auf ja bei
+                         einer Abrechnung über einen Zeitraum: Dort sind die
+                         Positionen die Aufstellung der Kosten, gebucht ist nur die
+                         Differenz zu den Vorauszahlungen aus belege.csv.
 belege/verrechnungen.csv Nur wenn vorhanden: Verrechnungen zweier Eingangsbelege ohne
                          Zahlung (etwa eine Gutschrift gegen eine Rechnung), je
                          Verrechnung beide Seiten mit Datum, Betrag und Grund;
