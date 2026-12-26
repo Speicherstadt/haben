@@ -1,5 +1,5 @@
 {
-  "id": "72e5c4eb-7cc9-43f1-95b7-3849464a0b31",
+  "id": "72d085dd-1f1b-4996-b825-2c92b43ac709",
   "prevId": "6a345333-59ee-4e46-9ddf-31fdd65266f0",
   "version": "7",
   "dialect": "postgresql",
@@ -7460,13 +7460,6 @@
           "notNull": true,
           "default": "''"
         },
-        "bankverbindungen": {
-          "name": "bankverbindungen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "leitweg_id": {
           "name": "leitweg_id",
           "type": "text",
@@ -7976,10 +7969,6 @@
         "contacts_kreditor_nr_bereich": {
           "name": "contacts_kreditor_nr_bereich",
           "value": "\"contacts\".\"kreditor_nr\" between 70000 and 99999"
-        },
-        "contacts_bankverbindungen": {
-          "name": "contacts_bankverbindungen",
-          "value": "jsonb_typeof(\"contacts\".\"bankverbindungen\") = 'array' and (\"contacts\".\"bankverbindungen\" = '[]' or (\n        jsonb_array_length(jsonb_path_query_array(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true)')) <= 1\n        and \"contacts\".\"iban\" = coalesce(jsonb_path_query_first(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true && @.aktiv == true).iban') #>> '{}', '')))"
         },
         "contacts_external_ref_pair": {
           "name": "contacts_external_ref_pair",
@@ -9568,7 +9557,7 @@
           "name": "rechnungs_iban",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "wahl": {
           "name": "wahl",
@@ -9628,15 +9617,11 @@
       "checkConstraints": {
         "document_iban_decisions_wahl": {
           "name": "document_iban_decisions_wahl",
-          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung', 'bankverbindung')"
+          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung')"
         },
         "document_iban_decisions_abweichend": {
           "name": "document_iban_decisions_abweichend",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
-        },
-        "document_iban_decisions_rechnung": {
-          "name": "document_iban_decisions_rechnung",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"rechnungs_iban\" is not null"
+          "value": "\"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
         },
         "document_iban_decisions_bestaetigt": {
           "name": "document_iban_decisions_bestaetigt",
@@ -9666,7 +9651,13 @@
           "name": "counter_document_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "counter_allocation_id": {
+          "name": "counter_allocation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "settlement_id": {
           "name": "settlement_id",
@@ -9735,6 +9726,21 @@
           "columns": [
             {
               "expression": "counter_document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_settlements_counter_allocation": {
+          "name": "document_settlements_counter_allocation",
+          "columns": [
+            {
+              "expression": "counter_allocation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9824,6 +9830,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "document_settlements_counter_allocation_id_allocations_id_fk": {
+          "name": "document_settlements_counter_allocation_id_allocations_id_fk",
+          "tableFrom": "document_settlements",
+          "tableTo": "allocations",
+          "columnsFrom": [
+            "counter_allocation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "document_settlements_reverses_fk": {
           "name": "document_settlements_reverses_fk",
           "tableFrom": "document_settlements",
@@ -9845,6 +9864,10 @@
         "document_settlements_two": {
           "name": "document_settlements_two",
           "value": "\"document_settlements\".\"document_id\" <> \"document_settlements\".\"counter_document_id\""
+        },
+        "document_settlements_one_counter": {
+          "name": "document_settlements_one_counter",
+          "value": "num_nonnulls(\"document_settlements\".\"counter_document_id\", \"document_settlements\".\"counter_allocation_id\") = 1"
         },
         "document_settlements_amount": {
           "name": "document_settlements_amount",
