@@ -175,6 +175,16 @@ async function ausnehmenUndWeiter(page: Page, titel: string, text: string) {
   await expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(1);
 }
 
+/** Hält jedes Speichern an, bis man das Ergebnis aufruft */
+async function haltePost(page: Page) {
+  const tor = Promise.withResolvers<void>();
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().method() === "POST") await tor.promise;
+    await route.continue();
+  });
+  return async () => tor.resolve();
+}
+
 test("Planung: Nach „Übernehmen“ und „Nicht einplanen“ geht es an derselben Stelle weiter", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 480 });
   await mitBetriebsfremdem(page, "Reihenfolge", async () => {
@@ -184,6 +194,15 @@ test("Planung: Nach „Übernehmen“ und „Nicht einplanen“ geht es an derse
     await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
     try {
       await uebernehmenUndWeiter(page, `${AUFWAND} zählt im Plan jetzt mit.`);
+      // Wer inzwischen woanders ist, bleibt dort
+      const weiter = await haltePost(page);
+      await page.getByRole("button", { name: `${AUFWAND} nicht einplanen` }).click();
+      const bwa = page.locator(".page-head").getByRole("link", { name: "BWA" });
+      await bwa.focus();
+      await mitServerAufrufen(page, weiter);
+      await expect(page.getByRole("button", { name: `${AUFWAND} übernehmen` })).toBeEnabled();
+      await expect(bwa).toBeFocused();
+      await mitServerAufrufen(page, () => page.getByRole("button", { name: `${AUFWAND} übernehmen` }).click());
       await ausnehmenUndWeiter(page, "Plan", `${AUFWAND} zählt im Plan nicht mehr.`);
     } finally {
       await loeschen(page);

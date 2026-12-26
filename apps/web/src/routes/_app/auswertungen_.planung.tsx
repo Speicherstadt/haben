@@ -111,9 +111,9 @@ interface Aktion {
   setNotice: (notice: Notice) => void;
   /**
    * Speichert, lädt neu und meldet den Erfolg, ohne `art` mit Fokus: Der Knopf dazu ist danach weg. `ruhig` bleibt die Seite an
-   * ihrer Stelle. Liefert, ob es geklappt hat
+   * ihrer Stelle
    */
-  speichern: (arbeit: () => Promise<unknown>, erfolg: string, art?: { ruhig: true }) => Promise<boolean>;
+  speichern: (arbeit: () => Promise<unknown>, erfolg: string, art?: { ruhig: true }) => Promise<void>;
 }
 
 /** Hält die Meldung über den Wechsel zwischen Vorschlag und gespeichertem Plan */
@@ -128,7 +128,6 @@ function PlanInhalt({ seite, schreiben }: { seite: PlanSeite; schreiben: boolean
       await router.invalidate({ sync: true });
     });
     if (ok) setNotice({ tone: "ok", text: erfolg, ...(art ?? { fokus: true }) });
-    return ok;
   };
   const aktion = { busy, setNotice, speichern };
   return (
@@ -270,9 +269,9 @@ function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, ak
   const [fragt, setFragt] = useState(false);
   const { id, version, basis, verteilung, regler, reglerJeKostenart } = plan;
   const merken = useFokusInListe(busy, "plan-titel");
-  const setzen = async (z: PlanZeile, ausgenommen: string | null, knopf: HTMLElement) => {
+  const setzen = (z: PlanZeile, ausgenommen: string | null, knopf: HTMLElement) => {
     merken(knopf);
-    const ok = await speichern(
+    return speichern(
       () => {
         const zeilen = plan.zeilen.map((p) => (planZeileSchluessel(p) === planZeileSchluessel(z) ? { ...p, ausgenommen } : p));
         return aendern({ data: { id, version, plan: { basis, verteilung, regler, reglerJeKostenart, zeilen } } });
@@ -280,7 +279,6 @@ function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, ak
       planText(z, ausgenommen === null, "Plan"),
       { ruhig: true },
     );
-    if (!ok) merken(null);
   };
   return (
     <>
