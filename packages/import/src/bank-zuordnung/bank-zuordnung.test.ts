@@ -139,6 +139,23 @@ describe("parseMappedStatement", () => {
     expect(result.statement!.warnings).toHaveLength(3);
   });
 
+  it("hält die Hinweise bei vielen fehlerhaften Zeilen und langen Zellen kurz", () => {
+    const lang = "x".repeat(50_000);
+    const kopf = ["Tag", "Wert", "Betrag", "Währung", "Richtung"];
+    const kaputt = Array.from({ length: 5_000 }, (_, i) => ({ line: i + 3, cells: [lang, lang, lang, lang, lang] }));
+    const { rows, statement } = parseMappedStatement([{ line: 1, cells: kopf }, { line: 2, cells: ["01.10.2026", "", "1,00", "", "H"] }, ...kaputt], 0, {
+      header: kopf,
+      columns: { bookingDate: 0, valueDate: 1, amount: 2, currency: 3, direction: 4 },
+      amountFormat: "de",
+    });
+    expect(rows).toHaveLength(5_001);
+    expect(rows[1]!.errors.join(" ")).toContain(`Buchungstag „${"x".repeat(100)}…“ ist kein Datum.`);
+    expect(statement!.warnings).toHaveLength(101);
+    expect(statement!.warnings[0]).toMatch(/^Zeile 3 nicht übernommen: /);
+    expect(statement!.warnings.at(-1)).toBe("4900 weitere Zeilen nicht übernommen.");
+    expect(statement!.warnings.join("").length).toBeLessThan(100_000);
+  });
+
   it("liest englische Beträge nur mit Zahlenformat en, und schlägt es vor", () => {
     const file = csv("Date,Amount,Purpose\n2026-10-01,-1234.5,Rent\n2026-10-02,12.00,Refund\n");
     expect(file.delimiter).toBe(",");

@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
+import { Vorschau } from "./BankCsvZuordnung.tsx";
 import { kontoNachladen, mitSpalte, richtungenText, spalteWaehlen, vorzeichenZaehlt, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
 
 const RECORDS = [
@@ -151,5 +152,17 @@ describe("kontoNachladen", () => {
 
   it("wartet weiter, wenn das gewählte Konto noch nicht in der Liste ist", () => {
     expect(kontoNachladen("", "konto-1", [{ id: "konto-2" }], false)).toBe("");
+  });
+});
+
+describe("Vorschau", () => {
+  it("nennt höchstens 100 fehlerhafte Zeilen einzeln, den Rest als Anzahl", () => {
+    const html = (zahl: number) => {
+      const rows = Array.from({ length: zahl }, (_, i) => ({ line: i + 2, errors: ["Der Betrag fehlt."], transaction: null }));
+      return renderToStaticMarkup(createElement(Vorschau, { result: { problem: null, rows, statement: null }, ok: 7 }));
+    };
+    expect(html(250).match(/<li>/g)).toHaveLength(100);
+    expect(html(250)).toContain("und 150 weitere Zeilen mit Fehlern, 2 weitere Umsätze");
+    expect(html(1)).toContain("und 2 weitere Umsätze");
   });
 });
