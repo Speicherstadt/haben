@@ -46,7 +46,7 @@ export function BelegtexteCard({
   return (
     <section className="card" aria-labelledby="belegtexte-heading">
       <h2 id="belegtexte-heading">Belegtexte</h2>
-      <p className="small muted">Ein Text wird nur gespeichert, wenn alle für seinen Slug aufgeführten Platzhalter mindestens einmal vorkommen.</p>
+      <p className="small muted">Ein Text wird nur gespeichert, wenn alle Pflichtplatzhalter mindestens einmal vorkommen.</p>
       {(markenprofile.length > 1 || markenprofile.some((p) => Object.keys(p.belegtexte).length > 0)) && (
         <MarkenprofilWahl
           profile={markenprofile}
