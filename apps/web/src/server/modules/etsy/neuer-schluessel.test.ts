@@ -17,7 +17,7 @@ const ZUGANG = { keystring: "abc", fetchFrom: "2026-03" };
 describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (Postgres)", () => {
   let etsy: typeof import("./index.ts");
   let sql: postgres.Sql;
-  /** Shop, den Etsy nach der Freigabe nennt */
+  /** Shop, den Etsy nach der Freigabe nennt; leer: Die Abfrage scheitert, etwa an einem vertippten Geheimnis */
   let shopId = "";
   /** Beginn jedes Abrufs bei der nachgebauten API */
   const abrufe: string[] = [];
@@ -31,7 +31,10 @@ describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (P
         return [];
       },
       ordersFor: async () => new Map(),
-      shop: async () => ({ shopId, shopName: "BeispielShop" }),
+      shop: async () => {
+        if (!shopId) throw new Error("Invalid API key");
+        return { shopId, shopName: "BeispielShop" };
+      },
       tokens: () => ({ accessToken: "gut", refreshToken: "erneuern", expiresAt: 4_000_000_000 }),
     };
     etsy.setEtsyClientFactory(() => client);
@@ -81,6 +84,17 @@ describe.skipIf(!testDatabaseUrl)("Etsy nach einem neuen HABEN_ENCRYPTION_KEY (P
     await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "vertippt" });
     await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
     expect(await etsy.etsySummary()).toMatchObject({ connected: false, naechsterAbrufAb: "2026-06-28" });
+  });
+
+  it("behält den Stand auch, wenn erst die Abfrage des Shops am vertippten Geheimnis scheitert", async () => {
+    await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "vertippt" });
+    shopId = "";
+    const state = new URL(await etsy.startEtsyConnection(ACTOR)).searchParams.get("state") ?? "";
+    expect(await etsy.completeEtsyConnection(ACTOR, { state, code: "code" })).toMatchObject({ ok: false });
+    await etsy.saveEtsyConnection(ACTOR, { ...ZUGANG, sharedSecret: "geheim" });
+    shopId = "12345678";
+    await verbinden();
+    expect(await etsy.etsySummary()).toMatchObject({ connected: true, naechsterAbrufAb: "2026-06-28" });
   });
 
   describe("ein anderer Shop beginnt beim gewählten Monat, denn der Stand gehört zum bisherigen", () => {

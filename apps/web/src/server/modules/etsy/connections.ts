@@ -169,7 +169,7 @@ export const etsySettingsSchema = z.object({
 /**
  * Speichert App-Schlüssel und Geheimnis. Ohne Geheimnis bleibt das gespeicherte stehen; wechselt der Schlüssel, werden
  * die Token verworfen, weil sie zu einer anderen App gehören. Ebenso, wenn das gespeicherte Geheimnis fehlt oder nicht mehr lesbar
- * ist (#4189). Ohne Token bleibt der Stand des Abrufs, solange App und Monat gleich bleiben: Gibt man denselben Shop
+ * ist (#4189). Ohne verbundenen Shop bleibt der Stand des Abrufs, solange App und Monat gleich bleiben: Gibt man denselben Shop
  * wieder frei, macht er dort weiter, wo er aufgehört hat.
  */
 export async function saveEtsyConnection(actor: string, input: z.input<typeof etsySettingsSchema>): Promise<void> {
@@ -184,11 +184,13 @@ export async function saveEtsyConnection(actor: string, input: z.input<typeof et
   const gleicheApp = existing?.row.keystring === data.keystring;
   const start = `${data.fetchFrom}-01`;
   const standShop = existing ? shopDesStands(existing) : undefined;
-  const weiter = gleicheApp && !bisher?.refreshToken && standShop && existing?.row.abrufStart === start;
+  // Token ohne Shop: Die Freigabe ist an der Abfrage des Shops gescheitert, etwa an einem vertippten Geheimnis
+  const verbunden = Boolean(bisher?.refreshToken && existing?.row.shopId);
+  const weiter = gleicheApp && !verbunden && standShop && existing?.row.abrufStart === start;
   const behalten = gleicheApp ? bisher : null;
   await storeEtsySecret(
     actor,
-    { ...behalten, sharedSecret, standShop: behalten?.refreshToken ? undefined : standShop },
+    { ...behalten, sharedSecret, standShop: behalten && verbunden ? undefined : standShop },
     {
       keystring: data.keystring,
       fetchFrom: weiter ? existing.row.fetchFrom : start,
