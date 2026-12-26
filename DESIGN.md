@@ -650,9 +650,9 @@ Die Seite zeigt jeweils einen Schritt. Die Leiste darüber erlaubt den direkten 
 
 ### Datei-Felder
 
-Eine Datei, die mit einem Formular abgeschickt wird, wählt `FilePicker` (`components/FilePicker.tsx`) in einem `Field`, nie ein sichtbares `<input type="file">`: Dessen Knopf beschriftet der Browser in seiner Sprache („Choose File“). `FilePicker` zeigt „Datei wählen“ und den gewählten Namen, nimmt `{...control}` von `Field` an, öffnet den Dialog per Klick und Tastatur selbst und kennt `disabled` und `onChange`. Leeren lässt er sich samt Anzeige über einen neuen `key`.
+Eine Datei, die mit einem Formular abgeschickt wird, wählt `FilePicker` (`components/FilePicker.tsx`) in einem `Field`, nie ein sichtbares `<input type="file">`: Dessen Knopf beschriftet der Browser in seiner Sprache („Choose File“). `FilePicker` zeigt „Datei wählen“ und den gewählten Namen, nimmt `{...control}` von `Field` an, öffnet den Dialog per Klick und Tastatur selbst und kennt `disabled` und `onChange`. Mit `onAblegen` nimmt die Fläche auch hineingezogene Dateien an und färbt sich dabei wie `.dropzone`; was `accept` ausschlösse, prüft dann der Aufrufer. Leeren lässt er sich samt Anzeige über einen neuen `key`.
 
-Wird eine Datei sofort hochgeladen, ohne Formular (Belege, Kontoauszüge, Anhänge, Logo, Mandat), ist das eine Aktion: `UploadButton` (`components/UploadButton.tsx`), ein echter Knopf mit unsichtbarem Eingabefeld dahinter, das weder per Tab noch für Screenreader erreichbar ist. Kein `label.btn` um ein Eingabefeld.
+Wird eine Datei sofort hochgeladen, ohne Formular (Belege, Kontoauszüge, Anhänge, Logo, Mandat), ist das eine Aktion: `UploadButton` (`components/UploadButton.tsx`), ein echter Knopf mit unsichtbarem Eingabefeld dahinter, das weder per Tab noch für Screenreader erreichbar ist. Kein `label.btn` um ein Eingabefeld. Ausnahme: Gehört die Auswahl zu einem Formular und lädt erst ab zwei Dateien sofort („Ausgangsrechnung hochladen“), bleibt es beim `FilePicker`.
 
 ### Monatsauswahl
 
@@ -704,6 +704,8 @@ Serie und Lieferschein haben keine Spalte **Gestaltung**. Ihr Blatt steht in `La
 Der Beleg (`PreviewLayout` mit `file`; Grenzen zum Anheften in `FILE_PREVIEW`, Spaltenbreiten ab Werk in `.preview-layout-file`) steht links in einer Karte, das Formular rechts, ab Werk im Verhältnis 5 : 8, bei weniger als 1000 px Arbeitsfläche 300 px Beleg und der Rest fürs Formular. Angeheftet ist er ab Werk, wo Formular (540 px) und Beleg (300 px) nebeneinander passen, mit eigener Wahl (`haben-belegvorschau`). Im Kopf der Karte stehen der Dateiname, **Vergrößern** (`expand`, `aria-haspopup="dialog"`) und **Ausblenden** (`eye-off`); bis 480 px Breite der Karte nur die Symbole, der Text bleibt ihr Name. Darunter füllt die [Seitenansicht](#seitenansicht-des-belegs) die Karte, ohne `SheetScroll`: Sie rollt selbst. Ausgeblendet oder ohne Platz steht **Vorschau** im Seitenkopf vor Speichern; nach dem Ausblenden steht der Fokus dort.
 
 **Ausgangsrechnung übernehmen** (#3753): Die Karte „Ausgangsrechnung hochladen“ steht im selben `PreviewLayout` mit `file`, Überblendung und Spalte heißen „Beleg“, die Datei kommt aus dem Browser (`Belegquelle` `datei`). Ohne Datei gibt es keine leere Spalte. **Vorschau** steht im Kartenkopf neben der Überschrift, am Handy **Beleg** in einer `ActionBar` am Ende der Karte. Sind zwei solche Karten offen, heftet nur die an, die zuerst eine Datei zeigte (`useErsterPlatz`); die andere hat **Vorschau**.
+
+**Mehrere auf einmal** (#4170): Ab zwei Dateien gibt es weder Formular noch Vorschau, sondern eine Liste mit Datei, Nummer und Hinweis als `Status` (bis 600 px untereinander, ohne Kopfzeile), darüber eine Statusmeldung mit dem Fortschritt und dann dem Ergebnis, im Fuß **Schließen**.
 
 ### Gespeichertes PDF
 
