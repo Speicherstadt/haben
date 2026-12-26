@@ -7,6 +7,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { freshLogin } from "../../frische-anmeldung.ts";
+import { ohneEndSchraegstriche } from "../../pfad.ts";
 import { currentTokenOwners, tokenEvent } from "../../token-responsibility.ts";
 import { AUTH_METHODS, authenticateClient, findClient, hashSecret, OAuthError, registerClient, type OAuthClient } from "./oauth-clients.ts";
 import { redirectUriMatches } from "./oauth-redirect.ts";
@@ -99,7 +100,7 @@ const withQuery = (uri: string, params: Record<string, string | undefined>) => {
   return url.toString();
 };
 
-const sameResource = (value: string) => value.replace(/\/+$/, "") === mcpResourceUrl();
+const sameResource = (value: string) => ohneEndSchraegstriche(value) === mcpResourceUrl();
 
 /**
  * Prüft eine Anfrage an den Autorisierungs-Endpunkt (RFC 6749 4.1.1, OAuth 2.1). Erst wenn Client und Redirect-URI
