@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
-import { umgebung } from "./test-korrektur-ausbuchung.ts";
+import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
 /*
  * Korrektur auf einen Satz, den die Rechnung nicht hatte (#4223): 1.000,00 € „PV“, 100,00 € „LEHRE“ und 100,00 € ohne Kostenstelle
@@ -11,7 +11,7 @@ import { umgebung } from "./test-korrektur-ausbuchung.ts";
  */
 describe.skipIf(!testDatabaseUrl)("Korrektur stellt Positionen mit und ohne Kostenstelle auf einen neuen Satz um (Postgres)", () => {
   const u = umgebung();
-  const { firma, beleg, rechnung, korrektur, zahle, kennzahlen, steuer, einnahmen, genannt } = kost1Korrektur(u);
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, kennzahlen, steuer, einnahmen, genannt } = kost1Korrektur(u);
   const UMGESTELLT: Position[] = [minus(LEHRE), { ...LEHRE, satz: 700 }, minus(OHNE), { ...OHNE, satz: 700 }];
 
   /** Rechnung und Korrektur, diese erstattet */
@@ -29,6 +29,24 @@ describe.skipIf(!testDatabaseUrl)("Korrektur stellt Positionen mit und ohne Kost
       expect(await steuer()).toEqual({ faellig: { PV: 19_000, LEHRE: 700, ohne: 700 }, nichtFaellig: {} });
       expect(await kennzahlen()).toEqual({ PV: [100_000, 19_000], LEHRE: [10_000, 700], zusammen: [120_000, 20_400] });
       expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 120_000, vereinnahmteUst: 20_400 });
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
+
+  // Nach dem Aufheben nennen die Erlöse der Rechnung keine 7 % mehr, die letzte Zahlung nimmt zu 7 % aber 200,00 € zurück
+  it.each(FAELLE.filter((f) => f.versteuerung === "ist" && !f.leistung))(
+    "$kontenrahmen/Ist ohne Leistungsdatum: Erst verrechnet, dann erstattet behält „LEHRE“ ihren Umsatz zu 7 %",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE, OHNE]);
+      const korrekturId = await korrektur(id, UMGESTELLT);
+      const verrechnung = await verrechne(korrekturId, id, 2_400, "2026-09-15");
+      await zahle(id, 140_400, "2026-10-06");
+      await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-10");
+      await zahle(korrekturId, -2_400, "2026-10-12");
+      await zahle(id, 2_400, "2026-10-14");
+      expect(await steuer()).toEqual({ faellig: { PV: 19_000, LEHRE: 700, ohne: 700 }, nichtFaellig: {} });
       expect(await genannt()).toEqual([]);
     },
     60_000,
