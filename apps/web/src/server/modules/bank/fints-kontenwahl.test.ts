@@ -243,6 +243,35 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
     }
   });
 
+  it("behält „Umsätze abrufen ab“, wenn der erste Abruf an der TAN hängen blieb und der Zugang noch einmal eingetragen wird (#4119)", async () => {
+    const blz = "20050550";
+    const iban = "DE94200505501234567890";
+    const neueBank = await startFintsTestbank({
+      produktId: PRODUKT,
+      blz,
+      bankname: "Neue Bank",
+      konten: [{ iban, nummer: "1234567890", name: "Geschäftskonto" }],
+      umsaetze: { [iban]: [{ tag: "2026-03-31", betrag: "12,00", name: "Bank", zweck: "Zinsen", ref: "N1" }] },
+    });
+    async function verbinden(fetchFrom?: string) {
+      const wahl = await fints.fintsVerbinden(ACTOR, { blz, url: neueBank.url, benutzer: "max", pin: "12345", fetchFrom }, "2026-10-21");
+      if (wahl.art !== "verfahren") throw new Error("Verfahren erwartet");
+      const schritt = await vorgang.vorgangFortsetzen(ACTOR, wahl.vorgang, { verfahren: 921 });
+      return schritt.art === "konten" ? vorgang.vorgangFortsetzen(ACTOR, schritt.vorgang, { konten: [iban] }) : schritt;
+    }
+    try {
+      neueBank.zustand.scaBeiUmsaetzen = true;
+      const tan = await verbinden("2026-07-01");
+      if (tan.art !== "tan") throw new Error(`TAN erwartet, nicht ${tan.art}`);
+      vorgang.vorgangVerwerfen(ACTOR, tan.vorgang);
+      neueBank.zustand.scaBeiUmsaetzen = false;
+      expect(await verbinden()).toMatchObject({ art: "fertig", ok: true });
+      expect(await umsaetze(iban)).toBe(0);
+    } finally {
+      await neueBank.schliessen();
+    }
+  });
+
   it("nennt ein ausgeschlossenes Konto nicht unter „Nicht mehr abgerufen“", async () => {
     // Bisher abgerufen: Girokonto und Tagesgeld; das Tagesgeld ist inzwischen als fremd ausgeschlossen
     expect(await ibans()).toEqual([GIRO, TAGESGELD]);
