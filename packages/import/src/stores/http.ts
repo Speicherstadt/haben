@@ -76,7 +76,7 @@ export async function storeRequest(
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
-      response = await rt.fetch(url, { method, headers: init.headers, body: init.body });
+      response = await rt.fetch(url, { method, headers: init.headers, body: init.body, redirect: "error" });
     } catch (cause) {
       if (attempt < retries) {
         await rt.sleep(backoff(attempt));

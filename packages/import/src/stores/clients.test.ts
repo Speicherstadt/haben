@@ -11,6 +11,7 @@ const rsaPem = rsa.privateKey.export({ type: "pkcs8", format: "pem" }).toString(
 
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 const noSleep = async () => {};
+const BERICHT = "earnings/earnings_202610_1-1.zip";
 
 interface Call {
   url: string;
@@ -150,6 +151,12 @@ describe("Google Play", () => {
     await client.download("earnings/earnings_202611_1-1.zip");
     expect(calls).toHaveLength(3);
     expect(calls[1]!.url).toContain("/o/earnings%2Fearnings_202610_1-1.zip?alt=media");
+  });
+
+  it("folgt weder bei der Anmeldung noch beim Bericht einer Weiterleitung", async () => {
+    const { fetch, calls } = fakeFetch([json({ access_token: "t" }), () => new Response(new Uint8Array([0x50, 0x4b]))]);
+    await createGooglePlayClient({ serviceAccount, bucket: "pubsite_prod_rev_1", fetch, now: () => NOW, sleep: noSleep }).download(BERICHT);
+    expect(calls.map((call) => call.init?.redirect)).toEqual(["error", "error"]);
   });
 
   it("meldet fehlende Finanzrechte mit Hinweis", async () => {

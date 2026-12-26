@@ -19,6 +19,7 @@ interface Call {
   url: URL;
   headers: Record<string, string>;
   body: string | undefined;
+  redirect: RequestRedirect | undefined;
 }
 type Bericht = { reportId: string; doc: string; created: string };
 type Datei = { bytes: Uint8Array<ArrayBuffer>; gzip?: boolean };
@@ -35,6 +36,7 @@ function api(
       url,
       headers: (init?.headers ?? {}) as Record<string, string>,
       body: init?.body ? String(init.body) : undefined,
+      redirect: init?.redirect,
     };
     calls.push(call);
     // Wie ein echter fetch: antwortet nie, endet aber mit dem Signal
@@ -115,6 +117,8 @@ describe("AmazonSpClient", () => {
     const api_ = calls.filter((x) => x.url.href !== TOKEN_URL);
     expect(new Set(api_.map((x) => x.url.origin))).toEqual(new Set(["https://sellingpartnerapi-eu.amazon.com"]));
     expect(api_.every((x) => x.headers["x-amz-access-token"] === "Atza|zugang")).toBe(true);
+    // Client-Secret und Zugangstoken gehen nur an diese beiden Adressen
+    expect(calls.every((x) => x.redirect === "error")).toBe(true);
   });
 
   it("prüft mit einer Seite der Settlement Reports", async () => {

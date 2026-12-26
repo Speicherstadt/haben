@@ -105,6 +105,7 @@ export function vividClient(options: VividClientOptions): VividClient {
           method: "POST",
           headers: { authorization: apiKey, accept: "application/json", "content-type": "application/json" },
           body: JSON.stringify(body),
+          redirect: "error",
         });
       } catch (cause) {
         if (attempt < MAX_RETRIES) {

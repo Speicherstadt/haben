@@ -271,7 +271,7 @@ export class AmazonSpClient {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.#fetch(url, { ...init, signal: this.#anfrageSignal(signal) });
+        response = await this.#fetch(url, { ...init, redirect: "error", signal: this.#anfrageSignal(signal) });
       } catch (cause) {
         const fehler = this.#abbruch(
           cause,
