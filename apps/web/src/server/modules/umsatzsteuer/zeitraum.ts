@@ -3,6 +3,7 @@ import {
   filingPeriodOfMonth,
   frequencyAt,
   kleinunternehmerAm,
+  monatImBereich,
   monthOfDate,
   monthsOfPeriod,
   openFilingPeriods,
@@ -46,11 +47,11 @@ export async function voranmeldungDesTags(datum: string, q: Db | Tx = db): Promi
 
 /**
  * Erster Buchungsmonat (JJJJ-MM): davor war noch nichts in Haben, eine stornierte Eröffnung zählt nicht (#3892); ohne
- * Buchung der Monat von `today` (JJJJ-MM-TT)
+ * Buchung der Monat von `today` (JJJJ-MM-TT). Immer ein Monat, den `parsePeriodKey` kennt (`monatImBereich`).
  */
 export async function ersterBuchungsmonat(today: string, q: Db | Tx = db): Promise<string> {
   const { date } = await beginnDerBuecher(q);
-  return (date ?? today).slice(0, 7);
+  return monatImBereich((date ?? today).slice(0, 7));
 }
 
 /**
@@ -159,7 +160,7 @@ export interface FrequencyOverview {
 export async function frequencyOverview(year: number, foundedOn: string | null, settings?: VatFrequencySetting[]): Promise<FrequencyOverview> {
   const all = settings ?? (await loadFrequencies());
   const beginn = await beginnDerBuecher();
-  const firstEntry = beginn.date?.slice(0, 7) ?? null;
+  const firstEntry = beginn.date ? monatImBereich(beginn.date.slice(0, 7)) : null;
   const hasPreviousYear = firstEntry !== null && kalenderjahr(firstEntry) < year;
   const firstActivity = foundedOn?.slice(0, 7) ?? (beginn.eroeffnung ? null : firstEntry);
   const previousYearTax = hasPreviousYear ? await yearTax(year - 1) : null;

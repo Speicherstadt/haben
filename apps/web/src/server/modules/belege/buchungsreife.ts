@@ -14,6 +14,8 @@ import {
   assetIssues,
   wertgrenzenIssues,
   datumDeutsch,
+  ERSTER_ZEITRAUMTAG,
+  LETZTER_ZEITRAUMTAG,
   LETZTES_ANLAGEDATUM,
   maxDegressiveRate,
   privatZulaessig,
@@ -174,6 +176,18 @@ function anteilNachFirma(
 }
 
 /**
+ * Belegdatum und Leistungszeitraum außerhalb der Zeiträume, für die Haben Voranmeldungen und Erklärungen kennt: meist ein
+ * vertipptes Jahr. Gebucht ließe es sich nicht mehr ändern und zählte als Beginn der Bücher; speichern lässt es sich.
+ */
+function tageAusserhalb(doc: Pick<DocumentMitZustand, "documentDate" | "serviceFrom" | "serviceTo">): BookingIssue[] {
+  const grenzen = `zwischen dem ${datumDeutsch(ERSTER_ZEITRAUMTAG)} und dem ${datumDeutsch(LETZTER_ZEITRAUMTAG)}`;
+  const tage = { documentDate: "Belegdatum", serviceFrom: "Leistungsbeginn", serviceTo: "Leistungsende" };
+  return (["documentDate", "serviceFrom", "serviceTo"] as const)
+    .filter((feld) => doc[feld] && (doc[feld] < ERSTER_ZEITRAUMTAG || doc[feld] > LETZTER_ZEITRAUMTAG))
+    .map((feld) => ({ text: `${tage[feld]} liegt nicht ${grenzen}, bitte das Jahr prüfen`, feld }));
+}
+
+/**
  * Wie bookingIssues, je Hinweis mit dem Feld, an dem er liegt. `buchungstag`: der Tag, zu dem gebucht und angeschafft
  * wird; beim Buchen steht er fest (Rückfall auf das Belegdatum, wenn sich am Wunschtag nicht buchen lässt), sonst der Wunschtag.
  */
@@ -219,6 +233,7 @@ export function bookingIssueList(
   if (rateProblem) amFeld(onlyConfirmation ? "averageTaxRateApplies" : "positions", rateProblem.replace(/\.$/, ""));
   if (!doc.supplierName) amFeld("supplierName", "Lieferant fehlt");
   if (!doc.documentDate) amFeld("documentDate", "Belegdatum fehlt");
+  issues.push(...tageAusserhalb(doc));
   // „Bezahlt am“ (#3625): nur bei privat bezahlt, nie vor dem Belegdatum und nicht in der Zukunft; ein Entwurf verstößt nicht dagegen (Schema)
   if (doc.paidAt != null && doc.payment !== "privat") issues.push({ text: "„Bezahlt am“ gibt es nur bei „Privat bezahlt (Privateinlage)“" });
   else if (doc.paidAt != null && doc.documentDate !== null && doc.paidAt < doc.documentDate)

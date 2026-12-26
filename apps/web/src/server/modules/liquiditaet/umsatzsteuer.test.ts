@@ -80,6 +80,23 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Umsatzsteuer (Postgres)
     expect(bericht.vorschau.eingaenge).toBe(238_000 + 110_000);
   }, 30_000);
 
+  it("rechnet auch mit einer Buchung aus einem vertippten Jahr vor 2000", async () => {
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
+    await rechnungen();
+    await sql`update company set erste_voranmeldung = '2026-10'`;
+    const steuer = async () => steuerposten(await vorschau.liquiditaetsvorschau("2026-11-20", "6m"));
+    const vorher = await steuer();
+    expect(vorher).not.toEqual([]);
+    await sql.begin(async (tx) => {
+      const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values ('1999-12-31', 'Vertipptes Jahr', 'document', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '4980', 100, 0), (${e!.id}, '1600', 0, 100)`;
+      await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
+    });
+    expect(await steuer()).toEqual(vorher);
+  }, 60_000);
+
   // § 48 Abs. 1 Satz 1, 4 und 5 UStDV: im ersten Jahr zum Termin der ersten Voranmeldung, hier für November (#2648)
   it("Gründung im November (SKR04, Soll): Sondervorauszahlung zum 10.12., nicht zum 10. Februar davor", async () => {
     await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll" });
