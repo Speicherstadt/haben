@@ -200,6 +200,30 @@ test("Kommt die Rückfrage zu Paketen erst, wenn man schon woanders ist, geht de
   await page.context().close();
 });
 
+test("Schließt die Rückfrage zu Paketen das Flyout mit dem Fokus, geht er nach „Abbrechen“ auf „Prüfen und speichern“", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await nav.getByRole("button", { name: "Seitenleiste einklappen" }).click();
+  const vorlage = await startvorlage(page);
+  const weiter = await serverAnhalten(page);
+  await datei(page, "Mit Paket", `#import "@preview/marke:0.1.0": marke\n${vorlage}\n#marke()\n`);
+
+  // Per Tastatur in die eingeklappte Navigation: Der Fokus steht auf dem ersten Link des Flyouts
+  await nav.locator(".nav-rail-trigger").first().press("Enter");
+  const flyout = nav.locator(".nav-flyout:not([hidden])");
+  await expect(flyout.locator("a").first()).toBeFocused();
+
+  weiter();
+  const frage = page.getByRole("dialog", { name: "Pakete aus dem Netz laden?" });
+  await expect(frage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  // Der Fokus liegt jetzt außerhalb des Flyouts, es schließt sich, der Link nimmt ihn nicht mehr an
+  await expect(flyout).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(frage).toHaveCount(0);
+  await expect(hochladen(page).getByRole("button", { name: "Prüfen und speichern" })).toBeFocused();
+  await page.context().close();
+});
+
 test("Hochladen, dem Angebot zuordnen, in der Vorschau sehen und löschen", async ({ browser }) => {
   const page = await einstellungen(browser);
   await datei(page, "Rotes Angebot", `${await startvorlage(page)}\n${ROT}\n`);
