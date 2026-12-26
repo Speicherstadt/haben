@@ -1,10 +1,42 @@
+import { istBankkonto } from "@haben/core";
+import { useState } from "react";
+import type { Data } from "./-bank-daten.ts";
+
 // Haken am Konto für das, was Haben ohne Klick bucht („Name und Zweck“)
+
+type Konto = Data["accounts"][number];
+
+/** Die Haken, die der gewählte Zweck hat, als Felder und als Angaben zum Speichern; die übrigen schaltet der Server aus */
+export function useKontoAutomatik(account: Konto, purpose: Konto["purpose"]) {
+  const [zuordnung, setZuordnung] = useState(account.autoAllocationEnabled);
+  const [umbuchungen, setUmbuchungen] = useState(account.autoTransferEnabled);
+  const [gebuehren, setGebuehren] = useState(account.autoFeeBookingEnabled);
+  const dienstleister = purpose === "zahlungsdienstleister";
+  // Privatkonto und Kreditkarte buchen keine Rechnungen
+  const mitZuordnung = purpose !== "privat" && purpose !== "kreditkarte";
+  const mitUmbuchungen = istBankkonto(purpose);
+  const mitGebuehren = dienstleister && account.provider === "paypal";
+  return {
+    angaben: {
+      autoAllocationEnabled: mitZuordnung ? zuordnung : undefined,
+      autoTransferEnabled: mitUmbuchungen ? umbuchungen : undefined,
+      autoFeeBookingEnabled: mitGebuehren ? gebuehren : undefined,
+    },
+    felder: (
+      <>
+        {mitZuordnung && <AutomatikFeld dienstleister={dienstleister} checked={zuordnung} onChange={setZuordnung} />}
+        {mitUmbuchungen && <UmbuchungenFeld checked={umbuchungen} onChange={setUmbuchungen} />}
+        {mitGebuehren && <GebuehrenFeld checked={gebuehren} onChange={setGebuehren} />}
+      </>
+    ),
+  };
+}
 
 /**
  * Haken der Zuordnung ohne Klick (auto-zuordnung.ts) mit dem Hinweis, wann sie bucht. Am Zahlungsdienstleister gelten eigene
  * Regeln: Es zählen nur Zahlungen von Kunden, die Bestellnummer reicht, und die Gebühr bucht er nicht mit (#3714).
  */
-export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleister: boolean; checked: boolean; onChange: (ein: boolean) => void }) {
+function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleister: boolean; checked: boolean; onChange: (ein: boolean) => void }) {
   return (
     <div className="checkbox-hinted">
       <label className="checkbox">
@@ -42,7 +74,7 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
 }
 
 /** Haken der Umbuchungen ohne Klick an Geschäfts-, Steuer- und Rücklagenkonto (auto-geldtransit.ts) */
-export function UmbuchungenFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
+function UmbuchungenFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
   return (
     <div className="checkbox-hinted">
       <label className="checkbox">
@@ -60,7 +92,7 @@ export function UmbuchungenFeld({ checked, onChange }: { checked: boolean; onCha
 }
 
 /** Haken der Gebührenautomatik am PayPal-Konto (auto-gebuehren.ts) */
-export function GebuehrenFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
+function GebuehrenFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
   return (
     <div className="checkbox-hinted">
       <label className="checkbox">
