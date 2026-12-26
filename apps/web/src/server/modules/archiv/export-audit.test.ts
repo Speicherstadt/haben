@@ -20,14 +20,19 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv: Notizen 
     await leeren(sql)`truncate contact_files, contact_notes, contacts, audit_log, audit_chain cascade`;
   });
 
+  const csvOfYear = async () => {
+    const decoder = new TextDecoder();
+    let csv = "";
+    for await (const part of auditCsv(new Date().getFullYear())) csv += decoder.decode(part);
+    return csv;
+  };
+
   it("nennt jede Änderung einer Notiz, aber nicht ihren Text", async () => {
     const [contact] = await sql`insert into contacts (name) values ('Nordwerk GmbH') returning id`;
     const [note] = await sql`insert into contact_notes (contact_id, text, created_by) values (${contact!.id}, 'Streng vertraulich', 'x') returning id`;
     await sql`update contact_notes set text = 'Immer noch vertraulich'`;
     await sql`delete from contact_notes`;
-    const decoder = new TextDecoder();
-    let csv = "";
-    for await (const part of auditCsv(new Date().getFullYear())) csv += decoder.decode(part);
+    const csv = await csvOfYear();
     const rows = csv.split("\r\n").filter((row) => row.includes(";contact_notes;"));
     expect(rows.map((row) => row.split(";")[4])).toEqual(["INSERT", "UPDATE", "DELETE"]);
     for (const row of rows) expect(row).toContain(note!.id as string);
@@ -42,14 +47,10 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv: Notizen 
       values (${contact!.id}, 'Vertraulicher Vertrag', '2026-01-01', 'vertraulich.pdf', 'application/pdf', 'abc', 1, 'x') returning id`;
     await sql`update contact_files set label = 'Sehr vertraulich'`;
     await sql`delete from contact_files`;
-    const decoder = new TextDecoder();
-    const parts = await Array.fromAsync(auditCsv(new Date().getFullYear()), (part) => decoder.decode(part));
-    const rows = parts
-      .join("")
-      .split("\r\n")
-      .filter((row) => row.includes(";contact_files;"));
+    const csv = await csvOfYear();
+    const rows = csv.split("\r\n").filter((row) => row.includes(";contact_files;"));
     expect(rows.map((row) => row.split(";")[4])).toEqual(["INSERT", "UPDATE", "DELETE"]);
     for (const row of rows) expect(row).toContain(file!.id as string);
-    expect(rows.join("")).not.toMatch(/vertraulich/i);
+    expect(csv).not.toMatch(/vertraulich/i);
   });
 });

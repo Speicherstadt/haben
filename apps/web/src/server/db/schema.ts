@@ -1882,6 +1882,36 @@ export const contactNotes = pgTable(
 );
 
 /**
+ * Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht: PDF oder Bild im Dokumentenspeicher mit Bezeichnung und
+ * Datum. Außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, geht mit keiner E-Mail hinaus. Die Datei selbst ist
+ * fest, Bezeichnung und Datum sind änderbar. Die Steuerberatung sieht Unterlagen nicht (export-audit.ts).
+ */
+export const contactFiles = pgTable(
+  "contact_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    label: text("label").notNull(),
+    /** Tag der Unterlage, etwa der Unterschrift */
+    date: date("date").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("contact_files_contact_sha256").on(t.contactId, t.sha256),
+    index("contact_files_sha256").on(t.sha256),
+    check("contact_files_label", sql`length(btrim(${t.label})) > 0`),
+  ],
+);
+
+/**
  * Tags (#2377): flache Ordnungshilfe ohne Auswertung, je Objektart eine Zuordnungstabelle (`contact_tags`; Belege,
  * Rechnungen und Angebote folgen). Nie als Spalte am Objekt: Festgeschriebene Belege und Rechnungen sind versiegelt, und
  * jedes UPDATE an `contacts` legt eine Version an. Der Name ist getrimmt, ohne Komma (Trenner im CSV-Export) und ohne

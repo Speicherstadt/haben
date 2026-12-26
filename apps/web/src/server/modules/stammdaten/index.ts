@@ -287,6 +287,15 @@ export {
   type ContactPersonInput,
 } from "./contact-persons.ts";
 export {
+  addContactFile,
+  contactFileInputSchema,
+  deleteContactFile,
+  listContactFiles,
+  loadContactFile,
+  updateContactFile,
+  type ContactFile,
+} from "./contact-files.ts";
+export {
   contactNoteTextSchema,
   createContactNote,
   deleteContactNote,

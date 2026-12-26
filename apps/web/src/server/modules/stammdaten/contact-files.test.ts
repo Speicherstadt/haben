@@ -51,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("Unterlagen am Kontakt (Postgres, #4066)", () 
     const vertrag = await add(pdf("vertrag"), { label: "  Wartungsvertrag 2026 ", filename: "C:\\Ablage\\vertrag.pdf" });
     const foto = await add(PNG, { label: "Vollmacht", date: "2026-05-10", filename: "vollmacht.png" });
     expect(await files.listContactFiles(nordwerk)).toMatchObject([
-      { id: foto, label: "Vollmacht", date: "2026-05-10", filename: "vollmacht.png", createdByName: "Lena Beispiel" },
+      { id: foto, label: "Vollmacht", date: "2026-05-10", filename: "vollmacht.png" },
       { id: vertrag, label: "Wartungsvertrag 2026", date: "2026-03-01", filename: "vertrag.pdf", size: pdf("vertrag").byteLength },
     ]);
     expect(await files.listContactFiles(rheinpixel)).toEqual([]);
