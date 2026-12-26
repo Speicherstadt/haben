@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { YEAR } from "./daten.ts";
-import { eigeneSeitenPruefen } from "./eigene-seiten.ts";
+import { eigeneSeitenPruefen, gesperrteSeitePruefen } from "./eigene-seiten.ts";
 import { databaseUrlFuer, type Durchlauf } from "./durchlaeufe.ts";
 import { webBackupZip } from "./grundbestand/umzug.ts";
 import { durchlaufSeite, umzugSchritt } from "./einrichtung.ts";
@@ -184,6 +184,7 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
 
 test("Eigene Seiten: im Menü einhängen, im Rahmen anzeigen, ändern und entfernen", async () => {
   await eigeneSeitenPruefen(page);
+  await gesperrteSeitePruefen(page, databaseUrlFuer(DURCHLAUF));
 });
 
 test("Papierkram: Startjahr und Restkontingent nach einem abgebrochenen Abruf anzeigen", async () => {

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { testClient } from "../src/server/test-db-client.ts";
 import { EIGENE_SEITE, fakeEigeneSeite } from "./daten.ts";
 import { bestaetigen } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
@@ -88,6 +89,30 @@ export async function eigeneSeitenPruefen(page: Page) {
   // Bestellungen bleibt für seiten.spec.ts und barrierefreiheit.spec.ts
   await expect(menu.getByRole("link")).toHaveText([EIGENE_SEITE.name]);
   await imSelbenTab(page);
+}
+
+/** Von früher gespeicherte Seite auf dem Hostnamen von Haben: Anlegen lässt sie sich nicht mehr, deshalb direkt in der Datenbank */
+export async function gesperrteSeitePruefen(page: Page, databaseUrl: string) {
+  const url = new URL("/altbestand", page.url());
+  url.port = "9";
+  const sql = testClient(databaseUrl, { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`insert into custom_pages (name, url) values ('Altbestand', ${url.href})`;
+    });
+  } finally {
+    await sql.end();
+  }
+  await gehe(page, einstellungen);
+  await page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Altbestand" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Altbestand");
+  await expect(page.getByText("Haben öffnet diese Seite nicht")).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.getByRole("link", { name: "Adresse ändern" }).click();
+  await page.getByRole("button", { name: "Altbestand entfernen" }).click();
+  await bestaetigen(page, "Entfernen");
+  await expect(page.getByText("Seite entfernt.")).toBeVisible();
 }
 
 async function imSelbenTab(page: Page) {
