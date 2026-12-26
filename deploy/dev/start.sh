@@ -21,6 +21,9 @@ fi
 
 cd /app
 
+# Mit Befehl (docker compose run … app haben-dev <befehl>) nach den Volumes nur diesen als bun, ohne Dev-Server
+if [ $# -gt 0 ]; then exec "$@"; fi
+
 # Volumes aus der Zeit mit pnpm (Haben bis 0.2) leeren; bun install legt sie neu an
 if [ -d /app/node_modules/.pnpm ]; then
   for dir in $modules; do find "$dir" -mindepth 1 -delete; done
