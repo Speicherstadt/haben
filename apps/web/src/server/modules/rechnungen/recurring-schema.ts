@@ -1,7 +1,7 @@
 import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
 import { INVOICE_RECURRENCE_PATTERN, isRecurringCalendarDate, PAYMENT_METHODS, PRICE_MODES, SERVICE_PERIOD_KEYS, TAX_TREATMENT_KEYS } from "@haben/core";
 import { z } from "zod";
-import { vertragslaufzeitSchema } from "../../vertragslaufzeit.ts";
+import { vertragslaufzeitSchema } from "../../../lib/vertragslaufzeit-eingabe.ts";
 import { arbeitsanteilIssues, draftLineSchema, invoiceDraftLineSchema } from "./draft-line.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 

@@ -126,6 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
           startDate: null,
           endDate: null,
           dueDays: 0,
+          laufzeit: { minTermEnd: null, renewalMonths: null, noticePeriod: null },
         },
       });
     expect(await sql`select id from recurring_documents`).toEqual([]);

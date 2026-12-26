@@ -30,7 +30,7 @@ import { fastbillRecurringOrigin, mocoRecurringOrigin, sevdeskRecurringOrigin } 
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { today } from "../today.ts";
-import { kuendigungAbhakenSchema } from "../vertragslaufzeit.ts";
+import { kuendigungAbhakenSchema } from "../../lib/vertragslaufzeit-eingabe.ts";
 import { detailId } from "./schemas.ts";
 
 async function formContext() {

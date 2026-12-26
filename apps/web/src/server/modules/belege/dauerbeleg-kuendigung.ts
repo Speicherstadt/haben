@@ -2,7 +2,7 @@ import { kuendigungstermin } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
-import { type KuendigungAbhaken, TERMIN_VERALTET } from "../../vertragslaufzeit.ts";
+import { type KuendigungAbhaken, TERMIN_VERALTET } from "../../../lib/vertragslaufzeit-eingabe.ts";
 import { type Dauerbeleg, DauerbelegError, lockVorlage } from "./dauerbelege.ts";
 
 /**

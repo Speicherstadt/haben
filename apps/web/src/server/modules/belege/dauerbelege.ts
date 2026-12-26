@@ -31,7 +31,7 @@ import { fileInUse, lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
-import { laufzeitSpalten, vertragslaufzeitSchema } from "../../vertragslaufzeit.ts";
+import { laufzeitSpalten, vertragslaufzeitSchema } from "../../../lib/vertragslaufzeit-eingabe.ts";
 import { contactRoleProblem } from "../stammdaten/index.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { documentFileProblem } from "./belegdatei.ts";

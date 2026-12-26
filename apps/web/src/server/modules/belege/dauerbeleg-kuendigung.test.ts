@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { TERMIN_VERALTET } from "../../vertragslaufzeit.ts";
+import { TERMIN_VERALTET } from "../../../lib/vertragslaufzeit-eingabe.ts";
 
 /*
  * Laufzeit und Kündigung am Dauerbeleg (#4050): Software für 588 € im Jahr, verlängert sich jeden Mai um 12 Monate, 3 Monate

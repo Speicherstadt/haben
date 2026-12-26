@@ -32,7 +32,7 @@ import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { sha256Of } from "../storage.ts";
 import { today } from "../today.ts";
-import { kuendigungAbhakenSchema } from "../vertragslaufzeit.ts";
+import { kuendigungAbhakenSchema } from "../../lib/vertragslaufzeit-eingabe.ts";
 import { detailId } from "./schemas.ts";
 
 /** Kategorien zur Auswahl, die Bezeichnung mit der Nummer des Kontos im Kontenrahmen der Firma (#1438) */

@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { TERMIN_VERALTET } from "../../vertragslaufzeit.ts";
+import { TERMIN_VERALTET } from "../../../lib/vertragslaufzeit-eingabe.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /* Laufzeit und Kündigung an der wiederkehrenden Rechnung (#4050); dieselben Angaben wie am Dauerbeleg (dauerbeleg-kuendigung.test.ts) */

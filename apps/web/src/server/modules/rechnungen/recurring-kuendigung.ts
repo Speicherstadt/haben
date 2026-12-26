@@ -2,7 +2,7 @@ import { kuendigungstermin } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
-import { type KuendigungAbhaken, TERMIN_VERALTET } from "../../vertragslaufzeit.ts";
+import { type KuendigungAbhaken, TERMIN_VERALTET } from "../../../lib/vertragslaufzeit-eingabe.ts";
 import { RecurringConflict, RecurringError } from "./recurring-error.ts";
 
 async function lockVorlage(tx: Tx, id: string) {
