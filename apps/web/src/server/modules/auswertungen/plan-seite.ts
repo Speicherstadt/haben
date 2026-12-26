@@ -15,6 +15,8 @@ export interface PlanSeite {
   jahre: number[];
   /** In welchen Zeilen die BWA dieses Jahr zeigt */
   form: BwaForm;
+  /** Ob sich für dieses Jahr noch ein Plan anlegen lässt: Sonst ist ein gelöschter endgültig weg */
+  planbar: boolean;
   plan: Plan | null;
   /** Nur ohne Plan, nur in einem planbaren Jahr und nur für wen ihn anlegen darf: Er nennt auch Beträge aus Entwürfen */
   vorschlag: PlanVorschlag | null;
@@ -31,11 +33,13 @@ export async function planSeite(
   const planbar = planbareJahre(company, today());
   const plan = await planLaden(jahr, q);
   const geplant = await q.select({ jahr: schema.businessPlans.fiscalYear }).from(schema.businessPlans);
-  const zeitraum = plan?.zeitraum ?? planbar.find((w) => w.jahr === jahr);
+  const planjahr = planbar.find((w) => w.jahr === jahr);
+  const zeitraum = plan?.zeitraum ?? planjahr;
   return {
     jahr,
     jahre: [...new Set([...planbar, ...geplant].map((w) => w.jahr))].sort((a, b) => a - b),
     form: zeitraum && gewinnermittlungImZeitraum(company, zeitraum.von, zeitraum.bis) === "bilanz" ? "form01" : "form43",
+    planbar: planjahr !== undefined,
     plan,
     vorschlag: mitVorschlag && !plan && zeitraum ? await planVorschlagen(jahr, vorgaben, q) : null,
   };

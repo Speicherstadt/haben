@@ -202,7 +202,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
 
 const planText = (z: PlanZeile, ja: boolean) => `${z.bezeichnung || "Der Posten"} zählt im Plan ${ja ? "jetzt mit" : "nicht mehr"}.`;
 
-function GespeicherterPlan({ seite: { jahr, form }, plan, schreiben, aktion: { busy, speichern } }: PlanProps & { plan: Plan }) {
+function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, aktion: { busy, speichern } }: PlanProps & { plan: Plan }) {
   const { wirtschaftsjahr: wj } = Route.useRouteContext();
   const { zeile } = Route.useSearch();
   const [aendern, loeschen] = [useServerFn(updateBwaPlan), useServerFn(deleteBwaPlan)];
@@ -220,7 +220,8 @@ function GespeicherterPlan({ seite: { jahr, form }, plan, schreiben, aktion: { b
     <>
       {plan.zeitraumGeaendert && (
         <div className="banner banner-warn" role="note">
-          Dein Wirtschaftsjahr hat sich seit dem Anlegen geändert, die Monate passen nicht mehr.{schreiben && " Lösche den Plan und leg ihn neu an."}
+          Dein Wirtschaftsjahr hat sich seit dem Anlegen geändert, die Monate passen nicht mehr.
+          {schreiben && (planbar ? " Lösche den Plan und leg ihn neu an." : " Neu anlegen lässt er sich für dieses Jahr nicht mehr.")}
         </div>
       )}
       <PlanTabelle
@@ -250,7 +251,9 @@ function GespeicherterPlan({ seite: { jahr, form }, plan, schreiben, aktion: { b
         onClose={() => setFragt(false)}
         onConfirm={() => void speichern(() => loeschen({ data: { id, version } }), `Plan ${jahrText(jahr, wj)} gelöscht.`)}
       >
-        Buchungen sind nicht betroffen. Danach zeigt die Seite wieder den Vorschlag.
+        {planbar
+          ? "Buchungen sind nicht betroffen. Danach zeigt die Seite wieder den Vorschlag."
+          : `Der Plan ist danach endgültig weg: Für ${jahrText(jahr, wj)} lässt sich keiner mehr anlegen, und einen neuen Vorschlag gibt es nicht. Buchungen sind nicht betroffen.`}
       </ConfirmDialog>
     </>
   );
