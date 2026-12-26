@@ -65,6 +65,11 @@ export function usePspAbruf(daten: PspDaten) {
                 <p className="small" style={{ marginBottom: 0 }}>
                   {verbindungStand(daten, bearbeiten)}
                 </p>
+                {bearbeiten.unlesbar && (
+                  <div className="banner banner-danger" role="note">
+                    {bearbeiten.lastError}
+                  </div>
+                )}
                 {bearbeiten.hinweis && (
                   <div className="banner banner-warn" role="note">
                     {bearbeiten.hinweis}

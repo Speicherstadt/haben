@@ -1,11 +1,12 @@
 import { authorizationUrl, createEtsyClient, createPkce, exchangeCode, type EtsyClient, type EtsyClientOptions } from "@haben/import";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { decrypt, encrypt } from "../../crypto.ts";
+import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
+import { gespeicherterZugang, ZUGANG_UNLESBAR } from "../../gespeicherter-zugang.ts";
 import { today } from "../../today.ts";
 import { abrufbaresKonto, keineExterneQuelleFuerAbruf, openConflicts, providerKontoAnlegen } from "../bank/index.ts";
 import { ETSY_RHYTHMEN, type EtsyRhythmus } from "./abruf-regeln.ts";
@@ -60,8 +61,11 @@ async function loadRow() {
   return row ?? null;
 }
 
-function readSecret(row: { ciphertext: Buffer }): EtsySecret {
-  const parsed = JSON.parse(decrypt(row.ciphertext).toString("utf8")) as Partial<EtsySecret>;
+/** null, wenn sich das Gespeicherte nicht mehr lesen lässt (#4189) */
+function readSecret(row: { ciphertext: Buffer }): EtsySecret | null {
+  const text = gespeicherterZugang(row.ciphertext);
+  if (text === null) return null;
+  const parsed = JSON.parse(text) as Partial<EtsySecret>;
   return { ...parsed, sharedSecret: parsed.sharedSecret ?? "" };
 }
 
@@ -70,10 +74,17 @@ export interface EtsyConnection {
   secret: EtsySecret;
 }
 
-export async function loadEtsyConnection(): Promise<EtsyConnection | null> {
+/** Die Verbindung auch mit einem nicht mehr lesbaren Zugang: dann ist `secret` null */
+async function loadStored(): Promise<{ row: EtsyConnection["row"]; secret: EtsySecret | null } | null> {
   const row = await loadRow();
-  if (!row) return null;
-  return { row, secret: readSecret(row) };
+  return row && { row, secret: readSecret(row) };
+}
+
+export async function loadEtsyConnection(): Promise<EtsyConnection | null> {
+  const stored = await loadStored();
+  if (!stored) return null;
+  if (!stored.secret) throw new EtsyError(ZUGANG_UNLESBAR);
+  return { row: stored.row, secret: stored.secret };
 }
 
 /** Verbunden ist der Zugang erst mit Token; gespeicherter Schlüssel allein reicht nicht */
@@ -84,8 +95,8 @@ export async function etsyConnected(): Promise<boolean> {
 
 /**
  * Rhythmus und Stand des Abrufs für die Karte des Etsy-Kontos auf der Bankseite (#3138), null ohne Verbindung. Verbunden heißt
- * wie bei `etsyConnected`, dass ein Shop gewählt ist: Er wird erst nach den Token gesetzt und beim Trennen gelöscht. Die
- * Zugangsdaten (`ciphertext`) liest die Funktion nicht.
+ * wie bei `etsyConnected`, dass ein Shop gewählt ist: Er wird erst nach den Token gesetzt und beim Trennen gelöscht. Von den
+ * Zugangsdaten (`ciphertext`) prüft die Funktion nur, ob sie lesbar sind.
  */
 export async function etsyAbrufStand() {
   const [row] = await db
@@ -94,11 +105,12 @@ export async function etsyAbrufStand() {
       rhythmus: schema.etsyConnections.rhythmus,
       lastSyncAt: schema.etsyConnections.lastSyncAt,
       lastError: schema.etsyConnections.lastError,
+      ciphertext: schema.etsyConnections.ciphertext,
     })
     .from(schema.etsyConnections)
     .where(eq(schema.etsyConnections.id, "etsy"));
   if (!row?.shopId) return null;
-  return { rhythmus: row.rhythmus as EtsyRhythmus, lastSyncAt: row.lastSyncAt, lastError: row.lastError };
+  return { rhythmus: row.rhythmus as EtsyRhythmus, lastSyncAt: row.lastSyncAt, lastError: readSecret(row) ? row.lastError : ZUGANG_UNLESBAR };
 }
 
 /** Client für einen Zugang; neue Token schreibt er über den Aufrufer zurück */
@@ -133,6 +145,8 @@ export async function storeEtsySecret(actor: string, secret: EtsySecret, values:
   );
 }
 
+const GEHEIMNIS_FEHLT = "Das gemeinsame Geheimnis der Etsy-App (shared secret) fehlt.";
+
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat als JJJJ-MM");
 
 export const etsySettingsSchema = z.object({
@@ -149,32 +163,42 @@ export const etsySettingsSchema = z.object({
 
 /**
  * Speichert App-Schlüssel und Geheimnis. Ohne Geheimnis bleibt das gespeicherte stehen; wechselt der Schlüssel, werden
- * die Token verworfen, weil sie zu einer anderen App gehören.
+ * die Token verworfen, weil sie zu einer anderen App gehören. Ebenso, wenn das gespeicherte Geheimnis fehlt oder nicht mehr lesbar
+ * ist (#4189): Dann gibt es keine Token mehr, und nach der neuen Freigabe macht der Abruf dort weiter, wo er aufgehört hat.
  */
 export async function saveEtsyConnection(actor: string, input: z.input<typeof etsySettingsSchema>): Promise<void> {
   const data = etsySettingsSchema.parse(input);
   // Ein Konto, eine Quelle (#306): hat das Konto des Abrufs schon eine externe Quelle, kein Zugang
   await keineExterneQuelleFuerAbruf(db, "etsy");
-  const existing = await loadEtsyConnection();
-  const sharedSecret = data.sharedSecret?.trim() || existing?.secret.sharedSecret || "";
-  if (!sharedSecret) throw new EtsyError("Das gemeinsame Geheimnis der Etsy-App (shared secret) fehlt.");
+  const existing = await loadStored();
+  const bisher = existing?.secret?.sharedSecret ? existing.secret : null;
+  const sharedSecret = data.sharedSecret?.trim() || bisher?.sharedSecret;
+  if (!sharedSecret) throw new EtsyError(GEHEIMNIS_FEHLT);
   if (data.fetchFrom > today().slice(0, 7)) throw new EtsyError("Der erste Monat des Abrufs liegt in der Zukunft.");
   const gleicheApp = existing?.row.keystring === data.keystring;
-  await storeEtsySecret(actor, gleicheApp ? { ...existing!.secret, sharedSecret } : { sharedSecret }, {
-    keystring: data.keystring,
-    fetchFrom: `${data.fetchFrom}-01`,
-    abrufStart: `${data.fetchFrom}-01`,
-    sammelzeilen: data.sammelzeilen,
-    rhythmus: data.rhythmus,
-    // Ein neuer Schlüssel gilt für eine andere App: Shop und Fehler gehören nicht mehr dazu
-    ...(gleicheApp ? {} : { shopId: "", shopName: "", lastError: null }),
-  });
+  const start = `${data.fetchFrom}-01`;
+  const weiter = gleicheApp && !bisher && existing?.row.abrufStart === start;
+  const behalten = gleicheApp ? bisher : null;
+  await storeEtsySecret(
+    actor,
+    { ...behalten, sharedSecret },
+    {
+      keystring: data.keystring,
+      fetchFrom: weiter ? existing.row.fetchFrom : start,
+      abrufStart: start,
+      sammelzeilen: data.sammelzeilen,
+      rhythmus: data.rhythmus,
+      // Ohne die bisherigen Token (andere App oder nicht mehr lesbar) gehören Shop und Fehler nicht mehr dazu
+      ...(behalten ? {} : { shopId: "", shopName: "", lastError: null }),
+    },
+  );
 }
 
 /** Erste Adresse des Ablaufs: schickt den Browser zum Freigeben zu Etsy */
 export async function startEtsyConnection(actor: string): Promise<string> {
   const connection = await loadEtsyConnection();
   if (!connection) throw new EtsyError("Erst den App-Schlüssel der Etsy-App speichern.");
+  if (!connection.secret.sharedSecret) throw new EtsyError(GEHEIMNIS_FEHLT);
   const { verifier, challenge } = createPkce();
   const state = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
   await storeEtsySecret(actor, { ...connection.secret, pending: { state, verifier, ts: Date.now() } });
@@ -268,11 +292,11 @@ async function kontoFuerEtsy(actor: string) {
   });
 }
 
-/** Trennt die Verbindung: Token weg, Schlüssel und Geheimnis bleiben für einen neuen Anlauf */
+/** Trennt die Verbindung: Token weg, Schlüssel und Geheimnis bleiben für einen neuen Anlauf; ein nicht lesbares Geheimnis fehlt dann */
 export async function disconnectEtsyConnection(actor: string): Promise<void> {
-  const connection = await loadEtsyConnection();
+  const connection = await loadStored();
   if (!connection) return;
-  await storeEtsySecret(actor, { sharedSecret: connection.secret.sharedSecret }, { shopId: "", shopName: "", lastError: null });
+  await storeEtsySecret(actor, { sharedSecret: connection.secret?.sharedSecret ?? "" }, { shopId: "", shopName: "", lastError: null });
 }
 
 /** Entfernt den Zugang ganz; importierte Umsätze bleiben im Konto stehen */
@@ -282,12 +306,16 @@ export async function deleteEtsyConnection(actor: string): Promise<void> {
 
 /** Für die Einstellungen: Stand ohne Geheimnis und ohne Token */
 export async function etsySummary() {
-  const connection = await loadEtsyConnection();
+  const connection = await loadStored();
+  const unlesbar = connection !== null && !connection.secret;
   return {
     callbackUrl: etsyCallbackUrl(),
     scopes: ETSY_SCOPES,
     configured: connection !== null,
-    connected: Boolean(connection?.secret.refreshToken && connection.row.shopId),
+    // Mit nicht lesbarem Zugang (#4189) sagt es der Shop wie bei `etsyAbrufStand`; so lässt sich die Verbindung noch trennen
+    connected: Boolean(connection?.row.shopId && (unlesbar || connection.secret?.refreshToken)),
+    /** Kein Geheimnis gespeichert, oder es ist nicht mehr lesbar: Es muss (neu) eingetragen werden */
+    zugangFehlt: !connection?.secret?.sharedSecret,
     keystring: connection?.row.keystring ?? "",
     shopId: connection?.row.shopId ?? "",
     shopName: connection?.row.shopName ?? "",
@@ -297,7 +325,7 @@ export async function etsySummary() {
     sammelzeilen: connection?.row.sammelzeilen ?? true,
     rhythmus: (connection?.row.rhythmus ?? "taeglich") as EtsyRhythmus,
     lastSyncAt: connection?.row.lastSyncAt ?? null,
-    lastError: connection?.row.lastError ?? null,
+    lastError: unlesbar ? ZUGANG_UNLESBAR : (connection?.row.lastError ?? null),
     updatedAt: connection?.row.updatedAt ?? null,
     /** Offene Konflikte des Abrufs (#306): Bis sie geklärt sind, übernimmt Haben aus dem Etsy-Abruf nichts */
     konflikte: (await openConflicts()).filter((k) => k.provider === "etsy"),
