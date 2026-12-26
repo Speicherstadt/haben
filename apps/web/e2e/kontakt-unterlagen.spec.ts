@@ -60,10 +60,18 @@ test("Unterlage hochladen, öffnen, umbenennen und löschen", async ({ page }) =
   await aendern.getByRole("button", { name: "Speichern" }).click();
   await expect(aendern).toBeHidden();
   await expect(karte.getByRole("button", { name: "AVV ändern" })).toBeFocused();
+  // Das Datum bleibt, wenn nur die Bezeichnung neu ist
+  await expect(karte.getByText(/^01\.03\.2026 · Wartung 2026\.pdf/)).toBeVisible();
 
   await karte.getByRole("button", { name: "AVV löschen" }).click();
   const rueckfrage = page.getByRole("dialog", { name: "Unterlage „AVV“ löschen?" });
   await expect(rueckfrage).toContainText("§ 147 AO");
+  // Scheitert das Löschen, steht der Grund an der Unterlage (wie bei den Notizen)
+  await page.route(/_serverFn/, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await rueckfrage.getByRole("button", { name: "Löschen" }).click();
+  await expect(karte.locator(".history-row", { hasText: "AVV" }).getByRole("alert")).toBeVisible();
+  await page.unroute(/_serverFn/);
+  await karte.getByRole("button", { name: "AVV löschen" }).click();
   await rueckfrage.getByRole("button", { name: "Löschen" }).click();
   await expect(karte.getByText("Unterlage „AVV“ gelöscht.")).toBeFocused();
   expect((await page.request.get(adresse)).status()).toBe(404);

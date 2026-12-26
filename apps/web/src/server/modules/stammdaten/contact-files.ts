@@ -1,12 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { removeFiles } from "../../datei-entfernen.ts";
-import { type HochgeladeneDatei, pdfOderBildPruefen } from "../../datei-pruefen.ts";
+import { gepruefteDateiAblegen, type HochgeladeneDatei, pdfOderBildPruefen } from "../../datei-pruefen.ts";
 import { withActor } from "../../db/actor.ts";
-import { lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { loadFile, storeFile } from "../../storage.ts";
+import { loadFile } from "../../storage.ts";
 import { lockContacts } from "./contact-sperre.ts";
 
 /**
@@ -71,12 +70,10 @@ export async function addContactFile(actor: string, contactId: string, input: Co
       .from(f)
       .where(and(eq(f.contactId, contactId), eq(f.sha256, checked.sha256)));
     if (same) throw new ContactFileError(`Diese Datei liegt schon am Kontakt, als „${same.label}“.`);
-    // Erst die Sperre auf den Hash: Ein gleichzeitiges Löschen derselben Datei an anderer Stelle entfernte sie sonst wieder
-    await lockFileUse(tx, checked.sha256);
-    await storeFile(file.bytes);
+    const stored = await gepruefteDateiAblegen(tx, file, checked);
     const [created] = await tx
       .insert(f)
-      .values({ contactId, ...values, ...checked, size: file.bytes.byteLength, createdBy: actor })
+      .values({ contactId, ...values, ...stored, createdBy: actor })
       .returning({ id: f.id });
     return created!.id;
   });

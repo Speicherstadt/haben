@@ -1,5 +1,7 @@
+import { lockFileUse } from "./db/file-in-use.ts";
+import type { Tx } from "./db/index.ts";
 import { MAX_DOCUMENT_SIZE } from "./grenzen.ts";
-import { type DocumentKind, sha256Of, sniff } from "./storage.ts";
+import { type DocumentKind, sha256Of, sniff, storeFile } from "./storage.ts";
 
 export type HochgeladeneDatei = { bytes: Uint8Array; filename: string };
 export type GepruefteDatei = { sha256: string; mimeType: string; filename: string };
@@ -23,4 +25,14 @@ export function pdfOderBildPruefen(
   }
   const name = (file.filename.split(/[\\/]/).pop() ?? "").replace(/\p{Cc}/gu, "").trim();
   return { sha256: sha256Of(file.bytes), mimeType: typ.mimeType, filename: name.slice(-200) || art };
+}
+
+/**
+ * Geprüfte Datei ablegen; liefert, was eine neue Zeile braucht. Erst die Sperre auf den Hash: Ein gleichzeitiges Löschen
+ * derselben Datei an anderer Stelle entfernte sie sonst wieder. Vor dem ersten Audit-Eintrag aufrufen (Sperre der Hash-Kette).
+ */
+export async function gepruefteDateiAblegen(tx: Tx, file: HochgeladeneDatei, geprueft: GepruefteDatei): Promise<GepruefteDatei & { size: number }> {
+  await lockFileUse(tx, geprueft.sha256);
+  await storeFile(file.bytes);
+  return { ...geprueft, size: file.bytes.byteLength };
 }

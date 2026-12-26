@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 
 /*
  * Unterlagen am Kontakt (#4066): PDF und Bilder mit Bezeichnung und Datum, umbenennbar und löschbar, jede Änderung im Audit-Log.
@@ -8,6 +9,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  */
 
 const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.7\n${text}\n%%EOF`);
+const bytesOf = (text: string) => Uint8Array.from(text, (zeichen) => zeichen.charCodeAt(0));
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 describe.skipIf(!testDatabaseUrl)("Unterlagen am Kontakt (Postgres, #4066)", () => {
@@ -61,6 +63,21 @@ describe.skipIf(!testDatabaseUrl)("Unterlagen am Kontakt (Postgres, #4066)", () 
     expect(await files.loadContactFile(crypto.randomUUID())).toBeNull();
   });
 
+  it("nimmt auch WebP und HEIC vom Handy; bei gleichem Datum steht das zuletzt Hochgeladene oben", async () => {
+    const webp = await add(bytesOf("RIFF\x04\x00\x00\x00WEBP\xff"), { label: "Zuerst", filename: "vollmacht.webp" });
+    const heic = await add(bytesOf("\x00\x00\x00\x18ftypheic\xff"), { label: "Danach", filename: "IMG_0001.HEIC" });
+    expect(await files.loadContactFile(webp)).toMatchObject({ filename: "vollmacht.webp", mimeType: "image/webp" });
+    expect(await files.loadContactFile(heic)).toMatchObject({ filename: "IMG_0001.HEIC", mimeType: "image/heic" });
+    expect((await files.listContactFiles(nordwerk)).map((file) => file.label)).toEqual(["Danach", "Zuerst"]);
+  });
+
+  it("speichert auch ein neues Datum allein", async () => {
+    const id = await add(pdf("vertrag"));
+    expect(await files.updateContactFile(lena, id, { label: "Wartungsvertrag", date: "2026-04-01" })).toBe(true);
+    expect(await files.listContactFiles(nordwerk)).toMatchObject([{ label: "Wartungsvertrag", date: "2026-04-01" }]);
+    expect(await audit()).toHaveLength(2);
+  });
+
   it("schreibt Hochladen, Umbenennen und Löschen ins Audit-Log; Unverändertes zählt nicht", async () => {
     const id = await add(pdf("vertrag"));
     expect(await files.updateContactFile(lena, id, { label: "Rahmenvertrag", date: "2026-04-01" })).toBe(true);
@@ -99,6 +116,41 @@ describe.skipIf(!testDatabaseUrl)("Unterlagen am Kontakt (Postgres, #4066)", () 
     await expect(add(pdf("x"), { date: "2026-02-30" })).rejects.toThrow("Datum fehlt oder gibt es nicht");
     await expect(add(pdf("x"), {}, crypto.randomUUID())).rejects.toThrow("Kontakt nicht gefunden.");
     expect(await files.listContactFiles(nordwerk)).toHaveLength(1);
+  });
+
+  describe("gleichzeitig mit anderen Vorgängen", () => {
+    const kontakt = (halter: postgres.TransactionSql) => halter`select id from contacts where id = ${nordwerk} for update`;
+
+    it("legt dieselbe Datei aus zwei Tabs nur einmal ab und nennt beim zweiten Mal den Grund", async () => {
+      const hochladen = () => add(pdf("vertrag"));
+      expect(await sperrtest(sql).gleichzeitig(kontakt, hochladen, hochladen)).toEqual(["Diese Datei liegt schon am Kontakt, als „Wartungsvertrag“."]);
+      expect(await files.listContactFiles(nordwerk)).toHaveLength(1);
+    });
+
+    it("lehnt das Hochladen ab, wenn der Kontakt gerade gelöscht wird", async () => {
+      const { deleteContact } = await import("./contact-loeschen.ts");
+      const fehler = await sperrtest(sql).gleichzeitig(
+        kontakt,
+        () => deleteContact(lena, nordwerk),
+        () => add(pdf("vertrag")),
+      );
+      expect(fehler).toEqual(["Kontakt nicht gefunden."]);
+    });
+
+    // Das Löschen hat seine Zeile schon entfernt und wartet nur noch darauf, die Datei zu entfernen
+    it("behält eine Datei, die an einem anderen Kontakt dazukommt, während sie hier gelöscht wird", async () => {
+      const bytes = pdf("rahmenvertrag für beide");
+      const sha256 = storage.sha256Of(bytes);
+      const hier = await add(bytes);
+      const fehler = await sperrtest(sql).gleichzeitig(
+        (halter) => halter`select pg_advisory_xact_lock(hashtextextended(${`haben-datei:${sha256}`}, 0))`,
+        () => files.deleteContactFile(lena, hier),
+        () => add(bytes, {}, rheinpixel),
+      );
+      expect(fehler).toEqual([]);
+      expect(await files.listContactFiles(nordwerk)).toEqual([]);
+      expect(new Uint8Array(await storage.loadFile(sha256))).toEqual(bytes);
+    });
   });
 
   it("lässt einen Kontakt erst löschen, wenn keine Unterlage mehr da ist", async () => {
