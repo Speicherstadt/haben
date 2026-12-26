@@ -4401,8 +4401,15 @@
     {
       "idx": 628,
       "version": "7",
-      "when": 1798244717905,
-      "tag": "0628_uebersicht_karten",
+      "when": 1798244193329,
+      "tag": "0628_guthaben_verrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 629,
+      "version": "7",
+      "when": 1798267678900,
+      "tag": "0629_uebersicht_karten",
       "breakpoints": true
     }
   ]
