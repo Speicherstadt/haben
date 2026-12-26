@@ -235,3 +235,115 @@ test("Lieferscheine: festgeschriebener mit PDF-Knöpfen, Entwurf ohne PDF-Knöpf
     }
   }
 });
+
+type Geteilt = { name: string; type: string; anfang: string }[];
+
+/**
+ * Stellt das Teilen-Menü nach, das Chromium unter Linux nicht hat, und merkt sich, was ankommt. Mit `fehler` lehnt es ab:
+ * `AbortError` ist Abbrechen, `NotAllowedError` eine Datei, die der Browser nicht teilt.
+ */
+async function teilenNachstellen(page: Page, fehler?: "AbortError" | "NotAllowedError") {
+  await page.addInitScript((name) => {
+    const geteilt: Geteilt[] = [];
+    const lesen = async (datei: File) => ({ name: datei.name, type: datei.type, anfang: (await datei.text()).slice(0, 5) });
+    Object.assign(window, { geteilt });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: (data?: ShareData) => Boolean(data?.files?.length) });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => {
+        if (!navigator.userActivation.isActive) throw new DOMException("Kein Tipp", "NotAllowedError");
+        geteilt.push(await Promise.all((data.files ?? []).map(lesen)));
+        if (name) throw new DOMException("Nachgestellt", name);
+      },
+    });
+  }, fehler);
+}
+
+const geteilt = (page: Page) => page.evaluate(() => (window as unknown as { geteilt: Geteilt[] }).geteilt);
+
+const zeileMit = (page: Page, text: string | RegExp) => page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasText: text }).first();
+const festgeschrieben = (page: Page) => page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasNotText: "Entwurf" }).first();
+
+async function teilenAusMenue(zeile: Locator) {
+  await zeile.getByRole("button", { name: /^Aktionen:/ }).click();
+  await zeile.getByRole("menuitem", { name: "Teilen" }).click();
+}
+
+test("Teilen am Handy gibt die Datei mit dem Namen des Downloads weiter, Abbrechen zeigt keinen Fehler (#4054)", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await teilenNachstellen(page, "AbortError");
+  for (const pfad of ["/rechnungen", "/angebote", "/auftragsbestaetigungen", "/lieferscheine"]) {
+    await gehe(page, pfad);
+    const zeile = festgeschrieben(page);
+    const download = await page.request.get((await zeile.getByRole("link", { name: /^PDF herunterladen:/, includeHidden: true }).getAttribute("href"))!);
+    const name = decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(download.headers()["content-disposition"]!)![1]!);
+    await teilenAusMenue(zeile);
+    await expect.poll(async () => (await geteilt(page))[0]?.[0], pfad).toEqual({ name, type: "application/pdf", anfang: "%PDF-" });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});
+
+test("Teilen steht auf der Seite der Rechnung, bei Entwürfen und ohne Unterstützung im Browser fehlt es (#4054)", async ({ page, browser }) => {
+  await teilenNachstellen(page);
+  await gehe(page, "/lieferscheine");
+  const entwurf = zeileMit(page, "Entwurf");
+  await entwurf.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await expect(entwurf.getByRole("menuitem", { name: "Entwurf öffnen" })).toBeVisible();
+  await expect(entwurf.getByRole("menuitem", { name: "Teilen" })).toHaveCount(0);
+
+  await gehe(page, "/rechnungen");
+  const rechnung = (await festgeschrieben(page).locator("a.table-row").getAttribute("href"))!;
+  await gehe(page, rechnung);
+  await page.getByRole("button", { name: "Teilen", exact: true }).click();
+  await expect.poll(async () => (await geteilt(page)).length).toBe(1);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  const ohne = await browser.newPage({ storageState: SESSION, viewport: LAPTOP });
+  try {
+    await ohne.addInitScript(() => {
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
+    });
+    await gehe(ohne, rechnung);
+    await expect(ohne.getByRole("link", { name: "PDF herunterladen" })).toBeVisible();
+    await expect(ohne.getByRole("button", { name: "Teilen", exact: true })).toHaveCount(0);
+  } finally {
+    await ohne.close();
+  }
+});
+
+test("Teilen fragt nach langem Laden noch einmal und bietet sonst das Herunterladen an (#4054)", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await teilenNachstellen(page, "NotAllowedError");
+  await gehe(page, "/angebote");
+  const zeile = festgeschrieben(page);
+  const dialog = page.getByRole("dialog");
+
+  // Die Datei kommt erst, wenn der Test es sagt
+  const { promise: angekommen, resolve: liefern } = Promise.withResolvers<void>();
+  await page.route("**/api/angebot/*?download", async (route) => {
+    await angekommen;
+    await route.continue();
+  });
+  await teilenAusMenue(zeile);
+  await expect(dialog).toContainText("Wird geladen …");
+  await expect(dialog.getByRole("button", { name: "Teilen" })).toBeDisabled();
+  liefern();
+  await expect(dialog).toContainText("Jetzt teilen?");
+  expect(await geteilt(page)).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Teilen" }).click();
+
+  await expect(dialog).toContainText("Dieser Browser kann das nicht teilen");
+  expect(await geteilt(page)).toHaveLength(1);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^Angebot-.+\.pdf$/);
+  await expect(dialog).toHaveCount(0);
+
+  await page.unroute("**/api/angebot/*?download");
+  await page.route("**/api/angebot/*?download", (route) => route.abort());
+  await teilenAusMenue(zeile);
+  await expect(dialog).toContainText("Haben ist gerade nicht erreichbar.");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+});
