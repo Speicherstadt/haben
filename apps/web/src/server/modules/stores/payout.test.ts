@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ParsedStatement } from "@haben/import";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
@@ -156,10 +156,12 @@ describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($konte
     expect(await stores.storePayoutView(deposit)).toBeNull();
   });
 
-  it("Google: Ein Eingang, der nicht genau den gewählten Monaten entspricht, bucht nichts", async () => {
+  it("Google: Ein Eingang mit Abweichung ohne Anfangsbestand bucht nichts", async () => {
     const deposit = await idOf("bank-google-2");
     const view = await stores.storePayoutView(deposit);
-    await expect(stores.takeOverStorePayout(actor, { transactionId: deposit, monthIds: [view!.months[0]!.id] })).rejects.toThrow(/Google zahlt in Euro genau/);
+    await expect(stores.takeOverStorePayout(actor, { transactionId: deposit, monthIds: [view!.months[0]!.id] })).rejects.toThrow(
+      /Der Eingang muss zu den Monatsbeträgen/,
+    );
     const [count] = await sql`select count(*)::int as n from bank_transactions where bank_reference like 'googleplay-payout-%'`;
     expect(count!.n).toBe(1);
   });
@@ -253,7 +255,7 @@ describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($konte
     await put(ids.privat, {
       format: "dkb-csv",
       accountIban: PRIVAT_IBAN,
-      transactions: [tx("2026-12-28", 1200, "Google Payment Ireland Ltd", "bank-privat-google")],
+      transactions: [tx("2026-10-28", 1200, "Google Payment Ireland Ltd", "bank-privat-google")],
     });
     const deposit = await idOf("bank-privat-google");
     const view = await stores.storePayoutView(deposit);
@@ -301,5 +303,80 @@ describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($konte
     // Das Konto des Stores steht für den Fiskalmonat auf null: die Auszahlung erfasst keine zweite Einnahme
     const [balance] = await sql`select sum(amount)::int as s from bank_transactions where bank_account_id = ${ids.apple}`;
     expect(balance!.s).toBe(0);
+  });
+
+  it("Google: zahlt den Anfangsbestand nur einmal und ohne weitere Erlösbuchung aus (#3382)", async () => {
+    await bank.updateAccount(actor, { id: ids.google, name: "Google Play", anfangsbestand: { stichtag: "2026-10-31", betrag: 70 } });
+    await put(ids.google, {
+      format: "googleplay-earnings",
+      transactions: [
+        tx("2026-11-30", 6426, "Google Play", "googleplay-earnings-2026-11"),
+        tx("2026-12-31", 2000, "Google Play", "googleplay-earnings-2026-12"),
+      ],
+    });
+    const [account] = await sql`select id from bank_accounts where iban = ${IBAN}`;
+    await put(account!.id, {
+      format: "dkb-csv",
+      accountIban: IBAN,
+      transactions: [
+        tx("2026-12-28", 6496, "Google Payment Ireland Ltd", "bank-google-mit-bestand"),
+        tx("2027-01-28", 2001, "Google Payment Ireland Ltd", "bank-google-bestand-verbraucht", 1),
+      ],
+    });
+    const deposit = await idOf("bank-google-mit-bestand");
+    const month = await idOf("googleplay-earnings-2026-11");
+    const offer = await stores.storePayoutView(deposit);
+    expect(await stores.takeOverStorePayout(actor, { transactionId: deposit, monthIds: [month] })).toEqual({ difference: 0 });
+    expect(offer!.months.find((entry) => entry.id === month)?.suggested).toBe(true);
+    expect(await ledger(await idOf(`googleplay-payout-${deposit}`))).toEqual([
+      { account: c.transit, debit: 6496, credit: 0 },
+      { account: c.google, debit: 0, credit: 6496 },
+    ]);
+    const [payout] = await sql`select difference_transaction_id from store_payouts where bank_transaction_id = ${deposit}`;
+    expect(payout!.difference_transaction_id).toBeNull();
+
+    const next = await idOf("bank-google-bestand-verbraucht");
+    const nextMonth = await idOf("googleplay-earnings-2026-12");
+    await expect(stores.takeOverStorePayout(actor, { transactionId: next, monthIds: [nextMonth] })).rejects.toThrow(/Der Eingang muss zu den Monatsbeträgen/);
+    expect(await ledger(next)).toEqual([]);
+    const nextOffer = await stores.storePayoutView(next);
+    expect(nextOffer!.months.find((entry) => entry.id === nextMonth)?.suggested).toBe(false);
+  });
+
+  it("Google: Eine alte Korrektur erhöht den verfügbaren Anfangsbestand nicht", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+      await bank.updateAccount(actor, { id: ids.google, name: "Google Play", anfangsbestand: { stichtag: "2026-12-31", betrag: 1000 } });
+    } finally {
+      vi.useRealTimers();
+    }
+    await put(ids.google, {
+      format: "googleplay-earnings",
+      transactions: [
+        tx("2026-12-31", -10000, "Google Play", "googleplay-earnings-2026-12-korrektur"),
+        tx("2027-01-31", 15000, "Google Play", "googleplay-earnings-2027-01"),
+        tx("2027-02-28", 2000, "Google Play", "googleplay-earnings-2027-02"),
+      ],
+    });
+    const [account] = await sql`select id from bank_accounts where iban = ${IBAN}`;
+    await put(account!.id, {
+      format: "dkb-csv",
+      accountIban: IBAN,
+      transactions: [
+        tx("2027-02-26", 6001, "Google Payment Ireland Ltd", "bank-google-korrektur-zu-viel"),
+        tx("2027-02-27", 5800, "Google Payment Ireland Ltd", "bank-google-korrektur-passend", 1),
+        tx("2027-03-26", 2201, "Google Payment Ireland Ltd", "bank-google-korrektur-rest", 2),
+      ],
+    });
+    const monthIds = [await idOf("googleplay-earnings-2026-12-korrektur"), await idOf("googleplay-earnings-2027-01")];
+    const tooMuch = await idOf("bank-google-korrektur-zu-viel");
+    await expect(stores.takeOverStorePayout(actor, { transactionId: tooMuch, monthIds })).rejects.toThrow(/Der Eingang muss zu den Monatsbeträgen/);
+    const deposit = await idOf("bank-google-korrektur-passend");
+    expect(await stores.takeOverStorePayout(actor, { transactionId: deposit, monthIds })).toEqual({ difference: 0 });
+    const next = await idOf("bank-google-korrektur-rest");
+    await expect(stores.takeOverStorePayout(actor, { transactionId: next, monthIds: [await idOf("googleplay-earnings-2027-02")] })).rejects.toThrow(
+      /Der Eingang muss zu den Monatsbeträgen/,
+    );
   });
 });
