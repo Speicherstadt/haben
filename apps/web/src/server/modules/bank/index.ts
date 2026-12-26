@@ -35,6 +35,7 @@ export {
   vorgangVerwerfen as fintsVerwerfen,
 } from "./fints-vorgang.ts";
 export { BankError, KontoWaehlenError } from "./bank-error.ts";
+export { type Abbuchungsreihe, dauerbelegNichtVorschlagen, dauerbelegReihen, dauerbelegReiheZu } from "./abbuchungsreihen.ts";
 export {
   auszugAendern,
   auszugAendernSchema,
@@ -77,7 +78,8 @@ export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-no
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
 export { umsaetzeMitStand, umsatzMitStand, type UmsatzMitStand } from "./umsatz-stand.ts";
-export { openItems, restNachOffenen } from "./offene-posten.ts";
+export { openItems } from "./offene-posten.ts";
+export { korrekturStaende, restNachKorrekturen, type StandDerKorrektur } from "./rest-nach-korrekturen.ts";
 export { eingangZurRechnungOffen } from "./eingang-zur-rechnung.ts";
 export { learnedDirectSuggestions } from "./learned-suggestions.ts";
 export { allocateTransfer, allocateTransferIn, freieGegenbuchungen, transferSchema, type FreieGegenbuchung } from "./transfers.ts";
@@ -230,6 +232,7 @@ export {
   settlementSchema,
   type SettlementInput,
 } from "./verrechnung.ts";
+export { settleWithTopUp, topUpCandidates, topUpSettlementSchema } from "./guthaben-verrechnung.ts";
 export { bankCsvMappingSchema, csvZuordnungSchema, importCsvZuordnung, importStatementFile, type CsvImportResult } from "./csv-zuordnung.ts";
 export { klaerungView, openConflicts, recordRefusedBatch, resolveConflict, resolveConflictSchema } from "./import-konflikt.ts";
 export { cutoverDates } from "./andere-importe.ts";
