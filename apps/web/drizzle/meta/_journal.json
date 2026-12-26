@@ -4446,6 +4446,20 @@
       "when": 1798281479791,
       "tag": "0634_leistungen_artikel_sperre",
       "breakpoints": true
+    },
+    {
+      "idx": 635,
+      "version": "7",
+      "when": 1798287794042,
+      "tag": "0635_kontakt_bankverbindungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 636,
+      "version": "7",
+      "when": 1798287800693,
+      "tag": "0636_kontakt_bankverbindungen_daten",
+      "breakpoints": true
     }
   ]
 }

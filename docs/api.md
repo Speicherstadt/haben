@@ -206,6 +206,13 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 - **Ändern:** Anders als bei Rechnungen lässt sich die Referenz ändern: `PATCH /kontakte/{id}` mit beiden Feldern setzt oder ersetzt sie, beide `null` entfernen sie, ohne die Felder bleibt sie. Trägt ein anderer Kontakt sie schon, kommt `409` mit dessen `existingId`; ohne `existingId` hat sich der Kontakt [während des Aufrufs mehrmals geändert](#beispiele).
 - Die Referenz gehört zum Kontakt, nicht zu einer Version; jede [Version](kontakte.md) hält fest, welche Referenz damals galt. Die Webhooks `kontakt.angelegt` und `kontakt.geaendert` nennen wie alle Ereignisse nur den Kontakt; die Referenz liest der Empfänger mit `GET /kontakte/{id}`. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) geht sie mit.
 
+## Bankverbindungen am Kontakt
+
+`iban` am Kontakt ist die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen), `bankverbindungen` die ganze Liste mit `iban`, `bic`, `kontoinhaber`, `bezeichnung`, `bevorzugt` und `aktiv`.
+
+- **Nur `iban` senden** geht wie bisher: Eine neue ersetzt die bevorzugte, eine schon hinterlegte wird die bevorzugte. Weitere bleiben. Eine deaktivierte lehnt die API mit `422` ab: Aktivieren geht nur über die Liste.
+- **`bankverbindungen` senden** ersetzt die ganze Liste. Genau eine der aktiven ist bevorzugt, keine IBAN steht doppelt. Schickst du `iban` mit, muss sie die bevorzugte sein. Eine IBAN, an die schon eine Überweisung ging, darf nicht fehlen, nur `aktiv: false` tragen; sonst `422`.
+
 ## Zahlungsziel am Kontakt
 
 `paymentTermDays` am Kontakt ist das [Zahlungsziel des Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden) in ganzen Tagen von 0 bis 120, `null` heißt „wie in den Firmendaten“. `POST /rechnungen` und `POST /rechnungen/wiederkehrend` nehmen es, wenn sie kein eigenes `paymentTermDays` nennen; ein gesendeter Wert geht vor. Das Skonto richtet sich nach dem Ziel, das dann gilt. `PATCH /kontakte/{id}` ohne das Feld lässt es stehen. Ist eine Skontostufe des Kunden länger als sein Zahlungsziel, antwortet die API mit `422` und nennt die Stufe, auch wenn du nur eins von beiden änderst.

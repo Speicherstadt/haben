@@ -37,9 +37,11 @@ export const articleOptions = (articles: Article[]) =>
 /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
 export const activeUnitLabels = (units: Unit[]) => units.filter((unit) => !unit.archivedAt).map((unit) => unit.label);
 
-/** Ein Kontakt, wie `role` ihn sehen darf: „vertrieb“ (#607) ohne Bankverbindung und Nummern aus der Buchhaltung */
-export const kontaktFuerRolle = <T extends { iban: unknown; debitorNr: unknown; kreditorNr: unknown }>(contact: T, role: string): T =>
-  role === "vertrieb" ? { ...contact, iban: null, debitorNr: null, kreditorNr: null } : contact;
+/** Ein Kontakt, wie `role` ihn sehen darf: „vertrieb“ (#607) ohne Bankverbindungen und Nummern aus der Buchhaltung */
+export const kontaktFuerRolle = <T extends { iban: unknown; bankverbindungen: unknown; debitorNr: unknown; kreditorNr: unknown }>(
+  contact: T,
+  role: string,
+): T => (role === "vertrieb" ? { ...contact, iban: null, bankverbindungen: [], debitorNr: null, kreditorNr: null } : contact);
 
 /** Textbausteine zum Einfügen, mit „Standard für“ und Markenprofil (#245): Beim Wechsel des Profils wechseln unveränderte Texte mit */
 const textBlockOptions = (blocks: Awaited<ReturnType<typeof listTextBlocks>>) =>

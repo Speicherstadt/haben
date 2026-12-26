@@ -79,6 +79,20 @@ function useGeaendert() {
   };
 }
 
+/**
+ * Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit
+ * Zurückleeren nicht als Änderung zählt
+ */
+function useKommunikation(initial: ContactInput, onGeaendert: (geaendert: boolean) => void) {
+  const [kommunikation, setKommunikation] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
+  const [ausgangsstand] = useState(() => kommunikationStand(kommunikation));
+  const aendern = (liste: KommunikationEintrag[]) => {
+    setKommunikation(liste);
+    onGeaendert(kommunikationStand(liste) !== ausgangsstand);
+  };
+  return [kommunikation, aendern] as const;
+}
+
 interface ContactFormProps {
   contact: Contact | null;
   nextNumber?: string | null;
@@ -106,6 +120,8 @@ interface ContactFormProps {
   anlegenText?: string;
   /** Vorhandene Tags und die des Kontakts (#2377); ohne steht kein Feld „Tags“ da */
   tags?: { options: readonly TagChoice[]; initial: readonly string[] };
+  /** Kontaktseite: Die IBANs stehen in der Karte „Bankverbindungen“ (#915), das Formular zeigt und speichert keine */
+  bankInKarte?: boolean;
 }
 
 /**
@@ -130,6 +146,7 @@ export function ContactForm({
   firmenZahlungsziel,
   anlegenText = "Kontakt anlegen",
   tags,
+  bankInKarte = false,
 }: ContactFormProps) {
   const [ustId, setUstId] = useState(contact?.ustId ?? prefill?.ustId ?? "");
   // Skonto: null = Vorgabe aus den Einstellungen; eigene Stufen, leer = ohne Skonto
@@ -144,22 +161,16 @@ export function ContactForm({
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
   const personenkonten = usePersonenkonten(initial, weitereOffen);
-  // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit Zurückleeren nicht als Änderung zählt
-  const [kommunikation, setKommunikationState] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
-  const [ausgangsKommunikation] = useState(() => kommunikationStand(kommunikation));
-  const setKommunikation = (liste: KommunikationEintrag[]) => {
-    setKommunikationState(liste);
-    setKommunikationGeaendert(kommunikationStand(liste) !== ausgangsKommunikation);
-  };
+  const [kommunikation, setKommunikation] = useKommunikation(initial, setKommunikationGeaendert);
   const address = useContactAddress(initial, contact, () => setAndereGeaendert(true));
   const onOrt = (ort: string) => setOrtGeaendert(ort !== initial.ort);
-  const [iban, setIban] = useState(ibanAnzeige(initial.iban));
+  const [iban, setIban] = useState(ibanAnzeige(initial.iban ?? ""));
   const pruefung = useSubmitCheck(
     {
       plz: plzFehler(contact, address.land, address.plz),
       vatTerritory: address.bestaetigungsProblem,
       ustId: ustIdFehler(contact, ustId),
-      iban: ibanFehler(contact, iban),
+      iban: bankInKarte ? null : ibanFehler(contact, iban),
     },
     { feldregeln: true },
   );
@@ -211,7 +222,12 @@ export function ContactForm({
           plzFehler={pruefung.error("plz")}
           bestaetigungsFehler={pruefung.error("vatTerritory")}
         />
-        <ContactTax ustId={ustId} onUstId={setUstId} iban={iban} onIban={setIban} error={pruefung.error} ibanSuggestion={ibanSuggestion} />
+        <ContactTax
+          ustId={ustId}
+          onUstId={setUstId}
+          iban={bankInKarte ? null : { value: iban, onChange: setIban, suggestion: ibanSuggestion }}
+          error={pruefung.error}
+        />
         <ContactInvoices initial={initial} />
         <ContactWeitereAngaben
           initial={initial}
@@ -347,7 +363,7 @@ function useKontaktSpeichern({
     setVersucht(true);
     if (!check()) return;
     const daten = new FormData(event.currentTarget);
-    const eingaben = kontaktEingaben(daten, ownSkonto, skontoRows, kommunikation);
+    const eingaben = kontaktEingaben(daten, ownSkonto, skontoRows, kommunikation, contact?.iban);
     personenkonten.zuruecksetzen();
     if (eingaben instanceof Error) {
       setNotice(personenkonten.zeigen(eingaben) ? null : { tone: "danger", text: eingaben.message });

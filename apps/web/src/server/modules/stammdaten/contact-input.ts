@@ -20,6 +20,7 @@ import {
 } from "@haben/core";
 import { z } from "zod";
 import { kommunikationSchema } from "./kommunikation.ts";
+import { kontaktBankverbindungenSchema } from "./kontakt-bankverbindungen.ts";
 import { lieferanschriftenSchema } from "./lieferanschriften.ts";
 
 function personenkonto(rolle: PersonenkontoRolle) {
@@ -75,13 +76,24 @@ export const contactSchema = z.object({
       .trim()
       .regex(/^[A-Z]{2}[0-9A-Z+*.]{2,12}$/, "USt-IdNr. hat die Form DE123456789"),
   ]),
-  iban: z.union([
-    z.literal(""),
-    z
-      .string()
-      .trim()
-      .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ohne Leerzeichen"),
-  ]),
+  /** Bevorzugte Bankverbindung; fehlt = unverändert, neu = keine */
+  iban: z
+    .optional(
+      z.union([
+        z.literal(""),
+        z
+          .string()
+          .trim()
+          .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ohne Leerzeichen"),
+      ]),
+    )
+    .describe(
+      "Bevorzugte IBAN: An sie überweist Haben. Eine noch nicht hinterlegte ersetzt die bevorzugte Bankverbindung, eine hinterlegte aktive wird die bevorzugte; fehlt: unverändert. Neben bankverbindungen muss sie deren bevorzugte nennen",
+    ),
+  /** Alle Bankverbindungen (#915); fehlt = unverändert */
+  bankverbindungen: z
+    .optional(kontaktBankverbindungenSchema)
+    .describe("Alle Bankverbindungen des Kontakts, genau eine aktive mit bevorzugt: true; ersetzt die bisherige Liste, fehlt: unverändert"),
   leitwegId: z.string().trim().max(46, "Leitweg-ID: höchstens 46 Zeichen"),
   /** Unsere Lieferantennummer beim Kunden (#711), im XML Verkäuferkennung BT-29; fehlt = leer */
   unsereLieferantennummer: z.string().trim().max(40, "Unsere Lieferantennummer: höchstens 40 Zeichen").default(""),
