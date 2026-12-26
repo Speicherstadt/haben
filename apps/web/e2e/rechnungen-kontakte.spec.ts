@@ -2492,3 +2492,100 @@ test("Rechnungsliste findet eine Rechnung in Fremdwährung über beide Beträge 
   await suche.fill("5.712,01");
   await expect(zeilen).toHaveCount(0);
 });
+
+/** Abrufe der Rechnungsliste: die einzige Server-Funktion der Seite, die den Stand der Adresse mitschickt */
+const listenAbruf = (url: URL) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"status"'));
+
+test("Rechnungsliste unter 500 Rechnungen: Filter wechseln und suchen fragt den Server nicht nach der Liste (#4128)", async () => {
+  await go("/rechnungen");
+  const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+  const zeilen = page.getByRole("region", { name: "Rechnungsliste" }).locator("a.table-row");
+  const alle = await zeilen.count();
+  const abrufe: string[] = [];
+  await page.route(listenAbruf, (route) => {
+    abrufe.push(route.request().url());
+    return route.abort();
+  });
+  await filter.getByRole("link", { name: "Entwürfe", exact: true }).click();
+  await expect(page).toHaveURL(/status=entwurf/);
+  await expect(zeilen.filter({ hasNotText: "Entwurf" })).toHaveCount(0);
+  await filter.getByRole("searchbox").fill("gibt es nicht");
+  await expect(page).toHaveURL(/suche=/);
+  await expect(zeilen).toHaveCount(0);
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(zeilen).toHaveCount(alle);
+  await page.unroute(listenAbruf);
+  expect(abrufe).toEqual([]);
+});
+
+test("Rechnungsliste: höchstens 500 Zeilen, Filter, Suche und Zähler gelten für alle (#4128)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF));
+  // Ältere Entwürfe als alle bisherigen Rechnungen, also unten in der Liste; der älteste mit eigenem Kunden
+  await alsE2e(
+    sql,
+    (tx) => tx`insert into invoices (issue_date, due_date, net, tax, gross, buyer, intro)
+      select date '2020-01-01' - g, date '2020-01-15' - g, 1000, 0, 1000,
+        jsonb_build_object('name', case when g = 510 then 'Grenzwerk Uralt' else 'Grenzkunde' end), 'grenze-4128'
+      from generate_series(1, 510) g`,
+  );
+  try {
+    const [{ alle, entwuerfe } = { alle: 0, entwuerfe: 0 }] = await sql<{ alle: number; entwuerfe: number }[]>`
+      select count(*)::int as alle, (count(*) filter (where status = 'draft'))::int as entwuerfe from invoices`;
+    const liste = page.getByRole("region", { name: "Rechnungsliste" });
+    const zeilen = liste.locator("a.table-row");
+    const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+    const zaehler = filter.getByRole("status");
+    await go("/rechnungen");
+    await expect(zeilen).toHaveCount(500);
+    await expect(liste).toContainText(`Angezeigt sind die ersten 500 von ${alle} Rechnungen.`);
+    await expect(zaehler).toHaveText(`${alle} Rechnungen`);
+    // Die Symbole der Zeilen verweisen auf den einen Vorrat der Liste und sind zu sehen
+    const verweis = await zeilen.first().locator("xpath=..").locator("svg[data-icon='more'] use").first().getAttribute("href");
+    await expect(page.locator(`symbol[id="${verweis!.slice(1)}"] circle`)).toHaveCount(3);
+
+    await filter.getByRole("link", { name: "Entwürfe", exact: true }).click();
+    await expect(zaehler).toHaveText(`${entwuerfe} von ${alle} Rechnungen`);
+    await expect(liste).toContainText(`Angezeigt sind die ersten 500 von ${entwuerfe} Rechnungen.`);
+
+    // Bis die Antwort da ist, stehen die alten Zeilen blass da, ohne ihre Zahlen
+    await page.route(listenAbruf, async (route) => {
+      await new Promise((weiter) => setTimeout(weiter, 1500));
+      await route.continue().catch(() => {});
+    });
+    await filter.getByRole("searchbox").fill("grenzwerk");
+    await expect(liste.locator(".table")).toHaveAttribute("aria-busy", "true");
+    await expect(zaehler).toHaveText("Lädt …");
+    await expect(liste).not.toContainText("Angezeigt sind");
+    await expect(zeilen).toHaveCount(1);
+    await page.unroute(listenAbruf);
+    await expect(zeilen.first()).toContainText("Grenzwerk Uralt");
+    await expect(zaehler).toHaveText(`1 von ${alle} Rechnungen`);
+    await expect(liste.locator(".table")).not.toHaveAttribute("aria-busy", "true");
+
+    // Zurück von der Rechnung und neu geladen: dieselbe Auswahl
+    await zeilen.first().click();
+    await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+    await page.goBack();
+    await expect(filter.getByRole("searchbox")).toHaveValue("grenzwerk");
+    await expect(zeilen).toHaveCount(1);
+    await page.reload();
+    await expect(zeilen).toHaveCount(1);
+    await expect(filter.getByRole("link", { name: "Entwürfe", exact: true })).toHaveAttribute("aria-current", "page");
+
+    // Ohne Treffer nennt die Liste die Suche des Servers, „Filter zurücksetzen“ zeigt wieder alle
+    await filter.getByRole("searchbox").fill("gibt es nicht");
+    await expect(liste).toContainText("Keine Rechnung passt zu „gibt es nicht“ unter „Entwürfe“.");
+    await liste.getByRole("link", { name: "Filter zurücksetzen" }).click();
+    await expect(zeilen).toHaveCount(500);
+    await expect(page).toHaveURL(/\/rechnungen$/);
+
+    // Eine Adresse mit Zeitraum jenseits der ersten 500
+    await go("/rechnungen?bis=2018-08-31");
+    await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Rechnungen$`));
+    await expect(zeilen.last()).toContainText("Grenzwerk Uralt");
+  } finally {
+    await page.unroute(listenAbruf);
+    await alsE2e(sql, (tx) => tx`delete from invoices where intro = 'grenze-4128' and status = 'draft'`);
+    await sql.end();
+  }
+});

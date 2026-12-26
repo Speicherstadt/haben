@@ -355,7 +355,7 @@ An der Rechnung sind es dann gewöhnliche [Anhänge](#zusätzliche-anhänge). Ve
 
 ## Rechnungsliste und Status
 
-Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete.
+Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete. Die Liste zeigt höchstens 500 Rechnungen; Suche, Filter und die Zahlen darüber gelten trotzdem für alle.
 
 Rechts in jeder Zeile lädt **PDF herunterladen** das PDF, **Drucken** öffnet es in einem neuen Tab. Das Menü `⋯` öffnet die Rechnung, legt mit **Kopieren** einen neuen Entwurf an (wie **Kopieren** an der [festgeschriebenen Rechnung](#festgeschriebene-rechnung)) und löscht einen Entwurf nach einer Rückfrage. Am Handy stehen alle diese Aktionen im Menü `⋯`.
 

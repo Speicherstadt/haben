@@ -61,7 +61,7 @@ export function zaehlerText(gezeigt: number, gesamt: number, [einzahl, mehrzahl,
 }
 
 /**
- * Satz unter einer Liste, die der Server begrenzt (Belege, Bank): „Angezeigt sind die ersten 500 von 1.234 Umsätzen.“;
+ * Satz unter einer Liste, die der Server begrenzt (Belege, Bank, Rechnungen): „Angezeigt sind die ersten 500 von 1.234 Umsätzen.“;
  * ohne bekannte Zahl der Treffer nur die Grenze
  */
 export function grenzeText(gezeigt: number, treffer: number | null, [, mehrzahl, mehrzahlDativ = mehrzahl]: readonly [string, string, string?]): string {

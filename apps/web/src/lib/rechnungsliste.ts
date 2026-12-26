@@ -36,9 +36,9 @@ type Profil = { id: string; isDefault: boolean };
 const vomProfil = (rechnung: { markenprofil: string | null }, profil: Profil) =>
   rechnung.markenprofil === profil.id || (profil.isDefault && rechnung.markenprofil === null);
 
-/** Profile für den Filter: nur die mit Rechnungen, das gewählte bleibt (DESIGN.md, Filter über Listen) */
-export const profileMitRechnungen = <P extends Profil>(profile: readonly P[], liste: readonly { markenprofil: string | null }[], gewaehlt?: string): P[] =>
-  profile.filter((p) => p.id === gewaehlt || liste.some((r) => vomProfil(r, p)));
+/** Profile für den Filter: nur die mit Rechnungen (`marken` nennt ihre Profile), das gewählte bleibt (DESIGN.md, Filter über Listen) */
+export const profileMitRechnungen = <P extends Profil>(profile: readonly P[], marken: readonly (string | null)[], gewaehlt?: string): P[] =>
+  profile.filter((p) => p.id === gewaehlt || marken.some((markenprofil) => vomProfil({ markenprofil }, p)));
 
 /**
  * Die Suche ist schon angewendet. Der Chip zählt im Zeitraum und Markenprofil unabhängig von der gewählten Gruppe.

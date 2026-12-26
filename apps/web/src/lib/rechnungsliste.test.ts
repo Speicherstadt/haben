@@ -43,9 +43,9 @@ it("bietet nur Markenprofile mit Rechnungen an, das gewählte bleibt", () => {
     { id: "studio", isDefault: false },
     { id: "verlag", isDefault: false },
   ];
-  const ids = (liste: { markenprofil: string | null }[], gewaehlt?: string) => profileMitRechnungen(profile, liste, gewaehlt).map((p) => p.id);
-  expect(ids([{ markenprofil: null }, { markenprofil: "verlag" }])).toEqual(["firma", "verlag"]);
-  expect(ids([{ markenprofil: "verlag" }], "studio")).toEqual(["studio", "verlag"]);
+  const ids = (marken: (string | null)[], gewaehlt?: string) => profileMitRechnungen(profile, marken, gewaehlt).map((p) => p.id);
+  expect(ids([null, "verlag"])).toEqual(["firma", "verlag"]);
+  expect(ids(["verlag"], "studio")).toEqual(["studio", "verlag"]);
 });
 
 const KEINE = new Set<string>();

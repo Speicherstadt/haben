@@ -239,7 +239,7 @@ Eine kurze, feste Liste in einem Fenster, die nur geordnet wird, hat statt des G
 
 ### Symbole
 
-Symbole kommen aus der `Icon`-Komponente, nicht als Emoji oder Unicode-Zeichen.
+Symbole kommen aus der `Icon`-Komponente, nicht als Emoji oder Unicode-Zeichen. Stehen dieselben Symbole in jeder Zeile einer langen Liste, legt `IconVorrat` um die Liste ihre Formen einmal ab; das Aussehen bleibt gleich.
 
 ### Tastenkürzel
 
@@ -427,6 +427,8 @@ Eine leere Liste, die man von Hand füllt, nennt kurz, was hier entsteht:
 6. Eine **Aktion für alle gezeigten Einträge** (`aktion`) direkt am Zähler, als kleiner Knopf (`btn btn-sm`) mit ihrer Zahl: „Als ZIP herunterladen (14)“ (`ListeAlsZip`). Die Zahl nennt, was hineinkommt; bei Rechnungen fehlen Entwürfe, sie kann also kleiner sein als der Zähler. Ohne Einträge fehlt er. Geht es nur bis zu einer Grenze, steht darüber hinaus dort der Weg: „ZIP bis 500 Rechnungen: Zeitraum verkleinern“.
 
 Die Leiste hat `role="search"` und einen Namen („Buchungen filtern“). Ist die Liste schon ohne Filter leer, fehlt sie. Passt nach dem Filtern nichts, steht in der Liste ein Satz mit dem Link „Filter zurücksetzen“.
+
+Belege, Bank und Rechnungen zeigen höchstens 500 Einträge, Filter und Suche gelten für alle. Darüber steht unter der Liste, wie viele es sind (`grenzeText`): „Angezeigt sind die ersten 500 von 5.504 Rechnungen. Suche und Filter finden auch die übrigen.“ Wählt der Server neu aus, bleiben in der Rechnungsliste die alten Zeilen blass stehen (`aria-busy`), und der Zähler zeigt „Lädt …“.
 
 | Element | Wann | Beispiel |
 | --- | --- | --- |
