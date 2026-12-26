@@ -1,13 +1,14 @@
 import { getGlobalStartContext } from "@tanstack/react-start";
 import { createRouter } from "@tanstack/react-router";
 import { NichtGefunden, SeitenFehler } from "./components/Fehlerseiten.tsx";
+import { rollpositionNurBeimSeitenwechsel } from "./lib/rollposition.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
 export function getRouter() {
   return createRouter({
     routeTree,
     ssr: { nonce: getGlobalStartContext()?.nonce },
-    scrollRestoration: true,
+    scrollRestoration: rollpositionNurBeimSeitenwechsel(),
     defaultPreload: "intent",
     defaultNotFoundComponent: NichtGefunden,
     defaultErrorComponent: SeitenFehler,

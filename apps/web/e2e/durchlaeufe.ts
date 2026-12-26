@@ -270,6 +270,7 @@ export const MIT_DATEN_DATEIEN = [
   "nav-einfahrbar.spec.ts",
   "platzhalter.spec.ts",
   "rechtsform.spec.ts",
+  "rollposition.spec.ts",
   "seiten.spec.ts",
   "seitenansicht.spec.ts",
   "seitenwechsel.spec.ts",
