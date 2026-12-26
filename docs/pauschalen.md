@@ -64,7 +64,9 @@ Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, a
 
 ### Jahresaufstellung für den Steuerberater
 
-In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, die Zeile zur Anlage EÜR, den USt-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
+In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Die Datei heißt `Jahresaufstellung-Arbeitszimmer-<Jahr>-<Firma>.pdf`, mit dem heutigen Namen aus den Firmendaten.
+
+Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, die Zeile zur Anlage EÜR, den USt-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
 
 Die **Jahresübersicht** sortiert sachlich nach Kostenart: Miete, Betriebskosten und Heizung, Gutschrift Betriebskosten und Heizung, Nachzahlung Betriebskosten und Heizung, Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser, Gutschrift Frischwasser, Abwasser, Gutschrift Abwasser), danach die übrigen alphabetisch. Die Summenzeile bleibt unten.
 
@@ -73,8 +75,6 @@ Danach folgen je eine Seite für Januar bis Juni und Juli bis Dezember mit den Z
 Ein Jahr nur mit Pauschale oder nur mit Belegen ohne Zahlung hat keine datierten Zeilen: Dann fehlen die beiden Halbjahresseiten, der Block „Betrieblicher Anteil netto“, die Jahresübersicht, die Zeile zur Anlage EÜR und der USt-Hinweis, und die Kontenzeile lautet nur „Anlage EÜR E6003101“ ohne Kontonummer. Bei reiner Pauschale fehlt auch das Belegverzeichnis.
 
 Belege ohne Zahlung stehen am Ende in einer eigenen Tabelle „Ohne Zahlung“, erste Spalte „–“. Es rechnet nichts nach: Die Jahrespauschale steht erst dann auf dem Blatt, wenn sie gebucht ist, und wird nie zu den tatsächlichen Kosten addiert.
-
-Die Datei heißt `Jahresaufstellung-Arbeitszimmer-<Jahr>-<Firma>.pdf`, mit dem heutigen Namen aus den Firmendaten.
 
 Die **Kopfzeile** nennt den Zeitraum und drei Zahlen: „Januar bis Dezember 2026 · {n} Quelldokumente · {n} Buchungsvorgänge · {n} Buchungspositionen“. Ein Quelldokument ist die Quelldatei: Belege mit demselben `sha256` in `documents` zählen zusammen, unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer. Die Spalte `documents.sha256` ist `notNull`, einen Fallback auf den Dateinamen gibt es nicht. Ein Buchungsvorgang ist ein Beleg (je Monatsausprägung eines Dauerbelegs einer, ein gewöhnlicher Beleg einer), eine Buchungsposition eine Zeile auf dem Blatt.
 
