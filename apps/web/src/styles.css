@@ -2393,7 +2393,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* Ein langer Titel bricht in seiner Zeile um, statt den Pfeil allein in einer Zeile stehen zu lassen (am Handy „Zeilenwerte aus dem Übermittlungsprotokoll“) */
 .accordion-in-karte > .form-section-zu > details > summary > :is(h2, h3, h4) { max-width: 100%; }
 /* Am Handy braucht eine Tabelle darin die ganze Breite; Formulare behalten den Einzug unter dem Titel */
-@media (max-width: 640px) { .accordion.accordion-in-karte .form-section-inhalt:has(> .table-scroll, > table) { padding-left: 0; } }
+@media (max-width: 640px) { .accordion.accordion-in-karte .form-section-inhalt:has(> .table-scroll, > .table, > table) { padding-left: 0; } }
 .editor-rabatt { display: inline-flex; align-items: center; gap: 4px; }
 .editor-rabatt > .zeilen-feld { width: 144px; padding-inline: 8px; }
 .editor-summe td[colspan].small { padding-top: 0; padding-bottom: 8px; }

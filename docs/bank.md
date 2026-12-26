@@ -657,7 +657,7 @@ Zahlst du ein Guthaben ein, das erst später über eine Rechnung verbraucht wird
 
 Gebucht wird das Konto der Kategorie gegen die Bank, ohne Vorsteuer und ohne Beleg; im Einzelunternehmen ist die Aufladung im Monat der Zahlung Betriebsausgabe (§ 11 Abs. 2 EStG). Die Aufladung trägt keine Umsatzsteuer (§ 3 Abs. 15 UStG); ein Einzweck-Gutschein ist dagegen schon eine Leistung mit Rechnung (§ 3 Abs. 14 UStG) und geht über [Belege](belege.md). Faustregel: Gibt es zur Zahlung selbst eine Rechnung mit Umsatzsteuer, buchst du den Beleg, sonst die Aufladung. Die Einordnung im Einzelfall mit Steuerberatung abstimmen.
 
-Die spätere Rechnung über den Verbrauch buchst du als Beleg und [verrechnest sie dort mit der Aufladung](belege-bezahlen.md#mit-einer-aufladung-verrechnen) ([#1908](https://github.com/Speicherstadt/haben/issues/1908)). Erst sie bringt die Vorsteuer. Eine verrechnete Aufladung hebst du erst auf, wenn die Verrechnung aufgehoben ist.
+Die spätere Rechnung über den Verbrauch buchst du als Beleg und [verrechnest sie dort mit der Aufladung](belege-bezahlen.md#mit-einer-aufladung-verrechnen) ([#1908](https://github.com/Speicherstadt/haben/issues/1908)). Erst sie bringt die Vorsteuer. Eine verrechnete Aufladung hebst du erst auf, wenn die Verrechnung aufgehoben ist. Wie viel Guthaben übrig ist, steht am [Kontakt des Anbieters](kontakte.md#restguthaben-beim-anbieter).
 
 In GmbH und UG gibt es die Aufladung nicht: Dort bleibt der gezahlte Betrag bis zur Rechnung ein Vermögensgegenstand (§ 246 Abs. 1 Satz 1 HGB). Dasselbe gilt im [bilanzierenden Einzelunternehmen](einzelunternehmen-bilanz.md): Nutze sie dort nicht, auch die Verrechnung gibt es nicht.
 
