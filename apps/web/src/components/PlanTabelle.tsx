@@ -144,7 +144,6 @@ function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }
         <caption className="visually-hidden">Woraus {label} besteht</caption>
         <thead>
           <tr>
-            <th scope="col">Herkunft</th>
             <th scope="col">Bezeichnung</th>
             <th scope="col" className="num">
               Jahr
@@ -162,10 +161,12 @@ function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }
             const kostenart = planKostenartText(zeile.kostenart);
             return (
               <tr key={planZeileSchluessel(zeile)}>
-                <td>{HERKUNFT_TEXT[zeile.herkunft]}</td>
                 <th scope="row">
                   {bezeichnung || (mehrereKostenarten ? kostenart : "Ohne eigenen Posten")}
-                  {bezeichnung && mehrereKostenarten && <div className="small muted">{kostenart}</div>}
+                  <div className="small muted">
+                    {HERKUNFT_TEXT[zeile.herkunft]}
+                    {bezeichnung && mehrereKostenarten && ` · ${kostenart}`}
+                  </div>
                 </th>
                 <td className="num">{formatEuro(betrag)}</td>
                 {mitAktion && (
