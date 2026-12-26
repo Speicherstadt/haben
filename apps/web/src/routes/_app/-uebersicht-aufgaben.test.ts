@@ -93,6 +93,8 @@ function fixture() {
     ustIdUngueltig: [] as unknown[],
     /** Überfällige Fristen aus listFristen ohne die Voranmeldung des Zeitraums, das Zertifikat und Einsprüche (getOverview) */
     fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
+    vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
     /** Offene Angebote vor dem Ablauf, das früheste zuerst (getExpiringQuotes) */
     angebote: [] as { id: string; number: string; validUntil: string; customer: string }[],
@@ -315,6 +317,37 @@ describe("Übersicht: überfällige Fristen wie auf der Seite Fristen (#2103)", 
 
   it("ohne überfällige Frist kein Eintrag", () => {
     expect(render()).not.toMatch(/Fristen überfällig|href="\/fristen"/);
+  });
+});
+
+describe("Übersicht: Verträge bald zu kündigen (#4050)", () => {
+  const software = {
+    titel: "Letzter Kündigungstag: Buchhaltungssoftware",
+    datum: inTagen(9),
+    detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst verlängert um 12 Monate",
+    link: "/dauerbelege/software",
+  };
+
+  it("einer führt mit Tag, Vertragsende und Verlängerung zu seiner Vorlage, nach der überfälligen Steuerfrist", () => {
+    data.vertragsfristen = [software];
+    data.fristenUeberfaellig = [{ id: "euer-2025", titel: "Anlage EÜR 2025", datum: inTagen(-121), link: "/jahreserklaerung/2025" }];
+    const html = render();
+    expect(titel(html).slice(0, 2)).toEqual(["Anlage EÜR 2025", software.titel]);
+    expect(aufgabe(html, software.titel)).toEqual({ href: software.link, detail: `in 9 Tagen (${formatDate(inTagen(9))}) · ${software.detail}` });
+  });
+
+  it("mehrere sind ein Eintrag mit dem frühesten Tag und führen zu den Fristen", () => {
+    data.vertragsfristen = [{ ...software, datum: inTagen(0) }, software];
+    const html = render();
+    expect(aufgabe(html, "2 Verträge bald zu kündigen")).toEqual({
+      href: "/fristen",
+      detail: `Zuerst heute (${formatDate(inTagen(0))}): ${software.titel}`,
+    });
+    expect(titel(html)).not.toContain(software.titel);
+  });
+
+  it("ohne Kündigungstag kein Eintrag", () => {
+    expect(render()).not.toMatch(/Kündigungstag|zu kündigen/);
   });
 });
 

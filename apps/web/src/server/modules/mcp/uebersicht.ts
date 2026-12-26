@@ -55,10 +55,10 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
 
   tool({
     name: "fristen",
-    title: "Steuerfristen",
+    title: "Fristen",
     description:
       "Fristen beim Finanzamt: Voranmeldungen, Jahreserklärungen, Vorauszahlungen, Einspruchsfristen aus Bescheiden und Ablauf des " +
-      "ELSTER-Zertifikats. Standard: nur offene Fristen; mit alle=true auch Erledigtes der letzten 60 Tage.",
+      "ELSTER-Zertifikats. Dazu mit art=vertrag die letzten Kündigungstage laufender Verträge. Standard: nur offene Fristen; mit alle=true auch Erledigtes der letzten 60 Tage.",
     scope: "haben:lesen",
     input: { alle: z.boolean().default(false).describe("Auch erledigte Fristen zeigen") },
     run: async ({ alle }, { today }) =>

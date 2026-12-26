@@ -18,6 +18,8 @@ vi.mock("../../../server/functions/dauerbelege.ts", () => ({
   changeBeendetenDauerbeleg: vi.fn(),
   removeDauerbeleg: vi.fn(),
   runDauerbelegeNow: vi.fn(),
+  checkOffDauerbelegKuendigung: vi.fn(),
+  reopenDauerbelegKuendigung: vi.fn(),
 }));
 // Das Formular selbst zieht Kontakt- und Bankauswahl nach; gebraucht wird hier nur sein HTML
 vi.mock("../../../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));
@@ -65,6 +67,10 @@ const vorlage = (felder: Partial<Vorlage> = {}): Vorlage => ({
   nextDate: "2027-02-28",
   endDate: null,
   dueDays: 3,
+  minTermEnd: null,
+  renewalMonths: null,
+  noticePeriod: null,
+  noticeDoneFor: null,
   sha256: null,
   filename: null,
   mimeType: null,
@@ -113,6 +119,37 @@ describe("Bestehende Vorlage: gespeicherter Ankertag bleibt in Formular und Vors
     const html = renderDetail();
     expect(html).toMatch(/name="anchorDay"[^>]*value="15"/);
     expect(html).toContain("Danach am 15.03.2027 und 15.04.2027.");
+  });
+});
+
+describe("Kündigung neben dem Formular (#4050)", () => {
+  const laufzeit = { minTermEnd: "2027-04-30", renewalMonths: 12, noticePeriod: "P2M" };
+  const mit = (felder: Partial<Vorlage> = {}) => {
+    state.data = detail(vorlage({ ...laufzeit, ...felder }));
+    return renderDetail();
+  };
+
+  it("nennt den letzten Kündigungstag und lässt ihn abhaken", () => {
+    const html = mit();
+    expect(html).toContain("Kündigen bis 28.02.2027");
+    expect(html).toContain("in 27 Tagen, Vertragsende 30.04.2027");
+    expect(html).toMatch(/<button[^>]*>Abhaken<\/button>/);
+    // Im Formular stehen dieselben Angaben eingeklappt, der Kopf nennt sie
+    expect(html).toContain("bis 30.04.2027, Frist 2 Monate");
+  });
+
+  it("abgehakt lässt er sich wieder öffnen, nach dem Tag gilt die nächste Laufzeit", () => {
+    expect(mit({ noticeDoneFor: "2027-04-30" })).toMatch(/Abgehakt.*Vertragsende 30\.04\.2027.*<button[^>]*>Wieder öffnen<\/button>/s);
+    expect(mit({ noticeDoneFor: "2026-04-30" })).toContain("Kündigen bis 28.02.2027");
+  });
+
+  it.each([
+    ["ohne Laufzeit", { minTermEnd: null, renewalMonths: null, noticePeriod: null }],
+    ["beendet", { status: "beendet" }],
+    ["mit Ende bis zum Vertragsende", { endDate: "2027-04-30" }],
+  ] as const)("fehlt %s", (_fall, felder) => {
+    expect(mit(felder)).not.toContain("Kündigen bis");
+    expect(mit(felder)).not.toContain(">Abhaken<");
   });
 });
 

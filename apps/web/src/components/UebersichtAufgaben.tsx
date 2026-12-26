@@ -121,6 +121,19 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
   ];
 }
 
+/**
+ * Verträge, die sich nur noch in den nächsten 30 Tagen kündigen lassen (#4050), der früheste zuerst. Einer führt zu seiner Vorlage,
+ * mehrere sind wie die überfälligen Fristen ein Eintrag
+ */
+export function vertragAufgaben(fristen: { titel: string; datum: string; detail: string; link: string }[]): Todo[] {
+  const [erste] = fristen;
+  if (!erste) return [];
+  const gemeinsam = { id: "vertraege-kuendigen", frist: erste.datum, tone: "info", to: "/fristen" } as const;
+  const wann = `${relativeDays(daysUntil(erste.datum))} (${formatDate(erste.datum)})`;
+  if (fristen.length === 1) return [{ ...gemeinsam, title: erste.titel, detail: `${wann} · ${erste.detail}`, action: "Öffnen", href: erste.link }];
+  return [{ ...gemeinsam, title: `${fristen.length} Verträge bald zu kündigen`, detail: `Zuerst ${wann}: ${erste.titel}`, action: "Ansehen" }];
+}
+
 /** Offene Belege (#3401): „N Belege zu prüfen“ führt zur Belegliste unter „Zu prüfen“ */
 export function belegeAufgaben(offen: number): Todo[] {
   if (offen <= 0) return [];

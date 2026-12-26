@@ -11,6 +11,8 @@ import {
   createDauerbeleg,
   createDauerbelegAusBeleg,
   DAUERBELEG_AKTIONEN,
+  dauerbelegKuendigungAbhaken,
+  dauerbelegKuendigungOeffnen,
   dauerbelegInputSchema,
   deleteDauerbeleg,
   getDauerbeleg,
@@ -30,6 +32,7 @@ import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { sha256Of } from "../storage.ts";
 import { today } from "../today.ts";
+import { kuendigungAbhakenSchema } from "../vertragslaufzeit.ts";
 import { detailId } from "./schemas.ts";
 
 /** Kategorien zur Auswahl, die Bezeichnung mit der Nummer des Kontos im Kontenrahmen der Firma (#1438) */
@@ -155,6 +158,23 @@ export const changeDauerbelegStatus = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid(), aktion: z.enum(DAUERBELEG_AKTIONEN) }))
   .handler(async ({ data, context }) => {
     await setDauerbelegStatus(context.user.id, data.id, data.aktion, today());
+    return { ok: true };
+  });
+
+/** Kündigung zum angezeigten Vertragsende abhaken, auf Wunsch mit Ende (#4050) */
+export const checkOffDauerbelegKuendigung = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(kuendigungAbhakenSchema)
+  .handler(async ({ data, context }) => {
+    await dauerbelegKuendigungAbhaken(context.user.id, data, today());
+    return { ok: true };
+  });
+
+export const reopenDauerbelegKuendigung = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(async ({ data, context }) => {
+    await dauerbelegKuendigungOeffnen(context.user.id, data);
     return { ok: true };
   });
 

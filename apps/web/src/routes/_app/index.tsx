@@ -14,6 +14,7 @@ import {
   mindestbestandAufgaben,
   ordneAufgaben,
   type Todo,
+  vertragAufgaben,
 } from "../../components/UebersichtAufgaben.tsx";
 import { umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { UebersichtAnpassen } from "../../components/UebersichtAnpassen.tsx";
@@ -194,6 +195,7 @@ function OverviewPage() {
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
     ...(angebote ? angebotAufgaben(data.angebote) : []),
+    ...vertragAufgaben(data.vertragsfristen),
     ...bankAufgaben(data),
   );
   if (data.invoices.overdueCount > 0) {

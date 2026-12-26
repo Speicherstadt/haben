@@ -7,7 +7,7 @@ description: >-
 
 # Fristen und Erinnerungen
 
-Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinnert per Kalender-Abo oder E-Mail daran.
+Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinnert per Kalender-Abo oder E-Mail daran. Getrennt davon stehen dort die [Kündigungstage deiner Verträge](#vertragsfristen).
 
 ## Welche Fristen
 
@@ -62,9 +62,31 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 - **Nicht als abgegeben vermerkt:** Frühere Zeiträume gelten nur als nicht fällig. Haben hat keinen Nachweis; vermerken und berichtigen kannst du sie weiter. Gibst du die Umsatzsteuererklärung des Jahres aus Haben ab, vermerke seine früheren Voranmeldungen, sonst fehlen sie im [Vorauszahlungssoll](jahreserklaerung.md#umsatzsteuererklärung). Hat sie niemand abgegeben, sind sie beim Finanzamt trotzdem offen (§ 18 Abs. 1 und 3 UStG).
 - **Leer** zählt wieder alles ab der ersten Buchung.
 
+## Vertragsfristen
+
+Ein Beispiel: Software für 588 € im Jahr verlängert sich jeden Mai um 12 Monate, die Kündigungsfrist beträgt drei Monate. Die Kündigung muss also bis zum 31. Januar beim Anbieter sein.
+
+Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege.md#dauerbelege) oder an der [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) unter **Laufzeit und Kündigung** ein, was im Vertrag steht:
+
+| Feld | Beispiel | Bedeutung |
+| --- | --- | --- |
+| Mindestlaufzeit bis | 30.04.2027 | letzter Tag der Laufzeit |
+| Verlängert sich um Monate | 12 | 1 bis 120; leer, wenn der Vertrag danach ohne festes Ende weiterläuft |
+| Kündigungsfrist | 3 Monate | 1 bis 99 Wochen oder Monate zum Ende der Laufzeit |
+
+Die Angaben sind freiwillig; Mindestlaufzeit und Kündigungsfrist gehören zusammen. Buchungen, Belege und Rechnungen ändern sie nicht.
+
+- **Wo er steht:** Der letzte Kündigungstag steht unter **Fristen** in der Karte **Vertragsfristen**, unter [Auswertungen › Verträge](auswertungen.md#verträge), in den [Erinnerungen per E-Mail](#erinnerungen-per-e-mail) und im [Kalender-Abo](#kalender-abo), 30 Tage vorher auch auf der [Übersicht](einrichtung.md#die-übersicht).
+- **Gerechnet:** Der Tag des Zugangs zählt nicht mit (§ 187 Abs. 1 BGB), und fehlt der Tag im Monat, gilt der letzte (§ 188 Abs. 3 BGB): drei Monate zum 31. Mai heißt Ende Februar. Auf einen Werktag verschiebt sich der Kündigungstag nicht (BGH, Urteil vom 17.02.2005, III ZR 172/04). Fällt er auf ein Wochenende, kündige früher.
+- **Nach dem Kündigungstag** steht von selbst der nächste da. Ohne Verlängerung entfällt die Frist, denn dann gilt die Kündigungsfrist für die Zeit nach der Mindestlaufzeit, und die kennt Haben nicht.
+- **Abhaken** kannst du an der Vorlage unter **Kündigung**, ob du gekündigt hast oder der Vertrag weiterlaufen soll. Haben erinnert dann bis zur nächsten Laufzeit nicht mehr; **Wieder öffnen** nimmt den Haken zurück. Auf Wunsch wird das Vertragsende zugleich das Ende des Dauerbelegs bzw. „Letzte Rechnung bis“.
+- **Welche Verträge:** auch pausierte Dauerbelege, denn ihr Vertrag läuft weiter. Beendete und inaktive Vorlagen fehlen, ebenso solche, die spätestens mit der Laufzeit enden.
+
+Ob eine Klausel wirksam ist und in welcher Form du kündigen musst, prüft Haben nicht.
+
 ## Kalender-Abo
 
-**Kalender-Abo einrichten** erzeugt einen geheimen Link, den du in deinem Kalender abonnierst (iPhone: Einstellungen › Kalender › Accounts › Kalenderabo; Android über Google Kalender im Browser › Weitere Kalender › Per URL; Thunderbird, Outlook). Jede offene Frist ist ein ganztägiger Termin mit Erinnerung drei Tage vorher und am Morgen des Tages; Erledigtes verschwindet beim nächsten Abgleich.
+**Kalender-Abo einrichten** erzeugt einen geheimen Link, den du in deinem Kalender abonnierst (iPhone: Einstellungen › Kalender › Accounts › Kalenderabo; Android über Google Kalender im Browser › Weitere Kalender › Per URL; Thunderbird, Outlook). Jede offene Frist ist ein ganztägiger Termin mit Erinnerung drei Tage vorher und am Morgen des Tages; Erledigtes verschwindet beim nächsten Abgleich. [Vertragsfristen](#vertragsfristen) tragen die Kategorie „Vertragsfrist“.
 
 - Den Link zeigt Haben nur beim Erzeugen; gespeichert ist nur sein SHA-256-Hash. Wer den Link kennt, sieht deine Fristen, sonst nichts.
 - Einen Link erzeugst du nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
@@ -77,7 +99,7 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 
 - sieben Tage und einen Tag vor einer offenen Frist. Mit eigenem Zugang wählst du die Tage selbst (14, 7, 3 oder 1 Tag vorher oder am Fälligkeitstag),
 - einmal, wenn eine Frist überfällig ist, außer bei Einspruchsfristen und reinen Hinweisen wie den Einkommensteuer-Vorauszahlungen,
-- morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail.
+- morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail, [Vertragsfristen](#vertragsfristen) in einem eigenen Abschnitt.
 
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte.md#ust-idnr-beim-bzst-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 

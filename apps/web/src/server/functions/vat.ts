@@ -51,7 +51,7 @@ import { kleinunternehmerStand, vorpruefung } from "../modules/auswertungen/inde
 import { elsterClient, elsterMode, loadActiveCertificate, SPERRE, starteAuftrag, unklareUebermittlung } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
-import { openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/index.ts";
+import { naheVertragsfristen, openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/index.ts";
 import { pendingDepreciation } from "../modules/buchhaltung/index.ts";
 import { today } from "../today.ts";
 import {
@@ -204,6 +204,8 @@ export const getOverview = createServerFn({ method: "GET" })
       mode: elsterMode(),
       /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103) */
       fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, link: f.link })),
+      /** Letzte Kündigungstage der nächsten 30 Tage (#4050) */
+      vertragsfristen: (await naheVertragsfristen(today(now))).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, detail: f.detail, link: f.link })),
       /** USt-IdNrn. von EU-Kunden, die das BZSt nicht gültig nennt (#1489) */
       ustIdUngueltig: (await ungueltigeUstIdNrn(today(now))).map((u) => ({ contactId: u.contactId, kontakt: u.kontakt, nummer: u.nummer, meldung: u.meldung })),
     };

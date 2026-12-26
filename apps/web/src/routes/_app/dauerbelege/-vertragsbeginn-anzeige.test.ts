@@ -18,6 +18,8 @@ vi.mock("../../../server/functions/dauerbelege.ts", () => ({
   changeBeendetenDauerbeleg: vi.fn(),
   removeDauerbeleg: vi.fn(),
   runDauerbelegeNow: vi.fn(),
+  checkOffDauerbelegKuendigung: vi.fn(),
+  reopenDauerbelegKuendigung: vi.fn(),
 }));
 vi.mock("../../../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));
 vi.mock("../../../server/functions/company.ts", () => ({ getKontaktVorgaben: vi.fn() }));
@@ -65,6 +67,10 @@ const vorlage = (felder: Partial<Vorlage> = {}): Vorlage => ({
   nextDate: "2026-12-01",
   endDate: "2026-12-31",
   dueDays: 3,
+  minTermEnd: null,
+  renewalMonths: null,
+  noticePeriod: null,
+  noticeDoneFor: null,
   sha256: null,
   filename: null,
   mimeType: null,

@@ -1,6 +1,6 @@
 import { formatEuro, recurrenceLabel, vertragswert, type Cents } from "@haben/core";
 import type { ReactNode } from "react";
-import { formatDate } from "../lib/format.ts";
+import { daysUntil, formatDate } from "../lib/format.ts";
 import { ScrollBox } from "./ScrollTable.tsx";
 import { Status } from "./Status.tsx";
 
@@ -20,6 +20,8 @@ export interface VertragsZeile {
   nextDate: string;
   endDate: string | null;
   endetBald: boolean;
+  /** Nächster Kündigungstermin (#4050); null ohne Laufzeit */
+  kuendigung: { kuendigenBis: string; vertragsende: string; erledigt: boolean } | null;
 }
 
 function Ende({ endDate, endetBald }: Pick<VertragsZeile, "endDate" | "endetBald">) {
@@ -28,6 +30,16 @@ function Ende({ endDate, endetBald }: Pick<VertragsZeile, "endDate" | "endetBald
   return (
     <Status tone="warn" emphasis="notice" detail={`am ${formatDate(endDate)}`}>
       Endet bald
+    </Status>
+  );
+}
+
+/** Bis zum Ende der Laufzeit verlängert sich der Vertrag, wenn niemand kündigt: Der Kündigungstag steht deshalb vor dem Vertragsende */
+function Kuendigung({ kuendigenBis, vertragsende, erledigt }: NonNullable<VertragsZeile["kuendigung"]>) {
+  const bald = !erledigt && daysUntil(kuendigenBis) <= 30;
+  return (
+    <Status tone={bald ? "warn" : "neutral"} emphasis={bald ? "notice" : undefined} detail={`Vertragsende ${formatDate(vertragsende)}`}>
+      {erledigt ? "Kündigung abgehakt" : `Kündigen bis ${formatDate(kuendigenBis)}`}
     </Status>
   );
 }
@@ -67,8 +79,9 @@ export function VertragsTabelle({ name, zeilen, link }: { name: string; zeilen: 
               <td className="num vertrag-termin">{formatEuro(z.betrag)}</td>
               <td className="num vertrag-monat">{formatEuro(z.monat)}</td>
               <td className="vertrag-naechster">{formatDate(z.nextDate)}</td>
-              <td className={z.endDate ? "vertrag-ende" : "vertrag-ende vertrag-ohne-ende"}>
-                <Ende endDate={z.endDate} endetBald={z.endetBald} />
+              <td className={z.kuendigung ? "vertrag-ende vertrag-kuendigung" : z.endDate ? "vertrag-ende" : "vertrag-ende vertrag-ohne-ende"}>
+                {/* Mit beidem zählt der Kündigungstag: Er kommt vor dem eingetragenen Ende */}
+                {z.kuendigung ? <Kuendigung {...z.kuendigung} /> : <Ende endDate={z.endDate} endetBald={z.endetBald} />}
               </td>
             </tr>
           ))}

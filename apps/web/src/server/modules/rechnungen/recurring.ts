@@ -12,6 +12,7 @@ import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ohneEuKunde } from "../../../lib/eu-kunde.ts";
 import { withActor } from "../../db/actor.ts";
+import { laufzeitSpalten } from "../../vertragslaufzeit.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { hatKostenstellenwahl, pruefeVorlagenKostenstellen } from "./recurring-cost-centers.ts";
 import { pflichtfeldIssues } from "./pflichtfeld-pruefung.ts";
@@ -58,12 +59,13 @@ function checkDueDate({ nextDate, paymentTermDays }: Pick<RecurringInput, "nextD
 }
 
 function values(raw: RecurringInput) {
-  const input = recurringInputSchema.parse(raw);
+  const { laufzeit, ...input } = recurringInputSchema.parse(raw);
   checkDates(input.nextDate, input.endDate);
   checkCalendar(input);
   checkDueDate(input);
   return {
     ...input,
+    ...laufzeitSpalten(laufzeit),
     ...outgoingTaxColumns(input),
     priceMode: effectivePriceMode(input),
     sendByMail: input.mode === "festschreiben" && input.sendByMail,

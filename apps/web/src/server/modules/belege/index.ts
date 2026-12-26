@@ -123,6 +123,7 @@ export {
   type DauerbelegInput,
 } from "./dauerbelege.ts";
 export { beendetAendern, type BeendetAendernInput } from "./dauerbeleg-beendet.ts";
+export { dauerbelegKuendigungAbhaken, dauerbelegKuendigungOeffnen } from "./dauerbeleg-kuendigung.ts";
 export {
   createDauerbelegAusBeleg,
   dateiAusBeleg,
