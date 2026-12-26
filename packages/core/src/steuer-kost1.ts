@@ -225,8 +225,8 @@ export function mitErloesOhneKost1(
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
   belege: readonly Kost1JeSatz[],
 ): Map<BasisPoints, readonly Kost1Betrag[]> {
-  const ohneKost1 = belege.flatMap((beleg) => [...beleg].filter(([, teile]) => teile.some(({ kost1 }) => !kost1)).map(([rate]) => rate));
-  return new Map([...gewichte, ...ohneKost1.map((rate) => [rate, [...(gewichte.get(rate) ?? []), { kost1: null, betrag: 0 }]] as const)]);
+  const saetzeOhneKost1 = belege.flatMap((beleg) => [...beleg].filter(([, teile]) => teile.some(({ kost1 }) => !kost1)).map(([rate]) => rate));
+  return new Map([...gewichte, ...saetzeOhneKost1.map((rate) => [rate, [...(gewichte.get(rate) ?? []), { kost1: null, betrag: 0 }]] as const)]);
 }
 
 /** Ein gebuchter Stand als Gewichte, etwa für die Erstattung nach einem Storno */
@@ -246,8 +246,8 @@ const RUNDUNG: Cents = 2;
  * Die Anteile, die je Satz die Summe von `rest` treffen, so geteilt wie dort; die übrigen Sätze fehlen im Ergebnis. Damit trägt
  * die letzte Buchung je KOST1, was dort noch offen ist (#3909). Fehlen durch Rundung ein, zwei Cent, trägt sie der größte Teil,
  * damit ihretwegen nicht der ganze Rest je KOST1 stehen bleibt. Mit `gewichte` fehlt auch ein Satz, dessen Rest Beträge ohne
- * KOST1 nennt, obwohl jeder Erlös eine trägt: Das ist Altbestand (folgeKost1), auch die Umbuchung zu einem Satz, den erst eine
- * Korrektur einführt, bis v0.19.1.
+ * KOST1 nennt, obwohl jeder Erlös eine trägt: Das ist Altbestand, Zahlungen und Ausbuchungen wie bei folgeKost1 und Umbuchungen
+ * bis v0.19.1 zu einem Satz, den erst eine Korrektur einführt.
  */
 export function kost1WieRest(anteile: readonly TaxShare[], rest: Kost1JeSatz, gewichte?: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Kost1JeSatz {
   const summen = new Map(kost1Anteile(rest).map((summe) => [summe.rate, summe]));
