@@ -60,7 +60,7 @@ import { deductedRefs, waehlbareAbzuege } from "./advance-deductions.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
 import { vorschauKaeufer } from "./beleg-kaeufer.ts";
 import { draftSeller, lineLayoutOf } from "./invoice-document.ts";
-import { directDebitFor } from "./lastschrift.ts";
+import { directDebitFor, draftMandateProblem } from "./lastschrift.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
 import { quoteCalculation } from "./quote-calculation.ts";
@@ -298,7 +298,10 @@ export async function documentPreview(input: Input, { vertrieb = false } = {}): 
   const [company, stored] = await Promise.all([loadCompany(), loadLetterhead(db, input.letterheadProfileId)]);
   const buyer = await vorschauKaeufer(company, input, vertrieb);
   const letterhead = withDesign(stored, input.design);
-  const directDebit = input.dueDate
+  const zahlung = { paymentMethod: input.sepaMandateId ? ("lastschrift" as const) : ("ueberweisung" as const), sepaMandateId: input.sepaMandateId };
+  // Dieselbe Prüfung wie beim Speichern: Ein Mandat eines anderen Kunden fehlt auf dem Blatt wie ein unbekanntes
+  const mandatPasst = input.dueDate && (await draftMandateProblem(db, zahlung, input.contactId, input.dueDate)) === null;
+  const directDebit = mandatPasst
     ? await directDebitFor(
         {
           kind: input.kind,
@@ -306,8 +309,7 @@ export async function documentPreview(input: Input, { vertrieb = false } = {}): 
           currency: input.currency,
           dueDate: input.dueDate,
           skonto: input.skonto,
-          paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
-          sepaMandateId: input.sepaMandateId,
+          ...zahlung,
         },
         company,
         db,
@@ -316,7 +318,7 @@ export async function documentPreview(input: Input, { vertrieb = false } = {}): 
     : undefined;
   const seller = await draftSeller(db, company, {
     bankverbindungId: input.bankverbindungId,
-    paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
+    paymentMethod: zahlung.paymentMethod,
     letterheadProfileId: input.letterheadProfileId,
   });
   // Abgezogene Abschlagsrechnungen wie im Entwurfs-PDF, mit ihrem Anteil nach § 35a EStG (#1667); nur IDs, die es geben kann
