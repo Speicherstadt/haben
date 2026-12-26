@@ -488,7 +488,7 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Ein vergangener Termin geht nicht
-  await datum.fill(day(1));
+  await datum.fill(addDays(currentDay(), -1));
   await formular.getByRole("button", { name: "Versand planen" }).click();
   await expect(datum).toHaveAttribute("aria-invalid", "true");
   await expect(formular).toContainText("Wähl einen Termin in der Zukunft.");
