@@ -2937,7 +2937,8 @@ summary { cursor: pointer; min-height: 24px; }
 .form-dialog > form > .form-section,
 .form-dialog > form > .fieldset-plain > .form-section { margin-inline: calc(-1 * var(--dialog-pad)); padding-inline: var(--dialog-pad); }
 .form-dialog > form > .banner { margin-inline: 0; }
-.form-dialog > form > .actions:last-child { position: sticky; bottom: 0; min-height: var(--dialog-footer); margin: auto calc(-1 * var(--dialog-pad)) 0; padding: 16px var(--dialog-pad); border-top: 1px solid var(--line); align-items: center; background: var(--surface); }
+/* flex: none: Bricht die Zeile am Handy um, wächst sie, statt ihre letzte Reihe mit der Hauptaktion abzuschneiden */
+.form-dialog > form > .actions:last-child { flex: none; position: sticky; bottom: 0; min-height: var(--dialog-footer); margin: auto calc(-1 * var(--dialog-pad)) 0; padding: 16px var(--dialog-pad); border-top: 1px solid var(--line); align-items: center; background: var(--surface); }
 @media (max-width: 640px) {
   .form-dialog { --dialog-pad: 16px; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
   .form-dialog > h2 { padding: 16px; }

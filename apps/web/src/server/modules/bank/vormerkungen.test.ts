@@ -326,6 +326,24 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       expect(await gespeichert()).toEqual([]);
     });
 
+    it("auch keine aus einem Abruf, der beim Aufräumen noch speichert", async () => {
+      await sql`delete from bank_connections`;
+      const { withActor } = await import("../../db/actor.ts");
+      const { verwaisteVormerkungenLoeschen } = await import("./vormerkungen.ts");
+      let abruf: Promise<unknown> = Promise.resolve();
+      await new Promise<void>((geschrieben) => {
+        abruf = sql.begin(async (tx) => {
+          await tx`insert into bank_pending_transactions (bank_account_id, booking_date, amount, pending_counterparty_name, pending_purpose)
+            values (${kontoA}, ${HEUTE}, -100, 'Laden', 'Noch nicht gespeichert')`;
+          geschrieben();
+          await new Promise((weiter) => setTimeout(weiter, 500));
+        });
+      });
+      await withActor(ACTOR, verwaisteVormerkungenLoeschen);
+      await abruf;
+      expect(await gespeichert()).toEqual([]);
+    });
+
     it("auch wenn jemand die Verbindung während des Abrufs trennt", async () => {
       const antwort = [umsatz("r1", "2026-10-19", "-49.99", "PDNG")];
       api.umsaetze = {
