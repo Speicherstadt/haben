@@ -38,6 +38,7 @@ const OHNE_EIGENES_JAHR = {
     "vivid_connections",
   ],
   "gehört zu einer Buchung, einem Beleg, einem Umsatz oder einem Kontoauszug, dessen Jahr zählt": [
+    "bank_duplicate_reviews",
     "bank_manual_entries",
     "bank_manual_entry_references",
     "bank_statement_cancellations",
