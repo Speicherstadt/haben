@@ -26,9 +26,9 @@ export interface KontaktMitBank {
 
 const nurIban = (iban: string): KontaktBankverbindung => ({ iban, bic: "", kontoinhaber: "", bezeichnung: "", bevorzugt: true, aktiv: true });
 
-/** Die Liste des Kontakts; trägt er nur das Feld `iban`, ist das seine bevorzugte */
+/** Die Liste des Kontakts, jede IBAN ohne Leerzeichen (ein alter Stand kann noch welche haben); trägt er nur das Feld `iban`, ist das seine bevorzugte */
 export function kontaktBankverbindungen({ iban, bankverbindungen }: KontaktMitBank): readonly KontaktBankverbindung[] {
-  if (bankverbindungen && bankverbindungen.length > 0) return bankverbindungen;
+  if (bankverbindungen && bankverbindungen.length > 0) return bankverbindungen.map((b) => ({ ...b, iban: compactIban(b.iban) }));
   const einzige = compactIban(iban ?? "");
   return einzige ? [nurIban(einzige)] : [];
 }

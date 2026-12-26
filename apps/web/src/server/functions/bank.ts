@@ -1,5 +1,5 @@
 import { STEUER_POSTEN, STEUER_POSTEN_KEYS, DARLEHEN_TEILE, DARLEHEN_TEIL_KEYS, formatEuro, STEUERARTEN, steuerartenFor, vorauswahlUmsatz } from "@haben/core";
-import { gbrPartnerNumberSchema, listGbrPartners, loadCompany, neueBankverbindungSchema } from "../modules/stammdaten/index.ts";
+import { gbrPartnerNumberSchema, gesehenerKontaktSchema, listGbrPartners, loadCompany, neueBankverbindungSchema } from "../modules/stammdaten/index.ts";
 import { umsatzZuordnung } from "./bank-zuordnung.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -220,9 +220,9 @@ export const allocateTransaction = createServerFn({ method: "POST" })
 /** „Im Kontakt speichern“ an einem zugeordneten Zahlungseingang (#915) */
 export const saveZahlerIbanFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ transactionId: z.uuid(), contactId: z.uuid(), bankverbindung: neueBankverbindungSchema }))
+  .validator(z.object({ transactionId: z.uuid(), kontakt: gesehenerKontaktSchema, bankverbindung: neueBankverbindungSchema }))
   .handler(async ({ data, context }) => {
-    await saveZahlerIban(context.user.id, data.transactionId, data.contactId, data.bankverbindung);
+    await saveZahlerIban(context.user.id, data.transactionId, data.kontakt, data.bankverbindung);
     return { ok: true };
   });
 

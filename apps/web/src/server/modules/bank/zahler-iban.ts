@@ -3,7 +3,7 @@ import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { addKontaktBankverbindung, neueBankverbindungSchema, type NeueBankverbindungInput } from "../stammdaten/index.ts";
+import { addKontaktBankverbindung, type GesehenerKontakt, neueBankverbindungSchema, type NeueBankverbindungInput } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
 
 /** IBAN eines Zahlungseingangs, die der Kontakt der bezahlten Rechnung noch nicht kennt (#915) */
@@ -12,6 +12,7 @@ export interface ZahlerIban {
   /** Name aus dem Umsatz, Vorschlag für den Kontoinhaber */
   kontoinhaber: string;
   contactId: string;
+  contactVersion: number;
   contactName: string;
   /** Alle Bankverbindungen des Kontakts, auch deaktivierte */
   bankverbindungen: readonly KontaktBankverbindung[];
@@ -24,6 +25,7 @@ function bezahlteKontakte(q: Db | Tx, transactionId: string) {
   return q
     .selectDistinct({
       id: c.id,
+      version: c.version,
       name: c.name,
       iban: c.iban,
       bankverbindungen: c.bankverbindungen,
@@ -56,19 +58,20 @@ export async function zahlerIban(transactionId: string, q: Db | Tx = db): Promis
   if (!kontakt || weitere.length > 0 || kontakt.sammelkontakt || kontakt.abgetreten || bekannteIbans(kontakt).includes(iban)) return null;
   const [eigenes] = await q.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, iban)).limit(1);
   if (eigenes) return null;
-  return { iban, kontoinhaber: umsatz.name, contactId: kontakt.id, contactName: kontakt.name, bankverbindungen: kontaktBankverbindungen(kontakt) };
+  const { id: contactId, version: contactVersion, name: contactName } = kontakt;
+  return { iban, kontoinhaber: umsatz.name, contactId, contactVersion, contactName, bankverbindungen: kontaktBankverbindungen(kontakt) };
 }
 
 /**
  * „Im Kontakt speichern“ an der Zahlung: ihre IBAN als weitere oder bevorzugte Bankverbindung des Kunden. `kontakt` ist der,
- * den die Person im Dialog gesehen hat.
+ * den die Person im Dialog gesehen hat, in dieser Version.
  */
-export async function saveZahlerIban(actor: string, transactionId: string, kontakt: string, input: NeueBankverbindungInput): Promise<void> {
+export async function saveZahlerIban(actor: string, transactionId: string, kontakt: GesehenerKontakt, input: NeueBankverbindungInput): Promise<void> {
   const neu = neueBankverbindungSchema.parse(input);
   await withActor(actor, async (tx) => {
     const angebot = await zahlerIban(transactionId, tx);
-    if (angebot?.iban !== neu.iban || angebot.contactId !== kontakt)
+    if (angebot?.iban !== neu.iban || angebot.contactId !== kontakt.id)
       throw new BankError("Die Zahlung oder der Kontakt haben sich geändert. Lade die Seite neu.");
-    await addKontaktBankverbindung(tx, angebot.contactId, neu);
+    await addKontaktBankverbindung(tx, kontakt, neu);
   });
 }

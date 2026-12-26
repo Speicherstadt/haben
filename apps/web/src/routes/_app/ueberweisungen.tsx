@@ -1,5 +1,5 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { formatEuro, skontoOffer } from "@haben/core";
+import { compactIban, formatEuro, skontoOffer } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -190,6 +190,7 @@ function CandidateRow(props: {
   const name = c.supplierName || "Beleg";
   const label = `${name} ${c.invoiceNumber}`.trim();
   const last = c.transfers[0];
+  const weitere = c.bankverbindungen.some((b) => !b.bevorzugt && compactIban(b.iban) === c.iban);
   return (
     <div className="table-row transfer-cols">
       <div>
@@ -208,6 +209,7 @@ function CandidateRow(props: {
           {name}
         </Link>
         <span className="small muted ellipsis">{c.invoiceNumber || "ohne Rechnungsnummer"}</span>
+        {c.empfaenger !== c.supplierName && <span className="small">Empfänger: {c.empfaenger}</span>}
         {last && (
           <span className="small muted">
             Überweisung erzeugt am {formatDateTime(last.createdAt)} ({formatEuro(last.amount)})
@@ -241,6 +243,7 @@ function CandidateRow(props: {
             <span className="mono">{groupedIban(c.iban!)}</span>
             <span className="muted" style={{ display: "block" }}>
               aus {c.ibanSource === "kontakt" ? "dem Kontakt" : "der E-Rechnung"}
+              {weitere && ", nicht die bevorzugte"}
             </span>
           </>
         )}

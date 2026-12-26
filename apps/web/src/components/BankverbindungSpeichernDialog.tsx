@@ -17,6 +17,7 @@ export function BankverbindungSpeichernDialog({
   kontoinhaber = "",
   kontaktName,
   bankverbindungen,
+  alsWeitere,
   onSave,
   onClose,
 }: {
@@ -26,6 +27,8 @@ export function BankverbindungSpeichernDialog({
   kontaktName: string;
   /** Alle Bankverbindungen des Kontakts, auch deaktivierte */
   bankverbindungen: readonly KontaktBankverbindung[];
+  /** Was an die IBAN geht, sobald der Kontakt sie als weitere kennt; ganzer Satz */
+  alsWeitere: string;
   onSave: (neu: NeueBankverbindungInput) => Promise<unknown>;
   onClose: () => void;
 }) {
@@ -53,8 +56,8 @@ export function BankverbindungSpeichernDialog({
         <div className="banner">
           <Icon name="alert" />
           <span>
-            Prüfe vorher über einen Weg, den du schon kennst, ob das Konto dem Kontakt gehört, nicht über Telefonnummer oder E-Mail aus der Rechnung. Eine
-            ausgetauschte Bankverbindung ist ein bekanntes Muster für Betrug.
+            Prüfe vorher über einen Weg, den du schon kennst, ob das Konto dem Kontakt gehört, nicht über Telefonnummer oder E-Mail aus der Nachricht oder
+            Rechnung, die diese IBAN nennt. Eine ausgetauschte Bankverbindung ist ein bekanntes Muster für Betrug.
           </span>
         </div>
         <dl className="facts facts-iban">
@@ -67,11 +70,14 @@ export function BankverbindungSpeichernDialog({
         </dl>
         {vorhanden && <p style={{ margin: 0 }}>Die IBAN steht schon im Kontakt, ist dort aber deaktiviert. Beim Speichern gilt sie wieder.</p>}
         <fieldset className="fieldset-plain stack" disabled={busy}>
-          {bisherige && <Rang bisherige={bisherige} bevorzugt={bevorzugt} onChange={setBevorzugt} />}
+          {bisherige && <Rang bisherige={bisherige} alsWeitere={alsWeitere} bevorzugt={bevorzugt} onChange={setBevorzugt} />}
           <BankAngabenFelder werte={werte} onChange={(patch) => setWerte((w) => ({ ...w, ...patch }))} error={error} kontaktName={kontaktName} />
         </fieldset>
         {!bisherige && (
-          <p style={{ margin: 0 }}>Der Kontakt hat noch keine Bankverbindung. Diese wird die bevorzugte: Überweisungen aus Haben gehen dorthin.</p>
+          <p style={{ margin: 0 }}>
+            {bankverbindungen.length > 0 ? "Im Kontakt ist keine Bankverbindung aktiv." : "Der Kontakt hat noch keine Bankverbindung."} Diese wird die
+            bevorzugte: Überweisungen aus Haben gehen dorthin.
+          </p>
         )}
         <NoticeBanner notice={notice} />
         <div className="actions">
@@ -88,7 +94,17 @@ export function BankverbindungSpeichernDialog({
 }
 
 /** Weitere oder bevorzugte Bankverbindung */
-function Rang({ bisherige, bevorzugt, onChange }: { bisherige: KontaktBankverbindung; bevorzugt: boolean; onChange: (bevorzugt: boolean) => void }) {
+function Rang({
+  bisherige,
+  alsWeitere,
+  bevorzugt,
+  onChange,
+}: {
+  bisherige: KontaktBankverbindung;
+  alsWeitere: string;
+  bevorzugt: boolean;
+  onChange: (bevorzugt: boolean) => void;
+}) {
   const id = useId();
   return (
     <fieldset className="choice-group">
@@ -99,7 +115,7 @@ function Rang({ bisherige, bevorzugt, onChange }: { bisherige: KontaktBankverbin
           Weitere Bankverbindung
         </label>
         <span id={`${id}-weitere`} className="field-hint">
-          Haben kennt sie, Überweisungen gehen weiter an <BankverbindungText bankverbindung={bisherige} />.
+          {alsWeitere} Alles andere geht weiter an <BankverbindungText bankverbindung={bisherige} />.
         </span>
       </div>
       <div className="checkbox-hinted">

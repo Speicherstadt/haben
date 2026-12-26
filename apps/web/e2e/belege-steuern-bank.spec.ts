@@ -942,7 +942,7 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt, bis sie im Kontakt st
   await go(new URL(kontaktUrl).pathname);
   const karte = page.getByRole("region", { name: "Bankverbindungen" });
   await expect(karte).toContainText("DE02 1203 0000 0000 2020 51");
-  await expect(karte).toContainText("Bevorzugt");
+  await expect(karte.getByText("bevorzugt", { exact: true })).toBeVisible();
 });
 
 test("Abweichende IBAN im Kontakt speichern: danach bekannt und frei, am Beleg eine andere wählbar (#915)", async () => {

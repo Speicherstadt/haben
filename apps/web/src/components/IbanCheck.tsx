@@ -41,7 +41,7 @@ export function IbanCheck(props: Props) {
   return (
     <>
       <NoticeBanner notice={notice} />
-      {check.art === "gleich" && <Bekannt iban={check.rechnungsIban} lieferant={lieferant} />}
+      {check.art === "gleich" && <Bekannt check={check} lieferant={lieferant} />}
       {check.art === "abweichend" && <Abweichend {...props} check={check} onSpeichern={speichern} />}
       {check.art === "ungeprueft" && <Neu {...props} check={check} onSpeichern={speichern} />}
       {dialog && lieferant && check.art !== "gleich" && (
@@ -49,8 +49,13 @@ export function IbanCheck(props: Props) {
           iban={check.rechnungsIban}
           kontaktName={lieferant.name}
           bankverbindungen={lieferant.bankverbindungen}
+          alsWeitere={
+            check.entscheidung && check.entscheidung.wahl !== "e-rechnung"
+              ? "E-Rechnungen mit dieser IBAN gehen ohne weitere Prüfung dorthin, dieser Beleg nach deiner Entscheidung nicht."
+              : "Dieser Beleg und andere E-Rechnungen mit dieser IBAN gehen ohne weitere Prüfung dorthin."
+          }
           onSave={async (bankverbindung) => {
-            await save({ data: { documentId, contactId: lieferant.id, bankverbindung } });
+            await save({ data: { documentId, kontakt: { id: lieferant.id, version: lieferant.version }, bankverbindung } });
             await router.invalidate({ sync: true });
             // Der Knopf, der den Dialog geöffnet hat, ist mit dem Hinweis weg
             setNotice({ tone: "ok", text: `Die IBAN steht jetzt im Kontakt „${lieferant.name}“ und ist damit bekannt.`, fokus: true });
@@ -62,15 +67,25 @@ export function IbanCheck(props: Props) {
   );
 }
 
-/** Bekannt: Auskunft ohne Prüfhinweis, welche Bankverbindung des Kontakts die E-Rechnung nennt */
-function Bekannt({ iban, lieferant }: { iban: string; lieferant: LieferantBank | null }) {
-  const bankverbindung = lieferant?.bankverbindungen.find((b) => compactIban(b.iban) === iban) ?? { iban, bezeichnung: "" };
+/** Bekannt: Auskunft ohne Prüfhinweis, welche Bankverbindung des Kontakts die E-Rechnung nennt; mit einer Entscheidung dagegen, wohin der Beleg geht */
+function Bekannt({ check: { rechnungsIban, dagegen }, lieferant }: { check: Extract<IbanAbgleich, { art: "gleich" }>; lieferant: LieferantBank | null }) {
+  const imKontakt = (iban: string) => lieferant?.bankverbindungen.find((b) => compactIban(b.iban) === iban) ?? { iban, bezeichnung: "" };
   return (
-    <p style={{ margin: 0 }}>
-      <Status tone="ok" inline detail={<BankverbindungText bankverbindung={bankverbindung} />}>
-        IBAN der E-Rechnung im Kontakt bekannt
-      </Status>
-    </p>
+    <>
+      {/* Bezeichnung und IBAN unter dem Wort: Daneben ist am Handy kein Platz */}
+      <p style={{ margin: 0 }}>
+        <Status tone="ok" detail={<BankverbindungText bankverbindung={imKontakt(rechnungsIban)} />}>
+          IBAN der E-Rechnung im Kontakt bekannt
+        </Status>
+      </p>
+      {dagegen && (
+        <p className="small" style={{ margin: 0 }}>
+          Dieser Beleg geht trotzdem an <BankverbindungText bankverbindung={imKontakt(dagegen.iban)} />
+          {dagegen.entfallen && ", die bevorzugte des Kontakts, weil die am Beleg gewählte nicht mehr gilt"}. Entschieden von {dagegen.entscheidung.von} am{" "}
+          {formatDateTime(dagegen.entscheidung.am)}.
+        </p>
+      )}
+    </>
   );
 }
 

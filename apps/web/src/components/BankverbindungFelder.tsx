@@ -37,7 +37,7 @@ type FelderProps = {
   werte: BankWerte;
   onChange: (patch: Partial<BankWerte>) => void;
   error: (name: "iban" | "bic") => string | undefined;
-  /** Name des Kontakts: Er steht in der Überweisung, solange kein Kontoinhaber eingetragen ist */
+  /** Name des Kontakts, nur für den Hinweis am Kontoinhaber; ohne einen steht der Lieferant vom Beleg in der Überweisung */
   kontaktName: string;
 };
 

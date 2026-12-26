@@ -129,6 +129,29 @@ describe("mehrere Bankverbindungen am Kontakt (#915)", () => {
     expect(geltendeIban({ kontaktIban: KONTAKT, ...deaktiviert }, [{ ...wahl(KONTAKT, FREMD), wahl: "kontakt" as const }])).toMatchObject({ iban: KONTAKT });
   });
 
+  it("gegen die IBAN der E-Rechnung entschieden: Das gilt weiter, wenn sie später doch in den Kontakt kommt", () => {
+    const behalten = { ...wahl(KONTAKT, FREMD), wahl: "kontakt" as const };
+    const bekannt = { kontaktIban: KONTAKT, weitereIbans: [FREMD], rechnungsIban: FREMD };
+    expect(ibanAbgleich(bekannt, [])).toEqual({ art: "gleich", rechnungsIban: FREMD });
+    expect(ibanAbgleich(bekannt, [behalten])).toEqual({
+      art: "gleich",
+      rechnungsIban: FREMD,
+      dagegen: { iban: KONTAKT, entscheidung: behalten, entfallen: false },
+    });
+    expect(geltendeIban(bekannt, [behalten])).toEqual({ iban: KONTAKT, herkunft: "kontakt", entschieden: true });
+    // Erst wer sie zur bevorzugten macht oder am Beleg wählt, überweist dorthin
+    expect(geltendeIban({ kontaktIban: FREMD, weitereIbans: [KONTAKT], rechnungsIban: FREMD }, [behalten])).toEqual({ iban: FREMD, herkunft: "kontakt" });
+    expect(geltendeIban(bekannt, [behalten, wahl(FREMD, FREMD, "2026-09-03")])).toMatchObject({ iban: FREMD });
+    expect(ibanAbgleich(bekannt, [behalten, wahl(FREMD, FREMD, "2026-09-03")])).toEqual({ art: "gleich", rechnungsIban: FREMD });
+  });
+
+  it("gilt die gewählte statt der IBAN der E-Rechnung nicht mehr, geht der Beleg an die bevorzugte, nicht still an die abgelehnte", () => {
+    const danach = { kontaktIban: KONTAKT, weitereIbans: [FREMD], deaktivierteIbans: [ZWEITE], rechnungsIban: FREMD };
+    for (const abgelehnt of [wahl(ZWEITE, FREMD), { ...wahl(ZWEITE, FREMD), wahl: "kontakt" as const }]) {
+      expect(geltendeIban(danach, [abgelehnt])).toEqual({ iban: KONTAKT, herkunft: "kontakt", entschieden: true, entfallen: true });
+    }
+  });
+
   it("wechselt nur die bevorzugte, bleibt eine ausdrücklich gewählte; eine Entscheidung zur Abweichung ist neu zu treffen", () => {
     const danach = { kontaktIban: ZWEITE, weitereIbans: [KONTAKT], rechnungsIban: FREMD };
     expect(geltendeIban(danach, [wahl(KONTAKT, FREMD)])).toMatchObject({ iban: KONTAKT, entschieden: true });

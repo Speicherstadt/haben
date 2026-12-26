@@ -21,7 +21,7 @@ type Props = {
 const nameVon = (b: KontaktBankverbindung) => b.bezeichnung || gruppierteIban(b.iban);
 
 /**
- * Bankverbindungen eines Kontakts (#915): beliebig viele, genau eine der aktiven bevorzugt. An sie überweist Haben, als bekannt
+ * Bankverbindungen eines Kontakts (#915): mehrere, genau eine der aktiven bevorzugt. An sie überweist Haben, als bekannt
  * gelten im Bankabgleich und beim Prüfen der E-Rechnung alle aktiven. Jede Änderung speichert die ganze Liste und erhöht die
  * Version des Kontakts.
  */
@@ -80,9 +80,14 @@ export function KontaktBankverbindungenCard({ contact, bankverbindungen, ibansMi
         Bankverbindungen
       </h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Überweisungen aus Haben gehen an die bevorzugte; am Beleg kannst du eine andere wählen. Bankabgleich und E-Rechnung prüfen gegen alle aktiven. Neue
-        IBANs kommen nie von selbst dazu, außer die erste bei einem Zahlungseingang.
+        Überweisungen aus Haben gehen an die bevorzugte, E-Rechnungen mit einer anderen aktiven IBAN an diese. Am Beleg kannst du jede wählen. Im Bankabgleich
+        gelten alle aktiven als bekannt. Neue IBANs kommen nie von selbst dazu, außer die erste bei einem Zahlungseingang.
       </p>
+      {bankverbindungen.length > 1 && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Zum Wechseln setz bei einer anderen den Haken „Bevorzugt“. Löschen geht, solange keine Überweisung aus Haben dorthin ging.
+        </p>
+      )}
       <NoticeBanner notice={notice} />
       <LoeschFrage
         bankverbindung={loeschen}
@@ -164,7 +169,7 @@ function LoeschFrage({
       onConfirm={() => bankverbindung && onConfirm(bankverbindung)}
       onClose={onClose}
     >
-      <p>Haben kennt die IBAN danach nicht mehr: Eine E-Rechnung mit ihr gilt wieder als abweichend. Der letzte Stand bleibt im Änderungsprotokoll.</p>
+      <p>Haben kennt die IBAN danach nicht mehr: Eine E-Rechnung mit ihr musst du wieder prüfen. Der letzte Stand bleibt im Änderungsprotokoll.</p>
     </ConfirmDialog>
   );
 }
@@ -194,7 +199,7 @@ function BankverbindungZeile({
     <div className="history-row stack" style={{ alignItems: "stretch", gap: 4 }}>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <strong className={b.bezeichnung ? undefined : "mono"}>{name}</strong>
-        {b.bevorzugt && <Trait>Bevorzugt</Trait>}
+        {b.bevorzugt && <Trait>bevorzugt</Trait>}
         {!b.aktiv && <Trait>deaktiviert</Trait>}
       </div>
       {b.bezeichnung && (

@@ -17,12 +17,13 @@ const ZWEITE = "DE02 1203 0000 0000 2020 51";
 
 const karte = (page: Page) => page.getByRole("region", { name: "Bankverbindungen" });
 const zeile = (page: Page, name: string) => karte(page).locator(".history-row").filter({ hasText: name });
+const bevorzugt = (page: Page, name: string) => zeile(page, name).getByText("bevorzugt", { exact: true });
 
-async function hinzufuegen(page: Page, iban: string, bezeichnung: string, bevorzugt = false) {
+async function hinzufuegen(page: Page, iban: string, bezeichnung: string, alsBevorzugte = false) {
   await karte(page).getByRole("button", { name: "Bankverbindung hinzufügen" }).click();
   await karte(page).getByLabel("IBAN", { exact: true }).fill(iban);
   await karte(page).getByLabel("Bezeichnung (optional)").fill(bezeichnung);
-  if (bevorzugt) await karte(page).getByRole("checkbox", { name: "Bevorzugt" }).check();
+  if (alsBevorzugte) await karte(page).getByRole("checkbox", { name: "Bevorzugt" }).check();
   await karte(page).getByRole("button", { name: "Bankverbindung anlegen" }).click();
 }
 
@@ -37,13 +38,13 @@ test("Bankverbindungen am Kontakt anlegen, umstellen, deaktivieren und löschen"
   await karte(page).getByRole("button", { name: "Bankverbindung anlegen" }).click();
   await expect(page.getByText("Bankverbindung hinzugefügt.")).toBeVisible();
   // Die erste ist von selbst bevorzugt; der Fokus steht auf ihrer Zeile
-  await expect(zeile(page, "Hausbank")).toContainText("Bevorzugt");
+  await expect(bevorzugt(page, "Hausbank")).toBeVisible();
   await expect(zeile(page, "Hausbank")).toContainText(HAUSBANK);
   await expect(page.getByRole("button", { name: "Hausbank ändern" })).toBeFocused();
 
   await hinzufuegen(page, ZWEITE, "Factoring", true);
-  await expect(zeile(page, "Factoring")).toContainText("Bevorzugt");
-  await expect(zeile(page, "Hausbank")).not.toContainText("Bevorzugt");
+  await expect(bevorzugt(page, "Factoring")).toBeVisible();
+  await expect(bevorzugt(page, "Hausbank")).toHaveCount(0);
   // Die bevorzugte lässt sich erst entfernen, wenn eine andere sie ablöst
   await expect(page.getByRole("button", { name: "Factoring deaktivieren" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Factoring löschen" })).toHaveCount(0);

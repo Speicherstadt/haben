@@ -22,6 +22,7 @@ const bank = (iban: string, extra: Partial<KontaktBankverbindung> = {}): Kontakt
 });
 const lieferant = {
   id: "kontakt",
+  version: 1,
   name: "Netzwerk Hosting GmbH",
   bankverbindungen: [bank(HAUSBANK, { bezeichnung: "Hausbank", bevorzugt: true }), bank(ZWEITE, { bezeichnung: "Zweitkonto" })],
 };
@@ -38,6 +39,14 @@ describe("IBAN der E-Rechnung am Beleg (#410, #915)", () => {
     expect(seite).toContain("Zweitkonto");
     expect(seite).toContain("DE02 1203 0000 0000 2020 51");
     expect(seite).not.toMatch(/Bankverbindung prüfen|<button/);
+  });
+
+  it("bekannt, aber am Beleg dagegen entschieden: sagt, wohin er stattdessen geht", () => {
+    const entscheidung = { kontaktIban: HAUSBANK, rechnungsIban: ZWEITE, wahl: "kontakt" as const, am: new Date("2026-09-02T08:00:00Z"), von: "Max Muster" };
+    const seite = (entfallen: boolean) => html({ art: "gleich", rechnungsIban: ZWEITE, dagegen: { iban: HAUSBANK, entscheidung, entfallen } });
+    expect(seite(false)).toMatch(/Dieser Beleg geht trotzdem an.*DE75 5121 0800 1245 1261 99.*Entschieden von Max Muster/);
+    expect(seite(false)).not.toContain("nicht mehr gilt");
+    expect(seite(true)).toContain("weil die am Beleg gewählte nicht mehr gilt");
   });
 
   it("abweichend: stellt der IBAN der Rechnung alle bekannten des Kontakts gegenüber", () => {

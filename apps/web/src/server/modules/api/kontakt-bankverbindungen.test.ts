@@ -64,6 +64,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Bankverbindungen des Kontakts (Post
     expect((await call("PATCH", `/kontakte/${neu.body.id}`, { ort: "Leipzig" })).body).toMatchObject({ iban: FACTORING, bankverbindungen: liste });
   });
 
+  it("PATCH mit der Liste ersetzt sie ganz; was GET liefert, lässt sich unverändert zurückschicken", async () => {
+    const neu = await call("POST", "/kontakte", { name: "Netzwerk Hosting GmbH", iban: HAUSBANK });
+    const pfad = `/kontakte/${neu.body.id}`;
+    const liste = [bank(HAUSBANK, { aktiv: false }), bank(FACTORING, { bevorzugt: true, kontoinhaber: "Factoring Beispiel AG" })];
+    expect((await call("PATCH", pfad, { bankverbindungen: liste })).body).toMatchObject({ iban: FACTORING, bankverbindungen: liste });
+    const { iban, bankverbindungen } = (await call("GET", pfad)).body;
+    expect((await call("PATCH", pfad, { iban, bankverbindungen })).body).toMatchObject({ iban: FACTORING, bankverbindungen: liste });
+    const deaktiviert = await call("PATCH", pfad, { iban: HAUSBANK });
+    expect([deaktiviert.status, JSON.stringify(deaktiviert.body)]).toEqual([422, expect.stringContaining("deaktiviert")]);
+    expect((await call("PATCH", pfad, { bankverbindungen: [] })).body).toMatchObject({ iban: "", bankverbindungen: [] });
+  });
+
   it("lehnt eine Liste ohne eindeutige bevorzugte und eine falsche Prüfziffer ab", async () => {
     const mit = (bankverbindungen: object[]) => call("POST", "/kontakte", { name: "Netzwerk Hosting GmbH", bankverbindungen });
     const zwei = await mit([bank(HAUSBANK, { bevorzugt: true }), bank(FACTORING, { bevorzugt: true })]);

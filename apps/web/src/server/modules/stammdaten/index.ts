@@ -79,6 +79,8 @@ export {
   addKontaktBankverbindung,
   bankfelder,
   bankverbindungenSpeichernSchema,
+  type GesehenerKontakt,
+  gesehenerKontaktSchema,
   gesperrteBankverbindungen,
   neueBankverbindungSchema,
   type NeueBankverbindungInput,

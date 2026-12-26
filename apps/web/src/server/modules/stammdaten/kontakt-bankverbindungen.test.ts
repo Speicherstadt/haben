@@ -68,6 +68,14 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen am Kontakt (Postgres, #915)"
         values (${datei!.id}, ${beleg!.id}, 'HABEN-2', 100, 0, 'Netzwerk Hosting GmbH', ${iban}, 'RE-1')`;
     });
 
+  /** Stand aus der Zeit, als Haben die IBAN noch so speicherte, wie jemand sie eingab */
+  const mitLeerzeichen = (id: string) =>
+    sql.begin(async (tx) => {
+      const roh = "DE89 3704 0044 0532 0130 00";
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`update contacts set iban = ${roh}, bankverbindungen = ${JSON.stringify([eintrag(roh, { bevorzugt: true })])}::text::jsonb where id = ${id}`;
+    });
+
   it("die IBAN eines neuen Kontakts wird seine bevorzugte Bankverbindung, ohne IBAN bleibt die Liste leer", async () => {
     expect((await anlegen("DE89 3704 0044 0532 0130 00")).bankverbindungen).toEqual([eintrag(HAUSBANK, { bevorzugt: true })]);
     expect((await anlegen("")).bankverbindungen).toEqual([]);
@@ -179,16 +187,58 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen am Kontakt (Postgres, #915)"
 
     it("eine früher mit Leerzeichen gespeicherte IBAN gilt beim Ändern als dieselbe, auch nach einer Überweisung", async () => {
       const { id } = await anlegen();
-      const roh = "DE89 3704 0044 0532 0130 00";
-      await sql.begin(async (tx) => {
-        await tx`select set_config('haben.actor', ${actor}, true)`;
-        await tx`update contacts set iban = ${roh}, bankverbindungen = ${JSON.stringify([eintrag(roh, { bevorzugt: true })])}::text::jsonb where id = ${id}`;
-      });
+      await mitLeerzeichen(id);
       await ueberweisung(id, HAUSBANK);
       const benannt = [eintrag(HAUSBANK, { bevorzugt: true, bezeichnung: "Hausbank" })];
       await setzen(id, benannt);
       expect(await laden(id)).toMatchObject({ iban: HAUSBANK, bankverbindungen: benannt });
     });
+
+    it("eine früher mit Leerzeichen gespeicherte IBAN steht nach dem Ersetzen nicht doppelt da und kommt deaktiviert nicht still zurück", async () => {
+      const { id } = await anlegen();
+      await mitLeerzeichen(id);
+      await ueberweisung(id, HAUSBANK);
+      await stammdaten.updateContact(actor, id, eingabe(ZWEITE));
+      expect((await laden(id)).bankverbindungen).toEqual([eintrag(HAUSBANK, { aktiv: false }), eintrag(ZWEITE, { bevorzugt: true })]);
+      await expect(stammdaten.updateContact(actor, id, eingabe(HAUSBANK))).rejects.toThrow(/deaktiviert/);
+    });
+  });
+
+  it("zwei gleichzeitig: Die zweite Person sieht die Änderung der ersten, keine IBAN geht verloren", async () => {
+    const { id, version } = await anlegen();
+    const { withActor } = await import("../../db/actor.ts");
+    const speichern = (iban: string) =>
+      withActor(actor, async (tx) => {
+        await stammdaten.addKontaktBankverbindung(tx, { id, version }, { iban, bic: "", kontoinhaber: "", bezeichnung: "", bevorzugt: false });
+        await new Promise((fertig) => setTimeout(fertig, 300));
+      });
+    const ergebnisse = await Promise.allSettled([speichern(ZWEITE), speichern(DRITTE)]);
+    expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await laden(id)).bankverbindungen).toHaveLength(2);
+  });
+
+  it("höchstens zehn je Kontakt", async () => {
+    // Prüfziffern nach ISO 13616: D = 13, E = 14, dann 00
+    const iban = (nr: number) => {
+      const bban = `500105170000${String(nr).padStart(6, "0")}`;
+      return `DE${String(98n - (BigInt(`${bban}131400`) % 97n)).padStart(2, "0")}${bban}`;
+    };
+    const liste = Array.from({ length: 11 }, (_, i) => eintrag(iban(i + 1), { bevorzugt: i === 0 }));
+    const { id } = await anlegen("");
+    await setzen(id, liste.slice(0, 10));
+    await expect(setzen(id, liste)).rejects.toThrow("Höchstens 10 Bankverbindungen");
+  });
+
+  it("meldet die Änderung an Webhooks", async () => {
+    const [mcp, webhooks] = await Promise.all([import("../mcp/index.ts"), import("../webhooks/index.ts")]);
+    webhooks.setAnstossenForTests(false);
+    await leeren(sql)`truncate webhook_deliveries, webhooks, "user" cascade`;
+    await sql`insert into "user" (id, name, email, role) values (${actor}, 'Inhaber', 'inhaber@example.com', 'inhaber')`;
+    await mcp.setMcpEnabled(actor, true);
+    await webhooks.createWebhook(actor, { url: "http://127.0.0.1:9/x", events: ["kontakt.geaendert"] });
+    const { id } = await anlegen();
+    await setzen(id, [eintrag(HAUSBANK, { bevorzugt: true }), eintrag(ZWEITE)]);
+    expect(await sql`select 1 from webhook_deliveries`).toHaveLength(1);
   });
 
   it("die Suche nach den letzten Ziffern findet auch eine weitere IBAN", async () => {

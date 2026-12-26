@@ -83,6 +83,8 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
   }
 
   const angebot = async (transactionId: string) => (await bank.transactionDetail(transactionId))!.zahlerIban;
+  /** Der Kontakt, wie ihn die Person im Dialog sieht */
+  const stand = async (id: string) => ({ id, version: (await contacts.getContact(id))!.contact.version });
   const kontakt = async (id: string) => (await sql`select iban, bankverbindungen from contacts where id = ${id}`)[0];
 
   it.each([
@@ -105,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
     expect(await kontakt(id)).toMatchObject({ iban: HAUSBANK, bankverbindungen: [{ iban: HAUSBANK }] });
     expect(await angebot(tx)).toMatchObject({ iban: ZWEITE, kontoinhaber: "Nordwerk Software GmbH", contactId: id, contactName: name });
 
-    await bank.saveZahlerIban(actor, tx, id, { iban: ZWEITE, bezeichnung: "Zweitkonto", kontoinhaber: "Nordwerk Software GmbH" });
+    await bank.saveZahlerIban(actor, tx, await stand(id), { iban: ZWEITE, bezeichnung: "Zweitkonto", kontoinhaber: "Nordwerk Software GmbH" });
     expect(await kontakt(id)).toMatchObject({
       iban: HAUSBANK,
       bankverbindungen: [
@@ -119,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
   it("als bevorzugte: Die IBAN steht danach in iban, die bisherige bleibt als weitere", async () => {
     const { id } = await kunde();
     const tx = await bezahlt((await rechnung(id)).id, ZWEITE);
-    await bank.saveZahlerIban(actor, tx, id, { iban: ZWEITE, bevorzugt: true });
+    await bank.saveZahlerIban(actor, tx, await stand(id), { iban: ZWEITE, bevorzugt: true });
     expect(await kontakt(id)).toMatchObject({
       iban: ZWEITE,
       bankverbindungen: [
@@ -149,7 +151,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
     const [zuordnung] = await sql<{ id: string }[]>`select id from allocations`;
     await bank.reverseAllocation(actor, zuordnung!.id, "2026-10-07");
     expect(await angebot(tx)).toBeNull();
-    await expect(bank.saveZahlerIban(actor, tx, id, { iban: ZWEITE })).rejects.toThrow("haben sich geändert");
+    await expect(bank.saveZahlerIban(actor, tx, await stand(id), { iban: ZWEITE })).rejects.toThrow("haben sich geändert");
   });
 
   it("kein Angebot bei einem Sammelkontakt, bei abgetretener Forderung und von einem eigenen Konto", async () => {
@@ -165,14 +167,23 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
     const { id } = await kunde();
     const anderer = await kunde({ name: "Ganz Andere GmbH" });
     const tx = await bezahlt((await rechnung(id)).id, ZWEITE);
-    await expect(bank.saveZahlerIban(actor, tx, anderer.id, { iban: ZWEITE })).rejects.toThrow("haben sich geändert");
+    await expect(bank.saveZahlerIban(actor, tx, await stand(anderer.id), { iban: ZWEITE })).rejects.toThrow("haben sich geändert");
     for (const einer of [id, anderer.id]) expect(await kontakt(einer)).toMatchObject({ bankverbindungen: [{ iban: HAUSBANK }] });
+  });
+
+  it("gespeichert wird nur in den Stand, den die Person gesehen hat", async () => {
+    const { id } = await kunde();
+    const tx = await bezahlt((await rechnung(id)).id, ZWEITE);
+    const { iban, contactId, contactVersion } = (await angebot(tx))!;
+    await sql`update contacts set ort = 'Bremen', version = version + 1 where id = ${id}`;
+    await expect(bank.saveZahlerIban(actor, tx, { id: contactId, version: contactVersion }, { iban })).rejects.toThrow("zwischenzeitlich geändert");
+    expect(await kontakt(id)).toMatchObject({ bankverbindungen: [{ iban: HAUSBANK }] });
   });
 
   it("gespeichert wird nur die IBAN dieser Zahlung", async () => {
     const { id } = await kunde();
     const tx = await bezahlt((await rechnung(id)).id, ZWEITE);
-    await expect(bank.saveZahlerIban(actor, tx, id, { iban: FREMD, bevorzugt: true })).rejects.toThrow("haben sich geändert");
+    await expect(bank.saveZahlerIban(actor, tx, await stand(id), { iban: FREMD, bevorzugt: true })).rejects.toThrow("haben sich geändert");
     expect(await kontakt(id)).toMatchObject({ iban: HAUSBANK, bankverbindungen: [{ iban: HAUSBANK }] });
   });
 });

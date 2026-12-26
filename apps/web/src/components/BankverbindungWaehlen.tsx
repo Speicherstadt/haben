@@ -1,7 +1,7 @@
 import type { KontaktBankverbindung } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
 import { decideDocumentIbanFn } from "../server/functions/sepa.ts";
 import { BankverbindungText } from "./BankverbindungFelder.tsx";
@@ -40,6 +40,7 @@ function WahlDialog({ documentId, iban, rechnungsIban, bankverbindungen, onClose
   const decide = useServerFn(decideDocumentIbanFn);
   const { busy, notice, run } = useAction();
   const [wahl, setWahl] = useState(iban);
+  const hinweis = useId();
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -55,8 +56,11 @@ function WahlDialog({ documentId, iban, rechnungsIban, bankverbindungen, onClose
   return (
     <FormDialog open title="Wohin überweisen?" onClose={onClose}>
       <form onSubmit={onSubmit} aria-label="Bankverbindung wählen" noValidate>
-        <fieldset className="choice-group" disabled={busy}>
-          <legend>Gilt nur für diesen Beleg, für den GiroCode und die SEPA-Datei</legend>
+        <fieldset className="choice-group" disabled={busy} aria-describedby={hinweis}>
+          <legend>Bankverbindung</legend>
+          <p id={hinweis} className="field-hint" style={{ margin: 0 }}>
+            Gilt nur für diesen Beleg, im GiroCode und in der SEPA-Datei.
+          </p>
           {bankverbindungen.map((b) => (
             <label key={b.iban} className="checkbox">
               <input type="radio" name="bankverbindung" checked={wahl === b.iban} onChange={() => setWahl(b.iban)} />

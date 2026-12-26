@@ -123,10 +123,15 @@ async function aendern(tx: Tx, id: string, neu: (kontakt: { version: number } & 
   await melden(tx, "kontakt.geaendert", id);
 }
 
-export const bankverbindungenSpeichernSchema = z.object({
-  id: z.uuid(),
-  /** Version des Kontakts, die die Person gesehen hat: Hierhin geht Geld, darum nie über eine fremde Änderung hinweg */
-  version: z.number().int(),
+/** Kontakt in der Version, die die Person gesehen hat: Hierhin geht Geld, darum nie über eine fremde Änderung hinweg */
+export const gesehenerKontaktSchema = z.object({ id: z.uuid(), version: z.number().int() });
+export type GesehenerKontakt = z.infer<typeof gesehenerKontaktSchema>;
+
+function assertGesehen(kontakt: { version: number }, version: number): void {
+  if (kontakt.version !== version) throw new ContactError("Der Kontakt wurde zwischenzeitlich geändert. Lade die Seite neu.");
+}
+
+export const bankverbindungenSpeichernSchema = gesehenerKontaktSchema.extend({
   bankverbindungen: kontaktBankverbindungenSchema,
 });
 
@@ -135,7 +140,7 @@ export async function setKontaktBankverbindungen(actor: string, input: z.input<t
   const { id, version, bankverbindungen } = bankverbindungenSpeichernSchema.parse(input);
   await withActor(actor, (tx) =>
     aendern(tx, id, (kontakt) => {
-      if (kontakt.version !== version) throw new ContactError("Der Kontakt wurde zwischenzeitlich geändert. Lade die Seite neu.");
+      assertGesehen(kontakt, version);
       return bankverbindungen;
     }),
   );
@@ -147,8 +152,12 @@ export type NeueBankverbindungInput = z.input<typeof neueBankverbindungSchema>;
 
 /**
  * Eine Bankverbindung mehr am Kontakt, ausdrücklich bestätigt am Beleg oder an der Zahlung. In der Transaktion des
- * Aufrufers, der vorher prüft, dass die IBAN wirklich von dort kommt.
+ * Aufrufers, der vorher prüft, dass die IBAN wirklich von dort kommt. Ein offen gebliebener Dialog schaltet so auch keine IBAN
+ * wieder ein, die inzwischen jemand deaktiviert hat.
  */
-export async function addKontaktBankverbindung(tx: Tx, id: string, neu: z.output<typeof neueBankverbindungSchema>): Promise<void> {
-  await aendern(tx, id, (kontakt) => mitBankverbindung(kontaktBankverbindungen(kontakt), { ...neu, aktiv: true }));
+export async function addKontaktBankverbindung(tx: Tx, { id, version }: GesehenerKontakt, neu: z.output<typeof neueBankverbindungSchema>): Promise<void> {
+  await aendern(tx, id, (kontakt) => {
+    assertGesehen(kontakt, version);
+    return mitBankverbindung(kontaktBankverbindungen(kontakt), { ...neu, aktiv: true });
+  });
 }
