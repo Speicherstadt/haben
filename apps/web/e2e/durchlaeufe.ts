@@ -170,6 +170,8 @@ export const DURCHLAEUFE = {
   // Liste der eigenen Layouts aus layouts.spec.ts getrennt, damit „mit-daten“ unter 280 s bleibt (e2e/dauern.ts); 125 und 126
   // bleiben für offene Pull Requests frei
   "gestaltung-layouts": 127,
+  // Fokus in der Karte „Markenprofile“, aus demselben Grund nicht in markenprofile.spec.ts
+  "gestaltung-markenprofile": 128,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 

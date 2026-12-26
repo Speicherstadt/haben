@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { bilder } from "./warten.ts";
 
 /** Gemeinsames zur Karte „Layouts“ (Einstellungen › Beleggestaltung) für layouts.spec.ts und gestaltung-layouts.spec.ts */
 
@@ -7,6 +6,17 @@ export const karte = (p: Page) => p.getByRole("region", { name: "Layouts", exact
 export const hochladen = (p: Page) => karte(p).getByRole("form", { name: "Layout hochladen" });
 /** Meldung nach dem Hochladen; der Hinweis „Keine Gewähr“ steht immer darüber */
 export const meldung = (p: Page) => hochladen(p).locator(".banner:not(.banner-warn)");
+
+/** Auswahl einer Belegart; die Tabelle steht eingeklappt, solange alle dasselbe Layout haben */
+export async function layoutFuer(p: Page, art: string) {
+  const jeBeleg = karte(p).locator("details.layouts-je-beleg");
+  if (!(await jeBeleg.evaluate((element: HTMLDetailsElement) => element.open))) await jeBeleg.locator("summary").click();
+  return karte(p).getByLabel(`Layout für ${art}`);
+}
+/** Meldung nach dem Speichern; die Muster, die noch gesetzt werden, sind auch Statusbereiche */
+export const gespeichert = (p: Page) => karte(p).getByRole("status").filter({ hasText: "Gespeichert" }).first();
+/** Die Kachel eines Layouts im Muster, am Namen erkannt */
+export const kachel = (p: Page, name: string) => karte(p).locator(".layout-kachel").filter({ hasText: name });
 
 export async function datei(page: Page, name: string, inhalt: string) {
   await hochladen(page).getByLabel("Name").fill(name);
@@ -26,13 +36,6 @@ export const erledigt = (p: Page, text: string) => karte(p).getByRole("status").
 export async function dateiWaehlen(page: Page, knopf: Locator, inhalt: string) {
   const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), knopf.press("Enter")]);
   await auswahl.setFiles({ name: "layout.typ", mimeType: "text/plain", buffer: Buffer.from(inhalt) });
-}
-
-/** Erst nach zwei Bildern: Einem Knopf, der gesperrt wird oder verschwindet, nimmt Chromium den Fokus erst beim nächsten Zeichnen */
-export async function fokusAuf(page: Page, element: Locator) {
-  await expect(element).toBeVisible();
-  await bilder(page);
-  await expect(element).toBeFocused();
 }
 
 /** Löscht ein eigenes Layout mit der Tastatur; `loeschen` wartet auch, bis es weg ist */

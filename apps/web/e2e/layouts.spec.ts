@@ -7,8 +7,22 @@ import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
 import { SESSION } from "./daten.ts";
 import { LAYOUT_PAKETE_PORT } from "./durchlaeufe.ts";
-import { datei, dateiWaehlen, eigene, erledigt, fokusAuf, hochladen, karte, meldung, OHNE_PFLICHTANGABEN, serverAnhalten, startvorlage } from "./layouts.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import {
+  datei,
+  dateiWaehlen,
+  eigene,
+  erledigt,
+  gespeichert,
+  hochladen,
+  kachel,
+  karte,
+  layoutFuer,
+  meldung,
+  OHNE_PFLICHTANGABEN,
+  serverAnhalten,
+  startvorlage,
+} from "./layouts.ts";
+import { fokusAuf, gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Eigene Belegvorlagen (#113): hochladen mit Prüfung, Rückfrage bei Paketen, zuordnen, in der Vorschau sehen, löschen.
@@ -39,17 +53,6 @@ async function einstellungen(browser: Browser): Promise<Page> {
   await gehe(page, "/einstellungen?bereich=gestaltung");
   return page;
 }
-
-/** Auswahl einer Belegart; die Tabelle steht eingeklappt, solange alle dasselbe Layout haben */
-async function layoutFuer(p: Page, art: string) {
-  const jeBeleg = karte(p).locator("details.layouts-je-beleg");
-  if (!(await jeBeleg.evaluate((element: HTMLDetailsElement) => element.open))) await jeBeleg.locator("summary").click();
-  return karte(p).getByLabel(`Layout für ${art}`);
-}
-/** Meldung nach dem Speichern; die Muster, die noch gesetzt werden, sind auch Statusbereiche */
-const gespeichert = (p: Page) => karte(p).getByRole("status").filter({ hasText: "Gespeichert" }).first();
-/** Die Kachel eines Layouts im Muster, am Namen erkannt */
-const kachel = (p: Page, name: string) => karte(p).locator(".layout-kachel").filter({ hasText: name });
 
 const ROT = `#place(top + left, dx: 5mm, dy: 5mm, text(14pt, fill: rgb("#d40000"))[EIGENES LAYOUT])`;
 
@@ -136,7 +139,10 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   const id = new URL((await zeile.getByRole("link").getAttribute("href"))!, page.url()).searchParams.get("id")!;
   await rm(`${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}/vorlagen/${id}/pakete`, { recursive: true });
   await gehe(page, "/einstellungen?bereich=gestaltung");
+  const ladenWeiter = await serverAnhalten(page);
   await zeile.getByRole("button", { name: "Pakete neu laden für Mit Paket" }).press("Enter");
+  await expect(eigene(page).getByText("Haben setzt das Layout")).toBeVisible();
+  ladenWeiter();
   await fokusAuf(page, erledigt(page, "Pakete geladen und geprüft."));
   await zeile.getByRole("button", { name: "Löschen" }).click();
   await page
