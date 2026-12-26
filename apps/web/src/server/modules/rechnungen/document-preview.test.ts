@@ -332,6 +332,37 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(text(valid.text)).toContain("ziehen wir am 16.11.2026");
   });
 
+  it("nennt ein Mandat nur beim Kunden, dem es gehört, dort auch ein abgelaufenes", async () => {
+    const { createContact } = await import("../stammdaten/contacts.ts");
+    const { createMandate } = await import("../stammdaten/sepa-mandate.ts");
+    const kunde = (kundennummer: string) =>
+      createContact("test", {
+        kundennummer,
+        name: `Kunde ${kundennummer}`,
+        strasse: "Testweg 1",
+        plz: "20457",
+        ort: "Hamburg",
+        land: "DE",
+        email: "",
+        ustId: "",
+        iban: "",
+        leitwegId: "",
+        defaultFormat: null,
+      });
+    const [eigener, anderer] = [await kunde("PV-M1"), await kunde("PV-M2")];
+    const angaben = { reference: "PV-M1-ALT", signedOn: "2022-01-10", scheme: "CORE", debtorName: "Kunde", debtorIban: "DE02120300000000202051" } as const;
+    const sepaMandateId = await createMandate("test", eigener.id, { ...angaben, firstSequence: "RCUR", lastCollectionBefore: "2023-11-14" }, "2026-11-02");
+    for (const optionen of [{}, { vertrieb: true }]) {
+      const blatt = async (contactId: string | null) => text((await preview.documentPreview(input({ contactId, sepaMandateId }), optionen)).text);
+      expect(await blatt(eigener.id)).toContain("PV-M1-ALT");
+      for (const contactId of [anderer.id, null]) {
+        const fremd = await blatt(contactId);
+        expect(fremd).not.toContain("PV-M1-ALT");
+        expect(fremd).not.toContain("2051");
+      }
+    }
+  });
+
   it("zeigt die abweichende Lieferanschrift in der Vorschau der Rechnung, eine unfertige noch nicht (#913)", async () => {
     const lager = { name: "Lager Süd", adresszusatz: "Tor 3", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
     expect(text((await preview.documentPreview(input({ deliveryAddress: lager }))).text)).toContain("Lagerweg 7");

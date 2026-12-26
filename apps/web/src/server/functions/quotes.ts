@@ -24,6 +24,7 @@ import {
   finalizeQuote,
   listQuotes,
   newQuoteDefaults,
+  pruefeVertriebsangebot,
   quoteDraftSchema,
   quoteIssues,
   quoteReminderProblemOf,
@@ -99,6 +100,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
   // basis: nur beim Speichern direkt vor dem Festschreiben (draft-version.ts)
   .validator(z.object({ id: z.uuid().nullable(), draft: quoteDraftSchema, basis: draftVersionSchema.optional() }))
   .handler(async ({ data, context }) => {
+    if (context.user.role === "vertrieb") await pruefeVertriebsangebot(data.id, data.draft);
     const saved = data.id ? await updateQuoteDraft(context.user.id, data.id, data.draft, data.basis) : await createQuoteDraft(context.user.id, data.draft);
     return { id: saved.id, version: saved.version };
   });

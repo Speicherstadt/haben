@@ -48,7 +48,12 @@ export function paidPaymentOf(invoice: ReturnType<typeof paymentColumns>): Invoi
 }
 
 /** Was gegen Zahlungsart und Mandat eines Entwurfs spricht, oder null: Lastschrift braucht ein Mandat des Kunden */
-export async function draftMandateProblem(tx: Tx, columns: ReturnType<typeof paymentColumns>, contactId: string | null, day: string): Promise<string | null> {
+export async function draftMandateProblem(
+  tx: Db | Tx,
+  columns: Pick<ReturnType<typeof paymentColumns>, "paymentMethod" | "sepaMandateId">,
+  contactId: string | null,
+  day: string,
+): Promise<string | null> {
   if (columns.paymentMethod !== "lastschrift") return null;
   if (!columns.sepaMandateId) return "Für die Lastschrift fehlt das Mandat.";
   const mandate = await findMandate(columns.sepaMandateId, day, tx);
