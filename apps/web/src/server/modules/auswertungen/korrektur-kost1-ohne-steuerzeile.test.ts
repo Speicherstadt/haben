@@ -92,4 +92,22 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     },
     60_000,
   );
+
+  // Von Hand: bezahlt sind 90 %, also 90,00 € zu 0 %; die übrigen 10,00 € kommen im Oktober nach der Aufhebung des Ausfalls
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Der aufgehobene Forderungsausfall steht im Folgemonat wieder bei „LEHRE“",
+    async (fall) => {
+      await firma(fall);
+      const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
+      await verrechne(id, await beleg([minus(OHNE_0)], "2026-09-10", id), 10_000);
+      await zahle(id, 116_100, "2026-09-20");
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-09-21" });
+      const [ausfall] = await u.bank.listWriteOffs({ invoiceId: id });
+      await u.bank.reverseWriteOff(actor, ausfall!.id, "2026-10-02");
+      await zahle(id, 12_900, "2026-10-06");
+      expect(await jeBetrieb("kz87", [9])).toEqual({ LEHRE: 9_000, Voranmeldung: 9_000 });
+      expect(await jeBetrieb("kz87", [10])).toEqual({ LEHRE: 1_000, Voranmeldung: 1_000 });
+    },
+    60_000,
+  );
 });
