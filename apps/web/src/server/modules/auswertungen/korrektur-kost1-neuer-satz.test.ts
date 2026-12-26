@@ -131,4 +131,11 @@ describe.skipIf(!testDatabaseUrl)("Korrektur stellt Positionen mit und ohne Kost
     await zahle(await beleg([{ ...PV, netto: -1_000 }], "2026-10-10", id), -1_190, "2026-10-12");
     expect(await steuer()).toEqual({ faellig: { PV: 18_810, LEHRE: 700, ohne: 700 }, nichtFaellig: {} });
   }, 60_000);
+
+  it.each(MIT_LEISTUNG)("$kontenrahmen/$versteuerung: Was v0.19.1 ohne KOST1 gebucht hat, geht nach dem Storno auch ohne KOST1 zurück", async (fall) => {
+    const { id } = await nachDemAufheben(fall);
+    await wieV0191();
+    await (await erstatteStorno(id))();
+    expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+  });
 });
