@@ -24,6 +24,8 @@ export type ZuordnungStart = {
    * oder seine Zuordnung gilt nach dem Nachladen für eine andere Kopfzeile. Der Dialog sagt es (zeigtZurueckgesetzt).
    */
   zurueckgesetzt?: boolean;
+  /** Stand nach dem letzten Wechsel des Kontos, wenn dabei die Felder zum Betrag blieben, statt aus dem Vorschlag zu kommen */
+  betragBehalten?: BankCsvMapping;
   /** Woher „Vorzeichen umkehren“ kommt, wenn nicht aus der Zuordnung des gewählten Kontos (hakenVomVorigenKonto) */
   haken?: "selbst" | "voriges Konto";
   /** Die Person hat die Kopfzeile selbst gewählt */
@@ -62,13 +64,26 @@ export function hakenVomVorigenKonto(start: ZuordnungStart | null, stored: BankC
   return !(stored?.invertSign && sameHeader(stored.header, start.mapping.header));
 }
 
+/** Liest Haben mit beiden Zuordnungen den Betrag gleich? Dazu zählen Richtung, Soll und Haben, Vorzeichen und Zahlenformat. */
+function gleicherBetrag(a: BankCsvMapping, b: BankCsvMapping): boolean {
+  return (
+    BETRAG.every((key) => (a.columns[key] ?? null) === (b.columns[key] ?? null)) &&
+    a.amountFormat === b.amountFormat &&
+    (a.invertSign ?? false) === (b.invertSign ?? false)
+  );
+}
+
 /**
- * Hinweis am Feld „Konto“, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt). Bleibt der
- * Haken des vorigen Kontos, steht die Bitte, die Vorschau zu prüfen, schon dort.
+ * Hinweis am Feld „Konto“, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt). Den Betrag
+ * nennt er, solange die Felder dazu so stehen, wie der Wechsel sie behalten hat. Die Bitte, die Vorschau zu prüfen, fehlt,
+ * wenn sie schon am Haken (`vomVorigenKonto`) oder in der Warnung zu „Soll/Haben-Kennzeichen“ (`offen`) steht.
  */
-export function zurueckgesetztText(_start: ZuordnungStart | null, hakenBleibt: boolean, _offen: string | null): string {
-  const vorschlag = "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag";
-  return hakenBleibt ? `${vorschlag}, liest den Betrag aber wie vor dem Wechsel.` : `${vorschlag}. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.`;
+export function zurueckgesetztText(start: ZuordnungStart | null, vomVorigenKonto: boolean, offen: string | null): string {
+  const behalten = start?.betragBehalten && gleicherBetrag(start.mapping, start.betragBehalten);
+  return [
+    `Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag${behalten ? ", liest den Betrag aber wie vor dem Wechsel" : ""}.`,
+    ...(vomVorigenKonto || offen ? [] : ["Prüfe in der Vorschau, ob Ausgänge ein Minus tragen."]),
+  ].join(" ");
 }
 
 /** „2 Ausgänge, 1 Eingang“: Umgekehrte Vorzeichen fallen so auch ohne Blick auf jeden Betrag auf */
@@ -103,19 +118,25 @@ export function zuordnungBeginnen(records: BankCsvFile["records"], stored: BankC
 
 /**
  * Zuordnung, sobald ein anderes Konto gewählt ist oder am Konto eine andere Zuordnung steht (`stored`). Passt sie zur
- * Datei, gilt sie. Sonst zeigt der Dialog, was er zeigte, wäre dieses Konto zuerst gewählt worden: den Vorschlag mit dem,
- * was die Person selbst geändert hat, samt den Feldern, die dazugehören, ohne den Rest der vorigen Zuordnung (#521).
+ * Datei, gilt sie. Sonst zeigt der Dialog den Vorschlag, dazu, was die Person selbst geändert hat, samt den Feldern, die
+ * dazugehören, ohne den Rest der vorigen Zuordnung (#521).
  */
 export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile["records"], stored: BankCsvMapping | null): ZuordnungStart {
   if (stored && findSavedHeader(records, stored.header) >= 0) return zuordnungBeginnen(records, stored);
-  if (!bisher.gespeichert) return bisher;
+  // Nach einem früheren Wechsel steht schon alles so da; nur der Text am Konto meint jetzt diesen
+  if (!bisher.gespeichert) return bisher.zurueckgesetzt ? { ...bisher, betragBehalten: behaltenerBetrag(bisher, records) } : bisher;
   const neu = vorschlagMitAenderungen(bisher, bisher.gespeichert, records);
   const hakenBleibt = neu.mapping.invertSign && bisher.haken !== "selbst";
   return {
     ...neu,
     ...(hakenBleibt && { haken: "voriges Konto" }),
-    ...(!sameMapping(bisher.mapping, neu.mapping) && { zurueckgesetzt: true }),
+    ...(!sameMapping(bisher.mapping, neu.mapping) && { zurueckgesetzt: true, betragBehalten: behaltenerBetrag(neu, records) }),
   };
+}
+
+/** Die Zuordnung, wenn ihr Betrag nicht aus dem Vorschlag für diese Kopfzeile kommt */
+function behaltenerBetrag({ headerRow, mapping }: ZuordnungStart, records: BankCsvFile["records"]): BankCsvMapping | undefined {
+  return gleicherBetrag(mapping, zuordnungBeginnen(records, null, headerRow).mapping) ? undefined : mapping;
 }
 
 /**
@@ -153,8 +174,7 @@ function spaltenVon(gruppe: readonly BankCsvField[], { columns, extraPurposeColu
  */
 function bleibendeGruppen(mapping: BankCsvMapping, gespeichert: BankCsvMapping, vorschlag: BankCsvMapping) {
   const selbstGeaendert = (gruppe: readonly BankCsvField[]) =>
-    gruppe.some((key) => (mapping.columns[key] ?? null) !== (gespeichert.columns[key] ?? null)) ||
-    (gruppe === BETRAG && (mapping.amountFormat !== gespeichert.amountFormat || (mapping.invertSign ?? false) !== (gespeichert.invertSign ?? false)));
+    gruppe === BETRAG ? !gleicherBetrag(mapping, gespeichert) : gruppe.some((key) => (mapping.columns[key] ?? null) !== (gespeichert.columns[key] ?? null));
   const bleiben = new Set(GRUPPEN.filter(selbstGeaendert));
   for (;;) {
     const belegt = new Set([...bleiben].flatMap((gruppe) => spaltenVon(gruppe, mapping)));
