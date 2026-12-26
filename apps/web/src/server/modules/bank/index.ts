@@ -70,6 +70,7 @@ export {
   protokolliereAmazonVersuch,
   uebernommeneAmazonSettlements,
 } from "./amazon-protokoll.ts";
+export { listVormerkungen, type VorgemerkterUmsatz } from "./vormerkungen.ts";
 export { countOpenTransactions, listTransactions, listenGrenze, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
 export { addAllocationFile, allocationFile } from "./allocation-files.ts";
 export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-notes.ts";

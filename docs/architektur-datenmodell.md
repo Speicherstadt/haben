@@ -113,6 +113,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `bank_duplicate_decisions` | Entscheidungen zu diesen Paaren und Gegenzeilen, die jeweils eine konkrete Entscheidung aufheben | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_duplicate_check` | Abschluss der einmaligen Prüfung bestehender Bankumsätze auf Dubletten, auch ohne Treffer | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_transactions` | Importierte Umsätze mit Hash zur Deduplizierung | nur anhängen, Audit |
+| `bank_pending_transactions` | Vorgemerkte Umsätze des letzten Kontoabrufs (#1394): Konto, Tag (soweit die Bank ihn nennt), Betrag, Gegenseite, Zweck; nur zur Anzeige, der nächste Abruf ersetzt sie | löschbar, Audit (ohne Gegenseite, IBAN und Zweck), kein `TRUNCATE` |
 | `bank_statements` | Kontoauszug als Datei (#2546): Konto, Datei (SHA-256, Typ), Zeitraum, Nummer, Salden, `locked_at` | Entwurf änderbar, festgeschrieben gesperrt und versiegelt; eine Datei nur an einem nicht stornierten Auszug; Audit, kein `TRUNCATE` |
 | `bank_statement_transactions` | Umsätze eines Kontoauszugs | nur am Entwurf änderbar, Teil des Siegels; Trigger prüft das Konto und höchstens einen nicht stornierten Auszug je Umsatz; Audit, kein `TRUNCATE` |
 | `bank_statement_cancellations` | Storno eines festgeschriebenen Kontoauszugs, höchstens eines | nur anhängen, versiegelt, Audit, kein `TRUNCATE` |
@@ -190,6 +191,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `leased_vehicles` | Gemietete und geleaste Fahrzeuge mit Privatnutzung: Bezeichnung, Listenpreis, Antrieb, Satz, Umsatzsteuer ja oder nein, Leasing ab und bis, In Haben ab, Notiz | nach der ersten Buchung Grundlagen, Beginn und „In Haben ab“ fest, das Ende nur in ein noch nicht gebuchtes Jahr, nicht löschbar; Audit, TRUNCATE gesperrt |
 | `leased_vehicle_years` | Gebuchte Privatnutzung je Fahrzeug und Jahr (Entnahme, Umsatzsteuer) mit Verweis auf die Buchung des ersten Monats | nur anhängen, versiegelt, Audit, TRUNCATE gesperrt |
 | `liquidity_snapshots` | Wöchentliche [Momentaufnahme](liquiditaet.md#momentaufnahmen) der Liquiditätsvorschau (#2539): Montag der Woche (eindeutig), Startstand, IDs der Konten darin, Stand je Tag, Summe je Quelle und Woche | nicht änderbar, nach zwei Jahren gelöscht, Audit, `TRUNCATE` gesperrt |
+| `liquidity_plan_items` | [Planposten](liquiditaet.md#planposten) der Liquiditätsvorschau (#2760): Text, Richtung, Betrag, erster Termin, Rhythmus (leer = einmalig), Ende, Sicherheit, Version gegen gleichzeitiges Ändern; nicht mit Buchungen verknüpft | änderbar und löschbar, Audit, `TRUNCATE` gesperrt |
 
 ## Lohn
 
