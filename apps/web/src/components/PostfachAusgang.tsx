@@ -14,8 +14,8 @@ import { useErsterPlatz } from "../lib/use-erster-platz.ts";
  * nacheinander. „Alle eindeutigen übernehmen“ übernimmt nach einer Rückfrage, was das Formular unverändert übernähme (#2628), und
  * öffnet nur für die übrigen das Formular.
  */
-export function PostfachAusgang({ eingehend }: { eingehend?: string } = {}) {
-  const p = usePostfachAusgang();
+export function PostfachAusgang({ eingehend, stand }: { eingehend?: string /** Zählt hoch, wenn Dateien dazugekommen sind */; stand?: number } = {}) {
+  const p = usePostfachAusgang(stand);
   const geoeffnet = useRef<string | null>(null);
   // Die Vorschau bleibt beim nächsten Eintrag der Reihe angeheftet, auch neben einer zweiten offenen Karte (#3753)
   const platz = useErsterPlatz(p.offen !== null);

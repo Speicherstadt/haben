@@ -16,8 +16,7 @@ import { zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
 import { FILTER_NAME, filterRechnungen, profileMitRechnungen, RECHNUNGSFILTER, rechnungenAuswahl, rechnungenZipAdresse } from "../../../lib/rechnungsliste.ts";
 import { sucheRechnungen } from "../../../lib/rechnungssuche.ts";
 import { FreigabeHinweis } from "../../../components/FreigabeHinweis.tsx";
-import { ForeignInvoiceImport } from "../../../components/ForeignInvoiceImport.tsx";
-import { PostfachAusgang } from "../../../components/PostfachAusgang.tsx";
+import { AusgangsrechnungEingang } from "../../../components/AusgangsrechnungEingang.tsx";
 import { InvoiceTabs } from "../../../components/InvoiceTabs.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
 import { rechnungBild } from "../../../lib/dokument-vorschau.ts";
@@ -209,8 +208,7 @@ function InvoicesPage() {
       </div>
       {/* Wiederkehrend und Mahnwesen sind Arbeit des Inhabers */}
       {inhaber && <InvoiceTabs />}
-      {inhaber && importing && <ForeignInvoiceImport onClose={() => setImporting(false)} />}
-      {inhaber && <PostfachAusgang eingehend={uebernehmen} />}
+      {inhaber && <AusgangsrechnungEingang importing={importing} onClose={() => setImporting(false)} eingehend={uebernehmen} />}
       <NoticeBanner notice={notice} />
       {inhaber && <FreigabeHinweis rechnungen={invoices} />}
       {invoices.length > 0 && (

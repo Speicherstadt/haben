@@ -345,6 +345,70 @@ test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rü
   });
 });
 
+const alsPdf = (name: string, buffer: Buffer) => ({ name, mimeType: "application/pdf", buffer });
+
+/** Dateien auf die Dateiauswahl ziehen und dort ablegen */
+async function hineinziehen(dateien: { name: string; buffer: Buffer }[]): Promise<void> {
+  const dataTransfer = await page.evaluateHandle(
+    (inhalt) => {
+      const transfer = new DataTransfer();
+      for (const { name, base64 } of inhalt) {
+        const bytes = Uint8Array.from(atob(base64), (zeichen) => zeichen.charCodeAt(0));
+        transfer.items.add(new File([bytes], name, { type: "application/pdf" }));
+      }
+      return transfer;
+    },
+    dateien.map(({ name, buffer }) => ({ name, base64: buffer.toString("base64") })),
+  );
+  await page.locator(".file-picker").dispatchEvent("drop", { dataTransfer });
+}
+
+test("Ausgangsrechnung hochladen: mehrere auf einmal warten unter „Zu übernehmen“, gebucht ist nichts (#4170)", async () => {
+  await mitDatenbank(async (sql) => {
+    await sql`delete from inbox_outgoing`;
+    const rechnungen = async () => (await sql`select count(*)::int as n from invoices`)[0]!.n as number;
+    const vorher = await rechnungen();
+    const ohneXml = await fremdesPdf(page, "UP-1");
+    // EI-1 ist im Test davor übernommen worden
+    const vergeben = Buffer.from((await buildEInvoice(sampleDocument({ number: "EI-1" }))).pdf);
+    await formularOeffnen(page);
+    const karte = page.getByRole("region", { name: "Ausgangsrechnung hochladen" });
+    const auswahl = page.locator("input[type=file]");
+
+    await auswahl.setInputFiles(Array.from({ length: 51 }, (_, n) => alsPdf(`${n}.pdf`, ohneXml)));
+    await expect(karte.getByRole("alert")).toContainText("Höchstens 50 Dateien auf einmal; gewählt sind 51.");
+
+    await auswahl.setInputFiles([alsPdf("scan.pdf", ohneXml), alsPdf("kein.pdf", Buffer.from("kein PDF")), alsPdf("EI-1.pdf", vergeben)]);
+    await expect(karte.getByRole("status")).toContainText("2 von 3 Dateien warten unter „Zu übernehmen“. Gebucht ist noch nichts.");
+    await expect(karte.getByText("Abgelehnt")).toBeVisible();
+    await expect(karte.getByText("Nummer gibt es schon")).toBeVisible();
+    const liste = page.getByRole("region", { name: "Zu übernehmen" });
+    await expect(liste.getByText("2 offen")).toBeVisible();
+    expect(await rechnungen()).toBe(vorher);
+    expect(await axeVerstoesse(page)).toEqual([]);
+
+    const groesse = page.viewportSize()!;
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 375, height: 812 });
+    expect(await axeVerstoesse(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+    await page.setViewportSize(groesse);
+
+    await hineinziehen([
+      { name: "scan.pdf", buffer: ohneXml },
+      { name: "neu.pdf", buffer: await fremdesPdf(page, "UP-2") },
+    ]);
+    await expect(karte.getByText("wartet schon")).toBeVisible();
+    await expect(liste.getByText("3 offen")).toBeVisible();
+
+    // Eine hochgeladene öffnet im Formular wie jede andere
+    await liste.getByRole("button", { name: "Übernehmen scan" }).click();
+    await expect(page.getByText("Hochgeladen:")).toContainText("scan.pdf");
+    expect(pageErrors).toEqual([]);
+  });
+});
+
 test("Keine Seitenfehler im ganzen Durchlauf", () => {
   expect(pageErrors).toEqual([]);
 });

@@ -257,6 +257,7 @@ export {
   foreignInvoiceSchema,
   type ForeignInvoiceInput,
   type ForeignInvoiceProposal,
+  readForeignFile,
 } from "./fremdrechnung.ts";
 export { UEBERNAHME_ARTEN, uebernahmeVorschau, type UebernahmeArt, type UebernahmeBuchung, type Uebernahmevorschau } from "./fremdrechnung-vorschau.ts";
 export { merkeVorschauDatei, vorschauDatei } from "./vorschau-datei.ts";
