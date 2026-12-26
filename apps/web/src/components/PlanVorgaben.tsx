@@ -40,7 +40,7 @@ export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPo
     setFehler(eingabe.fehler);
     if (!eingabe.fehler && eingabe.regler !== regler) onChange(eingabe.regler);
   };
-  // Ein Fehler schon beim Verlassen schöbe „Plan anlegen“ zwischen Drücken und Loslassen weg, der Klick ginge verloren
+  // Rot wird das Feld erst, wenn eine Aktion daran scheitert (DESIGN.md, Gesperrte Knöpfe)
   const verlassen = () => {
     if (!eingabe.fehler) uebernehmen();
   };

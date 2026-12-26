@@ -222,7 +222,9 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
           !zeilen.some((z) => z.basis !== null && z.ausgenommen === null) &&
           hinweis("Nichts in diesem Vorschlag ist geschätzt, die Veränderung wirkt hier nicht.")}
         <div className="actions">
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={planAnlegen}>
+          {/* Drücken verlässt das Feld nicht: Sonst änderte sich darüber eine Meldung, der Knopf rückte vor dem Loslassen weg und bekäme
+              keinen Klick. Was im Feld steht, übernimmt planAnlegen */}
+          <button type="button" className="btn btn-primary" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={planAnlegen}>
             Plan anlegen
           </button>
         </div>
