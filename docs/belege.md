@@ -269,6 +269,15 @@ Der Hinweis kann danebenliegen (Fragen 3, 4, 7, 7b und 11 der [Antworten des BMF
 - **Er fehlt** an Belegen aus einem [Dauerbeleg](#dauerbelege), an Rechnungen nach § 13b von Lieferanten aus Deutschland und bei Leistungen bis Ende 2026, deren Rechnung erst nach dem 30.6.2027 kommt.
 - **Er fehlt auch** bei ZUGFeRD 1.0, MINIMUM und BASIC WL: Haben liest sie, E-Rechnungen im Sinne des Gesetzes sind sie nicht.
 
+### E-Rechnung ansehen
+
+Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML. Maßgeblich ist das XML, nicht das sichtbare PDF (BMF-Schreiben vom 15.10.2024, III C 2 - S 7287-a/23/10001 :007, Rn. 31).
+
+- **Inhalt:** Rechnung, Verkäufer und Käufer, Positionen, Summen mit Umsatzsteuer, Zahlung, Lieferung, Anhänge. Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter, Lieferung, Anhänge und Prozess klappst du bei Bedarf auf.
+- **Codes:** Etwa für Einheit, Steuerfall oder Zahlungsart liest du die Bezeichnung; den Code zeigt der Tooltip.
+- **ZUGFeRD:** Über der Vorschau schaltest du zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung im Sinne des [§ 14 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html) sind (dasselbe Schreiben, Rn. 30), steht zuerst das PDF. Für ZUGFeRD 1.0 gibt es die Ansicht nicht.
+- **Anhänge** aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab.
+
 ## KI-Auslesung
 
 Die KI-Auslesung ist optional. Sie liest PDFs und Fotos (JPEG, PNG, WebP) mit Claude, OpenAI, OpenRouter oder einem eigenen Modell; welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung.md#ki-auslesung-von-belegen). Ohne Anbieter funktioniert alles andere weiter, auch das Lesen von E-Rechnungen.
@@ -784,7 +793,7 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Bezahlt | Gebucht und ganz bezahlt, auch mit ausgebuchtem Skonto oder verrechnet; dahinter der Tag der letzten Zahlung. Die einzelnen Zahlungen stehen am Beleg unter **Zahlungen** ([Belege bezahlen](belege-bezahlen.md#zahlungen-am-gebuchten-beleg)). |
 | Storniert | Gebucht und per Gegenbuchung aufgehoben, siehe [Stornieren und neu erfassen](#stornieren-und-neu-erfassen). |
 
-Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für XML und HEIC zeigt Haben keine Vorschau, sondern einen Link zum Öffnen der Datei.
+Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für HEIC und für XML, das Haben nicht [als E-Rechnung anzeigen](#e-rechnung-ansehen) kann, zeigt es keine Vorschau, sondern einen Link zum Öffnen der Datei.
 
 ## Grenzen
 
