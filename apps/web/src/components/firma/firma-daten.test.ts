@@ -137,6 +137,11 @@ describe("Angaben der Firmendaten zum Speichern (#1253)", () => {
     expect(firmaDaten(e)).toEqual(frueher(e));
   });
 
+  it("nimmt für Tage nur aus Leerzeichen die Vorgabe wie bei einem leeren Feld, so wie dunningDaysError es durchlässt (#4064)", () => {
+    const leer = { ...felder, "dunning-deadlineDays": " ", "dunning-reminderAfterDays": " " };
+    expect(firmaDaten(eingabe("einzelunternehmen", leer)).dunning).toMatchObject({ deadlineDays: 10, reminderAfterDays: 7 });
+  });
+
   it("schickt keinen Tageskurs: Er steht unter Einstellungen › Fremdwährung und bleibt beim Speichern, wie er war (#2459)", () => {
     expect(firmaDaten(eingabe("einzelunternehmen", { ...felder, tageskurs: "on" }))).not.toHaveProperty("tageskurs");
   });

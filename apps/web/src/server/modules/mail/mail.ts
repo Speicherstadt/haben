@@ -170,6 +170,16 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
   return { ok: error === null, error, sentFolderError };
 }
 
+/** Eine Mail, die Haben kurz vor dem Senden selbst angehalten hat: im Protokoll wie ein gescheiterter Versand, hinaus ging nichts */
+export async function haltFest(actor: string, message: Pick<Message, "kind" | "to" | "subject" | "invoiceId" | "dunningId">, grund: string): Promise<void> {
+  const { kind, to, subject, invoiceId = null, dunningId = null } = message;
+  const settings = await loadMailSettings();
+  await withActor(actor, async (tx) => {
+    const zeile = { kind, recipient: to, subject, invoiceId, dunningId, ok: false, error: `Vor dem Senden angehalten: ${grund}` };
+    await tx.insert(schema.mailLog).values({ ...zeile, ...(settings ? { transport: settings.transport } : {}) });
+  });
+}
+
 export const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const baseUrl = () => env().BETTER_AUTH_URL.replace(/\/$/, "");
 

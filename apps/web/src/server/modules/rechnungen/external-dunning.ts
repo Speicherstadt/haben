@@ -5,7 +5,7 @@ import { formatDate } from "../../../lib/format.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { mitVersandsperre } from "../elster/index.ts";
-import { loadMailSettings } from "../mail/index.ts";
+import { haltFest, loadMailSettings } from "../mail/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import {
   checkedInput,
@@ -123,10 +123,14 @@ interface VersandWege {
 
 async function sendUnlessSent(actor: string, dunningId: string, today: string, { to, hindernis }: VersandWege): Promise<Versand> {
   if (await schonGesendet(dunningId)) return { status: "schon_gesendet" };
-  const grund = await hindernis?.();
-  if (grund) return { status: "fehlgeschlagen", fehler: grund };
   const draft = await dunningMailDraft(dunningId);
   const mail = { to: to ?? draft.to, subject: draft.subject, body: draft.body, copyToMe: false, ansprechpartnerCopy: false };
+  const grund = await hindernis?.();
+  if (grund) {
+    const [dunning] = await db.select({ invoiceId: schema.dunnings.invoiceId }).from(schema.dunnings).where(eq(schema.dunnings.id, dunningId));
+    await haltFest(actor, { kind: "mahnung", to: mail.to, subject: mail.subject, invoiceId: dunning?.invoiceId, dunningId }, grund);
+    return { status: "fehlgeschlagen", fehler: grund };
+  }
   const result = await sendDunningMail(actor, dunningId, mail, today);
   return result.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: result.error ?? "unbekannter Fehler" };
 }

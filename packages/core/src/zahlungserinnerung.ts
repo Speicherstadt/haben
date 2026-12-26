@@ -36,13 +36,19 @@ export interface ErinnerungFakten {
   eingangWartet: boolean;
 }
 
-const UMSCHRIFT: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
+const UMLAUTE: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ø: "oe" };
+/** Buchstaben ohne abtrennbaren Akzent; NFD zerlegt sie nicht */
+const BUCHSTABEN: Record<string, string> = { ß: "ss", ł: "l", ø: "o", ı: "i", đ: "d" };
+const ersetze = (text: string, tabelle: Record<string, string>) => text.replace(/[^a-z]/g, (zeichen) => tabelle[zeichen] ?? zeichen);
 
-/** Wörter eines Namens, wie Banken sie schreiben: „Möbel“ auch als „MOEBEL“ oder „MOBEL“, „René“ als „RENE“ */
+/** Rechtsformen, die `words` nicht auslässt: Eine GbR ist nicht jede andere */
+const RECHTSFORM = /(?<![a-z0-9])(?:gbr|partg|mbb|haftungsbeschra(?:e)?nkt|e\.?\s?(?:kfm|kfr|[kvg]))(?![a-z0-9])/g;
+
+/** Wörter eines Namens, wie Banken sie schreiben: „Möbel“ auch als „MOEBEL“ oder „MOBEL“, „René“ als „RENE“, „Małek“ als „MALEK“ */
 function bankWoerter(name: string, mindestens?: number): Set<string> {
   const klein = name.normalize("NFC").toLowerCase();
-  const umschrift = klein.replace(/[äöüß]/g, (zeichen) => UMSCHRIFT[zeichen]!);
-  return new Set([umschrift, klein.replaceAll("ß", "ss")].flatMap((text) => [...words(text.normalize("NFD").replace(/\p{M}/gu, ""), mindestens)]));
+  const schreibweisen = [ersetze(klein, UMLAUTE), klein].map((text) => ersetze(text, BUCHSTABEN).normalize("NFD").replace(/\p{M}/gu, ""));
+  return new Set(schreibweisen.flatMap((text) => [...words(text.replace(RECHTSFORM, " "), mindestens)]));
 }
 
 /**
@@ -69,7 +75,8 @@ export function erinnerungHindernis(f: ErinnerungFakten, today: string): string 
   if (f.paymentMethod === "bereits_bezahlt") return `Die ${wort} ist als bereits bezahlt ausgestellt.`;
   if (f.gesperrtBis) return `Nicht mahnen bis ${datumDeutsch(f.gesperrtBis)}.`;
   if (!f.empfaenger) return `Haben hat die ${wort} nicht per E-Mail gesendet. Mahne sie von Hand.`;
-  if (!f.umsaetzeBis) return `Das Konto auf der ${wort} ist nicht im Bankabgleich, oder seine Umsätze ab dem Rechnungsdatum fehlen.`;
+  if (!f.umsaetzeBis)
+    return `Das Konto auf der ${wort} ist nicht im Bankabgleich, oder seine Umsätze ab dem Rechnungsdatum fehlen. Importiere sie oder mahne von Hand.`;
   if (addDays(f.umsaetzeBis, ABRUF_HOECHSTENS_TAGE) < today) {
     return `Vom Konto auf der ${wort} sind die Umsätze nur bis ${datumDeutsch(f.umsaetzeBis)} vollständig. Ruf es ab oder importiere den fehlenden Auszug.`;
   }

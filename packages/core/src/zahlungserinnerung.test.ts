@@ -60,6 +60,22 @@ describe("Zahlungserinnerung vorbereiten (#4064)", () => {
     expect(vomKundenGezahlt({ counterpartyName, counterpartyIban: null }, { partyName, partyIbans: [] })).toBe(true);
   });
 
+  it.each([
+    ["MK UG (haftungsbeschränkt)", "MK UG"],
+    ["Yıldız GmbH", "YILDIZ GMBH"],
+    ["Paweł Małek", "PAWEL MALEK"],
+  ])("erkennt %s an der kürzeren oder einfacheren Schreibweise „%s“", (partyName, counterpartyName) => {
+    expect(vomKundenGezahlt({ counterpartyName, counterpartyIban: null }, { partyName, partyIbans: [] })).toBe(true);
+  });
+
+  it.each([
+    ["Nordwerk GbR", "Rheinpixel GbR"],
+    ["Nordwerk UG (haftungsbeschränkt)", "Rheinpixel UG (haftungsbeschränkt)"],
+    ["XY e.K.", "Rheinpixel Bau e.K."],
+  ])("hält für %s nicht bei jedem Eingang derselben Rechtsform an („%s“)", (partyName, counterpartyName) => {
+    expect(vomKundenGezahlt({ counterpartyName, counterpartyIban: null }, { partyName, partyIbans: [] })).toBe(false);
+  });
+
   it("verwechselt Namen aus kurzen Wörtern nicht", () => {
     const gezahlt = (counterpartyName: string) => vomKundenGezahlt({ counterpartyName, counterpartyIban: null }, { partyName: "XY AG", partyIbans: [] });
     expect([gezahlt("AB AG"), gezahlt("AG"), gezahlt("")]).toEqual([false, false, false]);

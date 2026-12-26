@@ -329,6 +329,41 @@ describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, 
     expect((await liste()).bereit).toEqual([]);
   });
 
+  const datei = (filename: string, zeilen: string[]) =>
+    bank.importStatement(actor, { filename, bytes: new TextEncoder().encode(zeilen.join("\n")) }, konto).then(() => undefined);
+  const N26_KOPF = '"Booking Date","Value Date","Partner Name","Partner Iban",Type,"Payment Reference","Account Name","Amount (EUR)"';
+  const n26 = (tage: string[]) =>
+    datei(`n26-${tage[0]}.csv`, [N26_KOPF, ...tage.map((tag) => `"${tag}","${tag}","Hosting AG","",Presentment,"Rechnung ${tag}","Main Account",-11.90`)]);
+
+  it("geht durch, wenn Monatsdateien ohne Zeitraum und Saldo aneinander anschließen, auch über umsatzfreie Tage", async () => {
+    await rechnung();
+    await leeren(sql)`truncate bank_imports cascade`;
+    // Der 29. und 30.8. sind ein Wochenende, die Dateien sind vollständig
+    await n26(["2026-08-03", "2026-08-28"]);
+    await n26(["2026-09-02", "2026-09-29"]);
+    await n26(["2026-10-01", "2026-10-14"]);
+    expect(await liste()).toMatchObject({ bereit: [expect.objectContaining({ open: 119_000 })], angehalten: [] });
+  });
+
+  it("hält an, wenn ein leerer Auszug mit einem anderen Saldo beginnt, als der vorige endet", async () => {
+    await rechnung();
+    await leeren(sql)`truncate bank_imports cascade`;
+    const kopf = (tag: string, saldo: string) => [
+      `"Girokonto";"${IBAN}"`,
+      '""',
+      `"Kontostand vom ${tag}:";"${saldo} €"`,
+      '""',
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+    ];
+    await datei("august.csv", [
+      ...kopf("31.08.2026", "1.000,00"),
+      '"03.08.26";"03.08.26";"Gebucht";"Testfirma";"Hosting AG";"Rechnung 1";"Ausgang";"";"-11,90";"";"";""',
+    ]);
+    // 1.190,00 € mehr als am 31.8.: Der Eingang steht im Auszug für September, und der fehlt
+    await datei("oktober.csv", kopf("14.10.2026", "2.190,00"));
+    expect((await liste()).bereit).toEqual([]);
+  });
+
   it("hält bei einem vorgemerkten Eingang über den offenen Betrag auch unter fremdem Namen an", async () => {
     await rechnung();
     await pending(119_000, "Unbekannt");
@@ -506,6 +541,27 @@ describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, 
     const [[ergebnis]] = await Promise.all([klick, ...andere]);
     expect(ergebnis).toMatchObject({ versand: { status: "fehlgeschlagen" } });
     expect(gesendet).toEqual([]);
+  });
+
+  it("nennt eine Erinnerung nicht unterbrochen, die Haben selbst vor dem Senden angehalten hat", async () => {
+    const { mitVersandsperre } = await import("../elster/index.ts");
+    const invoice = await rechnung();
+    const auswahl = (await liste()).bereit;
+    const loslassen: (() => void)[] = [];
+    const andere = [1, 2, 3].map((n) => mitVersandsperre(`haben.rechnung-versand.anderer-${n}`, () => new Promise<void>((frei) => loslassen.push(frei))));
+    await vi.waitFor(() => expect(loslassen).toHaveLength(3), 10_000);
+    const klick = freigeben(auswahl);
+    await vi.waitFor(async () => expect(await mahnungen()).toHaveLength(1), 10_000);
+    await eingang(50_000, { name: "Nordwerk Software" });
+    for (const frei of loslassen) frei();
+    await Promise.all([klick, ...andere]);
+    expect(gesendet).toEqual([]);
+
+    // Der Eingang gehörte zu etwas anderem und ist erledigt
+    await leeren(sql)`truncate bank_transactions cascade`;
+    expect((await liste()).nichtGesendet).toEqual([
+      expect.objectContaining({ id: invoice.id, unterbrochen: false, grund: expect.not.stringMatching(/unterbrochen/) }),
+    ]);
   });
 
   it("scheitert der Versand, steht der Grund an der Rechnung, und erneut geht dieselbe Erinnerung hinaus", async () => {

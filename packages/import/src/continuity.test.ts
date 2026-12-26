@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { type Importzeitraum, lueckenlosBis } from "./continuity.ts";
+import { type Importzeitraum, lueckenlosBis, nenntBeginn } from "./continuity.ts";
 
-const zeitraum = (von: string | null, bis: string, anfang: number | null = null, ende: number | null = null): Importzeitraum => ({ von, bis, anfang, ende });
+const zeitraum = (von: string | null, bis: string, anfang: number | null = null, ende: number | null = null): Importzeitraum => ({
+  von,
+  vonGenannt: von !== null,
+  bis,
+  anfang,
+  ende,
+});
+const ohneBeginn = (ersterUmsatz: string, bis: string): Importzeitraum => ({ ...zeitraum(ersterUmsatz, bis), vonGenannt: false });
 
 describe("Bis wohin die Umsätze eines Kontos lückenlos da sind (#4064)", () => {
   const seit = "2026-09-01";
@@ -23,6 +30,26 @@ describe("Bis wohin die Umsätze eines Kontos lückenlos da sind (#4064)", () =>
     const august = zeitraum("2026-08-01", "2026-08-28", 0, 500_00);
     expect(lueckenlosBis([august, zeitraum("2026-09-03", "2026-10-14", 500_00, 700_00)], seit)).toBe("2026-10-14");
     expect(lueckenlosBis([august, zeitraum("2026-09-03", "2026-10-14", 600_00, 700_00)], seit)).toBe("2026-08-28");
+  });
+
+  it("prüft bei Dateien ohne Zeitraum und Saldo nur den Beginn der ersten", () => {
+    expect(lueckenlosBis([ohneBeginn("2026-08-03", "2026-08-28"), ohneBeginn("2026-09-02", "2026-10-14")], seit)).toBe("2026-10-14");
+    expect(lueckenlosBis([ohneBeginn("2026-09-02", "2026-10-14")], seit)).toBeNull();
+    expect(["n26-csv", "csv-zuordnung", "ing-csv", "camt053", "fints"].map(nenntBeginn)).toEqual([false, false, true, true, true]);
+  });
+
+  it("ein Auszug ohne Umsätze schließt nur an, wenn seine Salden nichts anderes sagen", () => {
+    const august = zeitraum("2026-08-01", "2026-08-31", 0, 500_00);
+    expect(lueckenlosBis([august, zeitraum(null, "2026-10-14", 500_00, 500_00)], seit)).toBe("2026-10-14");
+    expect(lueckenlosBis([august, zeitraum(null, "2026-10-14", 700_00, 700_00)], seit)).toBe("2026-08-31");
+    // Mitten in einem anderen Zeitraum oder ganz vor der Rechnung sagt ein anderer Saldo nichts
+    expect(lueckenlosBis([zeitraum("2026-08-01", "2026-10-14", 0, 500_00), zeitraum(null, "2026-09-10", 700_00, 700_00)], seit)).toBe("2026-10-14");
+    expect(
+      lueckenlosBis(
+        [zeitraum("2026-06-01", "2026-06-30", 0, 500_00), zeitraum(null, "2026-08-31", 700_00, 700_00), zeitraum("2026-09-01", "2026-10-14")],
+        seit,
+      ),
+    ).toBe("2026-10-14");
   });
 
   it("ohne genannten Beginn gilt ein Import als anschließend", () => {

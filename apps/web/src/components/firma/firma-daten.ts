@@ -87,9 +87,9 @@ export function firmaDaten({
         "2": parseEuro(fees["2"] || "0") ?? 0,
         "3": parseEuro(fees["3"] || "0") ?? 0,
       },
-      deadlineDays: Number(text("dunning-deadlineDays") || 10),
+      deadlineDays: Number(text("dunning-deadlineDays").trim() || 10),
       autoBaseRate: form.get("dunning-autoBaseRate") === "on",
-      reminderAfterDays: Number(text("dunning-reminderAfterDays") || ERINNERUNG_TAGE_VORGABE),
+      reminderAfterDays: Number(text("dunning-reminderAfterDays").trim() || ERINNERUNG_TAGE_VORGABE),
     },
     privateShares: privatanteilWerte(privatanteile, gesellschaft),
   };

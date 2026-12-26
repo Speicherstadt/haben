@@ -166,7 +166,7 @@ Gesendet wird die erste Stufe mit den Texten und der E-Mail-Vorlage der Zahlungs
 Haben hält eine Erinnerung an und nennt den Grund, wenn
 
 - im Bankabgleich ein Eingang wartet, der zur Rechnung passen kann, oder irgendeiner vom Kunden, auch über einen anderen Betrag oder erst vorgemerkt,
-- das Konto auf der Rechnung nicht im Bankabgleich ist oder dort Umsätze fehlen: Vom Rechnungsdatum bis vor höchstens drei Tagen müssen sie ohne Lücke da sein. Umsätze von Hand und gefilterte Exporte zählen nicht; nennt eine Datei keinen Zeitraum, zählt ihr letzter Umsatz,
+- das Konto auf der Rechnung nicht im Bankabgleich ist oder dort Umsätze fehlen: Vom Rechnungsdatum bis vor höchstens drei Tagen müssen sie ohne Lücke da sein. Umsätze von Hand und gefilterte Exporte zählen nicht. Nennt eine Datei weder Zeitraum noch Saldo, etwa von N26, C24 oder der Commerzbank, zählen ihr erster und letzter Umsatz; ob zwischen zwei solchen Dateien eine fehlt, erkennt Haben nicht,
 - Haben die Rechnung nicht per E-Mail gesendet hat,
 - die Rechnung vom Mahnen [ausgenommen](#vom-mahnen-ausnehmen), abgetreten, als bereits bezahlt ausgestellt oder in fremder Währung ist oder per Lastschrift eingezogen wird.
 

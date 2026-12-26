@@ -1,5 +1,5 @@
 import { compactIban, germanDay, type MatchTransaction, suggestMatches, vomKundenGezahlt } from "@haben/core";
-import { GEFILTERTER_EXPORT, lueckenlosBis } from "@haben/import";
+import { GEFILTERTER_EXPORT, lueckenlosBis, nenntBeginn } from "@haben/import";
 import { and, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { bankAccountIncludedSql, bankOpenAmountSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
@@ -38,6 +38,7 @@ async function umsaetzeBis(ibans: readonly string[]): Promise<(iban: string, sei
   const rows = await db
     .select({
       iban: a.iban,
+      format: i.format,
       von: i.periodFrom,
       bis: sql<string>`least(${vollstaendigBis}, ${importTag})::text`,
       anfang: i.openingBalance,
@@ -58,7 +59,7 @@ async function umsaetzeBis(ibans: readonly string[]): Promise<(iban: string, sei
     );
   return (iban, seit) =>
     lueckenlosBis(
-      rows.filter((row) => row.iban === compactIban(iban)),
+      rows.flatMap(({ iban: konto, format, ...zeitraum }) => (konto === compactIban(iban) ? [{ ...zeitraum, vonGenannt: nenntBeginn(format) }] : [])),
       seit,
     );
 }

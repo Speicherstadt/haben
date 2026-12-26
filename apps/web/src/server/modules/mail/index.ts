@@ -9,6 +9,7 @@ export {
   berlinHour,
   deleteMailSettings,
   escapeHtml,
+  haltFest,
   lastMails,
   loadMailSettings,
   MailError,
