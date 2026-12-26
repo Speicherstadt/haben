@@ -254,8 +254,6 @@ async function handleAuthRequest(request: Request): Promise<Response> {
 
 /** Keine SQL-Parameter, Codes oder Providerdetails aus unerwarteten Fehlern nach außen oder ins Log geben. */
 export async function handleAuth(original: Request): Promise<Response> {
-  // Kein Endpunkt hat „//“ im Pfad; Better Auth lehnte das auch ab, bräuchte bei vielen „/“ davor aber lange (normalizePathname)
-  if (new URL(original.url).pathname.includes("//")) return new Response(null, { status: 404 });
   try {
     const request = await limitAuthBody(mitClientIp(original));
     if (!request) return new Response("Anfrage zu groß", { status: 413 });
