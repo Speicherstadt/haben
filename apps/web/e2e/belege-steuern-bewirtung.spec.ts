@@ -8,7 +8,7 @@ import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, enterFreeText } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { HANDY } from "./kopfzeile.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { ganzNachUnten, gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Abschnitt von belege-steuern: Angaben zur Bewirtung (#4055), der ganze Weg am Handy direkt nach dem Fotografieren: ausfüllen,
@@ -124,7 +124,7 @@ test("Handy: Der Abschnitt ist hell und dunkel ohne Verstöße gegen die Barrier
     await handy.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
     await gehe(handy, belegUrl);
     await expect(angaben().getByLabel("Anlass")).toHaveValue("Abstimmung zum Relaunch der Website");
-    await handy.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await ganzNachUnten(handy);
     await handy.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
     expect(await axeVerstoesse(handy), modus).toEqual([]);
   }
