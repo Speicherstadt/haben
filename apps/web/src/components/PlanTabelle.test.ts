@@ -42,7 +42,8 @@ describe("Tabellen der Planung (#1611)", () => {
     const html = ausgenommen(() => {});
     expect(html).toContain('aria-label="Haftpflicht AG übernehmen"');
     expect(html).toContain(GRUND);
-    expect(ausgenommen(undefined)).not.toContain("<button");
+    expect(html).toContain("übernimm es");
+    expect(ausgenommen(undefined)).not.toMatch(/<button|übernimm es/);
   });
 
   it("lässt nur einzeln Übernommenes wieder ausnehmen", () => {

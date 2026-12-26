@@ -194,6 +194,25 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     uebernehmen(NOTAR);
     expect(t.search.uebernommen).toEqual(viele);
     expect(meldung()).toMatch(/^Mehr als 50 Posten/);
+    // Ausnehmen geht weiter, auch bei voller Adresse
+    t.search = { uebernommen: [...viele.slice(1), "sonstigeKosten|vorjahr|a1"] };
+    ausnehmen(NOTAR);
+    expect(t.search.uebernommen).toEqual(viele.slice(1));
+  });
+
+  it("führt bei ungültiger Veränderung zum Feld, ohne Meldung, und der Fehler geht, sobald die Angabe stimmt", async () => {
+    zeige();
+    const focus = vi.fn();
+    Object.assign(bauteil("vorgaben").eingabe.feld, { current: { focus } });
+    bauteil("vorgaben").eingabe.setText("-120");
+    await klick("Plan anlegen");
+    expect(meldung()).toBeUndefined();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(t.anlegen).not.toHaveBeenCalled();
+    expect(bauteil("vorgaben").eingabe.fehler).toMatch(/^Trag Prozent/);
+    bauteil("vorgaben").eingabe.setText("-20");
+    zeige();
+    expect(bauteil("vorgaben").eingabe.fehler).toBeNull();
   });
 
   it("legt nicht an, solange der neue Vorschlag lädt", async () => {
