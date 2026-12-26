@@ -307,7 +307,7 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
     "rechnung.typ",
     sheet,
     angebot ? { ...letterhead, bilder: positionsbilder(angebot.lines).dateien } : letterhead,
-    () => sheetText(sheet as unknown as SheetData),
+    () => sheetText(sheet as unknown as SheetData, input.language),
     input.design.layoutOptions,
   );
 }

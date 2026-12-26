@@ -198,9 +198,30 @@ describe.skipIf(!testDatabaseUrl)("Artikelbilder im Angebot (Postgres)", () => {
   it("eine Rechnung oder Auftragsbestätigung aus dem Angebot hat keine Bilder, das Angebot behält sie", async () => {
     const { id } = await r.createQuoteDraft(actor, entwurf(position({ imageSha256: gruen })));
     await r.finalizeQuote(actor, id);
+    await r.setQuoteDecision(actor, id, "angenommen");
+    expect(imPdf((await r.confirmationPdf(id)).pdf)).toBe(0);
     const invoice = await r.quoteToInvoice(actor, id, "2026-10-06");
     expect(imPdf((await r.invoiceDraftPdf(invoice.id))!.pdf)).toBe(0);
     expect(await bilder(id)).toEqual([{ imageSha256: gruen, hideImage: null }]);
+  });
+
+  it("PATCH der REST-API lässt Bild und Schalter ohne lines stehen, mit lines fallen sie weg wie Rabatte", async () => {
+    const [api, mcp] = await Promise.all([import("../api/index.ts"), import("../mcp/index.ts")]);
+    await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber') on conflict do nothing`;
+    await mcp.setMcpEnabled(actor, true);
+    const { token } = await mcp.createMcpToken({ name: "Artikelbilder", days: 30, scopes: ["angebote:entwuerfe"] }, new Date(), actor);
+    const { id } = await r.createQuoteDraft(actor, entwurf(position({ imageSha256: gruen, hideImage: true })));
+    const patch = async (body: object) => {
+      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+      const request = new Request(`http://localhost:3000/api/v1/angebote/${id}`, { method: "PATCH", headers, body: JSON.stringify(body) });
+      return (await api.handleApiRequest(request)).status;
+    };
+
+    expect(await patch({ note: "Preise netto ab Werk." })).toBe(200);
+    expect(await bilder(id)).toEqual([{ imageSha256: gruen, hideImage: true }]);
+    expect(await patch({ lines: [position({ imageSha256: gruen })] })).toBe(400);
+    expect(await patch({ lines: [position()] })).toBe(200);
+    expect(await bilder(id)).toEqual([{ imageSha256: null, hideImage: null }]);
   });
 
   it("löscht die Datei erst, wenn weder Artikel noch Angebot sie nutzt", async () => {

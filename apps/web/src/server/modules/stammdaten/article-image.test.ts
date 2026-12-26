@@ -73,11 +73,14 @@ describe.skipIf(!testDatabaseUrl)("Bild eines Artikels (Postgres)", () => {
   });
 
   it("bleibt beim Speichern ohne neues Bild, über PATCH und CSV", async () => {
+    const { withActor } = await import("../../db/actor.ts");
     const { id } = await articles.createArticle(actor, artikel, [], GRUEN);
     const vorher = await bild(id);
     await articles.updateArticle(actor, id, { ...artikel, note: "neu" });
     await articles.patchArticle(actor, id, { unitPrice: 20_000 });
-    expect(await bild(id)).toBe(vorher);
+    // Der CSV-Import ändert vorhandene Artikel hierüber
+    await withActor(actor, (tx) => articles.updateImportedArticle(tx, id, { unitPrice: 21_000 }));
+    expect(await articles.getArticle(id)).toMatchObject({ imageSha256: vorher, unitPrice: 21_000 });
     expect(await liegt(vorher!)).toBe(true);
   });
 

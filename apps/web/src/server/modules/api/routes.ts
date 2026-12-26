@@ -264,7 +264,7 @@ export const API_ROUTES: ApiRoute[] = [
     tag: "Angebote",
     summary: "Angebotsentwurf ändern",
     description:
-      "Nur solange Entwurf. Nur die genannten Felder ändern sich; lines ersetzt alle Positionen samt ihren Rabatten. Gesamtrabatt und Zahlungsplan " +
+      "Nur solange Entwurf. Nur die genannten Felder ändern sich; lines ersetzt alle Positionen samt ihren Rabatten und Bildern. Gesamtrabatt und Zahlungsplan " +
       "aus Haben bleiben; wechselt der Kunde, entfällt der Ansprechpartner.",
     requestBody: "QuoteDraftPatch",
     responses: { 200: { schema: "Quote", description: "Der geänderte Entwurf" } },

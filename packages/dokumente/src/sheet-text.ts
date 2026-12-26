@@ -1,4 +1,5 @@
 import type { FormattedTextRun } from "@haben/core";
+import { type Language, texts } from "./i18n.ts";
 
 /** Das gesetzte Blatt ist ein Bild; was darauf steht, bekommen Screenreader aus denselben Daten als Text */
 export interface SheetTextPart {
@@ -63,7 +64,7 @@ const plain = (runs: FormattedTextRun[] | null | undefined) => runs?.map((run) =
 const row = ({ label, value }: Row) => `${label}: ${value}`;
 const filled = (lines: (string | null | undefined)[]) => lines.filter((line): line is string => Boolean(line?.trim()));
 
-export function sheetText(data: SheetData): SheetTextPart[] {
+export function sheetText(data: SheetData, language?: Language): SheetTextPart[] {
   const parts: SheetTextPart[] = [
     { part: "kopf", lines: filled([data.senderLine, ...data.recipient, data.title, data.reference, ...data.meta.map(row), plain(data.introFormatted)]) },
     {
@@ -82,7 +83,7 @@ export function sheetText(data: SheetData): SheetTextPart[] {
         ...filled([
           line.kindLabel ?? line.tag,
           line.kind ? data.labels?.notInTotal : null,
-          line.image ? "Bild" : null,
+          line.image ? texts(language).image : null,
           plain(line.detailFormatted),
           line.discount,
           plain(line.textAfterFormatted),

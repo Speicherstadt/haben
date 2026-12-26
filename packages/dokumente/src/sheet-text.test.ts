@@ -48,12 +48,14 @@ describe("Text des gesetzten Blatts", () => {
 
   it("nennt das Bild an der Position, vor ihrer Beschreibung (#3342)", () => {
     const d = data();
-    const text = lines("positionen", {
+    const angebot: SheetData = {
       ...d,
       lines: [{ ...d.lines[0]!, image: "position-1.png", detailFormatted: [{ text: "Aus Buche", bold: false, italic: false, underline: false }] }, d.lines[1]!],
-    });
+    };
+    const text = lines("positionen", angebot);
     expect(text.slice(1, 3)).toEqual(["Bild", "Aus Buche"]);
     expect(text.filter((l) => l === "Bild")).toHaveLength(1);
+    expect(sheetText(angebot, "en")[1]!.lines[1]).toBe("Image");
   });
 
   it("führt die Fußzeile und die Pflichtangaben auf", () => {

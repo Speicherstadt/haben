@@ -149,7 +149,9 @@ export async function updateQuoteDraft(actor: string, id: string, input: QuoteDr
       .set(draftValues(parsed, bankverbindungId, letterheadProfileId))
       .where(eq(schema.quotes.id, id))
       .returning();
-    return { ...updated!, version: (await draftVersion(tx, "angebot", id))!, unused: await unusedFiles(tx, lineImageHashes(before)) };
+    const kept = new Set(lineImageHashes(lines));
+    const dropped = lineImageHashes(before).filter((sha256) => !kept.has(sha256));
+    return { ...updated!, version: (await draftVersion(tx, "angebot", id))!, unused: await unusedFiles(tx, dropped) };
   });
   await removeFiles(unused);
   return saved;
