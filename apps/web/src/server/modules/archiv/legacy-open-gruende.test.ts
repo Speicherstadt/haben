@@ -62,7 +62,9 @@ describe("Gründe gegen die Übernahme", () => {
   it("sperrt ein Anlagegut bei EÜR, nicht bei Bilanz (#3629)", () => {
     const beleg = { ...(voucher(0) as object), type: "purchaseinvoice" } as never;
     const stand = (gewinnermittlung: string) => ({ ...(input([null]) as object), asset: true, gewinnermittlung }) as never;
-    expect(blockerFor(beleg, stand("euer"))).toMatch(/^Anlagegut – .*unter Anlagen übernehmen/);
+    expect(blockerFor(beleg, stand("euer"))).toMatch(
+      /^Anlagegut – abziehbar ist nur die Abschreibung, ohne Abnutzung erst der Verkauf .*unter Anlagen übernehmen/,
+    );
     expect(blockerFor(beleg, stand("bilanz"))).toBeNull();
     // Die Gutschrift eines Lieferanten mindert die Anschaffungskosten, nicht die Ausgaben
     expect(

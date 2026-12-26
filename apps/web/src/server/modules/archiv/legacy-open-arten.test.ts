@@ -34,7 +34,15 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     ["Solidaritätszuschlag", "privat"],
     ["Privat", "privat"],
     ["Umbuchung privat", "privat"],
+    // Entnahme und Tilgung bleiben es, auch wenn der Name sagt, wofür
+    ["Privatentnahme Miete", "privat"],
+    ["Privateinlage Fahrzeug", "privat"],
+    ["Tilgung Kfz-Darlehen", "darlehen"],
+    ["Tilgung Fahrzeugkredit", "darlehen"],
+    ["Tilgungsanteil Darlehen", "darlehen"],
+    ["Darlehen Pkw", "darlehen"],
     // Kosten, auch wenn der Name Privates oder ein Darlehen nennt
+    ["Restschuldversicherung Darlehen", null],
     ["Privatunterricht", null],
     ["Privatpatienten Labor", null],
     ["Kilometergeld Privatwagen", null],
@@ -52,6 +60,10 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     ["Bürobedarf", null],
   ])("%s: %s", (name, erwartet) => {
     expect(art(name)).toBe(erwartet);
+  });
+
+  it("sieht in „Tilgung und Zinsen“ beides, der Beleg lässt sich nicht als Ganzes übernehmen", () => {
+    expect(namedAccountKinds(voucher("lexoffice", [row("Tilgung und Zinsen")]), "einzelunternehmen")).toEqual(["darlehen", null]);
   });
 
   it("ordnet bei der GmbH ein wie der Abgleich", () => {
@@ -109,7 +121,23 @@ describe("Anlagegut", () => {
     ["Geringwertige Anlagegüter", 30_000, false],
     ["Anlagegüter bis 800 € (GWG)", 30_000, false],
     ["Geringwertige Wirtschaftsgüter Sammelposten", 30_000, true],
+    ["Firmenwagen", 2_000_000, true],
+    ["Fahrzeugkauf", 2_000_000, true],
+    // Grund und Boden, Gebäude und Finanzanlagen sind nie geringwertig (§ 6 Abs. 2 EStG: nur bewegliche abnutzbare)
+    ["Grundstücke", 50_000, true],
+    ["Grund und Boden", 50_000, true],
+    ["Betriebsgebäude", 50_000, true],
+    ["Beteiligungen", 50_000, true],
+    ["Finanzanlagen", 50_000, true],
+    ["Wertpapiere", 50_000, true],
     // Laufende Kosten
+    ["Gebäudereinigung", 100_000, false],
+    ["Gebäudeversicherung", 100_000, false],
+    ["Hausmeister Gebäude", 100_000, false],
+    ["Pacht Grundstück", 100_000, false],
+    ["Grundstücksaufwendungen", 100_000, false],
+    ["Umsatzbeteiligung Vertrieb", 100_000, false],
+    ["Depotgebühren Wertpapiere", 100_000, false],
     ["Treibstoff Pkw", 100_000, false],
     ["Kraftstoff Fahrzeuge", 100_000, false],
     ["Fahrzeug (Tanken)", 100_000, false],
