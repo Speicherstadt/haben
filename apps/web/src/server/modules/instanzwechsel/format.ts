@@ -94,4 +94,7 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
 // 51: Tage vor dem Ablauf eines Angebots in den Firmendaten (quoteReminderDays, #4052). Eine ältere Datei hat keine; die Firma
 // bekommt sieben (firmaErgaenzen in stammdaten/uebernahme.ts). Dazu Mailvorlagen der Art „nachfassen“.
-export const SETTINGS_EXPORT_VERSION = 51;
+// 52: Signatur unter Mails an Kunden mit dem Schalter für das Logo, je Markenprofil eine eigene (#4021). Eine ältere Datei hat
+// keine; die Einstellungen und Profile dieser Instanz behalten ihre (mailCommonSchema in mail/settings.ts, versandSchema in
+// stammdaten/uebernahme-gestaltung.ts).
+export const SETTINGS_EXPORT_VERSION = 52;

@@ -44,7 +44,7 @@ const MAXIMUM = 10;
 
 /**
  * Markenprofile (#245): Ein Unternehmen mit mehreren Marken hat je Marke Gestaltung, Logo, Briefpapier, Kontaktangaben und
- * Zahlungskonto, dazu Absender und Texte (MarkenAbsenderCard, MailTemplatesCard, BelegtexteCard, Textbausteine) und
+ * Zahlungskonto, dazu Absender und Texte (MarkenAbsenderCard, MailTemplatesCard, SignaturCard, BelegtexteCard, Textbausteine) und
  * Kostenstellen für den Umsatz je Marke. Mit nur dem Standardprofil bleibt alles wie bisher; die Wahl an Beleg, Kontakt und
  * Serienrechnung kommt erst mit dem zweiten Profil.
  */
@@ -141,8 +141,8 @@ export function MarkenprofileCard({
         onClose={() => setLoeschen(null)}
       >
         <p>
-          Gestaltung, Logo, Briefpapier, E-Mail-Absender, E-Mail-Vorlagen und Belegtexte des Profils sind danach weg. Seine Textbausteine bleiben zum Einfügen,
-          sind aber kein Standard mehr.
+          Gestaltung, Logo, Briefpapier, Belegtexte sowie Absender, Vorlagen und Signatur der E-Mails des Profils sind danach weg. Seine Textbausteine bleiben
+          zum Einfügen, sind aber kein Standard mehr.
         </p>
         <p>
           Entwürfe, Kontakte und Serienrechnungen mit diesem Profil nehmen danach das Standardprofil, ebenso Mahnungen und E-Mails zu seinen Belegen. Kopf- und
@@ -197,7 +197,7 @@ function Einleitung({ mehrere }: { mehrere: boolean }) {
       {mehrere && (
         <>
           {" "}
-          Absender und Vorlagen der E-Mails stellst du unter{" "}
+          Absender, Vorlagen und Signatur der E-Mails stellst du unter{" "}
           <Link to="/einstellungen" search={{ bereich: "email" }}>
             E-Mail
           </Link>{" "}

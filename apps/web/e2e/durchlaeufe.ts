@@ -167,6 +167,8 @@ export const DURCHLAEUFE = {
   // Ansprechpartner und Anrede aus rechnungen-kasse getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts). 116 bis 123
   // bleiben frei: Ab dem Standard 3100 sind das die festen Ports der SSO-Specs
   "rechnungen-ansprechpartner": 124,
+  // Abschlag, Lieferscheine und Verrechnung aus rechnungen-abrechnung getrennt, ebenso; 125 bleibt für einen offenen Pull Request frei
+  "rechnungen-lieferscheine": 126,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -201,6 +203,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
   "rechnungen-abrechnung": "rechnungen",
+  "rechnungen-lieferscheine": "rechnungen",
   "rechnungen-speichern": "rechnungen",
   "rechnungen-editor": "rechnungen",
   "gmbh-geschaeftsbrief": "gmbh",
