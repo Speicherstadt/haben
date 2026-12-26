@@ -271,8 +271,8 @@ export async function documentCancellation(id: string): Promise<{ cancellation: 
 }
 
 /**
- * Neu erfassen: ein Entwurf mit derselben Datei und den Feldern des stornierten Belegs, mit Beträgen und Aufteilung, zum
- * Korrigieren und neu Buchen.
+ * Neu erfassen: ein Entwurf mit derselben Datei und den Feldern des stornierten Belegs, mit Beträgen, Aufteilung und den
+ * gelesenen Daten einer E-Rechnung, zum Korrigieren und neu Buchen.
  * Je storniertem Beleg einer; gibt es ihn schon, liefert Haben ihn.
  */
 export async function reenterDocument(actor: string, id: string): Promise<string> {
@@ -290,6 +290,9 @@ export async function reenterDocument(actor: string, id: string): Promise<string
       const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id));
       const amounts = await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
       const d = doc!;
+      // IBAN, Skonto, Bestell- und Lieferscheinnummer stehen nur in den gelesenen Daten (#4121). Die Auslesung der KI bleibt
+      // am stornierten Beleg; was davon weiter gilt, lesen ki-iban-abgleich.ts und auslesung-merker.ts dort
+      const eRechnung = d.extractedBy === "zugferd" || d.extractedBy === "xrechnung" ? d.extraction : null;
       // Positionen (#1975) wie gebucht, mit derselben Steuer je Position. Ein Beleg aus der Zeit davor bekommt sie aus
       // Kategorie, eigenem Konto und Privatanteil, dieser nach der Regel für den Privatanteil (bruttoAnteile). Ihre Konten
       // vor dem Anlegen sperren: Das schreibt schon ins Audit-Log
@@ -313,6 +316,8 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           mimeType: d.mimeType,
           size: d.size,
           extractedBy: d.extractedBy,
+          extraction: eRechnung,
+          extractionStatus: eRechnung ? "fertig" : "keine",
           supplierName: d.supplierName,
           supplierUstId: d.supplierUstId,
           supplierContactId: d.supplierContactId,
