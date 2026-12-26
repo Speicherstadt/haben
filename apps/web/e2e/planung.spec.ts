@@ -196,13 +196,15 @@ async function scheitert(page: Page, knopf: Locator, ausloesen = () => knopf.pre
   const ablehnen = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.continue());
   await page.route("**/_serverFn/**", ablehnen);
   await ausloesen();
-  await expect(page.getByRole("alert")).toBeVisible();
   await expect(knopf).toBeEnabled();
   await expect(knopf).toBeFocused();
+  await bilder(page);
+  await expect(page.getByRole("alert")).toBeInViewport();
   await page.unroute("**/_serverFn/**", ablehnen);
 }
 
 test("Planung: Scheitert eine Aktion, bleibt der Fokus am Knopf", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 480 });
   await mitBetriebsfremdem(page, "Fehler", async () => {
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
     const anlegen = page.getByRole("button", { name: "Plan anlegen" });
