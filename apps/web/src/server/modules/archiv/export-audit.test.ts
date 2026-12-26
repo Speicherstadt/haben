@@ -41,10 +41,11 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv: Notizen 
     expect(csv).toContain("Nordwerk GmbH");
   });
 
-  it("nennt jede Änderung einer Unterlage, aber weder Bezeichnung noch Dateinamen", async () => {
+  it("nennt jede Änderung einer Unterlage, aber weder Bezeichnung und Dateinamen noch Größe und Prüfsumme der Datei", async () => {
     const [contact] = await sql`insert into contacts (name) values ('Nordwerk GmbH') returning id`;
+    const sha256 = "ab".repeat(32);
     const [file] = await sql`insert into contact_files (contact_id, label, date, filename, mime_type, sha256, size, created_by)
-      values (${contact!.id}, 'Vertraulicher Vertrag', '2026-01-01', 'vertraulich.pdf', 'application/pdf', 'abc', 1, 'x') returning id`;
+      values (${contact!.id}, 'Vertraulicher Vertrag', '2026-01-01', 'vertraulich.pdf', 'application/pdf', ${sha256}, 987654321, 'x') returning id`;
     await sql`update contact_files set label = 'Sehr vertraulich'`;
     await sql`delete from contact_files`;
     const csv = await csvOfYear();
@@ -52,5 +53,8 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv: Notizen 
     expect(rows.map((row) => row.split(";")[4])).toEqual(["INSERT", "UPDATE", "DELETE"]);
     for (const row of rows) expect(row).toContain(file!.id as string);
     expect(csv).not.toMatch(/vertraulich/i);
+    // Wer eine Datei selbst hat, soll nicht nachsehen können, ob sie an einem Kontakt liegt
+    expect(csv).not.toContain(sha256);
+    expect(csv).not.toContain("987654321");
   });
 });

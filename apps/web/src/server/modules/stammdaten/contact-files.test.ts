@@ -63,18 +63,19 @@ describe.skipIf(!testDatabaseUrl)("Unterlagen am Kontakt (Postgres, #4066)", () 
 
   it("schreibt Hochladen, Umbenennen und Löschen ins Audit-Log; Unverändertes zählt nicht", async () => {
     const id = await add(pdf("vertrag"));
-    await files.updateContactFile(lena, id, { label: "Rahmenvertrag", date: "2026-04-01" });
-    await files.updateContactFile(lena, id, { label: " Rahmenvertrag ", date: "2026-04-01" });
+    expect(await files.updateContactFile(lena, id, { label: "Rahmenvertrag", date: "2026-04-01" })).toBe(true);
+    expect(await files.updateContactFile(lena, id, { label: " Rahmenvertrag ", date: "2026-04-01" })).toBe(true);
     expect(await files.listContactFiles(nordwerk)).toMatchObject([{ label: "Rahmenvertrag", date: "2026-04-01" }]);
-    await files.deleteContactFile(lena, id);
+    expect(await files.deleteContactFile(lena, id)).toBe(true);
     expect(await files.listContactFiles(nordwerk)).toEqual([]);
     expect(await audit()).toEqual([
       { action: "INSERT", actor: lena, alt: null, neu: "Wartungsvertrag" },
       { action: "UPDATE", actor: lena, alt: "Wartungsvertrag", neu: "Rahmenvertrag" },
       { action: "DELETE", actor: lena, alt: "Rahmenvertrag", neu: null },
     ]);
-    await expect(files.deleteContactFile(lena, id)).rejects.toThrow("Unterlage nicht gefunden.");
-    await expect(files.updateContactFile(lena, id, { label: "x", date: "2026-04-01" })).rejects.toThrow("Unterlage nicht gefunden.");
+    // In einem anderen Tab schon gelöscht: kein Fehler, die Seite lädt dann die Liste neu
+    expect(await files.deleteContactFile(lena, id)).toBe(false);
+    expect(await files.updateContactFile(lena, id, { label: "x", date: "2026-04-01" })).toBe(false);
   });
 
   it("entfernt die Datei erst aus dem Speicher, wenn sie an keinem anderen Kontakt mehr liegt", async () => {
