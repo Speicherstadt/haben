@@ -214,6 +214,10 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 `eInvoiceExemption` hält fest, warum ein Lieferant [Rechnungen ohne E-Rechnung](belege.md#rechnungen-ohne-e-rechnung-ab-2027) schicken darf: `uebergang_2027`, `kleinunternehmer` oder `null` für „nichts vermerkt“. `PATCH /kontakte/{id}` ohne das Feld lässt ihn stehen.
 
+## Zahlungserinnerungen am Kontakt
+
+`paymentReminders` schaltet ein, dass Haben zu überfälligen Rechnungen des Kunden [Zahlungserinnerungen vorbereitet](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen); ab Werk `false`. Vorbereitet und freigegeben werden sie nur in Haben, nicht über die API. `PATCH /kontakte/{id}` ohne das Feld lässt den Schalter stehen.
+
 ## Tags am Kontakt
 
 `tags` nennt die [Tags](kontakte.md#tags) eines Kontakts als Namen, alphabetisch, etwa `["Messe 2026", "Stammkunde"]`.

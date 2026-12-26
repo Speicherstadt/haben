@@ -152,6 +152,13 @@ export {
   type Freigabe,
   type Pruefung,
 } from "./entwuerfe-freigeben.ts";
+export {
+  type Erinnerung,
+  type FreizugebendeErinnerung,
+  gibErinnerungenFrei,
+  type MahnBankstand,
+  zahlungserinnerungen,
+} from "./zahlungserinnerung.ts";
 export { dunExternalInvoice, dunningStatus, type ExternalDunningInput, type ZuMahnendeRechnung } from "./external-dunning.ts";
 export { contactNumbering, numbering, setNextNumber } from "./invoice-numbering.ts";
 export { getInvoice, invoiceSummary, listInvoices, type Invoice, type InvoiceLine, type InvoiceListStatus } from "./invoices.ts";

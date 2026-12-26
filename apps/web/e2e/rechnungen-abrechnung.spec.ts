@@ -1,8 +1,19 @@
 import { addDays } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
-import type { Durchlauf } from "./durchlaeufe.ts";
-import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
+import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
+import {
+  axeVerstoesse,
+  bestaetigen,
+  durchlaufSeite,
+  editorMenue,
+  kontaktAnlegen,
+  kundeWaehlen,
+  ohneAxeVerstoesse,
+  rechnungFestschreiben,
+  weitereAngabenOeffnen,
+} from "./einrichtung.ts";
 import { editorAbschnittKopf, editorAbschnittOeffnen, editorAbschnittOffen } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
@@ -12,7 +23,7 @@ import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./wa
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * Versand per E-Mail mit Anhängen, Abschlags- und Schlussrechnung, Lieferscheine, Verrechnung. Zeiteinträge und ihre Abrechnung
+ * Versand per E-Mail mit Anhängen, Abschlags- und Schlussrechnung, Lieferscheine, Verrechnung, vorbereitete Zahlungserinnerung. Zeiteinträge und ihre Abrechnung
  * prüft rechnungen-positionen.spec.ts.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
@@ -932,8 +943,55 @@ test("Bereits bezahlt speichert Zahlungsdienst und Datum und lässt die Rechnung
   await expect(page.getByRole("region", { name: "Angaben" }).getByText("Fällig", { exact: true })).toHaveCount(0);
 });
 
+test("Zahlungserinnerung vorbereiten lassen: am Kunden einschalten, freigeben, gescheiterten Versand wiederholen (#4064)", async () => {
+  await kontaktAnlegen(page, { name: "Kaiwerk Logistik GmbH", street: "Am Kai 3", zip: "20457", city: "Hamburg" });
+  await weitereAngabenOeffnen(page);
+  await page.getByRole("checkbox", { name: "Zahlungserinnerungen vorbereiten" }).check();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText(/Version 2/).first()).toBeVisible();
+  await rechnungFestschreiben(page, { customer: "Kaiwerk Logistik GmbH · Hamburg", date: day(-30), lines: [["Lagerkonzept", "1", "500,00"]], gross: "595,00" });
+  const adresse = new URL(page.url()).pathname;
+
+  // Haben hat die Rechnung nicht gesendet und kennt das Konto nicht: angehalten mit Grund statt vorbereitet
+  await go("/rechnungen/mahnwesen/freigeben");
+  const vorbereitet = page.getByRole("region", { name: /^Vorbereitet/ });
+  await expect(vorbereitet).toContainText("Zurzeit wartet keine Zahlungserinnerung auf deine Freigabe.");
+  await expect(page.getByRole("region", { name: "Angehalten (1)" })).toContainText("Kaiwerk Logistik GmbH");
+
+  // Der Durchlauf hat weder Mailserver noch Bank: gesendete Rechnung und Abruf von heute stehen nur in der Datenbank
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql`insert into mail_log (kind, recipient, invoice_id, subject, ok) values ('rechnung', 'buchhaltung@kaiwerk.example', ${adresse.split("/").pop()!}, 'Rechnung', true)`;
+    await sql`with konto as (insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE89370400440532013000') returning id)
+      insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+      select id, 'Abruf', ${"0".repeat(64)}, 'camt053', ${day(-30)}, ${day(0)}, 0, 1 from konto`;
+  } finally {
+    await sql.end();
+  }
+  await go("/rechnungen/mahnwesen");
+  await page.locator(".banner", { hasText: "1 wartet auf deine Freigabe" }).getByRole("link", { name: "Ansehen" }).click();
+  await expect(vorbereitet).toContainText("buchhaltung@kaiwerk.example");
+  await expect(vorbereitet).toContainText("595,00");
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await vorbereitet.getByRole("button", { name: "Eine Zahlungserinnerung senden" }).click();
+  await expect(page.getByRole("dialog")).toContainText("buchhaltung@kaiwerk.example");
+  await bestaetigen(page, "Senden");
+  // Der Mailserver aus „Zugang einrichten“ ist nicht erreichbar: Die Erinnerung bleibt liegen, eine zweite entsteht nicht
+  const gescheitert = page.getByRole("region", { name: "Nicht gesendet (1)" });
+  await expect(gescheitert).toContainText("Kaiwerk Logistik GmbH");
+  await gescheitert.getByRole("button", { name: "Eine Zahlungserinnerung erneut senden" }).click();
+  await bestaetigen(page, "Senden");
+  await expect(gescheitert).toBeVisible();
+  await expect(page.getByText("Keine Zahlungserinnerung gesendet. 1 nicht gesendet.").first()).toBeVisible();
+  await go(adresse);
+  // Eine Mahnung, beide Versuche im Protokoll
+  await expect(page.getByRole("region", { name: "Mahnungen" }).getByText("von Haben vorbereitet")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByText("von Haben vorbereitet")).toHaveCount(2);
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/angebote", "/einstellungen?bereich=email", "/rechnungen"]);
+  await ohneAxeVerstoesse(page, ["/angebote", "/einstellungen?bereich=email", "/rechnungen", "/rechnungen/mahnwesen/freigeben"]);
 });
 
 test("Keine Fehler im Browser", async () => {

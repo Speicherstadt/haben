@@ -141,6 +141,7 @@ function MailKarte({
               {m.kind === "mahnung" ? "Mahnung" : titleOf(invoice)} an {m.recipient}
               <span className="small muted" style={{ display: "block" }}>
                 {formatDateTime(m.createdAt)}
+                {m.vorbereitet && " · von Haben vorbereitet"}
                 {!m.ok && ` · ${m.error}`}
                 {m.ok && m.sentFolder && ` · abgelegt in „${m.sentFolder}“`}
                 {m.ok && m.sentFolderError && ` · ${m.sentFolderError}`}

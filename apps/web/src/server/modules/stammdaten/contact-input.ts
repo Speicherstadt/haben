@@ -143,6 +143,10 @@ export const contactSchema = z.object({
     .describe(
       "Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf: uebergang_2027 (Übergangsregel, nur 2027) oder kleinunternehmer; null: nichts vermerkt, fehlt: unverändert",
     ),
+  /** Zahlungserinnerungen vorbereiten (#4064); gesendet wird erst nach der Freigabe in Haben; fehlt = unverändert */
+  paymentReminders: z
+    .optional(z.boolean())
+    .describe("Zahlungserinnerungen zu überfälligen Rechnungen dieses Kunden vorbereiten; gesendet wird erst nach der Freigabe in Haben. Fehlt: unverändert"),
   /** Bankverbindung für neue Rechnungen und Angebote (#1887); null = Standard, fehlt = unverändert */
   bankverbindungId: z.optional(z.nullable(z.uuid())),
   /** Markenprofil für neue Rechnungen und Angebote (#245); null = Standardprofil, fehlt = unverändert */

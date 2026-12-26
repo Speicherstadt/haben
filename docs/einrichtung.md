@@ -449,7 +449,8 @@ Mehr unter [Belege](belege.md#ohne-vorsteuerabzug).
 |---|---|
 | Basiszinssatz in % | Grundlage der Verzugszinsen, ändert sich zum 1. Januar und 1. Juli (§ 247 Abs. 1 BGB). **Bei der Bundesbank abrufen** trägt den aktuellen Satz der Deutschen Bundesbank ein; er gilt nach dem Speichern. Leer heißt: keine Verzugszinsen. |
 | Basiszinssatz automatisch abrufen | Aus, bis du den Haken setzt. Dann holt Haben den Satz nach jedem 1. Januar und 1. Juli selbst bei der Bundesbank und trägt ihn ein. Einen von Hand geänderten Satz prüft der nächste Lauf und ersetzt ihn durch den veröffentlichten. |
-| Zahlungsfrist in Mahnungen | Tage ab dem Mahndatum, Vorgabe 10 |
+| Zahlungsfrist in Mahnungen | Tage ab dem Mahndatum, 1 bis 60, Vorgabe 10 |
+| Zahlungserinnerung vorbereiten | Tage nach Fälligkeit, 1 bis 60, Vorgabe 7; nur für Kunden, bei denen du [Zahlungserinnerungen vorbereiten](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen) eingeschaltet hast |
 | Gebühr je Stufe | Vorschlag für Zahlungserinnerung, 1. Mahnung und letzte Mahnung, z. B. 0 €, 5 €, 10 €; höchstens 1.000 € |
 
 Mehr unter [Rechnungen › Mahnwesen](rechnungen-zahlung.md#mahnwesen).

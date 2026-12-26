@@ -1,4 +1,4 @@
-import { type Bundesland, isKapitalgesellschaft, parseBaseRate, parseEuro, type Rechtsform } from "@haben/core";
+import { type Bundesland, ERINNERUNG_TAGE_VORGABE, isKapitalgesellschaft, parseBaseRate, parseEuro, type Rechtsform } from "@haben/core";
 import { land } from "../../lib/land.ts";
 import type { saveCompany } from "../../server/functions/company.ts";
 import type { loadCompany } from "../../server/modules/stammdaten/index.ts";
@@ -87,8 +87,9 @@ export function firmaDaten({
         "2": parseEuro(fees["2"] || "0") ?? 0,
         "3": parseEuro(fees["3"] || "0") ?? 0,
       },
-      deadlineDays: Number(text("dunning-deadlineDays") || 10),
+      deadlineDays: Number(text("dunning-deadlineDays").trim() || 10),
       autoBaseRate: form.get("dunning-autoBaseRate") === "on",
+      reminderAfterDays: Number(text("dunning-reminderAfterDays").trim() || ERINNERUNG_TAGE_VORGABE),
     },
     privateShares: privatanteilWerte(privatanteile, gesellschaft),
   };

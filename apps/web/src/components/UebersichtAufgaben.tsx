@@ -23,6 +23,7 @@ export interface Todo {
     | "/bank"
     | "/anlagen"
     | "/rechnungen/mahnwesen"
+    | "/rechnungen/mahnwesen/freigeben"
     | "/finanzamt"
     | "/kontakte/$id"
     | "/auswertungen/liquiditaet"
@@ -133,6 +134,23 @@ export function belegeAufgaben(offen: number): Todo[] {
       tone: "neutral",
       to: "/belege",
       href: "/belege?status=pruefen",
+    },
+  ];
+}
+
+/** Vorbereitete Zahlungserinnerungen (#4064): Sie gehen erst nach der Freigabe hinaus */
+export function erinnerungsAufgaben({ bereit, nichtGesendet }: { bereit: number; nichtGesendet: number }): Todo[] {
+  const anzahl = bereit || nichtGesendet;
+  if (anzahl === 0) return [];
+  const gescheitert = `${nichtGesendet} nicht gesendet, der Versand ist gescheitert`;
+  return [
+    {
+      id: "zahlungserinnerungen",
+      title: `${anzahl} ${anzahl === 1 ? "Zahlungserinnerung" : "Zahlungserinnerungen"} ${bereit > 0 ? "freigeben" : "nicht gesendet"}`,
+      detail: bereit > 0 ? (nichtGesendet > 0 ? gescheitert : "Vorbereitet, noch nicht gesendet") : "Der Versand ist gescheitert",
+      action: "Ansehen",
+      tone: nichtGesendet > 0 ? "warn" : "info",
+      to: "/rechnungen/mahnwesen/freigeben",
     },
   ];
 }

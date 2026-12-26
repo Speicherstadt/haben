@@ -94,4 +94,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
 // 51: Tage vor dem Ablauf eines Angebots in den Firmendaten (quoteReminderDays, #4052). Eine ältere Datei hat keine; die Firma
 // bekommt sieben (firmaErgaenzen in stammdaten/uebernahme.ts). Dazu Mailvorlagen der Art „nachfassen“.
-export const SETTINGS_EXPORT_VERSION = 51;
+// 52: Schalter „Zahlungserinnerungen vorbereiten“ am Kontakt und die Tage bis dahin im Mahnwesen (paymentReminders, reminderAfterDays,
+// #4064). Eine ältere Datei hat beide nicht; ihre Kontakte kommen ausgeschaltet an, die Tage bleiben, wie sie sind.
+export const SETTINGS_EXPORT_VERSION = 52;

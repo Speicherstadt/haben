@@ -153,6 +153,7 @@ import { Route as AppLohnMitarbeiterIdRouteImport } from './routes/_app/lohn/mit
 import { Route as AppLohnMitarbeiterNeuRouteImport } from './routes/_app/lohn/mitarbeiter/neu'
 import { Route as AppRechnungenMahnwesenIndexRouteImport } from './routes/_app/rechnungen/mahnwesen/index'
 import { Route as AppRechnungenMahnwesenIdRouteImport } from './routes/_app/rechnungen/mahnwesen/$id'
+import { Route as AppRechnungenMahnwesenFreigebenRouteImport } from './routes/_app/rechnungen/mahnwesen/freigeben'
 import { Route as AppRechnungenWiederkehrendIndexRouteImport } from './routes/_app/rechnungen/wiederkehrend/index'
 import { Route as AppRechnungenWiederkehrendIdRouteImport } from './routes/_app/rechnungen/wiederkehrend/$id'
 import { Route as AppRechnungenWiederkehrendNeuRouteImport } from './routes/_app/rechnungen/wiederkehrend/neu'
@@ -918,6 +919,12 @@ const AppRechnungenMahnwesenIdRoute =
     path: '/rechnungen/mahnwesen/$id',
     getParentRoute: () => AppRoute,
   } as any)
+const AppRechnungenMahnwesenFreigebenRoute =
+  AppRechnungenMahnwesenFreigebenRouteImport.update({
+    id: '/rechnungen/mahnwesen/freigeben',
+    path: '/rechnungen/mahnwesen/freigeben',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppRechnungenWiederkehrendIndexRoute =
   AppRechnungenWiederkehrendIndexRouteImport.update({
     id: '/rechnungen/wiederkehrend/',
@@ -1192,6 +1199,7 @@ export interface FileRoutesByFullPath {
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
   '/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
+  '/rechnungen/mahnwesen/freigeben': typeof AppRechnungenMahnwesenFreigebenRoute
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
   '/umsatzsteuer/zm/$quartal': typeof AppUmsatzsteuerZmQuartalRoute
@@ -1360,6 +1368,7 @@ export interface FileRoutesByTo {
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
   '/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
+  '/rechnungen/mahnwesen/freigeben': typeof AppRechnungenMahnwesenFreigebenRoute
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
   '/umsatzsteuer/zm/$quartal': typeof AppUmsatzsteuerZmQuartalRoute
@@ -1530,6 +1539,7 @@ export interface FileRoutesById {
   '/_app/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/_app/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
   '/_app/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
+  '/_app/rechnungen/mahnwesen/freigeben': typeof AppRechnungenMahnwesenFreigebenRoute
   '/_app/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/_app/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
   '/_app/umsatzsteuer/zm/$quartal': typeof AppUmsatzsteuerZmQuartalRoute
@@ -1700,6 +1710,7 @@ export interface FileRouteTypes {
     | '/lohn/mitarbeiter/$id'
     | '/lohn/mitarbeiter/neu'
     | '/rechnungen/mahnwesen/$id'
+    | '/rechnungen/mahnwesen/freigeben'
     | '/rechnungen/wiederkehrend/$id'
     | '/rechnungen/wiederkehrend/neu'
     | '/umsatzsteuer/zm/$quartal'
@@ -1868,6 +1879,7 @@ export interface FileRouteTypes {
     | '/lohn/mitarbeiter/$id'
     | '/lohn/mitarbeiter/neu'
     | '/rechnungen/mahnwesen/$id'
+    | '/rechnungen/mahnwesen/freigeben'
     | '/rechnungen/wiederkehrend/$id'
     | '/rechnungen/wiederkehrend/neu'
     | '/umsatzsteuer/zm/$quartal'
@@ -2037,6 +2049,7 @@ export interface FileRouteTypes {
     | '/_app/lohn/mitarbeiter/$id'
     | '/_app/lohn/mitarbeiter/neu'
     | '/_app/rechnungen/mahnwesen/$id'
+    | '/_app/rechnungen/mahnwesen/freigeben'
     | '/_app/rechnungen/wiederkehrend/$id'
     | '/_app/rechnungen/wiederkehrend/neu'
     | '/_app/umsatzsteuer/zm/$quartal'
@@ -3160,6 +3173,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRechnungenMahnwesenIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/rechnungen/mahnwesen/freigeben': {
+      id: '/_app/rechnungen/mahnwesen/freigeben'
+      path: '/rechnungen/mahnwesen/freigeben'
+      fullPath: '/rechnungen/mahnwesen/freigeben'
+      preLoaderRoute: typeof AppRechnungenMahnwesenFreigebenRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/rechnungen/wiederkehrend/': {
       id: '/_app/rechnungen/wiederkehrend/'
       path: '/rechnungen/wiederkehrend'
@@ -3402,6 +3422,7 @@ interface AppRouteChildren {
   AppLohnMitarbeiterIdRoute: typeof AppLohnMitarbeiterIdRoute
   AppLohnMitarbeiterNeuRoute: typeof AppLohnMitarbeiterNeuRoute
   AppRechnungenMahnwesenIdRoute: typeof AppRechnungenMahnwesenIdRoute
+  AppRechnungenMahnwesenFreigebenRoute: typeof AppRechnungenMahnwesenFreigebenRoute
   AppRechnungenWiederkehrendIdRoute: typeof AppRechnungenWiederkehrendIdRoute
   AppRechnungenWiederkehrendNeuRoute: typeof AppRechnungenWiederkehrendNeuRoute
   AppUmsatzsteuerZmQuartalRoute: typeof AppUmsatzsteuerZmQuartalRoute
@@ -3490,6 +3511,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLohnMitarbeiterIdRoute: AppLohnMitarbeiterIdRoute,
   AppLohnMitarbeiterNeuRoute: AppLohnMitarbeiterNeuRoute,
   AppRechnungenMahnwesenIdRoute: AppRechnungenMahnwesenIdRoute,
+  AppRechnungenMahnwesenFreigebenRoute: AppRechnungenMahnwesenFreigebenRoute,
   AppRechnungenWiederkehrendIdRoute: AppRechnungenWiederkehrendIdRoute,
   AppRechnungenWiederkehrendNeuRoute: AppRechnungenWiederkehrendNeuRoute,
   AppUmsatzsteuerZmQuartalRoute: AppUmsatzsteuerZmQuartalRoute,

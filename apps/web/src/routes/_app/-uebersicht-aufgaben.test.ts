@@ -12,6 +12,7 @@ const bankSuchen = vi.hoisted(() => [] as unknown[]);
 vi.mock("../../server/functions/backup.ts", () => ({}));
 vi.mock("../../server/functions/invoices.ts", () => ({}));
 vi.mock("../../server/functions/vat.ts", () => ({}));
+vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
 vi.mock("../../server/functions/uebersicht.ts", () => ({}));
@@ -93,6 +94,8 @@ function fixture() {
     ustIdUngueltig: [] as unknown[],
     /** Überfällige Fristen aus listFristen ohne die Voranmeldung des Zeitraums, das Zertifikat und Einsprüche (getOverview) */
     fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    /** Vorbereitete Zahlungserinnerungen, die auf die Freigabe warten (#4064) */
+    erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
     /** Offene Angebote vor dem Ablauf, das früheste zuerst (getExpiringQuotes) */
     angebote: [] as { id: string; number: string; validUntil: string; customer: string }[],
@@ -168,6 +171,32 @@ describe("Übersicht: Angebote vor dem Ablauf (#4052)", () => {
     data.angebote = [angebot(1, 3)];
     state.ausgeblendet = ["/angebote"];
     expect(render()).not.toContain("Angebot");
+  });
+});
+
+describe("Übersicht: vorbereitete Zahlungserinnerungen (#4064)", () => {
+  it("nennt ihre Zahl und führt zur Freigabe, neben den überfälligen Rechnungen", () => {
+    data.invoices.overdueCount = 4;
+    data.erinnerungen = { bereit: 3, nichtGesendet: 0, angehalten: 2 };
+    const html = render();
+    expect(titel(html)).toEqual(["4 Rechnungen überfällig", expect.stringContaining("Voranmeldung"), "3 Zahlungserinnerungen freigeben"]);
+    expect(aufgabe(html, "3 Zahlungserinnerungen freigeben")).toEqual({ href: "/rechnungen/mahnwesen/freigeben", detail: "Vorbereitet, noch nicht gesendet" });
+    data.erinnerungen = { bereit: 1, nichtGesendet: 0, angehalten: 0 };
+    expect(titel(render())).toContain("1 Zahlungserinnerung freigeben");
+  });
+
+  it("nennt gescheiterte eigens", () => {
+    data.erinnerungen = { bereit: 2, nichtGesendet: 1, angehalten: 0 };
+    expect(aufgabe(render(), "2 Zahlungserinnerungen freigeben")?.detail).toBe("1 nicht gesendet, der Versand ist gescheitert");
+    data.erinnerungen = { bereit: 0, nichtGesendet: 1, angehalten: 0 };
+    expect(aufgabe(render(), "1 Zahlungserinnerung nicht gesendet")?.detail).toBe("Der Versand ist gescheitert");
+  });
+
+  it("ohne vorbereitete und mit ausgeblendetem Mahnwesen steht nichts da", () => {
+    expect(render()).not.toContain("Zahlungserinnerung");
+    data.erinnerungen = { bereit: 2, nichtGesendet: 0, angehalten: 0 };
+    state.ausgeblendet = ["mahnwesen"];
+    expect(render()).not.toContain("Zahlungserinnerung");
   });
 });
 

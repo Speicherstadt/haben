@@ -153,6 +153,27 @@ Auf der Seite der Rechnung stehen alle Mahnungen mit Link zum PDF, bei überfäl
 
 Jede Mahnung lässt sich auf der Seite der Rechnung **per E-Mail** schicken, mit dem PDF der Mahnung im Anhang (siehe [Per E-Mail versenden](rechnungen.md#per-e-mail-versenden)).
 
+### Zahlungserinnerungen vorbereiten lassen
+
+Bei Kunden, die eine Rechnung gern übersehen, legt Haben dir die Zahlungserinnerung fertig zur Freigabe vor. Ohne deinen Klick geht nichts hinaus.
+
+1. Schalte beim Kunden unter [Weitere Angaben](kontakte.md) **Zahlungserinnerungen vorbereiten** ein. Ab Werk ist das aus.
+2. Ist eine seiner Rechnungen 7 Tage überfällig, steht sie unter **Rechnungen › Mahnwesen › Zahlungserinnerungen freigeben**, mit Empfänger und offenem Betrag. **Zu erledigen** auf der Übersicht nennt die Zahl. Die Tage änderst du unter **Einstellungen › Firma › Mahnwesen**.
+3. Wähle ab, was nicht hinausgehen soll, und sende den Rest gesammelt.
+
+Gesendet wird die erste Stufe mit den Texten und der E-Mail-Vorlage der Zahlungserinnerung, ohne Gebühr, Verzugspauschale und Zinsen, mit der Zahlungsfrist aus den Einstellungen. Sie geht an die Adresse, an die Haben die Rechnung zuletzt geschickt hat. An der Rechnung steht sie wie jede andere, mit dem Zusatz „von Haben vorbereitet“. Alle weiteren Stufen erstellst du selbst.
+
+Haben hält eine Erinnerung an und nennt den Grund, wenn
+
+- im Bankabgleich ein Eingang wartet, der zur Rechnung passen kann, oder irgendeiner vom Kunden, auch über einen anderen Betrag oder erst vorgemerkt,
+- das Konto auf der Rechnung nicht im Bankabgleich ist oder dort Umsätze fehlen: Vom Rechnungsdatum bis vor höchstens drei Tagen müssen sie ohne Lücke da sein. Umsätze von Hand und gefilterte Exporte zählen nicht. Nennt eine Datei weder Zeitraum noch Saldo, etwa von N26, C24 oder der Commerzbank, zählen ihr erster und letzter Umsatz; ob zwischen zwei solchen Dateien eine fehlt, erkennt Haben nicht,
+- Haben die Rechnung nicht per E-Mail gesendet hat,
+- die Rechnung vom Mahnen [ausgenommen](#vom-mahnen-ausnehmen), abgetreten, als bereits bezahlt ausgestellt oder in fremder Währung ist oder per Lastschrift eingezogen wird.
+
+Beim Senden prüft Haben jede Rechnung noch einmal. Ist inzwischen eine Zahlung da oder haben sich Betrag oder Empfänger geändert, geht diese Erinnerung nicht hinaus. Haben bereitet je Rechnung höchstens eine vor, und keine, wenn es schon eine Mahnung gibt, auch eine aus der bisherigen Buchhaltung.
+
+Scheitert der Versand, steht sie mit dem Grund unter **Nicht gesendet**, und beim nächsten Versuch geht dieselbe hinaus. Wurde der Versand unterbrochen, weiß Haben nicht, ob die E-Mail ankam: Diese wählst du selbst aus, nachdem du im Postfach nachgesehen hast. Ist der letzte Tag der Frist erreicht, steht sie unter **Angehalten**, und du mahnst von Hand.
+
 ### Vom Mahnen ausnehmen
 
 Beanstandet der Kunde eine Rechnung oder hat er die Zahlung zugesagt, nimmst du sie vom Mahnen aus: in der Liste im Menü **⋯** der Zeile oder auf der Seite der überfälligen Rechnung mit **Nicht mahnen bis …**, mit Datum und kurzem Grund.

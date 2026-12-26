@@ -110,6 +110,9 @@ export const contactSchema = z
       .describe(
         "Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058): uebergang_2027 (nur 2027) oder kleinunternehmer; null: nichts vermerkt",
       ),
+    paymentReminders: z
+      .boolean()
+      .describe("Haben bereitet Zahlungserinnerungen zu überfälligen Rechnungen dieses Kunden vor (#4064); gesendet wird erst nach der Freigabe in Haben"),
     lieferanschriften: z
       .array(
         z.object({

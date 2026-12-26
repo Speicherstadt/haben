@@ -1,6 +1,6 @@
 import { invoiceTemplateKind, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails, legalInfo, type DunningLevel, type MailTemplateKind } from "@haben/core";
 import { invoiceFilename, legalLines, texts, type Language } from "@haben/dokumente";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
@@ -238,9 +238,12 @@ export async function mailsForInvoice(invoiceId: string) {
       sentFolderError: schema.mailLog.sentFolderError,
       attachments: schema.mailLog.attachments,
       dunningId: schema.mailLog.dunningId,
+      /** Zahlungserinnerung, die Haben vorbereitet hat (#4064) */
+      vorbereitet: sql<boolean>`coalesce(${schema.dunnings.prepared}, false)`,
       createdAt: schema.mailLog.createdAt,
     })
     .from(schema.mailLog)
+    .leftJoin(schema.dunnings, eq(schema.dunnings.id, schema.mailLog.dunningId))
     .where(and(eq(schema.mailLog.invoiceId, invoiceId), or(eq(schema.mailLog.kind, "rechnung"), eq(schema.mailLog.kind, "mahnung"))))
     .orderBy(desc(schema.mailLog.createdAt));
 }
