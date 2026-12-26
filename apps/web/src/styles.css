@@ -2098,11 +2098,18 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 }
 
 /* Belege */
+.file-picker.dragging { border-color: var(--accent); background: var(--accent-tint); }
 .dropzone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed var(--line-strong); border-radius: var(--card-radius); color: var(--ink-2); background: var(--ground); }
 .dropzone.dragging { border-color: var(--accent); background: var(--accent-tint); }
 .dropzone-titel { font-weight: 500; }
 .dropzone-hinweis { margin: 0; text-align: center; }
 .dropzone > .actions { justify-content: center; }
+.upload-zeile { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); align-items: first baseline; padding-block: 8px; }
+.upload-datei { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .upload-zeile { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .upload-zeile.head { display: none; }
+}
 /* Über der gefüllten Belegliste: Text links, Knopf rechts, damit die Liste weiter oben beginnt */
 @media (min-width: 861px) and (pointer: fine) {
   .dropzone-kompakt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 16px; padding: 12px 16px; }
@@ -2489,6 +2496,10 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .buchungszeilen .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Während neu gerechnet wird, steht das alte Ergebnis blass da */
 .so-wird-gebucht-inhalt .veraltet, .beleg-umsaetze.veraltet { opacity: 0.55; transition: opacity var(--fade); }
+/* Eine Liste, die der Server neu auswählt, verblasst erst nach 0,3 s, damit sie bei einer schnellen Antwort nicht flackert */
+.table.veraltet, .filter-ende.veraltet { opacity: 0.55; transition: opacity var(--fade) 0.3s; }
+@media (prefers-reduced-motion: reduce) { .table.veraltet, .filter-ende.veraltet { transition: opacity 0s 0.3s !important; } }
+.filter-ende.veraltet > .filter-zip { visibility: hidden; }
 .positionen-karte > p { margin: 0; }
 /* Karten des Mahnungseditors: Sätze zwischen den Feldern, den Abstand setzt .stack */
 .dunning-card > p { margin: 0; }
@@ -2559,6 +2570,7 @@ p.filter-zip { margin: 0; font-size: 13px; color: var(--muted); }
   .filter-leiste > .zeitraum-picker { flex-basis: 100%; width: auto; }
   /* Kostenstellen (#3669): je eine Zeile, sonst ist der gewählte Name abgeschnitten */
   .filter-leiste > .field.filter-kost, .filter-leiste > .field.filter-lastschrift { flex-basis: 100%; }
+  .filter-leiste > .field.filter-halb { flex-basis: 40%; }
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
   .filter-ende { flex-basis: 100%; }
   .filter-ende > .filter-zaehler:not(:only-child) { flex-basis: auto; margin: 0 auto 0 0; text-align: left; }

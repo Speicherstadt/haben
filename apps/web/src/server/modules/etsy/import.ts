@@ -3,6 +3,7 @@ import { etsyLedgerBatch, parseEtsyLedger, type EtsyLedgerEntry, type ParsedStat
 import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { abrufbaresKonto, BankError, recordRefusedBatch, storeBatch } from "../bank/index.ts";
 import { withActor } from "../../db/actor.ts";
+import { inBloecken } from "../../db/in-bloecken.ts";
 import { db, schema } from "../../db/index.ts";
 
 /*
@@ -99,20 +100,25 @@ export function etsyStatement(entries: EtsyLedgerEntry[], options: EtsyImportOpt
  */
 async function bekannteZeilen(shopId: string, entries: EtsyLedgerEntry[]): Promise<Map<string, { order?: string; verrechnet: number }>> {
   const ids = [...new Set(entries.flatMap((e) => (e.entry_id === undefined ? [] : [String(e.entry_id)])))];
-  if (ids.length === 0) return new Map();
-  const rows = await db
-    .select({
-      id: schema.importMovements.sourceEventId,
-      zeile: schema.importMovements.amount,
-      umsatz: schema.bankTransactions.amount,
-      zweck: schema.bankTransactions.purpose,
-    })
-    .from(schema.importMovements)
-    .innerJoin(schema.importSources, eq(schema.importSources.id, schema.importMovements.sourceId))
-    .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.importMovements.transactionId))
-    .where(
-      and(eq(schema.importSources.provider, "etsy"), eq(schema.importSources.externalAccountId, shopId), inArray(schema.importMovements.sourceEventId, ids)),
-    );
+  const rows = await inBloecken(ids, (block) =>
+    db
+      .select({
+        id: schema.importMovements.sourceEventId,
+        zeile: schema.importMovements.amount,
+        umsatz: schema.bankTransactions.amount,
+        zweck: schema.bankTransactions.purpose,
+      })
+      .from(schema.importMovements)
+      .innerJoin(schema.importSources, eq(schema.importSources.id, schema.importMovements.sourceId))
+      .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.importMovements.transactionId))
+      .where(
+        and(
+          eq(schema.importSources.provider, "etsy"),
+          eq(schema.importSources.externalAccountId, shopId),
+          inArray(schema.importMovements.sourceEventId, block),
+        ),
+      ),
+  );
   return new Map(rows.map((r) => [r.id, { order: r.zweck?.match(/Etsy Bestellung (\d+)/)?.[1], verrechnet: Number(r.umsatz) - Number(r.zeile) }]));
 }
 

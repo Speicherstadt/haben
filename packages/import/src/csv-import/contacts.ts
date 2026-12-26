@@ -13,7 +13,7 @@ import {
   telefonProblem,
 } from "@haben/core";
 import { type ColumnMapping, type ImportField, rowReader } from "./mapping.ts";
-import { duplicateKey, type RowCandidate } from "./plan.ts";
+import { type DuplicateKey, duplicateKey, type PlannedRow, planRows, type RowCandidate } from "./plan.ts";
 import type { CsvTable } from "./read.ts";
 import { parseImportCountry } from "./values.ts";
 
@@ -265,11 +265,18 @@ export function contactCandidates(table: CsvTable, mapping: ColumnMapping): RowC
   });
 }
 
+const EMAIL_KEY = "E-Mail";
+
+/** Plan des Kontaktimports: Zwei Firmen derselben Person teilen sich oft eine E-Mail-Adresse (#4167) */
+export const planContacts = <T>(candidates: readonly RowCandidate<T>[], existing: readonly DuplicateKey[]): PlannedRow<T>[] =>
+  planRows(candidates, existing, EMAIL_KEY);
+
 /**
  * Woran ein Kontakt wiedererkannt wird: Kunden- und Lieferantennummer, Debitor und Kreditor, jede E-Mail-Adresse,
  * USt-IdNr. und der Name (Groß- und Kleinschreibung egal, wie beim Abruf aus Lexware Office). Lieber einmal zu viel
  * überspringen als einen Kunden doppelt anlegen; einen gleichnamigen anderen Kunden legt man von Hand an. Eine schon
  * vergebene Personenkontonummer steht so als Konflikt in der Vorschau, statt überschrieben oder doppelt vergeben zu werden.
+ * Stimmt nur die E-Mail-Adresse überein, lässt sich der Kontakt in der Vorschau trotzdem anlegen (planContacts).
  */
 export function contactKeys(c: {
   kundennummer: string | null;
@@ -285,7 +292,7 @@ export function contactKeys(c: {
     ...duplicateKey("Lieferantennummer", c.lieferantennummer),
     ...duplicateKey("Debitor", c.debitorNr == null ? null : String(c.debitorNr)),
     ...duplicateKey("Kreditor", c.kreditorNr == null ? null : String(c.kreditorNr)),
-    ...splitEmails(c.email).flatMap((e) => duplicateKey("E-Mail", e)),
+    ...splitEmails(c.email).flatMap((e) => duplicateKey(EMAIL_KEY, e)),
     ...duplicateKey("USt-IdNr.", c.ustId),
     ...duplicateKey("Name", c.name),
   ];

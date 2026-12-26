@@ -17,6 +17,7 @@ import {
   validateBatch,
   withDedupHashes,
 } from "@haben/import";
+import { inBloecken, ZEILEN_JE_BLOCK } from "../../db/in-bloecken.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { keineExterneQuelle } from "./abruf-bindung.ts";
 import { connectedRanges, cutoverFor, otherRanges } from "./andere-importe.ts";
@@ -122,18 +123,18 @@ async function sourceFor(tx: Tx, binding: StoreBatchInput["binding"], accountId:
  */
 export async function knownMovements(tx: Tx, source: { id: string }, binding: StoreBatchInput["binding"], movements: ImportMovement[]) {
   const ids = [...new Set(movements.map((m) => m.sourceEventId))];
-  const where = and(eq(schema.importMovements.sourceId, source.id), inArray(schema.importMovements.sourceEventId, ids));
-  const rows = ids.length === 0 ? [] : await tx.select().from(schema.importMovements).where(where);
-  const resolved =
-    ids.length === 0
-      ? []
-      : await tx
-          .select({ movementId: schema.importConflicts.movementId, conflict: schema.importConflicts, transactionId: schema.importResolutions.transactionId })
-          .from(schema.importConflicts)
-          .innerJoin(schema.importResolutions, eq(schema.importResolutions.conflictId, schema.importConflicts.id))
-          .innerJoin(schema.importMovements, eq(schema.importMovements.id, schema.importConflicts.movementId))
-          .where(where)
-          .orderBy(schema.importResolutions.createdAt);
+  const ausQuelle = (block: string[]) => and(eq(schema.importMovements.sourceId, source.id), inArray(schema.importMovements.sourceEventId, block));
+  const rows = await inBloecken(ids, (block) => tx.select().from(schema.importMovements).where(ausQuelle(block)));
+  // Alle Klärungen einer Bewegung stehen im selben Block, ihre Reihenfolge bleibt also
+  const resolved = await inBloecken(ids, (block) =>
+    tx
+      .select({ movementId: schema.importConflicts.movementId, conflict: schema.importConflicts, transactionId: schema.importResolutions.transactionId })
+      .from(schema.importConflicts)
+      .innerJoin(schema.importResolutions, eq(schema.importResolutions.conflictId, schema.importConflicts.id))
+      .innerJoin(schema.importMovements, eq(schema.importMovements.id, schema.importConflicts.movementId))
+      .where(ausQuelle(block))
+      .orderBy(schema.importResolutions.createdAt),
+  );
   const core = (r: { amount: number; currency: string; bookingDate: string; kind: string; details: string }): KnownMovement => ({
     core: { amount: r.amount as ImportMovement["amount"], currency: r.currency, bookingDate: r.bookingDate, kind: r.kind as ImportMovement["kind"] },
     details: r.details,
@@ -248,23 +249,26 @@ async function recordBatch(
       complete: progress.complete,
     })
     .returning({ id: schema.importBatches.id });
-  if (linked.length > 0) {
-    await tx.insert(schema.importMovements).values(
-      linked.map(({ movement, hash, transactionId }) => ({
-        sourceId: sourceId,
-        batchId: stored!.id,
-        sourceEventId: movement.sourceEventId,
-        component: movement.component,
-        kind: movement.kind,
-        bookingDate: movement.bookingDate,
-        amount: movement.amount,
-        currency: movement.currency,
-        details: knownMovement(movement).details,
-        refs: movement.references,
-        transactionId: transactionId ?? transactionIds.get(hash!)!,
-      })),
-    );
-  }
+  await inBloecken(
+    linked,
+    (block) =>
+      tx.insert(schema.importMovements).values(
+        block.map(({ movement, hash, transactionId }) => ({
+          sourceId: sourceId,
+          batchId: stored!.id,
+          sourceEventId: movement.sourceEventId,
+          component: movement.component,
+          kind: movement.kind,
+          bookingDate: movement.bookingDate,
+          amount: movement.amount,
+          currency: movement.currency,
+          details: knownMovement(movement).details,
+          refs: movement.references,
+          transactionId: transactionId ?? transactionIds.get(hash!)!,
+        })),
+      ),
+    ZEILEN_JE_BLOCK,
+  );
 
   return progress;
 }

@@ -52,6 +52,15 @@ export async function listConnections() {
     }));
 }
 
+/** Sitzung einer Zustimmung; keine, wenn sie mit einem früheren HABEN_ENCRYPTION_KEY verschlüsselt ist: Dann läuft sie einfach aus */
+export function sitzungVon({ ciphertext }: { ciphertext: Buffer | null }): string[] {
+  try {
+    return ciphertext ? [decrypt(ciphertext).toString("utf8")] : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Beendet abgelöste Zustimmungen auch bei Enable Banking; schlägt das fehl, laufen sie einfach aus */
 export async function zustimmungenBeenden(sitzungen: string[]): Promise<void> {
   if (sitzungen.length === 0 || !(await enableBankingConfigured())) return;
@@ -62,9 +71,7 @@ export async function zustimmungenBeenden(sitzungen: string[]): Promise<void> {
 export async function removeConnection(actor: string, id: string): Promise<void> {
   const [connection] = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
   if (!connection) throw new BankError("Verbindung nicht gefunden.");
-  if (connection.ciphertext && (await enableBankingConfigured())) {
-    await (await client()).deleteSession(decrypt(connection.ciphertext).toString("utf8")).catch(() => undefined);
-  }
+  await zustimmungenBeenden(sitzungVon(connection));
   await withActor(actor, async (tx) => {
     await tx.delete(schema.bankConnections).where(eq(schema.bankConnections.id, id));
     await verwaisteVormerkungenLoeschen(tx);
