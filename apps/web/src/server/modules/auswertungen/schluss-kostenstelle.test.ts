@@ -210,6 +210,16 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
     expect(await erloese()).toEqual({ PV: 100_000, LEHRE: 10_000 });
   });
 
+  it("auch wenn die Schlussrechnung selbst keine Kostenstelle nennt", async () => {
+    await mitFirma({ kontenrahmen: "SKR03", versteuerung: "soll" });
+    const teil = await abschlag("teilleistung", [
+      { netto: 50_000, satz: 1900 },
+      { ...PV, netto: -20_000 },
+    ]);
+    await schlussrechnung([teil], [{ netto: 110_000, satz: 1900 }]);
+    expect(await erloese()).toEqual({ ohne: 110_000 });
+  });
+
   it("eine Teilleistung über mehr, als die Schlussrechnung zu ihrem Satz berechnet, bleibt bei ihrer Kostenstelle", async () => {
     await mitFirma({ kontenrahmen: "SKR03", versteuerung: "soll" });
     const teil = await abschlag("teilleistung", [{ ...ANGEZAHLT, kost1: "PV" }]);

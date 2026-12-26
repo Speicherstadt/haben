@@ -45,9 +45,11 @@ export async function kostenstellenFuerBuchung(
       ? await tx.select().from(schema.invoices).where(eq(schema.invoices.id, invoice.replacesInvoiceId))
       : [];
   if (ersetzt) await pruefeErsatzKostenstellen(tx, ersetzt, positionen, totals, waehrung);
-  if (!positionen) return { positionen, waehrung };
-  if (invoice.variant === "schluss") return { positionen: (await schlussVerteilung(tx, invoice)).verteilung.get(null)!, waehrung };
-  if (invoice.kind !== "storno" || !corrects || !rabatt) return { positionen, waehrung };
+  if (invoice.variant === "schluss") {
+    const rest = (await schlussVerteilung(tx, invoice)).verteilung.get(null)!;
+    return { positionen: traegtKostenstelle(rest) ? rest : undefined, waehrung };
+  }
+  if (!positionen || invoice.kind !== "storno" || !corrects || !rabatt) return { positionen, waehrung };
   const frueher = fruehereVerteilung(positionen);
   return { positionen: await stornoWieGebucht(tx, corrects.id, { heute: positionen, frueher }, totals.taxes, waehrung), waehrung };
 }

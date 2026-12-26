@@ -27,6 +27,10 @@ export interface Belegpositionen {
 
 export const traegtKostenstelle = (positionen: readonly InvoiceRevenuePosition[]) => positionen.some(({ kost1, kost2 }) => kost1 || kost2);
 
+/** Ohne Kostenstelle zählt der Betrag je Steuersatz: Die Positionen sind dann nicht zu verteilen und müssen auch nicht aufgehen */
+export const oderJeSatz = (positionen: InvoiceRevenuePosition[], steuern: readonly TaxBreakdown[]): InvoiceRevenuePosition[] =>
+  traegtKostenstelle(positionen) ? positionen : steuern.map(({ rate, base }) => ({ taxRate: rate, net: base }));
+
 /** Die Kennung und Dimension sind unveränderlich. Archivierte Zuordnungen bleiben buchbar. */
 export async function mitKostenstellen(
   q: Db | Tx,

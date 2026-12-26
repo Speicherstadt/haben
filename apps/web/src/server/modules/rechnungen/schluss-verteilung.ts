@@ -4,7 +4,7 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
 import { bilanzWechsel } from "./advance-transition-plan.ts";
 import { family } from "./advance-vat-kette.ts";
 import { erloesKennung, erloesPositionen, fruehereVerteilung, gebuchteErloese } from "./erloese-wie-gebucht.ts";
-import { abzuegeDerPositionen, belegpositionen, traegtKostenstelle, type Belegpositionen } from "./erloes-positionen.ts";
+import { abzuegeDerPositionen, belegpositionen, oderJeSatz, traegtKostenstelle, type Belegpositionen } from "./erloes-positionen.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import type { Invoice } from "./invoices.ts";
 
@@ -54,7 +54,7 @@ async function erloeseDerTeilleistungen(q: Db | Tx, abschlaege: string[], { lock
         );
         const erloese = belege.map(async (beleg) => {
           const { positionen, taxes, waehrung } = await belegpositionen(q, beleg, summen.get(beleg.id)!.taxes);
-          return erloesPositionen(positionen, taxes, waehrung);
+          return erloesPositionen(oderJeSatz(positionen, waehrung?.original ?? taxes), taxes, waehrung);
         });
         return [id, (await Promise.all(erloese)).flat()] as const;
       }),
@@ -66,10 +66,11 @@ async function erloeseDerTeilleistungen(q: Db | Tx, abschlaege: string[], { lock
 export async function schlussVerteilung(q: Db | Tx, schlussrechnung: Invoice) {
   const gebuchte = await gebuchteSchlussrechnung(q, schlussrechnung);
   const summen = (await invoiceTotalsById([gebuchte.id], q)).get(gebuchte.id)!;
-  const { positionen, lines, taxes, waehrung } = await belegpositionen(q, gebuchte, summen.taxes);
+  const { positionen: eingegeben, lines, taxes, waehrung } = await belegpositionen(q, gebuchte, summen.taxes);
   const abzuege = abzuegeDerPositionen(lines, gebuchte.priceMode);
   const teilleistungen = await erloeseDerTeilleistungen(q, [...abzuege.keys()], gebuchte);
   const rest = waehrung?.original ?? taxes;
+  const positionen = oderJeSatz(eingegeben, [...rest, ...[...abzuege.values()].flat()]);
   const verteilung = await wieGebucht(
     q,
     gebuchte.id,
@@ -106,8 +107,10 @@ const woGebucht = (abzug: readonly TaxBreakdown[], erloese: Erloese = []): Erloe
   });
 
 async function verteilteKorrektur(q: Db | Tx, { id }: Invoice, eingabe: Belegpositionen, stand: { berechnet: Erloese; gebucht: Erloese }) {
-  const { positionen, taxes, waehrung } = eingabe;
-  const [eingegeben, frueher] = [positionen, fruehereVerteilung(positionen)].map((p) => erloesPositionen(p, [...(waehrung?.original ?? taxes)]));
+  const { taxes, waehrung } = eingabe;
+  const steuern = [...(waehrung?.original ?? taxes)];
+  const positionen = oderJeSatz(eingabe.positionen, steuern);
+  const [eingegeben, frueher] = [positionen, fruehereVerteilung(positionen)].map((p) => erloesPositionen(p, steuern));
   const gebucht = await wieGebucht(q, id, [korrekturNachStand(eingegeben!, stand), eingegeben!, frueher!], (variante) =>
     erloesPositionen(variante, taxes, waehrung),
   );
