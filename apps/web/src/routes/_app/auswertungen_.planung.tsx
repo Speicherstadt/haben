@@ -21,6 +21,7 @@ import { PlanVorgaben, prozentText, useReglerEingabe } from "../../components/Pl
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { ERSTES_JAHR, jahrText, KALENDERJAHR, LETZTES_JAHR, zeitraumSchritt } from "../../lib/jahre.ts";
+import { postenName } from "../../lib/plan-posten.ts";
 import { darf } from "../../lib/rollen.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
 import { useAction, type Notice } from "../../lib/use-action.ts";
@@ -244,7 +245,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
   );
 }
 
-const planText = (z: PlanZeile, ja: boolean, wo: "Plan" | "Vorschlag") => `${z.bezeichnung || "Der Posten"} zählt im ${wo} ${ja ? "jetzt mit" : "nicht mehr"}.`;
+const planText = (z: PlanZeile, ja: boolean, wo: "Plan" | "Vorschlag") => `${postenName(z)} zählt im ${wo} ${ja ? "jetzt mit" : "nicht mehr"}.`;
 
 function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, aktion: { busy, speichern } }: PlanProps & { plan: Plan }) {
   const { wirtschaftsjahr: wj } = Route.useRouteContext();

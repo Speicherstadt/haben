@@ -14,6 +14,7 @@ import {
 } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { euroAxis } from "../lib/chart.ts";
+import { postenName } from "../lib/plan-posten.ts";
 import { ScrollBox } from "./ScrollTable.tsx";
 
 /*
@@ -162,7 +163,7 @@ function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }
             return (
               <tr key={planZeileSchluessel(zeile)}>
                 <th scope="row">
-                  {bezeichnung || (mehrereKostenarten ? kostenart : "Ohne eigenen Posten")}
+                  {postenName(zeile)}
                   <div className="small muted">
                     {HERKUNFT_TEXT[zeile.herkunft]}
                     {bezeichnung && mehrereKostenarten && ` · ${kostenart}`}
@@ -176,7 +177,7 @@ function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }
                         type="button"
                         className="btn btn-sm"
                         disabled={busy}
-                        aria-label={`${bezeichnung && mehrereKostenarten ? `${bezeichnung}, ${kostenart},` : bezeichnung || kostenart} nicht einplanen`}
+                        aria-label={`${postenName(zeile)}${bezeichnung && mehrereKostenarten ? `, ${kostenart},` : ""} nicht einplanen`}
                         onClick={() => onAusnehmen(zeile)}
                       >
                         Nicht einplanen

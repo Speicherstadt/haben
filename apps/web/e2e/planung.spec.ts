@@ -78,8 +78,8 @@ async function betriebsfremdesBuchen(page: Page) {
 test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über das Neuladen hinweg und am gespeicherten Plan", async ({ page }) => {
   const buchung = await betriebsfremdesBuchen(page);
   const nichtEingeplant = page.getByRole("table", { name: "Nicht eingeplant" });
-  const posten = nichtEingeplant.getByRole("row", { name: /^Zinsen und sonstige Aufwendungen/ });
-  const uebernehmen = page.getByRole("button", { name: "Zinsen und sonstige Aufwendungen übernehmen" });
+  const posten = nichtEingeplant.getByRole("row", { name: /^Sonstiger neutraler Aufwand/ });
+  const uebernehmen = page.getByRole("button", { name: "Sonstiger neutraler Aufwand übernehmen" });
   const nichtEinplanen = page.getByRole("button", { name: "Sonstiger neutraler Aufwand nicht einplanen" });
   const meldung = (text: string) => page.getByRole("status").filter({ hasText: text });
   const zeile = (titel: "Plan" | "Vorschlag") => plan(page, titel).getByRole("row", { name: /^Zinsen und sonstige Aufwendungen/ });

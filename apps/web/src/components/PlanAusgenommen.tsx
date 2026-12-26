@@ -1,4 +1,5 @@
 import { formatEuro, planAusgenommen, planZeileSchluessel, type BwaForm, type PlanZeile } from "@haben/core";
+import { postenName } from "../lib/plan-posten.ts";
 import { ScrollBox } from "./ScrollTable.tsx";
 
 /*
@@ -46,9 +47,9 @@ export function PlanAusgenommen({
             {posten.map(({ zeile, jahr, label }) => (
               <tr key={planZeileSchluessel(zeile)}>
                 <th scope="row">
-                  {zeile.bezeichnung || label}
+                  {postenName(zeile)}
                   <div className="small muted">
-                    {zeile.bezeichnung && `${label} · `}
+                    {postenName(zeile) !== label && `${label} · `}
                     {zeile.ausgenommen}
                   </div>
                 </th>
@@ -59,7 +60,7 @@ export function PlanAusgenommen({
                       type="button"
                       className="btn btn-sm"
                       disabled={busy}
-                      aria-label={`${zeile.bezeichnung || label} übernehmen`}
+                      aria-label={`${postenName(zeile)} übernehmen`}
                       onClick={() => onUebernehmen(zeile)}
                     >
                       Übernehmen
