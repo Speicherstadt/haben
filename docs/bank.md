@@ -80,6 +80,8 @@ Die Wahl der Konten änderst du ohne neue Anmeldung unter **Verbindungen** mit *
 
 Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das Datum steht an der Verbindung. Zwei Wochen vor Ablauf steht **Läuft ab** an Karte und Zeile, dazu der Knopf **Neu anmelden**: dieselbe Anmeldung bei der Bank noch einmal, mit der Wahl der Konten wie oben. Der Abruf macht danach dort weiter, wo er aufgehört hat. Hast du die Freigabe im Online-Banking widerrufen, steht die Verbindung auf **Abgelaufen**.
 
+Beginnst du das Verbinden noch einmal, während Haben die erste Freigabe speichert, geht diese nicht verloren. Nur wenn der zweite Versuch bei derselben Bank und Kontoart früher fertig wird, speichert Haben die erste nicht und sagt das.
+
 **Trennen** beendet die Zustimmung auch bei Enable Banking. Die schon abgerufenen Umsätze bleiben.
 
 Läuft Haben mit einem neuen `HABEN_ENCRYPTION_KEY`, etwa nach einer Wiederherstellung ohne den alten, trägst du den Zugang zu Enable Banking unter **Einstellungen › Bank** neu ein, außer er steht in der Umgebung. Danach ruft Haben die Konten weiter ab, und auch **Neu anmelden** und **Trennen** gehen wie sonst. Nur die alte Zustimmung kann Haben dann nicht mehr beenden: Sie läuft bei der Bank von selbst ab; sofort beendest du sie mit dem Widerruf im Online-Banking.
