@@ -5,7 +5,7 @@ import { receiptJpeg } from "./belegbild.ts";
 import { blattFertig, bruttoFeld, gesamtLautBeleg, kategorieFeld, positionKnopf, positionOeffnen, positionsKarte } from "./beleg-positionen.ts";
 import { day, USER } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, belegMenue, durchlaufSeite, enterFreeText } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, enterFreeText } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
@@ -47,7 +47,7 @@ const stand = () => angaben().locator("#bewirtung-stand");
 const journal = async () =>
   (
     await sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
-      where e.source_type = 'document' and e.source_id = ${belegUrl.split("/").at(-1)!} order by l.account`
+      where e.source_type = 'document' and e.source_id = ${belegUrl.split("/").at(-1)!} order by l.account, l.debit desc`
   ).map((zeile) => [zeile.account, Number(zeile.debit), Number(zeile.credit)]);
 
 async function buchen(): Promise<void> {
@@ -145,11 +145,12 @@ test("Handy: Ein geänderter Betrag hebt die Bestätigung auf, der Dialog warnt,
   await expect(angaben().getByText("Abstimmung zum Relaunch der Website")).toBeVisible();
   await expect(angaben()).toContainText(/davon 7,00\s€ Trinkgeld/);
   await expect(stand()).toHaveText("Seit der letzten Bestätigung geändert, danach nicht bestätigt.");
-  // 100,00 netto und 7,00 Trinkgeld auf Bewirtung, Vorsteuer nur aus der Rechnung
+  // Bewirtung je Satz: 100,00 netto zu 19 % und 7,00 Trinkgeld zu 0 %, Vorsteuer nur aus der Rechnung
   expect(await journal()).toEqual([
     ["1576", 1_900, 0],
     ["1600", 0, 12_600],
-    ["4650", 10_700, 0],
+    ["4650", 10_000, 0],
+    ["4650", 700, 0],
   ]);
 });
 
@@ -174,7 +175,7 @@ test("Handy: Nach dem Buchen geändert steht der Zeitpunkt da, die frühere Fass
 });
 
 test("Handy: „Neu erfassen“ übernimmt die Angaben, bestätigt werden sie neu", async () => {
-  await belegMenue(handy, "Beleg stornieren");
+  await handy.getByRole("button", { name: "Beleg stornieren", exact: true }).click();
   await handy.getByRole("dialog").getByRole("button", { name: "Stornieren", exact: true }).click();
   await expect(handy.getByText(/Storniert mit einer Gegenbuchung/)).toBeVisible();
   await expect(angaben().getByRole("button", { name: /^Angaben (ändern|ergänzen)$/ })).toHaveCount(0);
