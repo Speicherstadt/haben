@@ -336,7 +336,7 @@ Für 2025 übermittelst du die Bescheinigung in Haben über ERiC. Ab 2026 gibst 
 
 1. In Mein ELSTER das Formular **Lohnsteuerbescheinigung (Neu / Korrektur) ab 2026** öffnen und die Werte von der Seite eintragen.
 2. Absenden und aus der Bestätigung Tag und Transferticket notieren.
-3. In Haben an der Karte des Mitarbeiters **Übermittlung vermerken** mit Tag und Transferticket. Haben hält fest, was es beim Vermerk hat: die Werte, die [Firmendaten](einrichtung.md#firmendaten) und die Angaben zur Person aus der letzten festgeschriebenen Abrechnung des Jahres. Prüfe vor dem Vermerk, ob das zu deinem Eintrag in Mein ELSTER passt; ändern lässt er sich danach nicht.
+3. In Haben an der Karte des Mitarbeiters **Übermittlung vermerken** mit Tag und Transferticket. Haben hält fest, was es beim Vermerk hat: die Werte, die [Firmendaten](einrichtung.md#firmendaten) und die Angaben zur Person aus der letzten festgeschriebenen Abrechnung des Jahres. Prüfe vor dem Vermerk, ob das zu deinem Eintrag in Mein ELSTER passt; der Vermerk lässt sich danach nicht ändern.
 
 ### Ausdruck
 
