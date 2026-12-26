@@ -58,13 +58,13 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
 });
 
 /** Kursverlust und -gewinn im letzten vollen Monat, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt */
-async function betriebsfremdesBuchen(page: Page, text: string) {
+async function betriebsfremdesBuchen(page: Page, text: string, aufwand: string) {
   const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
   await gehe(page, "/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Datum").fill(new Date(Date.UTC(jahr, monat - 2, 15)).toISOString().slice(0, 10));
   await form.getByLabel("Buchungstext").fill(text);
-  await form.getByLabel("Konto Zeile 1").fill("2150");
+  await form.getByLabel("Konto Zeile 1").fill(aufwand);
   await form.getByLabel("Soll Zeile 1").fill("120,00");
   await form.getByLabel("Konto Zeile 2").fill("2660");
   await form.getByLabel("Haben Zeile 2").fill("120,00");
@@ -74,10 +74,10 @@ async function betriebsfremdesBuchen(page: Page, text: string) {
 }
 
 /** Führt `arbeit` mit zwei Posten unter „Nicht eingeplant“ aus („Sonstiger neutraler Aufwand“ und „… Ertrag“) und storniert die Buchung danach */
-async function mitBetriebsfremdem(page: Page, wofuer: string, arbeit: () => Promise<void>) {
+async function mitBetriebsfremdem(page: Page, wofuer: string, arbeit: () => Promise<void>, aufwand = "2150") {
   // Je Test ein eigener Text: Gebuchtes und Storniertes der anderen steht im selben Journal
   const text = `Kursdifferenz für die Planung, ${wofuer}`;
-  const buchung = await betriebsfremdesBuchen(page, text);
+  const buchung = await betriebsfremdesBuchen(page, text, aufwand);
   try {
     await arbeit();
   } finally {
@@ -208,6 +208,17 @@ test("Planung: Nach „Übernehmen“ und „Nicht einplanen“ geht es an derse
       await loeschen(page);
     }
   });
+});
+
+test("Planung: Bleibt nach „Nicht einplanen“ nur, was feststeht, geht der Fokus auf die Überschrift der Karte", async ({ page }) => {
+  const mitZinsen = async () => {
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+    await page.getByRole("button", { name: `${AUFWAND} übernehmen` }).click();
+    await page.getByRole("button", { name: `${AUFWAND} nicht einplanen` }).click();
+    await expect(page.getByRole("heading", { name: `Zinsen und sonstige Aufwendungen · ${JAHR}` })).toBeFocused();
+  };
+  // Zinsen (2110) zählen im Plan und lassen sich nicht einzeln ausnehmen
+  await mitBetriebsfremdem(page, "Karte", () => mitBetriebsfremdem(page, "Zinsen", mitZinsen, "2110"));
 });
 
 /** Löst `knopf` mit der Tastatur aus, während der Server nichts annimmt: Der Fehler steht da, der Fokus ist wieder am Knopf */
