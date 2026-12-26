@@ -34,6 +34,7 @@ import { Route as AppSteuerberatungRouteImport } from './routes/_app/steuerberat
 import { Route as AppSvMeldeportalRouteImport } from './routes/_app/sv-meldeportal'
 import { Route as AppUeberweisungenRouteImport } from './routes/_app/ueberweisungen'
 import { Route as AppZugangRouteImport } from './routes/_app/zugang'
+import { Route as ApiBelegeZipRouteImport } from './routes/api/belege-zip'
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -42,6 +43,7 @@ import { Route as ApiKennzeichenRouteImport } from './routes/api/kennzeichen'
 import { Route as ApiLogoRouteImport } from './routes/api/logo'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMetricsRouteImport } from './routes/api/metrics'
+import { Route as ApiRechnungenZipRouteImport } from './routes/api/rechnungen-zip'
 import { Route as EinladungTokenRouteImport } from './routes/einladung.$token'
 import { Route as OauthAutorisierenRouteImport } from './routes/oauth/autorisieren'
 import { Route as PasswortNeuTokenRouteImport } from './routes/passwort-neu.$token'
@@ -303,6 +305,11 @@ const AppZugangRoute = AppZugangRouteImport.update({
   path: '/zugang',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiBelegeZipRoute = ApiBelegeZipRouteImport.update({
+  id: '/api/belege-zip',
+  path: '/api/belege-zip',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBelegvorlagenRoute = ApiBelegvorlagenRouteImport.update({
   id: '/api/belegvorlagen',
   path: '/api/belegvorlagen',
@@ -341,6 +348,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
 const ApiMetricsRoute = ApiMetricsRouteImport.update({
   id: '/api/metrics',
   path: '/api/metrics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRechnungenZipRoute = ApiRechnungenZipRouteImport.update({
+  id: '/api/rechnungen-zip',
+  path: '/api/rechnungen-zip',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EinladungTokenRoute = EinladungTokenRouteImport.update({
@@ -1076,6 +1088,7 @@ export interface FileRoutesByFullPath {
   '/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/ueberweisungen': typeof AppUeberweisungenRoute
   '/zugang': typeof AppZugangRoute
+  '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1084,6 +1097,7 @@ export interface FileRoutesByFullPath {
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/metrics': typeof ApiMetricsRoute
+  '/api/rechnungen-zip': typeof ApiRechnungenZipRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
   '/passwort-neu/$token': typeof PasswortNeuTokenRoute
@@ -1243,6 +1257,7 @@ export interface FileRoutesByTo {
   '/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/ueberweisungen': typeof AppUeberweisungenRoute
   '/zugang': typeof AppZugangRoute
+  '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1251,6 +1266,7 @@ export interface FileRoutesByTo {
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/metrics': typeof ApiMetricsRoute
+  '/api/rechnungen-zip': typeof ApiRechnungenZipRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
   '/passwort-neu/$token': typeof PasswortNeuTokenRoute
@@ -1413,6 +1429,7 @@ export interface FileRoutesById {
   '/_app/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/_app/ueberweisungen': typeof AppUeberweisungenRoute
   '/_app/zugang': typeof AppZugangRoute
+  '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1421,6 +1438,7 @@ export interface FileRoutesById {
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/metrics': typeof ApiMetricsRoute
+  '/api/rechnungen-zip': typeof ApiRechnungenZipRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
   '/passwort-neu/$token': typeof PasswortNeuTokenRoute
@@ -1584,6 +1602,7 @@ export interface FileRouteTypes {
     | '/sv-meldeportal'
     | '/ueberweisungen'
     | '/zugang'
+    | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1592,6 +1611,7 @@ export interface FileRouteTypes {
     | '/api/logo'
     | '/api/mcp'
     | '/api/metrics'
+    | '/api/rechnungen-zip'
     | '/einladung/$token'
     | '/oauth/autorisieren'
     | '/passwort-neu/$token'
@@ -1751,6 +1771,7 @@ export interface FileRouteTypes {
     | '/sv-meldeportal'
     | '/ueberweisungen'
     | '/zugang'
+    | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1759,6 +1780,7 @@ export interface FileRouteTypes {
     | '/api/logo'
     | '/api/mcp'
     | '/api/metrics'
+    | '/api/rechnungen-zip'
     | '/einladung/$token'
     | '/oauth/autorisieren'
     | '/passwort-neu/$token'
@@ -1920,6 +1942,7 @@ export interface FileRouteTypes {
     | '/_app/sv-meldeportal'
     | '/_app/ueberweisungen'
     | '/_app/zugang'
+    | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1928,6 +1951,7 @@ export interface FileRouteTypes {
     | '/api/logo'
     | '/api/mcp'
     | '/api/metrics'
+    | '/api/rechnungen-zip'
     | '/einladung/$token'
     | '/oauth/autorisieren'
     | '/passwort-neu/$token'
@@ -2073,6 +2097,7 @@ export interface RootRouteChildren {
   DotwellKnownCarddavRoute: typeof DotwellKnownCarddavRoute
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  ApiBelegeZipRoute: typeof ApiBelegeZipRoute
   ApiBelegvorlagenRoute: typeof ApiBelegvorlagenRoute
   ApiBriefpapierRoute: typeof ApiBriefpapierRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -2081,6 +2106,7 @@ export interface RootRouteChildren {
   ApiLogoRoute: typeof ApiLogoRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMetricsRoute: typeof ApiMetricsRoute
+  ApiRechnungenZipRoute: typeof ApiRechnungenZipRoute
   EinladungTokenRoute: typeof EinladungTokenRoute
   OauthAutorisierenRoute: typeof OauthAutorisierenRoute
   PasswortNeuTokenRoute: typeof PasswortNeuTokenRoute
@@ -2327,6 +2353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppZugangRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/belege-zip': {
+      id: '/api/belege-zip'
+      path: '/api/belege-zip'
+      fullPath: '/api/belege-zip'
+      preLoaderRoute: typeof ApiBelegeZipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/belegvorlagen': {
       id: '/api/belegvorlagen'
       path: '/api/belegvorlagen'
@@ -2381,6 +2414,13 @@ declare module '@tanstack/react-router' {
       path: '/api/metrics'
       fullPath: '/api/metrics'
       preLoaderRoute: typeof ApiMetricsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/rechnungen-zip': {
+      id: '/api/rechnungen-zip'
+      path: '/api/rechnungen-zip'
+      fullPath: '/api/rechnungen-zip'
+      preLoaderRoute: typeof ApiRechnungenZipRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/einladung/$token': {
@@ -3527,6 +3567,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownOauthAuthorizationServerRoute,
   DotwellKnownOauthProtectedResourceRoute:
     DotwellKnownOauthProtectedResourceRouteWithChildren,
+  ApiBelegeZipRoute: ApiBelegeZipRoute,
   ApiBelegvorlagenRoute: ApiBelegvorlagenRoute,
   ApiBriefpapierRoute: ApiBriefpapierRoute,
   ApiHealthRoute: ApiHealthRoute,
@@ -3535,6 +3576,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLogoRoute: ApiLogoRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMetricsRoute: ApiMetricsRoute,
+  ApiRechnungenZipRoute: ApiRechnungenZipRoute,
   EinladungTokenRoute: EinladungTokenRoute,
   OauthAutorisierenRoute: OauthAutorisierenRoute,
   PasswortNeuTokenRoute: PasswortNeuTokenRoute,

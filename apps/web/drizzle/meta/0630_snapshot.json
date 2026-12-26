@@ -1,5 +1,5 @@
 {
-  "id": "0e122bd0-7a3c-45f9-a9d8-4875b7ea9794",
+  "id": "9bcf8226-32e8-48bc-847e-6ef1363e5abe",
   "prevId": "6d9e3233-05ef-4ed3-ba5b-0b4c21488f68",
   "version": "7",
   "dialect": "postgresql",
@@ -20933,12 +20933,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "attachments": {
           "name": "attachments",
           "type": "text[]",
@@ -21025,19 +21019,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_contact_id_contacts_id_fk": {
-          "name": "mail_log_contact_id_contacts_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
           ],
           "columnsTo": [
             "id"
@@ -28724,6 +28705,12 @@
         "password_login_disabled_at": {
           "name": "password_login_disabled_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overview_cards": {
+          "name": "overview_cards",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }
