@@ -16,6 +16,7 @@ import {
 import { fileSafe } from "./dateiname.ts";
 import { correctedTexts, invoiceKindTitle, texts, TEXTS, type Texts } from "./i18n.ts";
 import { columnAmount, discountText, sheetLines } from "./positionen.ts";
+import { renderBilder, vorlagenBilder } from "./positionsbilder.ts";
 import { layoutTemplate, templateInputs } from "./vorlage-eingaben.ts";
 
 export { belegText, layoutTemplate, templateInputs };
@@ -363,22 +364,22 @@ export function logoFormat(data: Uint8Array): Logo["format"] | null {
 export const showsCustomerNumber = (doc: Letterhead & { buyer: { kundennummer?: string } }): boolean =>
   Boolean(doc.buyer.kundennummer) && doc.options?.customerNumber !== false;
 
-/** Auftrag für den Render-Prozess: gleiche Vorlage und Daten wie beim PDF, Logo und Briefpapier als Dateien neben der Vorlage */
+/** Auftrag für den Render-Prozess: gleiche Vorlage und Daten wie beim PDF, die Bilder als Dateien neben der Vorlage */
 export function renderJob(art: "beleg" | "mahnung", data: object, letterhead: Letterhead): RenderJob {
   const template = layoutTemplate(art, letterhead);
   const workspace = join(PACKAGE_DIR, "templates");
-  const files = [
-    ...(letterhead.logo ? [{ name: `logo.${letterhead.logo.format}`, base64: Buffer.from(letterhead.logo.data).toString("base64") }] : []),
-    ...(letterhead.background
-      ? [{ name: `briefpapier.${letterhead.background.format}`, base64: Buffer.from(letterhead.background.data).toString("base64") }]
-      : []),
-  ];
-  return { workspace, main: join(workspace, template), data: templateInputs(data, letterhead), files };
+  return { workspace, main: join(workspace, template), data: templateInputs(data, letterhead), files: renderBilder(letterhead) };
 }
 
 function compilePdf(template: string, data: object, date: string, label: string, letterhead: Letterhead): Uint8Array {
+  const { bilder } = letterhead;
   if (letterhead.pdfFrom && (template === TEMPLATE || template === DUNNING_TEMPLATE)) {
-    return letterhead.pdfFrom({ template: template === TEMPLATE ? "rechnung.typ" : "mahnung.typ", data: templateInputs(data, letterhead), date });
+    return letterhead.pdfFrom({
+      template: template === TEMPLATE ? "rechnung.typ" : "mahnung.typ",
+      data: templateInputs(data, letterhead),
+      date,
+      ...(bilder ? { bilder } : {}),
+    });
   }
   // Eingebautes Layout der Belegart statt der bisherigen Vorlage
   const vorlage =
@@ -386,11 +387,7 @@ function compilePdf(template: string, data: object, date: string, label: string,
       ? join(PACKAGE_DIR, "templates", layoutTemplate(template === TEMPLATE ? "beleg" : "mahnung", letterhead))
       : template;
   const typst = getCompiler();
-  // Logo und Briefpapier liegen nur für diesen Lauf als Dateien neben der Vorlage
-  const shadows = [
-    ...(letterhead.logo ? [[`logo.${letterhead.logo.format}`, letterhead.logo.data] as const] : []),
-    ...(letterhead.background ? [[`briefpapier.${letterhead.background.format}`, letterhead.background.data] as const] : []),
-  ].map(([file, bytes]) => [join(PACKAGE_DIR, "templates", file), bytes] as const);
+  const shadows = vorlagenBilder(letterhead).map(({ name, data: bytes }) => [join(PACKAGE_DIR, "templates", name), bytes] as const);
   for (const [path, bytes] of shadows) typst.mapShadow(path, Buffer.from(bytes));
   try {
     return compileWith(typst, vorlage, templateInputs(data, letterhead), date, label);

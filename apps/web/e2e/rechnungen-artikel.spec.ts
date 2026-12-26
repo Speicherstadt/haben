@@ -22,6 +22,7 @@ import { footerAction, optionList, pickAndClear, pickOption } from "./pick-optio
 import { gehe, mitServerAufrufen, serverAufrufe, warteAufSeite } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -1639,6 +1640,101 @@ test("Pflichtfelder: am Artikel anlegen, an jeder Position ausfüllen, ohne Anga
   const xml = await (await page.request.get(adresse!)).text();
   const nummern = [...xml.matchAll(/<ram:Description>[^<]*(Seriennummer: [^<]*)<\/ram:Description>/g)].map((treffer) => treffer[1]);
   expect(nummern).toEqual(["Seriennummer: SN-0001", "Seriennummer: SN-0002"]);
+});
+
+/** Ein Foto im Hochformat, größer als Haben es speichert */
+async function hochformat(): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
+  const url = await page.evaluate(() => {
+    const flaeche = document.createElement("canvas");
+    flaeche.width = 1200;
+    flaeche.height = 3000;
+    const stift = flaeche.getContext("2d")!;
+    stift.fillStyle = "#1f6f5c";
+    stift.fillRect(0, 0, 1200, 3000);
+    return flaeche.toDataURL("image/jpeg");
+  });
+  return { name: "regal.jpg", mimeType: "image/jpeg", buffer: Buffer.from(url.slice(url.indexOf(",") + 1), "base64") };
+}
+
+test("Artikelbild: hochladen, im Angebot zeigen und ausblenden, am Artikel löschen (#3342)", async () => {
+  await vorschauBilderMerken(page);
+  await go("/artikel");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();
+  const neu = page.getByRole("form", { name: "Neuer Artikel" });
+  await neu.getByLabel("Bezeichnung").fill("Lagerregal Bild");
+  await neu.getByLabel("Preis (€)").fill("240,00");
+  const datei = neu.locator('input[type="file"]');
+  await datei.setInputFiles({ name: "regal.jpg", mimeType: "image/jpeg", buffer: Buffer.from("kein Bild") });
+  await expect(neu.getByText("Das Bild ließ sich nicht lesen. Nimm ein PNG oder JPEG.")).toBeVisible();
+  await neu.getByRole("button", { name: "Auswahl verwerfen" }).click();
+  await expect(neu.getByText("Das Bild ließ sich nicht lesen. Nimm ein PNG oder JPEG.")).toHaveCount(0);
+  await expect(datei).toBeFocused();
+  await datei.setInputFiles(await hochformat());
+  await expect(neu.getByRole("img", { name: "Bild des Artikels" })).toBeVisible();
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
+
+  const bearbeiten = async () => {
+    await page.getByRole("button", { name: "Lagerregal Bild bearbeiten" }).click();
+    const form = page.getByRole("form", { name: "Artikel bearbeiten" });
+    await expect(form.getByLabel("Bezeichnung")).toHaveValue("Lagerregal Bild");
+    return form;
+  };
+  const gespeichert = (await bearbeiten()).getByRole("img", { name: "Bild des Artikels" });
+  await expect(gespeichert).toHaveAttribute("src", /^\/api\/artikelbild\/[0-9a-f]{64}$/);
+  await expect.poll(() => gespeichert.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([320, 800]);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Eine Rechnung zeigt das Bild nicht
+  await go("/rechnungen/neu");
+  await artikelInPosition(page, 1, "Lagerregal Bild");
+  const bild = page.getByRole("img", { name: "Bild zu Position 1" });
+  await expect(page.getByLabel("Artikelnummer Position 1")).toBeVisible();
+  await expect(bild).toHaveCount(0);
+
+  await go("/angebote/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await artikelInPosition(page, 1, "Lagerregal Bild");
+  await expect(bild).toBeVisible();
+  const blatt = () => vorschauSvg(page.getByLabel("Vorschau des Angebots").locator(".sheet-page img").first());
+  await expect.poll(blatt).toContain("data:image/jpeg;base64,");
+  const imMenue = async (punkt: string) => {
+    await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+    await page.getByRole("menuitem", { name: punkt, exact: true }).click();
+  };
+  await imMenue("Bild ausblenden");
+  await expect(page.getByText("Nicht im Angebot", { exact: true })).toBeVisible();
+  await expect.poll(blatt).not.toContain("data:image/jpeg;base64,");
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Die Einstellung steht im gespeicherten Entwurf
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  const angebot = new URL(page.url()).pathname;
+  await go(angebot);
+  await expect(page.getByText("Nicht im Angebot", { exact: true })).toBeVisible();
+  await imMenue("Bild einblenden");
+  await expect(page.getByText("Nicht im Angebot", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("region", { name: /Antwort des Kunden/ })).toContainText("Offen", { timeout: 30_000 });
+  const pdf = async () => (await page.request.get(angebot.replace("/angebote/", "/api/angebot/"))).body();
+  const vorher = await pdf();
+  expect(vorher.toString("latin1")).toMatch(/\/Subtype\s*\/Image/);
+
+  // Ohne Bild am Artikel bleibt das festgeschriebene Angebot, wie es ist
+  await go("/artikel");
+  const form = await bearbeiten();
+  await form.getByRole("button", { name: "Bild entfernen" }).click();
+  await expect(form.getByRole("img", { name: "Bild des Artikels" })).toHaveCount(0);
+  // Eine gescheiterte Auswahl danach holt das entfernte Bild nicht zurück
+  await form.locator('input[type="file"]').setInputFiles({ name: "regal.jpg", mimeType: "image/jpeg", buffer: Buffer.from("kein Bild") });
+  await form.getByRole("button", { name: "Auswahl verwerfen" }).click();
+  await expect(form.getByRole("img", { name: "Bild des Artikels" })).toHaveCount(0);
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Artikel gespeichert." })).toBeVisible();
+  await expect((await bearbeiten()).getByRole("button", { name: "Bild entfernen" })).toHaveCount(0);
+  expect((await pdf()).equals(vorher)).toBe(true);
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

@@ -2796,6 +2796,10 @@ export const quoteLines = pgTable(
     subtotalAfter: boolean("subtotal_after").notNull().default(false),
     /** Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */
     hidePrice: boolean("hide_price").notNull().default(false),
+    /** Bild aus dem Artikel (#3342), PNG oder JPEG im Dokumentenspeicher; bleibt, wenn der Artikel ein anderes bekommt. null = keins */
+    imageSha256: text("image_sha256"),
+    /** true = Bild nicht auf dem Blatt; null statt false, damit die Spalte an festgeschriebenen Angeboten leer bleibt */
+    hideImage: boolean("hide_image"),
   },
   (t) => [
     index("quote_lines_quote").on(t.quoteId),
@@ -3013,6 +3017,8 @@ export const articles = pgTable(
     arbeitsanteilBetrag: bigint("arbeitsanteil_betrag", { mode: "number" }).$type<Cents>(),
     /** Namen der Pflichtfelder (#1142), etwa „Seriennummer“; ihre Werte stehen in der Beschreibung der Position (lib/pflichtfelder.ts) */
     requiredFields: text("required_fields").array().notNull().default(sql`'{}'::text[]`),
+    /** Bild für Angebote (#3342), PNG oder JPEG im Dokumentenspeicher; null = keins */
+    imageSha256: text("image_sha256"),
     /** Interne Notiz, erscheint nicht auf Belegen */
     note: text("note").notNull().default(""),
     /** Herkunft aus dem sevDesk-Abruf (GET /Part); ein neuer Abruf legt den Artikel nicht noch einmal an */

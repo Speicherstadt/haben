@@ -40,6 +40,7 @@ Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung
 ## Dateien und Pakete
 
 - Logo und PNG- oder JPEG-Briefpapier liegen beim Setzen neben der Vorlage; ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). PDF-Briefpapier liegt nicht neben der Vorlage und fehlt in `d.background`, denn Haben unterlegt es nach dem Setzen. Lies das Logo mit `image(d.logo, alt: d.author)`, nie mit festem Namen; der Alternativtext nennt die Firma für Screenreader.
+- Im Angebot liegen auch die Bilder der Artikel daneben; an der Position steht der Dateiname in `image` (fehlt ohne). Setze sie mit fester Höchstgröße, sonst sprengt ein Hochformat das Blatt: `image(l.image, alt: l.description, width: 40mm, height: 30mm, fit: "contain")`.
 - Andere Dateien gibt es nicht, und Typst liest nichts außerhalb des Ordners der Vorlage.
 - Pakete (`#import "@preview/name:1.2.3"`) nur mit fester Version. Haben fragt beim Hochladen nach, lädt sie nach der Bestätigung einmal und setzt danach ohne Netz. Ohne Paket ist ein Layout einfacher zu prüfen; ein zur Laufzeit zusammengesetzter Paketname scheitert.
 - Ein Lauf darf höchstens 5 Sekunden dauern, sonst bricht Haben ihn ab.
@@ -206,6 +207,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `itemNumbers` | `boolean` | ja |  | Spalte Artikelnummer zeigen |
 | `hideVatColumn` | `boolean` | nein |  | Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein |
 | `lines` | `object[]` | ja | ja | Positionen |
+| `lines[].image` | `string` | nein |  | Angebot: Dateiname des Artikelbilds neben der Vorlage, z. B. position-1.png; PNG oder JPEG, je Seite höchstens 800 Pixel, auch im Hochformat. Fehlt ohne Bild und auf allen anderen Belegen |
 | `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne |
 | `lines[].pos` | `string` | ja |  | Positionsnummer, gegliedert nummeriert z. B. „2.1“ |
 | `lines[].itemNumber` | `string` | ja |  | Artikelnummer; leer ohne |

@@ -19,20 +19,23 @@ import { listUnits, type Unit } from "./units.ts";
 
 /** Artikel für die Auswahl in den Positionen: in Editoren von Rechnung und Angebot und im freien Lieferschein (#390) */
 export const articleOptions = (articles: Article[]) =>
-  articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, requiredFields, ...kosten }) => ({
-    id,
-    number,
-    description,
-    detail,
-    descriptionEn,
-    detailEn,
-    unit,
-    unitPrice,
-    taxRate,
-    priceIncludesTax,
-    ...arbeitskostenFelder(kosten),
-    requiredFields,
-  }));
+  articles.map(
+    ({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, requiredFields, imageSha256, ...kosten }) => ({
+      id,
+      number,
+      description,
+      detail,
+      descriptionEn,
+      detailEn,
+      unit,
+      unitPrice,
+      taxRate,
+      priceIncludesTax,
+      ...arbeitskostenFelder(kosten),
+      requiredFields,
+      imageSha256,
+    }),
+  );
 
 /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
 export const activeUnitLabels = (units: Unit[]) => units.filter((unit) => !unit.archivedAt).map((unit) => unit.label);

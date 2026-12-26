@@ -5757,6 +5757,14 @@
       "definitionHash": "4e58b5f9567b580417cb032ae6ddeff1bc6658400c875430b303f6260d570276"
     },
     {
+      "name": "public.haben_doc_quotes_6(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "7b8fc9a6e569167a4aee6d5279250fce66d97138d955718162316ed4eb2dea34"
+    },
+    {
       "name": "public.haben_doc_vat_returns_0(rid uuid)",
       "config": [],
       "language": "sql",

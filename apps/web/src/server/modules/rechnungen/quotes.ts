@@ -1,5 +1,4 @@
 import {
-  arbeitskostenFelder,
   addDays,
   countsInTotal,
   discountFromColumns,
@@ -28,19 +27,21 @@ import {
   kontaktMarkenprofil,
 } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
+import { lockFilesFirst } from "../../datei-entfernen.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeNumber } from "./number-counter.ts";
-import { lineLayout } from "./draft-line.ts";
 import { openAbschlaege } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { belegSaetze, uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import type { ExternalReference } from "./external-reference.ts";
-import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf } from "./invoice-document.ts";
+import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
 import { orderLines } from "./quote-calculation.ts";
 import { quoteDocumentFor } from "./quote-document.ts";
+import { angebotspositionAus, positionAus } from "./quote-draft-input.ts";
+import { lineImageFiles, withLineImages } from "./quote-images.ts";
 import { quoteDraftSchema, type Quote, type QuoteDraftInput, type QuoteLine } from "./quote-draft-schema.ts";
 import { insertQuoteDraft } from "./quote-drafts.ts";
 import { nextRevision, revisionNumbering } from "./quote-revision.ts";
@@ -53,7 +54,7 @@ import { withLineDetails } from "./quote-line-details.ts";
 import { quoteCurrencyIssues } from "./quote-currency.ts";
 import type { Invoice } from "./invoices.ts";
 import { markenKostenstellenSperren } from "./marken-kostenstellen.ts";
-import { copyQuoteAttachments } from "./quote-attachments.ts";
+import { copyQuoteAttachments, listQuoteAttachments } from "./quote-attachments.ts";
 import { storeQuoteChoices } from "./quote-choices.ts";
 import { confirmationInvoiceOfQuote } from "./quote-billing.ts";
 import { referenceColumns, referencesFromQuote } from "./order-references.ts";
@@ -164,7 +165,10 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
     const numbering = quote.replacesQuoteId ? await revisionNumbering(tx, quote) : await counterNumbering(tx, company, quote, contact!, buyer.kundennummer);
     const { number } = numbering;
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot
-    const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), await belegSaetze(tx, company, { seller }));
+    const doc = angebotMitPlatzhaltern(
+      await withLineImages(tx, quoteDocumentFor(quote, lines, seller, buyer, number), lines),
+      await belegSaetze(tx, company, { seller }),
+    );
     const briefkopf = await loadLetterhead(tx, quote.letterheadProfileId);
     const pdf = await withCustomLayout("angebot", briefkopf, (letterhead) => buildQuotePdf({ ...doc, ...letterhead }), tx);
     const pdfSha256 = await storeGeneratedPdf(tx, pdf);
@@ -216,20 +220,6 @@ function abschlagPosition(
     taxRate: (mainRate ?? 0) as 1900 | 700 | 0,
   };
 }
-
-/** Position des Angebots als Eingabe für Rechnung oder neues Angebot, mit Rabatt und Gliederung */
-const positionAus = (line: Omit<QuoteLine, "net">) => ({
-  description: line.description,
-  detail: line.detail,
-  itemNumber: line.itemNumber,
-  quantity: line.quantity,
-  unit: line.unit as UnitLabel,
-  unitPrice: line.unitPrice,
-  taxRate: line.taxRate as 1900 | 700 | 0,
-  ...lineDiscountOf(line),
-  ...arbeitskostenFelder(line),
-  ...lineLayout(line),
-});
 
 /**
  * Rechnungsentwurf aus dem Angebot: Kunde, Positionen, Leistungszeitraum und Umsatzsteuer übernommen,
@@ -374,10 +364,11 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
-    lines: lines.map((line) => ({ ...positionAus(line), kind: line.kind })),
+    lines: lines.map(angebotspositionAus),
   };
   const parsed = quoteDraftSchema.parse(input);
   return withActor(actor, async (tx) => {
+    await lockFilesFirst(tx, [...lineImageFiles(parsed.lines), ...(await listQuoteAttachments(id, tx))]);
     const copy = await insertQuoteDraft(tx, parsed, undefined, revision ? await nextRevision(tx, id) : undefined);
     await copyQuoteAttachments(tx, id, copy.id);
     return copy;

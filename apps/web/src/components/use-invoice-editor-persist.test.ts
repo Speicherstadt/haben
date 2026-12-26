@@ -35,6 +35,8 @@ const zeile = (description: string, layout: Partial<ParsedLine> = {}): ParsedLin
   textAfter: "",
   subtotalAfter: false,
   hidePrice: false,
+  imageSha256: null,
+  hideImage: false,
   valid: true,
   discountError: false,
   ...layout,

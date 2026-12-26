@@ -77,7 +77,7 @@ Die Kürzel der Seiten wirken nicht, solange der Fokus in einem Eingabefeld steh
 
 ## PDFs
 
-In Rechnungen, Angeboten, Mahnungen und den übrigen PDFs, die Haben selbst setzt, findet ein Screenreader den Titel als Überschrift, erkennt Tabellen und liest den Firmennamen als Alternativtext zum Logo. Briefpapier, Falzmarken und den großen Entwurfsstempel überspringt er. Bei Entwürfen von Rechnungen und Mahnungen nennt der Dokumenttitel den Entwurfsstatus. Bei einem [eigenen Layout](belegvorlagen.md) bestimmt die Vorlage die Dokumentstruktur und den Titel (`set document(title: d.docTitle)`). Das Übermittlungsprotokoll von ELSTER erzeugt ERiC.
+In Rechnungen, Angeboten, Mahnungen und den übrigen PDFs, die Haben selbst setzt, findet ein Screenreader den Titel als Überschrift, erkennt Tabellen und liest den Firmennamen als Alternativtext zum Logo und die Bezeichnung zum Artikelbild. Briefpapier, Falzmarken und den großen Entwurfsstempel überspringt er. Bei Entwürfen von Rechnungen und Mahnungen nennt der Dokumenttitel den Entwurfsstatus. Bei einem [eigenen Layout](belegvorlagen.md) bestimmt die Vorlage die Dokumentstruktur und den Titel (`set document(title: d.docTitle)`). Das Übermittlungsprotokoll von ELSTER erzeugt ERiC.
 
 Hat ein PDF aus Haben einen Dokumenttitel, bittet es das PDF-Programm, ihn statt des Dateinamens im Fenster zu zeigen.
 

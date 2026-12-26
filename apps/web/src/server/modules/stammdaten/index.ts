@@ -34,6 +34,7 @@ export {
   type Article,
   type ArticleInput,
 } from "./articles.ts";
+export { ArticleImageError, checkArticleImage, knownArticleImages, loadArticleImage } from "./article-image.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
   missingAnnualFields,

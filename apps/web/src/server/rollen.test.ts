@@ -89,8 +89,15 @@ const VERTRIEB = [
   "units.ts:getUnits",
 ];
 
-/** API-Routen mit `"verkauf"`: Entwürfe und Angebote samt Anhängen */
-const VERKAUF_ROUTEN = ["angebot/$id.ts", "angebotsanhang/$id.ts", "entwurf/angebot.$id.ts", "entwurf/rechnung.$id.ts", "entwurf/stundennachweis.$id.ts"];
+/** API-Routen mit `"verkauf"`: Entwürfe und Angebote samt Anhängen und Artikelbildern */
+const VERKAUF_ROUTEN = [
+  "angebot/$id.ts",
+  "angebotsanhang/$id.ts",
+  "artikelbild/$sha256.ts",
+  "entwurf/angebot.$id.ts",
+  "entwurf/rechnung.$id.ts",
+  "entwurf/stundennachweis.$id.ts",
+];
 
 /** Ohne Anmeldung: Zustand für Anmelde- und Einrichtungsseite, Prüfung eines Einladungslinks oder Links für ein neues Passwort, ob es die OAuth-Zustimmung gibt. Alle lesen nur. */
 const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zugang.ts:checkInvitation", "zugang.ts:checkPasswordLink"];

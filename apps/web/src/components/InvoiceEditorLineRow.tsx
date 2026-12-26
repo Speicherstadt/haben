@@ -10,6 +10,7 @@ import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
 import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { duplizierenAktionen, lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
+import { LineImage, lineImageActions } from "./LineImage.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
 import { ConfirmationHint, DeliveryNoteHint, confirmationHintId, confirmationOverrun, ZeroHint, zeroHintId } from "./LineErrors.tsx";
 import { Select } from "./Select.tsx";
@@ -59,6 +60,8 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
       <div className="line-main">
         {/* Beschreibung und ihr Knopf stehen unter der Bezeichnung, bündig mit deren Feld */}
         <LineTitle editor={editor} line={line} nummer={nummer} fehler={zelle("bezeichnung")} anteilFehler={zelle("arbeitsanteil")}>
+          {/* Wie auf dem Blatt: Bild zwischen Bezeichnung und Beschreibung */}
+          {quote && <LineImage line={line} nummer={nummer} />}
           {editable && editor.kind === "rechnung" ? (
             <LineDetailWithRequired
               line={line}
@@ -268,6 +271,7 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
         ...lineLayoutActions(line, (patch) => updateLine(line.key, patch), quote || line.hidePrice ? undefined : PREIS_AUSBLENDEN_HINWEIS, {
           ueberschrift: line.kind !== "alternative",
         }),
+        ...(quote ? lineImageActions(line, (patch) => updateLine(line.key, patch)) : []),
         ...(quote ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering)) : []),
         ...(inCatalog || vertrieb
           ? []
