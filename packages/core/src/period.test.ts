@@ -7,7 +7,6 @@ import {
   datumDeutsch,
   germanDay,
   isQuarter,
-  monatImBereich,
   monthsOfPeriod,
   parsePeriodKey,
   periodKey,
@@ -16,20 +15,6 @@ import {
   previousMonthKey,
   quarterOfMonth,
 } from "./period.ts";
-
-describe("monatImBereich", () => {
-  it.each([
-    ["0001-01", "2000-01"],
-    ["1999-12", "2000-01"],
-    ["2000-01", "2000-01"],
-    ["2026-09", "2026-09"],
-    ["2100-12", "2100-12"],
-    ["9999-01", "2100-12"],
-  ])("%s wird %s, immer ein Zeitraum", (monat, erwartet) => {
-    expect(monatImBereich(monat)).toBe(erwartet);
-    expect(parsePeriodKey(monatImBereich(monat))).not.toBeNull();
-  });
-});
 
 describe("dueDate", () => {
   it("10. des Folgemonats", () => {

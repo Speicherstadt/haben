@@ -177,7 +177,7 @@ function anteilNachFirma(
 
 /**
  * Belegdatum und Leistungszeitraum außerhalb der Zeiträume, für die Haben Voranmeldungen und Erklärungen kennt: meist ein
- * vertipptes Jahr. Gebucht ließe es sich nicht mehr ändern und zählte als Beginn der Bücher; speichern lässt es sich.
+ * vertipptes Jahr. Gebucht ließe es sich nicht mehr ändern und stünde in keiner Voranmeldung; speichern lässt es sich.
  */
 function tageAusserhalb(doc: Pick<DocumentMitZustand, "documentDate" | "serviceFrom" | "serviceTo">): BookingIssue[] {
   const grenzen = `zwischen dem ${datumDeutsch(ERSTER_ZEITRAUMTAG)} und dem ${datumDeutsch(LETZTER_ZEITRAUMTAG)}`;

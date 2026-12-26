@@ -140,15 +140,6 @@ export const ERSTER_ZEITRAUMTAG = "2000-01-01";
 export const LETZTER_ZEITRAUMTAG = "2100-12-31";
 
 /**
- * Ein Monat "JJJJ-MM" aus dem Journal, auf den Bereich der Zeiträume begrenzt: Eine Buchung mit vertipptem Jahr lässt sich
- * nicht mehr ändern, und `parsePeriodKey` kennt ihren Monat nicht. Sie zählt dann zum ersten oder letzten.
- */
-export function monatImBereich(monat: string): string {
-  if (monat < ERSTER_ZEITRAUMTAG.slice(0, 7)) return ERSTER_ZEITRAUMTAG.slice(0, 7);
-  return monat > LETZTER_ZEITRAUMTAG.slice(0, 7) ? LETZTER_ZEITRAUMTAG.slice(0, 7) : monat;
-}
-
-/**
  * Der Zeitraum, der zu einem Zeitpunkt gerade abzugeben ist (Vormonat). Maßgeblich ist der Monat in Deutschland, nicht
  * die Zeitzone des Servers (im Container UTC) oder des Browsers.
  */

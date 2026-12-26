@@ -98,16 +98,17 @@ describe.skipIf(!testDatabaseUrl)("Fristen ab der ersten eigenen Abgabe (#3662, 
     await expect(beginn(null, 1999)).rejects.toThrow(/company_erste_jahreserklaerung/);
   });
 
-  it.each(["1999-12-31", "1026-09-15", "0001-01-01", "2101-01-15"])("eine Buchung vom %s lässt Fristen, Übersicht und Voranmeldung arbeiten", async (datum) => {
+  it.each(["1999-12-31", "1026-09-15", "0001-01-01", "2101-01-15"])("eine Buchung vom %s ändert Fristen und Übersicht nicht", async (datum) => {
+    const vorher = await ueberfaellig();
+    expect(vorher).toHaveLength(53);
     await sql.begin(async (tx) => {
       const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
         values (${datum}, 'Vertipptes Jahr', 'document', gen_random_uuid(), 'SKR03') returning id`;
       await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '4980', 100, 0), (${e!.id}, '1600', 0, 100)`;
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
-    const frueheste = datum < "2023" ? { year: 2000, month: 1 } : { year: 2023, month: 1 };
-    expect((await ueberfaellig()).filter((id) => id.startsWith("ustva-"))[0]).toBe(`ustva-${frueheste.year}-01`);
-    expect(await umsatzsteuer.aeltesterOffenerZeitraum(HEUTE)).toEqual(frueheste);
+    expect(await ueberfaellig()).toEqual(vorher);
+    expect(await umsatzsteuer.aeltesterOffenerZeitraum(HEUTE)).toEqual({ year: 2023, month: 1 });
     // Mit der ersten eigenen Abgabe in den Firmendaten bleibt nur, was wirklich aussteht
     await gesendet(2026, 11);
     await beginn("2026-11", 2025);

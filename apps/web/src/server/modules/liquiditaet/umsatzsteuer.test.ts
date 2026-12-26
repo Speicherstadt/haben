@@ -80,11 +80,10 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Umsatzsteuer (Postgres)
     expect(bericht.vorschau.eingaenge).toBe(238_000 + 110_000);
   }, 30_000);
 
-  it("rechnet auch mit einer Buchung aus einem vertippten Jahr vor 2000", async () => {
+  it("rechnet mit einer Buchung aus einem vertippten Jahr vor 2000 wie ohne sie", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
     await rechnungen();
-    await sql`update company set erste_voranmeldung = '2026-10'`;
     const steuer = async () => steuerposten(await vorschau.liquiditaetsvorschau("2026-11-20", "6m"));
     const vorher = await steuer();
     expect(vorher).not.toEqual([]);
