@@ -506,7 +506,7 @@ test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen läss
   const termin = addDays(currentDay(), 20);
   await datum.fill(termin);
   await formular.getByRole("button", { name: "Versand planen" }).click();
-  const meldung = karte.getByRole("status");
+  const meldung = karte.getByRole("status").filter({ hasText: "Versand" });
   await expect(meldung).toHaveText("Versand geplant.");
   await expect(meldung).toBeFocused();
   await expect(meldung).toBeInViewport();
@@ -552,9 +552,9 @@ test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen läss
   await expect(meldung).toHaveText("Geplanter Versand zurückgenommen.");
   await expect(meldung).toBeInViewport();
 
-  // Der abgebrochene Termin lebt aus dem Formular der anderen Seite nicht wieder auf
+  // Der zurückgenommene Termin lebt aus dem Formular der anderen Seite nicht wieder auf
   await karteVorher.getByRole("button", { name: "Versand planen" }).click();
-  await expect(karteVorher.getByRole("alert")).toContainText("schon gesendet, abgebrochen oder entfallen");
+  await expect(karteVorher.getByRole("alert")).toContainText("schon gesendet, zurückgenommen oder entfallen");
   await seiteVorher.close();
 
   // Eine alte Seite zeigt den Eintrag noch; öffnet sie erst jetzt das Formular, sendet und plant sie trotzdem nichts
@@ -563,7 +563,7 @@ test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen läss
   await alteKarte.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
   await alteKarte.getByRole("button", { name: "Später senden …" }).click();
   await alteKarte.getByRole("button", { name: "Versand planen" }).click();
-  await expect(alteKarte.getByRole("alert")).toContainText("schon gesendet, abgebrochen oder entfallen");
+  await expect(alteKarte.getByRole("alert")).toContainText("schon gesendet, zurückgenommen oder entfallen");
   await alteKarte.getByRole("button", { name: "Abbrechen" }).click();
   await expect(alteKarte.getByRole("button", { name: "Angebot senden" })).toBeFocused();
   await alteSeite.close();

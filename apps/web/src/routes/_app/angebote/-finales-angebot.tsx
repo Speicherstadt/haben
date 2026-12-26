@@ -187,6 +187,29 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
   );
 }
 
+/** Bisheriger Versand des Angebots, auch gescheiterter */
+function MailLog({ mails }: Pick<Detail, "mails">) {
+  if (mails.length === 0)
+    return (
+      <p className="small muted" style={{ margin: 0 }}>
+        Noch nicht per E-Mail versendet.
+      </p>
+    );
+  return mails.map((m) => (
+    <div key={m.id} className="history-row">
+      <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+        An {m.recipient}
+        <span className="small muted" style={{ display: "block" }}>
+          {formatDateTime(m.createdAt)}
+          {!m.ok && ` · ${m.error}`}
+        </span>
+        <AttachmentNames names={m.attachments} />
+      </div>
+      <OutcomeStatus ok={m.ok}>{m.ok ? (m.kind === "nachfassen" ? "Nachgefasst" : "Gesendet") : "Fehlgeschlagen"}</OutcomeStatus>
+    </div>
+  ));
+}
+
 /** Versandhistorie und Formulare: das Angebot (erneut) senden oder nachfassen (#4052) */
 function MailCard({ quote, mails, scheduledMail, canRemind }: Pick<Detail, "quote" | "mails" | "scheduledMail" | "canRemind">) {
   const router = useRouter();
@@ -199,25 +222,7 @@ function MailCard({ quote, mails, scheduledMail, canRemind }: Pick<Detail, "quot
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
-      {mails.length > 0 ? (
-        mails.map((m) => (
-          <div key={m.id} className="history-row">
-            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-              An {m.recipient}
-              <span className="small muted" style={{ display: "block" }}>
-                {formatDateTime(m.createdAt)}
-                {!m.ok && ` · ${m.error}`}
-              </span>
-              <AttachmentNames names={m.attachments} />
-            </div>
-            <OutcomeStatus ok={m.ok}>{m.ok ? (m.kind === "nachfassen" ? "Nachgefasst" : "Gesendet") : "Fehlgeschlagen"}</OutcomeStatus>
-          </div>
-        ))
-      ) : (
-        <p className="small muted" style={{ margin: 0 }}>
-          Noch nicht per E-Mail versendet.
-        </p>
-      )}
+      <MailLog mails={mails} />
       <NoticeBanner notice={mailNotice} />
       {/* Beim Nachfassen bleibt er stehen: Es ist eine weitere E-Mail und ändert ihn nicht */}
       {scheduledMail && mailing !== "angebot" && (

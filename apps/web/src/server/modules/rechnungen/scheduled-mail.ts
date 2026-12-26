@@ -39,7 +39,7 @@ export type SeenMail = { id: string; unresolved: boolean } | null;
 /** Der Mailserver kann die Nachricht schon haben; Haben sendet sie deshalb nicht von selbst noch einmal */
 export const UNRESOLVED_NOTE = "Der Versand wurde unterbrochen. Ob die E-Mail hinausging, ist ungeklärt; frag nach, bevor du sie noch einmal sendest.";
 const SENDING = "Die geplante E-Mail wird gerade gesendet. Lade die Seite gleich neu.";
-const OUTDATED = "Die geplante E-Mail ist schon gesendet, abgebrochen oder entfallen. Lade die Seite neu.";
+const OUTDATED = "Die geplante E-Mail ist schon gesendet, zurückgenommen oder entfallen. Lade die Seite neu.";
 const NOW_UNRESOLVED = "Ob die geplante E-Mail schon hinausging, ist inzwischen ungeklärt. Lade die Seite neu und frag nach, bevor du sie noch einmal sendest.";
 
 /**

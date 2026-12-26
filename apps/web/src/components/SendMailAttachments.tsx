@@ -106,7 +106,7 @@ export function ZusatzAnhaenge({
           </div>
           <p className="small muted" style={{ margin: 0 }}>
             {planned
-              ? `Neu ausgewählte PDFs werden beim Planen dauerhaft an der ${belegartWorte(art).wort} gespeichert, auch wenn du den Versand abbrichst.`
+              ? `Neu ausgewählte PDFs werden beim Planen dauerhaft an der ${belegartWorte(art).wort} gespeichert, auch wenn du den Versand zurücknimmst.`
               : `Neu ausgewählte PDFs werden beim Senden dauerhaft an der ${belegartWorte(art).wort} gespeichert.`}
           </p>
         </>

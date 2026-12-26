@@ -23,9 +23,9 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), la
 /** Mit HABEN_SCHEDULER=off stünde sonst „Geplant“ da, ohne dass etwas hinausgeht */
 function SchedulerOffNote() {
   return (
-    <div className="banner banner-warn" role="note">
-      Dieser Server sendet geplante E-Mails nicht, HABEN_SCHEDULER steht auf „off“. Die E-Mail geht nur hinaus, wenn eine andere Instanz auf derselben Datenbank
-      sie sendet.
+    <div className="banner banner-warn" role="status">
+      Dieser Server sendet geplante E-Mails nicht, seine Hintergrundjobs sind ausgeschaltet (HABEN_SCHEDULER=off). Sende die E-Mail sofort oder frag, wer Haben
+      betreibt, ob ein anderer Server das übernimmt.
     </div>
   );
 }
