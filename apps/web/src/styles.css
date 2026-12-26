@@ -1209,6 +1209,8 @@ section.elster-zu { gap: 4px; }
 /* Nur ⋯ in der Zeile: Es bleibt auch am Handy rechts neben dem Tag, statt wie Knöpfe die Zeile zu füllen */
 .tags-card-list > .history-row { flex-wrap: nowrap; }
 .tags-card-list > .history-row > .actions { width: auto; flex: none; }
+/* Verrechnungen am Beleg und an der Rechnung: Zeilen in der Flucht der Karte, ohne Punkte und Einzug */
+.plain-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .multi-combobox .pill { height: 24px; padding-right: 0; }
 .multi-combobox-input { display: flex; flex: 1 1 64px; min-width: 64px; }
 .multi-combobox .multi-combobox-input input { width: 100%; min-height: calc(var(--control-h) - 10px); padding: 0 4px; border: 0; background: transparent none; }

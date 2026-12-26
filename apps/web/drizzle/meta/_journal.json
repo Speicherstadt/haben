@@ -4397,6 +4397,13 @@
       "when": 1798240926228,
       "tag": "0627_planposten_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 628,
+      "version": "7",
+      "when": 1798244193329,
+      "tag": "0628_guthaben_verrechnung",
+      "breakpoints": true
     }
   ]
 }
