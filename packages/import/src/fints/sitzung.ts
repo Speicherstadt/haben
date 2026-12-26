@@ -146,13 +146,35 @@ const FREIGABE_IN_DER_APP = new Set([3955, 3956]);
  */
 const VOR_DEM_ZITAT = /^(Invalid CAMT XML structure|Failed to parse CAMT document|Expected \w+ token at position \d+).*$/s;
 
+/** Zeichen, für die HTML einen Namen hat, der in den Texten der Bank vorkommen kann */
+const HTML_NAMEN: Record<string, string> = { "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "apos" };
+
+/** Ein Zeichen der PIN, wie es dasteht oder HTML-kodiert */
+function pinZeichen(zeichen: string): string {
+  const code = zeichen.codePointAt(0)!;
+  const name = HTML_NAMEN[zeichen];
+  return `(?:${zeichen.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}|&#0{0,6}${code};|&#x0{0,6}${code.toString(16)};${name ? `|&${name};` : ""})`;
+}
+
 /**
  * Text der Bank ohne die PIN dieses Zugangs: Manche wiederholt bei einer Ablehnung, was ihr gesendet wurde, und die Meldung
  * steht unverschlüsselt in der Verbindung, im Abrufprotokoll und im Audit-Log.
  */
 function ohnePin(client: FinTSClient, text: string): string {
   const { pin } = client.config;
-  return pin ? text.replace(new RegExp(pin.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), "gi"), "[entfernt]") : text;
+  return pin ? text.replace(new RegExp([...pin].map(pinZeichen).join(""), "gi"), "[entfernt]") : text;
+}
+
+/** Tiefer schreibt auch das Log der App keine Ursachen mit; die Grenze beendet außerdem einen Kreis */
+const URSACHEN_TIEFE = 3;
+
+/** Ursache eines Fehlers als Kopie ohne die PIN, denn das Log schreibt Meldung und Stack mit; Name und Code bleiben */
+function ursacheOhnePin(client: FinTSClient, ursache: unknown, tiefe = 1): unknown {
+  if (ursache === undefined || tiefe > URSACHEN_TIEFE) return undefined;
+  if (!(ursache instanceof Error)) return ohnePin(client, String(ursache));
+  const kopie = new Error(ohnePin(client, ursache.message), { cause: ursacheOhnePin(client, ursache.cause, tiefe + 1) });
+  const { code } = ursache as { code?: unknown };
+  return Object.assign(kopie, { name: ursache.name, stack: ursache.stack && ohnePin(client, ursache.stack) }, code === undefined ? {} : { code });
 }
 
 /**
@@ -167,7 +189,7 @@ function fehlerWerfen(client: FinTSClient, response: ClientResponse, konto?: Ban
   const { cause } = response.error;
   const message = ohnePin(client, response.error.message);
   const format = lesefehlerFormat(cause);
-  if (!format || !konto) throw new Error(message, { cause });
+  if (!format || !konto) throw new Error(message, { cause: ursacheOhnePin(client, cause) });
   throw new Error(
     `Die Bank hat die Umsätze von Konto …${(konto.iban ?? "").slice(-4)} als ${format} geschickt, Haben kann sie nicht lesen (lib-fints: ${message.replace(VOR_DEM_ZITAT, "$1")}). Bleibt der Fehler, die fehlenden Umsätze als Datei aus dem Online-Banking importieren.`,
   );
@@ -181,7 +203,8 @@ function antwort<T>(client: FinTSClient, response: ClientResponse, wert: () => T
       art: "tan",
       anfrage: {
         referenz: response.tanReference ?? "",
-        text: ohnePin(client, fintsChallengeText(response.tanChallenge)) || "Bitte den Auftrag mit TAN freigeben.",
+        // Erst die PIN, dann das HTML: Eine PIN mit < und > sähe sonst wie ein Tag aus und bliebe zum Teil stehen
+        text: fintsChallengeText(ohnePin(client, response.tanChallenge ?? "")) || "Bitte den Auftrag mit TAN freigeben.",
         entkoppelt,
         bild: bild(response.tanPhoto),
       },
