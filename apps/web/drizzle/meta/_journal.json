@@ -4408,15 +4408,22 @@
     {
       "idx": 629,
       "version": "7",
-      "when": 1798267696469,
-      "tag": "0629_dauerbeleg_vorschlag",
+      "when": 1798249515421,
+      "tag": "0629_angebot_nachfassen",
       "breakpoints": true
     },
     {
       "idx": 630,
       "version": "7",
-      "when": 1798267706906,
-      "tag": "0630_dauerbeleg_vorschlag_trigger",
+      "when": 1798269089672,
+      "tag": "0630_dauerbeleg_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 631,
+      "version": "7",
+      "when": 1798269105235,
+      "tag": "0631_dauerbeleg_vorschlag_trigger",
       "breakpoints": true
     }
   ]
