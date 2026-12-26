@@ -279,6 +279,7 @@ export const MIT_DATEN_DATEIEN = [
   "steuerberatung.spec.ts",
   "vertrieb.spec.ts",
   "theme-picker.spec.ts",
+  "uebersicht-anpassen.spec.ts",
   "verfahrensdokumentation.spec.ts",
   "vertraege.spec.ts",
   "vorpruefung.spec.ts",
