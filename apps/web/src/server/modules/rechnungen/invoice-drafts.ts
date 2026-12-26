@@ -198,7 +198,10 @@ async function pruefeKundenwechsel(tx: Tx, draft: Invoice, contactId: string | n
   if (!draft.correctsId) return assertCustomer(tx, contactId);
   const [original] = await tx.select({ contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, draft.correctsId));
   if (original && !gehoertZumKunden(original, contactId ?? null)) {
-    throw new InvoiceError("Eine Korrektur bleibt beim Kunden der ursprünglichen Rechnung.", { felder: ["contactId"] });
+    throw new InvoiceError(
+      "Eine Korrektur bleibt beim Kunden der ursprünglichen Rechnung. Ging die Rechnung an den falschen Kunden, storniere sie und stelle dem richtigen eine neue aus.",
+      { felder: ["contactId"] },
+    );
   }
 }
 
