@@ -1,9 +1,10 @@
 import { type FintsClient, type FintsKonto, type FintsZugang, fintsClient, fintsKonten, fintsSynchronisieren, fintsTanVerfahren } from "@haben/import";
-import { and, desc, eq, inArray, isNotNull, isNull, min, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, max, min, or } from "drizzle-orm";
 import { z } from "zod";
 import { accountForIban, normalizeIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
+import { addDays } from "./abruf-beginn.ts";
 import { alsAbruf } from "./abruf-sperre.ts";
 import { kontenAbrufen } from "./fints-abruf.ts";
 import { fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
@@ -43,6 +44,8 @@ export const fintsVerbindenSchema = z.object({
   pin: z.string().min(1, "Die PIN fehlt.").max(100),
   /** Erster Abruf neuer Konten ab diesem Tag; fehlt = ab Jahresbeginn */
   fetchFrom: z.iso.date().nullish(),
+  /** „Zugang ändern“, und die Person hat den Tag im Formular stehen lassen */
+  fetchFromUnchanged: z.boolean().optional(),
 });
 
 interface Verbindung {
@@ -50,6 +53,7 @@ interface Verbindung {
   client: FintsClient;
   zugang: FintsZugang;
   fetchFrom: string | null;
+  fetchFromUnchanged: boolean;
   today: string;
 }
 
@@ -77,7 +81,8 @@ export async function fintsVerbinden(actor: string, input: z.input<typeof fintsV
   const data = fintsVerbindenSchema.parse(input);
   if (data.fetchFrom && data.fetchFrom > today) throw new BankError("Der Abruf kann nicht in der Zukunft beginnen.");
   const zugang: FintsZugang = { url: data.url, blz: data.blz, benutzer: data.benutzer, kundenId: data.kundenId || null, pin: data.pin };
-  const v: Verbindung = { actor, client: fintsClient(produkt, zugang), zugang, fetchFrom: data.fetchFrom ?? null, today };
+  const abruf = { fetchFrom: data.fetchFrom ?? null, fetchFromUnchanged: data.fetchFromUnchanged ?? false };
+  const v: Verbindung = { actor, client: fintsClient(produkt, zugang), zugang, ...abruf, today };
   return imDialog(() => synchronisieren(v, () => verfahrenWaehlen(v)));
 }
 
@@ -182,6 +187,22 @@ async function fintsAbgerufenAb(tx: Tx, bankAccountId: string): Promise<string |
 }
 
 /**
+ * „Umsätze abrufen ab“ für ein Konto, das Haben noch nicht abruft. Hat die Person den Tag stehen lassen, gilt er nur, wo es
+ * keinen eigenen gibt (#4211): Ein Konto behält seinen Tag, und Umsätze, die davor enden, setzt der Abruf ohne Lücke fort.
+ */
+async function ersterAbrufTag(tx: Tx, v: Verbindung, bankAccountId: string, vorher: BankConnectionAccount | undefined): Promise<string | null> {
+  if (!v.fetchFromUnchanged && (v.fetchFrom || vorher)) return v.fetchFrom;
+  const eigener = vorher?.fetchFrom ?? (await fintsAbgerufenAb(tx, bankAccountId));
+  if (eigener || !v.fetchFrom) return eigener;
+  const [letzter] = await tx
+    .select({ tag: max(schema.bankTransactions.bookingDate) })
+    .from(schema.bankTransactions)
+    .where(eq(schema.bankTransactions.bankAccountId, bankAccountId));
+  const danach = letzter?.tag ? addDays(letzter.tag, 1) : null;
+  return danach && danach < v.fetchFrom ? danach : v.fetchFrom;
+}
+
+/**
  * Legt die Verbindung mit den gewählten Konten an und ordnet sie über die IBAN zu (fehlende werden angelegt). Derselbe
  * Zugang neu (Bank und Anmeldename, etwa nach einer neuen PIN) behält seine Verbindung samt ID (#1617): Sie bekommt PIN,
  * Bankdaten, TAN-Verfahren und die gewählten Konten; ein Konto, das die Person dabei abwählt, behält seine Umsätze und
@@ -203,14 +224,13 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
       const bankAccount = await accountForIban(tx, iban, `${bankName}${konto.product ? ` ${konto.product}` : ""} …${iban.slice(-4)}`.slice(0, 100));
       if (!bekannt) neu.push(bankAccount.name);
       const vorher = alle.flatMap((o) => o.accounts).find((a) => a.bankAccountId === bankAccount.id);
-      const abgerufenAb = vorher || v.fetchFrom ? null : await fintsAbgerufenAb(tx, bankAccount.id);
       accounts.push({
         uid: iban,
         iban,
         name: bankAccount.name,
         bankAccountId: bankAccount.id,
         syncedTo: vorher?.syncedTo ?? null,
-        ...accountFetchFrom(vorher, v.fetchFrom ?? abgerufenAb),
+        ...accountFetchFrom(vorher, await ersterAbrufTag(tx, v, bankAccount.id, vorher)),
       });
     }
     const bisher = alle.find((o) => o.bankCode === v.zugang.blz && o.login === v.zugang.benutzer);

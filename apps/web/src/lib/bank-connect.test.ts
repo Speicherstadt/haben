@@ -25,7 +25,9 @@ describe("Umsätze abrufen ab", () => {
       ["ohne Konten der Jahresbeginn", [], "2026-01-01"],
       ["der Tag des Kontos, das noch nicht abgerufen ist", [abgerufen("2026-07-01"), offen("2026-03-01")], "2026-03-01"],
       ["der Jahresbeginn, wenn er für dieses Konto gilt", [abgerufen("2026-07-01"), offen()], "2026-01-01"],
-      ["bei verschiedenen der späteste", [abgerufen("2026-09-01"), abgerufen(), abgerufen("2026-07-01")], "2026-09-01"],
+      ["bei verschiedenen der früheste", [abgerufen("2026-09-01"), abgerufen("2026-07-01")], "2026-07-01"],
+      ["der Jahresbeginn, wenn ein Konto ohne gewählten Tag dabei ist", [abgerufen("2026-09-01"), abgerufen()], "2026-01-01"],
+      ["nicht der Tag eines Kontos ohne Abruf", [abgerufen("2026-07-01"), { ...offen("2026-10-01"), ohneAbruf: true }], "2026-07-01"],
     ])("%s", (_fall, konten, erwartet) => {
       expect(storedFetchFrom(konten, "2026-11-02")).toBe(erwartet);
     });

@@ -151,7 +151,8 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
   const [benutzer, setBenutzer] = useState(vorlage?.login ?? "");
   const [kundenId, setKundenId] = useState(vorlage?.customerId ?? "");
   const [pin, setPin] = useState("");
-  const [fetchFrom, setFetchFrom] = useState(storedFetchFrom(vorlage?.accounts ?? [], today));
+  const [storedFrom] = useState(storedFetchFrom(vorlage?.accounts ?? [], today));
+  const [fetchFrom, setFetchFrom] = useState(storedFrom);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
@@ -179,6 +180,7 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
         kundenId: kundenId.trim() || undefined,
         pin,
         fetchFrom: fetchFromForConnect(fetchFrom, today),
+        fetchFromUnchanged: vorlage !== null && fetchFrom === storedFrom,
       };
       await antwort(await connect({ data }));
     } catch (e) {
@@ -216,7 +218,7 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
       <Field
         label="Umsätze abrufen ab"
         error={fehler("fetchFrom")}
-        hint="Gilt für Konten, die Haben noch nicht abruft, auch für ein wieder angehaktes. Steht hier der Jahresbeginn, schließt Haben an Umsätze an, die schon da sind."
+        hint="Gilt für Konten, die Haben noch nicht abruft, auch für ein wieder angehaktes. Lässt du den Tag stehen, schließt Haben an Umsätze an, die schon da sind."
       >
         {(control) => <DatumFeld {...control} value={fetchFrom} max={today} onChange={setFetchFrom} />}
       </Field>

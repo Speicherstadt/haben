@@ -271,7 +271,7 @@ Haben ordnet die Konten über die IBAN zu, legt fehlende an, holt die ersten Ums
 Unter **Einstellungen › Bank** stehen an jedem Konto:
 
 - **Jetzt abrufen**;
-- unter **⋯** **Zugang ändern**: neue PIN, andere Konten; ein abgewähltes behält seine Umsätze, und **Umsätze abrufen ab** zeigt deinen bisherigen Tag;
+- unter **⋯** **Zugang ändern**: neue PIN, andere Konten; ein abgewähltes behält seine Umsätze. **Umsätze abrufen ab** zeigt den Tag, den du gewählt hast, sonst den Jahresbeginn; er gilt für Konten, die du neu anhakst;
 - unter **⋯** **Trennen**: löscht PIN und Bankdaten, die Umsätze bleiben.
 
 Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Manche Banken schicken CAMT immer oder bei einzelnen Abrufen ohne gebuchten Saldo, etwa Vivid Business. Die Umsätze übernimmt Haben trotzdem; einen Kontostand zeigt das Konto dann erst wieder, wenn die Bank einen nennt. Nennt sie nie einen, trag den [Anfangsbestand](bank-von-hand.md#anfangsbestand) ein.

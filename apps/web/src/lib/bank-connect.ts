@@ -6,15 +6,23 @@ export function defaultFetchFrom(today: string): string {
   return kalenderjahrZeitraum(kalenderjahr(today)).von;
 }
 
+/** Konto einer Verbindung, soweit es „Umsätze abrufen ab“ bestimmt; ohneAbruf: ausgeschlossen oder stillgelegt */
+interface StoredAccount {
+  syncedTo: string | null;
+  fetchFrom?: string;
+  ohneAbruf?: boolean;
+}
+
 /**
- * Der Tag, mit dem „Zugang ändern“ das Formular öffnet (#4211). Abgesendet gilt er für Konten, die Haben noch nicht
- * abgerufen hat: Hat die Verbindung solche, ist es ihr Tag, sonst der ihrer übrigen Konten. Von mehreren der späteste, denn
- * Umsätze davor lassen sich als Datei nachholen, zu früh abgerufene aber nicht löschen. Ohne gespeicherten Tag die Vorgabe.
+ * Der Tag, mit dem „Zugang ändern“ das Formular öffnet (#4211): der Konten, die Haben noch nicht abgerufen hat, denn nur
+ * dort wirkt ein anderer, sonst der übrigen. Bei verschiedenen der früheste; ein Konto ohne gewählten Tag zählt als Vorgabe.
  */
-export function storedFetchFrom(accounts: readonly { syncedTo: string | null; fetchFrom?: string }[], today: string): string {
-  const neverSynced = accounts.filter((a) => !a.syncedTo);
-  const days = (neverSynced.length > 0 ? neverSynced : accounts).flatMap((a) => a.fetchFrom ?? []);
-  return days.sort().at(-1) ?? defaultFetchFrom(today);
+export function storedFetchFrom(accounts: readonly StoredAccount[], today: string): string {
+  const active = accounts.filter((a) => !a.ohneAbruf);
+  const neverSynced = active.filter((a) => !a.syncedTo);
+  const days = (neverSynced.length > 0 ? neverSynced : active).map((a) => a.fetchFrom);
+  if (!days.every((day) => day !== undefined)) return defaultFetchFrom(today);
+  return days.sort()[0] ?? defaultFetchFrom(today);
 }
 
 /**

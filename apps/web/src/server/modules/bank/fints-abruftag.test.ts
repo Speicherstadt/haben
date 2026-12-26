@@ -9,6 +9,7 @@ const ACTOR = "test-user";
 const BLZ = "12030000";
 const GIRO = "DE02120300000000202051";
 const RUECKLAGE = "DE12500105170648489890";
+const STEUER = "DE91100000000123456789";
 /** Umzug zum 1. Juli: Was davor liegt, steht in der alten Buchhaltung */
 const UMZUG = "2026-07-01";
 const HEUTE = "2026-10-21";
@@ -36,6 +37,7 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       konten: [
         { iban: GIRO, nummer: "0000202051", name: "Girokonto" },
         { iban: RUECKLAGE, nummer: "0648489890", name: "Rücklage" },
+        { iban: STEUER, nummer: "0123456789", name: "Steuerkonto" },
       ],
       umsaetze: {
         [GIRO]: [
@@ -49,9 +51,19 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
   afterEach(() => bank.schliessen());
   afterAll(() => sql?.end());
 
-  /** Schickt das Formular mit dem Tag darin ab, bis zum ersten Abruf der gewählten Konten */
-  async function absenden(imFormular: string, konten = [GIRO]) {
-    const zugang = { blz: BLZ, url: bank.url, benutzer: "max", pin: "12345", fetchFrom: fetchFromForConnect(imFormular, HEUTE) };
+  /** Der Tag, mit dem „Zugang ändern“ das Formular öffnet; null ohne Verbindung */
+  async function imFormular() {
+    const [verbindung] = await fints.listFintsConnections();
+    return verbindung ? storedFetchFrom(verbindung.accounts, HEUTE) : null;
+  }
+  /** Schickt das Formular bis zum ersten Abruf der gewählten Konten ab; ohne gewaehlt bleibt der Tag darin stehen */
+  async function absenden(konten: string[], gewaehlt?: string) {
+    const vorbelegt = await imFormular();
+    const tag = gewaehlt ?? vorbelegt ?? "2026-01-01";
+    const zugang = {
+      ...{ blz: BLZ, url: bank.url, benutzer: "max", pin: "12345" },
+      ...{ fetchFrom: fetchFromForConnect(tag, HEUTE), fetchFromUnchanged: tag === vorbelegt },
+    };
     const wahl = await fints.fintsVerbinden(ACTOR, zugang, HEUTE);
     if (wahl.art !== "verfahren") throw new Error(`Verfahren erwartet, nicht ${wahl.art}`);
     const schritt = await vorgang.vorgangFortsetzen(ACTOR, wahl.vorgang, { verfahren: 921 });
@@ -59,15 +71,13 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
     return vorgang.vorgangFortsetzen(ACTOR, schritt.vorgang, { konten });
   }
   /** Verbinden, bei der TAN für die Umsätze abgebrochen: Der Zugang ist gespeichert, abgerufen ist noch nichts */
-  async function abgebrochen(imFormular: string, konten?: string[]) {
+  async function abgebrochen(konten: string[], gewaehlt?: string) {
     bank.zustand.scaBeiUmsaetzen = true;
-    const tan = await absenden(imFormular, konten);
+    const tan = await absenden(konten, gewaehlt);
     bank.zustand.scaBeiUmsaetzen = false;
     if (tan.art !== "tan") throw new Error(`TAN erwartet, nicht ${tan.art}`);
     vorgang.vorgangVerwerfen(ACTOR, tan.vorgang);
   }
-  /** Der Tag, mit dem „Zugang ändern“ das Formular öffnet */
-  const imFormular = async () => storedFetchFrom((await fints.listFintsConnections())[0]!.accounts, HEUTE);
   /** Erster Tag der Abrufe je Konto */
   async function abrufTage(arbeit: () => Promise<unknown>) {
     const vorher = bank.zustand.anfragen.length;
@@ -75,18 +85,28 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
     return Object.fromEntries(bank.zustand.anfragen.slice(vorher).flatMap((a) => (a.segmente.includes("HKKAZ") ? [[a.iban, a.von]] : [])));
   }
   const buchungstage = async () => (await sql`select booking_date::text as tag from bank_transactions order by 1`).map((r) => r.tag);
+  /** Umsätze aus einer Datei, der letzte am Tag bis */
+  async function datei(iban: string, bis: string) {
+    await sql`insert into bank_accounts (name, iban) values ('Aus Datei', ${iban}) on conflict do nothing`;
+    await sql`
+      with datei as (
+        insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+        select id, 'umsaetze.csv', 'datei', 'csv', '2025-12-01', ${bis}, 1, 0 from bank_accounts where iban = ${iban} returning id, bank_account_id)
+      insert into bank_transactions (bank_account_id, import_id, booking_date, amount, purpose, dedup_hash)
+      select bank_account_id, id, ${bis}, 500, 'Aus einer Datei', 'datei' from datei`;
+  }
 
   it("beginnt nach abgebrochenem erstem Abruf am 1. Juli statt am 1. Januar, auch nach mehreren Versuchen", async () => {
-    await abgebrochen(UMZUG);
-    await abgebrochen(await imFormular());
-    expect(await abrufTage(async () => absenden(await imFormular()))).toEqual({ [GIRO]: UMZUG });
+    await abgebrochen([GIRO], UMZUG);
+    await abgebrochen([GIRO]);
+    expect(await abrufTage(() => absenden([GIRO]))).toEqual({ [GIRO]: UMZUG });
     expect(await buchungstage()).toEqual(["2026-08-03"]);
   });
 
   it("zeigt bei einem schon abgerufenen Konto dessen Tag und nimmt ihn für ein Konto, das dazukommt", async () => {
-    await absenden(UMZUG);
+    await absenden([GIRO], UMZUG);
     expect(await imFormular()).toBe(UMZUG);
-    expect(await abrufTage(async () => absenden(await imFormular(), [GIRO, RUECKLAGE]))).toEqual({ [GIRO]: "2026-10-14", [RUECKLAGE]: UMZUG });
+    expect(await abrufTage(() => absenden([GIRO, RUECKLAGE]))).toEqual({ [GIRO]: "2026-10-14", [RUECKLAGE]: UMZUG });
     expect(await buchungstage()).toEqual(["2026-08-03"]);
   });
 
@@ -94,21 +114,48 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
     ["ein anderer Tag", "2026-09-01"],
     ["der Jahresbeginn", "2026-01-01"],
   ])("nimmt den Tag, den die Person dort neu wählt: %s", async (_fall, gewaehlt) => {
-    await abgebrochen(UMZUG);
-    await abgebrochen(gewaehlt);
+    await abgebrochen([GIRO], UMZUG);
+    await abgebrochen([GIRO], gewaehlt);
     expect(await imFormular()).toBe(gewaehlt);
-    expect(await abrufTage(async () => absenden(await imFormular()))).toEqual({ [GIRO]: gewaehlt });
+    expect(await abrufTage(() => absenden([GIRO]))).toEqual({ [GIRO]: gewaehlt });
   });
 
   it("schließt ohne gewählten Tag weiter an Umsätze aus einer Datei an", async () => {
-    await abgebrochen("2026-01-01");
-    await sql`
-      with datei as (
-        insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
-        select id, 'umsaetze.csv', 'datei', 'csv', '2025-12-01', '2025-12-10', 1, 0 from bank_accounts where iban = ${GIRO} returning id, bank_account_id)
-      insert into bank_transactions (bank_account_id, import_id, booking_date, amount, purpose, dedup_hash)
-      select bank_account_id, id, '2025-12-10', 500, 'Aus einer Datei', 'datei' from datei`;
+    await abgebrochen([GIRO]);
+    await datei(GIRO, "2025-12-10");
     expect(await imFormular()).toBe("2026-01-01");
-    expect(await abrufTage(async () => absenden(await imFormular()))).toEqual({ [GIRO]: "2025-12-11" });
+    expect(await abrufTage(() => absenden([GIRO]))).toEqual({ [GIRO]: "2025-12-11" });
+  });
+
+  describe("mehrere Konten mit verschiedenen Tagen", () => {
+    it("schließt bei einem Konto, das dazukommt, an dessen Datei an, und jedes behält nach einem Abbruch seinen Tag", async () => {
+      await absenden([GIRO], "2026-09-01");
+      await datei(RUECKLAGE, "2026-06-30");
+      await abgebrochen([GIRO, RUECKLAGE, STEUER]);
+      expect(await abrufTage(() => absenden([GIRO, RUECKLAGE, STEUER]))).toMatchObject({ [RUECKLAGE]: "2026-07-01", [STEUER]: "2026-09-01" });
+    });
+
+    it("beginnt auch bei einer Datei am Tag, den die Person dafür wählt", async () => {
+      await absenden([GIRO], "2026-09-01");
+      await datei(RUECKLAGE, "2026-06-30");
+      expect(await abrufTage(() => absenden([GIRO, RUECKLAGE], "2026-08-01"))).toMatchObject({ [RUECKLAGE]: "2026-08-01" });
+    });
+
+    it("macht bei einem wieder angehakten Konto ohne Umsätze an dessen früherem Tag weiter", async () => {
+      await absenden([GIRO, RUECKLAGE], UMZUG);
+      await absenden([GIRO]);
+      await absenden([GIRO, STEUER], "2026-09-01");
+      await absenden([STEUER]);
+      expect(await imFormular()).toBe("2026-09-01");
+      expect(await abrufTage(() => absenden([STEUER, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: UMZUG });
+    });
+
+    it("übergeht ein ausgeschlossenes Konto, das noch nie abgerufen wurde", async () => {
+      await absenden([GIRO], UMZUG);
+      await abgebrochen([GIRO, STEUER], "2026-10-01");
+      expect(await imFormular()).toBe("2026-10-01");
+      await sql`update bank_accounts set excluded_at = now() where iban = ${STEUER}`;
+      expect(await imFormular()).toBe(UMZUG);
+    });
   });
 });
