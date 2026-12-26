@@ -224,10 +224,6 @@ test("DATEV-Export: Karte und Seite der Steuerberatung nennen, was nach dem Expo
   await go("/einstellungen?bereich=export");
   const karte = page.getByRole("form", { name: "DATEV-Export" });
   const exportiert = /Buchungsstapel zuletzt exportiert am [\d.]+, \d\d:\d\d Uhr von Max Mustermann, mit den Buchungen vom 01\.01\.\d{4} bis 31\.12\.\d{4}\./;
-  // Ein Aufruf ohne den Knopf bekommt die Datei, zählt aber nicht als Export
-  expect((await page.request.get(`/api/datev/${YEAR}`)).status()).toBe(200);
-  await go("/einstellungen?bereich=export");
-  await expect(karte.getByText("Für diesen Zeitraum ist noch kein DATEV-Export festgehalten.")).toBeVisible();
   const download = page.waitForEvent("download");
   await karte.getByRole("link", { name: "Buchungsstapel herunterladen" }).click();
   await download;
@@ -242,6 +238,8 @@ test("DATEV-Export: Karte und Seite der Steuerberatung nennen, was nach dem Expo
   await buchung.getByLabel("Haben Zeile 2").fill("119,00");
   await buchung.getByRole("button", { name: "Buchen" }).click();
   await expect(page).toHaveURL(/\/buchungen\?/);
+  // Ein Aufruf ohne den Knopf bekommt die Datei, zählt aber nicht als Export: Die neue Buchung bleibt gemeldet
+  expect((await page.request.get(`/api/datev/${YEAR}`)).status()).toBe(200);
 
   for (const [pfad, bereich] of [
     ["/einstellungen?bereich=export", karte],
