@@ -55,6 +55,22 @@ describe("positionenDerAbrechnung: Entnahmen mit der Steuer der Differenz", () =
     ]);
   });
 
+  it("teilt eine Entnahme mit falscher Steuer auch neu, wenn sie noch zum Satz passt", () => {
+    // Drei Positionen zu 50 %, fast ohne Vorauszahlungen: Die Steuer der Differenz liegt nah an der eigenen
+    const neu = speichern([
+      { net: 29_775, tax: null },
+      { net: 29_777, tax: 5_655, parentId: 1 },
+      { net: 11_699, tax: null },
+      { net: 11_698, tax: 2_222, parentId: 3 },
+      { net: 37_488, tax: null },
+      { net: 37_488, tax: 7_121, parentId: 5 },
+    ]);
+    expect(abrechnungPrivatteil([{ taxRate: 1900, net: 10_000, tax: 1_900 }], neu)).toEqual({
+      verschieden: false,
+      privatteil: [{ rate: 1900, base: 5_000, tax: 950 }],
+    });
+  });
+
   it("setzt bei verschiedenen Anteilen nur die falsche Steuer", () => {
     const alt: Zeile[] = [
       { net: 80_000, tax: null },

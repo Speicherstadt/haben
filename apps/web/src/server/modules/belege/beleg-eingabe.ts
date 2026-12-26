@@ -168,7 +168,9 @@ function neuGeteilt(positionen: readonly NeuePosition[]): Map<number, { net: Cen
   });
   const prozent = prozentAusNetto(paare);
   if (prozent === null) return new Map();
-  const falsch = paare.filter((p) => !entnahmePasstZuProzent({ net: p.gesamt, tax: p.kosten.tax + p.entnahme.tax }, p.entnahme, prozent));
+  const falsch = paare.filter(
+    (p) => steuerFalsch(p.entnahme) || !entnahmePasstZuProzent({ net: p.gesamt, tax: p.kosten.tax + p.entnahme.tax }, p.entnahme, prozent),
+  );
   const privat = anteileJeZeile(
     falsch,
     falsch.map((p) => p.gesamt),
