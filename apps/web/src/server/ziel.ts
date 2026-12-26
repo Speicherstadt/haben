@@ -15,9 +15,16 @@ const GESPERRT = [
   ...["fd00:ec2::254/128", "fd20:ce::254/128", "100.100.100.200/32"],
 ].map(parseNetwork);
 
+/**
+ * Aus Link-Local erlaubt: Unter dieser Adresse erreicht ein Container ab Podman 5.3 den eigenen Rechner, sie steht dort hinter
+ * `host.containers.internal` (Podman 5.3.0, RELEASE_NOTES.md, `--map-guest-addr`; `mapGuestAddrIpv4` in
+ * containers/common, libnetwork/pasta/pasta_linux.go). docs/installation-anbindungen.md empfiehlt diesen Namen.
+ */
+const PODMAN_HOST = parseNetwork("169.254.1.2/32");
+
 const gesperrt = (adresse: string) => {
   const ip = parseIp(adresse);
-  return ip !== null && GESPERRT.some((netz) => inNetwork(ip, netz));
+  return ip !== null && !inNetwork(ip, PODMAN_HOST) && GESPERRT.some((netz) => inNetwork(ip, netz));
 };
 
 /** Hostname der URL ohne Klammern einer IPv6-Adresse */
