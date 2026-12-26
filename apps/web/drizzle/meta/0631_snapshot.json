@@ -1,5 +1,5 @@
 {
-  "id": "4176b7da-798e-426a-8cb9-5a836154ce81",
+  "id": "0f29e907-0a2a-4642-b209-1e51997781ba",
   "prevId": "9bcf8226-32e8-48bc-847e-6ef1363e5abe",
   "version": "7",
   "dialect": "postgresql",
@@ -19479,13 +19479,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "mail_signature": {
-          "name": "mail_signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -21185,20 +21178,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "signature": {
-          "name": "signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "signature_logo": {
-          "name": "signature_logo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "pruefwert_mail": {
           "name": "pruefwert_mail",
@@ -24643,6 +24622,47 @@
           "value": "(\"quotes\".\"revision\" is null) = (\"quotes\".\"replaces_quote_id\" is null) and coalesce(\"quotes\".\"revision\" >= 2, true)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.recurring_document_dismissals": {
+      "name": "recurring_document_dismissals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "counterparty": {
+          "name": "counterparty",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dismissed_at": {
+          "name": "dismissed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "recurring_document_dismissals_counterparty_unique": {
+          "name": "recurring_document_dismissals_counterparty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "counterparty"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.recurring_documents": {
