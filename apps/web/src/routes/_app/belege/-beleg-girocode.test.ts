@@ -25,6 +25,7 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   name: "Netzwerk Hosting GmbH",
   iban: "DE02120300000000202051",
   problem: null,
+  warning: null,
   problemImKontakt: false,
   problemAmKonto: false,
   varianten,
@@ -79,6 +80,12 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     );
     expect(mehrere).toContain("Hausbank");
     expect(mehrere).toContain("Andere Bankverbindung");
+  });
+
+  it("sagt neben der IBAN, wenn am Beleg jemand entschieden hat oder die Wahl nicht mehr gilt (#915)", () => {
+    const warning = "Die am Beleg gewählte Bankverbindung gilt nicht mehr, es gilt die bevorzugte des Kontakts";
+    expect(render(code([ohne], { warning }))).toContain(`${warning}.`);
+    expect(render(code([], { warning, problem: "IBAN liegt außerhalb des EWR" }))).toContain(`${warning}.`);
   });
 
   it("geht an die geltende IBAN keine SEPA-Überweisung, steht neben dem Grund die Auswahl einer anderen (#915)", () => {

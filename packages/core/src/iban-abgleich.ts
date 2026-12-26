@@ -117,18 +117,21 @@ export type GeltendeIban =
 export function geltendeIban(quellen: IbanQuellen, entscheidungen: IbanEntscheidung[]): GeltendeIban {
   const gewaehlt = geltendeEntscheidung(quellen, entscheidungen);
   if (gewaehlt?.wahl === "bankverbindung") return { iban: kompakt(gewaehlt.kontaktIban)!, herkunft: "kontakt", entschieden: true };
+  // Eine gewählte, die der Kontakt nicht mehr führt, fällt nie still weg
+  const entfallen = juengsteEntscheidung(quellen, entscheidungen)?.wahl === "bankverbindung";
+  const bevorzugte = (iban: string): GeltendeIban => ({ iban, herkunft: "kontakt", ...(entfallen && { entschieden: true, entfallen: true }) });
   const abgleich = ibanAbgleich(quellen, entscheidungen);
   switch (abgleich.art) {
     case "keine": {
       const kontaktIban = kompakt(quellen.kontaktIban);
-      return kontaktIban ? { iban: kontaktIban, herkunft: "kontakt" } : { iban: null, herkunft: null };
+      return kontaktIban ? bevorzugte(kontaktIban) : { iban: null, herkunft: null };
     }
     case "ungeprueft":
       // Ohne IBAN am Kontakt nur nach ausdrücklicher Bestätigung (#410)
       return abgleich.entscheidung ? { iban: abgleich.rechnungsIban, herkunft: "e-rechnung", entschieden: true } : { iban: null, herkunft: null, offen: true };
     case "gleich": {
       const { dagegen } = abgleich;
-      if (!dagegen) return { iban: abgleich.rechnungsIban, herkunft: "kontakt" };
+      if (!dagegen) return bevorzugte(abgleich.rechnungsIban);
       return { iban: dagegen.iban, herkunft: "kontakt", entschieden: true, ...(dagegen.entfallen && { entfallen: true }) };
     }
     case "abweichend": {

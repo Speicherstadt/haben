@@ -122,7 +122,7 @@ Jede Entscheidung steht im Änderungsprotokoll. Entscheiden und speichern kann n
 
 ### Andere Bankverbindung für einen Beleg
 
-Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überweisen**](#überweisen-per-girocode) mit **Andere Bankverbindung**, wohin dieser eine geht. Die Wahl gilt für GiroCode und SEPA-Datei und steht im Änderungsprotokoll; bevorzugt bleibt am Kontakt dieselbe. Entfernst oder deaktivierst du die gewählte dort, geht die Überweisung an die bevorzugte, und die Belegseite weist darauf hin. Nennt die E-Rechnung eine unbekannte, ist neu zu entscheiden.
+Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überweisen**](#überweisen-per-girocode) mit **Andere Bankverbindung**, wohin dieser eine geht. Die Wahl gilt für GiroCode und SEPA-Datei und steht im Änderungsprotokoll; bevorzugt bleibt am Kontakt dieselbe. Entfernst oder deaktivierst du die gewählte dort, geht die Überweisung an die bevorzugte; **Zum Überweisen** am Beleg und die Zeile unter **Überweisungen** weisen darauf hin. Nennt die E-Rechnung eine unbekannte, ist neu zu entscheiden.
 
 ## Abweichende IBAN auf PDF oder Foto
 

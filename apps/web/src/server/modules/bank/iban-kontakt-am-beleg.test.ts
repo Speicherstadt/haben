@@ -14,6 +14,8 @@ import {
   transfer,
 } from "../belege/test-iban-beleg.ts";
 
+const ENTFALLEN = "Die am Beleg gewählte Bankverbindung gilt nicht mehr, es gilt die bevorzugte des Kontakts";
+
 /* Bankverbindungen des Kontakts am Beleg (#915): „Im Kontakt speichern“ und mehrere zur Wahl; die Entscheidung bei einer Abweichung: iban-entscheidung.test.ts */
 describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postgres, #915)", () => {
   let bank: typeof import("./index.ts");
@@ -81,6 +83,18 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
           { iban: RECHNUNG_IBAN, bevorzugt: true },
         ],
       });
+    });
+
+    it("nach einer überholten Entscheidung an diesem Beleg gespeichert: Er geht dorthin, wie der Dialog es sagt", async () => {
+      const contact = await contacts.createContact(actor, contactInput(KONTAKT_IBAN));
+      const id = await bookedEInvoice(contact.id);
+      await bank.decideDocumentIban(actor, id, { wahl: "kontakt", kontaktIban: KONTAKT_IBAN, rechnungsIban: RECHNUNG_IBAN });
+      const andere = { iban: "DE44500105175407324931", bevorzugt: true };
+      await setKontaktBankverbindungen(actor, { ...(await stand(contact.id)), bankverbindungen: [andere, { iban: KONTAKT_IBAN, aktiv: false }] });
+      expect(await bank.documentIbanCheck(id)).toMatchObject({ art: "abweichend", entscheidung: null });
+      await bank.saveDocumentIban(actor, id, await stand(contact.id), alsWeitere);
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, warning: "Am Beleg entschieden: Neue Bank" });
+      expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich", rechnungsIban: RECHNUNG_IBAN });
     });
 
     it("nur die IBAN, die auf der E-Rechnung steht, und nur solange der Kontakt sie nicht kennt", async () => {
@@ -223,9 +237,13 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
       expect(await candidate(id)).toMatchObject({ iban: KONTAKT_IBAN, warning: null });
       await bank.decideDocumentIban(actor, id, { wahl: "bankverbindung", kontaktIban: RECHNUNG_IBAN, rechnungsIban: null });
       expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, warning: "Am Beleg entschieden: Zweitkonto" });
+      // Entfällt sie, geht er wieder an die bevorzugte und sagt es, in der Liste wie am Beleg
+      await sql`update contacts set bankverbindungen = bankverbindungen - 1`;
+      expect(await candidate(id)).toMatchObject({ iban: KONTAKT_IBAN, warning: ENTFALLEN });
+      expect(await bank.belegGirocode(id, "2026-09-17")).toMatchObject({ iban: KONTAKT_IBAN, warning: ENTFALLEN });
     });
 
-    it("wählbar ist nur eine aktive Bankverbindung dieses Kontakts; wird die gewählte deaktiviert, gilt wieder die Regel", async () => {
+    it("wählbar ist nur eine aktive Bankverbindung dieses Kontakts; wird die gewählte deaktiviert, gilt wieder die Regel, mit Hinweis", async () => {
       const contact = await mitZweiKonten();
       const id = await bookedEInvoice(contact.id);
       const waehlen = (kontaktIban: string) => bank.decideDocumentIban(actor, id, { wahl: "bankverbindung", kontaktIban, rechnungsIban: RECHNUNG_IBAN });
@@ -238,7 +256,7 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
           { ...zweite, bevorzugt: true },
         ],
       });
-      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, warning: null });
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, warning: ENTFALLEN });
       await expect(waehlen(KONTAKT_IBAN)).rejects.toThrow("Die IBANs haben sich geändert");
     });
 
@@ -251,8 +269,7 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
         ...contactInput(""),
         bankverbindungen: [{ iban: KONTAKT_IBAN, aktiv: false }, zweite, { iban: neue, bevorzugt: true }],
       });
-      expect(await candidate(id)).toMatchObject({ iban: neue, problem: null });
-      expect((await candidate(id)).warning).toContain("Die am Beleg gewählte Bankverbindung gilt nicht mehr");
+      expect(await candidate(id)).toMatchObject({ iban: neue, problem: null, warning: ENTFALLEN });
     });
 
     it("ändert sich der Kontakt, während die Datei entsteht, geht sie nicht mehr an die alte IBAN", async () => {

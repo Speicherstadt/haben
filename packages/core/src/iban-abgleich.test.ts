@@ -105,7 +105,10 @@ describe("mehrere Bankverbindungen am Kontakt (#915)", () => {
   });
 
   it("die Wahl fällt weg, sobald der Kontakt die Bankverbindung nicht mehr führt oder die E-Rechnung eine andere IBAN nennt", () => {
-    expect(geltendeIban({ kontaktIban: KONTAKT, rechnungsIban: null }, [wahl(ZWEITE, null)])).toEqual({ iban: KONTAKT, herkunft: "kontakt" });
+    const entfallen = { iban: KONTAKT, herkunft: "kontakt", entschieden: true, entfallen: true };
+    expect(geltendeIban({ kontaktIban: KONTAKT, rechnungsIban: null }, [wahl(ZWEITE, null)])).toEqual(entfallen);
+    // Auch wenn die E-Rechnung gerade die bevorzugte nennt: Gewählt war eine andere
+    expect(geltendeIban({ kontaktIban: KONTAKT, rechnungsIban: KONTAKT }, [wahl(ZWEITE, KONTAKT)])).toEqual(entfallen);
     expect(geltendeIban(quellen(FREMD), [wahl(ZWEITE, null)])).toEqual({ iban: null, herkunft: null, offen: true });
   });
 

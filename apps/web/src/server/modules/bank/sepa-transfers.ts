@@ -66,7 +66,7 @@ export interface TransferCandidate {
 /** Dass am Beleg jemand entschieden hat, wohin das Geld geht */
 function entscheidungsHinweis({ entschieden, entfallen, herkunft }: GeltendeIban & { iban: string }, konto: KontaktBankverbindung | undefined): string | null {
   if (!entschieden) return null;
-  if (entfallen) return "Die am Beleg gewählte Bankverbindung gilt nicht mehr: Es gilt die bevorzugte des Kontakts, nicht die der E-Rechnung";
+  if (entfallen) return "Die am Beleg gewählte Bankverbindung gilt nicht mehr, es gilt die bevorzugte des Kontakts";
   return `Am Beleg entschieden: ${herkunft === "e-rechnung" ? "IBAN der E-Rechnung nur für diesen Beleg" : konto?.bezeichnung || "IBAN des Kontakts"}`;
 }
 
@@ -241,12 +241,13 @@ export function ueberweisung(c: TransferCandidate, skonto: { percent: number; am
 }
 
 /**
- * Sperrt die Kontakte der Belege und prüft, dass jede Überweisung noch dorthin geht: Wer eine Bankverbindung deaktiviert oder
+ * Sperrt die Belege, dann ihre Kontakte (die Reihenfolge wie beim Storno) und prüft, dass jede Überweisung noch dorthin geht: Wer eine Bankverbindung deaktiviert oder
  * löscht, während die Datei entsteht, soll sich darauf verlassen können (#915).
  */
 async function assertZieleGelten(tx: Tx, geplant: { documentId: string; supplierName: string; transaction: SepaTransaction }[]): Promise<void> {
   const { contacts, documents } = schema;
   const ids = geplant.map((p) => p.documentId);
+  await tx.select({ id: documents.id }).from(documents).where(inArray(documents.id, ids)).orderBy(documents.id).for("share");
   const lieferanten = tx.select({ id: documents.supplierContactId }).from(documents).where(inArray(documents.id, ids));
   await tx.select({ id: contacts.id }).from(contacts).where(inArray(contacts.id, lieferanten)).orderBy(contacts.id).for("share");
   const [payees, decisions] = await Promise.all([documentPayees(ids, tx), ibanDecisions(ids, tx)]);

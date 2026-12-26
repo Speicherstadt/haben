@@ -35,6 +35,11 @@ export function BelegGirocode({
       <BankverbindungWaehlen documentId={documentId} iban={code.iban} rechnungsIban={rechnungsIban} bankverbindungen={code.bankverbindungen} />
     </div>
   );
+  const hinweis = code.warning && (
+    <p className="small" style={{ margin: 0 }}>
+      {code.warning}.
+    </p>
+  );
   // Der Betrag in der Überschrift nur mit Code: ohne (etwa bei Fremdwährung) stünde dort ein Betrag, den niemand überweist
   return (
     <EinklappAbschnitt
@@ -68,6 +73,7 @@ export function BelegGirocode({
             <dt>Verwendungszweck</dt>
             <dd style={{ overflowWrap: "anywhere" }}>{variante.remittance}</dd>
           </dl>
+          {hinweis}
           {andere}
           <p className="small muted" style={{ margin: 0 }}>
             Mit der Banking-App scannen und dort freigeben. Haben bucht dabei nichts: Bezahlt ist der Beleg, sobald der <Link to="/bank">Bankabgleich</Link> die
@@ -87,6 +93,7 @@ export function BelegGirocode({
               </>
             )}
           </p>
+          {hinweis}
           {andere}
         </div>
       )}

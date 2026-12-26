@@ -122,7 +122,7 @@ export async function decideDocumentIban(actor: string, documentId: string, inpu
 /**
  * „Im Kontakt speichern“ am Beleg (#915): die unbekannte IBAN der E-Rechnung als weitere oder bevorzugte Bankverbindung des
  * Lieferanten. Danach ist sie bekannt, und der Beleg ist nicht mehr gesperrt. Geht auch vor dem Buchen, weil es nur den
- * Kontakt ändert. `kontakt` ist der, den die Person im Dialog gesehen hat, in dieser Version: In keinen anderen kommt die IBAN.
+ * Kontakt ändert. Eine Entscheidung, die am Beleg noch gilt, bleibt. `kontakt` ist der, den die Person im Dialog gesehen hat, in dieser Version: In keinen anderen kommt die IBAN.
  */
 export async function saveDocumentIban(actor: string, documentId: string, kontakt: GesehenerKontakt, input: NeueBankverbindungInput): Promise<void> {
   const neu = neueBankverbindungSchema.parse(input);
@@ -135,5 +135,12 @@ export async function saveDocumentIban(actor: string, documentId: string, kontak
     // BT-84 muss keine IBAN sein (EN 16931) und kommt ungeprüft aus der E-Rechnung; in den Kontakt nur eine gültige
     if (!isValidIban(neu.iban)) throw new BankError("Die Bankverbindung aus der E-Rechnung ist keine gültige IBAN; in den Kontakt kommt sie so nicht.");
     await addKontaktBankverbindung(tx, kontakt, neu);
+    // Eine überholte Entscheidung gegen diese IBAN schickte den Beleg sonst woandershin, als der Dialog sagt
+    const ueberholt = check.entscheidung === null && (await ibanDecisions([documentId], tx)).has(documentId);
+    if (ueberholt) {
+      await tx
+        .insert(schema.documentIbanDecisions)
+        .values({ documentId, kontaktIban: neu.iban, rechnungsIban: neu.iban, wahl: "bankverbindung", decidedBy: actor });
+    }
   });
 }
