@@ -163,7 +163,7 @@ async function uebernehmen(actor: string, verbindung: Verbindung, lieferung: Lie
   const stand = await standVorAbruf(row);
   const bis = lieferung.leer ? leerAbgerufenBis(stand, fenster) : await speichern(actor, verbindung, konto.id, mitStand(lieferung, stand), now, result);
   return {
-    coveredTo: nachAbruf(row.coveredTo, fenster, bis),
+    coveredTo: nachAbruf(stand, bis, now),
     fetchFrom: adapter.naechsterStart({ ...fenster, fetchFrom: row.fetchFrom }, now, lieferung),
   };
 }

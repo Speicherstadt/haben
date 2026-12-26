@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, eq, inArray, sql } from "drizzle-orm";
+import { and, arrayOverlaps, eq, inArray, sql, count } from "drizzle-orm";
 import {
   advanceCheckpoint,
   batchFingerprint,
@@ -205,7 +205,7 @@ async function recordBatch(
     .where(and(eq(schema.importBatches.sourceId, sourceId), eq(schema.importBatches.fetchId, batch.part.fetchId)));
   // max() übergeht Lieferungen ohne Stand; nach Sortierung kämen sie bei DESC zuerst
   const [latest] = await tx
-    .select({ checkpoint: sql<string | null>`max(${schema.importBatches.checkpoint})::text` })
+    .select({ checkpoint: sql<string | null>`max(${schema.importBatches.checkpoint})::text`, lieferungen: count() })
     .from(schema.importBatches)
     .where(eq(schema.importBatches.sourceId, sourceId));
   // Tage anderer Importe (Datei, FinTS, Abruf vor der Bindung) holt der Folgeabruf nicht noch einmal (`followUpStart`); sie
@@ -216,8 +216,10 @@ async function recordBatch(
     blocking: 0,
     conflict: false,
   }));
+  // Die erste Lieferung beginnt selbst; danach gilt der Stand der Quelle, auch wenn die erste nichts abschließen konnte
   const checkpoint = latest?.checkpoint ?? undefined;
-  const progress = advanceCheckpoint(checkpoint && coveredTo && coveredTo > checkpoint ? coveredTo : checkpoint, [
+  const ausAbruf = latest?.lieferungen ? coveredTo : undefined;
+  const progress = advanceCheckpoint(ausAbruf && (!checkpoint || ausAbruf > checkpoint) ? ausAbruf : checkpoint, [
     ...parts.map((p) => ({
       coverage: { from: p.coverageFrom, to: p.coverageTo },
       part: { fetchId: p.fetchId, index: p.partIndex, last: p.partLast },

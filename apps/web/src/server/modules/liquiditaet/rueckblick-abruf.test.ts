@@ -177,23 +177,71 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
       expect(await abgerufenBis()).toBe("2026-11-30");
     });
 
-    it("rückt nicht über den offenen Tag der letzten Lieferung hinaus", async () => {
+    it("rückt nicht über eine offene Lieferung hinaus, auch wenn danach noch eine kam", async () => {
       const { id } = await verbunden("stripe");
-      beimAnbieter = [bewegung("txn_offen", "2026-11-20", 5_000, "transfer")];
-      await abrufen(id, "2026-11-25");
-      await wieVorher();
-      await abrufen(id, "2026-12-01");
-      expect(await abgerufenBis()).toBeNull();
+      await abrufen(id, "2026-11-04");
+      // Ohne Tag gilt das ganze Fenster ab 1.11. als offen
+      beimAnbieter = [bewegung("txn_offen", "2026-11-20", 5_000, "transfer"), bewegung("txn_1", "2026-11-26", 7_000)];
+      await abrufen(id, "2026-11-24");
+      const [offen] = await sql`select (coalesce(open_from, coverage_from) - 1)::text as bis from import_batches`;
+      for (const tag of ["2026-11-27", "2026-12-01"]) {
+        await wieVorher();
+        await abrufen(id, tag);
+        expect(await abgerufenBis()).toBe(offen!.bis);
+      }
     });
   });
 
-  it("ein anderer erster Tag beginnt neu, andere Einstellungen lassen den Stand stehen", async () => {
+  it("nach einer offenen ersten Lieferung meldet die nächste die Lücke", async () => {
+    const { id } = await verbunden("stripe");
+    beimAnbieter = [bewegung("txn_offen", "2026-11-20", 5_000, "transfer"), bewegung("txn_1", "2026-11-26", 7_000)];
+    await abrufen(id, "2026-11-24");
+    expect(await abrufen(id, "2026-11-27")).toMatchObject({ added: 1, complete: false });
+    expect(await abgerufenBis()).toBe("2026-10-31");
+  });
+
+  it("Einstellungen und ein früherer erster Tag lassen den Stand stehen, ein anderes Konto beim Anbieter beginnt neu", async () => {
     const { id, eingabe } = await verbunden("stripe");
     await abrufen(id, "2026-11-25");
     await psp.speichereVerbindung(ACTOR, { ...eingabe, rhythmus: "woechentlich" });
-    expect(await abgerufenBis()).toBe("2026-11-24");
     await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-10-01" });
+    expect(await abgerufenBis()).toBe("2026-11-24");
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_anderes", balanceTransactions: liefern }) as unknown as StripeClient);
+    await psp.speichereVerbindung(ACTOR, { ...eingabe, bankAccountId: null, eingabe: zugaenge.stripe });
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_beispiel", balanceTransactions: liefern }) as unknown as StripeClient);
     expect(await abgerufenBis()).toBeNull();
+  });
+
+  describe("ein später gewählter erster Tag lässt eine Lücke, die kein Abruf überspringt", () => {
+    const umstellen = {
+      geändert: async (_id: string, eingabe: object) => void (await psp.speichereVerbindung(ACTOR, { ...eingabe, fetchFrom: "2026-11-25" } as never)),
+      "entfernt und neu angelegt": async (id: string, eingabe: object) => {
+        await sql`delete from psp_connections where id = ${id}`;
+        await psp.speichereVerbindung(ACTOR, { ...eingabe, id: undefined, fetchFrom: "2026-11-25", eingabe: zugaenge.stripe } as never);
+      },
+    };
+    const id = async () => (await sql<{ id: string }[]>`select id from psp_connections`)[0]!.id;
+
+    it.each(Object.entries(umstellen))("%s", async (_name, umstellung) => {
+      const v = await verbunden("stripe");
+      beimAnbieter = [bewegung("txn_1", "2026-11-09", 5_000)];
+      await abrufen(v.id, "2026-11-10");
+      await umstellung(v.id, v.eingabe);
+      const stand = "2026-11-10";
+      for (const tag of ["2026-11-28", "2026-11-30"]) await abrufen(await id(), tag);
+      expect((await abgerufenBis()) <= stand).toBe(true);
+      beimAnbieter.push(bewegung("txn_2", "2026-11-30", 7_000));
+      expect(await abrufen(await id(), "2026-12-01")).toMatchObject({ added: 1, complete: false });
+      expect((await abgerufenBis()) <= stand).toBe(true);
+    });
+  });
+
+  it("kurz nach Mitternacht zählt der Vortag noch nicht: PayPal zeigt Umsätze bis zu drei Stunden später", async () => {
+    const { id } = await verbunden("paypal");
+    await psp.abrufen(ACTOR, id, new Date("2026-12-01T00:30:00Z"));
+    expect(await abgerufenBis()).toBe("2026-11-29");
+    await psp.abrufen(ACTOR, id, new Date("2026-12-01T03:00:00Z"));
+    expect(await abgerufenBis()).toBe("2026-11-30");
   });
 
   it("ein abgerufenes Konto mit Anfangsbestand, aber ohne Umsätze, gilt als bekannt", async () => {
