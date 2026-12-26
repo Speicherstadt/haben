@@ -34,25 +34,23 @@ export function UebersichtAnpassen({ karten, inhalt }: { karten: readonly Karte[
 }
 
 interface FormularProps {
+  onClose: () => void;
   gespeichert: readonly Karte[];
   inhalt: KartenInhalt;
   /** Das Speichern: Solange es läuft, sperrt es auch das Fenster drumherum */
   aktion: Pick<ReturnType<typeof useAction>, "busy" | "notice" | "run">;
 }
 
-function AnpassenFenster({ onClose, ...formular }: Omit<FormularProps, "aktion"> & { onClose: () => void }) {
+function AnpassenFenster(formular: Omit<FormularProps, "aktion">) {
   const aktion = useAction();
   return (
-    <FormDialog open title="Übersicht anpassen" onClose={onClose} gesperrt={aktion.busy}>
+    <FormDialog open title="Übersicht anpassen" onClose={formular.onClose} gesperrt={aktion.busy}>
       <KartenFormular {...formular} aktion={aktion} />
     </FormDialog>
   );
 }
 
-/** Schließt den Dialog selbst statt nur seinen Zustand: Dann gibt der Browser den Fokus an „Anpassen“ zurück */
-const schliessen = (ausloeser: HTMLElement) => ausloeser.closest("dialog")?.close();
-
-export function KartenFormular({ gespeichert, inhalt, aktion: { busy, notice, run } }: FormularProps) {
+export function KartenFormular({ onClose, gespeichert, inhalt, aktion: { busy, notice, run } }: FormularProps) {
   const router = useRouter();
   const save = useServerFn(saveOverviewCardsFn);
   const [karten, setKarten] = useState(gespeichert);
@@ -77,11 +75,10 @@ export function KartenFormular({ gespeichert, inhalt, aktion: { busy, notice, ru
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formular = event.currentTarget;
     void run(async () => {
       await save({ data: [...karten] });
       await router.invalidate();
-      schliessen(formular);
+      onClose();
     });
   }
 
@@ -115,7 +112,7 @@ export function KartenFormular({ gespeichert, inhalt, aktion: { busy, notice, ru
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={zuruecksetzen}>
           Zurücksetzen
         </button>
-        <button type="button" className="btn" onClick={(event) => schliessen(event.currentTarget)} disabled={busy}>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>
           Abbrechen
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>

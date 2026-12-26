@@ -1,5 +1,6 @@
 import { type FocusEvent, useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { fokusZurueck } from "../lib/fokus-zurueck.ts";
 
 type FormDialogProps = {
   title: string;
@@ -24,10 +25,21 @@ function OpenFormDialog({ title, onClose, gesperrt = false, children }: FormDial
   // Eigene ID je Dialog: Öffnet ein Dialog einen zweiten (Nachricht aus „Alle Nachrichten“), nennt sonst der Name des
   // ersten auch den zweiten
   const titleId = useId();
+  const ausloeser = useRef<Element | null>(null);
+
+  useEffect(() => {
+    // „Abbrechen“ und das Absenden nehmen den Dialog aus dem Dokument, ohne close(). Hat die Seite den Fokus mit dem
+    // Schließen selbst gesetzt, bleibt er dort
+    return () => {
+      const ziel = ausloeser.current;
+      if (ziel instanceof HTMLElement && document.activeElement === document.body) fokusZurueck(ziel, { preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
+    ausloeser.current = document.activeElement;
     dialog.showModal();
     // Scrollt das Formular, macht Chrome es selbst fokussierbar, und showModal() fokussiert dann das Formular statt des
     // ersten Felds; dann bekommt das erste Feld den Fokus, wie bei einem Dialog, der nicht scrollt
