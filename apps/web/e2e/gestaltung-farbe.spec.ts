@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { pickOption } from "./pick-option.ts";
 import { HANDY, ziehen } from "./kopfzeile.ts";
 import { serverAnhalten } from "./bank-panel.ts";
-import { fokusAuf, warteAufHydrierung } from "./warten.ts";
+import { fokusAuf, warteAufHydrierung, weiterIn } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import {
   WCAG,
@@ -26,7 +26,9 @@ import {
   einstellungenNav,
   bereichHinUndZurueck,
   gestaltungEinrichten,
+  aktionenEinzeln,
   aufrufScheitert,
+  neueDatenSpaeter,
 } from "./gestaltung.ts";
 
 /**
@@ -358,7 +360,7 @@ test("Logo und Blatt, Akzentfarbe: Nach jeder Aktion bleibt der Fokus auf dem El
   await speichern.press("Enter");
   await server.wartet();
   const hex = farbe.getByLabel("Hex-Wert");
-  await hex.focus();
+  await weiterIn(page, hex);
   await server.freigeben();
   await expect(gespeichert).toBeVisible();
   await fokusAuf(page, hex);
@@ -372,10 +374,40 @@ test("Logo und Blatt, Akzentfarbe: Nach jeder Aktion bleibt der Fokus auf dem El
   await fokusAuf(page, uebernommen);
   const vomLayout = farbe.getByLabel("Farbe des Layouts");
   const vorher = await vomLayout.isChecked();
-  for (const text of vorher ? ["Alle Layouts", "Jedes Layout"] : ["Jedes Layout", "Alle Layouts"]) {
+  await neueDatenSpaeter(page);
+  for (const an of [!vorher, vorher]) {
     await vomLayout.press("Space");
-    await expect(farbe.getByRole("status").filter({ hasText: `Gespeichert. ${text}` })).toBeVisible();
+    await expect(farbe.getByRole("status").filter({ hasText: `Gespeichert. ${an ? "Jedes Layout" : "Alle Layouts"}` })).toBeVisible();
+    // Schon mit der Meldung: Sonst schickte ein zweiter Druck gleich danach denselben Wert noch einmal
+    expect(await vomLayout.isChecked()).toBe(an);
     await fokusAuf(page, vomLayout);
+  }
+  await page.context().close();
+});
+
+test("Wer schon in der nächsten Karte speichert, behält dort den Fokus (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const karte = page.getByRole("region", { name: "Logo und Blatt" });
+  const farbe = page.getByRole("form", { name: "Akzentfarbe" });
+  const fusszeile = page.getByRole("region", { name: "Fußzeile" }).getByRole("button", { name: "Fußzeile speichern" });
+  const naechste = await aktionenEinzeln(page);
+  await karte.getByLabel("GiroCode").click();
+  await farbe.getByLabel("Hex-Wert").fill("#123456");
+  // Die erste Aktion gäbe den Fokus der Meldung, die zweite ihrem Knopf; „Fußzeile speichern“ ist da gesperrt und hat ihn verloren
+  const zuerst = [
+    { knopf: karte.getByRole("button", { name: "Speichern" }), fertig: karte.getByRole("status").filter({ hasText: "Gespeichert. Gilt" }) },
+    { knopf: farbe.getByRole("button", { name: "Übernehmen" }), fertig: farbe.getByRole("status").filter({ hasText: "Akzentfarbe gespeichert." }) },
+  ];
+  for (const { knopf, fertig } of zuerst) {
+    await knopf.press("Enter");
+    const erste = await naechste();
+    await fusszeile.press("Enter");
+    const zweite = await naechste();
+    await erste.continue();
+    await expect(fertig).toBeVisible();
+    await zweite.continue();
+    await expect(fusszeile).toBeEnabled();
+    await fokusAuf(page, fusszeile);
   }
   await page.context().close();
 });

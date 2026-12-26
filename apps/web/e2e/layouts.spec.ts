@@ -7,8 +7,8 @@ import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
 import { SESSION } from "./daten.ts";
 import { LAYOUT_PAKETE_PORT } from "./durchlaeufe.ts";
-import { aufrufScheitert } from "./gestaltung.ts";
-import { bilder, fokusAuf, gehe, warteAufHydrierung } from "./warten.ts";
+import { aufrufScheitert, neueDatenSpaeter } from "./gestaltung.ts";
+import { bilder, fokusAuf, gehe, warteAufHydrierung, weiterIn } from "./warten.ts";
 
 /*
  * Eigene Belegvorlagen (#113): hochladen mit Prüfung, Rückfrage bei Paketen, zuordnen, in der Vorschau sehen, löschen.
@@ -188,7 +188,10 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   const id = new URL((await zeile.getByRole("link").getAttribute("href"))!, page.url()).searchParams.get("id")!;
   await rm(`${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}/vorlagen/${id}/pakete`, { recursive: true });
   await gehe(page, "/einstellungen?bereich=gestaltung");
+  const ladenWeiter = await serverAnhalten(page);
   await zeile.getByRole("button", { name: "Pakete neu laden für Mit Paket" }).press("Enter");
+  await expect(eigene(page).getByText("Haben setzt das Layout")).toBeVisible();
+  ladenWeiter();
   await fokusAuf(page, erledigt(page, "Pakete geladen und geprüft."));
   await zeile.getByRole("button", { name: "Löschen" }).click();
   await page
@@ -365,7 +368,7 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   // Beim Löschen ebenso: Die Meldung holt den Fokus nur, wenn er sonst verloren wäre
   const loeschenWeiter = await serverAnhalten(page);
   await loeschenDruecken(page, "Hausstil");
-  await naechstes.focus();
+  await weiterIn(page, naechstes);
   // Beim Löschen setzt Haben nichts (#4246)
   await expect(eigene(page).getByRole("button", { name: "Hausstil löschen", exact: true })).toBeDisabled();
   await expect(eigene(page).getByText("Haben setzt das Layout")).toHaveCount(0);
@@ -382,6 +385,31 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   // Mit dem letzten Layout ist auch die Liste weg, die Meldung bleibt
   await loeschen(page, "Beistil");
   await fokusAuf(page, erledigt(page, "Layout „Beistil“ gelöscht. Wo es zugeordnet war"));
+  await expect(karte(page).getByText("Noch keine eigenen Layouts.")).toBeVisible();
+  await page.context().close();
+});
+
+test("Umbenennen: Ein mit Esc verlassenes Speichern schließt das neu geöffnete Feld nicht (#4246)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  await datei(page, "Hausstil", await startvorlage(page));
+  const umbenennen = eigene(page).getByRole("button", { name: /^(Hausstil|Zweitstil) umbenennen$/ });
+  const feld = eigene(page).getByLabel(/^Neuer Name für/);
+  await umbenennen.press("Enter");
+  await feld.fill("Zweitstil");
+  const weiter = await serverAnhalten(page);
+  await page.keyboard.press("Enter");
+  await expect(eigene(page).getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await feld.press("Escape");
+  await fokusAuf(page, umbenennen);
+  await umbenennen.press("Enter");
+  await feld.fill("Drittstil");
+  weiter();
+  await expect(eigene(page).getByRole("button", { name: "Zweitstil löschen", exact: true })).toBeEnabled();
+  await bilder(page);
+  await expect(feld).toHaveValue("Drittstil");
+  await fokusAuf(page, feld);
+  await feld.press("Escape");
+  await loeschen(page, "Zweitstil");
   await expect(karte(page).getByText("Noch keine eigenen Layouts.")).toBeVisible();
   await page.context().close();
 });
@@ -478,9 +506,12 @@ test("Muster und Auswahl je Belegart: Nach jeder Aktion bleibt der Fokus (#4246)
     await fokusAuf(page, gespeichert(page));
 
     const auswahl = await layoutFuer(page, "Angebot");
+    await neueDatenSpaeter(page);
     await auswahl.focus();
     await auswahl.selectOption({ label: "Modern (eingebaut)" });
     await expect(karte(page).locator("details.layouts-je-beleg").getByRole("status")).toContainText("Gespeichert");
+    // Schon mit der Meldung, nicht erst mit den neuen Daten
+    expect(await auswahl.locator("option:checked").textContent()).toBe("Modern (eingebaut)");
     await fokusAuf(page, auswahl);
 
     // Wer während des Speicherns woanders weiterarbeitet, bleibt dort
@@ -489,7 +520,7 @@ test("Muster und Auswahl je Belegart: Nach jeder Aktion bleibt der Fokus (#4246)
     await uebernehmen.press("Enter");
     await expect(uebernehmen).toBeDisabled();
     const name = hochladen(page).getByLabel("Name");
-    await name.focus();
+    await weiterIn(page, name);
     weiter();
     await expect(uebernehmen).toHaveCount(0);
     await fokusAuf(page, name);
@@ -542,16 +573,23 @@ test("Eigene Schriften: Jeder Knopf nennt seine Schrift, der Fokus bleibt, die M
   expect(unten.y - (haken.y + haken.height)).toBeGreaterThanOrEqual(12);
   expect(meldungDarunter.y - (unten.y + unten.height)).toBeGreaterThanOrEqual(12);
 
-  // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus; bis dahin lassen sich die anderen nicht drücken
+  // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus
   const italic = schriften.getByRole("button", { name: "Testschrift A Italic löschen", exact: true });
+  const nachfrage = page.getByRole("dialog");
   await italic.press("Enter");
-  await expect(page.getByRole("dialog")).toContainText("Kein eigenes Layout braucht nur diese Datei.");
+  await expect(nachfrage).toContainText("Kein eigenes Layout braucht nur diese Datei.");
   await aufrufScheitert(page);
-  await page.getByRole("dialog").getByRole("button", { name: "Schrift löschen" }).press("Enter");
-  await expect(schriften.getByRole("button", { name: "Testschrift A Regular löschen", exact: true })).toBeDisabled();
+  await nachfrage.getByRole("button", { name: "Schrift löschen" }).press("Enter");
   await expect(schriften.getByRole("alert")).toBeVisible();
   await fokusAuf(page, italic);
-  await loeschen("Testschrift A Italic löschen", "Schrift löschen");
+  // Solange eine gelöscht wird, lassen sich die anderen nicht drücken
+  await italic.press("Enter");
+  await expect(nachfrage).toContainText("Kein eigenes Layout braucht nur diese Datei.");
+  const weiter = await serverAnhalten(page);
+  await nachfrage.getByRole("button", { name: "Schrift löschen" }).press("Enter");
+  for (const name of ["Testschrift A Regular löschen", "Alle 3 Schriften löschen"])
+    await expect(schriften.getByRole("button", { name, exact: true })).toBeDisabled();
+  weiter();
   await fokusAuf(page, geloescht("Schrift „Testschrift A Italic“ gelöscht."));
   await loeschen("Alle 2 Schriften löschen", "Alle Schriften löschen");
   await expect(schriften.getByText("Noch keine eigenen Schriften.")).toBeVisible();

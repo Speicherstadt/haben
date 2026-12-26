@@ -42,7 +42,8 @@ export function AccentColorCard({ color, fromLayout, hint }: { color: string; fr
     run(
       async () => {
         await saveDesign({ data: { accentFromLayout: next, profil } });
-        await router.invalidate();
+        // sync: Das Kästchen zeigt die gespeicherte Wahl, bei der Meldung also schon die neue
+        await router.invalidate({ sync: true });
       },
       next ? "Gespeichert. Jedes Layout setzt jetzt seine eigene Farbe." : "Gespeichert. Alle Layouts setzen jetzt diese Farbe.",
     );

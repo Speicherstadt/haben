@@ -32,7 +32,8 @@ export function LayoutZuordnung({ design, layouts }: { design: LetterheadDesign;
   const onAssign = (type: LayoutDocumentType, value: string) =>
     run(async () => {
       await assign({ data: { type, ref: parseRef(value), profil } });
-      await router.invalidate();
+      // sync: Die Auswahl zeigt die gespeicherte Zuordnung, bei der Meldung also schon die neue
+      await router.invalidate({ sync: true });
     }, GESPEICHERT);
 
   return (

@@ -161,20 +161,37 @@ export async function gestaltungOeffnen(p: Page): Promise<void> {
   await expect(panel(p)).toBeVisible();
 }
 
-/**
- * Lässt die nächste Aktion unter „Beleggestaltung“ scheitern, und zwar erst, wenn der gesperrte Knopf den Fokus verloren hat.
- * Die Muster der Layouts setzt Haben nebenher, auch nach jeder Änderung; ihre Aufrufe (`optionen`) laufen weiter.
- */
+const SERVERFUNKTIONEN = "**/_serverFn/**";
+/** Eine Aktion unter „Beleggestaltung“. Die Muster der Layouts setzt Haben nebenher, auch nach jeder Änderung; ihre Aufrufe nennen `optionen` */
+const istAktion = (route: Route) => route.request().method() === "POST" && !route.request().postData()?.includes('"optionen"');
+
+/** Lässt die nächste Aktion unter „Beleggestaltung“ scheitern, und zwar erst, wenn der gesperrte Knopf den Fokus verloren hat */
 export async function aufrufScheitert(page: Page): Promise<void> {
-  const adresse = "**/_serverFn/**";
   const scheitern = async (route: Route) => {
-    const anfrage = route.request();
-    if (anfrage.method() !== "POST" || anfrage.postData()?.includes('"optionen"')) return route.fallback();
+    if (!istAktion(route)) return route.fallback();
     await bilder(page, 4);
     await route.abort();
-    await page.unroute(adresse, scheitern);
+    await page.unroute(SERVERFUNKTIONEN, scheitern);
   };
-  await page.route(adresse, scheitern);
+  await page.route(SERVERFUNKTIONEN, scheitern);
+}
+
+/** Hält jede Aktion an und gibt sie einzeln heraus: So laufen zwei zugleich und antworten in der gewünschten Reihenfolge */
+export async function aktionenEinzeln(page: Page): Promise<() => Promise<Route>> {
+  const angehalten: Route[] = [];
+  await page.route(SERVERFUNKTIONEN, (route) => (istAktion(route) ? void angehalten.push(route) : route.fallback()));
+  return async () => {
+    await expect.poll(() => angehalten.length).toBeGreaterThan(0);
+    return angehalten.shift()!;
+  };
+}
+
+/** Die Seite bekommt ihre neuen Daten später: Eilt eine Meldung ihnen voraus, steht daneben noch der alte Stand */
+export async function neueDatenSpaeter(page: Page): Promise<void> {
+  await page.route(SERVERFUNKTIONEN, async (route) => {
+    if (route.request().method() === "GET") await new Promise((weiter) => setTimeout(weiter, 500));
+    await route.fallback();
+  });
 }
 
 export const einstellungenNav = (p: Page) => p.getByRole("navigation", { name: "Bereiche der Einstellungen" });

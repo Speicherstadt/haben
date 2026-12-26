@@ -29,6 +29,15 @@ export async function bilder(page: Page, anzahl = 2): Promise<void> {
   await abgearbeitet(page);
 }
 
+/**
+ * Arbeitet in `feld` weiter, während eine Aktion läuft. Die neue Rollposition kennt der Router erst nach dem nächsten Bild;
+ * antwortet der Server vorher, stellt er nach dem Laden die alte her
+ */
+export async function weiterIn(page: Page, feld: Locator): Promise<void> {
+  await feld.focus();
+  await bilder(page);
+}
+
 /** Der Fokus liegt auf `element` und das Element im Fenster, erst nach zwei Bildern geprüft: Einem Knopf, der gesperrt wird oder verschwindet, nimmt Chromium den Fokus erst beim nächsten Zeichnen */
 export async function fokusAuf(page: Page, element: Locator): Promise<void> {
   await expect(element).toBeVisible();

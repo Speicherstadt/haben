@@ -4,7 +4,7 @@ import { day, SESSION } from "./daten.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { aufrufScheitert } from "./gestaltung.ts";
-import { fokusAuf, gehe, mitServerAufrufen, warteAufHydrierung } from "./warten.ts";
+import { fokusAuf, gehe, mitServerAufrufen, warteAufHydrierung, weiterIn } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { vorlageAnlegen, vorlageLoeschen } from "./serie.ts";
@@ -203,6 +203,11 @@ test("Das Formular führt ins Feld „Name“ und zurück auf seinen Knopf, Lös
   await anlegen.press("Enter");
   await expect(karte(page).getByRole("alert")).toBeVisible();
   await fokusAuf(page, anlegen);
+  // Mit der Eingabe geht auch die Meldung dazu weg
+  await karte(page).getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await expect(karte(page).getByRole("alert")).toHaveCount(0);
+  await hinzufuegen.press("Enter");
+  await feld.fill(NAME);
   await anlegen.press("Enter");
   await expect(meldung(`Markenprofil „${NAME}“ angelegt.`)).toBeVisible();
   await fokusAuf(page, hinzufuegen);
@@ -227,7 +232,7 @@ test("Das Formular führt ins Feld „Name“ und zurück auf seinen Knopf, Lös
   await feld.press("Enter");
   await server.wartet();
   const hex = page.getByRole("form", { name: "Akzentfarbe" }).getByLabel("Hex-Wert");
-  await hex.focus();
+  await weiterIn(page, hex);
   await server.freigeben();
   await expect(feld).toHaveCount(0);
   await expect(bearbeiten(NAME)).toBeEnabled();
@@ -246,6 +251,45 @@ test("Das Formular führt ins Feld „Name“ und zurück auf seinen Knopf, Lös
     .press("Enter");
   await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).press("Enter");
   await fokusAuf(page, meldung(`Markenprofil „${NAME}“ gelöscht.`));
+});
+
+test("Ein Markenprofil löschen, während man es bearbeitet oder schon woanders ist: Der Fokus bleibt (#4246)", async ({ page }) => {
+  const hinzufuegen = karte(page).getByRole("button", { name: "Markenprofil hinzufügen" });
+  const geloescht = karte(page)
+    .getByRole("status")
+    .filter({ hasText: `Markenprofil „${NAME}“ gelöscht.` });
+  const inZeile = (aktion: string) => karte(page).getByRole("button", { name: `${NAME} ${aktion}` });
+  const anlegen = async () => {
+    // Neu geladen ist das Standardprofil gewählt: Mit dem gewählten Profil würden auch die Karten darunter ersetzt
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    await hinzufuegen.press("Enter");
+    await karte(page).getByRole("form").getByLabel("Name", { exact: true }).fill(NAME);
+    await karte(page).getByRole("button", { name: "Markenprofil anlegen" }).press("Enter");
+    await expect(inZeile("löschen")).toBeVisible();
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+  };
+  const bestaetigen = () => page.getByRole("dialog").getByRole("button", { name: "Löschen" }).press("Enter");
+
+  // „Bearbeiten“ hat das Formular geöffnet und ist mit der Zeile weg: „Abbrechen“ führt auf „Hinzufügen“
+  await anlegen();
+  await inZeile("bearbeiten").press("Enter");
+  await inZeile("löschen").press("Enter");
+  await bestaetigen();
+  await fokusAuf(page, geloescht);
+  await karte(page).getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await fokusAuf(page, hinzufuegen);
+
+  await anlegen();
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await inZeile("löschen").press("Enter");
+  await bestaetigen();
+  await server.wartet();
+  const hex = page.getByRole("form", { name: "Akzentfarbe" }).getByLabel("Hex-Wert");
+  await weiterIn(page, hex);
+  await server.freigeben();
+  await expect(geloescht).toBeVisible();
+  await fokusAuf(page, hex);
 });
 
 test("Nach dem zehnten Markenprofil fehlt „hinzufügen“, der Fokus geht auf die Meldung (#4246)", async ({ page }) => {

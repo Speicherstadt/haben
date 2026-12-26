@@ -108,8 +108,8 @@ export function MarkenprofileCard({
     void run(async () => {
       const neu = id === "neu" ? await create({ data: eingabe }) : null;
       if (!neu) await update({ data: { id: id!, profil: eingabe } });
-      // sync und erst danach zuklappen: Das spätere Umsortieren nähme den Fokus wieder weg, und der Router stellt nach dem
-      // Laden die Rollposition von davor her, die zur Seite ohne Formular nicht mehr passt
+      // sync und erst danach zuklappen: Der Router stellt nach dem Laden die Rollposition von davor her, die zur Seite ohne
+      // Formular nicht mehr passt
       await router.invalidate({ sync: true });
       schliessen();
       if (neu) {
@@ -121,6 +121,12 @@ export function MarkenprofileCard({
         setNotice({ tone: "ok", text: `Markenprofil „${name}“ gespeichert.`, ruhig: true });
       }
     });
+  }
+
+  function abbrechen() {
+    schliessen();
+    // Die Ablehnung galt der Eingabe, die damit weg ist
+    setNotice((notice) => (notice?.tone === "danger" ? null : notice));
   }
 
   return (
@@ -167,7 +173,7 @@ export function MarkenprofileCard({
             kostenstellen={kostenstellen}
           />
           <div className="actions">
-            <button type="button" className="btn" onClick={schliessen} disabled={busy}>
+            <button type="button" className="btn" onClick={abbrechen} disabled={busy}>
               Abbrechen
             </button>
             <button type="submit" className="btn btn-primary" disabled={busy}>

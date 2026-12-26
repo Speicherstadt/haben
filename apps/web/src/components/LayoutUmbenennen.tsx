@@ -48,7 +48,8 @@ export function LayoutUmbenennen({
         event.preventDefault();
         void run(async () => {
           await rename({ data: { id: layout.id, name } });
-          feldZu();
+          // Nach Esc ist dieses Feld schon zu, und ein neu geöffnetes gehört nicht zu diesem Speichern
+          if (formular.current) feldZu();
           await router.invalidate();
           // Ruhig: Den neuen Namen zeigt die Zeile, und der Knopf mit dem Fokus bleibt im Bild
           setNotice({ tone: "ok", text: "Umbenannt.", ruhig: true });
