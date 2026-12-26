@@ -247,7 +247,7 @@ Einige Tests brauchen Werkzeuge oder Daten, die nicht überall da sind. Fehlen s
 | `zip`, `unzip` | Test des Pakets „Haben für Mein ELSTER“ schlägt fehl | ja | ja |
 | `cc` | ERiC-Tests mit nachgebauter Bibliothek übersprungen | nein | ja |
 | ERiC (`ERIC_HOME` oder `ERIC_DIR`) | Tests mit echtem ERiC übersprungen | nein | nein |
-| Netz beim ersten Lauf, danach reicht `.cache/dk-schemas` | Prüfung gegen die Schemas der Deutschen Kreditwirtschaft für SEPA übersprungen | ja | ja, aus dem Cache von GitHub Actions; fehlt dort und im Netz etwas, Fehler |
+| Netz, solange die Schemas nicht in `.cache/dk-schemas` liegen | Prüfung gegen die Schemas der Deutschen Kreditwirtschaft für SEPA übersprungen | ja | ja, sonst Fehler |
 | `HABEN_SUCHMESSUNG=1` | Messung der Schnellsuche mit den Mengen aus #617 übersprungen (`search-messung.test.ts`, [Entscheidung](adr/suche-postgres.md)); läuft ein bis zwei Minuten: `docker compose run --rm -u bun -e TEST_DATABASE_URL=postgres://haben:haben@db:5432/haben_test -e HABEN_SUCHMESSUNG=1 app bun --bun vitest run apps/web/src/server/functions/search-messung.test.ts` | mit `-e` | nachts und vor jedem Release (`ci-voll.yml`) |
 | `ERIC_DOKU` (Dokumentation von ERiC mit den Schemas für Lohnsteuerbescheinigung und Gewerbesteuer) | Schema-Tests in `packages/elster/src/lstb.test.ts` und `packages/elster/src/kst.test.ts` übersprungen | nein | nein |
 | Java, wenn `ERIC_DOKU` gesetzt ist | beide Schema-Tests schlagen fehl. Sonst brauchen nur `kosit` und `zugferd` Java (eigene Befehle, keine Tests) | nein | `kosit` und `zugferd` als eigene Jobs |
@@ -283,7 +283,7 @@ Ohne Linux x86_64 (arm64) laufen die Tests mit `ERIC_WORKER_COMMAND` wie unter [
 
 ### Schemas der SEPA-Überweisung und -Lastschrift
 
-`sepa.test.ts` (pain.001.001.09) und `sepa-lastschrift.test.ts` (pain.008.001.08) in `packages/core/src` prüfen die Dateien gegen das Schema von ISO 20022 und gegen das Technical Validation Subset der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens). Die ISO-Schemas dürfen frei weitergegeben werden und liegen in `packages/core/test-fixtures/sepa/`. Die der DK stehen auf ebics.de ohne Lizenzangabe und deshalb nicht im Repository: Die Tests laden sie von einem festen Commit, prüfen den SHA-256 und behalten sie in `.cache/dk-schemas`, die CI im Cache von GitHub Actions. Was ohne sie passiert, steht unter [Übersprungene Tests](#übersprungene-tests). Eine neue Version der Anlage 3 bringt neue Adressen und Prüfsummen in `sepa-test-schema.ts`.
+`sepa.test.ts` (pain.001.001.09) und `sepa-lastschrift.test.ts` (pain.008.001.08) in `packages/core/src` prüfen die Dateien gegen das Schema von ISO 20022 und gegen das Technical Validation Subset der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens). Die ISO-Schemas dürfen frei weitergegeben werden und liegen in `packages/core/test-fixtures/sepa/`. Die der DK stehen auf ebics.de ohne Lizenzangabe und deshalb nicht im Repository: Die Tests laden sie von einem festen Commit, prüfen den SHA-256 und behalten sie in `.cache/dk-schemas`, die CI im Cache von GitHub Actions. Was ohne sie passiert, steht unter [Übersprungene Tests](#übersprungene-tests). Bringt eine neue Version der Anlage 3 neue Schemas, kommen Adressen und Prüfsummen in `sepa-test-schema.ts`.
 
 ### KoSIT-Validator
 

@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 
 /*
  * Technical Validation Subsets der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens, Version 3.9, Stand 01.04.2025;
- * das für die Lastschrift gilt mit Version 26.11 ab 15.11.2026 weiter): veröffentlicht auf ebics.de ohne Lizenzangabe,
- * die Nutzungsbedingungen dort (https://www.ebics.de/de/informationen/nutzungsbedingungen) erlauben keine Weitergabe.
- * Deshalb nicht im Repository, sondern von einem festen Commit eines Projekts geladen, das sie unverändert führt (gleicher
- * SHA-256 wie die Dateien im ZIP DK-TVS_SEPA_GBIC_5zzglISO_Originale von ebics.de).
+ * Version 26.11 ab 15.11.2026 behält beide): veröffentlicht auf ebics.de ohne Lizenzangabe, die Nutzungsbedingungen dort
+ * (https://www.ebics.de/de/informationen/nutzungsbedingungen) erlauben keine Weitergabe. Deshalb nicht im Repository,
+ * sondern von einem festen Commit eines Projekts geladen, das sie unverändert führt (gleicher SHA-256 wie die Dateien im
+ * ZIP DK-TVS_SEPA_GBIC_5zzglISO_Originale von ebics.de).
  */
 const QUELLE = "https://raw.githubusercontent.com/MeinGrundeinkommen/konfipay/f6e1704d5bc93e77b995f9c0e8ccb75b59baa544/spec/schemas";
 const UEBERWEISUNG = {
@@ -95,8 +95,9 @@ export async function loadVerifiedSchema(
 
 /**
  * Immer beide Schemas, auch für einen Test, der nur eines braucht: Die SEPA-Tests laufen in der CI oft in verschiedenen
- * Teilen, und einen gespeicherten Cache mit nur einer Datei ergänzt GitHub nicht mehr. In der CI müssen beide da sein;
- * lokal ohne Netz und Zwischenspeicher null, dann wird die Prüfung übersprungen.
+ * Teilen, und einen gespeicherten Cache mit nur einer Datei ergänzt GitHub nicht mehr. In der CI müssen beide da sein.
+ * Ohne CI ergibt jeder Fehler null, auch eine falsche Prüfsumme, und die Prüfung wird übersprungen: nach einer Änderung an
+ * Adresse oder Prüfsumme die SEPA-Tests mit CI=1 laufen lassen.
  */
 export async function loadDkSchemas(
   laden: (url: string, sha256: string) => Promise<string> = loadVerifiedSchema,

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -75,6 +75,24 @@ describe("loadVerifiedSchema", () => {
     await expect(loadVerifiedSchema(URL_SCHEMA, hash, ohneNetz, ohnePause, ordner)).rejects.toThrow("network unreachable");
     await expect(loadVerifiedSchema(URL_SCHEMA, hash, async () => new Response(schema), ohnePause, ordner)).resolves.toBe(schema);
     expect(await readFile(datei, "utf8")).toBe(schema);
+  });
+
+  it("creates the folder, which a fresh checkout does not have", async () => {
+    const neu = join(ordner, ".cache", "dk-schemas");
+    await loadVerifiedSchema(URL_SCHEMA, hash, async () => new Response(schema), ohnePause, neu);
+
+    expect(await readdir(neu)).toEqual([`${hash}.xsd`]);
+  });
+
+  it("does not touch the stored file while another run is reading it", async () => {
+    const datei = join(ordner, `${hash}.xsd`);
+    await writeFile(datei, "<schema>changed</schema>");
+    const leser = await open(datei);
+    await loadVerifiedSchema(URL_SCHEMA, hash, async () => new Response(schema), ohnePause, ordner);
+    const gelesen = await leser.readFile("utf8");
+    await leser.close();
+
+    expect(gelesen).toBe("<schema>changed</schema>");
   });
 
   it("returns the schema even if it cannot be stored", async () => {
