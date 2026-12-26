@@ -509,6 +509,12 @@ describe("Zusammengehörige Felder beim Kontowechsel (#521)", () => {
     expect(kette.mapping.columns).toMatchObject({ type: 2, purpose: 3, counterpartyName: null });
   });
 
+  it("nimmt ein Feld von Konto A, für das Haben nichts vorschlägt, auch neben einer eigenen Änderung nicht mit", () => {
+    const datei = lies("Buchungstag;Betrag;Zweck;Notiz;Kürzel\n01.10.2026;-5,00;Miete;privat;M1\n");
+    const { danach } = wechsel(datei, { amount: 1, type: 3, bankReference: 4 }, { purpose: 4, bankReference: null });
+    expect(danach.mapping.columns).toMatchObject({ amount: 1, purpose: 4, type: null, bankReference: null });
+  });
+
   it("Verwendungszweck und seine weiteren Spalten aus einer Vorlage bleiben zusammen", () => {
     const datei = lies(new Uint8Array(readFileSync(new URL("../../../../packages/import/test-fixtures/ing-business/datev.csv", import.meta.url))));
     const vorschlag = zuordnungBeginnen(datei, null).mapping;
@@ -523,6 +529,10 @@ describe("Zusammengehörige Felder beim Kontowechsel (#521)", () => {
     // Selbst gewählter Zweck: ohne die 13 Spalten des Vorschlags. Unberührt gilt der Vorschlag ganz
     const zweck = wechsel(datei, kontoA, { purpose: spalte("Auftraggebername 1") }).danach.mapping;
     expect(zweck.extraPurposeColumns ?? []).toEqual([]);
+    // Hatte schon Konto A weitere Spalten, bleiben sie beim selbst gewählten Zweck: Er steht da wie in der Vorschau davor
+    const weitere = [spalte("Verwendungszweck 3"), spalte("Verwendungszweck 4")];
+    const mitWeiteren = wechsel(datei, kontoA, { purpose: spalte("Verwendungszweck 2") }, { extraPurposeColumns: weitere }).danach.mapping;
+    expect(mitWeiteren).toMatchObject({ columns: { purpose: spalte("Verwendungszweck 2") }, extraPurposeColumns: weitere });
     expect(wechsel(datei, kontoA, { counterpartyName: spalte("Auftraggebername 1") }).danach.mapping.extraPurposeColumns).toEqual(
       vorschlag.extraPurposeColumns,
     );
@@ -779,6 +789,28 @@ describe("Text am Konto nach dem Wechsel (#521)", () => {
     expect(text(spalteWaehlen(danach, "purpose", null))).toBe(`${vorschlag}${betrag}`);
     // Der nächste Wechsel behält auch die spätere Änderung
     expect(text(wechseln(hakenSetzen(danach, false), FREMD))).toBe(`${vorschlag}${betrag}${pruefe}`);
+  });
+
+  it("vergleicht mit dem Vorschlag für die gezeigte Kopfzeile, auch wenn Haben von selbst eine andere nähme", () => {
+    const datei = [
+      { line: 1, cells: ["Auszug", "Musterbank", "Girokonto", "EUR"] },
+      { line: 2, cells: ["Buchungstag", "Zweck", "Betrag"] },
+      { line: 3, cells: ["01.10.2026", "Miete", "-5,00"] },
+    ];
+    const start = zuordnungBeginnen(datei, { header: datei[1]!.cells, columns: { bookingDate: 0, amount: 2 }, amountFormat: "de" });
+    const danach = zuordnungFuerKonto(spalteWaehlen(start, "valueDate", 0), datei, null);
+    expect(danach).toMatchObject({ headerRow: 1, zurueckgesetzt: true, mapping: { columns: { amount: 2, purpose: 1 } } });
+    expect(text(danach)).toBe(`${vorschlag}.${pruefe}`);
+  });
+
+  it("merkt sich, woher Haken und Betrag kommen, neben der Zuordnung: Was an den Server geht, nennt nur deren Felder", () => {
+    const danach = wechseln(spalteWaehlen(zuordnungBeginnen(DATEI, mit({ amount: 4 }, { invertSign: true })), "amount", 5));
+    expect(danach).toMatchObject({ haken: "voriges Konto", betragBehalten: { columns: { amount: 5 } } });
+    const bekannt = ["header", "columns", "amountFormat", "extraPurposeColumns", "invertSign"];
+    for (const { mapping } of [danach, hakenSetzen(danach, true), wechseln(hakenSetzen(danach, true), FREMD)]) {
+      expect(Object.keys(mapping).filter((key) => !bekannt.includes(key))).toEqual([]);
+      expect(Object.keys(mapping.columns).sort()).toEqual(BANK_CSV_FIELDS.map(({ key }) => key).sort());
+    }
   });
 
   it("bittet nicht, wenn die Warnung zu „Soll/Haben-Kennzeichen“ es schon tut", () => {
