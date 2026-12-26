@@ -40,13 +40,15 @@ import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumb
  * ungenannt.
  *
  * Nicht geprüft sind Ausbuchungen ohne gespeicherten Anteil und Kursdifferenzen. Neben einer offenen Korrektur mit einem neuen
- * Satz weist Haben eine Ausbuchung seit #2136 ab; eine ältere ist so nachgerechnet, als gäbe es diese Korrektur noch nicht. Hat
- * eine Version vor #2136 mehr ausgebucht, als nach der offenen Korrektur übrig war, nennt der Abgleich die Rechnung, rechnet das
- * erwartete Entgelt aber mit dem zu hohen Betrag.
+ * Satz weist Haben eine Ausbuchung seit #2136 ab; eine ältere ist so nachgerechnet, als gäbe es keine der offenen Korrekturen.
+ * Hat eine Version vor #2136 mehr ausgebucht, als nach der offenen Korrektur übrig war, nennt der Abgleich die Rechnung, rechnet
+ * das erwartete Entgelt aber mit dem zu hohen Betrag.
  *
  * Weitere Grenzen:
  * - Ist: Sind zwei Ausbuchungen entgegengesetzt falsch und die Zahlungen danach in zwei Jahren, kann das eine Jahr als Ausgleich
  *   des anderen gelten; genannt ist die Rechnung dann nur in einem.
+ * - Ist: Räumte eine Ausbuchung neben einer offenen Korrektur mit einem neuen Satz genau den Rest nach dieser Korrektur, gilt sie
+ *   als Teil und ist zu Unrecht genannt. Die Umsatzsteuer stimmt, neu gebucht verschwindet der Eintrag.
  * - Soll mit Leistungsdatum: Hat eine Zahlung den Fehler mitgetragen und sind Ausbuchung und Rechnung zurückgenommen, bleibt das
  *   Jahr der Zahlung ungenannt.
  * - Abweichendes Wirtschaftsjahr: Endet es mitten im Kalenderjahr und ist nur dieser Teil abgeschlossen, zählen auch die
