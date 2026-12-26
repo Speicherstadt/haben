@@ -108,7 +108,7 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   useFokusNachSperre(action.busy);
   // Nach Namen sortiert: Umbenennen kann Zeilen vertauschen
-  useFokusBeimUmsortieren();
+  const liste = useFokusBeimUmsortieren<HTMLUListElement>(layouts.map((layout) => layout.id).join());
 
   const leer = layouts.length === 0;
   return (
@@ -120,7 +120,7 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
             Noch keine eigenen Layouts.
           </p>
         ) : (
-          <ul className="own-layouts" data-scrolls={layouts.length >= 7 || undefined}>
+          <ul ref={liste} className="own-layouts" data-scrolls={layouts.length >= 7 || undefined}>
             {layouts.map((layout) => (
               <OwnLayout
                 key={layout.id}
@@ -203,14 +203,23 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
               await rename({ data: { id: layout.id, name } });
               feldZu();
               await router.invalidate();
-            }, "Umbenannt.");
+              // Ruhig: Den neuen Namen zeigt die Zeile, und der Knopf mit dem Fokus bleibt im Bild
+              setNotice({ tone: "ok", text: "Umbenannt.", ruhig: true });
+            });
           })}
         >
           <input ref={feld} aria-label={`Neuer Name für ${layout.name}`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           <button type="submit" className="btn btn-sm" disabled={busy}>
             Speichern
           </button>
-          <button type="button" className="btn btn-sm" onClick={feldZu}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              feldZu();
+              setNotice(null);
+            }}
+          >
             Abbrechen
           </button>
         </form>
@@ -237,7 +246,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
         <button ref={umbenennen} type="button" className="btn btn-sm" aria-label={`${layout.name} umbenennen`} onClick={feldAuf}>
           Umbenennen
         </button>
-        <button type="button" className="btn btn-sm btn-danger" aria-label={`${layout.name} löschen`} onClick={() => setDeleting(true)}>
+        <button type="button" className="btn btn-sm btn-danger" disabled={busy} aria-label={`${layout.name} löschen`} onClick={() => setDeleting(true)}>
           Löschen
         </button>
       </div>

@@ -313,6 +313,16 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   await expect(feld).toHaveCount(0);
   await fokusAuf(page, umbenennen);
 
+  // Lehnt Haben den Namen ab, bleibt das Feld offen; nach „Abbrechen“ ist auch die Meldung weg
+  await umbenennen.press("Enter");
+  await feld.fill("Beistil");
+  await page.keyboard.press("Enter");
+  await expect(eigene(page).getByRole("alert")).toContainText("Es gibt schon ein Layout");
+  await fokusAuf(page, feld);
+  await eigene(page).getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await expect(eigene(page).getByRole("alert")).toHaveCount(0);
+  await fokusAuf(page, umbenennen);
+
   await umbenennen.press("Enter");
   await feld.fill("Zweitstil");
   await eigene(page).getByRole("button", { name: "Speichern" }).press("Enter");
@@ -335,6 +345,8 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   await eigene(page).getByRole("button", { name: "Beistil umbenennen", exact: true }).press("Enter");
   const naechstes = eigene(page).getByLabel("Neuer Name für Beistil");
   await naechstes.fill("Beist");
+  // Zwei Aktionen zugleich nähmen sich Meldung und Fokus gegenseitig weg
+  await expect(eigene(page).getByRole("button", { name: "Beistil löschen", exact: true })).toBeDisabled();
   weiter();
   await expect(zeilen.last()).toContainText("Hausstil");
   await fokusAuf(page, naechstes);
@@ -349,10 +361,49 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   await expect(erledigt(page, "Gelöscht. Wo es zugeordnet war")).toBeVisible();
   await fokusAuf(page, naechstes);
 
+  // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus
+  await page.route("**/_serverFn/**", (route) => route.abort(), { times: 1 });
+  await loeschenDruecken(page, "Beistil");
+  await expect(eigene(page).getByRole("alert")).toBeVisible();
+  await fokusAuf(page, eigene(page).getByRole("button", { name: "Beistil löschen", exact: true }));
+
   // Mit dem letzten Layout ist auch die Liste weg, die Meldung bleibt
   await loeschen(page, "Beistil");
   await fokusAuf(page, erledigt(page, "Gelöscht. Wo es zugeordnet war"));
   await expect(karte(page).getByText("Noch keine eigenen Layouts.")).toBeVisible();
+  await page.context().close();
+});
+
+test("Lange Liste: Der Knopf mit dem Fokus und die Meldung nach dem Ersetzen bleiben im Bild (#4225)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const vorlage = await startvorlage(page);
+  const namen = ["L1", "L2", "L3", "L4", "L5", "L6", "L7"];
+  for (const name of namen) {
+    await datei(page, name, vorlage);
+    await expect(eigene(page).getByRole("link", { name: `${name} herunterladen`, exact: true })).toBeVisible();
+  }
+  const umbenennen = async (alt: string, neu: string) => {
+    await eigene(page)
+      .getByRole("button", { name: `${alt} umbenennen`, exact: true })
+      .press("Enter");
+    await eigene(page).getByLabel(`Neuer Name für ${alt}`).fill(neu);
+    await page.keyboard.press("Enter");
+    const knopf = eigene(page).getByRole("button", { name: `${neu} umbenennen`, exact: true });
+    await fokusAuf(page, knopf);
+    await expect(knopf).toBeInViewport({ ratio: 1 });
+  };
+  // Ab sieben rollt die Liste: Die Zeile wandert ans Ende und wieder an den Anfang
+  await umbenennen("L1", "L9");
+  await umbenennen("L9", "L0");
+
+  // Quer am Handy passen Zeile und Meldung nicht zugleich ins Bild
+  await page.setViewportSize({ width: 844, height: 390 });
+  await umbenennen("L0", "L1");
+  await dateiWaehlen(page, eigene(page).getByRole("button", { name: "L1 ersetzen" }), `${vorlage}\n// geändert\n`);
+  await expect(erledigt(page, "„L1“ geprüft und ersetzt.")).toBeVisible();
+  await bilder(page);
+  await expect(erledigt(page, "„L1“ geprüft und ersetzt.")).toBeInViewport({ ratio: 1 });
+  for (const name of namen) await loeschen(page, name);
   await page.context().close();
 });
 
