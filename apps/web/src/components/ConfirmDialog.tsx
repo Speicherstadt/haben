@@ -30,8 +30,8 @@ type ConfirmDialogProps = {
    */
   zweite?: { label: string; onConfirm: () => void };
   /**
-   * Der Auslöser, der nach dem Schließen den Fokus erhält, wenn sich die Rückfrage erst mit der Antwort des Servers öffnet
-   * (#4135): Er ist dann noch gesperrt und der Fokus liegt auf body. Sonst das Element, das ihn beim Öffnen hatte
+   * Der Auslöser, der nach dem Schließen den Fokus erhält, wenn er beim Öffnen noch gesperrt ist, weil die Rückfrage erst mit
+   * der Antwort des Servers kommt (#4135): Der Fokus liegt dann auf body. Sonst das Element, das ihn beim Öffnen hatte
    */
   fokusDanach?: RefObject<HTMLElement | null>;
   /** Die Folgen, als ein oder mehrere Absätze */

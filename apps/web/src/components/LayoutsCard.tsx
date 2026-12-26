@@ -269,6 +269,7 @@ function LayoutReplace({ layout, busy, run, setNotice }: { layout: LayoutRow } &
         accept=".typ,text/plain"
         disabled={busy}
         inputLabel={`Neue Datei für ${layout.name}`}
+        aria-label={`${layout.name} ersetzen`}
         knopfRef={knopf}
         onFiles={([file]) => file && readText(file).then((source) => replaceWith(source))}
       >

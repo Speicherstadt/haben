@@ -136,7 +136,7 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   const zeile = karte(page).getByRole("listitem").filter({ hasText: "Mit Paket" });
 
   // Ersetzen fragt bei geänderter Vorlage erneut; nach dem Abbruch steht der Fokus auf dem Knopf der Zeile
-  const ersetzen = zeile.getByRole("button", { name: "Ersetzen" });
+  const ersetzen = zeile.getByRole("button", { name: "Mit Paket ersetzen" });
   const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), ersetzen.press("Enter")]);
   await auswahl.setFiles({ name: "Mit Paket.typ", mimeType: "text/plain", buffer: Buffer.from(`${quelltext}\n// geändert\n`) });
   await abbrechen();
