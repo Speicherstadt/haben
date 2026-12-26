@@ -108,3 +108,30 @@ test("Unterlage hochladen, öffnen, umbenennen und löschen", async ({ page }) =
   await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).click();
   await expect(page).toHaveURL(/\/kontakte(\?|$)/);
 });
+
+test("Rutscht eine Unterlage durch ein neues Datum hinter „n weitere“, bleibt der Fokus in der Karte", async ({ page }) => {
+  await kontaktAnlegen(page, { ...KUNDE, name: "ZZZ Unterlagen Sortierung GmbH" });
+  const karte = page.getByRole("region", { name: "Unterlagen", exact: true });
+  const hinzufuegen = karte.getByRole("button", { name: "Unterlage hinzufügen" });
+  const neu = page.getByRole("dialog", { name: "Unterlage hinzufügen" });
+  for (const nummer of [1, 2, 3, 4, 5, 6, 7]) {
+    await hinzufuegen.click();
+    await neu.getByLabel("Datei").setInputFiles(pdf(`Vertrag ${nummer}.pdf`));
+    await neu.getByLabel("Datum").fill(`0${nummer}.03.2026`);
+    await neu.getByRole("button", { name: "Hinzufügen" }).click();
+    await expect(neu).toBeHidden();
+  }
+  await expect(karte.getByRole("button", { name: "2 weitere" })).toBeVisible();
+
+  await karte.getByRole("button", { name: "Vertrag 7 ändern" }).click();
+  const aendern = page.getByRole("dialog", { name: "Unterlage ändern" });
+  await aendern.getByLabel("Datum").fill("01.01.2026");
+  await aendern.getByRole("button", { name: "Speichern" }).click();
+  await expect(aendern).toBeHidden();
+  await expect(karte.getByRole("button", { name: "Vertrag 7 ändern" })).toBeHidden();
+  await expect(hinzufuegen).toBeFocused();
+
+  // Mit Unterlagen lässt er sich nicht löschen
+  await page.getByRole("button", { name: "Archivieren" }).click();
+  await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
+});
