@@ -308,6 +308,33 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     );
   });
 
+  it("beendet die Verbindung auch, wenn dasselbe Refresh-Token gleichzeitig zweimal kommt", async () => {
+    const connection = await connect();
+    const form = { grant_type: "refresh_token", refresh_token: connection.refresh_token, client_id: connection.clientId };
+    // Die gesperrte Zeile hält beide Anfragen an, nachdem sie das noch gültige Token gelesen haben
+    const beide = await sql.begin(async (tx) => {
+      await tx`select 1 from mcp_tokens for update`;
+      const anfragen = Promise.all([token(form), token(form)]);
+      await expect
+        .poll(
+          async () => {
+            const [wartend] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+            return wartend!.n;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(2);
+      return { anfragen };
+    });
+    const antworten = await beide.anfragen;
+    expect(antworten.map((a) => a.status).sort()).toEqual([200, 400]);
+    const erneuert = antworten.find((a) => a.status === 200)!.body;
+    expect((await rpc(String(erneuert.access_token))).status).toBe(401);
+    expect((await mcp.listMcpTokens())[0]!.status).toBe("widerrufen");
+    const ereignisse = await sql`select * from token_events`;
+    expect(ereignisse.filter((e) => JSON.stringify(e).includes("doppelt benutzt"))).toHaveLength(1);
+  });
+
   it("widerrufen in den Einstellungen sperrt Access- und Refresh-Token", async () => {
     const connection = await connect();
     await mcp.revokeMcpToken(actor, (await mcp.listMcpTokens())[0]!.id);
