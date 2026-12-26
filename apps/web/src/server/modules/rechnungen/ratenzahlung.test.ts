@@ -1,6 +1,6 @@
 import type { DunningDocument, RatenzahlungDocument } from "@haben/dokumente";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { ratenHindernis } from "./ratenzahlung-aendern.ts";
@@ -211,8 +211,8 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       const zinsen = Math.round((30_000 * 1027 * 39) / 3_650_000) + Math.round((40_000 * 1027 * 10) / 3_650_000);
       expect({ open, interest, interestDays, total }).toEqual({ open: 70_000, interest: zinsen, interestDays: 39, total: 70_000 + 250 + zinsen });
       expect(gesetzt.mahnungen[0]!.raten).toEqual([
-        { nr: 1, von: 6, dueDate: "2026-11-02", open: 30_000 },
-        { nr: 2, von: 6, dueDate: "2026-12-01", open: 40_000 },
+        { nr: 1, von: 6, dueDate: "2026-11-02", vereinbart: "2026-11-02", open: 30_000 },
+        { nr: 2, von: 6, dueDate: "2026-12-01", vereinbart: "2026-12-01", open: 40_000 },
       ]);
     });
 
@@ -256,6 +256,47 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
 
       expect((await rechnungen.overdueInvoices("2026-11-10"))[0]).toMatchObject({ faellig: { betrag: 40_000 - 11_900 } });
+    });
+  });
+
+  describe("Anzeige außerhalb der Rechnungsliste", () => {
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-02T10:00:00Z") });
+      await vereinbaren();
+      await mahnung("2026-11-10");
+      await zahlung(40_000, "2026-11-20");
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("nennt auf der Kontaktseite die verpasste Rate, nicht den ganzen Rest", async () => {
+      const { contactHistory } = await import("../archiv/index.ts");
+      const { sales } = await contactHistory(kunde, "2026-12-02");
+      expect(sales.rows).toMatchObject([{ statusFacts: { listStatus: "ueberfaellig", raten: { stand: [{ open: 0 }, { open: 40_000 }, {}, {}, {}, {}] } } }]);
+    });
+
+    it("nennt in der Schnellsuche die verpasste Rate und keine Mahnung zu einer schon bezahlten", async () => {
+      const { hits } = await rechnungen.searchInvoices({ id: invoiceId }, { includeDrafts: false });
+      expect(hits).toMatchObject([{ listStatus: "ueberfaellig", raten: { stand: [{ open: 0 }, { open: 40_000 }, {}, {}, {}, {}] }, dunning: null }]);
+      await mahnung("2026-12-02");
+      expect((await rechnungen.searchInvoices({ id: invoiceId }, { includeDrafts: false })).hits).toMatchObject([{ dunning: { level: 1 } }]);
+    });
+  });
+
+  describe("Ausbuchen und Stornieren", () => {
+    it("füllt mit einer Ausbuchung die Raten der Reihe nach", async () => {
+      await vereinbaren();
+      await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId, date: "2026-11-20", amount: 60_000 });
+      expect(await inDerListe("2026-12-02")).toMatchObject({ dueDate: "2026-12-01", open: 180_000 });
+      expect((await rechnungen.overdueInvoices("2026-12-02"))[0]).toMatchObject({ faellig: { betrag: 20_000 } });
+    });
+
+    it("fordert nach dem Storno keine Rate mehr", async () => {
+      await vereinbaren();
+      await rechnungen.cancelInvoice(actor, invoiceId, "2026-11-20");
+      expect(await inDerListe("2026-12-02")).toMatchObject({ listStatus: "storniert", dueDate: "2026-09-15", open: 0 });
+      expect(await rechnungen.overdueInvoices("2026-12-02")).toEqual([]);
     });
   });
 
@@ -346,6 +387,14 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       await rechnungen.ratenzahlungAufheben(actor, invoiceId, VEREINBART);
       await expect(rechnungen.sendRatenzahlungMail(actor, id, mail)).rejects.toThrow("aufgehoben");
       await expect(rechnungen.ratenzahlungMailDraft(crypto.randomUUID())).rejects.toThrow("nicht gefunden");
+    });
+
+    it("geht nicht mehr hinaus, wenn an der Rechnung nichts mehr offen ist", async () => {
+      const { id } = await vereinbaren();
+      await zahlung(240_000, "2026-11-01");
+      const mail = { to: "rechnung@nordwerk.example", subject: "Raten", body: "Anbei." };
+      await expect(rechnungen.sendRatenzahlungMail(actor, id, mail)).rejects.toThrow("nichts mehr offen");
+      await expect(rechnungen.ratenzahlungMailDraft(id)).rejects.toThrow("nichts mehr offen");
     });
 
     it("nennt in der Mail zur Mahnung die Fälligkeit der ersten fehlenden Rate", async () => {

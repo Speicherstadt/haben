@@ -373,6 +373,8 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     });
     const erste = await (await request(bearer, `/rechnungen/${id}/mahnungen`, { level: 1 })).json();
     expect(erste).toMatchObject({ gemahnt: true, open: 1_190, total: 1_190 });
+    // Die Einleitung spricht von der Rate, nicht davon, dass zur Rechnung noch nichts eingegangen sei
+    expect(await sql`select intro from dunnings`).toEqual([{ intro: expect.stringContaining("die unten genannte Rate") }]);
     expect((await (await request(bearer, "/offene-posten")).json()).receivables.data).toMatchObject([
       { id, dueDate: "2026-10-20", gross: 1_190, open: 1_190, daysOverdue: 5, installment: { number: 1, count: 2 } },
       { id, dueDate: "2026-11-20", gross: 1_190, open: 1_190, daysOverdue: 0, installment: { number: 2, count: 2 } },

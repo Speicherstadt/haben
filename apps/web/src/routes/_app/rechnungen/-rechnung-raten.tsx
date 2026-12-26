@@ -60,7 +60,7 @@ export function Ratenzahlung({
           <span className="small muted">
             {liftedOn ? (
               `aufgehoben am ${formatDate(liftedOn)}`
-            ) : inhaber ? (
+            ) : aenderbar ? (
               <button type="button" className="link-button" onClick={() => onMail(id)}>
                 per E-Mail
               </button>

@@ -92,4 +92,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (articleInputSchema in stammdaten/articles.ts).
 // 50: Vermerk zur E-Rechnung am Lieferanten (eInvoiceExemption, #4058). Eine ältere Datei hat keinen; ihre Kontakte kommen ohne
 // an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 50;
+// 51: E-Mail-Vorlage „Ratenzahlung“ (#4065). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz kennt die
+// Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
+export const SETTINGS_EXPORT_VERSION = 51;

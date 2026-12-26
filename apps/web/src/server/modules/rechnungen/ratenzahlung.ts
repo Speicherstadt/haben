@@ -35,11 +35,15 @@ export function mitRaten(faelligLautRechnung: string, plan: Ratenplan | undefine
   };
 }
 
-/** Die Vereinbarung zurück aus dem Stand, um ihn mit einem anderen offenen Betrag zu rechnen; `calledOn` steckt schon in den Terminen */
-export const planAus = ({ agreedOn, calledOn, stand }: RatenStand): Ratenplan => ({ agreedOn, calledOn, installments: stand });
+/** Die Vereinbarung zurück aus dem Stand, um ihn mit einem anderen offenen Betrag zu rechnen */
+export const planAus = ({ agreedOn, calledOn, stand }: RatenStand): Ratenplan => ({
+  agreedOn,
+  calledOn,
+  installments: stand.map(({ vereinbart, amount }) => ({ dueDate: vereinbart, amount })),
+});
 
 /** Eine fehlende Rate auf der Mahnung */
-export interface GemahnteRate extends Pick<OffeneRate, "nr" | "dueDate" | "open"> {
+export interface GemahnteRate extends Pick<OffeneRate, "nr" | "dueDate" | "vereinbart" | "open"> {
   von: number;
 }
 
@@ -55,7 +59,11 @@ export function faelligeForderung(invoice: { open: Cents; dueDate: string; raten
   const { open, dueDate, raten } = invoice;
   if (!raten) return { betrag: dueDate < today ? open : 0, seit: dueDate, raten: null };
   const fehlend = fehlendeRaten(raten.stand, today);
-  return { betrag: summeOffen(fehlend), seit: dueDate, raten: fehlend.map((r) => ({ nr: r.nr, von: raten.stand.length, dueDate: r.dueDate, open: r.open })) };
+  return {
+    betrag: summeOffen(fehlend),
+    seit: dueDate,
+    raten: fehlend.map(({ nr, dueDate: termin, vereinbart, open: offen }) => ({ nr, von: raten.stand.length, dueDate: termin, vereinbart, open: offen })),
+  };
 }
 
 /** Fälligkeit, die eine frühere Mahnung meint: bei einer Ratenzahlung der Termin der ersten Rate, die sie gefordert hat */

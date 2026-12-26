@@ -85,7 +85,7 @@ describe("Auskunft unter dem Status", () => {
     );
     // Ratenzahlung (#4065): die nächste Rate, überfällig nur, was an Raten fehlt
     const raten = (...open: number[]) => ({
-      stand: open.map((o, i) => ({ nr: i + 1, amount: 100_000, open: o, dueDate: ["2026-10-02", "2026-11-10", "2026-12-06"][i]! })),
+      stand: ["2026-10-02", "2026-11-10", "2026-12-06"].map((dueDate, i) => ({ nr: i + 1, amount: 100_000, open: open[i]!, dueDate, vereinbart: dueDate })),
     });
     expect(invoiceStatusDetail({ ...invoice, listStatus: "teilbezahlt", raten: raten(0, 0, 100_000) })).toBe("Rate 3 von 3 fällig 06.12.");
     expect(invoiceStatusDetail({ ...invoice, listStatus: "ueberfaellig", raten: raten(0, 40_000, 100_000) })).toBe(

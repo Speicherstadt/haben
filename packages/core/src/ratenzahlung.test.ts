@@ -112,7 +112,7 @@ describe("Stand der Raten (#4065)", () => {
   });
 
   it("nennt die erste Rate, an der noch etwas fehlt", () => {
-    expect(naechsteRate(ratenStand(plan(), 200_000))).toEqual({ nr: 2, dueDate: "2027-02-01", amount: 40_000, open: 40_000 });
+    expect(naechsteRate(ratenStand(plan(), 200_000))).toEqual({ nr: 2, dueDate: "2027-02-01", vereinbart: "2027-02-01", amount: 40_000, open: 40_000 });
     expect(naechsteRate(ratenStand(plan(), 0))).toBeNull();
   });
 
@@ -145,5 +145,20 @@ describe("Mahnbeträge mit Raten (#4065)", () => {
     });
     const erwartet = lateInterest(40_000, 1_027, 62) + lateInterest(40_000, 1_027, 31) + lateInterest(40_000, 1_027, 3);
     expect(mahnung).toMatchObject({ open: 120_000, interest: erwartet, interestDays: 62, total: 120_000 + 250 + erwartet });
+  });
+
+  it("verzinst nach „Rest fällig stellen“ die späteren Raten erst ab dem vereinbarten Termin (§ 286 Abs. 2 Nr. 1 BGB)", () => {
+    const zinsen = (raten: ReturnType<typeof fehlendeRaten>, date: string) =>
+      dunningAmounts({ open: summeOffen(raten), dueDate: raten[0]!.dueDate, date, fee: 0, flatFee: false, interestRate: 1_027, raten });
+    const faelligGestellt = fehlendeRaten(ratenStand(plan({ calledOn: "2027-02-10" }), 240_000), "2027-02-20");
+    // Gefordert ist alles, verzinst nur, was am 01.01. und am 01.02. verpasst wurde
+    expect(zinsen(faelligGestellt, "2027-02-20")).toMatchObject({
+      open: 240_000,
+      interest: lateInterest(40_000, 1_027, 50) + lateInterest(40_000, 1_027, 19),
+      interestDays: 50,
+    });
+    // Vor dem ersten Termin fällig gestellt: noch gar keine Zinsen
+    const vorher = fehlendeRaten(ratenStand(plan({ calledOn: "2026-12-22" }), 240_000), "2026-12-28");
+    expect(zinsen(vorher, "2026-12-28")).toMatchObject({ open: 240_000, interest: 0, interestDays: 0 });
   });
 });

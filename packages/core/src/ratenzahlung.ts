@@ -24,6 +24,8 @@ export interface Ratenplan {
 
 /** Eine Rate mit dem, was an ihr noch fehlt; `dueDate` ist der Tag, der heute gilt */
 export interface OffeneRate extends Rate {
+  /** Vereinbarter Termin; nach „Rest fällig stellen“ kann er noch bevorstehen */
+  vereinbart: string;
   /** Ab 1 */
   nr: number;
   open: Cents;
@@ -80,7 +82,13 @@ export function ratenStand({ installments, calledOn }: Pick<Ratenplan, "installm
   return installments.map(({ dueDate, amount }, i) => {
     const spaetere = installments.slice(i + 1).reduce((s, r) => s + r.amount, 0);
     const fehlt = Math.max(0, open - spaetere);
-    return { nr: i + 1, dueDate: calledOn && calledOn < dueDate ? calledOn : dueDate, amount, open: i === 0 ? fehlt : Math.min(amount, fehlt) };
+    return {
+      nr: i + 1,
+      dueDate: calledOn && calledOn < dueDate ? calledOn : dueDate,
+      vereinbart: dueDate,
+      amount,
+      open: i === 0 ? fehlt : Math.min(amount, fehlt),
+    };
   });
 }
 

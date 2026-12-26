@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
+import { today } from "../../today.ts";
 import { copyAddress, MailError, send } from "../mail/index.ts";
 import { withCurrentBuyer } from "./invoice-document.ts";
 import { blindCopy, legalSignature, loadInvoice, mailBody, type OutgoingMail, outgoingMailSchema } from "./invoice-mail.ts";
+import { listInvoices } from "./invoices.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { ratenzahlungValues } from "./mail-werte.ts";
@@ -17,6 +19,9 @@ async function lade(id: string) {
   const [plan] = await db.select().from(schema.installmentPlans).where(eq(schema.installmentPlans.id, id));
   if (!plan) throw new MailError("Ratenzahlung nicht gefunden.");
   if (plan.liftedOn) throw new MailError("Diese Ratenzahlung ist aufgehoben.");
+  // Bezahlt, ausgebucht oder storniert: Das Schreiben forderte Raten, die der Kunde nicht mehr schuldet
+  const [listed] = await listInvoices(today(), plan.invoiceId);
+  if (!listed || listed.open <= 0) throw new MailError("An dieser Rechnung ist nichts mehr offen, die Ratenzahlung geht nicht mehr hinaus.");
   const invoice = await loadInvoice(plan.invoiceId);
   // `{kunde}` nennt denselben Namen wie das Schreiben
   const buyer = invoice.buyer && (await withCurrentBuyer(db, invoice.buyer, invoice.contactId));

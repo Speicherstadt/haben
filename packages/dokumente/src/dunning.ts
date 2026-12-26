@@ -62,7 +62,7 @@ export function dunningPdfData(doc: DunningDocument) {
   if (amounts.flatFee) rows.push({ label: "Verzugspauschale (§ 288 Abs. 5 BGB)", value: formatEuro(amounts.flatFee) });
   if (amounts.interest) {
     rows.push({
-      label: `Verzugszinsen ${dunningRate(amounts.interestRate)} p. a. ${raten && raten.length > 1 ? "je Rate ab deren Termin" : `für ${amounts.interestDays} Tage`}`,
+      label: `Verzugszinsen ${dunningRate(amounts.interestRate)} p. a. ${raten && raten.length > 1 ? "je Rate ab dem vereinbarten Termin" : `für ${amounts.interestDays} Tage`}`,
       value: formatEuro(amounts.interest),
     });
   }

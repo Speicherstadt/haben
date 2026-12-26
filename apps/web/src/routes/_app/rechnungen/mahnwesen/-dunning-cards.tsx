@@ -174,7 +174,7 @@ export function ClaimTotals({
     { label: amounts.flatFee > 0 ? "Mahngebühr, soweit über der Pauschale" : "Mahngebühr", cents: amounts.fee },
     { label: "Verzugspauschale", cents: amounts.flatFee },
     {
-      label: `Zinsen ${percent(amounts.interestRate)} ${raten > 1 ? "je Rate ab deren Termin" : `für ${tageText(amounts.interestDays)}`}`,
+      label: `Zinsen ${percent(amounts.interestRate)} ${raten > 1 ? "je Rate ab dem vereinbarten Termin" : `für ${tageText(amounts.interestDays)}`}`,
       cents: amounts.interest,
     },
   ].filter((row) => row.cents > 0);
