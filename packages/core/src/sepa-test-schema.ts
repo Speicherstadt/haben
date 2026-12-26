@@ -97,7 +97,7 @@ export async function loadVerifiedSchema(
  * Immer beide Schemas, auch für einen Test, der nur eines braucht: Die SEPA-Tests laufen in der CI oft in verschiedenen
  * Teilen, und einen gespeicherten Cache mit nur einer Datei ergänzt GitHub nicht mehr. In der CI müssen beide da sein.
  * Ohne CI ergibt jeder Fehler null, auch eine falsche Prüfsumme, und die Prüfung wird übersprungen: nach einer Änderung an
- * Adresse oder Prüfsumme die SEPA-Tests mit CI=1 laufen lassen.
+ * Adresse oder Prüfsumme .cache/dk-schemas löschen und die SEPA-Tests mit CI=1 laufen lassen.
  */
 export async function loadDkSchemas(
   laden: (url: string, sha256: string) => Promise<string> = loadVerifiedSchema,
