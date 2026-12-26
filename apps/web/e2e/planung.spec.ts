@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
@@ -80,9 +80,11 @@ for (const modus of ["hell", "dunkel"] as const)
     await expect(plan(page, "Vorschlag").getByRole("columnheader", { name: "Januar" })).toHaveCount(0);
     const monate = page.getByRole("table", { name: "Je Monat" });
     await expect(monate.getByRole("rowheader")).toHaveCount(12);
-    // So breit wie die Tabelle darüber, nicht nur so breit wie ihr Inhalt
-    const breite = async (name: string) => (await page.getByRole("table", { name }).boundingBox())!.width;
-    expect(await breite("Je Monat")).toBeCloseTo(await breite("Woraus Raumkosten besteht"), 0);
+    // Die Zeilen füllen die Karte, nicht nur die Box um die Tabelle: Sie ist auch dann breit, wenn die Zeilen schmal bleiben
+    const breite = async (el: Locator) => (await el.boundingBox())!.width;
+    const karte = await breite(page.getByRole("region", { name: `Raumkosten · ${JAHR}` }).locator("h2"));
+    for (const name of ["Je Monat", "Woraus Raumkosten besteht"])
+      expect(await breite(page.getByRole("table", { name }).locator("tbody tr").first()), name).toBeCloseTo(karte, 0);
     // Auch das Ergebnis hat seine Monate, die Spalten dafür fehlen am Handy
     await plan(page, "Vorschlag").getByRole("link", { name: "Ergebnis ohne Umsatzsteuer" }).click();
     await expect(page.getByRole("region", { name: `Ergebnis ohne Umsatzsteuer · ${JAHR}` }).getByRole("rowheader")).toHaveCount(12);
