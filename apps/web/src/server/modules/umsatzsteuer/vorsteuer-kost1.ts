@@ -63,9 +63,15 @@ export const zwischenkontoGewichte = (tx: Tx, documentId: string, datum: string 
 /** Stand der Vorsteuer auf den Vorsteuerkonten je Satz und KOST1: Grundlage für die Minderung durch ein Skonto */
 export const vorsteuerkontoGewichte = (tx: Tx, documentId: string) => gewichteJeSatz(tx, documentId, VORSTEUER, null);
 
-/** Die KOST1-Teile eines Ausgleichs oder einer Freigabe der Vorsteuer; `undefined`, wenn der Stand keine KOST1 trägt */
+/**
+ * Die KOST1-Teile eines Ausgleichs oder einer Freigabe der Vorsteuer; `undefined`, wenn der Stand keine KOST1 trägt. Ist das
+ * Zwischenkonto zu einem Satz leer, liegt dessen Steuer ganz auf dem Vorsteuerkonto und wird von dort zurückgenommen
+ * (anteileJeTag): Dann teilt dessen Stand auf.
+ */
 export async function vorsteuerKost1(tx: Tx, documentId: string, anteile: readonly TaxShare[], datum: string | null): Promise<Kost1JeSatz | undefined> {
-  const gewichte = await zwischenkontoGewichte(tx, documentId, datum);
+  const zwischenkonto = await zwischenkontoGewichte(tx, documentId, datum);
+  const leer = anteile.some((a) => a.tax !== 0 && !zwischenkonto.has(a.rate));
+  const gewichte = leer ? new Map([...(await vorsteuerkontoGewichte(tx, documentId)), ...zwischenkonto]) : zwischenkonto;
   return gewichte.size === 0 ? undefined : teileNachGewichten(gewichte, anteile);
 }
 

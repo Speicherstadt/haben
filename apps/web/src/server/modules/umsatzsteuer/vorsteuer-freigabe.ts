@@ -1,7 +1,7 @@
 import { leistungNichtAusgefuehrt, leistungsdatum, vorsteuerAusgleichPosting, type TaxShare } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
-import { anteilZumRechnungsdatum, belegTotals, customRateOf, fuehrtFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+import { anteileJeTag, belegTotals, customRateOf, fuehrtFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { post } from "../buchhaltung/index.ts";
 import { vorsteuerKost1 } from "./vorsteuer-kost1.ts";
 import { type Books, freigabeUmkehren, type Gesperrt, jahrGeschlossen, offeneFreigaben, spaeteresJahr } from "./freigabe-journal.ts";
@@ -243,9 +243,16 @@ export async function freigabeNachziehen(tx: Tx, documentId: string, books: Book
   //    Freigabe zum Rechnungsdatum abziehbar. Ändert ein späteres Ereignis diesen Anteil (Aufhebung, weitere Vorkasse),
   //    bucht es nur den Unterschied, an seinem eigenen Tag, frühestens zum Rechnungsdatum: Eine Aufhebung wirkt an ihrem
   //    Tag (#782) und ändert keinen schon gemeldeten Monat.
-  const tag = datum > doc.documentDate ? datum : doc.documentDate;
-  if (!(await jahrGeschlossen(tx, tag))) {
-    const unterschied = await anteilZumRechnungsdatum(tx, doc, await belegTotals(tx, doc), tag);
+  //    Liegt danach noch die Aufhebung einer anderen Zahlung, kommt erst an deren Tag hinzu, was bis dahin schon durch
+  //    die aufgehobene gezogen war (anteileJeTag).
+  const abTag = datum > doc.documentDate ? datum : doc.documentDate;
+  // let: was an Tagen in einem abgeschlossenen Jahr fehlt; es kommt am nächsten offenen Tag dazu
+  let rueckstand: TaxShare[] = [];
+  for (const { tag, anteile } of (await anteileJeTag(tx, doc, await belegTotals(tx, doc), 0, abTag)) ?? []) {
+    const unterschied = anteile.map((a, i) => ({ rate: a.rate, base: a.base + (rueckstand[i]?.base ?? 0), tax: a.tax + (rueckstand[i]?.tax ?? 0) }));
+    const geschlossen = await jahrGeschlossen(tx, tag);
+    rueckstand = geschlossen ? unterschied : [];
+    if (geschlossen) continue;
     // Wie vorsteuerAusgleichPosting: Sätze ohne Steuer (0 %) ergeben keine Buchungszeile (#2026)
     if (unterschied.some((a) => a.rate !== 0 && a.tax !== 0)) {
       await freigabeBuchen(tx, books, doc, tag, unterschied, true);

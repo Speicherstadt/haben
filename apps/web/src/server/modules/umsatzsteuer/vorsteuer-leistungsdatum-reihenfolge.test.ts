@@ -209,5 +209,137 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       const q = await beideQuellen(M([2026, 11], 3));
       expect({ ...q, zw: await zw() }).toEqual({ journal: [308, 308, 0], nebenbuecher: [308, 308, 0], zw: 0 });
     });
+
+    // Falsch zugeordnete Zahlung vom 05.12. im Januar aufgehoben, danach die richtige vom 10.12. zugeordnet, Leistung im Juni:
+    // Bis zur Aufhebung gilt die falsche (#782), danach die richtige. Kz 66 steht im Dezember einmal und bleibt danach null
+    const wiederholt = async (
+      vorher: number,
+      nachher: number,
+      tage: { zuerst: string; aufgehoben: string; danach: string },
+      optionen: { rechnung?: string } = {},
+    ) => {
+      await firma({ journalAb: 2025, ...p });
+      const id = await beleg({
+        datum: optionen.rechnung ?? "2025-12-01",
+        von: "2026-06-01",
+        bis: "2026-06-30",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      });
+      const z = await zahlung(id, vorher, tage.zuerst);
+      await bank.reverseAllocation(actor, z, tage.aufgehoben);
+      const neu = await zahlung(id, nachher, tage.danach);
+      return { id, neu };
+    };
+    const imDezember = { zuerst: "2025-12-05", aufgehoben: "2026-01-08", danach: "2025-12-10" };
+
+    it(`${n} falsche Zahlung im Januar aufgehoben, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+      await wiederholt(-11_900, -11_900, imDezember);
+      const q = await beideQuellen(M([2025, 12], 7));
+      expect({ ...q, zw: await zw() }).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
+    });
+
+    // Der umgekehrte Fall: Bis zur Aufhebung im Februar sind beide zugeordnet, die richtige vom Dezember reicht schon allein
+    it(`${n} falsche Zahlung vom Januar aufgehoben, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+      await wiederholt(-11_900, -11_900, { zuerst: "2026-01-05", aufgehoben: "2026-02-08", danach: "2025-12-10" });
+      const q = await beideQuellen(M([2025, 12], 7));
+      expect({ ...q, zw: await zw() }).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
+    });
+
+    // 100 € und 19 € Steuer; je Monat zählt der Unterschied dessen, was zu seinem Ende zugeordnet ist, höchstens 119 €
+    const teile = async (vorgaenge: ({ zahlung: number; am: string } | { aufheben: number; am: string })[]) => {
+      await firma({ journalAb: 2025, ...p });
+      const id = await beleg({ datum: "2025-12-01", von: "2026-06-01", bis: "2026-06-30", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] });
+      const zuordnungen: string[] = [];
+      for (const v of vorgaenge) {
+        if ("zahlung" in v) zuordnungen.push(await zahlung(id, v.zahlung, v.am));
+        else await bank.reverseAllocation(actor, zuordnungen[v.aufheben]!, v.am);
+      }
+      return { journal: (await beideQuellen(M([2025, 12], 7))).journal, zw: await zw() };
+    };
+
+    it(`${n} Hälfte im Dezember, falsche Hälfte im Januar, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+      const q = await teile([
+        { zahlung: -5_950, am: "2025-12-05" },
+        { zahlung: -5_950, am: "2026-01-05" },
+        { aufheben: 1, am: "2026-02-08" },
+        { zahlung: -5_950, am: "2025-12-10" },
+      ]);
+      expect(q).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
+    });
+
+    it(`${n} drei Teile, der erste aufgehoben und ersetzt: Februar mindert, März holt nach`, async () => {
+      const q = await teile([
+        { zahlung: -5_950, am: "2025-12-05" },
+        { zahlung: -2_975, am: "2026-01-20" },
+        { aufheben: 0, am: "2026-02-08" },
+        { zahlung: -5_950, am: "2025-12-10" },
+        { zahlung: -2_975, am: "2026-03-10" },
+      ]);
+      // Zugeordnet: Dezember 119,00 €, bis 08.02. gedeckelt auf 119,00 €, danach 89,25 € (14,25 €), im März wieder 119,00 €
+      expect(q).toEqual({ journal: [1_900, 0, -475, 475, 0, 0, 0], zw: 0 });
+    });
+
+    // 2025 ist schon abgeschlossen und behält seine 19 €: Die Minderung kommt am nächsten offenen Tag, dem der Aufhebung
+    it(`${n} falsche Zahlung im abgeschlossenen Jahr: die Minderung steht im Monat der Aufhebung`, async () => {
+      await firma({ journalAb: 2024, ...p });
+      const id = await beleg({ datum: "2024-12-01", von: "2026-06-01", bis: "2026-06-30", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] });
+      const z = await zahlung(id, -11_900, "2025-12-05");
+      await bank.reverseAllocation(actor, z, "2026-02-08");
+      await sql`insert into year_closings (year) values (2025)`;
+      await zahlung(id, -11_900, "2024-12-10");
+      const { journal } = await beideQuellen([...M([2024, 12], 1), ...M([2025, 12], 7)]);
+      expect({ journal, zw: await zw() }).toEqual({ journal: [1_900, 1_900, 0, -1_900, 0, 0, 0, 0], zw: 0 });
+    });
+
+    it(`${n} ebenso mit Teilzahlungen: der Unterschied im Januar, der Rest mit der Leistung`, async () => {
+      await wiederholt(-5_950, -2_975, imDezember);
+      const q = await beideQuellen(M([2025, 12], 7));
+      // Ab dem 10.12. sind 89,25 € zugeordnet (14,25 € Steuer), ab dem 08.01. noch 29,75 € (4,75 €)
+      expect({ ...q, zw: await zw() }).toEqual({ journal: [1_425, -950, 0, 0, 0, 0, 1_425], nebenbuecher: [1_425, -950, 0, 0, 0, 0, 1_425], zw: 0 });
+    });
+
+    it(`${n} ebenso, die richtige danach auch aufgehoben: Minderung an diesem Tag, frei mit der Leistung`, async () => {
+      const { neu } = await wiederholt(-11_900, -11_900, imDezember);
+      await bank.reverseAllocation(actor, neu, "2026-02-10");
+      const q = await beideQuellen(M([2025, 12], 7));
+      expect({ ...q, zw: await zw() }).toEqual({
+        journal: [1_900, 0, -1_900, 0, 0, 0, 1_900],
+        nebenbuecher: [1_900, 0, -1_900, 0, 0, 0, 1_900],
+        zw: 0,
+      });
+    });
+
+    it(`${n} ebenso als Vorkasse: nur im Monat der Rechnung`, async () => {
+      await wiederholt(-11_900, -11_900, { zuerst: "2025-11-05", aufgehoben: "2026-01-08", danach: "2025-11-10" });
+      const q = await beideQuellen(M([2025, 11], 8));
+      expect({ ...q, zw: await zw() }).toEqual({ journal: [0, 1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [0, 1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
+    });
+
+    it(`${n} ebenso mit Skonto als Rest: im Januar nur die Steuer des Skontos zurück`, async () => {
+      await firma({ journalAb: 2025, ...p });
+      const id = await beleg({ datum: "2025-12-01", von: "2026-06-01", bis: "2026-06-30", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] });
+      const z = await zahlung(id, -11_900, "2025-12-05");
+      await bank.reverseAllocation(actor, z, "2026-01-08");
+      const umsatz = await bankumsatz(-11_662, "2025-12-10");
+      await bank.allocateWithRest(actor, { transactionId: umsatz, target: { kind: "document", documentId: id }, rest: "skontoErhalten" });
+      const { journal } = await beideQuellen(M([2025, 12], 7));
+      expect({ journal, zw: await zw() }).toEqual({ journal: [1_900, -38, 0, 0, 0, 0, 0], zw: 0 });
+    });
+
+    it(`${n} ebenso bei einer Verrechnung mit der falschen Gutschrift: nur Dezember`, async () => {
+      await firma({ journalAb: 2025, ...p });
+      const verrechnung = await import("../bank/verrechnung.ts");
+      const id = await beleg({ datum: "2025-12-01", von: "2026-06-01", bis: "2026-06-30", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] });
+      const mitGutschrift = async (date: string) => {
+        // Ganz privat: Die Gutschrift selbst mindert nichts, in Kz 66 steht nur die Rechnung
+        const gs = await beleg({ datum: "2025-12-02", privateShare: 100, amounts: [{ taxRate: 1900, net: -10_000, tax: -1_900 }] });
+        return await verrechnung.settleDocuments(actor, { documentId: id, counterDocumentId: gs, amount: 11_900, date, note: "Gutschrift" });
+      };
+      const { ids } = await mitGutschrift("2025-12-05");
+      await verrechnung.reverseSettlement(actor, ids[0]!, "2026-01-08");
+      await mitGutschrift("2025-12-10");
+      const q = await beideQuellen(M([2025, 12], 7));
+      expect({ ...q, zw: await zw() }).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
+    });
   }
 });
