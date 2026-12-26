@@ -14,16 +14,11 @@ import { mixNachVerrechnungen } from "./verrechnung-steuermix.ts";
 export async function advancePayments(ids: string[], q: Db | Tx, mode: "plan" | { cutoff: string }) {
   const totals = await invoiceTotalsById(ids, q);
   const until = (date: SQL) => (mode === "plan" ? sql`` : sql` and ${date} <= ${mode.cutoff}`);
-  /** Wann die Zeile entstand (ms) und ob sie aufgehoben ist oder selbst eine aufhebt */
-  const herkunft = (tabelle: "allocations" | "cash_entries" | "write_offs" | "invoice_settlements", zeile = tabelle as string) => {
-    const [t, z] = [sql.raw(tabelle), sql.raw(zeile)];
-    return sql`${momentOf(sql`${z}.created_at`)} as created_at,
-      ${z}.reverses_id is not null or exists (select 1 from ${t} r where r.reverses_id = ${z}.id) as aufgehoben`;
-  };
+  const herkunft = sql`id, reverses_id, ${momentOf(sql`created_at`)} as created_at`;
   // Nur der Plan braucht die Verrechnung alter Korrekturen. Sie ist kein Zufluss.
   const settlements =
     mode === "plan"
-      ? sql`union all select invoice_id, date::text, amount, null, null, 'settlement', ${herkunft("invoice_settlements")} from invoice_settlements where invoice_id in ${ids}`
+      ? sql`union all select invoice_id, date::text, amount, null, null, 'settlement', ${herkunft} from invoice_settlements where invoice_id in ${ids}`
       : sql``;
   // Gegenzeile einer Aufhebung am eigenen Tag wie im Journal (#782), sonst am Buchungstag des Umsatzes
   const bankDate = sql`coalesce(a.date, b.booking_date)`;
@@ -34,23 +29,25 @@ export async function advancePayments(ids: string[], q: Db | Tx, mode: "plan" | 
     tax_shares: TaxShare[] | null;
     tax_shares_invoice_id: string | null;
     kind: "payment" | "skonto" | "forderungsausfall" | "settlement";
+    id: string;
+    reverses_id: string | null;
     created_at: number;
-    aufgehoben: boolean;
-  }>(sql`select a.invoice_id, ${bankDate}::text as date, a.amount, a.tax_shares, a.tax_shares_invoice_id, 'payment' as kind, ${herkunft("allocations", "a")}
+  }>(sql`select a.invoice_id, ${bankDate}::text as date, a.amount, a.tax_shares, a.tax_shares_invoice_id, 'payment' as kind, a.id, a.reverses_id, ${momentOf(sql`a.created_at`)} as created_at
     from allocations a join bank_transactions b on b.id = a.transaction_id where a.invoice_id in ${ids}${until(bankDate)}
-    union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id, 'payment', ${herkunft("cash_entries")}
+    union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id, 'payment', ${herkunft}
       from cash_entries where invoice_id in ${ids}${until(sql`date`)}
     union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id,
-      case when kind = 'kursdifferenz' then 'payment' else kind end, ${herkunft("write_offs")}
+      case when kind = 'kursdifferenz' then 'payment' else kind end, ${herkunft}
       from write_offs where invoice_id in ${ids}${until(sql`date`)}
     ${settlements}`);
   // Nach einer Verrechnung trägt die Zahlung nur die verbliebenen Sätze, wie in Voranmeldung und EÜR (#3820)
   const mixe = await mixNachVerrechnungen(totals, q);
+  const aufgehoben = new Set([...rows].flatMap((row) => (row.reverses_id ? [row.id, row.reverses_id] : [])));
   return [...rows].map((row) => {
     // bigint kommt als Text aus dem Treiber, recordedTaxShares vergleicht Zahlen (#2587).
     const amount = Number(row.amount);
     const stored = row.tax_shares_invoice_id === row.invoice_id ? row.tax_shares : null;
     const shares = recordedTaxShares(totals.get(row.invoice_id)!, amount, stored, mixe.get(row.invoice_id));
-    return { invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares, createdAt: row.created_at, aufgehoben: row.aufgehoben };
+    return { invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares, createdAt: row.created_at, aufgehoben: aufgehoben.has(row.id) };
   });
 }
