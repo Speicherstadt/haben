@@ -212,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Vergabe fehlender DATEV-Personenkonten (Postg
       ["Ansprechpartner", "debitor", [10043, 10044]],
       ["Ansprechpartner", "kreditor", [70000, 70001]],
       ["Rechnungsentwurf", "debitor", [10043, 10044]],
-    ] as const)("ein neuer %s wird gespeichert, während der Export dem Kontakt seinen %s gibt", async (art, rolle, nummern) => {
+    ] as const)("speichert einen neuen %s neben dem Export, der dem Kontakt seine erste Nummer gibt (%s)", async (art, rolle, nummern) => {
       const { a, b } = await drei();
       const { createContactPerson } = await import("./contact-persons.ts");
       const { createDraft } = await import("../rechnungen/index.ts");

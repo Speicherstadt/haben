@@ -4425,6 +4425,13 @@
       "when": 1798273056152,
       "tag": "0631_personenkonten_teilindex",
       "breakpoints": true
+    },
+    {
+      "idx": 632,
+      "version": "7",
+      "when": 1798273940267,
+      "tag": "0632_personenkonto_export_sperre",
+      "breakpoints": true
     }
   ]
 }
