@@ -370,7 +370,7 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   await expect(eigene(page).getByRole("button", { name: "Hausstil löschen", exact: true })).toBeDisabled();
   await expect(eigene(page).getByText("Haben setzt das Layout")).toHaveCount(0);
   loeschenWeiter();
-  await expect(erledigt(page, "„Hausstil“ gelöscht. Wo es zugeordnet war")).toBeVisible();
+  await expect(erledigt(page, "Layout „Hausstil“ gelöscht. Wo es zugeordnet war")).toBeVisible();
   await fokusAuf(page, naechstes);
 
   // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus
@@ -381,7 +381,7 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
 
   // Mit dem letzten Layout ist auch die Liste weg, die Meldung bleibt
   await loeschen(page, "Beistil");
-  await fokusAuf(page, erledigt(page, "„Beistil“ gelöscht. Wo es zugeordnet war"));
+  await fokusAuf(page, erledigt(page, "Layout „Beistil“ gelöscht. Wo es zugeordnet war"));
   await expect(karte(page).getByText("Noch keine eigenen Layouts.")).toBeVisible();
   await page.context().close();
 });
@@ -524,9 +524,14 @@ test("Eigene Schriften: Jeder Knopf nennt seine Schrift, der Fokus bleibt, die M
   await laden({ ...schrift("Regular"), buffer: Buffer.from("keine Schrift") });
   await expect(schriften.locator(".banner")).toContainText("Nicht hochgeladen: Testschrift-Regular.ttf");
   await fokusAuf(page, knopf);
+  // Am Handy schiebt die neue Liste Knopf und Meldung nach unten; beide bleiben im Bild
+  await page.setViewportSize({ width: 375, height: 812 });
   await laden(schrift("Regular"), schrift("Italic"), schrift("SemiBold"));
+  await expect(schriften.getByRole("button", { name: "Alle 3 Schriften löschen" })).toBeVisible();
   await expect(schriften.locator(".banner")).toContainText("Hochgeladen: Testschrift A Regular");
   await fokusAuf(page, knopf);
+  await expect(schriften.locator(".banner")).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1400, height: 1000 });
   // Der Knopf klebt weder am Häkchen darüber noch an der Meldung darunter
   const rahmen = async (element: Locator) => (await element.boundingBox())!;
   const [haken, unten, meldungDarunter] = [
@@ -547,15 +552,18 @@ test("Eigene Schriften: Jeder Knopf nennt seine Schrift, der Fokus bleibt, die M
   await expect(schriften.getByRole("alert")).toBeVisible();
   await fokusAuf(page, italic);
   await loeschen("Testschrift A Italic löschen", "Schrift löschen");
-  await fokusAuf(page, geloescht("„Testschrift A Italic“ gelöscht."));
+  await fokusAuf(page, geloescht("Schrift „Testschrift A Italic“ gelöscht."));
   await loeschen("Alle 2 Schriften löschen", "Alle Schriften löschen");
   await expect(schriften.getByText("Noch keine eigenen Schriften.")).toBeVisible();
   await fokusAuf(page, geloescht("Alle eigenen Schriften gelöscht."));
+  // „Hochgeladen: …“ gilt nicht mehr, und nach dem Hochladen gilt „gelöscht“ nicht mehr
+  await expect(schriften.locator(".banner")).toHaveCount(1);
 
   await laden(schrift("Regular"));
+  await expect(schriften.locator(".banner")).toHaveText(/^Hochgeladen: Testschrift A Regular/);
   await loeschen("Testschrift A Regular löschen", "Schrift löschen");
   await expect(schriften.getByText("Noch keine eigenen Schriften.")).toBeVisible();
-  await fokusAuf(page, geloescht("„Testschrift A Regular“ gelöscht."));
+  await fokusAuf(page, geloescht("Schrift „Testschrift A Regular“ gelöscht."));
   await page.context().close();
 });
 

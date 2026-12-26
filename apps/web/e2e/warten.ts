@@ -29,11 +29,12 @@ export async function bilder(page: Page, anzahl = 2): Promise<void> {
   await abgearbeitet(page);
 }
 
-/** Der Fokus liegt auf `element`, erst nach zwei Bildern geprüft: Einem Knopf, der gesperrt wird oder verschwindet, nimmt Chromium den Fokus erst beim nächsten Zeichnen */
+/** Der Fokus liegt auf `element` und das Element im Fenster, erst nach zwei Bildern geprüft: Einem Knopf, der gesperrt wird oder verschwindet, nimmt Chromium den Fokus erst beim nächsten Zeichnen */
 export async function fokusAuf(page: Page, element: Locator): Promise<void> {
   await expect(element).toBeVisible();
   await bilder(page);
   await expect(element).toBeFocused();
+  await expect(element).toBeInViewport({ ratio: 1 });
 }
 
 /**

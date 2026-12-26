@@ -105,22 +105,22 @@ export function MarkenprofileCard({
     if (!check()) return;
     const id = offen;
     const name = eingabe.name.trim();
-    void run(
-      async () => {
-        if (id === "neu") {
-          const neu = await create({ data: eingabe });
-          schliessen();
-          // Gleich die Gestaltung des neuen Profils zeigen: Logo und Briefpapier lädt man für die Marke selbst hoch
-          onWaehlen(neu.id);
-        } else if (id) {
-          await update({ data: { id, profil: eingabe } });
-          schliessen();
-        }
-        // sync: erst die neue Liste, dann geht der Fokus zurück; das spätere Umsortieren nähme ihn wieder weg
-        await router.invalidate({ sync: true });
-      },
-      id === "neu" ? `Markenprofil „${name}“ angelegt. Darunter stellst du jetzt seine Gestaltung ein.` : `Markenprofil „${name}“ gespeichert.`,
-    );
+    void run(async () => {
+      const neu = id === "neu" ? await create({ data: eingabe }) : null;
+      if (!neu) await update({ data: { id: id!, profil: eingabe } });
+      // sync und erst danach zuklappen: Das spätere Umsortieren nähme den Fokus wieder weg, und der Router stellt nach dem
+      // Laden die Rollposition von davor her, die zur Seite ohne Formular nicht mehr passt
+      await router.invalidate({ sync: true });
+      schliessen();
+      if (neu) {
+        // Gleich die Gestaltung des neuen Profils zeigen: Logo und Briefpapier lädt man für die Marke selbst hoch
+        onWaehlen(neu.id);
+        setNotice({ tone: "ok", text: `Markenprofil „${name}“ angelegt. Darunter stellst du jetzt seine Gestaltung ein.` });
+      } else {
+        // Ruhig: Die Zeile zeigt das Gespeicherte, und „Bearbeiten“ mit dem Fokus bleibt im Bild
+        setNotice({ tone: "ok", text: `Markenprofil „${name}“ gespeichert.`, ruhig: true });
+      }
+    });
   }
 
   return (
@@ -196,7 +196,8 @@ function useFormularFokus(offen: string | null, setOffen: (offen: string | null)
     zurueck.current = false;
     if (fokusWoanders(null)) return;
     const knopf = ausloeser.current?.isConnected ? ausloeser.current : hinzufuegen.current;
-    if (knopf) knopf.focus({ preventScroll: true });
+    // Rollt mit: Das zugeklappte Formular ist oft höher als das Fenster
+    if (knopf) knopf.focus();
     else setNotice((notice) => notice && { ...notice, fokus: true });
   });
   return {

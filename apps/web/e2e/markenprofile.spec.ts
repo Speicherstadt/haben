@@ -185,6 +185,8 @@ test("Markenprofil anlegen, seine Gestaltung wählen, am Kontakt bevorzugen, im 
 });
 
 test("Das Formular führt ins Feld „Name“ und zurück auf seinen Knopf, Löschen und „Als Standard“ auf die Meldung (#4246)", async ({ page }) => {
+  // Am Handy ist das Formular höher als das Fenster: Klappt es zu, muss der Knopf wieder ins Bild
+  await page.setViewportSize({ width: 375, height: 812 });
   await gehe(page, "/einstellungen?bereich=gestaltung");
   const hinzufuegen = karte(page).getByRole("button", { name: "Markenprofil hinzufügen" });
   const bearbeiten = (name: string) => karte(page).getByRole("button", { name: `${name} bearbeiten` });

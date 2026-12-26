@@ -34,6 +34,10 @@ function readBase64(file: File): Promise<string> {
 
 /** Eigene Schriften für eigene Layouts (#1376): Liste, Löschen mit Prüfung, welche Layouts sie brauchen, und Hochladen */
 export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
+  const loeschen = useAction();
+  const hochladen = useAction();
+  useFokusNachSperre(loeschen.busy || hochladen.busy);
+  // Jede Aktion nimmt die Meldung der anderen weg: „Hochgeladen: …“ gilt nach dem Löschen nicht mehr und umgekehrt
   return (
     <section aria-labelledby="eigene-schriften-heading">
       <h3 id="eigene-schriften-heading">Eigene Schriften</h3>
@@ -41,8 +45,8 @@ export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
         Für eigene Layouts: je Schnitt eine OTF- oder TTF-Datei. Im Layout nennst du die Familie, etwa <code>#set text(font: "Hausschrift")</code>. Haben bettet
         die Schrift in jedes PDF ein, das sie verwendet.
       </p>
-      <FontList fonts={fonts} />
-      <FontUpload />
+      <FontList fonts={fonts} action={loeschen} onStart={() => hochladen.setNotice(null)} />
+      <FontUpload action={hochladen} onStart={() => loeschen.setNotice(null)} />
     </section>
   );
 }
@@ -50,18 +54,19 @@ export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
 /** Was gelöscht werden soll: eine Datei oder alle; layouts sind die, die danach eine Familie nicht mehr fänden (null: wird geprüft) */
 type Loeschen = { font: FontRow | "alle"; layouts: string[] | null };
 
+type AktionProps = { action: ReturnType<typeof useAction>; onStart: () => void };
+
 const schriftName = (font: FontRow) => `${font.family} ${font.style}`;
 
 /** Die hochgeladenen Schriften; die Meldung bleibt auch stehen, wenn die letzte gelöscht ist */
-function FontList({ fonts }: { fonts: FontRow[] }) {
+function FontList({ fonts, action, onStart }: AktionProps & { fonts: FontRow[] }) {
   const router = useRouter();
   const remove = useServerFn(deleteFont);
   const removeAll = useServerFn(deleteAllFonts);
   const usage = useServerFn(getFontUsage);
-  const { busy, notice, setNotice, run } = useAction();
+  const { busy, notice, setNotice, run } = action;
   const [deleting, setDeleting] = useState<Loeschen | null>(null);
   const liste = useRef<HTMLDivElement>(null);
-  useFokusNachSperre(busy);
 
   const askDelete = (font: FontRow | "alle") => {
     setDeleting({ font, layouts: null });
@@ -73,12 +78,13 @@ function FontList({ fonts }: { fonts: FontRow[] }) {
   };
 
   const loeschen = async (font: FontRow | "alle") => {
+    onStart();
     const ok = await run(async () => {
       await (font === "alle" ? removeAll() : remove({ data: font.id }));
       await router.invalidate();
     });
     // Mit der Schrift ist auch ihr Knopf weg
-    if (ok) setNotice(meldungMitFokus(font === "alle" ? "Alle eigenen Schriften gelöscht." : `„${schriftName(font)}“ gelöscht.`, liste.current));
+    if (ok) setNotice(meldungMitFokus(font === "alle" ? "Alle eigenen Schriften gelöscht." : `Schrift „${schriftName(font)}“ gelöscht.`, liste.current));
   };
 
   const alle = deleting?.font === "alle";
@@ -150,15 +156,14 @@ function FontList({ fonts }: { fonts: FontRow[] }) {
   );
 }
 
-function FontUpload() {
+function FontUpload({ action, onStart }: AktionProps) {
   const router = useRouter();
   const upload = useServerFn(uploadFont);
-  const { busy, notice, setNotice, run } = useAction();
+  const { busy, notice, setNotice, run } = action;
   const [files, setFiles] = useState<File[]>([]);
   const [license, setLicense] = useState(false);
   // Neuer key leert die Dateiauswahl samt Anzeige nach dem Speichern
   const [saved, setSaved] = useState(0);
-  useFokusNachSperre(busy);
   const { form, error, check } = useSubmitCheck({
     file: files.length > 0 ? null : "Wähle mindestens eine Schriftdatei.",
     license: license ? null : "Bestätige die Lizenz, sonst lädt Haben die Schriften nicht hoch.",
@@ -166,6 +171,7 @@ function FontUpload() {
 
   /** Jede Datei für sich: Eine abgelehnte hält die anderen nicht auf, die Meldung nennt beides */
   const send = async (chosen: File[]) => {
+    onStart();
     const fonts: Awaited<ReturnType<typeof upload>>[] = [];
     const failed: string[] = [];
     await run(async () => {
@@ -179,7 +185,8 @@ function FontUpload() {
       setFiles([]);
       setLicense(false);
       setSaved((n) => n + 1);
-      await router.invalidate();
+      // sync: erst die längere Liste, dann die Meldung, sonst schiebt die Liste sie wieder aus dem Bild
+      await router.invalidate({ sync: true });
     });
     setNotice(uploadNotice(fonts, failed));
   };

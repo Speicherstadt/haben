@@ -236,7 +236,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
           void mitFokus(
             run,
             () => remove({ data: layout.id }),
-            `„${layout.name}“ gelöscht. Wo es zugeordnet war, gilt wieder das eingebaute Layout.`,
+            `Layout „${layout.name}“ gelöscht. Wo es zugeordnet war, gilt wieder das eingebaute Layout.`,
             zeile.current,
           )
         }
