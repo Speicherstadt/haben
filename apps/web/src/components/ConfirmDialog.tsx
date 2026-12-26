@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSwipeToClose } from "../lib/use-swipe-to-close.ts";
 import { SheetGrip } from "./SheetGrip.tsx";
@@ -29,6 +29,11 @@ type ConfirmDialogProps = {
    * Knopf, bei `gesperrt` ebenso gesperrt
    */
   zweite?: { label: string; onConfirm: () => void };
+  /**
+   * Der Knopf, der nach dem Schließen den Fokus erhält, wenn die Rückfrage erst aus der Antwort auf eine bestätigte Aktion
+   * kommt (#4135): Der Knopf ist dann noch gesperrt und der Fokus liegt auf body. Sonst das Element, das ihn beim Öffnen hatte
+   */
+  fokusDanach?: RefObject<HTMLElement | null>;
   /** Die Folgen, als ein oder mehrere Absätze */
   children: ReactNode;
 };
@@ -80,6 +85,7 @@ function OpenConfirmDialog({
   acknowledge,
   gesperrt = false,
   zweite,
+  fokusDanach,
   children,
 }: Omit<ConfirmDialogProps, "open">) {
   const titleId = useId();
@@ -96,9 +102,10 @@ function OpenConfirmDialog({
     cancel.current?.focus();
     // Der Dialog verschwindet aus dem Dokument, ohne close(): Dann gibt der Browser den Fokus nicht von selbst zurück
     return () => {
-      if (trigger instanceof HTMLElement) returnFocus(trigger);
+      const ziel = fokusDanach?.current ?? trigger;
+      if (ziel instanceof HTMLElement) returnFocus(ziel);
     };
-  }, []);
+  }, [fokusDanach]);
 
   return (
     <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={bodyId} onClose={onClose}>
