@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fileResponse } from "./file-response.ts";
 import { dateiPruefen } from "./modules/bank/datei-pruefen.ts";
 import { belegDateiname } from "./modules/belege/belegdatei.ts";
+import { protocolFilename } from "./modules/umsatzsteuer/vermerk-protokoll.ts";
 import { attachmentFilename } from "./pdf-anhang.ts";
 
 /** Richtungszeichen drehen die Anzeige eines Dateinamens um: Die Endung, die man liest, ist dann nicht die der Datei */
@@ -22,6 +23,12 @@ describe("Dateinamen von außen ohne Steuer- und Richtungszeichen", () => {
     const emoji = fileResponse(PDF, { mimeType: "application/pdf", filename: "חשבונית 👩‍💻.pdf" }, true).headers.get("Content-Disposition")!;
     expect(decodeURIComponent(emoji.split("''")[1]!)).toBe("חשבונית 👩‍💻.pdf");
   });
+
+  it("im Übermittlungsprotokoll der Voranmeldung", () => {
+    expect(protocolFilename(`C:\\Ablage\\${GEDREHT}`)).toBe("Rechnungfdp.pdf");
+    expect(protocolFilename("Protokoll\u0085\u200f")).toBe("Protokoll.pdf");
+    expect(protocolFilename("\u202e")).toBe("Übermittlungsprotokoll.pdf");
+  });
 });
 
 describe("Lange Dateinamen von außen", () => {
@@ -32,6 +39,7 @@ describe("Lange Dateinamen von außen", () => {
     expect(belegDateiname(lang(195), "pdf")).toBe(`${"a".repeat(195)}.pdf`);
     expect(belegDateiname(lang(194), "pdf")).toBe(`${"a".repeat(194)}😀.pdf`);
     expect(attachmentFilename(lang(199))).toBe(`${"a".repeat(199)}.pdf`);
+    expect(protocolFilename(lang(199))).toBe(`${"a".repeat(199)}.pdf`);
     // Der Kontoauszug behält das Ende des Namens
     expect(dateiPruefen({ bytes: PDF, filename: `😀${"a".repeat(195)}.pdf` }, "Kontoauszug").filename).toBe(`${"a".repeat(195)}.pdf`);
   });
