@@ -1,9 +1,9 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { currentDay, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
-import { gehe, mitServerAufrufen } from "./warten.ts";
+import { bilder, gehe, mitServerAufrufen } from "./warten.ts";
 
 /*
  * Auswertungen › Planung (#1611): aus dem Vorschlag einen Plan für das nächste Jahr anlegen, ansehen, am Handy lesen und wieder
@@ -26,7 +26,7 @@ async function loeschen(page: Page) {
 test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", async ({ page }) => {
   await gehe(page, "/auswertungen");
   await page.locator(".page-head").getByRole("link", { name: "Planung" }).click();
-  await expect(page).toHaveURL(/\/auswertungen\/planung$/);
+  await expect(page).toHaveURL(new RegExp(`/auswertungen/planung\\?jahr=${YEAR}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Planung ${YEAR}`);
 
   await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
@@ -57,40 +57,55 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   await expect(page.getByRole("button", { name: "Plan anlegen" })).toBeVisible();
 });
 
-const BUCHUNG = "Kursdifferenz für die Planung";
-
 /** Kursverlust und -gewinn im letzten vollen Monat, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt */
-async function betriebsfremdesBuchen(page: Page) {
+async function betriebsfremdesBuchen(page: Page, text: string) {
   const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
   await gehe(page, "/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Datum").fill(new Date(Date.UTC(jahr, monat - 2, 15)).toISOString().slice(0, 10));
-  await form.getByLabel("Buchungstext").fill(BUCHUNG);
+  await form.getByLabel("Buchungstext").fill(text);
   await form.getByLabel("Konto Zeile 1").fill("2150");
   await form.getByLabel("Soll Zeile 1").fill("120,00");
   await form.getByLabel("Konto Zeile 2").fill("2660");
   await form.getByLabel("Haben Zeile 2").fill("120,00");
   await form.getByRole("button", { name: "Buchen" }).click();
-  await expect(page.getByRole("row", { name: new RegExp(BUCHUNG) })).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(text) })).toBeVisible();
   return page.url();
 }
 
+/** Führt `arbeit` mit zwei Posten unter „Nicht eingeplant“ aus („Sonstiger neutraler Aufwand“ und „… Ertrag“) und storniert die Buchung danach */
+async function mitBetriebsfremdem(page: Page, wofuer: string, arbeit: () => Promise<void>) {
+  // Je Test ein eigener Text: Gebuchtes und Storniertes der anderen steht im selben Journal
+  const text = `Kursdifferenz für die Planung, ${wofuer}`;
+  const buchung = await betriebsfremdesBuchen(page, text);
+  try {
+    await arbeit();
+  } finally {
+    await gehe(page, buchung);
+    await page
+      .getByRole("row", { name: new RegExp(text) })
+      .getByRole("button", { name: "Buchungszeilen anzeigen" })
+      .click();
+    await page.getByRole("button", { name: `${text} stornieren` }).click();
+    await mitServerAufrufen(page, () => page.getByRole("dialog").getByRole("button", { name: "Stornieren" }).click());
+  }
+}
+
 test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über das Neuladen hinweg und am gespeicherten Plan", async ({ page }) => {
-  const buchung = await betriebsfremdesBuchen(page);
   const nichtEingeplant = page.getByRole("table", { name: "Nicht eingeplant" });
   const posten = nichtEingeplant.getByRole("row", { name: /^Sonstiger neutraler Aufwand/ });
   const uebernehmen = page.getByRole("button", { name: "Sonstiger neutraler Aufwand übernehmen" });
   const nichtEinplanen = page.getByRole("button", { name: "Sonstiger neutraler Aufwand nicht einplanen" });
   const meldung = (text: string) => page.getByRole("status").filter({ hasText: text });
   const zeile = (titel: "Plan" | "Vorschlag") => plan(page, titel).getByRole("row", { name: /^Zinsen und sonstige Aufwendungen/ });
-  try {
+  await mitBetriebsfremdem(page, "Übernehmen", async () => {
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
     await expect(posten).toContainText("Betriebs- oder periodenfremd");
     await expect(posten).toContainText("120,00 €");
     await expect(zeile("Vorschlag")).toHaveCount(0);
 
     await uebernehmen.click();
-    await expect(meldung("zählt im Vorschlag jetzt mit.")).toBeFocused();
+    await expect(meldung("zählt im Vorschlag jetzt mit.")).toBeVisible();
     await page.reload();
     await expect(zeile("Vorschlag")).toContainText("120,00 €");
     await expect(uebernehmen).toHaveCount(0);
@@ -105,7 +120,7 @@ test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über d
     expect(zeileBreit).toBeCloseTo(karteBreit, 0);
 
     await nichtEinplanen.click();
-    await expect(meldung("zählt im Vorschlag nicht mehr.")).toBeFocused();
+    await expect(meldung("zählt im Vorschlag nicht mehr.")).toBeVisible();
     await expect(posten).toBeVisible();
     await expect(page).not.toHaveURL(/uebernommen=/);
 
@@ -121,25 +136,154 @@ test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über d
         "Nicht einplanen",
       );
       await mitServerAufrufen(page, () => nichtEinplanen.click());
-      await expect(meldung("zählt im Plan nicht mehr.")).toBeFocused();
+      await expect(meldung("zählt im Plan nicht mehr.")).toBeVisible();
       await page.reload();
       await expect(posten).toContainText("Von Hand ausgenommen");
       await expect(zeile("Plan")).toHaveCount(0);
       await mitServerAufrufen(page, () => uebernehmen.click());
-      await expect(meldung("zählt im Plan jetzt mit.")).toBeFocused();
+      await expect(meldung("zählt im Plan jetzt mit.")).toBeVisible();
       await expect(zeile("Plan")).toContainText("120,00 €");
     } finally {
       await loeschen(page);
     }
-  } finally {
-    await gehe(page, buchung);
-    await page
-      .getByRole("row", { name: new RegExp(BUCHUNG) })
-      .getByRole("button", { name: "Buchungszeilen anzeigen" })
-      .click();
-    await page.getByRole("button", { name: `${BUCHUNG} stornieren` }).click();
-    await mitServerAufrufen(page, () => page.getByRole("dialog").getByRole("button", { name: "Stornieren" }).click());
-  }
+  });
+});
+
+const AUFWAND = "Sonstiger neutraler Aufwand";
+const karte = (page: Page, titel: string) => page.locator("section").filter({ has: page.getByRole("heading", { name: titel, exact: true }) });
+
+/** Klickt „Übernehmen“ am Aufwand: Der Fokus geht auf den Knopf daneben, und die Meldung oben holt die Seite nicht zu sich */
+async function uebernehmenUndWeiter(page: Page, text: string) {
+  const knoepfe = karte(page, "Nicht eingeplant").getByRole("button");
+  const namen = await knoepfe.evaluateAll((alle) => alle.map((k) => k.getAttribute("aria-label")!));
+  const stelle = namen.indexOf(`${AUFWAND} übernehmen`);
+  await knoepfe.nth(stelle).click();
+  await expect(page.getByRole("button", { name: namen[stelle + 1] ?? namen[stelle - 1]!, exact: true })).toBeFocused();
+  await meldungAusserSicht(page, text);
+}
+
+async function meldungAusserSicht(page: Page, text: string) {
+  const meldung = page.getByRole("status").filter({ hasText: text });
+  await expect(meldung).toHaveCount(1);
+  await expect(meldung).not.toBeInViewport();
+}
+
+/** Klickt den einzigen „Nicht einplanen“: Seine Karte geht mit, der Fokus geht auf die Überschrift der Tabelle */
+async function ausnehmenUndWeiter(page: Page, titel: string, text: string) {
+  await page.getByRole("button", { name: `${AUFWAND} nicht einplanen` }).click();
+  await expect(page.getByRole("heading", { name: `${titel} ${JAHR}`, exact: true })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(1);
+}
+
+test("Planung: Nach „Übernehmen“ und „Nicht einplanen“ geht es an derselben Stelle weiter", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await mitBetriebsfremdem(page, "Reihenfolge", async () => {
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+    await uebernehmenUndWeiter(page, `${AUFWAND} zählt im Vorschlag jetzt mit.`);
+    await ausnehmenUndWeiter(page, "Vorschlag", `${AUFWAND} zählt im Vorschlag nicht mehr.`);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    try {
+      await uebernehmenUndWeiter(page, `${AUFWAND} zählt im Plan jetzt mit.`);
+      await ausnehmenUndWeiter(page, "Plan", `${AUFWAND} zählt im Plan nicht mehr.`);
+    } finally {
+      await loeschen(page);
+    }
+  });
+});
+
+/** Löst `knopf` mit der Tastatur aus, während der Server nichts annimmt: Der Fehler steht da, der Fokus ist wieder am Knopf */
+async function scheitert(page: Page, knopf: Locator, ausloesen = () => knopf.press("Enter")) {
+  const ablehnen = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.continue());
+  await page.route("**/_serverFn/**", ablehnen);
+  await ausloesen();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(knopf).toBeEnabled();
+  await expect(knopf).toBeFocused();
+  await page.unroute("**/_serverFn/**", ablehnen);
+}
+
+test("Planung: Scheitert eine Aktion, bleibt der Fokus am Knopf", async ({ page }) => {
+  await mitBetriebsfremdem(page, "Fehler", async () => {
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+    const anlegen = page.getByRole("button", { name: "Plan anlegen" });
+    await page.getByRole("button", { name: `${AUFWAND} übernehmen` }).click();
+    await scheitert(page, anlegen);
+    await mitServerAufrufen(page, () => anlegen.click());
+    try {
+      await scheitert(page, page.getByRole("button", { name: `${AUFWAND} nicht einplanen` }));
+      await scheitert(page, karte(page, "Nicht eingeplant").getByRole("button").first());
+      const weg = page.getByRole("button", { name: "Plan löschen" });
+      await scheitert(page, weg, async () => {
+        await weg.click();
+        await page.getByRole("dialog").getByRole("button", { name: "Plan löschen" }).click();
+      });
+    } finally {
+      await loeschen(page);
+    }
+  });
+});
+
+test("Planung: Der erste Klick nach einer neuen Veränderung zählt überall, auch unter einer alten Meldung", async ({ page }) => {
+  await mitBetriebsfremdem(page, "erster Klick", async () => {
+    const feld = page.getByLabel("Veränderung in %");
+    /** Oben steht „Noch nicht angelegt“, im Feld eine neue Veränderung */
+    const frischGetippt = async () => {
+      await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+      await feld.fill("50");
+      await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+      await expect(page.getByText(/^Noch nicht angelegt/)).toBeVisible();
+      await feld.fill("40");
+    };
+    await frischGetippt();
+    await page.getByRole("combobox", { name: "Verteilung auf die Monate", exact: true }).click();
+    await expect.soft(page.getByRole("option", { name: "Gleichmäßig" })).toBeVisible();
+    await expect(page).toHaveURL(/regler=4000/);
+
+    await frischGetippt();
+    await page.getByRole("button", { name: `${AUFWAND} übernehmen` }).click();
+    await expect.soft(page.getByText(`${AUFWAND} zählt im Vorschlag jetzt mit.`)).toBeVisible();
+    await expect(page).toHaveURL(/regler=4000/);
+
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+    await page.getByRole("button", { name: `${AUFWAND} übernehmen` }).click();
+    await expect(page.getByText(`${AUFWAND} zählt im Vorschlag jetzt mit.`)).toBeVisible();
+    await feld.fill("40");
+    await page.getByRole("button", { name: `${AUFWAND} nicht einplanen` }).click();
+    await expect.soft(page.getByText(`${AUFWAND} zählt im Vorschlag nicht mehr.`)).toBeVisible();
+    await expect(page).toHaveURL(/regler=4000/);
+  });
+});
+
+test("Planung: Die geöffnete Position ist getönt, auch in der stehenden Spalte, und beim Schließen bleibt die Seite stehen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+  const zeile = plan(page, "Vorschlag").getByRole("row", { name: /^Raumkosten/ });
+  await zeile.getByRole("link").click();
+  await expect(zeile).toHaveAttribute("aria-current", "true");
+  const flaechen = await zeile.locator("th, td").evaluateAll((zellen) => [...new Set(zellen.map((z) => getComputedStyle(z).backgroundColor))]);
+  const soft = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.background = "var(--accent-soft)";
+    return getComputedStyle(probe).backgroundColor;
+  });
+  expect(flaechen).toEqual([soft]);
+
+  await zeile.scrollIntoViewIfNeeded();
+  const vorher = await page.evaluate(() => window.scrollY);
+  expect(vorher).toBeGreaterThan(0);
+  await zeile.getByRole("link").click();
+  await expect(page).not.toHaveURL(/zeile=/);
+  await expect(zeile).not.toHaveAttribute("aria-current");
+  await bilder(page);
+  await expect(zeile).toBeInViewport();
+});
+
+test("Auswertungen: „Planung“ nimmt das gewählte Jahr mit, wenn es sich planen lässt", async ({ page }) => {
+  const link = page.locator(".page-head").getByRole("link", { name: "Planung" });
+  await gehe(page, `/auswertungen?jahr=${JAHR}`);
+  await expect(link).toHaveAttribute("href", `/auswertungen/planung?jahr=${JAHR}`);
+  await gehe(page, "/auswertungen?jahr=2000");
+  await expect(link).toHaveAttribute("href", "/auswertungen/planung");
 });
 
 test("Planung: Eine Veränderung direkt vor dem Klick wird erst gerechnet, nicht mit dem alten Stand gespeichert", async ({ page }) => {

@@ -236,6 +236,45 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
     expect(t.search.regler).toBe(750);
   });
 
+  it("lässt Meldungen beim Verlassen des Felds stehen und räumt sie beim nächsten Tippen weg", async () => {
+    zeige();
+    bauteil("vorgaben").eingabe.setText("7,5");
+    await klick("Plan anlegen");
+    expect(meldung()).toMatch(/^Noch nicht angelegt/);
+    // Bis der neue Vorschlag da ist, gilt noch die alte Adresse
+    t.search = { ...t.search, regler: 500 };
+    zeige();
+    bauteil("vorgaben").eingabe.verlassen();
+    expect(t.search.regler).toBe(750);
+    expect(meldung()).toMatch(/^Noch nicht angelegt/);
+    bauteil("vorgaben").eingabe.setText("8");
+    expect(meldung()).toBeUndefined();
+  });
+
+  it("behält, was man tippt, während der Vorschlag zur letzten Veränderung lädt; „Zurück“ gleicht das Feld an", () => {
+    const text = () => (zeige(), bauteil("vorgaben").eingabe.text);
+    zeige();
+    bauteil("vorgaben").eingabe.setText("50");
+    zeige();
+    bauteil("vorgaben").eingabe.uebernehmen();
+    const danach = t.search;
+    t.search = { ...danach, regler: 500 };
+    zeige();
+    bauteil("vorgaben").eingabe.setText("40");
+    t.search = danach;
+    zeige();
+    expect(text()).toBe("40");
+    // Zurück und wieder vor: Beide Male steht im Feld, was in der Adresse steht
+    for (const [regler, feld] of [
+      [500, "5"],
+      [5_000, "50"],
+    ] as const) {
+      t.search = { ...danach, regler };
+      zeige();
+      expect(text()).toBe(feld);
+    }
+  });
+
   it("räumt „Noch nicht angelegt“ weg, sobald eine neue Vorgabe gilt", async () => {
     t.laedt = true;
     await klick("Plan anlegen");
