@@ -75,13 +75,24 @@ const KNOPFZEILE = ":scope > form > .actions:last-child";
  */
 function useKnopfzeilenHoehe(ref: RefObject<HTMLDialogElement | null>): () => void {
   const beobachter = useRef<ResizeObserver | null>(null);
-  useEffect(() => () => beobachter.current?.disconnect(), []);
+  const beobachtet = useRef<Element | null>(null);
+  useEffect(
+    () => () => {
+      beobachter.current?.disconnect();
+      beobachtet.current = null;
+    },
+    [],
+  );
   return () => {
     const dialog = ref.current;
     const knopfzeile = dialog?.querySelector(KNOPFZEILE);
-    if (!dialog || !knopfzeile || typeof ResizeObserver === "undefined") return;
+    if (!dialog || !knopfzeile || knopfzeile === beobachtet.current || typeof ResizeObserver === "undefined") return;
     beobachter.current?.disconnect();
-    beobachter.current = new ResizeObserver(() => dialog.style.setProperty("--dialog-footer-hoehe", `${knopfzeile.getBoundingClientRect().height}px`));
+    beobachtet.current = knopfzeile;
+    beobachter.current = new ResizeObserver(() => {
+      // Eine ausgetauschte Zeile meldet zum Schluss 0
+      if (knopfzeile.isConnected) dialog.style.setProperty("--dialog-footer-hoehe", `${knopfzeile.getBoundingClientRect().height}px`);
+    });
     beobachter.current.observe(knopfzeile);
   };
 }
