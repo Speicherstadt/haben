@@ -62,7 +62,6 @@
 1 apps/web/src/components/jahreserklaerung/erklaerte-zeilen-pruefung.ts let eingetragen
 1 apps/web/src/components/LatestVersionCard.tsx let current
 1 apps/web/src/components/LayoutMuster.tsx let ohne
-2 apps/web/src/components/LayoutsCard.tsx let missing
 1 apps/web/src/components/MailTemplatesCard.tsx let n
 1 apps/web/src/components/ManuelleBankDublette.tsx let gilt
 1 apps/web/src/components/NavFlyout.tsx let zeiger

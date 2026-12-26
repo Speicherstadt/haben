@@ -8,7 +8,7 @@ import { gehe } from "./warten.ts";
 
 /**
  * Gemeinsames der Durchläufe gestaltung-* (Gestaltung der Belege, #113): Zahnrad in der Vorschau, Spalte neben dem Blatt,
- * Speichern für alle künftigen Belege. Jeder Durchlauf hat eine eigene Firma, damit die vier Dateien nebeneinander laufen;
+ * Speichern für alle künftigen Belege. Jeder Durchlauf hat eine eigene Firma, damit die Dateien nebeneinander laufen;
  * die Tests darin setzen die Gestaltung am Ende zurück.
  */
 

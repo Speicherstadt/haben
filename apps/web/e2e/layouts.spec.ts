@@ -1,5 +1,5 @@
 import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
@@ -7,6 +7,7 @@ import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
 import { SESSION } from "./daten.ts";
 import { LAYOUT_PAKETE_PORT } from "./durchlaeufe.ts";
+import { datei, dateiWaehlen, eigene, erledigt, fokusAuf, hochladen, karte, meldung, OHNE_PFLICHTANGABEN, serverAnhalten, startvorlage } from "./layouts.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
@@ -39,30 +40,17 @@ async function einstellungen(browser: Browser): Promise<Page> {
   return page;
 }
 
-const karte = (p: Page) => p.getByRole("region", { name: "Layouts", exact: true });
 /** Auswahl einer Belegart; die Tabelle steht eingeklappt, solange alle dasselbe Layout haben */
 async function layoutFuer(p: Page, art: string) {
   const jeBeleg = karte(p).locator("details.layouts-je-beleg");
   if (!(await jeBeleg.evaluate((element: HTMLDetailsElement) => element.open))) await jeBeleg.locator("summary").click();
   return karte(p).getByLabel(`Layout für ${art}`);
 }
-const hochladen = (p: Page) => karte(p).getByRole("form", { name: "Layout hochladen" });
-/** Meldung nach dem Hochladen; der Hinweis „Keine Gewähr“ steht immer darüber */
-const meldung = (p: Page) => hochladen(p).locator(".banner:not(.banner-warn)");
 /** Meldung nach dem Speichern; die Muster, die noch gesetzt werden, sind auch Statusbereiche */
 const gespeichert = (p: Page) => karte(p).getByRole("status").filter({ hasText: "Gespeichert" }).first();
 /** Die Kachel eines Layouts im Muster, am Namen erkannt */
 const kachel = (p: Page, name: string) => karte(p).locator(".layout-kachel").filter({ hasText: name });
 
-async function datei(page: Page, name: string, inhalt: string) {
-  await hochladen(page).getByLabel("Name").fill(name);
-  await hochladen(page)
-    .getByLabel("Typst-Datei")
-    .setInputFiles({ name: `${name}.typ`, mimeType: "text/plain", buffer: Buffer.from(inhalt) });
-  await hochladen(page).getByRole("button", { name: "Prüfen und speichern" }).click();
-}
-
-const startvorlage = async (page: Page) => (await page.request.get("/api/belegvorlagen?datei=start&art=beleg")).text();
 const ROT = `#place(top + left, dx: 5mm, dy: 5mm, text(14pt, fill: rgb("#d40000"))[EIGENES LAYOUT])`;
 
 // Hier statt in gestaltung-*.spec.ts: Die Tests dieser Datei ändern die Zuordnung und liefen dort parallel daneben
@@ -93,21 +81,10 @@ test("Jedes Layout zeigt sein Muster; ein Klick vergrößert es, Escape schließ
   await page.context().close();
 });
 
-/** Hält die Server-Funktionen an, bis die zurückgegebene Funktion aufgerufen wird: So lange prüft Haben das Layout */
-async function serverAnhalten(page: Page): Promise<() => void> {
-  let weiter = () => {};
-  const warten = new Promise<void>((resolve) => (weiter = resolve));
-  await page.route("**/_serverFn/**", async (route) => {
-    await warten;
-    await route.continue();
-  });
-  return weiter;
-}
-
 test("Ein Layout ohne Pflichtangaben wird abgelehnt und nicht gespeichert", async ({ browser }) => {
   const page = await einstellungen(browser);
   await expect(hochladen(page).locator(".banner-warn")).toContainText("keine Gewähr");
-  await datei(page, "Nur Titel", "#let d = json(bytes(sys.inputs.data))\n= #d.title");
+  await datei(page, "Nur Titel", OHNE_PFLICHTANGABEN);
   // Ohne die Pflichtfelder lehnt Haben schon vor dem Setzen ab
   await expect(meldung(page)).toContainText("verwendet diese Pflichtfelder nicht");
   await expect(karte(page).getByText("Nur Titel", { exact: true })).toHaveCount(0);
@@ -131,6 +108,8 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   const pruefen = hochladen(page).getByRole("button", { name: "Prüfen und speichern" });
   await expect(pruefen).toBeFocused();
   await expect(karte(page).getByText("Mit Paket", { exact: true })).toHaveCount(0);
+  // Es gibt nichts mehr zu bestätigen, also bleibt auch keine Aufforderung dazu stehen (#4225)
+  await expect(meldung(page)).toHaveCount(0);
   await hochladen(page).getByLabel("Name").press("Enter");
   await abbrechen();
   await expect(hochladen(page).getByLabel("Name")).toBeFocused();
@@ -148,10 +127,17 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
 
   // Ersetzen fragt bei geänderter Vorlage erneut; nach dem Abbruch steht der Fokus auf dem Knopf der Zeile
   const ersetzen = zeile.getByRole("button", { name: "Mit Paket ersetzen" });
-  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), ersetzen.press("Enter")]);
-  await auswahl.setFiles({ name: "Mit Paket.typ", mimeType: "text/plain", buffer: Buffer.from(`${quelltext}\n// geändert\n`) });
+  await dateiWaehlen(page, ersetzen, `${quelltext}\n// geändert\n`);
   await abbrechen();
   await expect(ersetzen).toBeFocused();
+  await expect(eigene(page).getByRole("alert")).toHaveCount(0);
+
+  // Fehlen die Pakete nach einer Wiederherstellung, verschwindet der Knopf mit dem Hinweis, sobald sie wieder da sind (#4225)
+  const id = new URL((await zeile.getByRole("link").getAttribute("href"))!, page.url()).searchParams.get("id")!;
+  await rm(`${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}/vorlagen/${id}/pakete`, { recursive: true });
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  await zeile.getByRole("button", { name: "Pakete neu laden für Mit Paket" }).press("Enter");
+  await fokusAuf(page, erledigt(page, "Pakete geladen und geprüft."));
   await zeile.getByRole("button", { name: "Löschen" }).click();
   await page
     .getByRole("dialog", { name: /Layout „Mit Paket“ löschen\?/ })
