@@ -97,7 +97,13 @@ function AnnualPage() {
         {data.gbrGewerbesteuer && <GbrGewerbesteuer key={data.year} data={data} daten={data.gbrGewerbesteuer} />}
         {data.gbrKapital && <GbrKapitalSection kapital={data.gbrKapital} />}
         {data.gbr && data.gbrZuordnung && (
-          <GbrZuordnungSection year={data.year} buchungen={data.gbrZuordnung} partners={data.gbr.rows} vermerkt={data.euer.submitted !== null} />
+          <GbrZuordnungSection
+            year={data.year}
+            buchungen={data.gbrZuordnung}
+            partners={data.gbr.rows}
+            vermerkt={data.euer.submitted !== null}
+            festgehalten={data.gbr.abgegeben !== null}
+          />
         )}
         {data.kapg && (
           <>
