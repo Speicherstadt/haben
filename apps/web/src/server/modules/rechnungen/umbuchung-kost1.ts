@@ -23,7 +23,7 @@ import { advancePayments } from "./advance-payments.ts";
 import type { Kette } from "./advance-vat-kette.ts";
 import type { ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { gebuchteAusbuchungen, gebuchteUmbuchungen } from "./kost1-gebucht.ts";
-import { ausbuchungKost1, erloeseJeKost1, gewichteNachVerrechnungen, traegtKost1, vonKorrektur } from "./rechnung-kost1.ts";
+import { type Ausfall, ausbuchungKost1, erloeseJeKost1, gewichteNachVerrechnungen, traegtKost1, vonKorrektur } from "./rechnung-kost1.ts";
 import { nettoErloesPositionen } from "./rechnungs-kostenstellen.ts";
 import { paidByTarget } from "./zahlungsstand.ts";
 
@@ -115,10 +115,11 @@ async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
  * Was die Umbuchungen je KOST1 zusammen gemeldet haben sollen: bei Ist und solange keine Leistung gebucht ist die Zahlungen, sonst
  * die Erlöse der Rechnung samt Korrekturen und die bis zur Rückzahlung gehaltene Steuer, beides nach den Ausbuchungen. Soll bucht
  * die Leistung schon beim Festschreiben zum Leistungsdatum voraus. Ist alles bezahlt, sind es auch bei Ist die Erlöse: Eine
- * Zahlung kann vor der Verrechnung gekommen sein und noch nach den alten geteilt sein.
+ * Zahlung kann vor der Verrechnung gekommen sein und noch nach den alten geteilt sein. Bucht derselbe Schritt den Rest gleich nach
+ * der Zahlung aus (`ausfall`), ist mit ihr schon alles bezahlt, was danach vom Entgelt bleibt (#4180).
  * Sonderumsätze mit eigener Rechnung im Plan (ManagedAdvancePlan.postingChanges) sind Anzahlungen und tragen keine KOST1.
  */
-async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {
+async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[], ausfall?: Ausfall): Promise<Kost1JeSatz> {
   if (plan.kind === "refund") return gehalten(q, kette);
   const ausgebucht = await ausbuchungen(
     q,
@@ -127,9 +128,10 @@ async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: 
   const entgelt = kost1Summe(...belege, minus(ausgebucht));
   if (kette.ausgefuehrtAm) return kost1Summe(entgelt, await gehalten(q, kette));
   const bezahlt = kost1Summe(await vereinnahmt(q, kette), minus(ausgebucht));
+  const faelltAus = ausfall?.kost1 && kette.invoices.some(({ id }) => id === ausfall.invoiceId) ? ausfall.kost1 : new Map();
   // Ohne Zahlung ist je KOST1 nichts zu melden, auch wenn sich das Entgelt selbst aufhebt (Storno der Rechnung vor dem der Korrektur)
   const [nichts, etwas] = [true, false].map((leer) => kost1Anteile(bezahlt).filter(({ base, tax }) => (base === 0 && tax === 0) === leer));
-  return new Map([...bezahlt, ...kost1WieRest(etwas!, entgelt), ...nichts!.map(({ rate }) => [rate, []] as const)]);
+  return new Map([...bezahlt, ...kost1WieRest(etwas!, kost1Summe(entgelt, minus(faelltAus))), ...nichts!.map(({ rate }) => [rate, []] as const)]);
 }
 
 /** Sätze ohne Änderung im Plan, deren Umsatz eine Korrektur aber auf eine andere KOST1 umgehängt hat: Es fehlt zusammen nichts, je KOST1 schon */
@@ -155,13 +157,18 @@ export function mitNeuerKorrektur(changes: AdvanceVatChange[], davor: Kette | un
  * deren Anteile nicht mehr mit den früheren Umbuchungen überein; die letzte Umbuchung je Satz trägt darum je KOST1, was zum Ziel
  * fehlt. Passt die Summe nicht (Umbuchungen vor einer Berichtigung des Plans, Ausbuchungen zu 0 %), bleibt es bei den Erlösen.
  */
-export async function umbuchungKost1(q: Db | Tx, plan: ManagedAdvancePlan, gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Promise<Teilung> {
+export async function umbuchungKost1(
+  q: Db | Tx,
+  plan: ManagedAdvancePlan,
+  gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
+  ausfall?: Ausfall,
+): Promise<Teilung> {
   const { kette, original } = plan;
   if (!kette?.korrekturen.some((k) => k.kind === "korrektur"))
     return (stand, shares) => ({ shares, kost1: gewichte.size === 0 ? undefined : folgeKost1(gewichte, stand, shares) });
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
-  const fertig = await ziel(q, plan, kette, belege);
+  const fertig = await ziel(q, plan, kette, belege, ausfall);
   const zuordenbar = mitErloesOhneKost1(gewichte.size === 0 ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
   const gebucht = [await gebuchteUmbuchungen(q, [original.id])];
   return (stand, shares) => {

@@ -3,6 +3,7 @@ import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { KorrekturUndAusbuchung, Verrechnung } from "./euer-journal-ausgleiche.ts";
 import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 import {
+  kostenDerAusbuchung,
   kostenNachVorlagen,
   kostenZusammen,
   naechster,
@@ -262,7 +263,7 @@ export function rechnungsAnteile(
   let erfasst = leer;
 
   const { jeZeile, jeSchluessel } = sichten(kr, zeilen, gesamt);
-  const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht) => {
+  const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht, erfasst: Stand) => {
     const betrag = -offenerSaldo(b);
     const restOhne = (weg: readonly Verrechnung[]) => sicht.rest(weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
     const standNach = (rest: Rahmen) => standBei(kr, rest, erfasst.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
@@ -284,7 +285,23 @@ export function rechnungsAnteile(
     if (!mitKosten || !wieGebucht || !istAusbuchung(b.kontenrahmen, b.zeilen)) return eigen;
     // Stehen Zahlungen noch bei der Kostenstelle einer zurückgenommenen Position, verschiebt sie die nächste Zahlung oder die
     // Berichtigung. Eine Ausbuchung nähme die Verschiebung auf sich, und dort zählt sie nicht.
-    return { ...eigen, kosten: kostenNachVorlagen(vorlagen, betrag, eigen.anteile) };
+    return { ...eigen, kosten: kostenDerAusbuchung(kr, b, vorlagen, betrag, eigen.anteile) };
+  };
+  /**
+   * Bei Ist trägt eine Zahlung, deren Schritt danach den Rest ausbucht, je Kostenstelle nur, was nach der Ausbuchung übrig ist, wie
+   * sie gebucht ist (zahlungMitAusbuchung im Bankabgleich, #4180). Bei Soll gleicht die Berichtigung es aus.
+   */
+  const mitAusbuchungDanach = (eigen: Stand, zahlung: Buchung, position: number, sicht: Sicht): Stand => {
+    if (!mitKosten || !korrektur?.zahlungenMelden || !zahlung.schritt) return eigen;
+    const danach = ausgleiche.find(
+      (a) => !a.reversesId && a.schritt === zahlung.schritt && a.position !== undefined && a.position > position && istAusbuchung(a.kontenrahmen, a.zeilen),
+    );
+    if (!danach) return eigen;
+    const bezahlt = verrechneStand(erfasst, eigen, 1);
+    const ausbuchung = eigenerAnteil(danach, danach.position!, true, sicht, bezahlt);
+    const { betrag, anteile } = verrechneStand(bezahlt, ausbuchung, 1);
+    const zusammen = { betrag, anteile, kosten: kostenNachVorlagen(vorlagenFuer(sicht.rest(aktiv), sicht.rest([]), erfasst), betrag, anteile) };
+    return { ...eigen, kosten: verrechneStand(verrechneStand(zusammen, erfasst, -1), ausbuchung, -1).kosten };
   };
 
   const ereignisse = inReihenfolge(ausgleiche, verrechnungen);
@@ -297,7 +314,8 @@ export function rechnungsAnteile(
     // Davor bleibt jede Steuerzeile für sich, sonst verschöbe die Ausbuchung Cents früherer Zahlungen
     const sicht = mitBeidem ? jeSchluessel : jeZeile;
     erfasst = sicht.stand(erfasst);
-    const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, position, mitBeidem, sicht) : leer;
+    const anteil = zahlung ? eigenerAnteil(zahlung, position, mitBeidem, sicht, erfasst) : leer;
+    const eigen = original ? verrechneStand(leer, original, -1) : zahlung && mitBeidem ? mitAusbuchungDanach(anteil, zahlung, position, sicht) : anteil;
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
     eigene.set(id, eigen);
   }

@@ -1,7 +1,17 @@
-import { andererMix, erfasstVorAusbuchung, mitAllenSaetzen, settlementTaxShares, type Cents, type InvoiceTotals, type TaxShare } from "@haben/core";
+import {
+  andererMix,
+  erfasstVorAusbuchung,
+  kost1Negiert,
+  kost1Summe,
+  mitAllenSaetzen,
+  settlementTaxShares,
+  type Cents,
+  type InvoiceTotals,
+  type TaxShare,
+} from "@haben/core";
 import { sql } from "drizzle-orm";
 import type { Tx } from "../../db/index.ts";
-import { invoiceTotalsById, rechnungKost1 } from "../rechnungen/index.ts";
+import { type Ausfall, ausbuchungKost1, invoiceTotalsById, rechnungKost1 } from "../rechnungen/index.ts";
 import { korrekturStaende, restNachKorrekturen } from "./rest-nach-korrekturen.ts";
 import { erfasstAuf, invoiceTaxSharesWithKost1, invoiceTaxSharesWithRecorded } from "./settled-amounts.ts";
 
@@ -54,30 +64,34 @@ export async function ausbuchungsAnteile(
 }
 
 /**
- * Anteile des Rests, den ein Schritt zusammen mit einer Zahlung als Skonto oder Forderungsausfall ausbucht, wenn eine erstattete
- * Korrektur ihn gemindert hat; vor der Zahlung zu rechnen. Zahlung (zahlungMitAusbuchung) und Ausbuchung (`vorgabe` in
- * bookWriteOff) nehmen dann beide diese Anteile, so gehen sie je Satz zusammen auf. Sonst undefined: Die Zahlung verteilt sich für
- * sich, die Ausbuchung danach trägt den Rest.
+ * Anteile und KOST1-Teile des Rests, den ein Schritt zusammen mit einer Zahlung als Skonto oder Forderungsausfall ausbucht, wenn
+ * eine erstattete Korrektur ihn gemindert hat; vor der Zahlung zu rechnen. Zahlung (zahlungMitAusbuchung) und Ausbuchung (`vorgabe`
+ * in bookWriteOff) nehmen dann beide diese Anteile, so gehen sie je Satz und je KOST1 zusammen auf. Sonst undefined: Die Zahlung
+ * verteilt sich für sich, die Ausbuchung danach trägt den Rest.
  */
-export async function ausfallNachErstattung(tx: Tx, invoiceId: string, rest: Cents): Promise<TaxShare[] | undefined> {
+export async function ausfallNachErstattung(tx: Tx, invoiceId: string, rest: Cents): Promise<Ausfall | undefined> {
   if (rest <= 0) return undefined;
   const totals = (await invoiceTotalsById([invoiceId], tx)).get(invoiceId)!;
   const anteile = await ausbuchungsAnteile(tx, invoiceId, totals, rest, false);
-  return anteile?.nachErstattung ? anteile.shares : undefined;
+  if (!anteile?.nachErstattung) return undefined;
+  const { shares, recorded } = anteile;
+  return { invoiceId, shares, kost1: await ausbuchungKost1(tx, invoiceId, recorded, shares, false) };
 }
 
 /**
  * Anteile und KOST1-Teile einer Zahlung, mit `ausfall` (ausfallNachErstattung) nur, was nach ihm von der Rechnung übrig ist. Für
- * sich verteilt ginge sie über die volle Rechnung: Bei Ist meldete sie auch vom ausgefallenen Teil den Satz, den die Korrektur
- * zurücknahm, und die Ausbuchung könnte das nicht mehr berichtigen (#4136).
+ * sich verteilt ginge sie über die volle Rechnung: Bei Ist meldete sie auch vom ausgefallenen Teil den Satz (#4136) und die
+ * Kostenstelle (#4180), die die Korrektur zurücknahm, und die Ausbuchung könnte das nicht mehr berichtigen.
  */
-export async function zahlungMitAusbuchung(tx: Tx, invoiceId: string, totals: InvoiceTotals, amount: Cents, ausfall?: readonly TaxShare[]) {
+export async function zahlungMitAusbuchung(tx: Tx, invoiceId: string, totals: InvoiceTotals, amount: Cents, ausfall?: Ausfall) {
   if (!ausfall) return invoiceTaxSharesWithKost1(tx, invoiceId, totals, amount);
-  const ausgebucht = summe(ausfall.flatMap((a) => [a.base, a.tax]));
+  const ausgebucht = summe(ausfall.shares.flatMap((a) => [a.base, a.tax]));
   const { shares: zusammen, recorded } = await invoiceTaxSharesWithRecorded(tx, invoiceId, totals, amount + ausgebucht);
   const shares = zusammen.map((s) => {
-    const weg = ausfall.filter((a) => a.rate === s.rate);
+    const weg = ausfall.shares.filter((a) => a.rate === s.rate);
     return { rate: s.rate, base: s.base - summe(weg.map((a) => a.base)), tax: s.tax - summe(weg.map((a) => a.tax)) };
   });
-  return { shares, kost1: await rechnungKost1(tx, invoiceId, recorded, shares) };
+  if (!ausfall.kost1) return { shares, kost1: await rechnungKost1(tx, invoiceId, recorded, shares) };
+  const beides = await rechnungKost1(tx, invoiceId, recorded, zusammen);
+  return { shares, kost1: beides && kost1Summe(beides, kost1Negiert(ausfall.kost1)!) };
 }

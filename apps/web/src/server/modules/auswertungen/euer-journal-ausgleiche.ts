@@ -46,7 +46,7 @@ function gruppen(ids: Map<string, string[]>): string[][] {
  * (settlementTaxShares gegen alles bis dahin Erfasste); Zahlung und Ausbuchung einer Transaktion haben dasselbe created_at.
  * Rechnungen ohne solche Buchungen fehlen in der Map.
  */
-export async function ausgleichsBuchungenJe(q: Db | Tx, invoiceIds: string[]): Promise<Map<string, Buchung[]>> {
+export async function ausgleichsBuchungenJe(q: Db | Tx, invoiceIds: string[], mitKostenstellen = false): Promise<Map<string, Buchung[]>> {
   const { ids, angaben } = await ausgleichsIds(q, [...new Set(invoiceIds)]);
   const rechnungVon = new Map([...ids].flatMap(([invoiceId, quelle]) => quelle.map((id): [string, string] => [id, invoiceId])));
   const gefunden = new Map<string, Buchung[]>();
@@ -55,7 +55,7 @@ export async function ausgleichsBuchungenJe(q: Db | Tx, invoiceIds: string[]): P
   // Rechnung. Mit der Herkunft, damit der Index journal_entries_source (source_type, source_id) greift.
   for (const gruppe of gruppen(ids)) {
     const quelle = gruppe.flatMap((invoiceId) => ids.get(invoiceId)!);
-    for (const b of await buchungen(q, and(inArray(e.sourceType, ["allocation", "ausbuchung", "kasse"]), inArray(e.sourceId, quelle))))
+    for (const b of await buchungen(q, and(inArray(e.sourceType, ["allocation", "ausbuchung", "kasse"]), inArray(e.sourceId, quelle)), mitKostenstellen))
       anhaengen(gefunden, rechnungVon.get(b.sourceId)!, { ...b, ...angaben.get(b.sourceId) });
   }
   const position = await positionen(

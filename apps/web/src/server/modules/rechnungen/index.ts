@@ -92,7 +92,7 @@ export { createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebern
 export { copyInvoice } from "./rechnung-kopieren.ts";
 export { satzZumErloesSchluessel } from "./kost1-gebucht.ts";
 export { offeneKorrekturen } from "./offene-korrekturen.ts";
-export { ausbuchungKost1, rechnungKost1, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
+export { type Ausfall, ausbuchungKost1, rechnungKost1, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
 export { correctionBasis, invoiceDocumentTotals, invoiceTotalsById, storeInvoiceTaxes } from "./invoice-taxes.ts";
 export {
   invoiceTaxReader,

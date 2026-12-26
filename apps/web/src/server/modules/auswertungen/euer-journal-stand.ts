@@ -9,7 +9,7 @@ import {
   type TaxShare,
 } from "@haben/core";
 import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
-import type { Zeile } from "./euer-journal-buchungen.ts";
+import type { Buchung, Zeile } from "./euer-journal-buchungen.ts";
 
 /*
  * Wie viel von einer Rechnung ausgeglichen ist und wie sich das auf ihre Zeilen verteilt: das Rechenwerk für die Anteile je
@@ -129,6 +129,43 @@ export const kostenNachVorlagen = (vorlagen: Vorlagen, betrag: number, anteile: 
     const verschoben = saldierterKostenstand(vorlagen[0].zeilen[i]!.kostenanteile, vorlagen[0].gesamt, betrag);
     return ausRest ?? kostenZusammen(verschoben, sonst.find(Boolean) ?? [{ kost1: null, kost2: null, betrag: anteil }]);
   });
+
+/** Je Satz die Umsatzsteuer der Zeilen nach Kostenstellen */
+function steuerJeKost1(kr: Kontenrahmen, zeilen: readonly Zeile[]): Map<BasisPoints, EuerKostenanteil[]> {
+  const jeSatz = new Map<BasisPoints, EuerKostenanteil[]>();
+  for (const z of zeilen) {
+    if (!z.taxCode || !istEuerSteueranteil(kr, z, "sonst")) continue;
+    const teile = z.kostenanteile ?? [{ kost1: null, kost2: null, betrag: z.debit - z.credit }];
+    jeSatz.set(satzDer(z), [...(jeSatz.get(satzDer(z)) ?? []), ...teile]);
+  }
+  return jeSatz;
+}
+
+const mitKost1 = (teile: readonly EuerKostenanteil[] | undefined) => Boolean(teile?.some(({ kost1 }) => kost1));
+
+/**
+ * Die Kostenstellen zu `anteile`, dem eigenen Anteil einer Ausbuchung: je Satz auf den KOST1, die ihre Umsatzsteuer trägt, denn so
+ * steht sie auch in der Voranmeldung je Betrieb (#4180). KOST2 trägt die Steuer nicht, sie folgt je KOST1 den `vorlagen`; ebenso
+ * alles, wozu weder Ausbuchung noch Rechnung Steuer mit KOST1 gebucht haben, etwa 0 %.
+ */
+export function kostenDerAusbuchung(kr: Kontenrahmen, ausbuchung: Buchung, vorlagen: Vorlagen, betrag: number, anteile: readonly number[]): Kostenanteile {
+  const [gebucht, berechnet] = [steuerJeKost1(ausbuchung.kontenrahmen, ausbuchung.zeilen), steuerJeKost1(kr, vorlagen[1].zeilen)];
+  const nachVorlagen = kostenNachVorlagen(vorlagen, betrag, anteile);
+  return anteile.map((anteil, i) => {
+    const satz = satzDer(vorlagen[0].zeilen[i]!);
+    if (![gebucht, berechnet].some((jeSatz) => mitKost1(jeSatz.get(satz)))) return nachVorlagen[i];
+    const mitKost2 = (teil: EuerKostenanteil) =>
+      vorlagen
+        .map(({ zeilen }) =>
+          euerKostenanteile(
+            zeilen[i]!.kostenanteile?.filter(({ kost1 }) => kost1 === teil.kost1),
+            teil.betrag,
+          ),
+        )
+        .find(Boolean) ?? [teil];
+    return euerKostenanteile(gebucht.get(satz), anteil)?.flatMap(mitKost2) ?? nachVorlagen[i];
+  });
+}
 
 /**
  * Der Stand nach einem Ausgleich, der so zählt, wie er gebucht ist: `erfasst` und dazu sein gespeicherter Anteil, je Satz das

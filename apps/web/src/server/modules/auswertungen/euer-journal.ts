@@ -175,7 +175,7 @@ export async function euerAusJournal(
     invoice: await buchungenJe(q, "invoice", rechnungIds, { vorDatum: vorBilanz, mitKostenstellen }),
     document: await buchungenJe(q, "document", belegIds, { vorDatum: vorBilanz, mitKostenstellen }),
   };
-  const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds);
+  const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds, mitKostenstellen);
   // Verrechnungen des Jahres (#274): Sie nehmen das Entgelt der Gegenrechnung aus dem Steuermix, an ihrer Stelle in der
   // Reihenfolge der Buchungen — sonst teilt die EÜR eine Zahlung über die volle Rechnung (#877, Befund 3)
   const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds, mitKostenstellen);
