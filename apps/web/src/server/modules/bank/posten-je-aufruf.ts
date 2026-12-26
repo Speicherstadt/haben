@@ -15,8 +15,8 @@ function einmal<T>(laden: () => Promise<T>): () => Promise<T> {
  *
  * Die Verteilung fragt zuerst die Liste, danach die Details, nie beide zugleich: Ein als privat gekennzeichneter Umsatz oder
  * einer auf einem ausgeschlossenen Konto hat nur in den Details Vorschläge und nähme sonst einem Umsatz der Liste den Posten
- * weg. Was die Liste schon verteilt hat, ändert an den Details nichts, denn zu jedem gefragten Betrag sind alle offenen
- * Umsätze dabei.
+ * weg. Aus demselben Grund gibt es je Aufruf nur die Details eines Umsatzes. Was die Liste schon verteilt hat, ändert an den
+ * Details nichts, denn zu jedem gefragten Betrag sind alle offenen Umsätze dabei.
  */
 export function postenJeAufruf() {
   const posten = einmal(openItems);
