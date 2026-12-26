@@ -51,7 +51,8 @@ function useMailFormState(kind: MailKind, id: string) {
         setTo(d.to);
         setSubject(d.subject);
         setBody(d.body);
-        setAttachmentIds(extraAttachmentsOf(d).map((a) => a.id));
+        // Die Rechnungen hat der Kunde schon; zur Übersicht gehen sie nur auf Wunsch mit
+        setAttachmentIds(kind === "uebersicht" ? [] : extraAttachmentsOf(d).map((a) => a.id));
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)));
     return () => {
@@ -113,8 +114,9 @@ function versandDaten(kind: MailKind, id: string, state: ReturnType<typeof useMa
 }
 
 /**
- * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
+ * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger,
+ * Betreff und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache
+ * (#2501), wählt man darunter.
  */
 export function SendMailForm({
   kind,
@@ -214,6 +216,7 @@ export function SendMailForm({
       <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         art={art}
+        titel={kind === "uebersicht" ? "Rechnungen mitsenden" : undefined}
         anhaenge={extraAttachmentsOf(state.draft)}
         gewaehlt={state.attachmentIds}
         onGewaehlt={state.setAttachmentIds}
