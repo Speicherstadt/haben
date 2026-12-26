@@ -32,7 +32,7 @@ Mit **Bearbeiten** änderst du alle vier Angaben. **Entfernen** löscht nur den 
 
 ## Was die Seite können muss
 
-- **Eine eigene Adresse.** Nutze einen anderen Hostnamen als für Haben, etwa `n8n.example.de` neben `haben.example.de`. Haben lehnt die eigene Herkunft ab. Ein anderer Port ist zwar erlaubt, doch beim gleichen Hostnamen kann der Browser das Sitzungscookie von Haben auch an diesen Port senden.
+- **Eine eigene Adresse.** Nutze einen anderen Hostnamen als für Haben, etwa `n8n.example.de` neben `haben.example.de`. Ein anderer Port reicht nicht: Beim gleichen Hostnamen sendet der Browser das Sitzungscookie von Haben auch dorthin. Haben lehnt solche Adressen ab. Einträge von früher bleiben gespeichert, öffnen sich aber nicht mehr, bis du die Adresse änderst. Im Heimnetz genügt ein zweiter Name im Router oder in der `hosts`-Datei.
 - **Einbetten erlauben** (nur für **In Haben**). Viele Seiten verbieten, dass eine andere Seite sie im Rahmen zeigt (`X-Frame-Options: DENY` oder `SAMEORIGIN`, oder `Content-Security-Policy: frame-ancestors` ohne die Adresse von Haben). Dann bleibt der Rahmen leer oder der Browser meldet, dass die Verbindung abgelehnt wurde. Abhilfe: die Seite mit diesem Header ausliefern, mit der Adresse deiner Haben-Instanz:
 
     ```

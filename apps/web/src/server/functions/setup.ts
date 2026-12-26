@@ -4,7 +4,7 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { count } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
 import { betreiberVerzeichnis } from "../betreiber-verzeichnis.ts";
-import { listCustomPages } from "../modules/eigene-seiten/index.ts";
+import { customPagesForNavigation } from "../modules/eigene-seiten/index.ts";
 import { firmaInNavigation, navMark } from "../../lib/navigation.ts";
 import { hasEmployees } from "../modules/lohn/index.ts";
 import { type Company, loadCompany, loadEinrichtung, logoInfo } from "../modules/stammdaten/index.ts";
@@ -46,7 +46,7 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
   const [company, eigeneSeiten, hatMitarbeiter, einrichtung] = user
     ? await Promise.all([
         loadCompany(),
-        inhaber ? listCustomPages() : Promise.resolve([]),
+        inhaber ? customPagesForNavigation() : Promise.resolve([]),
         inhaber ? hasEmployees() : Promise.resolve(false),
         inhaber ? loadEinrichtung() : Promise.resolve(null),
       ])
@@ -86,9 +86,7 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     // Zeichen der Firma (#504), getrennt von der Beleggestaltung; das Logo nur auf ausdrückliche Wahl
     zeichen: company ? navMark({ color: company.navColor, logo: company.navLogo }, logo?.sha256 ?? null) : null,
     // Je Position zuerst die Links der Instanz in Dateireihenfolge, eigene Seiten nur für den Inhaber (#3242).
-    eigeneSeiten: user
-      ? [...betreiberVerzeichnis().links, ...eigeneSeiten.map(({ id, name, url, position, openMode }) => ({ id, name, url, position, openMode }))]
-      : [],
+    eigeneSeiten: user ? [...betreiberVerzeichnis().links, ...eigeneSeiten] : [],
     // Menüpunkt SV-Meldeportal erst mit dem ersten Mitarbeiter; die Steuerberatung hat ihre eigene Navigation
     hatMitarbeiter,
     // Bereiche ohne Menüpunkt und Erinnerung an die Fragen zur Einrichtung (#266); die Steuerberatung hat ihre eigene Navigation

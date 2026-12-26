@@ -24,6 +24,8 @@ const OPEN_MODES = [
   { value: "same_tab", label: "Im selben Tab" },
 ];
 
+const OPENS = { frame: "Öffnet in Haben", new_tab: "Öffnet in neuem Tab", same_tab: "Öffnet im selben Tab" } satisfies Record<Page["openMode"], string>;
+
 export const EIGENE_SEITEN_DOCS = "https://haben.app/eigene-seiten.html";
 
 /** Einstellungen → Eigene Seiten (#199): Menüeinträge für Seiten außerhalb von Haben anlegen, ändern und löschen */
@@ -79,8 +81,8 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
       {/* Ein Element: .banner ist ein Flex-Container und setzte Text und Links sonst in Spalten */}
       <div className="banner banner-info" style={{ maxWidth: 760 }}>
         <span>
-          Nutze einen anderen Hostnamen als für Haben. Bei gleichem Hostnamen kann der Browser das Sitzungscookie auch an einen anderen Port senden. Für Daten
-          aus Haben braucht die Seite einen eigenen API-Token (
+          Die Seite braucht einen anderen Hostnamen als Haben. Bei gleichem Hostnamen sendet der Browser das Sitzungscookie auch an einen anderen Port. Für
+          Daten aus Haben braucht die Seite einen eigenen API-Token (
           <Link to="/einstellungen" search={{ bereich: "ki" }}>
             KI-Assistenten und API
           </Link>
@@ -103,7 +105,7 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
                 </span>
                 <span className="small muted">
                   {page.position === "before" ? "Vor der Navigation" : "Hinter der Navigation"} ·{" "}
-                  <span>{page.openMode === "new_tab" ? "Öffnet in neuem Tab" : page.openMode === "same_tab" ? "Öffnet im selben Tab" : "Öffnet in Haben"}</span>
+                  <span>{page.blocked ? "Gesperrt, gleicher Hostname wie Haben" : OPENS[page.openMode]}</span>
                 </span>
               </div>
               {vomBetreiber(page) ? (

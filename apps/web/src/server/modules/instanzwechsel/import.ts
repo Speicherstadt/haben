@@ -127,7 +127,7 @@ async function uebernehmen(tx: Tx, actor: string, datei: SettingsFile, today: st
   await standardanhaengeUebernehmen(tx, datei.quoteDefaultAttachments);
   for (const raw of datei.customPages) {
     const seite = eigeneSeite(raw, datei.version);
-    await mitBezeichnung(`Eigene Seite „${seite.name}“`, () => insertCustomPage(tx, seite));
+    await mitBezeichnung(`Eigene Seite „${seite.name}“`, () => insertCustomPage(tx, seite, { vorhanden: true }));
   }
   if (datei.procedureDetails) await putProcedureDetails(tx, geprueft(procedureDetailsSchema, datei.procedureDetails, "Angaben zur Verfahrensdokumentation"));
   const mail = datei.mail ? await putMailTemplates(tx, geprueft(mailCommonSchema, datei.mail, "E-Mail")) : null;
