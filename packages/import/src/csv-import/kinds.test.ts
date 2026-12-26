@@ -215,6 +215,19 @@ describe("Kontakte", () => {
     expect(rows[1]!.errors).toEqual(["Telefon: nur Ziffern, Leerzeichen und + ( ) / - ."]);
   });
 
+  it("nimmt eine Telefonnummer mit Bindestrich nach dem Plus an, in jedem anderen Feld bleibt so ein Text ein Fehler (#4166)", () => {
+    const nummer = "+49-171-2345678";
+    const { t, mapping } = mapped(`Firmenname;Ort;Telefon\nA GmbH;Köln;${nummer}\nB GmbH;${nummer};\n${nummer};Köln;\nC GmbH;Köln;=1+1\n`, CONTACT_FIELDS);
+    const rows = contactCandidates(t, mapping);
+    expect(rows[0]!.value).toMatchObject({ telefon: nummer });
+    expect(rows.map((r) => r.errors)).toEqual([
+      [],
+      ["Ort: beginnt mit „+“ und sähe in Excel wie eine Formel aus; Zeichen am Anfang entfernen"],
+      ["Firma: beginnt mit „+“ und sähe in Excel wie eine Formel aus; Zeichen am Anfang entfernen"],
+      ["Telefon: nur Ziffern, Leerzeichen und + ( ) / - ."],
+    ]);
+  });
+
   it("liest die Rolle aus der Spalte, auch beides", () => {
     const { t, mapping } = mapped("Name;Typ\nA;Kunde\nB;Lieferant\nC;Kunde und Lieferant\nD;Partner\n", CONTACT_FIELDS);
     const rows = contactCandidates(t, mapping);
