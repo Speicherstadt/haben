@@ -133,6 +133,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/bankimporte und /bankquellen
     expect(JSON.stringify(protokoll!.warnings)).toContain("49,99");
     expect((await call(t, "GET", "/bankquellen")).json).toMatchObject({ data: [{ openConflicts: 1 }] });
 
+    const lang = await call(t, "POST", "/bankimporte", { ...lieferung("l-4"), idempotencyKey: "x".repeat(501) });
+    expect(lang.status).toBe(422);
+    expect(lang.json!.error).toMatchObject({ issues: [{ message: "Feld idempotencyKey ist zu lang, höchstens 500 Zeichen." }] });
+
     const kaputt = await call(t, "POST", "/bankimporte", { ...lieferung("l-3"), contractVersion: 2 });
     expect(kaputt.status).toBe(422);
     expect(kaputt.json!.error).toMatchObject({ code: "unprocessable", issues: [{ message: expect.stringMatching(/Vertragsversion 2/) }] });

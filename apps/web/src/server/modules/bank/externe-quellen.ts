@@ -1,5 +1,5 @@
 import { addDays } from "@haben/core";
-import { type ImportBatch, INTERNAL_PROVIDERS, isInternalProvider, statementFromBatch, validateBatch } from "@haben/import";
+import { externalBatchSchema, type ImportBatch, INTERNAL_PROVIDERS, isInternalProvider, statementFromBatch, validateBatch } from "@haben/import";
 import { and, asc, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -165,7 +165,7 @@ export async function importExternalBatch(actor: string, body: unknown): Promise
     .where(and(eq(schema.importSources.provider, head.data.provider), eq(schema.importSources.externalAccountId, head.data.externalAccountId)));
   if (!source) return notFound;
   const binding = { provider: source.provider, externalAccountId: source.externalAccountId, accountKind: source.accountKind };
-  const validation = validateBatch(body, { ...binding, ...(source.cutoverDate ? { cutoverDate: source.cutoverDate } : {}) });
+  const validation = validateBatch(body, { ...binding, ...(source.cutoverDate ? { cutoverDate: source.cutoverDate } : {}) }, externalBatchSchema);
   if (!validation.ok)
     return { status: "invalid", message: `Lieferung entspricht nicht dem Importvertrag: ${validation.problems.join(" ")}`, problems: validation.problems };
 
