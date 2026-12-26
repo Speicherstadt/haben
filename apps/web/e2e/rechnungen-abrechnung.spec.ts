@@ -511,7 +511,7 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   await formular.getByRole("button", { name: "Zurück" }).click();
   await expect(karte.getByRole("button", { name: "Ändern" })).toBeFocused();
   await karte.getByRole("button", { name: "Ändern" }).click();
-  await pickOption(formular.getByLabel("Uhrzeit (deutsche Zeit)"), "14 Uhr");
+  await pickOption(formular.getByLabel("Uhrzeit (deutsche Zeit)", { exact: true }), "14 Uhr");
   await formular.getByRole("button", { name: "Versand planen" }).click();
   await expect(karte).toContainText(`Geplant für ${label(14)}`);
 
