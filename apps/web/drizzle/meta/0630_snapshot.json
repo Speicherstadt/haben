@@ -1,5 +1,5 @@
 {
-  "id": "b8d0436e-6405-4ed0-85e2-c87ea22b35cf",
+  "id": "9bcf8226-32e8-48bc-847e-6ef1363e5abe",
   "prevId": "6d9e3233-05ef-4ed3-ba5b-0b4c21488f68",
   "version": "7",
   "dialect": "postgresql",
@@ -7529,13 +7529,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "payment_reminders": {
-          "name": "payment_reminders",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "lieferanschriften": {
           "name": "lieferanschriften",
           "type": "jsonb",
@@ -11021,13 +11014,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "prepared": {
-          "name": "prepared",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -28719,6 +28705,12 @@
         "password_login_disabled_at": {
           "name": "password_login_disabled_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overview_cards": {
+          "name": "overview_cards",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }
