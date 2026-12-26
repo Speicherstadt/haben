@@ -15,6 +15,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { euroAxis } from "../lib/chart.ts";
 import { postenName } from "../lib/plan-posten.ts";
+import { PlanPostenKnopf } from "./PlanPostenKnopf.tsx";
 import { ScrollBox } from "./ScrollTable.tsx";
 
 /*
@@ -186,15 +187,12 @@ function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }
                 {mitAktion && (
                   <td className="num">
                     {einzelnUebernommen(zeile) && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={busy}
-                        aria-label={`${postenName(zeile)}${bezeichnung && mehrereKostenarten ? `, ${kostenart},` : ""} nicht einplanen`}
-                        onClick={(e) => onAusnehmen(zeile, e.currentTarget)}
-                      >
-                        Nicht einplanen
-                      </button>
+                      <PlanPostenKnopf
+                        name={`${postenName(zeile)}${bezeichnung && mehrereKostenarten ? `, ${kostenart},` : ""} nicht einplanen`}
+                        text="Nicht einplanen"
+                        busy={busy}
+                        onClick={(knopf) => onAusnehmen(zeile, knopf)}
+                      />
                     )}
                   </td>
                 )}

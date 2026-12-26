@@ -9,7 +9,7 @@ import {
   wirtschaftsjahr,
   type PlanZeile,
 } from "@haben/core";
-import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
 import { z } from "zod/mini";
@@ -155,7 +155,7 @@ interface PlanProps {
 function useUebernommen(vorschlag: readonly PlanZeile[], setNotice: Aktion["setNotice"]) {
   const { uebernommen = [] } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const merken = useFokusInListe(false, "plan-titel");
+  const merken = useFokusInListe(false);
   const zeilen = vorschlag.map((z) => (uebernommen.includes(planZeileSchluessel(z)) ? { ...z, ausgenommen: null } : z));
   const planen = (zeile: PlanZeile, ja: boolean, knopf: HTMLElement) => {
     if (ja && uebernommen.length >= MAX_UEBERNOMMEN) {
@@ -182,12 +182,15 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
   const { regler = 0, verteilung = "saisonal", zeile } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
+  const adresse = useRouterState({
+    select: ({ location: { pathname, search } }) => (pathname === Route.fullPath ? ((search as { regler?: number }).regler ?? 0) : regler),
+  });
   const anlegen = useServerFn(createBwaPlan);
   const waehlen = (wahl: { regler?: number; verteilung?: typeof verteilung }) => void navigate({ search: (s) => ({ ...s, ...wahl }), resetScroll: false });
   // Eine alte Meldung geht beim Tippen, nicht beim Verlassen des Felds: Das löst schon das Drücken auf einen Knopf aus, er rückte
   // vor dem Loslassen weg und bekäme keinen Klick
   const eingabe = useReglerEingabe(
-    regler,
+    { regler, adresse },
     (neu) => waehlen({ regler: neu }),
     () => setNotice(null),
   );
@@ -268,7 +271,7 @@ function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, ak
   const [aendern, loeschen] = [useServerFn(updateBwaPlan), useServerFn(deleteBwaPlan)];
   const [fragt, setFragt] = useState(false);
   const { id, version, basis, verteilung, regler, reglerJeKostenart } = plan;
-  const merken = useFokusInListe(busy, "plan-titel");
+  const merken = useFokusInListe(busy);
   const setzen = (z: PlanZeile, ausgenommen: string | null, knopf: HTMLElement) => {
     merken(knopf);
     return speichern(

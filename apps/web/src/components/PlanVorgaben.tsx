@@ -22,10 +22,15 @@ export const prozentText = (regler: BasisPoints) =>
     .replace("-", "−");
 
 /**
- * Der getippte Regler. Er gilt erst nach `uebernehmen` (mit Enter und, wenn er stimmt, beim Verlassen, nicht bei jeder Ziffer): Jede Änderung rechnet
- * den Vorschlag neu. Bis dahin ist `gilt` falsch. `onTippen` meldet jede Änderung am Text.
+ * Der getippte Regler. Er gilt erst nach `uebernehmen` (mit Enter und, wenn er stimmt, beim Verlassen, nicht bei jeder Ziffer): Jede
+ * Änderung rechnet den Vorschlag neu. Bis dahin ist `gilt` falsch. `regler` gehört zum gezeigten Vorschlag, `adresse` ist ihm voraus,
+ * solange der neue lädt. `onTippen` meldet jede Änderung am Text.
  */
-export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPoints) => void, onTippen: () => void) {
+export function useReglerEingabe(
+  { regler, adresse }: { regler: BasisPoints; adresse: BasisPoints },
+  onChange: (regler: BasisPoints) => void,
+  onTippen: () => void,
+) {
   const [text, setText] = useState(prozentText(regler));
   /** Übernommen, aber noch nicht in der Adresse, solange der neue Vorschlag lädt */
   const [unterwegs, setUnterwegs] = useState<{ regler: BasisPoints; text: string } | null>(null);
@@ -37,6 +42,16 @@ export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPo
     setUnterwegs(null);
     if (unterwegs?.regler !== regler || unterwegs.text === text) {
       setText(prozentText(regler));
+      setFehler(null);
+    }
+  }
+  // „Zurück“, während der neue Vorschlag lädt: `regler` ändert sich dann nie
+  const [ziel, setZiel] = useState(adresse);
+  if (ziel !== adresse) {
+    setZiel(adresse);
+    if (unterwegs && unterwegs.regler !== adresse) {
+      setUnterwegs(null);
+      setText(prozentText(adresse));
       setFehler(null);
     }
   }

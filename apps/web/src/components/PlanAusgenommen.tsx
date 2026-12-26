@@ -1,5 +1,6 @@
 import { formatEuro, planAusgenommen, planZeileSchluessel, type BwaForm, type PlanZeile } from "@haben/core";
 import { postenName } from "../lib/plan-posten.ts";
+import { PlanPostenKnopf } from "./PlanPostenKnopf.tsx";
 import { ScrollBox } from "./ScrollTable.tsx";
 
 /*
@@ -56,15 +57,7 @@ export function PlanAusgenommen({
                 <td className="num">{formatEuro(jahr)}</td>
                 {onUebernehmen && (
                   <td className="num">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={busy}
-                      aria-label={`${postenName(zeile)} übernehmen`}
-                      onClick={(e) => onUebernehmen(zeile, e.currentTarget)}
-                    >
-                      Übernehmen
-                    </button>
+                    <PlanPostenKnopf name={`${postenName(zeile)} übernehmen`} text="Übernehmen" busy={busy} onClick={(knopf) => onUebernehmen(zeile, knopf)} />
                   </td>
                 )}
               </tr>

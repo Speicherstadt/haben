@@ -55,6 +55,7 @@ vi.mock("@tanstack/react-router", () => ({
     ({ search }: { search: Suche | ((vorher: Suche) => Suche) }) => {
       t.search = typeof search === "function" ? search(t.search) : search;
     },
+  useRouterState: ({ select }: { select: (stand: object) => unknown }) => select({ location: { pathname: "/auswertungen/planung", search: t.search } }),
   useRouter: () => ({ state: { isLoading: t.laedt }, invalidate: async () => undefined }),
   createFileRoute: () => (options: object) => ({
     ...options,

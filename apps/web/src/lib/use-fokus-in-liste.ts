@@ -8,11 +8,11 @@ interface Stelle {
 }
 
 /**
- * Nimmt eine Aktion ihre eigene Zeile aus der Liste, geht der Fokus auf den nächsten Knopf derselben Karte, ohne weitere auf ihre
- * Überschrift, ohne Karte auf das Element `ersatz` (docs/barrierefreiheit.md). Der zurückgegebene Aufruf merkt sich den Knopf vor
+ * Planung (#1611): Nimmt eine Aktion ihre eigene Zeile aus der Liste, geht der Fokus auf den nächsten Knopf derselben Karte, ohne weitere auf ihre
+ * Überschrift, ohne Karte auf die der Tabelle (docs/barrierefreiheit.md). Der zurückgegebene Aufruf merkt sich den Knopf vor
  * der Aktion; scheitert sie, bleibt er stehen, und nichts passiert. Hat inzwischen etwas anderes den Fokus, bleibt er dort.
  */
-export function useFokusInListe(gesperrt: boolean, ersatz: string): (knopf: HTMLElement) => void {
+export function useFokusInListe(gesperrt: boolean): (knopf: HTMLElement) => void {
   const stelle = useRef<Stelle | null>(null);
   // Nach jedem Rendern: Die Zeile geht erst mit den neuen Daten, und die übrigen Knöpfe sind bis zum Ende der Aktion gesperrt
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useFokusInListe(gesperrt: boolean, ersatz: string): (knopf: HTML
     stelle.current = null;
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const { karte, weitere } = current;
-    const ziel = weitere.find((k) => k.isConnected) ?? (karte?.isConnected ? karte.querySelector<HTMLElement>("h2") : document.getElementById(ersatz));
+    const ziel = weitere.find((k) => k.isConnected) ?? (karte?.isConnected ? karte.querySelector<HTMLElement>("h2") : document.getElementById("plan-titel"));
     ziel?.focus();
   });
   return (knopf) => {

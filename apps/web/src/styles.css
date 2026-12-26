@@ -3020,12 +3020,12 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
    nicht reicht: So schmal löst sie sich auf, sonst endete eine Reihe mit eckigen Kanten. Am Handy füllen die Knöpfe die Zeile */
 .page-head .actions > .ansichten { flex-wrap: wrap; row-gap: 8px; }
 @media (max-width: 960px) {
-  .page-head .actions > .ansichten { gap: 8px; }
+  .page-head .actions > .ansichten { gap: 8px; justify-content: flex-end; }
   .page-head .actions > .ansichten .btn { margin-left: 0; border-radius: var(--control-radius); }
 }
 /* Mit „Sphären“ oder „Betriebe“ sind es acht */
 @media (max-width: 1060px) {
-  .page-head .actions > .ansichten:has(> :nth-child(8)) { gap: 8px; }
+  .page-head .actions > .ansichten:has(> :nth-child(8)) { gap: 8px; justify-content: flex-end; }
   .page-head .actions > .ansichten:has(> :nth-child(8)) .btn { margin-left: 0; border-radius: var(--control-radius); }
 }
 @media (max-width: 720px) {
