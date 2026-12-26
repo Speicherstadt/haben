@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
+import { vorlageAnlegen, vorlageLoeschen } from "./serie.ts";
 import { anhalten, bilder, gehe, warteAufSeite } from "./warten.ts";
 
 /*
@@ -109,6 +110,40 @@ test("Die Navigation bleibt, wohin sie während des Neuladens gerollt ist, auch 
   await warteAufSeite(page);
   await bilder(page);
   expect(await gerollt()).toBe(120);
+});
+
+test("Wächst die Seite beim Speichern, bleibt sie stehen, auch wenn der Browser mitrollt", async ({ page }) => {
+  await gehe(page, "/umsatzsteuer/2026-05");
+  const speichern = page.getByRole("button", { name: "Entwurf speichern", exact: true }).filter({ visible: true });
+  // In der Mitte des Bilds rollt weder der Klick noch die Meldung darunter, und der Browser hält den Abschnitt danach fest
+  await speichern.evaluate((element) => scrollBy(0, Math.round(element.getBoundingClientRect().top - innerHeight / 2)));
+  await bilder(page);
+  const vorher = await position(page);
+  expect(vorher).toBeGreaterThan(100);
+  await speichern.click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeInViewport({ ratio: 1 });
+  await warteAufSeite(page);
+  await bilder(page);
+  expect(await position(page)).toBe(vorher);
+});
+
+test("Entsteht ein Bereich beim Speichern neu, steht er wieder, wohin er gerollt war", async ({ page }) => {
+  await page.setViewportSize({ width: 1720, height: 800 });
+  await page.addInitScript(() => localStorage.setItem("haben-vorschau", "angeheftet"));
+  const url = await vorlageAnlegen(page, { name: "Serie Rollposition", preis: "450,00", naechste: "2099-05-31" });
+  try {
+    await warteAufSeite(page);
+    const seite = page.getByLabel("Vorschau der nächsten Rechnung", { exact: true }).getByRole("img").first();
+    await expect(seite).toBeVisible();
+    await rolle(page, 120, ".preview-pane-body");
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByText("Gespeichert.")).toBeVisible();
+    await expect(seite).toBeVisible();
+    await bilder(page);
+    expect(await page.locator(".preview-pane-body").evaluate((element) => element.scrollTop)).toBe(120);
+  } finally {
+    await vorlageLoeschen(page, url);
+  }
 });
 
 test("Eine neue Seite beginnt oben, Zurück und Vor stellen beide Positionen wieder her", async ({ page }) => {
