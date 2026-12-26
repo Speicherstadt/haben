@@ -12,6 +12,10 @@ describe("Redirect-URIs bei der Registrierung", () => {
       expect(allowedRedirectUri(uri), uri).toBe(true);
     for (const uri of [
       "http://claude.ai/api/mcp/auth_callback",
+      "https://claude.ai/",
+      "https://claude.ai/cb",
+      "https://claude.ai/api/mcp/auth_callback/",
+      `${CLAUDE}?weiter=https://evil.example`,
       "https://claude.ai.evil.example/cb",
       "https://evil.example/cb",
       "https://claude.ai:8443/cb",

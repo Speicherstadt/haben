@@ -49,7 +49,7 @@ export async function registerClient(body: unknown, now = new Date()) {
   if (!parsed.success) throw new OAuthError("invalid_client_metadata", "Die Angaben zum Client sind unvollständig oder ungültig.");
   const input = parsed.data;
   if (!input.redirect_uris.every(allowedRedirectUri))
-    throw new OAuthError("invalid_redirect_uri", "Erlaubt sind nur Redirect-URIs von claude.ai, claude.com und Loopback-Adressen.");
+    throw new OAuthError("invalid_redirect_uri", "Erlaubt sind nur die Rückleitung von Claude (https://claude.ai/api/mcp/auth_callback) und Loopback-Adressen.");
 
   // Erst Clients ohne Verbindung älter als einen Tag löschen, dann die übrigen ohne Verbindung zählen
   await db.delete(schema.mcpOauthClients).where(and(withoutConnection(), lt(schema.mcpOauthClients.createdAt, new Date(now.getTime() - UNUSED_CLIENT_MS))));
