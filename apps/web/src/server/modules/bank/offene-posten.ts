@@ -214,6 +214,37 @@ async function attachSkontoNachKorrektur(
   }
 }
 
+/** Offene Belege, die über die Bank bezahlt werden */
+async function offeneBelege(q: Db | Tx): Promise<OpenItem[]> {
+  const documents = await bookedBankDocuments(q);
+  const documentPaid = await paidByTarget(
+    "document_id",
+    documents.map((d) => d.id),
+    q,
+  );
+  // Konto des Lieferanten und Referenzen der SEPA-Überweisungen aus Haben: Die Abbuchung findet so ihren Beleg
+  const ids = documents.map((d) => d.id);
+  const [payees, decisions] = await Promise.all([documentPayees(ids, q), ibanDecisions(ids, q)]);
+  const items: OpenItem[] = [];
+  for (const doc of documents) {
+    const open = documentOpen(doc.gross, documentPaid.get(doc.id) ?? 0);
+    if (open === 0) continue;
+    items.push({
+      type: "document",
+      id: doc.id,
+      number: doc.invoiceNumber,
+      date: doc.documentDate ?? today(doc.uploadedAt),
+      dueDate: doc.dueDate,
+      open,
+      partyName: doc.supplierName,
+      partyIbans: payeeIbans(payees.get(doc.id), decisions.get(doc.id) ?? []),
+      references: payees.get(doc.id)?.references ?? [],
+      currency: doc.currency,
+    });
+  }
+  return items;
+}
+
 /** Offene Rechnungen und Belege für den Abgleich */
 export async function openItems(q: Db | Tx = db): Promise<OpenItem[]> {
   const { invoices, stornos } = await finalInvoiceRows(q);
@@ -234,15 +265,6 @@ export async function openItems(q: Db | Tx = db): Promise<OpenItem[]> {
     q,
   );
 
-  const documents = await bookedBankDocuments(q);
-  const documentPaid = await paidByTarget(
-    "document_id",
-    documents.map((d) => d.id),
-    q,
-  );
-  // Konto des Lieferanten und Referenzen der SEPA-Überweisungen aus Haben: Die Abbuchung findet so ihren Beleg
-  const ids = documents.map((d) => d.id);
-  const [payees, decisions] = await Promise.all([documentPayees(ids, q), ibanDecisions(ids, q)]);
   // Feiertage für das Ende der Skontofrist (§ 193 BGB) wie beim Zahlungsziel: die im Bundesland der Firma
   const { bundesland } = await loadCompany(q);
 
@@ -303,21 +325,5 @@ export async function openItems(q: Db | Tx = db): Promise<OpenItem[]> {
       ...orderReferencesOf(storno, externalIds.get(storno.correctsId!)),
     });
   }
-  for (const doc of documents) {
-    const open = documentOpen(doc.gross, documentPaid.get(doc.id) ?? 0);
-    if (open === 0) continue;
-    items.push({
-      type: "document",
-      id: doc.id,
-      number: doc.invoiceNumber,
-      date: doc.documentDate ?? today(doc.uploadedAt),
-      dueDate: doc.dueDate,
-      open,
-      partyName: doc.supplierName,
-      partyIbans: payeeIbans(payees.get(doc.id), decisions.get(doc.id) ?? []),
-      references: payees.get(doc.id)?.references ?? [],
-      currency: doc.currency,
-    });
-  }
-  return items;
+  return [...items, ...(await offeneBelege(q))];
 }
