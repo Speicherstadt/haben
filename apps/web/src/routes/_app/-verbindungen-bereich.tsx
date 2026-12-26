@@ -73,8 +73,8 @@ export function VerbindungenBereich({ data, search }: { data: VerbindungenDaten;
     fintsZustand,
     connecting,
     setConnecting,
-    result: search.abruf ? { ok: search.abruf === "ok", message: search.meldung ?? "" } : null,
-    wahl: search.wahl ? { id: search.wahl, hinweis: search.meldung ?? null } : null,
+    result: search.abruf ? { ok: search.abruf === "ok", message: "" } : null,
+    wahl: search.wahl ? { id: search.wahl, hinweis: null } : null,
     von: "/einstellungen",
   });
   // Meldungen aus der Kontoeinrichtung; Dateien importiert nur die Bank-Übersicht.
