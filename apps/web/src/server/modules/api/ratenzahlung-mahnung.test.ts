@@ -101,7 +101,9 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API bei einer Ratenzahlung 
     await vereinbaren();
     am("2026-11-10");
     // Während der Ratenzahlung zählen die Mahnungen von vorher nicht: Die Erinnerung zur ersten Rate scheitert erst am fehlenden Mailversand
-    expect(await (await mahnungen({ level: 1, senden: true })).json()).not.toMatchObject({ error: { message: expect.stringContaining("frühere Stufe") } });
+    const ohneZugang = await mahnungen({ level: 1, senden: true });
+    expect(ohneZugang.status).toBe(422);
+    expect(JSON.stringify(await ohneZugang.json())).toContain("kein E-Mail-Zugang eingerichtet");
     expect(await (await mahnungen({ level: 1 })).json()).toMatchObject({ gemahnt: true, open: 1_190 });
     await rechnungen.ratenzahlungAufheben(actor, id, "2026-11-12");
 
