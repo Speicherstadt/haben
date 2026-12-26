@@ -1,13 +1,13 @@
 import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
 import { SESSION } from "./daten.ts";
 import { LAYOUT_PAKETE_PORT } from "./durchlaeufe.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Eigene Belegvorlagen (#113): hochladen mit Prüfung, Rückfrage bei Paketen, zuordnen, in der Vorschau sehen, löschen.
@@ -62,6 +62,37 @@ async function datei(page: Page, name: string, inhalt: string) {
   await hochladen(page).getByRole("button", { name: "Prüfen und speichern" }).click();
 }
 
+/** Die Liste der eigenen Layouts samt ihrer Meldung */
+const eigene = (p: Page) => karte(p).getByRole("region", { name: "Eigene Layouts" });
+
+/** Ihre Meldung nach einer Aktion; solange Haben ein Layout setzt, steht daneben noch ein Statusbereich */
+const erledigt = (p: Page, text: string) => karte(p).getByRole("status").filter({ hasText: text });
+
+/** Mit der Tastatur über einen `UploadButton`: Nur so hat der Knopf vor dem Hochladen den Fokus */
+async function dateiWaehlen(page: Page, knopf: Locator, inhalt: string) {
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), knopf.press("Enter")]);
+  await auswahl.setFiles({ name: "layout.typ", mimeType: "text/plain", buffer: Buffer.from(inhalt) });
+}
+
+/** Erst nach zwei Bildern: Einem Knopf, der gesperrt wird oder verschwindet, nimmt Chromium den Fokus erst beim nächsten Zeichnen */
+async function fokusAuf(page: Page, element: Locator) {
+  await expect(element).toBeVisible();
+  await bilder(page);
+  await expect(element).toBeFocused();
+}
+
+/** Löscht ein eigenes Layout mit der Tastatur */
+async function loeschen(page: Page, name: string) {
+  const knopf = karte(page).getByRole("button", { name: `${name} löschen`, exact: true });
+  await knopf.press("Enter");
+  await page
+    .getByRole("dialog", { name: `Layout „${name}“ löschen?` })
+    .getByRole("button", { name: "Layout löschen" })
+    .press("Enter");
+  await expect(knopf).toHaveCount(0);
+}
+
+const OHNE_PFLICHTANGABEN = "#let d = json(bytes(sys.inputs.data))\n= #d.title";
 const startvorlage = async (page: Page) => (await page.request.get("/api/belegvorlagen?datei=start&art=beleg")).text();
 const ROT = `#place(top + left, dx: 5mm, dy: 5mm, text(14pt, fill: rgb("#d40000"))[EIGENES LAYOUT])`;
 
@@ -107,7 +138,7 @@ async function serverAnhalten(page: Page): Promise<() => void> {
 test("Ein Layout ohne Pflichtangaben wird abgelehnt und nicht gespeichert", async ({ browser }) => {
   const page = await einstellungen(browser);
   await expect(hochladen(page).locator(".banner-warn")).toContainText("keine Gewähr");
-  await datei(page, "Nur Titel", "#let d = json(bytes(sys.inputs.data))\n= #d.title");
+  await datei(page, "Nur Titel", OHNE_PFLICHTANGABEN);
   // Ohne die Pflichtfelder lehnt Haben schon vor dem Setzen ab
   await expect(meldung(page)).toContainText("verwendet diese Pflichtfelder nicht");
   await expect(karte(page).getByText("Nur Titel", { exact: true })).toHaveCount(0);
@@ -131,6 +162,8 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   const pruefen = hochladen(page).getByRole("button", { name: "Prüfen und speichern" });
   await expect(pruefen).toBeFocused();
   await expect(karte(page).getByText("Mit Paket", { exact: true })).toHaveCount(0);
+  // Es gibt nichts mehr zu bestätigen, also bleibt auch keine Aufforderung dazu stehen (#4225)
+  await expect(meldung(page)).toHaveCount(0);
   await hochladen(page).getByLabel("Name").press("Enter");
   await abbrechen();
   await expect(hochladen(page).getByLabel("Name")).toBeFocused();
@@ -148,10 +181,17 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
 
   // Ersetzen fragt bei geänderter Vorlage erneut; nach dem Abbruch steht der Fokus auf dem Knopf der Zeile
   const ersetzen = zeile.getByRole("button", { name: "Mit Paket ersetzen" });
-  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), ersetzen.press("Enter")]);
-  await auswahl.setFiles({ name: "Mit Paket.typ", mimeType: "text/plain", buffer: Buffer.from(`${quelltext}\n// geändert\n`) });
+  await dateiWaehlen(page, ersetzen, `${quelltext}\n// geändert\n`);
   await abbrechen();
   await expect(ersetzen).toBeFocused();
+  await expect(eigene(page).getByRole("alert")).toHaveCount(0);
+
+  // Fehlen die Pakete nach einer Wiederherstellung, verschwindet der Knopf mit dem Hinweis, sobald sie wieder da sind (#4225)
+  const id = new URL((await zeile.getByRole("link").getAttribute("href"))!, page.url()).searchParams.get("id")!;
+  await rm(`${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}/vorlagen/${id}/pakete`, { recursive: true });
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  await zeile.getByRole("button", { name: "Pakete neu laden für Mit Paket" }).press("Enter");
+  await fokusAuf(page, erledigt(page, "Pakete geladen und geprüft."));
   await zeile.getByRole("button", { name: "Löschen" }).click();
   await page
     .getByRole("dialog", { name: /Layout „Mit Paket“ löschen\?/ })
@@ -221,6 +261,80 @@ test("Schließt die Rückfrage zu Paketen das Flyout mit dem Fokus, geht er nach
   await page.keyboard.press("Enter");
   await expect(frage).toHaveCount(0);
   await expect(hochladen(page).getByRole("button", { name: "Prüfen und speichern" })).toBeFocused();
+  await page.context().close();
+});
+
+test("Hochladen und Ersetzen ohne Pakete: Der Fokus bleibt auf dem Knopf, bei Fehler und Erfolg (#4225)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const vorlage = await startvorlage(page);
+  const pruefen = hochladen(page).getByRole("button", { name: "Prüfen und speichern" });
+  await datei(page, "Hausstil", OHNE_PFLICHTANGABEN);
+  await expect(meldung(page)).toContainText("verwendet diese Pflichtfelder nicht");
+  await fokusAuf(page, pruefen);
+  await datei(page, "Hausstil", vorlage);
+  await expect(meldung(page)).toContainText("Geprüft und gespeichert");
+  await fokusAuf(page, pruefen);
+
+  // Der Knopf klebt weder am Feld darüber noch an der Meldung darunter
+  const knopf = (await pruefen.boundingBox())!;
+  const felder = (await hochladen(page).locator(".form-grid").boundingBox())!;
+  expect(knopf.y - (felder.y + felder.height)).toBeGreaterThanOrEqual(12);
+  expect((await meldung(page).boundingBox())!.y - (knopf.y + knopf.height)).toBeGreaterThanOrEqual(12);
+
+  const ersetzen = eigene(page).getByRole("button", { name: "Hausstil ersetzen" });
+  await dateiWaehlen(page, ersetzen, OHNE_PFLICHTANGABEN);
+  await expect(eigene(page).getByRole("alert")).toContainText("verwendet diese Pflichtfelder nicht");
+  await fokusAuf(page, ersetzen);
+  await dateiWaehlen(page, ersetzen, `${vorlage}\n// geändert\n`);
+  await expect(erledigt(page, "„Hausstil“ geprüft und ersetzt.")).toBeVisible();
+  await fokusAuf(page, ersetzen);
+  await loeschen(page, "Hausstil");
+  await page.context().close();
+});
+
+test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Meldung; jeder Knopf nennt sein Layout (#4225)", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  for (const name of ["Hausstil", "Beistil"]) {
+    await datei(page, name, await startvorlage(page));
+    await expect(eigene(page).getByRole("link", { name: `${name} herunterladen`, exact: true })).toBeVisible();
+  }
+  const umbenennen = eigene(page).getByRole("button", { name: "Hausstil umbenennen", exact: true });
+  const feld = eigene(page).getByLabel("Neuer Name für Hausstil");
+  await umbenennen.press("Enter");
+  await fokusAuf(page, feld);
+  // Ein zweites Mal gedrückt, während das Feld schon offen ist
+  await umbenennen.press("Enter");
+  await fokusAuf(page, feld);
+  await eigene(page).getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await expect(feld).toHaveCount(0);
+  await fokusAuf(page, umbenennen);
+
+  await umbenennen.press("Enter");
+  await feld.fill("Zweitstil");
+  await eigene(page).getByRole("button", { name: "Speichern" }).press("Enter");
+  await expect(erledigt(page, "Umbenannt.")).toBeVisible();
+  await fokusAuf(page, eigene(page).getByRole("button", { name: "Zweitstil umbenennen", exact: true }));
+
+  // Enter im Feld; wer während des Speicherns schon das nächste umbenennt, bleibt dort
+  const zweites = eigene(page).getByRole("button", { name: "Zweitstil umbenennen", exact: true });
+  await zweites.press("Enter");
+  const weiter = await serverAnhalten(page);
+  await eigene(page).getByLabel("Neuer Name für Zweitstil").fill("Hausstil");
+  await page.keyboard.press("Enter");
+  await eigene(page).getByRole("button", { name: "Beistil umbenennen", exact: true }).press("Enter");
+  const naechstes = eigene(page).getByLabel("Neuer Name für Beistil");
+  await naechstes.fill("Beist");
+  weiter();
+  await expect(erledigt(page, "Umbenannt.")).toBeVisible();
+  await fokusAuf(page, naechstes);
+  await expect(naechstes).toHaveValue("Beist");
+
+  // Mit dem letzten Layout ist auch die Liste weg, die Meldung bleibt
+  for (const name of ["Beistil", "Hausstil"]) {
+    await loeschen(page, name);
+    await fokusAuf(page, erledigt(page, "Gelöscht. Wo es zugeordnet war"));
+  }
+  await expect(karte(page).getByText("Noch keine eigenen Layouts.")).toBeVisible();
   await page.context().close();
 });
 
