@@ -34,6 +34,9 @@ const u32 = (data: Uint8Array, stelle: number) => u16(data, stelle) * 0x10000 + 
 /** Rahmenköpfe SOF0 bis SOF15; X'FFC4', X'FFC8' und X'FFCC' sind Tabellen und Erweiterungen (T.81, Tabelle B.1) */
 const istRahmenkopf = (marke: number) => marke >= 0xc0 && marke <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marke);
 
+/** Marken ohne Länge oder reserviert: bis X'FFBF', dazu RST, SOI und EOI. Vor dem Rahmenkopf haben sie nichts zu suchen (T.81, Tabelle B.1) */
+const hatKeineLaenge = (marke: number) => marke < 0xc0 || (marke >= 0xd0 && marke <= 0xd9);
+
 /** Von Segment zu Segment bis zum ersten Rahmenkopf: Marke, Länge, Genauigkeit, Höhe, Breite (T.81, B.2.2) */
 function jpegMasse(data: Uint8Array): BildMasse | null {
   // let: Cursor über die Segmente, jedes nennt seine Länge selbst
@@ -45,6 +48,7 @@ function jpegMasse(data: Uint8Array): BildMasse | null {
       stelle += 1;
       continue;
     }
+    if (hatKeineLaenge(marke)) return null;
     if (istRahmenkopf(marke)) return { breite: u16(data, stelle + 7), hoehe: u16(data, stelle + 5) };
     const laenge = u16(data, stelle + 2);
     // Die Länge zählt ihre eigenen zwei Byte mit

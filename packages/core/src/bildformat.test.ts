@@ -79,6 +79,14 @@ describe("bildMasse", () => {
     expect(bildMasse(jpeg([0xff, 0xc4, 0, 11, 8, 1, 1, 1, 1, 1, 1, 0x11, 0], rahmen(0xc0, 3, 2)))).toEqual({ breite: 3, hoehe: 2 });
   });
 
+  it.each([0x00, 0x01, 0x02, 0xbf, 0xd0, 0xd7, 0xd8, 0xd9])("lehnt JPEG ab, wenn vor dem Rahmenkopf die Marke %i ohne Länge steht", (marke) => {
+    expect(bildMasse(jpeg([0xff, marke, 0, 2], rahmen(0xc0, 16, 16)))).toBeNull();
+    // Als Länge gelesen überspränge X'FFC0' den echten Rahmenkopf mit 5000 Pixeln bis zum zweiten mit 16
+    const echt = rahmen(0xc0, 5000, 5000);
+    const bisZumZweiten = Array.from({ length: 0xffc0 - echt.length }, () => 0);
+    expect(bildMasse(jpeg([0xff, marke], echt, bisZumZweiten, rahmen(0xc0, 16, 16)))).toBeNull();
+  });
+
   it("ohne lesbare Maße null: kein Bild, abgeschnitten, Rahmenkopf fehlt, Länge 0", () => {
     expect(bildMasse(new TextEncoder().encode("<svg xmlns="))).toBeNull();
     expect(bildMasse(png(800, 533).slice(0, 20))).toBeNull();
