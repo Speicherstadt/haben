@@ -4401,8 +4401,15 @@
     {
       "idx": 628,
       "version": "7",
-      "when": 1798244971230,
-      "tag": "0628_bank_umbuchung_automatisch",
+      "when": 1798244193329,
+      "tag": "0628_guthaben_verrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 629,
+      "version": "7",
+      "when": 1798267759682,
+      "tag": "0629_bank_umbuchung_automatisch",
       "breakpoints": true
     }
   ]

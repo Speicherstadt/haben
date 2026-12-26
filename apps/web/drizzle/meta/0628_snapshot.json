@@ -1,5 +1,5 @@
 {
-  "id": "43c36375-cd1c-4abe-9f8a-14a3dbc1500e",
+  "id": "72d085dd-1f1b-4996-b825-2c92b43ac709",
   "prevId": "6a345333-59ee-4e46-9ddf-31fdd65266f0",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,13 +3304,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_transfer_enabled": {
-          "name": "auto_transfer_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "auto_fee_booking_enabled": {
           "name": "auto_fee_booking_enabled",
           "type": "boolean",
@@ -3424,10 +3417,6 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
-        },
-        "bank_accounts_auto_transfer": {
-          "name": "bank_accounts_auto_transfer",
-          "value": "not \"bank_accounts\".\"auto_transfer_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -9662,7 +9651,13 @@
           "name": "counter_document_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "counter_allocation_id": {
+          "name": "counter_allocation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "settlement_id": {
           "name": "settlement_id",
@@ -9731,6 +9726,21 @@
           "columns": [
             {
               "expression": "counter_document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_settlements_counter_allocation": {
+          "name": "document_settlements_counter_allocation",
+          "columns": [
+            {
+              "expression": "counter_allocation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9820,6 +9830,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "document_settlements_counter_allocation_id_allocations_id_fk": {
+          "name": "document_settlements_counter_allocation_id_allocations_id_fk",
+          "tableFrom": "document_settlements",
+          "tableTo": "allocations",
+          "columnsFrom": [
+            "counter_allocation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "document_settlements_reverses_fk": {
           "name": "document_settlements_reverses_fk",
           "tableFrom": "document_settlements",
@@ -9841,6 +9864,10 @@
         "document_settlements_two": {
           "name": "document_settlements_two",
           "value": "\"document_settlements\".\"document_id\" <> \"document_settlements\".\"counter_document_id\""
+        },
+        "document_settlements_one_counter": {
+          "name": "document_settlements_one_counter",
+          "value": "num_nonnulls(\"document_settlements\".\"counter_document_id\", \"document_settlements\".\"counter_allocation_id\") = 1"
         },
         "document_settlements_amount": {
           "name": "document_settlements_amount",
