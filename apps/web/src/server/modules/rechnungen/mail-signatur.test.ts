@@ -208,7 +208,7 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     expect(letzte().mail.html).toContain("HRB 4711");
   });
 
-  it("GmbH: Auch Mahnung und Angebot tragen die Pflichtangaben, Rechnung und Angebot auf Englisch die englischen", async () => {
+  it("GmbH: Auch Mahnung, Angebot und Nachfassen tragen Signatur und Pflichtangaben, Rechnung und Angebot auf Englisch die englischen", async () => {
     await alsGmbh();
     await speichern({});
     const gesendetWieImFormular = async (entwurf: Promise<{ signature: string }>, senden: Promise<unknown>) => {
@@ -223,6 +223,12 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     );
     const deutsch = await angebot();
     expect(await gesendetWieImFormular(invoiceMail.quoteMailDraft(deutsch), invoiceMail.sendQuoteMail(actor, deutsch, nachricht))).toContain(
+      "Sitz der Gesellschaft: Regensburg",
+    );
+    // Das Nachfassen (#4052) ist dasselbe Angebot mit eigener Vorlage, zehn Tage vor dem Ablauf
+    const heute = "2026-09-25";
+    const nachfassen = invoiceMail.sendQuoteMail(actor, deutsch, nachricht, "nachfassen", heute);
+    expect(await gesendetWieImFormular(invoiceMail.quoteMailDraft(deutsch, "", "nachfassen", heute), nachfassen)).toContain(
       "Sitz der Gesellschaft: Regensburg",
     );
     const rechnungEn = await rechnung(null, "en");
