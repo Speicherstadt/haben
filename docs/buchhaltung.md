@@ -374,6 +374,11 @@ Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht 
 - **Soll:** Schon die Korrektur nimmt die Umsatzsteuer bei ihrer KOST1 zurück. Bei Zahlungen vor der Leistung stimmt die Aufteilung spätestens mit der Leistung. Umsatzsteuer, die erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) wegfällt, steht bis dahin bei der KOST1, deren Erlös die Korrektur mindert.
 - **Skonto vor der Korrektur:** Was es bei der zurückgenommenen KOST1 gemindert hat, bleibt dort stehen, bis eine weitere Ausbuchung es ausgleicht.
 
+**Ältere Buchungen zu einem neuen Steuersatz:** Führt die Korrektur einer Rechnung mit Leistungsdatum einen Satz ein, den die Rechnung nicht hatte, steht dessen Umsatzsteuer in Buchungen bis v0.19.1 ganz ohne KOST1. Die Summe stimmt, darum nennt der [Abgleich](#abgleich-im-journal) es nicht. Nur wenn du die Korrektur bei Ist verrechnet hast, fehlt der Satz in den Zahlungen danach, und der Abgleich nennt die Rechnung.
+
+- **Ist:** Hebe zuerst eine Verrechnung der beiden auf, dann die Zahlungen auf Rechnung und Korrektur, und buche alles in derselben Reihenfolge neu ([So hebst du auf und buchst neu](rechnungen-korrigieren.md#verrechnen-ohne-zahlung)). Liegt eine Bankzahlung in einem abgeschlossenen Jahr, geht das nicht mehr; lass dann auch die Verrechnung stehen.
+- **Soll:** Gehört zum neuen Satz auch eine Position ohne KOST1, berichtigt das nächste Skonto, ein Forderungsausfall, eine weitere Korrektur oder die Erstattung einer Überzahlung die Aufteilung. Ist die Überzahlung schon erstattet, hebst du die Erstattung auf und ordnest sie neu zu. Andere Zahlungen ändern nichts. Trägt zum neuen Satz jede Position eine KOST1, bleibt es, wie es ist.
+
 Zieht eine Schlussrechnung [Abschläge](rechnungen.md#abschlags--und-schlussrechnung) ab, kommt es auf deren Art an:
 
 - **Teilleistung:** Ihr Erlös ist schon gebucht. Haben zieht sie bei den Kostenstellen ab, bei denen er steht, höchstens bis zu dem, was die Schlussrechnung dort berechnet, einen Nachlass ganz. Ein Rest verteilt sich nach den übrigen Leistungen. Berechnet die Schlussrechnung zu einem Steuersatz insgesamt weniger, verteilt sich dieser Satz wie bei einer Anzahlung.
@@ -407,7 +412,11 @@ Bei Belegdatum und Leistungsdatum gilt:
 
 Über **Alle Zeiträume** ergeben Buchungs-, Beleg- und Leistungsdatum dieselben Summen.
 
-Beim **EÜR-Datum** übernehmen Teilzahlungen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs; Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort. Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR. Enthält der Zeitraum ein Bilanzjahr, fehlt **EÜR-Datum** in der Auswahl.
+Beim **EÜR-Datum** übernehmen Teilzahlungen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs. Gibt eine [verrechnete Rechnungskorrektur](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) einem Umsatz eine Kostenstelle oder nimmt sie ihm eine, wechselt der schon bezahlte Teil am Tag der Verrechnung die Kostenstelle, der Rest zählt mit der Zahlung an der neuen.
+
+Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit der nächsten Zahlung nach der Verrechnung auch das schon Bezahlte auf das, was von der Rechnung bleibt. Bei Soll geschieht das spätestens, wenn die Rechnung erledigt ist; kommt bei Ist keine Zahlung mehr, bleibt es verteilt wie gebucht.
+
+Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort. Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR. Enthält der Zeitraum ein Bilanzjahr, fehlt **EÜR-Datum** in der Auswahl.
 
 Das **Ergebnis** ist die Differenz zwischen Ertrag und Aufwand beziehungsweise zwischen Einnahmen und Ausgaben. Zahlungen der Umsatzsteuer an das Finanzamt, auch für Leistungen nach § 13b UStG, stehen in der EÜR unter **Ohne Kostenstelle**. Eine Kostenstelle an der Gebühr ordnet nur den zugehörigen Aufwand zu.
 
@@ -510,7 +519,7 @@ Die Anleitung zur Anlage EÜR verlangt bei mehreren Betrieben eine Aufteilung �
 
 Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab ([§ 2 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)); nur den Vorsteuerabzug wählst du je Betrieb. Für jeden Betrieb ist dagegen eine eigene Anlage EÜR zu übermitteln ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Haben rechnet und übermittelt die EÜR je Betrieb, siehe [Jahreserklärungen](jahreserklaerung.md#mehrere-betriebe). Das [KI-Werkzeug](ki-assistenten.md) `euer` und die [EÜR als CSV](auswertungen.md#eür-als-csv) liefern ihre Zeilen wie die [Auswertung](auswertungen.md#grenzen), ohne Entnahmen und Einlagen, Investitionsabzugsbetrag, Ausschluss der Tagespauschale und Anlagenverzeichnis.
 
-Eine Zeile der EÜR gehört zum Betrieb ihrer KOST1. Die Summe aller Betriebe ist je Zeile die gemeinsame EÜR, bei gezahlter und erstatteter Umsatzsteuer ihr Saldo. Buchungen einer Anlage, auch Privatnutzung und Entnahme, gehören zum Betrieb der Anlage. Gewerbesteuer gehört zum einzigen Betrieb mit Einkunftsart Gewerbe, sonst zum ersten Betrieb. Zinsen und Zuschläge zur Umsatzsteuer teilt Haben nach den Anteilen der Betriebe an der gezahlten Umsatzsteuer.
+Eine Zeile der EÜR gehört zum Betrieb ihrer KOST1, auch wenn eine Rechnungskorrektur diese [ändert](#kostenstellen). Die Summe aller Betriebe ist je Zeile die gemeinsame EÜR, bei gezahlter und erstatteter Umsatzsteuer ihr Saldo. Buchungen einer Anlage, auch Privatnutzung und Entnahme, gehören zum Betrieb der Anlage. Gewerbesteuer gehört zum einzigen Betrieb mit Einkunftsart Gewerbe, sonst zum ersten Betrieb. Zinsen und Zuschläge zur Umsatzsteuer teilt Haben nach den Anteilen der Betriebe an der gezahlten Umsatzsteuer.
 
 Entnahmen und Einlagen folgen der KOST1 ihrer Zeile, sonst dem einen Betrieb der übrigen Zeilen der Buchung, sonst dem ersten Betrieb. Was keine KOST1 trägt, etwa Lohn, gemietete Fahrzeuge und Bareinnahmen ohne gewählte KOST1, steht beim ersten Betrieb; seine Wirkung auf den Gewinn nennt das KI-Werkzeug `euer` als `ohneZuordnung`. Beim ersten Betrieb stehen auch die nicht steuerbaren Umsätze und Abzüge nach § 19 Abs. 2 UStG (Zeile 13, nachrichtlich).
 
@@ -671,7 +680,7 @@ Beides gibt es über „CSV“ als Datei, im selben Format wie die übrigen Expo
 
 Die CSV der Saldenliste ist zugleich die **Summen- und Saldenliste**: Nach Konto, Bezeichnung, Kontenklasse, Eröffnung, Soll und Haben im Zeitraum, Saldo und S/H folgen der EB-Wert (Saldenvortrag und Eröffnungsbuchungen, nur bei Bilanzierung) und die Verkehrszahlen ab Jahresbeginn bis zum Ende des Zeitraums (Soll kumuliert, Haben kumuliert), ohne den EB-Wert.
 
-Dasselbe Journal steht im [Jahresexport](exporte.md#jahresexport) als `buchungen/journal.csv`, eine Zeile je Buchungszeile, mit Buchungs-ID, Quelle, Kontenrahmen und Verweis auf die Ursprungsbuchung bei Gegenbuchungen.
+Dasselbe Journal steht im [Jahresexport](exporte.md#jahresexport) als `buchungen/journal.csv`, eine Zeile je Buchungszeile, mit Buchungs-ID, Quelle, Kontenrahmen, KOST1, KOST2 und Verweis auf die Ursprungsbuchung bei Gegenbuchungen.
 
 ## Was Haben nicht bucht
 

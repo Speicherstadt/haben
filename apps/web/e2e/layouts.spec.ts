@@ -93,6 +93,17 @@ test("Jedes Layout zeigt sein Muster; ein Klick vergrößert es, Escape schließ
   await page.context().close();
 });
 
+/** Hält die Server-Funktionen an, bis die zurückgegebene Funktion aufgerufen wird: So lange prüft Haben das Layout */
+async function serverAnhalten(page: Page): Promise<() => void> {
+  let weiter = () => {};
+  const warten = new Promise<void>((resolve) => (weiter = resolve));
+  await page.route("**/_serverFn/**", async (route) => {
+    await warten;
+    await route.continue();
+  });
+  return weiter;
+}
+
 test("Ein Layout ohne Pflichtangaben wird abgelehnt und nicht gespeichert", async ({ browser }) => {
   const page = await einstellungen(browser);
   await expect(hochladen(page).locator(".banner-warn")).toContainText("keine Gewähr");
@@ -110,19 +121,106 @@ test("Bei Paketen fragt Haben erst nach, mit Abhängigkeiten; Abbrechen speicher
   const frage = page.getByRole("dialog", { name: "Pakete aus dem Netz laden?" });
   await expect(frage).toContainText("@preview/marke:0.1.0");
   await expect(frage).toContainText("@preview/hilfe:1.0.0");
-  await frage.getByRole("button", { name: "Abbrechen" }).click();
+  const abbrechen = async () => {
+    await expect(frage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(frage).toHaveCount(0);
+  };
+  await abbrechen();
+  // Der Fokus steht wieder dort, wo abgeschickt wurde, nicht am Seitenanfang: auf dem Knopf, nach Enter im Feld
+  const pruefen = hochladen(page).getByRole("button", { name: "Prüfen und speichern" });
+  await expect(pruefen).toBeFocused();
   await expect(karte(page).getByText("Mit Paket", { exact: true })).toHaveCount(0);
+  await hochladen(page).getByLabel("Name").press("Enter");
+  await abbrechen();
+  await expect(hochladen(page).getByLabel("Name")).toBeFocused();
+  // Safari gibt den Fokus beim Klick auf einen Knopf nicht ihm, sondern <main>
+  await page.locator("main").focus();
+  await pruefen.dispatchEvent("click");
+  await abbrechen();
+  await expect(pruefen).toBeFocused();
 
   await datei(page, "Mit Paket", quelltext);
   await frage.getByRole("button", { name: "Pakete laden und prüfen" }).click();
   await expect(meldung(page)).toContainText("Geprüft und gespeichert");
+  await expect(pruefen).toBeFocused();
   const zeile = karte(page).getByRole("listitem").filter({ hasText: "Mit Paket" });
+
+  // Ersetzen fragt bei geänderter Vorlage erneut; nach dem Abbruch steht der Fokus auf dem Knopf der Zeile
+  const ersetzen = zeile.getByRole("button", { name: "Mit Paket ersetzen" });
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), ersetzen.press("Enter")]);
+  await auswahl.setFiles({ name: "Mit Paket.typ", mimeType: "text/plain", buffer: Buffer.from(`${quelltext}\n// geändert\n`) });
+  await abbrechen();
+  await expect(ersetzen).toBeFocused();
   await zeile.getByRole("button", { name: "Löschen" }).click();
   await page
     .getByRole("dialog", { name: /Layout „Mit Paket“ löschen\?/ })
     .getByRole("button", { name: "Layout löschen" })
     .click();
   await expect(karte(page).getByText("Mit Paket", { exact: true })).toHaveCount(0);
+  await page.context().close();
+});
+
+test("Kommt die Rückfrage zu Paketen erst, wenn man schon woanders ist, geht der Fokus nach „Abbrechen“ dorthin zurück", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const vorlage = await startvorlage(page);
+  await datei(page, "Schlicht", vorlage);
+  await expect(meldung(page)).toContainText("Geprüft und gespeichert");
+  const zeile = karte(page).getByRole("listitem").filter({ hasText: "Schlicht" });
+  const frage = page.getByRole("dialog", { name: "Pakete aus dem Netz laden?" });
+  const nachfragen = async (weiter: () => void) => {
+    weiter();
+    await expect(frage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(frage).toHaveCount(0);
+  };
+
+  // In eine andere Rückfrage, die schon offen steht: Alles dahinter nimmt den Fokus nicht an
+  let weiter = await serverAnhalten(page);
+  await datei(page, "Mit Paket", `#import "@preview/marke:0.1.0": marke\n${vorlage}\n#marke()\n`);
+  await zeile.getByRole("button", { name: "Löschen" }).click();
+  const loeschen = page.getByRole("dialog", { name: "Layout „Schlicht“ löschen?" });
+  await nachfragen(weiter);
+  await expect(loeschen.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  // In ein Feld, in dem man inzwischen schreibt
+  weiter = await serverAnhalten(page);
+  await hochladen(page).getByRole("button", { name: "Prüfen und speichern" }).click();
+  await zeile.getByRole("button", { name: "Umbenennen" }).click();
+  const neuerName = karte(page).getByLabel("Neuer Name für Schlicht");
+  await neuerName.fill("Schli");
+  await nachfragen(weiter);
+  await expect(neuerName).toBeFocused();
+
+  await karte(page).locator(".own-layout-rename").getByRole("button", { name: "Abbrechen" }).click();
+  await zeile.getByRole("button", { name: "Löschen" }).click();
+  await loeschen.getByRole("button", { name: "Layout löschen" }).click();
+  await expect(zeile).toHaveCount(0);
+  await page.context().close();
+});
+
+test("Schließt die Rückfrage zu Paketen das Flyout mit dem Fokus, geht er nach „Abbrechen“ auf „Prüfen und speichern“", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await nav.getByRole("button", { name: "Seitenleiste einklappen" }).click();
+  const vorlage = await startvorlage(page);
+  const weiter = await serverAnhalten(page);
+  await datei(page, "Mit Paket", `#import "@preview/marke:0.1.0": marke\n${vorlage}\n#marke()\n`);
+
+  // Per Tastatur in die eingeklappte Navigation: Der Fokus steht auf dem ersten Link des Flyouts
+  await nav.locator(".nav-rail-trigger").first().press("Enter");
+  const flyout = nav.locator(".nav-flyout:not([hidden])");
+  await expect(flyout.locator("a").first()).toBeFocused();
+
+  weiter();
+  const frage = page.getByRole("dialog", { name: "Pakete aus dem Netz laden?" });
+  await expect(frage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  // Der Fokus liegt jetzt außerhalb des Flyouts, es schließt sich, der Link nimmt ihn nicht mehr an
+  await expect(flyout).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(frage).toHaveCount(0);
+  await expect(hochladen(page).getByRole("button", { name: "Prüfen und speichern" })).toBeFocused();
   await page.context().close();
 });
 

@@ -1222,8 +1222,11 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
   /** Die daraus übernommene Rechnung */
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  /** Woher die Datei kam (#297, #2584): Abruf des Postfachs, REST-API oder ein Beleg; bei der API steht in sender der Name des Tokens */
-  herkunft: text("herkunft", { enum: ["email", "api", "beleg"] })
+  /**
+   * Woher die Datei kam (#297, #2584, #4170): Abruf des Postfachs, REST-API, ein Beleg oder selbst hochgeladen; bei der API
+   * steht in sender der Name des Tokens
+   */
+  herkunft: text("herkunft", { enum: ["email", "api", "beleg", "upload"] })
     .notNull()
     .default("email"),
   /** Angaben, die das Fremdsystem über die API mitgeschickt hat; sie füllen das Formular vor, gebucht wird erst nach der Prüfung */
@@ -1800,7 +1803,7 @@ export const contactVersions = pgTable(
 );
 
 /**
- * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon und Funktion. Änderbar (ein Tippfehler); löschbar, solange
+ * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon, Funktion und Abteilung. Änderbar (ein Tippfehler); löschbar, solange
  * kein Angebot, keine Rechnung und keine Vorlage auf die Person zeigt (#3832, #3465), sonst wird sie deaktiviert. Im Entwurf von Rechnung und Angebot wählbar; beim Festschreiben steht der
  * Stand als `ansprechpartner` im Käufer des Belegs, spätere Änderungen an der Person berühren ihn nicht.
  */
@@ -1814,8 +1817,10 @@ export const contactPersons = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull().default(""),
     telefon: text("telefon").notNull().default(""),
-    /** Funktion oder Abteilung, nur in Haben; EN 16931 kennt dafür keinen Term */
+    /** Funktion der Person, nur in Haben; EN 16931 kennt dafür keinen Term. Ältere Einträge nennen hier auch die Abteilung */
     funktion: text("funktion").notNull().default(""),
+    /** Abteilung (#3958), im Empfängerblock des PDF zwischen Firma und Name; leer = keine Zeile */
+    abteilung: text("abteilung").notNull().default(""),
     /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129), frei, etwa „Sehr geehrte Frau Muster“; leer = „Guten Tag“ */
     anrede: text("anrede").notNull().default(""),
     /** Standard-Ansprechpartner (#3880): neue Rechnungen und Angebote wählen ihn vor. Höchstens einer je Kontakt, und nur eine aktive Person */
@@ -3563,8 +3568,12 @@ export const documents = pgTable(
     /** Leistungszeitraum aus dem Beleg (#693); „ausgeführt am“ ist der letzte Tag, siehe leistungsdatum() in @haben/core */
     serviceFrom: date("service_from", { mode: "string" }),
     serviceTo: date("service_to", { mode: "string" }),
+    /**
+     * Abgelöst durch `document_splits.category` (#1975), nicht mehr füllen: Die Kategorie steht je Position. Werte tragen nur
+     * Belege aus der Zeit davor, festgeschriebene ohne Positionen und offene, die schon aufgeteilt waren (belege/positionen.ts).
+     */
     category: text("category"),
-    /** Eigenes Sachkonto (#270) der Kategorie; `category` bleibt die Elternkategorie, auf die Steuer und EÜR rechnen */
+    /** Eigenes Sachkonto (#270). Abgelöst durch `document_splits.own_account_id` (#1975), nicht mehr füllen; Altbestand wie bei `category` */
     ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
@@ -3621,7 +3630,10 @@ export const documents = pgTable(
      * hält fest, ob irgendein Satz Abzug erlaubt; ältere Belege tragen allein diesen Boolean.
      */
     vorsteuerAnteil: smallint("vorsteuer_anteil").$type<BasisPoints>(),
-    /** Privatanteil in Prozent (Handy, Internet): nur der Rest ist Aufwand und Vorsteuer */
+    /**
+     * Abgelöst durch Positionen `privatentnahme` in `document_splits` (#1975), nicht mehr füllen: Neue Belege tragen 0.
+     * Altbestand wie bei `category`: Privatanteil in Prozent, nur der Rest ist Aufwand und Vorsteuer.
+     */
     privateShare: smallint("private_share").$type<Prozent>().notNull().default(0),
     /**
      * Gutschrift erstattet bereits Bezahltes (#786), etwa ein Guthaben aus der Jahresabrechnung oder ein Bonus auf eine
@@ -4136,6 +4148,8 @@ export type BankConnectionAccount = {
   syncedTo: string | null;
   /** Erster Abruf eines Kontos ohne Umsätze in Haben ab diesem Tag statt ab Jahresbeginn (Umzug unter dem Jahr) */
   fetchFrom?: string;
+  /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
+  fetchFromDerived?: true;
 };
 
 /**

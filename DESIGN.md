@@ -239,7 +239,7 @@ Eine kurze, feste Liste in einem Fenster, die nur geordnet wird, hat statt des G
 
 ### Symbole
 
-Symbole kommen aus der `Icon`-Komponente, nicht als Emoji oder Unicode-Zeichen.
+Symbole kommen aus der `Icon`-Komponente, nicht als Emoji oder Unicode-Zeichen. Machen sie eine lange Liste zu groß, weil jede Zeile dieselben hat, legt `IconVorrat` um die Liste ihre Formen einmal ab, etwa bei den Rechnungen; das Aussehen bleibt gleich.
 
 ### Tastenkürzel
 
@@ -428,6 +428,8 @@ Eine leere Liste, die man von Hand füllt, nennt kurz, was hier entsteht:
 
 Die Leiste hat `role="search"` und einen Namen („Buchungen filtern“). Ist die Liste schon ohne Filter leer, fehlt sie. Passt nach dem Filtern nichts, steht in der Liste ein Satz mit dem Link „Filter zurücksetzen“.
 
+Belege, Bank und Rechnungen zeigen höchstens 500 Einträge, Filter und Suche gelten für alle. Sind es mehr, steht unter der Liste, wie viele (`grenzeText`): „Angezeigt sind die ersten 500 von 5.504 Rechnungen. Suche und Filter finden auch die übrigen.“ Wählt der Server neu aus, bleiben in der Rechnungsliste die alten Zeilen (`aria-busy`) und der Zähler stehen, nach 0,3 s blass; die Aktion am Zähler ist so lange unsichtbar und hält ihren Platz.
+
 | Element | Wann | Beispiel |
 | --- | --- | --- |
 | Chips | Wenige feste Zustände, bis fünf mit „Alle“, die man oft wechselt | Belege: Alle, Zu prüfen, Gebucht |
@@ -449,7 +451,7 @@ Folgenreiches bestätigt der Dialog `ConfirmDialog` (#404), nie ein zweiter Klic
 
 Geht es um Geld oder das Finanzamt, nennt `facts` über den Folgen, was bestätigt wird: beim Festschreiben einer Rechnung Nummer, Kunde und Betrag, bei ELSTER Steuerart, Zeitraum und Zahllast (bei der Jahreserklärung das Ergebnis), beim Lohn Person, Brutto und Auszahlung, beim Beleg Lieferant, Datum und Betrag, bei der Mahnung Rechnung, Kunde, Frist und Betrag, bei Lastschriftdateien Zahl der Lastschriften, Summe, Konto und Zahl der Dateien, bei einer hochgeladenen Ausgangsrechnung samt Storno und Korrektur Nummer, Kunde und Betrag (beim Übernehmen der Rechnung dazu die Kostenstellen, wenn welche angelegt sind, ohne Wahl „ohne Kostenstelle“, denn sie lassen sich danach nicht ändern; beim Ablegen im Archiv Nummer und Jahr; bei Storno und Korrektur zusätzlich „Zur Rechnung“, und ihre Aktion ist grün, weil das andere Programm schon storniert hat); ein Storno nennt dasselbe wie das, was es zurücknimmt. Ausnahme: Rest ausbuchen an der Rechnung bucht ohne Rückfrage, denn es steht eingeklappt und lässt sich aufheben. Ein Häkchen (`acknowledge`) gibt es nur beim Jahresabschluss, Eintippen gar nicht.
 
-Am Handy ist der Dialog ein Blatt von unten mit der Aktion über „Abbrechen“. Das ist eine gewollte Ausnahme von der Reihenfolge der Knöpfe: „Abbrechen“ liegt unten im Daumenbereich, damit man Löschen oder Festschreiben nicht aus Versehen trifft. Die Knöpfe stehen dafür per `column-reverse` umgedreht, im Markup kommt „Abbrechen“ zuerst. Weil der Fokus beim Öffnen dort liegt, schadet die abweichende Tab-Folge nicht. An Griff oder Titel nach unten gewischt, schließt es wie „Abbrechen“. Fokus beim Öffnen auf „Abbrechen“, danach zurück auf den Auslöser; Esc führt nichts aus.
+Am Handy ist der Dialog ein Blatt von unten mit der Aktion über „Abbrechen“. Das ist eine gewollte Ausnahme von der Reihenfolge der Knöpfe: „Abbrechen“ liegt unten im Daumenbereich, damit man Löschen oder Festschreiben nicht aus Versehen trifft. Die Knöpfe stehen dafür per `column-reverse` umgedreht, im Markup kommt „Abbrechen“ zuerst. Weil der Fokus beim Öffnen dort liegt, schadet die abweichende Tab-Folge nicht. An Griff oder Titel nach unten gewischt, schließt es wie „Abbrechen“. Fokus beim Öffnen auf „Abbrechen“, danach zurück auf den Auslöser; Esc führt nichts aus. Öffnet sich eine Rückfrage erst mit der Antwort des Servers, solange ihr Auslöser noch gesperrt ist (0 %, Umsatzgrenze oder EU-Schwelle nach „Festschreiben“, Pakete eines Layouts, Briefpapier nur als Bild), bekommt sie ihn als `fokusDanach`, sonst landet der Fokus am Seitenanfang (#4135).
 
 Rot (`danger`) sind Löschen, Stornieren, Entfernen, Widerrufen, Trennen, endgültiges Beenden, Abschließen und das Verwerfen ungespeicherter Änderungen („Ohne Speichern verlassen“ in den Editoren, im Kontaktformular und am Beleg, dort beim Belegwechsel „Ohne Speichern wechseln“), grün der erwartete nächste Schritt wie Festschreiben, Buchen und Senden. Ein Beenden, das nichts entfernt, bleibt neutral und fragt trotzdem nach, etwa beim Dauerbeleg: Es entstehen keine Belege mehr, die angelegten bleiben, fortsetzen lässt sich die Vorlage danach wieder. Der Eintrag im ⋯ hat dann keine Farbe, der Knopf im Dialog ist grün (`btn-primary`). Der Dialog schließt vor der Aktion; das Ergebnis meldet die Seite. Tastenkürzel der Seite fragen `isDialogOpen()`.
 
@@ -648,9 +650,9 @@ Die Seite zeigt jeweils einen Schritt. Die Leiste darüber erlaubt den direkten 
 
 ### Datei-Felder
 
-Eine Datei, die mit einem Formular abgeschickt wird, wählt `FilePicker` (`components/FilePicker.tsx`) in einem `Field`, nie ein sichtbares `<input type="file">`: Dessen Knopf beschriftet der Browser in seiner Sprache („Choose File“). `FilePicker` zeigt „Datei wählen“ und den gewählten Namen, nimmt `{...control}` von `Field` an, öffnet den Dialog per Klick und Tastatur selbst und kennt `disabled` und `onChange`. Leeren lässt er sich samt Anzeige über einen neuen `key`.
+Eine Datei, die mit einem Formular abgeschickt wird, wählt `FilePicker` (`components/FilePicker.tsx`) in einem `Field`, nie ein sichtbares `<input type="file">`: Dessen Knopf beschriftet der Browser in seiner Sprache („Choose File“). `FilePicker` zeigt „Datei wählen“ und den gewählten Namen, nimmt `{...control}` von `Field` an, öffnet den Dialog per Klick und Tastatur selbst und kennt `disabled` und `onChange`. Mit `onAblegen` nimmt die Fläche auch hineingezogene Dateien an und färbt sich dabei wie `.dropzone`; was `accept` ausschlösse, prüft dann der Aufrufer. Leeren lässt er sich samt Anzeige über einen neuen `key`.
 
-Wird eine Datei sofort hochgeladen, ohne Formular (Belege, Kontoauszüge, Anhänge, Logo, Mandat), ist das eine Aktion: `UploadButton` (`components/UploadButton.tsx`), ein echter Knopf mit unsichtbarem Eingabefeld dahinter, das weder per Tab noch für Screenreader erreichbar ist. Kein `label.btn` um ein Eingabefeld.
+Wird eine Datei sofort hochgeladen, ohne Formular (Belege, Kontoauszüge, Anhänge, Logo, Mandat), ist das eine Aktion: `UploadButton` (`components/UploadButton.tsx`), ein echter Knopf mit unsichtbarem Eingabefeld dahinter, das weder per Tab noch für Screenreader erreichbar ist. Kein `label.btn` um ein Eingabefeld. Ausnahme: Gehört die Auswahl zu einem Formular und lädt erst ab zwei Dateien sofort („Ausgangsrechnung hochladen“), bleibt es beim `FilePicker`.
 
 ### Monatsauswahl
 
@@ -702,6 +704,8 @@ Serie und Lieferschein haben keine Spalte **Gestaltung**. Ihr Blatt steht in `La
 Der Beleg (`PreviewLayout` mit `file`; Grenzen zum Anheften in `FILE_PREVIEW`, Spaltenbreiten ab Werk in `.preview-layout-file`) steht links in einer Karte, das Formular rechts, ab Werk im Verhältnis 5 : 8, bei weniger als 1000 px Arbeitsfläche 300 px Beleg und der Rest fürs Formular. Angeheftet ist er ab Werk, wo Formular (540 px) und Beleg (300 px) nebeneinander passen, mit eigener Wahl (`haben-belegvorschau`). Im Kopf der Karte stehen der Dateiname, **Vergrößern** (`expand`, `aria-haspopup="dialog"`) und **Ausblenden** (`eye-off`); bis 480 px Breite der Karte nur die Symbole, der Text bleibt ihr Name. Darunter füllt die [Seitenansicht](#seitenansicht-des-belegs) die Karte, ohne `SheetScroll`: Sie rollt selbst. Ausgeblendet oder ohne Platz steht **Vorschau** im Seitenkopf vor Speichern; nach dem Ausblenden steht der Fokus dort.
 
 **Ausgangsrechnung übernehmen** (#3753): Die Karte „Ausgangsrechnung hochladen“ steht im selben `PreviewLayout` mit `file`, Überblendung und Spalte heißen „Beleg“, die Datei kommt aus dem Browser (`Belegquelle` `datei`). Ohne Datei gibt es keine leere Spalte. **Vorschau** steht im Kartenkopf neben der Überschrift, am Handy **Beleg** in einer `ActionBar` am Ende der Karte. Sind zwei solche Karten offen, heftet nur die an, die zuerst eine Datei zeigte (`useErsterPlatz`); die andere hat **Vorschau**.
+
+**Mehrere auf einmal** (#4170): Ab zwei Dateien gibt es weder Formular noch Vorschau, sondern eine Liste mit Datei, Nummer und Hinweis als `Status` (bis 600 px untereinander, ohne Kopfzeile), darüber eine Statusmeldung mit dem Fortschritt und dann dem Ergebnis, im Fuß **Schließen**.
 
 ### Gespeichertes PDF
 
