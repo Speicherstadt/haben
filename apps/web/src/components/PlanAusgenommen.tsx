@@ -14,7 +14,7 @@ export function PlanAusgenommen({
   form: BwaForm;
   zeilen: readonly PlanZeile[];
   busy: boolean;
-  onUebernehmen: ((zeile: PlanZeile) => void) | undefined;
+  onUebernehmen: ((zeile: PlanZeile, knopf: HTMLElement) => void) | undefined;
 }) {
   const posten = planAusgenommen(form, zeilen);
   if (posten.length === 0) return null;
@@ -61,7 +61,7 @@ export function PlanAusgenommen({
                       className="btn btn-sm"
                       disabled={busy}
                       aria-label={`${postenName(zeile)} übernehmen`}
-                      onClick={() => onUebernehmen(zeile)}
+                      onClick={(e) => onUebernehmen(zeile, e.currentTarget)}
                     >
                       Übernehmen
                     </button>

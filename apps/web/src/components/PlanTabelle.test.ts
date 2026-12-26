@@ -69,7 +69,9 @@ describe("Tabellen der Planung (#1611)", () => {
     expect(zeile).toContain('<th scope="row">Sonstiger neutraler Aufwand<div class="small muted">Bisherige Buchungen</div>');
     expect(zeile).toContain('aria-label="Sonstiger neutraler Aufwand nicht einplanen"');
     const liste = ausgenommen(() => {}, { ...fremd, ausgenommen: "Betriebs- oder periodenfremd" });
-    expect(liste).toContain('<th scope="row">Sonstiger neutraler Aufwand<div class="small muted">Zinsen und sonstige Aufwendungen · Betriebs- oder periodenfremd');
+    expect(liste).toContain(
+      '<th scope="row">Sonstiger neutraler Aufwand<div class="small muted">Zinsen und sonstige Aufwendungen · Betriebs- oder periodenfremd',
+    );
     expect(liste).toContain('aria-label="Sonstiger neutraler Aufwand übernehmen"');
     // Heißt die Zeile der BWA wie die Kostenart, steht der Name nur einmal da
     expect(ausgenommen(() => {}, z({ kostenart: "raum", betraege: [100], ausgenommen: GRUND }))).toContain(`Raumkosten<div class="small muted">${GRUND}`);

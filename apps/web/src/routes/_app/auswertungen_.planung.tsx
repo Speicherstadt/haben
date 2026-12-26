@@ -25,6 +25,8 @@ import { postenName } from "../../lib/plan-posten.ts";
 import { darf } from "../../lib/rollen.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
 import { useAction, type Notice } from "../../lib/use-action.ts";
+import { useFokusInListe } from "../../lib/use-fokus-in-liste.ts";
+import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
 import { createBwaPlan, deleteBwaPlan, getBwaPlanSeite, updateBwaPlan } from "../../server/functions/bwa-plan.ts";
 import type { Plan, PlanSeite, PlanVorschlag } from "../../server/modules/auswertungen/index.ts";
 import styles from "../../styles/auswertungen.css?url";
@@ -107,8 +109,11 @@ function PlanungPage() {
 interface Aktion {
   busy: boolean;
   setNotice: (notice: Notice) => void;
-  /** Speichert, lädt neu und meldet den Erfolg mit Fokus: Der Knopf dazu ist danach weg */
-  speichern: (arbeit: () => Promise<unknown>, erfolg: string) => Promise<void>;
+  /**
+   * Speichert, lädt neu und meldet den Erfolg, ohne `art` mit Fokus: Der Knopf dazu ist danach weg. `ruhig` bleibt die Seite an
+   * ihrer Stelle. Liefert, ob es geklappt hat
+   */
+  speichern: (arbeit: () => Promise<unknown>, erfolg: string, art?: { ruhig: true }) => Promise<boolean>;
 }
 
 /** Hält die Meldung über den Wechsel zwischen Vorschlag und gespeichertem Plan */
@@ -116,12 +121,14 @@ function PlanInhalt({ seite, schreiben }: { seite: PlanSeite; schreiben: boolean
   const router = useRouter();
   const { busy, notice, setNotice, run } = useAction();
   const { plan, vorschlag } = seite;
-  const speichern: Aktion["speichern"] = async (arbeit, erfolg) => {
+  useFokusNachSperre(busy);
+  const speichern: Aktion["speichern"] = async (arbeit, erfolg, art) => {
     const ok = await run(async () => {
       await arbeit();
       await router.invalidate({ sync: true });
     });
-    if (ok) setNotice({ tone: "ok", text: erfolg, fokus: true });
+    if (ok) setNotice({ tone: "ok", text: erfolg, ...(art ?? { fokus: true }) });
+    return ok;
   };
   const aktion = { busy, setNotice, speichern };
   return (
@@ -149,14 +156,16 @@ interface PlanProps {
 function useUebernommen(vorschlag: readonly PlanZeile[], setNotice: Aktion["setNotice"]) {
   const { uebernommen = [] } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
+  const merken = useFokusInListe(false, "plan-titel");
   const zeilen = vorschlag.map((z) => (uebernommen.includes(planZeileSchluessel(z)) ? { ...z, ausgenommen: null } : z));
-  const planen = (zeile: PlanZeile, ja: boolean) => {
+  const planen = (zeile: PlanZeile, ja: boolean, knopf: HTMLElement) => {
     if (ja && uebernommen.length >= MAX_UEBERNOMMEN) {
       const text = `Mehr als ${MAX_UEBERNOMMEN} Posten nimmt der Vorschlag nicht auf. Leg den Plan an und übernimm die übrigen danach.`;
       return setNotice({ tone: "info", text });
     }
     const schluessel = planZeileSchluessel(zeile);
     const mit = (bisher: readonly string[] = []) => [...bisher.filter((k) => k !== schluessel), ...(ja ? [schluessel] : [])];
+    merken(knopf);
     void navigate({
       search: ({ uebernommen: bisher, ...s }) => {
         const neu = mit(bisher);
@@ -164,7 +173,7 @@ function useUebernommen(vorschlag: readonly PlanZeile[], setNotice: Aktion["setN
       },
       resetScroll: false,
     });
-    setNotice({ tone: "ok", text: planText(zeile, ja, "Vorschlag"), fokus: true });
+    setNotice({ tone: "ok", text: planText(zeile, ja, "Vorschlag"), ruhig: true });
   };
   return { zeilen, planen };
 }
@@ -230,7 +239,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
           </button>
         </div>
       </section>
-      <PlanAusgenommen form={form} zeilen={zeilen} busy={busy} onUebernehmen={(z) => planen(z, true)} />
+      <PlanAusgenommen form={form} zeilen={zeilen} busy={busy} onUebernehmen={(z, knopf) => planen(z, true, knopf)} />
       <PlanTabelle
         form={form}
         zeilen={zeilen}
@@ -239,7 +248,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
         jahr={jahrText(jahr, wj)}
         offen={zeile}
         busy={busy}
-        onAusnehmen={(z) => planen(z, false)}
+        onAusnehmen={(z, knopf) => planen(z, false, knopf)}
       />
     </>
   );
@@ -253,14 +262,19 @@ function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, ak
   const [aendern, loeschen] = [useServerFn(updateBwaPlan), useServerFn(deleteBwaPlan)];
   const [fragt, setFragt] = useState(false);
   const { id, version, basis, verteilung, regler, reglerJeKostenart } = plan;
-  const setzen = (z: PlanZeile, ausgenommen: string | null) =>
-    speichern(
+  const merken = useFokusInListe(busy, "plan-titel");
+  const setzen = async (z: PlanZeile, ausgenommen: string | null, knopf: HTMLElement) => {
+    merken(knopf);
+    const ok = await speichern(
       () => {
         const zeilen = plan.zeilen.map((p) => (planZeileSchluessel(p) === planZeileSchluessel(z) ? { ...p, ausgenommen } : p));
         return aendern({ data: { id, version, plan: { basis, verteilung, regler, reglerJeKostenart, zeilen } } });
       },
       planText(z, ausgenommen === null, "Plan"),
+      { ruhig: true },
     );
+    if (!ok) merken(null);
+  };
   return (
     <>
       {plan.zeitraumGeaendert && (
@@ -278,9 +292,9 @@ function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, ak
         jahr={jahrText(jahr, wj)}
         offen={zeile}
         busy={busy}
-        onAusnehmen={schreiben ? (z) => void setzen(z, VON_HAND_AUSGENOMMEN) : undefined}
+        onAusnehmen={schreiben ? (z, knopf) => void setzen(z, VON_HAND_AUSGENOMMEN, knopf) : undefined}
       />
-      <PlanAusgenommen form={form} zeilen={plan.zeilen} busy={busy} onUebernehmen={schreiben ? (z) => void setzen(z, null) : undefined} />
+      <PlanAusgenommen form={form} zeilen={plan.zeilen} busy={busy} onUebernehmen={schreiben ? (z, knopf) => void setzen(z, null, knopf) : undefined} />
       {schreiben && (
         <div className="actions">
           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setFragt(true)}>

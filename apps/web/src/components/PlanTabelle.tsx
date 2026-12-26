@@ -49,7 +49,7 @@ interface PlanTabelleProps {
   jahr: string;
   offen: string | undefined;
   /** Nimmt einzeln Übernommenes wieder heraus; fehlt, wo man nur liest */
-  onAusnehmen: ((zeile: PlanZeile) => void) | undefined;
+  onAusnehmen: ((zeile: PlanZeile, knopf: HTMLElement) => void) | undefined;
   busy: boolean;
 }
 
@@ -59,7 +59,9 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
   return (
     <>
       <section className="card" aria-labelledby="plan-titel">
-        <h2 id="plan-titel">{titel}</h2>
+        <h2 id="plan-titel" tabIndex={-1}>
+          {titel}
+        </h2>
         {herkunft && <p className="small muted">{herkunft}</p>}
         <p className="small muted">
           Beträge ohne Umsatzsteuer<span className="plan-monat">, Monate in ganzen Euro</span>. Ein Klick auf eine Position zeigt, woraus sie besteht, und die
@@ -110,7 +112,7 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
       </section>
       {offeneZeile && (
         <section className="card" id="details" aria-labelledby="details-titel">
-          <h2 id="details-titel">
+          <h2 id="details-titel" tabIndex={-1}>
             {offeneZeile.label} · {jahr}
           </h2>
           {offeneZeile.art === "zeile" && <Bestandteile form={form} zeilen={zeilen} zeile={offeneZeile} onAusnehmen={onAusnehmen} busy={busy} />}
@@ -178,7 +180,7 @@ function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }
                         className="btn btn-sm"
                         disabled={busy}
                         aria-label={`${postenName(zeile)}${bezeichnung && mehrereKostenarten ? `, ${kostenart},` : ""} nicht einplanen`}
-                        onClick={() => onAusnehmen(zeile)}
+                        onClick={(e) => onAusnehmen(zeile, e.currentTarget)}
                       >
                         Nicht einplanen
                       </button>

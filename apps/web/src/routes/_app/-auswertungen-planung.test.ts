@@ -40,6 +40,7 @@ const slot = vi.hoisted(() => (start: unknown) => {
 });
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
+  useEffect: () => undefined,
   useRef: (start: unknown) => t.slots[slot({ current: start })],
   useState: (start: unknown) => {
     const i = slot(start);
@@ -123,14 +124,16 @@ const klick = async (name: string) => {
   knopf(name)!.props.onClick!();
   await new Promise((r) => setTimeout(r, 0));
 };
+/** Ohne DOM: Wohin der Fokus geht, prüft e2e/planung.spec.ts */
+const KNOPF = { closest: () => null } as unknown as HTMLElement;
 const uebernehmen = (z: PlanZeile) => {
   zeige();
-  bauteil("ausgenommen").onUebernehmen!(z);
+  bauteil("ausgenommen").onUebernehmen!(z, KNOPF);
   zeige();
 };
 const ausnehmen = (z: PlanZeile) => {
   zeige();
-  bauteil("tabelle").onAusnehmen!(z);
+  bauteil("tabelle").onAusnehmen!(z, KNOPF);
   zeige();
 };
 
@@ -252,7 +255,10 @@ describe("Planungsseite: Vorschlag (#1611)", () => {
   });
 
   it("behält, was man tippt, während der Vorschlag zur letzten Veränderung lädt; „Zurück“ gleicht das Feld an", () => {
-    const text = () => (zeige(), bauteil("vorgaben").eingabe.text);
+    const text = () => {
+      zeige();
+      return bauteil("vorgaben").eingabe.text;
+    };
     zeige();
     bauteil("vorgaben").eingabe.setText("50");
     zeige();
