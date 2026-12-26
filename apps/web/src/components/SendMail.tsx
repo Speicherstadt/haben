@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
 import { getMailDraft, getScheduleDraft, planDocumentMail, sendDocumentMail } from "../server/functions/invoice-mail.ts";
+import { getAuthState } from "../server/functions/setup.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
@@ -121,15 +122,17 @@ function useMailSubmit(
   kind: "rechnung" | "mahnung" | "angebot",
   id: string,
   state: ReturnType<typeof useMailFormState>,
-  seen: ReturnType<typeof seenMail>,
+  scheduled: ScheduledMail | null,
   onDone: OnDone,
 ) {
   const router = useRouter();
-  const load = useServerFn(getMailDraft);
+  const loadUser = useServerFn(getAuthState);
   const send = useServerFn(sendDocumentMail);
   const plan = useServerFn(planDocumentMail);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Der Stand beim Öffnen: Lädt die Seite im Hintergrund nach, hat ihn hier noch niemand gesehen
+  const [seen, setSeen] = useState(() => seenMail(scheduled));
   useFokusNachSperre(busy);
   const { sendTime } = state;
   const {
@@ -155,17 +158,18 @@ function useMailSubmit(
       return null;
     }
     const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen, seen } });
+    // Die Meldung steht gleich im Formular; wer danach noch einmal sendet, weiß es
+    if (!result.ok && result.unresolved) setSeen(seen && { ...seen, unresolved: true });
     if (!result.ok) return `${result.unresolved ? "Ungeklärt" : "Nicht gesendet"}: ${result.error}`;
     await onDone(`An ${state.to} gesendet.`);
     return null;
   }
 
-  /** Lädt die Seite nur neu, wenn der Server antwortet; sonst träte die Fehlerseite an die Stelle des Formulars */
-  const reload = () =>
-    load({ data: { kind, id } }).then(
-      () => router.invalidate(),
-      () => {},
-    );
+  /** Lädt die Seite nur neu, wenn der Server antwortet und die Sitzung gilt; sonst träte eine andere Seite an die Stelle des Formulars */
+  async function reload() {
+    const auth = await loadUser().catch(() => null);
+    if (auth?.user) await router.invalidate();
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -179,7 +183,7 @@ function useMailSubmit(
     setBusy(false);
   }
 
-  return { form, fehler, busy, error: submitError ?? state.loadError, onSubmit };
+  return { form, fehler, busy, seen, error: submitError ?? state.loadError, onSubmit };
 }
 
 /**
@@ -205,9 +209,7 @@ export function SendMailForm({
   onBack?: () => void;
 }) {
   const state = useMailFormState(kind, id);
-  // Der Stand beim Öffnen: Lädt die Seite im Hintergrund nach, hat ihn hier noch niemand gesehen
-  const [seen] = useState(() => seenMail(scheduled));
-  const { form, fehler, busy, error, onSubmit } = useMailSubmit(kind, id, state, seen, onDone);
+  const { form, fehler, busy, seen, error, onSubmit } = useMailSubmit(kind, id, state, scheduled, onDone);
 
   if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onBack={onBack} />;
 
