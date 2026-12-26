@@ -78,14 +78,14 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Die Erlösschmälerung selbst trägt nie eine Kostenstelle: Sie teilt sich weiter nach den Erlösen, die die Korrektur lässt
-  it.each(FAELLE)(
-    "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto im Monat der Korrektur steht ganz bei „LEHRE“",
-    async (fall) => {
+  it.each(FAELLE.flatMap((fall) => (["skonto", "forderungsausfall"] as const).map((kind) => ({ ...fall, kind }))))(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: $kind im Monat der Korrektur steht ganz bei „LEHRE“",
+    async ({ kind, ...fall }) => {
       await firma(fall);
       const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
       await verrechne(id, await beleg([minus(OHNE_0)], "2026-09-10", id), 10_000);
       await zahle(id, 116_100, "2026-09-20");
-      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date: "2026-09-21" });
+      await u.bank.writeOff(actor, { kind, invoiceId: id, date: "2026-09-21" });
       expect(await jeBetrieb("kz87", [9])).toEqual({ LEHRE: 9_000, Voranmeldung: 9_000 });
     },
     60_000,
