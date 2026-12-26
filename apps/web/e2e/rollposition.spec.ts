@@ -4,7 +4,7 @@ import { vorlageAnlegen, vorlageLoeschen } from "./serie.ts";
 import { anhalten, bilder, gehe, warteAufSeite } from "./warten.ts";
 
 /*
- * Rollposition beim Neuladen und beim Seitenwechsel (lib/rollposition.ts): Nach dem Speichern lädt die Seite ihre Daten
+ * Rollposition beim Neuladen und beim Seitenwechsel (src/router.tsx): Nach dem Speichern lädt die Seite ihre Daten
  * mit `router.invalidate()` neu und bleibt dabei stehen, auch wenn die Person währenddessen weiterrollt. Zurück und Vor
  * stellen die Position wieder her, eine neue Seite beginnt oben.
  * Die lesenden Server-Funktionen hält der Test im Browser an, bis die Seite gerollt ist.
