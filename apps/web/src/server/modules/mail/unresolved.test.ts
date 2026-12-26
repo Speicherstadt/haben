@@ -21,7 +21,10 @@ async function smtpServer(verhalten: NachDerNachricht | null): Promise<number> {
     if (verhalten === null) return;
     let nachricht = false;
     socket.write("220 localhost ESMTP\r\n");
-    createInterface({ input: socket, crlfDelay: Infinity }).on("line", (line) => {
+    const zeilen = createInterface({ input: socket, crlfDelay: Infinity });
+    // Bricht nodemailer die Verbindung ab, reicht readline den Fehler des Sockets weiter
+    zeilen.on("error", () => {});
+    zeilen.on("line", (line) => {
       if (nachricht) {
         if (line !== "." || verhalten === "schweigt") return;
         if (verhalten === "trennt") socket.destroy();
