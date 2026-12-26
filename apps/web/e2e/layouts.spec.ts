@@ -1,7 +1,7 @@
 import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
-import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
@@ -366,10 +366,13 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   await expect(erledigt(page, "Gelöscht. Wo es zugeordnet war")).toBeVisible();
   await fokusAuf(page, naechstes);
 
-  // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus
-  await page.route("**/_serverFn/**", (route) => route.abort(), { times: 1 });
+  // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus. Alle Aufrufe scheitern: Ein einzelner Abbruch träfe
+  // auch die Vorschau, die nach dem vorigen Löschen noch lädt
+  const scheitern = (route: Route) => route.abort();
+  await page.route("**/_serverFn/**", scheitern);
   await loeschenDruecken(page, "Beistil");
   await expect(eigene(page).getByRole("alert")).toBeVisible();
+  await page.unroute("**/_serverFn/**", scheitern);
   await fokusAuf(page, eigene(page).getByRole("button", { name: "Beistil löschen", exact: true }));
 
   // Mit dem letzten Layout ist auch die Liste weg, die Meldung bleibt
