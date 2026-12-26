@@ -1803,7 +1803,7 @@ export const contactVersions = pgTable(
 );
 
 /**
- * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon und Funktion. Änderbar (ein Tippfehler); löschbar, solange
+ * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon, Funktion und Abteilung. Änderbar (ein Tippfehler); löschbar, solange
  * kein Angebot, keine Rechnung und keine Vorlage auf die Person zeigt (#3832, #3465), sonst wird sie deaktiviert. Im Entwurf von Rechnung und Angebot wählbar; beim Festschreiben steht der
  * Stand als `ansprechpartner` im Käufer des Belegs, spätere Änderungen an der Person berühren ihn nicht.
  */
@@ -1817,8 +1817,10 @@ export const contactPersons = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull().default(""),
     telefon: text("telefon").notNull().default(""),
-    /** Funktion oder Abteilung, nur in Haben; EN 16931 kennt dafür keinen Term */
+    /** Funktion der Person, nur in Haben; EN 16931 kennt dafür keinen Term. Ältere Einträge nennen hier auch die Abteilung */
     funktion: text("funktion").notNull().default(""),
+    /** Abteilung (#3958), im Empfängerblock des PDF zwischen Firma und Name; leer = keine Zeile */
+    abteilung: text("abteilung").notNull().default(""),
     /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129), frei, etwa „Sehr geehrte Frau Muster“; leer = „Guten Tag“ */
     anrede: text("anrede").notNull().default(""),
     /** Standard-Ansprechpartner (#3880): neue Rechnungen und Angebote wählen ihn vor. Höchstens einer je Kontakt, und nur eine aktive Person */
