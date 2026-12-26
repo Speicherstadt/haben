@@ -461,11 +461,11 @@ describe("Zusammengehörige Felder beim Kontowechsel (#521)", () => {
     ],
     [
       "Betrag geändert, seine Spalte ist englisch geschrieben",
-      "Buchungstag;Betrag;Umsatz alt;Umsatz neu\n01.10.2026;-5,00;-5.00;-1.234\n02.10.2026;8,00;8.00;7.50\n",
+      "Buchungstag;Betrag;Umsatz alt;Umsatz neu\n01.10.2026;-5,00;-5.00;-1,234.50\n02.10.2026;8,00;8.00;7.50\n",
       { amount: 2 },
       { amount: 3 },
       { amountFormat: "en" },
-      [-123, 750],
+      [-123450, 750],
     ],
     [
       "Spalte der vorgeschlagenen Richtung ist als Buchungsart vergeben",
@@ -483,12 +483,12 @@ describe("Zusammengehörige Felder beim Kontowechsel (#521)", () => {
   });
 
   it("Zahlenformat geändert: Es gilt nicht für eine andere, vorgeschlagene Spalte", () => {
-    // „1.234“ ist in „Betrag“ deutsch 1.234,00, in „Umsatz alt“ englisch 1,23
-    const datei = lies("Buchungstag;Betrag;Umsatz alt\n01.10.2026;1.234;1.234\n02.10.2026;8,00;8.00\n");
+    // „Betrag“ ist deutsch geschrieben, „Umsatz alt“ englisch: Mit dem Format der anderen Spalte wäre jede Zeile ein Fehler
+    const datei = lies("Buchungstag;Betrag;Umsatz alt\n01.10.2026;1.234,00;1,200.00\n02.10.2026;8,00;7.50\n");
     const start = zuordnungBeginnen(datei, { header: datei[0]!.cells, columns: { bookingDate: 0, amount: 2 }, amountFormat: "de" });
     const vorher = { ...start, saved: false, mapping: { ...start.mapping, amountFormat: "en" as const } };
-    expect(betraege(datei, vorher)).toEqual([123, 800]);
-    expect(betraege(datei, zuordnungFuerKonto(vorher, datei, null))).toEqual([123, 800]);
+    expect(betraege(datei, vorher)).toEqual([120000, 750]);
+    expect(betraege(datei, zuordnungFuerKonto(vorher, datei, null))).toEqual([120000, 750]);
   });
 
   it("nimmt eine schon vergebene Spalte nicht noch einmal: Das Feld bleibt wie vorher", () => {

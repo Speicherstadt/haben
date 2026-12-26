@@ -79,7 +79,7 @@ export function zuordnungBeginnen(records: BankCsvFile["records"], stored: BankC
 /**
  * Zuordnung, sobald ein anderes Konto gewählt ist oder am Konto eine andere Zuordnung steht (`stored`). Passt sie zur
  * Datei, gilt sie. Sonst zeigt der Dialog, was er zeigte, wäre dieses Konto zuerst gewählt worden: den Vorschlag mit dem,
- * was die Person selbst geändert hat, ohne den Rest der vorigen Zuordnung (#521).
+ * was die Person selbst geändert hat, samt den Feldern, die dazugehören, ohne den Rest der vorigen Zuordnung (#521).
  */
 export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile["records"], stored: BankCsvMapping | null): ZuordnungStart {
   if (stored && findSavedHeader(records, stored.header) >= 0) return zuordnungBeginnen(records, stored);
@@ -102,23 +102,60 @@ export function zeigtZurueckgesetzt(
   return Boolean(konto && start?.zurueckgesetzt) && !gespeichert;
 }
 
-/** Vorschlag, dazu alles, was die Person an der gespeicherten Zuordnung selbst geändert hat */
+/** Was bestimmt, wie Haben den Betrag liest; dazu gehören „Vorzeichen umkehren“ und das Zahlenformat */
+const BETRAG: readonly BankCsvField[] = ["amount", "direction", "debit", "credit"];
+/** Felder, die nur zusammen gelten; jedes andere steht für sich */
+const GRUPPEN: readonly (readonly BankCsvField[])[] = [
+  BETRAG,
+  ...BANK_CSV_FIELDS.map(({ key }) => key)
+    .filter((key) => !BETRAG.includes(key))
+    .map((key) => [key]),
+];
+
+/** Spalten der Datei, die eine Gruppe belegt; zum Verwendungszweck gehören die weiteren Spalten einer Vorlage */
+function spaltenVon(gruppe: readonly BankCsvField[], { columns, extraPurposeColumns = [] }: BankCsvMapping): number[] {
+  return [...gruppe.map((key) => columns[key] ?? null), ...(gruppe.includes("purpose") ? extraPurposeColumns : [])].filter((index) => index !== null);
+}
+
+/**
+ * Gruppen, die beim Wechsel des Kontos bleiben, wie sie im Dialog stehen: die selbst geänderten und jede, deren Vorschlag
+ * eine Spalte will, die eine bleibende schon belegt. So passt das Ergebnis immer zusammen, wenn es vorher zusammenpasste.
+ */
+function bleibendeGruppen(mapping: BankCsvMapping, gespeichert: BankCsvMapping, vorschlag: BankCsvMapping) {
+  const selbstGeaendert = (gruppe: readonly BankCsvField[]) =>
+    gruppe.some((key) => (mapping.columns[key] ?? null) !== (gespeichert.columns[key] ?? null)) ||
+    (gruppe === BETRAG && (mapping.amountFormat !== gespeichert.amountFormat || (mapping.invertSign ?? false) !== (gespeichert.invertSign ?? false)));
+  const bleiben = new Set(GRUPPEN.filter(selbstGeaendert));
+  for (;;) {
+    const belegt = new Set([...bleiben].flatMap((gruppe) => spaltenVon(gruppe, mapping)));
+    const verdraengt = GRUPPEN.find((gruppe) => !bleiben.has(gruppe) && spaltenVon(gruppe, vorschlag).some((index) => belegt.has(index)));
+    if (!verdraengt) return bleiben;
+    bleiben.add(verdraengt);
+  }
+}
+
+/** Vorschlag, dazu alles, was die Person an der gespeicherten Zuordnung selbst geändert hat, samt den Feldern, die dazugehören */
 function vorschlagMitAenderungen(
   { headerRow, kopfzeileGewaehlt, mapping }: ZuordnungStart,
   gespeichert: BankCsvMapping,
   records: BankCsvFile["records"],
 ): ZuordnungStart {
   if (sameMapping(gespeichert, mapping)) return zuordnungBeginnen(records, null, kopfzeileGewaehlt ? headerRow : undefined);
-  const felder = BANK_CSV_FIELDS.filter(({ key }) => (mapping.columns[key] ?? null) !== (gespeichert.columns[key] ?? null));
-  const neu = felder.reduce<ZuordnungStart>(
-    (start, { key }) => spalteWaehlen(start, key, mapping.columns[key] ?? null),
-    zuordnungBeginnen(records, null, headerRow),
-  );
-  const amountFormat = mapping.amountFormat === gespeichert.amountFormat ? neu.mapping.amountFormat : mapping.amountFormat;
-  const start = { ...neu, mapping: { ...neu.mapping, amountFormat } };
-  if (!mapping.invertSign || gespeichert.invertSign) return start;
-  // Den selbst gesetzten Haken gibt es nicht, wenn der Vorschlag Richtung oder Soll und Haben mitbringt; der Dialog sagt es
-  return vorzeichenZaehlt(neu.mapping) ? { ...start, mapping: { ...start.mapping, invertSign: true } } : { ...start, umkehrenEntfallen: true };
+  const start = zuordnungBeginnen(records, null, headerRow);
+  const bleiben = bleibendeGruppen(mapping, gespeichert, start.mapping);
+  const quelle = (key: BankCsvField) => ([...bleiben].some((gruppe) => gruppe.includes(key)) ? mapping : start.mapping);
+  const { amountFormat, invertSign } = quelle("amount");
+  const { extraPurposeColumns } = quelle("purpose");
+  return {
+    ...start,
+    mapping: {
+      header: start.mapping.header,
+      columns: Object.fromEntries(BANK_CSV_FIELDS.map(({ key }) => [key, quelle(key).columns[key] ?? null])),
+      amountFormat,
+      ...(extraPurposeColumns && { extraPurposeColumns }),
+      ...(invertSign && { invertSign }),
+    },
+  };
 }
 
 /**
