@@ -59,7 +59,7 @@ const profilSchema = z.object({
   bankverbindungId: z.uuid().nullable().default(null),
 });
 
-/** Absender, E-Mail-Vorlagen und Belegtexte (#245), ab Version 42, Signatur (#4021) ab Version 51; was fehlt, bleibt in dieser Instanz, wie es ist */
+/** Absender, E-Mail-Vorlagen und Belegtexte (#245), ab Version 42, Signatur (#4021) ab Version 52; was fehlt, bleibt in dieser Instanz, wie es ist */
 const versandSchema = z
   .object({ ...markenAbsenderSchema.shape, mailTemplates: mailTemplateMapSchema, mailSignature: mailSignaturSchema, belegtexte: belegtexteSchema })
   .partial();

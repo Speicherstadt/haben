@@ -213,7 +213,8 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     await speichern({});
     const gesendetWieImFormular = async (entwurf: Promise<{ signature: string }>, senden: Promise<unknown>) => {
       const { signature } = await entwurf;
-      await senden;
+      expect(await senden).toMatchObject({ ok: true });
+      expect(signature).toContain(SIGNATUR);
       expect(letzte().mail.text).toBe(`Guten Tag\n\n${signature}`);
       return signature;
     };

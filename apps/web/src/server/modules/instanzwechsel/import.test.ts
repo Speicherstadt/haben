@@ -1178,14 +1178,14 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       });
     });
 
-    it("eine Datei der Version 50 hat keine; Einstellungen und Profil dieser Instanz behalten ihre", async () => {
+    it("eine Datei der Version 51 hat keine; Einstellungen und Profil dieser Instanz behalten ihre", async () => {
       await testinstanz();
       await mitSignaturen("aus der Datei", "aus der Datei", true);
       const zip = await exportierenUndNeu();
       const { sha256: _, ...inhalt } = einstellungen(zip);
       const { signature: _s, signatureLogo: _l, ...mail } = inhalt.mail;
       const letterheadProfiles = inhalt.letterheadProfiles.map(({ mailSignature: _m, ...profil }: Zeile) => profil);
-      const alt = withChecksum({ ...inhalt, version: 50, mail, letterheadProfiles });
+      const alt = withChecksum({ ...inhalt, version: 51, mail, letterheadProfiles });
       await mailEinrichten();
       await mitSignaturen("von hier", "Studio von hier", false);
       await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
