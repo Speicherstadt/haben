@@ -1,4 +1,14 @@
-import { FORM01, FORM43, planMonate, planZeileSchluessel, VON_HAND_AUSGENOMMEN, wirtschaftsjahr, type PlanZeile } from "@haben/core";
+import {
+  FORM01,
+  FORM43,
+  PLAN_HERKUENFTE,
+  PLAN_KOSTENARTEN,
+  planMonate,
+  planZeileSchluessel,
+  VON_HAND_AUSGENOMMEN,
+  wirtschaftsjahr,
+  type PlanZeile,
+} from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
@@ -21,20 +31,27 @@ import planStyles from "../../styles/plan.css?url";
 
 /*
  * Planung (#1611): ein Plan je Wirtschaftsjahr. Ohne Plan zeigt die Seite den Vorschlag und legt ihn an, wie er dasteht. Jahr,
- * Vorgaben und geöffnete Zeile stehen in der Adresse.
+ * Vorgaben, Übernommenes und geöffnete Zeile stehen in der Adresse.
  */
+
+/** Ein Schlüssel hat bis zu 70 Zeichen; Proxys nehmen oft nur Adressen bis 8 KB an */
+const MAX_UEBERNOMMEN = 50;
+/** `planZeileSchluessel` */
+const SCHLUESSEL = new RegExp(`^(${PLAN_KOSTENARTEN.join("|")})\\|(${PLAN_HERKUENFTE.join("|")})\\|[0-9a-f-]{0,36}$`);
 
 const search = z.object({
   jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
   /** Veränderung in Basispunkten, nur für den Vorschlag */
   regler: z.optional(z.int().check(z.minimum(-10_000), z.maximum(100_000))),
   verteilung: z.optional(z.enum(["saisonal", "gleichmaessig"])),
+  /** Im Vorschlag aus „Nicht eingeplant“ übernommen */
+  uebernommen: z.optional(z.array(z.string().check(z.regex(SCHLUESSEL))).check(z.maxLength(MAX_UEBERNOMMEN))),
   zeile: z.optional(z.enum([...new Set([...[...FORM43, ...FORM01].map((d) => d.key), "ergebnis"])] as [string, ...string[]])),
 });
 
 export const Route = createFileRoute("/_app/auswertungen_/planung")({
   validateSearch: search,
-  loaderDeps: ({ search: { zeile: _, ...deps } }) => deps,
+  loaderDeps: ({ search: { zeile: _, uebernommen: _u, ...deps } }) => deps,
   loader: ({ deps: { jahr, regler = 0, verteilung = "saisonal" } }) =>
     getBwaPlanSeite({ data: { jahr, vorgaben: { regler, verteilung, reglerJeKostenart: {} } } }),
   head: () => ({ meta: [{ title: tabTitel("Planung") }], links: [styles, planStyles].map((href) => ({ rel: "stylesheet", href })) }),
@@ -127,6 +144,30 @@ interface PlanProps {
   aktion: Aktion;
 }
 
+/** Die Zeilen des Vorschlags mit dem, was laut Adresse übernommen ist; der Schlüssel hängt nicht am Betrag und gilt nach neuen Vorgaben weiter */
+function useUebernommen(vorschlag: readonly PlanZeile[], setNotice: Aktion["setNotice"]) {
+  const { uebernommen = [] } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const zeilen = vorschlag.map((z) => (uebernommen.includes(planZeileSchluessel(z)) ? { ...z, ausgenommen: null } : z));
+  const planen = (zeile: PlanZeile, ja: boolean) => {
+    if (ja && uebernommen.length >= MAX_UEBERNOMMEN) {
+      const text = `Mehr als ${MAX_UEBERNOMMEN} Posten nimmt der Vorschlag nicht auf. Leg den Plan an und übernimm die übrigen danach.`;
+      return setNotice({ tone: "info", text });
+    }
+    const schluessel = planZeileSchluessel(zeile);
+    const mit = (bisher: readonly string[] = []) => [...bisher.filter((k) => k !== schluessel), ...(ja ? [schluessel] : [])];
+    void navigate({
+      search: ({ uebernommen: bisher, ...s }) => {
+        const neu = mit(bisher);
+        return neu.length > 0 ? { ...s, uebernommen: neu } : s;
+      },
+      resetScroll: false,
+    });
+    setNotice({ tone: "ok", text: planText(zeile, ja, "Vorschlag"), fokus: true });
+  };
+  return { zeilen, planen };
+}
+
 function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice, speichern } }: Omit<PlanProps, "schreiben"> & { vorschlag: PlanVorschlag }) {
   const { wirtschaftsjahr: wj } = Route.useRouteContext();
   const { regler = 0, verteilung = "saisonal", zeile } = Route.useSearch();
@@ -138,8 +179,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
     void navigate({ search: (s) => ({ ...s, ...wahl }), resetScroll: false });
   };
   const eingabe = useReglerEingabe(regler, (neu) => waehlen({ regler: neu }));
-  // Übernommenes bleibt beim Ändern der Vorgaben: Der Schlüssel hängt nicht am Betrag
-  const [uebernommen, setUebernommen] = useState<ReadonlySet<string>>(new Set());
+  const { zeilen, planen } = useUebernommen(vorschlag.zeilen, setNotice);
   const { basis } = vorschlag;
   if (!basis) {
     return (
@@ -148,13 +188,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
       </section>
     );
   }
-  const zeilen = vorschlag.zeilen.map((z) => (uebernommen.has(planZeileSchluessel(z)) ? { ...z, ausgenommen: null } : z));
   const monateDerBasis = planMonate(basis).length;
-  const planen = (zeile: PlanZeile, ja: boolean) => {
-    const schluessel = planZeileSchluessel(zeile);
-    setUebernommen((s) => new Set(ja ? [...s, schluessel] : [...s].filter((k) => k !== schluessel)));
-    setNotice({ tone: "ok", text: planText(zeile, ja), fokus: true });
-  };
   const planAnlegen = () => {
     setNotice(null);
     if (!eingabe.pruefen()) return;
@@ -205,7 +239,7 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
   );
 }
 
-const planText = (z: PlanZeile, ja: boolean) => `${z.bezeichnung || "Der Posten"} zählt im Plan ${ja ? "jetzt mit" : "nicht mehr"}.`;
+const planText = (z: PlanZeile, ja: boolean, wo: "Plan" | "Vorschlag") => `${z.bezeichnung || "Der Posten"} zählt im ${wo} ${ja ? "jetzt mit" : "nicht mehr"}.`;
 
 function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, aktion: { busy, speichern } }: PlanProps & { plan: Plan }) {
   const { wirtschaftsjahr: wj } = Route.useRouteContext();
@@ -219,7 +253,7 @@ function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, ak
         const zeilen = plan.zeilen.map((p) => (planZeileSchluessel(p) === planZeileSchluessel(z) ? { ...p, ausgenommen } : p));
         return aendern({ data: { id, version, plan: { basis, verteilung, regler, reglerJeKostenart, zeilen } } });
       },
-      planText(z, ausgenommen === null),
+      planText(z, ausgenommen === null, "Plan"),
     );
   return (
     <>

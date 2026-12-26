@@ -24,7 +24,16 @@ const ausgenommen = (onUebernehmen: Klick) =>
 const tabelle = (zeilen: PlanZeile[], onAusnehmen: Klick) =>
   renderToStaticMarkup(
     createElement(PlanTabelle, {
-      ...{ form: "form43", zeilen, monate: ["2027-01-01"], titel: "Plan 2027", jahr: "2027", offen: "steuernVersicherungenBeitraege", onAusnehmen, busy: false },
+      ...{
+        form: "form43",
+        zeilen,
+        monate: ["2027-01-01"],
+        titel: "Plan 2027",
+        jahr: "2027",
+        offen: "steuernVersicherungenBeitraege",
+        onAusnehmen,
+        busy: false,
+      },
     }),
   );
 
@@ -53,7 +62,10 @@ describe("Tabellen der Planung (#1611)", () => {
   });
 
   it("stellt „Nicht einplanen“ ans Ende der Zeile und unterscheidet gleichnamige Posten", () => {
-    const zeilen = [{ ...POLICE, ausgenommen: null }, z({ kostenart: "betrieblicheSteuern", herkunftId: "p", bezeichnung: "Haftpflicht AG", betraege: [42_000] })];
+    const zeilen = [
+      { ...POLICE, ausgenommen: null },
+      z({ kostenart: "betrieblicheSteuern", herkunftId: "p", bezeichnung: "Haftpflicht AG", betraege: [42_000] }),
+    ];
     const html = tabelle(zeilen, () => {});
     expect(html.match(/aria-label="[^"]* nicht einplanen"/g)).toEqual([
       'aria-label="Haftpflicht AG, Versicherungen und Beiträge, nicht einplanen"',

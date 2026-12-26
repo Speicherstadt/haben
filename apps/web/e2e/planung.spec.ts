@@ -107,7 +107,9 @@ test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über d
     try {
       await expect(zeile("Plan")).toContainText("120,00 €");
       // Der Knopf steht am Ende der Zeile, hinter dem Betrag
-      await expect(page.getByRole("table", { name: "Woraus Zinsen und sonstige Aufwendungen besteht" }).locator("tbody td").last()).toContainText("Nicht einplanen");
+      await expect(page.getByRole("table", { name: "Woraus Zinsen und sonstige Aufwendungen besteht" }).locator("tbody td").last()).toContainText(
+        "Nicht einplanen",
+      );
       await mitServerAufrufen(page, () => nichtEinplanen.click());
       await expect(meldung("zählt im Plan nicht mehr.")).toBeFocused();
       await page.reload();
@@ -121,7 +123,10 @@ test("Planung: Einmaliges übernehmen und wieder ausnehmen, im Vorschlag über d
     }
   } finally {
     await gehe(page, buchung);
-    await page.getByRole("row", { name: new RegExp(BUCHUNG) }).getByRole("button", { name: "Buchungszeilen anzeigen" }).click();
+    await page
+      .getByRole("row", { name: new RegExp(BUCHUNG) })
+      .getByRole("button", { name: "Buchungszeilen anzeigen" })
+      .click();
     await page.getByRole("button", { name: `${BUCHUNG} stornieren` }).click();
     await mitServerAufrufen(page, () => page.getByRole("dialog").getByRole("button", { name: "Stornieren" }).click());
   }
