@@ -1,5 +1,5 @@
 {
-  "id": "29b011cd-53ee-455b-b615-e0e95201098a",
+  "id": "8a7f1865-55c2-4be3-ab9b-64b4cdc588cd",
   "prevId": "9ed114e5-c6bb-4524-808f-a92aad42a92a",
   "version": "7",
   "dialect": "postgresql",
@@ -20124,6 +20124,107 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.liquidity_plan_items": {
+      "name": "liquidity_plan_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_date": {
+          "name": "first_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recurrence": {
+          "name": "recurrence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certainty": {
+          "name": "certainty",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "liquidity_plan_items_text": {
+          "name": "liquidity_plan_items_text",
+          "value": "length(btrim(\"liquidity_plan_items\".\"text\")) > 0"
+        },
+        "liquidity_plan_items_direction": {
+          "name": "liquidity_plan_items_direction",
+          "value": "\"liquidity_plan_items\".\"direction\" in ('ein', 'aus')"
+        },
+        "liquidity_plan_items_amount": {
+          "name": "liquidity_plan_items_amount",
+          "value": "\"liquidity_plan_items\".\"amount\" > 0"
+        },
+        "liquidity_plan_items_recurrence": {
+          "name": "liquidity_plan_items_recurrence",
+          "value": "\"liquidity_plan_items\".\"recurrence\" in ('P1M', 'P3M', 'P1Y')"
+        },
+        "liquidity_plan_items_end": {
+          "name": "liquidity_plan_items_end",
+          "value": "\"liquidity_plan_items\".\"end_date\" is null or (\"liquidity_plan_items\".\"recurrence\" is not null and \"liquidity_plan_items\".\"end_date\" >= \"liquidity_plan_items\".\"first_date\")"
+        },
+        "liquidity_plan_items_certainty": {
+          "name": "liquidity_plan_items_certainty",
+          "value": "\"liquidity_plan_items\".\"certainty\" in ('fest', 'erwartet', 'geschaetzt')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.liquidity_snapshots": {
       "name": "liquidity_snapshots",
       "schema": "",
@@ -25251,180 +25352,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.scheduled_mails": {
-      "name": "scheduled_mails",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quote_id": {
-          "name": "quote_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "send_at": {
-          "name": "send_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'planned'"
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recipient": {
-          "name": "recipient",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "copy_to_me": {
-          "name": "copy_to_me",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_person_copy": {
-          "name": "contact_person_copy",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attachment_ids": {
-          "name": "attachment_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "scheduled_mails_open_invoice": {
-          "name": "scheduled_mails_open_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "scheduled_mails_open_quote": {
-          "name": "scheduled_mails_open_quote",
-          "columns": [
-            {
-              "expression": "quote_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "scheduled_mails_invoice_id_invoices_id_fk": {
-          "name": "scheduled_mails_invoice_id_invoices_id_fk",
-          "tableFrom": "scheduled_mails",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "scheduled_mails_quote_id_quotes_id_fk": {
-          "name": "scheduled_mails_quote_id_quotes_id_fk",
-          "tableFrom": "scheduled_mails",
-          "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "scheduled_mails_document": {
-          "name": "scheduled_mails_document",
-          "value": "num_nonnulls(\"scheduled_mails\".\"invoice_id\", \"scheduled_mails\".\"quote_id\") = 1"
-        },
-        "scheduled_mails_status": {
-          "name": "scheduled_mails_status",
-          "value": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')"
-        },
-        "scheduled_mails_note": {
-          "name": "scheduled_mails_note",
-          "value": "(\"scheduled_mails\".\"status\" in ('dropped', 'failed', 'unresolved')) = (\"scheduled_mails\".\"note\" is not null)"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.seal_contents": {

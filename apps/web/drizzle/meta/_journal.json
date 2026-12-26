@@ -4387,15 +4387,36 @@
     {
       "idx": 626,
       "version": "7",
-      "when": 1798241910932,
-      "tag": "0626_geplanter_versand",
+      "when": 1798240914508,
+      "tag": "0626_planposten",
       "breakpoints": true
     },
     {
       "idx": 627,
       "version": "7",
-      "when": 1798241916981,
-      "tag": "0627_geplanter_versand_trigger",
+      "when": 1798240926228,
+      "tag": "0627_planposten_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 628,
+      "version": "7",
+      "when": 1798244193329,
+      "tag": "0628_guthaben_verrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 629,
+      "version": "7",
+      "when": 1798249562819,
+      "tag": "0629_geplanter_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1798249568185,
+      "tag": "0630_geplanter_versand_trigger",
       "breakpoints": true
     }
   ]
