@@ -1,5 +1,5 @@
 import { andererMix, ohneSteueranteile, paidTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { asc, inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 
@@ -93,29 +93,21 @@ export const gegenMix = (anteile: readonly TaxShare[]): InvoiceTotals => ohneSte
  */
 export async function stornosWieGezahlt(ids: readonly string[], q: Db | Tx): Promise<Map<string, { rechnung: string; mixe: InvoiceTotals[] }>> {
   if (ids.length === 0) return new Map();
-  const { invoices: i, invoiceSettlements: s, writeOffs: w } = schema;
-  const korrigiert = q
-    .select({ id: i.correctsId })
-    .from(i)
-    .where(and(eq(i.kind, "korrektur"), eq(i.status, "final")));
-  const ausgebucht = q
-    .select({ id: w.invoiceId })
-    .from(w)
-    .where(and(inArray(w.kind, ["skonto", "forderungsausfall"]), inArray(w.invoiceId, korrigiert)));
-  const stornos = await q
-    .select({ id: i.id, rechnung: i.correctsId, ausgebucht: sql<boolean>`${i.correctsId} in ${ausgebucht}` })
-    .from(i)
-    .where(
-      and(inArray(i.id, [...ids]), eq(i.kind, "storno"), or(inArray(i.correctsId, q.select({ id: s.invoiceId }).from(s)), inArray(i.correctsId, ausgebucht))),
-    );
+  const gefunden = await q.execute<{ id: string; rechnung: string; verrechnet: boolean; ausgebucht: boolean }>(sql`
+    select i.id, i.corrects_id as rechnung,
+           exists (select 1 from invoice_settlements s where s.invoice_id = i.corrects_id) as verrechnet,
+           exists (select 1 from write_offs w join invoices k on k.corrects_id = w.invoice_id
+                    where w.invoice_id = i.corrects_id and w.kind <> 'kursdifferenz' and k.kind = 'korrektur' and k.status = 'final') as ausgebucht
+      from invoices i where i.kind = 'storno' and i.id in ${[...ids]}`);
+  const stornos = [...gefunden].filter((storno) => storno.verrechnet || storno.ausgebucht);
   if (stornos.length === 0) return new Map();
-  const totals = await invoiceTotalsById([...new Set(stornos.map((storno) => storno.rechnung!))], q);
+  const totals = await invoiceTotalsById([...new Set(stornos.map((storno) => storno.rechnung))], q);
   const mixe = await mixNachVerrechnungen(totals, q);
   return new Map(
-    stornos.flatMap(({ id, rechnung, ausgebucht: nebenKorrektur }) => {
-      const staende = mixe.get(rechnung!) ?? [];
-      return nebenKorrektur || staende.some((mix) => andererMix(totals.get(rechnung!)!, mix))
-        ? [[id, { rechnung: rechnung!, mixe: staende.map((mix) => gegenMix(mix.taxes)) }] as const]
+    stornos.flatMap(({ id, rechnung, ausgebucht }) => {
+      const staende = mixe.get(rechnung) ?? [];
+      return ausgebucht || staende.some((mix) => andererMix(totals.get(rechnung)!, mix))
+        ? [[id, { rechnung, mixe: staende.map((mix) => gegenMix(mix.taxes)) }] as const]
         : [];
     }),
   );
