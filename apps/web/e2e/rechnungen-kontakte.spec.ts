@@ -2570,6 +2570,7 @@ test("Rechnungsliste: höchstens 500 Zeilen, Filter, Suche und Zähler gelten f�
     await expect(filter.getByRole("searchbox")).toHaveValue("grenzwerk");
     await expect(zeilen).toHaveCount(1);
     await page.reload();
+    await warteAufHydrierung(page);
     await expect(zeilen).toHaveCount(1);
     await expect(filter.getByRole("link", { name: "Entwürfe", exact: true })).toHaveAttribute("aria-current", "page");
 
