@@ -112,7 +112,8 @@ function BelegtextDialog({
   const { busy, notice, run } = useAction();
   const [werte, setWerte] = useState<Record<BelegtextSprache, string>>({ de: texte?.de ?? "", en: texte?.en ?? "" });
   const [feldFehler, setFeldFehler] = useState<Partial<Record<BelegtextSprache, string>>>({});
-  const platzhalter = belegtextPlatzhalter(vorlage.platzhalter);
+  const optional = "optionalePlatzhalter" in vorlage ? vorlage.optionalePlatzhalter : [];
+  const platzhalter = belegtextPlatzhalter([...vorlage.platzhalter, ...optional]);
   const profil = marke?.id ?? null;
   const speichernUndSchliessen = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -152,6 +153,14 @@ function BelegtextDialog({
         {vorlage.platzhalter.length > 0 && (
           <p className="small">
             {vorlage.platzhalter.map((name) => (
+              <code key={name}>{`{${name}} `}</code>
+            ))}
+          </p>
+        )}
+        {optional.length > 0 && (
+          <p className="small muted">
+            Optional:{" "}
+            {optional.map((name) => (
               <code key={name}>{`{${name}} `}</code>
             ))}
           </p>
