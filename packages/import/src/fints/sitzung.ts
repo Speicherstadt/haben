@@ -147,15 +147,25 @@ const FREIGABE_IN_DER_APP = new Set([3955, 3956]);
 const VOR_DEM_ZITAT = /^(Invalid CAMT XML structure|Failed to parse CAMT document|Expected \w+ token at position \d+).*$/s;
 
 /**
+ * Text der Bank ohne die PIN dieses Zugangs: Manche wiederholt bei einer Ablehnung, was ihr gesendet wurde, und die Meldung
+ * steht unverschlüsselt in der Verbindung, im Abrufprotokoll und im Audit-Log.
+ */
+function ohnePin(client: FinTSClient, text: string): string {
+  const { pin } = client.config;
+  return pin ? text.replace(new RegExp(pin.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), "gi"), "[entfernt]") : text;
+}
+
+/**
  * Ab 1.6.0 wirft lib-fints nicht mehr, wenn der Austausch mit der Bank scheitert (Netz, HTTP-Status, unlesbare Antwort)
  * oder es ihre Antwort nicht verarbeiten kann (Umsätze, die nicht zu lesen sind), sondern meldet success: false mit error
  * (README, „Errors“). Das ist keine Ablehnung der Bank: Haben wirft dann wie bisher. Bei unlesbaren Umsätzen nennt die
  * Meldung Konto, Format und den Weg über eine Datei. Sie steht im Server-Log, im Abrufprotokoll und im Audit-Log, deshalb
  * ohne Zitat aus den Umsätzen und ohne cause: Das Log schriebe die Ursache mit.
  */
-function fehlerWerfen(response: ClientResponse, konto?: BankAccount): void {
+function fehlerWerfen(client: FinTSClient, response: ClientResponse, konto?: BankAccount): void {
   if (!response.error) return;
-  const { message, cause } = response.error;
+  const { cause } = response.error;
+  const message = ohnePin(client, response.error.message);
   const format = lesefehlerFormat(cause);
   if (!format || !konto) throw new Error(message, { cause });
   throw new Error(
@@ -164,20 +174,21 @@ function fehlerWerfen(response: ClientResponse, konto?: BankAccount): void {
 }
 
 function antwort<T>(client: FinTSClient, response: ClientResponse, wert: () => T): FintsAntwort<T> {
-  fehlerWerfen(response);
+  fehlerWerfen(client, response);
   if (response.requiresTan) {
     const entkoppelt = (client.config.selectedTanMethod?.isDecoupled ?? false) && response.bankAnswers.some((a) => FREIGABE_IN_DER_APP.has(a.code));
     return {
       art: "tan",
       anfrage: {
         referenz: response.tanReference ?? "",
-        text: fintsChallengeText(response.tanChallenge) || "Bitte den Auftrag mit TAN freigeben.",
+        text: ohnePin(client, fintsChallengeText(response.tanChallenge)) || "Bitte den Auftrag mit TAN freigeben.",
         entkoppelt,
         bild: bild(response.tanPhoto),
       },
     };
   }
-  if (!response.success) return { art: "abgelehnt", meldung: fintsBankMeldung(response.bankAnswers), codes: response.bankAnswers.map((a) => a.code) };
+  if (!response.success)
+    return { art: "abgelehnt", meldung: ohnePin(client, fintsBankMeldung(response.bankAnswers)), codes: response.bankAnswers.map((a) => a.code) };
   return { art: "ok", wert: wert() };
 }
 
@@ -221,7 +232,7 @@ export async function fintsUmsaetze(
   const abrufen = () => client.getAccountStatements(konto, datum(von), datum(bis));
   let response = weiter ? await mitEingetippterTan(client, weiter.tan, () => client.getAccountStatementsWithTan(weiter.referenz, weiter.tan)) : await abrufen();
   if (umsatzabrufMitTanSchritt(client, response)) response = await abrufen();
-  fehlerWerfen(response, konto);
+  fehlerWerfen(client, response, konto);
   const format = umsatzFormat(response);
   return antwort(client, response, () => ("statements" in response ? (response.statements as Auszug[]) : []).map((s) => ({ ...s, format })));
 }
