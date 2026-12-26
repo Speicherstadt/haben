@@ -81,15 +81,19 @@ async function fokusAuf(page: Page, element: Locator) {
   await expect(element).toBeFocused();
 }
 
-/** Löscht ein eigenes Layout mit der Tastatur */
-async function loeschen(page: Page, name: string) {
-  const knopf = karte(page).getByRole("button", { name: `${name} löschen`, exact: true });
-  await knopf.press("Enter");
+/** Löscht ein eigenes Layout mit der Tastatur; `loeschen` wartet auch, bis es weg ist */
+async function loeschenDruecken(page: Page, name: string) {
+  await eigene(page)
+    .getByRole("button", { name: `${name} löschen`, exact: true })
+    .press("Enter");
   await page
     .getByRole("dialog", { name: `Layout „${name}“ löschen?` })
     .getByRole("button", { name: "Layout löschen" })
     .press("Enter");
-  await expect(knopf).toHaveCount(0);
+}
+async function loeschen(page: Page, name: string) {
+  await loeschenDruecken(page, name);
+  await expect(karte(page).getByRole("button", { name: `${name} löschen`, exact: true })).toHaveCount(0);
 }
 
 const OHNE_PFLICHTANGABEN = "#let d = json(bytes(sys.inputs.data))\n= #d.title";
@@ -315,25 +319,39 @@ test("Umbenennen führt ins Feld und zurück auf den Knopf, Löschen auf die Mel
   await expect(erledigt(page, "Umbenannt.")).toBeVisible();
   await fokusAuf(page, eigene(page).getByRole("button", { name: "Zweitstil umbenennen", exact: true }));
 
-  // Enter im Feld; wer während des Speicherns schon das nächste umbenennt, bleibt dort
-  const zweites = eigene(page).getByRole("button", { name: "Zweitstil umbenennen", exact: true });
-  await zweites.press("Enter");
+  // Die Liste ist nach Namen sortiert: Rückt die Zeile dabei nach oben, hängt React sie im DOM um (#4225)
+  const zeilen = eigene(page).getByRole("listitem");
+  await eigene(page).getByRole("button", { name: "Zweitstil umbenennen", exact: true }).press("Enter");
+  await eigene(page).getByLabel("Neuer Name für Zweitstil").fill("Angebotsstil");
+  await page.keyboard.press("Enter");
+  await expect(zeilen.first()).toContainText("Angebotsstil");
+  await fokusAuf(page, eigene(page).getByRole("button", { name: "Angebotsstil umbenennen", exact: true }));
+
+  // Wer während des Speicherns schon das nächste umbenennt, bleibt dort, auch wenn die Zeilen den Platz tauschen
+  await eigene(page).getByRole("button", { name: "Angebotsstil umbenennen", exact: true }).press("Enter");
   const weiter = await serverAnhalten(page);
-  await eigene(page).getByLabel("Neuer Name für Zweitstil").fill("Hausstil");
+  await eigene(page).getByLabel("Neuer Name für Angebotsstil").fill("Hausstil");
   await page.keyboard.press("Enter");
   await eigene(page).getByRole("button", { name: "Beistil umbenennen", exact: true }).press("Enter");
   const naechstes = eigene(page).getByLabel("Neuer Name für Beistil");
   await naechstes.fill("Beist");
   weiter();
-  await expect(erledigt(page, "Umbenannt.")).toBeVisible();
+  await expect(zeilen.last()).toContainText("Hausstil");
   await fokusAuf(page, naechstes);
-  await expect(naechstes).toHaveValue("Beist");
+  await page.keyboard.type("il 2");
+  await expect(naechstes).toHaveValue("Beistil 2");
+
+  // Beim Löschen ebenso: Die Meldung holt den Fokus nur, wenn er sonst verloren wäre
+  const loeschenWeiter = await serverAnhalten(page);
+  await loeschenDruecken(page, "Hausstil");
+  await naechstes.focus();
+  loeschenWeiter();
+  await expect(erledigt(page, "Gelöscht. Wo es zugeordnet war")).toBeVisible();
+  await fokusAuf(page, naechstes);
 
   // Mit dem letzten Layout ist auch die Liste weg, die Meldung bleibt
-  for (const name of ["Beistil", "Hausstil"]) {
-    await loeschen(page, name);
-    await fokusAuf(page, erledigt(page, "Gelöscht. Wo es zugeordnet war"));
-  }
+  await loeschen(page, "Beistil");
+  await fokusAuf(page, erledigt(page, "Gelöscht. Wo es zugeordnet war"));
   await expect(karte(page).getByText("Noch keine eigenen Layouts.")).toBeVisible();
   await page.context().close();
 });

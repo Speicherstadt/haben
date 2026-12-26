@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { bilder, warteAufHydrierung } from "./warten.ts";
+import { serverAnhalten } from "./bank-panel.ts";
 import { belegTextFeld } from "./editor-abschnitte.ts";
 import { pdfMitFormularfeld, einstellungen, vorschauKnopf, blatt, svg, gesetzt, panel, fuss, briefbogenPng, gestaltungEinrichten } from "./gestaltung.ts";
 
@@ -61,8 +62,24 @@ test("Briefpapier: hochladen, Seiten wählen, entfernen", async ({ browser }) =>
   await karte.getByRole("button", { name: "Erste Seite" }).click();
   await karte.getByRole("button", { name: "Speichern" }).click();
   await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
-  await karte.getByRole("button", { name: "Entfernen" }).press("Enter");
-  await page.getByRole("dialog", { name: "Briefpapier entfernen?" }).getByRole("button", { name: "Entfernen" }).press("Enter");
+  const entfernen = async () => {
+    await karte.getByRole("button", { name: "Entfernen" }).press("Enter");
+    await page.getByRole("dialog", { name: "Briefpapier entfernen?" }).getByRole("button", { name: "Entfernen" }).press("Enter");
+  };
+  // Wer inzwischen in einer anderen Karte ist, behält den Fokus dort (#4225)
+  const logo = page.getByRole("button", { name: "Logo hochladen" });
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await entfernen();
+  await server.wartet();
+  await logo.focus();
+  await server.freigeben();
+  await expect(karte.getByText("Noch kein Briefpapier.")).toBeVisible();
+  await bilder(page);
+  await expect(logo).toBeFocused();
+  await waehlen("Briefpapier hochladen", "public/icon-192.png");
+  await expect(karte.getByRole("img", { name: "Aktuelles Briefpapier" })).toBeVisible();
+  await entfernen();
   await expect(karte.getByText("Noch kein Briefpapier.")).toBeVisible();
   // „Entfernen“ gibt es ohne Briefpapier nicht mehr, der Fokus geht auf die Meldung (#4225)
   await bilder(page);

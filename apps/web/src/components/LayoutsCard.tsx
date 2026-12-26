@@ -6,6 +6,7 @@ import type { LetterheadDesign } from "@haben/core";
 import { fokusWoanders } from "../lib/fokus-woanders.ts";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
+import { useFokusBeimUmsortieren } from "../lib/use-fokus-beim-umsortieren.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { fehlendeSchriftenText } from "../lib/schriften-meldungen.ts";
 import { EigeneSchriften, type FontRow } from "./EigeneSchriften.tsx";
@@ -106,6 +107,8 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
   const action = useAction();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   useFokusNachSperre(action.busy);
+  // Nach Namen sortiert: Umbenennen kann Zeilen vertauschen
+  useFokusBeimUmsortieren();
 
   const leer = layouts.length === 0;
   return (
@@ -163,7 +166,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
   const umbenennen = useRef<HTMLButtonElement>(null);
 
   /** Der Auslöser verschwindet mit der Aktion, der Fokus geht auf die Meldung; `weg` ist, was mit ihm verschwindet */
-  const mitFokus = async (work: () => Promise<unknown>, text: string, weg: Element | null = null) => {
+  const mitFokus = async (work: () => Promise<unknown>, text: string, weg: Element | null) => {
     const ok = await run(async () => {
       await work();
       await router.invalidate();
@@ -220,7 +223,7 @@ function OwnLayout({ layout, action, name, setName }: OwnLayoutProps) {
             className="btn btn-sm"
             disabled={busy}
             aria-label={`Pakete neu laden für ${layout.name}`}
-            onClick={() => void mitFokus(() => reload({ data: layout.id }), "Pakete geladen und geprüft.")}
+            onClick={(event) => void mitFokus(() => reload({ data: layout.id }), "Pakete geladen und geprüft.", event.currentTarget)}
           >
             Pakete neu laden
           </button>
