@@ -223,14 +223,16 @@ export function Leistung({ f }: { f: DocumentFormState }) {
       hint={leistungHinweis({ documentDate, serviceFrom, serviceTo }, vonUngueltig || bisUngueltig)}
     >
       <div className="beleg-leistung-felder">
-        <DatumFeld
-          data-fund="serviceFrom"
-          aria-label="Leistung von"
-          value={serviceFrom}
-          onChange={touch(setServiceFrom)}
-          onUngueltig={setVonUngueltig}
-          disabled={fieldsDisabled}
-        />
+        <div className="beleg-leistung-anfang">
+          <DatumFeld
+            data-fund="serviceFrom"
+            aria-label="Leistung von"
+            value={serviceFrom}
+            onChange={touch(setServiceFrom)}
+            onUngueltig={setVonUngueltig}
+            disabled={fieldsDisabled}
+          />
+        </div>
         <div className="beleg-leistung-ende">
           <span className="beleg-leistung-bis" aria-hidden="true">
             bis

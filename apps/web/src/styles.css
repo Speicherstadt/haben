@@ -2414,10 +2414,13 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* Nebeneinander, wo zwei Daten samt × und Kalender ganz hineinpassen, sonst untereinander (#4123). Der Umbruch richtet sich nach
    der Karte, nicht nach dem Fenster; „bis“ (19 px) und sein Abstand zählen beim zweiten Feld mit, so bleiben beide gleich breit */
-.beleg-leistung-felder { --datum-ganz: 152px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.beleg-leistung-felder > .datumfeld { flex: 1 1 var(--datum-ganz); }
-.beleg-leistung-ende { flex: 1 1 calc(var(--datum-ganz) + 27px); min-width: 0; display: flex; align-items: center; gap: 8px; }
-.beleg-leistung-ende > .datumfeld { flex: 1 1 0; }
+.beleg-leistung-felder { --datum-ganz: 152px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.beleg-leistung-anfang { flex: 1 1 var(--datum-ganz); }
+.beleg-leistung-ende { flex: 1 1 calc(var(--datum-ganz) + 27px); }
+/* Die Meldung eines Felds bekommt eine eigene Zeile, statt ihm daneben die Breite zu nehmen */
+:is(.beleg-leistung-anfang, .beleg-leistung-ende) { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:is(.beleg-leistung-anfang, .beleg-leistung-ende) > .datumfeld { flex: 1 1 0; }
+:is(.beleg-leistung-anfang, .beleg-leistung-ende) > .field-error { flex: 1 0 100%; }
 .beleg-leistung-bis { font-size: 14px; color: var(--muted); }
 @media (pointer: coarse) { .beleg-leistung-felder { --datum-ganz: 192px; } }
 .positionen-basis { display: inline-flex; align-items: center; gap: 8px; }
@@ -2951,7 +2954,7 @@ summary { cursor: pointer; min-height: 24px; }
 .form-dialog > form > .fieldset-plain > .form-section { margin-inline: calc(-1 * var(--dialog-pad)); padding-inline: var(--dialog-pad); }
 .form-dialog > form > .banner { margin-inline: 0; }
 /* flex: none: Bricht die Zeile am Handy um, wächst sie, statt ihre letzte Reihe mit der Hauptaktion abzuschneiden.
-   Der Schatten schließt die Reihe Bildpunkte, die bei 125 bis 175 % Skalierung sonst zwischen Zeile und Rand frei bleibt (#4123) */
+   Der Schatten schließt die Reihe Bildpunkte, die bei 175 % Skalierung sonst zwischen Zeile und Rand frei bleibt (#4123) */
 .form-dialog > form > .actions:last-child { flex: none; position: sticky; bottom: 0; min-height: var(--dialog-footer); margin: auto calc(-1 * var(--dialog-pad)) 0; padding: 16px var(--dialog-pad); border-top: 1px solid var(--line); align-items: center; background: var(--surface); box-shadow: 0 1px var(--surface); }
 @media (max-width: 640px) {
   .form-dialog { --dialog-pad: 16px; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
