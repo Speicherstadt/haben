@@ -3,8 +3,8 @@ import { serverAnhalten } from "./bank-panel.ts";
 import { day, SESSION } from "./daten.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
-import { aktionenEinzeln, aufrufScheitert, neueDatenSpaeter } from "./gestaltung.ts";
-import { fokusAuf, gehe, mitServerAufrufen, warteAufHydrierung, weiterIn } from "./warten.ts";
+import { aktionenEinzeln, aufrufScheitert, einstellungenNav, neueDatenSpaeter } from "./gestaltung.ts";
+import { bilder, fokusAuf, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite, weiterIn } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { vorlageAnlegen, vorlageLoeschen } from "./serie.ts";
@@ -305,13 +305,15 @@ test("Wer gleich nach „Markenprofil anlegen“ den Bereich wechselt, bleibt do
   await anlegen.continue();
   await anlegen.request().response();
   // Angelegt ist es, die neuen Daten sind noch unterwegs
-  await mitServerAufrufen(page, () =>
-    page
-      .getByRole("navigation", { name: "Bereiche der Einstellungen" })
-      .getByRole("link", { name: /^Rechnungen/ })
-      .click(),
-  );
-  await expect(page.getByRole("form", { name: "Nummernformat" })).toBeVisible();
+  await einstellungenNav(page)
+    .getByRole("link", { name: /^Rechnungen/ })
+    .click();
+  const nummernformat = page.getByRole("form", { name: "Nummernformat" });
+  await expect(nummernformat).toBeVisible();
+  // Jetzt ist auch das Anlegen zu Ende: Wählte es sein Profil noch aus, ginge die Seite zurück
+  await bilder(page, 10);
+  await warteAufSeite(page);
+  await expect(nummernformat).toBeVisible();
   await expect(page).toHaveURL(/bereich=rechnungen/);
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await loeschen(page);

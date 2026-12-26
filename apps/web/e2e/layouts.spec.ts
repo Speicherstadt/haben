@@ -586,15 +586,14 @@ test("Eigene Schriften: Jeder Knopf nennt seine Schrift, der Fokus bleibt, die M
   await fokusAuf(page, knopf);
   await expect(schriften.locator(".banner")).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 1400, height: 1000 });
-  // Der Knopf klebt weder am Häkchen darüber noch an der Meldung darunter
-  const rahmen = async (element: Locator) => (await element.boundingBox())!;
-  const [haken, unten, meldungDarunter] = [
-    await rahmen(schriften.locator(".checkbox-hinted")),
-    await rahmen(knopf),
-    await rahmen(schriften.locator(".banner")),
-  ];
-  expect(unten.y - (haken.y + haken.height)).toBeGreaterThanOrEqual(12);
-  expect(meldungDarunter.y - (unten.y + unten.height)).toBeGreaterThanOrEqual(12);
+  // Der Knopf klebt weder am Häkchen darüber noch an der Meldung darunter. In einem Schritt gemessen: Die Seite kann noch rollen
+  const abstand = await schriften.evaluate((bereich) => {
+    const lage = (was: string) => bereich.querySelector(was)!.getBoundingClientRect();
+    const senden = lage("button[type=submit]");
+    return { oben: senden.top - lage(".checkbox-hinted").bottom, unten: lage(".banner").top - senden.bottom };
+  });
+  expect(abstand.oben).toBeGreaterThanOrEqual(12);
+  expect(abstand.unten).toBeGreaterThanOrEqual(12);
 
   // Klappt das Löschen nicht, bleibt der Knopf und mit ihm der Fokus
   const italic = schriften.getByRole("button", { name: "Testschrift A Italic löschen", exact: true });
