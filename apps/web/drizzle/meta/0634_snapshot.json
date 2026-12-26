@@ -1,6 +1,6 @@
 {
-  "id": "e49cfe1f-6e20-4a02-aa8e-9e3448f2c995",
-  "prevId": "980d744f-292b-4f80-b9aa-fb523905c184",
+  "id": "156d243f-a176-4254-962b-1280d14ce90e",
+  "prevId": "180a4c0e-6b40-4b28-be7c-4868b84f9031",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7471,13 +7471,6 @@
           "notNull": true,
           "default": "''"
         },
-        "bankverbindungen": {
-          "name": "bankverbindungen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "leitweg_id": {
           "name": "leitweg_id",
           "type": "text",
@@ -7987,10 +7980,6 @@
         "contacts_kreditor_nr_bereich": {
           "name": "contacts_kreditor_nr_bereich",
           "value": "\"contacts\".\"kreditor_nr\" between 70000 and 99999"
-        },
-        "contacts_bankverbindungen": {
-          "name": "contacts_bankverbindungen",
-          "value": "jsonb_typeof(\"contacts\".\"bankverbindungen\") = 'array' and (\"contacts\".\"bankverbindungen\" = '[]' or (\n        jsonb_array_length(jsonb_path_query_array(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true)')) <= 1\n        and \"contacts\".\"iban\" = coalesce(jsonb_path_query_first(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true && @.aktiv == true).iban') #>> '{}', '')))"
         },
         "contacts_external_ref_pair": {
           "name": "contacts_external_ref_pair",
@@ -9579,7 +9568,7 @@
           "name": "rechnungs_iban",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "wahl": {
           "name": "wahl",
@@ -9639,15 +9628,11 @@
       "checkConstraints": {
         "document_iban_decisions_wahl": {
           "name": "document_iban_decisions_wahl",
-          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung', 'bankverbindung')"
+          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung')"
         },
         "document_iban_decisions_abweichend": {
           "name": "document_iban_decisions_abweichend",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
-        },
-        "document_iban_decisions_rechnung": {
-          "name": "document_iban_decisions_rechnung",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"rechnungs_iban\" is not null"
+          "value": "\"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
         },
         "document_iban_decisions_bestaetigt": {
           "name": "document_iban_decisions_bestaetigt",
@@ -26532,6 +26517,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "article_id": {
+          "name": "article_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billed_rate_cents": {
+          "name": "billed_rate_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billed_description": {
+          "name": "billed_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "non_billable": {
           "name": "non_billable",
           "type": "boolean",
@@ -26706,6 +26709,19 @@
           "onUpdate": "no action",
           "onDelete": "no action"
         },
+        "service_entries_article_id_articles_id_fk": {
+          "name": "service_entries_article_id_articles_id_fk",
+          "tableFrom": "service_entries",
+          "columnsFrom": [
+            "article_id"
+          ],
+          "tableTo": "articles",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
         "service_entries_invoice_id_invoices_id_fk": {
           "name": "service_entries_invoice_id_invoices_id_fk",
           "tableFrom": "service_entries",
@@ -26724,6 +26740,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "service_entries_article_rate": {
+          "name": "service_entries_article_rate",
+          "value": "\"service_entries\".\"article_id\" is null or \"service_entries\".\"hourly_rate_cents\" is null"
+        },
         "service_entries_minutes": {
           "name": "service_entries_minutes",
           "value": "\"service_entries\".\"minutes\" between 1 and 1440"

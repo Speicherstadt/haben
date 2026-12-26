@@ -4436,15 +4436,29 @@
     {
       "idx": 633,
       "version": "7",
-      "when": 1798280493472,
-      "tag": "0633_kontakt_bankverbindungen",
+      "when": 1798281473943,
+      "tag": "0633_leistungen_artikel",
       "breakpoints": true
     },
     {
       "idx": 634,
       "version": "7",
-      "when": 1798280502141,
-      "tag": "0634_kontakt_bankverbindungen_daten",
+      "when": 1798281479791,
+      "tag": "0634_leistungen_artikel_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 635,
+      "version": "7",
+      "when": 1798287794042,
+      "tag": "0635_kontakt_bankverbindungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 636,
+      "version": "7",
+      "when": 1798287800693,
+      "tag": "0636_kontakt_bankverbindungen_daten",
       "breakpoints": true
     }
   ]
