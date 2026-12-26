@@ -127,8 +127,8 @@ export async function steuerJeKost1ImJahr(year: number, versteuerung: Versteueru
  * Zu jeder Ausbuchung (Skonto, Forderungsausfall) die Erlöse ihrer Rechnung je KOST1, je Rechnung einmal geladen: Damit teilt
  * bemessungNachSteuerteilen eine Erlösschmälerung ohne Steuerzeile, nach den Erlösen, die ihre Verrechnungen lassen
  * (rechnungKost1Gewichte). Nur Ausbuchungen: Rechnung, Zahlung und Umbuchung tragen ihre KOST1 selbst, eine Zeile ohne KOST1
- * gehört dort zu einer Position ohne (#4241). Ohne Steuerzeile ist der Satz immer 0 (satzZumErloesSchluessel), deshalb zählen
- * nur die Erlöse zu 0 %: Die Erlöse zu 19 % und 7 % haben Steuerzeilen und teilen sich selbst.
+ * gehört dort zu einer Position ohne (#4241). Es zählen nur die Erlöse zu 0 % (satzZumErloesSchluessel): Zu 19 % und 7 % hat
+ * die Ausbuchung Steuerzeilen und teilt sich nach ihnen, außer bei Cent-Beträgen, deren Steuer auf 0 rundet.
  */
 async function erloeseDerAusbuchungen(buchungen: readonly Buchung[], q: Db | Tx): Promise<Map<string, readonly Kost1Betrag[]>> {
   const jeRechnung = new Map<string, readonly Kost1Betrag[]>();

@@ -13,14 +13,16 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   const LEHRE_0: Position = { ...LEHRE, satz: 0 };
   const OHNE_0: Position = { ...OHNE, satz: 0 };
 
-  /** Kennzahl je Gruppe des Berichts, nur Gruppen mit einem Betrag, dazu die Summe laut Voranmeldung */
+  /** Kennzahl je Gruppe des Berichts, nur Gruppen mit einem Betrag, dazu die Summe laut Voranmeldung; das Journal trägt sie ohne Rest */
   async function jeBetrieb(kz: "kz87" | "kz48", monate = [9, 10, 11, 12]) {
     const { betriebeUmsatzsteuer } = await import("./betriebe-umsatzsteuer.ts");
     const { computeVatFigures } = await import("../umsatzsteuer/index.ts");
     const summen = new Map<string, number>([["Voranmeldung", 0]]);
     const dazu = (name: string, betrag: number) => summen.set(name, (summen.get(name) ?? 0) + betrag);
     for (const month of monate) {
-      for (const { name, kennzahlen } of (await betriebeUmsatzsteuer({ year: 2026, month }))!.gruppen) dazu(name, kennzahlen[kz]);
+      const { gruppen, rest } = (await betriebeUmsatzsteuer({ year: 2026, month }))!;
+      for (const { name, kennzahlen } of gruppen) dazu(name, kennzahlen[kz]);
+      expect(rest?.[kz] ?? 0).toBe(0);
       dazu("Voranmeldung", (await computeVatFigures({ year: 2026, month }))[kz]);
     }
     return Object.fromEntries([...summen].filter(([, betrag]) => betrag !== 0));
