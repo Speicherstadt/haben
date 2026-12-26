@@ -128,8 +128,9 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
 export function vertragAufgaben(fristen: { titel: string; datum: string; detail: string; link: string }[]): Todo[] {
   const [erste] = fristen;
   if (!erste) return [];
-  const gemeinsam = { id: "vertraege-kuendigen", frist: erste.datum, tone: "info", to: "/fristen" } as const;
-  const wann = `${relativeDays(daysUntil(erste.datum))} (${formatDate(erste.datum)})`;
+  const tage = daysUntil(erste.datum);
+  const gemeinsam = { id: "vertraege-kuendigen", frist: erste.datum, tone: tage <= 7 ? "warn" : "info", to: "/fristen" } as const;
+  const wann = `${relativeDays(tage)} (${formatDate(erste.datum)})`;
   if (fristen.length === 1) return [{ ...gemeinsam, title: erste.titel, detail: `${wann} · ${erste.detail}`, action: "Öffnen", href: erste.link }];
   return [{ ...gemeinsam, title: `${fristen.length} Verträge bald zu kündigen`, detail: `Zuerst ${wann}: ${erste.titel}`, action: "Ansehen" }];
 }

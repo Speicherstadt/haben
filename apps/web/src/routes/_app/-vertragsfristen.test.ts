@@ -7,17 +7,16 @@ import { Vertragsfristen } from "./-vertragsfristen.tsx";
 type Eigenschaften = Parameters<typeof Vertragsfristen>[0];
 
 const software: Eigenschaften["fristen"][number] = {
-  id: "vertrag-1-2027-04-30",
+  id: "vertrag-1-2027-01-31",
   art: "vertrag",
   datum: "2027-01-31",
-  titel: "Letzter Kündigungstag: Buchhaltungssoftware",
-  detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst verlängert um 12 Monate",
+  titel: "Letzter Kündigungstag für Buchhaltungssoftware",
+  detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst Verlängerung um 12 Monate",
   status: "offen",
   link: "/dauerbelege/software",
-  vertragsende: "2027-04-30",
+  vertrag: { name: "Buchhaltungssoftware", ende: "2027-04-30" },
 };
-const karte = (fristen: Eigenschaften["fristen"], rolle = "inhaber") =>
-  renderToStaticMarkup(createElement(Vertragsfristen, { fristen, today: "2027-01-10", rolle }));
+const karte = (fristen: Eigenschaften["fristen"]) => renderToStaticMarkup(createElement(Vertragsfristen, { fristen, today: "2027-01-10" }));
 
 describe("Karte „Vertragsfristen“ (#4050)", () => {
   it("fehlt ohne Vertragsfristen ganz", () => expect(karte([])).toBe(""));
@@ -31,15 +30,9 @@ describe("Karte „Vertragsfristen“ (#4050)", () => {
     expect(html).toContain(software.detail);
   });
 
-  it("eine abgehakte bleibt als „Erledigt“ stehen", () => {
-    expect(karte([{ ...software, status: "erledigt" }])).toContain("Erledigt");
-    expect(karte([software])).not.toContain("Erledigt");
-  });
-
-  it("ohne Zugriff auf die Vorlage steht der Name ohne Link", () => {
-    const html = karte([{ ...software, link: "/rechnungen/wiederkehrend/wartung" }], "vertrieb");
-    expect(html).not.toContain("<a ");
-    expect(html).toContain("Buchhaltungssoftware");
+  it("eine abgehakte bleibt als „Abgehakt“ stehen", () => {
+    expect(karte([{ ...software, status: "erledigt" }])).toContain("Abgehakt");
+    expect(karte([software])).not.toContain("Abgehakt");
   });
 
   it("die Tabelle der Steuerfristen kennt die Art trotzdem, falls eine hineingerät", () => {

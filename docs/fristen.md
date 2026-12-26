@@ -79,8 +79,9 @@ Die Angaben sind freiwillig; Mindestlaufzeit und Kündigungsfrist gehören zusam
 - **Wo er steht:** Der letzte Kündigungstag steht unter **Fristen** in der Karte **Vertragsfristen**, unter [Auswertungen › Verträge](auswertungen.md#verträge), in den [Erinnerungen per E-Mail](#erinnerungen-per-e-mail) und im [Kalender-Abo](#kalender-abo), 30 Tage vorher auch auf der [Übersicht](einrichtung.md#die-übersicht).
 - **Gerechnet:** Der Tag des Zugangs zählt nicht mit (§ 187 Abs. 1 BGB), und fehlt der Tag im Monat, gilt der letzte (§ 188 Abs. 3 BGB): drei Monate zum 31. Mai heißt Ende Februar. Auf einen Werktag verschiebt sich der Kündigungstag nicht (BGH, Urteil vom 17.02.2005, III ZR 172/04). Fällt er auf ein Wochenende, kündige früher.
 - **Nach dem Kündigungstag** steht von selbst der nächste da. Ohne Verlängerung entfällt die Frist, denn dann gilt die Kündigungsfrist für die Zeit nach der Mindestlaufzeit, und die kennt Haben nicht.
-- **Abhaken** kannst du an der Vorlage unter **Kündigung**, ob du gekündigt hast oder der Vertrag weiterlaufen soll. Haben erinnert dann bis zur nächsten Laufzeit nicht mehr; **Wieder öffnen** nimmt den Haken zurück. Auf Wunsch wird das Vertragsende zugleich das Ende des Dauerbelegs bzw. „Letzte Rechnung bis“.
-- **Welche Verträge:** auch pausierte Dauerbelege, denn ihr Vertrag läuft weiter. Beendete und inaktive Vorlagen fehlen, ebenso solche, die spätestens mit der Laufzeit enden.
+- **Abhaken** kannst du an der Vorlage unter **Kündigung**, ob du gekündigt hast oder der Vertrag weiterlaufen soll. Haben erinnert dann bis zur nächsten Laufzeit nicht mehr; unter **Fristen** steht der Vertrag bis zum Kündigungstag als „Abgehakt“. **Wieder öffnen** nimmt den Haken zurück.
+- **Gekündigt?** Dann setze beim Abhaken auch das Häkchen: Das Vertragsende wird zugleich das Ende des Dauerbelegs bzw. „Letzte Rechnung bis“, und die Frist entfällt. Dieses Ende änderst du danach nur an der Vorlage selbst, nicht mit **Wieder öffnen**.
+- **Welche Verträge:** auch pausierte Dauerbelege, denn ihr Vertrag läuft weiter; nur unter **Verträge** fehlen sie. Beendete und inaktive Vorlagen fehlen, ebenso solche, die spätestens mit der Laufzeit enden.
 
 Ob eine Klausel wirksam ist und in welcher Form du kündigen musst, prüft Haben nicht.
 
@@ -88,7 +89,7 @@ Ob eine Klausel wirksam ist und in welcher Form du kündigen musst, prüft Haben
 
 **Kalender-Abo einrichten** erzeugt einen geheimen Link, den du in deinem Kalender abonnierst (iPhone: Einstellungen › Kalender › Accounts › Kalenderabo; Android über Google Kalender im Browser › Weitere Kalender › Per URL; Thunderbird, Outlook). Jede offene Frist ist ein ganztägiger Termin mit Erinnerung drei Tage vorher und am Morgen des Tages; Erledigtes verschwindet beim nächsten Abgleich. [Vertragsfristen](#vertragsfristen) tragen die Kategorie „Vertragsfrist“.
 
-- Den Link zeigt Haben nur beim Erzeugen; gespeichert ist nur sein SHA-256-Hash. Wer den Link kennt, sieht deine Fristen, sonst nichts.
+- Den Link zeigt Haben nur beim Erzeugen; gespeichert ist nur sein SHA-256-Hash. Wer den Link kennt, sieht deine Fristen, auch die Namen in ihnen, etwa von Verträgen, Lieferanten und Kunden, sonst nichts.
 - Einen Link erzeugst du nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
 - **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet das Abo ab. Beides fragt vorher nach, denn jeder Kalender muss danach neu abonnieren.
 - Manche Kalender übernehmen Erinnerungen aus Abos nicht (etwa Google); dort stellst du sie für den abonnierten Kalender selbst ein.

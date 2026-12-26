@@ -1,6 +1,7 @@
 import { formatEuro, recurrenceLabel, vertragswert, type Cents } from "@haben/core";
 import type { ReactNode } from "react";
 import { daysUntil, formatDate } from "../lib/format.ts";
+import { kuendigungTon } from "../lib/vertragslaufzeit.ts";
 import { ScrollBox } from "./ScrollTable.tsx";
 import { Status } from "./Status.tsx";
 
@@ -36,10 +37,9 @@ function Ende({ endDate, endetBald }: Pick<VertragsZeile, "endDate" | "endetBald
 
 /** Bis zum Ende der Laufzeit verlängert sich der Vertrag, wenn niemand kündigt: Der Kündigungstag steht deshalb vor dem Vertragsende */
 function Kuendigung({ kuendigenBis, vertragsende, erledigt }: NonNullable<VertragsZeile["kuendigung"]>) {
-  const bald = !erledigt && daysUntil(kuendigenBis) <= 30;
   return (
-    <Status tone={bald ? "warn" : "neutral"} emphasis={bald ? "notice" : undefined} detail={`Vertragsende ${formatDate(vertragsende)}`}>
-      {erledigt ? "Kündigung abgehakt" : `Kündigen bis ${formatDate(kuendigenBis)}`}
+    <Status {...kuendigungTon(daysUntil(kuendigenBis), erledigt)} detail={`Vertragsende ${formatDate(vertragsende)}`}>
+      {erledigt ? "Abgehakt" : `Kündigen bis ${formatDate(kuendigenBis)}`}
     </Status>
   );
 }

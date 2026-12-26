@@ -34,8 +34,8 @@ export interface Frist {
   status: "offen" | "erledigt" | "hinweis";
   /** Seite in Haben, auf der sich die Frist erledigen lässt */
   link: string;
-  /** Nur bei Art `vertrag`: letzter Tag der Laufzeit, zu dem gekündigt wird */
-  vertragsende?: string;
+  /** Nur bei Art `vertrag`: Name der Vorlage und letzter Tag der Laufzeit, zu dem gekündigt wird */
+  vertrag?: { name: string; ende: string };
 }
 
 const TAG = 86_400_000;

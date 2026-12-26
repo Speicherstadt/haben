@@ -70,14 +70,14 @@ describe.skipIf(!testDatabaseUrl)("Vertragsfristen (Postgres)", () => {
     const wartung = await rechnung("Wartungsvertrag", { min_term_end: "2027-06-30", notice_period: "P6W" });
     expect(await liste("2026-12-26")).toEqual([
       {
-        id: `vertrag-${software}-2027-04-30`,
+        id: `vertrag-${software}-2027-01-31`,
         art: "vertrag",
         datum: "2027-01-31",
-        titel: "Letzter Kündigungstag: Buchhaltungssoftware",
-        detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst verlängert um 12 Monate",
+        titel: "Letzter Kündigungstag für Buchhaltungssoftware",
+        detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst Verlängerung um 12 Monate",
         status: "offen",
         link: `/dauerbelege/${software}`,
-        vertragsende: "2027-04-30",
+        vertrag: { name: "Buchhaltungssoftware", ende: "2027-04-30" },
       },
       expect.objectContaining({
         datum: "2027-05-19",
@@ -95,13 +95,13 @@ describe.skipIf(!testDatabaseUrl)("Vertragsfristen (Postgres)", () => {
     expect(await liste("2026-12-26")).toEqual([]);
     // Pausiert heißt nur: keine Belege. Der Vertrag läuft weiter
     await dauerbeleg("Pausiert", { ...SOFTWARE, status: "pausiert" });
-    expect((await liste("2026-12-26")).map((f) => f.titel)).toEqual(["Letzter Kündigungstag: Pausiert"]);
+    expect((await liste("2026-12-26")).map((f) => f.titel)).toEqual(["Letzter Kündigungstag für Pausiert"]);
   });
 
   it("nach dem Kündigungstag steht ohne Zutun der nächste da, nie „überfällig“", async () => {
     await dauerbeleg("Software", { ...SOFTWARE, notice_done_for: "2027-04-30" });
     expect(await liste("2027-01-31")).toMatchObject([{ datum: "2027-01-31", status: "erledigt" }]);
-    expect(await liste("2027-02-01")).toMatchObject([{ datum: "2028-01-31", status: "offen", vertragsende: "2028-04-30" }]);
+    expect(await liste("2027-02-01")).toMatchObject([{ datum: "2028-01-31", status: "offen", vertrag: { ende: "2028-04-30" } }]);
   });
 
   it("die Übersicht bekommt offene Kündigungstage der nächsten 30 Tage, der früheste zuerst", async () => {
@@ -110,8 +110,8 @@ describe.skipIf(!testDatabaseUrl)("Vertragsfristen (Postgres)", () => {
     await dauerbeleg("Abgehakt", { ...SOFTWARE, min_term_end: "2027-04-12", notice_done_for: "2027-04-12" });
     await dauerbeleg("In 31 Tagen", { ...SOFTWARE, min_term_end: "2027-04-26" });
     expect((await vertraege.naheVertragsfristen("2026-12-26")).map((f) => [f.titel, f.datum])).toEqual([
-      ["Letzter Kündigungstag: Erster", "2027-01-10"],
-      ["Letzter Kündigungstag: Zweiter", "2027-01-25"],
+      ["Letzter Kündigungstag für Erster", "2027-01-10"],
+      ["Letzter Kündigungstag für Zweiter", "2027-01-25"],
     ]);
   });
 
@@ -134,7 +134,7 @@ describe.skipIf(!testDatabaseUrl)("Vertragsfristen (Postgres)", () => {
     const software = await dauerbeleg("Buchhaltungssoftware");
     await dauerbeleg("Telefon", { ...SOFTWARE, min_term_end: "2027-04-29", notice_done_for: "2027-04-29" });
     expect(await morgens("2027-01-17")).toEqual({ sent: 1 });
-    expect(sent[0]!.subject).toBe("Frist in 14 Tagen: Letzter Kündigungstag: Buchhaltungssoftware");
+    expect(sent[0]!.subject).toBe("Frist in 14 Tagen: Letzter Kündigungstag für Buchhaltungssoftware");
     expect(sent[0]!.text).toContain("Vertragsfristen; abhaken lassen sie sich an der Vorlage:\n- 31.01.2027 (in 14 Tagen): Letzter Kündigungstag");
     expect(sent[0]!.text).toContain(`/dauerbelege/${software}`);
     expect(sent[0]!.html).toContain("<p>Vertragsfristen; abhaken lassen sie sich an der Vorlage:</p>");
@@ -145,6 +145,17 @@ describe.skipIf(!testDatabaseUrl)("Vertragsfristen (Postgres)", () => {
     expect(sent).toHaveLength(2);
     expect(sent[1]!.subject).toBe("Frist in 13 Tagen: Umsatzsteuer-Voranmeldung Januar 2027");
     expect(sent[1]!.text).not.toContain("Vertragsfristen");
+  });
+
+  it("erinnert an den neuen Tag, wenn die Kündigungsfrist nach der ersten Erinnerung berichtigt wird", async () => {
+    await mitErinnerung([14]);
+    const software = await dauerbeleg("Buchhaltungssoftware");
+    expect(await morgens("2027-01-17")).toEqual({ sent: 1 });
+    // Im Vertrag stehen nur zwei Monate: Der letzte Kündigungstag ist der 28.02., das Vertragsende bleibt
+    await sql`update recurring_documents set notice_period = 'P2M' where id = ${software}`;
+    sent.length = 0;
+    await morgens("2027-02-14");
+    expect(sent[0]!.text).toContain("- 28.02.2027 (in 14 Tagen): Letzter Kündigungstag für Buchhaltungssoftware");
   });
 
   it.each([
@@ -172,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Vertragsfristen (Postgres)", () => {
     const mit = await ics();
     expect(mit).toContain("X-WR-CALNAME:Haben Fristen");
     expect(mit).toContain("CATEGORIES:Vertragsfrist");
-    expect(mit.replaceAll("\r\n ", "")).toContain(`UID:vertrag-${id}-2027-04-30@haben`);
+    expect(mit.replaceAll("\r\n ", "")).toContain(`UID:vertrag-${id}-2027-01-31@haben`);
     expect(mit).toContain("DTSTART;VALUE=DATE:20270131");
   });
 });

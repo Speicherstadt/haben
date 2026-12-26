@@ -37,6 +37,12 @@ export const laufzeitErrors = (v: LaufzeitState) => laufzeitFehler(laufzeitWerte
 
 const vollstaendig = (v: LaufzeitState) => v.minTermEnd !== "" && Object.values(laufzeitErrors(v)).every((fehler) => fehler === null);
 
+/** Ton des Kündigungstags an Vorlage und Vertrag wie auf der Seite Fristen (`FristStatus`): ab 7 Tagen vorher dringend */
+export function kuendigungTon(tage: number, erledigt: boolean) {
+  if (erledigt) return { tone: "ok" } as const;
+  return tage <= 7 ? ({ tone: "warn", emphasis: "urgent" } as const) : ({ tone: "neutral" } as const);
+}
+
 /** Hinter dem Titel des Abschnitts: „bis 30.04.2027, Frist 3 Monate“ */
 export function laufzeitKurz(v: LaufzeitState): string | undefined {
   if (!vollstaendig(v)) return undefined;

@@ -47,17 +47,18 @@ export async function vertragsFristen(today: string, bis: string): Promise<Frist
   return (await vertraegeMitLaufzeit()).flatMap((vertrag): Frist[] => {
     const termin = kuendigungstermin(vertrag, today);
     if (termin === null || termin.kuendigenBis > bis) return [];
-    const danach = vertrag.renewalMonths === null ? "danach ohne festes Ende" : `sonst verlängert um ${kuendigungsfristText(`P${vertrag.renewalMonths}M`)}`;
+    const danach = vertrag.renewalMonths === null ? "danach ohne festes Ende" : `sonst Verlängerung um ${kuendigungsfristText(`P${vertrag.renewalMonths}M`)}`;
     return [
       {
-        id: `vertrag-${vertrag.id}-${termin.vertragsende}`,
+        // Mit dem Kündigungstag: Ändert ihn eine berichtigte Kündigungsfrist, erinnert Haben an den neuen Tag wieder in jeder Stufe
+        id: `vertrag-${vertrag.id}-${termin.kuendigenBis}`,
         art: "vertrag",
         datum: termin.kuendigenBis,
-        titel: `Letzter Kündigungstag: ${vertrag.name}`,
+        titel: `Letzter Kündigungstag für ${vertrag.name}`,
         detail: `${vertrag.partner}, Vertragsende ${datumDeutsch(termin.vertragsende)}, ${danach}`,
         status: termin.erledigt ? "erledigt" : "offen",
         link: vertrag.link,
-        vertragsende: termin.vertragsende,
+        vertrag: { name: vertrag.name, ende: termin.vertragsende },
       },
     ];
   });

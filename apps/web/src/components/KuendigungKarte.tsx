@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { formatDate, relativeDays } from "../lib/format.ts";
 import type { useAction } from "../lib/use-action.ts";
+import { kuendigungTon } from "../lib/vertragslaufzeit.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Status } from "./Status.tsx";
 
@@ -52,19 +53,9 @@ export function KuendigungKarte({
   return (
     <section className="card stack" aria-labelledby="kuendigung-heading">
       <h2 id="kuendigung-heading">Kündigung</h2>
-      {termin.erledigt ? (
-        <Status tone="ok" detail={`Vertragsende ${vertragsende}`}>
-          Abgehakt
-        </Status>
-      ) : (
-        <Status
-          tone={tage <= 30 ? "warn" : "neutral"}
-          emphasis={tage <= 7 ? "urgent" : undefined}
-          detail={`${relativeDays(tage)}, Vertragsende ${vertragsende}`}
-        >
-          Kündigen bis {formatDate(termin.kuendigenBis)}
-        </Status>
-      )}
+      <Status {...kuendigungTon(tage, termin.erledigt)} detail={`${termin.erledigt ? "" : `${relativeDays(tage)}, `}Vertragsende ${vertragsende}`}>
+        {termin.erledigt ? "Abgehakt" : `Kündigen bis ${formatDate(termin.kuendigenBis)}`}
+      </Status>
       <div>
         {termin.erledigt ? (
           <button type="button" className="btn" disabled={busy} onClick={() => ausfuehren(() => oeffnen({ data: id }), "Kündigung wieder offen.")}>
@@ -91,7 +82,10 @@ export function KuendigungKarte({
         onConfirm={() => ausfuehren(() => abhaken({ data: { id, vertragsende: termin.vertragsende, endeEintragen: ende } }), "Kündigung abgehakt.")}
         onClose={() => setOffen(false)}
       >
-        <p>Hake ab, wenn du gekündigt hast oder der Vertrag weiterlaufen soll. Haben erinnert dann nicht mehr an diesen Tag.</p>
+        <p>
+          Hake ab, wenn du gekündigt hast oder der Vertrag weiterlaufen soll. Haben erinnert dann nicht mehr an diesen Tag. Hast du gekündigt, setze auch das
+          Häkchen.
+        </p>
         <div className="checkbox-hinted">
           <label className="checkbox">
             <input type="checkbox" checked={ende} onChange={(e) => setEnde(e.target.checked)} aria-describedby="kuendigung-ende-hinweis" />

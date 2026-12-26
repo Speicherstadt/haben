@@ -18,7 +18,6 @@ export const Route = createFileRoute("/_app/fristen")({
 
 function FristenPage() {
   const { today, fristen, abo, aboStatus, beginn } = Route.useLoaderData();
-  const { user } = Route.useRouteContext();
   // Vertragsfristen (#4050) stehen für sich, damit sie nicht als Steuerfristen gelten
   const steuerlich = fristen.filter((f) => f.art !== "vertrag");
   const kalender = useKalenderAbo({ abo, aboStatus });
@@ -39,7 +38,7 @@ function FristenPage() {
         <FristenBeginn {...beginn} />
         <OffeneFristen fristen={steuerlich} today={today} />
         <ErledigteFristen fristen={steuerlich} today={today} />
-        <Vertragsfristen fristen={fristen.filter((f) => f.art === "vertrag")} today={today} rolle={user.role} />
+        <Vertragsfristen fristen={fristen.filter((f) => f.art === "vertrag")} today={today} />
       </div>
       <KalenderAboDialog kalender={kalender} />
     </>

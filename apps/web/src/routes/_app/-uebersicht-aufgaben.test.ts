@@ -322,9 +322,9 @@ describe("Übersicht: überfällige Fristen wie auf der Seite Fristen (#2103)", 
 
 describe("Übersicht: Verträge bald zu kündigen (#4050)", () => {
   const software = {
-    titel: "Letzter Kündigungstag: Buchhaltungssoftware",
+    titel: "Letzter Kündigungstag für Buchhaltungssoftware",
     datum: inTagen(9),
-    detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst verlängert um 12 Monate",
+    detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst Verlängerung um 12 Monate",
     link: "/dauerbelege/software",
   };
 
@@ -344,6 +344,14 @@ describe("Übersicht: Verträge bald zu kündigen (#4050)", () => {
       detail: `Zuerst heute (${formatDate(inTagen(0))}): ${software.titel}`,
     });
     expect(titel(html)).not.toContain(software.titel);
+  });
+
+  it.each([
+    [8, "info"],
+    [7, "warn"],
+  ])("%i Tage vorher in der Farbe von %s", (tage, ton) => {
+    data.vertragsfristen = [{ ...software, datum: inTagen(tage) }];
+    expect(render()).toMatch(new RegExp(`class="todo-dot" style="background:var\\(--${ton}[^"]*"></span>(?:(?!</a>).)*?${software.titel}`));
   });
 
   it("ohne Kündigungstag kein Eintrag", () => {

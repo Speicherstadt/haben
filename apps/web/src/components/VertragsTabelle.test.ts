@@ -28,7 +28,7 @@ const ende = (felder: Partial<Zeile>) =>
   )!;
 
 describe("Spalte „Ende“ mit Kündigungstermin (#4050)", () => {
-  const kuendigung = { kuendigenBis: inTagen(31), vertragsende: "2099-04-30", erledigt: false };
+  const kuendigung = { kuendigenBis: inTagen(8), vertragsende: "2099-04-30", erledigt: false };
 
   it("ohne Laufzeit bleibt sie, wie sie war", () => {
     expect(ende({})[1]).toBe("vertrag-ende vertrag-ohne-ende");
@@ -46,10 +46,12 @@ describe("Spalte „Ende“ mit Kündigungstermin (#4050)", () => {
     }
   });
 
-  it("in den letzten 30 Tagen fällt sie auf, abgehakt nicht mehr", () => {
-    expect(ende({ kuendigung: { ...kuendigung, kuendigenBis: inTagen(30) } })[2]).toContain("status-warn");
-    const abgehakt = ende({ kuendigung: { ...kuendigung, kuendigenBis: inTagen(30), erledigt: true } })[2];
-    expect(abgehakt).toContain("Kündigung abgehakt");
+  it("in den letzten 7 Tagen ist sie dringend wie auf der Seite Fristen, abgehakt nicht mehr", () => {
+    const dringend = ende({ kuendigung: { ...kuendigung, kuendigenBis: inTagen(7) } })[2];
+    expect(dringend).toContain("status-warn");
+    expect(dringend).toContain("status-urgent");
+    const abgehakt = ende({ kuendigung: { ...kuendigung, kuendigenBis: inTagen(7), erledigt: true } })[2];
+    expect(abgehakt).toContain("Abgehakt");
     expect(abgehakt).not.toContain("status-warn");
   });
 });

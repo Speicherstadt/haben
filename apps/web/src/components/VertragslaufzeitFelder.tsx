@@ -1,5 +1,6 @@
 import { germanDay } from "@haben/core";
 import { type LaufzeitState, laufzeitErgebnis } from "../lib/vertragslaufzeit.ts";
+import { ComboField } from "./ComboField.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { EditorHeaderGrid } from "./EditorHeaderGrid.tsx";
 import { Field } from "./Field.tsx";
@@ -47,28 +48,26 @@ export function VertragslaufzeitFelder({
         </Field>
         <Field label="Kündigungsfrist (optional)" className="ek-halb" error={error("noticePeriod")} hint="Zum Ende der Laufzeit.">
           {(control) => (
-            <input
-              {...control}
-              name="noticePeriod"
-              inputMode="numeric"
-              maxLength={2}
-              value={v.noticeCount}
-              onChange={(e) => set({ noticeCount: e.target.value })}
-            />
-          )}
-        </Field>
-        <Field label="Einheit der Kündigungsfrist" className="ek-halb">
-          {(control) => (
-            <Select
-              {...control}
-              name="noticeUnit"
-              value={v.noticeUnit}
-              options={[
-                { value: "M", label: "Monate" },
-                { value: "W", label: "Wochen" },
-              ]}
-              onChange={(unit) => set({ noticeUnit: unit as LaufzeitState["noticeUnit"] })}
-            />
+            <ComboField name="Kündigungsfrist mit Einheit">
+              <input
+                {...control}
+                name="noticePeriod"
+                inputMode="numeric"
+                maxLength={2}
+                value={v.noticeCount}
+                onChange={(e) => set({ noticeCount: e.target.value })}
+              />
+              <Select
+                label="Einheit der Kündigungsfrist"
+                name="noticeUnit"
+                value={v.noticeUnit}
+                options={[
+                  { value: "M", label: "Monate" },
+                  { value: "W", label: "Wochen" },
+                ]}
+                onChange={(unit) => set({ noticeUnit: unit as LaufzeitState["noticeUnit"] })}
+              />
+            </ComboField>
           )}
         </Field>
       </EditorHeaderGrid>
