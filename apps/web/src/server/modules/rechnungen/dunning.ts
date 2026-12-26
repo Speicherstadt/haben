@@ -90,13 +90,13 @@ export async function overdueInvoices(today: string) {
   const ids = overdue.map((i) => i.id);
   const [dunnings, imported, holds] = await Promise.all([dunningsFor(ids), importedDunnings(ids), dunningHoldsFor(ids, today)]);
   return overdue.map((invoice) => {
-    const { last, before } = letzteStufe(invoice, dunnings, imported);
+    const { last, hoechste, before } = letzteStufe(invoice, dunnings, imported);
     return {
       ...invoice,
       lastDunning: last ?? null,
       // Angezeigt, solange Haben selbst noch nicht gemahnt hat; die Stufe zählt immer
       importedDunning: last ? null : (before ?? null),
-      nextLevel: nextLevel(last, before),
+      nextLevel: nextLevel(hoechste, before),
       waiting: Boolean(last ? last.dueDate >= today : before?.dueDate && before.dueDate >= today),
       /** Vom Mahnen ausgenommen: bleibt offen und überfällig, lässt sich bis dahin aber nicht mahnen (#4051) */
       hold: holds.get(invoice.id) ?? null,
@@ -172,8 +172,8 @@ export async function dunningDraft(invoiceId: string, today: string) {
     gestaltungFuerEditor(profil),
     db.select({ buyer: schema.invoices.buyer, contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
   ]);
-  const { last, before } = letzteStufe(invoice, dunnings, imported);
-  const level = nextLevel(last, before);
+  const { hoechste, before } = letzteStufe(invoice, dunnings, imported);
+  const level = nextLevel(hoechste, before);
   return {
     invoice: {
       id: invoice.id,
@@ -188,7 +188,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
       raten: forderung.raten,
     },
     level,
-    earlierLevelReason: earlierLevelReason(last, before, invoice.documentType),
+    earlierLevelReason: earlierLevelReason(hoechste, before, invoice.documentType),
     date: today,
     dueDate: addDays(today, dunning.deadlineDays),
     fee: dunning.fees[String(level) as "1" | "2" | "3"] ?? 0,
@@ -240,10 +240,10 @@ export async function checkedInput(input: DunningInput, today: string, preview =
 }
 
 /** Markenprofil der Rechnung (#245): Die Mahnung erscheint in deren Gestaltung, mit deren Logo und Kontaktangaben */
-export async function profilDerRechnung(invoiceId: string): Promise<string | null> {
-  const [row] = await db.select({ seller: schema.invoices.seller }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
+export async function profilDerRechnung(invoiceId: string, q: Db | Tx = db): Promise<string | null> {
+  const [row] = await q.select({ seller: schema.invoices.seller }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
   // Gibt es das Profil nicht mehr, gilt das Standardprofil: Gestaltung und Logo der Mahnung gehen dann dorthin
-  return (await markenprofilFuerBeleg(db, row?.seller?.profil?.id))?.id ?? null;
+  return (await markenprofilFuerBeleg(q, row?.seller?.profil?.id))?.id ?? null;
 }
 
 /**
@@ -266,9 +266,9 @@ async function dunningDocument(
   if (invoice.currency !== "EUR") throw new DunningError(`Mahnungen für Rechnungen in ${invoice.currency} erstellt Haben nicht; bitte selbst mahnen.`);
   const listed = lock ? await openInvoice(invoice.id, today, q) : listedBefore;
   const forderung = zuMahnen(listed, today);
-  const { last, before } = letzteStufe(listed, await dunningsFor([invoice.id], q), await importedDunnings([invoice.id], q));
+  const { hoechste, before } = letzteStufe(listed, await dunningsFor([invoice.id], q), await importedDunnings([invoice.id], q));
   // Unter der nächsten Stufe liegt nur etwas, wenn schon gemahnt ist: Dann gibt es den Grund
-  if (input.level < nextLevel(last, before)) throw new DunningError(earlierLevelReason(last, before, invoice.documentType)!);
+  if (input.level < nextLevel(hoechste, before)) throw new DunningError(earlierLevelReason(hoechste, before, invoice.documentType)!);
   const name = invoice.buyer.ansprechpartner?.name ?? "";
   const intro = mahnText(input.intro, name);
   if (!preview && !intro.trim()) throw new DunningError("Trag eine Einleitung ein.");

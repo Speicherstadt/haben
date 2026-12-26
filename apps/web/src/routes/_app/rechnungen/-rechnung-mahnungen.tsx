@@ -88,7 +88,7 @@ export function Mahnverlauf({
       {mahnbar && (
         <div className="actions">
           <Link to="/rechnungen/mahnwesen/$id" params={{ id: data.invoice.id }} className={primaer ? "btn btn-primary" : "btn"}>
-            {data.dunnings.length === 0 ? "Zahlungserinnerung erstellen" : "Nächste Mahnstufe"}
+            {data.gemahnt ? "Nächste Mahnstufe" : "Zahlungserinnerung erstellen"}
           </Link>
           <button type="button" className="btn" onClick={() => setHolding(true)}>
             Nicht mahnen bis …

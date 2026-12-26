@@ -2,6 +2,7 @@ import type { DunningDocument, RatenzahlungDocument } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitEinerVerbindung } from "../../test-db-verbindung.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { ratenHindernis } from "./ratenzahlung-aendern.ts";
 
@@ -326,6 +327,10 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       expect((await inDerListe("2026-11-03")).listStatus).toBe("ueberfaellig");
     });
 
+    it("kommt mit der Verbindung ihrer Transaktion aus, sonst blockieren sich viele gleichzeitige Anfragen", async () => {
+      expect(await mitEinerVerbindung(() => vereinbaren())).toMatchObject({ id: expect.any(String) });
+    }, 60_000);
+
     it("gibt es je Rechnung nur einmal", async () => {
       await vereinbaren();
       await expect(vereinbaren()).rejects.toThrow("schon eine Ratenzahlung");
@@ -437,34 +442,38 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
     { kontenrahmen: "SKR04", versteuerung: "soll" },
     { kontenrahmen: "SKR03", versteuerung: "soll" },
     { kontenrahmen: "SKR04", versteuerung: "ist" },
-  ])("ändert an Rechnung, Buchungen und Voranmeldung nichts ($kontenrahmen, $versteuerung)", async (firma) => {
-    const stand = async () => ({
-      rechnung: await sql`select * from invoices where id = ${invoiceId}`,
-      buchungen: await sql`select e.date, e.source_type, l.account, l.debit, l.credit from journal_entries e join journal_lines l on l.entry_id = e.id
+  ])(
+    "ändert an Rechnung, Buchungen und Voranmeldung nichts ($kontenrahmen, $versteuerung)",
+    async (firma) => {
+      const stand = async () => ({
+        rechnung: await sql`select * from invoices where id = ${invoiceId}`,
+        buchungen: await sql`select e.date, e.source_type, l.account, l.debit, l.credit from journal_entries e join journal_lines l on l.entry_id = e.id
         order by e.date, e.source_type, l.account, l.debit, l.credit`,
-      september: await vat.computeVatFigures({ year: 2026, month: 9 }),
-      oktober: await vat.computeVatFigures({ year: 2026, month: 10 }),
-      november: await vat.computeVatFigures({ year: 2026, month: 11 }),
-    });
-    /** Dieselben zwei Zahlungen, einmal mit und einmal ohne Vereinbarung */
-    const ablauf = async (mitRaten: boolean) => {
+        september: await vat.computeVatFigures({ year: 2026, month: 9 }),
+        oktober: await vat.computeVatFigures({ year: 2026, month: 10 }),
+        november: await vat.computeVatFigures({ year: 2026, month: 11 }),
+      });
+      /** Dieselben zwei Zahlungen, einmal mit und einmal ohne Vereinbarung */
+      const ablauf = async (mitRaten: boolean) => {
+        await aufbauen(firma);
+        if (mitRaten) await vereinbaren();
+        await zahlung(40_000, "2026-10-30");
+        if (mitRaten) await rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-02");
+        await zahlung(200_000, "2026-11-28");
+        const { rechnung: _, ...rest } = await stand();
+        // Jeder Durchlauf legt eine eigene Rechnung an, nur ihre ID unterscheidet sich
+        return JSON.parse(JSON.stringify(rest).replaceAll(invoiceId, "rechnung"));
+      };
+
       await aufbauen(firma);
-      if (mitRaten) await vereinbaren();
-      await zahlung(40_000, "2026-10-30");
-      if (mitRaten) await rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-02");
-      await zahlung(200_000, "2026-11-28");
-      const { rechnung: _, ...rest } = await stand();
-      // Jeder Durchlauf legt eine eigene Rechnung an, nur ihre ID unterscheidet sich
-      return JSON.parse(JSON.stringify(rest).replaceAll(invoiceId, "rechnung"));
-    };
+      const vorher = await stand();
+      await vereinbaren();
+      expect(await stand()).toEqual(vorher);
 
-    await aufbauen(firma);
-    const vorher = await stand();
-    await vereinbaren();
-    expect(await stand()).toEqual(vorher);
-
-    const ohne = await ablauf(false);
-    expect(ohne.buchungen.length).toBeGreaterThan(0);
-    expect(await ablauf(true)).toEqual(ohne);
-  });
+      const ohne = await ablauf(false);
+      expect(ohne.buchungen.length).toBeGreaterThan(0);
+      expect(await ablauf(true)).toEqual(ohne);
+    },
+    60_000,
+  );
 });

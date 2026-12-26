@@ -17,13 +17,13 @@ import { InvoiceError } from "./invoice-error.ts";
 export async function schreibenAblegen(tx: Tx, invoiceId: string, installments: Rate[], today: string): Promise<string> {
   const [invoice] = await tx.select().from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
   if (!invoice?.seller || !invoice.buyer || !invoice.number) throw new InvoiceError("Rechnung nicht gefunden.");
-  const letterhead = await mitEingebautemLayout("rechnung", await loadLetterhead(tx, await profilDerRechnung(invoiceId)), undefined, tx);
+  const letterhead = await mitEingebautemLayout("rechnung", await loadLetterhead(tx, await profilDerRechnung(invoiceId, tx)), undefined, tx);
   const { number, issueDate, variant, documentType, language } = invoice;
   const pdf = buildRatenzahlungPdf({
     ...letterhead,
     date: today,
     language,
-    seller: withCurrentSeller(invoice.seller, await loadCompany()),
+    seller: withCurrentSeller(invoice.seller, await loadCompany(tx)),
     buyer: await withCurrentBuyer(tx, invoice.buyer, invoice.contactId),
     rechnung: { number, issueDate, variant, documentType },
     installments,

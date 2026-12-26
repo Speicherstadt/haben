@@ -191,7 +191,7 @@ export async function dunningStatus(id: string, today: string) {
   const invoice = await finalInvoice(id, today);
   if (!invoice) return null;
   const [dunnings, imported, holds] = await Promise.all([dunningsFor([id]), importedDunnings([id]), dunningHoldsFor([id], today)]);
-  const { last, before } = letzteStufe(invoice, dunnings, imported);
+  const { last, hoechste, before } = letzteStufe(invoice, dunnings, imported);
   const holdUntil = holds.get(id)?.until ?? null;
   const faellig = invoice.kind === "rechnung" && invoice.listStatus === "ueberfaellig" ? Math.max(0, faelligeForderung(invoice, today).betrag) : 0;
   const overdue = faellig > 0;
@@ -201,7 +201,7 @@ export async function dunningStatus(id: string, today: string) {
     dunnings,
     overdue,
     holdUntil,
-    nextLevel: overdue && !holdUntil ? nextLevel(last, before) : null,
+    nextLevel: overdue && !holdUntil ? nextLevel(hoechste, before) : null,
     waiting: Boolean(last ? last.dueDate >= today : before?.dueDate && before.dueDate >= today),
   };
 }

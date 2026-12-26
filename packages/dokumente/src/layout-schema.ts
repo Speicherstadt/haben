@@ -281,7 +281,7 @@ export const mahnungDatenSchema = z
         flatFee: text("Angesetzte Verzugspauschale; null ohne").nullable(),
         interest: text("Berechnete Verzugszinsen; null ohne").nullable(),
         interestRate: text("Jährlicher Zinssatz mit Prozentzeichen; null ohne Zinsen").nullable(),
-        interestDays: text("Anzahl der Zinstage"),
+        interestDays: text("Anzahl der Zinstage, bei einer Ratenzahlung die der ersten fehlenden Rate"),
         invoiceDueDate: text("Fälligkeit der Rechnung, bei einer Ratenzahlung der ersten fehlenden Rate"),
         calculatedOn: text("Datum der Mahnung und Zinsberechnung"),
       })

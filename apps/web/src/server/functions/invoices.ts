@@ -56,7 +56,7 @@ import {
   updateDraft,
 } from "../modules/rechnungen/index.ts";
 import { db, schema } from "../db/index.ts";
-import { dunningHoldsFor, dunningsFor, invoiceEditorQuotes, invoiceWithVersion, quoteOfInvoice } from "../modules/rechnungen/index.ts";
+import { dunningHoldsFor, dunningsFor, geltendeMahnungen, invoiceEditorQuotes, invoiceWithVersion, quoteOfInvoice } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, draftVersionSchema, gezeigterAbzugSchema, textSucheSchema } from "./schemas.ts";
 
@@ -217,6 +217,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
     const leistungsmonat = await leistungsmonatHinweisFuer(result.invoice);
     // Mahnungen und ob die Rechnung gerade überfällig ist (offen und Fälligkeit vorbei)
     const listed = result.invoice.status === "final" ? (await listInvoices(today(), data))[0] : undefined;
+    const dunnings = await dunningsFor([data]);
     return {
       ...result,
       contact: result.contact && kontaktFuerRolle(result.contact, context.user.role),
@@ -229,7 +230,9 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       ...(context.user.role === "inhaber" ? await correctionDetails(result.invoice) : { correctionBasis: null, correctionRemainder: null }),
       leistungsmonat,
       attachments: attachments.map(({ id, filename, size }) => ({ id, filename, size })),
-      dunnings: await dunningsFor([data]),
+      dunnings,
+      /** Zur heutigen Forderung schon gemahnt; bei einer Ratenzahlung (#4065) beginnt die nächste verpasste Rate von vorn */
+      gemahnt: listed ? geltendeMahnungen(listed, dunnings).length > 0 : false,
       dunningHold: (await dunningHoldsFor([data], today())).get(data) ?? null,
       // Lieferscheine aus der festgeschriebenen Rechnung (#2995); nur für den Inhaber, die Steuerberatung sieht keine Lieferscheine
       deliveryNotes:

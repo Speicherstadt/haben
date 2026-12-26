@@ -114,7 +114,7 @@ Kann ein Kunde eine offene Rechnung nicht auf einmal zahlen, vereinbarst du Rate
 - **Fällig wird nur die verpasste Rate**, am Tag nach ihrem Termin. Zahlungen füllen die Raten der Reihe nach, egal wie viel auf einmal kommt; Skonto, Ausbuchung und Verrechnung zählen mit. Rechnungsliste, [Mahnwesen](#mahnwesen), [offene Posten](auswertungen.md#offene-posten) und [Liquiditätsvorschau](liquiditaet.md) rechnen mit den Raten.
 - **Schreiben:** Haben legt die Vereinbarung als PDF im Briefbogen ab, in der Sprache der Rechnung. Du findest es unter **Ratenzahlung** und schickst es dort **per E-Mail**. Es nennt Rechnung, offenen Betrag, Termine und Bankverbindung, aber keine Zinsen und nicht, was bei Verzug gilt. Willst du das vereinbaren, brauchst du ein eigenes Schreiben.
 - **Rest fällig stellen** macht alle späteren Raten heute fällig, ab morgen lassen sie sich mahnen. Von selbst passiert das nie. Ob du es verlangen darfst, hängt von eurer Vereinbarung ab.
-- **Aufheben:** Danach gilt wieder die Fälligkeit der Rechnung für alles, was offen ist. Für andere Termine oder Beträge hebst du auf und vereinbarst neu; das alte Schreiben bleibt gespeichert.
+- **Aufheben:** Danach gilt wieder die Fälligkeit der Rechnung für alles, was offen ist, und frühere Mahnungen zählen wieder: Dran ist die Stufe nach der höchsten. Für andere Termine oder Beträge hebst du auf und vereinbarst neu; das alte Schreiben bleibt gespeichert.
 
 Nicht möglich ist das bei Rechnungen in Fremdwährung, per [Lastschrift](#lastschrift), mit [abweichendem Zahlungsempfänger](#abweichender-zahlungsempfänger) und mit dem Vermerk [Bereits bezahlt](#bereits-bezahlt). Ersetzt du eine Rechnung, gilt die Vereinbarung nicht für die neue.
 
