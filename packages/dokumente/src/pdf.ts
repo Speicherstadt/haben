@@ -281,6 +281,7 @@ type Blattvorlage =
   | "lohnsteuerbescheinigung.typ"
   | "bwa.typ"
   | "kassenbuch.typ"
+  | "kostenstellen.typ"
   | "eigenbeleg-kasse.typ"
   | "stundennachweis.typ"
   | "offene-rechnungen.typ";
