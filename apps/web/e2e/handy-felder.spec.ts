@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY } from "./kopfzeile.ts";
@@ -60,6 +61,30 @@ for (const pfad of FORMULARE) {
     expect(await ueberstand(page)).toBeLessThanOrEqual(1);
   });
 }
+
+test("„Spalten zuordnen“: Bricht die Knopfzeile um, bleiben beide Knöpfe im Bild, und das Feld mit Fokus hält Abstand zu ihr (#4123)", async ({ page }) => {
+  await page.setViewportSize(SCHMAL);
+  await laden(page, "/bank");
+  const datei = readFileSync(new URL("../../../packages/import/test-fixtures/unbekannte-bank-soll-haben.csv", import.meta.url));
+  await page.locator('input[type=file][aria-label="Kontoauszugsdateien"]').setInputFiles([{ name: "umsaetze.csv", mimeType: "text/csv", buffer: datei }]);
+  await page.getByRole("button", { name: "Spalten zuordnen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  const abbrechen = dialog.getByRole("button", { name: "Abbrechen" });
+  const importieren = dialog.getByRole("button", { name: /Umsätze importieren$/ });
+  await expect(importieren).toBeInViewport({ ratio: 1 });
+  await expect(abbrechen).toBeInViewport({ ratio: 1 });
+  expect((await importieren.boundingBox())!.y, "umgebrochen").toBeGreaterThan((await abbrechen.boundingBox())!.y);
+
+  // Beim Tippen scrollt der Browser das Feld nur bis zu diesem Abstand herein
+  await dialog.getByLabel("Buchungstag", { exact: true }).focus();
+  const { abstand, zeile } = await dialog.locator("form").evaluate((form) => ({
+    abstand: Number.parseFloat(getComputedStyle(form).scrollPaddingBottom),
+    zeile: form.querySelector(":scope > .actions")!.getBoundingClientRect().height,
+  }));
+  expect(abstand).toBeGreaterThan(zeile);
+  await abbrechen.click();
+  await expect(dialog).toBeHidden();
+});
 
 test("Die Darstellung im Handy-Menü zoomt die Seite nicht und ist 44px hoch", async ({ page }) => {
   await laden(page, "/");

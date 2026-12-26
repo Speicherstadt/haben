@@ -203,6 +203,35 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   await expect(positionKnopf(handy, 1)).toContainText("Telefon");
 });
 
+test("Handy: Unter „Leistung“ steht in beiden Feldern das ganze Datum (#4123)", async () => {
+  await handyLaden();
+  const felder = [handy.getByLabel("Leistung von", { exact: true }), handy.getByLabel("Leistung bis", { exact: true })];
+  await felder[0]!.fill("04.12.2026");
+  await felder[1]!.fill("08.12.2026");
+  try {
+    for (const width of [320, 375, 430, 700]) {
+      await handy.setViewportSize({ width, height: 812 });
+      for (const feld of felder) {
+        // Frei ist, was × und Kalender nicht brauchen
+        const { text, platz } = await feld.evaluate((el: HTMLInputElement) => {
+          const stil = getComputedStyle(el);
+          const stift = document.createElement("canvas").getContext("2d")!;
+          stift.font = stil.font;
+          return { text: stift.measureText(el.value).width, platz: el.clientWidth - Number.parseFloat(stil.paddingLeft) - Number.parseFloat(stil.paddingRight) };
+        });
+        expect(platz, `${width} px`).toBeGreaterThanOrEqual(text);
+        for (const knopf of await feld.locator("xpath=..").getByRole("button").all()) {
+          const box = (await knopf.boundingBox())!;
+          expect(Math.min(box.width, box.height), `${width} px`).toBeGreaterThanOrEqual(44);
+        }
+      }
+    }
+  } finally {
+    await handy.setViewportSize(HANDY);
+    await handyLaden();
+  }
+});
+
 test("Handy: „Buchen“ springt an die Position mit Fehler, „Rest als Position“ öffnet ihr Blatt", async () => {
   await handyLaden();
   // Ohne Kategorie bucht der Beleg nicht: Der Knopf der Position ist ungültig und nennt den Grund
