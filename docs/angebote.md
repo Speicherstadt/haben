@@ -20,6 +20,8 @@ Rechts in jeder Zeile eines eigenen Angebots stehen dieselben Schnellaktionen wi
 - einen **Zahlungsplan** (unten),
 - **Anhänge** wie AGB oder eine Leistungsbeschreibung (unten).
 
+Unter **Kunde** steht die [Kundenart](kontakte.md) aus dem Kontakt; ändern lässt sie sich nur dort. Beim Festschreiben behält das Angebot den Stand von diesem Tag, auch wenn du den Kontakt später änderst. Sie steht auf der Seite des Angebots, nicht im PDF. Ein Angebot, das schon vor diesem Feld festgeschrieben war, nennt keine.
+
 Die Angebotssumme muss positiv sein. Was du hier einträgst, übernimmt die Rechnung aus dem Angebot (siehe [Antwort und Rechnung](#antwort-und-rechnung)).
 
 Unter den Positionen stehen die Summen. Darunter stehen eingeklappt **Zahlung** (Zahlungskonto, nur mit mehreren Konten), **Zahlungsplan**, **Steuer und Währung**, **Bestellung und Lieferung**, **Sprache** und **Anhänge**, jeweils mit dem Gesetzten oder der Zahl der Teile und Dateien in der Überschrift. Ein gespeicherter Plan ist beim Öffnen aufgeklappt; ein Fehler an einem Feld in einem zugeklappten Abschnitt klappt ihn auf.

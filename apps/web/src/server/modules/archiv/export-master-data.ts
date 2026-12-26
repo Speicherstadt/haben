@@ -1,3 +1,4 @@
+import { KUNDENARTEN } from "@haben/core";
 import { asc } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { csv, iso } from "./csv.ts";
@@ -42,6 +43,7 @@ export async function* masterDataFiles(
         "Geändert",
         "ID",
         "Tags",
+        "Kundenart",
       ],
       contacts.map((c) => [
         c.kundennummer,
@@ -63,6 +65,7 @@ export async function* masterDataFiles(
         iso(c.updatedAt),
         c.id,
         (tags.get(c.id) ?? []).map((tag) => tag.name).join(", "),
+        c.isCustomer ? KUNDENARTEN[c.kundenart] : "",
       ]),
     ),
     compress: true,

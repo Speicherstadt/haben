@@ -160,7 +160,8 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
     const lines = await tx.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
     const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, quote.contactId!));
     const seller = await draftSeller(tx, company, quote);
-    const buyer = buyerFrom(contact!, await ansprechpartnerSnapshot(tx, quote.contactPersonId));
+    // Mit der Kundenart (#781): Die festgeschriebene Fassung behält sie, auch wenn der Kontakt sich ändert
+    const buyer = { ...buyerFrom(contact!, await ansprechpartnerSnapshot(tx, quote.contactPersonId)), kundenart: contact!.kundenart };
     const numbering = quote.replacesQuoteId ? await revisionNumbering(tx, quote) : await counterNumbering(tx, company, quote, contact!, buyer.kundennummer);
     const { number } = numbering;
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot

@@ -59,6 +59,8 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
     ...(form.has("letterheadProfileId") ? { letterheadProfileId: text("letterheadProfileId") || null } : {}),
     // Ebenso die Umsatzsteuer-Vorgabe (#2512), die nur auf der Kontaktseite steht, und die Tags (#2377)
     ...(form.has("taxTreatment") ? steuerVorgabe(text("taxTreatment"), text("taxExemption")) : {}),
+    // Ebenso die Kundenart (#781), die nur bei Kunden steht
+    ...(form.has("kundenart") ? { kundenart: text("kundenart") as NonNullable<ContactInput["kundenart"]> } : {}),
     // Und der Vermerk zur E-Rechnung (#4058), der nur bei Lieferanten steht
     ...(form.has("eInvoiceExemption") ? { eInvoiceExemption: (text("eInvoiceExemption") || null) as ContactInput["eInvoiceExemption"] } : {}),
     ...(form.has("tags") ? { tags: JSON.parse(text("tags")) as string[] } : {}),

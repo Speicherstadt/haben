@@ -249,6 +249,7 @@ export const FELDER = {
       "taxTreatment",
       "taxExemption",
       "eInvoiceExemption",
+      "kundenart",
       // Herkunft aus einem Umzug: Holt die neue Instanz das Archiv aus demselben Programm, findet sie den Kontakt wieder
       "lexofficeId",
       "sevdeskId",

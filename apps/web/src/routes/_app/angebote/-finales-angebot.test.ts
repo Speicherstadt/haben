@@ -81,6 +81,13 @@ it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
   expect(text.match(/nach Korrektur/g)).toHaveLength(1);
 });
 
+it("nennt die Kundenart vom Festschreiben, auch „Ungeklärt“; ein Angebot von vorher nennt keine (#781)", () => {
+  const mit = (art: object) => seite({ quote: { ...angebot, buyer: { ...angebot.buyer, ...art } } }).replace(/<[^>]*>/g, "");
+  expect(mit({ kundenart: "privatperson" })).toContain("KundenartPrivatperson");
+  expect(mit({ kundenart: "ungeklaert" })).toContain("KundenartUngeklärt");
+  expect(mit({})).not.toContain("Kundenart");
+});
+
 describe("Schlussrechnung in Kopf und Zahlungsplan (#4047)", () => {
   const zeile = { net: 100_000, gross: 119_000, status: "offen", invoice: null };
   const plan = {

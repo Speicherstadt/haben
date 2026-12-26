@@ -45,6 +45,7 @@ export function contactOut(contact: Contact, baseUrl: string, tags: readonly { n
     isCustomer: contact.isCustomer,
     isSupplier: contact.isSupplier,
     isSammelkontakt: contact.isSammelkontakt,
+    kundenart: contact.kundenart,
     defaultFormat: contact.defaultFormat,
     language: contact.language,
     paymentTermDays: contact.paymentTermDays,
