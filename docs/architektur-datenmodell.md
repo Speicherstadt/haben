@@ -92,7 +92,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `articles` | Artikel und Leistungen zum Einfügen in Rechnungen, Angebote und direkte Auftragsbestätigungen: Bezeichnung, optionaler mehrzeiliger Text, beides optional auf Englisch, Preis netto oder brutto, Steuersatz, Vorgabe `arbeitskosten` mit Anteil (§ 35a EStG), Namen der Pflichtfelder (`required_fields`; ihre Werte stehen als Zeilen in `invoice_lines.detail`), archivierbar | änderbar, Audit |
 | `article_discounts` | Je Artikel und Kunde ein Rabatt in Basispunkten oder Cent je Einheit | änderbar, Audit, kein `TRUNCATE` |
 | `units` | Eigene Mengeneinheiten: Bezeichnung und Code nach UN/ECE Rec. 20/21 für BT-130, archivierbar | Löschen und Ändern von Bezeichnung und Code gesperrt, Audit |
-| `text_blocks` | Textbausteine: Kopf- oder Fußtext zum Einfügen in Rechnungen, Angebote und wiederkehrende Rechnungen, optional einem Kunden zugeordnet oder als Standard einer Belegart, für alle Marken oder ein Markenprofil, archivierbar und löschbar | änderbar, Audit |
+| `text_blocks` | Textbausteine: Kopf- oder Fußtext zum Einfügen in Rechnungen, Angebote und wiederkehrende Rechnungen, optional einem Kunden zugeordnet oder als Standard einer Belegart, für alle Marken oder ein Markenprofil, nach einer Übernahme mit der Kennung aus sevDesk, archivierbar und löschbar | änderbar, Audit |
 
 ## Buchhaltung, Bank und Umsatzsteuer
 

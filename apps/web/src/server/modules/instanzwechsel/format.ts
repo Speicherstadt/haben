@@ -94,4 +94,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
 // 51: Tage vor dem Ablauf eines Angebots in den Firmendaten (quoteReminderDays, #4052). Eine ältere Datei hat keine; die Firma
 // bekommt sieben (firmaErgaenzen in stammdaten/uebernahme.ts). Dazu Mailvorlagen der Art „nachfassen“.
-export const SETTINGS_EXPORT_VERSION = 51;
+// 52: Herkunft aus dem Umzug aus sevDesk am Textbaustein (sevdeskId, #3775). Eine ältere Datei hat keine; ihre Textbausteine
+// bekommen keine (herkunftTextbaustein in stammdaten/uebernahme.ts).
+export const SETTINGS_EXPORT_VERSION = 52;
