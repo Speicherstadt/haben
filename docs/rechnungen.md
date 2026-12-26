@@ -377,7 +377,7 @@ Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen
 
 ### Liste als ZIP
 
-**Als ZIP herunterladen (14)** über der Liste packt alle Rechnungen, die der Filter gerade zeigt, etwa die eines Kunden aus einem Quartal:
+**Als ZIP herunterladen (14)** über der Liste packt alle Rechnungen, die der Filter gerade findet, etwa die eines Kunden aus einem Quartal:
 
 - je Rechnung das PDF, bei XRechnung dazu das XML, etwa `2026-04-14_RE-2026-0034-Müller-GmbH.pdf`. Gleiche Namen bekommen `-2`, `-3` angehängt.
 - `rechnungen.csv` mit Nummer, Datum, Name, Netto, Steuer, Brutto (in Euro) und dem Dateinamen. Fehlt eine Datei, steht dort **keine Datei** oder **Datei nicht lesbar**.

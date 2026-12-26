@@ -2554,7 +2554,8 @@ test("Rechnungsliste: höchstens 500 Zeilen, Filter, Suche und Zähler gelten f�
     });
     await filter.getByRole("searchbox").fill("grenzwerk");
     await expect(liste.locator(".table")).toHaveAttribute("aria-busy", "true");
-    await expect(zaehler).toHaveText("Lädt …");
+    await expect(zaehler).toHaveText(`${entwuerfe} von ${alle} Rechnungen`);
+    await expect(filter.locator(".filter-ende")).toHaveClass(/veraltet/);
     await expect(liste).not.toContainText("Angezeigt sind");
     await expect(zeilen).toHaveCount(1);
     await page.unroute(listenAbruf);
@@ -2578,6 +2579,30 @@ test("Rechnungsliste: höchstens 500 Zeilen, Filter, Suche und Zähler gelten f�
     await liste.getByRole("link", { name: "Filter zurücksetzen" }).click();
     await expect(zeilen).toHaveCount(500);
     await expect(page).toHaveURL(/\/rechnungen$/);
+
+    // Die ZIP gehört zur Auswahl des Servers; solange er neu auswählt, ist sie nicht zu haben
+    const zip = filter.getByRole("link", { name: /^Als ZIP herunterladen/ });
+    const [{ nummer } = { nummer: "" }] = await sql<{ nummer: string }[]>`select min(number) as nummer from invoices where status = 'final'`;
+    await expect(zip).toHaveAttribute("href", "/api/rechnungen-zip");
+
+    // Wechselt die Auswahl, während die Seite lädt, gilt am Ende die letzte
+    await page.route(listenAbruf, async (route) => {
+      await new Promise((weiter) => setTimeout(weiter, 800));
+      await route.continue().catch(() => {});
+    });
+    const tabelle = liste.locator(".table");
+    await filter.getByRole("link", { name: "Erledigt", exact: true }).click();
+    await expect(tabelle).toHaveAttribute("aria-busy", "true");
+    await expect(zip).toHaveCount(0);
+    await filter.getByRole("link", { name: "Offen", exact: true }).click();
+    await expect(page).toHaveURL(/status=offen/);
+    await filter.getByRole("link", { name: "Entwürfe", exact: true }).click();
+    await expect(zaehler).toHaveText(`${entwuerfe} von ${alle} Rechnungen`);
+    await expect(tabelle).not.toHaveAttribute("aria-busy", "true");
+    await page.unroute(listenAbruf);
+    await filter.getByRole("link", { name: "Alle", exact: true }).click();
+    await filter.getByRole("searchbox").fill(nummer);
+    await expect(zip).toHaveAttribute("href", `/api/rechnungen-zip?suche=${encodeURIComponent(nummer)}`);
 
     // Eine Adresse mit Zeitraum jenseits der ersten 500
     await go("/rechnungen?bis=2018-08-31");

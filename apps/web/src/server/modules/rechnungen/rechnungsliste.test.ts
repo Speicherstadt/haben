@@ -43,6 +43,9 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsliste mit vielen Rechnungen (Postgre
         seller = case when gross = ${11900 + ANZAHL - 1} then ${JSON.stringify({ profil: { id: studio } })}::jsonb end
       where (gross - 11900) % 10 <> 0`;
     alle = await modul.listInvoices(HEUTE);
+    // Eine versendet, bei der nächsten scheiterte der Versand
+    await sql`insert into mail_log (kind, invoice_id, recipient, subject, ok) values
+      ('rechnung', ${alle[2]!.id}, 'kunde@example.org', 'Rechnung', true), ('rechnung', ${alle[3]!.id}, 'kunde@example.org', 'Rechnung', false)`;
   }, 60_000);
 
   afterAll(() => sql?.end());
@@ -113,6 +116,11 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsliste mit vielen Rechnungen (Postgre
     const liste = await modul.rechnungsliste({ suche: "ganz alt", status: "erledigt" }, "vertrieb", HEUTE);
     expect(liste.auswahl).toBeNull();
     expect(liste.invoices.map((r) => r.id)).toEqual(alle.filter((r) => r.status === "draft").map((r) => r.id));
+  });
+
+  it("kennzeichnet genau die per E-Mail versendeten Rechnungen", async () => {
+    const { invoices } = await modul.rechnungsliste({}, "inhaber", HEUTE);
+    expect(invoices.filter((r) => r.mailed).map((r) => r.id)).toEqual([alle[2]!.id]);
   });
 
   it("nennt Marken und Freigabe über alle Rechnungen, nicht nur die geschickten", async () => {

@@ -22,7 +22,7 @@ async function rechnungsdateien(id: string): Promise<ListenDatei[]> {
 }
 
 /**
- * Die Rechnungen, die die Liste mit diesem Filter zeigt, als ZIP (#4059): gleiche Suche und gleicher Filter wie die Seite,
+ * Die Rechnungen, die zum Filter der Liste passen, als ZIP (#4059): gleiche Suche und gleicher Filter wie die Seite,
  * nur ohne Entwürfe
  */
 export async function rechnungenZip(auswahl: RechnungenAuswahl, now: Date, grenze?: number): Promise<ListenZip> {

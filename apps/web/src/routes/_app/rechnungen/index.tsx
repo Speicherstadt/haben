@@ -83,10 +83,11 @@ function RechnungsFilter({
   return (
     <FilterLeiste
       label="Rechnungen filtern"
-      zaehler={veraltet ? "Lädt …" : zaehlerText(treffer, alle, RECHNUNGEN)}
+      zaehler={zaehlerText(treffer, alle, RECHNUNGEN)}
+      veraltet={veraltet}
       aktion={
         // „vertrieb“ sieht nur Entwürfe, und die gehören nicht in die ZIP (#4059)
-        <ListeAlsZip adresse={zip} anzahl={veraltet ? 0 : festgeschrieben} art="Rechnungen" />
+        <ListeAlsZip adresse={zip} anzahl={festgeschrieben} art="Rechnungen" />
       }
     >
       <FilterSuche
