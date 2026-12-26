@@ -5,6 +5,9 @@ import type { schema } from "../../db/index.ts";
 
 export const HABEN_VERSION: string = pkg.version;
 
+/** Für wen das Archiv entsteht; der Steuerberatung fehlen Werte im Änderungsprotokoll (export-audit.ts) */
+export type ArchivLeser = "inhaber" | "steuerberatung";
+
 /** Abschnitt der Ordnerliste zu kasse/ */
 const KASSE = `kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahres mit fortlaufender
                          Nummer, Anfangsbestand und Bestand nach jeder Zeile; bei
@@ -16,7 +19,12 @@ kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbesta
 kasse/belege/<Nr.>/      Nur wenn vorhanden: Dateien zu Einlagen, Entnahmen und Geld von
                          oder zur Bank, je Nummer im Kassenbuch ein Ordner.`;
 
-export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined): string {
+const OHNE_WERTE = `Dieses Archiv ist mit dem Zugang der Steuerberatung geladen: Bei Rechnungsentwürfen,
+Angeboten, Lohn, Einstellungen und Zugängen steht in audit.csv nur, dass sich etwas
+geändert hat, ohne alten und neuen Wert. Vollständig lädt der Inhaber das Archiv.
+`;
+
+export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined, leser: ArchivLeser = "inhaber"): string {
   const created = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Berlin" }).format(now);
   return `Haben – Jahresarchiv ${year}
 ${"=".repeat(21 + String(year).length)}
@@ -197,7 +205,7 @@ Den Prüfwert aus protokoll/pruefwert.txt außerhalb des Servers aufbewahren: Er
 später, ob das Protokoll bis zu diesem Eintrag nachträglich verändert wurde. Die Kette
 verhindert keine Änderung, sie macht sie sichtbar. Geheimnisse (Zugangsdaten) sind
 in audit.csv entfernt; den Hash eines Eintrags nachrechnen kann daher nur Haben.
-
+${leser === "steuerberatung" ? OHNE_WERTE : ""}
 
 PRÜFSUMMEN PRÜFEN
 
