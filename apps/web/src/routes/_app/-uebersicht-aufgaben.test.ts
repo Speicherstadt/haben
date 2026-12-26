@@ -3,6 +3,7 @@ import { createElement, type ComponentType, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDate, formatDateTime, formatDayMonth, formatLongDate } from "../../lib/format.ts";
+import { KARTEN_AB_WERK } from "../../lib/uebersicht-karten.ts";
 
 // Die Aufgaben der Übersicht im Einzelnen: Text, Ziel samt Bereich der Einstellungen und Reihenfolge der Seite
 const state = vi.hoisted(() => ({ data: {} as Record<string, unknown>, ausgeblendet: [] as string[] }));
@@ -13,6 +14,7 @@ vi.mock("../../server/functions/invoices.ts", () => ({}));
 vi.mock("../../server/functions/vat.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
+vi.mock("../../server/functions/uebersicht.ts", () => ({}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
 vi.mock("@tanstack/react-router", () => ({
@@ -108,6 +110,7 @@ function fixture() {
       failedMails: [] as { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string; unresolved: boolean }[],
     },
     backup: { failed: [] as unknown[], overdue: false, state: "ok", lastBackup: null as { at: string } | null },
+    karten: KARTEN_AB_WERK,
   };
 }
 
