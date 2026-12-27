@@ -25,7 +25,6 @@ import {
 } from "@haben/dokumente";
 import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { loadCompany } from "../stammdaten/index.ts";
 import { zahlungslinkAus } from "./beleg-platzhalter.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -35,7 +34,7 @@ import { assertNotHeld, dunningHoldsFor } from "./dunning-hold.ts";
 import { listInvoices } from "./invoices.ts";
 import { importedDunnings, type ImportedDunning } from "./mahnung-altbestand.ts";
 import { mahnTexte } from "./mahnung-texte.ts";
-import { gestaltungFuerEditor, loadLetterhead, markenprofilFuerBeleg, withCustomLayout } from "../stammdaten/index.ts";
+import { gestaltungFuerEditor, loadCompany, loadLetterhead, markenprofilFuerBeleg, withCustomLayout } from "../stammdaten/index.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 export class DunningError extends UserError {}
