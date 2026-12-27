@@ -142,7 +142,10 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
             </select>
           )}
         </Field>
-        <Field label="Gilt ab" hint={frequency === "keine" && !zmWaehlbar ? "Die Zusammenfassende Meldung jährlich gibt es nur ab Januar." : undefined}>
+        <Field
+          label="Gilt ab"
+          hint={frequency === "keine" && !zmWaehlbar ? "Ob du die Zusammenfassende Meldung jährlich abgibst, änderst du nur mit „Gilt ab“ Januar." : undefined}
+        >
           {(control) => (
             <select {...control} value={fromMonth} onChange={(event) => setFromMonth(Number(event.target.value) as StartMonth)}>
               {FREQUENCY_START_MONTHS.map((m) => (

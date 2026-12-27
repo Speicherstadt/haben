@@ -39,7 +39,7 @@ describe.skipIf(!testDatabaseUrl)("Wechsel des Meldezeitraums, während eine ZM 
 
   beforeEach(async () => {
     await leeren(sql)`truncate elster_jobs, vat_frequencies, zm_filings, zm_submissions, vat_return_submissions, vat_returns, elster_certificates,
-      journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+      write_offs, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
               'DE136695976', 'BY', 'DE89370400440532013000', 'ist', 'SKR03')`;
@@ -126,7 +126,111 @@ describe.skipIf(!testDatabaseUrl)("Wechsel des Meldezeitraums, während eine ZM 
     expect(await beimBzst()).toEqual([q1]);
   }, 30_000);
 
-  // Kontrollen: widerlegte Verdachte
+  async function rechnung(issueDate: string, net: number, extra: Record<string, unknown> = {}, land = "AT") {
+    const { id } = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: `Kunde ${land}`,
+      strasse: "Ring 1",
+      plz: land === "DE" ? "93047" : "1010",
+      ort: "Ort",
+      land,
+      email: "a@b.example",
+      ustId: land === "AT" ? "ATU12345678" : land === "DE" ? "DE136695976" : "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const draft = await invoices.createDraft(actor, {
+      contactId: id,
+      issueDate,
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      taxTreatment: "reverse_charge",
+      exemptionReason: "",
+      lines: [{ description: "Leistung", quantity: 1000, unit: "Psch." as const, unitPrice: net, taxRate: 0 }],
+      ...extra,
+    } as Parameters<typeof invoices.createDraft>[1]);
+    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
+  }
+
+  // Ohne eigene Einstellung übernimmt 2025 die von 2024 (docs/umsatzsteuer.md, „Voranmeldungszeitraum“)
+  it("lehnt den Wechsel auch über ein Vorjahr ab, dessen Wahl das Jahr übernimmt, und für ein spätes Quartal", async () => {
+    await rechnung("2025-08-10", 100_000);
+    await zeitraum.saveFrequency(actor, { year: 2024, fromMonth: 1, frequency: "keine", zmJaehrlich: false });
+    const { id } = await beimSendenBeendet(sql, (client) => senden({ year: 2025, month: 43 }, client));
+    expect(await elster.auftragStand(id)).toMatchObject({ status: "unklar" });
+    await expect(zeitraum.saveFrequency(actor, { year: 2024, fromMonth: 1, frequency: "keine", zmJaehrlich: true })).rejects.toThrow(
+      /3\. Quartal 2025.*unklar/,
+    );
+  }, 30_000);
+
+  it("lehnt den Wechsel ab, solange der Auftrag laut Datenbank noch läuft, die Sendesperre aber frei ist (Server beendet)", async () => {
+    await stelle(false);
+    await beimSendenBeendet(sql, (client) => senden(q1, client));
+    expect(await sql`select status from elster_jobs`).toEqual([{ status: "running" }]);
+    await expect(stelle(true)).rejects.toThrow(/1\. Quartal 2025.*unklar/);
+  }, 30_000);
+
+  // § 18a Abs. 9 Satz 1 Nr. 1 UStG: Summe aller Lieferungen und sonstigen Leistungen, gleich wie besteuert. Von Hand:
+  // 3 × 22.000 + 2 × 7.000 + 3 × 30.000 + 15.000 + 15.001 = 200.001 €; fehlt eine Art, liegt die Summe unter der Grenze
+  it("zählt jede Art von Umsatz einmal zur Grenze von 200.000 €", async () => {
+    await sql`update company set versteuerung = 'soll'`;
+    const { createManualEntry } = await import("../buchhaltung/index.ts");
+    const frei = (brutto: number, account: string, taxCode: string) =>
+      createManualEntry(
+        actor,
+        {
+          date: "2024-05-10",
+          description: "Tageseinnahmen",
+          lines: [
+            { account: "1800", debit: brutto, credit: 0 },
+            { account, debit: 0, credit: brutto, taxCode },
+          ],
+        } as Parameters<typeof createManualEntry>[1],
+        "2025-01-10",
+      );
+    const { ACCOUNTS } = await import("@haben/core");
+    const erloese = ACCOUNTS.SKR03.erloese;
+    await frei(2_618_000, erloese[1900], "USt19"); // 22.000 € netto, Kz 81
+    await frei(2_354_000, erloese[700], "USt7"); // 22.000 € netto, Kz 86
+    await frei(2_200_000, erloese[0], "frei"); // ohne Kennzahl
+    await rechnung("2024-03-10", 700_000); // Kz 21
+    await rechnung("2024-04-10", 700_000, { taxTreatment: "ig_lieferung" }); // Kz 41
+    await rechnung("2024-05-10", 3_000_000, { taxTreatment: "drittland", exemptionReason: "Nicht im Inland steuerbare Leistung" }, "CH"); // Kz 45
+    await rechnung(
+      "2024-06-10",
+      3_000_000,
+      { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 21 UStG", taxExemption: { number: "21", letter: null } },
+      "DE",
+    ); // Kz 48
+    await rechnung("2024-07-10", 3_000_000, { taxTreatment: "ausfuhr", exemptionReason: "Ausfuhrlieferung nach § 4 Nr. 1 Buchst. a UStG" }, "CH"); // Kz 43
+    await rechnung("2024-08-10", 1_500_000, { taxTreatment: "bauleistung_13b" }, "DE"); // Kz 60
+    await rechnung("2024-09-10", 1_500_100, { taxTreatment: "regulaer" }, "DE"); // 0 % (§ 12 Abs. 3 UStG), Kz 87
+    const { computeVatFigures } = await import("./vat-figures.ts");
+    const summe: Record<string, number> = {};
+    for (const month of [41, 42, 43, 44]) {
+      const f = (await computeVatFigures({ year: 2024, month })) as unknown as Record<string, number>;
+      for (const k of ["kz81", "kz86", "kz87", "kz21", "kz41", "kz43", "kz45", "kz48", "kz60", "steuerfrei"]) summe[k] = (summe[k] ?? 0) + f[k]!;
+    }
+    expect(summe).toEqual({
+      kz81: 2_200_000,
+      kz86: 2_200_000,
+      steuerfrei: 2_200_000,
+      kz21: 700_000,
+      kz41: 700_000,
+      kz45: 3_000_000,
+      kz48: 3_000_000,
+      kz43: 3_000_000,
+      kz60: 1_500_000,
+      kz87: 1_500_100,
+    });
+    const { zmGrenzen } = await stelle(true);
+    expect(zmGrenzen).toEqual([expect.stringMatching(/Umsätze 2024 laut Buchungen 200\.001,00/)]);
+  }, 60_000);
+
   it("lehnt die jährliche Meldung aus einer Einstellungsdatei ohne Befreiung ab", async () => {
     const { withActor } = await import("../../db/actor.ts");
     await expect(
