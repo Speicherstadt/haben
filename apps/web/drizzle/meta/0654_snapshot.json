@@ -1,5 +1,5 @@
 {
-  "id": "d62b18d4-f633-417e-8e67-6f5d5f01680b",
+  "id": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "prevId": "25b88509-6b93-4190-bb66-61ef7bdcc44e",
   "version": "7",
   "dialect": "postgresql",
@@ -7717,13 +7717,6 @@
           "notNull": true,
           "default": "''"
         },
-        "bankverbindungen": {
-          "name": "bankverbindungen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "leitweg_id": {
           "name": "leitweg_id",
           "type": "text",
@@ -8251,10 +8244,6 @@
         "contacts_kreditor_nr_bereich": {
           "name": "contacts_kreditor_nr_bereich",
           "value": "\"contacts\".\"kreditor_nr\" between 70000 and 99999"
-        },
-        "contacts_bankverbindungen": {
-          "name": "contacts_bankverbindungen",
-          "value": "jsonb_typeof(\"contacts\".\"bankverbindungen\") = 'array' and (\"contacts\".\"bankverbindungen\" = '[]' or (\n        jsonb_array_length(jsonb_path_query_array(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true)')) <= 1\n        and \"contacts\".\"iban\" = coalesce(jsonb_path_query_first(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true && @.aktiv == true).iban') #>> '{}', '')))"
         },
         "contacts_external_ref_pair": {
           "name": "contacts_external_ref_pair",
@@ -9978,7 +9967,7 @@
           "name": "rechnungs_iban",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "wahl": {
           "name": "wahl",
@@ -10038,15 +10027,11 @@
       "checkConstraints": {
         "document_iban_decisions_wahl": {
           "name": "document_iban_decisions_wahl",
-          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung', 'bankverbindung')"
+          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung')"
         },
         "document_iban_decisions_abweichend": {
           "name": "document_iban_decisions_abweichend",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
-        },
-        "document_iban_decisions_rechnung": {
-          "name": "document_iban_decisions_rechnung",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"rechnungs_iban\" is not null"
+          "value": "\"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
         },
         "document_iban_decisions_bestaetigt": {
           "name": "document_iban_decisions_bestaetigt",
@@ -21464,6 +21449,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "attachments": {
           "name": "attachments",
           "type": "text[]",
@@ -21550,6 +21541,19 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "mail_log_contact_id_contacts_id_fk": {
+          "name": "mail_log_contact_id_contacts_id_fk",
+          "tableFrom": "mail_log",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
           ],
           "columnsTo": [
             "id"

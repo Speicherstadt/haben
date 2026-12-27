@@ -107,6 +107,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (companySchema in stammdaten/company.ts, die Felder sind optional).
 // 57: Kundenart am Kontakt (kundenart, #781). Eine ältere Datei hat keine; ihre Kunden kommen als „ungeklaert“ an (contactSchema in
 // stammdaten/contact-input.ts, das Feld ist optional).
-// 58: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
+// 58: E-Mail-Vorlage „Offene Rechnungen“ (#4060). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz
+// kennt die Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
+// 59: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
 // stammdaten/kontakt-bankverbindungen.ts).
-export const SETTINGS_EXPORT_VERSION = 58;
+export const SETTINGS_EXPORT_VERSION = 59;

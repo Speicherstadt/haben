@@ -279,6 +279,7 @@ export const MIT_DATEN_DATEIEN = [
   "kontakt-bankverbindungen.spec.ts",
   "kontakt-e-rechnung.spec.ts",
   "kontakt-notizen.spec.ts",
+  "kontakt-offene-rechnungen.spec.ts",
   "kontakt-umsatzsteuer.spec.ts",
   "kontakt-unterlagen.spec.ts",
   "kontakt-zahlungsziel.spec.ts",
