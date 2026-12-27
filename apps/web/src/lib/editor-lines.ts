@@ -109,7 +109,7 @@ export function lineWithArticle(
     detail: mitWertenAus(line.detail, detail || line.detail, article.requiredFields),
     itemNumber: article.number,
     unit: article.unit,
-    unitPrice: formatDecimal(convertPrice(article.unitPrice, article.taxRate, from, mode ?? from)),
+    unitPrice: formatDecimal(convertPrice(article.unitPrice, line.kaution ? 0 : article.taxRate, from, mode ?? from)),
     taxRate: fixedRate ?? (article.taxRate as LineState["taxRate"]),
     arbeitskosten: article.arbeitskosten,
     arbeitsanteil: articleArbeitsanteil(article, from, mode ?? from),

@@ -2,7 +2,6 @@ import {
   advanceReportingPosting,
   invoicePosting,
   gewinnermittlungAmTag,
-  totalsFromTaxes,
   type Erloeswaehrung,
   type InvoiceRevenuePosition,
   type InvoiceTotals,
@@ -71,11 +70,7 @@ export async function advanceInvoicePosting(
       .where(eq(schema.company.id, 1));
     // GmbH/UG: Der Plan ersetzt die gesamte Normalbuchung. EÜR: bestehende Netto-/Zahlungsanteile behalten,
     // nur die Steuerfälligkeit übernimmt derselbe Plan (§ 11 EStG, § 13 UStG).
-    // Eine Kaution ist kein Entgelt und fehlt im Plan: Forderung und Verbindlichkeit entstehen mit der Rechnung (#1664).
-    if (gewinnermittlungAmTag(company!, original.issueDate) === "bilanz") {
-      const kaution = totalsFromTaxes([], totals.kaution);
-      return kaution.kaution ? [{ date: invoice.issueDate, lines: invoicePosting(kaution, frame, "soll", invoice.taxTreatment) }] : [];
-    }
+    if (gewinnermittlungAmTag(company!, original.issueDate) === "bilanz") return [];
     return [
       {
         date: await invoiceVatDate(invoice, tx),

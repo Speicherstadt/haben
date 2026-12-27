@@ -150,6 +150,38 @@ describe.skipIf(!testDatabaseUrl)("Kaution auf der Rechnung (Postgres, #1664)", 
     30_000,
   );
 
+  // Vor der Leistung ist der Anspruch schwebend (§ 252 Abs. 1 Nr. 4 HGB): In der Bilanz steht nur, was schon gezahlt ist
+  describe.each(faelle.filter(({ form }) => form === "gmbh"))("$frame, $mode, $form: Leistung nach dem Rechnungsdatum", ({ frame, mode }) => {
+    const konten = ACCOUNTS[frame];
+    beforeEach(async () => {
+      await sql`update company set rechtsform = 'gmbh', kontenrahmen = ${frame}, versteuerung = ${mode}`;
+    });
+    const stand = (to: string) => Promise.all([konten.forderungen, konten.erhalteneKautionen, konten.erhalteneAnzahlungen].map((konto) => saldo(konto, to)));
+
+    it("bilanziert vor der Leistung nur die gezahlte Kaution", async () => {
+      const final = await rechnung(undefined, { serviceFrom: "2026-03-01" });
+      expect(await stand("2026-01-31")).toEqual([0, 0, 0]);
+      await stimmig();
+      await pay(final.id, "2026-02-13", 15_950);
+      expect(await stand("2026-02-28")).toEqual([0, -10_000, -5_000]);
+      expect(await stand("2026-03-31")).toEqual([15_950, -20_000, 0]);
+      await stimmig();
+      await pay(final.id, "2026-03-13", 15_950);
+      expect(await stand("2026-03-31")).toEqual([0, -20_000, 0]);
+      await stimmig();
+    }, 30_000);
+
+    it("Storno und Ausfall vor der Leistung lassen nichts stehen", async () => {
+      const storniert = await rechnung(undefined, { serviceFrom: "2026-03-01" });
+      await invoices.cancelInvoice(actor, storniert.id, "2026-02-05");
+      const ausgefallen = await rechnung(undefined, { serviceFrom: "2026-03-01" });
+      await bank.writeOff(actor, { invoiceId: ausgefallen.id, kind: "forderungsausfall", amount: 31_900, date: "2026-02-10" });
+      expect(await stand("2026-02-28")).toEqual([0, 0, 0]);
+      expect(await stand("2026-12-31")).toEqual([0, 0, 0]);
+      await stimmig();
+    }, 30_000);
+  });
+
   it("Kleinunternehmer: Umsatz ohne Kaution", async () => {
     await sql`update company set kleinunternehmer = true`;
     const final = await rechnung([{ ...miete, taxRate: 0 }, kaution], { taxTreatment: "kleinunternehmer" });

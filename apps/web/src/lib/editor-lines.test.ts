@@ -315,5 +315,7 @@ describe("Kaution (#1664)", () => {
     };
     const line = lineWithArticle(kaution, { detail: "", discounts: [], requiredFields: [], ...artikel } as never, "", "de", "netto", null);
     expect(line).toMatchObject({ kaution: true, discount: "", arbeitskosten: false });
+    // Mit Bruttopreisen bleibt der Betrag stehen: Auf eine Kaution kommt keine Umsatzsteuer
+    expect(lineWithArticle(kaution, { detail: "", discounts: [], requiredFields: [], ...artikel } as never, "", "de", "brutto", null).unitPrice).toBe("200,00");
   });
 });
