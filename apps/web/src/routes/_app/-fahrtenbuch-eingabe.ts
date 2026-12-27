@@ -1,4 +1,5 @@
-import type { TripKind, TripSpan } from "@haben/core";
+import { formatKm, isLateTrip, LATE_AFTER_DAYS, type TripKind, type TripSpan } from "@haben/core";
+import { formatDate } from "../../lib/format.ts";
 import { ERSTES_DATUM } from "../../lib/jahre.ts";
 import { MAX_KM } from "../../lib/fahrtenbuch.ts";
 import { datumFehler } from "../../lib/use-submit-check.ts";
@@ -99,4 +100,21 @@ export function fahrtInput(vehicleId: string, e: FahrtEingabe): TripInput {
 export function lueckeVorher(last: LetzterStand | null, { startKm }: FahrtEingabe): number {
   const start = kmStand(startKm);
   return last && start !== null && start > last.km ? start - last.km : 0;
+}
+
+/** Was der Eintrag nach sich zieht: eine Lücke davor und der Hinweis „Spät erfasst“; beides hält ihn nicht auf */
+export function folgenDerEingabe(last: LetzterStand | null, eingabe: FahrtEingabe, heute: string): string[] {
+  const luecke = lueckeVorher(last, eingabe);
+  const ende = eingabe.kind === "stand" ? eingabe.startDate : endeDerFahrt(eingabe);
+  const spaet = ende !== "" && isLateTrip({ endDate: ende, recordedOn: heute });
+  return [
+    ...(last && luecke > 0
+      ? [
+          `Seit dem letzten Stand vom ${formatDate(last.date)} fehlen ${formatKm(luecke)}. Sie stehen danach als „Ohne Aufzeichnung“ in der Liste, dort kannst du sie als Privatfahrt eintragen.`,
+        ]
+      : []),
+    ...(spaet
+      ? [`Ein Fahrtenbuch muss zeitnah geführt sein. Nach mehr als ${LATE_AFTER_DAYS} Tagen bekommt der Eintrag den Hinweis „Spät erfasst“, auch im Export.`]
+      : []),
+  ];
 }

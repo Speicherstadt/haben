@@ -209,13 +209,13 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
       ]);
     });
 
-    it("lässt Name und Kennzeichen ändern, die Zuordnung ab der ersten Fahrt nicht mehr", async () => {
+    it("lässt Name und Kennzeichen ändern, die Zuordnung ab dem ersten Eintrag nicht mehr", async () => {
       const id = await create();
       await vehicles.updateVehicle(actor, id, { ...kombi, assignment: "betrieblich" });
       await add(business(id, 0, 10, "2026-05-04"));
       await vehicles.updateVehicle(actor, id, { ...kombi, assignment: "betrieblich", licensePlate: "XX-HB 456" });
       expect(await vehicles.listVehicles()).toMatchObject([{ assignment: "betrieblich", licensePlate: "XX-HB 456" }]);
-      await expect(vehicles.updateVehicle(actor, id, kombi)).rejects.toThrow("steht ab der ersten Fahrt fest");
+      await expect(vehicles.updateVehicle(actor, id, kombi)).rejects.toThrow("steht ab dem ersten Eintrag fest");
       await expect(sql`update vehicles set assignment = 'privat'`).rejects.toThrow("unveränderlich");
     });
 

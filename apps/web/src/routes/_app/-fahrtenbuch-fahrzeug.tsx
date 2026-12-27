@@ -1,5 +1,4 @@
 import { formatKm, VEHICLE_ASSIGNMENT_LABEL, VEHICLE_ASSIGNMENTS, type VehicleAssignment } from "@haben/core";
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { Field } from "../../components/Field.tsx";
@@ -73,7 +72,7 @@ export function FahrzeugDialog({
   }
 
   const titel = fahrzeug ? "Fahrzeug bearbeiten" : "Fahrzeug anlegen";
-  const fest = fahrzeug?.hasTrips ? "Steht ab der ersten Fahrt fest. Leg nach einem Wechsel ein neues Fahrzeug an." : undefined;
+  const fest = fahrzeug?.hasTrips ? "Steht ab dem ersten Eintrag fest. Leg nach einem Wechsel ein neues Fahrzeug an." : undefined;
   const auswahl = verknuepfungen(references);
   return (
     <FormDialog open title={titel} onClose={onClose} gesperrt={busy}>
@@ -129,6 +128,7 @@ export function FahrzeugKarte({
   fahrzeuge,
   fahrzeug,
   busy,
+  onWahl,
   onNeu,
   onBearbeiten,
   onArchivieren,
@@ -136,6 +136,7 @@ export function FahrzeugKarte({
   fahrzeuge: Fahrzeug[];
   fahrzeug: Fahrzeug;
   busy: boolean;
+  onWahl: (id: string) => void;
   onNeu: () => void;
   onBearbeiten: () => void;
   onArchivieren: () => void;
@@ -143,21 +144,16 @@ export function FahrzeugKarte({
   return (
     <section className="card" aria-labelledby="fahrzeug-heading">
       {fahrzeuge.length > 1 && (
-        <nav aria-label="Fahrzeug" className="chip-row">
-          {fahrzeuge.map((f) => (
-            <Link
-              key={f.id}
-              from="/fahrtenbuch"
-              to="/fahrtenbuch"
-              search={(prev) => ({ ...prev, fahrzeug: f.id })}
-              resetScroll={false}
-              className={f.id === fahrzeug.id ? "chip active" : "chip"}
-              aria-current={f.id === fahrzeug.id ? "page" : undefined}
-            >
-              {f.name}
-            </Link>
-          ))}
-        </nav>
+        <Field label="Fahrzeug">
+          {(control) => (
+            <Select
+              {...control}
+              value={fahrzeug.id}
+              options={fahrzeuge.map((f) => ({ value: f.id, label: f.name, description: f.archived ? `${f.licensePlate}, archiviert` : f.licensePlate }))}
+              onChange={onWahl}
+            />
+          )}
+        </Field>
       )}
       <div className="editor-karten-kopf">
         <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>

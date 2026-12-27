@@ -29,18 +29,6 @@ function EintragZeile({ eintrag: e, busy, onStornieren }: { eintrag: TripLogEntr
       <td data-label="Eintrag" style={{ overflowWrap: "anywhere" }}>
         <span style={{ fontWeight: 500, textDecoration: storniert ? "line-through" : undefined }}>{titelDer(e)}</span>
         {angaben && <div className="small muted">{angaben}</div>}
-        {e.reversedOn && (
-          <div>
-            <Status tone="danger" detail={`am ${formatDate(e.reversedOn)}`}>
-              Storniert
-            </Status>
-          </div>
-        )}
-        {!storniert && isLateTrip(e) && (
-          <div>
-            <Status tone="warn">Spät erfasst</Status>
-          </div>
-        )}
       </td>
       <td data-label="Stand" className="num">
         {staende(e)}
@@ -48,9 +36,20 @@ function EintragZeile({ eintrag: e, busy, onStornieren }: { eintrag: TripLogEntr
       <td data-label="Kilometer" className="num">
         {storniert || e.kind === "stand" ? "–" : formatKm(e.endKm - e.startKm)}
       </td>
-      <td data-label="Erfasst am">{formatDate(e.recordedOn)}</td>
+      <td data-label="Erfasst am">
+        {formatDate(e.recordedOn)}
+        {!storniert && isLateTrip(e) && (
+          <div>
+            <Status tone="warn">Spät erfasst</Status>
+          </div>
+        )}
+      </td>
       <td className="num">
-        {!storniert && (
+        {e.reversedOn ? (
+          <Status tone="danger" detail={`am ${formatDate(e.reversedOn)}`}>
+            Storniert
+          </Status>
+        ) : (
           <button
             type="button"
             className="btn btn-sm btn-danger"

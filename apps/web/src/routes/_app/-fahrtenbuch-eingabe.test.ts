@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FahrtEingabe, fahrtAusLuecke, fahrtFehler, fahrtInput, kmStand, lueckeVorher, neueFahrt } from "./-fahrtenbuch-eingabe.ts";
+import { type FahrtEingabe, fahrtAusLuecke, fahrtFehler, fahrtInput, folgenDerEingabe, kmStand, lueckeVorher, neueFahrt } from "./-fahrtenbuch-eingabe.ts";
 
 /* Formular „Fahrt eintragen“ (#1092). Alle Angaben sind erfunden. */
 
@@ -80,5 +80,17 @@ describe("Fahrt eintragen", () => {
     // Ein Nachtrag vor dem letzten Stand lässt hier keine Lücke
     expect(lueckeVorher(last, fahrt({ startKm: "9.000" }))).toBe(0);
     expect(lueckeVorher(null, fahrt())).toBe(0);
+  });
+
+  it("sagt vorher, was der Eintrag nach sich zieht: Lücke und später Eintrag", () => {
+    const last = { km: 10_000, date: "2026-05-04" };
+    expect(folgenDerEingabe(last, fahrt(), HEUTE)).toEqual([]);
+    expect(folgenDerEingabe(last, fahrt({ startKm: "10.020" }), HEUTE)).toEqual([
+      expect.stringMatching(/^Seit dem letzten Stand vom 04\.05\.2026 fehlen 20\s+km/),
+    ]);
+    // Sieben Tage nach dem Ende ist noch nicht spät; beim Kilometerstand zählt sein eigener Tag
+    expect(folgenDerEingabe(last, fahrt({ startDate: "2026-05-04", endDate: "2026-05-13" }), HEUTE)).toEqual([]);
+    expect(folgenDerEingabe(last, fahrt({ startDate: "2026-05-04", endDate: "2026-05-12" }), HEUTE)).toEqual([expect.stringContaining("„Spät erfasst“")]);
+    expect(folgenDerEingabe(null, fahrt({ kind: "stand", startDate: "2026-05-12", endDate: HEUTE }), HEUTE)).toHaveLength(1);
   });
 });

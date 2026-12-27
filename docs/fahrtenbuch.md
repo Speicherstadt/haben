@@ -15,7 +15,7 @@ Unter **Fahrtenbuch** hältst du Fahrten je Fahrzeug fest, privat oder betriebli
 | --- | --- | --- |
 | Als Einzelunternehmen oder GbR zeigen, dass ein Fahrzeug zu mehr als 50 % betrieblich genutzt wird, etwa für die [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen) | zusammenhängend und repräsentativ, in der Regel drei Monate | betriebliche Fahrten mit Anlass und Strecke, Kilometerstand zu Beginn und am Ende |
 | Private Nutzung mit den tatsächlichen Kosten statt nach der 1-%-Regel ansetzen | das ganze Jahr, ohne Lücke | jede Fahrt mit allen Angaben, zeitnah eingetragen |
-| Fahrten mit dem Privatfahrzeug belegen, die du als [Pauschale](pauschalen.md#fahrten-mit-dem-privatfahrzeug) buchst | die einzelnen Fahrten | Datum, Ziel, Zweck, Kilometer |
+| Fahrten mit dem Privatfahrzeug belegen, die du als [Pauschale](pauschalen.md#fahrten-mit-dem-privatfahrzeug) buchst | die einzelnen Fahrten | Anlass, Dauer und Weg der Reise; das Fahrtenbuch ist ein möglicher Nachweis (R 9.4 Satz 5 LStR) |
 
 Quellen: BMF-Schreiben vom 18.11.2009 (BStBl I S. 1326), [Rn. 4 bis 7 und 21 bis 32](https://esth.bundesfinanzministerium.de/esth/2024/C-Anhaenge/Anhang-16/III/inhalt.html), und [R 8.1 Abs. 9 Nr. 2 LStR](https://lsth.bundesfinanzministerium.de/lsth/2026/A-Einkommensteuergesetz/II-Einkommen-2-24b/4-Ueberschuss-d-Einnahmen-ueber-die-Werbungsk-8-9a/Paragraf-8/inhalt.html). Ob das Finanzamt ein Fahrtenbuch anerkennt, entscheidet es im Einzelfall.
 
@@ -24,7 +24,7 @@ Quellen: BMF-Schreiben vom 18.11.2009 (BStBl I S. 1326), [Rn. 4 bis 7 und 21 bis
 Ein Fahrzeug hat eine Bezeichnung, ein Kennzeichen und eine Zuordnung: **Privates Fahrzeug** oder **Betriebliches Fahrzeug**. Ein betriebliches kannst du mit seiner [Anlage](anlagen.md) oder dem [gemieteten oder geleasten Fahrzeug](anlagen.md#gemietete-und-geleaste-fahrzeuge) verknüpfen; an deren Buchungen ändert das nichts.
 
 - Bezeichnung und Kennzeichen änderst du jederzeit unter **Bearbeiten**.
-- Die Zuordnung steht ab der ersten Fahrt fest. Wechselt das Fahrzeug zwischen privat und betrieblich, legst du es neu an.
+- Die Zuordnung steht ab dem ersten Eintrag fest. Wechselt das Fahrzeug zwischen privat und betrieblich, legst du es neu an.
 - Ein Fahrzeug, das du nicht mehr fährst, archivierst du unter **⋯**. Seine Einträge bleiben sichtbar und im Export. Löschen lässt es sich nicht.
 
 ## Fahrten eintragen
@@ -47,7 +47,7 @@ Ein Fahrzeug hat eine Bezeichnung, ein Kennzeichen und eine Zuordnung: **Private
 
 Mit dem Eintragen steht eine Fahrt fest: Ändern oder Löschen geht nicht, weil ein elektronisches Fahrtenbuch Änderungen ausschließen oder offenlegen muss (BFH vom 16.11.2005, [VI R 64/04](https://lexetius.com/2005,3467)). Ein falscher Eintrag wird mit **Stornieren** aufgehoben und neu eingetragen. Der stornierte bleibt durchgestrichen stehen, auch im Export, und zählt nicht mit. Jede Zeile trägt ein [Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel).
 
-Zu jedem Eintrag zeigt Haben den Tag der Erfassung. Liegt er mehr als sieben Tage nach der Fahrt, steht dort **Spät erfasst**. Das ist nur ein Hinweis: Das Gesetz nennt für das Fahrtenbuch keine Frist, verlangt aber zeitnahe Einträge.
+Zu jedem Eintrag zeigt Haben den Tag der Erfassung. Liegt er mehr als sieben Tage nach der Fahrt, steht dort **Spät erfasst**. Das ist nur ein Hinweis: Eine Frist in Tagen gibt es nicht, das BMF verlangt aber zeitnahe Einträge (Rn. 24 des Schreibens).
 
 ## Auswertung
 
@@ -55,7 +55,7 @@ Oben wählst du Monat, Quartal, Wirtschaftsjahr oder **Von–bis**. Haben zeigt 
 
 - Betriebliche Fahrten zählen als betrieblich, bei Einzelunternehmen und GbR auch die Wege zur Betriebsstätte (BMF-Schreiben vom 18.11.2009, Rn. 1).
 - In einer GmbH oder UG zählen die Wege nicht als betrieblich: Beim Dienstwagen gehören sie zusammen mit den Privatfahrten zum Arbeitslohn ([§ 8 Abs. 2 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__8.html)).
-- Kilometer zwischen zwei Einträgen, zu denen nichts eingetragen ist, stehen als **Ohne Aufzeichnung** in der Liste und zählen als nicht betrieblich. Mit **Als privat eintragen** machst du daraus eine Privatfahrt. Reicht eine Lücke über den Rand des Zeitraums, zählt sie in beiden Zeiträumen ganz.
+- Kilometer zwischen zwei Einträgen, zu denen nichts eingetragen ist, stehen als **Ohne Aufzeichnung** in der Liste und zählen als nicht betrieblich. Mit **Als privat eintragen** machst du daraus eine Privatfahrt. Können die Kilometer in zwei Zeiträumen gefahren sein, zählt die Lücke in beiden ganz; ein Kilometerstand am letzten Tag trennt sie.
 - Bei Einzelunternehmen und GbR sagt ein Hinweis, wenn der Anteil nicht zur Zuordnung passt: ein privates Fahrzeug mit mehr als der Hälfte, ein betriebliches mit höchstens der Hälfte betrieblicher Kilometer.
 
 ## Export

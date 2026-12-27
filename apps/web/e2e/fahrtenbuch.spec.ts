@@ -56,7 +56,7 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   await pickOption(dialog.getByRole("combobox", { name: "Art", exact: true }), "Nur Kilometerstand");
   await dialog.getByRole("textbox", { name: "Datum" }).fill(formatDate(BEGINN));
   await dialog.getByLabel("Kilometerstand", { exact: true }).fill("10000");
-  await expect(dialog.getByRole("status")).toContainText("Spät erfasst");
+  await expect(dialog.getByRole("button", { name: "Eintragen", exact: true })).toHaveAccessibleDescription(/„Spät erfasst“/);
   await eintragen(dialog);
   await expect(dialog).toHaveCount(0);
   await expect(zeile(page, "Kilometerstand").filter({ hasText: "10.000" })).toContainText("Spät erfasst");
@@ -73,11 +73,12 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   await dialog.getByLabel("Ziel").fill("Hauptstraße 1, Musterstadt");
   await dialog.getByLabel("Zweck").fill("Workshop");
   await enterFreeText(dialog.getByRole("combobox", { name: /^Geschäftspartner/ }), "Muster & Partner");
-  await expect(dialog.getByRole("status")).toContainText("fehlen 20\u00a0km");
+  await expect(dialog.getByRole("button", { name: "Eintragen", exact: true })).toHaveAccessibleDescription(/fehlen 20\s+km/);
   expect(await axeVerstoesse(page, undefined, "dialog[open]")).toEqual([]);
   await eintragen(dialog);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Betriebliche Fahrt eingetragen.")).toBeVisible();
+  await fokusAuf(page, neu);
   await expect(anteil(page)).toHaveText("80\u00a0%");
   expect(await axeVerstoesse(page)).toEqual([]);
 
@@ -100,6 +101,8 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   await eintragen(dialog);
   await expect(dialog).toHaveCount(0);
   await expect(zeile(page, "Ohne Aufzeichnung")).toHaveCount(0);
+  // Der Knopf an der Lücke ist weg, nach dem Storno auch der an der Fahrt: Der Fokus steht auf der Meldung
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "Privatfahrt eingetragen." }));
   await expect(zeile(page, "Privatfahrt")).toContainText("20\u00a0km");
   await expect(anteil(page)).toHaveText("80\u00a0%");
 
@@ -109,6 +112,7 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   await bestaetigen(page, "Stornieren");
   await expect(fahrt.getByText("Storniert", { exact: true })).toBeVisible();
   await expect(fahrt.getByRole("button")).toHaveCount(0);
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "Eintrag storniert." }));
   await expect(anteil(page)).toHaveText("0\u00a0%");
 
   const download = page.waitForEvent("download");

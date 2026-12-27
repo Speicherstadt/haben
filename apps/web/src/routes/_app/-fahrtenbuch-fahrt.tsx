@@ -1,6 +1,6 @@
-import { formatKm, isLateTrip, LATE_AFTER_DAYS, TRIP_KIND_LABEL, TRIP_KINDS, type TripKind } from "@haben/core";
+import { TRIP_KIND_LABEL, TRIP_KINDS, type TripKind } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Combobox } from "../../components/Combobox.tsx";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { Field, type FieldControlProps } from "../../components/Field.tsx";
@@ -8,14 +8,13 @@ import { FormDialog } from "../../components/FormDialog.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Select } from "../../components/Select.tsx";
 import { searchOptions } from "../../lib/combobox.ts";
-import { formatDate } from "../../lib/format.ts";
 import { ERSTES_DATUM } from "../../lib/jahre.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
 import { useFokusZurueck } from "../../lib/use-fokus-zurueck.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { createTripFn } from "../../server/functions/fahrtenbuch.ts";
-import { endeDerFahrt, type FahrtEingabe, fahrtFehler, fahrtInput, lueckeVorher } from "./-fahrtenbuch-eingabe.ts";
+import { endeDerFahrt, type FahrtEingabe, fahrtFehler, fahrtInput, folgenDerEingabe } from "./-fahrtenbuch-eingabe.ts";
 import type { Data, Fahrzeug } from "./-fahrtenbuch-fahrzeug.tsx";
 
 const ARTEN = TRIP_KINDS.map((value) => ({ value, label: value === "stand" ? "Nur Kilometerstand" : TRIP_KIND_LABEL[value] }));
@@ -141,29 +140,6 @@ function BetrieblichFelder({ eingabe, aendern, error, contacts }: { eingabe: Fah
   );
 }
 
-/** Was der Eintrag nach sich zieht: eine Lücke davor und der Hinweis „spät erfasst“; beides hält ihn nicht auf */
-function Folgen({ eingabe, last, heute }: { eingabe: FahrtEingabe; last: Fahrzeug["last"]; heute: string }) {
-  const luecke = lueckeVorher(last, eingabe);
-  const ende = eingabe.kind === "stand" ? eingabe.startDate : endeDerFahrt(eingabe);
-  const spaet = ende !== "" && isLateTrip({ endDate: ende, recordedOn: heute });
-  if (!spaet && !(luecke > 0 && last)) return null;
-  return (
-    <div className="banner banner-info" role="status" style={{ flexDirection: "column", gap: 8 }}>
-      {luecke > 0 && last && (
-        <p style={{ margin: 0 }}>
-          Seit dem letzten Stand vom {formatDate(last.date)} fehlen {formatKm(luecke)}. Sie stehen danach als „Ohne Aufzeichnung“ in der Liste, dort kannst du
-          sie als Privatfahrt eintragen.
-        </p>
-      )}
-      {spaet && (
-        <p style={{ margin: 0 }}>
-          Ein Fahrtenbuch muss zeitnah geführt sein. Nach mehr als {LATE_AFTER_DAYS} Tagen bekommt der Eintrag den Hinweis „Spät erfasst“, auch im Export.
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** Fahrt oder Kilometerstand eintragen, vorbelegt mit `start` */
 export function FahrtDialog({
   start,
@@ -191,6 +167,8 @@ export function FahrtDialog({
   useFokusZurueck();
   useFokusNachSperre(busy);
   const { kind } = eingabe;
+  const folgen = folgenDerEingabe(fahrzeug.last, eingabe, heute);
+  const folgenId = useId();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -215,7 +193,15 @@ export function FahrtDialog({
             {(control) => <input {...control} maxLength={300} value={eingabe.destination} onChange={(e) => aendern({ destination: e.target.value })} />}
           </Field>
         )}
-        <Folgen eingabe={eingabe} last={fahrzeug.last} heute={heute} />
+        {folgen.length > 0 && (
+          <div id={folgenId} className="banner banner-info" style={{ flexDirection: "column", gap: 8 }}>
+            {folgen.map((text) => (
+              <p key={text} style={{ margin: 0 }}>
+                {text}
+              </p>
+            ))}
+          </div>
+        )}
         <p className="small muted" style={{ margin: 0 }}>
           Mit dem Eintragen steht der Eintrag fest. Einen Fehler stornierst du und trägst ihn neu ein; beide bleiben sichtbar.
         </p>
@@ -224,7 +210,7 @@ export function FahrtDialog({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Abbrechen
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy} aria-describedby={folgen.length > 0 ? folgenId : undefined}>
             Eintragen
           </button>
         </div>

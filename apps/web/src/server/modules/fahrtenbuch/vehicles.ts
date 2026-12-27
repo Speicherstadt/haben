@@ -105,7 +105,7 @@ export async function updateVehicle(actor: string, id: string, input: VehicleInp
     if (vehicle.assignment !== values.assignment) {
       const [trip] = await tx.select({ id: trips.id }).from(trips).where(eq(trips.vehicleId, id)).limit(1);
       if (trip)
-        throw new TripLogError("Ob das Fahrzeug privat oder betrieblich ist, steht ab der ersten Fahrt fest. Leg nach einem Wechsel ein neues Fahrzeug an.");
+        throw new TripLogError("Ob das Fahrzeug privat oder betrieblich ist, steht ab dem ersten Eintrag fest. Leg nach einem Wechsel ein neues Fahrzeug an.");
     }
     await checkReference(tx, values);
     await tx

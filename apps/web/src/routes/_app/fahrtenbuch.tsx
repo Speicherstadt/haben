@@ -12,13 +12,15 @@ import {
 } from "@haben/core";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 import { FreierZeitraum } from "../../components/FreierZeitraum.tsx";
 import { zeitraeume } from "../../components/Ledger.tsx";
+import { NewTabLink } from "../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { bwaJahr } from "../../lib/bwa-auswahl.ts";
 import { fahrtenbuchDateiAdresse, type FahrtenbuchSuche, fahrtenbuchSuche, type FahrtenbuchWahl, fahrtenbuchWahl } from "../../lib/fahrtenbuch.ts";
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { artZuCode, codeZuArt, HOECHSTENS_JAHRE, laufendesJahr, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
@@ -44,6 +46,8 @@ export const Route = createFileRoute("/_app/fahrtenbuch")({
   head: () => ({ meta: [{ title: tabTitel("Fahrtenbuch") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: FahrtenbuchPage,
 });
+
+const DOKU = "https://haben.app/fahrtenbuch.html";
 
 type Neu = (s: Partial<FahrtenbuchSuche>) => void;
 
@@ -167,6 +171,18 @@ function OhneFahrzeug({ onAnlegen }: { onAnlegen: () => void }) {
 /** Offener Dialog: Fahrt mit ihren Vorgaben oder ein Fahrzeug (null: neu) */
 type Dialog = { art: "fahrt"; start: FahrtEingabe } | { art: "fahrzeug"; fahrzeug: Fahrzeug | null } | null;
 
+function Hinweis({ text }: { text: string | null }) {
+  return (
+    text && (
+      <div className="banner banner-info" role="note">
+        <span>
+          {text} <NewTabLink href={DOKU}>Mehr dazu</NewTabLink>
+        </span>
+      </div>
+    )
+  );
+}
+
 /** Dialog, Meldung und was nach dem Speichern passiert: Liste neu laden, Dialog schließen, Ergebnis nennen */
 function useFahrtenbuchAktionen(zeitraum: Zeitraum) {
   const navigate = Route.useNavigate();
@@ -174,32 +190,51 @@ function useFahrtenbuchAktionen(zeitraum: Zeitraum) {
   const archive = useServerFn(archiveVehicleFn);
   const { busy, notice, setNotice, run } = useAction();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const ausloeser = useRef<Element | null>(null);
 
-  /** sync: erst die neue Liste, dann schließt der Dialog */
-  async function neuLaden(text: string) {
-    await router.invalidate({ sync: true });
+  function oeffnen(neu: NonNullable<Dialog>) {
+    ausloeser.current = document.activeElement;
+    setDialog(neu);
+  }
+
+  /** sync: erst die neue Liste, dann schließt der Dialog und die Meldung erscheint */
+  const neuLaden = () => router.invalidate({ sync: true });
+
+  /**
+   * Der Fokus geht zurück auf den Knopf, der den Dialog geöffnet hat; fehlt der danach, etwa an einer gefüllten Lücke, auf die
+   * Meldung (DESIGN.md, Gesperrte Knöpfe)
+   */
+  async function dialogFertig(text: string) {
+    await neuLaden();
     setDialog(null);
-    setNotice({ tone: "ok", text });
+    setNotice({ tone: "ok", text, ...(ausloeser.current?.isConnected ? {} : { fokus: true }) });
+  }
+
+  /** Der Knopf „Stornieren“ ist jetzt weg; wer schon woanders arbeitet, bleibt dort */
+  async function storniert() {
+    await neuLaden();
+    setNotice(meldungMitFokus("Eintrag storniert.", null));
   }
 
   async function fahrtEingetragen({ kind, startDate }: FahrtEingabe) {
     const text = `${TRIP_KIND_LABEL[kind]} eingetragen.`;
-    await neuLaden(imZeitraum(zeitraum, startDate) ? text : `${text} Das Datum liegt außerhalb des gezeigten Zeitraums.`);
+    await dialogFertig(imZeitraum(zeitraum, startDate) ? text : `${text} Das Datum liegt außerhalb des gezeigten Zeitraums.`);
   }
 
   async function fahrzeugGespeichert(fahrzeug: string, text: string) {
     await navigate({ search: (prev) => ({ ...prev, fahrzeug }) });
-    await neuLaden(text);
+    await dialogFertig(text);
   }
 
   function archivieren({ id, archived }: Fahrzeug) {
     void run(async () => {
       await archive({ data: { id, archived: !archived } });
-      await neuLaden(archived ? "Fahrzeug wiederhergestellt." : "Fahrzeug archiviert. Seine Fahrten bleiben in Auswertung und Export.");
+      await neuLaden();
+      setNotice({ tone: "ok", text: archived ? "Fahrzeug wiederhergestellt." : "Fahrzeug archiviert. Seine Fahrten bleiben in Auswertung und Export." });
     });
   }
 
-  return { busy, notice, run, dialog, setDialog, neuLaden, fahrtEingetragen, fahrzeugGespeichert, archivieren };
+  return { busy, notice, run, dialog, oeffnen, schliessen: () => setDialog(null), storniert, fahrtEingetragen, fahrzeugGespeichert, archivieren };
 }
 
 function FahrtenbuchPage() {
@@ -207,14 +242,12 @@ function FahrtenbuchPage() {
   const { rechtsform, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const suche = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { busy, notice, run, dialog, setDialog, neuLaden, fahrtEingetragen, fahrzeugGespeichert, archivieren } = useFahrtenbuchAktionen(zeitraum);
+  const { busy, notice, run, dialog, oeffnen, schliessen, storniert, ...danach } = useFahrtenbuchAktionen(zeitraum);
   const wahl = fahrtenbuchWahl(suche, wirtschaftsjahrBeginn);
   const neu: Neu = (s) => void navigate({ search: (prev) => ({ ...prev, ...s }) });
   const zeitraumText = bwaZeitraumText(zeitraum);
-  const schliessen = () => setDialog(null);
-  const fahrzeugAnlegen = () => setDialog({ art: "fahrzeug", fahrzeug: null });
-  const fahrtEintragen = () => setDialog({ art: "fahrt", start: neueFahrt(vehicle?.last ?? null, today) });
-  const hinweis = vehicle && log && anteilHinweis(vehicle.assignment, log.summary, rechtsform);
+  const fahrzeugAnlegen = () => oeffnen({ art: "fahrzeug", fahrzeug: null });
+  const fahrtEintragen = () => oeffnen({ art: "fahrt", start: neueFahrt(vehicle?.last ?? null, today) });
   return (
     <>
       <Seitenkopf
@@ -243,24 +276,21 @@ function FahrtenbuchPage() {
             fahrzeuge={vehicles}
             fahrzeug={vehicle}
             busy={busy}
+            onWahl={(id) => neu({ fahrzeug: id })}
             onNeu={fahrzeugAnlegen}
-            onBearbeiten={() => setDialog({ art: "fahrzeug", fahrzeug: vehicle })}
-            onArchivieren={() => archivieren(vehicle)}
+            onBearbeiten={() => oeffnen({ art: "fahrzeug", fahrzeug: vehicle })}
+            onArchivieren={() => danach.archivieren(vehicle)}
           />
           <Kennzahlen summary={log.summary} />
-          {hinweis && (
-            <div className="banner banner-info" role="note">
-              {hinweis}
-            </div>
-          )}
+          <Hinweis text={anteilHinweis(vehicle.assignment, log.summary, rechtsform)} />
           <Eintraege
             log={log}
             zeitraumText={zeitraumText}
             busy={busy}
             run={run}
-            onStorniert={() => neuLaden("Eintrag storniert.")}
+            onStorniert={storniert}
             onFahrt={vehicle.archived ? null : fahrtEintragen}
-            onLuecke={vehicle.archived ? null : (luecke) => setDialog({ art: "fahrt", start: fahrtAusLuecke(luecke, today) })}
+            onLuecke={vehicle.archived ? null : (luecke) => oeffnen({ art: "fahrt", start: fahrtAusLuecke(luecke, today) })}
           />
         </>
       ) : (
@@ -274,10 +304,12 @@ function FahrtenbuchPage() {
           heute={today}
           wegBetrieblich={!isKapitalgesellschaft(rechtsform)}
           onClose={schliessen}
-          onDone={fahrtEingetragen}
+          onDone={danach.fahrtEingetragen}
         />
       )}
-      {dialog?.art === "fahrzeug" && <FahrzeugDialog fahrzeug={dialog.fahrzeug} references={references} onClose={schliessen} onDone={fahrzeugGespeichert} />}
+      {dialog?.art === "fahrzeug" && (
+        <FahrzeugDialog fahrzeug={dialog.fahrzeug} references={references} onClose={schliessen} onDone={danach.fahrzeugGespeichert} />
+      )}
     </>
   );
 }

@@ -25,8 +25,8 @@ const summary = (business: number): TripLogSummary =>
   );
 
 describe("Hinweis zum betrieblichen Anteil (#1092)", () => {
-  it("privates Fahrzeug: erst über der Hälfte gehört es zum Betriebsvermögen", () => {
-    expect(anteilHinweis("privat", summary(51), "einzelunternehmen")).toContain("Betriebsvermögen");
+  it("privates Fahrzeug: erst über der Hälfte gehört es zum Betrieb", () => {
+    expect(anteilHinweis("privat", summary(51), "einzelunternehmen")).toContain("steuerlich zum Betrieb");
     expect(anteilHinweis("privat", summary(50), "einzelunternehmen")).toBeNull();
   });
 

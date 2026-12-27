@@ -8,8 +8,8 @@ import { isKapitalgesellschaft, type Rechtsform, type TripLogSummary, type Vehic
 export function anteilHinweis(assignment: VehicleAssignment, { total, moreThanHalf }: TripLogSummary, rechtsform: Rechtsform): string | null {
   if (total === 0 || isKapitalgesellschaft(rechtsform)) return null;
   if (assignment === "privat" && moreThanHalf)
-    return "In diesem Zeitraum ist mehr als die Hälfte der Kilometer betrieblich. Bleibt das so, gehört das Fahrzeug steuerlich zum Betriebsvermögen (R 4.2 Abs. 1 EStR); sprich es mit deiner Steuerberatung ab.";
+    return "In diesem Zeitraum ist mehr als die Hälfte der Kilometer betrieblich. Bleibt das so, gehört das Fahrzeug steuerlich zum Betrieb statt zu deinem Privatvermögen (R 4.2 Abs. 1 EStR); sprich es mit deiner Steuerberatung ab.";
   if (assignment === "betrieblich" && !moreThanHalf)
-    return "In diesem Zeitraum ist höchstens die Hälfte der Kilometer betrieblich. Die 1-%-Regel gilt nur, wenn es mehr als die Hälfte ist (§ 6 Abs. 1 Nr. 4 Satz 2 EStG).";
+    return "In diesem Zeitraum ist höchstens die Hälfte der Kilometer betrieblich. Die private Nutzung lässt sich nur dann pauschal nach dem Listenpreis ansetzen (1-%-Regel), wenn es mehr als die Hälfte ist (§ 6 Abs. 1 Nr. 4 Satz 2 EStG).";
   return null;
 }
