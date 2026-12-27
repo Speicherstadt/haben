@@ -24,6 +24,20 @@ describe("zahlungslinkAdresse", () => {
     );
   });
 
+  it.each([
+    ["..", "https://zahlen.example/haendler/muster/{nummer}/{betrag}"],
+    [".", "https://zahlen.example/haendler/muster/{nummer}"],
+    [".", "https://zahlen.example/haendler/muster/.{nummer}?b={betrag}"],
+    ["", "https://zahlen.example/haendler/muster/..{nummer}/x"],
+  ])("Nummer „%s“ in %s: kein Link, statt den Pfad davor aufzulösen", (nummer, vorlage) => {
+    expect(zahlungslinkAdresse(vorlage, { ...werte, nummer })).toBeNull();
+  });
+
+  it("Punkte in einer Nummer und in der Abfrage bleiben erlaubt", () => {
+    expect(zahlungslinkAdresse("https://zahlen.example/r/{nummer}", { ...werte, nummer: "RE.2026..7" })).toBe("https://zahlen.example/r/RE.2026..7");
+    expect(zahlungslinkAdresse("https://zahlen.example/r?n={nummer}", { ...werte, nummer: ".." })).toBe("https://zahlen.example/r?n=..");
+  });
+
   it("ohne Zahlbetrag, ohne Vorlage und mit ungültiger Vorlage gibt es keinen Link", () => {
     expect(zahlungslinkAdresse(PAYPAL, { ...werte, betrag: 0 })).toBeNull();
     expect(zahlungslinkAdresse(PAYPAL, { ...werte, betrag: -100 })).toBeNull();
@@ -70,6 +84,8 @@ describe("zahlungslinkProblem", () => {
     "https://{nummer}.example/",
     "https://zahlen.example{betrag}/",
     "https://zahlen.example\\@boese.example/",
+    "https://zahlen.example/a/../b",
+    "https://zahlen.example/a/%2E%2e/b",
   ])("lehnt %s ab: der Host steht fest", (vorlage) => {
     expect(zahlungslinkProblem(vorlage)).not.toBeNull();
   });

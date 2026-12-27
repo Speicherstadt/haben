@@ -34,6 +34,13 @@ export interface ZahlungslinkWerte {
 
 const einsetzen = (vorlage: string, werte: Record<string, string>) => vorlage.replace(/\{(\w+)\}/g, (treffer, name: string) => werte[name] ?? treffer);
 
+/** Pfadteile „.“ und „..“, auch als %2E: URL löste sie auf, und der Link zeigte auf einen anderen Pfad, etwa ohne den Händlernamen */
+const hatPunktSegment = (adresse: string) =>
+  adresse
+    .split(/[?#]/, 1)[0]!
+    .split("/")
+    .some((teil) => /^(?:\.|%2e){1,2}$/i.test(teil));
+
 /**
  * Was an der Vorlage nicht stimmt, null wenn sie passt oder leer ist. Nur https mit festem Host: Der Link steht auf Belegen
  * und in Mails an Kunden, ein Wert aus dem Beleg darf weder Schema noch Ziel ändern.
@@ -50,7 +57,8 @@ export function zahlungslinkProblem(vorlage: string): string | null {
   const host = vorlage.slice("https://".length).split(/[/?#]/, 1)[0]!;
   if (host.includes("@")) return "Zahlungslink: Vor dem Namen der Website darf kein @ stehen.";
   if (placeholderNames(host).length > 0) return "Zahlungslink: Platzhalter gehören hinter den Namen der Website.";
-  return URL.canParse(einsetzen(vorlage, { betrag: "1.00", waehrung: "EUR", nummer: "1" })) ? null : "Zahlungslink: Das ist keine gültige Adresse.";
+  const probe = einsetzen(vorlage, { betrag: "1.00", waehrung: "EUR", nummer: "1" });
+  return URL.canParse(probe) && !hatPunktSegment(probe) ? null : "Zahlungslink: Das ist keine gültige Adresse.";
 }
 
 /** Vorlage aus Formular oder Einstellungsdatei; leer = kein Zahlungslink */
@@ -63,19 +71,19 @@ export const zahlungslinkSchema = z
   });
 
 /**
- * Fertige Adresse für einen Beleg oder null, wenn es keine gibt: ohne Vorlage oder Zahlbetrag, mit ungültiger Vorlage, und in
+ * Fertige Adresse für einen Beleg oder null, wenn es keine gibt: ohne Vorlage oder Zahlbetrag, mit ungültiger Vorlage oder einer Nummer, die den Pfad änderte, und in
  * Fremdwährung mit Betrag, aber ohne Währung im Link, denn der Dienst nähme den Betrag dann in seiner eigenen.
  */
 export function zahlungslinkAdresse(vorlage: string, { betrag, nummer, waehrung }: ZahlungslinkWerte): string | null {
   if (!vorlage || zahlungslinkProblem(vorlage) || !Number.isSafeInteger(betrag) || betrag < 1) return null;
   const namen = placeholderNames(vorlage);
   if (waehrung !== "EUR" && namen.includes("betrag") && !namen.includes("waehrung")) return null;
-  const { href } = new URL(
-    einsetzen(vorlage, {
-      betrag: `${Math.floor(betrag / 100)}.${String(betrag % 100).padStart(2, "0")}`,
-      waehrung: encodeURIComponent(waehrung),
-      nummer: encodeURIComponent(nummer),
-    }),
-  );
+  const adresse = einsetzen(vorlage, {
+    betrag: `${Math.floor(betrag / 100)}.${String(betrag % 100).padStart(2, "0")}`,
+    waehrung: encodeURIComponent(waehrung),
+    nummer: encodeURIComponent(nummer),
+  });
+  if (hatPunktSegment(adresse)) return null;
+  const { href } = new URL(adresse);
   return href.length <= MAX_ADRESSE ? href : null;
 }
