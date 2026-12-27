@@ -32,7 +32,10 @@ export function DeliveryStateCard({ lines }: { lines: Line[] }) {
         <tbody>
           {lines.map((line) => (
             <tr key={line.position}>
-              <th scope="row">{line.description}</th>
+              {/* Lange Bezeichnungen ohne Trennstelle schieben die Tabelle sonst aus der Karte */}
+              <th scope="row" style={{ overflowWrap: "anywhere" }}>
+                {line.description}
+              </th>
               <td className="num" data-label="Bestätigt">
                 {formatQuantityWithUnit(line.confirmed, line.unit)}
               </td>

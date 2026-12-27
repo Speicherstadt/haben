@@ -18,7 +18,7 @@ export function ConfirmationTable({ rows }: { rows: Awaited<ReturnType<typeof ge
         <div>Kunde</div>
         <div>Datum</div>
         <div className="num">Brutto</div>
-        <div>{lieferstand && "Lieferung"}</div>
+        <div>{lieferstand && "Lieferstand"}</div>
       </div>
       {rows.map((row) => (
         <div key={row.id} className="doc-wrap">
