@@ -161,4 +161,31 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     expect(danach.lastSyncAt).toEqual(HEUTE);
     expect(danach.fetchFrom > "2026-09-01").toBe(true);
   });
+
+  it("ein gelungener Abruf löscht den alten Fehler, auch wenn beim Holen „Abruf ab“ geändert wird", async () => {
+    const { id } = await verbinden("rk_live_fehleraltaaaa", "Alter Fehler");
+    beimHolen = () => Promise.reject(new Error("Stripe antwortet nicht"));
+    expect((await psp.abrufen(actor, id, HEUTE, "zeitplan")).error).toContain("Stripe antwortet nicht");
+    expect((await psp.ladeVerbindung(id))!.row.lastSyncAt).toEqual(HEUTE);
+    beimHolen = () => psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Alter Fehler", fetchFrom: "2026-09-01" });
+    expect((await psp.abrufen(actor, id, HEUTE)).error).toBeNull();
+    // Ohne Fehler gälte lastSyncAt als Abruf ab dem neuen Tag; leer holt der Zeitplan gleich nach
+    expect((await psp.ladeVerbindung(id))!.row).toMatchObject({ lastError: null, fetchFrom: "2026-09-01", lastSyncAt: null });
+  });
+
+  it("der Zeitplan zählt den Fehlschlag einer Verbindung, die während des Abrufs einer anderen umgestellt wurde", async () => {
+    for (const { id } of await sql<{ id: string }[]>`select id from psp_connections`) await psp.entferneVerbindung(actor, id);
+    await verbinden("rk_live_planersteaaaa", "Erste");
+    const { id } = await verbinden("rk_live_planzweiteaaa", "Zweite");
+    beimHolen = async () => {
+      await psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Zweite", fetchFrom: "2026-09-01" });
+      beimHolen = () => Promise.reject(new Error("Stripe antwortet nicht"));
+    };
+    expect((await psp.runDuePspSyncs(HEUTE)).errors).toEqual([expect.stringContaining("Zweite: Abruf fehlgeschlagen")]);
+    expect((await psp.ladeVerbindung(id))!.row).toMatchObject({
+      lastError: expect.stringContaining("Stripe antwortet nicht"),
+      lastSyncAt: HEUTE,
+      fetchFrom: "2026-09-01",
+    });
+  });
 });

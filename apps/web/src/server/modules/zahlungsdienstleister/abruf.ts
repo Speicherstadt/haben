@@ -70,8 +70,18 @@ export function abrufen(actor: string, id: string, now = new Date(), ausloeser: 
   return lauf;
 }
 
-function update(actor: string, id: string, values: Partial<typeof schema.pspConnections.$inferInsert>) {
-  return withActor(actor, (tx) => tx.update(schema.pspConnections).set(values).where(eq(schema.pspConnections.id, id)));
+/**
+ * Den Fehler von vor dem Abruf löschen, der noch steht, weil sich „Abruf ab“ währenddessen änderte. Ohne Fehler gälte last_sync_at
+ * als erfolgreicher Abruf ab dem neuen Tag, deshalb leer: Der Zeitplan ruft dann gleich ab (wie in speichereVerbindung).
+ */
+function altenFehlerLoeschen(actor: string, row: Verbindung["row"], fehler: string) {
+  const c = schema.pspConnections;
+  return withActor(actor, (tx) =>
+    tx
+      .update(c)
+      .set({ lastError: null, lastSyncAt: null })
+      .where(and(eq(c.id, row.id), eq(c.accountId, row.accountId), eq(c.lastError, fehler))),
+  );
 }
 
 async function abrufenEinmal(actor: string, id: string, now: Date, ausloeser: AbrufAusloeser): Promise<AbrufErgebnis> {
@@ -87,7 +97,7 @@ async function protokolliert(actor: string, id: string, now: Date, ausloeser: Ab
   return mitAbrufprotokoll(
     actor,
     { anbieter: anbieterVon(verbindung.adapter.provider), verbindungId: id, verbindungName: verbindung.row.name, ausloeser },
-    () => abrufenMitVerbindung(actor, verbindung, id, now),
+    () => abrufenMitVerbindung(actor, verbindung, id, now, ausloeser),
     (result) =>
       bewerteUmsatzlauf({
         neu: result.added,
@@ -121,7 +131,7 @@ function standFesthalten(actor: string, { row }: Verbindung, values: Partial<typ
   );
 }
 
-async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: string, now: Date): Promise<AbrufErgebnis> {
+async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: string, now: Date, ausloeser: AbrufAusloeser): Promise<AbrufErgebnis> {
   const { row, adapter } = verbindung;
   const result: AbrufErgebnis = {
     entries: 0,
@@ -149,11 +159,13 @@ async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: s
     result.messages.push(...lieferung.hinweise);
     const stand = await uebernehmen(actor, verbindung, lieferung, fenster, now, result);
     await standFesthalten(actor, verbindung, { lastSyncAt: now, lastError: null, fetchFrom: startNachFehler, ...stand });
+    if (row.lastError !== null) await altenFehlerLoeschen(actor, row, row.lastError);
   } catch (error) {
     const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Ein Konflikt hält nur das Konto an; der Abruf selbst lief (#2874)
     result.konflikt = error instanceof BankError;
-    await standFesthalten(actor, verbindung, { lastError: meldung, fetchFrom: startNachFehler });
+    // Nach Zeitplan zählt der Fehlschlag als Anlauf; der nächste Versuch kommt nach einem Tag (abrufFaellig)
+    await standFesthalten(actor, verbindung, { lastError: meldung, fetchFrom: startNachFehler, ...(ausloeser === "zeitplan" ? { lastSyncAt: now } : {}) });
     result.error = meldung;
   }
   return result;
@@ -264,11 +276,7 @@ export async function runDuePspSyncs(now = new Date()): Promise<Zeitplanergebnis
       summary.synced++;
       summary.added += result.added;
       summary.messages.push(...result.messages.map((m) => `${row.name}: ${m}`));
-      if (result.error) {
-        summary.errors.push(`${row.name}: ${result.error}`);
-        // Fehlschlag zählt als Anlauf; der nächste Versuch kommt nach einem Tag (abrufFaellig)
-        await update(actor, row.id, { lastSyncAt: now });
-      }
+      if (result.error) summary.errors.push(`${row.name}: ${result.error}`);
     } catch (error) {
       summary.errors.push(`${row.name}: ${fehlertext(error)}`);
     }
