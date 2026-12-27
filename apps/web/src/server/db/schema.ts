@@ -1440,6 +1440,36 @@ export const auditHashSince = pgTable(
 );
 
 /**
+ * Vom Inhaber erklärter Befund der Kettenprüfung (#2267), nur anhängen. Wiedererkannt wird er an Art, Tabelle, Zeile,
+ * Eintrag und Text und am Hash über den Stand des Datensatzes beim Vermerk (haben_befund_stand).
+ */
+export const integrityExplanations = pgTable(
+  "integrity_explanations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Art wie in haben_integrity_problems; Kopf der Kette und Sperren lassen sich nicht erklären */
+    kind: text("kind", { enum: ["kette", "siegel", "abgleich"] }).notNull(),
+    tableName: text("table_name").notNull(),
+    rowId: text("row_id").notNull(),
+    /** Nummer im Audit-Log, wenn der Befund eine nennt */
+    auditSeq: bigint("audit_seq", { mode: "number" }),
+    finding: text("finding").notNull(),
+    /** SHA-256 aus haben_befund_stand */
+    stateHash: text("state_hash").notNull(),
+    reason: text("reason").notNull(),
+    /** Benutzer-ID wie im Audit-Log */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("integrity_explanations_row").on(t.tableName, t.rowId),
+    check("integrity_explanations_kind", sql`${t.kind} in ('kette', 'siegel', 'abgleich')`),
+    check("integrity_explanations_state_hash", sql`${t.stateHash} ~ '^[0-9a-f]{64}$'`),
+    check("integrity_explanations_reason", sql`char_length(btrim(${t.reason})) between 1 and 500`),
+  ],
+);
+
+/**
  * Siegel festgeschriebener Datensätze: SHA-256 über ihr Dokument in seal_documents (Zeile samt Kindzeilen wie
  * Buchungszeilen, Positionen, Steuerbeträge), angelegt per Trigger beim Festschreiben; für nur anhängbare Tabellen
  * (Kassenbuch, Zuordnungen, Pauschalen, AfA) beim Einfügen. Steht über das Audit-Log in der Kette.
@@ -7459,6 +7489,9 @@ export const pspConnections = pgTable(
     zugangGueltigBis: timestamp("zugang_gueltig_bis", { withTimezone: true }),
     /** Erster Tag, den der nächste Abruf holt (Stand des Abrufs, rückt mit jedem Lauf vor) */
     fetchFrom: date("fetch_from").notNull(),
+    /** Lückenlos abgerufener Zeitraum, beide Tage eingeschlossen, auch durch Abrufe ohne neue Umsätze; null: noch kein Abruf seit der Spalte (#4137) */
+    coveredFrom: date("covered_from"),
+    coveredTo: date("covered_to"),
     /** Der in den Einstellungen gewählte erste Tag */
     abrufStart: date("abruf_start").notNull(),
     /** Wie oft der Zeitplan abruft: stuendlich, taeglich oder woechentlich */

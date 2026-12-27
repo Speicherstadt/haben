@@ -1,5 +1,5 @@
 {
-  "id": "9ddbbf2c-8b57-4af3-8531-30bca7552a80",
+  "id": "7feec065-f148-4f03-88ce-e4fa911f9c29",
   "prevId": "53a8ed92-388c-4e61-89f1-cf637113dde5",
   "version": "7",
   "dialect": "postgresql",
@@ -23372,6 +23372,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "covered_from": {
+          "name": "covered_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "covered_to": {
+          "name": "covered_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "abruf_start": {
           "name": "abruf_start",
           "type": "date",
@@ -29258,13 +29270,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "zm_jaehrlich": {
-          "name": "zm_jaehrlich",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -29290,10 +29295,6 @@
         "vat_frequencies_from_month": {
           "name": "vat_frequencies_from_month",
           "value": "\"vat_frequencies\".\"from_month\" in (1, 4, 7, 10)"
-        },
-        "vat_frequencies_zm_jaehrlich": {
-          "name": "vat_frequencies_zm_jaehrlich",
-          "value": "not \"vat_frequencies\".\"zm_jaehrlich\" or \"vat_frequencies\".\"frequency\" = 'keine'"
         }
       },
       "isRLSEnabled": false
@@ -30742,7 +30743,7 @@
       "checkConstraints": {
         "zm_filings_month": {
           "name": "zm_filings_month",
-          "value": "\"zm_filings\".\"month\" between 41 and 45"
+          "value": "\"zm_filings\".\"month\" between 41 and 44"
         }
       },
       "isRLSEnabled": false
@@ -30875,7 +30876,7 @@
       "checkConstraints": {
         "zm_submissions_month": {
           "name": "zm_submissions_month",
-          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 45)"
+          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 44)"
         }
       },
       "isRLSEnabled": false

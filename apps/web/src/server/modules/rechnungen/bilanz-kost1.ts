@@ -10,6 +10,7 @@ import {
   kost1Anteile,
   kost1Summe,
   kost1Teile,
+  type TaxShare,
 } from "@haben/core";
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -50,11 +51,23 @@ export async function abgegrenzteErloese(q: Db | Tx, invoiceId: string): Promise
 }
 
 /**
+ * Die Belege als Gewichte, ohne ihre Teile zusammenzuzählen: Nimmt eine Korrektur den Umsatz einer KOST1 oder den ohne KOST1 ganz
+ * zurück, gleicht die nächste Ausbuchung noch aus, was eine frühere dort gemindert hat (folgeKost1).
+ */
+const alsGewichte = (belege: readonly Kost1JeSatz[]) =>
+  kost1AlsGewichte(new Map(belege.flatMap((b) => [...b.keys()]).map((rate) => [rate, belege.flatMap((b) => b.get(rate) ?? [])])));
+
+/**
  * Skonto und Forderungsausfall je KOST1. Ihre Buchung nennt sie hier nicht, darum gerechnet wie ausbuchungKost1 bei EÜR: jede
  * Ausbuchung nach den Erlösen, die ihr die Korrekturen bis dahin lassen, zusammen mit den früheren. `belege`: Erlöse und Steuer von
- * Rechnung und Korrekturen, in der Reihenfolge der Kette.
+ * Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe Schritt erst noch bucht (#4180).
  */
-export async function abgegrenzteAusbuchungen(q: Db | Tx, { korrekturen, invoices }: Kette, belege: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {
+export async function abgegrenzteAusbuchungen(
+  q: Db | Tx,
+  { korrekturen, invoices }: Kette,
+  belege: readonly Kost1JeSatz[],
+  danach: readonly TaxShare[] = [],
+): Promise<Kost1JeSatz> {
   const w = schema.writeOffs;
   const aufhebung = alias(w, "aufhebung");
   const ausbuchungen = await q
@@ -73,12 +86,14 @@ export async function abgegrenzteAusbuchungen(q: Db | Tx, { korrekturen, invoice
       ),
     )
     .orderBy(asc(w.createdAt), asc(w.id));
+  const gebuchte = ausbuchungen.map(({ taxShares, createdAt }) => ({
+    shares: taxShares ?? [],
+    bisDahin: belege.filter((_, i) => i === 0 || (korrekturen[i - 1]!.lockedAt ?? createdAt) < createdAt),
+  }));
   const gemindert: Kost1JeSatz[] = [];
-  for (const { taxShares, createdAt } of ausbuchungen) {
-    const bisDahin = belege.filter((_, i) => i === 0 || (korrekturen[i - 1]!.lockedAt ?? createdAt) < createdAt);
-    const { entgelt, steuer } = kost1AlsGewichte(kost1Summe(...bisDahin));
+  for (const { shares, bisDahin } of [...gebuchte, { shares: danach, bisDahin: belege }]) {
+    const { entgelt, steuer } = alsGewichte(bisDahin);
     const gebucht = kost1Summe(...gemindert);
-    const shares = taxShares ?? [];
     const teile = folgeKost1(entgelt, kost1Anteile(gebucht), shares, { steuerGewichte: steuer, gebucht });
     gemindert.push(new Map(shares.map((share) => [share.rate, kost1Teile(teile, share)])));
   }
