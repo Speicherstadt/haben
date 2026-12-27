@@ -105,6 +105,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // Datei hat keinen; die Instanz behält ihren (firmendatenUebernehmen).
 // 56: Zahlungslink und seine Beschriftung in den Firmendaten (#1912). Eine ältere Datei hat keinen; die Firma behält ihren
 // (companySchema in stammdaten/company.ts, die Felder sind optional).
-// 57: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
+// 57: Kundenart am Kontakt (kundenart, #781). Eine ältere Datei hat keine; ihre Kunden kommen als „ungeklaert“ an (contactSchema in
+// stammdaten/contact-input.ts, das Feld ist optional).
+// 58: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
 // stammdaten/kontakt-bankverbindungen.ts).
-export const SETTINGS_EXPORT_VERSION = 57;
+export const SETTINGS_EXPORT_VERSION = 58;

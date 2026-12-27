@@ -1,6 +1,6 @@
 {
-  "id": "9b6ab5f9-14c5-4336-b567-2d357e2a24ed",
-  "prevId": "01e42e13-d0ae-473b-bec8-d9739a700ff1",
+  "id": "30b940d4-6931-4be6-91d7-f596cff19efe",
+  "prevId": "a8c545c3-baf1-43d4-b0de-e1680d410f48",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5750,6 +5750,75 @@
       },
       "isRLSEnabled": false
     },
+    "public.cash_counts": {
+      "name": "cash_counts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pieces": {
+          "name": "pieces",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted": {
+          "name": "counted",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected": {
+          "name": "expected",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_cash_number": {
+          "name": "last_cash_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cash_counts_counted": {
+          "name": "cash_counts_counted",
+          "value": "\"cash_counts\".\"counted\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.cash_entries": {
       "name": "cash_entries",
       "schema": "",
@@ -7641,13 +7710,6 @@
           "notNull": true,
           "default": "''"
         },
-        "bankverbindungen": {
-          "name": "bankverbindungen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "leitweg_id": {
           "name": "leitweg_id",
           "type": "text",
@@ -8157,10 +8219,6 @@
         "contacts_kreditor_nr_bereich": {
           "name": "contacts_kreditor_nr_bereich",
           "value": "\"contacts\".\"kreditor_nr\" between 70000 and 99999"
-        },
-        "contacts_bankverbindungen": {
-          "name": "contacts_bankverbindungen",
-          "value": "jsonb_typeof(\"contacts\".\"bankverbindungen\") = 'array' and (\"contacts\".\"bankverbindungen\" = '[]' or (\n        jsonb_array_length(jsonb_path_query_array(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true)')) <= 1\n        and \"contacts\".\"iban\" = coalesce(jsonb_path_query_first(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true && @.aktiv == true).iban') #>> '{}', '')))"
         },
         "contacts_external_ref_pair": {
           "name": "contacts_external_ref_pair",
@@ -9884,7 +9942,7 @@
           "name": "rechnungs_iban",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "wahl": {
           "name": "wahl",
@@ -9944,15 +10002,11 @@
       "checkConstraints": {
         "document_iban_decisions_wahl": {
           "name": "document_iban_decisions_wahl",
-          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung', 'bankverbindung')"
+          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung')"
         },
         "document_iban_decisions_abweichend": {
           "name": "document_iban_decisions_abweichend",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
-        },
-        "document_iban_decisions_rechnung": {
-          "name": "document_iban_decisions_rechnung",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"rechnungs_iban\" is not null"
+          "value": "\"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
         },
         "document_iban_decisions_bestaetigt": {
           "name": "document_iban_decisions_bestaetigt",

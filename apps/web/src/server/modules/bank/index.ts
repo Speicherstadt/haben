@@ -161,6 +161,7 @@ export {
 export {
   addDocumentCashEntry,
   addImportedCashEntries,
+  cashBalance,
   cashBook,
   cashBookCsv,
   cashBookFile,
@@ -214,6 +215,7 @@ export {
 export { letzterEintragVonHand } from "./datei-von-hand.ts";
 export { vonHandVorlage, type VonHandVorlage, type ZahlungsZiel, zahlungsZielSchema } from "./von-hand-zahlung.ts";
 export { addCashEntryFile, cashEntryFile, cashEntryFiles, cashVoucherFile } from "./cash-files.ts";
+export { cashCountFile, cashCountInputSchema, cashCounts, cashCountsPdf, createCashCount, latestCashCount } from "./cash-count.ts";
 export { lockCash } from "./cash-lock.ts";
 export { cashIncomeInputSchema, createCashIncome, type CashIncomeInput } from "./cash-income.ts";
 export {
