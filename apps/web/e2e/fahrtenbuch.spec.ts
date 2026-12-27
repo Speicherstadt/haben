@@ -29,7 +29,8 @@ const anteil = (page: Page) => page.locator(".card", { hasText: "Betrieblicher A
 
 async function fahrzeugAnlegen(page: Page, name: string) {
   const knopf = page.locator(".page-head").getByRole("button", { name: "Fahrzeug anlegen" });
-  if (await knopf.isVisible()) await knopf.click();
+  const erstes = await knopf.isVisible();
+  if (erstes) await knopf.click();
   else {
     await page.getByRole("button", { name: "Weitere Aktionen zum Fahrzeug" }).click();
     await page.getByRole("menuitem", { name: "Weiteres Fahrzeug anlegen" }).click();
@@ -44,6 +45,11 @@ async function fahrzeugAnlegen(page: Page, name: string) {
   await dialog.getByRole("button", { name: "Anlegen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+  // Den Knopf für das erste Fahrzeug gibt es danach nicht mehr, der Knopf mit dem Menü bleibt
+  await fokusAuf(
+    page,
+    erstes ? page.getByRole("status").filter({ hasText: `${name} angelegt.` }) : page.getByRole("button", { name: "Weitere Aktionen zum Fahrzeug" }),
+  );
 }
 
 test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV laden", async ({ page }, testInfo) => {
@@ -51,7 +57,7 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   await fahrzeugAnlegen(page, `E2E Kombi ${testInfo.retry + 1}`);
   const neu = page.getByRole("button", { name: "Fahrt eintragen" }).first();
 
-  await neu.click();
+  await eintraege(page).getByRole("button", { name: "Fahrt eintragen" }).click();
   let dialog = fahrtDialog(page);
   await pickOption(dialog.getByRole("combobox", { name: "Art", exact: true }), "Nur Kilometerstand");
   await dialog.getByRole("textbox", { name: "Datum" }).fill(formatDate(BEGINN));
@@ -60,6 +66,8 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   await eintragen(dialog);
   await expect(dialog).toHaveCount(0);
   await expect(zeile(page, "Kilometerstand").filter({ hasText: "10.000" })).toContainText("Spät erfasst");
+  // Der Knopf aus der leeren Liste ist weg
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "Kilometerstand eingetragen." }));
 
   // Betriebliche Fahrt: erst die Pflichtangaben, dann der Hinweis auf 20 km ohne Aufzeichnung
   await neu.click();

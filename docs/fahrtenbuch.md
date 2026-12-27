@@ -55,7 +55,7 @@ Oben wählst du Monat, Quartal, Wirtschaftsjahr oder **Von–bis**. Haben zeigt 
 
 - Betriebliche Fahrten zählen als betrieblich, bei Einzelunternehmen und GbR auch die Wege zur Betriebsstätte (BMF-Schreiben vom 18.11.2009, Rn. 1).
 - In einer GmbH oder UG zählen die Wege nicht als betrieblich: Beim Dienstwagen gehören sie zusammen mit den Privatfahrten zum Arbeitslohn ([§ 8 Abs. 2 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__8.html)).
-- Kilometer zwischen zwei Einträgen, zu denen nichts eingetragen ist, stehen als **Ohne Aufzeichnung** in der Liste und zählen als nicht betrieblich. Mit **Als privat eintragen** machst du daraus eine Privatfahrt. Können die Kilometer in zwei Zeiträumen gefahren sein, zählt die Lücke in beiden ganz; ein Kilometerstand am letzten Tag trennt sie.
+- Kilometer zwischen zwei Einträgen, zu denen nichts eingetragen ist, stehen als **Ohne Aufzeichnung** in der Liste und zählen als nicht betrieblich. Mit **Als privat eintragen** machst du daraus eine Privatfahrt. Können die Kilometer in zwei Zeiträumen gefahren sein, zählt die Lücke in beiden ganz. Steht am letzten Tag ein Kilometerstand, zählt erst im nächsten, was danach fehlt, außer dort steht gleich am ersten Tag wieder einer.
 - Bei Einzelunternehmen und GbR sagt ein Hinweis, wenn der Anteil nicht zur Zuordnung passt: ein privates Fahrzeug mit mehr als der Hälfte, ein betriebliches mit höchstens der Hälfte betrieblicher Kilometer.
 
 ## Export

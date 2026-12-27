@@ -207,7 +207,9 @@ function useFahrtenbuchAktionen(zeitraum: Zeitraum) {
   async function dialogFertig(text: string) {
     await neuLaden();
     setDialog(null);
-    setNotice({ tone: "ok", text, ...(ausloeser.current?.isConnected ? {} : { fokus: true }) });
+    // Safari gibt einem angeklickten Knopf keinen Fokus, gemerkt ist dann body oder <main>
+    const zurueck = ausloeser.current?.isConnected && !ausloeser.current.matches("body, main");
+    setNotice({ tone: "ok", text, ...(zurueck ? {} : { fokus: true }) });
   }
 
   /** Der Knopf „Stornieren“ ist jetzt weg; wer schon woanders arbeitet, bleibt dort */
