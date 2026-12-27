@@ -1,5 +1,5 @@
 {
-  "id": "ed50b6c0-3a52-4855-9350-a7853392fc2f",
+  "id": "53a8ed92-388c-4e61-89f1-cf637113dde5",
   "prevId": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,6 +3304,13 @@
           "notNull": true,
           "default": false
         },
+        "auto_transfer_enabled": {
+          "name": "auto_transfer_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "auto_fee_booking_enabled": {
           "name": "auto_fee_booking_enabled",
           "type": "boolean",
@@ -3417,6 +3424,10 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
+        },
+        "bank_accounts_auto_transfer": {
+          "name": "bank_accounts_auto_transfer",
+          "value": "not \"bank_accounts\".\"auto_transfer_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -29247,13 +29258,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "zm_jaehrlich": {
-          "name": "zm_jaehrlich",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -29279,10 +29283,6 @@
         "vat_frequencies_from_month": {
           "name": "vat_frequencies_from_month",
           "value": "\"vat_frequencies\".\"from_month\" in (1, 4, 7, 10)"
-        },
-        "vat_frequencies_zm_jaehrlich": {
-          "name": "vat_frequencies_zm_jaehrlich",
-          "value": "not \"vat_frequencies\".\"zm_jaehrlich\" or \"vat_frequencies\".\"frequency\" = 'keine'"
         }
       },
       "isRLSEnabled": false
@@ -30731,7 +30731,7 @@
       "checkConstraints": {
         "zm_filings_month": {
           "name": "zm_filings_month",
-          "value": "\"zm_filings\".\"month\" between 41 and 45"
+          "value": "\"zm_filings\".\"month\" between 41 and 44"
         }
       },
       "isRLSEnabled": false
@@ -30864,7 +30864,7 @@
       "checkConstraints": {
         "zm_submissions_month": {
           "name": "zm_submissions_month",
-          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 45)"
+          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 44)"
         }
       },
       "isRLSEnabled": false

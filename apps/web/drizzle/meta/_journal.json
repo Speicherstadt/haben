@@ -4457,8 +4457,15 @@
     {
       "idx": 636,
       "version": "7",
-      "when": 1798338580455,
-      "tag": "0636_zm_jaehrlich",
+      "when": 1798329509464,
+      "tag": "0636_bank_umbuchung_automatisch",
+      "breakpoints": true
+    },
+    {
+      "idx": 637,
+      "version": "7",
+      "when": 1798342356532,
+      "tag": "0637_zm_jaehrlich",
       "breakpoints": true
     }
   ]

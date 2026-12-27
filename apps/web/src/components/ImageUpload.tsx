@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
+import { fokusWoanders } from "../lib/fokus-woanders.ts";
 import { useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useLoadedState } from "../lib/use-loaded-state.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -68,16 +70,23 @@ export function ImageUpload({
   const { busy, notice, run, setNotice } = useAction();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pendingFallback, setPendingFallback] = useState<{ base64: string; reasons: string[] } | null>(null);
+  const karte = useRef<HTMLDivElement>(null);
   const hochladen = useRef<HTMLButtonElement>(null);
+  useFokusNachSperre(busy);
 
   // Erst melden, dann zeigen: So ist der Loader frisch, sobald das Bild dasteht
-  const change = (work: () => Promise<unknown>, text: string) =>
+  const change = (work: () => Promise<unknown>, text?: string) =>
     run(async () => {
       await work();
       const info = await load();
       await onChanged?.(info?.sha256 ?? null);
       setCurrent(info?.sha256 ?? null);
     }, text);
+
+  async function entfernen() {
+    // „Entfernen“ ist danach weg, der Fokus geht auf die Meldung
+    if (await change(remove)) setNotice({ tone: "ok", text: texts.removed, ...(!fokusWoanders(karte.current) && { fokus: true }) });
+  }
 
   async function onFile(file: File) {
     if (file.size > maxBytes) {
@@ -100,7 +109,7 @@ export function ImageUpload({
   }
 
   return (
-    <div className="logo-upload">
+    <div ref={karte} className="logo-upload">
       {current ? <img src={`${url}${url.includes("?") ? "&" : "?"}v=${current.slice(0, 12)}`} alt={texts.alt} /> : <p className="small">{texts.empty}</p>}
       <div className="actions">
         <UploadButton
@@ -124,7 +133,7 @@ export function ImageUpload({
         title={`${texts.name} entfernen?`}
         confirmLabel="Entfernen"
         danger
-        onConfirm={() => void change(remove, texts.removed)}
+        onConfirm={() => void entfernen()}
         onClose={() => setConfirmRemove(false)}
       >
         <p>{texts.removeConsequence}</p>
