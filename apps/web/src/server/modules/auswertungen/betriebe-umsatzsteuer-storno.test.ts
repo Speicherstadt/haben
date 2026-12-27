@@ -15,7 +15,8 @@ type Schritt =
   | { zahlung: Beleg; betrag: number; tag: string }
   | { verrechnung: Beleg; betrag: number; tag: string }
   | { korrektur: Position[]; tag: string }
-  | { storno: string };
+  | { storno: string }
+  | { neueSchlussrechnung: string };
 /** Je Gruppe September bis Dezember 2026 */
 type JeMonat = [number, number, number, number];
 type Erwartet = { PV: JeMonat; LEHRE: JeMonat; "Ohne KOST1"?: JeMonat };
@@ -77,7 +78,9 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Storno und Korre
       else if ("korrektur" in s) {
         korrekturen.push(await beleg(s.korrektur, s.tag, rechnung, steuerfrei));
         ids.set(`Korrektur ${korrekturen.length}` as Beleg, korrekturen.at(-1)!);
-      } else {
+      } else if ("neueSchlussrechnung" in s)
+        await beleg([frei(20_000, "PV"), frei(10_000, "LEHRE")], s.neueSchlussrechnung, undefined, { ...art, serviceFrom: s.neueSchlussrechnung });
+      else {
         ids.set("Storno der Rechnung", (await u.invoices.cancelInvoice(actor, rechnung, s.storno)).id);
         for (const [i, id] of korrekturen.entries()) {
           const [storno] = await u.sql<{ id: string }[]>`select id from invoices where corrects_id = ${id}`;
@@ -236,34 +239,79 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Storno und Korre
     ),
   );
 
-  // Von Hand: Die nie bezahlten 30,00 € mindern mit dem Storno, geteilt wie die korrigierte Rechnung (−300,00 € und +50,00 €)
-  it.each([SKR03_IST, SKR04_SOLL])(
-    "nicht voll bezahlt, Korrektur ganz erstattet, $kontenrahmen $versteuerung: Zahlt der Kunde ihr Storno, erhöht sich nur „LEHRE“",
-    (fall) =>
-      pruefe(
-        fall,
-        [
-          zahlung("2026-09-05", "Rechnung", 27_000),
-          korrektur("2026-09-10", frei(-5_000, "LEHRE")),
-          zahlung("2026-09-12", "Korrektur 1", -5_000),
-          STORNO,
-          zahlung("2026-11-05", "Storno der Korrektur 1", 5_000),
-          zahlung("2026-12-05", "Storno der Rechnung", -27_000),
-        ],
-        { PV: [20_000, -2_400, 0, -17_600], LEHRE: [5_000, -600, 5_000, -9_400] },
-      ),
+  // Von Hand: Im November hält Haben 270,00 €. Alle Belege nennen „PV“ und „LEHRE“ im Verhältnis 2 : 1
+  it("270,00 € bezahlt, ganz korrigiert, 300,00 € erstattet, Storno, der Kunde zahlt sie zurück: Jeder Betrieb trägt seinen Teil", () =>
+    pruefe(
+      SKR03_IST,
+      [
+        zahlung("2026-09-05", "Rechnung", 27_000),
+        korrektur("2026-09-10", frei(-20_000, "PV"), frei(-10_000, "LEHRE")),
+        zahlung("2026-09-12", "Korrektur 1", -30_000),
+        STORNO,
+        zahlung("2026-11-05", "Storno der Korrektur 1", 30_000),
+        zahlung("2026-12-05", "Storno der Rechnung", -27_000),
+      ],
+      { PV: [0, 0, 18_000, -18_000], LEHRE: [0, 0, 9_000, -9_000] },
+    ));
+
+  // Die neue Schlussrechnung (200,00 € und 100,00 €) zieht die Anzahlung wieder ab. Ab da fehlt sie im Storno der alten, das sich
+  // wie die Rechnung teilt: 150,00 € weniger gehalten sind 100,00 € und 50,00 €
+  it.each([
+    { fall: SKR03_IST, erstattet: 5_000, PV: [20_000, 0, 10_000, -10_000], LEHRE: [5_000, 0, 10_000, -5_000] },
+    { fall: SKR04_SOLL, erstattet: 0, PV: [20_000, 0, 10_000, -10_000], LEHRE: [10_000, 0, 5_000, -5_000] },
+  ] as const)("neue Schlussrechnung mit derselben Anzahlung nach dem Storno, auf die Korrektur $erstattet Cent erstattet", ({ fall, erstattet, PV, LEHRE }) =>
+    pruefe(
+      fall,
+      [
+        zahlung("2026-09-05", "Rechnung", 15_000),
+        korrektur("2026-09-10", frei(-5_000, "LEHRE")),
+        ...(erstattet ? [zahlung("2026-09-12", "Korrektur 1", -erstattet)] : []),
+        STORNO,
+        { neueSchlussrechnung: "2026-11-01" },
+        ...(erstattet ? [zahlung("2026-11-15", "Storno der Korrektur 1", erstattet)] : []),
+        zahlung("2026-12-10", "Storno der Rechnung", -15_000),
+      ],
+      { PV: [...PV], LEHRE: [...LEHRE] },
+      { anzahlung: 15_000 },
+    ),
   );
 
-  it("Korrektur der „LEHRE“ schon vor ihrem Datum erstattet, die der „PV“ noch offen: Es mindert nur „LEHRE“", () =>
+  // 28.09. erstattet, Korrektur vom 02.10. Bezahlt 270,00 €: Die offenen 30,00 € gehen von der Korrektur der „PV“ ab
+  it.each([
+    { bezahlt: 30_000, PV: 20_000 },
+    { bezahlt: 27_000, PV: 17_000 },
+  ])("Korrektur der „LEHRE“ schon vor ihrem Datum erstattet, die der „PV“ noch offen, $bezahlt Cent bezahlt: Es mindert nur „LEHRE“", ({ bezahlt, PV }) =>
     pruefe(
       SKR04_SOLL,
       [
-        zahlung("2026-09-05", "Rechnung", 30_000),
+        zahlung("2026-09-05", "Rechnung", bezahlt),
         korrektur("2026-09-06", frei(-8_000, "PV")),
         korrektur("2026-10-02", frei(-5_000, "LEHRE")),
         zahlung("2026-09-28", "Korrektur 2", -5_000),
       ],
-      { PV: [20_000, 0, 0, 0], LEHRE: [5_000, 0, 0, 0] },
+      { PV: [PV, 0, 0, 0], LEHRE: [5_000, 0, 0, 0] },
+    ),
+  );
+
+  it("Korrektur vor ihrem Datum erstattet, sonst keine: Sie mindert erst an ihrem Tag, bei ihrer Kostenstelle", () =>
+    pruefe(
+      SKR03_SOLL,
+      [zahlung("2026-09-05", "Rechnung", 30_000), korrektur("2026-10-02", frei(-5_000, "LEHRE")), zahlung("2026-09-28", "Korrektur 1", -5_000)],
+      { PV: [20_000, 0, 0, 0], LEHRE: [10_000, -5_000, 0, 0] },
+    ));
+
+  // Ende September sind 220,00 € bezahlt und 250,00 € berechnet, gehalten wird nichts. Mit der Korrektur der „PV“ sind es 20,00 € der „LEHRE“
+  it("zwei Korrekturen, die jüngere vor ihrem Datum erstattet, zusammen mehr als überzahlt: Bis dahin wird bei keinem Betrieb etwas gehalten", () =>
+    pruefe(
+      SKR03_IST,
+      [
+        zahlung("2026-09-05", "Rechnung", 30_000),
+        korrektur("2026-09-06", frei(-5_000, "LEHRE")),
+        zahlung("2026-09-07", "Korrektur 1", -3_000),
+        korrektur("2026-10-02", frei(-5_000, "PV")),
+        zahlung("2026-09-28", "Korrektur 2", -5_000),
+      ],
+      { PV: [20_000, -5_000, 0, 0], LEHRE: [5_000, 2_000, 0, 0] },
     ));
 
   // Die Verrechnung deckt den offenen Rest mit der Korrektur der „PV“, zu erstatten bleiben 40,00 € der „LEHRE“
