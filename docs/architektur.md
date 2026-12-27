@@ -74,6 +74,8 @@ Dazu aus [bausteine](entwicklung.md#pakete-aus-bausteine): `@speicherstadt/auth-
 - `firmenPlz` und `eigeneUstId`: Format der PLZ beider Firmenanschriften und der eigenen USt-IdNr. für Formular und Server ([Firmendaten](einrichtung.md#firmendaten)).
 - `kilometergeld`: Vorgaben für Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)), samt Kurztext der Kachel „Fahrten“.
 - `entfernungspauschale`: ob es unter **Pauschalen** die Wege zur Betriebsstätte gibt. Ohne sie bietet Haben die Art nicht an und bucht sie nicht; vorhandene Einträge bleiben sichtbar und stornierbar.
+- `homeofficePauschale` und `arbeitszimmerPauschale`: dasselbe für Homeoffice-Tage und die Jahrespauschale fürs Arbeitszimmer ([#4073](https://github.com/Speicherstadt/haben/issues/4073)).
+- `gewinnFormular`: Name des Formulars im Text zum Eintragen einer Pauschale, in Deutschland „Anlage EÜR“. Er verlinkt nur mit `inland: "DE"` auf die Jahreserklärung.
 
 Die Regeln zur USt-IdNr. des Kunden, zu § 19 und § 13b UStG gehören nicht zu `Land`.
 
