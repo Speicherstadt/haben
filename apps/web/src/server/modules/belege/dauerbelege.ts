@@ -6,6 +6,7 @@
  * (dauerbelege-lauf.ts). Der Vertragsbeginn (`startDate`) ist ein eigenes, optionales Feld für den Vertragszeitraum und
  * steuert den Lauf nicht (#3274): Termine kommen allein aus `nextDate`, `recurrence` und `endDate`.
  */
+import { neueDateiSeit } from "./dauerbeleg-datei.ts";
 import { mapSevRecurringVoucher, type SevDauerbeleg, type SevVoucher, type SevVoucherPos } from "@haben/import";
 import {
   dauerbelegProbleme,
@@ -196,10 +197,6 @@ export async function dauerbelegName(id: string): Promise<string | null> {
   return row?.name ?? null;
 }
 
-/** Nur eine andere Datei kam neu an; dieselbe noch einmal gewählt bleibt, seit wann sie da ist */
-export const neueDateiSeit = (contract: { sha256?: string }, previous: string | null) =>
-  contract.sha256 && contract.sha256 !== previous ? { fileAt: new Date() } : {};
-
 export async function createDauerbeleg(actor: string, input: DauerbelegInput, file: DauerbelegFile): Promise<Dauerbeleg> {
   const row = values(input);
   const vorlage = await withActor(actor, async (tx) => {
@@ -262,7 +259,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const anchorDay = keepAnchor ? previous.anchorDay : row.anchorDay;
     const [saved] = await tx
       .update(schema.recurringDocuments)
-      .set({ ...row, startDate, anchorDay, ...contract, ...neueDateiSeit(contract, previous.sha256), lastError: null })
+      .set({ ...row, startDate, anchorDay, ...contract, ...neueDateiSeit(contract, previous), lastError: null })
       .where(eq(schema.recurringDocuments.id, id))
       .returning();
     const replaced = file && previous.sha256 && previous.sha256 !== saved!.sha256 ? await unusedFile(tx, previous.sha256) : null;

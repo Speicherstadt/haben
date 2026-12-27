@@ -45,6 +45,11 @@ const QUELLEN = sql`
   select sha256, filename, mime_type, file_at, 'Vertrag', reference, ${tag("file_at")}, supplier_name, null
   from recurring_documents where sha256 is not null
   union all
+  -- Ausgetauschte Verträge: nur, solange ein Beleg die Datei noch nutzt; ohne Zeitpunkt halten sie sie als Bestand fest
+  select p.sha256, p.filename, p."mimeType", p."fileAt", 'Vertrag', r.reference, ${tag('p."fileAt"')}, r.supplier_name, null
+  from recurring_documents r, jsonb_to_recordset(r.previous_files) as p(sha256 text, filename text, "mimeType" text, "fileAt" timestamptz)
+  where p."fileAt" is null or exists (select 1 from documents x where x.sha256 = p.sha256)
+  union all
   select a.sha256, a.filename, a.mime_type, greatest(a.created_at, i.locked_at), 'Anhang', i.number, i.issue_date,
     coalesce(i.buyer ->> 'name', ''), null
   from invoice_attachments a join invoices i on i.id = a.invoice_id where i.status = 'final' and i.lexoffice_voucher_id is null
