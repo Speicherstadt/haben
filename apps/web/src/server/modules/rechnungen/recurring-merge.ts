@@ -55,6 +55,14 @@ function zeitraumZeile({ language, issueDate, serviceFrom, serviceTo }: Teil["re
 }
 
 /**
+ * Ob vor den Positionen einer Vorlage eine Zwischensumme die davor abschließt: Die eigene zählte sonst ab der vorigen, und ohne
+ * eigene Überschrift rutschten sie unter die der Vorlage davor oder in deren Paket ohne Einzelpreise (priceBundles).
+ */
+function brauchtSchnitt(davor: Teil["rechnung"]["lines"], lines: Teil["rechnung"]["lines"]): boolean {
+  return lines.some((line) => line.subtotalAfter) || (!lines[0]?.heading && davor.some((line) => line.heading || line.hidePrice));
+}
+
+/**
  * Die gemeinsame Rechnung: ihr Zeitraum spannt alle Vorlagen, jede Position nennt zusätzlich den ihrer Vorlage. Eine
  * Vorlage allein bleibt, wie sie ist.
  */
@@ -66,9 +74,8 @@ export function zusammenfassen(teile: readonly Teil[]): Teil["rechnung"] {
   const lines: Teil["rechnung"]["lines"] = [];
   for (const rechnung of rechnungen) {
     const zeile = mitZeitraum ? zeitraumZeile(rechnung) : "";
-    // Eine Zwischensumme zählt ab der vorigen; ohne Schnitt nähme sie die Positionen der Vorlage davor mit
     const vorige = lines.at(-1);
-    if (vorige && rechnung.lines.some((line) => line.subtotalAfter)) lines[lines.length - 1] = { ...vorige, subtotalAfter: true };
+    if (vorige && brauchtSchnitt(lines, rechnung.lines)) lines[lines.length - 1] = { ...vorige, subtotalAfter: true };
     lines.push(...rechnung.lines.map((line) => ({ ...line, detail: [line.detail, zeile].filter(Boolean).join("\n") })));
   }
   return {

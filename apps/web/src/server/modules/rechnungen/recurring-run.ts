@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, lte } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { isUniqueViolation, reportInternalError, userMessage } from "../../errors.ts";
@@ -64,22 +64,45 @@ function melden(lauf: Lauf, vorlagen: RecurringInvoice[], meldung: string): void
   for (const { id } of vorlagen) lauf.meldungen.set(id, meldung);
 }
 
-/** Die Vorlage und alle späteren, die mit ihr zum Termin auf eine Rechnung kommen (#2462) */
-async function gemeinsam(erste: Faellig, spaetere: Faellig[], date: string, lauf: Lauf): Promise<Teil[]> {
+/**
+ * Die Vorlage und alle weiteren, die mit ihr zum Termin auf eine Rechnung kommen (#2462). Frühere Termine einer weiteren
+ * entstehen vorher: Anhänge nur für die nächste Rechnung gehören an die früheste, und die Nummern folgen den Terminen.
+ */
+async function gemeinsam(erste: Faellig, alle: Faellig[], date: string, lauf: Lauf): Promise<Teil[]> {
   const teile: Teil[] = [{ vorlage: erste.vorlage, rechnung: await erste.rechnungAm(date) }];
   const schluessel = zusammenSchluessel(teile[0]!);
-  for (const { vorlage, plan, rechnungAm } of spaetere) {
-    if (lauf.erledigt.has(vorlage.id) || vorlage.contactId !== erste.vorlage.contactId || !plan.dates.includes(date)) continue;
-    if (await terminAngelegt(db, vorlage.id, date)) continue;
+  for (const weitere of alle) {
+    const { vorlage, plan, rechnungAm } = weitere;
+    if (weitere === erste || vorlage.contactId !== erste.vorlage.contactId || !plan.dates.includes(date)) continue;
+    if (lauf.erledigt.has(vorlage.id) || (await terminAngelegt(db, vorlage.id, date))) continue;
     // Einen Fehler meldet die Vorlage, wenn sie selbst dran ist
     const rechnung = await rechnungAm(date).catch(() => null);
     if (!rechnung) continue;
     const teil = { vorlage, rechnung };
     if (zusammenSchluessel(teil) !== schluessel) continue;
+    if (!(await termineAnlegen(weitere, alle, lauf, date))) continue;
     const mitTeil = [...teile, teil];
     if (passtAufEineRechnung(mitTeil, await anhaengeDer(db, mitTeil))) teile.push(teil);
   }
   return teile;
+}
+
+/** Legt die offenen Termine der Vorlage an, mit `vor` nur die früheren; false, wenn einer gescheitert ist */
+async function termineAnlegen(faellig: Faellig, alle: Faellig[], lauf: Lauf, vor?: string): Promise<boolean> {
+  const { id } = faellig.vorlage;
+  try {
+    for (const date of faellig.plan.dates.filter((d) => vor === undefined || d < vor)) {
+      if (await terminAngelegt(db, id, date)) continue;
+      await anlegen(await gemeinsam(faellig, alle, date, lauf), date, lauf);
+      if (lauf.erledigt.has(id)) return false;
+    }
+    return true;
+  } catch (error) {
+    if (error instanceof RecurringChanged) throw error;
+    // Der Lauf geht mit der nächsten Vorlage weiter; nextDate bleibt, schon angelegte Termine überspringt der nächste Lauf
+    await gescheitert(lauf, [faellig.vorlage], error);
+    return false;
+  }
 }
 
 /**
@@ -129,19 +152,32 @@ async function anlegen(teile: Teil[], date: string, lauf: Lauf): Promise<void> {
   }
 }
 
-/** Rückt die Vorlage weiter, wenn alle ihre Termine angelegt sind */
+/**
+ * Rückt die Vorlage weiter, wenn alle ihre Termine angelegt sind. Hat sie seit dem Lesen jemand gespeichert, etwa während die
+ * gemeinsame Rechnung verschickt wurde, plant der Lauf sie neu; ist sie danach nicht mehr dran, bleibt der gespeicherte Termin.
+ */
 async function abschliessen({ vorlage, plan }: Faellig, lauf: Lauf): Promise<void> {
   const { nextDate, active, calendarError } = plan;
-  if (calendarError) lauf.result.errors.push(`${vorlage.name}: ${calendarError}`);
   const lastError = [lauf.meldungen.get(vorlage.id), calendarError].filter(Boolean).join(" ") || null;
-  // Der Lauf beendet eine Vorlage nur (Enddatum, Kalender); aktiv schaltet er sie nie. Wer sie währenddessen pausiert hat, behält das.
   const r = schema.recurringInvoices;
-  await withActor(RECURRING_ACTOR, (tx) =>
-    tx
+  await withActor(RECURRING_ACTOR, async (tx) => {
+    const [stand] = await tx.select().from(r).where(eq(r.id, vorlage.id)).for("update");
+    if (!stand) return;
+    const gespeichert = stand.updatedAt.getTime() !== vorlage.updatedAt.getTime();
+    if (gespeichert && stand.active && stand.nextDate <= lauf.today) throw new RecurringChanged("Die Vorlage wurde inzwischen geändert.");
+    const umgestellt = gespeichert && stand.nextDate !== vorlage.nextDate;
+    await tx
       .update(r)
-      .set({ nextDate, active: active ? sql`${r.active}` : false, lastRunAt: new Date(), lastError })
-      .where(eq(r.id, vorlage.id)),
-  );
+      .set({
+        nextDate: umgestellt ? stand.nextDate : nextDate,
+        // Der Lauf beendet eine Vorlage nur (Enddatum, Kalender); aktiv schaltet er sie nie. Wer sie währenddessen pausiert hat, behält das.
+        active: stand.active && (active || umgestellt),
+        lastRunAt: new Date(),
+        lastError,
+      })
+      .where(eq(r.id, vorlage.id));
+  });
+  if (calendarError) lauf.result.errors.push(`${vorlage.name}: ${calendarError}`);
   lauf.erledigt.add(vorlage.id);
 }
 
@@ -168,20 +204,13 @@ async function faellige(lauf: Lauf): Promise<Faellig[]> {
 
 async function durchlauf(lauf: Lauf): Promise<void> {
   const alle = await faellige(lauf);
-  for (const [index, erste] of alle.entries()) {
-    const { id } = erste.vorlage;
-    if (lauf.erledigt.has(id)) continue;
+  for (const faellig of alle) {
+    if (lauf.erledigt.has(faellig.vorlage.id) || !(await termineAnlegen(faellig, alle, lauf))) continue;
     try {
-      for (const date of erste.plan.dates) {
-        if (await terminAngelegt(db, id, date)) continue;
-        await anlegen(await gemeinsam(erste, alle.slice(index + 1), date, lauf), date, lauf);
-        if (lauf.erledigt.has(id)) break;
-      }
-      if (!lauf.erledigt.has(id)) await abschliessen(erste, lauf);
+      await abschliessen(faellig, lauf);
     } catch (error) {
       if (error instanceof RecurringChanged) throw error;
-      // Der Lauf geht mit der nächsten Vorlage weiter; nextDate bleibt, schon angelegte Termine überspringt der nächste Lauf
-      await gescheitert(lauf, [erste.vorlage], error);
+      await gescheitert(lauf, [faellig.vorlage], error);
     }
   }
 }

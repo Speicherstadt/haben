@@ -1,3 +1,4 @@
+import { positionNumbers, priceBundles } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -178,6 +179,26 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen zusammenfassen (#24
     expect((await sql`select count(*)::int as n from invoice_lines group by invoice_id order by n`).map((r) => r.n)).toEqual([1, 2]);
   });
 
+  it("legt frühere Termine der weiteren Vorlage zuerst an: Anhang der nächsten Rechnung und Nummern folgen den Terminen", async () => {
+    const wochen = { recurrence: "P1W", servicePeriod: "keiner" as const, mode: "festschreiben" as const };
+    await recurring.createRecurring(actor, monatlich({ nextDate: "2026-01-01", servicePeriod: "keiner", mode: "festschreiben" }));
+    const b = await recurring.createRecurring(actor, monatlich({ name: "B Woche", nextDate: "2026-01-04", ...wochen }));
+    // Teilt mit B den 11.1., nicht aber den 1.2. mit A
+    await recurring.createRecurring(actor, monatlich({ name: "C Woche", nextDate: "2026-01-11", endDate: "2026-01-11", ...wochen }));
+    await attachments.addNextInvoiceAttachment(actor, b.id, { filename: "nachweis.pdf", bytes: Buffer.from("%PDF-1.4\nN\n%%EOF") });
+    expect(await run("2026-02-01")).toMatchObject({ created: 6, finalized: 6, errors: [] });
+    const rows = await sql`select number, issue_date::text as datum, (select count(*)::int from invoice_lines l where l.invoice_id = i.id) as positionen,
+      (select count(*)::int from invoice_attachments a where a.invoice_id = i.id) as anhaenge from invoices i order by number`;
+    expect(rows.map((r) => [r.number, r.datum, r.positionen, r.anhaenge])).toEqual([
+      ["2026-001", "2026-01-01", 1, 0],
+      ["2026-002", "2026-01-04", 1, 1],
+      ["2026-003", "2026-01-11", 2, 0],
+      ["2026-004", "2026-01-18", 1, 0],
+      ["2026-005", "2026-01-25", 1, 0],
+      ["2026-006", "2026-02-01", 2, 0],
+    ]);
+  });
+
   it("nimmt die Anhänge aller Vorlagen mit, dieselbe Datei nur einmal", async () => {
     const a = await recurring.createRecurring(actor, monatlich());
     const b = await recurring.createRecurring(actor, jaehrlich());
@@ -228,6 +249,30 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen zusammenfassen (#24
     ]);
   });
 
+  it("zwei gleichzeitige Läufe legen auch getrennt nichts doppelt an, wenn die gemeinsame Rechnung scheitert", async () => {
+    const kaputt = await recurring.createRecurring(actor, monatlich());
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000000000000') where id = ${kaputt.id}`;
+    await recurring.createRecurring(actor, monatlich({ name: "B Domain" }));
+    await recurring.createRecurring(actor, monatlich({ name: "C Lizenz" }));
+    const laeufe = await Promise.all([run(), run()]);
+    expect(laeufe.reduce((n, lauf) => n + lauf.created, 0)).toBe(2);
+    expect((await sql`select recurring_date::text as termin from invoices`).map((r) => r.termin)).toEqual(["2026-12-01", "2026-12-01"]);
+    expect((await vorlagen()).map((v) => v.termin)).toEqual(["2026-12-01", "2027-01-01", "2027-01-01"]);
+  });
+
+  it("legt getrennte Rechnungen an, wenn die Anhänge nicht an eine passen", async () => {
+    const a = await recurring.createRecurring(actor, monatlich());
+    const b = await recurring.createRecurring(actor, jaehrlich());
+    for (let i = 0; i < 6; i++) {
+      for (const { id } of [a, b]) {
+        const bytes = Buffer.from(`%PDF-1.4\n${id} ${i}\n%%EOF`);
+        await attachments.addRecurringAttachment(actor, id, { filename: `${i}.pdf`, bytes });
+      }
+    }
+    expect(await run()).toMatchObject({ created: 2, errors: [] });
+    expect((await sql`select count(*)::int as n from invoice_attachments group by invoice_id`).map((r) => r.n)).toEqual([6, 6]);
+  });
+
   it("lässt bei gescheitertem Festschreiben einen Entwurf stehen und meldet es an jeder Vorlage", async () => {
     await recurring.createRecurring(actor, monatlich({ mode: "festschreiben" }));
     await recurring.createRecurring(actor, jaehrlich({ mode: "festschreiben" }));
@@ -235,5 +280,39 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen zusammenfassen (#24
     expect(await run()).toMatchObject({ created: 1, finalized: 0 });
     for (const vorlage of await vorlagen()) expect(vorlage.fehler).toContain("Festschreiben fehlgeschlagen");
     expect(await rechnungen()).toHaveLength(1);
+  });
+});
+
+describe("Schlüssel der gemeinsamen Rechnung (#2462)", () => {
+  it.each(["contactPersonId", "letterheadProfileId", "exemptionReason", "taxDetails"])("anderer Wert, andere Rechnung: %s", async (feld) => {
+    const { zusammenSchluessel } = await import("./recurring-merge.ts");
+    const schluessel = (extra: object) =>
+      zusammenSchluessel({ rechnung: { issueDate: "2026-12-01", ...extra } } as unknown as Parameters<typeof zusammenSchluessel>[0]);
+    expect(schluessel({ [feld]: "a" })).toBe(schluessel({ [feld]: "a" }));
+    expect(schluessel({ [feld]: "a" })).not.toBe(schluessel({ [feld]: "b" }));
+  });
+});
+
+describe("Gliederung der gemeinsamen Rechnung (#2462)", () => {
+  type Rechnung = ReturnType<typeof import("./recurring-invoice-for-date.ts").invoiceForDate>;
+  type Position = Partial<Rechnung["lines"][number]>;
+  const gemeinsam = async (...vorlagen: Position[][]) => {
+    const { zusammenfassen } = await import("./recurring-merge.ts");
+    const teil = (lines: Position[]) => ({
+      vorlage: {},
+      rechnung: { language: "de", issueDate: "2026-12-01", serviceFrom: null, serviceTo: null, intro: "", note: "", groupedNumbering: true, lines },
+    });
+    return zusammenfassen(vorlagen.map(teil) as unknown as Parameters<typeof zusammenfassen>[0]).lines;
+  };
+  const position = (extra: Position = {}): Position => ({ description: "Wartung", detail: "", unitPrice: 10_000, taxRate: 1900, ...extra });
+
+  it("Positionen ohne Überschrift rutschen nicht unter die der Vorlage davor", async () => {
+    const lines = await gemeinsam([position({ heading: "Hosting" }), position()], [position()]);
+    expect(positionNumbers(lines, true)).toEqual(["1.1", "1.2", "2"]);
+  });
+
+  it("Positionen ohne Preis bilden in der E-Rechnung je Vorlage ihr eigenes Paket", async () => {
+    const lines = await gemeinsam([position({ hidePrice: true }), position({ hidePrice: true })], [position({ hidePrice: true })]);
+    expect(priceBundles(lines, (line) => line.hidePrice).map((paket) => paket.lines)).toEqual([[0, 1], [2]]);
   });
 });
