@@ -23,7 +23,7 @@ const ZM_ARTEN: Partial<Record<TaxTreatment, ZmArt>> = { reverse_charge: "S", ig
 export const quartaleVon = (period: VatPeriod): VatPeriod[] => (isZmJahr(period) ? [41, 42, 43, 44].map((month) => ({ year: period.year, month })) : [period]);
 
 /** Alle Umsätze eines Meldezeitraums aus den Nebenbüchern, auch die ohne Meldezeile */
-export async function umsaetze(period: VatPeriod, q: Db | Tx, context = vatFiguresContext(q)): Promise<RevenueSource[]> {
+async function umsaetze(period: VatPeriod, q: Db | Tx, context = vatFiguresContext(q)): Promise<RevenueSource[]> {
   const revenue: RevenueSource[] = [];
   for (const quartal of quartaleVon(period)) revenue.push(...(await computeVatFigures(quartal, q, context)).revenue);
   return revenue;

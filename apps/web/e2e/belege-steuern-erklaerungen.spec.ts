@@ -314,12 +314,14 @@ test("Befreit: Zusammenfassende Meldung jährlich einstellen, die Seite zeigt da
   const meldung = card.getByRole("combobox", { name: "Zusammenfassende Meldung" });
   await expect(meldung).toBeHidden();
   await card.getByRole("combobox", { name: "Zeitraum" }).selectOption("keine");
-  await meldung.selectOption("jaehrlich");
+  await meldung.click();
+  await card.getByRole("option", { name: /^jährlich/ }).click();
   await card.getByRole("button", { name: "Zeitraum speichern" }).click();
-  await expect(card).toContainText("Eingestellt: keine Voranmeldung (befreit), ZM jährlich");
+  await expect(card).toContainText("Eingestellt: keine Voranmeldung (befreit), Zusammenfassende Meldung jährlich");
 
   // Das Quartal führt zum Kalenderjahr, der Pfeil zurück zum letzten Quartal des Vorjahres
   await go(`/umsatzsteuer/zm/${jahr}-Q1`);
+  await expect(page.getByRole("navigation", { name: "Zeitraum wählen" }).getByRole("link", { name: `Kalenderjahr ${jahr}`, exact: true })).toBeVisible();
   await page.getByRole("link", { name: `Zur Meldung Kalenderjahr ${jahr}` }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Kalenderjahr ${jahr}` })).toBeVisible();
   await expect(page.getByText(/Fällig am/)).toContainText(`Januar ${jahr + 1}`);

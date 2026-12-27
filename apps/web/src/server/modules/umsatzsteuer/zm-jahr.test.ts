@@ -1,6 +1,6 @@
 import type { ElsterClient } from "@haben/elster";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
@@ -45,6 +45,8 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung für das Kalenderjah
     delete process.env.HABEN_EVATR;
     await sql?.end();
   });
+
+  afterEach(() => vi.useRealTimers());
 
   const kunden = new Map<string, string>();
   async function firma(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
@@ -270,5 +272,93 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung für das Kalenderjah
     expect(await zeitraum.loadFrequencies()).toEqual([{ year: 2025, fromMonth: 1, frequency: "keine", zmJaehrlich: true }]);
     await befreit(false);
     expect(await zeitraum.loadFrequencies()).toEqual([{ year: 2025, fromMonth: 1, frequency: "keine" }]);
+  });
+
+  // § 18a Abs. 9 Satz 1 Nr. 1 UStG: Summe aller Lieferungen und sonstigen Leistungen. Freie Buchungen mit Steuerschlüssel sind
+  // Umsätze (docs/umsatzsteuer.md, „Umsatzsteuer (Kz 81, 86 und 87)“): 297.500 € brutto zu 19 % sind 250.000 € netto
+  it("zählt freie Buchungen mit Steuerschlüssel bei der Grenze von 200.000 € mit", async () => {
+    await firma();
+    const { createManualEntry } = await import("../buchhaltung/index.ts");
+    const { computeVatFigures } = await import("./vat-figures.ts");
+    await createManualEntry(
+      actor,
+      {
+        date: "2024-05-10",
+        description: "Tageseinnahmen laut Kassensystem",
+        lines: [
+          { account: "1800", debit: 29_750_000, credit: 0 },
+          { account: "8400", debit: 0, credit: 29_750_000, taxCode: "USt19" },
+        ],
+      },
+      "2025-01-10",
+    );
+    expect((await computeVatFigures({ year: 2024, month: 42 })).kz81).toBe(25_000_000);
+    expect((await befreit(true)).zmGrenzen).toEqual([expect.stringMatching(/Umsätze 2024 .*250\.000,00.*mehr als 200\.000/)]);
+  });
+
+  it("sagt auf der Seite der Meldung, dass das Kalenderjahr noch läuft, nach dem 31. Dezember nicht mehr", async () => {
+    await firma();
+    await befreit(true);
+    await rechnung("2025-02-10", 100_000);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2025-12-31T12:00:00Z") });
+    expect((await zm.zmOverview(jahr)).issues).toContainEqual({ tone: "info", text: expect.stringMatching(/Kalenderjahr 2025 läuft noch/) });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+    expect(await texte()).not.toMatch(/läuft noch/);
+  });
+
+  // Eine Zeile und eine Erklärung: je höchstens 1 € Rundung (docs/umsatzsteuer.md, Vorprüfung), 3 € sind keine
+  it("Abgleich mit der Umsatzsteuererklärung: 2 € sind Rundung, 3 € eine Abweichung", async () => {
+    await firma();
+    await befreit(true);
+    await rechnung("2025-02-10", 100_000);
+    const erklaerung = (kz21: number, createdAt: string) =>
+      sql`insert into annual_submissions (form, year, kind, ok, code, message, corrects_id, figures, request_xml, response_xml, server_response_xml, created_at)
+        values ('ust', 2025, 'send', true, 0, '', (select id from annual_submissions order by created_at desc limit 1),
+                ${JSON.stringify({ kz21, kz41: 0 })}::text::jsonb, '', '', '', ${createdAt})`;
+    await erklaerung(100_200, "2026-05-01");
+    expect(await texte()).not.toMatch(/weichen/);
+    await erklaerung(100_300, "2026-06-01");
+    expect(await texte()).toMatch(/1000 € weichen von der gesendeten Umsatzsteuererklärung \(1003 €\) ab/);
+  });
+
+  // Geprüft oder abgewiesen heißt nicht abgegeben; der Vermerk trägt die Zeilenwerte nur freiwillig (hier keine)
+  it.each([
+    ["send", false],
+    ["test", true],
+    ["validate", true],
+    ["vermerk", true],
+  ] as const)("Abgleich mit der Umsatzsteuererklärung: %s mit ok = %s zählt nicht", async (kind, ok) => {
+    await firma();
+    await befreit(true);
+    await rechnung("2025-02-10", 100_000);
+    await sql`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, filed_on, note, figures, request_xml, response_xml, server_response_xml)
+      values ('ust', 2025, ${kind}, ${ok}, 0, '', 'et9k3m2x7q4w8z1a', '2026-05-01', 'Mein ELSTER', ${JSON.stringify(kind === "vermerk" ? {} : { kz21: 50_000 })}::text::jsonb, '', '', '')`;
+    expect(await zm.zmOverview(jahr)).toMatchObject({ kz21: null, kz41: null });
+    expect(await texte()).not.toMatch(/weichen/);
+  });
+
+  const meldung = (ok: boolean, betrag: number) =>
+    sql`insert into zm_submissions (year, month, zeilen, kind, ok, code, message, request_xml, response_xml, server_response_xml)
+      values (2025, 45, ${JSON.stringify([{ ustId: "ATU12345678", art: "S", betrag }])}::text::jsonb, 'send', ${ok}, ${ok ? 0 : 610}, '', '', '', '')`;
+
+  it("eine abgewiesene Meldung lässt die Frist offen und den Wechsel zurück zum Quartal zu", async () => {
+    await firma();
+    await befreit(true);
+    await rechnung("2025-02-10", 100_000);
+    await meldung(false, 100_000);
+    expect((await zmFristen()).map((f) => [f.id, f.status])).toEqual([["zm-2025", "offen"]]);
+    await befreit(false);
+    expect((await zmFristen()).map((f) => f.id)).toEqual(["zm-2025-Q1"]);
+  });
+
+  it.each([
+    [100_200, []],
+    [100_300, [{ period: jahr, art: "S", gemeldet: 1003, journal: 1000 }]],
+  ])("Abgleich im Journal: gemeldet %i Cent statt 100000", async (betrag, abweichungen) => {
+    await firma();
+    await befreit(true);
+    await rechnung("2025-02-10", 100_000);
+    await meldung(true, betrag);
+    expect(await pruefen.zmAbweichungenImJahr(2025)).toEqual(abweichungen);
   });
 });

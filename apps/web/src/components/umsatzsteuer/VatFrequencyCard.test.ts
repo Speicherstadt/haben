@@ -125,13 +125,15 @@ describe("Zusammenfassende Meldung jährlich (§ 18a Abs. 9 UStG, #2717)", () =>
   it("steht nur bei Befreiung zur Wahl, mit den Voraussetzungen", () => {
     expect(karte({ frequency: "vierteljaehrlich" })).not.toContain("Zusammenfassende Meldung");
     const html = karte({ frequency: "keine" });
-    expect(html).toMatch(/<option value="quartal" selected="">vierteljährlich/);
-    expect(html).toMatch(/200\.000 €.*15\.000 €.*neuen Fahrzeuge/);
+    expect(html).toMatch(/role="combobox"[^>]*>(<[^>]+>)*vierteljährlich/);
+    expect(html).toMatch(/200\.000 €.*15\.000 €.*Neue Fahrzeuge/);
   });
 
   it("zeigt die gespeicherte Wahl, auch wenn sie aus dem Vorjahr kommt", () => {
     const html = karte({ frequency: "keine", zmJaehrlich: true, inherited: true });
-    expect(html).toContain("Eingestellt: keine Voranmeldung (befreit), ZM jährlich (ohne eigene Einstellung für 2027, aus dem Vorjahr übernommen)");
-    expect(html).toMatch(/<option value="jaehrlich" selected="">jährlich \(§ 18a Abs\. 9 UStG\)/);
+    expect(html).toContain(
+      "Eingestellt: keine Voranmeldung (befreit), Zusammenfassende Meldung jährlich (ohne eigene Einstellung für 2027, aus dem Vorjahr übernommen)",
+    );
+    expect(html).toMatch(/role="combobox"[^>]*>(<[^>]+>)*jährlich/);
   });
 });

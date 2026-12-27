@@ -7,6 +7,9 @@ import {
   VAT_FREQUENCIES,
   VAT_FREQUENCY_LABEL,
   type VatFrequency,
+  ZM_JAHR_EU_BIS,
+  ZM_JAHR_UMSATZ_BIS,
+  zmEuro,
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,11 +18,19 @@ import { useAction } from "../../lib/use-action.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatFrequency, type getVatPeriod } from "../../server/functions/vat.ts";
 import { Field } from "../Field.tsx";
+import { Select } from "../Select.tsx";
 import { zeitraumKurz } from "./zeitraum-kurz.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type FrequencyOverviewData = Awaited<ReturnType<typeof getVatPeriod>>["frequency"];
 type StartMonth = (typeof FREQUENCY_START_MONTHS)[number];
+
+const euro = (cents: number) => `${zmEuro(cents).toLocaleString("de-DE")} €`;
+const ZM_WAHL = [
+  { value: "quartal", label: "vierteljährlich" },
+  { value: "jaehrlich", label: "jährlich", description: "§ 18a Abs. 9 UStG" },
+];
+const ZM_HINWEIS = `Jährlich geht nur bis ${euro(ZM_JAHR_UMSATZ_BIS)} Umsatz und bis ${euro(ZM_JAHR_EU_BIS)} an Unternehmer im EU-Ausland, im Vorjahr und voraussichtlich in diesem Jahr. Neue Fahrzeuge darfst du nicht dorthin liefern.`;
 
 /**
  * Warum es keinen Vorschlag gibt und welche Steuer dann zählt (§ 18 Abs. 2 UStG). Ist die Gründung bekannt, bleibt außer dem
@@ -131,7 +142,7 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
             </select>
           )}
         </Field>
-        <Field label="Gilt ab">
+        <Field label="Gilt ab" hint={frequency === "keine" && !zmWaehlbar ? "Die Zusammenfassende Meldung jährlich gibt es nur ab Januar." : undefined}>
           {(control) => (
             <select {...control} value={fromMonth} onChange={(event) => setFromMonth(Number(event.target.value) as StartMonth)}>
               {FREQUENCY_START_MONTHS.map((m) => (
@@ -143,15 +154,9 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
           )}
         </Field>
         {zmWaehlbar && (
-          <Field
-            label="Zusammenfassende Meldung"
-            hint="Jährlich nur, wenn im Vorjahr und voraussichtlich in diesem Jahr alle Umsätze höchstens 200.000 € und die Lieferungen und Leistungen an Unternehmer im EU-Ausland höchstens 15.000 € betragen und du keine neuen Fahrzeuge dorthin lieferst."
-          >
+          <Field label="Zusammenfassende Meldung" hint={ZM_HINWEIS} style={{ gridColumn: "1 / -1" }}>
             {(control) => (
-              <select {...control} value={zmJaehrlich ? "jaehrlich" : "quartal"} onChange={(event) => setZmJaehrlich(event.target.value === "jaehrlich")}>
-                <option value="quartal">vierteljährlich</option>
-                <option value="jaehrlich">jährlich (§ 18a Abs. 9 UStG)</option>
-              </select>
+              <Select {...control} value={zmJaehrlich ? "jaehrlich" : "quartal"} options={ZM_WAHL} onChange={(wahl) => setZmJaehrlich(wahl === "jaehrlich")} />
             )}
           </Field>
         )}

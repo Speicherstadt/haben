@@ -155,9 +155,9 @@ Bist du das ganze Jahr von der Voranmeldung befreit, kannst du statt der Quartal
 - die Lieferungen und Leistungen an Unternehmer im EU-Ausland, zusammen gerechnet, im Vorjahr höchstens 15.000 € betrugen und im laufenden Jahr voraussichtlich nicht darüber liegen,
 - du keine neuen Fahrzeuge an Kunden mit USt-IdNr. in andere EU-Länder lieferst.
 
-Du wählst es beim [Voranmeldungszeitraum](#voranmeldungszeitraum) unter **Zusammenfassende Meldung**. Liegen Vorjahr oder Jahr laut Buchungen über einer der beiden Grenzen, warnt Haben beim Speichern und auf der Seite der Meldung; Umsätze von vor Haben und neue Fahrzeuge kennt es nicht. Folgejahre übernehmen die Wahl.
+Du wählst es beim [Voranmeldungszeitraum](#voranmeldungszeitraum) unter **Zusammenfassende Meldung**. Liegen Vorjahr oder Jahr laut Buchungen über einer der beiden Grenzen, warnt Haben beim Speichern und auf der Seite der Meldung; Umsätze von vor Haben und neue Fahrzeuge kennt es nicht.
 
-Es gibt dann eine Frist und eine Meldung im Jahr, mit den Jahressummen je USt-IdNr. und Umsatzart. Wo diese Seite vom Quartal spricht, gilt das Kalenderjahr. Ist für das Jahr schon ein Quartal gemeldet, geht der Wechsel erst ab dem nächsten Jahr, ebenso zurück nach einer Jahresmeldung.
+Es gibt dann eine Frist und eine Meldung im Jahr, mit den Jahressummen je USt-IdNr. und Umsatzart. Wo diese Seite vom Quartal spricht, gilt das Kalenderjahr. Ist für das Jahr schon ein Quartal gemeldet, geht der Wechsel erst ab dem nächsten Jahr, ebenso zurück nach einer Jahresmeldung. Solange eine Meldung gesendet wird oder unklar ist, ob sie angekommen ist, lehnt Haben den Wechsel ab.
 
 ### Woher die Zeilen kommen
 
@@ -184,12 +184,14 @@ Haben fasst alles je USt-IdNr. des Kunden und Umsatzart zusammen und meldet voll
 | Voranmeldungen des Quartals noch nicht alle gesendet | Hinweis; der Abgleich mit Kz 21 folgt danach. Bei Befreiung entfällt er |
 | Summe weicht von Kz 21 bzw. Kz 41 der gesendeten Voranmeldungen ab | Warnung. Bis zu einem Euro je Zeile und Voranmeldung ist Rundung; mehr heißt: Voranmeldung oder Meldung braucht eine Berichtigung. Die Meldung für das Kalenderjahr vergleicht Haben mit der gesendeten Umsatzsteuererklärung |
 | [Jährliche Meldung](#jährlich-bei-befreiung) über einer ihrer Grenzen | Warnung; klär mit dem Bundeszentralamt für Steuern, ob du je Quartal melden musst |
-| Mehr als 50.000 € Lieferungen im Quartal | Senden gesperrt: Die Meldung ist dann monatlich abzugeben (§ 18a Abs. 1 Satz 2 UStG), das kann Haben nicht; gib sie im BZStOnline-Portal ab |
-| Lieferungen im Quartal | Hinweis: Lagen sie in einem der vier vorangegangenen Quartale über 50.000 €, ist ebenfalls monatlich zu melden; für jede Lieferung gehört der Gelangensnachweis (§ 17a UStDV) zu den Unterlagen |
+| Quartal, obwohl jährlich gemeldet wird, oder umgekehrt | Senden und Vermerken gesperrt, mit Link zum richtigen Zeitraum |
+| Kalenderjahr läuft noch | Hinweis; Senden geht, spätere Umsätze brauchen aber eine Berichtigung |
+| Mehr als 50.000 € Lieferungen im Quartal (nicht bei jährlicher Meldung) | Senden gesperrt: Die Meldung ist dann monatlich abzugeben (§ 18a Abs. 1 Satz 2 UStG), das kann Haben nicht; gib sie im BZStOnline-Portal ab |
+| Lieferungen im Quartal | Hinweis, bei jährlicher Meldung nur der Gelangensnachweis: Lagen sie in einem der vier vorangegangenen Quartale über 50.000 €, ist ebenfalls monatlich zu melden; für jede Lieferung gehört der Gelangensnachweis (§ 17a UStDV) zu den Unterlagen |
 
 ### Senden
 
-Wie die Voranmeldung über ERiC ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)), mit demselben Zertifikat und eigener Hersteller-ID. Ein Quartal nimmt ERiC erst ab dem ersten Tag seines zweiten Monats an; das Kalenderjahr sendest du nach dem 31. Dezember. Die Frist ist erledigt, sobald die Meldung echt übermittelt ist; danach ändert sie niemand mehr.
+Wie die Voranmeldung über ERiC ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)), mit demselben Zertifikat und eigener Hersteller-ID. Ein Quartal nimmt ERiC erst ab dem ersten Tag seines zweiten Monats an; das Kalenderjahr sendest du am besten nach dem 31. Dezember. Die Frist ist erledigt, sobald die Meldung echt übermittelt ist; danach ändert sie niemand mehr.
 
 ### Außerhalb von Haben abgegeben
 

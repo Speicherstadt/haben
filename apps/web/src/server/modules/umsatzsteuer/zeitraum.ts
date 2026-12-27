@@ -13,6 +13,7 @@ import {
   settingAt,
   suggestFrequency,
   wechseltZurRegelbesteuerung,
+  ZM_JAHR,
   zmJaehrlich,
   type Cents,
   type FrequencySuggestion,
@@ -26,6 +27,8 @@ import { withActor } from "../../db/actor.ts";
 import { beginnDerBuecher } from "../buchhaltung/index.ts";
 import { type Company, kleinunternehmerHistory, kleinunternehmerStand, lastDayOfMonth, loadCompany, loadFrequencies } from "../stammdaten/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { today } from "../../today.ts";
+import { sendesperrenFreiHalten, SPERRE } from "../elster/index.ts";
 import { computeVatFigures } from "./vat-figures.ts";
 import { VatError } from "./vat.ts";
 import { gemeldeteZmZeitraeume } from "./zm-gemeldet.ts";
@@ -143,9 +146,23 @@ async function gemeldeteZmPruefen(tx: Tx, next: readonly VatFrequencySetting[], 
   );
 }
 
+/**
+ * Wechselt der Meldezeitraum der ZM, darf in diesen Jahren keine unterwegs oder ungeklärt sein: Sonst gingen dieselben
+ * Umsätze für das Quartal und das Kalenderjahr hinaus. Spätere Jahre als das nächste haben noch nichts zu melden.
+ */
+async function zmWechselSperren(tx: Tx, settings: readonly VatFrequencySetting[], next: readonly VatFrequencySetting[], abJahr: number): Promise<void> {
+  const bisJahr = Math.max(abJahr, kalenderjahr(today())) + 1;
+  const jahre = Array.from({ length: bisJahr - abJahr + 1 }, (_, i) => abJahr + i).filter((jahr) => zmJaehrlich(settings, jahr) !== zmJaehrlich(next, jahr));
+  await sendesperrenFreiHalten(
+    tx,
+    jahre.flatMap((year) => [41, 42, 43, 44, ZM_JAHR].map((month) => SPERRE.zm({ year, month }))),
+  );
+}
+
 /** Wie saveFrequency, in der Transaktion des Aufrufers (Fragen zur Einrichtung, #266) */
 export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<{ orphanedDrafts: string[] }> {
-  const { input, next } = mitZmWahl(await loadFrequencies(tx), eingabe);
+  const settings = await loadFrequencies(tx);
+  const { input, next } = mitZmWahl(settings, eingabe);
   const returns = await tx
     .select({ id: schema.vatReturns.id, year: schema.vatReturns.year, month: schema.vatReturns.month, status: schema.vatReturns.status })
     .from(schema.vatReturns)
@@ -158,6 +175,8 @@ export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<
       `Für ${labels} ist schon eine Voranmeldung gesendet, die zu diesem Zeitraum nicht passt. Gesendete Voranmeldungen bleiben, wie sie sind; wähle den Wechsel ab einem späteren Quartal.`,
     );
   }
+  // Erst sperren, dann lesen: So zählt auch eine Meldung, die eben noch unterwegs war
+  await zmWechselSperren(tx, settings, next, input.year);
   await gemeldeteZmPruefen(tx, next, input.year);
   await tx.delete(schema.vatFrequencies).where(and(eq(schema.vatFrequencies.year, input.year), gte(schema.vatFrequencies.fromMonth, input.fromMonth)));
   await tx.insert(schema.vatFrequencies).values({ ...input, updatedAt: new Date() });

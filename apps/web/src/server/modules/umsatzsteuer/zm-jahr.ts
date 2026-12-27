@@ -1,7 +1,8 @@
-import { formatEuro, periodRange, ZM_JAHR, ZM_JAHR_EU_BIS, ZM_JAHR_UMSATZ_BIS, type Cents } from "@haben/core";
+import { formatEuro, periodRange, ZM_JAHR, ZM_JAHR_EU_BIS, ZM_JAHR_UMSATZ_BIS, zmEuro, type Cents } from "@haben/core";
 import { and, desc, eq } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { istZmUmsatz, umsaetze } from "./zm-quellen.ts";
+import { computeVatFigures, type VatFigures } from "./vat-figures.ts";
+import { istZmUmsatz, quartaleVon } from "./zm-quellen.ts";
 
 /*
  * Zusammenfassende Meldung für das Kalenderjahr (§ 18a Abs. 9 UStG): Wer von den Voranmeldungen befreit ist, meldet einmal im
@@ -33,18 +34,21 @@ export async function kennzahlenDerErklaerung(year: number, q: Db | Tx): Promise
 export async function zmJahrGrenzen(year: number, q: Db | Tx): Promise<string[]> {
   const texte: string[] = [];
   for (const jahr of [year - 1, year]) {
-    const alle = await umsaetze({ year: jahr, month: ZM_JAHR }, q);
-    const summe = (umsatz: typeof alle) => umsatz.reduce((s, r) => s + r.base, 0);
+    const quartale: VatFigures[] = [];
+    for (const quartal of quartaleVon({ year: jahr, month: ZM_JAHR })) quartale.push(await computeVatFigures(quartal, q));
     const folge =
       jahr < year
         ? `Dann ist für ${year} je Quartal zu melden (§ 18a Abs. 9 UStG).`
         : "Jährlich melden darfst du nur, wenn das nicht zu erwarten war (§ 18a Abs. 9 UStG); klär mit dem Bundeszentralamt für Steuern, ob du je Quartal melden musst.";
-    const eu = summe(alle.filter(istZmUmsatz));
+    const eu = quartale.flatMap((f) => f.revenue.filter(istZmUmsatz)).reduce((s, r) => s + r.base, 0);
     if (eu > ZM_JAHR_EU_BIS) {
-      texte.push(`Leistungen und Lieferungen an Unternehmer im EU-Ausland ${jahr} laut Buchungen ${formatEuro(eu)}, mehr als 15.000 €. ${folge}`);
+      texte.push(
+        `Leistungen und Lieferungen an Unternehmer im EU-Ausland ${jahr} laut Buchungen ${formatEuro(eu)}, mehr als ${zmEuro(ZM_JAHR_EU_BIS).toLocaleString("de-DE")} €. ${folge}`,
+      );
     }
-    const gesamt = summe(alle);
-    if (gesamt > ZM_JAHR_UMSATZ_BIS) texte.push(`Umsätze ${jahr} laut Buchungen ${formatEuro(gesamt)}, mehr als 200.000 €. ${folge}`);
+    const gesamt = quartale.reduce((s, f) => s + f.kz81 + f.kz86 + f.kz87 + f.kz21 + f.kz45 + f.kz60 + f.kz48 + f.kz41 + f.kz43 + f.steuerfrei, 0);
+    if (gesamt > ZM_JAHR_UMSATZ_BIS)
+      texte.push(`Umsätze ${jahr} laut Buchungen ${formatEuro(gesamt)}, mehr als ${zmEuro(ZM_JAHR_UMSATZ_BIS).toLocaleString("de-DE")} €. ${folge}`);
   }
   return texte;
 }
