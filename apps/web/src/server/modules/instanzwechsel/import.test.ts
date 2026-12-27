@@ -1244,13 +1244,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select quote_reminder_days from company`).toEqual([{ quote_reminder_days: 7 }]);
   });
 
-  it("liest eine Datei der Version 53: ohne Schalter für Personenkonten aus der Kundennummer bleibt der dieser Instanz (#4174)", async () => {
+  it("liest eine Datei der Version 54: ohne Schalter für Personenkonten aus der Kundennummer bleibt der dieser Instanz (#4174)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.company.datevPersonenkontoAusNummer).toBe(true);
     const { datevPersonenkontoAusNummer: _p, ...company } = inhalt.company;
-    const alt = withChecksum({ ...inhalt, version: 53, company });
+    const alt = withChecksum({ ...inhalt, version: 54, company });
     await sql`insert into company (id, name, datev_personenkonto_aus_nummer) values (1, '', true)
       on conflict (id) do update set datev_personenkonto_aus_nummer = true`;
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
@@ -1556,6 +1556,24 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     // Die neue Instanz fragt danach nicht mehr (Firmenname und fragenAt aus der Datei, fragenFehlen in lib/einrichtung.ts)
     const { einrichtungStand } = await import("../auswertungen/index.ts");
     expect((await einrichtungStand(HEUTE)).stand.voranmeldung).toBe("vierteljaehrlich");
+  });
+
+  it("übernimmt die jährliche Zusammenfassende Meldung (#2717)", async () => {
+    await testinstanz();
+    await leeren(sql)`truncate vat_frequencies`;
+    await sql`insert into vat_frequencies(year, from_month, frequency, zm_jaehrlich) values
+      (2024, 1, 'keine', true), (2025, 1, 'vierteljaehrlich', false), (2026, 4, 'keine', true)`;
+    const text = await exportierenUndNeu();
+    await leeren(sql)`truncate vat_frequencies`;
+
+    await instanzwechsel.importSettings(actor, text, HEUTE);
+
+    expect(await sql`select year, from_month, zm_jaehrlich from vat_frequencies order by year`).toMatchObject([
+      { year: 2024, from_month: 1, zm_jaehrlich: true },
+      { year: 2025, from_month: 1, zm_jaehrlich: false },
+      // Ab 2027 jährlich: So steht es da, wenn 2025 nachträglich auf Quartale zurückgeht
+      { year: 2026, from_month: 4, zm_jaehrlich: true },
+    ]);
   });
 
   it("lehnt eine fremde Datei und eine aus einer neueren Version ab", async () => {

@@ -99,6 +99,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 53: Signatur unter Mails an Kunden mit dem Schalter für das Logo, je Markenprofil eine eigene (#4021). Eine ältere Datei hat
 // keine; die Einstellungen und Profile dieser Instanz behalten ihre (mailCommonSchema in mail/settings.ts, versandSchema in
 // stammdaten/uebernahme-gestaltung.ts).
-// 54: Schalter „DATEV-Personenkonten aus Kunden- und Lieferantennummer“ (datevPersonenkontoAusNummer, #4174). Eine ältere
+// 54: Zusammenfassende Meldung jährlich am Voranmeldungszeitraum (zmJaehrlich, #2717). Eine ältere Datei hat es nicht; es bleibt
+// bei der Meldung je Quartal (frequencySchema in import.ts, das Feld ist optional).
+// 55: Schalter „DATEV-Personenkonten aus Kunden- und Lieferantennummer“ (datevPersonenkontoAusNummer, #4174). Eine ältere
 // Datei hat keinen; die Instanz behält ihren (firmendatenUebernehmen).
-export const SETTINGS_EXPORT_VERSION = 54;
+export const SETTINGS_EXPORT_VERSION = 55;

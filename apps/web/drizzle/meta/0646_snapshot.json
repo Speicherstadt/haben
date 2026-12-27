@@ -1,5 +1,5 @@
 {
-  "id": "c41ab773-495f-42ef-8d7c-f03275b5a737",
+  "id": "2379042b-04b4-415b-8d7e-22b023a20db2",
   "prevId": "8f3b240b-b237-4505-8968-e4f8500381bd",
   "version": "7",
   "dialect": "postgresql",
@@ -6567,13 +6567,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "datev_personenkonto_aus_nummer": {
-          "name": "datev_personenkonto_aus_nummer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "journal_ab": {
           "name": "journal_ab",
@@ -29674,6 +29667,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "zm_jaehrlich": {
+          "name": "zm_jaehrlich",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -29699,6 +29699,10 @@
         "vat_frequencies_from_month": {
           "name": "vat_frequencies_from_month",
           "value": "\"vat_frequencies\".\"from_month\" in (1, 4, 7, 10)"
+        },
+        "vat_frequencies_zm_jaehrlich": {
+          "name": "vat_frequencies_zm_jaehrlich",
+          "value": "not \"vat_frequencies\".\"zm_jaehrlich\" or \"vat_frequencies\".\"frequency\" = 'keine'"
         }
       },
       "isRLSEnabled": false
@@ -31147,7 +31151,7 @@
       "checkConstraints": {
         "zm_filings_month": {
           "name": "zm_filings_month",
-          "value": "\"zm_filings\".\"month\" between 41 and 44"
+          "value": "\"zm_filings\".\"month\" between 41 and 45"
         }
       },
       "isRLSEnabled": false
@@ -31280,7 +31284,7 @@
       "checkConstraints": {
         "zm_submissions_month": {
           "name": "zm_submissions_month",
-          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 44)"
+          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 45)"
         }
       },
       "isRLSEnabled": false
