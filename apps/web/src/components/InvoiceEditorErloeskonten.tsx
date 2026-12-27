@@ -18,45 +18,46 @@ export function InvoiceEditorErloeskonten({ editor }: { editor: InvoiceEditorMod
   });
   if (quote) return null;
   const weggefallen = lines.flatMap((line, i) => (line.ownAccountId && !parsed[i]!.ownAccountId ? [nummern[i]] : []));
-  const hinweis = weggefallen.length > 0 && (
-    <p className="field-hint" role="status" style={{ margin: 0 }}>
-      Das Erlöskonto von Position {weggefallen.join(", ")} passt nicht mehr zu Steuer oder Rechnungsart. Gebucht wird auf das Standardkonto.
-    </p>
-  );
-  if (felder.length === 0) return hinweis || null;
+  const positionen = weggefallen.length === 1 ? "Position" : "den Positionen";
   const gewaehlt = felder.filter(({ value }) => value).length;
 
   return (
     <>
-      {hinweis}
-      <EinklappAbschnitt
-        id="rechnungs-erloeskonten"
-        titel="Erlöskonten"
-        kurz={gewaehlt ? `${gewaehlt} mit eigenem Konto` : undefined}
-        offen={offen}
-        onOffen={setOffen}
-      >
-        <p className="field-hint" style={{ margin: 0 }}>
-          {replaces
-            ? "Die Erlöskonten stammen aus der ersetzten Rechnung und bleiben fest."
-            : "Wähle ein eigenes Erlöskonto, wenn eine Position getrennt gebucht werden soll. Umsatzsteuer und EÜR ändern sich dadurch nicht."}
-        </p>
-        <div className="form-row cols-2">
-          {felder.map(({ line, eltern, value, nummer }) => (
-            <EigenesKontoWahl
-              key={line.key}
-              label={`Erlöskonto Position ${nummer}`}
-              leer="Standardkonto"
-              hint={line.description.trim() || null}
-              accounts={erloeskonten}
-              category={eltern}
-              value={value}
-              disabled={Boolean(replaces)}
-              onChange={(id) => editor.updateLine(line.key, { ownAccountId: id || null })}
-            />
-          ))}
-        </div>
-      </EinklappAbschnitt>
+      {/* Steht immer da: Eine Live-Region sagt nur an, was sich danach in ihr ändert (Field.tsx) */}
+      <p className="field-hint" aria-live="polite" style={{ margin: 0 }}>
+        {weggefallen.length > 0 &&
+          `Das Erlöskonto von ${positionen} ${weggefallen.join(", ")} passt nicht mehr zu Steuer oder Rechnungsart. Gebucht wird auf das Standardkonto.`}
+      </p>
+      {felder.length > 0 && (
+        <EinklappAbschnitt
+          id="rechnungs-erloeskonten"
+          titel="Erlöskonten"
+          kurz={gewaehlt ? `${gewaehlt} mit eigenem Konto` : undefined}
+          offen={offen}
+          onOffen={setOffen}
+        >
+          <p className="field-hint" style={{ margin: 0 }}>
+            {replaces
+              ? "Die Erlöskonten stammen aus der ersetzten Rechnung und bleiben fest."
+              : "Wähle ein eigenes Erlöskonto, wenn eine Position getrennt gebucht werden soll. Umsatzsteuer und EÜR ändern sich dadurch nicht."}
+          </p>
+          <div className="form-row cols-2">
+            {felder.map(({ line, eltern, value, nummer }) => (
+              <EigenesKontoWahl
+                key={line.key}
+                label={`Erlöskonto Position ${nummer}`}
+                leer="Standardkonto"
+                hint={line.description.trim() || null}
+                accounts={erloeskonten}
+                category={eltern}
+                value={value}
+                disabled={Boolean(replaces)}
+                onChange={(id) => editor.updateLine(line.key, { ownAccountId: id || null })}
+              />
+            ))}
+          </div>
+        </EinklappAbschnitt>
+      )}
     </>
   );
 }
