@@ -79,7 +79,8 @@ export function usePersonenkonten(initial: ContactInput, offen: boolean, neu: bo
   return { rollen, setRollen, stand, zeigen, zuruecksetzen, nummernLesen };
 }
 
-const kontaktNummern = (neu: boolean, kundennummer: string | null | undefined, lieferantennummer: string | null | undefined) => ({
+/** Was der Server für den Vorschlag braucht (getNaechstePersonenkonten); eine Kundennummer von Haben bekommt nur ein neuer Kontakt */
+export const kontaktNummern = (neu: boolean, kundennummer: string | null | undefined, lieferantennummer: string | null | undefined) => ({
   kundennummer: String(personenkontoAusNummer("debitor", kundennummer) ?? ""),
   lieferantennummer: String(personenkontoAusNummer("kreditor", lieferantennummer) ?? ""),
   kundennummerVergeben: neu && !kundennummer,
