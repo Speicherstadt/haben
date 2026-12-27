@@ -156,6 +156,8 @@ export function invoicePosting(
     const teile = vorgabe ?? (steuer === "jeErloes" ? korrekturNachKost1(tax, gewichte, rate, 10_000) : nachKost1(tax, gewichte));
     lines.push(...steuerzeilen(teile, index, (betrag) => side(taxAccounts[vatRate(rate)], betrag, false, code)));
   }
+  // Eine Kaution ist zurückzuzahlen: Verbindlichkeit statt Erlös, ohne Steuerschlüssel (kaution.ts)
+  if (totals.kaution) lines.push(side(accounts.erhalteneKautionen, totals.kaution, false, null));
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
 }
 
@@ -247,6 +249,9 @@ export function invoiceWriteOffPosting(
       }
     }
   }
+  // Was über die Anteile hinausgeht, ist Kaution: Nie gezahlt, ist sie auch nicht zurückzuzahlen
+  const kaution = totals.kaution ? amount - shares.reduce((sum, s) => sum + s.base + s.tax, 0) : 0;
+  lines.push(side(accounts.erhalteneKautionen, kaution, true, null));
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
 }
 
