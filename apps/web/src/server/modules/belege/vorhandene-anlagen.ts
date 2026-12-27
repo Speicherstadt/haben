@@ -31,6 +31,15 @@ export async function mitVorhandenenAnlagen<A extends Angaben>(q: Db | Tx, angab
   return { ...angaben, asset: aktuell(angaben.asset), furtherAssets: angaben.furtherAssets?.map((a) => aktuell(a)) ?? null };
 }
 
+/** Für ein Duplikat: Aus einer inzwischen gelöschten Anlage wird ein neues Anlagegut mit ihren gespeicherten Angaben */
+export async function ohneGeloeschteAnlagen(q: Db | Tx, { asset, furtherAssets }: Angaben): Promise<Angaben> {
+  const ids = [asset, ...(furtherAssets ?? [])].flatMap((a) => (a?.assetId ? [a.assetId] : []));
+  if (ids.length === 0) return { asset, furtherAssets };
+  const anlagen = await assetsForDocument(q, ids);
+  const bereinigt = <T extends Document["asset"]>(a: T): T => (a?.assetId && !anlagen.has(a.assetId) ? { ...a, assetId: undefined } : a);
+  return { asset: bereinigt(asset), furtherAssets: furtherAssets?.map((a) => bereinigt(a)) ?? null };
+}
+
 /** Sperrt vorhandene Anlagen vor dem ersten Schreiben, in derselben Reihenfolge wie die AfA: erst Anlagen, dann Audit-Log */
 export async function sperreVorhandeneAnlagen(tx: Tx, doc: Angaben): Promise<void> {
   const ids = [doc.asset, ...(doc.furtherAssets ?? [])].flatMap((a) => (a?.assetId ? [a.assetId] : []));
