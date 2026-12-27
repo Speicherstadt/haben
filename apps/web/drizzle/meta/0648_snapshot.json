@@ -1,5 +1,5 @@
 {
-  "id": "c115fec2-3423-4bf0-af59-3656b04cbb0e",
+  "id": "6da342b1-d476-4cda-9d81-9766d3a0b191",
   "prevId": "470ed1cd-f452-4f05-a953-cb16a4ae8483",
   "version": "7",
   "dialect": "postgresql",
@@ -6338,6 +6338,20 @@
         },
         "schlusssatz_angebot": {
           "name": "schlusssatz_angebot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zahlungslink": {
+          "name": "zahlungslink",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zahlungslink_text": {
+          "name": "zahlungslink_text",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -21341,12 +21355,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "attachments": {
           "name": "attachments",
           "type": "text[]",
@@ -21433,19 +21441,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_contact_id_contacts_id_fk": {
-          "name": "mail_log_contact_id_contacts_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
           ],
           "columnsTo": [
             "id"
