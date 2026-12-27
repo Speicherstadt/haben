@@ -3,12 +3,12 @@ import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import {
   advancePayments,
+  anzahlungenImStorno,
   anzahlungsAbzuege,
   invoiceTaxReader,
   invoiceTotalsById,
   leistungstag,
   rechnungKost1Gewichte,
-  wiederAbgezogeneAnzahlungen,
 } from "../rechnungen/index.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 
@@ -116,8 +116,8 @@ export async function ausbuchungenNachLeistung(period: VatPeriod, behandlungen: 
 }
 
 /**
- * Was den offenen Betrag eines mindernden Belegs ändert: Zahlung, Ausbuchung, Verrechnung und die Anzahlung, die eine neue
- * Schlussrechnung wieder abzieht (Bemessungsgrundlage, Rückzahlung negativ)
+ * Was den offenen Betrag eines mindernden Belegs ändert: Zahlung, Ausbuchung, Verrechnung und die abgezogene Anzahlung, die
+ * erstattet ist oder in einer neuen Schlussrechnung zählt (anzahlungenImStorno); Bemessungsgrundlage, Rückzahlung negativ
  */
 type Ausgleich = { date: string; base: number };
 
@@ -126,7 +126,7 @@ async function ausgleicheJeBeleg(ids: string[], q: Db | Tx): Promise<Map<string,
   const dazu = (id: string, ausgleich: Ausgleich) => result.set(id, [...(result.get(id) ?? []), ausgleich]);
   if (ids.length === 0) return result;
   for (const p of await advancePayments(ids, q, "plan")) dazu(p.invoiceId, { date: p.date, base: p.shares.reduce((s, x) => s + x.base, 0) });
-  for (const { stornoId, date, base } of await wiederAbgezogeneAnzahlungen(ids, q)) dazu(stornoId, { date, base });
+  for (const { stornoId, date, base } of await anzahlungenImStorno(ids, q)) dazu(stornoId, { date, base });
   return result;
 }
 
@@ -243,11 +243,13 @@ function tageDerKette(verlauf: AdvanceVatChange[], { belege, ausgleiche }: Minde
  * jeder Beleg auf 0.
  *
  * Ist die Rechnung nicht voll bezahlt, hält die Kette weniger: Der offene Rest geht zuerst von den Korrekturen ab, von der
- * ältesten an, dann von den Stornos im Verhältnis dessen, was auf sie noch offen ist.
+ * ältesten an, dann von den Stornos im Verhältnis ihres Entgelts abzüglich dessen, was darauf schon gezahlt ist.
  */
 function bestandAm(date: string, gehalten: number, { belege, ausgleiche, entgelte }: MinderndeKette): Bestand {
   const bestand = new Map<string | null, number>();
   const bisHeute = (id: string) => (ausgleiche.get(id) ?? []).filter((a) => a.date <= date);
+  // Eine Rückzahlung kann vor dem Datum ihrer Korrektur liegen: Bis dahin steht sie negativ gegen eine andere Korrektur, auch
+  // wenn die Kette zusammen nichts hält
   const amTag = belege.filter((b) => b.issueDate <= date || bisHeute(b.id).length > 0);
   if (gehalten === 0 && amTag.some((b) => b.storno && b.issueDate <= date)) return bestand;
   for (const { id, issueDate } of amTag) bestand.set(id, zusammen(bisHeute(id).map((a) => a.base)) - (issueDate <= date ? entgelte.get(id)! : 0));
