@@ -61,7 +61,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
 | `invoices` | Ausgangsrechnungen, Stornos und Korrekturen mit PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`), XML, SHA-256 und umsatzsteuerlicher Behandlung | gesperrt ab Festschreibung, Audit ohne PDF/XML |
-| `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart, Ansprechpartner des Kunden | Audit |
+| `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart, Ansprechpartner des Kunden, [Laufzeit und Kündigungsfrist](fristen.md#vertragsfristen) des Vertrags | Audit |
 | `recurring_invoice_attachments` | PDF-Anhänge einer Vorlage für wiederkehrende Rechnungen: Dateiname, Größe, SHA-256, `next_only` für nur die nächste Rechnung; der Lauf legt sie als `invoice_attachments` an die Rechnung | änderbar, Audit |
 | `dunnings` | Zahlungserinnerungen und Mahnungen mit Stufe, Frist, Gebühr, Pauschale, Zinsen und PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`) | nur anhängen, Audit mit SHA-256 statt PDF |
 | `dunning_holds` | Rechnungen, die bis zu einem Datum nicht gemahnt werden, mit internem Grund (#4051); außerhalb jedes Siegels | löschbar, Audit, kein `TRUNCATE` |
@@ -84,7 +84,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `documents` | Eingangsbelege | gesperrt ab Buchung, Teil des Siegels, Audit |
 | `document_amounts` | Beträge eines Belegs je Steuersatz und Vorsteueranteil des Satzes (`vorsteuer_anteil`: im Entwurf die abweichende Angabe, leer = Beleganteil; gebucht der angewandte, leer bei einem gemischten Satz) | gesperrt mit dem Beleg, Audit |
 | `extraction_key` | Zugang der KI-Auslesung aus den Einstellungen (Anthropic, OpenAI, OpenRouter, Ollama oder eigener Dienst; eine Zeile), Schlüssel verschlüsselt in `ciphertext` | Audit ohne den Schlüssel |
-| `recurring_documents` | Dauerbelege mit Positionen und Privatanteil als Entnahmezeile | änderbar, Audit; die Belege selbst wie jeder Beleg |
+| `recurring_documents` | Dauerbelege mit Positionen, Privatanteil als Entnahmezeile sowie [Laufzeit und Kündigungsfrist](fristen.md#vertragsfristen) des Vertrags | änderbar, Audit; die Belege selbst wie jeder Beleg |
 | `recurring_document_dismissals` | Gegenparteien (IBAN, sonst Name), deren regelmäßige Abbuchung nicht mehr als Dauerbeleg vorgeschlagen wird (#4063); außerhalb jedes Siegels | Audit, kein `TRUNCATE` |
 | `document_splits` | Positionen eines Belegs (#271, #1975, [Entscheidung](adr/belege-positionen.md)); an einer Entnahme in `allocation`, wie ihr Betrag entstand ([Entscheidung](adr/positionen-allocation.md)); `vorsteuer_anteil` hält beim Buchen den Abzug je Position fest und ist bei einem gemischten Satz die Quelle; `asset_number` nennt bei Anlagegütern die Anlage der Position (leer oder 1 = Angaben am Beleg, ab 2 `documents.further_assets`, #1469) | gesperrt mit dem Beleg, Teil seines Siegels, Audit |
 | `file_texts` | Ausgelesener Text von Dateien für die Suche (#2160, [Entscheidung](adr/suche-pdf-text.md)) | abgeleitet und neu erzeugbar, kein Siegel, Audit, kein `TRUNCATE` |

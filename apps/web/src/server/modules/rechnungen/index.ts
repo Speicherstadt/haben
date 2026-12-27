@@ -226,6 +226,7 @@ export {
   removeRecurringAttachment,
 } from "./recurring-attachments.ts";
 export { recurringPreview, type RecurringPreviewInput, recurringPreviewSchema } from "./recurring-preview.ts";
+export { recurringKuendigungAbhaken, recurringKuendigungOeffnen } from "./recurring-kuendigung.ts";
 export { recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
 export { lastFinalizedByCircle, startRunning, type NumberKind } from "./number-counter.ts";
 export {

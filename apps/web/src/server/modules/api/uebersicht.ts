@@ -57,7 +57,9 @@ export const overviewSchema = z
       .array(z.object({ notice: z.string().describe("Bescheid"), period: z.string().describe("Veranlagungszeitraum"), deadline: isoDate }))
       .describe("Laufende Einspruchsfristen aus Bescheiden"),
     elsterCertificateValidUntil: isoDate.nullable().describe("Ablauf des ELSTER-Zertifikats; null ohne Zertifikat"),
-    nextDeadlines: z.array(z.object({ date: isoDate, title: z.string(), url: z.url() })).describe("Die nächsten fünf offenen Fristen"),
+    nextDeadlines: z
+      .array(z.object({ date: isoDate, title: z.string(), url: z.url() }))
+      .describe("Die nächsten fünf offenen Fristen ohne Kündigungstage von Verträgen"),
   })
   .register(responseSchemas, { id: "Overview" });
 

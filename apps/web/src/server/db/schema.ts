@@ -84,6 +84,8 @@ import {
   type Prozent,
   PAYMENT_PROVIDER_KEYS,
   INVOICE_RECURRENCE_PATTERN,
+  KUENDIGUNGSFRIST_PATTERN,
+  VERLAENGERUNG_MAX_MONATE,
   PLANPOSTEN_RHYTHMEN,
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
@@ -3409,6 +3411,31 @@ export const journalLines = pgTable(
 );
 
 /**
+ * Laufzeit und Kündigung des Vertrags hinter einer Vorlage (#4050), alles freiwillig; die Termine rechnet `vertragslaufzeit.ts`
+ * (core) daraus. Auf Buchungen und angelegte Belege wirkt nichts davon.
+ */
+const vertragslaufzeitSpalten = () => ({
+  /** Letzter Tag der Mindestlaufzeit */
+  minTermEnd: date("min_term_end", { mode: "string" }),
+  /** So viele Monate verlängert sich der Vertrag danach jeweils; leer = ohne festes Ende */
+  renewalMonths: smallint("renewal_months"),
+  /** Kündigungsfrist zum Ende der Laufzeit als Dauer nach ISO 8601: P1W bis P99M */
+  noticePeriod: text("notice_period"),
+  /** Vertragsende, zu dem die Kündigung abgehakt ist; ab der nächsten Laufzeit ohne Wirkung */
+  noticeDoneFor: date("notice_done_for", { mode: "string" }),
+});
+
+const vertragslaufzeitChecks = (name: string, t: Record<"minTermEnd" | "renewalMonths" | "noticePeriod" | "noticeDoneFor", AnyPgColumn>) => [
+  check(`${name}_notice_period`, sql`${t.noticePeriod} ~ ${sql.raw(`'${KUENDIGUNGSFRIST_PATTERN.source}'`)}`),
+  check(`${name}_renewal_months`, sql`${t.renewalMonths} between 1 and ${sql.raw(String(VERLAENGERUNG_MAX_MONATE))}`),
+  // Ohne Mindestlaufzeit steht kein Vertragsende fest, ohne Frist kein Kündigungstag
+  check(
+    `${name}_contract_term`,
+    sql`(${t.minTermEnd} is null) = (${t.noticePeriod} is null) and (${t.minTermEnd} is not null or (${t.renewalMonths} is null and ${t.noticeDoneFor} is null))`,
+  ),
+];
+
+/**
  * Dauerbelege (Roadmap Platz 8): Vorlage für wiederkehrende Ausgaben wie Miete, Versicherung, Leasing oder Abos. Ein
  * Hintergrundjob legt zu jedem fälligen Termin einen Eingangsbeleg „Zu prüfen“ an (documents.recurring_document_id),
  * mit dem hinterlegten Vertrag bzw. der Dauerrechnung als Datei. Änderungen gelten nur für künftige Belege, die
@@ -3450,6 +3477,7 @@ export const recurringDocuments = pgTable(
     startDate: date("start_date", { mode: "string" }),
     nextDate: date("next_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
+    ...vertragslaufzeitSpalten(),
     /** Fällig am = Termin plus so viele Tage */
     dueDays: smallint("due_days").notNull().default(0),
     /**
@@ -3479,6 +3507,7 @@ export const recurringDocuments = pgTable(
     ),
     check("recurring_documents_active_file", sql`${t.status} <> 'aktiv' or ${t.sha256} is not null`),
     check("recurring_documents_kleinbetrag", sql`not (${t.taxShown} and ${t.kleinbetrag})`),
+    ...vertragslaufzeitChecks("recurring_documents", t),
     index("recurring_documents_sha256").on(t.sha256),
     index("recurring_documents_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("recurring_documents_supplier_name_trgm_idx").using("gin", sql`haben_unaccent(${t.supplierName}) gin_trgm_ops`),
@@ -6627,6 +6656,7 @@ export const recurringInvoices = pgTable(
     anchorDay: smallint("anchor_day").notNull(),
     nextDate: date("next_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
+    ...vertragslaufzeitSpalten(),
     servicePeriod: text("service_period", { enum: SERVICE_PERIOD_KEYS }).notNull().default("laufend"),
     /** entwurf = nur anlegen, festschreiben = Nummer ziehen und buchen */
     mode: text("mode", { enum: ["entwurf", "festschreiben"] })
@@ -6644,6 +6674,7 @@ export const recurringInvoices = pgTable(
   (t) => [
     check("recurring_recurrence", sql`${t.recurrence} ~ ${sql.raw(`'${INVOICE_RECURRENCE_PATTERN.source}'`)}`),
     check("recurring_anchor_day", sql`${t.anchorDay} between 1 and 31`),
+    ...vertragslaufzeitChecks("recurring", t),
     index("recurring_invoices_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
   ],
 );
