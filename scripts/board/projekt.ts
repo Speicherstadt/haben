@@ -18,7 +18,7 @@ export function boardInhaber(): string {
   return boardAusDatei().owner;
 }
 
-/** Ein Fork, der die Datei unverändert übernommen hat, bricht ab, statt Karten auf das Board von Haben zu schreiben */
+/** Speicherstadt und 3 sind das Board von Haben (zieht es um, hier mitziehen): Ein Fork, der die Datei unverändert übernommen hat, bricht ab, statt Karten auf das Board von Haben zu schreiben */
 export function boardNummer(): number {
   const { owner, nummer } = boardAusDatei();
   const variable = process.env.BOARD_NUMMER?.trim();

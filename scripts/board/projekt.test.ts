@@ -7,6 +7,13 @@ import { boardLink, boardNummer } from "./projekt.ts";
 import { STATUS } from "./regel.ts";
 import { entscheiden, textZugewiesen } from "./uebernahme.ts";
 
+// Feste Werte statt der echten Datei: Ein Fork trägt dort sein Board ein, und die Tests müssen auch dann grün sein
+const HABEN_DATEI = vi.hoisted(() => ({
+  board: { owner: "Speicherstadt", nummer: 3 },
+  uebernehmen: "https://haben.app/mitwirken.html#etwas-übernehmen",
+}));
+vi.mock("../../.github/werkbank.json", () => ({ default: HABEN_DATEI }));
+
 const URL_HABEN = "https://github.com/orgs/Speicherstadt/projects/3";
 const URL_ANDERES = "https://github.com/orgs/Speicherstadt/projects/7";
 
@@ -22,7 +29,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  vi.doUnmock("../../.github/werkbank.json");
 });
 
 describe("Board aus BOARD_NUMMER", () => {
@@ -87,7 +93,6 @@ describe("Board aus BOARD_NUMMER", () => {
   });
 });
 
-const URL_ANLEITUNG = "https://haben.app/mitwirken.html#etwas-übernehmen";
 const FORK_ANLEITUNG = "https://example.org/mitmachen.html";
 const FORK = { board: { owner: "Beispiel", nummer: 7 }, uebernehmen: FORK_ANLEITUNG };
 
@@ -138,7 +143,16 @@ describe("Board und Links aus .github/werkbank.json", () => {
     vi.stubEnv("BOARD_NUMMER", undefined);
     const text = textZugewiesen("alice", "Geplant");
     expect(text).toContain(URL_HABEN);
-    expect(text).toContain(`[Etwas übernehmen](${URL_ANLEITUNG})`);
+    expect(text).toContain(`[Etwas übernehmen](${HABEN_DATEI.uebernehmen})`);
+  });
+
+  it("kommen aus der Datei, wie sie im Repository liegt", async () => {
+    vi.stubEnv("BOARD_NUMMER", undefined);
+    const { default: datei } = await vi.importActual<{ default: typeof HABEN_DATEI }>("../../.github/werkbank.json");
+    const { textZugewiesen } = await mitDatei(datei);
+    const text = textZugewiesen("alice", "Geplant");
+    expect(text).toContain(`https://github.com/orgs/${datei.board.owner}/projects/${datei.board.nummer}`);
+    expect(text).toContain(`[Etwas übernehmen](${datei.uebernehmen})`);
   });
 
   it("nimmt `/übernehmen` mit anderer Datei Board 7 und verlinkt die andere Anleitung", async () => {
