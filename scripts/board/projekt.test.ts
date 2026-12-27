@@ -176,6 +176,17 @@ describe("Board und Links aus .github/werkbank.json", () => {
     expect(projekte).toEqual([{ owner: "Beispiel", number: 7 }]);
   });
 
+  it.each([
+    ["Speicherstadt", 7],
+    ["Beispiel", 3],
+  ])("ist in einem anderen Repository ohne Variable das eigene Board %s/%i", async (owner, nummer) => {
+    vi.stubEnv("GITHUB_REPOSITORY", "Speicherstadt/haben-at");
+    vi.stubEnv("BOARD_NUMMER", "");
+    const { boardLink, boardNummer } = await mitDatei({ ...FORK, board: { owner, nummer } });
+    expect(boardNummer()).toBe(nummer);
+    expect(boardLink()).toBe(`[Board](https://github.com/orgs/${owner}/projects/${nummer})`);
+  });
+
   it("lässt BOARD_NUMMER vorgehen", async () => {
     vi.stubEnv("BOARD_NUMMER", "9");
     const { boardNummer } = await mitDatei(FORK);
