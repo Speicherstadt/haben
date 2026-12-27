@@ -1,4 +1,5 @@
 import {
+  KAUTION_IN_KORREKTUR,
   arbeitskostenFelder,
   computeInvoice,
   discountColumns,
@@ -109,6 +110,7 @@ function draftValues(
   kind = "rechnung",
   basis?: CorrectionBasis,
 ) {
+  if (kind === "korrektur" && lines.some((line) => line.kaution)) throw new InvoiceError(`${KAUTION_IN_KORREKTUR}.`);
   const priceMode = effectivePriceMode(input);
   const own = computeInvoice(lines, priceMode, input.discount ?? null);
   // Gebucht wird in Euro: bei Fremdwährung je Satz mit dem Kurs umgerechnet

@@ -1,4 +1,4 @@
-import { formatRateMonth, kautionProblem, outgoingTaxIssues, rateMonth, TAX_TREATMENTS, type InvoiceTotals } from "@haben/core";
+import { formatRateMonth, KAUTION_IN_KORREKTUR, kautionProblem, outgoingTaxIssues, rateMonth, TAX_TREATMENTS, type InvoiceTotals } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -67,8 +67,9 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     const leistungstag = replacementPerformanceDate(invoice, await loadReplacement(invoice, q));
     const amLeistungstag = await kleinunternehmerAmLeistungstag(company, invoice.taxTreatment, leistungstag, q);
     issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer, land.inland, amLeistungstag));
-    issues.push(...(await pflichtfeldIssues(q, lines, invoice.groupedNumbering)), ...kautionIssues(invoice, lines));
+    issues.push(...(await pflichtfeldIssues(q, lines, invoice.groupedNumbering)));
   }
+  issues.push(...kautionIssues(invoice, lines));
   issues.push(...(await versteuerungIssues(company, invoice.issueDate, q)));
   issues.push(...buyerIssues(company.invoiceNumberFormat, contact, data.corrects, company.invoiceCounterPerCustomer));
   // § 13b Abs. 4 Satz 2 UStG: Bei Anzahlungen auf eine Bauleistung entsteht die Steuer des Kunden mit der Zahlung, Kz 60
@@ -103,7 +104,10 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     issues.push(...(await storedDeductionProblems(invoice, lines, q)));
     const excess = deductionExcess(invoice);
     if (excess) issues.push(excess);
-  } else if (invoice.kind === "rechnung" && invoice.gross <= 0) issues.push("Gesamtbetrag muss positiv sein");
+  } else if (invoice.kind === "rechnung" && invoice.net + invoice.tax <= 0) {
+    // Ohne die Kaution: Sie darf eine Rechnung ohne Leistung oder mit negativem Entgelt nicht über 0 heben (#1664)
+    issues.push(invoice.gross > 0 ? "Eine Rechnung braucht neben der Kaution eine Leistung mit positivem Betrag" : "Gesamtbetrag muss positiv sein");
+  }
   if (invoice.kind === "korrektur" && invoice.gross >= 0) issues.push("Eine Rechnungskorrektur muss den Betrag mindern");
   if (invoice.quoteId) issues.push(...(await quoteIssues(invoice, invoice.quoteId, lines, q)));
   issues.push(...(await otherBillingPathIssues(invoice, q)), ...(await deliveryNoteProblems(q, invoice, lines)));
@@ -132,9 +136,10 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   return issues;
 }
 
-/** Was an einer Rechnung mit Kaution nicht passt; ohne eine Leistung wäre sie keine Rechnung (§ 14 Abs. 1 Satz 1 UStG) */
+/** Was an einer Rechnung mit Kaution nicht passt. Das Storno übernimmt sie, eine Korrektur könnte mit ihr Entgelt der Umsatzsteuer entziehen. */
 function kautionIssues(invoice: Invoice, lines: InvoiceLine[]): string[] {
-  if (lines.length > 0 && lines.every((line) => line.kaution)) return ["Eine Rechnung braucht neben der Kaution mindestens eine Leistung"];
+  if (invoice.kind === "storno") return [];
+  if (invoice.kind === "korrektur") return lines.some((line) => line.kaution) ? [KAUTION_IN_KORREKTUR] : [];
   const problem = kautionProblem({ ...invoice, lines: lines.map((line) => lineInputOf(line)) });
   return problem ? [problem] : [];
 }

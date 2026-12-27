@@ -27,6 +27,8 @@ interface BelegMitKaution {
 /** Eine Korrektur mindert das Entgelt je Steuersatz; wie sie eine Kaution mindert oder zurückgibt, bildet Haben noch nicht ab */
 export const KORREKTUR_MIT_KAUTION = "Eine Rechnung mit Kaution lässt sich noch nicht korrigieren. Storniere sie und stell sie neu aus";
 
+export const KAUTION_IN_KORREKTUR = "Eine Kaution geht nicht in einer Rechnungskorrektur";
+
 /** `feld`: wo der Editor die Meldung zeigt, `position` an der Kaution selbst */
 export interface KautionBefund {
   feld: "position" | "currency" | "tax" | "skonto";

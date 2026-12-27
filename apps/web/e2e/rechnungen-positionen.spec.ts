@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { abzugEinspielen } from "./abzug.ts";
 import { axeVerstoesse, bestaetigen, CUSTOMERS, durchlaufSeite, editorMenue, enterFreeText, kundeWaehlen, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { editorAbschnittKopf, editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -100,17 +101,18 @@ test("Rechnung: Position als Kaution berechnen, speichern und festschreiben (#16
   await beschreibung(page, "2").fill("Kaution Lastenrad");
   await preis(page, "2").fill("200,00");
   await menue(page, "2").click();
-  await page.getByRole("menuitem", { name: "Als Kaution berechnen", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Als Kaution berechnen/ }).click();
   await expect(positionen(page).getByLabel("Rabatt Position 2, Prozent oder Betrag")).toBeDisabled();
   await expect(positionen(page).locator(".summen-gesamt")).toContainText(/319,00\s*€/);
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Was eine Kaution ausschließt, steht am auslösenden Feld: Speichern klappt dessen Abschnitt auf und springt hin
   const waehrung = page.getByLabel("Währung", { exact: true });
-  await page.locator("summary").filter({ hasText: "Steuer und Währung" }).click();
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await waehrung.fill("USD");
   await page.keyboard.press("Escape");
-  await page.locator("summary").filter({ hasText: "Steuer und Währung" }).click();
+  await editorAbschnittKopf(page, "Steuer und Währung").click();
+  await expect(waehrung).toBeHidden();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(waehrung).toBeFocused();
   await expect(waehrung).toHaveAccessibleDescription(/Eine Kaution geht nur in Euro/);

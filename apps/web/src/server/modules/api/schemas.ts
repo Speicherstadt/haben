@@ -84,8 +84,16 @@ export const page = <T extends z.ZodType>(item: T) =>
 
 const draftFields = draftSchema.shape;
 // Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten; den Gesamtrabatt nimmt der Entwurf
+// Eine Kaution (#1664) nehmen nur Rechnungsentwürfe an (invoiceDraftLineInputSchema)
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
-const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
+const lineFields = draftFields.lines.element.omit({
+  kaution: true,
+  discount: true,
+  confirmationPosition: true,
+  deliveryNoteId: true,
+  kost1Id: true,
+  kost2Id: true,
+}).shape;
 
 export const ARBEITSANTEIL =
   "Nur dieser Teil ist Arbeit (§ 35a EStG): prozent in Basispunkten (6000 = 60 %) oder betrag in Cent je Einheit, höchstens der Einzelpreis; nur mit arbeitskosten true. null = die ganze Position";
@@ -126,7 +134,7 @@ export const lineInputSchema = z
 /** Position eines Rechnungsentwurfs; eine Kaution (#1664) gibt es in Angeboten und wiederkehrenden Rechnungen nicht */
 const invoiceDraftLineInputSchema = lineInputSchema
   .extend({
-    kaution: lineFields.kaution.describe(
+    kaution: draftFields.lines.element.shape.kaution.describe(
       "Kaution: zählt nur zum Gesamtbetrag und bucht auf „Erhaltene Kautionen“ statt auf Erlöse. Nur auf normalen Rechnungen in Euro, mit taxRate 0 und unitPrice über 0, ohne arbeitskosten und Skonto (`skonto: []`). Fehlt = nein",
     ),
   })
