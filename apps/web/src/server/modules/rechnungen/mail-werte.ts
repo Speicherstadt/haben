@@ -86,9 +86,9 @@ export function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValue
 /** Vereinbarung über Ratenzahlung (#4065) in der Sprache der Rechnung, wie das Schreiben */
 export function ratenzahlungValues(raten: readonly Rate[], invoice: typeof schema.invoices.$inferSelect): MailValues<"ratenzahlung"> {
   const t = texts(invoice.language);
-  const { art, nummer, datum, kunde, ansprechpartner } = invoiceValues(invoice, "");
+  const { art, nummer, datum, kunde, kundennummer, ansprechpartner } = invoiceValues(invoice, "");
   return {
-    ...{ art, nummer, datum, kunde, ansprechpartner },
+    ...{ art, nummer, datum, kunde, kundennummer, ansprechpartner },
     betrag: t.money(raten.reduce((s, r) => s + r.amount, 0)),
     anzahl: String(raten.length),
     termin: t.date(raten[0]!.dueDate),

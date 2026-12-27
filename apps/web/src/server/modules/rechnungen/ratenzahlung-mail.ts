@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
-import { copyAddress, MailError, send } from "../mail/index.ts";
+import { copyAddress, MailError, mitSignatur, send } from "../mail/index.ts";
 import { withCurrentBuyer } from "./invoice-document.ts";
-import { blindCopy, legalSignature, loadInvoice, mailBody, type OutgoingMail, outgoingMailSchema } from "./invoice-mail.ts";
+import { blindCopy, loadInvoice, type OutgoingMail, outgoingMailSchema, pflichtangaben, signaturVorschau } from "./invoice-mail.ts";
 import { listInvoices } from "./invoices.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
@@ -32,7 +32,7 @@ async function lade(id: string) {
 export async function ratenzahlungMailDraft(id: string, senderName = "") {
   const { plan, invoice, schreiben } = await lade(id);
   const versand = await belegVersand(invoice);
-  const { company, settings } = versand;
+  const { settings } = versand;
   const templates = mailChoices(versand, "ratenzahlung", invoice.language, ratenzahlungValues(plan.installments, invoice), senderName);
   const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
   return {
@@ -42,7 +42,7 @@ export async function ratenzahlungMailDraft(id: string, senderName = "") {
     body: templates[0]!.body,
     templates,
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
-    signature: legalSignature(company, invoice.language),
+    ...signaturVorschau(versand, invoice.language),
     attachments: [schreiben.filename],
     absender: markenAbsender(versand),
     configured: Boolean(settings),
@@ -53,7 +53,7 @@ export async function ratenzahlungMailDraft(id: string, senderName = "") {
 export async function sendRatenzahlungMail(actor: string, id: string, input: OutgoingMail) {
   const mail = outgoingMailSchema.parse(input);
   const { invoice, schreiben } = await lade(id);
-  const { settings, company, marke } = await belegVersand(invoice);
+  const { settings, company, marke, signatur } = await belegVersand(invoice);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   const ansprechpartner = ansprechpartnerEmailOf(invoice.buyer);
   return send(actor, {
@@ -63,7 +63,7 @@ export async function sendRatenzahlungMail(actor: string, id: string, input: Out
     ...blindCopy(mail, settings),
     ...(marke ? { absender: marke } : {}),
     subject: mail.subject,
-    ...mailBody(mail.body, legalSignature(company, invoice.language)),
+    ...mitSignatur(mail.body, signatur, pflichtangaben(company, invoice.language)),
     attachments: [{ filename: schreiben.filename, content: schreiben.pdf, contentType: "application/pdf" }],
     invoiceId: invoice.id,
   });

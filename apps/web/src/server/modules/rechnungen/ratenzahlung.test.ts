@@ -374,6 +374,20 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
   });
 
   describe("Versand", () => {
+    const zugangMit = async (templates: Record<string, { subject: string; body: string }>) =>
+      (await import("../mail/mail.ts")).saveMailSettings(actor, {
+        host: "smtp.example.com",
+        port: 465,
+        secure: true,
+        username: "max",
+        password: "geheim",
+        fromAddress: "rechnung@testfirma.example",
+        reminderTo: "max@testfirma.example",
+        remindersEnabled: false,
+        reminderDays: [],
+        templates,
+      });
+
     it("schlägt Empfänger und Text aus eigener Vorlage vor und hängt das gespeicherte Schreiben an", async () => {
       const { id } = await vereinbaren();
       const vorschlag = await rechnungen.ratenzahlungMailDraft(id, "Kim Muster");
@@ -402,20 +416,15 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       await expect(rechnungen.ratenzahlungMailDraft(id)).rejects.toThrow("nichts mehr offen");
     });
 
+    it("setzt in der eigenen Vorlage die Kundennummer aus der Rechnung ein (#4168)", async () => {
+      await zugangMit({ "ratenzahlung:de": { subject: "Raten, Kunde {kundennummer}", body: "Anbei." } });
+      const { id } = await vereinbaren();
+      await sql`update contacts set kundennummer = '20002' where id = ${kunde}`;
+      expect((await rechnungen.ratenzahlungMailDraft(id)).subject).toBe("Raten, Kunde 10001");
+    });
+
     it("nennt in der Mail zur Mahnung die Fälligkeit der ersten fehlenden Rate", async () => {
-      const { saveMailSettings } = await import("../mail/mail.ts");
-      await saveMailSettings(actor, {
-        host: "smtp.example.com",
-        port: 465,
-        secure: true,
-        username: "max",
-        password: "geheim",
-        fromAddress: "rechnung@testfirma.example",
-        reminderTo: "max@testfirma.example",
-        remindersEnabled: false,
-        reminderDays: [],
-        templates: { "mahnung:de": { subject: "Mahnung", body: "Fällig war der {faellig}." } },
-      });
+      await zugangMit({ "mahnung:de": { subject: "Mahnung", body: "Fällig war der {faellig}." } });
       await vereinbaren();
       await zahlung(40_000, "2026-10-30");
       const { id } = await mahnung("2026-12-11");
