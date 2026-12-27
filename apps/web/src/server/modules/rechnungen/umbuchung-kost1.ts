@@ -58,6 +58,22 @@ async function ausbuchungen(q: Db | Tx, { invoices }: Kette): Promise<Kost1JeSat
   return kost1Summe(...staende);
 }
 
+/**
+ * Die KOST1-Teile des Rests, den derselbe Schritt gleich nach der Zahlung ausbucht. Bei Bilanzierung stehen die früheren
+ * Ausbuchungen, die er ausgleicht, ohne KOST1 im Journal; dann zählt er wie sie (abgegrenzteAusbuchungen).
+ */
+async function faelltAus(
+  q: Db | Tx,
+  { abgegrenzt }: ManagedAdvancePlan,
+  kette: Kette,
+  belege: readonly Kost1JeSatz[],
+  ausgebucht: Kost1JeSatz,
+  ausfall?: Ausfall,
+): Promise<Kost1JeSatz> {
+  if (!ausfall?.kost1 || !kette.invoices.some(({ id }) => id === ausfall.invoiceId)) return new Map();
+  return abgegrenzt ? kost1Summe(await abgegrenzteAusbuchungen(q, kette, belege, ausfall.shares), minus(ausgebucht)) : ausfall.kost1;
+}
+
 /** Zahlungen samt Ausbuchungen je KOST1, je Beleg nach dessen Erlösen; was ein Storno erstattet, kommt von der stornierten Rechnung */
 async function vereinnahmt(q: Db | Tx, { original, invoices }: Kette): Promise<Kost1JeSatz> {
   const zahlungen = await advancePayments(
@@ -119,7 +135,7 @@ async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
  * die Erlöse der Rechnung samt Korrekturen und die bis zur Rückzahlung gehaltene Steuer, beides nach den Ausbuchungen. Soll bucht
  * die Leistung schon beim Festschreiben zum Leistungsdatum voraus. Ist alles bezahlt, sind es auch bei Ist die Erlöse: Eine
  * Zahlung kann vor der Verrechnung gekommen sein und noch nach den alten geteilt sein. Bucht derselbe Schritt den Rest gleich nach
- * der Zahlung aus (`ausfall`), ist mit ihr schon alles bezahlt, was danach vom Entgelt bleibt (#4180).
+ * der Zahlung aus (`rest`), ist mit ihr schon alles bezahlt, was danach vom Entgelt bleibt (#4180).
  * Sonderumsätze mit eigener Rechnung im Plan (ManagedAdvancePlan.postingChanges) sind Anzahlungen und tragen keine KOST1.
  */
 async function ziel(
@@ -128,16 +144,15 @@ async function ziel(
   kette: Kette,
   belege: readonly Kost1JeSatz[],
   ausgebucht: Kost1JeSatz,
-  ausfall?: Ausfall,
+  rest: Kost1JeSatz,
 ): Promise<Kost1JeSatz> {
   if (plan.kind === "refund") return gehalten(q, kette);
   const entgelt = kost1Summe(...belege, minus(ausgebucht));
   if (kette.ausgefuehrtAm) return kost1Summe(entgelt, await gehalten(q, kette));
   const bezahlt = kost1Summe(await vereinnahmt(q, kette), minus(ausgebucht));
-  const faelltAus = ausfall?.kost1 && kette.invoices.some(({ id }) => id === ausfall.invoiceId) ? ausfall.kost1 : new Map();
   // Ohne Zahlung ist je KOST1 nichts zu melden, auch wenn sich das Entgelt selbst aufhebt (Storno der Rechnung vor dem der Korrektur)
   const [nichts, etwas] = [true, false].map((leer) => kost1Anteile(bezahlt).filter(({ base, tax }) => (base === 0 && tax === 0) === leer));
-  return new Map([...bezahlt, ...kost1WieRest(etwas!, kost1Summe(entgelt, minus(faelltAus))), ...nichts!.map(({ rate }) => [rate, []] as const)]);
+  return new Map([...bezahlt, ...kost1WieRest(etwas!, kost1Summe(entgelt, minus(rest))), ...nichts!.map(({ rate }) => [rate, []] as const)]);
 }
 
 type Betraege = Pick<TaxShare, "base" | "tax">;
@@ -255,7 +270,7 @@ export async function umbuchungKost1(
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
   const ausgebucht = await (plan.abgegrenzt ? abgegrenzteAusbuchungen(q, kette, belege) : ausbuchungen(q, kette));
-  const mitAltem = await ziel(q, plan, kette, belege, ausgebucht, ausfall);
+  const mitAltem = await ziel(q, plan, kette, belege, ausgebucht, await faelltAus(q, plan, kette, belege, ausgebucht, ausfall));
   // Bei Bilanzierung auch die Sätze, die erst eine Korrektur bringt: Was zu ihnen früher ohne KOST1 gebucht ist, baut altesZuerst ab
   const zuordenbar = mitErloesOhneKost1(plan.abgegrenzt ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
   // Zu einem Satz mit einem Erlös ohne KOST1 gleicht schon das Ziel aus, was früher ohne sie gebucht ist
