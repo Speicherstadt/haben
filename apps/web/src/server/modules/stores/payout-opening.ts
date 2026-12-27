@@ -3,7 +3,7 @@ import { type Db, schema, type Tx } from "../../db/index.ts";
 
 type OpeningBalance = { amount: number; cutoff: string };
 
-/** Verbleibender Anfangsbestand, auch wenn ein späterer Stichtag bereits Monatsumsätze enthält. */
+/** Verbleibender Anfangsbestand, auch wenn ein späterer Stichtag bereits Monatsumsätze enthält (#3382, Stichtagslogik wie dienstleister-saldo.ts). */
 export async function googlePayoutOpening(q: Db | Tx, accountId: string, payoutDate: string): Promise<OpeningBalance | null> {
   const o = schema.bankOpeningBalances;
   const [opening] = await q.select({ amount: o.amount, cutoff: o.cutoff }).from(o).where(eq(o.bankAccountId, accountId)).orderBy(desc(o.createdAt)).limit(1);
@@ -29,21 +29,12 @@ export async function googlePayoutOpening(q: Db | Tx, accountId: string, payoutD
   if (months.length !== references.size || new Set(months.map((month) => month.reference)).size !== references.size) return null;
 
   const byReference = new Map(months.map((month) => [month.reference, month]));
-  // let: Zieht den Anteil am Anfangsbestand je Auszahlung ab und bricht bei unklarer Zuordnung ab.
-  let amount: number = opening.amount;
-  for (const payout of payouts) {
-    // let: Summiert alle zugeordneten Monate und die nach dem Stichtag in einem Durchgang.
-    let monthTotal = 0;
-    // let: Führt die Teilsumme nach dem Stichtag im selben Durchgang mit.
-    let afterCutoff = 0;
-    for (const reference of payout.covered) {
-      const month = byReference.get(reference);
-      if (!month) return null;
-      monthTotal += month.amount;
-      if (month.date > opening.cutoff) afterCutoff += month.amount;
-    }
-    amount -= openingShare(-payout.amount, monthTotal, afterCutoff);
-  }
+  const amount = payouts.reduce((remaining, payout) => {
+    const coveredMonths = payout.covered.map((reference) => byReference.get(reference)!);
+    const monthTotal = coveredMonths.reduce((total, month) => total + month.amount, 0);
+    const afterCutoff = coveredMonths.reduce((total, month) => total + (month.date > opening.cutoff ? month.amount : 0), 0);
+    return remaining - openingShare(-payout.amount, monthTotal, afterCutoff);
+  }, opening.amount);
   return amount > 0 ? { amount, cutoff: opening.cutoff } : null;
 }
 
