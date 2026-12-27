@@ -253,7 +253,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Kreditkartenabrechnung, wenn eine [Karte](bank.md#kreditkarte) sie nutzt | 1730 | 3610 |
 | Nebenkosten des Geldverkehrs | 4970 | 6855 |
 | Versicherungsentschädigungen und Schadenersatzleistungen ([nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen)) | 2742 | 4970 |
-| [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback | 8603 | 4830 |
+| [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback, [Spende und Zuschuss](bank.md#spende-und-zuschuss) | 8603 | 4830 |
 | Gewährte Skonti | 8730 | 4730 |
 | Erhaltene Skonti | 3730 | 5730 |
 | Forderungsverluste | 2400 | 6930 |
@@ -427,7 +427,7 @@ Bei Belegdatum und Leistungsdatum gilt:
 
 Beim **EÜR-Datum** übernehmen Teilzahlungen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs. Gibt eine [verrechnete Rechnungskorrektur](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) einem Umsatz eine Kostenstelle oder nimmt sie ihm eine, wechselt der schon bezahlte Teil am Tag der Verrechnung die Kostenstelle, der Rest zählt mit der Zahlung an der neuen.
 
-Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit der nächsten Zahlung nach der Verrechnung auch das schon Bezahlte auf das, was von der Rechnung bleibt. Bei Soll geschieht das spätestens, wenn die Rechnung erledigt ist; kommt bei Ist keine Zahlung mehr, bleibt es verteilt wie gebucht.
+Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit der nächsten Zahlung nach der Verrechnung auch das schon Bezahlte auf das, was von der Rechnung bleibt. Eine Position der Korrektur ohne Kostenstelle mindert dabei nur Umsatz ohne Kostenstelle; hat die Rechnung davon zu wenig oder keinen, bleibt unter **Ohne Kostenstelle** ein Minus, in der EÜR je Betrieb beim [ersten Betrieb](#mehrere-betriebe). Bei Soll gilt diese Aufteilung spätestens, wenn die Rechnung erledigt ist; kommt bei Ist keine Zahlung mehr, bleibt das Bezahlte verteilt wie vor der Verrechnung.
 
 Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort. Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR. Enthält der Zeitraum ein Bilanzjahr, fehlt **EÜR-Datum** in der Auswahl.
 
