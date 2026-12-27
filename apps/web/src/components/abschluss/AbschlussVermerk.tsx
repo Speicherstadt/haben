@@ -1,7 +1,8 @@
 import { addDays } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { formatDate } from "../../lib/format.ts";
 import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
@@ -78,6 +79,7 @@ function Vermerkt({ art, year, vermerk, aktion: { busy, run, setNotice } }: Omit
   const router = useRouter();
   const zuruecknehmen = useServerFn(nimmAbschlussVermerkZurueckFn);
   const [fragen, setFragen] = useState(false);
+  const knopf = useRef<HTMLButtonElement>(null);
   const text = TEXT[art];
   return (
     <>
@@ -93,7 +95,7 @@ function Vermerkt({ art, year, vermerk, aktion: { busy, run, setNotice } }: Omit
         </p>
       )}
       <div className="actions">
-        <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setFragen(true)}>
+        <button ref={knopf} type="button" className="btn btn-danger" disabled={busy} onClick={() => setFragen(true)}>
           Vermerk zurücknehmen
         </button>
       </div>
@@ -106,7 +108,7 @@ function Vermerkt({ art, year, vermerk, aktion: { busy, run, setNotice } }: Omit
           void run(async () => {
             await zuruecknehmen({ data: { year, art } });
             await router.invalidate({ sync: true });
-            setNotice({ tone: "ok", text: "Vermerk zurückgenommen.", fokus: true });
+            setNotice(meldungMitFokus("Vermerk zurückgenommen.", knopf.current));
           })
         }
         onClose={() => setFragen(false)}

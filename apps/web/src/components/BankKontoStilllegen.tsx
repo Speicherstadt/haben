@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
+import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { formatDate } from "../lib/format.ts";
 import { type Notice, useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -134,11 +135,11 @@ export function StillgelegteKonten({
                 type="button"
                 className="btn btn-sm"
                 disabled={busy}
-                onClick={() =>
+                onClick={({ currentTarget: knopf }) =>
                   void run(async () => {
                     await reopenFn({ data: { id: account.id } });
                     await router.invalidate({ sync: true });
-                    melden({ tone: "ok", text: `„${account.name}“ ist wieder aufgenommen.`, fokus: true });
+                    melden(meldungMitFokus(`„${account.name}“ ist wieder aufgenommen.`, knopf));
                   })
                 }
               >
