@@ -32,6 +32,7 @@ import { land } from "../lib/land.ts";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
 import { parseEditorDiscount, parseLine, positionenFehler } from "../lib/editor-lines.ts";
+import { mitPassendemErloeskonto } from "../lib/erloeskonten.ts";
 import { pflichtfeldFehler } from "../lib/pflichtfelder-editor.ts";
 import { gueltigesZahlungsziel, invoiceTitle } from "../lib/invoice.ts";
 import type { ContactOption } from "./invoice-editor-types.ts";
@@ -46,7 +47,7 @@ import type { InvoiceEditorState } from "./use-invoice-editor-state.ts";
 /** Gelesene Positionen, gewählte Abschläge und ihre Abzugspositionen, Steuer- und Preisart, Währung, Titel */
 export function editorLines(state: InvoiceEditorState) {
   const { abschlaege, contactId, currency, deducts, keptDeductions, kind, lines, priceMode, quotes, taxTreatment, variant } = state;
-  const parsed = lines.map(parseLine);
+  const parsed = lines.map((line) => mitPassendemErloeskonto(parseLine(line), state.erloeskonten, state));
   const schluss = kind === "rechnung" && variant === "schluss";
   /** Abschlagsrechnungen des gewählten Kunden in derselben Währung (#516); schon gewählte bleiben sichtbar */
   const customerAbschlaege = abschlaege.filter((a) => a.contactId === contactId && a.currency === currency.trim().toUpperCase());

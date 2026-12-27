@@ -109,4 +109,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // stammdaten/contact-input.ts, das Feld ist optional).
 // 58: E-Mail-Vorlage „Offene Rechnungen“ (#4060). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz
 // kennt die Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
-export const SETTINGS_EXPORT_VERSION = 58;
+// 59: Eigene Konten auch unter einem Erlöskonto (#1281). Eine ältere Datei hat nur welche unter Ausgabekategorien; eine ältere
+// Instanz kennt die neuen Elternkategorien nicht und lehnt die Datei deshalb an der Version ab.
+export const SETTINGS_EXPORT_VERSION = 59;

@@ -85,7 +85,14 @@ export const page = <T extends z.ZodType>(item: T) =>
 const draftFields = draftSchema.shape;
 // Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten; den Gesamtrabatt nimmt der Entwurf
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
-const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
+const lineFields = draftFields.lines.element.omit({
+  discount: true,
+  confirmationPosition: true,
+  deliveryNoteId: true,
+  kost1Id: true,
+  kost2Id: true,
+  ownAccountId: true,
+}).shape;
 
 export const ARBEITSANTEIL =
   "Nur dieser Teil ist Arbeit (§ 35a EStG): prozent in Basispunkten (6000 = 60 %) oder betrag in Cent je Einheit, höchstens der Einzelpreis; nur mit arbeitskosten true. null = die ganze Position";

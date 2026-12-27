@@ -1,4 +1,5 @@
 import {
+  elternkonto,
   istAnlagenabgangKonto,
   istRechnungsErloesKonto,
   type Erloeswaehrung,
@@ -96,13 +97,15 @@ export async function rechnungsBuchungen(
 async function alsAnlagenverkauf(tx: Tx, invoice: Invoice, corrects: Invoice | undefined): Promise<boolean> {
   const kennzeichen = invoice.taxDetails?.assetDisposal ?? false;
   if (!corrects) return kennzeichen;
-  const { journalEntries, journalLines } = schema;
+  const { journalEntries, journalLines, ownAccounts } = schema;
   const lines = await tx
-    .select({ account: journalLines.account, kontenrahmen: journalEntries.kontenrahmen })
+    .select({ account: journalLines.account, kontenrahmen: journalEntries.kontenrahmen, parent: ownAccounts.parentCategory })
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
+    .leftJoin(ownAccounts, and(eq(ownAccounts.kontenrahmen, journalEntries.kontenrahmen), eq(ownAccounts.account, journalLines.account)))
     .where(and(eq(journalEntries.sourceType, "invoice"), eq(journalEntries.sourceId, corrects.id)));
   if (lines.some((l) => istAnlagenabgangKonto(l.kontenrahmen as Kontenrahmen, l.account))) return true;
-  if (lines.some((l) => istRechnungsErloesKonto(l.kontenrahmen as Kontenrahmen, l.account))) return false;
+  if (lines.some((l) => istRechnungsErloesKonto(l.kontenrahmen as Kontenrahmen, elternkonto(l.kontenrahmen as Kontenrahmen, l.account, l.parent))))
+    return false;
   return kennzeichen;
 }

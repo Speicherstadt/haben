@@ -1,8 +1,8 @@
-import { gruppe, verteileErloesabzug, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
+import { erloesziel, gruppe, verteileErloesabzug, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
 
 /*
- * Korrektur einer Schlussrechnung je Kostenstelle (#4140). Bei EÜR steht der Erlös einer Anzahlung ohne Kostenstelle, und die
+ * Korrektur einer Schlussrechnung je Kostenstelle und eigenem Erlöskonto (#4140, #1281). Bei EÜR steht der Erlös einer Anzahlung ohne Kostenstelle, und die
  * Schlussrechnung bucht je Kostenstelle entsprechend weniger, als sie berechnet (#4020). Nähme eine Korrektur dort zurück, was sie
  * berechnet, bliebe ein Erlös unter null stehen. Sie nimmt darum je Kostenstelle nur den gebuchten Teil zurück und den Rest dort,
  * wo er steht.
@@ -21,11 +21,11 @@ type Gruppe = Omit<InvoiceRevenuePosition, "net"> & { berechnet: Cents; gebucht:
 function gruppen({ berechnet, gebucht }: Schlussstand, korrektur: readonly InvoiceRevenuePosition[], satz: BasisPoints): Gruppe[] {
   const alle = new Map<string, Gruppe>();
   for (const [art, positionen] of Object.entries({ berechnet, gebucht, korrektur })) {
-    for (const { taxRate, net, kost1, kost2 } of positionen) {
-      if (taxRate !== satz) continue;
-      const key = gruppe({ kost1, kost2 });
-      const teil = alle.get(key) ?? { taxRate, ...(kost1 ? { kost1 } : {}), ...(kost2 ? { kost2 } : {}), berechnet: 0, gebucht: 0, korrektur: 0 };
-      teil[art as "berechnet" | "gebucht" | "korrektur"] += net;
+    for (const position of positionen) {
+      if (position.taxRate !== satz) continue;
+      const key = gruppe(position);
+      const teil = alle.get(key) ?? { taxRate: satz, ...erloesziel(position), berechnet: 0, gebucht: 0, korrektur: 0 };
+      teil[art as "berechnet" | "gebucht" | "korrektur"] += position.net;
       alle.set(key, teil);
     }
   }

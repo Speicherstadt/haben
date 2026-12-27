@@ -1,3 +1,4 @@
+import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { assistantName } from "../modules/mcp/index.ts";
 import { previousMonthKey } from "@haben/core";
@@ -123,16 +124,18 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
 
 /** Editor-Daten samt offenen Abschlagsrechnungen für die Schlussrechnung */
 async function invoiceEditorContext(role: string, status: "draft" | "final") {
-  const [context, abschlaege, lastFinalized, quotes, kostenstellen] = await Promise.all([
+  const [context, abschlaege, lastFinalized, quotes, kostenstellen, eigeneKonten] = await Promise.all([
     editorContext("rechnung", status, role),
     openAbschlaege(),
     lastFinalizedByCircle(),
     invoiceEditorQuotes(),
     kostenstellenZurWahl(),
+    ownAccountsOverview(),
   ]);
   return {
     ...context,
     kostenstellen,
+    erloeskonten: eigeneKonten.accounts,
     abschlaege: abschlaege.map(
       ({
         id,

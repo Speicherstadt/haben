@@ -36,7 +36,7 @@ export async function markenKostenstellenSperren(tx: Tx, profil: string | null):
 function zuordnungen(tx: Tx, invoiceId: string) {
   const t = schema.invoiceLines;
   return tx
-    .select({ kost1Id: t.kost1Id, kost2Id: t.kost2Id })
+    .select({ kost1Id: t.kost1Id, kost2Id: t.kost2Id, ownAccountId: t.ownAccountId })
     .from(t)
     .where(and(eq(t.invoiceId, invoiceId), isNull(t.deductionOf)))
     .orderBy(asc(t.position));
@@ -45,7 +45,7 @@ function zuordnungen(tx: Tx, invoiceId: string) {
 const ohneAngabe = <T>(id: T | undefined, sonst: T): T => (id === undefined ? sonst : id);
 
 /**
- * Eine Ersatzrechnung muss die Erlöse je Kostenstelle der ersetzten behalten (pruefeErsatzKostenstellen). Was keine Angabe
+ * Eine Ersatzrechnung muss die Erlöse je Kostenstelle und eigenem Erlöskonto (#1281) der ersetzten behalten (pruefeErsatzKostenstellen). Was keine Angabe
  * hat, bekommt die Zuordnung von dort: jede Position die an gleicher Stelle, eine zusätzliche die der ersten.
  */
 async function mitKostenstellenDerErsetzten(tx: Tx, input: DraftInput, ersetzt: string): Promise<DraftInput> {
@@ -57,8 +57,13 @@ async function mitKostenstellenDerErsetzten(tx: Tx, input: DraftInput, ersetzt: 
     defaultKost1Id: ohneAngabe(input.defaultKost1Id, vorgabe?.defaultKost1Id ?? null),
     defaultKost2Id: ohneAngabe(input.defaultKost2Id, vorgabe?.defaultKost2Id ?? null),
     lines: input.lines.map((line, i) => {
-      const { kost1Id, kost2Id } = alt[i] ?? alt[0] ?? { kost1Id: null, kost2Id: null };
-      return { ...line, kost1Id: ohneAngabe(line.kost1Id, kost1Id), kost2Id: ohneAngabe(line.kost2Id, kost2Id) };
+      const { kost1Id, kost2Id, ownAccountId } = alt[i] ?? alt[0] ?? { kost1Id: null, kost2Id: null, ownAccountId: null };
+      return {
+        ...line,
+        kost1Id: ohneAngabe(line.kost1Id, kost1Id),
+        kost2Id: ohneAngabe(line.kost2Id, kost2Id),
+        ownAccountId: ohneAngabe(line.ownAccountId, ownAccountId),
+      };
     }),
   };
 }
@@ -94,7 +99,7 @@ export async function kostenstellenNachApiAenderung(
 ): Promise<DraftInput> {
   const ersetzt = input.replacesInvoiceId ?? null;
   if (ersetzt !== bisher.replacesInvoiceId) {
-    const lines = input.lines.map((line) => ({ ...line, kost1Id: undefined, kost2Id: undefined }));
+    const lines = input.lines.map((line) => ({ ...line, kost1Id: undefined, kost2Id: undefined, ownAccountId: undefined }));
     return mitMarkenKostenstellen(tx, { ...input, defaultKost1Id: undefined, defaultKost2Id: undefined, lines }, neuesProfil);
   }
   if (ersetzt) return mitKostenstellenDerErsetzten(tx, input, ersetzt);
@@ -104,18 +109,18 @@ export async function kostenstellenNachApiAenderung(
 }
 
 /**
- * Ginge eine Zuordnung verloren, wenn die REST-API die Positionen ersetzt? Sie kennt keine Kostenstellen, die neuen
+ * Ginge eine Zuordnung verloren, wenn die REST-API die Positionen ersetzt? Sie kennt keine Kostenstellen und eigenen Erlöskonten, die neuen
  * Positionen bekommen die Vorgabe des Entwurfs: Jede andere Zuordnung fiele weg, ebenso eine inzwischen archivierte, denn
  * die belegt neue Positionen nicht mehr vor (positionenMitVorgabe). Die Sperre hält den Stand bis dorthin.
  */
-async function hatEigeneKostenstellen(tx: Tx, draft: Pick<Invoice, "id" | "defaultKost1Id" | "defaultKost2Id">): Promise<boolean> {
+async function hatEigeneZuordnung(tx: Tx, draft: Pick<Invoice, "id" | "defaultKost1Id" | "defaultKost2Id">): Promise<boolean> {
   const lines = await zuordnungen(tx, draft.id);
-  if (lines.some((line) => line.kost1Id !== draft.defaultKost1Id || line.kost2Id !== draft.defaultKost2Id)) return true;
+  if (lines.some((line) => line.ownAccountId || line.kost1Id !== draft.defaultKost1Id || line.kost2Id !== draft.defaultKost2Id)) return true;
   return lines.length > 0 && (await gesperrteKostenstellen(tx, draft)).some(({ archivedAt }) => archivedAt !== null);
 }
 
 /** Lehnt neue Positionen der API ab, mit denen eine Zuordnung verloren ginge. Eine Ersatzrechnung bekommt die der ersetzten. */
 export async function pruefeApiPositionen(tx: Tx, draft: Invoice, replacesInvoiceId: string | null): Promise<void> {
-  if (replacesInvoiceId || draft.replacesInvoiceId || !(await hatEigeneKostenstellen(tx, draft))) return;
-  throw new InvoiceError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieses Entwurfs in Haben.");
+  if (replacesInvoiceId || draft.replacesInvoiceId || !(await hatEigeneZuordnung(tx, draft))) return;
+  throw new InvoiceError("Die REST-API überträgt keine Kostenstellen und eigenen Erlöskonten. Bearbeite die Positionen dieses Entwurfs in Haben.");
 }

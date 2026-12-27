@@ -14,7 +14,7 @@ import { kontoart } from "./ledger.ts";
 import { isSachentnahmeKonto } from "./manual.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
 import { roundHalfAwayFromZero, type Cents } from "./money.ts";
-import { resolveOwnAccount } from "./own-accounts.ts";
+import { type OwnAccountParent, resolveOwnAccount } from "./elternkonto.ts";
 import { pauschaleArtDesKontos } from "./pauschalen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, type Kontenrahmen } from "./posting.ts";
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
@@ -209,7 +209,7 @@ export function istAusbuchung(kontenrahmen: Kontenrahmen, zeilen: readonly { acc
  * Ob ein Erfolgskonto keine Zeile der EÜR hat: Eine Buchung darauf fiele aus der EÜR. Die freie Buchung und der Import lehnen
  * es deshalb im Einzelunternehmen und in der GbR ab (#2650). Ein eigenes Konto (#270) hat die Zeile seiner Elternkategorie.
  */
-export function ohneEuerZeile(kontenrahmen: Kontenrahmen, account: string, eigene: ReadonlyMap<string, ExpenseCategory> = new Map()): boolean {
+export function ohneEuerZeile(kontenrahmen: Kontenrahmen, account: string, eigene: ReadonlyMap<string, OwnAccountParent> = new Map()): boolean {
   return erfolgskonto(kontenrahmen, account) && euerZuordnung(kontenrahmen, resolveOwnAccount(kontenrahmen, account, eigene)) === null;
 }
 
@@ -224,7 +224,7 @@ const erfolgskonto = (kontenrahmen: Kontenrahmen, account: string) => /^\d{4}$/.
 export function kontenOhneEuerZeile(
   kontenrahmen: Kontenrahmen,
   zeilen: readonly { account: string }[],
-  eigene: ReadonlyMap<string, ExpenseCategory> = new Map(),
+  eigene: ReadonlyMap<string, OwnAccountParent> = new Map(),
 ): string[] {
   if (istAusbuchung(kontenrahmen, zeilen)) return [];
   return [...new Set(zeilen.map((z) => z.account).filter((account) => ohneEuerZeile(kontenrahmen, account, eigene)))];

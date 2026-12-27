@@ -1713,7 +1713,7 @@ export const contacts = pgTable(
 );
 
 /**
- * Eigene Sachkonten (#270, Stufe 1): ein Aufwandskonto mit eigener Nummer und eigenem Namen. Für Steuer, EÜR und E-Bilanz
+ * Eigene Sachkonten (#270, #1281): ein Aufwands- oder Erlöskonto mit eigener Nummer und eigenem Namen. Für Steuer, EÜR und E-Bilanz
  * zählt es wie seine Elternkategorie (`parent_category`). Nummer, Kontenrahmen und Elternkategorie ändern sich nie (Trigger,
  * drizzle/0211); wer sich vertippt, löscht das Konto, solange nichts darauf zeigt, und legt es neu an. Der Name ist änderbar.
  */
@@ -2467,6 +2467,8 @@ export const invoiceLines = pgTable(
     /** Interne Kostenstellen der Erlösposition */
     kost1Id: uuid("kost1_id").references(() => costCenters.id),
     kost2Id: uuid("kost2_id").references(() => costCenters.id),
+    /** Eigenes Erlöskonto der Position (#1281); null = Standardkonto von Steuerbehandlung und Satz */
+    ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
     /** Positionsrabatt wie eingegeben: Prozent oder fester Betrag im Preismodus; net ist nach Rabatt */
     discountPercent: integer("discount_percent").$type<BasisPoints>(),
     discountAmount: bigint("discount_amount", { mode: "number" }).$type<Cents>(),

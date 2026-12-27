@@ -49,6 +49,7 @@ import { lineRows } from "./draft-line-rows.ts";
 import { deliveryAddressColumn } from "./delivery-address.ts";
 import { referenceColumns } from "./order-references.ts";
 import { assertQuotesLocked, checkQuote, lockQuotes, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
+import { pruefeErloeskonten } from "./rechnungs-erloeskonten.ts";
 import { positionenMitVorgabe, pruefeKostenstellenDesEntwurfs } from "./rechnungs-kostenstellen.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 
@@ -74,6 +75,7 @@ export const lineInputOf = (line: InvoiceLine): LineInput => ({
   taxRate: line.taxRate as 1900 | 700 | 0,
   kost1Id: line.kost1Id,
   kost2Id: line.kost2Id,
+  ownAccountId: line.ownAccountId,
   discount: discountFromColumns(line.discountPercent, line.discountAmount),
   ...arbeitskostenFelder(line),
   ...lineLayout(line),
@@ -239,6 +241,7 @@ export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra =
     ? await kontoDerRechnung(tx, extra.correctsId)
     : await entwurfsBankverbindung(tx, values, input.bankverbindungId, null);
   await pruefeKostenstellenDesEntwurfs(tx, input, lines, extra.correctsId ?? input.replacesInvoiceId ?? null);
+  await pruefeErloeskonten(tx, input, lines, extra.correctsId ?? input.replacesInvoiceId ?? null);
   const columns = await withExternalSequence(tx, extra);
   const [invoice] = await tx
     .insert(schema.invoices)
@@ -330,6 +333,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     const keepsPlanRow = values.variant === "abschlag" && values.quoteId === draft.quoteId;
     const bankverbindungId = await entwurfsBankverbindung(tx, values, input.bankverbindungId, draft);
     await pruefeKostenstellenDesEntwurfs(tx, input, lines, (apiAenderung && replacesInvoiceId) || id);
+    await pruefeErloeskonten(tx, input, lines, (apiAenderung && replacesInvoiceId) || id);
     const [updated] = await tx
       .update(schema.invoices)
       .set({ ...values, bankverbindungId, letterheadProfileId, replacesInvoiceId, ...(keepsPlanRow ? {} : { paymentPlanRow: null }) })

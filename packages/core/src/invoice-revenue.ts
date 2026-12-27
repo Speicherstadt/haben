@@ -3,11 +3,21 @@ import type { TaxBreakdown } from "./invoice.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
 import { distribute, type DocumentDiscountShare } from "./rabatt.ts";
 
-type Kostenstellen = { kost1?: string | null; kost2?: string | null };
-export type KostenstellenBetrag = Kostenstellen & { betrag: Cents };
+/** Wohin ein Erlös innerhalb seines Satzes gehört: Kostenstellen und eigenes Erlöskonto (#1281); ohne `konto` das eingebaute */
+export type Erloesziel = { kost1?: string | null; kost2?: string | null; konto?: string | null };
+export type ErloeszielBetrag = Erloesziel & { betrag: Cents };
+
+/** Nur die gesetzten Angaben */
+export const erloesziel = ({ kost1, kost2, konto }: Erloesziel): Erloesziel => ({
+  ...(kost1 ? { kost1 } : {}),
+  ...(kost2 ? { kost2 } : {}),
+  ...(konto ? { konto } : {}),
+});
+
+export const hatErloesziel = ({ kost1, kost2, konto }: Erloesziel): boolean => Boolean(kost1 || kost2 || konto);
 
 /** Positionsnetto in der Währung der Rechnung, nach Positionsrabatt und vor Gesamtrabatt. */
-export interface InvoiceRevenuePosition extends Kostenstellen {
+export interface InvoiceRevenuePosition extends Erloesziel {
   taxRate: BasisPoints;
   net: Cents;
   deductionOf?: string | null;
@@ -20,22 +30,22 @@ export interface Erloeswaehrung {
   original: readonly TaxBreakdown[];
 }
 
-interface Kostenstellenerloes extends Kostenstellen {
+interface Zielerloes extends Erloesziel {
   net: Cents;
   rabattbasis: Cents;
   discount?: DocumentDiscountShare | undefined;
 }
 
-/** Vergleichbar je KOST1 und KOST2 */
-export const gruppe = ({ kost1, kost2 }: Kostenstellen) => JSON.stringify([kost1 ?? null, kost2 ?? null]);
+/** Vergleichbar je KOST1, KOST2 und Konto */
+export const gruppe = ({ kost1, kost2, konto }: Erloesziel) => JSON.stringify([kost1 ?? null, kost2 ?? null, konto ?? null]);
 
 function gruppiere(positionen: readonly InvoiceRevenuePosition[]) {
-  const saetze = new Map<BasisPoints, Map<string, Kostenstellenerloes>>();
-  for (const { taxRate, net, deductionOf, discount, kost1, kost2 } of positionen) {
-    const teile = saetze.get(taxRate) ?? new Map<string, Kostenstellenerloes>();
+  const saetze = new Map<BasisPoints, Map<string, Zielerloes>>();
+  for (const { taxRate, net, deductionOf, discount, ...ziel } of positionen) {
+    const teile = saetze.get(taxRate) ?? new Map<string, Zielerloes>();
     saetze.set(taxRate, teile);
-    const key = gruppe({ kost1, kost2 });
-    const teil: Kostenstellenerloes = teile.get(key) ?? { net: 0, rabattbasis: 0, ...(kost1 ? { kost1 } : {}), ...(kost2 ? { kost2 } : {}) };
+    const key = gruppe(ziel);
+    const teil: Zielerloes = teile.get(key) ?? { net: 0, rabattbasis: 0, ...erloesziel(ziel) };
     teile.set(key, teil);
     teil.net += net;
     if (deductionOf) continue;
@@ -77,7 +87,7 @@ function verteileGleichgerichtet(ziel: Cents, grundlagen: Cents[]): Cents[] {
  * sagt ihre Summe nichts über den Rabatt der einzelnen Kostenstelle: Dann zählt der Anteil aus dem Beleg. Den Rundungsrest
  * trägt die betragsmäßig größte Grundlage, wie bei `distribute`; negierte Eingaben ergeben negierte Anteile.
  */
-function verteileGesamtrabatt(gesamt: Cents, gruppen: readonly Kostenstellenerloes[]): Cents[] {
+function verteileGesamtrabatt(gesamt: Cents, gruppen: readonly Zielerloes[]): Cents[] {
   const grundlagen = gruppen.map((teil) => teil.rabattbasis);
   const anteil = gruppen.find((teil) => teil.discount)?.discount;
   if (!anteil || !(grundlagen.some((basis) => basis > 0) && grundlagen.some((basis) => basis < 0))) return verteileErloesabzug(gesamt, grundlagen);
@@ -92,16 +102,16 @@ export function invoiceRevenueShares(
   positionen: readonly InvoiceRevenuePosition[],
   steuern: readonly TaxBreakdown[],
   waehrung?: Erloeswaehrung,
-): Map<BasisPoints, KostenstellenBetrag[]> {
+): Map<BasisPoints, ErloeszielBetrag[]> {
   const saetze = gruppiere(positionen);
   const teile = (waehrung?.original ?? steuern).map(({ rate, base }) => {
     const gruppen = [...(saetze.get(rate)?.values() ?? [])];
     saetze.delete(rate);
     const nettoVorRabatt = gruppen.reduce((sum, teil) => sum + teil.net, 0);
     const rabatte = verteileGesamtrabatt(nettoVorRabatt - base, gruppen);
-    const erloese = gruppen.flatMap(({ net, kost1, kost2 }, i) => {
-      const betrag = net - rabatte[i]!;
-      return betrag === 0 ? [] : [{ betrag, ...(kost1 ? { kost1 } : {}), ...(kost2 ? { kost2 } : {}) }];
+    const erloese = gruppen.flatMap((teil, i) => {
+      const betrag = teil.net - rabatte[i]!;
+      return betrag === 0 ? [] : [{ betrag, ...erloesziel(teil) }];
     });
     if (erloese.reduce((sum, teil) => sum + teil.betrag, 0) !== base) {
       throw new RangeError("Die Rechnungspositionen passen nicht zur gebuchten Bemessungsgrundlage.");
@@ -120,17 +130,17 @@ export function invoiceRevenueShares(
  * Satz weniger, als abgeht, oder ein Minus, bleibt hier alles auf null: Zwei KOST1 mit entgegengesetztem Vorzeichen passen in
  * keinen DATEV-Satz.
  */
-function ziehtDortAb(base: Cents, zeilen: KostenstellenBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
+function ziehtDortAb(base: Cents, zeilen: ErloeszielBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
   const gesamt = zeilen.reduce((summe, { betrag }) => summe + betrag, 0);
   if (gesamt <= 0 || gesamt < base) return zeilen.map(() => 0);
-  const erloese = new Map<string, Kostenstellen & { net: Cents }>();
-  for (const { net, kost1, kost2 } of dort) {
-    const bisher = erloese.get(gruppe({ kost1, kost2 }));
-    erloese.set(gruppe({ kost1, kost2 }), { net: (bisher?.net ?? 0) + net, ...(kost1 ? { kost1 } : {}), ...(kost2 ? { kost2 } : {}) });
+  const erloese = new Map<string, Erloesziel & { net: Cents }>();
+  for (const position of dort) {
+    const bisher = erloese.get(gruppe(position));
+    erloese.set(gruppe(position), { net: (bisher?.net ?? 0) + position.net, ...erloesziel(position) });
   }
   const genannt = new Set(zeilen.map(gruppe));
   const fehlend = [...erloese.values()].filter((erloes) => !genannt.has(gruppe(erloes)));
-  zeilen.push(...fehlend.filter(({ net }) => net < 0).map(({ net: _, ...kostenstellen }) => ({ betrag: 0, ...kostenstellen })));
+  zeilen.push(...fehlend.filter(({ net }) => net < 0).map(({ net: _, ...ziel }) => ({ betrag: 0, ...ziel })));
   const woanders = fehlend.filter(({ net }) => net > 0).reduce((summe, { net }) => summe + net, 0);
   const anteile = distribute(base, [...zeilen.map((zeile) => erloese.get(gruppe(zeile))?.net ?? 0), woanders]);
   return zeilen.map(({ betrag }, i) => Math.min(anteile[i]!, Math.max(betrag, 0)));
@@ -162,10 +172,10 @@ export function schlussErloesPositionen(
         zeilen.map((z, i) => z.betrag - dort[i]!),
       );
       const verteilt = zeilen.flatMap((zeile, i) => {
-        const { betrag: _, ...kostenstellen } = zeile;
+        const { betrag: _, ...ziel } = zeile;
         const net = dort[i]! + verteilung[i]!;
         zeile.betrag -= net;
-        return net === 0 ? [] : [{ taxRate: rate, net, ...kostenstellen }];
+        return net === 0 ? [] : [{ taxRate: rate, net, ...ziel }];
       });
       // Ein Satz ohne Leistungsanteil bleibt sowohl am Abzug als auch im Schlussrest ohne Kostenstelle.
       const nichtZuordenbar = base - verteilt.reduce((summe, { net }) => summe + net, 0);
@@ -180,13 +190,13 @@ export function schlussErloesPositionen(
   }
   erloese.set(
     null,
-    [...uebrig].flatMap(([taxRate, teile]) => teile.map(({ betrag, ...kostenstellen }) => ({ taxRate, net: betrag, ...kostenstellen }))),
+    [...uebrig].flatMap(([taxRate, teile]) => teile.map(({ betrag, ...ziel }) => ({ taxRate, net: betrag, ...ziel }))),
   );
   return erloese;
 }
 
 /** Kumuliert je Satz umrechnen und einen Korrektur-Rundungsrest auflösen. */
-function erloeseInEuro(teile: readonly KostenstellenBetrag[], kurs: string, euroBasis: Cents): KostenstellenBetrag[] {
+function erloeseInEuro(teile: readonly ErloeszielBetrag[], kurs: string, euroBasis: Cents): ErloeszielBetrag[] {
   // let: Die Umrechnung liest je Kostenstelle die kumulierte Fremdwährungsbasis.
   let laufend = 0;
   // let: Der letzte umgerechnete Stand bestimmt den Anteil der nächsten Kostenstelle.

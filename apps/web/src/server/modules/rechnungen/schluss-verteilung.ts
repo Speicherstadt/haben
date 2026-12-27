@@ -14,7 +14,7 @@ import { abzuegeZurLeistung, anzahlungZurLeistung } from "./advance-deductions.t
 import { bilanzWechsel } from "./advance-transition-plan.ts";
 import { family } from "./advance-vat-kette.ts";
 import { erloesKennung, erloesPositionen, fruehereVerteilung, gebuchteErloese } from "./erloese-wie-gebucht.ts";
-import { abzuegeDerPositionen, belegpositionen, oderJeSatz, traegtKostenstelle, type Belegpositionen } from "./erloes-positionen.ts";
+import { abzuegeDerPositionen, belegpositionen, oderJeSatz, traegtErloesziel, type Belegpositionen } from "./erloes-positionen.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import type { Invoice } from "./invoices.ts";
 
@@ -206,7 +206,7 @@ export async function folgebelegErloese(q: Db | Tx, beleg: Invoice, eingabe?: Be
     beleg.kind === "korrektur"
       ? await korrekturErloese(q, schlussrechnung, beleg, eingabe)
       : negiert(korrektur ? await korrekturErloese(q, schlussrechnung, korrektur) : (await schlussVerteilung(q, schlussrechnung)).verteilung.get(null)!);
-  return { erloese: traegtKostenstelle(erloese) ? erloese : undefined };
+  return { erloese: traegtErloesziel(erloese) ? erloese : undefined };
 }
 
 /**

@@ -23,6 +23,7 @@ export function lineRows(invoice: Pick<Invoice, "id" | "orderConfirmationId" | "
     deductionOf: line.deductionOf ?? null,
     kost1Id: line.kost1Id ?? null,
     kost2Id: line.kost2Id ?? null,
+    ownAccountId: line.ownAccountId ?? null,
     ...discountColumns(line.discount),
     arbeitskosten: line.arbeitskosten ?? false,
     ...arbeitsanteilColumns(line.arbeitsanteil),
