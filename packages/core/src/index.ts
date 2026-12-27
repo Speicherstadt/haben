@@ -16,6 +16,7 @@ export * from "./period.ts";
 export * from "./voranmeldungszeitraum.ts";
 export * from "./dauerfrist.ts";
 export * from "./zm.ts";
+export * from "./zm-zeitraum.ts";
 export * from "./evatr.ts";
 export * from "./steuernummer.ts";
 export * from "./ustva.ts";

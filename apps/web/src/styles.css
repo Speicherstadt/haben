@@ -1296,6 +1296,9 @@ section.elster-zu { gap: 4px; }
 /* Zugeklappt nimmt der Rest keinen Abstand der Liste ein: `hidden="until-found"` blendet nur den Inhalt aus, das Element
    bliebe sonst ein Eintrag der Liste mit 0px Höhe und 12px Abstand davor */
 .trimmed-rest[hidden] { position: absolute; }
+/* Bleibt beim Scrollen stehen: Wer weit unten in der Liste etwas ändert, sieht das Ergebnis und bleibt an seiner Stelle */
+.trimmed-dialog-notice { position: sticky; top: 0; z-index: 1; padding-block: 8px; background: var(--surface); }
+.form-dialog > form:has(> .trimmed-dialog-notice) { scroll-padding-top: 88px; }
 .trimmed-dialog-items { display: flex; flex-direction: column; gap: 12px; }
 
 /* Kennzahlentabelle */

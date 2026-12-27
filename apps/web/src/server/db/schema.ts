@@ -534,7 +534,7 @@ export const vatReturns = pgTable(
 /**
  * Voranmeldungszeitraum (§ 18 Abs. 2 UStG), wie ihn das Finanzamt festgelegt hat: ab Jahr und Monat (1, 4, 7 oder 10)
  * monatlich, vierteljährlich oder keine Voranmeldung. Ein Jahr ohne Zeile übernimmt die letzte Einstellung davor, ganz
- * ohne Zeile gilt monatlich.
+ * ohne Zeile gilt monatlich. Wer das ganze Jahr befreit ist, kann die Zusammenfassende Meldung jährlich abgeben (§ 18a Abs. 9 UStG).
  */
 export const vatFrequencies = pgTable(
   "vat_frequencies",
@@ -542,9 +542,15 @@ export const vatFrequencies = pgTable(
     year: smallint("year").notNull(),
     fromMonth: smallint("from_month").notNull().default(1),
     frequency: text("frequency", { enum: ["monatlich", "vierteljaehrlich", "keine"] }).notNull(),
+    /** Zusammenfassende Meldung nur für das Kalenderjahr statt je Quartal; nur bei Befreiung */
+    zmJaehrlich: boolean("zm_jaehrlich").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.year, t.fromMonth] }), check("vat_frequencies_from_month", sql`${t.fromMonth} in (1, 4, 7, 10)`)],
+  (t) => [
+    primaryKey({ columns: [t.year, t.fromMonth] }),
+    check("vat_frequencies_from_month", sql`${t.fromMonth} in (1, 4, 7, 10)`),
+    check("vat_frequencies_zm_jaehrlich", sql`not ${t.zmJaehrlich} or ${t.frequency} = 'keine'`),
+  ],
 );
 
 /**
@@ -593,7 +599,7 @@ export const zmSubmissions = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     year: smallint("year").notNull(),
-    /** Meldezeitraum wie in vat_returns: 1–12 Monate, 41–44 Kalendervierteljahre */
+    /** Meldezeitraum wie in vat_returns: 1–12 Monate, 41–44 Kalendervierteljahre; dazu 45 das Kalenderjahr (§ 18a Abs. 9 UStG) */
     month: smallint("month").notNull(),
     /** Berichtigte Meldung (meldeart 11) */
     berichtigt: boolean("berichtigt").notNull().default(false),
@@ -612,7 +618,7 @@ export const zmSubmissions = pgTable(
   },
   (t) => [
     index("zm_submissions_period").on(t.year, t.month),
-    check("zm_submissions_month", sql`(${t.month} between 1 and 12) or (${t.month} between 41 and 44)`),
+    check("zm_submissions_month", sql`(${t.month} between 1 and 12) or (${t.month} between 41 and 45)`),
   ],
 );
 
@@ -620,14 +626,14 @@ export const zmSubmissions = pgTable(
  * Abgabevermerk einer Zusammenfassenden Meldung, die außerhalb von Haben abgegeben wurde (Mein ELSTER, BZStOnline-Portal,
  * #2727): Tag der Abgabe, Transferticket oder Vorgangsnummer, die Meldezeilen, die Haben beim Vermerk zeigte, und das
  * Übermittlungsprotokoll als PDF im Dokumentenspeicher (SHA-256). Der Vermerk zählt wie die erste Echtübermittlung;
- * nur anhängen, je Quartal höchstens einer.
+ * nur anhängen, je Quartal bzw. Jahr höchstens einer.
  */
 export const zmFilings = pgTable(
   "zm_filings",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     year: smallint("year").notNull(),
-    /** Kalendervierteljahr 41–44; auch bei Monatsmeldungen ein Vermerk je Quartal */
+    /** Kalendervierteljahr 41–44, auch bei Monatsmeldungen ein Vermerk je Quartal; 45 das Kalenderjahr */
     month: smallint("month").notNull(),
     /** Tag der Abgabe laut Protokoll; bei Monatsmeldungen der Tag der letzten */
     filedOn: date("filed_on", { mode: "string" }).notNull(),
@@ -644,7 +650,7 @@ export const zmFilings = pgTable(
     uniqueIndex("zm_filings_period").on(t.year, t.month),
     uniqueIndex("zm_filings_kennung").on(t.kennung),
     index("zm_filings_sha256").on(t.sha256),
-    check("zm_filings_month", sql`${t.month} between 41 and 44`),
+    check("zm_filings_month", sql`${t.month} between 41 and 45`),
   ],
 );
 
@@ -1924,6 +1930,36 @@ export const contactNotes = pgTable(
     check("contact_notes_text", sql`length(btrim(${t.text})) > 0`),
     check("contact_notes_origin", sql`(${t.source} is null) = (${t.externalId} is null)`),
     check("contact_notes_updated", sql`(${t.updatedBy} is null) = (${t.updatedAt} is null)`),
+  ],
+);
+
+/**
+ * Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht: PDF oder Bild im Dokumentenspeicher mit Bezeichnung und
+ * Datum. Außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, geht mit keiner E-Mail hinaus. Die Datei selbst ist
+ * fest, Bezeichnung und Datum sind änderbar. Die Steuerberatung sieht Unterlagen nicht (export-audit.ts).
+ */
+export const contactFiles = pgTable(
+  "contact_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    label: text("label").notNull(),
+    /** Tag der Unterlage, etwa der Unterschrift */
+    date: date("date").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("contact_files_contact_sha256").on(t.contactId, t.sha256),
+    index("contact_files_sha256").on(t.sha256),
+    check("contact_files_label", sql`length(btrim(${t.label})) > 0`),
   ],
 );
 
