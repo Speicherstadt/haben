@@ -237,22 +237,27 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     ]);
   }, 120_000);
 
-  it("Angaben zur Person aus der letzten nicht stornierten Abrechnung (Nachprüfung #4213)", async () => {
+  it("Angaben zur Person aus der letzten nicht stornierten Abrechnung, auch im Lohnkonto (#4202, #4213)", async () => {
     await firma("SKR04", "soll");
     const id = await lohn.saveEmployee(actor, null, GGF);
     for (const m of [1, 2]) await abrechnen(2026, m);
     await lohn.saveEmployee(actor, id, { ...GGF, strasse: "Irrtumsweg 9" });
     await abrechnen(2026, 3);
-    // Die März-Abrechnung war ein Irrtum: storniert, der neue Entwurf gelöscht, Austritt Ende Februar
+    // Nachname und Austritt ändern, März stornieren und Entwurf löschen, Februar neu festschreiben (#4202)
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neu", austritt: "2026-02-28" });
     const [maerz] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is not null`;
     await lohn.stornieren(actor, { id: maerz!.id, grund: "nach Austritt abgerechnet" }, heute);
-    const [entwurf] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is null`;
-    await lohn.entwurfLoeschen(actor, entwurf!.id);
-    await lohn.saveEmployee(actor, id, { ...GGF, austritt: "2026-02-28" });
-    expect((await stand("Erika Muster")).status).toBe("bereit");
+    expect(await sql`select id from payslips where month = 3 and locked_at is null`).toHaveLength(0);
+    const [februar] = await sql<{ id: string }[]>`select id from payslips where month = 2 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: februar!.id, grund: "Name korrigiert" }, heute);
+    const [entwurfFebruar] = await sql<{ id: string }[]>`select id from payslips where month = 2 and locked_at is null`;
+    await lohn.festschreiben(actor, { id: entwurfFebruar!.id }, heute);
+    expect((await stand("Erika Neu")).status).toBe("bereit");
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et-4213" }, heute);
-    const [neu] = (await stand("Erika Muster")).verlauf;
-    expect(neu!.angaben.arbeitnehmer.strasse).toBe("Lindenweg 1");
+    const [neu] = (await stand("Erika Neu")).verlauf;
+    expect(neu!.angaben.arbeitnehmer).toMatchObject({ nachname: "Neu", strasse: "Lindenweg 1" });
+    const konto = await lohn.lohnkontoDesJahres(id, 2026);
+    expect(konto!.konto.mitarbeiter).toMatchObject({ nachname: "Neu", austritt: "2026-02-28", anschrift: ["Lindenweg 1", "28195 Bremen"] });
   }, 120_000);
 
   const abruf = async (id: string, jahr: string) => {
