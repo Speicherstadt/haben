@@ -5,6 +5,7 @@ import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { suchformIlike, suchformMuster } from "../../db/volltext.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
+import { totalCost } from "./asset-nachtrag.ts";
 import { kontenrahmenMitGeldkontoNamen } from "./geldkonto-namen.ts";
 import { kontenMitGeldkonten } from "./journal.ts";
 
@@ -210,11 +211,9 @@ export interface AssetHit {
 /** Anlagen für die Befehlspalette (#617): Name, Anlagekonto, Notiz */
 function assetsPart(query: string, limit: number) {
   const a = schema.assets;
-  const n = schema.assetAdditions;
   const pattern = likePattern(query);
-  const mitNachtraeglichen = sql<number>`${a.cost} + coalesce((select sum(${n.amount}) from ${n} where ${n.assetId} = ${a.id}), 0)::bigint`.mapWith(Number);
   return searchPart(
-    { id: a.id, name: a.name, account: a.account, acquisitionDate: a.acquisitionDate, cost: mitNachtraeglichen },
+    { id: a.id, name: a.name, account: a.account, acquisitionDate: a.acquisitionDate, cost: totalCost },
     (fields) =>
       db
         .select(fields)

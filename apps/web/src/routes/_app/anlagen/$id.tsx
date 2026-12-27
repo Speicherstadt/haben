@@ -182,13 +182,13 @@ function DepreciationPlan() {
       </p>
       {asset.additions.length > 0 && (
         <div className="small">
-          Nachträgliche Anschaffungskosten, zusammen mit den ursprünglichen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}:
+          Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich:
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {asset.additions.map((a) => (
               <li key={`${a.documentId}-${a.documentAssetNumber}`}>
-                {formatEuro(a.amount)} am {formatDate(a.date)},{" "}
+                {formatEuro(a.amount)},{" "}
                 <Link to="/belege/$id" params={{ id: a.documentId }}>
-                  Beleg
+                  Beleg vom {formatDate(a.date)}
                 </Link>
               </li>
             ))}

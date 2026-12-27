@@ -777,15 +777,26 @@ test("Beleg zu einer vorhandenen Anlage: gewählt, gespeichert, gebucht, beide S
   await page.getByLabel("Lieferant", { exact: true }).fill("Automaten Beispiel GmbH");
   await page.getByLabel("Belegdatum", { exact: true }).fill(`${YEAR}-03-02`);
   await waehleKategorie(kategorieFeld(page, 1), "anlage");
-  await nettoEintragen(page, "600,00");
+  await nettoEintragen(page, "500,00");
   const wahl = page.getByRole("combobox", { name: "Kosten gehören zu" });
   await expect(wahl).toHaveValue("Neues Anlagegut");
   await wahl.fill("Kaffee");
   await (await optionList(wahl)).getByRole("option", { name: /Kaffeeautomat/ }).click();
+  await expect(wahl).toBeFocused();
+  await expect(wahl).toHaveAccessibleDescription(/angeschafft am 15\.01\.\d{4}, 3\.000,00\s€/);
   // Art und Abschreibung stehen mit der Anlage fest
   await expect(page.getByLabel("Bezeichnung der Anlage")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Abschreibung", exact: true })).toHaveCount(0);
+  // Aufgeteilt und wieder zusammengelegt: Der Fokus geht zur vorhandenen Anlage, nicht zum Papierkorb einer Position
+  await positionHinzufuegen(page);
+  await nettoEintragen(page, "100,00", 2);
+  await page.getByRole("button", { name: "Auf mehrere Anlagegüter aufteilen" }).click();
+  await expect(wahl).toHaveCount(2);
+  await expect(wahl.first()).toBeFocused();
+  await expect(page.getByText("Beim Buchen entsteht je neuem Anlagegut ein Eintrag")).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
+  await page.getByRole("button", { name: "Anlagegut 2 entfernen" }).click();
+  await expect(wahl).toBeFocused();
   const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
   expect(await (await gespeichert).finished()).toBeNull();
@@ -803,12 +814,13 @@ test("Beleg zu einer vorhandenen Anlage: gewählt, gespeichert, gebucht, beide S
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const plan = page.getByRole("region", { name: "Abschreibungsplan", exact: true });
-  await expect(plan).toContainText(/600,00\s€ am 02\.03\./);
+  await expect(plan).toContainText(/Anschaffungskosten zusammen 3\.600,00\s€, davon nachträglich:\s*600,00\s€/);
+  expect(await axeVerstoesse(page)).toEqual([]);
   // (2.400 € + 600 €) auf die restlichen vier Jahre
   await expect(plan.locator(".table-row", { hasText: new RegExp(`^${YEAR}`) })).toContainText("750,00");
   await expect(page.getByLabel("Anschaffungskosten netto (€)")).toBeDisabled();
   await expect(page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true })).toHaveCount(0);
-  await plan.getByRole("link", { name: "Beleg", exact: true }).click();
+  await plan.getByRole("link", { name: /^Beleg vom 02\.03\./ }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
 });
 

@@ -8,7 +8,7 @@ import {
   wertgrenzenIssues,
   wirtschaftsjahrNummer,
 } from "@haben/core";
-import { asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { scheduleInput } from "./asset-plan.ts";
@@ -44,11 +44,17 @@ export async function withAdditions(q: Db | Tx, rows: readonly AssetRow[]): Prom
   }));
 }
 
+/** Anschaffungskosten mit allen nachträglichen, für Listen ohne Plan */
+export const totalCost =
+  sql<Cents>`${schema.assets.cost} + coalesce((select sum(${schema.assetAdditions.amount}) from ${schema.assetAdditions} where ${schema.assetAdditions.assetId} = ${schema.assets.id}), 0)::bigint`.mapWith(
+    Number,
+  );
+
 /** Anlagen im Bestand für die Auswahl am Beleg, die jüngste zuerst */
 async function assetsForAdditions() {
   const a = schema.assets;
   return db
-    .select({ id: a.id, name: a.name, acquisitionDate: a.acquisitionDate })
+    .select({ id: a.id, name: a.name, acquisitionDate: a.acquisitionDate, cost: totalCost })
     .from(a)
     .where(isNull(a.disposalDate))
     .orderBy(desc(a.acquisitionDate), asc(a.name), asc(a.id));
