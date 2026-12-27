@@ -1,5 +1,5 @@
 {
-  "id": "01d4b88d-e7b1-49d3-a56e-fdcc6ed27aa4",
+  "id": "e5c79a5c-81ec-4582-91b0-fb7fb32bf5ee",
   "prevId": "f6cc1868-1254-4aef-ade1-4fc667fbb82a",
   "version": "7",
   "dialect": "postgresql",
@@ -19607,6 +19607,13 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "mail_signature": {
+          "name": "mail_signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -21306,6 +21313,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "signature_logo": {
+          "name": "signature_logo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "pruefwert_mail": {
           "name": "pruefwert_mail",
@@ -29380,13 +29401,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "zm_jaehrlich": {
-          "name": "zm_jaehrlich",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -29412,10 +29426,6 @@
         "vat_frequencies_from_month": {
           "name": "vat_frequencies_from_month",
           "value": "\"vat_frequencies\".\"from_month\" in (1, 4, 7, 10)"
-        },
-        "vat_frequencies_zm_jaehrlich": {
-          "name": "vat_frequencies_zm_jaehrlich",
-          "value": "not \"vat_frequencies\".\"zm_jaehrlich\" or \"vat_frequencies\".\"frequency\" = 'keine'"
         }
       },
       "isRLSEnabled": false
@@ -30864,7 +30874,7 @@
       "checkConstraints": {
         "zm_filings_month": {
           "name": "zm_filings_month",
-          "value": "\"zm_filings\".\"month\" between 41 and 45"
+          "value": "\"zm_filings\".\"month\" between 41 and 44"
         }
       },
       "isRLSEnabled": false
@@ -30997,7 +31007,7 @@
       "checkConstraints": {
         "zm_submissions_month": {
           "name": "zm_submissions_month",
-          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 45)"
+          "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 44)"
         }
       },
       "isRLSEnabled": false
