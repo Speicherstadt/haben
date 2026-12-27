@@ -20,7 +20,6 @@ export {
   verbindungSchema,
   zugangPruefen,
 } from "./verbindungen.ts";
-export { testkonten } from "./testkonto.ts";
 export { starteOAuth, beendeOAuth, oauthStand } from "./oauth.ts";
 export { EbayError, setEbayClientFactory } from "./ebay.ts";
 export { empfangeEbayLoeschung, ebayLoeschmeldungen } from "./ebay-loeschung.ts";

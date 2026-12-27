@@ -226,7 +226,8 @@ export function kontenkarten(input: {
           : "Noch kein Import",
       aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
       vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
-      status: account.closedOn ? null : kartenStatus(zugang, konflikte, stand, input.jetzt),
+      // Testdaten ohne Verbindung veralten nicht: Weder Datei noch Eintrag von Hand gehören dorthin (#4175)
+      status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
       // In ein Konto mit Testdaten kommt keine Datei: Echte Umsätze ließen sich dort nicht mehr trennen (#4175)

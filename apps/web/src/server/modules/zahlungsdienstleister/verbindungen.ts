@@ -205,6 +205,8 @@ export async function zugangPruefen(provider: string, eingabe: Record<string, st
     /** Konto in Haben, das „Automatisch“ nimmt; null: Speichern legt eines mit dem Namen der Verbindung an */
     konto: gebunden ?? frei,
     gebunden: gebunden !== null,
+    /** Nur Testdaten (#4175): immer ein eigenes Konto, keines zu wählen */
+    testdaten: testHinweis(adapter.provider, pruefung.accountId) !== null,
   };
 }
 

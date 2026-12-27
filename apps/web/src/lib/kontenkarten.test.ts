@@ -34,6 +34,14 @@ describe("Testdaten (#4175)", () => {
     expect(karten.map((k) => k.testdaten)).toEqual([false, true]);
     expect(karten.map((k) => k.ohneDatei)).toEqual([false, true]);
   });
+
+  it("meldet ein altes Testkonto nur mit Verbindung als veraltet", () => {
+    const lastImport = { createdAt: "2026-10-01T09:00:00Z", format: "stripe-api" } as KontoEingabe["lastImport"];
+    const status = (testkonten: string[]) =>
+      kontenkarten({ accounts: [konto({ id: "a", lastImport })], zugaenge: [], konflikte: [], testkonten, jetzt }).karten[0]!.status;
+    expect(status([])?.text).toBe("Veraltet");
+    expect(status(["a"])).toBeNull();
+  });
 });
 
 describe("zeitText", () => {

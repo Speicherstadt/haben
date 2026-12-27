@@ -230,7 +230,7 @@ Liefert ein Anbieter eine übernommene Bewegung mit anderem Betrag, Tag oder and
 Welches Konto in Haben eine Verbindung füllt:
 
 - Mehrere Verbindungen beim selben Anbieter gehen, etwa zwei Stripe-Konten; jede schreibt in ihr eigenes Konto.
-- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus.
+- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus. [Testdaten von Stripe](#stripe-testschlüssel) nehmen nie ein freies Konto.
 - Nach dem ersten Abruf schreibt dasselbe Konto beim Anbieter immer in dasselbe Konto in Haben, auch nach Entfernen und neu Verbinden.
 - Haben sieht neun Verrechnungskonten für Zahlungsdienstleister vor, über alle Anbieter zusammen; sind alle vergeben, lehnt Haben eine Verbindung ab, die ein neues Konto braucht. Ein ausgeschlossenes Konto behält seines, ein privates braucht keines.
 
@@ -356,7 +356,7 @@ Nur für Entwicklung und Vorführung: Mit [`STRIPE_ALLOW_TEST_KEYS`](installatio
 > **Setze die Variable nie in einer Instanz mit echten Büchern.** Haben behandelt die Testumsätze wie echte: Sie erscheinen im Bankabgleich und in Auswertungen, und löschen lassen sie sich nicht mehr.
 
 - Konto und Verbindung tragen das Merkmal **Testdaten**. Hat das Konto Umsätze, behält es das Merkmal auch ohne Verbindung.
-- Testdaten kommen immer in ein eigenes Konto, das Haben beim Verbinden anlegt. Dateien nimmt es nicht an.
+- Testdaten kommen immer in ein eigenes Konto; Haben legt es beim ersten Verbinden an. Dateien nimmt es nicht an.
 - Eine Verbindung wechselt nicht zwischen Testmodus und Livemodus. Lege für den anderen Schlüssel eine eigene an.
 - Ohne die Variable ruft Haben mit einem gespeicherten Testschlüssel nichts mehr ab.
 

@@ -82,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
 
     for (const apiKey of [TEST, "sk_test_probeaaaaaaaa"]) {
       const pruefung = await psp.zugangPruefen("stripe", { apiKey }, {});
-      expect(pruefung).toMatchObject({ accountId: "acct_shop:test", konto: null });
+      expect(pruefung).toMatchObject({ accountId: "acct_shop:test", konto: null, testdaten: true });
       expect(pruefung.hinweise.join(" ")).toContain("Testdaten");
       const { id } = await verbinden(apiKey, "Sandbox");
       const row = await zeile(id);
@@ -93,10 +93,10 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
         testdaten: true,
         hinweis: expect.stringContaining("Testdaten"),
       });
-      expect(await psp.testkonten()).toEqual([row.bankAccountId]);
+      expect(await bank.testkonten()).toEqual([row.bankAccountId]);
       await psp.entferneVerbindung(actor, id);
       // Ohne Abruf und ohne Verbindung ist das Konto leer und kein Testkonto mehr
-      expect(await psp.testkonten()).toEqual([]);
+      expect(await bank.testkonten()).toEqual([]);
     }
   });
 
@@ -114,7 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
       { id: "acct_shop", konto: liveKonto },
       { id: "acct_shop:test", konto: testKonto },
     ]);
-    expect(await psp.testkonten()).toEqual([testKonto]);
+    expect(await bank.testkonten()).toEqual([testKonto]);
   });
 
   it("nimmt an einer Verbindung keinen Schlüssel des anderen Modus und ändert dabei nichts", async () => {
@@ -138,9 +138,9 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
     const result = await psp.abrufen(actor, row!.id, HEUTE);
     expect(result).toMatchObject({ added: 0, error: expect.stringContaining("STRIPE_ALLOW_TEST_KEYS") });
     expect(gefragt).toEqual([]);
-    expect(await psp.testkonten()).toEqual([row!.konto]);
+    expect(await bank.testkonten()).toEqual([row!.konto]);
     await psp.entferneVerbindung(actor, row!.id);
-    expect(await psp.testkonten()).toEqual([row!.konto]);
+    expect(await bank.testkonten()).toEqual([row!.konto]);
   });
 
   it("gibt einem Live-Schlüssel kein Testkonto und einem Testschlüssel kein Konto mit echten Umsätzen, auch nicht gewählt", async () => {
@@ -149,6 +149,72 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
     await psp.entferneVerbindung(actor, live!.id);
     await expect(verbinden(LIVE, "Live", { bankAccountId: quelle!.konto })).rejects.toMatchObject({ felder: ["bankAccountId"] });
     await expect(verbinden(TEST, "Test", { bankAccountId: live!.konto })).rejects.toMatchObject({ felder: ["bankAccountId"] });
+  });
+
+  describe("Umsätze aus einer Datei und Änderungen während des Abrufs", () => {
+    const csv = (id: string) => ({
+      bytes: new TextEncoder().encode(
+        `balance_transaction_id,created_utc,reporting_category,gross,fee,net,currency,description\n${id},2026-10-05 10:00:00,charge,20.00,0.00,20.00,eur,Echt`,
+      ),
+      filename: "balance-history.csv",
+    });
+    const umsaetze = async (konto: string) =>
+      (await sql`select bank_reference as ref from bank_transactions where bank_account_id = ${konto} order by ref`).map((z) => z.ref as string);
+    /** Läuft einmal, während Haben die Bewegungen des Testschlüssels holt */
+    let waehrend: (() => Promise<unknown>) | null = null;
+
+    beforeEach(() => {
+      waehrend = null;
+      psp.setStripeClientFactory(({ apiKey }) => {
+        const [, modus, konto] = /^rk_(live|test)_([a-z]+)$/.exec(apiKey)!;
+        return {
+          accountId: async () => `acct_${konto}`,
+          balanceTransactions: async () => {
+            const einmal = waehrend;
+            waehrend = null;
+            await einmal?.();
+            return [zahlung(`txn_${modus}_${konto}`)];
+          },
+        } as unknown as StripeClient;
+      });
+    });
+
+    it("nimmt vor dem Abruf, danach und nach dem Entfernen keine Datei ins Testkonto", async () => {
+      const { id } = await verbinden("rk_test_dateiaaaaaaa", "Datei");
+      const konto = (await zeile(id)).bankAccountId!;
+      const ablehnung = () => expect(bank.importStatementFile(actor, csv("txn_echt"), konto)).rejects.toThrow("nimmt keine Datei an");
+      await ablehnung();
+      expect((await psp.abrufen(actor, id, HEUTE)).error).toBeNull();
+      await ablehnung();
+      await psp.entferneVerbindung(actor, id);
+      await ablehnung();
+      expect(await umsaetze(konto)).toEqual(["txn_test_dateiaaaaaaa"]);
+    });
+
+    it("übernimmt nichts, wenn die Verbindung während des Abrufs entfernt wird und ihr Konto schon einer Live-Verbindung gehört", async () => {
+      const { id } = await verbinden("rk_test_wechselaaaaa", "Test entfernt");
+      const konto = (await zeile(id)).bankAccountId!;
+      let live = "";
+      waehrend = async () => {
+        await psp.entferneVerbindung(actor, id);
+        live = (await verbinden("rk_live_wechselaaaaa", "Live danach", { bankAccountId: konto })).id;
+      };
+      expect(await psp.abrufen(actor, id, HEUTE)).toMatchObject({ added: 0, error: expect.stringContaining("während des Abrufs") });
+      expect((await psp.abrufen(actor, live, HEUTE)).error).toBeNull();
+      expect(await umsaetze(konto)).toEqual(["txn_live_wechselaaaaa"]);
+      expect(await bank.testkonten()).not.toContain(konto);
+    });
+
+    it("übernimmt nichts, wenn nach dem Entfernen schon eine Datei im Konto steht", async () => {
+      const { id } = await verbinden("rk_test_leeraaaaaaaa", "Test mit Datei");
+      const konto = (await zeile(id)).bankAccountId!;
+      waehrend = async () => {
+        await psp.entferneVerbindung(actor, id);
+        await bank.importStatementFile(actor, csv("txn_echt_danach"), konto);
+      };
+      expect((await psp.abrufen(actor, id, HEUTE)).error).toContain("während des Abrufs");
+      expect(await umsaetze(konto)).toEqual(["txn_echt_danach"]);
+    });
   });
 
   it("gibt Testdaten immer ein eigenes Konto, ein anderes lässt sich nicht wählen; Umbenennen geht weiter", async () => {

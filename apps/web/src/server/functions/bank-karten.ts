@@ -14,11 +14,12 @@ import {
   openConflicts,
   RENEW_WARNING_DAYS,
   sachkontoAuswahl,
+  testkonten,
 } from "../modules/bank/index.ts";
 import { loadAmazonZeitplan } from "../modules/amazon/index.ts";
 import { etsyAbrufStand } from "../modules/etsy/index.ts";
 import { storeConnectionsSummary } from "../modules/stores/index.ts";
-import { testkonten, verbindungenUebersicht } from "../modules/zahlungsdienstleister/index.ts";
+import { verbindungenUebersicht } from "../modules/zahlungsdienstleister/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 
 /*

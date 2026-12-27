@@ -12,14 +12,12 @@ import { z } from "zod";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { eventKey } from "../bank/index.ts";
+import { istStripeTestkonto, istStripeTestschluessel, stripeKontokennung } from "../../../lib/stripe-testkonto.ts";
 import type { Lieferung, PspAdapter } from "./adapter.ts";
 import { utcDay } from "./regeln.ts";
 import {
-  istStripeTestkonto,
-  istStripeTestschluessel,
   STRIPE_MAX_SCHLUESSEL as MAX_SCHLUESSEL,
   STRIPE_MAX_SCHLUESSEL_LAENGE as MAX_SCHLUESSEL_LAENGE,
-  stripeKontokennung,
   stripeMetadatenSchluessel,
   stripeNaechsterStart,
 } from "./stripe-regeln.ts";

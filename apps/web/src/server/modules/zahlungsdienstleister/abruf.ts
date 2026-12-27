@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { type AbrufAnbieter, type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, recordRefusedBatch, storeBatch, zuordnenNachImport } from "../bank/index.ts";
@@ -194,6 +194,20 @@ async function stillgelegtesKonto(bankAccountId: string | null) {
 
 const mitStand = (lieferung: Lieferung, coveredTo: string): Lieferung => ({ ...lieferung, input: { ...lieferung.input, coveredTo } });
 
+/**
+ * Fehler, wenn die Verbindung während des Abrufs entfernt oder geändert wurde: Ihr Konto kann schon einer anderen gehören. Erst
+ * nach `storeBatch`, das das Konto sperrt: dieselbe Reihenfolge der Sperren wie beim Speichern einer Verbindung.
+ */
+async function verbindungBesteht(tx: Tx, row: Verbindung["row"], kontoId: string) {
+  const c = schema.pspConnections;
+  const [besteht] = await tx
+    .select({ id: c.id })
+    .from(c)
+    .where(and(eq(c.id, row.id), eq(c.accountId, row.accountId), eq(c.bankAccountId, kontoId)))
+    .for("share");
+  if (!besteht) throw new ZahlungsdienstleisterError("Die Verbindung wurde während des Abrufs geändert oder entfernt; übernommen ist nichts.");
+}
+
 /** Die Lieferung ins Konto übernehmen, gibt ihren Abrufstand zurück; abgelehnt steht sie mit Grund im Importprotokoll */
 async function speichern(actor: string, { row }: Verbindung, kontoId: string, lieferung: Lieferung, now: Date, result: AbrufErgebnis): Promise<Abgerufen> {
   const sha256 = createHash("sha256")
@@ -206,7 +220,11 @@ async function speichern(actor: string, { row }: Verbindung, kontoId: string, li
   };
   let imported: Awaited<ReturnType<typeof storeBatch>>;
   try {
-    imported = await withActor(actor, (tx) => storeBatch(tx, input, kontoId));
+    imported = await withActor(actor, async (tx) => {
+      const gespeichert = await storeBatch(tx, input, kontoId);
+      await verbindungBesteht(tx, row, kontoId);
+      return gespeichert;
+    });
   } catch (error) {
     // Abgelehnt (Vertrag oder Konflikt): gespeichert ist nichts, der Grund steht wie bei Enable Banking im Importprotokoll
     if (error instanceof BankError) await withActor(actor, (tx) => recordRefusedBatch(tx, kontoId, input, error));
