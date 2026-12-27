@@ -77,6 +77,16 @@ export const planSteuersatzWaehlbar = (zeile: PlanZeile, { kleinunternehmer, ohn
   return zahlung !== undefined && geschaetzt(zeile) && !kleinunternehmer && !(ohneVorsteuerabzug && zahlung.richtung === "aus");
 };
 
+/**
+ * Verträge, die der Plan einzeln kennt, auch pausierte: In der Schätzung stecken sie nicht. Beendete, die man übernommen hat,
+ * gehören zur Schätzung.
+ */
+function eigeneVertraege(zeilen: readonly PlanZeile[]): Set<string | null> {
+  const vertraege = zeilen.filter(({ herkunft }) => herkunft !== "vorjahr" && herkunft !== "hand");
+  const uebernommen = new Set(vertraege.flatMap((z) => (z.ausgenommen === null && geschaetzt(z) ? [z.herkunftId] : [])));
+  return new Set(vertraege.flatMap((z) => (uebernommen.has(z.herkunftId) ? [] : [z.herkunftId])));
+}
+
 const summe = (betraege: readonly Cents[]) => betraege.reduce((s, b) => s + b, 0);
 
 /** Der Betrag, soweit er zu `kostenart` zählt; verrechnete kalkulatorische Kosten mindern die sonstigen, in denen ihr Gegenstück steht */
@@ -108,6 +118,7 @@ export interface PlanwerteEingabe {
 
 /** Der Rest des Plans ab dem laufenden Monat, je Kostenart und Monat ein Posten mit seiner Steuer */
 export function planwertePosten({ jahr, zeilen, monate, gedeckt, heute, bundesland, regeln }: PlanwerteEingabe): LiquiditaetsPosten[] {
+  const vertraege = eigeneVertraege(zeilen);
   return monate.flatMap((monat, i) => {
     if (monat.slice(0, 7) < heute.slice(0, 7)) return [];
     const letzterTag = vorigerWerktag(addDays(addMonthsAnchored(monat, 1, 1), -1), bundesland);
@@ -117,8 +128,9 @@ export function planwertePosten({ jahr, zeilen, monate, gedeckt, heute, bundesla
     return (Object.keys(ZAHLUNGEN) as PlanKostenart[]).flatMap((kostenart) => {
       const teile = gelten.map(({ zeile, betrag }) => ({ zeile, betrag: betragVon(kostenart, { kostenart: zeile.kostenart, betrag }) }));
       const schaetzung = teile.filter(({ zeile }) => geschaetzt(zeile));
-      const vertraege = new Set(gelten.flatMap(({ zeile }) => (zeile.kostenart === kostenart && !geschaetzt(zeile) ? [zeile.herkunftId] : [])));
-      const deckung = imMonat.filter((g) => g.vertrag === null || !vertraege.has(g.vertrag));
+      // Von Hand meint man den ganzen Betrag, auch die Verträge
+      const vonHand = gelten.some(({ zeile }) => zeile.kostenart === kostenart && zeile.herkunft === "hand");
+      const deckung = imMonat.filter((g) => vonHand || g.vertrag === null || !vertraege.has(g.vertrag));
       const geplant = summe(schaetzung.map((t) => t.betrag));
       const rest = zwischenNullUnd(geplant, geplant - summe(deckung.map((g) => betragVon(kostenart, g))));
       if (rest === 0) return [];

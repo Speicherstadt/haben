@@ -62,6 +62,25 @@ describe("planwertePosten (#3933)", () => {
     expect(kurz(plan, { gedeckt: [gedeckt("erloese", "2027-02-10", 300_000, "vertrag")] }).map((p) => p[2])).toEqual([400_000, 400_000]);
   });
 
+  it("ein geplanter Vertrag nimmt auch in einer anderen Kostenart nichts von der Schätzung", () => {
+    const plan = [vertrag("raum", 80_000), zeile("werbeReise", 20_000, { steuersatz: 0 })];
+    expect(kurz(plan, { monate: ["2027-02-01"], gedeckt: [gedeckt("werbeReise", "2027-02-03", 80_000, "vertrag")] })).toEqual([
+      ["2027-02-26", "aus", 20_000, 0],
+    ]);
+  });
+
+  it("ein beim Planen pausierter Vertrag, der wieder zahlt, nimmt nichts von der Schätzung", () => {
+    const pausiert = { ...vertrag("raum", 80_000), basis: Array<number>(2).fill(80_000), ausgenommen: "Dauerbeleg pausiert" };
+    expect(kurz([pausiert, zeile("raum", 20_000)], { monate: ["2027-02-01"], gedeckt: [gedeckt("raum", "2027-02-03", 80_000, "vertrag")] })).toEqual([
+      ["2027-02-26", "aus", 20_000, 0],
+    ]);
+  });
+
+  it("ein übernommener beendeter Vertrag, der doch zahlt, zählt nicht doppelt", () => {
+    const uebernommen = { ...vertrag("raum", 80_000), basis: Array<number>(2).fill(80_000) };
+    expect(posten([uebernommen], { monate: ["2027-02-01"], gedeckt: [gedeckt("raum", "2027-02-03", 80_000, "vertrag")] })).toEqual([]);
+  });
+
   it("ein Vertrag, den der Plan nicht kennt, geht von der Schätzung ab", () => {
     expect(kurz([zeile("raum", 50_000)], { monate: ["2027-02-01"], gedeckt: [gedeckt("raum", "2027-02-03", 30_000, "neu")] })).toEqual([
       ["2027-02-26", "aus", 20_000, 0],

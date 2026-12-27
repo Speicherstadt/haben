@@ -90,6 +90,7 @@ Dabei gilt:
 - Der Planmonat gilt als Monat der Zahlung. Zahlt ein Kunde die Rechnung vom Januar im Februar, geht sie vom Plan für Februar ab.
 - Abschreibungen samt sofort abgeschriebener Geräte, sonstige Erlöse wie die Privatnutzung, neutrale Posten und die Steuern vom Einkommen und Ertrag fehlen: Dabei fließt kein Geld, oder die Vorschau rechnet sie selbst. Eine Anschaffung trägst du als [Planposten](#planposten) ein.
 - Planposten haben keine Kostenart und gehen nicht vom Plan ab. Trag dort nur ein, was nicht schon im Plan steckt.
+- Ersetzt du einen Vertrag durch einen neuen oder erfasst du seinen Beleg von Hand, geht der Betrag vom Geschätzten ab, bis du den Plan neu anlegst.
 - Hast du bisher auch privat gezahlt, etwa Fahrten mit dem eigenen Auto, steckt das im geplanten Betrag, und die Vorschau zeigt etwas zu viel Abfluss.
 - Noch nicht zugeordnete Umsätze zählen nicht als gezahlt.
 - Die Schalter für Überfälliges und Skonto und die Szenarien ändern den Rest nicht.
