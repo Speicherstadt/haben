@@ -37,13 +37,15 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach dem Storno einer
       { anzahlung: 15_000 },
     ));
 
-  it.each([SKR03_IST, SKR04_SOLL])("dasselbe mit 150,00 € Anzahlung, $kontenrahmen $versteuerung: Das Storno allein ändert nichts", (fall) =>
-    pruefe(
-      fall,
-      [zahlung("2026-09-05", "Rechnung", 10_000), korrektur("2026-09-10", frei(-5_000, "LEHRE")), STORNO],
-      { PV: [20_000, 0, 0, 0], LEHRE: [5_000, 0, 0, 0] },
-      { anzahlung: 15_000 },
-    ),
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "nur die korrigierte Rechnung bezahlt, Korrektur offen, $kontenrahmen $versteuerung: Das Storno allein ändert nichts",
+    (fall) =>
+      pruefe(
+        fall,
+        [zahlung("2026-09-05", "Rechnung", 10_000), korrektur("2026-09-10", frei(-5_000, "LEHRE")), STORNO],
+        { PV: [20_000, 0, 0, 0], LEHRE: [5_000, 0, 0, 0] },
+        { anzahlung: 15_000 },
+      ),
   );
 
   // Die neue Schlussrechnung (200,00 € und 100,00 €) zieht die Anzahlung wieder ab. Ab da fehlt sie im Storno der alten, das sich
@@ -194,4 +196,23 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach dem Storno einer
       { anzahlung: 15_000 },
     ),
   );
+
+  // Ab November steckt von der Anzahlung nichts mehr im alten Storno (−100,00 € und −50,00 €), die neue Rechnung zählt mit 200,00 € und 100,00 €
+  it("Anzahlung nach dem Storno korrigiert, erst nach der neuen Schlussrechnung erstattet: Die Erstattung ändert am alten Storno nichts", () =>
+    pruefe(
+      SKR04_SOLL,
+      [
+        zahlung("2026-09-05", "Rechnung", 15_000),
+        korrektur("2026-09-10", frei(-5_000, "LEHRE")),
+        zahlung("2026-09-12", "Korrektur 1", -5_000),
+        STORNO,
+        { anzahlungskorrektur: 3_000, tag: "2026-10-12" },
+        { neueSchlussrechnung: "2026-11-01" },
+        zahlung("2026-12-01", "Storno der Korrektur 1", 5_000),
+        zahlung("2026-12-10", "Storno der Rechnung", -15_000),
+        zahlung("2026-12-15", "Anzahlungskorrektur", -3_000),
+      ],
+      { PV: [20_000, 0, 10_000, -10_000], LEHRE: [5_000, 0, 5_000, 0] },
+      { anzahlung: 15_000 },
+    ));
 });
