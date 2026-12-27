@@ -185,7 +185,7 @@ Jeder Monatsumsatz kommt genau einmal ins Konto. Jeder Bericht kommt genau einma
 
 **Auszahlung:** Keiner der Berichte nennt die Zahlung auf dein Bankkonto. Kommt sie an (Gegenpartei etwa „Google Payment Ireland“ bzw. „Apple Distribution Intl Ltd“, bei Apple auch ein Verwendungszweck mit „DEVELOPER PROCEEDS,APPLE“), zeigt Haben beim Eingang auf der Bank **Auszahlung von Google Play** bzw. **App Store** mit den offenen Monatsumsätzen; vorgewählt sind die ältesten, die zum Betrag passen. **Als Auszahlung buchen** legt im Konto des Stores die Auszahlung an und bucht sie dort als Geldtransit, auf dem Geschäftskonto ebenfalls als Geldtransit, auf einem [Privatkonto](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) als Privatentnahme. In der GbR wählst du dort den **Gesellschafter**, dem die Entnahme zugerechnet wird.
 
-- **Google** zahlt in Euro genau die Monatsbeträge; ergeben die gewählten Monate nicht den Eingang, bucht Haben nichts.
+- **Google:** Enthält eine Auszahlung älteres Guthaben, trage es als [Anfangsbestand](#saldo-und-anfangsbestand) im Google-Play-Konto ein. Bei einem Eingang nach dem Stichtag darf die Summe der gewählten Monatsbeträge den Eingang um höchstens den noch verfügbaren Anfangsbestand unterschreiten.
 - **Apple** zahlt alle Währungen gesammelt zu eigenen Kursen. Die Abweichung legt Haben als Umsatz „Kursdifferenz“ an und bucht sie als Kursertrag (SKR03 2660, SKR04 4840) bzw. Kursaufwand (SKR03 2150, SKR04 6880). Eine Abweichung über 10 % nimmt Haben nicht an; dann fehlt meist ein Monat in der Auswahl, oder es ist einer zu viel. Fehlt für einen gewählten Monat noch ein Umrechnungskurs, trage ihn unter **Einstellungen › Fremdwährung** ein und rufe die Berichte erneut ab.
 
 Jeder Monat lässt sich nur einer Auszahlung zuordnen. Hebst du den Geldtransit auf, bleibt die Auszahlung im Konto des Stores stehen und lässt sich wieder mit dem Eingang verbinden.
@@ -230,7 +230,7 @@ Liefert ein Anbieter eine übernommene Bewegung mit anderem Betrag, Tag oder and
 Welches Konto in Haben eine Verbindung füllt:
 
 - Mehrere Verbindungen beim selben Anbieter gehen, etwa zwei Stripe-Konten; jede schreibt in ihr eigenes Konto.
-- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus.
+- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus. [Testdaten von Stripe](#stripe-testschlüssel) nehmen nie ein freies Konto.
 - Nach dem ersten Abruf schreibt dasselbe Konto beim Anbieter immer in dasselbe Konto in Haben, auch nach Entfernen und neu Verbinden.
 - Haben sieht neun Verrechnungskonten für Zahlungsdienstleister vor, über alle Anbieter zusammen; sind alle vergeben, lehnt Haben eine Verbindung ab, die ein neues Konto braucht. Ein ausgeschlossenes Konto behält seines, ein privates braucht keines.
 
@@ -331,7 +331,7 @@ Statt des CSV-Exports „Balance history“ kann Haben die Umsätze von Stripe s
 - Ein geheimer Schlüssel (`sk_…`) geht auch, gibt Haben aber mehr Rechte, als es braucht.
 - Mit zusätzlichem Lesezugriff auf Zahlungen und Erstattungen kommen Name des Kunden, Bezug von Erstattungen und Streitfällen und Metadaten dazu, aber nur bei neuen Umsätzen.
 
-**In Haben:** Eine [Verbindung](#verbindungen-über-die-api) mit Anbieter **Stripe** anlegen: den Schlüssel eintragen und prüfen, später **Abruf ab** wählen. Haben nimmt nur Schlüssel des Livemodus an, damit Testdaten nicht in den Bankabgleich kommen.
+**In Haben:** Eine [Verbindung](#verbindungen-über-die-api) mit Anbieter **Stripe** anlegen: den Schlüssel eintragen und prüfen, später **Abruf ab** wählen. Haben nimmt nur Schlüssel des Livemodus an, damit Testdaten nicht in den Bankabgleich kommen; für Entwicklungsumgebungen siehe [Testschlüssel](#stripe-testschlüssel).
 
 **Was im Konto ankommt:** Dieselben Umsätze wie beim Export: Zahlungen brutto und ihre Gebühr als eigene Zeile, Erstattungen, Streitfälle mit Streitgebühr, Stripe-Rechnungen und Auszahlungen als Geldtransit, auch noch nicht verfügbares Guthaben. Der Name des Kunden steht bei Zahlungen, Erstattungen und Streitfällen, soweit Stripe ihn kennt, sonst seine E-Mail-Adresse.
 
@@ -348,6 +348,17 @@ Statt des CSV-Exports „Balance history“ kann Haben die Umsätze von Stripe s
 - Nur Euro; andere Währungen meldet Haben und übernimmt sie nicht.
 - Einen Saldo liefert Stripe nicht, deshalb gibt es keine Saldenprüfung.
 - Der Abruf ist noch nicht an einem Konto im Livemodus geprüft.
+
+### Stripe-Testschlüssel
+
+Nur für Entwicklung und Vorführung: Mit [`STRIPE_ALLOW_TEST_KEYS`](installation-konfiguration.md)`=true` auf dem Server nimmt Haben auch `rk_test_…` und `sk_test_…` an, auch aus einer Sandbox.
+
+> **Setze die Variable nie in einer Instanz mit echten Büchern.** Haben behandelt die Testumsätze wie echte: Sie erscheinen im Bankabgleich und in Auswertungen, und löschen lassen sie sich nicht mehr.
+
+- Konto und Verbindung tragen das Merkmal **Testdaten**. Hat das Konto Umsätze, behält es das Merkmal auch ohne Verbindung.
+- Testdaten kommen immer in ein eigenes Konto; Haben legt es beim ersten Verbinden an. Dateien nimmt es nicht an.
+- Eine Verbindung wechselt nicht zwischen Testmodus und Livemodus. Lege für den anderen Schlüssel eine eigene an.
+- Ohne die Variable ruft Haben mit einem gespeicherten Testschlüssel nichts mehr ab.
 
 ## Amazon-Abrechnungen über die SP-API
 

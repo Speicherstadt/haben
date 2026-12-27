@@ -68,7 +68,7 @@ Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nu
 
 **Was die Kette nicht kann:** Sie verhindert keine Änderung, sie macht sie sichtbar. Wer vollen Zugriff hat, kann nach einer Änderung auch Kette und Siegel neu berechnen; wer Sperren abschaltet, Daten ändert und sie unverändert wieder einschaltet, hinterlässt an den Sperren keinen Befund. Das fällt nur mit einem Prüfwert auf, der außerhalb des Servers liegt. Hebe den Prüfwert deshalb separat auf.
 
-- Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen Befund meldet oder es verwaiste Dateien gibt. Mit eigenem Zugang kannst du die Mail unter Einstellungen › E-Mail abschalten. Beim [Systemversand](einrichtung-email.md#versand-über-den-betreiber) ist sie fest eingeschaltet. Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
+- Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen neuen Befund meldet oder es verwaiste Dateien gibt. Mit eigenem Zugang kannst du die Mail unter Einstellungen › E-Mail abschalten. Beim [Systemversand](einrichtung-email.md#versand-über-den-betreiber) ist sie fest eingeschaltet. Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
 - Im Jahresarchiv steht der Prüfwert in `protokoll/pruefwert.txt`.
 
 Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht.
@@ -81,12 +81,23 @@ Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.m
 
 | Befund | Was du tust |
 | --- | --- |
-| Kette, Siegel oder nur anhängbare Zeilen | Schreibende Zugriffe stoppen, mit dem Betreiber klären, was passiert ist, einen außerhalb aufbewahrten Prüfwert vergleichen, im Zweifel aus einem geprüften [Backup wiederherstellen](installation-backup.md#wiederherstellen) und mit der Steuerberatung sprechen |
+| Kette, Siegel oder nur anhängbare Zeilen | Schreibende Zugriffe stoppen, mit dem Betreiber klären, was passiert ist, einen außerhalb aufbewahrten Prüfwert vergleichen, im Zweifel aus einem geprüften [Backup wiederherstellen](installation-backup.md#wiederherstellen) und mit der Steuerberatung sprechen. Geklärt, aber nicht zu beseitigen: [Befund erklären](#befund-erklären) |
 | Sperren abgeschaltet, verändert oder umgangen | Als Betreiber schreibende Zugriffe stoppen und die gemeldeten Objekte mit der Eigentümerverbindung zurücksetzen: Trigger wieder einschalten, gemeldete Vorgaben, Regeln, Zeilensicherheit und fremde Objekte entfernen, gemeldeten Rollen das Ausführen von Triggerfunktionen entziehen (`REVOKE EXECUTE`), fehlende Trigger und Funktionen aus den Migrationen der passenden Version wiederherstellen. Veränderte eingebaute Funktionen von PostgreSQL bringt nur die Wiederherstellung eines frischen Backups zurück. Danach neu verbinden, erneut prüfen und einen außerhalb aufbewahrten Prüfwert vergleichen |
 | Datei fehlt oder ist verändert | Die Datei aus dem [Backup](installation-backup.md#wiederherstellen) zurückholen |
 | Prüfung abgebrochen | Über Kette und Siegel sagt der Bericht dann nichts; die Ursache steht in der Meldung und im Log |
 
 Haben repariert nichts automatisch.
+
+#### Befund erklären
+
+Manche Befunde lassen sich klären, aber nicht mehr beseitigen, etwa ein Siegel, das nach einem Eingriff in die Datenbank fehlt. Der Inhaber vermerkt einen solchen Befund mit **Erklären** und einer Begründung. Danach steht er unter **Erklärte Befunde** mit Begründung, Datum und Person, getrennt von neuen. Die wöchentliche Mail nennt ihre Zahl und einzeln jeden Vermerk seit der letzten Mail; gibt es keinen, die drei neuesten. Nur neue Befunde melden Prüfung und Mail als Alarm.
+
+- **Dauerhaft:** Der Vermerk steht im Änderungsprotokoll und lässt sich weder ändern noch löschen. Einen Vermerk, der im Protokoll fehlt, davon abweicht oder dort einer anderen Person gehört, lässt die Prüfung nicht gelten. Die Mail nennt ihn trotzdem, sofern er im Protokoll steht. Kennst du einen Vermerk nicht, hat jemand anders in deine Datenbank geschrieben.
+- **Nur für diesen Stand:** Haben hält fest, wie der Datensatz beim Vermerk aussah. Ändert ihn danach jemand, ist der Befund wieder neu, auch bei gleichem Wortlaut. Bei Datensätzen ohne eigenes Siegel kann das auch ein Update auslösen, das ihnen ein Feld mit Vorgabewert hinzufügt; dann erklärst du den Befund erneut.
+- **Nicht erklären** lassen sich abgeschaltete oder veränderte Sperren, der Kopf der Kette, eine abgebrochene Prüfung, Befunde zu einem Vermerk selbst und Befunde, die keinen Datensatz nennen. Dafür fehlt der Knopf.
+- **Prüfwert und Test-Restore:** Der [Test-Restore](installation-backup.md#test-restore) schlägt auch bei erklärten Befunden fehl. Der Vergleich mit einem Prüfwert meldet weiter jeden veränderten Eintrag im Protokoll bis zu dieser Nummer.
+
+Ein Vermerk hebt keine Festschreibung auf und ersetzt nicht die Klärung mit der Steuerberatung.
 
 ## Abgleich im Journal
 
@@ -242,7 +253,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Kreditkartenabrechnung, wenn eine [Karte](bank.md#kreditkarte) sie nutzt | 1730 | 3610 |
 | Nebenkosten des Geldverkehrs | 4970 | 6855 |
 | Versicherungsentschädigungen und Schadenersatzleistungen ([nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen)) | 2742 | 4970 |
-| [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback | 8603 | 4830 |
+| [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback, [Spende und Zuschuss](bank.md#spende-und-zuschuss) | 8603 | 4830 |
 | Gewährte Skonti | 8730 | 4730 |
 | Erhaltene Skonti | 3730 | 5730 |
 | Forderungsverluste | 2400 | 6930 |
@@ -367,7 +378,7 @@ Bei Bilanzierung trägt „Umsatzsteuer nicht fällig“ zu normalen Rechnungen 
 Gibt eine Korrektur Umsatz ohne Kostenstelle eine KOST1 (oder umgekehrt), bucht sie auf beiden Seiten die Umsatzsteuer auf den jeweiligen Erlös, auch wenn sie zusammen null ist. Nimmt sie zum Beispiel 100,00 € zu 19 % ohne Kostenstelle zurück, berechnet sie bei `LEHRE` neu und mindert zugleich eine Position zu 7 %, stehen zu 19 % −19,00 € ohne Kostenstelle und 19,00 € bei `LEHRE`.
 
 - **Zwei verschiedene KOST1** in einer Korrektur, etwa von `PV` auf `LEHRE`, lehnt Haben beim Festschreiben ab, wenn sie im selben DATEV-Satz stünden; er trägt nur eine.
-- **Ältere Versionen** haben die Umsatzsteuer dabei gelassen, wo sie war, oder ungenau verteilt; bei Bilanzierung mit Leistungsdatum fehlt die KOST1 auch ohne Korrektur, bei Ist an der ganzen fälligen Umsatzsteuer, bei Soll an Vorauszahlungen, Skonto, Forderungsausfall und Storno. Diese Buchungen ändert Haben nicht; bei Ist berichtigst du eine Zahlung über die Bank selbst ([So hebst du auf und buchst neu](rechnungen-korrigieren.md#verrechnen-ohne-zahlung)).
+- **Ältere Versionen** haben die Umsatzsteuer nach einer Korrektur gelassen, wo sie war, oder ungenau verteilt, bei Ist und bei einem Leistungsdatum auch Umsätze zu 0 %; bei Bilanzierung mit Leistungsdatum fehlt die KOST1 auch ohne Korrektur, bei Ist an der ganzen fälligen Umsatzsteuer, bei Soll an Vorauszahlungen, Skonto, Forderungsausfall und Storno. Diese Buchungen ändert Haben nicht; bei Ist berichtigst du eine Zahlung über die Bank selbst ([So hebst du auf und buchst neu](rechnungen-korrigieren.md#verrechnen-ohne-zahlung)).
 
 Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht die Umsatzsteuer am Ende bei den KOST1, die bleiben:
 
@@ -500,7 +511,13 @@ Unter **Auswertungen › Betriebe** stehen Ertrag, Aufwand und Ergebnis je Betri
 
 Der Schalter **Umsatzsteuer** neben **Ergebnis** zeigt für einen Monat oder ein Quartal wie in der [Voranmeldung](umsatzsteuer.md) Umsatzsteuer, Vorsteuer und Zahllast je Betrieb. Ein Klick auf **n Kennzahlen** öffnet Bemessung und Steuer je Kennzahl, der Name des Betriebs führt zu seinen Buchungen im Ergebnis (bei einem Quartal für das ganze Jahr). Die Steuer folgt der KOST1 der Erlös- und Aufwandszeilen, bei Ist-Versteuerung der Zahlung.
 
-Kz 43 und 48, die bei Ist und Soll im Zeitraum der Leistung zählen, folgen der KOST1 der Rechnung, geteilt nach deren Erlösen je KOST1. Eine spätere Verrechnung ändert den Monat der Leistung nicht; eine Korrektur zählt mit ihren eigenen Zeilen in ihrem Zeitraum. Was bei einer bezahlten Rechnung bis zur Rückzahlung gehalten wird, folgt der KOST1 der Korrektur oder des Stornos, die mindern. Die Rückzahlung mindert zuerst den Betrag der Korrektur, die erstattet wird.
+Kz 43 und 48 zählen bei Ist und Soll im Zeitraum der Leistung. Sie folgen der KOST1 der Rechnung, geteilt nach deren Erlösen je KOST1; eine spätere Verrechnung ändert den Monat der Leistung nicht.
+
+- **Korrektur:** Sie zählt in ihrem Zeitraum bei der KOST1 ihrer Positionen.
+- **Abgezogene Anzahlung:** Sie zählt mit der Schlussrechnung bei deren KOST1, auch wenn ihr Erlös bei EÜR [ohne Kostenstelle](#kostenstellen) gebucht ist. Deshalb mindert auch eine Korrektur der Schlussrechnung dort, selbst wenn sie zum Teil ohne Kostenstelle gebucht ist. Eine Teilleistung bleibt, wo sie gebucht ist.
+- **Rechnung schon bezahlt:** Korrektur und Storno mindern erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung), bei der KOST1 des Belegs, dem du sie zuordnest.
+- **Storno nach einer erstatteten Korrektur:** Haben storniert auch die Korrektur. Zahlt der Kunde deren Betrag zurück, erhöht das die Kennzahl bei der KOST1 der Korrektur. Erstattest du vorher die ganze Rechnung, ist der Betrag darin schon abgezogen, und die Zahlung des Kunden ändert nichts mehr.
+- **Rechnung nur zum Teil bezahlt:** Der unbezahlte Teil mindert schon im Monat der Korrektur oder des Stornos, nur die Überzahlung erst mit der Rückzahlung. Er zählt zuerst bei den Korrekturen, von der ältesten an, dann anteilig bei den Stornos. Jede weitere Zahlung oder Verrechnung kann ihn neu verteilen, auch auf andere Betriebe. Diese Verteilung ist eine Vorgabe von Haben.
 
 Alle Gruppen ergeben zusammen die Kennzahlen der Voranmeldung, wie gebucht; darunter stehen die Rundung auf volle Euro, im letzten Zeitraum des Jahres die Sondervorauszahlung (Kz 39) und Kz 83.
 

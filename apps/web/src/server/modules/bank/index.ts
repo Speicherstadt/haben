@@ -60,6 +60,7 @@ export {
 } from "./accounts.ts";
 export { sachkontoAuswahl } from "./sachkonto.ts";
 export { setDefaultAccount, defaultAccountSchema } from "./standardkonto.ts";
+export { testkonten } from "./testdaten.ts";
 export { importStatement, type ImportResult, storeStatement, UnbekannteCsvError } from "./statement-import.ts";
 export { abrufNachStilllegungAblehnen } from "./datei-stilllegung.ts";
 export {
@@ -77,6 +78,7 @@ export { addAllocationFile, allocationFile } from "./allocation-files.ts";
 export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-notes.ts";
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
+export { type DauerbelegPreis, umsaetzeMitNeuemPreis, type UmsaetzeMitNeuemPreis } from "./dauerbeleg-preis.ts";
 export { umsaetzeMitStand, umsatzMitStand, type UmsatzMitStand } from "./umsatz-stand.ts";
 export { openItems } from "./offene-posten.ts";
 export { korrekturStaende, restNachKorrekturen, type StandDerKorrektur } from "./rest-nach-korrekturen.ts";
