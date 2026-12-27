@@ -175,7 +175,7 @@ export const DURCHLAEUFE = {
   "gestaltung-layouts": 127,
   // Fokus in der Karte „Markenprofile“, aus demselben Grund nicht in markenprofile.spec.ts
   "gestaltung-markenprofile": 128,
-  // Wiederkehrende Rechnungen, REST-API, CSV-Import und Rechnungsliste aus rechnungen-kontakte getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  // Aus rechnungen-kontakte getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts); der Inhalt steht im Kopf der Datei
   "rechnungen-schnittstellen": 129,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
