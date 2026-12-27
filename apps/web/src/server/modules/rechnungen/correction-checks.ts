@@ -1,4 +1,4 @@
-import { belegartWorte, cancellationProblem, correctionBalance, formatEuro, type TaxBreakdown, type TaxShare } from "@haben/core";
+import { belegartWorte, cancellationProblem, correctionBalance, formatEuro, KORREKTUR_MIT_KAUTION, type TaxBreakdown, type TaxShare } from "@haben/core";
 import { and, eq, gt, inArray, ne } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -10,9 +10,6 @@ import { korrekturAusGesamtstand } from "./korrektur-gesamtstand.ts";
 import { invoiceEntgeltWrittenOff } from "./zahlungsstand.ts";
 
 /* Was gegen Storno oder Korrektur einer Rechnung spricht; geprüft beim Anlegen und beim Festschreiben */
-
-/** Eine Korrektur mindert das Entgelt je Steuersatz; wie sie eine Kaution mindert oder zurückgibt, bildet Haben noch nicht ab (#1664) */
-export const KORREKTUR_MIT_KAUTION = "Eine Rechnung mit Kaution lässt sich noch nicht korrigieren. Storniere sie und stell sie neu aus";
 
 /** Was gegen Storno oder Korrektur einer Rechnung spricht; null = in Ordnung */
 export async function originalProblem(original: Invoice, q: Db | Tx = db, of?: Invoice): Promise<string | null> {

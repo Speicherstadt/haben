@@ -1,4 +1,4 @@
-import { belegartWorte, discountedSelection, discountFromColumns, negateDiscount } from "@haben/core";
+import { belegartWorte, discountedSelection, discountFromColumns, KORREKTUR_MIT_KAUTION, negateDiscount } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
@@ -6,7 +6,7 @@ import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { remainingLines } from "./correction-remainder.ts";
-import { KORREKTUR_MIT_KAUTION, originalProblem, reductionProblem } from "./correction-checks.ts";
+import { originalProblem, reductionProblem } from "./correction-checks.ts";
 import type { CorrectionSelection, LineInput } from "./draft-schema.ts";
 import { copyInvoiceAttachments } from "./attachments.ts";
 import { insertDraft, lineInputOf } from "./invoice-drafts.ts";

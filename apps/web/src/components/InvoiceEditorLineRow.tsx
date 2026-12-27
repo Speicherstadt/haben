@@ -192,7 +192,7 @@ export function LineZahlen({
             <input
               {...control}
               className="num"
-              value={line.discount}
+              value={line.kaution ? "" : line.discount}
               disabled={line.kaution}
               placeholder={line.kaution ? undefined : "5 % / 30 €"}
               autoComplete="off"
@@ -279,9 +279,18 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
           ueberschrift: line.kind !== "alternative",
         }),
         ...(quote ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering)) : kautionActions(editor, line)),
-        ...(inCatalog || vertrieb || line.kaution
+        ...(inCatalog || vertrieb
           ? []
-          : [{ key: "artikel", label: "Als Artikel speichern", trenner: true, disabled: busy, onSelect: () => pruefePosition(line.key) && storeAsArticle(p) }]),
+          : [
+              {
+                key: "artikel",
+                label: "Als Artikel speichern",
+                trenner: true,
+                disabled: busy || line.kaution === true,
+                ...(line.kaution ? { hinweis: "Artikel kennen keine Kaution" } : {}),
+                onSelect: () => pruefePosition(line.key) && storeAsArticle(p),
+              },
+            ]),
       ]}
       entfernen={canRemoveLine(editor, index) ? () => removeLine(editor, line.key) : null}
       platzHalten={lines.length > 1}

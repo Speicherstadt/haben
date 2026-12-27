@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALS_KAUTION,
   articleDiscount,
   articleTexts,
   insertCatalogLine,
@@ -290,11 +289,15 @@ describe("Positionen zu 0,00 € (#2430)", () => {
 });
 
 describe("Kaution (#1664)", () => {
-  const kaution = { ...zeile({ ...gueltig, unitPrice: "200,00", discount: "5 %", arbeitskosten: true }), ...ALS_KAUTION };
+  const kaution = { ...zeile({ ...gueltig, unitPrice: "200,00", discount: "5 %", arbeitskosten: true }), kaution: true };
 
   it("rechnet mit 0 %, ohne Rabatt und Arbeitskosten; der Steuersatz bleibt für den Weg zurück stehen", () => {
     expect(parseLine(kaution)).toMatchObject({ kaution: true, taxRate: 0, discount: null, arbeitskosten: false, valid: true });
-    expect(parseLine({ ...kaution, kaution: false })).toMatchObject({ taxRate: 1900 });
+    // Auch ein Rabatt, den man an einer Kaution nicht mehr ändern kann, darf das Speichern nicht aufhalten
+    expect(positionsFehler({ ...kaution, discount: "abc" }).rabatt).toBeNull();
+    expect(parseLine({ ...kaution, discount: "abc" }).valid).toBe(true);
+    // Zurück zur Leistung ist alles wieder da
+    expect(parseLine({ ...kaution, kaution: false })).toMatchObject({ taxRate: 1900, discount: { kind: "prozent", value: 500 }, arbeitskosten: true });
     expect(parseLine({ ...kaution, kaution: false })).not.toHaveProperty("kaution");
   });
 
@@ -314,7 +317,7 @@ describe("Kaution (#1664)", () => {
       arbeitskosten: true,
     };
     const line = lineWithArticle(kaution, { detail: "", discounts: [], requiredFields: [], ...artikel } as never, "", "de", "netto", null);
-    expect(line).toMatchObject({ kaution: true, discount: "", arbeitskosten: false });
+    expect(parseLine(line)).toMatchObject({ kaution: true, taxRate: 0, discount: null, arbeitskosten: false });
     // Mit Bruttopreisen bleibt der Betrag stehen: Auf eine Kaution kommt keine Umsatzsteuer
     expect(lineWithArticle(kaution, { detail: "", discounts: [], requiredFields: [], ...artikel } as never, "", "de", "brutto", null).unitPrice).toBe("200,00");
   });

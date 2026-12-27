@@ -105,6 +105,18 @@ test("Rechnung: Position als Kaution berechnen, speichern und festschreiben (#16
   await expect(positionen(page).locator(".summen-gesamt")).toContainText(/319,00\s*€/);
   expect(await axeVerstoesse(page)).toEqual([]);
 
+  // Was eine Kaution ausschließt, steht am auslösenden Feld: Speichern klappt dessen Abschnitt auf und springt hin
+  const waehrung = page.getByLabel("Währung", { exact: true });
+  await page.locator("summary").filter({ hasText: "Steuer und Währung" }).click();
+  await waehrung.fill("USD");
+  await page.keyboard.press("Escape");
+  await page.locator("summary").filter({ hasText: "Steuer und Währung" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(waehrung).toBeFocused();
+  await expect(waehrung).toHaveAccessibleDescription(/Eine Kaution geht nur in Euro/);
+  await waehrung.fill("EUR");
+  await page.keyboard.press("Escape");
+
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   await page.reload();
@@ -116,6 +128,7 @@ test("Rechnung: Position als Kaution berechnen, speichern und festschreiben (#16
   await bestaetigen(page, "Festschreiben");
   const angaben = page.getByRole("region", { name: "Angaben", exact: true });
   await expect(angaben).toContainText(/Kaution \(ohne Umsatzsteuer\)\s*200,00\s*€\s*Brutto\s*319,00\s*€/, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Rechnungskorrektur anlegen", exact: true })).toBeDisabled();
 });
 
 test("Wiederkehrende Rechnung: Menü am Handy per Tastatur und Touch bedienen", async ({ browser, baseURL }) => {

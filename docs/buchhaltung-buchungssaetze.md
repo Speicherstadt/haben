@@ -38,6 +38,7 @@ Eine Stornorechnung ist eine neue Rechnung mit allen Positionen der ursprünglic
 | --- | --- | --- | --- |
 | 8400 / 8300 / 8290 Erlöse | 4400 / 4300 / 4290 Erlöse | netto je Satz | |
 | 1776 / 1771 bzw. 1766 / 1761 | 3806 / 3801 bzw. 3816 / 3811 | Steuer je Satz | |
+| 1732 Erhaltene Kautionen | 3550 Erhaltene Kautionen | [Kaution](rechnungen.md#kaution), nur beim Storno | |
 | 1400 Forderungen | 1200 Forderungen | | brutto |
 
 Buchungsdatum ist das Datum der Storno- bzw. Korrekturrechnung.

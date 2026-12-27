@@ -127,7 +127,7 @@ export const lineInputSchema = z
 const invoiceDraftLineInputSchema = lineInputSchema
   .extend({
     kaution: lineFields.kaution.describe(
-      "Kaution: zählt nur zum Gesamtbetrag und bucht auf „Erhaltene Kautionen“ statt auf Erlöse. Nur auf normalen Rechnungen in Euro, mit taxRate 0 und unitPrice über 0, ohne arbeitskosten und Skonto. Fehlt = nein",
+      "Kaution: zählt nur zum Gesamtbetrag und bucht auf „Erhaltene Kautionen“ statt auf Erlöse. Nur auf normalen Rechnungen in Euro, mit taxRate 0 und unitPrice über 0, ohne arbeitskosten und Skonto (`skonto: []`). Fehlt = nein",
     ),
   })
   .strict()

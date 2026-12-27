@@ -9,7 +9,7 @@ import {
   withoutQuoteLine,
   withQuoteLineKind,
 } from "@haben/core";
-import { ALS_KAUTION, emptyLine, type LineState } from "../lib/editor-lines.ts";
+import { emptyLine, type LineState } from "../lib/editor-lines.ts";
 import { Icon } from "./Icon.tsx";
 import { AddLineButton } from "./LineFields.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "./MoreActionsMenu.tsx";
@@ -107,7 +107,14 @@ export function kindActions(editor: Editor, index: number, nummern: readonly str
 export function kautionActions({ kind, variant, updateLine }: Pick<InvoiceEditorModel, "kind" | "variant" | "updateLine">, line: LineState): ActionMenuItem[] {
   if (line.kaution) return [{ key: "kaution", label: "Als Leistung berechnen", onSelect: () => updateLine(line.key, { kaution: false }) }];
   if (kind !== "rechnung" || variant) return [];
-  return [{ key: "kaution", label: "Als Kaution berechnen", onSelect: () => updateLine(line.key, ALS_KAUTION) }];
+  return [
+    {
+      key: "kaution",
+      label: "Als Kaution berechnen",
+      hinweis: "Ohne Umsatzsteuer und Rabatt, zählt nur zum Gesamtbetrag",
+      onSelect: () => updateLine(line.key, { kaution: true }),
+    },
+  ];
 }
 
 /** Entfernen fehlt, wenn danach keine Position mehr zur Angebotssumme zählt */

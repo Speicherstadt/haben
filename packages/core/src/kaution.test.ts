@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { postenOf } from "./hgb.ts";
 import { computeInvoice, type InvoiceTotals, totalsFromTaxes } from "./invoice.ts";
-import { kautionProblem } from "./kaution.ts";
+import { kautionBefund, kautionProblem } from "./kaution.ts";
 import { ACCOUNT_NAMES, ACCOUNTS, invoicePaymentPosting, invoicePosting, invoiceWriteOffPosting, paidTaxShares } from "./posting.ts";
 import { documentAllowances } from "./rabatt.ts";
 import { recordedTaxShares, settlementTaxShares, type TaxShare } from "./steueranteile.ts";
@@ -145,6 +145,16 @@ describe("Was mit einer Kaution noch nicht geht", () => {
     [{ lines: [miete, { ...kaution, arbeitskosten: true }] }, "Arbeitskosten"],
   ] as const)("lehnt %o ab", (abweichung, text) => {
     expect(kautionProblem({ ...beleg, ...abweichung })).toContain(text);
+  });
+
+  it.each([
+    [{ currency: "USD" }, "currency"],
+    [{ taxTreatment: "reverse_charge" }, "tax"],
+    [{ skonto: [{ days: 7, percent: 200 }] }, "skonto"],
+    [{ variant: "schluss" }, "position"],
+    [{ lines: [miete, { ...kaution, unitPrice: 0 }] }, "position"],
+  ] as const)("nennt zu %o das Feld, an dem es zu ändern ist", (abweichung, feld) => {
+    expect(kautionBefund({ ...beleg, ...abweichung })?.feld).toBe(feld);
   });
 
   it("prüft ohne Kaution nichts", () => {

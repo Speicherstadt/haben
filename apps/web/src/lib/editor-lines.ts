@@ -23,6 +23,7 @@ import {
   type InvoiceLineInput,
   type QuoteLineKind,
 } from "@haben/core";
+import { wirksam } from "./editor-kaution.ts";
 import type { ArticleOption } from "../components/ArticleCombobox.tsx";
 import { mitWertenAus, ohnePflichtwerte, ohneVorgabe, vergleichbar } from "./pflichtfelder.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
@@ -60,12 +61,9 @@ export interface LineState extends PositionsKostenstellen {
   confirmationPosition?: number | null;
   /** Lieferschein, den die Position abrechnet (#3546); der Editor nennt ihn und speichert ihn wieder mit */
   deliveryNoteId?: string | null;
-  /** Nur in der Rechnung: Kaution (#1664). Den Steuersatz behält die Zeile für den Weg zurück zur Leistung, gerechnet wird mit 0 % */
+  /** Nur in der Rechnung: Kaution (#1664), siehe wirksam */
   kaution?: boolean;
 }
-
-/** Was eine Position verliert, wenn sie zur Kaution wird */
-export const ALS_KAUTION = { kaution: true, discount: "", discountPerUnit: undefined, arbeitskosten: false, arbeitsanteil: null } satisfies Partial<LineState>;
 
 /** Ein fester Positionsrabatt gilt für die ganze Zeile. Der Katalog nennt den Betrag je Einheit. */
 function discountForQuantity(quantity: string, unitPrice: Cents): string {
@@ -114,7 +112,6 @@ export function lineWithArticle(
     arbeitskosten: article.arbeitskosten,
     arbeitsanteil: articleArbeitsanteil(article, from, mode ?? from),
     ...articleDiscount(article, contactId, line.quantity, mode),
-    ...(line.kaution ? ALS_KAUTION : {}),
   };
 }
 
@@ -292,7 +289,8 @@ export function parseArbeitskosten({ arbeitskosten, arbeitsanteil: text, unitPri
   return { arbeitskosten, arbeitsanteil: anteil, fehler: problem && `${problem}.` };
 }
 
-export function parseLine(line: LineState): ParsedLine {
+export function parseLine(eingabe: LineState): ParsedLine {
+  const line = wirksam(eingabe);
   const quantity = parseQuantity(line.quantity);
   const unitPrice = parseEuro(line.unitPrice);
   const discount = parseEditorDiscount(line.discount, (unitPrice ?? 0) < 0);
@@ -304,7 +302,7 @@ export function parseLine(line: LineState): ParsedLine {
     quantity: quantity ?? 0,
     unit: line.unit,
     unitPrice: unitPrice ?? 0,
-    taxRate: line.kaution ? 0 : line.taxRate,
+    taxRate: line.taxRate,
     ...(line.kost1Id === undefined ? {} : { kost1Id: line.kost1Id }),
     ...(line.kost2Id === undefined ? {} : { kost2Id: line.kost2Id }),
     discount: discount === "ungültig" ? null : discount,
@@ -335,7 +333,7 @@ export const positionsSchluessel = (key: number, feld: PositionsFeld) => `pos-${
 
 /** Was die Fehler einer Position braucht; ohne Rabatt (Serienrechnung) und ohne Arbeitsanteil bleibt deren Fehler null */
 type PositionsEingabe = Pick<LineState, "description" | "quantity" | "unitPrice"> & { discount?: string } & Partial<
-    Pick<LineState, "arbeitskosten" | "arbeitsanteil">
+    Pick<LineState, "arbeitskosten" | "arbeitsanteil" | "kaution">
   >;
 
 // Meldungen nennen das Feld mit dem Namen über ihm und sagen knapp, was fehlt oder nicht stimmt; ohne Anrede und ohne
@@ -379,7 +377,8 @@ function rabattFehler(line: PositionsEingabe & { discount: string }): string | n
  * Je Feld der Position der Fehler, der nur dieses Feld nennt, mit den Grenzen des Servers (invoiceLineInputSchema,
  * discountSchema); null, wo die Angabe stimmt. Die Meldungen stehen untereinander unter der Zeile (DESIGN.md, Gesperrte Knöpfe).
  */
-export function positionsFehler(line: PositionsEingabe): Record<PositionsFeld, string | null> {
+export function positionsFehler(eingabe: PositionsEingabe): Record<PositionsFeld, string | null> {
+  const line = wirksam(eingabe);
   return {
     bezeichnung: bezeichnungFehler(line.description),
     arbeitsanteil: parseArbeitskosten({ arbeitskosten: false, arbeitsanteil: null, ...line }).fehler,

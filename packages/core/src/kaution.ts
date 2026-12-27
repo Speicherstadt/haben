@@ -24,19 +24,35 @@ interface BelegMitKaution {
   skonto: readonly unknown[];
 }
 
+/** Eine Korrektur mindert das Entgelt je Steuersatz; wie sie eine Kaution mindert oder zurückgibt, bildet Haben noch nicht ab */
+export const KORREKTUR_MIT_KAUTION = "Eine Rechnung mit Kaution lässt sich noch nicht korrigieren. Storniere sie und stell sie neu aus";
+
+/** `feld`: wo der Editor die Meldung zeigt, `position` an der Kaution selbst */
+export interface KautionBefund {
+  feld: "position" | "currency" | "tax" | "skonto";
+  text: string;
+}
+
+const ODER_LEISTUNG = "oder berechne die Position als Leistung";
+
 /** Was eine Rechnung mit Kaution ausschließt; null = in Ordnung oder ohne Kaution */
-export function kautionProblem({ lines, taxTreatment, currency, variant, skonto }: BelegMitKaution): string | null {
+export function kautionBefund({ lines, taxTreatment, currency, variant, skonto }: BelegMitKaution): KautionBefund | null {
   const kautionen = lines.filter((line) => line.kaution);
   if (kautionen.length === 0) return null;
-  if (variant !== null) return "Eine Kaution geht nicht auf Abschlags- und Schlussrechnungen";
-  if (currency !== "EUR") return "Eine Kaution geht nur in Euro";
+  if (variant !== null) return position("Eine Kaution geht nicht auf Abschlags- und Schlussrechnungen. Berechne die Position als Leistung");
+  if (currency !== "EUR") return { feld: "currency", text: `Eine Kaution geht nur in Euro. Stell die Währung auf Euro ${ODER_LEISTUNG}` };
   if (!MIT_KAUTION.includes(TAX_TREATMENTS[taxTreatment].category))
-    return "Eine Kaution geht nur auf Rechnungen mit deutscher Umsatzsteuer, steuerfreie und die von Kleinunternehmern";
+    return { feld: "tax", text: `Eine Kaution geht nicht mit dieser Umsatzsteuer-Behandlung. Wähle eine andere ${ODER_LEISTUNG}` };
   // Der Satz gälte für den ganzen Zahlbetrag, die Kaution ist aber in voller Höhe zurückzuzahlen
-  if (skonto.length > 0) return "Skonto geht nicht zusammen mit einer Kaution";
-  if (kautionen.some((line) => line.taxRate !== 0)) return "Eine Kaution hat keine Umsatzsteuer, ihr Steuersatz ist 0";
-  if (kautionen.some((line) => line.unitPrice <= 0)) return "Eine Kaution muss größer als 0 sein";
-  if (kautionen.some((line) => line.discount)) return "Auf eine Kaution gibt es keinen Rabatt";
-  if (kautionen.some((line) => line.arbeitskosten)) return "Eine Kaution zählt nicht zu den Arbeitskosten";
+  if (skonto.length > 0) return { feld: "skonto", text: `Mit einer Kaution geht kein Skonto. Entferne das Skonto ${ODER_LEISTUNG}` };
+  if (kautionen.some((line) => line.taxRate !== 0)) return position("Eine Kaution hat keine Umsatzsteuer, ihr Steuersatz ist 0");
+  if (kautionen.some((line) => line.unitPrice <= 0)) return position("Eine Kaution muss größer als 0 sein");
+  if (kautionen.some((line) => line.discount)) return position("Auf eine Kaution gibt es keinen Rabatt");
+  if (kautionen.some((line) => line.arbeitskosten)) return position("Eine Kaution zählt nicht zu den Arbeitskosten");
   return null;
 }
+
+const position = (text: string): KautionBefund => ({ feld: "position", text });
+
+/** Nur die Meldung, für den Server */
+export const kautionProblem = (beleg: BelegMitKaution): string | null => kautionBefund(beleg)?.text ?? null;
