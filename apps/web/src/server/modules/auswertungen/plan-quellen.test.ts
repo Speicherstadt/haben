@@ -228,6 +228,17 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     expect(kurz(zeilen.filter((z) => z.bezeichnung === "Stellplatz"))).toEqual(["raum dauerbeleg Stellplatz 82050"]);
   }, 60_000);
 
+  it("zusammengefasste Vorlagen (#2462): der angelegte Termin zählt einmal, die Beträge stehen bei der ersten", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox");
+    const erste = await wartung({ nextDate: "2027-01-10", recurrence: "P1Y" });
+    await recurring.createRecurring(actor, { ...erste, name: "Zusatz" } as RecurringInput);
+    await rechnungslauf();
+    expect(await sql`select count(*)::int as n from invoices`).toEqual([{ n: 1 }]);
+    const zeilen = (await vorschlag()).filter((z) => z.herkunft === "wiederkehrend");
+    expect(kurz(zeilen.filter((z) => !z.ausgenommen))).toEqual(["erloese wiederkehrend Wartung 100000"]);
+  }, 60_000);
+
   it("GWG und Computer kommen jedes Jahr neu: Sie bleiben beim Vorjahr", async () => {
     await reset();
     await beleg("2026-01-05", 1_000, "Lagerbox");

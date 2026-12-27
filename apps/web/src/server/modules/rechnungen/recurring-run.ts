@@ -1,0 +1,207 @@
+import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { withActor } from "../../db/actor.ts";
+import { db, schema } from "../../db/index.ts";
+import { isUniqueViolation, reportInternalError, userMessage } from "../../errors.ts";
+import { MailError } from "../mail/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { finalizeInvoice } from "./invoice-finalize.ts";
+import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
+import { anhaengeDer, createRecurringDraft, terminAngelegt } from "./recurring-attachments.ts";
+import { RecurringChanged } from "./recurring-error.ts";
+import { passtAufEineRechnung, type Teil, zusammenSchluessel } from "./recurring-merge.ts";
+import { planRecurringRun } from "./recurring-schedule.ts";
+import { rechnungenZurVorlage } from "./recurring-termin.ts";
+import type { RecurringInvoice } from "./recurring.ts";
+import type { UmsatzStand } from "./umsatzgrenze.ts";
+
+/** Wer die Rechnungen eines Laufs im Audit-Log angelegt hat */
+export const RECURRING_ACTOR = "system:wiederkehrend";
+
+export interface RunResult {
+  created: number;
+  finalized: number;
+  /** per E-Mail an den Kunden geschickt */
+  mailed: number;
+  errors: string[];
+}
+
+interface Lauf {
+  today: string;
+  umsatzStand: UmsatzStand;
+  result: RunResult;
+  /** Meldung je Vorlage für lastError */
+  meldungen: Map<string, string>;
+  /** Vorlagen, mit denen dieser Lauf fertig ist */
+  erledigt: Set<string>;
+}
+
+interface Faellig {
+  vorlage: RecurringInvoice;
+  plan: ReturnType<typeof planRecurringRun>;
+  rechnungAm: Awaited<ReturnType<typeof rechnungenZurVorlage>>;
+}
+
+/** Meldung für lastError: Fachfehler und Eingabefehler im Klartext, alles andere als „Interner Fehler“ mit der Fehler-ID der Zeile im Log */
+function describe(error: unknown): string {
+  const message = userMessage(error);
+  return message ?? reportInternalError("Wiederkehrende Rechnung", error);
+}
+
+/** Die Termine der Vorlagen bleiben fällig; an jeder steht, warum */
+async function gescheitert(lauf: Lauf, vorlagen: RecurringInvoice[], error: unknown): Promise<void> {
+  const lastError = describe(error);
+  for (const { id, name } of vorlagen) {
+    lauf.erledigt.add(id);
+    lauf.result.errors.push(`${name}: ${lastError}`);
+    await withActor(RECURRING_ACTOR, (tx) =>
+      tx.update(schema.recurringInvoices).set({ lastRunAt: new Date(), lastError }).where(eq(schema.recurringInvoices.id, id)),
+    ).catch((e: unknown) => console.error("Wiederkehrende Rechnung: Fehler nicht gespeichert", e));
+  }
+}
+
+function melden(lauf: Lauf, vorlagen: RecurringInvoice[], meldung: string): void {
+  lauf.result.errors.push(`${vorlagen.map((v) => v.name).join(" + ")}: ${meldung}`);
+  for (const { id } of vorlagen) lauf.meldungen.set(id, meldung);
+}
+
+/** Die Vorlage und alle späteren, die mit ihr zum Termin auf eine Rechnung kommen (#2462) */
+async function gemeinsam(erste: Faellig, spaetere: Faellig[], date: string, lauf: Lauf): Promise<Teil[]> {
+  const teile: Teil[] = [{ vorlage: erste.vorlage, rechnung: await erste.rechnungAm(date) }];
+  const schluessel = zusammenSchluessel(teile[0]!);
+  for (const { vorlage, plan, rechnungAm } of spaetere) {
+    if (lauf.erledigt.has(vorlage.id) || vorlage.contactId !== erste.vorlage.contactId || !plan.dates.includes(date)) continue;
+    if (await terminAngelegt(db, vorlage.id, date)) continue;
+    // Einen Fehler meldet die Vorlage, wenn sie selbst dran ist
+    const rechnung = await rechnungAm(date).catch(() => null);
+    if (!rechnung) continue;
+    const teil = { vorlage, rechnung };
+    if (zusammenSchluessel(teil) !== schluessel) continue;
+    const mitTeil = [...teile, teil];
+    if (passtAufEineRechnung(mitTeil, await anhaengeDer(db, mitTeil))) teile.push(teil);
+  }
+  return teile;
+}
+
+/** Der Entwurf zum Termin; null, wenn nichts entstanden ist: schon angelegt oder gescheitert */
+async function entwerfen(teile: Teil[], date: string, lauf: Lauf): ReturnType<typeof createRecurringDraft> {
+  try {
+    return await createRecurringDraft(RECURRING_ACTOR, teile, date);
+  } catch (error) {
+    // Gleichzeitiger Lauf hat den Termin schon angelegt
+    if (isUniqueViolation(error, "invoices_recurring_date") || isUniqueViolation(error, "recurring_invoice_merges_date")) return null;
+    if (error instanceof RecurringChanged) throw error;
+    await gescheitert(
+      lauf,
+      teile.map((teil) => teil.vorlage),
+      error,
+    );
+    return null;
+  }
+}
+
+/** Legt die Rechnung eines Termins an und schreibt sie fest und versendet sie, wenn das jede ihrer Vorlagen will */
+async function anlegen(teile: Teil[], date: string, lauf: Lauf): Promise<void> {
+  const entwurf = await entwerfen(teile, date, lauf);
+  if (!entwurf) return;
+  const { id, vorlagen } = entwurf;
+  lauf.result.created++;
+  if (!vorlagen.every((v) => v.mode === "festschreiben")) return;
+  try {
+    await finalizeInvoice(RECURRING_ACTOR, id, lauf.umsatzStand);
+    lauf.result.finalized++;
+  } catch (error) {
+    // Entwurf bleibt stehen, damit nichts verloren geht
+    return melden(lauf, vorlagen, `Rechnung vom ${date} als Entwurf angelegt, Festschreiben fehlgeschlagen: ${describe(error)}`);
+  }
+  if (!vorlagen.every((v) => v.sendByMail)) return;
+  try {
+    const sent = await sendInvoiceMailWithTemplate(RECURRING_ACTOR, id, true);
+    if (sent.ok) lauf.result.mailed++;
+    else throw new MailError(sent.error ?? "unbekannter Fehler");
+  } catch (error) {
+    // Die Rechnung ist festgeschrieben; nur der Versand fehlt, von Hand auf der Rechnungsseite nachholbar
+    melden(lauf, vorlagen, `Rechnung vom ${date} festgeschrieben, E-Mail nicht gesendet: ${describe(error)}`);
+  }
+}
+
+/** Rückt die Vorlage weiter, wenn alle ihre Termine angelegt sind */
+async function abschliessen({ vorlage, plan }: Faellig, lauf: Lauf): Promise<void> {
+  const { nextDate, active, calendarError } = plan;
+  if (calendarError) lauf.result.errors.push(`${vorlage.name}: ${calendarError}`);
+  const lastError = [lauf.meldungen.get(vorlage.id), calendarError].filter(Boolean).join(" ") || null;
+  // Der Lauf beendet eine Vorlage nur (Enddatum, Kalender); aktiv schaltet er sie nie. Wer sie währenddessen pausiert hat, behält das.
+  const r = schema.recurringInvoices;
+  await withActor(RECURRING_ACTOR, (tx) =>
+    tx
+      .update(r)
+      .set({ nextDate, active: active ? sql`${r.active}` : false, lastRunAt: new Date(), lastError })
+      .where(eq(r.id, vorlage.id)),
+  );
+  lauf.erledigt.add(vorlage.id);
+}
+
+/** Die fälligen Vorlagen nach nächstem Termin, Namen und id, sonst hinge an der Tabelle, welche die niedrigeren Nummern bekommt */
+async function faellige(lauf: Lauf): Promise<Faellig[]> {
+  const r = schema.recurringInvoices;
+  const due = await db
+    .select()
+    .from(r)
+    .where(and(eq(r.active, true), lte(r.nextDate, lauf.today)))
+    .orderBy(asc(r.nextDate), asc(r.name), asc(r.id));
+  const faellig: Faellig[] = [];
+  for (const vorlage of due.filter((v) => !lauf.erledigt.has(v.id))) {
+    try {
+      const company = await loadCompany();
+      const plan = planRecurringRun(vorlage, lauf.today, company.bundesland);
+      faellig.push({ vorlage, plan, rechnungAm: await rechnungenZurVorlage(vorlage, company, lauf.today) });
+    } catch (error) {
+      await gescheitert(lauf, [vorlage], error);
+    }
+  }
+  return faellig;
+}
+
+async function durchlauf(lauf: Lauf): Promise<void> {
+  const alle = await faellige(lauf);
+  for (const [index, erste] of alle.entries()) {
+    const { id } = erste.vorlage;
+    if (lauf.erledigt.has(id)) continue;
+    try {
+      for (const date of erste.plan.dates) {
+        if (await terminAngelegt(db, id, date)) continue;
+        await anlegen(await gemeinsam(erste, alle.slice(index + 1), date, lauf), date, lauf);
+        if (lauf.erledigt.has(id)) break;
+      }
+      if (!lauf.erledigt.has(id)) await abschliessen(erste, lauf);
+    } catch (error) {
+      if (error instanceof RecurringChanged) throw error;
+      // Der Lauf geht mit der nächsten Vorlage weiter; nextDate bleibt, schon angelegte Termine überspringt der nächste Lauf
+      await gescheitert(lauf, [erste.vorlage], error);
+    }
+  }
+}
+
+/**
+ * Legt für alle fälligen Termine Rechnungen an, verpasste werden nachgeholt (je Termin mit seinem Datum).
+ * Je Vorlage und Termin entsteht höchstens eine Rechnung (eindeutige Indizes), auch wenn zwei Läufe gleichzeitig starten.
+ * Hat jemand eine Vorlage gespeichert, während der Lauf sie bearbeitet, entsteht der Rest mit dem neuen Stand.
+ * `umsatzStand` braucht das Festschreiben für die Rückfrage zur Kleinunternehmergrenze (finalizeInvoice).
+ */
+export async function runDueRecurring(today: string, umsatzStand: UmsatzStand): Promise<RunResult> {
+  const result: RunResult = { created: 0, finalized: 0, mailed: 0, errors: [] };
+  const lauf: Lauf = { today, umsatzStand, result, meldungen: new Map(), erledigt: new Set() };
+  for (;;) {
+    try {
+      await durchlauf(lauf);
+      break;
+    } catch (error) {
+      if (!(error instanceof RecurringChanged)) throw error;
+    }
+  }
+  // Ist eine Vorlage inzwischen pausiert oder nicht mehr fällig, bleibt nur die Meldung an ihr stehen
+  const r = schema.recurringInvoices;
+  for (const [id, lastError] of lauf.meldungen) {
+    if (!lauf.erledigt.has(id)) await withActor(RECURRING_ACTOR, (tx) => tx.update(r).set({ lastRunAt: new Date(), lastError }).where(eq(r.id, id)));
+  }
+  return result;
+}

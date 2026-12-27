@@ -12,6 +12,7 @@ import {
   draftInputOf,
   draftSchema,
   getInvoice,
+  invoiceIdsMergedFrom,
   listInvoices,
   newDraftDefaults,
   rechnungZahlungen,
@@ -246,6 +247,7 @@ export async function listInvoicesHandler(request: ApiRequest): Promise<ApiResul
   const recurringId = query.data.recurringId?.toLowerCase();
   // Eine Referenz tragen nach einem Storno mehrere Rechnungen (#1315); gesucht ist die jüngste, unabhängig von den übrigen Filtern
   const latest = externalId ? await latestInvoiceIds(externalId) : null;
+  const zusammengefasst = new Set(recurringId ? await invoiceIdsMergedFrom(recurringId) : []);
   const rows = (await listInvoices(request.today)).filter(
     (row) =>
       (!status || row.status === status) &&
@@ -253,7 +255,7 @@ export async function listInvoicesHandler(request: ApiRequest): Promise<ApiResul
       (!contactId || row.contactId === contactId) &&
       (!externalSource || row.externalSource === externalSource) &&
       (!latest || latest.has(row.id)) &&
-      (!recurringId || row.recurringId === recurringId),
+      (!recurringId || row.recurringId === recurringId || zusammengefasst.has(row.id)),
   );
   return ok({ data: rows.slice(offset, offset + limit).map((row) => summaryOut(row, request.baseUrl)), total: rows.length, limit, offset });
 }

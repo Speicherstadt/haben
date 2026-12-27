@@ -6833,6 +6833,25 @@ export const recurringInvoiceAttachments = pgTable(
 );
 
 /**
+ * Weitere Vorlagen, die der Lauf in eine Rechnung zusammengefasst hat (#2462). Die erste steht an der Rechnung selbst
+ * (invoices.recurring_id). Ein Termin je Vorlage kommt höchstens einmal vor; mit dem Entwurf verschwindet die Zeile.
+ */
+export const recurringInvoiceMerges = pgTable(
+  "recurring_invoice_merges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    recurringId: uuid("recurring_id")
+      .notNull()
+      .references(() => recurringInvoices.id),
+    recurringDate: date("recurring_date", { mode: "string" }).notNull(),
+  },
+  (t) => [uniqueIndex("recurring_invoice_merges_date").on(t.recurringId, t.recurringDate), index("recurring_invoice_merges_invoice").on(t.invoiceId)],
+);
+
+/**
  * Aus sevDesk übernommene Vorlagen wiederkehrender Rechnungen (invoiceType WKR, #472): Antwort der API, wie Haben sie
  * gelesen hat, und die Vorlage in Haben. Je sevDesk-Vorlage eine Zeile, ein neuer Abruf überspringt sie; wird die Vorlage
  * in Haben gelöscht, bleibt der Nachweis ohne Verweis.

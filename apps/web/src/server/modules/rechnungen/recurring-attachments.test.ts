@@ -220,7 +220,8 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
 
   it("stellt jemand die Vorlage während des Laufs auf einen anderen Kunden um, bekommt der alte dessen Anhang nicht", async () => {
     await smtp();
-    await template({ name: "A läuft zuerst", mode: "festschreiben", sendByMail: true });
+    // Anderes Zahlungsziel: sonst kämen beide auf eine Rechnung (#2462)
+    await template({ name: "A läuft zuerst", mode: "festschreiben", sendByMail: true, paymentTermDays: 30 });
     const { id } = await template({ name: "B wird umgestellt" });
     const newCustomer = await customer("Südhof GmbH", "post@suedhof.example");
     whileSending = async () => {
@@ -332,8 +333,8 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     await once(id, "Nachweis Oktober");
     const saved = (await recurring.getRecurring(id))!.recurring;
     const input = recurring.invoiceForDate(saved, "2026-09-30", "de", [], null);
-    // Den Termin gibt es schon, der eindeutige Index lehnt ab
-    await expect(templates.createRecurringDraft(actor, saved, "2026-09-30", input)).rejects.toThrow();
+    // Den Termin gibt es schon, es entsteht nichts
+    await expect(templates.createRecurringDraft(actor, [{ vorlage: saved, rechnung: input }], "2026-09-30")).resolves.toBeNull();
     expect(await onTemplate(id)).toEqual([["Nachweis Oktober.pdf", true]]);
     expect(await onInvoices(id)).toEqual([["2026-09-30", []]]);
   });
