@@ -29,7 +29,8 @@ import { bezeichnungFeld } from "./positionen.ts";
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
  * Kontakte und Rechnungsentwurf (Grundstücksleistung, § 35a EStG, Abschlag, DATEV-Personenkonten, Kundennummern,
- * Weitere Angaben, Fehler am Feld). Den zweiten Teil, etwa REST-API und Löschen, prüft rechnungen-schnittstellen.spec.ts.
+ * Weitere Angaben, Fehler am Feld). REST-API und CSV-Import prüft rechnungen-schnittstellen.spec.ts,
+ * Lieferanschriften, Löschen und Rechnungsliste rechnungen-liste.spec.ts.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
  */

@@ -175,8 +175,9 @@ export const DURCHLAEUFE = {
   "gestaltung-layouts": 127,
   // Fokus in der Karte „Markenprofile“, aus demselben Grund nicht in markenprofile.spec.ts
   "gestaltung-markenprofile": 128,
-  // Aus rechnungen-kontakte getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts); der Inhalt steht im Kopf der Datei
-  "rechnungen-schnittstellen": 129,
+  // Aus rechnungen-kontakte getrennt, damit alle drei unter 240 s bleiben (e2e/dauern.ts); der Inhalt steht im Kopf der Dateien
+  "rechnungen-schnittstellen": 131,
+  "rechnungen-liste": 132,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -206,6 +207,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-fremdwaehrung": "belege-steuern",
   "rechnungen-kontakte": "rechnungen",
   "rechnungen-schnittstellen": "rechnungen",
+  "rechnungen-liste": "rechnungen",
   "rechnungen-artikel": "rechnungen",
   "rechnungen-kasse": "rechnungen",
   "rechnungen-ansprechpartner": "rechnungen",
