@@ -389,4 +389,21 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick mit abgerufe
     expect((await bank.syncConnection(ACTOR, zeile!.id, "2026-12-01")).error).toBeNull();
     expect(await blick()).toEqual({ bekanntBis: "2026-11-30", hinweise: [] });
   });
+
+  it("neuer Zugang mit leerem Abruf am Starttag: ohne vollständigen Tag zählt der Vortag nicht als bekannt (#4137)", async () => {
+    const konto = await bank.createProviderAccount(ACTOR, { name: "Shop", provider: "stripe" });
+    await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
+      values (${konto.id}, '2026-10-31', 0, 'set', 'eingabe', 'test')`;
+    const { id } = await psp.speichereVerbindung(ACTOR, {
+      provider: "stripe",
+      name: "Shop",
+      bankAccountId: konto.id,
+      fetchFrom: "2026-11-20",
+      eingabe: zugaenge.stripe,
+    });
+    await aufnahme();
+    const vorher = await blick();
+    expect(await abrufen(id, "2026-11-20")).toMatchObject({ error: null, added: 0 });
+    expect(await blick()).toEqual(vorher);
+  });
 });

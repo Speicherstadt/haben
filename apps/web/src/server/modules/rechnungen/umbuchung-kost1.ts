@@ -21,7 +21,7 @@ import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
 import type { Kette } from "./advance-vat-kette.ts";
 import type { ManagedAdvancePlan } from "./advance-vat-plan.ts";
-import { ausbuchungen, minus, vereinnahmt, zusammen } from "./bezahlt-kost1.ts";
+import { ausbuchungen, minus, mitNullsatz, vereinnahmt, zusammen } from "./bezahlt-kost1.ts";
 import { abgegrenzteAusbuchungen } from "./bilanz-kost1.ts";
 import { einzelneUmbuchungen } from "./kost1-gebucht.ts";
 import { type Ausfall, erloeseJeKost1, traegtKost1, vonKorrektur } from "./rechnung-kost1.ts";
@@ -38,20 +38,25 @@ async function eigeneErloese(q: Db | Tx, { totals, neu, invoices }: Kette, beleg
   return kost1DesBelegs(summen.taxes, erloeseJeKost1(positionen, summen.taxes) ?? new Map(), vonKorrektur(beleg, invoices));
 }
 
+/** Die Ausbuchungen der Kette gerechnet statt aus dem Journal; bei EÜR und Ist räumt eine über den ganzen Rest (ausbuchungKost1) */
+const gerechneteAusbuchungen = (q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[], danach?: readonly TaxShare[]) =>
+  abgegrenzteAusbuchungen(q, kette, belege, { danach, raeumt: !abgegrenzt && !kette.ausgefuehrtAm });
+
 /**
- * Die KOST1-Teile des Rests, den derselbe Schritt gleich nach der Zahlung ausbucht. Bei Bilanzierung stehen die früheren
+ * Die KOST1-Teile des Rests, den derselbe Schritt gleich nach der Zahlung ausbucht. Bei Bilanzierung und zu 0 % stehen die früheren
  * Ausbuchungen, die er ausgleicht, ohne KOST1 im Journal; dann zählt er wie sie (abgegrenzteAusbuchungen).
  */
 async function faelltAus(
   q: Db | Tx,
-  { abgegrenzt }: ManagedAdvancePlan,
+  plan: ManagedAdvancePlan,
   kette: Kette,
   belege: readonly Kost1JeSatz[],
   ausgebucht: Kost1JeSatz,
   ausfall?: Ausfall,
 ): Promise<Kost1JeSatz> {
   if (!ausfall?.kost1 || !kette.invoices.some(({ id }) => id === ausfall.invoiceId)) return new Map();
-  return abgegrenzt ? kost1Summe(await abgegrenzteAusbuchungen(q, kette, belege, ausfall.shares), minus(ausgebucht)) : ausfall.kost1;
+  const gerechnet = kost1Summe(await gerechneteAusbuchungen(q, plan, kette, belege, ausfall.shares), minus(ausgebucht));
+  return plan.abgegrenzt ? gerechnet : mitNullsatz(ausfall.kost1, gerechnet);
 }
 
 /** Je Satz nur die Teile, um die eine Korrektur das Entgelt mindert: Was sie zugleich bei einer anderen KOST1 berechnet, gilt sofort */
@@ -205,7 +210,7 @@ export function mitNeuerKorrektur(changes: AdvanceVatChange[], davor: Kette | un
 /**
  * Wie sich die Umbuchungen auf KOST1 verteilen: ohne Korrektur nach den Erlösen der Rechnung (folgeKost1). Mit Korrektur stimmen
  * deren Anteile nicht mehr mit den früheren Umbuchungen überein; die letzte Umbuchung je Satz trägt darum je KOST1, was zum Ziel
- * fehlt. Passt die Summe nicht (Umbuchungen vor einer Berichtigung des Plans, Ausbuchungen zu 0 %), bleibt es bei den Erlösen.
+ * fehlt. Passt die Summe nicht (Umbuchungen vor einer Berichtigung des Plans), bleibt es bei den Erlösen.
  */
 export async function umbuchungKost1(
   q: Db | Tx,
@@ -224,9 +229,9 @@ export async function umbuchungKost1(
   }
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
-  const ausgebucht = await (plan.abgegrenzt
-    ? abgegrenzteAusbuchungen(q, kette, belege)
-    : ausbuchungen(q, sql`invoice_id in ${kette.invoices.map((i) => i.id)}`));
+  const gerechnet = await gerechneteAusbuchungen(q, plan, kette, belege);
+  const derKette = sql`invoice_id in ${kette.invoices.map((i) => i.id)}`;
+  const ausgebucht = plan.abgegrenzt ? gerechnet : mitNullsatz(await ausbuchungen(q, derKette), gerechnet);
   const { stand: mitAltem, ohneKost1 } = await ziel(q, plan, kette, belege, ausgebucht, await faelltAus(q, plan, kette, belege, ausgebucht, ausfall));
   // Bei Bilanzierung auch die Sätze, die erst eine Korrektur bringt: Was zu ihnen früher ohne KOST1 gebucht ist, baut altesZuerst ab
   const zuordenbar = mitErloesOhneKost1(plan.abgegrenzt ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, [...belege, ohneKost1]);

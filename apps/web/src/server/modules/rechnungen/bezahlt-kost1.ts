@@ -18,7 +18,7 @@ import { advancePayments } from "./advance-payments.ts";
 import type { Kette } from "./advance-vat-kette.ts";
 import type { ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { abgegrenzteAusbuchung } from "./bilanz-kost1.ts";
-import { gebuchteAusbuchungen } from "./kost1-gebucht.ts";
+import { gebuchteAusbuchungen, gebuchteUmbuchungen } from "./kost1-gebucht.ts";
 import { ausbuchungKost1, gewichteNachVerrechnungen } from "./rechnung-kost1.ts";
 
 export const minus = (stand: Kost1JeSatz) => kost1Negiert(stand)!;
@@ -27,7 +27,7 @@ export const minus = (stand: Kost1JeSatz) => kost1Negiert(stand)!;
 export const zusammen = (shares: readonly TaxShare[]) =>
   kost1Anteile(kost1Summe(...shares.map(({ rate, base, tax }) => new Map([[rate, [{ kost1: null, base, tax }]]]))));
 
-/** Skonto und Forderungsausfall je KOST1 (`welche` wie bei gebuchteAusbuchungen), auch wenn deren eigene Buchung erst nach der Umbuchung folgt */
+/** Skonto und Forderungsausfall je KOST1 zu 19 % und 7 % (`welche` wie bei gebuchteAusbuchungen), auch wenn ihre Buchung erst nach der Umbuchung folgt */
 export async function ausbuchungen(q: Db | Tx, welche: SQL): Promise<Kost1JeSatz> {
   const offen = await q.execute<{ invoice_id: string; tax_shares: TaxShare[] | null; reverses_id: string | null }>(sql`
     select w.invoice_id, w.tax_shares, w.reverses_id from write_offs w
@@ -42,6 +42,10 @@ export async function ausbuchungen(q: Db | Tx, welche: SQL): Promise<Kost1JeSatz
   }
   return kost1Summe(...staende);
 }
+
+/** Zu 0 % hat eine Ausbuchung keine Steuerzeile mit KOST1; dieser Teil ist darum gerechnet (abgegrenzteAusbuchung, #4280) */
+export const mitNullsatz = (gebucht: Kost1JeSatz, gerechnet: Kost1JeSatz): Kost1JeSatz =>
+  new Map([...gebucht, ...[...gerechnet].filter(([rate]) => rate === 0)]);
 
 type Zahlung = Awaited<ReturnType<typeof advancePayments>>[number];
 
@@ -172,7 +176,7 @@ interface Bezahltes {
  * erfasst ist, nach den Erlösen, die bei ihr galten, eine Erstattung auf ein Storno nach dem, was die stornierte Rechnung bekommen hat.
  * Eine Verrechnung oder ihre Aufhebung wirkt erst auf die nächste Zahlung. Ist nach einer Zeile oder Korrektur ein Satz oder alles
  * erledigt, auch vor der Verrechnung, steht bei jeder KOST1, was ihr zusteht (kost1WieRest, allesErledigt). Was das umverteilt, gehört zur
- * Rechnung: Deren Storno erstattet danach. Eine Ausbuchung teilt sich selbst (ausbuchungKost1, bei Bilanzierung abgegrenzteAusbuchung).
+ * Rechnung: Deren Storno erstattet danach. Eine Ausbuchung teilt sich selbst (ausbuchungKost1, bei Bilanzierung und zu 0 % abgegrenzteAusbuchung).
  */
 export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, kette: Kette, belegteErloese: readonly Kost1JeSatz[]): Promise<Bezahltes> {
   const belegeBisher = belegeBis(kette, belegteErloese);
@@ -198,9 +202,21 @@ export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan
     const bisher = kost1Summe(bezahlt.get(zahlung.invoiceId) ?? new Map(), ausbuchungenAuf(zahlung.invoiceId));
     dazu(zahlung.invoiceId, kost1Summe(kost1Geteilt(zusammen([...kost1Anteile(bisher), ...zahlung.shares]), gewichte), minus(bisher)));
   };
-  const bucheAus = async ({ id, invoiceId, createdAt, shares }: Zahlung) => {
-    const teil = abgegrenzt ? abgegrenzteAusbuchung(belegeBisher(createdAt), ausbuchungenAuf(), shares) : await ausbuchungen(q, sql`id = ${id}`);
-    ausgebucht.set(id, { beleg: invoiceId, teil });
+  // Wie abgegrenzteAusbuchungen: auf der Korrektur selbst nach deren Erlösen; bei EÜR trägt eine über den ganzen Rest, was offen ist
+  const rechneAusbuchung = async ({ id, invoiceId, createdAt, shares }: Zahlung) => {
+    const bisDahin = belegeBisher(createdAt);
+    const korrektur = kette.korrekturen.findIndex((k) => k.id === invoiceId) + 1;
+    const erledigt = abgegrenzt ? undefined : [ausbuchungenAuf(), await gebuchteUmbuchungen(q, [kette.original.id], id)];
+    const offen = erledigt && kost1Summe(...bisDahin, ...erledigt.map(minus));
+    if (korrektur > 0) return abgegrenzteAusbuchung([belegteErloese[korrektur]!], new Map(), shares, offen);
+    return abgegrenzteAusbuchung(bisDahin, ausbuchungenAuf(rechnung.id), shares, offen);
+  };
+  const bucheAus = async (zeile: Zahlung) => {
+    const gebucht = abgegrenzt ? undefined : await ausbuchungen(q, sql`id = ${zeile.id}`);
+    // Zu 19 % und 7 % steht die Aufteilung im Journal, gerechnet wird nur, was dort keine Steuerzeile hat
+    const rechnen = !gebucht || zeile.shares.some(({ rate }) => rate === 0);
+    const gerechnet: Kost1JeSatz = rechnen ? await rechneAusbuchung(zeile) : new Map();
+    ausgebucht.set(zeile.id, { beleg: zeile.invoiceId, teil: gebucht ? mitNullsatz(gebucht, gerechnet) : gerechnet });
   };
   const gleicheAus = (bis: number) => {
     const stand = kost1Summe(...bezahlt.values());
