@@ -13,7 +13,7 @@ import { RHYTHMEN, type Rhythmus } from "./regeln.ts";
 import { oauthEingabe, oauthStand } from "./oauth.ts";
 import { ZahlungsdienstleisterError } from "./psp-error.ts";
 import { freiesKonto, gebundenesKonto, gewaehltesKonto, kontoNachBindung, kontoSperren } from "./verbindung-konto.ts";
-import { modusBeibehalten, nurTestdatenImKonto, testHinweis } from "./testkonto.ts";
+import { eigenesTestkonto, modusBeibehalten, testHinweis } from "./testkonto.ts";
 
 /*
  * Verbindungen zu Zahlungsdienstleistern speichern, prüfen, lesen und entfernen (#1729; eingerichtet auf der Bankseite, #1951). Eine Zeile in
@@ -140,6 +140,7 @@ export async function speichereVerbindung(actor: string, input: z.input<typeof v
   if (existing) modusBeibehalten(adapter, existing.row.accountId, accountId);
   await kontoBeimAnbieterFrei(adapter, accountId, id);
   const gebunden = await kontoNachBindung(adapter, accountId, { id, gewaehlt, bisher: existing?.row.bankAccountId ?? null });
+  eigenesTestkonto(adapter.provider, accountId, gewaehlt, [gebunden?.id, existing?.row.bankAccountId]);
   const anderesKonto = existing !== null && existing.row.accountId !== accountId;
   const bankAccountId =
     gewaehlt ?? gebunden?.id ?? (anderesKonto ? null : existing?.row.bankAccountId) ?? (await freiesKonto(db, adapter.provider, id, accountId))?.id ?? null;
@@ -167,10 +168,7 @@ export async function speichereVerbindung(actor: string, input: z.input<typeof v
     updatedAt: new Date(),
   };
   const gespeichert = await withActor(actor, async (tx) => {
-    if (values.bankAccountId) {
-      await kontoSperren(tx, values.bankAccountId, existing?.row.bankAccountId ?? null);
-      await nurTestdatenImKonto(tx, adapter.provider, values.bankAccountId, accountId);
-    }
+    if (values.bankAccountId) await kontoSperren(tx, values.bankAccountId, existing?.row.bankAccountId ?? null);
     // Ohne freies Konto legt die Verbindung ihr eigenes an, mit ihrem Namen; erst wenn alle neun Verrechnungskonten belegt sind, Fehler
     if (!values.bankAccountId) values.bankAccountId = (await providerKontoAnlegen(tx, { name: data.name, provider: adapter.provider as PaymentProvider })).id;
     if (id) {

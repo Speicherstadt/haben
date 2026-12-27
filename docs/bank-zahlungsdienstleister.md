@@ -355,8 +355,8 @@ Nur für Entwicklung und Vorführung: Mit [`STRIPE_ALLOW_TEST_KEYS`](installatio
 
 > **Setze die Variable nie in einer Instanz mit echten Büchern.** Haben behandelt die Testumsätze wie echte: Sie erscheinen im Bankabgleich und in Auswertungen, und löschen lassen sie sich nicht mehr.
 
-- Konto und Verbindung tragen das Merkmal **Testdaten**, auch nachdem du die Verbindung entfernt hast.
-- Testdaten kommen in ein eigenes Konto. **Automatisch** legt es an; wählen lässt sich sonst nur ein Konto ohne Umsätze und ohne Anfangsbestand.
+- Konto und Verbindung tragen das Merkmal **Testdaten**. Hat das Konto Umsätze, behält es das Merkmal auch ohne Verbindung.
+- Testdaten kommen immer in ein eigenes Konto, das Haben beim Verbinden anlegt. Dateien nimmt es nicht an.
 - Eine Verbindung wechselt nicht zwischen Testmodus und Livemodus. Lege für den anderen Schlüssel eine eigene an.
 - Ohne die Variable ruft Haben mit einem gespeicherten Testschlüssel nichts mehr ab.
 

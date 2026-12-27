@@ -151,22 +151,21 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
     await expect(verbinden(TEST, "Test", { bankAccountId: live!.konto })).rejects.toMatchObject({ felder: ["bankAccountId"] });
   });
 
-  it("nimmt für einen Testschlüssel kein Konto, in dem schon ein Umsatz oder ein Anfangsbestand ohne Quelle steht, aber ein leeres", async () => {
+  it("gibt Testdaten immer ein eigenes Konto, ein anderes lässt sich nicht wählen; Umbenennen geht weiter", async () => {
     psp.setStripeClientFactory(() => ({ accountId: async () => "acct_zweites" }) as unknown as StripeClient);
-    const konto = (name: string) => bank.createProviderAccount(actor, { name, provider: "stripe" });
-    const [ausDatei, mitBestand, leer] = [await konto("Aus Datei"), await konto("Mit Bestand"), await konto("Leer")];
-    const csv = [
-      "balance_transaction_id,created_utc,reporting_category,gross,fee,net,currency,description",
-      "txn_datei,2026-10-05 10:00:00,charge,20.00,0.00,20.00,eur,Echte Zahlung",
-    ].join("\n");
-    expect((await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "balance-history.csv" }, ausDatei.id)).added).toBe(1);
-    await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
-      values (${mitBestand.id}, '2026-01-01', 5000, 'set', 'eingabe', ${actor})`;
-    const wahl = (bankAccountId: string) => verbinden("rk_test_zweitesaaaaaa", "Zweiter Test", { bankAccountId });
-    await expect(wahl(ausDatei.id)).rejects.toMatchObject({ message: expect.stringContaining("Aus Datei"), felder: ["bankAccountId"] });
-    await expect(wahl(mitBestand.id)).rejects.toMatchObject({ message: expect.stringContaining("Mit Bestand"), felder: ["bankAccountId"] });
-    const { id } = await wahl(leer.id);
-    expect((await zeile(id)).bankAccountId).toBe(leer.id);
-    expect(await psp.testkonten()).toContain(leer.id);
+    const leer = await bank.createProviderAccount(actor, { name: "Leer", provider: "stripe" });
+    const testschluessel = "rk_test_zweitesaaaaaa";
+    await expect(verbinden(testschluessel, "Zweiter Test", { bankAccountId: leer.id })).rejects.toMatchObject({
+      message: expect.stringContaining("eigenes Konto"),
+      felder: ["bankAccountId"],
+    });
+    const { id } = await verbinden(testschluessel, "Zweiter Test");
+    const konto = (await zeile(id)).bankAccountId!;
+    expect(konto).not.toBe(leer.id);
+    await psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Umbenannt", bankAccountId: konto, fetchFrom: "2026-11-01" });
+    expect(await zeile(id)).toMatchObject({ name: "Umbenannt", bankAccountId: konto });
+    await expect(
+      psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Umbenannt", bankAccountId: leer.id, fetchFrom: "2026-11-01" }),
+    ).rejects.toThrow("eigenes Konto");
   });
 });

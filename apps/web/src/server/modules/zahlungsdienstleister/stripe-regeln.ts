@@ -20,8 +20,9 @@ export const istStripeTestschluessel = (apiKey: string) => /^(rk|sk)_test_/.test
 const TESTKONTO = ":test";
 
 /**
- * Kennung der Quellenbindung (#4175): Testmodus und Livemodus eines Stripe-Kontos melden dieselbe `acct_…`. Mit dem Zusatz sind
- * sie für Haben zwei Konten, und die Kennzeichnung bleibt an der Quelle, auch wenn die Verbindung entfernt ist.
+ * Kennung der Quellenbindung (#4175): Eine Sandbox hat eine eigene `acct_…`, der ältere Testmodus gehört zum selben Konto wie
+ * der Livemodus und kann dieselbe melden. Mit dem Zusatz sind es für Haben immer zwei Konten, und die Kennzeichnung bleibt an der
+ * Quelle, auch wenn die Verbindung entfernt ist.
  */
 export const stripeKontokennung = (accountId: string, apiKey: string) => (istStripeTestschluessel(apiKey) ? `${accountId}${TESTKONTO}` : accountId);
 

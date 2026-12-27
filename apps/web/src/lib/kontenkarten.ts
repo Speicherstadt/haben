@@ -208,6 +208,7 @@ export function kontenkarten(input: {
     const anbieter = account.provider ?? null;
     // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
+    const testdaten = input.testkonten?.includes(account.id) ?? false;
     const externeQuelle = input.externe?.includes(account.id) ?? false;
     return {
       id: account.id,
@@ -228,10 +229,11 @@ export function kontenkarten(input: {
       status: account.closedOn ? null : kartenStatus(zugang, konflikte, stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
-      ohneDatei: anbieter !== null && ohneDateiImport(anbieter),
+      // In ein Konto mit Testdaten kommt keine Datei: Echte Umsätze ließen sich dort nicht mehr trennen (#4175)
+      ohneDatei: testdaten || (anbieter !== null && ohneDateiImport(anbieter)),
       einrichten: externeQuelle ? null : einzurichten(account, input.alleKonten ?? input.accounts, input.zugaenge),
       externeQuelle,
-      testdaten: input.testkonten?.includes(account.id) ?? false,
+      testdaten,
     };
   });
   const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));

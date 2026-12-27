@@ -29,9 +29,10 @@ describe("importWeg", () => {
 });
 
 describe("Testdaten (#4175)", () => {
-  it("kennzeichnet nur die genannten Konten", () => {
+  it("kennzeichnet nur die genannten Konten und nimmt dort keine Datei an", () => {
     const { karten } = kontenkarten({ accounts: [konto({ id: "a" }), konto({ id: "b" })], zugaenge: [], konflikte: [], testkonten: ["b"], jetzt });
     expect(karten.map((k) => k.testdaten)).toEqual([false, true]);
+    expect(karten.map((k) => k.ohneDatei)).toEqual([false, true]);
   });
 });
 

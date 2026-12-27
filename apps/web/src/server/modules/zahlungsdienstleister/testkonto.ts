@@ -1,5 +1,5 @@
-import { and, eq, exists, notExists, or } from "drizzle-orm";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { eq } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
 import type { PspAdapter } from "./adapter.ts";
 import { adapterFuer } from "./anbieter.ts";
 import { ZahlungsdienstleisterError } from "./psp-error.ts";
@@ -24,32 +24,10 @@ export function modusBeibehalten(adapter: PspAdapter, bisher: string, accountId:
   );
 }
 
-/** Testdaten nur in ein leeres Konto oder in das, das sie schon bekommt; das Konto ist gesperrt (kontoSperren) */
-export async function nurTestdatenImKonto(tx: Tx, provider: string, bankAccountId: string, accountId: string) {
-  if (testHinweis(provider, accountId) === null) return;
-  const { bankAccounts, bankOpeningBalances, bankTransactions, importSources } = schema;
-  const [belegt] = await tx
-    .select({ name: bankAccounts.name })
-    .from(bankAccounts)
-    .where(
-      and(
-        eq(bankAccounts.id, bankAccountId),
-        or(
-          exists(tx.select().from(bankTransactions).where(eq(bankTransactions.bankAccountId, bankAccounts.id))),
-          exists(tx.select().from(bankOpeningBalances).where(eq(bankOpeningBalances.bankAccountId, bankAccounts.id))),
-        ),
-        notExists(
-          tx
-            .select()
-            .from(importSources)
-            .where(and(eq(importSources.bankAccountId, bankAccounts.id), eq(importSources.provider, provider), eq(importSources.externalAccountId, accountId))),
-        ),
-      ),
-    );
-  if (!belegt) return;
-  throw new ZahlungsdienstleisterError(`Im Konto ${belegt.name} stehen schon echte Umsätze; wähle für Testdaten ein leeres oder „Automatisch“.`, {
-    felder: ["bankAccountId"],
-  });
+/** Testdaten bekommen immer ein eigenes Konto: In einem gewählten können echte Umsätze stehen, auch ohne Quelle (Datei) */
+export function eigenesTestkonto(provider: string, accountId: string, gewaehlt: string | null, erlaubt: (string | null | undefined)[]) {
+  if (!gewaehlt || testHinweis(provider, accountId) === null || erlaubt.includes(gewaehlt)) return;
+  throw new ZahlungsdienstleisterError("Testdaten bekommen ein eigenes Konto; wähle „Automatisch“.", { felder: ["bankAccountId"] });
 }
 
 /** Konten in Haben mit Testdaten: aus einer Verbindung, auch vor dem ersten Abruf, oder aus der Quelle, auch nach dem Entfernen */
