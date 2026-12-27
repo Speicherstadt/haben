@@ -169,6 +169,8 @@ export async function speichereVerbindung(actor: string, input: z.input<typeof v
   };
   const gespeichert = await withActor(actor, async (tx) => {
     if (values.bankAccountId) await kontoSperren(tx, values.bankAccountId, existing?.row.bankAccountId ?? null);
+    // Vor dem neuen Konto, dessen Eintrag die Sperre des Audit-Logs nimmt: dieselbe Reihenfolge wie im Abruf (verbindungBesteht)
+    if (id) await tx.select({ id: schema.pspConnections.id }).from(schema.pspConnections).where(eq(schema.pspConnections.id, id)).for("update");
     // Ohne freies Konto legt die Verbindung ihr eigenes an, mit ihrem Namen; erst wenn alle neun Verrechnungskonten belegt sind, Fehler
     if (!values.bankAccountId) values.bankAccountId = (await providerKontoAnlegen(tx, { name: data.name, provider: adapter.provider as PaymentProvider })).id;
     if (id) {

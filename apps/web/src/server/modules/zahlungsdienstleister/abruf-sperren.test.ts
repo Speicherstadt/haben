@@ -14,6 +14,8 @@ const actor = "test-user";
 describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)", () => {
   let psp: typeof import("./index.ts");
   let sql: postgres.Sql;
+  /** Läuft einmal, während Haben die Bewegungen holt */
+  let beimHolen: (() => Promise<unknown>) | null = null;
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -22,21 +24,26 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
       ({ apiKey }) =>
         ({
           accountId: async () => `acct_${apiKey.slice(8)}`,
-          balanceTransactions: async () => [
-            {
-              id: `txn_${apiKey.slice(8)}`,
-              amount: 2000,
-              created: Math.floor(Date.parse("2026-11-05T10:00:00Z") / 1000),
-              currency: "eur",
-              description: "Zahlung",
-              fee: 0,
-              net: 2000,
-              reporting_category: "charge",
-              source: null,
-              status: "available",
-              type: "charge",
-            },
-          ],
+          balanceTransactions: async () => {
+            const einmal = beimHolen;
+            beimHolen = null;
+            await einmal?.();
+            return [
+              {
+                id: `txn_${apiKey.slice(8)}`,
+                amount: 2000,
+                created: Math.floor(Date.parse("2026-11-05T10:00:00Z") / 1000),
+                currency: "eur",
+                description: "Zahlung",
+                fee: 0,
+                net: 2000,
+                reporting_category: "charge",
+                source: null,
+                status: "available",
+                type: "charge",
+              },
+            ];
+          },
         }) as unknown as StripeClient,
     );
   }, 60_000);
@@ -51,13 +58,17 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     await expect.poll(lies, { timeout: 8_000, interval: 20 }).toBeGreaterThanOrEqual(zahl);
   }
 
-  async function waehrendDesSpeicherns(id: string, stoeren: () => Promise<unknown>) {
+  async function waehrendDesSpeicherns(
+    id: string,
+    stoeren: () => Promise<unknown>,
+    { tabelle = "import_batches", tag = HEUTE }: { tabelle?: "import_batches" | "import_sources" | "bank_imports"; tag?: Date } = {},
+  ) {
     const halter = await sql.reserve();
     const laufend: Promise<unknown>[] = [];
     try {
       await halter`begin`;
-      await halter`lock table import_batches in share mode`;
-      laufend.push(psp.abrufen(actor, id, HEUTE));
+      await halter`lock table ${halter(tabelle)} in share mode`;
+      laufend.push(psp.abrufen(actor, id, tag));
       await wartende(1);
       laufend.push(stoeren());
       await wartende(2);
@@ -78,6 +89,27 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     expect(await psp.ladeVerbindung(id)).toBeNull();
   }, 30_000);
 
+  it("Entfernen wartet auch, bevor der Abruf die Sperre des Audit-Logs hält", async () => {
+    const { id } = await verbinden("rk_live_entfernenfrueh", "Entfernen früh");
+    const [abruf] = await waehrendDesSpeicherns(id, () => psp.entferneVerbindung(actor, id), { tabelle: "import_sources" });
+    expect(abruf).toMatchObject({ error: null, added: 1 });
+  }, 30_000);
+
+  it("Wechsel auf ein anderes Stripe-Konto mit neuem Konto in Haben wartet ebenso", async () => {
+    const { id } = await verbinden("rk_live_wechselaltaaaa", "Wechsel");
+    expect((await psp.abrufen(actor, id, HEUTE)).error).toBeNull();
+    const alt = (await psp.ladeVerbindung(id))!.row.bankAccountId;
+    const [abruf] = await waehrendDesSpeicherns(
+      id,
+      () => psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Wechsel", eingabe: { apiKey: "rk_live_wechselneuaaaa" }, fetchFrom: "2026-11-01" }),
+      { tabelle: "bank_imports", tag: new Date("2026-11-08T10:00:00Z") },
+    );
+    expect(abruf).toMatchObject({ error: null });
+    const neu = (await psp.ladeVerbindung(id))!.row;
+    expect(neu.accountId).toBe("acct_wechselneuaaaa");
+    expect(neu.bankAccountId).not.toBe(alt);
+  }, 30_000);
+
   it("Umbenennen wartet ebenso", async () => {
     const { id } = await verbinden("rk_live_umbenennenaaaa", "Umbenennen");
     const bankAccountId = (await psp.ladeVerbindung(id))!.row.bankAccountId;
@@ -87,4 +119,18 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     expect(abruf).toMatchObject({ error: null, added: 1 });
     expect((await psp.ladeVerbindung(id))!.row.name).toBe("Neuer Name");
   }, 30_000);
+
+  it("übernimmt nichts, wenn die Verbindung beim Holen ein anderes Stripe-Konto oder ein anderes Konto in Haben bekommt", async () => {
+    const { id } = await verbinden("rk_live_kontoaltaaaa", "Geändert");
+    const konto = (await psp.ladeVerbindung(id))!.row.bankAccountId!;
+    const aendern = (rest: { eingabe?: Record<string, string>; bankAccountId: string }) =>
+      psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Geändert", fetchFrom: "2026-11-01", ...rest });
+    beimHolen = () => aendern({ eingabe: { apiKey: "rk_live_kontoneuaaaa" }, bankAccountId: konto });
+    expect(await psp.abrufen(actor, id, HEUTE)).toMatchObject({ added: 0, error: expect.stringContaining("während des Abrufs") });
+    const bank = await import("../bank/index.ts");
+    const ziel = await bank.createProviderAccount(actor, { name: "Anderes Ziel", provider: "stripe" });
+    beimHolen = () => aendern({ bankAccountId: ziel.id });
+    expect(await psp.abrufen(actor, id, HEUTE)).toMatchObject({ added: 0, error: expect.stringContaining("während des Abrufs") });
+    expect(await sql`select id from bank_transactions where bank_account_id in (${konto}, ${ziel.id})`).toHaveLength(0);
+  });
 });
