@@ -492,7 +492,7 @@ Der Schalter **Umsatzsteuer** neben **Ergebnis** zeigt für einen Monat oder ein
 Kz 43 und 48, die bei Ist und Soll im Zeitraum der Leistung zählen, folgen der KOST1 der Rechnung, geteilt nach deren Erlösen je KOST1. Eine spätere Verrechnung ändert den Monat der Leistung nicht; eine Korrektur zählt mit ihren eigenen Zeilen in ihrem Zeitraum. War die Rechnung schon bezahlt, mindern Korrektur und Storno erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung), bei der KOST1 des Belegs, dem du sie zuordnest. Zwei Fälle weichen ab:
 
 - **Storno nach einer erstatteten Korrektur:** Haben storniert auch die Korrektur. Zahlt der Kunde deren Betrag zurück, erhöht das die Kennzahl bei der KOST1 der Korrektur. Erstattest du vorher die ganze Rechnung, ist der Betrag darin schon abgezogen, und die Zahlung des Kunden ändert nichts mehr.
-- **Rechnung nur zum Teil bezahlt:** Der unbezahlte Teil mindert schon im Monat der Korrektur oder des Stornos, zuerst bei der ältesten Korrektur, dann anteilig bei den Stornos. Diese Reihenfolge ist eine Vorgabe von Haben.
+- **Rechnung nur zum Teil bezahlt:** Der unbezahlte Teil mindert schon im Monat der Korrektur oder des Stornos, zuerst bei den Korrekturen, von der ältesten an, dann anteilig bei den Stornos. Erstattest du eine Korrektur trotzdem ganz oder verrechnest du sie, verteilt er sich neu, auch auf andere Betriebe. Das ist eine Vorgabe von Haben.
 
 Alle Gruppen ergeben zusammen die Kennzahlen der Voranmeldung, wie gebucht; darunter stehen die Rundung auf volle Euro, im letzten Zeitraum des Jahres die Sondervorauszahlung (Kz 39) und Kz 83.
 

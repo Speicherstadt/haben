@@ -114,7 +114,7 @@ export { istNachgebucht, lockInvoice, lockInvoices, withAdvanceVatChange } from 
 export { advancePayments } from "./advance-payments.ts";
 export { gebuchteSteueranteile, hatVerrechnung, UMBUCHUNGSTEXTE } from "./advance-vat-gebucht.ts";
 export { advanceVatPlans, refundOnly } from "./advance-vat-plan.ts";
-export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
+export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung, wiederAbgezogeneAnzahlungen } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
 export {
   documentLastSettledOn,

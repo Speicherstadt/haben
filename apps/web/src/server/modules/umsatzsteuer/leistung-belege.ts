@@ -1,7 +1,15 @@
 import { kost1Zuwachs, nachKost1, periodRange, type AdvanceVatChange, type Kost1Betrag, type TaxTreatment, type VatPeriod } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { advancePayments, anzahlungsAbzuege, invoiceTaxReader, invoiceTotalsById, leistungstag, rechnungKost1Gewichte } from "../rechnungen/index.ts";
+import {
+  advancePayments,
+  anzahlungsAbzuege,
+  invoiceTaxReader,
+  invoiceTotalsById,
+  leistungstag,
+  rechnungKost1Gewichte,
+  wiederAbgezogeneAnzahlungen,
+} from "../rechnungen/index.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 
 /*
@@ -107,16 +115,18 @@ export async function ausbuchungenNachLeistung(period: VatPeriod, behandlungen: 
   return result;
 }
 
-/** Was den offenen Betrag eines mindernden Belegs ändert: Zahlung, Ausbuchung, Verrechnung (Bemessungsgrundlage, Rückzahlung negativ) */
+/**
+ * Was den offenen Betrag eines mindernden Belegs ändert: Zahlung, Ausbuchung, Verrechnung und die Anzahlung, die eine neue
+ * Schlussrechnung wieder abzieht (Bemessungsgrundlage, Rückzahlung negativ)
+ */
 type Ausgleich = { date: string; base: number };
 
 async function ausgleicheJeBeleg(ids: string[], q: Db | Tx): Promise<Map<string, Ausgleich[]>> {
   const result = new Map<string, Ausgleich[]>();
+  const dazu = (id: string, ausgleich: Ausgleich) => result.set(id, [...(result.get(id) ?? []), ausgleich]);
   if (ids.length === 0) return result;
-  for (const p of await advancePayments(ids, q, "plan")) {
-    const ausgleich = { date: p.date, base: p.shares.reduce((s, x) => s + x.base, 0) };
-    result.set(p.invoiceId, [...(result.get(p.invoiceId) ?? []), ausgleich]);
-  }
+  for (const p of await advancePayments(ids, q, "plan")) dazu(p.invoiceId, { date: p.date, base: p.shares.reduce((s, x) => s + x.base, 0) });
+  for (const { stornoId, date, base } of await wiederAbgezogeneAnzahlungen(ids, q)) dazu(stornoId, { date, base });
   return result;
 }
 
@@ -229,18 +239,18 @@ function tageDerKette(verlauf: AdvanceVatChange[], { belege, ausgleiche }: Minde
 /**
  * Wie sich der gehaltene Betrag am Ende eines Tages auf die mindernden Belege verteilt: Jeder hält, was von ihm noch zu
  * erstatten ist. Das Storno einer Korrektur ist negativ, bis der Kunde es bezahlt (nachträgliche Erhöhung des Entgelts, UStAE 17.1
- * Abs. 2 Satz 4), und mindert so, was das Storno der Rechnung zu viel hält.
+ * Abs. 2 Satz 4), und mindert so, was das Storno der Rechnung zu viel hält. Hält die Kette nach einem Storno nichts mehr, steht
+ * jeder Beleg auf 0.
  *
  * Ist die Rechnung nicht voll bezahlt, hält die Kette weniger: Der offene Rest geht zuerst von den Korrekturen ab, von der
- * ältesten an, dann von den Stornos im Verhältnis ihres Entgelts. Dieses Verhältnis bleibt gleich, eine Zahlung auf ein
- * Storno ändert darum nur dieses. Hält die Kette nichts, steht jeder Beleg auf 0.
+ * ältesten an, dann von den Stornos im Verhältnis dessen, was auf sie noch offen ist.
  */
 function bestandAm(date: string, gehalten: number, { belege, ausgleiche, entgelte }: MinderndeKette): Bestand {
   const bestand = new Map<string | null, number>();
-  if (gehalten === 0) return bestand;
-  // Eine Rückzahlung kann vor dem Datum ihrer Korrektur liegen
-  const amTag = belege.map(({ id, issueDate, storno }) => ({ id, storno, entgelt: issueDate <= date ? entgelte.get(id)! : 0 }));
-  for (const { id, entgelt } of amTag) bestand.set(id, zusammen((ausgleiche.get(id) ?? []).filter((a) => a.date <= date).map((a) => a.base)) - entgelt);
+  const bisHeute = (id: string) => (ausgleiche.get(id) ?? []).filter((a) => a.date <= date);
+  const amTag = belege.filter((b) => b.issueDate <= date || bisHeute(b.id).length > 0);
+  if (gehalten === 0 && amTag.some((b) => b.storno && b.issueDate <= date)) return bestand;
+  for (const { id, issueDate } of amTag) bestand.set(id, zusammen(bisHeute(id).map((a) => a.base)) - (issueDate <= date ? entgelte.get(id)! : 0));
   // let: Was die Kette weniger hält, läuft über die Korrekturen
   let rest = zusammen(bestand.values()) - gehalten;
   for (const { id } of amTag.filter((b) => !b.storno)) {
@@ -249,9 +259,8 @@ function bestandAm(date: string, gehalten: number, { belege, ausgleiche, entgelt
     rest -= ab;
   }
   if (rest === 0) return bestand;
-  const stornos = amTag.filter((b) => b.storno && b.entgelt !== 0);
-  const gewichte = (stornos.length > 0 ? stornos : amTag).map(({ id, entgelt }) => ({ kost1: id, betrag: entgelt }));
-  for (const { kost1: id, betrag } of nachKost1(-rest, gewichte)) bestand.set(id, (bestand.get(id) ?? 0) + betrag);
+  const offen = [...bestand].map(([kost1, betrag]) => ({ kost1, betrag }));
+  for (const { kost1: id, betrag } of nachKost1(-rest, offen)) bestand.set(id, (bestand.get(id) ?? 0) + betrag);
   return bestand;
 }
 
@@ -259,7 +268,7 @@ function bestandAm(date: string, gehalten: number, { belege, ausgleiche, entgelt
 async function bestandsaenderung(vorher: Bestand, nachher: Bestand, erloese: (id: string) => Promise<Kost1Betrag[]>): Promise<Kost1Betrag[]> {
   const teile: Kost1Betrag[] = [];
   for (const id of new Set([...vorher.keys(), ...nachher.keys()]))
-    teile.push(...kost1Zuwachs(id ? await erloese(id) : [], vorher.get(id) ?? 0, nachher.get(id) ?? 0));
+    if (vorher.get(id) !== nachher.get(id)) teile.push(...kost1Zuwachs(id ? await erloese(id) : [], vorher.get(id) ?? 0, nachher.get(id) ?? 0));
   return teile;
 }
 
