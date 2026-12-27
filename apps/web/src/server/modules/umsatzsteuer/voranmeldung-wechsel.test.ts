@@ -52,6 +52,15 @@ describe.skipIf(!testDatabaseUrl)("Wechsel des Voranmeldungszeitraums, während 
   }
   const beimFinanzamt = () => sql`select year, month from vat_returns where status = 'sent' order by month`;
 
+  async function wartetAufSperre() {
+    for (let i = 0; i < 500; i++) {
+      const [w] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+      if (w!.n > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error("Der Wechsel wartet nicht.");
+  }
+
   it.each([
     ["1. Quartal", "vierteljaehrlich", "monatlich", q1, januar],
     ["Januar", "monatlich", "vierteljaehrlich", januar, q1],
@@ -102,5 +111,16 @@ describe.skipIf(!testDatabaseUrl)("Wechsel des Voranmeldungszeitraums, während 
       { from_month: 1, frequency: "vierteljaehrlich" },
       { from_month: 4, frequency: "monatlich" },
     ]);
+  }, 30_000);
+
+  it("übersieht keine Voranmeldung, die beim Speichern gerade erst entsteht", async () => {
+    await stelle("vierteljaehrlich");
+    const wechsel = await sql.begin(async (tx) => {
+      await tx`insert into vat_returns (year, month) values (${q1.year}, ${q1.month})`;
+      const laeuft = stelle("monatlich");
+      await wartetAufSperre();
+      return { laeuft };
+    });
+    expect(await wechsel.laeuft).toMatchObject({ orphanedDrafts: ["1. Quartal 2026"] });
   }, 30_000);
 });

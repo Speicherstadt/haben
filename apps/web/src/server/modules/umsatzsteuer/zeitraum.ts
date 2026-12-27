@@ -160,24 +160,23 @@ async function zmWechselSperren(tx: Tx, settings: readonly VatFrequencySetting[]
   );
 }
 
-/** Voranmeldungen ab dem Jahr, deren Zeitraum es nach dem Speichern nicht mehr gibt, Entwürfe wie gesendete */
-async function unpassendeVoranmeldungen(tx: Tx, next: readonly VatFrequencySetting[], abJahr: number) {
-  const r = schema.vatReturns;
-  const returns = await tx.select({ id: r.id, year: r.year, month: r.month, status: r.status }).from(r).where(gte(r.year, abJahr));
-  return returns.filter((zeile) => !periodMatchesFrequency(next, zeile));
-}
-
 /** Wie saveFrequency, in der Transaktion des Aufrufers (Fragen zur Einrichtung, #266) */
 export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<{ orphanedDrafts: string[] }> {
   const settings = await loadFrequencies(tx);
   const { input, next } = mitZmWahl(settings, eingabe);
-  // Erst sperren, dann lesen: So zählt auch eine Voranmeldung oder ZM, die eben noch unterwegs war
+  // Erst schreiben, dann prüfen: Das Schreiben hält über das Audit-Log die Sperre der Hash-Kette bis zum Ende der Transaktion.
+  // Solange legt niemand eine Voranmeldung an oder schreibt eine fest, die Haben hier übersähe; eine Ablehnung nimmt es zurück
+  await tx.delete(schema.vatFrequencies).where(and(eq(schema.vatFrequencies.year, input.year), gte(schema.vatFrequencies.fromMonth, input.fromMonth)));
+  await tx.insert(schema.vatFrequencies).values({ ...input, updatedAt: new Date() });
+  const returns = await tx
+    .select({ id: schema.vatReturns.id, year: schema.vatReturns.year, month: schema.vatReturns.month, status: schema.vatReturns.status })
+    .from(schema.vatReturns)
+    .where(gte(schema.vatReturns.year, input.year));
+  const conflicts = returns.filter((r) => !periodMatchesFrequency(next, r));
   await sendesperrenFreiHalten(
     tx,
-    (await unpassendeVoranmeldungen(tx, next, input.year)).map((r) => SPERRE.ustva(r.id)),
+    conflicts.map((r) => SPERRE.ustva(r.id)),
   );
-  await zmWechselSperren(tx, settings, next, input.year);
-  const conflicts = await unpassendeVoranmeldungen(tx, next, input.year);
   const sent = conflicts.filter((r) => r.status === "sent");
   if (sent.length > 0) {
     const labels = [...new Set(sent.map((r) => periodLabel(r)))].join(", ");
@@ -185,9 +184,8 @@ export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<
       `Für ${labels} ist schon eine Voranmeldung gesendet, die zu diesem Zeitraum nicht passt. Gesendete Voranmeldungen bleiben, wie sie sind; wähle den Wechsel ab einem späteren Quartal.`,
     );
   }
+  await zmWechselSperren(tx, settings, next, input.year);
   await gemeldeteZmPruefen(tx, next, input.year);
-  await tx.delete(schema.vatFrequencies).where(and(eq(schema.vatFrequencies.year, input.year), gte(schema.vatFrequencies.fromMonth, input.fromMonth)));
-  await tx.insert(schema.vatFrequencies).values({ ...input, updatedAt: new Date() });
   return { orphanedDrafts: conflicts.map((r) => periodLabel(r)) };
 }
 
