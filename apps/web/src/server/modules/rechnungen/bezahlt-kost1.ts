@@ -79,11 +79,14 @@ const brutto = (stand: Kost1JeSatz, rate?: BasisPoints): Brutto[] =>
   (rate === undefined ? [...stand.values()].flat() : (stand.get(rate) ?? [])).map(({ kost1, base, tax }) => ({ kost1, betrag: base + tax }));
 const bruttoSumme = (betraege: readonly Brutto[]) => betraege.reduce((summe, { betrag }) => summe + betrag, 0);
 
+/** Höchstens bis `grenze`, auch im Minus (Nachlass); bei anderem Vorzeichen nichts */
+const begrenzt = (betrag: number, grenze: number) => (betrag > 0 ? Math.max(0, Math.min(betrag, grenze)) : Math.min(0, Math.max(betrag, grenze)));
+
 /** Verteilt vom Rest eines Satzes nach `vorrang`, jeder KOST1 höchstens bis zu dem, was ihr brutto noch fehlt; der Rest bleibt übrig */
 function vergib(rest: TaxShare | undefined, vorrang: readonly Brutto[], fehlt: readonly Brutto[]): Kost1JeSatz {
   if (!rest) return new Map();
   const offen = (kost1: string | null) => bruttoSumme(fehlt.filter((f) => f.kost1 === kost1));
-  const empfaenger = vorrang.map(({ kost1, betrag }) => ({ kost1, betrag: Math.max(0, Math.min(betrag, offen(kost1))) }));
+  const empfaenger = vorrang.map(({ kost1, betrag }) => ({ kost1, betrag: begrenzt(betrag, offen(kost1)) }));
   const ganz = rest.base + rest.tax;
   const betrag = Math.min(ganz, bruttoSumme(empfaenger));
   if (betrag <= 0) return new Map();
