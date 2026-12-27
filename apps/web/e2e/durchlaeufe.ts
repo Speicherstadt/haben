@@ -286,6 +286,7 @@ export const MIT_DATEN_DATEIEN = [
   "kundenauswertung.spec.ts",
   "layouts.spec.ts",
   "liquiditaet-planposten.spec.ts",
+  "liquiditaet-planwerte.spec.ts",
   "liquiditaet-rueckblick.spec.ts",
   "liquiditaet-steuer-ruecklage.spec.ts",
   "liquiditaet-szenario.spec.ts",
