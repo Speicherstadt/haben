@@ -82,6 +82,7 @@ function suggest(
   openingBalance: Awaited<ReturnType<typeof googlePayoutOpening>>,
 ): string[] {
   let sum = 0;
+  // let: Die laufende Summe nach dem Stichtag gehört zum selben Abbruchpunkt wie die Gesamtsumme.
   let monthsAfterCutoff = 0;
   let best: { count: number; distance: number } = { count: 0, distance: Math.abs(payout) };
   for (const [i, month] of months.entries()) {

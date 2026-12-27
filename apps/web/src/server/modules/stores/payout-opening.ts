@@ -29,9 +29,12 @@ export async function googlePayoutOpening(q: Db | Tx, accountId: string, payoutD
   if (months.length !== references.size || new Set(months.map((month) => month.reference)).size !== references.size) return null;
 
   const byReference = new Map(months.map((month) => [month.reference, month]));
+  // let: Zieht den Anteil am Anfangsbestand je Auszahlung ab und bricht bei unklarer Zuordnung ab.
   let amount: number = opening.amount;
   for (const payout of payouts) {
+    // let: Summiert alle zugeordneten Monate und die nach dem Stichtag in einem Durchgang.
     let monthTotal = 0;
+    // let: Führt die Teilsumme nach dem Stichtag im selben Durchgang mit.
     let afterCutoff = 0;
     for (const reference of payout.covered) {
       const month = byReference.get(reference);
