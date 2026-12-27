@@ -68,7 +68,7 @@ Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nu
 
 **Was die Kette nicht kann:** Sie verhindert keine Änderung, sie macht sie sichtbar. Wer vollen Zugriff hat, kann nach einer Änderung auch Kette und Siegel neu berechnen; wer Sperren abschaltet, Daten ändert und sie unverändert wieder einschaltet, hinterlässt an den Sperren keinen Befund. Das fällt nur mit einem Prüfwert auf, der außerhalb des Servers liegt. Hebe den Prüfwert deshalb separat auf.
 
-- Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen Befund meldet oder es verwaiste Dateien gibt. Mit eigenem Zugang kannst du die Mail unter Einstellungen › E-Mail abschalten. Beim [Systemversand](einrichtung-email.md#versand-über-den-betreiber) ist sie fest eingeschaltet. Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
+- Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen neuen Befund meldet oder es verwaiste Dateien gibt. Mit eigenem Zugang kannst du die Mail unter Einstellungen › E-Mail abschalten. Beim [Systemversand](einrichtung-email.md#versand-über-den-betreiber) ist sie fest eingeschaltet. Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
 - Im Jahresarchiv steht der Prüfwert in `protokoll/pruefwert.txt`.
 
 Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht.
@@ -81,12 +81,23 @@ Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.m
 
 | Befund | Was du tust |
 | --- | --- |
-| Kette, Siegel oder nur anhängbare Zeilen | Schreibende Zugriffe stoppen, mit dem Betreiber klären, was passiert ist, einen außerhalb aufbewahrten Prüfwert vergleichen, im Zweifel aus einem geprüften [Backup wiederherstellen](installation-backup.md#wiederherstellen) und mit der Steuerberatung sprechen |
+| Kette, Siegel oder nur anhängbare Zeilen | Schreibende Zugriffe stoppen, mit dem Betreiber klären, was passiert ist, einen außerhalb aufbewahrten Prüfwert vergleichen, im Zweifel aus einem geprüften [Backup wiederherstellen](installation-backup.md#wiederherstellen) und mit der Steuerberatung sprechen. Geklärt, aber nicht zu beseitigen: [Befund erklären](#befund-erklären) |
 | Sperren abgeschaltet, verändert oder umgangen | Als Betreiber schreibende Zugriffe stoppen und die gemeldeten Objekte mit der Eigentümerverbindung zurücksetzen: Trigger wieder einschalten, gemeldete Vorgaben, Regeln, Zeilensicherheit und fremde Objekte entfernen, gemeldeten Rollen das Ausführen von Triggerfunktionen entziehen (`REVOKE EXECUTE`), fehlende Trigger und Funktionen aus den Migrationen der passenden Version wiederherstellen. Veränderte eingebaute Funktionen von PostgreSQL bringt nur die Wiederherstellung eines frischen Backups zurück. Danach neu verbinden, erneut prüfen und einen außerhalb aufbewahrten Prüfwert vergleichen |
 | Datei fehlt oder ist verändert | Die Datei aus dem [Backup](installation-backup.md#wiederherstellen) zurückholen |
 | Prüfung abgebrochen | Über Kette und Siegel sagt der Bericht dann nichts; die Ursache steht in der Meldung und im Log |
 
 Haben repariert nichts automatisch.
+
+#### Befund erklären
+
+Manche Befunde lassen sich klären, aber nicht mehr beseitigen, etwa ein Siegel, das nach einem Eingriff in die Datenbank fehlt. Der Inhaber vermerkt einen solchen Befund mit **Erklären** und einer Begründung. Danach steht er unter **Erklärte Befunde** mit Begründung, Datum und Person, getrennt von neuen. Die wöchentliche Mail nennt ihre Zahl und einzeln jeden Vermerk seit der letzten Mail; gibt es keinen, die drei neuesten. Nur neue Befunde melden Prüfung und Mail als Alarm.
+
+- **Dauerhaft:** Der Vermerk steht im Änderungsprotokoll und lässt sich weder ändern noch löschen. Einen Vermerk, der im Protokoll fehlt, davon abweicht oder dort einer anderen Person gehört, lässt die Prüfung nicht gelten. Die Mail nennt ihn trotzdem, sofern er im Protokoll steht. Kennst du einen Vermerk nicht, hat jemand anders in deine Datenbank geschrieben.
+- **Nur für diesen Stand:** Haben hält fest, wie der Datensatz beim Vermerk aussah. Ändert ihn danach jemand, ist der Befund wieder neu, auch bei gleichem Wortlaut. Bei Datensätzen ohne eigenes Siegel kann das auch ein Update auslösen, das ihnen ein Feld mit Vorgabewert hinzufügt; dann erklärst du den Befund erneut.
+- **Nicht erklären** lassen sich abgeschaltete oder veränderte Sperren, der Kopf der Kette, eine abgebrochene Prüfung, Befunde zu einem Vermerk selbst und Befunde, die keinen Datensatz nennen. Dafür fehlt der Knopf.
+- **Prüfwert und Test-Restore:** Der [Test-Restore](installation-backup.md#test-restore) schlägt auch bei erklärten Befunden fehl. Der Vergleich mit einem Prüfwert meldet weiter jeden veränderten Eintrag im Protokoll bis zu dieser Nummer.
+
+Ein Vermerk hebt keine Festschreibung auf und ersetzt nicht die Klärung mit der Steuerberatung.
 
 ## Abgleich im Journal
 
@@ -242,7 +253,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Kreditkartenabrechnung, wenn eine [Karte](bank.md#kreditkarte) sie nutzt | 1730 | 3610 |
 | Nebenkosten des Geldverkehrs | 4970 | 6855 |
 | Versicherungsentschädigungen und Schadenersatzleistungen ([nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen)) | 2742 | 4970 |
-| [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback | 8603 | 4830 |
+| [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback, [Spende und Zuschuss](bank.md#spende-und-zuschuss) | 8603 | 4830 |
 | Gewährte Skonti | 8730 | 4730 |
 | Erhaltene Skonti | 3730 | 5730 |
 | Forderungsverluste | 2400 | 6930 |
@@ -358,26 +369,37 @@ Ein Storno scheitert daran nicht: Rechnung und Korrekturen nimmt Haben einzeln z
 
 Bei [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem) wählst du KOST1 und KOST2 beim Übernehmen einmal für die ganze Rechnung.
 
-Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank.md#direkt-buchen) und Bareinnahme ohne Rechnung tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei Buchungen erhaltener [Anzahlungen vor Leistung](#anzahlungen-vor-leistung) bei Bilanzierung bleibt die Steuer ohne Kostenstelle. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
+Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank.md#direkt-buchen) und Bareinnahme ohne Rechnung tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei Bilanzierung bleibt die Steuer aus [Anzahlungsanforderungen vor Leistung](#anzahlungen-vor-leistung) ohne Kostenstelle, die aus einer [Vorauszahlung auf eine normale Rechnung](rechnungen.md#vorauszahlung-auf-normale-rechnungen) nicht. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
 
-Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen nur die Steuerzeilen und Bemessungsgrundlagen ohne Betrag nach denselben Erlösen, ebenso die Umsatzsteuer erhaltener Anzahlungen mit festgeschriebener Schlussrechnung. Eine verrechnete Korrektur mindert die Erlöse um ihre eigenen, bei Skonto und Forderungsausfall auch eine offene oder erstattete. Erlösschmälerung, Forderungsverlust und Kursdifferenz tragen keine KOST1. So steht „Umsatzsteuer nicht fällig“ je KOST1 nach der vollen Zahlung auf 0.
+Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen nur die Steuerzeilen und Bemessungsgrundlagen ohne Betrag nach denselben Erlösen, ebenso die Umsatzsteuer erhaltener Anzahlungen mit festgeschriebener Schlussrechnung. Eine verrechnete Korrektur mindert die Erlöse um ihre eigenen, bei Skonto und Forderungsausfall auch eine offene oder erstattete. Bucht eine Zahlung nach einer erstatteten Korrektur den Rest im selben Schritt aus, trägt sie je KOST1, was danach übrig ist. Erlösschmälerung, Forderungsverlust und Kursdifferenz tragen keine KOST1. So steht „Umsatzsteuer nicht fällig“ je KOST1 nach der vollen Zahlung auf 0.
+
+Bei Bilanzierung trägt „Umsatzsteuer nicht fällig“ zu normalen Rechnungen mit Leistungsdatum (keine Abschlags- oder Schlussrechnung) keine KOST1, die fällige Umsatzsteuer schon.
 
 Gibt eine Korrektur Umsatz ohne Kostenstelle eine KOST1 (oder umgekehrt), bucht sie auf beiden Seiten die Umsatzsteuer auf den jeweiligen Erlös, auch wenn sie zusammen null ist. Nimmt sie zum Beispiel 100,00 € zu 19 % ohne Kostenstelle zurück, berechnet sie bei `LEHRE` neu und mindert zugleich eine Position zu 7 %, stehen zu 19 % −19,00 € ohne Kostenstelle und 19,00 € bei `LEHRE`.
 
 - **Zwei verschiedene KOST1** in einer Korrektur, etwa von `PV` auf `LEHRE`, lehnt Haben beim Festschreiben ab, wenn sie im selben DATEV-Satz stünden; er trägt nur eine.
-- **Bilanzierung mit Leistungsdatum:** Nur die fällige Umsatzsteuer trägt die KOST1, „Umsatzsteuer nicht fällig“ nicht.
-- **Ältere Versionen** haben die Umsatzsteuer dabei gelassen, wo sie war, oder ungenau verteilt. Diese Buchungen ändert Haben nicht.
+- **Ältere Versionen** haben die Umsatzsteuer nach einer Korrektur gelassen, wo sie war, oder ungenau verteilt, bei Ist und bei einem Leistungsdatum auch Umsätze zu 0 %; bei Bilanzierung mit Leistungsdatum fehlt die KOST1 auch ohne Korrektur, bei Ist an der ganzen fälligen Umsatzsteuer, bei Soll an Vorauszahlungen, Skonto, Forderungsausfall und Storno. Diese Buchungen ändert Haben nicht; bei Ist berichtigst du eine Zahlung über die Bank selbst ([So hebst du auf und buchst neu](rechnungen-korrigieren.md#verrechnen-ohne-zahlung)).
 
 Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht die Umsatzsteuer am Ende bei den KOST1, die bleiben:
 
 - **Ist:** Hat der Kunde vor der [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) schon etwas bezahlt, gleicht die nächste Zahlung danach das je KOST1 aus, spätestens die letzte Zahlung oder Erstattung. Dabei kann ein Teil negativ sein. Kommt keine mehr, bleiben die früheren verteilt, wie sie gebucht sind.
 - **Soll:** Schon die Korrektur nimmt die Umsatzsteuer bei ihrer KOST1 zurück. Bei Zahlungen vor der Leistung stimmt die Aufteilung spätestens mit der Leistung. Umsatzsteuer, die erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) wegfällt, steht bis dahin bei der KOST1, deren Erlös die Korrektur mindert.
 - **Skonto vor der Korrektur:** Was es bei der zurückgenommenen KOST1 gemindert hat, bleibt dort stehen, bis eine weitere Ausbuchung es ausgleicht.
+- **Skonto oder Forderungsausfall nach einer erstatteten Korrektur, bei Ist:** Buche sie vor der Zahlung oder zusammen mit ihr, siehe [Ausbuchen](rechnungen-korrigieren.md#ausbuchen).
 
 **Ältere Buchungen zu einem neuen Steuersatz:** Führt die Korrektur einer Rechnung mit Leistungsdatum einen Satz ein, den die Rechnung nicht hatte, steht dessen Umsatzsteuer in Buchungen bis v0.19.1 ganz ohne KOST1. Die Summe stimmt, darum nennt der [Abgleich](#abgleich-im-journal) es nicht. Nur wenn du die Korrektur bei Ist verrechnet hast, fehlt der Satz in den Zahlungen danach, und der Abgleich nennt die Rechnung.
 
 - **Ist:** Hebe zuerst eine Verrechnung der beiden auf, dann die Zahlungen auf Rechnung und Korrektur, und buche alles in derselben Reihenfolge neu ([So hebst du auf und buchst neu](rechnungen-korrigieren.md#verrechnen-ohne-zahlung)). Liegt eine Bankzahlung in einem abgeschlossenen Jahr, geht das nicht mehr; lass dann auch die Verrechnung stehen.
 - **Soll:** Gehört zum neuen Satz auch eine Position ohne KOST1, berichtigt das nächste Skonto, ein Forderungsausfall, eine weitere Korrektur oder die Erstattung einer Überzahlung die Aufteilung. Ist die Überzahlung schon erstattet, hebst du die Erstattung auf und ordnest sie neu zu. Andere Zahlungen ändern nichts. Trägt zum neuen Satz jede Position eine KOST1, bleibt es, wie es ist.
+
+Zieht eine Schlussrechnung [Abschläge](rechnungen.md#abschlags--und-schlussrechnung) ab, kommt es auf deren Art an:
+
+- **Teilleistung:** Ihr Erlös ist schon gebucht. Haben zieht sie bei den Kostenstellen ab, bei denen er steht, höchstens bis zu dem, was die Schlussrechnung dort berechnet, einen Nachlass ganz. Ein Rest verteilt sich nach den übrigen Leistungen. Berechnet die Schlussrechnung zu einem Steuersatz insgesamt weniger, verteilt sich dieser Satz wie bei einer Anzahlung.
+- **Anzahlung:** Sie verteilt sich nach den Leistungen. Bei EÜR bleibt ihr Erlös ohne Kostenstelle, bei Bilanzierung kommt er mit der Leistung zu deren Kostenstellen.
+
+Eine Korrektur der Schlussrechnung nimmt je Kostenstelle anteilig nur den dort gebuchten Teil zurück, den Rest dort, wo er steht. Beispiel bei EÜR: 1.000,00 € bei `PV`, 100,00 € bei `LEHRE`, davon 300,00 € angezahlt. Die Schlussrechnung bucht 727,27 € bei `PV` und 72,73 € bei `LEHRE`. Eine Korrektur über 100,00 € bei `LEHRE` bucht dort −72,73 € und −27,27 € ohne Kostenstelle; bei `LEHRE` bleiben Erlös und Umsatzsteuer auf 0,00 €. Bei Bilanzierung bucht sie −100,00 € bei `LEHRE`. Dort bleiben dann −5,18 € Umsatzsteuer stehen, denn die der Anzahlung trägt keine Kostenstelle.
+
+Ältere Versionen haben auch eine Teilleistung nach den Leistungen verteilt und Korrekturen gebucht, wie sie eingegeben sind. Diese Buchungen ändert Haben nicht; das Storno und weitere Korrekturen richten sich nach ihnen.
 
 Bei Belegen teilen die Umbuchungen vom [Zwischenkonto](umsatzsteuer.md#vorsteuer-kz-66) (zum Leistungsdatum, bei Erstattung oder Verrechnung einer Gutschrift) und die Steuer nach § 13b im Verhältnis des Zwischenkontos je KOST1; das Skonto ebenso, solange dort Vorsteuer steht, sonst im Verhältnis der gebuchten Vorsteuer je KOST1.
 
@@ -489,11 +511,22 @@ Unter **Auswertungen › Betriebe** stehen Ertrag, Aufwand und Ergebnis je Betri
 
 Der Schalter **Umsatzsteuer** neben **Ergebnis** zeigt für einen Monat oder ein Quartal wie in der [Voranmeldung](umsatzsteuer.md) Umsatzsteuer, Vorsteuer und Zahllast je Betrieb. Ein Klick auf **n Kennzahlen** öffnet Bemessung und Steuer je Kennzahl, der Name des Betriebs führt zu seinen Buchungen im Ergebnis (bei einem Quartal für das ganze Jahr). Die Steuer folgt der KOST1 der Erlös- und Aufwandszeilen, bei Ist-Versteuerung der Zahlung.
 
-Kz 43 und 48, die bei Ist und Soll im Zeitraum der Leistung zählen, folgen der KOST1 der Rechnung, geteilt nach deren Erlösen je KOST1. Eine spätere Verrechnung ändert den Monat der Leistung nicht; eine Korrektur zählt mit ihren eigenen Zeilen in ihrem Zeitraum. Was bei einer bezahlten Rechnung bis zur Rückzahlung gehalten wird, folgt der KOST1 der Korrektur oder des Stornos, die mindern. Die Rückzahlung mindert zuerst den Betrag der Korrektur, die erstattet wird.
+Kz 43 und 48 zählen bei Ist und Soll im Zeitraum der Leistung. Sie folgen der KOST1 der Rechnung, geteilt nach deren Erlösen je KOST1; eine spätere Verrechnung ändert den Monat der Leistung nicht.
+
+- **Korrektur:** Sie zählt in ihrem Zeitraum bei der KOST1 ihrer Positionen.
+- **Abgezogene Anzahlung:** Sie zählt mit der Schlussrechnung bei deren KOST1, auch wenn ihr Erlös bei EÜR [ohne Kostenstelle](#kostenstellen) gebucht ist. Deshalb mindert auch eine Korrektur der Schlussrechnung dort, selbst wenn sie zum Teil ohne Kostenstelle gebucht ist. Eine Teilleistung bleibt, wo sie gebucht ist.
+- **Rechnung schon bezahlt:** Korrektur und Storno mindern erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung), bei der KOST1 des Belegs, dem du sie zuordnest.
+- **Storno nach einer erstatteten Korrektur:** Haben storniert auch die Korrektur. Zahlt der Kunde deren Betrag zurück, erhöht das die Kennzahl bei der KOST1 der Korrektur. Erstattest du vorher die ganze Rechnung, ist der Betrag darin schon abgezogen, und die Zahlung des Kunden ändert nichts mehr.
+- **Rechnung nur zum Teil bezahlt:** Der unbezahlte Teil mindert schon im Monat der Korrektur oder des Stornos, nur die Überzahlung erst mit der Rückzahlung. Er zählt zuerst bei den Korrekturen, von der ältesten an, dann anteilig bei den Stornos. Jede weitere Zahlung oder Verrechnung kann ihn neu verteilen, auch auf andere Betriebe. Diese Verteilung ist eine Vorgabe von Haben.
 
 Alle Gruppen ergeben zusammen die Kennzahlen der Voranmeldung, wie gebucht; darunter stehen die Rundung auf volle Euro, im letzten Zeitraum des Jahres die Sondervorauszahlung (Kz 39) und Kz 83.
 
-Unter „Ohne KOST1“ steht, was keine KOST1 trägt: Steuerzeilen älterer Buchungen, Bareinnahmen ohne gewählte KOST1, freie Buchungen samt Sachentnahme und Fremdrechnungen ohne KOST1. Die Bemessungsgrundlage von Skonto und Forderungsausfall, die selbst keine KOST1 trägt, steht bei den Betrieben ihrer Steuerzeilen, im Verhältnis der Steuerbeträge mit Vorzeichen; Gesamt und Kz 50 bleiben gleich. Ohne Steuerzeile (0 %, steuerfrei) teilt sie nach den Erlösen der Rechnung zu 0 % je KOST1. Dazu kommt, was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen, Umsätze als Kleinunternehmer und Kz 43 und 48 nach dem Leistungstag von Rechnungen ohne KOST1.
+Unter „Ohne KOST1“ steht:
+
+- was keine KOST1 trägt: Rechnungspositionen ohne KOST1, Steuerzeilen und Umsätze zu 0 % aus älteren Buchungen, Bareinnahmen ohne gewählte KOST1, freie Buchungen samt Sachentnahme und Fremdrechnungen ohne KOST1
+- was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen, Umsätze als Kleinunternehmer und Kz 43 und 48 nach dem Leistungstag von Rechnungen ohne KOST1
+
+Die Bemessungsgrundlage von Skonto und Forderungsausfall trägt selbst keine KOST1. Sie steht bei den Betrieben ihrer Steuerzeilen, im Verhältnis der Steuerbeträge mit Vorzeichen; Gesamt und Kz 50 bleiben gleich. Ohne Steuerzeile (0 %, steuerfrei) teilt sie nach den Erlösen der Rechnung zu 0 % je KOST1.
 
 Für ein **Jahr** zeigt die Ansicht, wie sich die Zahlungen ans Finanzamt auf die Betriebe verteilen, mit den Zeilen der Anlage EÜR für gezahlte und erstattete Umsatzsteuer. Ein negativer Anteil ist eine Erstattung, auch wenn insgesamt gezahlt wird.
 

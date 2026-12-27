@@ -45,7 +45,11 @@ async function ziele(q: Db | Tx, jahr: readonly Buchung[]): Promise<Map<string, 
       .where(inArray(a.id, block)))
       result.set(r.id, r);
     for (const r of await q.select({ id: w.id, invoiceId: w.invoiceId, documentId: w.documentId }).from(w).where(inArray(w.id, block))) result.set(r.id, r);
-    for (const r of await q.select({ id: c.id, invoiceId: c.invoiceId, documentId: c.documentId }).from(c).where(inArray(c.id, block))) result.set(r.id, r);
+    for (const r of await q
+      .select({ id: c.id, invoiceId: c.invoiceId, documentId: c.documentId, kategorie: c.taxTreatment })
+      .from(c)
+      .where(inArray(c.id, block)))
+      result.set(r.id, r);
     for (const r of await q.select({ id: s.id, invoiceId: s.invoiceId }).from(s).where(inArray(s.id, block))) result.set(r.id, { ...r, documentId: null });
   }
   return result;
@@ -183,13 +187,13 @@ export async function euerAusJournal(
     invoice: await buchungenJe(q, "invoice", rechnungIds, { vorDatum: vorBilanz, mitKostenstellen }),
     document: await buchungenJe(q, "document", belegIds, { vorDatum: vorBilanz, mitKostenstellen }),
   };
-  const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds);
+  const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds, mitKostenstellen);
   // Verrechnungen des Jahres (#274): Sie nehmen das Entgelt der Gegenrechnung aus dem Steuermix, an ihrer Stelle in der
   // Reihenfolge der Buchungen — sonst teilt die EÜR eine Zahlung über die volle Rechnung (#877, Befund 3)
   const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds, mitKostenstellen);
   const belegHistorie = await belegZahlungsHistorie(q, belegIds);
   const nebenbuchVon = await belegNebenbuecher(q, belegIds, belegHistorie);
-  const korrekturVon = await korrigierteRechnungen(q, ausgleicheVon, verrechnungenVon);
+  const korrekturVon = await korrigierteRechnungen(q, ausgleicheVon, verrechnungenVon, mitKostenstellen);
   const lauf: EuerLauf = {
     year,
     q,
