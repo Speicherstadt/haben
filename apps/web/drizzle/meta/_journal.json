@@ -4453,6 +4453,20 @@
       "when": 1798283733650,
       "tag": "0635_ansprechpartner_abteilung",
       "breakpoints": true
+    },
+    {
+      "idx": 636,
+      "version": "7",
+      "when": 1798329509464,
+      "tag": "0636_bank_umbuchung_automatisch",
+      "breakpoints": true
+    },
+    {
+      "idx": 637,
+      "version": "7",
+      "when": 1798351302977,
+      "tag": "0637_psp_abgerufen",
+      "breakpoints": true
     }
   ]
 }
