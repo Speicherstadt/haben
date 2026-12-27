@@ -79,18 +79,18 @@ Gibt es unter **Auswertungen › Planung** einen [Plan](bwa.md#planung), kommt a
 | Zinsanteil der Darlehensraten | Zinsaufwand |
 | im laufenden Monat Gezahltes und Erhaltenes | nach seiner Buchung |
 
-Gerechnet wird ohne Umsatzsteuer und ohne abziehbare Vorsteuer. Geschätzt ist, was der Plan aus bisherigen Buchungen ableitet oder du von Hand einträgst. Dauerbelege, wiederkehrende Rechnungen und Darlehen, die der Plan einzeln kennt, stehen schon selbst in der Vorschau: Ihr Planbetrag kommt nicht dazu, und ihre Zahlungen gehen nicht vom Geschätzten ab, außer du hast den Monat von Hand geplant. Übersteigen die übrigen Quellen das Geschätzte, bleibt kein Rest.
+Gerechnet wird ohne Umsatzsteuer und ohne abziehbare Vorsteuer. Geschätzt ist, was der Plan aus bisherigen Buchungen ableitet, du von Hand einträgst oder als beendeten Vertrag übernimmst. Die übrigen Dauerbelege, wiederkehrenden Rechnungen und Darlehen, die der Plan einzeln kennt, kommen nicht aus dem Plan in die Vorschau, und ihre Zahlungen gehen nicht vom Geschätzten ab, außer du hast den Monat von Hand geplant. Übersteigen die übrigen Quellen das Geschätzte, bleibt kein Rest.
 
-Den **Steuersatz** wählt der Inhaber im gespeicherten Plan in der geöffneten Position. Vorgegeben ist der Regelsatz, bei Personal, Raumkosten, Versicherungen, betrieblichen Steuern und Zinsen 0 %. Aus ihm folgen der Bruttobetrag und die geschätzte Umsatzsteuer des Zeitraums. Kleinunternehmer haben keinen, und wer keine Vorsteuer abzieht, wählt ihn nur bei Einnahmen.
+Den **Steuersatz** wählt der Inhaber im gespeicherten Plan in der geöffneten Position. Vorgegeben ist der Regelsatz, bei Personal, Raumkosten, Versicherungen, betrieblichen Steuern und Zinsen 0 %. Aus ihm folgen der Bruttobetrag und die geschätzte Umsatzsteuer des Zeitraums. Kleinunternehmer haben keinen, und wer keine Vorsteuer abzieht, wählt ihn nur bei Einnahmen; vorgegeben ist dort 0 %.
 
 Dabei gilt:
 
 - Der Rest bucht nichts und ändert weder Journal noch Voranmeldung.
-- Der Rest steht am letzten Werktag des Monats. Endet der gewählte Horizont vorher, fehlt der letzte Monat.
+- Endet der gewählte Horizont vor dem letzten Werktag eines Monats, fehlt dieser Monat.
 - Der Planmonat gilt als Monat der Zahlung. Zahlt ein Kunde die Rechnung vom Januar im Februar, geht sie vom Plan für Februar ab.
-- Abschreibungen samt sofort abgeschriebener Geräte, sonstige Erlöse wie die Privatnutzung, neutrale Posten und die Steuern vom Einkommen und Ertrag fehlen: Dabei fließt kein Geld, oder die Vorschau rechnet sie selbst. Eine Anschaffung trägst du als [Planposten](#planposten) ein.
+- Abschreibungen samt sofort abgeschriebener Geräte, sonstige Erlöse wie die Privatnutzung, Eigenleistungen, neutrale Posten und die Steuern vom Einkommen und Ertrag fehlen: Dabei fließt kein Geld, oder die Vorschau rechnet sie selbst. Eine Anschaffung trägst du als [Planposten](#planposten) ein.
 - Planposten haben keine Kostenart und gehen nicht vom Plan ab. Trag dort nur ein, was nicht schon im Plan steckt.
-- Ersetzt du einen Vertrag durch einen neuen oder erfasst du seinen Beleg von Hand, geht der Betrag vom Geschätzten ab, bis du den Plan neu anlegst.
+- Erfasst du den Beleg eines geplanten Vertrags von Hand, geht er vom Geschätzten ab. Ersetzt du einen Vertrag durch einen neuen, gilt das für den neuen, bis du den Plan neu anlegst.
 - Hast du bisher auch privat gezahlt, etwa Fahrten mit dem eigenen Auto, steckt das im geplanten Betrag, und die Vorschau zeigt etwas zu viel Abfluss.
 - Noch nicht zugeordnete Umsätze zählen nicht als gezahlt.
 - Die Schalter für Überfälliges und Skonto und die Szenarien ändern den Rest nicht.
