@@ -3657,7 +3657,7 @@ export const recurringDocuments = pgTable(
      * danach (#1859). Leer bei Verträgen aus der Zeit davor und aus sevDesk: Sie sind Bestand.
      */
     fileAt: timestamp("file_at", { withTimezone: true }),
-    /** Ausgetauschte Dateien mit ihrem `fileAt`: Erzeugte Belege nutzen sie weiter, die Ablage braucht ihre Herkunft (#1859) */
+    /** Ausgetauschte Dateien mit ihrem `fileAt`: Erzeugte Belege nutzen sie weiter, die Ablage braucht ihre Herkunft (#1859). Kein Dateiverweis, hält keine Datei */
     previousFiles: jsonb("previous_files").$type<{ sha256: string; filename: string; mimeType: string; fileAt: string | null }[]>().notNull().default([]),
     /** Übernommen aus sevDesk: ID der Vorlage wiederkehrender Belege (voucherType RV); ein weiterer Abruf legt sie nicht neu an */
     sevdeskId: text("sevdesk_id").unique(),

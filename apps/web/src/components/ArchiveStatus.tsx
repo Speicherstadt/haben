@@ -59,7 +59,7 @@ function ArchiveStatus({ ablage }: { ablage: DeliveryStatus }) {
     );
   return (
     <span className="stack" style={{ gap: 2, alignItems: "flex-end" }}>
-      <Status tone="ok" inline detail={`am ${formatDateTime(ablage.deliveredAt)}${ablage.httpStatus ? ` · HTTP\u00a0${ablage.httpStatus}` : ""}`}>
+      <Status tone="ok" inline detail={`am ${formatDateTime(ablage.deliveredAt)}${ablage.httpStatus ? ` · HTTP ${ablage.httpStatus}` : ""}`}>
         Übertragen
       </Status>
       {ablage.link && <NewTabLink href={ablage.link}>Im Archiv öffnen</NewTabLink>}

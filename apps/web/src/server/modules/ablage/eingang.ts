@@ -34,7 +34,7 @@ const tag = (spalte: string) => sql.raw(`(${spalte} at time zone 'Europe/Berlin'
  * kam mit dem Vertrag bzw. dem stornierten Beleg. Anhänge zählen erst ab dem Festschreiben, vorher lassen sie sich noch
  * austauschen.
  */
-const QUELLEN = sql`
+const quellen = (since: Date) => sql`
   select sha256, filename, mime_type, uploaded_at as am, 'Beleg' as art, invoice_number as nummer,
     coalesce(document_date, ${tag("uploaded_at")}) as datum, supplier_name as kunde, id as document_id
   from documents where recurring_document_id is null and replaces_document_id is null
@@ -45,10 +45,10 @@ const QUELLEN = sql`
   select sha256, filename, mime_type, file_at, 'Vertrag', reference, ${tag("file_at")}, supplier_name, null
   from recurring_documents where sha256 is not null
   union all
-  -- Ausgetauschte Verträge: nur, solange ein Beleg die Datei noch nutzt; ohne Zeitpunkt halten sie sie als Bestand fest
+  -- Ausgetauschte Verträge: zu senden nur, solange ein Beleg die Datei noch nutzt; ältere halten sie als Bestand fest
   select p.sha256, p.filename, p."mimeType", p."fileAt", 'Vertrag', r.reference, ${tag('p."fileAt"')}, r.supplier_name, null
   from recurring_documents r, jsonb_to_recordset(r.previous_files) as p(sha256 text, filename text, "mimeType" text, "fileAt" timestamptz)
-  where p."fileAt" is null or exists (select 1 from documents x where x.sha256 = p.sha256)
+  where p."fileAt" is null or p."fileAt" < ${since.toISOString()}::timestamptz or exists (select 1 from documents x where x.sha256 = p.sha256)
   union all
   select a.sha256, a.filename, a.mime_type, greatest(a.created_at, i.locked_at), 'Anhang', i.number, i.issue_date,
     coalesce(i.buyer ->> 'name', ''), null
@@ -68,7 +68,7 @@ const QUELLEN = sql`
  */
 function eingaenge(since: Date): SQL {
   return sql`
-    select * from (select distinct on (sha256) * from (${QUELLEN}) alle order by sha256, am nulls first) e
+    select * from (select distinct on (sha256) * from (${quellen(since)}) alle order by sha256, am nulls first) e
     where e.am >= ${since.toISOString()}::timestamptz
       and not exists (select 1 from documents x where x.sha256 = e.sha256 and (x.external_source is not null or x.lexoffice_voucher_id is not null))`;
 }
