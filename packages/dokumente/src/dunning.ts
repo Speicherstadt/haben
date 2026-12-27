@@ -9,6 +9,7 @@ import {
   type DunningAmounts,
   type DunningLevel,
   type InvoiceDocumentType,
+  type Zahlungslink,
 } from "@haben/core";
 import { dunningLayoutData, dunningRate } from "./dunning-layout-data.ts";
 import { accountHolder, formatDate, formatIban } from "./format.ts";
@@ -16,6 +17,7 @@ import { TEXTS } from "./i18n.ts";
 import { authorData, recipientLines, senderData, senderLine } from "./anschrift.ts";
 import { asDraft, draftFilename, footerData, renderDunningPdf, showsCustomerNumber, type DraftPdf } from "./pdf.ts";
 import { girocodeSvg } from "./qr.ts";
+import { paymentLinkData } from "./zahlungslink.ts";
 import type { Buyer, Letterhead, Seller } from "./types.ts";
 
 export interface DunningDocument extends Letterhead {
@@ -36,6 +38,8 @@ export interface DunningDocument extends Letterhead {
   /** Bei einer Ratenzahlung (#4065) die fehlenden Raten, zusammen `amounts.open`; die Mahnung nennt sie statt der Rechnung */
   raten?: { nr: number; von: number; dueDate: string; open: Cents }[];
   amounts: DunningAmounts;
+  /** Zahlungslink aus den Firmendaten (#1912); fehlt = keiner */
+  paymentLink?: Zahlungslink;
   intro: string;
   closing: string;
 }
@@ -68,6 +72,16 @@ export function dunningPdfData(doc: DunningDocument) {
   }
 
   const account = seller.iban ? ` auf das Konto IBAN ${formatIban(seller.iban)}${seller.bic ? ` (BIC ${seller.bic})` : ""}` : "";
+  const girocode =
+    seller.iban && doc.options?.giroCode !== false
+      ? girocodeSvg({
+          name: accountHolder(seller),
+          iban: seller.iban,
+          ...(seller.bic ? { bic: seller.bic } : {}),
+          amount: amounts.total,
+          text: details.paymentDetails.reference,
+        })
+      : null;
   return {
     ...details,
     docTitle: `${title} zur ${worte.wort} ${doc.invoice.number}`,
@@ -95,16 +109,9 @@ export function dunningPdfData(doc: DunningDocument) {
       `Bitte überweisen Sie ${formatEuro(amounts.total)} bis zum ${formatDate(doc.dueDate)}${account} unter Angabe der ${documentType ? worte.wort : worte.nummer} ${doc.invoice.number}.`,
       ...(doc.invoice.skontoExpired ? [`Das Skonto aus der ${worte.wort} ist mit Ablauf der Skontofrist entfallen.`] : []),
     ].join(" "),
-    qr:
-      seller.iban && doc.options?.giroCode !== false
-        ? girocodeSvg({
-            name: accountHolder(seller),
-            iban: seller.iban,
-            ...(seller.bic ? { bic: seller.bic } : {}),
-            amount: amounts.total,
-            text: details.paymentDetails.reference,
-          })
-        : null,
+    qr: girocode,
+    ...paymentLinkData(doc.paymentLink, { betrag: amounts.total, nummer: doc.invoice.number, waehrung: "EUR" }, TEXTS.de, doc, girocode),
+    totalAmount: amounts.total,
     closing: doc.closing.trim(),
     closingFormatted: parseTextFormatting(doc.closing.trim()),
     closingBlocks: parseTextBlocks(doc.closing.trim()),
@@ -122,7 +129,7 @@ export function dunningDraftPdfData(doc: DunningDocument) {
   return asDraft({ ...data, docTitle: `${TEXTS.de.draft.file} – ${data.docTitle}` }, TEXTS.de);
 }
 
-/** Mahnung als Entwurf: „ENTWURF“ über jeder Seite, statt des GiroCodes ein Platzhalter; Mahnungen sind deutsch */
+/** Mahnung als Entwurf: „ENTWURF“ über jeder Seite, statt der QR-Codes Platzhalter; Mahnungen sind deutsch */
 export function buildDunningDraftPdf(doc: DunningDocument): DraftPdf {
   const data = dunningDraftPdfData(doc);
   return { pdf: renderDunningPdf(data, doc.date, doc), filename: draftFilename(data.title, doc.date, TEXTS.de) };

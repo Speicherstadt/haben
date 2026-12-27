@@ -1,5 +1,5 @@
 {
-  "id": "1d220a44-f8ae-4997-acb5-f1d3507530af",
+  "id": "6da342b1-d476-4cda-9d81-9766d3a0b191",
   "prevId": "470ed1cd-f452-4f05-a953-cb16a4ae8483",
   "version": "7",
   "dialect": "postgresql",
@@ -6338,6 +6338,20 @@
         },
         "schlusssatz_angebot": {
           "name": "schlusssatz_angebot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zahlungslink": {
+          "name": "zahlungslink",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zahlungslink_text": {
+          "name": "zahlungslink_text",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -15140,120 +15154,6 @@
         "input_tax_adjustments_reasons": {
           "name": "input_tax_adjustments_reasons",
           "value": "\"input_tax_adjustments\".\"reasons\" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.installment_plans": {
-      "name": "installment_plans",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agreed_on": {
-          "name": "agreed_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "installments": {
-          "name": "installments",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "called_on": {
-          "name": "called_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lifted_on": {
-          "name": "lifted_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "installment_plans_invoice": {
-          "name": "installment_plans_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "installment_plans_geltend": {
-          "name": "installment_plans_geltend",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"installment_plans\".\"lifted_on\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "installment_plans_invoice_id_invoices_id_fk": {
-          "name": "installment_plans_invoice_id_invoices_id_fk",
-          "tableFrom": "installment_plans",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "installment_plans_installments": {
-          "name": "installment_plans_installments",
-          "value": "jsonb_array_length(\"installment_plans\".\"installments\") >= 2"
         }
       },
       "isRLSEnabled": false
