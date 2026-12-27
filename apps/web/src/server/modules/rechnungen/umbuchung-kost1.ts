@@ -5,7 +5,6 @@ import {
   type BasisPoints,
   folgeKost1,
   type Kost1Betrag,
-  type Kost1Gewichte,
   type Kost1JeSatz,
   kost1AlsGewichte,
   kost1Anteile,
@@ -41,12 +40,13 @@ async function eigeneErloese(q: Db | Tx, { totals, neu, invoices }: Kette, beleg
 }
 
 /** Skonto und Forderungsausfall der Kette je KOST1, samt der Ausbuchung, deren eigene Buchung nach der Umbuchung folgt */
-async function ausbuchungen(q: Db | Tx, ids: readonly string[]): Promise<Kost1JeSatz> {
+async function ausbuchungen(q: Db | Tx, ids: readonly string[], spalte: "invoice_id" | "id" = "invoice_id"): Promise<Kost1JeSatz> {
+  const welche = sql`${sql.raw(spalte)} in ${ids}`;
   const offen = await q.execute<{ invoice_id: string; tax_shares: TaxShare[] | null; reverses_id: string | null }>(sql`
     select w.invoice_id, w.tax_shares, w.reverses_id from write_offs w
-     where w.invoice_id in ${ids} and w.kind <> 'kursdifferenz'
+     where ${welche} and w.kind <> 'kursdifferenz'
        and not exists (select 1 from journal_entries e where e.source_type = 'ausbuchung' and e.source_id = w.id)`);
-  const staende = [await gebuchteAusbuchungen(q, sql`invoice_id in ${ids}`)];
+  const staende = [await gebuchteAusbuchungen(q, welche)];
   for (const { invoice_id, tax_shares, reverses_id } of offen) {
     const teile = reverses_id
       ? minus(await gebuchteAusbuchungen(q, sql`id = ${reverses_id}`))
@@ -58,32 +58,36 @@ async function ausbuchungen(q: Db | Tx, ids: readonly string[]): Promise<Kost1Je
 
 type Zahlung = Awaited<ReturnType<typeof advancePayments>>[number];
 
-/** Eine aufgehobene Zahlung und ihre Gegenzeile gelten nicht mehr, und eine Ausbuchung teilt sich selbst (ausbuchungKost1) */
-const gilt = ({ kind, aufgehoben }: Zahlung) => kind === "payment" && !aufgehoben;
+/**
+ * Wie gebucht. Fällt mit einer Zahlung der Rest aus (gleicher Zeitpunkt), zählt er vor ihr: Mit ihr ist die Rechnung erledigt, und
+ * bei jeder KOST1 bleibt, was ihr nach den Korrekturen und ihm zusteht.
+ */
+const nachZeit = (a: Zahlung, b: Zahlung) => a.createdAt - b.createdAt || Number(a.kind === "payment") - Number(b.kind === "payment");
 
 /**
- * Je Satz die Erlöse des Belegs, die bei der letzten Zahlung mit diesem Satz galten, wie ohne Leistungsdatum (rechnungKost1): Wird
- * eine Verrechnung danach aufgehoben, behält die Zahlung ihre Sätze (mixeNachVerrechnungen), auch einen, den nur die Korrektur hat.
- * Gab es bei keiner gültigen Zahlung Erlöse zu dem Satz, zählt die letzte übrige Zeile, etwa ein Skonto, das die Zahlung ausgleicht.
+ * Zahlungen und Ausbuchungen eines Belegs je KOST1, Zeile für Zeile wie ohne Leistungsdatum: Eine Zahlung verteilt alles bis dahin
+ * Erfasste nach den Erlösen, die bei ihr galten (rechnungKost1), eine Ausbuchung teilt sich selbst (ausbuchungKost1), und eine
+ * Aufhebung nimmt genau zurück, was ihre Zeile gebracht hat. Eine Verrechnung oder ihre Aufhebung wirkt erst auf die nächste Zahlung.
  */
-async function gewichteDerZahlungen(q: Db | Tx, belegId: string, zahlungen: readonly Zahlung[]): Promise<Kost1Gewichte> {
-  const entgelt = new Map<BasisPoints, readonly Kost1Betrag[]>();
-  const steuer = new Map<BasisPoints, readonly Kost1Betrag[]>();
-  for (const { createdAt, shares } of zahlungen.toSorted((a, b) => Number(gilt(b)) - Number(gilt(a)) || b.createdAt - a.createdAt)) {
-    const saetze = shares.map(({ rate }) => rate).filter((rate) => !entgelt.has(rate));
-    if (saetze.length === 0) continue;
-    const damals = await gewichteNachVerrechnungen(q, belegId, { bis: createdAt });
-    for (const rate of saetze) {
-      const erloese = damals.entgelt.get(rate) ?? [];
-      if (erloese.reduce((summe, { betrag }) => summe + betrag, 0) === 0) continue;
-      entgelt.set(rate, erloese);
-      steuer.set(rate, damals.steuer.get(rate) ?? []);
-    }
+async function nacheinander(q: Db | Tx, belegId: string, zeilen: readonly Zahlung[]): Promise<Kost1JeSatz> {
+  const verrechnet = zeilen.filter(({ kind }) => kind === "settlement").map(({ createdAt }) => createdAt);
+  const letzteVerrechnung = (bis: number) => Math.max(0, ...verrechnet.filter((zeit) => zeit <= bis));
+  const staende = [...new Set(zeilen.filter(({ kind }) => kind === "payment").map(({ createdAt }) => letzteVerrechnung(createdAt)))];
+  const erloese = new Map(await Promise.all(staende.map(async (bis) => [bis, await gewichteNachVerrechnungen(q, belegId, { bis })] as const)));
+  const teile = new Map<string, Kost1JeSatz>();
+  // let: der Stand nach jeder Zeile, die nächste zählt nur den Unterschied dazu
+  let stand: Kost1JeSatz = new Map();
+  for (const { id, reversesId, kind, createdAt, shares } of zeilen.filter((zeile) => zeile.kind !== "settlement").toSorted(nachZeit)) {
+    const aufgehoben = reversesId && teile.get(reversesId);
+    const geteilt = () => kost1Geteilt(zusammen([...kost1Anteile(stand), ...shares]), erloese.get(letzteVerrechnung(createdAt))!);
+    const teil = aufgehoben ? minus(aufgehoben) : kind === "payment" ? kost1Summe(geteilt(), minus(stand)) : await ausbuchungen(q, [id], "id");
+    teile.set(id, teil);
+    stand = kost1Summe(stand, teil);
   }
-  return { entgelt, steuer };
+  return stand;
 }
 
-/** Zahlungen samt Ausbuchungen je KOST1, je Beleg nach dessen Erlösen; was ein Storno erstattet, kommt von der stornierten Rechnung */
+/** Zahlungen samt Ausbuchungen je KOST1, je Beleg (nacheinander); was ein Storno erstattet, kommt von der stornierten Rechnung */
 async function vereinnahmt(q: Db | Tx, { original, invoices }: Kette): Promise<Kost1JeSatz> {
   const zahlungen = await advancePayments(
     invoices.map((i) => i.id),
@@ -97,12 +101,11 @@ async function vereinnahmt(q: Db | Tx, { original, invoices }: Kette): Promise<K
   const empfaenger = (id: string) => (belege.get(id)?.kind === "rechnung" ? rechnung.id : id);
   const jeBeleg = new Map<string, Kost1JeSatz>();
   for (const beleg of [...invoices.filter((i) => i.kind !== "storno"), ...invoices.filter((i) => i.kind === "storno")]) {
-    const eigene = zahlungen.filter((z) => z.kind !== "settlement" && empfaenger(z.invoiceId) === beleg.id);
-    const shares = eigene.flatMap((z) => z.shares);
+    const zeilen = zahlungen.filter((z) => empfaenger(z.invoiceId) === beleg.id);
+    const shares = zeilen.filter((z) => z.kind !== "settlement").flatMap((z) => z.shares);
     if (shares.length === 0) continue;
     const storniert = beleg.kind === "storno" && beleg.correctsId ? jeBeleg.get(empfaenger(beleg.correctsId)) : undefined;
-    const gewichte = storniert ? kost1AlsGewichte(storniert) : await gewichteDerZahlungen(q, beleg.id, eigene);
-    jeBeleg.set(beleg.id, kost1Geteilt(zusammen(shares), gewichte));
+    jeBeleg.set(beleg.id, storniert ? kost1Geteilt(zusammen(shares), kost1AlsGewichte(storniert)) : await nacheinander(q, beleg.id, zeilen));
   }
   return kost1Summe(...jeBeleg.values());
 }

@@ -42,12 +42,12 @@ export async function advancePayments(ids: string[], q: Db | Tx, mode: "plan" | 
     ${settlements}`);
   // Nach einer Verrechnung trägt die Zahlung nur die verbliebenen Sätze, wie in Voranmeldung und EÜR (#3820)
   const mixe = await mixNachVerrechnungen(totals, q);
-  const aufgehoben = new Set([...rows].flatMap((row) => (row.reverses_id ? [row.id, row.reverses_id] : [])));
   return [...rows].map((row) => {
     // bigint kommt als Text aus dem Treiber, recordedTaxShares vergleicht Zahlen (#2587).
     const amount = Number(row.amount);
     const stored = row.tax_shares_invoice_id === row.invoice_id ? row.tax_shares : null;
     const shares = recordedTaxShares(totals.get(row.invoice_id)!, amount, stored, mixe.get(row.invoice_id));
-    return { invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares, createdAt: row.created_at, aufgehoben: aufgehoben.has(row.id) };
+    const { id, reverses_id: reversesId, created_at: createdAt } = row;
+    return { id, reversesId, invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares, createdAt };
   });
 }
