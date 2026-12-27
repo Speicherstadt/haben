@@ -18,7 +18,7 @@ export const ZAHLUNGSLINK_PLATZHALTER = {
 export const MAX_ZAHLUNGSLINK = 300;
 export const MAX_ZAHLUNGSLINK_TEXT = 40;
 /** Längste fertige Adresse; eine Nummer aus vielen kodierten Zeichen darf das Festschreiben nicht am QR-Code scheitern lassen */
-const MAX_ADRESSE = 600;
+const MAX_ADRESSE = 400;
 
 /** Die Einstellung aus den Firmendaten; ohne eigene Beschriftung und auf englischen Belegen gilt die aus i18n.ts */
 export interface Zahlungslink {

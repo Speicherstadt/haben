@@ -22,7 +22,9 @@
     )
   }
   v(1mm)
-  align(center, text(size: 6.5pt, fill: muted, beschriftung))
+  // Ein langes Wort ohne Umbruchstelle liefe über den Rand
+  let worte = beschriftung.split(" ").map(wort => if wort.clusters().len() > 16 { wort.clusters().join("\u{200B}") } else { wort })
+  align(center, text(size: 6.5pt, fill: muted, worte.join(" ")))
 })
 
 // Codes neben der Zahlungsaufforderung: GiroCode und Zahlungslink (#1912), der Link auch zum Anklicken; none ohne beide
