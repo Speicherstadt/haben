@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { land as installationsland } from "../lib/land.ts";
 import { useServerFn } from "@tanstack/react-start";
-import { evatrPruefbar, gespeicherteKontaktVorgabe, type KommunikationEintrag, kontaktwege } from "@haben/core";
+import { evatrPruefbar, gespeicherteKontaktVorgabe, type KommunikationEintrag } from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { UstIdHinweis } from "./UstIdHinweis.tsx";
 import { ibanAnzeige } from "./IbanInput.tsx";
@@ -20,6 +20,7 @@ import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 import { ibanFehler, plzFehler, ustIdFehler } from "./contact-form-pruefung.ts";
 import { kontaktEingaben, personenkontenZuVergeben } from "./contact-form-eingaben.ts";
+import { useKommunikation } from "./use-kommunikation.ts";
 import { usePersonenkonten } from "./use-personenkonten.ts";
 import type { TagChoice } from "./TagCombobox.tsx";
 
@@ -77,20 +78,6 @@ function useGeaendert() {
     setOrtGeaendert,
     setTagsGeaendert,
   };
-}
-
-/**
- * Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit
- * Zurückleeren nicht als Änderung zählt
- */
-function useKommunikation(initial: ContactInput, onGeaendert: (geaendert: boolean) => void) {
-  const [kommunikation, setKommunikation] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
-  const [ausgangsstand] = useState(() => kommunikationStand(kommunikation));
-  const aendern = (liste: KommunikationEintrag[]) => {
-    setKommunikation(liste);
-    onGeaendert(kommunikationStand(liste) !== ausgangsstand);
-  };
-  return [kommunikation, aendern] as const;
 }
 
 interface ContactFormProps {
@@ -291,11 +278,6 @@ function formularStand(form: HTMLFormElement): string {
   // Ebenso die Tags, sie zählen über ContactTagsField
   const felder = Array.from(new FormData(form)).filter(([name]) => name !== "ort" && name !== "tags");
   return JSON.stringify(felder.map(([name, wert]) => [name, typeof wert === "string" ? wert : wert.name]));
-}
-
-/** Kontaktwege mit Inhalt als Text, zum Vergleichen mit dem Stand beim Öffnen; leere Zeilen zählen noch nicht als Änderung */
-export function kommunikationStand(liste: readonly KommunikationEintrag[]): string {
-  return JSON.stringify(liste.filter((e) => e.wert.trim() !== "").map(({ art, zweck, wert }) => [art, zweck, wert.trim()]));
 }
 
 /** Die Felder zu Beginn: der gespeicherte Kontakt (eine gesperrte Umsatzsteuer-Vorgabe als keine, #2512) oder, beim Anlegen, prefill */

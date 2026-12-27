@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { useAction } from "../lib/use-action.ts";
-import { saveZahlerIbanFn } from "../server/functions/bank.ts";
+import { saveZahlerIbanFn } from "../server/functions/bank-zahler-iban.ts";
 import type { ZahlerIban } from "../server/modules/bank/index.ts";
 import { BankverbindungSpeichernDialog } from "./BankverbindungSpeichernDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
