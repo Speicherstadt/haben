@@ -8,7 +8,17 @@
 export { abgleichJahr, abweichungen, befundText, euerAbgleich, ohneUebernommeneZeilen, vatAbgleich, type AbgleichZeile } from "./abgleich.ts";
 export { freigabenHinweise, monatsVorpruefung, vorpruefung, type MonatsVorpruefung } from "./vorpruefung.ts";
 export { datevBackup, datevExport, DatevExportError, datevNumbers, datevNumbersSchema, gebuchteJahre, saveDatevNumbers } from "./datev-export.ts";
-export { chainHead, checkIntegrity, checkPruefwert, formatPruefwert, parsePruefwert, type IntegrityReport, type PruefwertResult } from "./integrity.ts";
+export {
+  chainHead,
+  checkIntegrity,
+  checkPruefwert,
+  formatPruefwert,
+  parsePruefwert,
+  type IntegrityProblem,
+  type IntegrityReport,
+  type PruefwertResult,
+} from "./integrity.ts";
+export { explainFinding, explainFindingSchema } from "./befund-erklaerung.ts";
 export { runDueFileCheck, runFileCheck, type FileCheck, type FileProblem } from "./file-integrity.ts";
 export { vorauszahlungVorjahrHinweis, ZEHN_TAGE_REGEL, zehnTageKennzeichen, type ZehnTageKennzeichen } from "./euer-jahreswechsel.ts";
 export {
@@ -66,7 +76,7 @@ export { bwaBericht, bwaWarum, bwaZeileDetails, type BwaBericht, type BwaGruppe,
 export { bwaForm01Details, type BwaForm01Anlage, type BwaForm01Konto } from "./bwa-form01.ts";
 export { bwaDatei, bwaExport, type BwaAuswahl, type BwaDatei } from "./bwa-export.ts";
 export { kostenstellenAnsicht, kostenstellenDatei } from "./kostenstellen-ansicht.ts";
-export { kostenstellenBericht } from "./kostenstellen-bericht.ts";
+export { gebuchteIstKosten, kostenstellenBericht } from "./kostenstellen-bericht.ts";
 export { betriebeBericht } from "./betriebe-bericht.ts";
 export { betriebeZuordnung, euerEinesBetriebs, euerJeBetrieb, type BetriebEuer, type BetriebeZuordnung, type JeBetrieb } from "./betriebe-euer.ts";
 export { betriebeDesJahres, betriebeZumFesthalten, euerAbgegebeneJahre, euerHatWerte } from "./betriebe-des-jahres.ts";
@@ -81,4 +91,5 @@ export { belegZahlungsHistorie, type BelegZahlungsEreignis } from "./euer-belegz
 export { euerAusJournal, type EuerJournal } from "./euer-journal.ts";
 export { offenerPosten, zeilenfolge, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 export { planAendern, planAnlegen, planbareJahre, PlanError, planLaden, planLoeschen, planSchema, type Plan, type PlanEingabe } from "./plan-speicher.ts";
+export { planJahre, planSeite, type PlanSeite } from "./plan-seite.ts";
 export { planVorschlagen, type PlanVorschlag } from "./plan-vorbelegung.ts";

@@ -1,5 +1,5 @@
 {
-  "id": "1760665f-7bcc-4c9c-87eb-f321468a098f",
+  "id": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "prevId": "156d243f-a176-4254-962b-1280d14ce90e",
   "version": "7",
   "dialect": "postgresql",
@@ -7019,6 +7019,13 @@
           "notNull": true,
           "default": "''"
         },
+        "abteilung": {
+          "name": "abteilung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "anrede": {
           "name": "anrede",
           "type": "text",
@@ -7869,38 +7876,6 @@
           "method": "gin",
           "with": {}
         },
-        "contacts_debitor_nr_unique": {
-          "name": "contacts_debitor_nr_unique",
-          "columns": [
-            {
-              "expression": "debitor_nr",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"contacts\".\"debitor_nr\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "contacts_kreditor_nr_unique": {
-          "name": "contacts_kreditor_nr_unique",
-          "columns": [
-            {
-              "expression": "kreditor_nr",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"contacts\".\"kreditor_nr\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "contacts_external_ref": {
           "name": "contacts_external_ref",
           "columns": [
@@ -7986,6 +7961,20 @@
           "nullsNotDistinct": false,
           "columns": [
             "papierkram_id"
+          ]
+        },
+        "contacts_debitor_nr_unique": {
+          "name": "contacts_debitor_nr_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "debitor_nr"
+          ]
+        },
+        "contacts_kreditor_nr_unique": {
+          "name": "contacts_kreditor_nr_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "kreditor_nr"
           ]
         }
       },

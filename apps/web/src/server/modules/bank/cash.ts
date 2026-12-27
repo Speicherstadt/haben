@@ -4,10 +4,12 @@ import { lockCash } from "./cash-lock.ts";
 import type { BankDatei } from "./datei-pruefen.ts";
 import { UserError } from "../../errors.ts";
 import {
+  BAREINNAHME_BEHANDLUNGEN,
   CASH_BOOKINGS,
   cashPosting,
   formatEuro,
   invoiceCashPaymentPosting,
+  istSphaerenEinnahme,
   recordedTaxShares,
   reverseManualPosting,
   zeilenWieHeute,
@@ -277,8 +279,16 @@ async function cashLinesWieHeute(tx: Tx, original: CashEntry, kontenrahmen: Kont
 async function reverseBookedCashEntry(tx: Tx, original: CashEntry, date: string): Promise<CashEntry> {
   if (original.invoiceId) await lockInvoice(tx, original.invoiceId);
   if (!original.journalEntryId) throw new CashError("Zur Bareinnahme gibt es keine Buchung.");
+  // Vor der Zahlung, wie beim Aufheben im Bankabgleich (reverseAllocationIn)
+  const linked = await tx
+    .select()
+    .from(schema.writeOffs)
+    .where(and(eq(schema.writeOffs.cashEntryId, original.id), isNull(schema.writeOffs.reversesId)))
+    .for("update");
+  for (const writeOff of linked) await reverseWriteOffRow(tx, writeOff, date);
   const reversalId = crypto.randomUUID();
-  const text = `Storno Nr. ${original.number}: ${original.text}`;
+  const storno = `Storno Nr. ${original.number}:`;
+  const text = `${storno} ${original.text}`;
   const lines = await tx.select().from(schema.journalLines).where(eq(schema.journalLines.entryId, original.journalEntryId));
   const [entry] = await tx
     .select({ kontenrahmen: schema.journalEntries.kontenrahmen })
@@ -298,7 +308,8 @@ async function reverseBookedCashEntry(tx: Tx, original: CashEntry, date: string)
   }));
   const journalEntryId = await post(tx, books, {
     date,
-    description: text,
+    // Die Art vorn wie bei der Einnahme (bookCashIncome)
+    description: istSphaerenEinnahme(original.taxTreatment) ? `${storno} ${BAREINNAHME_BEHANDLUNGEN[original.taxTreatment]} · ${original.text}` : text,
     sourceType: "kasse",
     sourceId: reversalId,
     reversesId: original.journalEntryId,
@@ -321,12 +332,6 @@ async function reverseBookedCashEntry(tx: Tx, original: CashEntry, date: string)
     reversesId: original.id,
     journalEntryId,
   });
-  const linked = await tx
-    .select()
-    .from(schema.writeOffs)
-    .where(and(eq(schema.writeOffs.cashEntryId, original.id), isNull(schema.writeOffs.reversesId)))
-    .for("update");
-  for (const writeOff of linked) await reverseWriteOffRow(tx, writeOff, date);
   return row!;
 }
 
