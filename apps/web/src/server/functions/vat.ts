@@ -6,12 +6,14 @@ import {
   filingPeriodSchema,
   FREQUENCY_START_MONTHS,
   periodKey,
+  laufenderZeitraum,
   latestEndedPeriod,
   recentFilingPeriods,
   lastMonthOfPeriod,
   periodRange,
   VAT_FREQUENCIES,
   zeitraumZaehlt,
+  zmZeitraumDesMonats,
   inCents,
   KENNZAHL_GRENZE,
 } from "@haben/core";
@@ -45,6 +47,7 @@ import {
 } from "../modules/umsatzsteuer/index.ts";
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
+import { euSchwelleLaufendesJahr, euSchwellenStand } from "../modules/rechnungen/index.ts";
 import { kleinunternehmerStand, vorpruefung } from "../modules/auswertungen/index.ts";
 import { elsterClient, elsterMode, loadActiveCertificate, SPERRE, starteAuftrag, unklareUebermittlung } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
@@ -97,6 +100,8 @@ export const getVatPeriod = createServerFn({ method: "GET" })
     const kleinunternehmer = await kleinunternehmerForMonth(last.year, last.month);
     return {
       period,
+      /** Meldezeitraum der Zusammenfassenden Meldung dazu: Quartal oder Kalenderjahr */
+      zmZeitraum: zmZeitraumDesMonats(settings, last),
       // Mit Dauerfristverlängerung einen Monat später (§ 46 UStDV)
       dueDate: dueDate(period, company.bundesland, dauerfrist.active),
       /** Dauerfristverlängerung und Sondervorauszahlung des Jahres */
@@ -112,6 +117,8 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       /** Passt der Zeitraum nicht zur Einstellung, die Meldung dazu; gesendete Anmeldungen bleiben trotzdem sichtbar */
       periodProblem: periodProblem(settings, period),
       kleinunternehmer,
+      /** Umsätze an Privatkunden im EU-Ausland im Jahr des Zeitraums (#3656); null bei Kleinunternehmern */
+      euSchwelle: kleinunternehmer ? null : await euSchwellenStand(period.year),
       /** Mehrere Betriebe eingeschaltet: Die Seite verweist auf die Umsatzsteuer je Betrieb (#484) */
       betriebe: betriebeAktiv(company),
       /** Zählt der Zeitraum wie bei den Fristen (`voranmeldungenAb`, #2103)? Nur dann wird er ohne Anmeldung überfällig */
@@ -167,6 +174,9 @@ export const getOverview = createServerFn({ method: "GET" })
       period,
       computedKz83,
       kleinunternehmerStand: company.kleinunternehmer ? await kleinunternehmerStand(today(now), company.foundedOn) : null,
+      euSchwelle: company.kleinunternehmer ? null : await euSchwelleLaufendesJahr(today(now)),
+      /** Laufender Zeitraum, dessen Seite die Umsätze an Privatkunden im EU-Ausland zeigt */
+      laufenderZeitraum: laufenderZeitraum(await loadFrequencies(), currentMonth(now)),
       /** Geldtransit ohne Gegenseite (Saldo von 1360 bzw. 1460) */
       transit: await transitBalance(),
       vatPaid,
@@ -291,6 +301,8 @@ export const saveVatFrequency = createServerFn({ method: "POST" })
       year: z.number().int().min(2000).max(2100),
       fromMonth: z.union(FREQUENCY_START_MONTHS.map((m) => z.literal(m))),
       frequency: z.enum(VAT_FREQUENCIES),
+      /** Zusammenfassende Meldung jährlich (§ 18a Abs. 9 UStG); ohne Angabe bleibt es, wie es ist */
+      zmJaehrlich: z.boolean().optional(),
     }),
   )
   .handler(async ({ data, context }) => saveFrequency(context.user.id, data));

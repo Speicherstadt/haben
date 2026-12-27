@@ -38,6 +38,15 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
     expect(await stand()).toBeNull();
   });
 
+  it("setzt die Signatur (#4021) aus den Einstellungen beim Senden darunter, nicht die vom Planen", async () => {
+    const { saveMailSignature } = await import("../mail/index.ts");
+    await saveMailSignature(actor, { signature: "Max Mustermann", signatureLogo: false });
+    await planen();
+    await saveMailSignature(actor, { signature: "Erika Musterfrau", signatureLogo: false });
+    await lauf();
+    expect(u.sent.map((s) => s.text)).toEqual(["Anbei wie besprochen.\n\n-- \nErika Musterfrau"]);
+  });
+
   it("sendet auch bei zwei gleichzeitigen Läufen nur einmal", async () => {
     await planen();
     u.beimSenden = () => new Promise((resolve) => setTimeout(resolve, 100));
