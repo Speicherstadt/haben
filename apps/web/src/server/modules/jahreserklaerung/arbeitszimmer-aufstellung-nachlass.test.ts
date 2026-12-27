@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { actor, belegangaben, bucheBeleg, firma, umgebung, umsatz } from "../auswertungen/test-aufladung.ts";
-import { mitKontierung } from "../belege/test-kontierung.ts";
+import { type KontierteEingabe, mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Jahresaufstellung Arbeitszimmer mit einem Nachlass eines Dritten (#1895): Der Beleg zählt wie ganz bezahlt, der Nachlass
@@ -52,5 +52,35 @@ describe.skipIf(!testDatabaseUrl)("Arbeitszimmer-Aufstellung: Nachlass eines Dri
     await u.bank.reverseAllocation(actor, zuordnung!.id);
     const { summe, nachlass } = await blatt(2026);
     expect([summe, nachlass.reduce((s, z) => s + Number(z[4]), 0)]).toEqual([0, 0]);
+  });
+
+  it("Beleg im Folgejahr storniert: der Nachlass steht auf keinem Blatt", async () => {
+    await firma(u);
+    const id = await bucheBeleg(u, mitKontierung({ ...belegangaben("2025-12-05", 268_07, 50_93), category: "arbeitszimmer" }));
+    const transactionId = await zahleMitRest(id, "2025-12-06", 294_00);
+    await u.sql`insert into vat_returns (year, month, status) values (2025, 12, 'sent')`;
+    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+    const { cancelDocument } = await import("../belege/cancellation.ts");
+    await cancelDocument(actor, id, { allocationIds: [zuordnung!.id], reason: "falsch erfasst" }, "2026-03-10");
+    // Ohne Zeilen gibt es kein Blatt
+    const { arbeitszimmerAufstellungJahr } = await import("./arbeitszimmer-aufstellung.ts");
+    expect([await arbeitszimmerAufstellungJahr(2025), await arbeitszimmerAufstellungJahr(2026)]).toEqual([null, null]);
+  });
+
+  it("zwei Kostenstellen und eine Rate im Vorjahr: auf den Cent die Anlage EÜR", async () => {
+    await firma(u);
+    const { createCostCenter } = await import("../kostenstellen/index.ts");
+    const position = async (code: string, net: number) => ({
+      category: "arbeitszimmer" as const,
+      taxRate: 1900 as const,
+      net,
+      kost1Id: await createCostCenter(actor, { dimension: "kost1", code, name: code }),
+    });
+    const positions = [await position("A", 86_58), await position("B", 37_85)] as KontierteEingabe["positions"];
+    const id = await bucheBeleg(u, mitKontierung({ ...belegangaben("2025-12-01", 124_43, 23_64), category: "arbeitszimmer", positions }));
+    await u.bank.allocate(actor, { kind: "document", transactionId: await umsatz(u, "2025-12-02", -35_98, "Rate"), documentId: id, amount: -35_98 });
+    await zahleMitRest(id, "2026-01-05", 86_13);
+    // blatt() vergleicht jedes Jahr mit der Anlage EÜR
+    expect((await blatt(2025)).summe + (await blatt(2026)).summe).toBe(124_43 - (148_07 - 35_98 - 86_13));
   });
 });

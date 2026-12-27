@@ -7,6 +7,7 @@ import {
   type AufstellungKostenzeile,
   type AufstellungZeile,
   type EuerJournalZeile,
+  type Kontenrahmen,
 } from "@haben/core";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
@@ -31,7 +32,7 @@ import {
 /*
  * Die Arbeitszimmer-Zeilen eines Jahres aus dem Journal (#3538): Ereignisse aus dem EÜR-Lauf (Zahlungsdatum, § 11 Abs. 2
  * EStG), Anteile der Teilzahlungen, Vorsteuer aus den gebuchten Vorsteuerzeilen und Belege ohne Zahlung. Der Lauf sammelt
- * in drei Schritten — Ziel-Belege, direkt gebuchte Zeilen, Belege ohne Zahlung — in denselben Sammler.
+ * in vier Schritten — Ziel-Belege, Nachlässe Dritter, direkt gebuchte Zeilen, Belege ohne Zahlung — in denselben Sammler.
  */
 
 export interface KostenzeilenErgebnis {
@@ -43,7 +44,7 @@ export interface KostenzeilenErgebnis {
   vorsteuerAbziehbar: number;
 }
 
-/** Die Ergebnisse des Laufs und die Belege, die die drei Schritte nachschlagen */
+/** Die Ergebnisse des Laufs und die Belege, die die vier Schritte nachschlagen */
 interface Sammler {
   kostenInJahr: AufstellungZeile[];
   ohneZahlungListe: AufstellungZeile[];
@@ -102,6 +103,10 @@ function zeileBauen(sammler: Sammler, args: ZeilenAngaben): AufstellungZeile {
   return zeile;
 }
 
+/** Offener Posten eines Belegs aus seinen Belegbuchungen; null nach einem Storno */
+const offenerBetrag = (kr: Kontenrahmen, zeilen: readonly Journalzeile[]) =>
+  zeilen.filter((z) => offenerPosten(kr, z)).reduce((summe, z) => summe + z.debit - z.credit, 0);
+
 /** Aufwandszeilen, die ein Ausgleich selbst bucht: Ein Nachlass eines Dritten (#1895) mindert den Aufwand des Belegs */
 const eigenerAufwand = ({ zeilenVonEreignis }: Pick<Bestand, "zeilenVonEreignis">, ev: Ereignis) =>
   aufwandszeilen(ev.kontenrahmen, zeilenVonEreignis.get(ev.id) ?? [], undefined);
@@ -140,7 +145,7 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
     if (buchungen.length === 0) continue;
     const alleZeilen = buchungen.flatMap((b) => b.zeilen);
     const kr = buchungen[0]!.kontenrahmen;
-    const gesamt = alleZeilen.filter((z) => offenerPosten(kr, z)).reduce((summe, z) => summe + z.debit - z.credit, 0);
+    const gesamt = offenerBetrag(kr, alleZeilen);
     // Storniert: Der Beleg zählt nicht (weder Zeilen noch „Ohne Zahlung“), wie in `wirkung` (euer-journal-wirkung.ts)
     if (gesamt === 0) continue;
     const beleg = belegMetadaten.get(docId);
@@ -197,10 +202,18 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
   }
 }
 
-/** Nachlässe Dritter auf Ziel-Belege: je Aufwandszeile der Ausbuchung eine eigene Zeile, die den Aufwand mindert, ohne Steuer */
+/** 2. Nachlässe Dritter auf Ziel-Belege: je Aufwandszeile der Ausbuchung eine eigene Zeile, die den Aufwand mindert, ohne Steuer */
 function nachlaesse(sammler: Sammler, bestand: Bestand): void {
   for (const ev of bestand.ereignisse) {
     if (ev.documentId === null) continue;
+    // Storniert: zählt nicht, wie in `zielBelege`
+    if (
+      offenerBetrag(
+        ev.kontenrahmen,
+        (bestand.buchungenVonDoc.get(ev.documentId) ?? []).flatMap((b) => b.zeilen),
+      ) === 0
+    )
+      continue;
     const beleg = bestand.belegMetadaten.get(ev.documentId);
     for (const { konto, linie: betrieblich } of eigenerAufwand(bestand, ev)) {
       quelleSetzen(sammler, quelleFuerDokument(ev.documentId, beleg));
@@ -220,7 +233,7 @@ function nachlaesse(sammler: Sammler, bestand: Bestand): void {
   }
 }
 
-/** 2. Direkt gebuchte Zeilen (kein offener Posten): eine Zeile je Arbeitszimmer-Journalzeile am Buchungstag, volle Beträge */
+/** 3. Direkt gebuchte Zeilen (kein offener Posten): eine Zeile je Arbeitszimmer-Journalzeile am Buchungstag, volle Beträge */
 function direktBuchungen(sammler: Sammler, bestand: Bestand, direktAlsDokument: Set<string>): void {
   const { ereignisse, zeilenVonEreignis, belegMetadaten } = bestand;
   for (const ev of ereignisse) {
@@ -257,7 +270,7 @@ function direktBuchungen(sammler: Sammler, bestand: Bestand, direktAlsDokument: 
   }
 }
 
-/** 3. Belege ohne Zahlung: Belegbuchung im Jahr, offener Posten, kein Ereignis im Jahr */
+/** 4. Belege ohne Zahlung: Belegbuchung im Jahr, offener Posten, kein Ereignis im Jahr */
 function ohneZahlungBelege(
   sammler: Sammler,
   bestand: Bestand,
@@ -272,7 +285,7 @@ function ohneZahlungBelege(
     if (buchungen.length === 0) continue;
     const alleZeilen = buchungen.flatMap((b) => b.zeilen);
     const kr = buchungen[0]!.kontenrahmen;
-    const gesamt = alleZeilen.filter((z) => offenerPosten(kr, z)).reduce((summe, z) => summe + z.debit - z.credit, 0);
+    const gesamt = offenerBetrag(kr, alleZeilen);
     if (gesamt === 0) continue;
     const beleg = belegMetadaten.get(docId);
     const aufwand = aufwandszeilen(kr, alleZeilen, beleg);

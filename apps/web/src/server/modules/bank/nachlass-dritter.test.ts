@@ -35,6 +35,18 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
     const e = await u.reports.euerForYear(year);
     return { software: ausgabe(e, "ausgabe:software"), vorsteuer: ausgabe(e, "vorsteuer"), summe: summeAusgaben(e) };
   };
+  /** Einnahmen minus Ausgaben der EÜR: Eine Kursdifferenz kann auf beiden Seiten stehen */
+  const euerSaldo = async (year: number) => {
+    const e = await u.reports.euerForYear(year);
+    return e.einnahmen.reduce((s, l) => s + l.amount, 0) - summeAusgaben(e);
+  };
+  /** Storniert einen Beleg von 2025 samt Zuordnung am 10.03.2026; die Voranmeldung für Dezember 2025 ist schon gesendet */
+  const storniereImFolgejahr = async (documentId: string, transactionId: string) => {
+    await u.sql`insert into vat_returns (year, month, status) values (2025, 12, 'sent')`;
+    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+    const { cancelDocument } = await import("../belege/cancellation.ts");
+    await cancelDocument(actor, documentId, { allocationIds: [zuordnung!.id], reason: "falsch erfasst" }, "2026-03-10");
+  };
   /** Zeilen der Ausbuchungen, wie sie im Journal stehen: Konto, Soll − Haben, Steuerschlüssel, Kostenstellen */
   const buchung = async () =>
     (
@@ -98,6 +110,18 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
       { LADEN: 65_40, WERK: 43_60 },
     ]);
     await keineAbweichung(u, 2026, 10);
+  });
+
+  it("KOST2 der Position steht auch am Nachlass", async () => {
+    await firma(u);
+    const { createCostCenter } = await import("../kostenstellen/index.ts");
+    const [kost1Id, kost2Id] = [
+      await createCostCenter(actor, { dimension: "kost1", code: "LAGER", name: "Lager" }),
+      await createCostCenter(actor, { dimension: "kost2", code: "UMBAU", name: "Umbau" }),
+    ];
+    const positions = [{ category: "software" as const, taxRate: 1900 as const, net: 100_00, kost1Id, kost2Id }] as KontierteEingabe["positions"];
+    await zahle(await beleg("2026-10-05", { positions }, 100_00, 19_00), "2026-10-06", 109_00);
+    expect(await buchung()).toEqual(["1600|1000|-", "4964|-1000|-|LAGER|UMBAU"]);
   });
 
   it("nach einer Teilzahlung: nur der Rest der letzten Zahlung ist der Nachlass", async () => {
@@ -168,12 +192,53 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
     await firma(u);
     const id = await beleg("2026-10-05");
     const nachlass = (amount: number) => u.bank.writeOff(actor, { kind: "nachlassDritter", documentId: id, date: "2026-10-06", amount });
-    await expect(nachlass(-268_08)).rejects.toThrow(/höchstens 268,07/);
+    await expect(nachlass(-268_08)).rejects.toThrow(/noch 268,07/);
     await nachlass(-200_00);
-    await expect(nachlass(-68_08)).rejects.toThrow(/höchstens 68,07/);
+    await expect(nachlass(-68_08)).rejects.toThrow(/noch 68,07/);
     await nachlass(-68_07);
     expect(await offen(id)).toBe(50_93);
     expect(await buchung()).toEqual(["1600|20000|-", "4964|-20000|-", "1600|6807|-", "4964|-6807|-"]);
+  });
+
+  it("Obergrenze: ein aufgehobener Nachlass zählt nicht mit, und Beträge über 21,4 Mio. € gehen", async () => {
+    await firma(u);
+    const id = await beleg("2026-10-05", {}, 50_000_000_00, 9_500_000_00);
+    const nachlass = (amount: number) => u.bank.writeOff(actor, { kind: "nachlassDritter", documentId: id, date: "2026-10-06", amount });
+    await nachlass(-30_000_000_00);
+    const [erster] = await u.bank.listWriteOffs({ documentId: id });
+    await u.bank.reverseWriteOff(actor, erster!.id, "2026-10-07");
+    await nachlass(-30_000_000_00);
+    await expect(nachlass(-20_000_000_01)).rejects.toThrow(/noch 20\.000\.000,00/);
+  });
+
+  it("gleichzeitige Nachlässe überschreiten den Aufwand nicht", async () => {
+    await firma(u);
+    const id = await beleg("2026-10-05");
+    const nachlass = () => u.bank.writeOff(actor, { kind: "nachlassDritter", documentId: id, date: "2026-10-06", amount: -150_00 });
+    const ergebnisse = await Promise.allSettled([nachlass(), nachlass(), nachlass(), nachlass()]);
+    expect(ergebnisse.filter((e) => e.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("Kursdifferenz, Beleg im Folgejahr storniert: auch sie bleibt in keinem Jahr stehen", async () => {
+    await firma(u);
+    // 100,00 USD + 19,00 USD zu 1,0812: 110,06 €
+    const amounts = [{ taxRate: 1900, net: 0, tax: 0, originalNet: 100_00, originalTax: 19_00 }] as KontierteEingabe["amounts"];
+    const id = await beleg("2025-12-15", { currency: "USD", exchangeRate: "1,0812", amounts });
+    const transactionId = await umsatz(u, "2025-12-16", -109_00, "Kauf in USD");
+    await u.bank.allocateWithRest(actor, { transactionId, target: { kind: "document", documentId: id }, rest: "kursdifferenz" });
+    await storniereImFolgejahr(id, transactionId);
+    expect([await euerSaldo(2025), await euerSaldo(2026)]).toEqual([0, 0]);
+  });
+
+  it("Beleg im Folgejahr storniert: in beiden Jahren bleibt keine Ausgabe, neu erfasst zählt nur die Zahlung", async () => {
+    await firma(u);
+    const id = await beleg("2025-12-15");
+    const transactionId = await zahle(id, "2025-12-16", 294_00);
+    await storniereImFolgejahr(id, transactionId);
+    expect([(await euer(2025)).summe, (await euer(2026)).summe]).toEqual([0, 0]);
+    const neu = await beleg("2025-12-15");
+    await u.bank.allocateWithRest(actor, { transactionId, target: { kind: "document", documentId: neu }, rest: "nachlassDritter" });
+    expect((await euer(2025)).summe + (await euer(2026)).summe).toBe(294_00);
   });
 
   it.each([

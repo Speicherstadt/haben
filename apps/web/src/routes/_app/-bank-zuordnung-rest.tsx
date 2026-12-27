@@ -10,6 +10,12 @@ const REST_LABEL = {
   nachlassDritter: "als Nachlass eines Dritten",
 } as const satisfies Record<RestArt, string>;
 
+// Wer den Preis senkt, entscheidet über die Vorsteuer (UStAE 17.2 Abs. 3 und 7, #1895): Das steht am Knopf, nicht nur in der Anleitung
+const SKONTO_ERHALTEN_HINWEIS =
+  "Der Verkäufer, Großhändler oder Hersteller hat den Preis gesenkt, etwa mit Skonto oder Rabatt. Der Beleg ist danach erledigt, die Vorsteuer sinkt anteilig.";
+const NACHLASS_HINWEIS =
+  "Der Marktplatz oder ein anderer Vermittler hat einen Teil bezahlt, etwa mit einem Gutschein. Der Beleg ist danach erledigt, die Vorsteuer bleibt, nur der Aufwand sinkt.";
+
 /**
  * Knöpfe, die den Rest einer Zuordnung ausbuchen: als Gebühr, als Überzahlung, als Kursdifferenz, als Skonto oder Forderungsausfall, und
  * die Sammelzuordnung aller Gebühren eines Monats zum Sammelbeleg des Dienstleisters. Gleicht eine offene Korrektur der
@@ -131,7 +137,21 @@ export function RestAktionen({
           </span>
         </div>
       )}
-      {restKinds.length > 0 && (
+      {restKinds.includes("skontoErhalten") && (
+        <div className="actions">
+          {restKinds.map((k) => (
+            <div key={k} className="korrektur-aktion">
+              <button type="button" className="btn" onClick={() => onRest(k)} disabled={busy} aria-describedby={`rest-${k}-hint`}>
+                Rest {formatEuro(Math.abs(rest))} {REST_LABEL[k]}
+              </button>
+              <p id={`rest-${k}-hint`} className="field-hint">
+                {k === "nachlassDritter" ? NACHLASS_HINWEIS : SKONTO_ERHALTEN_HINWEIS}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      {restKinds.length > 0 && !restKinds.includes("skontoErhalten") && (
         <div className="stack" style={{ gap: 8 }}>
           <div className="actions">
             {restKinds.map((k) => (
@@ -141,9 +161,7 @@ export function RestAktionen({
             ))}
           </div>
           <span className="small muted">
-            {restKinds.includes("skontoErhalten")
-              ? "Der Beleg ist danach erledigt. Skonto vom Lieferanten: Die Vorsteuer sinkt anteilig. Nachlass eines Dritten, etwa ein Gutschein des Marktplatzes: Die Vorsteuer bleibt, der Aufwand sinkt."
-              : "Der Kunde hat weniger gezahlt: Skonto oder Forderungsausfall mindern Erlöse und Umsatzsteuer anteilig (§ 17 UStG); die Rechnung ist erledigt."}
+            Der Kunde hat weniger gezahlt: Skonto oder Forderungsausfall mindern Erlöse und Umsatzsteuer anteilig (§ 17 UStG); die Rechnung ist erledigt.
           </span>
         </div>
       )}

@@ -23,7 +23,8 @@ import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
  * Rest eines Belegs ausbuchen: die gemeinsame Prüfung für erhaltenes Skonto (write-offs.ts) und den Nachlass eines Dritten
  * (#1895) samt dessen Buchung. Trägt ein Vermittler einen Teil des Preises, etwa der Marktplatz mit einem Gutschein, hat der
  * Lieferant sein volles Entgelt bekommen: Die Vorsteuer bleibt (UStAE 17.2 Abs. 7), nur der Aufwand sinkt (§ 255 Abs. 1 Satz 3
- * HGB). Ein Nachlass aus der Leistungskette (Hersteller, Großhändler) mindert die Vorsteuer (Abs. 3) und geht als Skonto. Für Umsatzsteuer und EÜR zählt der Beleg deshalb wie ganz bezahlt (OHNE_ENTGELTMINDERUNG).
+ * HGB). Für Umsatzsteuer und EÜR zählt der Beleg deshalb wie ganz bezahlt (OHNE_ENTGELTMINDERUNG). Ein Nachlass aus der
+ * Leistungskette (Hersteller, Großhändler) mindert dagegen die Vorsteuer (UStAE 17.2 Abs. 3) und geht als Skonto.
  */
 
 /** Sperrt den Beleg und prüft, ob und über welchen Betrag sich sein Rest ausbuchen lässt; ohne `amount` ganz */
@@ -86,7 +87,9 @@ export async function nachlassDritter(tx: Tx, kr: Kontenrahmen, input: { documen
   const { documentSplits: p } = schema;
   const positionen = await tx.select({ category: p.category }).from(p).where(eq(p.documentId, doc.id));
   if ((positionen.length > 0 ? positionen : [doc]).some(({ category }) => category !== null && !hatEigenschaft(category, "aufwand"))) {
-    throw new BankError("Der Beleg enthält eine Position, die kein Aufwand ist; ein Nachlass eines Dritten lässt sich darauf nicht buchen.");
+    throw new BankError(
+      "Der Beleg enthält eine Position, die kein Aufwand ist (etwa Anlagegut oder Einfuhrumsatzsteuer); ein Nachlass eines Dritten lässt sich darauf nicht buchen.",
+    );
   }
   const aufwand = await gebuchterAufwand(tx, doc.id, kr);
   if (aufwand.length === 0 || aufwand.some((zeile) => zeile.account === ACCOUNTS[kr].saldenvortrag)) {
@@ -95,13 +98,15 @@ export async function nachlassDritter(tx: Tx, kr: Kontenrahmen, input: { documen
   // Mehr als den Aufwand kann der Nachlass nicht mindern (§ 255 Abs. 1 Satz 3 HGB), auch nicht zusammen mit einem früheren
   const w = schema.writeOffs;
   const [bisher] = await tx
-    .select({ betrag: sql<number>`coalesce(-sum(${w.amount}), 0)::int` })
+    .select({ betrag: sql<number>`coalesce(-sum(${w.amount}), 0)::bigint`.mapWith(Number) })
     .from(w)
     .where(and(eq(w.documentId, doc.id), eq(w.kind, "nachlassDritter")));
   const hoechstens = aufwand.reduce((summe, zeile) => summe + zeile.betrag, 0) - bisher!.betrag;
   // `amount` ist bei einem Beleg negativ, wie der offene Betrag
   if (-amount > hoechstens) {
-    throw new BankError(`Der Nachlass ist höher als der Aufwand des Belegs. Ausbuchen lassen sich höchstens ${formatEuro(Math.max(hoechstens, 0))}.`);
+    throw new BankError(
+      `Der Nachlass ist höher als der Aufwand des Belegs (noch ${formatEuro(Math.max(hoechstens, 0))}) und lässt sich nicht ausbuchen. Ordne die Zahlung mit „Zuordnen“ als Teilzahlung zu; der Rest bleibt offen.`,
+    );
   }
   const lines = nachlassDritterPosting(amount, aufwand, kr);
   // Geparkte Vorsteuer (#693) wie bei einer Kursdifferenz: vor der Ausführung bleibt sie stehen und wird mit ihr frei. Ist
