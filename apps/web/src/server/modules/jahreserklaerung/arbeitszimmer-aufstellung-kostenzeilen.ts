@@ -206,14 +206,10 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
 function nachlaesse(sammler: Sammler, bestand: Bestand): void {
   for (const ev of bestand.ereignisse) {
     if (ev.documentId === null) continue;
-    // Storniert: zählt nicht, wie in `zielBelege`
-    if (
-      offenerBetrag(
-        ev.kontenrahmen,
-        (bestand.buchungenVonDoc.get(ev.documentId) ?? []).flatMap((b) => b.zeilen),
-      ) === 0
-    )
-      continue;
+    // Storniert: zählt nicht, wie in `zielBelege`; im Kontenrahmen der Belegbuchung, die Ausbuchung kann einen anderen haben
+    const buchungen = bestand.buchungenVonDoc.get(ev.documentId) ?? [];
+    const alleZeilen = buchungen.flatMap((b) => b.zeilen);
+    if (offenerBetrag(buchungen[0]?.kontenrahmen ?? ev.kontenrahmen, alleZeilen) === 0) continue;
     const beleg = bestand.belegMetadaten.get(ev.documentId);
     for (const { konto, linie: betrieblich } of eigenerAufwand(bestand, ev)) {
       quelleSetzen(sammler, quelleFuerDokument(ev.documentId, beleg));

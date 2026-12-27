@@ -45,6 +45,17 @@ describe.skipIf(!testDatabaseUrl)("Arbeitszimmer-Aufstellung: Nachlass eines Dri
     expect([erstes.nachlass, zweites.nachlass.length, erstes.summe + zweites.summe]).toEqual([[], 1, 243_07]);
   });
 
+  it.each([
+    ["SKR03", "SKR04"],
+    ["SKR04", "SKR03"],
+  ] as const)("Wechsel von %s zu %s zwischen Beleg und Zahlung: der Nachlass bleibt auf dem Blatt", async (vorher, nachher) => {
+    await firma(u, vorher);
+    const id = await beleg();
+    await u.sql`update company set kontenrahmen = ${nachher}`;
+    await zahleMitRest(id, "2026-01-06", 294_00);
+    expect(await blatt(2026)).toMatchObject({ summe: 243_07, nachlass: [["2026-01-06", -25_00, 0, -25_00, -25_00]] });
+  });
+
   it("Zuordnung aufgehoben: Nachlass und Gegenzeile heben sich auf", async () => {
     await firma(u);
     const transactionId = await zahleMitRest(await beleg(), "2026-01-06", 294_00);
