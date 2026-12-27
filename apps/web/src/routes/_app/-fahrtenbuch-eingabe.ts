@@ -19,7 +19,6 @@ export interface FahrtEingabe {
   detour: string;
   purpose: string;
   partner: string;
-  contactId: string | null;
 }
 
 export interface LetzterStand {
@@ -47,7 +46,6 @@ export const neueFahrt = (last: LetzterStand | null, heute: string): FahrtEingab
   detour: "",
   purpose: "",
   partner: "",
-  contactId: null,
 });
 
 /** Eine Lücke als Privatfahrt vorgeschlagen, von Stand zu Stand */
@@ -94,8 +92,7 @@ export function fahrtInput(vehicleId: string, e: FahrtEingabe): TripInput {
   if (e.kind === "privat") return { kind: "privat", ...fahrt };
   const destination = e.destination.trim();
   if (e.kind === "betriebsstaette") return { kind: "betriebsstaette", ...fahrt, destination };
-  const { contactId } = e;
-  return { kind: "betrieblich", ...fahrt, destination, detour: e.detour.trim(), purpose: e.purpose.trim(), partner: e.partner.trim(), contactId };
+  return { kind: "betrieblich", ...fahrt, destination, detour: e.detour.trim(), purpose: e.purpose.trim(), partner: e.partner.trim() };
 }
 
 /** Kilometer zwischen dem letzten Stand und dem Beginn der Eingabe; sie stehen danach als Lücke in der Liste */

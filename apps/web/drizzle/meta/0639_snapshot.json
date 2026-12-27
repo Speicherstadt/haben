@@ -1,6 +1,6 @@
 {
-  "id": "77f44f2d-ce7e-4b1b-b1a1-1bf66d8af3a2",
-  "prevId": "c31f5a1a-93d8-4a12-8b81-1c06fab889ac",
+  "id": "74e8bfc5-25ab-4819-b0e6-a2672514a25d",
+  "prevId": "200dd848-65ae-45ad-be09-d0d80bc8cf01",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -28667,12 +28667,6 @@
           "notNull": true,
           "default": "''"
         },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reverses_id": {
           "name": "reverses_id",
           "type": "uuid",
@@ -28723,21 +28717,6 @@
           "with": {},
           "method": "btree",
           "concurrently": false
-        },
-        "trips_contact": {
-          "name": "trips_contact",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -28748,19 +28727,6 @@
             "vehicle_id"
           ],
           "tableTo": "vehicles",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "trips_contact_id_contacts_id_fk": {
-          "name": "trips_contact_id_contacts_id_fk",
-          "tableFrom": "trips",
-          "columnsFrom": [
-            "contact_id"
-          ],
-          "tableTo": "contacts",
           "columnsTo": [
             "id"
           ],
@@ -28799,7 +28765,7 @@
         },
         "trips_only_business": {
           "name": "trips_only_business",
-          "value": "\"trips\".\"kind\" = 'betrieblich' or (\"trips\".\"detour\" = '' and \"trips\".\"purpose\" = '' and \"trips\".\"partner\" = '' and \"trips\".\"contact_id\" is null)"
+          "value": "\"trips\".\"kind\" = 'betrieblich' or (\"trips\".\"detour\" = '' and \"trips\".\"purpose\" = '' and \"trips\".\"partner\" = '')"
         },
         "trips_private": {
           "name": "trips_private",

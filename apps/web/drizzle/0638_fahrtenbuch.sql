@@ -10,13 +10,12 @@ CREATE TABLE "trips" (
 	"detour" text DEFAULT '' NOT NULL,
 	"purpose" text DEFAULT '' NOT NULL,
 	"partner" text DEFAULT '' NOT NULL,
-	"contact_id" uuid,
 	"reverses_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "trips_km" CHECK ("trips"."start_km" >= 0 and case when "trips"."kind" = 'stand' then "trips"."end_km" = "trips"."start_km" else "trips"."end_km" > "trips"."start_km" end),
 	CONSTRAINT "trips_dates" CHECK ("trips"."end_date" >= "trips"."start_date" and ("trips"."kind" <> 'stand' or "trips"."end_date" = "trips"."start_date")),
 	CONSTRAINT "trips_business" CHECK ("trips"."kind" <> 'betrieblich' or (btrim("trips"."destination") <> '' and btrim("trips"."purpose") <> '')),
-	CONSTRAINT "trips_only_business" CHECK ("trips"."kind" = 'betrieblich' or ("trips"."detour" = '' and "trips"."purpose" = '' and "trips"."partner" = '' and "trips"."contact_id" is null)),
+	CONSTRAINT "trips_only_business" CHECK ("trips"."kind" = 'betrieblich' or ("trips"."detour" = '' and "trips"."purpose" = '' and "trips"."partner" = '')),
 	CONSTRAINT "trips_private" CHECK ("trips"."kind" not in ('privat', 'stand') or "trips"."destination" = '')
 );
 --> statement-breakpoint
@@ -34,10 +33,8 @@ CREATE TABLE "vehicles" (
 );
 --> statement-breakpoint
 ALTER TABLE "trips" ADD CONSTRAINT "trips_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "trips" ADD CONSTRAINT "trips_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "trips" ADD CONSTRAINT "trips_reverses_fk" FOREIGN KEY ("reverses_id") REFERENCES "public"."trips"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_asset_id_assets_id_fk" FOREIGN KEY ("asset_id") REFERENCES "public"."assets"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_leased_vehicle_id_leased_vehicles_id_fk" FOREIGN KEY ("leased_vehicle_id") REFERENCES "public"."leased_vehicles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "trips_reverses" ON "trips" USING btree ("reverses_id");--> statement-breakpoint
-CREATE INDEX "trips_vehicle" ON "trips" USING btree ("vehicle_id","start_km");--> statement-breakpoint
-CREATE INDEX "trips_contact" ON "trips" USING btree ("contact_id");
+CREATE INDEX "trips_vehicle" ON "trips" USING btree ("vehicle_id","start_km");

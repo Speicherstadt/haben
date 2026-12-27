@@ -25,7 +25,7 @@ import { lockVehicle } from "./vehicles.ts";
  * neu eingetragen, beide bleiben sichtbar (BFH vom 16.11.2005, VI R 64/04: Änderungen ausgeschlossen oder offengelegt).
  */
 
-const { trips, contacts } = schema;
+const { trips } = schema;
 
 type TripValues = Omit<typeof trips.$inferInsert, "id" | "createdAt" | "reversesId">;
 
@@ -67,10 +67,6 @@ export async function createTrip(actor: string, input: TripInput, today: string)
   return withActor(actor, async (tx) => {
     const vehicle = await lockVehicle(tx, values.vehicleId);
     if (vehicle.archivedAt) throw new TripLogError("Das Fahrzeug ist archiviert. Stell es wieder her, um etwas einzutragen.");
-    if (values.contactId) {
-      const [contact] = await tx.select({ id: contacts.id }).from(contacts).where(eq(contacts.id, values.contactId)).for("key share");
-      if (!contact) throw new TripLogError("Kontakt nicht gefunden.");
-    }
     await checkConflict(tx, vehicle.id, values);
     const [row] = await tx.insert(trips).values(values).returning({ id: trips.id });
     return row!;

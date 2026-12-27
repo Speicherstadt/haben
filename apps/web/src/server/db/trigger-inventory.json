@@ -5834,7 +5834,7 @@
       "language": "sql",
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "definitionHash": "6b6d67d0f7feeb773a058c68f8663d84782e41457b5da4d81cb6c6065d9a3c6f"
+      "definitionHash": "97200ba7f4ffdbd211991bcfa861d0b393888dea1ab28d8c07d568c24c3cd7b0"
     },
     {
       "name": "public.haben_doc_vat_returns_0(rid uuid)",

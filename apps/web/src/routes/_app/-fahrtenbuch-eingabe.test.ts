@@ -63,7 +63,7 @@ describe("Fahrt eintragen", () => {
   });
 
   it("schickt nur, was die Art speichert", () => {
-    const voll = fahrt({ detour: "über Beispielheim", partner: " Kunde A ", contactId: FAHRZEUG });
+    const voll = fahrt({ detour: "über Beispielheim", partner: " Kunde A " });
     const span = { vehicleId: FAHRZEUG, startDate: HEUTE, endDate: HEUTE, startKm: 10_000, endKm: 10_080 };
     expect(fahrtInput(FAHRZEUG, voll)).toEqual({
       kind: "betrieblich",
@@ -72,7 +72,6 @@ describe("Fahrt eintragen", () => {
       detour: "über Beispielheim",
       purpose: "Workshop",
       partner: "Kunde A",
-      contactId: FAHRZEUG,
     });
     expect(fahrtInput(FAHRZEUG, { ...voll, kind: "betriebsstaette" })).toEqual({ kind: "betriebsstaette", ...span, destination: "Musterstadt" });
     expect(fahrtInput(FAHRZEUG, { ...voll, kind: "privat" })).toEqual({ kind: "privat", ...span });

@@ -22,7 +22,6 @@ export const tripInputSchema = z.discriminatedUnion("kind", [
     detour: text,
     purpose: text.min(1, "Trag den Zweck ein."),
     partner: text,
-    contactId: z.uuid().nullable(),
   }),
   z.object({ kind: z.literal("betriebsstaette"), ...trip, destination: text }),
   z.object({ kind: z.literal("privat"), ...trip }),

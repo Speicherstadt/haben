@@ -73,7 +73,7 @@ function StreckeFelder({ eingabe, aendern, error, heute }: { eingabe: FahrtEinga
   );
 }
 
-/** Freier Text mit den Kontakten als Vorschlag; erst die Auswahl verknüpft den Kontakt */
+/** Freier Text mit den Kontakten als Vorschlag; die Auswahl übernimmt nur den Namen */
 function PartnerFeld({ eingabe, aendern, error, contacts }: { eingabe: FahrtEingabe; aendern: Aendern; error: Fehler; contacts: Data["contacts"] }) {
   return (
     <Field label="Geschäftspartner (falls besucht)" error={error("partner")}>
@@ -82,10 +82,10 @@ function PartnerFeld({ eingabe, aendern, error, contacts }: { eingabe: FahrtEing
           {...control}
           freeText
           value={eingabe.partner}
-          onInput={(partner) => aendern({ partner, contactId: null })}
+          onInput={(partner) => aendern({ partner })}
           search={() => searchOptions(contacts, eingabe.partner, (c) => [c.name, c.ort])}
-          describe={(c) => ({ key: c.id, label: c.name, meta: c.ort, selected: c.id === eingabe.contactId })}
-          onPick={(c) => aendern({ partner: c.name, contactId: c.id })}
+          describe={(c) => ({ key: c.id, label: c.name, meta: c.ort, selected: c.name === eingabe.partner })}
+          onPick={(c) => aendern({ partner: c.name })}
           noHits={null}
         />
       )}

@@ -39,7 +39,7 @@ Ein Fahrzeug hat eine Bezeichnung, ein Kennzeichen und eine Zuordnung: **Private
 - **Beginnen:** Trag zuerst den Kilometerstand ein, dann zählt jeder Kilometer ab diesem Tag. Danach ist der Stand zu Beginn mit dem letzten vorbelegt.
 - **Zeitraum begrenzen:** Trag auch am letzten Tag den Kilometerstand ein, etwa am 31. Dezember. Eine Fahrt über das Ende hinaus zählt ganz in den Zeitraum, in dem sie beginnt; willst du sie aufteilen, trag sie als zwei Fahrten ein.
 - **Mehrere Kunden auf einer Fahrt** stehen in einem Eintrag, in der Reihenfolge der Besuche (BFH vom 16.03.2006, [VI R 87/04](https://lexetius.com/2006,606)). Fährst du dazwischen privat, beginnt ein neuer Eintrag.
-- **Geschäftspartner:** Haben schlägt deine [Kontakte](kontakte.md) vor, ein freier Text geht auch. Der Name bleibt so stehen, wie du ihn eingetragen hast.
+- **Geschäftspartner:** Haben schlägt deine [Kontakte](kontakte.md) vor, ein freier Text geht auch. Gespeichert wird nur der Text, ohne Verbindung zum Kontakt.
 
 Überschneiden sich die Kilometerstände mit einem anderen Eintrag oder passen die Tage nicht zur Reihenfolge, lehnt Haben den Eintrag ab und nennt den anderen.
 

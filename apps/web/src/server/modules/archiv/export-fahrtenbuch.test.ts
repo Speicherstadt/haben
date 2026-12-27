@@ -48,7 +48,6 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch als Datei (Postgres, #1092)", () 
         detour: "",
         purpose: "Termin",
         partner: "",
-        contactId: null,
       },
       heute,
     );

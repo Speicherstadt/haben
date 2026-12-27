@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate trips, vehicles, leased_vehicles, assets, contacts, company, seals, audit_log, audit_chain cascade`;
+    await leeren(sql)`truncate trips, vehicles, leased_vehicles, assets, company, seals, audit_log, audit_chain cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen) values (1, 'Testfirma', 'ist', 'SKR03')`;
   });
 
@@ -53,7 +53,6 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
     detour: "",
     purpose: "Workshop",
     partner: "Kunde A",
-    contactId: null,
     ...more,
   });
   const add = async (input: TripInput) => (await trips.createTrip(actor, input, today)).id;
@@ -124,15 +123,6 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
         );
       await expect(stand(100)).rejects.toThrow("trips_km");
       await stand(0);
-    });
-
-    it("nimmt den Kontakt auf und behält den Namen, wie er eingetragen ist", async () => {
-      const vehicle = await create();
-      const [contact] = await sql`insert into contacts (name) values ('Kunde B') returning id`;
-      await add(business(vehicle, 0, 10, "2026-05-04", { partner: "Kunde B, Kunde C", contactId: contact!.id }));
-      await sql`update contacts set name = 'Kunde B GmbH'`;
-      expect((await log(vehicle)).entries[0]!.partner).toBe("Kunde B, Kunde C");
-      await expect(add(business(vehicle, 10, 20, "2026-05-04", { contactId: crypto.randomUUID() }))).rejects.toThrow("Kontakt");
     });
 
     it("lehnt ein unbekanntes und ein archiviertes Fahrzeug ab", async () => {
