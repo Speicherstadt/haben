@@ -11,7 +11,7 @@ Rechnungen, Buchungen und Bankumsätze aus dem Testen lassen sich nicht löschen
 
 - Firmendaten mit Mahnwesen, Privatanteilen und DATEV-Nummern, persönliche Angaben, ausgeblendete Bereiche, den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) sowie den [Mindestbestand](liquiditaet.md), den Prozentsatz der [Steuer-Rücklage](liquiditaet.md#steuer-rücklage), den Schalter für Löhne und den Schalter für das Zahlungsverhalten der Liquiditätsvorschau
 - Beleggestaltung mit Logo, Briefpapier, eigenen Layouts und [eigenen Schriften](belegvorlagen.md#eigene-schriften), je [Markenprofil](beleggestaltung.md#markenprofile) auch mit Absender, E-Mail-Vorlagen und Belegtexten
-- Nummernformate, Vorlagen für den Zahlungsplan, Standardanhänge für Angebote, Format und nächste Kundennummer
+- Format und nächste Kundennummer, Nummernformate, Vorlagen für den Zahlungsplan, Standardanhänge für Angebote
 - Bei einem eigenen gespeicherten E-Mail-Zugang auch Absender, Antwortadresse, Vorlagen und [Erinnerungen an Fristen](fristen.md#erinnerungen-per-e-mail). Gibt nur die Instanz den Zugang vor, fehlen diese Einstellungen im ZIP, die der Markenprofile sind trotzdem dabei.
 - Textbausteine, eigene Konten, eigene Seiten und die Angaben zur Verfahrensdokumentation
 - [Weitere Zahlungskonten](rechnungen-zahlung.md#zahlungskonto), Einheiten, Artikel und Kontakte mit Ansprechpartnern, [Notizen](kontakte.md#notizen), [Tags](kontakte.md#tags) und bevorzugtem Zahlungskonto

@@ -92,18 +92,65 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     expect(tokens.find((t) => t.id === id)?.scopes).toEqual(["rechnungen:festschreiben"]);
   });
 
-  it("422 bei „Regulär“ zu 0 %: Die Rückfrage kann ein Token nicht bestätigen, der Entwurf bleibt (#3550)", async () => {
-    await sql`update company set kleinunternehmer = false`;
-    const created = await draft("ebay", "0-prozent", "de", {
-      taxTreatment: "regulaer",
-      lines: [{ description: "Solarmodul", quantity: 1000, unit: "Stk.", unitPrice: 12_000, taxRate: 0 }],
-    });
+  // Die OpenAPI-Beschreibung und docs/api.md sagen, wo der Grund steht: Rückfragen nur in message, Hinweise auch in issues (#4158)
+  it.each([
+    {
+      frage: "zur Kleinunternehmergrenze",
+      kleinunternehmer: true,
+      land: "DE",
+      angaben: { lines: [{ description: "Umbau", quantity: 1000, unit: "Stk.", unitPrice: 10_000_001, taxRate: 0 }] },
+      text: "Kleinunternehmergrenze",
+    },
+    {
+      frage: "bei „Regulär“ zu 0 % (#3550)",
+      kleinunternehmer: false,
+      land: "DE",
+      angaben: { taxTreatment: "regulaer", lines: [{ description: "Solarmodul", quantity: 1000, unit: "Stk.", unitPrice: 12_000, taxRate: 0 }] },
+      text: "0 %",
+    },
+    {
+      frage: "zur Schwelle für Privatkunden in anderen EU-Ländern (#3656)",
+      kleinunternehmer: false,
+      land: "AT",
+      angaben: {
+        taxTreatment: "regulaer",
+        taxDetails: {
+          exemption: null,
+          ancillary: null,
+          foreignPlace: null,
+          assetDisposal: false,
+          euConsumer: { isPrivateCustomer: true, supplyKind: "electronic_or_distance" },
+        },
+        priceMode: "netto",
+        lines: [{ description: "Onlinekurs", quantity: 1000, unit: "Stk.", unitPrice: 1_000_001, taxRate: 1900 }],
+      },
+      text: "Privatkunden in anderen EU-Ländern",
+    },
+  ])(
+    "422 mit der Rückfrage $frage nur in message: Ein Token kann sie nicht bestätigen, der Entwurf bleibt",
+    async ({ kleinunternehmer, land, angaben, text }) => {
+      await sql`update company set kleinunternehmer = ${kleinunternehmer}`;
+      await sql`update contacts set land = ${land}, plz = ${land === "AT" ? "1010" : "20457"} where id = ${contactId}`;
+      const created = await draft("ebay", "rueckfrage", "de", angaben);
+      const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
+
+      const response = await post(token, created.id);
+      expect(response.status).toBe(422);
+      expect(await response.json()).toEqual({ error: { code: "unprocessable", message: expect.stringContaining(text) } });
+      expect(await sql`select status, number from invoices where id = ${created.id}`).toEqual([{ status: "draft", number: null }]);
+    },
+  );
+
+  it("422 mit den Hinweisen des Editors einzeln in issues und zusammen in message (#4158)", async () => {
+    const created = await draft("ebay", "hinweise");
+    await sql`update company set steuernummer = '', strasse = ''`;
     const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
 
     const response = await post(token, created.id);
     expect(response.status).toBe(422);
-    expect(JSON.stringify(await response.json())).toContain("0 %");
-    expect(await sql`select status, number from invoices where id = ${created.id}`).toEqual([{ status: "draft", number: null }]);
+    const { error } = await response.json();
+    expect(error.issues.length).toBeGreaterThan(1);
+    expect(error.message).toBe(`Noch nicht bereit: ${error.issues.map((issue: { message: string }) => issue.message).join(", ")}.`);
   });
 
   it("schreibt fest und antwortet mit der Rechnung; fremde Quelle 403, ohne Recht 403", async () => {

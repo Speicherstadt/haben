@@ -1,3 +1,5 @@
+import { createContext, type ReactNode, useContext, useId } from "react";
+
 const PATHS = {
   overview: (
     <>
@@ -248,7 +250,47 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Symbole, die `IconVorrat` schon einmal abgelegt hat, mit dem Anfang ihrer Ids */
+const Vorrat = createContext<{ id: string; namen: readonly IconName[] } | null>(null);
+
+/**
+ * Legt die Formen dieser Symbole einmal ab, jedes `Icon` darin verweist nur darauf. Für lange Listen: Drei Symbole je Zeile
+ * waren bei 500 Rechnungen ein Drittel der ganzen Seite (#4128). Zu sehen ist kein Unterschied.
+ */
+export function IconVorrat({ namen, children }: { namen: readonly IconName[]; children: ReactNode }) {
+  const id = useId();
+  return (
+    <Vorrat value={{ id, namen }}>
+      <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
+        {namen.map((name) => (
+          <symbol
+            key={name}
+            id={`${id}${name}`}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {PATHS[name]}
+          </symbol>
+        ))}
+      </svg>
+      {children}
+    </Vorrat>
+  );
+}
+
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const vorrat = useContext(Vorrat);
+  if (vorrat?.namen.includes(name)) {
+    return (
+      <svg data-icon={name} width={size} height={size} aria-hidden="true" style={{ flexShrink: 0 }}>
+        <use href={`#${vorrat.id}${name}`} />
+      </svg>
+    );
+  }
   return (
     <svg
       data-icon={name}
