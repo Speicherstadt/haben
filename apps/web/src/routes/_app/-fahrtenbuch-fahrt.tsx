@@ -8,6 +8,7 @@ import { FormDialog } from "../../components/FormDialog.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Select } from "../../components/Select.tsx";
 import { searchOptions } from "../../lib/combobox.ts";
+import { MAX_TEXT } from "../../lib/fahrtenbuch.ts";
 import { ERSTES_DATUM } from "../../lib/jahre.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
@@ -73,9 +74,9 @@ function StreckeFelder({ eingabe, aendern, error, heute }: { eingabe: FahrtEinga
 }
 
 /** Freier Text mit den Kontakten als Vorschlag; erst die Auswahl verknüpft den Kontakt */
-function PartnerFeld({ eingabe, aendern, contacts }: { eingabe: FahrtEingabe; aendern: Aendern; contacts: Data["contacts"] }) {
+function PartnerFeld({ eingabe, aendern, error, contacts }: { eingabe: FahrtEingabe; aendern: Aendern; error: Fehler; contacts: Data["contacts"] }) {
   return (
-    <Field label="Geschäftspartner (falls besucht)">
+    <Field label="Geschäftspartner (falls besucht)" error={error("partner")}>
       {(control) => (
         <Combobox
           {...control}
@@ -102,7 +103,7 @@ function BetrieblichFelder({ eingabe, aendern, error, contacts }: { eingabe: Fah
             <input
               {...control}
               required
-              maxLength={300}
+              maxLength={MAX_TEXT}
               placeholder="Hauptstraße 1, Musterstadt"
               value={destination}
               onChange={(e) => aendern({ destination: e.target.value })}
@@ -114,7 +115,7 @@ function BetrieblichFelder({ eingabe, aendern, error, contacts }: { eingabe: Fah
             <input
               {...control}
               required
-              maxLength={300}
+              maxLength={MAX_TEXT}
               placeholder="Workshop zur Einführung"
               value={purpose}
               onChange={(e) => aendern({ purpose: e.target.value })}
@@ -123,12 +124,12 @@ function BetrieblichFelder({ eingabe, aendern, error, contacts }: { eingabe: Fah
         </Field>
       </div>
       <div className="form-row cols-2">
-        <PartnerFeld eingabe={eingabe} aendern={aendern} contacts={contacts} />
+        <PartnerFeld eingabe={eingabe} aendern={aendern} error={error} contacts={contacts} />
         <Field label="Umweg (falls gefahren)">
           {(control) => (
             <input
               {...control}
-              maxLength={300}
+              maxLength={MAX_TEXT}
               placeholder="über Beispielheim wegen Sperrung"
               value={detour}
               onChange={(e) => aendern({ detour: e.target.value })}
@@ -190,7 +191,7 @@ export function FahrtDialog({
         {kind === "betrieblich" && <BetrieblichFelder eingabe={eingabe} aendern={aendern} error={error} contacts={contacts} />}
         {kind === "betriebsstaette" && (
           <Field label="Betriebsstätte (optional)">
-            {(control) => <input {...control} maxLength={300} value={eingabe.destination} onChange={(e) => aendern({ destination: e.target.value })} />}
+            {(control) => <input {...control} maxLength={MAX_TEXT} value={eingabe.destination} onChange={(e) => aendern({ destination: e.target.value })} />}
           </Field>
         )}
         {folgen.length > 0 && (

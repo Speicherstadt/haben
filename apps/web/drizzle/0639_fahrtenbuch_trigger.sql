@@ -1,4 +1,4 @@
--- Fahrtenbuch (#1092). Fahrzeuge bleiben änderbar, nur die Zuordnung steht ab der ersten Fahrt fest. Fahrten und
+-- Fahrtenbuch (#1092). Fahrzeuge bleiben änderbar, nur die Zuordnung steht ab dem ersten Eintrag fest. Fahrten und
 -- Kilometerstände sind nur anhängbar und versiegelt; korrigiert wird mit einer Gegenzeile (reverses_id) und einer neuen Fahrt.
 SELECT set_config('haben.actor', 'system:migration', true);
 --> statement-breakpoint
@@ -6,7 +6,7 @@ CREATE FUNCTION haben_check_vehicle() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   IF NEW.assignment IS DISTINCT FROM OLD.assignment AND EXISTS (SELECT 1 FROM trips t WHERE t.vehicle_id = OLD.id) THEN
-    RAISE EXCEPTION 'Fahrzeug % hat Fahrten, die Zuordnung ist unveränderlich', OLD.id USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'Fahrzeug % hat Einträge, die Zuordnung ist unveränderlich', OLD.id USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END;

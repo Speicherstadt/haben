@@ -1,6 +1,6 @@
 {
-  "id": "d3d1429e-4edb-494f-b21a-2b99fddbc5e0",
-  "prevId": "d38c11c2-b5dd-4881-85dd-ea90ad02905e",
+  "id": "77f44f2d-ce7e-4b1b-b1a1-1bf66d8af3a2",
+  "prevId": "c31f5a1a-93d8-4a12-8b81-1c06fab889ac",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -28787,7 +28787,7 @@
       "checkConstraints": {
         "trips_km": {
           "name": "trips_km",
-          "value": "\"trips\".\"start_km\" >= 0 and (\"trips\".\"end_km\" > \"trips\".\"start_km\" or (\"trips\".\"kind\" = 'stand' and \"trips\".\"end_km\" = \"trips\".\"start_km\"))"
+          "value": "\"trips\".\"start_km\" >= 0 and case when \"trips\".\"kind\" = 'stand' then \"trips\".\"end_km\" = \"trips\".\"start_km\" else \"trips\".\"end_km\" > \"trips\".\"start_km\" end"
         },
         "trips_dates": {
           "name": "trips_dates",

@@ -83,12 +83,26 @@ export function tripConflict<T extends TripSpan>(entries: readonly T[], added: T
   return null;
 }
 
-/** Kilometer ohne Eintrag zwischen zwei Einträgen: vom Ende des einen bis zum Beginn des nächsten */
-export function tripGaps(entries: readonly TripSpan[]): TripSpan[] {
+type KindedSpan = TripSpan & { kind: TripKind };
+
+/**
+ * Ob die Kilometer zwischen zwei Einträgen im Zeitraum gefahren sein können. Der Tag einer Fahrt zählt mit, davor und danach kann
+ * das Fahrzeug noch gefahren sein. Ein Kilometerstand trennt dagegen: Der am 31.12. schließt das alte Jahr ab, der am 1.1.
+ * beginnt das neue. Kommen beide Zeiträume infrage, zählt die Lücke in beiden ganz, zulasten des betrieblichen Anteils.
+ */
+function gapInPeriod(previous: KindedSpan, next: KindedSpan, period: Zeitraum): boolean {
+  const from = previous.kind === "stand" ? addDays(previous.endDate, 1) : previous.endDate;
+  const to = next.kind === "stand" ? addDays(next.startDate, -1) : next.startDate;
+  // Bleibt so kein Tag übrig, etwa bei Kilometerständen an Silvester und Neujahr, zählen die Tage der Einträge selbst
+  return from <= to ? from <= period.bis && to >= period.von : previous.endDate <= period.bis && next.startDate >= period.von;
+}
+
+/** Kilometer ohne Eintrag zwischen zwei Einträgen, vom Ende des einen bis zum Beginn des nächsten, soweit sie in den Zeitraum fallen können */
+export function tripGaps(entries: readonly KindedSpan[], period: Zeitraum): TripSpan[] {
   const sorted = sortTrips(entries);
   return sorted.flatMap((next, i) => {
     const previous = sorted[i - 1];
-    if (!previous || previous.endKm >= next.startKm) return [];
+    if (!previous || previous.endKm >= next.startKm || !gapInPeriod(previous, next, period)) return [];
     return [{ startKm: previous.endKm, endKm: next.startKm, startDate: previous.endDate, endDate: next.startDate }];
   });
 }
@@ -102,18 +116,6 @@ export function tripLogLines<T extends TripSpan>(entries: readonly T[], gaps: re
     ...gaps.map((gap) => ({ span: gap, line: { type: "gap" as const, gap } })),
   ];
   return lines.sort((a, b) => byKm(a.span, b.span)).map(({ line }) => line);
-}
-
-/**
- * Ob Kilometer der Lücke im Zeitraum gefahren sein können. Liegen Tage dazwischen, zählen nur sie, nicht die beiden Tage mit
- * Eintrag: So trennt ein Kilometerstand am 31.12. die Jahre, wenn am 1.1. nichts eingetragen ist. Sonst zählt die Lücke in
- * beiden Zeiträumen ganz, zulasten des betrieblichen Anteils.
- */
-function gapInPeriod(gap: TripSpan, period: Zeitraum): boolean {
-  const inner = daysBetween(gap.startDate, gap.endDate) >= 2;
-  const from = inner ? addDays(gap.startDate, 1) : gap.startDate;
-  const to = inner ? addDays(gap.endDate, -1) : gap.endDate;
-  return from <= period.bis && to >= period.von;
 }
 
 export interface TripLogSummary {
@@ -145,11 +147,11 @@ const distance = (span: TripSpan) => span.endKm - span.startKm;
 const sumKm = (spans: readonly TripSpan[]) => spans.reduce((sum, span) => sum + distance(span), 0);
 
 /** Auswertung für einen Zeitraum. `entries` sind alle gültigen Einträge des Fahrzeugs, auch außerhalb, wegen der Lücken am Rand. */
-export function tripLogSummary(entries: readonly (TripSpan & { kind: TripKind })[], period: Zeitraum, rechtsform: Rechtsform): TripLogSummary {
+export function tripLogSummary(entries: readonly KindedSpan[], period: Zeitraum, rechtsform: Rechtsform): TripLogSummary {
   const counted = tripsInPeriod(entries, period);
   const kmOf = (kind: TripKind) => sumKm(counted.filter((entry) => entry.kind === kind));
   const km = { betrieblich: kmOf("betrieblich"), betriebsstaette: kmOf("betriebsstaette"), privat: kmOf("privat") };
-  const gaps = tripGaps(entries).filter((gap) => gapInPeriod(gap, period));
+  const gaps = tripGaps(entries, period);
   const unrecorded = sumKm(gaps);
   const commuteIsBusiness = !isKapitalgesellschaft(rechtsform);
   const business = km.betrieblich + (commuteIsBusiness ? km.betriebsstaette : 0);

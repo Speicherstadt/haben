@@ -10,6 +10,8 @@ import { auswahl, bwaSuche } from "./bwa-auswahl.ts";
 
 /** Höchster Kilometerstand, im Formular und im Schema */
 export const MAX_KM = 9_999_999;
+/** Zeichen für Ziel, Zweck, Umweg und Geschäftspartner, im Formular und im Schema */
+export const MAX_TEXT = 300;
 
 const { jahr, zeitraum, von, bis } = bwaSuche.shape;
 

@@ -58,6 +58,12 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
   });
   const add = async (input: TripInput) => (await trips.createTrip(actor, input, today)).id;
   const log = (vehicleId: string, period = year) => trips.tripLog(vehicleId, period);
+  /** Am Modul vorbei in die Datenbank, wie es nur mit direktem Zugriff geht */
+  const direct = <T>(work: (tx: postgres.TransactionSql) => Promise<T>) =>
+    sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      return work(tx);
+    });
 
   describe("Fahrten", () => {
     it("speichert eine betriebliche Fahrt fest, versiegelt und mit Erfasser im Audit-Log", async () => {
@@ -107,6 +113,17 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
       const results = await Promise.allSettled([add(business(vehicle, 0, 100, "2026-05-04")), add(business(vehicle, 50, 150, "2026-05-04"))]);
       expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
       expect((await log(vehicle)).entries).toHaveLength(1);
+    });
+
+    it("nimmt auch in der Datenbank keinen Kilometerstand mit Strecke an", async () => {
+      const vehicle = await create();
+      const stand = (endKm: number) =>
+        direct(
+          (tx) =>
+            tx`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km) values (${vehicle}, 'stand', '2026-05-04', '2026-05-04', 0, ${endKm})`,
+        );
+      await expect(stand(100)).rejects.toThrow("trips_km");
+      await stand(0);
     });
 
     it("nimmt den Kontakt auf und behält den Namen, wie er eingetragen ist", async () => {
@@ -165,13 +182,36 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
     it("trägt in der Datenbank dieselben Angaben wie die stornierte Zeile", async () => {
       const vehicle = await create();
       const id = await add(business(vehicle, 0, 10, "2026-05-04"));
-      await expect(
-        sql.begin(async (tx) => {
-          await tx`select set_config('haben.actor', ${actor}, true)`;
-          await tx`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km, reverses_id)
-            values (${vehicle}, 'privat', '2026-05-04', '2026-05-04', 0, 10, ${id})`;
-        }),
-      ).rejects.toThrow("weicht von der Zeile");
+      const reversal = (kind: string, reversesId: string) =>
+        direct(
+          (tx) => tx`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km, reverses_id)
+            values (${vehicle}, ${kind}, '2026-05-04', '2026-05-04', 0, 10, ${reversesId})`,
+        );
+      await expect(reversal("privat", id)).rejects.toThrow("weicht von der Zeile");
+      await trips.reverseTrip(actor, id);
+      const [storno] = await sql`select id from trips where reverses_id is not null`;
+      await expect(reversal("betrieblich", storno!.id)).rejects.toThrow("ist selbst ein Storno");
+    });
+
+    it("gilt von zwei gleichzeitigen nur einmal, das andere bekommt eine verständliche Meldung", async () => {
+      const vehicle = await create();
+      const id = await add({ kind: "privat", vehicleId: vehicle, startDate: "2026-05-04", endDate: "2026-05-04", startKm: 0, endKm: 10 });
+      let begin = () => {};
+      const begun = new Promise<void>((resolve) => {
+        begin = resolve;
+      });
+      // Das erste Storno steht schon, ist aber noch nicht abgeschlossen; es hält wie reverseTrip das Fahrzeug
+      const first = direct(async (tx) => {
+        await tx`select 1 from vehicles where id = ${vehicle} for update`;
+        await tx`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km, reverses_id)
+          values (${vehicle}, 'privat', '2026-05-04', '2026-05-04', 0, 10, ${id})`;
+        begin();
+        await tx`select pg_sleep(0.3)`;
+      });
+      await begun;
+      await expect(trips.reverseTrip(actor, id)).rejects.toThrow("bereits storniert");
+      await first;
+      expect(await sql`select 1 from trips where reverses_id is not null`).toHaveLength(1);
     });
   });
 
@@ -183,6 +223,18 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
       const { entries, summary } = await log(vehicle, { von: "2026-04-01", bis: "2026-06-30" });
       expect(entries).toHaveLength(1);
       expect(summary).toMatchObject({ business: 100, unrecorded: 50, total: 150, businessShare: 6_666 });
+    });
+
+    it("nennt als Tag der Erfassung und des Stornos den deutschen Kalendertag", async () => {
+      const vehicle = await create();
+      // 22:30 UTC ist in Deutschland im Sommer 00:30 am nächsten Tag
+      await direct(async (tx) => {
+        const [trip] = await tx`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km, created_at)
+          values (${vehicle}, 'privat', '2026-05-04', '2026-05-04', 0, 10, '2026-05-11 22:30:00+00') returning id`;
+        await tx`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km, created_at, reverses_id)
+          values (${vehicle}, 'privat', '2026-05-04', '2026-05-04', 0, 10, '2026-05-20 22:30:00+00', ${trip!.id})`;
+      });
+      expect((await log(vehicle)).entries).toMatchObject([{ recordedOn: "2026-05-12", reversedOn: "2026-05-21" }]);
     });
 
     it("zählt den Weg zur Betriebsstätte je nach Rechtsform", async () => {
@@ -217,6 +269,12 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
       expect(await vehicles.listVehicles()).toMatchObject([{ assignment: "betrieblich", licensePlate: "XX-HB 456" }]);
       await expect(vehicles.updateVehicle(actor, id, kombi)).rejects.toThrow("steht ab dem ersten Eintrag fest");
       await expect(sql`update vehicles set assignment = 'privat'`).rejects.toThrow("unveränderlich");
+
+      // Auch ein stornierter Eintrag hält sie fest, er steht weiter im Fahrtenbuch
+      await trips.reverseTrip(actor, (await log(id)).entries[0]!.id);
+      expect(await vehicles.listVehicles()).toMatchObject([{ hasTrips: true, last: null }]);
+      await expect(vehicles.updateVehicle(actor, id, kombi)).rejects.toThrow("steht ab dem ersten Eintrag fest");
+      await expect(direct((tx) => tx`delete from vehicles where id = ${id}`)).rejects.toThrow("trips_vehicle_id_vehicles_id_fk");
     });
 
     it("verweist nur beim betrieblichen Fahrzeug auf Anlage oder Leasing und nur auf vorhandene", async () => {
@@ -237,6 +295,40 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
       // Wird die Anlage gelöscht, bleibt das Fahrzeug
       await assets.deleteAsset(actor, asset.id);
       expect(await vehicles.listVehicles()).toMatchObject([{ id, assignment: "betrieblich", assetId: null, reference: null }]);
+    });
+
+    it("bietet nur Kraftfahrzeuge an, abgegangene nur verknüpft", async () => {
+      const asset = async (name: string, kind: string, disposal: string | null = null) => {
+        const [row] = await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, disposal_date)
+          values (${name}, ${kind}, 'linear', '0520', '2026-01-10', 3000000, 72, ${disposal}) returning id`;
+        return row!.id as string;
+      };
+      const printer = await asset("Drucker", "edv");
+      const linked = await asset("Alt", "kfz", "2026-05-01");
+      await asset("Verkauft", "kfz", "2026-05-01");
+      await expect(create({ assignment: "betrieblich", assetId: printer })).rejects.toThrow("Anlage nicht gefunden");
+      await create({ assignment: "betrieblich", assetId: linked });
+      expect((await vehicles.vehicleReferences()).assets.map(({ name }) => name)).toEqual(["Alt"]);
+    });
+
+    it("bleibt, wenn sein Leasingfahrzeug gelöscht wird", async () => {
+      await expect(create({ assignment: "betrieblich", leasedVehicleId: crypto.randomUUID() })).rejects.toThrow("Leasingfahrzeug nicht gefunden");
+      const leased = await assets.createLeasedVehicle(actor, {
+        name: "Leasing",
+        listPrice: 4_000_000,
+        drive: "verbrenner",
+        rate: 100,
+        vat: true,
+        leaseStart: "2026-01-01",
+        openingDate: null,
+        leaseEnd: null,
+        note: "",
+      } as Parameters<typeof assets.createLeasedVehicle>[1]);
+      const id = await create({ assignment: "betrieblich", leasedVehicleId: leased.id });
+      await add(business(id, 0, 10, "2026-05-04"));
+      expect(await vehicles.listVehicles()).toMatchObject([{ id, reference: "Leasing" }]);
+      await assets.deleteLeasedVehicle(actor, leased.id);
+      expect(await vehicles.listVehicles()).toMatchObject([{ id, reference: null, leasedVehicleId: null, assignment: "betrieblich" }]);
     });
 
     it("meldet ein unbekanntes Fahrzeug", async () => {

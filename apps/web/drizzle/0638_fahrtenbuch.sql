@@ -13,7 +13,7 @@ CREATE TABLE "trips" (
 	"contact_id" uuid,
 	"reverses_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "trips_km" CHECK ("trips"."start_km" >= 0 and ("trips"."end_km" > "trips"."start_km" or ("trips"."kind" = 'stand' and "trips"."end_km" = "trips"."start_km"))),
+	CONSTRAINT "trips_km" CHECK ("trips"."start_km" >= 0 and case when "trips"."kind" = 'stand' then "trips"."end_km" = "trips"."start_km" else "trips"."end_km" > "trips"."start_km" end),
 	CONSTRAINT "trips_dates" CHECK ("trips"."end_date" >= "trips"."start_date" and ("trips"."kind" <> 'stand' or "trips"."end_date" = "trips"."start_date")),
 	CONSTRAINT "trips_business" CHECK ("trips"."kind" <> 'betrieblich' or (btrim("trips"."destination") <> '' and btrim("trips"."purpose") <> '')),
 	CONSTRAINT "trips_only_business" CHECK ("trips"."kind" = 'betrieblich' or ("trips"."detour" = '' and "trips"."purpose" = '' and "trips"."partner" = '' and "trips"."contact_id" is null)),

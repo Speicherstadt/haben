@@ -6637,7 +6637,7 @@ export const trips = pgTable(
     uniqueIndex("trips_reverses").on(t.reversesId),
     index("trips_vehicle").on(t.vehicleId, t.startKm),
     index("trips_contact").on(t.contactId),
-    check("trips_km", sql`${t.startKm} >= 0 and (${t.endKm} > ${t.startKm} or (${t.kind} = 'stand' and ${t.endKm} = ${t.startKm}))`),
+    check("trips_km", sql`${t.startKm} >= 0 and case when ${t.kind} = 'stand' then ${t.endKm} = ${t.startKm} else ${t.endKm} > ${t.startKm} end`),
     check("trips_dates", sql`${t.endDate} >= ${t.startDate} and (${t.kind} <> 'stand' or ${t.endDate} = ${t.startDate})`),
     check("trips_business", sql`${t.kind} <> 'betrieblich' or (btrim(${t.destination}) <> '' and btrim(${t.purpose}) <> '')`),
     // Zu einer Privatfahrt genügen die Kilometer (R 8.1 Abs. 9 Nr. 2 LStR), mehr speichert Haben nicht

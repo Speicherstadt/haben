@@ -16,6 +16,8 @@ const reading = (km: number, date: string) => trip(km, km, date, date, "stand");
 const summaryOf = (entries: Parameters<typeof tripLogSummary>[0], period: Zeitraum, rechtsform: Rechtsform = "einzelunternehmen") =>
   tripLogSummary(entries, period, rechtsform);
 
+const year = { von: "2026-01-01", bis: "2026-12-31" };
+
 describe("tripConflict: Kilometerstände und Tage folgen aufeinander", () => {
   const entries = [reading(10_000, "2026-01-01"), trip(10_000, 10_080, "2026-01-05"), trip(10_120, 10_200, "2026-01-09")];
 
@@ -59,22 +61,22 @@ describe("tripConflict: Kilometerstände und Tage folgen aufeinander", () => {
 
 describe("tripGaps: Kilometer ohne Eintrag", () => {
   it("findet die Lücke zwischen zwei Einträgen mit ihren Tagen", () => {
-    expect(tripGaps([trip(10_120, 10_200, "2026-01-09"), trip(10_000, 10_080, "2026-01-05")])).toEqual([
+    expect(tripGaps([trip(10_120, 10_200, "2026-01-09"), trip(10_000, 10_080, "2026-01-05")], year)).toEqual([
       { startKm: 10_080, endKm: 10_120, startDate: "2026-01-05", endDate: "2026-01-09" },
     ]);
   });
 
   it("meldet keine bei lückenloser Folge, einem Eintrag oder keinem", () => {
-    expect(tripGaps([trip(1, 5, "2026-01-05"), trip(5, 9, "2026-01-06")])).toEqual([]);
-    expect(tripGaps([trip(1, 5, "2026-01-05")])).toEqual([]);
-    expect(tripGaps([])).toEqual([]);
+    expect(tripGaps([trip(1, 5, "2026-01-05"), trip(5, 9, "2026-01-06")], year)).toEqual([]);
+    expect(tripGaps([trip(1, 5, "2026-01-05")], year)).toEqual([]);
+    expect(tripGaps([], year)).toEqual([]);
   });
 });
 
 describe("tripLogLines: Einträge und Lücken in einer Folge", () => {
   it("setzt die Lücke zwischen die Einträge, auch hinter einen Kilometerstand", () => {
     const entries = [trip(10_120, 10_200, "2026-01-09"), trip(10_000, 10_080, "2026-01-05"), reading(10_080, "2026-01-07")];
-    const lines = tripLogLines(entries, tripGaps(entries));
+    const lines = tripLogLines(entries, tripGaps(entries, year));
     expect(lines.map((line) => (line.type === "gap" ? `Lücke ${line.gap.startKm}` : line.entry.kind))).toEqual([
       "betrieblich",
       "stand",
@@ -85,8 +87,6 @@ describe("tripLogLines: Einträge und Lücken in einer Folge", () => {
 });
 
 describe("tripLogSummary: Kilometer je Art und betrieblicher Anteil", () => {
-  const year = { von: "2026-01-01", bis: "2026-12-31" };
-
   it("zählt Wege zur Betriebsstätte betrieblich und Kilometer ohne Aufzeichnung nicht (BMF 18.11.2009, Rn. 1)", () => {
     const summary = summaryOf(
       [
@@ -156,7 +156,16 @@ describe("tripLogSummary: Kilometer je Art und betrieblicher Anteil", () => {
       expect(unrecorded([trip(0, 100, "2026-12-10"), reading(250, "2027-01-01"), trip(300, 400, "2027-01-20")])).toEqual([150, 50]);
     });
 
+    it("zählt am Tag einer Fahrt mit, weil davor oder danach noch gefahren sein kann", () => {
+      expect(unrecorded([trip(0, 100, "2026-12-31"), trip(400, 500, "2027-01-10")])).toEqual([300, 300]);
+      expect(unrecorded([trip(0, 100, "2026-12-20"), trip(400, 500, "2027-01-01")])).toEqual([300, 300]);
+      expect(summaryOf([trip(0, 100, "2026-12-31"), trip(400, 500, "2027-01-10")], year)).toMatchObject({ businessShare: 2_500, moreThanHalf: false });
+      expect(unrecorded([reading(100, "2026-12-31"), trip(400, 500, "2027-01-01")])).toEqual([0, 300]);
+      expect(unrecorded([trip(0, 100, "2026-12-31"), reading(400, "2027-01-01")])).toEqual([300, 0]);
+    });
+
     it("geht zwischen zwei Einträgen an Silvester oder an Silvester und Neujahr nicht verloren", () => {
+      expect(unrecorded([reading(100, "2026-12-31"), reading(120, "2027-01-01")])).toEqual([20, 20]);
       expect(unrecorded([trip(0, 100, "2026-12-31"), trip(120, 200, "2026-12-31")])).toEqual([20, 0]);
       expect(unrecorded([trip(0, 100, "2026-12-31"), trip(120, 200, "2027-01-01")])).toEqual([20, 20]);
     });

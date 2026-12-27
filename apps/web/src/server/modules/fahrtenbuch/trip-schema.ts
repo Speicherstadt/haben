@@ -1,13 +1,13 @@
 import { kalenderjahr, VEHICLE_ASSIGNMENTS } from "@haben/core";
 import { z } from "zod";
 import { ERSTES_JAHR } from "../../../lib/jahre.ts";
-import { MAX_KM } from "../../../lib/fahrtenbuch.ts";
+import { MAX_KM, MAX_TEXT } from "../../../lib/fahrtenbuch.ts";
 
 /* Eingaben des Fahrtenbuchs (#1092). Je Art stehen nur die Angaben im Schema, die Haben zu ihr speichert. */
 
 const day = z.iso.date().refine((d) => kalenderjahr(d) >= ERSTES_JAHR, `Jahr vor ${ERSTES_JAHR}`);
 const km = z.number().int("Nur ganze Kilometer.").min(0).max(MAX_KM);
-const text = z.string().trim().max(300);
+const text = z.string().trim().max(MAX_TEXT, `Höchstens ${MAX_TEXT} Zeichen.`);
 const trip = { vehicleId: z.uuid(), startDate: day, endDate: day, startKm: km, endKm: km };
 
 /**

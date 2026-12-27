@@ -1,7 +1,7 @@
 import { formatKm, isLateTrip, LATE_AFTER_DAYS, type TripKind, type TripSpan } from "@haben/core";
 import { formatDate } from "../../lib/format.ts";
 import { ERSTES_DATUM } from "../../lib/jahre.ts";
-import { MAX_KM } from "../../lib/fahrtenbuch.ts";
+import { MAX_KM, MAX_TEXT } from "../../lib/fahrtenbuch.ts";
 import { datumFehler } from "../../lib/use-submit-check.ts";
 import type { TripInput } from "../../server/modules/fahrtenbuch/index.ts";
 
@@ -81,6 +81,8 @@ export function fahrtFehler(e: FahrtEingabe, heute: string) {
     endKm: fahrt ? endstandFehler(e) : null,
     destination: betrieblich && e.destination.trim() === "" ? "Trag das Ziel ein." : null,
     purpose: betrieblich && e.purpose.trim() === "" ? "Trag den Zweck ein." : null,
+    // Das Feld mit Vorschlägen begrenzt die Eingabe nicht wie die anderen
+    partner: betrieblich && e.partner.trim().length > MAX_TEXT ? `Kürze die Angabe auf höchstens ${MAX_TEXT} Zeichen.` : null,
   };
 }
 

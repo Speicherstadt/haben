@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { tripInputSchema } from "../../server/modules/fahrtenbuch/index.ts";
 import { type FahrtEingabe, fahrtAusLuecke, fahrtFehler, fahrtInput, folgenDerEingabe, kmStand, lueckeVorher, neueFahrt } from "./-fahrtenbuch-eingabe.ts";
 
 /* Formular „Fahrt eintragen“ (#1092). Alle Angaben sind erfunden. */
@@ -49,6 +50,16 @@ describe("Fahrt eintragen", () => {
     expect(offen({ startDate: "2026-05-21" })).toEqual(["startDate", "endDate"]);
     expect(offen({ startDate: "2026-05-11", endDate: "2026-05-10" })).toEqual(["endDate"]);
     expect(offen({ endKm: "10.000" })).toEqual(["endKm"]);
+  });
+
+  it("meldet zu viele Geschäftspartner am Feld, statt erst am Server zu scheitern", () => {
+    // Mehrere Kunden einer Fahrt stehen in einem Eintrag, hier zwölf mit zusammen 382 Zeichen
+    const partner = Array.from({ length: 12 }, (_, i) => `Beispielkunde ${i + 10} GmbH & Co. KG`).join(", ");
+    for (const wert of [partner, "x".repeat(300), "x".repeat(301)]) {
+      const passt = tripInputSchema.safeParse(fahrtInput(FAHRZEUG, fahrt({ partner: wert }))).success;
+      expect(offen({ partner: wert })).toEqual(passt ? [] : ["partner"]);
+    }
+    expect(offen({ partner, kind: "privat" })).toEqual([]);
   });
 
   it("schickt nur, was die Art speichert", () => {
