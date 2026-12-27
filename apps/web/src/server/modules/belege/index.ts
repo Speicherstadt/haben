@@ -20,6 +20,16 @@ export {
 export { dateiAngaben, extractedAt } from "./auslesung-merker.ts";
 export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
+export {
+  confirmHospitality,
+  currentHospitality,
+  hospitalityByDocument,
+  hospitalityConfirmSchema,
+  hospitalityNotice,
+  hospitalityVersions,
+  type HospitalityVersion,
+} from "./bewirtung.ts";
+export { hospitalityVoucherFile } from "./bewirtungsbeleg.ts";
 export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, belegtreffer, countDocuments, listDocuments } from "./belegliste.ts";
 export { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";
@@ -78,6 +88,7 @@ export {
 } from "./positionen.ts";
 export { auswertungsKontierung, splitLines } from "./splits.ts";
 export { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
+export { entnahmeMitSteuerDerDifferenz } from "./abrechnung-buchungsreife.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
 export { belegZeilen, kostenstellenDerPositionen, wirksameVorsteuer } from "./belegbuchung.ts";
 export { belegOhneSphaere } from "./beleg-sphaeren.ts";
@@ -102,6 +113,7 @@ export {
   wiederOeffnen,
   type OutgoingRow,
 } from "./inbox-ausgang.ts";
+export { ausgangsDateien, hochladenAusgang, type Hochgeladen, type UploadStand } from "./inbox-ausgang-hochladen.ts";
 export { rechnungUebernommen } from "./rechnung-uebernommen.ts";
 export { angabenFuerAusBeleg, einliefernGutschrift, type GutschriftEinlieferung } from "./gutschrift-uebernehmen.ts";
 export { eindeutigePruefen, eindeutigeUebernehmen, type EindeutigGeprueft, type EindeutigUebernommen } from "./inbox-ausgang-eindeutig.ts";

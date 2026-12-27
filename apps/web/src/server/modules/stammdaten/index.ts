@@ -172,7 +172,9 @@ export {
   markenAbsenderSpeichern,
   markenversand,
   markenversandFuerBeleg,
+  markenSignaturSetzen,
   markenVorlagenSetzen,
+  mailSignaturSchema,
   type MarkenAbsender,
   type MarkenVersand,
 } from "./markenprofil-versand.ts";
@@ -299,6 +301,15 @@ export {
   type ContactPerson,
   type ContactPersonInput,
 } from "./contact-persons.ts";
+export {
+  addContactFile,
+  contactFileInputSchema,
+  deleteContactFile,
+  listContactFiles,
+  loadContactFile,
+  updateContactFile,
+  type ContactFile,
+} from "./contact-files.ts";
 export {
   contactNoteTextSchema,
   createContactNote,
