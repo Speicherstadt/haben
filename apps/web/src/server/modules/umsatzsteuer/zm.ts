@@ -138,7 +138,7 @@ export function zmIssues(input: {
   }
   const gemeldet = input.zeilen.filter((z) => z.art === "S").reduce((s, z) => s + zmEuro(z.betrag), 0);
   if (input.kz21 === null) {
-    if (!input.befreit)
+    if (!input.befreit && !input.jahr)
       issues.push({ tone: "info", text: "Die Voranmeldungen des Quartals sind noch nicht alle gesendet; der Abgleich mit Kz 21 folgt danach." });
   } else if (Math.abs(gemeldet - zmEuro(input.kz21)) > input.zeilen.length + input.voranmeldungen) {
     issues.push({
@@ -278,9 +278,10 @@ export async function zmOverview(period: VatPeriod, q: Db | Tx = db) {
 export type ZmOverview = Awaited<ReturnType<typeof zmOverview>>;
 
 /**
- * Quartale, bei jährlicher Meldung Kalenderjahre, mit Umsätzen für die Meldung: Rechnungen mit Reverse Charge oder innergemeinschaftlicher Lieferung oder Ausbuchungen dazu (ohne aus Lexoffice
- * übernommene, deren Steuer dort gemeldet ist), sofern sie eine Meldezeile ergeben, dazu jeder Zeitraum, für das schon eine
- * Meldung übermittelt oder die Abgabe außerhalb von Haben vermerkt ist.
+ * Quartale, bei jährlicher Meldung Kalenderjahre, mit Umsätzen für die Meldung: Rechnungen mit Reverse Charge oder
+ * innergemeinschaftlicher Lieferung oder Ausbuchungen dazu (ohne aus Lexoffice übernommene, deren Steuer dort gemeldet ist),
+ * sofern sie eine Meldezeile ergeben, dazu jeder Zeitraum, für den schon eine Meldung übermittelt oder die Abgabe außerhalb
+ * von Haben vermerkt ist.
  */
 export async function zmZeitraeume(q: Db | Tx = db): Promise<(VatPeriod & { sent: boolean })[]> {
   const rc = and(inArray(schema.invoices.taxTreatment, ["reverse_charge", "ig_lieferung"]), isNull(schema.invoices.lexofficeVoucherId));

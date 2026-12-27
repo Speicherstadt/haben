@@ -113,7 +113,14 @@ export function withFrequency(settings: readonly VatFrequencySetting[], input: F
  * Zusammenfassende Meldung sprechen.
  */
 export async function saveFrequency(actor: string, input: FrequencyInput): Promise<{ orphanedDrafts: string[]; zmGrenzen: string[] }> {
-  const gespeichert = await withActor(actor, (tx) => saveFrequencyIn(tx, input));
+  const gespeichert = await withActor(actor, async (tx) => {
+    const ergebnis = await saveFrequencyIn(tx, input);
+    // Nur hier: Eine Einstellungsdatei darf die Wahl mitten im Jahr tragen, sie gilt dann ab dem nächsten
+    if (input.zmJaehrlich && !zmJaehrlich(await loadFrequencies(tx), input.year)) {
+      throw new VatError("Die jährliche Zusammenfassende Meldung gilt für ein ganzes Kalenderjahr; wähle „Gilt ab“ Januar.");
+    }
+    return ergebnis;
+  });
   return { ...gespeichert, zmGrenzen: input.zmJaehrlich ? await zmJahrGrenzen(input.year, db) : [] };
 }
 
@@ -124,11 +131,7 @@ function mitZmWahl(settings: readonly VatFrequencySetting[], input: FrequencyInp
   }
   const bisher = settingAt(settings, { year: input.year, month: input.fromMonth })?.zmJaehrlich ?? false;
   const neu = { ...input, zmJaehrlich: input.frequency === "keine" && (input.zmJaehrlich ?? bisher) };
-  const next = withFrequency(settings, neu);
-  if (input.zmJaehrlich && !zmJaehrlich(next, input.year)) {
-    throw new VatError("Die jährliche Zusammenfassende Meldung gilt für ein ganzes Kalenderjahr; wähle „Gilt ab“ Januar.");
-  }
-  return { input: neu, next };
+  return { input: neu, next: withFrequency(settings, neu) };
 }
 
 /** Eine gemeldete ZM bleibt, wie sie ist: Danach muss ihr Meldezeitraum, Quartal oder Kalenderjahr, noch gelten */

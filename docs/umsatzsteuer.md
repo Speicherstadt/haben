@@ -183,7 +183,7 @@ Haben fasst alles je USt-IdNr. des Kunden und Umsatzart zusammen und meldet voll
 | Zu einer gemeldeten USt-IdNr. fehlt die [Bestätigung des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen), oder sie ist nicht „gültig“ | Warnung; **Beim BZSt bestätigen** in der Karte **Meldezeilen** fragt die Nummern ab. Senden geht. Rückwirkend bestätigt das BZSt nichts |
 | Voranmeldungen des Quartals noch nicht alle gesendet | Hinweis; der Abgleich mit Kz 21 folgt danach. Bei Befreiung entfällt er |
 | Summe weicht von Kz 21 bzw. Kz 41 der gesendeten Voranmeldungen ab | Warnung. Bis zu einem Euro je Zeile und Voranmeldung ist Rundung; mehr heißt: Voranmeldung oder Meldung braucht eine Berichtigung. Die Meldung für das Kalenderjahr vergleicht Haben mit der gesendeten Umsatzsteuererklärung |
-| [Jährliche Meldung](#jährlich-bei-befreiung) über einer ihrer Grenzen | Warnung; klär mit dem Finanzamt, ob du je Quartal melden musst |
+| [Jährliche Meldung](#jährlich-bei-befreiung) über einer ihrer Grenzen | Warnung; klär mit dem Bundeszentralamt für Steuern, ob du je Quartal melden musst |
 | Mehr als 50.000 € Lieferungen im Quartal | Senden gesperrt: Die Meldung ist dann monatlich abzugeben (§ 18a Abs. 1 Satz 2 UStG), das kann Haben nicht; gib sie im BZStOnline-Portal ab |
 | Lieferungen im Quartal | Hinweis: Lagen sie in einem der vier vorangegangenen Quartale über 50.000 €, ist ebenfalls monatlich zu melden; für jede Lieferung gehört der Gelangensnachweis (§ 17a UStDV) zu den Unterlagen |
 

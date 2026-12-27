@@ -1489,14 +1489,17 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   it("übernimmt die jährliche Zusammenfassende Meldung (#2717)", async () => {
     await testinstanz();
     await leeren(sql)`truncate vat_frequencies`;
-    await sql`insert into vat_frequencies(year, from_month, frequency, zm_jaehrlich) values (2025, 1, 'keine', true), (2026, 4, 'keine', true)`;
+    await sql`insert into vat_frequencies(year, from_month, frequency, zm_jaehrlich) values
+      (2024, 1, 'keine', true), (2025, 1, 'vierteljaehrlich', false), (2026, 4, 'keine', true)`;
     const text = await exportierenUndNeu();
     await leeren(sql)`truncate vat_frequencies`;
 
     await instanzwechsel.importSettings(actor, text, HEUTE);
 
     expect(await sql`select year, from_month, zm_jaehrlich from vat_frequencies order by year`).toMatchObject([
-      { year: 2025, from_month: 1, zm_jaehrlich: true },
+      { year: 2024, from_month: 1, zm_jaehrlich: true },
+      { year: 2025, from_month: 1, zm_jaehrlich: false },
+      // Ab 2027 jährlich: So steht es da, wenn 2025 nachträglich auf Quartale zurückgeht
       { year: 2026, from_month: 4, zm_jaehrlich: true },
     ]);
   });

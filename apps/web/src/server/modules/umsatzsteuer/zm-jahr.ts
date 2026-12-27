@@ -38,7 +38,7 @@ export async function zmJahrGrenzen(year: number, q: Db | Tx): Promise<string[]>
     const folge =
       jahr < year
         ? `Dann ist für ${year} je Quartal zu melden (§ 18a Abs. 9 UStG).`
-        : "Jährlich melden darfst du nur, wenn das nicht zu erwarten war (§ 18a Abs. 9 UStG); klär mit dem Finanzamt, ob du je Quartal melden musst.";
+        : "Jährlich melden darfst du nur, wenn das nicht zu erwarten war (§ 18a Abs. 9 UStG); klär mit dem Bundeszentralamt für Steuern, ob du je Quartal melden musst.";
     const eu = summe(alle.filter(istZmUmsatz));
     if (eu > ZM_JAHR_EU_BIS) {
       texte.push(`Leistungen und Lieferungen an Unternehmer im EU-Ausland ${jahr} laut Buchungen ${formatEuro(eu)}, mehr als 15.000 €. ${folge}`);

@@ -218,6 +218,8 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung für das Kalenderjah
     await firma();
     await rechnung("2025-02-10", 100_000);
     expect(await texte(q1)).toMatch(/Voranmeldungen des Quartals sind noch nicht alle gesendet/);
+    // Die Seite des Kalenderjahrs verweist auf die Quartale, von deren Voranmeldungen sagt sie nichts
+    expect(await texte(jahr)).not.toMatch(/Voranmeldungen des Quartals/);
     await befreit();
     expect(await texte(q1)).toBe("");
   });
