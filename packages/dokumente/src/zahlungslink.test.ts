@@ -5,7 +5,7 @@ import { buildDunningPdf, dunningDraftPdfData, dunningPdfData, type DunningDocum
 import { TEXTS } from "./i18n.ts";
 import { asDraft, pdfData, renderInvoicePdf } from "./pdf.ts";
 import { quotePdfData } from "./quote.ts";
-import { qrSvg } from "./qr.ts";
+import { qrSvgNeben } from "./qr.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { dunningSheetText, type DunningSheetData, type SheetData, sheetText } from "./sheet-text.ts";
 import type { InvoiceDocument } from "./types.ts";
@@ -19,8 +19,19 @@ describe("Zahlungslink auf der Rechnung (#1912)", () => {
     const doc = rechnung();
     const data = pdfData(doc);
     const adresse = `https://paypal.me/musterfoto/${betrag(doc.totals.gross)}EUR?n=2026-034`;
-    expect(data).toMatchObject({ paymentLink: adresse, paymentLinkQr: qrSvg(adresse), paymentLinkLabel: "Bezahlen per PayPal", totalAmount: doc.totals.gross });
+    expect(data).toMatchObject({
+      paymentLink: adresse,
+      paymentLinkQr: qrSvgNeben(adresse, data.qr),
+      paymentLinkLabel: "Bezahlen per PayPal",
+      totalAmount: doc.totals.gross,
+    });
     expect(data.qr).not.toBeNull();
+  });
+
+  it("hat als QR-Code dasselbe Raster wie der GiroCode, damit beide gleich fein gedruckt werden", () => {
+    const raster = (svg: string | null) => svg?.match(/viewBox="0 0 (\d+) /)?.[1];
+    const data = pdfData(rechnung());
+    expect(raster(data.paymentLinkQr)).toBe(raster(data.qr));
   });
 
   it("fehlt ohne Eintrag und mit ausgeschaltetem Schalter; der GiroCode bleibt", () => {
@@ -120,6 +131,13 @@ describe("Zahlungslink auf der Mahnung (#1912)", () => {
     ["Klar (layout-basis.typ)", { layout: { id: "klar", optionen: { fassung: "standard" } } }],
   ])("ist im PDF anklickbar: %s", (_name, kopf) => {
     expect(Buffer.from(buildDunningPdf({ ...mahnung, ...kopf })).toString("latin1")).toContain("(https://paypal.me/musterfoto/205.00EUR?n=2026-034)");
+  });
+
+  it("hat auf der Mahnung als QR-Code dasselbe Raster wie der GiroCode", () => {
+    const data = dunningPdfData(mahnung);
+    const raster = (svg: string | null) => svg?.match(/viewBox="0 0 (\d+) /)?.[1];
+    expect(data.qr).not.toBeNull();
+    expect(raster(data.paymentLinkQr)).toBe(raster(data.qr));
   });
 
   it("fehlt mit ausgeschaltetem Schalter", () => {

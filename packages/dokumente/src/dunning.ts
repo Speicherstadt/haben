@@ -68,6 +68,16 @@ export function dunningPdfData(doc: DunningDocument) {
   }
 
   const account = seller.iban ? ` auf das Konto IBAN ${formatIban(seller.iban)}${seller.bic ? ` (BIC ${seller.bic})` : ""}` : "";
+  const girocode =
+    seller.iban && doc.options?.giroCode !== false
+      ? girocodeSvg({
+          name: accountHolder(seller),
+          iban: seller.iban,
+          ...(seller.bic ? { bic: seller.bic } : {}),
+          amount: amounts.total,
+          text: details.paymentDetails.reference,
+        })
+      : null;
   return {
     ...details,
     docTitle: `${title} zur ${worte.wort} ${doc.invoice.number}`,
@@ -97,17 +107,8 @@ export function dunningPdfData(doc: DunningDocument) {
       `Bitte überweisen Sie ${formatEuro(amounts.total)} bis zum ${formatDate(doc.dueDate)}${account} unter Angabe der ${documentType ? worte.wort : worte.nummer} ${doc.invoice.number}.`,
       ...(doc.invoice.skontoExpired ? [`Das Skonto aus der ${worte.wort} ist mit Ablauf der Skontofrist entfallen.`] : []),
     ].join(" "),
-    qr:
-      seller.iban && doc.options?.giroCode !== false
-        ? girocodeSvg({
-            name: accountHolder(seller),
-            iban: seller.iban,
-            ...(seller.bic ? { bic: seller.bic } : {}),
-            amount: amounts.total,
-            text: details.paymentDetails.reference,
-          })
-        : null,
-    ...paymentLinkData(doc.paymentLink, { betrag: amounts.total, nummer: doc.invoice.number, waehrung: "EUR" }, TEXTS.de, doc),
+    qr: girocode,
+    ...paymentLinkData(doc.paymentLink, { betrag: amounts.total, nummer: doc.invoice.number, waehrung: "EUR" }, TEXTS.de, doc, girocode),
     totalAmount: amounts.total,
     closing: doc.closing.trim(),
     closingFormatted: parseTextFormatting(doc.closing.trim()),

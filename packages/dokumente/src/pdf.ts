@@ -186,6 +186,24 @@ export function pdfData(doc: InvoiceDocument) {
         ],
       }
     : null;
+  // GiroCode nur für Rechnungen mit Zahlbetrag in Euro und Überweisungskonto (SEPA kennt nur Euro); nicht bei
+  // Lastschrift, sonst zahlt der Kunde doppelt
+  const girocode =
+    doc.kind === "rechnung" &&
+    doc.currency === "EUR" &&
+    doc.totals.gross > 0 &&
+    account.iban &&
+    doc.options?.giroCode !== false &&
+    !paid &&
+    !collectedByDirectDebit(doc)
+      ? girocodeSvg({
+          name: account.name,
+          iban: account.iban,
+          ...(account.bic ? { bic: account.bic } : {}),
+          amount: doc.totals.gross,
+          text: t.girocodeText(doc.number),
+        })
+      : null;
   return {
     ...body,
     // Bestehendes Pflichtfeld des Feldvertrags: auch eingefrorene v1-Layouts drucken und prüfen diesen Text.
@@ -196,25 +214,8 @@ export function pdfData(doc: InvoiceDocument) {
     meta,
     totals: { rows: totalRows, gross: { label: grossLabel(t.totalGross), value: t.money(doc.totals.gross) }, included, euroTax },
     payment: pdfPaymentText(doc, t),
-    // GiroCode nur für Rechnungen mit Zahlbetrag in Euro und Überweisungskonto (SEPA kennt nur Euro); nicht bei
-    // Lastschrift, sonst zahlt der Kunde doppelt
-    qr:
-      doc.kind === "rechnung" &&
-      doc.currency === "EUR" &&
-      doc.totals.gross > 0 &&
-      account.iban &&
-      doc.options?.giroCode !== false &&
-      !paid &&
-      !collectedByDirectDebit(doc)
-        ? girocodeSvg({
-            name: account.name,
-            iban: account.iban,
-            ...(account.bic ? { bic: account.bic } : {}),
-            amount: doc.totals.gross,
-            text: t.girocodeText(doc.number),
-          })
-        : null,
-    ...invoicePaymentLink(doc, t),
+    qr: girocode,
+    ...invoicePaymentLink(doc, t, girocode),
     totalAmount: doc.totals.gross,
   };
 }
