@@ -795,6 +795,9 @@ test("Beleg zu einer vorhandenen Anlage: gewählt, gespeichert, gebucht, beide S
 
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await page.getByRole("dialog", { name: "Beleg buchen?" }).getByRole("button", { name: "Buchen", exact: true }).click();
+  // Nach dem Buchen lädt die Seite neu; vorher ist das Feld schon gesperrt
+  await expect(page.getByText("Alle Belege geprüft: Es ist keiner mehr offen.")).toBeVisible();
+  await warteAufSeite(page);
   await expect(wahl).toBeDisabled();
   await page.getByRole("link", { name: "Kaffeeautomat", exact: true }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
