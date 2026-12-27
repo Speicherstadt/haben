@@ -15,13 +15,36 @@ import {
 } from "./test-storno-nach-korrektur.ts";
 
 /*
- * Kz 43 und 48 je Betrieb nach dem Storno einer Schlussrechnung (#4266): Das Storno nimmt auch die abgezogene Anzahlung zurück.
- * Sie teilt sich wie die Rechnung („PV“ 200,00 €, „LEHRE“ 100,00 €) und mindert, sobald sie erstattet ist oder in einer neuen
- * Schlussrechnung zählt.
+ * Kz 43 und 48 je Betrieb nach Korrektur und Storno einer Schlussrechnung (#4266): Die abgezogene Anzahlung zählt mit ihr und teilt
+ * sich wie sie („PV“ 200,00 €, „LEHRE“ 100,00 €), auch wenn die Korrektur sie bei EÜR ohne Kostenstelle bucht (#4140). Das Storno
+ * nimmt sie zurück, sobald sie erstattet ist oder in einer neuen Schlussrechnung zählt.
  */
 
-describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach dem Storno einer Schlussrechnung mit Anzahlung (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Korrektur und Storno einer Schlussrechnung mit Anzahlung (Postgres)", () => {
   const { pruefe } = stornoNachKorrektur(umgebung());
+
+  it.each([
+    { fall: SKR03_IST, weniger: 10_000, kennzahl: "kz48" },
+    { fall: SKR04_SOLL, weniger: 5_000, kennzahl: "kz43" },
+    { fall: SKR03_SOLL, weniger: 5_000, kennzahl: "kz48" },
+  ] as const)("Korrektur der „LEHRE“ über $weniger Cent nach einer Anzahlung, ohne Storno: Sie mindert nur „LEHRE“", ({ fall, weniger, kennzahl }) =>
+    pruefe(
+      fall,
+      [korrektur("2026-09-10", frei(-weniger, "LEHRE"))],
+      { PV: [20_000, 0, 0, 0], LEHRE: [10_000 - weniger, 0, 0, 0] },
+      { anzahlung: 15_000, kennzahl },
+    ),
+  );
+
+  // Die Teilleistung zählt im August ohne KOST1. Bei „LEHRE“ stehen von 100,00 € noch 50,00 €, die Korrektur nimmt auch davon die Hälfte
+  it.each([SKR03_IST, SKR04_SOLL])("Korrektur der „LEHRE“ nach einer Teilleistung ohne KOST1, $kontenrahmen $versteuerung: Sie folgt der Buchung", (fall) =>
+    pruefe(
+      fall,
+      [korrektur("2026-09-10", frei(-5_000, "LEHRE"))],
+      { PV: [10_000, 0, 0, 0], LEHRE: [2_500, 0, 0, 0], "Ohne KOST1": [-2_500, 0, 0, 0] },
+      { anzahlung: 15_000, teilleistung: true },
+    ),
+  );
 
   it("Schlussrechnung nach Anzahlung (150,00 €): Das Storno teilt, was noch gehalten wird, wie die Rechnung", () =>
     pruefe(

@@ -42,12 +42,20 @@ const STEUERFREI = {
 export function stornoNachKorrektur(u: ReturnType<typeof umgebung>) {
   const { firma, beleg, zahle, verrechne } = kost1Korrektur(u);
 
-  /** `anzahlung`: vorab berechnet, im August bezahlt und von der Rechnung abgezogen; `vorab`: Schritte vor der Rechnung */
+  /**
+   * `anzahlung`: vorab berechnet, im August bezahlt und von der Rechnung abgezogen, mit `teilleistung` als eigene Leistung im August;
+   * `vorab`: Schritte vor der Rechnung
+   */
   async function pruefe(
     fall: Fall,
     schritte: Schritt[],
     erwartet: Erwartet,
-    { kennzahl = "kz48", anzahlung, vorab = [] }: { kennzahl?: Kennzahl; anzahlung?: number; vorab?: Schritt[] } = {},
+    {
+      kennzahl = "kz48",
+      anzahlung,
+      teilleistung = false,
+      vorab = [],
+    }: { kennzahl?: Kennzahl; anzahlung?: number; teilleistung?: boolean; vorab?: Schritt[] } = {},
   ) {
     await firma(fall);
     const steuerfrei = STEUERFREI[kennzahl];
@@ -80,7 +88,10 @@ export function stornoNachKorrektur(u: ReturnType<typeof umgebung>) {
     }
 
     if (anzahlung) {
-      const angaben = { ...steuerfrei, variant: "abschlag", advanceType: "anzahlung", serviceFrom: null } as const;
+      const abschlag = teilleistung
+        ? ({ advanceType: "teilleistung", serviceFrom: "2026-08-20" } as const)
+        : ({ advanceType: "anzahlung", serviceFrom: null } as const);
+      const angaben = { ...steuerfrei, variant: "abschlag", ...abschlag } as const;
       ids.set("Anzahlung", await beleg([frei(anzahlung)], "2026-08-20", undefined, angaben));
       await zahle(await idVon("Anzahlung"), anzahlung, "2026-08-25");
     }
