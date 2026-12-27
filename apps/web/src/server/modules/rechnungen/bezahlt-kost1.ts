@@ -79,14 +79,14 @@ const brutto = (stand: Kost1JeSatz, rate?: BasisPoints): Brutto[] =>
   (rate === undefined ? [...stand.values()].flat() : (stand.get(rate) ?? [])).map(({ kost1, base, tax }) => ({ kost1, betrag: base + tax }));
 const bruttoSumme = (betraege: readonly Brutto[]) => betraege.reduce((summe, { betrag }) => summe + betrag, 0);
 
-/** Höchstens bis `grenze`, auch im Minus (Nachlass); bei anderem Vorzeichen nichts */
-const begrenzt = (betrag: number, grenze: number) => (betrag > 0 ? Math.max(0, Math.min(betrag, grenze)) : Math.min(0, Math.max(betrag, grenze)));
-
-/** Verteilt vom Rest eines Satzes nach `vorrang`, jeder KOST1 höchstens bis zu dem, was ihr brutto noch fehlt; der Rest bleibt übrig */
+/**
+ * Verteilt vom Rest eines Satzes nach `vorrang`, jeder KOST1 höchstens bis zu dem, was ihr brutto noch fehlt; der Rest bleibt übrig. Ein
+ * Nachlass (im Minus) zählt ganz, auch wenn seiner KOST1 zu einem anderen Satz noch etwas fehlt.
+ */
 function vergib(rest: TaxShare | undefined, vorrang: readonly Brutto[], fehlt: readonly Brutto[]): Kost1JeSatz {
   if (!rest) return new Map();
   const offen = (kost1: string | null) => bruttoSumme(fehlt.filter((f) => f.kost1 === kost1));
-  const empfaenger = vorrang.map(({ kost1, betrag }) => ({ kost1, betrag: begrenzt(betrag, offen(kost1)) }));
+  const empfaenger = vorrang.map(({ kost1, betrag }) => ({ kost1, betrag: betrag > 0 ? Math.max(0, Math.min(betrag, offen(kost1))) : betrag }));
   const ganz = rest.base + rest.tax;
   const betrag = Math.min(ganz, bruttoSumme(empfaenger));
   if (betrag <= 0) return new Map();
@@ -115,7 +115,7 @@ function allesErledigt(stand: Kost1JeSatz, entgelt: Kost1JeSatz, rechnung: Kost1
 
   const zugefallen = kost1Summe(stand, minus(entgelt));
   const stufen = [
-    ...zuViel.map((rate) => ({ rate, vorrang: brutto(zugefallen, rate) })),
+    ...zuViel.map((rate) => ({ rate, vorrang: brutto(zugefallen, rate).filter(({ betrag }) => betrag > 0) })),
     ...bezahlt.filter(({ rate }) => !zuViel.includes(rate)).map(({ rate }) => ({ rate, vorrang: brutto(entgelt, rate) })),
   ];
   const verteilt = stufen.reduce<Kost1JeSatz>(
