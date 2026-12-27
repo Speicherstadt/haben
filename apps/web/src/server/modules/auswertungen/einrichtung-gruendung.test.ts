@@ -224,6 +224,23 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
   });
 
   describe.each(KR)("Grenzen, %s", (kr, k) => {
+    it("eine Sacheinlage am Gründungstag: keine Eröffnungsbilanz statt einer nur mit dem Baranteil", async () => {
+      await speichern(antworten(kr));
+      await sql`update company set founded_on = ${VOLL.tag}`;
+      for (const account of [k.gesellschafter, kr === "SKR03" ? "3980" : "1140"])
+        await hand([
+          { account, debit: 1_250_000, credit: 0 },
+          { account: k.kapital, debit: 0, credit: 1_250_000 },
+        ]);
+      expect(await buchhaltung.gebuchteBargruendung()).toBeNull();
+    });
+    it("gleichzeitig in zwei Aufrufen bestätigt: nur einer bucht", async () => {
+      await speichern(antworten(kr, VOLL));
+      const ids = [await eingang(2_500_000, "Stammeinlage"), await eingang(2_500_000, "Anzahlung Projekt")];
+      const ergebnisse = await Promise.allSettled(ids.map((id) => bestaetigen.bestaetigeVorschlaege(actor, [id])));
+      expect(ergebnisse.filter((e) => e.status === "fulfilled")).toHaveLength(1);
+      expect((await salden())[k.gesellschafter]).toBe(0);
+    });
     it("zusammen bestätigte Eingänge buchen nicht mehr als die offene Einlage", async () => {
       await speichern(antworten(kr, VOLL));
       const ids = [await eingang(2_500_000, "Stammeinlage"), await eingang(2_500_000, "Anzahlung Projekt")];

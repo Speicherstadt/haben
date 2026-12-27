@@ -1,3 +1,4 @@
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
 import { gewinnermittlungImJahr, currentYear, type Kontenrahmen, type Rechtsform } from "@haben/core";
 import { createFileRoute, Link, redirect, useRouter, type LinkProps } from "@tanstack/react-router";
@@ -81,7 +82,11 @@ function EinrichtungPage() {
       const entwuerfe = orphanedDrafts.length > 0;
       if (!entwuerfe && !gruendung) return router.navigate(ziel);
       setGespeichert({ entwuerfe });
-      setNotice({ tone: "info", text: gespeichertText(gruendung !== undefined, orphanedDrafts) });
+      // „Fertig“ verschwindet, der Fokus geht auf die Meldung
+      setNotice({
+        ...meldungMitFokus(gespeichertText(gruendung !== undefined, orphanedDrafts), titel.current?.closest("form") ?? null),
+        tone: entwuerfe ? "info" : "ok",
+      });
     });
   }
 
@@ -235,9 +240,9 @@ function Rueckfrage({
     >
       {gruendung && (
         <p>
-          Haben speichert deine Antworten und bucht das Stammkapital. Rechtsform, Kontenrahmen und Beginn des Wirtschaftsjahres stehen damit fest,
-          Kleinunternehmer und Versteuerung lassen sich im Jahr der Buchung nicht mehr umstellen. Klär vorher, was davon noch offen ist. Die Buchung lässt sich
-          unter Buchungen stornieren, nicht ändern.
+          Haben speichert deine Antworten und bucht das Stammkapital. Rechtsform, Kontenrahmen und Beginn des Wirtschaftsjahres stehen damit fest. Im Jahr der
+          Buchung lässt sich die Versteuerung nicht mehr umstellen und Kleinunternehmer nicht mehr einschalten. Klär vorher, was davon noch offen ist. Die
+          Buchung lässt sich unter Buchungen stornieren, nicht ändern.
         </p>
       )}
       {geaendert.length > 0 && (

@@ -2,7 +2,7 @@ import { formatEuro } from "@haben/core";
 import { withActor } from "../../db/actor.ts";
 import { BESTAETIGEN_HOECHSTENS } from "../../../lib/bestaetigen-grenze.ts";
 import type { Tx } from "../../db/index.ts";
-import { offeneEinlage } from "../buchhaltung/index.ts";
+import { lockOpenings, offeneEinlage } from "../buchhaltung/index.ts";
 import { listAccounts, ownAccounts } from "./accounts.ts";
 import { allocateIn, allocateSplitIn, type Part } from "./allocation.ts";
 import { allocateTransferIn } from "./transfers.ts";
@@ -23,6 +23,8 @@ export type NurWenn = (zeile: Zeile | undefined, items: Awaited<ReturnType<typeo
 async function pruefeEinlagen(tx: Tx, bestaetigungen: readonly Bestaetigung[]) {
   const summe = bestaetigungen.reduce((sum, b) => sum + ("input" in b && b.stammeinlage ? b.input.amount : 0), 0);
   if (summe === 0) return;
+  // Sperre der Hash-Kette, die jede Buchung ohnehin nimmt: Zwei gleichzeitige Aufrufe sähen sonst dieselbe offene Einlage
+  await lockOpenings(tx);
   const offen = await offeneEinlage(tx);
   if (summe > offen)
     throw new BankError(

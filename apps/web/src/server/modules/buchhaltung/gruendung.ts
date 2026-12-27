@@ -66,8 +66,11 @@ export async function gebuchteBargruendung(q: Db | Tx = db): Promise<(Bargruendu
     .orderBy(asc(l.id));
   const buchungen = new Map<string, ManualLine[]>();
   for (const { entryId, ...line } of rows) buchungen.set(entryId, [...(buchungen.get(entryId) ?? []), line]);
-  const teile = [...buchungen.values()].map((lines) => bargruendungAus(kontenrahmen, lines)).filter((teil) => teil !== null);
-  if (teile.length === 0) return null;
+  // Nur was das gezeichnete Kapital bucht; ist darunter etwas anderes als Bargründung, etwa eine Sacheinlage, wäre die Bilanz unvollständig
+  const { gezeichnet } = KAPITAL_KONTEN[kontenrahmen];
+  const kapital = [...buchungen.values()].filter((lines) => lines.some((line) => line.account === gezeichnet));
+  const teile = kapital.map((lines) => bargruendungAus(kontenrahmen, lines)).filter((teil) => teil !== null);
+  if (teile.length === 0 || teile.length < kapital.length) return null;
   return {
     stammkapital: teile.reduce((sum, teil) => sum + teil.stammkapital, 0),
     eingefordert: teile.reduce((sum, teil) => sum + teil.eingefordert, 0),

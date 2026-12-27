@@ -793,7 +793,7 @@ test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der
   await expect(dialog).toContainText("Gezeichnetes Kapital");
   await expect(dialog).toContainText("25.000,00");
   await dialog.getByRole("button", { name: "Buchen" }).click();
-  await expect(page.getByText(/^Stammkapital gebucht\./)).toBeVisible();
+  await expect(page.locator(".banner", { hasText: "Stammkapital gebucht." })).toBeFocused();
   await page.getByRole("link", { name: "Weiter" }).click();
   await page.waitForURL("**/einstellungen?bereich=bereiche");
 
@@ -816,7 +816,7 @@ test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der
     await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash)
       values (${konto!.id}, ${abruf!.id}, ${day(-15)}, 2500000, 'Erika Musterfrau', 'DE02120300000000202051', 'Stammeinlage', 'gruendung')`;
     await gehe(page, "/bank");
-    await page.getByRole("button", { name: /^Bestätigen: Erika Musterfrau/ }).click();
+    await page.getByRole("button", { name: "Bestätigen: Erika Musterfrau, Einlage auf das Stammkapital", exact: true }).click();
     await expect(page.getByText("Ein Umsatz bestätigt und gebucht.")).toBeVisible();
     const [saldo] = await sql`select sum(debit - credit)::int as offen from journal_lines where account in ('0730', '3510')`;
     expect(saldo!.offen).toBe(0);
