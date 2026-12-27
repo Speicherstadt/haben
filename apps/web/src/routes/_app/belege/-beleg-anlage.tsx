@@ -17,6 +17,7 @@ import {
   positionenDerAnlage,
 } from "./-beleg-anlagen.ts";
 import type { PositionState } from "./-beleg-positionen.ts";
+import { VorhandeneAnlage } from "./-beleg-anlage-vorhanden.tsx";
 import { mitWaehrung, positionsNummern } from "./-beleg-positionen-zellen.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -47,6 +48,7 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
   const mehrere = anlagen.length > 1;
   const aufteilbar = !f.readOnly && !mehrere && positionenDerAnlage(anlagen[0]!, anlagen, positionen).length > 1;
   const nurEine = nurEinAnlagegut(f);
+  const neue = anlagen.some((a) => !a.assetId);
   const aufteilen = () => {
     uebernehmen(f, jePositionEineAnlage(anlagen, positionen));
     // Der Knopf verschwindet; weiter geht es beim ersten Anlagegut
@@ -68,18 +70,20 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
           </button>
         </div>
       )}
-      <p className="small muted" style={{ margin: 0 }}>
-        {mehrere && nurEine
-          ? `${nurEine} bucht Haben nur ein Anlagegut. Entferne die übrigen. Beim Buchen entsteht es im `
-          : mehrere
-            ? "Beim Buchen entsteht je Anlagegut ein Eintrag im "
-            : aufteilbar && nurEine
-              ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
-              : "Beim Buchen entsteht die Anlage im "}
-        <Link to="/anlagen">Anlagenverzeichnis</Link>, abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst du
-        bis zur ersten AfA an der Anlage.
-        {!mehrere && !aufteilbar && !f.readOnly && !nurEine && " Stehen mehrere Anlagegüter auf der Rechnung, erfasse je Gerät eine Position."}
-      </p>
+      {neue && (
+        <p className="small muted" style={{ margin: 0 }}>
+          {mehrere && nurEine
+            ? `${nurEine} bucht Haben nur ein Anlagegut. Entferne die übrigen. Beim Buchen entsteht es im `
+            : mehrere
+              ? "Beim Buchen entsteht je Anlagegut ein Eintrag im "
+              : aufteilbar && nurEine
+                ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
+                : "Beim Buchen entsteht die Anlage im "}
+          <Link to="/anlagen">Anlagenverzeichnis</Link>, abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst
+          du bis zur ersten AfA an der Anlage.
+          {!mehrere && !aufteilbar && !f.readOnly && !nurEine && " Stehen mehrere Anlagegüter auf der Rechnung, erfasse je Gerät eine Position."}
+        </p>
+      )}
     </>
   );
 }
@@ -127,8 +131,12 @@ function Angaben({
   platzhalter?: string;
 }) {
   const aendern = (patch: Partial<Omit<AnlageAngabe, "key">>) => f.touch(f.setAnlagen)(anlageAendern(f.anlagen, anlage.key, patch));
+  const wahl = <VorhandeneAnlage anlage={anlage} vorhandene={data.vorhandeneAnlagen} readOnly={f.readOnly} onChange={aendern} />;
+  // Bezeichnung, Art und Abschreibung einer vorhandenen Anlage stehen fest
+  if (anlage.assetId) return wahl;
   return (
     <>
+      {wahl}
       <Field label="Bezeichnung der Anlage" style={{ gridColumn: "1 / -1" }}>
         {(control) => (
           <input

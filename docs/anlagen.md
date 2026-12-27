@@ -183,6 +183,35 @@ Die Anlage übernimmt Datum und Betrag vom Beleg, bei [mehreren Anlagegütern](#
 
 Gutschriften zu Anlagen, etwa ein nachträglicher Rabatt, werden nicht unterstützt.
 
+### Nachträgliche Anschaffungskosten
+
+Kosten, die erst nach dem Kauf anfallen und zum selben Gerät gehören, erhöhen dessen Anschaffungskosten ([§ 255 Abs. 1 Satz 2 HGB](https://www.gesetze-im-internet.de/hgb/__255.html)). Buche die spätere Rechnung mit der Kategorie **Anlagegut** und wähle unter **Kosten gehören zu** die vorhandene Anlage statt **Neues Anlagegut**. Bei mehreren Anlagegütern auf der Rechnung geht das für jedes einzeln.
+
+Was es ist, entscheidest du, im Zweifel mit der Steuerberatung:
+
+| Die Rechnung ist für | Dann ist es | In Haben |
+| --- | --- | --- |
+| etwas, das allein nutzbar ist, etwa ein zweites Gerät | ein eigenes Wirtschaftsgut | **Neues Anlagegut** |
+| Kosten, um das vorhandene Gerät zu erwerben oder betriebsbereit zu machen, etwa Fracht oder Montage, oder ein fest eingebautes Zusatzteil | nachträgliche Anschaffungskosten | vorhandene Anlage wählen |
+| Reparatur, Wartung oder Ersatz eines Teils | Erhaltungsaufwand, sofort Ausgabe | andere Kategorie, etwa **Reparatur und Instandhaltung** |
+
+Haben bucht auf das Anlagekonto der Anlage und rechnet ab dem Wirtschaftsjahr des Buchungstags mit den höheren Kosten. Gebuchte AfA bleibt, wie sie ist.
+
+- **Lineare AfA:** Restbuchwert und neue Kosten verteilen sich auf die restliche Nutzungsdauer, als wären die Kosten am Jahresanfang angefallen (R 7.4 Abs. 9 Satz 3 EStR, [H 7.3 EStH](https://esth.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/3-Gewinn-4-7i/Paragraf-7/inhalt.html)). Die Nutzungsdauer ändert sich nicht.
+- **Degressive AfA:** Der Satz gilt für Restbuchwert und neue Kosten zusammen.
+- **GWG:** Spätere Kosten sind im Jahr, in dem sie anfallen, voll Betriebsausgabe (R 6.13 Abs. 4 EStR). Im Jahr der Anschaffung zählt die Summe für die Grenze von 800 €.
+- **Sammelposten:** Spätere Kosten kommen in den Sammelposten ihres Jahres und laufen fünf Jahre (R 6.13 Abs. 5 EStR). Im Jahr der Anschaffung zählt die Summe für die Grenze von 1.000 €.
+
+Beispiel: Ein Automat für 3.000,00 € vom Juli 2025 läuft fünf Jahre, die AfA 2025 beträgt 300,00 €. Im November 2026 kommen 600,00 € dazu. Auf die restlichen 54 Monate verteilen sich 2.700,00 € + 600,00 € = 3.300,00 €, für 2026 also 733,33 €.
+
+Die Seite der Anlage verlinkt alle Belege. Haben lehnt die Buchung ab, wenn
+
+- die AfA des Jahres schon gebucht ist,
+- die Nutzungsdauer abgelaufen, die Anlage abgegangen oder ein digitales Wirtschaftsgut schon im Vorjahr abgeschrieben ist,
+- die Anlage nach der Staffel für Elektrofahrzeuge abgeschrieben wird und die Kosten nach dem Jahr der Anschaffung anfallen,
+- der Anlage ein Investitionsabzugsbetrag zugeordnet ist oder sie Sonder-AfA hat und die Kosten nach dem Jahr der Anschaffung anfallen,
+- die Positionen eine andere Kostenstelle haben als die Anlage oder die Anlage auf einem Konto eines früheren Kontenrahmens steht.
+
 ### Mehrere Anlagegüter auf einer Rechnung
 
 Jedes Gerät, das für sich bewertet wird, ist ein eigenes Wirtschaftsgut mit eigener AfA und eigenem Abgang. Stehen zwei Notebooks auf einer Rechnung, erfasst du je Gerät eine Position mit der Kategorie **Anlagegut** und klickst unter den Positionen auf **Auf mehrere Anlagegüter aufteilen**. Jede Position wird damit ein Anlagegut mit eigenen Angaben.
