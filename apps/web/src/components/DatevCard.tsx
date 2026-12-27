@@ -97,13 +97,6 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
           setSaved(false);
         }}
       />
-      <DatevAusNummer
-        an={ausNummer}
-        onChange={(an) => {
-          setAusNummer(an);
-          setSaved(false);
-        }}
-      />
       {ab !== null && (
         <Field
           label="Sammelkreditor für Belege ohne Lieferant"
@@ -129,6 +122,13 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
           )}
         </Field>
       )}
+      <DatevAusNummer
+        an={ausNummer}
+        onChange={(an) => {
+          setAusNummer(an);
+          setSaved(false);
+        }}
+      />
       {betroffen.length > 0 && <DatevBestaetigung jahre={betroffen} bestaetigt={bestaetigt} onChange={setBestaetigt} error={pruefung.error("bestaetigt")} />}
       <div className="actions">
         <button type="submit" className="btn" disabled={busy || saved}>
@@ -324,9 +324,9 @@ function DatevAusNummer({ an, onChange }: { an: boolean; onChange: (an: boolean)
         Debitor und Kreditor aus Kunden- und Lieferantennummer
       </label>
       <span id={hintId} className="field-hint">
-        Haben nimmt beim Vergeben die Nummer des Kontakts, wenn sie frei ist und nur aus Ziffern besteht (Debitor {debitor.von} bis {debitor.bis}, Kreditor{" "}
-        {kreditor.von} bis {kreditor.bis}), sonst die nächste freie. Beim Lieferanten zählt das Feld Lieferantennummer, auch wenn darin deine Kundennummer bei
-        ihm steht. Vergebene Nummern bleiben.
+        Beim Export und bei „Nummer vergeben“ am Kontakt wird dessen Nummer zum Personenkonto, wenn sie frei ist und fünf Ziffern hat (Debitor {debitor.von} bis{" "}
+        {debitor.bis}, Kreditor {kreditor.von} bis {kreditor.bis}), sonst die nächste freie. Steht als Lieferantennummer deine Kundennummer beim Lieferanten,
+        wird sie zum Kreditor. Vergebene Nummern bleiben.
       </span>
     </div>
   );

@@ -867,11 +867,18 @@ test("Kontakt: Mit dem Schalter beim DATEV-Export kommt der Debitor aus der Kund
   await page.getByLabel("Kundennummer", { exact: true }).fill("10023");
   await weitereAngabenOeffnen(page);
   const debitor = page.getByLabel("DATEV-Debitor", { exact: true });
-  await expect(debitor).toHaveAttribute("placeholder", "nächste freie: 10023");
+  await expect(debitor).toHaveAttribute("placeholder", "wie Kundennummer: 10023");
   await page.getByRole("button", { name: "Nummer vergeben: Debitor" }).click();
   await expect(debitor).toHaveValue("10023");
   await page.getByLabel("Kundennummer", { exact: true }).fill("10024");
   await expect(debitor).toHaveValue("10024");
+  // Zugeklappt folgt auch die Überschrift
+  const summary = page.locator("details.weitere-angaben > summary");
+  await summary.click();
+  await page.getByLabel("Kundennummer", { exact: true }).fill("10026");
+  await expect(summary).toContainText("DATEV-Debitor 10026");
+  await page.getByLabel("Kundennummer", { exact: true }).fill("10024");
+  await expect(summary).toContainText("DATEV-Debitor 10024");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   await go(new URL(page.url()).pathname);

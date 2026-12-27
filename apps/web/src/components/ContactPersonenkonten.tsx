@@ -9,6 +9,9 @@ const ROLLEN = ["debitor", "kreditor"] as const satisfies readonly Personenkonto
 /** Rolle am Kontakt, zu der das Personenkonto gehört */
 const KONTAKTROLLE = { debitor: "Kunde", kreditor: "Lieferant" } as const;
 
+/** Feld am Kontakt, aus dem der Vorschlag kommen kann (#4174) */
+const QUELLE = { debitor: "Kundennummer", kreditor: "Lieferantennummer" } as const;
+
 type Gespeichert = Pick<ContactInput, "debitorNr" | "kreditorNr">;
 
 /** Eingabe je Rolle; `vergeben`: „Nummer vergeben“ gewählt, `text` ist dann nur der Vorschlag */
@@ -48,6 +51,8 @@ export interface PersonenkontenStand {
   /** Nächste freie Nummern; null, solange sie laden */
   naechste: Record<PersonenkontoRolle, number | null> | null;
   fehler: PersonenkontoFehler | null;
+  /** Kunden- bzw. Lieferantennummer, die als Personenkonto in Frage kommt (#4174); leer = keine */
+  eigene?: Record<PersonenkontoRolle, string>;
   /** Eine Nummer wurde geändert: Die Meldung dazu gilt nicht mehr */
   onBearbeitet?: () => void;
 }
@@ -66,7 +71,7 @@ export interface PersonenkontenProps extends PersonenkontenStand {
  * ausgeblendet im Formular, damit Zurückwählen die Eingabe wiederbringt und nicht als Änderung zählt; beim Speichern geht es
  * nicht mit (kontaktEingaben), und eine gespeicherte Nummer bleibt am Kontakt.
  */
-export function ContactPersonenkonten({ gespeichert, werte, onWerte, onVergeben, rollen, naechste, fehler, onBearbeitet }: PersonenkontenProps) {
+export function ContactPersonenkonten({ gespeichert, werte, onWerte, onVergeben, rollen, naechste, fehler, eigene, onBearbeitet }: PersonenkontenProps) {
   const gewaehlt = ROLLEN.filter((rolle) => rollen[rolle]);
   const bereiche = gewaehlt.map((rolle) => `${PERSONENKONTO_LABEL[rolle]} ${PERSONENKONTO_BEREICH[rolle].von} bis ${PERSONENKONTO_BEREICH[rolle].bis}`);
   const behalten = ROLLEN.filter((rolle) => !rollen[rolle] && gespeichert[`${rolle}Nr`] != null);
@@ -80,6 +85,7 @@ export function ContactPersonenkonten({ gespeichert, werte, onWerte, onVergeben,
             // An einem Kontakt mit Nummer nichts anbieten: Ab dem ersten Export ist sie fest
             vorschlag={gespeichert[`${rolle}Nr`] == null ? (naechste?.[rolle] ?? null) : null}
             fehler={fehler?.rolle === rolle ? fehler : null}
+            eigene={eigene?.[rolle]}
             onWert={(wert) => {
               onWerte({ ...werte, [rolle]: wert });
               onBearbeitet?.();
@@ -90,7 +96,7 @@ export function ContactPersonenkonten({ gespeichert, werte, onWerte, onVergeben,
       ))}
       <div className="field-hint" style={{ gridColumn: "1 / -1" }}>
         <p id="personenkonten-hint" hidden={gewaehlt.length === 0} style={{ margin: 0 }}>
-          Personenkonten für den DATEV-Export an die Steuerberatung, getrennt von Kunden- und Lieferantennummer. {`Optional, ${bereiche.join(", ")}.`}
+          Personenkonten für den DATEV-Export an die Steuerberatung, eigene Felder neben Kunden- und Lieferantennummer. {`Optional, ${bereiche.join(", ")}.`}
         </p>
         {/* Folge der Rolle weiter oben: steht leer bereit, damit der Screenreader sie ansagt */}
         <div aria-live="polite" style={{ marginTop: behalten.length > 0 ? 8 : 0 }}>
@@ -110,6 +116,7 @@ function PersonenkontoFeld({
   wert,
   vorschlag,
   fehler,
+  eigene,
   onWert,
   onVergeben,
 }: {
@@ -117,12 +124,14 @@ function PersonenkontoFeld({
   wert: PersonenkontoEingaben[PersonenkontoRolle];
   vorschlag: number | null;
   fehler: PersonenkontoFehler | null;
+  eigene: string | undefined;
   onWert: (wert: PersonenkontoEingaben[PersonenkontoRolle]) => void;
   onVergeben: (() => void) | undefined;
 }) {
   const feld = useRef<HTMLInputElement>(null);
   const label = PERSONENKONTO_LABEL[rolle];
   const { von, bis } = PERSONENKONTO_BEREICH[rolle];
+  const herkunft = String(vorschlag) === eigene ? `wie ${QUELLE[rolle]}` : "nächste freie";
   return (
     <Field
       label={`DATEV-${label}`}
@@ -175,7 +184,7 @@ function PersonenkontoFeld({
             onChange={(e) => onWert({ text: e.target.value, vergeben: false })}
             inputMode="numeric"
             autoComplete="off"
-            placeholder={vorschlag === null ? `optional, ${von} bis ${bis}` : `nächste freie: ${vorschlag}`}
+            placeholder={vorschlag === null ? `optional, ${von} bis ${bis}` : `${herkunft}: ${vorschlag}`}
             className="mono"
           />
           {wert.vergeben && <input type="hidden" name={`${rolle}NrVergeben`} value="ja" />}

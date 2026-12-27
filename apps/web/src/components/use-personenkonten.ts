@@ -39,8 +39,11 @@ export function usePersonenkonten(initial: ContactInput, offen: boolean, neu: bo
     if (jetzt.kundennummer !== kundennummer || jetzt.lieferantennummer !== lieferantennummer || jetzt.kundennummerVergeben !== kundennummerVergeben)
       setEigene(jetzt);
   }
+  // Einmal geöffnet, lädt auch zugeklappt nach: Die Überschrift nennt die gewählte Nummer
+  const geoeffnet = useRef(offen);
   useEffect(() => {
-    if (offen) laden();
+    geoeffnet.current ||= offen;
+    if (geoeffnet.current) laden();
   }, [offen, laden]);
 
   /**
@@ -70,6 +73,7 @@ export function usePersonenkonten(initial: ContactInput, offen: boolean, neu: bo
     rollen: { debitor: rollen.isCustomer, kreditor: rollen.isSupplier },
     naechste,
     fehler,
+    eigene: { debitor: kundennummer, kreditor: lieferantennummer },
     onBearbeitet: zuruecksetzen,
   };
   return { rollen, setRollen, stand, zeigen, zuruecksetzen, nummernLesen };
