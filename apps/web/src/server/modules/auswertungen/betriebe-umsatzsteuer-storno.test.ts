@@ -10,13 +10,14 @@ import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
  * September bis Dezember, dazu die Voranmeldung als Gegenprobe.
  */
 
-type Beleg = "Rechnung" | "Korrektur 1" | "Korrektur 2" | "Storno der Rechnung" | "Storno der Korrektur 1" | "Storno der Korrektur 2";
+type Beleg = "Rechnung" | "Korrektur 1" | "Korrektur 2" | "Storno der Rechnung" | "Storno der Korrektur 1" | "Storno der Korrektur 2" | "Storno der Anzahlung";
 type Schritt =
   | { zahlung: Beleg; betrag: number; tag: string }
   | { verrechnung: Beleg; betrag: number; tag: string }
   | { korrektur: Position[]; tag: string }
   | { storno: string }
-  | { neueSchlussrechnung: string };
+  | { stornoDerAnzahlung: string }
+  | { neueSchlussrechnung: string; leistung?: string; storniertAm?: string };
 /** Je Gruppe September bis Dezember 2026 */
 type JeMonat = [number, number, number, number];
 type Erwartet = { PV: JeMonat; LEHRE: JeMonat; "Ohne KOST1"?: JeMonat };
@@ -78,8 +79,11 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Storno und Korre
       else if ("korrektur" in s) {
         korrekturen.push(await beleg(s.korrektur, s.tag, rechnung, steuerfrei));
         ids.set(`Korrektur ${korrekturen.length}` as Beleg, korrekturen.at(-1)!);
-      } else if ("neueSchlussrechnung" in s)
-        await beleg([frei(20_000, "PV"), frei(10_000, "LEHRE")], s.neueSchlussrechnung, undefined, { ...art, serviceFrom: s.neueSchlussrechnung });
+      } else if ("neueSchlussrechnung" in s) {
+        const angaben = { ...art, serviceFrom: s.leistung ?? s.neueSchlussrechnung };
+        const neu = await beleg([frei(20_000, "PV"), frei(10_000, "LEHRE")], s.neueSchlussrechnung, undefined, angaben);
+        if (s.storniertAm) await u.invoices.cancelInvoice(actor, neu, s.storniertAm);
+      } else if ("stornoDerAnzahlung" in s) ids.set("Storno der Anzahlung", (await u.invoices.cancelInvoice(actor, abzug[0]!, s.stornoDerAnzahlung)).id);
       else {
         ids.set("Storno der Rechnung", (await u.invoices.cancelInvoice(actor, rechnung, s.storno)).id);
         for (const [i, id] of korrekturen.entries()) {
@@ -272,6 +276,68 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Storno und Korre
         zahlung("2026-12-10", "Storno der Rechnung", -15_000),
       ],
       { PV: [...PV], LEHRE: [...LEHRE] },
+      { anzahlung: 15_000 },
+    ),
+  );
+
+  // Bis zur ersten neuen Schlussrechnung hält Haben die Anzahlung, danach zählt sie dort. Die zweite ändert daran nichts
+  it("neue Schlussrechnung mit derselben Anzahlung, wieder storniert, danach eine zweite: Es zählt die erste", () =>
+    pruefe(
+      SKR03_IST,
+      [
+        zahlung("2026-09-05", "Rechnung", 15_000),
+        korrektur("2026-09-10", frei(-5_000, "LEHRE")),
+        zahlung("2026-09-12", "Korrektur 1", -5_000),
+        STORNO,
+        { neueSchlussrechnung: "2026-11-01", storniertAm: "2026-11-20" },
+        { neueSchlussrechnung: "2026-12-01" },
+        zahlung("2026-12-05", "Storno der Korrektur 1", 5_000),
+        zahlung("2026-12-10", "Storno der Rechnung", -15_000),
+      ],
+      { PV: [20_000, 0, 0, 0], LEHRE: [5_000, 0, 0, 5_000] },
+      { anzahlung: 15_000 },
+    ));
+
+  // Ende September gibt es nur die Korrektur der „LEHRE“. Die neue Schlussrechnung zählt mit 200,00 € und 100,00 €, auf die alte sind
+  // ohne die Anzahlung 210,00 € bezahlt. Mit dem Storno sind davon 140,00 € und 70,00 € zu erstatten
+  it.each([
+    { fall: SKR03_IST, betrag: 9_000 },
+    { fall: SKR04_SOLL, betrag: 10_000 },
+  ])(
+    "neue Schlussrechnung mit Leistung vor dem Storno, Korrektur der „LEHRE“ über $betrag Cent offen: „PV“ ändert sich erst mit dem Storno",
+    ({ fall, betrag }) =>
+      pruefe(
+        fall,
+        [
+          zahlung("2026-09-05", "Rechnung", 21_000),
+          korrektur("2026-09-10", frei(-betrag, "LEHRE")),
+          STORNO,
+          { neueSchlussrechnung: "2026-10-12", leistung: "2026-09-01" },
+          zahlung("2026-12-10", "Storno der Rechnung", -21_000),
+        ],
+        { PV: [40_000, -6_000, 0, -14_000], LEHRE: [11_000, 6_000, 0, -7_000] },
+        { anzahlung: 9_000 },
+      ),
+  );
+
+  // Das Storno der Rechnung nimmt die ganzen 300,00 € zurück. Die Anzahlung ist ein Teil davon und teilt sich wie sie
+  it.each([
+    { fall: SKR04_IST, erstattet: 5_000, LEHRE: [5_000, 0, -5_000, 0] },
+    { fall: SKR03_SOLL, erstattet: 0, LEHRE: [10_000, 0, -5_000, -5_000] },
+  ] as const)("Anzahlung auch storniert und vor der Rechnung erstattet, auf die Korrektur $erstattet Cent erstattet", ({ fall, erstattet, LEHRE }) =>
+    pruefe(
+      fall,
+      [
+        zahlung("2026-09-05", "Rechnung", 15_000),
+        korrektur("2026-09-10", frei(-5_000, "LEHRE")),
+        ...(erstattet ? [zahlung("2026-09-12", "Korrektur 1", -erstattet)] : []),
+        STORNO,
+        { stornoDerAnzahlung: "2026-10-11" },
+        zahlung("2026-11-10", "Storno der Anzahlung", -15_000),
+        ...(erstattet ? [zahlung("2026-12-01", "Storno der Korrektur 1", erstattet)] : []),
+        zahlung("2026-12-10", "Storno der Rechnung", -15_000),
+      ],
+      { PV: [20_000, 0, -10_000, -10_000], LEHRE: [...LEHRE] },
       { anzahlung: 15_000 },
     ),
   );
