@@ -133,6 +133,24 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       await korrektur(id, nimmt);
       await zahle(id, zahlt, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: pv });
+      await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: pv - 475 });
+    },
+    60_000,
+  );
+
+  // 1.523,00 € mit 223,00 €: Der Kunde zieht nur die 119,00 € ab und bekommt die 107,00 € zurück. 223,00 € × 1.404 / 1.523 − 7,00 € = 198,58 €
+  it.each(IST.filter((f) => f.leistung))(
+    "$kontenrahmen/ist, zwei Steuersätze: Eine Korrektur abgezogen, die andere erstattet, „LEHRE“ bleibt zu beiden Sätzen bei null",
+    async (fall) => {
+      await firma(fall);
+      const siebenLehre = { ...LEHRE, satz: 700 };
+      const id = await rechnung([PV, LEHRE, SIEBEN, siebenLehre]);
+      await korrektur(id);
+      const erstattet = await korrektur(id, [minus(siebenLehre)]);
+      await zahle(id, 140_400, "2026-09-12");
+      await zahle(erstattet, -10_700, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: 19_858 });
     },
     60_000,
   );
