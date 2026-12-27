@@ -175,6 +175,10 @@ export const DURCHLAEUFE = {
   "gestaltung-layouts": 127,
   // Fokus in der Karte „Markenprofile“, aus demselben Grund nicht in markenprofile.spec.ts
   "gestaltung-markenprofile": 128,
+  // Positionen, Alternativen, Rabatte und Positionsgruppen aus rechnungen-angebote getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "rechnungen-positionsgruppen": 129,
+  // Textbausteine, Textknöpfe und Kundenauswahl aus rechnungen-artikel getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "rechnungen-textbausteine": 130,
   // Aus rechnungen-kontakte getrennt, damit alle drei unter 240 s bleiben (e2e/dauern.ts); der Inhalt steht im Kopf der Dateien
   "rechnungen-schnittstellen": 131,
   "rechnungen-liste": 132,
@@ -209,9 +213,11 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-schnittstellen": "rechnungen",
   "rechnungen-liste": "rechnungen",
   "rechnungen-artikel": "rechnungen",
+  "rechnungen-textbausteine": "rechnungen",
   "rechnungen-kasse": "rechnungen",
   "rechnungen-ansprechpartner": "rechnungen",
   "rechnungen-angebote": "rechnungen",
+  "rechnungen-positionsgruppen": "rechnungen",
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
   "rechnungen-abrechnung": "rechnungen",
