@@ -21,20 +21,19 @@ import { lockedChange, settingsLocks, type SettingsLocks, wirtschaftsjahrBeginnN
 
 const cents = inCents(z.number().int().min(0).max(100_000_000_00));
 
+/** Postgres kennt kein Jahr 0 */
+const datum = z.iso.date().refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.");
+
 export const einrichtungSchema = z.object({
   selbstaendig: z.enum(Object.keys(SELBSTAENDIG) as [Selbstaendig, ...Selbstaendig[]]).nullable(),
   kleinunternehmer: z.boolean().nullable(),
-  regelbesteuerungAb: z.iso
-    .date()
-    .refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.")
-    .nullable()
-    .optional(),
+  regelbesteuerungAb: datum.nullable().optional(),
   versteuerung: z.enum(["ist", "soll"]).nullable(),
   voranmeldung: z.enum(["monatlich", "vierteljaehrlich"]).nullable(),
   ohneVorsteuerabzug: z.boolean().nullable(),
   kontenrahmen: z.enum(["SKR03", "SKR04"]).nullable(),
   bereiche: z.partialRecord(z.enum(BEREICH_IDS), z.boolean()),
-  gruendung: z.object({ stammkapital: cents, eingefordert: cents, tag: z.iso.date() }).optional(),
+  gruendung: z.object({ stammkapital: cents, eingefordert: cents, tag: datum }).optional(),
 }) satisfies z.ZodType<Antworten>;
 
 const monat = (today: string) => monthOfDate(today);

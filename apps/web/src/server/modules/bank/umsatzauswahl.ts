@@ -53,10 +53,13 @@ const ETSY_ALTE_GUTHABENBEWEGUNG = /^(zahlung|payment) · (kartenzahlung|gebühr
 
 /** Was „Bestätigen“ bucht (#1440): genau der Vorschlag, den die Liste zeigt; null, wenn er sich nicht ohne Rückfrage buchen lässt */
 export type Bestaetigung =
-  | { input: AllocationInput; text: string }
+  /** `stammeinlage`: zählt gegen die offene Einlage auf das Stammkapital (#4172) */
+  | { input: AllocationInput; text: string; stammeinlage?: true }
   | { split: SplitInput; text: string }
   /** Geldtransit zwischen zwei eigenen Konten: beide Umsätze, die Gegenbuchung ist eindeutig (#2856) */
   | { transfer: { transactionId: string; counterpartId: string }; text: string };
+
+const EINLAGE_TEXT = "Einlage auf das Stammkapital";
 
 const geldtransitBestaetigung = (transactionId: string, counterpartId: string, gegenkonto: { name: string }): Bestaetigung => ({
   transfer: { transactionId, counterpartId },
@@ -143,6 +146,7 @@ export function bestaetigungFuer(
   }
   const kind = EINFACHE_ARTEN.find((k) => k === art.kind);
   if (!kind || (kind === "privat" && rechtsform === "gbr")) return null;
+  if (art.stammeinlage) return { input: { kind, transactionId, amount }, text: EINLAGE_TEXT, stammeinlage: true };
   return { input: { kind, transactionId, amount, ...kost1Id }, text: directBookingLabel(kind, rechtsform) + zusatz };
 }
 
@@ -157,6 +161,7 @@ function buchungsartText(
   // Eine Aufladung hat keine Vorsteuer, die Kategorie allein sähe wie eine gewöhnliche Ausgabe aus (#1369)
   if (art.kind === "aufladung") return kategorie ? `${AUFLADUNG.text}: ${kategorie}` : AUFLADUNG.text;
   if (art.kind === "kategorie") return kategorie;
+  if (art.stammeinlage) return EINLAGE_TEXT;
   return directBookingLabel(art.kind, rechtsform);
 }
 

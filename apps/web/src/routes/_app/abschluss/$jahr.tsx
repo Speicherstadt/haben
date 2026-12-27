@@ -106,7 +106,7 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
         jahrName={jahrText(data.year, wirtschaftsjahr)}
       />
 
-      {data.eroeffnungsbilanz && <Eroeffnungsbilanz stichtag={data.eroeffnungsbilanz.stichtag} />}
+      {data.eroeffnungsbilanz && <Eroeffnungsbilanz {...data.eroeffnungsbilanz} />}
 
       {data.restlaufzeiten && <Restlaufzeiten year={data.year} jahrName={jahrText(data.year, wirtschaftsjahr)} data={data.restlaufzeiten} />}
 

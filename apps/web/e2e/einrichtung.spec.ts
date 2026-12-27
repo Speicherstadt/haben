@@ -793,6 +793,8 @@ test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der
   await expect(dialog).toContainText("Gezeichnetes Kapital");
   await expect(dialog).toContainText("25.000,00");
   await dialog.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByText(/^Stammkapital gebucht\./)).toBeVisible();
+  await page.getByRole("link", { name: "Weiter" }).click();
   await page.waitForURL("**/einstellungen?bereich=bereiche");
 
   // Jetzt gibt es eine Buchung: Beim erneuten Durchgehen fragt Haben nicht mehr
@@ -802,6 +804,11 @@ test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der
 
   const sql = testClient(databaseUrlFuer("einrichtung"), { max: 1 });
   try {
+    // Ohne Firmennamen sagt die Karte, was fehlt, statt einen Knopf zu zeigen, der scheitert
+    await sql`update company set name = ''`;
+    await gehe(page, `/abschluss/${day(-20).slice(0, 4)}`);
+    await expect(page.getByText("Der Name der Gesellschaft fehlt.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Eröffnungsbilanz als PDF herunterladen" })).toHaveCount(0);
     await sql`update company set name = 'Nordlicht GmbH', ort = 'Bremen'`;
     const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Gründungskonto', 'DE12120300001234567890', 'geschaeft') returning id`;
     const [abruf] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)

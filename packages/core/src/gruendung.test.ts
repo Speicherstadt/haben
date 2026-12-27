@@ -85,6 +85,7 @@ describe("Vorschlag in der Bank", () => {
   it("schlägt den Eingang über die offene Einlage vor, auch ohne Verwendungszweck", () => {
     expect(suggestStammeinlage(tx(2_500_000), einlage, konto)).toEqual({
       kind: "privat",
+      stammeinlage: true,
       reasons: [`Einlage auf das Stammkapital, noch ${formatEuro(2_500_000)} offen`],
     });
   });

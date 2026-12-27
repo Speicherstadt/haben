@@ -1,6 +1,6 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
 import { gewinnermittlungImJahr, currentYear, type Kontenrahmen, type Rechtsform } from "@haben/core";
-import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useRouter, type LinkProps } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
@@ -40,13 +40,14 @@ function useGruendung(neu: { foundedOn: string | null } | null, rechtsform: Rech
 function EinrichtungPage() {
   const { stand, locks, gruendung: neu } = Route.useLoaderData();
   // Schon einmal eingerichtet oder Firmendaten gespeichert: aus den Einstellungen gekommen, zurück dorthin
-  const erneut = erneutDurchgehen(stand);
+  // Nur beim Öffnen bestimmt: Nach dem Speichern gilt sonst auch die erste Einrichtung als erneut
+  const [erneut] = useState(() => erneutDurchgehen(stand));
   const ziel = erneut ? ({ to: "/einstellungen", search: { bereich: "bereiche" } } as const) : ({ to: "/" } as const);
   const router = useRouter();
   const save = useServerFn(saveEinrichtung);
   const { busy, notice, setNotice, run } = useAction();
-  // Nach dem Speichern mit Entwürfen, die nicht mehr zum Voranmeldungszeitraum passen: Hinweis lesen, dann „Weiter“
-  const [gespeichert, setGespeichert] = useState(false);
+  // Nach dem Buchen des Stammkapitals oder mit Entwürfen, die nicht mehr zum Voranmeldungszeitraum passen: Hinweis lesen, dann „Weiter“
+  const [gespeichert, setGespeichert] = useState<{ entwuerfe: boolean } | null>(null);
   const [schritt, setSchritt] = useState(0);
   const [antworten, setAntworten] = useState<Antworten>(() => antwortenAus(stand));
   // Steuerberatung und Umzug stehen nirgends gespeichert; sie öffnen nur weitere Angaben und Hinweise. Mit SKR04 oder
@@ -77,12 +78,10 @@ function EinrichtungPage() {
     void run(async () => {
       const { orphanedDrafts } = await save({ data: { ...antworten, bereiche: nurGefragteAntworten(antworten.bereiche, nachher.rechtsform), gruendung } });
       await router.invalidate();
-      if (orphanedDrafts.length === 0) return router.navigate(ziel);
-      setGespeichert(true);
-      setNotice({
-        tone: "info",
-        text: `Gespeichert. Entwürfe der Voranmeldung, die nicht mehr zum Zeitraum passen und sich nicht senden lassen: ${orphanedDrafts.join(", ")}.`,
-      });
+      const entwuerfe = orphanedDrafts.length > 0;
+      if (!entwuerfe && !gruendung) return router.navigate(ziel);
+      setGespeichert({ entwuerfe });
+      setNotice({ tone: "info", text: gespeichertText(gruendung !== undefined, orphanedDrafts) });
     });
   }
 
@@ -147,14 +146,7 @@ function EinrichtungPage() {
         )}
         <NoticeBanner notice={notice} />
         {gespeichert ? (
-          <div className="actions form-footer">
-            <Link to="/umsatzsteuer" className="btn">
-              Zur Umsatzsteuer
-            </Link>
-            <Link {...ziel} className="btn btn-primary">
-              Weiter
-            </Link>
-          </div>
+          <GespeichertFuss entwuerfe={gespeichert.entwuerfe} ziel={ziel} />
         ) : (
           <div className="actions form-footer">
             {erneut ? (
@@ -189,6 +181,30 @@ function EinrichtungPage() {
   );
 }
 
+/** Was nach dem Speichern auf der Seite steht, wenn sie nicht gleich weitergeht */
+function gespeichertText(gebucht: boolean, entwuerfe: readonly string[]): string {
+  const texte = [
+    gebucht && "Stammkapital gebucht. Die Einzahlung schlägt Haben in der Bank vor, die Eröffnungsbilanz steht im Jahresabschluss.",
+    entwuerfe.length > 0 && `Gespeichert. Entwürfe der Voranmeldung, die nicht mehr zum Zeitraum passen und sich nicht senden lassen: ${entwuerfe.join(", ")}.`,
+  ];
+  return texte.filter(Boolean).join(" ");
+}
+
+function GespeichertFuss({ entwuerfe, ziel }: { entwuerfe: boolean; ziel: Pick<LinkProps, "to" | "search"> }) {
+  return (
+    <div className="actions form-footer">
+      {entwuerfe && (
+        <Link to="/umsatzsteuer" className="btn">
+          Zur Umsatzsteuer
+        </Link>
+      )}
+      <Link {...ziel} className="btn btn-primary">
+        Weiter
+      </Link>
+    </div>
+  );
+}
+
 /** Vor dem Speichern: geänderte Angaben beim erneuten Durchgehen und die Buchung des Stammkapitals (#4172) */
 function Rueckfrage({
   open,
@@ -219,8 +235,9 @@ function Rueckfrage({
     >
       {gruendung && (
         <p>
-          Haben speichert deine Antworten und bucht das Stammkapital. Rechtsform und Kontenrahmen stehen damit fest. Die Buchung lässt sich unter Buchungen
-          stornieren, nicht ändern.
+          Haben speichert deine Antworten und bucht das Stammkapital. Rechtsform, Kontenrahmen und Beginn des Wirtschaftsjahres stehen damit fest,
+          Kleinunternehmer und Versteuerung lassen sich im Jahr der Buchung nicht mehr umstellen. Klär vorher, was davon noch offen ist. Die Buchung lässt sich
+          unter Buchungen stornieren, nicht ändern.
         </p>
       )}
       {geaendert.length > 0 && (

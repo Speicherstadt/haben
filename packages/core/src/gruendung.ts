@@ -1,6 +1,7 @@
+import type { DirectSuggestion } from "./direkt-vorschlag.ts";
 import type { HinterlegungFirma, HinterlegungZeile } from "./hinterlegung.ts";
 import type { ManualLine } from "./manual.ts";
-import type { DirectSuggestion, OwnAccount } from "./matching-direkt.ts";
+import type { OwnAccount } from "./matching-direkt.ts";
 import type { MatchTransaction } from "./matching.ts";
 import { type Cents, formatEuro } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen } from "./posting.ts";
@@ -42,7 +43,7 @@ export function bargruendungFehler(rechtsform: "gmbh" | "ug", { stammkapital, ei
   if (rechtsform === "ug" && stammkapital >= MINDESTSTAMMKAPITAL) return { stammkapital: "Ab 25.000 € Stammkapital ist die Gesellschaft eine GmbH." };
   // § 5a Abs. 2 Satz 1 GmbHG
   if (rechtsform === "ug" && eingefordert !== stammkapital) return { eingefordert: "Bei einer UG ist das Stammkapital ganz einzuzahlen." };
-  if (eingefordert > stammkapital) return { eingefordert: "Eingefordert ist höchstens das Stammkapital." };
+  if (eingefordert > stammkapital) return { eingefordert: "Sofort einzuzahlen ist höchstens das Stammkapital." };
   // Vor der Anmeldung ein Viertel jedes Geschäftsanteils, zusammen die Hälfte des Mindeststammkapitals (§ 7 Abs. 2 GmbHG).
   // Die einzelnen Anteile kennt Haben nicht und prüft das Viertel nur an der Summe
   const mindestens = Math.max(Math.ceil(stammkapital / 4), MINDESTSTAMMKAPITAL / 2);
@@ -85,7 +86,7 @@ export function suggestStammeinlage(
 ): DirectSuggestion | null {
   if (offen <= 0 || konto.purpose === "privat" || konto.provider || tx.amount <= 0) return null;
   if (tx.amount !== offen && !(tx.amount < offen && EINLAGE_ZWECK.test(tx.purpose))) return null;
-  return { kind: "privat", reasons: [`Einlage auf das Stammkapital, noch ${formatEuro(offen)} offen`] };
+  return { kind: "privat", stammeinlage: true, reasons: [`Einlage auf das Stammkapital, noch ${formatEuro(offen)} offen`] };
 }
 
 export interface Eroeffnungsbilanz {

@@ -16,11 +16,13 @@ export function GruendungFrage({
   heute: string;
   error: (feld: keyof GruendungEingabe) => string | undefined;
 }) {
+  // Teilbetrag und Tag gelten nur mit Stammkapital; ohne es stünden sie da und würden nicht gespeichert
+  const mitKapital = eingabe.stammkapital.trim() !== "";
   return (
     <>
       <Field
         label="Stammkapital (€)"
-        hint={`Haben bucht es nach einer Rückfrage und schlägt später die Einzahlung in der Bank vor. Leer, wenn du es nicht jetzt buchen willst${rechtsform === "gmbh" ? " oder Sachen statt Geld eingebracht werden" : ""}.`}
+        hint={`${rechtsform === "gmbh" ? "Mindestens 25.000 €." : "Unter 25.000 €, ganz einzuzahlen."} Haben bucht es nach einer Rückfrage und schlägt später die Einzahlung in der Bank vor. Leer, wenn du es nicht jetzt buchen willst${rechtsform === "gmbh" ? " oder Sachen statt Geld eingebracht werden" : ""}.`}
         error={error("stammkapital")}
       >
         {(control) => (
@@ -33,10 +35,10 @@ export function GruendungFrage({
           />
         )}
       </Field>
-      {rechtsform === "gmbh" && (
+      {mitKapital && rechtsform === "gmbh" && (
         <Field
           label="Davon sofort einzuzahlen (€)"
-          hint="Leer, wenn alles. Was die Gesellschafter erst später einzahlen müssen, zieht die Bilanz vom Stammkapital ab (§ 272 Abs. 1 HGB)."
+          hint="Leer, wenn alles. Mindestens ein Viertel und nicht unter 12.500 €. Den Rest zieht die Bilanz vom Stammkapital ab (§ 272 Abs. 1 HGB)."
           error={error("eingefordert")}
         >
           {(control) => (
@@ -44,13 +46,15 @@ export function GruendungFrage({
           )}
         </Field>
       )}
-      <Field
-        label="Gründungstag"
-        hint="Meist der Tag beim Notar. Zu ihm bucht Haben das Stammkapital und erstellt die Eröffnungsbilanz; er wird das Gründungsdatum der Firmendaten, das auch für Kleinunternehmergrenze und Voranmeldung zählt."
-        error={error("tag")}
-      >
-        {(control) => <DatumFeld {...control} value={eingabe.tag} max={heute} onChange={(tag) => setzen({ ...eingabe, tag })} />}
-      </Field>
+      {mitKapital && (
+        <Field
+          label="Gründungstag"
+          hint="Meist der Tag beim Notar. Zu ihm bucht Haben das Stammkapital und erstellt die Eröffnungsbilanz; er wird das Gründungsdatum der Firmendaten, das auch für Kleinunternehmergrenze und Voranmeldung zählt."
+          error={error("tag")}
+        >
+          {(control) => <DatumFeld {...control} value={eingabe.tag} max={heute} onChange={(tag) => setzen({ ...eingabe, tag })} />}
+        </Field>
+      )}
     </>
   );
 }

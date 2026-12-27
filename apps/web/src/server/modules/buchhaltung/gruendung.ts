@@ -53,7 +53,7 @@ export async function bucheBargruendung(tx: Tx, { tag, ...angaben }: Bargruendun
   });
 }
 
-/** Die Buchung der Bargründung am Gründungsdatum der Firmendaten, nicht storniert; auch eine von Hand erfasste. Sonst null */
+/** Die Bargründung aus den Buchungen am Gründungsdatum der Firmendaten, ohne stornierte; auch von Hand erfasste, dann auch in mehreren Teilen. Sonst null */
 export async function gebuchteBargruendung(q: Db | Tx = db): Promise<(Bargruendung & { tag: string }) | null> {
   const { rechtsform, kontenrahmen, foundedOn } = await loadCompany(q);
   if (!isKapitalgesellschaft(rechtsform) || !foundedOn) return null;
@@ -66,8 +66,13 @@ export async function gebuchteBargruendung(q: Db | Tx = db): Promise<(Bargruendu
     .orderBy(asc(l.id));
   const buchungen = new Map<string, ManualLine[]>();
   for (const { entryId, ...line } of rows) buchungen.set(entryId, [...(buchungen.get(entryId) ?? []), line]);
-  const angaben = [...buchungen.values()].map((lines) => bargruendungAus(kontenrahmen, lines)).find((a) => a !== null);
-  return angaben ? { ...angaben, tag: foundedOn } : null;
+  const teile = [...buchungen.values()].map((lines) => bargruendungAus(kontenrahmen, lines)).filter((teil) => teil !== null);
+  if (teile.length === 0) return null;
+  return {
+    stammkapital: teile.reduce((sum, teil) => sum + teil.stammkapital, 0),
+    eingefordert: teile.reduce((sum, teil) => sum + teil.eingefordert, 0),
+    tag: foundedOn,
+  };
 }
 
 /**

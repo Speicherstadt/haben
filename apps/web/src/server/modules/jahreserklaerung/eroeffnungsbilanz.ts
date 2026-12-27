@@ -12,11 +12,12 @@ import { firmaOf } from "./hinterlegung.ts";
 
 export class EroeffnungsbilanzError extends UserError {}
 
-/** Gründungstag, wenn das Wirtschaftsjahr `year` mit der gebuchten Bargründung beginnt; sonst null */
-export async function eroeffnungsbilanzStand(year: number): Promise<{ stichtag: string } | null> {
+/** Gründungstag, wenn das Wirtschaftsjahr `year` mit der gebuchten Bargründung beginnt, und ob dem PDF der Firmenname fehlt; sonst null */
+export async function eroeffnungsbilanzStand(year: number): Promise<{ stichtag: string; nameFehlt: boolean } | null> {
   const gruendung = await gebuchteBargruendung();
-  if (!gruendung || wirtschaftsjahrZu(gruendung.tag, wirtschaftsjahrEinstellung(await loadCompany())).jahr !== year) return null;
-  return { stichtag: gruendung.tag };
+  const company = await loadCompany();
+  if (!gruendung || wirtschaftsjahrZu(gruendung.tag, wirtschaftsjahrEinstellung(company)).jahr !== year) return null;
+  return { stichtag: gruendung.tag, nameFehlt: !firmaOf(company).name.trim() };
 }
 
 export async function eroeffnungsbilanzPdf(today: string): Promise<{ filename: string; pdf: Uint8Array }> {

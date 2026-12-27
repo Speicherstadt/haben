@@ -35,7 +35,7 @@ describe("Stammkapital beim Einrichten (#4172)", () => {
     expect(gruendungBuchung("SKR04", { stammkapital: 2_500_000, eingefordert: 1_250_000, tag: "2026-09-15" })).toEqual([
       { label: "Buchungstag", value: "15.09.2026" },
       { label: "Soll 3510 Gesellschafter", value: formatEuro(1_250_000) },
-      { label: "Soll 2910 Nicht eingefordert", value: formatEuro(1_250_000) },
+      { label: "Soll 2910 Später einzuzahlen", value: formatEuro(1_250_000) },
       { label: "Haben 2900 Gezeichnetes Kapital", value: formatEuro(2_500_000) },
     ]);
   });
