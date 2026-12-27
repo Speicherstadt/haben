@@ -247,6 +247,8 @@ test("Planung: Scheitert eine Aktion, bleibt der Fokus am Knopf", async ({ page 
     await page.getByRole("button", { name: `${AUFWAND} übernehmen` }).click();
     await scheitert(page, anlegen);
     await mitServerAufrufen(page, () => anlegen.click());
+    // Die Meldung nimmt sich den Fokus erst nach dem Neuladen; vorher ginge er dem nächsten Knopf wieder verloren
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeFocused();
     try {
       await scheitert(page, page.getByRole("button", { name: `${AUFWAND} nicht einplanen` }));
       await scheitert(page, karte(page, "Nicht eingeplant").getByRole("button").first());
