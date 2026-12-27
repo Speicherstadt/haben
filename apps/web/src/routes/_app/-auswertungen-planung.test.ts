@@ -382,6 +382,24 @@ describe("Planungsseite: gespeicherter Plan (#1611)", () => {
     });
   });
 
+  it("nimmt während des Speicherns keinen zweiten Steuersatz an (#3933)", async () => {
+    zeige();
+    bauteil("tabelle").steuer!.onWahl!(REST, 700);
+    zeige();
+    bauteil("tabelle").steuer!.onWahl!(REST, 0);
+    expect(t.aendern).toHaveBeenCalledTimes(1);
+    await new Promise((r) => setTimeout(r, 0));
+    zeige();
+    bauteil("tabelle").steuer!.onWahl!(REST, 0);
+    expect(t.aendern).toHaveBeenCalledTimes(2);
+  });
+
+  it("bietet nach einer Umstellung des Wirtschaftsjahres keinen Steuersatz an (#3933)", () => {
+    t.seite = planSeite({ zeitraumGeaendert: true });
+    zeige();
+    expect(bauteil("tabelle").steuer).toBeUndefined();
+  });
+
   it("speichert den gewählten Steuersatz nur an seiner Zeile und nennt ihn in der Meldung (#3933)", async () => {
     zeige();
     bauteil("tabelle").steuer!.onWahl!(REST, 700);

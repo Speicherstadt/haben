@@ -98,6 +98,15 @@ describe("planwertePosten (#3933)", () => {
     expect(kurz([vertrag("raum", 80_000), hand], { gedeckt: [gedeckt("raum", "2027-01-05", 80_000, "vertrag")] })).toEqual([["2027-01-29", "aus", 20_000, 0]]);
   });
 
+  it("von Hand in einer Kostenart ändert an den Verträgen einer anderen nichts", () => {
+    const hand = zeile("werbeReise", 0, { herkunft: "hand", basis: null, betraege: [10_000, null] });
+    const plan = [vertrag("raum", 80_000), zeile("raum", 20_000), hand];
+    expect(kurz(plan, { monate: ["2027-01-01"], gedeckt: [gedeckt("raum", "2027-01-05", 80_000, "vertrag")] })).toEqual([
+      ["2027-01-29", "aus", 20_000, 0],
+      ["2027-01-29", "aus", 11_900, -1_900],
+    ]);
+  });
+
   it("von Hand ersetzt die übrigen Herkünfte des Monats, auch mit 0", () => {
     const hand = zeile("raum", 0, { herkunft: "hand", basis: null, betraege: [0, null] });
     expect(
