@@ -31,7 +31,7 @@ export async function bilder(page: Page, anzahl = 2): Promise<void> {
 
 /**
  * Arbeitet in `feld` weiter, während eine Aktion läuft. Die neue Rollposition kennt der Router erst nach dem nächsten Bild;
- * antwortet der Server vorher, stellt er nach dem Laden die alte her
+ * sind die Daten der Seite vorher da, stellt er die alte her
  */
 export async function weiterIn(page: Page, feld: Locator): Promise<void> {
   await feld.focus();
