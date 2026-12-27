@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
-import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
+import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
  * Zahlungen vor der Verrechnung behalten die Sätze und Kostenstellen der Rechnung (#4268). Ist mit ihnen alles erledigt, hat jede
@@ -173,6 +173,132 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       expect((await steuer()).faellig).toEqual({ PV: 17_100 });
       await platzt(erstattung);
       expect((await steuer()).faellig).toEqual(davor);
+    },
+    60_000,
+  );
+
+  const wenigerPv: Position[] = [{ ...PV, netto: -5_000 }];
+  const skonto = (id: string, amount: number, date: string) => u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date, amount });
+  const hebeSkontoAuf = async (id: string) => {
+    const [zeile] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
+    await u.bank.reverseWriteOff(actor, zeile!.id, "2026-10-21");
+  };
+
+  // „LEHRE“ abgezogen, ein Cent fehlt: 1.189,99 € mit 190,00 €, davon gehen 4,75 € ab
+  it.each(IST)(
+    "$kontenrahmen/ist: Fehlt an der letzten Zahlung ein Cent, bleibt „LEHRE“ auch danach bei null",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await korrektur(id);
+      await zahle(id, 118_999, "2026-09-12");
+      await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: 18_525 });
+    },
+    60_000,
+  );
+
+  // Nach 27,00 € Skonto sind zu 19 % 1.284,23 € offen, zu 7 % 104,77 €. Davon 1.270,00 € haben 187,49 € und 6,26 €, alles „PV“; 4,75 € gehen ab
+  it.each(IST)(
+    "$kontenrahmen/ist, zwei Steuersätze: Auch nach Abzug von Korrektur und Skonto ist alles erledigt",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE, SIEBEN]);
+      await korrektur(id);
+      await skonto(id, 2_700, "2026-09-11");
+      await zahle(id, 127_000, "2026-09-12");
+      await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: 18_900 });
+    },
+    60_000,
+  );
+
+  /*
+   * 708,00 € und 562,00 € bezahlt, dann 27,00 € Skonto: „LEHRE“ hat nichts mehr zu bekommen. Die erste Zahlung platzt, das Skonto fällt weg.
+   * Von den 562,00 € sind 519,53 € zu 19 % (82,95 €) und 42,47 € zu 7 % (2,78 €). Bei der EÜR gleicht das Skonto nur sich selbst aus, die
+   * Zahlung bleibt verteilt, wie sie gebucht ist (1/11 von 82,95 €). Bei Bilanzierung verteilt es neu, dabei bleibt es. Mit
+   * weiteren 735,00 € ist alles erledigt: 1.198,99 € zu 19 % (191,44 €) und 98,01 € zu 7 % (6,41 €), beides „PV“
+   */
+  it.each(
+    IST.flatMap((fall) => [
+      { ...fall, rechtsform: "einzelunternehmen", faellig: { PV: 7_819, LEHRE: 754 } },
+      { ...fall, rechtsform: "gmbh", faellig: { PV: 8_573 } },
+    ]),
+  )(
+    "$kontenrahmen/ist, $rechtsform, zwei Steuersätze: Ein aufgehobenes Skonto nimmt nur sich selbst zurück",
+    async ({ rechtsform, faellig, ...fall }) => {
+      await firma(fall);
+      await u.sql`update company set rechtsform = ${rechtsform}`;
+      const id = await rechnung([PV, LEHRE, SIEBEN]);
+      await korrektur(id);
+      const erste = await zahle(id, 70_800, "2026-09-10");
+      await zahle(id, 56_200, "2026-09-12");
+      await skonto(id, 2_700, "2026-09-13");
+      await platzt(erste);
+      await hebeSkontoAuf(id);
+      expect((await steuer()).faellig).toEqual(faellig);
+      await zahle(id, 73_500, "2026-10-22");
+      expect((await steuer()).faellig).toEqual({ PV: 19_785 });
+    },
+    60_000,
+  );
+
+  // 130,90 € Skonto nach allen Erlösen, dann ist „LEHRE“ verrechnet. Ohne das Skonto sind die 595,00 € ganz für „PV“
+  it.each(IST)(
+    "$kontenrahmen/ist: Ein aufgehobenes Skonto zählt bei der nächsten Zahlung nicht mehr mit",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await skonto(id, 13_090, "2026-09-05");
+      await verrechne(id, await korrektur(id), 11_900);
+      await hebeSkontoAuf(id);
+      await zahle(id, 59_500, "2026-10-22");
+      expect((await steuer()).faellig).toEqual({ PV: 9_500 });
+    },
+    60_000,
+  );
+
+  // 708,00 € bezahlt, 119,00 € für „LEHRE“ erstattet, der Rest mit 10,00 € Skonto. Fällt der weg, gilt wieder der Stand davor
+  it.each(IST)(
+    "$kontenrahmen/ist, zwei Steuersätze: Zahlung samt Skonto aufgehoben, davor bleibt es verteilt, wie es war",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE, SIEBEN]);
+      await zahle(id, 70_800, "2026-09-10");
+      await zahle(await korrektur(id), -11_900, "2026-10-03");
+      const { faellig: davor } = await steuer();
+      expect(davor).toEqual({ PV: 9_850, LEHRE: -950 });
+      const { allocateWithRest } = await import("../bank/allocation-rest.ts");
+      const transactionId = await umsatz(u, 69_800, "2026-10-05");
+      await allocateWithRest(actor, { transactionId, offen: 69_800, target: { kind: "invoice", invoiceId: id }, rest: "skonto" });
+      expect((await steuer()).faellig.LEHRE).toBeUndefined();
+      await platzt(transactionId);
+      expect((await steuer()).faellig).toEqual(davor);
+    },
+    60_000,
+  );
+
+  /*
+   * Je 50,00 € von „PV“ und „LEHRE“ kommen auf 7 %, die von „LEHRE“ werden dann erstattet (53,50 €): Ihr bleibt nichts. Die zweite Zahlung
+   * macht alles erledigt, auch die 3,50 € zu 7 % trägt nun „PV“. Dabei bleibt es, wenn die erste platzt: 583,00 € zu 19 % sind 93,08 €,
+   * davon gehen 3,50 € ab
+   */
+  it.each(IST)(
+    "$kontenrahmen/ist: Platzt die erste Zahlung, bleibt auch die Erstattung zum neuen Satz bei „PV“",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      const erste = await zahle(id, 65_450, "2026-09-10");
+      const halb: Pick<Position, "satz" | "netto"> = { satz: 700, netto: 5_000 };
+      await korrektur(id, [minus(LEHRE), { ...LEHRE, ...halb }]);
+      await korrektur(id, [
+        { ...PV, netto: -5_000 },
+        { ...PV, ...halb },
+      ]);
+      await zahle(await korrektur(id, [{ ...LEHRE, ...halb, netto: -5_000 }]), -5_350, "2026-10-03");
+      await zahle(id, 58_300, "2026-10-05");
+      await platzt(erste);
+      expect((await steuer()).faellig).toEqual({ PV: 8_958 });
     },
     60_000,
   );

@@ -71,11 +71,14 @@ function allesErledigt(stand: Kost1JeSatz, entgelt: Kost1JeSatz): Kost1JeSatz {
   const summe = (betraege: readonly { betrag: number }[]) => betraege.reduce((s, { betrag }) => s + betrag, 0);
   if (summe(brutto(stand)) !== summe(brutto(entgelt))) return new Map();
   const berechnet = new Map(kost1Anteile(entgelt).map(({ rate, base }) => [rate, Math.abs(base)]));
-  const reicht = ({ rate, base }: TaxShare) => Math.abs(base) <= (berechnet.get(rate) || -1);
+  const zuViel = ({ rate, base }: TaxShare) => !berechnet.get(rate) || Math.abs(base) > berechnet.get(rate)!;
   const bezahlt = kost1Anteile(stand);
   const gedeckt = kost1Summe(
-    kost1Geteilt(bezahlt.filter(reicht), kost1AlsGewichte(entgelt)),
-    new Map(bezahlt.filter((anteil) => !reicht(anteil)).map(({ rate }) => [rate, entgelt.get(rate) ?? []])),
+    new Map(bezahlt.filter(zuViel).map(({ rate }) => [rate, entgelt.get(rate) ?? []])),
+    kost1Geteilt(
+      bezahlt.filter((anteil) => !zuViel(anteil)),
+      kost1AlsGewichte(entgelt),
+    ),
   );
   const uebrig = zusammen([...bezahlt, ...kost1Anteile(minus(gedeckt))]).filter(({ base, tax }) => base !== 0 || tax !== 0);
   const fehlt = brutto(kost1Summe(entgelt, minus(gedeckt)));
@@ -134,8 +137,8 @@ export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan
 
   const zahle = async (zahlung: Zahlung) => {
     const { kind, correctsId } = belege.get(zahlung.invoiceId)!;
-    const storniert = (kind === "storno" && correctsId && bezahlt.get(empfaenger(correctsId))) || new Map();
-    const gewichte = kost1Anteile(storniert).some(({ base }) => base !== 0) ? kost1AlsGewichte(storniert) : await erloese(zahlung);
+    const storniert = kind === "storno" && correctsId ? bezahlt.get(empfaenger(correctsId)) : undefined;
+    const gewichte = storniert ? kost1AlsGewichte(storniert) : await erloese(zahlung);
     const bisher = kost1Summe(bezahlt.get(zahlung.invoiceId) ?? new Map(), ausbuchungenAuf(zahlung.invoiceId));
     dazu(zahlung.invoiceId, kost1Summe(kost1Geteilt(zusammen([...kost1Anteile(bisher), ...zahlung.shares]), gewichte), minus(bisher)));
   };
@@ -157,8 +160,7 @@ export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan
     kind: "korrektur" as const,
     createdAt: Number(lockedAt ?? Number.POSITIVE_INFINITY),
   }));
-  for (const zeile of [...korrekturen, ...zeilen].toSorted(nachZeit)) {
-    if (zeile.kind === "settlement") continue;
+  for (const zeile of [...korrekturen, ...zeilen.filter(({ kind }) => kind !== "settlement")].toSorted(nachZeit)) {
     const vorher = new Map(bezahlt);
     if (zeile.kind !== "korrektur") {
       const aufgehoben = zeile.reversesId ? verlauf.get(zeile.reversesId) : undefined;
