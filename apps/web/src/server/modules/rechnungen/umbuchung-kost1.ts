@@ -65,7 +65,7 @@ type Zahlung = Awaited<ReturnType<typeof advancePayments>>[number];
  */
 const nachZeit = (a: Zahlung, b: Zahlung) => a.createdAt - b.createdAt || Number(a.kind === "payment") - Number(b.kind === "payment");
 
-/** Rechnung samt den Korrekturen und Stornos, die zu einem Zeitpunkt (ms) schon festgeschrieben waren; `belege` in dieser Reihenfolge */
+/** Rechnung samt den Korrekturen und Stornos, die zu einem Zeitpunkt (ms) schon festgeschrieben waren, bei 0 ohne sie; `belege` in dieser Reihenfolge */
 const entgeltBis =
   ({ korrekturen }: Kette, [rechnung, ...weitere]: readonly Kost1JeSatz[]) =>
   (bis: number) =>
@@ -86,16 +86,16 @@ function erloeseBeiZahlung(q: Db | Tx, zeilen: readonly Zahlung[]) {
 
 /**
  * Der Teil einer Zahlung, die den Rest der Kette erledigt, aber nicht je Satz: Vor der Verrechnung behält sie die Sätze der Rechnung.
- * Dann ist die Kette (`stand`) zu diesen Sätzen nach dem Entgelt verteilt, das nach den Korrekturen bleibt. Bringt eine Korrektur einen
- * neuen Satz, bleibt es bei den Erlösen der Rechnung: Was für ihn bezahlt ist, steht noch beim alten.
+ * Dann ist zu ihren Sätzen alles bisher Bezahlte (`stand`) nach dem Entgelt verteilt, das nach den Korrekturen bleibt. Berechnen sie zu
+ * einem Satz mehr als die Rechnung, bleibt es bei deren Erlösen: Was für das Neue bezahlt ist, steht noch beim alten Satz.
  */
-function letzterTeil(anteile: readonly TaxShare[], stand: Kost1JeSatz, entgelt: Kost1JeSatz): Kost1JeSatz {
-  const offen = kost1Anteile(kost1Summe(entgelt, minus(stand))).filter(({ base, tax }) => base !== 0 || tax !== 0);
+function letzterTeil(anteile: readonly TaxShare[], stand: Kost1JeSatz, entgelt: Kost1JeSatz, rechnung: Kost1JeSatz): Kost1JeSatz {
   const brutto = (shares: readonly TaxShare[]) => shares.reduce((summe, { base, tax }) => summe + base + tax, 0);
-  const dieselbenSaetze = offen.length === anteile.length && offen.every(({ rate }) => anteile.some((a) => a.rate === rate));
-  if (!dieselbenSaetze || brutto(offen) !== brutto(anteile)) return new Map();
-  const berechnet = new Set(kost1Anteile(entgelt).flatMap(({ rate, base }) => (base === 0 ? [] : [rate])));
-  const saetze = anteile.filter(({ rate }) => berechnet.has(rate));
+  const berechnet = new Map(kost1Anteile(rechnung).map(({ rate, base }) => [rate, Math.abs(base)]));
+  const bleibt = kost1Anteile(entgelt).filter(({ base }) => base !== 0);
+  const waechst = bleibt.some(({ rate, base }) => Math.abs(base) > (berechnet.get(rate) ?? 0));
+  if (waechst || brutto(kost1Anteile(entgelt)) - brutto(kost1Anteile(stand)) !== brutto(anteile)) return new Map();
+  const saetze = anteile.filter(({ rate }) => bleibt.some((satz) => satz.rate === rate));
   const bisher: Kost1JeSatz = new Map(saetze.map(({ rate }) => [rate, stand.get(rate) ?? []]));
   return kost1Summe(kost1Geteilt(zusammen([...kost1Anteile(bisher), ...saetze]), kost1AlsGewichte(entgelt)), minus(bisher));
 }
@@ -127,7 +127,7 @@ async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, { ori
     const geteilt = kost1Geteilt(alle, storniert ? kost1AlsGewichte(storniert) : await erloese(zahlung));
     const anteile = zusammen(zahlung.shares).filter(({ base, tax }) => base !== 0 || tax !== 0);
     const rest = kost1WieRest(anteile, kost1Summe(berechnet, minus(kettenstand)));
-    return new Map([...kost1Summe(geteilt, minus(bisher)), ...letzterTeil(anteile, kettenstand, berechnet), ...rest]);
+    return new Map([...kost1Summe(geteilt, minus(bisher)), ...letzterTeil(anteile, kettenstand, berechnet, entgelt(0)), ...rest]);
   };
   const ausgebucht: Kost1JeSatz[] = [];
   const ausbuchungsteil = async ({ id, createdAt, shares }: Zahlung) =>
