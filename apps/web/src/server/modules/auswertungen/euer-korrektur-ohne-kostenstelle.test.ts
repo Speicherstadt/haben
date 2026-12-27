@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
+import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position } from "./test-kost1-korrektur.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -86,10 +86,20 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine verrechnete Korrek
   // Die Rechnung hat keine Position ohne Kostenstelle: Die Minderung steht dann als Minus dort, wie in der Umsatzsteuer je Betrieb
   it.each(AUSWAHL)("$kontenrahmen/$versteuerung, Leistung $leistung: Alle Positionen haben eine Kostenstelle", async (fall) => {
     await firma(fall);
-    const id = await rechnung([lehre, PV]);
+    const id = await rechnung([lehre]);
     await verrechne(id, await korrektur(id, [gemindert]), 59_500);
-    await zahle(id, 178_500, "2026-10-06");
-    expect(await euer()).toEqual({ PV: [50_000, 9_500], LEHRE: [100_000, 19_000] });
-    expect((await kennzahlen()).LEHRE).toEqual([100_000, 19_000]);
+    await zahle(id, 59_500, "2026-10-06");
+    expect(await euer()).toEqual({ PV: [-50_000, -9_500], LEHRE: [100_000, 19_000] });
+    expect(await kennzahlen()).toMatchObject({ LEHRE: [100_000, 19_000], zusammen: [50_000, 9_500] });
+  });
+
+  // 4.520,00 € zu 19 % und 7 %, die Korrektur nimmt ohne Kostenstelle 500,00 € zu 19 % und 200,00 € zu 7 % zurück (−809,00 €)
+  it.each(AUSWAHL)("$kontenrahmen/$versteuerung, Leistung $leistung: zwei Steuersätze", async (fall) => {
+    await firma(fall);
+    const zuSieben = (p: Position): Position => ({ ...p, satz: 700 });
+    const id = await rechnung([lehre, ohne, zuSieben(lehre), zuSieben(ohne)]);
+    await verrechne(id, await korrektur(id, [gemindert, { ...zuSieben(ohne), netto: -20_000 }]), 80_900);
+    await zahle(id, 371_100, "2026-10-06");
+    expect(await euer()).toEqual({ PV: [130_000, 15_100], LEHRE: [200_000, 26_000] });
   });
 });
