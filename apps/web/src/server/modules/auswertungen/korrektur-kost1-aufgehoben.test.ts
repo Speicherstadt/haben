@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, type Position } from "./test-kost1-korrektur.ts";
-import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
+import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
  * Zahlungen je KOST1, wenn danach etwas aufgehoben wird (#4268): Jede bleibt nach den Erlösen verteilt, die bei ihr galten. Maßstab
@@ -9,7 +9,7 @@ import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
  */
 describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben, Umsatzsteuer je Kostenstelle (Postgres)", () => {
   const u = umgebung();
-  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer } = kost1Korrektur(u);
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen } = kost1Korrektur(u);
   const IST = FAELLE.filter((f) => f.versteuerung === "ist");
   const MIT_LEISTUNG_ODER_IST = FAELLE.filter((f) => f.leistung || f.versteuerung === "ist");
   const aufSieben: Position[] = [minus(LEHRE), { ...LEHRE, satz: 700 }];
@@ -23,6 +23,14 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
     const [zeile] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
     await u.bank.reverseAllocation(actor, zeile!.id, datum);
   };
+
+  /** Umsatz auf die Rechnung, der Rest wird mit ihm ausgebucht */
+  async function zahleMitRest(id: string, betrag: number, rest: "skonto" | "forderungsausfall", korrekturen?: string[]) {
+    const { allocateWithRest } = await import("../bank/allocation-rest.ts");
+    const transactionId = await umsatz(u, betrag, "2026-10-05");
+    await allocateWithRest(actor, { transactionId, offen: betrag, target: { kind: "invoice", invoiceId: id }, rest, korrekturen });
+    return transactionId;
+  }
 
   // 190,00 € bei „PV“ aus 1.190,00 €, davon bleiben nach 500,00 € Erstattung 110,17 €
   it.each(MIT_LEISTUNG_ODER_IST)(
@@ -110,6 +118,106 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
       await u.bank.reverseWriteOff(actor, skonto!.id, "2026-10-08");
       await storniere(id, 20_000, 33_432);
       expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  it.each(IST)(
+    "$kontenrahmen/ist, Leistung $leistung: Wird eine Bareinnahme nach der Verrechnung aufgehoben, bleibt die Zahlung davor verteilt, wie sie gebucht ist",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 65_450, "2026-09-10");
+      await verrechne(id, await korrektur(id), 11_900);
+      const bar = await u.bank.createCashInvoiceEntry(actor, { invoiceId: id, date: "2026-10-05", amount: 23_800 }, "2026-10-05");
+      expect((await steuer()).faellig).toEqual({ PV: 14_250 });
+      await u.bank.reverseCashEntry(actor, bar.id, "2026-10-06");
+      expect((await steuer()).faellig).toEqual({ PV: 9_500, LEHRE: 950 });
+    },
+    60_000,
+  );
+
+  // 654,50 €: 95,00 € und 9,50 €; 119,00 €: 19,00 € bei „PV“. Die 238,00 € dazwischen hatten 9,50 € von „LEHRE“ zu „PV“ gebracht
+  it.each(IST.flatMap((fall) => [true, false].map((aufgehoben) => ({ ...fall, aufgehoben }))))(
+    "$kontenrahmen/ist, Leistung $leistung, Verrechnung aufgehoben $aufgehoben: Wird die erste von zwei Zahlungen nach der Verrechnung aufgehoben, geht genau ihr Teil zurück",
+    async ({ aufgehoben, ...fall }) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 65_450, "2026-09-10");
+      const verrechnung = await verrechne(id, await korrektur(id), 11_900);
+      const erste = await zahle(id, 23_800, "2026-10-01");
+      await zahle(id, 11_900, "2026-10-02");
+      if (aufgehoben) await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-03");
+      await hebeZahlungAuf(erste, "2026-10-04");
+      expect((await steuer()).faellig).toEqual({ PV: 11_400, LEHRE: 950 });
+    },
+    60_000,
+  );
+
+  // Vor der Verrechnung 119,00 € bezahlt, 17,27 € und 1,73 €, oder 654,50 €, 95,00 € und 9,50 €
+  it.each(
+    IST.flatMap((fall) => [
+      { ...fall, rest: "forderungsausfall" as const, davor: 11_900, betrag: 11_900, erwartet: { PV: 1_727, LEHRE: 173 } },
+      { ...fall, rest: "skonto" as const, davor: 65_450, betrag: 52_479, erwartet: { PV: 9_500, LEHRE: 950 } },
+    ]),
+  )(
+    "$kontenrahmen/ist, Leistung $leistung: Wird die Zahlung samt $rest aufgehoben, bleibt die davor verteilt, wie sie gebucht ist",
+    async ({ rest, davor, betrag, erwartet, ...fall }) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, davor, "2026-09-10");
+      await verrechne(id, await korrektur(id), 11_900);
+      await hebeZahlungAuf(await zahleMitRest(id, betrag, rest), "2026-10-06");
+      expect((await steuer()).faellig).toEqual(erwartet);
+    },
+    60_000,
+  );
+
+  it.each(IST)(
+    "$kontenrahmen/ist, Leistung $leistung: Bleibt der Rest nach der aufgehobenen Zahlung ausgefallen, mindert er nur die KOST1, auf die er gebucht ist",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 11_900, "2026-09-10");
+      await verrechne(id, await korrektur(id), 11_900);
+      const zweite = await zahle(id, 11_900, "2026-10-01");
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-10-05" });
+      await hebeZahlungAuf(zweite, "2026-10-06");
+      expect((await steuer()).faellig).toEqual({ PV: 1_727, LEHRE: 173 });
+      const { PV, LEHRE } = await kennzahlen();
+      expect([PV[1], LEHRE[1]]).toEqual([1_727, 173]);
+    },
+    60_000,
+  );
+
+  // 238,00 €: 34,55 € und 3,45 €; die zweite Korrektur nimmt 9,50 € bei „PV“ zurück
+  it.each(IST)(
+    "$kontenrahmen/ist, Leistung $leistung: Ein Forderungsausfall nach der Verrechnung verschiebt nichts, wenn eine zweite Korrektur erstattet wird",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 23_800, "2026-09-10");
+      await verrechne(id, await korrektur(id), 11_900);
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-10-01", amount: 59_500 });
+      await zahle(await korrektur(id, [{ netto: -5_000, satz: 1900, kost1: "PV" }]), -5_950, "2026-10-05");
+      expect((await steuer()).faellig).toEqual({ PV: 2_505, LEHRE: 345 });
+    },
+    60_000,
+  );
+
+  // 1.178,10 € sind 188,10 € bei „PV“; die zweite Korrektur nimmt dort 9,50 € zurück, erst zur Hälfte
+  it.each(MIT_LEISTUNG_ODER_IST)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Zahlung nach Abzug von Korrektur und Skonto, eine zweite Korrektur zum Teil erstattet",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahleMitRest(id, 117_810, "skonto", [await korrektur(id)]);
+      expect((await steuer()).faellig).toEqual({ PV: 18_810 });
+      const zweite = await korrektur(id, [{ netto: -5_000, satz: 1900, kost1: "PV" }]);
+      await zahle(zweite, -2_975, "2026-10-12");
+      expect((await steuer()).faellig).toEqual({ PV: 18_335 });
+      await zahle(zweite, -2_975, "2026-10-13");
+      expect(await steuer()).toEqual({ faellig: { PV: 17_860 }, nichtFaellig: {} });
     },
     60_000,
   );
