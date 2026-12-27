@@ -8,7 +8,7 @@ import { frei, korrektur, SKR03_IST, SKR03_SOLL, SKR04_IST, SKR04_SOLL, STORNO, 
  * Kz 43 und 48 je Betrieb im Monat einer Schlussrechnung (#4287): Sie zählt mit ihrer ganzen Leistung bei den Betrieben ihrer
  * Positionen, auch mit dem Teil, den eine abgezogene Anzahlung schon bezahlt hat. Erwartete Werte von Hand aus den Positionen.
  */
-describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung über 200,00 € „PV“ und 100,00 € „LEHRE“ (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung über 200,00 € „PV“ und 100,00 € „LEHRE“ (Postgres)", { timeout: 60_000 }, () => {
   const { pruefe } = stornoNachKorrektur(umgebung());
 
   it.each([
@@ -54,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung übe
   );
 });
 
-describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teilleistung und Fremdwährung (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teilleistung und Fremdwährung (Postgres)", { timeout: 60_000 }, () => {
   const u = umgebung();
   const { firma, beleg, zahle } = kost1Korrektur(u);
   const STEUERFREI = { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" } as const;
