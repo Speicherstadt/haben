@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { StripeBalanceTransaction, StripeClient } from "@haben/import";
@@ -152,6 +153,23 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
     await psp.entferneVerbindung(actor, id);
     await expect(verbinden(TEST, "Test")).rejects.toThrow("stillgelegte Konto");
     await sql`update bank_accounts set closed_on = null where id = ${quelle!.konto}`;
+  });
+
+  it("bleibt nach einem neuen HABEN_ENCRYPTION_KEY gekennzeichnet und nimmt nur wieder einen Testschlüssel (#4189)", async () => {
+    const { id } = await verbinden(TEST, "Test");
+    const { bankAccountId } = await zeile(id);
+    const alterSchluessel = e.HABEN_ENCRYPTION_KEY;
+    e.HABEN_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    try {
+      const stand = async () => (await psp.verbindungenUebersicht()).verbindungen.find((v) => v.id === id);
+      expect(await stand()).toMatchObject({ unlesbar: true, testdaten: true, hinweis: expect.stringContaining("Testdaten") });
+      await expect(verbinden(LIVE, "Test", { id })).rejects.toThrow("Diese Verbindung holt Testdaten");
+      await verbinden(TEST, "Test", { id });
+      expect(await stand()).toMatchObject({ unlesbar: false, testdaten: true, accountId: "acct_shop:test", bankAccountId });
+    } finally {
+      e.HABEN_ENCRYPTION_KEY = alterSchluessel;
+      await psp.entferneVerbindung(actor, id);
+    }
   });
 
   it("lässt den Hinweis zur Sandbox eines anderen Anbieters stehen", async () => {

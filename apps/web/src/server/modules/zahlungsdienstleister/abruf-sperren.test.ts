@@ -141,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     const { id } = await verbinden("rk_live_standaltaaaaa", "Stand");
     const wechseln = (apiKey: string) => () =>
       psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Stand", eingabe: { apiKey }, fetchFrom: "2026-10-01" });
-    const unberuehrt = { fetchFrom: "2026-10-01", lastSyncAt: null, lastError: null };
+    const unberuehrt = { fetchFrom: "2026-10-01", lastSyncAt: null, lastError: null, coveredFrom: null, coveredTo: null };
     beimHolen = wechseln("rk_live_standneuaaaaa");
     expect((await psp.abrufen(actor, id, HEUTE)).error).toContain("während des Abrufs");
     expect((await psp.ladeVerbindung(id))!.row).toMatchObject({ accountId: "acct_standneuaaaaa", ...unberuehrt });
@@ -160,6 +160,11 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     const danach = (await psp.ladeVerbindung(id))!.row;
     expect(danach.lastSyncAt).toEqual(HEUTE);
     expect(danach.fetchFrom > "2026-09-01").toBe(true);
+    expect(danach).toMatchObject({ coveredFrom: "2026-09-01", coveredTo: "2026-11-07" });
+    // Auch der abgerufene Zeitraum (#4137) bleibt stehen, wenn sich „Abruf ab“ beim Holen ändert
+    beimHolen = () => psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Vorziehen", fetchFrom: "2026-08-01" });
+    expect((await psp.abrufen(actor, id, new Date("2026-11-09T10:00:00Z"))).error).toBeNull();
+    expect((await psp.ladeVerbindung(id))!.row).toMatchObject({ fetchFrom: "2026-08-01", coveredFrom: "2026-09-01", coveredTo: "2026-11-07" });
   });
 
   it("ein gelungener Abruf löscht den alten Fehler, auch wenn beim Holen „Abruf ab“ geändert wird", async () => {
