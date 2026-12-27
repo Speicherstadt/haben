@@ -86,21 +86,25 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
   const { busy, notice, run, setNotice } = useAction();
   const [frequency, setFrequency] = useState<VatFrequency>(overview.own.at(-1)?.frequency ?? overview.frequency);
   const [fromMonth, setFromMonth] = useState<StartMonth>(1);
+  const [zmJaehrlich, setZmJaehrlich] = useState(overview.zmJaehrlich);
   const { year } = overview;
+  // Die jährliche Meldung gilt nur für ein ganzes befreites Kalenderjahr; bei einem Wechsel im Jahr bleibt sie, wie sie ist
+  const zmWaehlbar = frequency === "keine" && fromMonth === 1;
 
   const source =
     overview.own.length > 0
       ? zeitraumKurz(overview)
-      : `${VAT_FREQUENCY_LABEL[overview.frequency]} (ohne eigene Einstellung für ${year}, ${overview.inherited ? "aus dem Vorjahr übernommen" : "wie bisher"})`;
+      : `${zeitraumKurz(overview)} (ohne eigene Einstellung für ${year}, ${overview.inherited ? "aus dem Vorjahr übernommen" : "wie bisher"})`;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
-      const result = await save({ data: { year, fromMonth, frequency } });
+      const result = await save({ data: { year, fromMonth, frequency, ...(zmWaehlbar && { zmJaehrlich }) } });
       await router.invalidate();
       const orphaned =
         result.orphanedDrafts.length > 0 ? ` Entwürfe, die nicht mehr dazu passen und sich nicht senden lassen: ${result.orphanedDrafts.join(", ")}.` : "";
-      setNotice({ tone: "ok", text: `Voranmeldungszeitraum ${year} gespeichert.${orphaned}` });
+      const text = [`Voranmeldungszeitraum ${year} gespeichert.${orphaned}`, ...result.zmGrenzen].join(" ");
+      setNotice({ tone: result.zmGrenzen.length > 0 ? "info" : "ok", text });
     });
   }
 
@@ -138,6 +142,19 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
             </select>
           )}
         </Field>
+        {zmWaehlbar && (
+          <Field
+            label="Zusammenfassende Meldung"
+            hint="Jährlich nur, wenn im Vorjahr und voraussichtlich in diesem Jahr alle Umsätze höchstens 200.000 € und die Lieferungen und Leistungen an Unternehmer im EU-Ausland höchstens 15.000 € betragen und du keine neuen Fahrzeuge dorthin lieferst."
+          >
+            {(control) => (
+              <select {...control} value={zmJaehrlich ? "jaehrlich" : "quartal"} onChange={(event) => setZmJaehrlich(event.target.value === "jaehrlich")}>
+                <option value="quartal">vierteljährlich</option>
+                <option value="jaehrlich">jährlich (§ 18a Abs. 9 UStG)</option>
+              </select>
+            )}
+          </Field>
+        )}
       </div>
       <div className="actions">
         <button type="submit" className="btn" disabled={busy}>

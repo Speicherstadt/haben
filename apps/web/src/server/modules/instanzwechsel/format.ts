@@ -96,4 +96,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // bekommt sieben (firmaErgaenzen in stammdaten/uebernahme.ts). Dazu Mailvorlagen der Art „nachfassen“.
 // 52: Abteilung am Ansprechpartner (abteilung, #3958). Eine ältere Datei hat keine; ihre Personen bekommen eine leere
 // (contactPersonInputSchema in stammdaten/contact-persons.ts).
-export const SETTINGS_EXPORT_VERSION = 52;
+// 53: Zusammenfassende Meldung jährlich am Voranmeldungszeitraum (zmJaehrlich, #2717). Eine ältere Datei hat es nicht; es bleibt
+// bei der Meldung je Quartal (frequencySchema in import.ts, das Feld ist optional).
+export const SETTINGS_EXPORT_VERSION = 53;

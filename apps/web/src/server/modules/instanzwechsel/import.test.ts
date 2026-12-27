@@ -1486,6 +1486,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect((await einrichtungStand(HEUTE)).stand.voranmeldung).toBe("vierteljaehrlich");
   });
 
+  it("übernimmt die jährliche Zusammenfassende Meldung (#2717)", async () => {
+    await testinstanz();
+    await leeren(sql)`truncate vat_frequencies`;
+    await sql`insert into vat_frequencies(year, from_month, frequency, zm_jaehrlich) values (2025, 1, 'keine', true), (2026, 4, 'keine', true)`;
+    const text = await exportierenUndNeu();
+    await leeren(sql)`truncate vat_frequencies`;
+
+    await instanzwechsel.importSettings(actor, text, HEUTE);
+
+    expect(await sql`select year, from_month, zm_jaehrlich from vat_frequencies order by year`).toMatchObject([
+      { year: 2025, from_month: 1, zm_jaehrlich: true },
+      { year: 2026, from_month: 4, zm_jaehrlich: true },
+    ]);
+  });
+
   it("lehnt eine fremde Datei und eine aus einer neueren Version ab", async () => {
     await expect(instanzwechsel.importSettings(actor, strToU8(JSON.stringify({ name: "Kontakte" })), HEUTE)).rejects.toThrow(/keine ZIP-Datei/);
     await expect(instanzwechsel.importSettings(actor, zipSync({ "kontakte.csv": strToU8("Name\n") }), HEUTE)).rejects.toThrow(

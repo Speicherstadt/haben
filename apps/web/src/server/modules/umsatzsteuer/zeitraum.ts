@@ -2,6 +2,7 @@ import {
   computeUstva,
   filingPeriodOfMonth,
   frequencyAt,
+  isZmJahr,
   kleinunternehmerAm,
   monthOfDate,
   monthsOfPeriod,
@@ -9,8 +10,10 @@ import {
   parsePeriodKey,
   periodLabel,
   periodMatchesFrequency,
+  settingAt,
   suggestFrequency,
   wechseltZurRegelbesteuerung,
+  zmJaehrlich,
   type Cents,
   type FrequencySuggestion,
   type VatFrequency,
@@ -25,6 +28,8 @@ import { type Company, kleinunternehmerHistory, kleinunternehmerStand, lastDayOf
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { computeVatFigures } from "./vat-figures.ts";
 import { VatError } from "./vat.ts";
+import { gemeldeteZmZeitraeume } from "./zm-gemeldet.ts";
+import { zmJahrGrenzen } from "./zm-jahr.ts";
 
 /*
  * Voranmeldungszeitraum je Jahr (§ 18 Abs. 2 UStG). Das Finanzamt legt ihn fest; Haben speichert, was der Nutzer einträgt,
@@ -90,6 +95,8 @@ export interface FrequencyInput {
   /** 1, 4, 7 oder 10: ein Wechsel im Jahr nur zu Beginn eines Quartals */
   fromMonth: number;
   frequency: VatFrequency;
+  /** Zusammenfassende Meldung jährlich (§ 18a Abs. 9 UStG), nur bei „befreit“; ohne Angabe bleibt es, wie es in dem Monat gilt */
+  zmJaehrlich?: boolean;
 }
 
 /** Die Einstellungen nach dem Speichern: ersetzt ab diesem Monat alles im selben Jahr */
@@ -101,16 +108,41 @@ export function withFrequency(settings: readonly VatFrequencySetting[], input: F
 
 /**
  * Speichert den Zeitraum ab Jahr und Monat. Abgelehnt, wenn danach eine gesendete Voranmeldung nicht mehr zu ihrem
- * Zeitraum passt. Entwürfe für Zeiträume, die es danach nicht mehr gibt, bleiben stehen (mit ihrem Prüfverlauf), lassen
- * sich aber nicht mehr senden; `orphanedDrafts` nennt sie.
+ * Zeitraum passt oder eine abgegebene Zusammenfassende Meldung nicht mehr zu ihrem. Entwürfe für Zeiträume, die es danach nicht mehr gibt, bleiben stehen (mit ihrem Prüfverlauf), lassen
+ * sich aber nicht mehr senden; `orphanedDrafts` nennt sie. `zmGrenzen` warnt, wenn die Buchungen gegen die jährliche
+ * Zusammenfassende Meldung sprechen.
  */
-export async function saveFrequency(actor: string, input: FrequencyInput): Promise<{ orphanedDrafts: string[] }> {
-  return withActor(actor, (tx) => saveFrequencyIn(tx, input));
+export async function saveFrequency(actor: string, input: FrequencyInput): Promise<{ orphanedDrafts: string[]; zmGrenzen: string[] }> {
+  const gespeichert = await withActor(actor, (tx) => saveFrequencyIn(tx, input));
+  return { ...gespeichert, zmGrenzen: input.zmJaehrlich ? await zmJahrGrenzen(input.year, db) : [] };
+}
+
+/** Die Einstellungen nach dem Speichern mit der Wahl zur Zusammenfassenden Meldung; abgelehnt, wo § 18a Abs. 9 UStG sie nicht zulässt */
+function mitZmWahl(settings: readonly VatFrequencySetting[], input: FrequencyInput): { input: Required<FrequencyInput>; next: VatFrequencySetting[] } {
+  if (input.zmJaehrlich && input.frequency !== "keine") {
+    throw new VatError("Die Zusammenfassende Meldung gibst du nur jährlich ab, wenn du von der Voranmeldung befreit bist (§ 18a Abs. 9 UStG).");
+  }
+  const bisher = settingAt(settings, { year: input.year, month: input.fromMonth })?.zmJaehrlich ?? false;
+  const neu = { ...input, zmJaehrlich: input.frequency === "keine" && (input.zmJaehrlich ?? bisher) };
+  const next = withFrequency(settings, neu);
+  if (input.zmJaehrlich && !zmJaehrlich(next, input.year)) {
+    throw new VatError("Die jährliche Zusammenfassende Meldung gilt für ein ganzes Kalenderjahr; wähle „Gilt ab“ Januar.");
+  }
+  return { input: neu, next };
+}
+
+/** Eine gemeldete ZM bleibt, wie sie ist: Danach muss ihr Meldezeitraum, Quartal oder Kalenderjahr, noch gelten */
+async function gemeldeteZmPruefen(tx: Tx, next: readonly VatFrequencySetting[], abJahr: number): Promise<void> {
+  const unpassend = (await gemeldeteZmZeitraeume(tx)).filter((p) => p.year >= abJahr && isZmJahr(p) !== zmJaehrlich(next, p.year));
+  if (unpassend.length === 0) return;
+  throw new VatError(
+    `Für ${unpassend.map(periodLabel).join(", ")} ist schon eine Zusammenfassende Meldung abgegeben, die zu diesem Zeitraum nicht passt. Abgegebene Meldungen bleiben, wie sie sind; wähle den Wechsel ab einem späteren Jahr.`,
+  );
 }
 
 /** Wie saveFrequency, in der Transaktion des Aufrufers (Fragen zur Einrichtung, #266) */
-export async function saveFrequencyIn(tx: Tx, input: FrequencyInput): Promise<{ orphanedDrafts: string[] }> {
-  const next = withFrequency(await loadFrequencies(tx), input);
+export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<{ orphanedDrafts: string[] }> {
+  const { input, next } = mitZmWahl(await loadFrequencies(tx), eingabe);
   const returns = await tx
     .select({ id: schema.vatReturns.id, year: schema.vatReturns.year, month: schema.vatReturns.month, status: schema.vatReturns.status })
     .from(schema.vatReturns)
@@ -123,6 +155,7 @@ export async function saveFrequencyIn(tx: Tx, input: FrequencyInput): Promise<{ 
       `Für ${labels} ist schon eine Voranmeldung gesendet, die zu diesem Zeitraum nicht passt. Gesendete Voranmeldungen bleiben, wie sie sind; wähle den Wechsel ab einem späteren Quartal.`,
     );
   }
+  await gemeldeteZmPruefen(tx, next, input.year);
   await tx.delete(schema.vatFrequencies).where(and(eq(schema.vatFrequencies.year, input.year), gte(schema.vatFrequencies.fromMonth, input.fromMonth)));
   await tx.insert(schema.vatFrequencies).values({ ...input, updatedAt: new Date() });
   return { orphanedDrafts: conflicts.map((r) => periodLabel(r)) };
@@ -140,6 +173,8 @@ export interface FrequencyOverview {
   own: VatFrequencySetting[];
   /** Zeitraum im Januar des Jahres */
   frequency: VatFrequency;
+  /** Zusammenfassende Meldung für das Kalenderjahr statt je Quartal (§ 18a Abs. 9 UStG) */
+  zmJaehrlich: boolean;
   /** Ohne eigene Einstellung aus einem früheren Jahr übernommen */
   inherited: boolean;
   /** Steuer des Vorjahres aus den Buchungen; null ohne Buchungen im Vorjahr */
@@ -170,6 +205,7 @@ export async function frequencyOverview(year: number, foundedOn: string | null, 
     year,
     own: all.filter((s) => s.year === year),
     frequency: frequencyAt(all, { year, month: 1 }),
+    zmJaehrlich: zmJaehrlich(all, year),
     inherited: !all.some((s) => s.year === year) && all.some((s) => s.year < year),
     previousYearTax,
     taetigkeitAb: firstActivity === null ? null : kalenderjahr(firstActivity),
