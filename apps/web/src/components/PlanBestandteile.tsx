@@ -53,8 +53,11 @@ interface PlanBestandteileProps {
 
 const SAETZE = TAX_RATES.map((satz) => ({ value: String(satz), label: formatTaxRate(satz) }));
 
-/** Der Satz einer Zeile: wählbar, nur zu lesen oder, wo er nichts bewirkt, leer */
-function Steuersatz({ zeile, name, steuer: { regeln, ab, onWahl }, busy }: { zeile: PlanZeile; name: string; steuer: PlanSteuer; busy: boolean }) {
+/**
+ * Der Satz einer Zeile: wählbar, nur zu lesen oder, wo er nichts bewirkt, leer. Beim Speichern bleibt die Auswahl frei: Gesperrt
+ * bekäme sie am Handy den Fokus aus dem Blatt nicht zurück.
+ */
+function Steuersatz({ zeile, name, steuer: { regeln, ab, onWahl } }: { zeile: PlanZeile; name: string; steuer: PlanSteuer }) {
   if (!planSteuersatzWaehlbar(zeile, regeln)) return null;
   const satz = planSteuersatz(zeile, ab, regeln);
   if (!onWahl) return formatTaxRate(satz);
@@ -64,7 +67,6 @@ function Steuersatz({ zeile, name, steuer: { regeln, ab, onWahl }, busy }: { zei
       label={`Steuersatz ${name}`}
       value={String(satz)}
       options={SAETZE}
-      disabled={busy}
       onChange={(wert) => onWahl(zeile, Number(wert) as TaxRate)}
     />
   );
@@ -98,26 +100,32 @@ export function PlanBestandteile({ form, zeilen, zeile: { key, label }, onAusneh
             {bestandteile.map(({ zeile, jahr: betrag }) => {
               const { bezeichnung } = zeile;
               const kostenart = planKostenartText(zeile.kostenart);
-              const name = `${postenName(zeile)}${bezeichnung && mehrereKostenarten ? `, ${kostenart},` : ""}`;
+              const mitArt = bezeichnung !== "" && mehrereKostenarten;
+              const name = mitArt ? `${postenName(zeile)}, ${kostenart}` : postenName(zeile);
               return (
                 <tr key={planZeileSchluessel(zeile)}>
                   <th scope="row">
                     {postenName(zeile)}
                     <div className="small muted">
                       {HERKUNFT_TEXT[zeile.herkunft]}
-                      {bezeichnung && mehrereKostenarten && ` · ${kostenart}`}
+                      {mitArt && ` · ${kostenart}`}
                     </div>
                   </th>
                   {mitSteuer && (
                     <td>
-                      <Steuersatz zeile={zeile} name={name.replace(/,$/, "")} steuer={mitSteuer} busy={busy} />
+                      <Steuersatz zeile={zeile} name={name} steuer={mitSteuer} />
                     </td>
                   )}
                   <td className="num">{formatEuro(betrag)}</td>
                   {mitAktion && (
                     <td className="num">
                       {einzelnUebernommen(zeile) && (
-                        <PlanPostenKnopf name={`${name} nicht einplanen`} text="Nicht einplanen" busy={busy} onClick={(knopf) => onAusnehmen(zeile, knopf)} />
+                        <PlanPostenKnopf
+                          name={`${name}${mitArt ? "," : ""} nicht einplanen`}
+                          text="Nicht einplanen"
+                          busy={busy}
+                          onClick={(knopf) => onAusnehmen(zeile, knopf)}
+                        />
                       )}
                     </td>
                   )}
@@ -129,7 +137,7 @@ export function PlanBestandteile({ form, zeilen, zeile: { key, label }, onAusneh
       </ScrollBox>
       {mitSteuer && (
         <p className="small muted">
-          Mit dem Steuersatz rechnet die Liquiditätsvorschau, was vom Plan noch nicht durch Rechnungen, Belege und Vorlagen gedeckt ist.
+          Die Liquiditätsvorschau schlägt den Steuersatz auf den Teil des Plans auf, den Rechnungen, Belege und Vorlagen noch nicht decken.
         </p>
       )}
     </>

@@ -79,7 +79,7 @@ Gibt es unter **Auswertungen › Planung** einen [Plan](bwa.md#planung), kommt a
 | Zinsanteil der Darlehensraten | Zinsaufwand |
 | im laufenden Monat Gezahltes und Erhaltenes | nach seiner Buchung |
 
-Gerechnet wird ohne Umsatzsteuer und ohne abziehbare Vorsteuer. Geschätzt ist, was der Plan aus bisherigen Buchungen ableitet, du von Hand einträgst oder als beendeten Vertrag übernimmst. Die übrigen Dauerbelege, wiederkehrenden Rechnungen und Darlehen, die der Plan einzeln kennt, kommen nicht aus dem Plan in die Vorschau, und ihre Zahlungen gehen nicht vom Geschätzten ab, außer du hast den Monat von Hand geplant. Übersteigen die übrigen Quellen das Geschätzte, bleibt kein Rest.
+Gerechnet wird ohne Umsatzsteuer und ohne abziehbare Vorsteuer. Geschätzt ist, was der Plan aus bisherigen Buchungen ableitet oder du als beendeten Vertrag übernimmst. Die übrigen Dauerbelege, wiederkehrenden Rechnungen und Darlehen, die der Plan einzeln kennt, kommen nicht aus dem Plan in die Vorschau, und ihre Zahlungen gehen nicht vom Geschätzten ab. Übersteigen die übrigen Quellen das Geschätzte, bleibt kein Rest.
 
 Den **Steuersatz** wählt der Inhaber im gespeicherten Plan in der geöffneten Position. Vorgegeben ist der Regelsatz, bei Personal, Raumkosten, Versicherungen, betrieblichen Steuern und Zinsen 0 %. Aus ihm folgen der Bruttobetrag und die geschätzte Umsatzsteuer des Zeitraums. Kleinunternehmer haben keinen, und wer keine Vorsteuer abzieht, wählt ihn nur bei Einnahmen; vorgegeben ist dort 0 %.
 

@@ -68,6 +68,11 @@ test("Liquidität: Der Rest des Plans steht als „geschätzt“ im Verlauf, mit
     expect((await betrag()) / mit19).toBeCloseTo(1.07 / 1.19, 3);
 
     await page.setViewportSize(HANDY);
+    // Am Handy wählt man im Blatt; danach steht der Fokus wieder auf der Auswahl
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=erloese`);
+    await mitServerAufrufen(page, () => pickOption(satz, "0 %"));
+    await expect(satz).toHaveText(/^0\s%/);
+    await expect(satz).toBeFocused();
     for (const modus of ["hell", "dunkel"]) {
       await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
       for (const [adresse, element] of [

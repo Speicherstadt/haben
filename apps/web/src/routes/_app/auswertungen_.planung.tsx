@@ -287,8 +287,9 @@ function GespeicherterPlan({ seite: { jahr, form, planbar, steuerregeln }, plan,
     merken(knopf);
     void setzen(z, { ausgenommen }, planText(z, ausgenommen === null, "Plan"));
   };
-  const satzWaehlen = (z: PlanZeile, steuersatz: TaxRate) =>
-    void setzen(z, { steuersatz }, `${postenName(z)}: Steuersatz ${formatTaxRate(steuersatz)} gespeichert.`);
+  const satzWaehlen = (z: PlanZeile, steuersatz: TaxRate) => {
+    if (!busy) void setzen(z, { steuersatz }, `${postenName(z)}: Steuersatz ${formatTaxRate(steuersatz)} gespeichert.`);
+  };
   return (
     <>
       {plan.zeitraumGeaendert && (
@@ -306,7 +307,7 @@ function GespeicherterPlan({ seite: { jahr, form, planbar, steuerregeln }, plan,
         jahr={jahrText(jahr, wj)}
         offen={zeile}
         busy={busy}
-        steuer={{ regeln: steuerregeln, ab: plan.monate[0]!, onWahl: schreiben ? satzWaehlen : undefined }}
+        steuer={plan.zeitraumGeaendert ? undefined : { regeln: steuerregeln, ab: plan.monate[0]!, onWahl: schreiben ? satzWaehlen : undefined }}
         onAusnehmen={schreiben ? (z, knopf) => planen(z, VON_HAND_AUSGENOMMEN, knopf) : undefined}
       />
       <PlanAusgenommen form={form} zeilen={plan.zeilen} busy={busy} onUebernehmen={schreiben ? (z, knopf) => planen(z, null, knopf) : undefined} />
