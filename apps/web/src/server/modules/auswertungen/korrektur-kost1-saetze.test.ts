@@ -91,6 +91,22 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
     60_000,
   );
 
+  /*
+   * Dazu 500,00 € ohne Kostenstelle zu 0 % (2.225,00 €), wieder die Hälfte von „PV“ auf 7 %. In den 2.165,00 € stecken 1.157,91 € zu 19 %
+   * (184,87 €), 520,57 € zu 7 % (34,06 €) und 486,52 € zu 0 %. „PV“ behält 1.130,00 € zu 19 % (180,42 €). Die 7 % sind ganz „LEHRE“, die 0 %
+   * ganz ohne Kostenstelle; ihnen fehlen noch 14,43 € und 13,48 €, zu 19 % sind das 2,30 € und 2,15 €.
+   */
+  it.each(FORMEN)("$kontenrahmen/ist, $rechtsform, drei Steuersätze: Wer nur 0 % berechnet hat, bekommt nichts von den 7 %", async (fall) => {
+    await alsFirma(fall);
+    const id = await rechnung([PV, { ...LEHRE, satz: 700, netto: 50_000 }, { ...OHNE, satz: 0, netto: 50_000 }]);
+    await korrektur(id, [
+      { ...PV, netto: -50_000 },
+      { ...PV, satz: 700, netto: 50_000 },
+    ]);
+    await zahle(id, 216_500, "2026-09-12");
+    expect((await steuer()).faellig).toEqual({ PV: 18_042, LEHRE: 3_636, ohne: 215 });
+  }, 60_000);
+
   // 1.297,00 €, vor und nach der Umstellung bezahlt: 1.079,90 € zu 19 % (172,42 €) und 97,10 € zu 7 % (6,35 €). „PV“ stehen 1.070,00 € zu,
   // „LEHRE“ fehlen zu 107,00 € noch 9,90 € (1,58 €)
   it.each(FORMEN)(
