@@ -1,10 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
-import { decrypt, encrypt } from "../../crypto.ts";
+import { decrypt, encrypt, gespeicherterZugang } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { gespeicherterZugang } from "../../gespeicherter-zugang.ts";
 import { adapterFuer } from "./anbieter.ts";
 
 const sealed = (value: unknown) => encrypt(Buffer.from(JSON.stringify(value)));

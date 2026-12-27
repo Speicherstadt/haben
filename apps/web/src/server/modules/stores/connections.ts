@@ -15,13 +15,12 @@ import { land } from "../../../lib/land.ts";
 import { eq } from "drizzle-orm";
 import { vatTerritory } from "@haben/core";
 import { z } from "zod";
-import { encrypt } from "../../crypto.ts";
+import { encrypt, gespeicherterZugang, ZUGANG_UNLESBAR } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store, StoreConfig } from "../../db/schema.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
-import { gespeicherterZugang, ZUGANG_UNLESBAR } from "../../gespeicherter-zugang.ts";
 import { today } from "../../today.ts";
 import { contactRoleProblem, listContacts } from "../stammdaten/index.ts";
 

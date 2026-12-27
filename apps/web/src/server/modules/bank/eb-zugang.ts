@@ -4,7 +4,7 @@ import { EnableBankingClient, type Aspsp, type EnableBankingClientOptions } from
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { BankError } from "./bank-error.ts";
-import { decrypt, encrypt } from "../../crypto.ts";
+import { decrypt, encrypt, gespeicherterZugang } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";

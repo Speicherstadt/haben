@@ -6,7 +6,7 @@ import { client, enableBankingConfigured } from "./eb-zugang.ts";
 import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { gespeicherterZugang } from "../../gespeicherter-zugang.ts";
+import { gespeicherterZugang } from "../../crypto.ts";
 
 /* Verbindungen über Enable Banking: Liste für die Bankseite, Trennen und Beenden abgelöster Zustimmungen. */
 
