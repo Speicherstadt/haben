@@ -90,6 +90,16 @@ describe.skipIf(!testDatabaseUrl)("Nachträgliche Anschaffungskosten warten auf 
     expect(await sql`select status from documents where id = ${beleg}`).toEqual([{ status: "wartend" }]);
   });
 
+  it("Vorschau und Tageskurs nennen ohne Kurs nur den fehlenden Kurs", async () => {
+    const { id } = await anlage();
+    const beleg = await entwurf("2026-11-05", 0, zu(id), usd);
+    const vorschau = await belege.belegBuchungsvorschau(beleg);
+    expect(vorschau).toMatchObject({ problem: expect.stringContaining("Kurs für USD 11/2026 fehlt") });
+    expect(JSON.stringify(vorschau)).not.toContain("positiv");
+    await sql`update company set tageskurs = true`;
+    await expect(belege.bookDocument(actor, beleg)).rejects.toThrow(/^(?!.*positiv).*Kein Kurs für USD/s);
+  });
+
   it("Kurslauf bucht einen wartenden Beleg zu einer vorhandenen Anlage, während die AfA läuft: kein Deadlock", async () => {
     const { id } = await anlage();
     // Zweite Anlage mit Kostenstelle: An ihr hält der Test die AfA zwischen Anlagensperre und erster Buchung an

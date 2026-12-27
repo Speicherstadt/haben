@@ -160,6 +160,21 @@ describe.skipIf(!testDatabaseUrl)("Nachträgliche Anschaffungskosten: Randfälle
     expect(await buchungsstand(db)).not.toBe(vorher);
   });
 
+  it("Auswahl am Beleg nennt die Kosten samt nachträglichen, je Anlage", async () => {
+    await reset();
+    const { id } = await anlage();
+    const andere = await anlage(120_000, { ...AUTOMAT, name: "Mühle" });
+    await gebucht("2026-04-10", 60_000, zu(id));
+    const entwurfId = await entwurf(eingabe("2026-05-02", [position(1_000)], AUTOMAT));
+    const { vorhandeneAnlagen } = await buchhaltung.documentPageAssets(entwurfId, false);
+    expect(new Map(vorhandeneAnlagen.map((a) => [a.id, a.cost]))).toEqual(
+      new Map([
+        [id, 360_000],
+        [andere.id, 120_000],
+      ]),
+    );
+  });
+
   it("andere KOST2 als die Anlage wird abgelehnt", async () => {
     await reset();
     const [k] = await sql<{ id: string }[]>`insert into cost_centers(dimension,code,name,created_by) values('kost2','200','Projekt','test') returning id`;

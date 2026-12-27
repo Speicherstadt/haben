@@ -138,7 +138,7 @@ function Angaben({
   const aendern = (patch: Partial<Omit<AnlageAngabe, "key">>) => f.touch(f.setAnlagen)(anlageAendern(f.anlagen, anlage.key, patch));
   return (
     <>
-      <VorhandeneAnlage anlage={anlage} vorhandene={data.vorhandeneAnlagen} readOnly={f.readOnly} onChange={aendern} />
+      <VorhandeneAnlage anlage={anlage} vorhandene={data.vorhandeneAnlagen} readOnly={f.readOnly} gebucht={f.locked} onChange={aendern} />
       {/* Bezeichnung, Art und Abschreibung einer vorhandenen Anlage stehen fest */}
       {!anlage.assetId && <NeueAnlage f={f} data={data} anlage={anlage} platzhalter={platzhalter} aendern={aendern} />}
     </>

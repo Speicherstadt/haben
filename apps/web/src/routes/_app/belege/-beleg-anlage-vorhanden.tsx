@@ -23,11 +23,14 @@ export function VorhandeneAnlage({
   anlage,
   vorhandene,
   readOnly,
+  gebucht,
   onChange,
 }: {
   anlage: AnlageAngabe;
   vorhandene: Detail["vorhandeneAnlagen"];
   readOnly: boolean;
+  /** Gesperrt ist das Feld auch am Entwurf, etwa für die Steuerberatung */
+  gebucht: boolean;
   onChange: (wahl: Pick<AnlageAngabe, "assetId" | "name">) => void;
 }) {
   /** Was gerade getippt ist; null = es steht die Wahl im Feld */
@@ -54,11 +57,11 @@ export function VorhandeneAnlage({
       hint={
         anlage.assetId && (
           <>
-            Die Positionen {readOnly ? "haben" : "erhöhen"} die Anschaffungskosten von{" "}
+            Die Positionen {gebucht ? "haben" : "erhöhen"} die Anschaffungskosten von{" "}
             <Link to="/anlagen/$id" params={{ id: anlage.assetId }}>
               {name}
             </Link>
-            {readOnly ? " erhöht." : `${gewaehlt ? ` (${merkmal(gewaehlt)})` : ""}. Art und Abschreibung bleiben.`}
+            {gebucht ? " erhöht." : `${gewaehlt ? ` (${merkmal(gewaehlt)})` : ""}. Art und Abschreibung bleiben.`}
           </>
         )
       }
@@ -70,7 +73,7 @@ export function VorhandeneAnlage({
           value={query ?? name}
           onInput={setQuery}
           // Gesucht wird nur unter den Anlagen, „Neues Anlagegut“ steht dann in der Fußzeile
-          search={() => searchOptions(query ? vorhandene : [NEU, ...vorhandene], query ?? "", (a) => [a.name])}
+          search={() => searchOptions(query ? vorhandene : [NEU, ...vorhandene], query ?? "", (a) => (a.id ? [a.name, merkmal(a)] : [a.name]))}
           describe={(a) => ({ key: a.id ?? "neu", label: a.name, ...(a.id ? { meta: merkmal(a) } : {}), selected: a.id === anlage.assetId })}
           onPick={waehlen}
           onBlur={() => setQuery(null)}

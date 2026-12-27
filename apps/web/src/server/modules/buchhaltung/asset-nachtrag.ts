@@ -44,11 +44,12 @@ export async function withAdditions(q: Db | Tx, rows: readonly AssetRow[]): Prom
   }));
 }
 
-/** Anschaffungskosten mit allen nachträglichen, für Listen ohne Plan */
+/**
+ * Anschaffungskosten mit allen nachträglichen, für Listen ohne Plan. Die Tabellen stehen im Text: Bei einem Select aus nur
+ * einer Tabelle lässt Drizzle ihre Namen weg, und "id" meinte in der Unterabfrage die falsche.
+ */
 export const totalCost =
-  sql<Cents>`${schema.assets.cost} + coalesce((select sum(${schema.assetAdditions.amount}) from ${schema.assetAdditions} where ${schema.assetAdditions.assetId} = ${schema.assets.id}), 0)::bigint`.mapWith(
-    Number,
-  );
+  sql<Cents>`"assets"."cost" + coalesce((select sum(n.amount) from asset_additions n where n.asset_id = "assets"."id"), 0)::bigint`.mapWith(Number);
 
 /** Anlagen im Bestand für die Auswahl am Beleg, die jüngste zuerst */
 async function assetsForAdditions() {
