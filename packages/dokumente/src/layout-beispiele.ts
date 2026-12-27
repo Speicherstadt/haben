@@ -133,7 +133,8 @@ function musterAngebot(lh: Letterhead) {
 
 export function layoutBeispiele(): LayoutBeispiel[] {
   const kopf = briefkopf({ footerColumns: ["*{firma}*\nStraße: | {strasse}", "Steuernummer: | {steuernummer}"], footerAlignValues: true });
-  const rechnung = musterRechnung(kopf, gmbhSeller);
+  const paymentLink = { vorlage: "https://paypal.me/mustermann/{betrag}{waehrung}", text: "Bezahlen per PayPal" };
+  const rechnung = { ...musterRechnung(kopf, gmbhSeller), paymentLink };
   const brutto = { ...sampleDocument({ priceMode: "brutto", discount: { kind: "prozent", value: 1000 }, lines: viele }), ...briefkopf() };
   const fremd = {
     ...sampleDocument({}),
@@ -174,7 +175,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     note: "Ware *geprüft*",
     ...briefkopf(),
   };
-  const mahnung = musterMahnung(briefkopf(), gmbhSeller);
+  const mahnung = { ...musterMahnung(briefkopf(), gmbhSeller), paymentLink };
   // Markenprofil (#245): Marke, Website und Kontaktangaben des Profils, in der eigenen Fußzeile über {marke} und {website}
   const markenKopf = briefkopf({ footerColumns: ["{marke}\n{firma}\n{strasse}\n{plz} {ort}\n{website}", "{email}\n{telefon}", "Steuernummer {steuernummer}"] });
   const markenRechnung = {

@@ -249,7 +249,7 @@ function invoiceDocument(
   };
 }
 
-/** Das Blatt als SVG samt Text für Screenreader; statt des GiroCodes ein Platzhalter, damit niemand eine Vorschau bezahlt */
+/** Das Blatt als SVG samt Text für Screenreader; statt der QR-Codes Platzhalter, damit niemand eine Vorschau bezahlt */
 export async function documentPreview(input: PreviewInput, { vertrieb = false } = {}): Promise<DocumentPreview> {
   const [company, stored] = await Promise.all([loadCompany(), loadLetterhead(db, input.letterheadProfileId)]);
   const buyer = await vorschauKaeufer(company, input, vertrieb);

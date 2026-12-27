@@ -54,6 +54,8 @@ export interface SheetData {
   totals?: { rows: Row[]; gross: Row; included?: { label: string; rows: Row[] } | null } | null;
   taxNote?: string | null;
   payment?: string | null;
+  /** Beschriftung am QR-Code des Zahlungslinks (#1912) */
+  paymentLinkLabel?: string | null;
   noteFormatted?: FormattedTextRun[] | null;
   plan?: { title: string; rows: { label: string; due: string; share: string; amount: string }[] } | null;
   footer: string[][];
@@ -106,6 +108,7 @@ export function sheetText(data: SheetData, language?: Language): SheetTextPart[]
       lines: filled([
         data.taxNote,
         data.payment,
+        data.paymentLinkLabel,
         ...(data.plan ? [data.plan.title, ...data.plan.rows.map((r) => `${r.label}, ${r.due}, ${r.share}, ${r.amount}`)] : []),
         plain(data.noteFormatted),
       ]),
@@ -128,6 +131,7 @@ export interface DunningSheetData {
   rows: Row[];
   total: Row;
   payment: string;
+  paymentLinkLabel?: string | null;
   closingFormatted: FormattedTextRun[];
   greeting: string;
   footer: string[][];
@@ -143,7 +147,7 @@ export function dunningSheetText(data: DunningSheetData): SheetTextPart[] {
     },
     { part: "positionen", lines: data.invoices.map((i) => filled([i.number, i.date, i.due, i.open]).join(" ")) },
     { part: "summen", lines: [...data.rows.map(row), row(data.total)] },
-    { part: "hinweise", lines: filled([data.payment, plain(data.closingFormatted), data.greeting]) },
+    { part: "hinweise", lines: filled([data.payment, data.paymentLinkLabel, plain(data.closingFormatted), data.greeting]) },
     { part: "fuss", lines: filled([...data.footer.flat(), data.legal]) },
   ];
   return parts.filter((part) => part.lines.length > 0);
