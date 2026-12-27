@@ -138,6 +138,26 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
     60_000,
   );
 
+  /*
+   * 1.000,00 € „PV“ zu 19 % und 500,00 € „LEHRE“ zu 7 % (1.725,00 €), 1.449,00 € bezahlt: 999,60 € und 449,40 €. „PV“ geht ganz zurück, von
+   * „LEHRE“ bleiben 374,50 €. Erstattet werden 1.074,50 € für „PV“, mehr als zu 19 % da ist, zu 7 % bleiben 74,90 € zu viel. Beides ist
+   * „LEHRE“, zusammen genau ihr Entgelt: 29,40 € − 11,96 €.
+   */
+  it.each(IST)(
+    "$kontenrahmen/ist: Ist ein Satz zu viel und der andere zu viel erstattet, trägt beides, wer noch Entgelt hat",
+    async (fall) => {
+      await firma(fall);
+      const lehre: Position = { ...LEHRE, satz: 700, netto: 50_000 };
+      const id = await rechnung([PV, lehre]);
+      await zahle(id, 144_900, "2026-09-10");
+      const erste = await korrektur(id, [minus(PV)]);
+      await korrektur(id, [{ ...lehre, netto: -15_000 }]);
+      await zahle(erste, -107_450, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ LEHRE: 1_744 });
+    },
+    60_000,
+  );
+
   // Die Erstattung für „PV“ macht alles erledigt und verteilt neu. War sie falsch zugeordnet, gilt wieder der Stand davor
   it.each(IST)(
     "$kontenrahmen/ist: Wird die ausgleichende Erstattung aufgehoben, steht alles wie zuvor",

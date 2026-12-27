@@ -63,7 +63,8 @@ function erloeseBeiZahlung(q: Db | Tx, zeilen: readonly Zahlung[]) {
  * Das Bezahlte (`stand`) je KOST1, wenn zusammen alles erledigt ist: Brutto ist gezahlt, was nach Korrekturen und Ausbuchungen zu zahlen
  * bleibt (`entgelt`). Je Satz geht das oft nicht auf, vor der Verrechnung behält eine Zahlung die Sätze der Rechnung. Jede KOST1 hat dann
  * brutto genau ihr Entgelt bekommen: Zu jedem Satz zählt zuerst das Entgelt; was dort mehr bezahlt ist, gehört den KOST1, denen es bei
- * den anderen Sätzen fehlt. Ist nicht alles erledigt oder fehlt es keiner, ist das Ergebnis leer.
+ * den anderen Sätzen fehlt. Fehlt es keiner, gleichen sich zu viel Bezahltes und zu viel Erstattetes aus und gehen nach dem Entgelt.
+ * Ist nicht alles erledigt oder bleibt kein Entgelt, ist das Ergebnis leer.
  */
 function allesErledigt(stand: Kost1JeSatz, entgelt: Kost1JeSatz): Kost1JeSatz {
   const brutto = (saldo: Kost1JeSatz) => [...saldo.values()].flat().map(({ kost1, base, tax }) => ({ kost1, betrag: base + tax }));
@@ -78,8 +79,9 @@ function allesErledigt(stand: Kost1JeSatz, entgelt: Kost1JeSatz): Kost1JeSatz {
   );
   const uebrig = zusammen([...bezahlt, ...kost1Anteile(minus(gedeckt))]).filter(({ base, tax }) => base !== 0 || tax !== 0);
   const fehlt = brutto(kost1Summe(entgelt, minus(gedeckt)));
-  if (summe(fehlt) === 0) return new Map();
-  const gewichte = new Map(uebrig.map(({ rate }) => [rate, fehlt]));
+  const empfaenger = summe(fehlt) === 0 ? brutto(entgelt) : fehlt;
+  if (summe(empfaenger) === 0) return new Map();
+  const gewichte = new Map(uebrig.map(({ rate }) => [rate, empfaenger]));
   return kost1Summe(gedeckt, kost1Geteilt(uebrig, { entgelt: gewichte, steuer: gewichte }));
 }
 
