@@ -75,6 +75,7 @@ export async function gebuchteBargruendung(q: Db | Tx = db): Promise<(Bargruendu
  * belastet haben, abzüglich der Einzahlungen über Bank, Kasse oder von Hand. Nicht der Saldo des Verrechnungskontos:
  * Ausgelegte Belege mindern ihn, aber nicht die Einlage (§ 19 Abs. 2 Satz 2 GmbHG,
  * https://www.gesetze-im-internet.de/gmbhg/__19.html), und eine spätere Entnahme öffnet sie nicht wieder.
+ * Auch ein Darlehen des Gesellschafters über dieses Konto zählt als Einzahlung; dann fehlt nur der Vorschlag in der Bank.
  */
 export async function offeneEinlage(q: Db | Tx = db): Promise<Cents> {
   const { rechtsform, kontenrahmen } = await loadCompany(q);

@@ -14,17 +14,12 @@ import {
   suggestDirectBooking,
   kartenausgleichGegenkonten,
   findTransferCounterpart,
-  suggestLohnsteuer,
-  suggestSozialversicherung,
-  suggestStammeinlage,
   zahlungsReferenz,
 } from "@haben/core";
 import { paypalKundenzahlungsart } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { offeneEinlage } from "../buchhaltung/index.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
-import { lstaZahlbetraege } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import type { ownAccounts } from "./accounts.ts";
 import { reassignmentSourcesForTransactions } from "./allocation-reassignment.ts";
@@ -32,7 +27,7 @@ import type { AllocationInput, SplitInput } from "./allocation.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
 import type { openItems } from "./offene-posten.ts";
 import { postenJeAufruf } from "./posten-je-aufruf.ts";
-import { offeneSvBeitraege } from "./sv-offen.ts";
+import { regelStand, regelVorschlag } from "./regel-vorschlag.ts";
 import { referenzGegenbuchungen } from "./geldtransit-referenz.ts";
 import { gebuehrPartnerLaden, listTransactions, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
@@ -193,9 +188,7 @@ export async function mitHinweisen(
   konten: readonly Konto[],
   verteilung = vorschlagsverteilung(items, own),
 ) {
-  const lohnsteuer = await lstaZahlbetraege();
-  const svOffen = await offeneSvBeitraege();
-  const einlageOffen = await offeneEinlage();
+  const stand = await regelStand();
   const [learned, posten] = await Promise.all([
     learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount)),
     // Dieselben Umsätze, die unten einen Vorschlag bekommen können
@@ -237,10 +230,7 @@ export async function mitHinweisen(
     // PayPal auf dem Bankkonto braucht die Gegenbuchung, die erst die Detailansicht sucht.
     let direct = !match && row.open === row.amount && current ? suggestDirectBooking(row, current, own) : null;
     if (gelerntStattAusgleich.has(row.id)) direct = null;
-    // Wie die Detailansicht: Lastschrift des Finanzamts über den Betrag einer Lohnsteuer-Anmeldung, vor dem Gelernten
-    if (!match && !direct && row.open === row.amount) direct = suggestLohnsteuer(row, lohnsteuer);
-    if (!match && !direct && row.open === row.amount) direct = suggestSozialversicherung(row, svOffen);
-    if (!match && !direct && current && row.open === row.amount) direct = suggestStammeinlage(row, einlageOffen, current);
+    if (!match && !direct && row.open === row.amount) direct = regelVorschlag(row, current, stand);
     // Gelernte Buchungsarten müssen auf diesem Konto zulässig sein (#873).
     const previous = learned.get(row.id);
     const hasSuggestion = !!match || (direct !== null && !direct.requiresCounterpart) || (previous !== undefined && aufKontoAngeboten(previous.kind, purpose));

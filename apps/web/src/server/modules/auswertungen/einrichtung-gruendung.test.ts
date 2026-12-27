@@ -140,6 +140,8 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
         today,
       );
       expect(await buchhaltung.offeneEinlage()).toBe(2_500_000);
+      const danach = await ebilanz.ebilanzDaten(2026, await stammdaten.loadCompany());
+      expect(danach.daten.bvv).toMatchObject({ einlagen: 2_500_000, ausschuettungen: 0 });
     });
 
     it("Eröffnungsbilanz zum Gründungstag geht auf, auch nach der Einzahlung", async () => {

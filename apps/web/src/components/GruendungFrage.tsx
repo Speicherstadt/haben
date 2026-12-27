@@ -20,7 +20,7 @@ export function GruendungFrage({
     <>
       <Field
         label="Stammkapital (€)"
-        hint="Haben bucht es nach einer Rückfrage und schlägt später die Einzahlung in der Bank vor. Leer, wenn du es nicht jetzt buchen willst oder Sachen statt Geld eingebracht werden."
+        hint={`Haben bucht es nach einer Rückfrage und schlägt später die Einzahlung in der Bank vor. Leer, wenn du es nicht jetzt buchen willst${rechtsform === "gmbh" ? " oder Sachen statt Geld eingebracht werden" : ""}.`}
         error={error("stammkapital")}
       >
         {(control) => (
@@ -46,7 +46,7 @@ export function GruendungFrage({
       )}
       <Field
         label="Gründungstag"
-        hint="Meist der Tag beim Notar. Zu ihm bucht Haben das Stammkapital und erstellt die Eröffnungsbilanz; er steht danach als Gründungsdatum in den Firmendaten."
+        hint="Meist der Tag beim Notar. Zu ihm bucht Haben das Stammkapital und erstellt die Eröffnungsbilanz; er wird das Gründungsdatum der Firmendaten, das auch für Kleinunternehmergrenze und Voranmeldung zählt."
         error={error("tag")}
       >
         {(control) => <DatumFeld {...control} value={eingabe.tag} max={heute} onChange={(tag) => setzen({ ...eingabe, tag })} />}

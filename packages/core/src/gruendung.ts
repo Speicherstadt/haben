@@ -11,7 +11,8 @@ import { ACCOUNTS, type Kontenrahmen } from "./posting.ts";
  *
  * Ausweis nach § 272 Abs. 1 HGB (https://www.gesetze-im-internet.de/hgb/__272.html): das gezeichnete Kapital zum
  * Nennbetrag, davon offen abgesetzt, was nicht eingefordert ist; was eingefordert, aber noch nicht eingezahlt ist, steht
- * unter den Forderungen.
+ * gesondert unter den Forderungen. Die Eröffnungsbilanz weist es so aus. Im Jahresabschluss steht der Rest dagegen im Saldo
+ * des Verrechnungskontos, zusammen mit allem anderen dort; DATEV hat dafür eigene Konten (SKR03 0830, SKR04 1298).
  */
 
 /**
@@ -42,7 +43,8 @@ export function bargruendungFehler(rechtsform: "gmbh" | "ug", { stammkapital, ei
   // § 5a Abs. 2 Satz 1 GmbHG
   if (rechtsform === "ug" && eingefordert !== stammkapital) return { eingefordert: "Bei einer UG ist das Stammkapital ganz einzuzahlen." };
   if (eingefordert > stammkapital) return { eingefordert: "Eingefordert ist höchstens das Stammkapital." };
-  // Vor der Anmeldung ein Viertel jedes Geschäftsanteils, zusammen die Hälfte des Mindeststammkapitals (§ 7 Abs. 2 GmbHG)
+  // Vor der Anmeldung ein Viertel jedes Geschäftsanteils, zusammen die Hälfte des Mindeststammkapitals (§ 7 Abs. 2 GmbHG).
+  // Die einzelnen Anteile kennt Haben nicht und prüft das Viertel nur an der Summe
   const mindestens = Math.max(Math.ceil(stammkapital / 4), MINDESTSTAMMKAPITAL / 2);
   if (rechtsform === "gmbh" && eingefordert < mindestens) {
     return { eingefordert: `Vor der Anmeldung zum Handelsregister sind mindestens ${formatEuro(mindestens)} einzuzahlen.` };

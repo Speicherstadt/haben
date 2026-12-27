@@ -9,7 +9,7 @@ export function Eroeffnungsbilanz({ stichtag }: { stichtag: string }) {
       </h2>
       <p style={{ margin: 0, maxWidth: 760 }}>
         Damit beginnen die Bücher der Gesellschaft (§ 242 Abs. 1 HGB). Sie zeigt den Stand am Gründungstag, vor der Einzahlung. Die Geschäftsführung
-        unterschreibt sie mit Datum.
+        unterschreibt sie mit Datum. Ans Finanzamt geht sie elektronisch (§ 5b Abs. 1 EStG); das übernimmt die Steuerberatung, Haben übermittelt sie nicht.
       </p>
       <div className="actions" style={{ justifyContent: "flex-start" }}>
         <a className="btn" href="/api/eroeffnungsbilanz" download>
