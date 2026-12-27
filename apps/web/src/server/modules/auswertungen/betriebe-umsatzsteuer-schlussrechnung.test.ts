@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { kost1Korrektur, type Fall } from "./test-kost1-korrektur.ts";
-import { umgebung } from "./test-korrektur-ausbuchung.ts";
+import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { frei, korrektur, SKR03_IST, SKR03_SOLL, SKR04_IST, SKR04_SOLL, STORNO, stornoNachKorrektur, zahlung } from "./test-storno-nach-korrektur.ts";
 
 /*
@@ -55,7 +55,8 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung übe
 });
 
 describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teilleistung und Fremdwährung (Postgres)", () => {
-  const { firma, beleg, zahle } = kost1Korrektur(umgebung());
+  const u = umgebung();
+  const { firma, beleg, zahle } = kost1Korrektur(u);
   const STEUERFREI = { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" } as const;
 
   async function kz48(month: number) {
@@ -81,21 +82,42 @@ describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teille
     expect(await mitAnzahlungen(fall, [5_001, 5_001], [10_001, 10_000])).toEqual({ PV: 10_001, LEHRE: 10_000, "Ohne KOST1": 0, Voranmeldung: 20_001 });
   });
 
-  // Von „LEHRE“ zählen 100,00 € schon im August, die Anzahlung über 200,00 € gehört darum ganz zu „PV“
-  it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: neben einer Teilleistung der „LEHRE“ zählt die Anzahlung bei „PV“", async (fall) => {
+  /** Schlussrechnung über „PV“ 200,00 € und „LEHRE“ 100,00 €, davon ab eine Teilleistung der „LEHRE“ und eine Anzahlung, beide im August bezahlt */
+  async function nebenTeilleistung(fall: Fall, teilleistung: number, anzahlung: number) {
     await firma(fall);
     const abschlag = { ...STEUERFREI, variant: "abschlag" } as const;
-    const teilleistung = await beleg([frei(10_000, "LEHRE")], "2026-08-20", undefined, { ...abschlag, advanceType: "teilleistung", serviceFrom: "2026-08-20" });
-    const anzahlung = await beleg([frei(20_000)], "2026-08-20", undefined, { ...abschlag, advanceType: "anzahlung", serviceFrom: null });
-    await zahle(teilleistung, 10_000, "2026-08-25");
-    await zahle(anzahlung, 20_000, "2026-08-25");
-    await beleg([frei(20_000, "PV"), frei(10_000, "LEHRE")], "2026-09-01", undefined, {
-      ...STEUERFREI,
-      variant: "schluss",
-      deducts: [teilleistung, anzahlung],
+    const teil = await beleg([frei(teilleistung, "LEHRE")], "2026-08-20", undefined, {
+      ...abschlag,
+      advanceType: "teilleistung",
+      serviceFrom: "2026-08-20",
     });
+    const vorab = await beleg([frei(anzahlung)], "2026-08-20", undefined, { ...abschlag, advanceType: "anzahlung", serviceFrom: null });
+    await zahle(teil, teilleistung, "2026-08-25");
+    await zahle(vorab, anzahlung, "2026-08-25");
+    const angaben = { ...STEUERFREI, variant: "schluss" as const, deducts: [teil, vorab] };
+    return { vorab, schluss: await beleg([frei(20_000, "PV"), frei(10_000, "LEHRE")], "2026-09-01", undefined, angaben) };
+  }
+
+  // Von „LEHRE“ zählen 100,00 € schon im August, die Anzahlung über 200,00 € gehört darum ganz zu „PV“
+  it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: neben einer Teilleistung der „LEHRE“ zählt die Anzahlung bei „PV“", async (fall) => {
+    await nebenTeilleistung(fall, 10_000, 20_000);
     expect(await kz48(8)).toEqual({ PV: 0, LEHRE: 10_000, "Ohne KOST1": 0, Voranmeldung: 10_000 });
     expect(await kz48(9)).toEqual({ PV: 20_000, LEHRE: 0, "Ohne KOST1": 0, Voranmeldung: 20_000 });
+  });
+
+  // Für September bleiben 200,00 € und 50,00 €, davon sind 80,00 € und 20,00 € die Anzahlung. Das Storno nimmt sie so zurück, wie die
+  // Schlussrechnung sie gezählt hat, nicht im Verhältnis 200 zu 100
+  it.each([SKR03_IST, SKR03_SOLL, SKR04_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: Storno nach Teilleistung und Anzahlung", async (fall) => {
+    const { vorab, schluss } = await nebenTeilleistung(fall, 5_000, 10_000);
+    await zahle(schluss, 15_000, "2026-09-05");
+    const storno = await u.invoices.cancelInvoice(actor, schluss, "2026-10-10");
+    const stornoDerAnzahlung = await u.invoices.cancelInvoice(actor, vorab, "2026-10-12");
+    await zahle(stornoDerAnzahlung.id, -10_000, "2026-11-10");
+    await zahle(storno.id, -15_000, "2026-12-10");
+    expect(await kz48(9)).toEqual({ PV: 20_000, LEHRE: 5_000, "Ohne KOST1": 0, Voranmeldung: 25_000 });
+    expect(await kz48(10)).toEqual({ PV: 0, LEHRE: 0, "Ohne KOST1": 0, Voranmeldung: 0 });
+    expect(await kz48(11)).toEqual({ PV: -8_000, LEHRE: -2_000, "Ohne KOST1": 0, Voranmeldung: -10_000 });
+    expect(await kz48(12)).toEqual({ PV: -12_000, LEHRE: -3_000, "Ohne KOST1": 0, Voranmeldung: -15_000 });
   });
 
   // 300,00 USD zum Kurs 1,5 sind 200,00 €
