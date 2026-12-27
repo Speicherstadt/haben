@@ -88,32 +88,15 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
       <p className="small muted" style={{ margin: 0 }}>
         Beide Nummern bekommst du von deiner Steuerberatung.
       </p>
-      <div className="field-group">
-        <Field label="DATEV-Personenkonten" describedBy="personenkonten-hint">
-          {(control) => (
-            <select
-              {...control}
-              value={ab ?? ""}
-              onChange={(e) => {
-                setAb(e.target.value ? Number(e.target.value) : null);
-                setBestaetigt(false);
-                setSaved(false);
-              }}
-            >
-              <option value="">nicht verwenden (Sammelkonten)</option>
-              {abYears.map((y) => (
-                <option key={y} value={y}>
-                  ab {y}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <p id="personenkonten-hint" className="field-hint">
-          Statt der Sammelkonten für Forderungen und Verbindlichkeiten steht im Stapel der Debitor des Kunden bzw. der Kreditor des Lieferanten, wie am Kontakt
-          eingetragen. Gilt ab Jahresbeginn; ab dem ersten Export ist die Nummer am Kontakt fest.
-        </p>
-      </div>
+      <DatevPersonenkonten
+        ab={ab}
+        jahre={abYears}
+        onChange={(jahr) => {
+          setAb(jahr);
+          setBestaetigt(false);
+          setSaved(false);
+        }}
+      />
       <DatevAusNummer
         an={ausNummer}
         onChange={(an) => {
@@ -302,6 +285,30 @@ function DatevNummern({
           />
         )}
       </Field>
+    </div>
+  );
+}
+
+/** Ab welchem Jahr der Stapel Personenkonten statt der Sammelkonten nennt */
+function DatevPersonenkonten({ ab, jahre, onChange }: { ab: number | null; jahre: number[]; onChange: (ab: number | null) => void }) {
+  return (
+    <div className="field-group">
+      <Field label="DATEV-Personenkonten" describedBy="personenkonten-hint">
+        {(control) => (
+          <select {...control} value={ab ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">nicht verwenden (Sammelkonten)</option>
+            {jahre.map((y) => (
+              <option key={y} value={y}>
+                ab {y}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <p id="personenkonten-hint" className="field-hint">
+        Statt der Sammelkonten für Forderungen und Verbindlichkeiten steht im Stapel der Debitor des Kunden bzw. der Kreditor des Lieferanten, wie am Kontakt
+        eingetragen. Gilt ab Jahresbeginn; ab dem ersten Export ist die Nummer am Kontakt fest.
+      </p>
     </div>
   );
 }

@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Personenkonten aus Kunden- und Lieferan
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate datev_personenkonten, contact_versions, contacts, company cascade`;
+    await leeren(sql)`truncate datev_personenkonten, reserved_ledger_accounts, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name) values (1, 'Testfirma')`;
   });
 
@@ -72,6 +72,27 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Personenkonten aus Kunden- und Lieferan
     await sql`insert into reserved_ledger_accounts (role, number, source) values ('kreditor', 79999, 'sammelkreditor')`;
     const id = await anlegen("Neu GmbH", { kundennummer: "10023", isSupplier: true, lieferantennummer: "79999" });
     expect(await nummern(debitor(id), kreditor(id))).toEqual([10024, 70000]);
+  });
+
+  it("nimmt die Kundennummer auch, wenn der Kontakt mit Rechnungen kein Kunde mehr ist", async () => {
+    await schalter(true);
+    const id = await anlegen("Früher Kunde GmbH", { kundennummer: "10023", isCustomer: false, isSupplier: true });
+    expect(await nummern(debitor(id))).toEqual([10023]);
+  });
+
+  it("nimmt keine Nummer, die exportiert oder freigehalten ist", async () => {
+    await schalter(true);
+    await sql`insert into reserved_ledger_accounts (role, number, source) values ('debitor', 10023, 'sevdesk')`;
+    const id = await anlegen("Neu GmbH", { kundennummer: "10023" });
+    expect(await nummern(debitor(id))).toEqual([10024]);
+  });
+
+  it("gibt die Nummer eines anderen Kontakts her, wenn sonst keine mehr frei ist", async () => {
+    await schalter(true);
+    await sql`insert into reserved_ledger_accounts (role, number, source) select 'kreditor', n, 'sevdesk' from generate_series(70000, 99998) n`;
+    await anlegen("Später GmbH", { isSupplier: true, lieferantennummer: "99999" });
+    const id = await anlegen("Ohne GmbH", { isSupplier: true });
+    expect(await nummern(kreditor(id))).toEqual([99999]);
   });
 
   it("lässt schon vergebene Nummern stehen", async () => {

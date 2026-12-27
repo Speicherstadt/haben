@@ -154,15 +154,7 @@ export function ContactForm({
   const address = useContactAddress(initial, contact, () => setAndereGeaendert(true));
   const onOrt = (ort: string) => setOrtGeaendert(ort !== initial.ort);
   const [iban, setIban] = useState(ibanAnzeige(initial.iban));
-  const pruefung = useSubmitCheck(
-    {
-      plz: plzFehler(contact, address.land, address.plz),
-      vatTerritory: address.bestaetigungsProblem,
-      ustId: ustIdFehler(contact, ustId),
-      iban: ibanFehler(contact, iban),
-    },
-    { feldregeln: true },
-  );
+  const pruefung = useKontaktPruefung(contact, address, ustId, iban);
   const { busy, notice, versucht, form, onSubmit } = useKontaktSpeichern({
     contact,
     onSaved,
@@ -242,6 +234,19 @@ export function ContactForm({
       <NoticeBanner notice={notice ?? (saved && !versucht ? SAVED_NOTICE : null)} />
       <FormularKnoepfe onCancel={onCancel} busy={busy} speichernText={contact ? "Speichern" : anlegenText} />
     </form>
+  );
+}
+
+/** Die Prüfungen vor dem Absenden, deren Meldung am Feld steht */
+function useKontaktPruefung(contact: Parameters<typeof plzFehler>[0], address: ReturnType<typeof useContactAddress>, ustId: string, iban: string) {
+  return useSubmitCheck(
+    {
+      plz: plzFehler(contact, address.land, address.plz),
+      vatTerritory: address.bestaetigungsProblem,
+      ustId: ustIdFehler(contact, ustId),
+      iban: ibanFehler(contact, iban),
+    },
+    { feldregeln: true },
   );
 }
 

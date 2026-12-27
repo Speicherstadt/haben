@@ -6,7 +6,7 @@ import {
   personenkontoRolle,
   type PersonenkontoRolle,
 } from "@haben/core";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, type Db, schema, type Tx } from "../../db/index.ts";
 import { ContactError } from "./contact-feldpruefung.ts";
@@ -68,15 +68,17 @@ async function ausNummerAn(tx: Db | Tx): Promise<boolean> {
   return row?.an ?? false;
 }
 
-/** Passende Kunden- bzw. Lieferantennummer je Kontakt ohne Personenkonto; ohne den Schalter (#4174) leer */
-async function kontaktNummern(tx: Db | Tx, rolle: PersonenkontoRolle): Promise<Map<string, number>> {
-  if (!(await ausNummerAn(tx))) return new Map();
+/**
+ * Passende Kunden- bzw. Lieferantennummer je Kontakt ohne Personenkonto. `auch`: Kontakte, die ein Vorgang in dieser Rolle
+ * nennt; sie zählen, auch wenn der Haken am Kontakt inzwischen fehlt.
+ */
+async function kontaktNummern(tx: Db | Tx, rolle: PersonenkontoRolle, auch: readonly string[]): Promise<Map<string, number>> {
   const { contacts } = schema;
   const { nummer, istRolle } = QUELLE[rolle];
   const rows = await tx
     .select({ id: contacts.id, nummer: contacts[nummer] })
     .from(contacts)
-    .where(and(eq(contacts[istRolle], true), isNull(contacts[`${rolle}Nr`]), isNotNull(contacts[nummer])));
+    .where(and(or(eq(contacts[istRolle], true), inArray(contacts.id, [...auch])), isNull(contacts[`${rolle}Nr`]), isNotNull(contacts[nummer])));
   return new Map(
     rows.flatMap((row) => {
       const nr = personenkontoAusNummer(rolle, row.nummer);
@@ -89,12 +91,14 @@ async function kontaktNummern(tx: Db | Tx, rolle: PersonenkontoRolle): Promise<M
  * Was die Vergabe einer Rolle wissen muss, einmal gelesen: `eigene` nimmt die Nummer aus dem Kontakt, wenn sie frei ist
  * (sonst null), `naechste` die fortlaufende nach der Regel aus core. Beide merken sich nichts, das tut `vergeben.add`.
  */
-async function vergabeStand(tx: Db | Tx, rolle: PersonenkontoRolle) {
+async function vergabeStand(tx: Db | Tx, rolle: PersonenkontoRolle, auch: readonly string[] = []) {
   const vergeben = await vergebeneNummern(tx, rolle);
   const sammel = await sammelkreditoren(tx, rolle);
-  const jeKontakt = await kontaktNummern(tx, rolle);
+  const an = await ausNummerAn(tx);
+  const jeKontakt = an ? await kontaktNummern(tx, rolle, auch) : new Map<string, number>();
   const frei = (nr: number | null) => (nr === null || vergeben.has(nr) || sammel.includes(nr) ? null : nr);
   return {
+    an,
     vergeben,
     jeKontakt,
     eigene: frei,
@@ -108,7 +112,7 @@ type Kontaktnummern = { kundennummer?: string | null | undefined; lieferantennum
 /** Die Nummer für einen einzelnen Kontakt: seine eigene, wenn der Schalter an und sie frei ist, sonst die nächste */
 async function naechsteFuer(tx: Db | Tx, rolle: PersonenkontoRolle, kontakt: Kontaktnummern): Promise<number | null> {
   const stand = await vergabeStand(tx, rolle);
-  const wunsch = (await ausNummerAn(tx)) ? personenkontoAusNummer(rolle, kontakt[QUELLE[rolle].nummer]) : null;
+  const wunsch = stand.an ? personenkontoAusNummer(rolle, kontakt[QUELLE[rolle].nummer]) : null;
   return stand.eigene(wunsch) ?? stand.naechste();
 }
 
@@ -136,7 +140,8 @@ export async function personenkontoInhaber(rolle: PersonenkontoRolle, nr: number
 /**
  * „Nummer vergeben“ im Kontaktformular (#1439): je Rolle die nächste freie Nummer, in der Transaktion, die den Kontakt
  * speichert, und unter derselben Sperre wie der Export. Hat der Kontakt inzwischen eine, etwa durch einen Export seit dem
- * Öffnen des Formulars, bleibt sie. `contactId` null = neuer Kontakt. Vor dem ersten Schreiben aufrufen (lockLedgerAccounts).
+ * Öffnen des Formulars, bleibt sie. `contactId` null = neuer Kontakt. Vor dem ersten Schreiben aufrufen (lockLedgerAccounts);
+ * hält die Transaktion die Firmenzeile schon, wie beim Anlegen nach der Kundennummer, darf sie geschrieben haben.
  */
 export async function personenkontenVergeben(
   tx: Tx,
@@ -226,7 +231,7 @@ export async function vergibPersonenkonten(actor: string, wanted: readonly { con
       const current = new Map(
         (await tx.select({ id: schema.contacts.id, nr: column }).from(schema.contacts).where(inArray(schema.contacts.id, ids))).map((c) => [c.id, c.nr]),
       );
-      const stand = await vergabeStand(tx, rolle);
+      const stand = await vergabeStand(tx, rolle, ids);
       const vergib = async (id: string, nr: number) => {
         stand.vergeben.add(nr);
         await tx
