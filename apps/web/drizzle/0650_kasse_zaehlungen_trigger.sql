@@ -1,11 +1,11 @@
--- Protokoll der DATEV-Exporte (#4056): nur anhängen, jede Zeile steht im Änderungsprotokoll.
-CREATE TRIGGER datev_exports_append_only BEFORE UPDATE OR DELETE ON datev_exports
+-- Zählungen der Kasse (#3364): nur anhängen, jede im Änderungsprotokoll.
+CREATE TRIGGER cash_counts_append_only BEFORE UPDATE OR DELETE ON cash_counts
   FOR EACH ROW EXECUTE FUNCTION haben_append_only();
 --> statement-breakpoint
-CREATE TRIGGER datev_exports_audit AFTER INSERT ON datev_exports
+CREATE TRIGGER cash_counts_audit AFTER INSERT ON cash_counts
   FOR EACH ROW EXECUTE FUNCTION haben_audit();
 --> statement-breakpoint
-CREATE TRIGGER datev_exports_no_truncate BEFORE TRUNCATE ON datev_exports
+CREATE TRIGGER cash_counts_no_truncate BEFORE TRUNCATE ON cash_counts
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
@@ -30,10 +30,10 @@ LANGUAGE sql IMMUTABLE AS $$
     'bank_neutralizations',
     'bank_opening_balances',
     'bank_transactions',
+    'cash_counts',
     'cash_entry_files',
     'contact_versions',
     'datev_bookings',
-    'datev_exports',
     'datev_personenkonten',
     'delivery_note_cancellations',
     'delivery_notes',

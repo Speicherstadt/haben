@@ -61,11 +61,22 @@ const alsGewichte = (belege: readonly Kost1JeSatz[]) =>
   kost1AlsGewichte(new Map(belege.flatMap((b) => [...b.keys()]).map((rate) => [rate, belege.flatMap((b) => b.get(rate) ?? [])])));
 
 /**
- * Skonto und Forderungsausfall je KOST1. Ihre Buchung nennt sie hier und zu 0 % nicht, darum gerechnet wie ausbuchungKost1 bei
- * EÜR: jede Ausbuchung nach den Erlösen, die ihr die Korrekturen bis dahin lassen, zusammen mit den früheren. `belege`: Erlöse und
- * Steuer von Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe Schritt erst noch
- * bucht (#4180). Eine auf der Korrektur selbst teilt nur nach deren Erlösen. `raeumt`: Eine über den ganzen Rest trägt je KOST1,
- * was die Umbuchungen bis dahin offen lassen (ganzerRest).
+ * Skonto oder Forderungsausfall je KOST1. Die Buchung nennt sie hier und zu 0 % nicht, darum gerechnet wie ausbuchungKost1 bei EÜR: nach
+ * den Erlösen in `belege`, zusammen mit den früheren Ausbuchungen. `offen`: was je KOST1 noch zu bekommen ist; eine Ausbuchung über den
+ * ganzen Rest trägt genau das (ganzerRest).
+ */
+export function abgegrenzteAusbuchung(belege: readonly Kost1JeSatz[], fruehere: Kost1JeSatz, shares: readonly TaxShare[], offen?: Kost1JeSatz): Kost1JeSatz {
+  const { entgelt, steuer } = alsGewichte(belege);
+  const anteil = folgeKost1(entgelt, kost1Anteile(fruehere), shares, { steuerGewichte: steuer, gebucht: fruehere });
+  const teile = new Map([...anteil, ...(offen ? kost1WieRest(shares, offen, entgelt) : [])]);
+  return new Map(shares.map((share) => [share.rate, kost1Teile(teile, share)]));
+}
+
+/**
+ * Skonto und Forderungsausfall der Kette je KOST1 (abgegrenzteAusbuchung): jede nach den Erlösen, die ihr die Korrekturen bis dahin
+ * lassen. `belege`: Erlöse und Steuer von Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe
+ * Schritt erst noch bucht (#4180). Eine auf der Korrektur selbst teilt nur nach deren Erlösen. `raeumt`: Eine über den ganzen Rest trägt
+ * je KOST1, was die Umbuchungen bis dahin offen lassen.
  */
 export async function abgegrenzteAusbuchungen(
   q: Db | Tx,
@@ -103,13 +114,9 @@ export async function abgegrenzteAusbuchungen(
   const gemindert: Kost1JeSatz[] = [];
   const aufKorrekturen: Kost1JeSatz[] = [];
   for (const { id, shares, bisDahin, eigene } of [...gebuchte, { id: undefined, shares: danach, bisDahin: belege, eigene: undefined }]) {
-    const { entgelt, steuer } = alsGewichte(eigene ?? bisDahin);
-    const gebucht = kost1Summe(...(eigene ? [] : gemindert));
-    const anteil = folgeKost1(entgelt, kost1Anteile(gebucht), shares, { steuerGewichte: steuer, gebucht });
     const erledigt = raeumt && id ? kost1Summe(...gemindert, ...aufKorrekturen, await gebuchteUmbuchungen(q, [original.id], id)) : undefined;
-    const ganz = erledigt && kost1WieRest(shares, kost1Summe(...bisDahin, kost1Negiert(erledigt)!), entgelt);
-    const teile = new Map([...anteil, ...(ganz ?? [])]);
-    (eigene ? aufKorrekturen : gemindert).push(new Map(shares.map((share) => [share.rate, kost1Teile(teile, share)])));
+    const offen = erledigt && kost1Summe(...bisDahin, kost1Negiert(erledigt)!);
+    (eigene ? aufKorrekturen : gemindert).push(abgegrenzteAusbuchung(eigene ?? bisDahin, kost1Summe(...(eigene ? [] : gemindert)), shares, offen));
   }
   return kost1Summe(...gemindert, ...aufKorrekturen);
 }
