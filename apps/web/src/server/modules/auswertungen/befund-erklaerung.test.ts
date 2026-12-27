@@ -11,7 +11,7 @@ import type { IntegrityProblem } from "./integrity.ts";
  * Der Inhaber vermerkt einen Befund der Kettenprüfung als erklärt (#2267). Die Fälle bleiben festgeschrieben, weil
  * checkIntegrity über die eigene Verbindung der App liest; jeder Test sucht deshalb nur seine eigenen Zeilen.
  */
-describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgres, #2267)", () => {
+describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgres, #2267)", { timeout: 60_000 }, () => {
   let sql: postgres.Sql;
   let integrity: typeof import("./integrity.ts");
   let erklaerung: typeof import("./befund-erklaerung.ts");
@@ -333,7 +333,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärte Befunde der Kettenprüfung (Postgre
   }, 60_000);
 });
 
-describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwert (Postgres, #2267)", () => {
+describe.skipIf(!testDatabaseUrl)("Erklärte Befunde in der Mail mit dem Prüfwert (Postgres, #2267)", { timeout: 60_000 }, () => {
   let sql: postgres.Sql;
   const sent: { subject: string; text: string; html: string }[] = [];
   const DAY = 24 * 60 * 60 * 1000;
