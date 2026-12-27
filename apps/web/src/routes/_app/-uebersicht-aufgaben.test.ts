@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDate, formatDateTime, formatDayMonth, formatLongDate } from "../../lib/format.ts";
 import { KARTEN_AB_WERK } from "../../lib/uebersicht-karten.ts";
+import type { UmsaetzeMitNeuemPreis } from "../../server/modules/bank/index.ts";
 
 // Die Aufgaben der Übersicht im Einzelnen: Text, Ziel samt Bereich der Einstellungen und Reihenfolge der Seite
 const state = vi.hoisted(() => ({ data: {} as Record<string, unknown>, ausgeblendet: [] as string[] }));
@@ -97,8 +98,8 @@ function fixture() {
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
     /** Offene Angebote vor dem Ablauf, das früheste zuerst (getExpiringQuotes) */
     angebote: [] as { id: string; number: string; validUntil: string; customer: string }[],
-    /** Abbuchungen mit anderem Betrag als im Dauerbeleg, die älteste zuerst (getDauerbelegPreise) */
-    dauerbelegPreise: [] as { umsatzId: string; bookingDate: string; preise: { name: string; bisher: number; neu: number }[] }[],
+    /** Abbuchungen mit anderem Betrag als im Dauerbeleg: die älteste und wie viele es sind (getDauerbelegPreise) */
+    dauerbelegPreise: null as UmsaetzeMitNeuemPreis | null,
     /** Offene Belege für die Aufgabe „N Belege zu prüfen“ (getOverview) */
     belegeOffen: 0,
     invoices: {
@@ -176,10 +177,10 @@ describe("Übersicht: Angebote vor dem Ablauf (#4052)", () => {
 
 describe("Übersicht: anders abgebucht als im Dauerbeleg (#4053)", () => {
   const preis = (name: string, bisher: number, neu: number) => ({ name, bisher, neu });
-  const abbuchung = (umsatzId: string, tag: string, ...preise: ReturnType<typeof preis>[]) => ({ umsatzId, bookingDate: tag, preise });
+  const abbuchungen = (anzahl: number, ...preise: ReturnType<typeof preis>[]) => ({ anzahl, umsatzId: "u1", bookingDate: "2026-06-12", preise });
 
   it("nennt beide Beträge und führt zum Umsatz, auch wenn er auf einem anderen Konto liegt", () => {
-    data.dauerbelegPreise = [abbuchung("u1", "2026-06-12", preis("Software", 49_00, 59_00))];
+    data.dauerbelegPreise = abbuchungen(1, preis("Software", 49_00, 59_00));
     const html = render();
     const text = "Dauerbeleg Software: 59,00\u00a0€ statt 49,00\u00a0€";
     expect(titel(html)).toContain(text);
@@ -187,12 +188,12 @@ describe("Übersicht: anders abgebucht als im Dauerbeleg (#4053)", () => {
   });
 
   it("zwei Dauerbelege desselben Lieferanten: beide genannt, keiner gewählt", () => {
-    data.dauerbelegPreise = [abbuchung("u1", "2026-06-12", preis("Software", 49_00, 59_00), preis("Hosting", 45_00, 59_00))];
+    data.dauerbelegPreise = abbuchungen(1, preis("Software", 49_00, 59_00), preis("Hosting", 45_00, 59_00));
     expect(titel(render())).toContain("59,00\u00a0€ abgebucht, Dauerbelege: Software (49,00\u00a0€), Hosting (45,00\u00a0€)");
   });
 
   it("mehrere Abbuchungen sind ein Eintrag mit der ältesten", () => {
-    data.dauerbelegPreise = [abbuchung("u1", "2026-06-12", preis("Software", 49_00, 59_00)), abbuchung("u2", "2026-06-15", preis("Telefon", 30_00, 25_00))];
+    data.dauerbelegPreise = abbuchungen(2, preis("Software", 49_00, 59_00));
     const html = render();
     expect(titel(html).filter((t) => t?.includes("Dauerbeleg"))).toEqual(["2 Abbuchungen anders als im Dauerbeleg"]);
     expect(aufgabe(html, "2 Abbuchungen anders als im Dauerbeleg")).toEqual({

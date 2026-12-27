@@ -11,10 +11,12 @@ import type { DauerbelegPreis } from "../server/modules/bank/index.ts";
 export function DauerbelegPreisHinweis({ preise }: { preise: readonly DauerbelegPreis[] }) {
   const [erster] = preise;
   if (!erster) return null;
+  // Trägt der Dauerbeleg den Betrag schon, weicht nur noch der Beleg ab
+  const bereich = `Anderer Betrag als im ${erster.dauerbelegAngepasst ? "Beleg" : "Dauerbeleg"}`;
   const rechnung = <div className="small">Zum neuen Preis gehört in der Regel eine neue Rechnung.</div>;
   if (preise.length === 1 && !erster.uebernehmbar) {
     return (
-      <section aria-label={BEREICH} className="banner banner-info banner-aktion">
+      <section aria-label={bereich} className="banner banner-info banner-aktion">
         <div className="stack" style={{ gap: 8, overflowWrap: "anywhere" }}>
           <PreisText preis={erster} />
           {rechnung}
@@ -24,7 +26,7 @@ export function DauerbelegPreisHinweis({ preise }: { preise: readonly Dauerbeleg
     );
   }
   return (
-    <section aria-label={BEREICH} className="banner banner-info" style={{ display: "grid", gap: 12 }}>
+    <section aria-label={bereich} className="banner banner-info" style={{ display: "grid", gap: 12 }}>
       {preise.length > 1 && <div>Mehrere Dauerbelege dieses Lieferanten kommen in Frage. Prüfe, welcher gemeint ist.</div>}
       {preise.map((p) => (
         <div key={p.belegId} className="stack" style={{ gap: 8, overflowWrap: "anywhere" }}>
@@ -49,8 +51,6 @@ export function DauerbelegPreisHinweis({ preise }: { preise: readonly Dauerbeleg
     </section>
   );
 }
-
-const BEREICH = "Anderer Betrag als im Dauerbeleg";
 
 function PreisText({ preis: p }: { preis: DauerbelegPreis }) {
   return (

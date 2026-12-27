@@ -317,8 +317,11 @@ test("Anders abgebucht als im Dauerbeleg: Aufgabe, Hinweis am Umsatz und neuer B
     isCustomer: false,
     isSupplier: true,
   });
+  // Ein Wort, das am Handy breiter ist als die Aufgabe in der Übersicht
+  const name = "Softwareabonnementsverwaltungsgesellschaft";
+  const text = new RegExp(`Dauerbeleg ${name}: 59,00\\s€ statt 49,00\\s€`);
   const vorlage = {
-    ...{ name: "Software", supplierName: "Klarwerk Software GmbH", supplierUstId: "", supplierContactId, reference: "", note: "" },
+    ...{ name, supplierName: "Klarwerk Software GmbH", supplierUstId: "", supplierContactId, reference: "", note: "" },
     ...{ payment: "bank" as const, taxShown: true, recurrence: "P1Y" as const, nextDate: termin, endDate: null, dueDays: 0 },
     amounts: [{ taxRate: 1900 as const, net: 41_18, tax: 7_82, category: "software" as const }],
   };
@@ -333,16 +336,21 @@ test("Anders abgebucht als im Dauerbeleg: Aufgabe, Hinweis am Umsatz und neuer B
   const beleg = async () => (await sql`select id, status, gross::int as gross from documents where recurring_document_id = ${id}`)[0]!;
   const { id: belegId } = await beleg();
 
-  const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: /Dauerbeleg Software: 59,00\s€ statt 49,00\s€/ });
+  const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: text });
   await go("/");
   // Nahe Fristen stehen vorn und können die Aufgabe hinter „n weitere“ schieben (TrimmedList)
   const weitere = page.getByRole("region", { name: "Zu erledigen" }).getByRole("button", { name: /^\d+ weitere$/ });
   if ((await weitere.count()) > 0) await weitere.click();
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  const pruefen = await aufgabe.getByText("Prüfen", { exact: true }).boundingBox();
+  expect(pruefen!.x + pruefen!.width, "„Prüfen“ steht am Handy im Bild").toBeLessThanOrEqual(375);
+  await page.setViewportSize(desktop);
   await aufgabe.click();
   await page.waitForURL(/\/bank\?/);
   await warteAufSeite(page);
   const hinweis = page.getByRole("region", { name: "Anderer Betrag als im Dauerbeleg" });
-  await expect(hinweis).toContainText(/Dauerbeleg Software: 59,00\s€ statt 49,00\s€/);
+  await expect(hinweis).toContainText(text);
   await expect(page.getByRole("button", { name: "Buchen und zuordnen" })).toHaveCount(0);
   await expect(hinweis.getByRole("link", { name: "Beleg prüfen" })).toHaveAttribute("href", `/belege/${belegId}`);
   expect(await axeVerstoesse(page)).toEqual([]);

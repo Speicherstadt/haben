@@ -63,7 +63,7 @@ function fixture() {
     /** Offene Belege für die Aufgabe „N Belege zu prüfen“ (getOverview) */
     belegeOffen: 0,
     angebote: [],
-    dauerbelegPreise: [],
+    dauerbelegPreise: null,
     invoices: {
       openTotal: 0,
       openCount: 0,

@@ -100,7 +100,11 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
 
   const detail = async (id: string) => (await bank.transactionDetail(id))!;
   const hinweise = async (id: string) => (await detail(id)).dauerbelegPreise.map((p) => [p.name, p.bisher, p.neu]);
-  const aufgaben = async () => (await bank.umsaetzeMitNeuemPreis()).map((u) => [u.umsatzId, u.preise.map((p) => p.name)]);
+  /** Die Aufgabe der Übersicht: Zahl der Abbuchungen, älteste davon und ihre Dauerbelege; ohne Aufgabe `null` */
+  const aufgabe = async () => {
+    const offen = await bank.umsaetzeMitNeuemPreis();
+    return offen && [offen.anzahl, offen.umsatzId, offen.preise.map((p) => p.name)];
+  };
 
   it("59,00 € statt 49,00 €: kein „Buchen und zuordnen“ für den alten Betrag, sondern Hinweis und Aufgabe", async () => {
     const { id, belegId } = await mitBeleg(await lieferant());
@@ -110,7 +114,13 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     expect((await detail(umsatz)).dauerbelegPreise).toEqual([
       { belegId, dauerbelegId: id, name: "Software", termin: "2026-06-12", bisher: 49_00, neu: 59_00, dauerbelegAngepasst: false, uebernehmbar: true },
     ]);
-    expect(await aufgaben()).toEqual([[umsatz, ["Software"]]]);
+    // Für die Übersicht nur, was sie zeigt
+    expect(await bank.umsaetzeMitNeuemPreis()).toEqual({
+      anzahl: 1,
+      umsatzId: umsatz,
+      bookingDate: "2026-06-12",
+      preise: [{ name: "Software", bisher: 49_00, neu: 59_00 }],
+    });
   });
 
   it("49,00 € wie im Dauerbeleg: Vorschlag wie bisher, kein Hinweis; der Klick bucht und ordnet zu", async () => {
@@ -119,7 +129,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     const { dauerbelege, dauerbelegPreise } = await detail(umsatz);
     expect(dauerbelege.map((d) => [d.item.id, d.amount])).toEqual([[belegId, -49_00]]);
     expect(dauerbelegPreise).toEqual([]);
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
     await lauf.bookAndAllocateDauerbeleg(actor, { documentId: belegId, transactionId: umsatz });
     expect((await detail(umsatz)).transaction.open).toBe(0);
   });
@@ -141,7 +151,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     const umsatz = await abbuchung(betrag, tag);
     expect((await detail(umsatz)).dauerbelege).toEqual([]);
     expect(await hinweise(umsatz)).toHaveLength(erwartet ? 1 : 0);
-    expect(await aufgaben()).toHaveLength(erwartet ? 1 : 0);
+    expect(await aufgabe()).toEqual(erwartet ? [1, umsatz, ["Software"]] : null);
   });
 
   it("ohne IBAN am Kontakt, ohne Kontakt oder bei anderer IBAN kein Hinweis", async () => {
@@ -150,7 +160,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     await mitBeleg(await lieferant("DE12500105170648489890"), { name: "Andere IBAN" });
     const umsatz = await abbuchung("-59,00");
     expect(await hinweise(umsatz)).toEqual([]);
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
   });
 
   it("zwei Dauerbelege desselben Lieferanten: beide, bis einer angepasst ist", async () => {
@@ -163,12 +173,12 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
       ["Hosting", 45_00, 59_00],
       ["Software", 49_00, 59_00],
     ]);
-    expect((await aufgaben())[0]![1]).toHaveLength(2);
+    expect((await aufgabe())![2]).toHaveLength(2);
 
     // „Ab jetzt 59,00 €“ gespeichert: Die Aufgabe ist weg, am Umsatz bleibt der alte Beleg zu prüfen
     const neu = { amounts: [{ taxRate: 1900 as const, net: 49_58, tax: 9_42, category: "sonstiges" as const }], nextDate: "2026-07-12" };
     await dauer.updateDauerbeleg(actor, id, software(kontakt, neu), null);
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
     expect((await detail(umsatz)).dauerbelegPreise).toMatchObject([{ name: "Software", bisher: 49_00, dauerbelegAngepasst: true, uebernehmbar: false }]);
   });
 
@@ -177,7 +187,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     const umsatz = await abbuchung("-59,00");
     await belegAendern(belegId, { amounts: [{ taxRate: 1900, net: 49_58, tax: 9_42 }] });
     expect(await hinweise(umsatz)).toEqual([]);
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
     expect((await detail(umsatz)).dauerbelege.map((d) => d.item.id)).toEqual([belegId]);
   });
 
@@ -211,7 +221,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     await sql`update documents set currency = 'USD' where id = ${belegId}`;
     const umsatz = await abbuchung("-59,00");
     expect(await hinweise(umsatz)).toEqual([]);
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
   });
 
   it.each([
@@ -230,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     await bank.allocate(actor, { kind: "privat", transactionId: umsatz, amount: -5_00 });
     expect((await detail(umsatz)).transaction.open).toBe(-54_00);
     expect(await hinweise(umsatz)).toEqual([]);
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
   });
 
   it("bleibt nach einer Teilzuordnung genau der Betrag des Belegs offen, ist er wieder der Vorschlag", async () => {
@@ -241,16 +251,14 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     expect(await hinweise(umsatz)).toEqual([]);
   });
 
-  it("mehrere Abbuchungen über Monate: alle, die älteste zuerst", async () => {
+  it("mehrere Abbuchungen über Monate: gezählt werden alle, genannt wird die älteste", async () => {
     await mitBeleg(await lieferant());
-    const juni = await abbuchung("-59,00", "22.06.26");
+    await abbuchung("-59,00", "22.06.26");
+    await abbuchung("-99,00", "12.06.26"); // mehr als die Hälfte darüber, zählt nicht
     const iban = "DE12500105170648489890";
     await mitBeleg(await lieferant(iban), { name: "Hosting", recurrence: "P1Y", nextDate: "2026-05-12" });
     const mai = await abbuchung("-59,00", "02.05.26", iban);
-    expect(await aufgaben()).toEqual([
-      [mai, ["Hosting"]],
-      [juni, ["Software"]],
-    ]);
+    expect(await aufgabe()).toEqual([2, mai, ["Hosting"]]);
   });
 
   it("Verdacht auf Doppelimport: weder Hinweis noch Aufgabe", async () => {
@@ -259,14 +267,63 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     const original = await abbuchung("-59,00", "01.01.26");
     await sql`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${umsatz}, ${original})`;
     expect(await hinweise(umsatz)).toEqual([]);
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
   });
 
   it("ausgeschlossenes Konto: keine Aufgabe", async () => {
     await mitBeleg(await lieferant());
     await abbuchung("-59,00");
     await sql`update bank_accounts set open_by_default = false, excluded_at = now()`;
-    expect(await aufgaben()).toEqual([]);
+    expect(await aufgabe()).toBeNull();
+  });
+
+  it("privat gekennzeichneter Umsatz: keine Aufgabe, der Hinweis am Umsatz bleibt", async () => {
+    await mitBeleg(await lieferant());
+    const umsatz = await abbuchung("-59,00");
+    await sql`update bank_accounts set purpose = 'privat'`;
+    expect(await aufgabe()).toEqual([1, umsatz, ["Software"]]);
+    await sql`insert into bank_private_marks (transaction_id) values (${umsatz})`;
+    expect(await aufgabe()).toBeNull();
+    expect(await hinweise(umsatz)).toHaveLength(1);
+  });
+
+  it("Umsatz in Fremdwährung: weder Hinweis noch Aufgabe", async () => {
+    await mitBeleg(await lieferant());
+    const umsatz = await abbuchung("-59,00");
+    const [usd] = await sql<
+      { id: string }[]
+    >`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_iban, dedup_hash)
+      select bank_account_id, import_id, booking_date, amount, 'USD', counterparty_iban, 'usd' from bank_transactions where id = ${umsatz} returning id`;
+    expect(await hinweise(usd!.id)).toEqual([]);
+    expect(await aufgabe()).toEqual([1, umsatz, ["Software"]]);
+  });
+
+  it("Beleg bar bezahlt oder schon gebucht: weder Hinweis noch Aufgabe", async () => {
+    const { belegId } = await mitBeleg(await lieferant());
+    const umsatz = await abbuchung("-59,00");
+    await belegAendern(belegId, { payment: "kasse" });
+    expect([await hinweise(umsatz), await aufgabe()]).toEqual([[], null]);
+    await belegAendern(belegId, { payment: "bank" });
+    expect(await hinweise(umsatz)).toHaveLength(1);
+    await documents.bookDocument(actor, belegId);
+    expect([await hinweise(umsatz), await aufgabe()]).toEqual([[], null]);
+  });
+
+  it("dieselbe Referenz im PayPal-Konto (#1949): Der Beleg gehört zur Zahlung dort, am Bankumsatz kein Hinweis", async () => {
+    await mitBeleg(await lieferant());
+    const vorlage = await abbuchung("-59,00");
+    const mitReferenz = async (konto: string, amount: number) =>
+      (
+        await sql<
+          { id: string }[]
+        >`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_iban, end_to_end_id, dedup_hash)
+          select ${konto}, import_id, booking_date, ${amount}, counterparty_iban, '1234567890121', 'referenz' from bank_transactions where id = ${vorlage} returning id`
+      )[0]!.id;
+    const umsatz = await mitReferenz((await detail(vorlage)).transaction.bankAccountId, -59_00);
+    expect(await hinweise(umsatz)).toHaveLength(1);
+    await mitReferenz((await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" })).id, 59_00);
+    expect((await detail(umsatz)).direct?.counterpart).toMatchObject({ ueberReferenz: true });
+    expect(await hinweise(umsatz)).toEqual([]);
   });
 
   it("Ansehen ändert und bucht nichts", async () => {
@@ -281,7 +338,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     ];
     const vorher = await stand();
     expect(await hinweise(umsatz)).toHaveLength(1);
-    expect(await aufgaben()).toHaveLength(1);
+    expect(await aufgabe()).not.toBeNull();
     expect(await stand()).toEqual(vorher);
   });
 });

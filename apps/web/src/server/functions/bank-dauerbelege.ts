@@ -8,6 +8,6 @@ export const getDauerbelegPreise = createServerFn({ method: "GET" })
   .handler(() =>
     umsaetzeMitNeuemPreis().catch((error: unknown) => {
       console.error("Dauerbelege: Abbuchungen mit anderem Betrag nicht ermittelt", error);
-      return [];
+      return null;
     }),
   );

@@ -41,8 +41,8 @@ describe("Neuer Betrag aus dem Bankabgleich (#4053)", () => {
     expect(neuerBetragSuche.parse({ betrag }).betrag).toBeUndefined();
   });
 
-  it("liest den Betrag in Cent, ohne Angabe keinen", () => {
-    expect(neuerBetragSuche.parse({ betrag: 5900 }).betrag).toBe(59_00);
+  it("liest den Betrag in Cent von einem Cent bis 100 Mio. €, ohne Angabe keinen", () => {
+    for (const betrag of [1, 59_00, 100_000_000_00]) expect(neuerBetragSuche.parse({ betrag }).betrag).toBe(betrag);
     expect(neuerBetragSuche.parse({}).betrag).toBeUndefined();
   });
 });

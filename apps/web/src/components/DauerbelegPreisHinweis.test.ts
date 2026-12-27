@@ -45,4 +45,14 @@ describe("Hinweis auf einen anderen Betrag als im Dauerbeleg", () => {
     expect(html).not.toContain("banner-aktion");
     expect(knoepfe(html).map(([, name]) => name)).toEqual(["Beleg prüfen: Software", "Beleg prüfen: Hosting"]);
   });
+
+  const angepasst = { dauerbelegAngepasst: true, uebernehmbar: false };
+  it.each([
+    ["Dauerbeleg und Beleg weichen ab", [preis()], "Dauerbeleg"],
+    ["Dauerbeleg beendet oder Beleg auf § 13b umgestellt", [preis({ uebernehmbar: false })], "Dauerbeleg"],
+    ["nur der Beleg weicht ab", [preis(angepasst)], "Beleg"],
+    ["mehrere, nur die Belege weichen ab", [preis(angepasst), preis({ ...angepasst, belegId: "b2" })], "Beleg"],
+  ])("Name des Bereichs, %s", (_fall, preise, wo) => {
+    expect(hinweis(...preise)).toContain(`<section aria-label="Anderer Betrag als im ${wo}"`);
+  });
 });

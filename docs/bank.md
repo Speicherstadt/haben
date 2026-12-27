@@ -454,7 +454,7 @@ Haben bucht einen Dauerbeleg nie von selbst, auch nicht bei einem eindeutigen Tr
 
 #### Anders abgebucht als im Dauerbeleg
 
-Werden statt 49,00 € auf einmal 59,00 € abgebucht, steht am Umsatz „Dauerbeleg Software: 59,00 € statt 49,00 €“, solange der Umsatz noch ganz offen ist. Auf der [Übersicht](einrichtung.md#die-übersicht) steht dafür eine Aufgabe unter **Zu erledigen**.
+Werden statt 49,00 € auf einmal 59,00 € abgebucht, steht am Umsatz „Dauerbeleg Software: 59,00 € statt 49,00 €“, solange der Umsatz noch ganz offen ist. Auf der [Übersicht](einrichtung.md#die-übersicht) steht dafür eine Aufgabe unter **Zu erledigen**, außer der Umsatz ist als [privat gekennzeichnet](#privates-konto-umsätze-ohne-buchungsart) oder sein Konto ist [ausgeschlossen](#fremdes-konto-ausschließen).
 
 - **Beleg prüfen** öffnet den angelegten Beleg. Trägst du dort den neuen Betrag ein und speicherst, schlägt Haben ihn zum Buchen und Zuordnen vor; bei § 13b oder innergemeinschaftlichem Erwerb buchst du auf der Belegseite.
 - **Ab jetzt 59,00 €** öffnet den Dauerbeleg mit dem neuen Betrag im Formular. Er gilt erst, wenn du speicherst, und nur für künftige Belege. Bei mehreren Positionen trägst du die neuen Beträge selbst ein. Der Knopf fehlt, wenn der Dauerbeleg beendet ist oder den Betrag schon trägt und wenn der Beleg auf § 13b oder innergemeinschaftlichen Erwerb umgestellt ist.

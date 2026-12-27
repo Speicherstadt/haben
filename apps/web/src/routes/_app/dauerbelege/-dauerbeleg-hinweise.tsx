@@ -23,9 +23,10 @@ export function DauerbelegHinweise({
       {neuerBetrag && (
         <div className="banner banner-info" role="status">
           <span>
-            Neuer Betrag aus dem Bankabgleich: {formatEuro(neuerBetrag.neu)} statt {formatEuro(neuerBetrag.bisher)}.{" "}
+            Betrag aus dem Link zu dieser Seite: {formatEuro(neuerBetrag.neu)} statt {formatEuro(neuerBetrag.bisher)}. Vergleiche ihn vor dem Speichern mit der
+            Abbuchung auf der Seite Bank.{" "}
             {neuerBetrag.eingetragen
-              ? "Der neue Betrag ist eingetragen, aber noch nicht gespeichert."
+              ? "Er ist eingetragen, aber noch nicht gespeichert."
               : "Der Dauerbeleg hat mehrere Positionen: Trag die neuen Beträge selbst ein und speichere."}{" "}
             Die Änderung gilt nur für künftige Belege, den schon angelegten prüfst du einzeln. Zum neuen Preis gehört in der Regel eine neue Rechnung: Lade sie
             unter „Neuer Vertrag oder Nachtrag“ hoch.

@@ -42,7 +42,8 @@ function DauerbelegDetailPage() {
   // nach (#1805). Beenden stoppt die Vorlage, fortsetzen geht danach wieder (#3111)
   const [dirty, setDirty] = useState(false);
 
-  const { werte: initial, neuerBetrag } = mitNeuemBetrag(dauerbelegWerte({ vorlage, ownAccounts }), betrag);
+  // Bei beendet steht kein Formular da, in das der Betrag käme
+  const { werte: initial, neuerBetrag } = mitNeuemBetrag(dauerbelegWerte({ vorlage, ownAccounts }), vorlage.status === "beendet" ? undefined : betrag);
 
   const vertrag =
     vorlage.sha256 && vorlage.filename && vorlage.size !== null

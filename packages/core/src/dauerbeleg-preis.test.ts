@@ -25,6 +25,16 @@ describe("Dauerbeleg mit neuem Preis (#4053)", () => {
     expect(ids(umsatz(amount), beleg())).toEqual(hinweis ? ["b1"] : []);
   });
 
+  // Hälfte von 49,01 € sind 24,505 €: 24,50 € Abstand passen noch, 24,51 € nicht mehr
+  it.each([
+    [-73_51, true],
+    [-73_52, false],
+    [-24_51, true],
+    [-24_50, false],
+  ])("Beleg über 49,01 €, abgebucht %i Cent: die Hälfte wird nicht aufgerundet", (amount, hinweis) => {
+    expect(ids(umsatz(amount), beleg({ open: -49_01 }))).toEqual(hinweis ? ["b1"] : []);
+  });
+
   it.each([
     ["2026-06-02", true],
     ["2026-06-01", false],
@@ -44,6 +54,7 @@ describe("Dauerbeleg mit neuem Preis (#4053)", () => {
   it("nur bei gleicher IBAN; Leerzeichen und Kleinbuchstaben ändern sie nicht", () => {
     expect(ids(umsatz(-59_00), beleg({ iban: "de75 5121 0800 1245 1261 99" }))).toEqual(["b1"]);
     expect(ids(umsatz(-59_00), beleg({ iban: "DE12500105170648489890" }))).toEqual([]);
+    expect(ids(umsatz(-59_00), beleg({ iban: "DE75512108001245126198" }))).toEqual([]);
     expect(ids(umsatz(-59_00), beleg({ iban: null }))).toEqual([]);
     expect(ids(umsatz(-59_00, "2026-06-12", null), beleg({ iban: null }))).toEqual([]);
     expect(ids(umsatz(-59_00, "2026-06-12", ""), beleg({ iban: "" }))).toEqual([]);

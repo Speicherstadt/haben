@@ -55,19 +55,21 @@ export async function dauerbelegPreise(tx: Umsatz & { open: Cents }): Promise<Da
   return tx.open === tx.amount && tx.amount < 0 ? preiseZu(tx, await pendingDauerbelegItems()) : [];
 }
 
-export interface UmsatzMitNeuemPreis {
+/** Nur, was die Übersicht zeigt: der älteste Umsatz und wie viele es sind. Alle wären bei vielen Dauerbelegen eines Lieferanten sehr groß */
+export interface UmsaetzeMitNeuemPreis {
+  anzahl: number;
   umsatzId: string;
   bookingDate: string;
-  preise: DauerbelegPreis[];
+  preise: Pick<DauerbelegPreis, "name" | "bisher" | "neu">[];
 }
 
-/** Für „Zu erledigen“: offene Umsätze, bei denen weder der Beleg noch der Dauerbeleg angepasst ist, der älteste zuerst */
-export async function umsaetzeMitNeuemPreis(): Promise<UmsatzMitNeuemPreis[]> {
+/** Für „Zu erledigen“: offene Umsätze, bei denen weder der Beleg noch der Dauerbeleg angepasst ist; ohne einen `null` */
+export async function umsaetzeMitNeuemPreis(): Promise<UmsaetzeMitNeuemPreis | null> {
   // Ohne IBAN am Lieferanten passt keiner; dann bleibt der Übersicht die Abfrage der Umsätze erspart
   const offen = (await pendingDauerbelegItems()).filter((b) => b.item.partyIbans.length > 0);
   const termine = offen.map((b) => b.item.date).sort();
   const [erster] = termine;
-  if (!erster) return [];
+  if (!erster) return null;
   const { id, amount, bookingDate, counterpartyIban, currency } = schema.bankTransactions;
   const umsaetze = await db
     .select({ id, amount, bookingDate, counterpartyIban, currency })
@@ -84,7 +86,10 @@ export async function umsaetzeMitNeuemPreis(): Promise<UmsatzMitNeuemPreis[]> {
       ),
     )
     .orderBy(asc(bookingDate), asc(id));
-  return umsaetze
-    .map((tx) => ({ umsatzId: tx.id, bookingDate: tx.bookingDate, preise: preiseZu(tx, offen).filter((p) => !p.dauerbelegAngepasst) }))
-    .filter((u) => u.preise.length > 0);
+  const offenePreise = (tx: Umsatz) => preiseZu(tx, offen).filter((p) => !p.dauerbelegAngepasst);
+  const betroffen = umsaetze.filter((tx) => offenePreise(tx).length > 0);
+  const [aeltester] = betroffen;
+  if (!aeltester) return null;
+  const preise = offenePreise(aeltester).map(({ name, bisher, neu }) => ({ name, bisher, neu }));
+  return { anzahl: betroffen.length, umsatzId: aeltester.id, bookingDate: aeltester.bookingDate, preise };
 }
