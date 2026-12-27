@@ -123,6 +123,16 @@ export const lineInputSchema = z
   .strict()
   .register(requestSchemas, { id: "InvoiceLineInput" });
 
+/** Position eines Rechnungsentwurfs; eine Kaution (#1664) gibt es in Angeboten und wiederkehrenden Rechnungen nicht */
+const invoiceDraftLineInputSchema = lineInputSchema
+  .extend({
+    kaution: lineFields.kaution.describe(
+      "Kaution: zählt nur zum Gesamtbetrag und bucht auf „Erhaltene Kautionen“ statt auf Erlöse. Nur auf normalen Rechnungen in Euro, mit taxRate 0 und unitPrice über 0, ohne arbeitskosten und Skonto. Fehlt = nein",
+    ),
+  })
+  .strict()
+  .register(requestSchemas, { id: "InvoiceDraftLineInput" });
+
 const DISCOUNT_PERCENT = "Prozent in Basispunkten: 1000 = 10 %";
 const DISCOUNT_AMOUNT = "Betrag in Cent der Rechnungswährung, netto oder brutto je nach priceMode";
 
@@ -198,7 +208,7 @@ const draftApiFields = {
       "Nur bei schluss: IDs der festgeschriebenen Abschlagsrechnungen, die abgezogen werden; die Abzüge je Steuersatz setzt Haben. [] = noch keine, zum Festschreiben braucht es mindestens eine. Fehlt das Feld, bleiben beim Ändern die Abzüge stehen; hat der Kunde offene Abschläge und wird der Entwurf damit erst zur Schlussrechnung, kommt 422 mit ihren IDs",
     ),
   discount: discountInputSchema.nullable().describe("Gesamtrabatt auf die Summe der Positionen, höchstens so hoch wie sie, sonst 422; null = keiner"),
-  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues).transform(mitCustomFields),
+  lines: z.array(invoiceDraftLineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues).transform(mitCustomFields),
 };
 
 const referenceFields = {
@@ -338,6 +348,7 @@ export const invoiceSchema = z
     discount: discountOut,
     lines: z.array(
       lineSchema.extend({
+        kaution: z.boolean().describe("Kaution: steckt nur in gross, nicht in net und tax der Rechnung"),
         deductionOf: z
           .uuid()
           .nullable()

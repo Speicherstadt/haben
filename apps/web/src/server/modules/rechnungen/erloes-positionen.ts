@@ -15,7 +15,7 @@ import { prepareCostCenterCodes, type CostCenterAssignment } from "../kostenstel
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 
-type Zugeordnet = Pick<InvoiceLine, "taxRate" | "net"> & Partial<Pick<InvoiceLine, "deductionOf">> & CostCenterAssignment;
+type Zugeordnet = Pick<InvoiceLine, "taxRate" | "net"> & Partial<Pick<InvoiceLine, "deductionOf" | "kaution">> & CostCenterAssignment;
 
 /** Positionen eines Belegs mit den Kennungen ihrer Kostenstellen, dazu seine Steuerzeilen in Euro und bei Fremdwährung der Kurs */
 export interface Belegpositionen {
@@ -31,7 +31,7 @@ export const traegtKostenstelle = (positionen: readonly InvoiceRevenuePosition[]
 export const oderJeSatz = (positionen: InvoiceRevenuePosition[], steuern: readonly TaxBreakdown[]): InvoiceRevenuePosition[] =>
   traegtKostenstelle(positionen) ? positionen : steuern.map(({ rate, base }) => ({ taxRate: rate, net: base }));
 
-/** Die Kennung und Dimension sind unveränderlich. Archivierte Zuordnungen bleiben buchbar. */
+/** Die Kennung und Dimension sind unveränderlich. Archivierte Zuordnungen bleiben buchbar. Eine Kaution ist kein Erlös und fehlt. */
 export async function mitKostenstellen(
   q: Db | Tx,
   positionen: readonly Zugeordnet[],
@@ -39,13 +39,19 @@ export async function mitKostenstellen(
   neueNettos?: readonly number[],
 ): Promise<InvoiceRevenuePosition[]> {
   const codes = await prepareCostCenterCodes(q, positionen, false);
-  return positionen.map((line, i) => ({
-    taxRate: line.taxRate,
-    net: neueNettos?.[i] ?? line.net,
-    deductionOf: line.deductionOf,
-    discount,
-    ...codes(line, { allowArchived: true }),
-  }));
+  return positionen.flatMap((line, i) =>
+    line.kaution
+      ? []
+      : [
+          {
+            taxRate: line.taxRate,
+            net: neueNettos?.[i] ?? line.net,
+            deductionOf: line.deductionOf,
+            discount,
+            ...codes(line, { allowArchived: true }),
+          },
+        ],
+  );
 }
 
 /** Wie `mitKostenstellen`, ohne eine Kostenstelle am Beleg undefined: Dann bucht er wie ohne Kostenstellen */

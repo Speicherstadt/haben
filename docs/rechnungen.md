@@ -110,6 +110,18 @@ Der Zeilenbetrag ist Menge mal Einzelpreis, kaufmännisch auf Cent gerundet. Er 
 
 In einer Rechnung, einem Angebot, einer Auftragsbestätigung, einer Vorlage für wiederkehrende Rechnungen und einem Lieferschein ohne Auftragsbestätigung kopierst du eine Position über **⋯ → Duplizieren**. Die Kopie lässt sich getrennt bearbeiten. Alternativen bleiben bei ihrer Hauptposition. Endet die ursprüngliche Position mit einer Zwischensumme, steht die Kopie dahinter.
 
+### Kaution
+
+Verlangst du neben der Leistung eine Kaution, etwa bei der Vermietung, leg sie als eigene Position an und wähle **⋯ → Als Kaution berechnen**. Sie zählt nur zum Gesamtbetrag: Miete 100,00 € und 19,00 € Umsatzsteuer, dazu 200,00 € Kaution, ergeben 319,00 €. Als Sicherheit ist sie kein Entgelt für die Leistung ([§ 10 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html)). Haben führt sie deshalb als [Verbindlichkeit](buchhaltung-buchungssaetze.md#rechnung-festschreiben), nicht als Umsatz. Pfand für Verpackungen gehört dagegen zum Entgelt.
+
+- Eine Kaution geht nur in normalen Rechnungen in Euro neben mindestens einer Leistung, mit Umsatzsteuer „Regulär“, „Kleinunternehmer“ oder einer steuerfreien Leistung im Inland, nicht in Abschlags- und Schlussrechnungen, Angeboten und wiederkehrenden Rechnungen.
+- Rabatt und Skonto gibt es mit Kaution nicht: Ein Gesamtrabatt mindert nur die Leistung, eine Rechnung mit Skonto lehnt Haben ab.
+- Eine Teilzahlung zählt anteilig für Leistung und Kaution.
+- Eine Rechnung mit Kaution lässt sich stornieren und neu ausstellen, aber nicht korrigieren.
+- In der E-Rechnung steht die Kaution als Position ohne Umsatzsteuer mit dem Grund „Kaution, kein Entgelt (§ 10 Abs. 1 UStG)“, Kategorie E: Die Kategorie O für nicht steuerbare Beträge darf nach EN 16931 nicht neben anderen stehen (BR-O-11 bis BR-O-14).
+
+**Rückzahlung:** Haben bucht sie noch nicht, auch nicht die Verrechnung mit einem Schaden ([#1664](https://github.com/Speicherstadt/haben/issues/1664)). Den Bankumsatz dazu lässt du im [Bankabgleich](bank.md) offen; die Kaution bleibt so lange als Verbindlichkeit stehen.
+
 <a id="überschriften-zwischensummen-und-paketpreise"></a>
 
 ### Überschriften, Textzeilen, Zwischensummen und Paketpreise
@@ -636,6 +648,7 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Für Ausfuhrlieferungen verwendet Haben die Kundenanschrift einschließlich erkannter oder bestätigter [Sondergebiete](umsatzsteuer-sondergebiete.md). Den Ausfuhrnachweis führst du selbst.
 - Bauleistung (§ 13b UStG) nicht als Abschlags- und Schlussrechnung: Bei Anzahlungen entsteht die Steuer des Kunden schon mit der Zahlung (§ 13b Abs. 4 Satz 2 UStG).
 - Skonto nur vom ganzen Rechnungsbetrag, höchstens drei Stufen, nur in Euro. Keine Zuschläge auf Belegebene; Abschläge auf Belegebene nur als [Gesamtrabatt](#rabatte).
+- [Kautionen](#kaution) nur in normalen Rechnungen in Euro; ihre Rückzahlung und die Verrechnung mit einem Schaden bucht Haben noch nicht.
 - Höchstens 200 Positionen je Rechnung.
 - Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift und Rabatte. Anhänge einer Vorlage hängst du nur in Haben an, nicht über die REST-API, und in die E-Rechnung kommen sie nur, wenn du das am Entwurf einschaltest.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).

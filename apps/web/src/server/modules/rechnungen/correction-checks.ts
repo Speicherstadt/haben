@@ -4,12 +4,15 @@ import { formatDate } from "../../../lib/format.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { deductedElsewhere } from "./advance-deductions.ts";
-import { correctionBasis } from "./invoice-taxes.ts";
+import { correctionBasis, invoiceTotalsById } from "./invoice-taxes.ts";
 import { listInvoices, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { korrekturAusGesamtstand } from "./korrektur-gesamtstand.ts";
 import { invoiceEntgeltWrittenOff } from "./zahlungsstand.ts";
 
 /* Was gegen Storno oder Korrektur einer Rechnung spricht; geprüft beim Anlegen und beim Festschreiben */
+
+/** Eine Korrektur mindert das Entgelt je Steuersatz; wie sie eine Kaution mindert oder zurückgibt, bildet Haben noch nicht ab (#1664) */
+export const KORREKTUR_MIT_KAUTION = "Eine Rechnung mit Kaution lässt sich noch nicht korrigieren. Storniere sie und stell sie neu aus";
 
 /** Was gegen Storno oder Korrektur einer Rechnung spricht; null = in Ordnung */
 export async function originalProblem(original: Invoice, q: Db | Tx = db, of?: Invoice): Promise<string | null> {
@@ -45,6 +48,7 @@ export async function originalProblem(original: Invoice, q: Db | Tx = db, of?: I
  */
 export async function reductionProblem(invoice: Invoice, original: Invoice, q: Db | Tx = db, neueZeilen?: InvoiceLine[]): Promise<string | null> {
   if (invoice.kind !== "korrektur") return null;
+  if ((await invoiceTotalsById([original.id], q)).get(original.id)!.kaution) return KORREKTUR_MIT_KAUTION;
   const rest = await gesamtstand(invoice, q, neueZeilen);
   const { wort } = belegartWorte(original.documentType);
   if (rest.netto < 0) return `Die Korrekturen mindern die ${wort} unter 0`;

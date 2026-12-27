@@ -91,6 +91,33 @@ test("Rechnung: eine Position kopieren, unabhängig bearbeiten und als Entwurf s
   await page.waitForURL(/\/rechnungen(?:\?|$)/);
 });
 
+test("Rechnung: Position als Kaution berechnen, speichern und festschreiben (#1664)", async () => {
+  await gehe(page, "/rechnungen/neu");
+  await kundeWaehlen(page, `${CUSTOMERS[0]!.name} · ${CUSTOMERS[0]!.city}`);
+  await beschreibung(page, "1").fill("Miete Lastenrad");
+  await preis(page, "1").fill("100,00");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await beschreibung(page, "2").fill("Kaution Lastenrad");
+  await preis(page, "2").fill("200,00");
+  await menue(page, "2").click();
+  await page.getByRole("menuitem", { name: "Als Kaution berechnen", exact: true }).click();
+  await expect(positionen(page).getByLabel("Rabatt Position 2, Prozent oder Betrag")).toBeDisabled();
+  await expect(positionen(page).locator(".summen-gesamt")).toContainText(/319,00\s*€/);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await menue(page, "2").click();
+  await expect(page.getByRole("menuitem", { name: "Als Leistung berechnen", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
+  await bestaetigen(page, "Festschreiben");
+  const angaben = page.getByRole("region", { name: "Angaben", exact: true });
+  await expect(angaben).toContainText(/Kaution \(ohne Umsatzsteuer\)\s*200,00\s*€\s*Brutto\s*319,00\s*€/, { timeout: 30_000 });
+});
+
 test("Wiederkehrende Rechnung: Menü am Handy per Tastatur und Touch bedienen", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: sitzung, viewport: { width: 375, height: 812 }, hasTouch: true });
   try {

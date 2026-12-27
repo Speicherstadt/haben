@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALS_KAUTION,
   articleDiscount,
   articleTexts,
   insertCatalogLine,
@@ -285,5 +286,34 @@ describe("Positionen zu 0,00 € (#2430)", () => {
     expect(nullPosition(geparst("0,001", "4,99"))).toBe(true); // 0,499 Cent → 0
     expect(nullPosition(geparst("0,001", "5,00"))).toBe(false); // 0,5 Cent → 1 Cent
     expect(nullPosition(geparst("0,001", "-5,00"))).toBe(false); // −0,5 Cent → −1 Cent
+  });
+});
+
+describe("Kaution (#1664)", () => {
+  const kaution = { ...zeile({ ...gueltig, unitPrice: "200,00", discount: "5 %", arbeitskosten: true }), ...ALS_KAUTION };
+
+  it("rechnet mit 0 %, ohne Rabatt und Arbeitskosten; der Steuersatz bleibt für den Weg zurück stehen", () => {
+    expect(parseLine(kaution)).toMatchObject({ kaution: true, taxRate: 0, discount: null, arbeitskosten: false, valid: true });
+    expect(parseLine({ ...kaution, kaution: false })).toMatchObject({ taxRate: 1900 });
+    expect(parseLine({ ...kaution, kaution: false })).not.toHaveProperty("kaution");
+  });
+
+  it("bleibt nach Speichern und Öffnen eine Kaution", () => {
+    const { valid: _valid, discountError: _error, ...gespeichert } = parseLine(kaution);
+    expect(toLineState(gespeichert).kaution).toBe(true);
+  });
+
+  it("ein Artikel aus dem Katalog macht daraus keine Leistung", () => {
+    const artikel = {
+      number: "K-1",
+      description: "Kaution Lastenrad",
+      unit: "Stk.",
+      unitPrice: 20_000,
+      taxRate: 1900,
+      priceIncludesTax: false,
+      arbeitskosten: true,
+    };
+    const line = lineWithArticle(kaution, { detail: "", discounts: [], requiredFields: [], ...artikel } as never, "", "de", "netto", null);
+    expect(line).toMatchObject({ kaution: true, discount: "", arbeitskosten: false });
   });
 });

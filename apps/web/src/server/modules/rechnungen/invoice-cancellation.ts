@@ -6,7 +6,7 @@ import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { remainingLines } from "./correction-remainder.ts";
-import { originalProblem, reductionProblem } from "./correction-checks.ts";
+import { KORREKTUR_MIT_KAUTION, originalProblem, reductionProblem } from "./correction-checks.ts";
 import type { CorrectionSelection, LineInput } from "./draft-schema.ts";
 import { copyInvoiceAttachments } from "./attachments.ts";
 import { insertDraft, lineInputOf } from "./invoice-drafts.ts";
@@ -199,6 +199,7 @@ function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[])
 export async function createCorrection(actor: string, id: string, today: string, selection?: CorrectionSelection): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const { invoice, lines } = await finalOriginal(tx, id);
+    if (lines.some((line) => line.kaution)) throw new InvoiceError(`${KORREKTUR_MIT_KAUTION}.`);
     const items =
       selection?.kind === "rest" ? { lines: await remainingLines(invoice, tx), discount: null } : correctionItems(invoice, lines, selection?.lineIds);
     const draft = await insertDraft(

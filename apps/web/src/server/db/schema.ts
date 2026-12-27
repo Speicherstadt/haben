@@ -2487,6 +2487,8 @@ export const invoiceLines = pgTable(
     confirmationPosition: smallint("confirmation_position"),
     /** Lieferschein, den die Position abrechnet (#3546); seine Nummer steht an ihr auf Blatt und E-Rechnung. Leer = keiner */
     deliveryNoteId: uuid("delivery_note_id").references((): AnyPgColumn => deliveryNotes.id),
+    /** Kaution (#1664): Verbindlichkeit statt Erlös, zählt nur zum Gesamtbetrag. true oder null, nie false: Siegel alter Zeilen bleiben gleich */
+    kaution: boolean("kaution"),
   },
   (t) => [
     index("invoice_lines_invoice").on(t.invoiceId),
@@ -2496,6 +2498,10 @@ export const invoiceLines = pgTable(
     check("invoice_lines_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("invoice_lines_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
     ...arbeitsanteilChecks("invoice_lines", t),
+    check(
+      "invoice_lines_kaution",
+      sql`${t.kaution} is null or (${t.kaution} and ${t.taxRate} = 0 and num_nonnulls(${t.discountPercent}, ${t.discountAmount}, ${t.deductionOf}) = 0 and not ${t.arbeitskosten})`,
+    ),
   ],
 );
 

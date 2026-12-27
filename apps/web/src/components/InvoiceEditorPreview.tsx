@@ -49,6 +49,7 @@ export function InvoiceEditorPreview({
       textAfter,
       subtotalAfter,
       hidePrice,
+      kaution,
     }) => ({
       description,
       detail: detail ?? "",
@@ -67,6 +68,7 @@ export function InvoiceEditorPreview({
       hidePrice: hidePrice ?? false,
       ...(deductionOf ? { deductionOf } : {}),
       ...(deliveryNoteId ? { deliveryNoteId } : {}),
+      ...(kaution ? { kaution } : {}),
     }),
   );
   return (

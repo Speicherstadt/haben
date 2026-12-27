@@ -221,11 +221,15 @@ export async function positionenMitVorgabe(tx: Tx, { lines, defaultKost1Id, defa
   const aktiv = (vorgabe: string | null | undefined) => (kostenstellen.some(({ id, archivedAt }) => id === vorgabe && !archivedAt) ? vorgabe : null);
   const kost1 = aktiv(defaultKost1Id);
   const kost2 = aktiv(defaultKost2Id);
-  return lines.map((line) => ({
-    ...line,
-    kost1Id: line.kost1Id === undefined ? kost1 : line.kost1Id,
-    kost2Id: line.kost2Id === undefined ? kost2 : line.kost2Id,
-  }));
+  return lines.map((line) =>
+    line.kaution
+      ? line
+      : {
+          ...line,
+          kost1Id: line.kost1Id === undefined ? kost1 : line.kost1Id,
+          kost2Id: line.kost2Id === undefined ? kost2 : line.kost2Id,
+        },
+  );
 }
 
 export async function pruefeKostenstellenDesEntwurfs(tx: Tx, input: DraftInput, lines: LineInput[], bisher: string | null) {

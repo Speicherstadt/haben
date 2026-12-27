@@ -60,7 +60,12 @@ export interface LineState extends PositionsKostenstellen {
   confirmationPosition?: number | null;
   /** Lieferschein, den die Position abrechnet (#3546); der Editor nennt ihn und speichert ihn wieder mit */
   deliveryNoteId?: string | null;
+  /** Nur in der Rechnung: Kaution (#1664). Den Steuersatz behält die Zeile für den Weg zurück zur Leistung, gerechnet wird mit 0 % */
+  kaution?: boolean;
 }
+
+/** Was eine Position verliert, wenn sie zur Kaution wird */
+export const ALS_KAUTION = { kaution: true, discount: "", discountPerUnit: undefined, arbeitskosten: false, arbeitsanteil: null } satisfies Partial<LineState>;
 
 /** Ein fester Positionsrabatt gilt für die ganze Zeile. Der Katalog nennt den Betrag je Einheit. */
 function discountForQuantity(quantity: string, unitPrice: Cents): string {
@@ -109,6 +114,7 @@ export function lineWithArticle(
     arbeitskosten: article.arbeitskosten,
     arbeitsanteil: articleArbeitsanteil(article, from, mode ?? from),
     ...articleDiscount(article, contactId, line.quantity, mode),
+    ...(line.kaution ? ALS_KAUTION : {}),
   };
 }
 
@@ -206,14 +212,12 @@ export const nullPosition = (line: { valid: boolean; quantity: number; unitPrice
 
 export function toLineState(line: EditorLine): LineState {
   return {
-    key: newLineKey(),
+    ...emptyLine(line.unit, line.taxRate),
     description: line.description,
     detail: line.detail ?? "",
     itemNumber: line.itemNumber ?? "",
     quantity: formatQuantity(line.quantity),
-    unit: line.unit,
     unitPrice: preisEingabe(line),
-    taxRate: line.taxRate,
     ...(line.kost1Id === undefined ? {} : { kost1Id: line.kost1Id }),
     ...(line.kost2Id === undefined ? {} : { kost2Id: line.kost2Id }),
     discount: discountInput(line.discount),
@@ -226,6 +230,7 @@ export function toLineState(line: EditorLine): LineState {
     hidePrice: line.hidePrice ?? false,
     confirmationPosition: line.confirmationPosition ?? null,
     ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
+    ...(line.kaution ? { kaution: true } : {}),
   };
 }
 
@@ -263,6 +268,7 @@ export type ParsedLine = InvoiceLineInput &
     hidePrice: boolean;
     confirmationPosition?: number | null;
     deliveryNoteId?: string;
+    kaution?: boolean;
     valid: boolean;
     discountError: boolean;
   };
@@ -298,7 +304,7 @@ export function parseLine(line: LineState): ParsedLine {
     quantity: quantity ?? 0,
     unit: line.unit,
     unitPrice: unitPrice ?? 0,
-    taxRate: line.taxRate,
+    taxRate: line.kaution ? 0 : line.taxRate,
     ...(line.kost1Id === undefined ? {} : { kost1Id: line.kost1Id }),
     ...(line.kost2Id === undefined ? {} : { kost2Id: line.kost2Id }),
     discount: discount === "ungültig" ? null : discount,
@@ -310,7 +316,8 @@ export function parseLine(line: LineState): ParsedLine {
     hidePrice: line.hidePrice,
     confirmationPosition: line.confirmationPosition ?? null,
     ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
-  };
+    ...(line.kaution ? { kaution: true } : {}),
+  } satisfies Partial<ParsedLine>;
   const discountError = discount === "ungültig" || lineDiscountProblem(parsed) !== null;
   return {
     ...parsed,

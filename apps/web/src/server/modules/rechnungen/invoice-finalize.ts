@@ -1,4 +1,4 @@
-import { formatRateMonth, outgoingTaxIssues, rateMonth, TAX_TREATMENTS, type InvoiceTotals } from "@haben/core";
+import { formatRateMonth, kautionProblem, outgoingTaxIssues, rateMonth, TAX_TREATMENTS, type InvoiceTotals } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -20,7 +20,7 @@ import { pruefeNullsatz } from "./nullsatz.ts";
 import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
 import { belegKaeufer } from "./beleg-kaeufer.ts";
 import { buyerIssues, documentFor, draftSeller, invoiceTitle } from "./invoice-document.ts";
-import { lockDraft } from "./invoice-drafts.ts";
+import { lineInputOf, lockDraft } from "./invoice-drafts.ts";
 import { correctionRecalculation, storeCorrectionRecalculation } from "./korrektur-neuberechnung.ts";
 import { deliveryNoteProblems, lockForNotes } from "./delivery-note-check.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
@@ -67,7 +67,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     const leistungstag = replacementPerformanceDate(invoice, await loadReplacement(invoice, q));
     const amLeistungstag = await kleinunternehmerAmLeistungstag(company, invoice.taxTreatment, leistungstag, q);
     issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer, land.inland, amLeistungstag));
-    issues.push(...(await pflichtfeldIssues(q, lines, invoice.groupedNumbering)));
+    issues.push(...(await pflichtfeldIssues(q, lines, invoice.groupedNumbering)), ...kautionIssues(invoice, lines));
   }
   issues.push(...(await versteuerungIssues(company, invoice.issueDate, q)));
   issues.push(...buyerIssues(company.invoiceNumberFormat, contact, data.corrects, company.invoiceCounterPerCustomer));
@@ -130,6 +130,13 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     issues.push(...validateForFormat(preview));
   }
   return issues;
+}
+
+/** Was an einer Rechnung mit Kaution nicht passt; ohne eine Leistung wäre sie keine Rechnung (§ 14 Abs. 1 Satz 1 UStG) */
+function kautionIssues(invoice: Invoice, lines: InvoiceLine[]): string[] {
+  if (lines.length > 0 && lines.every((line) => line.kaution)) return ["Eine Rechnung braucht neben der Kaution mindestens eine Leistung"];
+  const problem = kautionProblem({ ...invoice, lines: lines.map((line) => lineInputOf(line)) });
+  return problem ? [problem] : [];
 }
 
 /** Was gegen eine Rechnung in Fremdwährung spricht */

@@ -8,6 +8,7 @@ import {
   customerNumberProblem,
   documentNumberLengthProblem,
   invoiceDueDate,
+  kautionProblem,
   isValidIban,
   issueDateBeforeLastFinalized,
   kleinunternehmerNachWechsel,
@@ -160,6 +161,7 @@ export function editorPayment(
 ) {
   const {
     correctionBasis,
+    currency,
     discountText,
     editable,
     exemptionReason,
@@ -178,6 +180,7 @@ export function editorPayment(
     skontoRows,
     taxDetails,
     taxTreatment,
+    variant,
   } = state;
   // Skonto nur auf Rechnungen in Euro, die der Kunde bezahlt; nicht auf Storno, Korrektur und Angebot
   const lastschrift = kind === "rechnung" && paymentMethod === "lastschrift";
@@ -195,7 +198,9 @@ export function editorPayment(
     parsedDiscount === "ungültig" ? "Rabatt muss ein Prozentsatz bis 100 % oder ein Betrag sein" : documentDiscountProblem(counted, discount);
   const previewTotals = previewTotalsOf(counted, grossPrices ? "brutto" : "netto", discountIssue ? null : discount, correctionBasis);
   const previewGross = previewTotals.gross;
-  const kindIssue = quote ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind }))) : null;
+  const kindIssue = quote
+    ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind })))
+    : kautionProblem({ lines: counted, taxTreatment, currency: foreign ? currency : "EUR", variant, skonto: skonto.stufen });
   const plan = parsePlanRows(quote ? planRows : []);
   const planAmounts = orderRateAmounts(previewTotals, grossPrices ? "brutto" : "netto");
   const planPreview = plan.valid && plan.rows.length > 0 ? planSchedule(plan.rows, planAmounts, grossPrices ? "brutto" : "netto") : [];
@@ -222,6 +227,7 @@ export function editorPayment(
     previewGross,
     previewNet: previewTotals.net,
     previewTaxes: previewTotals.taxes,
+    previewKaution: previewTotals.kaution ?? 0,
     kindIssue,
     plan,
     planAmounts,

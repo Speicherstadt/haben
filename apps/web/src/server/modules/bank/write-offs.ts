@@ -203,6 +203,9 @@ async function rechnungAusbuchen(
     );
   }
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
+  if (totals.kaution && input.kind === "skonto") {
+    throw new BankError(`Rechnung ${invoice.number} enthält eine Kaution, die du in voller Höhe zurückzahlst. Skonto geht darauf nicht.`);
+  }
   if (vorgegebeneAnteile && vorgegebeneAnteile.reduce((sum, s) => sum + s.base + s.tax, 0) !== amount) {
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }

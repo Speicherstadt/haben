@@ -2,7 +2,7 @@ import { discountedLineAmount, formatCurrency } from "@haben/core";
 import type { ReactNode } from "react";
 import { type LineState, newLineKey, nullPosition, type PositionsFeld, positionsSchluessel, wieArtikel } from "../lib/editor-lines.ts";
 import { duplizierePositionOhneWerte } from "../lib/pflichtfelder-editor.ts";
-import { canRemoveLine, KindTag, kindActions, mainNumberOf, positionNumbers, removeLine } from "./QuoteLines.tsx";
+import { canRemoveLine, KindTag, kautionActions, kindActions, mainNumberOf, positionNumbers, removeLine } from "./QuoteLines.tsx";
 import { ArbeitskostenZelle } from "./ArbeitskostenField.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField, QuantityUnitField } from "./LineFields.tsx";
@@ -53,7 +53,14 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
         griff={griff}
         nummer={nummer}
         pos
-        zusatz={<KindTag kind={quote ? line.kind : null} mainNumber={line.kind === "alternative" ? mainNumberOf(nummer) : null} hidePrice={line.hidePrice} />}
+        zusatz={
+          <KindTag
+            kind={quote ? line.kind : null}
+            mainNumber={line.kind === "alternative" ? mainNumberOf(nummer) : null}
+            hidePrice={line.hidePrice}
+            kaution={line.kaution}
+          />
+        }
         aktionen={<InvoiceLineActions editor={editor} line={line} index={index} nummer={nummer} p={editor.parsed[index]!} />}
       />
       <div className="line-main">
@@ -81,7 +88,7 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
         amountLabel={editor.amountLabel}
         currencyCode={editor.currencyCode}
         grossPrices={editor.grossPrices}
-        fixedRate={editor.fixedRate}
+        fixedRate={line.kaution ? 0 : editor.fixedRate}
         mitRabatt
         mengeHinweisId={overrun ? confirmationHintId(line.key) : undefined}
         update={(patch) => updateLine(line.key, patch)}
@@ -186,7 +193,8 @@ export function LineZahlen({
               {...control}
               className="num"
               value={line.discount}
-              placeholder="5 % / 30 €"
+              disabled={line.kaution}
+              placeholder={line.kaution ? undefined : "5 % / 30 €"}
               autoComplete="off"
               aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
               onChange={(e) => update({ discount: e.target.value })}
@@ -236,7 +244,9 @@ function LineTitle({
         onPick={(article) => pickArticle(line.key, article)}
         onCreate={(description) => openNewArticle(line, description)}
       />
-      {arbeitskostenAusweisen && <ArbeitskostenZelle nummer={nummer} line={line} error={anteilFehler} onChange={(patch) => updateLine(line.key, patch)} />}
+      {arbeitskostenAusweisen && !line.kaution && (
+        <ArbeitskostenZelle nummer={nummer} line={line} error={anteilFehler} onChange={(patch) => updateLine(line.key, patch)} />
+      )}
       <div className="line-unter-name">{children}</div>
     </div>
   );
@@ -268,8 +278,8 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
         ...lineLayoutActions(line, (patch) => updateLine(line.key, patch), quote || line.hidePrice ? undefined : PREIS_AUSBLENDEN_HINWEIS, {
           ueberschrift: line.kind !== "alternative",
         }),
-        ...(quote ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering)) : []),
-        ...(inCatalog || vertrieb
+        ...(quote ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering)) : kautionActions(editor, line)),
+        ...(inCatalog || vertrieb || line.kaution
           ? []
           : [{ key: "artikel", label: "Als Artikel speichern", trenner: true, disabled: busy, onSelect: () => pruefePosition(line.key) && storeAsArticle(p) }]),
       ]}

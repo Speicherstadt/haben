@@ -29,5 +29,6 @@ export function lineRows(invoice: Pick<Invoice, "id" | "orderConfirmationId" | "
     ...lineLayout(line),
     confirmationPosition: withConfirmation(line) ? (line.confirmationPosition ?? null) : null,
     deliveryNoteId: line.deliveryNoteId ?? null,
+    kaution: line.kaution || null,
   }));
 }
