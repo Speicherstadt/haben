@@ -84,7 +84,7 @@ Solange es keinen gibt, zeigt die Seite ab dem ersten vollen gebuchten Monat ein
 - **Veränderung in %** gilt für diesen Rest und für alles, was du im Vorschlag übernimmst, nicht für das, was feststeht.
 - **Verteilung** des Rests: wie bisher gebucht oder gleichmäßig auf die Monate.
 
-Ein Klick auf eine Position zeigt, woraus sie besteht, bei mehreren Kostenarten je Kostenart, und die Monate auf den Cent.
+Ein Klick auf eine Position zeigt, woraus sie besteht, bei mehreren Kostenarten je Kostenart, und die Monate auf den Cent. Im gespeicherten Plan wählst du dort den Steuersatz, mit dem die [Liquiditätsvorschau](liquiditaet.md#rest-des-plans) den Rest des Plans rechnet.
 
 Unter **Nicht eingeplant** steht mit Grund, was nicht zählt: ein Partner mit Buchungen in nur einem Monat und mehr als einem Viertel der Kostenart, Erstattungen, der Buchwert verkaufter Anlagen, Betriebs- und Periodenfremdes, beendete Verträge, Darlehen und Anlagen sowie Vorlagen, die pausiert sind oder im Jahr keinen Termin haben. **Übernehmen** nimmt den Posten in den Plan, auch später noch; **Nicht einplanen** in der geöffneten Zeile nimmt ihn wieder heraus. Im Vorschlag stehen Vorgaben und bis zu 50 übernommene Posten in der Adresse der Seite und bleiben beim Neuladen erhalten.
 

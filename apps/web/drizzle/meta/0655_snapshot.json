@@ -1,5 +1,5 @@
 {
-  "id": "fefc2f1e-91cc-4b35-a8d7-83a7d065e1e9",
+  "id": "e2001a08-e447-415b-be43-a9af05f16f08",
   "prevId": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "version": "7",
   "dialect": "postgresql",
@@ -5598,6 +5598,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "tax_rate": {
+          "name": "tax_rate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -8717,76 +8723,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.datev_exports": {
-      "name": "datev_exports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "period_from": {
-          "name": "period_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period_to": {
-          "name": "period_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_entry_id": {
-          "name": "last_entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "datev_exports_last_entry_id_journal_entries_id_fk": {
-          "name": "datev_exports_last_entry_id_journal_entries_id_fk",
-          "tableFrom": "datev_exports",
-          "tableTo": "journal_entries",
-          "columnsFrom": [
-            "last_entry_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "datev_exports_period": {
-          "name": "datev_exports_period",
-          "value": "\"datev_exports\".\"period_from\" <= \"datev_exports\".\"period_to\""
-        }
-      },
       "isRLSEnabled": false
     },
     "public.datev_personenkonten": {

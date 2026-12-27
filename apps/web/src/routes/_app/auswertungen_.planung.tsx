@@ -1,6 +1,7 @@
 import {
   FORM01,
   FORM43,
+  formatTaxRate,
   PLAN_HERKUENFTE,
   PLAN_KOSTENARTEN,
   planMonate,
@@ -8,6 +9,7 @@ import {
   VON_HAND_AUSGENOMMEN,
   wirtschaftsjahr,
   type PlanZeile,
+  type TaxRate,
 } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -265,23 +267,28 @@ function NeuerPlan({ seite: { jahr, form }, vorschlag, aktion: { busy, setNotice
 
 const planText = (z: PlanZeile, ja: boolean, wo: "Plan" | "Vorschlag") => `${postenName(z)} zählt im ${wo} ${ja ? "jetzt mit" : "nicht mehr"}.`;
 
-function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, aktion: { busy, speichern } }: PlanProps & { plan: Plan }) {
+function GespeicherterPlan({ seite: { jahr, form, planbar, steuerregeln }, plan, schreiben, aktion: { busy, speichern } }: PlanProps & { plan: Plan }) {
   const { wirtschaftsjahr: wj } = Route.useRouteContext();
   const { zeile } = Route.useSearch();
   const [aendern, loeschen] = [useServerFn(updateBwaPlan), useServerFn(deleteBwaPlan)];
   const [fragt, setFragt] = useState(false);
   const { id, version, basis, verteilung, regler, reglerJeKostenart } = plan;
   const merken = useFokusInListe(busy);
-  const setzen = (z: PlanZeile, ausgenommen: string | null, knopf: HTMLElement) => {
-    merken(knopf);
-    return speichern(
+  const setzen = (z: PlanZeile, neu: Partial<PlanZeile>, erfolg: string) =>
+    speichern(
       () => {
-        const zeilen = plan.zeilen.map((p) => (planZeileSchluessel(p) === planZeileSchluessel(z) ? { ...p, ausgenommen } : p));
+        const zeilen = plan.zeilen.map((p) => (planZeileSchluessel(p) === planZeileSchluessel(z) ? { ...p, ...neu } : p));
         return aendern({ data: { id, version, plan: { basis, verteilung, regler, reglerJeKostenart, zeilen } } });
       },
-      planText(z, ausgenommen === null, "Plan"),
+      erfolg,
       { ruhig: true },
     );
+  const planen = (z: PlanZeile, ausgenommen: string | null, knopf: HTMLElement) => {
+    merken(knopf);
+    void setzen(z, { ausgenommen }, planText(z, ausgenommen === null, "Plan"));
+  };
+  const satzWaehlen = (z: PlanZeile, steuersatz: TaxRate) => {
+    if (!busy) void setzen(z, { steuersatz }, `${postenName(z)}: Steuersatz ${formatTaxRate(steuersatz)} gespeichert.`);
   };
   return (
     <>
@@ -300,9 +307,10 @@ function GespeicherterPlan({ seite: { jahr, form, planbar }, plan, schreiben, ak
         jahr={jahrText(jahr, wj)}
         offen={zeile}
         busy={busy}
-        onAusnehmen={schreiben ? (z, knopf) => void setzen(z, VON_HAND_AUSGENOMMEN, knopf) : undefined}
+        steuer={plan.zeitraumGeaendert ? undefined : { regeln: steuerregeln, ab: plan.monate[0]!, onWahl: schreiben ? satzWaehlen : undefined }}
+        onAusnehmen={schreiben ? (z, knopf) => planen(z, VON_HAND_AUSGENOMMEN, knopf) : undefined}
       />
-      <PlanAusgenommen form={form} zeilen={plan.zeilen} busy={busy} onUebernehmen={schreiben ? (z, knopf) => void setzen(z, null, knopf) : undefined} />
+      <PlanAusgenommen form={form} zeilen={plan.zeilen} busy={busy} onUebernehmen={schreiben ? (z, knopf) => planen(z, null, knopf) : undefined} />
       {schreiben && (
         <div className="actions">
           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setFragt(true)}>
