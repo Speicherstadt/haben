@@ -64,7 +64,8 @@ const alsGewichte = (belege: readonly Kost1JeSatz[]) =>
  * Skonto und Forderungsausfall je KOST1. Ihre Buchung nennt sie hier und zu 0 % nicht, darum gerechnet wie ausbuchungKost1 bei
  * EÜR: jede Ausbuchung nach den Erlösen, die ihr die Korrekturen bis dahin lassen, zusammen mit den früheren. `belege`: Erlöse und
  * Steuer von Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe Schritt erst noch
- * bucht (#4180). Eine auf der Korrektur selbst teilt nach deren Erlösen. `raeumt`: Eine über den ganzen Rest trägt je KOST1, was die Umbuchungen bis dahin offen lassen (ganzerRest).
+ * bucht (#4180). Eine auf der Korrektur selbst teilt nur nach deren Erlösen. `raeumt`: Eine über den ganzen Rest trägt je KOST1,
+ * was die Umbuchungen bis dahin offen lassen (ganzerRest).
  */
 export async function abgegrenzteAusbuchungen(
   q: Db | Tx,
@@ -103,9 +104,9 @@ export async function abgegrenzteAusbuchungen(
   const aufKorrekturen: Kost1JeSatz[] = [];
   for (const { id, shares, bisDahin, eigene } of [...gebuchte, { id: undefined, shares: danach, bisDahin: belege, eigene: undefined }]) {
     const { entgelt, steuer } = alsGewichte(eigene ?? bisDahin);
-    const gebucht = kost1Summe(...gemindert);
+    const gebucht = kost1Summe(...(eigene ? [] : gemindert));
     const anteil = folgeKost1(entgelt, kost1Anteile(gebucht), shares, { steuerGewichte: steuer, gebucht });
-    const erledigt = raeumt && id ? kost1Summe(gebucht, ...aufKorrekturen, await gebuchteUmbuchungen(q, [original.id], id)) : undefined;
+    const erledigt = raeumt && id ? kost1Summe(...gemindert, ...aufKorrekturen, await gebuchteUmbuchungen(q, [original.id], id)) : undefined;
     const ganz = erledigt && kost1WieRest(shares, kost1Summe(...bisDahin, kost1Negiert(erledigt)!), entgelt);
     const teile = new Map([...anteil, ...(ganz ?? [])]);
     (eigene ? aufKorrekturen : gemindert).push(new Map(shares.map((share) => [share.rate, kost1Teile(teile, share)])));
