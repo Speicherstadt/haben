@@ -229,6 +229,16 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     await invoices.finalizeInvoice(ACTOR, entwurf!.id, kleinunternehmerStand);
     expect((await alle()).filter((p) => p.quelle.art === "rechnung")).toHaveLength(1);
     expect(await erloese()).toEqual(NUR_GESCHAETZTES);
+    // Storniert und neu geschrieben gehört die neue Rechnung weiter zur Vorlage
+    await invoices.cancelInvoice(ACTOR, entwurf!.id, HEUTE);
+    const neu = await invoices.createDraft(ACTOR, {
+      ...{ contactId, issueDate: HEUTE, serviceFrom: null, serviceTo: null, paymentTermDays: 7, format: "zugferd", note: "" },
+      lines: [{ description: "Wartung", quantity: 1000, unit: "Std." as const, unitPrice: 300_000, taxRate: 1900 as const }],
+      replacesInvoiceId: entwurf!.id,
+    });
+    await invoices.finalizeInvoice(ACTOR, neu.id, kleinunternehmerStand);
+    expect((await alle()).filter((p) => p.quelle.art === "rechnung").map((p) => p.quelle.id)).toEqual([neu.id]);
+    expect(await erloese()).toEqual(NUR_GESCHAETZTES);
   }, 30_000);
 
   it("gezahlte und künftige Zinsen eines geplanten Darlehens decken nur das Darlehen", async () => {
