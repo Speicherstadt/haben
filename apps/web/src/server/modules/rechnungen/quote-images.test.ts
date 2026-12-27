@@ -12,6 +12,8 @@ describe.skipIf(!testDatabaseUrl)("Artikelbilder im Angebot (Postgres)", () => {
   let s: typeof import("../stammdaten/index.ts");
   let dbModul: typeof import("../../db/index.ts");
   let storage: typeof import("../../storage.ts");
+  let api: typeof import("../api/index.ts");
+  let mcp: typeof import("../mcp/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   const GRUEN = testPng(40, 30);
@@ -80,6 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Artikelbilder im Angebot (Postgres)", () => {
     s = await import("../stammdaten/index.ts");
     storage = await import("../../storage.ts");
     dbModul = await import("../../db/index.ts");
+    [api, mcp] = await Promise.all([import("../api/index.ts"), import("../mcp/index.ts")]);
   }, 30_000);
 
   afterAll(async () => {
@@ -206,7 +209,6 @@ describe.skipIf(!testDatabaseUrl)("Artikelbilder im Angebot (Postgres)", () => {
   });
 
   it("PATCH der REST-API lässt Bild und Schalter ohne lines stehen, mit lines fallen sie weg wie Rabatte", async () => {
-    const [api, mcp] = await Promise.all([import("../api/index.ts"), import("../mcp/index.ts")]);
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber') on conflict do nothing`;
     await mcp.setMcpEnabled(actor, true);
     const { token } = await mcp.createMcpToken({ name: "Artikelbilder", days: 30, scopes: ["angebote:entwuerfe"] }, new Date(), actor);
