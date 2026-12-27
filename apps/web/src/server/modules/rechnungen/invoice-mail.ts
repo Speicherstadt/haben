@@ -37,13 +37,13 @@ export { fillTemplate };
  * die Pflichtangaben beim Senden unter die Signatur, damit sie beim Bearbeiten des Textes nicht verloren gehen; leer beim
  * Einzelunternehmen.
  */
-function pflichtangaben(company: Company, language: Language = "de"): string {
+export function pflichtangaben(company: Company, language: Language = "de"): string {
   const lines = legalLines(legalInfo(company), texts(language));
   return lines.length > 0 ? [company.name, ...lines].join("\n") : "";
 }
 
 /** Fürs Formular: was Haben unter den Text setzt, und woraus es besteht */
-function signaturVorschau({ signatur, company }: BelegVersand, language?: Language) {
+export function signaturVorschau({ signatur, company }: BelegVersand, language?: Language) {
   const pflicht = pflichtangaben(company, language);
   return {
     signature: signaturText(signatur, pflicht),
@@ -91,7 +91,7 @@ export type InvoiceMail = z.input<typeof invoiceMailSchema>;
 
 const NO_ACCESS = "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
 
-function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
+export function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
   const bcc = copyToMe ? copyAddress(settings) : "";
   return bcc ? { bcc } : {};
 }
@@ -107,7 +107,7 @@ async function loadInvoice(id: string) {
 }
 
 /** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
-async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
+export async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
   if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });

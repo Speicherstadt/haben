@@ -8,22 +8,23 @@ import { getMailDraft, getScheduleDraft, planDocumentMail, sendDocumentMail } fr
 import { getAuthState } from "../server/functions/setup.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
+import type { ScheduledMail, SeenMail } from "../server/modules/rechnungen/index.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
 import { Field } from "./Field.tsx";
 import { type SendTime, SendTimeFields, seenAfterSend, seenInForm, seenMail } from "./ScheduledMail.tsx";
+import { EmpfaengerFeld } from "./SendMailEmpfaenger.tsx";
 import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 import { TemplateChoice } from "./SendMailTemplate.tsx";
 
-/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052) */
+/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052), „uebersicht“ sind die offenen Rechnungen eines Kunden */
 type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
 /** Planen lassen sich nur Rechnung und Angebot (#4062) */
 const isPlannable = (kind: MailKind) => kind === "rechnung" || kind === "angebot";
 
-/** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272) und Angebot (#415) */
+/** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272), Angebot (#415) und der Übersicht offener Rechnungen (#4060) */
 function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
   return "extraAttachments" in draft ? (draft.extraAttachments as { id: string; filename: string }[]) : [];
 }
@@ -64,7 +65,9 @@ function useMailFormState(kind: MailKind, id: string) {
         setTo(planned?.to ?? d.to);
         setSubject(planned?.subject ?? d.subject);
         setBody(planned?.body ?? d.body);
-        setAttachmentIds(planned ? extra.filter((a) => planned.attachmentIds.includes(a)) : extra);
+        // Die Rechnungen hat der Kunde schon; zur Übersicht gehen sie nur auf Wunsch mit
+        const vorgewaehlt = kind === "uebersicht" ? [] : extra;
+        setAttachmentIds(planned ? extra.filter((a) => planned.attachmentIds.includes(a)) : vorgewaehlt);
         if (!planned) return;
         setCopyToMe(planned.copyToMe);
         setAnsprechpartnerCopy(planned.ansprechpartnerCopy);
@@ -119,6 +122,15 @@ function useMailFormState(kind: MailKind, id: string) {
   };
 }
 
+/** Eine Mahnung hat keine Anhänge zur Auswahl; die Übersicht nennt den angezeigten Stand, damit nur geht, was man gesehen hat */
+function versandDaten(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, attachmentIds: string[], seen: SeenMail) {
+  const { to, subject, body, copyToMe, ansprechpartnerCopy, draft } = state;
+  const mail = { to, subject, body, copyToMe, ansprechpartnerCopy };
+  if (kind === "mahnung") return { kind, id, mail };
+  if (kind === "uebersicht") return { kind, id, mail: { ...mail, attachmentIds, stand: draft && "stand" in draft ? draft.stand : "" } };
+  return { kind, id, mail: { ...mail, attachmentIds }, seen };
+}
+
 /** Schließt das Formular; bis der neue Stand geladen ist, bleiben die Knöpfe gesperrt */
 type OnDone = (message: string) => void | Promise<void>;
 
@@ -150,14 +162,13 @@ function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useM
   async function submit(): Promise<string | null> {
     const prepared = await state.prepareAttachmentIds();
     if (prepared.error) return prepared.error;
-    const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-    const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
-    if (isPlannable(kind) && sendTime) {
-      await plan({ data: { kind, id, mail: mitAnhaengen, seen, ...sendTime } });
+    const data = versandDaten(kind, id, state, prepared.ids, seen);
+    if (sendTime && isPlannable(data.kind)) {
+      await plan({ data: { ...data, kind: data.kind, ...sendTime } });
       await onDone("Versand geplant.");
       return null;
     }
-    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen, seen } });
+    const result = await send({ data });
     if (!result.ok) {
       setSeen(seenAfterSend(seen, result));
       return `${result.unresolved ? "Ungeklärt" : "Nicht gesendet"}: ${result.error}`;
@@ -190,17 +201,19 @@ function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useM
 /** Name des Formulars für Screenreader */
 function formName(kind: MailKind, art?: Belegart): string {
   if (kind === "nachfassen") return "Zum Angebot nachfassen";
-  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`;
+  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", uebersicht: "Offene Rechnungen" }[kind]} per E-Mail senden`;
 }
 
 /**
- * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
+ * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger,
+ * Betreff und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache
+ * (#2501), wählt man darunter.
  */
 export function SendMailForm({
   kind,
   art,
   id,
+  fokus = true,
   scheduled = null,
   onDone,
   onCancel,
@@ -208,7 +221,10 @@ export function SendMailForm({
   kind: MailKind;
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
+  /** Beleg, bei der Übersicht der Kontakt */
   id: string;
+  /** false, wenn das Formular schon beim Öffnen der Seite dasteht und keinen Knopf ablöst */
+  fokus?: boolean;
   /** Geplanter Versand, den die Seite zeigt (#4062) */
   scheduled?: ScheduledMail | null;
   onDone: OnDone;
@@ -227,7 +243,14 @@ export function SendMailForm({
           Absender: {state.draft.absender}
         </p>
       )}
-      <EmpfaengerFeld to={state.to} onTo={state.setTo} quelle={state.draft.empfaengerQuelle} vorbelegt={Boolean(state.draft.to)} error={fehler("to")} />
+      <EmpfaengerFeld
+        to={state.to}
+        onTo={state.setTo}
+        quelle={state.draft.empfaengerQuelle}
+        vorbelegt={Boolean(state.draft.to)}
+        fokus={fokus}
+        error={fehler("to")}
+      />
       <TemplateChoice choices={state.draft.templates} subject={state.subject} body={state.body} setSubject={state.setSubject} setBody={state.setBody} />
       <Field label="Betreff" error={fehler("subject")}>
         {(control) => <input {...control} value={state.subject} onChange={(e) => state.setSubject(e.target.value)} required />}
@@ -239,6 +262,7 @@ export function SendMailForm({
       <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         art={art}
+        titel={kind === "uebersicht" ? "Rechnungen mitsenden" : undefined}
         anhaenge={extraAttachmentsOf(state.draft)}
         gewaehlt={state.attachmentIds}
         onGewaehlt={state.setAttachmentIds}
@@ -341,43 +365,6 @@ export function KopieWahl({
           <input type="checkbox" checked={copyToMe} onChange={(e) => onCopyToMe(e.target.checked)} />
           Blindkopie an mich
         </label>
-      )}
-    </>
-  );
-}
-
-/** Empfänger mit Quelle (#912) oder dem Hinweis, dass beim Kunden keine Adresse hinterlegt ist */
-function EmpfaengerFeld({
-  to,
-  onTo,
-  quelle,
-  vorbelegt,
-  error,
-}: {
-  to: string;
-  onTo: (to: string) => void;
-  quelle: string;
-  /** Der Entwurf hatte schon eine Adresse; sonst steht der Hinweis zum Nachtragen */
-  vorbelegt: boolean;
-  error: string | null | undefined;
-}) {
-  // Das Formular ersetzt den Knopf, der es geöffnet hat; ohne neues Ziel ginge der Fokus verloren (docs/barrierefreiheit.md)
-  const feld = useRef<HTMLInputElement>(null);
-  useEffect(() => feld.current?.focus(), []);
-  return (
-    <>
-      <Field label="An" error={error}>
-        {(control) => <input {...control} ref={feld} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
-      </Field>
-      {quelle && (
-        <p className="small muted" style={{ margin: "-4px 0 0" }}>
-          Empfänger {quelle}.
-        </p>
-      )}
-      {!vorbelegt && (
-        <p className="small muted" style={{ margin: "-6px 0 0" }}>
-          Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
-        </p>
       )}
     </>
   );

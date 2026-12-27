@@ -4583,15 +4583,22 @@
     {
       "idx": 654,
       "version": "7",
-      "when": 1798410196179,
-      "tag": "0654_geplanter_versand",
+      "when": 1798409545974,
+      "tag": "0654_mail_kontakt",
       "breakpoints": true
     },
     {
       "idx": 655,
       "version": "7",
-      "when": 1798410204567,
-      "tag": "0655_geplanter_versand_trigger",
+      "when": 1798412258787,
+      "tag": "0655_geplanter_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 656,
+      "version": "7",
+      "when": 1798412264936,
+      "tag": "0656_geplanter_versand_trigger",
       "breakpoints": true
     }
   ]

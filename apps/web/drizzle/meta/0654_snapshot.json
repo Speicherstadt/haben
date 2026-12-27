@@ -1,5 +1,5 @@
 {
-  "id": "5d81007b-4796-4653-91ff-c5c0e0b1f6ad",
+  "id": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "prevId": "25b88509-6b93-4190-bb66-61ef7bdcc44e",
   "version": "7",
   "dialect": "postgresql",
@@ -21449,6 +21449,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "attachments": {
           "name": "attachments",
           "type": "text[]",
@@ -21535,6 +21541,19 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "mail_log_contact_id_contacts_id_fk": {
+          "name": "mail_log_contact_id_contacts_id_fk",
+          "tableFrom": "mail_log",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
           ],
           "columnsTo": [
             "id"
@@ -25984,180 +26003,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.scheduled_mails": {
-      "name": "scheduled_mails",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quote_id": {
-          "name": "quote_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "send_at": {
-          "name": "send_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'planned'"
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recipient": {
-          "name": "recipient",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "copy_to_me": {
-          "name": "copy_to_me",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_person_copy": {
-          "name": "contact_person_copy",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attachment_ids": {
-          "name": "attachment_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "scheduled_mails_open_invoice": {
-          "name": "scheduled_mails_open_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "scheduled_mails_open_quote": {
-          "name": "scheduled_mails_open_quote",
-          "columns": [
-            {
-              "expression": "quote_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "scheduled_mails_invoice_id_invoices_id_fk": {
-          "name": "scheduled_mails_invoice_id_invoices_id_fk",
-          "tableFrom": "scheduled_mails",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "scheduled_mails_quote_id_quotes_id_fk": {
-          "name": "scheduled_mails_quote_id_quotes_id_fk",
-          "tableFrom": "scheduled_mails",
-          "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "scheduled_mails_document": {
-          "name": "scheduled_mails_document",
-          "value": "num_nonnulls(\"scheduled_mails\".\"invoice_id\", \"scheduled_mails\".\"quote_id\") = 1"
-        },
-        "scheduled_mails_status": {
-          "name": "scheduled_mails_status",
-          "value": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')"
-        },
-        "scheduled_mails_note": {
-          "name": "scheduled_mails_note",
-          "value": "(\"scheduled_mails\".\"status\" in ('dropped', 'failed', 'unresolved')) = (\"scheduled_mails\".\"note\" is not null)"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.seal_contents": {

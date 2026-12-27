@@ -43,7 +43,7 @@ export { setSentFolderForTests } from "./ablage.ts";
 export const MAIL_ACTOR = "system:mail";
 
 export interface Message {
-  kind: "test" | "fristen" | "rechnung" | "mahnung" | "angebot" | "nachfassen" | "pruefwert";
+  kind: typeof schema.mailLog.$inferSelect.kind;
   /** ein oder mehrere Empfänger, durch Komma getrennt */
   to: string;
   cc?: string;
@@ -62,6 +62,7 @@ export interface Message {
   invoiceId?: string;
   dunningId?: string;
   quoteId?: string;
+  contactId?: string;
 }
 
 /** Name im Absender: der eingetragene, sonst der Firmenname, damit Kunden nicht „Haben“ als Absender sehen */
@@ -166,6 +167,7 @@ async function protokollieren(actor: string, message: Message, transport: Sender
       invoiceId: message.invoiceId ?? null,
       dunningId: message.dunningId ?? null,
       quoteId: message.quoteId ?? null,
+      contactId: message.contactId ?? null,
       attachments: (message.attachments ?? []).map((a) => a.filename),
     });
   });

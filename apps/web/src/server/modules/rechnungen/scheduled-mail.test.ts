@@ -159,6 +159,25 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
     expect(u.sent.map((s) => s.subject)).toEqual(["Kurze Frage", "Ihre Rechnung"]);
   });
 
+  it("eine Übersicht offener Rechnungen (#4060) lässt den geplanten Versand stehen, auch mit der Rechnung im Anhang; bleibt die Antwort aus, ist sie ungeklärt", async () => {
+    await planen();
+    const geplant = await stand();
+    const heute = "2026-05-11";
+    const { stand: angezeigt } = await u.rechnungen.offeneRechnungenMailDraft(u.contactId, "", heute);
+    const uebersicht = { ...nachricht, subject: "Offene Rechnungen", attachmentIds: [u.rechnung.id], stand: angezeigt };
+    const senden = () => u.rechnungen.sendOffeneRechnungenMail(actor, u.contactId, uebersicht, heute);
+    u.beimSenden = async () => {
+      throw Object.assign(new Error("Timeout"), { code: "ETIMEDOUT", timeoutType: "SOCKET_TIMEOUT", command: "CONN" });
+    };
+    expect(await senden()).toMatchObject({ ok: false, unresolved: true, error: expect.stringMatching(/Timeout.*trotzdem/) });
+    u.beimSenden = async () => {};
+    expect(await senden()).toMatchObject({ ok: true });
+    expect(u.sent[0]!.attachments).toHaveLength(2);
+    expect(await stand()).toEqual(geplant);
+    expect(await lauf()).toEqual({ sent: 1, dropped: 0, errors: [] });
+    expect(u.sent.map((s) => s.subject)).toEqual(["Offene Rechnungen", "Ihre Rechnung"]);
+  });
+
   it("sagt am Beleg und im Formular, wenn dieser Server Geplantes nicht sendet (HABEN_SCHEDULER=off)", async () => {
     vi.stubEnv("HABEN_SCHEDULER", "off");
     expect(await u.rechnungen.scheduleDraft(u.rechnung, jetzt)).toMatchObject({ planned: null, schedulerOff: true });
