@@ -14,7 +14,7 @@ import {
   VEHICLE_ASSIGNMENT_LABEL,
 } from "@haben/core";
 import { formatDate } from "./format.ts";
-import { renderLohnPdf } from "./pdf.ts";
+import { renderBlattPdf } from "./pdf.ts";
 import { printableText } from "./printable-text.ts";
 
 /*
@@ -88,5 +88,5 @@ export function tripLogPdfData({ firma: company, vehicle, zeitraum, stand, entri
 }
 
 export function buildTripLogPdf(report: TripLogReport): Uint8Array {
-  return renderLohnPdf("fahrtenbuch.typ", tripLogPdfData(report), report.stand, "Fahrtenbuch", {});
+  return renderBlattPdf("fahrtenbuch.typ", tripLogPdfData(report), report.stand, "Fahrtenbuch", {});
 }

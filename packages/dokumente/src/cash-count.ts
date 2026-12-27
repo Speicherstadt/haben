@@ -1,6 +1,6 @@
 import { CASH_VALUES, cashDenominationText, cashDifferenceText, type CashPieces, type Cents, formatEuro, germanDay } from "@haben/core";
 import { formatDate } from "./format.ts";
-import { renderLohnPdf } from "./pdf.ts";
+import { renderBlattPdf } from "./pdf.ts";
 import { printableText } from "./printable-text.ts";
 
 /*
@@ -74,5 +74,5 @@ export function cashCountPdfData({ firma: name, stand, counts }: CashCountReport
 }
 
 export function buildCashCountPdf(report: CashCountReport): Uint8Array {
-  return renderLohnPdf("zaehlprotokoll-kasse.typ", cashCountPdfData(report), report.stand, "Zählprotokoll", {});
+  return renderBlattPdf("zaehlprotokoll-kasse.typ", cashCountPdfData(report), report.stand, "Zählprotokoll", {});
 }
