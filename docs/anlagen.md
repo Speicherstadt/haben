@@ -192,12 +192,12 @@ Was es ist, entscheidest du, im Zweifel mit der Steuerberatung:
 | Die Rechnung ist für | Dann ist es | In Haben |
 | --- | --- | --- |
 | etwas, das allein nutzbar ist, etwa ein zweites Gerät | ein eigenes Wirtschaftsgut | **Neues Anlagegut** |
-| Kosten, um das vorhandene Gerät zu erwerben oder betriebsbereit zu machen, etwa Fracht oder Montage, oder ein fest eingebautes Zusatzteil | nachträgliche Anschaffungskosten | vorhandene Anlage wählen |
+| Kosten, um das vorhandene Gerät zu erwerben oder betriebsbereit zu machen, etwa Fracht oder Montage, oder ein Zusatzteil dafür, das allein nicht nutzbar ist | nachträgliche Anschaffungskosten | vorhandene Anlage wählen |
 | Reparatur, Wartung oder Ersatz eines Teils | Erhaltungsaufwand, sofort Ausgabe | andere Kategorie, etwa **Reparatur und Instandhaltung** |
 
 Haben bucht auf das Anlagekonto der Anlage und rechnet ab dem Wirtschaftsjahr des Buchungstags mit den höheren Kosten. Gebuchte AfA bleibt, wie sie ist.
 
-- **Lineare AfA:** Restbuchwert und neue Kosten verteilen sich auf die restliche Nutzungsdauer, als wären die Kosten am Jahresanfang angefallen (R 7.4 Abs. 9 Satz 3 EStR, [H 7.3 EStH](https://esth.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/3-Gewinn-4-7i/Paragraf-7/inhalt.html)). Die Nutzungsdauer ändert sich nicht.
+- **Lineare AfA:** Restbuchwert und neue Kosten verteilen sich auf die restliche Nutzungsdauer, als wären die Kosten am Jahresanfang angefallen (R 7.4 Abs. 9 Satz 3 EStR, [H 7.3 und H 7.4 EStH](https://esth.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/3-Gewinn-4-7i/Paragraf-7/inhalt.html)). Die Nutzungsdauer ändert sich nicht. Erweitert oder verbessert der Einbau das Gerät wesentlich, können es Herstellungskosten sein ([§ 255 Abs. 2 HGB](https://www.gesetze-im-internet.de/hgb/__255.html)); dann ist die Restnutzungsdauer neu zu schätzen (R 7.4 Abs. 9 Satz 1 EStR). Das rechnet Haben nicht, klär es vor dem Buchen mit der Steuerberatung.
 - **Degressive AfA:** Der Satz gilt für Restbuchwert und neue Kosten zusammen.
 - **GWG:** Spätere Kosten sind im Jahr, in dem sie anfallen, voll Betriebsausgabe (R 6.13 Abs. 4 EStR). Im Jahr der Anschaffung zählt die Summe für die Grenze von 800 €.
 - **Sammelposten:** Spätere Kosten kommen in den Sammelposten ihres Jahres und laufen fünf Jahre (R 6.13 Abs. 5 EStR). Im Jahr der Anschaffung zählt die Summe für die Grenze von 1.000 €.
@@ -207,9 +207,9 @@ Beispiel: Ein Automat für 3.000,00 € vom Juli 2025 läuft fünf Jahre, die Af
 Die Seite der Anlage verlinkt alle Belege. Haben lehnt die Buchung ab, wenn
 
 - die AfA des Jahres schon gebucht ist,
-- die Nutzungsdauer abgelaufen, die Anlage abgegangen oder ein digitales Wirtschaftsgut schon im Vorjahr abgeschrieben ist,
-- die Anlage nach der Staffel für Elektrofahrzeuge abgeschrieben wird und die Kosten nach dem Jahr der Anschaffung anfallen,
-- der Anlage ein Investitionsabzugsbetrag zugeordnet ist oder sie Sonder-AfA hat und die Kosten nach dem Jahr der Anschaffung anfallen,
+- die Nutzungsdauer abgelaufen oder die Anlage abgegangen ist, bei Computern und Software mit einem Jahr Nutzungsdauer schon ab dem Folgejahr; wie du solche Kosten erfasst, klärst du mit der Steuerberatung,
+- der Anlage ein Investitionsabzugsbetrag zugeordnet ist,
+- sie nach der Staffel für Elektrofahrzeuge oder mit Sonder-AfA abgeschrieben wird und die Kosten nach dem Jahr der Anschaffung anfallen oder du die Anlage übernommen hast,
 - die Positionen eine andere Kostenstelle haben als die Anlage oder die Anlage auf einem Konto eines früheren Kontenrahmens steht.
 
 ### Mehrere Anlagegüter auf einer Rechnung

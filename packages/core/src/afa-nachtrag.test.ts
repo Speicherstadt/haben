@@ -153,7 +153,7 @@ describe("was Haben nicht rechnet", () => {
     ["vor dem ersten Tag in Haben", { opening: { date: "2026-01-01", bookValue: 270_000 } }, "2025-12-31", /vor dem ersten Tag in Haben/],
     ["nach dem Abgang", { disposalDate: "2026-06-30" }, "2026-07-01", /nach dem Abgang/],
     ["nach Ende der Nutzungsdauer", {}, "2030-07-01", /Nutzungsdauer .* abgelaufen/],
-    ["Computer im Folgejahr", { method: "digital", usefulLifeMonths: null }, "2026-01-01", /Nutzungsdauer .* abgelaufen/],
+    ["Computer im Folgejahr", { method: "digital", usefulLifeMonths: null }, "2026-01-01", /einem Jahr Nutzungsdauer .* nur im Jahr der Anschaffung/],
     ["Elektro-AfA im Folgejahr", { method: "elektro", usefulLifeMonths: null }, "2026-01-01", /§ 7 Abs. 2a EStG/],
     ["Sonder-AfA", { specialDepreciation: [{ year: 2025, amount: 1_000 }] }, "2026-01-01", /Sonder-AfA/],
   ] as const)("%s", (_fall, asset, date, meldung) => {

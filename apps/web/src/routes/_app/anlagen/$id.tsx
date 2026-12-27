@@ -182,7 +182,7 @@ function DepreciationPlan() {
       </p>
       {asset.additions.length > 0 && (
         <div className="small">
-          Nachträgliche Anschaffungskosten:
+          Nachträgliche Anschaffungskosten, zusammen mit den ursprünglichen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}:
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {asset.additions.map((a) => (
               <li key={`${a.documentId}-${a.documentAssetNumber}`}>

@@ -23,6 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Nachträgliche Anschaffungskosten (Postgres, 
   let vorschau: typeof import("./buchungsvorschau.ts");
   let buchhaltung: typeof import("../buchhaltung/index.ts");
   let sonstiges: typeof import("../buchhaltung/iab.ts");
+  let exporte: typeof import("../archiv/export-bookings.ts");
   let ebilanz: typeof import("../jahreserklaerung/ebilanz.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
   let suche: typeof import("../buchhaltung/search.ts");
@@ -36,6 +37,7 @@ describe.skipIf(!testDatabaseUrl)("Nachträgliche Anschaffungskosten (Postgres, 
     vorschau = await import("./buchungsvorschau.ts");
     buchhaltung = await import("../buchhaltung/index.ts");
     sonstiges = await import("../buchhaltung/iab.ts");
+    exporte = await import("../archiv/export-bookings.ts");
     ebilanz = await import("../jahreserklaerung/ebilanz.ts");
     stammdaten = await import("../stammdaten/index.ts");
     suche = await import("../buchhaltung/search.ts");
@@ -135,6 +137,25 @@ describe.skipIf(!testDatabaseUrl)("Nachträgliche Anschaffungskosten (Postgres, 
     expect((await zeileIm(erste.id, 2026)).anschaffungskosten).toBe(360_000);
   });
 
+  it("Jahresexport: Kosten bis zum Jahr und die Belege der nachträglichen", async () => {
+    await reset();
+    const { id } = await anlage();
+    const spaetere = await gebucht("2026-11-12", 60_000, zu(id));
+    const zeile = async (jahr: number) => {
+      for await (const datei of exporte.bookingFiles(jahr, false))
+        if (datei.path === "anlagen/anlagenverzeichnis.csv")
+          return new TextDecoder()
+            .decode(datei.content as Uint8Array)
+            .trim()
+            .split(/\r?\n/)[1]!;
+      throw new Error("Anlagenverzeichnis fehlt im Export");
+    };
+    expect(await zeile(2025)).toContain(";3000,00;");
+    expect(await zeile(2025)).not.toContain(spaetere);
+    expect(await zeile(2026)).toContain(";3600,00;");
+    expect(await zeile(2026)).toContain(spaetere);
+  });
+
   it("eine Position ergänzt die vorhandene Anlage, eine andere wird ein neues Anlagegut", async () => {
     await reset();
     const { id } = await anlage();
@@ -231,6 +252,27 @@ describe.skipIf(!testDatabaseUrl)("Nachträgliche Anschaffungskosten (Postgres, 
     expect(await spiegel(2027)).toMatchObject([{ akAnfang: 360_000, zugaenge: 0, afaAnfang: 103_333, afaJahr: 73_334 }]);
     const { assets } = await suche.searchBuchhaltung("Kaffeeautomat", ["assets"]);
     expect(assets!.hits).toMatchObject([{ id, cost: 360_000 }]);
+  });
+
+  it("E-Bilanz bei Wirtschaftsjahr ab Juli: Anschaffung und nachträgliche Kosten sind Zugang ihres Wirtschaftsjahres", async () => {
+    await reset("SKR04", { art: "soll", rechtsform: "gmbh" });
+    await sql`update company set wirtschaftsjahr_beginn = 7`;
+    const { id } = await anlage(300_000, AUTOMAT, "2026-08-10");
+    await gebucht("2027-09-01", 60_000, zu(id));
+    const spiegel = async (jahr: number) => (await ebilanz.ebilanzDaten(jahr, await stammdaten.loadCompany())).daten.anlagen;
+    expect(await spiegel(2027)).toMatchObject([{ akAnfang: 0, zugaenge: 300_000, afaAnfang: 0, afaJahr: 55_000 }]);
+    // (2.450 € + 600 €) × 12 / 49 Monate
+    expect(await spiegel(2028)).toMatchObject([{ akAnfang: 300_000, zugaenge: 60_000, afaAnfang: 55_000, afaJahr: 74_694 }]);
+  });
+
+  it("im Jahr der Anschaffung übernommenes GWG: Die Summe zählt für die Grenze", async () => {
+    await reset();
+    const angaben = { ...GWG, acquisitionDate: "2026-02-01", cost: 70_000, openingDate: "2026-07-01", openingBookValue: 0, disposalDate: null, note: "" };
+    const { id } = await buchhaltung.createAsset(actor, buchhaltung.assetInputSchema.parse(angaben));
+    const beleg = await entwurf(eingabe("2026-09-01", [position(30_000)], zu(id)));
+    await expect(documents.bookDocument(actor, beleg)).rejects.toThrow(/800 €/);
+    await gebucht("2026-09-01", 10_000, zu(id));
+    expect((await zeileIm(id, 2026)).year).toMatchObject({ addition: 10_000, depreciation: 10_000, closing: 0 });
   });
 
   it("nicht zusammen mit Sonder-AfA oder Investitionsabzugsbetrag, in beiden Richtungen", async () => {

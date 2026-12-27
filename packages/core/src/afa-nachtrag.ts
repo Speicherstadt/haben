@@ -6,8 +6,8 @@ import type { Cents } from "./money.ts";
  * Nachträgliche Anschaffungskosten an einem vorhandenen Anlagegut (#3938). Gebuchte Jahre bleiben, gerechnet wird ab dem Jahr
  * der Kosten:
  * - Jahr der Anschaffung: Sie zählen wie die ursprünglichen Kosten.
- * - Linear und degressiv: weitere AfA nach Buchwert zuzüglich der Kosten (H 7.3 EStH, BFH vom 25.11.1970, BStBl 1971 II
- *   S. 142), im Jahr ihrer Entstehung, als wären sie zu dessen Beginn aufgewendet worden (R 7.4 Abs. 9 Satz 3 EStR). Die
+ * - Linear und degressiv: weitere AfA nach Buchwert zuzüglich der Kosten (H 7.3 EStH) und Restnutzungsdauer (H 7.4 EStH, beide
+ *   nach BFH vom 25.11.1970, BStBl 1971 II S. 142), im Jahr ihrer Entstehung, als wären sie zu dessen Beginn aufgewendet worden (R 7.4 Abs. 9 Satz 3 EStR). Die
  *   Restnutzungsdauer bleibt; neu geschätzt wird sie nicht.
  * - GWG: im Jahr ihrer Entstehung ganz Betriebsausgabe, unabhängig von der Höhe (R 6.13 Abs. 4 EStR).
  * - Sammelposten: Sie gehören zum Sammelposten des Jahres, in dem sie anfallen, mit eigenen fünf Jahren (R 6.13 Abs. 5
@@ -28,7 +28,7 @@ const summe = (additions: readonly AssetAddition[]): Cents => additions.reduce((
 /** Methoden, bei denen nachträgliche Kosten eines späteren Jahres für sich laufen statt mit dem Buchwert der Anlage */
 export const hasSeparateAdditions = (method: AssetMethod): boolean => method === "gwg" || method === "sammelposten";
 
-/** Nachträgliche Kosten aus dem Jahr der Anschaffung in den Anschaffungskosten; an einer übernommenen Anlage gibt es keine */
+/** Nachträgliche Kosten aus dem Jahr der Anschaffung in den Anschaffungskosten; an einer übernommenen Anlage kommen sie zu ihrem Restbuchwert */
 export function withFirstYearAdditions(asset: ScheduleAsset): ScheduleAsset {
   if (!asset.additions?.length || asset.opening) return asset;
   const erstesJahr = afaJahr(asset.acquisitionDate, asset);
@@ -59,17 +59,22 @@ export function additionIssues(eingabe: ScheduleAsset): string[] {
   return [...issues, ...laterIssues(asset, asset.additions ?? [])];
 }
 
+const NUR_ERSTES_JAHR = "nur im Jahr der Anschaffung und nicht an einer übernommenen Anlage";
+
 /** Grenzen bei Kosten nach dem Jahr der Anschaffung: Wo die Restnutzungsdauer neu zu schätzen wäre oder eine Quelle fehlt, rechnet Haben nicht */
 function laterIssues(asset: ScheduleAsset, spaetere: readonly AssetAddition[]): string[] {
   if (spaetere.length === 0) return [];
-  if (asset.method === "elektro") return ["Zur AfA nach § 7 Abs. 2a EStG rechnet Haben nachträgliche Anschaffungskosten nur im Jahr der Anschaffung"];
+  if (asset.method === "elektro") return [`Zur AfA nach § 7 Abs. 2a EStG rechnet Haben nachträgliche Anschaffungskosten ${NUR_ERSTES_JAHR}`];
   // § 7a Abs. 1 EStG: Im Begünstigungszeitraum bemisst sich die AfA anders, nach den erhöhten Anschaffungskosten
-  if (asset.specialDepreciation?.some(({ amount }) => amount > 0))
-    return ["Mit Sonder-AfA rechnet Haben nachträgliche Anschaffungskosten nur im Jahr der Anschaffung"];
+  if (asset.specialDepreciation?.some(({ amount }) => amount > 0)) return [`Mit Sonder-AfA rechnet Haben nachträgliche Anschaffungskosten ${NUR_ERSTES_JAHR}`];
   if (hasSeparateAdditions(asset.method)) return [];
+  if (asset.method === "digital")
+    return [`Zu einem Wirtschaftsgut mit einem Jahr Nutzungsdauer rechnet Haben nachträgliche Anschaffungskosten ${NUR_ERSTES_JAHR}`];
   const ende = monthIndex(asset.acquisitionDate) + (asset.usefulLifeMonths ?? 0);
-  if (asset.method !== "digital" && spaetere.every((a) => monthIndex(a.date) < ende)) return [];
-  return ["Die Nutzungsdauer der Anlage ist bei den nachträglichen Anschaffungskosten abgelaufen; sie lassen sich nicht mehr verteilen"];
+  if (spaetere.every((a) => monthIndex(a.date) < ende)) return [];
+  return [
+    "Die Nutzungsdauer der Anlage ist bei den nachträglichen Anschaffungskosten abgelaufen; sie lassen sich nicht mehr verteilen. Klär mit der Steuerberatung, wie du sie erfasst",
+  ];
 }
 
 /** GWG oder Sammelposten und jede nachträgliche Zahlung eines späteren Jahres als eigenes Gut mit eigenem Plan */

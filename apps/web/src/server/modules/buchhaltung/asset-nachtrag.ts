@@ -96,7 +96,7 @@ export async function additionProblems(q: Db | Tx, company: Company, asset: Asse
   if ((await iabHerabsetzungen([asset.id], q)).has(asset.id))
     problems.push("Mit zugeordnetem Investitionsabzugsbetrag nimmt die Anlage keine nachträglichen Anschaffungskosten an");
   if (input.kost1Id !== asset.kost1Id || input.kost2Id !== asset.kost2Id) problems.push("Die Positionen brauchen dieselbe Kostenstelle wie die Anlage");
-  if (problems.length > 0 || asset.openingDate || jahr !== wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat)) return problems;
+  if (problems.length > 0 || jahr !== wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat)) return problems;
   // R 6.13 Abs. 4 und 5 EStR: Im Jahr der Anschaffung zählt die Summe für die Grenze, danach gibt es keine
   return wertgrenzenIssues(asset.method, (await firstYearNet(q, company)(asset, asset.cost)) + input.net);
 }
