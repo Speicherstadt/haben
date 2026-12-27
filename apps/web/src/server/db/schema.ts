@@ -1032,7 +1032,10 @@ export const postfachDocuments = pgTable(
     steuernummer: text("steuernummer").notNull(),
     bescheiddatum: text("bescheiddatum").notNull(),
     dateibezeichnung: text("dateibezeichnung").notNull(),
-    /** Metadaten wie von ELSTER geliefert (#1840); NULL, wenn nicht geliefert oder vor der Spalte abgeholt */
+    /**
+     * Metadaten wie von ELSTER geliefert (#1840); NULL, wenn nicht geliefert oder vor der Spalte abgeholt.
+     * `aenderungsdokument` kommt auch als „false“: Dass es da ist, heißt noch nicht, dass der Bescheid ändert.
+     */
     unterfallart: text("unterfallart"),
     aenderungsdokument: text("aenderungsdokument"),
     mimeType: text("mime_type").notNull(),

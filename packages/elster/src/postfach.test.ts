@@ -78,7 +78,7 @@ describe("parsePostfachAntwort", () => {
     ]);
   });
 
-  // Erfunden nach SSb ElsterDatenabholung V32 (Kap. 9.3) und deren Beispielantwort: dort stehen die Meta-Elemente in MetaInformationen
+  // Erfunden nach SSb ElsterDatenabholung V32 (Kap. 9.3); die Meta-Elemente stehen laut datenabholung_32.xsd in MetaInformationen
   const diva2 = (meta: string) => `<Elster><Datenabholung version="32"><PostfachAnfrageAntwort>
   <DatenartBereitstellung name="DivaBescheidESt" anzahltreffer="1"><Bereitstellungen>
     <Bereitstellung id="X3" groesse="10"><MetaInformationen>${meta}</MetaInformationen></Bereitstellung>
