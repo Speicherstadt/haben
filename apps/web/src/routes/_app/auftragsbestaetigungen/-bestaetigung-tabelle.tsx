@@ -13,7 +13,7 @@ export function ConfirmationTable({ rows }: { rows: Awaited<ReturnType<typeof ge
   const lieferstand = lieferscheine || rows.some((row) => row.delivery !== "none");
   return (
     <div className="table">
-      <div className="table-row head invoice-cols">
+      <div className="table-row head invoice-cols confirmation-cols">
         <div>Nummer</div>
         <div>Kunde</div>
         <div>Datum</div>
@@ -22,7 +22,7 @@ export function ConfirmationTable({ rows }: { rows: Awaited<ReturnType<typeof ge
       </div>
       {rows.map((row) => (
         <div key={row.id} className="doc-wrap">
-          <Link to="/auftragsbestaetigungen/$id" params={{ id: row.id }} className="table-row invoice-cols">
+          <Link to="/auftragsbestaetigungen/$id" params={{ id: row.id }} className="table-row invoice-cols confirmation-cols">
             <div className="mono small">{row.number}</div>
             <div>
               {row.customer}
