@@ -1,5 +1,6 @@
+import { personenkontoAusNummer } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage, fehlerFelder } from "../lib/format.ts";
 import { getNaechstePersonenkonten, getPersonenkontoInhaber } from "../server/functions/contacts.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
@@ -11,16 +12,31 @@ import type { PersonenkontenStand, PersonenkontoFehler } from "./ContactPersonen
  * Nummern selbst, sobald „Weitere Angaben“ offen steht: So sind sie frisch, und die Seiten und Dialoge mit dem Formular
  * brauchen sie nicht zu laden. Ohne Antwort nennt der Platzhalter den Bereich.
  */
-export function usePersonenkonten(initial: ContactInput, offen: boolean) {
+export function usePersonenkonten(initial: ContactInput, offen: boolean, nextNumber: string | null = null) {
   const [rollen, setRollen] = useState<Kontaktrollen>({ isCustomer: initial.isCustomer ?? true, isSupplier: initial.isSupplier ?? false });
   const naechsteLaden = useServerFn(getNaechstePersonenkonten);
   const inhaberLaden = useServerFn(getPersonenkontoInhaber);
   const [naechste, setNaechste] = useState<PersonenkontenStand["naechste"]>(null);
   const [fehler, setFehler] = useState<PersonenkontoFehler | null>(null);
 
+  // Aus ihnen kommt der Vorschlag, wenn der Schalter in den Einstellungen an ist (#4174); was nie passt, zählt als leer
+  const [eigene, setEigene] = useState(() => kontaktNummern(initial.kundennummer || nextNumber, initial.lieferantennummer));
+  const { kundennummer, lieferantennummer } = eigene;
+  const anfrage = useRef(0);
+
   const laden = useCallback(() => {
-    naechsteLaden().then(setNaechste, () => setNaechste(null));
-  }, [naechsteLaden]);
+    const nummer = ++anfrage.current;
+    // Nur die Antwort auf die letzte Anfrage zählt
+    const uebernehmen = (werte: PersonenkontenStand["naechste"]) => nummer === anfrage.current && setNaechste(werte);
+    naechsteLaden({ data: { kundennummer, lieferantennummer } }).then(uebernehmen, () => uebernehmen(null));
+  }, [naechsteLaden, kundennummer, lieferantennummer]);
+
+  function nummernLesen(form: HTMLFormElement) {
+    const daten = new FormData(form);
+    const feld = (name: string) => String(daten.get(name) ?? "").trim();
+    const neu = kontaktNummern(feld("kundennummer") || nextNumber, feld("lieferantennummer"));
+    if (neu.kundennummer !== kundennummer || neu.lieferantennummer !== lieferantennummer) setEigene(neu);
+  }
   useEffect(() => {
     if (offen) laden();
   }, [offen, laden]);
@@ -54,5 +70,10 @@ export function usePersonenkonten(initial: ContactInput, offen: boolean) {
     fehler,
     onBearbeitet: zuruecksetzen,
   };
-  return { rollen, setRollen, stand, zeigen, zuruecksetzen };
+  return { rollen, setRollen, stand, zeigen, zuruecksetzen, nummernLesen };
 }
+
+const kontaktNummern = (kundennummer: string | null | undefined, lieferantennummer: string | null | undefined) => ({
+  kundennummer: String(personenkontoAusNummer("debitor", kundennummer) ?? ""),
+  lieferantennummer: String(personenkontoAusNummer("kreditor", lieferantennummer) ?? ""),
+});

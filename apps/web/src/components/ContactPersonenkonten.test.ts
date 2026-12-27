@@ -72,8 +72,14 @@ describe("DATEV-Personenkonten im Kontaktformular (#1439)", () => {
 
   it("nennt in der Überschrift die Eingabe der gewählten Rolle, bei einer abgewählten die gespeicherte Nummer statt des Getippten", () => {
     const werte = { debitor: { text: "10099", vergeben: false }, kreditor: { text: "70099", vergeben: false } };
-    expect(personenkontenKurz({ debitorNr: 10001 }, werte, LIEFERANT)).toEqual({ debitorNr: "10001", kreditorNr: "70099" });
-    expect(personenkontenKurz({ debitorNr: 10001 }, werte, KUNDE)).toEqual({ debitorNr: "10099", kreditorNr: "" });
+    expect(personenkontenKurz({ debitorNr: 10001 }, werte, { rollen: LIEFERANT, naechste: null })).toEqual({ debitorNr: "10001", kreditorNr: "70099" });
+    expect(personenkontenKurz({ debitorNr: 10001 }, werte, { rollen: KUNDE, naechste: null })).toEqual({ debitorNr: "10099", kreditorNr: "" });
+  });
+
+  it("folgt bei gewähltem „Nummer vergeben“ dem aktuellen Vorschlag, im Feld und in der Überschrift (#4174)", () => {
+    const werte = { debitor: { text: "10000", vergeben: true }, kreditor: { text: "70099", vergeben: false } };
+    expect(feld(render({ werte }), "debitorNr")).toContain('value="10043"');
+    expect(personenkontenKurz({}, werte, { rollen: BEIDE, naechste: NAECHSTE })).toEqual({ debitorNr: "10043", kreditorNr: "70099" });
   });
 
   it("nennt den Bereich, solange der Vorschlag lädt oder keine Nummer mehr frei ist, ohne Knopf", () => {

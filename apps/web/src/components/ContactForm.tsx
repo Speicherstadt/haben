@@ -143,7 +143,7 @@ export function ContactForm({
   };
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
-  const personenkonten = usePersonenkonten(initial, weitereOffen);
+  const personenkonten = usePersonenkonten(initial, weitereOffen, contact ? null : nextNumber);
   // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit Zurückleeren nicht als Änderung zählt
   const [kommunikation, setKommunikationState] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
   const [ausgangsKommunikation] = useState(() => kommunikationStand(kommunikation));
@@ -179,7 +179,10 @@ export function ContactForm({
   return (
     <form
       noValidate
-      {...beiEingabe((event) => setFelderGeaendert(formularStand(event.currentTarget) !== ausgangsstand.current))}
+      {...beiEingabe((event) => {
+        setFelderGeaendert(formularStand(event.currentTarget) !== ausgangsstand.current);
+        personenkonten.nummernLesen(event.currentTarget);
+      })}
       ref={(element) => {
         form.current = element;
         if (element) ausgangsstand.current ??= formularStand(element);

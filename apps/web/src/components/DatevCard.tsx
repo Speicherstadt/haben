@@ -1,4 +1,4 @@
-import { parsePersonenkonto, personenkontenBetroffen, sammelkreditorBetroffen } from "@haben/core";
+import { parsePersonenkonto, PERSONENKONTO_BEREICH, personenkontenBetroffen, sammelkreditorBetroffen } from "@haben/core";
 import { useRouteContext } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -29,6 +29,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
   const [savedAb, setSavedAb] = useState<number | null>(numbers.personenkontenAb);
   const [sammelkreditor, setSammelkreditor] = useState(numbers.sammelkreditor === null ? "" : String(numbers.sammelkreditor));
   const [savedSammelkreditor, setSavedSammelkreditor] = useState<number | null>(numbers.sammelkreditor);
+  const [ausNummer, setAusNummer] = useState(numbers.personenkontoAusNummer);
   const [bestaetigt, setBestaetigt] = useState(false);
   const [saved, setSaved] = useState(Boolean(numbers.beraterNr && numbers.mandantNr));
   const { busy, notice, setNotice, run } = useAction();
@@ -58,7 +59,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
     event.preventDefault();
     if (!pruefung.check()) return;
     void run(async () => {
-      const data = { beraterNr, mandantNr, personenkontenAb: ab, sammelkreditor: neuerSammelkreditor, bestaetigt };
+      const data = { beraterNr, mandantNr, personenkontenAb: ab, sammelkreditor: neuerSammelkreditor, personenkontoAusNummer: ausNummer, bestaetigt };
       if (!(await vergeben.versuche(() => save({ data })))) return;
       setSaved(true);
       setSavedAb(ab);
@@ -113,6 +114,13 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
           eingetragen. Gilt ab Jahresbeginn; ab dem ersten Export ist die Nummer am Kontakt fest.
         </p>
       </div>
+      <DatevAusNummer
+        an={ausNummer}
+        onChange={(an) => {
+          setAusNummer(an);
+          setSaved(false);
+        }}
+      />
       {ab !== null && (
         <Field
           label="Sammelkreditor für Belege ohne Lieferant"
@@ -294,6 +302,25 @@ function DatevNummern({
           />
         )}
       </Field>
+    </div>
+  );
+}
+
+/** Gilt auch ohne Personenkonten im Stapel, für „Nummer vergeben“ am Kontakt; deshalb immer sichtbar (#4174) */
+function DatevAusNummer({ an, onChange }: { an: boolean; onChange: (an: boolean) => void }) {
+  const hintId = useId();
+  const { debitor, kreditor } = PERSONENKONTO_BEREICH;
+  return (
+    <div className="checkbox-hinted">
+      <label className="checkbox">
+        <input type="checkbox" checked={an} onChange={(e) => onChange(e.target.checked)} aria-describedby={hintId} />
+        Debitor und Kreditor aus Kunden- und Lieferantennummer
+      </label>
+      <span id={hintId} className="field-hint">
+        Haben nimmt beim Vergeben die Nummer des Kontakts, wenn sie frei ist und nur aus Ziffern besteht (Debitor {debitor.von} bis {debitor.bis}, Kreditor{" "}
+        {kreditor.von} bis {kreditor.bis}), sonst die nächste freie. Beim Lieferanten zählt das Feld Lieferantennummer, auch wenn darin deine Kundennummer bei
+        ihm steht. Vergebene Nummern bleiben.
+      </span>
     </div>
   );
 }

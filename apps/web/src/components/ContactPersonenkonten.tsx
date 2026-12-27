@@ -19,10 +19,18 @@ export const personenkontoEingaben = (gespeichert: Gespeichert): PersonenkontoEi
   kreditor: { text: String(gespeichert.kreditorNr ?? ""), vergeben: false },
 });
 
+/** Gewählt, aber noch nicht gespeichert: Die Nummer folgt dem Vorschlag, der sich mit Kunden- bzw. Lieferantennummer ändert (#4174) */
+const nummernText = (wert: PersonenkontoEingaben[PersonenkontoRolle], vorschlag: number | null | undefined) =>
+  wert.vergeben && vorschlag != null ? String(vorschlag) : wert.text;
+
 /** Die Nummern für die Überschrift von „Weitere Angaben“: die Eingabe, bei einer abgewählten Rolle die gespeicherte, denn sie bleibt */
-export const personenkontenKurz = (gespeichert: Gespeichert, werte: PersonenkontoEingaben, rollen: Record<PersonenkontoRolle, boolean>) => ({
-  debitorNr: rollen.debitor ? werte.debitor.text : String(gespeichert.debitorNr ?? ""),
-  kreditorNr: rollen.kreditor ? werte.kreditor.text : String(gespeichert.kreditorNr ?? ""),
+export const personenkontenKurz = (
+  gespeichert: Gespeichert,
+  werte: PersonenkontoEingaben,
+  { rollen, naechste }: Pick<PersonenkontenStand, "rollen" | "naechste">,
+) => ({
+  debitorNr: rollen.debitor ? nummernText(werte.debitor, naechste?.debitor) : String(gespeichert.debitorNr ?? ""),
+  kreditorNr: rollen.kreditor ? nummernText(werte.kreditor, naechste?.kreditor) : String(gespeichert.kreditorNr ?? ""),
 });
 
 /** Fehler zu einer Nummer am Feld; kontaktId: der Kontakt, der sie schon hat */
@@ -163,7 +171,7 @@ function PersonenkontoFeld({
             {...control}
             ref={feld}
             name={`${rolle}Nr`}
-            value={wert.text}
+            value={nummernText(wert, vorschlag)}
             onChange={(e) => onWert({ text: e.target.value, vergeben: false })}
             inputMode="numeric"
             autoComplete="off"

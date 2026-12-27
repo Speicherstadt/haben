@@ -1,5 +1,12 @@
-import { naechstesPersonenkonto, PERSONENKONTO_BEREICH, PERSONENKONTO_LABEL, personenkontoRolle, type PersonenkontoRolle } from "@haben/core";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  naechstesPersonenkonto,
+  PERSONENKONTO_BEREICH,
+  PERSONENKONTO_LABEL,
+  personenkontoAusNummer,
+  personenkontoRolle,
+  type PersonenkontoRolle,
+} from "@haben/core";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, type Db, schema, type Tx } from "../../db/index.ts";
 import { ContactError } from "./contact-feldpruefung.ts";
@@ -14,6 +21,9 @@ import { lockLedgerAccounts, reservedLedgerAccount, reservedOwner, reserveLedger
  * (reserved_ledger_accounts) und keine, auf die Buchungen gehen (journal_lines, etwa aus einem Belegimport, #2777):
  * Unter ihr führt die Kanzlei schon einen Partner. Den Sammelkreditor des DATEV-Exports (#1439) überspringt die Vergabe
  * nur; nach ihm zählt sie nicht weiter, er stand an keinem Kontakt.
+ *
+ * Mit dem Schalter „aus Kunden- und Lieferantennummer“ (#4174) bekommt ein Kontakt seine fünfstellige Nummer, wenn sie frei
+ * ist. Damit sie es bleibt, überspringt die fortlaufende Vergabe die passenden Nummern der anderen Kontakte.
  */
 
 export const personenkontoKey = (contactId: string, rolle: PersonenkontoRolle) => `${contactId}:${rolle}`;
@@ -46,8 +56,61 @@ async function journalNummern(tx: Db | Tx, rolle: PersonenkontoRolle): Promise<n
   return konten.flatMap(({ account }) => (personenkontoRolle(account) === rolle ? [Number(account)] : []));
 }
 
-const naechsteFreie = async (tx: Db | Tx, rolle: PersonenkontoRolle) =>
-  naechstesPersonenkonto(rolle, await vergebeneNummern(tx, rolle), await sammelkreditoren(tx, rolle));
+/** Aus welchem Feld der Schalter (#4174) die Nummer nimmt und welche Rolle der Kontakt dafür hat */
+const QUELLE = {
+  debitor: { nummer: "kundennummer", istRolle: "isCustomer" },
+  kreditor: { nummer: "lieferantennummer", istRolle: "isSupplier" },
+} as const;
+
+async function ausNummerAn(tx: Db | Tx): Promise<boolean> {
+  const { company } = schema;
+  const [row] = await tx.select({ an: company.datevPersonenkontoAusNummer }).from(company).where(eq(company.id, 1));
+  return row?.an ?? false;
+}
+
+/** Passende Kunden- bzw. Lieferantennummer je Kontakt ohne Personenkonto; ohne den Schalter (#4174) leer */
+async function kontaktNummern(tx: Db | Tx, rolle: PersonenkontoRolle): Promise<Map<string, number>> {
+  if (!(await ausNummerAn(tx))) return new Map();
+  const { contacts } = schema;
+  const { nummer, istRolle } = QUELLE[rolle];
+  const rows = await tx
+    .select({ id: contacts.id, nummer: contacts[nummer] })
+    .from(contacts)
+    .where(and(eq(contacts[istRolle], true), isNull(contacts[`${rolle}Nr`]), isNotNull(contacts[nummer])));
+  return new Map(
+    rows.flatMap((row) => {
+      const nr = personenkontoAusNummer(rolle, row.nummer);
+      return nr === null ? [] : [[row.id, nr] as const];
+    }),
+  );
+}
+
+/**
+ * Was die Vergabe einer Rolle wissen muss, einmal gelesen: `eigene` nimmt die Nummer aus dem Kontakt, wenn sie frei ist
+ * (sonst null), `naechste` die fortlaufende nach der Regel aus core. Beide merken sich nichts, das tut `vergeben.add`.
+ */
+async function vergabeStand(tx: Db | Tx, rolle: PersonenkontoRolle) {
+  const vergeben = await vergebeneNummern(tx, rolle);
+  const sammel = await sammelkreditoren(tx, rolle);
+  const jeKontakt = await kontaktNummern(tx, rolle);
+  const frei = (nr: number | null) => (nr === null || vergeben.has(nr) || sammel.includes(nr) ? null : nr);
+  return {
+    vergeben,
+    jeKontakt,
+    eigene: frei,
+    // Ist außer den Nummern anderer Kontakte nichts mehr frei, geht auch eine von ihnen
+    naechste: () => naechstesPersonenkonto(rolle, vergeben, [...sammel, ...jeKontakt.values()]) ?? naechstesPersonenkonto(rolle, vergeben, sammel),
+  };
+}
+
+type Kontaktnummern = { kundennummer?: string | null | undefined; lieferantennummer?: string | null | undefined };
+
+/** Die Nummer für einen einzelnen Kontakt: seine eigene, wenn der Schalter an und sie frei ist, sonst die nächste */
+async function naechsteFuer(tx: Db | Tx, rolle: PersonenkontoRolle, kontakt: Kontaktnummern): Promise<number | null> {
+  const stand = await vergabeStand(tx, rolle);
+  const wunsch = (await ausNummerAn(tx)) ? personenkontoAusNummer(rolle, kontakt[QUELLE[rolle].nummer]) : null;
+  return stand.eigene(wunsch) ?? stand.naechste();
+}
 
 const keineFreieNummer = (rolle: PersonenkontoRolle) => {
   const { von, bis } = PERSONENKONTO_BEREICH[rolle];
@@ -58,8 +121,8 @@ const keineFreieNummer = (rolle: PersonenkontoRolle) => {
  * Die Nummern, die ein Kontakt als Nächstes bekäme, für das Kontaktformular (#1439); null = Bereich voll. Nur ein Vorschlag
  * ohne Sperre: Fest vergibt erst das Speichern (personenkontenVergeben).
  */
-export async function naechstePersonenkonten(): Promise<Record<PersonenkontoRolle, number | null>> {
-  const [debitor, kreditor] = await Promise.all([naechsteFreie(db, "debitor"), naechsteFreie(db, "kreditor")]);
+export async function naechstePersonenkonten(kontakt: Kontaktnummern = {}): Promise<Record<PersonenkontoRolle, number | null>> {
+  const [debitor, kreditor] = await Promise.all([naechsteFuer(db, "debitor", kontakt), naechsteFuer(db, "kreditor", kontakt)]);
   return { debitor, kreditor };
 }
 
@@ -79,7 +142,7 @@ export async function personenkontenVergeben(
   tx: Tx,
   contactId: string | null,
   rollen: readonly PersonenkontoRolle[],
-  kontakt: { isCustomer: boolean; isSupplier: boolean },
+  kontakt: { isCustomer: boolean; isSupplier: boolean } & Kontaktnummern,
 ): Promise<{ debitorNr?: number; kreditorNr?: number }> {
   if (rollen.length === 0) return {};
   if (rollen.includes("debitor") && !kontakt.isCustomer)
@@ -90,7 +153,7 @@ export async function personenkontenVergeben(
   const { debitorNr, kreditorNr } = schema.contacts;
   const [current] = contactId ? await tx.select({ debitorNr, kreditorNr }).from(schema.contacts).where(eq(schema.contacts.id, contactId)) : [];
   const nummer = async (rolle: PersonenkontoRolle) => {
-    const nr = current?.[`${rolle}Nr`] ?? (await naechsteFreie(tx, rolle));
+    const nr = current?.[`${rolle}Nr`] ?? (await naechsteFuer(tx, rolle, kontakt));
     if (nr === null) throw keineFreieNummer(rolle);
     return nr;
   };
@@ -163,20 +226,28 @@ export async function vergibPersonenkonten(actor: string, wanted: readonly { con
       const current = new Map(
         (await tx.select({ id: schema.contacts.id, nr: column }).from(schema.contacts).where(inArray(schema.contacts.id, ids))).map((c) => [c.id, c.nr]),
       );
-      const vergeben = await vergebeneNummern(tx, rolle);
-      const uebersprungen = await sammelkreditoren(tx, rolle);
-      for (const id of ids.filter((i) => current.has(i))) {
-        let nr = current.get(id) ?? null;
-        if (nr === null) {
-          nr = naechstesPersonenkonto(rolle, vergeben, uebersprungen);
-          if (nr === null) throw keineFreieNummer(rolle);
-          vergeben.add(nr);
-          await tx
-            .update(schema.contacts)
-            .set(rolle === "debitor" ? { debitorNr: nr } : { kreditorNr: nr })
-            .where(eq(schema.contacts.id, id));
-        }
+      const stand = await vergabeStand(tx, rolle);
+      const vergib = async (id: string, nr: number) => {
+        stand.vergeben.add(nr);
+        await tx
+          .update(schema.contacts)
+          .set(rolle === "debitor" ? { debitorNr: nr } : { kreditorNr: nr })
+          .where(eq(schema.contacts.id, id));
         result.set(personenkontoKey(id, rolle), nr);
+      };
+      const offen: string[] = [];
+      // Erst die Nummern aus den Kontakten, damit die fortlaufende Vergabe keine davon vorwegnimmt
+      for (const id of ids.filter((i) => current.has(i))) {
+        const vorhanden = current.get(id) ?? null;
+        const eigene = stand.eigene(stand.jeKontakt.get(id) ?? null);
+        if (vorhanden !== null) result.set(personenkontoKey(id, rolle), vorhanden);
+        else if (eigene !== null) await vergib(id, eigene);
+        else offen.push(id);
+      }
+      for (const id of offen) {
+        const nr = stand.naechste();
+        if (nr === null) throw keineFreieNummer(rolle);
+        await vergib(id, nr);
       }
     }
     return result;
