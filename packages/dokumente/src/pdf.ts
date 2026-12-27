@@ -249,7 +249,7 @@ export function renderSteuerbescheinigungPdf(data: object, date: string, letterh
   return compilePdf(STEUERBESCHEINIGUNG_TEMPLATE, data, date, "Steuerbescheinigung", letterhead);
 }
 
-/** Bilanz zur Hinterlegung als PDF/A-3b, ohne Logo und Akzentfarbe; die Daten kommen aus hinterlegungPdfData */
+/** Bilanz zur Hinterlegung oder Eröffnungsbilanz als PDF/A-3b, ohne Logo und Akzentfarbe; die Daten kommen aus hinterlegungPdfData bzw. eroeffnungsbilanzPdfData */
 export function renderHinterlegungPdf(data: object, date: string): Uint8Array {
   return compilePdf(HINTERLEGUNG_TEMPLATE, data, date, "Bilanz-PDF", {});
 }

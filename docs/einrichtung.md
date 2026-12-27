@@ -105,7 +105,8 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in drei Schritten:
     - Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung, ob du die Voranmeldung monatlich oder vierteljährlich abgibst und, wenn du vorher Kleinunternehmer warst, ab welchem Tag die [Regelbesteuerung](#wechsel-zur-regelbesteuerung) gilt; warst du vorher regelbesteuert, siehe [Wechsel zum Kleinunternehmer](#wechsel-zum-kleinunternehmer);
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
     - mit Steuerberatung deren Kontenrahmen und wer die Meldungen abgibt ([ELSTER-Hinweise ausblenden](einrichtung-elster.md#wenn-die-steuerberatung-die-meldungen-abgibt));
-    - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
+    - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht;
+    - neue GmbH oder UG ohne Buchung: [Stammkapital und Gründungstag](gmbh.md#stammkapital-und-eröffnungsbilanz).
 - **Verkauf:** ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt.
 - **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nicht in GbR, GmbH und UG), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
 

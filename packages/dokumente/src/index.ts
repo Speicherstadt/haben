@@ -79,6 +79,7 @@ export {
   type Zahlkonto,
   zeilenHinweise,
 } from "./offene-rechnungen.ts";
+export { buildEroeffnungsbilanzPdf, eroeffnungsbilanzPdfData } from "./eroeffnungsbilanz.ts";
 export { buildHinterlegungPdf, hinterlegungPdfData } from "./hinterlegung.ts";
 export { buildUstidBestaetigungPdf, ustidBestaetigungPdfData, type UstidBestaetigungDocument } from "./ustid-bestaetigung.ts";
 export { buildTimesheetDraftPdf, timesheetPdf, timesheetPdfData, type TimesheetDocument, type TimesheetEntry } from "./stundennachweis.ts";

@@ -1,15 +1,18 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { gewinnermittlungImJahr, currentYear } from "@haben/core";
+import { gewinnermittlungImJahr, currentYear, type Kontenrahmen, type Rechtsform } from "@haben/core";
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { BereichFragen, StartFrage, UnternehmenFragen } from "../../components/EinrichtungFragen.tsx";
+import { GruendungFrage } from "../../components/GruendungFrage.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { BEREICH_SCHRITTE, nurGefragteAntworten } from "../../lib/bereiche.ts";
 import { type Antworten, antwortenAus, erneutDurchgehen, mitBereich, rueckfrageAenderungen, steuerangabenNach } from "../../lib/einrichtung.ts";
+import { type GruendungEingabe, gruendungAus, gruendungBuchung } from "../../lib/gruendung.ts";
 import { useAction } from "../../lib/use-action.ts";
-import { feldMitEigenemFehler } from "../../lib/use-submit-check.ts";
+import { useHeute } from "../../lib/heute.ts";
+import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { getEinrichtung, saveEinrichtung } from "../../server/functions/einrichtung.ts";
 
 export const Route = createFileRoute("/_app/einrichtung")({
@@ -24,8 +27,18 @@ export const Route = createFileRoute("/_app/einrichtung")({
 
 const SCHRITTE = ["Dein Unternehmen", ...BEREICH_SCHRITTE.map((schritt) => schritt.titel)];
 
+/** Stammkapital (#4172) für eine neue GmbH oder UG ohne Buchung (`neu`); sonst ist `frage` null, und nichts ist zu prüfen */
+function useGruendung(neu: { foundedOn: string | null } | null, rechtsform: Rechtsform) {
+  const [eingabe, setzen] = useState<GruendungEingabe>({ stammkapital: "", eingefordert: "", tag: neu?.foundedOn ?? "" });
+  const heute = useHeute();
+  const gesellschaft = neu && (rechtsform === "gmbh" || rechtsform === "ug") ? rechtsform : null;
+  const { gruendung, fehler } = gruendungAus(gesellschaft ? eingabe : { ...eingabe, stammkapital: "" }, gesellschaft ?? "gmbh", heute);
+  const { form, error, check } = useSubmitCheck(fehler);
+  return { frage: gesellschaft && { eingabe, setzen, rechtsform: gesellschaft, heute, error }, gruendung, form, check };
+}
+
 function EinrichtungPage() {
-  const { stand, locks } = Route.useLoaderData();
+  const { stand, locks, gruendung: neu } = Route.useLoaderData();
   // Schon einmal eingerichtet oder Firmendaten gespeichert: aus den Einstellungen gekommen, zurück dorthin
   const erneut = erneutDurchgehen(stand);
   const ziel = erneut ? ({ to: "/einstellungen", search: { bereich: "bereiche" } } as const) : ({ to: "/" } as const);
@@ -56,11 +69,13 @@ function EinrichtungPage() {
   const setzen = <K extends keyof Antworten>(key: K, wert: Antworten[K]) => setAntworten((a) => ({ ...a, [key]: wert }));
   const nachher = steuerangabenNach(stand, antworten);
   const geaendert = rueckfrageAenderungen(stand, antworten);
+  // Wer umzieht, übernimmt das Stammkapital mit der Eröffnung
+  const { frage, gruendung, form, check } = useGruendung(wechsel === false ? neu : null, nachher.rechtsform);
   const letzter = schritt === SCHRITTE.length - 1;
 
   function speichern() {
     void run(async () => {
-      const { orphanedDrafts } = await save({ data: { ...antworten, bereiche: nurGefragteAntworten(antworten.bereiche, nachher.rechtsform) } });
+      const { orphanedDrafts } = await save({ data: { ...antworten, bereiche: nurGefragteAntworten(antworten.bereiche, nachher.rechtsform), gruendung } });
       await router.invalidate();
       if (orphanedDrafts.length === 0) return router.navigate(ziel);
       setGespeichert(true);
@@ -74,10 +89,9 @@ function EinrichtungPage() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Ein getippter Text, der kein Datum ist, meldet sich am Feld; Weiter nähme sonst den Wert davor mit
-    const eigenerFehler = feldMitEigenemFehler(event.currentTarget);
-    if (eigenerFehler) return eigenerFehler.focus();
+    if (!check()) return;
     if (!letzter) return wechseln(schritt + 1);
-    if (geaendert.length > 0) return setRueckfrage(true);
+    if (geaendert.length > 0 || gruendung) return setRueckfrage(true);
     speichern();
   }
 
@@ -89,7 +103,7 @@ function EinrichtungPage() {
           <h1>{erneut ? "Fragen zur Einrichtung" : "Haben einrichten"}</h1>
         </div>
       </div>
-      <form className="card form-card einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
+      <form ref={form} className="card form-card einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
         <div className="form-card-head">
           <div className="small muted">
             Schritt {schritt + 1} von {SCHRITTE.length}
@@ -120,6 +134,7 @@ function EinrichtungPage() {
               setSteuerberatung={setSteuerberatung}
             />
             <StartFrage wechsel={wechsel} setWechsel={setWechsel} euer={gewinnermittlungImJahr(nachher, currentYear()) === "euer"} />
+            {frage && <GruendungFrage {...frage} />}
           </section>
         )}
         {schritt > 0 && (
@@ -162,19 +177,58 @@ function EinrichtungPage() {
           </div>
         )}
       </form>
-      <ConfirmDialog
+      <Rueckfrage
         open={rueckfrage}
-        title="Angaben zur Firma ändern?"
-        confirmLabel="Ändern"
-        facts={geaendert.map((a) => ({ label: a.feld, value: `${a.nach} (bisher ${a.von})` }))}
+        geaendert={geaendert}
+        gruendung={gruendung}
+        kontenrahmen={nachher.kontenrahmen}
         onConfirm={speichern}
         onClose={() => setRueckfrage(false)}
-      >
+      />
+    </>
+  );
+}
+
+/** Vor dem Speichern: geänderte Angaben beim erneuten Durchgehen und die Buchung des Stammkapitals (#4172) */
+function Rueckfrage({
+  open,
+  geaendert,
+  gruendung,
+  kontenrahmen,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  geaendert: ReturnType<typeof rueckfrageAenderungen>;
+  gruendung: Antworten["gruendung"];
+  kontenrahmen: Kontenrahmen;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      open={open}
+      title={gruendung ? "Stammkapital buchen?" : "Angaben zur Firma ändern?"}
+      confirmLabel={gruendung ? "Buchen" : "Ändern"}
+      facts={[
+        ...geaendert.map((a) => ({ label: a.feld, value: `${a.nach} (bisher ${a.von})` })),
+        ...(gruendung ? gruendungBuchung(kontenrahmen, gruendung) : []),
+      ]}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    >
+      {gruendung && (
+        <p>
+          Haben speichert deine Antworten und bucht das Stammkapital. Rechtsform und Kontenrahmen stehen damit fest. Die Buchung lässt sich unter Buchungen
+          stornieren, nicht ändern.
+        </p>
+      )}
+      {geaendert.length > 0 && (
         <p>
           Diese Angaben entscheiden über Voranmeldung, EÜR oder Bilanz und Gewerbesteuer. Haben prüft sie wie in den Firmendaten; nach Buchungen im Jahr lässt
           sich manches erst zum Jahreswechsel ändern.
         </p>
-      </ConfirmDialog>
-    </>
+      )}
+    </ConfirmDialog>
   );
 }

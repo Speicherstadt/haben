@@ -620,7 +620,8 @@ Auf der Seite **Buchungen** steht der Knopf **Buchung erfassen**. Damit buchst d
 
 | Vorgang | SKR03 | SKR04 |
 | --- | --- | --- |
-| Stammkapital, vom Gesellschafter noch nicht über die Bank eingezahlt | 0730 an 0800 Gezeichnetes Kapital | 3510 an 2900 |
+| Stammkapital, vom Gesellschafter noch nicht über die Bank eingezahlt; beim [Einrichten](gmbh.md#stammkapital-und-eröffnungsbilanz) schlägt Haben die Buchung vor | 0730 an 0800 Gezeichnetes Kapital | 3510 an 2900 |
+| Bisher nicht eingeforderten Teil des Stammkapitals einfordern | 0730 an 0820 Ausstehende Einlagen auf das gezeichnete Kapital, nicht eingefordert | 3510 an 2910 |
 | Auslagen des Gesellschafters in ein längerfristiges Darlehen umwandeln | 0730 an 0740 Verbindlichkeiten gegenüber Gesellschaftern, Restlaufzeit 1 bis 5 Jahre | 3510 an 3514 |
 | Falsche Kontierung umbuchen | neues an altes Aufwandskonto | ebenso |
 

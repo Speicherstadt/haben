@@ -37,6 +37,7 @@ import { Route as AppZugangRouteImport } from './routes/_app/zugang'
 import { Route as ApiBelegeZipRouteImport } from './routes/api/belege-zip'
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
+import { Route as ApiEroeffnungsbilanzRouteImport } from './routes/api/eroeffnungsbilanz'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiHochladenRouteImport } from './routes/api/hochladen'
 import { Route as ApiKennzeichenRouteImport } from './routes/api/kennzeichen'
@@ -323,6 +324,11 @@ const ApiBelegvorlagenRoute = ApiBelegvorlagenRouteImport.update({
 const ApiBriefpapierRoute = ApiBriefpapierRouteImport.update({
   id: '/api/briefpapier',
   path: '/api/briefpapier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEroeffnungsbilanzRoute = ApiEroeffnungsbilanzRouteImport.update({
+  id: '/api/eroeffnungsbilanz',
+  path: '/api/eroeffnungsbilanz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -1121,6 +1127,7 @@ export interface FileRoutesByFullPath {
   '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
+  '/api/eroeffnungsbilanz': typeof ApiEroeffnungsbilanzRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
@@ -1295,6 +1302,7 @@ export interface FileRoutesByTo {
   '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
+  '/api/eroeffnungsbilanz': typeof ApiEroeffnungsbilanzRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
@@ -1472,6 +1480,7 @@ export interface FileRoutesById {
   '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
+  '/api/eroeffnungsbilanz': typeof ApiEroeffnungsbilanzRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
@@ -1650,6 +1659,7 @@ export interface FileRouteTypes {
     | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
+    | '/api/eroeffnungsbilanz'
     | '/api/health'
     | '/api/hochladen'
     | '/api/kennzeichen'
@@ -1824,6 +1834,7 @@ export interface FileRouteTypes {
     | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
+    | '/api/eroeffnungsbilanz'
     | '/api/health'
     | '/api/hochladen'
     | '/api/kennzeichen'
@@ -2000,6 +2011,7 @@ export interface FileRouteTypes {
     | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
+    | '/api/eroeffnungsbilanz'
     | '/api/health'
     | '/api/hochladen'
     | '/api/kennzeichen'
@@ -2160,6 +2172,7 @@ export interface RootRouteChildren {
   ApiBelegeZipRoute: typeof ApiBelegeZipRoute
   ApiBelegvorlagenRoute: typeof ApiBelegvorlagenRoute
   ApiBriefpapierRoute: typeof ApiBriefpapierRoute
+  ApiEroeffnungsbilanzRoute: typeof ApiEroeffnungsbilanzRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiHochladenRoute: typeof ApiHochladenRoute
   ApiKennzeichenRoute: typeof ApiKennzeichenRoute
@@ -2435,6 +2448,13 @@ declare module '@tanstack/react-router' {
       path: '/api/briefpapier'
       fullPath: '/api/briefpapier'
       preLoaderRoute: typeof ApiBriefpapierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/eroeffnungsbilanz': {
+      id: '/api/eroeffnungsbilanz'
+      path: '/api/eroeffnungsbilanz'
+      fullPath: '/api/eroeffnungsbilanz'
+      preLoaderRoute: typeof ApiEroeffnungsbilanzRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -3672,6 +3692,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBelegeZipRoute: ApiBelegeZipRoute,
   ApiBelegvorlagenRoute: ApiBelegvorlagenRoute,
   ApiBriefpapierRoute: ApiBriefpapierRoute,
+  ApiEroeffnungsbilanzRoute: ApiEroeffnungsbilanzRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiHochladenRoute: ApiHochladenRoute,
   ApiKennzeichenRoute: ApiKennzeichenRoute,
