@@ -1507,7 +1507,7 @@ export const integrityExplanations = pgTable(
 /**
  * Siegel festgeschriebener Datensätze: SHA-256 über ihr Dokument in seal_documents (Zeile samt Kindzeilen wie
  * Buchungszeilen, Positionen, Steuerbeträge), angelegt per Trigger beim Festschreiben; für nur anhängbare Tabellen
- * (Kassenbuch, Zuordnungen, Pauschalen, AfA) beim Einfügen. Steht über das Audit-Log in der Kette.
+ * (Kassenbuch, Fahrtenbuch, Zuordnungen, Pauschalen, AfA) beim Einfügen. Steht über das Audit-Log in der Kette.
  * Nur anhängen.
  */
 export const seals = pgTable(
