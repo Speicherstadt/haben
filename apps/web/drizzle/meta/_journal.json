@@ -4467,6 +4467,20 @@
       "when": 1798351302977,
       "tag": "0637_psp_abgerufen",
       "breakpoints": true
+    },
+    {
+      "idx": 638,
+      "version": "7",
+      "when": 1798355700349,
+      "tag": "0638_fahrtenbuch",
+      "breakpoints": true
+    },
+    {
+      "idx": 639,
+      "version": "7",
+      "when": 1798355723118,
+      "tag": "0639_fahrtenbuch_trigger",
+      "breakpoints": true
     }
   ]
 }

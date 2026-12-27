@@ -54,6 +54,8 @@ import {
   DARLEHEN_ZWECK_KEYS,
   DEFAULT_PLAN_TEMPLATES,
   QUOTE_LINE_KINDS,
+  TRIP_KINDS,
+  VEHICLE_ASSIGNMENTS,
   type PaymentPlanRow,
   type PlanTemplate,
   type AssetKind,
@@ -1454,6 +1456,7 @@ export const seals = pgTable(
         "pauschalen",
         "asset_depreciations",
         "leased_vehicle_years",
+        "trips",
       ],
     }).notNull(),
     rowId: uuid("row_id").notNull(),
@@ -6567,6 +6570,80 @@ export const leasedVehicleYears = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("leased_vehicle_years_year").on(t.vehicleId, t.year)],
+);
+
+/**
+ * Fahrzeuge des Fahrtenbuchs (#1092), auch private, mit denen betrieblich gefahren wird. `assignment` steht ab der ersten
+ * Fahrt fest (Trigger haben_check_vehicle): Mit der Zuordnung ändert sich, wofür die Aufzeichnungen dienen. Ein betriebliches
+ * Fahrzeug verweist auf seine Anlage oder sein Leasingfahrzeug, wenn es dort eines gibt.
+ */
+export const vehicles = pgTable(
+  "vehicles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    /** Amtliches Kennzeichen (R 8.1 Abs. 9 Nr. 2 LStR: das Fahrtenbuch gilt je Fahrzeug) */
+    licensePlate: text("license_plate").notNull(),
+    assignment: text("assignment", { enum: VEHICLE_ASSIGNMENTS }).notNull(),
+    // set null: Eine Anlage ohne Buchung lässt sich löschen, das Fahrtenbuch bleibt
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    leasedVehicleId: uuid("leased_vehicle_id").references(() => leasedVehicles.id, { onDelete: "set null" }),
+    /** Archiviert: keine neuen Fahrten, die alten bleiben in Auswertung und Export */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "vehicles_reference",
+      sql`num_nonnulls(${t.assetId}, ${t.leasedVehicleId}) = 0 or (${t.assignment} = 'betrieblich' and num_nonnulls(${t.assetId}, ${t.leasedVehicleId}) = 1)`,
+    ),
+  ],
+);
+
+/**
+ * Fahrten und Kilometerstände des Fahrtenbuchs (#1092), nur anhängbar und beim Einfügen versiegelt: Änderungen müssen
+ * ausgeschlossen oder offengelegt sein (BFH vom 16.11.2005, VI R 64/04). Ein Storno ist eine eigene Zeile mit den Angaben der
+ * stornierten; danach lässt sich die Fahrt neu eintragen. Überschneidungen prüft das Modul fahrtenbuch unter einer Sperre je Fahrzeug.
+ */
+export const trips = pgTable(
+  "trips",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id),
+    kind: text("kind", { enum: TRIP_KINDS }).notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    /** Kilometerstand in ganzen Kilometern */
+    startKm: integer("start_km").notNull(),
+    endKm: integer("end_km").notNull(),
+    /** Reiseziel; bei einer betrieblichen Fahrt Pflicht, bei einem Weg zur Betriebsstätte freiwillig */
+    destination: text("destination").notNull().default(""),
+    /** Reiseroute, nur bei einem Umweg (R 8.1 Abs. 9 Nr. 2 LStR) */
+    detour: text("detour").notNull().default(""),
+    purpose: text("purpose").notNull().default(""),
+    /** Aufgesuchter Geschäftspartner, wie er im Fahrtenbuch steht; mehrere durch Komma getrennt */
+    partner: text("partner").notNull().default(""),
+    /** Kontakt, aus dem der Name stammt; der Text bleibt, wenn der Kontakt später anders heißt */
+    contactId: uuid("contact_id").references(() => contacts.id),
+    /** Storno: die aufgehobene Zeile */
+    reversesId: uuid("reverses_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ name: "trips_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
+    uniqueIndex("trips_reverses").on(t.reversesId),
+    index("trips_vehicle").on(t.vehicleId, t.startKm),
+    index("trips_contact").on(t.contactId),
+    check("trips_km", sql`${t.startKm} >= 0 and (${t.endKm} > ${t.startKm} or (${t.kind} = 'stand' and ${t.endKm} = ${t.startKm}))`),
+    check("trips_dates", sql`${t.endDate} >= ${t.startDate} and (${t.kind} <> 'stand' or ${t.endDate} = ${t.startDate})`),
+    check("trips_business", sql`${t.kind} <> 'betrieblich' or (btrim(${t.destination}) <> '' and btrim(${t.purpose}) <> '')`),
+    // Zu einer Privatfahrt genügen die Kilometer (R 8.1 Abs. 9 Nr. 2 LStR), mehr speichert Haben nicht
+    check("trips_only_business", sql`${t.kind} = 'betrieblich' or (${t.detour} = '' and ${t.purpose} = '' and ${t.partner} = '' and ${t.contactId} is null)`),
+    check("trips_private", sql`${t.kind} not in ('privat', 'stand') or ${t.destination} = ''`),
+  ],
 );
 
 /**

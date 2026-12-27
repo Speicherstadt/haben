@@ -205,6 +205,8 @@ export * from "./konto-angebot.ts";
 export * from "./kontoauszug.ts";
 export * from "./bareinnahme.ts";
 export * from "./cash-book.ts";
+export * from "./trip-log.ts";
+export * from "./trip-log-export.ts";
 export * from "./kleinunternehmer-stand.ts";
 export * from "./kleinbetragsrechnung.ts";
 export * from "./kleinunternehmer-umsatz.ts";

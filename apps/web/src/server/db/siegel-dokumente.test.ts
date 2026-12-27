@@ -113,6 +113,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     "leased_vehicle_years",
     "bank_statements",
     "bank_statement_cancellations",
+    "trips",
   ])("baut %s aus dem Dokument wieder auf", async (art) => aufbauen(art));
 
   /**
