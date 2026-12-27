@@ -292,6 +292,7 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await zahlungen.getByRole("button", { name: "SEPA-Datei erzeugen" }).click();
   expect((await download).suggestedFilename()).toMatch(/^HABEN-[0-9A-F]{16}\.xml$/);
   await expect(zahlungen.getByText(/erzeugt: 1 Überweisung über/)).toBeVisible();
+  await expect(zahlungen.getByRole("status")).toBeFocused();
   await expect(zahlungen.getByText(/Überweisung erzeugt am/)).toBeVisible();
   const datei = await page.request.get((await zahlungen.getByRole("link", { name: /^Datei herunterladen für/ }).getAttribute("href"))!);
   expect(await datei.text()).toContain(`<Ustrd>Lohn ${lohnMonatsname.replace("ä", "ae")} ${lohnJahr}</Ustrd>`);

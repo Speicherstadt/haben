@@ -9,6 +9,7 @@ import { useAction } from "../../lib/use-action.ts";
 import { createSepaTransferFn, getTransferPage } from "../../server/functions/sepa.ts";
 import { groupedIban, KontoUndDatum, ladeUeberweisung } from "../../components/SepaDatei.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 export const Route = createFileRoute("/_app/ueberweisungen")({
@@ -72,6 +73,7 @@ function TransferForm({ data }: { data: Data }) {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const bankAccountId = String(new FormData(event.currentTarget).get("account") ?? "");
+    const knopf = event.currentTarget.querySelector('button[type="submit"]');
     const created: { file?: { id: string; filename: string } } = {};
     const ok = await run(async () => {
       created.file = await create({
@@ -88,7 +90,8 @@ function TransferForm({ data }: { data: Data }) {
     setSelected(new Set());
     setSkonto(new Set());
     await router.invalidate();
-    setNotice({ tone: "ok", text: `${filename} erzeugt: ${chosen.length} Überweisung${chosen.length === 1 ? "" : "en"} über ${formatEuro(total)}.` });
+    // Ohne Auswahl bleibt der Knopf gesperrt: Der Fokus geht auf die Meldung (DESIGN.md, Gesperrte Knöpfe)
+    setNotice(meldungMitFokus(`${filename} erzeugt: ${chosen.length} Überweisung${chosen.length === 1 ? "" : "en"} über ${formatEuro(total)}.`, knopf));
   }
 
   if (data.accounts.length === 0) {
@@ -133,7 +136,7 @@ function TransferForm({ data }: { data: Data }) {
         </div>
       )}
       <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-        <div className="actions">
+        <div className="actions" style={{ alignItems: "center" }}>
           <button type="button" className="btn" onClick={() => setSelected(new Set(payable.map((c) => c.documentId)))} disabled={payable.length === 0}>
             Alle auswählen
           </button>

@@ -68,8 +68,8 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     return lohn.saveEmployee(actor, null, input);
   }
 
-  async function festschreiben(month = 10) {
-    await lohn.abrechnen(actor, { year: 2026, month, zahltag: `2026-${String(month).padStart(2, "0")}-28` });
+  async function festschreiben(month = 10, year = 2026) {
+    await lohn.abrechnen(actor, { year, month, zahltag: `${year}-${String(month).padStart(2, "0")}-28` });
     const entwuerfe = await sql<{ id: string }[]>`select id from payslips where locked_at is null`;
     for (const { id } of entwuerfe) await lohn.festschreiben(actor, { id }, "2026-10-28");
   }
@@ -180,5 +180,66 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
 
     await lohnBezahlt(kontoId, "2026-10-30");
     expect((await bank.lohnZahlungen(2026, 10)).nurNochOffen).toBe(0);
+  });
+
+  it("eine stornierte spätere Abrechnung zählt nicht als später offen", async () => {
+    await firma();
+    await mitarbeiter(MINIJOB);
+    await festschreiben(9);
+    await festschreiben(10);
+    const [okt] = (await bank.lohnZahlungen(2026, 10)).abrechnungen;
+    await lohn.stornieren(actor, { id: okt!.payslipId, grund: "Test" }, "2026-10-28");
+    expect((await bank.lohnZahlungen(2026, 9)).nurNochOffen).toBeNull();
+  });
+
+  it("über den Jahreswechsel: Dezember bezahlt, Januar offen", async () => {
+    const kontoId = await firma();
+    await mitarbeiter(MINIJOB);
+    await festschreiben(12, 2025);
+    await festschreiben(1, 2026);
+    expect((await bank.lohnZahlungen(2025, 12)).nurNochOffen).toBeNull();
+    await lohnBezahlt(kontoId, "2026-01-02");
+    expect((await bank.lohnZahlungen(2025, 12)).nurNochOffen).toBe(0);
+    expect((await bank.lohnZahlungen(2026, 1)).nurNochOffen).toBeNull();
+  });
+
+  it("IBAN außerhalb des EWR kommt nicht in die Datei", async () => {
+    const kontoId = await firma();
+    await mitarbeiter({ ...MINIJOB, iban: "CH9300762011623852957" });
+    await festschreiben(10);
+    const [a] = (await bank.lohnZahlungen(2026, 10)).abrechnungen;
+    expect(a!.problem).toContain("außerhalb des EWR");
+    await expect(bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [a!.payslipId] }, now)).rejects.toThrow(
+      "außerhalb des EWR",
+    );
+  });
+
+  it("eine Datei ohne Lohnpositionen ist keine Lohndatei, auch neben einer", async () => {
+    const kontoId = await firma();
+    await mitarbeiter(MINIJOB);
+    await festschreiben(10);
+    const [a] = (await bank.lohnZahlungen(2026, 10)).abrechnungen;
+    const lohnDatei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [a!.payslipId] }, now);
+    const [beleg] = await sql<
+      { id: string }[]
+    >`insert into sepa_transfers (bank_account_id, message_id, execution_date, number_of_transactions, control_sum, xml)
+      values (${kontoId}, 'HABEN-0000000000000001', '2026-10-30', 1, 100, '<x/>') returning id`;
+    const lohnJe = Object.fromEntries((await bank.listSepaTransfers()).map((t) => [t.id, t.lohn]));
+    expect(lohnJe).toEqual({ [lohnDatei.id]: true, [beleg!.id]: false });
+  });
+
+  it("lehnt eine doppelt gewählte Abrechnung ab", () => {
+    const id = "3f0c5a52-6f0e-4b7e-9c39-0d8f6a1b2c3d";
+    const auftrag = { bankAccountId: id, executionDate: "2026-10-30" };
+    expect(bank.lohnTransferSchema.safeParse({ ...auftrag, payslipIds: [id] }).success).toBe(true);
+    expect(bank.lohnTransferSchema.safeParse({ ...auftrag, payslipIds: [id, id] }).success).toBe(false);
+  });
+
+  it("nennt nach einem Wechsel des Kontenrahmens keinen unbezahlten Lohn als bezahlt", async () => {
+    await firma("SKR03");
+    await mitarbeiter(MINIJOB);
+    await festschreiben(12, 2025);
+    await sql`update company set kontenrahmen = 'SKR04'`;
+    expect((await bank.lohnZahlungen(2025, 12)).nurNochOffen).toBeNull();
   });
 });

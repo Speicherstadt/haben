@@ -1,7 +1,8 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, isValidIban } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
@@ -23,6 +24,9 @@ const schonVorbereitet = (z: Zahlung) => z.ueberweisungen.length > 0;
 function Zeile(props: { zahlung: Zahlung; selected: boolean; onSelect: (on: boolean) => void }) {
   const { zahlung: z } = props;
   const letzte = z.ueberweisungen[0];
+  const vermerk = useId();
+  const warnung = useId();
+  const hinweise = [letzte && vermerk, z.warning && warnung].filter(Boolean).join(" ");
   return (
     <div className="table-row transfer-cols">
       <div>
@@ -33,6 +37,7 @@ function Zeile(props: { zahlung: Zahlung; selected: boolean; onSelect: (on: bool
           disabled={z.problem !== null}
           onChange={(e) => props.onSelect(e.target.checked)}
           aria-label={`${z.name} überweisen`}
+          aria-describedby={hinweise || undefined}
         />
       </div>
       <div className="small muted">{formatDate(z.zahltag)}</div>
@@ -40,10 +45,16 @@ function Zeile(props: { zahlung: Zahlung; selected: boolean; onSelect: (on: bool
         <span className="ellipsis">{z.name}</span>
         {letzte && (
           <>
-            <span className="small" style={{ color: "var(--warn-ink)" }}>
+            <span id={vermerk} className="small" style={{ color: "var(--warn-ink)" }}>
               Überweisung erzeugt am {formatDateTime(letzte.createdAt)} ({formatEuro(letzte.amount)})
             </span>
-            <a className="small" href={`/api/ueberweisung/${letzte.transferId}`} download aria-label={`Datei herunterladen für ${z.name}`}>
+            <a
+              className="small"
+              style={{ alignSelf: "flex-start", minHeight: 24 }}
+              href={`/api/ueberweisung/${letzte.transferId}`}
+              download
+              aria-label={`Datei herunterladen für ${z.name}`}
+            >
               Datei herunterladen
             </a>
           </>
@@ -52,16 +63,21 @@ function Zeile(props: { zahlung: Zahlung; selected: boolean; onSelect: (on: bool
       <div className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {z.problem ? (
           <span style={{ color: "var(--danger-ink)" }}>
-            {z.problem}{" "}
-            <Link to="/lohn/mitarbeiter/$id" params={{ id: z.employeeId }} style={{ whiteSpace: "nowrap" }} aria-label={`Zum Mitarbeiter ${z.name}`}>
-              Zum Mitarbeiter
-            </Link>
+            {z.problem}
+            {!isValidIban(z.iban) && (
+              <>
+                {" "}
+                <Link to="/lohn/mitarbeiter/$id" params={{ id: z.employeeId }} style={{ whiteSpace: "nowrap" }} aria-label={`Zum Mitarbeiter ${z.name}`}>
+                  Zum Mitarbeiter
+                </Link>
+              </>
+            )}
           </span>
         ) : (
           <span className="mono">{groupedIban(z.iban)}</span>
         )}
         {z.warning && (
-          <span style={{ display: "block", color: "var(--warn-ink)" }} role="note">
+          <span id={warnung} style={{ display: "block", color: "var(--warn-ink)" }} role="note">
             {z.warning}
           </span>
         )}
@@ -75,7 +91,7 @@ function Auswahlzeile(props: { payable: Zahlung[]; chosen: number; total: number
   const neue = props.payable.filter((z) => !schonVorbereitet(z));
   return (
     <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-      <div className="actions">
+      <div className="actions" style={{ alignItems: "center" }}>
         <button type="button" className="btn" onClick={() => props.onSelectAll(neue.map((z) => z.payslipId))} disabled={neue.length === 0}>
           {neue.length < props.payable.length ? "Alle ohne Datei auswählen" : "Alle auswählen"}
         </button>
@@ -96,7 +112,9 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
   const { busy, notice, setNotice, run } = useAction();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const zahltag = data.abrechnungen[0]?.zahltag;
-  const [executionDate, setExecutionDate] = useState(zahltag && zahltag > data.today ? zahltag : data.today);
+  // Nur die Eingabe im State: Die Karte steht schon, bevor etwas festgeschrieben ist, die Vorgabe kommt erst mit den Daten
+  const [datum, setDatum] = useState<string | null>(null);
+  const executionDate = datum ?? (zahltag && zahltag > data.today ? zahltag : data.today);
   if (data.abrechnungen.length === 0) return null;
 
   const payable = data.abrechnungen.filter((z) => z.problem === null);
@@ -112,6 +130,7 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const bankAccountId = String(new FormData(event.currentTarget).get("account") ?? "");
+    const knopf = event.currentTarget.querySelector('button[type="submit"]');
     const created: { file?: { id: string; filename: string } } = {};
     const ok = await run(async () => {
       created.file = await create({ data: { bankAccountId, executionDate, payslipIds: chosen.map((z) => z.payslipId) } });
@@ -121,7 +140,8 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
     ladeUeberweisung(id, filename);
     setSelected(new Set());
     await router.invalidate();
-    setNotice({ tone: "ok", text: `${filename} erzeugt: ${chosen.length} Überweisung${chosen.length === 1 ? "" : "en"} über ${formatEuro(total)}.` });
+    // Ohne Auswahl bleibt der Knopf gesperrt: Der Fokus geht auf die Meldung (DESIGN.md, Gesperrte Knöpfe)
+    setNotice(meldungMitFokus(`${filename} erzeugt: ${chosen.length} Überweisung${chosen.length === 1 ? "" : "en"} über ${formatEuro(total)}.`, knopf));
   }
 
   return (
@@ -147,7 +167,7 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
               </span>
             </div>
           )}
-          <KontoUndDatum accounts={data.accounts} today={data.today} executionDate={executionDate} onExecutionDate={setExecutionDate} />
+          <KontoUndDatum accounts={data.accounts} today={data.today} executionDate={executionDate} onExecutionDate={setDatum} />
           <div className="table">
             <div className="table-row head transfer-cols">
               <div />
