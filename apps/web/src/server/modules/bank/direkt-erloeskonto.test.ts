@@ -64,4 +64,23 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen auf ein eigenes Erlöskonto (Po
     expect(mit.stapel).toEqual(ohne.stapel.map(([betrag, konto, bu]) => [betrag, eigeneNummer(konto), bu]));
     expect(mit.stapel).not.toEqual(ohne.stapel);
   });
+
+  // Das eigene Konto gibt es im neuen Kontenrahmen nicht: Die Gegenbuchung geht auf das Konto seiner Elternkategorie
+  it("nach einem Wechsel des Kontenrahmens lässt sich die Buchung aufheben", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const { createOwnAccount } = await import("../eigene-konten/index.ts");
+    const ownAccountId = await createOwnAccount(actor, { account: "8410", name: "Workshops", parentCategory: "erloese19" });
+    const transactionId = await umsatz(u, 11_900, "2025-12-10");
+    await u.bank.allocate(actor, { kind: "kategorie", transactionId, amount: 11_900, kategorie: { kategorie: "erloese", steuersatz: 1900, ownAccountId } });
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const [allocation] = await u.sql<{ id: string }[]>`select id from allocations`;
+    await u.bank.reverseAllocation(actor, allocation!.id, "2026-01-10");
+    const zeilen = await u.sql`select l.account, l.debit::int, l.credit::int from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.reverses_id is not null order by l.account`;
+    expect(zeilen).toEqual([
+      { account: "1800", debit: 0, credit: 11_900 },
+      { account: "3806", debit: 1_900, credit: 0 },
+      { account: "4400", debit: 10_000, credit: 0 },
+    ]);
+  });
 });

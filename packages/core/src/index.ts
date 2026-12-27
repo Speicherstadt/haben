@@ -236,7 +236,7 @@ export * from "./geldtransit.ts";
 export * from "./own-accounts.ts";
 export * from "./elternkonto.ts";
 export * from "./ertragskonten.ts";
-export { hatErloesziel } from "./invoice-revenue.ts";
+export { hatErloesziel, type Erloesziel } from "./invoice-revenue.ts";
 export * from "./external-settlements.ts";
 export * from "./leistungsdatum.ts";
 export * from "./e-rechnung-pflicht.ts";

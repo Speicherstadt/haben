@@ -3,15 +3,20 @@ import type { TaxBreakdown } from "./invoice.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
 import { distribute, type DocumentDiscountShare } from "./rabatt.ts";
 
-/** Wohin ein Erlös innerhalb seines Satzes gehört: Kostenstellen und eigenes Erlöskonto (#1281); ohne `konto` das eingebaute */
-export type Erloesziel = { kost1?: string | null; kost2?: string | null; konto?: string | null };
+/**
+ * Wohin ein Erlös innerhalb seines Satzes gehört: Kostenstellen und eigenes Erlöskonto (#1281); ohne `konto` das eingebaute.
+ * `frueheresKonto` ist ein eigenes aus einem früheren Kontenrahmen: Es bucht auf das eingebaute, zählt beim Verteilen aber
+ * weiter für sich. Sonst rundete ein Storno nach dem Wechsel anders als seine Rechnung.
+ */
+export type Erloesziel = { kost1?: string | null; kost2?: string | null; konto?: string | null; frueheresKonto?: string | null };
 export type ErloeszielBetrag = Erloesziel & { betrag: Cents };
 
 /** Nur die gesetzten Angaben */
-export const erloesziel = ({ kost1, kost2, konto }: Erloesziel): Erloesziel => ({
+export const erloesziel = ({ kost1, kost2, konto, frueheresKonto }: Erloesziel): Erloesziel => ({
   ...(kost1 ? { kost1 } : {}),
   ...(kost2 ? { kost2 } : {}),
   ...(konto ? { konto } : {}),
+  ...(frueheresKonto ? { frueheresKonto } : {}),
 });
 
 export const hatErloesziel = ({ kost1, kost2, konto }: Erloesziel): boolean => Boolean(kost1 || kost2 || konto);
@@ -37,7 +42,8 @@ interface Zielerloes extends Erloesziel {
 }
 
 /** Vergleichbar je KOST1, KOST2 und Konto */
-export const gruppe = ({ kost1, kost2, konto }: Erloesziel) => JSON.stringify([kost1 ?? null, kost2 ?? null, konto ?? null]);
+export const gruppe = ({ kost1, kost2, konto, frueheresKonto }: Erloesziel) =>
+  JSON.stringify([kost1 ?? null, kost2 ?? null, konto ?? null, frueheresKonto ?? null]);
 
 function gruppiere(positionen: readonly InvoiceRevenuePosition[]) {
   const saetze = new Map<BasisPoints, Map<string, Zielerloes>>();

@@ -11,6 +11,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { datevKostenstellenProblem, type openBooks, post, type Posting, reverseLinesIn } from "../buchhaltung/index.ts";
+import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { invoiceBookings } from "./invoice-booking-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
@@ -26,6 +27,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
     .where(and(eq(invoices.correctsId, replacedId), eq(invoices.kind, "storno"), eq(invoices.status, "final")));
   for (const { entry } of entries) {
     const lines = await tx.select().from(journalLines).where(eq(journalLines.entryId, entry.id));
+    const kontenrahmen = entry.kontenrahmen as Kontenrahmen;
     await post(tx, books, {
       date: entry.date,
       description: `Rechnungsaustausch · ${description}`,
@@ -33,7 +35,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
       sourceId: replacementId,
       reversesId: entry.id,
       lines: reverseLinesIn(
-        entry.kontenrahmen as Kontenrahmen,
+        kontenrahmen,
         books.kontenrahmen,
         lines.map((line) => ({
           account: line.account,
@@ -45,6 +47,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
           kost2: line.kost2,
           euerGruppierung: line.euerGruppierung,
         })),
+        await loadOwnAccountParents(kontenrahmen, tx),
       ),
     });
   }

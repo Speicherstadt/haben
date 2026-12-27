@@ -124,7 +124,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     const nachher = await stand();
     expect(nachher.kette.slice(0, vorher.kette.length)).toEqual(vorher.kette);
     const nachgetragen = await sql`select actor, table_name, action, new_value from audit_log where seq > ${Number(vorher.kette.at(-1)?.seq)} order by seq`;
-    expect(nachgetragen).toHaveLength(22);
+    expect(nachgetragen).toHaveLength(23);
     expect(nachgetragen).toMatchObject([
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "documents", format: 3 } },
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "invoices", format: 4 } },
@@ -148,6 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "invoices", format: 11 } },
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "quotes", format: 5 } },
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "trips", format: 1 } },
+      { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "invoices", format: 12 } },
     ]);
     expect({ ...nachher, kette: vorher.kette, letzte: vorher.letzte }).toEqual(vorher);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);

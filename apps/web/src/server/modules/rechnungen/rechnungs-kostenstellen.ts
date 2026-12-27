@@ -164,9 +164,13 @@ export async function pruefeErsatzKostenstellen(
   }
 }
 
-/** Nach heutiger und früherer Verteilung: Das Original kann noch wie früher gebucht sein, und der Ersatz übernimmt seine Buchung. */
+/**
+ * Nach heutiger und früherer Verteilung: Das Original kann noch wie früher gebucht sein, und der Ersatz übernimmt seine Buchung.
+ * Ein Konto aus einem früheren Kontenrahmen (#1281) zählt hier wie das eingebaute, auf das es bucht.
+ */
 function zugeordneteErloese(positionen: readonly InvoiceRevenuePosition[] | undefined, summen: InvoiceTotals, waehrung?: Erloeswaehrung): string {
-  const verteilungen = positionen ? [positionen, fruehereVerteilung(positionen)] : [];
+  const heutige = positionen?.map(({ frueheresKonto: _, ...position }) => position);
+  const verteilungen = heutige ? [heutige, fruehereVerteilung(heutige)] : [];
   const anteile = verteilungen.flatMap((verteilung, i) =>
     erloesPositionen(verteilung, summen.taxes, waehrung).flatMap((erloes) => {
       const { taxRate, net, kost1, kost2, konto } = erloes;

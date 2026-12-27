@@ -5,6 +5,7 @@ import {
   netOf,
   type DocumentDiscountShare,
   type Erloeswaehrung,
+  type Erloesziel,
   type InvoiceRevenuePosition,
   type InvoiceTotals,
   type PriceMode,
@@ -34,16 +35,16 @@ export const oderJeSatz = (positionen: InvoiceRevenuePosition[], steuern: readon
   traegtErloesziel(positionen) ? positionen : steuern.map(({ rate, base }) => ({ taxRate: rate, net: base }));
 
 /**
- * Nummern der eigenen Erlöskonten (#1281) im Kontenrahmen der Firma. Ein Konto aus einem früheren Kontenrahmen fehlt: Die
- * Position bucht dann auf das eingebaute Konto, das für Steuer und EÜR dasselbe ist.
+ * Nummern der eigenen Erlöskonten (#1281). Mit einem Konto aus einem früheren Kontenrahmen bucht die Position auf das eingebaute,
+ * das für Steuer und EÜR dasselbe ist.
  */
-async function eigeneErloeskonten(q: Db | Tx, positionen: readonly Zugeordnet[]): Promise<Map<string, string>> {
+async function eigeneErloeskonten(q: Db | Tx, positionen: readonly Zugeordnet[]): Promise<Map<string, Erloesziel>> {
   const ids = [...new Set(positionen.flatMap(({ ownAccountId }) => ownAccountId ?? []))];
   if (!ids.length) return new Map();
   const t = schema.ownAccounts;
   const { kontenrahmen } = await loadCompany(q);
   const konten = await q.select({ id: t.id, account: t.account, kontenrahmen: t.kontenrahmen }).from(t).where(inArray(t.id, ids));
-  return new Map(konten.filter((k) => k.kontenrahmen === kontenrahmen).map((k) => [k.id, k.account]));
+  return new Map(konten.map((k) => [k.id, k.kontenrahmen === kontenrahmen ? { konto: k.account } : { frueheresKonto: k.account }]));
 }
 
 /** Kostenstelle und Konto einer Position sind unveränderlich. Archivierte Zuordnungen bleiben buchbar. */
@@ -61,7 +62,7 @@ export async function mitErloesziel(
     deductionOf: line.deductionOf,
     discount,
     ...codes(line, { allowArchived: true }),
-    ...(line.ownAccountId ? { konto: konten.get(line.ownAccountId) ?? null } : {}),
+    ...(line.ownAccountId ? konten.get(line.ownAccountId) : {}),
   }));
 }
 

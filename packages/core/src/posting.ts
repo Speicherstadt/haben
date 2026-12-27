@@ -149,7 +149,7 @@ export function invoicePosting(
     const code = revenueTaxCode(rate, treatment);
     const revenue = revenueAccount(kontenrahmen, treatment, rate, assetDisposal);
     const erloese = ziele?.get(rate) ?? [{ betrag: base }];
-    for (const { betrag, konto, ...kennung } of erloese) {
+    for (const { betrag, konto, frueheresKonto: _, ...kennung } of erloese) {
       if (betrag !== 0) lines.push({ ...side(konto ?? revenue, betrag, false, code), ...kennung, ...(erloese.length > 1 ? { euerGruppierung: index } : {}) });
     }
     const gewichte = erloese.map((teil) => ({ kost1: teil.kost1 ?? null, betrag: teil.betrag }));
