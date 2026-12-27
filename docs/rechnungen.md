@@ -339,8 +339,7 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 **Vorschau** im Kopf der Vorlage zeigt das Blatt der nächsten Rechnung, wie es gerade im Formular steht, mit eingesetzten Platzhaltern und allem, was am Termin vom Kunden kommt: Sprache, Skonto, Zahlungskonto und Markenprofil. Bedienen lässt sie sich wie die [Vorschau der Rechnung](#vorschau), nur ohne **Gestaltung**. Sie legt nichts an und verbraucht keine Nummer; statt der Nummer steht „ENTWURF“ (englisch „DRAFT“), denn die Nummer entsteht erst beim Festschreiben. Fehlt bei Zahlungsart Lastschrift ein gültiges Mandat, nennt die Vorschau denselben Grund, aus dem am Termin keine Rechnung entstünde. Liegt der nächste Termin hinter **Letzte Rechnung bis**, sagt sie, dass keine mehr entsteht.
 
 - Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
-- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt.
-- [Vorlagen desselben Kunden mit demselben Termin](#vorlagen-mit-demselben-termin) ergeben eine gemeinsame Rechnung.
+- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt. Eine [gemeinsame Rechnung](#vorlagen-mit-demselben-termin) ist mit der ersten ihrer Vorlagen dran.
 - Scheitert das Festschreiben, etwa weil die IBAN oder die Angabe zu einem neuen [Pflichtfeld](rechnungen-texte.md#pflichtfelder) fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
@@ -349,16 +348,16 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 
 Fallen aktive Vorlagen desselben Kunden auf denselben Tag, entsteht eine Rechnung mit den Positionen aller. Dafür muss Folgendes gleich sein:
 
-- Zahlungsart, Zahlungsziel, E-Rechnung, Umsatzsteuer, Netto oder Brutto, Ansprechpartner und Markenprofil
-- der Monat, in dem der Leistungszeitraum endet. Bei Soll-Versteuerung bestimmt er, in welche Voranmeldung die ganze Rechnung gehört ([Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung)). Eine Monatsvorlage (**Laufender Zeitraum**) passt zu einer Jahresvorlage, deren Zeitraum im selben Monat endet, etwa mit **Bis zum Rechnungsmonat**, aber nicht zu einer, die ein Jahr im Voraus abrechnet.
+- Zahlungsart, Zahlungsziel, E-Rechnung, Umsatzsteuer, Netto oder Brutto, Ansprechpartner und Markenprofil (**wie beim Kunden** und dasselbe fest gewählte Profil gelten als verschieden)
+- der Monat, in dem der Leistungszeitraum endet, ohne Zeitraum der des Rechnungsdatums. Bei Soll-Versteuerung bestimmt er, in welche Voranmeldung die ganze Rechnung gehört ([Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung)). Eine Monatsvorlage (**Laufender Zeitraum**) passt zu einer Jahresvorlage, deren Zeitraum im selben Monat endet, etwa mit **Bis zum Rechnungsmonat**, aber nicht zu einer, die ein Jahr im Voraus abrechnet.
 
 Die gemeinsame Rechnung:
 
-- nennt als Leistungszeitraum die ganze Spanne und unter jeder Position den Zeitraum ihrer Vorlage
+- nennt, wenn eine der Vorlagen einen Leistungszeitraum hat, die ganze Spanne und unter jeder Position den Zeitraum oder das Leistungsdatum ihrer Vorlage
 - hat die Kopf- und Fußtexte aller Vorlagen, gleiche nur einmal, und alle Anhänge
-- bleibt Entwurf, sobald eine Vorlage **Als Entwurf anlegen** hat, und geht nur per E-Mail raus, wenn alle sie versenden. Sonst steht der Hinweis an den Vorlagen, die versenden wollten
+- bleibt Entwurf, sobald eine Vorlage **Als Entwurf anlegen** hat, und geht nur per E-Mail raus, wenn alle sie versenden. Wird sie deshalb nach dem Festschreiben nicht versendet, steht der Hinweis an den Vorlagen, die versenden wollten
 
-Sollen zwei Vorlagen getrennt bleiben, gib ihnen etwa verschiedene Termine. Scheitert das Anlegen der gemeinsamen Rechnung, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, entsteht für diesen Termin jede für sich, und die betroffene Vorlage zeigt den Fehler. Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), entstehen getrennte. **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
+Sollen zwei Vorlagen getrennt bleiben, gib ihnen etwa verschiedene Termine. Scheitert das Anlegen der gemeinsamen Rechnung, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, entsteht für diesen Termin jede für sich, und die betroffene Vorlage zeigt den Fehler. Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), bekommt eine Vorlage, die nicht mehr passt, eine eigene. **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
 
 ### Anhänge an der Vorlage
 
