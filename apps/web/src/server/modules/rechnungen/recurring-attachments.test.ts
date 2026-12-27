@@ -256,6 +256,26 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     expect((await recurring.getRecurring(id))!.recurring).toMatchObject({ active: true, nextDate: "2026-12-30" });
   });
 
+  it("verlängert jemand die mit ihrer letzten Rechnung zusammengefasste Vorlage während des Versands, bleibt sie aktiv (#2462)", async () => {
+    await smtp();
+    const input = { mode: "festschreiben" as const, sendByMail: true };
+    await template({ name: "A", ...input });
+    const { id } = await template({ name: "B", ...input, endDate: "2026-09-30" });
+    whileSending = () => recurring.updateRecurring(actor, id, templateInput({ name: "B", ...input, nextDate: "2026-10-30" }));
+    expect(await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).toMatchObject({ created: 1, mailed: 1, errors: [] });
+    expect((await recurring.getRecurring(id))!.recurring).toMatchObject({ active: true, nextDate: "2026-10-30" });
+  });
+
+  it("pausiert jemand die mit zusammengefasste Vorlage während des Versands, bleibt sie pausiert (#2462)", async () => {
+    await smtp();
+    const input = { mode: "festschreiben" as const, sendByMail: true };
+    await template({ name: "A", ...input });
+    const { id } = await template({ name: "B", ...input });
+    whileSending = () => recurring.updateRecurring(actor, id, templateInput({ name: "B", ...input, active: false }));
+    expect(await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).toMatchObject({ created: 1, mailed: 1, errors: [] });
+    expect((await recurring.getRecurring(id))!.recurring).toMatchObject({ active: false, nextDate: "2026-10-30" });
+  });
+
   it("speichert jemand die Vorlage zwischen zwei nachgeholten Terminen, bleibt der Hinweis auf die nicht gesendete Rechnung stehen", async () => {
     await smtp();
     const input = { mode: "festschreiben" as const, sendByMail: true };

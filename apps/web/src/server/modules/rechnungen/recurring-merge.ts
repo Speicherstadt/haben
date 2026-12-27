@@ -59,7 +59,11 @@ function zeitraumZeile({ language, issueDate, serviceFrom, serviceTo }: Teil["re
  * eigene Überschrift rutschten sie unter die der Vorlage davor oder in deren Paket ohne Einzelpreise (priceBundles).
  */
 function brauchtSchnitt(davor: Teil["rechnung"]["lines"], lines: Teil["rechnung"]["lines"]): boolean {
-  return lines.some((line) => line.subtotalAfter) || (!lines[0]?.heading && davor.some((line) => line.heading || line.hidePrice));
+  if (lines.some((line) => line.subtotalAfter)) return true;
+  if (lines[0]?.heading) return false;
+  // Was eine Zwischensumme schon abschließt, nimmt nichts mehr auf
+  const offen = davor.slice(davor.findLastIndex((line) => line.subtotalAfter) + 1);
+  return offen.some((line) => line.heading) || (offen.some((line) => line.hidePrice) && lines.some((line) => line.hidePrice));
 }
 
 /**

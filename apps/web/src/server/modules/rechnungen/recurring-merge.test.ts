@@ -249,6 +249,16 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen zusammenfassen (#24
     ]);
   });
 
+  it("nimmt eine weitere Vorlage nicht mit, deren früherer Termin scheitert, und meldet ihn einmal", async () => {
+    await recurring.createRecurring(actor, monatlich({ nextDate: "2026-10-01", recurrence: "P2M", servicePeriod: "keiner" }));
+    const kaputt = await recurring.createRecurring(actor, monatlich({ name: "B Domain", nextDate: "2026-11-01", servicePeriod: "keiner" }));
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000000000000') where id = ${kaputt.id}`;
+    const result = await run();
+    expect(result.created).toBe(2);
+    expect(result.errors).toEqual([expect.stringMatching(/^B Domain: Interner Fehler/)]);
+    expect((await vorlagen()).map((v) => v.termin)).toEqual(["2027-02-01", "2026-11-01"]);
+  });
+
   it("zwei gleichzeitige Läufe legen auch getrennt nichts doppelt an, wenn die gemeinsame Rechnung scheitert", async () => {
     const kaputt = await recurring.createRecurring(actor, monatlich());
     await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000000000000') where id = ${kaputt.id}`;
@@ -314,5 +324,11 @@ describe("Gliederung der gemeinsamen Rechnung (#2462)", () => {
   it("Positionen ohne Preis bilden in der E-Rechnung je Vorlage ihr eigenes Paket", async () => {
     const lines = await gemeinsam([position({ hidePrice: true }), position({ hidePrice: true })], [position({ hidePrice: true })]);
     expect(priceBundles(lines, (line) => line.hidePrice).map((paket) => paket.lines)).toEqual([[0, 1], [2]]);
+  });
+
+  it("setzt keine Zwischensumme, wo die Gruppe davor schon geschlossen ist oder kein Paket zusammenliefe", async () => {
+    const zwischensummen = async (...vorlagen: Position[][]) => (await gemeinsam(...vorlagen)).map((line) => Boolean(line.subtotalAfter));
+    expect(await zwischensummen([position({ heading: "Hosting" })], [position()], [position()])).toEqual([true, false, false]);
+    expect(await zwischensummen([position({ hidePrice: true })], [position()])).toEqual([false, false]);
   });
 });
