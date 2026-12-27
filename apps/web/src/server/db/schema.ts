@@ -64,6 +64,7 @@ import {
   DEFAULT_QUOTE_REMINDER_DAYS,
   E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
+  KUNDENART_KEYS,
   type MailNamedTemplate,
   type MailTemplates,
   type SkontoStufe,
@@ -78,6 +79,7 @@ import {
   type LstaKennzahlen,
   type SvBeitraege,
   type BasisPoints,
+  type CashPieces,
   type Cents,
   type KirchensteuerSatz,
   type Millis,
@@ -1414,6 +1416,25 @@ export const cashEntryFiles = pgTable(
   (t) => [uniqueIndex("cash_entry_files_unique").on(t.cashEntryId, t.sha256), index("cash_entry_files_sha256").on(t.sha256)],
 );
 
+/** Gezählte Kasse (#3364) mit dem Bestand laut Kassenbuch in diesem Moment. Nur anhängen; die Differenz ergibt sich und wird nicht gebucht. */
+export const cashCounts = pgTable(
+  "cash_counts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Uhrzeit beim Schreiben, nicht der Beginn der Transaktion: Die wartet womöglich auf die Sperre der Kasse */
+    countedAt: timestamp("counted_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    createdBy: text("created_by").notNull(),
+    /** Anzahl je Schein und Münze, nur was in der Kasse lag */
+    pieces: jsonb("pieces").$type<CashPieces[]>().notNull(),
+    counted: bigint("counted", { mode: "number" }).$type<Cents>().notNull(),
+    expected: bigint("expected", { mode: "number" }).$type<Cents>().notNull(),
+    /** Höchste laufende Nummer im Kassenbuch beim Zählen; null, solange es keine Zeile hat */
+    lastCashNumber: integer("last_cash_number"),
+    note: text("note").notNull().default(""),
+  },
+  (t) => [check("cash_counts_counted", sql`${t.counted} >= 0`)],
+);
+
 /**
  * Jede Änderung mit altem und neuem Wert, per Trigger befüllt, nur anhängen. Jeder Eintrag ist mit seinem
  * Vorgänger verkettet: row_hash = SHA-256(prev_hash || Inhalt), berechnet vom Trigger in der Datenbank.
@@ -1602,6 +1623,8 @@ export const contacts = pgTable(
     isSupplier: boolean("is_supplier").notNull().default(false),
     /** Sammelkontakt (#3442): ein Kunde, dem Fremdrechnungen an Privatkunden ohne USt-IdNr. zugeordnet werden; nur für Kunden */
     isSammelkontakt: boolean("is_sammelkontakt").notNull().default(false),
+    /** Privatperson oder Rechtsform (#781), nur von Hand gepflegt; „ungeklaert“ = noch nicht eingeordnet, auch bei Kontakten von vorher */
+    kundenart: text("kundenart", { enum: KUNDENART_KEYS }).notNull().default("ungeklaert"),
     /** Nummer beim Lieferanten bzw. eigene Lieferantennummer, frei */
     lieferantennummer: text("lieferantennummer"),
     name: text("name").notNull(),
@@ -1664,8 +1687,8 @@ export const contacts = pgTable(
      * DATEV-Personenkonten für den Buchungsstapel (#327), getrennt von Kunden- und Lieferantennummer; beide an einem
      * Kontakt möglich. Bereiche bei vierstelligen Sachkonten nach DATEV-Kontenrahmen SKR 03/04 2026, S. 36.
      */
-    debitorNr: integer("debitor_nr").unique(),
-    kreditorNr: integer("kreditor_nr").unique(),
+    debitorNr: integer("debitor_nr"),
+    kreditorNr: integer("kreditor_nr"),
     /** Bevorzugtes Zahlungskonto für Rechnungen und Angebote an diesen Kunden (#1887); null = Standard aus den Firmendaten */
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),
     /** Markenprofil für Rechnungen und Angebote an diesen Kunden (#245); null = Standardprofil */
@@ -1700,6 +1723,10 @@ export const contacts = pgTable(
     index("contacts_email_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.email)} gin_trgm_ops`),
     index("contacts_ort_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ort)} gin_trgm_ops`),
     index("contacts_ust_id_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ustId)} gin_trgm_ops`),
+    // Nur über vergebene Nummern: Ein Index über alle Zeilen machte die Nummer für Postgres zum Schlüssel des Kontakts, und wer
+    // sie schreibt, wartete auf jeden Vorgang, der gerade neu auf den Kontakt verweist (#4049)
+    uniqueIndex("contacts_debitor_nr_unique").on(t.debitorNr).where(sql`${t.debitorNr} is not null`),
+    uniqueIndex("contacts_kreditor_nr_unique").on(t.kreditorNr).where(sql`${t.kreditorNr} is not null`),
     check("contacts_debitor_nr_bereich", sql`${t.debitorNr} between 10000 and 69999`),
     check("contacts_kreditor_nr_bereich", sql`${t.kreditorNr} between 70000 and 99999`),
     check("contacts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),

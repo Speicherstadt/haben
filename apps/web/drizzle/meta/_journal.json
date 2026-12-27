@@ -4548,15 +4548,50 @@
     {
       "idx": 649,
       "version": "7",
-      "when": 1798403947604,
-      "tag": "0649_geplanter_versand",
+      "when": 1798403759629,
+      "tag": "0649_kasse_zaehlungen",
       "breakpoints": true
     },
     {
       "idx": 650,
       "version": "7",
-      "when": 1798403980460,
-      "tag": "0650_geplanter_versand_trigger",
+      "when": 1798403783692,
+      "tag": "0650_kasse_zaehlungen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 651,
+      "version": "7",
+      "when": 1798405202944,
+      "tag": "0651_personenkonten_teilindex",
+      "breakpoints": true
+    },
+    {
+      "idx": 652,
+      "version": "7",
+      "when": 1798405208183,
+      "tag": "0652_personenkonto_export_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 653,
+      "version": "7",
+      "when": 1798407229656,
+      "tag": "0653_kontakt_kundenart",
+      "breakpoints": true
+    },
+    {
+      "idx": 654,
+      "version": "7",
+      "when": 1798410196179,
+      "tag": "0654_geplanter_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 655,
+      "version": "7",
+      "when": 1798410204567,
+      "tag": "0655_geplanter_versand_trigger",
       "breakpoints": true
     }
   ]

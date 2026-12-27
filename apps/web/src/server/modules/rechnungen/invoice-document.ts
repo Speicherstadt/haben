@@ -138,9 +138,9 @@ export function withCurrentSeller(seller: Seller, company: Company): Seller {
 /**
  * Käufer eines festgeschriebenen Belegs in einem neuen Brief: Name und Anschrift des Kontakts von heute, samt Adresszusatz
  * (#914) und Anrede (#3847), Ansprechpartner und Kundennummer bleiben wie auf dem Beleg. Fehlt der Kontakt, gilt der Käufer
- * des Belegs.
+ * des Belegs. Die Kundenart (#781) hält nur das Angebot fest.
  */
-export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: string | null): Promise<Buyer> {
+export async function withCurrentBuyer(q: Db | Tx, { kundenart: _kundenart, ...buyer }: Buyer, contactId: string | null): Promise<Buyer> {
   const [contact] = contactId ? await q.select().from(schema.contacts).where(eq(schema.contacts.id, contactId)) : [];
   if (!contact) return buyer;
   const { name, adresszusatz, strasse, plz, ort, land, vatTerritory, anrede } = contact;
