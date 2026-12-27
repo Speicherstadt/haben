@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
+import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -9,7 +9,7 @@ import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
  */
 describe.skipIf(!testDatabaseUrl)("Ausbuchungen auf Rechnung und Korrektur nacheinander (Postgres, #4280)", () => {
   const u = umgebung();
-  const { firma, beleg, zahle } = kost1Korrektur(u);
+  const { firma, beleg, zahle, steuer } = kost1Korrektur(u);
   const buche = (invoiceId: string, amount: number, date: string) => u.bank.writeOff(actor, { kind: "skonto", invoiceId, amount, date });
 
   async function umgebucht(satz: 0 | 700) {
@@ -71,6 +71,22 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchungen auf Rechnung und Korrektur nache
       const vorher = await umgebucht(0);
       await zahle(await beleg([{ ...PV, netto: -10_000 }], "2026-10-01", id), -11_900, "2026-10-06");
       expect(await umgebucht(0)).toEqual(vorher);
+    },
+    60_000,
+  );
+
+  // Ist, 1.416,00 €: Die Korrektur nimmt „LEHRE“ zurück, auf 25,00 € davon verzichtet der Kunde. Das Skonto von 25,94 € trifft danach nur
+  // „PV“. Er zieht die 94,00 € ab und zahlt 1.296,06 € mit 197,72 € Umsatzsteuer: „LEHRE“ hat 25,00 € (3,99 €), der Rest ist „PV“
+  it.each(IST.flatMap((fall) => (["einzelunternehmen", "gmbh"] as const).map((form) => ({ ...fall, form }))))(
+    "$kontenrahmen, $form: Ausbuchung auf der Korrektur, Skonto auf der Rechnung, dann selbst abgezogen",
+    async ({ form, ...fall }) => {
+      await firma(fall);
+      if (form === "gmbh") await u.sql`update company set rechtsform = 'gmbh', mehrere_betriebe = false`;
+      const id = await beleg([PV, LEHRE, SIEBEN], "2026-09-01");
+      await buche(await beleg([minus(LEHRE)], "2026-09-10", id), -2_500, "2026-09-12");
+      await buche(id, 2_594, "2026-09-14");
+      await zahle(id, 129_606, "2026-09-15");
+      expect((await steuer()).faellig).toEqual({ PV: 19_373, LEHRE: 399 });
     },
     60_000,
   );
