@@ -44,7 +44,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsmail nach Zahlungsart (Postgres, #26
   });
   beforeEach(async () => {
     sent.length = 0;
-    await leeren(sql)`truncate mail_log, mail_settings, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
+    await leeren(sql)`truncate mail_log, mail_settings, dunnings, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
       recurring_invoices, invoice_number_counters, sepa_mandate_files, sepa_mandate_revocations, sepa_mandates,
       contact_versions, contacts, company cascade`;
     await sql`insert into company(id,name,strasse,plz,ort,email,telefon,steuernummer,ust_id,bundesland,iban,glaeubiger_id)
@@ -157,6 +157,38 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsmail nach Zahlungsart (Postgres, #26
     }
     await sql`update company set zahlungslink = ''`;
     expect((await invoiceMail.invoiceMailDraft(invoice.id)).body).toBe("Link<>");
+  });
+
+  it("{zahlungslink} fordert in der Mahnungsmail den offenen Gesamtbetrag samt Gebühr (#1912)", async () => {
+    await sql`update company set zahlungslink = 'https://paypal.me/muster/{betrag}{waehrung}'`;
+    await mail.saveMailSettings(actor, { ...settings, templates: { "mahnung:de": { subject: "{stufe}", body: "Link<{zahlungslink}>" } } });
+    const dunning = await import("./dunning.ts");
+    const { id } = await finalInvoice("de", "ueberweisung");
+    const mahnung = await dunning.createDunning(
+      actor,
+      { invoiceId: id, level: 2, dueDate: "2026-10-25", fee: 500, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" },
+      "2026-10-15",
+    );
+    expect((await invoiceMail.dunningMailDraft(mahnung.id)).body).toBe("Link<https://paypal.me/muster/124.00EUR>");
+  });
+
+  it("{zahlungslink} nennt in Fremdwährung den Betrag des Belegs, nicht den in Euro (#1912)", async () => {
+    await sql`update company set versteuerung = 'soll', zahlungslink = 'https://paypal.me/muster/{betrag}{waehrung}'`;
+    await mail.saveMailSettings(actor, { ...settings, templates: { "rechnung:de": { subject: "{nummer}", body: "Link<{zahlungslink}>" } } });
+    const draft = await invoices.createDraft(actor, {
+      contactId,
+      currency: "CHF",
+      exchangeRate: "0,94",
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines,
+    });
+    const { id } = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    expect((await invoiceMail.invoiceMailDraft(id)).body).toBe("Link<https://paypal.me/muster/119.00CHF>");
   });
 
   it.each(["de", "en"] as const)("%s: automatische wiederkehrende Lastschrift ohne Zahlungsaufforderung", async (language) => {

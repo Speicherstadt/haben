@@ -47,18 +47,18 @@ const hatPunktSegment = (adresse: string) =>
  */
 export function zahlungslinkProblem(vorlage: string): string | null {
   if (vorlage === "") return null;
-  if (vorlage.length > MAX_ZAHLUNGSLINK) return `Zahlungslink: höchstens ${MAX_ZAHLUNGSLINK} Zeichen.`;
-  if (!/^https:\/\/[^/?#\\]/i.test(vorlage)) return "Zahlungslink: Gib die vollständige Adresse mit https:// an.";
+  if (vorlage.length > MAX_ZAHLUNGSLINK) return `Höchstens ${MAX_ZAHLUNGSLINK} Zeichen.`;
+  if (!/^https:\/\/[^/?#\\]/i.test(vorlage)) return "Gib die vollständige Adresse mit https:// an.";
   const unbekannt = unknownPlaceholders(vorlage, Object.keys(ZAHLUNGSLINK_PLATZHALTER));
-  if (unbekannt.length > 0) return `Zahlungslink: {${unbekannt[0]}} gibt es hier nicht. Möglich sind {betrag}, {waehrung} und {nummer}.`;
+  if (unbekannt.length > 0) return `{${unbekannt[0]}} gibt es hier nicht. Möglich sind {betrag}, {waehrung} und {nummer}.`;
   if (/[\s\p{C}{}\\"<>^`|]/u.test(einsetzen(vorlage, { betrag: "", waehrung: "", nummer: "" }))) {
-    return "Zahlungslink: Die Adresse enthält ein Leerzeichen oder ein Zeichen, das dort nicht erlaubt ist.";
+    return "Die Adresse enthält ein Leerzeichen oder ein Zeichen, das dort nicht erlaubt ist.";
   }
   const host = vorlage.slice("https://".length).split(/[/?#]/, 1)[0]!;
-  if (host.includes("@")) return "Zahlungslink: Vor dem Namen der Website darf kein @ stehen.";
-  if (placeholderNames(host).length > 0) return "Zahlungslink: Platzhalter gehören hinter den Namen der Website.";
+  if (host.includes("@")) return "Vor dem Namen der Website darf kein @ stehen.";
+  if (placeholderNames(host).length > 0) return "Platzhalter gehören hinter den Namen der Website.";
   const probe = einsetzen(vorlage, { betrag: "1.00", waehrung: "EUR", nummer: "1" });
-  return URL.canParse(probe) && !hatPunktSegment(probe) ? null : "Zahlungslink: Das ist keine gültige Adresse.";
+  return URL.canParse(probe) && !hatPunktSegment(probe) ? null : "Das ist keine gültige Adresse.";
 }
 
 /** Vorlage aus Formular oder Einstellungsdatei; leer = kein Zahlungslink */
@@ -67,12 +67,13 @@ export const zahlungslinkSchema = z
   .trim()
   .superRefine((vorlage, ctx) => {
     const problem = zahlungslinkProblem(vorlage);
-    if (problem) ctx.addIssue({ code: "custom", message: problem });
+    if (problem) ctx.addIssue({ code: "custom", message: `Zahlungslink: ${problem}` });
   });
 
 /**
- * Fertige Adresse für einen Beleg oder null, wenn es keine gibt: ohne Vorlage oder Zahlbetrag, mit ungültiger Vorlage oder einer Nummer, die den Pfad änderte, und in
- * Fremdwährung mit Betrag, aber ohne Währung im Link, denn der Dienst nähme den Betrag dann in seiner eigenen.
+ * Fertige Adresse für einen Beleg oder null, wenn es keine gibt: ohne Vorlage oder Zahlbetrag, mit ungültiger Vorlage oder
+ * einer Nummer, die den Pfad änderte, und in Fremdwährung mit Betrag, aber ohne Währung im Link, denn der Dienst nähme den
+ * Betrag dann in seiner eigenen.
  */
 export function zahlungslinkAdresse(vorlage: string, { betrag, nummer, waehrung }: ZahlungslinkWerte): string | null {
   if (!vorlage || zahlungslinkProblem(vorlage) || !Number.isSafeInteger(betrag) || betrag < 1) return null;

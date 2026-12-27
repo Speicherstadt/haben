@@ -9,7 +9,7 @@
 
 // QR-Code mit Beschriftung. Im Entwurf steht an seiner Stelle ein gestrichelter Platzhalter gleicher Größe: Umbruch und
 // Abstände wie im endgültigen PDF, aber nichts, womit jemand einen Entwurf bezahlt.
-#let qr-feld(svg, platzhalter, beschriftung, muted) = box(width: 24mm, {
+#let qr-feld(svg, platzhalter, beschriftung, muted, klickbar: false) = box(width: 24mm, {
   if svg != none {
     image(bytes(svg), format: "svg", width: 24mm, alt: beschriftung)
   } else {
@@ -24,7 +24,8 @@
   v(1mm)
   // Ein langes Wort ohne Umbruchstelle liefe über den Rand
   let worte = beschriftung.split(" ").map(wort => if wort.clusters().len() > 16 { wort.clusters().join("\u{200B}") } else { wort })
-  align(center, text(size: 6.5pt, fill: muted, worte.join(" ")))
+  let zeile = text(size: 6.5pt, fill: muted, worte.join(" "))
+  align(center, if klickbar { underline(zeile) } else { zeile })
 })
 
 // Codes neben der Zahlungsaufforderung: GiroCode und Zahlungslink (#1912), der Link auch zum Anklicken; none ohne beide
@@ -35,8 +36,9 @@
     codes.push(qr-feld(feld("qr"), feld("qrPlaceholder"), "GiroCode", muted))
   }
   if feld("paymentLinkQr") != none or feld("paymentLinkPlaceholder") != none {
-    let code = qr-feld(feld("paymentLinkQr"), feld("paymentLinkPlaceholder"), feld("paymentLinkLabel"), muted)
-    codes.push(if feld("paymentLink") != none { link(feld("paymentLink"), code) } else { code })
+    let klickbar = feld("paymentLink") != none
+    let code = qr-feld(feld("paymentLinkQr"), feld("paymentLinkPlaceholder"), feld("paymentLinkLabel"), muted, klickbar: klickbar)
+    codes.push(if klickbar { link(feld("paymentLink"), code) } else { code })
   }
   if codes.len() > 0 { grid(columns: codes.len(), column-gutter: 6mm, ..codes) }
 }

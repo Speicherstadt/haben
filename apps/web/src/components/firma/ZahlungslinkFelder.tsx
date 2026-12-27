@@ -25,14 +25,14 @@ export function ZahlungslinkFelder({
   error: (name: "zahlungslink") => string | undefined;
 }) {
   return (
-    <div className="form-row cols-2">
+    <>
       <PlaceholderField
         label="Zahlungslink"
         placeholders={PLATZHALTER}
         value={link}
         warnUnknown={false}
         error={error("zahlungslink")}
-        hint="Link zu PayPal.me oder einem anderen Zahlungsdienst. Steht als QR-Code auf Rechnung und Mahnung."
+        hint="Link zu PayPal.me oder einem anderen Zahlungsdienst. Steht als QR-Code auf Rechnung und Mahnung; mit {betrag}, aber ohne {waehrung} nicht in Fremdwährung."
       >
         {(control) => (
           <input
@@ -48,9 +48,9 @@ export function ZahlungslinkFelder({
           />
         )}
       </PlaceholderField>
-      <Field label="Beschriftung des Zahlungslinks" hint="Steht unter dem QR-Code. Ohne Eintrag „Online bezahlen“, auf englischen Belegen immer „Pay online“.">
-        {(control) => <input {...control} name="zahlungslinkText" defaultValue={text} maxLength={MAX_ZAHLUNGSLINK_TEXT} placeholder="Bezahlen per PayPal" />}
+      <Field label="Beschriftung des Zahlungslinks" hint="Steht unter dem QR-Code, z. B. „Bezahlen per PayPal“. Auf englischen Belegen immer „Pay online“.">
+        {(control) => <input {...control} name="zahlungslinkText" defaultValue={text} maxLength={MAX_ZAHLUNGSLINK_TEXT} placeholder="Online bezahlen" />}
       </Field>
-    </div>
+    </>
   );
 }

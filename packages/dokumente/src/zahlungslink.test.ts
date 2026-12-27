@@ -1,9 +1,10 @@
 import { DEFAULT_OPTIONS, dunningAmounts } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildEInvoice } from "./index.ts";
-import { dunningDraftPdfData, dunningPdfData, type DunningDocument } from "./dunning.ts";
+import { buildDunningPdf, dunningDraftPdfData, dunningPdfData, type DunningDocument } from "./dunning.ts";
 import { TEXTS } from "./i18n.ts";
 import { asDraft, pdfData, renderInvoicePdf } from "./pdf.ts";
+import { quotePdfData } from "./quote.ts";
 import { qrSvg } from "./qr.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { dunningSheetText, type DunningSheetData, type SheetData, sheetText } from "./sheet-text.ts";
@@ -81,10 +82,22 @@ describe("Zahlungslink auf der Rechnung (#1912)", () => {
     expect(mit).not.toContain("paypal.me");
   });
 
-  it("ist im PDF anklickbar", () => {
-    expect(Buffer.from(renderInvoicePdf(rechnung())).toString("latin1")).toContain(
+  it.each<[string, Partial<InvoiceDocument>]>([
+    ["Klassisch (rechnung.typ)", {}],
+    ["Klar (layout-basis.typ)", { layout: { id: "klar", optionen: { fassung: "standard" } } }],
+  ])("ist im PDF anklickbar: %s", (_name, kopf) => {
+    expect(Buffer.from(renderInvoicePdf(rechnung(kopf))).toString("latin1")).toContain(
       `(https://paypal.me/musterfoto/${betrag(rechnung().totals.gross)}EUR?n=2026-034)`,
     );
+  });
+});
+
+describe("Gesamtbetrag als Zahl (#1912)", () => {
+  it("steht auch auf dem Angebot in Cent", () => {
+    const { seller, buyer, lines, totals } = sampleDocument({});
+    const data = quotePdfData({ number: "AN-1", issueDate: "2026-10-01", validUntil: "2026-10-31", seller, buyer, lines, totals });
+    expect(data.totals.gross.value).toBe("17.409,58\u00a0€");
+    expect(data.totalAmount).toBe(1_740_958);
   });
 });
 
@@ -101,6 +114,17 @@ describe("Zahlungslink auf der Mahnung (#1912)", () => {
     intro: "Bitte zahlen.",
     closing: "Vielen Dank.",
   };
+
+  it.each<[string, Partial<DunningDocument>]>([
+    ["Klassisch (mahnung.typ)", {}],
+    ["Klar (layout-basis.typ)", { layout: { id: "klar", optionen: { fassung: "standard" } } }],
+  ])("ist im PDF anklickbar: %s", (_name, kopf) => {
+    expect(Buffer.from(buildDunningPdf({ ...mahnung, ...kopf })).toString("latin1")).toContain("(https://paypal.me/musterfoto/205.00EUR?n=2026-034)");
+  });
+
+  it("fehlt mit ausgeschaltetem Schalter", () => {
+    expect(dunningPdfData({ ...mahnung, options: { ...DEFAULT_OPTIONS, paymentLink: false } })).toMatchObject({ paymentLink: null, paymentLinkQr: null });
+  });
 
   it("fordert den offenen Betrag samt Gebühr, im Entwurf nur ein Platzhalter", () => {
     expect(dunningPdfData(mahnung)).toMatchObject({ paymentLink: "https://paypal.me/musterfoto/205.00EUR?n=2026-034", totalAmount: 20500 });
