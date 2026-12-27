@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { type Notice, useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { closeBankAccount, reopenBankAccount } from "../server/functions/bank-verbindungen.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -102,6 +103,7 @@ export function StillgelegteKonten({
   const router = useRouter();
   const reopenFn = useServerFn(reopenBankAccount);
   const { busy, notice, run } = useAction();
+  useFokusNachSperre(busy);
   if (accounts.length === 0) return null;
   return (
     <section className="card" aria-labelledby="stillgelegte-konten">

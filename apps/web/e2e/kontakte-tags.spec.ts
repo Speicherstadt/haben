@@ -286,6 +286,23 @@ test("Unberührtes Feld: Nach Umbenennen im zweiten Tab bringt das Speichern der
   await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Neuname"]);
 });
 
+test("Zusammenführen: Ein Fehler vom Umbenennen steht nicht mehr hinter dem Dialog (#4267)", async ({ page }) => {
+  await gehe(page, "/einstellungen?bereich=stammdaten");
+  const karte = page.getByRole("region", { name: "Tags", exact: true });
+  await karte.getByRole("button", { name: "Aktionen für Tag Neuname" }).click();
+  await page.getByRole("menuitem", { name: "Umbenennen" }).click();
+  const name = karte.getByRole("textbox", { name: "Neuer Name für „Neuname“" });
+  await name.fill("Stammkunde");
+  await name.press("Enter");
+  await expect(karte.getByRole("alert")).toBeVisible();
+  await name.press("Escape");
+  await karte.getByRole("button", { name: "Aktionen für Tag Neuname" }).click();
+  await page.getByRole("menuitem", { name: "Zusammenführen …" }).click();
+  await expect(page.getByRole("dialog", { name: "Tag „Neuname“ zusammenführen" })).toBeVisible();
+  // Über das Attribut: Hinter dem modalen Dialog findet getByRole nichts
+  await expect(karte.locator('[role="alert"]')).toHaveCount(0);
+});
+
 /** Zusammenführen von „Neuname“ abschicken, während der Server hängt; `scheitern` lässt die Anfrage danach abbrechen */
 async function zusammenfuehrenHaengt(page: Page) {
   await gehe(page, "/einstellungen?bereich=stammdaten");

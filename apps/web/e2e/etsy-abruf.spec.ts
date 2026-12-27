@@ -275,6 +275,19 @@ test("Konflikt an der Zeile des Kontos klären: Der Fokus geht auf die Meldung d
   await fokusAuf(page, page.getByRole("status").filter({ hasText: /^Etsy: Konflikt geklärt\.$/ }));
 });
 
+test("Neuer Konflikt beim Abruf an der Karte: „Konflikt geklärt.“ steht nicht mehr über den Konten (#4267)", async () => {
+  const meldung = page.getByRole("status").filter({ hasText: /^Etsy: Konflikt geklärt\.$/ });
+  await expect(meldung).toBeVisible();
+  verkauf = 2632;
+  await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(zeile().getByRole("button", { name: "Klären" })).toBeVisible();
+  await expect(meldung).toHaveCount(0);
+  // Der Test danach beginnt ohne offenen Konflikt
+  await zeile().getByRole("button", { name: "Klären" }).click();
+  await page.getByRole("dialog", { name: "Konflikt klären" }).getByRole("button", { name: "Klären" }).click();
+  await fokusAuf(page, meldung);
+});
+
 test("Konflikt klären nach dem Trennen: Der Fokus geht auf eine Meldung (#4267)", async () => {
   verkauf = 2645;
   await karte().getByRole("button", { name: "Jetzt abrufen" }).click();

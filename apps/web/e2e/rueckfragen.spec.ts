@@ -622,7 +622,14 @@ test("Einstellungen › Bank: „Wieder aufnehmen“ ersetzt die Meldung zum sti
   // Ohne Neuladen, wie nach einem Fehlgriff: Das Konto läuft wieder, dann darf dort nicht „ist stillgelegt“ stehen
   const liste = page.getByRole("region", { name: "Stillgelegte Konten" });
   await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
-  await liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" }).click();
+  const aufnehmen = liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" });
+  // Scheitert es, bleibt der Knopf, und der Fokus steht wieder darauf
+  await page.route("**/_serverFn/**", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await aufnehmen.press("Enter");
+  await expect(liste.getByRole("alert")).toBeVisible();
+  await fokusAuf(page, aufnehmen);
+  await page.unrouteAll({ behavior: "wait" });
+  await aufnehmen.press("Enter");
   await expect(konten.filter({ hasText: "Zweitkonto alt" })).toHaveCount(1);
   // Mit dem Eintrag verschwindet der Knopf, der Fokus geht auf die Meldung
   await fokusAuf(page, page.getByRole("status").filter({ hasText: "„Zweitkonto alt“ ist wieder aufgenommen." }));

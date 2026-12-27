@@ -50,7 +50,9 @@ export function useKontoAbruf(
   const fints = useFintsAbruf(data.fints, fintsZustand);
   const psp = usePspAbruf(data.zahlungsdienstleister);
   /** Ein Konflikt ist geklärt, bis zum nächsten Abruf oder zum Trennen */
-  const [geklaert, setGeklaert] = useState<Notice>(null);
+  const [geklaert, setGeklaert] = useState<{ kontoId: string; meldung: Notice } | null>(null);
+  // Etsy und vivid rufen in ihrem eigenen Abschnitt ab: Bringt das einen neuen Konflikt, stimmt die Meldung nicht mehr
+  const wiederOffen = geklaert !== null && konflikteVon(data, geklaert.kontoId).konflikte.length > 0;
 
   const finde = (z: Zugang) => ({
     eb: z.art === "enablebanking" ? data.sync.connections.find((c) => c.id === z.verbindungId) : undefined,
@@ -155,7 +157,7 @@ export function useKontoAbruf(
         {eb.bereich}
         {fints.bereich}
         {psp.bereich}
-        <NoticeBanner notice={geklaert} />
+        <NoticeBanner notice={wiederOffen ? null : (geklaert?.meldung ?? null)} />
       </>
     ),
   };
@@ -204,7 +206,7 @@ export function LoesungKnopf({
         konflikte={konflikte}
         disabled={abruf.beschaeftigt}
         quelle={quelle}
-        onGeklaert={(meldung) => abruf.setGeklaert({ ...meldung, text: `${karte.name}: ${meldung.text}` })}
+        onGeklaert={(meldung) => abruf.setGeklaert({ kontoId: karte.id, meldung: { ...meldung, text: `${karte.name}: ${meldung.text}` } })}
         label={loesung.label}
         className={klasse}
       />
