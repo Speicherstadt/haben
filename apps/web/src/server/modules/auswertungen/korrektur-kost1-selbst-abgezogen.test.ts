@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { FAELLE, kost1Korrektur, type Position, PV } from "./test-kost1-korrektur.ts";
+import { FAELLE, kost1Korrektur, LEHRE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -71,6 +71,61 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       expect((await steuer()).faellig).toEqual({ PV: 9_500 });
       await zahle(storno.id, -59_500, "2026-10-13");
       expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  /*
+   * Dazu 100,00 € „PV“ zu 7 % (1.416,00 €): Eine Zahlung vor der Verrechnung behält die Sätze der Rechnung und trifft den Rest darum
+   * nur zusammen, nicht je Satz. Bezahlt sind 1.297,00 € mit 191,44 € und 6,41 € Umsatzsteuer, alles „PV“, davon gehen 4,75 € ab.
+   */
+  const ZWEI_SAETZE = MIT_LEISTUNG_ODER_IST.filter((f) => f.leistung && f.versteuerung === "ist").flatMap((fall) =>
+    [true, false].flatMap((verrechnet) => ["einzelunternehmen", "gmbh"].map((rechtsform) => ({ ...fall, verrechnet, rechtsform }))),
+  );
+  it.each(ZWEI_SAETZE)(
+    "$rechtsform, $kontenrahmen/ist, verrechnet $verrechnet: Auch bei zwei Steuersätzen bleibt „LEHRE“ bei null",
+    async ({ verrechnet, rechtsform, ...fall }) => {
+      await firma(fall);
+      if (rechtsform === "gmbh") await u.sql`update company set rechtsform = 'gmbh', mehrere_betriebe = false`;
+      const id = await rechnung([PV, LEHRE, SIEBEN]);
+      const erste = await korrektur(id);
+      await zahle(id, 129_700, "2026-09-12");
+      if (verrechnet) await verrechne(id, erste, 11_900);
+      const zweite = await korrektur(id, wenigerPv);
+      await zahle(zweite, -2_975, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: 19_310 });
+      await zahle(zweite, -2_975, "2026-10-04");
+      expect((await steuer()).faellig).toEqual({ PV: 18_835 });
+    },
+    60_000,
+  );
+
+  // Die Hälfte von „LEHRE“ bleibt berechnet: 1.356,50 € bezahlt, zu 19 % 200,22 € im Verhältnis 1.000 : 50, zu 7 % 6,71 € bei „PV“
+  it.each(IST.filter((f) => f.leistung))(
+    "$kontenrahmen/ist: Bei zwei Steuersätzen teilt die Zahlung nach dem, was nach der Korrektur berechnet bleibt",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE, SIEBEN]);
+      await korrektur(id, [{ ...LEHRE, netto: -5_000 }]);
+      await zahle(id, 135_650, "2026-09-12");
+      await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: 19_265, LEHRE: 953 });
+    },
+    60_000,
+  );
+
+  // Nach Storno und voller Erstattung platzt die Zahlung: Der Kunde schuldet die Erstattung, −190,00 €, alles „PV“
+  it.each(FAELLE.filter((f) => f.leistung))(
+    "$kontenrahmen/$versteuerung: Zahlung nach der Erstattung des Stornos aufgehoben, „LEHRE“ bleibt bei null",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await korrektur(id);
+      const zahlung = await zahle(id, 119_000, "2026-09-12");
+      await zahle((await u.invoices.cancelInvoice(actor, id, "2026-10-10")).id, -119_000, "2026-10-12");
+      const [zeile] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zahlung}`;
+      await u.bank.reverseAllocation(actor, zeile!.id, "2026-10-13");
+      expect((await steuer()).faellig).toEqual({ PV: -19_000 });
     },
     60_000,
   );

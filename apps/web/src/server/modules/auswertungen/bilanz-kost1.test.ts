@@ -269,4 +269,22 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     await zahle(gutschrift, -5_950, "2026-10-07");
     expect((await steuer()).faellig).toEqual({ PV: 9_500 });
   });
+  it.each(IST)("$kontenrahmen/ist: Skonto und Zahlung vor der Korrektur, dann wird sie zur Hälfte erstattet", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await buche("skonto", id, 13_090, "2026-09-05");
+    await zahle(id, 65_450, "2026-09-06");
+    // 654,50 € nach allen Erlösen: 95,00 € und 9,50 €. Die 59,50 € sind ganz für „LEHRE“
+    await zahle(await korrektur(id), -5_950, "2026-10-06");
+    expect((await steuer()).faellig).toEqual({ PV: 9_500 });
+  });
+  it.each(IST)("$kontenrahmen/ist: Skonto vor und nach der Verrechnung, die nächste Teilzahlung ist ganz für „PV“", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await buche("skonto", id, 13_090, "2026-09-05");
+    await verrechne(id, await korrektur(id), 11_900);
+    await buche("skonto", id, 2_380);
+    await zahle(id, 59_500, "2026-10-06");
+    expect((await steuer()).faellig).toEqual({ PV: 9_500 });
+  });
 });
