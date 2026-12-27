@@ -1,6 +1,17 @@
 // Das Bezahlte einer Rechnung mit Korrekturen je Satz und KOST1, für ihre Umbuchungen (#4268)
 
-import { type Kost1JeSatz, kost1AlsGewichte, kost1Anteile, kost1Geteilt, kost1Negiert, kost1Summe, kost1WieRest, type TaxShare } from "@haben/core";
+import {
+  type BasisPoints,
+  type Kost1JeSatz,
+  type Kost1Teil,
+  kost1AlsGewichte,
+  kost1Anteile,
+  kost1Geteilt,
+  kost1Negiert,
+  kost1Summe,
+  kost1WieRest,
+  type TaxShare,
+} from "@haben/core";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
@@ -59,33 +70,62 @@ function erloeseBeiZahlung(q: Db | Tx, zeilen: readonly Zahlung[]) {
   };
 }
 
+type Brutto = { kost1: string | null; betrag: number };
+const brutto = (stand: Kost1JeSatz, rate?: BasisPoints): Brutto[] =>
+  (rate === undefined ? [...stand.values()].flat() : (stand.get(rate) ?? [])).map(({ kost1, base, tax }) => ({ kost1, betrag: base + tax }));
+const bruttoSumme = (betraege: readonly Brutto[]) => betraege.reduce((summe, { betrag }) => summe + betrag, 0);
+
+/** Verteilt vom Rest eines Satzes nach `vorrang`, jeder KOST1 höchstens bis zu dem, was ihr brutto noch fehlt; der Rest bleibt übrig */
+function vergib(rest: TaxShare | undefined, vorrang: readonly Brutto[], fehlt: readonly Brutto[]): Kost1JeSatz {
+  if (!rest) return new Map();
+  const offen = (kost1: string | null) => bruttoSumme(fehlt.filter((f) => f.kost1 === kost1));
+  const empfaenger = vorrang.map(({ kost1, betrag }) => ({ kost1, betrag: Math.max(0, Math.min(betrag, offen(kost1))) }));
+  const ganz = rest.base + rest.tax;
+  const betrag = Math.min(ganz, bruttoSumme(empfaenger));
+  if (betrag <= 0) return new Map();
+  const tax = Math.round((rest.tax * betrag) / ganz);
+  const gewichte = new Map([[rest.rate, empfaenger]]);
+  return kost1Geteilt([{ rate: rest.rate, base: betrag - tax, tax }], { entgelt: gewichte, steuer: gewichte });
+}
+
 /**
  * Das Bezahlte (`stand`) je KOST1, wenn zusammen alles erledigt ist: Brutto ist gezahlt, was nach Korrekturen und Ausbuchungen zu zahlen
  * bleibt (`entgelt`). Je Satz geht das oft nicht auf, vor der Verrechnung behält eine Zahlung die Sätze der Rechnung. Jede KOST1 hat dann
- * brutto genau ihr Entgelt bekommen: Zu jedem Satz zählt zuerst das Entgelt; was dort mehr bezahlt ist, gehört den KOST1, denen es bei
- * den anderen Sätzen fehlt. Fehlt es keiner, gleichen sich zu viel Bezahltes und zu viel Erstattetes aus und gehen nach dem Entgelt.
- * Ist nicht alles erledigt oder bleibt kein Entgelt, ist das Ergebnis leer.
+ * brutto genau ihr Entgelt bekommen, nacheinander aus:
+ * 1. Sätzen, zu denen mehr bezahlt ist als berechnet: ihr Entgelt dort, dann das, was ihr zu dem Satz schon zugefallen war
+ * 2. den übrigen Sätzen: ihr Entgelt dort
+ * 3. dem, was übrig ist. Fehlt es keiner mehr, gleichen sich zu viel Bezahltes und zu viel Erstattetes aus und gehen nach dem Entgelt,
+ *    ohne Entgelt nach der `rechnung`.
+ * Ist nicht alles erledigt, ist das Ergebnis leer.
  */
-function allesErledigt(stand: Kost1JeSatz, entgelt: Kost1JeSatz): Kost1JeSatz {
-  const brutto = (saldo: Kost1JeSatz) => [...saldo.values()].flat().map(({ kost1, base, tax }) => ({ kost1, betrag: base + tax }));
-  const summe = (betraege: readonly { betrag: number }[]) => betraege.reduce((s, { betrag }) => s + betrag, 0);
-  if (summe(brutto(stand)) !== summe(brutto(entgelt))) return new Map();
+function allesErledigt(stand: Kost1JeSatz, entgelt: Kost1JeSatz, rechnung: Kost1JeSatz): Kost1JeSatz {
+  if (bruttoSumme(brutto(stand)) !== bruttoSumme(brutto(entgelt))) return new Map();
   const berechnet = new Map(kost1Anteile(entgelt).map(({ rate, base }) => [rate, Math.abs(base)]));
-  const zuViel = ({ rate, base }: TaxShare) => !berechnet.get(rate) || Math.abs(base) > berechnet.get(rate)!;
   const bezahlt = kost1Anteile(stand);
-  const gedeckt = kost1Summe(
-    new Map(bezahlt.filter(zuViel).map(({ rate }) => [rate, entgelt.get(rate) ?? []])),
-    kost1Geteilt(
-      bezahlt.filter((anteil) => !zuViel(anteil)),
-      kost1AlsGewichte(entgelt),
-    ),
+  const zuViel = bezahlt.filter(({ rate, base }) => !berechnet.get(rate) || Math.abs(base) > berechnet.get(rate)!).map(({ rate }) => rate);
+  const uebrig = (verteilt: Kost1JeSatz) => zusammen([...bezahlt, ...kost1Anteile(minus(verteilt))]).filter(({ base, tax }) => base !== 0 || tax !== 0);
+  const fehlt = (verteilt: Kost1JeSatz) => brutto(kost1Summe(entgelt, minus(verteilt)));
+
+  const zugefallen = kost1Summe(stand, minus(entgelt));
+  const stufen = [
+    ...zuViel.map((rate) => ({ rate, vorrang: brutto(zugefallen, rate) })),
+    ...bezahlt.filter(({ rate }) => !zuViel.includes(rate)).map(({ rate }) => ({ rate, vorrang: brutto(entgelt, rate) })),
+  ];
+  const verteilt = stufen.reduce<Kost1JeSatz>(
+    (bisher, { rate, vorrang }) =>
+      kost1Summe(
+        bisher,
+        vergib(
+          uebrig(bisher).find((rest) => rest.rate === rate),
+          vorrang,
+          fehlt(bisher),
+        ),
+      ),
+    new Map(zuViel.map((rate) => [rate, entgelt.get(rate) ?? []])),
   );
-  const uebrig = zusammen([...bezahlt, ...kost1Anteile(minus(gedeckt))]).filter(({ base, tax }) => base !== 0 || tax !== 0);
-  const fehlt = brutto(kost1Summe(entgelt, minus(gedeckt)));
-  const empfaenger = summe(fehlt) === 0 ? brutto(entgelt) : fehlt;
-  if (summe(empfaenger) === 0) return new Map();
-  const gewichte = new Map(uebrig.map(({ rate }) => [rate, empfaenger]));
-  return kost1Summe(gedeckt, kost1Geteilt(uebrig, { entgelt: gewichte, steuer: gewichte }));
+  const empfaenger = [fehlt(verteilt), brutto(entgelt), brutto(rechnung)].find((betraege) => bruttoSumme(betraege) !== 0) ?? [];
+  const gewichte = new Map(bezahlt.map(({ rate }) => [rate, empfaenger]));
+  return kost1Summe(verteilt, kost1Geteilt(uebrig(verteilt), { entgelt: gewichte, steuer: gewichte }));
 }
 
 /** Das Bezahlte je Beleg vor und nach einer Zeile */
@@ -97,6 +137,7 @@ interface Verlauf {
 /**
  * Nimmt eine aufgehobene Zeile aus dem Bezahlten je Beleg. Hat sich dort seitdem nichts geändert, gilt wieder der Stand davor, samt dem,
  * was sie umverteilt hat. Sonst haben spätere Zeilen auf ihr aufgebaut: Dann geht die Zahlung im Verhältnis dessen ab, was jetzt da ist.
+ * Bleibt auf dem Beleg nichts bezahlt, ist auch nichts umverteilt.
  */
 function nimmZurueck(bezahlt: Map<string, Kost1JeSatz>, { invoiceId, kind, shares }: Zahlung, { vorher, nachher }: Verlauf) {
   const geaendert = [...nachher.keys()].filter((id) => nachher.get(id) !== vorher.get(id));
@@ -106,10 +147,24 @@ function nimmZurueck(bezahlt: Map<string, Kost1JeSatz>, { invoiceId, kind, share
   }
   if (kind !== "payment") return;
   const jetzt = bezahlt.get(invoiceId) ?? new Map();
+  const danach = zusammen([...kost1Anteile(jetzt), ...shares]);
+  if (danach.every(({ base, tax }) => base === 0 && tax === 0)) {
+    bezahlt.set(invoiceId, new Map());
+    return;
+  }
   const ihrTeil = kost1Summe(nachher.get(invoiceId) ?? new Map(), minus(vorher.get(invoiceId) ?? new Map()));
   const teilbar = new Set(kost1Anteile(jetzt).flatMap(({ rate, base }) => (base === 0 ? [] : [rate])));
-  const bleibt = zusammen([...kost1Anteile(jetzt), ...shares]).filter(({ rate }) => teilbar.has(rate));
+  const bleibt = danach.filter(({ rate }) => teilbar.has(rate));
   bezahlt.set(invoiceId, new Map([...kost1Summe(jetzt, minus(ihrTeil)), ...kost1Geteilt(bleibt, kost1AlsGewichte(jetzt))]));
+}
+
+/**
+ * Das Bezahlte einer Rechnung je KOST1. `ohneKost1`: die Sätze, zu denen einer Position ohne KOST1 je etwas zugefallen ist, auch wenn
+ * jeder Erlös des Satzes eine trägt (allesErledigt). Was dort ohne KOST1 gebucht ist, ist darum kein Altbestand.
+ */
+interface Bezahltes {
+  bezahlt: Kost1JeSatz;
+  ohneKost1: Kost1JeSatz;
 }
 
 /**
@@ -119,7 +174,7 @@ function nimmZurueck(bezahlt: Map<string, Kost1JeSatz>, { invoiceId, kind, share
  * erledigt, auch vor der Verrechnung, steht bei jeder KOST1, was ihr zusteht (kost1WieRest, allesErledigt). Was das umverteilt, gehört zur
  * Rechnung: Deren Storno erstattet danach. Eine Ausbuchung teilt sich selbst (ausbuchungKost1, bei Bilanzierung abgegrenzteAusbuchung).
  */
-export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, kette: Kette, belegteErloese: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {
+export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, kette: Kette, belegteErloese: readonly Kost1JeSatz[]): Promise<Bezahltes> {
   const belegeBisher = belegeBis(kette, belegteErloese);
   const belege = new Map(kette.invoices.map((i) => [i.id, i]));
   // Ein Ersatz führt die Zahlungen der ersetzten Rechnung weiter (invoicePaymentGroups), und verrechnet wird mit ihm
@@ -131,6 +186,7 @@ export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan
   const erloese = erloeseBeiZahlung(q, zeilen);
 
   const bezahlt = new Map<string, Kost1JeSatz>();
+  const ohneKost1 = new Map<BasisPoints, readonly Kost1Teil[]>();
   const ausgebucht = new Map<string, { beleg: string; teil: Kost1JeSatz }>();
   const ausbuchungenAuf = (beleg?: string) => kost1Summe(...[...ausgebucht.values()].filter((a) => !beleg || a.beleg === beleg).map((a) => a.teil));
   const dazu = (beleg: string, teil: Kost1JeSatz) => bezahlt.set(beleg, kost1Summe(bezahlt.get(beleg) ?? new Map(), teil));
@@ -149,7 +205,9 @@ export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan
   const gleicheAus = (bis: number) => {
     const stand = kost1Summe(...bezahlt.values());
     const entgelt = kost1Summe(...belegeBisher(bis), minus(ausbuchungenAuf()));
-    const erledigt = new Map([...stand, ...allesErledigt(stand, entgelt), ...kost1WieRest(kost1Anteile(stand), entgelt)]);
+    const alles = allesErledigt(stand, entgelt, belegteErloese[0]!);
+    for (const [rate, teile] of alles) if (teile.some(({ kost1 }) => !kost1)) ohneKost1.set(rate, teile);
+    const erledigt = new Map([...stand, ...alles, ...kost1WieRest(kost1Anteile(stand), entgelt)]);
     const umverteilt = kost1Summe(erledigt, minus(stand));
     if ([...umverteilt.values()].some((teile) => teile.length > 0)) dazu(rechnung.id, umverteilt);
   };
@@ -172,5 +230,5 @@ export async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan
     gleicheAus(zeile.createdAt);
     verlauf.set(zeile.id, { vorher, nachher: new Map(bezahlt) });
   }
-  return kost1Summe(...bezahlt.values());
+  return { bezahlt: kost1Summe(...bezahlt.values()), ohneKost1 };
 }
