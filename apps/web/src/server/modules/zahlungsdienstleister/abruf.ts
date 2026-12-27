@@ -195,11 +195,13 @@ async function stillgelegtesKonto(bankAccountId: string | null) {
 const mitStand = (lieferung: Lieferung, coveredTo: string): Lieferung => ({ ...lieferung, input: { ...lieferung.input, coveredTo } });
 
 /**
- * Fehler, wenn die Verbindung während des Abrufs entfernt oder geändert wurde: Ihr Konto kann schon einer anderen gehören. Erst
- * nach `storeBatch`, das das Konto sperrt: dieselbe Reihenfolge der Sperren wie beim Speichern einer Verbindung.
+ * Fehler, wenn die Verbindung während des Abrufs entfernt oder geändert wurde: Ihr Konto kann schon einer anderen gehören. Sperrt
+ * erst das Konto, dann die Verbindung, wie beim Speichern einer Verbindung, und beides vor `storeBatch`: Das nimmt die Sperre des
+ * Audit-Logs, auf die auch das Entfernen einer Verbindung wartet.
  */
 async function verbindungBesteht(tx: Tx, row: Verbindung["row"], kontoId: string) {
   const c = schema.pspConnections;
+  await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, kontoId)).for("update");
   const [besteht] = await tx
     .select({ id: c.id })
     .from(c)
@@ -221,9 +223,8 @@ async function speichern(actor: string, { row }: Verbindung, kontoId: string, li
   let imported: Awaited<ReturnType<typeof storeBatch>>;
   try {
     imported = await withActor(actor, async (tx) => {
-      const gespeichert = await storeBatch(tx, input, kontoId);
       await verbindungBesteht(tx, row, kontoId);
-      return gespeichert;
+      return storeBatch(tx, input, kontoId);
     });
   } catch (error) {
     // Abgelehnt (Vertrag oder Konflikt): gespeichert ist nichts, der Grund steht wie bei Enable Banking im Importprotokoll
