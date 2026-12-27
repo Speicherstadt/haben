@@ -133,6 +133,15 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Personenkonten aus Kunden- und Lieferan
     expect(geaendert.kreditorNr).toBe(71234);
   });
 
+  it("schlägt für einen neuen Kunden ohne Kundennummer die vor, die Haben ihm beim Anlegen gibt", async () => {
+    await schalter(true);
+    await sql`update company set customer_number_format = '{NNNNN}', customer_number_next = 10050`;
+    const vorschlag = await vergabe.naechstePersonenkonten({ kundennummer: "", kundennummerVergeben: true });
+    const neu = await contacts.createContact(actor, input("Neu GmbH"), undefined, ["debitor"]);
+    expect([vorschlag.debitor, neu.debitorNr]).toEqual([10050, 10050]);
+    expect((await vergabe.naechstePersonenkonten({ kundennummer: "" })).debitor).toBe(10051);
+  });
+
   it("schlägt im Formular dieselbe Nummer vor, die das Speichern nimmt", async () => {
     await schalter(true);
     await anlegen("Bestand GmbH", { debitorNr: 10005 });

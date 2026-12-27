@@ -10,6 +10,7 @@ import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, type Db, schema, type Tx } from "../../db/index.ts";
 import { ContactError } from "./contact-feldpruefung.ts";
+import { customerNumbering } from "./customer-numbers.ts";
 import { lockLedgerAccounts, reservedLedgerAccount, reservedOwner, reserveLedgerAccounts, SAMMELKREDITOR_SOURCE } from "./reserved-ledger-accounts.ts";
 
 /*
@@ -123,9 +124,14 @@ const keineFreieNummer = (rolle: PersonenkontoRolle) => {
 
 /**
  * Die Nummern, die ein Kontakt als Nächstes bekäme, für das Kontaktformular (#1439); null = Bereich voll. Nur ein Vorschlag
- * ohne Sperre: Fest vergibt erst das Speichern (personenkontenVergeben).
+ * ohne Sperre: Fest vergibt erst das Speichern (personenkontenVergeben). `kundennummerVergeben`: neuer Kontakt ohne eigene
+ * Kundennummer; dann zählt die, die er beim Anlegen bekommt (takeCustomerNumber).
  */
-export async function naechstePersonenkonten(kontakt: Kontaktnummern = {}): Promise<Record<PersonenkontoRolle, number | null>> {
+export async function naechstePersonenkonten({
+  kundennummerVergeben = false,
+  ...nummern
+}: Kontaktnummern & { kundennummerVergeben?: boolean | undefined } = {}): Promise<Record<PersonenkontoRolle, number | null>> {
+  const kontakt = kundennummerVergeben ? { ...nummern, kundennummer: (await customerNumbering()).preview } : nummern;
   const [debitor, kreditor] = await Promise.all([naechsteFuer(db, "debitor", kontakt), naechsteFuer(db, "kreditor", kontakt)]);
   return { debitor, kreditor };
 }

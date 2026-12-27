@@ -143,7 +143,7 @@ export function ContactForm({
   };
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
-  const personenkonten = usePersonenkonten(initial, weitereOffen, contact ? null : nextNumber);
+  const personenkonten = usePersonenkonten(initial, weitereOffen, !contact);
   // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit Zurückleeren nicht als Änderung zählt
   const [kommunikation, setKommunikationState] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
   const [ausgangsKommunikation] = useState(() => kommunikationStand(kommunikation));
