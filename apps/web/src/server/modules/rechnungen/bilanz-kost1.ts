@@ -51,17 +51,33 @@ export async function abgegrenzteErloese(q: Db | Tx, invoiceId: string): Promise
 }
 
 /**
- * Skonto oder Forderungsausfall je KOST1. Die Buchung nennt sie hier nicht, darum gerechnet wie ausbuchungKost1 bei EÜR: nach den
- * Erlösen, die ihr die Korrekturen bis dahin lassen (`entgelt`), zusammen mit den früheren Ausbuchungen.
+ * Die Belege als Gewichte, ohne ihre Teile zusammenzuzählen: Nimmt eine Korrektur den Umsatz einer KOST1 oder den ohne KOST1 ganz
+ * zurück, gleicht die nächste Ausbuchung noch aus, was eine frühere dort gemindert hat (folgeKost1).
  */
-export function abgegrenzteAusbuchung(entgelt: Kost1JeSatz, fruehere: Kost1JeSatz, shares: readonly TaxShare[]): Kost1JeSatz {
-  const gewichte = kost1AlsGewichte(entgelt);
+const alsGewichte = (belege: readonly Kost1JeSatz[]) =>
+  kost1AlsGewichte(new Map(belege.flatMap((b) => [...b.keys()]).map((rate) => [rate, belege.flatMap((b) => b.get(rate) ?? [])])));
+
+/**
+ * Skonto oder Forderungsausfall je KOST1. Die Buchung nennt sie hier nicht, darum gerechnet wie ausbuchungKost1 bei EÜR: nach den
+ * Erlösen, die ihr die Korrekturen bis dahin lassen (`belege` bis dahin), zusammen mit den früheren Ausbuchungen.
+ */
+export function abgegrenzteAusbuchung(belege: readonly Kost1JeSatz[], fruehere: Kost1JeSatz, shares: readonly TaxShare[]): Kost1JeSatz {
+  const gewichte = alsGewichte(belege);
   const teile = folgeKost1(gewichte.entgelt, kost1Anteile(fruehere), shares, { steuerGewichte: gewichte.steuer, gebucht: fruehere });
   return new Map(shares.map((share) => [share.rate, kost1Teile(teile, share)]));
 }
 
-/** Die Ausbuchungen der Kette je KOST1. `belege`: Erlöse und Steuer von Rechnung und Korrekturen, in der Reihenfolge der Kette */
-export async function abgegrenzteAusbuchungen(q: Db | Tx, { korrekturen, invoices }: Kette, belege: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {
+/**
+ * Skonto und Forderungsausfall je KOST1. Ihre Buchung nennt sie hier nicht, darum gerechnet wie ausbuchungKost1 bei EÜR: jede
+ * Ausbuchung nach den Erlösen, die ihr die Korrekturen bis dahin lassen, zusammen mit den früheren. `belege`: Erlöse und Steuer von
+ * Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe Schritt erst noch bucht (#4180).
+ */
+export async function abgegrenzteAusbuchungen(
+  q: Db | Tx,
+  { korrekturen, invoices }: Kette,
+  belege: readonly Kost1JeSatz[],
+  danach: readonly TaxShare[] = [],
+): Promise<Kost1JeSatz> {
   const w = schema.writeOffs;
   const aufhebung = alias(w, "aufhebung");
   const ausbuchungen = await q
@@ -80,10 +96,12 @@ export async function abgegrenzteAusbuchungen(q: Db | Tx, { korrekturen, invoice
       ),
     )
     .orderBy(asc(w.createdAt), asc(w.id));
+  const gebuchte = ausbuchungen.map(({ taxShares, createdAt }) => ({
+    shares: taxShares ?? [],
+    bisDahin: belege.filter((_, i) => i === 0 || (korrekturen[i - 1]!.lockedAt ?? createdAt) < createdAt),
+  }));
   const gemindert: Kost1JeSatz[] = [];
-  for (const { taxShares, createdAt } of ausbuchungen) {
-    const bisDahin = belege.filter((_, i) => i === 0 || (korrekturen[i - 1]!.lockedAt ?? createdAt) < createdAt);
-    gemindert.push(abgegrenzteAusbuchung(kost1Summe(...bisDahin), kost1Summe(...gemindert), taxShares ?? []));
-  }
+  for (const { shares, bisDahin } of [...gebuchte, { shares: danach, bisDahin: belege }])
+    gemindert.push(abgegrenzteAusbuchung(bisDahin, kost1Summe(...gemindert), shares));
   return kost1Summe(...gemindert);
 }
