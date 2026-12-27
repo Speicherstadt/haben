@@ -247,6 +247,7 @@ export const MIT_DATEN_DATEIEN = [
   "datumsfelder.spec.ts",
   "einstellungen-export.spec.ts",
   "firmenname.spec.ts",
+  "formular-dialog.spec.ts",
   "formularhinweise.spec.ts",
   "fundstellen.spec.ts",
   "handy-felder.spec.ts",
