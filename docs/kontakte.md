@@ -14,6 +14,7 @@ Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**. Es gibt 
 | Name oder Firma | Pflicht |
 | Rolle | **Kunde**, **Lieferant** oder beides; mindestens eine. Kunden stehen bei Rechnungen, Angeboten, Serienrechnungen und Textbausteinen zur Auswahl, Lieferanten bei den [Belegen](belege.md) und Dauerbelegen. |
 | Sammelkontakt | Nur für Kunden: ein Kontakt für viele Privatkunden, etwa „Webshop-Kunden“. Rechnungen eines Webshops an Käufer ohne USt-IdNr. lassen sich ihm zuordnen, ohne für jede Person einen Kontakt anzulegen ([Sammelkontakt für Privatkunden](rechnungen.md#sammelkontakt-für-privatkunden)). Wer die Rolle Kunde abwählt, verliert das Kennzeichen. |
+| Kundenart | Nur für Kunden: **Privatperson**, eine Rechtsform wie **GmbH** oder **Einzelunternehmen**, oder **Ungeklärt**. „Ungeklärt“ gilt, bis du etwas wählst; Haben schließt weder aus dem Namen noch aus der USt-IdNr. auf die Kundenart. Wer die Rolle Kunde abwählt, behält sie gespeichert. Bestellt ein Geschäftskunde auch privat, leg dafür einen eigenen Kontakt an. Ein [Angebot](angebote.md#angebot-schreiben) übernimmt die Kundenart, an Rechnungen und Umsatzsteuer ändert sie nichts. |
 | Tags | Zum Ordnen und Filtern, siehe [Tags](#tags). |
 | Lieferantennummer | Frei, z. B. deine Kundennummer beim Lieferanten. Die Nummer, unter der ein Kunde dich führt, gehört in **Unsere Lieferantennummer bei diesem Kunden**. |
 | Kundennummer | Erscheint auf der Rechnung und in der E-Rechnung. Mit einem Format unter **Einstellungen › Rechnungen › Kundennummern** vergibt Haben sie beim Anlegen selbst, wenn du das Feld leer lässt (siehe unten). |
@@ -190,7 +191,11 @@ Deutsche Nummern bestätigt das BZSt nicht. Mit `HABEN_EVATR=off` ([Umgebungsvar
 
 ## Rechnungen und Belege am Kontakt
 
-**Vom Kontakt aus abrechnen.** Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen. Oben auf der Detailseite eines Kunden öffnet **Rechnung schreiben** einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der vorausgewählte [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer. **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
+**Vom Kontakt aus abrechnen.** Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen. Oben auf der Detailseite eines Kunden stehen:
+
+- **Rechnung schreiben** öffnet einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der vorausgewählte [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer.
+- **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
+- **Offene Rechnungen senden** schickt dem Kunden [alle offenen auf einem Blatt](rechnungen-zahlung.md#offene-rechnungen-senden); der Knopf steht dort, solange eine Rechnung offen ist, auch wenn **Rechnungen schreiben** ausgeschaltet ist.
 
 Unter dem Formular zeigt die Detailseite, was mit dem Kontakt gelaufen ist:
 

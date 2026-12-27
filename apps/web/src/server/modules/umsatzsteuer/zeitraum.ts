@@ -37,7 +37,8 @@ import { zmJahrGrenzen } from "./zm-jahr.ts";
 /*
  * Voranmeldungszeitraum je Jahr (§ 18 Abs. 2 UStG). Das Finanzamt legt ihn fest; Haben speichert, was der Nutzer einträgt,
  * und schlägt aus der Steuer des Vorjahres einen Zeitraum vor. Gesendete Voranmeldungen bleiben, wie sie sind: Eine
- * Einstellung, zu der eine gesendete nicht mehr passt, lehnt Haben ab.
+ * Einstellung, zu der eine gesendete nicht mehr passt, lehnt Haben ab, ebenso solange eine solche unterwegs oder ungeklärt ist
+ * (#4294): Sonst gingen dieselben Umsätze für Monat und Quartal hinaus.
  */
 
 export { loadFrequencies };
@@ -111,9 +112,9 @@ export function withFrequency(settings: readonly VatFrequencySetting[], input: F
 
 /**
  * Speichert den Zeitraum ab Jahr und Monat. Abgelehnt, wenn danach eine gesendete Voranmeldung nicht mehr zu ihrem
- * Zeitraum passt oder eine abgegebene Zusammenfassende Meldung nicht mehr zu ihrem. Entwürfe für Zeiträume, die es danach nicht mehr gibt, bleiben stehen (mit ihrem Prüfverlauf), lassen
- * sich aber nicht mehr senden; `orphanedDrafts` nennt sie. `zmGrenzen` warnt, wenn die Buchungen gegen die jährliche
- * Zusammenfassende Meldung sprechen.
+ * Zeitraum passt oder eine abgegebene Zusammenfassende Meldung nicht mehr zu ihrem. Entwürfe für Zeiträume, die es danach
+ * nicht mehr gibt, bleiben stehen (mit ihrem Prüfverlauf), lassen sich aber nicht mehr senden; `orphanedDrafts` nennt sie.
+ * `zmGrenzen` warnt, wenn die Buchungen gegen die jährliche Zusammenfassende Meldung sprechen.
  */
 export async function saveFrequency(actor: string, input: FrequencyInput): Promise<{ orphanedDrafts: string[]; zmGrenzen: string[] }> {
   const gespeichert = await withActor(actor, async (tx) => {
@@ -163,11 +164,20 @@ async function zmWechselSperren(tx: Tx, settings: readonly VatFrequencySetting[]
 export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<{ orphanedDrafts: string[] }> {
   const settings = await loadFrequencies(tx);
   const { input, next } = mitZmWahl(settings, eingabe);
+  // Erst schreiben, dann prüfen: Das Schreiben nimmt über das Audit-Log die Sperre der Hash-Kette und wartet damit auf jede
+  // Voranmeldung, die gerade angelegt oder festgeschrieben wird. Ein Entwurf, der erst danach entsteht, lässt sich nicht mehr
+  // senden, weil dann die neue Einstellung gilt; eine Ablehnung nimmt das Schreiben zurück
+  await tx.delete(schema.vatFrequencies).where(and(eq(schema.vatFrequencies.year, input.year), gte(schema.vatFrequencies.fromMonth, input.fromMonth)));
+  await tx.insert(schema.vatFrequencies).values({ ...input, updatedAt: new Date() });
   const returns = await tx
     .select({ id: schema.vatReturns.id, year: schema.vatReturns.year, month: schema.vatReturns.month, status: schema.vatReturns.status })
     .from(schema.vatReturns)
     .where(gte(schema.vatReturns.year, input.year));
   const conflicts = returns.filter((r) => !periodMatchesFrequency(next, r));
+  await sendesperrenFreiHalten(
+    tx,
+    conflicts.map((r) => SPERRE.ustva(r.id)),
+  );
   const sent = conflicts.filter((r) => r.status === "sent");
   if (sent.length > 0) {
     const labels = [...new Set(sent.map((r) => periodLabel(r)))].join(", ");
@@ -175,11 +185,8 @@ export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<
       `Für ${labels} ist schon eine Voranmeldung gesendet, die zu diesem Zeitraum nicht passt. Gesendete Voranmeldungen bleiben, wie sie sind; wähle den Wechsel ab einem späteren Quartal.`,
     );
   }
-  // Erst sperren, dann lesen: So zählt auch eine Meldung, die eben noch unterwegs war
   await zmWechselSperren(tx, settings, next, input.year);
   await gemeldeteZmPruefen(tx, next, input.year);
-  await tx.delete(schema.vatFrequencies).where(and(eq(schema.vatFrequencies.year, input.year), gte(schema.vatFrequencies.fromMonth, input.fromMonth)));
-  await tx.insert(schema.vatFrequencies).values({ ...input, updatedAt: new Date() });
   return { orphanedDrafts: conflicts.map((r) => periodLabel(r)) };
 }
 

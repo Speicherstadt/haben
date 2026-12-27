@@ -105,4 +105,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // Datei hat keinen; die Instanz behält ihren (firmendatenUebernehmen).
 // 56: Zahlungslink und seine Beschriftung in den Firmendaten (#1912). Eine ältere Datei hat keinen; die Firma behält ihren
 // (companySchema in stammdaten/company.ts, die Felder sind optional).
-export const SETTINGS_EXPORT_VERSION = 56;
+// 57: Kundenart am Kontakt (kundenart, #781). Eine ältere Datei hat keine; ihre Kunden kommen als „ungeklaert“ an (contactSchema in
+// stammdaten/contact-input.ts, das Feld ist optional).
+// 58: E-Mail-Vorlage „Offene Rechnungen“ (#4060). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz
+// kennt die Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
+export const SETTINGS_EXPORT_VERSION = 58;
