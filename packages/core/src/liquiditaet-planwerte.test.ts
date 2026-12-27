@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PlanQuellePosten } from "./bwa-plan-bekannt.ts";
 import type { PlanZeile } from "./bwa-plan-zeilen.ts";
-import { planSteuersatz, planSteuersatzWaehlbar, planwertePosten, type PlanwerteEingabe } from "./liquiditaet-planwerte.ts";
+import { planSteuersatz, planSteuersatzWaehlbar, planwertePosten, type PlanDeckung, type PlanwerteEingabe } from "./liquiditaet-planwerte.ts";
 
 /* Rest des Plans in der Liquiditätsvorschau (#3933). Alle Beträge sind erfunden. */
 
@@ -11,7 +10,12 @@ const zeile = (kostenart: PlanZeile["kostenart"], betrag: number, over: Partial<
   ...over,
 });
 const vertrag = (kostenart: PlanZeile["kostenart"], betrag: number) => zeile(kostenart, betrag, { herkunft: "dauerbeleg", herkunftId: "vertrag", basis: null });
-const gedeckt = (kostenart: PlanQuellePosten["kostenart"], datum: string, betrag: number): PlanQuellePosten => ({ kostenart, datum, betrag });
+const gedeckt = (kostenart: PlanDeckung["kostenart"], datum: string, betrag: number, vertrag: string | null = null): PlanDeckung => ({
+  kostenart,
+  datum,
+  betrag,
+  vertrag,
+});
 
 const posten = (zeilen: PlanZeile[], over: Partial<PlanwerteEingabe> = {}) =>
   planwertePosten({
@@ -24,7 +28,7 @@ describe("planwertePosten (#3933)", () => {
   it("setzt den Plan brutto und geschätzt auf den letzten Werktag des Monats", () => {
     expect(posten([zeile("erloese", 100_000)])[0]).toEqual({
       ...{ datum: "2027-01-29", betrag: 119_000, richtung: "ein", sicherheit: "geschaetzt" },
-      text: "Umsatzerlöse, Rest aus dem Plan für Januar 2027",
+      text: "Umsatzerlöse, Rest für Januar 2027",
       quelle: { art: "planeinnahme", id: "2027-erloese" },
       steuer: { betrag: 19_000, datum: "2027-01-29" },
     });
@@ -39,16 +43,29 @@ describe("planwertePosten (#3933)", () => {
     expect(kurz([zeile("raum", 50_000)], { gedeckt: g })).toEqual([["2027-01-29", "aus", 20_000, 0]]);
   });
 
-  it("rechnet Verträge nur gegen: Ihr eigener Planbetrag kommt nie dazu, auch nicht nach ihrem Ende", () => {
+  it("lässt geplante Verträge außen vor: Ihr Betrag kommt nie dazu, und ihre Zahlungen decken nur sie selbst", () => {
     const plan = [vertrag("raum", 80_000), zeile("raum", 20_000)];
-    // Der Vertrag zahlt wie geplant, er ist teurer geworden, er ist beendet
-    for (const [betrag, rest] of [
-      [80_000, 20_000],
-      [90_000, 10_000],
-      [0, 20_000],
-    ] as const)
-      expect(kurz(plan, { monate: ["2027-02-01"], gedeckt: [gedeckt("raum", "2027-02-03", betrag)] })).toEqual([["2027-02-26", "aus", rest, 0]]);
+    // Der Vertrag zahlt wie geplant, ist teurer geworden oder zahlt nicht vom Konto (beendet, privat)
+    for (const betrag of [80_000, 90_000, 0])
+      expect(kurz(plan, { monate: ["2027-02-01"], gedeckt: [gedeckt("raum", "2027-02-03", betrag, "vertrag")] })).toEqual([["2027-02-26", "aus", 20_000, 0]]);
     expect(posten([vertrag("raum", 80_000)])).toEqual([]);
+  });
+
+  it("ein Vertrag ohne Zahlung verdeckt nicht, was andere Belege schon decken", () => {
+    const plan = [vertrag("raum", 80_000), zeile("raum", 20_000)];
+    expect(posten(plan, { monate: ["2027-02-01"], gedeckt: [gedeckt("raum", "2027-02-03", 20_000)] })).toEqual([]);
+  });
+
+  it("ein Vertrag, der erst im Folgemonat zahlt, nimmt dort nichts von der Schätzung", () => {
+    const quartal = zeile("erloese", 0, { herkunft: "wiederkehrend", herkunftId: "vertrag", basis: null, betraege: [300_000, 0] });
+    const plan = [quartal, zeile("erloese", 400_000, { steuersatz: 0 })];
+    expect(kurz(plan, { gedeckt: [gedeckt("erloese", "2027-02-10", 300_000, "vertrag")] }).map((p) => p[2])).toEqual([400_000, 400_000]);
+  });
+
+  it("ein Vertrag, den der Plan nicht kennt, geht von der Schätzung ab", () => {
+    expect(kurz([zeile("raum", 50_000)], { monate: ["2027-02-01"], gedeckt: [gedeckt("raum", "2027-02-03", 30_000, "neu")] })).toEqual([
+      ["2027-02-26", "aus", 20_000, 0],
+    ]);
   });
 
   it("nimmt einen übernommenen beendeten Vertrag wie jede Schätzung", () => {
@@ -57,11 +74,18 @@ describe("planwertePosten (#3933)", () => {
     expect(posten([{ ...beendet, ausgenommen: "Dauerbeleg beendet" }])).toEqual([]);
   });
 
+  it("von Hand meint alles in der Kostenart, auch die Verträge", () => {
+    const hand = zeile("raum", 0, { herkunft: "hand", basis: null, betraege: [100_000, null] });
+    expect(kurz([vertrag("raum", 80_000), hand], { gedeckt: [gedeckt("raum", "2027-01-05", 80_000, "vertrag")] })).toEqual([["2027-01-29", "aus", 20_000, 0]]);
+  });
+
   it("von Hand ersetzt die übrigen Herkünfte des Monats, auch mit 0", () => {
     const hand = zeile("raum", 0, { herkunft: "hand", basis: null, betraege: [0, null] });
-    expect(kurz([vertrag("raum", 80_000), zeile("raum", 20_000), hand], { gedeckt: [gedeckt("raum", "2027-02-03", 80_000)] })).toEqual([
-      ["2027-02-26", "aus", 20_000, 0],
-    ]);
+    expect(
+      kurz([vertrag("raum", 80_000), zeile("raum", 20_000), hand], {
+        gedeckt: [gedeckt("raum", "2027-01-05", 80_000, "vertrag"), gedeckt("raum", "2027-02-03", 80_000, "vertrag")],
+      }),
+    ).toEqual([["2027-02-26", "aus", 20_000, 0]]);
   });
 
   it("lässt weg, wobei kein Geld fließt oder was die Vorschau selbst rechnet", () => {

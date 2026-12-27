@@ -105,3 +105,4 @@ export {
 } from "./plan-speicher.ts";
 export { planJahre, planSeite, type PlanSeite } from "./plan-seite.ts";
 export { gezahltJeKostenart, planVorschlagen, type PlanVorschlag } from "./plan-vorbelegung.ts";
+export { vertraegeLaden } from "./plan-vertraege.ts";

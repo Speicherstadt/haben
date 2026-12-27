@@ -1,7 +1,7 @@
-import { planwertePosten, roundHalfAwayFromZero, wirkung, type Cents, type LiquiditaetsPosten, type PlanKostenart, type PlanQuellePosten } from "@haben/core";
+import { planwertePosten, roundHalfAwayFromZero, wirkung, type Cents, type LiquiditaetsPosten, type PlanDeckung, type PlanKostenart } from "@haben/core";
 import { inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { aufwandDerBelege, aufwandDerVorlage, gezahltJeKostenart, kategorieKostenart, plaeneImZeitraum } from "../auswertungen/index.ts";
+import { aufwandDerBelege, aufwandDerVorlage, gezahltJeKostenart, kategorieKostenart, plaeneImZeitraum, vertraegeLaden } from "../auswertungen/index.ts";
 import { listDauerbelege } from "../belege/index.ts";
 import type { Kontext } from "./kontext.ts";
 import { steuerJeRechnung } from "./offene-posten.ts";
@@ -14,11 +14,13 @@ import { steuerJeRechnung } from "./offene-posten.ts";
  *   Lohn, Lohnsteuer, Sozialversicherung        → Personalkosten
  *   Darlehen                                    → Zinsaufwand, nur der Zinsanteil; Tilgung ist kein Aufwand
  *   im laufenden Monat schon Gezahltes          → seine Kostenart nach Zufluss und Abfluss
+ * Dazu gehört je Betrag sein Vertrag (Dauerbeleg, wiederkehrende Rechnung, Darlehen): Steht der im Plan, deckt der Betrag nur ihn.
+ * Alte Belege mit einem Privatanteil in Prozent haben keinen Aufwand je Position und gehen nicht ab.
  * Umsatzsteuer, Voraus- und Nachzahlungen der Ertragsteuern plant niemand als Kostenart, die in die Vorschau geht. Planposten
  * von Hand (#2760) haben keine Kostenart; wer eine Ausgabe dort und im Plan einträgt, hat sie doppelt (docs/liquiditaet.md).
  */
 
-type Anteil = Pick<PlanQuellePosten, "kostenart" | "betrag">;
+type Anteil = Pick<PlanDeckung, "kostenart" | "betrag">;
 
 /** Netto-Erlöse im Betrag einer Rechnung; der Posten trägt seine Steuer nur bei Ist */
 async function erloeseJeRechnung(posten: readonly LiquiditaetsPosten[]): Promise<(p: LiquiditaetsPosten) => Anteil[]> {
@@ -64,7 +66,8 @@ async function aufwandJeDauerbeleg(k: Kontext): Promise<(p: LiquiditaetsPosten) 
 }
 
 /** Was vom Plan schon gedeckt ist: durch die Posten der übrigen Quellen und durch Zahlungen seit dem Ersten des laufenden Monats */
-async function gedeckt(k: Kontext, posten: readonly LiquiditaetsPosten[]): Promise<PlanQuellePosten[]> {
+async function gedeckt(k: Kontext, posten: readonly LiquiditaetsPosten[]): Promise<PlanDeckung[]> {
+  const vertragVon = await vertraegeLaden();
   const rechnung = await erloeseJeRechnung(posten);
   const beleg = await aufwandJeBeleg(k, posten);
   const dauerbeleg = await aufwandJeDauerbeleg(k);
@@ -87,8 +90,13 @@ async function gedeckt(k: Kontext, posten: readonly LiquiditaetsPosten[]): Promi
         return [];
     }
   };
+  const vertragDesPostens = ({ quelle: { art, id } }: LiquiditaetsPosten) =>
+    art === "dauerbeleg" || art === "wiederkehrend" ? id : vertragVon({ belegId: art === "beleg" ? id : null, rechnungId: art === "rechnung" ? id : null });
   const gezahlt = await gezahltJeKostenart({ von: `${k.heute.slice(0, 7)}-01`, bis: k.heute });
-  return [...gezahlt, ...posten.flatMap((p) => anteile(p).map((a) => ({ ...a, datum: p.datum })))];
+  return [
+    ...gezahlt.map(({ quelle, ...g }) => ({ ...g, vertrag: vertragVon(quelle) })),
+    ...posten.flatMap((p) => anteile(p).map((a) => ({ ...a, datum: p.datum, vertrag: vertragDesPostens(p) }))),
+  ];
 }
 
 /**
@@ -97,13 +105,13 @@ async function gedeckt(k: Kontext, posten: readonly LiquiditaetsPosten[]): Promi
  */
 export async function planwerteLaden(
   k: Kontext,
-  zinsen: readonly PlanQuellePosten[],
+  zinsen: readonly PlanDeckung[],
   basis: () => Promise<readonly LiquiditaetsPosten[]>,
 ): Promise<{ posten: LiquiditaetsPosten[]; hinweise: string[] }> {
   const plaene = await plaeneImZeitraum(`${k.heute.slice(0, 7)}-01`, k.bis);
   if (plaene.length === 0) return { posten: [], hinweise: [] };
   // Überfälliges fließt frühestens heute
-  const ab = (p: PlanQuellePosten) => (p.datum < k.heute ? { ...p, datum: k.heute } : p);
+  const ab = (p: PlanDeckung) => (p.datum < k.heute ? { ...p, datum: k.heute } : p);
   const summe = [...(await gedeckt(k, await basis())), ...zinsen].map(ab);
   const regeln = (datum: string) => ({ kleinunternehmer: k.kleinunternehmer(datum), ohneVorsteuerabzug: k.ohneVorsteuerabzug });
   return {

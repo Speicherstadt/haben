@@ -1,6 +1,8 @@
 import { addMonthsAnchored, MONTHS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, SESSION } from "./daten.ts";
+import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
@@ -8,8 +10,8 @@ import { planSperre } from "./plan-sperre.ts";
 import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /*
- * Rest des Plans in der Liquiditätsvorschau (#3933): Plan anlegen, Steuersatz an den Umsatzerlösen wählen, den Rest im nächsten
- * Monat als „geschätzt“ sehen und zurück zum Plan, hell und dunkel, am Handy. Was vom Plan abgeht, rechnen
+ * Rest des Plans in der Liquiditätsvorschau (#3933): den Rest im nächsten Monat als „geschätzt“ sehen, zum Plan und dort den
+ * Steuersatz ändern, hell und dunkel, am Handy. Der Plan kommt aus SQL: Der Grundbestand hat keine Umsätze, aus denen er schätzt. Was vom Plan abgeht, rechnen
  * packages/core/src/liquiditaet-planwerte.test.ts und server/modules/liquiditaet/planwerte.test.ts.
  */
 
@@ -19,8 +21,23 @@ planSperre(test, "allein");
 /** Der nächste Monat liegt immer ganz in der Vorschau; sein Jahr lässt sich planen */
 const MONAT = addMonthsAnchored(currentDay(), 1, 1);
 const JAHR = Number(MONAT.slice(0, 4));
-const POSTEN = `Umsatzerlöse, Rest aus dem Plan für ${MONTHS[Number(MONAT.slice(5, 7)) - 1]} ${JAHR}`;
+const POSTEN = `Umsatzerlöse, Rest für ${MONTHS[Number(MONAT.slice(5, 7)) - 1]} ${JAHR}`;
 const VORSCHAU = `/auswertungen/liquiditaet?horizont=6m&zeitraum=${MONAT}`;
+
+/** 50.000 € Umsatz im Monat: mehr als alles Offene im Grundbestand, damit immer ein Rest bleibt */
+async function planAnlegen() {
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
+  const betraege = Array<number>(12).fill(5_000_000);
+  try {
+    const [plan] = await sql<{ id: string }[]>`
+      insert into business_plans (fiscal_year, period_from, period_to, basis_from, basis_to, distribution, adjustment, adjustments)
+      values (${JAHR}, ${`${JAHR}-01-01`}, ${`${JAHR}-12-31`}, ${`${JAHR - 1}-01-01`}, ${`${JAHR - 1}-12-31`}, 'gleichmaessig', 0, '{}') returning id`;
+    await sql`insert into business_plan_values (plan_id, cost_type, source, base_amounts, amounts)
+      values (${plan!.id}, 'erloese', 'vorjahr', ${betraege}, ${sql.json(betraege)})`;
+  } finally {
+    await sql.end();
+  }
+}
 
 async function planLoeschen(page: Page) {
   await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
@@ -29,14 +46,9 @@ async function planLoeschen(page: Page) {
 }
 
 test("Liquidität: Der Rest des Plans steht als „geschätzt“ im Verlauf, mit dem Steuersatz aus der Planung", async ({ page }) => {
-  // +1.000 %: So viel mehr als alles Offene, dass immer ein Rest bleibt
-  await gehe(page, `/auswertungen/planung?jahr=${JAHR}&regler=100000&verteilung=gleichmaessig&zeile=erloese`);
+  await planAnlegen();
   const satz = page.getByRole("combobox", { name: "Steuersatz Umsatzerlöse" });
-  await expect(page.getByRole("region", { name: `Umsatzerlöse · ${JAHR}` })).toBeVisible();
-  await expect(satz).toHaveCount(0);
-  await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
   try {
-    await expect(satz).toHaveText(/19/);
     const zeile = page.locator(".liq-posten").getByRole("row").filter({ hasText: POSTEN });
     const betrag = async () => {
       await gehe(page, VORSCHAU);
@@ -49,6 +61,7 @@ test("Liquidität: Der Rest des Plans steht als „geschätzt“ im Verlauf, mit
     await expect(page).toHaveURL(new RegExp(`/auswertungen/planung\\?jahr=${JAHR}$`));
 
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=erloese`);
+    await expect(satz).toHaveText(/^19\s%/);
     await mitServerAufrufen(page, () => pickOption(satz, "7 %"));
     await expect(page.getByRole("status").filter({ hasText: /^Umsatzerlöse: Steuersatz 7\s% gespeichert\.$/ })).toBeVisible();
     await expect(satz).toHaveText(/^7\s%/);

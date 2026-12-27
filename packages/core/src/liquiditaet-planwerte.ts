@@ -11,14 +11,14 @@ import type { Bundesland } from "./steuernummer.ts";
 import { taxRatesOn } from "./tax-rate.ts";
 
 /*
- * Planwerte in der Liquiditätsvorschau (#3933): Was der Plan (#1611) je Kostenart und Monat über das hinaus erwartet, was die
+ * Planwerte in der Liquiditätsvorschau (#3933): Was der Plan (#1611) je Kostenart und Monat über das hinaus schätzt, was die
  * übrigen Quellen der Vorschau und die Zahlungen des laufenden Monats schon bringen, steht als „geschätzt“ am letzten Werktag
  * des Monats. Der Planmonat gilt als Monat der Zahlung, auch in Bilanzjahren: Offenes aus dem Vormonat füllt dafür den Plan des
  * Monats, in dem es bezahlt wird.
  *
  * Damit nichts doppelt zählt, kommt nur Geschätztes in die Vorschau (bisherige Buchungen, von Hand). Was der Plan aus
- * Dauerbelegen, wiederkehrenden Rechnungen und Darlehen kennt, liefern deren eigene Posten; ist ein Vertrag beendet, fehlt er
- * auch hier.
+ * Dauerbelegen, wiederkehrenden Rechnungen und Darlehen kennt, liefern deren eigene Posten. Dafür decken sie auch nur ihren
+ * Vertrag und nicht das Geschätzte: Er kann in einem anderen Monat zahlen als geplant, privat oder gar nicht mehr.
  */
 
 /**
@@ -88,6 +88,11 @@ function betragVon(kostenart: PlanKostenart, posten: { kostenart: PlanKostenart;
 /** `wert`, begrenzt auf den Bereich zwischen 0 und `grenze`, die auch negativ sein darf */
 const zwischenNullUnd = (grenze: Cents, wert: Cents): Cents => (grenze >= 0 ? Math.min(Math.max(wert, 0), grenze) : Math.max(Math.min(wert, 0), grenze));
 
+/** Ein Betrag, der vom Plan abgeht, mit dem Dauerbeleg, der wiederkehrenden Rechnung oder dem Darlehen dahinter */
+export interface PlanDeckung extends PlanQuellePosten {
+  vertrag: string | null;
+}
+
 export interface PlanwerteEingabe {
   /** Wirtschaftsjahr des Plans, für die Quelle des Postens */
   jahr: number;
@@ -95,7 +100,7 @@ export interface PlanwerteEingabe {
   /** Die Monate des Plans, je der Erste */
   monate: readonly string[];
   /** Was andere Quellen bringen und was im laufenden Monat schon gezahlt ist, ohne abziehbare Steuer; je Monat von `datum` */
-  gedeckt: readonly PlanQuellePosten[];
+  gedeckt: readonly PlanDeckung[];
   heute: string;
   bundesland: Bundesland | null;
   regeln: (datum: string) => PlanSteuerregeln;
@@ -112,9 +117,10 @@ export function planwertePosten({ jahr, zeilen, monate, gedeckt, heute, bundesla
     return (Object.keys(ZAHLUNGEN) as PlanKostenart[]).flatMap((kostenart) => {
       const teile = gelten.map(({ zeile, betrag }) => ({ zeile, betrag: betragVon(kostenart, { kostenart: zeile.kostenart, betrag }) }));
       const schaetzung = teile.filter(({ zeile }) => geschaetzt(zeile));
-      const hoechstens = summe(schaetzung.map((t) => t.betrag));
-      const offen = summe(teile.map((t) => t.betrag)) - summe(imMonat.map((g) => betragVon(kostenart, g)));
-      const rest = zwischenNullUnd(hoechstens, offen);
+      const vertraege = new Set(gelten.flatMap(({ zeile }) => (zeile.kostenart === kostenart && !geschaetzt(zeile) ? [zeile.herkunftId] : [])));
+      const deckung = imMonat.filter((g) => g.vertrag === null || !vertraege.has(g.vertrag));
+      const geplant = summe(schaetzung.map((t) => t.betrag));
+      const rest = zwischenNullUnd(geplant, geplant - summe(deckung.map((g) => betragVon(kostenart, g))));
       if (rest === 0) return [];
       // Verrechnete kalkulatorische Kosten kürzen Betrag und Steuer im selben Verhältnis
       const eigene = schaetzung.filter(({ zeile }) => zeile.kostenart === kostenart);
@@ -124,7 +130,7 @@ export function planwertePosten({ jahr, zeilen, monate, gedeckt, heute, bundesla
       const vorzeichen = ZAHLUNGEN[kostenart]!.richtung === "ein" ? 1 : -1;
       return postenAus(vorzeichen * (rest + steuer), {
         datum,
-        text: `${planKostenartText(kostenart)}, Rest aus dem Plan für ${MONTHS[Number(monat.slice(5, 7)) - 1]} ${monat.slice(0, 4)}`,
+        text: `${planKostenartText(kostenart)}, Rest für ${MONTHS[Number(monat.slice(5, 7)) - 1]} ${monat.slice(0, 4)}`,
         quelle: { art: vorzeichen > 0 ? "planeinnahme" : "planausgabe", id: `${jahr}-${kostenart}` },
         sicherheit: "geschaetzt",
         // Ist wie Soll: Leistung bzw. Beleg und Zahlung liegen im selben Monat

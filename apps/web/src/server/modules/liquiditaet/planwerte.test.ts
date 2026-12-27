@@ -20,6 +20,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
   let auswertungen: typeof import("../auswertungen/index.ts");
   let bank: typeof import("../bank/index.ts");
   let dauer: typeof import("../belege/dauerbelege.ts");
+  let lauf: typeof import("../belege/dauerbelege-lauf.ts");
+  let storno: typeof import("../belege/cancellation.ts");
   let documents: typeof import("../belege/documents.ts");
   let invoices: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
@@ -31,6 +33,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     auswertungen = await import("../auswertungen/index.ts");
     bank = await import("../bank/index.ts");
     dauer = await import("../belege/dauerbelege.ts");
+    lauf = await import("../belege/dauerbelege-lauf.ts");
+    storno = await import("../belege/cancellation.ts");
     documents = await import("../belege/documents.ts");
     invoices = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
@@ -76,12 +80,13 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     await documents.bookDocument(ACTOR, id);
   }
 
-  const miete = () =>
+  const miete = (over: Partial<DauerbelegInput> = {}) =>
     dauer.createDauerbeleg(
       ACTOR,
       {
         ...{ name: "Büromiete", supplierName: "Hafen Immobilien", payment: "bank", taxShown: true, recurrence: "P1M", nextDate: "2026-12-03", endDate: null },
         amounts: [{ taxRate: 1900, net: 80_000, tax: 15_200, category: "miete" }],
+        ...over,
       } as DauerbelegInput,
       pdf("Mietvertrag"),
     );
@@ -95,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     const [tx] = await sql<{ id: string }[]>`select id from bank_transactions`;
     await bank.allocate(ACTOR, { kind: "invoice", transactionId: tx!.id, invoiceId: bezahlt.id, amount: 119_000 });
     await werbung(10_000);
-    await miete();
+    return (await miete()).id;
   }
 
   type Zeile = PlanEingabe["zeilen"][number];
@@ -108,11 +113,11 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     auswertungen.planAnlegen(ACTOR, jahr, {
       ...{ basis: { von: "2025-01-01", bis: "2025-12-31" }, verteilung: "gleichmaessig", regler: 0, reglerJeKostenart: {}, zeilen },
     });
-  const PLAN = [
+  const planMitMiete = (vertrag: string) => [
     zeile("erloese", 500_000),
     zeile("werbeReise", 40_000),
     zeile("raum", 10_000),
-    zeile("raum", 80_000, { herkunft: "dauerbeleg", herkunftId: "39330000-0000-4000-8000-000000000001", basis: null }),
+    zeile("raum", 80_000, { herkunft: "dauerbeleg", herkunftId: vertrag, basis: null }),
   ];
 
   type Optionen = Parameters<typeof vorschau.liquiditaetsvorschau>[2];
@@ -131,12 +136,12 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     "$kontenrahmen, $versteuerung, $rechtsform: nur der Rest, mit Umsatz- und Vorsteuer, ohne Buchung",
     async (f) => {
       await anlegen(f);
-      await bestand();
+      const vertrag = await bestand();
       const journal = () => sql`select e.id, l.account, l.debit, l.credit from journal_entries e join journal_lines l on l.entry_id = e.id order by l.id`;
       const voranmeldung = () => ust.computedValues({ year: 2026, month: 11 });
       const vorher = { posten: await alle(), journal: [...(await journal())], voranmeldung: await voranmeldung() };
 
-      await plan(PLAN);
+      await plan(planMitMiete(vertrag));
       expect(await rest()).toEqual([
         // 5.000 € geplant, 1.000 € bezahlt, 2.000 € offen; Werbung 400 € geplant, 100 € offen
         ["2026-11-30", "2026-erloese", "ein", 238_000, "geschaetzt"],
@@ -163,6 +168,97 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     },
     60_000,
   );
+
+  /** Miete als Vertrag im Plan, dazu 100 € geschätzte Raumkosten */
+  const mitVertrag = async (over: Partial<DauerbelegInput>) => {
+    await anlegen({ kontenrahmen: "SKR03", versteuerung: "ist" });
+    const { id } = await miete(over);
+    await plan([zeile("raum", 80_000, { herkunft: "dauerbeleg", herkunftId: id, basis: null }), zeile("raum", 10_000)]);
+  };
+  const raum = async () => (await rest()).filter(([, id]) => id === "2026-raum").map(([datum, , , betrag]) => [datum, betrag]);
+  const RAUM = [
+    ["2026-11-30", 10_000],
+    ["2026-12-31", 10_000],
+  ];
+
+  it("der Beleg eines geplanten Vertrags deckt nur den Vertrag: als Vorlage, offen und bezahlt", async () => {
+    await mitVertrag({ nextDate: "2026-11-10" });
+    expect(await raum()).toEqual(RAUM);
+    await lauf.runDueDauerbelege(HEUTE);
+    const [beleg] = await sql<{ id: string }[]>`select id from documents`;
+    await documents.bookDocument(ACTOR, beleg!.id);
+    expect((await alle()).filter((p) => p.quelle.art === "beleg")).toHaveLength(1);
+    expect(await raum()).toEqual(RAUM);
+    // Storniert und neu erfasst gehört der neue Beleg weiter zum Vertrag
+    await storno.cancelDocument(ACTOR, beleg!.id, { reason: "Tippfehler" }, HEUTE);
+    const neu = await storno.reenterDocument(ACTOR, beleg!.id);
+    await documents.bookDocument(ACTOR, neu);
+    expect((await alle()).filter((p) => p.quelle.art === "beleg").map((p) => p.quelle.id)).toEqual([neu]);
+    expect(await raum()).toEqual(RAUM);
+    await bank.importStatement(ACTOR, dkbCsv([["12.11.26", "Hafen Immobilien", "Miete", "-952,00"]]), null);
+    const [tx] = await sql<{ id: string }[]>`select id from bank_transactions`;
+    await bank.allocate(ACTOR, { kind: "document", transactionId: tx!.id, documentId: neu, amount: -95_200 });
+    expect((await alle()).filter((p) => p.quelle.art === "beleg")).toEqual([]);
+    expect(await raum()).toEqual(RAUM);
+  }, 30_000);
+
+  it("ein privat bezahlter Vertrag verdeckt nicht, was ein offener Beleg schon deckt", async () => {
+    await anlegen({ kontenrahmen: "SKR03", versteuerung: "ist" });
+    const { id } = await miete({ payment: "privat", amounts: [{ taxRate: 1900, net: 80_000, tax: 15_200, category: "werbung" }] });
+    await werbung(20_000);
+    await plan([zeile("werbeReise", 80_000, { herkunft: "dauerbeleg", herkunftId: id, basis: null }), zeile("werbeReise", 20_000)]);
+    expect(await rest()).toEqual([["2026-12-31", "2026-werbeReise", "aus", 23_800, "geschaetzt"]]);
+  }, 30_000);
+
+  it("die Rechnung einer geplanten Vorlage deckt nur die Vorlage", async () => {
+    await anlegen({ kontenrahmen: "SKR03", versteuerung: "ist" });
+    const contactId = await kunde(contacts);
+    const positionen = [{ description: "Wartung", quantity: 1000, unit: "Std.", unitPrice: 300_000, taxRate: 1900 }];
+    const [vorlage] = await sql<{ id: string }[]>`insert into recurring_invoices (name, active, contact_id, payment_term_days, lines,
+        recurrence, anchor_day, next_date)
+      values ('Wartung', true, ${contactId}, 14, ${JSON.stringify(positionen)}::jsonb, 'P1M', 12, '2026-11-12') returning id`;
+    await plan([zeile("erloese", 300_000, { herkunft: "wiederkehrend", herkunftId: vorlage!.id, basis: null }), zeile("erloese", 400_000)]);
+    const erloese = async () => (await rest()).map(([datum, , , betrag]) => [datum, betrag]);
+    const NUR_GESCHAETZTES = [
+      ["2026-11-30", 476_000],
+      ["2026-12-31", 476_000],
+    ];
+    expect(await erloese()).toEqual(NUR_GESCHAETZTES);
+    await invoices.runDueRecurring(HEUTE, kleinunternehmerStand);
+    const [entwurf] = await sql<{ id: string }[]>`select id from invoices`;
+    await invoices.finalizeInvoice(ACTOR, entwurf!.id, kleinunternehmerStand);
+    expect((await alle()).filter((p) => p.quelle.art === "rechnung")).toHaveLength(1);
+    expect(await erloese()).toEqual(NUR_GESCHAETZTES);
+  }, 30_000);
+
+  it("gezahlte und künftige Zinsen eines geplanten Darlehens decken nur das Darlehen", async () => {
+    await anlegen({ kontenrahmen: "SKR03", versteuerung: "ist" });
+    const loanId = await bank.createLoan(ACTOR, { name: "Hausbank", lender: "bank", term: "ohne", purpose: "betrieb", openingBalance: 0, openingDate: null });
+    await bank.importStatement(
+      ACTOR,
+      dkbCsv([
+        ["02.06.26", "Hausbank", "Auszahlung", "20.000,00"],
+        ["12.10.26", "Hausbank", "Rate Oktober", "-1.000,00"],
+        ["12.11.26", "Hausbank", "Rate November", "-1.000,00"],
+      ]),
+      null,
+    );
+    const umsatz = async (purpose: string) => (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${purpose}`)[0]!.id;
+    await bank.allocate(ACTOR, { kind: "darlehen", transactionId: await umsatz("Auszahlung"), amount: 20_000_00, darlehen: { loanId, part: "auszahlung" } });
+    for (const rate of ["Rate Oktober", "Rate November"])
+      await bank.allocateSplit(ACTOR, {
+        transactionId: await umsatz(rate),
+        parts: [
+          { kind: "darlehen", amount: -800_00, darlehen: { loanId, part: "tilgung" } },
+          { kind: "darlehen", amount: -200_00, darlehen: { loanId, part: "zins" } },
+        ],
+      });
+    await plan([zeile("zinsaufwand", 20_000, { herkunft: "darlehen", herkunftId: loanId, basis: null }), zeile("zinsaufwand", 5_000)]);
+    expect((await rest()).map(([datum, , , betrag]) => [datum, betrag])).toEqual([
+      ["2026-11-30", 5_000],
+      ["2026-12-31", 5_000],
+    ]);
+  }, 30_000);
 
   it("rechnet mit dem gewählten Satz, bei Kleinunternehmern ohne Steuer", async () => {
     await anlegen({ kontenrahmen: "SKR03", versteuerung: "ist" });

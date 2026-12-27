@@ -1,4 +1,4 @@
-import { darlehensPosten, darlehensZinsanteile, type LiquiditaetsPosten, type PlanQuellePosten } from "@haben/core";
+import { darlehensPosten, darlehensZinsanteile, type LiquiditaetsPosten, type PlanDeckung } from "@haben/core";
 import { darlehenZahlungen } from "../bank/index.ts";
 import type { Kontext } from "./kontext.ts";
 
@@ -8,13 +8,13 @@ import type { Kontext } from "./kontext.ts";
  * Die Posten tragen keine Umsatzsteuer: Kreditgewährung ist steuerfrei (§ 4 Nr. 8 Buchst. a UStG).
  * `zinsen` nennt den Zinsanteil der Raten: So viel vom geplanten Zinsaufwand ist damit gedeckt (#3933).
  */
-export async function darlehenPosten(k: Kontext): Promise<{ posten: LiquiditaetsPosten[]; zinsen: PlanQuellePosten[]; hinweise: string[] }> {
+export async function darlehenPosten(k: Kontext): Promise<{ posten: LiquiditaetsPosten[]; zinsen: PlanDeckung[]; hinweise: string[] }> {
   const { heute, bis, bundesland, bankdatenAb } = k;
   const eingaben = (await darlehenZahlungen()).map((darlehen) => ({ darlehen, heute, bis, bundesland, bankdatenAb }));
   const ergebnisse = eingaben.map(darlehensPosten);
   return {
     posten: ergebnisse.flatMap((e) => e.posten),
-    zinsen: eingaben.flatMap(darlehensZinsanteile).map((zins) => ({ kostenart: "zinsaufwand", ...zins })),
+    zinsen: eingaben.flatMap((e) => darlehensZinsanteile(e).map((zins) => ({ kostenart: "zinsaufwand" as const, vertrag: e.darlehen.id, ...zins }))),
     hinweise: ergebnisse.flatMap((e) => (e.hinweis ? [e.hinweis] : [])),
   };
 }

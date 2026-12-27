@@ -69,7 +69,7 @@ Wie es ohne einen Planposten aussähe, zeigt das [Szenario ohne Planposten](#sze
 
 ## Rest des Plans
 
-Gibt es unter **Auswertungen › Planung** einen [Plan](bwa.md#planung), kommt aus ihm dazu, was die übrigen Quellen noch nicht bringen: je Kostenart und Monat der geplante Betrag minus alles, was in diesem Monat schon in der Vorschau steht oder im laufenden Monat bereits gezahlt ist. Sind 5.000 € Umsatz geplant, 1.000 € bezahlt und 2.000 € offen, stehen noch 2.000 € als „geschätzt“ darin, zuzüglich Umsatzsteuer.
+Gibt es unter **Auswertungen › Planung** einen [Plan](bwa.md#planung), kommt aus ihm dazu, was die übrigen Quellen noch nicht bringen: je Kostenart und Monat der geschätzte Betrag minus das, was in diesem Monat schon in der Vorschau steht oder im laufenden Monat bereits gezahlt ist. Sind 5.000 € Umsatz geplant, 1.000 € bezahlt und 2.000 € offen, stehen noch 2.000 € als „geschätzt“ darin, zuzüglich Umsatzsteuer.
 
 | Vom Plan geht ab | bei der Kostenart |
 | --- | --- |
@@ -79,16 +79,18 @@ Gibt es unter **Auswertungen › Planung** einen [Plan](bwa.md#planung), kommt a
 | Zinsanteil der Darlehensraten | Zinsaufwand |
 | im laufenden Monat Gezahltes und Erhaltenes | nach seiner Buchung |
 
-Gerechnet wird ohne Umsatzsteuer und ohne abziehbare Vorsteuer. In die Vorschau kommt nur Geschätztes (bisherige Buchungen); was der Plan aus Dauerbelegen, wiederkehrenden Rechnungen und Darlehen kennt, steht dort schon selbst. Übersteigen die übrigen Quellen den Plan, bleibt kein Rest.
+Gerechnet wird ohne Umsatzsteuer und ohne abziehbare Vorsteuer. Geschätzt ist, was der Plan aus bisherigen Buchungen ableitet oder du von Hand einträgst. Dauerbelege, wiederkehrende Rechnungen und Darlehen, die der Plan einzeln kennt, stehen schon selbst in der Vorschau: Ihr Planbetrag kommt nicht dazu, und ihre Zahlungen gehen nicht vom Geschätzten ab, außer du hast den Monat von Hand geplant. Übersteigen die übrigen Quellen das Geschätzte, bleibt kein Rest.
 
 Den **Steuersatz** wählt der Inhaber im gespeicherten Plan in der geöffneten Position. Vorgegeben ist der Regelsatz, bei Personal, Raumkosten, Versicherungen, betrieblichen Steuern und Zinsen 0 %. Aus ihm folgen der Bruttobetrag und die geschätzte Umsatzsteuer des Zeitraums. Kleinunternehmer haben keinen, und wer keine Vorsteuer abzieht, wählt ihn nur bei Einnahmen.
 
 Dabei gilt:
 
 - Der Rest bucht nichts und ändert weder Journal noch Voranmeldung.
+- Der Rest steht am letzten Werktag des Monats. Endet der gewählte Horizont vorher, fehlt der letzte Monat.
 - Der Planmonat gilt als Monat der Zahlung. Zahlt ein Kunde die Rechnung vom Januar im Februar, geht sie vom Plan für Februar ab.
 - Abschreibungen samt sofort abgeschriebener Geräte, sonstige Erlöse wie die Privatnutzung, neutrale Posten und die Steuern vom Einkommen und Ertrag fehlen: Dabei fließt kein Geld, oder die Vorschau rechnet sie selbst. Eine Anschaffung trägst du als [Planposten](#planposten) ein.
 - Planposten haben keine Kostenart und gehen nicht vom Plan ab. Trag dort nur ein, was nicht schon im Plan steckt.
+- Hast du bisher auch privat gezahlt, etwa Fahrten mit dem eigenen Auto, steckt das im geplanten Betrag, und die Vorschau zeigt etwas zu viel Abfluss.
 - Noch nicht zugeordnete Umsätze zählen nicht als gezahlt.
 - Die Schalter für Überfälliges und Skonto und die Szenarien ändern den Rest nicht.
 - Passt der Plan nach einer Umstellung des Wirtschaftsjahres nicht mehr, fehlt er mit einem Hinweis.
