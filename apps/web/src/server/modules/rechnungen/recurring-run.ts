@@ -82,7 +82,10 @@ async function gemeinsam(erste: Faellig, spaetere: Faellig[], date: string, lauf
   return teile;
 }
 
-/** Der Entwurf zum Termin; null, wenn nichts entstanden ist: schon angelegt oder gescheitert */
+/**
+ * Der Entwurf zum Termin; null, wenn nichts entstanden ist: schon angelegt oder gescheitert. Scheitert die gemeinsame
+ * Rechnung, entsteht jede Vorlage für sich, sonst hielte eine kaputte die übrigen dauerhaft auf.
+ */
 async function entwerfen(teile: Teil[], date: string, lauf: Lauf): ReturnType<typeof createRecurringDraft> {
   try {
     return await createRecurringDraft(RECURRING_ACTOR, teile, date);
@@ -90,11 +93,8 @@ async function entwerfen(teile: Teil[], date: string, lauf: Lauf): ReturnType<ty
     // Gleichzeitiger Lauf hat den Termin schon angelegt
     if (isUniqueViolation(error, "invoices_recurring_date") || isUniqueViolation(error, "recurring_invoice_merges_date")) return null;
     if (error instanceof RecurringChanged) throw error;
-    await gescheitert(
-      lauf,
-      teile.map((teil) => teil.vorlage),
-      error,
-    );
+    if (teile.length === 1) await gescheitert(lauf, [teile[0]!.vorlage], error);
+    else for (const teil of teile) await anlegen([teil], date, lauf);
     return null;
   }
 }
@@ -113,7 +113,12 @@ async function anlegen(teile: Teil[], date: string, lauf: Lauf): Promise<void> {
     // Entwurf bleibt stehen, damit nichts verloren geht
     return melden(lauf, vorlagen, `Rechnung vom ${date} als Entwurf angelegt, Festschreiben fehlgeschlagen: ${describe(error)}`);
   }
-  if (!vorlagen.every((v) => v.sendByMail)) return;
+  if (!vorlagen.every((v) => v.sendByMail)) {
+    const wollten = vorlagen.filter((v) => v.sendByMail);
+    const grund = "Nicht jede zusammengefasste Vorlage versendet.";
+    if (wollten.length > 0) melden(lauf, wollten, `Rechnung vom ${date} festgeschrieben, E-Mail nicht gesendet: ${grund}`);
+    return;
+  }
   try {
     const sent = await sendInvoiceMailWithTemplate(RECURRING_ACTOR, id, true);
     if (sent.ok) lauf.result.mailed++;

@@ -356,9 +356,9 @@ Die gemeinsame Rechnung:
 
 - nennt als Leistungszeitraum die ganze Spanne und unter jeder Position den Zeitraum ihrer Vorlage
 - hat die Kopf- und Fußtexte aller Vorlagen, gleiche nur einmal, und alle Anhänge
-- bleibt Entwurf, sobald eine Vorlage **Als Entwurf anlegen** hat, und geht nur per E-Mail raus, wenn alle sie versenden
+- bleibt Entwurf, sobald eine Vorlage **Als Entwurf anlegen** hat, und geht nur per E-Mail raus, wenn alle sie versenden. Sonst steht der Hinweis an den Vorlagen, die versenden wollten
 
-Scheitert das Anlegen, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, bleibt der Termin bei allen fällig. Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), entstehen getrennte. **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
+Sollen zwei Vorlagen getrennt bleiben, gib ihnen etwa verschiedene Termine. Scheitert das Anlegen der gemeinsamen Rechnung, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, entsteht für diesen Termin jede für sich, und die betroffene Vorlage zeigt den Fehler. Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), entstehen getrennte. **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
 
 ### Anhänge an der Vorlage
 

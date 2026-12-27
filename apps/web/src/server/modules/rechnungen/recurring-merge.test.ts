@@ -144,8 +144,11 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen zusammenfassen (#24
   it("versendet nur, wenn alle Vorlagen versenden", async () => {
     await recurring.createRecurring(actor, monatlich({ mode: "festschreiben", sendByMail: true }));
     await recurring.createRecurring(actor, jaehrlich({ mode: "festschreiben" }));
-    // Ohne eingerichtete E-Mail scheiterte jeder Versand mit einer Meldung
-    expect(await run()).toMatchObject({ finalized: 1, mailed: 0, errors: [] });
+    const result = await run();
+    expect(result).toMatchObject({ finalized: 1, mailed: 0 });
+    // Wer sich auf den Versand verlässt, erfährt, dass er ausbleibt; die andere Vorlage wollte keinen
+    expect(result.errors).toEqual([expect.stringMatching(/^A Wartung: .*E-Mail nicht gesendet/)]);
+    expect((await vorlagen()).map((v) => v.fehler)).toEqual([expect.stringContaining("E-Mail nicht gesendet"), null]);
   });
 
   it("legt beim zweiten Lauf nichts doppelt an, auch wenn die weitere Vorlage zurückgestellt wurde", async () => {
@@ -208,6 +211,20 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen zusammenfassen (#24
     expect(await vorlagen()).toEqual([
       { name: "A Wartung", termin: "2026-12-01", fehler: expect.stringContaining("Lastschriftmandat") },
       { name: "B Domain", termin: "2026-12-01", fehler: expect.stringContaining("Lastschriftmandat") },
+    ]);
+  });
+
+  it("legt für die übrigen Vorlagen weiter an, wenn eine die gemeinsame Rechnung scheitern lässt", async () => {
+    const kaputt = await recurring.createRecurring(actor, monatlich({ nextDate: "2026-11-01" }));
+    // Betrag jenseits von bigint: das Anlegen scheitert in Postgres
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000000000000') where id = ${kaputt.id}`;
+    await recurring.createRecurring(actor, monatlich({ name: "B Domain", nextDate: "2026-11-01" }));
+    const result = await run();
+    expect(result.created).toBe(2);
+    expect(result.errors).toEqual([expect.stringMatching(/^A Wartung: Interner Fehler/)]);
+    expect(await vorlagen()).toEqual([
+      { name: "A Wartung", termin: "2026-11-01", fehler: expect.stringContaining("Interner Fehler") },
+      { name: "B Domain", termin: "2027-01-01", fehler: null },
     ]);
   });
 
