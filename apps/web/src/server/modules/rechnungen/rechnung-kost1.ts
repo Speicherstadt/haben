@@ -73,8 +73,8 @@ async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<Basis
 }
 
 /**
- * Die Erlöse des Belegs je Satz und KOST1, wie sie im Monat der Leistung zählen: gebucht, bei einer Schlussrechnung samt den
- * abgezogenen Anzahlungen (alle zu 0 %), bei ihrer Korrektur nach korrekturNachLeistung
+ * Die Erlöse des Belegs je Satz und KOST1, wie sie im Monat der Leistung zählen: gebucht, bei einer Schlussrechnung und ihrem
+ * Storno samt den abgezogenen Anzahlungen (alle zu 0 %), bei ihrer Korrektur nach korrekturNachLeistung
  */
 async function erloeseNachLeistung(q: Db | Tx, invoiceId: string): Promise<Gewichte> {
   const korrektur = await korrekturNachLeistung(q, invoiceId);

@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung übe
     ({ fall, anzahlung, kennzahl }) => pruefe(fall, [], { PV: [20_000, 0, 0, 0], LEHRE: [10_000, 0, 0, 0] }, { anzahlung, kennzahl }),
   );
 
-  // Die Teilleistung zählt im August ohne KOST1, für September bleibt nichts
+  // Die Teilleistung zählt schon im August, für September bleibt nichts
   it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: Eine Teilleistung über alles bleibt in ihrem Monat", (fall) =>
     pruefe(fall, [], { PV: [0, 0, 0, 0], LEHRE: [0, 0, 0, 0] }, { anzahlung: 30_000, teilleistung: true }),
   );
@@ -54,15 +54,15 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung übe
   );
 });
 
-describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen und Fremdwährung (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teilleistung und Fremdwährung (Postgres)", () => {
   const { firma, beleg, zahle } = kost1Korrektur(umgebung());
   const STEUERFREI = { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" } as const;
 
-  async function september() {
+  async function kz48(month: number) {
     const { betriebeUmsatzsteuer } = await import("./betriebe-umsatzsteuer.ts");
     const { computeVatFigures } = await import("../umsatzsteuer/index.ts");
-    const gruppen = (await betriebeUmsatzsteuer({ year: 2026, month: 9 }))!.gruppen.map(({ name, kennzahlen }) => [name, kennzahlen.kz48]);
-    return { ...Object.fromEntries(gruppen), Voranmeldung: (await computeVatFigures({ year: 2026, month: 9 })).kz48 };
+    const gruppen = (await betriebeUmsatzsteuer({ year: 2026, month }))!.gruppen.map(({ name, kennzahlen }) => [name, kennzahlen.kz48]);
+    return { ...Object.fromEntries(gruppen), Voranmeldung: (await computeVatFigures({ year: 2026, month })).kz48 };
   }
 
   async function mitAnzahlungen(fall: Fall, betraege: number[], positionen: [number, number], waehrung = {}) {
@@ -73,12 +73,29 @@ describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen und Fre
       deducts.push(await beleg([frei(betrag)], "2026-08-20", undefined, { ...angaben, variant: "abschlag", advanceType: "anzahlung", serviceFrom: null }));
     if (!("currency" in waehrung)) for (const [i, id] of deducts.entries()) await zahle(id, betraege[i]!, "2026-08-25");
     await beleg([frei(positionen[0], "PV"), frei(positionen[1], "LEHRE")], "2026-09-01", undefined, { ...angaben, variant: "schluss", deducts });
-    return september();
+    return kz48(9);
   }
 
   // Zusammen abgezogen: Jede Anzahlung für sich geteilt, wichen die Betriebe um einen Cent von ihren Positionen ab
   it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: zwei Anzahlungen mit krummen Beträgen", async (fall) => {
     expect(await mitAnzahlungen(fall, [5_001, 5_001], [10_001, 10_000])).toEqual({ PV: 10_001, LEHRE: 10_000, "Ohne KOST1": 0, Voranmeldung: 20_001 });
+  });
+
+  // Von „LEHRE“ zählen 100,00 € schon im August, die Anzahlung über 200,00 € gehört darum ganz zu „PV“
+  it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: neben einer Teilleistung der „LEHRE“ zählt die Anzahlung bei „PV“", async (fall) => {
+    await firma(fall);
+    const abschlag = { ...STEUERFREI, variant: "abschlag" } as const;
+    const teilleistung = await beleg([frei(10_000, "LEHRE")], "2026-08-20", undefined, { ...abschlag, advanceType: "teilleistung", serviceFrom: "2026-08-20" });
+    const anzahlung = await beleg([frei(20_000)], "2026-08-20", undefined, { ...abschlag, advanceType: "anzahlung", serviceFrom: null });
+    await zahle(teilleistung, 10_000, "2026-08-25");
+    await zahle(anzahlung, 20_000, "2026-08-25");
+    await beleg([frei(20_000, "PV"), frei(10_000, "LEHRE")], "2026-09-01", undefined, {
+      ...STEUERFREI,
+      variant: "schluss",
+      deducts: [teilleistung, anzahlung],
+    });
+    expect(await kz48(8)).toEqual({ PV: 0, LEHRE: 10_000, "Ohne KOST1": 0, Voranmeldung: 10_000 });
+    expect(await kz48(9)).toEqual({ PV: 20_000, LEHRE: 0, "Ohne KOST1": 0, Voranmeldung: 20_000 });
   });
 
   // 300,00 USD zum Kurs 1,5 sind 200,00 €
