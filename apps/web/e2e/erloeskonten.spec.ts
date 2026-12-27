@@ -52,6 +52,7 @@ test("Eigenes Erlöskonto anlegen, an der Position wählen und behalten, bis der
   const satz = page.getByRole("combobox", { name: "Steuersatz Position 1", exact: true });
   await pickOption(satz, "7 %");
   await expect(konto).toHaveCount(0);
+  await expect(page.getByText("Das Erlöskonto von Position 1 passt nicht mehr zu Steuer oder Rechnungsart.")).toBeVisible();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await page.reload();

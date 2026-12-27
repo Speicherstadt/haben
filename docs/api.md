@@ -302,7 +302,7 @@ Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": 
 
 `PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen, und dessen Kostenstellen, solange du keine anderen gewählt hast. `lines` ersetzt alle Positionen; die neuen bekommen die Kostenstellen, die der Entwurf vorgibt. Hat eine Position andere, eine archivierte oder ein [eigenes Erlöskonto](buchhaltung.md#eigene-erlöskonten), liefert `lines` den Status `422`; bearbeite sie in Haben. An Rechnungen enthält REST weder Kostenstellen noch Erlöskonten.
 
-Ohne `lines` bleiben die Positionen. Ihre Kostenstellen wechseln nur mit dem Markenprofil, mit `variant`, denn eine Abschlagsrechnung vor der Leistung trägt keine, und mit `replacesInvoiceId`: Eine Ersatzrechnung hat immer die der ersetzten Rechnung, auch mit neuen `lines`; `null` bringt die des Markenprofils zurück.
+Ohne `lines` bleiben die Positionen. Ihre Kostenstellen wechseln nur mit dem Markenprofil, mit `variant`, denn eine Abschlagsrechnung vor der Leistung trägt keine, und mit `replacesInvoiceId`: Eine Ersatzrechnung hat immer die der ersetzten Rechnung, auch mit neuen `lines`; `null` bringt die des Markenprofils zurück. Ihre Erlöskonten kommen ebenfalls von der ersetzten Rechnung; mit `null` entfallen sie.
 
 Ändert gleichzeitig jemand denselben Entwurf, in Haben oder über die API, bleiben dessen Änderungen an den übrigen Feldern erhalten. Ändert sich der Entwurf während des Aufrufs mehrmals, kommt `409`, und nichts ist gespeichert; schick die Anfrage dann noch einmal. Für `PATCH /kontakte/{id}` gilt dasselbe.
 

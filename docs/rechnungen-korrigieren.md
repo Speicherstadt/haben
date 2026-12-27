@@ -28,9 +28,9 @@ Bei einer **Schlussrechnung** findest du unter dem Pfeil auch **Gesamten Restbet
 
 Für den gesonderten Ausweis von Arbeitskosten wähle einzelne Positionen. Bei der Restkorrektur trennst und markierst du die Arbeitskosten selbst im Entwurf.
 
-Bei Kostenstellen auf der Schlussrechnung oder einer festgeschriebenen Korrektur wähle **Positionen auswählen**. Der Entwurf übernimmt die Zuordnungen der ausgewählten Leistungen. Prüfe die Restbeträge und Kostenstellen im Entwurf.
+Bei Kostenstellen oder eigenen Erlöskonten auf der Schlussrechnung oder einer festgeschriebenen Korrektur wähle **Positionen auswählen**. Der Entwurf übernimmt die Zuordnungen der ausgewählten Leistungen. Prüfe die Restbeträge und Zuordnungen im Entwurf.
 
-Unter den Summen siehst du, wie viel nach diesem Entwurf brutto bleibt. Weder netto noch brutto darf der Rechnungsbetrag unter null fallen. Ist der Rest bereits null, ein Teil ausgebucht oder sind Kostenstellen zugeordnet, zeigt Haben am Pfeil, warum du den gesamten Rest nicht übernehmen kannst.
+Unter den Summen siehst du, wie viel nach diesem Entwurf brutto bleibt. Weder netto noch brutto darf der Rechnungsbetrag unter null fallen. Ist der Rest bereits null, ein Teil ausgebucht oder sind Kostenstellen oder eigene Erlöskonten zugeordnet, zeigt Haben am Pfeil, warum du den gesamten Rest nicht übernehmen kannst.
 
 Weist Haben auf einen älteren Entwurf mit übernommenen Abschlägen hin, bleiben diese beim Speichern erhalten. Für eine Teilkorrektur legst du am besten von der Schlussrechnung aus eine neue Korrektur an.
 
@@ -59,7 +59,7 @@ Ein Storno nimmt jeden Beleg genau mit den Beträgen zurück, die auf ihm stehen
 
 ### Rechnung für dieselbe Leistung austauschen
 
-Ändert sich nur der Beleg, nicht die Leistung oder das Entgelt, stornierst du die Rechnung und wählst auf ihrer Seite **Ersatzrechnung erstellen**. Kunde, Leistungszeitraum, Währung, Steuerbehandlung und Beträge je Steuersatz müssen gleich bleiben, bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen auch deren Positionen und Mengen. Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1 und KOST2. Eine Entgeltänderung ist eine Rechnungskorrektur.
+Ändert sich nur der Beleg, nicht die Leistung oder das Entgelt, stornierst du die Rechnung und wählst auf ihrer Seite **Ersatzrechnung erstellen**. Kunde, Leistungszeitraum, Währung, Steuerbehandlung und Beträge je Steuersatz müssen gleich bleiben, bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen auch deren Positionen und Mengen. Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1, KOST2 und [eigenem Erlöskonto](buchhaltung.md#eigene-erlöskonten). Eine Entgeltänderung ist eine Rechnungskorrektur.
 
 Ist auf dem Storno schon etwas erstattet oder verrechnet, lehnt Haben den Austausch ab, ebenso wenn die Leistung seit dem Storno über die [Auftragsbestätigung](angebote.md#ersatzrechnung-zur-auftragsbestätigung) oder aus einem [Lieferschein](angebote.md#rechnung-aus-lieferscheinen) neu berechnet ist oder ihr Lieferschein nicht mehr gilt.
 

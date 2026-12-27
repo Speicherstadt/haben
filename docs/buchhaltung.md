@@ -341,7 +341,7 @@ Eine Nummer, die Haben nur für die Hinzurechnung der Gewerbesteuer und die E-Bi
 
 Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege und Dauerbelege darauf behalten es. **Löschen** geht nur, solange kein Beleg, kein Dauerbeleg, keine Rechnungsposition, keine Bankzuordnung und keine Buchung darauf zeigt.
 
-Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Vorsteuer und Gegenbuchung bleiben wie bei der Kategorie. In den Listen der Belege und Dauerbelege steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
+Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe oder Einnahme ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Steuer und Gegenbuchung bleiben wie bei der Kategorie. In den Listen der Belege und Dauerbelege steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
 
 Am [Dauerbeleg](belege.md#dauerbelege) wählst du es genauso an der Position; jeder Beleg zum Termin trägt es dann schon.
 
@@ -361,10 +361,9 @@ Ein eigenes Erlöskonto teilt die Erlöse eines Steuersatzes auf, etwa Workshops
 
 Andere Nummern lehnt Haben ab, weil DATEV sie anders auslegt: Zu 19 %, 7 % und steuerfrei gehen nur Konten, an denen DATEV selbst die Steuer und die Kennzahl der Voranmeldung führt (DATEV-Kontenrahmen SKR03 und SKR04 für 2026, Art.-Nr. 11174 und 11175).
 
-- **An der Rechnung:** Unter den Positionen **Erlöskonten** öffnen und je Position das Konto wählen; ohne Wahl gilt das Standardkonto. Zur Wahl stehen die Konten, die zu Steuerbehandlung und Steuersatz der Position passen. Bei einer Anzahlung wählst du das Konto an den Positionen der Schlussrechnung.
-- **Im Bankabgleich:** Beim [Buchen auf eine Kategorie](bank.md#auf-eine-kategorie-buchen) steht das Feld **Eigenes Konto** auch bei Erlösen und sonstigen betrieblichen Erträgen.
-- **Storno und Korrektur:** Ein Storno bucht auf dieselben Konten zurück. An einer Korrektur und an der Kopie einer Rechnung steht das Konto der ursprünglichen Position. Beim [Rechnungsaustausch](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) bleibt es fest.
-- **Ohne eigenes Konto:** Nullsteuersatz, § 13b, Leistungen ins Drittland, Ausfuhr, innergemeinschaftliche Lieferung und Steuerbefreiungen mit Vorsteuerabzug. Für sie führt DATEV die Kennzahl der Voranmeldung nur an einem bestimmten Konto; auf einer eigenen Nummer fehlte sie im Import der Steuerberatung.
+- **An der Rechnung:** Unter den Positionen **Erlöskonten** öffnen und je Position das Konto wählen; ohne Wahl gilt das Standardkonto. Zur Wahl stehen die Konten, die zu Steuerbehandlung und Steuersatz der Position passen. Bei einer Anzahlung wählst du das Konto an den Positionen der Schlussrechnung. Konten unter „Sonstige betriebliche Erträge“ gibt es nur im Bankabgleich.
+- **Storno und Korrektur:** Ein Storno bucht auf dieselben Konten zurück. An einer Korrektur und an der Kopie einer Rechnung steht das Konto der ursprünglichen Position; ein archiviertes übernimmt die Kopie nicht. Nach einem Wechsel des Kontenrahmens bucht ein Storno auf das Standardkonto. Beim [Rechnungsaustausch](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) bleibt es fest.
+- **Ohne eigenes Konto:** Nullsteuersatz, § 13b, Leistungen ins Drittland, Ausfuhr, innergemeinschaftliche Lieferung und Steuerbefreiungen mit Vorsteuerabzug: Für sie führt DATEV die Kennzahl der Voranmeldung nur an einem bestimmten Konto; auf einer eigenen Nummer fehlte sie im Import der Steuerberatung. Ebenso nicht: andere nicht steuerbare Umsätze und der [Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen).
 - **Noch nicht möglich:** eigene Erlöskonten in Angeboten, Serienrechnungen, Bareinnahmen und über die REST-API.
 
 ### Kostenstellen
@@ -674,7 +673,7 @@ Nicht bebuchbar sind die Konten, die ein Nebenbuch führt, weil eine Buchung dar
 | Kasse | Kassenbuch |
 | Forderungen, Verbindlichkeiten aus Lieferungen und Leistungen | Rechnungen und Belege (offene Posten) |
 | Umsatzsteuer, Vorsteuer (auch § 13b und innergemeinschaftlicher Erwerb), entstandene Einfuhrumsatzsteuer (SKR03 1588, SKR04 1433), Umsatzsteuer-Vorauszahlungen und Sondervorauszahlung | Voranmeldung |
-| Erlöskonten der Rechnungen | Rechnungen |
+| Erlöskonten der Rechnungen, auch [eigene](#eigene-erlöskonten) darunter | Rechnungen |
 | Anlagen, AfA, Restbuchwert | Anlagenverzeichnis |
 | Lohnaufwand und Lohnverbindlichkeiten (SKR03 4120, 4124, 4130, 4144, 4194, 4195, 1740–1742; SKR04 6020, 6024, 6035, 6036, 6110, 6171, 3720–3740) | Lohnabrechnung; die Verbindlichkeiten sind in der Eröffnung erlaubt |
 | Klasse 9 (Saldenvorträge, statistische Konten) | – |

@@ -81,7 +81,7 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
           {archived.length > 0 && (
             <>
               <div className="small muted" style={{ padding: "8px 12px 0" }}>
-                Archiviert: nicht mehr zur Auswahl, Belege und Dauerbelege darauf bleiben.
+                Archiviert: nicht mehr zur Auswahl, Belege, Rechnungen und Buchungen darauf bleiben.
               </div>
               {archived.map(row)}
             </>
