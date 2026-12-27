@@ -210,9 +210,11 @@ export interface AssetHit {
 /** Anlagen für die Befehlspalette (#617): Name, Anlagekonto, Notiz */
 function assetsPart(query: string, limit: number) {
   const a = schema.assets;
+  const n = schema.assetAdditions;
   const pattern = likePattern(query);
+  const mitNachtraeglichen = sql<number>`${a.cost} + coalesce((select sum(${n.amount}) from ${n} where ${n.assetId} = ${a.id}), 0)::bigint`.mapWith(Number);
   return searchPart(
-    { id: a.id, name: a.name, account: a.account, acquisitionDate: a.acquisitionDate, cost: a.cost },
+    { id: a.id, name: a.name, account: a.account, acquisitionDate: a.acquisitionDate, cost: mitNachtraeglichen },
     (fields) =>
       db
         .select(fields)

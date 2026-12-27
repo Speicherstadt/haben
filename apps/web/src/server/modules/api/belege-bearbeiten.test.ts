@@ -261,6 +261,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       expect((geaendert.json!.lines as { assetNumber: number }[]).map((l) => l.assetNumber)).toEqual([1, 1, 2]);
 
       // Ohne lines und furtherAssets bleibt die Zuordnung, wie sie gespeichert ist
+      // Eine vorhandene Anlage (#3938) bestimmt Name, Art und Abschreibung selbst; eine unbekannte lehnt Haben ab
+      const [vorhandene] =
+        await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, opening_date, opening_book_value)
+        values ('Drehbank', 'sonstiges', 'linear', '0490', '2024-01-15', 100000, 60, '2026-01-01', 60000) returning id`;
+      const zu = async (assetId: string) => send(t, "PATCH", `/belege/${id}`, { version: await version(t, id), asset: { ...automat, assetId } });
+      expect((await zu(vorhandene!.id)).json).toMatchObject({ asset: { name: "Drehbank", usefulLifeMonths: 60, assetId: vorhandene!.id } });
+      expect((await zu("00000000-0000-4000-8000-000000000000")).status).toBe(422);
+      expect((await send(t, "PATCH", `/belege/${id}`, { version: await version(t, id), asset: automat })).json).toMatchObject({ asset: automat });
       const notiz = await send(t, "PATCH", `/belege/${id}`, { version: await version(t, id), note: "Sammelrechnung" });
       expect(notiz.json).toMatchObject({ furtherAssets: [leser], issues: [] });
 

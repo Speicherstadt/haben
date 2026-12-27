@@ -358,6 +358,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.asset_additions",
+      "name": "asset_additions_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_append_only BEFORE DELETE OR UPDATE ON public.asset_additions FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.asset_additions",
+      "name": "asset_additions_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_audit AFTER INSERT ON public.asset_additions FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.asset_additions",
+      "name": "asset_additions_booked",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_booked BEFORE INSERT ON public.asset_additions FOR EACH ROW EXECUTE FUNCTION public.haben_reject_booked_addition()",
+      "function": "public.haben_reject_booked_addition()"
+    },
+    {
+      "table": "public.asset_additions",
+      "name": "asset_additions_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_no_truncate BEFORE TRUNCATE ON public.asset_additions FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.asset_depreciations",
       "name": "asset_depreciations_append_only",
       "enabled": "O",
@@ -5123,8 +5151,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "92fe9a2ab62dc26a4adb72ad91e99a5ccb91960e94eb2e59c579e33caaf6f80e",
-      "definitionHash": "9b4a023852faca5f41e968e7f562abdcbca5198c16bc702e67dd29f5bb4d899a"
+      "sourceHash": "c477030864effece9549dc824d4d0ad5f5939e813382b0d1baeade23913de5e4",
+      "definitionHash": "1ef672802005aa1d7412765a02fddb2f3b794b6c81044a7b6b7c953afa8352d0"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -6205,6 +6233,14 @@
       "securityDefiner": false,
       "sourceHash": "41e67fda707e6b674194b97585b7182498a155635c3f01aa2a77b24ca0bee156",
       "definitionHash": "7df9070a43c83842fbcc498abf46246092c1d5f4ecc6e5a07671bef04d77a4e1"
+    },
+    {
+      "name": "public.haben_reject_booked_addition()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "3dc5e14235a3eaf432e6fa1083b6e9e49aa7b5fa7620215f94cc3eb36c56674e",
+      "definitionHash": "68f4dd3ce899fa8a9dd112213728c27da69f0aa0d6ff9a22aca9634f2d1fba62"
     },
     {
       "name": "public.haben_reject_booked_asset()",

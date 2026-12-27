@@ -196,7 +196,7 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
       ASSET_METHODS[a.method],
       a.account,
       a.acquisitionDate,
-      money(a.cost),
+      money(a.anschaffungskosten),
       a.usefulLifeMonths,
       // Verzeichnis nach § 7a Abs. 8 EStG für die degressive AfA: Satz und Wechsel zur linearen
       a.degressiveRate === null ? "" : formatDegressiveRate(a.degressiveRate),

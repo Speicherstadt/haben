@@ -4663,6 +4663,20 @@
       "when": 1798423199969,
       "tag": "0665_zahlungserinnerung",
       "breakpoints": true
+    },
+    {
+      "idx": 666,
+      "version": "7",
+      "when": 1798426129351,
+      "tag": "0666_anlage_nachtraeglich",
+      "breakpoints": true
+    },
+    {
+      "idx": 667,
+      "version": "7",
+      "when": 1798426140860,
+      "tag": "0667_anlage_nachtraeglich_trigger",
+      "breakpoints": true
     }
   ]
 }
