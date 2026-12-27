@@ -4460,6 +4460,13 @@
       "when": 1798329509464,
       "tag": "0636_bank_umbuchung_automatisch",
       "breakpoints": true
+    },
+    {
+      "idx": 637,
+      "version": "7",
+      "when": 1798351302977,
+      "tag": "0637_psp_abgerufen",
+      "breakpoints": true
     }
   ]
 }
