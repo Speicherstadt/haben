@@ -1,5 +1,5 @@
 {
-  "id": "1b2de032-0fd3-426d-9f0a-642948d105b9",
+  "id": "ec9659e6-8361-4b4e-adf4-7f3201bbe068",
   "prevId": "ddba07ce-c81e-40b5-bd59-a162efe04db2",
   "version": "7",
   "dialect": "postgresql",
@@ -2359,12 +2359,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
-        },
-        "image_sha256": {
-          "name": "image_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "note": {
           "name": "note",
@@ -6834,6 +6828,137 @@
         "company_extraction_limits": {
           "name": "company_extraction_limits",
           "value": "coalesce(\"company\".\"extraction_max_tokens_per_request\", 1) > 0 and coalesce(\"company\".\"extraction_requests_per_minute\", 1) > 0 and coalesce(\"company\".\"extraction_tokens_per_minute\", 1) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.contact_files": {
+      "name": "contact_files",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filename": {
+          "name": "filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "contact_files_contact_sha256": {
+          "name": "contact_files_contact_sha256",
+          "columns": [
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "contact_files_sha256": {
+          "name": "contact_files_sha256",
+          "columns": [
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "contact_files_contact_id_contacts_id_fk": {
+          "name": "contact_files_contact_id_contacts_id_fk",
+          "tableFrom": "contact_files",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "contact_files_label": {
+          "name": "contact_files_label",
+          "value": "length(btrim(\"contact_files\".\"label\")) > 0"
         }
       },
       "isRLSEnabled": false
@@ -24185,18 +24310,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "image_sha256": {
-          "name": "image_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hide_image": {
-          "name": "hide_image",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {

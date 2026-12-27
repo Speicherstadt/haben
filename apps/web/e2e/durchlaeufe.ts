@@ -175,6 +175,10 @@ export const DURCHLAEUFE = {
   "gestaltung-layouts": 127,
   // Fokus in der Karte „Markenprofile“, aus demselben Grund nicht in markenprofile.spec.ts
   "gestaltung-markenprofile": 128,
+  // Positionen, Alternativen, Rabatte und Positionsgruppen aus rechnungen-angebote getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "rechnungen-positionsgruppen": 129,
+  // Textbausteine, Textknöpfe und Kundenauswahl aus rechnungen-artikel getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "rechnungen-textbausteine": 130,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -204,9 +208,11 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-fremdwaehrung": "belege-steuern",
   "rechnungen-kontakte": "rechnungen",
   "rechnungen-artikel": "rechnungen",
+  "rechnungen-textbausteine": "rechnungen",
   "rechnungen-kasse": "rechnungen",
   "rechnungen-ansprechpartner": "rechnungen",
   "rechnungen-angebote": "rechnungen",
+  "rechnungen-positionsgruppen": "rechnungen",
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
   "rechnungen-abrechnung": "rechnungen",
@@ -257,6 +263,7 @@ export const MIT_DATEN_DATEIEN = [
   "datumsfelder.spec.ts",
   "einstellungen-export.spec.ts",
   "firmenname.spec.ts",
+  "formular-dialog.spec.ts",
   "formularhinweise.spec.ts",
   "fundstellen.spec.ts",
   "handy-felder.spec.ts",
@@ -265,6 +272,7 @@ export const MIT_DATEN_DATEIEN = [
   "kontakt-e-rechnung.spec.ts",
   "kontakt-notizen.spec.ts",
   "kontakt-umsatzsteuer.spec.ts",
+  "kontakt-unterlagen.spec.ts",
   "kontakt-zahlungsziel.spec.ts",
   "kopfzeile.spec.ts",
   "kundenauswertung.spec.ts",

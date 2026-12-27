@@ -122,12 +122,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     await sql`insert into company(id, name, strasse, plz, ort, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, email, steuernummer, ust_id, iban, bic, kontenrahmen, versteuerung, payment_term_days,
         invoice_number_format, quote_number_format, delivery_note_number_format, invoice_counter_running, invoice_counter_monthly, customer_number_format, customer_number_next, datev_berater_nr, datev_mandant_nr,
         taxpayer, belegtexte, nav_color, archive_search, mcp_enabled, firmendaten_gespeichert_at, mindestbestand, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn,
-        order_confirmation_number_format, order_confirmation_counter_running, quote_reminder_days)
+        order_confirmation_number_format, order_confirmation_counter_running, quote_reminder_days, datev_personenkonto_aus_nummer)
       values (1, 'Muster Design', 'Lindenstraße 4', '04109', 'Leipzig', 'c/o Musterbüro#12', 'Brühl 1', '04109', 'Leipzig', 'rechnung@muster.example', '231/815/08150', 'DE123456789', 'DE89370400440532013000',
         'COBADEFFXXX', 'SKR04', 'soll', 21, 'RE-{JJ}{MM}-{NNNN}', 'AN-{JJJJ}-{NNN}', 'LI-{JJ}-{NNNN}', false, true, 'K-{NNNN}', 42, '12345', '678',
         ${JSON.stringify({ a: ERIKA, ruecklageSatz: 3_250 })}::jsonb, ${JSON.stringify({ "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." }, "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
         '#1D4ED8', false, true, now(), 500000, 'Bitte zahle bis {faellig}.', 'Gilt bis {gueltig}.', false,
-        'AB{NNNN}', true, 14)`;
+        'AB{NNNN}', true, 14, true)`;
     await sql`insert into einrichtung(id, ausgeblendete_bereiche, fragen_at) values (1, ${JSON.stringify(["personal"])}::jsonb, now())`;
     // Weitere Zahlungskonten (#1887): eins als bevorzugtes des Kunden, eins ohne Kontakt
     await sql`insert into bankverbindungen(id, bezeichnung, iban, bank) values (${NORD}, 'Objekt Nord', 'DE02120300000000202051', 'Deutsche Kreditbank')`;
@@ -208,6 +208,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       customer_number_format: "K-{NNNN}",
       customer_number_next: 42,
       datev_berater_nr: "12345",
+      // DATEV-Personenkonten aus Kunden- und Lieferantennummer (#4174)
+      datev_personenkonto_aus_nummer: true,
       // Prozentsatz der Steuer-Rücklage (#1629)
       taxpayer: { a: ERIKA, ruecklageSatz: 3_250 },
       nav_color: "#1D4ED8",
@@ -1242,6 +1244,19 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select quote_reminder_days from company`).toEqual([{ quote_reminder_days: 7 }]);
   });
 
+  it("liest eine Datei der Version 54: ohne Schalter für Personenkonten aus der Kundennummer bleibt der dieser Instanz (#4174)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.company.datevPersonenkontoAusNummer).toBe(true);
+    const { datevPersonenkontoAusNummer: _p, ...company } = inhalt.company;
+    const alt = withChecksum({ ...inhalt, version: 54, company });
+    await sql`insert into company (id, name, datev_personenkonto_aus_nummer) values (1, '', true)
+      on conflict (id) do update set datev_personenkonto_aus_nummer = true`;
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, datev_personenkonto_aus_nummer as an from company`).toEqual([{ name: "Muster Design", an: true }]);
+  });
+
   it("liest eine Datei der Version 8: Firmendaten ohne abweichende Postanschrift bekommen eine leere (#923)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
@@ -1541,6 +1556,24 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     // Die neue Instanz fragt danach nicht mehr (Firmenname und fragenAt aus der Datei, fragenFehlen in lib/einrichtung.ts)
     const { einrichtungStand } = await import("../auswertungen/index.ts");
     expect((await einrichtungStand(HEUTE)).stand.voranmeldung).toBe("vierteljaehrlich");
+  });
+
+  it("übernimmt die jährliche Zusammenfassende Meldung (#2717)", async () => {
+    await testinstanz();
+    await leeren(sql)`truncate vat_frequencies`;
+    await sql`insert into vat_frequencies(year, from_month, frequency, zm_jaehrlich) values
+      (2024, 1, 'keine', true), (2025, 1, 'vierteljaehrlich', false), (2026, 4, 'keine', true)`;
+    const text = await exportierenUndNeu();
+    await leeren(sql)`truncate vat_frequencies`;
+
+    await instanzwechsel.importSettings(actor, text, HEUTE);
+
+    expect(await sql`select year, from_month, zm_jaehrlich from vat_frequencies order by year`).toMatchObject([
+      { year: 2024, from_month: 1, zm_jaehrlich: true },
+      { year: 2025, from_month: 1, zm_jaehrlich: false },
+      // Ab 2027 jährlich: So steht es da, wenn 2025 nachträglich auf Quartale zurückgeht
+      { year: 2026, from_month: 4, zm_jaehrlich: true },
+    ]);
   });
 
   it("lehnt eine fremde Datei und eine aus einer neueren Version ab", async () => {
