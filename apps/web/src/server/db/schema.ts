@@ -6582,7 +6582,7 @@ export const vehicles = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
-    /** Amtliches Kennzeichen (R 8.1 Abs. 9 Nr. 2 LStR: das Fahrtenbuch gilt je Fahrzeug) */
+    /** Amtliches Kennzeichen; das Fahrtenbuch gilt je Fahrzeug (BMF vom 18.11.2009, Rn. 22) */
     licensePlate: text("license_plate").notNull(),
     assignment: text("assignment", { enum: VEHICLE_ASSIGNMENTS }).notNull(),
     // set null: Eine Anlage ohne Buchung lässt sich löschen, das Fahrtenbuch bleibt

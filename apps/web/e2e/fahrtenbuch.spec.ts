@@ -53,7 +53,7 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
 
   await neu.click();
   let dialog = fahrtDialog(page);
-  await pickOption(dialog.getByRole("combobox", { name: "Art" }), "Nur Kilometerstand");
+  await pickOption(dialog.getByRole("combobox", { name: "Art", exact: true }), "Nur Kilometerstand");
   await dialog.getByRole("textbox", { name: "Datum" }).fill(formatDate(BEGINN));
   await dialog.getByLabel("Kilometerstand", { exact: true }).fill("10000");
   await expect(dialog.getByRole("status")).toContainText("Spät erfasst");
@@ -84,7 +84,7 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   // Überschneidung: Der Server lehnt ab, die Eingaben bleiben stehen
   await neu.click();
   dialog = fahrtDialog(page);
-  await pickOption(dialog.getByRole("combobox", { name: "Art" }), "Privatfahrt");
+  await pickOption(dialog.getByRole("combobox", { name: "Art", exact: true }), "Privatfahrt");
   await dialog.getByLabel("Kilometerstand zu Beginn").fill("10.090");
   await dialog.getByLabel("Kilometerstand am Ende").fill("10.120");
   await eintragen(dialog);
@@ -116,7 +116,8 @@ test("Fahrtenbuch: Fahrten eintragen, Lücke füllen, stornieren und als CSV lad
   const datei = await download;
   expect(datei.suggestedFilename()).toMatch(/^Fahrtenbuch-XX-HB-123-.*\.csv$/);
   const csv = readFileSync(await datei.path(), "utf8");
-  expect(csv).toContain("Betriebliche Fahrt;Hauptstraße 1, Musterstadt;;Workshop;Muster & Partner;10020;10100;80");
+  // Storniert: ohne Kilometer, dafür mit dem Tag des Stornos
+  expect(csv).toContain(`Betriebliche Fahrt;Hauptstraße 1, Musterstadt;;Workshop;Muster & Partner;10020;10100;;${HEUTE};nein;${HEUTE};`);
 });
 
 test("Fahrtenbuch am Handy: Liste und Dialog ohne waagrechtes Scrollen", async ({ page }) => {
