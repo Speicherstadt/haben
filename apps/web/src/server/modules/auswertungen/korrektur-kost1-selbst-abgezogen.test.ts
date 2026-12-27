@@ -144,7 +144,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
     "$kontenrahmen/ist, zwei Steuersätze: Eine Korrektur abgezogen, die andere erstattet, „LEHRE“ bleibt zu beiden Sätzen bei null",
     async (fall) => {
       await firma(fall);
-      const siebenLehre = { ...LEHRE, satz: 700 };
+      const siebenLehre: Position = { ...LEHRE, satz: 700 };
       const id = await rechnung([PV, LEHRE, SIEBEN, siebenLehre]);
       await korrektur(id);
       const erstattet = await korrektur(id, [minus(siebenLehre)]);

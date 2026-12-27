@@ -86,7 +86,7 @@ function erloeseBeiZahlung(q: Db | Tx, zeilen: readonly Zahlung[]) {
 
 /**
  * Der Teil einer Zahlung, die den Rest der Kette erledigt, aber nicht je Satz: Vor der Verrechnung behält sie die Sätze der Rechnung.
- * Dann ist zu ihren Sätzen alles bisher Bezahlte (`stand`) nach dem Entgelt verteilt, das nach den Korrekturen bleibt. Berechnen sie zu
+ * Dann ist zu jedem Satz alles Bezahlte (`stand` und sie) nach dem Entgelt verteilt, das nach den Korrekturen bleibt. Berechnen diese zu
  * einem Satz mehr als die Rechnung, bleibt es bei deren Erlösen: Was für das Neue bezahlt ist, steht noch beim alten Satz.
  */
 function letzterTeil(anteile: readonly TaxShare[], stand: Kost1JeSatz, entgelt: Kost1JeSatz, rechnung: Kost1JeSatz): Kost1JeSatz {
@@ -95,9 +95,9 @@ function letzterTeil(anteile: readonly TaxShare[], stand: Kost1JeSatz, entgelt: 
   const bleibt = kost1Anteile(entgelt).filter(({ base }) => base !== 0);
   const waechst = bleibt.some(({ rate, base }) => Math.abs(base) > (berechnet.get(rate) ?? 0));
   if (waechst || brutto(kost1Anteile(entgelt)) - brutto(kost1Anteile(stand)) !== brutto(anteile)) return new Map();
-  const saetze = anteile.filter(({ rate }) => bleibt.some((satz) => satz.rate === rate));
-  const bisher: Kost1JeSatz = new Map(saetze.map(({ rate }) => [rate, stand.get(rate) ?? []]));
-  return kost1Summe(kost1Geteilt(zusammen([...kost1Anteile(bisher), ...saetze]), kost1AlsGewichte(entgelt)), minus(bisher));
+  const bisher: Kost1JeSatz = new Map(bleibt.map(({ rate }) => [rate, stand.get(rate) ?? []]));
+  const bezahlt = zusammen([...kost1Anteile(bisher), ...anteile.filter(({ rate }) => bisher.has(rate))]);
+  return kost1Summe(kost1Geteilt(bezahlt, kost1AlsGewichte(entgelt)), minus(bisher));
 }
 
 /**
