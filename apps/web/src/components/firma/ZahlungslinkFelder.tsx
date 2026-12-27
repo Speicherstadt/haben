@@ -2,7 +2,7 @@ import { MAX_ZAHLUNGSLINK, MAX_ZAHLUNGSLINK_TEXT, ZAHLUNGSLINK_PLATZHALTER, zahl
 import { useState } from "react";
 import { placeholderGroups } from "../../lib/placeholders.ts";
 import { Field } from "../Field.tsx";
-import { PlaceholderField } from "../PlaceholderField.tsx";
+import { asCombobox, PlaceholderField } from "../PlaceholderField.tsx";
 
 const PLATZHALTER = placeholderGroups(ZAHLUNGSLINK_PLATZHALTER);
 
@@ -36,7 +36,7 @@ export function ZahlungslinkFelder({
       >
         {(control) => (
           <input
-            {...control}
+            {...asCombobox(control)}
             name="zahlungslink"
             value={link}
             onChange={(event) => onLink(event.target.value)}
@@ -48,7 +48,7 @@ export function ZahlungslinkFelder({
           />
         )}
       </PlaceholderField>
-      <Field label="Beschriftung des Zahlungslinks" hint="Unter dem QR-Code. Leer und auf englischen Belegen „Online bezahlen“ bzw. „Pay online“.">
+      <Field label="Beschriftung des Zahlungslinks" hint="Steht unter dem QR-Code. Ohne Eintrag „Online bezahlen“, auf englischen Belegen immer „Pay online“.">
         {(control) => <input {...control} name="zahlungslinkText" defaultValue={text} maxLength={MAX_ZAHLUNGSLINK_TEXT} placeholder="Bezahlen per PayPal" />}
       </Field>
     </div>
