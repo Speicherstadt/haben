@@ -1,5 +1,5 @@
 {
-  "id": "8c93dc95-afad-4665-91e7-162301bf6f46",
+  "id": "e5c79a5c-81ec-4582-91b0-fb7fb32bf5ee",
   "prevId": "f6cc1868-1254-4aef-ade1-4fc667fbb82a",
   "version": "7",
   "dialect": "postgresql",
@@ -19607,6 +19607,13 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "mail_signature": {
+          "name": "mail_signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -21306,6 +21313,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "signature_logo": {
+          "name": "signature_logo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "pruefwert_mail": {
           "name": "pruefwert_mail",
@@ -24919,30 +24940,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "min_term_end": {
-          "name": "min_term_end",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "renewal_months": {
-          "name": "renewal_months",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notice_period": {
-          "name": "notice_period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notice_done_for": {
-          "name": "notice_done_for",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "due_days": {
           "name": "due_days",
           "type": "smallint",
@@ -25110,18 +25107,6 @@
         "recurring_documents_kleinbetrag": {
           "name": "recurring_documents_kleinbetrag",
           "value": "not (\"recurring_documents\".\"tax_shown\" and \"recurring_documents\".\"kleinbetrag\")"
-        },
-        "recurring_documents_notice_period": {
-          "name": "recurring_documents_notice_period",
-          "value": "\"recurring_documents\".\"notice_period\" ~ '^P[1-9][0-9]?[WM]$'"
-        },
-        "recurring_documents_renewal_months": {
-          "name": "recurring_documents_renewal_months",
-          "value": "\"recurring_documents\".\"renewal_months\" between 1 and 120"
-        },
-        "recurring_documents_contract_term": {
-          "name": "recurring_documents_contract_term",
-          "value": "(\"recurring_documents\".\"min_term_end\" is null) = (\"recurring_documents\".\"notice_period\" is null) and (\"recurring_documents\".\"min_term_end\" is not null or (\"recurring_documents\".\"renewal_months\" is null and \"recurring_documents\".\"notice_done_for\" is null))"
         }
       },
       "isRLSEnabled": false
@@ -25382,30 +25367,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "min_term_end": {
-          "name": "min_term_end",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "renewal_months": {
-          "name": "renewal_months",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notice_period": {
-          "name": "notice_period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notice_done_for": {
-          "name": "notice_done_for",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "service_period": {
           "name": "service_period",
           "type": "text",
@@ -25530,18 +25491,6 @@
         "recurring_anchor_day": {
           "name": "recurring_anchor_day",
           "value": "\"recurring_invoices\".\"anchor_day\" between 1 and 31"
-        },
-        "recurring_notice_period": {
-          "name": "recurring_notice_period",
-          "value": "\"recurring_invoices\".\"notice_period\" ~ '^P[1-9][0-9]?[WM]$'"
-        },
-        "recurring_renewal_months": {
-          "name": "recurring_renewal_months",
-          "value": "\"recurring_invoices\".\"renewal_months\" between 1 and 120"
-        },
-        "recurring_contract_term": {
-          "name": "recurring_contract_term",
-          "value": "(\"recurring_invoices\".\"min_term_end\" is null) = (\"recurring_invoices\".\"notice_period\" is null) and (\"recurring_invoices\".\"min_term_end\" is not null or (\"recurring_invoices\".\"renewal_months\" is null and \"recurring_invoices\".\"notice_done_for\" is null))"
         }
       },
       "isRLSEnabled": false

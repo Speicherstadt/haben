@@ -100,6 +100,7 @@ export const FELDER = {
       "datevBeraterNr",
       "datevMandantNr",
       "datevPersonenkontenAb",
+      "datevPersonenkontoAusNummer",
       "taxpayer",
       "privateShares",
       "dunning",
@@ -161,6 +162,7 @@ export const FELDER = {
       "mailFromName",
       "mailReplyTo",
       "mailTemplates",
+      "mailSignature",
       "belegtexte",
       "logo",
       "logoFormat",
@@ -289,7 +291,19 @@ export const FELDER = {
   }),
   mailSettings: felder(
     schema.mailSettings,
-    ["fromAddress", "fromName", "replyTo", "reminderTo", "remindersEnabled", "reminderDays", "templates", "namedTemplates", "pruefwertMail"],
+    [
+      "fromAddress",
+      "fromName",
+      "replyTo",
+      "reminderTo",
+      "remindersEnabled",
+      "reminderDays",
+      "templates",
+      "namedTemplates",
+      "signature",
+      "signatureLogo",
+      "pruefwertMail",
+    ],
     {
       id: EINE_ZEILE,
       transport: "Zugang zum Versand, in der neuen Instanz neu einrichten",
@@ -315,7 +329,7 @@ export const FELDER = {
   }),
   customPages: felder(schema.customPages, ["name", "url", "position", "openMode"], { id: "Nichts verweist darauf", createdAt: ANGELEGT, updatedAt: GEAENDERT }),
   // Fragt die Einrichtung ab; ohne ihn stünde die neue Instanz ohne Rückfrage auf „monatlich“
-  vatFrequencies: felder(schema.vatFrequencies, ["year", "fromMonth", "frequency"], { updatedAt: GEAENDERT }),
+  vatFrequencies: felder(schema.vatFrequencies, ["year", "fromMonth", "frequency", "zmJaehrlich"], { updatedAt: GEAENDERT }),
   procedureDetails: felder(
     schema.procedureDetails,
     ["verantwortlich", "datensicherung", "aufbewahrungsort", "papierbelege", "kasse", "serverbetrieb", "schluesselablage", "ergaenzungen"],

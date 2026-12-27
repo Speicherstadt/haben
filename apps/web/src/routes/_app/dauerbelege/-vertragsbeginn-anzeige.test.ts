@@ -31,6 +31,7 @@ vi.mock("@tanstack/react-router", () => ({
     options,
     useLoaderData: () => state.data,
     useRouteContext: () => state.context,
+    useSearch: () => ({}),
   }),
   notFound: () => new Error("notFound"),
   useRouter: () => ({ invalidate: async () => {} }),
