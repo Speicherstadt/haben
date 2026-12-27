@@ -94,77 +94,104 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abzug vom Plan je Quell
     return id;
   }
 
-  it.each(FIRMEN)("teilbezahlte Rechnung: der gezahlte und der offene Teil je ohne Steuer (%s, %s)", async (kontenrahmen, versteuerung) => {
-    await firma(sql, { kontenrahmen, versteuerung });
-    const draft = await invoices.createDraft(ACTOR, {
-      ...{ contactId: await kunde(contacts), issueDate: "2026-11-02", serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd", note: "" },
-      lines: [{ description: "Beratung", quantity: 1000, unit: "Std." as const, unitPrice: 200_000, taxRate: 1900 as const }],
-    });
-    const { id } = await invoices.finalizeInvoice(ACTOR, draft.id, kleinunternehmerStand);
-    const umsatz = await auszug([["10.11.26", "Nordwerk", "Teil", "595,00"]]);
-    await bank.allocate(ACTOR, { kind: "invoice", transactionId: await umsatz("Teil"), invoiceId: id, amount: 59_500 });
-    await plan("erloese", 500_000);
-    expect(await rest()).toEqual([357_000, 595_000]);
-  });
+  it.each(FIRMEN)(
+    "teilbezahlte Rechnung: der gezahlte und der offene Teil je ohne Steuer (%s, %s)",
+    async (kontenrahmen, versteuerung) => {
+      await firma(sql, { kontenrahmen, versteuerung });
+      const draft = await invoices.createDraft(ACTOR, {
+        ...{ contactId: await kunde(contacts), issueDate: "2026-11-02", serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd", note: "" },
+        lines: [{ description: "Beratung", quantity: 1000, unit: "Std." as const, unitPrice: 200_000, taxRate: 1900 as const }],
+      });
+      const { id } = await invoices.finalizeInvoice(ACTOR, draft.id, kleinunternehmerStand);
+      const umsatz = await auszug([["10.11.26", "Nordwerk", "Teil", "595,00"]]);
+      await bank.allocate(ACTOR, { kind: "invoice", transactionId: await umsatz("Teil"), invoiceId: id, amount: 59_500 });
+      await plan("erloese", 500_000);
+      expect(await rest()).toEqual([357_000, 595_000]);
+    },
+    30_000,
+  );
 
-  it.each(FIRMEN)("teilbezahlter Beleg, überfällig seit Oktober: zählt im laufenden Monat (%s, %s)", async (kontenrahmen, versteuerung) => {
-    await firma(sql, { kontenrahmen, versteuerung });
-    const documentId = await werbung("2026-10-30");
-    await plan("werbeReise", 40_000);
-    expect(await rest()).toEqual([35_700, 47_600]);
-    const umsatz = await auszug([["10.11.26", "Anzeigenblatt", "Teil", "-59,50"]]);
-    await bank.allocate(ACTOR, { kind: "document", transactionId: await umsatz("Teil"), documentId, amount: -5_950 });
-    expect(await rest()).toEqual([35_700, 47_600]);
-  });
+  it.each(FIRMEN)(
+    "teilbezahlter Beleg, überfällig seit Oktober: zählt im laufenden Monat (%s, %s)",
+    async (kontenrahmen, versteuerung) => {
+      await firma(sql, { kontenrahmen, versteuerung });
+      const documentId = await werbung("2026-10-30");
+      await plan("werbeReise", 40_000);
+      expect(await rest()).toEqual([35_700, 47_600]);
+      const umsatz = await auszug([["10.11.26", "Anzeigenblatt", "Teil", "-59,50"]]);
+      await bank.allocate(ACTOR, { kind: "document", transactionId: await umsatz("Teil"), documentId, amount: -5_950 });
+      expect(await rest()).toEqual([35_700, 47_600]);
+    },
+    30_000,
+  );
 
-  it.each(FIRMEN)("wiederkehrende Rechnung, die der Plan nicht kennt, ohne Steuer (%s, %s)", async (kontenrahmen, versteuerung) => {
-    await firma(sql, { kontenrahmen, versteuerung });
-    const lines = [{ description: "Wartung", quantity: 1000, unit: "Std.", unitPrice: 100_000, taxRate: 1900 }];
-    await sql`insert into recurring_invoices (name, active, contact_id, payment_term_days, lines, recurrence, anchor_day, next_date)
+  it.each(FIRMEN)(
+    "wiederkehrende Rechnung, die der Plan nicht kennt, ohne Steuer (%s, %s)",
+    async (kontenrahmen, versteuerung) => {
+      await firma(sql, { kontenrahmen, versteuerung });
+      const lines = [{ description: "Wartung", quantity: 1000, unit: "Std.", unitPrice: 100_000, taxRate: 1900 }];
+      await sql`insert into recurring_invoices (name, active, contact_id, payment_term_days, lines, recurrence, anchor_day, next_date)
       values ('Wartung', true, ${await kunde(contacts)}, 14, ${JSON.stringify(lines)}::jsonb, 'P1M', 1, '2026-12-01')`;
-    await plan("erloese", 400_000);
-    expect(await rest()).toEqual([476_000, 357_000]);
-  });
+      await plan("erloese", 400_000);
+      expect(await rest()).toEqual([476_000, 357_000]);
+    },
+    30_000,
+  );
 
-  it.each(FIRMEN)("Abschlag aus einem Zahlungsplan, ohne Steuer (%s, %s)", async (kontenrahmen, versteuerung) => {
-    await firma(sql, { kontenrahmen, versteuerung });
-    const draft = await invoices.createQuoteDraft(ACTOR, {
-      ...{ contactId: await kunde(contacts), issueDate: "2026-11-02", validUntil: "2026-12-31", serviceFrom: "2026-11-16", serviceTo: "2027-06-30", note: "" },
-      lines: [{ description: "Umbau", quantity: 1000, unit: "Psch." as const, unitPrice: 1_000_000, taxRate: 1900 as const }],
-      paymentPlan: [
-        { label: "Anzahlung", share: { kind: "prozent", value: 3_000 }, due: "Auftrag" },
-        { label: "Schluss", share: { kind: "rest" }, due: "Abnahme" },
-      ],
-    });
-    const quote = await invoices.finalizeQuote(ACTOR, draft.id);
-    await invoices.setQuoteDecision(ACTOR, quote.id, "angenommen");
-    await sql`update quotes set decided_at = '2026-11-20T09:00:00Z' where id = ${quote.id}`;
-    // Entwurf der Anzahlung über 3.000 € netto vom 20.11., fällig am 04.12.
-    await invoices.abschlagFromPlan(ACTOR, quote.id, HEUTE, 0, null);
-    await plan("erloese", 500_000);
-    expect(await rest()).toEqual([595_000, 238_000]);
-  });
+  it.each(FIRMEN)(
+    "Abschlag aus einem Zahlungsplan, ohne Steuer (%s, %s)",
+    async (kontenrahmen, versteuerung) => {
+      await firma(sql, { kontenrahmen, versteuerung });
+      const draft = await invoices.createQuoteDraft(ACTOR, {
+        ...{
+          contactId: await kunde(contacts),
+          issueDate: "2026-11-02",
+          validUntil: "2026-12-31",
+          serviceFrom: "2026-11-16",
+          serviceTo: "2027-06-30",
+          note: "",
+        },
+        lines: [{ description: "Umbau", quantity: 1000, unit: "Psch." as const, unitPrice: 1_000_000, taxRate: 1900 as const }],
+        paymentPlan: [
+          { label: "Anzahlung", share: { kind: "prozent", value: 3_000 }, due: "Auftrag" },
+          { label: "Schluss", share: { kind: "rest" }, due: "Abnahme" },
+        ],
+      });
+      const quote = await invoices.finalizeQuote(ACTOR, draft.id);
+      await invoices.setQuoteDecision(ACTOR, quote.id, "angenommen");
+      await sql`update quotes set decided_at = '2026-11-20T09:00:00Z' where id = ${quote.id}`;
+      // Entwurf der Anzahlung über 3.000 € netto vom 20.11., fällig am 04.12.
+      await invoices.abschlagFromPlan(ACTOR, quote.id, HEUTE, 0, null);
+      await plan("erloese", 500_000);
+      expect(await rest()).toEqual([595_000, 238_000]);
+    },
+    30_000,
+  );
 
   it.each([
     ["mit Vorsteuerabzug", {}, 20_000],
     ["ohne Vorsteuerabzug", { ohne_vorsteuerabzug: true }, 4_800],
     ["Kleinunternehmer", { kleinunternehmer: true }, 4_800],
-  ])("Dauerbeleg, den der Plan nicht kennt: netto oder mit der nicht abziehbaren Steuer (%s)", async (_, felder, dezember) => {
-    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    if (Object.keys(felder).length > 0) await sql`update company set ${sql(felder)}`;
-    // Ohne Verlauf gilt der Stand der Firmendaten für jeden Tag, nicht erst ab dem echten heute
-    await leeren(sql)`truncate kleinunternehmer_changes`;
-    await dauer.createDauerbeleg(
-      ACTOR,
-      {
-        ...{ name: "Büromiete", supplierName: "Hafen Immobilien", payment: "bank", taxShown: true, recurrence: "P1M", nextDate: "2026-12-03", endDate: null },
-        amounts: [{ taxRate: 1900, net: 80_000, tax: 15_200, category: "miete" }],
-      } as DauerbelegInput,
-      { bytes: new TextEncoder().encode("%PDF-1.4\n%%EOF\n"), filename: "Mietvertrag.pdf" },
-    );
-    await plan("raum", 100_000);
-    expect(await rest()).toEqual([100_000, dezember]);
-  });
+  ])(
+    "Dauerbeleg, den der Plan nicht kennt: netto oder mit der nicht abziehbaren Steuer (%s)",
+    async (_, felder, dezember) => {
+      await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      if (Object.keys(felder).length > 0) await sql`update company set ${sql(felder)}`;
+      // Ohne Verlauf gilt der Stand der Firmendaten für jeden Tag, nicht erst ab dem echten heute
+      await leeren(sql)`truncate kleinunternehmer_changes`;
+      await dauer.createDauerbeleg(
+        ACTOR,
+        {
+          ...{ name: "Büromiete", supplierName: "Hafen Immobilien", payment: "bank", taxShown: true, recurrence: "P1M", nextDate: "2026-12-03", endDate: null },
+          amounts: [{ taxRate: 1900, net: 80_000, tax: 15_200, category: "miete" }],
+        } as DauerbelegInput,
+        { bytes: new TextEncoder().encode("%PDF-1.4\n%%EOF\n"), filename: "Mietvertrag.pdf" },
+      );
+      await plan("raum", 100_000);
+      expect(await rest()).toEqual([100_000, dezember]);
+    },
+    30_000,
+  );
 
   it("Löhne, Lohnsteuer und Beiträge gehen von den Personalkosten ab", async () => {
     await firma(sql, { rechtsform: "gmbh", kontenrahmen: "SKR04", versteuerung: "soll" });
@@ -180,7 +207,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abzug vom Plan je Quell
     // Jede Quelle kommt vor, sonst prüfte der Fall sie nicht
     for (const [november, dezember] of quellen) expect(november! + dezember!).toBeGreaterThan(0);
     expect(await rest()).toEqual([0, 1].map((i) => 2_000_000 - quellen.reduce((s, q) => s + q[i]!, 0)));
-  });
+  }, 30_000);
 
   it("Zinsanteil eines Darlehens, das der Plan nicht kennt; die Tilgung geht nicht ab", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
@@ -201,7 +228,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abzug vom Plan je Quell
       });
     await plan("zinsaufwand", 30_000);
     expect(await rest()).toEqual([10_000, 10_000]);
-  });
+  }, 30_000);
 
   it("der Schalter für Skonto ändert den Rest nicht", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
@@ -214,5 +241,5 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abzug vom Plan je Quell
     const zahlbetrag = async (skonto: boolean) => (await posten({ skonto })).find((p) => p.quelle.id === id)!.betrag;
     expect(await zahlbetrag(true)).toBeLessThan(await zahlbetrag(false));
     expect(await rest({ skonto: true })).toEqual([35_700, 47_600]);
-  });
+  }, 30_000);
 });

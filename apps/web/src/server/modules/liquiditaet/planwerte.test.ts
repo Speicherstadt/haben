@@ -225,14 +225,15 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planwerte (Postgres, #3
     ];
     expect(await erloese()).toEqual(NUR_GESCHAETZTES);
     await invoices.runDueRecurring(HEUTE, kleinunternehmerStand);
-    const [entwurf] = await sql<{ id: string }[]>`select id from invoices`;
+    const [entwurf] = await sql<{ id: string; von: string | null; bis: string | null }[]>`
+      select id, service_from::text as von, service_to::text as bis from invoices`;
     await invoices.finalizeInvoice(ACTOR, entwurf!.id, kleinunternehmerStand);
     expect((await alle()).filter((p) => p.quelle.art === "rechnung")).toHaveLength(1);
     expect(await erloese()).toEqual(NUR_GESCHAETZTES);
     // Storniert und neu geschrieben gehört die neue Rechnung weiter zur Vorlage
     await invoices.cancelInvoice(ACTOR, entwurf!.id, HEUTE);
     const neu = await invoices.createDraft(ACTOR, {
-      ...{ contactId, issueDate: HEUTE, serviceFrom: null, serviceTo: null, paymentTermDays: 7, format: "zugferd", note: "" },
+      ...{ contactId, issueDate: HEUTE, serviceFrom: entwurf!.von, serviceTo: entwurf!.bis, paymentTermDays: 7, format: "zugferd", note: "" },
       lines: [{ description: "Wartung", quantity: 1000, unit: "Std." as const, unitPrice: 300_000, taxRate: 1900 as const }],
       replacesInvoiceId: entwurf!.id,
     });
