@@ -71,10 +71,10 @@ const entgeltBis =
 
 /** Zu einer Zahlung die Erlöse ihres Belegs nach den Verrechnungen, die es da schon gab: je Stand der Verrechnungen eine Abfrage */
 function erloeseBeiZahlung(q: Db | Tx, zeilen: readonly Zahlung[]) {
-  const verrechnet = zeilen.filter(({ kind }) => kind === "settlement");
+  const verrechnet = zeilen.filter(({ kind }) => kind === "settlement").map(({ createdAt }) => createdAt);
   const bekannt = new Map<string, ReturnType<typeof gewichteNachVerrechnungen>>();
   return ({ invoiceId, createdAt }: Zahlung) => {
-    const bis = Math.max(0, ...verrechnet.filter((v) => v.invoiceId === invoiceId && v.createdAt <= createdAt).map((v) => v.createdAt));
+    const bis = Math.max(0, ...verrechnet.filter((zeit) => zeit <= createdAt));
     const stand = `${invoiceId} ${bis}`;
     const erloese = bekannt.get(stand) ?? gewichteNachVerrechnungen(q, invoiceId, { bis });
     bekannt.set(stand, erloese);
