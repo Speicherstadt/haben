@@ -1,5 +1,5 @@
 {
-  "id": "be8fddb2-b4e3-48b7-b80e-d6ad909bc45e",
+  "id": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "prevId": "156d243f-a176-4254-962b-1280d14ce90e",
   "version": "7",
   "dialect": "postgresql",
@@ -2359,12 +2359,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
-        },
-        "image_sha256": {
-          "name": "image_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "note": {
           "name": "note",
@@ -7020,6 +7014,13 @@
         },
         "funktion": {
           "name": "funktion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "abteilung": {
+          "name": "abteilung",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -23889,18 +23890,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "image_sha256": {
-          "name": "image_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hide_image": {
-          "name": "hide_image",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {

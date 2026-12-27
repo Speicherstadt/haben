@@ -89,10 +89,11 @@ export {
 export { activeInvoiceByReference, findInvoiceByReference, latestInvoiceIds } from "./external-sequence.ts";
 export { rebuildInvoiceLines, type RebuiltInvoice } from "./positionen-nachbilden.ts";
 export { createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
+export { abgrenzendesOriginal } from "./bilanz-kost1.ts";
 export { copyInvoice } from "./rechnung-kopieren.ts";
 export { satzZumErloesSchluessel } from "./kost1-gebucht.ts";
 export { offeneKorrekturen } from "./offene-korrekturen.ts";
-export { ausbuchungKost1, rechnungKost1, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
+export { type Ausfall, ausbuchungKost1, korrekturUmgehaengt, rechnungKost1, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
 export { correctionBasis, invoiceDocumentTotals, invoiceTotalsById, storeInvoiceTaxes } from "./invoice-taxes.ts";
 export {
   invoiceTaxReader,
@@ -114,7 +115,7 @@ export { istNachgebucht, lockInvoice, lockInvoices, withAdvanceVatChange } from 
 export { advancePayments } from "./advance-payments.ts";
 export { gebuchteSteueranteile, hatVerrechnung, UMBUCHUNGSTEXTE } from "./advance-vat-gebucht.ts";
 export { advanceVatPlans, refundOnly } from "./advance-vat-plan.ts";
-export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
+export { anzahlungenBisZurRueckzahlung, anzahlungenImStorno, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
 export {
   documentLastSettledOn,
@@ -176,7 +177,13 @@ export {
   listDeliveryNoteIds,
   listDeliveryNotes,
 } from "./delivery-notes-read.ts";
-export { deliveryNoteCount, listAllDeliveryNotes, listFinalDeliveryNotes, cancellationsAndReplacements } from "./delivery-notes-list.ts";
+export {
+  deliveryNoteCount,
+  deliveryStatusByConfirmation,
+  listAllDeliveryNotes,
+  listFinalDeliveryNotes,
+  cancellationsAndReplacements,
+} from "./delivery-notes-list.ts";
 export { billableDeliveryNotes, billingState } from "./delivery-note-billable.ts";
 export { deliveryNoteRefs, hasDeliveryNoteLines, invoicesOfNotes } from "./delivery-note-billed.ts";
 export { deliveryNotesToInvoice } from "./delivery-notes-invoice.ts";
@@ -202,6 +209,7 @@ export { invoicedByPosition } from "./confirmation-invoiced.ts";
 export { confirmationInvoiceOfQuote, quoteOfInvoice } from "./quote-billing.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
+export { RECHNUNGSLISTE_GRENZE, rechnungsliste, rechnungstreffer } from "./rechnungsliste.ts";
 export {
   createRecurring,
   deleteRecurring,
@@ -257,6 +265,7 @@ export {
   foreignInvoiceSchema,
   type ForeignInvoiceInput,
   type ForeignInvoiceProposal,
+  readForeignFile,
 } from "./fremdrechnung.ts";
 export { UEBERNAHME_ARTEN, uebernahmeVorschau, type UebernahmeArt, type UebernahmeBuchung, type Uebernahmevorschau } from "./fremdrechnung-vorschau.ts";
 export { merkeVorschauDatei, vorschauDatei } from "./vorschau-datei.ts";
