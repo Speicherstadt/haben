@@ -33,6 +33,7 @@ export async function uploadPendingAttachments(
 /** Zusätzliche Anhänge des Belegs zur Auswahl (#272, #415); bei Rechnungen lassen sich hier auch neue PDFs nachreichen */
 export function ZusatzAnhaenge({
   art,
+  titel = "Zusätzliche Anhänge mitsenden",
   anhaenge,
   gewaehlt,
   onGewaehlt,
@@ -43,6 +44,7 @@ export function ZusatzAnhaenge({
   busy,
 }: {
   art?: Belegart;
+  titel?: string;
   anhaenge: { id: string; filename: string }[];
   gewaehlt: string[];
   onGewaehlt: (ids: string[]) => void;
@@ -56,7 +58,7 @@ export function ZusatzAnhaenge({
   return (
     <fieldset className="stack" style={{ gap: 8, border: 0, margin: 0, padding: 0 }}>
       <legend className="small" style={{ padding: 0, marginBottom: 4 }}>
-        Zusätzliche Anhänge mitsenden
+        {titel}
       </legend>
       {anhaenge.map((a) => (
         <label key={a.id} className="checkbox" style={{ overflowWrap: "anywhere" }}>

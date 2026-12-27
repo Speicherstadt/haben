@@ -31,6 +31,6 @@ describe("Felder des Einstellungsexports", () => {
     // bisherigen Version weiter liest; danach den neuen Wert eintragen
     const felder = Object.fromEntries(Object.entries(FELDER).map(([name, { mit }]) => [name, [...mit].sort()]));
     const sha256 = createHash("sha256").update(JSON.stringify(felder)).digest("hex");
-    expect({ version: SETTINGS_EXPORT_VERSION, sha256 }).toEqual({ version: 58, sha256: "f6a91a24bfa8591e418c24d419b557cf738547919c9d90d363f6ce1b0a142b85" });
+    expect({ version: SETTINGS_EXPORT_VERSION, sha256 }).toEqual({ version: 59, sha256: "f6a91a24bfa8591e418c24d419b557cf738547919c9d90d363f6ce1b0a142b85" });
   });
 });

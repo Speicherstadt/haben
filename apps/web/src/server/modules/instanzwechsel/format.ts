@@ -107,6 +107,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (companySchema in stammdaten/company.ts, die Felder sind optional).
 // 57: Kundenart am Kontakt (kundenart, #781). Eine ältere Datei hat keine; ihre Kunden kommen als „ungeklaert“ an (contactSchema in
 // stammdaten/contact-input.ts, das Feld ist optional).
-// 58: Schalter „Zahlungserinnerungen vorbereiten“ am Kontakt und die Tage bis dahin im Mahnwesen (paymentReminders, reminderAfterDays,
+// 58: E-Mail-Vorlage „Offene Rechnungen“ (#4060). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz
+// kennt die Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
+// 59: Schalter „Zahlungserinnerungen vorbereiten“ am Kontakt und die Tage bis dahin im Mahnwesen (paymentReminders, reminderAfterDays,
 // #4064). Eine ältere Datei hat beide nicht; ihre Kontakte kommen ausgeschaltet an, die Tage bleiben, wie sie sind.
-export const SETTINGS_EXPORT_VERSION = 58;
+export const SETTINGS_EXPORT_VERSION = 59;
