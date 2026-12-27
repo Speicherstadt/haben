@@ -51,8 +51,8 @@ export async function abgegrenzteErloese(q: Db | Tx, invoiceId: string): Promise
 }
 
 /**
- * Die Belege als Gewichte, ohne ihre Teile zusammenzuzählen: Nimmt eine Korrektur eine KOST1 ganz zurück, gleicht die nächste
- * Ausbuchung noch aus, was eine frühere dort gemindert hat (folgeKost1), auch wenn nur Umsatz ohne KOST1 bleibt.
+ * Die Belege als Gewichte, ohne ihre Teile zusammenzuzählen: Nimmt eine Korrektur den Umsatz einer KOST1 oder den ohne KOST1 ganz
+ * zurück, gleicht die nächste Ausbuchung noch aus, was eine frühere dort gemindert hat (folgeKost1).
  */
 const alsGewichte = (belege: readonly Kost1JeSatz[]) =>
   kost1AlsGewichte(new Map(belege.flatMap((b) => [...b.keys()]).map((rate) => [rate, belege.flatMap((b) => b.get(rate) ?? [])])));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position } from "./test-kost1-korrektur.ts";
+import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -54,6 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Bilanzierung: Zahlung und Rest nach einer ers
     { name: "130,90 € Skonto davor", davor: 13_090, faellig: { PV: 16_530 } },
     { name: "Skonto davor und danach", davor: 13_090, danach: 1_190, faellig: { PV: 16_340 } },
     { name: "Skonto davor, nur Umsatz ohne KOST1 bleibt", positionen: [LEHRE, OHNE], davor: 2_380, faellig: { ohne: 1_140 } },
+    { name: "Skonto davor, Umsatz ohne KOST1 zurückgenommen", positionen: [PV, OHNE], zurueck: [minus(OHNE)], davor: 13_090, faellig: { PV: 16_530 } },
   ];
 
   it.each(JE_EINMAL.flatMap((fall) => RECHTSFORMEN.flatMap((rechtsform) => WEGE.flatMap((weg) => ERSTATTET.map((e) => ({ ...fall, rechtsform, weg, ...e }))))))(
