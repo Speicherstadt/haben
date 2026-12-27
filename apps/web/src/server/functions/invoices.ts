@@ -1,7 +1,7 @@
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { assistantName } from "../modules/mcp/index.ts";
-import { previousMonthKey } from "@haben/core";
+import { istErtragEltern, previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
   confirmationFrame,
@@ -135,7 +135,8 @@ async function invoiceEditorContext(role: string, status: "draft" | "final") {
   return {
     ...context,
     kostenstellen,
-    erloeskonten: eigeneKonten.accounts,
+    // Aufwandskonten gehören zur Buchhaltung, die „vertrieb“ nicht sieht
+    erloeskonten: eigeneKonten.accounts.filter((konto) => istErtragEltern(konto.parentCategory)),
     abschlaege: abschlaege.map(
       ({
         id,
