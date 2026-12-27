@@ -120,6 +120,14 @@ describe("Seite Pauschalen ohne Homeoffice und Arbeitszimmer (#4073)", () => {
     expect(html).not.toMatch(/Homeoffice|Arbeitszimmer|1\.260/);
   });
 
+  it("richtet sich ohne Homeoffice-Pauschale nur beim Homeoffice danach, das Arbeitszimmer bleibt", () => {
+    land.homeofficePauschale = false;
+    const html = seite();
+    expect(auswahl(html)).toEqual(["Fahrt", "Verpflegung", "Wege zur Betriebsstätte", "Arbeitszimmer (Jahr)"]);
+    expect(karten(html)).toEqual(["Fahrten", "Verpflegung", "Wege zur Betriebsstätte", "Arbeitszimmer", "Zusammen 2026"]);
+    expect(html).not.toContain("Homeoffice");
+  });
+
   it("lässt vorhandene Einträge beider Arten stehen und stornierbar", () => {
     Object.assign(land, { homeofficePauschale: false, arbeitszimmerPauschale: false });
     const html = seite(vonFrueher);
@@ -131,6 +139,9 @@ describe("Seite Pauschalen ohne Homeoffice und Arbeitszimmer (#4073)", () => {
   it("nennt im Homeoffice-Formular ohne Arbeitszimmerpauschale keine", () => {
     land.arbeitszimmerPauschale = false;
     const html = seite();
+    expect(auswahl(html)).toEqual(["Homeoffice", "Fahrt", "Verpflegung", "Wege zur Betriebsstätte"]);
+    expect(karten(html)).toEqual(["Homeoffice", "Fahrten", "Verpflegung", "Wege zur Betriebsstätte", "Zusammen 2026"]);
+    expect(html).toContain("Ausgaben ohne Beleg: Homeoffice-Tage, Fahrten");
     expect(formulare(html)).toEqual(["Homeoffice-Pauschale"]);
     expect(html).not.toMatch(/Arbeitszimmer|1\.260 € an/);
     expect(html).toContain("Trag die Tage am besten jeden Monat ein.");

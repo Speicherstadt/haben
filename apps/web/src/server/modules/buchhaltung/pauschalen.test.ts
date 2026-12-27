@@ -540,6 +540,19 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
   });
 
   it.each([
+    { schalter: "homeofficePauschale", abgelehnt: homeoffice, gebucht: arbeitszimmer, betrag: 126_000 },
+    { schalter: "arbeitszimmerPauschale", abgelehnt: arbeitszimmer, gebucht: homeoffice, betrag: 1800 },
+  ] as const)("sperrt ohne $schalter nur $abgelehnt.art und bucht $gebucht.art weiter (#4073)", async (fall) => {
+    land[fall.schalter] = false;
+    try {
+      await expect(pauschalen.createPauschale(actor, fall.abgelehnt, today)).rejects.toThrow(/gibt es hier keine/);
+      expect(await pauschalen.createPauschale(actor, fall.gebucht, today)).toMatchObject({ art: fall.gebucht.art, amount: fall.betrag });
+    } finally {
+      land[fall.schalter] = true;
+    }
+  });
+
+  it.each([
     { kontenrahmen: "SKR03", versteuerung: "ist", einlage: "1890", tage: "4287", zimmer: "4288" },
     { kontenrahmen: "SKR04", versteuerung: "soll", einlage: "2180", tage: "6347", zimmer: "6348" },
   ])("lässt dort vorhandene Einträge in der Liste und storniert sie, $kontenrahmen und $versteuerung (#4073)", async (fall) => {
