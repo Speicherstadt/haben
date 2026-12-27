@@ -1,5 +1,5 @@
 {
-  "id": "bcf5d360-06af-4210-99fc-37266f96dd1a",
+  "id": "e2001a08-e447-415b-be43-a9af05f16f08",
   "prevId": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "version": "7",
   "dialect": "postgresql",
@@ -5596,6 +5596,12 @@
         "excluded_reason": {
           "name": "excluded_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax_rate": {
+          "name": "tax_rate",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         }
@@ -23473,18 +23479,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "unterfallart": {
-          "name": "unterfallart",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aenderungsdokument": {
-          "name": "aenderungsdokument",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "mime_type": {
           "name": "mime_type",

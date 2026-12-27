@@ -90,6 +90,19 @@ export { vertragsBericht, type VertragsBericht } from "./vertraege.ts";
 export { belegZahlungsHistorie, type BelegZahlungsEreignis } from "./euer-belegzahlungen.ts";
 export { euerAusJournal, type EuerJournal } from "./euer-journal.ts";
 export { offenerPosten, zeilenfolge, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
-export { planAendern, planAnlegen, planbareJahre, PlanError, planLaden, planLoeschen, planSchema, type Plan, type PlanEingabe } from "./plan-speicher.ts";
+export { aufwandDerBelege, aufwandDerVorlage, kategorieKostenart } from "./beleg-aufwand.ts";
+export {
+  plaeneImZeitraum,
+  planAendern,
+  planAnlegen,
+  planbareJahre,
+  PlanError,
+  planLaden,
+  planLoeschen,
+  planSchema,
+  type Plan,
+  type PlanEingabe,
+} from "./plan-speicher.ts";
 export { planJahre, planSeite, type PlanSeite } from "./plan-seite.ts";
-export { planVorschlagen, type PlanVorschlag } from "./plan-vorbelegung.ts";
+export { gezahltJeKostenart, planVorschlagen, type PlanVorschlag } from "./plan-vorbelegung.ts";
+export { vertraegeLaden } from "./plan-vertraege.ts";

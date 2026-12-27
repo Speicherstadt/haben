@@ -3,6 +3,7 @@ import { currentDay, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
+import { planSperre } from "./plan-sperre.ts";
 import { bilder, gehe, mitServerAufrufen, serverAufrufe } from "./warten.ts";
 
 /*
@@ -13,6 +14,7 @@ import { bilder, gehe, mitServerAufrufen, serverAufrufe } from "./warten.ts";
 
 test.use({ storageState: SESSION });
 test.describe.configure({ mode: "serial" });
+planSperre(test, "allein");
 
 const JAHR = YEAR + 1;
 const plan = (page: Page, titel: "Plan" | "Vorschlag") => page.getByRole("table", { name: `${titel} ${JAHR}` });

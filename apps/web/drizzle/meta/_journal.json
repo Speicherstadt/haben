@@ -4590,8 +4590,15 @@
     {
       "idx": 655,
       "version": "7",
-      "when": 1798412041504,
-      "tag": "0655_postfach_metadaten",
+      "when": 1798412013079,
+      "tag": "0655_planwerte_steuersatz",
+      "breakpoints": true
+    },
+    {
+      "idx": 656,
+      "version": "7",
+      "when": 1798413631610,
+      "tag": "0656_postfach_metadaten",
       "breakpoints": true
     }
   ]
