@@ -17,6 +17,7 @@ const routesApi = fileURLToPath(new URL("../routes/api", import.meta.url));
 const STEUERBERATUNG_LIEST = [
   "vorpruefung.ts:getMonatsVorpruefung",
   "bwa.ts:getBwa",
+  "beleg-verrechnung.ts:getDocumentSettlements",
   "bwa.ts:getBwaKonten",
   "bwa.ts:getBwaWarum",
   "bwa.ts:getBwaZeile",
@@ -25,7 +26,6 @@ const STEUERBERATUNG_LIEST = [
   "datev-export.ts:getDatevExportStand",
   "documents.ts:getDocumentDetail",
   "documents.ts:getDocuments",
-  "documents.ts:getDocumentSettlements",
   "documents.ts:getDocumentTextHits",
   "beleg-standardfilter.ts:getBelegStandardfilter",
   "beleg-umsaetze.ts:getBelegUmsaetze",

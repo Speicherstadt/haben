@@ -197,7 +197,7 @@ export async function dauerbelegName(id: string): Promise<string | null> {
 }
 
 /** Nur eine andere Datei kam neu an; dieselbe noch einmal gewählt bleibt, seit wann sie da ist */
-const neueDateiSeit = (contract: { sha256?: string }, previous: string | null) =>
+export const neueDateiSeit = (contract: { sha256?: string }, previous: string | null) =>
   contract.sha256 && contract.sha256 !== previous ? { fileAt: new Date() } : {};
 
 export async function createDauerbeleg(actor: string, input: DauerbelegInput, file: DauerbelegFile): Promise<Dauerbeleg> {
@@ -268,6 +268,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const replaced = file && previous.sha256 && previous.sha256 !== saved!.sha256 ? await unusedFile(tx, previous.sha256) : null;
     return { updated: saved!, unused: replaced };
   });
+  if (file) deliverSoon();
   if (unused) await removeFiles([unused]);
   return updated;
 }

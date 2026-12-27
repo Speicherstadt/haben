@@ -7,7 +7,8 @@ export const saveArchiveTargetFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(archiveTargetSchema)
   .handler(async ({ data, context }) => {
-    if (await archiveTargetChanged(data)) requireFreshLogin(context.user.signedInAt, "Adresse, Kopfzeile und Zusatzfelder der Ablage änderst du");
+    if (await archiveTargetChanged(data))
+      requireFreshLogin(context.user.signedInAt, "Adresse, Kopfzeile, Zusatzfelder oder Eingangsdokumente der Ablage änderst du");
     await saveArchiveTarget(context.user.id, data);
     return { ok: true };
   });

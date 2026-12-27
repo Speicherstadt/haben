@@ -86,6 +86,17 @@ export async function loadArchiveTarget(): Promise<ArchiveTarget | null> {
   return row ?? null;
 }
 
+/**
+ * Ob ein laufender Lauf noch an dieses Ziel senden darf: Ausschalten, Entfernen, eine neue Adresse oder Anmeldung halten
+ * ihn vor der nächsten Datei an; `incoming` fragt zusätzlich nach den Eingangsdokumenten.
+ */
+export async function zielGilt(target: ArchiveTarget, incoming = false): Promise<boolean> {
+  const jetzt = await loadArchiveTarget();
+  if (!jetzt?.enabled || (incoming && !jetzt.incoming)) return false;
+  const anmeldung = (t: ArchiveTarget) => JSON.stringify([t.url, t.headerName, t.ciphertext]);
+  return anmeldung(jetzt) === anmeldung(target);
+}
+
 /** Kopfzeile mit Wert für die Anfrage; null ohne */
 export function headerOf(target: ArchiveTarget): { name: string; value: string } | null {
   if (!target.headerName || !target.ciphertext) return null;

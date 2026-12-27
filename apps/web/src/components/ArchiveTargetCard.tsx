@@ -96,8 +96,8 @@ function IncomingCheckbox({ checked }: { checked: boolean }) {
         Auch Eingangsdokumente ablegen
       </label>
       <span id="ablage-eingang-hint" className="field-hint">
-        Belege, Bescheide aus dem Postfach, Verträge der Dauerbelege und Anhänge an festgeschriebenen Rechnungen und Angeboten, ab dem Einschalten und auch aus
-        einer Pause. Ein Löschen in Haben löscht im Archiv nichts.
+        Belege, Bescheide aus dem Postfach, Verträge der Dauerbelege und Anhänge an festgeschriebenen Rechnungen und Angeboten, die ab dem Einschalten ankommen,
+        auch während einer Pause. Nur solange oben die Rechnungen übertragen werden. Ein Löschen in Haben löscht im Archiv nichts.
       </span>
     </div>
   );
@@ -157,7 +157,7 @@ function TargetFileInputs({ target: t }: { target: Target }) {
 function ExtraFields({ fields, onChange, platzhalter }: { fields: Extra[]; onChange: (fields: Extra[]) => void; platzhalter: Data["platzhalter"] }) {
   const update = (key: number, patch: { name?: string; value?: string }) => onChange(fields.map((f) => (f.key === key ? { ...f, ...patch } : f)));
   // Der Server nennt die Platzhalter, die er beim Senden einsetzt (PLATZHALTER in ablage/senden.ts)
-  const placeholders: PlaceholderGroup[] = [{ label: "Rechnung", items: Object.entries(platzhalter).map(([key, label]) => ({ key, label })) }];
+  const placeholders: PlaceholderGroup[] = [{ label: "Dokument", items: Object.entries(platzhalter).map(([key, label]) => ({ key, label })) }];
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }} aria-describedby="ablage-felder-hint">
       <legend style={{ padding: 0, marginBottom: 8, fontWeight: 600 }}>Zusatzfelder</legend>
@@ -203,7 +203,7 @@ function FailedDeliveries({ failed }: { failed: Data["failed"] }) {
   return (
     <ul className="small muted" style={{ margin: 0, paddingLeft: 20 }}>
       {failed.map((f) => (
-        <li key={f.invoiceId ?? f.documentId ?? f.label} style={{ overflowWrap: "anywhere" }}>
+        <li key={f.invoiceId ?? f.documentId ?? `${f.label} ${f.lastAttemptAt.getTime()}`} style={{ overflowWrap: "anywhere" }}>
           <FailedTarget failed={f} />: {f.error} ({f.attempts} {f.attempts === 1 ? "Versuch" : "Versuche"}, zuletzt {formatDateTime(f.lastAttemptAt)})
         </li>
       ))}
@@ -249,7 +249,8 @@ function TargetActions({ target: t, busy, run }: { target: Target; busy: boolean
         onClose={() => setRemoving(false)}
       >
         <p>
-          Haben schickt nichts mehr an das Archiv und vergisst Adresse und Kopfzeile. Was schon übertragen ist, bleibt im Archiv und an der Rechnung vermerkt.
+          Haben schickt nichts mehr an das Archiv und vergisst Adresse und Kopfzeile. Was schon übertragen ist, bleibt im Archiv und an Rechnung und Beleg
+          vermerkt.
         </p>
       </ConfirmDialog>
       <div className="actions" style={{ flexWrap: "wrap" }}>

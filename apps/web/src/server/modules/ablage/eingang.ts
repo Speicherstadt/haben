@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
-import type { ArchiveTarget } from "./einstellungen.ts";
+import { zielGilt, type ArchiveTarget } from "./einstellungen.ts";
 import { MAX_VERSUCHE, speichern, weitergeben, type AblageErgebnis, type Auswahl } from "./protokoll.ts";
 
 /*
@@ -57,15 +57,15 @@ const QUELLEN = sql`
   from quote_attachments a join quotes q on q.id = a.quote_id where q.status = 'final'`;
 
 /**
- * Je Datei der früheste Eingang seit dem Einschalten. Nie zurück geht eine Datei, zu der es einen Beleg aus einem Archiv
+ * Je Datei ihr erster Eingang, wenn er nach dem Einschalten liegt: Was vorher schon da war, bleibt Bestand, auch wenn es
+ * neu verwendet wird (Dauerbeleg aus einem Beleg, Anhang an einer Korrektur). Ohne Zeitpunkt ist es Bestand. Nie zurück geht eine Datei, zu der es einen Beleg aus einem Archiv
  * gibt (externalSource, sonst liefe sie mit #1685 im Kreis), und nicht, was aus einem Umzug stammt.
  */
 function eingaenge(since: Date): SQL {
   return sql`
-    select distinct on (e.sha256) e.* from (${QUELLEN}) e
+    select * from (select distinct on (sha256) * from (${QUELLEN}) alle order by sha256, am nulls first) e
     where e.am >= ${since.toISOString()}::timestamptz
-      and not exists (select 1 from documents x where x.sha256 = e.sha256 and (x.external_source is not null or x.lexoffice_voucher_id is not null))
-    order by e.sha256, e.am`;
+      and not exists (select 1 from documents x where x.sha256 = e.sha256 and (x.external_source is not null or x.lexoffice_voucher_id is not null))`;
 }
 
 /** Noch nicht übertragene Eingänge, älteste zuerst. Als übertragen gilt auch eine Datei, die mit einer Rechnung ging. */
@@ -100,6 +100,7 @@ export async function eingaengeUebertragen(actor: string, target: ArchiveTarget,
       return null;
     });
     if (!bytes) continue;
+    if (!(await zielGilt(target, true))) return;
     const werte = { nummer: eingang.nummer, art: eingang.art, datum: eingang.datum, kunde: eingang.kunde, dateiname: filename };
     await weitergeben(actor, target, null, { bytes: new Uint8Array(bytes), filename, mimeType, sha256 }, werte, ergebnis);
   }
@@ -112,6 +113,7 @@ export async function fehlgeschlageneEingaenge(target: ArchiveTarget, limit: num
     select e.document_id, d.filename as label, d.error, d.attempts, d.last_attempt_at
     from archive_deliveries d join (${eingaenge(target.incomingSince)}) e on e.sha256 = d.sha256
     where d.invoice_id is null and d.url = ${target.url} and d.status = 'fehler'
+      and not exists (select 1 from archive_deliveries u where u.url = d.url and u.sha256 = d.sha256 and u.status = 'uebertragen')
     order by d.last_attempt_at desc
     limit ${limit}`);
   return [...rows].map((row) => ({

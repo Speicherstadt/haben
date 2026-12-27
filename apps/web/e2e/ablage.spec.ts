@@ -176,7 +176,7 @@ test("entfernt die Ablage 체ber die R체ckfrage und beh채lt den Stand fr체herer �
   await gehe(page, "/einstellungen?bereich=export");
   await karte().getByRole("button", { name: "Entfernen", exact: true }).click();
   const rueckfrage = page.getByRole("dialog", { name: "Ablage entfernen?" });
-  await expect(rueckfrage).toContainText("Was schon 체bertragen ist, bleibt im Archiv und an der Rechnung vermerkt.");
+  await expect(rueckfrage).toContainText("Was schon 체bertragen ist, bleibt im Archiv und an Rechnung und Beleg vermerkt.");
   await rueckfrage.getByRole("button", { name: "Entfernen", exact: true }).click();
   await expect(karte().getByRole("status").filter({ hasText: "Ablage entfernt." })).toBeVisible();
   await expect(karte().getByRole("button", { name: "Entfernen", exact: true })).toHaveCount(0);
