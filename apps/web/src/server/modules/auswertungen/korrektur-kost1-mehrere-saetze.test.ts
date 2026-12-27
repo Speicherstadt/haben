@@ -10,7 +10,7 @@ import { umgebung } from "./test-korrektur-ausbuchung.ts";
  */
 describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzsteuer je Kostenstelle nach einer Korrektur (Postgres)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, zahle, steuer } = kost1Korrektur(u);
+  const { firma, rechnung, korrektur, zahle, verrechne, steuer } = kost1Korrektur(u);
   const pos = (kost1: Position["kost1"], satz: Position["satz"], netto: number): Position => ({ kost1, satz, netto });
   const FORMEN = FAELLE.filter((f) => f.leistung && f.versteuerung === "ist").flatMap((fall) =>
     (["einzelunternehmen", "gmbh"] as const).map((rechtsform) => ({ ...fall, rechtsform })),
@@ -113,6 +113,51 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
       expect((await steuer()).faellig).toEqual({ PV: 23_967, LEHRE: 7_962, ohne: 993 });
       await zahle(await korrektur(id, [pos(undefined, 700, -2_000)]), -2_140, "2026-09-25");
       expect((await steuer()).faellig).toEqual({ PV: 23_967, LEHRE: 7_962, ohne: 853 });
+    },
+    60_000,
+  );
+
+  /*
+   * Eine Korrektur stellt eine Position auf einen anderen Satz um, der Kunde zieht das selbst ab. Eine zweite nimmt davon zum neuen Satz etwas
+   * zurück und wird erstattet. Danach hat jede Kostenstelle brutto schon ihr Entgelt: Die andere behält ihre Umsatzsteuer.
+   */
+  const UMGESTELLT = [
+    // 1.126,81 € zu 19 % und 1.013,19 € zu 7 %. „PV“ hat 1.070,00 € zu 19 %, „LEHRE“ 56,81 € zu 19 % und die 7 %. Danach „PV“ −535,00 € zu 7 % (−35,00 €)
+    {
+      was: "„PV“ auf 7 % umgestellt, davon die Hälfte zurück",
+      zeilen: [pos("PV", 1900, 100_000), pos("LEHRE", 700, 100_000)],
+      erste: [pos("PV", 1900, -100_000), pos("PV", 700, 100_000)],
+      abzug: 12_000,
+      zahlt: 214_000,
+      davor: { PV: 17_084, LEHRE: 7_535 },
+      zweite: [pos("PV", 700, -50_000)],
+      erstattet: 53_500,
+      danach: { PV: 13_584, LEHRE: 7_535 },
+    },
+    // 1.725,61 € zu 19 %, 1.034,39 € zu 7 %. „LEHRE“ hat 535,61 € zu 19 % und die 7 % (85,52 € + 67,67 €), auch nach −500,00 € zu 0 %
+    {
+      was: "eine von zwei Positionen „LEHRE“ auf 0 % umgestellt, danach ganz zurück",
+      zeilen: [pos("PV", 1900, 100_000), pos("LEHRE", 700, 100_000), pos("LEHRE", 1900, 50_000)],
+      erste: [pos("LEHRE", 1900, -50_000), pos("LEHRE", 0, 50_000)],
+      abzug: 9_500,
+      zahlt: 276_000,
+      davor: { PV: 19_000, LEHRE: 15_319 },
+      zweite: [pos("LEHRE", 0, -50_000)],
+      erstattet: 50_000,
+      danach: { PV: 19_000, LEHRE: 15_319 },
+    },
+  ];
+  it.each(FORMEN.flatMap((fall) => UMGESTELLT.flatMap((ablauf) => [true, false].map((verrechnet) => ({ ...fall, ...ablauf, verrechnet })))))(
+    "$kontenrahmen/ist, $rechtsform, verrechnet $verrechnet: $was",
+    async ({ was: _, zeilen, erste, abzug, zahlt, davor, zweite, erstattet, danach, verrechnet, ...fall }) => {
+      await alsFirma(fall);
+      const id = await rechnung(zeilen);
+      const umgestellt = await korrektur(id, erste);
+      await zahle(id, zahlt, "2026-09-20");
+      if (verrechnet) await verrechne(id, umgestellt, abzug, "2026-09-21");
+      expect((await steuer()).faellig).toEqual(davor);
+      await zahle(await korrektur(id, zweite), -erstattet, "2026-09-25");
+      expect((await steuer()).faellig).toEqual(danach);
     },
     60_000,
   );

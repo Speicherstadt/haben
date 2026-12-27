@@ -110,10 +110,29 @@ describe("kost1Ausgleich (#4268)", () => {
     });
   });
 
-  it("teilt, was zu einem Satz über das Entgelt hinaus erstattet ist, nach dem Entgelt dort", () => {
+  it("lässt eine Erstattung bei ihrer Kostenstelle, auch wenn sie zu dem Satz mehr ausmacht als ihr Entgelt", () => {
+    // Jede hat brutto ihr Entgelt. „PV“ hat zu 7 % 535,00 €, es fehlen ihr dort aber 1.070,00 €, die sie zu 19 % hat
+    const entgelt = stand({ 700: { PV: 53_500, LEHRE: 107_000 } });
+    const bezahlt = stand({ 1900: { PV: 107_000, LEHRE: 5_681 }, 700: { PV: -53_500, LEHRE: 101_319 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual(brutto(bezahlt));
+    // Auch wenn sie zu dem Satz nichts mehr hat, solange ihr zu einem anderen etwas bleibt
+    const ohneNull = stand({ 1900: { PV: 119_000 }, 700: { LEHRE: 107_000 } });
+    const erstattet = stand({ 1900: { PV: 119_000, LEHRE: 53_561 }, 700: { LEHRE: 103_439 }, 0: { LEHRE: -50_000 } });
+    expect(brutto(kost1Ausgleich(erstattet, ohneNull, ohneNull))).toEqual(brutto(erstattet));
+  });
+
+  it("gibt einer Kostenstelle, die kein Entgelt mehr hat, nichts", () => {
+    const entgelt = stand({ 1900: { PV: 119_000 } });
+    const bezahlt = stand({ 1900: { PV: 119_000, LEHRE: 10_700 }, 700: { LEHRE: -10_700 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual({ 1900: { PV: 129_700 }, 700: { PV: -10_700 } });
+  });
+
+  it("teilt, was zu einem Satz über das Entgelt hinaus erstattet ist und niemand tauschen kann, nach dem Entgelt dort", () => {
+    // Zu 19 % sind 600,00 € zu viel (319,00 € „PV“, 281,00 € „LEHRE“), zu 7 % fehlen „PV“ 100,00 € und „LEHRE“ 500,00 €. Sie tauschen 100,00 € und
+    // 281,00 €, der Rest von 219,00 € teilt sich zu gleichen Teilen
     const beide = stand({ 1900: { PV: 10_000, LEHRE: 10_000 }, 700: { PV: 10_000, LEHRE: 10_000 } });
     const ueberzahlt = stand({ 1900: { PV: 41_900, LEHRE: 38_100 }, 700: { LEHRE: -40_000 } });
-    expect(brutto(kost1Ausgleich(ueberzahlt, beide, beide))).toEqual({ 1900: { PV: 40_000, LEHRE: 40_000 }, 700: { PV: -20_000, LEHRE: -20_000 } });
+    expect(brutto(kost1Ausgleich(ueberzahlt, beide, beide))).toEqual({ 1900: { PV: 30_950, LEHRE: 49_050 }, 700: { PV: -10_950, LEHRE: -29_050 } });
     const nurLehre = stand({ 1900: { PV: 10_000 }, 700: { LEHRE: 10_000 } });
     const erstattet = stand({ 1900: { PV: 40_000 }, 700: { LEHRE: -20_000 } });
     expect(brutto(kost1Ausgleich(erstattet, nurLehre, nurLehre))).toEqual({ 1900: { PV: 10_000, LEHRE: 30_000 }, 700: { LEHRE: -20_000 } });
@@ -190,7 +209,7 @@ describe("kost1Ausgleich (#4268)", () => {
 
   /*
    * Behalten kann eine Kostenstelle zu einem Satz höchstens, was ihr über ihr Entgelt zugefallen ist, und nur, soweit sie dafür zu einem
-   * anderen etwas abgibt. Zusammen ist das nie mehr als eine Grenze, die die Kostenstellen in zwei Gruppen teilt (größter Fluss, kleinster
+   * anderen etwas abgibt: ihr Entgelt dort oder, hat sie überhaupt noch Entgelt, was ihr dort fehlt. Zusammen ist das nie mehr als eine Grenze, die die Kostenstellen in zwei Gruppen teilt (größter Fluss, kleinster
    * Schnitt): Die kleinste davon muss erreicht sein. Noch einmal ausgeglichen ändert sich nichts.
    */
   it("Zufallsstände: Wem etwas zugefallen ist, behält zusammen so viel wie möglich, und ein zweiter Ausgleich ändert nichts", () => {
@@ -205,7 +224,8 @@ describe("kost1Ausgleich (#4268)", () => {
           const satz = zuViel[i]!;
           const teile = KOST1.map((kost1, k) => {
             if (satz > 0) return gruppe[k] ? ueber(bezahlt, rate, kost1) : 0;
-            return gruppe[k] ? 0 : Math.max(0, zu(entgelt, rate, kost1));
+            const fehlt = jeKost1(entgelt, kost1) > 0 ? zu(entgelt, rate, kost1) - zu(bezahlt, rate, kost1) : 0;
+            return gruppe[k] ? 0 : Math.max(0, zu(entgelt, rate, kost1), fehlt);
           });
           return summe + Math.min(Math.abs(satz), teile[0]! + teile[1]! + teile[2]!);
         }, 0);
@@ -213,7 +233,8 @@ describe("kost1Ausgleich (#4268)", () => {
         zuViel[i]! > 0 ? KOST1.map((kost1) => Math.min(ueber(ergebnis, rate, kost1), ueber(bezahlt, rate, kost1))) : [],
       ).reduce((summe, betrag) => summe + betrag, 0);
       expect(behaelt).toBeGreaterThanOrEqual(Math.min(...gruppen.map(grenze)));
-      // Was zu einem Satz über das Entgelt hinaus erstattet ist, teilt sich nach dem Entgelt; nur dann ist es mehr oder ändert sich noch etwas
+      if (KOST1.every((kost1) => jeKost1(entgelt, kost1) > 0)) expect(brutto(kost1Ausgleich(ergebnis, entgelt, entgelt))).toEqual(brutto(ergebnis));
+      // Was zu einem Satz über das Entgelt hinaus erstattet ist und niemand tauschen kann, teilt sich nach dem Entgelt; nur dann ist es mehr
       const ueberErstattet = SAETZE.some((rate, i) => -zuViel[i]! > KOST1.reduce((summe, kost1) => summe + Math.max(0, zu(entgelt, rate, kost1)), 0));
       if (ueberErstattet) continue;
       expect(behaelt).toBe(Math.min(...gruppen.map(grenze)));

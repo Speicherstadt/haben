@@ -52,21 +52,21 @@ const getauscht = (tausche: readonly Tausch[], rate: BasisPoints) =>
   tausche.filter(({ weg, her }) => weg === rate || her === rate).flatMap(({ teile }) => teile);
 
 /**
- * Zu den zu wenig bezahlten Sätzen (`fehlt`) geben zuerst die ab, die etwas berechnet haben (`hat`) und denen dafür zu einem anderen Satz
+ * Zu den zu wenig bezahlten Sätzen (`fehlt`) geben zuerst die ab, die dort abgeben dürfen (`darf`) und denen dafür zu einem anderen Satz
  * (`uebrige`) schon mehr als ihr Entgelt zugefallen ist (`zuViel`): Das behalten sie. Damit das möglichst viel ist, kommt zuerst, was eine
  * zu keinem anderen Satz mehr tauschen kann, und danach, was ihr dort ohnehin fehlt (`zuWenig`): So ändert sich nichts, was schon stimmt.
  */
-function behalten(fehlt: readonly Satzbetrag[], uebrige: readonly Satzbetrag[], hat: JeKost1, zuViel: JeKost1, zuWenig: JeKost1): Tausch[] {
+function behalten(fehlt: readonly Satzbetrag[], uebrige: readonly Satzbetrag[], darf: JeKost1, zuViel: JeKost1, zuWenig: JeKost1): Tausch[] {
   const paare = fehlt.flatMap(([weg, offen]) => uebrige.map(([her, frei]) => ({ weg, offen, her, frei })));
   return paare.reduce<Tausch[]>((bisher, { weg, offen, her, frei }, i) => {
     const [zuWeg, zuHer] = [getauscht(bisher, weg), getauscht(bisher, her)];
     const betrag = Math.min(offen - summe(zuWeg), frei - summe(zuHer));
     const spaeter = paare.slice(i + 1);
     const nurHier = kleinere(
-      uebrig(hat(weg), zuWeg, ...spaeter.filter((paar) => paar.weg === weg).map((paar) => zuViel(paar.her))),
-      uebrig(zuViel(her), zuHer, ...spaeter.filter((paar) => paar.her === her).map((paar) => hat(paar.weg))),
+      uebrig(darf(weg), zuWeg, ...spaeter.filter((paar) => paar.weg === weg).map((paar) => zuViel(paar.her))),
+      uebrig(zuViel(her), zuHer, ...spaeter.filter((paar) => paar.her === her).map((paar) => darf(paar.weg))),
     );
-    const kann = kleinere(uebrig(hat(weg), zuWeg), uebrig(zuViel(her), zuHer));
+    const kann = kleinere(uebrig(darf(weg), zuWeg), uebrig(zuViel(her), zuHer));
     return bisher.concat({ weg, her, teile: nacheinander(betrag, [nurHier, kleinere(kann, uebrig(zuWenig(weg), zuWeg)), kann]) });
   }, []);
 }
@@ -112,7 +112,9 @@ function mitSteuer({ rate, base, tax }: TaxShare, betraege: readonly Kost1Betrag
  * Das Bezahlte (`stand`) je Satz und KOST1, wenn zusammen alles erledigt ist: Brutto ist gezahlt, was nach Korrekturen und Ausbuchungen
  * zu zahlen bleibt (`entgelt`). Jede KOST1 hat dann brutto genau ihr Entgelt. Je Satz geht das oft nicht auf, vor der Verrechnung behält
  * eine Zahlung die Sätze der Rechnung. Darum zählt zu jedem Satz das Entgelt, auch ein Nachlass (im Minus), und nur was zu einem Satz
- * fehlt, kommt aus dem, was zu einem anderen zu viel bezahlt ist: Wer dort weniger hat, bekommt hier genau so viel mehr.
+ * fehlt, kommt aus dem, was zu einem anderen zu viel bezahlt ist: Wer dort weniger hat, bekommt hier genau so viel mehr. Hat jede schon
+ * brutto ihr Entgelt und weicht kein Satz mehr ab als nötig, ändert sich nichts. Nur was bei einer steht, die gar kein Entgelt mehr hat,
+ * tragen dann die anderen.
  * Bleibt kein Entgelt, gleichen sich zu viel Bezahltes und zu viel Erstattetes nach der `rechnung` aus.
  *
  * Ist nicht alles erledigt, ist das Ergebnis leer.
@@ -124,13 +126,17 @@ export function kost1Ausgleich(stand: Kost1JeSatz, entgelt: Kost1JeSatz, rechnun
   const fehlt = jeSatz.filter(([, betrag]) => betrag < 0).map(([rate, betrag]): Satzbetrag => [rate, -betrag]);
   const uebrige = jeSatz.filter(([, betrag]) => betrag > 0);
   const hat: JeKost1 = (rate) => uebrig(brutto(entgelt, rate));
-  const tausche = behalten(
-    fehlt,
-    uebrige,
-    hat,
-    (rate) => uebrig(brutto(mehr, rate)),
-    (rate) => uebrig(minus(brutto(mehr, rate))),
-  );
+  const zuWenig: JeKost1 = (rate) => uebrig(minus(brutto(mehr, rate)));
+  const nochEntgelt = new Set(uebrig(brutto(entgelt)).map(({ kost1 }) => kost1));
+  // Nach einer Erstattung kann einer zu einem Satz mehr fehlen, als sie dort berechnet hat. Das bleibt bei ihr, solange sie überhaupt noch Entgelt hat
+  const darf: JeKost1 = (rate) => [
+    ...hat(rate),
+    ...uebrig(
+      zuWenig(rate).filter(({ kost1 }) => nochEntgelt.has(kost1)),
+      hat(rate),
+    ),
+  ];
+  const tausche = behalten(fehlt, uebrige, darf, (rate) => uebrig(brutto(mehr, rate)), zuWenig);
   const gesamt = [entgelt, rechnung].map((beleg) => uebrig(brutto(beleg))).find((gewichte) => gewichte.length > 0) ?? [];
 
   // Was dann noch fehlt, geben alle ab, die zu dem Satz etwas berechnet haben; was über ihr Entgelt hinaus erstattet ist, nach ihm, sonst nach dem ganzen
