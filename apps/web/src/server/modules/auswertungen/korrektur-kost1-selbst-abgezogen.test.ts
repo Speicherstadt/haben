@@ -157,8 +157,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
 
   /*
    * Stellt die Korrektur „LEHRE“ auf 7 % um (−12,00 €), behält die Zahlung die Sätze der Rechnung: In den 1.404,00 € stecken 1.297,91 € zu
-   * 19 % und 106,09 € zu 7 %. Für „PV“ zu 19 % sind es 1.190,00 €. Die übrigen 107,91 € gehören je zur Hälfte „PV“ und „LEHRE“, denen zu
-   * 7 % je 53,955 € fehlen: 8,61 € und 3,47 € Umsatzsteuer für „LEHRE“. Ohne Leistungsdatum bleibt es bei den Erlösen der Rechnung.
+   * 19 % und 106,09 € zu 7 %. „LEHRE“ behält davon ihre 107,00 € zu 19 % (17,08 €), alles andere ist „PV“. Ohne Leistungsdatum bleibt es
+   * bei den Erlösen der Rechnung.
    * Die Erstattung der Korrektur nimmt 19,00 € zu 19 % und gibt 7,00 € zu 7 %.
    */
   it.each(IST)(
@@ -168,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       const id = await rechnung([PV, LEHRE, SIEBEN]);
       const umstellung = await korrektur(id, [minus(LEHRE), { ...LEHRE, satz: 700 }]);
       await zahle(id, 140_400, "2026-09-12");
-      const [pv, lehre] = fall.leistung ? [20_209, 1_208] : [19_533, 1_884];
+      const [pv, lehre] = fall.leistung ? [19_709, 1_708] : [19_533, 1_884];
       expect((await steuer()).faellig).toEqual({ PV: pv, LEHRE: lehre });
       await zahle(umstellung, -1_200, "2026-10-03");
       expect((await steuer()).faellig).toEqual({ PV: pv, LEHRE: lehre! - 1_200 });

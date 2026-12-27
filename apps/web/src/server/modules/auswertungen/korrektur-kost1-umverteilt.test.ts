@@ -10,7 +10,7 @@ import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
  */
 describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, Umsatzsteuer je Kostenstelle (Postgres)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, verrechne, zahle, steuer } = kost1Korrektur(u);
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer } = kost1Korrektur(u);
   const IST = FAELLE.filter((f) => f.leistung && f.versteuerung === "ist");
   const platzt = async (transactionId: string) => {
     const [zeile] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
@@ -299,6 +299,39 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       await zahle(id, 58_300, "2026-10-05");
       await platzt(erste);
       expect((await steuer()).faellig).toEqual({ PV: 8_958 });
+    },
+    60_000,
+  );
+
+  // „LEHRE“ auf 7 % umgestellt, bezahlt, dann zu 7 % erstattet. Platzt die einzige Zahlung, ist nichts mehr umverteilt: −100,00 € × 7 %
+  it.each(IST)(
+    "$kontenrahmen/ist: Platzt die ganze Zahlung, bleibt die Erstattung zum neuen Satz bei „LEHRE“",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      const sieben: Position = { ...LEHRE, satz: 700 };
+      await korrektur(id, [minus(LEHRE), sieben]);
+      const zahlung = await zahle(id, 129_700, "2026-09-12");
+      await zahle(await korrektur(id, [minus(sieben)]), -10_700, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: 20_008 });
+      await platzt(zahlung);
+      expect((await steuer()).faellig).toEqual({ LEHRE: -700 });
+    },
+    60_000,
+  );
+
+  // 595,00 € auf die ersetzte Rechnung, 300,00 € auf den Ersatz: zusammen 895,00 € × 19 / 119, nach der Verrechnung alles „PV“
+  it.each(IST)(
+    "$kontenrahmen/ist: Eine Zahlung auf die Ersatzrechnung gleicht auch die auf die ersetzte aus",
+    async (fall) => {
+      await firma(fall);
+      const ersetzt = await rechnung();
+      await zahle(ersetzt, 59_500, "2026-09-05");
+      await u.invoices.cancelInvoice(actor, ersetzt, "2026-09-06");
+      const id = await beleg([PV, LEHRE], "2026-09-07", undefined, { replacesInvoiceId: ersetzt });
+      await verrechne(id, await korrektur(id), 11_900);
+      await zahle(id, 30_000, "2026-10-05");
+      expect((await steuer()).faellig).toEqual({ PV: 14_290 });
     },
     60_000,
   );
