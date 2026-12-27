@@ -379,4 +379,83 @@ describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($konte
       /Der Eingang muss zu den Monatsbeträgen/,
     );
   });
+
+  it("Google: verbraucht den Anfangsbestand in Teilen, sperrt Stichtag/<=0 und schützt parallele Übernahmen (#3382)", async () => {
+    // Nach 800 von 1000 Cent aus dem vorigen Test stehen noch 200 Cent offen: zwei weitere Auszahlungen verbrauchen 150 und 50 Cent
+    await put(ids.google, {
+      format: "googleplay-earnings",
+      transactions: [
+        tx("2027-03-31", 1000, "Google Play", "googleplay-earnings-2027-03"),
+        tx("2027-04-30", 1000, "Google Play", "googleplay-earnings-2027-04", 1),
+        tx("2027-06-30", 1000, "Google Play", "googleplay-earnings-2027-06", 2),
+        tx("2027-07-31", 1000, "Google Play", "googleplay-earnings-2027-07", 3),
+      ],
+    });
+    const [account] = await sql`select id from bank_accounts where iban = ${IBAN}`;
+    await put(account!.id, {
+      format: "dkb-csv",
+      accountIban: IBAN,
+      transactions: [
+        tx("2027-03-27", 2150, "Google Payment Ireland Ltd", "bank-google-teil-1"),
+        tx("2027-04-26", 1050, "Google Payment Ireland Ltd", "bank-google-teil-2", 1),
+        tx("2027-05-26", 1001, "Google Payment Ireland Ltd", "bank-google-teil-leer", 2),
+        tx("2027-05-31", 1100, "Google Payment Ireland Ltd", "bank-google-am-stichtag", 3),
+        tx("2027-06-26", 1100, "Google Payment Ireland Ltd", "bank-google-nach-stichtag", 4),
+        tx("2027-07-26", 1100, "Google Payment Ireland Ltd", "bank-google-parallel-1", 5),
+        tx("2027-08-26", 1100, "Google Payment Ireland Ltd", "bank-google-parallel-2", 6),
+      ],
+    });
+
+    const teil1 = await idOf("bank-google-teil-1");
+    expect((await stores.storePayoutView(teil1))?.openingBalance).toEqual({ amount: 200, cutoff: "2026-12-31" });
+    expect(await stores.takeOverStorePayout(actor, { transactionId: teil1, monthIds: [await idOf("googleplay-earnings-2027-02")] })).toEqual({
+      difference: 0,
+    });
+
+    const teil2 = await idOf("bank-google-teil-2");
+    expect((await stores.storePayoutView(teil2))?.openingBalance).toEqual({ amount: 50, cutoff: "2026-12-31" });
+    expect(await stores.takeOverStorePayout(actor, { transactionId: teil2, monthIds: [await idOf("googleplay-earnings-2027-03")] })).toEqual({
+      difference: 0,
+    });
+
+    const leer = await idOf("bank-google-teil-leer");
+    expect((await stores.storePayoutView(leer))?.openingBalance).toBeNull();
+    await expect(stores.takeOverStorePayout(actor, { transactionId: leer, monthIds: [await idOf("googleplay-earnings-2027-04")] })).rejects.toThrow(
+      /Der Eingang muss zu den Monatsbeträgen/,
+    );
+
+    // Stichtag exakt am Buchungstag, Anfangsbestand 0 und negativer Anfangsbestand dürfen keinen Zuschlag erlauben
+    const setzeAnfang = async (betrag: number) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2027-06-01T12:00:00Z"));
+        await bank.updateAccount(actor, { id: ids.google, name: "Google Play", anfangsbestand: { stichtag: "2027-05-31", betrag } });
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+
+    const m4 = await idOf("googleplay-earnings-2027-04");
+    await setzeAnfang(500);
+    const amStichtag = await idOf("bank-google-am-stichtag");
+    expect((await stores.storePayoutView(amStichtag))?.openingBalance).toBeNull();
+    await expect(stores.takeOverStorePayout(actor, { transactionId: amStichtag, monthIds: [m4] })).rejects.toThrow(/Der Eingang muss zu den Monatsbeträgen/);
+
+    const nachStichtag = await idOf("bank-google-nach-stichtag");
+    for (const betrag of [0, -500]) {
+      await setzeAnfang(betrag);
+      expect((await stores.storePayoutView(nachStichtag))?.openingBalance).toBeNull();
+      await expect(stores.takeOverStorePayout(actor, { transactionId: nachStichtag, monthIds: [m4] })).rejects.toThrow(
+        /Der Eingang muss zu den Monatsbeträgen/,
+      );
+    }
+
+    // Zwei gleichzeitige Übernahmen dürfen denselben Anfangsbestand (100 Cent) nicht doppelt verbrauchen
+    await setzeAnfang(100);
+    const [p1, p2] = await Promise.allSettled([
+      stores.takeOverStorePayout(actor, { transactionId: await idOf("bank-google-parallel-1"), monthIds: [await idOf("googleplay-earnings-2027-06")] }),
+      stores.takeOverStorePayout(actor, { transactionId: await idOf("bank-google-parallel-2"), monthIds: [await idOf("googleplay-earnings-2027-07")] }),
+    ]);
+    expect([p1.status, p2.status].sort()).toEqual(["fulfilled", "rejected"]);
+  });
 });
