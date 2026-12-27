@@ -1,5 +1,5 @@
 {
-  "id": "e96ef5af-fa97-4351-af7c-856e692a8798",
+  "id": "a8c545c3-baf1-43d4-b0de-e1680d410f48",
   "prevId": "6da342b1-d476-4cda-9d81-9766d3a0b191",
   "version": "7",
   "dialect": "postgresql",
@@ -5746,6 +5746,75 @@
         "business_plans_adjustment": {
           "name": "business_plans_adjustment",
           "value": "\"business_plans\".\"adjustment\" >= -10000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cash_counts": {
+      "name": "cash_counts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pieces": {
+          "name": "pieces",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted": {
+          "name": "counted",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected": {
+          "name": "expected",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_cash_number": {
+          "name": "last_cash_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cash_counts_counted": {
+          "name": "cash_counts_counted",
+          "value": "\"cash_counts\".\"counted\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -21355,12 +21424,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "attachments": {
           "name": "attachments",
           "type": "text[]",
@@ -21447,19 +21510,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_contact_id_contacts_id_fk": {
-          "name": "mail_log_contact_id_contacts_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
           ],
           "columnsTo": [
             "id"

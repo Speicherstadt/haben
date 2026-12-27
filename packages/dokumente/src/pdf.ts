@@ -268,6 +268,7 @@ type Blattvorlage =
   | "kassenbuch.typ"
   | "kostenstellen.typ"
   | "eigenbeleg-kasse.typ"
+  | "zaehlprotokoll-kasse.typ"
   | "stundennachweis.typ"
   | "offene-rechnungen.typ";
 
