@@ -230,6 +230,44 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
       const { id } = await erstattetDannBezahltMitSkonto();
       await zahle(await beleg([{ ...LEHRE_0, netto: -5_000 }], "2026-09-10", id), -5_000, "2026-10-06");
       expect(await jeBetrieb("kz87", [10])).toEqual({ LEHRE: -5_000, Voranmeldung: -5_000 });
+      // Was das Skonto geräumt hat, bleibt: Die Umbuchung danach zählt dafür nicht
+      await zahle(await beleg([{ ...PV, netto: -10_000 }], "2026-10-10", id), -11_900, "2026-11-06");
+      expect(await jeBetrieb("kz87", [11])).toEqual({});
+    },
+    60_000,
+  );
+
+  // Zahlung und Skonto eines Schritts haben denselben Zeitpunkt; das Skonto räumt, was nach der Umbuchung der Zahlung offen ist
+  it.each(IST.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg }))))(
+    "$kontenrahmen/$versteuerung: letzte Zahlung mit Skonto ($weg), dann mindert eine Korrektur nur „PV“ zu 19 %",
+    async ({ weg, ...fall }) => {
+      await firma(fall);
+      const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
+      await skonto(id);
+      await verrechne(id, await beleg([{ ...OHNE_0, netto: -5_000 }], "2026-09-10", id), 5_000);
+      if (weg === "Kasse")
+        await u.bank.createCashInvoiceEntry(actor, { invoiceId: id, date: "2026-09-20", amount: 107_200, skonto: true, restBetrag: 12_900 }, "2026-12-31");
+      else {
+        const transactionId = await umsatz(u, 107_200, "2026-09-20");
+        await u.bank.allocateWithRest(actor, { transactionId, offen: 107_200, target: { kind: "invoice", invoiceId: id }, rest: "skonto" });
+      }
+      await zahle(await beleg([{ ...PV, netto: -10_000 }], "2026-10-01", id), -11_900, "2026-10-06");
+      expect(await jeBetrieb("kz87", [10])).toEqual({});
+    },
+    60_000,
+  );
+
+  // Die Korrektur nimmt „LEHRE“ die 100,00 €, erstattet sind nur 75,00 €: 25,00 € bleiben dort
+  it.each(MIT_LEISTUNG)(
+    "$kontenrahmen/$versteuerung: Eine Ausbuchung auf der Korrektur bleibt bei deren Kostenstelle",
+    async (fall) => {
+      await firma(fall);
+      const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
+      const korrektur = await beleg([minus(LEHRE_0)], "2026-09-10", id);
+      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: korrektur, amount: -2_500, date: "2026-09-12" });
+      await zahle(korrektur, -7_500, "2026-09-15");
+      await zahle(id, 139_000, "2026-10-06");
+      expect(await jeBetrieb("kz87")).toEqual({ LEHRE: 2_500, "Ohne KOST1": 10_000, Voranmeldung: 12_500 });
     },
     60_000,
   );

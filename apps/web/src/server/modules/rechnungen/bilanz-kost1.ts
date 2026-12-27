@@ -64,7 +64,7 @@ const alsGewichte = (belege: readonly Kost1JeSatz[]) =>
  * Skonto und Forderungsausfall je KOST1. Ihre Buchung nennt sie hier und zu 0 % nicht, darum gerechnet wie ausbuchungKost1 bei
  * EÜR: jede Ausbuchung nach den Erlösen, die ihr die Korrekturen bis dahin lassen, zusammen mit den früheren. `belege`: Erlöse und
  * Steuer von Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe Schritt erst noch
- * bucht (#4180). `raeumt`: Eine über den ganzen Rest trägt je KOST1, was die Umbuchungen bis dahin offen lassen (ganzerRest).
+ * bucht (#4180). Eine auf der Korrektur selbst teilt nach deren Erlösen. `raeumt`: Eine über den ganzen Rest trägt je KOST1, was die Umbuchungen bis dahin offen lassen (ganzerRest).
  */
 export async function abgegrenzteAusbuchungen(
   q: Db | Tx,
@@ -75,7 +75,7 @@ export async function abgegrenzteAusbuchungen(
   const w = schema.writeOffs;
   const aufhebung = alias(w, "aufhebung");
   const ausbuchungen = await q
-    .select({ id: w.id, taxShares: w.taxShares, createdAt: w.createdAt })
+    .select({ id: w.id, invoiceId: w.invoiceId, taxShares: w.taxShares, createdAt: w.createdAt })
     .from(w)
     .leftJoin(aufhebung, eq(aufhebung.reversesId, w.id))
     .where(
@@ -90,20 +90,25 @@ export async function abgegrenzteAusbuchungen(
       ),
     )
     .orderBy(asc(w.createdAt), asc(w.id));
-  const gebuchte = ausbuchungen.map(({ id, taxShares, createdAt }) => ({
-    id,
-    shares: taxShares ?? [],
-    bisDahin: belege.filter((_, i) => i === 0 || (korrekturen[i - 1]!.lockedAt ?? createdAt) < createdAt),
-  }));
+  const gebuchte = ausbuchungen.map(({ id, invoiceId, taxShares, createdAt }) => {
+    const korrektur = korrekturen.findIndex((k) => k.id === invoiceId) + 1;
+    return {
+      id,
+      shares: taxShares ?? [],
+      bisDahin: belege.filter((_, i) => i === 0 || (korrekturen[i - 1]!.lockedAt ?? createdAt) < createdAt),
+      eigene: korrektur > 0 ? [belege[korrektur]!] : undefined,
+    };
+  });
   const gemindert: Kost1JeSatz[] = [];
-  for (const { id, shares, bisDahin } of [...gebuchte, { id: undefined, shares: danach, bisDahin: belege }]) {
-    const { entgelt, steuer } = alsGewichte(bisDahin);
+  const aufKorrekturen: Kost1JeSatz[] = [];
+  for (const { id, shares, bisDahin, eigene } of [...gebuchte, { id: undefined, shares: danach, bisDahin: belege, eigene: undefined }]) {
+    const { entgelt, steuer } = alsGewichte(eigene ?? bisDahin);
     const gebucht = kost1Summe(...gemindert);
-    const eigene = folgeKost1(entgelt, kost1Anteile(gebucht), shares, { steuerGewichte: steuer, gebucht });
-    const erledigt = raeumt && id ? kost1Summe(gebucht, await gebuchteUmbuchungen(q, [original.id], id)) : undefined;
+    const anteil = folgeKost1(entgelt, kost1Anteile(gebucht), shares, { steuerGewichte: steuer, gebucht });
+    const erledigt = raeumt && id ? kost1Summe(gebucht, ...aufKorrekturen, await gebuchteUmbuchungen(q, [original.id], id)) : undefined;
     const ganz = erledigt && kost1WieRest(shares, kost1Summe(...bisDahin, kost1Negiert(erledigt)!), entgelt);
-    const teile = new Map([...eigene, ...(ganz ?? [])]);
-    gemindert.push(new Map(shares.map((share) => [share.rate, kost1Teile(teile, share)])));
+    const teile = new Map([...anteil, ...(ganz ?? [])]);
+    (eigene ? aufKorrekturen : gemindert).push(new Map(shares.map((share) => [share.rate, kost1Teile(teile, share)])));
   }
-  return kost1Summe(...gemindert);
+  return kost1Summe(...gemindert, ...aufKorrekturen);
 }
