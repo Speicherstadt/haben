@@ -223,6 +223,20 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
+  // Die Hälfte kommt wieder, 90,00 € zu 0 %. Mit den 20,00 € Skonto sind das je 55,00 €, davon hat das Skonto je 10,00 € geräumt
+  it.each(IST)(
+    "$kontenrahmen/$versteuerung: erstattete Korrektur, Zahlung, Skonto, die Zahlung platzt und kommt zur Hälfte wieder",
+    async (fall) => {
+      await firma(fall);
+      const { id, zahlung } = await erstattetDannBezahltMitSkonto();
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zahlung} and reverses_id is null`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-06");
+      await zahle(id, 62_550, "2026-11-06");
+      expect(await jeBetrieb("kz87", [11])).toEqual({ LEHRE: 4_500, "Ohne KOST1": 4_500, Voranmeldung: 9_000 });
+    },
+    60_000,
+  );
+
   it.each(IST)(
     "$kontenrahmen/$versteuerung: erstattete Korrektur, Zahlung, Skonto, dann mindert eine zweite nur „LEHRE“",
     async (fall) => {
@@ -253,6 +267,42 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
       }
       await zahle(await beleg([{ ...PV, netto: -10_000 }], "2026-10-01", id), -11_900, "2026-10-06");
       expect(await jeBetrieb("kz87", [10])).toEqual({});
+    },
+    60_000,
+  );
+
+  /*
+   * Die Korrektur ist beim Bezahlen schon abgezogen. Nach dem Skonto sind 1.071,00 € zu 19 % und 180,00 € zu 0 % offen, von den
+   * 1.201,00 € entfallen darum 172,81 € auf 0 %. „LEHRE“ stehen 90,00 € zu und ohne Kostenstelle 40,00 €, der Rest füllt „PV“ auf (#4268).
+   */
+  it.each(IST)(
+    "$kontenrahmen/$versteuerung: Skonto, Korrektur selbst abgezogen, jede Kostenstelle hat am Ende ihr Entgelt",
+    async (fall) => {
+      await firma(fall);
+      const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
+      await skonto(id);
+      const korrektur = await beleg([{ ...OHNE_0, netto: -5_000 }], "2026-09-10", id);
+      await zahle(id, 120_100, "2026-09-12");
+      await verrechne(id, korrektur, 5_000);
+      await zahle(await beleg([{ ...PV, netto: -5_000 }], "2026-10-01", id), -5_950, "2026-10-06");
+      expect(await jeBetrieb("kz87")).toEqual({ PV: 4_281, LEHRE: 9_000, "Ohne KOST1": 4_000, Voranmeldung: 17_281 });
+    },
+    60_000,
+  );
+
+  // Von der Korrektur über 100,00 € sind 25,00 € ausgebucht, 75,00 € selbst abgezogen: Von 1.315,00 € entfallen 189,21 € auf 0 %.
+  // „LEHRE“ stehen noch 25,00 € zu und ohne Kostenstelle 100,00 €, der Rest füllt „PV“ auf
+  it.each(IST)(
+    "$kontenrahmen/$versteuerung: Ausbuchung auf der Korrektur, der Rest selbst abgezogen",
+    async (fall) => {
+      await firma(fall);
+      const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
+      const korrektur = await beleg([minus(LEHRE_0)], "2026-09-10", id);
+      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: korrektur, amount: -2_500, date: "2026-09-12" });
+      await zahle(id, 131_500, "2026-09-15");
+      await verrechne(id, korrektur, 7_500);
+      await zahle(await beleg([{ ...PV, netto: -5_000 }], "2026-10-01", id), -5_950, "2026-10-06");
+      expect(await jeBetrieb("kz87")).toEqual({ PV: 6_421, LEHRE: 2_500, "Ohne KOST1": 10_000, Voranmeldung: 18_921 });
     },
     60_000,
   );
