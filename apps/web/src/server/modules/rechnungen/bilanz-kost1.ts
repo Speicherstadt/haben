@@ -58,9 +58,10 @@ const alsGewichte = (belege: readonly Kost1JeSatz[]) =>
   kost1AlsGewichte(new Map(belege.flatMap((b) => [...b.keys()]).map((rate) => [rate, belege.flatMap((b) => b.get(rate) ?? [])])));
 
 /**
- * Skonto und Forderungsausfall je KOST1. Ihre Buchung nennt sie hier nicht, darum gerechnet wie ausbuchungKost1 bei EÜR: jede
- * Ausbuchung nach den Erlösen, die ihr die Korrekturen bis dahin lassen, zusammen mit den früheren. `belege`: Erlöse und Steuer von
- * Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe Schritt erst noch bucht (#4180).
+ * Skonto und Forderungsausfall je KOST1. Ihre Buchung nennt sie hier und zu 0 % nicht, darum gerechnet wie ausbuchungKost1 bei
+ * EÜR: jede Ausbuchung nach den Erlösen, die ihr die Korrekturen bis dahin lassen, zusammen mit den früheren. `belege`: Erlöse und
+ * Steuer von Rechnung und Korrekturen, in der Reihenfolge der Kette. `danach`: eine Ausbuchung, die derselbe Schritt erst noch
+ * bucht (#4180).
  */
 export async function abgegrenzteAusbuchungen(
   q: Db | Tx,
