@@ -103,6 +103,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // bei der Meldung je Quartal (frequencySchema in import.ts, das Feld ist optional).
 // 55: Schalter „DATEV-Personenkonten aus Kunden- und Lieferantennummer“ (datevPersonenkontoAusNummer, #4174). Eine ältere
 // Datei hat keinen; die Instanz behält ihren (firmendatenUebernehmen).
-// 56: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
+// 56: Zahlungslink und seine Beschriftung in den Firmendaten (#1912). Eine ältere Datei hat keinen; die Firma behält ihren
+// (companySchema in stammdaten/company.ts, die Felder sind optional).
+// 57: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
 // stammdaten/kontakt-bankverbindungen.ts).
-export const SETTINGS_EXPORT_VERSION = 56;
+export const SETTINGS_EXPORT_VERSION = 57;

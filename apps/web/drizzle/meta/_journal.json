@@ -4541,15 +4541,22 @@
     {
       "idx": 648,
       "version": "7",
-      "when": 1798402485921,
-      "tag": "0648_kontakt_bankverbindungen",
+      "when": 1798402019698,
+      "tag": "0648_zahlungslink",
       "breakpoints": true
     },
     {
       "idx": 649,
       "version": "7",
-      "when": 1798402598694,
-      "tag": "0649_kontakt_bankverbindungen_daten",
+      "when": 1798403793864,
+      "tag": "0649_kontakt_bankverbindungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 650,
+      "version": "7",
+      "when": 1798403901647,
+      "tag": "0650_kontakt_bankverbindungen_daten",
       "breakpoints": true
     }
   ]
