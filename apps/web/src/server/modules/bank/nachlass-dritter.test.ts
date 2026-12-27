@@ -86,6 +86,16 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
     expect(await buchung()).toEqual(["1600|1000|-", "4930|-400|-|WERK", "4964|-600|-|LADEN"]);
     const jahr = await u.reports.euerForYear(2026);
     expect([ausgabe(jahr, "ausgabe:software"), ausgabe(jahr, "ausgabe:buero"), ausgabe(jahr, "vorsteuer")]).toEqual([54_00, 36_00, 19_00]);
+    // Je Kostenstelle der Aufwand abzüglich ihres Anteils; nach der EÜR zusammen mit ihrer Vorsteuer (11,40 € und 7,60 €)
+    const { kostenstellenBericht } = await import("../auswertungen/kostenstellen-bericht.ts");
+    const jeStelle = async (modus: "buchung" | "euer") => {
+      const { gruppen } = await kostenstellenBericht({ von: "2026-01-01", bis: "2026-12-31", seite: 1, modus });
+      return Object.fromEntries(gruppen.map((g) => [g.kost1, g.betrag]));
+    };
+    expect([await jeStelle("buchung"), await jeStelle("euer")]).toMatchObject([
+      { LADEN: 54_00, WERK: 36_00 },
+      { LADEN: 65_40, WERK: 43_60 },
+    ]);
     await keineAbweichung(u, 2026, 10);
   });
 
@@ -134,17 +144,18 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
     await keineAbweichung(u, 2026, 3);
   });
 
-  it("Zuordnung im Folgejahr aufgehoben: der Beleg ist wieder offen, beide Jahre zählen nur das Geld", async () => {
+  it.each([
+    ["im selben Jahr", "2026-10-05", "2026-10-06"],
+    ["aus dem Vorjahr", "2025-12-15", "2025-12-16"],
+  ])("Zuordnung %s aufgehoben: der Beleg ist wieder offen, und zusammen bleibt keine Ausgabe", async (_, tag, zahltag) => {
     await firma(u);
-    const id = await beleg("2025-12-15");
-    const transactionId = await zahle(id, "2025-12-16", 294_00);
-    expect((await euer(2025)).summe).toBe(294_00);
+    const id = await beleg(tag);
+    const transactionId = await zahle(id, zahltag, 294_00);
     const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
-    await u.sql`insert into year_closings (year) values (2025)`;
     await u.bank.reverseAllocation(actor, zuordnung!.id);
     expect(await offen(id)).toBe(319_00);
     expect(await u.bank.listWriteOffs({ documentId: id })).toMatchObject([{ kind: "nachlassDritter", reversed: true }]);
-    expect((await euer(2025)).summe).toBe(294_00);
+    expect((await euer(2025)).summe + (await euer(2026)).summe).toBe(0);
     await euerStimmt(u, 2025);
     await euerStimmt(u, 2026);
   });
@@ -167,6 +178,22 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
     const id = await beleg("2026-10-05", mehr);
     await expect(zahle(id, "2026-10-06", 80_00)).rejects.toThrow(meldung);
     expect([await buchung(), (await u.sql`select id from allocations`).length]).toEqual([[], 0]);
+  });
+
+  it("abgelehnt bei einem übernommenen Beleg, dessen Aufwand im Saldenvortrag steht", async () => {
+    await firma(u);
+    const { id } = await u.documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 18, 95]), filename: "uebernommen.jpg" });
+    await u.documents.updateDocument(actor, id, mitKontierung({ ...belegangaben("2025-12-15", 268_07, 50_93), category: "software" }));
+    await u.sql`update documents set status = 'gebucht' where id = ${id}`;
+    const { openBooks, post } = await import("../buchhaltung/index.ts");
+    const { withActor } = await import("../../db/actor.ts");
+    const zeile = (account: string, debit: number, credit: number) => ({ account, debit, credit, taxCode: null });
+    await withActor(actor, async (tx) => {
+      const lines = [zeile("9000", 319_00, 0), zeile("1600", 0, 319_00)];
+      await post(tx, await openBooks(tx), { date: "2026-01-01", description: "Übernahme", sourceType: "document", sourceId: id, lines });
+    });
+    await expect(zahle(id, "2026-01-05", 294_00)).rejects.toThrow(/übernommen/);
+    expect(await buchung()).toEqual([]);
   });
 
   it("abgelehnt bei einer Gutschrift, über dem offenen Betrag und auf eine Rechnung", async () => {

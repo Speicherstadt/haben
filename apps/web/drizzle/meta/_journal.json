@@ -4509,6 +4509,13 @@
       "when": 1798368743967,
       "tag": "0643_bewirtung_angaben_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 644,
+      "version": "7",
+      "when": 1798383950227,
+      "tag": "0644_nachlass_dritter",
+      "breakpoints": true
     }
   ]
 }

@@ -5226,15 +5226,15 @@ export const bankStatementCancellations = pgTable("bank_statement_cancellations"
 });
 
 /**
- * Ausbuchung des Rests einer Rechnung oder eines Belegs (§ 17 UStG): gewährtes Skonto, Forderungsausfall,
- * erhaltenes Skonto. Zählt wie eine Zahlung zum Erledigten (Vorzeichen wie eine Zahlung: Rechnung positiv,
+ * Ausbuchung des Rests einer Rechnung oder eines Belegs: gewährtes Skonto, Forderungsausfall und erhaltenes Skonto
+ * (§ 17 UStG), Nachlass eines Dritten (#1895), Kursdifferenz. Zählt wie eine Zahlung zum Erledigten (Vorzeichen wie eine Zahlung: Rechnung positiv,
  * Beleg negativ), bewegt aber kein Geld. Nur anhängen; aufgehoben wird per Gegenzeile (reversesId).
  */
 export const writeOffs = pgTable(
   "write_offs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    kind: text("kind", { enum: ["skonto", "forderungsausfall", "skontoErhalten", "kursdifferenz"] }).notNull(),
+    kind: text("kind", { enum: ["skonto", "forderungsausfall", "skontoErhalten", "nachlassDritter", "kursdifferenz"] }).notNull(),
     invoiceId: uuid("invoice_id").references(() => invoices.id),
     documentId: uuid("document_id").references(() => documents.id),
     date: date("date", { mode: "string" }).notNull(),
@@ -5252,7 +5252,7 @@ export const writeOffs = pgTable(
   (t) => [
     check(
       "write_offs_target",
-      sql`(${t.kind} = 'skontoErhalten' and ${t.documentId} is not null and ${t.invoiceId} is null) or (${t.kind} in ('skonto', 'forderungsausfall') and ${t.invoiceId} is not null and ${t.documentId} is null) or (${t.kind} = 'kursdifferenz' and (${t.invoiceId} is null) <> (${t.documentId} is null) and ${t.transactionId} is not null)`,
+      sql`(${t.kind} in ('skontoErhalten', 'nachlassDritter') and ${t.documentId} is not null and ${t.invoiceId} is null) or (${t.kind} in ('skonto', 'forderungsausfall') and ${t.invoiceId} is not null and ${t.documentId} is null) or (${t.kind} = 'kursdifferenz' and (${t.invoiceId} is null) <> (${t.documentId} is null) and ${t.transactionId} is not null)`,
     ),
     index("write_offs_invoice").on(t.invoiceId),
     index("write_offs_document").on(t.documentId),

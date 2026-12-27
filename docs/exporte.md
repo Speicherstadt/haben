@@ -130,7 +130,7 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | `bank/zuordnungen.csv` | Zuordnungen zu Rechnungen, Belegen und Direktbuchungen mit ihrer [Notiz](bank.md#direkt-buchen), aufgehobene als Gegenzeile |
 | `bank/belege/<Zuordnungs-ID>/` | Externe PDFs zu steuerfreien Direktbuchungen im Zahlungsjahr. Die ID steht in `bank/zuordnungen.csv`. |
 | `bank/verrechnungen.csv` | Nur wenn vorhanden: miteinander verrechnete gegenläufige Umsätze mit Notiz, ohne Buchung ([Bank](bank.md#gegenläufige-umsätze-verrechnen)); aufgehobene als Gegenzeile |
-| `bank/ausbuchungen.csv` | Nur wenn vorhanden: ausgebuchte Reste (Skonto gewährt und erhalten, Forderungsausfall); aufgehobene als Gegenzeile; bei Skonto zu einer Bareinnahme die Nummer im Kassenbuch |
+| `bank/ausbuchungen.csv` | Nur wenn vorhanden: ausgebuchte Reste (Skonto gewährt und erhalten, Forderungsausfall, Nachlass eines Dritten, Kursdifferenz); aufgehobene als Gegenzeile; bei Skonto zu einer Bareinnahme die Nummer im Kassenbuch |
 | `bank/importe.csv` | Importierte Auszugsdateien und Kontoabrufe mit SHA-256, Zeitraum, Salden und Hinweisen (die Dateien selbst speichert der Bankimport nicht) |
 | `bank/kontoauszuege.csv`, `bank/kontoauszuege/<Auszug-ID>/` | Nur wenn vorhanden: [als Datei hochgeladene Kontoauszüge](bank-kontoauszuege.md), deren Zeitraum das Jahr berührt, mit Salden, Festschreibung und Storno, dazu die Dateien |
 | `bank/kontoauszug-umsaetze.csv` | Die Umsätze je Kontoauszug; die Umsatz-ID steht in `bank/<IBAN>/umsaetze.csv` im Archiv des Jahres, in dem der Umsatz gebucht ist |

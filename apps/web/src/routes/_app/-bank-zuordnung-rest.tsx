@@ -3,7 +3,12 @@ import { formatDate } from "../../lib/format.ts";
 import type { ZahlungMitKorrektur } from "@haben/core";
 import { type Detail, korrekturText, type Posten, type RestArt } from "./-bank-daten.ts";
 
-const REST_LABEL = { skonto: "als Skonto", forderungsausfall: "als Forderungsausfall", skontoErhalten: "als erhaltenes Skonto" } as const;
+const REST_LABEL = {
+  skonto: "als Skonto",
+  forderungsausfall: "als Forderungsausfall",
+  skontoErhalten: "als erhaltenes Skonto",
+  nachlassDritter: "als Nachlass eines Dritten",
+} as const satisfies Record<RestArt, string>;
 
 /**
  * Knöpfe, die den Rest einer Zuordnung ausbuchen: als Gebühr, als Überzahlung, als Kursdifferenz, als Skonto oder Forderungsausfall, und
@@ -137,7 +142,7 @@ export function RestAktionen({
           </div>
           <span className="small muted">
             {restKinds.includes("skontoErhalten")
-              ? "Du hast Skonto abgezogen: Der Beleg ist erledigt, die Vorsteuer wird anteilig gemindert."
+              ? "Der Beleg ist danach erledigt. Skonto vom Lieferanten: Die Vorsteuer sinkt anteilig. Nachlass eines Dritten, etwa ein Gutschein des Marktplatzes: Die Vorsteuer bleibt, der Aufwand sinkt."
               : "Der Kunde hat weniger gezahlt: Skonto oder Forderungsausfall mindern Erlöse und Umsatzsteuer anteilig (§ 17 UStG); die Rechnung ist erledigt."}
           </span>
         </div>
