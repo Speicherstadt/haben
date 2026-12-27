@@ -1,4 +1,4 @@
-import { formatKm, VEHICLE_ASSIGNMENT_LABEL, type VehicleAssignment } from "@haben/core";
+import { formatKm, VEHICLE_ASSIGNMENT_LABEL, VEHICLE_ASSIGNMENTS, type VehicleAssignment } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
@@ -19,10 +19,7 @@ import { type getFahrtenbuch, saveVehicleFn } from "../../server/functions/fahrt
 export type Data = Awaited<ReturnType<typeof getFahrtenbuch>>;
 export type Fahrzeug = Data["vehicles"][number];
 
-const ZUORDNUNGEN = (["privat", "betrieblich"] as const satisfies readonly VehicleAssignment[]).map((value) => ({
-  value,
-  label: VEHICLE_ASSIGNMENT_LABEL[value],
-}));
+const ZUORDNUNGEN = VEHICLE_ASSIGNMENTS.map((value) => ({ value, label: VEHICLE_ASSIGNMENT_LABEL[value] }));
 
 const OHNE = "";
 

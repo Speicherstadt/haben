@@ -184,6 +184,14 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch (Postgres)", () => {
       expect(entries).toHaveLength(1);
       expect(summary).toMatchObject({ business: 100, unrecorded: 50, total: 150, businessShare: 6_666 });
     });
+
+    it("zählt den Weg zur Betriebsstätte je nach Rechtsform", async () => {
+      const vehicle = await create();
+      await add({ kind: "betriebsstaette", vehicleId: vehicle, startDate: "2026-04-10", endDate: "2026-04-10", startKm: 0, endKm: 100, destination: "" });
+      expect((await log(vehicle)).summary.business).toBe(100);
+      await sql`update company set rechtsform = 'gmbh'`;
+      expect((await log(vehicle)).summary.business).toBe(0);
+    });
   });
 
   describe("Fahrzeuge", () => {

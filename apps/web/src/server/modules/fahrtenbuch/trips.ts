@@ -1,12 +1,12 @@
 import {
   formatKm,
   germanDay,
-  imZeitraum,
   sortTrips,
   TRIP_KIND_LABEL,
   tripConflict,
   type TripLogEntry,
   tripLogSummary,
+  tripsInPeriod,
   type TripSpan,
   type Zeitraum,
 } from "@haben/core";
@@ -14,6 +14,7 @@ import { and, eq } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { TripLogError } from "./error.ts";
 import { type TripInput, tripInputSchema } from "./trip-schema.ts";
 import { validTrip } from "./valid-trip.ts";
@@ -117,12 +118,13 @@ async function loadEntries(vehicleId: string): Promise<TripLogEntry[]> {
 
 /** Fahrtenbuch eines Fahrzeugs für einen Zeitraum: die Einträge daraus, auch stornierte, und die Auswertung */
 export async function tripLog(vehicleId: string, period: Zeitraum) {
-  const entries = await loadEntries(vehicleId);
+  const [entries, { rechtsform }] = await Promise.all([loadEntries(vehicleId), loadCompany()]);
   return {
-    entries: entries.filter((entry) => imZeitraum(period, entry.startDate)),
+    entries: tripsInPeriod(entries, period),
     summary: tripLogSummary(
       entries.filter((entry) => entry.reversedOn === null),
       period,
+      rechtsform,
     ),
   };
 }

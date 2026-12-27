@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { Zeitraum } from "./bwa-zeitraum.ts";
+import type { Rechtsform } from "./rechtsform.ts";
 import { formatKm, isLateTrip, tripConflict, tripGaps, tripLogLines, tripLogSummary, type TripSpan, type TripKind } from "./trip-log.ts";
 
 /* Fahrtenbuch (#1092): Kilometerstände, Lücken und Anteile. Alle Fahrten sind erfunden. */
@@ -11,6 +13,8 @@ const trip = (startKm: number, endKm: number, startDate: string, endDate = start
   endDate,
 });
 const reading = (km: number, date: string) => trip(km, km, date, date, "stand");
+const summaryOf = (entries: Parameters<typeof tripLogSummary>[0], period: Zeitraum, rechtsform: Rechtsform = "einzelunternehmen") =>
+  tripLogSummary(entries, period, rechtsform);
 
 describe("tripConflict: Kilometerstände und Tage folgen aufeinander", () => {
   const entries = [reading(10_000, "2026-01-01"), trip(10_000, 10_080, "2026-01-05"), trip(10_120, 10_200, "2026-01-09")];
@@ -84,7 +88,7 @@ describe("tripLogSummary: Kilometer je Art und betrieblicher Anteil", () => {
   const year = { von: "2026-01-01", bis: "2026-12-31" };
 
   it("zählt Wege zur Betriebsstätte betrieblich und Kilometer ohne Aufzeichnung nicht (BMF 18.11.2009, Rn. 1)", () => {
-    const summary = tripLogSummary(
+    const summary = summaryOf(
       [
         reading(10_000, "2026-01-01"),
         trip(10_000, 10_500, "2026-01-05"),
@@ -106,33 +110,42 @@ describe("tripLogSummary: Kilometer je Art und betrieblicher Anteil", () => {
     expect(summary.gaps).toHaveLength(1);
   });
 
+  it("zählt Wege in GmbH und UG nicht betrieblich: 7.000 von 20.000 km sind privat (UStAE 15.23 Abs. 11 Nr. 2, Beispiel 2)", () => {
+    const entries = [
+      trip(0, 13_000, "2026-03-31"),
+      trip(13_000, 16_600, "2026-06-30", "2026-06-30", "betriebsstaette"),
+      trip(16_600, 20_000, "2026-09-30", "2026-09-30", "privat"),
+    ];
+    for (const rechtsform of ["gmbh", "ug"] as const)
+      expect(summaryOf(entries, year, rechtsform)).toMatchObject({ business: 13_000, total: 20_000, businessShare: 6_500, commuteIsBusiness: false });
+    for (const rechtsform of ["einzelunternehmen", "ek", "gbr"] as const)
+      expect(summaryOf(entries, year, rechtsform)).toMatchObject({ business: 16_600, total: 20_000, businessShare: 8_300, commuteIsBusiness: true });
+  });
+
   it("nennt keinen Anteil ohne Kilometer", () => {
-    expect(tripLogSummary([], year)).toMatchObject({ total: 0, businessShare: null, first: null, last: null, gaps: [] });
-    expect(tripLogSummary([reading(10_000, "2026-01-01")], year)).toMatchObject({ total: 0, businessShare: null });
+    expect(summaryOf([], year)).toMatchObject({ total: 0, businessShare: null, first: null, last: null, gaps: [] });
+    expect(summaryOf([reading(10_000, "2026-01-01")], year)).toMatchObject({ total: 0, businessShare: null });
   });
 
   it("rundet den Anteil nicht über 50 %, wenn er es nicht ist", () => {
     // 5.000 von 10.001 km sind 49,995 %
-    const summary = tripLogSummary([trip(0, 5_000, "2026-01-05"), trip(5_000, 10_001, "2026-01-06", "2026-01-06", "privat")], year);
+    const summary = summaryOf([trip(0, 5_000, "2026-01-05"), trip(5_000, 10_001, "2026-01-06", "2026-01-06", "privat")], year);
     expect(summary.businessShare).toBe(4_999);
     expect(summary.moreThanHalf).toBe(false);
     // Genau die Hälfte ist nicht mehr als die Hälfte (§ 6 Abs. 1 Nr. 4 Satz 2 EStG)
-    expect(tripLogSummary([trip(0, 50, "2026-01-05"), trip(50, 100, "2026-01-06", "2026-01-06", "privat")], year).moreThanHalf).toBe(false);
-    expect(tripLogSummary([trip(0, 51, "2026-01-05"), trip(51, 101, "2026-01-06", "2026-01-06", "privat")], year).moreThanHalf).toBe(true);
+    expect(summaryOf([trip(0, 50, "2026-01-05"), trip(50, 100, "2026-01-06", "2026-01-06", "privat")], year).moreThanHalf).toBe(false);
+    expect(summaryOf([trip(0, 51, "2026-01-05"), trip(51, 101, "2026-01-06", "2026-01-06", "privat")], year).moreThanHalf).toBe(true);
   });
 
   it("zählt eine Fahrt über den Jahreswechsel im Jahr ihres Beginns", () => {
     const entries = [trip(10_000, 10_300, "2026-12-30", "2027-01-02")];
-    expect(tripLogSummary(entries, year).total).toBe(300);
-    expect(tripLogSummary(entries, { von: "2027-01-01", bis: "2027-12-31" }).total).toBe(0);
+    expect(summaryOf(entries, year).total).toBe(300);
+    expect(summaryOf(entries, { von: "2027-01-01", bis: "2027-12-31" }).total).toBe(0);
   });
 
   describe("Lücke am Rand des Zeitraums", () => {
     const next = { von: "2027-01-01", bis: "2027-12-31" };
-    const unrecorded = (entries: readonly (TripSpan & { kind: TripKind })[]) => [
-      tripLogSummary(entries, year).unrecorded,
-      tripLogSummary(entries, next).unrecorded,
-    ];
+    const unrecorded = (entries: readonly (TripSpan & { kind: TripKind })[]) => [summaryOf(entries, year).unrecorded, summaryOf(entries, next).unrecorded];
 
     it("zählt in beiden Jahren ganz, wenn ein Kilometerstand am Jahresende fehlt", () => {
       expect(unrecorded([trip(0, 100, "2026-12-10"), trip(300, 400, "2027-01-20")])).toEqual([200, 200]);

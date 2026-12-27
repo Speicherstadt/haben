@@ -32,6 +32,7 @@ const report = (entries: TripLogEntry[], more: Partial<TripLogReport> = {}): Tri
   summary: tripLogSummary(
     entries.filter((e) => e.reversedOn === null),
     zeitraum,
+    "einzelunternehmen",
   ),
   ...more,
 });
@@ -67,6 +68,12 @@ describe("Fahrtenbuch als PDF (#1092)", () => {
       ["05.05.2026 bis 10.05.2026", "Privatfahrt", [], "", "", "10.100", "10.140", "40", "30.05.2026", "spät erfasst"],
       ["11.05.2026", "Betriebliche Fahrt", ["Musterstadt"], "Workshop", "Kunde A", "10.140", "10.900", "", "11.05.2026", "storniert am 12.05.2026"],
     ]);
+  });
+
+  it("sagt, ob Wege zur Betriebsstätte zum betrieblichen Anteil zählen (§ 8 Abs. 2 Satz 4 EStG)", () => {
+    const notes = (rechtsform: "gbr" | "gmbh") => tripLogPdfData(report(mixed, { summary: tripLogSummary(mixed, zeitraum, rechtsform) })).notes.join(" ");
+    expect(notes("gbr")).toContain("die betrieblichen Fahrten und die Wege zur Betriebsstätte geteilt durch");
+    expect(notes("gmbh")).toContain("Wege zur Betriebsstätte zählen nicht dazu");
   });
 
   it("nennt einen Zeitraum vorläufig, solange er nicht zu Ende ist", () => {

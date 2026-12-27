@@ -29,7 +29,7 @@ const lines = (entries: TripLogEntry[]) => {
     zeitraum,
     stand: "2026-12-31",
     entries,
-    summary: tripLogSummary(valid, zeitraum),
+    summary: tripLogSummary(valid, zeitraum, "einzelunternehmen"),
   });
   return csv.replace(/^\uFEFF/, "").split("\r\n");
 };

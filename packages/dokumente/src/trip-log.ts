@@ -6,6 +6,7 @@ import {
   isLateTrip,
   LATE_AFTER_DAYS,
   TRIP_KIND_LABEL,
+  tripLogCovered,
   type TripLogEntry,
   tripLogLines,
   type TripLogReport,
@@ -47,9 +48,11 @@ const entryRow = (entry: TripLogEntry): Row => [
 
 const gapRow = (gap: TripSpan): Row => [days(gap), GAP_LABEL, [], "", "", number(gap.startKm), number(gap.endKm), number(gap.endKm - gap.startKm), "", ""];
 
-const NOTES = [
+const notes = (commuteIsBusiness: boolean) => [
   "Sortiert nach Kilometerstand. Mit dem Erfassen ist ein Eintrag fest. Geändert wird er nicht, sondern storniert und neu eingetragen; beide stehen hier. Stornierte Einträge zählen nicht mit.",
-  "Der betriebliche Anteil sind die betrieblichen Fahrten und die Wege zur Betriebsstätte geteilt durch alle Kilometer. Kilometer ohne Aufzeichnung zählen als nicht betrieblich.",
+  commuteIsBusiness
+    ? "Der betriebliche Anteil sind die betrieblichen Fahrten und die Wege zur Betriebsstätte geteilt durch alle Kilometer. Kilometer ohne Aufzeichnung zählen als nicht betrieblich."
+    : "Der betriebliche Anteil sind die betrieblichen Fahrten geteilt durch alle Kilometer. Wege zur Betriebsstätte zählen nicht dazu, sie gehören beim Dienstwagen zum Arbeitslohn. Kilometer ohne Aufzeichnung zählen als nicht betrieblich.",
   `„Spät erfasst“ heißt: mehr als ${LATE_AFTER_DAYS} Tage nach dem Ende der Fahrt.`,
 ];
 
@@ -58,14 +61,14 @@ export function tripLogPdfData({ firma: company, vehicle, zeitraum, stand, entri
   const title = `Fahrtenbuch ${bwaZeitraumText(zeitraum)}`;
   const firma = printableText(company);
   const plate = printableText(vehicle.licensePlate);
-  const { km, unrecorded, total, businessShare, first, last } = summary;
+  const { km, unrecorded, total, businessShare } = summary;
   return {
     docTitle: [title, plate, firma].filter(Boolean).join(" "),
     author: firma,
     title,
     firma,
     vehicle: `${printableText(vehicle.name)}, Kennzeichen ${plate}, ${VEHICLE_ASSIGNMENT_LABEL[vehicle.assignment].replace(/^./, (c) => c.toLowerCase())}`,
-    covered: first && last ? `Aufgezeichnet vom ${formatDate(first.date)} (${formatKm(first.km)}) bis ${formatDate(last.date)} (${formatKm(last.km)}).` : null,
+    covered: tripLogCovered(summary),
     figures: [
       { label: "Betriebliche Fahrten", value: formatKm(km.betrieblich) },
       { label: "Wege zur Betriebsstätte", value: formatKm(km.betriebsstaette) },
@@ -79,7 +82,7 @@ export function tripLogPdfData({ firma: company, vehicle, zeitraum, stand, entri
     columns: ["Datum", "Art", "Ziel", "Zweck", "Geschäftspartner", "km Beginn", "km Ende", "Kilometer", "Erfasst am", "Hinweis"],
     rows: tripLogLines(entries, summary.gaps).map((line) => (line.type === "gap" ? gapRow(line.gap) : entryRow(line.entry))),
     empty: entries.length === 0 ? "Keine Einträge im Zeitraum." : null,
-    notes: NOTES,
+    notes: notes(summary.commuteIsBusiness),
     created: `Erstellt am ${formatDate(stand)}`,
   };
 }

@@ -1,14 +1,24 @@
-import { bwaZeitraumText, formatKm, formatPercent, imZeitraum, TRIP_KIND_LABEL, type TripLogSummary, type WirtschaftsjahrEinstellung } from "@haben/core";
+import {
+  bwaZeitraumText,
+  formatKm,
+  formatPercent,
+  imZeitraum,
+  isKapitalgesellschaft,
+  TRIP_KIND_LABEL,
+  tripLogCovered,
+  type TripLogSummary,
+  type WirtschaftsjahrEinstellung,
+  type Zeitraum,
+} from "@haben/core";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { FreierZeitraum } from "../../components/FreierZeitraum.tsx";
 import { zeitraeume } from "../../components/Ledger.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { bwaJahr } from "../../lib/bwa-auswahl.ts";
 import { fahrtenbuchDateiAdresse, type FahrtenbuchSuche, fahrtenbuchSuche, type FahrtenbuchWahl, fahrtenbuchWahl } from "../../lib/fahrtenbuch.ts";
-import { formatDate } from "../../lib/format.ts";
 import { artZuCode, codeZuArt, HOECHSTENS_JAHRE, laufendesJahr, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
@@ -17,7 +27,7 @@ import { archiveVehicleFn, getFahrtenbuch } from "../../server/functions/fahrten
 import styles from "../../styles/auswertungen.css?url";
 import { type FahrtEingabe, fahrtAusLuecke, neueFahrt } from "./-fahrtenbuch-eingabe.ts";
 import { FahrtDialog } from "./-fahrtenbuch-fahrt.tsx";
-import { type Fahrzeug, FahrzeugDialog, FahrzeugKarte } from "./-fahrtenbuch-fahrzeug.tsx";
+import { type Data, type Fahrzeug, FahrzeugDialog, FahrzeugKarte } from "./-fahrtenbuch-fahrzeug.tsx";
 import { anteilHinweis } from "./-fahrtenbuch-hinweis.ts";
 import { FahrtenListe } from "./-fahrtenbuch-liste.tsx";
 
@@ -76,7 +86,7 @@ function Kennzahl({ label, wert, hinweis }: { label: string; wert: string; hinwe
   );
 }
 
-function Kennzahlen({ summary: { km, unrecorded, business, total, businessShare } }: { summary: TripLogSummary }) {
+function Kennzahlen({ summary: { km, unrecorded, commuteIsBusiness, business, total, businessShare } }: { summary: TripLogSummary }) {
   return (
     <div className="grid-5">
       <Kennzahl
@@ -85,15 +95,60 @@ function Kennzahlen({ summary: { km, unrecorded, business, total, businessShare 
         hinweis={businessShare === null ? undefined : `${formatKm(business)} von ${formatKm(total)}`}
       />
       <Kennzahl label="Betriebliche Fahrten" wert={formatKm(km.betrieblich)} />
-      <Kennzahl label="Wege zur Betriebsstätte" wert={formatKm(km.betriebsstaette)} hinweis="zählen als betrieblich" />
+      <Kennzahl label="Wege zur Betriebsstätte" wert={formatKm(km.betriebsstaette)} hinweis={`zählen als ${commuteIsBusiness ? "" : "nicht "}betrieblich`} />
       <Kennzahl label="Privatfahrten" wert={formatKm(km.privat)} />
       <Kennzahl label="Ohne Aufzeichnung" wert={formatKm(unrecorded)} hinweis="zählen als nicht betrieblich" />
     </div>
   );
 }
 
-const aufgezeichnet = ({ first, last }: TripLogSummary) =>
-  first && last && `Aufgezeichnet vom ${formatDate(first.date)} (${formatKm(first.km)}) bis ${formatDate(last.date)} (${formatKm(last.km)}).`;
+/** Titel mit Zeitraum, dessen Auswahl, die Downloads und der Knopf zum Eintragen; ohne Fahrzeug nur das Anlegen */
+function Seitenkopf({
+  fahrzeug,
+  zeitraumText,
+  auswahl,
+  wahl,
+  onFahrt,
+  onAnlegen,
+}: {
+  fahrzeug: Fahrzeug | null;
+  zeitraumText: string;
+  auswahl: ReactNode;
+  wahl: FahrtenbuchWahl;
+  onFahrt: () => void;
+  onAnlegen: () => void;
+}) {
+  return (
+    <div className="page-head">
+      <div>
+        <div className="eyebrow">{menueGruppe("/fahrtenbuch")}</div>
+        <h1>Fahrtenbuch{fahrzeug && ` ${zeitraumText}`}</h1>
+      </div>
+      <div className="actions">
+        {fahrzeug ? (
+          <>
+            {auswahl}
+            <a className="btn" href={fahrtenbuchDateiAdresse("csv", fahrzeug.id, wahl)} download>
+              CSV
+            </a>
+            <a className="btn" href={fahrtenbuchDateiAdresse("pdf", fahrzeug.id, wahl)} download>
+              PDF
+            </a>
+            {!fahrzeug.archived && (
+              <button type="button" className="btn btn-primary" onClick={onFahrt}>
+                Fahrt eintragen
+              </button>
+            )}
+          </>
+        ) : (
+          <button type="button" className="btn btn-primary" onClick={onAnlegen}>
+            Fahrzeug anlegen
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function OhneFahrzeug({ onAnlegen }: { onAnlegen: () => void }) {
   return (
@@ -112,21 +167,13 @@ function OhneFahrzeug({ onAnlegen }: { onAnlegen: () => void }) {
 /** Offener Dialog: Fahrt mit ihren Vorgaben oder ein Fahrzeug (null: neu) */
 type Dialog = { art: "fahrt"; start: FahrtEingabe } | { art: "fahrzeug"; fahrzeug: Fahrzeug | null } | null;
 
-function FahrtenbuchPage() {
-  const { vehicles, vehicle, log, references, contacts, today, zeitraum } = Route.useLoaderData();
-  const { rechtsform, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
-  const suche = Route.useSearch();
+/** Dialog, Meldung und was nach dem Speichern passiert: Liste neu laden, Dialog schließen, Ergebnis nennen */
+function useFahrtenbuchAktionen(zeitraum: Zeitraum) {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const archive = useServerFn(archiveVehicleFn);
   const { busy, notice, setNotice, run } = useAction();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const wahl = fahrtenbuchWahl(suche, wirtschaftsjahrBeginn);
-  const neu: Neu = (s) => void navigate({ search: (prev) => ({ ...prev, ...s }) });
-  const zeitraumText = bwaZeitraumText(zeitraum);
-  const eintragbar = vehicle !== null && !vehicle.archived;
-
-  const fahrzeugAnlegen = () => setDialog({ art: "fahrzeug", fahrzeug: null });
 
   /** sync: erst die neue Liste, dann schließt der Dialog */
   async function neuLaden(text: string) {
@@ -152,37 +199,32 @@ function FahrtenbuchPage() {
     });
   }
 
+  return { busy, notice, run, dialog, setDialog, neuLaden, fahrtEingetragen, fahrzeugGespeichert, archivieren };
+}
+
+function FahrtenbuchPage() {
+  const { vehicles, vehicle, log, references, contacts, today, zeitraum } = Route.useLoaderData();
+  const { rechtsform, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
+  const suche = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { busy, notice, run, dialog, setDialog, neuLaden, fahrtEingetragen, fahrzeugGespeichert, archivieren } = useFahrtenbuchAktionen(zeitraum);
+  const wahl = fahrtenbuchWahl(suche, wirtschaftsjahrBeginn);
+  const neu: Neu = (s) => void navigate({ search: (prev) => ({ ...prev, ...s }) });
+  const zeitraumText = bwaZeitraumText(zeitraum);
+  const schliessen = () => setDialog(null);
+  const fahrzeugAnlegen = () => setDialog({ art: "fahrzeug", fahrzeug: null });
+  const fahrtEintragen = () => setDialog({ art: "fahrt", start: neueFahrt(vehicle?.last ?? null, today) });
   const hinweis = vehicle && log && anteilHinweis(vehicle.assignment, log.summary, rechtsform);
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">{menueGruppe("/fahrtenbuch")}</div>
-          <h1>Fahrtenbuch{vehicle && ` ${zeitraumText}`}</h1>
-        </div>
-        <div className="actions">
-          {vehicle ? (
-            <>
-              <ZeitraumImKopf wahl={wahl} wj={wirtschaftsjahr} suche={suche} neu={neu} />
-              <a className="btn" href={fahrtenbuchDateiAdresse("csv", vehicle.id, wahl)} download>
-                CSV
-              </a>
-              <a className="btn" href={fahrtenbuchDateiAdresse("pdf", vehicle.id, wahl)} download>
-                PDF
-              </a>
-              {eintragbar && (
-                <button type="button" className="btn btn-primary" onClick={() => setDialog({ art: "fahrt", start: neueFahrt(vehicle.last, today) })}>
-                  Fahrt eintragen
-                </button>
-              )}
-            </>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={fahrzeugAnlegen}>
-              Fahrzeug anlegen
-            </button>
-          )}
-        </div>
-      </div>
+      <Seitenkopf
+        fahrzeug={vehicle}
+        zeitraumText={zeitraumText}
+        auswahl={<ZeitraumImKopf wahl={wahl} wj={wirtschaftsjahr} suche={suche} neu={neu} />}
+        wahl={wahl}
+        onFahrt={fahrtEintragen}
+        onAnlegen={fahrzeugAnlegen}
+      />
       {vehicle && wahl.art === "frei" && (
         <FreierZeitraum
           zeitraum={wahl.zeitraum}
@@ -211,48 +253,68 @@ function FahrtenbuchPage() {
               {hinweis}
             </div>
           )}
-          <section className="card" aria-labelledby="fahrten-heading">
-            <h2 id="fahrten-heading">Einträge {zeitraumText}</h2>
-            {aufgezeichnet(log.summary) && (
-              <p className="small muted" style={{ margin: 0 }}>
-                {aufgezeichnet(log.summary)}
-              </p>
-            )}
-            {log.entries.length === 0 && log.summary.gaps.length === 0 ? (
-              <Leer eintragbar={eintragbar} onEintragen={() => setDialog({ art: "fahrt", start: neueFahrt(vehicle.last, today) })} />
-            ) : (
-              <FahrtenListe
-                entries={log.entries}
-                gaps={log.summary.gaps}
-                busy={busy}
-                run={run}
-                onStorniert={() => neuLaden("Eintrag storniert.")}
-                onLuecke={eintragbar ? (luecke) => setDialog({ art: "fahrt", start: fahrtAusLuecke(luecke, today) }) : null}
-              />
-            )}
-          </section>
+          <Eintraege
+            log={log}
+            zeitraumText={zeitraumText}
+            busy={busy}
+            run={run}
+            onStorniert={() => neuLaden("Eintrag storniert.")}
+            onFahrt={vehicle.archived ? null : fahrtEintragen}
+            onLuecke={vehicle.archived ? null : (luecke) => setDialog({ art: "fahrt", start: fahrtAusLuecke(luecke, today) })}
+          />
         </>
       ) : (
         <OhneFahrzeug onAnlegen={fahrzeugAnlegen} />
       )}
       {dialog?.art === "fahrt" && vehicle && (
-        <FahrtDialog start={dialog.start} fahrzeug={vehicle} contacts={contacts} heute={today} onClose={() => setDialog(null)} onDone={fahrtEingetragen} />
+        <FahrtDialog
+          start={dialog.start}
+          fahrzeug={vehicle}
+          contacts={contacts}
+          heute={today}
+          wegBetrieblich={!isKapitalgesellschaft(rechtsform)}
+          onClose={schliessen}
+          onDone={fahrtEingetragen}
+        />
       )}
-      {dialog?.art === "fahrzeug" && (
-        <FahrzeugDialog fahrzeug={dialog.fahrzeug} references={references} onClose={() => setDialog(null)} onDone={fahrzeugGespeichert} />
-      )}
+      {dialog?.art === "fahrzeug" && <FahrzeugDialog fahrzeug={dialog.fahrzeug} references={references} onClose={schliessen} onDone={fahrzeugGespeichert} />}
     </>
   );
 }
 
-function Leer({ eintragbar, onEintragen }: { eintragbar: boolean; onEintragen: () => void }) {
+/** Einträge und Lücken des Zeitraums; onFahrt und onLuecke sind bei einem archivierten Fahrzeug null */
+function Eintraege({
+  log: { entries, summary },
+  zeitraumText,
+  onFahrt,
+  ...liste
+}: Pick<ComponentProps<typeof FahrtenListe>, "busy" | "run" | "onStorniert" | "onLuecke"> & {
+  log: NonNullable<Data["log"]>;
+  zeitraumText: string;
+  onFahrt: (() => void) | null;
+}) {
+  const aufgezeichnet = tripLogCovered(summary);
+  return (
+    <section className="card" aria-labelledby="fahrten-heading">
+      <h2 id="fahrten-heading">Einträge {zeitraumText}</h2>
+      {aufgezeichnet && (
+        <p className="small muted" style={{ margin: 0 }}>
+          {aufgezeichnet}
+        </p>
+      )}
+      {entries.length === 0 && summary.gaps.length === 0 ? <Leer onFahrt={onFahrt} /> : <FahrtenListe entries={entries} gaps={summary.gaps} {...liste} />}
+    </section>
+  );
+}
+
+function Leer({ onFahrt }: { onFahrt: (() => void) | null }) {
   return (
     <>
       <p className="muted" style={{ margin: 0 }}>
-        Keine Einträge in diesem Zeitraum.{eintragbar && " Beginn mit der ersten Fahrt oder mit der Art „Nur Kilometerstand“; ab da zählt jeder Kilometer."}
+        Keine Einträge in diesem Zeitraum.{onFahrt && " Beginn mit der ersten Fahrt oder mit der Art „Nur Kilometerstand“; ab da zählt jeder Kilometer."}
       </p>
-      {eintragbar && (
-        <button type="button" className="btn btn-primary" style={{ alignSelf: "flex-start" }} onClick={onEintragen}>
+      {onFahrt && (
+        <button type="button" className="btn btn-primary" style={{ alignSelf: "flex-start" }} onClick={onFahrt}>
           Fahrt eintragen
         </button>
       )}

@@ -2,6 +2,8 @@ import { imZeitraum, type Zeitraum } from "./bwa-zeitraum.ts";
 import { addDays } from "./holidays.ts";
 import { daysBetween } from "./matching.ts";
 import type { BasisPoints } from "./money.ts";
+import { datumDeutsch } from "./period.ts";
+import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
 
 /*
  * Fahrtenbuch (#1092): Reihenfolge der Kilometerstände, Lücken und betrieblicher Anteil. Gerechnet wird in ganzen Kilometern.
@@ -104,7 +106,7 @@ export function tripLogLines<T extends TripSpan>(entries: readonly T[], gaps: re
 
 /**
  * Ob Kilometer der Lücke im Zeitraum gefahren sein können. Liegen Tage dazwischen, zählen nur sie, nicht die beiden Tage mit
- * Eintrag: So trennt ein Kilometerstand am 31.12. oder 1.1. die Jahre. Lässt sich das nicht sagen, zählt die Lücke in
+ * Eintrag: So trennt ein Kilometerstand am 31.12. die Jahre, wenn am 1.1. nichts eingetragen ist. Sonst zählt die Lücke in
  * beiden Zeiträumen ganz, zulasten des betrieblichen Anteils.
  */
 function gapInPeriod(gap: TripSpan, period: Zeitraum): boolean {
@@ -119,7 +121,11 @@ export interface TripLogSummary {
   /** Kilometer der Lücken; sie zählen als nicht betrieblich */
   unrecorded: number;
   gaps: TripSpan[];
-  /** Betriebliche Fahrten und Wege zur Betriebsstätte (BMF vom 18.11.2009, Rn. 1) */
+  /**
+   * Wege zur Betriebsstätte zählen bei Gewinneinkünften betrieblich (BMF vom 18.11.2009, Rn. 1). Beim Dienstwagen einer GmbH oder
+   * UG gehören sie mit den Privatfahrten zum Arbeitslohn (§ 8 Abs. 2 Satz 4 EStG, UStAE 15.23 Abs. 11 Nr. 2, Beispiel 2).
+   */
+  commuteIsBusiness: boolean;
   business: number;
   total: number;
   /** Abgerundet, damit 49,995 % nicht als 50 % dasteht; null ohne Kilometer */
@@ -139,20 +145,22 @@ const distance = (span: TripSpan) => span.endKm - span.startKm;
 const sumKm = (spans: readonly TripSpan[]) => spans.reduce((sum, span) => sum + distance(span), 0);
 
 /** Auswertung für einen Zeitraum. `entries` sind alle gültigen Einträge des Fahrzeugs, auch außerhalb, wegen der Lücken am Rand. */
-export function tripLogSummary(entries: readonly (TripSpan & { kind: TripKind })[], period: Zeitraum): TripLogSummary {
+export function tripLogSummary(entries: readonly (TripSpan & { kind: TripKind })[], period: Zeitraum, rechtsform: Rechtsform): TripLogSummary {
   const counted = tripsInPeriod(entries, period);
   const kmOf = (kind: TripKind) => sumKm(counted.filter((entry) => entry.kind === kind));
   const km = { betrieblich: kmOf("betrieblich"), betriebsstaette: kmOf("betriebsstaette"), privat: kmOf("privat") };
   const gaps = tripGaps(entries).filter((gap) => gapInPeriod(gap, period));
   const unrecorded = sumKm(gaps);
-  const business = km.betrieblich + km.betriebsstaette;
-  const total = business + km.privat + unrecorded;
+  const commuteIsBusiness = !isKapitalgesellschaft(rechtsform);
+  const business = km.betrieblich + (commuteIsBusiness ? km.betriebsstaette : 0);
+  const total = km.betrieblich + km.betriebsstaette + km.privat + unrecorded;
   const first = counted[0];
   const last = counted.at(-1);
   return {
     km,
     unrecorded,
     gaps,
+    commuteIsBusiness,
     business,
     total,
     businessShare: total === 0 ? null : Math.floor((business * 10_000) / total),
@@ -164,13 +172,17 @@ export function tripLogSummary(entries: readonly (TripSpan & { kind: TripKind })
 
 /**
  * Ab wie vielen Tagen nach dem Ende einer Fahrt ihr Eintrag als spät gilt. Das Fahrtenbuch ist zeitnah zu führen (BMF vom
- * 18.11.2009, Rn. 23), eine Frist in Tagen nennt das Gesetz nicht; sieben Kalendertage gelten für Arbeitnehmer, wenn die Fahrt
+ * 18.11.2009, Rn. 24), eine Frist in Tagen nennt das Gesetz nicht; sieben Kalendertage gelten für Arbeitnehmer, wenn die Fahrt
  * selbst automatisch erfasst ist (BMF vom 03.03.2022, Rn. 29). Deshalb nur ein Hinweis, keine Sperre.
  */
 export const LATE_AFTER_DAYS = 7;
 
 export const isLateTrip = ({ endDate, recordedOn }: { endDate: string; recordedOn: string }): boolean =>
   recordedOn > endDate && daysBetween(endDate, recordedOn) > LATE_AFTER_DAYS;
+
+/** Von welchem bis zu welchem Stand aufgezeichnet ist, für Seite und PDF; null ohne Einträge */
+export const tripLogCovered = ({ first, last }: TripLogSummary): string | null =>
+  first && last && `Aufgezeichnet vom ${datumDeutsch(first.date)} (${formatKm(first.km)}) bis ${datumDeutsch(last.date)} (${formatKm(last.km)}).`;
 
 /** Fahrtenbuch eines Fahrzeugs für einen Zeitraum, für CSV und PDF */
 export interface TripLogReport {

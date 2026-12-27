@@ -20,12 +20,14 @@ import type { Data, Fahrzeug } from "./-fahrtenbuch-fahrzeug.tsx";
 
 const ARTEN = TRIP_KINDS.map((value) => ({ value, label: value === "stand" ? "Nur Kilometerstand" : TRIP_KIND_LABEL[value] }));
 
-const ART_HINWEIS: Record<TripKind, string> = {
+const artHinweis = (wegBetrieblich: boolean): Record<TripKind, string> => ({
   betrieblich: "Zu Kunden, Terminen oder Besorgungen für den Betrieb. Pflicht sind Ziel und Zweck, dazu der Geschäftspartner, wenn du jemanden besucht hast.",
-  betriebsstaette: "Zwischen Wohnung und Betriebsstätte. Zählt zu den betrieblichen Kilometern.",
+  betriebsstaette: wegBetrieblich
+    ? "Zwischen Wohnung und Betriebsstätte, auch Familienheimfahrten bei doppelter Haushaltsführung. Zählt zu den betrieblichen Kilometern."
+    : "Zwischen Wohnung und Betriebsstätte. Zählt nicht zu den betrieblichen Kilometern, beim Dienstwagen gehört der Weg zum Arbeitslohn.",
   privat: "Hier genügen die Kilometer. Mehrere private Fahrten hintereinander kannst du zusammen eintragen.",
   stand: "Der abgelesene Stand ohne Fahrt, etwa zu Beginn des Fahrtenbuchs und am 31. Dezember. Er trennt die Zeiträume.",
-};
+});
 
 type Aendern = (neu: Partial<FahrtEingabe>) => void;
 type Fehler = (feld: keyof ReturnType<typeof fahrtFehler>) => string | undefined;
@@ -168,6 +170,7 @@ export function FahrtDialog({
   fahrzeug,
   contacts,
   heute,
+  wegBetrieblich,
   onClose,
   onDone,
 }: {
@@ -175,6 +178,8 @@ export function FahrtDialog({
   fahrzeug: Fahrzeug;
   contacts: Data["contacts"];
   heute: string;
+  /** Ob Wege zur Betriebsstätte betrieblich zählen, je nach Rechtsform */
+  wegBetrieblich: boolean;
   onClose: () => void;
   onDone: (eingabe: FahrtEingabe) => Promise<void>;
 }) {
@@ -200,7 +205,7 @@ export function FahrtDialog({
   return (
     <FormDialog open title={titel} onClose={onClose} gesperrt={busy}>
       <form ref={form} noValidate onSubmit={onSubmit} aria-label={titel}>
-        <Field label="Art" hint={ART_HINWEIS[kind]}>
+        <Field label="Art" hint={artHinweis(wegBetrieblich)[kind]}>
           {(control) => <Select {...control} value={kind} options={ARTEN} onChange={(art) => aendern({ kind: art as TripKind })} />}
         </Field>
         <StreckeFelder eingabe={eingabe} aendern={aendern} error={error} heute={heute} />

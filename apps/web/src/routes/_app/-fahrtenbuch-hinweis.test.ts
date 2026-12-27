@@ -21,6 +21,7 @@ const summary = (business: number): TripLogSummary =>
       reversedOn: null,
     })),
     { von: "2026-01-01", bis: "2026-12-31" },
+    "einzelunternehmen",
   );
 
 describe("Hinweis zum betrieblichen Anteil (#1092)", () => {
@@ -35,7 +36,7 @@ describe("Hinweis zum betrieblichen Anteil (#1092)", () => {
   });
 
   it("schweigt ohne Kilometer und bei GmbH und UG, dort gibt es keine Entnahme", () => {
-    const leer = tripLogSummary([], { von: "2026-01-01", bis: "2026-12-31" });
+    const leer = tripLogSummary([], { von: "2026-01-01", bis: "2026-12-31" }, "einzelunternehmen");
     expect(anteilHinweis("betrieblich", leer, "einzelunternehmen")).toBeNull();
     expect(anteilHinweis("privat", summary(80), "gmbh")).toBeNull();
     expect(anteilHinweis("betrieblich", summary(20), "ug")).toBeNull();

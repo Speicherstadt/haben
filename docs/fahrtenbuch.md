@@ -13,7 +13,7 @@ Unter **Fahrtenbuch** hältst du Fahrten je Fahrzeug fest, privat oder betriebli
 
 | Zweck | Zeitraum | Was genügt |
 | --- | --- | --- |
-| Zeigen, dass du ein Fahrzeug zu mehr als 50 % betrieblich nutzt, etwa für die [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen) | zusammenhängend und repräsentativ, in der Regel drei Monate | betriebliche Fahrten mit Anlass und Strecke, Kilometerstand zu Beginn und am Ende |
+| Als Einzelunternehmen oder GbR zeigen, dass ein Fahrzeug zu mehr als 50 % betrieblich genutzt wird, etwa für die [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen) | zusammenhängend und repräsentativ, in der Regel drei Monate | betriebliche Fahrten mit Anlass und Strecke, Kilometerstand zu Beginn und am Ende |
 | Private Nutzung mit den tatsächlichen Kosten statt nach der 1-%-Regel ansetzen | das ganze Jahr, ohne Lücke | jede Fahrt mit allen Angaben, zeitnah eingetragen |
 | Fahrten mit dem Privatfahrzeug belegen, die du als [Pauschale](pauschalen.md#fahrten-mit-dem-privatfahrzeug) buchst | die einzelnen Fahrten | Datum, Ziel, Zweck, Kilometer |
 
@@ -32,12 +32,12 @@ Ein Fahrzeug hat eine Bezeichnung, ein Kennzeichen und eine Zuordnung: **Private
 | Art | Angaben |
 | --- | --- |
 | Betriebliche Fahrt | Datum und Kilometerstand zu Beginn und am Ende, Ziel, Zweck; Geschäftspartner, wenn du jemanden besucht hast; Umweg, wenn du einen gefahren bist |
-| Weg zur Betriebsstätte | Datum und Kilometerstand zu Beginn und am Ende; die Betriebsstätte, wenn du mehrere hast |
+| Weg zur Betriebsstätte, auch Familienheimfahrt bei doppelter Haushaltsführung | Datum und Kilometerstand zu Beginn und am Ende; die Betriebsstätte, wenn du mehrere hast |
 | Privatfahrt | Datum und Kilometerstand zu Beginn und am Ende |
 | Nur Kilometerstand | Datum und Kilometerstand, ohne Fahrt |
 
 - **Beginnen:** Trag zuerst den Kilometerstand ein, dann zählt jeder Kilometer ab diesem Tag. Danach ist der Stand zu Beginn mit dem letzten vorbelegt.
-- **Zeitraum begrenzen:** Trag auch am letzten Tag den Kilometerstand ein, etwa am 31. Dezember. Eine Fahrt über das Ende hinaus zählt ganz in den Zeitraum, in dem sie beginnt.
+- **Zeitraum begrenzen:** Trag auch am letzten Tag den Kilometerstand ein, etwa am 31. Dezember. Eine Fahrt über das Ende hinaus zählt ganz in den Zeitraum, in dem sie beginnt; willst du sie aufteilen, trag sie als zwei Fahrten ein.
 - **Mehrere Kunden auf einer Fahrt** stehen in einem Eintrag, in der Reihenfolge der Besuche (BFH vom 16.03.2006, [VI R 87/04](https://lexetius.com/2006,606)). Fährst du dazwischen privat, beginnt ein neuer Eintrag.
 - **Geschäftspartner:** Haben schlägt deine [Kontakte](kontakte.md) vor, ein freier Text geht auch. Der Name bleibt so stehen, wie du ihn eingetragen hast.
 
@@ -53,8 +53,9 @@ Zu jedem Eintrag zeigt Haben den Tag der Erfassung. Liegt er mehr als sieben Tag
 
 Oben wählst du Monat, Quartal, Wirtschaftsjahr oder **Von–bis**. Haben zeigt die Kilometer je Art und den betrieblichen Anteil:
 
-- Betriebliche Fahrten und Wege zur Betriebsstätte zählen als betrieblich (BMF-Schreiben vom 18.11.2009, Rn. 1).
-- Kilometer zwischen zwei Einträgen, zu denen nichts eingetragen ist, stehen als **Ohne Aufzeichnung** in der Liste und zählen als nicht betrieblich. Mit **Als privat eintragen** machst du daraus eine Privatfahrt.
+- Betriebliche Fahrten zählen als betrieblich, bei Einzelunternehmen und GbR auch die Wege zur Betriebsstätte (BMF-Schreiben vom 18.11.2009, Rn. 1).
+- In einer GmbH oder UG zählen die Wege nicht als betrieblich: Beim Dienstwagen gehören sie zusammen mit den Privatfahrten zum Arbeitslohn ([§ 8 Abs. 2 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__8.html)).
+- Kilometer zwischen zwei Einträgen, zu denen nichts eingetragen ist, stehen als **Ohne Aufzeichnung** in der Liste und zählen als nicht betrieblich. Mit **Als privat eintragen** machst du daraus eine Privatfahrt. Reicht eine Lücke über den Rand des Zeitraums, zählt sie in beiden Zeiträumen ganz.
 - Bei Einzelunternehmen und GbR sagt ein Hinweis, wenn der Anteil nicht zur Zuordnung passt: ein privates Fahrzeug mit mehr als der Hälfte, ein betriebliches mit höchstens der Hälfte betrieblicher Kilometer.
 
 ## Export
@@ -64,4 +65,5 @@ Oben wählst du Monat, Quartal, Wirtschaftsjahr oder **Von–bis**. Haben zeigt 
 ## Was noch fehlt
 
 - Haben bucht aus dem Fahrtenbuch nichts: Pauschalen für Fahrten trägst du unter [Pauschalen](pauschalen.md) ein, die private Nutzung eines Firmenwagens rechnet Haben nur nach der [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen).
+- Nach einem Tausch des Tachos legst du das Fahrzeug neu an: Einen niedrigeren Kilometerstand an einem späteren Tag lehnt Haben ab.
 - Fahrten aus einer App oder Tabelle kannst du nicht importieren.
