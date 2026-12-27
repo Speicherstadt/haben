@@ -97,7 +97,8 @@ function restNachVerrechnungen(
         return;
       }
       const korrektur = euerKostenanteile(quelle.kostenanteile, a);
-      // Eine Zeile ohne Kostenstelle steht bei „ohne“ (#4289): Eine Korrektur ohne kürzt nicht, was in der Rechnung eine Kostenstelle trägt
+      // Die Korrektur berichtigt den Umsatz, für den sie gilt (§ 17 Abs. 1 Satz 1 UStG). Ohne Kostenstelle ist das wie im Journal der Umsatz
+      // „ohne“ (Vorgabe von Haben, #4289); was in der Rechnung eine trägt, bleibt ungekürzt
       if (korrektur || kosten[ziel]) kosten[ziel] = kostenZusammen(kosten[ziel] ?? [ohneKostenstelle(saldo[ziel]!)], korrektur ?? [ohneKostenstelle(a)]);
       saldo[ziel] = saldo[ziel]! + a;
       abgezogen += a;
