@@ -94,6 +94,7 @@ export * from "./euer-kostenanteile.ts";
 export * from "./euer-beitragsteile.ts";
 export * from "./euer-nachweis-ust.ts";
 export * from "./euer-betriebe.ts";
+export * from "./schluss-korrektur.ts";
 export * from "./steuer-kost1.ts";
 export * from "./ust-zahlung-betriebe.ts";
 export * from "./steuerkonten.ts";

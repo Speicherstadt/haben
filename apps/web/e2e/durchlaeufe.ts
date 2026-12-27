@@ -167,6 +167,9 @@ export const DURCHLAEUFE = {
   // Ansprechpartner und Anrede aus rechnungen-kasse getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts). 116 bis 123
   // bleiben frei: Ab dem Standard 3100 sind das die festen Ports der SSO-Specs
   "rechnungen-ansprechpartner": 124,
+  // Liste der eigenen Layouts aus layouts.spec.ts getrennt, damit „mit-daten“ unter 280 s bleibt (e2e/dauern.ts); 125 und 126
+  // bleiben für offene Pull Requests frei
+  "gestaltung-layouts": 127,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
