@@ -14,8 +14,8 @@ export async function genauEinDialog(page: Page, aktion: () => Promise<unknown>,
     dialoge += 1;
   };
   page.on("filechooser", zaehlen);
-  // Playwright fängt den Dialog erst ab, wenn der Browser das bestätigt hat, und wartet darauf nicht. Enter überholt das sonst:
-  // Der Dialog geht auf, ohne dass der Test ihn sieht
+  // Der Browser fängt den Dialog erst ab, wenn er diese Anmeldung verarbeitet hat; Playwright wartet darauf nicht. Enter kann
+  // sie sonst überholen: Der Dialog geht auf, ohne dass der Test ihn sieht (#4301)
   await abgearbeitet(page);
   const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5_000 }), aktion()]);
   // Ein zweiter Dialog aus demselben Klick käme in derselben Aufgabe hinterher
