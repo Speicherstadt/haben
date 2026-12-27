@@ -1,4 +1,4 @@
-import { and, isNotNull } from "drizzle-orm";
+import { and, isNotNull, lte } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 
 /**
@@ -10,6 +10,6 @@ export async function abgerufeneZeitraeume(): Promise<Map<string, { von: string;
   const rows = await db
     .select({ bankAccountId, von: coveredFrom, bis: coveredTo })
     .from(schema.pspConnections)
-    .where(and(isNotNull(bankAccountId), isNotNull(coveredFrom), isNotNull(coveredTo)));
+    .where(and(isNotNull(bankAccountId), isNotNull(coveredFrom), isNotNull(coveredTo), lte(coveredFrom, coveredTo)));
   return new Map(rows.map((r) => [r.bankAccountId!, { von: r.von!, bis: r.bis! }]));
 }
