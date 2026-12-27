@@ -73,7 +73,11 @@ export function VorhandeneAnlage({
           value={query ?? name}
           onInput={setQuery}
           // Gesucht wird nur unter den Anlagen, „Neues Anlagegut“ steht dann in der Fußzeile
-          search={() => searchOptions(query ? vorhandene : [NEU, ...vorhandene], query ?? "", (a) => (a.id ? [a.name, merkmal(a)] : [a.name]))}
+          search={() =>
+            searchOptions(query ? vorhandene : [NEU, ...vorhandene], query ?? "", (a) =>
+              a.id ? [a.name, formatDate(a.acquisitionDate), formatEuro(a.cost)] : [a.name],
+            )
+          }
           describe={(a) => ({ key: a.id ?? "neu", label: a.name, ...(a.id ? { meta: merkmal(a) } : {}), selected: a.id === anlage.assetId })}
           onPick={waehlen}
           onBlur={() => setQuery(null)}
