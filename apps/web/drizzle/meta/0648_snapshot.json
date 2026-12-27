@@ -1,5 +1,5 @@
 {
-  "id": "59895ea0-6a03-4286-8379-b3b73e7dee90",
+  "id": "6da342b1-d476-4cda-9d81-9766d3a0b191",
   "prevId": "470ed1cd-f452-4f05-a953-cb16a4ae8483",
   "version": "7",
   "dialect": "postgresql",
@@ -6343,6 +6343,20 @@
           "notNull": true,
           "default": "''"
         },
+        "zahlungslink": {
+          "name": "zahlungslink",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zahlungslink_text": {
+          "name": "zahlungslink_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -7684,13 +7698,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "payment_reminders": {
-          "name": "payment_reminders",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "lieferanschriften": {
           "name": "lieferanschriften",
@@ -11312,13 +11319,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "prepared": {
-          "name": "prepared",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",

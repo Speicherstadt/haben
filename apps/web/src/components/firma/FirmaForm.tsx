@@ -28,6 +28,7 @@ import { Handelsregister } from "./Handelsregister.tsx";
 import { dunningErrors, Mahnwesen } from "./Mahnwesen.tsx";
 import { RechnungenAngebote } from "./RechnungenAngebote.tsx";
 import { Anschrift, Postanschrift, postanschriftAus, postanschriftFehler, Unternehmen } from "./Stammdaten.tsx";
+import { useZahlungslink } from "./ZahlungslinkFelder.tsx";
 import { useSteuerangaben } from "./steuerangaben.ts";
 import { Steuern, useRegelbesteuerung } from "./Steuern.tsx";
 
@@ -43,6 +44,15 @@ const abschnittVonFeld = (feld: string): FirmaAbschnitt | null =>
         ? "company-postanschrift"
         : null;
 
+/** Mahngebühren je Stufe als Text im Formular; ohne Gebühr leer */
+function gebuehrTexte(fees: Record<"1" | "2" | "3", number>) {
+  const text = (level: "1" | "2" | "3") => (fees[level] ? formatDecimal(fees[level]) : "");
+  return { "1": text("1"), "2": text("2"), "3": text("3") };
+}
+
+const abschnitteMitFehler = (fehler: Record<string, string | null | undefined>) =>
+  Object.entries(fehler).flatMap(([feld, text]) => (text ? (abschnittVonFeld(feld) ?? []) : []));
+
 export function CompanyForm() {
   const { company, missingFields, taxNumberIssue, letterIssues, locks, regelbesteuerung } = route.useLoaderData();
   const router = useRouter();
@@ -53,8 +63,7 @@ export function CompanyForm() {
   const gesellschaft = isKapitalgesellschaft(rechtsform);
   const [skontoRows, setSkontoRows] = useState(() => toSkontoRows(company.skonto));
   const [baseRate, setBaseRate] = useState(company.dunning.baseRate === null ? "" : formatHundredths(company.dunning.baseRate));
-  const fee = (level: "1" | "2" | "3") => (company.dunning.fees[level] ? formatDecimal(company.dunning.fees[level]) : "");
-  const [fees, setFees] = useState({ "1": fee("1"), "2": fee("2"), "3": fee("3") });
+  const [fees, setFees] = useState(() => gebuehrTexte(company.dunning.fees));
   const [fristen, setFristen] = useState(() => ({
     deadlineDays: String(company.dunning.deadlineDays),
     reminderAfterDays: String(company.dunning.reminderAfterDays ?? ERINNERUNG_TAGE_VORGABE),
@@ -62,6 +71,7 @@ export function CompanyForm() {
   const [email, setEmail] = useState(company.email);
   // IBAN hier, weil die Prüfung beim Speichern sie braucht und das Feld sie formatiert; Steuernummer und USt-IdNr. in useSteuerangaben
   const [iban, setIban] = useState(ibanAnzeige(company.iban));
+  const zahlungslink = useZahlungslink(company);
   const [privatanteile, setPrivatanteile] = useState(() => privatanteilTexte(company.privateShares));
   const [postanschrift, setPostanschrift] = useState(() => postanschriftAus(company));
   const steuer = useSteuerangaben(company);
@@ -71,6 +81,7 @@ export function CompanyForm() {
     ...steuer.fehler,
     email: emailFehler(email),
     iban: ibanFehler(company.iban, iban),
+    ...zahlungslink.fehler,
     ...dunningErrors(baseRate, fees, fristen),
     ...privatanteilFehler(privatanteile, gesellschaft),
     ...postanschriftFehler(postanschrift),
@@ -88,8 +99,7 @@ export function CompanyForm() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Vor der Prüfung aufklappen: In einem zugeklappten Abschnitt fände der Fokus das Feld mit dem Fehler nicht
-    const mitFehler = Object.entries(fehler).flatMap(([feld, text]) => (text ? (abschnittVonFeld(feld) ?? []) : []));
-    if (mitFehler.length > 0) flushSync(() => aufklappen(mitFehler));
+    flushSync(() => aufklappen(abschnitteMitFehler(fehler)));
     if (!check()) return;
     const form = new FormData(event.currentTarget);
     steuer.insFormular(form);
@@ -130,7 +140,7 @@ export function CompanyForm() {
 
       <Bankverbindung company={company} iban={iban} onIban={setIban} error={error} />
 
-      <RechnungenAngebote company={company} skontoRows={skontoRows} onSkonto={setSkontoRows} />
+      <RechnungenAngebote company={company} skontoRows={skontoRows} onSkonto={setSkontoRows} zahlungslink={zahlungslink} error={error} />
 
       {!gesellschaft && (
         <PrivatanteilVorgaben
