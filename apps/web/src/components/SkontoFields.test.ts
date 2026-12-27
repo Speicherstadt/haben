@@ -42,13 +42,13 @@ describe("Skontostufe hinzufügen bei der Höchstzahl (#2233)", () => {
 });
 
 describe("Meldung zu lesbaren Stufen (#1664)", () => {
-  const html = (percent: string, days = "7") =>
+  const html = (percent: string, days = "7", zweite = "1") =>
     renderToStaticMarkup(
       createElement(SkontoFields, {
         id: "skonto",
         rows: [
           { key: "a", percent, days },
-          { key: "b", percent: "1", days: "14" },
+          { key: "b", percent: zweite, days: zweite && "14" },
         ],
         onChange: () => undefined,
         problem: "Mit einer Kaution geht kein Skonto.",
@@ -66,6 +66,7 @@ describe("Meldung zu lesbaren Stufen (#1664)", () => {
     const felder = ungueltig(html("", ""));
     expect(felder).toHaveLength(1);
     expect(felder[0]).toContain('value="1"');
+    expect(ungueltig(html("2", "7", ""))).toHaveLength(1);
   });
 
   it("bleibt bei einem unlesbaren Satz an diesem", () => {
