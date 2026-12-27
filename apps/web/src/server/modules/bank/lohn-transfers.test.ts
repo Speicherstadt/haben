@@ -68,8 +68,8 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     return lohn.saveEmployee(actor, null, input);
   }
 
-  async function festschreiben() {
-    await lohn.abrechnen(actor, { year: 2026, month: 10, zahltag: "2026-10-30" });
+  async function festschreiben(month = 10) {
+    await lohn.abrechnen(actor, { year: 2026, month, zahltag: `2026-${String(month).padStart(2, "0")}-28` });
     const entwuerfe = await sql<{ id: string }[]>`select id from payslips where locked_at is null`;
     for (const { id } of entwuerfe) await lohn.festschreiben(actor, { id }, "2026-10-28");
   }
@@ -87,7 +87,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     await festschreiben();
     const { abrechnungen } = await zahlungen();
     expect(abrechnungen).toMatchObject([
-      { name: "Mia Aushilfe", amount: 500_00, iban: IBAN_MIA, problem: null, warning: null, zahltag: "2026-10-30", ueberweisungen: [], abgebucht: null },
+      { name: "Mia Aushilfe", amount: 500_00, iban: IBAN_MIA, problem: null, warning: null, zahltag: "2026-10-28", ueberweisungen: [] },
       { name: "Ben Ohnekonto", problem: expect.stringContaining("IBAN fehlt") },
     ]);
 
@@ -132,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     expect(await sql`select art, befund from haben_integrity_problems(100) where art <> 'siegel'`).toEqual([]);
   });
 
-  it("macht eine schon erzeugte Zahlung kenntlich, auch nach Storno, und die Abbuchung laut Kontoauszug", async () => {
+  it("macht eine schon erzeugte Zahlung kenntlich, auch nach Storno", async () => {
     const kontoId = await firma("SKR04");
     const employeeId = await mitarbeiter(MINIJOB);
     await festschreiben();
@@ -140,7 +140,6 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     const datei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [alt!] }, now);
     expect((await zahlungen()).abrechnungen[0]).toMatchObject({
       ueberweisungen: [{ transferId: datei.id, amount: 500_00, executionDate: "2026-10-30" }],
-      abgebucht: null,
     });
 
     await lohn.saveEmployee(actor, employeeId, { ...MINIJOB, iban: IBAN_NEU });
@@ -149,13 +148,6 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     const neu = (await zahlungen()).abrechnungen[0]!;
     expect(neu.payslipId).not.toBe(alt);
     expect(neu).toMatchObject({ iban: IBAN_NEU, ueberweisungen: [{ transferId: datei.id }] });
-
-    const [item] = await sql<{ end_to_end_id: string }[]>`select end_to_end_id from sepa_payslip_items`;
-    const [imp] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, format, sha256, added, skipped)
-      values (${kontoId}, 'a.xml', 'camt053', 'x', 1, 0) returning id`;
-    await sql`insert into bank_transactions (import_id, bank_account_id, booking_date, value_date, amount, purpose, end_to_end_id, dedup_hash)
-      values (${imp!.id}, ${kontoId}, '2026-10-30', '2026-10-30', -50000, 'Lohn Oktober 2026', ${item!.end_to_end_id}, 'f1')`;
-    expect((await zahlungen()).abrechnungen[0]!.abgebucht).toBe("2026-10-30");
   });
 
   it("warnt, wenn die IBAN seit der Abrechnung geändert wurde", async () => {
@@ -166,17 +158,27 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     expect((await zahlungen()).abrechnungen[0]).toMatchObject({ iban: IBAN_NEU, problem: null, warning: expect.stringContaining("geändert") });
   });
 
-  it.each(["SKR03", "SKR04"] as const)("%s: nennt den offenen Lohn, wenn weniger offen ist als abzurechnen wäre", async (kontenrahmen) => {
+  async function lohnBezahlt(kontoId: string, tag: string) {
+    const [imp] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, format, sha256, added, skipped)
+      values (${kontoId}, 'a.xml', 'camt053', ${tag}, 1, 0) returning id`;
+    const [tx] = await sql<{ id: string }[]>`insert into bank_transactions (import_id, bank_account_id, booking_date, value_date, amount, purpose, dedup_hash)
+      values (${imp!.id}, ${kontoId}, ${tag}, ${tag}, -50000, 'Gehalt von Hand', ${tag}) returning id`;
+    await bank.allocate(actor, { transactionId: tx!.id, kind: "lohn", amount: -500_00 });
+  }
+
+  it.each(["SKR03", "SKR04"] as const)("%s: nennt je Monat, was offen ist, wenn weniger offen ist als abzurechnen wäre", async (kontenrahmen) => {
     const kontoId = await firma(kontenrahmen);
     await mitarbeiter(MINIJOB);
-    await festschreiben();
-    expect((await zahlungen()).nurNochOffen).toBeNull();
+    await festschreiben(9);
+    await festschreiben(10);
+    expect((await bank.lohnZahlungen(2026, 9)).nurNochOffen).toBeNull();
 
-    const [imp] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, format, sha256, added, skipped)
-      values (${kontoId}, 'a.xml', 'camt053', 'x', 1, 0) returning id`;
-    const [tx] = await sql<{ id: string }[]>`insert into bank_transactions (import_id, bank_account_id, booking_date, value_date, amount, purpose, dedup_hash)
-      values (${imp!.id}, ${kontoId}, '2026-10-30', '2026-10-30', -50000, 'Gehalt bar', 'f2') returning id`;
-    await bank.allocate(actor, { transactionId: tx!.id, kind: "lohn", amount: -500_00 });
-    expect((await zahlungen()).nurNochOffen).toBe(0);
+    // September ohne Datei bezahlt: Der offene Oktober darf das nicht verdecken
+    await lohnBezahlt(kontoId, "2026-09-30");
+    expect((await bank.lohnZahlungen(2026, 9)).nurNochOffen).toBe(0);
+    expect((await bank.lohnZahlungen(2026, 10)).nurNochOffen).toBeNull();
+
+    await lohnBezahlt(kontoId, "2026-10-30");
+    expect((await bank.lohnZahlungen(2026, 10)).nurNochOffen).toBe(0);
   });
 });

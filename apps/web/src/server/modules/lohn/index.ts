@@ -18,7 +18,7 @@ export {
   type Employee,
   type EmployeeInput,
 } from "./employees.ts";
-export { lohnAuszahlungen, type LohnAuszahlung } from "./auszahlungen.ts";
+export { lohnAuszahlungen, spaetereLohnAuszahlungen, type LohnAuszahlung } from "./auszahlungen.ts";
 export { searchEmployees, type EmployeeHit } from "./search.ts";
 export {
   abrechnen,

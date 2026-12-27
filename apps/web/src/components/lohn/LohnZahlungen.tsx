@@ -18,7 +18,7 @@ import { groupedIban, KontoUndDatum, ladeUeberweisung } from "../SepaDatei.tsx";
 type Data = Awaited<ReturnType<typeof getLohnTransfer>>;
 type Zahlung = Data["abrechnungen"][number];
 
-const schonVorbereitet = (z: Zahlung) => z.ueberweisungen.length > 0 || z.abgebucht !== null;
+const schonVorbereitet = (z: Zahlung) => z.ueberweisungen.length > 0;
 
 function Zeile(props: { zahlung: Zahlung; selected: boolean; onSelect: (on: boolean) => void }) {
   const { zahlung: z } = props;
@@ -39,24 +39,21 @@ function Zeile(props: { zahlung: Zahlung; selected: boolean; onSelect: (on: bool
       <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
         <span className="ellipsis">{z.name}</span>
         {letzte && (
-          <span className="small" style={{ color: "var(--warn-ink)" }}>
-            Überweisung erzeugt am {formatDateTime(letzte.createdAt)} ({formatEuro(letzte.amount)}) ·{" "}
-            <a href={`/api/ueberweisung/${letzte.transferId}`} download aria-label={`Datei für ${z.name} erneut herunterladen`}>
-              Datei
+          <>
+            <span className="small" style={{ color: "var(--warn-ink)" }}>
+              Überweisung erzeugt am {formatDateTime(letzte.createdAt)} ({formatEuro(letzte.amount)})
+            </span>
+            <a className="small" href={`/api/ueberweisung/${letzte.transferId}`} download aria-label={`Datei herunterladen für ${z.name}`}>
+              Datei herunterladen
             </a>
-          </span>
-        )}
-        {z.abgebucht && (
-          <span className="small" style={{ color: "var(--warn-ink)" }}>
-            Laut Kontoauszug am {formatDate(z.abgebucht)} abgebucht
-          </span>
+          </>
         )}
       </div>
       <div className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {z.problem ? (
           <span style={{ color: "var(--danger-ink)" }}>
             {z.problem}{" "}
-            <Link to="/lohn/mitarbeiter/$id" params={{ id: z.employeeId }} aria-label={`${z.name}: zum Mitarbeiter`}>
+            <Link to="/lohn/mitarbeiter/$id" params={{ id: z.employeeId }} style={{ whiteSpace: "nowrap" }} aria-label={`Zum Mitarbeiter ${z.name}`}>
               Zum Mitarbeiter
             </Link>
           </span>
@@ -74,6 +71,25 @@ function Zeile(props: { zahlung: Zahlung; selected: boolean; onSelect: (on: bool
   );
 }
 
+function Auswahlzeile(props: { payable: Zahlung[]; chosen: number; total: number; busy: boolean; onSelectAll: (ids: string[]) => void }) {
+  const neue = props.payable.filter((z) => !schonVorbereitet(z));
+  return (
+    <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+      <div className="actions">
+        <button type="button" className="btn" onClick={() => props.onSelectAll(neue.map((z) => z.payslipId))} disabled={neue.length === 0}>
+          {neue.length < props.payable.length ? "Alle ohne Datei auswählen" : "Alle auswählen"}
+        </button>
+        <span className="small muted" aria-live="polite">
+          {props.chosen} ausgewählt · {formatEuro(props.total)}
+        </span>
+      </div>
+      <button type="submit" className="btn btn-primary" disabled={props.busy || props.chosen === 0}>
+        SEPA-Datei erzeugen
+      </button>
+    </div>
+  );
+}
+
 export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
   const router = useRouter();
   const create = useServerFn(createLohnTransferFn);
@@ -84,7 +100,6 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
   if (data.abrechnungen.length === 0) return null;
 
   const payable = data.abrechnungen.filter((z) => z.problem === null);
-  const neue = payable.filter((z) => !schonVorbereitet(z));
   const chosen = payable.filter((z) => selected.has(z.payslipId));
   const total = chosen.reduce((sum, z) => sum + z.amount, 0);
   const toggle = (id: string, on: boolean) => {
@@ -143,19 +158,7 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
               <Zeile key={z.payslipId} zahlung={z} selected={selected.has(z.payslipId)} onSelect={(on) => toggle(z.payslipId, on)} />
             ))}
           </div>
-          <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-            <div className="actions">
-              <button type="button" className="btn" onClick={() => setSelected(new Set(neue.map((z) => z.payslipId)))} disabled={neue.length === 0}>
-                {neue.length < payable.length ? "Alle ohne Datei auswählen" : "Alle auswählen"}
-              </button>
-              <span className="small muted" aria-live="polite">
-                {chosen.length} ausgewählt · {formatEuro(total)}
-              </span>
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={busy || chosen.length === 0}>
-              SEPA-Datei erzeugen
-            </button>
-          </div>
+          <Auswahlzeile payable={payable} chosen={chosen.length} total={total} busy={busy} onSelectAll={(ids) => setSelected(new Set(ids))} />
         </>
       )}
       <NoticeBanner notice={notice} />

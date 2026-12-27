@@ -1,4 +1,5 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import type { Cents } from "@haben/core";
+import { and, asc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { gebuchteAbrechnungen } from "./buchung.ts";
 
@@ -10,7 +11,7 @@ export interface LohnAuszahlung {
   year: number;
   month: number;
   zahltag: string;
-  amount: number;
+  amount: Cents;
   /** IBAN aus den Stammdaten, leer ohne */
   iban: string;
   /** Die Stammdaten nennen eine andere IBAN als die festgeschriebene Abrechnung */
@@ -42,4 +43,24 @@ export async function lohnAuszahlungen(year: number, month: number): Promise<Loh
     ibanGeaendert: p.mitarbeiter.iban !== "" && p.mitarbeiter.iban !== e.iban,
     gebucht: gebucht.has(p.id),
   }));
+}
+
+/**
+ * Summe der gebuchten, nicht stornierten Auszahlungen nach dem Monat: Der Saldo der Lohnverbindlichkeiten gilt über alle
+ * Monate, bezahlt wird in der Regel der älteste zuerst.
+ */
+export async function spaetereLohnAuszahlungen(year: number, month: number): Promise<Cents> {
+  const rows = await db
+    .select({ id: schema.payslips.id, auszahlung: schema.payslips.auszahlung })
+    .from(schema.payslips)
+    .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, schema.payslips.id))
+    .where(
+      and(
+        or(gt(schema.payslips.year, year), and(eq(schema.payslips.year, year), gt(schema.payslips.month, month))),
+        isNotNull(schema.payslips.lockedAt),
+        isNull(schema.payslipCancellations.id),
+      ),
+    );
+  const gebucht = await gebuchteAbrechnungen(rows.map((r) => r.id));
+  return rows.filter((r) => gebucht.has(r.id)).reduce((sum, r) => sum + r.auszahlung, 0);
 }

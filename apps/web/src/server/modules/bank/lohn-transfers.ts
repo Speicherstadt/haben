@@ -1,8 +1,8 @@
 import { isEwrIban, isValidIban, LOHN_KONTEN, monatsname, type Cents } from "@haben/core";
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
-import { lohnAuszahlungen, lohnverbindlichkeitSaldo, type LohnAuszahlung } from "../lohn/index.ts";
+import { lohnAuszahlungen, lohnverbindlichkeitSaldo, spaetereLohnAuszahlungen, type LohnAuszahlung } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
 import { auftraggeber, newId, schreibeUeberweisungsdatei } from "./sepa-transfers.ts";
@@ -18,8 +18,6 @@ export interface LohnZahlung extends LohnAuszahlung {
   warning: string | null;
   /** Früher erzeugte Dateien für diese Person und diesen Monat, auch zu einer seither stornierten Abrechnung */
   ueberweisungen: { transferId: string; createdAt: Date; executionDate: string; amount: Cents }[];
-  /** Buchungstag, wenn ein Kontoauszug die Abbuchung einer dieser Überweisungen nennt */
-  abgebucht: string | null;
 }
 
 function ibanProblem(iban: string): string | null {
@@ -28,12 +26,11 @@ function ibanProblem(iban: string): string | null {
   return isEwrIban(iban) ? null : `IBAN ${iban} liegt außerhalb des EWR: bitte direkt im Online-Banking überweisen`;
 }
 
-/** Überweisungen des Monats je Mitarbeiter, neueste zuerst, und der Tag, an dem eine davon abgebucht wurde */
+/** Überweisungen des Monats je Mitarbeiter, neueste zuerst */
 async function fruehereUeberweisungen(year: number, month: number) {
   const rows = await db
     .select({
       employeeId: schema.payslips.employeeId,
-      endToEndId: schema.sepaPayslipItems.endToEndId,
       amount: schema.sepaPayslipItems.amount,
       transferId: schema.sepaTransfers.id,
       createdAt: schema.sepaTransfers.createdAt,
@@ -44,45 +41,35 @@ async function fruehereUeberweisungen(year: number, month: number) {
     .innerJoin(schema.payslips, eq(schema.payslips.id, schema.sepaPayslipItems.payslipId))
     .where(and(eq(schema.payslips.year, year), eq(schema.payslips.month, month)))
     .orderBy(desc(schema.sepaTransfers.createdAt));
-  const abbuchungen = rows.length
-    ? await db
-        .select({ endToEndId: schema.bankTransactions.endToEndId, bookingDate: schema.bankTransactions.bookingDate })
-        .from(schema.bankTransactions)
-        .where(
-          and(
-            inArray(
-              schema.bankTransactions.endToEndId,
-              rows.map((r) => r.endToEndId),
-            ),
-            lt(schema.bankTransactions.amount, 0),
-          ),
-        )
-    : [];
-  return (employeeId: string) => {
-    const eigene = rows.filter((r) => r.employeeId === employeeId);
-    return {
-      ueberweisungen: eigene.map(({ transferId, createdAt, executionDate, amount }) => ({ transferId, createdAt, executionDate, amount })),
-      abgebucht: abbuchungen.find((a) => eigene.some((r) => r.endToEndId === a.endToEndId))?.bookingDate ?? null,
-    };
-  };
+  return (employeeId: string) => rows.filter((r) => r.employeeId === employeeId).map(({ employeeId: _, ...ueberweisung }) => ueberweisung);
+}
+
+/** Was laut Buchhaltung für den Monat noch offen ist, wenn es unter den gebuchten Abrechnungen `gebucht` liegt; sonst null */
+async function nurNochOffen(year: number, month: number, gebucht: Cents): Promise<Cents | null> {
+  if (gebucht === 0) return null;
+  const { kontenrahmen } = await loadCompany();
+  const [saldo, spaetere] = await Promise.all([
+    lohnverbindlichkeitSaldo(db, LOHN_KONTEN[kontenrahmen].verbLohn, kontenrahmen),
+    spaetereLohnAuszahlungen(year, month),
+  ]);
+  const offen = saldo - spaetere;
+  return offen < gebucht ? Math.max(offen, 0) : null;
 }
 
 /**
- * Lohnabrechnungen eines Monats zum Überweisen. `nurNochOffen`: Saldo der Lohnverbindlichkeiten, wenn er unter der Summe
- * der gebuchten Abrechnungen liegt, etwa weil ohne Datei schon bezahlt wurde; sonst null.
+ * Lohnabrechnungen eines Monats zum Überweisen. `nurNochOffen` warnt, etwa wenn ohne Datei schon bezahlt wurde. Zahlungen
+ * hängen an keiner Abrechnung: Ist ein älterer Monat noch offen, verdeckt sein Rest die Warnung.
  */
 export async function lohnZahlungen(year: number, month: number): Promise<{ abrechnungen: LohnZahlung[]; nurNochOffen: Cents | null }> {
-  const [auszahlungen, frueher, company] = await Promise.all([lohnAuszahlungen(year, month), fruehereUeberweisungen(year, month), loadCompany()]);
+  const [auszahlungen, frueher] = await Promise.all([lohnAuszahlungen(year, month), fruehereUeberweisungen(year, month)]);
   const abrechnungen = auszahlungen.map((a) => ({
     ...a,
     problem: ibanProblem(a.iban),
     warning: a.ibanGeaendert ? "IBAN seit der Abrechnung geändert: prüfe, ob sie von der Person stammt" : null,
-    ...frueher(a.employeeId),
+    ueberweisungen: frueher(a.employeeId),
   }));
   const gebucht = abrechnungen.filter((a) => a.gebucht).reduce((sum, a) => sum + a.amount, 0);
-  if (gebucht === 0) return { abrechnungen, nurNochOffen: null };
-  const saldo = await lohnverbindlichkeitSaldo(db, LOHN_KONTEN[company.kontenrahmen].verbLohn, company.kontenrahmen);
-  return { abrechnungen, nurNochOffen: saldo < gebucht ? Math.max(saldo, 0) : null };
+  return { abrechnungen, nurNochOffen: await nurNochOffen(year, month, gebucht) };
 }
 
 export const lohnTransferSchema = z.object({
