@@ -101,24 +101,53 @@ async function anzahlungenDerKette(original: Invoice, invoices: Invoice[], q: Db
   for (const r of rows) abzuege.set(r.invoiceId, [...(abzuege.get(r.invoiceId) ?? []), { rate: r.rate, base: -r.net, tax: 0 }]);
   const zahlungen: AdvanceBalanceEvent[] = [];
   for (const anzahlung of new Map(rows.map((r) => [r.anzahlung.id, r.anzahlung])).values()) {
-    const [neu] = await q
-      .select({ serviceDate: i.serviceDate, issueDate: i.issueDate })
-      .from(l)
-      .innerJoin(i, eq(i.id, l.invoiceId))
-      .where(
-        and(
-          eq(l.deductionOf, anzahlung.id),
-          eq(i.kind, "rechnung"),
-          eq(i.status, "final"),
-          sql`${i.lockedAt} > (select locked_at from invoices where id = ${original.id})`,
-        ),
-      )
-      .orderBy(asc(i.lockedAt))
-      .limit(1);
-    // Leistungstag wie in Kz 43 und 48 (leistungstag in invoice-tax.ts)
-    const ende = neu ? (neu.serviceDate ?? neu.issueDate) : null;
+    const ende = await wiederAbgezogenAm(anzahlung.id, original.id, q);
     const bezahlt = (await paymentEvents(await family(anzahlung.id, q), q)).flatMap((e) => (e.paid ? [{ date: e.date, paid: e.paid }] : []));
     zahlungen.push(...bisZumEnde(bezahlt, ende));
   }
   return { abzuege, zahlungen };
+}
+
+/** Leistungstag der ersten nach `originalId` festgeschriebenen Schlussrechnung mit derselben Anzahlung, wie in Kz 43 und 48 (leistungstag in invoice-tax.ts) */
+async function wiederAbgezogenAm(anzahlungId: string, originalId: string, q: Db | Tx): Promise<string | null> {
+  const l = schema.invoiceLines;
+  const i = schema.invoices;
+  const [neu] = await q
+    .select({ serviceDate: i.serviceDate, issueDate: i.issueDate })
+    .from(l)
+    .innerJoin(i, eq(i.id, l.invoiceId))
+    .where(
+      and(
+        eq(l.deductionOf, anzahlungId),
+        eq(i.kind, "rechnung"),
+        eq(i.status, "final"),
+        sql`${i.lockedAt} > (select locked_at from invoices where id = ${originalId})`,
+      ),
+    )
+    .orderBy(asc(i.lockedAt))
+    .limit(1);
+  return neu ? (neu.serviceDate ?? neu.issueDate) : null;
+}
+
+/** Je Storno einer Schlussrechnung die Anzahlungen, die eine neue wieder abzieht (anzahlungenDerKette): Tag und Entgelt, negativ wie eine Rückzahlung */
+export async function wiederAbgezogeneAnzahlungen(stornoIds: string[], q: Db | Tx): Promise<{ stornoId: string; date: string; base: number }[]> {
+  if (stornoIds.length === 0) return [];
+  const l = schema.invoiceLines;
+  const anzahlung = schema.invoices;
+  const rows = await q
+    .select({
+      stornoId: l.invoiceId,
+      anzahlungId: anzahlung.id,
+      net: abzugNettoInEuro(anzahlung),
+      originalId: sql<string>`(select corrects_id from invoices where id = ${l.invoiceId})`,
+    })
+    .from(l)
+    .innerJoin(anzahlung, eq(anzahlung.id, l.deductionOf))
+    .where(and(inArray(l.invoiceId, stornoIds), anzahlungZurLeistung(anzahlung)));
+  const result: { stornoId: string; date: string; base: number }[] = [];
+  for (const { stornoId, anzahlungId, net, originalId } of rows) {
+    const date = await wiederAbgezogenAm(anzahlungId, originalId, q);
+    if (date) result.push({ stornoId, date, base: -net });
+  }
+  return result;
 }
