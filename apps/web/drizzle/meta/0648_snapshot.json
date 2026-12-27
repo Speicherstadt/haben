@@ -1,5 +1,5 @@
 {
-  "id": "f6a1b6f1-af92-4ec4-ad43-dcdfbf35bd02",
+  "id": "6da342b1-d476-4cda-9d81-9766d3a0b191",
   "prevId": "470ed1cd-f452-4f05-a953-cb16a4ae8483",
   "version": "7",
   "dialect": "postgresql",
@@ -6343,6 +6343,20 @@
           "notNull": true,
           "default": "''"
         },
+        "zahlungslink": {
+          "name": "zahlungslink",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zahlungslink_text": {
+          "name": "zahlungslink_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -8025,38 +8039,6 @@
           "method": "gin",
           "with": {}
         },
-        "contacts_debitor_nr_unique": {
-          "name": "contacts_debitor_nr_unique",
-          "columns": [
-            {
-              "expression": "debitor_nr",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"contacts\".\"debitor_nr\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "contacts_kreditor_nr_unique": {
-          "name": "contacts_kreditor_nr_unique",
-          "columns": [
-            {
-              "expression": "kreditor_nr",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"contacts\".\"kreditor_nr\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "contacts_external_ref": {
           "name": "contacts_external_ref",
           "columns": [
@@ -8142,6 +8124,20 @@
           "nullsNotDistinct": false,
           "columns": [
             "papierkram_id"
+          ]
+        },
+        "contacts_debitor_nr_unique": {
+          "name": "contacts_debitor_nr_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "debitor_nr"
+          ]
+        },
+        "contacts_kreditor_nr_unique": {
+          "name": "contacts_kreditor_nr_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "kreditor_nr"
           ]
         }
       },
