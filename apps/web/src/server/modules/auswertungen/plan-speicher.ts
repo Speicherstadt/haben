@@ -6,13 +6,14 @@ import {
   planMonate,
   planWerte,
   planZeileSchluessel,
+  TAX_RATES,
   wirtschaftsjahr,
   wirtschaftsjahrZu,
   type PlanWertMitHerkunft,
   type PlanZeile,
   type Wirtschaftsjahr,
 } from "@haben/core";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -42,6 +43,8 @@ const zeileSchema = z
     basis: z.array(cents).nullable(),
     betraege: z.array(cents.nullable()),
     ausgenommen: z.string().trim().min(1).max(200).nullable(),
+    /** Für die Liquiditätsvorschau (#3933); null = der Satz der Kostenart */
+    steuersatz: z.literal(TAX_RATES).nullish(),
   })
   .refine((zeile) => zeile.herkunft === "hand" || zeile.betraege.every((betrag) => betrag !== null), "Nur bei Beträgen von Hand darf ein Monat leer sein.")
   .refine((zeile) => zeile.herkunft !== "hand" || zeile.herkunftId === null, "Ein Betrag von Hand hat keine Quelle.");
@@ -101,6 +104,17 @@ export async function planLaden(jahr: number, q: Db | Tx = db): Promise<Plan | n
     werte: planWerte(zeilen, monate),
     zeitraumGeaendert: heutiges?.von !== zeitraum.von || heutiges.bis !== zeitraum.bis,
   };
+}
+
+/** Gespeicherte Pläne, deren Wirtschaftsjahr den Zeitraum berührt */
+export async function plaeneImZeitraum(von: string, bis: string, q: Db | Tx = db): Promise<Plan[]> {
+  const p = schema.businessPlans;
+  const jahre = await q
+    .select({ jahr: p.fiscalYear })
+    .from(p)
+    .where(and(lte(p.periodFrom, bis), gte(p.periodTo, von)))
+    .orderBy(asc(p.fiscalYear));
+  return (await Promise.all(jahre.map(({ jahr }) => planLaden(jahr, q)))).flatMap((plan) => plan ?? []);
 }
 
 export async function planAnlegen(actor: string, jahr: number, eingabe: PlanEingabe): Promise<{ id: string; version: number }> {
@@ -168,7 +182,8 @@ function pruefeZeilen(zeilen: readonly PlanZeile[], monate: number): void {
 }
 
 function gleich(a: PlanZeile, b: PlanZeile): boolean {
-  const inhalt = ({ bezeichnung, basis, betraege, ausgenommen }: PlanZeile) => JSON.stringify([bezeichnung, basis, betraege, ausgenommen]);
+  const inhalt = ({ bezeichnung, basis, betraege, ausgenommen, steuersatz }: PlanZeile) =>
+    JSON.stringify([bezeichnung, basis, betraege, ausgenommen, steuersatz ?? null]);
   return inhalt(a) === inhalt(b);
 }
 
@@ -189,6 +204,7 @@ const alsRow = (planId: string, zeile: PlanZeile) => ({
   baseAmounts: zeile.basis,
   amounts: zeile.betraege,
   excludedReason: zeile.ausgenommen,
+  taxRate: zeile.steuersatz ?? null,
 });
 
 const alsZeile = (row: typeof schema.businessPlanValues.$inferSelect): PlanZeile => ({
@@ -199,4 +215,5 @@ const alsZeile = (row: typeof schema.businessPlanValues.$inferSelect): PlanZeile
   basis: row.baseAmounts,
   betraege: row.amounts,
   ausgenommen: row.excludedReason,
+  steuersatz: row.taxRate,
 });

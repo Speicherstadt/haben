@@ -89,6 +89,7 @@ import {
   PLANPOSTEN_RHYTHMEN,
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
+  type TaxRate,
 } from "@haben/core";
 import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
 import { geprueftesJsonb, gespeichertesMahnwesen, pauschalenDetails } from "./jsonb.ts";
@@ -4933,6 +4934,8 @@ export const businessPlanValues = pgTable(
     amounts: jsonb("amounts").$type<(Cents | null)[]>().notNull(),
     /** Warum die Zeile nicht zählt; null = sie zählt */
     excludedReason: text("excluded_reason"),
+    /** Umsatz- bzw. Vorsteuersatz für die Liquiditätsvorschau (#3933); null = der Satz der Kostenart */
+    taxRate: integer("tax_rate").$type<TaxRate>(),
   },
   (t) => [unique("business_plan_values_origin").on(t.planId, t.costType, t.source, t.sourceId).nullsNotDistinct()],
 );

@@ -4586,6 +4586,13 @@
       "when": 1798409545974,
       "tag": "0654_mail_kontakt",
       "breakpoints": true
+    },
+    {
+      "idx": 655,
+      "version": "7",
+      "when": 1798412013079,
+      "tag": "0655_planwerte_steuersatz",
+      "breakpoints": true
     }
   ]
 }
