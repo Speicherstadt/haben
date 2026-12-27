@@ -10,6 +10,7 @@ import { umgebung } from "./test-korrektur-ausbuchung.ts";
 const lehre: Position = { ...LEHRE, netto: 100_000 };
 const ohne: Position = { ...OHNE, netto: 100_000 };
 const gemindert: Position = { ...ohne, netto: -50_000 };
+const zuSieben = (p: Position): Position => ({ ...p, satz: 700 });
 
 /** Je zweimal SKR03 und SKR04, Ist und Soll, mit und ohne Leistungsdatum; alle acht Fälle nur im ersten Test */
 const AUSWAHL = FAELLE.filter((f) => ((f.kontenrahmen === "SKR03") === (f.versteuerung === "ist")) === (f.leistung === null));
@@ -103,10 +104,35 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine verrechnete Korrek
   // 4.520,00 € zu 19 % und 7 %, die Korrektur nimmt ohne Kostenstelle 500,00 € zu 19 % und 200,00 € zu 7 % zurück (−809,00 €)
   it.each(AUSWAHL)("$kontenrahmen/$versteuerung, Leistung $leistung: zwei Steuersätze", async (fall) => {
     await firma(fall);
-    const zuSieben = (p: Position): Position => ({ ...p, satz: 700 });
     const id = await rechnung([lehre, ohne, zuSieben(lehre), zuSieben(ohne)]);
     await verrechne(id, await korrektur(id, [gemindert, { ...zuSieben(ohne), netto: -20_000 }]), 80_900);
     await zahle(id, 371_100, "2026-10-06");
     expect(await euer()).toEqual({ PV: [130_000, 15_100], LEHRE: [200_000, 26_000] });
+  });
+
+  // Von 1.000,00 € zu 19 % und 1.000,00 € zu 7 %, beide „LEHRE“, nimmt die Korrektur ohne Kostenstelle die 19 % ganz zurück. Offen bleiben
+  // 1.070,00 €, bezahlt sind 428,00 €: zwei Fünftel von 2.000,00 € „LEHRE“ und von −1.000,00 € ohne Kostenstelle
+  it.each(AUSWAHL)("$kontenrahmen/$versteuerung, Leistung $leistung: ein Steuersatz ganz zurückgenommen, zum Teil bezahlt", async (fall) => {
+    await firma(fall);
+    const id = await rechnung([lehre, zuSieben(lehre)]);
+    await verrechne(id, await korrektur(id, [minus(ohne)]), 119_000);
+    await zahle(id, 42_800, "2026-10-06");
+    expect(await euer()).toEqual({ PV: [-40_000, -7_600], LEHRE: [80_000, 10_400] });
+  });
+
+  // −200,00 € zu 19 % und 200,00 € zu 7 %, die es in der Rechnung nicht gab: netto null, Steuer −38,00 € und 14,00 €
+  it.each(AUSWAHL)("$kontenrahmen/$versteuerung, Leistung $leistung: neuer Steuersatz ohne Kostenstelle", async (fall) => {
+    await firma(fall);
+    const id = await rechnung([lehre]);
+    await verrechne(
+      id,
+      await korrektur(id, [
+        { ...ohne, netto: -20_000 },
+        { ...zuSieben(ohne), netto: 20_000 },
+      ]),
+      2_400,
+    );
+    await zahle(id, 116_600, "2026-10-06");
+    expect(await euer()).toEqual({ PV: [0, -2_400], LEHRE: [100_000, 19_000] });
   });
 });
