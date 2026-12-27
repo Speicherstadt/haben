@@ -1,4 +1,4 @@
-import { erloesziel, gruppe, verteileErloesabzug, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
+import { abzugJeKostenstelle, erloesziel, gruppe, ohneErloeskonto, verteileErloesabzug, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
 
 /*
@@ -39,21 +39,31 @@ function nichtGebucht({ berechnet, gebucht, korrektur }: Gruppe): Cents {
   return minderung - roundHalfAwayFromZero((minderung * Math.min(Math.max(gebucht, 0), berechnet)) / berechnet);
 }
 
+type Teil = Omit<InvoiceRevenuePosition, "net"> & { net: Cents; gebucht: Cents };
+
+function jeGruppe(korrektur: readonly InvoiceRevenuePosition[], stand: Schlussstand, satz: BasisPoints): Teil[] {
+  const teile = gruppen(stand, korrektur, satz);
+  const fehlt = teile.map(nichtGebucht);
+  const woanders = verteileErloesabzug(
+    fehlt.reduce((summe, betrag) => summe + betrag, 0),
+    teile.map(({ berechnet, gebucht }) => Math.max(gebucht - berechnet, 0)),
+  );
+  return teile.map(({ berechnet: _, korrektur: eingegeben, ...position }, i) => ({ ...position, net: eingegeben + fehlt[i]! - woanders[i]! }));
+}
+
 /**
  * Die Positionen der Korrektur, wie sie zu buchen sind. Was bei einer Kostenstelle nicht gebucht ist, geht dort ab, wo mehr
- * gebucht als berechnet ist: bei einer Anzahlung ohne Kostenstelle.
+ * gebucht als berechnet ist: bei einer Anzahlung ohne Kostenstelle. Eigene Erlöskonten ändern nichts daran, wie viel je
+ * Kostenstelle abgeht (abzugJeKostenstelle).
  */
 export function korrekturNachStand(korrektur: readonly InvoiceRevenuePosition[], stand: Schlussstand): InvoiceRevenuePosition[] {
+  const ohneKonten = { berechnet: stand.berechnet.map(ohneErloeskonto), gebucht: stand.gebucht.map(ohneErloeskonto) };
   return [...new Set(korrektur.map(({ taxRate }) => taxRate))].flatMap((satz) => {
-    const teile = gruppen(stand, korrektur, satz);
-    const fehlt = teile.map(nichtGebucht);
-    const woanders = verteileErloesabzug(
-      fehlt.reduce((summe, betrag) => summe + betrag, 0),
-      teile.map(({ berechnet, gebucht }) => Math.max(gebucht - berechnet, 0)),
+    const teile = jeGruppe(korrektur, stand, satz);
+    const abzuege = abzugJeKostenstelle(
+      teile.map(({ net, gebucht, ...ziel }) => ({ ziel, abzug: -net, frei: gebucht })),
+      jeGruppe(korrektur.map(ohneErloeskonto), ohneKonten, satz).map(({ net, ...ziel }) => ({ ...ziel, abzug: -net })),
     );
-    return teile.flatMap(({ berechnet: _b, gebucht: _g, korrektur: eingegeben, ...position }, i) => {
-      const net = eingegeben + fehlt[i]! - woanders[i]!;
-      return net === 0 ? [] : [{ ...position, net }];
-    });
+    return teile.flatMap(({ net: _, gebucht: _g, ...position }, i) => (abzuege[i] === 0 ? [] : [{ ...position, net: -abzuege[i]! }]));
   });
 }

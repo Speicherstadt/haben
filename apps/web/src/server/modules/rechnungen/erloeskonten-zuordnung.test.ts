@@ -88,6 +88,25 @@ describe.skipIf(!testDatabaseUrl)("Zuordnung eigener Erlöskonten (Postgres, #12
     expect(await salden("SKR04")).toMatchObject({ "4400 PV": 66_100 });
   });
 
+  it.each([false, true])("Teilleistung auf dem eigenen Konto, Schlussrechnung auf dem Standardkonto, Kontenrahmen gewechselt: %s", async (gewechselt) => {
+    const teil = await beleg([{ netto: 20_000, satz: 1900, konto: await konto("8410", "erloese19"), kost1: "PV" }], {
+      variant: "abschlag",
+      advanceType: "teilleistung",
+      datum: "2025-12-01",
+    });
+    if (gewechselt) await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const zeilen = [
+      { netto: 40_000, satz: 1900 as const, kost1: "PV" },
+      { netto: 30_000, satz: 1900 as const, kost1: "LEHRE" },
+    ];
+    const schluss = await beleg(zeilen, { variant: "schluss", deducts: [teil.id], datum: gewechselt ? "2026-01-10" : "2025-12-20" });
+    expect(await salden("SKR04")).toMatchObject({ "4400 PV": 40_000, "4400 LEHRE": 30_000 });
+    await u.invoices.cancelInvoice(actor, schluss.id, "2026-01-20");
+    const nachStorno = await salden("SKR04");
+    expect(nachStorno).toMatchObject({ "4400 PV": 20_000 });
+    expect(nachStorno).not.toHaveProperty("4400 LEHRE");
+  });
+
   it("Zahlung bei Ist: die Steuer folgt der Kostenstelle auch auf dem eigenen Konto", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const { id } = await beleg([

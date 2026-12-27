@@ -130,13 +130,42 @@ export function invoiceRevenueShares(
   return new Map(steuern.map(({ rate, base }) => [rate, erloeseInEuro(jeSatz.get(rate) ?? [], waehrung.kurs, base)]));
 }
 
+/** Dieselben Beträge ohne eigenes Erlöskonto, nur nach Kostenstelle */
+export const ohneErloeskonto = <T extends Erloesziel>({ konto: _, frueheresKonto: _f, ...rest }: T): Omit<T, "konto" | "frueheresKonto"> => rest;
+
+/** Ein Abzug an einer Zeile; `frei` ist der Erlös, der dort höchstens abgehen kann */
+export interface Erloesabzug {
+  ziel: Erloesziel;
+  abzug: Cents;
+  frei: Cents;
+}
+
+/**
+ * Die Kostenstelle geht vor dem Konto (#1281): `soll` ist der Abzug je Kostenstelle, gerechnet ohne eigene Konten. Was davon auf dem
+ * genannten Konto keinen Platz hat, geht auf den anderen Konten derselben Kostenstelle ab, nicht bei einer anderen Kostenstelle.
+ */
+export function abzugJeKostenstelle(zeilen: readonly Erloesabzug[], soll: readonly (Erloesziel & { abzug: Cents })[]): Cents[] {
+  const abzuege = zeilen.map(({ abzug }) => abzug);
+  for (const kostenstelle of new Set(zeilen.map(({ ziel }) => gruppe(ohneErloeskonto(ziel))))) {
+    const stellen = zeilen.flatMap(({ ziel }, i) => (gruppe(ohneErloeskonto(ziel)) === kostenstelle ? [i] : []));
+    const gesamt = soll.filter((teil) => gruppe(teil) === kostenstelle).reduce((summe, { abzug }) => summe + abzug, 0);
+    const rest = gesamt - stellen.reduce((summe, i) => summe + abzuege[i]!, 0);
+    const platz = stellen.map((i) => Math.max(rest > 0 ? zeilen[i]!.frei - abzuege[i]! : abzuege[i]!, 0));
+    const anteile = verteileErloesabzug(Math.abs(rest), platz).map((anteil) => anteil * Math.sign(rest));
+    // Ohne Platz auf irgendeinem Konto trägt ihn das erste, damit die Summe der Kostenstelle stimmt
+    anteile[0]! += rest - anteile.reduce((summe, anteil) => summe + anteil, 0);
+    for (const [n, i] of stellen.entries()) abzuege[i]! += anteile[n]!;
+  }
+  return abzuege;
+}
+
 /**
  * Nimmt den Erlös einer Teilleistung dort weg, wo er steht: eine Leistung höchstens bis zu dem, was die Schlussrechnung dort
  * berechnet, einen Nachlass ganz. Fehlt er in der Schlussrechnung, bekommt `zeilen` dafür eine eigene. Berechnet sie zu dem
  * Satz weniger, als abgeht, oder ein Minus, bleibt hier alles auf null: Zwei KOST1 mit entgegengesetztem Vorzeichen passen in
  * keinen DATEV-Satz.
  */
-function ziehtDortAb(base: Cents, zeilen: ErloeszielBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
+function ziehtJeGruppeAb(base: Cents, zeilen: ErloeszielBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
   const gesamt = zeilen.reduce((summe, { betrag }) => summe + betrag, 0);
   if (gesamt <= 0 || gesamt < base) return zeilen.map(() => 0);
   const erloese = new Map<string, Erloesziel & { net: Cents }>();
@@ -150,6 +179,23 @@ function ziehtDortAb(base: Cents, zeilen: ErloeszielBetrag[], dort: readonly Inv
   const woanders = fehlend.filter(({ net }) => net > 0).reduce((summe, { net }) => summe + net, 0);
   const anteile = distribute(base, [...zeilen.map((zeile) => erloese.get(gruppe(zeile))?.net ?? 0), woanders]);
   return zeilen.map(({ betrag }, i) => Math.min(anteile[i]!, Math.max(betrag, 0)));
+}
+
+/** Wie `ziehtJeGruppeAb`; steht die Teilleistung auf einem anderen Konto als die Schlussrechnung, bleibt sie bei ihrer Kostenstelle */
+function ziehtDortAb(base: Cents, zeilen: ErloeszielBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
+  const abzuege = ziehtJeGruppeAb(base, zeilen, dort);
+  if (![...zeilen, ...dort].some(({ konto, frueheresKonto }) => konto || frueheresKonto)) return abzuege;
+  const summen = new Map<string, ErloeszielBetrag>();
+  for (const zeile of zeilen.map(ohneErloeskonto)) {
+    const key = gruppe(zeile);
+    summen.set(key, { ...zeile, betrag: zeile.betrag + (summen.get(key)?.betrag ?? 0) });
+  }
+  const kostenstellen = [...summen.values()];
+  const soll = ziehtJeGruppeAb(base, kostenstellen, dort.map(ohneErloeskonto));
+  return abzugJeKostenstelle(
+    zeilen.map(({ betrag, ...ziel }, i) => ({ ziel, abzug: abzuege[i]!, frei: betrag })),
+    kostenstellen.map((ziel, i) => ({ ...ziel, abzug: soll[i]! })),
+  );
 }
 
 /**
