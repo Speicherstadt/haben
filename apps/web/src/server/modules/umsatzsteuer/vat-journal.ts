@@ -45,6 +45,8 @@ interface Buchung {
   nachLeistung: boolean;
   /** Darunter die Buchung einer Anzahlung samt Steuerplan, Storno, Korrektur und Ausbuchung */
   steuerfreieAnzahlung: boolean;
+  /** Der Beleg der Buchung storniert oder korrigiert einen anderen */
+  folgebeleg: boolean;
   /** Die Rechnung der Buchung: sie selbst, ihre Ausbuchung, eine Zahlung oder Bareinnahme darauf */
   rechnung: string | null;
   zeilen: JournalZeile[];
@@ -114,7 +116,8 @@ async function korrekturenNachLeistung(buchungen: readonly Buchung[], q: Db | Tx
   const result: Buchung[] = [];
   for (const b of buchungen) {
     const erloes = b.zeilen.find(({ taxCode }) => taxCode);
-    const umgehaengt = b.nachLeistung && b.versteuerung === "soll" && b.sourceType === "invoice" && erloes ? await korrekturUmgehaengt(q, b.sourceId) : [];
+    const zaehlt = b.sourceType === "invoice" && b.folgebeleg && b.nachLeistung && b.versteuerung === "soll";
+    const umgehaengt = zaehlt && erloes ? await korrekturUmgehaengt(q, b.sourceId) : [];
     const zeilen = umgehaengt.map(({ kost1, betrag }) => ({ ...erloes!, debit: 0, credit: betrag, basis: null, kost1 }));
     result.push({ ...b, zeilen: [...b.zeilen, ...zeilen] });
   }
@@ -194,6 +197,7 @@ async function buchungenVonBis({ start, end }: ReturnType<typeof periodRange>, v
         alt: r.alt === true,
         nachLeistung: steuerfrei && anfang.exemptRule === "leistung",
         steuerfreieAnzahlung: rechnung !== null && steuerfrei && anfang.advanceType === "anzahlung",
+        folgebeleg: r.correctsId !== null,
         rechnung: r.invoiceId ?? r.zahlungFuer,
         zeilen: [],
       };

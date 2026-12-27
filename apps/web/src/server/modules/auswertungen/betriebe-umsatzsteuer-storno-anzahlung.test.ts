@@ -36,13 +36,18 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb nach Korrektur und St
     ),
   );
 
-  // Die Teilleistung zählt im August ohne KOST1. Bei „LEHRE“ stehen von 100,00 € noch 50,00 €, die Korrektur nimmt auch davon die Hälfte
-  it.each([SKR03_IST, SKR04_SOLL])("Korrektur der „LEHRE“ nach einer Teilleistung ohne KOST1, $kontenrahmen $versteuerung: Sie folgt der Buchung", (fall) =>
+  // Beide zählen im August ohne KOST1. Bei „LEHRE“ stehen von 100,00 € noch 50,00 €, die Korrektur nimmt auch davon die Hälfte
+  it.each([
+    { fall: SKR03_IST, abschlag: "Teilleistung" },
+    { fall: SKR04_SOLL, abschlag: "Teilleistung" },
+    { fall: SKR04_IST, abschlag: "Anzahlung ohne Kennzeichen" },
+    { fall: SKR03_SOLL, abschlag: "Anzahlung ohne Kennzeichen" },
+  ])("Korrektur der „LEHRE“ nach einer $abschlag, $fall.kontenrahmen $fall.versteuerung: Sie folgt der Buchung", ({ fall, abschlag }) =>
     pruefe(
       fall,
       [korrektur("2026-09-10", frei(-5_000, "LEHRE"))],
       { PV: [10_000, 0, 0, 0], LEHRE: [2_500, 0, 0, 0], "Ohne KOST1": [-2_500, 0, 0, 0] },
-      { anzahlung: 15_000, teilleistung: true },
+      { anzahlung: 15_000, teilleistung: abschlag === "Teilleistung", vorab: abschlag === "Teilleistung" ? [] : [{ ohneKennzeichen: "Anzahlung" }] },
     ),
   );
 

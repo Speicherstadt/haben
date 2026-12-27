@@ -82,9 +82,10 @@ async function erloeseNachLeistung(q: Db | Tx, invoiceId: string): Promise<Gewic
 
 /** Was die Korrektur einer Schlussrechnung im Monat der Leistung bei einer anderen KOST1 zählt, als sie bucht: zusammen 0, leer für andere Belege */
 export async function korrekturUmgehaengt(q: Db | Tx, invoiceId: string): Promise<Kost1Betrag[]> {
-  if (!(await korrekturNachLeistung(q, invoiceId))) return [];
-  const [zaehlt, gebucht] = [await erloeseNachLeistung(q, invoiceId), await buchungsErloese(q, invoiceId)].map((m) => [...m.values()].flat());
-  return [...zaehlt!, ...gebucht!.map(({ kost1, betrag }) => ({ kost1, betrag: -betrag }))];
+  const korrektur = await korrekturNachLeistung(q, invoiceId);
+  if (!korrektur) return [];
+  const gebucht = [...(await buchungsErloese(q, invoiceId)).values()].flat();
+  return [...korrektur.map(({ kost1, net }) => ({ kost1: kost1 ?? null, betrag: net })), ...gebucht.map(({ kost1, betrag }) => ({ kost1, betrag: -betrag }))];
 }
 
 /**

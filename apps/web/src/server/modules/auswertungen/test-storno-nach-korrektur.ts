@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { tamper } from "./test-anhaengbar.ts";
 import { kost1Korrektur, type Fall, type Kost1, type Position } from "./test-kost1-korrektur.ts";
 import { actor, type umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -17,6 +18,8 @@ export type Schritt =
   | { anzahlungskorrektur: number; tag: string }
   | { storno: string }
   | { stornoDerAnzahlung: string }
+  /** Wie vor #1771 festgeschrieben: Die Anzahlung zählt mit ihrer Zahlung */
+  | { ohneKennzeichen: "Anzahlung" }
   | { neueSchlussrechnung: string; leistung?: string; storniertAm?: string };
 /** Je Gruppe September bis Dezember 2026 */
 type JeMonat = [number, number, number, number];
@@ -80,7 +83,10 @@ export function stornoNachKorrektur(u: ReturnType<typeof umgebung>) {
         const angaben = { ...steuerfrei, serviceFrom: null };
         ids.set("Anzahlungskorrektur", await beleg([frei(-s.anzahlungskorrektur)], s.tag, await idVon("Anzahlung"), angaben));
       } else if ("storno" in s) await u.invoices.cancelInvoice(actor, await idVon("Rechnung"), s.storno);
-      else if ("stornoDerAnzahlung" in s) await u.invoices.cancelInvoice(actor, await idVon("Anzahlung"), s.stornoDerAnzahlung);
+      else if ("ohneKennzeichen" in s) {
+        const id = await idVon(s.ohneKennzeichen);
+        await u.sql.begin((tx) => tamper(tx, () => tx`update invoices set exempt_rule = null where id = ${id}`));
+      } else if ("stornoDerAnzahlung" in s) await u.invoices.cancelInvoice(actor, await idVon("Anzahlung"), s.stornoDerAnzahlung);
       else {
         const neu = await beleg(POSITIONEN, s.neueSchlussrechnung, undefined, { ...(await art()), serviceFrom: s.leistung ?? s.neueSchlussrechnung });
         if (s.storniertAm) await u.invoices.cancelInvoice(actor, neu, s.storniertAm);
