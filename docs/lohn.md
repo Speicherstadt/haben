@@ -135,7 +135,7 @@ Sobald eine Abrechnung festgeschrieben ist, erzeugst du unter **Personal › Loh
 
 Gegen doppeltes Zahlen steht an der Person **Überweisung erzeugt am …**, auch wenn die damalige Abrechnung inzwischen storniert ist; **Alle ohne Datei auswählen** lässt sie aus. Gesperrt wird sie nicht: Ob die Bank die Datei ausgeführt hat, weiß Haben nicht.
 
-Ist für den Monat auf dem Konto der Lohnverbindlichkeiten weniger offen, als seine Abrechnungen ergeben, etwa weil du ohne Datei bezahlt hast, steht das über der Liste. Haben rechnet dabei die ältesten Monate als zuerst bezahlt; ist ein früherer Monat noch offen, bleibt der Hinweis aus.
+Ist für den Monat auf dem Konto der Lohnverbindlichkeiten weniger offen, als seine Abrechnungen ergeben, etwa weil du ohne Datei bezahlt hast, steht das über der Liste. Haben rechnet dabei die ältesten Monate als zuerst bezahlt. Was von früheren Monaten noch offen ist, zählt deshalb mit und kann den Hinweis verdecken.
 
 ## Lohnsteuer-Anmeldung
 
