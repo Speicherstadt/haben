@@ -122,12 +122,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     await sql`insert into company(id, name, strasse, plz, ort, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, email, steuernummer, ust_id, iban, bic, kontenrahmen, versteuerung, payment_term_days,
         invoice_number_format, quote_number_format, delivery_note_number_format, invoice_counter_running, invoice_counter_monthly, customer_number_format, customer_number_next, datev_berater_nr, datev_mandant_nr,
         taxpayer, belegtexte, nav_color, archive_search, mcp_enabled, firmendaten_gespeichert_at, mindestbestand, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn,
-        order_confirmation_number_format, order_confirmation_counter_running, quote_reminder_days, zahlungslink, zahlungslink_text)
+        order_confirmation_number_format, order_confirmation_counter_running, quote_reminder_days, datev_personenkonto_aus_nummer, zahlungslink, zahlungslink_text)
       values (1, 'Muster Design', 'Lindenstraße 4', '04109', 'Leipzig', 'c/o Musterbüro#12', 'Brühl 1', '04109', 'Leipzig', 'rechnung@muster.example', '231/815/08150', 'DE123456789', 'DE89370400440532013000',
         'COBADEFFXXX', 'SKR04', 'soll', 21, 'RE-{JJ}{MM}-{NNNN}', 'AN-{JJJJ}-{NNN}', 'LI-{JJ}-{NNNN}', false, true, 'K-{NNNN}', 42, '12345', '678',
         ${JSON.stringify({ a: ERIKA, ruecklageSatz: 3_250 })}::jsonb, ${JSON.stringify({ "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." }, "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
         '#1D4ED8', false, true, now(), 500000, 'Bitte zahle bis {faellig}.', 'Gilt bis {gueltig}.', false,
-        'AB{NNNN}', true, 14, 'https://paypal.me/muster/{betrag}{waehrung}', 'Bezahlen per PayPal')`;
+        'AB{NNNN}', true, 14, true, 'https://paypal.me/muster/{betrag}{waehrung}', 'Bezahlen per PayPal')`;
     await sql`insert into einrichtung(id, ausgeblendete_bereiche, fragen_at) values (1, ${JSON.stringify(["personal"])}::jsonb, now())`;
     // Weitere Zahlungskonten (#1887): eins als bevorzugtes des Kunden, eins ohne Kontakt
     await sql`insert into bankverbindungen(id, bezeichnung, iban, bank) values (${NORD}, 'Objekt Nord', 'DE02120300000000202051', 'Deutsche Kreditbank')`;
@@ -208,6 +208,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       customer_number_format: "K-{NNNN}",
       customer_number_next: 42,
       datev_berater_nr: "12345",
+      // DATEV-Personenkonten aus Kunden- und Lieferantennummer (#4174)
+      datev_personenkonto_aus_nummer: true,
       // Prozentsatz der Steuer-Rücklage (#1629)
       taxpayer: { a: ERIKA, ruecklageSatz: 3_250 },
       nav_color: "#1D4ED8",
@@ -1243,6 +1245,19 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select quote_reminder_days from company`).toEqual([{ quote_reminder_days: 7 }]);
   });
 
+  it("liest eine Datei der Version 54: ohne Schalter für Personenkonten aus der Kundennummer bleibt der dieser Instanz (#4174)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.company.datevPersonenkontoAusNummer).toBe(true);
+    const { datevPersonenkontoAusNummer: _p, ...company } = inhalt.company;
+    const alt = withChecksum({ ...inhalt, version: 54, company });
+    await sql`insert into company (id, name, datev_personenkonto_aus_nummer) values (1, '', true)
+      on conflict (id) do update set datev_personenkonto_aus_nummer = true`;
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, datev_personenkonto_aus_nummer as an from company`).toEqual([{ name: "Muster Design", an: true }]);
+  });
+
   it("liest eine Datei der Version 8: Firmendaten ohne abweichende Postanschrift bekommen eine leere (#923)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
@@ -1286,12 +1301,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select verantwortlich, kasse from procedure_details`).toEqual([{ verantwortlich: "Erika Mustermann", kasse: "" }]);
   });
 
-  it("liest eine Datei der Version 53: Firmendaten ohne Zahlungslink bekommen keinen (#1912)", async () => {
+  it("liest eine Datei der Version 55: Firmendaten ohne Zahlungslink bekommen keinen (#1912)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const { zahlungslink: _l, zahlungslinkText: _t, ...company } = inhalt.company;
-    const alt = withChecksum({ ...inhalt, version: 53, company });
+    const alt = withChecksum({ ...inhalt, version: 55, company });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select name, zahlungslink, zahlungslink_text from company`).toEqual([{ name: "Muster Design", zahlungslink: "", zahlungslink_text: "" }]);
   });

@@ -102,6 +102,7 @@ export const FELDER = {
       "datevBeraterNr",
       "datevMandantNr",
       "datevPersonenkontenAb",
+      "datevPersonenkontoAusNummer",
       "taxpayer",
       "privateShares",
       "dunning",

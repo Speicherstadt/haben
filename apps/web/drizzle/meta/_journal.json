@@ -4534,8 +4534,15 @@
     {
       "idx": 647,
       "version": "7",
-      "when": 1798399919559,
-      "tag": "0647_zahlungslink",
+      "when": 1798399919432,
+      "tag": "0647_personenkonto_aus_nummer",
+      "breakpoints": true
+    },
+    {
+      "idx": 648,
+      "version": "7",
+      "when": 1798402019698,
+      "tag": "0648_zahlungslink",
       "breakpoints": true
     }
   ]
