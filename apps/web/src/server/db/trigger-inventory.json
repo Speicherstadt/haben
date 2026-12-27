@@ -1499,6 +1499,27 @@
       "function": "public.haben_seal()"
     },
     {
+      "table": "public.document_hospitality",
+      "name": "document_hospitality_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER document_hospitality_append_only BEFORE DELETE OR UPDATE ON public.document_hospitality FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.document_hospitality",
+      "name": "document_hospitality_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER document_hospitality_audit AFTER INSERT ON public.document_hospitality FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.document_hospitality",
+      "name": "document_hospitality_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER document_hospitality_no_truncate BEFORE TRUNCATE ON public.document_hospitality FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.document_iban_decisions",
       "name": "document_iban_decisions_append_only",
       "enabled": "O",
@@ -4976,8 +4997,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "44b222690fb5b1fb82e85bf5c9e125c418df4fa4161bfdfa5b960eed70c6e3a5",
-      "definitionHash": "605ddf3a8c2bf3f3227e65216fdf8789cbc9580b91963166c92dea202c1aae58"
+      "sourceHash": "88f15b69ec4a975c1ea55c35445951f4b3142c4706e7aff7691cf284d2595119",
+      "definitionHash": "42f96480ef699f98e7615f9dbe838ea06277308e4810f2add91f9a83f8c25606"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

@@ -4499,8 +4499,22 @@
     {
       "idx": 642,
       "version": "7",
-      "when": 1798371598011,
-      "tag": "0642_zm_jaehrlich",
+      "when": 1798368718473,
+      "tag": "0642_bewirtung_angaben",
+      "breakpoints": true
+    },
+    {
+      "idx": 643,
+      "version": "7",
+      "when": 1798368743967,
+      "tag": "0643_bewirtung_angaben_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 644,
+      "version": "7",
+      "when": 1798373173647,
+      "tag": "0644_zm_jaehrlich",
       "breakpoints": true
     }
   ]
