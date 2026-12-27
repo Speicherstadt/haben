@@ -108,6 +108,8 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     const neu = (await psp.ladeVerbindung(id))!.row;
     expect(neu.accountId).toBe("acct_wechselneuaaaa");
     expect(neu.bankAccountId).not.toBe(alt);
+    // Der Stand des alten Kontos gilt nicht für das neue
+    expect(neu).toMatchObject({ fetchFrom: "2026-11-01", lastSyncAt: null, lastError: null });
   }, 30_000);
 
   it("Umbenennen wartet ebenso", async () => {
@@ -132,5 +134,31 @@ describe.skipIf(!testDatabaseUrl)("Sperren von Abruf und Verbindung (Postgres)",
     beimHolen = () => aendern({ bankAccountId: ziel.id });
     expect(await psp.abrufen(actor, id, HEUTE)).toMatchObject({ added: 0, error: expect.stringContaining("während des Abrufs") });
     expect(await sql`select id from bank_transactions where bank_account_id in (${konto}, ${ziel.id})`).toHaveLength(0);
+  });
+
+  it("ein Abruf von Hand oder nach Zeitplan schreibt nach dem Wechsel des Stripe-Kontos weder Stand noch Fehler", async () => {
+    for (const { id } of await sql<{ id: string }[]>`select id from psp_connections`) await psp.entferneVerbindung(actor, id);
+    const { id } = await verbinden("rk_live_standaltaaaaa", "Stand");
+    const wechseln = (apiKey: string) => () =>
+      psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Stand", eingabe: { apiKey }, fetchFrom: "2026-10-01" });
+    const unberuehrt = { fetchFrom: "2026-10-01", lastSyncAt: null, lastError: null };
+    beimHolen = wechseln("rk_live_standneuaaaaa");
+    expect((await psp.abrufen(actor, id, HEUTE)).error).toContain("während des Abrufs");
+    expect((await psp.ladeVerbindung(id))!.row).toMatchObject({ accountId: "acct_standneuaaaaa", ...unberuehrt });
+    beimHolen = wechseln("rk_live_standplanaaaa");
+    expect((await psp.runDuePspSyncs(HEUTE)).errors).toEqual([expect.stringContaining("während des Abrufs")]);
+    expect((await psp.ladeVerbindung(id))!.row).toMatchObject({ accountId: "acct_standplanaaaa", ...unberuehrt });
+  });
+
+  it("ein beim Holen vorgezogenes „Abruf ab“ bleibt der nächste Startpunkt", async () => {
+    const { id } = await verbinden("rk_live_vorziehenaaaa", "Vorziehen");
+    beimHolen = () => psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Vorziehen", fetchFrom: "2026-09-01" });
+    expect(await psp.abrufen(actor, id, HEUTE)).toMatchObject({ added: 1, error: null });
+    expect((await psp.ladeVerbindung(id))!.row).toMatchObject({ fetchFrom: "2026-09-01", lastSyncAt: null });
+    // Der nächste Abruf rückt den Stand wieder vor
+    expect((await psp.abrufen(actor, id, HEUTE)).error).toBeNull();
+    const danach = (await psp.ladeVerbindung(id))!.row;
+    expect(danach.lastSyncAt).toEqual(HEUTE);
+    expect(danach.fetchFrom > "2026-09-01").toBe(true);
   });
 });
