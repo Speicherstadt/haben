@@ -4541,8 +4541,15 @@
     {
       "idx": 648,
       "version": "7",
-      "when": 1798402289263,
-      "tag": "0648_kontakt_kundenart",
+      "when": 1798402019698,
+      "tag": "0648_zahlungslink",
+      "breakpoints": true
+    },
+    {
+      "idx": 649,
+      "version": "7",
+      "when": 1798404126425,
+      "tag": "0649_kontakt_kundenart",
       "breakpoints": true
     }
   ]

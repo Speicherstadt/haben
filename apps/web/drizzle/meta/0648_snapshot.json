@@ -1,5 +1,5 @@
 {
-  "id": "caf158f2-3a5f-4300-9d77-92b74d710012",
+  "id": "6da342b1-d476-4cda-9d81-9766d3a0b191",
   "prevId": "470ed1cd-f452-4f05-a953-cb16a4ae8483",
   "version": "7",
   "dialect": "postgresql",
@@ -6343,6 +6343,20 @@
           "notNull": true,
           "default": "''"
         },
+        "zahlungslink": {
+          "name": "zahlungslink",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zahlungslink_text": {
+          "name": "zahlungslink_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -7538,13 +7552,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "kundenart": {
-          "name": "kundenart",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ungeklaert'"
         },
         "lieferantennummer": {
           "name": "lieferantennummer",
