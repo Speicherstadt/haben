@@ -58,7 +58,11 @@ async function ausbuchungen(q: Db | Tx, { invoices }: Kette): Promise<Kost1JeSat
   return kost1Summe(...staende);
 }
 
-/** Zu 0 % hat eine Ausbuchung keine Steuerzeile mit KOST1; dieser Teil kommt darum aus abgegrenzteAusbuchungen (#4280) */
+/** Die Ausbuchungen der Kette gerechnet statt aus dem Journal; bei EÜR und Ist räumt eine über den ganzen Rest (ausbuchungKost1) */
+const gerechneteAusbuchungen = (q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[], danach?: readonly TaxShare[]) =>
+  abgegrenzteAusbuchungen(q, kette, belege, { danach, raeumt: !abgegrenzt && !kette.ausgefuehrtAm });
+
+/** Zu 0 % hat eine Ausbuchung keine Steuerzeile mit KOST1; dieser Teil kommt darum aus gerechneteAusbuchungen (#4280) */
 const mitNullsatz = (gebucht: Kost1JeSatz, gerechnet: Kost1JeSatz): Kost1JeSatz => new Map([...gebucht, ...[...gerechnet].filter(([rate]) => rate === 0)]);
 
 /**
@@ -67,15 +71,15 @@ const mitNullsatz = (gebucht: Kost1JeSatz, gerechnet: Kost1JeSatz): Kost1JeSatz 
  */
 async function faelltAus(
   q: Db | Tx,
-  { abgegrenzt }: ManagedAdvancePlan,
+  plan: ManagedAdvancePlan,
   kette: Kette,
   belege: readonly Kost1JeSatz[],
   ausgebucht: Kost1JeSatz,
   ausfall?: Ausfall,
 ): Promise<Kost1JeSatz> {
   if (!ausfall?.kost1 || !kette.invoices.some(({ id }) => id === ausfall.invoiceId)) return new Map();
-  const gerechnet = kost1Summe(await abgegrenzteAusbuchungen(q, kette, belege, ausfall.shares), minus(ausgebucht));
-  return abgegrenzt ? gerechnet : mitNullsatz(ausfall.kost1, gerechnet);
+  const gerechnet = kost1Summe(await gerechneteAusbuchungen(q, plan, kette, belege, ausfall.shares), minus(ausgebucht));
+  return plan.abgegrenzt ? gerechnet : mitNullsatz(ausfall.kost1, gerechnet);
 }
 
 /** Zahlungen samt Ausbuchungen je KOST1, je Beleg nach dessen Erlösen; was ein Storno erstattet, kommt von der stornierten Rechnung */
@@ -273,7 +277,7 @@ export async function umbuchungKost1(
   }
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
-  const gerechnet = await abgegrenzteAusbuchungen(q, kette, belege);
+  const gerechnet = await gerechneteAusbuchungen(q, plan, kette, belege);
   const ausgebucht = plan.abgegrenzt ? gerechnet : mitNullsatz(await ausbuchungen(q, kette), gerechnet);
   const mitAltem = await ziel(q, plan, kette, belege, ausgebucht, await faelltAus(q, plan, kette, belege, ausgebucht, ausfall));
   // Bei Bilanzierung auch die Sätze, die erst eine Korrektur bringt: Was zu ihnen früher ohne KOST1 gebucht ist, baut altesZuerst ab

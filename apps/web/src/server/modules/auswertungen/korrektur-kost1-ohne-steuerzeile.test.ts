@@ -170,6 +170,20 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
+  it.each(MIT_LEISTUNG)(
+    "$kontenrahmen/$versteuerung: Zahlung, Forderungsausfall und Korrektur vor der Leistung",
+    async (fall) => {
+      await firma({ ...fall, leistung: "2026-11-02" });
+      const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
+      await zahle(id, 125_100, "2026-09-05");
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, amount: SKONTO, date: "2026-09-05" });
+      await zahle(await beleg([{ ...OHNE_0, netto: -5_000 }], "2026-09-10", id), -5_000, "2026-10-06");
+      expect(await jeBetrieb("kz87", [10])).toEqual({ "Ohne KOST1": -5_000, Voranmeldung: -5_000 });
+      expect(await jeBetrieb("kz87")).toEqual({ LEHRE: 9_000, "Ohne KOST1": 4_000, Voranmeldung: 13_000 });
+    },
+    60_000,
+  );
+
   // Nach der Korrektur sind von 1.290,00 € noch 100,00 € zu 0 %, alle ohne Kostenstelle: Von zusammen 278,00 € Skonto treffen sie 21,55 €.
   // Das zweite nimmt „LEHRE“ die 10,00 € wieder ab, die das erste dort gemindert hat
   it.each(MIT_LEISTUNG)(
@@ -182,6 +196,40 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
       const transactionId = await umsatz(u, 111_200, "2026-10-06");
       await u.bank.allocateWithRest(actor, { transactionId, offen: 111_200, target: { kind: "invoice", invoiceId: id }, rest: "skonto" });
       expect(await jeBetrieb("kz87")).toEqual({ "Ohne KOST1": 7_845, Voranmeldung: 7_845 });
+    },
+    60_000,
+  );
+
+  // Bei Ist räumt ein einzeln gebuchtes Skonto über den ganzen Rest je Kostenstelle auf (ausbuchungKost1, ganzerRest), auch zu 0 %
+  const IST = MIT_LEISTUNG.filter(({ versteuerung }) => versteuerung === "ist");
+  async function erstattetDannBezahltMitSkonto() {
+    const id = await beleg([PV, LEHRE_0, OHNE_0], "2026-09-01");
+    await zahle(await beleg([{ ...OHNE_0, netto: -5_000 }], "2026-09-02", id), -5_000, "2026-09-03");
+    const zahlung = await zahle(id, 125_100, "2026-09-05");
+    await skonto(id);
+    expect(await jeBetrieb("kz87", [9])).toEqual({ LEHRE: 9_000, "Ohne KOST1": 4_000, Voranmeldung: 13_000 });
+    return { id, zahlung };
+  }
+
+  it.each(IST)(
+    "$kontenrahmen/$versteuerung: erstattete Korrektur, Zahlung, Skonto, dann kommt die Zahlung zurück",
+    async (fall) => {
+      await firma(fall);
+      const { zahlung } = await erstattetDannBezahltMitSkonto();
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zahlung} and reverses_id is null`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-06");
+      expect(await jeBetrieb("kz87", [10])).toEqual({ LEHRE: -9_000, "Ohne KOST1": -9_000, Voranmeldung: -18_000 });
+    },
+    60_000,
+  );
+
+  it.each(IST)(
+    "$kontenrahmen/$versteuerung: erstattete Korrektur, Zahlung, Skonto, dann mindert eine zweite nur „LEHRE“",
+    async (fall) => {
+      await firma(fall);
+      const { id } = await erstattetDannBezahltMitSkonto();
+      await zahle(await beleg([{ ...LEHRE_0, netto: -5_000 }], "2026-09-10", id), -5_000, "2026-10-06");
+      expect(await jeBetrieb("kz87", [10])).toEqual({ LEHRE: -5_000, Voranmeldung: -5_000 });
     },
     60_000,
   );
