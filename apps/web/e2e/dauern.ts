@@ -8,7 +8,6 @@ export const DAUER_GRENZE = 240;
  * Runner, bei schon geteilten der höchste Wert seit der Teilung. Ein Eintrag wird nur kleiner oder fällt weg.
  */
 export const DAUER_AUSNAHMEN: Readonly<Record<string, number>> = {
-  "rechnungen-kontakte": 360,
   "rechnungen-angebote": 350,
   "belege-steuern-erklaerungen": 340,
   "rechnungen-artikel": 320,
