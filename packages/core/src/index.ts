@@ -98,6 +98,7 @@ export * from "./euer-nachweis-ust.ts";
 export * from "./euer-betriebe.ts";
 export * from "./schluss-korrektur.ts";
 export * from "./steuer-kost1.ts";
+export * from "./steuer-kost1-ausgleich.ts";
 export * from "./ust-zahlung-betriebe.ts";
 export * from "./steuerkonten.ts";
 export * from "./buchungsbetrag.ts";

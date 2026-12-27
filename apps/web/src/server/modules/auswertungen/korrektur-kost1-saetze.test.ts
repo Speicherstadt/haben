@@ -145,4 +145,31 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
     },
     60_000,
   );
+
+  /*
+   * „PV“ zu 19 % und 7 %, eine andere Position nur zu 0 %. Die Korrektur mindert die 7 %. Zu 19 % hat nur „PV“ etwas berechnet, die bezahlten
+   * 19 % gehören ihr also ganz; von den 7 % bekommt die andere nur, was ihr zu 0 % fehlt.
+   * Ganz zurück: 799,42 € zu 19 % (127,64 €), 718,80 € zu 7 %, 671,78 € zu 0 %. Der anderen fehlen 328,22 € (21,47 €), „PV“ behält 390,58 €
+   * zu 7 % (25,55 €). Zur Hälfte zurück: 520,28 € (83,07 €), 467,81 € (30,60 €), 874,41 €; es fehlen 125,59 €, von den 30,60 € sind
+   * das 8,21 €, „PV“ hat 342,22 € (22,39 €).
+   */
+  const satz = (kost1: Position["kost1"], rate: Position["satz"], netto: number): Position => ({ kost1, satz: rate, netto });
+  const NUR_NULL = [
+    { was: "ganz zurück", je: 100_000, zurueck: -100_000, raten: [219_000], andere: "LEHRE", steuer: [15_319, 2_147] },
+    { was: "ganz zurück, die andere ohne Kostenstelle", je: 100_000, zurueck: -100_000, raten: [219_000], andere: undefined, steuer: [15_319, 2_147] },
+    { was: "ganz zurück, 1.000,00 € davor bezahlt", je: 100_000, zurueck: -100_000, raten: [100_000, 119_000], andere: "LEHRE", steuer: [15_319, 2_147] },
+    { was: "zur Hälfte zurück", je: 50_000, zurueck: -25_000, raten: [186_250], andere: "LEHRE", steuer: [10_546, 821] },
+  ] as const;
+  it.each(FORMEN.flatMap((fall) => NUR_NULL.map((ablauf) => ({ ...fall, ...ablauf }))))(
+    "$kontenrahmen/ist, $rechtsform, 7 % $was: Wer nur 0 % berechnet hat, bekommt nichts von den 19 %",
+    async ({ was: _, je, zurueck, raten, andere, steuer: [pv, rest], ...fall }) => {
+      await alsFirma(fall);
+      const id = await rechnung([satz("PV", 1900, je), satz("PV", 700, je), satz(andere, 0, 100_000)]);
+      if (raten.length > 1) await zahle(id, raten[0], "2026-09-05");
+      await korrektur(id, [satz("PV", 700, zurueck)]);
+      await zahle(id, raten.at(-1)!, "2026-09-20");
+      expect((await steuer()).faellig).toEqual({ PV: pv, [andere ?? "ohne"]: rest });
+    },
+    60_000,
+  );
 });
