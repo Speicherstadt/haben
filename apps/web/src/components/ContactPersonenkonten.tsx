@@ -10,7 +10,7 @@ const ROLLEN = ["debitor", "kreditor"] as const satisfies readonly Personenkonto
 const KONTAKTROLLE = { debitor: "Kunde", kreditor: "Lieferant" } as const;
 
 /** Feld am Kontakt, aus dem der Vorschlag kommen kann (#4174) */
-const QUELLE = { debitor: "Kundennummer", kreditor: "Lieferantennummer" } as const;
+const QUELLE = { debitor: "Kundennr.", kreditor: "Lieferantennr." } as const;
 
 type Gespeichert = Pick<ContactInput, "debitorNr" | "kreditorNr">;
 

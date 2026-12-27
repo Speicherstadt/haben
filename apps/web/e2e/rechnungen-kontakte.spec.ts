@@ -867,7 +867,7 @@ test("Kontakt: Mit dem Schalter beim DATEV-Export kommt der Debitor aus der Kund
   await page.getByLabel("Kundennummer", { exact: true }).fill("10023");
   await weitereAngabenOeffnen(page);
   const debitor = page.getByLabel("DATEV-Debitor", { exact: true });
-  await expect(debitor).toHaveAttribute("placeholder", "wie Kundennummer: 10023");
+  await expect(debitor).toHaveAttribute("placeholder", "wie Kundennr.: 10023");
   await page.getByRole("button", { name: "Nummer vergeben: Debitor" }).click();
   await expect(debitor).toHaveValue("10023");
   await page.getByLabel("Kundennummer", { exact: true }).fill("10024");

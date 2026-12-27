@@ -84,9 +84,9 @@ describe("DATEV-Personenkonten im Kontaktformular (#1439)", () => {
 
   it("sagt, wenn der Vorschlag die Kunden- bzw. Lieferantennummer ist (#4174)", () => {
     const html = render({ rollen: BEIDE, eigene: { debitor: "10043", kreditor: "" } });
-    expect(feld(html, "debitorNr")).toContain('placeholder="wie Kundennummer: 10043"');
+    expect(feld(html, "debitorNr")).toContain('placeholder="wie Kundennr.: 10043"');
     expect(feld(html, "kreditorNr")).toContain('placeholder="nächste freie: 70006"');
-    expect(feld(render({ rollen: BEIDE, eigene: { debitor: "", kreditor: "70006" } }), "kreditorNr")).toContain('placeholder="wie Lieferantennummer: 70006"');
+    expect(feld(render({ rollen: BEIDE, eigene: { debitor: "", kreditor: "70006" } }), "kreditorNr")).toContain('placeholder="wie Lieferantennr.: 70006"');
   });
 
   it("nennt den Bereich, solange der Vorschlag lädt oder keine Nummer mehr frei ist, ohne Knopf", () => {
