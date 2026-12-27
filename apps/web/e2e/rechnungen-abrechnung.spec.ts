@@ -174,6 +174,10 @@ test("Offene Rechnungen am Kunden: Entwurf aus der Vorlage, Rechnungen einzeln m
   await formular.getByLabel("An", { exact: true }).fill("buchhaltung@nordwerk.example");
   await formular.getByRole("button", { name: "Jetzt senden" }).click();
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  // Der Versuch steht gleich im Protokoll darüber, das Getippte bleibt trotzdem stehen
+  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Übersicht an buchhaltung@nordwerk.example");
+  await expect(formular.getByLabel("An", { exact: true })).toHaveValue("buchhaltung@nordwerk.example");
+  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
   await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Übersicht an buchhaltung@nordwerk.example");
