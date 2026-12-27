@@ -4,7 +4,7 @@ import { invoiceTitle } from "../../../lib/invoice.ts";
 import { db, schema } from "../../db/index.ts";
 import { eingaengeUebertragen, fehlgeschlageneEingaenge, offeneEingaenge } from "./eingang.ts";
 import { archiveTargetSummary, loadArchiveTarget, type ArchiveTarget } from "./einstellungen.ts";
-import { MAX_VERSUCHE, speichern, weitergeben, type AblageErgebnis, type Auswahl } from "./protokoll.ts";
+import { MAX_VERSUCHE, schonAlsEingang, speichern, weitergeben, type AblageErgebnis, type Auswahl } from "./protokoll.ts";
 import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
 /*
@@ -125,7 +125,7 @@ async function rechnungenUebertragen(actor: string, target: ArchiveTarget, auswa
       ergebnis.fehler++;
       return null;
     });
-    if (!file) continue;
+    if (!file || (await schonAlsEingang(actor, target, invoice.id, file))) continue;
     const werte = {
       nummer: invoice.number,
       art: invoiceTitle(invoice.kind, invoice.variant, invoice.documentType),

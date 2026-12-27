@@ -63,12 +63,13 @@ Mit **Auch Eingangsdokumente ablegen** schickt Haben beim Eingang auch, was bei 
 | --- | --- | --- |
 | Belege aus Upload, Mail-Eingang und REST-API ohne externe Referenz | Beleg | beim Eingang, nicht erst beim Buchen |
 | Bescheide und andere Dokumente aus dem ELSTER-Postfach, ohne Testdaten | Bescheid | nach dem Abruf |
-| Verträge der Dauerbelege | Vertrag | beim Anlegen; eine ausgetauschte Datei mit dem nächsten Beleg daraus |
+| Verträge der Dauerbelege | Vertrag | beim Anlegen und beim Austauschen der Datei |
 | Anhänge an Rechnungen und Angeboten | Anhang | erst mit dem Festschreiben, vorher lassen sie sich austauschen; nachgereichte sofort |
 
 - Gesendet wird, was ab dem Einschalten ankommt. Ausschalten pausiert nur, wie bei den Rechnungen.
+- Gesendet wird sofort. Liest die KI ein PDF oder Foto erst danach aus, sind `{nummer}` und `{kunde}` leer und `{datum}` ist der Tag des Eingangs.
 - Jede Datei geht einmal an dieselbe Adresse, auch wenn sie mehrfach in Haben liegt oder gelöscht und neu hochgeladen wird.
-- Nicht zurück geht ein Beleg mit [externer Referenz](api.md#belege), also aus dem Archiv selbst, und nichts aus einem Umzug aus einem anderen Programm. Schickt ein Werkzeug Belege ohne `externalSource`, gelten sie als neu.
+- Nicht zurück geht ein Beleg mit [externer Referenz](api.md#belege), also aus dem Archiv selbst, und nichts aus einem Umzug aus einem anderen Programm. Schickt ein Werkzeug Belege ohne `externalSource`, gelten sie als neu; ein Ablauf im Archiv, der Dokumente an Haben zurückschickt, sollte die aus Haben auslassen.
 - **Löschen wirkt nicht im Archiv.** Löschst du einen ungebuchten Beleg in Haben, bleibt die schon übertragene Kopie dort; mit Object Lock bis zum Ende der Sperre. Lad deshalb nichts hoch, was nicht ins Archiv darf.
 - Nicht dabei sind die Dateien an Kontakten, SEPA-Mandaten, Kasse, Gesellschafterbeschlüssen und Verrechnungen sowie Ausgangsrechnungen aus dem Mail-Ordner.
 

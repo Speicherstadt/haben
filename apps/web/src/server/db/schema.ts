@@ -3652,6 +3652,11 @@ export const recurringDocuments = pgTable(
     filename: text("filename"),
     mimeType: text("mime_type"),
     size: integer("size"),
+    /**
+     * Wann diese Datei in Haben ankam, beim Anlegen oder Austauschen; die Ablage im Dokumentenarchiv schickt Verträge
+     * danach (#1859). Leer bei Verträgen aus der Zeit davor und aus sevDesk: Sie sind Bestand.
+     */
+    fileAt: timestamp("file_at", { withTimezone: true }),
     /** Übernommen aus sevDesk: ID der Vorlage wiederkehrender Belege (voucherType RV); ein weiterer Abruf legt sie nicht neu an */
     sevdeskId: text("sevdesk_id").unique(),
     /** Antwort von sevDesk zur Vorlage samt Positionen, unverändert; die Hinweise zur Übernahme liest Haben daraus */

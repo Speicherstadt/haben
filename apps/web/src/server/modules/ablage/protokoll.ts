@@ -1,6 +1,6 @@
-import { sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { schema } from "../../db/index.ts";
+import { db, schema } from "../../db/index.ts";
 import { headerOf, type ArchiveTarget } from "./einstellungen.ts";
 import { fillPlaceholders, sendFile, type Platzhalter, type SendeErgebnis, type Sendung } from "./senden.ts";
 
@@ -43,6 +43,28 @@ export async function speichern(
         set: { ...werte, filename: file.filename, sha256: file.sha256, attempts: sql`${d.attempts} + 1`, lastAttemptAt: now },
       }),
   );
+}
+
+/**
+ * Liegt die Datei einer Rechnung schon als Eingangsdokument im Archiv (etwa als Beleg hochgeladen und danach als
+ * Ausgangsrechnung übernommen), gilt sie als übertragen und geht nicht noch einmal (#1859). Ob das so war.
+ */
+export async function schonAlsEingang(actor: string, target: ArchiveTarget, invoiceId: string, file: { filename: string; sha256: string }) {
+  const d = schema.archiveDeliveries;
+  const [frueher] = await db
+    .select()
+    .from(d)
+    .where(and(eq(d.url, target.url), eq(d.sha256, file.sha256), isNull(d.invoiceId), eq(d.status, "uebertragen")));
+  if (!frueher) return false;
+  const { httpStatus, archiveId, link, deliveredAt } = frueher;
+  const werte = { status: "uebertragen" as const, httpStatus, archiveId, link, deliveredAt, error: null, filename: frueher.filename };
+  await withActor(actor, (tx) =>
+    tx
+      .insert(d)
+      .values({ ...werte, invoiceId, url: target.url, sha256: file.sha256 })
+      .onConflictDoUpdate({ target: [d.invoiceId, d.url], set: { ...werte, sha256: file.sha256 } }),
+  );
+  return true;
 }
 
 /** Sendet eine Datei mit Kopfzeile und ausgefüllten Zusatzfeldern, hält das Ergebnis fest und zählt es */

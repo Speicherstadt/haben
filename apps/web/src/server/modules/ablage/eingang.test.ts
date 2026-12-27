@@ -234,7 +234,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage der Eingangsdokumente (Postgres)", () 
     expect(archiv.received[0]!.fields.titel).toBe("Vertrag|MV-1|Hafen Immobilien GmbH|mietvertrag.pdf");
   });
 
-  it("schickt einen ausgetauschten Vertrag mit dem ersten Beleg, der ihn nutzt", async () => {
+  it("schickt einen ausgetauschten Vertrag beim Speichern, ohne auf den nächsten Beleg zu warten", async () => {
     await ablage.saveArchiveTarget(actor, ziel({ incoming: false }));
     const miete = {
       name: "Büromiete",
@@ -253,9 +253,33 @@ describe.skipIf(!testDatabaseUrl)("Ablage der Eingangsdokumente (Postgres)", () 
     const vorlage = await belege.createDauerbeleg(actor, miete, { bytes: pdf("alter-vertrag"), filename: "alter-vertrag.pdf" });
     await ablage.saveArchiveTarget(actor, ziel());
     await belege.updateDauerbeleg(actor, vorlage.id, miete, { bytes: pdf("neuer-vertrag"), filename: "neuer-vertrag.pdf" });
-    await belege.runDueDauerbelege("2026-09-05");
     await lauf.deliverDocuments(actor, true);
     expect(gesendet()).toEqual(["neuer-vertrag.pdf"]);
+  });
+
+  it("schickt einen Vertrag aus dem Bestand auch nicht über die Belege, die danach aus ihm entstehen", async () => {
+    await ablage.saveArchiveTarget(actor, ziel({ incoming: false }));
+    await belege.createDauerbeleg(
+      actor,
+      {
+        name: "Büromiete",
+        supplierName: "Hafen Immobilien GmbH",
+        supplierUstId: "",
+        reference: "MV-1",
+        payment: "bank",
+        amounts: [{ category: "miete", taxRate: 1900, net: 10_000, tax: 1_900 }],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2026-08-31",
+        endDate: null,
+        dueDays: 3,
+      },
+      { bytes: pdf("bestand"), filename: "bestand.pdf" },
+    );
+    await ablage.saveArchiveTarget(actor, ziel());
+    await belege.runDueDauerbelege("2026-09-05");
+    expect(await lauf.deliverDocuments(actor, true)).toEqual({ uebertragen: 0, fehler: 0 });
   });
 
   it("schickt Anhänge an Rechnungen und Angeboten erst nach dem Festschreiben, auch nachgereichte", async () => {
@@ -307,6 +331,28 @@ describe.skipIf(!testDatabaseUrl)("Ablage der Eingangsdokumente (Postgres)", () 
     const { id } = await beleg("eigene-rechnung");
     expect(await lauf.deliverDocuments(actor)).toEqual({ uebertragen: 0, fehler: 0 });
     expect(await ablage.deliveryForDocument(id)).toMatchObject({ status: "uebertragen" });
+  });
+
+  it("schickt eine Rechnung, deren Datei schon als Beleg im Archiv liegt, nicht noch einmal und zeigt sie als übertragen", async () => {
+    await ablage.saveArchiveTarget(actor, ziel());
+    const { bytes } = await beleg("fremdrechnung");
+    await lauf.deliverDocuments(actor);
+    const angaben = {
+      art: "gutschrift" as const,
+      contactId,
+      number: "GS-2026-12",
+      issueDate: "2026-10-02",
+      taxTreatment: "regulaer" as const,
+      serviceFrom: "2026-09-01",
+      serviceTo: "2026-09-30",
+      taxes: [{ rate: 1900 as const, net: 10_000, tax: 1_900 }],
+    };
+    await invoices.adoptForeignInvoice(actor, angaben, bytes, kleinunternehmerStand);
+    expect(await lauf.deliverDocuments(actor, true)).toEqual({ uebertragen: 0, fehler: 0 });
+    expect(archiv.received).toHaveLength(1);
+    const [zeile] = await sql`select id, status, locked_at, lexoffice_voucher_id from invoices`;
+    const stand = await ablage.deliveryForInvoice({ id: zeile!.id, status: zeile!.status, lockedAt: zeile!.locked_at, lexofficeVoucherId: null });
+    expect(stand).toMatchObject({ status: "uebertragen", link: "https://archiv.example/dokumente/4711" });
   });
 
   it("beginnt bei einer neuen Adresse auch für Eingangsdokumente neu", async () => {

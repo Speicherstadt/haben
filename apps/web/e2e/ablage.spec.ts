@@ -133,7 +133,10 @@ test("legt auf Wunsch auch den hochgeladenen Beleg ab und zeigt den Stand am Bel
     .setInputFiles({ name: "eingang.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Testbeleg\n%%EOF\n") });
   await expect.poll(() => ohneId.received.length, { timeout: 30_000 }).toBe(bisher + 1);
   expect(ohneId.received.at(-1)!.files.document!.name).toBe("eingang.pdf");
-  await page.getByRole("link", { name: /eingang\.pdf/ }).first().click();
+  await page
+    .getByRole("link", { name: /eingang\.pdf/ })
+    .first()
+    .click();
   await warteAufHydrierung(page);
   expect(await archivStatus()).toContain("Übertragen");
 });

@@ -196,6 +196,10 @@ export async function dauerbelegName(id: string): Promise<string | null> {
   return row?.name ?? null;
 }
 
+/** Nur eine andere Datei kam neu an; dieselbe noch einmal gewählt bleibt, seit wann sie da ist */
+const neueDateiSeit = (contract: { sha256?: string }, previous: string | null) =>
+  contract.sha256 && contract.sha256 !== previous ? { fileAt: new Date() } : {};
+
 export async function createDauerbeleg(actor: string, input: DauerbelegInput, file: DauerbelegFile): Promise<Dauerbeleg> {
   const row = values(input);
   const vorlage = await withActor(actor, async (tx) => {
@@ -205,7 +209,7 @@ export async function createDauerbeleg(actor: string, input: DauerbelegInput, fi
     const contract = await storeContract(tx, file);
     const [created] = await tx
       .insert(schema.recurringDocuments)
-      .values({ ...row, ...contract, startDate: row.startDate === undefined ? row.nextDate : row.startDate })
+      .values({ ...row, ...contract, fileAt: new Date(), startDate: row.startDate === undefined ? row.nextDate : row.startDate })
       .returning();
     return created!;
   });
@@ -258,7 +262,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const anchorDay = keepAnchor ? previous.anchorDay : row.anchorDay;
     const [saved] = await tx
       .update(schema.recurringDocuments)
-      .set({ ...row, startDate, anchorDay, ...contract, lastError: null })
+      .set({ ...row, startDate, anchorDay, ...contract, ...neueDateiSeit(contract, previous.sha256), lastError: null })
       .where(eq(schema.recurringDocuments.id, id))
       .returning();
     const replaced = file && previous.sha256 && previous.sha256 !== saved!.sha256 ? await unusedFile(tx, previous.sha256) : null;

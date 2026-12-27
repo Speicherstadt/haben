@@ -30,20 +30,20 @@ interface Eingang extends Record<string, unknown> {
 const tag = (spalte: string) => sql.raw(`(${spalte} at time zone 'Europe/Berlin')::date`);
 
 /**
- * Alles, was in Haben ankam, mit dem Zeitpunkt `am`. Belege aus einem Dauerbeleg tragen dessen Vertrag: So geht auch eine
- * ausgetauschte Datei mit, sobald der erste Beleg sie nutzt. Neuerfassungen fehlen, ihre Datei kam mit dem stornierten
- * Beleg. Anhänge zählen erst ab dem Festschreiben, vorher lassen sie sich noch austauschen.
+ * Alles, was in Haben ankam, mit dem Zeitpunkt `am`. Belege aus einem Dauerbeleg und Neuerfassungen fehlen: Ihre Datei
+ * kam mit dem Vertrag bzw. dem stornierten Beleg. Anhänge zählen erst ab dem Festschreiben, vorher lassen sie sich noch
+ * austauschen.
  */
 const QUELLEN = sql`
-  select sha256, filename, mime_type, uploaded_at as am, case when recurring_document_id is null then 'Beleg' else 'Vertrag' end as art,
-    invoice_number as nummer, coalesce(document_date, ${tag("uploaded_at")}) as datum, supplier_name as kunde, id as document_id
-  from documents where replaces_document_id is null
+  select sha256, filename, mime_type, uploaded_at as am, 'Beleg' as art, invoice_number as nummer,
+    coalesce(document_date, ${tag("uploaded_at")}) as datum, supplier_name as kunde, id as document_id
+  from documents where recurring_document_id is null and replaces_document_id is null
   union all
   select sha256, filename, mime_type, fetched_at, 'Bescheid', '', ${tag("fetched_at")}, '', null
   from postfach_documents where not test
   union all
-  select sha256, filename, mime_type, created_at, 'Vertrag', reference, ${tag("created_at")}, supplier_name, null
-  from recurring_documents where sha256 is not null and sevdesk_id is null
+  select sha256, filename, mime_type, file_at, 'Vertrag', reference, ${tag("file_at")}, supplier_name, null
+  from recurring_documents where sha256 is not null
   union all
   select a.sha256, a.filename, a.mime_type, greatest(a.created_at, i.locked_at), 'Anhang', i.number, i.issue_date,
     coalesce(i.buyer ->> 'name', ''), null
