@@ -359,7 +359,7 @@ export async function pruefeBuchungsreife(
   const vollerAbzug = wirksameBetraege.every((a) => a.vorsteuerAnteil === VOLLER_ABZUG);
   if (anlagenDesBelegs(doc, positionen).some((a) => a.asset.method === "elektro") && !elektroAvailable(company.rechtsform))
     amFeld("asset", ELEKTRO_NUR_EINZELUNTERNEHMEN);
-  if (buchungstag && !assetDateIssue(buchungstag)) amFeld("asset", ...(await nachtragHinweise(tx, doc, positionen, company, buchungstag)));
+  if (buchungstag && !assetDateIssue(buchungstag)) amFeld("asset", ...(await nachtragHinweise(tx, doc, positionen, company, buchungstag, kursAbwarten)));
   amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug));
   issues.push(...einfuhrumsatzsteuerProbleme(doc, amounts, positionen, vollerAbzug));
   // Gutschrift, die bereits Bezahltes erstattet (#786): nur an einer Gutschrift und nur im noch nicht gemeldeten Zeitraum

@@ -31,6 +31,12 @@ export async function mitVorhandenenAnlagen<A extends Angaben>(q: Db | Tx, angab
   return { ...angaben, asset: aktuell(angaben.asset), furtherAssets: angaben.furtherAssets?.map((a) => aktuell(a)) ?? null };
 }
 
+/** Sperrt vorhandene Anlagen vor dem ersten Schreiben, in derselben Reihenfolge wie die AfA: erst Anlagen, dann Audit-Log */
+export async function sperreVorhandeneAnlagen(tx: Tx, doc: Angaben): Promise<void> {
+  const ids = [doc.asset, ...(doc.furtherAssets ?? [])].flatMap((a) => (a?.assetId ? [a.assetId] : []));
+  if (ids.length > 0) await assetsForDocument(tx, ids, { lock: true });
+}
+
 /** Was gegen nachträgliche Anschaffungskosten an den gewählten Anlagen spricht, je mit ihrem Namen; `tag` ist der Buchungstag */
 export async function nachtragHinweise(
   q: Db | Tx,
@@ -38,6 +44,8 @@ export async function nachtragHinweise(
   positionen: readonly Belegposition[],
   company: Company,
   tag: string,
+  /** Der Beleg wartet auf den Kurs, sein Betrag in Euro steht noch nicht fest */
+  kursAbwarten = false,
 ): Promise<string[]> {
   const gewaehlt = anlagenDesBelegs(doc, positionen).filter(({ asset, positionen: eigene }) => asset.assetId && eigene.length > 0);
   const anlagen = await assetsForDocument(
@@ -49,7 +57,8 @@ export async function nachtragHinweise(
   for (const { asset, positionen: eigene } of gewaehlt) {
     const anlage = anlagen.get(asset.assetId!);
     // Eine Abrechnung über einen Zeitraum bucht die Differenz, nicht ihre Positionen (#3005)
-    const net = doc.abrechnung ? doc.net : eigene.reduce((s, p) => s + p.net, 0);
+    // Ohne Kurs steht ein Cent für den offenen Betrag; mit dem Kurs prüft das Buchen erneut
+    const net = kursAbwarten ? 1 : doc.abrechnung ? doc.net : eigene.reduce((s, p) => s + p.net, 0);
     const { kost1Id = null, kost2Id = null } = eigene[0]!;
     const probleme = anlage ? await additionProblems(q, company, anlage, { date: tag, net, kost1Id, kost2Id }) : ["Die Anlage gibt es nicht mehr"];
     hinweise.push(...probleme.map((p) => `„${asset.name}“: ${p}`));
