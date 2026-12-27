@@ -848,6 +848,40 @@ test("Kontakt: Nach einem gescheiterten Speichern meldet das Korrigieren der Num
   await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
 });
 
+test("Kontakt: Mit dem Schalter beim DATEV-Export kommt der Debitor aus der Kundennummer und folgt ihr bis zum Speichern (#4174)", async () => {
+  const card = page.getByRole("form", { name: "DATEV-Export" });
+  const schalter = card.getByRole("checkbox", { name: "Debitor und Kreditor aus Kunden- und Lieferantennummer" });
+  const schalten = async (an: boolean) => {
+    await go("/einstellungen?bereich=export");
+    await card.getByLabel("Beraternummer").fill("29098");
+    await card.getByLabel("Mandantennummer").fill("55003");
+    await schalter.setChecked(an);
+    await card.getByRole("button", { name: "Speichern" }).click();
+    await expect(card.getByRole("status")).toHaveText("Gespeichert.");
+  };
+  await schalten(true);
+
+  // Unter den schon vergebenen Debitoren, damit die fortlaufende Vergabe der folgenden Tests gleich weiterzählt
+  await go("/kontakte/neu");
+  await page.getByLabel("Name oder Firma").fill("Nummerngleich GmbH");
+  await page.getByLabel("Kundennummer", { exact: true }).fill("10023");
+  await weitereAngabenOeffnen(page);
+  const debitor = page.getByLabel("DATEV-Debitor", { exact: true });
+  await expect(debitor).toHaveAttribute("placeholder", "nächste freie: 10023");
+  await page.getByRole("button", { name: "Nummer vergeben: Debitor" }).click();
+  await expect(debitor).toHaveValue("10023");
+  await page.getByLabel("Kundennummer", { exact: true }).fill("10024");
+  await expect(debitor).toHaveValue("10024");
+  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
+  await go(new URL(page.url()).pathname);
+  await expect(page.locator("details.weitere-angaben > summary")).toContainText("DATEV-Debitor 10024");
+  await page.getByRole("button", { name: "Archivieren" }).click();
+  await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
+
+  await schalten(false);
+});
+
 test("Kontakt: Weitere Angaben sind zu und zeigen Gesetztes, ein Fehler darin klappt sie auf, zugeklappt geht nichts verloren (#1253)", async () => {
   await go("/kontakte/neu");
   const bereich = page.locator("details.weitere-angaben");
