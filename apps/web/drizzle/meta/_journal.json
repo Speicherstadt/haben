@@ -4576,8 +4576,15 @@
     {
       "idx": 653,
       "version": "7",
-      "when": 1798407147480,
-      "tag": "0653_artikelbilder",
+      "when": 1798407229656,
+      "tag": "0653_kontakt_kundenart",
+      "breakpoints": true
+    },
+    {
+      "idx": 654,
+      "version": "7",
+      "when": 1798410102595,
+      "tag": "0654_artikelbilder",
       "breakpoints": true
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "id": "edb23463-36f5-49e1-bead-2ded8752c3a9",
+  "id": "25b88509-6b93-4190-bb66-61ef7bdcc44e",
   "prevId": "022295c0-6a90-4b97-a124-1b3cfc912cef",
   "version": "7",
   "dialect": "postgresql",
@@ -2359,12 +2359,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
-        },
-        "image_sha256": {
-          "name": "image_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "note": {
           "name": "note",
@@ -7627,6 +7621,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "kundenart": {
+          "name": "kundenart",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ungeklaert'"
         },
         "lieferantennummer": {
           "name": "lieferantennummer",
@@ -24424,18 +24425,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "image_sha256": {
-          "name": "image_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hide_image": {
-          "name": "hide_image",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
