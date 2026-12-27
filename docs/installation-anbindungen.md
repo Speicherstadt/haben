@@ -210,7 +210,7 @@ Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitu
 
 ## Zahlungsdienstleister
 
-<a id="ebay-abruf"></a><a id="paypal-abruf"></a><a id="amazon-abruf"></a><a id="stripe-abruf"></a>Der Abruf von eBay, PayPal, Amazon und Stripe braucht auf dem Server keine Umgebungsvariable und kein Secret. Die Zugangsdaten trägst du in Haben ein ([Zahlungsdienstleister](bank-zahlungsdienstleister.md)); sie liegen mit dem Schlüssel der Installation verschlüsselt in der Datenbank, wechselst du ihn, trägst du sie neu ein. Der Server muss diese Hosts auf Port 443 erreichen:
+<a id="ebay-abruf"></a><a id="paypal-abruf"></a><a id="amazon-abruf"></a><a id="stripe-abruf"></a>Der Abruf von eBay, PayPal, Amazon und Stripe braucht auf dem Server keine Umgebungsvariable und kein Secret, außer für [Testschlüssel von Stripe](bank-zahlungsdienstleister.md#stripe-testschlüssel) in Entwicklungsumgebungen. Die Zugangsdaten trägst du in Haben ein ([Zahlungsdienstleister](bank-zahlungsdienstleister.md)); sie liegen mit dem Schlüssel der Installation verschlüsselt in der Datenbank, wechselst du ihn, trägst du sie neu ein. Der Server muss diese Hosts auf Port 443 erreichen:
 
 | Dienst | Hosts |
 | --- | --- |
@@ -271,7 +271,7 @@ Haben ordnet die Konten über die IBAN zu, legt fehlende an, holt die ersten Ums
 Unter **Einstellungen › Bank** stehen an jedem Konto:
 
 - **Jetzt abrufen**;
-- unter **⋯** **Zugang ändern**: neue PIN, andere Konten; ein abgewähltes behält seine Umsätze;
+- unter **⋯** **Zugang ändern**: neue PIN, andere Konten; ein abgewähltes behält seine Umsätze. **Umsätze abrufen ab** zeigt den Tag, den du gewählt hast, sonst den Jahresbeginn. Ein neuer Tag gilt nur für Konten, die Haben noch nicht abruft;
 - unter **⋯** **Trennen**: löscht PIN und Bankdaten, die Umsätze bleiben.
 
 Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Manche Banken schicken CAMT immer oder bei einzelnen Abrufen ohne gebuchten Saldo, etwa Vivid Business. Die Umsätze übernimmt Haben trotzdem; einen Kontostand zeigt das Konto dann erst wieder, wenn die Bank einen nennt. Nennt sie nie einen, trag den [Anfangsbestand](bank-von-hand.md#anfangsbestand) ein.

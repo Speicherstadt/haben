@@ -1,5 +1,5 @@
 {
-  "id": "1f5aa372-ee63-48c3-baef-471a6b1d3ae6",
+  "id": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "prevId": "156d243f-a176-4254-962b-1280d14ce90e",
   "version": "7",
   "dialect": "postgresql",
@@ -7014,6 +7014,13 @@
         },
         "funktion": {
           "name": "funktion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "abteilung": {
+          "name": "abteilung",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -19479,13 +19486,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "mail_signature": {
-          "name": "mail_signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "belegtexte": {
           "name": "belegtexte",
           "type": "jsonb",
@@ -21185,20 +21185,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "signature": {
-          "name": "signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "signature_logo": {
-          "name": "signature_logo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "pruefwert_mail": {
           "name": "pruefwert_mail",

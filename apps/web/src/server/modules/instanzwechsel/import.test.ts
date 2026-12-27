@@ -137,7 +137,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
         '[{"art":"email","zweck":"allgemein","wert":"einkauf@nordwerk.example"}]'::jsonb, 10041, 'lx-41', ${NORD}, ${JSON.stringify([LAGER])}::jsonb, 'helgoland',
         'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711', 30, 'Hallo Nordwerk-Team', 'kleinunternehmer')`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
-    await sql`insert into contact_persons(contact_id, name, funktion, anrede, is_default, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', true, 'test-user')`;
+    await sql`insert into contact_persons(contact_id, name, funktion, abteilung, anrede, is_default, created_by) values (${KUNDE}, 'Jana Peters', 'Einkaufsleitung', 'Einkauf', 'Sehr geehrte Frau Peters', true, 'test-user')`;
     await sql`insert into contact_notes(contact_id, text, created_by, created_at, updated_by, updated_at, source, external_id) values
       (${KUNDE}, 'Zahlt per Lastschrift', 'jemand', '2025-03-14T08:12:01Z', null, null, 'sevdesk', '301'),
       (${KUNDE}, 'Rahmenvertrag bis 2028', 'jemand', '2026-05-01T08:00:00Z', 'jemand', '2026-06-01T08:00:00Z', null, null)`;
@@ -271,8 +271,16 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       ["Rücklage", "DE75512108001245126199", ""],
     ]);
     expect(bankverbindungen[0]!.id).toBe(NORD);
-    expect(await sql`select contact_id, name, funktion, anrede, is_default, created_by from contact_persons`).toEqual([
-      { contact_id: KUNDE, name: "Jana Peters", funktion: "Einkauf", anrede: "Sehr geehrte Frau Peters", is_default: true, created_by: actor },
+    expect(await sql`select contact_id, name, funktion, abteilung, anrede, is_default, created_by from contact_persons`).toEqual([
+      {
+        contact_id: KUNDE,
+        name: "Jana Peters",
+        funktion: "Einkaufsleitung",
+        abteilung: "Einkauf",
+        anrede: "Sehr geehrte Frau Peters",
+        is_default: true,
+        created_by: actor,
+      },
     ]);
     expect((await sql`select contact_id from text_blocks`)[0]!.contact_id).toBe(KUNDE);
     expect(await sql`select number, unit, unit_price, description_en, detail_en from articles`).toEqual([
@@ -1178,14 +1186,14 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       });
     });
 
-    it("eine Datei der Version 51 hat keine; Einstellungen und Profil dieser Instanz behalten ihre", async () => {
+    it("eine Datei der Version 52 hat keine; Einstellungen und Profil dieser Instanz behalten ihre", async () => {
       await testinstanz();
       await mitSignaturen("aus der Datei", "aus der Datei", true);
       const zip = await exportierenUndNeu();
       const { sha256: _, ...inhalt } = einstellungen(zip);
       const { signature: _s, signatureLogo: _l, ...mail } = inhalt.mail;
       const letterheadProfiles = inhalt.letterheadProfiles.map(({ mailSignature: _m, ...profil }: Zeile) => profil);
-      const alt = withChecksum({ ...inhalt, version: 51, mail, letterheadProfiles });
+      const alt = withChecksum({ ...inhalt, version: 52, mail, letterheadProfiles });
       await mailEinrichten();
       await mitSignaturen("von hier", "Studio von hier", false);
       await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
