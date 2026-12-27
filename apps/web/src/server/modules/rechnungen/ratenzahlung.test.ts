@@ -167,6 +167,15 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       expect(await inDerListe("2027-05-01")).toMatchObject({ listStatus: "bezahlt", dueDate: "2026-09-15", open: 0 });
     });
 
+    it("nennt in der Übersicht offener Rechnungen die erste offene Rate und den ganzen offenen Betrag (#4060)", async () => {
+      await vereinbaren();
+      await zahlung(40_000, "2026-10-30");
+      const zeile = async (today: string) => (await rechnungen.offeneRechnungen(kunde, today))!.rechnungen;
+
+      expect(await zeile("2026-12-01")).toMatchObject([{ dueDate: "2026-12-01", open: 200_000, ueberfaellig: false }]);
+      expect(await zeile("2026-12-02")).toMatchObject([{ dueDate: "2026-12-01", open: 200_000, ueberfaellig: true }]);
+    });
+
     it("stellt mit „Rest fällig stellen“ alles Offene fällig, nicht von selbst", async () => {
       await vereinbaren();
       expect((await rechnungen.overdueInvoices("2026-11-10"))[0]).toMatchObject({ open: 240_000, faellig: { betrag: 40_000 } });
