@@ -4741,6 +4741,29 @@ export const sepaTransferItems = pgTable(
   (t) => [index("sepa_transfer_items_document").on(t.documentId), check("sepa_transfer_items_amount", sql`${t.amount} > 0 and ${t.skonto} >= 0`)],
 );
 
+/**
+ * Eine Überweisung einer pain.001-Datei je Lohnabrechnung (#2889); Datei in `sepa_transfers`, nur anhängen. Auch hier
+ * bucht Haben nichts: Bezahlt ist der Lohn erst, wenn der Bankabgleich die Abbuchung zuordnet.
+ */
+export const sepaPayslipItems = pgTable(
+  "sepa_payslip_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    transferId: uuid("transfer_id")
+      .notNull()
+      .references(() => sepaTransfers.id),
+    payslipId: uuid("payslip_id")
+      .notNull()
+      .references(() => payslips.id),
+    endToEndId: text("end_to_end_id").notNull().unique(),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    creditorName: text("creditor_name").notNull(),
+    creditorIban: text("creditor_iban").notNull(),
+    remittance: text("remittance").notNull(),
+  },
+  (t) => [index("sepa_payslip_items_payslip").on(t.payslipId), check("sepa_payslip_items_amount", sql`${t.amount} > 0`)],
+);
+
 /** Erzeugte Lastschriftdateien (pain.008, #445) mit Gläubigerkonto, Anzahl, Summe und XML; nur anhängen */
 export const sepaDirectDebits = pgTable("sepa_direct_debits", {
   id: uuid("id").primaryKey().defaultRandom(),

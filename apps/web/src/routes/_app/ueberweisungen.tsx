@@ -7,9 +7,8 @@ import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createSepaTransferFn, getTransferPage } from "../../server/functions/sepa.ts";
-import { Field } from "../../components/Field.tsx";
+import { groupedIban, KontoUndDatum, ladeUeberweisung } from "../../components/SepaDatei.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
-import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 export const Route = createFileRoute("/_app/ueberweisungen")({
@@ -20,9 +19,6 @@ export const Route = createFileRoute("/_app/ueberweisungen")({
 
 type Data = Awaited<ReturnType<typeof getTransferPage>>;
 type Candidate = Data["candidates"][number];
-
-/** IBAN in Vierergruppen, wie sie auf Rechnungen steht */
-const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
 
 function TransferPage() {
   const data = Route.useLoaderData();
@@ -51,14 +47,6 @@ function TransferPage() {
       <TransferFiles data={data} />
     </>
   );
-}
-
-/** Lädt die erzeugte Datei herunter, ohne die Seite zu verlassen */
-function download(id: string, filename: string) {
-  const link = document.createElement("a");
-  link.href = `/api/ueberweisung/${id}`;
-  link.download = filename;
-  link.click();
 }
 
 function TransferForm({ data }: { data: Data }) {
@@ -96,7 +84,7 @@ function TransferForm({ data }: { data: Data }) {
     });
     if (!ok || !created.file) return;
     const { id, filename } = created.file;
-    download(id, filename);
+    ladeUeberweisung(id, filename);
     setSelected(new Set());
     setSkonto(new Set());
     await router.invalidate();
@@ -116,22 +104,7 @@ function TransferForm({ data }: { data: Data }) {
   return (
     <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-label="SEPA-Überweisung erzeugen">
       <h2 style={{ margin: 0, fontSize: 16 }}>Offene Belege</h2>
-      <div className="form-grid">
-        <Field label="Konto, von dem das Geld abgeht (Auftraggeberkonto)">
-          {(control) => (
-            <select {...control} name="account" defaultValue={data.accounts.find((a) => a.purpose === "geschaeft")?.id ?? data.accounts[0]!.id}>
-              {data.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {groupedIban(a.iban)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Ausführungsdatum">
-          {(control) => <DatumFeld {...control} value={executionDate} min={data.today} required onChange={(wert) => setExecutionDate(wert)} />}
-        </Field>
-      </div>
+      <KontoUndDatum accounts={data.accounts} today={data.today} executionDate={executionDate} onExecutionDate={setExecutionDate} />
       {data.candidates.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
           Keine offenen Belege, die per Bank zu bezahlen sind; neue legst du unter <Link to="/belege">Belege</Link> ab.
@@ -282,6 +255,7 @@ function TransferFiles({ data }: { data: Data }) {
             <div className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               {t.accountName}
               <span className="muted" style={{ display: "block" }}>
+                {t.lohn && "Lohn · "}
                 {t.numberOfTransactions} Überweisung{t.numberOfTransactions === 1 ? "" : "en"}
               </span>
             </div>

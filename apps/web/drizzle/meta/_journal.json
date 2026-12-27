@@ -4642,6 +4642,20 @@
       "when": 1798419658522,
       "tag": "0662_artikelbilder",
       "breakpoints": true
+    },
+    {
+      "idx": 663,
+      "version": "7",
+      "when": 1798422945194,
+      "tag": "0663_lohn_ueberweisung",
+      "breakpoints": true
+    },
+    {
+      "idx": 664,
+      "version": "7",
+      "when": 1798422951925,
+      "tag": "0664_lohn_ueberweisung_trigger",
+      "breakpoints": true
     }
   ]
 }

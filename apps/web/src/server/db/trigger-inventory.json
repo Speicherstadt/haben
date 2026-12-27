@@ -4089,6 +4089,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.sepa_payslip_items",
+      "name": "sepa_payslip_items_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sepa_payslip_items_append_only BEFORE DELETE OR UPDATE ON public.sepa_payslip_items FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.sepa_payslip_items",
+      "name": "sepa_payslip_items_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sepa_payslip_items_audit AFTER INSERT ON public.sepa_payslip_items FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.sepa_payslip_items",
+      "name": "sepa_payslip_items_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sepa_payslip_items_no_truncate BEFORE TRUNCATE ON public.sepa_payslip_items FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.sepa_transfer_items",
       "name": "sepa_transfer_items_append_only",
       "enabled": "O",
@@ -5109,8 +5130,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "92fe9a2ab62dc26a4adb72ad91e99a5ccb91960e94eb2e59c579e33caaf6f80e",
-      "definitionHash": "9b4a023852faca5f41e968e7f562abdcbca5198c16bc702e67dd29f5bb4d899a"
+      "sourceHash": "315632a83050360c1e3cb7ac29e49623bd8783e3b40e8d70c9ed6dd8123dfbeb",
+      "definitionHash": "69d932f8477c91f37c4e9b18475d802735756c03e4835b50df850b40f34dfe86"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
