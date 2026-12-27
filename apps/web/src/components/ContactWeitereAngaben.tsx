@@ -191,7 +191,7 @@ export function ContactWeitereAngaben({
   const [erinnerungen, setErinnerungen] = useState(initial.paymentReminders ?? false);
   const { debitor: istKunde, kreditor: istLieferant } = personenkonten.rollen;
   const kurz = kontaktWeitereKurz({
-    ...personenkontenKurz(initial, nummern, personenkonten.rollen),
+    ...personenkontenKurz(initial, nummern, personenkonten),
     hourlyRate,
     leitwegId,
     unsereLieferantennummer,
