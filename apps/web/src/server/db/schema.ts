@@ -1222,8 +1222,11 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
   /** Die daraus übernommene Rechnung */
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  /** Woher die Datei kam (#297, #2584): Abruf des Postfachs, REST-API oder ein Beleg; bei der API steht in sender der Name des Tokens */
-  herkunft: text("herkunft", { enum: ["email", "api", "beleg"] })
+  /**
+   * Woher die Datei kam (#297, #2584, #4170): Abruf des Postfachs, REST-API, ein Beleg oder selbst hochgeladen; bei der API
+   * steht in sender der Name des Tokens
+   */
+  herkunft: text("herkunft", { enum: ["email", "api", "beleg", "upload"] })
     .notNull()
     .default("email"),
   /** Angaben, die das Fremdsystem über die API mitgeschickt hat; sie füllen das Formular vor, gebucht wird erst nach der Prüfung */
@@ -1740,6 +1743,12 @@ export const serviceEntries = pgTable(
     minutes: integer("minutes").notNull(),
     description: text("description").notNull().default(""),
     hourlyRateCents: bigint("hourly_rate_cents", { mode: "number" }).$type<Cents>(),
+    /** Artikel mit Stunden-Einheit (#2920); dann gilt sein Preis statt eines eigenen Satzes */
+    articleId: uuid("article_id").references(() => articles.id),
+    /** Nettopreis des Artikels beim Abrechnen; gilt, solange der Eintrag auf seiner Rechnung steht */
+    billedRateCents: bigint("billed_rate_cents", { mode: "number" }).$type<Cents>(),
+    /** Bezeichnung der Position beim Abrechnen; unterscheidet im Stundennachweis Artikel mit gleichem Preis */
+    billedDescription: text("billed_description"),
     /** Erfasst, kommt aber nie in einen Rechnungsentwurf (z. B. interne Zeit) */
     nonBillable: boolean("non_billable").notNull().default(false),
     /** Abrechenbare Dauer in Minuten, wenn sie von der erfassten abweicht; null = die erfasste */
@@ -1761,6 +1770,7 @@ export const serviceEntries = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check("service_entries_article_rate", sql`${t.articleId} is null or ${t.hourlyRateCents} is null`),
     check("service_entries_minutes", sql`${t.minutes} between 1 and 1440`),
     check("service_entries_billable_minutes", sql`${t.billableMinutes} is null or ${t.billableMinutes} between 1 and 1440`),
     check("service_entries_times_pair", sql`(${t.startMinute} is null) = (${t.endMinute} is null)`),
@@ -1793,7 +1803,7 @@ export const contactVersions = pgTable(
 );
 
 /**
- * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon und Funktion. Änderbar (ein Tippfehler); löschbar, solange
+ * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon, Funktion und Abteilung. Änderbar (ein Tippfehler); löschbar, solange
  * kein Angebot, keine Rechnung und keine Vorlage auf die Person zeigt (#3832, #3465), sonst wird sie deaktiviert. Im Entwurf von Rechnung und Angebot wählbar; beim Festschreiben steht der
  * Stand als `ansprechpartner` im Käufer des Belegs, spätere Änderungen an der Person berühren ihn nicht.
  */
@@ -1807,8 +1817,10 @@ export const contactPersons = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull().default(""),
     telefon: text("telefon").notNull().default(""),
-    /** Funktion oder Abteilung, nur in Haben; EN 16931 kennt dafür keinen Term */
+    /** Funktion der Person, nur in Haben; EN 16931 kennt dafür keinen Term. Ältere Einträge nennen hier auch die Abteilung */
     funktion: text("funktion").notNull().default(""),
+    /** Abteilung (#3958), im Empfängerblock des PDF zwischen Firma und Name; leer = keine Zeile */
+    abteilung: text("abteilung").notNull().default(""),
     /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129), frei, etwa „Sehr geehrte Frau Muster“; leer = „Guten Tag“ */
     anrede: text("anrede").notNull().default(""),
     /** Standard-Ansprechpartner (#3880): neue Rechnungen und Angebote wählen ihn vor. Höchstens einer je Kontakt, und nur eine aktive Person */
@@ -3474,6 +3486,17 @@ export const recurringDocuments = pgTable(
 );
 
 /**
+ * „Nicht mehr vorschlagen“ an einer regelmäßigen Abbuchung (#4063): Für diese Gegenpartei bietet Haben keinen Dauerbeleg
+ * mehr an, auch nicht nach dem nächsten Abruf oder zu einem anderen Betrag. Ohne Wirkung auf Buchung und Dauerbelege.
+ */
+export const recurringDocumentDismissals = pgTable("recurring_document_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** IBAN, sonst Name der Gegenpartei, wie `gegenparteiSchluessel` (core) ihn bildet */
+  counterparty: text("counterparty").notNull().unique(),
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * wartend: in Fremdwährung gebucht, bevor der USt-Umrechnungskurs des Monats veröffentlicht ist; Haben bucht den Beleg,
  * sobald der Kurs da ist (applyPublishedRates). Bis dahin ungesperrt wie „neu“
  */
@@ -3545,8 +3568,12 @@ export const documents = pgTable(
     /** Leistungszeitraum aus dem Beleg (#693); „ausgeführt am“ ist der letzte Tag, siehe leistungsdatum() in @haben/core */
     serviceFrom: date("service_from", { mode: "string" }),
     serviceTo: date("service_to", { mode: "string" }),
+    /**
+     * Abgelöst durch `document_splits.category` (#1975), nicht mehr füllen: Die Kategorie steht je Position. Werte tragen nur
+     * Belege aus der Zeit davor, festgeschriebene ohne Positionen und offene, die schon aufgeteilt waren (belege/positionen.ts).
+     */
     category: text("category"),
-    /** Eigenes Sachkonto (#270) der Kategorie; `category` bleibt die Elternkategorie, auf die Steuer und EÜR rechnen */
+    /** Eigenes Sachkonto (#270). Abgelöst durch `document_splits.own_account_id` (#1975), nicht mehr füllen; Altbestand wie bei `category` */
     ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
@@ -3603,7 +3630,10 @@ export const documents = pgTable(
      * hält fest, ob irgendein Satz Abzug erlaubt; ältere Belege tragen allein diesen Boolean.
      */
     vorsteuerAnteil: smallint("vorsteuer_anteil").$type<BasisPoints>(),
-    /** Privatanteil in Prozent (Handy, Internet): nur der Rest ist Aufwand und Vorsteuer */
+    /**
+     * Abgelöst durch Positionen `privatentnahme` in `document_splits` (#1975), nicht mehr füllen: Neue Belege tragen 0.
+     * Altbestand wie bei `category`: Privatanteil in Prozent, nur der Rest ist Aufwand und Vorsteuer.
+     */
     privateShare: smallint("private_share").$type<Prozent>().notNull().default(0),
     /**
      * Gutschrift erstattet bereits Bezahltes (#786), etwa ein Guthaben aus der Jahresabrechnung oder ein Bonus auf eine
@@ -3924,6 +3954,11 @@ export const bankAccounts = pgTable(
      * Zahlungsdienstleister (#3714), nie ein Privatkonto (Check unten)
      */
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
+    /**
+     * Umbuchungen zwischen eigenen Konten ohne Klick als Geldtransit buchen (auto-geldtransit.ts, #4057), wenn beide Konten es
+     * eingeschaltet haben; nur am Bankkonto mit IBAN, nie am Privatkonto (Check unten)
+     */
+    autoTransferEnabled: boolean("auto_transfer_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
     autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
     /**
@@ -3935,6 +3970,7 @@ export const bankAccounts = pgTable(
   },
   (t) => [
     check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} not in ('privat', 'kreditkarte')`),
+    check("bank_accounts_auto_transfer", sql`not ${t.autoTransferEnabled} or ${t.purpose} in ('geschaeft', 'steuer', 'ruecklage')`),
     check(
       "bank_accounts_auto_fee_booking",
       sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
@@ -4118,6 +4154,8 @@ export type BankConnectionAccount = {
   syncedTo: string | null;
   /** Erster Abruf eines Kontos ohne Umsätze in Haben ab diesem Tag statt ab Jahresbeginn (Umzug unter dem Jahr) */
   fetchFrom?: string;
+  /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
+  fetchFromDerived?: true;
 };
 
 /**
@@ -7415,6 +7453,9 @@ export const pspConnections = pgTable(
     zugangGueltigBis: timestamp("zugang_gueltig_bis", { withTimezone: true }),
     /** Erster Tag, den der nächste Abruf holt (Stand des Abrufs, rückt mit jedem Lauf vor) */
     fetchFrom: date("fetch_from").notNull(),
+    /** Lückenlos abgerufener Zeitraum, beide Tage eingeschlossen, auch durch Abrufe ohne neue Umsätze; null: noch kein Abruf seit der Spalte (#4137) */
+    coveredFrom: date("covered_from"),
+    coveredTo: date("covered_to"),
     /** Der in den Einstellungen gewählte erste Tag */
     abrufStart: date("abruf_start").notNull(),
     /** Wie oft der Zeitplan abruft: stuendlich, taeglich oder woechentlich */

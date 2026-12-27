@@ -26,7 +26,7 @@ import {
   SYSTEM_ACTOR,
 } from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
-import { documentFileProblem } from "./belegdatei.ts";
+import { dateiname, documentFileProblem } from "./belegdatei.ts";
 import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
 import { textebeneNachUpload } from "../textebene/index.ts";
@@ -122,7 +122,7 @@ async function applyFields(
     }
     // Neu ausgelesen gilt die ausgelesene Kategorie als Position je Satz, der Privatanteil der Firmendaten gleich
     // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen, nur ihre Kostenstelle bleibt (#3501)
-    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR" };
+    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR", abrechnung: Boolean(fields.abrechnung) };
     const zeilen = mitPositionsvorschlag((fields.positionen ?? []).map(mitSatz), positionen, { ...fields, reverseCharge }, company.privateShares);
     await schreibePositionenMitVorgabe(tx, id, vorgabe, kontierung, amounts, zeilen);
     await tx
@@ -264,7 +264,7 @@ export async function uploadDocument(actor: string, file: { bytes: Uint8Array; f
     actor,
     {
       bytes: file.bytes,
-      filename: file.filename.slice(0, 200),
+      filename: dateiname(file.filename),
       mimeType: type.mimeType,
       note: options.note ?? "",
       reference: options.reference ?? null,
