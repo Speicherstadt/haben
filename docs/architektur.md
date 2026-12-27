@@ -74,6 +74,8 @@ Dazu aus [bausteine](entwicklung.md#pakete-aus-bausteine): `@speicherstadt/auth-
 - `firmenPlz` und `eigeneUstId`: Format der PLZ beider Firmenanschriften und der eigenen USt-IdNr. für Formular und Server ([Firmendaten](einrichtung.md#firmendaten)).
 - `kilometergeld`: Vorgaben für Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)), samt Kurztext der Kachel „Fahrten“.
 - `entfernungspauschale`: ob es unter **Pauschalen** die Wege zur Betriebsstätte gibt. Ohne sie bietet Haben die Art nicht an und bucht sie nicht; vorhandene Einträge bleiben sichtbar und stornierbar.
+- `homeofficePauschale` und `arbeitszimmerPauschale`: dasselbe für Homeoffice-Tage und die Jahrespauschale fürs Arbeitszimmer ([#4073](https://github.com/Speicherstadt/haben/issues/4073)).
+- `gewinnFormular`: Name des Formulars im Text zum Eintragen einer Pauschale, in Deutschland „Anlage EÜR“. Er verlinkt nur mit `inland: "DE"` auf die Jahreserklärung.
 
 Die Regeln zur USt-IdNr. des Kunden, zu § 19 und § 13b UStG gehören nicht zu `Land`.
 
@@ -337,9 +339,10 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Wiederkehrende Rechnungen (`rechnungen/recurring.ts`) | stündlich | `system:wiederkehrend` |
 | Dauerbelege als Beleg „Zu prüfen“ (`belege/dauerbelege-lauf.ts`), gebucht wird nichts | stündlich | `system:dauerbelege` |
 | Kontoabruf über Enable Banking und FinTS (`bank/bank-sync.ts`, `fints-abruf.ts`); verlangt FinTS eine TAN, wartet die Verbindung | je Verbindung höchstens alle 20 Stunden, auch nach einem Fehler (PSD2 erlaubt nur wenige Zugriffe ohne den Nutzer) | `system:bankabruf` |
-| Eindeutige Zahlungseingänge auf ihre Ausgangsrechnung buchen (`bank/auto-zuordnung.ts`), nur für Konten mit eingeschalteter [Automatik](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen), über denselben Weg wie „Bestätigen“ | stündlich und nach jedem Abruf oder Import, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
-| Eindeutige Rücklastschriften buchen (`bank/auto-ruecklastschrift.ts`), an denselben [Bankkonten](bank.md#rücklastschrift-automatisch-zuordnen), über denselben Weg wie „Rechnung wieder öffnen“ | stündlich und nach jedem Abruf oder Import, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
-| PayPal-Gebühren auf die Nebenkosten des Geldverkehrs buchen (`bank/auto-gebuehren.ts`), nur für PayPal-Konten mit eingeschalteter [Automatik](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen) | stündlich und nach jedem Abruf oder Import | `system:bank-zuordnung` |
+| Eindeutige Zahlungseingänge auf ihre Ausgangsrechnung buchen (`bank/auto-zuordnung.ts`), nur für Konten mit eingeschalteter [Automatik](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen), über denselben Weg wie „Bestätigen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
+| Eindeutige Rücklastschriften buchen (`bank/auto-ruecklastschrift.ts`), an denselben [Bankkonten](bank.md#rücklastschrift-automatisch-zuordnen), über denselben Weg wie „Rechnung wieder öffnen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
+| Umbuchungen zwischen eigenen Konten als Geldtransit buchen (`bank/auto-geldtransit.ts`), nur wenn beide Konten den [Haken](bank.md#umbuchungen-automatisch-zuordnen) haben, über denselben Weg wie „Beide Seiten als Geldtransit buchen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
+| PayPal-Gebühren auf die Nebenkosten des Geldverkehrs buchen (`bank/auto-gebuehren.ts`), nur für PayPal-Konten mit eingeschalteter [Automatik](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen) | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen | `system:bank-zuordnung` |
 | Umrechnungskurse des BMF, Umrechnung offener Belege und Entwürfe, danach Buchen der wartenden Belege | stündlich | `system:kurse` |
 | Bestätigung der USt-IdNrn. beim BZSt (`runDueUstIdPruefung`) | höchstens einmal am Tag | `system:ustid` |
 | Umbuchungen geparkter Steuer auf ihren Tag (`umsatzsteuer/freigabe-faellig.ts`) | stündlich | `system:freigaben` |
@@ -380,6 +383,8 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
     - Zeilensicherheit und Regeln (`CREATE RULE`);
     - selbst angelegte Objekte, die Aufrufe von Haben übernehmen können (OID ab 16384, Funktionen mit dem Namen eingebauter, Suchpfad);
     - `session_replication_role = replica` als dauerhafte Vorgabe.
+- **Erklärte Befunde** (`auswertungen/befund-erklaerung.ts`): Ein Vermerk in `integrity_explanations` passt zu einem Befund, wenn Art, Tabelle, Zeile, Nummer, Text und `haben_befund_stand` gleich sind und sein Eintrag im Audit-Log denselben Inhalt und Akteur hat. Diese Funktion hasht, was die Prüfung bei dem Befund vergleicht oder seinetwegen auslässt: Eintrag im Audit-Log, Siegel samt Dokument und die Daten von heute. Sie liefert `NULL`, wo sich nichts erklären lässt. Die Grenze der angezeigten Befunde wächst mit den Vermerken, damit erklärte keinen neuen verdrängen.
+- **Erklärte Befunde nach einem Update:** Ohne Siegel zählen die Daten in allen Formaten, die laut Audit-Log vor dem Vermerk angemeldet waren; aus späteren nur neue Felder ohne ihren Standardwert (`haben_seal_neue_felder`, dieselbe Regel wie `haben_seal_later_problems`). So entwertet ein Update keinen Vermerk und verdeckt auch keine Änderung.
 
 Für Änderungen gilt:
 

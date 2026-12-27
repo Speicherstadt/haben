@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Sperre abgelöster Spalten mit Alt
   beforeAll(async () => {
     await (await setupTestDb()).end();
     sql = await migrationsDb();
-    await migrieren(sql, "0635_abgeloeste_spalten");
+    await migrieren(sql, "0640_abgeloeste_spalten");
     // Festgeschrieben ohne Positionen, und offen mit Aufteilung und Prozentsatz daneben: beides lässt 0352 stehen
     locked = await document("gebucht.pdf", "telefon");
     await sql`update documents set status = 'gebucht', locked_at = now() where id = ${locked}`;

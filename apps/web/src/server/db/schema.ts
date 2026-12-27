@@ -1222,8 +1222,11 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
   /** Die daraus übernommene Rechnung */
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  /** Woher die Datei kam (#297, #2584): Abruf des Postfachs, REST-API oder ein Beleg; bei der API steht in sender der Name des Tokens */
-  herkunft: text("herkunft", { enum: ["email", "api", "beleg"] })
+  /**
+   * Woher die Datei kam (#297, #2584, #4170): Abruf des Postfachs, REST-API, ein Beleg oder selbst hochgeladen; bei der API
+   * steht in sender der Name des Tokens
+   */
+  herkunft: text("herkunft", { enum: ["email", "api", "beleg", "upload"] })
     .notNull()
     .default("email"),
   /** Angaben, die das Fremdsystem über die API mitgeschickt hat; sie füllen das Formular vor, gebucht wird erst nach der Prüfung */
@@ -1428,6 +1431,36 @@ export const auditHashSince = pgTable(
     seq: bigint("seq", { mode: "number" }).notNull(),
   },
   (t) => [check("audit_hash_since_single_row", sql`${t.id} = 1`)],
+);
+
+/**
+ * Vom Inhaber erklärter Befund der Kettenprüfung (#2267), nur anhängen. Wiedererkannt wird er an Art, Tabelle, Zeile,
+ * Eintrag und Text und am Hash über den Stand des Datensatzes beim Vermerk (haben_befund_stand).
+ */
+export const integrityExplanations = pgTable(
+  "integrity_explanations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Art wie in haben_integrity_problems; Kopf der Kette und Sperren lassen sich nicht erklären */
+    kind: text("kind", { enum: ["kette", "siegel", "abgleich"] }).notNull(),
+    tableName: text("table_name").notNull(),
+    rowId: text("row_id").notNull(),
+    /** Nummer im Audit-Log, wenn der Befund eine nennt */
+    auditSeq: bigint("audit_seq", { mode: "number" }),
+    finding: text("finding").notNull(),
+    /** SHA-256 aus haben_befund_stand */
+    stateHash: text("state_hash").notNull(),
+    reason: text("reason").notNull(),
+    /** Benutzer-ID wie im Audit-Log */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("integrity_explanations_row").on(t.tableName, t.rowId),
+    check("integrity_explanations_kind", sql`${t.kind} in ('kette', 'siegel', 'abgleich')`),
+    check("integrity_explanations_state_hash", sql`${t.stateHash} ~ '^[0-9a-f]{64}$'`),
+    check("integrity_explanations_reason", sql`char_length(btrim(${t.reason})) between 1 and 500`),
+  ],
 );
 
 /**
@@ -1800,7 +1833,7 @@ export const contactVersions = pgTable(
 );
 
 /**
- * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon und Funktion. Änderbar (ein Tippfehler); löschbar, solange
+ * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon, Funktion und Abteilung. Änderbar (ein Tippfehler); löschbar, solange
  * kein Angebot, keine Rechnung und keine Vorlage auf die Person zeigt (#3832, #3465), sonst wird sie deaktiviert. Im Entwurf von Rechnung und Angebot wählbar; beim Festschreiben steht der
  * Stand als `ansprechpartner` im Käufer des Belegs, spätere Änderungen an der Person berühren ihn nicht.
  */
@@ -1814,8 +1847,10 @@ export const contactPersons = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull().default(""),
     telefon: text("telefon").notNull().default(""),
-    /** Funktion oder Abteilung, nur in Haben; EN 16931 kennt dafür keinen Term */
+    /** Funktion der Person, nur in Haben; EN 16931 kennt dafür keinen Term. Ältere Einträge nennen hier auch die Abteilung */
     funktion: text("funktion").notNull().default(""),
+    /** Abteilung (#3958), im Empfängerblock des PDF zwischen Firma und Name; leer = keine Zeile */
+    abteilung: text("abteilung").notNull().default(""),
     /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129), frei, etwa „Sehr geehrte Frau Muster“; leer = „Guten Tag“ */
     anrede: text("anrede").notNull().default(""),
     /** Standard-Ansprechpartner (#3880): neue Rechnungen und Angebote wählen ihn vor. Höchstens einer je Kontakt, und nur eine aktive Person */
@@ -3949,6 +3984,11 @@ export const bankAccounts = pgTable(
      * Zahlungsdienstleister (#3714), nie ein Privatkonto (Check unten)
      */
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
+    /**
+     * Umbuchungen zwischen eigenen Konten ohne Klick als Geldtransit buchen (auto-geldtransit.ts, #4057), wenn beide Konten es
+     * eingeschaltet haben; nur am Bankkonto mit IBAN, nie am Privatkonto (Check unten)
+     */
+    autoTransferEnabled: boolean("auto_transfer_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
     autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
     /**
@@ -3960,6 +4000,7 @@ export const bankAccounts = pgTable(
   },
   (t) => [
     check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} not in ('privat', 'kreditkarte')`),
+    check("bank_accounts_auto_transfer", sql`not ${t.autoTransferEnabled} or ${t.purpose} in ('geschaeft', 'steuer', 'ruecklage')`),
     check(
       "bank_accounts_auto_fee_booking",
       sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
@@ -4143,6 +4184,8 @@ export type BankConnectionAccount = {
   syncedTo: string | null;
   /** Erster Abruf eines Kontos ohne Umsätze in Haben ab diesem Tag statt ab Jahresbeginn (Umzug unter dem Jahr) */
   fetchFrom?: string;
+  /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
+  fetchFromDerived?: true;
 };
 
 /**
@@ -7440,6 +7483,9 @@ export const pspConnections = pgTable(
     zugangGueltigBis: timestamp("zugang_gueltig_bis", { withTimezone: true }),
     /** Erster Tag, den der nächste Abruf holt (Stand des Abrufs, rückt mit jedem Lauf vor) */
     fetchFrom: date("fetch_from").notNull(),
+    /** Lückenlos abgerufener Zeitraum, beide Tage eingeschlossen, auch durch Abrufe ohne neue Umsätze; null: noch kein Abruf seit der Spalte (#4137) */
+    coveredFrom: date("covered_from"),
+    coveredTo: date("covered_to"),
     /** Der in den Einstellungen gewählte erste Tag */
     abrufStart: date("abruf_start").notNull(),
     /** Wie oft der Zeitplan abruft: stuendlich, taeglich oder woechentlich */

@@ -1,7 +1,7 @@
 /*
  * Register der abgelösten Spalten: Sie bleiben für Altbestand stehen, neue Werte lehnt die Datenbank ab
  * (haben_reject_retired_column, je Spalte ein Trigger für INSERT und einer für UPDATE). Wer eine Spalte ablöst, trägt sie hier
- * ein und legt die Trigger in einer Migration an; Vorbild ist 0635_abgeloeste_spalten.sql. retired-columns.test.ts prüft das
+ * ein und legt die Trigger in einer Migration an; Vorbild ist 0640_abgeloeste_spalten.sql. retired-columns.test.ts prüft das
  * Verhalten jedes Eintrags und dass Register und Datenbank übereinstimmen.
  */
 export const RETIRED_COLUMNS = [

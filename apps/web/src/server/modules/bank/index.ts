@@ -91,7 +91,8 @@ export { ausbuchbarerRest } from "./ausbuchbarer-rest.ts";
 export { allocateFeesToDocument, feesSchema } from "./sammelzuordnung.ts";
 export { allocatePaymentWithFee, zahlungMitGebuehrSchema } from "./zahlung-gebuehr.ts";
 export { documentBankAllocations } from "./document-allocations.ts";
-export { umsatzauswahl } from "./umsatzauswahl.ts";
+export { kontoDesUmsatzes, umsatzauswahl } from "./umsatzauswahl.ts";
+export { postenJeAufruf } from "./posten-je-aufruf.ts";
 export { offeneUmsaetze } from "./offene-umsaetze.ts";
 export { umsaetzeZumBeleg, umsaetzeZumGespeichertenBeleg } from "./beleg-umsaetze.ts";
 export { bestaetigeVorschlaege } from "./bestaetigen.ts";
@@ -232,6 +233,7 @@ export {
   settlementSchema,
   type SettlementInput,
 } from "./verrechnung.ts";
+export { type ContactTopUp, contactTopUps } from "./guthaben-kontakt.ts";
 export { settleWithTopUp, topUpCandidates, topUpSettlementSchema } from "./guthaben-verrechnung.ts";
 export { bankCsvMappingSchema, csvZuordnungSchema, importCsvZuordnung, importStatementFile, type CsvImportResult } from "./csv-zuordnung.ts";
 export { klaerungView, openConflicts, recordRefusedBatch, resolveConflict, resolveConflictSchema } from "./import-konflikt.ts";
@@ -247,6 +249,7 @@ export {
   MAX_MOVEMENTS,
   type ExternalImportResult,
 } from "./externe-quellen.ts";
+export { abgerufeneZeitraeume } from "./abgerufene-zeitraeume.ts";
 export { abrufbaresKonto, keineExterneQuelle, keineExterneQuelleFuerAbruf } from "./abruf-bindung.ts";
 export { runExistingDuplicateCheck } from "./duplicate-scan.ts";
 export { gezahlteSteuern, letzteVorauszahlungen } from "./gezahlte-steuern.ts";
