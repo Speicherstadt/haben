@@ -430,6 +430,15 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       const { id } = await mahnung("2026-12-11");
       expect((await rechnungen.dunningMailDraft(id)).body).toBe("Fällig war der 01.12.2026.");
     });
+
+    it("fordert im Zahlungslink von Mahnung und Mail nur die fehlende Rate (#1912)", async () => {
+      await sql`update company set zahlungslink = 'https://paypal.me/muster/{betrag}'`;
+      await zugangMit({ "mahnung:de": { subject: "Mahnung", body: "{zahlungslink}" } });
+      await vereinbaren();
+      const { id } = await mahnung("2026-11-10");
+      expect((await rechnungen.dunningMailDraft(id)).body).toBe("https://paypal.me/muster/400.00");
+      expect(gesetzt.mahnungen.at(-1)).toMatchObject({ paymentLink: { vorlage: "https://paypal.me/muster/{betrag}" }, amounts: { total: 40_000 } });
+    });
   });
 
   it("steht mit jeder Änderung im Änderungsprotokoll", async () => {
