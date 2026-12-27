@@ -30,9 +30,11 @@ function parseRow(row: SkontoRow): SkontoStufe | null {
   return percent !== null && days !== null ? { days, percent } : null;
 }
 
+const ausgefuellt = (row: SkontoRow) => row.percent.trim() !== "" || row.days.trim() !== "";
+
 /** Stufen aus dem Formular; ganz leere Zeilen zählen nicht, eine halb ausgefüllte macht das Ganze ungültig */
 export function parseSkontoRows(rows: readonly SkontoRow[]): { stufen: SkontoStufe[]; valid: boolean } {
-  const filled = rows.filter((r) => r.percent.trim() !== "" || r.days.trim() !== "");
+  const filled = rows.filter(ausgefuellt);
   const stufen = filled.map(parseRow);
   return { stufen: stufen.filter((s): s is SkontoStufe => s !== null), valid: stufen.every((s) => s !== null) };
 }
@@ -61,7 +63,7 @@ export function SkontoFields({
   const update = (key: string, patch: Partial<SkontoRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const describedBy = [hint ? `${id}-hint` : null, problem ? `${id}-problem` : null].filter(Boolean).join(" ") || undefined;
   // Lassen sich alle Stufen lesen, passt das Skonto zu etwas anderem nicht: Dann trägt der erste Satz die Meldung, damit der Fokus hinfindet
-  const lesbar = rows.every((row) => parseRow(row) !== null);
+  const traeger = parseSkontoRows(rows).valid ? rows.find(ausgefuellt) : undefined;
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8, gridColumn: "1 / -1" }} aria-describedby={describedBy}>
       {/* Die Legende nimmt nicht am gap des Flex-Containers teil, daher der eigene Abstand */}
@@ -69,8 +71,8 @@ export function SkontoFields({
       {rows.map((row, index) => {
         const stufe = parseRow(row);
         // Ungültig erst mit der Meldung darunter (`problem`), sonst wäre das Feld rot ohne Text (DESIGN.md › Felder)
-        const zeigtFehler = Boolean(problem) && (row.percent.trim() !== "" || row.days.trim() !== "");
-        const traegtMeldung = Boolean(problem) && lesbar && index === 0;
+        const zeigtFehler = Boolean(problem) && ausgefuellt(row);
+        const traegtMeldung = Boolean(problem) && row === traeger;
         const detail = stufe && describe ? describe(stufe) : null;
         return (
           <div key={row.key} className="stack" style={{ gap: 4 }}>

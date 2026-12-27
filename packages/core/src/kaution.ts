@@ -46,7 +46,7 @@ export function kautionBefund({ lines, taxTreatment, currency, variant, skonto }
   if (!MIT_KAUTION.includes(TAX_TREATMENTS[taxTreatment].category))
     return {
       feld: "tax",
-      text: `Eine Kaution geht nur mit Umsatzsteuer „Regulär“, „Kleinunternehmer“ oder einer steuerfreien Leistung. Wähle eine davon ${ODER_LEISTUNG}`,
+      text: `Eine Kaution geht nur mit Umsatzsteuer „Regulär“, „Kleinunternehmer“ oder einer steuerfreien Leistung im Inland. Wähle eine davon ${ODER_LEISTUNG}`,
     };
   // Der Satz gälte für den ganzen Zahlbetrag, die Kaution ist aber in voller Höhe zurückzuzahlen
   if (skonto.length > 0) return { feld: "skonto", text: `Mit einer Kaution geht kein Skonto. Entferne das Skonto ${ODER_LEISTUNG}` };

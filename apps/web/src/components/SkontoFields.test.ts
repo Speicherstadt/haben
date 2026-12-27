@@ -42,12 +42,12 @@ describe("Skontostufe hinzufügen bei der Höchstzahl (#2233)", () => {
 });
 
 describe("Meldung zu lesbaren Stufen (#1664)", () => {
-  const html = (percent: string) =>
+  const html = (percent: string, days = "7") =>
     renderToStaticMarkup(
       createElement(SkontoFields, {
         id: "skonto",
         rows: [
-          { key: "a", percent, days: "7" },
+          { key: "a", percent, days },
           { key: "b", percent: "1", days: "14" },
         ],
         onChange: () => undefined,
@@ -60,6 +60,12 @@ describe("Meldung zu lesbaren Stufen (#1664)", () => {
     const felder = ungueltig(html("2"));
     expect(felder).toHaveLength(1);
     expect(felder[0]).toContain('aria-describedby="skonto-problem"');
+  });
+
+  it("trägt neben einer leeren Zeile die erste ausgefüllte", () => {
+    const felder = ungueltig(html("", ""));
+    expect(felder).toHaveLength(1);
+    expect(felder[0]).toContain('value="1"');
   });
 
   it("bleibt bei einem unlesbaren Satz an diesem", () => {
