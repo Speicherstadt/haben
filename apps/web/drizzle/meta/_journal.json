@@ -4541,15 +4541,22 @@
     {
       "idx": 648,
       "version": "7",
-      "when": 1798402477200,
-      "tag": "0648_datev_exports",
+      "when": 1798402019698,
+      "tag": "0648_zahlungslink",
       "breakpoints": true
     },
     {
       "idx": 649,
       "version": "7",
-      "when": 1798402577046,
-      "tag": "0649_datev_exports_trigger",
+      "when": 1798404521121,
+      "tag": "0649_datev_exports",
+      "breakpoints": true
+    },
+    {
+      "idx": 650,
+      "version": "7",
+      "when": 1798404527639,
+      "tag": "0650_datev_exports_trigger",
       "breakpoints": true
     }
   ]
