@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine verrechnete Korrek
     expect(await euer()).toEqual({ PV: [0, 0], LEHRE: [100_000, 19_000] });
   });
 
-  // Die Zahlung verteilt sich noch auf die ganze Rechnung, je 750,00 €. Bei Soll berichtigt die Verrechnung das, bei Ist bleibt es wie gebucht
+  // Die Zahlung verteilt sich noch auf die ganze Rechnung, je 750,00 €. Bei Soll berichtigt die Verrechnung das, bei Ist erst die nächste Zahlung
   it.each(AUSWAHL)("$kontenrahmen/$versteuerung, Leistung $leistung: erst bezahlt, dann verrechnet", async (fall) => {
     await firma(fall);
     const id = await rechnung([lehre, ohne]);
