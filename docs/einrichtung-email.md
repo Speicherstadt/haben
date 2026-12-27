@@ -7,7 +7,7 @@ description: >-
 
 # E-Mail-Versand
 
-Für [Rechnungen, Angebote und Mahnungen per E-Mail](rechnungen.md#per-e-mail-versenden) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](#e-mail-über-microsoft-365). Wenn die Instanz den Zugang nicht [vorgibt](#zugang-der-instanz), trägst du ihn unter **Einstellungen › E-Mail › E-Mail-Versand** ein:
+Für [Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen per E-Mail](rechnungen.md#per-e-mail-versenden) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](#e-mail-über-microsoft-365). Wenn die Instanz den Zugang nicht [vorgibt](#zugang-der-instanz), trägst du ihn unter **Einstellungen › E-Mail › E-Mail-Versand** ein:
 
 | Feld | Inhalt |
 | --- | --- |
@@ -31,10 +31,10 @@ Zum Ändern anderer Angaben das Passwortfeld leer lassen. Den Zugang einrichten 
 
 ## Signatur
 
-In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot (auch beim Nachfassen) oder Mahnung steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe. Was du dort einträgst, nimm aus den **E-Mail-Vorlagen** heraus, sonst steht es doppelt da. Auch der Standardtext endet mit dem Firmennamen; steht der in der Signatur, leg eine eigene Vorlage ohne ihn an.
+In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot (auch beim Nachfassen), Mahnung oder [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe. Was du dort einträgst, nimm aus den **E-Mail-Vorlagen** heraus, sonst steht es doppelt da. Auch der Standardtext endet mit dem Firmennamen; steht der in der Signatur, leg eine eigene Vorlage ohne ihn an.
 
 - **Logo in der Signatur zeigen** setzt das Logo aus der [Beleggestaltung](beleggestaltung.md) über den Text; ab Werk ist es aus. Es steckt in der E-Mail selbst, wird also nicht aus dem Internet geladen. Fehlt das Logo, geht die E-Mail ohne Bild hinaus.
-- Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du unter **Markenprofil**, für welches der Text gilt; ein leerer Text übernimmt die Signatur für alle Marken. Der Schalter für das Logo gilt für alle Marken, gezeigt wird das Logo aus dem Profil des Belegs.
+- Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du unter **Markenprofil**, für welches der Text gilt; ein leerer Text übernimmt die Signatur für alle Marken. Der Schalter für das Logo gilt für alle Marken, gezeigt wird das Logo aus dem Profil des Belegs, bei der Übersicht aus dem des Kunden.
 - Die [Pflichtangaben](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug) von GmbH, UG und e.K. setzt Haben weiter selbst darunter.
 
 Das Versandformular zeigt vor dem Senden, was Haben anhängt, und die **Test-Mail** kommt mit der Signatur an, die aus der Zeile eines [Markenprofils](#absender-je-marke) mit dessen Signatur.
@@ -47,7 +47,7 @@ Unter **Antworten, Ablage und Erinnerungen** wählst du Antwortadresse, Ordner f
 
 ## Absender je Marke
 
-Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) gehen Rechnungen, Angebote und Mahnungen unter dem Absender ihrer Marke hinaus, über denselben Zugang. In der Karte **Absender je Markenprofil** trägst du je Profil **Absender**, **Absendername** und **Antworten an** ein; was leer bleibt, kommt aus dem E-Mail-Versand. Das Versandformular nennt den Absender der Marke, die **Blindkopie an mich** geht an ihn.
+Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) gehen Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen unter dem Absender ihrer Marke hinaus, über denselben Zugang. In der Karte **Absender je Markenprofil** trägst du je Profil **Absender**, **Absendername** und **Antworten an** ein; was leer bleibt, kommt aus dem E-Mail-Versand. Das Versandformular nennt den Absender der Marke, die **Blindkopie an mich** geht an ihn.
 
 - Dein E-Mail-Anbieter muss die Adresse für den Zugang erlauben, etwa als Alias oder als weitere Absenderadresse. Hat die Marke eine eigene Domain, trag den Anbieter auch dort in **SPF** und **DKIM** ein, sonst landen ihre Mails leicht im Spam. Lehnt er die Adresse ab, sendet Haben nichts und zeigt seine Meldung; unter dem Absender der Firma geht der Beleg nicht ersatzweise hinaus.
 - Schick vor dem ersten Beleg eine **Test-Mail** aus der Zeile des Profils und sieh nach, wer als Absender dasteht. Manche Anbieter, etwa Gmail, setzen statt einer nicht eingerichteten Adresse ohne Meldung die des Kontos ein; das kann Haben nicht erkennen.
@@ -61,7 +61,7 @@ Eigenen Betreff und Text je Marke wählst du in der Karte **E-Mail-Vorlagen** un
 
 Ohne eigenen Zugang in der Instanz oder in den Einstellungen kann dein Betreiber den Versand an dich übernehmen. Hat er den [Systemversand](installation-konfiguration.md#systemversand) eingerichtet, gehen Prüfwert, [Fristerinnerungen](fristen.md#erinnerungen-per-e-mail) und Test-Mail an die Adresse des lokalen Inhabers, bei mehreren an dieselbe wie oben. Haben erinnert sieben Tage und einen Tag vor der Frist. Die Einstellungen zeigen die Adresse und **Test-Mail senden**. Bei SSO kann es mehrere Inhaber geben und Adressänderungen beim Anbieter kommen in Haben nicht zuverlässig an. Dafür brauchst du einen eigenen Mailzugang.
 
-Sobald du deinen eigenen Zugang speicherst, gelten für alle Mails nur noch dieser Zugang und deine Einstellungen, auch bei einem Versandfehler. Entfernst du ihn, greift wieder der Systemversand. Rechnungen, Angebote und Mahnungen brauchen immer deinen eigenen Zugang.
+Sobald du deinen eigenen Zugang speicherst, gelten für alle Mails nur noch dieser Zugang und deine Einstellungen, auch bei einem Versandfehler. Entfernst du ihn, greift wieder der Systemversand. Mails an Kunden brauchen immer deinen eigenen Zugang.
 
 ## E-Mail über Microsoft 365
 

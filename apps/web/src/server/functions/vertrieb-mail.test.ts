@@ -14,11 +14,14 @@ vi.mock("../modules/rechnungen/index.ts", async () => ({
   sendInvoiceMail: send,
   sendDunningMail: send,
   sendQuoteMail: send,
+  sendOffeneRechnungenMail: send,
   invoiceMailDraft: send,
   quoteMailDraft: send,
   dunningMailDraft: send,
+  offeneRechnungenMailDraft: send,
   invoiceMailSchema: (await import("zod")).z.any(),
   outgoingMailSchema: (await import("zod")).z.any(),
+  uebersichtMailSchema: (await import("zod")).z.any(),
 }));
 const mail = await import("../functions/invoice-mail.ts");
 const call = (fn: unknown, data: unknown) =>
@@ -26,7 +29,7 @@ const call = (fn: unknown, data: unknown) =>
 
 describe("Belegversand durch „vertrieb“ (#607)", () => {
   beforeEach(() => vi.clearAllMocks());
-  it.each(["rechnung", "mahnung"])("„vertrieb“ versendet keine %s", async (kind) => {
+  it.each(["rechnung", "mahnung", "uebersicht"])("„vertrieb“ versendet keine %s", async (kind) => {
     await expect(call(mail.sendDocumentMail, { kind, id: "x", mail: {} })).rejects.toThrow("versendet der Inhaber");
     await expect(call(mail.getMailDraft, { kind, id: "x" })).rejects.toThrow("versendet der Inhaber");
     expect(send).not.toHaveBeenCalled();
