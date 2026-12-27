@@ -88,6 +88,28 @@ describe("kost1Ausgleich (#4268)", () => {
     });
   });
 
+  it("behält auch vor, was zu einem Satz nur zum Teil von ihr kommen muss", () => {
+    // Zu 0 % fehlen 557,45 €, „PV“ kann davon 100,00 € abgeben, „LEHRE“ gibt also 457,45 € ab. Von ihren 483,77 € zu 7 % bleiben für die 19 % 26,32 €
+    const entgelt = stand({ 1900: { PV: 59_500, LEHRE: 59_500 }, 0: { PV: 10_000, LEHRE: 100_000 } });
+    const bezahlt = stand({ 1900: { PV: 26_901, LEHRE: 26_901 }, 700: { PV: 72_566, LEHRE: 48_377 }, 0: { PV: 9_043, LEHRE: 45_212 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual({
+      1900: { LEHRE: 53_802 },
+      700: { PV: 69_500, LEHRE: 51_443 },
+      0: { LEHRE: 54_255 },
+    });
+  });
+
+  it("lässt behalten, wer es tauschen kann, wenn einer dritten zu dem Satz etwas fehlt", () => {
+    // Zu 7 % sind 100,00 € zu viel: 120,00 € bei „PV“, 80,00 € bei „LEHRE“, ohne Kostenstelle fehlen 100,00 €. „LEHRE“ kann nur 20,00 € tauschen
+    const entgelt = stand({ 1900: { LEHRE: 2_000, ohne: 10_000 }, 700: { ohne: 10_000 }, 0: { PV: 20_000 } });
+    const bezahlt = stand({ 1900: { LEHRE: 1_000, ohne: 9_000 }, 700: { PV: 12_000, LEHRE: 8_000 }, 0: { PV: 12_000 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual({
+      1900: { ohne: 10_000 },
+      700: { PV: 8_000, LEHRE: 2_000, ohne: 10_000 },
+      0: { PV: 12_000 },
+    });
+  });
+
   it("teilt, was zu einem Satz über das Entgelt hinaus erstattet ist, nach dem Entgelt dort", () => {
     const beide = stand({ 1900: { PV: 10_000, LEHRE: 10_000 }, 700: { PV: 10_000, LEHRE: 10_000 } });
     const ueberzahlt = stand({ 1900: { PV: 41_900, LEHRE: 38_100 }, 700: { LEHRE: -40_000 } });
@@ -97,27 +119,61 @@ describe("kost1Ausgleich (#4268)", () => {
     expect(brutto(kost1Ausgleich(erstattet, nurLehre, nurLehre))).toEqual({ 1900: { PV: 10_000, LEHRE: 30_000 }, 700: { LEHRE: -20_000 } });
   });
 
+  it("lässt einen Satz, der für sich aufgeht, unberührt, auch wenn ein anderer ohne Zahlung sich in sich aufhebt", () => {
+    const entgelt = stand({ 1900: { PV: 119_000 }, 700: { PV: 107_000, LEHRE: -107_000 } });
+    const bezahlt = stand({ 1900: { PV: 100_000, LEHRE: 19_000 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual({ 1900: { PV: 119_000 } });
+  });
+
+  it("bringt einen Nachlass, der zu seinem Satz nicht bezahlt ist, zum höchsten der Sätze, die nicht aufgehen", () => {
+    // Zu 7 % ist nichts bezahlt; „LEHRE“ hat zu den beiden anderen nichts, ihre −50,00 € stehen darum bei den 0 %, zu denen am meisten bezahlt ist
+    const entgelt = stand({ 1900: { PV: 10_000 }, 700: { LEHRE: -5_000 }, 0: { PV: 90_000 } });
+    const bezahlt = stand({ 1900: { PV: 9_000 }, 0: { PV: 86_000 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual({ 1900: { PV: 9_000 }, 0: { PV: 91_000, LEHRE: -5_000 } });
+  });
+
+  it("zieht einen Nachlass, der zu seinem Satz nicht bezahlt ist, dort ab, wo seine Kostenstelle etwas hat", () => {
+    // „LEHRE“ hat nur zu 19 % etwas, dort sind auch 40,00 € zu viel bezahlt: 100,00 € − 50,00 €. „PV“ fehlen zu 0 % 90,00 €, die bekommt sie zu 19 %
+    const entgelt = stand({ 1900: { LEHRE: 10_000 }, 700: { LEHRE: -5_000 }, 0: { PV: 90_000 } });
+    const bezahlt = stand({ 1900: { LEHRE: 14_000 }, 0: { PV: 81_000 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual({ 1900: { LEHRE: 5_000, PV: 9_000 }, 0: { PV: 81_000 } });
+  });
+
+  it("nimmt für einen solchen Nachlass nichts aus einem Satz, der für sich aufgeht", () => {
+    const entgelt = stand({ 1900: { LEHRE: 50_000 }, 700: { LEHRE: -5_000 }, 0: { PV: 30_000 } });
+    const bezahlt = stand({ 1900: { LEHRE: 50_000 }, 0: { PV: 25_000 } });
+    expect(brutto(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual({ 1900: { LEHRE: 50_000 }, 0: { PV: 30_000, LEHRE: -5_000 } });
+  });
+
   it("behält Entgelt und Steuer eines Satzes, die sich durch Rundung aufheben", () => {
     const entgelt = stand({ 1900: { PV: 11_900 } });
     const bezahlt: Kost1JeSatz = new Map([...entgelt, [700, [{ kost1: "PV", base: 1, tax: -1 }]]]);
     expect(kost1Anteile(kost1Ausgleich(bezahlt, entgelt, entgelt))).toEqual(kost1Anteile(bezahlt));
   });
 
-  it("Zufallsstände: Je Satz bleibt das Bezahlte, jede Kostenstelle hat brutto ihr Entgelt mit der Steuer ihres Satzes, und kein Satz weicht mehr ab als nötig", () => {
-    const zufall = zufallsfolge(4268);
-    const verteilt = (betrag: number): Kost1Betrag[] =>
+  /** Zufälliges Entgelt und Bezahltes; zu `unbezahlt` ist nichts bezahlt, das steckt dann in den anderen Sätzen */
+  const zufallsstand = (zufall: (n: number) => number, unbezahlt?: BasisPoints) => {
+    const alsStand = (jeSatz: readonly (readonly Kost1Betrag[])[]) =>
+      stand(Object.fromEntries(SAETZE.map((rate, i) => [rate, Object.fromEntries(jeSatz[i]!.map(({ kost1, betrag }) => [kost1 ?? "ohne", betrag]))])));
+    const berechnet = SAETZE.map(() => KOST1.map((kost1) => ({ kost1, betrag: zufall(3) ? (zufall(5) ? zufall(200_000) : -zufall(20_000)) : 0 })));
+    const summen = berechnet.map((betraege) => betraege.reduce((summe, { betrag }) => summe + betrag, 0));
+    const verschoben = [zufall(80_000) - 40_000, zufall(80_000) - 40_000];
+    const jeSatz = SAETZE.map((_, i) => summen[i]! + (verschoben[i] ?? -verschoben[0]! - verschoben[1]!));
+    const frei = SAETZE.indexOf(unbezahlt ?? SAETZE[0]!);
+    const gezahlt = unbezahlt === undefined ? jeSatz : jeSatz.map((betrag, i) => (i === frei ? 0 : betrag + (i === (frei + 1) % 3 ? jeSatz[frei]! : 0)));
+    const verteilt = gezahlt.map((betrag) =>
       nachKost1(
         betrag,
         KOST1.map((kost1) => ({ kost1, betrag: 1 + zufall(9) })),
-      );
-    const alsStand = (jeSatz: readonly (readonly Kost1Betrag[])[]) =>
-      stand(Object.fromEntries(SAETZE.map((rate, i) => [rate, Object.fromEntries(jeSatz[i]!.map(({ kost1, betrag }) => [kost1 ?? "ohne", betrag]))])));
+      ),
+    );
+    return { entgelt: alsStand(berechnet), bezahlt: alsStand(verteilt), zuViel: gezahlt.map((betrag, i) => betrag - summen[i]!) };
+  };
+
+  it("Zufallsstände: Je Satz bleibt das Bezahlte, jede Kostenstelle hat brutto ihr Entgelt mit der Steuer ihres Satzes, und kein Satz weicht mehr ab als nötig", () => {
+    const zufall = zufallsfolge(4268);
     for (const _ of Array(3_000).keys()) {
-      const berechnet = SAETZE.map(() => KOST1.map((kost1) => ({ kost1, betrag: zufall(3) ? (zufall(5) ? zufall(200_000) : -zufall(20_000)) : 0 })));
-      const verschoben = [zufall(80_000) - 40_000, zufall(80_000) - 40_000];
-      const jeSatz = [verschoben[0]!, verschoben[1]!, -verschoben[0]! - verschoben[1]!];
-      const entgelt = alsStand(berechnet);
-      const bezahlt = alsStand(berechnet.map((betraege, i) => verteilt(betraege.reduce((summe, { betrag }) => summe + betrag, 0) + jeSatz[i]!)));
+      const { entgelt, bezahlt, zuViel } = zufallsstand(zufall);
       const ergebnis = kost1Ausgleich(bezahlt, entgelt, entgelt);
       expect(kost1Anteile(ergebnis)).toEqual(kost1Anteile(bezahlt));
       const umgekehrt = (von: Kost1JeSatz): Kost1JeSatz => new Map([...von].toReversed());
@@ -127,8 +183,52 @@ describe("kost1Ausgleich (#4268)", () => {
       for (const kost1 of KOST1) expect(jeKost1(ergebnis, kost1)).toBe(jeKost1(entgelt, kost1));
       for (const [i, rate] of SAETZE.entries()) {
         const abweichung = KOST1.reduce((summe, kost1) => summe + Math.abs(zu(ergebnis, rate, kost1) - zu(entgelt, rate, kost1)), 0);
-        expect(abweichung).toBe(Math.abs(jeSatz[i]!));
+        expect(abweichung).toBe(Math.abs(zuViel[i]!));
       }
+    }
+  });
+
+  /*
+   * Behalten kann eine Kostenstelle zu einem Satz höchstens, was ihr über ihr Entgelt zugefallen ist, und nur, soweit sie dafür zu einem
+   * anderen etwas abgibt. Zusammen ist das nie mehr als eine Grenze, die die Kostenstellen in zwei Gruppen teilt (größter Fluss, kleinster
+   * Schnitt): Die kleinste davon muss erreicht sein. Noch einmal ausgeglichen ändert sich nichts.
+   */
+  it("Zufallsstände: Wem etwas zugefallen ist, behält zusammen so viel wie möglich, und ein zweiter Ausgleich ändert nichts", () => {
+    const zufall = zufallsfolge(9);
+    const gruppen = [0, 1, 2, 3, 4, 5, 6, 7].map((maske) => KOST1.map((_, i) => (maske & (1 << i)) !== 0));
+    for (const _ of Array(3_000).keys()) {
+      const { entgelt, bezahlt, zuViel } = zufallsstand(zufall);
+      const ergebnis = kost1Ausgleich(bezahlt, entgelt, entgelt);
+      const ueber = (von: Kost1JeSatz, rate: BasisPoints, kost1: string | null) => Math.max(0, zu(von, rate, kost1) - zu(entgelt, rate, kost1));
+      const grenze = (gruppe: readonly boolean[]) =>
+        SAETZE.reduce((summe, rate, i) => {
+          const satz = zuViel[i]!;
+          const teile = KOST1.map((kost1, k) => {
+            if (satz > 0) return gruppe[k] ? ueber(bezahlt, rate, kost1) : 0;
+            return gruppe[k] ? 0 : Math.max(0, zu(entgelt, rate, kost1));
+          });
+          return summe + Math.min(Math.abs(satz), teile[0]! + teile[1]! + teile[2]!);
+        }, 0);
+      const behaelt = SAETZE.flatMap((rate, i) =>
+        zuViel[i]! > 0 ? KOST1.map((kost1) => Math.min(ueber(ergebnis, rate, kost1), ueber(bezahlt, rate, kost1))) : [],
+      ).reduce((summe, betrag) => summe + betrag, 0);
+      expect(behaelt).toBeGreaterThanOrEqual(Math.min(...gruppen.map(grenze)));
+      // Was zu einem Satz über das Entgelt hinaus erstattet ist, teilt sich nach dem Entgelt; nur dann ist es mehr oder ändert sich noch etwas
+      const ueberErstattet = SAETZE.some((rate, i) => -zuViel[i]! > KOST1.reduce((summe, kost1) => summe + Math.max(0, zu(entgelt, rate, kost1)), 0));
+      if (ueberErstattet) continue;
+      expect(behaelt).toBe(Math.min(...gruppen.map(grenze)));
+      expect(brutto(kost1Ausgleich(ergebnis, entgelt, entgelt))).toEqual(brutto(ergebnis));
+    }
+  });
+
+  it("Zufallsstände: Zu einem Satz ohne Zahlung bleibt nichts stehen, und jede Kostenstelle hat trotzdem brutto ihr Entgelt", () => {
+    const zufall = zufallsfolge(3);
+    for (const i of Array(3_000).keys()) {
+      const unbezahlt = SAETZE[i % 3]!;
+      const { entgelt, bezahlt } = zufallsstand(zufall, unbezahlt);
+      const ergebnis = kost1Ausgleich(bezahlt, entgelt, entgelt);
+      expect(ergebnis.get(unbezahlt) ?? []).toEqual([]);
+      for (const kost1 of KOST1) expect(jeKost1(ergebnis, kost1)).toBe(jeKost1(entgelt, kost1));
     }
   });
 });
