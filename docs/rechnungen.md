@@ -217,7 +217,7 @@ Auf allen Geschäftsbriefen einer GmbH oder UG an einen bestimmten Empfänger m�
 
 Angaben zum Kapital sind nicht Pflicht; wer welche macht, muss Stammkapital und ausstehende Einlagen nennen (§ 35a Abs. 1 Satz 2 GmbHG). Haben macht keine.
 
-Haben nimmt die Angaben aus den [Firmendaten](einrichtung.md#firmendaten) und setzt sie in den Fuß aller Belege (Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Steuerbescheinigung), in die E-Rechnung und als Signatur unter E-Mails. Wie sie im Fuß stehen, steht unter [Pflichtangaben in der Fußzeile](beleggestaltung.md#pflichtangaben-einer-gmbh-oder-ug). Die Rechtsform steht nur davor, wenn der Firmenname sie nicht schon nennt (§ 4, § 5a Abs. 1 GmbHG). Die WEEE-Reg.-Nr. aus den Firmendaten steht in jeder Rechtsform im Fuß und in der E-Rechnung, nicht in der Signatur.
+Haben nimmt die Angaben aus den [Firmendaten](einrichtung.md#firmendaten) und setzt sie in den Fuß aller Belege (Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Steuerbescheinigung), in die E-Rechnung und unter E-Mails. Wie sie im Fuß stehen, steht unter [Pflichtangaben in der Fußzeile](beleggestaltung.md#pflichtangaben-einer-gmbh-oder-ug). Die Rechtsform steht nur davor, wenn der Firmenname sie nicht schon nennt (§ 4, § 5a Abs. 1 GmbHG). Die WEEE-Reg.-Nr. aus den Firmendaten steht in jeder Rechtsform im Fuß und in der E-Rechnung, nicht unter E-Mails.
 
 **Hinweis, keine Sperre:** Fehlt etwas, zeigen Firmendaten und Editor einen Hinweis; festschreiben bleibt möglich, etwa für eine Gesellschaft in Gründung ohne Registernummer. Die Rechnung bleibt umsatzsteuerlich gültig, denn § 14 Abs. 4 UStG verlangt die Angaben nicht; fehlende Angaben kann das Registergericht mit Zwangsgeld durchsetzen ([§ 79 Abs. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__79.html)).
 
@@ -355,9 +355,11 @@ An der Rechnung sind es dann gewöhnliche [Anhänge](#zusätzliche-anhänge). Ve
 
 ## Rechnungsliste und Status
 
-Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete.
+Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete. Die Liste zeigt höchstens 500 Rechnungen; Suche, Filter und die Zahlen darüber gelten trotzdem für alle.
 
 Rechts in jeder Zeile lädt **PDF herunterladen** das PDF, **Drucken** öffnet es in einem neuen Tab. Das Menü `⋯` öffnet die Rechnung, legt mit **Kopieren** einen neuen Entwurf an (wie **Kopieren** an der [festgeschriebenen Rechnung](#festgeschriebene-rechnung)) und löscht einen Entwurf nach einer Rückfrage. Am Handy stehen alle diese Aktionen im Menü `⋯`.
+
+Kann der Browser Dateien teilen, steht bei festgeschriebenen Rechnungen auch **Teilen** im Menü und auf der Seite der Rechnung, siehe [Teilen](#teilen).
 
 Wähle ein Jahr, Quartal, einen Monat oder einen eigenen **Zeitraum** nach Rechnungsdatum. Bei Entwürfen zählt das eingetragene Datum. **Offen** umfasst auch teilbezahlte und überfällige Rechnungen. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) zeigt die Auswahl **Alle Markenprofile** auf Wunsch nur die Rechnungen eines Profils; Rechnungen ohne Profil zählen zum Standardprofil, festgeschriebene eines gelöschten stehen nur unter allen. Die Zahl bei **Überfällig** berücksichtigt Zeitraum, Suche und Markenprofil. **Erledigt** zeigt bezahlte, ausgebuchte und stornierte Rechnungen. Stornorechnungen und Korrekturen siehst du nur unter **Alle**. Beim Neuladen, Zurückgehen und Teilen der Adresse bleiben die Filter erhalten. **Filter zurücksetzen** löscht auch die Suche.
 
@@ -377,7 +379,7 @@ Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen
 
 ### Liste als ZIP
 
-**Als ZIP herunterladen (14)** über der Liste packt alle Rechnungen, die der Filter gerade zeigt, etwa die eines Kunden aus einem Quartal:
+**Als ZIP herunterladen (14)** über der Liste packt alle Rechnungen, die der Filter gerade findet, etwa die eines Kunden aus einem Quartal:
 
 - je Rechnung das PDF, bei XRechnung dazu das XML, etwa `2026-04-14_RE-2026-0034-Müller-GmbH.pdf`. Gleiche Namen bekommen `-2`, `-3` angehängt.
 - `rechnungen.csv` mit Nummer, Datum, Name, Netto, Steuer, Brutto (in Euro) und dem Dateinamen. Fehlt eine Datei, steht dort **keine Datei** oder **Datei nicht lesbar**.
@@ -394,6 +396,15 @@ Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen 
 - **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen, den Angaben zu [Pflichtfeldern](rechnungen-texte.md#pflichtfelder) und dem Bezug zu einem Angebot oder zu Lieferscheinen; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
 - Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt bei [eingeblendeter](einrichtung.md#bereiche-ausblenden) Kasse **Barzahlung in der Kasse erfassen** ins Kassenbuch und, mit einem Konto für Umsätze von Hand, **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus).
 - Mit einer [Ablage im Dokumentenarchiv](dokumentenarchiv.md) steht unter den Eckdaten der Stand der Übertragung.
+
+### Teilen
+
+**Teilen** öffnet das Teilen-Menü deines Geräts mit der Rechnung, etwa um sie nach dem Termin per Messenger zu schicken. Es gibt den Punkt auch bei Angeboten, Auftragsbestätigungen und Lieferscheinen und in der Karte **Mahnungen** der Rechnung.
+
+- Geteilt wird dieselbe Datei wie beim Herunterladen, ohne die [Anhänge](#zusätzliche-anhänge), die in der E-Mail als eigene Dateien mitgehen. Bei einer XRechnung gehen PDF und XML mit, denn das XML ist die Rechnung. Chrome und Edge teilen keine XML-Dateien; Haben bietet dort das Herunterladen an.
+- Entwürfe lassen sich nicht teilen. Eine Mahnung auch nicht, solange die Rechnung [vom Mahnen ausgenommen](rechnungen-zahlung.md#vom-mahnen-ausnehmen) ist.
+- Haben erfährt nicht, an wen du teilst und ob es ankommt. Die Rechnung gilt danach nicht als versendet, und unter [Per E-Mail](#per-e-mail-versenden) steht nichts davon.
+- Fehlt der Punkt, kann dein Browser keine Dateien teilen, etwa Firefox am Rechner und unter Android. Außerdem braucht es HTTPS.
 
 ## Zusätzliche Anhänge
 
@@ -424,7 +435,7 @@ Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtu
 4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen. Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht sie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist. Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
 5. **Jetzt senden** verschickt die Mail sofort.
 
-Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug) als Signatur unter den Text.
+Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und bei GmbH, UG und [e.K.](einrichtung.md#eingetragene-kaufleute-ek) die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug); das Formular zeigt beides.
 
 | Format | Anhang |
 | --- | --- |
@@ -449,7 +460,7 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 - Betreff und Text fallen einzeln zurück; unter dem Feld steht, was gilt, wenn es leer bleibt.
 - Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, für welches die Vorlagen gelten. Eine Vorlage des Profils geht der für alle Marken vor, auch der ihrer Art: Die allgemeine Vorlage Rechnung einer Marke gilt vor der Vorlage Abschlagsrechnung für alle Marken. Vorlagen mit eigenem Namen gelten für alle Marken.
 - **Vorlage hinzufügen** legt neben **Standard** weitere Vorlagen mit eigenem Namen an, etwa je Leistung; beim Versand wählst du zwischen ihnen.
-- Die Felder erscheinen erst mit eingerichtetem E-Mail-Zugang; **Entfernen** beim Zugang löscht auch die Vorlagen, die für alle Marken gelten. Absender und Vorlagen der Markenprofile bleiben.
+- Die Felder erscheinen erst mit eingerichtetem E-Mail-Zugang; **Entfernen** beim Zugang löscht auch die Vorlagen und die Signatur, die für alle Marken gelten. Absender, Vorlagen und Signaturen der Markenprofile bleiben.
 - Welche Platzhalter gelten, steht unter [Platzhalter](rechnungen-texte.md#platzhalter).
 
 ## Stornieren und korrigieren
@@ -493,6 +504,14 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 4. Sind [Kostenstellen](buchhaltung.md#kostenstellen) angelegt, unter **Kostenstellen** KOST1 und KOST2 wählen. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern. Mit [Sphären](buchhaltung.md#sphären) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
 5. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
 6. **Übernehmen** und die Rückfrage mit Nummer, Kunde, gewählten Kostenstellen und Betrag bestätigen. Sind Kostenstellen angelegt und keine gewählt, steht dort „ohne Kostenstelle“. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
+
+**Mehrere auf einmal:** Unter **Ausgangsrechnung hochladen** wählst du bis zu 50 PDFs oder ziehst sie auf die Dateiauswahl. Ab zwei Dateien füllst du nichts aus: Sie warten unter **Zu übernehmen**, gebucht ist noch nichts. Eine Liste nennt je Datei die Nummer (nur aus einer E-Rechnung) und was auffällt:
+
+- **Abgelehnt:** kein PDF, leer oder größer als 20 MB; die übrigen kommen trotzdem an.
+- **Dieselbe Datei:** Sie wartet schon, ist übernommen oder ist das Original einer Rechnung in Haben.
+- **Nummer gibt es schon** oder **Nummer doppelt:** Die Datei wartet, prüf sie vor dem Übernehmen.
+
+Eine früher verworfene Datei wartet wieder. Die Liste siehst du nur direkt nach dem Hochladen.
 
 **Das PDF beim Übernehmen:** Sobald die Datei gewählt ist, steht sie neben dem Formular in derselben Seitenansicht [wie ein Beleg](belege.md), nur ohne Wort übernehmen und Fundstellen, auch bei Storno, Korrektur und **Zu übernehmen**; gespeichert oder gebucht ist dabei noch nichts. Am Handy öffnet **Beleg** unten sie, bei wenig Platz oder ausgeblendet **Vorschau** neben der Überschrift. Sind **Ausgangsrechnung hochladen** und **Zu übernehmen** zugleich offen, steht nur die daneben, die zuerst da war.
 

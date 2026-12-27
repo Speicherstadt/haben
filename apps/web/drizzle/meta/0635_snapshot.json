@@ -1,5 +1,5 @@
 {
-  "id": "c3aac0c4-942d-4ed6-bfac-ac01f4d75339",
+  "id": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "prevId": "156d243f-a176-4254-962b-1280d14ce90e",
   "version": "7",
   "dialect": "postgresql",
@@ -7019,6 +7019,13 @@
           "notNull": true,
           "default": "''"
         },
+        "abteilung": {
+          "name": "abteilung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "anrede": {
           "name": "anrede",
           "type": "text",
@@ -7382,13 +7389,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "kundenart": {
-          "name": "kundenart",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ungeklaert'"
         },
         "lieferantennummer": {
           "name": "lieferantennummer",
