@@ -16,7 +16,7 @@ Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angebo
 - Gestaltung: Logo, Akzentfarbe, Schrift, Briefpapier, Fußzeile und Layouts, also alle Karten dieser Seite.
 - Kontaktangaben: **Marke**, **E-Mail**, **Telefon** und **Website**. E-Mail und Telefon ersetzen die aus den [Firmendaten](einrichtung.md#firmendaten), auf dem Blatt und in der E-Rechnung (BT-34, BT-42, BT-43); leer bleiben die der Firma. Marke und Website stehen in den Platzhaltern `{marke}` und `{website}` der [Fußzeile](#fußzeile) und im [Feldvertrag](belegvorlagen.md#felder).
 - **Zahlungskonto**: eines der [weiteren Zahlungskonten](rechnungen-zahlung.md#zahlungskonto); es gilt, wenn am Beleg keins gewählt ist.
-- E-Mails: [Absender](einrichtung-email.md#absender-je-marke) und Vorlagen unter **Einstellungen › E-Mail**.
+- E-Mails: [Absender](einrichtung-email.md#absender-je-marke), Vorlagen und [Signatur](einrichtung-email.md#signatur) unter **Einstellungen › E-Mail**.
 - Texte: eigene Sätze unter **Einstellungen › Belegtexte** und eigene [Standard-Textbausteine](rechnungen-texte.md#standard-je-belegart) für Kopf- und Fußtext.
 - **Kostenstelle (KOST1)** und **Kostenstelle (KOST2)** für den [Umsatz je Marke](#umsatz-je-marke), beide freiwillig; ein Feld steht da, sobald es dafür eine [Kostenstelle](buchhaltung.md#kostenstellen) gibt.
 
@@ -45,6 +45,7 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 
 - Es steht oben im Briefkopf von Rechnungen, Angeboten und Mahnungen, ohne Verzerrung; Größe und Stelle legst du unter [Logo und Blatt](#logo-und-blatt) fest. Es wird sofort gespeichert; **Entfernen** fragt vorher nach.
 - Die Vorschau bei Rechnung, Angebot und Mahnung zeigt es ebenfalls.
+- Auf Wunsch steht es auch in der [Signatur](einrichtung-email.md#signatur) der E-Mails.
 
 ## Akzentfarbe
 
@@ -66,6 +67,7 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 | Logo links, Mitte, rechts | Stelle im Briefkopf; „Mitte“ steht mittig auf dem Blatt, mit [eigenen Rändern](#ränder-neben-dem-briefpapier) mittig dazwischen. Elegant mit Fuß in der Randspalte kennt keine Mitte und setzt das Logo dann rechts; in der Vorschau ist „Mitte“ dort aus. |
 | Falz- und Lochmarken | Striche am linken Rand für den Fensterumschlag nach DIN 5008 |
 | GiroCode | QR-Code für die Überweisung, auf Rechnung und Mahnung |
+| Zahlungslink | Zweiter QR-Code auf Rechnung und Mahnung, sobald in den Firmendaten ein [Zahlungslink](rechnungen-zahlung.md#zahlungslink) steht |
 | Kundennummer | Nur auf dem Blatt; das XML der E-Rechnung nennt sie weiter |
 | Artikelnummer | Spalte „Art.-Nr.“, sobald eine Position eine Nummer hat; nur auf dem Blatt, das XML der E-Rechnung nennt sie weiter (bei einer Position ohne Preis in der Beschreibung ihrer Pauschale) |
 | Spalte USt je Position | Entfällt nur, wenn alle Positionen denselben Steuersatz haben; bei mehreren Sätzen bleibt sie stehen |

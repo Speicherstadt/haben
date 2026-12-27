@@ -74,6 +74,8 @@ Dazu aus [bausteine](entwicklung.md#pakete-aus-bausteine): `@speicherstadt/auth-
 - `firmenPlz` und `eigeneUstId`: Format der PLZ beider Firmenanschriften und der eigenen USt-IdNr. für Formular und Server ([Firmendaten](einrichtung.md#firmendaten)).
 - `kilometergeld`: Vorgaben für Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)), samt Kurztext der Kachel „Fahrten“.
 - `entfernungspauschale`: ob es unter **Pauschalen** die Wege zur Betriebsstätte gibt. Ohne sie bietet Haben die Art nicht an und bucht sie nicht; vorhandene Einträge bleiben sichtbar und stornierbar.
+- `homeofficePauschale` und `arbeitszimmerPauschale`: dasselbe für Homeoffice-Tage und die Jahrespauschale fürs Arbeitszimmer ([#4073](https://github.com/Speicherstadt/haben/issues/4073)).
+- `gewinnFormular`: Name des Formulars im Text zum Eintragen einer Pauschale, in Deutschland „Anlage EÜR“. Er verlinkt nur mit `inland: "DE"` auf die Jahreserklärung.
 
 Die Regeln zur USt-IdNr. des Kunden, zu § 19 und § 13b UStG gehören nicht zu `Land`.
 
@@ -115,10 +117,10 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `kostenstellen` | Eigene Kostenstellen für KOST1 und KOST2 (#313) |
 | `elster` | Zugang, Zertifikat und PIN, Sendesperre und Protokoll jeder Übermittlung (ELSTER-Gateway, siehe [unten](#elster-gateway)) |
 | `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen, die Prüfung des Dateispeichers vor dem Start und die Befehle `haben status`, `haben eric pruefen`, `haben dateien-aufraeumen` und `haben dateien-umstellen` im Image; schreibt keine Tabellen |
-| `mail` | Versand über SMTP oder Microsoft Graph mit Protokoll und Vorlagen |
+| `mail` | Versand über SMTP oder Microsoft Graph mit Protokoll, Vorlagen und Signatur |
 | `buchhaltung` | Hauptbuch (`ledger`, einziger Schreiber des Journals), Gegenbuchungen, Anlagenverzeichnis und AfA, Pauschalen, manuelle Buchungen und Eröffnungen |
 | `fahrtenbuch` | Fahrzeuge, Fahrten und Kilometerstände, betrieblicher Anteil, Export als CSV und PDF; bucht nichts |
-| `textebene` | PDF-Text für die Suche in Belegen, Fremdrechnungen und dem Umzugsarchiv auslesen und nachtragen |
+| `textebene` | PDF-Text für die Suche in Belegen, Fremdrechnungen und dem Umzugsarchiv auslesen und nachtragen, OCR-Text aus dem API-Upload speichern |
 | `rechnungen` | Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen, Anhänge, Nummernkreise, E-Rechnung und Versand; dazu lesend der Zahlungsstand einer Rechnung |
 | `ablage` | Festgeschriebene Rechnungen an ein Dokumentenarchiv übertragen |
 | `leistungen` | Abrechenbare Zeiteinträge je Kunde und ihre Abrechnung als Rechnung |
@@ -229,7 +231,7 @@ Aufheben legt eine Gegenzeile und eine Gegenbuchung an, statt etwas zu löschen.
 
 ## Dateiablage
 
-Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal, Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) und die PDFs der erzeugten Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Lohnabrechnung) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
+Belegdateien, Verträge der Dauerbelege, Unterlagen am Kontakt, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal, Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) und die PDFs der erzeugten Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Lohnabrechnung) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
 
 - Dieselbe Datei wird nur einmal abgelegt; ein zweites Hochladen findet den vorhandenen Beleg.
 - Beim Löschen eines Belegs oder Anhangs entfernt `removeFiles` (`server/datei-entfernen.ts`) die Datei erst nach dem Commit, wenn sie weiterhin ungenutzt ist.
@@ -382,6 +384,8 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
     - Zeilensicherheit und Regeln (`CREATE RULE`);
     - selbst angelegte Objekte, die Aufrufe von Haben übernehmen können (OID ab 16384, Funktionen mit dem Namen eingebauter, Suchpfad);
     - `session_replication_role = replica` als dauerhafte Vorgabe.
+- **Erklärte Befunde** (`auswertungen/befund-erklaerung.ts`): Ein Vermerk in `integrity_explanations` passt zu einem Befund, wenn Art, Tabelle, Zeile, Nummer, Text und `haben_befund_stand` gleich sind und sein Eintrag im Audit-Log denselben Inhalt und Akteur hat. Diese Funktion hasht, was die Prüfung bei dem Befund vergleicht oder seinetwegen auslässt: Eintrag im Audit-Log, Siegel samt Dokument und die Daten von heute. Sie liefert `NULL`, wo sich nichts erklären lässt. Die Grenze der angezeigten Befunde wächst mit den Vermerken, damit erklärte keinen neuen verdrängen.
+- **Erklärte Befunde nach einem Update:** Ohne Siegel zählen die Daten in allen Formaten, die laut Audit-Log vor dem Vermerk angemeldet waren; aus späteren nur neue Felder ohne ihren Standardwert (`haben_seal_neue_felder`, dieselbe Regel wie `haben_seal_later_problems`). So entwertet ein Update keinen Vermerk und verdeckt auch keine Änderung.
 
 Für Änderungen gilt:
 

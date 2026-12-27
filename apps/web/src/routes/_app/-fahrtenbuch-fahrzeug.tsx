@@ -10,8 +10,6 @@ import { Select } from "../../components/Select.tsx";
 import { Trait } from "../../components/Status.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
-import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
-import { useFokusZurueck } from "../../lib/use-fokus-zurueck.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { type getFahrtenbuch, saveVehicleFn } from "../../server/functions/fahrtenbuch.ts";
 
@@ -57,8 +55,6 @@ export function FahrzeugDialog({
     licensePlate: licensePlate.trim() === "" ? "Trag das Kennzeichen ein." : null,
     assignment: assignment ? null : "Wähl, ob das Fahrzeug privat oder betrieblich ist.",
   });
-  useFokusZurueck();
-  useFokusNachSperre(busy);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

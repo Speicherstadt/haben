@@ -60,6 +60,7 @@ export {
 } from "./accounts.ts";
 export { sachkontoAuswahl } from "./sachkonto.ts";
 export { setDefaultAccount, defaultAccountSchema } from "./standardkonto.ts";
+export { testkonten } from "./testdaten.ts";
 export { importStatement, type ImportResult, storeStatement, UnbekannteCsvError } from "./statement-import.ts";
 export { abrufNachStilllegungAblehnen } from "./datei-stilllegung.ts";
 export {
@@ -77,6 +78,7 @@ export { addAllocationFile, allocationFile } from "./allocation-files.ts";
 export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-notes.ts";
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
+export { type DauerbelegPreis, umsaetzeMitNeuemPreis, type UmsaetzeMitNeuemPreis } from "./dauerbeleg-preis.ts";
 export { umsaetzeMitStand, umsatzMitStand, type UmsatzMitStand } from "./umsatz-stand.ts";
 export { openItems } from "./offene-posten.ts";
 export { korrekturStaende, restNachKorrekturen, type StandDerKorrektur } from "./rest-nach-korrekturen.ts";
@@ -150,6 +152,7 @@ export {
 export {
   addDocumentCashEntry,
   addImportedCashEntries,
+  cashBalance,
   cashBook,
   cashBookCsv,
   cashBookFile,
@@ -203,6 +206,7 @@ export {
 export { letzterEintragVonHand } from "./datei-von-hand.ts";
 export { vonHandVorlage, type VonHandVorlage, type ZahlungsZiel, zahlungsZielSchema } from "./von-hand-zahlung.ts";
 export { addCashEntryFile, cashEntryFile, cashEntryFiles, cashVoucherFile } from "./cash-files.ts";
+export { cashCountFile, cashCountInputSchema, cashCounts, cashCountsPdf, createCashCount, latestCashCount } from "./cash-count.ts";
 export { lockCash } from "./cash-lock.ts";
 export { cashIncomeInputSchema, createCashIncome, type CashIncomeInput } from "./cash-income.ts";
 export {

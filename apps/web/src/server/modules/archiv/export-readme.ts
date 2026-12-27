@@ -14,7 +14,11 @@ const KASSE = `kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahre
                          („nein“: keine Datei, Papier ist möglich).
 kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbestand.
 kasse/belege/<Nr.>/      Nur wenn vorhanden: Dateien zu Einlagen, Entnahmen und Geld von
-                         oder zur Bank, je Nummer im Kassenbuch ein Ordner.`;
+                         oder zur Bank, je Nummer im Kassenbuch ein Ordner.
+kasse/zaehlprotokolle.pdf
+                         Nur wenn vorhanden: Zählprotokolle der Kasse, je Zählung eine
+                         Seite mit Scheinen und Münzen, Bestand laut Kassenbuch
+                         und Differenz.`;
 
 /** Abschnitt der Ordnerliste zu fahrtenbuch/ */
 const FAHRTENBUCH = `fahrtenbuch/<Fahrzeug>.csv
@@ -69,6 +73,11 @@ belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und
                          ursprünglichem Dateinamen.
+belege/bewirtung/        Nur wenn vorhanden: Bewirtungsbelege als PDF, Angaben und
+                         Rechnung zusammen, beim Export erzeugt.
+belege/bewirtung.csv     Nur wenn vorhanden: jede Fassung der Angaben zur Bewirtung
+                         mit Anlass, Teilnehmern, Ort, Tag, Höhe und Trinkgeld,
+                         dazu Person, Zeitpunkt und ob sie nach dem Buchen kam.
 belege/verrechnungen.csv Nur wenn vorhanden: Verrechnungen zweier Eingangsbelege ohne
                          Zahlung (etwa eine Gutschrift gegen eine Rechnung), je
                          Verrechnung beide Seiten mit Datum, Betrag und Grund;
@@ -243,8 +252,8 @@ pruefsummen.sha256       SHA-256 jeder Datei in diesem Archiv.
 ORIGINALE
 
 PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale, unverändert.
-Ausgenommen sind kasse/kassenbuch.pdf und die PDFs in fahrtenbuch/, die beim
-Erstellen des Archivs entstehen.
+Ausgenommen sind kasse/kassenbuch.pdf, kasse/zaehlprotokolle.pdf und die PDFs
+in fahrtenbuch/, die beim Erstellen des Archivs entstehen.
 Die SHA-256-Werte in rechnungen.csv und belege.csv wurden beim Festschreiben bzw.
 Hochladen berechnet und müssen zu den Dateien passen.
 

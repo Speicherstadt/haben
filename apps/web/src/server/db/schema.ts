@@ -66,6 +66,7 @@ import {
   DEFAULT_QUOTE_REMINDER_DAYS,
   E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
+  KUNDENART_KEYS,
   type MailNamedTemplate,
   type MailTemplates,
   type SkontoStufe,
@@ -80,6 +81,7 @@ import {
   type LstaKennzahlen,
   type SvBeitraege,
   type BasisPoints,
+  type CashPieces,
   type Cents,
   type KirchensteuerSatz,
   type Millis,
@@ -191,6 +193,9 @@ export const company = pgTable(
      */
     zahlungssatz: text("zahlungssatz").notNull().default(""),
     schlusssatzAngebot: text("schlusssatz_angebot").notNull().default(""),
+    /** Zahlungslink eines Zahlungsdienstes (#1912) mit Platzhaltern (packages/core/src/zahlungslink.ts) und seine Beschriftung; leer = keiner */
+    zahlungslink: text("zahlungslink").notNull().default(""),
+    zahlungslinkText: text("zahlungslink_text").notNull().default(""),
     /** Eigene Belegtexte je stabilem Slug und Sprache; leere Überschreibung gilt als Standardtext. */
     belegtexte: jsonb("belegtexte").$type<Record<string, Partial<Record<"de" | "en", string>>>>().notNull().default({}),
     /** Vorgabe für das Skonto neuer Rechnungen, je Stufe Frist in Tagen und Satz in Basispunkten; leer = kein Skonto */
@@ -258,6 +263,11 @@ export const company = pgTable(
      * diesen Kreditor; null = der Export lehnt sie ab. Freigehalten in reserved_ledger_accounts, so bekommt ihn kein Kontakt.
      */
     datevSammelkreditor: integer("datev_sammelkreditor"),
+    /**
+     * Beim Vergeben eines Personenkontos die Kunden- bzw. Lieferantennummer nehmen, wenn sie passt und frei ist (#4174);
+     * ändert keine vergebene Nummer
+     */
+    datevPersonenkontoAusNummer: boolean("datev_personenkonto_aus_nummer").notNull().default(false),
     /**
      * Früheres Stichjahr (#542). Haben liest es nicht mehr (#1116): Migration 0275 hat es nach journal_umstellung übernommen.
      * Die Spalte bleibt, damit eine Instanz, die die Prüfung beim Update nicht besteht, auf derselben Datenbank mit der
@@ -536,7 +546,7 @@ export const vatReturns = pgTable(
 /**
  * Voranmeldungszeitraum (§ 18 Abs. 2 UStG), wie ihn das Finanzamt festgelegt hat: ab Jahr und Monat (1, 4, 7 oder 10)
  * monatlich, vierteljährlich oder keine Voranmeldung. Ein Jahr ohne Zeile übernimmt die letzte Einstellung davor, ganz
- * ohne Zeile gilt monatlich.
+ * ohne Zeile gilt monatlich. Wer das ganze Jahr befreit ist, kann die Zusammenfassende Meldung jährlich abgeben (§ 18a Abs. 9 UStG).
  */
 export const vatFrequencies = pgTable(
   "vat_frequencies",
@@ -544,9 +554,15 @@ export const vatFrequencies = pgTable(
     year: smallint("year").notNull(),
     fromMonth: smallint("from_month").notNull().default(1),
     frequency: text("frequency", { enum: ["monatlich", "vierteljaehrlich", "keine"] }).notNull(),
+    /** Zusammenfassende Meldung nur für das Kalenderjahr statt je Quartal; nur bei Befreiung */
+    zmJaehrlich: boolean("zm_jaehrlich").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.year, t.fromMonth] }), check("vat_frequencies_from_month", sql`${t.fromMonth} in (1, 4, 7, 10)`)],
+  (t) => [
+    primaryKey({ columns: [t.year, t.fromMonth] }),
+    check("vat_frequencies_from_month", sql`${t.fromMonth} in (1, 4, 7, 10)`),
+    check("vat_frequencies_zm_jaehrlich", sql`not ${t.zmJaehrlich} or ${t.frequency} = 'keine'`),
+  ],
 );
 
 /**
@@ -595,7 +611,7 @@ export const zmSubmissions = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     year: smallint("year").notNull(),
-    /** Meldezeitraum wie in vat_returns: 1–12 Monate, 41–44 Kalendervierteljahre */
+    /** Meldezeitraum wie in vat_returns: 1–12 Monate, 41–44 Kalendervierteljahre; dazu 45 das Kalenderjahr (§ 18a Abs. 9 UStG) */
     month: smallint("month").notNull(),
     /** Berichtigte Meldung (meldeart 11) */
     berichtigt: boolean("berichtigt").notNull().default(false),
@@ -614,7 +630,7 @@ export const zmSubmissions = pgTable(
   },
   (t) => [
     index("zm_submissions_period").on(t.year, t.month),
-    check("zm_submissions_month", sql`(${t.month} between 1 and 12) or (${t.month} between 41 and 44)`),
+    check("zm_submissions_month", sql`(${t.month} between 1 and 12) or (${t.month} between 41 and 45)`),
   ],
 );
 
@@ -622,14 +638,14 @@ export const zmSubmissions = pgTable(
  * Abgabevermerk einer Zusammenfassenden Meldung, die außerhalb von Haben abgegeben wurde (Mein ELSTER, BZStOnline-Portal,
  * #2727): Tag der Abgabe, Transferticket oder Vorgangsnummer, die Meldezeilen, die Haben beim Vermerk zeigte, und das
  * Übermittlungsprotokoll als PDF im Dokumentenspeicher (SHA-256). Der Vermerk zählt wie die erste Echtübermittlung;
- * nur anhängen, je Quartal höchstens einer.
+ * nur anhängen, je Quartal bzw. Jahr höchstens einer.
  */
 export const zmFilings = pgTable(
   "zm_filings",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     year: smallint("year").notNull(),
-    /** Kalendervierteljahr 41–44; auch bei Monatsmeldungen ein Vermerk je Quartal */
+    /** Kalendervierteljahr 41–44, auch bei Monatsmeldungen ein Vermerk je Quartal; 45 das Kalenderjahr */
     month: smallint("month").notNull(),
     /** Tag der Abgabe laut Protokoll; bei Monatsmeldungen der Tag der letzten */
     filedOn: date("filed_on", { mode: "string" }).notNull(),
@@ -646,7 +662,7 @@ export const zmFilings = pgTable(
     uniqueIndex("zm_filings_period").on(t.year, t.month),
     uniqueIndex("zm_filings_kennung").on(t.kennung),
     index("zm_filings_sha256").on(t.sha256),
-    check("zm_filings_month", sql`${t.month} between 41 and 44`),
+    check("zm_filings_month", sql`${t.month} between 41 and 45`),
   ],
 );
 
@@ -1103,6 +1119,10 @@ export const mailSettings = pgTable(
     templates: jsonb("templates").$type<MailTemplates>().notNull().default({}),
     /** Weitere Vorlagen mit eigenem Namen je Art und Sprache, zur Wahl beim Versand (#2501, mailTemplateChoices in @haben/core) */
     namedTemplates: jsonb("named_templates").$type<MailNamedTemplate[]>().notNull().default([]),
+    /** Signatur unter Mails an Kunden (#4021), reiner Text; leer: keine. Ein Markenprofil kann eine eigene haben (letterhead_profiles) */
+    signature: text("signature").notNull().default(""),
+    /** Logo des Markenprofils über der Signatur, als eingebettetes Bild (modules/mail/signatur.ts) */
+    signatureLogo: boolean("signature_logo").notNull().default(false),
     /** Kopf der Kette im Audit-Log wöchentlich an reminder_to, damit er außerhalb des Servers liegt */
     pruefwertMail: boolean("pruefwert_mail").notNull().default(true),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1362,6 +1382,25 @@ export const cashEntryFiles = pgTable(
   (t) => [uniqueIndex("cash_entry_files_unique").on(t.cashEntryId, t.sha256), index("cash_entry_files_sha256").on(t.sha256)],
 );
 
+/** Gezählte Kasse (#3364) mit dem Bestand laut Kassenbuch in diesem Moment. Nur anhängen; die Differenz ergibt sich und wird nicht gebucht. */
+export const cashCounts = pgTable(
+  "cash_counts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Uhrzeit beim Schreiben, nicht der Beginn der Transaktion: Die wartet womöglich auf die Sperre der Kasse */
+    countedAt: timestamp("counted_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    createdBy: text("created_by").notNull(),
+    /** Anzahl je Schein und Münze, nur was in der Kasse lag */
+    pieces: jsonb("pieces").$type<CashPieces[]>().notNull(),
+    counted: bigint("counted", { mode: "number" }).$type<Cents>().notNull(),
+    expected: bigint("expected", { mode: "number" }).$type<Cents>().notNull(),
+    /** Höchste laufende Nummer im Kassenbuch beim Zählen; null, solange es keine Zeile hat */
+    lastCashNumber: integer("last_cash_number"),
+    note: text("note").notNull().default(""),
+  },
+  (t) => [check("cash_counts_counted", sql`${t.counted} >= 0`)],
+);
+
 /**
  * Jede Änderung mit altem und neuem Wert, per Trigger befüllt, nur anhängen. Jeder Eintrag ist mit seinem
  * Vorgänger verkettet: row_hash = SHA-256(prev_hash || Inhalt), berechnet vom Trigger in der Datenbank.
@@ -1433,6 +1472,36 @@ export const auditHashSince = pgTable(
     seq: bigint("seq", { mode: "number" }).notNull(),
   },
   (t) => [check("audit_hash_since_single_row", sql`${t.id} = 1`)],
+);
+
+/**
+ * Vom Inhaber erklärter Befund der Kettenprüfung (#2267), nur anhängen. Wiedererkannt wird er an Art, Tabelle, Zeile,
+ * Eintrag und Text und am Hash über den Stand des Datensatzes beim Vermerk (haben_befund_stand).
+ */
+export const integrityExplanations = pgTable(
+  "integrity_explanations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Art wie in haben_integrity_problems; Kopf der Kette und Sperren lassen sich nicht erklären */
+    kind: text("kind", { enum: ["kette", "siegel", "abgleich"] }).notNull(),
+    tableName: text("table_name").notNull(),
+    rowId: text("row_id").notNull(),
+    /** Nummer im Audit-Log, wenn der Befund eine nennt */
+    auditSeq: bigint("audit_seq", { mode: "number" }),
+    finding: text("finding").notNull(),
+    /** SHA-256 aus haben_befund_stand */
+    stateHash: text("state_hash").notNull(),
+    reason: text("reason").notNull(),
+    /** Benutzer-ID wie im Audit-Log */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("integrity_explanations_row").on(t.tableName, t.rowId),
+    check("integrity_explanations_kind", sql`${t.kind} in ('kette', 'siegel', 'abgleich')`),
+    check("integrity_explanations_state_hash", sql`${t.stateHash} ~ '^[0-9a-f]{64}$'`),
+    check("integrity_explanations_reason", sql`char_length(btrim(${t.reason})) between 1 and 500`),
+  ],
 );
 
 /**
@@ -1521,6 +1590,8 @@ export const contacts = pgTable(
     isSupplier: boolean("is_supplier").notNull().default(false),
     /** Sammelkontakt (#3442): ein Kunde, dem Fremdrechnungen an Privatkunden ohne USt-IdNr. zugeordnet werden; nur für Kunden */
     isSammelkontakt: boolean("is_sammelkontakt").notNull().default(false),
+    /** Privatperson oder Rechtsform (#781), nur von Hand gepflegt; „ungeklaert“ = noch nicht eingeordnet, auch bei Kontakten von vorher */
+    kundenart: text("kundenart", { enum: KUNDENART_KEYS }).notNull().default("ungeklaert"),
     /** Nummer beim Lieferanten bzw. eigene Lieferantennummer, frei */
     lieferantennummer: text("lieferantennummer"),
     name: text("name").notNull(),
@@ -1583,8 +1654,8 @@ export const contacts = pgTable(
      * DATEV-Personenkonten für den Buchungsstapel (#327), getrennt von Kunden- und Lieferantennummer; beide an einem
      * Kontakt möglich. Bereiche bei vierstelligen Sachkonten nach DATEV-Kontenrahmen SKR 03/04 2026, S. 36.
      */
-    debitorNr: integer("debitor_nr").unique(),
-    kreditorNr: integer("kreditor_nr").unique(),
+    debitorNr: integer("debitor_nr"),
+    kreditorNr: integer("kreditor_nr"),
     /** Bevorzugtes Zahlungskonto für Rechnungen und Angebote an diesen Kunden (#1887); null = Standard aus den Firmendaten */
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),
     /** Markenprofil für Rechnungen und Angebote an diesen Kunden (#245); null = Standardprofil */
@@ -1619,6 +1690,10 @@ export const contacts = pgTable(
     index("contacts_email_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.email)} gin_trgm_ops`),
     index("contacts_ort_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ort)} gin_trgm_ops`),
     index("contacts_ust_id_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ustId)} gin_trgm_ops`),
+    // Nur über vergebene Nummern: Ein Index über alle Zeilen machte die Nummer für Postgres zum Schlüssel des Kontakts, und wer
+    // sie schreibt, wartete auf jeden Vorgang, der gerade neu auf den Kontakt verweist (#4049)
+    uniqueIndex("contacts_debitor_nr_unique").on(t.debitorNr).where(sql`${t.debitorNr} is not null`),
+    uniqueIndex("contacts_kreditor_nr_unique").on(t.kreditorNr).where(sql`${t.kreditorNr} is not null`),
     check("contacts_debitor_nr_bereich", sql`${t.debitorNr} between 10000 and 69999`),
     check("contacts_kreditor_nr_bereich", sql`${t.kreditorNr} between 70000 and 99999`),
     check("contacts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
@@ -1893,6 +1968,36 @@ export const contactNotes = pgTable(
     check("contact_notes_text", sql`length(btrim(${t.text})) > 0`),
     check("contact_notes_origin", sql`(${t.source} is null) = (${t.externalId} is null)`),
     check("contact_notes_updated", sql`(${t.updatedBy} is null) = (${t.updatedAt} is null)`),
+  ],
+);
+
+/**
+ * Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht: PDF oder Bild im Dokumentenspeicher mit Bezeichnung und
+ * Datum. Außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, geht mit keiner E-Mail hinaus. Die Datei selbst ist
+ * fest, Bezeichnung und Datum sind änderbar. Die Steuerberatung sieht Unterlagen nicht (export-audit.ts).
+ */
+export const contactFiles = pgTable(
+  "contact_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    label: text("label").notNull(),
+    /** Tag der Unterlage, etwa der Unterschrift */
+    date: date("date").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("contact_files_contact_sha256").on(t.contactId, t.sha256),
+    index("contact_files_sha256").on(t.sha256),
+    check("contact_files_label", sql`length(btrim(${t.label})) > 0`),
   ],
 );
 
@@ -2924,6 +3029,8 @@ export const letterheadProfiles = pgTable(
     mailReplyTo: text("mail_reply_to").notNull().default(""),
     /** Vorlagen der E-Mails wie mail_settings.templates; was fehlt, kommt von dort */
     mailTemplates: jsonb("mail_templates").$type<MailTemplates>().notNull().default({}),
+    /** Signatur der E-Mails wie mail_settings.signature (#4021); leer = die von dort */
+    mailSignature: text("mail_signature").notNull().default(""),
     /** Belegtexte wie company.belegtexte (#3630); was fehlt, kommt aus den Firmendaten */
     belegtexte: jsonb("belegtexte").$type<Record<string, Partial<Record<"de" | "en", string>>>>().notNull().default({}),
     /** KOST1 und KOST2 für neue Rechnungspositionen der Marke, für den Umsatz je Marke; null = keine Vorgabe */
@@ -3864,9 +3971,9 @@ export const documentSplits = pgTable(
 );
 
 /**
- * Ausgelesener Text von Dateien für die Suche (#2160, docs/adr/suche-pdf-text.md). Abgeleitet und neu erzeugbar, deshalb
- * außerhalb jedes Siegels. Je Quelle eine Spalte mit Fremdschlüssel, genau eine gesetzt: Mit der Datei geht auch ihr
- * Text, gefunden wird nichts Verwaistes.
+ * Text von Dateien für die Suche (#2160, docs/adr/suche-pdf-text.md). Abgeleitet und bis auf den OCR-Text aus der API
+ * (#1685) neu erzeugbar, deshalb außerhalb jedes Siegels. Je Quelle eine Spalte mit Fremdschlüssel, genau eine gesetzt:
+ * Mit der Datei geht auch ihr Text, gefunden wird nichts Verwaistes.
  */
 export const fileTexts = pgTable(
   "file_texts",
@@ -3888,8 +3995,8 @@ export const fileTexts = pgTable(
       .unique()
       .references(() => legacyOrderFiles.id, { onDelete: "cascade" }),
     /**
-     * Herkunft des Texts, eine offene Liste (`HERKUNFT_TEXTEBENE`, später etwa die KI-Auslesung): Eine neue Herkunft
-     * braucht keine Migration bestehender Einträge
+     * Herkunft des Texts, eine offene Liste (`HERKUNFT_TEXTEBENE`, `HERKUNFT_API_OCR`): Eine neue Herkunft braucht keine
+     * Migration bestehender Einträge
      */
     source: text("source").notNull(),
     /** Leer bei einem Scan ohne Textebene; eine andere Herkunft darf ihn später füllen, Text aus der Textebene geht vor */
@@ -4672,6 +4779,47 @@ export const documentIbanDecisions = pgTable(
     check("document_iban_decisions_abweichend", sql`${t.kontaktIban} is null or ${t.kontaktIban} <> ${t.rechnungsIban}`),
     // Ohne IBAN im Kontakt gibt es nur die Bestätigung der IBAN aus der E-Rechnung
     check("document_iban_decisions_bestaetigt", sql`${t.kontaktIban} is not null or ${t.wahl} = 'e-rechnung'`),
+  ],
+);
+
+/**
+ * Angaben zur Bewirtung eines Belegs (#4055, § 4 Abs. 5 Satz 1 Nr. 2 EStG): Anlass, Teilnehmer, Ort und Tag, dazu Höhe und
+ * Trinkgeld, wie sie beim Eintragen galten. Außerhalb des versiegelten Belegs, damit sie sich auch nach dem Buchen ergänzen
+ * lassen. Nur anhängen: Die jüngste Zeile gilt, `confirmed` macht sie zur Bestätigung durch `created_by`.
+ */
+export const documentHospitality = pgTable(
+  "document_hospitality",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Reihenfolge der Fassungen: zwei Zeilen einer Transaktion hätten denselben Zeitstempel */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+    /**
+     * Beleg, ohne Fremdschlüssel: Ein Entwurf lässt sich löschen, seine Fassungen bleiben wie jede nur anhängbare Zeile
+     * stehen, sonst meldete die Manipulationserkennung sie als entfernt
+     */
+    documentId: uuid("document_id").notNull(),
+    occasion: text("occasion").notNull(),
+    /** Alle Teilnehmer, auch wer bewirtet hat */
+    participants: text("participants").array().notNull(),
+    place: text("place").notNull(),
+    day: date("day", { mode: "string" }),
+    /** Höhe der Bewirtung mit Trinkgeld in Cent, in der Währung des Belegs */
+    gross: bigint("gross", { mode: "number" }).$type<Cents>().notNull(),
+    /** Darin das Trinkgeld in Cent */
+    tip: bigint("tip", { mode: "number" }).$type<Cents>().notNull(),
+    currency: text("currency").notNull(),
+    confirmed: boolean("confirmed").notNull(),
+    /** Wer die Fassung geschrieben oder bestätigt hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("document_hospitality_document").on(t.documentId, t.seq),
+    check("document_hospitality_laenge", sql`char_length(${t.occasion}) <= 500 and char_length(${t.place}) <= 200 and cardinality(${t.participants}) <= 100`),
+    check(
+      "document_hospitality_bestaetigt",
+      sql`not ${t.confirmed} or (${t.occasion} <> '' and ${t.place} <> '' and ${t.day} is not null and cardinality(${t.participants}) >= 2)`,
+    ),
   ],
 );
 

@@ -83,6 +83,7 @@ import { Route as AppEinstellungenUmzugRouteImport } from './routes/_app/einstel
 import { Route as AppEinstellungenVerfahrensdokumentationRouteImport } from './routes/_app/einstellungen_.verfahrensdokumentation'
 import { Route as AppJahreserklaerungIndexRouteImport } from './routes/_app/jahreserklaerung/index'
 import { Route as AppJahreserklaerungJahrRouteImport } from './routes/_app/jahreserklaerung/$jahr'
+import { Route as AppKasseZaehlenRouteImport } from './routes/_app/kasse_.zaehlen'
 import { Route as AppKontakteIndexRouteImport } from './routes/_app/kontakte/index'
 import { Route as AppKontakteIdRouteImport } from './routes/_app/kontakte/$id'
 import { Route as AppKontakteNeuRouteImport } from './routes/_app/kontakte/neu'
@@ -112,6 +113,7 @@ import { Route as ApiBankbelegIdRouteImport } from './routes/api/bankbeleg/$id'
 import { Route as ApiBelegIdRouteImport } from './routes/api/beleg/$id'
 import { Route as ApiBelegeTeilenRouteImport } from './routes/api/belege/teilen'
 import { Route as ApiBetreiberDateiRouteImport } from './routes/api/betreiber.$datei'
+import { Route as ApiBewirtungsbelegIdRouteImport } from './routes/api/bewirtungsbeleg/$id'
 import { Route as ApiCarddavSplatRouteImport } from './routes/api/carddav/$'
 import { Route as ApiDatevJahrRouteImport } from './routes/api/datev/$jahr'
 import { Route as ApiDauerbelegIdRouteImport } from './routes/api/dauerbeleg/$id'
@@ -138,10 +140,12 @@ import { Route as ApiRechnungsanhangIdRouteImport } from './routes/api/rechnungs
 import { Route as ApiStandardanhangIdRouteImport } from './routes/api/standardanhang/$id'
 import { Route as ApiSvProtokollIdRouteImport } from './routes/api/sv-protokoll/$id'
 import { Route as ApiUeberweisungIdRouteImport } from './routes/api/ueberweisung/$id'
+import { Route as ApiUnterlageIdRouteImport } from './routes/api/unterlage/$id'
 import { Route as ApiUstidBestaetigungIdRouteImport } from './routes/api/ustid-bestaetigung/$id'
 import { Route as ApiUstvaIdRouteImport } from './routes/api/ustva/$id'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiVorlagenanhangIdRouteImport } from './routes/api/vorlagenanhang/$id'
+import { Route as ApiZaehlprotokollIdRouteImport } from './routes/api/zaehlprotokoll/$id'
 import { Route as ApiZahlungsdienstleisterCallbackRouteImport } from './routes/api/zahlungsdienstleister/callback'
 import { Route as AppAnlagenFahrzeugeIdRouteImport } from './routes/_app/anlagen/fahrzeuge/$id'
 import { Route as AppAnlagenFahrzeugeNeuRouteImport } from './routes/_app/anlagen/fahrzeuge/neu'
@@ -561,6 +565,11 @@ const AppJahreserklaerungJahrRoute = AppJahreserklaerungJahrRouteImport.update({
   path: '/jahreserklaerung/$jahr',
   getParentRoute: () => AppRoute,
 } as any)
+const AppKasseZaehlenRoute = AppKasseZaehlenRouteImport.update({
+  id: '/kasse_/zaehlen',
+  path: '/kasse/zaehlen',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppKontakteIndexRoute = AppKontakteIndexRouteImport.update({
   id: '/kontakte/',
   path: '/kontakte/',
@@ -707,6 +716,11 @@ const ApiBetreiberDateiRoute = ApiBetreiberDateiRouteImport.update({
   path: '/api/betreiber/$datei',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBewirtungsbelegIdRoute = ApiBewirtungsbelegIdRouteImport.update({
+  id: '/api/bewirtungsbeleg/$id',
+  path: '/api/bewirtungsbeleg/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCarddavSplatRoute = ApiCarddavSplatRouteImport.update({
   id: '/api/carddav/$',
   path: '/api/carddav/$',
@@ -839,6 +853,11 @@ const ApiUeberweisungIdRoute = ApiUeberweisungIdRouteImport.update({
   path: '/api/ueberweisung/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUnterlageIdRoute = ApiUnterlageIdRouteImport.update({
+  id: '/api/unterlage/$id',
+  path: '/api/unterlage/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUstidBestaetigungIdRoute = ApiUstidBestaetigungIdRouteImport.update({
   id: '/api/ustid-bestaetigung/$id',
   path: '/api/ustid-bestaetigung/$id',
@@ -857,6 +876,11 @@ const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
 const ApiVorlagenanhangIdRoute = ApiVorlagenanhangIdRouteImport.update({
   id: '/api/vorlagenanhang/$id',
   path: '/api/vorlagenanhang/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiZaehlprotokollIdRoute = ApiZaehlprotokollIdRouteImport.update({
+  id: '/api/zaehlprotokoll/$id',
+  path: '/api/zaehlprotokoll/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiZahlungsdienstleisterCallbackRoute =
@@ -1132,6 +1156,7 @@ export interface FileRoutesByFullPath {
   '/einstellungen/umzug': typeof AppEinstellungenUmzugRoute
   '/einstellungen/verfahrensdokumentation': typeof AppEinstellungenVerfahrensdokumentationRoute
   '/jahreserklaerung/$jahr': typeof AppJahreserklaerungJahrRoute
+  '/kasse/zaehlen': typeof AppKasseZaehlenRoute
   '/kontakte/$id': typeof AppKontakteIdRoute
   '/kontakte/neu': typeof AppKontakteNeuRoute
   '/konten/$konto': typeof AppKontenKontoRoute
@@ -1154,6 +1179,7 @@ export interface FileRoutesByFullPath {
   '/api/beleg/$id': typeof ApiBelegIdRoute
   '/api/belege/teilen': typeof ApiBelegeTeilenRoute
   '/api/betreiber/$datei': typeof ApiBetreiberDateiRoute
+  '/api/bewirtungsbeleg/$id': typeof ApiBewirtungsbelegIdRoute
   '/api/carddav/$': typeof ApiCarddavSplatRoute
   '/api/datev/$jahr': typeof ApiDatevJahrRoute
   '/api/dauerbeleg/$id': typeof ApiDauerbelegIdRoute
@@ -1180,10 +1206,12 @@ export interface FileRoutesByFullPath {
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
   '/api/ueberweisung/$id': typeof ApiUeberweisungIdRoute
+  '/api/unterlage/$id': typeof ApiUnterlageIdRoute
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/vorlagenanhang/$id': typeof ApiVorlagenanhangIdRoute
+  '/api/zaehlprotokoll/$id': typeof ApiZaehlprotokollIdRoute
   '/api/zahlungsdienstleister/callback': typeof ApiZahlungsdienstleisterCallbackRoute
   '/abschluss/': typeof AppAbschlussIndexRoute
   '/angebote/': typeof AppAngeboteIndexRoute
@@ -1303,6 +1331,7 @@ export interface FileRoutesByTo {
   '/einstellungen/umzug': typeof AppEinstellungenUmzugRoute
   '/einstellungen/verfahrensdokumentation': typeof AppEinstellungenVerfahrensdokumentationRoute
   '/jahreserklaerung/$jahr': typeof AppJahreserklaerungJahrRoute
+  '/kasse/zaehlen': typeof AppKasseZaehlenRoute
   '/kontakte/$id': typeof AppKontakteIdRoute
   '/kontakte/neu': typeof AppKontakteNeuRoute
   '/konten/$konto': typeof AppKontenKontoRoute
@@ -1325,6 +1354,7 @@ export interface FileRoutesByTo {
   '/api/beleg/$id': typeof ApiBelegIdRoute
   '/api/belege/teilen': typeof ApiBelegeTeilenRoute
   '/api/betreiber/$datei': typeof ApiBetreiberDateiRoute
+  '/api/bewirtungsbeleg/$id': typeof ApiBewirtungsbelegIdRoute
   '/api/carddav/$': typeof ApiCarddavSplatRoute
   '/api/datev/$jahr': typeof ApiDatevJahrRoute
   '/api/dauerbeleg/$id': typeof ApiDauerbelegIdRoute
@@ -1351,10 +1381,12 @@ export interface FileRoutesByTo {
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
   '/api/ueberweisung/$id': typeof ApiUeberweisungIdRoute
+  '/api/unterlage/$id': typeof ApiUnterlageIdRoute
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/vorlagenanhang/$id': typeof ApiVorlagenanhangIdRoute
+  '/api/zaehlprotokoll/$id': typeof ApiZaehlprotokollIdRoute
   '/api/zahlungsdienstleister/callback': typeof ApiZahlungsdienstleisterCallbackRoute
   '/abschluss': typeof AppAbschlussIndexRoute
   '/angebote': typeof AppAngeboteIndexRoute
@@ -1476,6 +1508,7 @@ export interface FileRoutesById {
   '/_app/einstellungen_/umzug': typeof AppEinstellungenUmzugRoute
   '/_app/einstellungen_/verfahrensdokumentation': typeof AppEinstellungenVerfahrensdokumentationRoute
   '/_app/jahreserklaerung/$jahr': typeof AppJahreserklaerungJahrRoute
+  '/_app/kasse_/zaehlen': typeof AppKasseZaehlenRoute
   '/_app/kontakte/$id': typeof AppKontakteIdRoute
   '/_app/kontakte/neu': typeof AppKontakteNeuRoute
   '/_app/konten/$konto': typeof AppKontenKontoRoute
@@ -1498,6 +1531,7 @@ export interface FileRoutesById {
   '/api/beleg/$id': typeof ApiBelegIdRoute
   '/api/belege/teilen': typeof ApiBelegeTeilenRoute
   '/api/betreiber/$datei': typeof ApiBetreiberDateiRoute
+  '/api/bewirtungsbeleg/$id': typeof ApiBewirtungsbelegIdRoute
   '/api/carddav/$': typeof ApiCarddavSplatRoute
   '/api/datev/$jahr': typeof ApiDatevJahrRoute
   '/api/dauerbeleg/$id': typeof ApiDauerbelegIdRoute
@@ -1524,10 +1558,12 @@ export interface FileRoutesById {
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
   '/api/ueberweisung/$id': typeof ApiUeberweisungIdRoute
+  '/api/unterlage/$id': typeof ApiUnterlageIdRoute
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/vorlagenanhang/$id': typeof ApiVorlagenanhangIdRoute
+  '/api/zaehlprotokoll/$id': typeof ApiZaehlprotokollIdRoute
   '/api/zahlungsdienstleister/callback': typeof ApiZahlungsdienstleisterCallbackRoute
   '/_app/abschluss/': typeof AppAbschlussIndexRoute
   '/_app/angebote/': typeof AppAngeboteIndexRoute
@@ -1649,6 +1685,7 @@ export interface FileRouteTypes {
     | '/einstellungen/umzug'
     | '/einstellungen/verfahrensdokumentation'
     | '/jahreserklaerung/$jahr'
+    | '/kasse/zaehlen'
     | '/kontakte/$id'
     | '/kontakte/neu'
     | '/konten/$konto'
@@ -1671,6 +1708,7 @@ export interface FileRouteTypes {
     | '/api/beleg/$id'
     | '/api/belege/teilen'
     | '/api/betreiber/$datei'
+    | '/api/bewirtungsbeleg/$id'
     | '/api/carddav/$'
     | '/api/datev/$jahr'
     | '/api/dauerbeleg/$id'
@@ -1697,10 +1735,12 @@ export interface FileRouteTypes {
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
     | '/api/ueberweisung/$id'
+    | '/api/unterlage/$id'
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
     | '/api/vorlagenanhang/$id'
+    | '/api/zaehlprotokoll/$id'
     | '/api/zahlungsdienstleister/callback'
     | '/abschluss/'
     | '/angebote/'
@@ -1820,6 +1860,7 @@ export interface FileRouteTypes {
     | '/einstellungen/umzug'
     | '/einstellungen/verfahrensdokumentation'
     | '/jahreserklaerung/$jahr'
+    | '/kasse/zaehlen'
     | '/kontakte/$id'
     | '/kontakte/neu'
     | '/konten/$konto'
@@ -1842,6 +1883,7 @@ export interface FileRouteTypes {
     | '/api/beleg/$id'
     | '/api/belege/teilen'
     | '/api/betreiber/$datei'
+    | '/api/bewirtungsbeleg/$id'
     | '/api/carddav/$'
     | '/api/datev/$jahr'
     | '/api/dauerbeleg/$id'
@@ -1868,10 +1910,12 @@ export interface FileRouteTypes {
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
     | '/api/ueberweisung/$id'
+    | '/api/unterlage/$id'
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
     | '/api/vorlagenanhang/$id'
+    | '/api/zaehlprotokoll/$id'
     | '/api/zahlungsdienstleister/callback'
     | '/abschluss'
     | '/angebote'
@@ -1992,6 +2036,7 @@ export interface FileRouteTypes {
     | '/_app/einstellungen_/umzug'
     | '/_app/einstellungen_/verfahrensdokumentation'
     | '/_app/jahreserklaerung/$jahr'
+    | '/_app/kasse_/zaehlen'
     | '/_app/kontakte/$id'
     | '/_app/kontakte/neu'
     | '/_app/konten/$konto'
@@ -2014,6 +2059,7 @@ export interface FileRouteTypes {
     | '/api/beleg/$id'
     | '/api/belege/teilen'
     | '/api/betreiber/$datei'
+    | '/api/bewirtungsbeleg/$id'
     | '/api/carddav/$'
     | '/api/datev/$jahr'
     | '/api/dauerbeleg/$id'
@@ -2040,10 +2086,12 @@ export interface FileRouteTypes {
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
     | '/api/ueberweisung/$id'
+    | '/api/unterlage/$id'
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
     | '/api/vorlagenanhang/$id'
+    | '/api/zaehlprotokoll/$id'
     | '/api/zahlungsdienstleister/callback'
     | '/_app/abschluss/'
     | '/_app/angebote/'
@@ -2135,6 +2183,7 @@ export interface RootRouteChildren {
   ApiBelegIdRoute: typeof ApiBelegIdRoute
   ApiBelegeTeilenRoute: typeof ApiBelegeTeilenRoute
   ApiBetreiberDateiRoute: typeof ApiBetreiberDateiRoute
+  ApiBewirtungsbelegIdRoute: typeof ApiBewirtungsbelegIdRoute
   ApiCarddavSplatRoute: typeof ApiCarddavSplatRoute
   ApiDatevJahrRoute: typeof ApiDatevJahrRoute
   ApiDauerbelegIdRoute: typeof ApiDauerbelegIdRoute
@@ -2161,10 +2210,12 @@ export interface RootRouteChildren {
   ApiStandardanhangIdRoute: typeof ApiStandardanhangIdRoute
   ApiSvProtokollIdRoute: typeof ApiSvProtokollIdRoute
   ApiUeberweisungIdRoute: typeof ApiUeberweisungIdRoute
+  ApiUnterlageIdRoute: typeof ApiUnterlageIdRoute
   ApiUstidBestaetigungIdRoute: typeof ApiUstidBestaetigungIdRoute
   ApiUstvaIdRoute: typeof ApiUstvaIdRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiVorlagenanhangIdRoute: typeof ApiVorlagenanhangIdRoute
+  ApiZaehlprotokollIdRoute: typeof ApiZaehlprotokollIdRoute
   ApiZahlungsdienstleisterCallbackRoute: typeof ApiZahlungsdienstleisterCallbackRoute
   ApiArchivAuftragsdateiIdRoute: typeof ApiArchivAuftragsdateiIdRoute
   ApiArchivMahnungsdateiIdRoute: typeof ApiArchivMahnungsdateiIdRoute
@@ -2707,6 +2758,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppJahreserklaerungJahrRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/kasse_/zaehlen': {
+      id: '/_app/kasse_/zaehlen'
+      path: '/kasse/zaehlen'
+      fullPath: '/kasse/zaehlen'
+      preLoaderRoute: typeof AppKasseZaehlenRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/kontakte/': {
       id: '/_app/kontakte/'
       path: '/kontakte'
@@ -2910,6 +2968,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBetreiberDateiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/bewirtungsbeleg/$id': {
+      id: '/api/bewirtungsbeleg/$id'
+      path: '/api/bewirtungsbeleg/$id'
+      fullPath: '/api/bewirtungsbeleg/$id'
+      preLoaderRoute: typeof ApiBewirtungsbelegIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/carddav/$': {
       id: '/api/carddav/$'
       path: '/api/carddav/$'
@@ -3092,6 +3157,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUeberweisungIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/unterlage/$id': {
+      id: '/api/unterlage/$id'
+      path: '/api/unterlage/$id'
+      fullPath: '/api/unterlage/$id'
+      preLoaderRoute: typeof ApiUnterlageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ustid-bestaetigung/$id': {
       id: '/api/ustid-bestaetigung/$id'
       path: '/api/ustid-bestaetigung/$id'
@@ -3118,6 +3190,13 @@ declare module '@tanstack/react-router' {
       path: '/api/vorlagenanhang/$id'
       fullPath: '/api/vorlagenanhang/$id'
       preLoaderRoute: typeof ApiVorlagenanhangIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/zaehlprotokoll/$id': {
+      id: '/api/zaehlprotokoll/$id'
+      path: '/api/zaehlprotokoll/$id'
+      fullPath: '/api/zaehlprotokoll/$id'
+      preLoaderRoute: typeof ApiZaehlprotokollIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/zahlungsdienstleister/callback': {
@@ -3425,6 +3504,7 @@ interface AppRouteChildren {
   AppEinstellungenUmzugRoute: typeof AppEinstellungenUmzugRoute
   AppEinstellungenVerfahrensdokumentationRoute: typeof AppEinstellungenVerfahrensdokumentationRoute
   AppJahreserklaerungJahrRoute: typeof AppJahreserklaerungJahrRoute
+  AppKasseZaehlenRoute: typeof AppKasseZaehlenRoute
   AppKontakteIdRoute: typeof AppKontakteIdRoute
   AppKontakteNeuRoute: typeof AppKontakteNeuRoute
   AppKontenKontoRoute: typeof AppKontenKontoRoute
@@ -3514,6 +3594,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEinstellungenVerfahrensdokumentationRoute:
     AppEinstellungenVerfahrensdokumentationRoute,
   AppJahreserklaerungJahrRoute: AppJahreserklaerungJahrRoute,
+  AppKasseZaehlenRoute: AppKasseZaehlenRoute,
   AppKontakteIdRoute: AppKontakteIdRoute,
   AppKontakteNeuRoute: AppKontakteNeuRoute,
   AppKontenKontoRoute: AppKontenKontoRoute,
@@ -3614,6 +3695,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBelegIdRoute: ApiBelegIdRoute,
   ApiBelegeTeilenRoute: ApiBelegeTeilenRoute,
   ApiBetreiberDateiRoute: ApiBetreiberDateiRoute,
+  ApiBewirtungsbelegIdRoute: ApiBewirtungsbelegIdRoute,
   ApiCarddavSplatRoute: ApiCarddavSplatRoute,
   ApiDatevJahrRoute: ApiDatevJahrRoute,
   ApiDauerbelegIdRoute: ApiDauerbelegIdRoute,
@@ -3640,10 +3722,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStandardanhangIdRoute: ApiStandardanhangIdRoute,
   ApiSvProtokollIdRoute: ApiSvProtokollIdRoute,
   ApiUeberweisungIdRoute: ApiUeberweisungIdRoute,
+  ApiUnterlageIdRoute: ApiUnterlageIdRoute,
   ApiUstidBestaetigungIdRoute: ApiUstidBestaetigungIdRoute,
   ApiUstvaIdRoute: ApiUstvaIdRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiVorlagenanhangIdRoute: ApiVorlagenanhangIdRoute,
+  ApiZaehlprotokollIdRoute: ApiZaehlprotokollIdRoute,
   ApiZahlungsdienstleisterCallbackRoute: ApiZahlungsdienstleisterCallbackRoute,
   ApiArchivAuftragsdateiIdRoute: ApiArchivAuftragsdateiIdRoute,
   ApiArchivMahnungsdateiIdRoute: ApiArchivMahnungsdateiIdRoute,

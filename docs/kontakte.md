@@ -1,8 +1,8 @@
 ---
 title: "Kontakte: Kunden und Lieferanten"
 description: >-
-  Ein Verzeichnis für Kunden und Lieferanten in Haben: Felder, Ansprechpartner, Notizen, Lieferanschriften, USt-IdNr. beim BZSt
-  bestätigen, Rechnungen und Belege am Kontakt, SEPA-Lastschriftmandate.
+  Ein Verzeichnis für Kunden und Lieferanten in Haben: Felder, Ansprechpartner, Notizen, Unterlagen, Lieferanschriften,
+  USt-IdNr. beim BZSt bestätigen, Rechnungen und Belege am Kontakt, SEPA-Lastschriftmandate.
 ---
 
 # Kontakte
@@ -14,10 +14,11 @@ Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**. Es gibt 
 | Name oder Firma | Pflicht |
 | Rolle | **Kunde**, **Lieferant** oder beides; mindestens eine. Kunden stehen bei Rechnungen, Angeboten, Serienrechnungen und Textbausteinen zur Auswahl, Lieferanten bei den [Belegen](belege.md) und Dauerbelegen. |
 | Sammelkontakt | Nur für Kunden: ein Kontakt für viele Privatkunden, etwa „Webshop-Kunden“. Rechnungen eines Webshops an Käufer ohne USt-IdNr. lassen sich ihm zuordnen, ohne für jede Person einen Kontakt anzulegen ([Sammelkontakt für Privatkunden](rechnungen.md#sammelkontakt-für-privatkunden)). Wer die Rolle Kunde abwählt, verliert das Kennzeichen. |
+| Kundenart | Nur für Kunden: **Privatperson**, eine Rechtsform wie **GmbH** oder **Einzelunternehmen**, oder **Ungeklärt**. „Ungeklärt“ gilt, bis du etwas wählst; Haben schließt weder aus dem Namen noch aus der USt-IdNr. auf die Kundenart. Wer die Rolle Kunde abwählt, behält sie gespeichert. Bestellt ein Geschäftskunde auch privat, leg dafür einen eigenen Kontakt an. Ein [Angebot](angebote.md#angebot-schreiben) übernimmt die Kundenart, an Rechnungen und Umsatzsteuer ändert sie nichts. |
 | Tags | Zum Ordnen und Filtern, siehe [Tags](#tags). |
 | Lieferantennummer | Frei, z. B. deine Kundennummer beim Lieferanten. Die Nummer, unter der ein Kunde dich führt, gehört in **Unsere Lieferantennummer bei diesem Kunden**. |
 | Kundennummer | Erscheint auf der Rechnung und in der E-Rechnung. Mit einem Format unter **Einstellungen › Rechnungen › Kundennummern** vergibt Haben sie beim Anlegen selbst, wenn du das Feld leer lässt (siehe unten). |
-| DATEV-Debitor, DATEV-Kreditor | Personenkonten für die Steuerberatung, getrennt von Kunden- und Lieferantennummer: beim Kunden der Debitor, beim Lieferanten der Kreditor. Fünfstellig wie bei DATEV: Debitoren 10000 bis 69999, Kreditoren 70000 bis 99999 ([DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) und [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf)). Jede Nummer gehört genau einem Kontakt ([Nummer vergeben](#datev-nummer-vergeben)). Mit [Personenkonten im DATEV-Export](exporte.md#personenkonten) ist sie ab dem ersten Export fest; leer vergibt sie der Export. Die Nummer, die der [Sammelkreditor](exporte.md#personenkonten) des Exports ist oder war, nimmt das Feld nicht an. |
+| DATEV-Debitor, DATEV-Kreditor | Personenkonten für die Steuerberatung, eigene Felder neben Kunden- und Lieferantennummer: beim Kunden der Debitor, beim Lieferanten der Kreditor. Fünfstellig wie bei DATEV: Debitoren 10000 bis 69999, Kreditoren 70000 bis 99999 ([DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) und [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf)). Jede Nummer gehört genau einem Kontakt ([Nummer vergeben](#datev-nummer-vergeben)). Mit [Personenkonten im DATEV-Export](exporte.md#personenkonten) ist sie ab dem ersten Export fest; leer vergibt sie der Export. Die Nummer, die der [Sammelkreditor](exporte.md#personenkonten) des Exports ist oder war, nimmt das Feld nicht an. |
 | E-Mail | Je Zeile eine Adresse mit Zweck: **Allgemein**, **Angebote**, **Buchhaltung**, **Mahnungen** oder **E-Rechnung**. Der Versand nimmt die spezifischste Stufe mit Adressen, die allgemeineren bekommen dann keine Kopie: Rechnung an E-Rechnung, sonst Buchhaltung, sonst Allgemein; Mahnung an Mahnungen, sonst Buchhaltung, sonst Allgemein; Angebot an den Ansprechpartner am Beleg, sonst Angebote, sonst Allgemein. Steht auf dem Beleg eine Adresse, die der Kontakt nicht mehr führt, geht sie mit; führt er sie, hat aber keine Stufe mit Adressen, geht sie bei Rechnung und Mahnung mit, bei einem Angebot nie. Für die E-Rechnung gilt die erste E-Rechnungs-Adresse als elektronische Adresse des Käufers (BT-49), ohne eine solche die erste Adresse; die Buchhaltung als Kontakt-E-Mail (BT-58), sonst Allgemein. |
 | Telefon | Je Zeile eine Nummer mit Zweck **Arbeit**, **Mobil**, **Privat** oder **Fax**, frei mit Ziffern, Leerzeichen und `+ ( ) / - .`, z. B. `+49 941 123456`. Die erste Nummer steht in der Kontaktliste unter der E-Mail und lässt sich suchen, aber nicht auf Rechnungen; für eine Person bei der Firma gibt es die [Ansprechpartner](#ansprechpartner). |
 | Webseite | Je Zeile eine Adresse ohne Leerzeichen, z. B. `www.kunde.de`. Ohne Zweck. |
@@ -47,7 +48,7 @@ Sie beruht auf dem Postal-Codes-Export von [GeoNames](https://www.geonames.org/)
 
 **Kundennummern automatisch.** Unter **Einstellungen › Rechnungen › Kundennummern** trägst du ein Format wie `K-{NNNN}` und die nächste laufende Nummer ein. Legst du dann einen Kontakt ohne Kundennummer an, vergibt Haben die nächste (`K-0001`, `K-0002` …); das Formular zeigt sie vorab an. Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
 
-<a id="datev-nummer-vergeben"></a>**DATEV-Nummer vergeben.** Hat der Kontakt noch keine Nummer, nennt das leere Feld **DATEV-Debitor** bzw. **DATEV-Kreditor** die nächste freie, dieselbe, die auch der [Export](exporte.md#personenkonten) nähme. **Nummer vergeben** trägt sie ein, vergeben ist sie mit dem Speichern: Hat sie bis dahin ein anderer Kontakt, nimmt Haben die nächste freie. Trägst du selbst eine Nummer ein, die schon ein Kontakt hat, nennt ihn die Meldung am Feld mit Link. Wählst du eine Rolle ab, verschwindet ihr Feld, die gespeicherte Nummer bleibt.
+<a id="datev-nummer-vergeben"></a>**DATEV-Nummer vergeben.** Hat der Kontakt noch keine Nummer, nennt das leere Feld **DATEV-Debitor** bzw. **DATEV-Kreditor** die Nummer, die auch der [Export](exporte.md#personenkonten) nähme: die nächste freie oder, mit dem dort beschriebenen Schalter, die Kunden- bzw. Lieferantennummer. **Nummer vergeben** trägt sie ein, vergeben ist sie mit dem Speichern: Hat sie bis dahin ein anderer Kontakt, nimmt Haben die nächste freie. Trägst du selbst eine Nummer ein, die schon ein Kontakt hat, nennt ihn die Meldung am Feld mit Link. Wählst du eine Rolle ab, verschwindet ihr Feld, die gespeicherte Nummer bleibt.
 
 Ist der Bereich **Artikel** eingeblendet, zeigt die Karte **Artikel mit Rabatt** die [Rabatte dieses Kunden](rechnungen-texte.md#rabatte-je-kunde). Ein Klick auf den Artikel öffnet ihn zum Bearbeiten.
 
@@ -92,6 +93,19 @@ Unter den Karten eines Kontakts steht eingeklappt der Abschnitt **Notizen und Ve
 - **Umzug:** Aus [sevDesk](sevdesk.md#tags-kontaktfelder-und-verlauf) kommen die Notizen der Kontakte mit. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit ihrer Zeit mit, als Autor steht dort, wer sie übernommen hat.
 - **Nicht dabei:** eine Erinnerung zu einem Datum, die REST-API und der KI-Assistent.
 
+## Unterlagen
+
+In der Karte **Unterlagen** neben dem Formular legst du ab, was zu keinem Beleg gehört, etwa Vertrag, Vollmacht oder Vertrag zur Auftragsverarbeitung (AVV).
+
+- **Hinzufügen:** **Unterlage hinzufügen**, Datei wählen, Bezeichnung und Datum eintragen. Es gehen PDF und Bilder (JPEG, PNG, WebP, HEIC) bis 20 MB. Als Bezeichnung schlägt Haben den Dateinamen vor, als Datum heute; die Liste zeigt das jüngste Datum zuerst. Dieselbe Datei nimmt ein Kontakt nur einmal.
+- **Ansehen und Herunterladen:** Die Bezeichnung öffnet die Datei in einem neuen Tab, **Herunterladen** speichert sie.
+- **Ändern:** Bezeichnung und Datum. Die Datei selbst tauschst du nicht aus, eine neue Fassung legst du daneben ab.
+- **Löschen** fragt nach, eine Sperre gibt es nicht. Haben entfernt die Datei, außer sie liegt noch an anderer Stelle, etwa als Beleg oder an einem zweiten Kontakt. In älteren [Backups](installation-backup.md) bleibt sie, bis diese ablaufen.
+- **Aufbewahrung:** Für Verträge und Geschäftsbriefe gelten mindestens sechs Jahre ab Jahresende, für Buchungsbelege acht, und länger, solange sie für eine offene Steuer zählen ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html), [Fristen](exporte.md#aufbewahrung)). Haben prüft das hier nicht.
+- **Wer sie sieht:** in Haben nur Inhaber, nicht die [Steuerberatung](steuerberatung.md) und nicht Zugänge für Angebote und Rechnungen. Unterlagen gehen mit keiner E-Mail hinaus.
+- **Änderungsprotokoll:** Hochladen, Ändern und Löschen stehen im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll), auch Bezeichnung und Dateiname einer gelöschten Unterlage. Schreib deshalb nichts hinein, was du später ganz entfernen können musst. Im [Jahresarchiv](exporte.md#jahresexport) stehen dazu Zeitpunkt, Benutzer, Kontakt, Datum und Dateityp, aber weder Bezeichnung noch Dateiname; die Dateien liegen nicht darin.
+- **Nicht dabei:** Suche, REST-API, KI-Assistent und der [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md). Lade Unterlagen vor dem Umzug herunter und in der neuen Instanz wieder hoch. Im [Backup](installation-backup.md) sind sie enthalten.
+
 ## Lieferanschriften
 
 Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du auf der Detailseite eines Kunden in der Karte **Lieferanschriften** eine oder mehrere an, höchstens 50: Empfänger, Adresszusatz, Straße, PLZ, Ort und Land. Höchstens eine ist **Vorgabe für neue Belege**; die erste ist es gleich, den Haken nimmst du bei Bedarf heraus.
@@ -110,7 +124,7 @@ Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du
 
 **Löschen.** Einen Kontakt, an dem noch nichts hängt, etwa einen doppelt angelegten, löschst du auf seiner Seite mit **Löschen**, nach einer Rückfrage.
 
-- **Der Knopf fehlt**, sobald etwas auf den Kontakt verweist: Rechnung, Angebot oder Beleg, auch als Entwurf, Auftragsbestätigung, Lieferschein, wiederkehrende Rechnung, Dauerbeleg, [Mandat](#sepa-lastschriftmandate), Zeiteintrag, Rabatt an einem Artikel, eigener Textbaustein, Beleg, Auftrag oder Mahnung aus einem Umzug, eine Ausgangsrechnung, die noch zum Übernehmen wartet, die App-Store-Anbindung oder ein Personenkonto, das schon in einem DATEV-Export stand. Dann archivierst du ihn.
+- **Der Knopf fehlt**, sobald etwas auf den Kontakt verweist: Rechnung, Angebot oder Beleg, auch als Entwurf, Auftragsbestätigung, Lieferschein, wiederkehrende Rechnung, Dauerbeleg, [Mandat](#sepa-lastschriftmandate), [Unterlage](#unterlagen), Zeiteintrag, Rabatt an einem Artikel, eigener Textbaustein, Beleg, Auftrag oder Mahnung aus einem Umzug, eine Ausgangsrechnung, die noch zum Übernehmen wartet, die App-Store-Anbindung oder ein Personenkonto, das schon in einem DATEV-Export stand. Dann archivierst du ihn.
 - **Ansprechpartner und Notizen** löscht Haben mit, die Tags selbst bleiben.
 - **Nach einem Umzug** legt ein erneuter Abruf oder Upload einen gelöschten Kontakt wieder an. Soll er wegbleiben, archivierst du ihn.
 - **Stehen bleiben** der letzte Stand im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll), die früheren Stände des Kontakts und Antworten des BZSt zu seiner USt-IdNr. Beides steht weiter im [Jahresarchiv](exporte.md#jahresexport). Seine Debitoren- und Kreditorennummer vergibt Haben nicht von selbst neu, du kannst sie aber beim richtigen Kontakt eintragen.

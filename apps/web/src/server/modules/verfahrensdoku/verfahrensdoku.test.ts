@@ -192,6 +192,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     const { createCashEntry } = await import("../bank/index.ts");
     await createCashEntry("inhaber-1", { kind: "einlage", date: "2026-11-02", amount: 10_000 }, "2026-11-16");
     expect(await erfassung()).not.toContain("Tag der Übernahme");
+    expect(await erfassung()).toContain("Die Differenz weist Haben nur aus, eine Buchung entsteht daraus nicht.");
     expect(await erfassung()).toMatch(/Das Kassenbuch führt der Betrieb in Haben: .*sofort gebucht und ist damit festgeschrieben.*den Tag der Erfassung/);
     await sql`insert into cash_entries (number, date, amount, kind, text) values (2, '2026-01-05', 5000, 'import', 'Übernommene Kassenbewegung')`;
     expect(await erfassung()).toContain("Bei Kassenbewegungen aus einem früheren Programm ist das der Tag der Übernahme.");
@@ -212,6 +213,12 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       /Auf dem Konto „Geschäftskonto“ ordnet Haben eindeutige Zahlungseingänge ohne Klick .*Akteur „system:bank-zuordnung“.*lässt sich aufheben/,
     );
     expect(await erfassung()).not.toContain("„Rücklage“ ordnet");
+  });
+
+  it("beschreibt, wie Angaben zur Bewirtung entstehen und sich ändern (#4055)", async () => {
+    expect(await erfassungMitAutomatik()).toMatch(
+      /Bewirtung von Geschäftspartnern .*hält Haben das Benutzerkonto und den Zeitpunkt fest.*nach dem Buchen ergänzt/,
+    );
   });
 
   /** Abschnitt 2 der Dokumentation mit einem Konto, an dem die Zuordnung ohne Klick eingeschaltet ist */

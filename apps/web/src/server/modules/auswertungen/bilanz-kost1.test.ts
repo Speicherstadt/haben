@@ -69,6 +69,16 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
       },
     },
     {
+      name: "Korrektur nimmt „LEHRE“ zurück, davon 25,00 € netto ausgebucht",
+      faellig: { PV: 19_000, LEHRE: 475 },
+      ablauf: async (id) => {
+        const gegen = await korrektur(id);
+        await buche("skonto", gegen, -2_975);
+        await zahle(gegen, -8_925, "2026-10-06");
+        await zahle(id, 130_900, "2026-10-07");
+      },
+    },
+    {
       name: "bezahlt, der Rest fällt aus",
       faellig: { PV: 9_500, LEHRE: 950 },
       ablauf: async (id) => {
@@ -211,5 +221,80 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
       await storniere(await rechnung());
       expect(await kennzahlen()).toEqual(NICHTS);
     });
+  });
+
+  // Ein Skonto nach der letzten Zahlung ändert nichts an dem, was bei Ist je KOST1 bezahlt ist (#4268)
+  const IST = MIT_LEISTUNG.filter((f) => f.versteuerung === "ist");
+  it.each(IST)("$kontenrahmen/ist: Skonto nach einer Teilzahlung, dann wird eine zweite Korrektur zur Hälfte erstattet", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await verrechne(id, await korrektur(id), 11_900);
+    await zahle(id, 59_500, "2026-10-04");
+    await buche("skonto", id, 5_950);
+    // 95,00 € bei „PV“ aus 595,00 €, davon gehen 4,75 € aus 29,75 € ab
+    await zahle(await korrektur(id, [{ ...PV, netto: -5_000 }]), -2_975, "2026-10-12");
+    expect((await steuer()).faellig).toEqual({ PV: 9_025 });
+  });
+  it.each(IST)("$kontenrahmen/ist: Skonto zwischen zwei Zahlungen, die zweite wird aufgehoben", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await zahle(id, 65_450, "2026-09-05");
+    await verrechne(id, await korrektur(id), 11_900);
+    await buche("skonto", id, 2_380);
+    const zweite = await zahle(id, 23_800, "2026-10-06");
+    const [zeile] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zweite}`;
+    await u.bank.reverseAllocation(actor, zeile!.id, "2026-10-07");
+    // Wie die erste gebucht ist: 654,50 € vor der Verrechnung nach allen Erlösen
+    expect((await steuer()).faellig).toEqual({ PV: 9_500, LEHRE: 950 });
+  });
+  it.each(IST)("$kontenrahmen/ist: Zahlung vor der Korrektur, Skonto, die nächste Teilzahlung gleicht aus", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await zahle(id, 65_450, "2026-09-05");
+    await verrechne(id, await korrektur(id), 11_900);
+    await buche("skonto", id, 2_380);
+    await zahle(id, 23_800, "2026-10-06");
+    // 892,50 € bezahlt, nach der Verrechnung alles für „PV“
+    expect((await steuer()).faellig).toEqual({ PV: 14_250 });
+  });
+  it.each(IST)("$kontenrahmen/ist: Skonto nach einer Teilzahlung, dann wird die Korrektur zur Hälfte erstattet", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await zahle(id, 65_450, "2026-09-05");
+    const gutschrift = await korrektur(id);
+    await buche("skonto", id, 2_380);
+    // Die 59,50 € sind ganz für „LEHRE“: 9,50 € − 9,50 €
+    await zahle(gutschrift, -5_950, "2026-10-06");
+    expect((await steuer()).faellig).toEqual({ PV: 9_500 });
+  });
+  it.each(IST)("$kontenrahmen/ist: Skonto vor und nach der Korrektur, das erste wird aufgehoben", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await zahle(id, 65_450, "2026-09-05");
+    await buche("skonto", id, 23_800, "2026-09-06");
+    const gutschrift = await korrektur(id);
+    await buche("skonto", id, 2_380);
+    const [erstes] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id} order by created_at limit 1`;
+    await u.bank.reverseWriteOff(actor, erstes!.id, "2026-10-06");
+    await zahle(gutschrift, -5_950, "2026-10-07");
+    expect((await steuer()).faellig).toEqual({ PV: 9_500 });
+  });
+  it.each(IST)("$kontenrahmen/ist: Skonto und Zahlung vor der Korrektur, dann wird sie zur Hälfte erstattet", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await buche("skonto", id, 13_090, "2026-09-05");
+    await zahle(id, 65_450, "2026-09-06");
+    // 654,50 € nach allen Erlösen: 95,00 € und 9,50 €. Die 59,50 € sind ganz für „LEHRE“
+    await zahle(await korrektur(id), -5_950, "2026-10-06");
+    expect((await steuer()).faellig).toEqual({ PV: 9_500 });
+  });
+  it.each(IST)("$kontenrahmen/ist: Skonto vor und nach der Verrechnung, die nächste Teilzahlung ist ganz für „PV“", async (fall) => {
+    await gmbh(fall);
+    const id = await rechnung();
+    await buche("skonto", id, 13_090, "2026-09-05");
+    await verrechne(id, await korrektur(id), 11_900);
+    await buche("skonto", id, 2_380);
+    await zahle(id, 59_500, "2026-10-06");
+    expect((await steuer()).faellig).toEqual({ PV: 9_500 });
   });
 });

@@ -11,8 +11,6 @@ import { searchOptions } from "../../lib/combobox.ts";
 import { MAX_TEXT } from "../../lib/fahrtenbuch.ts";
 import { ERSTES_DATUM } from "../../lib/jahre.ts";
 import { useAction } from "../../lib/use-action.ts";
-import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
-import { useFokusZurueck } from "../../lib/use-fokus-zurueck.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { createTripFn } from "../../server/functions/fahrtenbuch.ts";
 import { endeDerFahrt, type FahrtEingabe, fahrtFehler, fahrtInput, folgenDerEingabe } from "./-fahrtenbuch-eingabe.ts";
@@ -165,8 +163,6 @@ export function FahrtDialog({
   const [eingabe, setEingabe] = useState(start);
   const aendern: Aendern = (neu) => setEingabe((alt) => ({ ...alt, ...neu }));
   const { form, error, check } = useSubmitCheck(fahrtFehler(eingabe, heute));
-  useFokusZurueck();
-  useFokusNachSperre(busy);
   const { kind } = eingabe;
   const folgen = folgenDerEingabe(fahrzeug.last, eingabe, heute);
   const folgenId = useId();

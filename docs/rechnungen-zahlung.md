@@ -1,7 +1,7 @@
 ---
 title: "Zahlung und Mahnung bei Rechnungen"
 description: >-
-  Fälligkeit, Skonto, GiroCode, SEPA-Lastschrift mit Sammeldatei für die Bank und Mahnwesen
+  Fälligkeit, Skonto, GiroCode, Zahlungslink, SEPA-Lastschrift mit Sammeldatei für die Bank und Mahnwesen
   für Rechnungen in Haben.
 ---
 
@@ -14,7 +14,7 @@ Fällig ist eine Rechnung am Rechnungsdatum plus Zahlungsziel. Fällt dieser Tag
 Unter der Summe steht ein Satz zur Zahlung:
 
 - Standard: „Bitte überweisen Sie den Betrag bis zum … unter Angabe der Rechnungsnummer.“ [Skonto](#skonto) folgt dahinter.
-- Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten auf Deutsch und Englisch anpassen. Speichern geht erst, wenn alle für den jeweiligen Text angezeigten Platzhalter mindestens einmal vorkommen. Zum Standardtext kehrst du zurück, indem du den eigenen Text leerst und speicherst. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, ob ein Text für alle Marken oder nur für ein Profil gilt; der des Profils geht vor.
+- Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten auf Deutsch und Englisch anpassen. Speichern geht erst, wenn alle Pflichtplatzhalter mindestens einmal vorkommen. Zum Standardtext kehrst du zurück, indem du den eigenen Text leerst und speicherst. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, ob ein Text für alle Marken oder nur für ein Profil gilt; der des Profils geht vor.
 - Die Auswahl richtet sich weiter nach Zahlungsart und Belegzustand: Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Rechnungen ohne Zahlbetrag zeigen ihren eigenen Satz. Neue Texte gelten ab dem nächsten Festschreiben; festgeschriebene PDFs bleiben unverändert.
 
 ### Zahlungsziel vom Kunden
@@ -71,6 +71,28 @@ Neben der Zahlungsaufforderung druckt Haben einen GiroCode, also einen EPC-QR-Co
 Läuft dein Konto nicht auf den Firmennamen, z. B. auf dich als Person, trag unter **Einstellungen › Firma** den **Kontoinhaber** ein. Die Bank deines Kunden vergleicht den Empfängernamen bei der Überweisung mit dem Inhaber des Kontos (Empfängerüberprüfung, seit Oktober 2025) und warnt sonst. Der Kontoinhaber steht auch in der Bankspalte der Fußzeile und in der E-Rechnung.
 
 Der Code steht nur auf Rechnungen in Euro mit Zahlbetrag und einer IBAN zum gewählten Zahlungskonto oder zum abweichenden Zahlungsempfänger. Stornorechnungen und Korrekturen bekommen keinen, Rechnungen per [Lastschrift](#lastschrift) auch nicht. Mahnungen tragen den Code über den offenen Gesamtbetrag samt Gebühren und Zinsen. Im [Entwurfs-PDF](rechnungen.md#entwurf-als-pdf) steht an seiner Stelle ein Platzhalter.
+
+## Zahlungslink
+
+Mit einem Zahlungslink zahlt der Kunde über einen Zahlungsdienst wie PayPal.me: Haben druckt neben den GiroCode einen zweiten QR-Code, im PDF lässt er sich auch anklicken.
+
+Trag den Link unter **Einstellungen › Firma › Rechnungen und Angebote** ein, etwa `https://paypal.me/deinname/{betrag}{waehrung}`. Haben setzt ein:
+
+| Platzhalter | Wert |
+| --- | --- |
+| `{betrag}` | Zahlbetrag mit Punkt, ohne Tausenderpunkt: `1234.50` |
+| `{waehrung}` | `EUR` oder die [Fremdwährung](rechnungen.md#rechnungen-in-fremdwährung) der Rechnung |
+| `{nummer}` | Rechnungsnummer |
+
+- **Adresse:** Sie beginnt mit `https://`, Platzhalter stehen erst hinter dem Namen der Website.
+- **Beschriftung:** steht unter dem Code, höchstens 40 Zeichen. Ohne eigene heißt er „Online bezahlen“, auf englischen Rechnungen immer „Pay online“.
+- **Wo er steht:** auf Rechnungen mit Zahlbetrag, aber nicht bei Lastschrift, „Bereits bezahlt“, Storno, Korrektur und [abweichendem Zahlungsempfänger](#abweichender-zahlungsempfänger); auf Mahnungen über den offenen Gesamtbetrag bei jeder Zahlungsart. In Fremdwährung fehlt er, wenn der Link `{betrag}` ohne `{waehrung}` enthält. Entwurf und Vorschau zeigen einen Platzhalter.
+- **Eigene Layouts** drucken ihn nur mit den Feldern `paymentLinkQr` oder `paymentLink` ([Feldvertrag](belegvorlagen.md)).
+- **Ausschalten:** Unter [Logo und Blatt](beleggestaltung.md#logo-und-blatt) nimmst du ihn vom Blatt; `{zahlungslink}` in der E-Mail bleibt.
+- **Betrag:** wie beim GiroCode der volle Betrag ohne Abzug von Skonto.
+- **In der E-Mail:** mit `{zahlungslink}` in der [Vorlage](rechnungen-texte.md#platzhalter).
+
+Die E-Rechnung nennt den Link nicht. Festgeschriebene Rechnungen behalten ihr PDF, wenn du den Link änderst. Ob bezahlt wurde, erfährt Haben nicht über den Link: Ordne die Zahlung wie jede andere im [Bankabgleich](bank.md) zu.
 
 ## Bereits bezahlt
 
@@ -151,7 +173,7 @@ Auf der Seite der Rechnung stehen alle Mahnungen mit Link zum PDF, bei überfäl
 
 **Gebühren und Zinsen buchen:** Sie sind keine Rechnung und erhöhen nicht die Forderung. Zahlt der Kunde mehr als die Rechnung, ordnest du im Bankabgleich die Rechnung und den Rest als **Mahngebühren und Verzugszinsen** zu. Gebucht wird Bank an 2650 bzw. 7100 „Sonstige Zinsen und ähnliche Erträge“, ohne Umsatzsteuer (Schadensersatz, kein Entgelt). Zur Zuordnung in der EÜR siehe [Bruttomethode](auswertungen.md#bruttomethode). Hat der Kunde nur zu viel überwiesen und bekommt es zurück, ist der Rest eine [Überzahlung](bank.md#überzahlung-eines-kunden).
 
-Jede Mahnung lässt sich auf der Seite der Rechnung **per E-Mail** schicken, mit dem PDF der Mahnung im Anhang (siehe [Per E-Mail versenden](rechnungen.md#per-e-mail-versenden)).
+Jede Mahnung lässt sich auf der Seite der Rechnung **per E-Mail** schicken, mit dem PDF der Mahnung im Anhang (siehe [Per E-Mail versenden](rechnungen.md#per-e-mail-versenden)). Daneben steht [**Teilen**](rechnungen.md#teilen), wenn dein Browser das kann.
 
 ### Vom Mahnen ausnehmen
 

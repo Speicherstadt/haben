@@ -1,6 +1,6 @@
 {
-  "id": "74e8bfc5-25ab-4819-b0e6-a2672514a25d",
-  "prevId": "200dd848-65ae-45ad-be09-d0d80bc8cf01",
+  "id": "79eefbb4-ef32-458b-a2ea-9d9e9d577690",
+  "prevId": "27badccd-e7ff-492a-8bf7-bafbaa428070",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14871,6 +14871,116 @@
       },
       "isRLSEnabled": false
     },
+    "public.integrity_explanations": {
+      "name": "integrity_explanations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "table_name": {
+          "name": "table_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "row_id": {
+          "name": "row_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "audit_seq": {
+          "name": "audit_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finding": {
+          "name": "finding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_hash": {
+          "name": "state_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "integrity_explanations_row": {
+          "name": "integrity_explanations_row",
+          "columns": [
+            {
+              "expression": "table_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "row_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "integrity_explanations_kind": {
+          "name": "integrity_explanations_kind",
+          "value": "\"integrity_explanations\".\"kind\" in ('kette', 'siegel', 'abgleich')"
+        },
+        "integrity_explanations_state_hash": {
+          "name": "integrity_explanations_state_hash",
+          "value": "\"integrity_explanations\".\"state_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "integrity_explanations_reason": {
+          "name": "integrity_explanations_reason",
+          "value": "char_length(btrim(\"integrity_explanations\".\"reason\")) between 1 and 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.invitations": {
       "name": "invitations",
       "schema": "",
@@ -28592,188 +28702,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.trips": {
-      "name": "trips",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "vehicle_id": {
-          "name": "vehicle_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_date": {
-          "name": "start_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_date": {
-          "name": "end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_km": {
-          "name": "start_km",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_km": {
-          "name": "end_km",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "destination": {
-          "name": "destination",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "detour": {
-          "name": "detour",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "purpose": {
-          "name": "purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "partner": {
-          "name": "partner",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "reverses_id": {
-          "name": "reverses_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "trips_reverses": {
-          "name": "trips_reverses",
-          "columns": [
-            {
-              "expression": "reverses_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "trips_vehicle": {
-          "name": "trips_vehicle",
-          "columns": [
-            {
-              "expression": "vehicle_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "start_km",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "trips_vehicle_id_vehicles_id_fk": {
-          "name": "trips_vehicle_id_vehicles_id_fk",
-          "tableFrom": "trips",
-          "columnsFrom": [
-            "vehicle_id"
-          ],
-          "tableTo": "vehicles",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "trips_reverses_fk": {
-          "name": "trips_reverses_fk",
-          "tableFrom": "trips",
-          "columnsFrom": [
-            "reverses_id"
-          ],
-          "tableTo": "trips",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "trips_km": {
-          "name": "trips_km",
-          "value": "\"trips\".\"start_km\" >= 0 and case when \"trips\".\"kind\" = 'stand' then \"trips\".\"end_km\" = \"trips\".\"start_km\" else \"trips\".\"end_km\" > \"trips\".\"start_km\" end"
-        },
-        "trips_dates": {
-          "name": "trips_dates",
-          "value": "\"trips\".\"end_date\" >= \"trips\".\"start_date\" and (\"trips\".\"kind\" <> 'stand' or \"trips\".\"end_date\" = \"trips\".\"start_date\")"
-        },
-        "trips_business": {
-          "name": "trips_business",
-          "value": "\"trips\".\"kind\" <> 'betrieblich' or (btrim(\"trips\".\"destination\") <> '' and btrim(\"trips\".\"purpose\") <> '')"
-        },
-        "trips_only_business": {
-          "name": "trips_only_business",
-          "value": "\"trips\".\"kind\" = 'betrieblich' or (\"trips\".\"detour\" = '' and \"trips\".\"purpose\" = '' and \"trips\".\"partner\" = '')"
-        },
-        "trips_private": {
-          "name": "trips_private",
-          "value": "\"trips\".\"kind\" not in ('privat', 'stand') or \"trips\".\"destination\" = ''"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.two_factor": {
       "name": "two_factor",
       "schema": "",
@@ -30046,108 +29974,6 @@
         "vat_returns_small_business_rule": {
           "name": "vat_returns_small_business_rule",
           "value": "\"vat_returns\".\"small_business_rule\" is null or \"vat_returns\".\"small_business_rule\" = 'leistung'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.vehicles": {
-      "name": "vehicles",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "license_plate": {
-          "name": "license_plate",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "assignment": {
-          "name": "assignment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asset_id": {
-          "name": "asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "leased_vehicle_id": {
-          "name": "leased_vehicle_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "vehicles_asset_id_assets_id_fk": {
-          "name": "vehicles_asset_id_assets_id_fk",
-          "tableFrom": "vehicles",
-          "columnsFrom": [
-            "asset_id"
-          ],
-          "tableTo": "assets",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        },
-        "vehicles_leased_vehicle_id_leased_vehicles_id_fk": {
-          "name": "vehicles_leased_vehicle_id_leased_vehicles_id_fk",
-          "tableFrom": "vehicles",
-          "columnsFrom": [
-            "leased_vehicle_id"
-          ],
-          "tableTo": "leased_vehicles",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "vehicles_reference": {
-          "name": "vehicles_reference",
-          "value": "num_nonnulls(\"vehicles\".\"asset_id\", \"vehicles\".\"leased_vehicle_id\") = 0 or (\"vehicles\".\"assignment\" = 'betrieblich' and num_nonnulls(\"vehicles\".\"asset_id\", \"vehicles\".\"leased_vehicle_id\") = 1)"
         }
       },
       "isRLSEnabled": false

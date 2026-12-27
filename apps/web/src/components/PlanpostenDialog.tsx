@@ -19,8 +19,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
-import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
-import { useFokusZurueck } from "../lib/use-fokus-zurueck.ts";
 import { datumFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { deletePlanpostenFn, savePlanpostenFn } from "../server/functions/liquiditaet.ts";
 import type { PlanpostenStand } from "../server/modules/liquiditaet/index.ts";
@@ -108,9 +106,6 @@ export function PlanpostenDialog({
     ende: planposten?.ende ?? "",
   });
   const { form, error, check } = useSubmitCheck(planpostenFehler(eingabe));
-  useFokusZurueck();
-  // Scheitert das Speichern, kommt der Fokus auf den gesperrten Knopf zurück
-  useFokusNachSperre(busy);
 
   function ausfuehren(aktion: () => Promise<unknown>, meldung: string) {
     void run(async () => {

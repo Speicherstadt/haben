@@ -5,6 +5,7 @@ import type {
   Discount,
   InvoiceDocumentType,
   InvoiceTotals,
+  Kundenart,
   LegalInfo,
   LetterheadOptions,
   Millis,
@@ -13,6 +14,7 @@ import type {
   SkontoStufe,
   TaxTreatment,
   VatTerritory,
+  Zahlungslink,
 } from "@haben/core";
 
 /** Rechnung, Stornorechnung oder Rechnungskorrektur (Gutschrift) */
@@ -102,6 +104,8 @@ export interface Buyer extends Address {
   unsereLieferantennummer?: string;
   /** Anrede des Kontakts (#3847), nur für {anrede} ohne gewählten Ansprechpartner, wie dessen Anrede weder im PDF noch in der E-Rechnung */
   anrede?: string;
+  /** Kundenart des Kontakts beim Festschreiben (#781), nur im Käuferstand von Angeboten ab dann; steht weder im PDF noch in der E-Rechnung */
+  kundenart?: Kundenart;
 }
 
 /**
@@ -276,6 +280,8 @@ export interface InvoiceDocument extends Letterhead {
   deliveryAddress?: DeliveryAddress;
   /** Einzug per SEPA-Lastschrift (#445); fehlt = Überweisung. Nur bei Rechnungen mit Zahlbetrag in Euro */
   directDebit?: DirectDebit;
+  /** Zahlungslink aus den Firmendaten (#1912), nur für das PDF; fehlt = keiner */
+  paymentLink?: Zahlungslink;
   /** Bereits vereinnahmte Zahlung, wie sie auf der Rechnung ausgewiesen wird. */
   paidPayment?: { paidVia: string; paidOn: string };
   /**
