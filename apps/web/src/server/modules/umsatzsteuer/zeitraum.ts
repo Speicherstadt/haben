@@ -164,8 +164,9 @@ async function zmWechselSperren(tx: Tx, settings: readonly VatFrequencySetting[]
 export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<{ orphanedDrafts: string[] }> {
   const settings = await loadFrequencies(tx);
   const { input, next } = mitZmWahl(settings, eingabe);
-  // Erst schreiben, dann prüfen: Das Schreiben hält über das Audit-Log die Sperre der Hash-Kette bis zum Ende der Transaktion.
-  // Solange legt niemand eine Voranmeldung an oder schreibt eine fest, die Haben hier übersähe; eine Ablehnung nimmt es zurück
+  // Erst schreiben, dann prüfen: Das Schreiben nimmt über das Audit-Log die Sperre der Hash-Kette und wartet damit auf jede
+  // Voranmeldung, die gerade angelegt oder festgeschrieben wird. Ein Entwurf, der erst danach entsteht, lässt sich nicht mehr
+  // senden, weil dann die neue Einstellung gilt; eine Ablehnung nimmt das Schreiben zurück
   await tx.delete(schema.vatFrequencies).where(and(eq(schema.vatFrequencies.year, input.year), gte(schema.vatFrequencies.fromMonth, input.fromMonth)));
   await tx.insert(schema.vatFrequencies).values({ ...input, updatedAt: new Date() });
   const returns = await tx
