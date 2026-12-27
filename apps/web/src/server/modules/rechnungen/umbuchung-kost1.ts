@@ -17,7 +17,7 @@ import {
   paidTaxShares,
   type TaxShare,
 } from "@haben/core";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
 import type { Kette } from "./advance-vat-kette.ts";
@@ -39,9 +39,8 @@ async function eigeneErloese(q: Db | Tx, { totals, neu, invoices }: Kette, beleg
   return kost1DesBelegs(summen.taxes, erloeseJeKost1(positionen, summen.taxes) ?? new Map(), vonKorrektur(beleg, invoices));
 }
 
-/** Skonto und Forderungsausfall der Kette je KOST1, samt der Ausbuchung, deren eigene Buchung nach der Umbuchung folgt */
-async function ausbuchungen(q: Db | Tx, ids: readonly string[], spalte: "invoice_id" | "id" = "invoice_id"): Promise<Kost1JeSatz> {
-  const welche = sql`${sql.raw(spalte)} in ${ids}`;
+/** Skonto und Forderungsausfall je KOST1 (`welche` wie bei gebuchteAusbuchungen), auch wenn deren eigene Buchung erst nach der Umbuchung folgt */
+async function ausbuchungen(q: Db | Tx, welche: SQL): Promise<Kost1JeSatz> {
   const offen = await q.execute<{ invoice_id: string; tax_shares: TaxShare[] | null; reverses_id: string | null }>(sql`
     select w.invoice_id, w.tax_shares, w.reverses_id from write_offs w
      where ${welche} and w.kind <> 'kursdifferenz'
@@ -80,7 +79,7 @@ async function nacheinander(q: Db | Tx, belegId: string, zeilen: readonly Zahlun
   for (const { id, reversesId, kind, createdAt, shares } of zeilen.filter((zeile) => zeile.kind !== "settlement").toSorted(nachZeit)) {
     const aufgehoben = reversesId && teile.get(reversesId);
     const geteilt = () => kost1Geteilt(zusammen([...kost1Anteile(stand), ...shares]), erloese.get(letzteVerrechnung(createdAt))!);
-    const teil = aufgehoben ? minus(aufgehoben) : kind === "payment" ? kost1Summe(geteilt(), minus(stand)) : await ausbuchungen(q, [id], "id");
+    const teil = aufgehoben ? minus(aufgehoben) : kind === "payment" ? kost1Summe(geteilt(), minus(stand)) : await ausbuchungen(q, sql`id = ${id}`);
     teile.set(id, teil);
     stand = kost1Summe(stand, teil);
   }
@@ -152,10 +151,7 @@ async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
  */
 async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {
   if (plan.kind === "refund") return gehalten(q, kette);
-  const ausgebucht = await ausbuchungen(
-    q,
-    kette.invoices.map((i) => i.id),
-  );
+  const ausgebucht = await ausbuchungen(q, sql`invoice_id in ${kette.invoices.map((i) => i.id)}`);
   const entgelt = kost1Summe(...belege, minus(ausgebucht));
   if (kette.ausgefuehrtAm) return kost1Summe(entgelt, await gehalten(q, kette));
   const bezahlt = kost1Summe(await vereinnahmt(q, kette), minus(ausgebucht));
