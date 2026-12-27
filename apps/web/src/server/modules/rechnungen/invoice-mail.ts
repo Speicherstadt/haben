@@ -12,7 +12,7 @@ import { withCurrentBuyer } from "./invoice-document.ts";
 import { copyAddress, MailError, mitSignatur, send, signaturText } from "../mail/index.ts";
 import { fillTemplate } from "./beleg-platzhalter.ts";
 import { type BelegVersand, belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
-import { displayGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
+import { documentGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
 import { quoteReminderProblemOf } from "./quote-reminder.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
@@ -123,7 +123,7 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   const invoice = await loadInvoice(invoiceId);
   const versand = await belegVersand(invoice);
   const { settings } = versand;
-  const values = invoiceValues(invoice, await displayGross(invoice));
+  const values = invoiceValues(invoice, await documentGross(invoice), versand.company.zahlungslink);
   const templates = mailChoices(versand, invoiceTemplateKind(invoice), invoice.language, values, senderName);
   const empfaenger = await empfaengerMitQuelle(invoice);
   return {
@@ -194,7 +194,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
   const { dunning, invoice } = await loadDunning(dunningId);
   const versand = await belegVersand(invoice);
   const { company, settings } = versand;
-  const values = dunningValues(dunning, invoice);
+  const values = dunningValues(dunning, invoice, versand.company.zahlungslink);
   const kind: MailTemplateKind = `mahnung-${dunning.level as DunningLevel}`;
   const templates = mailChoices(versand, kind, "de", values, senderName, invoice.documentType);
   const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
