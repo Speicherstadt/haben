@@ -85,6 +85,22 @@ function erloeseBeiZahlung(q: Db | Tx, zeilen: readonly Zahlung[]) {
 }
 
 /**
+ * Der Teil einer Zahlung, die den Rest der Kette erledigt, aber nicht je Satz: Vor der Verrechnung behält sie die Sätze der Rechnung.
+ * Dann ist die Kette (`stand`) zu diesen Sätzen nach dem Entgelt verteilt, das nach den Korrekturen bleibt. Bringt eine Korrektur einen
+ * neuen Satz, bleibt es bei den Erlösen der Rechnung: Was für ihn bezahlt ist, steht noch beim alten.
+ */
+function letzterTeil(anteile: readonly TaxShare[], stand: Kost1JeSatz, entgelt: Kost1JeSatz): Kost1JeSatz {
+  const offen = kost1Anteile(kost1Summe(entgelt, minus(stand))).filter(({ base, tax }) => base !== 0 || tax !== 0);
+  const brutto = (shares: readonly TaxShare[]) => shares.reduce((summe, { base, tax }) => summe + base + tax, 0);
+  const dieselbenSaetze = offen.length === anteile.length && offen.every(({ rate }) => anteile.some((a) => a.rate === rate));
+  if (!dieselbenSaetze || brutto(offen) !== brutto(anteile)) return new Map();
+  const berechnet = new Set(kost1Anteile(entgelt).flatMap(({ rate, base }) => (base === 0 ? [] : [rate])));
+  const saetze = anteile.filter(({ rate }) => berechnet.has(rate));
+  const bisher: Kost1JeSatz = new Map(saetze.map(({ rate }) => [rate, stand.get(rate) ?? []]));
+  return kost1Summe(kost1Geteilt(zusammen([...kost1Anteile(bisher), ...saetze]), kost1AlsGewichte(entgelt)), minus(bisher));
+}
+
+/**
  * Zahlungen je KOST1, zusammen mit den Ausbuchungen Zeile für Zeile verteilt wie ohne Leistungsdatum: Eine Zahlung verteilt alles,
  * was bis dahin auf ihrem Beleg erfasst ist, nach den Erlösen, die bei ihr galten, eine Erstattung auf ein Storno nach dem, was die
  * stornierte Rechnung bekommen hat. Erledigt sie den Rest der Kette, auch vor der Verrechnung, trägt sie, was je KOST1 offen ist
@@ -106,11 +122,12 @@ async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, { ori
   const zahlungsteil = async (zahlung: Zahlung) => {
     const { kind, correctsId } = belege.get(zahlung.invoiceId)!;
     const storniert = kind === "storno" && correctsId ? jeBeleg.get(empfaenger(correctsId)) : undefined;
-    const bisher = stand(zahlung.invoiceId);
+    const [bisher, kettenstand, berechnet] = [stand(zahlung.invoiceId), kost1Summe(...jeBeleg.values()), entgelt(zahlung.createdAt)];
     const alle = zusammen([...kost1Anteile(bisher), ...zahlung.shares]);
     const geteilt = kost1Geteilt(alle, storniert ? kost1AlsGewichte(storniert) : await erloese(zahlung));
-    const rest = kost1Summe(entgelt(zahlung.createdAt), ...[...jeBeleg.values()].map(minus));
-    return new Map([...kost1Summe(geteilt, minus(bisher)), ...kost1WieRest(zusammen(zahlung.shares), rest)]);
+    const anteile = zusammen(zahlung.shares).filter(({ base, tax }) => base !== 0 || tax !== 0);
+    const rest = kost1WieRest(anteile, kost1Summe(berechnet, minus(kettenstand)));
+    return new Map([...kost1Summe(geteilt, minus(bisher)), ...letzterTeil(anteile, kettenstand, berechnet), ...rest]);
   };
   const ausgebucht: Kost1JeSatz[] = [];
   const ausbuchungsteil = async ({ id, createdAt, shares }: Zahlung) =>

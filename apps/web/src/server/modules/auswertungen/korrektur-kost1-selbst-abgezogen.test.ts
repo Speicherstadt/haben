@@ -100,7 +100,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
     60_000,
   );
 
-  // Die Hälfte von „LEHRE“ bleibt berechnet: 1.356,50 € bezahlt, zu 19 % 200,22 € im Verhältnis 1.000 : 50, zu 7 % 6,71 € bei „PV“
+  // Die Hälfte von „LEHRE“ bleibt berechnet: 1.356,50 € von 1.416,00 € bezahlt, 206,92 € Umsatzsteuer. Zu 19 % sind das 200,21 € im
+  // Verhältnis 1.000 : 50, also 190,68 € und 9,53 €, zu 7 % 6,71 € bei „PV“; davon gehen 4,75 € ab
   it.each(IST.filter((f) => f.leistung))(
     "$kontenrahmen/ist: Bei zwei Steuersätzen teilt die Zahlung nach dem, was nach der Korrektur berechnet bleibt",
     async (fall) => {
@@ -109,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       await korrektur(id, [{ ...LEHRE, netto: -5_000 }]);
       await zahle(id, 135_650, "2026-09-12");
       await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
-      expect((await steuer()).faellig).toEqual({ PV: 19_265, LEHRE: 953 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_264, LEHRE: 953 });
     },
     60_000,
   );
