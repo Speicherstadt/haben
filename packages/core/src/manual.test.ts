@@ -18,7 +18,7 @@ describe("manuelle Buchung", () => {
   });
   it.each([
     ["SKR03", "8410", "8605", "1800"],
-    ["SKR04", "4410", "4832", "2100"],
+    ["SKR04", "4410", "4831", "2100"],
   ] as const)("%s: Ein eigenes Erlöskonto führt das Nebenbuch seines Elternkontos (#1281)", (kr, workshops, provisionen, privat) => {
     const eigene = new Map([
       [workshops, "erloese19"],

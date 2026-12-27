@@ -36,7 +36,7 @@ describe.each(KR)("Elternkonten (%s)", (kr) => {
   it.each(ELTERN)("%s: jede angebotene Nummer ist frei und zählt in HGB, BWA, EÜR und E-Bilanz wie das Elternkonto", (eltern) => {
     const konto = ERTRAG_ELTERN[eltern][kr];
     const nummern = ertragNummern(kr, eltern);
-    expect(nummern.length).toBeGreaterThan(4);
+    expect(nummern.length).toBeGreaterThan(1);
     for (const nummer of nummern) {
       expect(reservedAccountNumbers(kr).has(nummer), nummer).toBe(false);
       expect(problem(kr, nummer, eltern), nummer).toBeNull();
@@ -56,7 +56,7 @@ describe("Nummern nach dem DATEV-Kontenrahmen", () => {
     ["SKR04", "4410", "erloese19"],
     ["SKR03", "8301", "erloese7"],
     ["SKR04", "4301", "erloese7"],
-    ["SKR03", "8050", "erloese19"],
+    ["SKR03", "8050", "erloeseKleinunternehmer"],
     ["SKR04", "4050", "erloeseKleinunternehmer"],
     ["SKR03", "8105", "erloeseSteuerfrei"],
     ["SKR04", "4105", "erloeseSteuerfrei"],
@@ -72,6 +72,11 @@ describe("Nummern nach dem DATEV-Kontenrahmen", () => {
     ["SKR03", "8301", "erloese19", "Automatik 7 %"],
     ["SKR03", "8105", "erloese19", "steuerfrei"],
     ["SKR03", "8050", "erloeseSteuerfrei", "ohne Kennzahl 48"],
+    ["SKR03", "8050", "erloese19", "ohne Kennzahl 81"],
+    ["SKR04", "4050", "erloese7", "ohne Kennzahl 86"],
+    ["SKR03", "8606", "sonstigeErtraege", "verbundene Unternehmen"],
+    ["SKR04", "4832", "sonstigeErtraege", "verbundene Unternehmen"],
+    ["SKR04", "4853", "sonstigeErtraege", "erbt G und K von 4852"],
     ["SKR03", "8420", "erloese19", "reserviert"],
     ["SKR04", "4420", "erloese19", "reserviert"],
     ["SKR03", "8720", "erloese19", "Erlösschmälerung"],
@@ -89,7 +94,7 @@ describe("Nummern nach dem DATEV-Kontenrahmen", () => {
 
   it("nennt die passenden Bereiche und lehnt Aufwand unter Erträgen und Erträge unter Aufwand ab", () => {
     expect(problem("SKR04", "4836", "sonstigeErtraege")).toBe(
-      "Unter „Sonstige betriebliche Erträge“ passen im SKR04 nur die Nummern 4831, 4832, 4835, 4853 und 4854. Andere legt DATEV anders aus.",
+      "Unter „Sonstige betriebliche Erträge“ passen im SKR04 nur die Nummern 4831 und 4835. Andere legt DATEV anders aus.",
     );
     expect(problem("SKR03", "4999", "erloese19")).toMatch(/passen im SKR03 nur/);
     expect(ownAccountProblem({ kontenrahmen: "SKR03", account: "8410", name: "Software", parentCategory: "software" })).toMatch(/4000 bis 4999/);

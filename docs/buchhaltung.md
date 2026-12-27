@@ -353,13 +353,13 @@ Ein eigenes Erlöskonto teilt die Erlöse eines Steuersatzes auf, etwa Workshops
 
 | Elternkategorie | SKR03 | SKR04 |
 | --- | --- | --- |
-| Erlöse 19 % USt | 8401 bis 8419, 8449, 8519 und freie Nummern | 4401 bis 4419, 4449, 4569 und freie Nummern |
-| Erlöse 7 % USt | 8301 bis 8309, 8334 und freie Nummern | 4301 bis 4309, 4334 und freie Nummern |
+| Erlöse 19 % USt | 8401 bis 8419, 8449, 8519 | 4401 bis 4419, 4449, 4569 |
+| Erlöse 7 % USt | 8301 bis 8309, 8334 | 4301 bis 4309, 4334 |
 | Steuerfreie Erlöse (§ 4 Nr. 8–29 UStG) | 8101 bis 8105, 8110, 8160, 8165, 8514 | 4101 bis 4105, 4110, 4160, 4165, 4564 |
-| Erlöse als Kleinunternehmer (§ 19 UStG) | freie Nummern | freie Nummern |
-| Sonstige betriebliche Erträge | 8605, 8606, 8615 bis 8624 | 4831, 4832, 4835, 4853, 4854 |
+| Erlöse als Kleinunternehmer (§ 19 UStG) | 8000 bis 8099, 8201 bis 8289, 8291 bis 8299, 8350 bis 8399, 8450 bis 8499, 8510, 8520 bis 8570 | 4000 bis 4099, 4201 bis 4289, 4291 bis 4299, 4350 bis 4399, 4450 bis 4499, 4510 bis 4560, 4570 |
+| Sonstige betriebliche Erträge | 8605, 8615 bis 8624 | 4831, 4835 |
 
-Freie Nummern haben bei DATEV keine steuerliche Funktion: im SKR03 8000 bis 8099, 8201 bis 8289, 8291 bis 8299, 8350 bis 8399, 8450 bis 8499, 8510 und 8520 bis 8570, im SKR04 4000 bis 4099, 4201 bis 4289, 4291 bis 4299, 4350 bis 4399, 4450 bis 4499, 4510 bis 4560 und 4570 (DATEV-Kontenrahmen SKR03 und SKR04 für 2026, Art.-Nr. 11174 und 11175).
+Andere Nummern lehnt Haben ab, weil DATEV sie anders auslegt: Zu 19 %, 7 % und steuerfrei gehen nur Konten, an denen DATEV selbst die Steuer und die Kennzahl der Voranmeldung führt (DATEV-Kontenrahmen SKR03 und SKR04 für 2026, Art.-Nr. 11174 und 11175).
 
 - **An der Rechnung:** Unter den Positionen **Erlöskonten** öffnen und je Position das Konto wählen; ohne Wahl gilt das Standardkonto. Zur Wahl stehen die Konten, die zu Steuerbehandlung und Steuersatz der Position passen. Bei einer Anzahlung wählst du das Konto an den Positionen der Schlussrechnung.
 - **Im Bankabgleich:** Beim [Buchen auf eine Kategorie](bank.md#auf-eine-kategorie-buchen) steht das Feld **Eigenes Konto** auch bei Erlösen und sonstigen betrieblichen Erträgen.

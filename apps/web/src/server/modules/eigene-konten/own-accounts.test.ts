@@ -52,7 +52,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Sachkonten (Postgres, #270)", () => {
 
   it.each([
     ["SKR03", "8410", "8605", "8302"],
-    ["SKR04", "4410", "4832", "4302"],
+    ["SKR04", "4410", "4831", "4302"],
   ] as const)("%s: legt Erlöskonten unter ihrem Elternkonto an (#1281)", async (kontenrahmen, erloes19, ertrag, erloes7) => {
     await sql`update company set kontenrahmen = ${kontenrahmen}`;
     await konten.createOwnAccount(actor, konto({ account: erloes19, name: "Erlöse Workshops", parentCategory: "erloese19" }));

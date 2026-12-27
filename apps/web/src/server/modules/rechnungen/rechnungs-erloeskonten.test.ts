@@ -16,7 +16,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Erlöskonten an Rechnungen (Postgres, 
   type Position = Zeile & { konto?: string };
   type Kopf = Partial<DraftInput> & { datum?: string };
 
-  const NUMMERN = { SKR03: { workshops: "8410", buecher: "8302", beratung: "8050" }, SKR04: { workshops: "4410", buecher: "4302", beratung: "4050" } };
+  const NUMMERN = { SKR03: { workshops: "8410", buecher: "8302", beratung: "8415" }, SKR04: { workshops: "4410", buecher: "4302", beratung: "4415" } };
 
   async function konto(account: string, parentCategory: ErtragEltern) {
     const eigene = await import("../eigene-konten/index.ts");
@@ -140,20 +140,24 @@ describe.skipIf(!testDatabaseUrl)("Eigene Erlöskonten an Rechnungen (Postgres, 
   };
 
   describe.each(Object.keys(ABLAEUFE))("%s", (name) => {
-    it.each(VARIANTEN)("$kontenrahmen, $versteuerung, $rechtsform: Meldungen, EÜR und Journal wie ohne eigene Konten", async (variante) => {
-      const bilanz = "rechtsform" in variante;
-      await firma(u, variante);
-      await ABLAEUFE[name]!({});
-      const ohne = await auswertungen(bilanz);
-      await grundstand(u);
-      await firma(u, variante);
-      const eigene = await konten(u.kr);
-      await ABLAEUFE[name]!(eigene);
-      expect(await auswertungen(bilanz)).toEqual(ohne);
-      const [workshops] = await u.sql`select count(*)::int as n from journal_lines where account = ${NUMMERN[u.kr].workshops}`;
-      expect(workshops!.n).toBeGreaterThan(0);
-      await ohneAbweichung(u);
-    });
+    it.each(VARIANTEN)(
+      "$kontenrahmen, $versteuerung, $rechtsform: Meldungen, EÜR und Journal wie ohne eigene Konten",
+      async (variante) => {
+        const bilanz = "rechtsform" in variante;
+        await firma(u, variante);
+        await ABLAEUFE[name]!({});
+        const ohne = await auswertungen(bilanz);
+        await grundstand(u);
+        await firma(u, variante);
+        const eigene = await konten(u.kr);
+        await ABLAEUFE[name]!(eigene);
+        expect(await auswertungen(bilanz)).toEqual(ohne);
+        const [workshops] = await u.sql`select count(*)::int as n from journal_lines where account = ${NUMMERN[u.kr].workshops}`;
+        expect(workshops!.n).toBeGreaterThan(0);
+        await ohneAbweichung(u);
+      },
+      60_000,
+    );
   });
 
   it("nach dem Storno steht jedes Erlöskonto auf null, auch nach einem Wechsel des Kontenrahmens auf dem Elternkonto", async () => {

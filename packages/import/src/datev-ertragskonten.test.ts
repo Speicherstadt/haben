@@ -26,10 +26,10 @@ const entry = (lines: DatevExportEntry["lines"], mehr: Partial<DatevExportEntry>
 });
 
 describe.each(KR)("Nummern und Steuerautomatik (%s)", (kr) => {
-  it.each(Object.keys(ERTRAG_ELTERN) as ErtragEltern[])("%s: eine Automatik hat höchstens den Satz des Elternkontos", (eltern) => {
-    const erwartet = datevAutomatik(kr, ERTRAG_ELTERN[eltern][kr]);
+  it.each(Object.keys(ERTRAG_ELTERN) as ErtragEltern[])("%s: jede Nummer hat die Automatik des Elternkontos, bei Kleinunternehmern keine", (eltern) => {
+    const erwartet = eltern === "erloeseKleinunternehmer" ? null : datevAutomatik(kr, ERTRAG_ELTERN[eltern][kr]);
     for (const nummer of ertragNummern(kr, eltern)) {
-      expect([null, erwartet], nummer).toContainEqual(datevAutomatik(kr, nummer));
+      expect(datevAutomatik(kr, nummer), nummer).toEqual(erwartet);
       expect(datevOhneSteuer(kr, nummer), nummer).toBe(false);
     }
   });
@@ -40,16 +40,12 @@ describe.each(KR)("Stapel (%s)", (kr) => {
   const totals = totalsFromTaxes([{ rate: 1900, base: 150_00, tax: 28_50 }]);
   const position = (net: number, konto?: string): InvoiceRevenuePosition => ({ taxRate: 1900, net, ...(konto ? { konto } : {}) });
   const automatik = kr === "SKR03" ? "8410" : "4410";
-  const ohne = kr === "SKR03" ? "8050" : "4050";
 
-  it.each([
-    ["mit Automatik", automatik, "40"],
-    ["ohne Automatik", ohne, ""],
-  ])("Rechnung auf ein Konto %s: eigener Satz mit der eigenen Nummer", (_, konto, buKey) => {
-    const lines = invoicePosting(totals, kr, "soll", "regulaer", false, [position(100_00), position(50_00, konto)]);
+  it("Rechnung: eigener Satz mit der eigenen Nummer, die Automatik ist wie auf dem Elternkonto aufgehoben", () => {
+    const lines = invoicePosting(totals, kr, "soll", "regulaer", false, [position(100_00), position(50_00, automatik)]);
     expect(splitEntry(entry(lines), kr).map((r) => [r.account, r.contraAccount, r.amount, r.buKey])).toEqual([
       [a.forderungen, a.erloese[1900], 100_00, "40"],
-      [a.forderungen, konto, 50_00, buKey],
+      [a.forderungen, automatik, 50_00, "40"],
       [a.forderungen, a.ust[1900], 28_50, ""],
     ]);
   });

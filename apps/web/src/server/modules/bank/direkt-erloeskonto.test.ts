@@ -14,7 +14,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen auf ein eigenes Erlöskonto (Po
     { kategorie: "erloese", steuersatz: 1900, eltern: "erloese19", SKR03: "8410", SKR04: "4410" },
     { kategorie: "erloese", steuersatz: 700, eltern: "erloese7", SKR03: "8302", SKR04: "4302" },
     { kategorie: "steuerfrei", steuersatz: 0, eltern: "erloeseSteuerfrei", SKR03: "8110", SKR04: "4110" },
-    { kategorie: "sonstigeErtraege", steuersatz: 1900, eltern: "sonstigeErtraege", SKR03: "8605", SKR04: "4832" },
+    { kategorie: "sonstigeErtraege", steuersatz: 1900, eltern: "sonstigeErtraege", SKR03: "8605", SKR04: "4831" },
   ];
 
   /** Alle Fälle buchen und wieder lesen, was gemeldet und exportiert wird */

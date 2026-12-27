@@ -27,42 +27,34 @@ export type ErtragEltern = keyof typeof ERTRAG_ELTERN;
 export const istErtragEltern = (parent: string): parent is ErtragEltern => Object.hasOwn(ERTRAG_ELTERN, parent);
 
 /**
- * Nummern je Elternkonto nach dem DATEV-Kontenrahmen SKR03 und SKR04, gültig für 2026 (Art.-Nr. 11174 und 11175): Unterkonten mit
- * derselben Funktion und Nummern ohne steuerliche Bedeutung (`frei`). Es fehlen Automatikkonten eines anderen Satzes, reservierte
- * Nummern (R), Differenzbesteuerung, OSS, Sonderbetriebseinnahmen, die statistischen Konten der EÜR, Erlösschmälerungen und im SKR04
- * die Bestandsveränderungen und Eigenleistungen (4800–4829). Steuerfrei nur die Nummern mit Automatik (AM): Die anderen kämen bei der
- * Steuerberatung nicht in Kennzahl 48.
+ * Nummern je Elternkonto nach dem DATEV-Kontenrahmen SKR03 und SKR04, gültig für 2026 (Art.-Nr. 11174 und 11175). Bei 19 %, 7 % und
+ * steuerfrei nur Unterkonten mit derselben Automatik (AM): Auf anderen Nummern fehlte der Steuerberatung die Kennzahl. Für
+ * Kleinunternehmer gibt es keine Unterkonten der Funktion von 8192/4184; sie melden keine Kennzahlen, deshalb gehen dort die Nummern
+ * ohne steuerliche Bedeutung. Bei den sonstigen Erträgen fehlen die Nummern verbundener Unternehmen (8606, 4832) und alle, die von
+ * einem Konto davor die Kennzeichen für Gewerbe- und Körperschaftsteuer erben (4853, 4854 von 4852).
  */
-const NUMMERN: Record<Kontenrahmen, Record<ErtragEltern | "frei", string>> = {
+const NUMMERN: Record<Kontenrahmen, Record<ErtragEltern, string>> = {
   SKR03: {
-    frei: "8000-8099 8201-8289 8291-8299 8350-8399 8450-8499 8510 8520-8570",
     erloese19: "8401-8419 8449 8519",
     erloese7: "8301-8309 8334",
     erloeseSteuerfrei: "8101-8105 8110 8160 8165 8514",
-    erloeseKleinunternehmer: "",
-    sonstigeErtraege: "8605 8606 8615-8624",
+    erloeseKleinunternehmer: "8000-8099 8201-8289 8291-8299 8350-8399 8450-8499 8510 8520-8570",
+    sonstigeErtraege: "8605 8615-8624",
   },
   SKR04: {
-    frei: "4000-4099 4201-4289 4291-4299 4350-4399 4450-4499 4510-4560 4570",
     erloese19: "4401-4419 4449 4569",
     erloese7: "4301-4309 4334",
     erloeseSteuerfrei: "4101-4105 4110 4160 4165 4564",
-    erloeseKleinunternehmer: "",
-    sonstigeErtraege: "4831 4832 4835 4853 4854",
+    erloeseKleinunternehmer: "4000-4099 4201-4289 4291-4299 4350-4399 4450-4499 4510-4560 4570",
+    sonstigeErtraege: "4831 4835",
   },
 };
 
-const MIT_FREIEN: readonly ErtragEltern[] = ["erloese19", "erloese7", "erloeseKleinunternehmer"];
-
-function bereiche(kontenrahmen: Kontenrahmen, eltern: ErtragEltern): [number, number][] {
-  const nummern = NUMMERN[kontenrahmen];
-  return `${nummern[eltern]} ${MIT_FREIEN.includes(eltern) ? nummern.frei : ""}`
+const bereiche = (kontenrahmen: Kontenrahmen, eltern: ErtragEltern): [number, number][] =>
+  NUMMERN[kontenrahmen][eltern]
     .split(" ")
-    .filter(Boolean)
     .map((teil) => teil.split("-").map(Number))
-    .map(([von, bis = von]): [number, number] => [von!, bis!])
-    .sort(([a], [b]) => a - b);
-}
+    .map(([von, bis = von]) => [von!, bis!]);
 
 /** Alle Nummern, die unter dem Elternkonto gehen */
 export const ertragNummern = (kontenrahmen: Kontenrahmen, eltern: ErtragEltern): string[] =>
@@ -75,10 +67,8 @@ export function ertragNummernText(kontenrahmen: Kontenrahmen, eltern: ErtragElte
 }
 
 /** Unterkonten mit Umsatzsteuer-Automatik (AM), auf denen der DATEV-Stapel die Automatik aufhebt wie auf dem Elternkonto */
-export const ertragKontenMitAutomatik = (kontenrahmen: Kontenrahmen): string[] => {
-  const frei = new Set(ertragNummern(kontenrahmen, "erloeseKleinunternehmer"));
-  return (["erloese19", "erloese7"] as const).flatMap((eltern) => ertragNummern(kontenrahmen, eltern)).filter((nummer) => !frei.has(nummer));
-};
+export const ertragKontenMitAutomatik = (kontenrahmen: Kontenrahmen): string[] =>
+  (["erloese19", "erloese7"] as const).flatMap((eltern) => ertragNummern(kontenrahmen, eltern));
 
 /** Elternkonto, das ein eigenes Konto an einer Rechnungsposition haben muss; null, wo es keins gibt */
 export function ertragElternDerRechnung(treatment: TaxTreatment, rate: BasisPoints): ErtragEltern | null {
