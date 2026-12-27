@@ -4530,6 +4530,13 @@
       "when": 1798396771851,
       "tag": "0646_zm_jaehrlich",
       "breakpoints": true
+    },
+    {
+      "idx": 647,
+      "version": "7",
+      "when": 1798399919559,
+      "tag": "0647_zahlungslink",
+      "breakpoints": true
     }
   ]
 }

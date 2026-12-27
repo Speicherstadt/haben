@@ -101,4 +101,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // stammdaten/uebernahme-gestaltung.ts).
 // 54: Zusammenfassende Meldung jährlich am Voranmeldungszeitraum (zmJaehrlich, #2717). Eine ältere Datei hat es nicht; es bleibt
 // bei der Meldung je Quartal (frequencySchema in import.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 54;
+// 55: Zahlungslink und seine Beschriftung in den Firmendaten (#1912). Eine ältere Datei hat keinen; die Firma behält ihren
+// (companySchema in stammdaten/company.ts, die Felder sind optional).
+export const SETTINGS_EXPORT_VERSION = 55;

@@ -141,6 +141,24 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsmail nach Zahlungsart (Postgres, #26
     expect(draft.body).toBe(language === "de" ? "Zahlbar<> Datum<01.09.2026> Betrag<119,00\u00a0€>" : "Zahlbar<> Datum<1 Sept 2026> Betrag<€119.00>");
   });
 
+  it.each(["de", "en"] as const)("%s: {zahlungslink} steht mit Betrag und Nummer nur bei Überweisung in der Mail (#1912)", async (language) => {
+    await sql`update company set zahlungslink = 'https://paypal.me/muster/{betrag}{waehrung}?n={nummer}'`;
+    await mail.saveMailSettings(actor, {
+      ...settings,
+      templates: { [`rechnung:${language}`]: { subject: "Rechnung {nummer}", body: "Link<{zahlungslink}>" } },
+    });
+    const invoice = await finalInvoice(language, "ueberweisung");
+    const link = `https://paypal.me/muster/119.00EUR?n=${invoice.number}`;
+    expect((await invoiceMail.invoiceMailDraft(invoice.id)).body).toBe(`Link<${link}>`);
+    await invoiceMail.sendInvoiceMailWithTemplate(actor, invoice.id);
+    expect(sent.at(-1)?.text).toContain(link);
+    for (const paymentMethod of ["lastschrift", "bereits_bezahlt"] as const) {
+      expect((await invoiceMail.invoiceMailDraft((await finalInvoice(language, paymentMethod)).id)).body).toBe("Link<>");
+    }
+    await sql`update company set zahlungslink = ''`;
+    expect((await invoiceMail.invoiceMailDraft(invoice.id)).body).toBe("Link<>");
+  });
+
   it.each(["de", "en"] as const)("%s: automatische wiederkehrende Lastschrift ohne Zahlungsaufforderung", async (language) => {
     await sql`update contacts set language=${language} where id=${contactId}`;
     await recurring.createRecurring(actor, {
