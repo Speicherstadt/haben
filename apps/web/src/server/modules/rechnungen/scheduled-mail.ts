@@ -183,7 +183,10 @@ export async function sendByHand<T extends { ok: boolean; unresolved?: true }>(
   return result;
 }
 
-/** Gescheiterte, liegengebliebene und ungeklärte für „Zu erledigen“, der älteste Termin zuerst */
+/**
+ * Gescheiterte, liegengebliebene und ungeklärte für „Zu erledigen“, der älteste Termin zuerst. Wie in scheduledMailOf gilt ein
+ * gescheiterter zu einem überholten Dokument sofort als entfallen, auch bevor der nächste Lauf es einträgt.
+ */
 export async function failedScheduledMails(now = new Date()) {
   const { invoices, quotes } = schema;
   const rows = await db
@@ -201,7 +204,9 @@ export async function failedScheduledMails(now = new Date()) {
     .leftJoin(quotes, eq(quotes.id, mails.quoteId))
     .where(inArray(mails.status, [...UNSENT]))
     .orderBy(mails.sendAt, mails.createdAt);
-  return rows.map(({ invoiceId, quoteId, sendAt, status, note, ...rest }) => ({
+  const superseded = await Promise.all(rows.map(async (row) => DROPPABLE.includes(row.status) && (await dropReason(documentOf(row))) !== null));
+  const open = rows.filter((_, i) => !superseded[i]);
+  return open.map(({ invoiceId, quoteId, sendAt, status, note, ...rest }) => ({
     ...documentOf({ invoiceId, quoteId }),
     ...rest,
     unresolved: status === "unresolved",

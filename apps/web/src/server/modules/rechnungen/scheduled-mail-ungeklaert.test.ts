@@ -67,6 +67,19 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand: gescheitert oder ungeklär
     expect(await stand()).toMatchObject({ status: "dropped", note: expect.stringMatching(/storniert/) });
   });
 
+  it("entfällt ein gescheiterter, steht er auch ohne weiteren Lauf nicht mehr unter „Zu erledigen“ (HABEN_SCHEDULER=off)", async () => {
+    const [ersetzt, beantwortet, offen] = [await angebot(), await angebot(), await angebot()];
+    for (const doc of [u.rechnung, ersetzt, beantwortet, offen]) await planen(doc);
+    u.beimSenden = postfachVoll;
+    await lauf();
+    expect(await u.rechnungen.failedScheduledMails()).toHaveLength(4);
+    await u.rechnungen.cancelInvoice(actor, u.rechnung.id, "2026-05-12");
+    await u.rechnungen.finalizeQuote(actor, (await u.rechnungen.copyQuote(actor, ersetzt.id, "2026-05-12", true)).id);
+    await u.rechnungen.setQuoteDecision(actor, beantwortet.id, "angenommen");
+    // Am Dokument steht schon der Vermerk ohne „Meldung verwerfen“; eine Meldung in der Übersicht ließe sich dort nicht erledigen
+    expect(await u.rechnungen.failedScheduledMails()).toEqual([expect.objectContaining({ ...offen, note: "Postfach voll" })]);
+  });
+
   it("fehlt das PDF im Speicher, ging nichts hinaus: gescheitert, und von Hand bleibt der Termin", async () => {
     await planen();
     const [row] = await u.sql<{ pdf_sha256: string }[]>`select pdf_sha256 from invoices where id = ${u.rechnung.id}`;
