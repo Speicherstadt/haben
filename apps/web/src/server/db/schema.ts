@@ -1032,6 +1032,9 @@ export const postfachDocuments = pgTable(
     steuernummer: text("steuernummer").notNull(),
     bescheiddatum: text("bescheiddatum").notNull(),
     dateibezeichnung: text("dateibezeichnung").notNull(),
+    /** Metadaten wie von ELSTER geliefert (#1840); NULL, wenn nicht geliefert oder vor der Spalte abgeholt */
+    unterfallart: text("unterfallart"),
+    aenderungsdokument: text("aenderungsdokument"),
     mimeType: text("mime_type").notNull(),
     filename: text("filename").notNull(),
     sha256: text("sha256").notNull(),
