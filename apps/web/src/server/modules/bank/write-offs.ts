@@ -42,6 +42,9 @@ import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
 import { assertNotCancelled } from "./payment-booking.ts";
 import { invoiceTaxSharesWithKost1, negatedShares, settledOn } from "./settled-amounts.ts";
 
+/** Was sich als Rest eines Belegs ausbuchen lässt; Skonto und Forderungsausfall gibt es nur bei Rechnungen */
+export const BELEG_RESTE = ["skontoErhalten", "nachlassDritter"] as const;
+
 export const writeOffSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.enum(["skonto", "forderungsausfall"]),
@@ -51,7 +54,7 @@ export const writeOffSchema = z.discriminatedUnion("kind", [
     /** Ausbuchbarer Rest, den die Person vor sich hatte; ohne Angabe wird er nicht verglichen */
     ausbuchbar: inCents(z.number().int()).optional(),
   }),
-  z.object({ kind: z.enum(["skontoErhalten", "nachlassDritter"]), documentId: z.uuid(), date: z.iso.date(), amount: inCents(z.number().int()).optional() }),
+  z.object({ kind: z.enum(BELEG_RESTE), documentId: z.uuid(), date: z.iso.date(), amount: inCents(z.number().int()).optional() }),
 ]);
 
 export type WriteOffInput = z.infer<typeof writeOffSchema>;

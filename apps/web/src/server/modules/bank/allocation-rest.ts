@@ -12,14 +12,12 @@ import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { angezeigterRest, assertAngezeigterRest, bookPart, type Part } from "./allocation.ts";
 import { type LockedTransaction, lockPaymentTargets, lockTransaction } from "./payment-booking.ts";
 import { settledOn } from "./settled-amounts.ts";
-import { bookWriteOff } from "./write-offs.ts";
+import { BELEG_RESTE, bookWriteOff } from "./write-offs.ts";
 import { ausbuchungsAnteile, ausfallNachErstattung } from "./ausbuchung-anteile.ts";
 import { invoiceTotalsById, offeneKorrekturen } from "../rechnungen/index.ts";
 import { ausbuchbarerRest } from "./ausbuchbarer-rest.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
-/** Was sich als Rest eines Belegs ausbuchen lässt; Skonto und Forderungsausfall gibt es nur bei Rechnungen */
-const BELEG_RESTE = ["skontoErhalten", "nachlassDritter"] as const;
 const istBelegRest = (rest: string): rest is (typeof BELEG_RESTE)[number] => (BELEG_RESTE as readonly string[]).includes(rest);
 
 export const restSchema = z.object({

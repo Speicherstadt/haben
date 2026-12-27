@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import {
   actor,
@@ -22,6 +22,7 @@ import { type KontierteEingabe, mitKontierung } from "../belege/test-kontierung.
  */
 describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", { timeout: 60_000 }, () => {
   const u = umgebung();
+  afterEach(() => vi.useRealTimers());
   const beleg = (tag: string, mehr: Partial<KontierteEingabe> = {}, netto = 268_07, steuer = 50_93) =>
     bucheBeleg(u, mitKontierung({ ...belegangaben(tag, netto, steuer), category: "software", ...mehr }));
   const zahle = async (documentId: string, tag: string, betrag: number, rest: "nachlassDritter" | "skontoErhalten" = "nachlassDritter") => {
@@ -142,6 +143,37 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
     expect((await euer(2026)).summe).toBe(294_00);
     await keineAbweichung(u, 2026, 2);
     await keineAbweichung(u, 2026, 3);
+  });
+
+  it("Jahr der Leistung abgeschlossen: Zahlung und Nachlass geben zusammen die ganze Vorsteuer frei", async () => {
+    await firma(u);
+    // Beim Buchen steht die Leistung noch aus; später wäre die Vorsteuer schon mit dem Beleg freigegeben
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2025-12-10T10:00:00Z") });
+    const id = await beleg("2025-12-10", { serviceFrom: "2026-01-01", serviceTo: "2026-01-31" });
+    await u.sql`insert into year_closings (year) values (2026)`;
+    vi.setSystemTime(new Date("2027-01-10T10:00:00Z"));
+    await zahle(id, "2027-01-10", 294_00);
+    const [konto] = await u.sql<{ saldo: number }[]>`select sum(debit - credit)::int as saldo from journal_lines where account = '1548'`;
+    expect([await kz66(2027, 1), konto!.saldo]).toEqual([50_93, 0]);
+  });
+
+  it("Teilabzug: EÜR und Voranmeldung nennen dieselbe Vorsteuer", async () => {
+    await firma(u);
+    await zahle(await beleg("2026-10-05", { vorsteuerAnteil: 3_333 }), "2026-10-06", 294_00);
+    expect([ausgabe(await u.reports.euerForYear(2026), "vorsteuer"), await kz66(2026, 10)]).toEqual([16_97, 16_97]);
+    await keineAbweichung(u, 2026, 10);
+  });
+
+  it("höchstens der Aufwand des Belegs, auch zusammen mit einem früheren Nachlass", async () => {
+    await firma(u);
+    const id = await beleg("2026-10-05");
+    const nachlass = (amount: number) => u.bank.writeOff(actor, { kind: "nachlassDritter", documentId: id, date: "2026-10-06", amount });
+    await expect(nachlass(-268_08)).rejects.toThrow(/höchstens 268,07/);
+    await nachlass(-200_00);
+    await expect(nachlass(-68_08)).rejects.toThrow(/höchstens 68,07/);
+    await nachlass(-68_07);
+    expect(await offen(id)).toBe(50_93);
+    expect(await buchung()).toEqual(["1600|20000|-", "4964|-20000|-", "1600|6807|-", "4964|-6807|-"]);
   });
 
   it.each([

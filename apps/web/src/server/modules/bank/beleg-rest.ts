@@ -9,7 +9,7 @@ import {
   nachlassDritterPosting,
   zeilenImKontenrahmen,
 } from "@haben/core";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { belegTotals } from "../umsatzsteuer/index.ts";
@@ -92,8 +92,20 @@ export async function nachlassDritter(tx: Tx, kr: Kontenrahmen, input: { documen
   if (aufwand.length === 0 || aufwand.some((zeile) => zeile.account === ACCOUNTS[kr].saldenvortrag)) {
     throw new BankError("Der Beleg ist übernommen, sein Aufwand steht nicht im Journal; ein Nachlass eines Dritten lässt sich darauf nicht buchen.");
   }
+  // Mehr als den Aufwand kann der Nachlass nicht mindern (§ 255 Abs. 1 Satz 3 HGB), auch nicht zusammen mit einem früheren
+  const w = schema.writeOffs;
+  const [bisher] = await tx
+    .select({ betrag: sql<number>`coalesce(-sum(${w.amount}), 0)::int` })
+    .from(w)
+    .where(and(eq(w.documentId, doc.id), eq(w.kind, "nachlassDritter")));
+  const hoechstens = aufwand.reduce((summe, zeile) => summe + zeile.betrag, 0) - bisher!.betrag;
+  // `amount` ist bei einem Beleg negativ, wie der offene Betrag
+  if (-amount > hoechstens) {
+    throw new BankError(`Der Nachlass ist höher als der Aufwand des Belegs. Ausbuchen lassen sich höchstens ${formatEuro(Math.max(hoechstens, 0))}.`);
+  }
   const lines = nachlassDritterPosting(amount, aufwand, kr);
-  // Geparkte Vorsteuer (#693) wie bei einer Kursdifferenz: vor der Ausführung bleibt sie stehen und wird mit ihr frei
+  // Geparkte Vorsteuer (#693) wie bei einer Kursdifferenz: vor der Ausführung bleibt sie stehen und wird mit ihr frei. Ist
+  // das Jahr der Ausführung abgeschlossen, gibt es keine Freigabe; dann zieht der Ausgleich sie
   lines.push(...(await vorsteuerAusgleich(tx, doc, await belegTotals(tx, doc), amount, kr, input.date, true)));
   return {
     amount,

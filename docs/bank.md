@@ -602,7 +602,10 @@ Hast du selbst Skonto abgezogen, gibt es beim Beleg **Rest … als erhaltenes Sk
 - **Mehrere Positionen:** Der Nachlass verteilt sich nach ihrem Aufwand, mit den Kostenstellen der Position.
 - **EÜR:** Es zählt, was abgeflossen ist, hier 243,07 € Aufwand und 50,93 € Vorsteuer, zusammen 294,00 €.
 - **Nicht bei** § 13b, innergemeinschaftlichem Erwerb, Privatanteil, Anlagen, Einfuhrumsatzsteuer, Gutschriften und übernommenen Belegen. Dort ordnest du die Zahlung als Teilzahlung zu, und der Rest bleibt offen.
-- **Nicht für Nachlässe aus der Lieferkette:** Lassen der Verkäufer selbst, der Großhändler oder der Hersteller etwas nach, etwa als Cashback, sinkt deine Vorsteuer (UStAE 17.2 Abs. 3). Nimm dafür **Rest … als erhaltenes Skonto**.
+- **Höchstens der Aufwand:** Ist der Nachlass höher als der Aufwand des Belegs, bucht Haben ihn nicht und nennt den möglichen Betrag.
+- **Lässt der Verkäufer selbst etwas nach,** sinkt deine Vorsteuer ([§ 17 Abs. 1 Satz 1 und 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Nimm dafür **Rest … als erhaltenes Skonto**.
+- **Dasselbe gilt für den Großhändler oder Hersteller** weiter oben in der Lieferkette (UStAE 17.2 Abs. 3 Satz 1). Hat er aus dem übrigen Gemeinschaftsgebiet ins Inland geliefert, bleibt die Vorsteuer (Satz 2); dann passt **Rest … als Nachlass eines Dritten**.
+- **Schon als Teilzahlung zugeordnet?** Heb die Zuordnung auf und ordne die Zahlung mit dem Nachlass neu zu. In einem abgeschlossenen Jahr geht das nicht mehr.
 
 **Rechnung minus Korrektur:** Gleichen offene Korrekturen den Rest genau aus, hat der Kunde sie gleich abgezogen. Am Pfeil unter **Mit Korrektur zuordnen** bucht **Mit Korrektur … zuordnen** dann Rechnung und Korrekturen als Aufteilung; ausgebucht wird nichts.
 

@@ -7,13 +7,13 @@ import {
   type AufstellungKostenzeile,
   type AufstellungZeile,
   type EuerJournalZeile,
-  type Kontenrahmen,
 } from "@haben/core";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { type BelegZahlungsEreignis, belegZahlungsHistorie, euerAusJournal, offenerPosten, zwischenkontoAlsVorsteuer } from "../auswertungen/index.ts";
+import { type BelegZahlungsEreignis, belegZahlungsHistorie, offenerPosten, zwischenkontoAlsVorsteuer } from "../auswertungen/index.ts";
 import { type Beleg, belege } from "./arbeitszimmer-belege.ts";
 import { dokumentBuchungen, type Dokumentbuchung, ereignisZeilen, KENNZAHL, type Journalzeile } from "./arbeitszimmer-aufstellung-abfragen.ts";
+import { type Ereignis, ereignisseDesJahres } from "./arbeitszimmer-aufstellung-ereignisse.ts";
 import {
   anzeigeFuerTeil,
   anzeigeVoll,
@@ -33,21 +33,6 @@ import {
  * EStG), Anteile der Teilzahlungen, Vorsteuer aus den gebuchten Vorsteuerzeilen und Belege ohne Zahlung. Der Lauf sammelt
  * in drei Schritten — Ziel-Belege, direkt gebuchte Zeilen, Belege ohne Zahlung — in denselben Sammler.
  */
-
-/** Ein Ereignis aus dem EÜR-Lauf: eine Zahlung, ein Zahlungsstorno, eine Verrechnung oder eine direkt gebuchte Zeile */
-export interface Ereignis {
-  /** Buchungs-ID oder bei einer Verrechnung die ID der Verrechnungszeile (`document_settlements.id`) */
-  id: string;
-  date: string;
-  sourceType: string;
-  sourceId: string;
-  kontenrahmen: Kontenrahmen;
-  documentId: string | null;
-  /** Aufwand für das Arbeitszimmer in der Anlage EÜR */
-  arbeitszimmer: number;
-  /** Ankunftsreihenfolge im EÜR-Lauf, bricht Gleichstand am selben Tag */
-  reihenfolge: number;
-}
 
 export interface KostenzeilenErgebnis {
   kosten: AufstellungZeile[];
@@ -117,23 +102,33 @@ function zeileBauen(sammler: Sammler, args: ZeilenAngaben): AufstellungZeile {
   return zeile;
 }
 
+/** Aufwandszeilen, die ein Ausgleich selbst bucht: Ein Nachlass eines Dritten (#1895) mindert den Aufwand des Belegs */
+const eigenerAufwand = ({ zeilenVonEreignis }: Pick<Bestand, "zeilenVonEreignis">, ev: Ereignis) =>
+  aufwandszeilen(ev.kontenrahmen, zeilenVonEreignis.get(ev.id) ?? [], undefined);
+
 /**
  * Zahlungen eines Belegs von der ersten an, je mit ihrem Betrag und dem davor bezahlten, beide mit dem Vorzeichen des offenen
  * Postens, und dem Aufwand für das Arbeitszimmer in der EÜR bis einschließlich dieser Zahlung. Zahlungen in der Kasse und
  * der Zahltag eines privat bezahlten Belegs (#2147) stehen nicht in der Historie, ihr Betrag kommt aus ihrer Buchung.
  */
-function zahlungenVon({ ereignisse, fruehere, zeilenVonEreignis, historie }: Bestand, docId: string) {
+function zahlungenVon(bestand: Bestand, docId: string) {
+  const { ereignisse, fruehere, zeilenVonEreignis, historie } = bestand;
   const bezahlt = new Map((historie.get(docId) ?? []).map((z) => [z.id, z.paid]));
   const ausBuchung = (ev: Ereignis) =>
     (zeilenVonEreignis.get(ev.id) ?? []).filter((z) => istOffenerPostenKonto(ev.kontenrahmen, z.account)).reduce((summe, z) => summe + z.debit - z.credit, 0);
   const zahlungen = [...fruehere, ...ereignisse]
     .filter((ev) => ev.documentId === docId && (ev.sourceType !== "ausbuchung" || bezahlt.has(ev.sourceId)))
     .sort((a, b) => a.date.localeCompare(b.date) || a.reihenfolge - b.reihenfolge)
-    .map((ereignis) => ({ ereignis, betrag: -(bezahlt.get(ereignis.sourceId) ?? ausBuchung(ereignis)) }));
+    .map((ereignis) => ({
+      ereignis,
+      betrag: -(bezahlt.get(ereignis.sourceId) ?? ausBuchung(ereignis)),
+      // Was der Ausgleich selbst am Aufwand bucht, steht in einer eigenen Zeile (nachlaesse)
+      anteil: ereignis.arbeitszimmer - eigenerAufwand(bestand, ereignis).reduce((summe, z) => summe + z.linie, 0),
+    }));
   return zahlungen.map((z, i) => ({
     ...z,
     bisher: zahlungen.slice(0, i).reduce((summe, davor) => summe + davor.betrag, 0),
-    euer: zahlungen.slice(0, i + 1).reduce((summe, bis) => summe + bis.ereignis.arbeitszimmer, 0),
+    euer: zahlungen.slice(0, i + 1).reduce((summe, bis) => summe + bis.anteil, 0),
   }));
 }
 
@@ -198,6 +193,29 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
         );
       }
       if (imJahr) hatEreignis.add(docId);
+    }
+  }
+}
+
+/** Nachlässe Dritter auf Ziel-Belege: je Aufwandszeile der Ausbuchung eine eigene Zeile, die den Aufwand mindert, ohne Steuer */
+function nachlaesse(sammler: Sammler, bestand: Bestand): void {
+  for (const ev of bestand.ereignisse) {
+    if (ev.documentId === null) continue;
+    const beleg = bestand.belegMetadaten.get(ev.documentId);
+    for (const { konto, linie: betrieblich } of eigenerAufwand(bestand, ev)) {
+      quelleSetzen(sammler, quelleFuerDokument(ev.documentId, beleg));
+      sammler.kostenInJahr.push(
+        zeileBauen(sammler, {
+          beleg: ev.documentId,
+          bezeichnung: `Nachlass eines Dritten: ${bezeichnungAus(null, beleg)}`,
+          datum: ev.date,
+          anzeige: anzeigeVoll(null, betrieblich),
+          betrieblich,
+          konto,
+          flaeche: beleg?.flaeche ?? null,
+          zuordnung: null,
+        }),
+      );
     }
   }
 }
@@ -278,37 +296,6 @@ function ohneZahlungBelege(
   }
 }
 
-/** Ereignisse eines Jahres aus dem EÜR-Lauf: Zahlungen, Verrechnungen und direkt gebuchte Zeilen mit Wirkung auf das Arbeitszimmer */
-async function ereignisseDesJahres(year: number, q: Db | Tx): Promise<Ereignis[]> {
-  const ereignisse: Ereignis[] = [];
-  await euerAusJournal(year, q, false, (b, wirkung) => {
-    const az = wirkung.zeilen["ausgabe:arbeitszimmer"] ?? 0;
-    if (b.documentId === null) {
-      // Direkt gebuchte Zeile: sourceType document (privat bezahlt, Kasse) oder eine Buchung ohne Beleg (manuell, Import).
-      // Die Pauschale steht auf demselben Konto, ist aber kein Aufwand; Ziel-Belege (~Belegbuchung auf Ziel) liefern eine
-      // leere Wirkung und fallen hier ebenfalls weg.
-      if (b.invoiceId !== null || b.sourceType === "verrechnung" || az === 0) return;
-      if (b.sourceType !== "document" && b.sourceType !== "manuell" && b.sourceType !== "import" && b.sourceType !== "kasse") return;
-    }
-    // Ziel-Beleg-Belegbuchung ist kein Zahlungsereignis: Liegt die Belegzahlung eines privat bezahlten Belegs an einem
-    // anderen Tag als die Buchung, setzt der EÜR-Lauf `zielVon` auf den Beleg (euerAusJournal), und die Buchung
-    // trägt dieselbe documentId wie die Zahlung. In `zielBelege` zählte sie sonst als Gegenzeile. Normale Bank-Belege
-    // fallen schon über `az === 0` heraus; echte Zahlungen mit `az === 0` bleiben.
-    if (b.documentId !== null && b.sourceType === "document") return;
-    ereignisse.push({
-      id: b.id,
-      date: b.date,
-      sourceType: b.sourceType,
-      sourceId: b.sourceId,
-      kontenrahmen: b.kontenrahmen,
-      documentId: b.documentId,
-      arbeitszimmer: az,
-      reihenfolge: ereignisse.length,
-    });
-  });
-  return ereignisse;
-}
-
 /**
  * Zahlungen aus früheren Jahren auf Arbeitszimmer-Belege, die im Jahr weiterbezahlt werden, mit ihrem Betrag aus der EÜR
  * jener Jahre. Ohne solche Raten, dem Normalfall, kostet das keinen weiteren EÜR-Lauf.
@@ -365,6 +352,7 @@ export async function kostenzeilen(year: number, q: Db | Tx): Promise<Kostenzeil
   const hatEreignis = new Set<string>();
   const direktAlsDokument = new Set<string>();
   zielBelege(sammler, bestand, zielIds, hatEreignis);
+  nachlaesse(sammler, bestand);
   direktBuchungen(sammler, bestand, direktAlsDokument);
   ohneZahlungBelege(sammler, bestand, jahresBelegIds, hatEreignis, direktAlsDokument);
 
