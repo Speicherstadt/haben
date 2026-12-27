@@ -93,7 +93,7 @@ export async function transactionDetail(id: string) {
     candidates,
     splitCandidates: items,
     dauerbelege: ohneBelege ? [] : dauerbelege,
-    dauerbelegPreise: automatic && !ohneBelege ? await dauerbelegPreise(tx) : [],
+    dauerbelegPreise: await dauerbelegPreise(tx.id),
     direct: direct ? { ...direct, counterpart } : null,
     freieGegenbuchungen: freieGegenbuchung,
   };

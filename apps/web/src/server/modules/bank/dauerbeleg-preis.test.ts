@@ -309,21 +309,72 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit neuem Preis im Bankabgleich (P
     expect([await hinweise(umsatz), await aufgabe()]).toEqual([[], null]);
   });
 
-  it("dieselbe Referenz im PayPal-Konto (#1949): Der Beleg gehört zur Zahlung dort, am Bankumsatz kein Hinweis", async () => {
+  /** Derselbe Umsatz noch einmal, auf einem anderen Konto, mit anderem Betrag oder mit einer Referenz */
+  const kopie = async (vorlage: string, { konto, amount = -59_00, referenz = null }: { konto?: string; amount?: number; referenz?: string | null }) =>
+    (
+      await sql<{ id: string }[]>`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_iban, end_to_end_id, dedup_hash)
+        select coalesce(${konto ?? null}::uuid, bank_account_id), import_id, booking_date, ${amount}, counterparty_iban, ${referenz}, gen_random_uuid()::text
+        from bank_transactions where id = ${vorlage} returning id`
+    )[0]!.id;
+  const paypal = async () => (await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" })).id;
+
+  it("dieselbe Referenz im PayPal-Konto (#1949): Der Beleg gehört zur Zahlung dort, am Bankumsatz weder Hinweis noch Aufgabe", async () => {
     await mitBeleg(await lieferant());
-    const vorlage = await abbuchung("-59,00");
-    const mitReferenz = async (konto: string, amount: number) =>
-      (
-        await sql<
-          { id: string }[]
-        >`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_iban, end_to_end_id, dedup_hash)
-          select ${konto}, import_id, booking_date, ${amount}, counterparty_iban, '1234567890121', 'referenz' from bank_transactions where id = ${vorlage} returning id`
-      )[0]!.id;
-    const umsatz = await mitReferenz((await detail(vorlage)).transaction.bankAccountId, -59_00);
+    const ohne = await abbuchung("-59,00");
+    const umsatz = await kopie(ohne, { referenz: "1234567890121" });
     expect(await hinweise(umsatz)).toHaveLength(1);
-    await mitReferenz((await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" })).id, 59_00);
+    expect((await aufgabe())![0]).toBe(2);
+    await kopie(ohne, { konto: await paypal(), amount: 59_00, referenz: "1234567890121" });
     expect((await detail(umsatz)).direct?.counterpart).toMatchObject({ ueberReferenz: true });
     expect(await hinweise(umsatz)).toEqual([]);
+    expect(await aufgabe()).toEqual([1, ohne, ["Software"]]);
+  });
+
+  it("gemischte Umsätze: Die Übersicht zählt genau die mit Hinweis, ohne privat gekennzeichnete und ausgeschlossene Konten", async () => {
+    await mitBeleg(await lieferant());
+    const konto = async (iban: string, purpose: string) =>
+      (await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values (${purpose}, ${iban}, ${purpose}) returning id`)[0]!.id;
+    const [privatkonto, fremdkonto, dienstleister] = [
+      await konto("DE12120300001234567890", "privat"),
+      await konto("DE12500105170648489890", "geschaeft"),
+      await paypal(),
+    ];
+    const gewoehnlich = await abbuchung("-59,00");
+    const spaeter = await abbuchung("-69,00", "15.06.26");
+    const mitReferenz = await kopie(gewoehnlich, { referenz: "1234567890121" });
+    await kopie(gewoehnlich, { konto: dienstleister, amount: 59_00, referenz: "1234567890121" });
+    // Zwei Bankumsätze nennen dieselbe Referenz: keiner gehört eindeutig zu PayPal, beide behalten den Hinweis
+    const mehrdeutig = [await kopie(spaeter, { referenz: "1234567890122" }), await kopie(spaeter, { referenz: "1234567890122" })];
+    await kopie(spaeter, { konto: dienstleister, amount: 59_00, referenz: "1234567890122" });
+    const privat = await kopie(gewoehnlich, { konto: privatkonto });
+    await sql`insert into bank_private_marks (transaction_id) values (${privat})`;
+    const ausgeschlossen = await kopie(gewoehnlich, { konto: fremdkonto });
+    await sql`update bank_accounts set open_by_default = false, excluded_at = now() where id = ${fremdkonto}`;
+    await abbuchung("-49,00"); // wie im Dauerbeleg
+
+    /** Alle Umsätze mit Hinweis, der älteste zuerst */
+    const mitHinweis = async () => {
+      const ids: string[] = [];
+      for (const { id } of await sql<{ id: string }[]>`select id from bank_transactions order by booking_date, id`)
+        if ((await hinweise(id)).length > 0) ids.push(id);
+      return ids;
+    };
+    const alle = await mitHinweis();
+    expect(alle.toSorted()).toEqual([gewoehnlich, spaeter, ...mehrdeutig, privat, ausgeschlossen].toSorted());
+    expect(alle).not.toContain(mitReferenz);
+
+    // Die Übersicht nennt Anzahl und ältesten: einen nach dem anderen zuordnen vergleicht die ganze Liste. Ist einer der beiden
+    // mehrdeutigen zugeordnet, gehört der andere eindeutig zu PayPal und fällt auf beiden Seiten weg
+    const inUebersicht = async () => (await mitHinweis()).filter((id) => id !== privat && id !== ausgeschlossen);
+    let schritte = 0;
+    for (let offen = await inUebersicht(); offen.length > 0; offen = await inUebersicht()) {
+      expect(await aufgabe()).toEqual([offen.length, offen[0], ["Software"]]);
+      const { amount } = (await detail(offen[0]!)).transaction;
+      await bank.allocate(actor, { kind: "privat", transactionId: offen[0]!, amount });
+      schritte++;
+    }
+    expect(schritte).toBe(3);
+    expect(await aufgabe()).toBeNull();
   });
 
   it("Ansehen ändert und bucht nichts", async () => {
