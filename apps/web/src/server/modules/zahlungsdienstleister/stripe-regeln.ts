@@ -14,6 +14,19 @@ export function stripeNaechsterStart(fetchFrom: string, now: Date): string {
   return [minusDays(utcDay(now), STRIPE_OVERLAP_DAYS), fetchFrom].sort().at(-1)!;
 }
 
+/** Schlüssel des Testmodus, auch aus einer Sandbox (https://docs.stripe.com/keys) */
+export const istStripeTestschluessel = (apiKey: string) => /^(rk|sk)_test_/.test(apiKey);
+
+const TESTKONTO = ":test";
+
+/**
+ * Kennung der Quellenbindung (#4175): Testmodus und Livemodus eines Stripe-Kontos melden dieselbe `acct_…`. Mit dem Zusatz sind
+ * sie für Haben zwei Konten, und die Kennzeichnung bleibt an der Quelle, auch wenn die Verbindung entfernt ist.
+ */
+export const stripeKontokennung = (accountId: string, apiKey: string) => (istStripeTestschluessel(apiKey) ? `${accountId}${TESTKONTO}` : accountId);
+
+export const istStripeTestkonto = (kennung: string) => kennung.endsWith(TESTKONTO);
+
 /** Ein Schlüssel der Metadaten hat bei Stripe höchstens 40 Zeichen (https://docs.stripe.com/api/metadata) */
 export const STRIPE_MAX_SCHLUESSEL_LAENGE = 40;
 /** Mehr Schlüssel passen kaum in einen Verwendungszweck */

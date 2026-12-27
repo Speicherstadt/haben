@@ -89,6 +89,8 @@ export type Kontokarte = {
   einrichten: string | null;
   /** Die Umsätze liefert eine externe Quelle (import_sources) */
   externeQuelle: boolean;
+  /** Im Konto stehen Testdaten des Anbieters (#4175) */
+  testdaten: boolean;
 };
 
 export type Kontenkarten = {
@@ -190,6 +192,8 @@ export function kontenkarten(input: {
   alleKonten?: readonly KontoEingabe[];
   /** Konten mit externer Quelle */
   externe?: readonly string[];
+  /** Konten mit Testdaten */
+  testkonten?: readonly string[];
   jetzt: Date;
 }): Kontenkarten {
   const karten = input.accounts.map((account): Kontokarte => {
@@ -227,6 +231,7 @@ export function kontenkarten(input: {
       ohneDatei: anbieter !== null && ohneDateiImport(anbieter),
       einrichten: externeQuelle ? null : einzurichten(account, input.alleKonten ?? input.accounts, input.zugaenge),
       externeQuelle,
+      testdaten: input.testkonten?.includes(account.id) ?? false,
     };
   });
   const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));

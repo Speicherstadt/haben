@@ -28,6 +28,13 @@ describe("importWeg", () => {
   });
 });
 
+describe("Testdaten (#4175)", () => {
+  it("kennzeichnet nur die genannten Konten", () => {
+    const { karten } = kontenkarten({ accounts: [konto({ id: "a" }), konto({ id: "b" })], zugaenge: [], konflikte: [], testkonten: ["b"], jetzt });
+    expect(karten.map((k) => k.testdaten)).toEqual([false, true]);
+  });
+});
+
 describe("zeitText", () => {
   it("heute mit Uhrzeit in deutscher Zeit, sonst Tag und Monat", () => {
     expect(zeitText("2026-11-26T05:00:00Z", jetzt)).toBe("heute 06:00");

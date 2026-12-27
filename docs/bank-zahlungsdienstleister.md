@@ -331,7 +331,7 @@ Statt des CSV-Exports „Balance history“ kann Haben die Umsätze von Stripe s
 - Ein geheimer Schlüssel (`sk_…`) geht auch, gibt Haben aber mehr Rechte, als es braucht.
 - Mit zusätzlichem Lesezugriff auf Zahlungen und Erstattungen kommen Name des Kunden, Bezug von Erstattungen und Streitfällen und Metadaten dazu, aber nur bei neuen Umsätzen.
 
-**In Haben:** Eine [Verbindung](#verbindungen-über-die-api) mit Anbieter **Stripe** anlegen: den Schlüssel eintragen und prüfen, später **Abruf ab** wählen. Haben nimmt nur Schlüssel des Livemodus an, damit Testdaten nicht in den Bankabgleich kommen.
+**In Haben:** Eine [Verbindung](#verbindungen-über-die-api) mit Anbieter **Stripe** anlegen: den Schlüssel eintragen und prüfen, später **Abruf ab** wählen. Haben nimmt nur Schlüssel des Livemodus an, damit Testdaten nicht in den Bankabgleich kommen; für Entwicklungsumgebungen siehe [Testschlüssel](#stripe-testschlüssel).
 
 **Was im Konto ankommt:** Dieselben Umsätze wie beim Export: Zahlungen brutto und ihre Gebühr als eigene Zeile, Erstattungen, Streitfälle mit Streitgebühr, Stripe-Rechnungen und Auszahlungen als Geldtransit, auch noch nicht verfügbares Guthaben. Der Name des Kunden steht bei Zahlungen, Erstattungen und Streitfällen, soweit Stripe ihn kennt, sonst seine E-Mail-Adresse.
 
@@ -348,6 +348,17 @@ Statt des CSV-Exports „Balance history“ kann Haben die Umsätze von Stripe s
 - Nur Euro; andere Währungen meldet Haben und übernimmt sie nicht.
 - Einen Saldo liefert Stripe nicht, deshalb gibt es keine Saldenprüfung.
 - Der Abruf ist noch nicht an einem Konto im Livemodus geprüft.
+
+### Stripe-Testschlüssel
+
+Nur für Entwicklung und Vorführung: Mit [`STRIPE_ALLOW_TEST_KEYS`](installation-konfiguration.md)`=true` auf dem Server nimmt Haben auch `rk_test_…` und `sk_test_…` an, auch aus einer Sandbox.
+
+> **Setze die Variable nie in einer Instanz mit echten Büchern.** Haben behandelt die Testumsätze wie echte: Sie erscheinen im Bankabgleich und in Auswertungen, und löschen lassen sie sich nicht mehr.
+
+- Konto und Verbindung tragen das Merkmal **Testdaten**, auch nachdem du die Verbindung entfernt hast.
+- Testdaten kommen in ein eigenes Konto. **Automatisch** legt es an; wählen lässt sich sonst nur ein Konto ohne Umsätze und ohne Anfangsbestand.
+- Eine Verbindung wechselt nicht zwischen Testmodus und Livemodus. Lege für den anderen Schlüssel eine eigene an.
+- Ohne die Variable ruft Haben mit einem gespeicherten Testschlüssel nichts mehr ab.
 
 ## Amazon-Abrechnungen über die SP-API
 
