@@ -242,4 +242,15 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     await sql`update company set kontenrahmen = 'SKR04'`;
     expect((await bank.lohnZahlungen(2025, 12)).nurNochOffen).toBeNull();
   });
+
+  it("nennt die neueste Datei zuerst", async () => {
+    const kontoId = await firma();
+    await mitarbeiter(MINIJOB);
+    await festschreiben(10);
+    const [a] = (await bank.lohnZahlungen(2026, 10)).abrechnungen;
+    const auftrag = { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [a!.payslipId] };
+    const erste = await bank.createLohnTransfer(actor, auftrag, now);
+    const zweite = await bank.createLohnTransfer(actor, { ...auftrag, executionDate: "2026-10-31" }, now);
+    expect((await bank.lohnZahlungen(2026, 10)).abrechnungen[0]!.ueberweisungen.map((u) => u.transferId)).toEqual([zweite.id, erste.id]);
+  });
 });
