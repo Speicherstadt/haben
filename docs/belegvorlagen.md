@@ -7,7 +7,7 @@ description: >-
 
 # Eigene Belegvorlagen
 
-Haben setzt Belege mit Typst aus einer Vorlage. Neben den eingebauten Layouts kannst du eigene hochladen und zuordnen. Die Vorlage bekommt die Daten des Belegs fertig formatiert, sie rechnet nichts; das PDF/A-3 und die eingebettete E-Rechnung erzeugt Haben selbst.
+Haben setzt Belege mit Typst aus einer Vorlage. Neben den eingebauten Layouts kannst du eigene hochladen und zuordnen. Die Vorlage bekommt die Daten des Belegs fertig formatiert, sie rechnet nichts (nur `totalAmount` ist zusätzlich eine Zahl in Cent); das PDF/A-3 und die eingebettete E-Rechnung erzeugt Haben selbst.
 
 ## Mit einem KI-Agenten
 

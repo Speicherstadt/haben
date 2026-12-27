@@ -6,6 +6,7 @@ import { TEXTS } from "./i18n.ts";
 import { asDraft, pdfData, renderInvoicePdf } from "./pdf.ts";
 import { qrSvg } from "./qr.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
+import { dunningSheetText, type DunningSheetData, type SheetData, sheetText } from "./sheet-text.ts";
 import type { InvoiceDocument } from "./types.ts";
 
 const paymentLink = { vorlage: "https://paypal.me/musterfoto/{betrag}{waehrung}?n={nummer}", text: "Bezahlen per PayPal" };
@@ -68,6 +69,12 @@ describe("Zahlungslink auf der Rechnung (#1912)", () => {
     expect(asDraft({}, TEXTS.de).paymentLinkPlaceholder).toBeNull();
   });
 
+  it("nennt die Beschriftung im Text des Blatts für Screenreader, auch im Entwurf", () => {
+    const hinweise = (data: object) => sheetText(data as SheetData).find((teil) => teil.part === "hinweise")?.lines;
+    expect(hinweise(pdfData(rechnung()))).toContain("Bezahlen per PayPal");
+    expect(hinweise(asDraft(pdfData(rechnung()), TEXTS.de))).toContain("Bezahlen per PayPal");
+  });
+
   it("steht nicht in der E-Rechnung", async () => {
     const mit = (await buildEInvoice(rechnung())).xml;
     expect(mit).toBe((await buildEInvoice(rechnung({ paymentLink: { vorlage: "", text: "" } }))).xml);
@@ -99,5 +106,6 @@ describe("Zahlungslink auf der Mahnung (#1912)", () => {
     expect(dunningPdfData(mahnung)).toMatchObject({ paymentLink: "https://paypal.me/musterfoto/205.00EUR?n=2026-034", totalAmount: 20500 });
     expect(dunningDraftPdfData(mahnung)).toMatchObject({ paymentLink: null, paymentLinkQr: null });
     expect(dunningDraftPdfData(mahnung).paymentLinkPlaceholder).not.toBeNull();
+    expect(dunningSheetText(dunningPdfData(mahnung) as unknown as DunningSheetData).flatMap((teil) => teil.lines)).toContain("Bezahlen per PayPal");
   });
 });

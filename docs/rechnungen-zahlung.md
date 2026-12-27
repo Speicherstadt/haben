@@ -86,8 +86,9 @@ Trag den Link unter **Einstellungen › Firma › Rechnungen und Angebote** ein,
 
 - **Adresse:** Sie beginnt mit `https://`, Platzhalter stehen erst hinter dem Namen der Website.
 - **Beschriftung:** steht unter dem Code, höchstens 40 Zeichen. Ohne eigene heißt er „Online bezahlen“, auf englischen Rechnungen immer „Pay online“.
-- **Wo er steht:** auf Rechnungen mit Zahlbetrag und auf Mahnungen über den offenen Gesamtbetrag. Er fehlt bei Lastschrift, „Bereits bezahlt“, Storno, Korrektur und [abweichendem Zahlungsempfänger](#abweichender-zahlungsempfänger), in Fremdwährung auch, wenn der Link `{betrag}` ohne `{waehrung}` enthält. Entwurf und Vorschau zeigen einen Platzhalter.
-- **Ausschalten:** unter [Logo und Blatt](beleggestaltung.md#logo-und-blatt).
+- **Wo er steht:** auf Rechnungen mit Zahlbetrag, aber nicht bei Lastschrift, „Bereits bezahlt“, Storno, Korrektur und [abweichendem Zahlungsempfänger](#abweichender-zahlungsempfänger); auf Mahnungen über den offenen Gesamtbetrag bei jeder Zahlungsart. In Fremdwährung fehlt er, wenn der Link `{betrag}` ohne `{waehrung}` enthält. Entwurf und Vorschau zeigen einen Platzhalter.
+- **Eigene Layouts** drucken ihn nur mit den Feldern `paymentLinkQr` oder `paymentLink` ([Feldvertrag](belegvorlagen.md)).
+- **Ausschalten:** Unter [Logo und Blatt](beleggestaltung.md#logo-und-blatt) nimmst du ihn vom Blatt; `{zahlungslink}` in der E-Mail bleibt.
 - **Betrag:** wie beim GiroCode der volle Betrag ohne Abzug von Skonto.
 - **In der E-Mail:** mit `{zahlungslink}` in der [Vorlage](rechnungen-texte.md#platzhalter).
 
