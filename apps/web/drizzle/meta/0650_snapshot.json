@@ -1,6 +1,6 @@
 {
-  "id": "ca705ef5-5f8e-4083-b995-346cdc60cf49",
-  "prevId": "b76b4bb2-65b1-4f04-bcb8-232720f01a21",
+  "id": "30b940d4-6931-4be6-91d7-f596cff19efe",
+  "prevId": "a8c545c3-baf1-43d4-b0de-e1680d410f48",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5750,6 +5750,75 @@
       },
       "isRLSEnabled": false
     },
+    "public.cash_counts": {
+      "name": "cash_counts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pieces": {
+          "name": "pieces",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted": {
+          "name": "counted",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected": {
+          "name": "expected",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_cash_number": {
+          "name": "last_cash_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cash_counts_counted": {
+          "name": "cash_counts_counted",
+          "value": "\"cash_counts\".\"counted\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.cash_entries": {
       "name": "cash_entries",
       "schema": "",
@@ -8039,38 +8108,6 @@
           "method": "gin",
           "concurrently": false
         },
-        "contacts_debitor_nr_unique": {
-          "name": "contacts_debitor_nr_unique",
-          "columns": [
-            {
-              "expression": "debitor_nr",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"contacts\".\"debitor_nr\" is not null",
-          "concurrently": false
-        },
-        "contacts_kreditor_nr_unique": {
-          "name": "contacts_kreditor_nr_unique",
-          "columns": [
-            {
-              "expression": "kreditor_nr",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"contacts\".\"kreditor_nr\" is not null",
-          "concurrently": false
-        },
         "contacts_external_ref": {
           "name": "contacts_external_ref",
           "columns": [
@@ -8155,6 +8192,20 @@
           "name": "contacts_papierkram_id_unique",
           "columns": [
             "papierkram_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "contacts_debitor_nr_unique": {
+          "name": "contacts_debitor_nr_unique",
+          "columns": [
+            "debitor_nr"
+          ],
+          "nullsNotDistinct": false
+        },
+        "contacts_kreditor_nr_unique": {
+          "name": "contacts_kreditor_nr_unique",
+          "columns": [
+            "kreditor_nr"
           ],
           "nullsNotDistinct": false
         }

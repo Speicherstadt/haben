@@ -1002,6 +1002,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.cash_counts",
+      "name": "cash_counts_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER cash_counts_append_only BEFORE DELETE OR UPDATE ON public.cash_counts FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.cash_counts",
+      "name": "cash_counts_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER cash_counts_audit AFTER INSERT ON public.cash_counts FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.cash_counts",
+      "name": "cash_counts_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER cash_counts_no_truncate BEFORE TRUNCATE ON public.cash_counts FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.cash_entries",
       "name": "cash_entries_append_only",
       "enabled": "O",
@@ -5011,8 +5032,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "88f15b69ec4a975c1ea55c35445951f4b3142c4706e7aff7691cf284d2595119",
-      "definitionHash": "42f96480ef699f98e7615f9dbe838ea06277308e4810f2add91f9a83f8c25606"
+      "sourceHash": "87aa068119fd931525455bd68dbce635c97f2327ed8f63b44eb83e837df10830",
+      "definitionHash": "0ac88ef93e8b41a2ea1da0f3fdcb559053bf5ac59eb5bebc51c4468352e20b0a"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
