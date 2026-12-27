@@ -3,8 +3,8 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
 import { today as serverToday } from "../../today.ts";
-import { copyAddress, MailError, send } from "../mail/index.ts";
-import { blindCopy, invoiceAttachments, legalSignature, mailBody, outgoingMailSchema } from "./invoice-mail.ts";
+import { copyAddress, MailError, mitSignatur, send } from "../mail/index.ts";
+import { blindCopy, invoiceAttachments, outgoingMailSchema, pflichtangaben, signaturVorschau } from "./invoice-mail.ts";
 import { empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { uebersichtValues } from "./mail-werte.ts";
@@ -12,7 +12,7 @@ import { offeneRechnungenZumSenden, type OffeneRechnungenUebersicht, uebersichtB
 
 /*
  * Übersicht offener Rechnungen per E-Mail (#4060), auf demselben Weg wie Rechnung und Mahnung (invoice-mail.ts): Vorlage der
- * Art „uebersicht“ in der Sprache des Kunden, Absender aus seinem Markenprofil, Eintrag im E-Mail-Protokoll am Kontakt.
+ * Art „uebersicht“ in der Sprache des Kunden, Absender und Signatur aus seinem Markenprofil, Eintrag im E-Mail-Protokoll am Kontakt.
  */
 
 /** Höchstzahl der Rechnungen, die mit der Übersicht mitgehen */
@@ -51,7 +51,7 @@ export async function offeneRechnungenMailDraft(contactId: string, senderName = 
     subject: templates[0]!.subject,
     body: templates[0]!.body,
     templates,
-    signature: legalSignature(company, contact.language),
+    ...signaturVorschau(versand, contact.language),
     attachments: [offeneRechnungenFilename({ date: heute, language: contact.language, seller: company })],
     /** Die Rechnungen selbst, zur Auswahl */
     extraAttachments: rechnungen.flatMap(({ id, number, datei }) => (datei ? [{ id, filename: invoiceFilename({ ...datei, number }, "pdf") }] : [])),
@@ -80,7 +80,7 @@ export async function sendOffeneRechnungenMail(actor: string, contactId: string,
   // Der Text nennt Datum und offenen Betrag vom Öffnen; ist inzwischen etwas bezahlt oder ein neuer Tag, widerspräche ihm das Blatt
   if (mail.stand !== uebersicht.stand)
     throw new MailError("Datum oder offene Beträge haben sich seit dem Öffnen geändert. Lade die Seite neu und prüfe Betrag und Text.");
-  const { settings, company, marke } = await versandFuer(uebersicht);
+  const { settings, company, marke, signatur } = await versandFuer(uebersicht);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   const rechnungen = await gewaehlteRechnungen(uebersicht, mail.attachmentIds);
   const { pdf, filename } = await uebersichtBlatt(uebersicht);
@@ -90,7 +90,7 @@ export async function sendOffeneRechnungenMail(actor: string, contactId: string,
     ...blindCopy(mail, settings),
     ...(marke ? { absender: marke } : {}),
     subject: mail.subject,
-    ...mailBody(mail.body, legalSignature(company, uebersicht.contact.language)),
+    ...mitSignatur(mail.body, signatur, pflichtangaben(company, uebersicht.contact.language)),
     attachments: [{ filename, content: Buffer.from(pdf), contentType: "application/pdf" }, ...rechnungen],
     contactId,
   });

@@ -11,6 +11,7 @@ import { AttachmentNames } from "./AttachmentNames.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
+import { EmpfaengerFeld } from "./SendMailEmpfaenger.tsx";
 import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 
@@ -207,12 +208,7 @@ export function SendMailForm({
       <Field label="Text" error={fehler("body")}>
         {(control) => <textarea {...control} value={state.body} onChange={(e) => state.setBody(e.target.value)} rows={8} required />}
       </Field>
-      {state.draft.signature && (
-        <div className="small muted" style={{ overflowWrap: "anywhere" }}>
-          <p style={{ margin: 0 }}>Darunter hängt Haben die Pflichtangaben der Gesellschaft an (§ 35a GmbHG):</p>
-          <p style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{state.draft.signature}</p>
-        </div>
-      )}
+      <SignaturVorschau text={state.draft.signature} teile={state.draft.signaturTeile} />
       <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         art={art}
@@ -302,44 +298,19 @@ export function KopieWahl({
   );
 }
 
-/** Empfänger mit Quelle (#912) oder dem Hinweis, dass beim Kunden keine Adresse hinterlegt ist */
-function EmpfaengerFeld({
-  to,
-  onTo,
-  quelle,
-  vorbelegt,
-  fokus,
-  error,
-}: {
-  to: string;
-  onTo: (to: string) => void;
-  quelle: string;
-  /** Der Entwurf hatte schon eine Adresse; sonst steht der Hinweis zum Nachtragen */
-  vorbelegt: boolean;
-  fokus: boolean;
-  error: string | null | undefined;
-}) {
-  // Das Formular ersetzt den Knopf, der es geöffnet hat; ohne neues Ziel ginge der Fokus verloren (docs/barrierefreiheit.md)
-  const feld = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (fokus) feld.current?.focus();
-  }, [fokus]);
+/** Was Haben beim Senden unter den Text setzt: Signatur (#4021) und Pflichtangaben */
+function SignaturVorschau({ text, teile: { eigene, logo, pflichtangaben } }: { text: string; teile: Draft["signaturTeile"] }) {
+  const signatur = eigene ? `die Signatur${logo ? " mit Logo" : ""}` : logo ? "das Logo" : "";
+  const teile = [signatur, pflichtangaben ? "die Pflichtangaben der Firma" : ""].filter(Boolean).join(" und ");
+  if (!teile) return null;
   return (
-    <>
-      <Field label="An" error={error}>
-        {(control) => <input {...control} ref={feld} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
-      </Field>
-      {quelle && (
-        <p className="small muted" style={{ margin: "-4px 0 0" }}>
-          Empfänger {quelle}.
-        </p>
-      )}
-      {!vorbelegt && (
-        <p className="small muted" style={{ margin: "-6px 0 0" }}>
-          Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
-        </p>
-      )}
-    </>
+    <div className="small muted" style={{ overflowWrap: "anywhere" }}>
+      <p style={{ margin: 0 }}>
+        Darunter hängt Haben {teile} an{text ? ":" : "."}
+      </p>
+      {/* Das Trennzeichen steht nur im Textteil der Mail */}
+      {text && <p style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{text.replace(/^-- \n/, "")}</p>}
+    </div>
   );
 }
 

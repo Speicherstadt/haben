@@ -1,5 +1,5 @@
 {
-  "id": "5e576128-7895-4fd0-a68d-924db4aba09f",
+  "id": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "prevId": "156d243f-a176-4254-962b-1280d14ce90e",
   "version": "7",
   "dialect": "postgresql",
@@ -7014,6 +7014,13 @@
         },
         "funktion": {
           "name": "funktion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "abteilung": {
+          "name": "abteilung",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -20933,12 +20940,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "attachments": {
           "name": "attachments",
           "type": "text[]",
@@ -21025,19 +21026,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_contact_id_contacts_id_fk": {
-          "name": "mail_log_contact_id_contacts_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
           ],
           "columnsTo": [
             "id"

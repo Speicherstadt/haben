@@ -4,6 +4,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import type { OutgoingMail } from "../mail/transport.ts";
 
 const gesetzt = vi.hoisted(() => ({ blaetter: [] as OffeneRechnungenDocument[] }));
 vi.mock("@haben/dokumente", async (importOriginal) => {
@@ -17,7 +18,9 @@ vi.mock("@haben/dokumente", async (importOriginal) => {
   };
 });
 
-type Gesendet = { from: { name: string; address: string }; to: string; bcc?: string; subject: string; text: string; attachments?: { filename: string }[] };
+/** Kleinstes PNG, daneben eines mit anderen Bytes für die zweite Marke */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const PNG_STUDIO = Buffer.concat([PNG, Buffer.from("Studio")]);
 
 const HEUTE = "2026-10-15";
 
@@ -33,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
   let kunde: string;
   let konto: string;
   const actor = "test-user";
-  const gesendet: Gesendet[] = [];
+  const gesendet: OutgoingMail[] = [];
   let postfachVoll = false;
 
   beforeAll(async () => {
@@ -48,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     mail.setMailTransportForTests(() => {
       const transport = nodemailer.createTransport({ jsonTransport: true });
       return {
-        sendMail: async (message: Gesendet) => {
+        sendMail: async (message: OutgoingMail) => {
           if (postfachVoll) throw new Error("Postfach voll");
           gesendet.push(message);
           return transport.sendMail(message);
@@ -338,23 +341,38 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     expect(gesendet).toEqual([]);
   });
 
-  it("geht unter dem Absender der Marke des Kunden an seine Buchhaltung, mit Kopie an die Marke und den Pflichtangaben der GmbH", async () => {
+  it("geht unter dem Absender der Marke des Kunden an seine Buchhaltung, mit Kopie an die Marke, ihrer Signatur samt Logo und den Pflichtangaben der GmbH", async () => {
     await sql`update company set name = 'Testfirma GmbH', rechtsform = 'gmbh', sitz = 'Regensburg', registergericht = 'Amtsgericht Regensburg',
       registernummer = 'HRB 12345', geschaeftsfuehrer = '["Max Muster"]'`;
     const marke = { name: "Studio", brand: "Muster Studio", email: "kontakt@studio.example", phone: "", website: "", bankverbindungId: null };
     const studio = await stammdaten.markenprofilAnlegen(actor, marke);
     await stammdaten.markenAbsenderSpeichern(actor, studio, { mailFromAddress: "hallo@studio.example", mailFromName: "Muster Studio", mailReplyTo: "" });
+    await stammdaten.saveLogo(actor, PNG);
+    await stammdaten.saveLogo(actor, PNG_STUDIO, studio);
+    await mail.saveMailSignature(actor, { signature: "Deine Testfirma", signatureLogo: true, marken: [{ id: studio, signature: "Dein Studio" }] });
     const adressen = [
       { art: "email", zweck: "e-rechnung", wert: "xrechnung@nordwerk.example" },
       { art: "email", zweck: "buchhaltung", wert: "zahlungen@nordwerk.example" },
     ];
     await sql`update contacts set letterhead_profile_id = ${studio}, kommunikation = ${JSON.stringify(adressen)}::text::jsonb where id = ${kunde}`;
     await rechnung(100_000);
-    const { to, subject, body, stand, absender } = (await versand.offeneRechnungenMailDraft(kunde, "", HEUTE))!;
+    const { to, subject, body, stand, absender, signature, signaturTeile } = await versand.offeneRechnungenMailDraft(kunde, "", HEUTE);
     expect({ to, absender }).toEqual({ to: "zahlungen@nordwerk.example", absender: "Muster Studio <hallo@studio.example>" });
     await versand.sendOffeneRechnungenMail(actor, kunde, { to, subject, body, stand, copyToMe: true }, HEUTE);
     expect(gesendet).toMatchObject([{ from: { name: "Muster Studio", address: "hallo@studio.example" }, bcc: "hallo@studio.example" }]);
-    expect(gesendet[0]!.text).toContain("HRB 12345");
+    // Vorschau und E-Mail tragen denselben Fuß
+    expect(signaturTeile).toEqual({ eigene: true, logo: true, pflichtangaben: true });
+    expect(signature).toMatch(/^-- \nDein Studio\n\nTestfirma GmbH\n.*HRB 12345/s);
+    const [{ text, html, attachments }] = gesendet as [OutgoingMail];
+    expect(text).toBe(`${body}\n\n${signature}`);
+    // Das Logo der Marke steckt im HTML-Teil; angehängt und protokolliert ist nur die Übersicht. Den Inhalt macht der JSON-Transport zu Base64
+    const [blatt, logo, ...weitere] = attachments!;
+    expect(weitere).toEqual([]);
+    expect(logo!.content).toBe(PNG_STUDIO.toString("base64"));
+    expect(html).toContain(`<img src="cid:${logo!.cid}" alt="Muster Studio"`);
+    expect(html).toContain("<p>Dein Studio</p>");
+    expect(blatt!.filename).toBe("Offene-Rechnungen-2026-10-15-Testfirma-GmbH.pdf");
+    expect(await versand.mailsForContact(kunde)).toMatchObject([{ ok: true, attachments: [blatt!.filename] }]);
   });
 
   it("schreibt in der Sprache des Kunden und nennt je Währung einen Betrag und die Zahl der offenen Rechnungen", async () => {
