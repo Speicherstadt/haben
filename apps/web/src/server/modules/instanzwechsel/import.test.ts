@@ -1244,6 +1244,19 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select quote_reminder_days from company`).toEqual([{ quote_reminder_days: 7 }]);
   });
 
+  it("liest eine Datei der Version 53: ohne Schalter für Personenkonten aus der Kundennummer bleibt der dieser Instanz (#4174)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.company.datevPersonenkontoAusNummer).toBe(true);
+    const { datevPersonenkontoAusNummer: _p, ...company } = inhalt.company;
+    const alt = withChecksum({ ...inhalt, version: 53, company });
+    await sql`insert into company (id, name, datev_personenkonto_aus_nummer) values (1, '', true)
+      on conflict (id) do update set datev_personenkonto_aus_nummer = true`;
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, datev_personenkonto_aus_nummer as an from company`).toEqual([{ name: "Muster Design", an: true }]);
+  });
+
   it("liest eine Datei der Version 8: Firmendaten ohne abweichende Postanschrift bekommen eine leere (#923)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
