@@ -1,5 +1,5 @@
 {
-  "id": "813b7dee-6141-4cb3-9a5c-8078df7b4f24",
+  "id": "53a8ed92-388c-4e61-89f1-cf637113dde5",
   "prevId": "cf5f3c46-7734-4265-bd5c-c8ffc0b360f6",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,6 +3304,13 @@
           "notNull": true,
           "default": false
         },
+        "auto_transfer_enabled": {
+          "name": "auto_transfer_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "auto_fee_booking_enabled": {
           "name": "auto_fee_booking_enabled",
           "type": "boolean",
@@ -3417,6 +3424,10 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
+        },
+        "bank_accounts_auto_transfer": {
+          "name": "bank_accounts_auto_transfer",
+          "value": "not \"bank_accounts\".\"auto_transfer_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -14856,116 +14867,6 @@
         "input_tax_adjustments_reasons": {
           "name": "input_tax_adjustments_reasons",
           "value": "\"input_tax_adjustments\".\"reasons\" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.integrity_explanations": {
-      "name": "integrity_explanations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "table_name": {
-          "name": "table_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "row_id": {
-          "name": "row_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "audit_seq": {
-          "name": "audit_seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "finding": {
-          "name": "finding",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state_hash": {
-          "name": "state_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "integrity_explanations_row": {
-          "name": "integrity_explanations_row",
-          "columns": [
-            {
-              "expression": "table_name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "row_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "integrity_explanations_kind": {
-          "name": "integrity_explanations_kind",
-          "value": "\"integrity_explanations\".\"kind\" in ('kette', 'siegel', 'abgleich')"
-        },
-        "integrity_explanations_state_hash": {
-          "name": "integrity_explanations_state_hash",
-          "value": "\"integrity_explanations\".\"state_hash\" ~ '^[0-9a-f]{64}$'"
-        },
-        "integrity_explanations_reason": {
-          "name": "integrity_explanations_reason",
-          "value": "char_length(btrim(\"integrity_explanations\".\"reason\")) between 1 and 500"
         }
       },
       "isRLSEnabled": false
