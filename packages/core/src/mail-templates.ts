@@ -1,6 +1,6 @@
 /*
- * Vorlagen für E-Mails zu Rechnungen, Angeboten, Mahnungen und Ratenzahlungen: Betreff und Text je Art und Sprache, mit
- * Platzhaltern wie {nummer} oder {betrag}. Eine leere Vorlage fällt zurück auf die allgemeine ihrer Gruppe in derselben Sprache
+ * Vorlagen für E-Mails zu Rechnungen, Angeboten, Mahnungen, Ratenzahlungen und zur Übersicht offener Rechnungen: Betreff und
+ * Text je Art und Sprache, mit Platzhaltern wie {nummer} oder {betrag}. Eine leere Vorlage fällt zurück auf die allgemeine ihrer Gruppe in derselben Sprache
  * (etwa Abschlagsrechnung → Rechnung) und danach auf den eingebauten Standardtext. Betreff und Text fallen einzeln
  * zurück, eine Vorlage nur mit eigenem Betreff behält also den Standardtext. Vorlagen eines Markenprofils (#245) gehen
  * denen der Firma vor.
@@ -15,7 +15,7 @@ export type MailLanguage = "de" | "en";
 
 export const MAIL_LANGUAGES: Record<MailLanguage, string> = { de: "Deutsch", en: "Englisch" };
 
-type Gruppe = "rechnung" | "angebot" | "nachfassen" | "mahnung" | "ratenzahlung";
+type Gruppe = "rechnung" | "angebot" | "nachfassen" | "mahnung" | "uebersicht" | "ratenzahlung";
 
 /** Arten mit eigener Vorlage. general: die allgemeine Vorlage, auf die die Art zurückfällt */
 export const MAIL_TEMPLATE_KINDS = {
@@ -32,6 +32,7 @@ export const MAIL_TEMPLATE_KINDS = {
   "mahnung-1": { label: "Zahlungserinnerung", group: "mahnung", general: "mahnung", languages: ["de"] },
   "mahnung-2": { label: "1. Mahnung", group: "mahnung", general: "mahnung", languages: ["de"] },
   "mahnung-3": { label: "Letzte Mahnung", group: "mahnung", general: "mahnung", languages: ["de"] },
+  uebersicht: { label: "Übersicht offener Rechnungen", group: "uebersicht", general: null, languages: ["de", "en"] },
   ratenzahlung: { label: "Ratenzahlung", group: "ratenzahlung", general: null, languages: ["de", "en"] },
 } as const satisfies Record<string, { label: string; group: Gruppe; general: string | null; languages: readonly MailLanguage[] }>;
 
@@ -39,8 +40,8 @@ export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
 type MailTemplateGroup = (typeof MAIL_TEMPLATE_KINDS)[MailTemplateKind]["group"];
 
 /**
- * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues, dunningValues und
- * ratenzahlungValues in apps/web, rechnungen/mail-werte.ts); deren Rückgabetyp nimmt die Namen von hier, so bleiben beide gleich. Ein Angebot
+ * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues, dunningValues, uebersichtValues
+ * und ratenzahlungValues in apps/web, rechnungen/mail-werte.ts); deren Rückgabetyp nimmt die Namen von hier, so bleiben beide gleich. Ein Angebot
  * kennt kein {art}.
  */
 const BELEG = "Beleg";
@@ -94,6 +95,15 @@ export const MAIL_PLACEHOLDERS = {
     zahlungslink: { label: "Zahlungslink", group: BELEG, description: "aus den Firmendaten mit dem offenen Gesamtbetrag, leer ohne Link" },
     stufe: { label: "Mahnstufe", group: "Mahnung", description: "Zahlungserinnerung, 1. Mahnung oder Letzte Mahnung" },
     frist: { label: "Neue Zahlungsfrist", group: "Mahnung" },
+  },
+  uebersicht: {
+    datum: { label: "Stand der Übersicht", group: "Übersicht" },
+    betrag: { label: "Offener Gesamtbetrag", group: "Übersicht", description: "je Währung einer" },
+    anzahl: { label: "Anzahl der offenen Rechnungen", group: "Übersicht" },
+    kunde: BELEG_PLATZHALTER.kunde,
+    firma: { label: "Dein Firmenname", group: PARTEIEN },
+    marke: MARKE,
+    absender: ABSENDER,
   },
   ratenzahlung: {
     art: RECHNUNG_MAIL_PLACEHOLDERS.art,
@@ -218,6 +228,30 @@ Kind regards
     },
   },
   mahnung: { de: mahnungVorlage("rechnung") },
+  uebersicht: {
+    de: {
+      subject: "Übersicht offener Rechnungen von {firma}",
+      body: `Guten Tag,
+
+anbei erhalten Sie eine Übersicht Ihrer offenen Rechnungen, Stand {datum}. Offen sind insgesamt {betrag}.
+
+Sollten Sie inzwischen bezahlt haben, betrachten Sie die Übersicht bitte als gegenstandslos.
+
+Mit freundlichen Grüßen
+{firma}`,
+    },
+    en: {
+      subject: "Overview of open invoices from {firma}",
+      body: `Dear Sir or Madam,
+
+please find attached an overview of your open invoices as of {datum}. The total amount due is {betrag}.
+
+If you have already paid, please disregard this overview.
+
+Kind regards
+{firma}`,
+    },
+  },
   ratenzahlung: {
     de: {
       subject: "Ratenzahlung zur {art} {nummer}",
@@ -271,7 +305,7 @@ export const MAX_MAIL_SIGNATURE = 2000;
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
 
 /**
- * Fehler am Namen einer benannten Vorlage, null wenn er passt. Je Gruppe (Rechnungen, Angebote, Nachfassen, Mahnungen, Ratenzahlungen) und
+ * Fehler am Namen einer benannten Vorlage, null wenn er passt. Je Gruppe (Rechnungen, Angebote, Nachfassen, Mahnungen, Übersicht, Ratenzahlungen) und
  * Sprache gibt es jeden Namen einmal, denn beim Versand einer Abschlagsrechnung stehen auch die Vorlagen zu „Rechnung“ zur Wahl; und
  * keine heißt wie die Vorgabe.
  */

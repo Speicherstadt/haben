@@ -61,6 +61,7 @@ export interface Message {
   invoiceId?: string;
   dunningId?: string;
   quoteId?: string;
+  contactId?: string;
 }
 
 /** Name im Absender: der eingetragene, sonst der Firmenname, damit Kunden nicht „Haben“ als Absender sehen */
@@ -176,6 +177,7 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
       invoiceId: message.invoiceId ?? null,
       dunningId: message.dunningId ?? null,
       quoteId: message.quoteId ?? null,
+      contactId: message.contactId ?? null,
       attachments: (message.attachments ?? []).map((a) => a.filename),
     });
   });

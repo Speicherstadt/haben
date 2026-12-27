@@ -270,6 +270,7 @@ type Blattvorlage =
   | "eigenbeleg-kasse.typ"
   | "zaehlprotokoll-kasse.typ"
   | "stundennachweis.typ"
+  | "offene-rechnungen.typ"
   | "ratenzahlung.typ";
 
 /** Ein Blatt mit eigener Vorlage als PDF/A-3b; Logo und Fuß des Briefkopfs nimmt, wer sie in der Vorlage setzt */
