@@ -92,7 +92,7 @@ describe("Verbindungen: Konto bei einem Zahlungsdienstleister als Privatkonto (#
   });
 });
 
-describe("Verbindungen mit Testdaten (#4175)", () => {
+describe("Verbindungen mit Testdaten (#4175) und Status", () => {
   const stripe = { id: "v1", provider: "stripe", name: "Sandbox", lastError: null };
   const html = (data: Seite) =>
     renderToStaticMarkup(
@@ -125,6 +125,35 @@ describe("Verbindungen mit Testdaten (#4175)", () => {
       expect(html(data)).toContain("Sandbox");
       expect(html(data).includes("Testdaten")).toBe(testdaten);
     }
+  });
+
+  it("zeigt „Aktiv“ mit Zugang, bei einem Fehlschlag den Fehler und sonst das Detail", () => {
+    const status = (teil: object) =>
+      html({
+        ...seite("aktiv"),
+        accounts: [{ id: "st", iban: null, provider: "stripe", purpose: "zahlungsdienstleister", openByDefault: false }],
+        karten: {
+          karten: [
+            {
+              id: "st",
+              name: "Shop",
+              gruppe: "zahlungsdienstleister",
+              quelle: "",
+              offen: 0,
+              zugang: { art: "psp", verbindungId: "v1" },
+              status: null,
+              fehler: null,
+              ...teil,
+            },
+          ],
+        },
+      } as unknown as Seite);
+    expect(status({})).toContain("Aktiv");
+    expect(status({ zugang: null })).not.toContain("Aktiv");
+    expect(status({ status: { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null }, fehler: "Schlüssel gesperrt" })).toContain(
+      "Schlüssel gesperrt",
+    );
+    expect(status({ status: { text: "Veraltet", tone: "warn", emphasis: "notice", detail: "13.11." } })).toContain("13.11.");
   });
 });
 

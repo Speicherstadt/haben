@@ -143,6 +143,25 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Testschlüssel (Postgres)", () => {
     expect(await bank.testkonten()).toEqual([row!.konto]);
   });
 
+  it("nimmt nach neuem Verbinden wieder das gebundene Testkonto, auch gewählt; ein stillgelegtes lässt sich weiter bearbeiten", async () => {
+    const [quelle] = await sql`select bank_account_id as konto from import_sources where external_account_id = 'acct_shop:test'`;
+    const { id } = await verbinden(TEST, "Test", { bankAccountId: quelle!.konto });
+    expect((await zeile(id)).bankAccountId).toBe(quelle!.konto);
+    await sql`update bank_accounts set closed_on = '2026-11-20' where id = ${quelle!.konto}`;
+    await psp.speichereVerbindung(actor, { id, provider: "stripe", name: "Stillgelegt", bankAccountId: quelle!.konto, fetchFrom: "2026-11-01" });
+    await psp.entferneVerbindung(actor, id);
+    await expect(verbinden(TEST, "Test")).rejects.toThrow("stillgelegte Konto");
+    await sql`update bank_accounts set closed_on = null where id = ${quelle!.konto}`;
+  });
+
+  it("lässt den Hinweis zur Sandbox eines anderen Anbieters stehen", async () => {
+    await sql`insert into psp_connections (provider, name, account_id, config, ciphertext, fetch_from, abruf_start)
+      values ('paypal', 'PayPal Sandbox', 'pp-1', '{"sandbox":true}', '\\x00', '2026-11-01', '2026-11-01')`;
+    const verbindung = (await psp.verbindungenUebersicht()).verbindungen.find((v) => v.name === "PayPal Sandbox")!;
+    expect(verbindung).toMatchObject({ hinweis: expect.stringContaining("Sandbox"), testdaten: false });
+    await psp.entferneVerbindung(actor, verbindung.id);
+  });
+
   it("gibt einem Live-Schlüssel kein Testkonto und einem Testschlüssel kein Konto mit echten Umsätzen, auch nicht gewählt", async () => {
     const [quelle] = await sql`select bank_account_id as konto from import_sources where external_account_id = 'acct_shop:test'`;
     const [live] = await sql`select id, bank_account_id as konto from psp_connections where name = 'Live'`;
