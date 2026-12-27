@@ -155,7 +155,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
         ? `Belege kommen außerdem aus dem Postfach ${s.postfach.username} auf ${s.postfach.host} (Ordner ${s.postfach.folder}); jede abgerufene Mail wird nur einmal übernommen.${s.postfach.outboundFolder ? ` Aus dem Ordner ${s.postfach.outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.` : ""}`
         : "",
       s.ablage
-        ? `Festgeschriebene Rechnungen schickt Haben seit ${tag(s.ablage.since)} zusätzlich als Kopie an das Dokumentenarchiv unter ${s.ablage.origin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.`
+        ? `Festgeschriebene Rechnungen schickt Haben seit ${tag(s.ablage.since)} zusätzlich als Kopie an das Dokumentenarchiv unter ${s.ablage.origin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.${s.ablage.eingangSeit ? ` Seit ${tag(s.ablage.eingangSeit)} gehen auch Eingangsdokumente (Belege, Bescheide, Verträge und Anhänge) als Kopie dorthin; ein Löschen in Haben löscht dort nichts.` : ""}`
         : "",
       ...papier.absaetze,
       ...bank(s),

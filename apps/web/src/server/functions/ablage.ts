@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireFreshLogin } from "../frische-anmeldung.ts";
-import { archiveTargetChanged, archiveTargetSchema, deleteArchiveTarget, deliverInvoices, saveArchiveTarget } from "../modules/ablage/index.ts";
+import { archiveTargetChanged, archiveTargetSchema, deleteArchiveTarget, deliverDocuments, saveArchiveTarget } from "../modules/ablage/index.ts";
 import { authMiddleware } from "../middleware.ts";
 
 export const saveArchiveTargetFn = createServerFn({ method: "POST" })
@@ -19,7 +19,7 @@ export const removeArchiveTarget = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Jetzt übertragen, auch Rechnungen nach vielen Fehlversuchen */
+/** Jetzt übertragen, auch Dokumente nach vielen Fehlversuchen */
 export const deliverArchiveNow = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }) => deliverInvoices(context.user.id, true));
+  .handler(async ({ context }) => deliverDocuments(context.user.id, true));

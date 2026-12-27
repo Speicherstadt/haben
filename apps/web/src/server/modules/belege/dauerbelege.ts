@@ -25,6 +25,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { deliverSoon } from "../ablage/index.ts";
 import { removeFiles } from "../../datei-entfernen.ts";
 import { withActor } from "../../db/actor.ts";
 import { fileInUse, lockFileUse } from "../../db/file-in-use.ts";
@@ -197,7 +198,7 @@ export async function dauerbelegName(id: string): Promise<string | null> {
 
 export async function createDauerbeleg(actor: string, input: DauerbelegInput, file: DauerbelegFile): Promise<Dauerbeleg> {
   const row = values(input);
-  return withActor(actor, async (tx) => {
+  const vorlage = await withActor(actor, async (tx) => {
     await checkSupplier(tx, row.supplierContactId);
     await pruefeVorlagenKonten(tx, row.amounts, []);
     await pruefeBelegKostenstellen(tx, row.amounts, []);
@@ -208,6 +209,8 @@ export async function createDauerbeleg(actor: string, input: DauerbelegInput, fi
       .returning();
     return created!;
   });
+  deliverSoon();
+  return vorlage;
 }
 
 export async function lockVorlage(tx: Tx, id: string): Promise<Dauerbeleg> {

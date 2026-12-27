@@ -1,6 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { deliverSoon } from "../modules/ablage/index.ts";
 import { listImportedQuotes } from "../modules/archiv/index.ts";
 import { assistantName } from "../modules/mcp/index.ts";
 import { editorContext, kontaktFuerRolle } from "../modules/stammdaten/index.ts";
@@ -119,6 +120,8 @@ export const finalizeQuoteDraft = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid(), version: draftVersionSchema }))
   .handler(async ({ data, context }) => {
     const quote = await finalizeQuote(context.user.id, data.id, data.version);
+    // Die Anhänge des Angebots gehen erst jetzt ins Dokumentenarchiv (#1859)
+    deliverSoon();
     return { id: quote.id, number: quote.number };
   });
 

@@ -2,12 +2,11 @@ import { userMessage } from "../../errors.ts";
 import { abziehbarerAnteil, ACCOUNTS, periodRange, type VatPeriod, type OwnInvoiceVerdict } from "@haben/core";
 import { readEInvoice } from "@haben/dokumente";
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { deliverSoon } from "../ablage/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import type { BelegBuchenOptionen } from "./beleg-gesellschafter.ts";
 import { isReadOnly, withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { fileInUse } from "../../db/file-in-use.ts";
-import { removeFiles } from "../../datei-entfernen.ts";
 import { amountsByRate, fieldsFromEInvoice } from "./e-rechnung-felder.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
@@ -44,9 +43,8 @@ import { DocumentError } from "./document-error.ts";
 import { type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadOptions, type UploadResult } from "./beleg-anlegen.ts";
-import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
+import { updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
-import { pruefeLoeschbar } from "./ablegen.ts";
 import { VORLAGE_NEU_AUSLESEN_TEXT, vorlagegrundlageInTx, vorlagegrundlageLautKi } from "./vorlagegrundlage.ts";
 
 export type Document = typeof schema.documents.$inferSelect;
@@ -257,6 +255,13 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
  * Referenz den vorhandenen Beleg, auch bei gleichzeitigen Anfragen.
  */
 export async function uploadDocument(actor: string, file: { bytes: Uint8Array; filename: string }, options: UploadOptions = {}): Promise<UploadResult> {
+  const result = await aufnehmen(actor, file, options);
+  // Erst nach dem Lesen der E-Rechnung: Die Zusatzfelder der Ablage nennen Nummer und Lieferant (#1859)
+  if (!result.duplicate) deliverSoon();
+  return result;
+}
+
+async function aufnehmen(actor: string, file: { bytes: Uint8Array; filename: string }, options: UploadOptions): Promise<UploadResult> {
   const problem = documentFileProblem(file);
   if (problem) throw new DocumentError(problem.message);
   const type = sniff(file.bytes)!;
@@ -336,6 +341,8 @@ export async function uploadDocument(actor: string, file: { bytes: Uint8Array; f
   return { id, duplicate: false };
 }
 
+export { deleteDocument } from "./ablegen.ts";
+
 export async function updateDocument(actor: string, id: string, input: DocumentInput): Promise<string> {
   return withActor(actor, (tx) => updateDocumentIn(tx, id, input));
 }
@@ -364,17 +371,6 @@ export async function getDocument(id: string) {
 /** Bucht den Beleg (Aufwand + Vorsteuer an Verbindlichkeiten bzw. Privateinlage) und sperrt ihn. */
 export async function bookDocument(actor: string, id: string, optionen: BelegBuchenOptionen = {}): Promise<void> {
   await withActor(actor, (tx) => bookDocumentIn(tx, id, optionen));
-}
-
-/** Nur ungebuchte Belege lassen sich löschen; ein Original gehört zur Vorlage (#3298) und bleibt dann bestehen. */
-export async function deleteDocument(actor: string, id: string): Promise<void> {
-  const { sha256, shared } = await withActor(actor, async (tx) => {
-    const doc = await lockOpen(tx, id);
-    await pruefeLoeschbar(tx, doc);
-    await tx.delete(schema.documents).where(eq(schema.documents.id, id));
-    return { sha256: doc.sha256, shared: await fileInUse(tx, doc.sha256) };
-  });
-  if (!shared) await removeFiles([sha256]);
 }
 
 /** Vorsteuer aus gebuchten Belegen eines Monats oder Quartals (nach Belegdatum), für Kz 66; ohne die vorgetragene aus einer Eröffnung */
