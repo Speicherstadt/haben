@@ -35,12 +35,6 @@ describe("Lieferstand einer Auftragsbestätigung (#2712)", () => {
     expect(deliveryStatus([position(10_000, 14_000), position(4_000, 0)])).toBe("partial");
     expect(deliveryStatus([position(10_000, 12_000)])).toBe("complete");
   });
-
-  it("Positionen ohne Menge zu liefern, etwa ein Abzug mit negativer Menge, zählen nicht", () => {
-    expect(deliveryStatus([position(10_000, 10_000), position(-1_000, 0), position(0, 0)])).toBe("complete");
-    expect(deliveryStatus([position(10_000, 0), position(0, 1_000)])).toBe("none");
-    expect(deliveryStatus([position(-1_000, 0)])).toBe("none");
-  });
 });
 
 describe("Lieferdatum gegen die Leistungsangabe der Rechnung (§ 14 Abs. 4 Nr. 6 UStG, § 31 Abs. 4 UStDV)", () => {

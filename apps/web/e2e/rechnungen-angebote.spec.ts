@@ -374,6 +374,8 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   await expect(karte.getByRole("button", { name: "Lieferschein anlegen" })).toHaveCount(0);
   // Ohne Lieferscheine fehlt die Karte ganz
   await go("/auftragsbestaetigungen");
+  // In der Liste bleibt der Stand nur, wo schon geliefert ist (#2712)
+  await expect(page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ })).not.toContainText("geliefert");
   await page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ }).click();
   await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: /^Auftragsbestätigung AB-\d{4}-002$/ })).toBeVisible();

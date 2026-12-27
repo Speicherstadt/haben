@@ -1,15 +1,11 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { formatCurrency } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
-import { DeliveryStatus } from "../../../components/DeliveryStatus.tsx";
 import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { textInAdresse } from "../../../lib/text-in-adresse.ts";
-import { ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
-import { formatDate } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
-import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { getOrderConfirmations } from "../../../server/functions/order-confirmations.ts";
+import { ConfirmationTable } from "./-bestaetigung-tabelle.tsx";
 import aktionenStyles from "../../../styles/zeilen-aktionen.css?url";
 
 export const Route = createFileRoute("/_app/auftragsbestaetigungen/")({
@@ -27,9 +23,6 @@ function OrderConfirmationsPage() {
   const { data, total, alle, limit, offset } = Route.useLoaderData();
   const { suche, seite = 1 } = Route.useSearch();
   const navigate = Route.useNavigate();
-  // Bei ausgeblendeten Lieferscheinen (Einstellungen › Bereiche) nur, wo schon geliefert ist
-  const lieferscheine = useBereichAktiv("/lieferscheine");
-  const lieferstand = lieferscheine || data.some((row) => row.delivery !== "none");
   // Gesucht wird mit dem gekürzten Text, nicht mit dem rohen aus der Adresse
   const { suche: gesucht } = Route.useLoaderDeps();
   // Gesucht wird auf dem Server; die Adresse bekommt den Text nach einer kurzen Pause, eine neue Suche beginnt auf Seite 1
@@ -84,38 +77,7 @@ function OrderConfirmationsPage() {
             </Link>
           </p>
         ) : (
-          <div className="table">
-            <div className="table-row head invoice-cols">
-              <div>Nummer</div>
-              <div>Kunde</div>
-              <div>Datum</div>
-              <div className="num">Brutto</div>
-              <div>{lieferstand && "Lieferung"}</div>
-            </div>
-            {data.map((row) => (
-              <div key={row.id} className="doc-wrap">
-                <Link to="/auftragsbestaetigungen/$id" params={{ id: row.id }} className="table-row invoice-cols">
-                  <div className="mono small">{row.number}</div>
-                  <div>
-                    {row.customer}
-                    {row.externalSource && (
-                      <span className="muted small" style={{ display: "block" }}>
-                        {row.externalSource} · {row.externalId}
-                      </span>
-                    )}
-                  </div>
-                  <div className="muted small">{formatDate(row.issueDate)}</div>
-                  <div className="num">{formatCurrency(row.gross, row.currency)}</div>
-                  <div>{(lieferscheine || row.delivery !== "none") && <DeliveryStatus state={row.delivery} />}</div>
-                </Link>
-                <ZeilenAktionen
-                  name={`${row.number}, ${row.customer}`}
-                  pdfUrl={`/api/auftragsbestaetigung/${row.id}`}
-                  items={[{ key: "open", label: "Öffnen", icon: "order-confirmation", href: `/auftragsbestaetigungen/${row.id}` }]}
-                />
-              </div>
-            ))}
-          </div>
+          <ConfirmationTable rows={data} />
         )}
         {(offset > 0 || offset + limit < total) && (
           <nav className="actions" aria-label="Seiten der Auftragsbestätigungen">

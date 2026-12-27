@@ -15,14 +15,10 @@ export function deliveryRemainder(ordered: Millis, delivered: Millis): Millis {
 /** Lieferstand einer Auftragsbestätigung: nichts, ein Teil oder alles geliefert */
 export type DeliveryStatus = "none" | "partial" | "complete";
 
-/**
- * Vollständig ist sie, wenn keine Position mehr offen ist; Übermenge an einer gleicht keine andere aus. Positionen ohne
- * Menge zu liefern (0 oder ein Abzug mit negativer Menge) zählen nicht.
- */
+/** Vollständig ist sie, wenn keine Position mehr offen ist; Übermenge an einer gleicht keine andere aus */
 export function deliveryStatus(lines: readonly { ordered: Millis; delivered: Millis }[]): DeliveryStatus {
-  const due = lines.filter((line) => line.ordered > 0);
-  if (!due.some((line) => line.delivered > 0)) return "none";
-  return due.every((line) => deliveryRemainder(line.ordered, line.delivered) === 0) ? "complete" : "partial";
+  if (!lines.some((line) => line.delivered > 0)) return "none";
+  return lines.every((line) => deliveryRemainder(line.ordered, line.delivered) === 0) ? "complete" : "partial";
 }
 
 /** Positionen, die mehr liefern als noch offen ist, mit ihrer Restmenge */

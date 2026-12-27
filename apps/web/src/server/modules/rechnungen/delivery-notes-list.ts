@@ -6,7 +6,7 @@ import { deliveredByConfirmation } from "./delivery-notes.ts";
 
 /*
  * Alle Lieferscheine für die Liste unter Verkauf (#2927), dazu Storno und Ersatz festgeschriebener Lieferscheine (#2711),
- * die auch die Listen in delivery-notes-read.ts brauchen.
+ * die auch die Listen in delivery-notes-read.ts brauchen, und der Lieferstand für die Liste der Bestätigungen (#2712).
  */
 
 const drafts = schema.deliveryNoteDrafts;
