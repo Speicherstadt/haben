@@ -100,8 +100,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
     60_000,
   );
 
-  // Die Hälfte von „LEHRE“ bleibt berechnet: 1.356,50 € von 1.416,00 € bezahlt, 206,92 € Umsatzsteuer. Zu 19 % sind das 200,21 € im
-  // Verhältnis 1.000 : 50, also 190,68 € und 9,53 €, zu 7 % 6,71 € bei „PV“; davon gehen 4,75 € ab
+  // Die Hälfte von „LEHRE“ bleibt berechnet: 1.356,50 € von 1.416,00 € bezahlt, 206,92 € Umsatzsteuer. Davon 59,50 € für „LEHRE“ mit
+  // 9,50 €, der Rest ist „PV“; dort gehen 4,75 € ab
   it.each(IST.filter((f) => f.leistung))(
     "$kontenrahmen/ist: Bei zwei Steuersätzen teilt die Zahlung nach dem, was nach der Korrektur berechnet bleibt",
     async (fall) => {
@@ -110,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       await korrektur(id, [{ ...LEHRE, netto: -5_000 }]);
       await zahle(id, 135_650, "2026-09-12");
       await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
-      expect((await steuer()).faellig).toEqual({ PV: 19_264, LEHRE: 953 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_267, LEHRE: 950 });
     },
     60_000,
   );
@@ -156,20 +156,22 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
   );
 
   /*
-   * Stellt die Korrektur „LEHRE“ auf 7 % um (−12,00 €), wächst der Satz, und die Zahlung behält die Sätze der Rechnung: Was für „LEHRE“ zu
-   * 7 % bezahlt ist, steht noch bei 19 % und bleibt dort bei ihr. 1.404,00 € sind 207,23 € zu 19 % im Verhältnis 1.000 : 100, also 188,39 €
-   * und 18,84 €, und 6,94 € „PV“ zu 7 %. Die Erstattung der Korrektur nimmt 19,00 € zu 19 % und gibt 7,00 € zu 7 %.
+   * Stellt die Korrektur „LEHRE“ auf 7 % um (−12,00 €), behält die Zahlung die Sätze der Rechnung: In den 1.404,00 € stecken 1.297,91 € zu
+   * 19 % und 106,09 € zu 7 %. Für „PV“ zu 19 % sind es 1.190,00 €. Die übrigen 107,91 € gehören je zur Hälfte „PV“ und „LEHRE“, denen zu
+   * 7 % je 53,955 € fehlen: 8,61 € und 3,47 € Umsatzsteuer für „LEHRE“. Ohne Leistungsdatum bleibt es bei den Erlösen der Rechnung.
+   * Die Erstattung der Korrektur nimmt 19,00 € zu 19 % und gibt 7,00 € zu 7 %.
    */
   it.each(IST)(
-    "$kontenrahmen/ist, Leistung $leistung: Bei der Umstellung auf einen Satz der Rechnung behält „LEHRE“, was für sie bezahlt ist",
+    "$kontenrahmen/ist, Leistung $leistung: Bei der Umstellung auf einen Satz der Rechnung hat „LEHRE“ brutto, was für sie bezahlt ist",
     async (fall) => {
       await firma(fall);
       const id = await rechnung([PV, LEHRE, SIEBEN]);
       const umstellung = await korrektur(id, [minus(LEHRE), { ...LEHRE, satz: 700 }]);
       await zahle(id, 140_400, "2026-09-12");
-      expect((await steuer()).faellig).toEqual({ PV: 19_533, LEHRE: 1_884 });
+      const [pv, lehre] = fall.leistung ? [20_209, 1_208] : [19_533, 1_884];
+      expect((await steuer()).faellig).toEqual({ PV: pv, LEHRE: lehre });
       await zahle(umstellung, -1_200, "2026-10-03");
-      expect((await steuer()).faellig).toEqual({ PV: 19_533, LEHRE: 684 });
+      expect((await steuer()).faellig).toEqual({ PV: pv, LEHRE: lehre! - 1_200 });
     },
     60_000,
   );

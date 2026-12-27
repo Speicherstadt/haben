@@ -137,9 +137,10 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
     60_000,
   );
 
-  // 654,50 €: 95,00 € und 9,50 €; 119,00 €: 19,00 € bei „PV“. Die 238,00 € dazwischen hatten 9,50 € von „LEHRE“ zu „PV“ gebracht
+  // 654,50 € und 119,00 € bleiben, 123,50 € Umsatzsteuer, nach der Verrechnung ganz für „PV“. Ohne Leistungsdatum nimmt die Aufhebung ihre
+  // Buchung genau zurück, auch die 9,50 €, die sie von „LEHRE“ zu „PV“ gebracht hatte
   it.each(IST.flatMap((fall) => [true, false].map((aufgehoben) => ({ ...fall, aufgehoben }))))(
-    "$kontenrahmen/ist, Leistung $leistung, Verrechnung aufgehoben $aufgehoben: Wird die erste von zwei Zahlungen nach der Verrechnung aufgehoben, geht genau ihr Teil zurück",
+    "$kontenrahmen/ist, Leistung $leistung, Verrechnung aufgehoben $aufgehoben: Wird die erste von zwei Zahlungen nach der Verrechnung aufgehoben, bleibt verteilt, was die zweite verteilt hat",
     async ({ aufgehoben, ...fall }) => {
       await firma(fall);
       const id = await rechnung();
@@ -149,7 +150,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
       await zahle(id, 11_900, "2026-10-02");
       if (aufgehoben) await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-03");
       await hebeZahlungAuf(erste, "2026-10-04");
-      expect((await steuer()).faellig).toEqual({ PV: 11_400, LEHRE: 950 });
+      expect((await steuer()).faellig).toEqual(fall.leistung ? { PV: 12_350 } : { PV: 11_400, LEHRE: 950 });
     },
     60_000,
   );

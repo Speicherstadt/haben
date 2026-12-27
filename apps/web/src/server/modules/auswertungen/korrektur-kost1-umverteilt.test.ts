@@ -21,40 +21,52 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
    * 1.000,00 € „PV“ und 100,00 € „LEHRE“ zu 19 %, 1.000,00 € „PV“ zu 7 % (2.379,00 €, 279,00 € Umsatzsteuer). Die Korrektur nimmt 900,00 €
    * „PV“ zu 19 % zurück. Die 1.308,00 € enthalten 153,40 €, „LEHRE“ ist mit 119,00 € ganz bezahlt: 100,00 € × 19 % = 19,00 €.
    */
-  it.each(IST)("$kontenrahmen/ist: Mindert die Korrektur nur „PV“, trägt „LEHRE“ genau die Umsatzsteuer auf ihr Entgelt", async (fall) => {
-    await firma(fall);
-    const id = await rechnung([PV, LEHRE, { ...SIEBEN, netto: 100_000 }]);
-    await korrektur(id, [{ ...PV, netto: -90_000 }]);
-    await zahle(id, 130_800, "2026-09-12");
-    expect((await steuer()).faellig).toEqual({ PV: 13_440, LEHRE: 1_900 });
-  }, 60_000);
+  it.each(IST)(
+    "$kontenrahmen/ist: Mindert die Korrektur nur „PV“, trägt „LEHRE“ genau die Umsatzsteuer auf ihr Entgelt",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE, { ...SIEBEN, netto: 100_000 }]);
+      await korrektur(id, [{ ...PV, netto: -90_000 }]);
+      await zahle(id, 130_800, "2026-09-12");
+      expect((await steuer()).faellig).toEqual({ PV: 13_440, LEHRE: 1_900 });
+    },
+    60_000,
+  );
 
   // 1.416,00 € mit 216,00 €. Die Korrektur nimmt „LEHRE“ zurück und stellt 100,00 € „PV“ auf 7 % um (−131,00 €). In den 1.285,00 € stecken
   // 196,02 €, alles „PV“, davon gehen zweimal 4,75 € ab
-  it.each(IST)("$kontenrahmen/ist: „LEHRE“ ganz zurückgenommen, zugleich wächst „PV“ zu 7 %", async (fall) => {
-    await firma(fall);
-    const id = await rechnung([PV, LEHRE, SIEBEN]);
-    const erste = await korrektur(id, [minus(LEHRE), { ...PV, netto: -10_000 }, SIEBEN]);
-    await zahle(id, 128_500, "2026-09-12");
-    await verrechne(id, erste, 13_100);
-    const zweite = await korrektur(id, [{ ...PV, netto: -5_000 }]);
-    await zahle(zweite, -2_975, "2026-10-03");
-    await zahle(zweite, -2_975, "2026-10-04");
-    expect((await steuer()).faellig).toEqual({ PV: 18_652 });
-  }, 60_000);
+  it.each(IST)(
+    "$kontenrahmen/ist: „LEHRE“ ganz zurückgenommen, zugleich wächst „PV“ zu 7 %",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE, SIEBEN]);
+      const erste = await korrektur(id, [minus(LEHRE), { ...PV, netto: -10_000 }, SIEBEN]);
+      await zahle(id, 128_500, "2026-09-12");
+      await verrechne(id, erste, 13_100);
+      const zweite = await korrektur(id, [{ ...PV, netto: -5_000 }]);
+      await zahle(zweite, -2_975, "2026-10-03");
+      await zahle(zweite, -2_975, "2026-10-04");
+      expect((await steuer()).faellig).toEqual({ PV: 18_652 });
+    },
+    60_000,
+  );
 
   // 1.416,00 € mit „LEHRE“ zu 19 % (abgezogen) und zu 7 %. In den 1.297,00 € stecken für „LEHRE“ 107,00 €, davon 98,01 € zu 7 % (6,41 €) und
   // 8,99 € zu 19 % (1,44 €). Die Erstattung für „PV“ nimmt ihr davon nichts
-  it.each(IST)("$kontenrahmen/ist: Die letzte Erstattung zu einem ganz zurückgenommenen Satz geht nur von „PV“ ab", async (fall) => {
-    await firma(fall);
-    const id = await rechnung([PV, LEHRE, { ...LEHRE, satz: 700 }]);
-    await korrektur(id);
-    await zahle(id, 129_700, "2026-09-12");
-    const { LEHRE: vorher } = (await steuer()).faellig;
-    expect(vorher).toBe(785);
-    await zahle(await korrektur(id, [minus(PV)]), -119_000, "2026-10-03");
-    expect((await steuer()).faellig.LEHRE).toBe(vorher);
-  }, 60_000);
+  it.each(IST)(
+    "$kontenrahmen/ist: Die letzte Erstattung zu einem ganz zurückgenommenen Satz geht nur von „PV“ ab",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, LEHRE, { ...LEHRE, satz: 700 }]);
+      await korrektur(id);
+      await zahle(id, 129_700, "2026-09-12");
+      const { LEHRE: vorher } = (await steuer()).faellig;
+      expect(vorher).toBe(785);
+      await zahle(await korrektur(id, [minus(PV)]), -119_000, "2026-10-03");
+      expect((await steuer()).faellig.LEHRE).toBe(vorher);
+    },
+    60_000,
+  );
 
   /*
    * „LEHRE“ zieht der Kunde ab, die 119,00 € für „PV“ bekommt er erstattet. Danach fällt die ganze Zahlung weg, durch Storno samt
@@ -66,17 +78,21 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       { was: "zwei Steuersätze", positionen: [PV, LEHRE, SIEBEN], betrag: 129_700 },
     ].flatMap((r) => ["Storno und volle Erstattung", "geplatzte Zahlung"].map((danach) => ({ ...fall, ...r, danach }))),
   );
-  it.each(SAETZE)("$kontenrahmen/ist, $was, $danach: Es bleibt nur die Erstattung für „PV“", async ({ was: _, positionen, betrag, danach, ...fall }) => {
-    await firma(fall);
-    const id = await rechnung(positionen);
-    await korrektur(id);
-    const zweite = await korrektur(id, [{ ...PV, netto: -10_000 }]);
-    const zahlung = await zahle(id, betrag, "2026-09-12");
-    await zahle(zweite, -11_900, "2026-10-03");
-    if (danach === "geplatzte Zahlung") await platzt(zahlung);
-    else await zahle((await u.invoices.cancelInvoice(actor, id, "2026-10-10")).id, -betrag, "2026-10-12");
-    expect((await steuer()).faellig).toEqual({ PV: -1_900 });
-  }, 60_000);
+  it.each(SAETZE)(
+    "$kontenrahmen/ist, $was, $danach: Es bleibt nur die Erstattung für „PV“",
+    async ({ was: _, positionen, betrag, danach, ...fall }) => {
+      await firma(fall);
+      const id = await rechnung(positionen);
+      await korrektur(id);
+      const zweite = await korrektur(id, [{ ...PV, netto: -10_000 }]);
+      const zahlung = await zahle(id, betrag, "2026-09-12");
+      await zahle(zweite, -11_900, "2026-10-03");
+      if (danach === "geplatzte Zahlung") await platzt(zahlung);
+      else await zahle((await u.invoices.cancelInvoice(actor, id, "2026-10-10")).id, -betrag, "2026-10-12");
+      expect((await steuer()).faellig).toEqual({ PV: -1_900 });
+    },
+    60_000,
+  );
 
   /*
    * 654,50 € bezahlt (95,00 € und 9,50 €), „LEHRE“ zurückgenommen, die nächste Zahlung gleicht aus: alles „PV“. Platzt danach die erste
@@ -123,17 +139,21 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
   );
 
   // Die Erstattung für „PV“ macht alles erledigt und verteilt neu. War sie falsch zugeordnet, gilt wieder der Stand davor
-  it.each(IST)("$kontenrahmen/ist: Wird die ausgleichende Erstattung aufgehoben, steht alles wie zuvor", async (fall) => {
-    await firma(fall);
-    const id = await rechnung();
-    await korrektur(id);
-    const zweite: Position[] = [{ ...PV, netto: -10_000 }];
-    const gutschrift = await korrektur(id, zweite);
-    await zahle(id, 119_000, "2026-09-12");
-    const { faellig: davor } = await steuer();
-    const erstattung = await zahle(gutschrift, -11_900, "2026-10-03");
-    expect((await steuer()).faellig).toEqual({ PV: 17_100 });
-    await platzt(erstattung);
-    expect((await steuer()).faellig).toEqual(davor);
-  }, 60_000);
+  it.each(IST)(
+    "$kontenrahmen/ist: Wird die ausgleichende Erstattung aufgehoben, steht alles wie zuvor",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await korrektur(id);
+      const zweite: Position[] = [{ ...PV, netto: -10_000 }];
+      const gutschrift = await korrektur(id, zweite);
+      await zahle(id, 119_000, "2026-09-12");
+      const { faellig: davor } = await steuer();
+      const erstattung = await zahle(gutschrift, -11_900, "2026-10-03");
+      expect((await steuer()).faellig).toEqual({ PV: 17_100 });
+      await platzt(erstattung);
+      expect((await steuer()).faellig).toEqual(davor);
+    },
+    60_000,
+  );
 });

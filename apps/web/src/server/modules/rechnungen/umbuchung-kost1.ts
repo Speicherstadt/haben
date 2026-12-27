@@ -11,50 +11,31 @@ import {
   kost1Anteile,
   kost1DesBelegs,
   kost1Geteilt,
-  kost1Negiert,
   kost1Summe,
   kost1WieRest,
   mitErloesOhneKost1,
   paidTaxShares,
   type TaxShare,
 } from "@haben/core";
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
-import { advancePayments } from "./advance-payments.ts";
 import type { Kette } from "./advance-vat-kette.ts";
 import type { ManagedAdvancePlan } from "./advance-vat-plan.ts";
-import { abgegrenzteAusbuchung, abgegrenzteAusbuchungen } from "./bilanz-kost1.ts";
-import { einzelneUmbuchungen, gebuchteAusbuchungen } from "./kost1-gebucht.ts";
-import { type Ausfall, ausbuchungKost1, erloeseJeKost1, gewichteNachVerrechnungen, traegtKost1, vonKorrektur } from "./rechnung-kost1.ts";
+import { ausbuchungen, minus, vereinnahmt, zusammen } from "./bezahlt-kost1.ts";
+import { abgegrenzteAusbuchungen } from "./bilanz-kost1.ts";
+import { einzelneUmbuchungen } from "./kost1-gebucht.ts";
+import { type Ausfall, erloeseJeKost1, traegtKost1, vonKorrektur } from "./rechnung-kost1.ts";
 import { nettoErloesPositionen } from "./rechnungs-kostenstellen.ts";
 import { paidByTarget } from "./zahlungsstand.ts";
 
 /** Zu den Anteilen einer Umbuchung ihre KOST1, samt den Sätzen, die sie nur auf eine andere umhängt (umgehaengt) */
 type Teilung = (stand: readonly TaxShare[], shares: TaxShare[]) => { shares: TaxShare[]; kost1?: Kost1JeSatz };
 
-const minus = (stand: Kost1JeSatz) => kost1Negiert(stand)!;
-
 /** Erlöse und Steuer eines Belegs aus seinen Positionen: Seine eigene Buchung folgt beim Festschreiben erst nach der Umbuchung */
 async function eigeneErloese(q: Db | Tx, { totals, neu, invoices }: Kette, beleg: Kette["original"]): Promise<Kost1JeSatz> {
   const summen = totals.get(beleg.id)!;
   const positionen = await nettoErloesPositionen(q, beleg, summen, neu?.invoice.id === beleg.id ? neu.lines : undefined);
   return kost1DesBelegs(summen.taxes, erloeseJeKost1(positionen, summen.taxes) ?? new Map(), vonKorrektur(beleg, invoices));
-}
-
-/** Skonto und Forderungsausfall je KOST1 (`welche` wie bei gebuchteAusbuchungen), auch wenn deren eigene Buchung erst nach der Umbuchung folgt */
-async function ausbuchungen(q: Db | Tx, welche: SQL): Promise<Kost1JeSatz> {
-  const offen = await q.execute<{ invoice_id: string; tax_shares: TaxShare[] | null; reverses_id: string | null }>(sql`
-    select w.invoice_id, w.tax_shares, w.reverses_id from write_offs w
-     where ${welche} and w.kind <> 'kursdifferenz'
-       and not exists (select 1 from journal_entries e where e.source_type = 'ausbuchung' and e.source_id = w.id)`);
-  const staende = [await gebuchteAusbuchungen(q, welche)];
-  for (const { invoice_id, tax_shares, reverses_id } of offen) {
-    const teile = reverses_id
-      ? minus(await gebuchteAusbuchungen(q, sql`id = ${reverses_id}`))
-      : await ausbuchungKost1(q, invoice_id, [], tax_shares ?? [], false);
-    if (teile) staende.push(teile);
-  }
-  return kost1Summe(...staende);
 }
 
 /**
@@ -72,96 +53,6 @@ async function faelltAus(
   if (!ausfall?.kost1 || !kette.invoices.some(({ id }) => id === ausfall.invoiceId)) return new Map();
   return abgegrenzt ? kost1Summe(await abgegrenzteAusbuchungen(q, kette, belege, ausfall.shares), minus(ausgebucht)) : ausfall.kost1;
 }
-
-type Zahlung = Awaited<ReturnType<typeof advancePayments>>[number];
-
-/**
- * Wie gebucht. Fällt mit einer Zahlung der Rest aus (gleicher Zeitpunkt), zählt er vor ihr: Mit ihr ist die Rechnung erledigt, und
- * bei jeder KOST1 bleibt, was ihr nach den Korrekturen und ihm zusteht.
- */
-const nachZeit = (a: Zahlung, b: Zahlung) => a.createdAt - b.createdAt || Number(a.kind === "payment") - Number(b.kind === "payment");
-
-/** Rechnung samt den Korrekturen und Stornos, die zu einem Zeitpunkt (ms) schon festgeschrieben waren, bei 0 ohne sie; `belege` in dieser Reihenfolge */
-const belegeBis =
-  ({ korrekturen }: Kette, [rechnung, ...weitere]: readonly Kost1JeSatz[]) =>
-  (bis: number): Kost1JeSatz[] => [rechnung!, ...weitere.filter((_, i) => Number(korrekturen[i]!.lockedAt ?? Number.POSITIVE_INFINITY) <= bis)];
-
-/** Zu einer Zahlung die Erlöse ihres Belegs nach den Verrechnungen, die es da schon gab: je Stand der Verrechnungen eine Abfrage */
-function erloeseBeiZahlung(q: Db | Tx, zeilen: readonly Zahlung[]) {
-  const verrechnet = zeilen.filter(({ kind }) => kind === "settlement").map(({ createdAt }) => createdAt);
-  const bekannt = new Map<string, ReturnType<typeof gewichteNachVerrechnungen>>();
-  return ({ invoiceId, createdAt }: Zahlung) => {
-    const bis = Math.max(0, ...verrechnet.filter((zeit) => zeit <= createdAt));
-    const stand = `${invoiceId} ${bis}`;
-    const erloese = bekannt.get(stand) ?? gewichteNachVerrechnungen(q, invoiceId, { bis });
-    bekannt.set(stand, erloese);
-    return erloese;
-  };
-}
-
-/**
- * Der Teil einer Zahlung, die den Rest der Kette erledigt, aber nicht je Satz: Vor der Verrechnung behält sie die Sätze der Rechnung.
- * Dann ist zu jedem Satz alles Bezahlte (`stand` und sie) nach dem Entgelt verteilt, das nach den Korrekturen bleibt. Berechnen diese zu
- * einem Satz mehr als die Rechnung, bleibt es bei deren Erlösen: Was für das Neue bezahlt ist, steht noch beim alten Satz.
- */
-function letzterTeil(anteile: readonly TaxShare[], stand: Kost1JeSatz, entgelt: Kost1JeSatz, rechnung: Kost1JeSatz): Kost1JeSatz {
-  const brutto = (shares: readonly TaxShare[]) => shares.reduce((summe, { base, tax }) => summe + base + tax, 0);
-  const berechnet = new Map(kost1Anteile(rechnung).map(({ rate, base }) => [rate, Math.abs(base)]));
-  const bleibt = kost1Anteile(entgelt).filter(({ base }) => base !== 0);
-  const waechst = bleibt.some(({ rate, base }) => Math.abs(base) > (berechnet.get(rate) ?? 0));
-  if (waechst || brutto(kost1Anteile(entgelt)) - brutto(kost1Anteile(stand)) !== brutto(anteile)) return new Map();
-  const bisher: Kost1JeSatz = new Map(bleibt.map(({ rate }) => [rate, stand.get(rate) ?? []]));
-  const bezahlt = zusammen([...kost1Anteile(bisher), ...anteile.filter(({ rate }) => bisher.has(rate))]);
-  return kost1Summe(kost1Geteilt(bezahlt, kost1AlsGewichte(entgelt)), minus(bisher));
-}
-
-/**
- * Zahlungen je KOST1, zusammen mit den Ausbuchungen Zeile für Zeile verteilt wie ohne Leistungsdatum: Eine Zahlung verteilt alles,
- * was bis dahin auf ihrem Beleg erfasst ist, nach den Erlösen, die bei ihr galten, eine Erstattung auf ein Storno nach dem, was die
- * stornierte Rechnung bekommen hat. Erledigt sie den Rest der Kette, auch vor der Verrechnung, trägt sie, was je KOST1 offen ist
- * (rechnungKost1). Eine Ausbuchung teilt sich selbst (ausbuchungKost1, bei Bilanzierung abgegrenzteAusbuchung), eine Aufhebung nimmt
- * genau zurück, was ihre Zeile gebracht hat. Eine Verrechnung oder ihre Aufhebung wirkt erst auf die nächste Zahlung.
- */
-async function vereinnahmt(q: Db | Tx, { abgegrenzt }: ManagedAdvancePlan, { original, invoices }: Kette, belegeBisher: (bis: number) => Kost1JeSatz[]) {
-  const entgelt = (bis: number) => kost1Summe(...belegeBisher(bis));
-  const belege = new Map(invoices.map((i) => [i.id, i]));
-  // Ein Ersatz führt die Zahlungen der ersetzten Rechnung weiter (invoicePaymentGroups), und verrechnet wird mit ihm
-  const ersetzt = new Set(invoices.map((i) => i.replacesInvoiceId));
-  const rechnung = invoices.find((i) => i.kind === "rechnung" && !ersetzt.has(i.id)) ?? original;
-  const empfaenger = (id: string) => (belege.get(id)?.kind === "rechnung" ? rechnung.id : id);
-  const zahlungen = await advancePayments([...belege.keys()], q, "plan");
-  const zeilen = zahlungen.map((zahlung) => ({ ...zahlung, invoiceId: empfaenger(zahlung.invoiceId) }));
-  const erloese = erloeseBeiZahlung(q, zeilen);
-
-  const jeBeleg = new Map<string, Kost1JeSatz>();
-  const stand = (id: string): Kost1JeSatz => jeBeleg.get(id) ?? new Map();
-  const zahlungsteil = async (zahlung: Zahlung) => {
-    const { kind, correctsId } = belege.get(zahlung.invoiceId)!;
-    const storniert = kind === "storno" && correctsId ? jeBeleg.get(empfaenger(correctsId)) : undefined;
-    const [bisher, kettenstand, berechnet] = [stand(zahlung.invoiceId), kost1Summe(...jeBeleg.values()), entgelt(zahlung.createdAt)];
-    const alle = zusammen([...kost1Anteile(bisher), ...zahlung.shares]);
-    const geteilt = kost1Geteilt(alle, storniert ? kost1AlsGewichte(storniert) : await erloese(zahlung));
-    const anteile = zusammen(zahlung.shares).filter(({ base, tax }) => base !== 0 || tax !== 0);
-    const rest = kost1WieRest(anteile, kost1Summe(berechnet, minus(kettenstand)));
-    return new Map([...kost1Summe(geteilt, minus(bisher)), ...letzterTeil(anteile, kettenstand, berechnet, entgelt(0)), ...rest]);
-  };
-  const ausgebucht: Kost1JeSatz[] = [];
-  const ausbuchungsteil = async ({ id, createdAt, shares }: Zahlung) =>
-    abgegrenzt ? abgegrenzteAusbuchung(belegeBisher(createdAt), kost1Summe(...ausgebucht), shares) : ausbuchungen(q, sql`id = ${id}`);
-  const teile = new Map<string, Kost1JeSatz>();
-  for (const zeile of zeilen.filter(({ kind }) => kind !== "settlement").toSorted(nachZeit)) {
-    const aufgehoben = zeile.reversesId && teile.get(zeile.reversesId);
-    const teil = aufgehoben ? minus(aufgehoben) : await (zeile.kind === "payment" ? zahlungsteil : ausbuchungsteil)(zeile);
-    teile.set(zeile.id, teil);
-    if (zeile.kind !== "payment") ausgebucht.push(teil);
-    jeBeleg.set(zeile.invoiceId, kost1Summe(stand(zeile.invoiceId), teil));
-  }
-  return kost1Summe(...jeBeleg.values(), ...ausgebucht.map(minus));
-}
-
-/** Anteile je Satz zusammengezählt */
-const zusammen = (shares: readonly TaxShare[]) =>
-  kost1Anteile(kost1Summe(...shares.map(({ rate, base, tax }) => new Map([[rate, [{ kost1: null, base, tax }]]]))));
 
 /** Je Satz nur die Teile, um die eine Korrektur das Entgelt mindert: Was sie zugleich bei einer anderen KOST1 berechnet, gilt sofort */
 const gemindert = (korrektur: Kost1JeSatz): Kost1JeSatz =>
@@ -211,7 +102,7 @@ async function ziel(
   if (plan.kind === "refund") return gehalten(q, kette);
   const entgelt = kost1Summe(...belege, minus(ausgebucht));
   if (kette.ausgefuehrtAm) return kost1Summe(entgelt, await gehalten(q, kette));
-  const bezahlt = await vereinnahmt(q, plan, kette, belegeBis(kette, belege));
+  const bezahlt = await vereinnahmt(q, plan, kette, belege);
   // Ohne Zahlung ist je KOST1 nichts zu melden, auch wenn sich das Entgelt selbst aufhebt (Storno der Rechnung vor dem der Korrektur)
   const [nichts, etwas] = [true, false].map((leer) => kost1Anteile(bezahlt).filter(({ base, tax }) => (base === 0 && tax === 0) === leer));
   return new Map([...bezahlt, ...kost1WieRest(etwas!, kost1Summe(entgelt, minus(rest))), ...nichts!.map(({ rate }) => [rate, []] as const)]);
