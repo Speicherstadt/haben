@@ -40,3 +40,31 @@ describe("Skontostufe hinzufügen bei der Höchstzahl (#2233)", () => {
     expect(html(2)).not.toContain("Höchstens 3 Skontostufen.");
   });
 });
+
+describe("Meldung zu lesbaren Stufen (#1664)", () => {
+  const html = (percent: string) =>
+    renderToStaticMarkup(
+      createElement(SkontoFields, {
+        id: "skonto",
+        rows: [
+          { key: "a", percent, days: "7" },
+          { key: "b", percent: "1", days: "14" },
+        ],
+        onChange: () => undefined,
+        problem: "Mit einer Kaution geht kein Skonto.",
+      }),
+    );
+  const ungueltig = (text: string) => text.match(/<input[^>]*aria-invalid="true"[^>]*>/g) ?? [];
+
+  it("trägt der erste Satz, damit Speichern den Fokus dorthin setzt", () => {
+    const felder = ungueltig(html("2"));
+    expect(felder).toHaveLength(1);
+    expect(felder[0]).toContain('aria-describedby="skonto-problem"');
+  });
+
+  it("bleibt bei einem unlesbaren Satz an diesem", () => {
+    const felder = ungueltig(html("abc"));
+    expect(felder).toHaveLength(1);
+    expect(felder[0]).toContain('value="abc"');
+  });
+});

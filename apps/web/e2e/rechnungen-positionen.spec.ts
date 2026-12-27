@@ -118,6 +118,17 @@ test("Rechnung: Position als Kaution berechnen, speichern und festschreiben (#16
   await expect(waehrung).toHaveAccessibleDescription(/Eine Kaution geht nur in Euro/);
   await waehrung.fill("EUR");
   await page.keyboard.press("Escape");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  await page.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
+  const satz = page.getByLabel("Stufe 1: Skonto in %");
+  await satz.fill("2");
+  await page.getByLabel("Stufe 1: Frist in Tagen").fill("7");
+  await editorAbschnittKopf(page, "Zahlung").click();
+  await expect(satz).toBeHidden();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(satz).toBeFocused();
+  await expect(satz).toHaveAccessibleDescription(/Mit einer Kaution geht kein Skonto/);
+  await page.getByRole("button", { name: "Skontostufe 1 entfernen" }).click();
 
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);

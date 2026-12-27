@@ -104,8 +104,12 @@ export function kindActions(editor: Editor, index: number, nummern: readonly str
 }
 
 /** In der normalen Rechnung: eine Position zur Kaution machen (#1664) und zurück */
-export function kautionActions({ kind, variant, updateLine }: Pick<InvoiceEditorModel, "kind" | "variant" | "updateLine">, line: LineState): ActionMenuItem[] {
-  if (line.kaution) return [{ key: "kaution", label: "Als Leistung berechnen", onSelect: () => updateLine(line.key, { kaution: false }) }];
+export function kautionActions(
+  { kind, variant, fixedRate, updateLine }: Pick<InvoiceEditorModel, "kind" | "variant" | "fixedRate" | "updateLine">,
+  line: LineState,
+): ActionMenuItem[] {
+  if (line.kaution)
+    return [{ key: "kaution", label: "Als Leistung berechnen", onSelect: () => updateLine(line.key, { kaution: false, taxRate: fixedRate ?? line.taxRate }) }];
   if (kind !== "rechnung" || variant) return [];
   return [
     {

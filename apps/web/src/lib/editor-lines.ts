@@ -209,7 +209,7 @@ export const nullPosition = (line: { valid: boolean; quantity: number; unitPrice
 
 export function toLineState(line: EditorLine): LineState {
   return {
-    ...emptyLine(line.unit, line.taxRate),
+    ...emptyLine(line.unit, line.kaution ? 1900 : line.taxRate), // gespeichert ist die Kaution mit 0 %
     description: line.description,
     detail: line.detail ?? "",
     itemNumber: line.itemNumber ?? "",

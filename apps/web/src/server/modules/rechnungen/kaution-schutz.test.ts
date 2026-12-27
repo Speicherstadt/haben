@@ -270,4 +270,17 @@ describe.skipIf(!testDatabaseUrl)("Schutz der Kaution (Postgres, #1664)", () => 
     expect(protokoll!.n).toBeGreaterThan(0);
     expect(await befunde()).toEqual([]);
   }, 30_000);
+
+  it("Storno mit Kaution geht und gleicht aus", async () => {
+    const original = await fest([miete, kaution]);
+    const storno = await invoices.cancelInvoice(actor, original.id, "2026-02-01");
+    expect(storno).toMatchObject({ kind: "storno", status: "final", net: -100_000, tax: -19_000, gross: -139_000 });
+    expect(await kz(2)).toEqual([-100_000, -19_000]);
+  }, 30_000);
+
+  it("1 Cent Leistung genügt, Rabatt auf 0 € und Gesamtrabatt auf 0 € nicht", async () => {
+    expect(await versuch(() => fest([{ ...miete, unitPrice: 1 }, kaution]))).toBe("gelungen");
+    expect(await versuch(() => fest([{ ...miete, discount: { kind: "prozent", value: 10_000 } }, kaution]))).toMatch(/^abgelehnt/);
+    expect(await versuch(() => fest([miete, kaution], { discount: { kind: "prozent", value: 10_000 } }))).toMatch(/^abgelehnt/);
+  }, 30_000);
 });

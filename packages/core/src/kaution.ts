@@ -44,7 +44,10 @@ export function kautionBefund({ lines, taxTreatment, currency, variant, skonto }
   if (variant !== null) return position("Eine Kaution geht nicht auf Abschlags- und Schlussrechnungen. Berechne die Position als Leistung");
   if (currency !== "EUR") return { feld: "currency", text: `Eine Kaution geht nur in Euro. Stell die Währung auf Euro ${ODER_LEISTUNG}` };
   if (!MIT_KAUTION.includes(TAX_TREATMENTS[taxTreatment].category))
-    return { feld: "tax", text: `Eine Kaution geht nicht mit dieser Umsatzsteuer-Behandlung. Wähle eine andere ${ODER_LEISTUNG}` };
+    return {
+      feld: "tax",
+      text: `Eine Kaution geht nur mit Umsatzsteuer „Regulär“, „Kleinunternehmer“ oder einer steuerfreien Leistung. Wähle eine davon ${ODER_LEISTUNG}`,
+    };
   // Der Satz gälte für den ganzen Zahlbetrag, die Kaution ist aber in voller Höhe zurückzuzahlen
   if (skonto.length > 0) return { feld: "skonto", text: `Mit einer Kaution geht kein Skonto. Entferne das Skonto ${ODER_LEISTUNG}` };
   if (kautionen.some((line) => line.taxRate !== 0)) return position("Eine Kaution hat keine Umsatzsteuer, ihr Steuersatz ist 0");

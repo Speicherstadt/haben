@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Kaution auf der Rechnung (Postgres, #1664)", 
   });
   beforeEach(async () => {
     await leeren(sql)`truncate seals, audit_log, company, invoices, invoice_number_counters, contacts, journal_entries,
-      allocations, write_offs, bank_transactions, bank_imports, bank_accounts, cash_entries cascade`;
+      cost_centers, allocations, write_offs, bank_transactions, bank_imports, bank_accounts, cash_entries cascade`;
     await sql`insert into company (id, name, rechtsform, strasse, plz, ort, email, telefon, steuernummer, bundesland, iban, kontenrahmen, versteuerung)
       values (1, 'Testverleih', 'einzelunternehmen', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '0941 1',
       '198/113/10010', 'BY', ${iban}, 'SKR03', 'ist')`;
@@ -227,4 +227,114 @@ describe.skipIf(!testDatabaseUrl)("Kaution auf der Rechnung (Postgres, #1664)", 
     const kopie = await invoices.copyInvoice(actor, (await rechnung()).id, "2026-03-01");
     expect(kopie).toMatchObject({ net: 10_000, tax: 1_900, gross: 31_900 });
   }, 30_000);
+
+  // Belegt ist der gespeicherte Anteil der Zahlung (allocations.tax_shares). Ihn zeigen Journal und Voranmeldung, die Zeilen der EÜR müssen ihm folgen
+  it.each(["SKR03", "SKR04"])(
+    "%s: Teilzahlung und Ausfall des Rests, EÜR und Journal stimmen überein",
+    async (frame) => {
+      await sql`update company set kontenrahmen = ${frame}`;
+      const { id } = await rechnung();
+      await pay(id, "2026-02-13", 10_633);
+      await bank.writeOff(actor, { invoiceId: id, kind: "forderungsausfall", amount: 21_267, date: "2026-02-20" });
+      const [zahlung] = await sql`select tax_shares from allocations`;
+      const einnahmen = (await reports.euerForYear(2026)).einnahmen;
+      const betrag = (key: string) => einnahmen.find((row) => row.key === key)?.amount;
+      const { base, tax } = zahlung!.tax_shares[0];
+      expect.soft([betrag("einnahmenSteuerpflichtig"), betrag("vereinnahmteUst")]).toEqual([base, tax]);
+      await stimmig();
+    },
+    60_000,
+  );
+
+  const kostenstelle = async (code: string, sphaere: "zweckbetrieb" | null = null) =>
+    (await import("../kostenstellen/index.ts")).createCostCenter(actor, { dimension: "kost1", code, name: code, sphaere });
+
+  it("Eine Kaution braucht keine Sphäre", async () => {
+    await sql`update company set rechtsform = 'gmbh', sphaeren = true, versteuerung = 'soll'`;
+    const kost1Id = await kostenstelle("ZWECK", "zweckbetrieb");
+    expect(await rechnung([{ ...miete, kost1Id }, kaution])).toMatchObject({ status: "final", gross: 31_900 });
+    await stimmig();
+  }, 60_000);
+
+  it("Die Vorgabe der Kostenstelle gilt nicht für die Kaution", async () => {
+    const kost1Id = await kostenstelle("LADEN");
+    const { id } = await entwurf(undefined, { defaultKost1Id: kost1Id });
+    expect(await sql`select kost1_id from invoice_lines where invoice_id = ${id} order by position`).toEqual([{ kost1_id: kost1Id }, { kost1_id: null }]);
+  }, 60_000);
+
+  it("Eine Ersatzrechnung mit anderer Kaution wird abgelehnt", async () => {
+    const original = await rechnung();
+    await invoices.cancelInvoice(actor, original.id, "2026-01-25");
+    await expect(rechnung([miete, { ...kaution, unitPrice: 25_000 }], { issueDate: "2026-01-26", replacesInvoiceId: original.id })).rejects.toThrow(
+      /Die Kaution muss/,
+    );
+  }, 60_000);
+
+  it("Die Vorschau des Editors weist die Kaution neben der Umsatzsteuer aus", async () => {
+    const { documentPreview, documentPreviewSchema } = await import("./document-preview.ts");
+    const blatt = await documentPreview(
+      documentPreviewSchema.parse({
+        kind: "rechnung",
+        number: "1",
+        issueDate: "2026-01-20",
+        dueDate: "2026-02-03",
+        validUntil: null,
+        serviceFrom: null,
+        serviceTo: null,
+        paymentTermDays: 14,
+        contactId,
+        buyerOrderReference: "",
+        sellerOrderReference: "",
+        despatchAdviceReference: "",
+        lines: [miete, kaution],
+        discount: null,
+        plan: [],
+        intro: "",
+        note: "",
+        taxTreatment: "regulaer",
+        exemptionReason: "",
+        priceMode: "netto",
+        language: "de",
+        variant: null,
+        corrects: null,
+        currency: "EUR",
+        skonto: [],
+        sepaMandateId: null,
+        design: {},
+      }),
+    );
+    const text = blatt.text
+      .flatMap((teil) => teil.lines)
+      .join("\n")
+      .replace(/[\u00a0\u202f]/g, " ");
+    expect(text).toMatch(/Kaution \(ohne Umsatzsteuer\)/);
+    expect(text).toContain("319,00");
+    // Die Zeile der Kaution trägt „–“ statt eines Steuersatzes, wie das fertige PDF
+    expect(text).toContain("19 %");
+    expect(text).not.toMatch(/(^|[^\d,])0 %/);
+  }, 60_000);
+
+  it.each(["ist", "soll"])(
+    "%s: Erlös, Steuer und Kaution bei zwei KOST1, Teilzahlungen und bar",
+    async (mode) => {
+      await sql`update company set versteuerung = ${mode}`;
+      const [a, b] = [await kostenstelle("A"), await kostenstelle("B")];
+      const { id } = await rechnung([{ ...miete, kost1Id: a }, { ...miete, unitPrice: 3_333, kost1Id: b }, kaution]);
+      const erloese =
+        await sql`select kost1, sum(credit - debit)::int as betrag from journal_lines where account = ${ACCOUNTS.SKR03.erloese[1900]} group by kost1 order by kost1`;
+      expect(erloese).toEqual([
+        { kost1: "A", betrag: 10_000 },
+        { kost1: "B", betrag: 3_333 },
+      ]);
+      await pay(id, "2026-02-13", 7_001);
+      await stimmig();
+      const [{ gross }] = (await sql`select gross from invoices where id = ${id}`) as never as [{ gross: number }];
+      await bank.createCashInvoiceEntry(actor, { invoiceId: id, date: "2026-03-13", amount: gross - 7_001 }, "2026-12-01");
+      expect([await saldo(ACCOUNTS.SKR03.forderungen), await saldo(ACCOUNTS.SKR03.erhalteneKautionen), await saldo(ACCOUNTS.SKR03.erloese[1900])]).toEqual([
+        0, -20_000, -13_333,
+      ]);
+      await stimmig();
+    },
+    60_000,
+  );
 });

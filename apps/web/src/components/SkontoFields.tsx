@@ -60,6 +60,8 @@ export function SkontoFields({
 }) {
   const update = (key: string, patch: Partial<SkontoRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const describedBy = [hint ? `${id}-hint` : null, problem ? `${id}-problem` : null].filter(Boolean).join(" ") || undefined;
+  // Lassen sich alle Stufen lesen, passt das Skonto zu etwas anderem nicht: Dann trägt der erste Satz die Meldung, damit der Fokus hinfindet
+  const lesbar = rows.every((row) => parseRow(row) !== null);
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8, gridColumn: "1 / -1" }} aria-describedby={describedBy}>
       {/* Die Legende nimmt nicht am gap des Flex-Containers teil, daher der eigene Abstand */}
@@ -68,6 +70,7 @@ export function SkontoFields({
         const stufe = parseRow(row);
         // Ungültig erst mit der Meldung darunter (`problem`), sonst wäre das Feld rot ohne Text (DESIGN.md › Felder)
         const zeigtFehler = Boolean(problem) && (row.percent.trim() !== "" || row.days.trim() !== "");
+        const traegtMeldung = Boolean(problem) && lesbar && index === 0;
         const detail = stufe && describe ? describe(stufe) : null;
         return (
           <div key={row.key} className="stack" style={{ gap: 4 }}>
@@ -80,7 +83,8 @@ export function SkontoFields({
                     value={row.percent}
                     placeholder="z. B. 2"
                     onChange={(e) => update(row.key, { percent: e.target.value })}
-                    aria-invalid={zeigtFehler && satz(row.percent) === null}
+                    aria-invalid={traegtMeldung || (zeigtFehler && satz(row.percent) === null)}
+                    aria-describedby={traegtMeldung ? `${id}-problem` : control["aria-describedby"]}
                     disabled={disabled}
                   />
                 )}
