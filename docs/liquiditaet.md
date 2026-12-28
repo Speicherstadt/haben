@@ -242,13 +242,14 @@ Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht. Dabei 
 
 ### Gewinnanteile aus Gesellschaften
 
-Bist du neben deinem Einzelunternehmen an einer GbR, OHG oder KG beteiligt, zählt dein Anteil an ihrem Gewinn zu deinem Einkommen, auch wenn sie nichts auszahlt ([§ 15 Abs. 1 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__15.html), bei Freiberuflern über [§ 18 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__18.html)). Dazu gehört auch, was die Gesellschaft dir für Arbeit, Darlehen oder Miete zahlt. Ist der Prozentsatz gespeichert, trägst du darunter je Gesellschaft eine Bezeichnung und den geschätzten Betrag für das ganze Jahr ein, einen Verlust mit Minus davor. Das kann nur der Inhaber.
+Bist du neben deinem Einzelunternehmen an einer GbR, OHG oder KG beteiligt, zählt dein Anteil an ihrem Gewinn zu deinem Einkommen, auch wenn sie nichts auszahlt ([§ 15 Abs. 1 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__15.html), bei Freiberuflern über [§ 18 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__18.html)). Ist der Prozentsatz gespeichert, trägst du darunter je Gesellschaft eine Bezeichnung und den geschätzten Betrag für das ganze Jahr ein, einen Verlust mit Minus davor. Das kann nur der Inhaber.
 
+- Zum Anteil gehört auch, was die Gesellschaft dir für Arbeit, Darlehen oder Miete zahlt. Steht das schon in deinem Gewinn, etwa weil du ihr aus Haben Rechnungen schreibst, trag es hier nicht noch einmal ein, sonst zählt es doppelt.
 - Die Karte rechnet den Jahresbetrag anteilig bis heute, jeden Monat mit einem Zwölftel, den laufenden nach Tagen. Beispiel zum 30. September bei 40.000 € Gewinn: Von 12.000 € im Jahr zählen 9.000 €, „Davon 30 %“ sind dann 14.700 € statt 12.000 €.
-- Ein Verlust mindert den Betrag, aus dem die Karte deinen Anteil rechnet, höchstens auf 0 €. Bist du Kommanditist, zählt er steuerlich nur, soweit dadurch kein negatives Kapitalkonto entsteht oder größer wird ([§ 15a EStG](https://www.gesetze-im-internet.de/estg/__15a.html)). Trag dann nur diesen Teil ein und stimm ihn mit deiner Steuerberatung ab.
-- Im neuen Jahr zählt die Schätzung weiter und trägt „Schätzung aus 2026, bitte prüfen“, bis du sie mit **Für 2027 übernehmen** bestätigst, unverändert oder mit neuen Beträgen.
-- Gebucht wird nichts. EÜR und Jahreserklärung ändern sich nicht.
-- Den Anhaltspunkt für den Prozentsatz rechnest du dann mit deinem Gewinn samt Gewinnanteilen.
+- Ein Verlust mindert den Betrag, aus dem die Karte deinen Anteil rechnet, höchstens auf 0 €. Bist du Kommanditist, zählt er steuerlich in der Regel nur, soweit dadurch kein negatives Kapitalkonto entsteht oder größer wird ([§ 15a Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__15a.html)). Trag dann nur diesen Teil ein und stimm ihn mit deiner Steuerberatung ab.
+- Im neuen Jahr zählt die Schätzung weiter und trägt „Bitte prüfen“ mit ihrem Jahr, bis du sie etwa mit **Für 2027 übernehmen** bestätigst, unverändert oder mit neuen Beträgen.
+- EÜR und Jahreserklärung ändern sich nicht.
+- Für den Prozentsatz teilst du die Steuer aus dem letzten Bescheid dann durch Gewinn und Gewinnanteile jenes Jahres.
 
 ## Mindestbestand
 
