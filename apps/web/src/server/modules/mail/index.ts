@@ -35,6 +35,7 @@ export {
   SMTP_PRESETS,
 } from "./mail.ts";
 export { mailPreferencesSchema, saveMailPreferences, storedGraph } from "./settings.ts";
+export { bounceCheckStatus, runDueBounceCheck } from "./bounces.ts";
 export { copyAddress, loadReminderSettings, systemRecipient } from "./owner.ts";
 export { errorCause, logFailure } from "./error-cause.ts";
 export { graphSizeProblem, graphTokenProvider, type TokenProvider } from "./transport-graph.ts";

@@ -5,8 +5,6 @@ import { erklaerteAbweichungsZeilen } from "./modules/jahreserklaerung/index.ts"
 import { automatischZuordnen, runDueBankSyncs, runDueFintsSyncs, runDueVividSyncs, runExistingDuplicateCheck } from "./modules/bank/index.ts";
 import { elsterClient, elsterMode } from "./modules/elster/index.ts";
 import { env } from "./env.ts";
-import { withLogComponent } from "./log-kontext.ts";
-import { type Job, recordJobRun } from "./metriken.ts";
 import { abgelaufeneUploadsEntfernen } from "./teil-upload.ts";
 import { applyPublishedRates, belegBezahltMelden, runDueDauerbelege, runDueInboxFetch } from "./modules/belege/index.ts";
 import { runDueTextebene } from "./modules/textebene/index.ts";
@@ -24,47 +22,15 @@ import {
 } from "./modules/rechnungen/index.ts";
 import { aufraeumen, zustellerStarten } from "./modules/webhooks/index.ts";
 import { runDueEtsySyncs } from "./modules/etsy/index.ts";
+import { runDueBounceCheck } from "./modules/mail/index.ts";
 import { runDueStoreSyncs } from "./modules/stores/index.ts";
 import { runDueFreigaben, runDueUstIdPruefung } from "./modules/umsatzsteuer/index.ts";
 import { runDuePspSyncs } from "./modules/zahlungsdienstleister/index.ts";
+import { runJob, type ScheduledJob, warnAll } from "./scheduled-job.ts";
 import { today } from "./today.ts";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
-
-/**
- * Ein Hintergrundjob: `label` steht im Log, `run` gibt false zurück, wenn er Fehler gemeldet hat, ohne zu werfen
- * (etwa eine abgelaufene Bankverbindung). Beides zählt in /api/metrics als gescheiterter Lauf.
- */
-interface ScheduledJob {
-  task: Job;
-  label: string;
-  run: () => Promise<boolean>;
-}
-
-/** Ein Job nach dem anderen; ein Fehler landet im Log und hält die übrigen nicht auf, der nächste Lauf versucht es erneut */
-async function runJob({ task, label, run }: ScheduledJob): Promise<void> {
-  // Jede Logzeile des Jobs trägt seinen Namen als Bereich (log-kontext.ts), wie in /api/metrics, auch die von lib-fints
-  await withLogComponent(task, async () => {
-    const started = performance.now();
-    console.debug(`${label}: gestartet`);
-    let ok = false;
-    try {
-      ok = await run();
-    } catch (error) {
-      console.error(label, error);
-    }
-    recordJobRun(task, ok);
-    // Auch ein Lauf ohne Ergebnis, damit bei debug sichtbar ist, dass der Job lief und wie lange
-    console.debug(`${label}: ${ok ? "fertig" : "gescheitert"}`, { ok, durationMs: Math.round(performance.now() - started) });
-  });
-}
-
-/** Meldet die Fehler eines Abrufs einzeln im Log; ok, wenn es keine gab */
-function warnAll(errors: string[]): boolean {
-  for (const error of errors) console.warn(error);
-  return errors.length === 0;
-}
 
 /** Geplanter Versand (#4062): Er soll zur gewählten Stunde hinausgehen, nicht irgendwann in ihr, deshalb jede Minute statt stündlich */
 const SCHEDULED_MAILS: ScheduledJob = {
@@ -235,6 +201,15 @@ const JOBS: ScheduledJob[] = [
     run: async () => {
       const result = await runDueInboxFetch();
       if (result?.messages) console.log(`Belege per E-Mail: ${result.messages} Mails, ${result.documents} neue Belege`);
+      return true;
+    },
+  },
+  {
+    task: "bounce_check",
+    label: "Zustellberichte",
+    run: async () => {
+      const result = await runDueBounceCheck();
+      if (result?.found) console.log(`Zustellberichte: ${result.found} Empfänger nicht erreicht`);
       return true;
     },
   },

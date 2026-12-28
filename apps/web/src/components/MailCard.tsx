@@ -78,7 +78,13 @@ export function MailCard({ data, marken }: { data: Data; marken: boolean }) {
       </Field>
       {transport === "graph" && <MailGraphFields stored={s} auth={graphAuth} onAuthChange={setGraphAuth} />}
       {transport === "smtp" && (
-        <MailSmtpFields stored={s} presets={data.presets} server={server} set={(patch) => setServer((current) => ({ ...current, ...patch }))} />
+        <MailSmtpFields
+          stored={s}
+          presets={data.presets}
+          bounceCheck={data.bounceCheck}
+          server={server}
+          set={(patch) => setServer((current) => ({ ...current, ...patch }))}
+        />
       )}
       <div className="form-row cols-2">
         <Field label="Absender">{(control) => <input {...control} name="fromAddress" type="email" defaultValue={s?.fromAddress ?? ""} required />}</Field>

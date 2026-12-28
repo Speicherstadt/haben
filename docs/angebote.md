@@ -136,7 +136,7 @@ Hast du gerade gegründet und wartest noch auf Steuernummer oder USt-IdNr., kann
 
 ## Per E-Mail senden
 
-**Angebot senden** schickt das PDF über deinen [E-Mail-Zugang](einrichtung-email.md), mit Betreff und Text aus der Vorlage Angebot und den angehakten [Anhängen](#anhänge), [wie bei der Rechnung](rechnungen.md#per-e-mail-versenden). **Später senden …** [plant den Versand](rechnungen.md#später-senden); er entfällt auch, wenn du das Angebot vorher durch eine Revision ersetzt oder die Antwort des Kunden einträgst. Jeder Versand steht beim Angebot; ✉ in der Liste markiert versendete Angebote. Für Kunden mit Sprache Englisch sind Angebot und E-Mail englisch ([Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch)).
+**Angebot senden** schickt das PDF über deinen [E-Mail-Zugang](einrichtung-email.md), mit Betreff und Text aus der Vorlage Angebot und den angehakten [Anhängen](#anhänge), [wie bei der Rechnung](rechnungen.md#per-e-mail-versenden). **Später senden …** [plant den Versand](rechnungen.md#später-senden); er entfällt auch, wenn du das Angebot vorher durch eine Revision ersetzt oder die Antwort des Kunden einträgst. Jeder Versand steht beim Angebot; ✉ in der Liste markiert versendete Angebote. Kam die E-Mail nicht an, kann Haben das [am Angebot melden](rechnungen.md#nicht-zugestellt); Nachfassen erledigt den Hinweis auch. Für Kunden mit Sprache Englisch sind Angebot und E-Mail englisch ([Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch)).
 
 Wo der Browser es kann, gibst du ein festgeschriebenes Angebot mit [**Teilen**](rechnungen.md#teilen) direkt an eine andere App, etwa an einen Messenger.
 

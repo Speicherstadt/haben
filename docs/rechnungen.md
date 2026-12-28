@@ -498,6 +498,12 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, korrigiert, ersetzt oder beantwortet sind; Entwürfe, Mahnungen, das [Nachfassen](angebote.md#nachfassen) und die Übersicht offener Rechnungen nicht.
 
+### Nicht zugestellt
+
+Haben kann [unzustellbare E-Mails melden](einrichtung-email.md#unzustellbare-e-mails), ab Werk ist das aus. An der Rechnung steht dann „Rechnung nicht zugestellt an …“ mit dem Tag des Berichts, bei mehreren Empfängern nur mit den betroffenen Adressen, auf der Übersicht ein Eintrag unter **Zu erledigen**; ebenso bei Mahnung, Ratenzahlung und [Angebot](angebote.md#per-e-mail-senden).
+
+Der Hinweis verschwindet, sobald du erneut sendest oder ihn abhakst. Im Verlauf bleibt die E-Mail „Gesendet“. Ohne Hinweis ist sie nicht sicher angekommen: Nicht jeder Mailserver schickt einen Bericht.
+
 ### Vorlagen
 
 Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:

@@ -126,6 +126,21 @@ export function mailAufgaben(mails: UnsentMail[]): Todo[] {
   }));
 }
 
+/** Mails, die laut Zustellbericht nicht ankamen (#4222) */
+export function undeliveredAufgaben(
+  mails: (Pick<UnsentMail, "kind" | "id" | "number"> & { dunning: boolean; recipients: string[]; reportedAt: Date })[],
+): Todo[] {
+  return mails.map((m) => ({
+    id: `undelivered-${m.dunning ? "mahnung" : m.kind}-${m.id}`,
+    title: `${m.dunning ? "Mahnung zu" : m.kind === "angebot" ? "Angebot" : "Rechnung"} ${m.number} nicht zugestellt`,
+    detail: `Nicht erreicht: ${m.recipients.join(", ")}, gemeldet am ${formatDate(m.reportedAt)}`,
+    action: "Öffnen",
+    tone: "warn",
+    to: m.kind === "angebot" ? "/angebote/$id" : "/rechnungen/$id",
+    beleg: m.id,
+  }));
+}
+
 /**
  * Offene Angebote vor dem Ablauf (#4052), das früheste zuerst; der letzte Tag zählt wie eine Frist. Eines führt direkt dorthin,
  * wo man nachfasst, mehrere sind wie die überfälligen Fristen ein Eintrag

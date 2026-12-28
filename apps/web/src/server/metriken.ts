@@ -23,6 +23,7 @@ export const JOBS = [
   "exchange_rates",
   "base_rate",
   "receipt_inbox",
+  "bounce_check",
   "tax_releases",
   "vat_id_check",
   "deadline_mails",

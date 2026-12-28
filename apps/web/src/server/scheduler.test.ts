@@ -16,6 +16,7 @@ const jobs = vi.hoisted(() => ({
   runDueAmazonAbruf: vi.fn(),
   runDueMomentaufnahme: vi.fn(),
   runDueScheduledMails: vi.fn(),
+  runDueBounceCheck: vi.fn(),
 }));
 
 vi.mock("./modules/auswertungen/index.ts", () => ({
@@ -52,6 +53,8 @@ vi.mock("./modules/rechnungen/index.ts", () => ({
   runDueRecurring: vi.fn(async () => ({ created: 0, finalized: 0, mailed: 0, errors: [] })),
   runDueScheduledMails: jobs.runDueScheduledMails,
 }));
+// Nur der Job ist ersetzt, er läse sonst die Einstellungen aus der Datenbank
+vi.mock(import("./modules/mail/index.ts"), async (importOriginal) => ({ ...(await importOriginal()), runDueBounceCheck: jobs.runDueBounceCheck }));
 vi.mock("./modules/stores/index.ts", () => ({ runDueStoreSyncs: vi.fn(async () => ({ synced: 0, added: 0, errors: [] })) }));
 vi.mock("./modules/ablage/index.ts", () => ({ runDueArchiveDeliveries: vi.fn(async () => null) }));
 vi.mock("./modules/etsy/index.ts", () => ({ runDueEtsySyncs: vi.fn(async () => ({ added: 0, errors: [] })) }));

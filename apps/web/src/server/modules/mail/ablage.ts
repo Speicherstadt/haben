@@ -1,9 +1,7 @@
-import { ImapFlow } from "imapflow";
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
-import { smtpAccess } from "./transport-smtp.ts";
-import { decrypt } from "../../crypto.ts";
 import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
+import { imapClient } from "./imap-client.ts";
 import type { MailSettingsRow, OutgoingMail } from "./transport.ts";
 
 /*
@@ -12,9 +10,6 @@ import type { MailSettingsRow, OutgoingMail } from "./transport.ts";
  * Ordner ab. Microsoft 365 legt selbst ab (saveToSentItems in graph/message.ts). Die Ablage ist Nebensache: Scheitert
  * sie, bleibt der Versand erfolgreich, und der Grund steht im Versandprotokoll.
  */
-
-/** Port 993: TLS ab Verbindungsaufbau, so kommt das Passwort nie im Klartext über die Leitung */
-export const IMAP_PORT = 993;
 
 /** Hinweis bei einem vorgegebenen Zugang, dessen Fehler nur im Server-Log stehen */
 export const CHECK_INSTANCE = "Bitte die Konfiguration der Instanz prüfen. Details stehen im Server-Log.";
@@ -37,33 +32,10 @@ export async function zusammensetzen(mail: OutgoingMail): Promise<{ raw: Buffer;
   return { raw, envelope: { from: from || mail.from.address, to } };
 }
 
-/** IMAP-Server: eingetragen, sonst der SMTP-Server mit „imap.“ statt „smtp.“ (smtp.example.de → imap.example.de) */
-export function imapHostFor(settings: Pick<MailSettingsRow, "imapHost" | "host">): string {
-  if (settings.imapHost) return settings.imapHost;
-  const host = settings.host ?? "";
-  return host.toLowerCase().startsWith("smtp.") ? `imap.${host.slice(5)}` : host;
-}
-
 function imapSentFolder(settings: MailSettingsRow): SentFolder {
   return {
     append: async (folder, raw) => {
-      const access = settings.managed ? smtpAccess(settings) : null;
-      const client = new ImapFlow({
-        host: imapHostFor(access ? { host: access.host, imapHost: "" } : settings),
-        port: IMAP_PORT,
-        secure: true,
-        auth: access
-          ? { user: access.user, pass: access.password }
-          : { user: settings.username ?? "", pass: new TextDecoder().decode(decrypt(settings.ciphertext!)) },
-        logger: false,
-        // wie beim SMTP-Zugang (transport-smtp.ts): ein nicht erreichbarer Server hält den Versand nicht lange auf
-        connectionTimeout: 15_000,
-        greetingTimeout: 15_000,
-        socketTimeout: 60_000,
-      });
-      // Bricht die Verbindung nach connect() ab (etwa Socket timeout im APPEND), meldet imapflow das als Ereignis „error“
-      // und lässt den laufenden Befehl scheitern; ohne Listener würfe emit() außerhalb jeder Promise und beendete den Server
-      client.on("error", () => {});
+      const client = imapClient(settings);
       await client.connect();
       try {
         // imapflow setzt in mailboxCreate und append das Präfix des Namensraums davor (etwa „INBOX.“), list() nennt es mit

@@ -31,6 +31,8 @@ export interface OutgoingMail {
   bcc?: string;
   /** Antwortadresse (Reply-To) aus den Einstellungen; fehlt sie, gehen Antworten an `from` (RFC 5322, 3.6.2) */
   replyTo?: string;
+  /** Mit spitzen Klammern; fehlt sie, vergibt der Versandweg eine */
+  messageId?: string;
   subject: string;
   text: string;
   html: string;
