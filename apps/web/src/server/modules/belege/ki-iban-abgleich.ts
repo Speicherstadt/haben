@@ -1,6 +1,7 @@
 import { bekannteIbans } from "@haben/core";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
+import { belegMitAuslesung } from "./auslesung-merker.ts";
 import { girocodeAus } from "./girocode-vorschlag.ts";
 import { supplierSuggestion } from "./lieferantenvorschlag.ts";
 
@@ -12,20 +13,6 @@ export interface KiIbanAbweichung {
   /** Wörtlicher Ausschnitt des Belegs, in dem die IBAN steht, wenn die KI ihn nennt */
   fundstelle: string | null;
   ausGirocode?: true;
-}
-
-/**
- * Der Beleg, dessen Auslesung gilt: er selbst, nach „Neu erfassen“ (reenterDocument) der stornierte Vorgänger, auch über
- * mehrere Schritte. Die Neuerfassung nutzt dieselbe Datei, aber ohne die Auslesung der KI; liest die KI sie neu aus, gilt
- * die neue. `union` statt `union all` beendet die Suche auch, falls sich Belege im Kreis ersetzen.
- */
-async function belegMitAuslesung(documentId: string) {
-  const [zeile] = await db.execute<{ id: string; girocode: unknown }>(sql`with recursive kette(id, vorgaenger, ausgelesen) as (
-    select id, replaces_document_id, extraction is not null from documents where id = ${documentId}
-    union select d.id, d.replaces_document_id, d.extraction is not null
-      from kette join documents d on d.id = kette.vorgaenger where not kette.ausgelesen
-  ) select d.id, d.extraction->'girocode' as girocode from kette join documents d using(id) where ausgelesen`);
-  return zeile;
 }
 
 /**

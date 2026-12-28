@@ -2,9 +2,10 @@ import { compactIban, inCents, isValidIban } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
-import { schema } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { DocumentKind } from "../../storage.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { belegMitAuslesung } from "./auslesung-merker.ts";
 import { belegBetrag } from "./beleg-schema.ts";
 import type { Document } from "./documents.ts";
 import { girocodeLesen } from "./girocode-lesen.ts";
@@ -16,6 +17,12 @@ const gespeichert = z.object({
   amount: inCents(z.int().positive().max(99_999_999_999)).nullable(),
   text: z.string().max(280),
 });
+
+/** Die Datei der Neuerfassung ist dieselbe. Bis zur ersten eigenen Auslesung gilt die letzte des Vorgängers. */
+export async function auslesungFuerGirocode(doc: Pick<Document, "extraction" | "replacesDocumentId">, q: Db | Tx = db) {
+  if (doc.extraction || !doc.replacesDocumentId) return doc.extraction;
+  return (await belegMitAuslesung(doc.replacesDocumentId, q)) ?? null;
+}
 
 export function girocodeAus(extraction: Document["extraction"]) {
   return gespeichert.safeParse(extraction?.girocode).data ?? null;
@@ -31,17 +38,18 @@ export async function merkeGirocode(actor: string, id: string, bytes: Uint8Array
     if (!doc || doc.lockedAt || doc.extraction) return;
     // Auch bei unlesbarer Textebene die eigene Firma mit ihrem Konto nicht als Empfänger vorschlagen.
     const firma = await loadCompany(tx);
-    if (compactIban(firma.iban) === girocode.iban && firma.name.trim() === girocode.name) return;
+    if (compactIban(firma.iban) === girocode.iban && [firma.name.trim(), firma.kontoinhaber.trim()].includes(girocode.name)) return;
     const statedGross = doc.statedGross ?? (doc.currency === "EUR" && !doc.gross && !doc.extractedBy ? belegBetrag(girocode.amount) : null);
     await tx.update(schema.documents).set({ extraction: { girocode }, statedGross, updatedAt: new Date() }).where(eq(schema.documents.id, id));
   });
 }
 
 /** Gegen die Auslesung sowie das gespeicherte Gesamt prüfen, auch nach Korrekturen von Hand. */
-export function girocodeVorschlag(doc: Document) {
-  const code = girocodeAus(doc.extraction);
+export async function girocodeVorschlag(doc: Document) {
+  const quelle = await auslesungFuerGirocode(doc);
+  const code = girocodeAus(quelle);
   if (!code) return null;
-  const gelesen = doc.extraction?.lieferantIban;
+  const gelesen = quelle?.lieferantIban;
   const iban = typeof gelesen === "string" ? compactIban(gelesen) : "";
   const gesamt = lautBelegGelesen(doc.extraction)?.gesamt;
   const andererBetrag =

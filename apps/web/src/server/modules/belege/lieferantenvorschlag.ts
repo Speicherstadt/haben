@@ -2,7 +2,7 @@ import { compactIban, isValidIban, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
-import { girocodeAus } from "./girocode-vorschlag.ts";
+import { auslesungFuerGirocode, girocodeAus } from "./girocode-vorschlag.ts";
 import { extractionSchema } from "./extraction-schema.ts";
 
 /**
@@ -92,10 +92,11 @@ const kiAbsender = extractionSchema
 
 export async function supplierSuggestion(documentId: string): Promise<SupplierSuggestion> {
   const [doc] = await db
-    .select({ extractedBy: schema.documents.extractedBy, extraction: schema.documents.extraction })
+    .select({ extractedBy: schema.documents.extractedBy, extraction: schema.documents.extraction, replacesDocumentId: schema.documents.replacesDocumentId })
     .from(schema.documents)
     .where(eq(schema.documents.id, documentId));
-  if (!doc?.extraction) return { contact: {}, iban: null };
+  if (!doc) return { contact: {}, iban: null };
+  if (!doc.extraction) return { contact: {}, iban: ibanOf(girocodeAus(await auslesungFuerGirocode(doc))?.iban, "girocode", null) };
   if (doc.extractedBy === "zugferd" || doc.extractedBy === "xrechnung") {
     const parsed = rechnungsabsender.safeParse(doc.extraction);
     if (!parsed.success) return { contact: {}, iban: null };

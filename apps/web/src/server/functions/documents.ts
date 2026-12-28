@@ -153,7 +153,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
       lieferantBank: await lieferantBank(data),
-      girocodeVorschlag: girocodeVorschlag(result.document),
+      girocodeVorschlag: await girocodeVorschlag(result.document),
       // Gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487, #4305)
       kiIbanAbweichung: await kiIbanAbweichung(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.

@@ -40,7 +40,7 @@ import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
 import { auslesungMitHerkunft, istERechnung, merkeERechnung } from "./auslesung-merker.ts";
 import { DocumentError } from "./document-error.ts";
 import { belegBetrag, type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
-import { girocodeAus, merkeGirocode } from "./girocode-vorschlag.ts";
+import { auslesungFuerGirocode, girocodeAus, merkeGirocode } from "./girocode-vorschlag.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadOptions, type UploadResult } from "./beleg-anlegen.ts";
 import { updateDocumentIn } from "./beleg-speichern.ts";
@@ -85,7 +85,7 @@ async function applyFields(
         .where(eq(schema.documents.id, id));
       return;
     }
-    const girocode = extractedBy === "ki" && !istERechnung(doc) ? girocodeAus(doc.extraction) : null;
+    const girocode = extractedBy === "ki" && !istERechnung(doc) ? girocodeAus(await auslesungFuerGirocode(doc, tx)) : null;
     const vorgabe = await ladeVorgabe(tx, id);
     // Vertrag ohne Belegdaten (#3389): Ein Datum am Dateinamenanfang gilt als Belegdatum; ein ausgelesenes bleibt.
     const documentDate = fields.documentDate ?? (keinBeleg ? datumAusDateiname(doc.filename) : null);

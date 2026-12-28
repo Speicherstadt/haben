@@ -28,7 +28,7 @@ export function GirocodeVorschlag({ code }: { code: Detail["girocodeVorschlag"] 
         {code.amount !== null && (
           <>
             <dt>Betrag</dt>
-            <dd>{formatEuro(code.amount)}</dd>
+            <dd className="amount">{formatEuro(code.amount)}</dd>
           </>
         )}
         {code.text && (

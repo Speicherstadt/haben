@@ -131,7 +131,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
       const doc = (await documents.getDocument(id))!.document;
       expect(doc).toMatchObject({ extractedBy: "ki", currency: waehrung, statedGross: waehrung === "EUR" ? 11990 : null });
       expect(await supplierSuggestion(id)).toMatchObject({ iban: { source: "girocode", iban: GELESENE_IBAN } });
-      expect(girocodeVorschlag(doc)).toMatchObject({ andereIban: null, andererBetrag: waehrung !== "EUR" });
+      expect(await girocodeVorschlag(doc)).toMatchObject({ andereIban: null, andererBetrag: waehrung !== "EUR" });
     }
   });
 
@@ -155,6 +155,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     const neu = await cancellation.reenterDocument(actor, id);
     const doc = (await documents.getDocument(neu))!.document;
     expect(await girocodeVorschlag(doc)).toMatchObject({ text: "Kunde 4711", iban: GELESENE_IBAN });
+    expect(await supplierSuggestion(neu)).toMatchObject({ iban: { source: "girocode", iban: GELESENE_IBAN } });
     expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ geleseneIban: ANDERE_IBAN });
     service.reply(() => ({ body: completion(JSON.stringify(antwort(null, null))) }));
     await (await documents.reextractQueued(actor, neu)).work;
@@ -170,7 +171,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     const doc = (await documents.getDocument(id))!.document;
     expect(doc.statedGross).toBe(148000);
     expect(await supplierSuggestion(id)).toMatchObject({ iban: { source: "ki", iban: KONTAKT_IBAN } });
-    expect(girocodeVorschlag(doc)).toMatchObject({ iban: GELESENE_IBAN, amount: 11990, andereIban: KONTAKT_IBAN, andererBetrag: true });
+    expect(await girocodeVorschlag(doc)).toMatchObject({ iban: GELESENE_IBAN, amount: 11990, andereIban: KONTAKT_IBAN, andererBetrag: true });
     const { id: contactId } = await kontakt(KONTAKT_IBAN);
     await sql`update documents set supplier_contact_id = ${contactId} where id = ${id}`;
     expect(await abgleich.kiIbanAbweichung(id)).toMatchObject({ geleseneIban: GELESENE_IBAN, ausGirocode: true });

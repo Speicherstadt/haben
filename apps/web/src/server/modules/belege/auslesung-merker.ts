@@ -1,9 +1,9 @@
 import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
 import type { ExtractedFields } from "./extraction.ts";
 import { readEInvoice } from "@haben/dokumente";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /** Schlüssel in `documents.extraction` für den Zeitpunkt der Auslesung (ISO 8601); ältere Auslesungen haben ihn nicht */
 export const EXTRACTED_AT = "extractedAt";
@@ -33,6 +33,21 @@ export function auslesungMitHerkunft(doc: typeof schema.documents.$inferSelect, 
     ...(istERechnung(doc) ? { [E_RECHNUNG]: true } : {}),
     [EXTRACTED_AT]: new Date().toISOString(),
   };
+}
+
+/**
+ * Der Beleg, dessen Auslesung gilt: er selbst, nach „Neu erfassen“ (reenterDocument) der stornierte Vorgänger, auch über
+ * mehrere Schritte. Die Neuerfassung nutzt dieselbe Datei, aber ohne die Auslesung der KI; liest die KI sie neu aus, gilt
+ * die neue. `union` statt `union all` beendet die Suche auch, falls sich Belege im Kreis ersetzen.
+ */
+export async function belegMitAuslesung(documentId: string, q: Db | Tx = db) {
+  const [zeile] = await q.execute<{ id: string; girocode: unknown; lieferantIban: string | null }>(sql`with recursive kette(id, vorgaenger, ausgelesen) as (
+    select id, replaces_document_id, extraction is not null from documents where id = ${documentId}
+    union select d.id, d.replaces_document_id, d.extraction is not null
+      from kette join documents d on d.id = kette.vorgaenger where not kette.ausgelesen
+  ) select d.id, d.extraction->'girocode' as girocode, d.extraction->>'lieferantIban' as "lieferantIban"
+    from kette join documents d using(id) where ausgelesen`);
+  return zeile;
 }
 
 type Stufe = { extraction: Record<string, unknown> | null; replacesDocumentId: string | null };
