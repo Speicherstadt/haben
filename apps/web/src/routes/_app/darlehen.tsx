@@ -200,8 +200,9 @@ function NeuesDarlehen({ data }: { data: Data }) {
           </Field>
         </div>
         <p className="small muted" style={{ margin: 0 }}>
-          Geber und Restlaufzeit bestimmen das Konto (Verbindlichkeiten gegenüber Kreditinstituten bzw. Darlehen), die Verwendung das Zinskonto und die Zeile
-          der Anlage EÜR. Ohne Angabe der Restlaufzeit bestätigt eine GmbH sie im Jahresabschluss. Nach der ersten Zuordnung sind diese Angaben fest.
+          Geber und Restlaufzeit bestimmen das Konto (Verbindlichkeiten gegenüber Kreditinstituten bzw. Darlehen), Restlaufzeit und Verwendung das Zinskonto,
+          die Verwendung auch die Zeile der Anlage EÜR. Ohne Angabe der Restlaufzeit bestätigt eine GmbH sie im Jahresabschluss. Nach der ersten Zuordnung sind
+          diese Angaben fest.
           {aenderbar(data, einordnung)}
         </p>
         <BankKostenstellenWahl kostenstellen={data.kostenstellen} wert={kosten} onChange={setKosten} label=" (Vorgabe)" />
@@ -223,7 +224,7 @@ function aenderbar({ kostenstellen, ownAccounts }: Data, einordnung: Einordnung)
     ...(kostenstellen.some((k) => !k.archivedAt) ? ["Kostenstellen"] : []),
     ...(zinskontoWaehlbar(ownAccounts, { ...einordnung, interestOwnAccountId: null }) ? ["eigenes Zinskonto"] : []),
   ];
-  return felder.length > 0 ? ` Änderbar bleiben: ${felder.join(" und ")}.` : "";
+  return felder.length > 0 ? ` Später änderbar: ${felder.join(" und ")}.` : "";
 }
 
 type Einordnung = { lender: Darlehensgeber; term: DarlehenLaufzeit; purpose: DarlehenZweck };

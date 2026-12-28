@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day, YEAR } from "./daten.ts";
-import { direktBuchen, erwarteErklaerung, erwarteOffen, umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
+import { direktBuchen, erwarteErklaerung, buchungsabruf, erwarteOffen, serverAnhalten, umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, dkb, durchlaufSeite, lieferantWaehlen, neuenLieferantenOeffnen, ohneAxeVerstoesse, zahlungsdienstleisterKonto } from "./einrichtung.ts";
 import { abzugEinspielen } from "./abzug.ts";
@@ -326,7 +326,14 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" }).click();
   await pickOption(dialog.getByRole("combobox", { name: "KOST1 (Vorgabe)" }), "KREDIT Finanzierung");
   await dialog.getByLabel("Eigenes Zinskonto").selectOption({ label: "2121 Zinsen Hausbank" });
-  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern" }).click());
+  // Escape schließt nicht, solange gespeichert wird; sonst sähe niemand einen Fehler
+  const server = await serverAnhalten(page, buchungsabruf);
+  server.anhalten();
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await server.wartet();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await mitServerAufrufen(page, () => server.freigeben());
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" })).toBeFocused();
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText(/KREDIT.*2121 Zinsen Hausbank/);

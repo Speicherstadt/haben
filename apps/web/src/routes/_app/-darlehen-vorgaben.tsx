@@ -99,7 +99,7 @@ export function VorgabenDialog({
   }
 
   return (
-    <FormDialog open title={`Vorgaben: ${loan.name}`} onClose={onClose}>
+    <FormDialog open title={`Vorgaben: ${loan.name}`} onClose={onClose} gesperrt={action.busy}>
       <form noValidate onSubmit={submit} aria-label={`Vorgaben: ${loan.name}`}>
         <p className="small muted" style={{ marginBottom: 0 }}>
           Für neue Zuordnungen im Bankabgleich; schon Gebuchtes bleibt.

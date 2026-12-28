@@ -30,7 +30,7 @@ export function DirektkontoWahl({ konto, onChange }: { konto: Direktkonto; onCha
       value={direktkontoZumBuchen(konto) ?? ""}
       onChange={onChange}
       leer="Konto der Buchungsart"
-      hint="Leer: das Konto der Buchungsart. Die EÜR ändert sich dadurch nicht."
+      hint="Die EÜR ändert sich dadurch nicht."
       style={{ gridColumn: "1 / -1" }}
     />
   );

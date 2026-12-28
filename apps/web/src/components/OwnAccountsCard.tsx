@@ -76,7 +76,7 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
           Noch keine eigenen Konten.
         </p>
       ) : (
-        <div className="table" role="group" aria-label="Eigene Konten der Firma">
+        <div className="table own-account-liste" role="group" aria-label="Eigene Konten der Firma">
           <div className="table-row head own-account-cols">
             <div>Nummer</div>
             <div>Name</div>
@@ -215,7 +215,7 @@ function OwnAccountRow({ account: a, busy, run, onDelete }: { account: Row; busy
         )}
       </div>
       <div className="muted small">{a.parentLabel}</div>
-      <div className="actions" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+      <div className="actions own-account-aktionen">
         <button type="button" className="btn btn-sm" aria-label={`Konto ${a.account} umbenennen`} onClick={() => setEditing(a.name)}>
           Umbenennen
         </button>
