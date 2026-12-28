@@ -208,7 +208,7 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
     <form
       ref={form}
       onSubmit={onSubmit}
-      className="stack"
+      className="stack fints-zugang"
       style={{ gap: 12, maxWidth: 560 }}
       aria-label="Über FinTS verbinden"
       autoCapitalize="off"
