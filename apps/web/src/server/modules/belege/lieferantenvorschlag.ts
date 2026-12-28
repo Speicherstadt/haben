@@ -2,6 +2,7 @@ import { compactIban, isValidIban, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
+import { girocodeAus } from "./girocode-vorschlag.ts";
 import { extractionSchema } from "./extraction-schema.ts";
 
 /**
@@ -14,7 +15,7 @@ import { extractionSchema } from "./extraction-schema.ts";
 
 export interface SupplierSuggestion {
   contact: { name?: string; ustId?: string; strasse?: string; plz?: string; ort?: string; land?: string; email?: string };
-  iban: { iban: string; source: "e-rechnung" | "ki"; fundstelle: string | null; valid: boolean } | null;
+  iban: { iban: string; source: "e-rechnung" | "ki" | "girocode"; fundstelle: string | null; valid: boolean } | null;
 }
 
 /** Wie eine IBAN aussieht: Ländercode, Prüfziffer, 11 bis 30 Zeichen; die Prüfziffer selbst prüft isValidIban */
@@ -23,7 +24,7 @@ const IBAN_SHAPE = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
 /** Ländercode, wie das Kontaktformular ihn speichert; liest die KI einen Ländernamen, bleibt das Feld frei */
 const LAND = /^[A-Za-z]{2}$/;
 
-function ibanOf(raw: string | null | undefined, source: "e-rechnung" | "ki", fundstelle: string | null): SupplierSuggestion["iban"] {
+function ibanOf(raw: string | null | undefined, source: "e-rechnung" | "ki" | "girocode", fundstelle: string | null): SupplierSuggestion["iban"] {
   const iban = raw ? compactIban(raw) : "";
   if (!IBAN_SHAPE.test(iban)) return null;
   return { iban, source, fundstelle: fundstelle?.trim().slice(0, 300) || null, valid: isValidIban(iban) };
@@ -114,6 +115,7 @@ export async function supplierSuggestion(documentId: string): Promise<SupplierSu
       iban: invoice.isCreditNote ? null : ibanOf(invoice.iban ?? seller?.iban, "e-rechnung", null),
     };
   }
+  const girocode = ibanOf(girocodeAus(doc.extraction)?.iban, "girocode", null);
   if (doc.extractedBy === "ki") {
     const parsed = kiAbsender.safeParse(doc.extraction);
     if (!parsed.success) return { contact: {}, iban: null };
@@ -129,8 +131,8 @@ export async function supplierSuggestion(documentId: string): Promise<SupplierSu
         land: landOf(extraction.lieferantLand),
         email: emailOf(extraction.lieferantEmail),
       }),
-      iban: ibanOf(extraction.lieferantIban, "ki", extraction.lieferantIbanFundstelle ?? null),
+      iban: ibanOf(extraction.lieferantIban, "ki", extraction.lieferantIbanFundstelle ?? null) ?? girocode,
     };
   }
-  return { contact: {}, iban: null };
+  return { contact: {}, iban: girocode };
 }

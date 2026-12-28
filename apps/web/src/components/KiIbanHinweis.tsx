@@ -16,7 +16,7 @@ function useNeueAbweichung(abweichung: KiIbanAbweichung | null): string | null {
 }
 
 /**
- * Von der KI gelesene IBAN gegen die des Kontakts am Beleg (#487), im Aufbau von IbanCheck. Nur ein Hinweis: Die KI kann
+ * IBAN aus KI oder GiroCode gegen die des Kontakts am Beleg (#487), im Aufbau von IbanCheck. Nur ein Hinweis: Die KI kann
  * sich verlesen, deshalb gibt es hier nichts zu entscheiden, und unter Überweisungen bleibt der Beleg wählbar. Der Text
  * nennt weder „Rechnung“ noch „bezahlen“, denn er steht auch an einer Gutschrift.
  */
@@ -32,8 +32,10 @@ export function KiIbanHinweis({ abweichung }: { abweichung: KiIbanAbweichung | n
         Bankverbindung prüfen
       </h2>
       <p style={{ margin: 0 }}>
-        Auf dem Beleg hat die KI eine andere IBAN gelesen, als im Kontakt des Lieferanten steht. Prüfe sie, bevor du dorthin überweist: Eine ausgetauschte
-        Bankverbindung ist ein bekanntes Muster für Betrug.
+        {abweichung.ausGirocode
+          ? "Im GiroCode steht eine andere IBAN als im Kontakt des Lieferanten."
+          : "Auf dem Beleg hat die KI eine andere IBAN gelesen, als im Kontakt des Lieferanten steht."}{" "}
+        Prüfe sie, bevor du dorthin überweist. Eine ausgetauschte Bankverbindung ist ein bekanntes Muster für Betrug.
       </p>
       <dl className="facts facts-iban">
         <dt>Im Kontakt</dt>
@@ -42,7 +44,7 @@ export function KiIbanHinweis({ abweichung }: { abweichung: KiIbanAbweichung | n
             {gruppierteIban(iban)}
           </dd>
         ))}
-        <dt>Auf dem Beleg</dt>
+        <dt>{abweichung.ausGirocode ? "Im GiroCode" : "Auf dem Beleg"}</dt>
         <dd className="mono" translate="no">
           {gruppierteIban(abweichung.geleseneIban)}
         </dd>

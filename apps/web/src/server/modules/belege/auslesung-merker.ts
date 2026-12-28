@@ -1,3 +1,5 @@
+import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
+import type { ExtractedFields } from "./extraction.ts";
 import { readEInvoice } from "@haben/dokumente";
 import { and, eq, ne } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -18,6 +20,19 @@ export const E_RECHNUNG = "eRechnung";
 /** Hat Haben die Datei als E-Rechnung erkannt? Eine XML-Datei zählt auch dann, wenn sie sich nicht lesen ließ */
 export function istERechnung(doc: Pick<typeof schema.documents.$inferSelect, "extractedBy" | "mimeType" | "extraction">): boolean {
   return doc.extractedBy === "zugferd" || doc.extractedBy === "xrechnung" || doc.mimeType === "application/xml" || doc.extraction?.[E_RECHNUNG] === true;
+}
+
+/** Herkunft und Markierungen am Beleg bleiben auch nach späterem Speichern von Hand erhalten. */
+export function auslesungMitHerkunft(doc: typeof schema.documents.$inferSelect, daten: Record<string, unknown>, fields: ExtractedFields, keinBeleg: boolean) {
+  return {
+    ...daten,
+    // Liste, Suche und Detailseite lesen die Entscheidung (#2353, #3007, #2584)
+    keinBeleg,
+    ...(keinBeleg ? {} : { [LAUT_BELEG]: lautBelegAus(fields) }),
+    // Die KI überschreibt die Quelle einer E-Rechnung. Dass die Datei eine ist, bleibt (#4058).
+    ...(istERechnung(doc) ? { [E_RECHNUNG]: true } : {}),
+    [EXTRACTED_AT]: new Date().toISOString(),
+  };
 }
 
 type Stufe = { extraction: Record<string, unknown> | null; replacesDocumentId: string | null };

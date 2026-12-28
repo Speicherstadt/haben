@@ -1,0 +1,45 @@
+import { compactIban, inCents, isValidIban } from "@haben/core";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { withActor } from "../../db/actor.ts";
+import { schema } from "../../db/index.ts";
+import type { DocumentKind } from "../../storage.ts";
+import type { Document } from "./documents.ts";
+import { girocodeLesen } from "./girocode-lesen.ts";
+import { lautBelegGelesen } from "./laut-beleg.ts";
+
+const gespeichert = z.object({
+  name: z.string().min(1).max(140),
+  iban: z.string().refine(isValidIban),
+  amount: inCents(z.int().positive().max(99_999_999_999)).nullable(),
+  text: z.string().max(280),
+});
+
+export function girocodeAus(extraction: Document["extraction"]) {
+  return gespeichert.safeParse(extraction?.girocode).data ?? null;
+}
+
+/** Nur das leere Gesamt im Entwurf vorbelegen. Keine Buchungsposition, kein Zahlungsempfänger und keine Notiz. */
+export async function merkeGirocode(actor: string, id: string, bytes: Uint8Array, art: DocumentKind) {
+  const girocode = await girocodeLesen(bytes, art);
+  if (!girocode) return;
+  await withActor(actor, async (tx) => {
+    const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
+    // Inzwischen gebucht oder schon erkannt, etwa als eigene Ausgangsrechnung
+    if (!doc || doc.lockedAt || doc.extraction) return;
+    const statedGross = doc.statedGross ?? (doc.currency === "EUR" && !doc.gross && !doc.extractedBy ? girocode.amount : null);
+    await tx.update(schema.documents).set({ extraction: { girocode }, statedGross, updatedAt: new Date() }).where(eq(schema.documents.id, id));
+  });
+}
+
+/** Gegen die Auslesung sowie das gespeicherte Gesamt prüfen, auch nach Korrekturen von Hand. */
+export function girocodeVorschlag(doc: Document) {
+  const code = girocodeAus(doc.extraction);
+  if (!code) return null;
+  const gelesen = doc.extraction?.lieferantIban;
+  const iban = typeof gelesen === "string" ? compactIban(gelesen) : "";
+  const gesamt = lautBelegGelesen(doc.extraction)?.gesamt;
+  const andererBetrag =
+    code.amount !== null && (doc.currency !== "EUR" || [gesamt, doc.statedGross, doc.gross || null].some((wert) => wert != null && wert !== code.amount));
+  return { ...code, andereIban: iban && iban !== code.iban ? iban : null, andererBetrag };
+}

@@ -1,3 +1,4 @@
+import { qrSvg } from "@haben/dokumente/qr";
 import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { belegPdf } from "../src/server/testdaten/beleg-pdf.ts";
@@ -5,10 +6,19 @@ import { abzugEinspielen } from "./abzug.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, bestaetigen, durchlaufSeite, kontoVerbinden, kontrasteInThemes, lieferantWaehlen, ohneAxeVerstoesse } from "./einrichtung.ts";
+import {
+  axeVerstoesse,
+  bestaetigen,
+  durchlaufSeite,
+  kontoVerbinden,
+  kontrasteInThemes,
+  lieferantWaehlen,
+  neuenLieferantenOeffnen,
+  ohneAxeVerstoesse,
+} from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
-import { bilder, gehe, mitServerAufrufen, warteAufHydrierung } from "./warten.ts";
+import { bilder, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -248,6 +258,36 @@ test("Buchen und zuordnen: Rückfrage nennt den Umsatz, danach ist der Beleg geb
   await expect(nummer).toHaveValue("F-2001-A");
   await expect(nummer).toBeDisabled();
   await expect(hinweis).toBeEmpty();
+});
+
+test("Foto mit GiroCode ohne KI: Vorschlag am Entwurf, IBAN erst auf Klick im neuen Kontakt (#4305)", async () => {
+  const foto = await page.context().newPage();
+  const code = ["BCD", "002", "1", "SCT", "", "Musterbedarf GmbH", "DE02120300000000202051", "EUR119.90", "", "", "Rechnung TEST-147"].join("\n");
+  await foto.setContent(
+    `<main style="width:700px;height:930px;padding:60px"><h1>Rechnung TEST-147</h1><div style="width:200px">${qrSvg(code, 4)}</div></main>`,
+  );
+  const buffer = await foto.locator("main").screenshot({ type: "jpeg" });
+  await foto.close();
+  await go("/belege");
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: "girocode.jpg", mimeType: "image/jpeg", buffer }]);
+  await page
+    .getByRole("link", { name: /girocode.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  const vorschlag = page.getByRole("region", { name: "Vorschlag aus dem GiroCode" });
+  await expect(vorschlag).toContainText("Rechnung TEST-147");
+  await expect(vorschlag).toContainText("DE02 1203 0000 0000 2020 51");
+  await expect(page.getByLabel("Gesamt laut Beleg in Euro")).toHaveValue("119,90");
+  await expect(axeVerstoesse(page)).resolves.toEqual([]);
+  await neuenLieferantenOeffnen(page);
+  const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
+  await expect(dialog.getByLabel("IBAN")).toHaveValue("");
+  await expect(dialog).toContainText("aus dem GiroCode");
+  await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
+  await expect(dialog.getByLabel("IBAN")).toHaveValue("DE02 1203 0000 0000 2020 51");
+  await page.keyboard.press("Escape");
 });
 
 test("Keine Fehler im Browser", async () => {
