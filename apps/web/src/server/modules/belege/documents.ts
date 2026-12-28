@@ -39,7 +39,7 @@ import { resolveRate } from "./kurs.ts";
 import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
 import { auslesungMitHerkunft, istERechnung, merkeERechnung } from "./auslesung-merker.ts";
 import { DocumentError } from "./document-error.ts";
-import { type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
+import { belegBetrag, type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
 import { girocodeAus, merkeGirocode } from "./girocode-vorschlag.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadOptions, type UploadResult } from "./beleg-anlegen.ts";
@@ -145,7 +145,7 @@ async function applyFields(
         paidAt: gueltigesBezahltAm(payment ?? doc.payment, doc.paidAt, documentDate), // #3625: sonst Belegdatum wie ohne Angabe
         privateShare: 0,
         ...totalsOf(amounts, reverseCharge),
-        statedGross: fields.statedGross ?? (!keineAusgabe && fields.currency === "EUR" ? girocode?.amount : null) ?? null,
+        statedGross: fields.statedGross ?? (!keineAusgabe && fields.currency === "EUR" ? belegBetrag(girocode?.amount) : null),
         // Die drei Zeilen der Abrechnung, damit die Maske die Positionen später gegen die Kostensumme halten kann (#3005)
         abrechnung: fields.abrechnung ?? null,
         averageTaxRateApplies,

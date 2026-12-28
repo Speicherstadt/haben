@@ -5,6 +5,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { DocumentKind } from "../../storage.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { belegBetrag } from "./beleg-schema.ts";
 import type { Document } from "./documents.ts";
 import { girocodeLesen } from "./girocode-lesen.ts";
 import { lautBelegGelesen } from "./laut-beleg.ts";
@@ -31,7 +32,7 @@ export async function merkeGirocode(actor: string, id: string, bytes: Uint8Array
     // Auch bei unlesbarer Textebene die eigene Firma mit ihrem Konto nicht als Empfänger vorschlagen.
     const firma = await loadCompany(tx);
     if (compactIban(firma.iban) === girocode.iban && firma.name.trim() === girocode.name) return;
-    const statedGross = doc.statedGross ?? (doc.currency === "EUR" && !doc.gross && !doc.extractedBy ? girocode.amount : null);
+    const statedGross = doc.statedGross ?? (doc.currency === "EUR" && !doc.gross && !doc.extractedBy ? belegBetrag(girocode.amount) : null);
     await tx.update(schema.documents).set({ extraction: { girocode }, statedGross, updatedAt: new Date() }).where(eq(schema.documents.id, id));
   });
 }

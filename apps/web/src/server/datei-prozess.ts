@@ -21,8 +21,8 @@ async function speicher(pid: number | undefined): Promise<number | "beendet" | n
     if (/^State:\s+[XZ]/m.test(status)) return "beendet";
     const kib = /^VmRSS:\s+(\d+) kB$/m.exec(status)?.[1];
     return kib ? Number(kib) * 1024 : null;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return "beendet";
+  } catch {
+    // Auch ENOENT kann bedeuten, dass /proc ganz fehlt (etwa auf macOS). ps und die Lebensprobe unterscheiden das vom Prozessende.
     return new Promise((resolve) => {
       execFile("ps", ["-o", "rss=", "-p", String(pid)], (psError, stdout) => {
         if (psError || !/^\s*\d+\s*$/.test(stdout)) {
