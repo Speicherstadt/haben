@@ -45,7 +45,7 @@ Das Versandformular zeigt vor dem Senden, was Haben anhängt, und die **Test-Mai
 
 Kommt eine E-Mail nicht an, schickt der Mailserver meist einen Zustellbericht an den Absender. Mit **Unzustellbare Rechnungen, Angebote und Mahnungen melden** sucht Haben stündlich danach und zeigt am Beleg und auf der Übersicht unter **Zu erledigen**, wen die Mail [nicht erreicht hat](rechnungen.md#nicht-zugestellt).
 
-- **Im Postfach ändert sich nichts.** Haben öffnet per IMAP (Port 993, Server und Zugang wie bei der Ablage) nur den Posteingang und nur zum Lesen, ungelesene Mails bleiben ungelesen. Von jeder neuen Mail liest es die Kopfzeile, die ihre Art nennt (`Content-Type`), und nur von Zustellberichten den Status und die Kopfzeilen der ursprünglichen Mail. Berichte zu Mails, die nicht von Haben kommen, speichert es nicht.
+- **Im Postfach ändert sich nichts.** Haben öffnet per IMAP (Port 993, Server und Zugang wie bei der Ablage) nur den Posteingang und nur zum Lesen, ungelesene Mails bleiben ungelesen. Von jeder neuen Mail liest es die Kopfzeile, die ihre Art nennt (`Content-Type`), und nur von Zustellberichten den Status und den Anfang der ursprünglichen Mail, in dem ihre Kennung steht. Berichte zu Mails, die nicht von Haben kommen, speichert es nicht.
 - **Ohne Meldung heißt nicht „angekommen“.** Nicht jeder Mailserver schickt einen Bericht. Haben erkennt außerdem nur maschinenlesbare Berichte (RFC 3464) im Posteingang, die höchstens 30 Tage alt sind, nicht im Spam-Ordner oder in einem Ordner, in den eine Regel sie verschiebt.
 - **Verspätungen meldet Haben nicht**, erst den endgültigen Fehler.
 - **Der Bericht muss in diesem Postfach ankommen.** Er geht an die Adresse unter **Absender**, bei einer [Marke mit eigener Adresse](#absender-je-marke) an diese.
