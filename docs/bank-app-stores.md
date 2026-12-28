@@ -29,7 +29,7 @@ Haben holt die Finanzberichte dafür selbst ab, legt sie unverändert unter **Ar
 
     Haben prüft ihn beim Speichern mit einem Abruf. Die Berichte nimmt Haben nur über den Abruf an, nicht als Datei.
 
-    „Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt. Wählst du später einen späteren Monat, holt Haben die Monate dazwischen nicht, und die [BWA](bwa.md) weist mit „nur bis“ darauf hin.
+    „Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt. Wählst du später einen späteren Monat, holt Haben die Monate dazwischen nicht, und die [BWA](bwa-hinweise.md) weist mit „nur bis“ darauf hin.
 
 3. Haben ruft die Berichte etwa täglich ab. Mit **Jetzt abrufen** startest du den Abruf sofort.
 

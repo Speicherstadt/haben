@@ -9,7 +9,7 @@ description: >-
 
 **Status:** angenommen und umgesetzt mit [#2065](https://github.com/Speicherstadt/haben/pull/2065). **Stand:** DATEV-Kontenrahmen 2026 (`HABEN_KONTENRAHMEN_STAND`).
 **Bezug:** [#2043](https://github.com/Speicherstadt/haben/issues/2043), [#2015](https://github.com/Speicherstadt/haben/issues/2015) (Homeoffice),
-[#899](https://github.com/Speicherstadt/haben/issues/899) (Kleinunternehmer), [Buchhaltung: Neue Ausgabe des Kontenrahmens](../buchhaltung.md#neue-ausgabe-des-kontenrahmens).
+[#899](https://github.com/Speicherstadt/haben/issues/899) (Kleinunternehmer), [Buchhaltung: Neue Ausgabe des Kontenrahmens](../buchhaltung-kontenrahmen.md#neue-ausgabe-des-kontenrahmens).
 DATEV: [Programmänderungen Kanzlei-Rechnungswesen 13.3](https://apps.datev.de/myupdates/product-change/details/rel.1037625.productversion_i20241002140543480010133) (Kontenrahmen 2025),
 [Kontenrahmenänderungen 2024/2025](https://apps.datev.de/knowledge/help/documents/0907106) (Dok.-Nr. 0907106),
 [Kontenerläuterung zu 8195 bzw. 4185](https://wissensplattform.apps.datev.de/research/document/5360713) (Dok.-Nr. 5360713),
@@ -97,7 +97,7 @@ nicht: Die EÜR ordnet nach Zweck und nicht nach dem Namen, und der DATEV-Stapel
 
 Der Export nimmt weiter die Konten, wie sie im Journal stehen. Mit Entscheidung 1 passen neue Buchungen zum Kontenrahmen
 ihres Jahres. Im Bestand können Buchungen auf einem Konto stehen, das DATEV in dem Jahr anders, noch nicht oder nicht mehr führt; die
-[Doku](../buchhaltung.md#neue-ausgabe-des-kontenrahmens) nennt diese Konten und was die Steuerberatung dazu wissen muss.
+[Doku](../buchhaltung-kontenrahmen.md#neue-ausgabe-des-kontenrahmens) nennt diese Konten und was die Steuerberatung dazu wissen muss.
 Einen Hinweis im Export selbst gibt es nicht; er wäre der nächste Schritt, falls Steuerberatungen danach fragen.
 
 ### 5. Die Doku nennt das Jahr, keine künftige Version

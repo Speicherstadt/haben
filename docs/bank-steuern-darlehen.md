@@ -50,7 +50,7 @@ Beispiel: Der Bescheid über die Gewerbesteuer 2024 kommt im Oktober 2026, die S
 | 4397 Verspätungszuschläge nicht abzugsfähig | 6437 | 25,00 | |
 | 1200 Bank | 1800 Bank | | 543,00 |
 
-Die EÜR 2026 bleibt dadurch unverändert; die 543,00 € stehen nachrichtlich als Gewerbesteuer in der [Anlage EÜR](jahreserklaerung.md#anlage-eür). Wären es dieselben Beträge zur Umsatzsteuer 2024, zählten 500,00 € als gezahlte Umsatzsteuer und 43,00 € als Betriebsausgabe.
+Die EÜR 2026 bleibt dadurch unverändert; die 543,00 € stehen nachrichtlich als Gewerbesteuer in der [Anlage EÜR](jahreserklaerung-euer.md#anlage-eür). Wären es dieselben Beträge zur Umsatzsteuer 2024, zählten 500,00 € als gezahlte Umsatzsteuer und 43,00 € als Betriebsausgabe.
 
 ## Abgrenzung zur Voranmeldung
 
@@ -58,7 +58,7 @@ Die EÜR 2026 bleibt dadurch unverändert; die 543,00 € stehen nachrichtlich a
 - Umsatzsteuer als Steuerzahlung gibt es nur für frühere Jahre, also aus Jahreserklärung oder Bescheid; die Steuer des laufenden Jahres lehnt Haben dort ab. Zinsen und Zuschläge zur Umsatzsteuer, etwa ein Säumniszuschlag zur Voranmeldung, gehen auch für das laufende Jahr.
 - Liegt eine Zahlung „Umsatzsteuer früherer Jahre“ zwischen 22. Dezember und 10. Januar, weist die Jahreserklärung darauf hin.
 
-    - Ist es die Vorauszahlung für Dezember oder das vierte Quartal, ordne sie der Voranmeldung zu: Dann zählt sie in der EÜR des Vorjahres, wenn sie ohne Dauerfristverlängerung am 10. Januar fällig war (§ 11 Abs. 2 Satz 2 EStG, [Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)); als Steuerzahlung zählt sie im Jahr der Zahlung.
+    - Ist es die Vorauszahlung für Dezember oder das vierte Quartal, ordne sie der Voranmeldung zu: Dann zählt sie in der EÜR des Vorjahres, wenn sie ohne Dauerfristverlängerung am 10. Januar fällig war (§ 11 Abs. 2 Satz 2 EStG, [Vorauszahlung um den Jahreswechsel](auswertungen-jahreswechsel.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)); als Steuerzahlung zählt sie im Jahr der Zahlung.
 
 ## Privates Konto und GmbH
 
@@ -66,7 +66,7 @@ Die EÜR 2026 bleibt dadurch unverändert; die 543,00 € stehen nachrichtlich a
 
 Zwei Ausnahmen lehnt Haben dort ab, weil sie kein Geschäftsvorfall sind: die Steuern des Inhabers samt Nebenleistungen (Einkommen-, Kirchensteuer, Soli; § 12 Nr. 3 EStG) und die einbehaltene Kapitalertragsteuer auf privates Kapitalvermögen (§ 20 Abs. 1 Nr. 7 EStG). Vom Geschäftskonto gebucht bleibt es bei der Privatentnahme (1810 bzw. 2150).
 
-**GmbH und UG:** Eine Nachzahlung von Körperschaftsteuer, Soli oder Gewerbesteuer für ein Vorjahr verbraucht zuerst die Rückstellung, die der [Jahresabschluss](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) zum 31.12. dieses Jahres gebucht hat, soweit Zahlungen für dasselbe Jahr sie nicht schon verbraucht haben; nur der Rest ist Aufwand für Vorjahre.
+**GmbH und UG:** Eine Nachzahlung von Körperschaftsteuer, Soli oder Gewerbesteuer für ein Vorjahr verbraucht zuerst die Rückstellung, die der [Jahresabschluss](gmbh-abschluss-steuern.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) zum 31.12. dieses Jahres gebucht hat, soweit Zahlungen für dasselbe Jahr sie nicht schon verbraucht haben; nur der Rest ist Aufwand für Vorjahre.
 
 Bleibt nach dem endgültigen Bescheid ein Rest der Rückstellung stehen, löst ihr ihn mit der Steuerberatung als manuelle Buchung auf. Nicht abziehbare Zinsen und Zuschläge rechnet die Steuerberechnung dem Einkommen wieder hinzu.
 
@@ -80,7 +80,7 @@ Erstattungszinsen zur Gewerbesteuer sind Betriebseinnahmen wie die zur Umsatzste
 
 Hat die Bank von [Zinserträgen](bank-direkt-buchen.md) Kapitalertragsteuer und Solidaritätszuschlag einbehalten, teilst du die Gutschrift mit **Aufteilen** auf: den Bruttozins als Zinserträge (positiv) und die einbehaltenen Steuern als Steuerzahlung mit der Steuerart „Kapitalertragsteuer (von der Bank einbehalten)“ bzw. „Solidaritätszuschlag zur Kapitalertragsteuer“ (negativ); in der GbR geht das noch nicht ([Feststellung](jahreserklaerung.md#feststellung-für-die-gbr)).
 
-Zur Zuordnung der Zinsen in der EÜR siehe [Bruttomethode](auswertungen.md#bruttomethode). Beispiel: 100,00 € Zinsen, 25,00 € Kapitalertragsteuer und 1,37 € Soli, gutgeschrieben 73,63 €:
+Zur Zuordnung der Zinsen in der EÜR siehe [Einnahmen ohne gesonderte Umsatzsteuer](auswertungen-euer.md#einnahmen-ohne-gesonderte-umsatzsteuer). Beispiel: 100,00 € Zinsen, 25,00 € Kapitalertragsteuer und 1,37 € Soli, gutgeschrieben 73,63 €:
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | ---: | ---: |

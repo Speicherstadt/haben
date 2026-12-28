@@ -31,9 +31,9 @@ Hast du bei Soll vorher Skonto oder einen Forderungsausfall ausgebucht, verteilt
 
 Das alte Jahr nennt der Abgleich dann weiter (siehe unten); verrechne deshalb möglichst vor dem Jahresabschluss.
 
-In der EÜR ist die Verrechnung kein Zufluss (§ 11 EStG), bei Soll kann sie dort aber [Netto und Umsatzsteuer berichtigen](auswertungen.md#korrektur-und-skonto-zu-einer-rechnung); in offenen Posten und Mahnwesen zählt sie wie eine Zahlung.
+In der EÜR ist die Verrechnung kein Zufluss (§ 11 EStG), bei Soll kann sie dort aber [Netto und Umsatzsteuer berichtigen](auswertungen-korrektur.md#korrektur-und-skonto-zu-einer-rechnung); in offenen Posten und Mahnwesen zählt sie wie eine Zahlung.
 
-Ändert die Korrektur die Kostenstelle eines Umsatzes, wechselt er in der EÜR mit der Verrechnung [die Kostenstelle](buchhaltung.md#kostenstellen). Aufgehoben wird im selben Abschnitt mit Datum und Grund, gebucht am Tag der Aufhebung.
+Ändert die Korrektur die Kostenstelle eines Umsatzes, wechselt er in der EÜR mit der Verrechnung [die Kostenstelle](buchhaltung-kostenstellen.md#eür-datum). Aufgehoben wird im selben Abschnitt mit Datum und Grund, gebucht am Tag der Aufhebung.
 
 ## Zahlung nach der Verrechnung
 
@@ -52,7 +52,7 @@ Grundlage: § 13 Abs. 1 Nr. 1 Buchst. b, § 14c Abs. 1 Satz 2 mit § 17 Abs. 1 U
 
 Frühere Versionen verteilten Zahlungen und Ausbuchungen nach einer Verrechnung auch auf einen Steuersatz, den die Korrektur schon ganz zurückgenommen hatte, und ließen einen Satz weg, den erst die Korrektur einführt.
 
-Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt solche Rechnungen mit dem gebuchten und dem richtigen Betrag. Von selbst bucht Haben nichts um.
+Der [Abgleich im Journal](buchhaltung-abgleich.md) nennt solche Rechnungen mit dem gebuchten und dem richtigen Betrag. Von selbst bucht Haben nichts um.
 
 Ist das genannte Jahr abgeschlossen, lies zuerst [Abgeschlossenes Jahr](#abgeschlossenes-jahr). Nennt der Abgleich für eine Rechnung beide Einträge, gilt der zweite:
 
@@ -68,7 +68,7 @@ Ist das genannte Jahr abgeschlossen, lies zuerst [Abgeschlossenes Jahr](#abgesch
 ### So hebst du auf und buchst neu
 
 - **Zahlung über die Bank:** [Zuordnung aufheben](bank-aufheben.md) mit dem Tag der Zahlung und neu zuordnen. Ändert sich dadurch eine schon gesendete Voranmeldung, gibst du sie berichtigt ab.
-- **Bareinnahme oder einzelne Ausbuchung:** im [Kassenbuch](kasse.md) stornieren bzw. unter **Ausbuchungen** aufheben und mit dem heutigen Datum neu buchen. Haben bucht die Rücknahme heute, der alte Monat ändert sich nicht; mit dem alten Datum stünde der Betrag dort doppelt.
+- **Bareinnahme oder einzelne Ausbuchung:** im [Kassenbuch](kasse-rechnung.md) stornieren bzw. unter **Ausbuchungen** aufheben und mit dem heutigen Datum neu buchen. Haben bucht die Rücknahme heute, der alte Monat ändert sich nicht; mit dem alten Datum stünde der Betrag dort doppelt.
 
 ### Abgeschlossenes Jahr
 

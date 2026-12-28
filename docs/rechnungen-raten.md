@@ -45,7 +45,7 @@ Fällt ein Termin auf ein Wochenende oder einen Feiertag, gilt wie bei der [Fäl
 ### Was sich dadurch ändert
 
 - **Unverändert bleiben** die Rechnung, ihre Buchung und die Umsatzsteuer. Bei Sollversteuerung entsteht die Steuer schon mit Ablauf des Voranmeldungszeitraums der Leistung ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)), auch wenn der Kunde später zahlt.
-- **Fällig wird nur die verpasste Rate**, am Tag nach ihrem Termin. Zahlungen füllen die Raten der Reihe nach, egal wie viel auf einmal kommt; Skonto, Ausbuchung und Verrechnung zählen mit. Rechnungsliste, [Mahnwesen](rechnungen-mahnen.md), [offene Posten](auswertungen.md#offene-posten) und [Liquiditätsvorschau](liquiditaet.md) rechnen mit den Raten.
+- **Fällig wird nur die verpasste Rate**, am Tag nach ihrem Termin. Zahlungen füllen die Raten der Reihe nach, egal wie viel auf einmal kommt; Skonto, Ausbuchung und Verrechnung zählen mit. Rechnungsliste, [Mahnwesen](rechnungen-mahnen.md), [offene Posten](auswertungen-offene-posten.md#offene-posten) und [Liquiditätsvorschau](liquiditaet.md) rechnen mit den Raten.
 
     Die [Übersicht offener Rechnungen](#offene-rechnungen-senden) nennt den Termin der ersten offenen Rate, aber den ganzen offenen Betrag.
 - **Schreiben:** Haben legt die Vereinbarung als PDF im Briefbogen ab, in der Sprache der Rechnung. Du findest es unter **Ratenzahlung** und schickst es dort **per E-Mail**.

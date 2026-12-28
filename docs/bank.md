@@ -81,7 +81,7 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 
 Gebucht wird mit dem Buchungsdatum des Bankumsatzes. Die Buchungssätze für Zahlungseingang (bei Ist-Versteuerung mit der Umbuchung der Steuer), Zahlung eines Belegs und direkte Buchungen stehen unter [Buchungssätze](buchhaltung-buchungssaetze.md#zahlungseingang-auf-eine-rechnung).
 
-Statt der Bank steht dort ein eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto), beim Zahlungsdienstleister sein Verrechnungskonto, auf einem privaten Konto Entnahme bzw. Einlage. Bezahlt der Kunde bar, erfasst du das im [Kassenbuch](kasse.md#rechnung-bar-bezahlt); der Bankabgleich sieht danach nur noch den offenen Rest.
+Statt der Bank steht dort ein eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto), beim Zahlungsdienstleister sein Verrechnungskonto, auf einem privaten Konto Entnahme bzw. Einlage. Bezahlt der Kunde bar, erfasst du das im [Kassenbuch](kasse-rechnung.md#rechnung-bar-bezahlt); der Bankabgleich sieht danach nur noch den offenen Rest.
 
 > [!IMPORTANT]
 > Gleiche die Konten vor dem Echtbetrieb mit deiner Steuerberatung ab.

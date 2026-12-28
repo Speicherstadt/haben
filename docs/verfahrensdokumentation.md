@@ -7,7 +7,9 @@ description: >-
 
 # Verfahrensdokumentation
 
-Die GoBD verlangen für jedes DV-System eine Verfahrensdokumentation, aus der Inhalt, Aufbau, Ablauf und Ergebnisse des Verfahrens für einen sachverständigen Dritten nachvollziehbar sind ([BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 151 bis 155). Haben erzeugt sie unter **Einstellungen › Prüfung und Betrieb › Verfahrensdokumentation** bei jedem Aufruf aus dem Stand der Instanz.
+Die GoBD verlangen für jedes DV-System eine Verfahrensdokumentation, aus der Inhalt, Aufbau, Ablauf und Ergebnisse des Verfahrens für einen sachverständigen Dritten nachvollziehbar sind ([BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 151 bis 155).
+
+Haben erzeugt sie unter **Einstellungen › Prüfung und Betrieb › Verfahrensdokumentation** bei jedem Aufruf aus dem Stand der Instanz.
 
 > [!IMPORTANT]
 > Das Dokument ist eine Vorlage, keine Rechtsberatung. Lass es von deiner Steuerberatung gegenlesen und ergänze, was der Betrieb außerhalb von Haben tut.
@@ -15,17 +17,41 @@ Die GoBD verlangen für jedes DV-System eine Verfahrensdokumentation, aus der In
 ## Was Haben einträgt
 
 - **Allgemein:** Firma, Rechtsform und Anschrift aus Einstellungen › Firma, Kontenrahmen, Ist- oder Soll-Versteuerung, Kleinunternehmer, die eingesetzte Version.
-- **Erfassung:** Nummernkreise für Rechnungen, Angebote und Kunden, das Postfach für Belege, die Ablage im Dokumentenarchiv, Bankkonten und Kontoabruf, das Kassenbuch, sobald es Zeilen hat, ob ein ELSTER-Zertifikat hinterlegt ist und wie viele Voranmeldungen gesendet oder vermerkt sind, die Nummern für den DATEV-Export.
-- **System:** wie Festschreibung, Siegel, Hash-Kette und Prüfwert arbeiten ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)), mit welcher Datenbankrolle die App läuft und ob ihre Rechte eingeschränkt sind ([Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen)), ob die Belegdateien verschlüsselt liegen ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)), ob die Prüfwert-Mail an ist, und alle eingesetzten Versionen mit Link auf ihre Versionshinweise.
-- **Betrieb:** jeder Zugang mit Rolle, Beginn, letzter Anmeldung und Sperre ([Anmeldung](architektur-anmeldung.md)), gültige API-Tokens mit Rechten (beim Recht zum Festschreiben mit der Quelle und ob es auch unbezahlte Entwürfe festschreibt, dazu wer das freigibt und wo es protokolliert ist; beim Recht zum Festschreiben von Lieferscheinen mit der Quelle; beim Recht zum Buchen von Belegen, wie die API bucht; bei Entwürfen und Bankabruf eines [KI-Assistenten](ki-assistenten.md), was er damit darf), wenn der Zugang für Programme an ist, dazu Ziel, letzte Sicherung und letzter [Test-Restore](installation-backup.md#test-restore) des Backup-Containers.
+- **Erfassung:** Nummernkreise für Rechnungen, Angebote und Kunden, das Postfach für Belege und die Ablage im Dokumentenarchiv.
+- **Bank und Steuer:** Bankkonten und Kontoabruf, das Kassenbuch, sobald es Zeilen hat, und die Nummern für den DATEV-Export. Dazu, ob ein ELSTER-Zertifikat hinterlegt ist und wie viele Voranmeldungen gesendet oder vermerkt sind.
+- **System:** wie Festschreibung, Siegel, Hash-Kette und Prüfwert arbeiten ([Manipulationserkennung](buchhaltung-siegel.md)) und alle eingesetzten Versionen mit Link auf ihre Versionshinweise.
+- **Sicherheit:** mit welcher Datenbankrolle die App läuft und ob ihre Rechte eingeschränkt sind ([Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen)), ob die Belegdateien verschlüsselt liegen ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)) und ob die Prüfwert-Mail an ist.
+- **Zugänge:** jeder Zugang mit Rolle, Beginn, letzter Anmeldung und Sperre ([Anmeldung](architektur-anmeldung.md)).
+- **API-Tokens:** wenn der Zugang für Programme an ist, die gültigen Tokens mit Rechten, siehe [unten](#was-bei-api-tokens-steht).
+- **Backup:** Ziel, letzte Sicherung und letzter [Test-Restore](installation-backup.md#test-restore) des Backup-Containers.
 
-Geheimnisse stehen nicht darin: keine Passwörter, Schlüssel, Token oder das Zertifikat. Aus der Adresse des Backup-Ziels fallen Nutzer und Passwort weg, auch bei SFTP (`sftp:backup@example.de:…`) und rclone. Das Ziel meldet erst ein aktuelles Backup-Image; fehlt es, beschreibe es in der Angabe „Datensicherung“.
+### Was bei API-Tokens steht
+
+- Beim Recht zum Festschreiben die Quelle und ob es auch unbezahlte Entwürfe festschreibt, dazu wer das freigibt und wo es protokolliert ist.
+- Beim Recht zum Festschreiben von Lieferscheinen die Quelle.
+- Beim Recht zum Buchen von Belegen, wie die API bucht.
+- Bei Entwürfen und Bankabruf eines [KI-Assistenten](ki-assistenten.md), was er damit darf.
+
+### Was nicht darin steht
+
+Geheimnisse stehen nicht darin: keine Passwörter, Schlüssel, Token oder das Zertifikat. Aus der Adresse des Backup-Ziels fallen Nutzer und Passwort weg, auch bei SFTP (`sftp:backup@example.de:…`) und rclone.
+
+Das Ziel meldet erst ein aktuelles Backup-Image; fehlt es, beschreibe es in der Angabe „Datensicherung“.
 
 ## Angaben zum Betrieb
 
-Was Haben nicht wissen kann, trägst du darunter ein: wer verantwortlich ist und wer vertritt, wo Daten und Sicherungen liegen (§ 146 Abs. 2 bis 2b AO), wie mit Papierbelegen umgegangen wird (Rz. 136 bis 141), wer den Server betreibt und Updates einspielt, wie gesichert wird (Rz. 103 bis 106) und wo Schlüssel und Passwörter verwahrt sind, nur der Ort (Rz. 134).
+Was Haben nicht wissen kann, trägst du darunter ein:
 
-Sobald das [Kassenbuch](kasse.md) Zeilen hat, erscheint das Feld „Kasse“. Hier beschreibst du die internen Kontrollen bei der Kassenführung (Rz. 100 und 102). Haben fragt dazu, wer die Kasse führt und vertritt, wo das Geld liegt, wie oft gezählt wird und was bei einer Differenz geschieht.
+- wer verantwortlich ist und wer vertritt,
+- wo Daten und Sicherungen liegen (§ 146 Abs. 2 bis 2b AO),
+- wie mit Papierbelegen umgegangen wird (Rz. 136 bis 141),
+- wer den Server betreibt und Updates einspielt,
+- wie gesichert wird (Rz. 103 bis 106),
+- wo Schlüssel und Passwörter verwahrt sind, nur der Ort (Rz. 134).
+
+Sobald das [Kassenbuch](kasse.md) Zeilen hat, erscheint das Feld „Kasse“. Hier beschreibst du die internen Kontrollen bei der Kassenführung (Rz. 100 und 102).
+
+Haben fragt dazu, wer die Kasse führt und vertritt, wo das Geld liegt, wie oft gezählt wird und was bei einer Differenz geschieht.
 
 Hast du die Kassenführung bisher unter „Ergänzungen“ beschrieben, überträgst du den Text selbst ins Feld „Kasse“. Unter „Ergänzungen“ bleibt Platz für alles Übrige, etwa weitere Programme.
 
@@ -33,7 +59,11 @@ Fehlt eine Angabe, steht im Dokument „Fehlt: …“, und der Kopf zeigt „Unv
 
 ## Fassungen
 
-Jede Fassung trägt das Datum und die Haben-Version. Das [Jahresarchiv](exporte.md#jahresexport) enthält die Fassung vom Tag, an dem es erstellt wird, als `verfahrensdokumentation.md`. Änderungen an den Angaben stehen im Änderungsprotokoll, die Versionen in `protokoll/versionen.csv`. Den Stand der API-Tokens, Läufe des Backups und ob die Belegdateien verschlüsselt liegen führt Haben ohne Änderungsprotokoll (von den Tokens stehen dort nur Ereignisse wie Anlegen, Freigabe unbezahlter Entwürfe, Deaktivieren und Widerruf); Fassungen zwischen zwei Jahresarchiven bewahrst du selbst auf, etwa als PDF, damit die Änderungshistorie nach Rz. 154 vollständig ist.
+Jede Fassung trägt das Datum und die Haben-Version. Das [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) enthält die Fassung vom Tag, an dem es erstellt wird, als `verfahrensdokumentation.md`. Änderungen an den Angaben stehen im Änderungsprotokoll, die Versionen in `protokoll/versionen.csv`.
+
+Ohne Änderungsprotokoll führt Haben den Stand der API-Tokens, Läufe des Backups und ob die Belegdateien verschlüsselt liegen. Von den Tokens stehen dort nur Ereignisse wie Anlegen, Freigabe unbezahlter Entwürfe, Deaktivieren und Widerruf.
+
+Fassungen zwischen zwei Jahresarchiven bewahrst du deshalb selbst auf, etwa als PDF, damit die Änderungshistorie nach Rz. 154 vollständig ist.
 
 Zum Weitergeben druckst du die Seite oder sicherst sie im Druckdialog als PDF; Navigation und Formular erscheinen dabei nicht, auch im dunklen Modus kommt das Blatt hell. „Als Markdown“ lädt dieselbe Fassung als Text.
 
@@ -45,7 +75,9 @@ Die Abschnitte folgen Rz. 153. Was dort nur kurz steht, beschreiben diese Seiten
 | --- | --- | --- |
 | Allgemeine Beschreibung | 1 | [Einrichtung](einrichtung.md), [Buchhaltung in Haben](buchhaltung.md) |
 | Anwenderdokumentation | 2 | [Rechnungen](rechnungen.md), [Belege](belege.md), [Bewirtung](belege-bewirtung.md), [Bank](bank.md), [Kasse](kasse.md), [Umsatzsteuer](umsatzsteuer.md), [Auswertungen und Jahresexport](auswertungen.md) |
-| Technische Systemdokumentation | 3 Unveränderbarkeit und Änderungsprotokoll, 4 eingesetzte Versionen | [Buchhaltung in Haben](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel), [Architektur](architektur.md), [Datenmodell](architektur-datenmodell.md) |
+| Technische Systemdokumentation | 3 Unveränderbarkeit und Änderungsprotokoll, 4 eingesetzte Versionen | [Buchhaltung in Haben](buchhaltung-siegel.md), [Architektur](architektur.md), [Datenmodell](architektur-datenmodell.md) |
 | Betriebsdokumentation mit internem Kontrollsystem (Rz. 100 bis 102) und Datensicherung (Rz. 106) | 5 Zugänge und Rechte, 6 Betrieb und Datensicherung | [Anmeldung und SSO-Modus](architektur-anmeldung.md), [Backup und Updates](installation-backup.md), [Konfiguration](installation-konfiguration.md) |
 
-Nicht von Haben kommt, was ein Betrieb über die Software hinaus regelt: eine Organisationsanweisung für ersetzendes Scannen (Rz. 136), Kontrollen außerhalb von Haben und Programme neben Haben; diese trägst du in die Ergänzungen ein. Eine Verfahrensdokumentation ist auch keine ISMS-Dokumentation nach ISO 27001; Risikoanalyse und Richtlinien erstellt der Betrieb selbst.
+Nicht von Haben kommt, was ein Betrieb über die Software hinaus regelt: eine Organisationsanweisung für ersetzendes Scannen (Rz. 136), Kontrollen außerhalb von Haben und Programme neben Haben. Diese trägst du in die Ergänzungen ein.
+
+Eine Verfahrensdokumentation ist auch keine ISMS-Dokumentation nach ISO 27001; Risikoanalyse und Richtlinien erstellt der Betrieb selbst.

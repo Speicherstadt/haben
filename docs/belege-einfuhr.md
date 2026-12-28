@@ -19,7 +19,7 @@ Bei der Einfuhr von Waren aus dem Drittland erhebt der Zoll die Einfuhrumsatzste
 | 1588 Entstandene Einfuhrumsatzsteuer | 1433 | 380,00 | |
 | 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | 380,00 |
 
-- **Voranmeldung:** Kz 62 im Monat des Belegdatums, bei Ist- und Soll-Versteuerung; sie mindert die Zahllast (Kz 83) wie Vorsteuer. Die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung) übernimmt die Summe der zwölf Monate.
+- **Voranmeldung:** Kz 62 im Monat des Belegdatums, bei Ist- und Soll-Versteuerung; sie mindert die Zahllast (Kz 83) wie Vorsteuer. Die [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung) übernimmt die Summe der zwölf Monate.
 - **EÜR:** gezahlte Vorsteuer, wenn der Bescheid bezahlt ist (im Bankabgleich wie jeder Beleg); keine Betriebsausgabe.
 - **Nicht unterstützt:** Teilabzug und Belege ohne Vorsteuerabzug, auch als Kleinunternehmer (dann gehört die Einfuhrumsatzsteuer zu den Kosten der Ware; buche sie mit deren Kategorie), Privatanteil und § 13b.
     - [Nach einem Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer) zählt, was du am Tag der Einfuhr warst. Weicht er vom Belegdatum ab, trag ihn unter **Leistung** ein.

@@ -991,7 +991,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
 
   /*
    * Review Runde 3b, Gegenprobe (Frage 7, Antwort an den Maintainer): Mit Dauerfristverlängerung ist die Vorauszahlung für Dezember 2025 erst am
-   * 10.02.2026 fällig und zählt im Jahr der Zahlung (BFH VIII R 25/20, docs/auswertungen.md). Photovoltaik hat 2026 keine eigene Buchung; der Anteil
+   * 10.02.2026 fällig und zählt im Jahr der Zahlung (BFH VIII R 25/20, docs/auswertungen-jahreswechsel.md). Photovoltaik hat 2026 keine eigene Buchung; der Anteil
    * an der Zahlung hält den Betrieb trotzdem im Jahr 2026.
    */
   it("Review Runde 3b, Gegenprobe: die Vorauszahlung Dezember 2025 mit Dauerfristverlängerung, gezahlt im Februar 2026, hält Photovoltaik im Jahr 2026", async () => {

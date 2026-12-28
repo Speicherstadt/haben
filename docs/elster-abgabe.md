@@ -1,8 +1,7 @@
 ---
-title: "Abgabe an ELSTER: alle Wege, mit und ohne Hersteller-ID"
+title: "Abgabe an ELSTER: welcher Weg passt?"
 description: >-
-  Voranmeldung, USt-Erklärung und Anlage EÜR ans Finanzamt: direkt per ERiC mit
-  Hersteller-ID oder über Mein ELSTER mit XML-Import, Erweiterung oder KI, dazu Testmodus und Vermerk.
+  Voranmeldung, Umsatzsteuererklärung und Anlage EÜR ans Finanzamt: direkt aus Haben mit Hersteller-ID oder über Mein ELSTER.
 ---
 
 # Abgabe an ELSTER: alle Wege
@@ -11,180 +10,53 @@ Haben rechnet Voranmeldung, Umsatzsteuererklärung und Anlage EÜR aus deinen Bu
 
 | Weg | Voranmeldung | USt-Erklärung | Anlage EÜR | Was du brauchst |
 | --- | :---: | :---: | :---: | --- |
-| [Direkt aus Haben (ERiC)](#direkt-aus-haben) | ✓ | ✓ | ✓ mit AVEÜR | ERiC, eigene Hersteller-ID, Zertifikatsdatei und PIN |
-| [XML-Import in Mein ELSTER](#xml-import-in-mein-elster) | ✓ | – | – | Anmeldung bei Mein ELSTER |
-| [Erweiterung „Haben für Mein ELSTER“](#erweiterung-haben-für-mein-elster) | ✓ | ✓ | ✓ | Chrome, Edge, Brave oder Firefox, die Erweiterung |
-| [KI-Assistent](#ki-assistent) | ✓ | ohne Ausfüllliste | ohne Ausfüllliste | Haben-MCP, ein Assistent, der deinen Browser steuert |
-| [Von Hand](#von-hand) | ✓ | ✓ | ✓ | nichts weiter |
+| [Direkt aus Haben (ERiC)](elster-direkt.md#direkt-aus-haben) | ✓ | ✓ | ✓ mit AVEÜR | ERiC, eigene Hersteller-ID, Zertifikatsdatei und PIN |
+| [XML-Import in Mein ELSTER](elster-mein-elster.md#xml-import-in-mein-elster) | ✓ | – | – | Anmeldung bei Mein ELSTER |
+| [Erweiterung „Haben für Mein ELSTER“](elster-mein-elster.md#erweiterung-haben-für-mein-elster) | ✓ | ✓ | ✓ | Chrome, Edge, Brave oder Firefox, die Erweiterung |
+| [KI-Assistent](elster-mein-elster.md#ki-assistent) | ✓ | ohne Ausfüllliste | ohne Ausfüllliste | Haben-MCP, ein Assistent, der deinen Browser steuert |
+| [Von Hand](elster-mein-elster.md#von-hand) | ✓ | ✓ | ✓ | nichts weiter |
 
-Die Einkommensteuererklärung gibst du in Mein ELSTER ab; den Gewinn für Anlage S oder G trägt die Erweiterung ein ([Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer)).
+Die Einkommensteuererklärung gibst du in Mein ELSTER ab; den Gewinn für Anlage S oder G trägt die Erweiterung ein ([Für die Einkommensteuer](jahreserklaerung-einkommensteuer.md#für-die-einkommensteuer)).
 
 Die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) füllst du in Mein ELSTER von Hand aus. Weitere Verfahren sendet Haben auf demselben Weg über ERiC; ihre Besonderheiten stehen hier:
 
 - [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) und [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung)
 - [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) und [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung)
 - [Gewerbesteuererklärung der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe)
-- [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) und [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) (GmbH und UG)
-- [Kapitalertragsteuer-Anmeldung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) zu einer Ausschüttung
+- [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung-gmbh.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) und [E-Bilanz](gmbh-abschluss-ebilanz.md#e-bilanz-gmbh-und-ug) (GmbH und UG)
+- [Kapitalertragsteuer-Anmeldung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug) zu einer Ausschüttung
 
 ## Welcher Weg passt?
 
-- **Du hast eine eigene Hersteller-ID:** direkt aus Haben senden. Nur dieser Weg holt auch Bescheide aus dem Postfach und schickt Nachrichten ans Finanzamt (siehe unten).
+- **Du hast eine eigene Hersteller-ID:** direkt aus Haben senden. Nur dieser Weg holt auch Bescheide aus dem Postfach und schickt Nachrichten ans Finanzamt ([Direkt aus Haben](elster-direkt.md#direkt-aus-haben)).
 - **Du hast keine Hersteller-ID** (die Beantragung dauert oft Wochen, siehe [Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)):
     - **Voranmeldung:** XML-Import. Eine Datei hochladen, Mein ELSTER füllt das Formular.
     - **Jahreserklärungen:** die Erweiterung. Sie trägt Seite für Seite ein, was Haben gerechnet hat.
     - Der **KI-Assistent** ist für das, was beide nicht abdecken, oder wenn du die Erweiterung nicht installieren willst.
 
-Auf jedem Weg über Mein ELSTER [vermerkst](#abgabe-außerhalb-von-haben-vermerken) du die Abgabe danach in Haben; das erledigt die Frist wie ein Senden aus Haben.
+Auf jedem Weg über Mein ELSTER [vermerkst](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken) du die Abgabe danach in Haben; das erledigt die Frist wie ein Senden aus Haben.
 
-## Direkt aus Haben
+## Wobei brauchst du Hilfe?
 
-Haben sendet über ERiC, die Bibliothek der Finanzverwaltung, mit deiner Zertifikatsdatei. Was du dafür brauchst und wie du es einrichtest: [ELSTER einrichten](einrichtung-elster.md#was-du-brauchst).
+<div class="grid cards" markdown>
 
-Der Bereich zum Senden steht auf der Seite der Voranmeldung, der Jahreserklärung oder Meldung:
+- :material-rocket-launch-outline: **[Direkt aus Haben](elster-direkt.md)**
 
-| Knopf | Braucht | Was passiert |
-| --- | --- | --- |
-| **Nur prüfen** | vollständige Firmendaten, mit ERiC die eigene Hersteller-ID | ERiC prüft die Daten gegen Schema und Plausibilitätsregeln des Jahres, ohne zu senden. |
-| **Prüfen und testweise senden** (Haken **Nur Testübermittlung** gesetzt) | dazu Zertifikat und PIN | Der ELSTER-Server nimmt die Daten an, leitet sie aber nicht ans Finanzamt weiter. Der Entwurf bleibt ein Entwurf. |
-| **Prüfen und senden** (Haken entfernt) | wie oben | Echte Übermittlung nach der Rückfrage **Verbindlich senden**. Der Dialog nennt, was gesendet wird: Steuerart, Zeitraum und, wo es ihn gibt, den Betrag. |
+    Prüfen und senden mit ERiC.
 
-Vor jedem Prüfen oder Senden speichert Haben den Entwurf und rechnet einen aus den Buchungen berechneten Entwurf neu. Danach arbeitet ERiC auf dem Server, je nach Vorgang Sekunden bis zwei Minuten. Währenddessen sind die Knöpfe gesperrt; der Sendeknopf zeigt **Läuft …**. Schließt du die Seite, läuft die Übermittlung trotzdem zu Ende und steht danach im **Verlauf**. Ein zweiter Klick, auch in einem anderen Tab, startet keine zweite.
+- :material-file-document-edit-outline: **[Über Mein ELSTER](elster-mein-elster.md)**
 
-Die PIN fragt Haben bei jeder Übermittlung ab und speichert sie nicht; nur für den [automatischen Postfachabruf](finanzamt.md#automatisch-abrufen) kannst du sie verschlüsselt hinterlegen.
+    XML, Erweiterung, KI, von Hand.
 
-Je Serverprozess laufen höchstens zwei ELSTER-Vorgänge gleichzeitig. Sind beide Plätze belegt, weist Haben dich darauf hin; warte ein Ergebnis ab und versuche es erneut.
+- :material-shield-check-outline: **[Abgabe vermerken](elster-vermerken.md)**
 
-Nach einer echten Übermittlung:
+    Nach dem Absenden in Haben festhalten.
 
-- Die Voranmeldung bzw. Erklärung ist festgeschrieben und ändert sich nicht mehr.
-- Die [Frist](fristen.md) ist erledigt.
-- Im **Verlauf** steht jeder Versuch, auch ein fehlgeschlagener, ein [unklarer](#unklare-übermittlung-klären) erst nach der Klärung, mit Ergebnis, Transfer-Ticket, gesendetem XML und Protokoll-PDF. Die Einträge lassen sich nur ergänzen, nicht ändern oder löschen; im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle bei.
-- Eine Korrektur der Voranmeldung ist eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) aus Haben; eine berichtigte Jahreserklärung gibst du meist in Mein ELSTER ab (Ausnahmen unter [Jahreserklärungen](jahreserklaerung.md#ablauf)).
+- :material-bug-outline: **[Wenn etwas schiefgeht](elster-fehler.md)**
 
-Nur dieser Weg kann außerdem Bescheide aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) holen, dem Finanzamt [Nachrichten](finanzamt.md#freie-nachricht) schicken, die [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen) und die [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern).
+    Meldungen und unklare Übermittlung.
 
-### Was der Bereich zeigt
-
-Der Bereich zeigt nur, was mit deiner Einrichtung geht:
-
-- **Ohne ERiC** steht er zugeklappt als **Über ERiC senden** mit „nicht eingerichtet“ und dem Link **ERiC einrichten**. Aufgeklappt läuft alles [simuliert](#simulierter-modus).
-- **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz mit Link auf [Hersteller-ID beantragen](einrichtung-elster.md#hersteller-id-beantragen), ohne Knopf: ERiC lehnt dann schon das Prüfen ab. Dasselbe gilt für das Postfach.
-- **Ohne Zertifikat** geht nur **Nur prüfen**; PIN, Haken und Sendeknopf kommen mit dem Zertifikat.
-- **Ohne eigene Hersteller-ID** stehen **In Mein ELSTER eintragen** und **Schon anders abgegeben?** über dem Senden, denn dann ist Mein ELSTER der Hauptweg. Bei Umsatzsteuererklärung und Anlage EÜR ist **Für ELSTER kopieren** der Knopf; **Abgabe außerhalb von Haben vermerken** und **Über ERiC senden** stehen hinter dem Pfeil daneben, mit eingerichtetem ERiC statt des Sendens **Hersteller-ID für ERiC beantragen**.
-
-### Simulierter Modus
-
-Ohne eingerichtetes ERiC zeigen alle Seiten, die an ELSTER senden, den Hinweis „Senden ist noch nicht eingerichtet: Prüfen und Senden laufen nur simuliert, nichts geht an das Finanzamt.“ (bei der Zusammenfassenden Meldung: an das Bundeszentralamt für Steuern) mit dem Link **ERiC einrichten**, bei Umsatzsteuererklärung und Anlage EÜR im Dialog **Über ERiC senden**. So probierst du die Seiten aus, bevor ERiC, Hersteller-ID und Zertifikat da sind:
-
-- **Nur prüfen** prüft nur, ob das XML wohlgeformt ist, bei der Voranmeldung auch, ob Kz 83 gesetzt ist.
-- Eine Testübermittlung bekommt ein erfundenes Ticket (`fake-…`) und ein Protokoll-PDF mit dem Text „Testprotokoll – keine echte Übermittlung“.
-- Der Postfachabruf liefert erfundene Beispielbescheide.
-
-Eine echte Übermittlung lehnt Haben ab, solange kein ERiC eingerichtet ist; der Haken **Nur Testübermittlung** bleibt gesetzt. So wird nichts als gesendet festgeschrieben, das nie beim Finanzamt war.
-
-### Unklare Übermittlung klären
-
-Endet der Server oder ERiC beim echten Senden ohne Antwort von ELSTER, weiß Haben nicht, ob die Daten angekommen sind. Abfragen lässt sich das bei ELSTER nicht. An der Abgabe steht dann „Übermittlung vom … unklar“ mit dem Grund. Hat ELSTER die Daten angenommen und Haben konnte das nicht speichern, etwa weil die Datenbank kurz weg war, steht dort „Übermittlung vom … nicht gespeichert“. Bis du das klärst:
-
-- Echt senden und [vermerken](#abgabe-außerhalb-von-haben-vermerken) geht für diese Abgabe nicht, ebenso das Storno einer Ausschüttung.
-- Einen [Wechsel des Voranmeldungszeitraums](umsatzsteuer.md#wechsel-des-zeitraums) lehnt Haben ab, wenn die Voranmeldung oder Zusammenfassende Meldung danach nicht mehr zum Zeitraum passt.
-- Die Wege über Mein ELSTER (**XML für Mein ELSTER**, **Für ELSTER kopieren**, Ausfüllliste) fehlen, damit die Abgabe nicht doppelt ankommt.
-- **Nur prüfen** und die Testübermittlung gehen weiter.
-
-So klärst du es. Ist sie nur **nicht gespeichert**, entfällt die Nachfrage: Im Dialog steht das Transferticket schon als Nachweis, du klickst nur noch **Als übermittelt vermerken**. Wieder freigeben lässt sie sich nicht, sonst ginge sie doppelt hinaus.
-
-1. Beim Finanzamt nachfragen, ob die Abgabe angekommen ist, bei der Zusammenfassenden Meldung beim Bundeszentralamt für Steuern.
-2. **Klären** öffnen und das Ergebnis wählen:
-    - **… angekommen**, etwa „Beim Finanzamt angekommen“: Haben schreibt die Abgabe mit den damals gesendeten Werten fest, auch wenn sich die Buchungen seitdem geändert haben, und sendet nichts. Als Tag der Abgabe gilt der des Sendens. Im Verlauf stehen Transferticket und Protokoll-PDF, wenn Haben sie noch bekam, sonst dein Nachweis.
-    - **Nicht angekommen:** Das Senden ist wieder frei. Lag die Abgabe doch schon vor, ist sie danach doppelt. Der abgebrochene Versuch steht mit deinem Nachweis als Fehler im Verlauf.
-3. Als **Nachweis** eintragen, wer es wann bestätigt hat, etwa „Telefonat mit dem Finanzamt am 23.12.2026“.
-4. **Als übermittelt vermerken** oder **Senden wieder freigeben** klicken.
-
-Kann Haben den gesendeten Stand nicht mehr entschlüsseln, etwa nach einem Wechsel des Schlüssels, lässt er sich nicht nachtragen, und der Dialog fragt nach dem Ergebnis. Wähle dann auch für eine angekommene Abgabe **Nicht angekommen**, nenne im Nachweis das Transferticket oder den bestätigten Eingang und vermerke sie danach als außerhalb von Haben abgegeben. Sende sie nicht erneut, sonst ist sie doppelt.
-
-Ergebnis, Nachweis, Name und Zeit stehen im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll).
-
-### Wenn etwas schiefgeht
-
-| Meldung | Was du tust |
-| --- | --- |
-| „In den Firmendaten fehlen …“ oder „Steuernummer in den Firmendaten: …“ | Die genannten Angaben unter **Einstellungen › Firmendaten** ergänzen ([Firmendaten](einrichtung.md)), auf den meisten Seiten führt **Zu den Firmendaten** direkt hin: Firmenname, Anschrift, Bundesland und eine zum Bundesland passende Steuernummer. Bis dahin sind Prüfen und Senden gesperrt. |
-| **Fehler** mit Code im Verlauf, „Antwort des ELSTER-Servers: …“ | Hinter dem Text von ERiC steht, was der Server bemängelt. Daten korrigieren, erneut **Nur prüfen**. |
-| Code 610001002 mit dem Grund, etwa „Feld „Steuernummer“: Sie haben eine ungültige Steuernummer angegeben.“ | Die Prüfung von ERiC hat die Daten abgelehnt. Die genannte Angabe korrigieren, die Steuernummer etwa unter **Einstellungen › Firmendaten**, dann erneut **Nur prüfen**. „E8122110“ und Ähnliches ist die Kennung des Felds bei ELSTER; in Klammern steht, welcher von mehreren Einträgen gemeint ist („Einzel 2“) und wo die Angabe im amtlichen Formular steht („Zeile 12 im Vordruck“). |
-| Code 610001002, aber der Grund passt nicht zu deinen Angaben | Die Vordrucke ändern sich jedes Jahr ein wenig. Die Meldung aus dem Verlauf [als Issue melden](https://github.com/Speicherstadt/haben/issues); bis dahin über Mein ELSTER abgeben. |
-| „Übermittlung vom … unklar“, „Der Server wurde während der **Übermittlung** neu gestartet …“, „Eine Bestätigung von ELSTER fehlt …“ oder „Ob die Übermittlung vom … angekommen ist, ist unklar …“ | ELSTER kann die Daten schon haben. Seite neu laden und [klären](#unklare-übermittlung-klären). |
-| „Übermittlung vom … nicht gespeichert“, „ELSTER hat die Daten angenommen …“ oder „ELSTER hat die Übermittlung vom … angenommen …“ | Nicht erneut senden. Seite neu laden und [nachtragen](#unklare-übermittlung-klären). |
-| „Die Übermittlung vom … brach mit einem Neustart des Servers ab …“ | Sie stammt von vor dem Update und lässt sich in Haben nicht klären. Beim Finanzamt nachfragen und nur erneut senden, wenn sie nicht angekommen ist: Der Hinweis kommt einmal, der nächste Klick sendet. |
-| „ERiC-Prozess … abgebrochen“ oder „ERiC-Prozess abgestürzt“, ohne dass eine Übermittlung unklar ist | Echt gesendet ist nichts. Den Vorgang wiederholen. Ausnahme: Stand eine echte Übermittlung schon vor dem Update so im **Verlauf**, kann ELSTER sie haben. Dann erst beim Finanzamt nachfragen und nur erneut senden, wenn sie nicht angekommen ist. |
-| „Der Server wurde während des Vorgangs neu gestartet. Bitte erneut versuchen.“ | Echt gesendet ist nichts. Den Vorgang wiederholen. |
-| Zertifikat abgelaufen | Neues Zertifikat unter **Einstellungen › ELSTER** hochladen ([ELSTER einrichten](einrichtung-elster.md#schritte)). |
-
-## Über Mein ELSTER
-
-Ohne Hersteller-ID gibst du im Portal **Mein ELSTER** ab. Für alle Wege dort gilt:
-
-- **Du meldest dich selbst an**, mit jeder Anmeldeart, die Mein ELSTER anbietet: Zertifikatsdatei, ELSTER Secure oder Ausweis. Haben verbindet sich nicht mit ELSTER und kennt weder Passwort noch Zertifikat.
-- **Die Werte sind dieselben**, die Haben über ERiC senden würde: ein von Hand überschriebener Entwurf der Voranmeldung, sonst die aus den Buchungen gerechneten Werte. Arbeite vorher die Hinweise der [Vorprüfung](umsatzsteuer.md#vorprüfung) bzw. der Jahreserklärung ab.
-- **Prüfen und Absenden machst du** in Mein ELSTER. Lade danach das Übermittlungsprotokoll herunter und [vermerke die Abgabe](#abgabe-außerhalb-von-haben-vermerken) in Haben.
-
-### XML-Import in Mein ELSTER
-
-Nur für die **Voranmeldung**; für Jahreserklärungen bietet Mein ELSTER keinen XML-Import. Eine Hersteller-ID brauchst du dafür nicht.
-
-1. Auf der Seite der Voranmeldung den Entwurf speichern und **XML für Mein ELSTER** klicken. Die Datei heißt `UStVA_<Jahr>-<Monat>.xml`, für ein Quartal `UStVA_<Jahr>-Q<Quartal>.xml`, bei einer berichtigten Anmeldung mit `_berichtigt` am Ende.
-2. In Mein ELSTER **Formulare und Leistungen › Umsatzsteuer-Voranmeldung** öffnen, das Jahr wählen, **Weiter**.
-3. Auf der Seite **Datenübernahme** den Reiter **XML-Import** wählen, die Datei auswählen und **XML-Daten hochladen**.
-4. Mein ELSTER füllt das Formular. Zeitraum, Steuernummer und Kennzahlen gegen Haben prüfen, in Mein ELSTER **Prüfen** und selbst **Absenden**.
-5. Das Übermittlungsprotokoll herunterladen und die [Abgabe vermerken](#abgabe-außerhalb-von-haben-vermerken).
-
-Mein ELSTER bietet den Import für das laufende und die drei vorherigen Jahre an.
-
-### Erweiterung „Haben für Mein ELSTER“
-
-Für **alle vier Formulare**: **Werte für Mein ELSTER kopieren** (Jahreserklärung: **Für ELSTER kopieren**) in Haben, die Werte in die Erweiterung einfügen, dann in Mein ELSTER Seite für Seite durchgehen. Die Erweiterung trägt jedes Feld über seine amtliche Kennung ein und klickt nie; Prüfen und Absenden machst du. Einrichten und Ablauf: [Mein ELSTER mit Erweiterung](elster-mit-erweiterung.md).
-
-### KI-Assistent
-
-Ein Assistent wie Claude Code holt die Werte über das [Haben-MCP](ki-assistenten.md) und trägt sie in deinem Browser in Mein ELSTER ein. Eine Ausfüllliste gibt es nur für die Voranmeldung. Was der Assistent liest, auch in Mein ELSTER, geht an den Anbieter des Modells; lass ihn nie selbst absenden. Einrichten und Beispiel-Prompt: [Mein ELSTER mit KI-Assistent](elster-mit-assistent.md).
-
-### Von Hand
-
-Geht immer: Haben zeigt auf der Seite der Voranmeldung jede Kennzahl und bei Umsatzsteuererklärung und Anlage EÜR jede Zeile mit Kennzahl bzw. Feldkennung (aufgeklappt unter **Umsatzsteuer**, **Betriebseinnahmen** und **Betriebsausgaben**). Die Steuer zu Kz 81 und 86 und die Zahllast Kz 83 rechnet Mein ELSTER selbst; vergleiche sie mit Haben.
-
-## Abgabe außerhalb von Haben vermerken
-
-Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Programm oder über die Steuerberatung, hältst du das fest: bei der Voranmeldung und bei Körperschaft- und Gewerbesteuererklärung unter **Schon anders abgegeben?** im Bereich **Außerhalb von Haben abgegeben**, dann **Abgabe vermerken**; bei Umsatzsteuererklärung und Anlage EÜR mit **Abgabe außerhalb von Haben vermerken** hinter dem Pfeil neben **Für ELSTER kopieren**. Bei der Voranmeldung steht der Bereich ohne eigene Hersteller-ID offen.
-
-| Feld | Aus dem Übermittlungsprotokoll |
-| --- | --- |
-| Tag der Abgabe | Datum der Übermittlung; nicht in der Zukunft, bei der Voranmeldung nicht vor Beginn des Zeitraums |
-| Transferticket | das Ticket aus dem Protokoll; jedes Ticket nur einmal. Ausnahmen: Eine Anlage EÜR darf das Ticket einer früher vermerkten Einkommensteuererklärung tragen, wenn beide zusammen übermittelt wurden; mit [mehreren Betrieben](jahreserklaerung.md#mehrere-betriebe) dürfen die Anlagen EÜR mehrerer Betriebe desselben Jahres dasselbe Ticket tragen |
-| Betrag | Voranmeldung: Kz 83; Umsatzsteuererklärung: Abschlusszahlung bzw. Erstattung; Anlage EÜR: Gewinn, mit mehreren Betrieben der des Betriebs. Körperschaft- und Gewerbesteuererklärung haben keinen Betrag, das Protokoll nennt keinen |
-| Begründung | nur bei Jahreserklärungen, kurz |
-| Übermittlungsprotokoll (PDF) | bei der Voranmeldung Pflicht, bei Jahreserklärungen freiwillig |
-
-Weicht der Betrag von Haben ab, ist beim Finanzamt etwas anderes angekommen, als Haben rechnet, etwa weil sich Buchungen nach dem Herunterladen geändert haben oder du in Mein ELSTER Werte geändert hast:
-
-- **Voranmeldung:** Haben lehnt den Vermerk ab. Stimmen die Werte des Finanzamts, überschreibst du die Kennzahlen [von Hand](umsatzsteuer.md#werte-von-hand-ändern) mit Begründung und vermerkst dann.
-- **Gebuchte Steuer in Kz 83:** Ausgenommen ist bei einer aus den Buchungen berechneten Voranmeldung Kz 83 aus der gebuchten Steuer, etwa wenn die Steuerberatung mit DATEV abgegeben hat; Haben rechnet die Steuer aus den Bemessungsgrundlagen in vollen Euro ([Rundung und Kz 83](umsatzsteuer.md#rundung-und-kz-83)). Das Formular nennt beide Werte; jeden anderen Betrag lehnt Haben ab, auch wenn er nur ein paar Cent abweicht. Mit der gebuchten Steuer gilt Kz 83 laut Protokoll: Der Dialog nennt die Differenz, die Seite zeigt sie als Rundung, [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt) und Bankabgleich rechnen mit diesem Wert.
-- **Jahreserklärung:** Haben nennt die Differenz; der Vermerk geht erst durch, wenn du die Abweichung bestätigst. Gespeichert wird der Betrag laut Protokoll; die einzelnen Zeilen trägst du unter [Zeilenwerte aus dem Übermittlungsprotokoll](jahreserklaerung.md#zeilenwerte-aus-dem-übermittlungsprotokoll) nach.
-
-Die Zusammenfassende Meldung hat ihren eigenen Vermerk mit Transferticket oder Vorgangsnummer und ohne Betrag: [Außerhalb von Haben abgegeben](umsatzsteuer.md#außerhalb-von-haben-abgegeben).
-
-Mit dem Vermerk gilt die Abgabe wie nach einem Senden aus Haben:
-
-- Die Voranmeldung bzw. Erklärung ist festgeschrieben, Status „Abgegeben … (vermerkt)“ bzw. „Abgegeben am …“, und die [Frist](fristen.md) ist erledigt.
-- Die Zahllast einer Voranmeldung wird ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt), außer sie ist [außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt); eine Berichtigung geht über **Berichtigte Anmeldung anlegen**.
-- Ein Jahr mit vermerkter Jahreserklärung nimmt keine rückdatierten Buchungen mehr an, und eine Übermittlung aus Haben ist nicht mehr vorgesehen.
-
-Im **Verlauf** steht der Vermerk ganz oben als „Abgegeben“ mit dem Tag der Abgabe laut Protokoll. Er lässt sich nur ergänzen, nicht ändern oder löschen. Er steht im Änderungsprotokoll und gehört zum Siegel: Ändert jemand Tag, Ticket oder Protokoll an Haben vorbei, meldet das die [Integritätsprüfung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Im [Jahresexport](exporte.md#jahresexport) liegt das Protokoll bei.
-
-Grenzen:
-
-- Je Voranmeldung bzw. Erklärung und Jahr gibt es einen Vermerk; zu einer schon über ERiC gesendeten lässt er sich nicht anlegen.
-- Solange eine Übermittlung [unklar](#unklare-übermittlung-klären) ist, nimmt Haben für diese Abgabe keinen Vermerk an.
-- Jahreserklärungen vermerkst du nach Ablauf des Jahres. Die Anlage EÜR vermerkst du vor dem Jahresabschluss, die Umsatzsteuererklärung auch danach. Die [Gewerbesteuer der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe) kannst du ohne Abschluss vermerken. Bei der GmbH und UG vermerkst du die Körperschaft- und Gewerbesteuererklärung erst, wenn das Jahr [abgeschlossen](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) ist. Die E-Bilanz vermerkst du auf der Seite [Jahresabschluss](gmbh-abschluss.md#e-bilanz-außerhalb-von-haben-übermittelt).
+</div>
 
 ## Offen
 

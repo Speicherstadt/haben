@@ -6,7 +6,7 @@ description: >-
 
 # Direkt buchen
 
-Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen**, wählst unter **Buchen als** die Art und klickst **Buchen**. Die Konten jeder Art stehen unter [Buchungssätze](buchhaltung-buchungssaetze.md#bankumsätze-ohne-rechnung-oder-beleg).
+Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen**, wählst unter **Buchen als** die Art und klickst **Buchen**. Die Konten jeder Art stehen unter [Buchungssätze](buchhaltung-buchungssaetze-bank.md#bankumsätze-ohne-rechnung-oder-beleg).
 
 ## Buchungsarten
 
@@ -39,11 +39,11 @@ Zahlst du sie mit der Rechnung, teilst du die Abbuchung mit **Aufteilen** auf de
 
 ## Eigenes Konto und Notiz
 
-**Eigenes Konto:** Bei Privat, Zinserträgen und Verzugszinsen an Lieferanten steht das Feld da, sobald du ein passendes [eigenes Konto](buchhaltung.md#eigene-zins--und-privatkonten) angelegt hast, auch je Teil einer Aufteilung. Bei Darlehen gilt das Zinskonto am [Darlehen](bank-darlehen.md).
+**Eigenes Konto:** Bei Privat, Zinserträgen und Verzugszinsen an Lieferanten steht das Feld da, sobald du ein passendes [eigenes Konto](buchhaltung-eigene-konten.md#eigene-zins--und-privatkonten) angelegt hast, auch je Teil einer Aufteilung. Bei Darlehen gilt das Zinskonto am [Darlehen](bank-darlehen.md).
 
 **Notiz:** Beim Buchen, auch je Teil einer Aufteilung, kannst du unter **Notiz (optional)** bis zu 200 Zeichen festhalten, etwa wofür gezahlt wurde. Unter **Zugeordnet** ergänzt oder änderst du sie später (**Notiz hinzufügen**, **Notiz ändern**), auch in abgeschlossenen Jahren, denn die Buchung bleibt unverändert; ein leeres Feld entfernt sie.
 
-Beim Geldtransit steht eine beim Buchen eingetragene Notiz an der Zuordnung des gewählten Umsatzes. Jede Änderung steht im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll). Nach dem Aufheben ist sie nur noch zu lesen und geht nicht auf eine neue Zuordnung über. Die Notiz steht im Jahresarchiv in `bank/zuordnungen.csv` und im [DATEV-Buchungstext](exporte.md), nicht im Journal.
+Beim Geldtransit steht eine beim Buchen eingetragene Notiz an der Zuordnung des gewählten Umsatzes. Jede Änderung steht im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll). Nach dem Aufheben ist sie nur noch zu lesen und geht nicht auf eine neue Zuordnung über. Die Notiz steht im Jahresarchiv in `bank/zuordnungen.csv` und im [DATEV-Buchungstext](exporte-datev-aufbau.md), nicht im Journal.
 
 Im Journal steht als Buchungstext die Gegenseite mit der Art, etwa „Finanzamt Regensburg · USt-Vorauszahlung“.
 
@@ -51,11 +51,11 @@ Für Ausgaben mit Rechnung gilt: erst den Beleg unter [Belege](belege.md) hochla
 
 ## Kostenstellen und Sphären
 
-Bei Direktbuchungen auf eine Kategorie sowie bei Bank- und Mahngebühren, Verzugszinsen und Zinserträgen kannst du [KOST1 und KOST2](buchhaltung.md#kostenstellen) wählen. Unter **Name und Zweck** legst du die Vorbelegung je Bank- oder Zahlungsdienstleisterkonto fest, etwa für einen Stripe-Shop. Du kannst sie beim Buchen und je Teil einer Aufteilung ändern oder **Ohne Kostenstelle** wählen.
+Bei Direktbuchungen auf eine Kategorie sowie bei Bank- und Mahngebühren, Verzugszinsen und Zinserträgen kannst du [KOST1 und KOST2](buchhaltung-kostenstellen.md) wählen. Unter **Name und Zweck** legst du die Vorbelegung je Bank- oder Zahlungsdienstleisterkonto fest, etwa für einen Stripe-Shop. Du kannst sie beim Buchen und je Teil einer Aufteilung ändern oder **Ohne Kostenstelle** wählen.
 
-Die Erlös- oder Aufwandszeile erhält die Kennung, die Umsatzsteuer einer Einnahme nur die KOST1 ([Kostenstellen](buchhaltung.md#kostenstellen)). Zahlungen auf bereits gebuchte Rechnungen und Belege übernehmen keine eigene Kontovorgabe; wie ihre Steuer, Skonti und Ausbuchungen die KOST1 der Rechnung oder des Belegs übernehmen, steht unter [Kostenstellen](buchhaltung.md#kostenstellen).
+Die Erlös- oder Aufwandszeile erhält die Kennung, die Umsatzsteuer einer Einnahme nur die KOST1 ([Kostenstellen](buchhaltung-kostenstellen-steuer.md#beim-buchen)). Zahlungen auf bereits gebuchte Rechnungen und Belege übernehmen keine eigene Kontovorgabe; wie ihre Steuer, Skonti und Ausbuchungen die KOST1 der Rechnung oder des Belegs übernehmen, steht unter [Kostenstellen](buchhaltung-kostenstellen-steuer.md#beim-buchen).
 
-Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede dieser Buchungen eine KOST1 mit Sphäre.
+Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) braucht jede dieser Buchungen eine KOST1 mit Sphäre.
 
 Schritte, in denen Haben die Gebühr selbst bucht, bieten keine Auswahl: **Zuordnen und Gebühr buchen**, **Rest … als Gebühr**, die Rücklastschriftgebühr und die [automatisch gebuchten PayPal-Gebühren](bank-paypal.md#paypal-gebühren-automatisch-buchen). Sie nehmen die Vorbelegung des Kontos. Hinterlege dort eine KOST1 mit Sphäre, auch neu, wenn du die bisherige archivierst.
 

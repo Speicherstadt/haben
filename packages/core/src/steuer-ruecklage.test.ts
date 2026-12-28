@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { steuerRuecklage } from "./steuer-ruecklage.ts";
 
-/** Beispiel aus docs/liquiditaet.md: 30 % von 40.000 €, 3 × 2.000 € gezahlt, 1.900 € Umsatzsteuer, 7.000 € auf den Konten */
+/** Beispiel aus docs/liquiditaet-ruecklage.md: 30 % von 40.000 €, 3 × 2.000 € gezahlt, 1.900 € Umsatzsteuer, 7.000 € auf den Konten */
 const BEISPIEL = { gewinn: 4_000_000, satz: 3_000, gezahlt: 600_000, umsatzsteuer: 190_000, vorhanden: 700_000 };
 
 describe("steuerRuecklage", () => {

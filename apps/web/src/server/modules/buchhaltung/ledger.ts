@@ -249,7 +249,7 @@ async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<Sa
 /**
  * Übernahmen im Jahr: Salden der Buchungen ohne Herkunft „Eröffnung“, die gegen 9000 Saldenvorträge buchen, etwa offene
  * Posten aus dem Umzug oder die Eröffnung einer übernommenen Anlage. Sie gehören zum Stand am Beginn des Wirtschaftsjahres wie
- * die Eröffnungsbuchung (docs/gmbh-abschluss.md, „Saldenvortrag und Eröffnung“).
+ * die Eröffnungsbuchung (docs/gmbh-abschluss-eroeffnung.md).
  */
 export async function uebernahmen(
   einstellung: WirtschaftsjahrEinstellung,

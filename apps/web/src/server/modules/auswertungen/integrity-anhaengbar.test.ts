@@ -191,7 +191,7 @@ describe.skipIf(!testDatabaseUrl)("Nur anhängbare Tabellen gegen das Audit-Log 
     ).toEqual([]);
   });
 
-  // Ältere Einträge kennen eine später ergänzte Spalte nicht; sie bleibt dort ungeprüft (Grenze in docs/buchhaltung.md)
+  // Ältere Einträge kennen eine später ergänzte Spalte nicht; sie bleibt dort ungeprüft (Grenze in docs/buchhaltung-siegel.md)
   it("lässt Spalten aus, die ein älterer Eintrag nicht kennt", async () => {
     const id = await settlement();
     const found = await rolledBack(async (tx) => {

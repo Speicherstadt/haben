@@ -42,7 +42,7 @@ Bei Abbruch bleibt in allen drei Fällen der Entwurf.
 
 ### Kleinunternehmer
 
-Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit.
+Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit.
 
 Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
 
@@ -93,7 +93,7 @@ Gelingt ein Schritt nicht, bleibt der Entwurf ohne Nummer, und im Nummernkreis e
 2. **Anschriften eingefroren:** Absender aus den Firmendaten (bzw. der [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift)) und Kunde aus dem Kontakt werden mit der Rechnung gespeichert; spätere Änderungen am Kontakt ändern sie nicht.
 3. **PDF und XML:** PDF/A-3 aus dem Layout der Belegart ([Eigene Belegvorlagen](belegvorlagen.md)) und die E-Rechnung im gewählten Format. Beide werden nie neu erzeugt.
 4. **Buchung:** Haben legt den Buchungssatz an ([Buchungen](rechnungen-buchungen.md#buchungen)), [mit Ausnahmen](#ohne-buchung).
-5. **Gesperrt und versiegelt:** Rechnung, Positionen und [Anhänge](rechnungen-versenden.md#zusätzliche-anhänge) lassen sich nicht mehr ändern oder löschen; das Siegel schließt die Anhänge ein ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)).
+5. **Gesperrt und versiegelt:** Rechnung, Positionen und [Anhänge](rechnungen-versenden.md#zusätzliche-anhänge) lassen sich nicht mehr ändern oder löschen; das Siegel schließt die Anhänge ein ([Manipulationserkennung](buchhaltung-siegel.md)).
 
 ### Ohne Buchung
 

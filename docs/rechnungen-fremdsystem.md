@@ -34,9 +34,9 @@ Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistun
 
 ### Kostenstellen
 
-Sind [Kostenstellen](buchhaltung.md#kostenstellen) angelegt, wählst du unter **Kostenstellen** KOST1 und KOST2. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern.
+Sind [Kostenstellen](buchhaltung-kostenstellen.md) angelegt, wählst du unter **Kostenstellen** KOST1 und KOST2. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern.
 
-Mit [Sphären](buchhaltung.md#sphären) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
+Mit [Sphären](buchhaltung-sphaeren.md) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
 
 ### Nummer
 
@@ -67,7 +67,7 @@ Die Rückfrage nennt Nummer, Kunde, Steuerbehandlung, Kostenstellen (ohne Kennun
 - Im PDF steckt eine E-Rechnung, die kein Storno und keine Rechnungskorrektur ist und zu der Haben keinen Hinweis zeigt.
 - Der Kunde steht fest, als nicht archivierter Kontakt, der zum Käufer auf der E-Rechnung passt, oder als [Sammelkontakt](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden), den die Angaben der REST-API nennen.
 - Die E-Rechnung oder die Angaben der REST-API nennen ein Fälligkeitsdatum und ein Leistungsdatum oder einen Leistungszeitraum.
-- Bei eingeschalteten [Sphären](buchhaltung.md#sphären) nennen die Angaben der REST-API eine KOST1 mit Sphäre.
+- Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) nennen die Angaben der REST-API eine KOST1 mit Sphäre.
 - Die Nummer gibt es in Haben noch nicht; tragen mehrere Rechnungen dieselbe Nummer, übernimmt Haben nur die erste, die sonst eindeutig ist.
 - Die Steuer lässt nur eine Behandlung zu: regulär zu 19 % oder 7 % (Steuerkategorie S), als Kleinunternehmer § 19 UStG (Kategorie E).
 - Bei einem Kunden in einem anderen EU-Land, außer mit § 19 UStG, sagen die Angaben der REST-API, ob er [Privatkunde](rechnungen-eu-privatkunden.md) ist und was er bekommt.

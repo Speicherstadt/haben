@@ -5,7 +5,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /*
  * #530 (aus der Doku-Prüfung in PR #3127): Ein voll abgeschriebenes, weiter privat genutztes Fahrrad hat Umsatzsteuer auf
  * die Privatnutzung, und die rechnet Haben nur für eine Anlage im Verzeichnis. Übernommen mit Restbuchwert 0 € steht sie
- * in Kz 81 und ist zu buchen (docs/anlagen.md, „Übernahme aus einer anderen Buchhaltung“).
+ * in Kz 81 und ist zu buchen (docs/anlagen-uebernehmen.md, „Übernahme aus einer anderen Buchhaltung“).
  */
 
 describe.skipIf(!testDatabaseUrl)("Voll abgeschriebenes Fahrrad übernehmen (Postgres)", () => {

@@ -7,7 +7,7 @@ description: >-
 
 # In Mein ELSTER mit der Erweiterung abgeben
 
-Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab. Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein: für Umsatzsteuer-Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und den Gewinn in der Einkommensteuererklärung, nicht für die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr). Die anderen Wege stehen unter [Abgabe an ELSTER](elster-abgabe.md#über-mein-elster).
+Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab. Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein: für Umsatzsteuer-Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und den Gewinn in der Einkommensteuererklärung, nicht für die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr). Die anderen Wege stehen unter [Abgabe an ELSTER](elster-mein-elster.md#über-mein-elster).
 
 ## Wie es funktioniert
 
@@ -47,7 +47,7 @@ In Firefox lädst du das ZIP unter `about:debugging#/runtime/this-firefox` mit *
 3. In Mein ELSTER das Formular für denselben Zeitraum öffnen (Formulare und Leistungen › Formular › Jahr), „Ohne Datenübernahme fortfahren“, bei Jahreserklärungen die Anlagen wählen.
 4. Seite für Seite durchgehen. Auf jeder Seite trägt die Erweiterung ein, was dorthin gehört, rahmt die Felder grün und zeigt unten rechts eine Leiste (siehe [unten](#was-die-leiste-zeigt)).
 5. Nach der letzten Seite in Mein ELSTER **Prüfen**, Fehler und Hinweise mit Haben abgleichen und selbst **Absenden**.
-6. Das Übermittlungsprotokoll herunterladen. Danach [vermerkst du die Abgabe](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) in Haben, für die [Voranmeldung](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) wie für eine [Jahreserklärung](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken).
+6. Das Übermittlungsprotokoll herunterladen. Danach [vermerkst du die Abgabe](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken) in Haben, für die [Voranmeldung](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) wie für eine [Jahreserklärung](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken).
 
 Hast du eine Seite verlassen und kommst zurück, trägt die Erweiterung erneut ein; was schon gleich ist, lässt sie stehen. „Erneut eintragen“ in der Leiste wiederholt das für die offene Seite.
 
@@ -69,9 +69,9 @@ Die Werte enthalten Monat und Kennzahlen. Auf der Startseite des Formulars wähl
 
 ### Einkommensteuer
 
-Für die Einkommensteuer liefert Haben den Gewinn aus der Anlage EÜR oder den steuerlichen Bilanzgewinn des Jahres mit Einkunftsart und Tätigkeit, für Anlage S oder G ([Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer)). Mein ELSTER füllt die Erklärung aus der Vorjahresabgabe vor; die Erweiterung zeigt einen solchen Wert als **abweichend**, wenn Haben etwas anderes hat, und überschreibt ihn nur auf deinen Klick.
+Für die Einkommensteuer liefert Haben den Gewinn aus der Anlage EÜR oder den steuerlichen Bilanzgewinn des Jahres mit Einkunftsart und Tätigkeit, für Anlage S oder G ([Für die Einkommensteuer](jahreserklaerung-einkommensteuer.md#für-die-einkommensteuer)). Mein ELSTER füllt die Erklärung aus der Vorjahresabgabe vor; die Erweiterung zeigt einen solchen Wert als **abweichend**, wenn Haben etwas anderes hat, und überschreibt ihn nur auf deinen Klick.
 
-Mit mehreren Betrieben kopiert Haben den Gewinn nicht ([Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer)).
+Mit mehreren Betrieben kopiert Haben den Gewinn nicht ([Für die Einkommensteuer](jahreserklaerung-einkommensteuer.md#für-die-einkommensteuer)).
 
 Die Anlagen **S** und **G** führt Mein ELSTER je Person, mit dem Namen in der Überschrift: „Anlage S (Erika Muster)“. Haben gibt deinen Namen aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben) mit; die Erweiterung trägt den Gewinn nur auf deine Anlage ein, bei Zusammenveranlagung nicht auf die des Ehegatten. Stimmen die Namen in Haben und Mein ELSTER nicht überein, erkennt sie die Person nicht und listet die Werte unter „gehört zur Anlage einer anderen Person“.
 
