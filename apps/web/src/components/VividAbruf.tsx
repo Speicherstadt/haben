@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Data } from "../routes/_app/-bank-daten.ts";
 import { disconnectVivid, syncVivid } from "../server/functions/vivid.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -54,6 +54,9 @@ export function useVividAbruf({ connections }: Data["vivid"]) {
   const { meldungen, setMeldungen, melden, run } = useMeldungen(setBusy, (_id, text) => mitVivid(text));
   const [dialog, setDialog] = useState<{ verbindung: VividVerbindung | null } | null>(null);
   const [trennt, setTrennt] = useState<VividVerbindung | null>(null);
+  // „Alle abrufen“ fragt vorher Enable Banking: Bis Vivid dran ist, kann „Zugang ändern“ die Verbindung ersetzt oder „Trennen“ sie gelöscht haben
+  const aktuell = useRef(connections);
+  aktuell.current = connections;
 
   const abrufen = (c: VividVerbindung, dazu?: boolean) =>
     run(
@@ -68,7 +71,7 @@ export function useVividAbruf({ connections }: Data["vivid"]) {
   /** Ruft alle Verbindungen nacheinander ab, deren Konten nicht alle stillgelegt oder ausgeschlossen sind */
   async function alleAbrufen() {
     setMeldungen([]);
-    for (const c of connections.filter((c) => c.accounts.some((a) => !a.ohneAbruf))) await abrufen(c, true);
+    for (const c of aktuell.current.filter((c) => c.accounts.some((a) => !a.ohneAbruf))) await abrufen(c, true);
   }
 
   const bereich = (
