@@ -160,6 +160,23 @@ describe.skipIf(!testDatabaseUrl)("Eigene Erlöskonten an Rechnungen (Postgres, 
     );
   });
 
+  it.each(["SKR03", "SKR04"] as const)("%s: eine Teilzahlung rundet in der EÜR wie ohne eigenes Konto", async (kontenrahmen) => {
+    const teilzahlung = async (k: Konten) => {
+      const { id } = await beleg([
+        { netto: 1_000, satz: 1900 },
+        { netto: 1_000, satz: 1900, konto: k.workshops },
+        { netto: 1_500, satz: 0 },
+      ]);
+      await zahle(id, 1_002, "2026-09-20");
+      return (await u.reports.euerForYear(2026)).einnahmen.map(({ key, amount }) => [key, amount]);
+    };
+    await firma(u, { kontenrahmen, versteuerung: "soll" });
+    const ohne = await teilzahlung({});
+    await grundstand(u);
+    await firma(u, { kontenrahmen, versteuerung: "soll" });
+    expect(await teilzahlung(await konten(kontenrahmen))).toEqual(ohne);
+  });
+
   it("nach dem Storno steht jedes Erlöskonto auf null, auch nach einem Wechsel des Kontenrahmens auf dem Elternkonto", async () => {
     const { workshops } = await konten("SKR03");
     const zeilen: Position[] = [
