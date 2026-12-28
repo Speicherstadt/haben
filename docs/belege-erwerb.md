@@ -34,7 +34,7 @@ Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkont
 
 ## Als Kleinunternehmer
 
-Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware; für Ware aus der Zeit vor oder nach einem [Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer) zählt der Tag der Lieferung. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
+Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. Nach einem [Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer) zählt, was du am Tag der Lieferung warst. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
 
 - Du hast dem Händler deine **USt-IdNr.** genannt. Das gilt dann mindestens zwei Kalenderjahre für alle Wareneinkäufe aus der EU.
 - Deine Wareneinkäufe aus der EU lagen im Vorjahr über **12.500 €** netto oder liegen dieses Jahr voraussichtlich darüber (Erwerbsschwelle). Dienstleistungen zählen nicht mit.
