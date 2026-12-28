@@ -4845,6 +4845,20 @@
       "when": 1798487375292,
       "tag": "0691_angebote_laufend",
       "breakpoints": true
+    },
+    {
+      "idx": 692,
+      "version": "7",
+      "when": 1798494604858,
+      "tag": "0692_zustellberichte",
+      "breakpoints": true
+    },
+    {
+      "idx": 693,
+      "version": "7",
+      "when": 1798494611781,
+      "tag": "0693_zustellberichte_trigger",
+      "breakpoints": true
     }
   ]
 }
