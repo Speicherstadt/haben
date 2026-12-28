@@ -48,10 +48,11 @@ const zeile = (felder: Record<string, unknown> = {}) => ({
   ...felder,
 });
 
-function karte(weiterberechnung: Record<string, unknown> | null, { inhaber = true, klick = 0 } = {}): string {
+function karte(weiterberechnung: Record<string, unknown> | null, { inhaber = true, klick = 0, storniert = false } = {}): string {
   const data = {
     document: { id: "b1" },
     positionen: [{ description: "Access Points" }],
+    cancellation: storniert ? { postingDate: "2026-12-28" } : null,
     weiterberechnung: weiterberechnung && { cost: 100_000, recharges: [], fromReplaced: [], ...weiterberechnung },
   } as unknown as Props["data"];
   return renderToStaticMarkup(createElement(BelegWeiterberechnung, { data, inhaber, klick })).replaceAll("\u00a0", " ");
@@ -112,7 +113,7 @@ describe("Weiterberechnung am Beleg (#1519)", () => {
   });
 
   it("am stornierten Beleg ist Offenes entfallen und nur noch zu entfernen", () => {
-    const html = karte({ cost: null, recharges: [zeile()] });
+    const html = karte({ cost: null, recharges: [zeile()] }, { storniert: true });
     expect(text(html)).toContain("Der Beleg ist storniert: Offenes entfällt, Abgerechnetes bleibt auf der Rechnung.");
     expect(html).toContain("Entfallen");
     expect(html).toContain(">Entfernen</button>");
@@ -124,6 +125,12 @@ describe("Weiterberechnung am Beleg (#1519)", () => {
     const html = karte({ fromReplaced: [zeile({ invoiceId: "r1", invoiceNumber: "2026-004", invoiceStatus: "final" })] });
     expect(text(html)).toContain("5 Stk. Access Point an Nordwerk Software GmbH ( Rechnung 2026-004 )");
     expect(html).toContain('<a href="/rechnungen/r1">Rechnung 2026-004</a>');
+  });
+
+  it("als Anlagegut oder ganz privat neu erfasst, heißt der gebuchte Beleg nicht storniert", () => {
+    const html = karte({ cost: null, fromReplaced: [zeile({ invoiceId: "r1", invoiceNumber: "2026-004", invoiceStatus: "final" })] });
+    expect(html).not.toContain("Der Beleg ist storniert");
+    expect(text(html)).toContain("Dieser Beleg hat keinen Aufwand, der sich weiterberechnen lässt.");
   });
 });
 

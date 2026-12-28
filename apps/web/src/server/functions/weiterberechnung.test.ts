@@ -76,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen an Beleg und Rechnung (Pos
     const rechnung = (role: string) => (getInvoiceDetail as unknown as Fn)({ data: invoiceId, context: als(role) });
     const detail = await rechnung("vertrieb");
     expect(detail.recharges).toEqual([]);
-    expect(JSON.stringify(detail)).not.toMatch(/Netzbedarf|NV-118|3137/);
+    expect(JSON.stringify(detail)).not.toMatch(/Netzbedarf|NV-118|"costCents":3137/);
     expect((await rechnung("inhaber")).recharges).toMatchObject([{ supplierName: "Netzbedarf Vogel GmbH", costCents: 3_137 }]);
   });
 

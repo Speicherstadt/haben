@@ -161,7 +161,7 @@ export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahm
       /** Vorlagegrundlagen (#3298): Chips „In Vorlage“ und „Abgelegt“ nur mit Treffern */
       inVorlage: filterBelege(alle, "in-vorlage").length,
       abgelegt: filterBelege(alle, "abgelegt").length,
-      /** Angelegt und noch nicht abgerechnet (#1519), für den Chip „Weiterberechnung offen“ */
+      /** Angelegt und noch nicht abgerechnet (#1519), für den Chip „Abzurechnen“ */
       weiterberechnungOffen: filterBelege(alle, "weiterberechnung-offen").length,
       /** Nach dem Filter, vor der Suche: Ist das 0, sagt die Liste etwas zum Filter statt zur Suche */
       gefiltert: gefiltert.length,

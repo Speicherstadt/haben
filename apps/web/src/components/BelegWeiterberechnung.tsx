@@ -49,6 +49,7 @@ export function BelegWeiterberechnung({ data, inhaber, klick }: { data: Detail; 
       key={doc.id}
       documentId={doc.id}
       daten={weiterberechnung}
+      storniert={data.cancellation !== null}
       inhaber={inhaber}
       klick={klick}
       vorschlag={positionen.length === 1 ? (positionen[0]?.description ?? "") : ""}
@@ -57,7 +58,7 @@ export function BelegWeiterberechnung({ data, inhaber, klick }: { data: Detail; 
 }
 
 /** Welches Formular der Karte offen ist: „neu“ oder die id der Zeile, die es ändert. Ein Klick im Menü des Belegs öffnet „neu“ */
-function useFormular(klick: number, frei: number) {
+function useFormular(klick: number, frei: number, { cost, recharges }: Weiterberechnung) {
   const karte = useRef<HTMLElement>(null);
   const [offen, setOffen] = useState<string | null>(klick > 0 && frei > 0 ? "neu" : null);
   const [bedient, setBedient] = useState(klick);
@@ -69,18 +70,22 @@ function useFormular(klick: number, frei: number) {
   useEffect(() => {
     if (klick > 0) karte.current?.querySelector<HTMLElement>("form input")?.focus();
   }, [klick]);
-  return { karte, offen, setOffen };
+  // Nach dem Storno des Belegs oder ohne die Zeile (in einem anderen Tab entfernt oder abgerechnet) gilt es nicht mehr
+  const gilt = cost !== null && (offen === "neu" || recharges.some((r) => r.id === offen && !r.invoiceId));
+  return { karte, offen: gilt ? offen : null, setOffen };
 }
 
 function WeiterberechnungKarte({
   documentId,
   daten,
+  storniert,
   inhaber,
   klick,
   vorschlag,
 }: {
   documentId: string;
   daten: Weiterberechnung;
+  storniert: boolean;
   inhaber: boolean;
   klick: number;
   /** Bezeichnung für das leere Formular: die Beschreibung der einzigen Position des Belegs */
@@ -92,7 +97,7 @@ function WeiterberechnungKarte({
   const schreiben = useBereichAktiv("rechnungserstellung");
   const { cost, recharges, fromReplaced } = daten;
   const frei = cost === null ? 0 : freeCost(cost, recharges);
-  const { karte, offen, setOffen } = useFormular(klick, frei);
+  const { karte, offen, setOffen } = useFormular(klick, frei, daten);
   const [loeschen, setLoeschen] = useState<Zeile | null>(null);
   const [abrechnen, setAbrechnen] = useState<Zeile | null>(null);
   const hinzufuegen = useRef<HTMLButtonElement>(null);
@@ -125,7 +130,11 @@ function WeiterberechnungKarte({
       <div className="stack" style={{ gap: 4 }}>
         <h2 id="weiterberechnung-titel">Weiterberechnung an Kunden</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          {cost === null ? "Der Beleg ist storniert: Offenes entfällt, Abgerechnetes bleibt auf der Rechnung." : `${rechargeStand(cost, recharges)}.`}
+          {storniert
+            ? "Der Beleg ist storniert: Offenes entfällt, Abgerechnetes bleibt auf der Rechnung."
+            : cost === null
+              ? "Dieser Beleg hat keinen Aufwand, der sich weiterberechnen lässt."
+              : `${rechargeStand(cost, recharges)}.`}
         </p>
       </div>
       {fromReplaced.length > 0 && <SchonAbgerechnet zeilen={fromReplaced} inhaber={inhaber} />}
@@ -140,7 +149,7 @@ function WeiterberechnungKarte({
               <WeiterberechnungZeile
                 key={zeile.id}
                 zeile={zeile}
-                entfallen={cost === null}
+                entfallen={storniert}
                 inhaber={inhaber}
                 schreiben={schreiben}
                 gesperrt={busy}

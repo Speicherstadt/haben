@@ -109,7 +109,7 @@ describe("Vorlagegrundlagen (#3298)", () => {
     expect(filterBelege(belege, "gebucht").map((d) => d.id)).toEqual(["gebucht", "wartend"]);
   });
 
-  it("filterBelege: „Weiterberechnung offen“ zeigt nur Belege mit offener Weiterberechnung (#1519)", () => {
+  it("filterBelege: „Abzurechnen“ zeigt nur Belege mit offener Weiterberechnung (#1519)", () => {
     const mitWeiterberechnung = [
       { id: "offen", status: "gebucht" as const, weiterberechnungOffen: true },
       { id: "abgerechnet", status: "gebucht" as const, weiterberechnungOffen: false },

@@ -5,7 +5,7 @@
  * (#2872); „Alle“ steht deshalb ausdrücklich als `alle` in der Adresse. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“
  * bleiben. „Kein Beleg“ sind die ungebuchten, die laut KI gar kein Beleg sind (#2353); sie zählen auch zu „Zu prüfen“.
  * „In Vorlage“ und „Abgelegt“ sind die Vorlagegrundlagen (#3298): abgeleitet bzw. gespeichert, beide ungebucht.
- * „Weiterberechnung offen“ sind gebuchte Belege mit angelegten, noch nicht abgerechneten Weiterberechnungen (#1519).
+ * „Abzurechnen“ sind gebuchte Belege mit angelegten, noch nicht abgerechneten Weiterberechnungen (#1519).
  * „Offen im Zeitraum“ ist der Filter aus dem BWA-Hinweis (#3400): ungebucht, Datum im Zeitraum oder ohne Datum.
  */
 export type BelegFilter = "alle" | "pruefen" | "kein-beleg" | "gebucht" | "in-vorlage" | "abgelegt" | "weiterberechnung-offen" | "unvollstaendig";

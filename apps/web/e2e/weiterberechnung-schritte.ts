@@ -59,7 +59,8 @@ export async function weiterberechnen(page: Page, sql: postgres.Sql, documentId:
   await anlegen(page, { kunde: "Nordwerk Software GmbH", menge: "5", anteil: "50", preis: "12" });
   await expect(karte(page)).toContainText(/0,00\s€ von 100,00\s€ Kosten weiterberechnet, 50,00\s€ noch abzurechnen, 50,00\s€ frei/);
 
-  // Die einzige entfernt: Die Karte bleibt mit der Meldung stehen, der Fokus geht auf sie
+  // Nach dem Neuladen die einzige entfernt: Die Karte bleibt mit der Meldung stehen, der Fokus geht auf sie
+  await gehe(page, `/belege/${documentId}`);
   await karte(page).getByRole("button", { name: "Aktionen für 5 Stk. Access Point an Nordwerk Software GmbH" }).click();
   await page.getByRole("menuitem", { name: "Entfernen" }).click();
   await page.getByRole("dialog", { name: "Weiterberechnung entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
@@ -104,6 +105,10 @@ export async function weiterberechnen(page: Page, sql: postgres.Sql, documentId:
   await rechnungen.deleteDraft("e2e-storno", entwurf);
   await gehe(page, `/belege/${documentId}`);
   await expect(karte(page)).toContainText(/50,00\s€ von 100,00\s€ Kosten weiterberechnet, 50,00\s€ noch abzurechnen/);
+  // Ein offenes Formular schließt der Storno: Die Zeile zeigt danach „Entfallen“
+  await karte(page).getByRole("button", { name: "Aktionen für 5 Stk. Access Point an Nordwerk Software GmbH" }).click();
+  await page.getByRole("menuitem", { name: "Ändern" }).click();
+  await expect(page.getByRole("form", { name: "Weiterberechnung ändern" })).toBeVisible();
   await page.getByRole("button", { name: "Beleg stornieren", exact: true }).click();
   const storno = page.getByRole("dialog", { name: "Beleg stornieren?" });
   await expect(storno).toContainText(
