@@ -112,7 +112,8 @@ type ReferenceConfirmation = Parameters<typeof referencesFromConfirmation>[0];
 
 /**
  * Referenzen einer Rechnung aus Lieferscheinen (#3546, #688). EN 16931 kennt jede je Rechnung höchstens einmal: Sie steht nur da,
- * wenn sie für alle Lieferscheine gilt. Einer ohne Bestätigung bekommt Bestellung und Vertrag vom Kunden.
+ * wenn sie für alle Lieferscheine gilt, das Abrechnungsobjekt (BT-18) nur mit gleichem Kennungsschema. Einer ohne Bestätigung
+ * bekommt Bestellung und Vertrag vom Kunden.
  */
 export function referencesFromDeliveryNotes(
   notes: { number: string; confirmation: ReferenceConfirmation | undefined }[],
@@ -120,7 +121,8 @@ export function referencesFromDeliveryNotes(
 ): ReferenzWerte {
   const each = notes.map(({ confirmation }) => (confirmation ? referencesFromConfirmation(confirmation, contact) : referenzWerte(kontaktReferenzen(contact))));
   const [first] = each;
-  const common = jeReferenz((feld) => (first && each.every((references) => references[feld] === first[feld]) ? first[feld] : ""));
+  const same = (feld: keyof ReferenzWerte) => each.every((references) => references[feld] === first?.[feld]);
+  const common = jeReferenz((feld) => (first && same(feld) && (feld !== "invoicedObjectIdentifier" || same("invoicedObjectScheme")) ? first[feld] : ""));
   return { ...common, despatchAdviceReference: notes.length === 1 ? notes[0]!.number : "" };
 }
 

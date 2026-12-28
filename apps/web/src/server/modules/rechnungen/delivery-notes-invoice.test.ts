@@ -189,6 +189,32 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       expect(inhalt).not.toContain("Los ");
     });
 
+    it("gleiche Nummer des Abrechnungsobjekts nach verschiedenen Schemata bezeichnet Verschiedenes: keine davon", async () => {
+      const a = await ausAngebot({ invoicedObjectIdentifier: "4711", invoicedObjectScheme: "AVE" });
+      const b = await ausAngebot({ invoicedObjectIdentifier: "4711", invoicedObjectScheme: "MG" }, [KABEL]);
+      const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+      const ls2 = await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 40_000 }]);
+      expect(await abrechnen(ls1.id, ls2.id)).toMatchObject({ invoicedObjectIdentifier: null, invoicedObjectScheme: null });
+    });
+
+    it("eine Kopie nennt weder Lieferschein noch Wareneingang der alten Lieferung, der Ersatz beide", async () => {
+      const a = await ausAngebot({ contractReference: "V-7" });
+      const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+      const entwurf = await abrechnen(ls.id);
+      await speichern(entwurf.id, (input) => ({ ...input, receivingAdviceReference: "WE-5501" }));
+      const invoice = await fest(entwurf.id);
+      expect(await r.copyInvoice(actor, invoice.id, heute)).toMatchObject({
+        contractReference: "V-7",
+        despatchAdviceReference: "",
+        receivingAdviceReference: null,
+      });
+      await r.cancelInvoice(actor, invoice.id, heute);
+      expect(await r.copyInvoice(actor, invoice.id, heute, { replacement: true })).toMatchObject({
+        despatchAdviceReference: ls.number,
+        receivingAdviceReference: "WE-5501",
+      });
+    });
+
     it("freier Lieferschein: Bestellung und Vertrag kommen vom Kunden", async () => {
       await vorgabe();
       const ls = await frei();
