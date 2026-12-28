@@ -128,7 +128,16 @@ test("verlangt den Schlüssel, bevor Haben Vivid fragt, und meldet einen, den Vi
   expect(api.anfragen).toHaveLength(0);
   await dialog().getByLabel("API-Schlüssel").fill("vivid_sk_v1_falsch");
   await dialog().getByRole("button", { name: "Verbinden" }).click();
-  await expect(dialog().getByRole("alert")).toHaveText("Vivid hat den Schlüssel nicht angenommen: Der API-Schlüssel ist ungültig.");
+  // Am Feld statt unter dem Formular: Dort verdeckte ihn auf kleinen Bildschirmen die Knopfzeile
+  const schluesselFeld = dialog().getByLabel("API-Schlüssel");
+  await expect(schluesselFeld).toHaveAccessibleDescription(/^Vivid hat den Schlüssel nicht angenommen: Der API-Schlüssel ist ungültig\./);
+  await expect(schluesselFeld).toBeFocused();
+  await schluesselFeld.fill("Bearer vivid_sk_v1_e2e");
+  await expect(dialog().getByText("Vivid hat den Schlüssel nicht angenommen", { exact: false })).toHaveCount(0);
+  const bisher = api.anfragen.length;
+  await dialog().getByRole("button", { name: "Verbinden" }).click();
+  await expect(schluesselFeld).toHaveAccessibleDescription(/^Trag den API-Schlüssel ohne „Bearer“ und ohne Leerzeichen ein\./);
+  expect(api.anfragen).toHaveLength(bisher);
 });
 
 test("verbindet, legt je Konto eine Zeile an und holt die gebuchten Umsätze ohne die vorgemerkte Zahlung", async () => {
@@ -161,7 +170,7 @@ test("ein Fehler steht nur an der Zeile seines Kontos", async () => {
   api.ruecklageGesperrt = true;
   await abrufKnopf(HAUPTKONTO).click();
   await expect(zeile(RUECKLAGE)).toContainText("Fehlgeschlagen");
-  await expect(zeile(RUECKLAGE)).toContainText("HTTP 404 (not_found)");
+  await expect(zeile(RUECKLAGE)).toContainText("Vivid hat die Anfrage abgelehnt (HTTP 404, not_found).");
   await expect(zeile(HAUPTKONTO)).toContainText("Aktiv");
   api.ruecklageGesperrt = false;
   await abrufKnopf(RUECKLAGE).click();
@@ -183,7 +192,7 @@ test("ein abgelaufener Schlüssel steht an beiden Zeilen; „Zugang ändern“ e
   await expect(zeile(HAUPTKONTO)).toContainText("Aktiv");
   await expect(zeile(RUECKLAGE)).toContainText("Aktiv");
   // Der Knopf an der Zeile ist mit dem Fehler weg, deshalb steht der Fokus auf der Meldung
-  await expect(meldungen().getByText("Vivid verbunden: 0 neue Umsätze.")).toBeFocused();
+  await expect(meldungen().getByText("Vivid-Zugang geändert: 0 neue Umsätze.")).toBeFocused();
 });
 
 test("„Zugang ändern“ aus dem Menü gibt den Fokus an das Menü zurück", async () => {
@@ -192,7 +201,7 @@ test("„Zugang ändern“ aus dem Menü gibt den Fokus an das Menü zurück", a
   await aendern.getByLabel("API-Schlüssel").fill(NEUER_SCHLUESSEL);
   await aendern.getByRole("button", { name: "Zugang ändern" }).click();
   await expect(aendern).toHaveCount(0);
-  await expect(meldungen().getByText("Vivid verbunden: 0 neue Umsätze.")).toBeVisible();
+  await expect(meldungen().getByText("Vivid-Zugang geändert: 0 neue Umsätze.")).toBeVisible();
   await expect(zeile(HAUPTKONTO).getByRole("button", { name: `Weitere Aktionen für ${HAUPTKONTO}` })).toBeFocused();
 });
 

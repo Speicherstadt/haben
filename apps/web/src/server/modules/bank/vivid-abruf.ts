@@ -31,7 +31,8 @@ import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { vividStart } from "./vivid-start.ts";
 import { speichernMitVormerkungen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
-import { type AbrufAusloeser, type AbrufBezug, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
+import { formatDate } from "../../../lib/format.ts";
+import { type AbrufAusloeser, type AbrufBezug, bereinigeMeldung, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 
 /*
  * Kontoabruf über die Vivid Business API (#1393): je Konto alle Umsätze, die Vivid herausgibt, als Lieferung des
@@ -66,6 +67,9 @@ interface VividLaufErgebnis extends VividErgebnis {
   /** Der Abruf lief, ein Konto wurde aber wegen eines Konflikts angehalten */
   konflikt: boolean;
 }
+
+/** Die Meldung bleibt an der Verbindung und im Audit-Log stehen, deshalb wie im Abrufprotokoll ohne Zugangsdaten und gekürzt */
+const meldungAus = (error: unknown): string => bereinigeMeldung(fehlertext(error)) ?? "Unbekannter Fehler";
 
 const umsaetze = (n: number) => `${n} ${n === 1 ? "neuer Umsatz" : "neue Umsätze"}`;
 
@@ -115,12 +119,14 @@ async function kontoAbrufen({ actor, api, now, today }: Lauf, account: BankConne
   const { from, gekappt } = vividStart(account, await abgedecktBis(db, account.bankAccountId, "vivid", account.syncedTo), today);
   const beginn = {
     ...bisher,
-    hinweise: gekappt ? [`${account.name}: Umsätze vom ${gekappt} bis vor dem ${from} liegen außerhalb des 90-Tage-Fensters von Vivid.`] : [],
+    hinweise: gekappt
+      ? [`${account.name}: Umsätze vom ${formatDate(gekappt)} bis vor dem ${formatDate(from)} liegen außerhalb des 90-Tage-Fensters von Vivid.`]
+      : [],
     unvollstaendig: gekappt !== null,
   };
   const transactions = await api.transactions(account.uid).catch((error: unknown) => {
     if (vividZugangAbgelehnt(error)) throw error;
-    return fehlertext(error);
+    return meldungAus(error);
   });
   if (typeof transactions === "string") return { ...beginn, ...angehalten(transactions) };
   const fetchId = randomBytes(8).toString("hex");
@@ -195,9 +201,10 @@ async function vividAbrufenMitVerbindung(
       ergebnisse.push(await kontoAbrufen({ actor, api, now, today }, account, bekannt.get(account.uid)));
     }
   } catch (error) {
-    const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
+    const grund = meldungAus(error);
+    const meldung = `Abruf fehlgeschlagen: ${grund}`;
     // Abgelehnter Schlüssel: Der Hintergrund versucht es nicht wieder, bis jemand einen neuen einträgt
-    await abschliessen({ lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) }, meldung);
+    await abschliessen({ lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) }, grund);
     return { ok: false, meldung, konflikt: false, ...summe() };
   }
   const fehler = ergebnisse.flatMap((e) => e.fehler ?? []).join(" ") || null;

@@ -9,7 +9,7 @@ import { fakeVivid, konto, umsatz, zeit } from "./test-vivid.ts";
 const ACTOR = "test-user";
 const IBAN_HAUPT = "DE89370400440532013000";
 const IBAN_RUECKLAGE = "DE02120300000000202051";
-const NICHT_GEFUNDEN = "HTTP 404 (not_found)";
+const NICHT_GEFUNDEN = "Vivid hat die Anfrage abgelehnt (HTTP 404, not_found).";
 
 describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)", () => {
   let vivid: typeof import("./vivid.ts");
@@ -90,6 +90,22 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     expect(await fehlerJeZeile()).toEqual({ "konto-haupt": null, "konto-ruecklage": NICHT_GEFUNDEN });
   });
 
+  it("gespeichert wird die Meldung wie im Abrufprotokoll: ohne den Schlüssel und gekürzt", async () => {
+    const schluessel = "vivid_sk_v1_wiederholt";
+    const meldung = `HTTP 400 (${schluessel} ${"x".repeat(10_000)})`;
+    const gespeichert = async () => {
+      const [zeile] = await sql`select last_error as verbindung, accounts from vivid_connections`;
+      const texte = [zeile!.verbindung, ...zeile!.accounts.map((a: { lastError?: string }) => a.lastError)].filter(Boolean) as string[];
+      return { anzahl: texte.length, mitSchluessel: texte.some((x) => x.includes(schluessel)), laengster: Math.max(...texte.map((x) => x.length)) };
+    };
+    api.state.fehlerAmKonto["konto-ruecklage"] = new VividApiError(meldung, 400, null, "/api/v1/transactions/list");
+    await abrufen("2026-11-20");
+    expect(await gespeichert()).toEqual({ anzahl: 2, mitSchluessel: false, laengster: expect.toSatisfy((n: number) => n < 5000) });
+    api.state.abgelehnt = new VividApiError(meldung, 400, null, "/api/v1/accounts/current/list");
+    await abrufen("2026-11-20");
+    expect(await gespeichert()).toEqual({ anzahl: 3, mitSchluessel: false, laengster: expect.toSatisfy((n: number) => n < 5000) });
+  });
+
   it("auch wenn Vivid ein Konto nicht mehr nennt; der nächste gelungene Abruf nimmt den Fehler weg", async () => {
     const alle = api.state.accounts;
     api.state.accounts = alle.filter((k) => k.id !== "konto-ruecklage");
@@ -105,13 +121,17 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
 
   it("ein abgelehnter Schlüssel und ein Ausfall von Vivid stehen an jeder Zeile des Zugangs", async () => {
     for (const fehler of [
-      new VividApiError("HTTP 503 (service_unavailable)", 503, "service_unavailable", "/api/v1/accounts/current/list"),
+      new VividApiError(
+        "Vivid hat gerade eine Störung (HTTP 503, service_unavailable). Versuche es später noch einmal.",
+        503,
+        "service_unavailable",
+        "/api/v1/accounts/current/list",
+      ),
       new VividApiError("Der API-Schlüssel ist abgelaufen.", 401, "key_expired", "/api/v1/accounts/current/list"),
     ]) {
       api.state.abgelehnt = fehler;
       await abrufen("2026-11-20");
-      const meldung = `Abruf fehlgeschlagen: ${fehler.message}`;
-      expect(await fehlerJeZeile()).toEqual({ "konto-haupt": meldung, "konto-ruecklage": meldung });
+      expect(await fehlerJeZeile()).toEqual({ "konto-haupt": fehler.message, "konto-ruecklage": fehler.message });
     }
   });
 
@@ -122,13 +142,16 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     expect(await abrufen("2026-11-21")).toMatchObject({ ok: false, neu: 1 });
     expect(await anzahl(IBAN_HAUPT)).toBe(3);
     expect(await stand()).toEqual({ "konto-haupt": "2026-11-21", "konto-ruecklage": "2026-11-20" });
-    const meldung = `Abruf fehlgeschlagen: ${abgelehnt.message}`;
-    expect(await fehlerJeZeile()).toEqual({ "konto-haupt": meldung, "konto-ruecklage": meldung });
+    expect(await fehlerJeZeile()).toEqual({ "konto-haupt": abgelehnt.message, "konto-ruecklage": abgelehnt.message });
   });
 
   it("ein neuer Schlüssel ersetzt den abgelehnten: dieselben Konten, derselbe Stand, kein Umsatz doppelt", async () => {
     const [alt] = await vivid.listVividConnections();
-    expect(await vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_neu" }, zeit("2026-11-21"))).toMatchObject({ ok: true, neu: 0 });
+    expect(await vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_neu" }, zeit("2026-11-21"))).toMatchObject({
+      ok: true,
+      neu: 0,
+      meldung: "Vivid-Zugang geändert: 0 neue Umsätze.",
+    });
     const verbindungen = await vivid.listVividConnections();
     expect(verbindungen).toHaveLength(1);
     expect(verbindungen[0]!.id).not.toBe(alt!.id);

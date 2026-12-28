@@ -196,9 +196,18 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
 
   it("lässt den Status bei einem Ausfall von Vivid, der nächste Lauf versucht es wieder", async () => {
     await sql`update vivid_connections set status = 'aktiv', last_sync_at = null`;
-    api.state.abgelehnt = new VividApiError("HTTP 503 (service_unavailable)", 503, "service_unavailable", "/api/v1/accounts/current/list");
+    api.state.abgelehnt = new VividApiError(
+      "Vivid hat gerade eine Störung (HTTP 503, service_unavailable). Versuche es später noch einmal.",
+      503,
+      "service_unavailable",
+      "/api/v1/accounts/current/list",
+    );
     const lauf = await abruf.runDueVividSyncs(new Date());
-    expect(lauf).toEqual({ synced: 1, added: 0, errors: ["Vivid: Abruf fehlgeschlagen: HTTP 503 (service_unavailable)"] });
+    expect(lauf).toEqual({
+      synced: 1,
+      added: 0,
+      errors: ["Vivid: Abruf fehlgeschlagen: Vivid hat gerade eine Störung (HTTP 503, service_unavailable). Versuche es später noch einmal."],
+    });
     const [v] = await verbindungen();
     expect(v).toMatchObject({ status: "aktiv" });
     expect(v!.last_sync_at).not.toBeNull();
@@ -222,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     expect(alle[0]!.accounts.find((a: { uid: string }) => a.uid === "konto-haupt")).toMatchObject({ syncedTo: "2026-11-28" });
     expect(await umsaetze(IBAN_RUECKLAGE)).toEqual([{ tag: "2026-11-02", betrag: 100000, purpose: "Überweisung", name: "", format: "vivid" }]);
     // Ohne „Umsätze abrufen ab“ wäre der Jahresbeginn der Start. Vivid liefert nur 90 Tage.
-    expect(ergebnis.hinweise).toContain("Vivid Rücklage …2051: Umsätze vom 2026-01-01 bis vor dem 2026-08-31 liegen außerhalb des 90-Tage-Fensters von Vivid.");
+    expect(ergebnis.hinweise).toContain("Vivid Rücklage …2051: Umsätze vom 01.01.2026 bis vor dem 31.08.2026 liegen außerhalb des 90-Tage-Fensters von Vivid.");
     // Der gekappte Zeitraum macht den Lauf teilweise, nicht ok, obwohl neue Umsätze kamen (#2874)
     const [lauf] = await sql`select ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
     expect(lauf).toEqual({ ergebnis: "teilweise", neue_umsaetze: 1 });
@@ -281,10 +290,17 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
   it("lehnt einen Schlüssel ab, den Vivid nicht annimmt, ohne etwas zu speichern", async () => {
     const vorher = await verbindungen();
     api.state.abgelehnt = new VividApiError("Der API-Schlüssel ist ungültig.", 401, "invalid_key", "/api/v1/accounts/current/list");
-    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_falsch" }, zeit(HEUTE))).rejects.toThrow(
-      "Vivid hat den Schlüssel nicht angenommen: Der API-Schlüssel ist ungültig.",
-    );
+    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_falsch" }, zeit(HEUTE))).rejects.toMatchObject({
+      message: "Vivid hat den Schlüssel nicht angenommen: Der API-Schlüssel ist ungültig.",
+      felder: ["apiKey"],
+    });
     expect(await verbindungen()).toEqual(vorher);
+    // Ein Ausfall von Vivid liegt nicht am Schlüssel
+    api.state.abgelehnt = new VividApiError("Vivid nicht erreichbar: ECONNREFUSED", 0, null, "/api/v1/ping");
+    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_x" }, zeit(HEUTE))).rejects.toMatchObject({
+      message: "Haben konnte den Schlüssel nicht prüfen: Vivid nicht erreichbar: ECONNREFUSED",
+      felder: [],
+    });
     await expect(vivid.vividVerbinden(ACTOR, { apiKey: "Bearer vivid_sk_v1_x" }, zeit(HEUTE))).rejects.toThrow("ohne „Bearer“");
   });
 

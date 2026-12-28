@@ -1,4 +1,4 @@
-import { vividIban } from "@haben/import";
+import { vividIban, vividZugangAbgelehnt } from "@haben/import";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { abrufLaeuft, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
@@ -13,7 +13,9 @@ import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { vividSchluesselFehler } from "../../../lib/vivid-schluessel.ts";
 
 /*
  * Kontoabruf über die Vivid Business API (#1393), Verbinden: Schlüssel prüfen, Konten über die IBAN zuordnen, Schlüssel
@@ -24,10 +26,8 @@ export const vividVerbindenSchema = z.object({
   apiKey: z
     .string()
     .trim()
-    .min(1, "Der API-Schlüssel fehlt.")
     .max(500)
-    // Vivid: „Send the key … exactly as issued, with nothing in front of it“
-    .refine((k) => !/^bearer\s/i.test(k) && !/\s/.test(k), "Den API-Schlüssel ohne „Bearer“ und ohne Leerzeichen eintragen."),
+    .refine((k) => vividSchluesselFehler(k) === null, { error: (issue) => vividSchluesselFehler(String(issue.input)) ?? undefined }),
   /** Erster Abruf neuer Konten ab diesem Tag; fehlt = ab Jahresbeginn */
   fetchFrom: z.iso.date().nullish(),
 });
@@ -50,7 +50,9 @@ export async function vividVerbinden(actor: string, input: z.input<typeof vividV
     // und der erste Abruf scheiterte. Die Rechte gelten je Schlüssel, ein Konto reicht
     if (konten[0]) await api.transactions(konten[0].id);
   } catch (error) {
-    throw new BankError(`Vivid hat den Schlüssel nicht angenommen: ${error instanceof Error ? error.message : String(error)}`);
+    // Nur eine Ablehnung liegt am Schlüssel und steht im Dialog an seinem Feld, ein Ausfall von Vivid nicht
+    if (vividZugangAbgelehnt(error)) throw new BankError(`Vivid hat den Schlüssel nicht angenommen: ${fehlertext(error)}`, { felder: ["apiKey"] });
+    throw new BankError(`Haben konnte den Schlüssel nicht prüfen: ${fehlertext(error)}`);
   }
   const euro = konten.filter((k) => (k.currency || "EUR") === "EUR");
   const fremd = konten.filter((k) => (k.currency || "EUR") !== "EUR").map((k) => k.currency!);
@@ -66,7 +68,7 @@ export async function vividVerbinden(actor: string, input: z.input<typeof vividV
     );
   }
   const neu: string[] = [];
-  const { id, beenden } = await withActor(actor, async (tx) => {
+  const { id, beenden, einleitung } = await withActor(actor, async (tx) => {
     await verbindungenSperren(tx);
     // Nur frühere Vivid-Verbindungen: Enable Banking und FinTS schreiben andere Tage und Zwecke
     const vorherige = (await tx.select({ accounts: schema.vividConnections.accounts }).from(schema.vividConnections)).flatMap((c) => c.accounts);
@@ -91,12 +93,13 @@ export async function vividVerbinden(actor: string, input: z.input<typeof vividV
       .values({ ciphertext: encrypt(Buffer.from(data.apiKey, "utf8")), accounts })
       .returning({ id: schema.vividConnections.id });
     await uebernommeneVormerkungenLoeschen(tx, accounts, vorherige);
-    return { id: row!.id, beenden };
+    const abgeloest = accounts.some((a) => vorherige.some((v) => v.bankAccountId === a.bankAccountId));
+    return { id: row!.id, beenden, einleitung: abgeloest ? "Vivid-Zugang geändert" : "Vivid verbunden" };
   });
   await zustimmungenBeenden(beenden);
   const ergebnis = abrufLaeuft(id)
-    ? { ok: true, meldung: `Vivid verbunden. ${SCHON_IM_ABRUF}`, hinweise: [], neu: 0 }
-    : await vividAbrufen(actor, id, now, "Vivid verbunden");
+    ? { ok: true, meldung: `${einleitung}. ${SCHON_IM_ABRUF}`, hinweise: [], neu: 0 }
+    : await vividAbrufen(actor, id, now, einleitung);
   const ohneIban = euro.length - abrufbar.length;
   return {
     ...ergebnis,
