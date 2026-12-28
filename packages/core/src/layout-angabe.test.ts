@@ -50,6 +50,7 @@ describe("Angabe eines eigenen Layouts über sich selbst (#1472)", () => {
     ["Abhängigkeit von einem unbekannten Wert", { optionen: [option("a"), option("b", [wert("x", { wenn: { a: ["z"] } })])] }, /„a“ hat keinen Wert „z“/],
     ["Tippfehler im Feld", { logos: ["links"] }, /Unbekannt: logos/],
     ["ID, die keine ist", { optionen: [option("__proto__")] }, /^optionen\[0\]\.id: Eine ID hat/],
+    ["ID mit Großbuchstaben", { optionen: [option("Fuss")] }, /^optionen\[0\]\.id: Eine ID hat/],
     ["Name fehlt", { optionen: [{ id: "a", werte: [wert("x")] }] }, /^optionen\[0\]\.name: Hier fehlt ein Name/],
     ["keine Angaben", 1, /Hier fehlen die Angaben logo, optionen/],
   ])("lehnt ab: %s", (_was, roh, meldung) => {

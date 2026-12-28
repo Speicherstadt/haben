@@ -78,6 +78,10 @@ describe.skipIf(!testDatabaseUrl)("Musteransicht der Layouts (Postgres, #2057)",
       { options: { fuss: "unten" }, logoPosition: "rechts" },
       { options: { fuss: "seite" }, logoPosition: "rechts" },
     ]);
+    // „Pakete neu laden“ liest die Angabe nach, der Quelltext bleibt gleich
+    await sql`update beleg_layouts set self_description = jsonb_set(self_description, '{logo}', '["links"]') where id = ${row!.id}`;
+    await layoutMuster(ref, undefined, renderer);
+    expect(auftraege.at(-1)!.data).toMatchObject({ look: { logoPosition: "links" } });
   });
 
   it("zeigt PDF-Briefpapier im Muster eingebauter und eigener Layouts als Vorschau", async () => {

@@ -64,7 +64,12 @@ async function schluessel(ref: LayoutRef, optionen: Record<string, string> | und
     // Mit den Angaben des Zahlungskontos: Sie ändern sich, ohne dass sich Firma oder Profil ändern
     musterVerkaeufer(profil),
     fontsForRender(),
-    ref.kind === "eigen" ? db.select({ sha256: schema.belegLayouts.sha256 }).from(schema.belegLayouts).where(eq(schema.belegLayouts.id, ref.id)) : [],
+    ref.kind === "eigen"
+      ? db
+          .select({ sha256: schema.belegLayouts.sha256, selfDescription: schema.belegLayouts.selfDescription })
+          .from(schema.belegLayouts)
+          .where(eq(schema.belegLayouts.id, ref.id))
+      : [],
   ]);
   return JSON.stringify([
     ref,
@@ -74,7 +79,7 @@ async function schluessel(ref: LayoutRef, optionen: Record<string, string> | und
     background?.sha256 ?? null,
     verkaeufer,
     schriften.map((schrift) => schrift.sha256),
-    eigenStand[0]?.sha256 ?? null,
+    eigenStand[0] ?? null,
   ]);
 }
 

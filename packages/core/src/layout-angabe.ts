@@ -11,13 +11,11 @@ import type { LogoPosition } from "./letterhead-design.ts";
 /** Label der Metadaten im Quelltext */
 export const LAYOUT_ANGABE_LABEL = "<haben-layout>";
 
-export interface LayoutAngabe extends LayoutWahl {
-  optionen: readonly LayoutOption[];
-}
+export type LayoutAngabe = LayoutWahl;
 
 /** Höchstens so viele Knöpfe nebeneinander, auch am Handy lesbar */
 export const MAX_OPTION_WERTE = 6;
-const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /** Typst macht aus („links“) ohne Komma am Ende keine Liste, sondern den Wert selbst; er zählt als Liste mit einem Eintrag */
 const liste = <T extends z.ZodType>(eintrag: T, max: number, zuViele: string) =>
@@ -37,7 +35,7 @@ const felder = <T extends z.ZodRawShape>(shape: T) =>
 
 const id = z
   .string("Hier fehlt eine ID als Text.")
-  .regex(ID, "Eine ID hat 1 bis 64 Zeichen: a bis z, Ziffern, „-“ und „_“, vorn ein Buchstabe oder eine Ziffer.");
+  .regex(ID, "Eine ID hat 1 bis 64 Zeichen: a bis z, Ziffern, „-“ und „_“, klein geschrieben, vorn ein Buchstabe oder eine Ziffer.");
 const name = z.string("Hier fehlt ein Name als Text.").trim().min(1, "Der Name ist leer.").max(40, "Ein Name hat höchstens 40 Zeichen.");
 const stellen = liste(z.enum(LOGO_STELLEN, "Eine Stelle des Logos ist „links“, „mitte“ oder „rechts“."), 3, "Es gibt nur drei Stellen für das Logo.");
 const zuVieleWerte = `Eine Option hat höchstens ${MAX_OPTION_WERTE} Werte.`;

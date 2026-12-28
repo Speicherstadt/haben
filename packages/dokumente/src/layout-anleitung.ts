@@ -187,7 +187,7 @@ ${ANGABE_BEISPIEL}
 - **\`optionen\`:** höchstens ${MAX_LAYOUT_OPTIONEN}, je mit \`id\`, \`name\` und bis zu ${MAX_OPTION_WERTE} \`werte\`. Die Gestaltung zeigt die Namen; die gewählte \`id\` steht in \`look.options\`. Ohne Wahl, oder wenn es den gewählten Wert nicht mehr gibt, gilt der erste.
 - **\`wenn\`** an einem Wert: Er ist nur wählbar, solange eine Option davor einen der genannten Werte hat. Ist kein Wert einer Option wählbar, fehlt sie in \`look.options\`.
 - **\`logo\`** an einem Wert ersetzt \`logo\` des Layouts, solange der Wert gilt.
-- IDs bestehen aus a bis z, Ziffern, „-“ und „_“ und sind eindeutig. Namen haben höchstens 40 Zeichen.
+- IDs bestehen aus kleinen Buchstaben a bis z, Ziffern, „-“ und „_“ und sind eindeutig. Namen haben höchstens 40 Zeichen.
 - Lies jede Option mit \`default\` wie oben: In den Beispieldaten und beim Prüfen ist \`look.options\` leer.
 - Die Angabe darf nicht von den Daten des Belegs abhängen. Haben liest sie beim Hochladen aus dem ersten Beispiel und prüft nur ihre Form, nicht, ob sich das Layout daran hält. Setze deshalb selbst jeden Wert zur Probe.
 
