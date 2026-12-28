@@ -4,7 +4,7 @@ import {
   planSpalten,
   wirtschaftsjahrZu,
   type BwaForm,
-  type PlanBestandteil,
+  type PlanHerkunftBestandteil,
   type WirtschaftsjahrEinstellung,
   type Zeitraum,
 } from "@haben/core";
@@ -18,7 +18,7 @@ export interface BwaPlan {
   /** Was zu beachten ist, etwa nicht geplante Beträge in den Summen */
   hinweise: string[];
   /** Je Zeile, woraus ihr Planbetrag im Zeitraum besteht */
-  herkunft: Record<string, PlanBestandteil[]>;
+  herkunft: Record<string, PlanHerkunftBestandteil[]>;
 }
 
 export interface PlanVergleich extends ReturnType<typeof planSpalten> {

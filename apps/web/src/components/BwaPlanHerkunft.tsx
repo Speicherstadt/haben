@@ -1,9 +1,9 @@
-import { formatEuro, type PlanBestandteil } from "@haben/core";
+import { formatEuro, type PlanHerkunftBestandteil } from "@haben/core";
 import { ScrollTable } from "./ScrollTable.tsx";
 
 /* Im Vergleich mit dem Plan (#1611): woraus der Planbetrag der aufgeklappten Zeile im Zeitraum besteht, statt „Warum?“ */
 
-export function BwaPlanHerkunft({ teile, geplant }: { teile: readonly PlanBestandteil[]; geplant: boolean }) {
+export function BwaPlanHerkunft({ teile, geplant }: { teile: readonly PlanHerkunftBestandteil[]; geplant: boolean }) {
   return (
     <section className="bwa-warum" aria-labelledby="plan-herkunft-titel">
       <h3 id="plan-herkunft-titel">Woher der Plan kommt</h3>

@@ -124,7 +124,7 @@ const HERKUNFT_TEXT: Record<PlanHerkunft, string> = {
 };
 
 /** Ein Bestandteil eines Planbetrags */
-export interface PlanBestandteil {
+export interface PlanHerkunftBestandteil {
   /** Woher er kommt, etwa „Bisherige Buchungen 2025, +5,0 %“ */
   herkunft: string;
   /** Der Vertrag, die Anlage oder der Kontakt dahinter, sonst leer */
@@ -140,13 +140,13 @@ function herkunftText({ herkunft, kostenart }: PlanZeile, { basis, regler, regle
 }
 
 /** Woraus die Planbeträge im Zeitraum bestehen, je Zeile der Form die größten zuerst */
-export function planHerkunft(form: BwaForm, plan: PlanVergleichsbasis, zeitraum: Zeitraum): Record<string, PlanBestandteil[]> {
+export function planHerkunft(form: BwaForm, plan: PlanVergleichsbasis, zeitraum: Zeitraum): Record<string, PlanHerkunftBestandteil[]> {
   const monate = new Set(planMonate(zeitraum));
   const jePlanzeile = new Map<PlanZeile, Cents>();
   for (const { monat, teile } of planTeile(plan.zeilen, plan.monate)) {
     if (monate.has(monat)) for (const { zeile, betrag } of teile) jePlanzeile.set(zeile, (jePlanzeile.get(zeile) ?? 0) + betrag);
   }
-  const jeZeile = new Map<string, PlanBestandteil[]>();
+  const jeZeile = new Map<string, PlanHerkunftBestandteil[]>();
   for (const [planzeile, summe] of jePlanzeile) {
     if (summe === 0) continue;
     const { zeile, betrag } = inPlanZeile(form, planzeile.kostenart, summe);
