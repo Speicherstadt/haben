@@ -37,7 +37,7 @@ Von einer Adresse nimmt der Port höchstens vier Verbindungen zugleich an, insge
 
 Das Abbild wächst beim Entsperren mit dem Volume. Beim Einhängen merkt der Dienst die [Freigabe nach dem letzten Zugriff](https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup-close.8.en.html) vor. Bricht vorher etwas ab:
 
-- **Harter Abbruch vor der Freigabe:** Auf dem bisherigen Knoten kann ein offenes Mapping bleiben. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt.
+- **Harter Abbruch vor dem Vormerken:** Auf dem bisherigen Knoten kann ein offenes Mapping bleiben. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt.
 - **Das erste Einrichten schlägt fehl:** Der Dienst löscht das Angefangene, der nächste Start beginnt mit dem leeren Volume.
 - **Harter Abbruch beim ersten Einrichten:** Die Schlüsselplätze können fehlen. Der Dienst startet dann nicht und braucht ein neues, leeres Volume.
 
