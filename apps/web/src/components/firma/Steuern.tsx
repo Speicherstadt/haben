@@ -333,7 +333,7 @@ function Umsatzsteuer({ company, locks, regel, error }: { company: Firma; locks:
           <span>Kleinunternehmer nach § 19 UStG</span>
         </label>
         <span id="kleinunternehmer-hint" className="field-hint">
-          Rechnungen ohne Umsatzsteuer, keine Voranmeldung, Belege ohne Vorsteuerabzug.{" "}
+          Rechnungen ohne Umsatzsteuer, in der Regel keine Voranmeldung, Belege ohne Vorsteuerabzug.{" "}
           {locks.kleinunternehmer && !company.kleinunternehmer
             ? locks.kleinunternehmer
             : company.kleinunternehmer

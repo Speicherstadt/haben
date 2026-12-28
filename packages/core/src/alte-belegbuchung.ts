@@ -2,6 +2,7 @@ import type { JournalZeile } from "./journal-kennzahlen.ts";
 import { privaterAnteil } from "./beleg-anteile.ts";
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen, type Privatteil } from "./posting.ts";
+import { SELBST_GESCHULDET } from "./selbst-geschuldete-steuer.ts";
 
 /*
  * Belegbuchungen mit § 13b oder innergemeinschaftlichem Erwerb aus Versionen vor #551 (bis v0.6) tragen die
@@ -21,8 +22,6 @@ import { ACCOUNTS, type Kontenrahmen, type Privatteil } from "./posting.ts";
  * die Funktion nur auf Belegbuchungen an, die vor dem Update auf das Journal angelegt wurden (belegAusAlterVersion in
  * apps/web); die Form allein unterscheidet keine Versionen.
  */
-
-const SELBST_GESCHULDET: ReadonlySet<string> = new Set(["RC13bEU", "RC13bDrittland", "RC13bInland", "IGE19", "IGE7"]);
 
 /**
  * Privater Teil (Netto und Steuer) je Steuerschlüssel eines Erwerbs, aus den Beträgen und dem Privatanteil des Belegs, je

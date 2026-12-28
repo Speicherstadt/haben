@@ -20,7 +20,7 @@ import {
   type Todo,
   vertragAufgaben,
 } from "../../components/UebersichtAufgaben.tsx";
-import { umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
+import { sendetVoranmeldung, umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { UebersichtAnpassen } from "../../components/UebersichtAnpassen.tsx";
 import { UebersichtKarten, type KartenInhalt } from "../../components/UebersichtKarten.tsx";
 import { LetzteRechnungen } from "../../components/UebersichtRechnungen.tsx";
@@ -122,17 +122,19 @@ function bankAufgaben(data: UebersichtDaten): Todo[] {
 
 /**
  * Was in den Einstellungen fehlt: Firmendaten, ELSTER-Zertifikat und Backup. Ohne `elsterHinweise` (die Steuerberatung gibt
- * die Meldungen ab, #3248) fehlt die Aufgabe, ein Zertifikat zu hinterlegen; ein hinterlegtes meldet weiter seinen Ablauf
+ * die Meldungen ab, #3248) fehlt die Aufgabe, ein Zertifikat zu hinterlegen; ein hinterlegtes meldet weiter seinen Ablauf.
+ * Kleinunternehmer brauchen beides erst, wenn sie eine Voranmeldung senden (`sendetVoranmeldung`)
  */
 function einstellungsAufgaben(data: UebersichtDaten, backup: Awaited<ReturnType<typeof getBackupStatus>>, elsterHinweise: boolean): Todo[] {
   const todos: Todo[] = [];
   const certificateDays = data.certificate?.validUntil ? daysUntil(data.certificate.validUntil) : null;
-  if (data.companyIssues.length > 0 && !data.kleinunternehmer) {
+  const meldet = sendetVoranmeldung(data);
+  if (data.companyIssues.length > 0 && meldet) {
     const detail = data.companyIssues.join(" ");
     todos.push({ title: "Firmendaten vervollständigen", detail, action: "Ergänzen", tone: "warn", to: "/einstellungen", bereich: "firma" });
   }
   if (!data.certificate) {
-    if (!data.kleinunternehmer && elsterHinweise)
+    if (meldet && elsterHinweise)
       todos.push({
         title: "ELSTER-Zertifikat hinterlegen",
         detail: "Die .pfx-Datei aus Mein ELSTER wird zum Senden gebraucht",
@@ -293,7 +295,7 @@ function OverviewPage() {
 
       <p className="begruessung begruessung-fluss">{satz}</p>
 
-      {data.mode === "simuliert" && vatRequired && elsterHinweise && <EricHinweis />}
+      {data.mode === "simuliert" && (vatRequired || (data.kleinunternehmer && sendetVoranmeldung(data))) && elsterHinweise && <EricHinweis />}
 
       {data.kleinunternehmerStand && <KleinunternehmerHinweise stand={data.kleinunternehmerStand} />}
 

@@ -1,4 +1,4 @@
-import { frequencyAt, type VatFrequencySetting } from "@haben/core";
+import { abzugebenderZeitraum, type SchuldetSelbstImZeitraum, type VatFrequencySetting, type VatPeriod } from "@haben/core";
 
 /**
  * Monate eines Jahres, für die eine Voranmeldung fällig war und in Haben keine gesendet wurde.
@@ -6,11 +6,21 @@ import { frequencyAt, type VatFrequencySetting } from "@haben/core";
  * Monate vor dem Beginn der Tätigkeit bleiben außen vor: Wer im Oktober anfängt, war im Januar nicht
  * voranmeldepflichtig, und eine fehlende Anmeldung ist dort kein Befund. Ohne Eintrag für das Jahr gilt
  * der gesetzliche Standard (monatlich) für alle zwölf Monate.
+ *
+ * Als Kleinunternehmer zählen wie bei den Fristen nur Zeiträume mit selbst geschuldeter Steuer, auch bei
+ * „befreit“ (`abzugebenderZeitraum`): Die Liquiditätsvorschau zeigt sie einzeln und wartet so lange mit der Abschlusszahlung.
  */
-export function fehlendeMonate(settings: readonly VatFrequencySetting[], year: number, covered: ReadonlySet<number>): number[] {
+export function fehlendeMonate(
+  settings: readonly VatFrequencySetting[],
+  year: number,
+  covered: ReadonlySet<number>,
+  kleinunternehmerAm?: (letzterMonat: VatPeriod) => boolean,
+  schuldetSelbst?: SchuldetSelbstImZeitraum,
+): number[] {
   const beginn = beginnDerTaetigkeit(settings, year);
   return Array.from({ length: 12 }, (_, i) => i + 1).filter(
-    (m) => !covered.has(m) && frequencyAt(settings, { year, month: m }) !== "keine" && (beginn === null || m >= beginn),
+    (m) =>
+      !covered.has(m) && abzugebenderZeitraum(settings, { year, month: m }, kleinunternehmerAm, schuldetSelbst) !== null && (beginn === null || m >= beginn),
   );
 }
 

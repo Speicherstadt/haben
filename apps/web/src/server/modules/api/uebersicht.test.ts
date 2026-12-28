@@ -292,5 +292,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     const stand = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
     expect(stand.vatReturn).toBeNull();
     expect(stand.vatPeriod).toMatch(/^\d{4}-(\d{2}|Q[1-4])$/);
+
+    // Schuldet er im selben Zeitraum selbst Steuer, etwa für eine Leistung aus Irland (§ 18 Abs. 4a UStG), steht sie da
+    await sql.begin(async (tx) => {
+      const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values (${`${stand.vatPeriod}-01`}, 'Hosting aus Irland', 'import', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code) values
+        (${e!.id}, '3123', 100000, 0, 'RC13bEU'), (${e!.id}, '3123', 19000, 0, 'keineVSt'), (${e!.id}, '1787', 0, 19000, null), (${e!.id}, '1600', 0, 100000, null)`;
+      await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
+    });
+    const mitSteuer = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
+    expect(mitSteuer.vatReturn).toMatchObject({ status: "missing", payable: 19_000 });
   });
 });
