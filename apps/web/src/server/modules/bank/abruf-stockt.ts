@@ -93,12 +93,12 @@ export async function stockendeAbrufe(today: string, gemeldet: ReadonlySet<strin
     const versuche = await ersteFehlversuche(id, accounts);
     const schluessel = (v: Fehlversuch) => `abruf:${id}:${v.id}`;
     if (status === "tan" || status === "abgelaufen" || status === "fehler") {
-      // Betrifft die ganze Verbindung: eine Zeile, auch wenn ein Konto schon länger stockt. Der eigene Schlüssel meldet sie auch
-      // nach einem gemeldeten Ausfall; umgekehrt ist mit ihr der Ausfall erledigt, mit einer TAN auch ihre Ablehnung
-      const letzter = versuche.at(-1);
-      if (!letzter || gemeldet.has(`${schluessel(letzter)}:${status}`) || (status !== "tan" && !stockt(letzter))) return [];
-      const erledigt = [`${schluessel(letzter)}:${status}`, schluessel(letzter), ...(status === "tan" ? [`${schluessel(letzter)}:fehler`] : [])];
-      return [{ schluessel: erledigt, bank, grund: ANGEHALTEN[status], seit: letzter.tag }];
+      // Betrifft die ganze Verbindung: eine Zeile, fällig mit dem Konto, das am längsten stockt. Der eigene Schlüssel meldet sie
+      // auch nach einem gemeldeten Ausfall; umgekehrt sind mit ihr die Ausfälle aller Konten erledigt, mit einer TAN auch ihre Ablehnung
+      const [erster, letzter] = [versuche[0], versuche.at(-1)];
+      if (!erster || !letzter || gemeldet.has(`${schluessel(letzter)}:${status}`) || (status !== "tan" && !stockt(erster))) return [];
+      const arten = ["", `:${status}`, ...(status === "tan" ? [":fehler"] : [])];
+      return [{ schluessel: versuche.flatMap((v) => arten.map((art) => schluessel(v) + art)), bank, grund: ANGEHALTEN[status], seit: erster.tag }];
     }
     return stoerungen(versuche.filter((v) => !gemeldet.has(schluessel(v))))
       .filter(([erster]) => stockt(erster!))

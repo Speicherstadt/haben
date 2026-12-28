@@ -160,6 +160,30 @@ describe.skipIf(!testDatabaseUrl)("Stockende Kontoabrufe (#4221, Postgres)", () 
     expect(await melden("2026-12-05")).toEqual(["Testbank fehler 2026-12-03"]);
   });
 
+  it("meldet eine widerrufene Zustimmung sofort, wenn ein Konto schon seit zwei Tagen stockt", async () => {
+    await zustimmung("a", "b");
+    await taeglich("2026-11-30");
+    stoerung.set("a", 400);
+    await taeglich("2026-12-01", "2026-12-02");
+    expect(await melden("2026-12-02")).toEqual([]);
+    stoerung.set("a", 401);
+    await taeglich("2026-12-03");
+    expect(await melden("2026-12-03")).toEqual(["Testbank abgelaufen 2026-12-01"]);
+  });
+
+  it("meldet sie nicht noch einmal, wenn das zuletzt ausgefallene Konto danach stillgelegt wird", async () => {
+    await zustimmung("a", "b");
+    await taeglich("2026-11-30");
+    stoerung.set("a", 400);
+    await taeglich("2026-12-01", "2026-12-02", "2026-12-03");
+    expect(await melden("2026-12-03")).toEqual(["Testbank fehler 2026-12-01"]);
+    stoerung.set("a", 401);
+    await taeglich("2026-12-04");
+    expect(await melden("2026-12-06")).toEqual(["Testbank abgelaufen 2026-12-01"]);
+    await sql`update bank_accounts set closed_on = '2026-12-05' where id = ${kontoB}`;
+    expect(await melden("2026-12-07")).toEqual([]);
+  });
+
   it("nennt nicht geholte Konten im Abrufprotokoll mit ihrem heutigen Namen", async () => {
     await zustimmung("a", "b");
     await sql`update bank_accounts set name = 'Umbenannt' where id = ${kontoB}`;

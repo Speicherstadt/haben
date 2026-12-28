@@ -33,7 +33,7 @@ const abrufLink = (grund: StockenderAbruf["grund"]) => `/einstellungen?bereich=b
 const STAND: Record<StockenderAbruf["grund"], (seit: string) => string> = {
   tan: () => "Freigabe nötig (TAN)",
   abgelaufen: () => "Freigabe abgelaufen oder widerrufen",
-  angehalten: (seit) => `angehalten seit ${datumDeutsch(seit)}, Haben versucht es nicht mehr von selbst`,
+  angehalten: (seit) => `fehlgeschlagen seit ${datumDeutsch(seit)}, Haben versucht es nicht mehr von selbst`,
   fehler: (seit) => `fehlgeschlagen seit ${datumDeutsch(seit)}`,
 };
 
