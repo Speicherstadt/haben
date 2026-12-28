@@ -1,5 +1,5 @@
 {
-  "id": "7465e18b-a06f-4492-80b2-caf67fa78fb9",
+  "id": "e2001a08-e447-415b-be43-a9af05f16f08",
   "prevId": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "version": "7",
   "dialect": "postgresql",
@@ -5598,6 +5598,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "tax_rate": {
+          "name": "tax_rate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -7774,13 +7780,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "payment_reminders": {
-          "name": "payment_reminders",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "lieferanschriften": {
           "name": "lieferanschriften",
@@ -11420,13 +11419,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "prepared": {
-          "name": "prepared",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",

@@ -16,7 +16,7 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
     description:
       "Stand auf einen Blick: aktuelle Umsatzsteuer-Voranmeldung mit Zahllast und Fälligkeit, offene und überfällige Rechnungen, " +
       "Umsatz netto im Monat und im Vormonat (Erlöskonten nach Buchungsdatum), Belege zu prüfen, Bankumsätze ohne Zuordnung, ausstehende AfA, Einspruchsfristen, ELSTER-Zertifikat und die " +
-      "nächsten offenen Fristen. Guter Einstieg vor jeder anderen Frage.",
+      "nächsten offenen Fristen ohne Kündigungstage. Guter Einstieg vor jeder anderen Frage.",
     scope: "haben:lesen",
     input: {},
     run: async (_args, { today }) => {
@@ -55,10 +55,10 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
 
   tool({
     name: "fristen",
-    title: "Steuerfristen",
+    title: "Fristen",
     description:
       "Fristen beim Finanzamt: Voranmeldungen, Jahreserklärungen, Vorauszahlungen, Einspruchsfristen aus Bescheiden und Ablauf des " +
-      "ELSTER-Zertifikats. Standard: nur offene Fristen; mit alle=true auch Erledigtes der letzten 60 Tage.",
+      "ELSTER-Zertifikats. Dazu mit art=vertrag die letzten Kündigungstage laufender Verträge. Standard: nur offene Fristen; mit alle=true auch Erledigtes der letzten 60 Tage.",
     scope: "haben:lesen",
     input: { alle: z.boolean().default(false).describe("Auch erledigte Fristen zeigen") },
     run: async ({ alle }, { today }) =>

@@ -45,6 +45,7 @@ const PAGES = [
   "/ueberweisungen",
   "/lastschriften",
   "/pauschalen",
+  "/fahrtenbuch",
   "/anlagen",
   "/anlagen/neu",
   "/anlagen/fahrzeuge/neu",

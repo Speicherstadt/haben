@@ -98,6 +98,8 @@ function fixture() {
     fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
     /** Vorbereitete Zahlungserinnerungen, die auf die Freigabe warten (#4064) */
     erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
+    /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
+    vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
     /** Offene Angebote vor dem Ablauf, das früheste zuerst (getExpiringQuotes) */
     angebote: [] as { id: string; number: string; validUntil: string; customer: string }[],
@@ -114,6 +116,7 @@ function fixture() {
       bank: [] as unknown[],
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
+      failedMails: [] as { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string; unresolved: boolean }[],
     },
     backup: { failed: [] as unknown[], overdue: false, state: "ok", lastBackup: null as { at: string } | null },
     karten: KARTEN_AB_WERK,
@@ -320,6 +323,37 @@ describe("Übersicht: Reihenfolge der Aufgaben", () => {
   });
 });
 
+describe("Übersicht: geplanter Versand (#4062)", () => {
+  const mail = {
+    kind: "rechnung" as "rechnung" | "angebot",
+    id: "r1",
+    number: "2026-004",
+    customer: "Nordwerk Software GmbH",
+    label: "12.05., 8 Uhr",
+    note: "Postfach voll",
+    unresolved: false,
+  };
+
+  it("eine nicht gesendete E-Mail steht als Warnung mit Termin, Kunde und Grund", () => {
+    data.invoices.failedMails = [mail, { ...mail, kind: "angebot", id: "a1", number: "AN-2026-002" }];
+    const html = render();
+    expect(titel(html).slice(0, 2)).toEqual(["Rechnung 2026-004 nicht gesendet", "Angebot AN-2026-002 nicht gesendet"]);
+    expect(aufgabe(html, "Rechnung 2026-004 nicht gesendet")).toEqual({
+      href: "/rechnungen/r1#mail-heading",
+      detail: "Geplant für 12.05., 8 Uhr an Nordwerk Software GmbH: Postfach voll",
+    });
+    expect(aufgabe(html, "Angebot AN-2026-002 nicht gesendet")!.href).toBe("/angebote/a1#mail-heading");
+  });
+
+  it("ging die E-Mail vielleicht doch hinaus, sagt der Titel das und nicht „nicht gesendet“", () => {
+    data.invoices.failedMails = [
+      { ...mail, unresolved: true },
+      { ...mail, unresolved: true, kind: "angebot", id: "a1", number: "AN-2026-002" },
+    ];
+    expect(titel(render()).slice(0, 2)).toEqual(["Versand der Rechnung 2026-004 ungeklärt", "Versand des Angebots AN-2026-002 ungeklärt"]);
+  });
+});
+
 describe("Übersicht: offene Belege (#3401)", () => {
   it("N > 0: „N Belege zu prüfen“ steht als neutrale Aufgabe und führt zur Liste unter „Zu prüfen“", () => {
     data.belegeOffen = 3;
@@ -380,6 +414,45 @@ describe("Übersicht: überfällige Fristen wie auf der Seite Fristen (#2103)", 
 
   it("ohne überfällige Frist kein Eintrag", () => {
     expect(render()).not.toMatch(/Fristen überfällig|href="\/fristen"/);
+  });
+});
+
+describe("Übersicht: Verträge bald zu kündigen (#4050)", () => {
+  const software = {
+    titel: "Letzter Kündigungstag für Buchhaltungssoftware",
+    datum: inTagen(9),
+    detail: "Cloudwerk GmbH, Vertragsende 30.04.2027, sonst Verlängerung um 12 Monate",
+    link: "/dauerbelege/software",
+  };
+
+  it("einer führt mit Tag, Vertragsende und Verlängerung zu seiner Vorlage, nach der überfälligen Steuerfrist", () => {
+    data.vertragsfristen = [software];
+    data.fristenUeberfaellig = [{ id: "euer-2025", titel: "Anlage EÜR 2025", datum: inTagen(-121), link: "/jahreserklaerung/2025" }];
+    const html = render();
+    expect(titel(html).slice(0, 2)).toEqual(["Anlage EÜR 2025", software.titel]);
+    expect(aufgabe(html, software.titel)).toEqual({ href: software.link, detail: `in 9 Tagen (${formatDate(inTagen(9))}) · ${software.detail}` });
+  });
+
+  it("mehrere sind ein Eintrag mit dem frühesten Tag und führen zu den Fristen", () => {
+    data.vertragsfristen = [{ ...software, datum: inTagen(0) }, software];
+    const html = render();
+    expect(aufgabe(html, "2 Verträge bald zu kündigen")).toEqual({
+      href: "/fristen",
+      detail: `Zuerst heute (${formatDate(inTagen(0))}): ${software.titel}`,
+    });
+    expect(titel(html)).not.toContain(software.titel);
+  });
+
+  it.each([
+    [8, "info"],
+    [7, "warn"],
+  ])("%i Tage vorher in der Farbe von %s", (tage, ton) => {
+    data.vertragsfristen = [{ ...software, datum: inTagen(tage) }];
+    expect(render()).toMatch(new RegExp(`class="todo-dot" style="background:var\\(--${ton}[^"]*"></span>(?:(?!</a>).)*?${software.titel}`));
+  });
+
+  it("ohne Kündigungstag kein Eintrag", () => {
+    expect(render()).not.toMatch(/Kündigungstag|zu kündigen/);
   });
 });
 
