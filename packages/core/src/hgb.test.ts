@@ -185,6 +185,8 @@ describe("Abschluss einer Kleinst-GmbH", () => {
   it.each([
     ["SKR03", "70000", -1_299, "passiva.C"],
     ["SKR03", "70000", 500, "aktiva.B"],
+    // Kreditoren reichen bis 99999 (DATEV-Kontenrahmen 2026, Klasse 9), das ist kein Saldenvortrag
+    ["SKR03", "90000", -1_299, "passiva.C"],
     ["SKR04", "10000", 800, "aktiva.B"],
     ["SKR04", "10000", -800, "passiva.C"],
   ] as const)("%s: Personenkonto %s mit Saldo %i steht wie sein Sammelkonto unter %s (aus einem Belegimport)", (kr, account, saldo, posten) => {
@@ -192,20 +194,8 @@ describe("Abschluss einer Kleinst-GmbH", () => {
       { account, saldo },
       { account: ACCOUNTS[kr].bank, saldo: -saldo },
     ]);
-    expect(a.nichtZugeordnet).toEqual([]);
+    expect([a.nichtZugeordnet, a.offeneVortraege]).toEqual([[], []]);
     expect(a.konten[posten]).toContainEqual({ account, saldo });
-    expect(a.aktiva).toBe(a.passiva);
-  });
-
-  // Kreditoren reichen bis 99999 (DATEV-Kontenrahmen SKR 03/04 2026, Klasse 9 „Personenkonten“): ein Kreditor ab 90000 ist
-  // kein Saldenvortrag
-  it("Kreditor 90000 aus einem Belegimport steht unter den Verbindlichkeiten, nicht bei den offenen Vorträgen", () => {
-    const a = abschluss("SKR03", [
-      { account: "90000", saldo: -1_299 },
-      { account: ACCOUNTS.SKR03.bank, saldo: 1_299 },
-    ]);
-    expect(a.offeneVortraege).toEqual([]);
-    expect(a.konten["passiva.C"]).toContainEqual({ account: "90000", saldo: -1_299 });
     expect(a.aktiva).toBe(a.passiva);
   });
 
