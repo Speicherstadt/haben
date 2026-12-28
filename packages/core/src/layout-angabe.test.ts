@@ -50,6 +50,11 @@ describe("Angabe eines eigenen Layouts über sich selbst (#1472)", () => {
     ["Abhängigkeit von einem unbekannten Wert", { optionen: [option("a"), option("b", [wert("x", { wenn: { a: ["z"] } })])] }, /„a“ hat keinen Wert „z“/],
     ["Tippfehler im Feld", { logos: ["links"] }, /Unbekannt: logos/],
     ["ID, die keine ist", { optionen: [option("__proto__")] }, /^optionen\[0\]\.id: Eine ID hat/],
+    [
+      "Name eines Werts zu lang für den Knopf",
+      { optionen: [option("a", [{ id: "x", name: "x".repeat(25) }])] },
+      /^optionen\[0\]\.werte\[0\]\.name: Dieser Name hat höchstens 24 Zeichen/,
+    ],
     ["ID mit Großbuchstaben", { optionen: [option("Fuss")] }, /^optionen\[0\]\.id: Eine ID hat/],
     ["Name fehlt", { optionen: [{ id: "a", werte: [wert("x")] }] }, /^optionen\[0\]\.name: Hier fehlt ein Name/],
     ["keine Angaben", 1, /Hier fehlen die Angaben logo, optionen/],
@@ -79,8 +84,12 @@ describe("Angabe eines eigenen Layouts über sich selbst (#1472)", () => {
   });
 
   it("nennt im Hinweis, welche Stellen gehen und wo das Logo sonst steht", () => {
-    expect(logoStellenHinweis("Hausstil", ["links", "rechts"])).toBe("Das Layout „Hausstil“ setzt das Logo nur links oder rechts. „Mitte“ steht dort links.");
-    expect(logoStellenHinweis("Hausstil", ["rechts"])).toBe("Das Layout „Hausstil“ setzt das Logo nur rechts. „Links“ und „Mitte“ stehen dort rechts.");
+    expect(logoStellenHinweis("Hausstil", ["links", "rechts"])).toBe(
+      "Das Layout „Hausstil“ setzt das Logo nur links oder rechts. Ist „Mitte“ gespeichert, steht es dort links.",
+    );
+    expect(logoStellenHinweis("Hausstil", ["rechts"])).toBe(
+      "Das Layout „Hausstil“ setzt das Logo nur rechts. Ist „Links“ oder „Mitte“ gespeichert, steht es dort rechts.",
+    );
     expect(logoStellenHinweis("Hausstil", ["rechts", "links", "mitte"])).toBeNull();
   });
 });

@@ -86,11 +86,12 @@ function stellenHinweis(layouts: LayoutJeBeleg): GestaltungsHinweis | undefined 
     return text === null ? [] : [{ type, text }];
   });
   if (betroffen.length === 0) return undefined;
-  const text = [...new Set(betroffen.map((einer) => einer.text))].join(" ");
-  const ueberall = betroffen.length === belege.length;
+  const texte = [...new Set(betroffen.map(({ text }) => text))];
+  // Ein Satz genügt, wenn er für alle Belege gilt; sonst steht vor jedem, welche er betrifft
+  const jeLayout = texte.map((text) => `Betrifft ${aufzaehlung(betroffen.filter((einer) => einer.text === text).map(({ type }) => MEHRZAHL[type]))}: ${text}`);
   return {
     aus: false,
-    text: ueberall ? text : `Betrifft ${aufzaehlung(betroffen.map(({ type }) => MEHRZAHL[type]))}: ${text}`,
+    text: texte.length === 1 && betroffen.length === belege.length ? texte[0]! : jeLayout.join(" "),
     stellen: LOGO_STELLEN.filter((stelle) => belege.every((type) => ohneStelle(layouts[type], stelle))),
   };
 }

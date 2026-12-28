@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Layouts, die sich selbst beschreiben (Postgre
     const id = await anlegen(mitAngabe(`logo: ("links", "rechts"), optionen: (${jeWert},)`));
     await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id });
     expect((await liste.layoutOverview()).hints.logoStellen?.text).toBe(
-      "Betrifft Rechnungen: Das Layout „Hausstil“ setzt das Logo nur links oder rechts. „Mitte“ steht dort links.",
+      "Betrifft Rechnungen: Das Layout „Hausstil“ setzt das Logo nur links oder rechts. Ist „Mitte“ gespeichert, steht es dort links.",
     );
     await letterhead.saveDesign(actor, { layoutOptions: { [id]: { fuss: "seite" } } });
     expect((await liste.layoutOverview()).hints.logoStellen?.text).toContain("setzt das Logo nur rechts.");

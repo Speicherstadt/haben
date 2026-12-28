@@ -113,11 +113,11 @@ Ein Layout kann Optionen anbieten und sagen, an welchen Stellen es das Logo setz
 #let fuss = wahl.at("fuss", default: "unten")
 ```
 
-- **`logo`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen graut die Gestaltung aus. Ist eine davon gespeichert, bekommt das Layout in `look.logoPosition` und `look.logoLeft` die erste aus der Liste. Ohne `logo` gehen alle.
-- **`optionen`:** höchstens 3, je mit `id`, `name` und bis zu 6 `werte`. Die Gestaltung zeigt die Namen; die gewählte `id` steht in `look.options`. Ohne Wahl, oder wenn es den gewählten Wert nicht mehr gibt, gilt der erste.
+- **`logo`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen graut die Gestaltung aus, sobald sie auf keinem Beleg mehr gehen. Ist eine davon gespeichert, bekommt das Layout in `look.logoPosition` und `look.logoLeft` die erste aus der Liste. Ohne `logo` gehen alle.
+- **`optionen`:** höchstens 3, je mit `id`, `name` und bis zu 3 `werte`. Die Gestaltung zeigt die Namen; die gewählte `id` steht in `look.options`. Ohne Wahl, oder wenn der gewählte Wert fehlt oder nicht wählbar ist, gilt der erste wählbare.
 - **`wenn`** an einem Wert: Er ist nur wählbar, solange eine Option davor einen der genannten Werte hat. Ist kein Wert einer Option wählbar, fehlt sie in `look.options`.
 - **`logo`** an einem Wert ersetzt `logo` des Layouts, solange der Wert gilt.
-- IDs bestehen aus kleinen Buchstaben a bis z, Ziffern, „-“ und „_“ und sind eindeutig. Namen haben höchstens 40 Zeichen.
+- IDs haben bis zu 64 Zeichen aus kleinen Buchstaben a bis z, Ziffern, „-“ und „_“, vorn ein Buchstabe oder eine Ziffer. Jede Option hat eine eigene ID, jeder Wert eine eigene innerhalb seiner Option. Eine Option heißt mit höchstens 40 Zeichen, ein Wert mit höchstens 24: Er steht auf einem Knopf.
 - Lies jede Option mit `default` wie oben: In den Beispieldaten und beim Prüfen ist `look.options` leer.
 - Die Angabe darf nicht von den Daten des Belegs abhängen. Haben liest sie beim Hochladen aus dem ersten Beispiel und prüft nur ihre Form, nicht, ob sich das Layout daran hält. Setze deshalb selbst jeden Wert zur Probe.
 
@@ -213,7 +213,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `look.marginRight` | `number` | nein |  | Rechter Rand des Inhalts in mm von der Blattkante, wie look.marginLeft; fehlt sonst (üblich sind 20) |
 | `look.legalPosition` | `"layout" \| "spalte" \| "zeile"` | nein |  | Stelle von legal im Fuß: „spalte“ als eigene Spalte neben footer, je Angabe eine Zeile; „zeile“ als Zeile unter den Spalten; „layout“, wie es das Layout vorsieht. Eingebaute Layouts bekommen die Stelle aufgelöst, außer mit Randspalte (Elegant, Atelier): Die setzt legal immer selbst und bekommt die Wahl, wie sie ist |
 | `look.footerAlign` | `"oben" \| "unten"` | nein |  | Spalten von footer oben oder unten bündig, für alle gemeinsam; bei „unten“ stehen die letzten Zeilen auf einer Linie. Gilt auch für die Spalte aus legal; eine Randspalte, die die Spalten untereinander setzt, braucht es nicht |
-| `look.options` | `object` | nein |  | Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe <haben-layout>, leer ohne |
+| `look.options` | `object` | nein |  | Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe `<haben-layout>`, leer ohne |
 | `font` | `object` | ja |  | Gewählte Schrift; Familien, wie Typst sie nennt |
 | `font.regular` | `string` | ja |  | Familie für normalen Text |
 | `font.medium` | `string` | ja |  | Familie für mittelfett |
@@ -445,7 +445,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `look.marginRight` | `number` | nein |  | Rechter Rand des Inhalts in mm von der Blattkante, wie look.marginLeft; fehlt sonst (üblich sind 20) |
 | `look.legalPosition` | `"layout" \| "spalte" \| "zeile"` | nein |  | Stelle von legal im Fuß: „spalte“ als eigene Spalte neben footer, je Angabe eine Zeile; „zeile“ als Zeile unter den Spalten; „layout“, wie es das Layout vorsieht. Eingebaute Layouts bekommen die Stelle aufgelöst, außer mit Randspalte (Elegant, Atelier): Die setzt legal immer selbst und bekommt die Wahl, wie sie ist |
 | `look.footerAlign` | `"oben" \| "unten"` | nein |  | Spalten von footer oben oder unten bündig, für alle gemeinsam; bei „unten“ stehen die letzten Zeilen auf einer Linie. Gilt auch für die Spalte aus legal; eine Randspalte, die die Spalten untereinander setzt, braucht es nicht |
-| `look.options` | `object` | nein |  | Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe <haben-layout>, leer ohne |
+| `look.options` | `object` | nein |  | Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe `<haben-layout>`, leer ohne |
 | `font` | `object` | ja |  | Gewählte Schrift; Familien, wie Typst sie nennt |
 | `font.regular` | `string` | ja |  | Familie für normalen Text |
 | `font.medium` | `string` | ja |  | Familie für mittelfett |

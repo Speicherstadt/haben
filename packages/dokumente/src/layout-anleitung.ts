@@ -1,4 +1,4 @@
-import { LAYOUT_DOCUMENT_LABELS, LETTERHEAD_FONTS, MAX_LAYOUT_OPTIONEN, MAX_OPTION_WERTE } from "@haben/core";
+import { LAYOUT_DOCUMENT_LABELS, LETTERHEAD_FONTS, MAX_LAYOUT_OPTIONEN, MAX_OPTION_WERTE, MAX_WERT_NAME } from "@haben/core";
 import { LAYOUT_GESTALTUNG, LAYOUT_PFLICHTFELDER, LAYOUT_SCHEMA_VERSION, layoutJsonSchema } from "./layout-schema.ts";
 import { type FieldInfo, flattenSchema } from "./layout-schema-paths.ts";
 
@@ -183,11 +183,11 @@ Ein Layout kann Optionen anbieten und sagen, an welchen Stellen es das Logo setz
 
 ${ANGABE_BEISPIEL}
 
-- **\`logo\`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen graut die Gestaltung aus. Ist eine davon gespeichert, bekommt das Layout in \`look.logoPosition\` und \`look.logoLeft\` die erste aus der Liste. Ohne \`logo\` gehen alle.
-- **\`optionen\`:** höchstens ${MAX_LAYOUT_OPTIONEN}, je mit \`id\`, \`name\` und bis zu ${MAX_OPTION_WERTE} \`werte\`. Die Gestaltung zeigt die Namen; die gewählte \`id\` steht in \`look.options\`. Ohne Wahl, oder wenn es den gewählten Wert nicht mehr gibt, gilt der erste.
+- **\`logo\`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen graut die Gestaltung aus, sobald sie auf keinem Beleg mehr gehen. Ist eine davon gespeichert, bekommt das Layout in \`look.logoPosition\` und \`look.logoLeft\` die erste aus der Liste. Ohne \`logo\` gehen alle.
+- **\`optionen\`:** höchstens ${MAX_LAYOUT_OPTIONEN}, je mit \`id\`, \`name\` und bis zu ${MAX_OPTION_WERTE} \`werte\`. Die Gestaltung zeigt die Namen; die gewählte \`id\` steht in \`look.options\`. Ohne Wahl, oder wenn der gewählte Wert fehlt oder nicht wählbar ist, gilt der erste wählbare.
 - **\`wenn\`** an einem Wert: Er ist nur wählbar, solange eine Option davor einen der genannten Werte hat. Ist kein Wert einer Option wählbar, fehlt sie in \`look.options\`.
 - **\`logo\`** an einem Wert ersetzt \`logo\` des Layouts, solange der Wert gilt.
-- IDs bestehen aus kleinen Buchstaben a bis z, Ziffern, „-“ und „_“ und sind eindeutig. Namen haben höchstens 40 Zeichen.
+- IDs haben bis zu 64 Zeichen aus kleinen Buchstaben a bis z, Ziffern, „-“ und „_“, vorn ein Buchstabe oder eine Ziffer. Jede Option hat eine eigene ID, jeder Wert eine eigene innerhalb seiner Option. Eine Option heißt mit höchstens 40 Zeichen, ein Wert mit höchstens ${MAX_WERT_NAME}: Er steht auf einem Knopf.
 - Lies jede Option mit \`default\` wie oben: In den Beispieldaten und beim Prüfen ist \`look.options\` leer.
 - Die Angabe darf nicht von den Daten des Belegs abhängen. Haben liest sie beim Hochladen aus dem ersten Beispiel und prüft nur ihre Form, nicht, ob sich das Layout daran hält. Setze deshalb selbst jeden Wert zur Probe.
 

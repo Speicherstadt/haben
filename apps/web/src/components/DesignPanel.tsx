@@ -296,7 +296,7 @@ export function DesignPanel({
 
   const ref = draft.design.layouts[layoutType];
   const eingebaut = ref.kind === "eingebaut" ? eingebautesLayout(ref.id) : undefined;
-  const eigenes = useEigenesLayout(ref);
+  const { layout: eigenes, stand, nochmal } = useEigenesLayout(ref);
   const layout = eingebaut ?? eigenesAlsWahl(eigenes);
   const optionen = layout ? layoutOptionen(layout, draft.design.layoutOptions[layout.id]) : {};
   const vorgaben = eingebaut ? layoutVorgaben(eingebaut, optionen) : undefined;
@@ -309,6 +309,21 @@ export function DesignPanel({
         <section className="layout-options">
           <h3>Layout: {(eingebaut ?? eigenes)?.name ?? "eigenes"}</h3>
           <p className="small muted">Ändern unter Einstellungen › Beleggestaltung</p>
+          {stand === "laedt" && (
+            <p className="small muted" role="status">
+              Optionen des Layouts werden geladen …
+            </p>
+          )}
+          {stand === "gescheitert" && (
+            <>
+              <p className="small" role="alert">
+                Name und Optionen des Layouts ließen sich nicht laden.
+              </p>
+              <button type="button" className="btn btn-sm" onClick={nochmal}>
+                Erneut versuchen
+              </button>
+            </>
+          )}
           {layout && <LayoutOptionFields layout={layout} design={draft.design} onChange={(layoutOptions) => draft.set({ layoutOptions })} />}
         </section>
         <AccentField accent={draft.design.accent} fromLayout={draft.design.accentFromLayout} layoutAccent={vorgaben?.accent} onChange={draft.set} />

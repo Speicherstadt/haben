@@ -13,8 +13,9 @@ export const LAYOUT_ANGABE_LABEL = "<haben-layout>";
 
 export type LayoutAngabe = LayoutWahl;
 
-/** Höchstens so viele Knöpfe nebeneinander, auch am Handy lesbar */
-export const MAX_OPTION_WERTE = 6;
+/** Die Werte stehen als Knöpfe in einer Zeile, auch am Handy (DESIGN.md, Segmented); mehr nennt auch kein eingebautes Layout */
+export const MAX_OPTION_WERTE = 3;
+export const MAX_WERT_NAME = 24;
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /** Typst macht aus („links“) ohne Komma am Ende keine Liste, sondern den Wert selbst; er zählt als Liste mit einem Eintrag */
@@ -36,17 +37,18 @@ const felder = <T extends z.ZodRawShape>(shape: T) =>
 const id = z
   .string("Hier fehlt eine ID als Text.")
   .regex(ID, "Eine ID hat 1 bis 64 Zeichen: a bis z, Ziffern, „-“ und „_“, klein geschrieben, vorn ein Buchstabe oder eine Ziffer.");
-const name = z.string("Hier fehlt ein Name als Text.").trim().min(1, "Der Name ist leer.").max(40, "Ein Name hat höchstens 40 Zeichen.");
+const name = (max: number) =>
+  z.string("Hier fehlt ein Name als Text.").trim().min(1, "Der Name ist leer.").max(max, `Dieser Name hat höchstens ${max} Zeichen.`);
 const stellen = liste(z.enum(LOGO_STELLEN, "Eine Stelle des Logos ist „links“, „mitte“ oder „rechts“."), 3, "Es gibt nur drei Stellen für das Logo.");
 const zuVieleWerte = `Eine Option hat höchstens ${MAX_OPTION_WERTE} Werte.`;
 
 const wertSchema = felder({
   id,
-  name,
+  name: name(MAX_WERT_NAME),
   wenn: z.record(id, liste(id, MAX_OPTION_WERTE, zuVieleWerte), "„wenn“ nennt je Option die erlaubten Werte.").optional(),
   logo: stellen.optional(),
 });
-const optionSchema = felder({ id, name, werte: liste(wertSchema, MAX_OPTION_WERTE, zuVieleWerte) });
+const optionSchema = felder({ id, name: name(40), werte: liste(wertSchema, MAX_OPTION_WERTE, zuVieleWerte) });
 
 const doppelte = (ids: readonly string[]) => ids.filter((eine, i) => ids.indexOf(eine) !== i);
 
@@ -99,6 +101,6 @@ export function logoStellenHinweis(layout: string, erlaubt: readonly LogoPositio
   const [erste] = erlaubt;
   if (ohne.length === 0 || !erste) return null;
   const orte = LOGO_STELLEN.filter((stelle) => erlaubt.includes(stelle)).map((stelle) => STELLE_ORT[stelle]);
-  const fehlend = ohne.map((stelle) => STELLE_NAME[stelle]).join(" und ");
-  return `Das Layout „${layout}“ setzt das Logo nur ${oder(orte)}. ${fehlend} ${ohne.length > 1 ? "stehen" : "steht"} dort ${STELLE_ORT[erste]}.`;
+  const gespeichert = oder(ohne.map((stelle) => STELLE_NAME[stelle]));
+  return `Das Layout „${layout}“ setzt das Logo nur ${oder(orte)}. Ist ${gespeichert} gespeichert, steht es dort ${STELLE_ORT[erste]}.`;
 }

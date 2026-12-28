@@ -59,12 +59,14 @@ const refValue = (ref: LayoutRef) => `${ref.kind}:${ref.id}`;
 
 const untertitel = (muster: Muster): string => (muster.ref.kind === "eingebaut" ? "Eingebaut" : muster.art === "mahnung" ? "Nur Mahnungen" : "Nur Belege");
 
-/** Das Layout, dessen Optionen die Auswahl zeigt: das neu gewählte, sonst das erste zugeordnete mit Optionen */
-function betrachtetesLayout(design: LetterheadDesign, layouts: LayoutRow[], entwurf: Entwurf | null): WaehlbaresLayout | undefined {
+/** Die Layouts, deren Optionen die Auswahl zeigt: das neu gewählte, sonst jedes zugeordnete mit Optionen, etwa ein eigenes für Belege und Klar für Mahnungen */
+function betrachteteLayouts(design: LetterheadDesign, layouts: LayoutRow[], entwurf: Entwurf | null): WaehlbaresLayout[] {
   const refs = entwurf?.ref ? [entwurf.ref] : LAYOUT_DOCUMENT_TYPES.map((type) => design.layouts[type]);
-  return refs
+  const einmal = [...new Map(refs.map((ref) => [refValue(ref), ref])).values()];
+  return einmal
     .map((ref) => (ref.kind === "eingebaut" ? eingebautesLayout(ref.id) : eigenesAlsWahl(layouts.find(({ id }) => id === ref.id))))
-    .find((layout) => layout !== undefined && layout.optionen.length > 0);
+    .filter((layout) => layout !== undefined)
+    .filter((layout) => layout.optionen.length > 0);
 }
 
 export function LayoutMusterWahl({
@@ -103,7 +105,6 @@ export function LayoutMusterWahl({
 
   /** Optionen, die ein Muster zeigt: die des Entwurfs, solange sie verändert sind, sonst die gespeicherten */
   const optionen = entwurf?.optionen ?? design.layoutOptions;
-  const betrachtet = betrachtetesLayout(design, layouts, entwurf);
 
   /** Ein neuer Entwurf nimmt die Meldung zum vorigen weg */
   const vormerken = (naechster: (stand: Entwurf | null) => Entwurf) => {
@@ -160,13 +161,13 @@ export function LayoutMusterWahl({
           />
         ))}
       </ul>
-      {betrachtet && (
-        <section aria-labelledby={`layout-muster-optionen-${betrachtet.id}`} className="layout-muster-optionen">
+      {betrachteteLayouts(design, layouts, entwurf).map((betrachtet) => (
+        <section key={betrachtet.id} aria-labelledby={`layout-muster-optionen-${betrachtet.id}`} className="layout-muster-optionen">
           <h3 id={`layout-muster-optionen-${betrachtet.id}`}>{betrachtet.name}</h3>
           <p className="small muted">Gilt für jede Belegart mit diesem Layout; erst mit Übernehmen gespeichert.</p>
           <LayoutOptionFields layout={betrachtet} design={{ ...design, layoutOptions: optionen }} disabled={busy} onChange={aendern} />
         </section>
-      )}
+      ))}
       <LayoutZuordnung design={design} layouts={layouts} />
       {entwurf && (
         <div ref={zeile} className="actions layout-muster-entwurf">

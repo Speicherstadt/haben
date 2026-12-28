@@ -165,7 +165,11 @@ describe("Hinweise in der Beleggestaltung", () => {
 
     it("schaltet „Mitte“ aus, wenn kein Beleg sie kennt, und sagt, wo das Logo steht", () => {
       expect(gestaltungsHinweise(ueberall)).toEqual({
-        logoStellen: { aus: false, text: "Das Layout „Hausstil“ setzt das Logo nur links oder rechts. „Mitte“ steht dort links.", stellen: ["mitte"] },
+        logoStellen: {
+          aus: false,
+          text: "Das Layout „Hausstil“ setzt das Logo nur links oder rechts. Ist „Mitte“ gespeichert, steht es dort links.",
+          stellen: ["mitte"],
+        },
       });
     });
 
@@ -173,6 +177,11 @@ describe("Hinweise in der Beleggestaltung", () => {
       const { logoStellen } = gestaltungsHinweise({ ...ueberall, mahnung: null });
       expect(logoStellen?.stellen).toEqual([]);
       expect(logoStellen?.text).toMatch(/^Betrifft Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine: Das Layout „Hausstil“/);
+    });
+
+    it("nennt bei zwei Layouts je Layout die Belege", () => {
+      const { logoStellen } = gestaltungsHinweise({ ...ueberall, mahnung: { name: "Mahnstil", ungenutzt: [], logo: ["rechts"] } });
+      expect(logoStellen?.text).toMatch(/^Betrifft Rechnungen.*Lieferscheine: Das Layout „Hausstil“.* Betrifft Mahnungen: Das Layout „Mahnstil“/);
     });
 
     it("rechnet mit Layouts zusammen, die „Mitte“ nur nach dem Quelltext nicht kennen", () => {

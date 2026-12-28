@@ -1,4 +1,4 @@
-import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import {
@@ -366,9 +366,17 @@ test("Ein Layout, das sich selbst beschreibt: „Mitte“ ist aus, seine Option 
     await expect(page.getByText(`Betrifft Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine: ${hinweis}`)).toBeVisible();
     await expect(stelle(page, "Mitte")).toBeEnabled();
 
-    // Neben der Rechnung zählt nur ihr Layout
+    // Die Optionen des Layouts der Mahnung stehen daneben
+    await expect(karte(page).getByRole("group", { name: "Fassung (Klar)" })).toBeVisible();
+
+    // Neben der Rechnung zählt nur ihr Layout; scheitert das Laden seiner Angabe, geht es auf Klick noch einmal
     await gehe(page, "/rechnungen/neu");
+    const mitId = (route: Route) => route.request().method() === "GET" && /[0-9a-f]{8}-[0-9a-f]{4}-/.test(route.request().url());
+    await page.route("**/_serverFn/**", (route) => (mitId(route) ? route.abort() : route.fallback()));
     await gestaltungOeffnen(page);
+    await expect(panel(page).getByRole("alert")).toContainText("ließen sich nicht laden");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await panel(page).getByRole("button", { name: "Erneut versuchen" }).click();
     await expect(panel(page).getByRole("heading", { name: "Layout: Hausstil" })).toBeVisible();
     await expect(stelle(panel(page), "Mitte")).toBeDisabled();
     await expect(stelle(panel(page), "Rechts")).toBeEnabled();

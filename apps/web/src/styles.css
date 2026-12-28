@@ -3030,6 +3030,10 @@ summary { cursor: pointer; min-height: 24px; }
 .rand-felder-paar { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); gap: 12px; }
 .layout-options { display: grid; gap: 12px; justify-items: start; margin-top: 8px; }
 .layout-options h3, .layout-options p { margin: 0; }
+/* Namen von Layouts und Werten aus einem eigenen Layout: ein langes Wort bricht um, statt die Spalte zu verbreitern */
+.layout-options, .layout-muster-optionen, .design-logo-row ~ .field-hint { overflow-wrap: anywhere; }
+/* Hinweise unter Größe und Stelle des Logos: Abstand wie in .field, jeder in eigener Zeile */
+.design-logo-row ~ .field-hint { display: block; margin-top: 8px; }
 .design-logo-row .segmented .btn { padding-inline: 8px; }
 .segmented { display: inline-flex; }
 .segmented .btn { min-width: 44px; min-height: 44px; border-radius: 0; margin-left: -1px; }
