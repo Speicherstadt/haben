@@ -114,14 +114,13 @@ export function BuchungLinks({ buchungen }: { buchungen: { id: string; date: str
   ));
 }
 
-/** Eine Buchung im Journal ihres Monats, mit Anker auf ihre Zeile; auch der Storno-Hinweis am Beleg nutzt ihn */
+/** Das Journal blättert nach Kalendermonaten. Der Anker führt zur Buchung im Monat ihres Belegdatums. */
+export function buchungZiel(id: string, date: string) {
+  return { to: "/buchungen", search: { jahr: kalenderjahr(date), monat: Number(date.slice(5, 7)) }, hash: `buchung-${id}` } as const;
+}
+
 export function BuchungLink({ id, date, children }: { id: string; date: string; children?: ReactNode }) {
-  return (
-    // Das Journal blättert nach Kalendermonaten (jahr und monat wie ein Voranmeldungszeitraum)
-    <Link to="/buchungen" search={{ jahr: kalenderjahr(date), monat: Number(date.slice(5, 7)) }} hash={`buchung-${id}`}>
-      {children}
-    </Link>
-  );
+  return <Link {...buchungZiel(id, date)}>{children}</Link>;
 }
 
 /**

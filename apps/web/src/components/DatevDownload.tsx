@@ -1,4 +1,4 @@
-import { useRouteContext } from "@tanstack/react-router";
+import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState, type MouseEvent } from "react";
 import { datevZeitraumZuArt } from "../lib/datev-zeitraum.ts";
@@ -9,7 +9,8 @@ import type { useAction } from "../lib/use-action.ts";
 import { getDatevSteuerVorschau } from "../server/functions/datev-export.ts";
 import { DatevExportStand } from "./DatevExportStand.tsx";
 import { Field } from "./Field.tsx";
-import { BuchungLink } from "./Ledger.tsx";
+import { buchungZiel } from "./Ledger.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Optionsfelder } from "./Optionsfelder.tsx";
 import { TrimmedList } from "./TrimmedList.tsx";
@@ -114,6 +115,7 @@ export function DatevDownload({
 
 /** Ein Wechsel des Zeitraums entfernt die bisherige Liste samt Download, auch wenn ihre Antwort erst danach kommt. */
 function SteuerVorschau({ year, period, download }: { year: number; period: string; download: (stand: string) => React.ReactNode }) {
+  const router = useRouter();
   const laden = useServerFn(getDatevSteuerVorschau);
   const [antwort, setAntwort] = useState<Vorschau | string | null>(null);
   useEffect(() => {
@@ -138,10 +140,10 @@ function SteuerVorschau({ year, period, download }: { year: number; period: stri
             items={antwort.buchungen}
             renderItem={(b) => (
               <div key={b.id} className="history-row" style={{ overflowWrap: "anywhere" }}>
-                <BuchungLink id={b.id} date={b.date}>
+                <NewTabLink href={router.buildLocation(buchungZiel(b.id, b.date)).href}>
                   {formatDate(b.date)} · {b.description}
                   {b.voucher && !b.description.includes(b.voucher) ? ` · ${b.voucher}` : ""}
-                </BuchungLink>
+                </NewTabLink>
               </div>
             )}
           />
