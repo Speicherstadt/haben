@@ -12,6 +12,9 @@ const SCHLUESSEL_13B = new Map([
   ["RC13bInland", ["526", "527"]],
 ]);
 
+// Rundet die Steuer auf null Cent, bleibt nur die steuerpflichtige Grundlage im Journal.
+const MIT_STEUER = new Set(["USt19", "USt7", "VSt19", "VSt7", "VSt16", "VSt5", "VStAndere", "IGE19", "IGE7", "EUSt", ...SCHLUESSEL_13B.keys()]);
+
 const saldo = (l: DatevExportLine) => l.debit - l.credit;
 
 function schluessel(kr: Kontenrahmen, basis: DatevExportLine, steuer: DatevExportLine): string | null {
@@ -71,7 +74,7 @@ export function datevSteuerstapel<T extends DatevExportEntry>(journal: readonly 
   const steuerkonto = ({ account }: DatevExportLine) => istSteuerkonto(kr, account) || account === ohneSatz.ust || account === ohneSatz.vorsteuer;
   const entries = journal.map((e) => {
     const steuern = e.lines.filter(steuerkonto);
-    if (!steuern.length && !e.lines.some((l) => l.taxCode === "EUSt")) return e;
+    if (!steuern.length && !e.lines.some((l) => l.taxCode && MIT_STEUER.has(l.taxCode))) return e;
     // DATEV Dok. 1018040, Abschnitt 5: Ohne Leistungsdatum zählt das Belegdatum. Im zweiten Halbjahr
     // 2020 rechnen auch BU 3 und 2 für sonstige Erträge mit 16 und 5 %. Der Import kennt den Wechsel nicht.
     if (isCustomRate(1900, e.date) || isCustomRate(700, e.date)) {
