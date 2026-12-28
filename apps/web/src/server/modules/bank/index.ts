@@ -180,11 +180,11 @@ export {
   createLoan,
   DarlehenError,
   darlehenZahlungen,
-  listLoans,
   loanDefaultsSchema,
   loanSchema,
   updateLoanDefaults,
 } from "./darlehen.ts";
+export { darlehenAbweichungen, darlehenAnsicht, listLoans, loansAt } from "./darlehen-bestand.ts";
 export { type OffeneUeberzahlung, offeneUeberzahlungen } from "./ueberzahlung.ts";
 export {
   searchBank,
