@@ -129,6 +129,13 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     expect(await sql`select count(*)::int as n from documents`).toEqual([{ n: 3 }]);
   });
 
+  it("lehnt geänderte Angaben zur schon festgeschriebenen Gutschrift ab, statt sie still zu verwerfen", async () => {
+    const id = crypto.randomUUID();
+    await create({}, id);
+    await expect(create({ lines: [{ ...input().lines[0]!, unitPrice: 77_700 }] }, id)).rejects.toThrow(/schon als GS-2026-001 festgeschrieben/);
+    expect(await sql`select count(*)::int as n from self_billings`).toEqual([{ n: 1 }]);
+  });
+
   it("vergibt gleichzeitig keine Nummer doppelt", async () => {
     const numbers = (await Promise.all([create(), create(), create()])).map((row) => row.number);
     expect(numbers.sort()).toEqual(["GS-2026-001", "GS-2026-002", "GS-2026-003"]);
@@ -167,6 +174,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     ["deutsche USt-IdNr. oder Steuernummer", `update contacts set ust_id = 'ATU12345678'`, /Steuernummer oder USt-IdNr\. des Lieferanten fehlt/],
     ["Unternehmer als Leistenden", `update contacts set kundenart = 'privatperson'`, /nur an Unternehmer/],
     ["Kostenstelle bei eingeschalteten Sphären", `update company set rechtsform = 'gmbh', sphaeren = true`, /Sphären/],
+    ["Sitz im Steuerinland", `update contacts set vat_territory = 'buesingen'`, /Sitz in Deutschland/],
     ["Sitz im Inland", `update contacts set land = 'AT', ust_id = 'ATU12345678'`, /Sitz in Deutschland/],
     ["Rolle Lieferant", `update contacts set is_supplier = false, is_customer = true`, /Lieferant/],
     ["eigene Anschrift", `update company set strasse = ''`, /Firmendaten: Anschrift unvollständig/],
@@ -205,6 +213,51 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     await expect(cancel("2026-10-01")).rejects.toThrow(/nicht vor dem Datum/);
     await expect(cancel("2026-11-07")).rejects.toThrow(/Zukunft/);
     await expect(cancel("2026-11-05")).resolves.toMatchObject({ date: "2026-11-05" });
+  });
+
+  it("bucht den Widerspruch heute, wenn sein Zeitraum schon gemeldet ist", async () => {
+    const { documentId } = await create();
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 11, 'sent', 0, 0, 0, 0, now())`;
+    const row = await cancellation.cancelDocument(actor, documentId, { objectedOn: "2026-11-05" }, "2026-12-01");
+    expect(row).toMatchObject({ date: "2026-12-01", reason: "Widerspruch vom 05.11.2026" });
+  });
+
+  it("nimmt einen Widerspruch nicht an einem Beleg des Lieferanten an", async () => {
+    const documents = await import("./documents.ts");
+    const { mitKontierung } = await import("./test-kontierung.ts");
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 8]), filename: "b.jpg" });
+    const angaben = {
+      supplierName: "A",
+      supplierUstId: "",
+      invoiceNumber: "1",
+      documentDate: "2026-09-15",
+      dueDate: null,
+      category: "software",
+      payment: "bank",
+      note: "",
+    } as const;
+    await documents.updateDocument(actor, id, mitKontierung({ ...angaben, amounts: [{ taxRate: 1900, net: 100, tax: 19 }] }));
+    await documents.bookDocument(actor, id);
+    await expect(cancellation.cancelDocument(actor, id, { objectedOn: "2026-10-01" }, "2026-10-02")).rejects.toThrow(/nur bei einer Gutschrift/);
+  });
+
+  it("schlägt die Steuerangaben der letzten Gutschrift vor, nicht die einer älteren", async () => {
+    await create({ supplierSmallBusiness: true, supplierTaxNumber: "214/5678/1230" });
+    await create({ supplierTaxNumber: "214/5678/9999" });
+    expect(await selfBilling.lastSupplierTaxData()).toEqual({ [supplier]: { taxNumber: "214/5678/9999", smallBusiness: false } });
+  });
+
+  it("nimmt eigene Einheiten mit ihrem Code und lehnt unbekannte ab", async () => {
+    const { createUnit } = await import("../stammdaten/index.ts");
+    await createUnit(actor, { label: "Karton", code: "XCT" });
+    const [line] = input().lines;
+    const { documentId } = await create({ intro: "Danke", note: "Wie besprochen", lines: [{ ...line!, unit: "Karton" }] });
+    expect(extractFacturXXml(new Uint8Array((await files.loadDocumentFile(documentId))!.bytes))).toContain('unitCode="XCT"');
+    expect((await sql`select document from self_billings where document_id = ${documentId}`)[0]!.document).toMatchObject({
+      intro: "Danke",
+      note: "Wie besprochen",
+    });
+    await expect(create({ lines: [{ ...line!, unit: "Kiste" }] })).rejects.toThrow(/Unbekannte Einheit „Kiste“/);
   });
 
   it("hält die IBAN der Gutschrift fest, auch wenn sich der Kontakt ändert (#410)", async () => {

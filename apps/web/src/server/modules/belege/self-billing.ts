@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   addDays,
   arbeitsanteilProblem,
@@ -221,6 +222,11 @@ async function bookAsDocument(tx: Tx, doc: InvoiceDocument, input: SelfBillingIn
   return created!.id;
 }
 
+const CONTENT = ["lines", "totals", "serviceFrom", "serviceTo", "paymentTermDays", "taxTreatment", "intro", "note"] as const;
+
+/** Eine wiederholte Anfrage mit geänderten Angaben darf nicht wie erledigt aussehen: Die alten sind festgeschrieben */
+const sameContent = (stored: InvoiceDocument, draft: Omit<InvoiceDocument, "number">) => CONTENT.every((key) => isDeepStrictEqual(stored[key], draft[key]));
+
 /** Schreibt die Gutschrift fest; `id` kommt vom Formular, eine wiederholte Anfrage liefert dieselbe Gutschrift */
 export async function createSelfBilling(actor: string, id: string, raw: z.input<typeof selfBillingInputSchema>, today: string) {
   const input = selfBillingInputSchema.parse(raw);
@@ -229,15 +235,24 @@ export async function createSelfBilling(actor: string, id: string, raw: z.input<
   return withActor(actor, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.gutschriften'))`);
     const result = { number: table.number, documentId: table.documentId };
-    const [existing] = await tx.select(result).from(table).where(eq(table.id, id));
-    if (existing) return existing;
     const company = await loadCompany(tx);
     if (sphaerenAktiv(company))
       throw new SelfBillingError("Mit eingeschalteten Sphären schreibt Haben noch keine Gutschriften: Die Kostenstelle fehlt im Formular.");
     const issues = sellerIssues(company, false, false);
     if (issues.length > 0) throw new SelfBillingError(`Firmendaten: ${issues.join(" · ")}.`);
+    const draft = await documentFrom(tx, company, input, today);
+    const [existing] = await tx
+      .select({ ...result, document: table.document, contactId: schema.documents.supplierContactId })
+      .from(table)
+      .innerJoin(schema.documents, eq(schema.documents.id, table.documentId))
+      .where(eq(table.id, id));
+    if (existing) {
+      const { number, documentId } = existing;
+      if (existing.contactId === input.contactId && sameContent(existing.document, draft)) return { number, documentId };
+      throw new SelfBillingError(`Die Gutschrift ist schon als ${number} festgeschrieben, mit den Angaben davor. Du findest sie unter Belege.`);
+    }
     const { number, ...counter } = await nextNumber(tx, today);
-    const document: InvoiceDocument = { ...(await documentFrom(tx, company, input, today)), number };
+    const document: InvoiceDocument = { ...draft, number };
     const problems = validateForFormat(document);
     if (problems.length > 0) throw new SelfBillingError(`${problems.join(". ")}.`);
     const letterhead = await loadLetterhead(tx, document.selfBilledBy!.profil?.id);
