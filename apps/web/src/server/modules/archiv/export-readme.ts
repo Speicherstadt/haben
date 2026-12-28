@@ -63,7 +63,8 @@ rechnungen/verrechnungen.csv
                          mit Datum, Betrag und Grund; aufgehobene als Gegenzeile.
 angebote/                Nur wenn vorhanden: festgeschriebene Angebote des Jahres als PDF,
                          angebote.csv mit Antwort des Kunden und daraus entstandener
-                         Rechnung. Nur wenn vorhanden: zusätzliche Anhänge der Angebote
+                         Rechnung. Netto, USt und Brutto ohne laufende Positionen,
+                         deren Beträge im PDF stehen. Nur wenn vorhanden: zusätzliche Anhänge der Angebote
                          unter anhaenge/, Name: Nummer_Dateiname, mit anhaenge.csv.
 auftragsbestaetigungen/  Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als
                          gespeichertes PDF; auftragsbestaetigungen.csv mit Beträgen,

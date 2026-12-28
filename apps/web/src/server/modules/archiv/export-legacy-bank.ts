@@ -14,7 +14,7 @@ const l = schema.legacyBankTransactions;
  * Haben und kommt nicht ein zweites Mal ins Archiv (#472). Haben führt einen Tag, wenn ihn der Zeitraum eines Kontoauszugs
  * oder Abrufs abdeckt; ein einzelner Umsatz reicht nicht, denn dann fehlten die übrigen des Tages in beiden Teilen. Im
  * Zweifel bleibt die Zeile drin: Ein fehlender Umsatz wiegt schwerer als ein doppelter. Verglichen wird nach Buchungstag
- * und tageweise, nicht Umsatz für Umsatz, weil Banken den Verwendungszweck je Weg anders schreiben (docs/bank.md).
+ * und tageweise, nicht Umsatz für Umsatz, weil Banken den Verwendungszweck je Weg anders schreiben (docs/bank-dubletten.md).
  *
  * Den letzten Tag eines Imports führt Haben nur, wenn der Import nach diesem Tag lief; ein Abruf am Mittag kennt die
  * Umsätze des Nachmittags nicht. Importe nach Beginn des Exports zählen nicht: Der Haben-Teil bank/ ist dann schon

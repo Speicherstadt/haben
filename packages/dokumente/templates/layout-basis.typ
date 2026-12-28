@@ -5,7 +5,7 @@
 #import "entwurf.typ": entwurf-vermerk, zahlung-mit-codes
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
-#import "angebot-zeile.typ": angebots-zeile, plan-tabelle
+#import "angebot-zeile.typ": angebots-zeile, laufend-block, plan-tabelle
 #import "flaechen.typ": doppelt-unterstrichen, jede-zweite, kachel, neben-ueberschrift, schrift-auf, streifen
 #import "barrierefreiheit.typ": logo-bild, mit-bild, titel-h1
 #import "raender.typ": anschrift-hub, satzspiegel, schluss-zusammen
@@ -486,6 +486,7 @@
 // Zahlungsplan (Angebot, Auftragsbestätigung), Pflichthinweis ohne Steuerausweis, Zahlung mit QR-Codes, Unterschrift
 // (Lieferschein) und Hinweis
 #let abschluss(kopf: body => medium(text(size: 8pt, fill: accent, body)), stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) }, fill: none) = {
+  laufend-block(d.at("recurring", default: none), semibold, muted)
   let plan = d.at("plan", default: none)
   if plan != none {
     block(breakable: false, {

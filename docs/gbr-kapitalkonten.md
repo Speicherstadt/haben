@@ -26,13 +26,13 @@ Haben bildet einen gemeinsamen Schlüssel für Gewinn und Verlust je Kalenderjah
 
 Zinsen sind Betriebseinnahmen ([§ 20 Abs. 8 EStG](https://www.gesetze-im-internet.de/estg/__20.html)); die Bank behält trotzdem Kapitalertragsteuer und Solidaritätszuschlag ein, einen Freistellungsauftrag kann eine GbR nicht erteilen.
 
-1. Die Gutschrift im Bankabgleich [aufteilen](bank.md#auf-eine-kategorie-buchen): den Bruttozins als **Zinserträge**.
+1. Die Gutschrift im Bankabgleich [aufteilen](bank-kategorie.md): den Bruttozins als **Zinserträge**.
 2. Die einbehaltenen Steuern als **Privat** je Gesellschafter nach dem Verteilungsschlüssel. Sie sind Einkommensteuer der Gesellschafter und damit Entnahmen ([§ 12 Nr. 3 EStG](https://www.gesetze-im-internet.de/estg/__12.html)).
 3. Sie laut Steuerbescheinigung der Bank in die Anlage FE-KAP unter „Anzurechnende Steuern … aus anderen Einkunftsarten“ eintragen; das Finanzamt stellt sie mit fest und rechnet sie den Gesellschaftern an ([§ 36 Abs. 2 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__36.html), [§ 180 Abs. 5 Nr. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__180.html)).
 
 ## Gesellschafter wählen
 
-Einlagen und Entnahmen zählen in der Feststellung und im Kapitalkonto beim Gesellschafter, der an der Buchung steht oder ihr nachträglich zugeordnet ist. Haben fragt nach ihm im Bankabgleich beim Ziel **Privat** und bei jeder Buchung auf einem Privatkonto. Auf einem Privatkonto wählst du ihn für jeden Teil einer Aufteilung, auf einem Geschäftskonto für die Teile mit dem Ziel **Privat**. Haben fragt auch bei einer Bareinlage bzw. Barentnahme, beim Buchen eines privat bezahlten Belegs oder eines Belegs mit [Privatanteil](belege.md#privatanteil) und bei einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen) auf ein Privatkonto. Ein Storno folgt der Buchung.
+Einlagen und Entnahmen zählen in der Feststellung und im Kapitalkonto beim Gesellschafter, der an der Buchung steht oder ihr nachträglich zugeordnet ist. Haben fragt nach ihm im Bankabgleich beim Ziel **Privat** und bei jeder Buchung auf einem Privatkonto. Auf einem Privatkonto wählst du ihn für jeden Teil einer Aufteilung, auf einem Geschäftskonto für die Teile mit dem Ziel **Privat**. Haben fragt auch bei einer Bareinlage bzw. Barentnahme, beim Buchen eines privat bezahlten Belegs oder eines Belegs mit [Privatanteil](belege-privatanteil.md) und bei einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen) auf ein Privatkonto. Ein Storno folgt der Buchung.
 
 Gezählt werden die Konten SKR03 1800–1899 und SKR04 2100–2399: Einlagen sind 1890–1899 bzw. 2180–2199, alle anderen Entnahmen, etwa private Steuern auf 1810 bzw. 2150 oder Spenden auf 1840 bzw. 2250.
 
@@ -40,7 +40,7 @@ Ohne erfassten Gesellschafter buchen Bank, Kasse, Belege und manuelle Buchungen 
 
 ## Nachträglich zuordnen
 
-Einlagen und Entnahmen ohne Gesellschafter stehen in der Feststellung unter **Ohne Zuordnung**. Sie kommen etwa aus einem Import, einem automatisch gebuchten [Dauerbeleg](belege.md#dauerbelege), der privaten [Kfz-Nutzung](anlagen.md#private-nutzung-von-firmenwagen) oder einer [Anlagenentnahme](anlagen.md#entnahme).
+Einlagen und Entnahmen ohne Gesellschafter stehen in der Feststellung unter **Ohne Zuordnung**. Sie kommen etwa aus einem Import, einem automatisch gebuchten [Dauerbeleg](belege-dauerbelege.md), der privaten [Kfz-Nutzung](anlagen.md#private-nutzung-von-firmenwagen) oder einer [Anlagenentnahme](anlagen.md#entnahme).
 
 - Unter **Einlagen und Entnahmen zuordnen** auf der Jahresseite ordnest du sie einem Gesellschafter zu oder änderst die Zuordnung. Die Buchung bleibt unverändert; die Zuordnung steht mit Zeitpunkt, Person, vorher und nachher daneben.
 - Steht der Gesellschafter schon an der Buchung, stornierst du sie und buchst sie neu.

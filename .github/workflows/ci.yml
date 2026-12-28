@@ -927,6 +927,8 @@ jobs:
         run: |
           docker build -t tristanteu/haben-backup:latest -f backup/Containerfile backup
           docker build -t tristanteu/haben-db:latest -f db/Containerfile db
+      - name: Rechte beim Upgrade
+        run: bash tests/db-upgrade.sh tristanteu/haben-db:latest
       - name: Upgrade von PostgreSQL 16
         run: |
           set -x

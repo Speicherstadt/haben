@@ -140,7 +140,7 @@ Dann **Speichern** und **Test-Mail senden**; sie geht an die Adresse für Erinne
 
 ### Belege aus Microsoft 365 abholen
 
-Dieselbe App holt auch [Belege per E-Mail](belege.md#postfach-in-microsoft-365) aus einem Postfach im Tenant. Dafür bekommt sie zusätzlich die Rolle `Application Mail.ReadWrite`, beschränkt auf das Postfach für Rechnungen:
+Dieselbe App holt auch [Belege per E-Mail](belege-email.md#postfach-in-microsoft-365) aus einem Postfach im Tenant. Dafür bekommt sie zusätzlich die Rolle `Application Mail.ReadWrite`, beschränkt auf das Postfach für Rechnungen:
 
 ```powershell
 New-ManagementScope -Name "Haben Rechnungseingang" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'rechnungen@firma.example'"

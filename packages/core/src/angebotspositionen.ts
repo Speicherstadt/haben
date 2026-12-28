@@ -8,6 +8,8 @@
  *
  * Beide zählen nicht zur Angebotssumme. Beim Übernehmen in Rechnung oder Auftragsbestätigung wählt man aus; nicht gewählte
  * Positionen entfallen, gewählte stehen dort als normale Positionen.
+ *
+ * Laufende Positionen (#4218) stehen mit eigener Summe daneben und werden nach der Zusage zur wiederkehrenden Rechnung.
  */
 
 import type { LineLayout } from "./gliederung.ts";
@@ -23,11 +25,16 @@ export const QUOTE_LINE_KIND_LABEL: Record<QuoteLineKind, string> = { optional: 
 interface KindLine {
   position: number;
   kind: QuoteLineKind | null;
+  recurring?: boolean | null;
+  /** Positionsrabatt, im Entwurf bzw. aus der Datenbank */
+  discount?: unknown;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
 }
 
-/** Zählt zur Angebotssumme: nur normale Positionen */
-export function countsInTotal(line: { kind: QuoteLineKind | null }): boolean {
-  return line.kind === null;
+/** Zählt zur einmaligen Angebotssumme: nur normale, nicht laufende Positionen */
+export function countsInTotal(line: { kind: QuoteLineKind | null; recurring?: boolean | null }): boolean {
+  return line.kind === null && !line.recurring;
 }
 
 /** Index der Hauptposition einer Alternative: die letzte normale Position davor, über weitere Alternativen hinweg */
@@ -145,12 +152,17 @@ export function canRemoveQuoteLine(kinds: Kinds, index: number): boolean {
 
 /** Aufbau prüfen: Alternativen direkt unter ihrer Hauptposition, mindestens eine Position zählt; null = in Ordnung */
 export function quoteLineKindProblem<T extends KindLine>(lines: T[]): string | null {
+  // Wiederkehrende Rechnungen kennen keinen Positionsrabatt: Er ginge beim Anlegen der Vorlage verloren (#4218)
+  const rabattiert = lines.find((l) => l.recurring && (l.discount || l.discountPercent || l.discountAmount));
+  if (rabattiert) return `Position ${rabattiert.position}: Eine laufende Position hat keinen Rabatt, trag den Preis abzüglich Rabatt ein`;
   for (const line of lines) {
-    if (line.kind === "alternative" && alternativeMain(lines, line.position) === null) {
+    if (line.recurring && line.kind !== null) return `Position ${line.position}: Eine laufende Position ist weder optional noch Alternative`;
+    const main = line.kind === "alternative" ? alternativeMain(lines, line.position) : null;
+    if (line.kind === "alternative" && (main === null || lines.find((l) => l.position === main)?.recurring)) {
       return `Position ${line.position}: Eine Alternative steht unter ihrer Hauptposition`;
     }
   }
-  if (lines.length > 0 && !lines.some(countsInTotal)) return "Mindestens eine Position muss zur Angebotssumme zählen";
+  if (lines.length > 0 && !lines.some((l) => l.kind === null)) return "Mindestens eine Position muss zur Angebotssumme zählen";
   return null;
 }
 

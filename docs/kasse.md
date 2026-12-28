@@ -67,11 +67,11 @@ Verkaufst du bar an Privatkunden, etwa am Marktstand, brauchst du keine Rechnung
 | steuerfrei (§ 4 Nr. 8 bis 29 UStG) | 1000 (1600) an 8100 steuerfreie Umsätze (4100) | Kz 48 | umsatzsteuerfreie Einnahme |
 | Spende (erhalten), Zuschuss (ohne Gegenleistung) | 1000 (1600) an 8603 Sonstige betriebliche Erträge (4830) | keine | entfällt (GmbH und UG) |
 
-- **Zeitpunkt:** gebucht am Tag der Bareinnahme, bei Ist- wie bei Soll-Versteuerung; beim Barverkauf fallen Leistung und Zahlung zusammen (§ 13 Abs. 1 Nr. 1 UStG). Die Umsatzsteuer ist sofort fällig, nicht erst „nicht fällig“ wie bei einer Rechnung mit Ist-Versteuerung. So bucht auch [Direkt buchen](bank.md#auf-eine-kategorie-buchen) im Bankabgleich eine Zahlung ohne Rechnung.
+- **Zeitpunkt:** gebucht am Tag der Bareinnahme, bei Ist- wie bei Soll-Versteuerung; beim Barverkauf fallen Leistung und Zahlung zusammen (§ 13 Abs. 1 Nr. 1 UStG). Die Umsatzsteuer ist sofort fällig, nicht erst „nicht fällig“ wie bei einer Rechnung mit Ist-Versteuerung. So bucht auch [Direkt buchen](bank-kategorie.md) im Bankabgleich eine Zahlung ohne Rechnung.
 - **Konto der Kleinunternehmererlöse:** Für Buchungsjahre bis 2024 steht statt 8192 bzw. 4184 das Konto 8195 bzw. 4185 ([Neue Ausgabe des Kontenrahmens](buchhaltung.md#neue-ausgabe-des-kontenrahmens)).
 - **Kleinunternehmer** wählen „Kleinunternehmer“; wer es im Monat der Bareinnahme nicht ist, bekommt diese Wahl nicht und Haben lehnt sie ab, ebenso 19 % oder 7 % als Kleinunternehmer.
 - **Steuerfrei** gilt nur für Umsätze nach § 4 Nr. 8 bis 29 UStG, etwa Heilbehandlung oder Unterricht, ohne Vorsteuerabzug. Innergemeinschaftliche Lieferungen und Ausfuhren brauchen Rechnung und Nachweise und bleiben bei den [Rechnungen](rechnungen.md).
-- **Spende und Zuschuss** gibt es nur mit eingeschalteten [Sphären](buchhaltung.md#sphären). Was dazugehört, was nicht und warum die Konten mit der Steuerberatung abzustimmen sind, steht unter [Spende und Zuschuss](bank.md#spende-und-zuschuss).
+- **Spende und Zuschuss** gibt es nur mit eingeschalteten [Sphären](buchhaltung.md#sphären). Was dazugehört, was nicht und warum die Konten mit der Steuerberatung abzustimmen sind, steht unter [Spende und Zuschuss](bank-kategorie.md#spende-und-zuschuss).
     - Spende: Bei der Sammlung am Sommerfest kommen 180,00 € in die Büchse.
     - Zuschuss: Der Förderverein gibt 100,00 € bar für die laufende Jugendarbeit.
 - **Storno** wie bei jeder Zeile: Gegenzeile mit neuer Nummer und heutigem Datum, Gegenbuchung mit derselben Behandlung und denselben Kostenstellen, auch wenn sie inzwischen archiviert sind; die Umsatzsteuer geht im Monat des Stornos zurück.
@@ -79,7 +79,7 @@ Verkaufst du bar an Privatkunden, etwa am Marktstand, brauchst du keine Rechnung
 ## Regeln
 
 - Jede Zeile wird sofort gebucht und festgeschrieben. Ändern oder Löschen geht nicht (GoBD), auch nicht in der Datenbank.
-- Eine falsche Zeile hebst du mit **Stornieren** auf: Haben schreibt eine Gegenzeile mit neuer Nummer und heutigem Datum und bucht auf denselben Konten gegen (nach einem Wechsel des Kontenrahmens auf den entsprechenden). Danach trägst du sie richtig neu ein. Bar bezahlte Belege sind gebucht und lassen sich hier nicht stornieren; das geht am Beleg selbst mit **Beleg stornieren**, dann schreibt Haben die Gegenzeile ins Kassenbuch (siehe [Belege](belege.md#stornieren-und-neu-erfassen)).
+- Eine falsche Zeile hebst du mit **Stornieren** auf: Haben schreibt eine Gegenzeile mit neuer Nummer und heutigem Datum und bucht auf denselben Konten gegen (nach einem Wechsel des Kontenrahmens auf den entsprechenden). Danach trägst du sie richtig neu ein. Bar bezahlte Belege sind gebucht und lassen sich hier nicht stornieren; das geht am Beleg selbst mit **Beleg stornieren**, dann schreibt Haben die Gegenzeile ins Kassenbuch (siehe [Belege](belege-stornieren.md)).
 - Der Kassenbestand darf an keinem Tag negativ sein. Würde eine Zeile ihn ins Minus bringen, auch an einem späteren Tag, lehnt Haben sie mit dem Datum ab. Dann fehlt eine frühere Bewegung, etwa eine Einlage oder Abhebung. Trage sie zuerst ein.
 - Datum in der Zukunft ist nicht möglich.
 - „Übernommene Kassenbewegungen“ aus dem [JSON-Eingang für Umzüge](belegimport.md) lassen sich hier nicht einzeln stornieren; eine Korrektur stimmst du mit dem übernommenen Originaljournal ab.

@@ -206,6 +206,18 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
 
   await go("/darlehen");
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("9.200,00");
+  // Bestand an einem Tag (#325): gestern war ausgezahlt, aber noch nichts getilgt; leer zeigt wieder den heutigen
+  const amTag = page.getByRole("form", { name: "Bestand an einem Tag" });
+  const gestern = day(-1).split("-").reverse().join(".");
+  await amTag.getByLabel("Bestand am (leer = heute)").fill(gestern);
+  await amTag.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(page.getByRole("columnheader", { name: `Bestand am ${gestern}` })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("10.000,00");
+  await expect(page).toHaveURL(new RegExp(`/darlehen\\?am=${day(-1)}$`));
+  await amTag.getByLabel("Bestand am (leer = heute)").fill("");
+  await amTag.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(page.getByRole("columnheader", { name: "Bestand", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/darlehen$/);
 
   // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
   // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
@@ -707,7 +719,7 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/darlehen", "/bank"]);
+  await ohneAxeVerstoesse(page, ["/darlehen", `/darlehen?am=${day(-1)}`, "/bank"]);
 });
 
 test("Keine Fehler im Browser", async () => {

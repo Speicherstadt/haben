@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { gemischterAbzug, hatMehrereBetriebe, saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
@@ -23,7 +24,6 @@ import {
   ohnePlatz,
   positionenAusBeleg,
   schreibePositionen,
-  sperreEigeneKonten,
   sperreKostenstellen,
   type Belegposition,
 } from "./positionen.ts";

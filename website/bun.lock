@@ -6,7 +6,7 @@
       "name": "haben-website",
       "dependencies": {
         "@astrojs/starlight": "0.43.4",
-        "@speicherstadt/docs": "https://github.com/Speicherstadt/bausteine/releases/download/docs-v0.1.66/docs.tgz",
+        "@speicherstadt/docs": "https://github.com/Speicherstadt/bausteine/releases/download/docs-v0.1.67/docs.tgz",
         "astro": "7.5.3",
         "lucide-static": "1.96.0",
       },
@@ -266,7 +266,7 @@
 
     "@shikijs/vscode-textmate": ["@shikijs/vscode-textmate@10.1.0", "", {}, "sha512-cVBuhDQjBZaNMTwBquYfPydrUP+E3hE6oYGasx8h6ZrODIM7/r+gxLDXdd66oszbrggZHEntdE6j+5gYIVyMWQ=="],
 
-    "@speicherstadt/docs": ["@speicherstadt/docs@https://github.com/Speicherstadt/bausteine/releases/download/docs-v0.1.66/docs.tgz", { "dependencies": { "@astrojs/markdown-remark": "7.4.0", "@fontsource-variable/geist": "5.3.0", "@fontsource-variable/geist-mono": "5.3.0", "hast-util-from-html": "2.1.0", "lucide-static": "1.96.0", "mermaid": "12.4.1" }, "peerDependencies": { "@astrojs/starlight": "^0.43.4", "astro": "^7.5.3" } }, "sha512-OeCz+3fdpwff9dwLI1SEylEBpYHfHL/mpMbKN39Aopw+fwpnxlb3yBiyB8y4S+5O3GtjFpVhHf4slyJHASlglg=="],
+    "@speicherstadt/docs": ["@speicherstadt/docs@https://github.com/Speicherstadt/bausteine/releases/download/docs-v0.1.67/docs.tgz", { "dependencies": { "@astrojs/markdown-remark": "7.4.0", "@fontsource-variable/geist": "5.3.0", "@fontsource-variable/geist-mono": "5.3.0", "hast-util-from-html": "2.1.0", "lucide-static": "1.96.0", "mermaid": "12.4.1" }, "peerDependencies": { "@astrojs/starlight": "^0.43.4", "astro": "^7.5.3" } }, "sha512-r3LMe0WGI86kEKgxze6iQ5yCclS5vdo5I89714EQmbwb2zcHvEiZQZ5mKsKP/IuoN2YlVGGVhHDrPkw/mPeGuw=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.11.3", "", {}, "sha512-XH2aTATkLWMdOSvCl33Ntplqo75WQThGtsY1Qo7Fw7tMVh4HimC06fVYlZnErRZbBUNvmK5caxo3CZJxyHTsiQ=="],
 

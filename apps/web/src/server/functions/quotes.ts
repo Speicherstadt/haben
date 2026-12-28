@@ -1,3 +1,4 @@
+import { calcLines, recurringCalculation } from "../modules/rechnungen/index.ts";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -82,6 +83,7 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       version,
       quote: { ...quote, hasPdf: pdf !== null || quote.pdfSha256 !== null },
       listStatus: quoteStatus(quote, today()),
+      recurringTotals: quote.recurrence ? recurringCalculation(calcLines(result.lines), quote.priceMode).totals : null,
       issues: draft ? await quoteIssues(data) : [],
       assistant: await assistantName(quote),
       mails: draft ? [] : await mailsForQuote(data),

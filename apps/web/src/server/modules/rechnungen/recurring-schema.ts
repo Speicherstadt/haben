@@ -57,6 +57,8 @@ export const recurringInputSchema = z.object({
   contactPersonId: z.uuid().nullable().default(null),
   /** Laufzeit und Kündigung des Vertrags (#4050); fehlt = unverändert. Die REST-API setzt sie nicht */
   laufzeit: vertragslaufzeitSchema.optional(),
+  /** Angebot, dessen laufende Positionen die Vorlage übernimmt (#4218); nur beim Anlegen */
+  quoteId: z.uuid().nullish(),
 });
 
 export type RecurringInput = z.input<typeof recurringInputSchema>;
@@ -67,7 +69,7 @@ const { shape } = recurringInputSchema;
 const referenzenOhneVorgabe = jeReferenz((feld) => shape[feld].removeDefault());
 
 export const recurringPatchSchema = recurringInputSchema
-  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true, laufzeit: true })
+  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true, laufzeit: true, quoteId: true })
   .extend({
     // Wie bisher: die REST-API hat keine Kostenzuordnungen an Positionen.
     lines: recurringLines(draftLineSchema),

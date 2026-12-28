@@ -121,7 +121,7 @@ So setzt du einen ein:
 | `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur, Gutschrift (eine [erhaltene](rechnungen.md#erhaltene-gutschrift)) bzw. Angebot | Textbaustein, E-Mail |
 | `{nummer}` | Nummer des Belegs; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Textbaustein, E-Mail |
 | `{datum}` | Rechnungs- bzw. Angebotsdatum, bei der [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) der Tag des Versands | Textbaustein, E-Mail |
-| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen, bei der Übersicht die Summe je Währung, bei der Ratenzahlung die Summe der Raten | Textbaustein, E-Mail |
+| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen, bei der Übersicht die Summe je Währung, bei der Ratenzahlung die Summe der Raten; beim Angebot zählen laufende Positionen nicht, hat es nur solche, steht statt des Betrags „Laufende Leistungen, monatlich“ (je Intervall) | Textbaustein, E-Mail |
 | `{faellig}` | Fälligkeit (nur Rechnung) | Textbaustein, E-Mail |
 | `{gueltig}` | gültig bis (nur Angebot) | Textbaustein, E-Mail |
 | `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Textbaustein, E-Mail |

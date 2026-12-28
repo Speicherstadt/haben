@@ -4842,8 +4842,15 @@
     {
       "idx": 691,
       "version": "7",
-      "when": 1798492871678,
-      "tag": "0691_lohn_dienstwagen",
+      "when": 1798487375292,
+      "tag": "0691_angebote_laufend",
+      "breakpoints": true
+    },
+    {
+      "idx": 692,
+      "version": "7",
+      "when": 1798497099026,
+      "tag": "0692_lohn_dienstwagen",
       "breakpoints": true
     }
   ]

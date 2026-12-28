@@ -100,18 +100,68 @@ export const nav: Nav = [
     ],
   },
   {
-    label: "Ausgaben",
+    label: "Belege",
     items: [
+      ["belege", "Überblick"],
       {
-        label: "Belege",
+        label: "Erfassen",
         collapsed: true,
         items: [
-          ["belege", "Erfassen und buchen"],
-          ["belege-bezahlen", "Bezahlen"],
-          ["belege-ausland", "Aus dem Ausland"],
-          ["belege-bewirtung", "Bewirtung"],
+          ["belege-hochladen", "Hochladen und REST-API"],
+          ["belege-email", "Per E-Mail"],
+          ["belege-e-rechnung", "E-Rechnung und GiroCode"],
+          ["belege-ki", "KI-Auslesung"],
+          ["belege-vertraege", "Anhänge ohne Beleg"],
+          ["belege-liste", "Liste und Status"],
         ],
       },
+      {
+        label: "Prüfen und buchen",
+        collapsed: true,
+        items: [
+          ["belege-pruefen", "Beleg prüfen"],
+          ["belege-betraege", "Beträge und Steuersätze"],
+          ["belege-kategorien", "Kategorien"],
+          ["belege-privatanteil", "Privatanteil"],
+          ["belege-buchen", "Buchen"],
+          ["belege-stornieren", "Stornieren und löschen"],
+        ],
+      },
+      {
+        label: "Bezahlen",
+        collapsed: true,
+        items: [
+          ["belege-bezahlen", "Bezahlung festlegen"],
+          ["belege-ueberweisen", "Überweisen"],
+          ["belege-iban", "Abweichende IBAN"],
+          ["belege-verrechnen", "Verrechnen"],
+        ],
+      },
+      {
+        label: "Aus dem Ausland",
+        collapsed: true,
+        items: [
+          ["belege-ausland", "Reverse Charge (§ 13b)"],
+          ["belege-erwerb", "Erwerb aus der EU"],
+          ["belege-einfuhr", "Einfuhrumsatzsteuer"],
+          ["belege-fremdwaehrung", "Fremdwährung"],
+        ],
+      },
+      {
+        label: "Besondere Belege",
+        collapsed: true,
+        items: [
+          ["belege-dauerbelege", "Dauerbelege"],
+          ["belege-abrechnung", "Abrechnungen"],
+          ["belege-bewirtung", "Bewirtung"],
+          ["belege-weiterberechnen", "Weiterberechnen"],
+        ],
+      },
+    ],
+  },
+  {
+    label: "Ausgaben",
+    items: [
       ["pauschalen", "Pauschalen"],
       ["fahrtenbuch", "Fahrtenbuch"],
       ["kasse", "Kassenbuch"],
@@ -121,8 +171,64 @@ export const nav: Nav = [
   {
     label: "Bank",
     items: [
-      ["bank", "Bankimport und Abgleich"],
-      ["bank-kontoauszuege", "Kontoauszüge als Datei"],
+      {
+        label: "Überblick",
+        collapsed: true,
+        items: [
+          ["bank", "Bankimport und Abgleich"],
+          ["bank-konten", "Konten und Status"],
+          ["bank-umsatzliste", "Umsatzliste"],
+        ],
+      },
+      {
+        label: "Umsätze holen",
+        collapsed: true,
+        items: [
+          ["bank-verbinden", "Bank verbinden"],
+          ["bank-abruf", "Abruf und Konflikte"],
+          ["bank-import", "Datei importieren"],
+          ["bank-spaltenzuordnung", "Andere Banken"],
+          ["bank-vorzeichen", "Richtung und Vorzeichen"],
+          ["bank-von-hand", "Umsätze von Hand"],
+          ["bank-dubletten", "Dubletten und Salden"],
+          ["bank-kontoauszuege", "Kontoauszüge als Datei"],
+        ],
+      },
+      {
+        label: "Konten einrichten",
+        collapsed: true,
+        items: [
+          ["bank-konto-einstellungen", "Zweck und Sachkonto"],
+          ["bank-kreditkarte", "Kreditkarte"],
+          ["bank-privatkonto", "Privates Konto"],
+          ["bank-konto-entfernen", "Ausschließen und stilllegen"],
+        ],
+      },
+      {
+        label: "Zuordnen",
+        collapsed: true,
+        items: [
+          ["bank-zuordnen", "Zuordnen und aufteilen"],
+          ["bank-skonto", "Skonto und Restbeträge"],
+          ["bank-vorschlaege", "Vorschläge"],
+          ["bank-vorschlaege-ohne-rechnung", "Ohne Rechnung"],
+          ["bank-automatik", "Automatisch zuordnen"],
+          ["bank-dauerbelege", "Dauerbelege und Abos"],
+          ["bank-lastschriften", "Lastschriften"],
+          ["bank-aufheben", "Aufheben und verrechnen"],
+        ],
+      },
+      {
+        label: "Direkt buchen",
+        collapsed: true,
+        items: [
+          ["bank-direkt-buchen", "Buchungsarten"],
+          ["bank-kategorie", "Auf eine Kategorie"],
+          ["bank-ueberzahlung", "Überzahlung und Aufladung"],
+          ["bank-steuern-darlehen", "Steuerzahlungen"],
+          ["bank-darlehen", "Darlehen"],
+        ],
+      },
       {
         label: "Zahlungsdienstleister",
         collapsed: true,
@@ -131,15 +237,6 @@ export const nav: Nav = [
           ["bank-ebay-kontoloeschungen", "eBay-Kontolöschungen"],
         ],
       },
-      {
-        label: "Ohne Abruf",
-        collapsed: true,
-        items: [
-          ["bank-spaltenzuordnung", "Andere Banken"],
-          ["bank-von-hand", "Umsätze von Hand"],
-        ],
-      },
-      ["bank-steuern-darlehen", "Steuerzahlungen und Darlehen"],
     ],
   },
   {

@@ -5,7 +5,7 @@ export type ForeignReferences = { buyerOrderReference: string; sellerOrderRefere
 
 /**
  * Abschnitt „Bankabgleich“ im Formular zum Übernehmen: Die Felder kommen aus der E-Rechnung oder den Angaben der REST-API und
- * bleiben änderbar. Gebucht wird mit ihnen nichts; der Bankabgleich findet die Zahlung darüber (docs/bank.md, Vorschläge).
+ * bleiben änderbar. Gebucht wird mit ihnen nichts; der Bankabgleich findet die Zahlung darüber (docs/bank-vorschlaege.md).
  */
 export function ForeignInvoiceReferences({ value, onChange }: { value: ForeignReferences; onChange: (value: ForeignReferences) => void }) {
   const set = (patch: Partial<ForeignReferences>) => onChange({ ...value, ...patch });

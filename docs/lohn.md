@@ -156,7 +156,7 @@ Nicht gebucht werden die Beiträge zur Berufsgenossenschaft (jährlich nach Besc
 
 ## Zahlungen vorbereiten
 
-Sobald eine Abrechnung festgeschrieben ist, erzeugst du unter **Personal › Lohn** im abgerechneten Monat eine SEPA-Datei (pain.001) für dein Online-Banking: Konto und Ausführungsdatum wählen, Personen ankreuzen, **SEPA-Datei erzeugen**. Überwiesen wird die Auszahlung an die IBAN aus den Stammdaten, mit dem Verwendungszweck „Lohn“ samt Monat. Haben bucht dabei nichts; die Abbuchung ordnest du wie oben im Bankabgleich zu. Die Datei liegt auch unter [Überweisungen](belege-bezahlen.md#überweisen-sepa-datei) bei den erzeugten Dateien. Zahlungen ans Finanzamt und an die Minijob-Zentrale stehen nicht darin.
+Sobald eine Abrechnung festgeschrieben ist, erzeugst du unter **Personal › Lohn** im abgerechneten Monat eine SEPA-Datei (pain.001) für dein Online-Banking: Konto und Ausführungsdatum wählen, Personen ankreuzen, **SEPA-Datei erzeugen**. Überwiesen wird die Auszahlung an die IBAN aus den Stammdaten, mit dem Verwendungszweck „Lohn“ samt Monat. Haben bucht dabei nichts; die Abbuchung ordnest du wie oben im Bankabgleich zu. Die Datei liegt auch unter [Überweisungen](belege-ueberweisen.md#überweisen-sepa-datei) bei den erzeugten Dateien. Zahlungen ans Finanzamt und an die Minijob-Zentrale stehen nicht darin.
 
 Gegen doppeltes Zahlen steht an der Person **Überweisung erzeugt am …**, auch wenn die damalige Abrechnung inzwischen storniert ist; **Alle ohne Datei auswählen** lässt sie aus. Gesperrt wird sie nicht: Ob die Bank die Datei ausgeführt hat, weiß Haben nicht.
 
@@ -234,7 +234,7 @@ Haben erfährt davon nichts; die Frist bleibt offen (siehe [Abgabe an ELSTER](el
 
 ### Zahlen
 
-Die Lohnsteuer zahlst du mit Soli und Kirchensteuer in einer Summe, den Gesamtbetrag Kz 83. Im [Bankabgleich](bank.md#direkt-buchen) ordnest du die Zahlung als „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ zu; eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten Anmeldung schlägt Haben so vor.
+Die Lohnsteuer zahlst du mit Soli und Kirchensteuer in einer Summe, den Gesamtbetrag Kz 83. Im [Bankabgleich](bank-direkt-buchen.md) ordnest du die Zahlung als „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ zu; eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten Anmeldung schlägt Haben so vor.
 
 ## Entgeltabrechnung
 

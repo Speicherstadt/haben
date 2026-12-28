@@ -35,6 +35,9 @@ const quoteLineInputSchema = lineInputSchema
     kind: quoteFields.lines.element.shape.kind.describe(
       "optional = optionale Position, alternative = Alternative zur Hauptposition direkt darüber; beide zählen nicht zur Summe. Fehlt = normale Position",
     ),
+    recurring: quoteFields.lines.element.shape.recurring.describe(
+      "true = laufende Position: zählt nicht zu net und gross, wird zur wiederkehrenden Rechnung; verlangt recurrence und Euro",
+    ),
   })
   .strict()
   .register(requestSchemas, { id: "QuoteLineInput" });
@@ -46,6 +49,9 @@ const quoteLineInputSchema = lineInputSchema
  * nicht, und ein Client, der sie mitschickt, setzte den Entwurf zurück.
  */
 const quoteDraftApiFields = {
+  recurrence: quoteFields.recurrence.removeDefault().describe("Intervall aller laufenden Positionen nach ISO 8601, etwa P1M; null ohne"),
+  minTermMonths: quoteFields.minTermMonths.removeDefault().describe("Mindestlaufzeit der laufenden Leistung in Monaten; null ohne"),
+  noticePeriod: quoteFields.noticePeriod.removeDefault().describe("Kündigungsfrist der laufenden Leistung, etwa P1M oder P6W; null ohne"),
   contactId: quoteFields.contactId.describe("Kontakt aus /kontakte mit der Rolle Kunde; null = noch ohne Kunde"),
   issueDate: quoteFields.issueDate.describe("Angebotsdatum JJJJ-MM-TT, Vorgabe heute"),
   validUntil: quoteFields.validUntil.describe(`Gültig bis einschließlich, JJJJ-MM-TT; Vorgabe ${QUOTE_VALID_DAYS} Tage nach dem Angebotsdatum`),
@@ -115,8 +121,8 @@ const quoteSummaryShape = {
   customer: z.string().describe("Name des Kunden"),
   issueDate: isoDate,
   validUntil: isoDate.describe("Gültig bis einschließlich"),
-  net: inCents(z.number().int()).describe(`Ohne optionale und alternative Positionen; ${CENTS}`),
-  gross: inCents(z.number().int()).describe(`Ohne optionale und alternative Positionen; ${CENTS}`),
+  net: inCents(z.number().int()).describe(`Ohne optionale, alternative und laufende Positionen; ${CENTS}`),
+  gross: inCents(z.number().int()).describe(`Ohne optionale, alternative und laufende Positionen; ${CENTS}`),
   currency: z.string().describe("Währung des Angebots als ISO-4217-Code; net und gross stehen in dieser Währung"),
   decision: z.enum(["angenommen", "abgelehnt"]).nullable().describe("Antwort des Kunden, in Haben eingetragen; null = noch keine"),
   invoiceId: z
@@ -132,6 +138,7 @@ export const quoteListSchema = page(quoteSummarySchema).register(responseSchemas
 
 const quoteLineSchema = lineSchema.extend({
   kind: z.enum(QUOTE_LINE_KINDS).nullable().describe("optional oder alternative zur Hauptposition davor: zählt nicht zur Summe; null = normale Position"),
+  recurring: z.boolean().describe("Laufende Position: zählt nicht zu net und gross, sondern je recurrence"),
 });
 const answeredLineSchema = quoteLineSchema.extend({
   confirmed: inMillis(z.number().int()).describe("Menge in Tausendsteln, die Auftragsbestätigungen zum Angebot schon bestätigen; kann über quantity liegen"),
@@ -157,6 +164,9 @@ export const quoteSchema = z
     exemptionReason: invoiceFields.exemptionReason,
     taxDetails: invoiceFields.taxDetails,
     priceMode: invoiceFields.priceMode,
+    recurrence: z.string().nullable().describe("Intervall der laufenden Positionen, etwa P1M; null ohne"),
+    minTermMonths: z.number().int().nullable(),
+    noticePeriod: z.string().nullable(),
     tax: inCents(z.number().int()).describe(CENTS),
     decidedAt: timestamp.nullable().describe("Zeitpunkt, zu dem die Antwort des Kunden eingetragen wurde"),
     lines: z.array(answeredLineSchema),

@@ -1,6 +1,6 @@
 import { ebilanzPosition } from "./ebilanz.ts";
 import type { Abschluss, BilanzPosten } from "./hgb.ts";
-import type { Cents } from "./money.ts";
+import { formatEuro, type Cents } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen } from "./posting.ts";
 import { stichtagVerschoben } from "./wirtschaftsjahr.ts";
 
@@ -143,13 +143,53 @@ export interface SpaetFaellig {
   verbindlichkeiten: Cents;
 }
 
+/** In Haben geführtes Darlehen und sein Konto */
+export interface DarlehenAmKonto {
+  account: string;
+  name: string;
+  /** 0 = abbezahlt oder noch nicht ausgezahlt; null = zum Stichtag unbekannt, weil erst danach übernommen */
+  bestand: Cents | null;
+}
+
+/**
+ * Konto mit Darlehen, die in Haben geführt werden (#325): Der Kontoname nennt die Restlaufzeit beim Anlegen. Zum Stichtag
+ * zählt für den Ausweis (§ 268 Abs. 5 Satz 1 HGB), was davon noch mehr als ein Jahr läuft; bei einem Ratenkredit ist das in
+ * der Regel nicht der ganze Betrag. Ein Tilgungsplan steht nicht in Haben, deshalb ist das Konto nur der Vorschlag. null,
+ * wenn zum Stichtag kein Darlehen auf dem Konto offen ist; dann gilt das Konto wie ohne Darlehen, außer es steht im Soll.
+ */
+function darlehenAngabe(k: VermerkKonto, laut: Restlaufzeit | null, darlehen: readonly DarlehenAmKonto[], grenze: string) {
+  if (darlehen.length === 0) return null;
+  if (k.posten === "aktiva.B" || k.betrag <= 0) {
+    return {
+      eingabe: false,
+      vorschlag: 0,
+      grund: "Auf dem Konto ist mehr getilgt, als im Journal an Schuld steht. Meist fehlt die Restschuld in der Eröffnung.",
+    };
+  }
+  const offen = darlehen.filter((d) => d.bestand !== 0);
+  if (offen.length === 0) return null;
+  const namen = offen.map((d) => (d.bestand === null ? `„${d.name}“` : `„${d.name}“ (${formatEuro(d.bestand)})`)).join(", ");
+  const ganz = laut === "ueber1";
+  return {
+    eingabe: true,
+    vorschlag: ganz ? k.betrag : 0,
+    grund: `Darlehen ${namen}: ${ganz ? "Vorgeschlagen ist der ganze Betrag, bei Ratenzahlung ist das zu viel. " : ""}Trage ein, was laut Tilgungsplan erst nach dem ${grenze} fällig ist.`,
+  };
+}
+
 /**
  * Konten für die Angabe der Restlaufzeiten zum 31.12. des Jahres, je mit Vorschlag. Fest sind Konten, deren Name die
- * Restlaufzeit nennt, und Konten, die den Posten mindern. Forderungen und Verbindlichkeiten aus Lieferungen und
- * Leistungen schlägt Haben aus der Fälligkeit offener Rechnungen und Belege vor; für alles andere gibt es in Haben keine
- * Laufzeit, ohne Vereinbarung ist es sofort fällig (§ 271 Abs. 1 BGB).
+ * Restlaufzeit nennt (außer sie führen ein Darlehen aus Haben), und Konten, die den Posten mindern. Forderungen und
+ * Verbindlichkeiten aus Lieferungen und Leistungen schlägt Haben aus der Fälligkeit offener Rechnungen und Belege vor; für
+ * alles andere gibt es in Haben keine Laufzeit, ohne Vereinbarung ist es sofort fällig (§ 271 Abs. 1 BGB).
  */
-export function restlaufzeitZeilen(kontenrahmen: Kontenrahmen, stichtag: string, report: Abschluss, spaet: SpaetFaellig): RestlaufzeitZeile[] {
+export function restlaufzeitZeilen(
+  kontenrahmen: Kontenrahmen,
+  stichtag: string,
+  report: Abschluss,
+  spaet: SpaetFaellig,
+  darlehen: readonly DarlehenAmKonto[] = [],
+): RestlaufzeitZeile[] {
   const a = ACCOUNTS[kontenrahmen];
   // Ein Jahr nach dem Bilanzstichtag, dem Ende des Wirtschaftsjahres
   const [j, m, t] = stichtagVerschoben(stichtag, 1).split("-");
@@ -167,6 +207,9 @@ export function restlaufzeitZeilen(kontenrahmen: Kontenrahmen, stichtag: string,
         grund,
       });
       const laut = restlaufzeitLautKonto(kontenrahmen, k.account);
+      const amKonto = darlehen.filter((d) => d.account === k.account);
+      const angabe = darlehenAngabe(k, laut, amKonto, grenze);
+      if (angabe) return zeile(angabe.eingabe, angabe.vorschlag, angabe.grund);
       if (laut === "bis1") return zeile(false, 0, "Das Konto führt Beträge mit einer Restlaufzeit bis zu einem Jahr.");
       if (laut === "ueber1") return zeile(false, k.betrag, "Das Konto führt Beträge mit einer Restlaufzeit von mehr als einem Jahr.");
       if (k.betrag <= 0) return zeile(false, 0, "Der Saldo steht auf der Gegenseite und mindert den Posten.");

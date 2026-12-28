@@ -292,7 +292,7 @@ function anlagenIssues(doc: Document, positionen: readonly Belegposition[], bele
 /**
  * Teilleistungen je Monat (#2182): wie das Schema (teilleistungenProblem), dazu keine Gutschrift (sie berichtigt im
  * Zeitraum der Änderung, § 17 UStG) und keine Fremdwährung (je Teilleistung gälte der Kurs ihres Monats; Grenze,
- * docs/belege.md).
+ * docs/belege-ausland.md, Grenzen).
  */
 function teilleistungenIssue(doc: Document, foreign: boolean): string | null {
   if (!doc.teilleistungen13b) return null;

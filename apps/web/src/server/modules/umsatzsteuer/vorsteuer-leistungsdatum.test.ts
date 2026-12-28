@@ -305,7 +305,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Nebenbücher (
     expect((await monat(1, 2027)).kz66).toBe(0);
   });
 
-  // Aufgehobene Zuordnung wirkt am Tag der Aufhebung (allocations.date, #782, docs/bank.md „Zuordnung aufheben“), nicht
+  // Aufgehobene Zuordnung wirkt am Tag der Aufhebung (allocations.date, #782, docs/bank-aufheben.md „Zuordnung aufheben“), nicht
   // rückwirkend im Monat der Zahlung: Der Dezember kann schon gemeldet sein
   it("aufgehobene Zuordnung ändert den Monat der Zahlung nicht rückwirkend", async () => {
     await firma();

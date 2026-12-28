@@ -46,7 +46,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | 3850, 5840 | | Zölle und Einfuhrabgaben |
 | 0420, 4280, 4930 | Büroeinrichtung, Dekoration, Büromaterial | Bürobedarf (Haben hat keine eigene für Möbel) |
 | 4288 | Miete/Nebenkosten häusliches Arbeitszimmer | Arbeitszimmer, eigene Zeile der Anlage EÜR, siehe unten |
-| 4635 | | Geschenke an Geschäftspartner über 50 €, nicht abziehbar ([Kategorien](belege.md#kategorien)) |
+| 4635 | | Geschenke an Geschäftspartner über 50 €, nicht abziehbar ([Kategorien](belege-kategorien.md)) |
 | 4670 | Öffentliche Verkehrsmittel | Reisekosten: Fahrten |
 | 4710, 6710 | | Verpackungsmaterial |
 | 4730, 6740 | | Ausgangsfrachten (Versand an Kunden) |
@@ -76,7 +76,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | Steuererklärungen | Accountable bzw. das Finanzamt, als PDF ablegen |
 | Ausgangsrechnungen: Der Stapel enthält keine Positionen, der Import zählt und meldet sie nur | in Haben neu schreiben oder über die Eröffnungsbuchung führen |
 | Kontakte | [CSV-Import](csv-import.md#kontakte) oder von Hand |
-| <a id="bankumsätze-kommen-aus-den-kontoauszügen"></a>Bankumsätze | bis zum [Stichtag](umzug.md#stichtag) Kontoauszüge als PDF [ablegen](umzug.md#schritt-4-exporte-ablegen), danach Abruf oder Datei ([Bank](bank.md)); wechselst du die Quelle eines Kontos, achte auf [Dubletten](bank.md#dubletten) |
+| <a id="bankumsätze-kommen-aus-den-kontoauszügen"></a>Bankumsätze | bis zum [Stichtag](umzug.md#stichtag) Kontoauszüge als PDF [ablegen](umzug.md#schritt-4-exporte-ablegen), danach Abruf oder Datei ([Bank](bank.md)); wechselst du die Quelle eines Kontos, achte auf [Dubletten](bank-dubletten.md#dubletten) |
 | Übermittelte Voranmeldungen | Protokolle ablegen |
 | Anlagenverzeichnis (`Abschreibungstabelle.xlsx` wird nur archiviert) | [Anlagen übernehmen](anlagen.md) |
 

@@ -1,5 +1,5 @@
 {
-  "id": "c0ba502c-2baa-4c73-88f1-493976eaf8c8",
+  "id": "2396b24b-cadc-4821-85cc-3793ff5d3410",
   "prevId": "f95cd45b-215f-4686-aaf8-45783f221efb",
   "version": "7",
   "dialect": "postgresql",
@@ -12490,12 +12490,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "dienstwagen": {
-          "name": "dienstwagen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "krankenversicherung": {
           "name": "krankenversicherung",
@@ -25155,6 +25149,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": false
+        },
+        "recurring": {
+          "name": "recurring",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -25219,6 +25219,10 @@
         "quote_lines_kind": {
           "name": "quote_lines_kind",
           "value": "\"quote_lines\".\"kind\" is null or \"quote_lines\".\"kind\" in ('optional', 'alternative')"
+        },
+        "quote_lines_recurring_kind": {
+          "name": "quote_lines_recurring_kind",
+          "value": "\"quote_lines\".\"recurring\" is not true or \"quote_lines\".\"kind\" is null"
         },
         "quote_lines_arbeitsanteil": {
           "name": "quote_lines_arbeitsanteil",
@@ -25644,6 +25648,24 @@
           "notNull": true,
           "default": false
         },
+        "recurrence": {
+          "name": "recurrence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_term_months": {
+          "name": "min_term_months",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notice_period": {
+          "name": "notice_period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "locked_at": {
           "name": "locked_at",
           "type": "timestamp with time zone",
@@ -25930,6 +25952,18 @@
         "quotes_discount_percent": {
           "name": "quotes_discount_percent",
           "value": "\"quotes\".\"discount_percent\" is null or \"quotes\".\"discount_percent\" between 1 and 10000"
+        },
+        "quotes_recurrence": {
+          "name": "quotes_recurrence",
+          "value": "\"quotes\".\"recurrence\" ~ '^P(?!(?:11998[89]|11999[0-9])M|9999Y)(?:[124]W|(?:[1-9][0-9]{0,4}|1[01][0-9]{4})M|[1-9][0-9]{0,3}Y)$'"
+        },
+        "quotes_min_term": {
+          "name": "quotes_min_term",
+          "value": "\"quotes\".\"min_term_months\" between 1 and 120"
+        },
+        "quotes_notice_period": {
+          "name": "quotes_notice_period",
+          "value": "\"quotes\".\"notice_period\" ~ '^P[1-9][0-9]?[WM]$'"
         },
         "quotes_revision": {
           "name": "quotes_revision",
@@ -26793,6 +26827,12 @@
           "notNull": true,
           "default": false
         },
+        "quote_id": {
+          "name": "quote_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_run_at": {
           "name": "last_run_at",
           "type": "timestamp with time zone",
@@ -26876,10 +26916,31 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "recurring_invoices_quote_id_quotes_id_fk": {
+          "name": "recurring_invoices_quote_id_quotes_id_fk",
+          "tableFrom": "recurring_invoices",
+          "tableTo": "quotes",
+          "columnsFrom": [
+            "quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "recurring_invoices_quote_id_unique": {
+          "name": "recurring_invoices_quote_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "quote_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "recurring_recurrence": {
