@@ -5,9 +5,10 @@
 set -euo pipefail
 image=${1:?Name des Testimages fehlt}
 probe="haben-db-upgrade-$$"
-# versioniert: Bestand in <Version>/docker. wurzel: direkt im Volume wie mit postgres:16, dazu ein Ordner, der root gehört.
-# verweis: wie wurzel, dazu ein Link mit dem Namen des Ordners, in den der alte Bestand umzieht. ziel: wie versioniert, dazu
-# ein Link mit dem Namen des Ordners für den neuen Bestand.
+# versioniert: Bestand in <Version>/docker, das Volume gehört root, dazu der Rest eines abgebrochenen Upgrades.
+# wurzel: direkt im Volume wie mit postgres:16, dazu ein Ordner, der root gehört.
+# verweis: wie wurzel, dazu ein Link mit dem Namen des Ordners, in den der alte Bestand umzieht.
+# ziel: Bestand in <Version>/docker, dazu ein Link mit dem Namen des Ordners für den neuen Bestand.
 faelle=(versioniert wurzel verweis ziel)
 labor=$(mktemp -d)
 mkdir -p "$labor/fremd/docker"
@@ -30,7 +31,8 @@ version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
 bestand=/daten
 case "$1" in versioniert | ziel) bestand=/daten/$version/docker ;; esac
 mkdir -p "$bestand"
-chown -R postgres:postgres /daten
+chown postgres:postgres "$bestand"
+if [ "$1" != versioniert ]; then chown postgres:postgres /daten; fi
 cd "$bestand"
 gosu postgres "/usr/lib/postgresql/$version/bin/initdb" -D . -U haben > /dev/null
 gosu postgres bash -euc '
@@ -39,6 +41,8 @@ gosu postgres bash -euc '
   ln -sf /etc/shadow pg_ident.conf'
 case "$1" in
   versioniert)
+    mkdir -p "/daten/$PG_MAJOR/docker/rest"
+    chown -R postgres:postgres "/daten/$PG_MAJOR"
     # Läuft als postgres, während der alte Server für das Upgrade kurz startet.
     gosu postgres tee -a postgresql.auto.conf > /dev/null << 'CONF'
 archive_mode = on
