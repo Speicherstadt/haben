@@ -241,6 +241,7 @@ Ein eigener Kurs bleibt; ein übernommener USt-Kurs wechselt mit, wenn sich der 
     - steuerfreie Erwerbe (§ 4b UStG, Kz 91) und Erwerbe zu anderen Sätzen (Kz 95/98),
     - neue Fahrzeuge ohne USt-IdNr. des Lieferanten,
     - Erwerbe mit nur steuerfreien Umsätzen, ohne Kleinunternehmer zu sein (Erwerbsschwelle, § 1a Abs. 3 UStG),
+    - Erwerbe aus einem Jahr vor deinem Wechsel zum Kleinunternehmer, die du erst danach buchst: Die Vorsteuer steht dir noch zu (Abschn. 15.1 Abs. 5 und 6 UStAE), Haben zöge sie nicht ab,
     - Erwerbe einer Anlage ohne vollständigen Vorsteuerabzug,
     - Dreiecksgeschäfte als letzter Abnehmer (§ 25b UStG),
     - Aufteilung auf mehrere Kategorien oder [mehrere Anlagegüter](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), erhaltenes Skonto und Nachlass eines Dritten.

@@ -73,7 +73,8 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
           value={f.reverseCharge}
           onChange={f.chooseReverseCharge}
           looksLikeReverseCharge={f.looksLikeReverseCharge}
-          kleinunternehmer={data.kleinunternehmer}
+          // Vor dem Wechsel zum Kleinunternehmer mit Vorsteuer gebucht: Es bleibt bei der Erklärung mit Abzug
+          kleinunternehmer={data.kleinunternehmer && !(data.document.lockedAt && data.document.vorsteuerAbzug)}
         />
         <Referenzen referenzen={data.referenzen} />
       </EditorHeaderGrid>

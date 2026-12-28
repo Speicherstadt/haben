@@ -259,6 +259,20 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
     expect(await figures.computeVatFigures(SEPTEMBER)).toMatchObject({ kz89: 100_000, tax89: 19_000, kz61: 0 });
   }, 30_000);
 
+  // Der Abzug richtet sich nach dem Tag der Leistung (Abschn. 15.1 Abs. 5 und 6 UStAE), Haben bucht nach dem heutigen Stand
+  it("Ware aus dem Jahr vor dem Wechsel zum Kleinunternehmer: gesperrt statt ohne Vorsteuer gebucht", async () => {
+    await reset("SKR03", "ist");
+    await ohneTrigger(sql, async (tx) => {
+      await tx`delete from kleinunternehmer_changes`;
+      await tx`insert into kleinunternehmer_changes (id, effective_date, kleinunternehmer, explicit_date)
+        values (900001, '2024-01-01', false, true), (900002, '2026-03-10', true, false)`;
+    });
+    await expect(documents.bookDocument(actor, await erwerb({ date: "2025-12-10" }))).rejects.toThrow("vor dem Wechsel zum Kleinunternehmer");
+    // Der Wechsel gilt ab dem 1. Januar, auch wenn er erst im März gespeichert ist
+    await gebucht({ date: "2026-02-10" });
+    expect(await figures.computeVatFigures({ year: 2026, month: 2 })).toMatchObject({ kz89: 100_000, kz61: 0 });
+  }, 60_000);
+
   it("eine Anlage und wer ohne Kleinunternehmer zu sein nur steuerfreie Umsätze hat: weiter nicht unterstützt", async () => {
     await reset("SKR04", "soll");
     await expect(documents.bookDocument(actor, await erwerb({ category: "anlage" }))).rejects.toThrow("Erwerb einer Anlage ohne Vorsteuerabzug");

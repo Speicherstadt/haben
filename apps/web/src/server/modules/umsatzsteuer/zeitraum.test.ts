@@ -231,6 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
         newValue: { kleinunternehmer },
       });
       await protokollEintragen(sql, [status("2025-01-10T12:00:00Z", true), status("2026-09-10T12:00:00Z", false)]);
+      expect(await vat.saveDraft(actor, { year: 2026, month: 42 }, mitErwerb)).toMatchObject({ month: 42 });
       for (const month of [8, q3.month])
         await expect(vat.saveDraft(actor, { year: 2026, month }, mitErwerb)).rejects.toThrow("keine Voranmeldung eingestellt (befreit). Ändere den");
     }, 30_000);

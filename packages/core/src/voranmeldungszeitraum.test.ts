@@ -120,11 +120,22 @@ describe("Zeiträume", () => {
       expect(periodMatchesFrequency(befreit, { year: 2026, month: 43 })).toBe(false);
       expect(periodMatchesFrequency(befreit, { year: 2026, month: 42 }, bisJuni)).toBe(true);
       expect(periodMatchesFrequency(befreit, { year: 2026, month: 43 }, bisJuni)).toBe(false);
+      // Wechsel mitten im Quartal: Es zählt der Stand an seinem Ende
+      expect(periodMatchesFrequency(befreit, { year: 2026, month: 43 }, (monat) => monat.month <= 8)).toBe(false);
     });
     it("monatlich und vierteljährlich eingestellt: wie ohne Kleinunternehmer", () => {
       expect(periodMatchesFrequency([], { year: 2026, month: 8 }, immer)).toBe(true);
       expect(periodMatchesFrequency([], { year: 2026, month: 43 }, immer)).toBe(false);
       expect(periodMatchesFrequency(quartal2026, { year: 2026, month: 8 }, immer)).toBe(false);
+    });
+    it("Zeiträume des Jahres und Zeitraum einer Auswertung", () => {
+      const quartale = [41, 42, 43, 44].map((month) => ({ year: 2026, month }));
+      expect(filingPeriodsOfYear(befreit, 2026, immer)).toEqual(quartale);
+      expect(filingPeriodsOfYear(befreit, 2026, bisJuni)).toEqual(quartale.slice(0, 2));
+      expect(filingPeriodsOfYear(befreit, 2026)).toEqual([]);
+      expect(standardPeriodImJahr(befreit, 2026, { year: 2026, month: 11 }, immer)).toEqual({ year: 2026, month: 43 });
+      expect(standardPeriodImJahr(befreit, 2026, { year: 2027, month: 5 }, immer)).toEqual({ year: 2026, month: 44 });
+      expect(standardPeriodImJahr(befreit, 2026, { year: 2026, month: 11 })).toEqual({ year: 2026, month: 10 });
     });
     it("Auswahl und zuletzt abgelaufener Zeitraum", () => {
       expect(recentFilingPeriods(befreit, { year: 2026, month: 8 }, 5, immer)).toEqual([

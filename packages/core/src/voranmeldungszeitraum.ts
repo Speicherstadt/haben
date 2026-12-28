@@ -90,11 +90,14 @@ export function periodMatchesFrequency(settings: readonly VatFrequencySetting[],
   return monthsOfPeriod(period).every((month) => annehmbarerZeitraum(settings, month, kleinunternehmerAm)?.month === period.month);
 }
 
-/** Alle Voranmeldungszeiträume eines Jahres nach der Einstellung, in zeitlicher Reihenfolge */
-export function filingPeriodsOfYear(settings: readonly VatFrequencySetting[], year: number): VatPeriod[] {
+/**
+ * Alle Voranmeldungszeiträume eines Jahres nach der Einstellung, in zeitlicher Reihenfolge; mit `kleinunternehmerAm` auch die
+ * Quartale befreiter Kleinunternehmer (`annehmbarerZeitraum`)
+ */
+export function filingPeriodsOfYear(settings: readonly VatFrequencySetting[], year: number, kleinunternehmerAm = NIE): VatPeriod[] {
   const periods: VatPeriod[] = [];
   for (const month of monthsFrom({ year, month: 1 }, 12)) {
-    const period = filingPeriodOfMonth(month, frequencyAt(settings, month));
+    const period = annehmbarerZeitraum(settings, month, kleinunternehmerAm);
     if (period && !periods.some((p) => p.month === period.month)) periods.push(period);
   }
   return periods;
@@ -116,14 +119,15 @@ export function latestEndedPeriod(settings: readonly VatFrequencySetting[], toda
 /**
  * Der Zeitraum, den eine Auswertung ohne Angabe eines Zeitraums für ein Jahr zeigt: im Jahr der Voranmeldung, die ansteht,
  * der zuletzt abgelaufene Zeitraum nach der Einstellung (bei vierteljährlicher Abgabe das Quartal, nicht der Monat); in einem
- * früheren Jahr der letzte, in einem späteren der erste Zeitraum des Jahres. Ohne Voranmeldung (befreit) der Monat.
+ * früheren Jahr der letzte, in einem späteren der erste Zeitraum des Jahres. Ohne Voranmeldung (befreit) der Monat, für
+ * befreite Kleinunternehmer mit `kleinunternehmerAm` das Quartal.
  */
-export function standardPeriodImJahr(settings: readonly VatFrequencySetting[], year: number, heute: VatPeriod): VatPeriod {
-  const abgelaufen = latestEndedPeriod(settings, heute);
+export function standardPeriodImJahr(settings: readonly VatFrequencySetting[], year: number, heute: VatPeriod, kleinunternehmerAm = NIE): VatPeriod {
+  const abgelaufen = latestEndedPeriod(settings, heute, kleinunternehmerAm);
   if (abgelaufen?.year === year) return abgelaufen;
   const faellig = previousPeriod(heute);
   const monat = { year, month: year === faellig.year ? faellig.month : year < faellig.year ? 12 : 1 };
-  return filingPeriodOfMonth(monat, frequencyAt(settings, monat)) ?? monat;
+  return annehmbarerZeitraum(settings, monat, kleinunternehmerAm) ?? monat;
 }
 
 /** Zeiträume als Zahl JJJJMM, damit sie sich vergleichen und in einer Menge führen lassen */
