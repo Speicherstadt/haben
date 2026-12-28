@@ -67,16 +67,16 @@ Bei Kontakten zählt auch der Name, wie beim [Abruf im Umzug](umzug.md#schritt-2
 
 | Feld | Spaltennamen, die Haben vorschlägt | Prüfung |
 | --- | --- | --- |
-| Kundennummer | Kundennummer, Kundennr | Leer: Bei Kunden vergibt Haben die nächste, wenn unter Einstellungen ein Format steht ([Kontakte](kontakte.md)) |
+| Kundennummer | Kundennummer, Kundennr | Leer: Bei Kunden vergibt Haben die nächste, wenn unter Einstellungen ein Format steht ([Kontakte](kontakte-felder.md#kundennummern-automatisch)) |
 | Lieferantennummer | Lieferantennummer, Lieferantennr | |
-| Debitor | Debitorennummer, Debitor, Debitorenkonto | DATEV-Personenkonto, nur Ziffern, 10000 bis 69999 ([Kontakte](kontakte.md)); macht wie die Kundennummer zum Kunden |
+| Debitor | Debitorennummer, Debitor, Debitorenkonto | DATEV-Personenkonto, nur Ziffern, 10000 bis 69999 ([Kontakte](kontakte-felder.md#datev-nummer-vergeben)); macht wie die Kundennummer zum Kunden |
 | Kreditor | Kreditorennummer, Kreditor, Kreditorenkonto | DATEV-Personenkonto, nur Ziffern, 70000 bis 99999; macht wie die Lieferantennummer zum Lieferanten |
 | Firma | Firmenname, Firma, Unternehmen, Name | Fehlt sie, gilt „Vorname Nachname“; ohne beides ist die Zeile fehlerhaft |
 | Vorname, Nachname | Vorname, Nachname | |
 | Adresszusatz, Straße, PLZ, Ort, Land | Adresszusatz, Zusatz, Straße, PLZ, Ort, Land, auch „Straße (Rechnungsadresse)“ … und „Straße 1“ … wie bei Lexware Office | In Deutschland, also auch bei leerem Land, hat die PLZ fünf Ziffern, wie im Formular; sonst ist die Zeile fehlerhaft. Land siehe [Werte](#werte). Die Lieferadresse („… (Lieferadresse)“, „Straße 2“ …) übernimmt Haben nicht |
 | E-Mail | E-Mail, Email, E-Mail-Adresse, Geschäftlich (E-Mail), E-Mail 1 | Mehrere Adressen mit Komma oder Semikolon, höchstens fünf; die Adressen bekommen den Zweck **Allgemein** (wie das Feld `email` der API) |
 | Telefon | Telefon, Telefonnummer, Rufnummer, Geschäftlich (Rufnummer), Telefon 1 | Ziffern, Leerzeichen und `+ ( ) / - .`, wie im Formular; ein `'` am Anfang, mit dem die Exporte von Haben und sevDesk Telefonnummern als Text kennzeichnen, fällt weg |
-| USt-IdNr. | USt-IdNr., USt-ID, Umsatzsteuer-ID, Umsatzsteuer ID, Umsatzsteuernummer | Form wie `DE123456789`; die deutsche auch mit Prüfziffer (ISO 7064) und ohne 0 nach `DE`. Ob sie erteilt ist, bestätigt das BZSt auf der [Detailseite des Kontakts](kontakte.md#ust-idnr-beim-bzst-bestätigen); der Import fragt nicht an |
+| USt-IdNr. | USt-IdNr., USt-ID, Umsatzsteuer-ID, Umsatzsteuer ID, Umsatzsteuernummer | Form wie `DE123456789`; die deutsche auch mit Prüfziffer (ISO 7064) und ohne 0 nach `DE`. Ob sie erteilt ist, bestätigt das BZSt auf der [Detailseite des Kontakts](kontakte-ust-idnr.md#ust-idnr-bestätigen); der Import fragt nicht an |
 | IBAN | IBAN | Prüfziffer nach ISO 13616; Leerzeichen fallen weg |
 | Leitweg-ID | Leitweg-ID | |
 | Rolle | Rolle, Typ, Kontaktart | „Kunde“, „Lieferant“ oder beides. Ohne Spalte: Lieferant, wenn nur eine Lieferantennummer oder ein Kreditor dasteht, beides bei Nummern für beide Rollen, sonst Kunde. Hat die Datei eine Spalte Lieferantennummer, aber keine Kundennummer (Lieferanten-Vorlage von Lexware Office), ist auch eine Zeile ohne Nummer ein Lieferant |
@@ -101,7 +101,7 @@ Eine Datei „Debitoren/Kreditoren“ aus einem DATEV-Export (EXTF, Formatkatego
 | Kundennummer | Kundennummer, nur beim Debitor; was die Spalte beim Kreditor meint, ist nicht belegt (im Export von sevDesk ist sie leer) |
 | Steuernummer | nur zum Zusammenführen, Haben speichert sie nicht |
 
-Haben führt Personenkonten fünfstellig ([Kontakte](kontakte.md)). Nennt die Kopfzeile eine andere Sachkontenlänge als 4, lehnt Haben die Datei ab, statt Nummern zu kürzen; exportiere sie dann mit Sachkontenlänge 4.
+Haben führt Personenkonten fünfstellig ([Kontakte](kontakte-felder.md#nummern)). Nennt die Kopfzeile eine andere Sachkontenlänge als 4, lehnt Haben die Datei ab, statt Nummern zu kürzen; exportiere sie dann mit Sachkontenlänge 4.
 
 Wiedererkannt wird ein Kontakt am Personenkonto, nicht am Namen:
 
@@ -123,22 +123,22 @@ Unter **Vorhandene Artikel** ist **Vorhandene überspringen** voreingestellt: Wi
 
 Ohne Artikelnummer bleibt die bisherige Dublettenregel über die Bezeichnung bestehen; Haben aktualisiert einen solchen Artikel nicht automatisch. Doppelte Artikelnummern in einer Datei und Nummern, die im Katalog nicht eindeutig sind, sind Fehler. Beim Aktualisieren schreibt Haben nur die Felder aus der Datei; Angaben wie **Kosten für § 35a EStG** bleiben erhalten. Bereits in Rechnungen übernommene Positionen ändert ein Artikelimport nicht.
 
-Liegt der neue Einzelpreis unter einem festen [Kundenrabatt](rechnungen-texte.md#rabatte-je-kunde), passe vor dem Import den Rabatt am Artikel an oder entferne ihn. Dasselbe gilt für einen festen Arbeitsanteil nach § 35a EStG. Wechselt mit dem Preis die Preisart, bleibt der Betrag derselbe Teil des Preises. Scheitert ein Artikel, übernimmt Haben die ganze Datei nicht und nennt Zeile und Artikel.
+Liegt der neue Einzelpreis unter einem festen [Kundenrabatt](rechnungen-artikel.md#rabatte-je-kunde), passe vor dem Import den Rabatt am Artikel an oder entferne ihn. Dasselbe gilt für einen festen Arbeitsanteil nach § 35a EStG. Wechselt mit dem Preis die Preisart, bleibt der Betrag derselbe Teil des Preises. Scheitert ein Artikel, übernimmt Haben die ganze Datei nicht und nennt Zeile und Artikel.
 
 | Feld | Spaltennamen, die Haben vorschlägt | Prüfung |
 | --- | --- | --- |
 | Artikelnummer | Artikelnummer, Art.-Nr., Produktnummer | |
 | Bezeichnung | Bezeichnung, Titel, Artikelname, Name | Pflicht |
 | Beschreibung | Beschreibung, Langtext | Mehrzeilig, bis 2000 Zeichen; der Text zur Position |
-| Bezeichnung englisch | Bezeichnung englisch, Bezeichnung EN, Englische Bezeichnung | Für [Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch); leer ist die deutsche |
+| Bezeichnung englisch | Bezeichnung englisch, Bezeichnung EN, Englische Bezeichnung | Für [Rechnungen auf Englisch](rechnungen-ausland.md#rechnungen-auf-englisch); leer ist die deutsche |
 | Beschreibung englisch | Beschreibung englisch, Beschreibung EN, Englische Beschreibung | Mehrzeilig, bis 2000 Zeichen; leer ist die deutsche |
-| Einheit | Einheit, Mengeneinheit | Std., Tag, Monat, Stk., Psch. oder km, auch ausgeschrieben („Stunde“, „Stück“, „pauschal“), oder eine [eigene Einheit](rechnungen-texte.md#eigene-einheiten) mit ihrer Bezeichnung; eine neue legst du vor dem Import an. Leer ist Stück |
+| Einheit | Einheit, Mengeneinheit | Std., Tag, Monat, Stk., Psch. oder km, auch ausgeschrieben („Stunde“, „Stück“, „pauschal“), oder eine [eigene Einheit](rechnungen-artikel.md#eigene-einheiten) mit ihrer Bezeichnung; eine neue legst du vor dem Import an. Leer ist Stück |
 | Nettopreis | Nettopreis, Preis netto, Einzelpreis, Preis | |
 | Bruttopreis | Bruttopreis, Preis brutto | Nur ohne Nettopreis: dann ein Artikel mit Endpreis |
 | Steuersatz | Umsatzsteuer, Steuersatz, Steuerart, USt, MwSt | Pflicht, ohne stille Vorgabe: Kleinunternehmer brauchen 0 %, alle anderen meist 19 % |
 | Notiz | Notiz, Bemerkung | |
 
-Die Vorgabe **Kosten für § 35a EStG** kennt der Import nicht; importierte Artikel kommen als „Material und Sonstiges“ an. Arbeit, Maschinen und Fahrt oder einen Arbeitsanteil stellst du danach im Artikel ein ([Arbeits-, Maschinen- und Fahrtkosten](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg)).
+Die Vorgabe **Kosten für § 35a EStG** kennt der Import nicht; importierte Artikel kommen als „Material und Sonstiges“ an. Arbeit, Maschinen und Fahrt oder einen Arbeitsanteil stellst du danach im Artikel ein ([Arbeits-, Maschinen- und Fahrtkosten](rechnungen-steuerhinweise.md#arbeits--maschinen--und-fahrtkosten--35a-estg)).
 
 Die Namen folgen der [Mustervorlage für Produkte und Services](https://help.lexware.de/de-form/articles/548269-produkte-und-services-per-csv-datei-importieren) von Lexware Office. Deren Spalte „Verkaufspreis“ ist netto oder brutto, je nachdem, was in Lexware Office unter den Allgemeinen Einstellungen steht. Haben ordnet sie deshalb nicht selbst zu; du wählst sie in der Vorschau als Netto- oder Bruttopreis.
 

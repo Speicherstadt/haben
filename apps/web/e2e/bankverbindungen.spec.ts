@@ -6,7 +6,7 @@ import { gehe } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 
 /*
- * Weitere Zahlungskonten (#1887, docs/rechnungen-zahlung.md): unter Einstellungen › Firma anlegen, am Kontakt als
+ * Weitere Zahlungskonten (#1887, docs/rechnungen-zahlungswege.md): unter Einstellungen › Firma anlegen, am Kontakt als
  * bevorzugtes Zahlungskonto wählen; der Rechnungseditor schlägt es für diesen Kunden vor, für einen anderen den Standard.
  * Am Ende gelöscht, damit die übrigen Tests von „mit-daten“ den Grundbestand sehen; der Kontakt nimmt dabei
  * wieder den Standard. Was auf dem Beleg und in der E-Rechnung steht, prüft rechnungen/bankverbindung.test.ts.

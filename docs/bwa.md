@@ -37,8 +37,8 @@ Darüber weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf
 
 - offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege ohne Vorlagegrundlage (nicht abgelegt, nicht in eine Vorlage übernommen) und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
 - „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören. Als Ende zählt der letzte Auszug oder Umsatz, außerdem:
-    - beim [Abruf](bank-zahlungsdienstleister.md#verbindungen-über-die-api) von Stripe, PayPal und eBay und beim [Abruf von Etsy](bank-zahlungsdienstleister.md#etsy-zahlungsverlauf-über-die-api) der Tag vor dem letzten gelungenen Abruf;
-    - bei [Google Play und dem App Store](bank-zahlungsdienstleister.md#google-play-und-app-store), die nur einmal im Monat buchen, erwartet die BWA den Bericht des letzten abgeschlossenen Monats; im laufenden Monat steht kein Hinweis. Fehlt er, auch weil der Monat keine Verkäufe hatte, erscheint der Hinweis, bis ein späterer Bericht kommt (beim App Store nach gelungenem Abruf höchstens drei Monate lang, siehe unten);
+    - beim [Abruf](bank-verbindungen-api.md) von Stripe, PayPal und eBay und beim [Abruf von Etsy](bank-etsy.md#etsy-zahlungsverlauf-über-die-api) der Tag vor dem letzten gelungenen Abruf;
+    - bei [Google Play und dem App Store](bank-app-stores.md), die nur einmal im Monat buchen, erwartet die BWA den Bericht des letzten abgeschlossenen Monats; im laufenden Monat steht kein Hinweis. Fehlt er, auch weil der Monat keine Verkäufe hatte, erscheint der Hinweis, bis ein späterer Bericht kommt (beim App Store nach gelungenem Abruf höchstens drei Monate lang, siehe unten);
     - beim App Store zählt zusätzlich, was der Abruf lückenlos an seinen bisherigen Stand anschließend geholt hat. Einen Monat ohne Bericht gibt er nach drei Monaten auf:
 
         - Der Hinweis kann auch mit Bericht erscheinen, solange der Abruf fehlschlägt oder auf einen älteren Monat ohne Bericht wartet, denn Apples Fiskalmonat kann einige Tage vor dem Monatsende enden.
@@ -59,7 +59,7 @@ Ein KI-Assistent liest dieselbe Auswertung samt „Warum?“ über das Werkzeug 
 
 Grenzen:
 
-- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum, ein [stillgelegtes Konto](bank.md#konto-stilllegen) oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
+- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum, ein [stillgelegtes Konto](bank-konto-entfernen.md#konto-stilllegen) oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
 - In EÜR-Jahren stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
 
 ## Export
@@ -86,7 +86,7 @@ Ist das Jahr gebucht, verteilt die BWA die gebuchte AfA ebenso; weicht sie vom P
 
 Solange es keinen gibt, zeigt die Seite ab dem ersten vollen gebuchten Monat einen Vorschlag, den **Plan anlegen** so speichert, wie er dasteht:
 
-- **Was schon feststeht**, zählt auf den Cent: aktive [Dauerbelege](belege-dauerbelege.md), [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) (GWG, Computer und Software gehören zum Rest) und Zinsen laufender Darlehen. Schon angelegte Belege und Rechnungen zählen mit ihrem eigenen Betrag, ein neuer Preis erst danach.
+- **Was schon feststeht**, zählt auf den Cent: aktive [Dauerbelege](belege-dauerbelege.md), [wiederkehrende Rechnungen](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) (GWG, Computer und Software gehören zum Rest) und Zinsen laufender Darlehen. Schon angelegte Belege und Rechnungen zählen mit ihrem eigenen Betrag, ein neuer Preis erst danach.
 - **Der Rest** kommt aus den Buchungen des Vorjahres. Ist es nicht vorbei oder nicht voll gebucht, nimmt Haben die letzten vollen Monate, höchstens zwölf; fehlende Monate bekommen den Durchschnitt.
 - **Veränderung in %** gilt für diesen Rest und für alles, was du im Vorschlag übernimmst, nicht für das, was feststeht.
 - **Verteilung** des Rests: wie bisher gebucht oder gleichmäßig auf die Monate.

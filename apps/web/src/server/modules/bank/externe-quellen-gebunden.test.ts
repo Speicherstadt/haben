@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * Ein Konto, das an einen Abruf in Haben gebunden ist, bekommt keine externe Quelle (#306, Schritt 4; docs/bank.md), auch
+ * Ein Konto, das an einen Abruf in Haben gebunden ist, bekommt keine externe Quelle (#306, Schritt 4; docs/bank-verbinden.md), auch
  * vor dem ersten Abruf, solange noch keine Quellenbindung in import_sources steht: Enable Banking ohne identification_hash,
  * FinTS ganz ohne Quellenbindung, Etsy, PayPal und Stripe zwischen Verbinden und erstem Abruf. Erfundene Daten.
  */

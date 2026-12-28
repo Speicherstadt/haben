@@ -4,7 +4,7 @@ import { testDatabaseUrl } from "../../test-db.ts";
 import { actor, firma, umgebung } from "../auswertungen/test-korrektur-ausbuchung.ts";
 
 /*
- * Der Ausweg aus docs/bank-spaltenzuordnung.md, „Mit falschem Vorzeichen importiert“ (#521): Importierte Umsätze bleiben
+ * Der Ausweg aus docs/bank-vorzeichen.md, „Mit falschem Vorzeichen importiert“ (#521): Importierte Umsätze bleiben
  * stehen. Eine Kreditkarte schließt man deshalb aus, legt sie neu an und importiert noch einmal.
  */
 
@@ -30,7 +30,7 @@ const FALSCH: BankCsvMapping = { ...RICHTIG, columns: { ...RICHTIG.columns, dire
 describe.skipIf(!testDatabaseUrl)("Minus unter „Haben“ (Postgres, #4116)", () => {
   const u = umgebung();
 
-  // Der Weg aus docs/bank-spaltenzuordnung.md, „Richtung und Vorzeichen“; von Hand geht der Umsatz nur nach dem letzten importierten Tag
+  // Der Weg aus docs/bank-vorzeichen.md; von Hand geht der Umsatz nur nach dem letzten importierten Tag
   it("nennt die Zeile nach dem Import; mit „Haben“ als Betrag kommt nur sie dazu, danach gilt wieder die alte Zuordnung", async () => {
     const { importCsvZuordnung, importStatementFile } = await import("./csv-zuordnung.ts");
     const csv = (zeilen: string[], filename: string) => ({ bytes: new TextEncoder().encode(`Datum;Zweck;Soll;Haben\n${zeilen.join("\n")}\n`), filename });
