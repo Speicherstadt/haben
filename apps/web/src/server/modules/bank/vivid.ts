@@ -5,6 +5,7 @@ import { abrufLaeuft, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
 import { accountForIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
+import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, verbindungenSperren } from "./konto-uebernahme.ts";
 import { type VividErgebnis, vividAbrufen, vividClientFor } from "./vivid-abruf.ts";
 import { uebernommeneVormerkungenLoeschen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
@@ -121,14 +122,12 @@ export async function listVividConnections() {
     })
     .from(schema.vividConnections)
     .orderBy(desc(schema.vividConnections.createdAt));
-  const known = await db
-    .select({ id: schema.bankAccounts.id, name: schema.bankAccounts.name, excludedAt: schema.bankAccounts.excludedAt })
-    .from(schema.bankAccounts);
+  const known = await db.select({ id: schema.bankAccounts.id, name: schema.bankAccounts.name }).from(schema.bankAccounts);
   const names = new Map(known.map((a) => [a.id, a.name]));
-  const excluded = new Set(known.filter((a) => a.excludedAt).map((a) => a.id));
+  const ohneAbruf = await kontenOhneAbruf();
   return rows.map((r) => ({
     ...r,
-    accounts: r.accounts.map((a) => ({ ...a, name: names.get(a.bankAccountId) ?? a.name, excluded: excluded.has(a.bankAccountId) })),
+    accounts: r.accounts.map((a) => ({ ...a, name: names.get(a.bankAccountId) ?? a.name, ohneAbruf: ohneAbruf.has(a.bankAccountId) })),
     lastSyncAt: r.lastSyncAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
   }));

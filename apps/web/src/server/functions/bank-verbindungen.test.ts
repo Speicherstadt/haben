@@ -32,6 +32,7 @@ vi.mock("../modules/bank/index.ts", () => {
     fintsConfigured: () => false,
     listConnections: leer,
     listFintsConnections: leer,
+    listVividConnections: leer,
     openConflicts: leer,
     RENEW_WARNING_DAYS: 14,
     sachkontoAuswahl: async () => ({}),
