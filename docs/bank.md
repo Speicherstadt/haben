@@ -591,7 +591,7 @@ Teile einer Aufteilung hebst du nur gemeinsam auf (**Aufteilung aufheben**): All
 
 Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG). Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto und Kursdifferenzen.
 
-Steht eine Korrektur offen, fehlen die beiden Knöpfe. Du kannst die [Zahlung bei offener Korrektur](rechnungen-korrigieren.md#zahlung-bei-offener-korrektur) zuordnen und den Rest später an der Rechnung ausbuchen. Willst du beides zusammen buchen und fehlt auch **Mit Korrektur … zuordnen** (siehe unten), [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) zuerst die Korrektur an der Rechnung.
+Steht eine Korrektur offen, fehlen die beiden Knöpfe. Enthält sie nur Steuersätze der Rechnung, kannst du die [Zahlung bei offener Korrektur](rechnungen-korrigieren.md#zahlung-bei-offener-korrektur) zuordnen und den Rest später an der Rechnung ausbuchen. Willst du beides zusammen buchen und fehlt auch **Mit Korrektur … zuordnen** (siehe unten), [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) zuerst die Korrektur an der Rechnung.
 
 Hast du selbst Skonto abgezogen, gibt es beim Beleg **Rest … als erhaltenes Skonto**: Verbindlichkeiten an 3730 bzw. 5730 Erhaltene Skonti und an Vorsteuer, anteilig je Steuersatz; die Vorsteuer sinkt im Monat der Ausbuchung ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)). Bei Belegen mit § 13b, mit Privatanteil oder für Anlagen gibt es das nicht.
 
@@ -600,7 +600,7 @@ Hast du selbst Skonto abgezogen, gibt es beim Beleg **Rest … als erhaltenes Sk
 **Korrektur und Skonto:** Zieht der Kunde die Korrektur und dann Skonto ab, rechnet Haben das Skonto vom geminderten Betrag (Rechnung 119,00 €, Korrektur −23,80 €, 2 % Skonto auf 95,20 € = 1,90 €, Zahlung 93,30 €); **Mit Korrektur … zuordnen, Rest … als Skonto** bucht nur diese 1,90 € als Skonto aus.
 
 - Bei mehreren Steuersätzen mindert das Skonto die Entgelte, die nach den Korrekturen übrig sind, nicht den Mix der Rechnung ([§ 17 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)).
-- Hat eine Korrektur einen Steuersatz, den die Rechnung nicht hat, gibt es den Knopf nicht; dann teilst du auf und buchst den Rest einzeln.
+- Führt die Korrektur einen neuen Steuersatz ein, fehlt der Knopf. [Verrechne die Korrektur zuerst](rechnungen-korrigieren.md#zahlung-bei-offener-korrektur) und ordne dann die Zahlung zu.
 
 Einen Forderungsausfall ohne Zahlung, etwa bei Insolvenz des Kunden, buchst du auf der Seite der Rechnung unter **Rest ausbuchen** ([Ausbuchen](rechnungen-korrigieren.md#ausbuchen)). Hebst du die Zuordnung einer Zahlung auf, hebt Haben einen mit ihr ausgebuchten Rest mit auf.
 

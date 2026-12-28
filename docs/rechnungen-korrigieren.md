@@ -109,11 +109,11 @@ Eine erstattete Korrektur zählt dabei nicht mit, wenn sie einen Steuersatz hat,
 
 ### Zahlung bei offener Korrektur
 
-Buchst du eine Zahlung über Bank oder Kasse, verteilt Haben sie schon vor der [Verrechnung](#verrechnen-ohne-zahlung) nach den verbleibenden Entgelten. Das gilt, solange die Zahlungen zusammen höchstens den Rest nach der Korrektur decken. **Führt die Korrektur einen neuen Steuersatz ein, verrechne sie zuerst.**
+Buchst du eine Zahlung über Bank oder Kasse, verteilt Haben sie schon vor der [Verrechnung](#verrechnen-ohne-zahlung) nach den verbleibenden Entgelten. Das gilt, solange Zahlungen und Ausbuchungen zusammen höchstens den korrigierten Rest decken. Dieser Rest ist der Rechnungsbetrag abzüglich der offenen und der verrechneten Korrekturbeträge. **Führt die Korrektur einen neuen Steuersatz ein, verrechne sie zuerst.**
 
 Von 1.000,00 € zu 19 % und 100,00 € zu 7 % netto nimmst du 50,00 € zu 7 % zurück. Der Kunde zahlt 1.218,63 € mit 2 % Skonto. Ob du zuerst die Zahlung buchst oder zuerst verrechnest, nach dem Ausbuchen bleiben 980,00 € zu 19 % und 49,00 € zu 7 % netto, zusammen 189,63 € Umsatzsteuer.
 
-Zahlt der Kunde **mehr als den korrigierten Rest**, verteilt Haben den insgesamt gezahlten Betrag weiter nach der vollen Rechnung (mit Steuerberatung abstimmen). Bei Ist mindert erst die Erstattung die vereinnahmte Umsatzsteuer (§ 13 Abs. 1 Nr. 1 Buchst. b und § 17 Abs. 1 UStG).
+Geht **mehr als der korrigierte Rest** ein, berücksichtigt Haben bei der Aufteilung nur die bereits verrechneten Beträge. Ohne Verrechnung zählt die volle Rechnung (mit Steuerberatung abstimmen). Bei Ist mindert erst die Erstattung die vereinnahmte Umsatzsteuer (§ 13 Abs. 1 Nr. 1 Buchst. b und § 17 Abs. 1 UStG).
 
 Eine Zahlung, die du vor der Korrektur oder mit einer älteren Version gebucht hast, behält ihre Aufteilung. Bei Ist gleicht die nächste Zahlung auf den korrigierten Rest den Unterschied aus. Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
 
