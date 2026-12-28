@@ -1,10 +1,38 @@
 import { useState } from "react";
 import { FINTS_BANKEN, sucheFintsBank } from "../lib/fints-banken.ts";
+import type { getBankOverview } from "../server/functions/bank.ts";
 import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 
 export const FINTS_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-über-fints";
+
+export type Fints = Awaited<ReturnType<typeof getBankOverview>>["fints"];
+export type Verbindung = Fints["connections"][number];
+
+/** Vorgaben für „Zugang ändern“ gelten nur für das bisherige Ziel. */
+export function useFintsZugang(vorlage: Verbindung | null) {
+  const [bank, setBank] = useState({ blz: vorlage?.bankCode ?? "", url: vorlage?.url ?? "" });
+  const [zugang, setZugang] = useState({ benutzer: vorlage?.login ?? "", kundenId: vorlage?.customerId ?? "", pin: "", geleert: false });
+
+  function eintragen(feld: "benutzer" | "kundenId" | "pin", wert: string) {
+    setZugang((alt) => ({ ...alt, [feld]: wert, geleert: false }));
+  }
+
+  function zielAendern(ziel: typeof bank) {
+    if (bank.blz === ziel.blz && bank.url === ziel.url) return;
+    setBank(ziel);
+    // Beim Tippen einer neuen Adresse den Hinweis bis zur ersten neuen Eingabe stehen lassen.
+    setZugang(({ benutzer, kundenId, pin, geleert }) => ({
+      benutzer: "",
+      kundenId: "",
+      pin: "",
+      geleert: geleert || Boolean(benutzer || kundenId || pin),
+    }));
+  }
+
+  return { bank, zielAendern, zugang, eintragen };
+}
 
 interface Bank {
   blz: string;

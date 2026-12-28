@@ -4,14 +4,13 @@ import { useId, useState, type FormEvent } from "react";
 import { defaultFetchFrom, fetchFromFields, storedFetchFrom } from "../lib/bank-connect.ts";
 import { errorMessage, formatDate } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import type { getBankOverview } from "../server/functions/bank.ts";
 import { connectFints, disconnectFints, syncFints } from "../server/functions/fints.ts";
 import { useHeute } from "../lib/heute.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { type Offen, type Schritt, SchrittForm, useAntwort } from "./FintsSchritt.tsx";
-import { FintsBankfelder } from "./FintsBankfelder.tsx";
+import { type Fints, FintsBankfelder, useFintsZugang, type Verbindung } from "./FintsBankfelder.tsx";
 import { type Meldung, MeldungsListe, useMeldungen } from "./MeldungsListe.tsx";
 
 /*
@@ -19,8 +18,6 @@ import { type Meldung, MeldungsListe, useMeldungen } from "./MeldungsListe.tsx";
  * dann die Schritte aus FintsSchritt.tsx, die Verbindungen mit „Jetzt abrufen“, „Zugang ändern“ und „Trennen“.
  */
 
-type Fints = Awaited<ReturnType<typeof getBankOverview>>["fints"];
-type Verbindung = Fints["connections"][number];
 /** Offener Schritt der Bank beim Verbinden („neu“) oder an der Zeile einer Verbindung (ihre ID); die Bankseite führt ihn */
 export type FintsOffen = { fuer: string; schritt: Offen } | null;
 
@@ -140,30 +137,6 @@ const meldungenAus = (s: Extract<Schritt, { art: "fertig" }>): Meldung[] => [
   { tone: s.ok ? "ok" : "danger", text: s.meldung },
   ...s.hinweise.map((text) => ({ tone: "info" as const, text })),
 ];
-
-/** Vorgaben für „Zugang ändern“ gelten nur für das bisherige Ziel. */
-function useFintsZugang(vorlage: Verbindung | null) {
-  const [bank, setBank] = useState({ blz: vorlage?.bankCode ?? "", url: vorlage?.url ?? "" });
-  const [zugang, setZugang] = useState({ benutzer: vorlage?.login ?? "", kundenId: vorlage?.customerId ?? "", pin: "", geleert: false });
-
-  function eintragen(feld: "benutzer" | "kundenId" | "pin", wert: string) {
-    setZugang((alt) => ({ ...alt, [feld]: wert, geleert: false }));
-  }
-
-  function zielAendern(ziel: typeof bank) {
-    if (bank.blz === ziel.blz && bank.url === ziel.url) return;
-    setBank(ziel);
-    // Beim Tippen einer neuen Adresse den Hinweis bis zur ersten neuen Eingabe stehen lassen.
-    setZugang(({ benutzer, kundenId, pin, geleert }) => ({
-      benutzer: "",
-      kundenId: "",
-      pin: "",
-      geleert: geleert || Boolean(benutzer || kundenId || pin),
-    }));
-  }
-
-  return { bank, zielAendern, zugang, eintragen };
-}
 
 /** Zugang zum Online-Banking; mit vorlage für „Zugang ändern“ schon ausgefüllt, nur die PIN fehlt */
 function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindung | null; onSchritt: (s: Schritt) => Promise<void>; onAbbrechen: () => void }) {
