@@ -1,7 +1,7 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { formatDate } from "../lib/format.ts";
-import { rechargeAmount, rechargeTitle } from "../lib/weiterberechnung.ts";
+import { rechargeAmount, rechargeSource, rechargeTitle } from "../lib/weiterberechnung.ts";
 import type { getInvoiceDetail } from "../server/functions/invoices.ts";
 
 type Recharges = Awaited<ReturnType<typeof getInvoiceDetail>>["recharges"];
@@ -17,6 +17,8 @@ export function InvoiceRecharges({ recharges }: { recharges: Recharges }) {
       <h2>Enthaltene Weiterberechnungen</h2>
       <p className="muted small" style={{ margin: 0 }}>
         Diese Posten kommen aus Belegen. Das steht nur in Haben; auf der Rechnung sieht der Kunde weder Lieferant noch Kostenanteil.
+        {recharges.some((r) => r.invoiceStatus === "draft") &&
+          " Zum Zurücknehmen den Entwurf löschen: Entfernst du nur die Position, gilt der Posten weiter als abgerechnet."}
       </p>
       <div>
         {recharges.map((r) => (
@@ -26,14 +28,14 @@ export function InvoiceRecharges({ recharges }: { recharges: Recharges }) {
               <div className="small muted">
                 Beleg{" "}
                 <Link to="/belege/$id" params={{ id: r.documentId }}>
-                  {[r.supplierName || "ohne Lieferant", r.documentNumber].filter(Boolean).join(", ")}
+                  {rechargeSource(r)}
                 </Link>
                 {r.documentDate && ` vom ${formatDate(r.documentDate)}`}
               </div>
             </div>
             <div className="small muted">
               Kostenanteil <span className="amount">{formatEuro(r.costCents)}</span> · Verkaufspreis{" "}
-              <span className="amount">{formatEuro(rechargeAmount(r))}</span>
+              <span className="amount">{formatEuro(rechargeAmount(r))}</span> netto
             </div>
           </div>
         ))}

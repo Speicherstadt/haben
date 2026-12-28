@@ -1,22 +1,21 @@
-import { formatEuro } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useBereichAktiv } from "../lib/use-bereich.ts";
-import { freeCost, rechargeAmount, rechargeInvoiceName, rechargeStand, rechargeTitle } from "../lib/weiterberechnung.ts";
+import { freeCost, rechargeStand, rechargeTitle } from "../lib/weiterberechnung.ts";
 import type { getDocumentDetail } from "../server/functions/documents.ts";
 import { removeRecharge } from "../server/functions/weiterberechnung.ts";
 import { BelegWeiterberechnenFormular } from "./BelegWeiterberechnenFormular.tsx";
+import { menuId, RechnungsLink, type Weiterberechnung, WeiterberechnungZeile, type Zeile } from "./BelegWeiterberechnungZeile.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { Status } from "./Status.tsx";
 import { WeiterberechnungenAbrechnen } from "./WeiterberechnungenAbrechnen.tsx";
 
 type Detail = Awaited<ReturnType<typeof getDocumentDetail>>;
-type Weiterberechnung = NonNullable<Detail["weiterberechnung"]>;
-type Zeile = Weiterberechnung["recharges"][number];
 
 /** Klick auf „An Kunden weiterberechnen“ im Menü `⋯` des Belegs: Die Karte öffnet dann ihr Formular. Gilt nur für diesen Beleg */
 export function useWeiterberechnen(belegId: string) {
@@ -25,7 +24,7 @@ export function useWeiterberechnen(belegId: string) {
   // Weitergeblättert: Zurück an diesem Beleg soll das Formular nicht von selbst wieder offen stehen
   if (stand.belegId !== belegId) setStand({ belegId, klick: 0 });
   return {
-    /** 0 = nicht angefordert; jeder weitere Klick setzt das Formular neu auf */
+    /** 0 = nicht angefordert; jeder weitere Klick führt zurück ins Formular */
     klick: stand.belegId === belegId ? stand.klick : 0,
     /** null, wenn „Rechnungen schreiben“ ausgeschaltet ist: Dann gäbe es nichts abzurechnen */
     oeffnen: schreiben ? () => setStand(({ klick }) => ({ belegId, klick: klick + 1 })) : null,
@@ -39,32 +38,51 @@ export function useWeiterberechnen(belegId: string) {
  */
 export function BelegWeiterberechnung({ data, inhaber, klick }: { data: Detail; inhaber: boolean; klick: number }) {
   const { document: doc, positionen, weiterberechnung } = data;
-  if (!weiterberechnung) return null;
-  if (klick === 0 && weiterberechnung.recharges.length === 0 && weiterberechnung.fromReplaced.length === 0) return null;
+  const noetig = klick > 0 || Boolean(weiterberechnung && (weiterberechnung.recharges.length > 0 || weiterberechnung.fromReplaced.length > 0));
+  // Einmal zu sehen, bleibt die Karte bis zum nächsten Beleg: Mit der letzten entfernten Zeile gingen sonst auch Meldung und Fokus verloren
+  const [gezeigt, setGezeigt] = useState(noetig ? doc.id : null);
+  const zeigen = noetig || gezeigt === doc.id ? doc.id : null;
+  if (zeigen !== gezeigt) setGezeigt(zeigen);
+  if (!weiterberechnung || !zeigen) return null;
   return (
     <WeiterberechnungKarte
-      key={`${doc.id}-${klick}`}
+      key={doc.id}
       documentId={doc.id}
       daten={weiterberechnung}
       inhaber={inhaber}
-      angefordert={klick > 0}
+      klick={klick}
       vorschlag={positionen.length === 1 ? (positionen[0]?.description ?? "") : ""}
     />
   );
+}
+
+/** Welches Formular der Karte offen ist: „neu“ oder die id der Zeile, die es ändert. Ein Klick im Menü des Belegs öffnet „neu“ */
+function useFormular(klick: number, frei: number) {
+  const karte = useRef<HTMLElement>(null);
+  const [offen, setOffen] = useState<string | null>(klick > 0 && frei > 0 ? "neu" : null);
+  const [bedient, setBedient] = useState(klick);
+  if (bedient !== klick) {
+    setBedient(klick);
+    // Ein offenes Formular behält seine Eingaben
+    if (offen === null && frei > 0) setOffen("neu");
+  }
+  useEffect(() => {
+    if (klick > 0) karte.current?.querySelector<HTMLElement>("form input")?.focus();
+  }, [klick]);
+  return { karte, offen, setOffen };
 }
 
 function WeiterberechnungKarte({
   documentId,
   daten,
   inhaber,
-  angefordert,
+  klick,
   vorschlag,
 }: {
   documentId: string;
   daten: Weiterberechnung;
   inhaber: boolean;
-  /** Gleich mit dem Formular für eine neue Weiterberechnung */
-  angefordert: boolean;
+  klick: number;
   /** Bezeichnung für das leere Formular: die Beschreibung der einzigen Position des Belegs */
   vorschlag: string;
 }) {
@@ -74,8 +92,7 @@ function WeiterberechnungKarte({
   const schreiben = useBereichAktiv("rechnungserstellung");
   const { cost, recharges, fromReplaced } = daten;
   const frei = cost === null ? 0 : freeCost(cost, recharges);
-  // Höchstens ein Formular ist offen: das für eine neue Zeile oder das zum Ändern einer (deren id)
-  const [offen, setOffen] = useState<string | null>(angefordert && frei > 0 ? "neu" : null);
+  const { karte, offen, setOffen } = useFormular(klick, frei);
   const [loeschen, setLoeschen] = useState<Zeile | null>(null);
   const [abrechnen, setAbrechnen] = useState<Zeile | null>(null);
   const hinzufuegen = useRef<HTMLButtonElement>(null);
@@ -88,34 +105,30 @@ function WeiterberechnungKarte({
     <BelegWeiterberechnenFormular
       documentId={documentId}
       zeile={zeile}
+      weitere={recharges.length > 0}
       frei={frei + (zeile?.costCents ?? 0)}
       vorschlag={vorschlag}
       fertig={async () => {
         await router.invalidate({ sync: true });
         setOffen(null);
-        setNotice({ tone: "ok", text: zeile ? "Weiterberechnung gespeichert." : "Weiterberechnung angelegt.", fokus: true });
+        setNotice(meldungMitFokus(zeile ? "Weiterberechnung gespeichert." : "Weiterberechnung angelegt.", karte.current));
       }}
       abbrechen={() => {
         flushSync(() => setOffen(null));
-        const ziel = zeile ? document.getElementById(`aendern-${zeile.id}`) : hinzufuegen.current;
+        const ziel = zeile ? document.getElementById(menuId(zeile)) : hinzufuegen.current;
         ziel?.focus();
       }}
     />
   );
   return (
-    <section className="card stack" aria-labelledby="weiterberechnung-titel">
+    <section ref={karte} className="card stack" aria-labelledby="weiterberechnung-titel">
       <div className="stack" style={{ gap: 4 }}>
         <h2 id="weiterberechnung-titel">Weiterberechnung an Kunden</h2>
         <p className="small muted" style={{ margin: 0 }}>
           {cost === null ? "Der Beleg ist storniert: Offenes entfällt, Abgerechnetes bleibt auf der Rechnung." : `${rechargeStand(cost, recharges)}.`}
         </p>
       </div>
-      {fromReplaced.length > 0 && (
-        <p className="banner banner-info" role="status">
-          Aus einem stornierten Beleg, den dieser ersetzt, steht schon auf einer Rechnung:{" "}
-          {fromReplaced.map((r) => `${rechargeTitle(r)} an ${r.contactName} (${rechargeInvoiceName(r)})`).join(", ")}. Leg es hier nicht noch einmal an.
-        </p>
-      )}
+      {fromReplaced.length > 0 && <SchonAbgerechnet zeilen={fromReplaced} inhaber={inhaber} />}
       {recharges.length > 0 && (
         <div>
           {recharges.map((zeile) =>
@@ -131,6 +144,7 @@ function WeiterberechnungKarte({
                 inhaber={inhaber}
                 schreiben={schreiben}
                 gesperrt={busy}
+                formularOffen={offen !== null}
                 aendern={() => oeffnen(zeile.id)}
                 loeschen={() => setLoeschen(zeile)}
                 abrechnen={() => setAbrechnen(zeile)}
@@ -141,105 +155,58 @@ function WeiterberechnungKarte({
       )}
       <NoticeBanner notice={notice} />
       {inhaber && offen === "neu" && formular(null)}
-      {inhaber && schreiben && offen !== "neu" && frei > 0 && (
+      {inhaber && schreiben && offen === null && frei > 0 && (
         <div className="actions">
           <button ref={hinzufuegen} type="button" className="btn" onClick={() => oeffnen("neu")}>
             {recharges.length === 0 ? "An Kunden weiterberechnen" : "Weiteren Teil weiterberechnen"}
           </button>
         </div>
       )}
-      <ConfirmDialog
-        open={loeschen !== null}
-        title="Weiterberechnung entfernen?"
-        confirmLabel="Entfernen"
-        danger
-        onConfirm={() => {
-          if (!loeschen) return;
-          void run(async () => {
-            await entfernen({ data: { id: loeschen.id } });
-            await router.invalidate({ sync: true });
-          }).then((ok) => ok && setNotice({ tone: "ok", text: "Weiterberechnung entfernt.", fokus: true }));
-        }}
+      <EntfernenFrage
+        zeile={loeschen}
         onClose={() => setLoeschen(null)}
-      >
-        <p>{loeschen && `${rechargeTitle(loeschen)} an ${loeschen.contactName}`}. Der Kostenanteil ist danach wieder frei; der Beleg bleibt gebucht.</p>
-      </ConfirmDialog>
+        onConfirm={(zeile) =>
+          void run(async () => {
+            await entfernen({ data: { id: zeile.id } });
+            await router.invalidate({ sync: true });
+          }).then((ok) => ok && setNotice(meldungMitFokus("Weiterberechnung entfernt.", karte.current)))
+        }
+      />
       {abrechnen && <WeiterberechnungenAbrechnen contact={{ id: abrechnen.contactId, name: abrechnen.contactName }} onClose={() => setAbrechnen(null)} />}
     </section>
   );
 }
 
-/** Eine Weiterberechnung: Kunde und Posten, darunter Kostenanteil und Verkaufspreis, rechts Stand und Knöpfe, solange sie offen ist */
-function WeiterberechnungZeile({
-  zeile,
-  entfallen,
-  inhaber,
-  schreiben,
-  gesperrt,
-  aendern,
-  loeschen,
-  abrechnen,
-}: {
-  zeile: Zeile;
-  /** Beleg storniert: Offenes lässt sich nicht mehr abrechnen */
-  entfallen: boolean;
-  inhaber: boolean;
-  /** „Rechnungen schreiben“ ist eingeschaltet, nur dann lässt sich abrechnen */
-  schreiben: boolean;
-  gesperrt: boolean;
-  aendern: () => void;
-  loeschen: () => void;
-  abrechnen: () => void;
-}) {
-  const offen = zeile.invoiceId === null;
-  const name = `${rechargeTitle(zeile)} an ${zeile.contactName}`;
+/** Hinweis am neu erfassten Beleg: Was aus dem stornierten schon auf einer Rechnung steht, soll niemand doppelt anlegen */
+function SchonAbgerechnet({ zeilen, inhaber }: { zeilen: Zeile[]; inhaber: boolean }) {
   return (
-    <div className="history-row">
-      <div style={{ minWidth: 0, flex: "1 1 340px", overflowWrap: "anywhere" }}>
-        <div>
-          <strong>{zeile.contactName}</strong> · {rechargeTitle(zeile)}
-        </div>
-        <div className="small muted">
-          Kostenanteil <span className="amount">{formatEuro(zeile.costCents)}</span> · Verkaufspreis{" "}
-          <span className="amount">{formatEuro(rechargeAmount(zeile))}</span> netto
-        </div>
-      </div>
-      <RechnungsStand zeile={zeile} entfallen={entfallen} inhaber={inhaber} />
-      {inhaber && offen && (
-        <div className="actions">
-          {!entfallen && schreiben && (
-            <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={abrechnen} aria-label={`${name} abrechnen`}>
-              Abrechnen
-            </button>
-          )}
-          {!entfallen && (
-            <button type="button" id={`aendern-${zeile.id}`} className="btn btn-sm" disabled={gesperrt} onClick={aendern} aria-label={`${name} ändern`}>
-              Ändern
-            </button>
-          )}
-          <button type="button" className="btn btn-sm btn-danger" disabled={gesperrt} onClick={loeschen} aria-label={`${name} entfernen`}>
-            Entfernen
-          </button>
-        </div>
-      )}
+    <div className="banner banner-info" role="status">
+      <Icon name="info" />
+      <span>
+        Aus einem stornierten Beleg, den dieser ersetzt, steht schon auf einer Rechnung:{" "}
+        {zeilen.map((zeile, i) => (
+          <Fragment key={zeile.id}>
+            {i > 0 && ", "}
+            {rechargeTitle(zeile)} an {zeile.contactName} (<RechnungsLink zeile={zeile} inhaber={inhaber} />)
+          </Fragment>
+        ))}
+        . Leg es hier nicht noch einmal an.
+      </span>
     </div>
   );
 }
 
-/** Offen, entfallen oder die Rechnung, auf der sie steht. Einen Entwurf sieht die Steuerberatung nicht, deshalb dort ohne Link */
-function RechnungsStand({ zeile, entfallen, inhaber }: { zeile: Zeile; entfallen: boolean; inhaber: boolean }) {
-  if (!zeile.invoiceId) return entfallen ? <Status>Entfallen</Status> : <Status tone="info">Offen</Status>;
-  const entwurf = zeile.invoiceStatus === "draft";
-  const wort = rechargeInvoiceName(zeile);
+function EntfernenFrage({ zeile, onConfirm, onClose }: { zeile: Zeile | null; onConfirm: (zeile: Zeile) => void; onClose: () => void }) {
   return (
-    <Status tone={entwurf ? "neutral" : "ok"} draft={entwurf}>
-      {entwurf && !inhaber ? (
-        wort
-      ) : (
-        <Link to="/rechnungen/$id" params={{ id: zeile.invoiceId }}>
-          {wort}
-        </Link>
-      )}
-    </Status>
+    <ConfirmDialog
+      open={zeile !== null}
+      title="Weiterberechnung entfernen?"
+      confirmLabel="Entfernen"
+      danger
+      onConfirm={() => zeile && onConfirm(zeile)}
+      onClose={onClose}
+    >
+      <p>{zeile && `${rechargeTitle(zeile)} an ${zeile.contactName}`}. Der Kostenanteil ist danach wieder frei; der Beleg bleibt gebucht.</p>
+    </ConfirmDialog>
   );
 }

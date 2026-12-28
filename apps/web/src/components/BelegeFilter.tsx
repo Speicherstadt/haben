@@ -10,7 +10,7 @@ const FILTER: { filter: BelegFilter; label: string }[] = [
   { filter: "in-vorlage", label: "In Vorlage" },
   { filter: "abgelegt", label: "Abgelegt" },
   { filter: "gebucht", label: "Gebucht" },
-  { filter: "weiterberechnung-offen", label: "Weiterberechnung offen" },
+  { filter: "weiterberechnung-offen", label: "Abzurechnen" },
   { filter: "unvollstaendig", label: "Offen im Zeitraum" },
 ];
 
@@ -28,7 +28,7 @@ export function belegZaehler(gezeigt: number, gesamt: number, sortiert: boolean)
 
 /**
  * Chips in der Filterleiste; Suche und Sortierung bleiben beim Wechsel in der Adresse. „Kein Beleg“, „In Vorlage“,
- * „Abgelegt“ und „Weiterberechnung offen“ nur, solange es solche gibt oder der Filter gewählt ist (#2353, #3298, #1519)
+ * „Abgelegt“ und „Abzurechnen“ nur, solange es solche gibt oder der Filter gewählt ist (#2353, #3298, #1519)
  */
 export function BelegFilterChips({
   openCount,

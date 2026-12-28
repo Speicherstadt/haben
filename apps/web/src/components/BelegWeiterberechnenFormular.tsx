@@ -3,14 +3,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { unitOptions } from "../lib/units.ts";
-import { useAction } from "../lib/use-action.ts";
+import { type Notice, useAction } from "../lib/use-action.ts";
 import { useErstesFeld } from "../lib/use-erstes-feld.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { rechargeAmount, suggestedUnitPrice } from "../lib/weiterberechnung.ts";
 import { getRechargeChoices, saveRecharge } from "../server/functions/weiterberechnung.ts";
 import { ComboField } from "./ComboField.tsx";
-import { type ContactChoice, ContactCombobox, savedAsChoice } from "./ContactCombobox.tsx";
+import type { SavedContact } from "./ContactForm.tsx";
+import { type ContactChoice, ContactCombobox, replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
 import { Field } from "./Field.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -31,19 +32,26 @@ export type WeiterberechnungWerte = {
 /** Kunden und eigene Einheiten zur Auswahl, erst geladen, wenn das Formular offen ist */
 function useAuswahl() {
   const laden = useServerFn(getRechargeChoices);
-  const [kunden, setKunden] = useState<ContactChoice[]>([]);
+  const [kunden, setKunden] = useState<ContactChoice[] | null>(null);
   const [einheiten, setEinheiten] = useState<string[]>([]);
-  const [fehler, setFehler] = useState<string | null>(null);
+  const [fehler, setFehler] = useState<Notice>(null);
   useEffect(() => {
     laden()
       .then(({ customers, units }) => {
         setKunden(customers);
         setEinheiten(units);
       })
-      .catch((e) => setFehler(errorMessage(e)));
+      .catch((e) => setFehler({ tone: "danger", text: errorMessage(e) }));
   }, [laden]);
-  const neuerKunde = (kunde: ContactChoice) => setKunden((liste) => [...liste.filter((c) => c.id !== kunde.id), kunde]);
-  return { kunden, einheiten, fehler, neuerKunde };
+  return {
+    kunden: kunden ?? [],
+    einheiten,
+    fehler,
+    /** Statt „Kein Kunde passt.“, solange die Kunden fehlen; anlegen lässt sich dann auch keiner, er könnte schon da sein */
+    ohneKunden: kunden ? null : fehler ? "Die Kunden ließen sich nicht laden." : "Kunden werden geladen …",
+    neuerKunde: (kunde: ContactChoice) => setKunden((liste) => [...(liste ?? []).filter((c) => c.id !== kunde.id), kunde]),
+    geaenderterKunde: (kunde: SavedContact) => setKunden((liste) => liste && replaceContactChoice(liste, kunde, "kunde")),
+  };
 }
 
 const alsText = (cents: number | null) => (cents === null ? "" : formatDecimal(cents));
@@ -94,7 +102,7 @@ function useEingaben(zeile: WeiterberechnungWerte | null, frei: number, vorschla
       menge: quantity ? null : "Trag die Menge ein, etwa 1 oder 2,5.",
       anteil:
         costCents === null || costCents <= 0 ? amountError("einen Betrag über 0", 4_990) : costCents > frei ? `Trag höchstens ${formatEuro(frei)} ein.` : null,
-      preis: unitPriceCents === null || unitPriceCents <= 0 ? amountError("den Verkaufspreis", 4_990) : null,
+      preis: unitPriceCents === null || unitPriceCents <= 0 ? amountError("den Einzelpreis", 4_990) : null,
     },
   };
 }
@@ -105,6 +113,7 @@ type Eingaben = ReturnType<typeof useEingaben>;
 export function BelegWeiterberechnenFormular({
   documentId,
   zeile,
+  weitere,
   frei,
   vorschlag,
   fertig,
@@ -112,6 +121,8 @@ export function BelegWeiterberechnenFormular({
 }: {
   documentId: string;
   zeile: WeiterberechnungWerte | null;
+  /** Darüber stehen schon Weiterberechnungen: Ein neuer Teil setzt sich dann mit Linie und Überschrift ab */
+  weitere: boolean;
   frei: number;
   vorschlag: string;
   fertig: () => Promise<void>;
@@ -149,7 +160,12 @@ export function BelegWeiterberechnenFormular({
         }}
       >
         <fieldset className="fieldset-plain" disabled={busy}>
-          <div ref={felder} className="stack">
+          <div ref={felder} className="stack" style={weitere && !zeile ? { borderTop: "1px solid var(--line)", paddingTop: 16 } : undefined}>
+            {(zeile || weitere) && (
+              <h3 className="small muted" style={{ margin: 0 }}>
+                {zeile ? `Weiterberechnung an ${zeile.contactName} ändern` : "Weiterer Teil"}
+              </h3>
+            )}
             <div className="form-row cols-2">
               <Field label="Kunde" error={pruefung.error("kunde")}>
                 {(control) => (
@@ -161,16 +177,18 @@ export function BelegWeiterberechnenFormular({
                     contactId={e.contactId}
                     storedName={zeile?.contactName ?? ""}
                     onChoose={e.setContactId}
-                    onCreate={setNeuerKunde}
+                    onContactSaved={auswahl.geaenderterKunde}
+                    {...(auswahl.ohneKunden ? { noHits: auswahl.ohneKunden } : { onCreate: setNeuerKunde })}
                   />
                 )}
               </Field>
-              <Field label="Bezeichnung" hint="So steht es auf der Rechnung, ohne Lieferant und Einkaufspreis." error={pruefung.error("bezeichnung")}>
+              <Field label="Bezeichnung" hint="Steht so auf der Rechnung." error={pruefung.error("bezeichnung")}>
                 {(control) => <input {...control} required maxLength={500} value={e.bezeichnung} onChange={(ev) => e.setBezeichnung(ev.target.value)} />}
               </Field>
             </div>
             <BetragsFelder e={e} frei={frei} einheiten={auswahl.einheiten} error={pruefung.error} />
-            <NoticeBanner notice={auswahl.fehler ? { tone: "danger", text: auswahl.fehler } : notice} />
+            <NoticeBanner notice={auswahl.fehler} />
+            <NoticeBanner notice={notice} />
             <div className="actions">
               <button type="button" className="btn" onClick={abbrechen}>
                 Abbrechen
@@ -193,7 +211,7 @@ export function BelegWeiterberechnenFormular({
   );
 }
 
-/** Menge mit Einheit, Kostenanteil und Verkaufspreis je Einheit, darunter der Betrag auf der Rechnung */
+/** Menge mit Einheit, Kostenanteil und Einzelpreis wie im Rechnungseditor, darunter der Betrag auf der Rechnung */
 function BetragsFelder({
   e,
   frei,
@@ -206,6 +224,10 @@ function BetragsFelder({
   error: (feld: keyof Eingaben["fehler"]) => string | undefined;
 }) {
   const { quantity, unitPriceCents } = e;
+  const position =
+    quantity && unitPriceCents
+      ? `${formatQuantity(quantity)} × ${formatEuro(unitPriceCents)} = ${formatEuro(rechargeAmount({ quantity, unitPriceCents }))} netto`
+      : "–";
   return (
     <>
       <div className="form-row cols-3">
@@ -235,7 +257,7 @@ function BetragsFelder({
             />
           )}
         </Field>
-        <Field label="Verkaufspreis netto" hint="Je Einheit" error={error("preis")}>
+        <Field label="Einzelpreis netto" hint="Je Einheit" error={error("preis")}>
           {(control) => (
             <input
               {...control}
@@ -249,8 +271,9 @@ function BetragsFelder({
           )}
         </Field>
       </div>
-      <p className="small muted" style={{ margin: 0 }} aria-live="polite">
-        Auf der Rechnung: <span className="amount">{formatEuro(quantity && unitPriceCents ? rechargeAmount({ quantity, unitPriceCents }) : 0)}</span> netto
+      {/* Ohne aria-live: Er wechselt mit jeder Ziffer */}
+      <p className="small muted" style={{ margin: 0 }}>
+        Auf der Rechnung: <span className="amount">{position}</span>
       </p>
     </>
   );

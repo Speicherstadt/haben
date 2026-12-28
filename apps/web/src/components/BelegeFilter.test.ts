@@ -21,8 +21,8 @@ describe("leerSatz", () => {
     expect(leerSatz("unvollstaendig", true)).toBe("Kein offener Beleg in diesem Zeitraum.");
   });
 
-  it("sagt unter „Weiterberechnung offen“, dass nichts auf eine Rechnung wartet (#1519)", () => {
-    expect(filterName("weiterberechnung-offen")).toBe("Weiterberechnung offen");
+  it("sagt unter „Abzurechnen“, dass nichts auf eine Rechnung wartet (#1519)", () => {
+    expect(filterName("weiterberechnung-offen")).toBe("Abzurechnen");
     expect(leerSatz("weiterberechnung-offen", true)).toBe("Keine Weiterberechnung wartet auf eine Rechnung.");
   });
 

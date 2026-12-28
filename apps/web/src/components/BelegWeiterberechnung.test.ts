@@ -76,9 +76,11 @@ describe("Weiterberechnung am Beleg (#1519)", () => {
 
   it("zeigt Kunde, Kostenanteil und Verkaufspreis der ganzen Menge; Offenes lässt sich abrechnen, ändern und entfernen", () => {
     const html = karte({ recharges: [zeile()] });
-    expect(text(html)).toContain("0,00 € von 1.000,00 € weiterberechnet, weitere 500,00 € noch nicht abgerechnet.");
+    expect(text(html)).toContain("0,00 € von 1.000,00 € Kosten weiterberechnet, 500,00 € noch abzurechnen, 500,00 € frei.");
     expect(text(html)).toMatch(/Nordwerk Software GmbH · 5 Stk\. Access Point Kostenanteil 500,00 € · Verkaufspreis 600,00 € netto/);
-    for (const knopf of ["Abrechnen", "Ändern", "Entfernen", "Weiteren Teil weiterberechnen"]) expect(html).toContain(`>${knopf}</button>`);
+    for (const knopf of ["Abrechnen", "Weiteren Teil weiterberechnen"]) expect(html).toContain(`>${knopf}</button>`);
+    // Ändern und Entfernen stehen im Menü der Zeile
+    expect(html).toContain('aria-label="Aktionen für 5 Stk. Access Point an Nordwerk Software GmbH"');
   });
 
   it("nennt Abgerechnetes mit seiner Rechnung, ohne Knöpfe; einen Entwurf sieht die Steuerberatung ohne Link", () => {
@@ -90,11 +92,14 @@ describe("Weiterberechnung am Beleg (#1519)", () => {
     expect(text(inhaber)).toContain("Vollständig weiterberechnet.");
     expect(inhaber).toContain('<a href="/rechnungen/r1">Rechnung 2026-004</a>');
     expect(inhaber).toContain('<a href="/rechnungen/r2">Rechnungsentwurf</a>');
+    expect(text(inhaber)).toMatch(/Rechnung 2026-004 : zum Ändern die Rechnung stornieren Abgerechnet/);
+    expect(text(inhaber)).toMatch(/Rechnungsentwurf : zum Ändern den Entwurf löschen Entwurf/);
     expect(inhaber).not.toContain("<button");
     const steuerberatung = karte({ recharges }, { inhaber: false });
     expect(steuerberatung).toContain('<a href="/rechnungen/r1">Rechnung 2026-004</a>');
     expect(steuerberatung).not.toContain("/rechnungen/r2");
     expect(steuerberatung).toContain("Rechnungsentwurf");
+    expect(steuerberatung).not.toContain("zum Ändern");
   });
 
   it("nur der Inhaber hat Knöpfe, ohne „Rechnungen schreiben“ keine zum Abrechnen und Anlegen", () => {
@@ -103,7 +108,7 @@ describe("Weiterberechnung am Beleg (#1519)", () => {
     const html = karte({ recharges: [zeile()] });
     expect(html).not.toContain(">Abrechnen</button>");
     expect(html).not.toContain("Weiteren Teil weiterberechnen");
-    expect(html).toContain(">Entfernen</button>");
+    expect(html).toContain("Aktionen für 5 Stk. Access Point");
   });
 
   it("am stornierten Beleg ist Offenes entfallen und nur noch zu entfernen", () => {
@@ -112,12 +117,13 @@ describe("Weiterberechnung am Beleg (#1519)", () => {
     expect(html).toContain("Entfallen");
     expect(html).toContain(">Entfernen</button>");
     expect(html).not.toContain(">Abrechnen</button>");
-    expect(html).not.toContain(">Ändern</button>");
+    expect(html).not.toContain("Aktionen für");
   });
 
   it("die Neuerfassung nennt, was aus dem stornierten Beleg schon auf einer Rechnung steht", () => {
     const html = karte({ fromReplaced: [zeile({ invoiceId: "r1", invoiceNumber: "2026-004", invoiceStatus: "final" })] });
-    expect(text(html)).toContain("5 Stk. Access Point an Nordwerk Software GmbH (Rechnung 2026-004)");
+    expect(text(html)).toContain("5 Stk. Access Point an Nordwerk Software GmbH ( Rechnung 2026-004 )");
+    expect(html).toContain('<a href="/rechnungen/r1">Rechnung 2026-004</a>');
   });
 });
 
@@ -132,6 +138,11 @@ describe("Enthaltene Weiterberechnungen an der Rechnung (#1519)", () => {
     expect(rechnung([])).toBe("");
     const html = rechnung([zeile()]);
     expect(html).toContain('<a href="/belege/b1">Netzbedarf Vogel GmbH, NV-118</a>');
-    expect(text(html)).toMatch(/vom 18\.12\.2026 Kostenanteil 500,00 € · Verkaufspreis 600,00 €/);
+    expect(text(html)).toMatch(/vom 18\.12\.2026 Kostenanteil 500,00 € · Verkaufspreis 600,00 € netto/);
+  });
+
+  it("sagt nur am Entwurf, wie sich ein Posten zurücknehmen lässt", () => {
+    expect(rechnung([zeile({ invoiceId: "r1", invoiceStatus: "draft" })])).toContain("Zum Zurücknehmen den Entwurf löschen");
+    expect(rechnung([zeile({ invoiceId: "r1", invoiceStatus: "final" })])).not.toContain("Zum Zurücknehmen");
   });
 });

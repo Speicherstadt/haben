@@ -134,6 +134,7 @@ export function ContactCombobox({
   icons = [],
   onContactSaved,
   storedName,
+  noHits,
   ...control
 }: FieldControlProps & {
   contacts: ContactChoice[];
@@ -156,6 +157,8 @@ export function ContactCombobox({
    * Auswahl ist, etwa archiviert; ohne Stift und ohne ihn erneut anzubieten
    */
   storedName?: string;
+  /** Statt „Kein Kunde passt.“, etwa solange die Kontakte noch laden */
+  noHits?: string;
 }) {
   const text = ROLE_TEXT[rolle];
   /** Was gerade getippt ist; null = es steht der gewählte Kontakt im Feld */
@@ -227,7 +230,7 @@ export function ContactCombobox({
         onPick={(c) => choose(c.id)}
         actions={actions}
         // Ohne Kontakte und ohne Suche passt „Kein Kunde passt.“ nicht; dann steht nur das Anlegen da
-        noHits={searchText.trim() !== "" || actions.length === 0 ? text.noHits : null}
+        noHits={noHits ?? (searchText.trim() !== "" || actions.length === 0 ? text.noHits : null)}
         chunk={CONTACT_CHUNK}
         placeholder={placeholder ?? text.placeholder}
         disabled={disabled}

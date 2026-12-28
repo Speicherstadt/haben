@@ -31,25 +31,41 @@ export function suggestedUnitPrice(costCents: Cents | null, quantity: Millis | n
 /** Vom Aufwand des Belegs noch keinem Kunden zugeordnet */
 export const freeCost = (cost: Cents, recharges: readonly Pick<Shown, "costCents">[]): Cents => cost - recharges.reduce((sum, r) => sum + r.costCents, 0);
 
-/** Stand am Beleg. Abgerechnet ist, was auf einer Rechnung steht, auch im Entwurf; der Rest darf eigene Kosten bleiben und ist keine Warnung */
+/** Stand am Beleg. Weiterberechnet ist, was auf einer Rechnung steht, auch im Entwurf; der Rest darf eigene Kosten bleiben und ist keine Warnung */
 export function rechargeStand(cost: Cents, recharges: readonly Pick<Shown, "costCents" | "invoiceId">[]): string {
+  if (recharges.length === 0) return `Bis zu ${formatEuro(cost)} Kosten lassen sich weiterberechnen`;
   const billed = recharges.reduce((sum, r) => sum + (r.invoiceId ? r.costCents : 0), 0);
-  const open = recharges.reduce((sum, r) => sum + (r.invoiceId ? 0 : r.costCents), 0);
+  const free = freeCost(cost, recharges);
+  const open = cost - billed - free;
   if (billed >= cost) return "Vollständig weiterberechnet";
-  const stand = `${formatEuro(billed)} von ${formatEuro(cost)} weiterberechnet`;
-  return open > 0 ? `${stand}, weitere ${formatEuro(open)} noch nicht abgerechnet` : stand;
+  return [
+    `${formatEuro(billed)} von ${formatEuro(cost)} Kosten weiterberechnet`,
+    open > 0 && `${formatEuro(open)} noch abzurechnen`,
+    free > 0 && `${formatEuro(free)} frei`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** „Rechnung 2026-004“ oder „Rechnungsentwurf“, für Hinweise im Satz */
 export const rechargeInvoiceName = (r: Pick<Shown, "invoiceNumber">) => (r.invoiceNumber ? `Rechnung ${r.invoiceNumber}` : "Rechnungsentwurf");
 
+/** Der Beleg hinter einem Posten: „Netzbedarf Vogel GmbH, NV-118“ */
+export const rechargeSource = (r: { supplierName: string | null; documentNumber: string | null }) =>
+  [r.supplierName || "ohne Lieferant", r.documentNumber].filter(Boolean).join(", ");
+
+type Cancelled = Pick<Shown, "contactName" | "invoiceId" | "invoiceNumber" | "quantity" | "unitPriceCents">;
+
 /** Was ein Storno des Belegs mit seinen Weiterberechnungen macht, für die Rückfrage; null, wenn es keine gibt */
-export function rechargesOnCancellation(recharges: readonly Pick<Shown, "contactName" | "invoiceId" | "invoiceNumber">[]): string | null {
+export function rechargesOnCancellation(recharges: readonly Cancelled[]): string | null {
   if (recharges.length === 0) return null;
-  const open = recharges.filter((r) => !r.invoiceId).length;
+  const open = recharges.filter((r) => !r.invoiceId);
+  const amount = `${formatEuro(rechargeAmounts(open))} netto`;
+  const lapses =
+    open.length === 1
+      ? `Die offene Weiterberechnung an ${open[0]!.contactName} über ${amount} entfällt.`
+      : open.length > 1 && `${open.length} offene Weiterberechnungen über zusammen ${amount} entfallen.`;
   const invoices = new Map(recharges.flatMap((r) => (r.invoiceId ? [[r.invoiceId, `${rechargeInvoiceName(r)} an ${r.contactName}`] as const] : [])));
-  const lapses = open === 0 ? "" : open === 1 ? "Eine offene Weiterberechnung entfällt." : `${open} offene Weiterberechnungen entfallen.`;
-  const stays =
-    invoices.size === 0 ? "" : `Schon weiterberechnet: ${[...invoices.values()].join(", ")}. Daran ändert der Storno nichts; prüfe, ob das so noch stimmt.`;
+  const stays = invoices.size > 0 && `Bestehen bleibt: ${[...invoices.values()].join(", ")}. Prüfe danach, ob du das noch so berechnen willst.`;
   return [lapses, stays].filter(Boolean).join(" ");
 }

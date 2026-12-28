@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { freeCost, rechargeAmounts, rechargesOnCancellation, rechargeStand, rechargeTitle, suggestedUnitPrice } from "./weiterberechnung.ts";
+import { freeCost, rechargeAmounts, rechargesOnCancellation, rechargeSource, rechargeStand, rechargeTitle, suggestedUnitPrice } from "./weiterberechnung.ts";
 
 /* Texte und Beträge der Weiterberechnungen (#1519) */
 
-const nbsp = (text: string) => text.replaceAll(" €", "\u00a0€");
 const teil = (costCents: number, invoiceId: string | null = null, invoiceNumber: string | null = null) => ({ costCents, invoiceId, invoiceNumber });
 
 describe("Weiterberechnung am Beleg (#1519)", () => {
-  it("nennt, was abgerechnet und was noch offen ist; der Rest ist keine Warnung", () => {
-    expect(rechargeStand(9_000, [])).toBe(nbsp("0,00 € von 90,00 € weiterberechnet"));
-    expect(rechargeStand(9_000, [teil(5_000, "a")])).toBe(nbsp("50,00 € von 90,00 € weiterberechnet"));
-    expect(rechargeStand(9_000, [teil(5_000, "a"), teil(1_000)])).toBe(nbsp("50,00 € von 90,00 € weiterberechnet, weitere 10,00 € noch nicht abgerechnet"));
-    expect(rechargeStand(9_000, [teil(5_000, "a"), teil(4_000)])).toBe(nbsp("50,00 € von 90,00 € weiterberechnet, weitere 40,00 € noch nicht abgerechnet"));
-    expect(rechargeStand(9_000, [teil(5_000, "a"), teil(4_000, "b")])).toBe("Vollständig weiterberechnet");
+  it("nennt, was weiterberechnet, noch abzurechnen und noch frei ist; der Rest ist keine Warnung", () => {
+    const stand = (cost: number, teile: ReturnType<typeof teil>[]) => rechargeStand(cost, teile).replaceAll("\u00a0", " ");
+    expect(stand(9_000, [])).toBe("Bis zu 90,00 € Kosten lassen sich weiterberechnen");
+    expect(stand(9_000, [teil(5_000, "a")])).toBe("50,00 € von 90,00 € Kosten weiterberechnet, 40,00 € frei");
+    expect(stand(9_000, [teil(5_000, "a"), teil(1_000)])).toBe("50,00 € von 90,00 € Kosten weiterberechnet, 10,00 € noch abzurechnen, 30,00 € frei");
+    expect(stand(9_000, [teil(5_000, "a"), teil(4_000)])).toBe("50,00 € von 90,00 € Kosten weiterberechnet, 40,00 € noch abzurechnen");
+    expect(stand(9_000, [teil(5_000, "a"), teil(4_000, "b")])).toBe("Vollständig weiterberechnet");
+  });
+
+  it("nennt den Beleg hinter einem Posten auch ohne Lieferant oder Nummer", () => {
+    expect(rechargeSource({ supplierName: "Netzbedarf Vogel GmbH", documentNumber: "NV-118" })).toBe("Netzbedarf Vogel GmbH, NV-118");
+    expect(rechargeSource({ supplierName: "", documentNumber: null })).toBe("ohne Lieferant");
   });
 
   it("rechnet den freien Rest", () => {
@@ -37,17 +42,24 @@ describe("Weiterberechnung am Beleg (#1519)", () => {
     expect(rechargeTitle({ quantity: 1_500, unit: "Std.", description: "Beratung" })).toBe("1,5\u00a0Std. Beratung");
   });
 
-  it("sagt vor dem Storno des Belegs, was entfällt und welche Rechnung bleibt, jede einmal", () => {
-    const an = (contactName: string, invoiceId: string | null = null, invoiceNumber: string | null = null) => ({ contactName, invoiceId, invoiceNumber });
-    const bleibt = "Daran ändert der Storno nichts; prüfe, ob das so noch stimmt.";
+  it("sagt vor dem Storno des Belegs, was für wen entfällt und welche Rechnung bleibt, jede einmal", () => {
+    const an = (contactName: string, invoiceId: string | null = null, invoiceNumber: string | null = null) => ({
+      contactName,
+      invoiceId,
+      invoiceNumber,
+      quantity: 5_000,
+      unitPriceCents: 1_200,
+    });
+    const satz = (...teile: ReturnType<typeof an>[]) => rechargesOnCancellation(teile)?.replaceAll("\u00a0", " ");
+    const pruefen = "Prüfe danach, ob du das noch so berechnen willst.";
     expect(rechargesOnCancellation([])).toBeNull();
-    expect(rechargesOnCancellation([an("Nordwerk")])).toBe("Eine offene Weiterberechnung entfällt.");
-    expect(rechargesOnCancellation([an("Nordwerk"), an("Rheinpixel")])).toBe("2 offene Weiterberechnungen entfallen.");
-    expect(rechargesOnCancellation([an("Nordwerk", "a", "2026-004"), an("Nordwerk", "a", "2026-004"), an("Rheinpixel", "b")])).toBe(
-      `Schon weiterberechnet: Rechnung 2026-004 an Nordwerk, Rechnungsentwurf an Rheinpixel. ${bleibt}`,
+    expect(satz(an("Nordwerk"))).toBe("Die offene Weiterberechnung an Nordwerk über 60,00 € netto entfällt.");
+    expect(satz(an("Nordwerk"), an("Rheinpixel"))).toBe("2 offene Weiterberechnungen über zusammen 120,00 € netto entfallen.");
+    expect(satz(an("Nordwerk", "a", "2026-004"), an("Nordwerk", "a", "2026-004"), an("Rheinpixel", "b"))).toBe(
+      `Bestehen bleibt: Rechnung 2026-004 an Nordwerk, Rechnungsentwurf an Rheinpixel. ${pruefen}`,
     );
-    expect(rechargesOnCancellation([an("Nordwerk", "a", "2026-004"), an("Rheinpixel")])).toBe(
-      `Eine offene Weiterberechnung entfällt. Schon weiterberechnet: Rechnung 2026-004 an Nordwerk. ${bleibt}`,
+    expect(satz(an("Nordwerk", "a", "2026-004"), an("Rheinpixel"))).toBe(
+      `Die offene Weiterberechnung an Rheinpixel über 60,00 € netto entfällt. Bestehen bleibt: Rechnung 2026-004 an Nordwerk. ${pruefen}`,
     );
   });
 });

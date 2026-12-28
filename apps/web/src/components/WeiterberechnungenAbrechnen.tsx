@@ -1,13 +1,14 @@
 import { formatEuro } from "@haben/core";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { errorMessage, formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
-import { rechargeAmount, rechargeAmounts, rechargeTitle } from "../lib/weiterberechnung.ts";
+import { rechargeAmount, rechargeAmounts, rechargeSource, rechargeTitle } from "../lib/weiterberechnung.ts";
 import { billRechargesFn, getOpenRecharges } from "../server/functions/weiterberechnung.ts";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { AlleWaehlen } from "./ServiceEntryList.tsx";
 
 type Offene = Awaited<ReturnType<typeof getOpenRecharges>>;
 
@@ -27,6 +28,11 @@ export function WeiterberechnungenAbrechnen({ contact, onClose }: { contact: { i
       .then(setOffene)
       .catch((error) => setNotice({ tone: "danger", text: errorMessage(error) }));
   }, [laden, contact.id, setNotice]);
+  // Beim Öffnen gibt es noch kein Kästchen, der Fokus steht so lange auf „Abbrechen“
+  const auswahl = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (offene) auswahl.current?.querySelector("input")?.focus();
+  }, [offene]);
   const gewaehlt = (offene ?? []).filter((r) => !abgewaehlt.has(r.id));
   const umschalten = (id: string) =>
     setAbgewaehlt((bisher) => {
@@ -52,24 +58,43 @@ export function WeiterberechnungenAbrechnen({ contact, onClose }: { contact: { i
           Aus den gewählten Weiterberechnungen an {contact.name} wird ein Rechnungsentwurf mit je einer Position. Gebucht wird erst, wenn du die Rechnung
           festschreibst.
         </p>
-        <fieldset className="fieldset-plain stack" disabled={busy} aria-label="Offene Weiterberechnungen" style={{ gap: 12 }}>
-          {offene?.map((r) => (
-            <OffeneZeile key={r.id} r={r} gewaehlt={!abgewaehlt.has(r.id)} umschalten={() => umschalten(r.id)} />
-          ))}
-        </fieldset>
-        {offene && (
-          <p style={{ margin: 0 }} aria-live="polite">
-            {gewaehlt.length} von {offene.length} gewählt, zusammen <span className="amount">{formatEuro(rechargeAmounts(gewaehlt))}</span> netto
+        {!offene && !notice && (
+          <p className="small muted" role="status">
+            Weiterberechnungen werden geladen …
           </p>
+        )}
+        {offene?.length === 0 && <p className="small muted">Es ist nichts mehr offen: Alles steht schon auf einer Rechnung oder ist entfernt.</p>}
+        {offene && offene.length > 0 && (
+          <>
+            <fieldset ref={auswahl} className="fieldset-plain stack" disabled={busy} style={{ gap: 12 }}>
+              <legend className="visually-hidden">Offene Weiterberechnungen</legend>
+              {offene.length > 1 && (
+                <AlleWaehlen
+                  gewaehlt={gewaehlt.length}
+                  gesamt={offene.length}
+                  onChange={(alle) => setAbgewaehlt(new Set(alle ? [] : offene.map((r) => r.id)))}
+                  was={["Weiterberechnung", "Weiterberechnungen", "Weiterberechnungen"]}
+                />
+              )}
+              {offene.map((r) => (
+                <OffeneZeile key={r.id} r={r} gewaehlt={!abgewaehlt.has(r.id)} umschalten={() => umschalten(r.id)} />
+              ))}
+            </fieldset>
+            <p style={{ margin: 0 }} aria-live="polite">
+              Zusammen <span className="amount">{formatEuro(rechargeAmounts(gewaehlt))}</span> netto
+            </p>
+          </>
         )}
         <NoticeBanner notice={notice} />
         <div className="actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Abbrechen
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy || gewaehlt.length === 0}>
-            Rechnungsentwurf anlegen
-          </button>
+          {offene?.length !== 0 && (
+            <button type="submit" className="btn btn-primary" disabled={busy || gewaehlt.length === 0}>
+              Rechnungsentwurf anlegen
+            </button>
+          )}
         </div>
       </form>
     </FormDialog>
@@ -87,7 +112,7 @@ function OffeneZeile({ r, gewaehlt, umschalten }: { r: Offene[number]; gewaehlt:
         </span>
       </label>
       <span id={beleg} className="field-hint">
-        Aus dem Beleg {[r.supplierName, r.documentNumber].filter(Boolean).join(", ")}
+        Aus dem Beleg {rechargeSource(r)}
         {r.documentDate && ` vom ${formatDate(r.documentDate)}`}
       </span>
     </div>
