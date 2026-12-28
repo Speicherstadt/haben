@@ -22,7 +22,9 @@ Diese Stufe von [#3450](https://github.com/Speicherstadt/haben/issues/3450) ist 
 
 Datenverzeichnis und WAL liegen in einem LUKS2-Abbild auf dem Volume. Wer nur das Volume oder einen Snapshot davon besitzt, sieht den Inhalt der Datenbank ohne den Schlüssel nicht. Root auf dem laufenden Host kann die geöffnete Datenbank lesen. Belegdateien, getrennt gespeicherte Protokolle und Backups liegen außerhalb des Abbilds. Der Schutz des Dumps mit dem Kundenschlüssel folgt in einer eigenen Stufe.
 
-Für Compose ergänzt [compose.db-sperre.yml](https://github.com/Speicherstadt/haben/blob/main/deploy/compose.db-sperre.yml) den Dienst `db` um `SYS_ADMIN`, ein gelockertes AppArmor-Profil und Zugriff auf Loop- und Device-Mapper-Geräte des Hosts. Das kommt einem privilegierten Container nahe. `DB_DM_MAJOR` ist die Nummer von `device-mapper` in `/proc/devices`. `DB_UNLOCK_DIR` enthält die drei Dateien für den internen TLS-Port. Veröffentliche den Port nicht.
+Für Compose ergänzt [compose.db-sperre.yml](https://github.com/Speicherstadt/haben/blob/main/deploy/compose.db-sperre.yml) den Dienst `db` um `SYS_ADMIN` und `SYS_RESOURCE`, ein gelockertes AppArmor-Profil und Zugriff auf Loop- und Device-Mapper-Geräte des Hosts. Das kommt einem privilegierten Container nahe. `DB_DM_MAJOR` ist die Nummer von `device-mapper` in `/proc/devices`. `DB_UNLOCK_DIR` enthält die drei Dateien für den internen TLS-Port. Veröffentliche den Port nicht.
+
+Mit den Podman Quadlets geht es nur unter root, siehe [unten](#mit-podman-quadlets).
 
 Im Helm-Chart ist `postgresql.unlockSecret` der Name eines vorhandenen Secrets mit denselben Dateien. Dieser Wert setzt eine interne Datenbank, `networkPolicy.enabled` und einen Cluster voraus, der die Richtlinie durchsetzt und einen privilegierten Datenbank-Pod zulässt. An Port 5433 darf nur der App-Pod dieser Installation.
 
@@ -33,9 +35,49 @@ Nach dem Start wartet der Dienst auf Port 5433. Nur die Bereitschaftsprobe `GET 
 
 Das Abbild wächst beim Entsperren mit dem Volume. Beim Einhängen merkt der Dienst die [Freigabe nach dem letzten Zugriff](https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup-close.8.en.html) vor. Ein harter Abbruch davor kann auf dem bisherigen Knoten ein offenes Mapping hinterlassen. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt.
 
-In einer Wegwerf-VM mit Docker Compose, OpenSSL, curl und geladenem `dm_crypt` prüft der folgende Lauf den ersten Start, falsche Zugangsdaten, SIGKILL und das Wiederlesen einer bestätigten Buchung. Er verwendet ein eigenes Compose-Projekt und entfernt dessen Volume anschließend.
+In einer Wegwerf-VM mit Docker Compose, OpenSSL, curl und geladenem `dm_crypt` prüft der folgende Lauf den ersten Start, falsche Zugangsdaten, SIGKILL, das Wachsen des Abbilds und das Wiederlesen einer bestätigten Buchung. Er verwendet ein eigenes Compose-Projekt und entfernt dessen Volume anschließend.
 
 ```sh
 docker build -t haben-db:probe -f deploy/db/Containerfile deploy/db
 deploy/tests/db-sperre.sh haben-db:probe
+```
+
+### Mit Podman Quadlets
+
+Rootless geht der Testbetrieb nicht: Loop- und Device-Mapper-Geräte öffnet der Kernel nur für root auf dem Host. Dafür laufen alle Quadlets unter root, denn eine rootless App findet eine Datenbank unter root nicht über ihren Namen und kann nicht auf deren Dienst warten.
+
+Richte die Testinstanz als root nach [Podman Quadlets](https://haben.app/installation.html#podman-quadlets) ein, mit diesen Unterschieden:
+
+- Die Quadlets liegen in `/etc/containers/systemd/`, `haben-backup.timer` in `/etc/systemd/system/`. `%h` und `~` sind `/root`.
+- `systemctl` und `journalctl` laufen ohne `--user`, `loginctl enable-linger` entfällt.
+
+Vor dem ersten Start von `haben-db` kommen das Drop-in [haben-db-sperre.conf](https://github.com/Speicherstadt/haben/blob/main/deploy/quadlet/haben-db-sperre.conf) und die drei Dateien für den TLS-Port als Secrets dazu. `$RAW` ist die Adresse aus der Anleitung:
+
+```sh
+modprobe dm_crypt
+major=$(awk '$2 == "device-mapper" {print $1}' /proc/devices)
+dropin=/etc/containers/systemd/haben-db.container.d/sperre.conf
+curl -f --create-dirs -Lo "$dropin" "$RAW/quadlet/haben-db-sperre.conf"
+sed -i "s/DM_MAJOR:/$major:/" "$dropin"
+podman secret create haben-db-unlock-cert tls.crt   # ausgestellt auf haben-db
+podman secret create haben-db-unlock-key tls.key
+podman secret create haben-db-unlock-token token
+systemctl daemon-reload
+```
+
+Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Starte `haben-app` erst nach dem Entsperren. Solange die Datenbank gesperrt ist, gibt sie nach fünf Versuchen auf, auch nach einem Neustart des Hosts; danach hilft `systemctl start haben-app`.
+
+Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet AppArmor und SELinux für diesen Container ab und öffnet alle Loop- und Device-Mapper-Geräte des Hosts. Gegenüber rootless gibst du damit auf:
+
+- **Trennung vom Host:** Wer aus `haben-db` ausbricht, ist root. Die App läuft auf dem Host als Nutzer mit der ID 1000, oft der erste angelegte Nutzer.
+- **Abgeschottetes Netz:** Jeder Nutzer des Hosts erreicht die Ports 5432 und 5433 über die Adresse des Containers. Davor stehen nur Datenbankpasswort und Token.
+- **Firewall wie bisher:** Verbindungen der Container gelten als weitergeleitet, nicht als eingehend. Regeln wie `ufw allow 443` wirken darauf nicht; prüfe von außen, welche Ports offen sind.
+
+Ohne das Drop-in bleibt `haben-db` rootless und ohne diese Rechte. Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
+
+Wie für Compose gibt es einen Lauf für eine Wegwerf-VM. Er legt die Quadlets mit ihren festen Namen an, entfernt sie danach und bricht ab, wenn es dort schon eine Installation gibt.
+
+```sh
+sudo podman build -t localhost/haben-db:probe -f deploy/db/Containerfile deploy/db
+sudo deploy/tests/db-sperre-quadlet.sh localhost/haben-db:probe
 ```
