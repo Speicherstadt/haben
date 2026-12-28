@@ -1,4 +1,4 @@
-import { type ExpenseCategory, type Kontenrahmen, ownAccountNameProblem, ownAccountNumberProblem } from "@haben/core";
+import { type Kontenrahmen, type OwnAccountParent, ownAccountNameProblem, ownAccountNumberProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -14,9 +14,15 @@ type Overview = Awaited<ReturnType<typeof getOwnAccounts>>;
 type Row = Overview["accounts"][number];
 type Run = ReturnType<typeof useAction>["run"];
 
+const GRUPPEN = [
+  { gruppe: "ausgaben", label: "Ausgaben" },
+  { gruppe: "ertraege", label: "Erlöse und Erträge" },
+  { gruppe: "zinsPrivat", label: "Zinsen und Privat" },
+] as const satisfies readonly { gruppe: Overview["parents"][number]["gruppe"]; label: string }[];
+
 /**
- * Eigene Sachkonten (#270): ein Aufwandskonto mit eigener Nummer und eigenem Namen, das für Steuer und EÜR wie seine
- * Elternkategorie zählt. Am Beleg und an einer Zeile der Aufteilung wählt man es statt des Kontos der Kategorie. Die Regel für
+ * Eigene Sachkonten (#270, #1281, #3593): ein Konto mit eigener Nummer und eigenem Namen, das für Steuer und EÜR wie seine
+ * Elternkategorie zählt. An Beleg, Rechnungsposition, Bankumsatz und Darlehen wählt man es statt des eingebauten Kontos. Die Regel für
  * Nummer und Name ist dieselbe wie im Server (ownAccountProblem); der Server prüft zusätzlich, ob das Journal die Nummer schon kennt.
  */
 export function OwnAccountsCard({ overview }: { overview: Overview }) {
@@ -32,9 +38,9 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
     <section className="card stack" aria-label="Eigene Konten">
       <h2 style={{ margin: 0 }}>Eigene Konten</h2>
       <p className="muted small" style={{ margin: 0, maxWidth: 720 }}>
-        Ein Aufwandskonto mit eigener Nummer und eigenem Namen, etwa „4999 Software: Entwicklung“. Es zählt für Umsatzsteuer, EÜR und Bilanz wie seine
-        Elternkategorie; die Steuerberatung bekommt im DATEV-Export die eigene Nummer. An Beleg und Dauerbeleg wählst du es bei der Kategorie einer Position.
-        Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern.
+        Ein Konto mit eigener Nummer und eigenem Namen, etwa „Software: Entwicklung“, „Erlöse Workshops“ oder „Zinsen Hausbank“. Es zählt für Umsatzsteuer, EÜR
+        und Bilanz wie seine Elternkategorie; die Steuerberatung bekommt im DATEV-Export die eigene Nummer. Du wählst es an der Position von Beleg, Dauerbeleg
+        oder Rechnung, beim Direktbuchen in der Bank und als Zinskonto am Darlehen. Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern.
       </p>
       <NoticeBanner notice={notice} />
       <ConfirmDialog
@@ -60,7 +66,8 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
         onClose={() => setConfirm(null)}
       >
         <p>
-          Das Konto wird gelöscht. Wird es schon in einem Beleg, einem Dauerbeleg oder im Journal verwendet, geht das nicht; dann bleibt nur, es zu archivieren.
+          Das Konto wird gelöscht. Wird es schon in einem Beleg, einem Dauerbeleg, einer Rechnung, einem Darlehen oder im Journal verwendet, geht das nicht;
+          dann bleibt nur, es zu archivieren.
         </p>
       </ConfirmDialog>
       <NewOwnAccountForm overview={overview} busy={busy} run={run} />
@@ -69,7 +76,7 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
           Noch keine eigenen Konten.
         </p>
       ) : (
-        <div className="table" role="group" aria-label="Eigene Konten der Firma">
+        <div className="table own-account-liste" role="group" aria-label="Eigene Konten der Firma">
           <div className="table-row head own-account-cols">
             <div>Nummer</div>
             <div>Name</div>
@@ -80,7 +87,7 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
           {archived.length > 0 && (
             <>
               <div className="small muted" style={{ padding: "8px 12px 0" }}>
-                Archiviert: nicht mehr zur Auswahl, Belege und Dauerbelege darauf bleiben.
+                Archiviert: nicht mehr zur Auswahl, Belege, Dauerbelege, Rechnungen, Darlehen und Buchungen darauf bleiben.
               </div>
               {archived.map(row)}
             </>
@@ -100,7 +107,7 @@ function NewOwnAccountForm({ overview, busy, run }: { overview: Overview; busy: 
   const create = useServerFn(createOwnAccountFn);
   const [account, setAccount] = useState("");
   const [name, setName] = useState("");
-  const [parent, setParent] = useState<ExpenseCategory | "">("");
+  const [parent, setParent] = useState<OwnAccountParent | "">("");
   const kontenrahmen: Kontenrahmen = overview.kontenrahmen;
   const parentInfo = overview.parents.find((p) => p.value === parent);
   const pruefung = useSubmitCheck({
@@ -125,25 +132,27 @@ function NewOwnAccountForm({ overview, busy, run }: { overview: Overview; busy: 
   return (
     <form ref={pruefung.form} className="stack" aria-label="Neues Konto" onSubmit={onCreate} noValidate>
       <div className="form-row cols-3">
-        <Field
-          label="Elternkategorie"
-          hint={parentInfo ? `Die Nummer liegt im Bereich von ${parentInfo.account}.` : "Daran hängen Umsatzsteuer und EÜR."}
-          error={pruefung.error("parent")}
-        >
+        <Field label="Elternkategorie" hint="Daran hängen Umsatzsteuer und EÜR." error={pruefung.error("parent")}>
           {(control) => (
-            <select {...control} value={parent} onChange={(e) => setParent(e.target.value as ExpenseCategory | "")} required>
+            <select {...control} value={parent} onChange={(e) => setParent(e.target.value as OwnAccountParent | "")} required>
               <option value="" disabled>
                 Bitte wählen
               </option>
-              {overview.parents.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
+              {GRUPPEN.map(({ gruppe, label }) => (
+                <optgroup key={gruppe} label={label}>
+                  {overview.parents
+                    .filter((p) => p.gruppe === gruppe)
+                    .map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                </optgroup>
               ))}
             </select>
           )}
         </Field>
-        <Field label="Kontonummer" hint="Vier Ziffern." error={pruefung.error("account")}>
+        <Field label="Kontonummer" hint={parentInfo?.nummern ?? "Vier Ziffern."} error={pruefung.error("account")}>
           {(control) => (
             <input
               {...control}
@@ -206,7 +215,7 @@ function OwnAccountRow({ account: a, busy, run, onDelete }: { account: Row; busy
         )}
       </div>
       <div className="muted small">{a.parentLabel}</div>
-      <div className="actions" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+      <div className="actions own-account-aktionen">
         <button type="button" className="btn btn-sm" aria-label={`Konto ${a.account} umbenennen`} onClick={() => setEditing(a.name)}>
           Umbenennen
         </button>

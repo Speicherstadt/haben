@@ -1,11 +1,20 @@
-import { ACCOUNTS, documentEuerEffects, gemischterAbzug, journalDocumentEuerEffects, type DocumentEuerEffect, type EuerPayment } from "@haben/core";
+import {
+  ACCOUNTS,
+  documentEuerEffects,
+  gemischterAbzug,
+  journalDocumentEuerEffects,
+  type DocumentEuerEffect,
+  type EuerHerkunft,
+  type EuerPayment,
+  OHNE_ENTGELTMINDERUNG,
+} from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { abrechnungPrivatteil, auswertungsKontierung, positionenJeBeleg } from "../belege/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { abzugZeilen, documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { documentTotalsById } from "./euer-belege.ts";
-import { bloecke, buchungenJe, offenerPosten, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
+import { bloecke, buchungenJe, offenerPosten, zwischenkontoAlsVorsteuer, type Buchung } from "./euer-journal-buchungen.ts";
 
 export interface BelegZahlungsEreignis {
   id: string;
@@ -37,7 +46,7 @@ export async function belegZahlungsHistorie(q: Db | Tx, ids: string[]): Promise<
          where ${inArray(schema.documentSettlements.documentId, block)}
         union all
         select id, document_id, -amount, reverses_id, date, created_at, 'ausbuchung' from write_offs
-         where ${inArray(schema.writeOffs.documentId, block)} and kind = 'kursdifferenz'
+         where ${inArray(schema.writeOffs.documentId, block)} and ${inArray(schema.writeOffs.kind, OHNE_ENTGELTMINDERUNG)}
       ) zahlungen order by zahlungen.datum, created_at, id`);
     for (const row of rows) {
       const events = result.get(row.document_id) ?? [];
@@ -49,8 +58,43 @@ export async function belegZahlungsHistorie(q: Db | Tx, ids: string[]): Promise<
 }
 
 /**
+ * Zahlungswirkungen eines Belegs mit Entnahmezeile aus seinen gebuchten Zeilen ohne offenen Posten, die Zwischenkonten wie
+ * die entstandene Steuer (dieselbe Stelle wie euer-journal-wirkung). Am stornierten Beleg ist nichts mehr offen, seine
+ * Zahlungen wirken nicht; eine Verrechnung wirkt weiter wie vor dem Storno (wirkungVerrechnung).
+ */
+function wirkungenAusBuchung(
+  gebucht: readonly Buchung[],
+  herkunft: EuerHerkunft,
+  events: readonly BelegZahlungsEreignis[],
+  nebenbuch: ReadonlyMap<string, DocumentEuerEffect>,
+): Map<string, DocumentEuerEffect> {
+  const kontenrahmen = gebucht[0]?.kontenrahmen ?? "SKR03";
+  const offen = (buchungen: readonly Buchung[]) =>
+    buchungen
+      .flatMap((b) => b.zeilen)
+      .filter((z) => offenerPosten(kontenrahmen, z))
+      .reduce((sum, z) => sum + z.debit - z.credit, 0);
+  // Geparkte Vorsteuer zählt nur, soweit ein Ausgleich sie vom Zwischenkonto umbucht (vorsteuerAnteile / paidTaxShares)
+  const geparkt = gebucht.some((b) => b.zeilen.some((z) => z.account === ACCOUNTS[kontenrahmen].vorsteuerNochNichtAbziehbar))
+    ? new Map([...nebenbuch].map(([id, effect]) => [id, effect.vorsteuer]))
+    : undefined;
+  const verteilt = (buchungen: readonly Buchung[]) => {
+    const zeilen = zwischenkontoAlsVorsteuer(
+      kontenrahmen,
+      buchungen.flatMap((b) => b.zeilen),
+    );
+    return journalDocumentEuerEffects(kontenrahmen, zeilen, offen(buchungen), herkunft, events, geparkt);
+  };
+  const wirkungen = verteilt(gebucht);
+  if (offen(gebucht) !== 0) return wirkungen;
+  const vorStorno = verteilt(gebucht.filter((b) => b.reversesId === null));
+  for (const { id, sourceType } of events) if (sourceType === "verrechnung") wirkungen.set(id, vorStorno.get(id)!);
+  return wirkungen;
+}
+
+/**
  * Teilabzüge und Belege mit Entnahmezeile über alle bisherigen Zahlungen fortschreiben, auch über den Jahreswechsel. Gelesen werden ausschließlich
- * vorhandene Zuordnungen, Verrechnungen und Kursdifferenzen; Skonto ist keine EÜR-Zahlung. Es wird nichts gespeichert.
+ * vorhandene Zuordnungen, Verrechnungen, Kursdifferenzen und Nachlässe Dritter (#1895); Skonto ist keine EÜR-Zahlung. Es wird nichts gespeichert.
  *
  * Belege mit Entnahmezeile lesen ihren Zahlungsanteil direkt aus den gebuchten Journalzeilen (#2041), Belege ohne sie
  * rechnen unverändert über `documentEuerEffects` (Akzeptanzkriterium 3).
@@ -122,18 +166,7 @@ export async function belegZahlungsWirkungen(
       for (const [id, effect] of nebenbuch) result.set(id, effect);
       continue;
     }
-    // Gebuchte Zeilen ohne offenen Posten, die Zwischenkonten wie die entstandene Steuer (dieselbe Stelle wie euer-journal-wirkung)
-    const buchungenDesBelegs = gebucht.get(doc.id) ?? [];
-    const kontenrahmen = buchungenDesBelegs[0]?.kontenrahmen ?? "SKR03";
-    const a = ACCOUNTS[kontenrahmen];
-    const alle = buchungenDesBelegs.flatMap((b) => b.zeilen);
-    const zeilen = zwischenkontoAlsVorsteuer(kontenrahmen, alle);
-    const gesamt = alle.filter((z) => offenerPosten(kontenrahmen, z)).reduce((sum, z) => sum + z.debit - z.credit, 0);
-    // Geparkte Vorsteuer zählt nur, soweit ein Ausgleich sie vom Zwischenkonto umbucht (vorsteuerAnteile / paidTaxShares)
-    const geparkt = alle.some((z) => z.account === a.vorsteuerNochNichtAbziehbar)
-      ? new Map([...nebenbuch].map(([id, effect]) => [id, effect.vorsteuer]))
-      : undefined;
-    for (const [id, effect] of journalDocumentEuerEffects(kontenrahmen, zeilen, gesamt, category === "anlage" ? "anlage" : "sonst", events, geparkt))
+    for (const [id, effect] of wirkungenAusBuchung(gebucht.get(doc.id) ?? [], category === "anlage" ? "anlage" : "sonst", events, nebenbuch))
       result.set(id, effect);
   }
   return result;

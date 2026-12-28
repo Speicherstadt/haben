@@ -2,9 +2,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EINGEBAUTE_LAYOUTS, layoutVorlagen, wertErlaubt } from "@haben/core";
+import { EINGEBAUTE_LAYOUTS, layoutVorlagen, layoutVarianten } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { BEISPIEL_PNG, layoutBeispiele } from "./layout-beispiele.ts";
+import { BEISPIEL_DATEIEN, BEISPIEL_PNG, layoutBeispiele } from "./layout-beispiele.ts";
 import { layoutAnleitung } from "./layout-anleitung.ts";
 import { fehlendeAngaben, ungenutztePflichtfelder } from "./layout-pflicht.ts";
 import { LAYOUT_PFLICHTFELDER, layoutJsonSchema } from "./layout-schema.ts";
@@ -17,7 +17,7 @@ const templates = join(PACKAGE_DIR, "templates");
 
 function seiten(template: string, data: object): string[] {
   const typst = getCompiler();
-  const dateien = ["logo.png", "briefpapier.png"].map((datei) => join(templates, datei));
+  const dateien = BEISPIEL_DATEIEN.map((datei) => join(templates, datei));
   for (const datei of dateien) typst.mapShadow(datei, Buffer.from(BEISPIEL_PNG));
   const ordner = mkdtempSync(join(tmpdir(), "haben-pflicht-"));
   try {
@@ -155,15 +155,9 @@ describe("Pflichtfelder im Quelltext", () => {
 
 describe.skipIf(!hasPoppler)("Eingebaute Layouts mit allen Optionen", () => {
   // Jede Kombination, die die Gestaltung anbieten kann, mit jedem Beispiel: Pflichtangaben auf dem Blatt und Pflichtfelder im Quelltext
-  const faelle = EINGEBAUTE_LAYOUTS.flatMap((layout) => {
-    let kombinationen: Record<string, string>[] = [{}];
-    for (const option of layout.optionen) {
-      kombinationen = kombinationen.flatMap((bisher) =>
-        option.werte.filter((wert) => wertErlaubt(wert, bisher)).map((wert) => ({ ...bisher, [option.id]: wert.id })),
-      );
-    }
-    return kombinationen.map((optionen) => [`${layout.id} ${JSON.stringify(optionen)}`, layout, optionen] as const);
-  });
+  const faelle = EINGEBAUTE_LAYOUTS.flatMap((layout) =>
+    layoutVarianten(layout).map((optionen) => [`${layout.id} ${JSON.stringify(optionen)}`, layout, optionen] as const),
+  );
 
   it.each(faelle)(
     "%s",

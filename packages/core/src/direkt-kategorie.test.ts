@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { computeEuer } from "./euer.ts";
 import {
   aufladungFehler,
+  aufladungPosting,
   direktKategorienFuer,
+  guthabenVerrechnungPosting,
   kategorieAnteil,
   kategorieArt,
   kategorieFehler,
@@ -373,16 +375,18 @@ describe("eigenes Aufwandskonto (#270)", () => {
     expect(mit.map((l) => [l.debit, l.credit, l.taxCode])).toEqual(ohne.map((l) => [l.debit, l.credit, l.taxCode]));
   });
 
-  it("gibt es nur bei Ausgaben, nicht bei einer Einnahme", () => {
+  it("geht nicht bei einer Einnahme", () => {
     const einnahme: KategorieAngabe = { ...erloese19, ownAccount: eigenesKonto };
-    expect(kategorieFehler(einnahme, false)).toBe("Ein eigenes Aufwandskonto gibt es nur bei Ausgaben.");
-    expect(() => kategoriePosting(einnahme, 119_00, "SKR03")).toThrow(/nur bei Ausgaben/);
+    expect(kategorieFehler(einnahme, false)).toBe("Das eigene Konto passt nicht zu Kategorie und Steuersatz dieser Einnahme.");
+    expect(() => kategoriePosting(einnahme, 119_00, "SKR03")).toThrow(/passt nicht/);
   });
 
   it("weist ein eigenes Aufwandskonto auch bei einem gültigen steuerfreien Erlös ab", () => {
     const steuerfrei: KategorieAngabe = { kategorie: "steuerfrei", steuersatz: 0, exemption: { number: "14", letter: "a" } };
     expect(kategorieFehler(steuerfrei, false)).toBeNull();
-    expect(kategorieFehler({ ...steuerfrei, ownAccount: eigenesKonto }, false)).toBe("Ein eigenes Aufwandskonto gibt es nur bei Ausgaben.");
+    expect(kategorieFehler({ ...steuerfrei, ownAccount: eigenesKonto }, false)).toBe(
+      "Das eigene Konto passt nicht zu Kategorie und Steuersatz dieser Einnahme.",
+    );
   });
 
   it("steht in Anzeige und Buchungsvorschlag mit Nummer und Namen, der Buchungstext bleibt die Kategorie", () => {
@@ -398,5 +402,51 @@ describe("eigenes Aufwandskonto (#270)", () => {
 
   it("trägt eine Aufladung nicht, auch nicht als aufgelöste Angabe", () => {
     expect(aufladungFehler(mitKonto)).toBe("Eine Aufladung bucht auf das Konto ihrer Kategorie; ein eigenes Aufwandskonto gibt es hier nicht.");
+  });
+});
+
+/*
+ * Verrechnung eines Belegs mit einer Aufladung (#1908): Verbindlichkeiten an das Aufwandskonto der Aufladung, brutto. Mit der
+ * Aufladung zusammen bleibt auf jedem Aufwandskonto nichts stehen; den Aufwand trägt der Beleg.
+ */
+describe("guthabenVerrechnungPosting", () => {
+  it.each([
+    ["SKR03", "1600", "4920"],
+    ["SKR04", "3300", "6805"],
+  ] as const)("%s: Verbindlichkeiten an das Konto der Kategorie, die Gegenzeile umgekehrt", (kontenrahmen, verbindlichkeit, telefon) => {
+    const zeilen = (amount: number) => guthabenVerrechnungPosting(amount, "telefon", kontenrahmen).map((l) => [l.account, l.debit, l.credit]);
+    expect(zeilen(-30_00)).toEqual([
+      [verbindlichkeit, 30_00, 0],
+      [telefon, 0, 30_00],
+    ]);
+    expect(zeilen(30_00)).toEqual([
+      [verbindlichkeit, 0, 30_00],
+      [telefon, 30_00, 0],
+    ]);
+  });
+
+  it("nimmt bei jeder Ausgabekategorie genau zurück, was die Aufladung gebucht hat", () => {
+    const ausgaben = direktKategorienFuer().filter((k) => k.art === "ausgabe" && aufladungFehler({ kategorie: k.value, steuersatz: 0 }) === null);
+    expect(ausgaben.length).toBeGreaterThan(10);
+    for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+      for (const { value } of ausgaben) {
+        const verrechnung = guthabenVerrechnungPosting(-119_01, value, kontenrahmen);
+        expect(balanced(verrechnung), value).toBe(true);
+        // In einer Buchung mit § 13b zählte eine Zeile mit keineVSt als nicht abziehbare Steuer und fehlte in der EÜR
+        expect(
+          verrechnung.map((l) => l.taxCode),
+          value,
+        ).toEqual([null, null]);
+        const salden = new Map<string, number>();
+        for (const l of [...aufladungPosting({ kategorie: value, steuersatz: 0 }, -119_01, kontenrahmen), ...verrechnung]) {
+          salden.set(l.account, (salden.get(l.account) ?? 0) + l.debit - l.credit);
+        }
+        // Übrig bleibt nur die Bank an die Verbindlichkeit des Belegs
+        expect(
+          [...salden.values()].filter((s) => s !== 0).sort((a, b) => a - b),
+          `${kontenrahmen} ${value}`,
+        ).toEqual([-119_01, 119_01]);
+      }
+    }
   });
 });

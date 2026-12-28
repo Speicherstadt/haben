@@ -16,8 +16,9 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
+import { grenztErloeseAb } from "./bilanz-kost1.ts";
 import { kettenErloese, schlussAbschlagKostenstellen } from "./rechnungs-kostenstellen.ts";
-import { kette, type NeuerBeleg } from "./advance-vat-kette.ts";
+import { kette, type Kette, type NeuerBeleg } from "./advance-vat-kette.ts";
 import { invoiceTaxReader, korrekturVorStart } from "./invoice-tax.ts";
 import { UserError } from "../../errors.ts";
 
@@ -32,11 +33,11 @@ export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<Ad
   const ids = invoices.map((i) => i.id);
   const byId = new Map(invoices.map((i) => [i.id, i]));
   const rows = await advancePayments(ids, q, "plan");
-  return rows.flatMap<AdvanceBalanceEvent>(({ invoiceId, date, kind, shares }) => {
+  return rows.flatMap<AdvanceBalanceEvent>(({ invoiceId, date, kind, shares, kaution }) => {
     // Rückzahlung oder Verrechnung einer Korrektur ohne Kennzeichen tilgt deren Anspruch; Verrechnen ist kein Zufluss.
     const claim = legacy(byId.get(invoiceId)!) ? { legacyClaim: { id: invoiceId, shares } } : {};
     if (kind === "settlement") return claim.legacyClaim ? [{ date, ...claim }] : [];
-    return kind === "payment" ? [{ date, paid: shares, ...claim }] : [{ date, kind, writtenOff: shares, ...claim }];
+    return kind === "payment" ? [{ date, paid: shares, kaution, ...claim }] : [{ date, kind, writtenOff: shares, kaution, ...claim }];
   });
 }
 
@@ -47,19 +48,20 @@ export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<Ad
 export function correctionEvents(
   original: Invoice,
   invoices: Invoice[],
-  totals: Map<string, { taxes: TaxShare[] }>,
-): (AdvanceVatEvent & { invoiceId: string })[] {
+  totals: Map<string, { taxes: TaxShare[]; kaution?: number }>,
+): (AdvanceBalanceEvent & { invoiceId: string })[] {
   const byId = new Map(invoices.map((i) => [i.id, i]));
   return invoices
     .filter((invoice) => invoice.kind !== "rechnung" && !ausAltenBuechern(invoice))
     .map((invoice) => {
-      const taxes = totals.get(invoice.id)!.taxes;
+      const { taxes, kaution = 0 } = totals.get(invoice.id)!;
       const target = invoice.correctsId === original.id ? undefined : byId.get(invoice.correctsId!);
       const claimOf = legacy(invoice) ? invoice.id : target && legacy(target) ? target.id : null;
       return {
         invoiceId: invoice.id,
         date: invoice.issueDate,
         correction: taxes,
+        kaution,
         ...(invoice.reductionRule === "rueckgewaehr" && claimOf === null ? { untilRefund: true } : {}),
         ...(claimOf ? { legacyClaim: { id: claimOf, shares: negate(taxes) } } : {}),
       };
@@ -132,12 +134,16 @@ export interface ManagedAdvancePlan {
   /** Sonderumsätze: normale Ausbuchungsbasis abziehen, damit deren Neutralisierung nicht doppelt gemeldet wird. */
   postingChanges: AdvanceVatChange[];
   balanceChanges: AdvanceBalanceChange[];
+  /** Bilanzierung mit Leistungsdatum: Erlöse und „Umsatzsteuer nicht fällig“ stehen nur in der Abgrenzung (grenztErloeseAb) */
+  abgegrenzt?: boolean;
   /** Die Leistung zählt, auch vordatiert; ein Storno vor der Leistung hebt das auf (planPerformance) */
   mitLeistung?: boolean;
   /** Bei Alt-EÜR-Ketten nur Differenzen ab diesem Jahr buchen; frühere Werte stecken in der geprüften Eröffnung. */
   transitionYear?: number;
   /** Erster Tag des Wirtschaftsjahres `transitionYear` */
   transitionStart?: string;
+  /** Fehlt bei einem Beleg aus den alten Büchern: Er hat keinen Plan */
+  kette?: Kette;
 }
 
 /**
@@ -215,22 +221,37 @@ async function planPerformance(
     : await performanceEvents(original, q, taxes, transition, bilanz);
 }
 
+/** Der Tag der letzten Leistung, wenn sie nicht storniert ist */
+function ausgefuehrtAm(leistungen: readonly AdvanceVatEvent[]): string | null {
+  if (leistungen.reduce((n, { performance = 0 }) => n + performance, 0) <= 0) return null;
+  return leistungen
+    .map(({ date }) => date)
+    .toSorted()
+    .at(-1)!;
+}
+
 async function refundPlan(
-  original: Invoice,
-  corrections: Invoice[],
-  totals: Map<string, { taxes: TaxShare[] }>,
+  { original, korrekturen, totals, ...belege }: Omit<Kette, "ausgefuehrtAm" | "gehalten">,
   events: AdvanceBalanceEvent[],
   taxes: ReturnType<typeof invoiceTaxReader>,
 ): Promise<ManagedAdvancePlan> {
   // Nur Soll braucht die Ergänzung: Bei Ist bucht schon die Rückzahlung die Steuer zurück (§ 13 Abs. 1 Nr. 1 b UStG).
   // Papierstornos einer Schlusskette (#750) buchen nichts und mindern deshalb auch nichts.
   const posted: Invoice[] = [];
-  for (const invoice of corrections) if (await taxes.invoicePostingAllowed(invoice)) posted.push(invoice);
+  for (const invoice of korrekturen) if (await taxes.invoicePostingAllowed(invoice)) posted.push(invoice);
   const held =
     original.status === "final" && advanceUsesPayments(original.taxTreatment) && (await taxes.companyMode(original)) === "soll"
       ? heldUntilRefund(original, posted, totals, events)
       : [];
-  return { original, kind: "refund", invoiceIds: new Set(), changes: held, postingChanges: held, balanceChanges: [] };
+  return {
+    original,
+    kind: "refund",
+    invoiceIds: new Set(),
+    changes: held,
+    postingChanges: held,
+    balanceChanges: [],
+    kette: { ...belege, original, korrekturen: posted, totals, ausgefuehrtAm: null, gehalten: held },
+  };
 }
 
 /**
@@ -252,8 +273,10 @@ export async function loadAdvanceVatPlan(
   const replaced = new Set(invoices.flatMap((invoice) => (invoice.variant === null && invoice.replacesInvoiceId ? [invoice.replacesInvoiceId] : [])));
   const corrections = invoices.filter((invoice) => !(invoice.kind === "storno" && invoice.correctsId && replaced.has(invoice.correctsId)));
   const events = await paymentEvents(invoices, q);
-  const total = totals.get(original.id)!.taxes;
-  if (refundOnly(original)) return refundPlan(original, corrections, totals, events, taxes);
+  const { taxes: total, kaution } = totals.get(original.id)!;
+  const korrekturen = corrections.filter((invoice) => invoice.kind !== "rechnung" && !ausAltenBuechern(invoice));
+  const belege = { original, invoices, totals, korrekturen, neu };
+  if (refundOnly(original)) return refundPlan(belege, events, taxes);
   const { company, transitionYear, transitionStart } = await bilanzWechsel(q, previewYear);
   const transition =
     !!transitionYear &&
@@ -262,9 +285,9 @@ export async function loadAdvanceVatPlan(
     original.advanceAccounting === null &&
     original.issueDate < transitionStart;
   const bilanz = original.advanceAccounting === "deferred" && gewinnermittlungAmTag(company!, original.issueDate) === "bilanz";
-  const normal = original.variant === null && original.advanceAccounting === "deferred";
+  const abgegrenzt = grenztErloeseAb(original, company!);
   const performance = await planPerformance(original, invoices, corrections, q, taxes, transition, bilanz);
-  const erloese = bilanz && normal ? await kettenErloese(q, original.id, invoices, totals, neu) : undefined;
+  const erloese = abgegrenzt ? await kettenErloese(q, original.id, invoices, totals, neu) : undefined;
   for (const { invoiceId, ...event } of correctionEvents(original, corrections, totals)) {
     events.push({ ...event, erloesPositionen: erloese?.get(invoiceId) });
   }
@@ -277,40 +300,36 @@ export async function loadAdvanceVatPlan(
   const normalWriteOffs = events.flatMap((event) =>
     event.writtenOff?.length ? [{ date: event.date, shares: event.writtenOff.map((share) => ({ ...share, base: -share.base, tax: -share.tax })) }] : [],
   );
+  const abgrenzung = (erloesPositionen?: Parameters<typeof advanceBalancePlan>[5]) =>
+    advanceBalancePlan(
+      total,
+      [...events, ...performance.balance],
+      company!.kontenrahmen,
+      original.taxTreatment,
+      original.taxDetails?.assetDisposal ?? false,
+      erloesPositionen,
+      kaution,
+    );
   return {
     original,
     kind: "advance",
+    abgegrenzt,
     mitLeistung: performance.balance.length > 0,
     invoiceIds: new Set(invoices.map((i) => i.id)),
+    kette: {
+      ...belege,
+      ausgefuehrtAm: ausgefuehrtAm(performance.vat),
+      gehalten: advanceVatSchedule(total, [...events, ...performance.vat], "held"),
+    },
     changes,
     postingChanges: special ? advanceVatDifference(normalWriteOffs, changes) : changes,
     ...(transition ? { transitionYear: transitionYear!, transitionStart } : {}),
     balanceChanges: transition
-      ? (
-          await legacyAdvanceBalancePlan(
-            q,
-            original,
-            invoices,
-            totals,
-            company!.kontenrahmen,
-            advanceBalancePlan(
-              total,
-              [...events, ...performance.balance],
-              company!.kontenrahmen,
-              original.taxTreatment,
-              original.taxDetails?.assetDisposal ?? false,
-            ),
-          )
-        ).filter((change) => previewYear !== undefined || change.date >= transitionStart)
+      ? (await legacyAdvanceBalancePlan(q, original, invoices, totals, company!.kontenrahmen, abgrenzung())).filter(
+          (change) => previewYear !== undefined || change.date >= transitionStart,
+        )
       : bilanz
-        ? advanceBalancePlan(
-            total,
-            [...events, ...performance.balance],
-            company!.kontenrahmen,
-            original.taxTreatment,
-            original.taxDetails?.assetDisposal ?? false,
-            erloese?.get(original.id),
-          )
+        ? abgrenzung(erloese?.get(original.id))
         : [],
   };
 }

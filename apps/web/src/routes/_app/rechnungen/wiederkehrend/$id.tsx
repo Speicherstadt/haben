@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../../lib/tab-titel.ts";
-import { formatEuro, type ServicePeriodMode, type TaxTreatment, type UnitLabel } from "@haben/core";
+import { formatEuro, kuendigungstermin, type ServicePeriodMode, type TaxTreatment, type UnitLabel } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -10,9 +10,18 @@ import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/Recurri
 import { RecurringInvoiceStatus } from "../../../../components/RecurringStatus.tsx";
 import { formatDate, formatDateTime } from "../../../../lib/format.ts";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
+import { referenzWerte } from "../../../../lib/referenzen.ts";
 import { useAction } from "../../../../lib/use-action.ts";
-import { getRecurringDetail, removeRecurring, saveRecurring } from "../../../../server/functions/recurring.ts";
+import { laufzeitAus } from "../../../../lib/vertragslaufzeit.ts";
+import {
+  checkOffRecurringKuendigung,
+  getRecurringDetail,
+  removeRecurring,
+  reopenRecurringKuendigung,
+  saveRecurring,
+} from "../../../../server/functions/recurring.ts";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog.tsx";
+import { KuendigungKarte } from "../../../../components/KuendigungKarte.tsx";
 
 export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/$id")({
   loader: ({ params }) => getRecurringDetail({ data: params.id }),
@@ -32,6 +41,7 @@ const eingaben = (recurring: Vorlage) => ({
   intro: recurring.intro,
   note: recurring.note,
   propertyRetention: recurring.propertyRetention,
+  ...referenzWerte(recurring),
   groupedNumbering: recurring.groupedNumbering,
   taxTreatment: recurring.taxTreatment as TaxTreatment,
   taxDetails: recurring.taxDetails,
@@ -47,12 +57,14 @@ const eingaben = (recurring: Vorlage) => ({
   paymentMethod: recurring.paymentMethod,
   letterheadProfileId: recurring.letterheadProfileId,
   contactPersonId: recurring.contactPersonId,
+  laufzeit: laufzeitAus(recurring),
 });
 
 function RecurringDetailPage() {
   const {
     recurring,
     attachments,
+    gespeicherterKunde,
     invoices,
     contacts,
     textBlocks,
@@ -65,6 +77,7 @@ function RecurringDetailPage() {
     kostenstellen,
     markenprofile,
     contactPersons,
+    today,
   } = Route.useLoaderData();
   const router = useRouter();
   const navigate = useNavigate();
@@ -123,6 +136,7 @@ function RecurringDetailPage() {
         // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
         key={recurring.updatedAt.toISOString()}
         initial={eingaben(recurring)}
+        gespeicherterKunde={gespeicherterKunde}
         contacts={contacts}
         contactPersons={contactPersons}
         textBlocks={textBlocks}
@@ -142,6 +156,7 @@ function RecurringDetailPage() {
         }}
         seite={
           <>
+            <Kuendigung recurring={recurring} heute={today} busy={busy} run={run} />
             {sevdesk && <SevdeskOrigin origin={sevdesk} />}
             {fastbill && <ImportOrigin program="FastBill" stop="Stoppe die Vorlage vorher in FastBill" hints={fastbill.hints} />}
             {moco && <ImportOrigin program="MOCO" stop="Beende die Zusatzleistungen vorher in MOCO" hints={moco.hints} />}
@@ -173,6 +188,21 @@ function RecurringDetailPage() {
       />
     </>
   );
+}
+
+const KUENDIGUNG_TEXTE = {
+  ende: (tag: string) => `Letzte Rechnung bis ${tag} eintragen`,
+  laeuftNoch: "Rechnungen bis dahin entstehen noch.",
+  fertig: "Bis dahin entsteht keine Rechnung mehr, die Vorlage wird inaktiv.",
+};
+
+/** Kündigungstermin einer aktiven Vorlage mit Laufzeit (#4050) */
+function Kuendigung({ recurring, heute, busy, run }: { recurring: Vorlage; heute: string } & Pick<ReturnType<typeof useAction>, "busy" | "run">) {
+  const abhaken = useServerFn(checkOffRecurringKuendigung);
+  const oeffnen = useServerFn(reopenRecurringKuendigung);
+  const termin = recurring.active ? kuendigungstermin(recurring, heute) : null;
+  if (!termin) return null;
+  return <KuendigungKarte id={recurring.id} nextDate={recurring.nextDate} texte={KUENDIGUNG_TEXTE} {...{ termin, heute, busy, run, abhaken, oeffnen }} />;
 }
 
 const SEV_STATUS: Record<string, string> = { "50": "deaktiviert", "100": "aktiv", "1000": "beendet" };

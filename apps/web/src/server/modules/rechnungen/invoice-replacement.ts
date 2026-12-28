@@ -4,8 +4,10 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
 import { jahrDesTages } from "../stammdaten/index.ts";
 import { confirmationRebilledProblem } from "./confirmation-rebilled.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { invoiceTotalsById } from "./invoice-taxes.ts";
 import type { Invoice } from "./invoices.ts";
 import { replacementReferenceProblem } from "./replacement-references.ts";
+import { vergleichbareSteuerangaben } from "./tax-details.ts";
 import { paidByTarget } from "./zahlungsstand.ts";
 
 /** Die Spalte ist auch Teil des bisherigen Schlussrechnungsverfahrens. Hier geht es nur um normale Rechnungen. */
@@ -96,7 +98,7 @@ export async function replacementProblem(invoice: Invoice, original: Invoice | u
     invoice.contactId !== original.contactId ||
     invoice.currency !== original.currency ||
     invoice.taxTreatment !== original.taxTreatment ||
-    JSON.stringify(invoice.taxDetails) !== JSON.stringify(original.taxDetails) ||
+    vergleichbareSteuerangaben(invoice.taxDetails) !== vergleichbareSteuerangaben(original.taxDetails) ||
     !samePerformance(invoice, original)
   ) {
     return "Kunde, Steuerbehandlung, Währung und Leistungszeitraum müssen mit der ersetzten Rechnung übereinstimmen";
@@ -104,6 +106,8 @@ export async function replacementProblem(invoice: Invoice, original: Invoice | u
   if (!(await sameTaxShares(invoice, original, q))) {
     return "Die Beträge je Steuersatz müssen mit der ersetzten Rechnung übereinstimmen; eine Entgeltänderung braucht eine eigene Korrektur";
   }
+  const summen = await invoiceTotalsById([invoice.id, original.id], q);
+  if (summen.get(invoice.id)!.kaution !== summen.get(original.id)!.kaution) return "Die Kaution muss mit der ersetzten Rechnung übereinstimmen";
   return (await replacementReferenceProblem(q, invoice, original)) ?? (await confirmationRebilledProblem(q, original));
 }
 

@@ -6,20 +6,22 @@ import {
   directBookingLabel,
   direktKategorienFuerKonto,
   kategorienMitKonto,
+  sphaerenAktiv,
 } from "@haben/core";
-import { auszugZumUmsatz, klaerungView, neutralizationView, type transactionDetail, vonHand } from "../modules/bank/index.ts";
+import { auszugZumUmsatz, dauerbelegReiheZu, klaerungView, neutralizationView, type transactionDetail, vonHand } from "../modules/bank/index.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { loadCompany } from "../modules/stammdaten/index.ts";
 import { storePayoutView } from "../modules/stores/index.ts";
+import { today } from "../today.ts";
 
 /*
  * Auswahl für den Zuordnungsdialog im Bankabgleich: die Kategorien, die ohne Beleg gehen (#324), mit der Nummer
- * ihres Sachkontos, und die eigenen Aufwandskonten der Firma (#270). Gefiltert wird am Feld, nicht hier.
+ * ihres Sachkontos, und die eigenen Aufwandskonten der Firma (#270). Die Aufwandskonten filtert das Feld.
  */
 export async function zuordnungAuswahl(konto: KontoArt | null) {
-  const { kontenrahmen } = await loadCompany();
+  const company = await loadCompany();
   return {
-    kategorien: kategorienMitKonto(direktKategorienFuerKonto(konto), kontenrahmen),
+    kategorien: kategorienMitKonto(direktKategorienFuerKonto(konto, sphaerenAktiv(company)), company.kontenrahmen),
     ownAccounts: (await ownAccountsOverview()).accounts,
   };
 }
@@ -38,6 +40,8 @@ export async function umsatzZuordnung(detail: Awaited<ReturnType<typeof transact
           vonHand: await vonHand(detail.transaction.id),
           /** Kontoauszug als Datei, auf dem der Umsatz steht (#2546) */
           auszug: await auszugZumUmsatz(detail.transaction.id),
+          /** Regelmäßige Abbuchung, zu der es noch keinen Dauerbeleg gibt (#4063) */
+          abbuchungsreihe: await dauerbelegReiheZu(detail.transaction.id, today()),
         }
       : null,
     // Auf einem privaten Konto entfallen Angebote (#873), bei einem Zahlungsdienstleister bleiben die Gebühren (#2864)

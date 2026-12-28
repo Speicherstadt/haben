@@ -135,6 +135,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: "/ueberweisungen", icon: "transfer", label: "Überweisungen" },
       // Pauschalen ersetzen Ausgaben des Inhabers, eine GmbH oder UG hat sie nicht
       { to: "/pauschalen", icon: "pauschale", label: "Pauschalen", nurEinzelunternehmen: true },
+      { to: "/fahrtenbuch", icon: "route", label: "Fahrtenbuch" },
       { to: "/anlagen", icon: "assets", label: "Anlagen" },
     ],
   },
@@ -197,11 +198,12 @@ const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords
     unter: "/auswertungen",
     to: "/auswertungen/liquiditaet",
     label: "Liquidität",
-    keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario Rückblick",
+    keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario Rückblick Planposten Privatentnahme",
     keywordsEinzelunternehmen: "Steuer-Rücklage Steuerrücklage Steuern zurücklegen",
   },
   { unter: "/auswertungen", to: "/auswertungen/vertraege", label: "Verträge", keywords: "Vertrag Fixkosten feste Einnahmen Ausgaben" },
   { unter: "/auswertungen", to: "/auswertungen/vorpruefung", label: "Vorprüfung", keywords: "Monatscheck Monat vollständig fehlt offen" },
+  { unter: "/auswertungen", to: "/auswertungen/planung", label: "Planung", keywords: "Plan Jahresplan Budget Soll-Ist" },
 ];
 
 /** Navigation der Steuerberatung: nur lesen */

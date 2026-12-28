@@ -34,6 +34,7 @@ export {
   type Article,
   type ArticleInput,
 } from "./articles.ts";
+export { ArticleImageError, checkArticleImage, knownArticleImages, loadArticleImage } from "./article-image.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
   missingAnnualFields,
@@ -75,6 +76,18 @@ export {
   regelbesteuerungAngaben,
 } from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
+export {
+  addKontaktBankverbindung,
+  bankfelder,
+  bankverbindungenSpeichernSchema,
+  type GesehenerKontakt,
+  gesehenerKontaktSchema,
+  gesperrteBankverbindungen,
+  neueBankverbindungSchema,
+  type NeueBankverbindungInput,
+  setKontaktBankverbindungen,
+} from "./kontakt-bankverbindungen.ts";
+export { lockContacts } from "./contact-sperre.ts";
 export { kommunikationSchema } from "./kommunikation.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
 export { activeUnitLabels, articleOptions, editorArticles, editorContext, gestaltungFuerEditor, kontaktFuerRolle } from "./editor-context.ts";
@@ -113,6 +126,7 @@ export {
   contactsLastUsed,
   eInvoiceSupplier,
   listContactChoices,
+  listCustomerChoicesWithCountry,
   listCustomerChoicesWithDelivery,
   listSupplierChoicesWithEInvoice,
   type ContactChoice,
@@ -159,7 +173,9 @@ export {
   markenAbsenderSpeichern,
   markenversand,
   markenversandFuerBeleg,
+  markenSignaturSetzen,
   markenVorlagenSetzen,
+  mailSignaturSchema,
   type MarkenAbsender,
   type MarkenVersand,
 } from "./markenprofil-versand.ts";
@@ -230,6 +246,7 @@ export {
 } from "./personenkonten-vergabe.ts";
 export { lockLedgerAccounts, reservedLedgerAccount, reserveLedgerAccounts } from "./reserved-ledger-accounts.ts";
 export { PlanTemplateError, planTemplatesProblem, savePlanTemplates } from "./plan-templates.ts";
+export { setQuoteReminderDays } from "./quote-reminder-days.ts";
 export {
   addMandateFile,
   createMandate,
@@ -285,6 +302,15 @@ export {
   type ContactPerson,
   type ContactPersonInput,
 } from "./contact-persons.ts";
+export {
+  addContactFile,
+  contactFileInputSchema,
+  deleteContactFile,
+  listContactFiles,
+  loadContactFile,
+  updateContactFile,
+  type ContactFile,
+} from "./contact-files.ts";
 export {
   contactNoteTextSchema,
   createContactNote,

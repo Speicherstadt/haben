@@ -6,6 +6,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { beimSendenBeendet } from "../elster/test-abbruch.ts";
 import { klaeren } from "../finanzamt/test-klaeren.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
+import { pdfText } from "../rechnungen/test-pdf-text.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 // Die Tests zum Dateinamen rufen die Route als Inhaber auf
@@ -236,21 +237,52 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     ]);
   }, 120_000);
 
+  it("Angaben zur Person aus der letzten nicht stornierten Abrechnung, auch im Lohnkonto (#4202, #4213)", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2]) await abrechnen(2026, m);
+    await lohn.saveEmployee(actor, id, { ...GGF, strasse: "Irrtumsweg 9" });
+    await abrechnen(2026, 3);
+    // Nachname und Austritt ändern, März stornieren und Entwurf löschen, Februar neu festschreiben (#4202)
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neu", austritt: "2026-02-28" });
+    const [maerz] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: maerz!.id, grund: "nach Austritt abgerechnet" }, heute);
+    expect(await sql`select id from payslips where month = 3 and locked_at is null`).toHaveLength(0);
+    const [februar] = await sql<{ id: string }[]>`select id from payslips where month = 2 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: februar!.id, grund: "Name korrigiert" }, heute);
+    const [entwurfFebruar] = await sql<{ id: string }[]>`select id from payslips where month = 2 and locked_at is null`;
+    await lohn.festschreiben(actor, { id: entwurfFebruar!.id }, heute);
+    expect((await stand("Erika Neu")).status).toBe("bereit");
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et-4213" }, heute);
+    const [neu] = (await stand("Erika Neu")).verlauf;
+    expect(neu!.angaben.arbeitnehmer).toMatchObject({ nachname: "Neu", strasse: "Lindenweg 1" });
+    const konto = await lohn.lohnkontoDesJahres(id, 2026);
+    expect(konto!.konto.mitarbeiter).toMatchObject({ nachname: "Neu", austritt: "2026-02-28", anschrift: ["Lindenweg 1", "28195 Bremen"] });
+  }, 120_000);
+
+  const abruf = async (id: string, jahr: string) => {
+    const { Route } = await import("../../../routes/api/lohn/bescheinigung.$id.$jahr.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "jahr">) => Promise<Response> } };
+    return handlers.GET({ request: new Request("http://localhost/api/lohn/bescheinigung"), params: { id, jahr } });
+  };
+
+  /** Der Ausdruck 2026 mit dem Dateinamen, wie ihn der Browser aus dem Header liest */
+  const ueberRoute = async (id: string) => {
+    const antwort = await abruf(id, "2026");
+    expect(antwort.status).toBe(200);
+    expect(antwort.headers.get("Set-Cookie")).toBeNull();
+    const header = antwort.headers.get("Content-Disposition")!;
+    expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
+    return { pdf: Buffer.from(await antwort.arrayBuffer()), filename: decodeURIComponent(header.split("''")[1]!) };
+  };
+
   it("Dateiname des Ausdrucks: Entwurf ohne Betrieb, übermittelt mit dem Namen aus der Übermittlung (#2535)", async () => {
     await firma("SKR04", "ist");
     await sql`update company set name = ${'Müller · "Bau"\r\n& Söhne; ../GmbH & Co. KG.'}`;
     const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "„Erika“", nachname: "Groß (jun.)" });
     const zweiter = await lohn.saveEmployee(actor, null, ZWEITER_GGF);
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
-    const { Route } = await import("../../../routes/api/lohn/bescheinigung.$id.$jahr.ts");
-    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "jahr">) => Promise<Response> } };
-    const ausdruck = async (wer = id) => {
-      const antwort = await handlers.GET({ request: new Request(`http://localhost/api/lohn/bescheinigung/${wer}/2026`), params: { id: wer, jahr: "2026" } });
-      expect(antwort.status).toBe(200);
-      const header = antwort.headers.get("Content-Disposition")!;
-      expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
-      return { pdf: Buffer.from(await antwort.arrayBuffer()), filename: decodeURIComponent(header.split("''")[1]!) };
-    };
+    const ausdruck = (wer = id) => ueberRoute(wer);
     expect((await ausdruck()).filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Groß-jun-Entwurf.pdf");
 
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
@@ -276,16 +308,194 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: 'Max"; filename="../x.exe', nachname: "Muster\r\nSet-Cookie: a=1" });
     const langer = await lohn.saveEmployee(actor, null, { ...ZWEITER_GGF, vorname: "ü".repeat(100), nachname: "ü".repeat(100) });
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
-    const dateiname = async (wer = id) => (await lohn.lstbAusdruck(wer, 2026, heute))!.filename;
+    const dateiname = async (wer = id) => (await ueberRoute(wer)).filename;
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Entwurf.pdf");
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Nordlicht-Software-GmbH.pdf");
     // Füllt der Name die 200 Byte, fällt der Betrieb weg: 200 − 29 − „.pdf“ = 83 Umlaute
     await lohn.vermerkeLstb(actor, { employeeId: langer, year: 2026, art: "neu", datum: heute, transferTicket: "et2" }, heute);
     expect(await dateiname(langer)).toBe(`Lohnsteuerbescheinigung-2026-${"ü".repeat(83)}.pdf`);
+    // Eine unpassende Adresse gibt keinen Dateinamen
+    for (const [wer, jahr] of [
+      ["abc", "2026"],
+      [`${id}\r\nSet-Cookie: a=1`, "2026"],
+      [id, "../2026"],
+      ["00000000-0000-4000-8000-000000000000", "2026"],
+    ] as const) {
+      const antwort = await abruf(wer, jahr);
+      expect([antwort.status, antwort.headers.get("Content-Disposition")]).toEqual([404, null]);
+    }
   }, 120_000);
 
-  it("ohne Finanzamt in den Firmendaten kein Vermerk; nicht unterstützte Fälle ohne Werte vermerkbar", async () => {
+  it("Dateiname nach einer Umbenennung des Mitarbeiters: übermittelt der Name aus der Übermittlung, wie im Ausdruck (#2535)", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const ausdruck = async () => (await lohn.lstbAusdruck(id, 2026, heute))!;
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neumann" });
+    const { filename, pdf } = await ausdruck();
+    expect(filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Muster-Nordlicht-Software-GmbH.pdf");
+    // Ohne pdftotext (null) nur der Dateiname
+    const text = pdfText(pdf) ?? "Muster";
+    expect(text).toContain("Muster");
+    expect(text).not.toContain("Neumann");
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "storno", datum: heute, transferTicket: "et2", grund: "Test" }, heute);
+    expect((await ausdruck()).filename).toBe(filename);
+  }, 120_000);
+
+  it("Dateiname, wenn in der Übermittlung Vor- und Nachname fehlen: der heutige Name; ist einer da, nur dieser (#2535)", async () => {
+    await firma("SKR03", "ist");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neumann" });
+    // Haben speichert den Namen immer mit; eine Zeile ohne ihn lässt sich nur an der App vorbei nachstellen
+    const mitPerson = async (person: Record<string, string>) => {
+      await sql`insert into lstb_submissions (employee_id, year, art, kind, werte, angaben, datum, ok, code, message, request_xml, response_xml, server_response_xml)
+        select employee_id, year, 'korrektur', kind, werte, jsonb_set(angaben, '{arbeitnehmer}', (angaben -> 'arbeitnehmer') - 'vorname' - 'nachname' || ${JSON.stringify(person)}::jsonb),
+          datum, ok, code, message, request_xml, response_xml, server_response_xml from lstb_submissions where art = 'neu'`;
+      return (await lohn.lstbAusdruck(id, 2026, heute))!.filename;
+    };
+    expect(await mitPerson({})).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Nordlicht-Software-GmbH.pdf");
+    expect(await mitPerson({ vorname: "", nachname: " " })).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Nordlicht-Software-GmbH.pdf");
+    expect(await mitPerson({ nachname: "Muster" })).toBe("Lohnsteuerbescheinigung-2026-Muster-Nordlicht-Software-GmbH.pdf");
+    expect(await mitPerson({ vorname: "Erika" })).toBe("Lohnsteuerbescheinigung-2026-Erika-Nordlicht-Software-GmbH.pdf");
+    // Ein zerlegter Umlaut bleibt ganz
+    expect(await mitPerson({ vorname: "Ka\u0308the", nachname: "Muster" })).toBe("Lohnsteuerbescheinigung-2026-K\u00e4the-Muster-Nordlicht-Software-GmbH.pdf");
+  }, 120_000);
+
+  it("Dateiname des Entwurfs: zerlegte Umlaute im Namen des Mitarbeiters bleiben ganz (#2535)", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "Ka\u0308the", nachname: "Mu\u0308ller" });
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    expect((await lohn.lstbAusdruck(id, 2026, heute))!.filename).toBe("Lohnsteuerbescheinigung-2026-K\u00e4the-M\u00fcller-Entwurf.pdf");
+  }, 120_000);
+
+  it("Vermerk nach geänderten Firmendaten: neu und Korrektur mit den heutigen Angaben, Storno mit denen der stornierten (#4120)", async () => {
+    await firma("SKR03", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const vermerk = (art: "neu" | "korrektur" | "storno", transferTicket: string) =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: heute, transferTicket }, heute);
+    const gespeichert = async () => (await lohn.lstbUebersicht(2026, heute)).mitarbeiter[0]!.verlauf.map((s) => s.angaben);
+    const ausdruck = async () => {
+      const { filename, pdf } = (await lohn.lstbAusdruck(id, 2026, heute))!;
+      // Ohne pdftotext (null) nur der Dateiname
+      return { filename, text: pdfText(pdf) };
+    };
+    await vermerk("neu", "et1");
+    const [erste] = await gespeichert();
+
+    await sql`update company set name = 'Neue Firma GmbH', strasse = 'Neuer Weg 5', plz = '27568', ort = 'Bremerhaven',
+      steuernummer = '75/146/12345', finanzamt = 'Finanzamt Bremerhaven'`;
+    // Die Angaben zur Person kommen aus der letzten festgeschriebenen Abrechnung: März neu mit neuem Namen und Gehalt
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neumann", strasse: "Am Deich 2", monatsgehalt: 6500_00 });
+    const [maerz] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: maerz!.id, grund: "Gehalt korrigiert" }, heute);
+    const [neu] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is null`;
+    await lohn.festschreiben(actor, { id: neu!.id }, heute);
+    await vermerk("korrektur", "et2");
+    const [unveraendert, korrektur] = await gespeichert();
+    expect(unveraendert).toEqual(erste);
+    expect(korrektur).toEqual({
+      arbeitnehmer: expect.objectContaining({ nachname: "Neumann", strasse: "Am Deich 2" }),
+      arbeitgeber: {
+        name: "Neue Firma GmbH",
+        strasse: "Neuer Weg 5",
+        plz: "27568",
+        ort: "Bremerhaven",
+        steuernummer13: "2475014612345",
+        finanzamt: "Finanzamt Bremerhaven",
+        bundesland: "HB",
+      },
+    });
+    const nachKorrektur = await ausdruck();
+    expect(nachKorrektur.filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Neue-Firma-GmbH.pdf");
+    expect(nachKorrektur.text ?? "Neue Firma GmbH Neuer Weg 5 Finanzamt Bremerhaven").toContain("Neue Firma GmbH");
+    expect(nachKorrektur.text ?? "Neuer Weg 5").toContain("Neuer Weg 5");
+    expect(nachKorrektur.text ?? "Finanzamt Bremerhaven").toContain("Finanzamt Bremerhaven");
+    expect(nachKorrektur.text ?? "").not.toContain("Nordlicht");
+
+    // Das Storno nennt, was storniert wird, auch wenn die Firma inzwischen wieder anders heißt
+    await sql`update company set name = 'Dritte Firma GmbH', strasse = 'Dritter Weg 7'`;
+    await vermerk("storno", "et3");
+    expect((await gespeichert())[2]).toEqual(korrektur);
+    expect((await ausdruck()).filename).toBe(nachKorrektur.filename);
+
+    await vermerk("neu", "et4");
+    const alle = await gespeichert();
+    expect(alle.slice(0, 3)).toEqual([erste, korrektur, korrektur]);
+    expect(alle[3]).toEqual({
+      arbeitgeber: expect.objectContaining({ name: "Dritte Firma GmbH", strasse: "Dritter Weg 7" }),
+      arbeitnehmer: expect.objectContaining({ nachname: "Neumann" }),
+    });
+    const neue = await ausdruck();
+    expect(neue.filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Dritte-Firma-GmbH.pdf");
+    expect(neue.text ?? "Dritte Firma GmbH").toContain("Dritte Firma GmbH");
+    expect(neue.text ?? "Steuernummer 2475014612345").toContain("Steuernummer 2475014612345");
+  }, 120_000);
+
+  it("ohne Finanzamt auch keine Korrektur, das Storno aber schon: Es behält die gespeicherten Angaben (#4120)", async () => {
+    await firma("SKR04", "ist");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const vermerk = (art: "neu" | "korrektur" | "storno") =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: heute, transferTicket: "et" }, heute);
+    await vermerk("neu");
+    await sql`update company set finanzamt = ''`;
+    await expect(vermerk("korrektur")).rejects.toThrow("In den Firmendaten fehlt Finanzamt.");
+    await vermerk("storno");
+    const [neu, storno] = (await stand("Erika Muster")).verlauf;
+    expect(storno!.angaben).toEqual(neu!.angaben);
+  }, 120_000);
+
+  it("nicht unterstützt: Vermerke ohne Werte, mit den Angaben wie sonst", async () => {
+    await firma("SKR03", "ist");
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, austritt: null });
+    // Dezember erst im Februar gezahlt: sonstiger Bezug des Folgejahres, das bescheinigt Haben nicht
+    for (let m = 1; m <= 12; m++) {
+      const zahltag = m === 12 ? "2027-02-10" : `2026-${String(m).padStart(2, "0")}-28`;
+      await lohn.abrechnen(actor, { year: 2026, month: m, zahltag });
+      const drafts = await sql<{ id: string }[]>`select id from payslips where year = 2026 and month = ${m} and locked_at is null`;
+      for (const d of drafts) await lohn.festschreiben(actor, { id: d.id }, zahltag);
+    }
+    const tag = "2027-03-01";
+    const vermerk = (art: "neu" | "korrektur" | "storno") =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: tag, transferTicket: art }, tag);
+    await vermerk("neu");
+    await sql`update company set name = 'Neue Firma GmbH'`;
+    await vermerk("korrektur");
+    await vermerk("storno");
+    await vermerk("neu");
+    const { verlauf } = await stand("Erika Muster", 2026, tag);
+    expect(verlauf.map((s) => [s.art, s.werte, s.angaben.arbeitgeber.name])).toEqual([
+      ["neu", null, "Nordlicht Software GmbH"],
+      ["korrektur", null, "Neue Firma GmbH"],
+      ["storno", null, "Neue Firma GmbH"],
+      ["neu", null, "Neue Firma GmbH"],
+    ]);
+  }, 120_000);
+
+  it("offener Entwurf: weder Korrektur noch neue Bescheinigung, das Storno schon", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const vermerk = (art: "neu" | "korrektur" | "storno") =>
+      lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art, datum: heute, transferTicket: art }, heute);
+    await vermerk("neu");
+    const [maerz] = await sql<{ id: string }[]>`select id from payslips where month = 3 and locked_at is not null`;
+    await lohn.stornieren(actor, { id: maerz!.id, grund: "Gehalt korrigiert" }, heute);
+    await expect(vermerk("korrektur")).rejects.toThrow(/März/);
+    await vermerk("storno");
+    await expect(vermerk("neu")).rejects.toThrow(/März/);
+    expect((await stand("Erika Muster")).verlauf.map((s) => [s.art, s.werte === null])).toEqual([
+      ["neu", false],
+      ["storno", true],
+    ]);
+  }, 120_000);
+
+  it("ohne Finanzamt in den Firmendaten kein Vermerk", async () => {
     await firma("SKR03", "ist", "");
     const id = await lohn.saveEmployee(actor, null, GGF);
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
@@ -372,7 +582,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     expect(lastXml).not.toContain("<Testmerker>");
     expect((await stand("Erika Muster", 2025, tag)).status).toBe("uebermittelt");
     await expect(senden("send")).rejects.toThrow(/nichts zu korrigieren/);
-    // Der Ausdruck heißt nach dem bescheinigten Jahr und dem Betrieb der zuletzt übermittelten Bescheinigung (#2535)
+    // Der Ausdruck heißt nach dem bescheinigten Jahr, Person und Betrieb der zuletzt übermittelten Bescheinigung (#2535)
     const dateiname = async () => (await lohn.lstbAusdruck(id, 2025, tag))!.filename;
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Muster-Nordlicht-Software-GmbH.pdf");
     await sql`update company set name = 'Neue Firma GmbH'`;
@@ -384,7 +594,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     await sql`insert into payslips (run_id, employee_id, year, month, zahltag, mitarbeiter, bestandteile, brutto, steuer_brutto, sv_brutto, pauschal_brutto,
         lohnsteuer, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung, steuertage, sv_tage, stufe, gegenpruefen,
         gegengeprueft, hinweise, pdf, sha256, locked_at, replaces_id)
-      select run_id, employee_id, year, month, zahltag, mitarbeiter, bestandteile, brutto, steuer_brutto + 100, sv_brutto, pauschal_brutto,
+      select run_id, employee_id, year, month, zahltag, jsonb_set(mitarbeiter, '{nachname}', '"Neumann"'), bestandteile, brutto, steuer_brutto + 100, sv_brutto, pauschal_brutto,
         lohnsteuer + 30, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung, steuertage, sv_tage, stufe,
         gegenpruefen, gegengeprueft, hinweise, pdf, sha256, locked_at, id
       from payslips where id = ${dez!.id}`;
@@ -393,15 +603,15 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     expect(lastXml).toContain(
       `<Anweisung art="Korrektur"><KmId>2025-LST-86095742719-01013112-2460014512345-1-KOR-002</KmId><RefKmId>2025-LST-86095742719-01013112-2460014512345-1-NEU-001</RefKmId></Anweisung>`,
     );
-    // Die Korrektur ist unter dem neuen Namen übermittelt, dabei bleibt es auch nach der nächsten Umfirmierung und dem Storno
+    // Die Korrektur ist unter den neuen Namen von Firma und Person übermittelt, dabei bleibt es auch nach der nächsten Umfirmierung und dem Storno
     await sql`update company set name = 'Dritte Firma GmbH'`;
-    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Muster-Neue-Firma-GmbH.pdf");
+    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Neumann-Neue-Firma-GmbH.pdf");
 
     await lohn.stornoLstb(actor, client(), { kind: "send", employeeId: id, year: 2025, heute: "2026-03-02", herstellerId: "12345", pin: "1234", grund: "" });
     expect(lastXml).toContain(`<RefKmId>2025-LST-86095742719-01013112-2460014512345-1-KOR-002</RefKmId></Anweisung><Zuflussjahr>2025</Zuflussjahr>`);
     const m = await stand("Erika Muster", 2025, "2026-03-02");
     expect([m.status, m.naechste]).toEqual(["storniert", "neu"]);
-    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Muster-Neue-Firma-GmbH.pdf");
+    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Neumann-Neue-Firma-GmbH.pdf");
     // Nach dem Storno wieder neu; nach dem 1. März mit eigener KmId
     await lohn.submitLstb(actor, client(), { kind: "send", employeeId: id, year: 2025, heute: "2026-03-02", herstellerId: "12345", pin: "1234" });
     expect(lastXml).toContain("-1-NEU-004</KmId>");

@@ -19,7 +19,8 @@ import { inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { gegenSaldenvortrag } from "./euer-import-steuer.ts";
 import { externalSettlementLinks } from "./import-zahlungsbezuege.ts";
-import { offenerSaldo, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
+import { rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
+import { offenerSaldo } from "./euer-journal-stand.ts";
 import { bloecke, buchungen, istImportVortrag, offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
 export interface ImportAnteil {
@@ -148,7 +149,7 @@ export async function importAnteile(q: Db | Tx, jahr: Buchung[], mitKostenstelle
       .map((id) => entries.get(id)!)
       .sort((a, b) => a.date.localeCompare(b.date) || externalIds.get(a.id)!.localeCompare(externalIds.get(b.id)!));
     const kosten: Rechnungskosten | undefined = mitKostenstellen ? new Map() : undefined;
-    const anteile = rechnungsAnteile(kr, zeilen, offenerSaldo(original), ausgleiche, [], kosten);
+    const anteile = rechnungsAnteile(kr, zeilen, offenerSaldo(original), ausgleiche, { kosten });
     for (const [paymentId, anteil] of anteile) {
       const durchlaufend = vortrag ? -anteil.reduce((s, betrag, i) => s + (zeilen[i]!.account === ACCOUNTS[kr].verrechnung ? betrag : 0), 0) : 0;
       result.set(paymentId, { kontenrahmen: kr, zeilen, anteil, kosten: kosten?.get(paymentId), hinweis, ohneGegenprobe: durchlaufend });

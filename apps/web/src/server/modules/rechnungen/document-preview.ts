@@ -11,9 +11,7 @@ import {
   LINE_DESCRIPTION_MAX,
   LINE_DETAIL_MAX,
   letterheadDesignInputSchema,
-  orderRateAmounts,
   paymentPlanSchema,
-  planSchedule,
   QUOTE_LINE_KINDS,
   skontoStufeSchema,
   TAX_TREATMENT_KEYS,
@@ -22,7 +20,6 @@ import {
   inCents,
   inMillis,
 } from "@haben/core";
-import { land } from "../../../lib/land.ts";
 import {
   asDraft,
   type Buyer,
@@ -30,8 +27,8 @@ import {
   type InvoiceDocument,
   type Letterhead,
   pdfData,
+  positionsbilder,
   quotePdfData,
-  type QuoteDocument,
   type RenderedSheet,
   renderJob,
   type SheetData,
@@ -49,11 +46,8 @@ import {
   customLayoutJob,
   fontsForRender,
   dataForVersion,
-  ansprechpartnerSnapshot,
   backgroundPreview,
-  contactPersonProblem,
   deliveryAddressSchema,
-  getContact,
   layoutRenderer,
   loadCompany,
   loadLetterhead,
@@ -62,11 +56,13 @@ import {
 } from "../stammdaten/index.ts";
 import { deductedRefs } from "./advance-deductions.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
-import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
+import { vorschauKaeufer } from "./beleg-kaeufer.ts";
+import { draftSeller, lineLayoutOf } from "./invoice-document.ts";
 import { directDebitFor } from "./lastschrift.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
-import { quoteCalculation } from "./quote-calculation.ts";
+import { sha256Schema } from "./draft-line.ts";
+import { quotePreviewDocument } from "./quote-preview-document.ts";
 import { factoringSchema } from "./factoring.ts";
 import { outgoingTaxColumns, outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { belegSaetze } from "./beleg-markenprofil.ts";
@@ -85,6 +81,8 @@ const date = z
 
 export const documentPreviewSchema = z.object({
   kind: z.enum(["rechnung", "storno", "korrektur", "angebot"]),
+  /** Gespeicherter Entwurf einer Korrektur: Sie geht an den Käufer der ursprünglichen Rechnung (#4048) */
+  draftId: z.uuid().optional(),
   number: z.string().max(100),
   issueDate: date,
   dueDate: date,
@@ -94,7 +92,7 @@ export const documentPreviewSchema = z.object({
   // Unfertige Feldtexte kommen als 0 an; ein leeres dueDate hält ihre Fälligkeit in der Vorschau leer
   paymentTermDays: z.number().int().min(0).max(1000).catch(0),
   contactId: z.uuid().nullable(),
-  /** Ansprechpartner des Kunden (#424), für die Zeile „z. Hd.“ in der Vorschau */
+  /** Ansprechpartner des Kunden (#424), für seine Zeile im Empfängerblock der Vorschau */
   contactPersonId: z.uuid().nullable().default(null),
   /** Gewähltes Zahlungskonto (#1887); null = Standard aus den Firmendaten */
   bankverbindungId: z.uuid().nullable().default(null),
@@ -126,10 +124,15 @@ export const documentPreviewSchema = z.object({
         textAfter: z.string().max(LINE_DETAIL_MAX).default(""),
         subtotalAfter: z.boolean().default(false),
         hidePrice: z.boolean().default(false),
+        /** Bild des Artikels, nur im Angebot (#3342) */
+        imageSha256: sha256Schema.nullish(),
+        hideImage: z.boolean().optional(),
         /** Abzug einer Abschlagsrechnung: zählt nicht zur Grundlage des Gesamtrabatts (discountBasis) */
         deductionOf: z.string().max(100).optional(),
         /** Lieferschein, den die Position abrechnet (#3546) */
         deliveryNoteId: z.uuid().nullable().optional(),
+        /** Kaution (#1664) */
+        kaution: z.boolean().optional(),
       }),
     )
     .max(500),
@@ -165,7 +168,7 @@ export const documentPreviewSchema = z.object({
 });
 
 export type DocumentPreviewInput = z.input<typeof documentPreviewSchema>;
-type Input = z.output<typeof documentPreviewSchema>;
+export type PreviewInput = z.output<typeof documentPreviewSchema>;
 
 export class DocumentPreviewError extends UserError {}
 
@@ -174,7 +177,7 @@ export interface DocumentPreview extends RenderedSheet {
 }
 
 /** Ungespeicherte Gestaltung aus dem Panel über der gespeicherten */
-export function withDesign(letterhead: Letterhead, design: Input["design"]): Letterhead {
+export function withDesign(letterhead: Letterhead, design: PreviewInput["design"]): Letterhead {
   // Die Optionen der Layouts gehören nicht zu den Schaltern; renderPreview nimmt sie mit dem Layout der Belegart
   const { accent, layoutOptions: _layoutOptions, ...options } = design;
   // Wie beim Speichern (saveDesign): Eine eigene Farbe gilt statt der des Layouts, solange das Panel nichts anderes sagt
@@ -182,20 +185,8 @@ export function withDesign(letterhead: Letterhead, design: Input["design"]): Let
   return { ...letterhead, ...(accent ? { accent } : {}), options: { ...DEFAULT_OPTIONS, ...letterhead.options, ...eigeneFarbe, ...options } };
 }
 
-async function previewBuyer(contactId: string | null, contactPersonId: string | null, nurKunden: boolean): Promise<Buyer> {
-  const stored = contactId ? await getContact(contactId) : null;
-  // „vertrieb“ (#607) sieht von den Kontakten nur Kunden
-  const found = nurKunden && !stored?.contact.isCustomer ? null : stored;
-  // Die Vorschau zeigt „z. Hd.“ wie das spätere PDF: nur eine Person dieses Kunden, sonst keine Zeile
-  const person =
-    found && (await contactPersonProblem(db, found.contact.id, contactPersonId, contactPersonId)) === null
-      ? await ansprechpartnerSnapshot(db, contactPersonId)
-      : undefined;
-  return found ? buyerFrom(found.contact, person) : { name: "[Kunde wählen]", strasse: "", plz: "", ort: "", land: land.inland };
-}
-
 function invoiceDocument(
-  input: Input,
+  input: PreviewInput,
   seller: Seller,
   buyer: Buyer,
   letterhead: Letterhead,
@@ -236,6 +227,7 @@ function invoiceDocument(
       net: lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
+      ...(line.kaution ? { kaution: true } : {}),
       ...arbeitskostenImBeleg(line),
       ...lineLayoutOf(line),
     })),
@@ -260,59 +252,10 @@ function invoiceDocument(
   };
 }
 
-function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: Letterhead): QuoteDocument {
-  const { exemptionReason } = outgoingTaxColumns(input);
-  const lines = input.lines.map((line, index) => ({ ...line, position: index + 1 }));
-  const calc = quoteCalculation(lines, input.priceMode, input.discount);
-  const paymentPlan = input.plan.length > 0 ? planSchedule(input.plan, orderRateAmounts(calc.totals, input.priceMode), input.priceMode) : [];
-  return {
-    ...letterhead,
-    number: input.number,
-    issueDate: input.issueDate,
-    validUntil: input.validUntil || input.issueDate,
-    ...(input.serviceFrom ? { serviceFrom: input.serviceFrom } : {}),
-    ...(input.serviceTo ? { serviceTo: input.serviceTo } : {}),
-    seller,
-    buyer,
-    lines: lines.map((line, index) => ({
-      position: line.position,
-      description: line.description,
-      ...(line.detail ? { detail: line.detail } : {}),
-      ...(line.itemNumber ? { itemNumber: line.itemNumber } : {}),
-      quantity: line.quantity,
-      unit: line.unit as UnitLabel,
-      unitPrice: line.unitPrice,
-      taxRate: line.taxRate,
-      net: calc.lineNets[index]!,
-      ...(line.discount ? { discount: line.discount } : {}),
-      ...(line.kind ? { kind: line.kind } : {}),
-      ...arbeitskostenImBeleg(line),
-      ...lineLayoutOf(line),
-    })),
-    totals: calc.totals,
-    ...(input.discount ? { discount: input.discount } : {}),
-    ...(paymentPlan.length > 0 ? { paymentPlan } : {}),
-    ...(input.intro ? { intro: input.intro } : {}),
-    ...(input.note ? { note: input.note } : {}),
-    ...documentReferences(referenceColumns(input)),
-    ...documentDeliveryAddress(input),
-    // Die Standardbehandlung fehlt im Dokument (fehlt = regulär, InvoiceDocument.taxTreatment)
-    ...(input.taxTreatment !== "regulaer" ? { taxTreatment: input.taxTreatment } : {}),
-    ...(exemptionReason ? { exemptionReason } : {}),
-    ...(input.priceMode === "brutto" ? { priceMode: input.priceMode } : {}),
-    ...(input.groupedNumbering ? { groupedNumbering: true } : {}),
-    language: input.language,
-    currency: input.currency,
-  };
-}
-
-/** Das Blatt als SVG samt Text für Screenreader; statt des GiroCodes ein Platzhalter, damit niemand eine Vorschau bezahlt */
-export async function documentPreview(input: Input, { vertrieb = false } = {}): Promise<DocumentPreview> {
-  const [company, stored, buyer] = await Promise.all([
-    loadCompany(),
-    loadLetterhead(db, input.letterheadProfileId),
-    previewBuyer(input.contactId, input.contactPersonId, vertrieb),
-  ]);
+/** Das Blatt als SVG samt Text für Screenreader; statt der QR-Codes Platzhalter, damit niemand eine Vorschau bezahlt */
+export async function documentPreview(input: PreviewInput, { vertrieb = false } = {}): Promise<DocumentPreview> {
+  const [company, stored] = await Promise.all([loadCompany(), loadLetterhead(db, input.letterheadProfileId)]);
+  const buyer = await vorschauKaeufer(company, input, vertrieb);
   const letterhead = withDesign(stored, input.design);
   const directDebit = input.dueDate
     ? await directDebitFor(
@@ -341,17 +284,17 @@ export async function documentPreview(input: Input, { vertrieb = false } = {}): 
   const t = texts(input.language, input.currency);
   // Lieferscheine führt der Inhaber; „vertrieb“ (#607) bekommt über eine geratene id auch keine Nummer
   const mitLieferscheinen = vertrieb ? input : { ...input, lines: await withDeliveryNoteText(db, input.lines, input.language) };
-  const data =
-    input.kind === "angebot"
-      ? quotePdfData(angebotMitPlatzhaltern(quoteDocument(input, seller, buyer, letterhead), saetze))
-      : pdfData(rechnungMitPlatzhaltern(invoiceDocument(mitLieferscheinen, seller, buyer, letterhead, directDebit, deducted), saetze));
+  const angebot = input.kind === "angebot" ? await quotePreviewDocument(input, seller, buyer, letterhead) : null;
+  const data = angebot
+    ? quotePdfData(angebotMitPlatzhaltern(angebot, saetze))
+    : pdfData(rechnungMitPlatzhaltern(invoiceDocument(mitLieferscheinen, seller, buyer, letterhead, directDebit, deducted), saetze));
   const { draft: _noMark, ...sheet } = asDraft(data, t);
   return renderPreview(
     input.kind === "angebot" ? "angebot" : "rechnung",
     "rechnung.typ",
     sheet,
-    letterhead,
-    () => sheetText(sheet as unknown as SheetData),
+    angebot ? { ...letterhead, bilder: positionsbilder(angebot.lines).dateien } : letterhead,
+    () => sheetText(sheet as unknown as SheetData, input.language),
     input.design.layoutOptions,
   );
 }

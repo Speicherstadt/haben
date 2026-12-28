@@ -5,6 +5,7 @@ import { freigabeWeg } from "../../../lib/freigabe.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 
 describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#2638)", () => {
   let rechnungen: typeof import("./index.ts");
@@ -136,7 +137,8 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       await entwurf("2");
       await entwurf("3", { issueDate: "2026-10-01" });
       await entwurf("4", {}, "etsy");
-      await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...(await rechnungen.getInvoice(a))!.invoice, lines: [] }));
+      const { invoice } = (await rechnungen.getInvoice(a))!;
+      await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...invoice, ...referenzWerte(invoice), lines: [] }));
       await rechnungen.finalizeInvoice(actor, await entwurf("5"), kleinunternehmerStand);
       expect(await freigabe.freigabeLaeufe()).toEqual([
         { quelle: "abo", datum: "2026-10-01", entwuerfe: 1, fehlgeschlagen: 0 },
@@ -270,6 +272,21 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
         vorjahresgrenzeUeberschritten: false,
       });
       expect(await gruende([draft], anDerGrenze)).toEqual([expect.stringMatching(/Kleinunternehmergrenze/)]);
+    }, 30_000);
+
+    it("die Schwelle für Privatkunden im EU-Ausland ist ein Grund (#3656)", async () => {
+      const draft = await entwurf("1", {
+        contactId: await kunde("Leopold Beispiel", "wien@example.com", { land: "AT", plz: "1010", ort: "Wien" }),
+        taxDetails: {
+          exemption: null,
+          ancillary: null,
+          foreignPlace: null,
+          assetDisposal: false,
+          euConsumer: { isPrivateCustomer: true, supplyKind: "electronic_or_distance" },
+        },
+        lines: [{ description: "Onlinekurs", quantity: 1000, unit: "Stk.", unitPrice: 1_000_001, taxRate: 1900 }],
+      });
+      expect(await gruende([draft])).toEqual([expect.stringMatching(/Privatkunden in anderen EU-Ländern 2026 über 10\.000,00/)]);
     }, 30_000);
 
     it("ohne E-Mail-Adresse steht der Grund für den Versand daneben, festschreiben geht", async () => {

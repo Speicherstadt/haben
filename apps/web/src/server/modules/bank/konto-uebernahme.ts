@@ -1,8 +1,23 @@
 import { eq } from "drizzle-orm";
-import { decrypt } from "../../crypto.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { keineExterneQuelle } from "./abruf-bindung.ts";
+import { sitzungVon } from "./eb-verbindungen.ts";
+
+/**
+ * Sperrt alle Bankverbindungen. Vor dem ersten Schreiben jeder Transaktion aufrufen, die kontenUebernehmen nutzt: Schreiben nimmt
+ * die Hash-Kette, und wer erst danach eine Verbindung sperrt, verklemmt sich mit einem Abruf, der gerade abschließt.
+ */
+export async function verbindungenSperren(tx: Tx): Promise<void> {
+  for (const tabelle of [schema.fintsConnections, schema.vividConnections, schema.bankConnections])
+    await tx.select({ id: tabelle.id }).from(tabelle).orderBy(tabelle.id).for("update");
+}
+
+/** Kontenliste am Ende eines Abrufs: Ein Konto, das inzwischen eine andere Verbindung abruft, kommt nicht zurück */
+export function mitAbrufstand(jetzt: BankConnectionAccount[], abgerufen: BankConnectionAccount[]): BankConnectionAccount[] {
+  const stand = new Map(abgerufen.map((k) => [k.bankAccountId, k]));
+  return jetzt.map((k) => stand.get(k.bankAccountId) ?? k);
+}
 
 /**
  * Ein Konto, ein Abruf (#654): Verbindet Enable Banking, FinTS oder Vivid ein Konto, fällt es aus jeder anderen Verbindung.
@@ -52,10 +67,17 @@ export async function ausZustimmungenNehmen(tx: Tx, bankAccountIds: Set<string>,
       await tx.update(schema.bankConnections).set({ accounts: bleiben }).where(eq(schema.bankConnections.id, c.id));
       continue;
     }
-    if (c.ciphertext) sitzungen.push(decrypt(c.ciphertext).toString("utf8"));
+    sitzungen.push(...sitzungVon(c));
     await tx.delete(schema.bankConnections).where(eq(schema.bankConnections.id, c.id));
   }
   return sitzungen;
+}
+
+export type FetchFrom = Pick<BankConnectionAccount, "fetchFrom" | "fetchFromDerived">;
+
+/** Der Tag, den das Konto schon hat, samt seiner Herkunft */
+export function previousFetchFrom({ fetchFrom, fetchFromDerived }: BankConnectionAccount): FetchFrom {
+  return { ...(fetchFrom && { fetchFrom }), ...(fetchFromDerived && { fetchFromDerived }) };
 }
 
 /**
@@ -63,8 +85,8 @@ export async function ausZustimmungenNehmen(tx: Tx, bankAccountIds: Set<string>,
  * ginge der Folgeabruf nach dem Erneuern der Zustimmung wieder davor zurück (siehe followUpStart in abruf-beginn.ts). Der
  * neu gewählte Tag gilt für alle anderen Konten, auch für ein abgewähltes und wieder angehaktes.
  */
-export function accountFetchFrom(previous: BankConnectionAccount | undefined, chosen: string | null): { fetchFrom?: string } {
-  if (previous?.syncedTo) return previous.fetchFrom ? { fetchFrom: previous.fetchFrom } : {};
+export function accountFetchFrom(previous: BankConnectionAccount | undefined, chosen: string | null): FetchFrom {
+  if (previous?.syncedTo) return previousFetchFrom(previous);
   return chosen ? { fetchFrom: chosen } : {};
 }
 

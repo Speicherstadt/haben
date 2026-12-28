@@ -1,5 +1,5 @@
 import { BESCHAEFTIGUNGSARTEN, KONFESSIONEN, lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoZeile, type LohnStammdaten } from "@haben/core";
-import { buildLohnkontoPdf, companyFilename } from "@haben/dokumente";
+import { buildLohnkontoPdf, companyFilename, namePart } from "@haben/dokumente";
 import type { PayslipMitarbeiter } from "../../db/schema.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { abrechnungPdf } from "./abrechnung-pdf.ts";
@@ -78,12 +78,12 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
   ];
 }
 
-/** Lohnkonto aus den festgeschriebenen Abrechnungen; Kopf mit dem Stand der letzten, sonst der Stammdaten */
+/** Lohnkonto aus den festgeschriebenen Abrechnungen; Kopf mit dem Stand der letzten nicht stornierten, sonst der Stammdaten */
 export async function lohnkontoDesJahres(employeeId: string, year: number): Promise<{ konto: Lohnkonto; employee: Employee } | null> {
   const employee = await getEmployee(employeeId);
   if (!employee) return null;
   const abrechnungen = await abrechnungenDesJahres(employeeId, year);
-  const m = abrechnungen.at(-1)?.mitarbeiter ?? payslipMitarbeiter(employee);
+  const m = abrechnungen.findLast((a) => !a.storno)?.mitarbeiter ?? payslipMitarbeiter(employee);
   const konto = lohnkonto(
     year,
     {
@@ -103,7 +103,7 @@ export async function lohnkontoDesJahres(employeeId: string, year: number): Prom
   return { konto, employee };
 }
 
-const personImDateinamen = (m: { vorname: string; nachname: string }) => `${m.nachname}-${m.vorname}`.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+const personImDateinamen = (m: { vorname: string; nachname: string }) => namePart(`${m.nachname} ${m.vorname}`);
 
 export async function lohnkontoDatei(
   employeeId: string,

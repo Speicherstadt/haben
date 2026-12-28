@@ -90,6 +90,9 @@ const kontext = {
     kunde("lang", { paymentTermDays: 60, skonto: [stufe(14, 300), stufe(45, 100)] }),
     kunde("kurz", { paymentTermDays: 7 }),
     kunde("skonto", { skonto: [stufe(20, 200)] }),
+    kunde("rahmen", { buyerOrderReference: "B-RAHMEN", contractReference: "RV-B" }),
+    kunde("wien", { land: "AT", plz: "1010" }),
+    kunde("lyon", { land: "FR", plz: "69002" }),
   ],
   company: {},
   sellerIssues: [],
@@ -192,6 +195,62 @@ describe("Rechnungseditor: Kundenwechsel im neuen Entwurf (#2512)", () => {
   });
 });
 
+describe("Rechnungseditor: Privatkunde im EU-Ausland (#3656)", () => {
+  const digital = {
+    exemption: null,
+    ancillary: null,
+    foreignPlace: null,
+    assetDisposal: false,
+    euConsumer: { isPrivateCustomer: true, supplyKind: "electronic_or_distance" },
+  };
+  /** Neuer Entwurf; jeder Schritt rendert neu und wendet alle Updates an */
+  function entwurf(mehr: Parameters<typeof render>[0] = {}) {
+    laufzeit.slots.length = 0;
+    return (tun: (editor: ReturnType<typeof render>) => void = () => {}) => {
+      tun(render(mehr));
+      laufzeit.anwenden();
+      return render(mehr);
+    };
+  }
+
+  it("fragt nach der Wahl eines Kunden in Österreich und klappt die Steuer dafür auf", () => {
+    const schritt = entwurf();
+    expect(schritt().euKunde).toBeNull();
+    expect(schritt().abschnitt("steuer").offen).toBe(false);
+    const editor = schritt((e) => e.chooseContact("wien"));
+    expect(editor.euKunde).toEqual({ land: "AT", offen: true, ohneSchwelle: false });
+    expect(editor.abschnitt("steuer").offen).toBe(true);
+  });
+
+  it("öffnet die Steuer eines gespeicherten Entwurfs nur, solange die Antwort fehlt", () => {
+    expect(entwurf({ id: "r1", initial: { contactId: "wien" } })().abschnitt("steuer").offen).toBe(true);
+    expect(entwurf({ id: "r1", initial: { contactId: "wien", taxDetails: digital } })().abschnitt("steuer").offen).toBe(false);
+  });
+
+  it("verwirft die Antwort beim Kundenwechsel und behält eine selbst gewählte Umsatzsteuer", () => {
+    const schritt = entwurf();
+    schritt((e) => e.chooseContact("wien"));
+    schritt((e) => e.chooseTreatment("steuerfrei"));
+    expect(schritt((e) => e.chooseTaxDetails(digital as never)).euKunde?.offen).toBe(false);
+    const editor = schritt((e) => e.chooseContact("lyon"));
+    expect(editor.euKunde).toEqual({ land: "FR", offen: true, ohneSchwelle: false });
+    expect(editor.taxDetails).not.toHaveProperty("euConsumer");
+    expect(editor.taxTreatment).toBe("steuerfrei");
+  });
+
+  it("hält mit der Antwort allein die Umsatzsteuer nicht fest", () => {
+    const schritt = entwurf();
+    schritt((e) => e.chooseContact("wien"));
+    schritt((e) => e.chooseTaxDetails(digital as never));
+    expect(schritt((e) => e.chooseContact("bau")).taxTreatment).toBe("bauleistung_13b");
+  });
+
+  it("fragt im Angebot und bei Kleinunternehmern nicht", () => {
+    expect(entwurf({ kind: "angebot", initial: { contactId: "wien" } })().euKunde).toBeNull();
+    expect(entwurf({ kleinunternehmer: true, initial: { contactId: "wien", taxTreatment: "kleinunternehmer" } })().euKunde).toBeNull();
+  });
+});
+
 describe("Rechnungseditor: Vorgabe passt nach dem Wechsel zur Kleinunternehmerregelung nicht mehr (#3502)", () => {
   const klein = {
     kleinunternehmer: true,
@@ -251,6 +310,34 @@ describe.each(["rechnung", "angebot"])("Editor (%s): Ansprechpartner beim Kunden
     expect(waehle((e) => e.chooseContact("lang"))).toBe("buchhaltung");
     expect(waehle((e) => e.setContactPersonId(wahl))).toBe(wahl);
     expect(waehle((e) => e.chooseContact("lang"))).toBe(wahl);
+  });
+});
+
+describe.each(["rechnung", "angebot"])("Editor (%s): Bestellung und Vertrag beim Kundenwechsel (#688)", (kind) => {
+  /** Gespeicherter Entwurf mit der Vorgabe eines Kunden, den die Auswahl nicht mehr anbietet, und einer eigenen Bestellnummer */
+  const archiviert = {
+    kind,
+    id: "e1",
+    initial: {
+      contactId: "archiv",
+      gespeicherterKunde: { id: "archiv", contractReference: "RV-A" },
+      buyerOrderReference: "Abruf 17",
+      contractReference: "RV-A",
+    },
+  };
+  const nach = (contactId: string) => {
+    render(archiviert).chooseContact(contactId);
+    laufzeit.anwenden();
+    return render(archiviert).references;
+  };
+
+  beforeEach(() => {
+    laufzeit.slots.length = 0;
+  });
+
+  it("auch von einem archivierten Kunden kommt keine Vorgabe mit, eine eigene Nummer bleibt", () => {
+    expect(nach("rahmen")).toMatchObject({ buyerOrderReference: "Abruf 17", contractReference: "RV-B" });
+    expect(nach("london")).toMatchObject({ buyerOrderReference: "Abruf 17", contractReference: "" });
   });
 });
 

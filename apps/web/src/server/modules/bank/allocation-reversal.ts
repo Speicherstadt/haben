@@ -6,11 +6,14 @@ import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { gesendeteMonate } from "./aufhebung-vorbelegung.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
+import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { today } from "../../today.ts";
 import { darlehenAufhebenPruefen } from "./darlehen.ts";
+import { sperreKontierung } from "./direktbuchung.ts";
 import { lockPaymentTargets, lockTransactions } from "./payment-booking.ts";
+import { checkTopUpReversal } from "./guthaben-verrechnung.ts";
 import { ueberzahlungAufhebenPruefen } from "./ueberzahlung.ts";
 import { negatedShares, settledOn } from "./settled-amounts.ts";
 import { reverseWriteOffRow } from "./write-offs.ts";
@@ -61,6 +64,7 @@ export async function lockAllocatedTransactions(tx: Tx, allocationIds: string[])
       vatReturnId: a.vatReturnId,
       loanId: a.loanId,
       overpaymentId: a.overpaymentId,
+      ownAccountId: a.ownAccountId,
     })
     .from(a)
     .where(or(inArray(a.id, allocationIds), inArray(a.splitId, splits)));
@@ -73,6 +77,7 @@ export async function lockAllocatedTransactions(tx: Tx, allocationIds: string[])
     tx,
     rows.map((row) => (row.kind === "ueberzahlung" ? { ...row, overpaymentId: row.overpaymentId ?? row.id } : row)),
   );
+  await sperreKontierung(tx, rows);
 }
 
 /** Wie reverseAllocation, innerhalb der withActor-Transaktion des Aufrufers (z. B. gemeinsamer Belegstorno). */
@@ -117,8 +122,9 @@ export async function reverseAllocationIn(tx: Tx, allocationId: string, date: st
   const tag = parts.reduce((latest, part) => (part.date && part.date > latest ? part.date : latest), zahlungstag);
   await darlehenAufhebenPruefen(tx, parts);
   await ueberzahlungAufhebenPruefen(tx, parts);
-  for (const part of parts) await reverseOne(tx, part, tag);
-  // Mit der Zahlung ausgebuchter Rest (Skonto): ohne die Zahlung wäre er falsch, also mit aufheben
+  await checkTopUpReversal(tx, parts);
+  // Mit der Zahlung ausgebuchter Rest (Skonto): ohne die Zahlung wäre er falsch, also mit aufheben. Vor ihr, sonst rechnete die
+  // Steuerumbuchung der aufgehobenen Zahlung je KOST1 noch mit ihm (#4180)
   const targets = parts.flatMap((p) => [p.invoiceId, p.documentId]).filter((id): id is string => id !== null);
   if (targets.length > 0) {
     const linked = await tx
@@ -135,6 +141,7 @@ export async function reverseAllocationIn(tx: Tx, allocationId: string, date: st
     // Die mit der Zahlung ausgebuchte Restbuchung wirkt wie die Aufhebung selbst: an ihrem geklammerten Tag
     for (const writeOff of linked) await reverseWriteOffRow(tx, writeOff, tag);
   }
+  for (const part of parts) await reverseOne(tx, part, tag);
   await assertNoReturnWithoutPayment(tx, parts);
 }
 
@@ -196,13 +203,14 @@ async function reverseOne(tx: Tx, allocation: typeof schema.allocations.$inferSe
   if (entry) {
     // Gegenbuchung im Kontenrahmen der Firmendaten; wechseln kann er nur, solange im Jahr nichts gebucht ist
     const books = await openBooks(tx);
+    const kontenrahmen = entry.kontenrahmen as Kontenrahmen;
     await post(tx, books, {
       date,
       description: `Storno: ${entry.description}`,
       sourceType: "allocation",
       sourceId: reversal!.id,
       lines: reverseLinesIn(
-        entry.kontenrahmen as Kontenrahmen,
+        kontenrahmen,
         books.kontenrahmen,
         lines.map(({ account, debit, credit, taxCode, basis, kost1, kost2, euerGruppierung }) => ({
           account,
@@ -214,6 +222,7 @@ async function reverseOne(tx: Tx, allocation: typeof schema.allocations.$inferSe
           kost2,
           euerGruppierung,
         })),
+        await loadOwnAccountParents(kontenrahmen, tx),
       ),
       reversesId: entry.id,
     });

@@ -1,6 +1,7 @@
-import { inCents, inMillis, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
+import { inCents, inMillis, KUNDENART_KEYS, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
 import { z } from "zod";
 import { arbeitsanteilIssues, externalReferenceSchema, quoteDraftSchema } from "../rechnungen/index.ts";
+import { referenzAusgabe, referenzEingabe } from "./referenzen-schemas.ts";
 import {
   CENTS,
   invoiceSchema,
@@ -18,7 +19,7 @@ import {
 /*
  * Schemas der REST-API für Angebote (#297): lesen, Entwürfe anlegen und ändern. Positionen, Steuerangaben und Referenzen
  * beschreibt sie wie bei der Rechnung. Rabatte und Zahlungsplan setzt nur die Oberfläche; sie stecken in net und gross,
- * einzeln weist die API sie nicht aus.
+ * einzeln weist die API sie nicht aus. Auch Artikelbilder (#3342) setzt nur die Oberfläche.
  */
 
 const invoiceFields = invoiceSchema.shape;
@@ -52,15 +53,8 @@ const quoteDraftApiFields = {
   serviceTo: quoteFields.serviceTo,
   intro: quoteFields.intro.removeDefault().describe("Kopftext über den Positionen, Vorgabe: Standard-Kopftext für Angebote aus den Textbausteinen"),
   note: quoteFields.note.describe("Fußtext unter den Summen, Vorgabe: Standard-Fußtext für Angebote aus den Textbausteinen"),
-  buyerOrderReference: quoteFields.buyerOrderReference
-    .removeDefault()
-    .describe("Bestellnummer des Kunden, geht in die Rechnung aus dem Angebot über; leer = keine"),
-  sellerOrderReference: quoteFields.sellerOrderReference
-    .removeDefault()
-    .describe("Eigene Auftragsnummer, geht in die Rechnung aus dem Angebot über; leer = keine"),
-  despatchAdviceReference: quoteFields.despatchAdviceReference
-    .removeDefault()
-    .describe("Lieferscheinnummer, geht in die Rechnung aus dem Angebot über; leer = keine"),
+  // Gehen in die Rechnung aus dem Angebot über
+  ...referenzEingabe,
   deliveryAddress: quoteFields.deliveryAddress
     .removeDefault()
     .describe(
@@ -148,13 +142,15 @@ export const quoteSchema = z
     ...quoteSummaryShape,
     externalSource: z.string().nullable().describe("Quellsystem der externen Referenz"),
     externalId: z.string().nullable().describe("Vorgangs-ID im Quellsystem"),
+    kundenart: z
+      .enum(KUNDENART_KEYS)
+      .nullable()
+      .describe("Kundenart des Kontakts beim Festschreiben (#781); null im Entwurf und bei Angeboten, die vorher festgeschrieben sind"),
     serviceFrom: isoDate.nullable(),
     serviceTo: isoDate.nullable(),
     intro: z.string().describe("Kopftext über den Positionen"),
     note: z.string(),
-    buyerOrderReference: invoiceFields.buyerOrderReference,
-    sellerOrderReference: invoiceFields.sellerOrderReference,
-    despatchAdviceReference: invoiceFields.despatchAdviceReference,
+    ...referenzAusgabe,
     deliveryAddress: invoiceFields.deliveryAddress,
     language: invoiceFields.language,
     taxTreatment: invoiceFields.taxTreatment,

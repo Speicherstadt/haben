@@ -16,6 +16,7 @@ import {
   TAX_TREATMENTS,
   type TaxTreatment,
   befreiungFehlt,
+  type Vertragslaufzeit,
 } from "@haben/core";
 import { land } from "../lib/land.ts";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -24,8 +25,10 @@ import { formatDate } from "../lib/format.ts";
 import { pflichtfelderDerVorlage } from "../lib/pflichtfelder-editor.ts";
 import { kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
+import type { KontaktReferenzQuelle, ReferenzWerte } from "../lib/referenzen.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { laufzeitErrors, laufzeitState, laufzeitWerte } from "../lib/vertragslaufzeit.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { ContactChoice } from "./ContactCombobox.tsx";
 import type { ContactPersonOption } from "./ContactPersonField.tsx";
@@ -42,7 +45,7 @@ import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import type { MarkenprofilOption } from "./ContactWeitereAngaben.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
-import { useVorlageSteuer, type VorlageVorgaben } from "./use-vorlage-steuer.ts";
+import { useVorlageSteuer, vorlageZuTun, type VorlageVorgaben } from "./use-vorlage-steuer.ts";
 
 export type RecurringValues = {
   name: string;
@@ -72,7 +75,9 @@ export type RecurringValues = {
   letterheadProfileId: string | null;
   /** Ansprechpartner des Kunden (#3465); null = keiner */
   contactPersonId: string | null;
-};
+  /** Laufzeit und Kündigung des Vertrags (#4050), alles freiwillig */
+  laufzeit: Vertragslaufzeit;
+} & ReferenzWerte;
 
 /** ID des Formulars: Speichern steht im Seitenkopf (`form`) */
 export const RECURRING_FORM_ID = "recurring-form";
@@ -82,6 +87,8 @@ type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolea
 
 type RecurringFormProps = {
   initial: RecurringValues;
+  /** Kunde der gespeicherten Vorlage mit seinen Vorgaben: Archiviert fehlt er in `contacts` */
+  gespeicherterKunde?: ({ id: string } & KontaktReferenzQuelle) | undefined;
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
   contacts: (ContactChoice & VorlageVorgaben & { letterheadProfileId?: string | null })[];
   /** Ansprechpartner aller Kunden (#3465) */
@@ -109,12 +116,15 @@ type RecurringFormProps = {
   onSubmit: (values: RecurringValues) => Promise<unknown>;
 };
 
+const ABSCHNITTE = { ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID };
+
 /**
  * Formular für eine Vorlage wie der Rechnungseditor (DESIGN.md, Beleg-Editoren): Vorlagedaten, Positionen, das Seltene
  * eingeklappt; daneben die nächste Rechnung und `seite`. Platzhalter wie {monat} werden in der Vorschau ersetzt
  */
 export function RecurringForm({
   initial,
+  gespeicherterKunde,
   contacts,
   contactPersons,
   textBlocks = [],
@@ -138,19 +148,21 @@ export function RecurringForm({
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
   // § 35a EStG (#712), dieselbe Regel wie im Rechnungseditor
   const [arbeitskosten, setArbeitskosten] = useArbeitskostenSchalter(lines, setLines);
-  const { setAbschnitte, chooseContact, vorgabeHinweis, language } = useVorlageSteuer({
+  const abschnitte = useAbschnitte({ ...ABSCHNITTE, busy, runAction: run, zuTun: vorlageZuTun(contacts, initial, kleinunternehmer) });
+  const { setAbschnitte, chooseContact, vorgabeHinweis, language, euKunde } = useVorlageSteuer({
     gespeichert: initial.contactId !== "",
+    gespeicherterKunde,
     contacts,
     contactPersons,
     articles,
     kleinunternehmer,
     // Eine neue Vorlage beginnt mit dem Ziel aus den Firmendaten; an einer gespeicherten bleibt es ohnehin
     firmenZahlungsziel: initial.paymentTermDays,
+    steuerAufklappen: () => abschnitte.abschnitt("steuer").onOffen(true),
     v,
     set,
     setLines,
   });
-  const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
   const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, articles, kleinunternehmer);
   const vorgabe = kostenstellenDesProfils(markenprofile, v.letterheadProfileId || contacts.find((c) => c.id === v.contactId)?.letterheadProfileId);
@@ -206,7 +218,7 @@ export function RecurringForm({
               v={v}
               set={setAbschnitte}
               error={error}
-              kleinunternehmer={kleinunternehmer}
+              steuer={{ kleinunternehmer, euKunde }}
               abschnitt={abschnitte.abschnitt}
               arbeitskosten={arbeitskosten}
               setArbeitskosten={setArbeitskosten}
@@ -216,16 +228,7 @@ export function RecurringForm({
           </fieldset>
         </form>
         <div className="stack">
-          {termin && (
-            <RecurringPreview
-              nextDate={v.nextDate}
-              period={termin.period}
-              amountLabel={grossPrices ? "Brutto" : "Netto"}
-              parsed={parsed}
-              taxTreatment={v.taxTreatment}
-              taxNote={taxNote}
-            />
-          )}
+          <NaechsterTermin v={v} termin={termin} grossPrices={grossPrices} parsed={parsed} taxNote={taxNote} />
           {seite}
         </div>
         <NewContactDialog
@@ -237,6 +240,23 @@ export function RecurringForm({
         />
       </div>
     </PreviewLayout>
+  );
+}
+
+type Stand = ReturnType<typeof vorlageStand>;
+
+/** Zeitraum und Beträge der nächsten Rechnung, neben dem Formular */
+function NaechsterTermin({ v, termin, grossPrices, parsed, taxNote }: { v: FormState } & Pick<Stand, "termin" | "grossPrices" | "parsed" | "taxNote">) {
+  if (!termin) return null;
+  return (
+    <RecurringPreview
+      nextDate={v.nextDate}
+      period={termin.period}
+      amountLabel={grossPrices ? "Brutto" : "Netto"}
+      parsed={parsed}
+      taxTreatment={v.taxTreatment}
+      taxNote={taxNote}
+    />
   );
 }
 
@@ -278,6 +298,7 @@ function vorlageWerte(
     sendByMail: v.mode === "festschreiben" && v.sendByMail,
     letterheadProfileId: v.letterheadProfileId || null,
     contactPersonId: v.contactPersonId || null,
+    laufzeit: laufzeitWerte(v.laufzeit),
   };
 }
 
@@ -291,6 +312,7 @@ function formState({ lines: _lines, recurrence, ...values }: RecurringValues): F
     taxDetails: values.taxDetails ?? null,
     letterheadProfileId: values.letterheadProfileId ?? "",
     contactPersonId: values.contactPersonId ?? "",
+    laufzeit: laufzeitState(values.laufzeit),
     interval: preset ? recurrence : recurrence.endsWith("Y") ? "years" : "months",
     intervalCount: preset ? "" : recurrence.slice(1, -1),
   };
@@ -324,6 +346,7 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
     term: !validTerm ? ZAHLUNGSZIEL_FEHLER : validDate && !invoiceRecurrenceDueDate(v.nextDate, term, null) ? RECURRING_DUE_DATE_ERROR : null,
     tax: taxIssues[0] ?? null,
     exemption: befreiungFehlt(v.taxTreatment, taxNote),
+    ...laufzeitErrors(v.laufzeit),
   };
 }
 

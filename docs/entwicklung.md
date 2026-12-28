@@ -160,7 +160,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run e2e` | Ende-zu-Ende-Tests mit Playwright (braucht `E2E_DATABASE_URL`, siehe [Ende-zu-Ende-Tests mit Playwright](#ende-zu-ende-tests-mit-playwright)) |
 | `bun run --cwd apps/web start` | Gebaute App starten (`.output/server/index.mjs`) |
 | `bun run --cwd packages/dokumente kosit [ausgabeverzeichnis]` | Beispielrechnungen erzeugen und mit dem KoSIT-Validator prüfen |
-| `bun run --cwd packages/dokumente zugferd [ausgabeverzeichnis]` | ZUGFeRD-PDFs der Beispielrechnungen erzeugen und mit dem Mustang-Validator prüfen ([ZUGFeRD-PDFs](#zugferd-pdfs)) |
+| `bun run --cwd packages/dokumente zugferd [ausgabeverzeichnis]` | ZUGFeRD-PDFs der Beispielrechnungen und eine Rechnung je Layoutvariante erzeugen und mit dem Mustang-Validator prüfen ([ZUGFeRD-PDFs](#zugferd-pdfs)) |
 | `pip install -r requirements-docs.txt && zensical serve` | Diese Dokumentation als Website lokal auf Port 8000 (Zensical); `zensical build --strict` und `python scripts/doku-listen/haben_doku_listen.py site` wie in der CI. Regeln für die Seiten unter der Tabelle |
 | `bun run docs:screenshots` | Nimmt die Bilder in README und Doku neu auf (`docs/screenshot-*.png`, hell und dunkel, siehe [Bilder für README und Doku](#bilder-für-readme-und-doku)), danach Vorschaubild und Hero |
 | `bun run --cwd apps/firmenportal start` | Startet das Firmenportal (#504); die Variablen wie in `deploy/firmenportal/firmenportal.env.example`, etwa in `apps/firmenportal/.env` (Bun liest sie selbst). Mit `PORTAL_URL=http://localhost:…` geht die Anmeldung nur in Chromium: Safari und WebKit speichern die `Secure`-Cookies dort nicht, für sie gehört TLS davor; Tests laufen mit `bun run test` (`apps/firmenportal/src/*.test.ts`, gegen einen OIDC-Testanbieter auf Loopback) |
@@ -247,8 +247,8 @@ Einige Tests brauchen Werkzeuge oder Daten, die nicht überall da sind. Fehlen s
 | `zip`, `unzip` | Test des Pakets „Haben für Mein ELSTER“ schlägt fehl | ja | ja |
 | `cc` | ERiC-Tests mit nachgebauter Bibliothek übersprungen | nein | ja |
 | ERiC (`ERIC_HOME` oder `ERIC_DIR`) | Tests mit echtem ERiC übersprungen | nein | nein |
-| Netz | Schema der Deutschen Kreditwirtschaft für SEPA übersprungen | ja | ja, sonst Fehler |
-| `HABEN_SUCHMESSUNG=1` | Messung der Schnellsuche mit den Mengen aus #617 übersprungen (`search-messung.test.ts`, [Entscheidung](adr/suche-postgres.md)); läuft ein bis zwei Minuten: `docker compose run --rm -u bun -e TEST_DATABASE_URL=postgres://haben:haben@db:5432/haben_test -e HABEN_SUCHMESSUNG=1 app bun --bun vitest run apps/web/src/server/functions/search-messung.test.ts` | mit `-e` | nachts und vor jedem Release (`ci-voll.yml`) |
+| Netz, solange die Schemas nicht in `.cache/dk-schemas` liegen | Prüfung gegen die Schemas der Deutschen Kreditwirtschaft für SEPA übersprungen | ja | ja, sonst Fehler |
+| `HABEN_SUCHMESSUNG=1` | Messung der Schnellsuche mit den Mengen aus #617 übersprungen (`search-messung.test.ts`, [Entscheidung](adr/suche-postgres.md)); läuft zwei bis drei Minuten: `docker compose run --rm -u bun -e TEST_DATABASE_URL=postgres://haben:haben@db:5432/haben_test -e HABEN_SUCHMESSUNG=1 app bun --bun vitest run apps/web/src/server/functions/search-messung.test.ts` | mit `-e` | nachts und vor jedem Release (`ci-voll.yml`) |
 | `ERIC_DOKU` (Dokumentation von ERiC mit den Schemas für Lohnsteuerbescheinigung und Gewerbesteuer) | Schema-Tests in `packages/elster/src/lstb.test.ts` und `packages/elster/src/kst.test.ts` übersprungen | nein | nein |
 | Java, wenn `ERIC_DOKU` gesetzt ist | beide Schema-Tests schlagen fehl. Sonst brauchen nur `kosit` und `zugferd` Java (eigene Befehle, keine Tests) | nein | `kosit` und `zugferd` als eigene Jobs |
 
@@ -283,7 +283,7 @@ Ohne Linux x86_64 (arm64) laufen die Tests mit `ERIC_WORKER_COMMAND` wie unter [
 
 ### Schemas der SEPA-Überweisung und -Lastschrift
 
-`sepa.test.ts` (pain.001.001.09) und `sepa-lastschrift.test.ts` (pain.008.001.08) in `packages/core/src` prüfen die Dateien gegen das Schema von ISO 20022 und gegen das Technical Validation Subset der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens). Die ISO-Schemas dürfen frei weitergegeben werden und liegen in `packages/core/test-fixtures/sepa/`. Die der DK stehen auf ebics.de ohne Lizenzangabe; der Test lädt sie deshalb von einem festen Commit und prüft den SHA-256. Ohne Netz wird das lokal übersprungen, in der CI schlägt es fehl. Eine neue Version der Anlage 3 bringt neues Schema, URL und Prüfsumme in den Test.
+`sepa.test.ts` (pain.001.001.09) und `sepa-lastschrift.test.ts` (pain.008.001.08) in `packages/core/src` prüfen die Dateien gegen das Schema von ISO 20022 und gegen das Technical Validation Subset der Deutschen Kreditwirtschaft (Anlage 3 des DFÜ-Abkommens). Die ISO-Schemas dürfen frei weitergegeben werden und liegen in `packages/core/test-fixtures/sepa/`. Die der DK stehen auf ebics.de ohne Lizenzangabe und deshalb nicht im Repository: Die Tests laden sie von einem festen Commit, prüfen den SHA-256 und behalten sie in `.cache/dk-schemas`, die CI im Cache von GitHub Actions. Was ohne sie passiert, steht unter [Übersprungene Tests](#übersprungene-tests). Bringt eine neue Version der Anlage 3 neue Schemas, kommen Adressen und Prüfsummen in `sepa-test-schema.ts`.
 
 ### KoSIT-Validator
 
@@ -299,7 +299,7 @@ Ohne die Variablen sucht das Skript unter `/var/tmp/kosit/` (das `*-standalone.j
 
 ### ZUGFeRD-PDFs
 
-Der CI-Job `zugferd` erzeugt die ZUGFeRD-PDFs der Beispielrechnungen und prüft sie mit dem [Mustang-Validator](https://github.com/ZUGFeRD/mustangproject): das PDF als PDF/A-3 (veraPDF) und das eingebettete `factur-x.xml` nach Factur-X. Lokal mit Java und `Mustang-CLI-<version>.jar` aus den Releases von `ZUGFeRD/mustangproject` (Version in `.github/workflows/ci.yml` unter `MUSTANG`):
+Der CI-Job `zugferd` erzeugt die ZUGFeRD-PDFs der Beispielrechnungen, dazu eine Rechnung in jeder Variante der eingebauten Layouts, und prüft sie mit dem [Mustang-Validator](https://github.com/ZUGFeRD/mustangproject): das PDF als PDF/A-3 (veraPDF) und das eingebettete `factur-x.xml` nach Factur-X. Lokal mit Java und `Mustang-CLI-<version>.jar` aus den Releases von `ZUGFeRD/mustangproject` (Version in `.github/workflows/ci.yml` unter `MUSTANG`):
 
 ```sh
 MUSTANG_JAR=/pfad/Mustang-CLI-<version>.jar bun run --cwd packages/dokumente zugferd /tmp/haben-zugferd
@@ -321,7 +321,7 @@ Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was ein
 
 - **`ablauf`** (`app.spec.ts`) spielt den Betrieb in einer leeren Datenbank Schritt für Schritt über die Oberfläche durch, mit eigenem Server.
 - **`grundbestand`** legt dieselben Daten über die Server-Module an, in Sekunden statt Minuten (`e2e/grundbestand/`), und speichert die Sitzung. Ändert `app.spec.ts` oder ein Abschnitt `ablauf-*.spec.ts`, was `mit-daten` vorfindet, zieht `e2e/grundbestand/` mit.
-- **`mit-daten`** liest mit diesen Daten und dieser Sitzung, in vier Projekten `mit-daten` bis `mit-daten-4`, auf die `e2e/zuschnitt.ts` die Dateien aus `MIT_DATEN_DATEIEN` nach Dauer verteilt; fest in `mit-daten` bleiben `barrierefreiheit.spec.ts` ([Barrierefreiheit und Tastatur](barrierefreiheit.md#wie-das-geprüft-wird)), `csp.spec.ts` und `zz-doku-screenshots.spec.ts`. Darunter auch `seiten.spec.ts` (jede Seite am Desktop und am Handy). Playwright startet `grundbestand` mit, auch wenn nur eine dieser Dateien laufen soll.
+- **`mit-daten`** liest mit diesen Daten und dieser Sitzung, in fünf Projekten `mit-daten` bis `mit-daten-5`, auf die `e2e/zuschnitt.ts` die Dateien aus `MIT_DATEN_DATEIEN` nach Dauer verteilt; fest in `mit-daten` bleiben `barrierefreiheit.spec.ts` ([Barrierefreiheit und Tastatur](barrierefreiheit.md#wie-das-geprüft-wird)), `csp.spec.ts` und `zz-doku-screenshots.spec.ts`. Darunter auch `seiten.spec.ts` (jede Seite am Desktop und am Handy). Playwright startet `grundbestand` mit, auch wenn nur eine dieser Dateien laufen soll.
 - **Eigene Durchläufe** mit eigenem Server und eigener Datenbank für Themen, die eigene Daten brauchen, etwa eine GmbH oder eine festgeschriebene Erklärung. Ein langer Strang von Tests, die nacheinander laufen, weil sie dieselbe Einstellung ändern, wird nach Thema in mehrere Durchläufe geteilt, wie `gestaltung-*.spec.ts`. Ports und Datenbanken stehen in `e2e/durchlaeufe.ts`.
 - **Abschnitte** eines langen Durchlaufs laufen parallel, jeder mit eigenem Server und eigener Datenbank; innerhalb eines Abschnitts bleibt die Reihenfolge seriell. So sind `belege-steuern`, `rechnungen`, `gmbh` und `ablauf` (`app.spec.ts`) in `belege-steuern-*.spec.ts`, `rechnungen-*.spec.ts`, `gmbh-*.spec.ts` und `ablauf-*.spec.ts` geteilt.
   - Der Durchlauf richtet sich ein und sichert den Stand danach mit `abzugSichern("<durchlauf>", page.context())`; jeder Abschnitt spielt ihn im `beforeAll` mit `abzugEinspielen("<durchlauf>", "<abschnitt>")` in seine Datenbank ein und meldet sich mit der zurückgegebenen Sitzung an (`durchlaufSeite(browser, sitzung)`).
@@ -336,6 +336,7 @@ Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn 
 - nach dem Klick auf einen Bankumsatz, bis er im Panel steht: `umsatzWaehlen` in `e2e/bank-panel.ts`
 - nach Speichern oder Buchen auf die Server-Functions: `mitServerAufrufen`
 - nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist: `aufgeklappt`
+- nach einem Wechsel der Fensterbreite ganz nach unten rollen, bis die Seite dort stehen bleibt: `ganzNachUnten`
 - auf eine Antwort des Servers: `page.waitForResponse`
 - auf das, was die Seite danach zeigt: Assertionen wie `toBeVisible`, `expect.poll`
 - auf Zeit, die in der App vergehen muss: `page.clock`
@@ -346,7 +347,7 @@ Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEi
 
 Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
-In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie seine Matrix Zahlen hat, alle gleichzeitig; jeder baut die App selbst, die vier mit `mit-daten` legen vorher den Grundbestand an. `e2e/zuschnitt.ts` verteilt die Projekte nach den [gemessenen Laufzeiten](#laufzeiten-der-tests) so, dass die Teile ähnlich lange brauchen. Dabei rechnet es mit, dass Playwright die Projekte mit Abhängigkeit (Abschnitte, `mit-daten`) erst startet, wenn alle ohne fertig sind, und dass jeder Server beim Start Zeit kostet.
+In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie seine Matrix Zahlen hat, alle gleichzeitig; jeder baut die App selbst, die mit `mit-daten` legen vorher den Grundbestand an. `e2e/zuschnitt.ts` verteilt die Projekte nach den [gemessenen Laufzeiten](#laufzeiten-der-tests) so, dass die Teile ähnlich lange brauchen. Dabei rechnet es mit, dass Playwright die Projekte mit Abhängigkeit (Abschnitte, `mit-daten`) erst startet, wenn alle ohne fertig sind, und dass jeder Server beim Start Zeit kostet.
 
 Ein Teil mit Abschnitten von `rechnungen` oder `belege-steuern` hat nur die einer Familie samt ihrem Durchlauf; neben anderen Servern brauchten die langen Abschnitte bis zum Vierfachen. Die wenigen Abschnitte von `gmbh` und `ablauf` laufen bei den übrigen Durchläufen, ihr Durchlauf nur im Teil mit ihnen. `playwright.config.ts` ordnet die Projekte nach Dauer, damit das längste zuerst beginnt.
 
@@ -413,6 +414,8 @@ Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`. Schreibt sie i
 - Zeilensicherheit, Policies und Regeln in `public` meldet die Prüfung immer; eine Migration legt keine an.
 - Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie.
 - Beim Wechsel der PostgreSQL-Hauptversion den Sollbestand neu erzeugen: Die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung kann sich ändern, und der Sollbestand enthält die eingebauten Funktionen dieser Version, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
+
+**Abgelöste Spalte.** Bleibt eine Spalte nach einem Umbau nur für Altbestand stehen, trage sie in `apps/web/src/server/db/retired-columns.ts` ein und lege in einer Migration je einen Trigger für INSERT und UPDATE an (Vorbild `0640_abgeloeste_spalten.sql`). Neue Werte lehnt die Datenbank dann ab, auch in Tests. An offenen Zeilen gehen Leeren und alle anderen Änderungen weiter. Braucht ein Test Altbestand, schreibt er ihn mit `altbestandSchreiben` (`apps/web/src/server/test-db.ts`).
 
 **Migrationswarteschlange.** Unter GitHub Actions → Migrationswarteschlange siehst du in der Zusammenfassung des täglichen Laufs, welche offenen PRs dieselbe Nummer beanspruchen oder auf einen anderen PR warten. Du kannst den Workflow auf `main` auch von Hand starten. Er liest nur den aktuellen Stand. Die Reihenfolge ist ein Vorschlag. Der Maintainer gibt weiterhin Bescheid, wann du dran bist.
 
@@ -595,10 +598,10 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
         - Was ein Werkzeug oder Standard vorschreibt, bleibt, in jeder Schreibweise: Routen nach TanStack Router, `SKILL.md`, Felder nach OAuth wie `redirect_uris`.
         - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
     - Bestehende Namen werden nicht nur wegen der Sprache oder Schreibweise umbenannt.
-- **Dateinamen:** `<Art>-<Nummer oder Zeitraum>[-<Zusatz>][-<Betrieb>].<Endung>`, deutsch oder in der Sprache des Belegs, Wörter mit `-` verbunden: `Rechnung-RE-2026-1-Muster-GmbH.pdf`, `BWA-2026-03-Muster-GmbH.pdf` (#2535).
-    - Den Betrieb nennt, was das Haus verlässt: der Name aus den Firmendaten wie auf dem Beleg, mit Rechtsform und Umlauten, bei einem festgeschriebenen Beleg und der übermittelten Lohnsteuerbescheinigung der dort gespeicherte; Mahnung und Entgeltabrechnung speichern ihn nicht und nehmen den heutigen. Den Dateinamen baut immer `companyFilename` (`packages/dokumente/src/dateiname.ts`), den Zeitraum von BWA, Kassenbuch, Saldenliste und Kontenblatt `zeitraumImDateinamen` (`packages/core/src/bwa-export.ts`); `fileSafe` ersetzt Leerraum und Zeichen, die in Dateinamen nicht gehen. `companyFilename` fasst dazu freistehende Trenner im Betrieb zusammen und kürzt ihn über 200 Byte.
-    - Ohne Betrieb bleiben Lieferschein und Stundennachweis als Anhang einer Rechnung (ihr Name ist mit ihr versiegelt), Entwürfe sowie interne Dateien wie das Jahresarchiv.
-    - Noch nicht nennen ihn (#2535): Feststellung und Gewerbesteuer der GbR, Jahresaufstellung zum Arbeitszimmer, Bilanz zur Hinterlegung und Gesellschafterbeschluss.
+- **Dateinamen:** `<Art>-<Nummer oder Zeitraum>[-<Zusatz>][-<Betrieb>].<Endung>`, deutsch oder in der Sprache des Belegs, Wörter mit `-` verbunden: `Rechnung-RE-2026-1-Muster-GmbH.pdf`, `BWA-2026-03-Muster-GmbH.pdf` (#2535). In der [ZIP einer Liste](rechnungen.md#liste-als-zip) steht das Datum vorn und der Kunde oder Lieferant statt des Betriebs.
+    - Den Betrieb nennt, was das Haus verlässt: der Name aus den Firmendaten wie auf dem Beleg, mit Rechtsform und Umlauten, bei einem festgeschriebenen Beleg, der übermittelten Lohnsteuerbescheinigung und dem Gesellschafterbeschluss der dort gespeicherte; Mahnung und Entgeltabrechnung speichern ihn nicht und nehmen den heutigen. Den Dateinamen baut immer `companyFilename` (`packages/dokumente/src/dateiname.ts`), den Zeitraum von BWA, Kassenbuch, Saldenliste und Kontenblatt `zeitraumImDateinamen` (`packages/core/src/bwa-export.ts`); `fileSafe` ersetzt Leerraum und Zeichen, die in Dateinamen nicht gehen. `companyFilename` fasst dazu freistehende Trenner im Betrieb zusammen und kürzt ihn über 200 Byte.
+    - Steht ein Mitarbeiter, ein Gesellschafter oder ein einzelner Betrieb im Namen, bereinigt ihn `namePart` (dieselbe Datei): nur Buchstaben und Ziffern, dazwischen `-`. Nur das Protokoll einer Anlage EÜR je Betrieb schreibt die Umlaute dabei um (`jahreserklaerung/abgaben.ts`). Die übermittelte Lohnsteuerbescheinigung nimmt auch hier den dort gespeicherten Namen.
+    - Ohne Betrieb bleiben Lieferschein und Stundennachweis als Anhang einer Rechnung (ihr Name ist mit ihr versiegelt), früher erstellte Beschlussvorlagen (ihr Name ist unveränderlich gespeichert), Entwürfe, SEPA-Dateien, die Bestätigung einer USt-IdNr. sowie interne Dateien wie Jahresarchiv, Verfahrensdokumentation und Protokolle.
     - Gibt ein Format den Namen vor, gilt dieser: `EXTF_…` (DATEV), `UStVA_…` (Mein ELSTER).
 
 ### Oberfläche und Belegvorlagen

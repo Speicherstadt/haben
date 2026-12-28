@@ -16,6 +16,7 @@ import {
   type Posten,
   restAngebot,
   umsatzGrenzeText,
+  mitVorgemerkten,
   umsatzZaehler,
   zuordnungText,
 } from "./-bank-daten.ts";
@@ -51,6 +52,20 @@ describe("Eingang über dem offenen Betrag einer Rechnung (#2333)", () => {
 
   it("nicht, wenn das Konto keine Überzahlung anbietet (privates Konto)", () => {
     expect(restAngebot(rechnung(), zahlung(14_280), { ueberzahlung: false }).ueberzahlung).toBe(0);
+  });
+});
+
+describe("Rest einer Zahlung auf einen Beleg (#1895)", () => {
+  const beleg = (open: number) => ({ ...rechnung(), type: "document", open }) as Posten;
+
+  it("bietet erhaltenes Skonto und den Nachlass eines Dritten an", () => {
+    const angebot = restAngebot(beleg(-31_900), zahlung(-29_400), geschaeft);
+    expect([angebot.rest, angebot.restKinds]).toEqual([-2_500, ["skontoErhalten", "nachlassDritter"]]);
+  });
+
+  it("nicht bei genauer Zahlung und nicht bei der Erstattung einer Gutschrift", () => {
+    expect(restAngebot(beleg(-31_900), zahlung(-31_900), geschaeft).restKinds).toEqual([]);
+    expect(restAngebot(beleg(11_900), zahlung(10_000), geschaeft).restKinds).toEqual([]);
   });
 });
 
@@ -263,6 +278,11 @@ describe("Filterleiste der Umsatzliste (#1974)", () => {
       transactions: Array.from({ length: 500 }),
     };
     expect(umsatzZaehler(vorschlag, 260)).toBe("500 von 1.021 Umsätzen");
+  });
+
+  it("nennt vorgemerkte Umsätze eigens, damit eine Suche mit nur vorgemerktem Treffer nicht leer klingt (#1394)", () => {
+    expect(mitVorgemerkten("0 von 9 Umsätzen", 1)).toBe("0 von 9 Umsätzen, 1 vorgemerkt");
+    expect(mitVorgemerkten("9 Umsätze", 0)).toBe("9 Umsätze");
   });
 
   it("nennt unter der Liste die ersten Umsätze, mit nachgeladenen Partnern die gezeigten und warum es mehr als Zeilen sind (#2248)", () => {

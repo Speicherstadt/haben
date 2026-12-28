@@ -9,9 +9,13 @@ const state = vi.hoisted(() => ({
   ausgeblendet: [] as string[],
 }));
 vi.mock("../../server/functions/backup.ts", () => ({}));
+vi.mock("../../server/functions/bank-dauerbelege.ts", () => ({}));
 vi.mock("../../server/functions/invoices.ts", () => ({}));
 vi.mock("../../server/functions/vat.ts", () => ({}));
+vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
+vi.mock("../../server/functions/quotes.ts", () => ({}));
+vi.mock("../../server/functions/uebersicht.ts", () => ({}));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
@@ -29,7 +33,11 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 import { EricHinweis } from "../../components/EricHinweis.tsx";
 import { formatLongDate } from "../../lib/format.ts";
+import { KARTEN_AB_WERK } from "../../lib/uebersicht-karten.ts";
 import { Route } from "./index.tsx";
+
+/** Der stille Link zur Voranmeldung im Seitenkopf */
+const KNOPF_VORANMELDUNG = 'class="btn btn-ghost">Voranmeldung Oktober 2026';
 
 function fixture() {
   return {
@@ -48,13 +56,18 @@ function fixture() {
     current: null,
     recent: [],
     certificate: null,
+    erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
     companyIssues: [],
     companyName: "Musterfirma",
     mode: "simuliert",
     ustIdUngueltig: [] as { contactId: string; kontakt: string; nummer: string; meldung: string }[],
     fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
+    vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     /** Offene Belege für die Aufgabe „N Belege zu prüfen“ (getOverview) */
     belegeOffen: 0,
+    angebote: [],
+    dauerbelegPreise: null,
     invoices: {
       openTotal: 0,
       openCount: 0,
@@ -64,8 +77,10 @@ function fixture() {
       bank: [],
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
+      failedMails: [],
     },
     backup: { failed: [], overdue: false, state: "ok" },
+    karten: KARTEN_AB_WERK,
   };
 }
 
@@ -165,6 +180,43 @@ describe("Übersicht: ausgeblendete Bereiche", () => {
     const html = render();
     expect(html).toMatch(/<a [^>]*href="\/rechnungen"[^>]*>(?:(?!<\/a>)[\s\S])*2 Rechnungen überfällig(?:(?!<\/a>)[\s\S])*Ansehen/);
     for (const fehlt of ["Neue Rechnung", "Erste Rechnung schreiben", "/rechnungen/neu", "/rechnungen/mahnwesen", "Mahnen"]) expect(html).not.toContain(fehlt);
+  });
+});
+
+// Reihenfolge und Ausblenden je Benutzer (#4067)
+describe("Übersicht: Karten anordnen", () => {
+  beforeEach(() => {
+    state.data = fixture();
+    state.data.kleinunternehmer = false;
+    (state.data.invoices as { revenuePreviousMonth: number }).revenuePreviousMonth = 100000;
+  });
+
+  const TITEL = ["Zu erledigen", "Offene Forderungen", "Letzte Voranmeldungen", "Letzte Rechnungen"];
+  /** Was von TITEL auf der Seite steht, von oben nach unten */
+  const reihenfolge = (html: string) => TITEL.filter((titel) => html.includes(titel)).sort((a, b) => html.indexOf(a) - html.indexOf(b));
+
+  it("steht ohne Anpassung wie ab Werk, die beiden Listen nebeneinander", () => {
+    const html = render();
+    expect(reihenfolge(html)).toEqual(TITEL);
+    expect(html.match(/uebersicht-listen/g)).toHaveLength(1);
+    expect(html).toContain("Anpassen");
+  });
+
+  it("folgt der gespeicherten Reihenfolge und lässt Ausgeblendetes weg, „Zu erledigen“ bleibt oben", () => {
+    state.data.karten = [
+      { id: "rechnungen", sichtbar: true },
+      { id: "voranmeldungen", sichtbar: false },
+      { id: "kennzahlen", sichtbar: true },
+    ];
+    expect(reihenfolge(render())).toEqual(["Zu erledigen", "Letzte Rechnungen", "Offene Forderungen"]);
+  });
+
+  it("zeigt „Zu erledigen“ auch, wenn alle Karten ausgeblendet sind", () => {
+    state.data.karten = KARTEN_AB_WERK.map((karte) => ({ ...karte, sichtbar: false }));
+    const html = render();
+    expect(reihenfolge(html)).toEqual(["Zu erledigen"]);
+    expect(html).toContain("Voranmeldung Oktober 2026 senden");
+    expect(html).not.toContain("uebersicht-listen");
   });
 });
 
@@ -348,13 +400,13 @@ describe("Übersicht: Aufbau", () => {
 
   it("die Voranmeldung steht als Aufgabe, nicht mehr zusätzlich als Knopf im Kopf", () => {
     state.data.kleinunternehmer = false;
-    expect(render()).not.toContain("btn-ghost");
+    expect(render()).not.toContain(KNOPF_VORANMELDUNG);
   });
 
   it("ist die Voranmeldung gesendet, bleibt der Weg dorthin als stiller Link im Kopf", () => {
     state.data.current = { status: "sent", kz83: 1900, sentAt: "2026-11-09T12:00:00Z" };
     const html = render();
-    expect(html).toContain('class="btn btn-ghost"');
+    expect(html).toContain(KNOPF_VORANMELDUNG);
     // #1857 Weg 2: Der Zeitraum bleibt, die Übersicht sagt aber, dass er abgegeben ist
     expect(html).toContain("Voranmeldung Oktober 2026 · abgegeben</a>");
   });
@@ -465,7 +517,7 @@ describe("Übersicht: Aufbau", () => {
     expect(zuerst).toContain("Bescheid 2025 prüfen");
     expect(zuerst).not.toContain("Voranmeldung Oktober 2026 senden");
     expect(weitere(html)).toContain("Voranmeldung Oktober 2026 senden");
-    expect(zuerst).toContain('class="btn btn-ghost"');
+    expect(zuerst).toContain(KNOPF_VORANMELDUNG);
   });
 
   // Platzt die Lastschrift, gilt die Steuer nicht als am Fälligkeitstag entrichtet (§ 224 Abs. 2 Nr. 3 AO), es drohen Säumniszuschläge (§ 240 AO)
@@ -574,7 +626,7 @@ describe("Übersicht: Aufbau", () => {
     const html = render();
     expect(sichtbar(html)).not.toContain("Voranmeldung Oktober 2026 senden");
     expect(weitere(html)).toContain("Voranmeldung Oktober 2026 senden");
-    expect(sichtbar(html)).toContain('class="btn btn-ghost"');
+    expect(sichtbar(html)).toContain(KNOPF_VORANMELDUNG);
   });
 
   it.each([

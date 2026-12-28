@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LineState } from "../lib/editor-lines.ts";
+import { referenzWerte } from "../lib/referenzen.ts";
 import { INVOICE_PREVIEW } from "../lib/vorschau.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 
@@ -32,6 +33,7 @@ vi.mock("./LinesCard.tsx", async (original) => {
 vi.mock("./use-vorlage-steuer.ts", async (original) => {
   const echt = await original<typeof import("./use-vorlage-steuer.ts")>();
   return {
+    ...echt,
     useVorlageSteuer: (props: Parameters<typeof echt.useVorlageSteuer>[0]) => {
       katalog.kundenwechsel = props.articles;
       return echt.useVorlageSteuer(props);
@@ -86,6 +88,8 @@ const vorlage = (patch: Partial<RecurringValues> = {}): RecurringValues => ({
   ...{ propertyRetention: false, groupedNumbering: false, taxTreatment: "regulaer", taxDetails: null, exemptionReason: "", priceMode: "netto" },
   ...{ lines: [position], recurrence: "P1Y", nextDate: "2027-03-01", endDate: null, servicePeriod: "laufend", mode: "entwurf" },
   ...{ sendByMail: false, paymentMethod: "ueberweisung", letterheadProfileId: null, contactPersonId: null },
+  ...referenzWerte({}),
+  laufzeit: { minTermEnd: null, renewalMonths: null, noticePeriod: null },
   ...patch,
 });
 

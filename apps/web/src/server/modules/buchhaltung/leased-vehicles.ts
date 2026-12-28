@@ -7,6 +7,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
 import { privateUseForYear } from "./assets.ts";
 import type { LeasedVehicleInput } from "./leased-vehicle-schema.ts";
+import { assertNoTripLogPosting } from "./trip-log-postings.ts";
 
 /*
  * Gemietete und geleaste Fahrzeuge mit Privatnutzung (#3085): dieselbe Rechnung wie ein Firmenwagen im Anlagenverzeichnis
@@ -117,6 +118,8 @@ export async function updateLeasedVehicle(actor: string, id: string, input: Leas
     const lastBooked = years.length ? Math.max(...years) : null;
     if (lastBooked === null) await assertPrivateUseAllowed(tx);
     const values = lastBooked === null ? input : bookedValues(vehicle, input, lastBooked);
+    const onePercentIn = (year: number) => vehicleUseForYear({ ...vehicle, ...values }, year).withdrawal !== 0;
+    await assertNoTripLogPosting(tx, { leasedVehicleId: id }, "die 1-%-Regel gilt", onePercentIn);
     const [updated] = await tx
       .update(schema.leasedVehicles)
       .set({ ...values, updatedAt: new Date() })
@@ -151,17 +154,25 @@ export async function deleteLeasedVehicle(actor: string, id: string): Promise<vo
     if (((await vehicleBookedYears(tx)).get(id) ?? []).length > 0) {
       throw new LeasedVehicleUserError("Für das Fahrzeug ist schon gebucht; es kann nicht mehr gelöscht werden.");
     }
+    await assertNoTripLogPosting(tx, { leasedVehicleId: id }, "du das Fahrzeug löschst");
     await tx.delete(schema.leasedVehicles).where(eq(schema.leasedVehicles.id, id));
   });
 }
 
-/** Privatnutzung der Fahrzeuge in einem Monat für die Voranmeldung (Kz 81), je Fahrzeug */
+/** Privatnutzung der Fahrzeuge für die Voranmeldung (Kz 81), je Fahrzeug; liest das Jahr einmal, danach je Monat */
+export async function vehiclePrivateUseByMonth(year: number, q: Db | Tx = db) {
+  const vehicles = await listLeasedVehicles(year, q);
+  return (month: number) =>
+    vehicles.flatMap((vehicle) => {
+      const index = vehicle.privateUseYear.months.indexOf(month);
+      const used = index >= 0 ? vehicle.privateUseYear.byMonth[index]! : null;
+      return used && used.vatBase !== 0 ? [{ vehicleId: vehicle.id, name: vehicle.name, base: used.vatBase, tax: used.vat }] : [];
+    });
+}
+
+/** Privatnutzung der Fahrzeuge in einem Monat (vehiclePrivateUseByMonth) */
 export async function vehiclePrivateUseForMonth(year: number, month: number, q: Db | Tx = db) {
-  return (await listLeasedVehicles(year, q)).flatMap((vehicle) => {
-    const index = vehicle.privateUseYear.months.indexOf(month);
-    const used = index >= 0 ? vehicle.privateUseYear.byMonth[index]! : null;
-    return used && used.vatBase !== 0 ? [{ vehicleId: vehicle.id, name: vehicle.name, base: used.vatBase, tax: used.vat }] : [];
-  });
+  return (await vehiclePrivateUseByMonth(year, q))(month);
 }
 
 /** Privatnutzung der Fahrzeuge im Jahr für die EÜR: Entnahme und Umsatzsteuer darauf */

@@ -3,6 +3,7 @@ import {
   CURRENCY_CODE,
   discountSchema,
   documentDiscountProblem,
+  kautionProblem,
   INVOICE_PAYMENT_METHODS,
   lineDiscountProblem,
   parseExchangeRate,
@@ -54,7 +55,7 @@ export const draftSchema = z
     groupedNumbering: z.boolean().default(false),
     /** Anhänge samt Stundennachweis als rechnungsbegründende Unterlagen (BG-24) ins XML der E-Rechnung (#1279) */
     attachmentsInEInvoice: z.boolean().default(false),
-    /** Bestellnummer des Kunden, eigene Auftragsnummer und Lieferschein (BT-13, BT-14, BT-16); leer = keine */
+    /** Referenzen BT-11 bis BT-19 (#389, #688); leer = keine */
     ...referenceFieldsSchema,
     /** Abweichende Lieferanschrift (#913); null = wie die Anschrift des Kunden */
     ...deliveryAddressField,
@@ -95,6 +96,8 @@ export const draftSchema = z
           confirmationPosition: z.int().min(1).max(10_000).nullable().default(null),
           /** Lieferschein, den diese Zeile abrechnet (#3546); der Editor führt ihn mit */
           deliveryNoteId: z.uuid().nullable().default(null),
+          /** Kaution (#1664): Verbindlichkeit statt Erlös, ohne Umsatzsteuer; was sie ausschließt, prüft kautionProblem */
+          kaution: z.boolean().default(false),
         }),
       )
       .max(BELEG_POSITIONEN_MAX)
@@ -126,6 +129,8 @@ export const draftSchema = z
     });
     const discountProblem = documentDiscountProblem(d.lines, d.discount);
     if (discountProblem) ctx.addIssue({ code: "custom", message: discountProblem, path: ["discount"] });
+    const kaution = kautionProblem(d);
+    if (kaution) ctx.addIssue({ code: "custom", message: kaution, path: ["lines"] });
   })
   .superRefine((d, ctx) => {
     if (d.factoring && d.paymentMethod !== "ueberweisung") {

@@ -12,8 +12,9 @@ import {
 } from "@haben/core";
 import { type InvoiceFormat, texts } from "@haben/dokumente";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { articleDiscount } from "../../../lib/editor-lines.ts";
+import { articleDiscount } from "../../../lib/artikel-position.ts";
 import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
+import { ohneEuKunde } from "../../../lib/eu-kunde.ts";
 import { vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
 import { LIEFERSCHEINE_JE_RECHNUNG } from "../../../lib/lieferscheine-abrechnen.ts";
 import { withActor } from "../../db/actor.ts";
@@ -30,7 +31,9 @@ import type { DraftInput, LineInput } from "./draft-schema.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
 import type { Invoice } from "./invoices.ts";
+import { referencesFromDeliveryNotes } from "./order-references.ts";
 import { lockQuotes } from "./quote-billing.ts";
+import { vergleichbareSteuerangaben } from "./tax-details.ts";
 
 /*
  * Eine Rechnung aus mehreren Lieferscheinen (#3546), auch aus verschiedenen Auftragsbestätigungen oder ohne. Menge und Text
@@ -38,8 +41,8 @@ import { lockQuotes } from "./quote-billing.ts";
  * und Einheit. Jede Position behält ihren Lieferschein (invoice_lines.delivery_note_id). Der Leistungszeitraum reicht vom
  * ersten bis zum letzten Lieferdatum (§ 14 Abs. 4 Satz 1 Nr. 6 UStG).
  *
- * Bestellnummer (BT-13), Auftragsnummer (BT-14) und Lieferschein (BT-16) gibt es in EN 16931 je Rechnung höchstens einmal:
- * Sie stehen nur da, wenn sie für alle Positionen gelten.
+ * Die Referenzen (BT-11 bis BT-19) gibt es in EN 16931 je Rechnung höchstens einmal: Sie stehen nur da, wenn sie für alle
+ * Positionen gelten (referencesFromDeliveryNotes).
  */
 
 const NOTE_MAX = 2000;
@@ -102,6 +105,8 @@ const freeTax = (contact: Contact, company: { kleinunternehmer: boolean }): Pick
 const taxDiffers = (a: Pick<Terms, "taxTreatment" | "taxDetails">, b: Pick<Terms, "taxTreatment" | "taxDetails">) =>
   a.taxTreatment !== b.taxTreatment || outgoingTaxDetailConflict(a.taxTreatment, a.taxDetails, b.taxDetails) !== null;
 
+const vergleichswert = (terms: Terms, key: keyof Terms) => (key === "taxDetails" ? vergleichbareSteuerangaben(terms.taxDetails) : JSON.stringify(terms[key]));
+
 function termsOf(
   confirmations: Confirmation[],
   quotes: (Quote | undefined)[],
@@ -136,7 +141,7 @@ function termsOf(
   const terms = all[0]!;
   const [first, ...others] = confirmations;
   for (const [i, other] of others.entries()) {
-    const differing = TERM_NAMES.filter(([key]) => JSON.stringify(terms[key]) !== JSON.stringify(all[i + 1]![key]));
+    const differing = TERM_NAMES.filter(([key]) => vergleichswert(terms, key) !== vergleichswert(all[i + 1]!, key));
     if (differing.length === 0) continue;
     const names = [...new Set(differing.map(([, name]) => name))].join(", ");
     throw new InvoiceError(
@@ -152,7 +157,14 @@ function termsOf(
       `Für Lieferscheine ohne Auftragsbestätigung gilt bei diesem Kunden eine andere Umsatzsteuer als in der Auftragsbestätigung ${first!.number}. Rechne sie getrennt ab.`,
     );
   }
-  return terms;
+  // Privatkunde im EU-Ausland (#3656): Eine Rechnung trägt nur eine Art der Leistung; fehlt die Antwort irgendwo, fragt sie neu
+  const antworten = all.map((t) => t.taxDetails?.euConsumer);
+  if (new Set(antworten.flatMap((a) => a?.supplyKind ?? [])).size > 1) {
+    throw new InvoiceError(
+      "Die Auftragsbestätigungen nennen verschiedene Arten der Leistung an Privatkunden im EU-Ausland. Rechne ihre Lieferscheine getrennt ab.",
+    );
+  }
+  return !hasFree && common(antworten) ? terms : { ...terms, taxDetails: ohneEuKunde(terms.taxDetails) };
 }
 
 /** Positionen eines Lieferscheins zur Bestätigung mit deren Preisen */
@@ -296,20 +308,6 @@ async function contactPersonOf(tx: Tx, contactId: string): Promise<string | null
   return vorgewaehlterAnsprechpartner(persons, contactId) || null;
 }
 
-/** Bestellung, Auftrag und Lieferschein der Rechnung; leer, sobald sie nicht für alle Lieferscheine gelten */
-function referencesOf(notes: BillingNote[], confirmations: Confirmation[]) {
-  const [only] = notes.length === 1 ? notes : [];
-  const sellerOrders = notes.map((note) => {
-    const confirmation = confirmations.find((c) => c.id === note.confirmationId);
-    return confirmation ? confirmation.document.references?.sellerOrder || confirmation.number : "";
-  });
-  return {
-    buyerOrderReference: common(notes.map((note) => note.document.references?.buyerOrder ?? "")) ?? "",
-    sellerOrderReference: common(sellerOrders) ?? "",
-    despatchAdviceReference: only?.number ?? "",
-  };
-}
-
 /** Rechnungsentwurf aus festgeschriebenen Lieferscheinen eines Kunden; die Lieferscheine bleiben, wie sie sind */
 export async function deliveryNotesToInvoice(actor: string, noteIds: string[], today: string): Promise<Invoice> {
   const ids = [...new Set(noteIds)];
@@ -352,7 +350,10 @@ export async function deliveryNotesToInvoice(actor: string, noteIds: string[], t
       format,
       intro: (await standardTexte("rechnung", letterheadProfileId, tx)).kopf,
       note: footer.length > NOTE_MAX ? "" : footer,
-      ...referencesOf(notes, confirmations),
+      ...referencesFromDeliveryNotes(
+        notes.map(({ number, confirmationId }) => ({ number, confirmation: confirmations.find((c) => c.id === confirmationId) })),
+        contact,
+      ),
       ...terms,
       groupedNumbering: common(notes.map((note) => note.document.groupedNumbering ?? false)) ?? false,
       deliveryAddress: common(notes.map((note) => note.document.deliveryAddress ?? null)) ?? null,

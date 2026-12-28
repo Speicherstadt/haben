@@ -2,7 +2,7 @@
 
 import { ganzOffen, gebuehrReferenzen, zahlungsReferenz } from "@haben/core";
 import { and, asc, gte, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import {
   bankDuplicateConfirmedSql,
   bankDuplicatePendingSql,
@@ -12,7 +12,7 @@ import {
   bankOhneAuszugSql,
 } from "../../db/bank-open.ts";
 import { STANDARD_SORTIERUNG, umsatzReihenfolge, type UmsatzSortierung } from "./umsatzliste.ts";
-import { bankTransactionMatch } from "./search.ts";
+import { bankTransactionMatch, type UmsatzSpalten } from "./search.ts";
 import { automatischZugeordnetSql } from "./auto-zuordnung-kennzeichen.ts";
 import { nichtPrivat, privat } from "./privat-kennzeichnung.ts";
 
@@ -58,21 +58,28 @@ function bedingungen(accountIds: string | readonly string[], filter: Transaction
 
 /** Filter und Suche der Umsatzliste, ohne das Konto */
 export function umsatzFilter(filter: TransactionFilter, suche: UmsatzSuche): SQL[] {
-  const { text: search, von, bis, richtung, dublette, ohneAuszug }: UmsatzSucheFelder = typeof suche === "string" ? { text: suche } : suche;
+  const { dublette, ohneAuszug } = suchfelder(suche);
   const conditions: SQL[] = [];
   if (filter === "offen") conditions.push(...offen());
   if (filter === "zugeordnet") conditions.push(sql`${openAmountSql} = 0`);
-  if (von) conditions.push(gte(schema.bankTransactions.bookingDate, von));
-  if (bis) conditions.push(lte(schema.bankTransactions.bookingDate, bis));
-  if (richtung === "zugang") conditions.push(sql`${schema.bankTransactions.amount} > 0`);
-  if (richtung === "abgang") conditions.push(sql`${schema.bankTransactions.amount} < 0`);
   if (dublette) conditions.push(bankDuplicatePendingSql);
   if (ohneAuszug) conditions.push(bankOhneAuszugSql);
+  return [...conditions, ...feldFilter(suche, schema.bankTransactions)];
+}
+
+const suchfelder = (suche: UmsatzSuche): UmsatzSucheFelder => (typeof suche === "string" ? { text: suche } : suche);
+
+/** Zeitraum, Richtung und Suchtext, für gebuchte und vorgemerkte Umsätze (vormerkungen.ts) */
+export function feldFilter(suche: UmsatzSuche, spalten: UmsatzSpalten): SQL[] {
+  const { text: search, von, bis, richtung } = suchfelder(suche);
+  const conditions: SQL[] = [];
+  if (von) conditions.push(gte(spalten.bookingDate, von));
+  if (bis) conditions.push(lte(spalten.bookingDate, bis));
+  if (richtung === "zugang") conditions.push(sql`${spalten.amount} > 0`);
+  if (richtung === "abgang") conditions.push(sql`${spalten.amount} < 0`);
   if (search.trim()) {
     // Wie die Schnellsuche, dazu der Betrag als Text („19.9“ findet 19,90 €)
-    conditions.push(
-      or(bankTransactionMatch(search), sql`(${schema.bankTransactions.amount}::numeric / 100)::text like ${`%${search.trim().replace(",", ".")}%`}`)!,
-    );
+    conditions.push(or(bankTransactionMatch(search, spalten), sql`(${spalten.amount}::numeric / 100)::text like ${`%${search.trim().replace(",", ".")}%`}`)!);
   }
   return conditions;
 }
@@ -154,9 +161,9 @@ export async function listTransactions(
  * Alle offenen Umsätze der nicht ausgeschlossenen Konten mit einem dieser offenen Beträge, ohne Grenze und ohne die, für
  * die es keine Vorschläge gibt (Dublettenverdacht, als privat gekennzeichnet): Sie teilen sich die Posten über diesen Betrag (#3739)
  */
-export async function offeneMitBetrag(betraege: readonly number[]) {
+export async function offeneMitBetrag(betraege: readonly number[], q: Db | Tx = db) {
   if (betraege.length === 0) return [];
-  return db
+  return q
     .select(spalten())
     .from(schema.bankTransactions)
     .where(
