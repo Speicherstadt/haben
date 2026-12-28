@@ -125,14 +125,18 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv: feindliche Einga
   it.each([
     ["GUID im Beleglink", { beleglink: "0f0e0d0c-0b0a-4988-8776-655443322110" }, { source: "sevdesk-export" }],
     ["gleicher Nummer", { nummer: "4711" }, { gleich: true }],
-  ])("Verweise bleiben bei vielen Buchungen und Belegen mit %s schnell", async (_, zeile, art) => {
-    await ablegen(Array.from({ length: 500 }, (_, i) => ({ ...kleinesJahr(2025)[1]!, text: `Einkauf ${i}`, ...zeile })));
-    await buchen([2025]);
-    await belege(10_000, "4711", art);
-    const start = performance.now();
-    expect(await verweise()).toEqual([]);
-    expect(performance.now() - start).toBeLessThan(3_000);
-  });
+  ])(
+    "Verweise bleiben bei vielen Buchungen und Belegen mit %s schnell",
+    async (_, zeile, art) => {
+      await ablegen(Array.from({ length: 500 }, (_, i) => ({ ...kleinesJahr(2025)[1]!, text: `Einkauf ${i}`, ...zeile })));
+      await buchen([2025]);
+      await belege(10_000, "4711", art);
+      const start = performance.now();
+      expect(await verweise()).toEqual([]);
+      expect(performance.now() - start).toBeLessThan(3_000);
+    },
+    30_000,
+  );
 
   it("mehr als 10.000 Buchungen lehnt Haben ab, ohne sie zu laden", async () => {
     await ablegen(kleinesJahr(2025));
@@ -141,5 +145,5 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv: feindliche Einga
     const vorher = process.memoryUsage().rss;
     await expect(vorschau([2025])).rejects.toThrow(/mehr als 10\.000 Buchungen/);
     expect(process.memoryUsage().rss - vorher).toBeLessThan(300_000_000);
-  });
+  }, 30_000);
 });

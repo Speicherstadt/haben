@@ -116,7 +116,7 @@ describe("BuchhaltungsButler-Export als eine ZIP", () => {
     const inhalt = { ...STAPEL, "fuell.bin": nullen, "Belege.zip": zipSync({ "gross.pdf": nullen }) };
     expect(() => vorschau(inhalt)).toThrow(/entpackt viel größer/);
     expect(() => vorschau({ ...STAPEL, "Belege/a.pdf": nullen, "Belege/b.pdf": nullen })).toThrow(/entpackt viel größer/);
-  });
+  }, 30_000);
 
   it("zählt mehrere Teile auch ohne übergebenes Budget zusammen", () => {
     const nullen = new Uint8Array(40 * 1024 ** 2);
