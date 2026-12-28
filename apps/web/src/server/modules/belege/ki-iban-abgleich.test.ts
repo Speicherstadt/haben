@@ -164,6 +164,36 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ geleseneIban: GELESENE_IBAN, ausGirocode: true });
   });
 
+  it("zeigt nach Korrektur und Neuerfassung weiterhin den Widerspruch zum gelesenen KI-Betrag", async () => {
+    const { girocodeVorschlag } = await import("./girocode-vorschlag.ts");
+    service.reply(() => ({ body: completion(JSON.stringify(antwort(null, null))) }));
+    const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE.replace("119.90", "119.00")) });
+    // Die KI hat 1.480,00 € gelesen. Im Formular auf die 119,00 € des GiroCodes berichtigen.
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Elbdruck GmbH",
+        supplierUstId: "",
+        supplierContactId: null,
+        invoiceNumber: "ED-2026-118",
+        documentDate: "2026-09-14",
+        dueDate: null,
+        category: "werbung",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10000, tax: 1900 }],
+        statedGross: 11900,
+      }),
+    );
+    const hinweis = async (beleg: string) => girocodeVorschlag((await documents.getDocument(beleg))!.document);
+    expect(await hinweis(id)).toMatchObject({ amount: 11900, andererBetrag: true });
+    await documents.bookDocument(actor, id);
+    await cancellation.cancelDocument(actor, id, { reason: "Falsche Kategorie" }, "2026-10-05");
+    const neu = await cancellation.reenterDocument(actor, id);
+    expect(await hinweis(neu)).toMatchObject({ amount: 11900, andererBetrag: true });
+  });
+
   it("behält die KI-Werte und zeigt die Widersprüche zum GiroCode auch bei bekannter KI-IBAN", async () => {
     service.reply(() => ({ body: completion(JSON.stringify(antwort(KONTAKT_IBAN, null))) }));
     const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE) });
