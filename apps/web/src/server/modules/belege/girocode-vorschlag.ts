@@ -38,7 +38,9 @@ export async function merkeGirocode(actor: string, id: string, bytes: Uint8Array
     if (!doc || doc.lockedAt || doc.extraction) return;
     // Auch bei unlesbarer Textebene die eigene Firma mit ihrem Konto nicht als Empfänger vorschlagen.
     const firma = await loadCompany(tx);
-    if (compactIban(firma.iban) === girocode.iban && [firma.name.trim(), firma.kontoinhaber.trim()].includes(girocode.name)) return;
+    // Wie girocodePayload auch geschützte und aufeinanderfolgende Leerzeichen zusammenfassen.
+    const name = (wert: string) => wert.trim().replace(/\s+/g, " ");
+    if (compactIban(firma.iban) === girocode.iban && [firma.name, firma.kontoinhaber].some((eigen) => name(eigen) === name(girocode.name))) return;
     const statedGross = doc.statedGross ?? (doc.currency === "EUR" && !doc.gross && !doc.extractedBy ? belegBetrag(girocode.amount) : null);
     await tx.update(schema.documents).set({ extraction: { girocode }, statedGross, updatedAt: new Date() }).where(eq(schema.documents.id, id));
   });
