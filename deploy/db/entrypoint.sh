@@ -164,7 +164,7 @@ upgrade() {
 finish() {
   local old_v="$1" old="$2"
   # Alte Anordnung: den alten Bestand aus der Wurzel des Volumes nach <alte Version>/docker räumen, damit er neben dem
-  # neuen liegt statt um ihn herum. PG_VERSION zuletzt: Bricht das Verschieben ab, macht der nächste Start hier weiter.
+  # neuen liegt statt um ihn herum. Ordner anderer Versionen bleiben stehen. PG_VERSION zuletzt: Bricht das Verschieben ab, macht der nächste Start hier weiter.
   if [ "$old" = "$base" ]; then
     local dest="$base/$old_v/docker" e
     if ! as_pg mkdir -p "$dest" || ! as_pg test -w "$dest" || [ -e "$dest/PG_VERSION" ]; then
@@ -173,7 +173,7 @@ finish() {
     fi
     for e in "$old"/* "$old"/.[!.]*; do
       [ -e "$e" ] || [ -L "$e" ] || continue
-      case "${e##*/}" in "$PG_MAJOR" | "$old_v" | PG_VERSION) continue ;; esac
+      case "${e##*/}" in [1-9][0-9] | PG_VERSION) continue ;; esac
       as_pg mv "$e" "$dest/" || log "$e bleibt liegen."
     done
     as_pg chmod 700 "$dest" || log "Die Rechte von $dest lassen sich nicht auf 700 setzen."

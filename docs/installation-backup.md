@@ -457,31 +457,38 @@ podman exec haben-db rm -rf /var/lib/postgresql/data/16     # Quadlets
 
 Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder. Endet der Container mitten im Upgrade, beginnt es beim nächsten Start von vorn.
 
-Ältere Fassungen von `haben-db` hielten nach einem solchen Abbruch den halben neuen Bestand für fertig: Haben startet dann nicht, oder es fehlen Daten. Der alte Bestand liegt noch im Volume. Beim Start steht dazu im Log:
+Ältere Fassungen von `haben-db` hielten nach einem solchen Abbruch den halben neuen Bestand für fertig: Haben startet dann nicht, oder es fehlen Daten. Das aktuelle Image meldet das beim Start:
 
 ```text
 haben-db: In /var/lib/postgresql/data/19/docker liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen.
+haben-db: Der alte Bestand liegt in /var/lib/postgresql/data/16/docker. Was zu tun ist: docs/installation-backup.md, Abschnitt PostgreSQL-Update.
 ```
 
-- **Haben läuft seit dem Upgrade nicht, oder es fehlen Daten:** Lösch den halben Bestand, dann läuft das Upgrade noch einmal. Was seitdem gebucht wurde, geht dabei verloren. Der Ordner heißt wie die Version im Hinweis, hier 19:
+Nur bei dieser Meldung gehst du so vor. Nennt sie eine ältere Version als die des Images, etwa 18, startet die Datenbank erst danach wieder; nimm dann in den Befehlen diese Version statt 19.
+
+- **Haben läuft nicht, oder es fehlen Daten:** Schieb den halben Bestand beiseite, dann läuft das Upgrade aus dem alten noch einmal. Was seit dem Abbruch gebucht wurde, fehlt danach in Haben und liegt nur noch in `19/halb`. Backups aus dieser Zeit bekommen einen [anderen Tag](#wenn-der-vergleich-abweicht).
 
     ```sh
     # Compose
     docker compose stop app db
-    docker compose run --rm db rm -rf /var/lib/postgresql/data/19
+    docker compose run --rm db mv /var/lib/postgresql/data/19/docker /var/lib/postgresql/data/19/halb
     docker compose up -d
 
     # Quadlets
     systemctl --user stop haben-app haben-db
-    podman run --rm -v haben-db:/var/lib/postgresql/data docker.io/tristanteu/haben-db:latest rm -rf /var/lib/postgresql/data/19
+    podman run --rm -v haben-db:/var/lib/postgresql/data docker.io/tristanteu/haben-db:latest mv /var/lib/postgresql/data/19/docker /var/lib/postgresql/data/19/halb
     systemctl --user start haben-app
+
+    # Kubernetes
+    kubectl -n haben scale deploy/haben --replicas=0
+    kubectl -n haben exec haben-db-0 -- mv /var/lib/postgresql/19/docker /var/lib/postgresql/19/halb
+    kubectl -n haben delete pod haben-db-0
+    kubectl -n haben scale deploy/haben --replicas=1
     ```
 
-- **Alle Daten sind da**, etwa weil du danach ein Backup eingespielt hast: Lösch auf demselben Weg nur `19/docker/pg_upgrade_output.d`, dann entfällt der Hinweis.
+    Unter Unraid stoppst du `haben` und `haben-db`, benennst `/mnt/user/appdata/haben/db/19/docker` in `halb` um und startest erst `haben-db`, dann `haben`. Läuft in Kubernetes der Pod der Datenbank nicht, setz `sts/haben-db` auf 0 und häng den Claim `haben-db` zum Umbenennen in einen Hilfs-Pod ein. Läuft Haben danach einwandfrei, kann `19/halb` weg.
 
-In Kubernetes liegt der Ordner unter `/var/lib/postgresql/19`. Lösch ihn im Pod `haben-db-0` und starte den Pod neu; läuft der Pod nicht, häng den Claim `haben-db` dafür in einen Hilfs-Pod ein.
-
-Stammt der halbe Bestand von einer älteren Version als der des Images, startet die Datenbank erst wieder, wenn das geklärt ist.
+- **Alle Daten sind da**, etwa weil du danach ein Backup eingespielt hast: Lösch auf demselben Weg nur `/var/lib/postgresql/data/19/docker/pg_upgrade_output.d` (in Kubernetes ohne `data/`), dann entfällt die Meldung.
 
 Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
 
