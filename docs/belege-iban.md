@@ -40,7 +40,6 @@ Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überwe
 
 - **Gilt für** GiroCode und SEPA-Datei und steht im Änderungsprotokoll; bevorzugt bleibt am Kontakt dieselbe.
 - **Gewählte entfällt:** Entfernst oder deaktivierst du die gewählte im Kontakt, geht die Überweisung an die bevorzugte; **Zum Überweisen** am Beleg und die Zeile unter **Überweisungen** weisen darauf hin.
-    - Nennt die E-Rechnung dann eine andere bekannte IBAN des Kontakts, geht die Überweisung an diese.
     - Nennt die E-Rechnung eine unbekannte IBAN, ist dann neu zu entscheiden.
 
 ## Abweichende IBAN auf PDF oder Foto
