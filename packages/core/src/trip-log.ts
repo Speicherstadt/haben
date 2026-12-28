@@ -137,6 +137,8 @@ export interface TripLogSummary {
   /** Erster und letzter aufgezeichneter Stand; davor und danach weiß Haben nichts über die Kilometer */
   first: { date: string; km: number } | null;
   last: { date: string; km: number } | null;
+  /** Tag des ersten Eintrags überhaupt, wenn er nach dem Beginn liegt, und des letzten, wenn er vor dem Ende liegt; sonst null */
+  coverage: { startsLate: string | null; endsEarly: string | null };
 }
 
 /** Einträge, die in den Zeitraum zählen: Eine Fahrt über das Ende hinaus zählt ganz in dem Zeitraum, in dem sie beginnt */
@@ -152,6 +154,8 @@ export function tripLogSummary(entries: readonly KindedSpan[], period: Zeitraum,
   const kmOf = (kind: TripKind) => sumKm(counted.filter((entry) => entry.kind === kind));
   const km = { betrieblich: kmOf("betrieblich"), betriebsstaette: kmOf("betriebsstaette"), privat: kmOf("privat") };
   const gaps = tripGaps(entries, period);
+  const sorted = sortTrips(entries);
+  const [begin, end] = [sorted[0]?.startDate, sorted.at(-1)?.endDate];
   const unrecorded = sumKm(gaps);
   const commuteIsBusiness = !isKapitalgesellschaft(rechtsform);
   const business = km.betrieblich + (commuteIsBusiness ? km.betriebsstaette : 0);
@@ -169,6 +173,7 @@ export function tripLogSummary(entries: readonly KindedSpan[], period: Zeitraum,
     moreThanHalf: business * 2 > total,
     first: first ? { date: first.startDate, km: first.startKm } : null,
     last: last ? { date: last.endDate, km: last.endKm } : null,
+    coverage: { startsLate: begin && begin > period.von ? begin : null, endsEarly: end && end < period.bis ? end : null },
   };
 }
 

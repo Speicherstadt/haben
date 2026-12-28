@@ -130,6 +130,7 @@ export async function privateUsePlan(q: Db | Tx, vehicle: Vehicle, input: Privat
   return {
     date: lastDay,
     km: { business, total, unrecorded, commute: summary.km.betriebsstaette },
+    coverage: summary.coverage,
     depreciation,
     acquisition,
     /** Privatanteil des ganzen Zeitraums */

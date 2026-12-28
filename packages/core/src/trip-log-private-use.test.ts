@@ -118,6 +118,8 @@ describe("Anschaffungskosten über den Berichtigungszeitraum (§ 10 Abs. 4 Satz 
   it("eine kürzere Nutzungsdauer verkürzt ihn, unter 500 € zählt der Kauf sofort", () => {
     expect(acquisitionInMonths({ ...kombi, usefulLifeMonths: 24 }, 2026, JAHR)).toBe(1_800_000);
     expect(acquisitionInMonths({ ...kombi, cost: 49_999 }, 2026, JAHR)).toBe(49_999);
+    // Auch bei einem Kauf nach dem 16.: Verteilt wird erst ab 500 €
+    expect(acquisitionInMonths({ ...kombi, acquisitionDate: "2026-12-20", cost: 49_999 }, 2026, [12])).toBe(49_999);
     expect(acquisitionInMonths({ ...kombi, cost: 50_000 }, 2026, JAHR)).toBe(10_000);
   });
 

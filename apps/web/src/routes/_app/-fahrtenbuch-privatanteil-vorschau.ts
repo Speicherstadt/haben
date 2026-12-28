@@ -38,10 +38,16 @@ function folge({ date, posting }: PrivateUsePlan): string {
 
 /** Folgen und was die Rechnung nicht enthält, je ein Absatz */
 export function vorschauHinweise(plan: PrivateUsePlan, hasReference: boolean): string[] {
-  const { km, reported } = plan;
+  const { km, reported, coverage } = plan;
   return [
     folge(plan),
     ...(reported ? ["Für diesen Zeitraum ist die Umsatzsteuer schon gemeldet. Gib danach eine berichtigte Meldung ab."] : []),
+    ...(coverage.startsLate
+      ? [`Das Fahrtenbuch beginnt erst am ${formatDate(coverage.startsLate)}. Hattest du das Fahrzeug schon davor, passt der Anteil nicht zu den Kosten.`]
+      : []),
+    ...(coverage.endsEarly
+      ? [`Der letzte Eintrag ist vom ${formatDate(coverage.endsEarly)}. Bist du danach noch gefahren, trag vor dem Buchen den Kilometerstand ein.`]
+      : []),
     ...(km.unrecorded > 0 ? [`${formatKm(km.unrecorded)} ohne Aufzeichnung zählen als privat.`] : []),
     ...(km.commute > 0
       ? [

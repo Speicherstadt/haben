@@ -153,6 +153,7 @@ describe("was an den Server geht", () => {
 const plan = (mehr: Partial<PrivateUsePlan> = {}): PrivateUsePlan => ({
   date: "2026-03-31",
   km: { business: 8_000, total: 10_000, unrecorded: 0, commute: 0 },
+  coverage: { startsLate: null, endsEarly: null },
   depreciation: 0,
   acquisition: 0,
   use: { withdrawal: 130_000, vatBase: 116_000, vat: 22_040 },
@@ -200,6 +201,13 @@ describe("Rückfragen", () => {
     expect(hinweise[2]).toContain("ohne Aufzeichnung zählen als privat");
     expect(hinweise[3]).toMatch(/^12\skm Wege zur Betriebsstätte zählen als betrieblich\. .*nicht abziehbar/);
     expect(hinweise[4]).toContain("keiner Anlage verknüpft");
+  });
+
+  it("sagt, wenn das Fahrtenbuch den Zeitraum nicht abdeckt", () => {
+    const hinweise = vorschauHinweise(plan({ coverage: { startsLate: "2026-02-10", endsEarly: "2026-03-05" } }), true);
+    expect(hinweise).toHaveLength(3);
+    expect(hinweise[1]).toMatch(/^Das Fahrtenbuch beginnt erst am 10\.02\.2026\./);
+    expect(hinweise[2]).toMatch(/^Der letzte Eintrag ist vom 05\.03\.2026\./);
   });
 
   it("nennt beim Storno dasselbe wie die Zeile", () => {

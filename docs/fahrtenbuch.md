@@ -63,12 +63,12 @@ Oben wählst du Monat, Quartal, Wirtschaftsjahr oder **Von–bis**. Haben zeigt 
 Führst du für ein betriebliches Fahrzeug ein Fahrtenbuch, kannst du statt der [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen) den privaten Teil der tatsächlichen Kosten als Entnahme ansetzen ([§ 6 Abs. 1 Nr. 4 Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Das geht im Einzelunternehmen und in der GbR; in GmbH und UG ist die private Nutzung Arbeitslohn.
 
 1. Klick auf der Karte **Privatanteil** auf **Privatanteil buchen** und wähl den Zeitraum. Er ist so lang wie deine Voranmeldung und lässt sich ab seinem letzten Tag buchen, wenn darin private Kilometer stehen.
-2. Trag die Kosten des Fahrzeugs in diesem Zeitraum ein, getrennt nach Kosten mit und ohne Vorsteuer. Haben sucht sie nicht selbst zusammen; die Summen findest du etwa unter **Konten**.
+2. Trag die Kosten des Fahrzeugs in diesem Zeitraum ein, getrennt nach Kosten mit und ohne Vorsteuer. Haben sucht sie nicht selbst zusammen; die Summen findest du etwa unter **Konten**. Kosten nur für Privatfahrten, etwa Maut im Urlaub, lässt du weg und buchst sie ganz als Privatentnahme; außergewöhnliche Kosten, etwa nach einem Unfall, ordnest du ebenso vorab der privaten oder betrieblichen Nutzung zu.
 3. Schreib unter **Herkunft der Kosten** dazu, woher die Summen stammen. Die Notiz bleibt mit der Buchung gespeichert.
 4. In der GbR wählst du den Gesellschafter, der das Fahrzeug privat nutzt. Die Entnahme zählt dann auf seinem [Kapitalkonto](gbr-kapitalkonten.md).
 5. **Berechnen** zeigt dir die Beträge. Gebucht wird erst mit **Buchen**.
 
-Haben rechnet mit den privaten Kilometern geteilt durch alle Kilometer des Zeitraums. Kilometer ohne Aufzeichnung zählen als privat.
+Haben rechnet mit den privaten Kilometern geteilt durch alle Kilometer des Zeitraums. Kilometer ohne Aufzeichnung zählen als privat. Fehlen Einträge am Anfang oder Ende des Zeitraums, weist Haben vor dem Buchen darauf hin.
 
 | | Entnahme | Umsatzsteuer (19 %, Kennzahl 81) |
 | --- | --- | --- |
@@ -104,6 +104,7 @@ Maßgeblich sind die Kilometer und Kosten des ganzen Jahres. Ab dem 31. Dezember
 - Pauschalen für Fahrten mit dem Privatfahrzeug bucht das Fahrtenbuch nicht, die trägst du unter [Pauschalen](pauschalen.md) ein.
 - Beim Privatanteil zählen Wege zur Betriebsstätte ganz als betrieblich. Den Teil ihrer Kosten, der über die Entfernungspauschale hinausgeht und deshalb nicht abziehbar ist ([§ 4 Abs. 5 Satz 1 Nr. 6 EStG](https://www.gesetze-im-internet.de/estg/__4.html)), rechnet Haben nicht.
 - Den Abzug für die Batterie bei Elektro- und Hybridautos, angeschafft vor 2023, rechnet Haben beim Privatanteil nicht.
-- Ist die AfA einer Anlage einmal gebucht, lässt sich die 1-%-Regel dort nicht mehr abwählen. Ein Wechsel zum Fahrtenbuch ist für sie dann nicht möglich.
+- Die 1-%-Regel gilt an einer Anlage für alle Jahre. Ist dort schon AfA oder ein Privatanteil gebucht, lässt sie sich weder ein- noch ausschalten. Ein Wechsel der Methode geht dann auch zum nächsten Jahr nicht.
+- In der GbR trifft eine Buchung einen Gesellschafter. Nutzen mehrere dasselbe Fahrzeug privat, teilt Haben den Privatanteil nicht zwischen ihnen auf.
 - Nach einem Tausch des Tachos legst du das Fahrzeug neu an: Einen niedrigeren Kilometerstand an einem späteren Tag lehnt Haben ab.
 - Fahrten aus einer App oder Tabelle kannst du nicht importieren.

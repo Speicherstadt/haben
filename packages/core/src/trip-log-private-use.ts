@@ -81,8 +81,10 @@ const SPREAD_FROM: Cents = 50_000;
  * Endet er vor dem 16., zählt der letzte Monat nicht, dafür der erste ganz. Das ist bei einer Anschaffung bis zum 16. so.
  */
 export function acquisitionInMonths(asset: TripLogAsset, year: number, months: readonly number[]): Cents {
-  const length = asset.cost < SPREAD_FROM ? 1 : Math.min(ADJUSTMENT_MONTHS, asset.usefulLifeMonths ?? ADJUSTMENT_MONTHS);
-  return spreadInMonths(asset, { date: asset.acquisitionDate, amount: asset.cost }, length, year, months);
+  const { acquisitionDate, cost, usefulLifeMonths } = asset;
+  if (cost < SPREAD_FROM) return spreadInMonths(asset, cost, { start: monthIndex(monthOfDate(acquisitionDate)), length: 1 }, year, months);
+  const length = Math.min(ADJUSTMENT_MONTHS, usefulLifeMonths ?? ADJUSTMENT_MONTHS);
+  return spreadInMonths(asset, cost, { start: adjustmentStart(acquisitionDate), length }, year, months);
 }
 
 /**
@@ -90,17 +92,19 @@ export function acquisitionInMonths(asset: TripLogAsset, year: number, months: r
  * Nutzungsdauer des Fahrzeugs kürzer ist (§ 15a Abs. 6 UStG, UStAE 15a.8 Abs. 1 mit Beispiel)
  */
 export function additionsInMonths(asset: TripLogAsset, additions: readonly { date: string; amount: Cents }[], year: number, months: readonly number[]): Cents {
-  return sum(additions.map((addition) => spreadInMonths(asset, addition, ADJUSTMENT_MONTHS, year, months)));
+  return sum(additions.map(({ date, amount }) => spreadInMonths(asset, amount, { start: adjustmentStart(date), length: ADJUSTMENT_MONTHS }, year, months)));
 }
 
+const adjustmentStart = (date: string) => monthIndex(monthOfDate(date)) + (Number(date.slice(8, 10)) <= 16 ? 0 : 1);
+
+/** `amount` gleichmäßig über `length` Monate ab dem Monat `start`; davon die aus `months` */
 function spreadInMonths(
   asset: TripLogAsset,
-  { date, amount }: { date: string; amount: Cents },
-  length: number,
+  amount: Cents,
+  { start, length }: { start: number; length: number },
   year: number,
   months: readonly number[],
 ): Cents {
-  const start = monthIndex(monthOfDate(date)) + (Number(date.slice(8, 10)) <= 16 ? 0 : 1);
   return sum(
     privateUseMonths(asset, year).map((month) => {
       const index = monthIndex({ year, month }) - start;

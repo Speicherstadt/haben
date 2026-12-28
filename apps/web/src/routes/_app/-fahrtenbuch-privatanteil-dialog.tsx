@@ -57,7 +57,8 @@ function KostenFelder({ eingabe, aendern, error, overview }: FelderProps) {
   return (
     <>
       <p className="small muted" style={{ margin: 0 }}>
-        Laufende Kosten sind etwa Strom oder Kraftstoff, Wartung, Versicherung und Steuer. Trag ein, was auf dieses Fahrzeug und diesen Zeitraum entfällt.
+        Laufende Kosten sind etwa Strom oder Kraftstoff, Wartung, Versicherung und Steuer. Trag ein, was auf dieses Fahrzeug und diesen Zeitraum entfällt, ohne
+        Kosten nur für Privatfahrten, etwa Maut im Urlaub.
         {overview.hasAsset && " Die AfA rechnet Haben dazu."}
       </p>
       <div className="form-row cols-2">
@@ -130,6 +131,36 @@ function zeitraumHinweis(period: VatPeriod, { postings }: PrivateUseOverview): s
     : "Trag die Kosten des ganzen Jahres ein.";
 }
 
+function Eingabefelder(felder: FelderProps) {
+  const { eingabe, aendern, error, overview } = felder;
+  const { year, periods, gbrPartners } = overview;
+  return (
+    <>
+      <Field label="Zeitraum" hint={zeitraumHinweis({ year, month: eingabe.month }, overview)}>
+        {(control) => (
+          <Select
+            {...control}
+            value={String(eingabe.month)}
+            options={periods.map((month) => ({ value: String(month), label: zeitraumName({ year, month }) }))}
+            onChange={(month) => aendern({ month: Number(month) })}
+          />
+        )}
+      </Field>
+      <KostenFelder {...felder} />
+      <AnsatzFelder {...felder} />
+      {gbrPartners && (
+        <GbrPartnerSelect
+          partners={gbrPartners}
+          value={eingabe.gbrPartnerNumber}
+          onChange={(gbrPartnerNumber) => aendern({ gbrPartnerNumber })}
+          error={error("partner")}
+        />
+      )}
+      <NotizFeld {...felder} />
+    </>
+  );
+}
+
 /** Privatanteil eines Zeitraums eingeben, rechnen lassen und nach der Rückfrage buchen */
 export function PrivatanteilDialog({
   fahrzeug,
@@ -149,7 +180,6 @@ export function PrivatanteilDialog({
   const [plan, setPlan] = useState<PrivateUsePlan | null>(null);
   const absenden = useRef<HTMLButtonElement>(null);
   const { form, error, check } = useSubmitCheck(privatanteilFehler(eingabe, overview));
-  const felder: FelderProps = { eingabe, aendern: (neu) => setEingabe((alt) => ({ ...alt, ...neu })), error, overview };
   const period = { year: overview.year, month: eingabe.month };
   const partner = overview.gbrPartners?.find((p) => p.number === eingabe.gbrPartnerNumber)?.name;
 
@@ -171,27 +201,7 @@ export function PrivatanteilDialog({
     <>
       <FormDialog open title={titel} onClose={onClose} gesperrt={busy}>
         <form ref={form} noValidate onSubmit={onSubmit} aria-label={titel}>
-          <Field label="Zeitraum" hint={zeitraumHinweis(period, overview)}>
-            {(control) => (
-              <Select
-                {...control}
-                value={String(eingabe.month)}
-                options={overview.periods.map((month) => ({ value: String(month), label: zeitraumName({ year: overview.year, month }) }))}
-                onChange={(month) => felder.aendern({ month: Number(month) })}
-              />
-            )}
-          </Field>
-          <KostenFelder {...felder} />
-          <AnsatzFelder {...felder} />
-          {overview.gbrPartners && (
-            <GbrPartnerSelect
-              partners={overview.gbrPartners}
-              value={eingabe.gbrPartnerNumber}
-              onChange={(gbrPartnerNumber) => felder.aendern({ gbrPartnerNumber })}
-              error={error("partner")}
-            />
-          )}
-          <NotizFeld {...felder} />
+          <Eingabefelder eingabe={eingabe} aendern={(neu) => setEingabe((alt) => ({ ...alt, ...neu }))} error={error} overview={overview} />
           <NoticeBanner notice={notice} />
           <div className="actions">
             <button type="button" className="btn" onClick={onClose} disabled={busy}>

@@ -114,6 +114,14 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch als Datei (Postgres, #1092)", () 
     expect((await archiv(2024)).files.size).toBe(0);
   });
 
+  it("hält privatanteil.csv frei, auch wenn ein Fahrzeug so heißt", async () => {
+    const { id } = await module.createVehicle(actor, {
+      ...{ name: "Privatanteil", licensePlate: "–", assignment: "privat", assetId: null, leasedVehicleId: null },
+    });
+    await trip(id, 0, 100, "2026-05-04");
+    expect([...(await archiv(2026)).files.keys()]).toEqual(["fahrtenbuch/Privatanteil-2.csv", "fahrtenbuch/Privatanteil-2.pdf"]);
+  });
+
   it("legt gebuchte Privatanteile mit ihrer Rechnung und Storno ins Jahresarchiv", async () => {
     const { tripLogPostingsFile } = await import("./export-fahrtenbuch.ts");
     const id = await vehicle("Kombi", "betrieblich");
