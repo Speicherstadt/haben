@@ -52,7 +52,7 @@ export function MailCard({ data }: { data: Pick<Detail, "quote" | "mails" | "sch
         kind="angebot"
         id={quote.id}
         mails={undelivered}
-        titel={(m) => (m.kind === "nachfassen" ? "Nachfassen" : "Angebot")}
+        titel={(m) => (m.kind === "nachfassen" ? "E-Mail zum Nachfassen" : "Angebot")}
         onDismissed={setMailNotice}
       />
       <MailLog mails={mails} />

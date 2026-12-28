@@ -23,8 +23,8 @@ describe("Suche nach Zustellberichten in den Einstellungen (#4222)", () => {
   it("ist ab Werk aus und nennt die Grenze", () => {
     const text = html({ bounceCheck: null });
     expect(checkbox(text)).not.toContain("checked");
-    expect(text).toContain("Ohne Meldung heißt nicht, dass die Mail angekommen ist.");
-    expect(text).not.toContain("Zuletzt durchgesehen");
+    expect(text).toContain("Keine Meldung heißt nicht, dass die E-Mail angekommen ist:");
+    expect(text).not.toContain("durchgesehen");
   });
 
   it("nennt eingeschaltet den letzten Lauf und, warum er scheiterte", () => {
@@ -32,5 +32,10 @@ describe("Suche nach Zustellberichten in den Einstellungen (#4222)", () => {
     expect(checkbox(text)).toContain("checked");
     expect(text).toContain("Zuletzt durchgesehen: 28.12.2026, 10:12.");
     expect(text).toContain("Suche nach Zustellberichten: Anmeldung abgelehnt.");
+    expect(text).toContain("Prüfe IMAP-Server, Benutzername und Passwort.");
+  });
+
+  it("sagt eingeschaltet, dass noch kein Lauf war", () => {
+    expect(html({ enabled: true, bounceCheck: null })).toContain("Noch nicht durchgesehen.");
   });
 });

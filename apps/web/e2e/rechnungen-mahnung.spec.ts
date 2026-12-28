@@ -527,7 +527,7 @@ test("Unzustellbare E-Mail: in den Einstellungen einschalten, Hinweis in „Zu e
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
   const melden = zugang.getByLabel("Unzustellbare Rechnungen, Angebote und Mahnungen melden");
   await expect(melden).not.toBeChecked();
-  await expect(melden).toHaveAccessibleDescription(/Ohne Meldung heißt nicht, dass die Mail angekommen ist\./);
+  await expect(melden).toHaveAccessibleDescription(/Keine Meldung heißt nicht, dass die E-Mail angekommen ist:/);
   await melden.check();
   await zugang.getByRole("button", { name: "Speichern" }).click();
   await expect(zugang.getByRole("status")).toHaveText("E-Mail-Zugang gespeichert.");
@@ -544,12 +544,12 @@ test("Unzustellbare E-Mail: in den Einstellungen einschalten, Hinweis in „Zu e
 
   await go("/");
   const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: `Rechnung ${invoice!.number} nicht zugestellt` });
-  await expect(aufgabe).toContainText("Nicht erreicht: chef@kaiwerk.example, gemeldet am ");
+  await expect(aufgabe).toContainText("Nicht erreicht: chef@kaiwerk.example, Zustellbericht vom ");
   await aufgabe.click();
   await page.waitForURL((url) => url.pathname === `/rechnungen/${invoice!.id}` && url.hash === "#mail-heading");
   await warteAufSeite(page);
   const karte = page.getByRole("region", { name: "Per E-Mail" });
-  const hinweis = karte.getByText(/Rechnung nicht zugestellt an chef@kaiwerk\.example \(gemeldet am /);
+  const hinweis = karte.getByText(/Rechnung nicht zugestellt an chef@kaiwerk\.example \(Zustellbericht vom /);
   await expect(hinweis).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
   await karte.getByRole("button", { name: "Abhaken" }).click();

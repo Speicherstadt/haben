@@ -28,7 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
     expect(await offen(u.rechnung)).toEqual([{ kind: "rechnung", recipients: [kunde] }]);
     const [invoice] = await u.sql`select number from invoices where id = ${u.rechnung.id}`;
     expect(await u.rechnungen.undeliveredMails()).toEqual([
-      { ...u.rechnung, dunning: false, number: invoice!.number, recipients: [kunde], reportedAt: expect.any(Date) },
+      { ...u.rechnung, mail: "rechnung", number: invoice!.number, recipients: [kunde], reportedAt: expect.any(Date) },
     ]);
     expect(await u.rechnungen.invoicesSentByMail()).toEqual(new Set([u.rechnung.id]));
 
@@ -68,7 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
     await bericht();
     await senden(u.rechnung);
     expect(await offen(u.rechnung)).toEqual([{ kind: "mahnung", recipients: [kunde] }]);
-    expect(await u.rechnungen.undeliveredMails()).toMatchObject([{ ...u.rechnung, dunning: true }]);
+    expect(await u.rechnungen.undeliveredMails()).toMatchObject([{ ...u.rechnung, mail: "mahnung" }]);
   });
 
   it("steht am Angebot, bis man es erneut sendet oder nachfasst", async () => {
@@ -77,9 +77,20 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
     await bericht();
     expect(await offen(quote)).toEqual([{ kind: "angebot", recipients: [kunde] }]);
     expect(await offen(u.rechnung)).toEqual([]);
-    expect(await u.rechnungen.undeliveredMails()).toMatchObject([{ ...quote, dunning: false }]);
+    expect(await u.rechnungen.undeliveredMails()).toMatchObject([{ ...quote, mail: "angebot" }]);
     await u.sql`insert into mail_log (kind, recipient, subject, ok, quote_id) values ('nachfassen', ${kunde}, 'Nachfassen', true, ${quote.id})`;
     expect(await offen(quote)).toEqual([]);
+  });
+
+  it("ist am Angebot erledigt, sobald eine Revision es ersetzt", async () => {
+    const quote = await angebot();
+    await senden(quote);
+    await bericht();
+    const revision = await u.rechnungen.copyQuote(actor, quote.id, "2026-05-12", true);
+    expect(await offen(quote)).toHaveLength(1);
+    await u.rechnungen.finalizeQuote(actor, revision.id);
+    expect(await offen(quote)).toEqual([]);
+    expect(await u.rechnungen.undeliveredMails()).toEqual([]);
   });
 
   it("lässt sich abhaken, aber nur am eigenen Beleg und nur, was die Seite zeigte", async () => {

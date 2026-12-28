@@ -18,12 +18,23 @@ function BounceCheck({ enabled, status }: { enabled: boolean; status: Data["boun
           Unzustellbare Rechnungen, Angebote und Mahnungen melden
         </label>
         <span id="bounce-check-hint" className="field-hint">
-          Haben sucht stündlich über den IMAP-Server im Posteingang nach Zustellberichten und ändert dort nichts. Nicht jeder Mailserver schickt einen: Ohne
-          Meldung heißt nicht, dass die Mail angekommen ist.
-          {status?.checkedAt && ` Zuletzt durchgesehen: ${formatDateTime(status.checkedAt)}.`}
+          Kommt eine E-Mail nicht an, steht das am Beleg und unter „Zu erledigen“. Haben sucht dafür stündlich im Posteingang nach Zustellberichten, den
+          automatischen Antworten der Mailserver, und ändert dort nichts.
+          <span style={{ display: "block" }}>
+            <strong>Keine Meldung heißt nicht, dass die E-Mail angekommen ist:</strong> Nicht jeder Mailserver schickt einen Bericht.
+          </span>
+          {enabled && (
+            <span style={{ display: "block" }}>
+              {status?.checkedAt ? `Zuletzt durchgesehen: ${formatDateTime(status.checkedAt)}.` : "Noch nicht durchgesehen."}
+            </span>
+          )}
         </span>
       </div>
-      {status?.lastError && <ErrorBanner title="Suche nach Zustellberichten" detail={status.lastError} />}
+      {status?.lastError && (
+        <ErrorBanner title="Suche nach Zustellberichten" detail={status.lastError}>
+          Bis sie gelingt, meldet Haben keine unzustellbaren E-Mails. Prüfe IMAP-Server, Benutzername und Passwort.
+        </ErrorBanner>
+      )}
     </>
   );
 }

@@ -11,17 +11,26 @@ import { documentOf, type MailDocument } from "./scheduled-mail.ts";
 
 const { invoices, mailBounces, mailLog, quotes } = schema;
 const later = alias(mailLog, "later_mail");
+const revision = alias(quotes, "revision");
 
-/** Nachfassen schickt das Angebot noch einmal mit (#4052) */
-const subjectOf = (log: typeof mailLog | typeof later) => sql`case ${log.kind} when 'nachfassen' then 'angebot' else ${log.kind} end`;
+/** Was hinausging; Nachfassen schickt das Angebot noch einmal mit (#4052) */
+const subjectOf = (log: typeof mailLog | typeof later) =>
+  sql<"rechnung" | "mahnung" | "ratenzahlung" | "angebot">`case ${log.kind} when 'nachfassen' then 'angebot' else ${log.kind} end`;
 
 /**
  * Weder abgehakt noch durch einen erneuten Versand überholt. Erneut ist eine Mail nach dem Bericht, auch wenn Haben ihn erst danach las:
- * Er liegt im eigenen Postfach. `least`, falls die Uhr des Mailservers vorgeht.
+ * Er liegt im eigenen Postfach. `least`, falls die Uhr des Mailservers vorgeht. Ein durch eine Revision ersetztes Angebot geht nicht mehr
+ * hinaus, sein Hinweis ist mit ihr erledigt.
  */
 const isOpen = () =>
   and(
     isNull(mailBounces.dismissedAt),
+    notExists(
+      db
+        .select({ id: revision.id })
+        .from(revision)
+        .where(and(eq(revision.replacesQuoteId, mailLog.quoteId), eq(revision.status, "final"))),
+    ),
     notExists(
       db
         .select({ id: later.id })
@@ -65,7 +74,7 @@ export async function undeliveredMails() {
     .select({
       invoiceId: mailLog.invoiceId,
       quoteId: mailLog.quoteId,
-      dunning: sql<boolean>`${mailLog.kind} = 'mahnung'`,
+      mail: subjectOf(mailLog),
       number: sql<string>`coalesce(${invoices.number}, ${quotes.number})`,
       recipients: sql<string[]>`array_agg(distinct ${mailBounces.recipient})`,
       reportedAt: sql<Date>`max(${mailBounces.reportedAt})`.mapWith(mailBounces.reportedAt),
@@ -75,7 +84,7 @@ export async function undeliveredMails() {
     .leftJoin(invoices, eq(invoices.id, mailLog.invoiceId))
     .leftJoin(quotes, eq(quotes.id, mailLog.quoteId))
     .where(isOpen())
-    .groupBy(mailLog.invoiceId, mailLog.quoteId, sql`${mailLog.kind} = 'mahnung'`, invoices.number, quotes.number)
+    .groupBy(mailLog.invoiceId, mailLog.quoteId, subjectOf(mailLog), invoices.number, quotes.number)
     .orderBy(sql`max(${mailBounces.reportedAt})`);
   return rows.map(({ invoiceId, quoteId, ...rest }) => ({ ...documentOf({ invoiceId, quoteId }), ...rest }));
 }

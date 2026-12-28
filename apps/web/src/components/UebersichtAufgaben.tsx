@@ -126,14 +126,16 @@ export function mailAufgaben(mails: UnsentMail[]): Todo[] {
   }));
 }
 
+const UNDELIVERED_TITLE = { rechnung: "Rechnung", mahnung: "Mahnung zu", ratenzahlung: "Ratenzahlung zu", angebot: "Angebot" };
+
 /** Mails, die laut Zustellbericht nicht ankamen (#4222) */
 export function undeliveredAufgaben(
-  mails: (Pick<UnsentMail, "kind" | "id" | "number"> & { dunning: boolean; recipients: string[]; reportedAt: Date })[],
+  mails: (Pick<UnsentMail, "kind" | "id" | "number"> & { mail: keyof typeof UNDELIVERED_TITLE; recipients: string[]; reportedAt: Date })[],
 ): Todo[] {
   return mails.map((m) => ({
-    id: `undelivered-${m.dunning ? "mahnung" : m.kind}-${m.id}`,
-    title: `${m.dunning ? "Mahnung zu" : m.kind === "angebot" ? "Angebot" : "Rechnung"} ${m.number} nicht zugestellt`,
-    detail: `Nicht erreicht: ${m.recipients.join(", ")}, gemeldet am ${formatDate(m.reportedAt)}`,
+    id: `undelivered-${m.mail}-${m.id}`,
+    title: `${UNDELIVERED_TITLE[m.mail]} ${m.number} nicht zugestellt`,
+    detail: `Nicht erreicht: ${m.recipients.join(", ")}, Zustellbericht vom ${formatDate(m.reportedAt)}`,
     action: "Öffnen",
     tone: "warn",
     to: m.kind === "angebot" ? "/angebote/$id" : "/rechnungen/$id",
