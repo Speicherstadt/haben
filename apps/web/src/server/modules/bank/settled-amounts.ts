@@ -45,16 +45,18 @@ export async function invoiceTaxSharesWithRecorded(
 ): Promise<{ shares: TaxShare[]; recorded: TaxShare[]; stornierte?: string }> {
   const { settled, bisher, nachVerrechnungen, stornierte } = await erfasstAuf(tx, invoiceId, totals);
   const recorded = bisher.flatMap((b) => b.shares);
-  const zurueck = stornierte ? await zuErstatten(tx, stornierte) : undefined;
   const anteile = (mix: InvoiceTotals) => settlementTaxShares(mix, settled, recorded, amount);
-  if (!stornierte && amount > 0 && totals.gross > 0) {
+  // Vor der Verrechnung erkennt recordedTaxShares Zahlung und Erstattung nur mit allen Sätzen des jeweiligen Belegs.
+  if (stornierte) {
+    const zurueck = await zuErstatten(tx, stornierte);
+    if (zurueck) return { shares: mitAllenSaetzen(totals, anteile(zurueck)), recorded, stornierte };
+  } else if (amount > 0 && totals.gross > 0) {
     const { korrekturen, korrekturTotals } = await aktuelleKorrekturen(tx, invoiceId);
     const nachOffenen = nachOffenenKorrekturen(totals, korrekturen, korrekturTotals);
     const rest = nachOffenen && nachOffenen !== totals && nachVerrechnungen(nachOffenen);
-    // Vor der Verrechnung erkennt recordedTaxShares die Zahlung nur mit allen Sätzen der Rechnung.
     if (rest && settled + amount <= rest.gross) return { shares: mitAllenSaetzen(totals, anteile(rest)), recorded };
   }
-  return { shares: anteile(zurueck ?? nachVerrechnungen(totals)), recorded, stornierte: zurueck && stornierte };
+  return { shares: anteile(nachVerrechnungen(totals)), recorded };
 }
 
 /**
