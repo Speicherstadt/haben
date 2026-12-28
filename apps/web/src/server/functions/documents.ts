@@ -73,7 +73,7 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import { assetsOfDocument, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { documentPageAssets, buchungenZu } from "../modules/buchhaltung/index.ts";
 import { db } from "../db/index.ts";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
@@ -163,8 +163,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       navigation: await documentNavigation(data),
       // Weiterberechnungen an Kunden (#1519), nur am gebuchten Beleg
       weiterberechnung: result.document.lockedAt ? await rechargesOfDocument(data, result.document.replacesDocumentId) : null,
-      // Beim Buchen entstandene Anlagen (#1469), je mit Link im Menü
-      anlagen: await assetsOfDocument(data),
+      // Beim Buchen entstandene (#1469) oder ergänzte Anlagen, je mit Link im Menü, und die zur Wahl (#3938)
+      ...(await documentPageAssets(data, result.document.lockedAt !== null)),
       privateShares: company.privateShares,
       rechtsform: company.rechtsform,
       // GbR: Gesellschafter zur Wahl beim Buchen eines privat bezahlten Belegs oder Privatanteils (#2540)

@@ -1,5 +1,5 @@
 {
-  "id": "bae1ce12-8a61-488c-a539-f6ce6888045f",
+  "id": "86c0fa92-8f34-4db5-8583-ce27c3d6e717",
   "prevId": "a36614fc-a077-4a55-89c9-3dee51095c10",
   "version": "7",
   "dialect": "postgresql",
@@ -2469,6 +2469,136 @@
         "articles_arbeitsanteil_betrag": {
           "name": "articles_arbeitsanteil_betrag",
           "value": "\"articles\".\"arbeitsanteil_betrag\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.asset_additions": {
+      "name": "asset_additions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_asset_number": {
+          "name": "document_asset_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "asset_additions_document": {
+          "name": "asset_additions_document",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_asset_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_additions_asset": {
+          "name": "asset_additions_asset",
+          "columns": [
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "asset_additions_asset_id_assets_id_fk": {
+          "name": "asset_additions_asset_id_assets_id_fk",
+          "tableFrom": "asset_additions",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "asset_additions_document_id_documents_id_fk": {
+          "name": "asset_additions_document_id_documents_id_fk",
+          "tableFrom": "asset_additions",
+          "tableTo": "documents",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "asset_additions_amount_positive": {
+          "name": "asset_additions_amount_positive",
+          "value": "\"asset_additions\".\"amount\" > 0"
+        },
+        "asset_additions_document_asset_number": {
+          "name": "asset_additions_document_asset_number",
+          "value": "\"asset_additions\".\"document_asset_number\" >= 1"
         }
       },
       "isRLSEnabled": false
@@ -10140,193 +10270,6 @@
         "document_iban_decisions_bestaetigt": {
           "name": "document_iban_decisions_bestaetigt",
           "value": "\"document_iban_decisions\".\"kontakt_iban\" is not null or \"document_iban_decisions\".\"wahl\" = 'e-rechnung'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.document_recharges": {
-      "name": "document_recharges",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit": {
-          "name": "unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cost_cents": {
-          "name": "cost_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_price_cents": {
-          "name": "unit_price_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "document_recharges_document": {
-          "name": "document_recharges_document",
-          "columns": [
-            {
-              "expression": "document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "document_recharges_contact": {
-          "name": "document_recharges_contact",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "document_recharges_invoice": {
-          "name": "document_recharges_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "document_recharges_document_id_documents_id_fk": {
-          "name": "document_recharges_document_id_documents_id_fk",
-          "tableFrom": "document_recharges",
-          "tableTo": "documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "document_recharges_contact_id_contacts_id_fk": {
-          "name": "document_recharges_contact_id_contacts_id_fk",
-          "tableFrom": "document_recharges",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "document_recharges_invoice_id_invoices_id_fk": {
-          "name": "document_recharges_invoice_id_invoices_id_fk",
-          "tableFrom": "document_recharges",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_recharges_quantity": {
-          "name": "document_recharges_quantity",
-          "value": "\"document_recharges\".\"quantity\" > 0"
-        },
-        "document_recharges_cost": {
-          "name": "document_recharges_cost",
-          "value": "\"document_recharges\".\"cost_cents\" > 0"
-        },
-        "document_recharges_unit_price": {
-          "name": "document_recharges_unit_price",
-          "value": "\"document_recharges\".\"unit_price_cents\" > 0"
         }
       },
       "isRLSEnabled": false

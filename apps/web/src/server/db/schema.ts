@@ -3751,8 +3751,11 @@ export const extractionKey = pgTable(
   (t) => [check("extraction_key_single_row", sql`${t.id} = 1`)],
 );
 
-/** Angaben zu einer Anlage, die beim Buchen eines Belegs entsteht */
-export type DocumentAsset = { name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null };
+/**
+ * Angaben zu einer Anlage, die beim Buchen eines Belegs entsteht. Mit `assetId` erhöht der Beleg stattdessen die
+ * Anschaffungskosten dieser vorhandenen (#3938); die übrigen Angaben sind dann ihre
+ */
+export type DocumentAsset = { name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null; assetId?: string | undefined };
 
 /**
  * Belege (Eingangsrechnungen, Quittungen). Die Datei liegt im Dateisystem unter ihrem SHA-256;
@@ -6789,6 +6792,36 @@ export const assets = pgTable(
     index("assets_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("assets_account_trgm_idx").using("gin", sql`haben_unaccent(${t.account}) gin_trgm_ops`),
     index("assets_note_trgm_idx").using("gin", sql`haben_unaccent(${t.note}) gin_trgm_ops`),
+  ],
+);
+
+/**
+ * Nachträgliche Anschaffungskosten einer Anlage (#3938) aus einem späteren Beleg, nur anhängen. `assets.cost` bleibt der
+ * ursprüngliche Betrag; gebuchte Jahre lehnt der Trigger haben_reject_booked_addition ab.
+ */
+export const assetAdditions = pgTable(
+  "asset_additions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => assets.id),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id),
+    /** Welches Anlagegut des Belegs, wie `assets.document_asset_number` */
+    documentAssetNumber: smallint("document_asset_number").notNull(),
+    /** Buchungstag des Belegs; sein Wirtschaftsjahr ist das erste mit höherer AfA */
+    date: date("date", { mode: "string" }).notNull(),
+    /** Netto, ohne Vorsteuerabzug brutto, wie `assets.cost` */
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("asset_additions_amount_positive", sql`${t.amount} > 0`),
+    check("asset_additions_document_asset_number", sql`${t.documentAssetNumber} >= 1`),
+    uniqueIndex("asset_additions_document").on(t.documentId, t.documentAssetNumber),
+    index("asset_additions_asset").on(t.assetId),
   ],
 );
 

@@ -54,7 +54,7 @@ export function cancellationIssues(doc: Pick<Document, "lockedAt" | "lexofficeVo
   if (doc.lexofficeVoucherId) return ["Aus einem Umzug übernommene Belege sind im bisherigen Programm gebucht und lassen sich hier nicht stornieren."];
   // Die Anlage aus dem Beleg bleibt im Verzeichnis und würde weiter abgeschrieben; ihr Abgang gehört ins Anlagenverzeichnis
   if (belegKategorie(positionen) === "anlage")
-    return ["Belege zu Anlagegütern lassen sich nicht stornieren. Erfasse stattdessen den Abgang im Anlagenverzeichnis."];
+    return ["Belege zu Anlagegütern lassen sich nicht stornieren. Scheidet das Anlagegut aus, erfasse den Abgang im Anlagenverzeichnis."];
   return [];
 }
 
