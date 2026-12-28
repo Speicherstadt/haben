@@ -60,7 +60,7 @@ Haben rechnet die EÜR nach § 4 Abs. 3 EStG: Es zählt, wann Geld fließt, nich
 | Anlagenverzeichnis | Jahr laut Abschreibungsplan | AfA, Sofortabschreibung GWG, Auflösung Sammelposten, Restbuchwert bei Abgang ([Anlagen und AfA](anlagen.md)) |
 | Entnahme einer Anlage | Abgangsdatum | Entnahmewert als „Veräußerung oder Entnahme von Anlagevermögen“, die Umsatzsteuer darauf als „Umsatzsteuer auf unentgeltliche Wertabgaben“ ([Entnahme](anlagen.md#entnahme)) |
 
-Bei Teilzahlungen teilt Haben die Zahlung im Verhältnis der Rechnung bzw. des Belegs auf Netto und Steuer je Steuersatz auf, nach der [Verrechnung einer Korrektur](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) im Verhältnis dessen, was von der Rechnung bleibt. Der Anteil einer [Kaution](rechnungen.md#kaution) zählt nicht. Eine aufgehobene Zuordnung hebt die Zahlung in derselben EÜR-Position auf, auch eine Umsatzsteuerzahlung; sie zählt nicht als Erstattung des Finanzamts ([amtliche Anleitung EÜR 2025, Zeilen 18 und 58](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025)).
+Teilzahlungen verteilt Haben wie die Rechnung oder den Beleg auf Netto und Steuer je Steuersatz. Bei einer [Korrektur](rechnungen-korrigieren.md#zahlung-bei-offener-korrektur) kann schon vor der Verrechnung das verbleibende Entgelt zählen. Der Anteil einer [Kaution](rechnungen.md#kaution) zählt nicht. Eine aufgehobene Zuordnung hebt die Zahlung in derselben EÜR-Position auf, auch eine Umsatzsteuerzahlung; sie zählt nicht als Erstattung des Finanzamts ([amtliche Anleitung EÜR 2025, Zeilen 18 und 58](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025)).
 
 Raten rechnet Haben über alle Zahlungen fort, auch über den Jahreswechsel: Ist alles bezahlt, ergeben sie auf den Cent die gebuchten Beträge.
 
@@ -117,9 +117,9 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 Hat eine Rechnung eine Korrektur, teilt die EÜR ihre Einnahmen so auf Netto und Umsatzsteuer auf wie die Voranmeldung, auch mit Skonto oder Forderungsausfall:
 
 - **Ist**, bei Soll auch [Anzahlungen vor Leistung](rechnungen.md#abschlags--und-schlussrechnung): Die Voranmeldung meldet die Zahlungen, die EÜR teilt jede genauso auf.
-- **Soll:** Die Voranmeldung meldet Rechnung, Korrektur und [Ausbuchung](rechnungen-korrigieren.md#ausbuchen). Eine Zahlung vor der [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) ist dagegen noch nach der ganzen Rechnung aufgeteilt, auch auf die zurückgenommene Position. Den Unterschied berichtigt Haben an dem Tag, an dem die Rechnung erledigt ist, etwa durch die Verrechnung. Liegt er in einem späteren Jahr als die Zahlung, bleibt das Jahr der Zahlung, wie es war.
+- **Soll** erfasst Rechnung, Korrektur und [Ausbuchung](rechnungen-korrigieren.md#ausbuchen) in der Voranmeldung. Ist eine Zahlung noch nach der ganzen Rechnung aufgeteilt, berichtigt Haben den Unterschied in der EÜR an dem Tag, an dem die Rechnung erledigt ist, etwa durch die [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung). Liegt er in einem späteren Jahr, bleibt das Jahr der Zahlung unverändert.
 
-Beispiel bei Soll: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto. Eine Korrektur nimmt die 100,00 € zurück, der Kunde zahlt 1.190,00 €, danach verrechnest du Rechnung und Korrektur.
+Bei Soll zahlt der Kunde im folgenden Beispiel 1.190,00 € auf eine Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto. Erst danach nimmst du die 100,00 € mit einer Korrektur zurück und verrechnest sie.
 
 | | Netto | Umsatzsteuer |
 | --- | --- | --- |

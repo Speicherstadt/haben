@@ -101,13 +101,21 @@ Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach den Entgelten, die 
 
 Eine erstattete Korrektur zählt dabei nicht mit, wenn sie einen Steuersatz hat, den die Rechnung nicht hat. Ebenso, wenn du mehr erstattet hast, als der Kunde bezahlt hat, und insgesamt mehr ausbuchst, als die Rechnung nach der Korrektur beträgt.
 
-Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung aufgeteilt. Das gleicht erst die nächste Zahlung nach der Verrechnung aus: Verrechne die Korrektur also, bevor du die Restzahlung zuordnest. Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
-
 **Korrektur erstattet, bei Ist:** Buche Skonto oder Forderungsausfall vor der Restzahlung oder zusammen mit ihr, im Bankabgleich mit **Rest … als Skonto** oder **Rest … als Forderungsausfall**. Eine einzeln gebuchte Zahlung verteilt Haben nach der vollen Rechnung auf Steuersätze und [Kostenstellen](buchhaltung.md#kostenstellen). Eine Ausbuchung danach berichtigt das nicht, und der Abgleich im Journal nennt es nicht. Ist es schon passiert, hebst du beide auf und buchst sie zusammen neu ([So hebst du auf und buchst neu](#verrechnen-ohne-zahlung)).
 
 Ältere Versionen haben eine Ausbuchung nach einer Korrektur oft falsch auf die Steuersätze verteilt, vor allem nach einer Teilzahlung, einer Erstattung oder mit einem neuen Steuersatz der Korrektur. Haben ändert sie nicht von selbst. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt sie als „(Ausbuchung nach der Korrektur): Entgelt zu …“. Bei Ist meldet erst die nächste Zahlung die Umsatzsteuer falsch; danach nennt er stattdessen die Zahlungen des Jahres als „(Zahlung nach der Ausbuchung): Entgelt zu …“. Zum Berichtigen hebst du die Ausbuchung und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu ([So hebst du auf und buchst neu](#verrechnen-ohne-zahlung)).
 
 Ältere Versionen haben Skonto und Forderungsausfall nach einer erstatteten Korrektur, bei Ist auch die Zahlung dazu, falsch auf die [Kostenstellen](buchhaltung.md#kostenstellen) verteilt, wenn die Korrektur die Position einer Kostenstelle ganz oder teilweise zurückgenommen oder umgehängt hat. Der Abgleich nennt das nicht. Zum Berichtigen hebst du die Ausbuchung auf, bei Ist auch die Zahlung, und buchst neu, bei Ist beides in einem Schritt ([So hebst du auf und buchst neu](#verrechnen-ohne-zahlung)).
+
+### Zahlung bei offener Korrektur
+
+Buchst du eine Zahlung über Bank oder Kasse, verteilt Haben sie schon vor der [Verrechnung](#verrechnen-ohne-zahlung) nach den verbleibenden Entgelten. Das gilt, solange die Zahlungen zusammen höchstens den Rest nach der Korrektur decken. **Führt die Korrektur einen neuen Steuersatz ein, verrechne sie zuerst.**
+
+Von 1.000,00 € zu 19 % und 100,00 € zu 7 % netto nimmst du 50,00 € zu 7 % zurück. Der Kunde zahlt 1.218,63 € mit 2 % Skonto. Ob du zuerst die Zahlung buchst oder zuerst verrechnest, nach dem Ausbuchen bleiben 980,00 € zu 19 % und 49,00 € zu 7 % netto, zusammen 189,63 € Umsatzsteuer.
+
+Zahlt der Kunde **mehr als den korrigierten Rest**, verteilt Haben den insgesamt gezahlten Betrag weiter nach der vollen Rechnung (mit Steuerberatung abstimmen). Bei Ist mindert erst die Erstattung die vereinnahmte Umsatzsteuer (§ 13 Abs. 1 Nr. 1 Buchst. b und § 17 Abs. 1 UStG).
+
+Eine Zahlung, die du vor der Korrektur oder mit einer älteren Version gebucht hast, behält ihre Aufteilung. Bei Ist gleicht die nächste Zahlung auf den korrigierten Rest den Unterschied aus. Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
 
 ## Verrechnen ohne Zahlung
 
