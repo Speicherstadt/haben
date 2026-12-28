@@ -1,4 +1,4 @@
-import { type Cents, type Kontenrahmen, lohnBuchung, lohnStornoBuchung, monatsgrenzen, monatsname } from "@haben/core";
+import { type Cents, type Kontenrahmen, lohnBuchung, lohnStornoBuchung, monatsgrenzen, monatsname, type TaxCode } from "@haben/core";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -48,7 +48,7 @@ async function buchungDer(q: Db | Tx, payslipId: string) {
  * Gegenbuchung beim Storno. Eine Abrechnung, die vor der Lohnbuchung festgeschrieben wurde, hat keine Buchung; dann gibt
  * es nichts zurückzunehmen.
  */
-export async function bucheStorno(tx: Tx, p: Abrechnung, stornoTag: string): Promise<void> {
+export async function bucheStorno(tx: Tx, p: Pick<Abrechnung, "id">, stornoTag: string): Promise<void> {
   const entry = await buchungDer(tx, p.id);
   if (!entry) return;
   const lines = await tx.select().from(schema.journalLines).where(eq(schema.journalLines.entryId, entry.id));
@@ -58,8 +58,10 @@ export async function bucheStorno(tx: Tx, p: Abrechnung, stornoTag: string): Pro
     sourceType: "lohn",
     sourceId: p.id,
     reversesId: entry.id,
-    // Lohnbuchungen haben keinen Steuerschlüssel (lohnBuchung)
-    lines: lohnStornoBuchung(lines.map((l) => ({ account: l.account, debit: l.debit, credit: l.credit, taxCode: null }))),
+    // Mit Steuerschlüssel und Bemessung, damit der Storno auch die Umsatzsteuer auf einen Sachbezug zurücknimmt (#2293)
+    lines: lohnStornoBuchung(
+      lines.map((l) => ({ account: l.account, debit: l.debit, credit: l.credit, taxCode: l.taxCode as TaxCode | null, basis: l.basis })),
+    ),
   });
 }
 
