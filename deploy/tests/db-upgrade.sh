@@ -83,7 +83,7 @@ case "$1" in halb | kette | abbruch-*)
 esac
 case "$1" in
   versioniert)
-    mkdir -p "/daten/$PG_MAJOR/docker/rest"
+    mkdir -p "/daten/$PG_MAJOR/"{docker,unfertig}/rest
     chown -R postgres:postgres "/daten/$PG_MAJOR"
     chown root:root "/daten/$PG_MAJOR"
     chmod 700 "/daten/$PG_MAJOR"
