@@ -8,6 +8,8 @@ import {
   LOHN_KONTO_NAMEN,
   mitGeldkontoName,
   pauschaleKontoNamen,
+  PERSONENKONTO_LABEL,
+  personenkontoRolle,
   PRIVATE_USE_ACCOUNT_NAMES,
   SACHENTNAHME_KONTO_NAMEN,
   STEUER_KONTO_NAMEN,
@@ -17,10 +19,10 @@ import {
   type Kontenrahmen,
 } from "@haben/core";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { ownAccountName, ownAccountNames, refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { importArchivbelege, importeZumArchivbeleg } from "./archivbeleg-verweis.ts";
 import { loadGeldkontoNamen } from "./geldkonto-namen.ts";
 import { bilanzBeginn } from "./ledger-zeitraum.ts";
 
@@ -80,7 +82,8 @@ export function accountName(kontenrahmen: Kontenrahmen, account: string): string
   const name = ACCOUNT_NAMES[kontenrahmen][account] ?? EXTRA_NAMES[kontenrahmen][account] ?? ownAccountName(kontenrahmen, account);
   // Ein eigenes Sachkonto eines Bankkontos (1201 …, #1853) heißt wie die Bank
   if (name === undefined && istBankSachkonto(kontenrahmen, account)) return ACCOUNT_NAMES[kontenrahmen][ACCOUNTS[kontenrahmen].bank] ?? "";
-  return name ?? "";
+  const rolle = personenkontoRolle(account);
+  return name ?? (rolle ? PERSONENKONTO_LABEL[rolle] : "");
 }
 
 /** Alle Konten mit Namen, die Haben kennt, z. B. als Hilfe beim Erfassen einer manuellen Buchung */
@@ -144,30 +147,6 @@ async function zuordnungsUmsaetze(ids: string[]): Promise<Map<string, string>> {
 }
 
 /**
- * Übernommene Buchung und ihr Beleg im Archiv (#2651): Quelle einer Buchung mit Herkunft „Import“ ist ihre Zeile in
- * external_imports; deren `beleg` nennt den `invoice`-Eintrag derselben Quelle, und der trägt den Archivbeleg.
- */
-function importBelegVerweis() {
-  const buchung = alias(schema.externalImports, "import_buchung");
-  const beleg = alias(schema.externalImports, "import_beleg");
-  const verweis = and(
-    eq(buchung.kind, "journal"),
-    eq(beleg.source, buchung.source),
-    eq(beleg.kind, "invoice"),
-    eq(beleg.externalId, sql`${buchung.payload}->>'beleg'`),
-  );
-  return { buchung, beleg, verweis };
-}
-
-/** Archivbeleg je Zeile in external_imports, für Buchungen mit Herkunft „Import“ */
-async function importArchivbelege(ids: string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  const { buchung, beleg, verweis } = importBelegVerweis();
-  const rows = await db.select({ id: buchung.id, voucherId: beleg.voucherId }).from(buchung).innerJoin(beleg, verweis).where(inArray(buchung.id, ids));
-  return new Map(rows.flatMap((r) => (r.voucherId ? [[r.id, r.voucherId] as const] : [])));
-}
-
-/**
  * Vorgänge hinter Buchungen, auf die Journal und Kontenblatt verlinken (vorgangZurHerkunft): bei einer Verrechnung
  * Beleg bzw. Rechnung (#786, #877) statt der Bank, bei einer Bankzuordnung ihr Umsatz (#1855), bei einer übernommenen
  * Buchung mit Verweis ihr Beleg im Archiv (#2651).
@@ -212,13 +191,12 @@ type JournalSourceType = (typeof schema.journalEntries.$inferSelect)["sourceType
 /** Rückweg vom Archivbeleg zu den übernommenen Buchungen, die auf ihn verweisen (#2651), in der Reihenfolge des Journals */
 export async function buchungenZumArchivbeleg(voucherId: string): Promise<BuchungVerweis[]> {
   const e = schema.journalEntries;
-  const { buchung, beleg, verweis } = importBelegVerweis();
+  const importe = await importeZumArchivbeleg(voucherId);
+  if (importe.length === 0) return [];
   const rows = await db
     .select({ id: e.id, date: e.date, reversesId: e.reversesId })
-    .from(buchung)
-    .innerJoin(beleg, verweis)
-    .innerJoin(e, and(eq(e.sourceType, "import"), eq(e.sourceId, buchung.id)))
-    .where(eq(beleg.voucherId, voucherId))
+    .from(e)
+    .where(and(eq(e.sourceType, "import"), inArray(e.sourceId, importe)))
     .orderBy(asc(e.date), asc(e.createdAt));
   return rows.map((r) => ({ id: r.id, date: r.date, reversal: r.reversesId !== null }));
 }

@@ -4,10 +4,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { type DatevTestzeile, datevTestdatei } from "@haben/import/datev-testdatei";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const pdf = Buffer.from("%PDF-1.4\n%%EOF");
 const hash = createHash("sha256").update(pdf).digest("hex");
+// Jeder Test startet einen eigenen Prozess (spawnSync, bis 20 s)
+vi.setConfig({ testTimeout: 25_000 });
 let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "haben-import-vorschau-"));
@@ -20,21 +23,21 @@ async function preview(entries: unknown[], bytes = pdf) {
   const filename = join(directory, "bestand.json");
   await writeFile(filename, JSON.stringify({ version: 2, source: "test-cli", kontenrahmen: "SKR03", entries }));
   await writeFile(join(directory, `${hash}.pdf`), bytes);
-  return spawnSync(
-    process.execPath,
-    [fileURLToPath(new URL("./import-cli.ts", import.meta.url)), "--paket", filename, "--originale", directory, "--akteur", "migration:test"],
-    {
-      encoding: "utf8",
-      timeout: 20_000,
-      env: {
-        ...process.env,
-        DATABASE_URL: "postgres://test:test@127.0.0.1:1/nicht_erreichbar",
-        BETTER_AUTH_SECRET: "x".repeat(32),
-        BETTER_AUTH_URL: "http://localhost:3000",
-        HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
-      },
+  return cli("--paket", filename, "--originale", directory);
+}
+
+function cli(...args: string[]) {
+  return spawnSync(process.execPath, [fileURLToPath(new URL("./import-cli.ts", import.meta.url)), ...args, "--akteur", "migration:test"], {
+    encoding: "utf8",
+    timeout: 20_000,
+    env: {
+      ...process.env,
+      DATABASE_URL: "postgres://test:test@127.0.0.1:1/nicht_erreichbar",
+      BETTER_AUTH_SECRET: "x".repeat(32),
+      BETTER_AUTH_URL: "http://localhost:3000",
+      HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
     },
-  );
+  });
 }
 const quote = {
   kind: "quote",
@@ -79,4 +82,30 @@ it("meldet einen unausgeglichenen Stapelsatz vor der Übernahme", async () => {
   ]);
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("nicht ausgeglichen");
+});
+
+async function datevVorschau(zeilen: DatevTestzeile[], ...rc: string[]) {
+  const filename = join(directory, "EXTF_Buchungsstapel.csv");
+  await writeFile(filename, datevTestdatei(zeilen, { bis: "20261231" }));
+  return cli("--datev", filename, "--quelle", "BuchhaltungsButler", ...rc);
+}
+const SOFTWARE: DatevTestzeile[] = [
+  { gegen: "4964", bu: "511", datum: "16032025" },
+  { gegen: "4964", bu: "511", datum: "02012026" },
+];
+
+it("zeigt für einen DATEV-Stapel Buchungen je Jahr und den Fall des § 13b; --rc geht vor dem Vorschlag", async () => {
+  const result = await datevVorschau(SOFTWARE, "--rc", "2026/zeile-4=eu");
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    entriesPerYear: { "2025": 1, "2026": 1 },
+    reverseCharge: { "2025/zeile-3": "drittland", "2026/zeile-4": "eu" },
+    targetNotChanged: true,
+  });
+});
+
+it("verlangt den Fall des § 13b, wo der Stapel keinen nahelegt", async () => {
+  const result = await datevVorschau([...SOFTWARE, { gegen: "4964", bu: "94", datum: "17032026" }]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("Buchung 2026/zeile-5: § 13b mit Schlüssel 94");
 });

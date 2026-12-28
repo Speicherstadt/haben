@@ -115,9 +115,6 @@
   "packages/elster/src/vorauszahlung-zeitraum.ts": {
     "heute.slice(0, 4)": 2
   },
-  "packages/import/src/buchhaltungsbutler/parse.ts": {
-    "(stack.header.dateFrom ?? stack.header.fiscalYearStart).slice(0, 4)": 1
-  },
   "packages/import/src/csv-import/assets.ts": {
     "asset.acquisitionDate.slice(0, 4)": 1,
     "asset.openingDate.slice(0, 4)": 1

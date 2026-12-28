@@ -1,6 +1,8 @@
 import { einzelBilanzgewinn } from "./bilanzgewinn.ts";
 import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import {
+  anlagenspiegelAusBuchungen,
+  anlagenspiegelErgaenzt,
   anlagenspiegelZeile,
   depreciationAccount,
   ebilanzPosition,
@@ -38,15 +40,23 @@ import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { kapgErklaerungAngaben } from "../koerperschaft/index.ts";
 import { jahreserklaerungAbgabe } from "./abgaben.ts";
 import { abschlussVermerke } from "./abschluss-vermerke.ts";
+import { importierteAnlagenbuchungen } from "./anlagen-import.ts";
 import { ebilanzDavon } from "./restlaufzeiten.ts";
 import { ericKennt, PRODUKT_VERSION, SPERRE, uebermitteln } from "../elster/index.ts";
-import { companyIssuesWithField, loadCompany, wirtschaftsjahrEinstellung, type Company, type CompanyField } from "../stammdaten/index.ts";
+import {
+  companyIssuesWithField,
+  loadCompany,
+  wirtschaftsjahrDerFirma,
+  wirtschaftsjahrEinstellung,
+  type Company,
+  type CompanyField,
+} from "../stammdaten/index.ts";
 
 /*
  * E-Bilanz (§ 5b EStG) einer GmbH oder UG: Bilanz und GuV in der HGB-Taxonomie des Wirtschaftsjahres (6.9 bis 2026, 6.10
  * ab 2027, ebilanzTaxonomie in @haben/elster) aus den Salden des Jahres (Kontenzuordnung in @haben/core, ebilanz.ts), mit
  * dem Kontennachweis je Konto, Betriebsvermögensvergleich aus den Eigenkapitalkonten, Anlagenspiegel
- * aus dem Anlagenverzeichnis, Davon-Positionen zu Restlaufzeiten aus den bestätigten Angaben (§ 268 Abs. 4 und 5 HGB;
+ * aus dem Anlagenverzeichnis und übernommenen Buchungen, Davon-Positionen zu Restlaufzeiten aus den bestätigten Angaben (§ 268 Abs. 4 und 5 HGB;
  * die Taxonomie verlangt sie nicht, sie gehören aber zur Handelsbilanz). Prüfen, Test und Senden laufen wie die Jahreserklärungen über das ELSTER-Gateway und
  * stehen im selben Protokoll (annual_submissions, Formular „ebilanz“). Echt gesendet wird nur ein abgeschlossenes Jahr.
  */
@@ -182,6 +192,7 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
     aendern("bs.eqLiab.equity.netIncome", differenz.gewinn);
     bvv.eigenkapitalVorjahr += differenz.anfang;
   }
+  const importiert = anlagenspiegelAusBuchungen(kontenrahmen, await importierteAnlagenbuchungen(), wirtschaftsjahrDerFirma(company, year));
   return {
     daten: {
       rechtsform: company.rechtsform === "gbr" ? undefined : company.rechtsform,
@@ -192,7 +203,7 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
       werte,
       konten: ebilanzKontensalden(zuordnung, (account) => accountName(kontenrahmen, account), taxonomie),
       bvv,
-      anlagen,
+      anlagen: anlagenspiegelErgaenzt(anlagen, importiert, werte),
     },
     issues,
     iabStand: JSON.stringify(

@@ -27,6 +27,8 @@ export interface DatevZeile {
   steuer?: "ust" | "vorsteuer";
   /** Steuer, die der Empfänger selbst schuldet und als Vorsteuer gleich wieder abzieht (§ 13b, innergemeinschaftlicher Erwerb) */
   selbstgeschuldet?: true;
+  /** Art und Satz der abgeteilten Steuer, an der Bemessungsgrundlage und an ihren Steuerzeilen */
+  satz?: DatevSteuersatz;
 }
 
 type Hinweis = { art: "schluessel" | "seite"; schluessel: string } | { art: "konto"; konto: string };
@@ -63,6 +65,11 @@ function zielseite(kontenrahmen: Kontenrahmen, soll: DatevZeile, haben: DatevZei
   return null;
 }
 
+/**
+ * Debitor oder Kreditor nach der ersten Ziffer (Kontenrahmen 2026, Klasse 9: 10000–69999 Debitoren, 70000–99999 Kreditoren
+ * bei vierstelligen Sachkonten). DATEV-Format, Buchungsstapel (developer.datev.de, Feld Konto): „Die Personenkontenlänge darf
+ * nur 1 Stelle länger sein als die definierte Sachkontennummernlänge“; die erste Ziffer bestimmt die Art also bei jeder Länge.
+ */
 function seite(account: string, saldo: Cents, accountLength: number): DatevZeile {
   if (isPersonenkonto(account, accountLength)) return { account, saldo, person: Number(account[0]) <= 6 ? "debitor" : "kreditor" };
   return { account: /^\d+$/.test(account) ? datevSachkonto(account, accountLength) : account, saldo };
@@ -73,15 +80,16 @@ function abteilen(kontenrahmen: Kontenrahmen, zeile: DatevZeile, satz: DatevSteu
   const sign = Math.sign(zeile.saldo);
   const betrag = Math.abs(zeile.saldo);
   const konten = steuerkonten(kontenrahmen, satz);
+  zeile.satz = satz;
   if (satz.art === "ust" || satz.art === "vorsteuer") {
     const tax = Math.round((betrag * satz.rate) / (10_000 + satz.rate));
     zeile.saldo = sign * (betrag - tax);
-    return [{ account: konten[satz.art]!, saldo: sign * tax, steuer: satz.art }];
+    return [{ account: konten[satz.art]!, saldo: sign * tax, steuer: satz.art, satz }];
   }
   const tax = Math.round((betrag * satz.rate) / 10_000);
   return [
-    { account: konten.vorsteuer!, saldo: sign * tax, steuer: "vorsteuer", selbstgeschuldet: true },
-    { account: konten.ust!, saldo: -sign * tax, steuer: "ust", selbstgeschuldet: true },
+    { account: konten.vorsteuer!, saldo: sign * tax, steuer: "vorsteuer", selbstgeschuldet: true, satz },
+    { account: konten.ust!, saldo: -sign * tax, steuer: "ust", selbstgeschuldet: true, satz },
   ];
 }
 

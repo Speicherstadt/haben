@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { depreciationSchedule, type ScheduleAsset } from "./afa.ts";
-import { anlagenspiegelZeile, EBILANZ_AUFFANG, ebilanzPosition } from "./ebilanz.ts";
+import { anlagenspiegelZeile, EBILANZ_AUFFANG, ebilanzPosition, ebilanzZuordnung } from "./ebilanz.ts";
 import { GEWST_HINZURECHNUNG_KONTEN } from "./gewerbesteuer.ts";
 import { postenForSaldo } from "./hgb.ts";
+import { ACCOUNTS } from "./posting.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
 import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
@@ -140,6 +141,20 @@ describe("ebilanzPosition", () => {
     ["SKR04", "7399", -25_000, "is.netIncome.incomeSharing.loss.typPart"],
   ] as const)("%s %s Saldo %i → %s", (kontenrahmen, account, saldo, position) => {
     expect(ebilanzPosition(kontenrahmen, account, saldo)).toBe(position);
+  });
+});
+
+describe("ebilanzPosition: Personenkonten aus einem übernommenen Stapel", () => {
+  it.each(["SKR03", "SKR04"] as const)("%s: wie Forderungen und Verbindlichkeiten aus Lieferungen und Leistungen, Kreditoren bis 99999", (kr) => {
+    const position = (account: string, saldo: number) => ebilanzPosition(kr, account, saldo);
+    expect(position("10000", 100)).toBe(position(ACCOUNTS[kr].forderungen, 100));
+    expect(position("70000", -100)).toBe(position(ACCOUNTS[kr].verbindlichkeiten, -100));
+    const { zuordnung, fehlend } = ebilanzZuordnung(kr, [
+      { account: "10000", saldo: -100 },
+      { account: "99999", saldo: -100 },
+    ]);
+    expect(fehlend).toEqual([]);
+    expect(zuordnung.every((z) => z.position.startsWith("bs.eqLiab.liab."))).toBe(true);
   });
 });
 

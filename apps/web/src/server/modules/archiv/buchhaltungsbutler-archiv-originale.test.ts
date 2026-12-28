@@ -202,15 +202,14 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: Originale und Stapel im A
     expect((await files()).map((r) => r.kind)).toEqual(["datev", "sonstiges"]);
   });
 
-  it("Fehler beim Ablegen des Stapels (Zeitraum schon belegt): Import endet mit Fehler, kein datevFileIds", async () => {
+  it("Zeitraum schon mit anderen Buchungen belegt: Der Import beginnt gar nicht erst, auch die .zip bleibt draußen", async () => {
     const p = parts([row1]);
     const other = parts([{ ...row1, id: "2", amount: "238,00" }]);
     await archive.addArchiveFile("test-user", { bytes: other[0]!.bytes, filename: "anderer.csv", kind: "datev", year: 2023 });
     const zip = zipSync(Object.fromEntries(p.map((part) => [part.name, part.bytes])));
     await expect(bb.startBuchhaltungsbutlerImport("test-user", [{ name: "datenexport.zip", bytes: zip }])).rejects.toThrow("überschneidet");
-    const [run] = await sql`select status, progress from lexoffice_imports where source = 'buchhaltungsbutler'`;
-    expect(run!.status).toBe("fehler");
-    expect((run!.progress as { datevFileIds?: string[] }).datevFileIds).toBeUndefined();
+    expect(await sql`select id from lexoffice_imports where source = 'buchhaltungsbutler'`).toHaveLength(0);
+    expect((await files()).map((r) => r.filename)).toEqual(["anderer.csv"]);
     expect((await sql`select count(*)::int as n from lexoffice_vouchers`)[0]!.n).toBe(0);
   });
 

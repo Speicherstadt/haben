@@ -6,6 +6,8 @@ export type BuchhaltungsbutlerRow = Record<string, string>;
 export interface BuchhaltungsbutlerInfo {
   bookingId: string;
   url: string;
+  /** GUID aus „Beleglink“ (`BEDI "<guid>"`), klein geschrieben; leer ohne Verweis auf den DATEV-Belegtransfer */
+  guid: string;
   contactName: string;
   invoiceNumber: string;
   grossText: string;
@@ -37,8 +39,21 @@ export interface BuchhaltungsbutlerVoucher {
   neutral: boolean;
 }
 
-export interface BuchhaltungsbutlerPreview {
+/** Zahlen eines Wirtschaftsjahres im Export */
+export interface BuchhaltungsbutlerJahr {
   year: number;
+  dateFrom: string | null;
+  dateTo: string | null;
+  bookings: number;
+  vouchers: number;
+  files: number;
+  withoutReceipt: number;
+}
+
+export interface BuchhaltungsbutlerPreview {
+  /** Erstes Jahr; alle stehen in `jahre` */
+  year: number;
+  jahre: BuchhaltungsbutlerJahr[];
   dateFrom: string | null;
   dateTo: string | null;
   bookings: number;
@@ -46,6 +61,8 @@ export interface BuchhaltungsbutlerPreview {
   files: number;
   withoutReceipt: number;
   multipleFiles: number;
+  /** Der Export enthält weder Ordner „Belege“ noch Belege.zip */
+  ohneBelege: boolean;
   warnings: string[];
 }
 
