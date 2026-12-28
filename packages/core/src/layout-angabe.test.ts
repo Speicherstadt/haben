@@ -55,6 +55,18 @@ describe("Angabe eines eigenen Layouts über sich selbst (#1472)", () => {
       { optionen: [option("a", [{ id: "x", name: "x".repeat(25) }])] },
       /^optionen\[0\]\.werte\[0\]\.name: Dieser Name hat höchstens 24 Zeichen/,
     ],
+    [
+      "mehr als drei Werte",
+      {
+        optionen: [
+          option(
+            "a",
+            ["w", "x", "y", "z"].map((id) => wert(id)),
+          ),
+        ],
+      },
+      /^optionen\[0\]\.werte: Eine Option hat höchstens 3 Werte/,
+    ],
     ["ID mit Großbuchstaben", { optionen: [option("Fuss")] }, /^optionen\[0\]\.id: Eine ID hat/],
     ["Name fehlt", { optionen: [{ id: "a", werte: [wert("x")] }] }, /^optionen\[0\]\.name: Hier fehlt ein Name/],
     ["keine Angaben", 1, /Hier fehlen die Angaben logo, optionen/],

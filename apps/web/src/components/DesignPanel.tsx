@@ -297,6 +297,7 @@ export function DesignPanel({
   const ref = draft.design.layouts[layoutType];
   const eingebaut = ref.kind === "eingebaut" ? eingebautesLayout(ref.id) : undefined;
   const { layout: eigenes, stand, nochmal } = useEigenesLayout(ref);
+  const titel = useRef<HTMLHeadingElement>(null);
   const layout = eingebaut ?? eigenesAlsWahl(eigenes);
   const optionen = layout ? layoutOptionen(layout, draft.design.layoutOptions[layout.id]) : {};
   const vorgaben = eingebaut ? layoutVorgaben(eingebaut, optionen) : undefined;
@@ -307,7 +308,9 @@ export function DesignPanel({
     <aside ref={raender.form} className="design-panel" aria-label="Gestaltung">
       <div className="design-panel-body">
         <section className="layout-options">
-          <h3>Layout: {(eingebaut ?? eigenes)?.name ?? "eigenes"}</h3>
+          <h3 ref={titel} tabIndex={-1}>
+            Layout: {(eingebaut ?? eigenes)?.name ?? "eigenes"}
+          </h3>
           <p className="small muted">Ändern unter Einstellungen › Beleggestaltung</p>
           {stand === "laedt" && (
             <p className="small muted" role="status">
@@ -319,7 +322,15 @@ export function DesignPanel({
               <p className="small" role="alert">
                 Name und Optionen des Layouts ließen sich nicht laden.
               </p>
-              <button type="button" className="btn btn-sm" onClick={nochmal}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  // Der Knopf verschwindet mit dem Klick (DESIGN.md: Der Fokus geht nicht verloren)
+                  titel.current?.focus();
+                  nochmal();
+                }}
+              >
                 Erneut versuchen
               </button>
             </>

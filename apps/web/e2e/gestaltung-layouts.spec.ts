@@ -377,7 +377,7 @@ test("Ein Layout, das sich selbst beschreibt: „Mitte“ ist aus, seine Option 
     await expect(panel(page).getByRole("alert")).toContainText("ließen sich nicht laden");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await panel(page).getByRole("button", { name: "Erneut versuchen" }).click();
-    await expect(panel(page).getByRole("heading", { name: "Layout: Hausstil" })).toBeVisible();
+    await expect(panel(page).getByRole("heading", { name: "Layout: Hausstil" })).toBeFocused();
     await expect(stelle(panel(page), "Mitte")).toBeDisabled();
     await expect(stelle(panel(page), "Rechts")).toBeEnabled();
     await expect(panel(page).getByText(hinweis)).toBeVisible();
