@@ -275,19 +275,25 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", (
     expect(m?.ergebnis).toMatchObject({ status: "bereit", werte: { bruttoarbeitslohn: 6000_00, lohnsteuer: 1289_33 } });
   });
 
-  it("gemeldeter Monat: Festschreiben bucht trotzdem, der Abgleich im Journal zeigt die gesendete Voranmeldung als abweichend", async () => {
+  it("gemeldeter Monat: Festschreiben und Storno buchen trotzdem, der Abgleich im Journal zeigt die gesendete Voranmeldung als abweichend", async () => {
     await firma("SKR03", "soll");
-    const gesendet = { ...oktober, ...(await vat.computedValues(oktober)), status: "sent", source: "berechnet", sent_at: new Date().toISOString() };
-    await sql`insert into vat_returns ${sql(gesendet as never)}`;
-    await festgeschrieben(GGF);
-    const abweichend = auswertungen
-      .abweichungen((await auswertungen.abgleichJahr(2026, "2026-12-31")).zeilen)
-      .filter((z) => z.posten.startsWith("Gesendete Voranmeldung"));
-    expect(abweichend).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ zeitraum: "2026-10", posten: "Gesendete Voranmeldung, Kz 81", journal: 420_00, quelle: 0, gegen: "gesendet" }),
-      ]),
-    );
+    const melden = async () => {
+      await leeren(sql)`truncate vat_return_submissions, vat_returns cascade`;
+      const gesendet = { ...oktober, ...(await vat.computedValues(oktober)), status: "sent", source: "berechnet", sent_at: new Date().toISOString() };
+      await sql`insert into vat_returns ${sql(gesendet as never)}`;
+    };
+    const kz81 = async () =>
+      auswertungen
+        .abweichungen((await auswertungen.abgleichJahr(2026, "2026-12-31")).zeilen)
+        .find((z) => z.zeitraum === "2026-10" && z.posten === "Gesendete Voranmeldung, Kz 81");
+    await melden();
+    const { payslipId } = await festgeschrieben(GGF);
+    expect(await kz81()).toMatchObject({ journal: 420_00, quelle: 0, gegen: "gesendet" });
+    // Berichtigt gemeldet stimmt es wieder; der Storno danach weicht in die andere Richtung ab
+    await melden();
+    expect(await kz81()).toBeUndefined();
+    await lohn.stornieren(actor, { id: payslipId, grund: "Listenpreis falsch" }, "2026-11-03");
+    expect(await kz81()).toMatchObject({ journal: 0, quelle: 420_00, gegen: "gesendet" });
   });
 
   it("Elektroauto und Dienstwagen im Minijob: kein Entwurf, der Grund steht in der Meldung", async () => {

@@ -278,6 +278,39 @@ describe("Sachbezug Dienstwagen auf den Automatikkonten (#3052)", () => {
       expect(rows.find((r) => r.contraAccount === konto || r.account === konto)?.buKey ?? "").toBe("");
     });
   }
+
+  // Die ganze Buchung der eigenen Abrechnung (#2293): 5.500 € Barlohn und 500 € Sachbezug, wie in lohn-buchung.test.ts
+  for (const [kr, lohn, aufwand, verbLohn, verbSteuer, ust, erloes] of [
+    ["SKR03", "4124", "4153", "1740", "1741", "1776", "8611"],
+    ["SKR04", "6024", "6073", "3720", "3730", "3806", "4947"],
+  ] as const) {
+    it(`${kr}: die ganze Lohnbuchung, der Erlös netto mit BU-Schlüssel 40 und die Umsatzsteuer als eigener Satz`, () => {
+      const rows = splitEntry(
+        {
+          date: "2026-10-31",
+          description: "Lohn Oktober 2026 · Erika Muster",
+          voucher: "",
+          locked: true,
+          lines: [
+            { account: lohn, debit: 5500_00, credit: 0 },
+            { account: aufwand, debit: 500_00, credit: 0 },
+            { account: verbLohn, debit: 0, credit: 4094_64 },
+            { account: verbSteuer, debit: 0, credit: 1405_36 },
+            { account: ust, debit: 0, credit: 79_83 },
+            { account: erloes, debit: 0, credit: 420_17 },
+          ],
+        },
+        kr,
+      );
+      // BU-Schlüssel 40 hebt die Automatik des Erlöskontos auf: Die Steuer steht als eigener Satz, nicht doppelt
+      expect(rows.map((r) => [r.amount, r.side, r.account, r.contraAccount, r.buKey])).toEqual([
+        [4094_64, "S", lohn, verbLohn, ""],
+        [1405_36, "S", lohn, verbSteuer, ""],
+        [420_17, "S", aufwand, erloes, "40"],
+        [79_83, "S", aufwand, ust, ""],
+      ]);
+    });
+  }
 });
 
 describe("Private Kfz-Nutzung und Entnahme einer Anlage auf den Automatikkonten (#1970)", () => {
