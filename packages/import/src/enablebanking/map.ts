@@ -1,5 +1,6 @@
-import type { Cents } from "@haben/core";
+import { type Cents, datumDeutsch } from "@haben/core";
 import { applyStatedBalance } from "../common.ts";
+import { StatementParseError } from "../errors.ts";
 import { normalizeIban, normalizeText, parseDotAmount } from "../text.ts";
 import type { ParsedStatement, ParsedTransaction } from "../types.ts";
 import type { EbAccount, EbBalance, EbTransaction } from "./client.ts";
@@ -16,12 +17,27 @@ function cents(amount: string): Cents | null {
 /** Tag eines Umsatzes: Buchungstag, sonst Wertstellung oder Tag der Zahlung; undefined, wenn die Bank keinen nennt */
 export const enableBankingTag = (t: EbTransaction) => day(t.booking_date) ?? day(t.value_date) ?? day(t.transaction_date);
 
+/**
+ * Die Richtung steht in `credit_debit_indicator` (Pflicht, https://enablebanking.com/docs/api/reference/#transaction). Ein Eingang
+ * mit negativem Betrag widerspricht sich: Ohne sein Minus würde aus einer Rücknahme still ein Eingang (#4212), und
+ * ausgelassen fehlte er im Kontostand. Deshalb gilt der ganze Abruf des Kontos nicht, wie bei CAMT. Umsätze, die Haben nach
+ * ihrem Status ohnehin nicht übernimmt, etwa stornierte, halten ihn nicht auf.
+ */
+function negativenEingangAblehnen(t: EbTransaction, amount: Cents): void {
+  const uebernommen = !t.status || t.status === "BOOK" || t.status === "PDNG";
+  if (amount >= 0 || t.credit_debit_indicator !== "CRDT" || !uebernommen) return;
+  const tag = enableBankingTag(t);
+  const umsatz = ["Umsatz", t.entry_reference || t.transaction_id, tag ? `vom ${datumDeutsch(tag)}` : "ohne Tag"].filter(Boolean).join(" ");
+  throw new StatementParseError(`Negativer Betrag „${t.transaction_amount.amount}“ bei einem Eingang (${umsatz}); nichts gespeichert.`);
+}
+
 /** Betrag, Gegenseite und Text eines Umsatzes, gebucht oder vorgemerkt; null ohne lesbaren Betrag */
 export function enableBankingInhalt(
   t: EbTransaction,
 ): Pick<ParsedTransaction, "amount" | "currency" | "purpose" | "type" | "counterpartyName" | "counterpartyIban"> | null {
   const amount = cents(t.transaction_amount.amount);
   if (amount === null) return null;
+  negativenEingangAblehnen(t, amount);
   const incoming = t.credit_debit_indicator === "CRDT";
   const party = incoming ? t.debtor : t.creditor;
   const partyAccount = incoming ? t.debtor_account : t.creditor_account;

@@ -40,6 +40,14 @@ describe("enableBankingVormerkungen", () => {
     expect(enableBankingVormerkungen([betrag("USD", "10.00"), betrag("EUR", "zehn")])).toEqual([]);
   });
 
+  it("lehnt einen Eingang mit negativem Betrag ab, eine Ausgabe mit negativem Betrag bleibt eine (#4212)", () => {
+    const negativ = { ...karte, transaction_amount: { currency: "EUR", amount: "-5.00" } };
+    expect(enableBankingVormerkungen([negativ])).toMatchObject([{ amount: -500 }]);
+    expect(() => enableBankingVormerkungen([{ ...negativ, credit_debit_indicator: "CRDT" }])).toThrow(
+      "Negativer Betrag „-5.00“ bei einem Eingang (Umsatz ref-1 vom 19.10.2026); nichts gespeichert.",
+    );
+  });
+
   it("nimmt einen Tag, den es nicht gibt, als keine Angabe und lässt NUL-Zeichen weg, die PostgreSQL ablehnt", () => {
     const krumm = { ...karte, value_date: "2026-02-31", creditor: { name: "Telefon\u0000 GmbH" }, remittance_information: ["Mobil\u0000funk"] };
     expect(enableBankingVormerkungen([krumm])).toMatchObject([{ date: null, counterpartyName: "Telefon GmbH", purpose: "Mobilfunk" }]);
