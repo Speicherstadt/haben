@@ -107,10 +107,10 @@ export async function darlehenAbweichungen(tag: string, q: Db | Tx = db): Promis
 export async function darlehenAnsicht(am: string | null) {
   const tag = am ?? today();
   const loans = await listLoans();
-  const damals = am ? new Map((await loansAt(am)).map((l) => [l.id, l.balance])) : null;
+  const bestand = new Map((await loansAt(tag)).map((l) => [l.id, l.balance]));
   return {
     am,
-    loans: loans.map((l) => ({ ...l, bestand: damals ? (damals.get(l.id) ?? null) : l.balance })),
+    loans: loans.map((l) => ({ ...l, bestand: bestand.get(l.id) ?? null })),
     abweichungen: (await darlehenAbweichungen(tag)).map((a) => darlehenAbgleichText(a, tag)),
   };
 }

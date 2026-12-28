@@ -5,7 +5,8 @@ import type { Kontenrahmen } from "./posting.ts";
 /*
  * Bestand eines Darlehens zu einem Datum (#325): Restschuld bei der Übernahme plus Auszahlungen, minus Tilgungen bis zum
  * Ende des Tages. Jede Bewegung zählt am Tag der Buchung im Journal; eine Aufhebung wirkt also ab dem Tag der Aufhebung
- * und lässt frühere Stände stehen. Nur die Grenze einer neuen Tilgung rechnet mit dem Tag der Zahlung (bank/darlehen.ts).
+ * und lässt frühere Stände stehen. Nur die Grenzen beim Zuordnen und Aufheben rechnen mit dem Tag der Zahlung
+ * (bank/darlehen.ts).
  */
 
 /** Auszahlung oder Tilgung an ihrem Tag, Betrag wie auf dem Konto (Auszahlung positiv) */

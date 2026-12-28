@@ -265,6 +265,8 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
     await bank.importStatement(actor, dkbCsv([[`${tag}.${monat}.${jahr!.slice(2)}`, "Hausbank", "Auszahlung", "10.000,00"]]), null);
     const eingang = await umsatz(10_000_00);
     await bank.allocate(actor, { kind: "darlehen", transactionId: eingang, amount: 10_000_00, darlehen: { loanId, part: "auszahlung" } });
+    // „Leer = heute“ auf der Seite Darlehen zählt nur bis heute, wie der heutige Tag im Feld und der Abgleich mit dem Journal
+    for (const am of [null, today()]) expect((await bank.darlehenAnsicht(am)).loans.map((l) => l.bestand)).toEqual([0]);
     const [auszahlung] = await sql`select id from allocations where loan_part = 'auszahlung'`;
     await bank.reverseAllocation(actor, auszahlung!.id);
     expect((await bank.listLoans())[0]?.balance).toBe(0);

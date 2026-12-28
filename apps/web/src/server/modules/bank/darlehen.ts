@@ -167,7 +167,8 @@ async function darlehenKostenstellen(tx: Tx, loan: typeof schema.loans.$inferSel
 /**
  * Vor dem Aufheben von Zuordnungen am Tag `tag`: Ohne eine Auszahlung dürfen die Tilgungen den Bestand von da an nicht
  * übersteigen, sonst stünde das Darlehen im Minus, obwohl beim Buchen jede Tilgung auf den Bestand begrenzt ist. Erst die
- * Tilgungen aufheben. Vor dem Tag ändert die Aufhebung nichts.
+ * Tilgungen aufheben. Vor dem Tag ändert die Aufhebung nichts. Wie beim Buchen zählt jede Zahlung an ihrem Tag, auch eine
+ * später umgehängte.
  */
 export async function darlehenAufhebenPruefen(
   tx: Tx,
@@ -181,7 +182,7 @@ export async function darlehenAufhebenPruefen(
   if (wirkung.size === 0) return;
   const ids = [...wirkung.keys()];
   const loans = await tx.select().from(schema.loans).where(inArray(schema.loans.id, ids)).for("update");
-  const bewegt = await darlehenBewegungen(ids, tx);
+  const bewegt = await darlehenBewegungen(ids, tx, "zahlung");
   for (const loan of loans) {
     const aenderung = wirkung.get(loan.id)!;
     if (aenderung < 0 && darlehenTiefstand(restschuld(loan), bewegt.get(loan.id)!, tag).bestand + aenderung < 0) {
