@@ -455,7 +455,29 @@ docker compose exec db rm -rf /var/lib/postgresql/data/16   # Compose
 podman exec haben-db rm -rf /var/lib/postgresql/data/16     # Quadlets
 ```
 
-Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder.
+Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder. Endet der Container mitten im Upgrade, beginnt es beim nächsten Start von vorn.
+
+Ältere Fassungen von `haben-db` hielten nach einem solchen Abbruch den halben neuen Bestand für fertig: Haben startet dann nicht, oder es fehlen Daten. Der alte Bestand liegt noch im Volume. Beim Start steht dazu im Log:
+
+```text
+haben-db: In /var/lib/postgresql/data/19/docker liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen.
+```
+
+- **Haben läuft seit dem Upgrade nicht oder ohne Daten:** Lösch den halben Bestand, dann läuft das Upgrade noch einmal. Was seitdem gebucht wurde, geht dabei verloren.
+
+    ```sh
+    # Compose
+    docker compose stop app db
+    docker compose run --rm db rm -rf /var/lib/postgresql/data/19
+    docker compose up -d
+
+    # Quadlets
+    systemctl --user stop haben-app haben-db
+    podman run --rm -v haben-db:/var/lib/postgresql/data docker.io/tristanteu/haben-db:latest rm -rf /var/lib/postgresql/data/19
+    systemctl --user start haben-app
+    ```
+
+- **Alle Daten sind da**, etwa weil du danach ein Backup eingespielt hast: Lösch im Container `/var/lib/postgresql/data/19/docker/pg_upgrade_output.d`, dann entfällt der Hinweis.
 
 Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
 
