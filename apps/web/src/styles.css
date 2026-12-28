@@ -581,6 +581,7 @@ code { overflow-wrap: anywhere; }
 .combobox input[role="combobox"] { padding-right: var(--field-end); }
 .combobox input::placeholder { text-overflow: ellipsis; }
 .artikelrabatte input::placeholder { color: var(--muted); opacity: 1; }
+.fints-zugang ::placeholder { color: var(--muted); opacity: 1; }
 /* Freier Text mit Vorschlägen (Ort zur PLZ): ohne Pfeil, sonst wirkte das Feld wie eine feste Auswahl; ohne Symbole im Feld */
 .combobox.combobox-no-arrow { --field-end: 12px; }
 .combobox.combobox-no-arrow input { background-image: none; }

@@ -1,5 +1,5 @@
 {
-  "id": "0f298188-d8a1-4aa6-9318-75616ad875d7",
+  "id": "fefd4ec6-d601-4c18-a447-8cf4f72e6e6f",
   "prevId": "8ac933ad-6597-4867-a89a-03d055f44fdb",
   "version": "7",
   "dialect": "postgresql",
@@ -7910,20 +7910,6 @@
         },
         "unsere_lieferantennummer": {
           "name": "unsere_lieferantennummer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "buyer_order_reference": {
-          "name": "buyer_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "contract_reference": {
-          "name": "contract_reference",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -16950,48 +16936,6 @@
           "notNull": true,
           "default": "''"
         },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "payment_reference": {
           "name": "payment_reference",
           "type": "text",
@@ -25254,48 +25198,6 @@
           "notNull": true,
           "default": "''"
         },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "language": {
           "name": "language",
           "type": "text",
@@ -26401,76 +26303,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "buyer_order_reference": {
-          "name": "buyer_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "seller_order_reference": {
-          "name": "seller_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "despatch_advice_reference": {
-          "name": "despatch_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
         },
         "tax_treatment": {
           "name": "tax_treatment",
@@ -32596,7 +32428,7 @@
       "checkConstraints": {
         "write_offs_target": {
           "name": "write_offs_target",
-          "value": "(\"write_offs\".\"kind\" = 'skontoErhalten' and \"write_offs\".\"document_id\" is not null and \"write_offs\".\"invoice_id\" is null) or (\"write_offs\".\"kind\" in ('skonto', 'forderungsausfall') and \"write_offs\".\"invoice_id\" is not null and \"write_offs\".\"document_id\" is null) or (\"write_offs\".\"kind\" = 'kursdifferenz' and (\"write_offs\".\"invoice_id\" is null) <> (\"write_offs\".\"document_id\" is null) and \"write_offs\".\"transaction_id\" is not null)"
+          "value": "(\"write_offs\".\"kind\" in ('skontoErhalten', 'nachlassDritter') and \"write_offs\".\"document_id\" is not null and \"write_offs\".\"invoice_id\" is null) or (\"write_offs\".\"kind\" in ('skonto', 'forderungsausfall') and \"write_offs\".\"invoice_id\" is not null and \"write_offs\".\"document_id\" is null) or (\"write_offs\".\"kind\" = 'kursdifferenz' and (\"write_offs\".\"invoice_id\" is null) <> (\"write_offs\".\"document_id\" is null) and \"write_offs\".\"transaction_id\" is not null)"
         },
         "write_offs_payment": {
           "name": "write_offs_payment",

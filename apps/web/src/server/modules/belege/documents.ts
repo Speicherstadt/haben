@@ -27,7 +27,7 @@ import {
 import { loadFile, sniff } from "../../storage.ts";
 import { dateiname, documentFileProblem } from "./belegdatei.ts";
 import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
-import { pdfTextLines } from "./pdf-text.ts";
+import { pdfTextLines, pdfTextMitSeitenzahl } from "./pdf-text.ts";
 import { ocrTextZuDatei, textebeneNachUpload } from "../textebene/index.ts";
 import { mitPositionsvorschlag, vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
@@ -37,10 +37,10 @@ import { ladeVorgabe, schreibePositionenMitVorgabe } from "./kostenstellen-vorga
 import { loadPositionen } from "./positionen.ts";
 import { resolveRate } from "./kurs.ts";
 import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
-import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
-import { E_RECHNUNG, EXTRACTED_AT, istERechnung, merkeERechnung } from "./auslesung-merker.ts";
+import { auslesungMitHerkunft, istERechnung, merkeERechnung } from "./auslesung-merker.ts";
 import { DocumentError } from "./document-error.ts";
-import { type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
+import { belegBetrag, type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
+import { auslesungFuerGirocode, girocodeAus, merkeGirocode } from "./girocode-vorschlag.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadOptions, type UploadResult } from "./beleg-anlegen.ts";
 import { updateDocumentIn } from "./beleg-speichern.ts";
@@ -85,6 +85,8 @@ async function applyFields(
         .where(eq(schema.documents.id, id));
       return;
     }
+    const girocode = extractedBy === "ki" && !istERechnung(doc) ? girocodeAus(await auslesungFuerGirocode(doc, tx)) : null;
+    const statedGross = fields.statedGross ?? (!keineAusgabe && fields.currency === "EUR" ? belegBetrag(girocode?.amount) : null);
     const vorgabe = await ladeVorgabe(tx, id);
     // Vertrag ohne Belegdaten (#3389): Ein Datum am Dateinamenanfang gilt als Belegdatum; ein ausgelesenes bleibt.
     const documentDate = fields.documentDate ?? (keinBeleg ? datumAusDateiname(doc.filename) : null);
@@ -144,7 +146,7 @@ async function applyFields(
         paidAt: gueltigesBezahltAm(payment ?? doc.payment, doc.paidAt, documentDate), // #3625: sonst Belegdatum wie ohne Angabe
         privateShare: 0,
         ...totalsOf(amounts, reverseCharge),
-        statedGross: fields.statedGross ?? null,
+        statedGross,
         // Die drei Zeilen der Abrechnung, damit die Maske die Positionen später gegen die Kostensumme halten kann (#3005)
         abrechnung: fields.abrechnung ?? null,
         averageTaxRateApplies,
@@ -157,18 +159,7 @@ async function applyFields(
         extractionStatus: "fertig",
         extractionQueuePosition: null,
         extractionError: warnings.length > 0 ? warnings.join(" · ") : null,
-        // Wann ausgelesen wurde, zeigt die Belegansicht neben den Belegdaten; updatedAt ändert sich mit jedem Speichern
-        extraction: {
-          ...raw,
-          // Die getroffene Entscheidung steht gespeichert, Liste, Suche und Detailseite lesen sie (#2353, #3007; #2584)
-          keinBeleg,
-          ...record,
-          // Werte „laut Beleg“ für die Markierung im Formular, nicht bei einer Beilage ohne Belegdaten
-          ...(keinBeleg ? {} : { [LAUT_BELEG]: lautBelegAus(fields) }),
-          // Die KI überschreibt die Quelle einer E-Rechnung; dass die Datei eine ist, bleibt (#4058)
-          ...(istERechnung(doc) ? { [E_RECHNUNG]: true } : {}),
-          [EXTRACTED_AT]: new Date().toISOString(),
-        },
+        extraction: auslesungMitHerkunft(doc, { ...raw, ...record, ...(girocode ? { girocode } : {}) }, { ...fields, statedGross }, keinBeleg),
         updatedAt: new Date(),
       })
       .where(eq(schema.documents.id, id));
@@ -324,14 +315,14 @@ async function aufnehmen(actor: string, file: { bytes: Uint8Array; filename: str
   }
 
   const ai = await extractionAvailable();
-  if (!ai && type.kind === "pdf") {
-    // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung oder erhaltene Gutschrift lässt sich trotzdem an der
-    // Textebene erkennen
-    const lines = await pdfTextLines(file.bytes);
-    const erkannt = lines ? await detectBeleg({ lines }) : null;
+  // Auch ohne KI lassen sich eigene Rechnungen und erhaltene Gutschriften an der Textebene erkennen.
+  const pdf = !ai && type.kind === "pdf" ? await pdfTextMitSeitenzahl(file.bytes) : null;
+  if (pdf?.zeilen) {
+    const erkannt = await detectBeleg({ lines: pdf.zeilen });
     if (erkannt) await applyBelegHinweis(actor, id, erkannt.ownInvoice, erkannt.creditNote);
-    return { id, duplicate: false };
   }
+  // Ein unlesbares PDF nicht erneut öffnen. Das würde je defektem Postfachanhang einen weiteren PDF-Prozess starten.
+  if (pdf?.seiten !== 0) await merkeGirocode(actor, id, file.bytes, type.kind, pdf?.seiten);
 
   if (ai && (type.kind === "pdf" || type.kind === "jpeg" || type.kind === "png" || type.kind === "webp")) {
     // Vorn in die Warteschlange, wie die Liste ihn oben zeigt: Ausgelesen wird dort von oben nach unten

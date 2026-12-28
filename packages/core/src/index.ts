@@ -224,6 +224,7 @@ export * from "./cash-book.ts";
 export * from "./cash-count.ts";
 export * from "./trip-log.ts";
 export * from "./trip-log-export.ts";
+export * from "./trip-log-private-use.ts";
 export * from "./kleinunternehmer-stand.ts";
 export * from "./kleinbetragsrechnung.ts";
 export * from "./kleinunternehmer-umsatz.ts";

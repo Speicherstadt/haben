@@ -86,6 +86,8 @@ Ein Beleg ohne Zahlung steht ohne Datum im Block „Ohne Zahlung“ und zählt i
 
 Zahlt jemand denselben Beleg in Raten über mehrere Kalenderjahre, führt jedes Jahresblatt den Stand des vorigen fort: Die Blätter ergeben zusammen in jeder Spalte den Beleg, und jede Rate steht mit dem Betrag darin, mit dem sie in der Anlage EÜR zählt.
 
+Ein [Nachlass eines Dritten](bank.md#nachlass-eines-dritten) steht als eigene Zeile mit negativem Betrag und ohne Umsatzsteuer am Tag der Ausbuchung: Er mindert den Aufwand, die Umsatzsteuer des Belegs bleibt.
+
 Die Spalten je Zeile sind **Zahlungsdatum**, **ID**, **Buchung**, **Betr. netto**, **USt betr.**, **Betr. brutto**, **Privat brutto** und **Gesamt**. „USt betr.“ ist die Umsatzsteuer auf den betrieblichen Anteil, nicht der abziehbare Teil; „Betr. brutto“ ist Netto plus USt, „Privat brutto“ die Entnahme brutto, „Gesamt“ beides zusammen.
 
 Unter der Jahresübersicht steht die Zeile **In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: … €**. Sie nennt die Zeile E6003101 der Anlage EÜR desselben Laufs (ohne Vorsteuerabzug brutto, § 9b Abs. 1 EStG). Für 2023 trägt E6003101 außerdem die verbleibende Tagespauschale, weil es dafür kein eigenes Feld gab; die Zeile folgt dieser Faltung und der Abgleich-Hinweis nennt sie. Ohne EÜR-Figur gilt die Summe von `betrieblich` der Zeilen des Jahres.

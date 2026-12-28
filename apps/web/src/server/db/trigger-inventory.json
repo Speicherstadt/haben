@@ -4635,6 +4635,41 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.trip_log_postings",
+      "name": "trip_log_postings_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trip_log_postings_append_only BEFORE DELETE OR UPDATE ON public.trip_log_postings FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.trip_log_postings",
+      "name": "trip_log_postings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trip_log_postings_audit AFTER INSERT ON public.trip_log_postings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.trip_log_postings",
+      "name": "trip_log_postings_check",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trip_log_postings_check BEFORE INSERT ON public.trip_log_postings FOR EACH ROW WHEN ((new.reverses_id IS NOT NULL)) EXECUTE FUNCTION public.haben_check_trip_log_posting_reversal()",
+      "function": "public.haben_check_trip_log_posting_reversal()"
+    },
+    {
+      "table": "public.trip_log_postings",
+      "name": "trip_log_postings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trip_log_postings_no_truncate BEFORE TRUNCATE ON public.trip_log_postings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.trip_log_postings",
+      "name": "trip_log_postings_seal",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trip_log_postings_seal AFTER INSERT ON public.trip_log_postings FOR EACH ROW EXECUTE FUNCTION public.haben_seal('trip_log_postings')",
+      "function": "public.haben_seal()"
+    },
+    {
       "table": "public.trips",
       "name": "trips_append_only",
       "enabled": "O",
@@ -5624,6 +5659,14 @@
       "definitionHash": "cf417f790ae5f2ada450d25915f520680c6d7ca894317c7397746262a6d4a261"
     },
     {
+      "name": "public.haben_check_trip_log_posting_reversal()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "434131127c09eeaf0490d6c86adc0b87a236e9b68e31a7bc70bbd0a69f952a00",
+      "definitionHash": "620b5ccbb505c061af9758548aa8d44fe76c747247548bd68d16f7ae6070d686"
+    },
+    {
       "name": "public.haben_check_trip_reversal()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
@@ -6144,6 +6187,14 @@
       "definitionHash": "9b60b1d2577ad33a350fd83305d9e68eee5b432078e9d8bd80b56b8fa9dfce53"
     },
     {
+      "name": "public.haben_doc_trip_log_postings_1(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "57ae89ac49bbacd80f2a8759aa607c7b575ccf73d218d5de8712596db635d974"
+    },
+    {
       "name": "public.haben_doc_trips_1(rid uuid)",
       "config": [],
       "language": "sql",
@@ -6661,7 +6712,7 @@
       "language": "sql",
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "definitionHash": "bbc84ee4bfc05648d0674a6c78964b11e9691bd1814b54ad2339f88d7ff717a1"
+      "definitionHash": "345d9b14fc317d3aaab423cb0ef4d8ab6df7f9baef8a97970cde7dcf65943a60"
     },
     {
       "name": "public.haben_seal_uncovered(doc jsonb, cols jsonb, teile jsonb, standard jsonb, unauswertbar text[])",
@@ -6784,6 +6835,7 @@
     "public.seal_documents",
     "public.seal_formats",
     "public.seals",
+    "public.trip_log_postings",
     "public.trips",
     "public.vat_return_filings",
     "public.vat_returns"
@@ -6934,6 +6986,8 @@
     { "table": "public.seals", "column": "created_at", "expression": "now()" },
     { "table": "public.seals", "column": "genesis", "expression": "false" },
     { "table": "public.seals", "column": "id", "expression": "nextval('public.seals_id_seq'::regclass)" },
+    { "table": "public.trip_log_postings", "column": "created_at", "expression": "now()" },
+    { "table": "public.trip_log_postings", "column": "id", "expression": "gen_random_uuid()" },
     { "table": "public.trips", "column": "created_at", "expression": "now()" },
     { "table": "public.trips", "column": "destination", "expression": "''::text" },
     { "table": "public.trips", "column": "detour", "expression": "''::text" },

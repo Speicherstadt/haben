@@ -12,6 +12,7 @@ import {
   belegeAufgaben,
   dauerbelegAufgaben,
   erinnerungsAufgaben,
+  freigabeAufgaben,
   fristAufgaben,
   mailAufgaben,
   mindestbestandAufgaben,
@@ -211,6 +212,7 @@ function OverviewPage() {
   const todos: Todo[] = [...einrichtungsAufgaben(einrichtung), ...ustIdAufgaben(data.ustIdUngueltig)];
   todos.push(
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
+    ...freigabeAufgaben(data.fristenUeberfaellig),
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
     ...mailAufgaben(data.invoices.failedMails),

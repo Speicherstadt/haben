@@ -10,6 +10,7 @@ import { Select } from "../../components/Select.tsx";
 import { Trait } from "../../components/Status.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
+import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { type getFahrtenbuch, saveVehicleFn } from "../../server/functions/fahrtenbuch.ts";
 
@@ -46,6 +47,7 @@ export function FahrzeugDialog({
 }) {
   const save = useServerFn(saveVehicleFn);
   const { busy, notice, run } = useAction();
+  useFokusNachSperre(busy);
   const [name, setName] = useState(fahrzeug?.name ?? "");
   const [licensePlate, setLicensePlate] = useState(fahrzeug?.licensePlate ?? "");
   const [assignment, setAssignment] = useState<VehicleAssignment | null>(fahrzeug?.assignment ?? null);
@@ -73,30 +75,35 @@ export function FahrzeugDialog({
   return (
     <FormDialog open title={titel} onClose={onClose} gesperrt={busy}>
       <form ref={form} noValidate onSubmit={onSubmit} aria-label={titel}>
-        <div className="form-row cols-2">
-          <Field label="Bezeichnung" error={error("name")}>
-            {(control) => (
-              <input {...control} required maxLength={100} autoComplete="off" placeholder="Kombi" value={name} onChange={(e) => setName(e.target.value)} />
-            )}
-          </Field>
-          <Field label="Kennzeichen" error={error("licensePlate")}>
-            {(control) => (
-              <input {...control} required maxLength={20} autoComplete="off" value={licensePlate} onChange={(e) => setLicensePlate(e.target.value)} />
-            )}
-          </Field>
-        </div>
-        <Optionsfelder
-          label="Zuordnung"
-          options={ZUORDNUNGEN.map((z) => (fest && z.value !== assignment ? { ...z, gesperrt: fest } : z))}
-          value={assignment}
-          onChange={setAssignment}
-          error={error("assignment")}
-        />
-        {assignment === "betrieblich" && auswahl.length > 1 && (
-          <Field label="Anlage oder Leasingfahrzeug (optional)" hint="Zeigt, welches Fahrzeug unter Anlagen gemeint ist. Gebucht wird dadurch nichts.">
-            {(control) => <Select {...control} value={reference} options={auswahl} onChange={setReference} />}
-          </Field>
-        )}
+        <fieldset className="fieldset-plain stack" disabled={busy}>
+          <div className="form-row cols-2">
+            <Field label="Bezeichnung" error={error("name")}>
+              {(control) => (
+                <input {...control} required maxLength={100} autoComplete="off" placeholder="Kombi" value={name} onChange={(e) => setName(e.target.value)} />
+              )}
+            </Field>
+            <Field label="Kennzeichen" error={error("licensePlate")}>
+              {(control) => (
+                <input {...control} required maxLength={20} autoComplete="off" value={licensePlate} onChange={(e) => setLicensePlate(e.target.value)} />
+              )}
+            </Field>
+          </div>
+          <Optionsfelder
+            label="Zuordnung"
+            options={ZUORDNUNGEN.map((z) => (fest && z.value !== assignment ? { ...z, gesperrt: fest } : z))}
+            value={assignment}
+            onChange={setAssignment}
+            error={error("assignment")}
+          />
+          {assignment === "betrieblich" && auswahl.length > 1 && (
+            <Field
+              label="Anlage oder Leasingfahrzeug (optional)"
+              hint="Zeigt, welches Fahrzeug unter Anlagen gemeint ist. Beim Privatanteil zählt dann die AfA der Anlage mit."
+            >
+              {(control) => <Select {...control} value={reference} options={auswahl} onChange={setReference} />}
+            </Field>
+          )}
+        </fieldset>
         <NoticeBanner notice={notice} />
         <div className="actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>

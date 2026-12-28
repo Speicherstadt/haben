@@ -44,7 +44,7 @@ export const referenceFieldsSchema = {
   buyerAccountingReference: reference,
 } satisfies Record<keyof ReferenzWerte, z.ZodType>;
 
-/** Spalten an Rechnung und Angebot: Die drei aus #389 sind leer, die späteren null, wenn es keine gibt (0682) */
+/** Spalten an Rechnung und Angebot: Die drei aus #389 sind leer, die späteren null, wenn es keine gibt (0685) */
 const LEERE_SPALTEN = ["buyerOrderReference", "sellerOrderReference", "despatchAdviceReference"] as const satisfies readonly (keyof ReferenzWerte)[];
 type LeereSpalte = (typeof LEERE_SPALTEN)[number];
 export type ReferenceColumns = Record<LeereSpalte, string> & Record<Exclude<keyof ReferenzWerte, LeereSpalte>, string | null>;

@@ -27,6 +27,7 @@ import { DocumentForm } from "./-beleg-formular.tsx";
 import { BelegActionBar, BelegHead, type BelegHeadState } from "./-beleg-head.tsx";
 import { BelegGirocode } from "./-beleg-girocode.tsx";
 import { BelegZahlungen } from "./-beleg-zahlungen.tsx";
+import { GirocodeVorschlag } from "./-girocode-vorschlag.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { BelegWortVorschau } from "./-beleg-wort-vorschau.tsx";
 
@@ -193,6 +194,7 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
       />
       {/* key: Beim Wechsel zu einem anderen Beleg gilt der Hinweis als mitgeladen, die Seite springt nicht */}
       <KiIbanHinweis key={doc.id} abweichung={data.kiIbanAbweichung} />
+      <GirocodeVorschlag key={`girocode-${doc.id}`} code={data.girocodeVorschlag} bank={data.kiIbanAbweichung} />
       {geprueft && doc.status === "gebucht" && (
         <div className="banner banner-ok" role="status">
           <Icon name="check" />

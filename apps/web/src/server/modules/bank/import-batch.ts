@@ -380,8 +380,7 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
   }
   await recordImportObservations(tx, importId, observed);
   if (scanDays.length > 0) {
-    const stableIds = new Set(linked.flatMap(({ hash }) => (hash && transactionIds.has(hash) ? [transactionIds.get(hash)!] : [])));
-    await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()), stableIds);
+    await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()));
   }
 
   const result = await statementResult(tx, account, logged, continuity, insert.length, rows);

@@ -25,8 +25,9 @@ export function isQuarter({ month }: VatPeriod): boolean {
 }
 
 /**
- * Das Kalenderjahr als Zeitraum-Schlüssel, nur für die jährliche Zusammenfassende Meldung (§ 18a Abs. 9 UStG); eine Voranmeldung
- * für das Jahr gibt es nicht. Der Schlüssel folgt auf die Quartale wie im ELSTER-Feld `quart` der Meldung (1–4 Quartale, 5 Jahr).
+ * Das Kalenderjahr als Zeitraum-Schlüssel, nur für die jährliche Zusammenfassende Meldung (§ 18a Abs. 9 UStG) und den
+ * Jahresausgleich nach dem Fahrtenbuch (#1092); eine Voranmeldung für das Jahr gibt es nicht. Der Schlüssel folgt auf die
+ * Quartale wie im ELSTER-Feld `quart` der Meldung (1–4 Quartale, 5 Jahr).
  */
 export const ZM_JAHR = 45;
 

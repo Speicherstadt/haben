@@ -7,7 +7,7 @@
  */
 export { umlageAuswahl, umlageSchema, bucheUmlage } from "./sphaeren-umlage.ts";
 export { datevKostenstellenProblem, datevZeilen } from "./datev-kostenstellen.ts";
-export { reverseLinesIn } from "./gegenbuchung.ts";
+export { postReversalOf, reverseLinesIn } from "./gegenbuchung.ts";
 export {
   assetsOfDocument,
   assetInputSchema,
@@ -21,6 +21,9 @@ export {
   type Asset,
   updateAsset,
 } from "./assets.ts";
+export { documentInputVat } from "./asset-entnahme.ts";
+export { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
+export { validTripLogPosting } from "./trip-log-postings.ts";
 export { additionProblems, assetsForDocument, documentPageAssets, sammelpostenParts } from "./asset-nachtrag.ts";
 export { afaPlanFehlerFeld, afaPlanFehlerListe } from "./asset-plan.ts";
 export { sammelpostenAnschaffungen } from "./sammelposten-anschaffungen.ts";

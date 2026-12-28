@@ -103,7 +103,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | Werkzeug | Liefert |
 | --- | --- |
 | `uebersicht` | aktuelle Voranmeldung mit Zahllast und Fälligkeit, offene und überfällige Rechnungen, Umsatz netto im Monat und im Vormonat (Erlöskonten nach Buchungsdatum wie die Übersicht), Belege zu prüfen, Bankumsätze ohne Zuordnung, ausstehende AfA, Einspruchsfristen, ELSTER-Zertifikat, nächste Fristen |
-| `fristen` | offene Steuerfristen und mit eigener Art die letzten Kündigungstage laufender [Verträge](fristen.md#vertragsfristen), auf Wunsch auch Erledigtes der letzten 60 Tage |
+| `fristen` | offene Steuerfristen und mit eigener Art die letzten Kündigungstage laufender [Verträge](fristen.md#vertragsfristen) und der Ablauf von Freigaben zum Kontoabruf, auf Wunsch auch Erledigtes der letzten 60 Tage |
 | `offene_posten` | offene Forderungen und Verbindlichkeiten mit Summen und Tagen über Fälligkeit |
 | `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten samt Link zur Quelle; `skonto` nimmt Verbindlichkeiten zum Skonto-Termin, `szenario` und `tage` rechnen daneben, dass [ein Kunde später zahlt](liquiditaet.md#szenario-kunde-zahlt-später), `ohnePlanposten` lässt [Planposten](liquiditaet.md#szenario-ohne-planposten) weg |
 | `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe, „nicht mahnen bis“ und dem überfälligen Teil, bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) nur die fehlenden Raten |
