@@ -6,6 +6,7 @@ import { KORREKTUREN_AUS_GESAMTSTAND, korrekturMitZuschlag } from "./beispielrec
 import { LIEFERANSCHRIFTEN } from "./beispielrechnungen-lieferanschrift.ts";
 import { NAMENSZUSAETZE } from "./beispielrechnungen-namenszusatz.ts";
 import { NULLPOSITIONEN } from "./beispielrechnungen-nullposition.ts";
+import { KAUTIONEN } from "./beispielrechnungen-kaution.ts";
 import { PAKETPREISE } from "./beispielrechnungen-paketpreis.ts";
 import { POSITIONSTEXTE } from "./beispielrechnungen-positionstexte.ts";
 import {
@@ -357,6 +358,7 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
     ),
   ),
   ...PAKETPREISE,
+  ...KAUTIONEN,
   ...NULLPOSITIONEN,
   ...POSITIONSTEXTE,
   ...KLEINBETRAG,

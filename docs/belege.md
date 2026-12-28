@@ -458,7 +458,7 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 - Teurere buchst du mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)**: brutto, ohne Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)). Sie mindern den Gewinn nicht ([§ 4 Abs. 5 Satz 1 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__4.html)); die Anlage EÜR führt sie nur in der Spalte „nicht abziehbar“ ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), [Jahreserklärung](jahreserklaerung.md#anlage-eür)). Was dabei nicht geht, steht unter [Grenzen](#grenzen).
 - Früher als Privatentnahme gebuchte Geschenke bleiben so: Der Gewinn ist derselbe.
 
-Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen eine Anlage im Verzeichnis an, die über die Nutzungsdauer abgeschrieben wird. Das Formular fragt dann nach Bezeichnung, Art, Abschreibung und Nutzungsdauer. Stehen mehrere Geräte auf der Rechnung, [teilst du sie auf](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), dann entsteht je Gerät eine Anlage. Mehr unter [Anlagen und AfA](anlagen.md).
+Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen eine Anlage im Verzeichnis an, die über die Nutzungsdauer abgeschrieben wird. Das Formular fragt dann nach Bezeichnung, Art, Abschreibung und Nutzungsdauer. Stehen mehrere Geräte auf der Rechnung, [teilst du sie auf](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), dann entsteht je Gerät eine Anlage. Gehören die Kosten zu einer vorhandenen Anlage, [wählst du diese](anlagen.md#nachträgliche-anschaffungskosten). Mehr unter [Anlagen und AfA](anlagen.md).
 
 > [!IMPORTANT]
 > Kategorien und Konten sind ein Vorschlag für typische Freiberufler-Ausgaben. Gleiche sie vor dem Echtbetrieb mit deiner Steuerberatung ab, besonders Hardware (GWG-Grenze) und Reisekosten.
@@ -741,7 +741,7 @@ Nicht stornieren lassen sich:
 | --- | --- |
 | Es bleibt eine separate Ausbuchung ohne zugehörige Bankzuordnung offen | Erst die Ausbuchung im [Bankabgleich](bank.md) aufheben, dann stornieren. |
 | Der Beleg ist [verrechnet](belege-bezahlen.md#verrechnen-ohne-zahlung) | Erst die Verrechnung am Beleg aufheben, dann stornieren. |
-| Anlagegut | Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. Erfasse den Abgang im [Anlagenverzeichnis](anlagen.md). |
+| Anlagegut | Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. Scheidet das Gerät aus, erfasse den Abgang im [Anlagenverzeichnis](anlagen.md). [Nachträgliche Anschaffungskosten](anlagen.md#nachträgliche-anschaffungskosten) lassen sich nicht zurücknehmen. |
 | Beim Umzug als offener Posten übernommen (aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md)) | Er ist im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet; korrigiere den Beleg dort. |
 | Das Jahr des Stornos oder der Zahlung ist abgeschlossen (GmbH, UG) | In ein abgeschlossenes Jahr bucht Haben nichts mehr. Korrigiere den Vorgang mit einer Buchung im offenen Jahr, etwa einer Direktbuchung auf die betroffene Kategorie. |
 | Der Kontenrahmen wurde seit dem Buchen gewechselt | Die Kontonummern bedeuten im neuen Rahmen etwas anderes. |

@@ -46,8 +46,11 @@ export async function advancePayments(ids: string[], q: Db | Tx, mode: "plan" | 
     // bigint kommt als Text aus dem Treiber, recordedTaxShares vergleicht Zahlen (#2587).
     const amount = Number(row.amount);
     const stored = row.tax_shares_invoice_id === row.invoice_id ? row.tax_shares : null;
-    const shares = recordedTaxShares(totals.get(row.invoice_id)!, amount, stored, mixe.get(row.invoice_id));
+    const summen = totals.get(row.invoice_id)!;
+    const shares = recordedTaxShares(summen, amount, stored, mixe.get(row.invoice_id));
+    // Kaution (#1664): der Teil der Zahlung neben den Steueranteilen
+    const kaution = summen.kaution ? amount - shares.reduce((summe, share) => summe + share.base + share.tax, 0) : 0;
     const { id, reverses_id: reversesId, created_at: createdAt } = row;
-    return { id, reversesId, invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares, createdAt };
+    return { id, reversesId, invoiceId: row.invoice_id, date: row.date, kind: row.kind, amount, shares, kaution, createdAt };
   });
 }

@@ -149,6 +149,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
         taxRate: line.taxRate as 1900 | 700 | 0,
         kost1Id: line.kost1Id,
         kost2Id: line.kost2Id,
+        ownAccountId: line.ownAccountId,
         discount: discountFromColumns(line.discountPercent, line.discountAmount),
         ...arbeitskostenFelder(line),
         heading: line.heading,
@@ -158,6 +159,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
         // Bezug zur Auftragsbestätigung (#2828): zeigt der Editor nicht, speichert ihn aber wieder mit
         confirmationPosition: line.confirmationPosition,
         deliveryNoteId: line.deliveryNoteId,
+        kaution: line.kaution ?? false,
       })),
   };
 }

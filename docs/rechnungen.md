@@ -9,7 +9,7 @@ description: >-
 
 Haben schreibt Ausgangsrechnungen als E-Rechnung: ZUGFeRD (PDF/A-3 mit eingebettetem XML, Profil EN 16931) oder XRechnung 3.0 in CII- oder UBL-Syntax. Eine Rechnung ist zuerst ein Entwurf, den du beliebig ändern kannst. Mit dem Festschreiben bekommt sie ihre Nummer, PDF und XML werden erzeugt, sie wird gebucht und ist danach unveränderlich. Haben prüft seine E-Rechnungen mit dem offiziellen KoSIT-Validator.
 
-<a id="zahlung-und-mahnung"></a><a id="fälligkeit"></a><a id="skonto"></a><a id="girocode"></a><a id="lastschrift"></a><a id="sammeldatei-für-die-bank"></a><a id="mahnwesen"></a><a id="kontakte"></a><a id="ansprechpartner"></a><a id="rechnungen-und-belege-am-kontakt"></a><a id="sepa-lastschriftmandate"></a>Weitere Seiten zu Rechnungen: [Zahlung und Mahnung](rechnungen-zahlung.md) (Fälligkeit, Skonto, GiroCode, Lastschrift, Mahnwesen), [Artikel, Einheiten und Textbausteine](rechnungen-texte.md), [Umsatzsteuer und Buchung](rechnungen-umsatzsteuer.md), [Stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md); Kunden und Ansprechpartner unter [Kontakte](kontakte.md).
+<a id="zahlung-und-mahnung"></a><a id="fälligkeit"></a><a id="skonto"></a><a id="girocode"></a><a id="lastschrift"></a><a id="sammeldatei-für-die-bank"></a><a id="mahnwesen"></a><a id="kontakte"></a><a id="ansprechpartner"></a><a id="rechnungen-und-belege-am-kontakt"></a><a id="sepa-lastschriftmandate"></a>Weitere Seiten zu Rechnungen: [Zahlung und Mahnung](rechnungen-zahlung.md) (Fälligkeit, Skonto, GiroCode, Lastschrift, Ratenzahlung, Mahnwesen), [Artikel, Einheiten und Textbausteine](rechnungen-texte.md), [Umsatzsteuer und Buchung](rechnungen-umsatzsteuer.md), [Stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md); Kunden und Ansprechpartner unter [Kontakte](kontakte.md).
 
 <img src="screenshot-rechnung.png" alt="Rechnungseditor mit Kunde, Leistungszeitraum, Positionen und Live-Vorschau der Rechnung rechts daneben" width="900">
 
@@ -92,6 +92,8 @@ Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, öffne unter de
 
 Die Zuordnung steht im Journal und im DATEV-Buchungsstapel. Bei Anzahlungsanforderungen erfolgt sie an der Schlussleistung. Beim [Rechnungsaustausch](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) bleiben die ursprünglichen Kostenstellen fest. Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös zum Festschreiben eine KOST1 mit Sphäre, Anzahlungen erst an der Schlussrechnung.
 
+Hast du [eigene Erlöskonten](buchhaltung.md#eigene-erlöskonten) angelegt, wählst du unter **Erlöskonten** je Position das Konto, auf das ihr Erlös gebucht wird.
+
 | Feld | Werte |
 | --- | --- |
 | Bezeichnung | Name der Position, eine Zeile, z. B. `Beratung Softwarearchitektur`. Pflicht. |
@@ -109,6 +111,18 @@ Der Zeilenbetrag ist Menge mal Einzelpreis, kaufmännisch auf Cent gerundet. Er 
 Über jeder Position steht eine Linie mit ihrer Nummer. Die Reihenfolge änderst du am Griff davor: ziehen oder anklicken und **Nach oben** bzw. **Nach unten** wählen. Am Ende der Linie stehen das Menü `⋯` und der Mülleimer.
 
 In einer Rechnung, einem Angebot, einer Auftragsbestätigung, einer Vorlage für wiederkehrende Rechnungen und einem Lieferschein ohne Auftragsbestätigung kopierst du eine Position über **⋯ → Duplizieren**. Die Kopie lässt sich getrennt bearbeiten. Alternativen bleiben bei ihrer Hauptposition. Endet die ursprüngliche Position mit einer Zwischensumme, steht die Kopie dahinter.
+
+### Kaution
+
+Verlangst du neben der Leistung eine Kaution, etwa bei der Vermietung, leg sie als eigene Position an und wähle **⋯ → Als Kaution berechnen**. Sie zählt nur zum Gesamtbetrag: Miete 100,00 € und 19,00 € Umsatzsteuer, dazu 200,00 € Kaution, ergeben 319,00 €. Als Sicherheit ist sie kein Entgelt für die Leistung ([§ 10 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html)). Haben führt sie deshalb als [Verbindlichkeit](buchhaltung-buchungssaetze.md#rechnung-festschreiben), nicht als Umsatz. Pfand für Verpackungen gehört dagegen zum Entgelt ([Abschn. 10.1 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf)).
+
+- Eine Kaution geht nur in normalen Rechnungen in Euro neben einer Leistung mit positivem Betrag, mit Umsatzsteuer „Regulär“, „Kleinunternehmer“ oder einer steuerfreien Leistung im Inland, nicht in Abschlags- und Schlussrechnungen, Angeboten und wiederkehrenden Rechnungen.
+- Auf die Kaution gibt es keinen Rabatt, ein Gesamtrabatt mindert nur die Leistung. Skonto geht mit Kaution nicht: Entferne vorbelegte Stufen; auch **Skonto gewährt** beim [Ausbuchen](rechnungen-korrigieren.md#ausbuchen) lehnt Haben ab.
+- Eine Teilzahlung zählt anteilig für Leistung und Kaution. GmbH und UG führen vor der Leistung nur den gezahlten Teil der Kaution als Verbindlichkeit ([Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung)).
+- Eine Rechnung mit Kaution lässt sich stornieren und neu ausstellen, aber nicht korrigieren.
+- In der E-Rechnung steht die Kaution als Position ohne Umsatzsteuer mit dem Grund „Kaution, kein Entgelt (§ 10 Abs. 1 UStG)“, Kategorie E: Die Kategorie O für nicht steuerbare Beträge darf nach EN 16931 nicht neben anderen stehen (BR-O-11 bis BR-O-14). Die Summe ohne Umsatzsteuer (BT-109) enthält dort die Kaution.
+
+**Rückzahlung:** Haben bucht sie noch nicht, auch nicht die Verrechnung mit einem Schaden ([#1664](https://github.com/Speicherstadt/haben/issues/1664)). Den Bankumsatz dazu lässt du im [Bankabgleich](bank.md) offen; die Kaution bleibt so lange als Verbindlichkeit stehen.
 
 <a id="überschriften-zwischensummen-und-paketpreise"></a>
 
@@ -173,7 +187,7 @@ Der Editor listet auf, was noch fehlt:
 - Angaben zu den [Pflichtfeldern der Artikel](rechnungen-texte.md#pflichtfelder), etwa die Seriennummer.
 - Umsatzsteuer passt (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)), auch zum Kleinunternehmerstatus.
 - Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
-- Ergeben die Positionen zu 0 % auf „Regulär“ zusammen nicht 0,00 €, fragt Haben nach: Sie zählen als [Umsatz zum Nullsatz](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) (Photovoltaik, Kz 87). Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und wird nicht versendet; diese schreibst du jedes Mal von Hand fest. Ein Storno und die Korrektur einer übernommenen Rechnung fragen nicht.
+- Ergeben die Positionen zu 0 % auf „Regulär“ (ohne [Kaution](#kaution)) zusammen nicht 0,00 €, fragt Haben nach: Sie zählen als [Umsatz zum Nullsatz](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) (Photovoltaik, Kz 87). Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und wird nicht versendet; diese schreibst du jedes Mal von Hand fest. Ein Storno und die Korrektur einer übernommenen Rechnung fragen nicht.
 - Führt die Rechnung deine Umsätze an [Privatkunden in anderen EU-Ländern](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) über 10.000 € im Jahr, fragt Haben nach, denn dann gilt die Umsatzsteuer im Land des Kunden. Danach fragt es bei jeder weiteren, außer bei „EU: Dienstleistung ohne Reverse Charge“. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf auf deine Bestätigung.
 - Eine Rechnung braucht einen positiven Gesamtbetrag, eine Rechnungskorrektur einen negativen. Eine Rechnung nur aus Positionen zu 0,00 € lässt sich deshalb nicht festschreiben.
 - GmbH und UG: Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor einen Hinweis; festschreiben geht trotzdem.
@@ -340,10 +354,25 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 **Vorschau** im Kopf der Vorlage zeigt das Blatt der nächsten Rechnung, wie es gerade im Formular steht, mit eingesetzten Platzhaltern und allem, was am Termin vom Kunden kommt: Sprache, Skonto, Zahlungskonto und Markenprofil. Bedienen lässt sie sich wie die [Vorschau der Rechnung](#vorschau), nur ohne **Gestaltung**. Sie legt nichts an und verbraucht keine Nummer; statt der Nummer steht „ENTWURF“ (englisch „DRAFT“), denn die Nummer entsteht erst beim Festschreiben. Fehlt bei Zahlungsart Lastschrift ein gültiges Mandat, nennt die Vorschau denselben Grund, aus dem am Termin keine Rechnung entstünde. Liegt der nächste Termin hinter **Letzte Rechnung bis**, sagt sie, dass keine mehr entsteht.
 
 - Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
-- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt.
+- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt. Vor einer gemeinsamen Rechnung kommen erst die früheren Termine der weiteren Vorlagen. Eine [gemeinsame Rechnung](#vorlagen-mit-demselben-termin) ist mit der ersten ihrer Vorlagen dran.
 - Scheitert das Festschreiben, etwa weil die IBAN oder die Angabe zu einem neuen [Pflichtfeld](rechnungen-texte.md#pflichtfelder) fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
+
+### Vorlagen mit demselben Termin
+
+Fallen aktive Vorlagen desselben Kunden auf denselben Tag, entsteht eine Rechnung mit den Positionen aller. Dafür muss Folgendes gleich sein:
+
+- Zahlungsart, Zahlungsziel, E-Rechnung, Umsatzsteuer, Netto oder Brutto, Ansprechpartner und Markenprofil (**wie beim Kunden** und dasselbe fest gewählte Profil gelten als verschieden)
+- der Monat, in dem der Leistungszeitraum endet, ohne Zeitraum der des Rechnungsdatums. Bei Soll-Versteuerung bestimmt er, in welche Voranmeldung die ganze Rechnung gehört ([Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung)). Eine Monatsvorlage (**Laufender Zeitraum**) passt zu einer Jahresvorlage, deren Zeitraum im selben Monat endet, etwa mit **Bis zum Rechnungsmonat**, aber nicht zu einer, die ein Jahr im Voraus abrechnet.
+
+Die gemeinsame Rechnung:
+
+- nennt, wenn eine der Vorlagen einen Leistungszeitraum hat, die ganze Spanne und unter jeder Position den Zeitraum oder das Leistungsdatum ihrer Vorlage
+- hat die Kopf- und Fußtexte aller Vorlagen, gleiche nur einmal, und alle Anhänge
+- bleibt Entwurf, sobald eine Vorlage **Als Entwurf anlegen** hat, und geht nur per E-Mail raus, wenn alle sie versenden. Wird sie deshalb nach dem Festschreiben nicht versendet, steht der Hinweis an den Vorlagen, die versenden wollten
+
+Sollen zwei Vorlagen getrennt bleiben, gib ihnen etwa verschiedene Termine. Scheitert das Anlegen der gemeinsamen Rechnung, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, entsteht für diesen Termin jede für sich, und die betroffene Vorlage zeigt den Fehler. Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), bekommt eine Vorlage, die nicht mehr passt, eine eigene. **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
 
 ### Anhänge an der Vorlage
 
@@ -428,7 +457,7 @@ Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bund
 
 ## Per E-Mail versenden
 
-Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen und Mahnungen, vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Per E-Mail**:
+Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-zahlung.md#ratenzahlung), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Per E-Mail**:
 
 1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular, vorbelegt mit dem Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte.md)) und Betreff und Text aus der Vorlage; unter dem Feld steht, woher die Adresse kommt. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
 2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** oder **Versand planen** über **Entfernen** wieder aus der Auswahl nehmen. Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den geplanten Versand danach zurücknimmst.
@@ -444,6 +473,7 @@ Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und b
 | XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung |
 | Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
 | [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) | `Offene-Rechnungen-<Datum>-<Betrieb>.pdf`, dazu die gewählten Rechnungen |
+| Ratenzahlung | das PDF der Vereinbarung, `Ratenzahlung-<Nummer>-<Betrieb>.pdf`, bei englischen Rechnungen `Instalment-agreement-…` |
 
 Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
 
@@ -471,6 +501,7 @@ Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail
 | Mahnung (allgemein) | alle Mahnstufen ohne eigene Vorlage | Standardtext |
 | Zahlungserinnerung, 1. Mahnung, Letzte Mahnung | diese Stufe | Vorlage Mahnung, sonst Standardtext |
 | Übersicht offener Rechnungen | [Offene Rechnungen senden](rechnungen-zahlung.md#offene-rechnungen-senden) am Kunden | Standardtext |
+| Ratenzahlung | Vereinbarung über Raten | Standardtext |
 
 - Es gilt die Sprache der Rechnung bzw. des Angebots, bei der Übersicht die des Kontakts; Mahnungen sind immer deutsch.
 - Betreff und Text fallen einzeln zurück; unter dem Feld steht, was gilt, wenn es leer bleibt.
@@ -649,6 +680,7 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Für Ausfuhrlieferungen verwendet Haben die Kundenanschrift einschließlich erkannter oder bestätigter [Sondergebiete](umsatzsteuer-sondergebiete.md). Den Ausfuhrnachweis führst du selbst.
 - Bauleistung (§ 13b UStG) nicht als Abschlags- und Schlussrechnung: Bei Anzahlungen entsteht die Steuer des Kunden schon mit der Zahlung (§ 13b Abs. 4 Satz 2 UStG).
 - Skonto nur vom ganzen Rechnungsbetrag, höchstens drei Stufen, nur in Euro. Keine Zuschläge auf Belegebene; Abschläge auf Belegebene nur als [Gesamtrabatt](#rabatte).
+- [Kautionen](#kaution): Rückzahlung und Verrechnung mit einem Schaden bucht Haben noch nicht.
 - Höchstens 200 Positionen je Rechnung.
 - Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift und Rabatte. Anhänge einer Vorlage hängst du nur in Haben an, nicht über die REST-API, und in die E-Rechnung kommen sie nur, wenn du das am Entwurf einschaltest.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).

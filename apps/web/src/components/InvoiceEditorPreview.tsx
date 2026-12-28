@@ -49,6 +49,7 @@ export function InvoiceEditorPreview({
       textAfter,
       subtotalAfter,
       hidePrice,
+      kaution,
       imageSha256,
       hideImage,
     }) => ({
@@ -70,6 +71,7 @@ export function InvoiceEditorPreview({
       ...(quote && imageSha256 ? { imageSha256, hideImage } : {}),
       ...(deductionOf ? { deductionOf } : {}),
       ...(deliveryNoteId ? { deliveryNoteId } : {}),
+      ...(kaution ? { kaution } : {}),
     }),
   );
   return (

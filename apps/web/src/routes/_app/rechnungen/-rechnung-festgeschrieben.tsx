@@ -1,4 +1,4 @@
-import { belegartWorte, formatEuro, positionNumbers } from "@haben/core";
+import { belegartWorte, formatEuro, KORREKTUR_MIT_KAUTION, positionNumbers } from "@haben/core";
 import { useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -22,8 +22,11 @@ import { RechnungKopf } from "./-rechnung-kopf.tsx";
 import { RechnungAngaben } from "./-rechnung-angaben.tsx";
 import { RechnungWeiteres } from "./-rechnung-weiteres.tsx";
 import { Mahnverlauf } from "./-rechnung-mahnungen.tsx";
+import { Ratenzahlung } from "./-rechnung-raten.tsx";
 
 const route = getRouteApi("/_app/rechnungen/$id");
+
+type Versandart = "rechnung" | "mahnung" | "ratenzahlung";
 
 export function FinalInvoice({ data }: { data: Detail }) {
   const { invoice, correctedBy } = data;
@@ -35,10 +38,10 @@ export function FinalInvoice({ data }: { data: Detail }) {
   const router = useRouter();
   const { busy, notice, run } = useAction();
   const ausbuchen = useAusbuchen();
-  /** Was gerade per E-Mail versendet wird: die Rechnung oder eine Mahnung */
-  const [mailing, setMailing] = useState<{ kind: "rechnung" | "mahnung"; id: string } | null>(null);
+  /** Was gerade per E-Mail versendet wird: die Rechnung, eine Mahnung oder die Vereinbarung über Raten */
+  const [mailing, setMailing] = useState<{ kind: Versandart; id: string } | null>(null);
   const [mailNotice, setMailNotice] = useState<Notice>(null);
-  const startMail = (kind: "rechnung" | "mahnung", id: string) => {
+  const startMail = (kind: Versandart, id: string) => {
     setMailNotice(null);
     setMailing({ kind, id });
   };
@@ -80,6 +83,14 @@ export function FinalInvoice({ data }: { data: Detail }) {
             onCancelled={setMailNotice}
           />
 
+          <Ratenzahlung
+            data={data}
+            inhaber={inhaber}
+            mailingId={mailing?.kind === "ratenzahlung" ? mailing.id : undefined}
+            onMail={(id) => startMail("ratenzahlung", id)}
+            onMailDone={mailDone}
+          />
+
           <Mahnverlauf
             data={data}
             inhaber={inhaber}
@@ -97,6 +108,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
               open={data.open}
               cashable={kasse && invoice.kind !== "storno" && invoice.currency === "EUR"}
               zahlungVonHand={data.zahlungVonHand}
+              ratenMoeglich={data.ratenMoeglich}
             />
           )}
 
@@ -143,7 +155,7 @@ function MailKarte({
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
-      <MailVerlauf mails={data.mails} titel={(m) => (m.kind === "mahnung" ? "Mahnung" : titleOf(invoice))} />
+      <MailVerlauf mails={data.mails} titel={(m) => (m.kind === "rechnung" ? titleOf(invoice) : m.kind === "mahnung" ? "Mahnung" : "Ratenzahlung")} />
       <NoticeBanner notice={notice} />
       {scheduledMail && !formOffen && (
         <ScheduledMailEntry
@@ -233,6 +245,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
         waehrung={invoice.currency}
         preise={invoice.priceMode}
         rest={data.correctionRemainder}
+        gesperrt={data.lines.some((line) => line.kaution) ? `${KORREKTUR_MIT_KAUTION}.` : null}
         onCancel={() => setConfirming(true)}
         onCorrect={onCorrect}
       />

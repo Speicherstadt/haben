@@ -56,6 +56,7 @@ import {
   documentIbanCheck,
   documentPaymentList,
   documentSepaTransfers,
+  lieferantBank,
   openAmount,
   zahlungVonHandMoeglich,
 } from "../modules/bank/index.ts";
@@ -72,7 +73,7 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import { assetsOfDocument, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { documentPageAssets, buchungenZu } from "../modules/buchhaltung/index.ts";
 import { db } from "../db/index.ts";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
@@ -150,7 +151,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       zahlungVonHand: await zahlungVonHandMoeglich(context.user.role, { kind: "document", documentId: data }),
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
-      // Von der KI gelesene IBAN, die von der des Kontakts abweicht: nur ein Hinweis (#487)
+      lieferantBank: await lieferantBank(data),
+      // Von der KI gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487)
       kiIbanAbweichung: await kiIbanAbweichung(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.
       cancellationAllocations: result.document.lockedAt && !cancellation && result.document.payment === "bank" ? await documentBankAllocations(data) : [],
@@ -161,8 +163,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       today: today(),
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
-      // Beim Buchen entstandene Anlagen (#1469), je mit Link im Menü
-      anlagen: await assetsOfDocument(data),
+      // Beim Buchen entstandene (#1469) oder ergänzte Anlagen, je mit Link im Menü, und die zur Wahl (#3938)
+      ...(await documentPageAssets(data, result.document.lockedAt !== null)),
       privateShares: company.privateShares,
       rechtsform: company.rechtsform,
       // GbR: Gesellschafter zur Wahl beim Buchen eines privat bezahlten Belegs oder Privatanteils (#2540)

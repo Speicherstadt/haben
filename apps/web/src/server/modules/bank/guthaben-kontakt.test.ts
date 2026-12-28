@@ -8,6 +8,8 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
  * übrig lassen. Anbieter, IBAN und Beträge sind erfunden.
  */
 const IBAN = "DE02120300000000202051";
+const ANDERE_IBAN = "DE89370400440532013000";
+const ALTE_IBAN = "DE75512108001245126199";
 
 describe.skipIf(!testDatabaseUrl)("Restguthaben am Kontakt (Postgres)", () => {
   const u = umgebung();
@@ -16,7 +18,7 @@ describe.skipIf(!testDatabaseUrl)("Restguthaben am Kontakt (Postgres)", () => {
     stammdaten = await import("../stammdaten/index.ts");
   });
 
-  const kontakt = async (name: string, mehr: { iban?: string; isCustomer?: boolean; isSupplier?: boolean } = {}) =>
+  const kontakt = async (name: string, mehr: { iban?: string; bankverbindungen?: object[]; isCustomer?: boolean; isSupplier?: boolean } = {}) =>
     (
       await stammdaten.createContact(
         actor,
@@ -134,6 +136,18 @@ describe.skipIf(!testDatabaseUrl)("Restguthaben am Kontakt (Postgres)", () => {
     const ohneIban = await aufladung(u, "2026-02-05", 15_00, "telefon", "FUNKNETZ MOBIL");
     await verrechne(u, await rechnung(null, "2026-02-28", 10_00, 1_90), ohneIban, 11_90, "2026-02-28");
     expect([await guthaben(mitIban), await guthaben(mitNamen)]).toEqual([[[40_00, 40_00, []]], [[15_00, 3_10, [11_90]]]]);
+  });
+
+  it("findet den Kontakt auch über eine weitere aktive Bankverbindung, nicht über eine deaktivierte (#915)", async () => {
+    await firma(u);
+    const bank = (iban: string, mehr: object) => ({ iban, bic: "", bezeichnung: "", kontoinhaber: "", bevorzugt: false, aktiv: true, ...mehr });
+    const anbieter = await kontakt("Funknetz Vertrieb", {
+      iban: ANDERE_IBAN,
+      bankverbindungen: [bank(ANDERE_IBAN, { bevorzugt: true }), bank(IBAN, {}), bank(ALTE_IBAN, { aktiv: false })],
+    });
+    await aufladung(u, "2026-01-05", 40_00, "telefon", "Zahlfix Europe", IBAN);
+    await aufladung(u, "2026-02-05", 15_00, "telefon", "Zahlfix Europe", ALTE_IBAN);
+    expect(await guthaben(anbieter)).toEqual([[40_00, 40_00, []]]);
   });
 
   it("rät bei gleichnamigen Kontakten nicht: nur der einzige aktive Lieferant bekommt die Aufladung", async () => {

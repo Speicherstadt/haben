@@ -6,7 +6,7 @@ import { texts } from "./i18n.ts";
 import type { AdditionalDocumentReference, Allowance, DocumentAllowance, Invoice, InvoiceLine } from "@speicherstadt/einvoice/model";
 import { type EInvoiceLine, eInvoiceLines, textLineNotes } from "./paketpositionen.ts";
 import type { InvoiceDocument } from "./types.ts";
-import { amount, categoryWithRate, netUnitPrice, percent, quantity, withoutInvalidXmlChars } from "./daten-werte.ts";
+import { amount, categoryWithRate, KAUTION_GRUND, KAUTION_KATEGORIE, netUnitPrice, percent, quantity, withoutInvalidXmlChars } from "./daten-werte.ts";
 import { buyerParty, sellerParty } from "./daten-parteien.ts";
 import { setDelivery, setPayment } from "./daten-zahlung.ts";
 
@@ -36,7 +36,9 @@ function invoiceLine(line: EInvoiceLine, sign: number, grossPrices: boolean, cur
       "cbc:Name": line.description,
       // Artikelnummer des Verkäufers (BT-155), im UBL-Schema hinter dem Namen; im CII ram:SellerAssignedID
       ...(line.itemNumber?.trim() ? { "cac:SellersItemIdentification": { "cbc:ID": line.itemNumber.trim() } } : {}),
-      "cac:ClassifiedTaxCategory": categoryWithRate(doc, line.taxRate, "line") as InvoiceLine["cac:Item"]["cac:ClassifiedTaxCategory"],
+      "cac:ClassifiedTaxCategory": (line.kaution
+        ? KAUTION_KATEGORIE
+        : categoryWithRate(doc, line.taxRate, "line")) as InvoiceLine["cac:Item"]["cac:ClassifiedTaxCategory"],
     },
     "cac:Price": {
       // Bei Bruttopreisen steht im XML der Nettopreis (BT-146), mit mehr Nachkommastellen
@@ -65,6 +67,40 @@ function documentAllowanceCharges(doc: InvoiceDocument, allowances: Allowances, 
 }
 
 /**
+ * Steueraufschlüsselung (BG-23) je Satz, dazu die Kaution. Je Kategorie E gibt es nur eine Gruppe (BR-E-01): Ist schon die Leistung
+ * steuerfrei, steht die Kaution mit in ihrer, mit beiden Gründen als Text und ohne den Code, der nur für die Leistung gilt.
+ */
+function taxSubtotals(doc: InvoiceDocument, sign: number, currency: string) {
+  const treatment = doc.taxTreatment ?? "regulaer";
+  // Befreiungsgrund nur bei fester Kategorie der Behandlung; ohne Kategorie hat sie auch keinen Hinweis (treatment.test.ts)
+  const exemption = TAX_TREATMENTS[treatment].category === null ? null : TAX_TREATMENTS[treatment];
+  const kaution = doc.totals.kaution ?? 0;
+  const zusammen = kaution !== 0 && exemption !== null;
+  const subtotal = (base: Cents, tax: Cents, category: object) => ({
+    "cbc:TaxableAmount": amount(sign * base),
+    "cbc:TaxableAmount@currencyID": currency,
+    "cbc:TaxAmount": amount(sign * tax),
+    "cbc:TaxAmount@currencyID": currency,
+    "cac:TaxCategory": category as Invoice["cac:TaxTotal"][number]["cac:TaxSubtotal"] extends (infer S)[] | undefined
+      ? S extends { "cac:TaxCategory": infer K }
+        ? K
+        : never
+      : never,
+  });
+  const jeSatz = doc.totals.taxes.map((t) => {
+    const grund = treatmentNote(treatment, doc.exemptionReason);
+    return subtotal(t.base + (zusammen ? kaution : 0), t.tax, {
+      ...categoryWithRate(doc, t.rate, "breakdown"),
+      // BR-E-10, BR-AE-10, BR-O-10: Befreiungsgrund als Code und/oder Text
+      ...(exemption?.reasonCode && !zusammen ? { "cbc:TaxExemptionReasonCode": exemption.reasonCode } : {}),
+      ...(exemption ? { "cbc:TaxExemptionReason": zusammen ? `${grund}; ${KAUTION_GRUND}` : grund! } : {}),
+    });
+  });
+  if (kaution === 0 || zusammen) return jeSatz;
+  return [...jeSatz, subtotal(kaution, 0, { ...KAUTION_KATEGORIE, "cbc:TaxExemptionReason": KAUTION_GRUND })];
+}
+
+/**
  * InvoiceDocument → Rechnungsmodell nach EN 16931 (model.ts in @speicherstadt/einvoice), aus dem cii.ts und ubl.ts dort das
  * XML schreiben.
  * Storno und Korrektur werden als Gutschrift (381) mit umgekehrtem Vorzeichen abgebildet.
@@ -78,8 +114,6 @@ export function toEInvoiceData(doc: InvoiceDocument): Invoice {
   const treatment = doc.taxTreatment ?? "regulaer";
   // BR-O-02: bei nicht steuerbaren Umsätzen keine USt-IdNr. von Verkäufer und Käufer
   const outOfScope = TAX_TREATMENTS[treatment].category === "O";
-  // Befreiungsgrund nur bei fester Kategorie der Behandlung; ohne Kategorie hat sie auch keinen Hinweis (treatment.test.ts)
-  const exemption = TAX_TREATMENTS[treatment].category === null ? null : TAX_TREATMENTS[treatment];
 
   const grossPrices = doc.priceMode === "brutto";
   const priceMode = grossPrices ? "brutto" : "netto";
@@ -89,6 +123,8 @@ export function toEInvoiceData(doc: InvoiceDocument): Invoice {
   const allowances = doc.discount ? documentAllowances(doc.lines, doc.totals, priceMode).filter((a) => a.net !== 0) : [];
   const allowanceTotal = allowances.reduce((s, a) => s + a.net, 0);
   const linesTotal = doc.lines.reduce((s, l) => s + l.net, 0);
+  // Der Gesamtbetrag ohne Steuer (BT-109) enthält auch die Kaution: Er ist die Summe der Steueraufschlüsselung
+  const netTotal = doc.totals.net + (doc.totals.kaution ?? 0);
   const [firstLine, ...otherLines] = lines;
   if (!firstLine) throw new Error("Rechnung ohne Positionen");
 
@@ -107,25 +143,14 @@ export function toEInvoiceData(doc: InvoiceDocument): Invoice {
       {
         "cbc:TaxAmount": amount(sign * doc.totals.tax),
         "cbc:TaxAmount@currencyID": currency,
-        "cac:TaxSubtotal": doc.totals.taxes.map((t) => ({
-          "cbc:TaxableAmount": amount(sign * t.base),
-          "cbc:TaxableAmount@currencyID": currency,
-          "cbc:TaxAmount": amount(sign * t.tax),
-          "cbc:TaxAmount@currencyID": currency,
-          "cac:TaxCategory": {
-            ...categoryWithRate(doc, t.rate, "breakdown"),
-            // BR-E-10, BR-AE-10, BR-O-10: Befreiungsgrund als Code und/oder Text
-            ...(exemption?.reasonCode ? { "cbc:TaxExemptionReasonCode": exemption.reasonCode } : {}),
-            ...(exemption ? { "cbc:TaxExemptionReason": treatmentNote(treatment, doc.exemptionReason)! } : {}),
-          },
-        })),
+        "cac:TaxSubtotal": taxSubtotals(doc, sign, currency),
       },
     ],
     "cac:LegalMonetaryTotal": {
       // BR-CO-10: Summe der Positionen; BR-CO-13: abzüglich der Abzüge auf Belegebene ergibt das Netto
-      "cbc:LineExtensionAmount": amount(sign * (allowances.length > 0 ? linesTotal : doc.totals.net)),
+      "cbc:LineExtensionAmount": amount(sign * (allowances.length > 0 ? linesTotal : netTotal)),
       "cbc:LineExtensionAmount@currencyID": currency,
-      "cbc:TaxExclusiveAmount": amount(sign * doc.totals.net),
+      "cbc:TaxExclusiveAmount": amount(sign * netTotal),
       "cbc:TaxExclusiveAmount@currencyID": currency,
       ...(allowances.length > 0 ? { "cbc:AllowanceTotalAmount": amount(sign * allowanceTotal), "cbc:AllowanceTotalAmount@currencyID": currency } : {}),
       "cbc:TaxInclusiveAmount": amount(payable),

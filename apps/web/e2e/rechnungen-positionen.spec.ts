@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { abzugEinspielen } from "./abzug.ts";
 import { axeVerstoesse, bestaetigen, CUSTOMERS, durchlaufSeite, editorMenue, enterFreeText, kundeWaehlen, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { editorAbschnittKopf, editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -89,6 +90,58 @@ test("Rechnung: eine Position kopieren, unabhängig bearbeiten und als Entwurf s
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/rechnungen(?:\?|$)/);
+});
+
+test("Rechnung: Position als Kaution berechnen, speichern und festschreiben (#1664)", async () => {
+  await gehe(page, "/rechnungen/neu");
+  await kundeWaehlen(page, `${CUSTOMERS[0]!.name} · ${CUSTOMERS[0]!.city}`);
+  await beschreibung(page, "1").fill("Miete Lastenrad");
+  await preis(page, "1").fill("100,00");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await beschreibung(page, "2").fill("Kaution Lastenrad");
+  await preis(page, "2").fill("200,00");
+  await menue(page, "2").click();
+  await page.getByRole("menuitem", { name: /^Als Kaution berechnen/ }).click();
+  await expect(positionen(page).getByLabel("Rabatt Position 2, Prozent oder Betrag")).toBeDisabled();
+  await expect(positionen(page).locator(".summen-gesamt")).toContainText(/319,00\s*€/);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Was eine Kaution ausschließt, steht am auslösenden Feld: Speichern klappt dessen Abschnitt auf und springt hin
+  const waehrung = page.getByLabel("Währung", { exact: true });
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await waehrung.fill("USD");
+  await page.keyboard.press("Escape");
+  await editorAbschnittKopf(page, "Steuer und Währung").click();
+  await expect(waehrung).toBeHidden();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(waehrung).toBeFocused();
+  await expect(waehrung).toHaveAccessibleDescription(/Eine Kaution geht nur in Euro/);
+  await waehrung.fill("EUR");
+  await page.keyboard.press("Escape");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  await page.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
+  const satz = page.getByLabel("Stufe 1: Skonto in %");
+  await satz.fill("2");
+  await page.getByLabel("Stufe 1: Frist in Tagen").fill("7");
+  await editorAbschnittKopf(page, "Zahlung").click();
+  await expect(satz).toBeHidden();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(satz).toBeFocused();
+  await expect(satz).toHaveAccessibleDescription(/Mit einer Kaution geht kein Skonto/);
+  await page.getByRole("button", { name: "Skontostufe 1 entfernen" }).click();
+
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await menue(page, "2").click();
+  await expect(page.getByRole("menuitem", { name: "Als Leistung berechnen", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
+  await bestaetigen(page, "Festschreiben");
+  const angaben = page.getByRole("region", { name: "Angaben", exact: true });
+  await expect(angaben).toContainText(/Kaution \(ohne Umsatzsteuer\)\s*200,00\s*€\s*Brutto\s*319,00\s*€/, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Rechnungskorrektur anlegen", exact: true })).toBeDisabled();
 });
 
 test("Wiederkehrende Rechnung: Menü am Handy per Tastatur und Touch bedienen", async ({ browser, baseURL }) => {

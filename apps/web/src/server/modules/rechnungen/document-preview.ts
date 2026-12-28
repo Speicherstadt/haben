@@ -131,6 +131,8 @@ export const documentPreviewSchema = z.object({
         deductionOf: z.string().max(100).optional(),
         /** Lieferschein, den die Position abrechnet (#3546) */
         deliveryNoteId: z.uuid().nullable().optional(),
+        /** Kaution (#1664) */
+        kaution: z.boolean().optional(),
       }),
     )
     .max(500),
@@ -225,6 +227,7 @@ function invoiceDocument(
       net: lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
+      ...(line.kaution ? { kaution: true } : {}),
       ...arbeitskostenImBeleg(line),
       ...lineLayoutOf(line),
     })),

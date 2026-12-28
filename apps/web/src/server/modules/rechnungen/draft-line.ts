@@ -58,6 +58,8 @@ const rabattiertePosition = draftLineSchema.extend({ discount: z.nullable(discou
 export const invoiceDraftLineSchema = rabattiertePosition.extend({
   kost1Id: z.uuid().nullable().optional(),
   kost2Id: z.uuid().nullable().optional(),
+  /** Eigenes Erlöskonto (#1281); ohne Angabe bucht die Position auf das Standardkonto */
+  ownAccountId: z.uuid().nullable().optional(),
 });
 
 /** Position eines Angebots: dazu optional oder Alternative zur Hauptposition davor (null = normale Position) und das Bild des Artikels */

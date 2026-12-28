@@ -73,7 +73,7 @@ function documentDiscountRows(doc: Pick<InvoiceDocument, "lines" | "totals" | "d
   if (!doc.discount) return [];
   const allowances = documentAllowances(doc.lines, doc.totals, gross ? "brutto" : "netto");
   if (allowances.length === 0) return [];
-  const subtotal = doc.lines.reduce((s, l) => s + columnAmount(l, gross), 0);
+  const subtotal = doc.lines.reduce((s, l) => (l.kaution ? s : s + columnAmount(l, gross)), 0);
   const reduction = allowances.reduce((s, a) => s + a.amount, 0);
   return [
     { label: t.subtotal, value: t.money(subtotal) },
@@ -127,6 +127,8 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
     { label: t.includedNet(multipleRates ? t.rate(tax.rate) : undefined), value: t.money(tax.base) },
     { label: t.vat(t.rate(tax.rate)), value: t.money(tax.tax) },
   ]);
+  // Die Kaution steht zwischen Umsatzsteuer und Gesamtbetrag, bei Bruttopreisen unter „darin enthalten“
+  const depositRows = doc.totals.kaution ? [{ label: t.deposit, value: t.money(doc.totals.kaution) }] : [];
   return {
     ...authorData(seller),
     labels: templateLabels(t, gross),
@@ -136,8 +138,8 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
     deliveryAddress: deliveryAddressData(doc.deliveryAddress, seller.land, t).deliveryAddress,
     ...itemNumberColumn(doc.lines, doc.options),
     lines: sheetLines(doc.lines, t, { gross, treatment, counts, grouped: doc.groupedNumbering }),
-    totalRows: [...documentDiscountRows(doc, gross, t), ...(gross ? [] : [{ label: t.totalNet, value: t.money(doc.totals.net) }, ...taxRows])],
-    included: gross ? { label: t.included, rows: includedRows } : null,
+    totalRows: [...documentDiscountRows(doc, gross, t), ...(gross ? [] : [{ label: t.totalNet, value: t.money(doc.totals.net) }, ...taxRows, ...depositRows])],
+    included: gross ? { label: t.included, rows: [...includedRows, ...depositRows] } : null,
     grossLabel: (label: string) => (gross ? t.inclVat(label) : label),
     taxNote: mitArbeitskostenHinweis(t.note(treatment, doc.exemptionReason), doc, t),
     hideVatColumn: !showsVatColumn(doc.options?.vatColumn ?? true, TAX_TREATMENTS[treatment].showsVat ? distinctVatRates(doc.lines) : doc.totals.taxes.length),
@@ -250,7 +252,7 @@ export function renderSteuerbescheinigungPdf(data: object, date: string, letterh
   return compilePdf(STEUERBESCHEINIGUNG_TEMPLATE, data, date, "Steuerbescheinigung", letterhead);
 }
 
-/** Bilanz zur Hinterlegung als PDF/A-3b, ohne Logo und Akzentfarbe; die Daten kommen aus hinterlegungPdfData */
+/** Bilanz zur Hinterlegung oder Eröffnungsbilanz als PDF/A-3b, ohne Logo und Akzentfarbe; die Daten kommen aus hinterlegungPdfData bzw. eroeffnungsbilanzPdfData */
 export function renderHinterlegungPdf(data: object, date: string): Uint8Array {
   return compilePdf(HINTERLEGUNG_TEMPLATE, data, date, "Bilanz-PDF", {});
 }
@@ -272,7 +274,8 @@ type Blattvorlage =
   | "eigenbeleg-kasse.typ"
   | "zaehlprotokoll-kasse.typ"
   | "stundennachweis.typ"
-  | "offene-rechnungen.typ";
+  | "offene-rechnungen.typ"
+  | "ratenzahlung.typ";
 
 /** Ein Blatt mit eigener Vorlage als PDF/A-3b; Logo und Fuß des Briefkopfs nimmt, wer sie in der Vorlage setzt */
 export function renderBlattPdf(template: Blattvorlage, data: object, date: string, label: string, letterhead: Letterhead): Uint8Array {

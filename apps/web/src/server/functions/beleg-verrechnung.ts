@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { authMiddleware, readMiddleware } from "../middleware.ts";
 import {
   listSettlements,
   openAmount,
@@ -12,7 +13,6 @@ import {
   topUpCandidates,
   topUpSettlementSchema,
 } from "../modules/bank/index.ts";
-import { authMiddleware, readMiddleware } from "../middleware.ts";
 
 /**
  * Verrechnung zweier Eingangsbelege ohne Zahlung (#274): Gutschrift und Rechnung gleichen sich aus,

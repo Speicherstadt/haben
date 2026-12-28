@@ -208,7 +208,7 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     expect(letzte().mail.html).toContain("HRB 4711");
   });
 
-  it("GmbH: Auch Mahnung, Angebot und Nachfassen tragen Signatur und Pflichtangaben, Rechnung und Angebot auf Englisch die englischen", async () => {
+  it("GmbH: Auch Mahnung, Ratenzahlung, Angebot und Nachfassen tragen Signatur und Pflichtangaben, Rechnung und Angebot auf Englisch die englischen", async () => {
     await alsGmbh();
     await speichern({});
     const gesendetWieImFormular = async (entwurf: Promise<{ signature: string }>, senden: Promise<unknown>) => {
@@ -220,6 +220,11 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     };
     const mahnungId = await mahnung(await rechnung());
     expect(await gesendetWieImFormular(invoiceMail.dunningMailDraft(mahnungId), invoiceMail.sendDunningMail(actor, mahnungId, nachricht))).toContain(
+      "Sitz der Gesellschaft: Regensburg",
+    );
+    const raten = ["2026-11-02", "2026-12-01"].map((dueDate) => ({ dueDate, amount: 59_500 }));
+    const { id: planId } = await invoices.ratenzahlungVereinbaren(actor, { invoiceId: await rechnung(), installments: raten }, "2026-10-15");
+    expect(await gesendetWieImFormular(invoices.ratenzahlungMailDraft(planId), invoices.sendRatenzahlungMail(actor, planId, nachricht))).toContain(
       "Sitz der Gesellschaft: Regensburg",
     );
     const deutsch = await angebot();

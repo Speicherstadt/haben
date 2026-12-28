@@ -1,6 +1,6 @@
 {
-  "id": "71d64fae-e96e-4914-aa9e-bf94cd61c761",
-  "prevId": "6ad0c4aa-2e09-4d30-837e-7d45636cc0be",
+  "id": "7cf80f5d-ee22-4568-b744-839cb66e97c1",
+  "prevId": "377a1561-d036-4938-b17e-5ddc2e9189a7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1831,7 +1831,7 @@
           "name": "invoice_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "url": {
           "name": "url",
@@ -1929,28 +1929,6 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "concurrently": false
-        },
-        "archive_deliveries_file_url": {
-          "name": "archive_deliveries_file_url",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"archive_deliveries\".\"invoice_id\" is null",
           "concurrently": false
         }
       },
@@ -2149,19 +2127,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "incoming": {
-          "name": "incoming",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "incoming_since": {
-          "name": "incoming_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "last_run_at": {
           "name": "last_run_at",
@@ -25550,19 +25515,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "file_at": {
-          "name": "file_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "previous_files": {
-          "name": "previous_files",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "sevdesk_id": {
           "name": "sevdesk_id",
           "type": "text",
@@ -27236,6 +27188,124 @@
         "sepa_mandates_rcur_with_collection": {
           "name": "sepa_mandates_rcur_with_collection",
           "value": "\"sepa_mandates\".\"last_collection_before\" is null or \"sepa_mandates\".\"first_sequence\" = 'RCUR'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sepa_payslip_items": {
+      "name": "sepa_payslip_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "transfer_id": {
+          "name": "transfer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payslip_id": {
+          "name": "payslip_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_to_end_id": {
+          "name": "end_to_end_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creditor_name": {
+          "name": "creditor_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creditor_iban": {
+          "name": "creditor_iban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remittance": {
+          "name": "remittance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sepa_payslip_items_payslip": {
+          "name": "sepa_payslip_items_payslip",
+          "columns": [
+            {
+              "expression": "payslip_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "sepa_payslip_items_transfer_id_sepa_transfers_id_fk": {
+          "name": "sepa_payslip_items_transfer_id_sepa_transfers_id_fk",
+          "tableFrom": "sepa_payslip_items",
+          "columnsFrom": [
+            "transfer_id"
+          ],
+          "tableTo": "sepa_transfers",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "sepa_payslip_items_payslip_id_payslips_id_fk": {
+          "name": "sepa_payslip_items_payslip_id_payslips_id_fk",
+          "tableFrom": "sepa_payslip_items",
+          "columnsFrom": [
+            "payslip_id"
+          ],
+          "tableTo": "payslips",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sepa_payslip_items_end_to_end_id_unique": {
+          "name": "sepa_payslip_items_end_to_end_id_unique",
+          "columns": [
+            "end_to_end_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "sepa_payslip_items_amount": {
+          "name": "sepa_payslip_items_amount",
+          "value": "\"sepa_payslip_items\".\"amount\" > 0"
         }
       },
       "isRLSEnabled": false

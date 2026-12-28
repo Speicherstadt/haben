@@ -119,7 +119,16 @@ export {
   reopenAccount,
 } from "./konto-stilllegen.ts";
 export { hebePrivatAuf, markierePrivat } from "./privat.ts";
-export { decideDocumentIban, documentIbanCheck, ibanDecisionSchema, type IbanDecisionInput } from "./iban-entscheidung.ts";
+export {
+  decideDocumentIban,
+  documentIbanCheck,
+  ibanDecisionSchema,
+  type IbanDecisionInput,
+  type LieferantBank,
+  lieferantBank,
+  saveDocumentIban,
+} from "./iban-entscheidung.ts";
+export { saveZahlerIban, type ZahlerIban } from "./zahler-iban.ts";
 export {
   decideDuplicate,
   duplicateDecisionSchema,
@@ -129,6 +138,7 @@ export {
   manuelleDublettenOriginale,
   markiereManuelleDublette,
 } from "./duplicate-review.ts";
+export { createLohnTransfer, lohnTransferSchema, lohnZahlungen, type LohnZahlung } from "./lohn-transfers.ts";
 export {
   createSepaTransfer,
   documentSepaTransfers,

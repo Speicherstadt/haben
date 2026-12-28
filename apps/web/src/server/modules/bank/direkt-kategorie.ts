@@ -2,6 +2,7 @@ import {
   AUFLADUNG,
   aufladungFehler,
   aufladungPosting,
+  direktElternkategorie,
   istSphaerenEinnahme,
   kategorieFehler,
   kategoriePosting,
@@ -34,7 +35,7 @@ export class KategorieError extends UserError {}
 
 /**
  * Welche Kategorien es gibt, prüft kategorieFehler; die Ausgabekategorien wachsen, gebuchte bleiben gültig.
- * `ownAccountId` ist das eigene Aufwandskonto einer Ausgabe (#270); die Oberfläche führt das leere Feld als leere
+ * `ownAccountId` ist das eigene Konto der Ausgabe (#270) oder Einnahme (#1281); die Oberfläche führt das leere Feld als leere
  * Zeichenkette, deshalb wird sie hier vor der Prüfung zu `undefined` — sonst lehnte `z.uuid()` jede gewöhnliche
  * Kategoriebuchung ab.
  */
@@ -68,7 +69,7 @@ export interface Kategoriebuchung {
   };
 }
 
-/** Ein eigenes Aufwandskonto aufgelöst: ID für den Vorschlagsweg, Nummer, Elternkategorie und Name für Anzeige und Buchung */
+/** Ein eigenes Konto aufgelöst: ID für den Vorschlagsweg, Nummer, Elternkategorie und Name für Anzeige und Buchung */
 async function eigenesKonto(tx: Tx, id: string) {
   const [konto] = await tx
     .select({
@@ -115,14 +116,15 @@ export async function kategoriebuchung(
 ): Promise<Kategoriebuchung> {
   const ohneSphaeren = sphaerenEinnahmeFehler(eingabe.kategorie, sphaerenAktiv(company));
   if (ohneSphaeren) throw new KategorieError(ohneSphaeren);
-  // Eigenes Aufwandskonto (#270): geprüft an einer Stelle (Kontenrahmen, Elternkategorie, Archivstand), dann aufgelöst —
+  // Eigenes Konto (#270, #1281): geprüft an einer Stelle (Kontenrahmen, Elternkategorie, Archivstand), dann aufgelöst —
   // ohne stilles Zurückfallen auf das Konto der Kategorie
+  const kategorie = eingabe.kategorie as DirektKategorie;
   const ownAccountId = eingabe.ownAccountId ?? null;
-  const problem = await ownAccountAssignmentProblem(tx, ownAccountId, eingabe.kategorie);
+  const problem = await ownAccountAssignmentProblem(tx, ownAccountId, direktElternkategorie(kategorie, eingabe.steuersatz) ?? kategorie);
   if (problem) throw new KategorieError(problem);
   const eigenes = ownAccountId === null ? null : await eigenesKonto(tx, ownAccountId);
   const angabe: KategorieAngabe = {
-    kategorie: eingabe.kategorie as DirektKategorie,
+    kategorie,
     steuersatz: eingabe.steuersatz,
     exemption: eingabe.exemption,
     ancillary: eingabe.ancillary,

@@ -65,6 +65,8 @@ export interface AdvanceBalanceEvent extends AdvanceVatEvent {
   /** Bei writtenOff erforderlich: Das normale Ausbuchungskonto wird bis zur Leistung neutralisiert. */
   kind?: "skonto" | "forderungsausfall";
   erloesPositionen?: readonly InvoiceRevenuePosition[];
+  /** Kaution in der Zahlung, Ausbuchung oder Minderung des Ereignisses (#1664), neben den Steueranteilen */
+  kaution?: Cents;
 }
 
 export interface AdvanceBalanceChange {
@@ -155,6 +157,7 @@ function addShares(summen: Map<number, TaxShare>, shares: readonly TaxShare[]) {
  * invoicePosting und invoiceWriteOffPosting liefern dieselben gespeicherten Centanteile wie die normalen Buchungen.
  * Die Fälligkeit und Meldung der Steuer bleibt allein bei #745; hier deshalb keine Steuerschlüssel oder Meldebasis.
  * Eine erbrachte Leistung bleibt auch beim Storno der Schlussrechnung erbracht; der Schlussrest gehört nicht hierher.
+ * Eine Kaution (#1664) steht vor der Leistung ebenso nur mit dem gezahlten Teil da, aber als erhaltene Kaution.
  */
 export function advanceBalancePlan(
   total: readonly TaxShare[],
@@ -163,6 +166,7 @@ export function advanceBalancePlan(
   treatment: TaxTreatment = "regulaer",
   assetDisposal = false,
   erloesPositionen?: readonly InvoiceRevenuePosition[],
+  kaution: Cents = 0,
 ): AdvanceBalanceChange[] {
   const accounts = ACCOUNTS[kontenrahmen];
   const revenueAccounts = new Set<string>([
@@ -175,12 +179,13 @@ export function advanceBalancePlan(
   const byDate = new Map<string, AdvanceBalanceEvent[]>();
   for (const event of events) byDate.set(event.date, [...(byDate.get(event.date) ?? []), event]);
   const paid: TaxShare[] = [];
+  const kautionen = { gezahlt: 0, berechnet: kaution };
   const amount = new Map<number, TaxShare>();
   addShares(amount, total);
   // let: Bei der Leistung ersetzt deren tatsächliche Kostenstellenaufteilung die Basis für alle folgenden Tage.
   let erloesBasis = erloesPositionen ?? total.map(({ rate, base }) => ({ taxRate: rate, net: base }));
   const korrekturPositionen: InvoiceRevenuePosition[] = [];
-  const writtenOff: { kind: "skonto" | "forderungsausfall"; shares: TaxShare[] }[] = [];
+  const writtenOff: { kind: "skonto" | "forderungsausfall"; shares: TaxShare[]; kaution: Cents }[] = [];
   const days = [...byDate].sort(([a], [b]) => a.localeCompare(b));
   // Ab dem ersten Tag mit Schlussleistung ist sie erbracht, auch nach einem späteren Storno (s. o.)
   const performedFrom = days.findIndex(([, day]) => day.some((event) => event.performance === 1));
@@ -189,17 +194,19 @@ export function advanceBalancePlan(
     const performed = performedFrom !== -1 && i >= performedFrom;
     for (const event of day) {
       paid.push(...(event.paid ?? []));
+      if (event.paid) kautionen.gezahlt += event.kaution ?? 0;
       if (event.correction) addShares(amount, event.correction);
+      if (event.correction) kautionen.berechnet += event.kaution ?? 0;
       if (event.performance === 1 && event.erloesPositionen) erloesBasis = event.erloesPositionen;
       if (event.correction) korrekturPositionen.push(...(event.erloesPositionen ?? event.correction.map(({ rate, base }) => ({ taxRate: rate, net: base }))));
       if (event.writtenOff?.length) {
         if (event.kind !== "skonto" && event.kind !== "forderungsausfall")
           throw new RangeError("Ausbuchung der Anzahlung benötigt Skonto oder Forderungsausfall.");
-        writtenOff.push({ kind: event.kind, shares: event.writtenOff });
+        writtenOff.push({ kind: event.kind, shares: event.writtenOff, kaution: event.kaution ?? 0 });
       }
     }
     const target = invoicePosting(
-      totalsFromTaxes(performed ? [...amount.values()] : paid),
+      totalsFromTaxes(performed ? [...amount.values()] : paid, performed ? kautionen.berechnet : kautionen.gezahlt),
       kontenrahmen,
       "ist",
       treatment,
@@ -214,8 +221,8 @@ export function advanceBalancePlan(
       ...(line.kost2 && !istSteuerkonto(kontenrahmen, line.account) ? { kost2: line.kost2 } : {}),
     }));
     if (!performed) {
-      for (const { kind, shares } of writtenOff) {
-        const totals = totalsFromTaxes(shares);
+      for (const { kind, shares, kaution } of writtenOff) {
+        const totals = totalsFromTaxes(shares, kaution);
         target.push(
           ...invoiceWriteOffPosting(kind, totals, totals.gross, kontenrahmen, "ist", treatment, shares).map((line) =>
             side(line.account, line.debit - line.credit, false, null),

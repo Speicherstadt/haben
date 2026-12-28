@@ -351,6 +351,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     });
     expect(await manual.json()).toMatchObject({ recurringId: null, recurringDate: null });
   });
+
+  it("findet eine zusammengefasste Rechnung unter jeder ihrer Vorlagen (#2462)", async () => {
+    await sql`update recurring_invoices set active = false where active`;
+    const erste = await create({ name: "A" });
+    const weitere = await create({ name: "B" });
+    await sql`update recurring_invoices set active = true where id in ${sql([erste, weitere])}`;
+    expect(await rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    for (const id of [erste, weitere.toUpperCase()]) {
+      const list = await (await call(readToken, "GET", `/rechnungen?recurringId=${id}`)).json();
+      expect(list).toMatchObject({ total: 1, data: [{ recurringId: erste }] });
+    }
+  });
+
   it("beendet eine Vorlage regulär, wenn mit ihrem Enddatum der Kalender endet", async () => {
     // Der Lauf bis 9999 soll nur die beiden Vorlagen dieses Falls bearbeiten.
     await sql`update recurring_invoices set active = false where active`;
