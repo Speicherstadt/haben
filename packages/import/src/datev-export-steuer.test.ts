@@ -1,6 +1,6 @@
 import { ACCOUNTS, DATEV_13B_OHNE_SATZ, documentPosting, invoicePosting, type Kontenrahmen, type SelfAssessedTax } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { buildDatevBuchungsstapel, type DatevExportEntry } from "./datev-export.ts";
+import { buildDatevBuchungsstapel, type DatevExportEntry, splitEntry } from "./datev-export.ts";
 import { datevSteuerstapel } from "./datev-export-steuer.ts";
 import { datevZeilen } from "./datev-steuer.ts";
 import { parseDatevBuchungsstapel } from "./datev.ts";
@@ -135,6 +135,23 @@ describe.each(["SKR03", "SKR04"] as const)("DATEV mit Steuerschlüssel %s (#4274
     const eingang = { ...beleg(kr, 1900, null), date: "2020-07-01" };
     expect(exportieren(kr, eingang).getrennt).toEqual([eingang]);
     expect(exportieren(kr, { ...eingang, date: "2020-06-30" }).rows).toMatchObject([{ buKey: "9" }]);
+  });
+
+  it("verhindert im zweiten Halbjahr 2020 auch die zeitabhängige Bruttozeile für sonstige Erträge", () => {
+    const ertrag = eintrag([
+      { account: a.bank, debit: 119_00, credit: 0 },
+      { account: a.sonstigeErtraege, debit: 0, credit: 100_00, taxCode: "USt19" },
+      { account: a.ust[1900], debit: 0, credit: 19_00, taxCode: "USt19" },
+    ]);
+    const e = { ...ertrag, sonstigerErtrag: true, date: "2020-07-01" };
+    const { entries, getrennt } = datevSteuerstapel([e], kr);
+    expect(getrennt).toEqual([e]);
+    expect(splitEntry(entries[0]!, kr)).toMatchObject([
+      { contraAccount: a.sonstigeErtraege, amount: 100_00, buKey: "" },
+      { contraAccount: a.ust[1900], amount: 19_00, buKey: "" },
+    ]);
+    expect(splitEntry(e, kr)).toMatchObject([{ amount: 119_00, buKey: "3" }]);
+    expect(exportieren(kr, { ...e, date: "2021-01-01" })).toMatchObject({ getrennt: [], rows: [{ amount: 119_00, buKey: "3" }] });
   });
 
   it("nennt Rundungsdifferenz, anteiligen Abzug und fehlende Zuordnung, aber keine steuerfreie Zahlung", () => {
