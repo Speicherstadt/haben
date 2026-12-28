@@ -235,6 +235,7 @@ export function documentFor(
       net: line.net,
       ...lineDiscountOf(line),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
+      ...(line.kaution ? { kaution: true } : {}),
       ...arbeitskostenImBeleg(arbeitskostenFelder(line)),
       ...lineLayoutOf(line),
     })),

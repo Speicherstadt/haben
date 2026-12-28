@@ -665,4 +665,40 @@ describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, 
     await freigeben();
     expect(await stand()).toEqual(vorher);
   });
+
+  it("bereitet eine Erinnerung für eine überfällige Rate auch vor der Fälligkeit der Rechnung vor (#4065)", async () => {
+    // Rechnung vom 1.9. mit 60 Tagen Ziel (fällig 31.10.), erste Rate schon am 1.10. fällig; HEUTE ist der 15.10.
+    const invoice = await rechnung(100_000, { paymentTermDays: 60 });
+    await invoices.ratenzahlungVereinbaren(
+      actor,
+      {
+        invoiceId: invoice.id,
+        installments: [
+          { dueDate: "2026-10-01", amount: 59_500 },
+          { dueDate: "2026-11-15", amount: 59_500 },
+        ],
+      },
+      "2026-09-02",
+    );
+
+    const { bereit, angehalten, nichtGesendet } = await liste();
+    expect(bereit).toEqual([expect.objectContaining({ id: invoice.id, dueDate: "2026-10-01", open: 59_500 })]);
+    expect([angehalten, nichtGesendet]).toEqual([[], []]);
+
+    // Versand scheitert einmal: Mahnung entsteht über den fälligen Ratenbetrag mit Ratenbezug im Text
+    postfachVoll = true;
+    await freigeben(bereit);
+    postfachVoll = false;
+    const [mahnung] = await invoices.dunningsFor([invoice.id]);
+    expect(mahnung).toMatchObject({ level: 1, prepared: true, open: 59_500, total: 59_500 });
+    expect(mahnung!.intro).toMatch(/vereinbarten Ratenzahlung.*Rate/);
+
+    // Teilzahlung senkt den offenen Ratenbetrag: die vorbereitete Erinnerung ist überholt
+    await bezahlen(invoice.id, 10_000);
+    const danach = await liste();
+    expect(danach.nichtGesendet).toEqual([]);
+    expect(danach.angehalten).toEqual([expect.objectContaining({ id: invoice.id, open: 49_500, grund: expect.stringMatching(/offene Betrag/) })]);
+    expect(await freigeben(danach.angehalten)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/offene Betrag/), versand: null })]);
+    expect(gesendet).toEqual([]);
+  });
 });

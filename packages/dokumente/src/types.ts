@@ -143,6 +143,8 @@ export interface InvoiceDocumentLine {
   discount?: Discount;
   /** Schlussrechnung: Abzug einer Abschlagsrechnung; zählt nicht zur Grundlage des Gesamtrabatts */
   deductionOf?: string;
+  /** Kaution (#1664): zählt nur zum Gesamtbetrag, ohne Umsatzsteuer; fehlt = Leistung */
+  kaution?: boolean;
   /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712); ihr Anteil steht unter den Summen, fehlt = nein */
   arbeitskosten?: boolean;
   /** Nur dieser Teil der Position ist Arbeit (#3620): Prozent oder Betrag je Einheit, immer positiv; fehlt = die ganze */

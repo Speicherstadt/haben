@@ -55,16 +55,8 @@ import {
   documentIbanCheck,
   documentPaymentList,
   documentSepaTransfers,
-  listSettlements,
+  lieferantBank,
   openAmount,
-  reversalSchema,
-  reverseSettlement,
-  settleDocuments,
-  settlementCandidates,
-  settlementSchema,
-  settleWithTopUp,
-  topUpCandidates,
-  topUpSettlementSchema,
   zahlungVonHandMoeglich,
 } from "../modules/bank/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
@@ -156,7 +148,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       zahlungVonHand: await zahlungVonHandMoeglich(context.user.role, { kind: "document", documentId: data }),
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
-      // Von der KI gelesene IBAN, die von der des Kontakts abweicht: nur ein Hinweis (#487)
+      lieferantBank: await lieferantBank(data),
+      // Von der KI gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487)
       kiIbanAbweichung: await kiIbanAbweichung(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.
       cancellationAllocations: result.document.lockedAt && !cancellation && result.document.payment === "bank" ? await documentBankAllocations(data) : [],
@@ -364,37 +357,3 @@ export const reenterDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
   .handler(async ({ data, context }) => ({ id: await reenterDocument(context.user.id, data) }));
-
-/**
- * Verrechnung zweier Eingangsbelege ohne Zahlung (#274): Gutschrift und Rechnung gleichen sich aus,
- * ohne dass ein Bankumsatz entsteht. Gibt die Verrechnung samt Gegenbelegen zurück.
- */
-export const settleDocumentsFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(settlementSchema)
-  .handler(async ({ data, context }) => settleDocuments(context.user.id, data));
-
-export const reverseSettlementFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(reversalSchema)
-  .handler(async ({ data, context }) => {
-    await reverseSettlement(context.user.id, data.id, data.date, data.note);
-    return { ok: true };
-  });
-
-/** Gleicht einen Beleg mit dem Guthaben einer Aufladung aus (#1908) */
-export const settleWithTopUpFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(topUpSettlementSchema)
-  .handler(async ({ data, context }) => settleWithTopUp(context.user.id, data));
-
-/** Verrechnungen eines Belegs, dazu offene Belege desselben Lieferanten als Gegenbeleg und Aufladungen mit Rest */
-export const getDocumentSettlements = createServerFn({ method: "GET" })
-  .middleware([readMiddleware])
-  .validator(z.uuid())
-  .handler(async ({ data }) => ({
-    settlements: await listSettlements(data),
-    candidates: await settlementCandidates(data),
-    topUps: await topUpCandidates(data),
-    open: await openAmount(data),
-  }));

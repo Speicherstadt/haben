@@ -9,6 +9,7 @@ import {
   gewinnermittlungImJahr,
   isEinzelunternehmen,
   isKapitalgesellschaft,
+  KAPITAL_KONTEN,
   nutztHandelsplan,
   restbuchwertKonto,
   toElsterSteuernummer,
@@ -89,10 +90,12 @@ function betriebsvermoegen(
   einzelunternehmen = false,
 ): EbilanzDaten["bvv"] {
   const equity = rows.filter((r) => ebilanzPosition(kontenrahmen, r.account, 1, einzelunternehmen)?.startsWith(EIGENKAPITAL));
+  // Nicht eingeforderte Einlagen (#4172) mindern die Einlage, statt als Ausschüttung zu zählen
+  const nichtEingefordert = equity.filter((r) => r.account === KAPITAL_KONTEN[kontenrahmen].nichtEingefordert).reduce((sum, r) => sum + r.sollJahr, 0);
   return {
     eigenkapitalVorjahr: -equity.reduce((sum, r) => sum + r.vortrag, 0),
-    einlagen: equity.reduce((sum, r) => sum + r.habenJahr, 0),
-    ausschuettungen: equity.reduce((sum, r) => sum + r.sollJahr, 0),
+    einlagen: equity.reduce((sum, r) => sum + r.habenJahr, 0) - nichtEingefordert,
+    ausschuettungen: equity.reduce((sum, r) => sum + r.sollJahr, 0) - nichtEingefordert,
   };
 }
 

@@ -265,7 +265,9 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
     defaultKost2Id: _kost2,
     ...common
   } = draftInput(editor);
-  const quoteLines = keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ...line }) => line);
+  const quoteLines = keepLayout(parsed, (l) => l.valid).map(
+    ({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ownAccountId: _konto, ...line }) => line,
+  );
   // Aus jeder Zeile des Plans entsteht eine Abschlagsrechnung; eine Anzahlung mit deutscher Umsatzsteuer gibt es in
   // Fremdwährung nicht (#516). Ohne deutsche Steuer bleibt der Plan.
   const germanVat =

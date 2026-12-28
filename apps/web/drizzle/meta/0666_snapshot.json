@@ -1,5 +1,5 @@
 {
-  "id": "289423bd-d067-4298-bfe3-48883da8b32b",
+  "id": "377a1561-d036-4938-b17e-5ddc2e9189a7",
   "prevId": "a982cece-fe9e-49fd-968c-d5c0cedf27b1",
   "version": "7",
   "dialect": "postgresql",
@@ -2469,136 +2469,6 @@
         "articles_arbeitsanteil_betrag": {
           "name": "articles_arbeitsanteil_betrag",
           "value": "\"articles\".\"arbeitsanteil_betrag\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.asset_additions": {
-      "name": "asset_additions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "asset_id": {
-          "name": "asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_asset_number": {
-          "name": "document_asset_number",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "asset_additions_document": {
-          "name": "asset_additions_document",
-          "columns": [
-            {
-              "expression": "document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "document_asset_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "asset_additions_asset": {
-          "name": "asset_additions_asset",
-          "columns": [
-            {
-              "expression": "asset_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "asset_additions_asset_id_assets_id_fk": {
-          "name": "asset_additions_asset_id_assets_id_fk",
-          "tableFrom": "asset_additions",
-          "tableTo": "assets",
-          "columnsFrom": [
-            "asset_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "asset_additions_document_id_documents_id_fk": {
-          "name": "asset_additions_document_id_documents_id_fk",
-          "tableFrom": "asset_additions",
-          "tableTo": "documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "asset_additions_amount_positive": {
-          "name": "asset_additions_amount_positive",
-          "value": "\"asset_additions\".\"amount\" > 0"
-        },
-        "asset_additions_document_asset_number": {
-          "name": "asset_additions_document_asset_number",
-          "value": "\"asset_additions\".\"document_asset_number\" >= 1"
         }
       },
       "isRLSEnabled": false
@@ -27318,6 +27188,124 @@
         "sepa_mandates_rcur_with_collection": {
           "name": "sepa_mandates_rcur_with_collection",
           "value": "\"sepa_mandates\".\"last_collection_before\" is null or \"sepa_mandates\".\"first_sequence\" = 'RCUR'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sepa_payslip_items": {
+      "name": "sepa_payslip_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "transfer_id": {
+          "name": "transfer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payslip_id": {
+          "name": "payslip_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_to_end_id": {
+          "name": "end_to_end_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creditor_name": {
+          "name": "creditor_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creditor_iban": {
+          "name": "creditor_iban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remittance": {
+          "name": "remittance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sepa_payslip_items_payslip": {
+          "name": "sepa_payslip_items_payslip",
+          "columns": [
+            {
+              "expression": "payslip_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sepa_payslip_items_transfer_id_sepa_transfers_id_fk": {
+          "name": "sepa_payslip_items_transfer_id_sepa_transfers_id_fk",
+          "tableFrom": "sepa_payslip_items",
+          "tableTo": "sepa_transfers",
+          "columnsFrom": [
+            "transfer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "sepa_payslip_items_payslip_id_payslips_id_fk": {
+          "name": "sepa_payslip_items_payslip_id_payslips_id_fk",
+          "tableFrom": "sepa_payslip_items",
+          "tableTo": "payslips",
+          "columnsFrom": [
+            "payslip_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sepa_payslip_items_end_to_end_id_unique": {
+          "name": "sepa_payslip_items_end_to_end_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "end_to_end_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "sepa_payslip_items_amount": {
+          "name": "sepa_payslip_items_amount",
+          "value": "\"sepa_payslip_items\".\"amount\" > 0"
         }
       },
       "isRLSEnabled": false

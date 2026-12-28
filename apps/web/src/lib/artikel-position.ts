@@ -40,7 +40,7 @@ export function lineWithArticle(
     detail: mitWertenAus(line.detail, detail || line.detail, article.requiredFields),
     itemNumber: article.number,
     unit: article.unit,
-    unitPrice: formatDecimal(convertPrice(article.unitPrice, article.taxRate, from, mode ?? from)),
+    unitPrice: formatDecimal(convertPrice(article.unitPrice, line.kaution ? 0 : article.taxRate, from, mode ?? from)),
     taxRate: fixedRate ?? (article.taxRate as LineState["taxRate"]),
     arbeitskosten: article.arbeitskosten,
     arbeitsanteil: articleArbeitsanteil(article, from, mode ?? from),
@@ -56,7 +56,7 @@ export function insertCatalogLine(lines: LineState[], line: LineState): LineStat
   if (lines.length !== 1 || !first) return [...lines, line];
   const hasText = [first.description, first.detail, first.itemNumber, first.unitPrice, first.discount].some((value) => value.trim());
   if (hasText || first.quantity !== "1" || first.arbeitskosten || first.kind) return [...lines, line];
-  const { heading, textAfter, subtotalAfter, hidePrice, kost1Id, kost2Id } = first;
+  const { heading, textAfter, subtotalAfter, hidePrice, kost1Id, kost2Id, ownAccountId } = first;
   return [
     {
       ...line,
@@ -66,6 +66,7 @@ export function insertCatalogLine(lines: LineState[], line: LineState): LineStat
       hidePrice,
       ...(kost1Id === undefined ? {} : { kost1Id }),
       ...(kost2Id === undefined ? {} : { kost2Id }),
+      ...(ownAccountId === undefined ? {} : { ownAccountId }),
     },
   ];
 }

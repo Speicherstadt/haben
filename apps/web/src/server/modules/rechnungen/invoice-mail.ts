@@ -1,6 +1,6 @@
 import { invoiceTemplateKind, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails, legalInfo, type DunningLevel, type MailTemplateKind } from "@haben/core";
 import { invoiceFilename, legalLines, texts, type Language } from "@haben/dokumente";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
@@ -15,6 +15,7 @@ import { type BelegVersand, belegVersand, mailChoices, markenAbsender } from "./
 import { documentGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
 import { quoteReminderProblemOf } from "./quote-reminder.ts";
 import { replacedByNumber } from "./quote-revision.ts";
+import { gemahnteFaelligkeit } from "./ratenzahlung.ts";
 import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
@@ -99,7 +100,7 @@ export function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Paramet
 /** Zusätzliche Anhänge zur Auswahl im Formular */
 const choosable = (list: { id: string; filename: string; size: number }[]) => list.map(({ id, filename, size }) => ({ id, filename, size }));
 
-async function loadInvoice(id: string) {
+export async function loadInvoice(id: string) {
   const [invoice] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, id));
   if (!invoice) throw new MailError("Rechnung nicht gefunden.");
   if (invoice.status !== "final" || !invoice.number) throw new MailError("Nur festgeschriebene Rechnungen lassen sich versenden.");
@@ -194,7 +195,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
   const { dunning, invoice } = await loadDunning(dunningId);
   const versand = await belegVersand(invoice);
   const { company, settings } = versand;
-  const values = dunningValues(dunning, invoice, versand.company.zahlungslink);
+  const values = dunningValues(dunning, invoice, versand.company.zahlungslink, await gemahnteFaelligkeit(dunning, invoice));
   const kind: MailTemplateKind = `mahnung-${dunning.level as DunningLevel}`;
   const templates = mailChoices(versand, kind, "de", values, senderName, invoice.documentType);
   const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
@@ -234,7 +235,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
   });
 }
 
-/** Versand zu einer Rechnung samt ihrer Mahnungen, neueste zuerst */
+/** Versand zu einer Rechnung samt ihrer Mahnungen und Ratenzahlungen, neueste zuerst */
 export async function mailsForInvoice(invoiceId: string) {
   return db
     .select({
@@ -254,7 +255,7 @@ export async function mailsForInvoice(invoiceId: string) {
     })
     .from(schema.mailLog)
     .leftJoin(schema.dunnings, eq(schema.dunnings.id, schema.mailLog.dunningId))
-    .where(and(eq(schema.mailLog.invoiceId, invoiceId), or(eq(schema.mailLog.kind, "rechnung"), eq(schema.mailLog.kind, "mahnung"))))
+    .where(and(eq(schema.mailLog.invoiceId, invoiceId), inArray(schema.mailLog.kind, ["rechnung", "mahnung", "ratenzahlung"])))
     .orderBy(desc(schema.mailLog.createdAt));
 }
 

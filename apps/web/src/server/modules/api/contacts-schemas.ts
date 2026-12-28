@@ -82,7 +82,19 @@ export const contactSchema = z
       .array(z.object({ art: z.enum(["email", "telefon", "webseite"]), zweck: z.string(), wert: z.string() }))
       .describe("Alle Kontaktwege mit Zweck (#912); email und telefon sind daraus abgeleitet"),
     ustId: z.string(),
-    iban: z.string(),
+    iban: z.string().describe("Bevorzugte IBAN, an sie überweist Haben; leer: keine"),
+    bankverbindungen: z
+      .array(
+        z.object({
+          iban: z.string(),
+          bic: z.string(),
+          kontoinhaber: z.string(),
+          bezeichnung: z.string(),
+          bevorzugt: z.boolean().describe("Genau eine der aktiven; ihre IBAN steht auch in iban"),
+          aktiv: z.boolean().describe("false: deaktiviert, zählt nicht mehr als bekannt"),
+        }),
+      )
+      .describe("Alle Bankverbindungen (#915); ändern mit bankverbindungen im PATCH, die Liste ersetzt die bisherige"),
     leitwegId: z.string(),
     unsereLieferantennummer: z.string().describe("Unsere Lieferantennummer bei diesem Kunden, auf der Rechnung und im XML als BT-29; leer: keine"),
     anrede: z.string().describe("Anrede für {anrede} in den Texten von Rechnungen und Angeboten ohne gewählten Ansprechpartner; leer: „Guten Tag“"),

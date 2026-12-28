@@ -170,10 +170,13 @@ const lieferanschrift = z
 
 const totalsBlock = z
   .strictObject({
-    rows: z.array(row).describe("Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz"),
+    rows: z.array(row).describe("Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution"),
     gross: row.describe("Gesamtbetrag"),
     included: z
-      .strictObject({ label: text("Überschrift, z. B. „darin enthalten“"), rows: z.array(row).describe("Enthaltenes Netto und Umsatzsteuer je Satz") })
+      .strictObject({
+        label: text("Überschrift, z. B. „darin enthalten“"),
+        rows: z.array(row).describe("Enthaltenes Netto und Umsatzsteuer je Satz, ggf. Kaution"),
+      })
       .nullable()
       .optional()
       .describe("Bruttopreise: enthaltenes Netto und Umsatzsteuer je Satz; null bei Nettopreisen"),
@@ -258,7 +261,7 @@ export const mahnungDatenSchema = z
     introBlocks: blocks.describe("Einleitung in Absätzen und Listen"),
     invoices: z
       .array(z.strictObject({ number: text("Rechnungsnummer"), date: text("Rechnungsdatum"), due: text("Fällig seit"), open: text("Offener Betrag") }))
-      .describe("Gemahnte Rechnungen"),
+      .describe("Gemahnte Rechnungen; bei einer Ratenzahlung je fehlender Rate eine Zeile, die Rate steht hinter der Rechnungsnummer"),
     invoiceLabels: z
       .strictObject({ number: text("Rechnung oder Gutschrift"), date: text("Rechnungsdatum oder Gutschriftdatum") })
       .optional()
@@ -293,13 +296,13 @@ export const mahnungDatenSchema = z
     claimDetails: z
       .strictObject({
         originalAmount: text("Bruttobetrag der gemahnten Rechnung; null, wenn der Aufrufer ihn nicht liefert").nullable(),
-        openAmount: text("Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich"),
+        openAmount: text("Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich, bei einer Ratenzahlung nur die fehlenden Raten"),
         fee: text("Angesetzte Mahngebühr nach Anrechnung auf die Pauschale; null ohne").nullable(),
         flatFee: text("Angesetzte Verzugspauschale; null ohne").nullable(),
         interest: text("Berechnete Verzugszinsen; null ohne").nullable(),
         interestRate: text("Jährlicher Zinssatz mit Prozentzeichen; null ohne Zinsen").nullable(),
-        interestDays: text("Anzahl der Zinstage"),
-        invoiceDueDate: text("Fälligkeit der Rechnung"),
+        interestDays: text("Anzahl der Zinstage, bei einer Ratenzahlung die der ersten fehlenden Rate"),
+        invoiceDueDate: text("Fälligkeit der Rechnung, bei einer Ratenzahlung der ersten fehlenden Rate"),
         calculatedOn: text("Datum der Mahnung und Zinsberechnung"),
       })
       .optional()

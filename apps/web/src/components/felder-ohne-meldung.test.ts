@@ -101,6 +101,7 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
     const editor = {
       currency: "US",
       currencyCode: "US",
+      error: () => undefined,
       exchangeRate: "abc",
       exchangeRateDate: "",
       foreign: true,

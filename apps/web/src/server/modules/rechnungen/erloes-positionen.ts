@@ -1,23 +1,26 @@
 import {
   discountFromColumns,
   documentDiscountShare,
+  hatErloesziel,
   netOf,
   type DocumentDiscountShare,
   type Erloeswaehrung,
+  type Erloesziel,
   type InvoiceRevenuePosition,
   type InvoiceTotals,
   type PriceMode,
   type TaxBreakdown,
 } from "@haben/core";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 
-type Zugeordnet = Pick<InvoiceLine, "taxRate" | "net"> & Partial<Pick<InvoiceLine, "deductionOf">> & CostCenterAssignment;
+type Zugeordnet = Pick<InvoiceLine, "taxRate" | "net"> & Partial<Pick<InvoiceLine, "deductionOf" | "ownAccountId" | "kaution">> & CostCenterAssignment;
 
-/** Positionen eines Belegs mit den Kennungen ihrer Kostenstellen, dazu seine Steuerzeilen in Euro und bei Fremdwährung der Kurs */
+/** Positionen eines Belegs mit den Kennungen ihrer Kostenstellen und eigenen Erlöskonten, dazu seine Steuerzeilen in Euro und bei Fremdwährung der Kurs */
 export interface Belegpositionen {
   positionen: InvoiceRevenuePosition[];
   lines: readonly InvoiceLine[];
@@ -25,32 +28,55 @@ export interface Belegpositionen {
   waehrung?: Erloeswaehrung | undefined;
 }
 
-export const traegtKostenstelle = (positionen: readonly InvoiceRevenuePosition[]) => positionen.some(({ kost1, kost2 }) => kost1 || kost2);
+export const traegtErloesziel = (positionen: readonly InvoiceRevenuePosition[]) => positionen.some(hatErloesziel);
 
-/** Ohne Kostenstelle zählt der Betrag je Steuersatz: Die Positionen sind dann nicht zu verteilen und müssen auch nicht aufgehen */
+/** Ohne Kostenstelle und eigenes Erlöskonto zählt der Betrag je Steuersatz: Die Positionen sind dann nicht zu verteilen und müssen auch nicht aufgehen */
 export const oderJeSatz = (positionen: InvoiceRevenuePosition[], steuern: readonly TaxBreakdown[]): InvoiceRevenuePosition[] =>
-  traegtKostenstelle(positionen) ? positionen : steuern.map(({ rate, base }) => ({ taxRate: rate, net: base }));
+  traegtErloesziel(positionen) ? positionen : steuern.map(({ rate, base }) => ({ taxRate: rate, net: base }));
 
-/** Die Kennung und Dimension sind unveränderlich. Archivierte Zuordnungen bleiben buchbar. */
-export async function mitKostenstellen(
+/**
+ * Nummern der eigenen Erlöskonten (#1281). Mit einem Konto aus einem früheren Kontenrahmen bucht die Position auf das eingebaute,
+ * das für Steuer und EÜR dasselbe ist.
+ */
+async function eigeneErloeskonten(q: Db | Tx, positionen: readonly Zugeordnet[]): Promise<Map<string, Erloesziel>> {
+  const ids = [...new Set(positionen.flatMap(({ ownAccountId }) => ownAccountId ?? []))];
+  if (!ids.length) return new Map();
+  const t = schema.ownAccounts;
+  const { kontenrahmen } = await loadCompany(q);
+  const konten = await q.select({ id: t.id, account: t.account, kontenrahmen: t.kontenrahmen }).from(t).where(inArray(t.id, ids));
+  return new Map(konten.map((k) => [k.id, k.kontenrahmen === kontenrahmen ? { konto: k.account } : { frueheresKonto: k.account }]));
+}
+
+/** Kostenstelle und Konto einer Position sind unveränderlich. Archivierte Zuordnungen bleiben buchbar. Eine Kaution ist kein Erlös und fehlt. */
+export async function mitErloesziel(
   q: Db | Tx,
   positionen: readonly Zugeordnet[],
   discount?: DocumentDiscountShare,
   neueNettos?: readonly number[],
 ): Promise<InvoiceRevenuePosition[]> {
   const codes = await prepareCostCenterCodes(q, positionen, false);
-  return positionen.map((line, i) => ({
-    taxRate: line.taxRate,
-    net: neueNettos?.[i] ?? line.net,
-    deductionOf: line.deductionOf,
-    discount,
-    ...codes(line, { allowArchived: true }),
-  }));
+  const konten = await eigeneErloeskonten(q, positionen);
+  return positionen.flatMap((line, i) =>
+    line.kaution
+      ? []
+      : [
+          {
+            taxRate: line.taxRate,
+            net: neueNettos?.[i] ?? line.net,
+            deductionOf: line.deductionOf,
+            discount,
+            ...codes(line, { allowArchived: true }),
+            ...(line.ownAccountId ? konten.get(line.ownAccountId) : {}),
+          },
+        ],
+  );
 }
 
-/** Wie `mitKostenstellen`, ohne eine Kostenstelle am Beleg undefined: Dann bucht er wie ohne Kostenstellen */
-export async function kostenstellenErloesPositionen(q: Db | Tx, positionen: readonly Zugeordnet[], discount?: DocumentDiscountShare) {
-  return positionen.some(({ kost1Id, kost2Id }) => kost1Id || kost2Id) ? mitKostenstellen(q, positionen, discount) : undefined;
+/** Wie `mitErloesziel`, ohne eine Zuordnung am Beleg undefined: Dann bucht er je Satz auf das eingebaute Konto */
+export async function zugeordneteErloesPositionen(q: Db | Tx, positionen: readonly Zugeordnet[], discount?: DocumentDiscountShare) {
+  return positionen.some(({ kaution, kost1Id, kost2Id, ownAccountId }) => !kaution && (kost1Id || kost2Id || ownAccountId))
+    ? mitErloesziel(q, positionen, discount)
+    : undefined;
 }
 
 export const belegrabatt = (beleg: Invoice, lines: readonly InvoiceLine[]) =>
@@ -65,7 +91,7 @@ export async function belegpositionen(q: Db | Tx, beleg: Invoice, taxes: Invoice
   const lines = neu ?? (await q.select().from(t).where(eq(t.invoiceId, beleg.id)).orderBy(asc(t.position)));
   const waehrung =
     beleg.currency !== "EUR" && beleg.exchangeRate ? { kurs: beleg.exchangeRate, original: (await invoiceDocumentTotals(beleg.id, q)).taxes } : undefined;
-  return { positionen: await mitKostenstellen(q, lines, belegrabatt(beleg, lines)), lines, taxes, waehrung };
+  return { positionen: await mitErloesziel(q, lines, belegrabatt(beleg, lines)), lines, taxes, waehrung };
 }
 
 /**

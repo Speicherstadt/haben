@@ -1,12 +1,12 @@
 import { addDays, type Cents, ERINNERUNG_TAGE_VORGABE, erinnerungFaellig, erinnerungHindernis } from "@haben/core";
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { type Dunning, DunningError, overdueInvoices, profilDerRechnung } from "./dunning.ts";
 import { einzeln } from "./einzeln.ts";
 import type { Freigabe } from "./entwuerfe-freigeben.ts";
-import { createOnce, sendOnce, type ZuMahnendeRechnung } from "./external-dunning.ts";
+import { createOnce, ratenbetraege, sendOnce, type ZuMahnendeRechnung } from "./external-dunning.ts";
 import { mahnTexte } from "./mahnung-texte.ts";
 
 /*
@@ -47,11 +47,19 @@ interface Stand extends Erinnerung {
   /** Schon freigegeben, aber noch nicht erfolgreich gesendet; `fehler` ist der letzte Grund */
   dunning: Dunning | null;
   fehler: string | null;
+  /** Bei einer Ratenzahlung (#4065) die Zahl der fehlenden Raten, sonst undefined */
+  raten?: number;
 }
 
-/** Festgeschriebene Rechnungen eingeschalteter Kunden, deren Fälligkeit vorbei ist, mit dem, was die Rechnungsliste nicht nennt */
+/** Festgeschriebene Rechnungen eingeschalteter Kunden, deren Fälligkeit vorbei ist oder die einen Ratenplan haben, mit dem, was die Rechnungsliste nicht nennt */
 async function rechnungenMitSchalter(today: string, ids?: readonly string[]) {
-  const { invoices: i, contacts: c, mailLog: m } = schema;
+  const { invoices: i, contacts: c, mailLog: m, installmentPlans: p } = schema;
+  const hatRatenplan = exists(
+    db
+      .select({ id: p.id })
+      .from(p)
+      .where(and(eq(p.invoiceId, i.id), isNull(p.liftedOn))),
+  );
   const rows = await db
     .select({
       id: i.id,
@@ -64,7 +72,15 @@ async function rechnungenMitSchalter(today: string, ids?: readonly string[]) {
     })
     .from(i)
     .innerJoin(c, eq(c.id, i.contactId))
-    .where(and(eq(c.paymentReminders, true), eq(i.status, "final"), eq(i.kind, "rechnung"), lt(i.dueDate, today), ids ? inArray(i.id, [...ids]) : undefined));
+    .where(
+      and(
+        eq(c.paymentReminders, true),
+        eq(i.status, "final"),
+        eq(i.kind, "rechnung"),
+        or(lt(i.dueDate, today), hatRatenplan),
+        ids ? inArray(i.id, [...ids]) : undefined,
+      ),
+    );
   return new Map(rows.map(({ id, ...rest }) => [id, rest]));
 }
 
@@ -120,22 +136,29 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
       gesperrtBis: r.hold?.until ?? null,
       umsaetzeBis: iban ? umsaetzeBis(iban, issueDate) : null,
     };
-    return { rechnung: r, fakten: alle, hindernis: ueberholt(r, today) ?? erinnerungHindernis({ ...alle, eingangWartet: false }, today) };
+    return {
+      rechnung: r,
+      fakten: alle,
+      hindernis: ueberholt({ lastDunning: r.lastDunning, open: r.faellig.betrag }, today) ?? erinnerungHindernis({ ...alle, eingangWartet: false }, today),
+    };
   });
   // Der Bankabgleich ist die teuerste Prüfung: nur noch für das, was sonst hinausginge
   const wartend = await bank.wartendeEingaenge(
-    geprueft.filter((g) => !g.hindernis).map(({ rechnung: r }) => ({ id: r.id, number: r.number!, paymentReference: r.paymentReference, open: r.open })),
+    geprueft
+      .filter((g) => !g.hindernis)
+      .map(({ rechnung: r }) => ({ id: r.id, number: r.number!, paymentReference: r.paymentReference, open: r.open, raten: ratenbetraege(r, today) })),
   );
   return geprueft.map(({ rechnung: r, fakten, hindernis }) => ({
     id: r.id,
     number: r.number!,
     customer: r.customer,
     dueDate: r.dueDate,
-    open: r.open,
+    open: r.faellig.betrag,
     empfaenger: fakten.empfaenger ?? "",
     hindernis: hindernis ?? erinnerungHindernis({ ...fakten, eingangWartet: wartend.has(r.id) }, today),
     dunning: r.lastDunning,
     fehler: r.lastDunning ? versand.get(r.lastDunning.id) || UNTERBROCHEN : null,
+    raten: r.faellig.raten?.length,
   }));
 }
 
@@ -145,7 +168,7 @@ export async function zahlungserinnerungen(
   bank: MahnBankstand,
 ): Promise<{ bereit: Erinnerung[]; angehalten: ErinnerungMitGrund[]; nichtGesendet: GescheiterteErinnerung[] }> {
   const alle = await staende(today, bank);
-  const zeile = ({ hindernis: _, dunning: __, fehler: ___, ...erinnerung }: Stand): Erinnerung => erinnerung;
+  const zeile = ({ hindernis: _, dunning: __, fehler: ___, raten: ____, ...erinnerung }: Stand): Erinnerung => erinnerung;
   return {
     bereit: alle.filter((s) => !s.hindernis && !s.dunning).map(zeile),
     angehalten: alle.flatMap((s) => (s.hindernis ? [{ ...zeile(s), grund: s.hindernis }] : [])),
@@ -161,9 +184,9 @@ const OHNE_ZUGANG = "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E
 export type FreizugebendeErinnerung = Pick<Erinnerung, "id" | "open" | "empfaenger">;
 
 /** Mahnung der ersten Stufe zum gezeigten Betrag, unter der Sperre der Rechnung; null, wenn gerade jemand anders gemahnt hat */
-async function erstelle(actor: string, { id: invoiceId, open }: Stand, today: string): Promise<Dunning | null> {
+async function erstelle(actor: string, { id: invoiceId, open, raten }: Stand, today: string): Promise<Dunning | null> {
   const [invoice] = await db.select({ documentType: schema.invoices.documentType }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
-  const [{ dunning }, texte] = await Promise.all([loadCompany(), mahnTexte(await profilDerRechnung(invoiceId), invoice?.documentType ?? null)]);
+  const [{ dunning }, texte] = await Promise.all([loadCompany(), mahnTexte(await profilDerRechnung(invoiceId), invoice?.documentType ?? null, raten)]);
   const input = { invoiceId, level: 1 as const, dueDate: addDays(today, dunning.deadlineDays), fee: 0, flatFee: false, interest: null, ...texte[1] };
   const { dunning: erstellt } = await createOnce(actor, input, today, { confirmed: { total: open }, prepared: true });
   return erstellt.prepared ? erstellt : null;

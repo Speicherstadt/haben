@@ -376,6 +376,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       // Nummer und Kontenrahmen eines eigenen Kontos ändern sich nie (Trigger 0211): neu anlegen
       await sql`delete from own_accounts`;
       await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values (${kontenrahmen}, ${konto}, 'Software-Abos', 'software', 'test-user')`;
+      const erloeskonto = kontenrahmen === "SKR03" ? "8410" : "4410";
+      await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values (${kontenrahmen}, ${erloeskonto}, 'Erlöse Workshops', 'erloese19', 'test-user')`;
       const zip = await exportierenUndNeu();
       await mailEinrichten();
 
@@ -391,7 +393,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
         rechtsform,
         wirtschaftsjahrBeginn: gmbh ? 10 : 1,
       });
-      expect(nachher.ownAccounts).toEqual([expect.objectContaining({ kontenrahmen, account: konto })]);
+      expect(nachher.ownAccounts).toHaveLength(2);
+      expect(nachher.ownAccounts).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kontenrahmen, account: konto }),
+          expect.objectContaining({ account: erloeskonto, parentCategory: "erloese19" }),
+        ]),
+      );
     },
   );
 
@@ -1103,6 +1111,28 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const alt = withChecksum({ ...inhalt, version: 40, contacts: kontakte });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select anrede from contacts where id = ${KUNDE}`).toEqual([{ anrede: "" }]);
+  });
+
+  it("nimmt alle Bankverbindungen eines Kontakts mit; aus der IBAN einer Datei der Version 51 wird die bevorzugte (#915)", async () => {
+    await testinstanz();
+    const bank = (iban: string, rest: object) => ({ iban, bic: "", kontoinhaber: "", bezeichnung: "", bevorzugt: false, aktiv: true, ...rest });
+    const bankverbindungen = [
+      bank("DE75512108001245126199", { bevorzugt: true }),
+      bank("DE02120300000000202051", { bezeichnung: "Factoring", kontoinhaber: "Muster Factoring GmbH", bic: "BYLADEM1001" }),
+      bank("DE02100100100006820101", { bezeichnung: "alt", aktiv: false }),
+    ];
+    await sql`update contacts set iban = 'DE75512108001245126199', bankverbindungen = ${JSON.stringify(bankverbindungen)}::jsonb where id = ${LIEFERANT}`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    const lieferant = () => sql`select iban, bankverbindungen from contacts where id = ${LIEFERANT}`;
+    expect(await lieferant()).toEqual([{ iban: "DE75512108001245126199", bankverbindungen }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const kontakte = inhalt.contacts.map(({ bankverbindungen: _liste, ...rest }: Record<string, unknown>) => rest);
+    const alt = withChecksum({ ...inhalt, version: 51, contacts: kontakte });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await lieferant()).toEqual([{ iban: "DE75512108001245126199", bankverbindungen: bankverbindungen.slice(0, 1) }]);
   });
 
   it("liest eine Datei der Version 30: Kontakte ohne externe Referenz bekommen keine (#3500)", async () => {

@@ -25,6 +25,7 @@ vi.mock("./-bank-zuordnung-aufrufe.ts", () => ({ useZuordnungsAufrufe: () => ({}
 vi.mock("../../server/functions/bank-von-hand.ts", () => ({ fundstelleSetzenFn: vi.fn(), umsatzEintragenFn: vi.fn(), umsatzStornierenFn: vi.fn() }));
 vi.mock("../../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn() }));
 vi.mock("../../server/functions/bank.ts", () => ({ resolveBankConflict: vi.fn() }));
+vi.mock("../../server/functions/bank-zahler-iban.ts", () => ({ saveZahlerIbanFn: vi.fn() }));
 vi.mock("../../server/functions/stores.ts", () => ({ takeOverStorePayoutFn: vi.fn() }));
 vi.mock("../../components/MoreActionsMenu.tsx", () => ({
   MoreActionsMenu: ({ items }: { items: ActionMenuItem[] }) => {

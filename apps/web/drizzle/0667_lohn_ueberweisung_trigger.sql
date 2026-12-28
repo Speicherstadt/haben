@@ -1,27 +1,12 @@
--- Nachträgliche Anschaffungskosten (#3938): nur anhängen, jede Zeile steht im Audit-Log. Anlage, Siegel und gebuchte AfA
--- bleiben unberührt; in ein Jahr mit gebuchter AfA kommt keine Zeile mehr, sonst passte sie nicht zum Plan. Die Sperre der
--- Anlage hält eine gleichzeitige Buchung der AfA auf.
-CREATE FUNCTION haben_reject_booked_addition() RETURNS trigger
-LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
-BEGIN
-  PERFORM 1 FROM assets WHERE id = NEW.asset_id FOR UPDATE;
-  IF EXISTS (SELECT 1 FROM asset_depreciations WHERE asset_id = NEW.asset_id AND year >= haben_wirtschaftsjahr(NEW.date)) THEN
-    RAISE EXCEPTION 'Anlage %: Für das Jahr der nachträglichen Anschaffungskosten ist die AfA schon gebucht', NEW.asset_id USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN NEW;
-END;
-$$;
---> statement-breakpoint
-CREATE TRIGGER asset_additions_booked BEFORE INSERT ON asset_additions
-  FOR EACH ROW EXECUTE FUNCTION haben_reject_booked_addition();
---> statement-breakpoint
-CREATE TRIGGER asset_additions_append_only BEFORE UPDATE OR DELETE ON asset_additions
+-- Überweisungen aus Lohnabrechnungen (#2889) halten fest, was an die Bank ging: nur anhängen, mit Audit-Eintrag.
+
+CREATE TRIGGER sepa_payslip_items_append_only BEFORE UPDATE OR DELETE ON sepa_payslip_items
   FOR EACH ROW EXECUTE FUNCTION haben_append_only();
 --> statement-breakpoint
-CREATE TRIGGER asset_additions_audit AFTER INSERT ON asset_additions
+CREATE TRIGGER sepa_payslip_items_audit AFTER INSERT ON sepa_payslip_items
   FOR EACH ROW EXECUTE FUNCTION haben_audit();
 --> statement-breakpoint
-CREATE TRIGGER asset_additions_no_truncate BEFORE TRUNCATE ON asset_additions
+CREATE TRIGGER sepa_payslip_items_no_truncate BEFORE TRUNCATE ON sepa_payslip_items
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
@@ -35,7 +20,6 @@ LANGUAGE sql IMMUTABLE AS $$
     'annual_submissions',
     'app_versions',
     'archive_files',
-    'asset_additions',
     'audit_hash_since',
     'bank_duplicate_check',
     'bank_duplicate_decisions',
@@ -107,6 +91,7 @@ LANGUAGE sql IMMUTABLE AS $$
     'sepa_mandate_files',
     'sepa_mandate_revocations',
     'sepa_mandates',
+    'sepa_payslip_items',
     'sepa_transfer_items',
     'sepa_transfers',
     'sevdesk_accounting_type_decisions',

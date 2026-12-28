@@ -38,6 +38,7 @@ import { Route as AppZugangRouteImport } from './routes/_app/zugang'
 import { Route as ApiBelegeZipRouteImport } from './routes/api/belege-zip'
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
+import { Route as ApiEroeffnungsbilanzRouteImport } from './routes/api/eroeffnungsbilanz'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiHochladenRouteImport } from './routes/api/hochladen'
 import { Route as ApiKennzeichenRouteImport } from './routes/api/kennzeichen'
@@ -138,6 +139,7 @@ import { Route as ApiOauthTokenRouteImport } from './routes/api/oauth/token'
 import { Route as ApiOffeneRechnungenIdRouteImport } from './routes/api/offene-rechnungen/$id'
 import { Route as ApiPostfachIdRouteImport } from './routes/api/postfach/$id'
 import { Route as ApiProtokollIdRouteImport } from './routes/api/protokoll/$id'
+import { Route as ApiRatenzahlungIdRouteImport } from './routes/api/ratenzahlung/$id'
 import { Route as ApiRechnungsanhangIdRouteImport } from './routes/api/rechnungsanhang/$id'
 import { Route as ApiStandardanhangIdRouteImport } from './routes/api/standardanhang/$id'
 import { Route as ApiSvProtokollIdRouteImport } from './routes/api/sv-protokoll/$id'
@@ -161,6 +163,7 @@ import { Route as AppLohnAnmeldungZeitraumRouteImport } from './routes/_app/lohn
 import { Route as AppLohnBescheinigungJahrRouteImport } from './routes/_app/lohn/bescheinigung.$jahr'
 import { Route as AppLohnMitarbeiterIdRouteImport } from './routes/_app/lohn/mitarbeiter/$id'
 import { Route as AppLohnMitarbeiterNeuRouteImport } from './routes/_app/lohn/mitarbeiter/neu'
+import { Route as AppRechnungenIdRatenRouteImport } from './routes/_app/rechnungen/$id_.raten'
 import { Route as AppRechnungenMahnwesenIndexRouteImport } from './routes/_app/rechnungen/mahnwesen/index'
 import { Route as AppRechnungenMahnwesenIdRouteImport } from './routes/_app/rechnungen/mahnwesen/$id'
 import { Route as AppRechnungenMahnwesenFreigebenRouteImport } from './routes/_app/rechnungen/mahnwesen/freigeben'
@@ -332,6 +335,11 @@ const ApiBelegvorlagenRoute = ApiBelegvorlagenRouteImport.update({
 const ApiBriefpapierRoute = ApiBriefpapierRouteImport.update({
   id: '/api/briefpapier',
   path: '/api/briefpapier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEroeffnungsbilanzRoute = ApiEroeffnungsbilanzRouteImport.update({
+  id: '/api/eroeffnungsbilanz',
+  path: '/api/eroeffnungsbilanz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -847,6 +855,11 @@ const ApiProtokollIdRoute = ApiProtokollIdRouteImport.update({
   path: '/api/protokoll/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRatenzahlungIdRoute = ApiRatenzahlungIdRouteImport.update({
+  id: '/api/ratenzahlung/$id',
+  path: '/api/ratenzahlung/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRechnungsanhangIdRoute = ApiRechnungsanhangIdRouteImport.update({
   id: '/api/rechnungsanhang/$id',
   path: '/api/rechnungsanhang/$id',
@@ -966,6 +979,11 @@ const AppLohnMitarbeiterIdRoute = AppLohnMitarbeiterIdRouteImport.update({
 const AppLohnMitarbeiterNeuRoute = AppLohnMitarbeiterNeuRouteImport.update({
   id: '/lohn/mitarbeiter/neu',
   path: '/lohn/mitarbeiter/neu',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRechnungenIdRatenRoute = AppRechnungenIdRatenRouteImport.update({
+  id: '/rechnungen/$id_/raten',
+  path: '/rechnungen/$id/raten',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRechnungenMahnwesenIndexRoute =
@@ -1147,6 +1165,7 @@ export interface FileRoutesByFullPath {
   '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
+  '/api/eroeffnungsbilanz': typeof ApiEroeffnungsbilanzRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
@@ -1230,6 +1249,7 @@ export interface FileRoutesByFullPath {
   '/api/offene-rechnungen/$id': typeof ApiOffeneRechnungenIdRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
+  '/api/ratenzahlung/$id': typeof ApiRatenzahlungIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
@@ -1269,6 +1289,7 @@ export interface FileRoutesByFullPath {
   '/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
+  '/rechnungen/$id/raten': typeof AppRechnungenIdRatenRoute
   '/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
   '/rechnungen/mahnwesen/freigeben': typeof AppRechnungenMahnwesenFreigebenRoute
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
@@ -1325,6 +1346,7 @@ export interface FileRoutesByTo {
   '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
+  '/api/eroeffnungsbilanz': typeof ApiEroeffnungsbilanzRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
@@ -1409,6 +1431,7 @@ export interface FileRoutesByTo {
   '/api/offene-rechnungen/$id': typeof ApiOffeneRechnungenIdRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
+  '/api/ratenzahlung/$id': typeof ApiRatenzahlungIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
@@ -1448,6 +1471,7 @@ export interface FileRoutesByTo {
   '/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
+  '/rechnungen/$id/raten': typeof AppRechnungenIdRatenRoute
   '/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
   '/rechnungen/mahnwesen/freigeben': typeof AppRechnungenMahnwesenFreigebenRoute
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
@@ -1506,6 +1530,7 @@ export interface FileRoutesById {
   '/api/belege-zip': typeof ApiBelegeZipRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
+  '/api/eroeffnungsbilanz': typeof ApiEroeffnungsbilanzRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
@@ -1590,6 +1615,7 @@ export interface FileRoutesById {
   '/api/offene-rechnungen/$id': typeof ApiOffeneRechnungenIdRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
+  '/api/ratenzahlung/$id': typeof ApiRatenzahlungIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
@@ -1629,6 +1655,7 @@ export interface FileRoutesById {
   '/_app/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/_app/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/_app/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
+  '/_app/rechnungen/$id_/raten': typeof AppRechnungenIdRatenRoute
   '/_app/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
   '/_app/rechnungen/mahnwesen/freigeben': typeof AppRechnungenMahnwesenFreigebenRoute
   '/_app/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
@@ -1688,6 +1715,7 @@ export interface FileRouteTypes {
     | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
+    | '/api/eroeffnungsbilanz'
     | '/api/health'
     | '/api/hochladen'
     | '/api/kennzeichen'
@@ -1771,6 +1799,7 @@ export interface FileRouteTypes {
     | '/api/offene-rechnungen/$id'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
+    | '/api/ratenzahlung/$id'
     | '/api/rechnungsanhang/$id'
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
@@ -1810,6 +1839,7 @@ export interface FileRouteTypes {
     | '/lohn/bescheinigung/$jahr'
     | '/lohn/mitarbeiter/$id'
     | '/lohn/mitarbeiter/neu'
+    | '/rechnungen/$id/raten'
     | '/rechnungen/mahnwesen/$id'
     | '/rechnungen/mahnwesen/freigeben'
     | '/rechnungen/wiederkehrend/$id'
@@ -1866,6 +1896,7 @@ export interface FileRouteTypes {
     | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
+    | '/api/eroeffnungsbilanz'
     | '/api/health'
     | '/api/hochladen'
     | '/api/kennzeichen'
@@ -1950,6 +1981,7 @@ export interface FileRouteTypes {
     | '/api/offene-rechnungen/$id'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
+    | '/api/ratenzahlung/$id'
     | '/api/rechnungsanhang/$id'
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
@@ -1989,6 +2021,7 @@ export interface FileRouteTypes {
     | '/lohn/bescheinigung/$jahr'
     | '/lohn/mitarbeiter/$id'
     | '/lohn/mitarbeiter/neu'
+    | '/rechnungen/$id/raten'
     | '/rechnungen/mahnwesen/$id'
     | '/rechnungen/mahnwesen/freigeben'
     | '/rechnungen/wiederkehrend/$id'
@@ -2046,6 +2079,7 @@ export interface FileRouteTypes {
     | '/api/belege-zip'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
+    | '/api/eroeffnungsbilanz'
     | '/api/health'
     | '/api/hochladen'
     | '/api/kennzeichen'
@@ -2130,6 +2164,7 @@ export interface FileRouteTypes {
     | '/api/offene-rechnungen/$id'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
+    | '/api/ratenzahlung/$id'
     | '/api/rechnungsanhang/$id'
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
@@ -2169,6 +2204,7 @@ export interface FileRouteTypes {
     | '/_app/lohn/bescheinigung/$jahr'
     | '/_app/lohn/mitarbeiter/$id'
     | '/_app/lohn/mitarbeiter/neu'
+    | '/_app/rechnungen/$id_/raten'
     | '/_app/rechnungen/mahnwesen/$id'
     | '/_app/rechnungen/mahnwesen/freigeben'
     | '/_app/rechnungen/wiederkehrend/$id'
@@ -2209,6 +2245,7 @@ export interface RootRouteChildren {
   ApiBelegeZipRoute: typeof ApiBelegeZipRoute
   ApiBelegvorlagenRoute: typeof ApiBelegvorlagenRoute
   ApiBriefpapierRoute: typeof ApiBriefpapierRoute
+  ApiEroeffnungsbilanzRoute: typeof ApiEroeffnungsbilanzRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiHochladenRoute: typeof ApiHochladenRoute
   ApiKennzeichenRoute: typeof ApiKennzeichenRoute
@@ -2258,6 +2295,7 @@ export interface RootRouteChildren {
   ApiOffeneRechnungenIdRoute: typeof ApiOffeneRechnungenIdRoute
   ApiPostfachIdRoute: typeof ApiPostfachIdRoute
   ApiProtokollIdRoute: typeof ApiProtokollIdRoute
+  ApiRatenzahlungIdRoute: typeof ApiRatenzahlungIdRoute
   ApiRechnungsanhangIdRoute: typeof ApiRechnungsanhangIdRoute
   ApiStandardanhangIdRoute: typeof ApiStandardanhangIdRoute
   ApiSvProtokollIdRoute: typeof ApiSvProtokollIdRoute
@@ -2493,6 +2531,13 @@ declare module '@tanstack/react-router' {
       path: '/api/briefpapier'
       fullPath: '/api/briefpapier'
       preLoaderRoute: typeof ApiBriefpapierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/eroeffnungsbilanz': {
+      id: '/api/eroeffnungsbilanz'
+      path: '/api/eroeffnungsbilanz'
+      fullPath: '/api/eroeffnungsbilanz'
+      preLoaderRoute: typeof ApiEroeffnungsbilanzRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -3195,6 +3240,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProtokollIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ratenzahlung/$id': {
+      id: '/api/ratenzahlung/$id'
+      path: '/api/ratenzahlung/$id'
+      fullPath: '/api/ratenzahlung/$id'
+      preLoaderRoute: typeof ApiRatenzahlungIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rechnungsanhang/$id': {
       id: '/api/rechnungsanhang/$id'
       path: '/api/rechnungsanhang/$id'
@@ -3354,6 +3406,13 @@ declare module '@tanstack/react-router' {
       path: '/lohn/mitarbeiter/neu'
       fullPath: '/lohn/mitarbeiter/neu'
       preLoaderRoute: typeof AppLohnMitarbeiterNeuRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rechnungen/$id_/raten': {
+      id: '/_app/rechnungen/$id_/raten'
+      path: '/rechnungen/$id/raten'
+      fullPath: '/rechnungen/$id/raten'
+      preLoaderRoute: typeof AppRechnungenIdRatenRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/rechnungen/mahnwesen/': {
@@ -3622,6 +3681,7 @@ interface AppRouteChildren {
   AppLohnBescheinigungJahrRoute: typeof AppLohnBescheinigungJahrRoute
   AppLohnMitarbeiterIdRoute: typeof AppLohnMitarbeiterIdRoute
   AppLohnMitarbeiterNeuRoute: typeof AppLohnMitarbeiterNeuRoute
+  AppRechnungenIdRatenRoute: typeof AppRechnungenIdRatenRoute
   AppRechnungenMahnwesenIdRoute: typeof AppRechnungenMahnwesenIdRoute
   AppRechnungenMahnwesenFreigebenRoute: typeof AppRechnungenMahnwesenFreigebenRoute
   AppRechnungenWiederkehrendIdRoute: typeof AppRechnungenWiederkehrendIdRoute
@@ -3715,6 +3775,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLohnBescheinigungJahrRoute: AppLohnBescheinigungJahrRoute,
   AppLohnMitarbeiterIdRoute: AppLohnMitarbeiterIdRoute,
   AppLohnMitarbeiterNeuRoute: AppLohnMitarbeiterNeuRoute,
+  AppRechnungenIdRatenRoute: AppRechnungenIdRatenRoute,
   AppRechnungenMahnwesenIdRoute: AppRechnungenMahnwesenIdRoute,
   AppRechnungenMahnwesenFreigebenRoute: AppRechnungenMahnwesenFreigebenRoute,
   AppRechnungenWiederkehrendIdRoute: AppRechnungenWiederkehrendIdRoute,
@@ -3755,6 +3816,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBelegeZipRoute: ApiBelegeZipRoute,
   ApiBelegvorlagenRoute: ApiBelegvorlagenRoute,
   ApiBriefpapierRoute: ApiBriefpapierRoute,
+  ApiEroeffnungsbilanzRoute: ApiEroeffnungsbilanzRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiHochladenRoute: ApiHochladenRoute,
   ApiKennzeichenRoute: ApiKennzeichenRoute,
@@ -3804,6 +3866,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOffeneRechnungenIdRoute: ApiOffeneRechnungenIdRoute,
   ApiPostfachIdRoute: ApiPostfachIdRoute,
   ApiProtokollIdRoute: ApiProtokollIdRoute,
+  ApiRatenzahlungIdRoute: ApiRatenzahlungIdRoute,
   ApiRechnungsanhangIdRoute: ApiRechnungsanhangIdRoute,
   ApiStandardanhangIdRoute: ApiStandardanhangIdRoute,
   ApiSvProtokollIdRoute: ApiSvProtokollIdRoute,
