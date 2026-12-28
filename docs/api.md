@@ -238,7 +238,7 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 ## Vermerk zur E-Rechnung am Kontakt
 
-`eInvoiceExemption` hält fest, warum ein Lieferant [Rechnungen ohne E-Rechnung](belege.md#rechnungen-ohne-e-rechnung-ab-2027) schicken darf: `uebergang_2027`, `kleinunternehmer` oder `null` für „nichts vermerkt“. `PATCH /kontakte/{id}` ohne das Feld lässt ihn stehen.
+`eInvoiceExemption` hält fest, warum ein Lieferant [Rechnungen ohne E-Rechnung](belege-e-rechnung.md#rechnungen-ohne-e-rechnung-ab-2027) schicken darf: `uebergang_2027`, `kleinunternehmer` oder `null` für „nichts vermerkt“. `PATCH /kontakte/{id}` ohne das Feld lässt ihn stehen.
 
 ## Kundenart am Kontakt
 
@@ -732,8 +732,8 @@ Ohne `hourlyRateCents` gilt der Satz des Kunden in Haben. Weil `externalId` die 
 Ein Dokumentenarchiv, ein Scanner mit eigenem Skript oder ein Werkzeug, das Rechnungen aus einem Postfach oder Kundenportal holt, schickt Eingangsbelege mit `POST /belege` an Haben. Der Beleg geht denselben Weg wie ein Upload unter **Belege**:
 
 - **Formate und Größe** wie beim Upload: PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML (XRechnung, ZUGFeRD), höchstens 20 MB. Haben erkennt das Format am Inhalt, nicht am Dateinamen. Genau eine Datei je Anfrage, im Feld `datei` oder `file` (für Werkzeuge mit festem Feldnamen wie [Paperless-ngx](#paperless-ngx)); beide zugleich lehnt die API mit `400` ab.
-- **Auslesen:** Eine E-Rechnung liest Haben sofort, die Antwort enthält dann schon Lieferant, Nummer, Datum und Beträge. Andere PDFs und Fotos liest die [KI-Auslesung](belege.md#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist, der Reihe nach ([Warteschlange](belege.md#warteschlange-und-grenzen)); bis dahin steht `extractionStatus` auf `wartet` und dann auf `laeuft`.
-- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), eine [Vorlagegrundlage](belege.md#anhänge-die-kein-beleg-sind) (abgelegt oder in Vorlage) ist nicht buchbar. Kategorie, Zahlungsweg und Buchen folgen in Haben oder mit eigenen Rechten [über die API](api-buchen.md).
+- **Auslesen:** Eine E-Rechnung liest Haben sofort, die Antwort enthält dann schon Lieferant, Nummer, Datum und Beträge. Andere PDFs und Fotos liest die [KI-Auslesung](belege-ki.md) im Hintergrund, wenn sie eingerichtet ist, der Reihe nach ([Warteschlange](belege-ki.md#warteschlange-und-grenzen)); bis dahin steht `extractionStatus` auf `wartet` und dann auf `laeuft`.
+- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), eine [Vorlagegrundlage](belege-vertraege.md) (abgelegt oder in Vorlage) ist nicht buchbar. Kategorie, Zahlungsweg und Buchen folgen in Haben oder mit eigenen Rechten [über die API](api-buchen.md).
 - **Anzeigename:** Kennt die Quelle einen besseren Namen als den der hochgeladenen Datei, gibt sie ihn im Feld `dateiname` mit.
 - **Vorbelegen** lassen sich beim Hochladen eine Notiz (`note`) und die [Kostenstelle](#kostenstelle-beim-hochladen). Lieferant, Nummer, Datum und Beträge nimmt `POST /belege` bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe. Danach ändert sie [`PATCH /belege/{id}`](api-buchen.md), nach einem Upload mit Kostenstelle [nicht alle](#kostenstelle-beim-hochladen).
 
@@ -792,18 +792,18 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 | `status` | Bedeutung | `booked`, `bookedAt` |
 | --- | --- | --- |
 | `neu` | „Zu prüfen“; `abgelegtAm` „Abgelegt“, `inVorlage` „In Vorlage übernommen“ | `false`, `null` |
-| `wartend` | freigegeben, wartet auf den [Kurs](belege-ausland.md#fremdwährung); nicht festgeschrieben, änderbar | `false`, `null` |
+| `wartend` | freigegeben, wartet auf den [Kurs](belege-fremdwaehrung.md); nicht festgeschrieben, änderbar | `false`, `null` |
 | `gebucht` | festgeschrieben | `true`, Zeitpunkt |
 
 Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`, `gutschrift` oder `ausgangsrechnung`, wenn dieselbe Datei als Gutschrift oder eigene Rechnung übernommen ist) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
 
 Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
 
-**Bestell- und Lieferscheinnummer:** Die Einzelansicht nennt sie als `buyerOrderReference` (BT-13) und `despatchAdviceReference` (BT-16), wie Haben sie [aus der E-Rechnung](belege.md#e-rechnungen) kennt. Ein leeres Feld heißt, dass Haben keine Nummer kennt; wann das auch bei einer E-Rechnung so ist, steht dort. Ändern lassen sie sich nicht.
+**Bestell- und Lieferscheinnummer:** Die Einzelansicht nennt sie als `buyerOrderReference` (BT-13) und `despatchAdviceReference` (BT-16), wie Haben sie [aus der E-Rechnung](belege-e-rechnung.md#e-rechnungen) kennt. Ein leeres Feld heißt, dass Haben keine Nummer kennt; wann das auch bei einer E-Rechnung so ist, steht dort. Ändern lassen sie sich nicht.
 
 `GET /belege` filtert nach beiden Nummern, einzeln oder zusammen und mit den übrigen Filtern. Es zählt die ganze Nummer, wie die Einzelansicht sie nennt, in derselben Groß- und Kleinschreibung. Leerzeichen, Tabulatoren und Umbrüche am Rand zählen nicht; sonst lehnt der Filter Steuerzeichen und unsichtbare Formatzeichen mit `400` ab. Nach einer Neuerfassung findet der Filter beide Belege, wenn die Einzelansicht die Nummer an beiden nennt; am stornierten steht `cancelledOn`.
 
-Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Löschen lässt sich ein Beleg nur in Haben.
+Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege-stornieren.md)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Löschen lässt sich ein Beleg nur in Haben.
 
 Die Einzelansicht nennt dazu die Beträge je Steuersatz (`amounts`) und die Kontierung je Position (`lines`). Gehören die Positionen eines gebuchten Belegs zu Betrieben mit und ohne Vorsteuerabzug, ist `vorsteuerAnteil` am Beleg `null`, ebenso `amounts[].vorsteuerAnteil` eines Satzes, dessen Positionen in Betrieben mit und ohne Abzug liegen. Der abziehbare Anteil steht dann je Position in `lines[].vorsteuerAnteil` (`0` oder `10000`); `vorsteuerAbzug` heißt nur, dass wenigstens eine Position abzieht.
 
@@ -817,7 +817,7 @@ curl -sf -o beleg.pdf "$HABEN/belege/0c9a…/datei" -H "Authorization: Bearer $T
 
 - **Antwort:** `200` als Download unter dem `filename` des Belegs. Den `Content-Type` erkennt Haben am Inhalt: PDF, JPEG, PNG, WebP, HEIC oder `application/xml`; eine übernommene Datei aus einem alten Programm in einem anderen Format kommt als `application/octet-stream`.
 - **Jeder Beleg:** auch gebuchte, stornierte und abgelegte. Am Beleg ändert der Abruf nichts.
-- **Nur Neues laden:** `sha256` steht schon in `GET /belege` und `GET /belege/{id}`. Kennt dein Werkzeug den Wert, hat es die Datei schon. Als Kennung des Belegs taugt er nicht: Eine [Neuerfassung](belege.md#stornieren-und-neu-erfassen) nach dem Storno und die Belege eines Dauerbelegs können dieselbe Datei haben.
+- **Nur Neues laden:** `sha256` steht schon in `GET /belege` und `GET /belege/{id}`. Kennt dein Werkzeug den Wert, hat es die Datei schon. Als Kennung des Belegs taugt er nicht: Eine [Neuerfassung](belege-stornieren.md) nach dem Storno und die Belege eines Dauerbelegs können dieselbe Datei haben.
 
 ### Kostenstelle beim Hochladen
 

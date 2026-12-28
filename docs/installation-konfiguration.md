@@ -81,8 +81,8 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `EXTRACTION_PROVIDER` | nein | Anbieter ausdrücklich wählen: `anthropic` oder `openai-compatible`. Ohne Angabe gilt der eigene Dienst, sobald `EXTRACTION_BASE_URL` gesetzt ist | `openai-compatible` |
 | `EXTRACTION_TIMEOUT_SECONDS` | nein | Wartezeit auf den eigenen Dienst je Beleg, 5 bis 3600. Standard `300` | `600` |
 | `EXTRACTION_MAX_PAGES` | nein | Wie viele Seiten ab dem Anfang des PDFs als Bild an den eigenen Dienst gehen, 1 bis 20. Standard `4`. Gilt nur für Bilder. | `2` |
-| `EXTRACTION_INPUT` | nein | Was bei PDFs an den eigenen Dienst geht: `text-und-bild` (Standard) sendet Text und Seitenbilder, `text` nur Text, `bild` nur Seitenbilder. Der [PDF-Text](belege.md#ki-auslesung) kann von allen Seiten stammen, insgesamt bis zu 40.000 Zeichen. | `text` |
-| `EXTRACTION_EXTRA_BODY` | nein | Zusätzliche Felder im Request-Body an den eigenen Dienst, als JSON-Objekt. Für Modelle, die sonst ihr Antwortbudget mit Denken verbrauchen (`reasoning_tokens`), etwa DeepSeek über ein Gateway: `{"reasoning_effort":"none"}`. `model`, `messages`, `stream` und `response_format` setzt Haben selbst und überschreibt sie. Ohne Angabe geht der Body unverändert raus, siehe [KI-Auslesung](belege.md#ki-auslesung) | `{"reasoning_effort":"none"}` |
+| `EXTRACTION_INPUT` | nein | Was bei PDFs an den eigenen Dienst geht: `text-und-bild` (Standard) sendet Text und Seitenbilder, `text` nur Text, `bild` nur Seitenbilder. Der [PDF-Text](belege-ki.md) kann von allen Seiten stammen, insgesamt bis zu 40.000 Zeichen. | `text` |
+| `EXTRACTION_EXTRA_BODY` | nein | Zusätzliche Felder im Request-Body an den eigenen Dienst, als JSON-Objekt. Für Modelle, die sonst ihr Antwortbudget mit Denken verbrauchen (`reasoning_tokens`), etwa DeepSeek über ein Gateway: `{"reasoning_effort":"none"}`. `model`, `messages`, `stream` und `response_format` setzt Haben selbst und überschreibt sie. Ohne Angabe geht der Body unverändert raus, siehe [KI-Auslesung](belege-ki.md) | `{"reasoning_effort":"none"}` |
 | `LAYOUTS_MAX_COUNT` | nein | Höchstzahl eigener Belegvorlagen ([Eigene Belegvorlagen](belegvorlagen.md)), damit niemand die Installation überlädt. Ohne Angabe unbegrenzt | `20` |
 | `LAYOUTS_MAX_MB` | nein | Speicher für eigene Belegvorlagen in MB, Quelltexte und freigegebene Pakete zusammen. Ohne Angabe unbegrenzt; eine einzelne Vorlage hat höchstens 256 KB | `50` |
 | `LAYOUTS_PACKAGES_URL` | nein | Andere Quelle für die Typst-Pakete eigener Belegvorlagen, etwa ein Spiegel ohne Zugang ins Internet; darunter je Paket `<name>-<version>.tar.gz`. Standard `https://packages.typst.org/preview` | `https://spiegel.example/typst/preview` |
@@ -132,7 +132,7 @@ Bun nennt das Verfahren selbst [experimentell](https://bun.com/docs/compiler/aot
 
 ### E-Mail-Zugang der Instanz
 
-Du kannst den [Versand](einrichtung-email.md#zugang-der-instanz), das [Belegpostfach](belege.md#belege-per-e-mail) oder beides in `.env` bzw. `haben.env` vorgeben. Ein Zugang muss vollständig sein und jede Angabe gültig, sonst startet Haben nicht und nennt die Variable im Log. Den Zugang sieht und ändert dann niemand in den Einstellungen. Die Vorgabe hat Vorrang vor früher gespeicherten Zugangsdaten. Entfernst du sie ganz und startest Haben neu (bei Compose mit `docker compose up -d`), gelten diese wieder.
+Du kannst den [Versand](einrichtung-email.md#zugang-der-instanz), das [Belegpostfach](belege-email.md) oder beides in `.env` bzw. `haben.env` vorgeben. Ein Zugang muss vollständig sein und jede Angabe gültig, sonst startet Haben nicht und nennt die Variable im Log. Den Zugang sieht und ändert dann niemand in den Einstellungen. Die Vorgabe hat Vorrang vor früher gespeicherten Zugangsdaten. Entfernst du sie ganz und startest Haben neu (bei Compose mit `docker compose up -d`), gelten diese wieder.
 
 ```dotenv
 HABEN_MAIL_SMTP_HOST=smtp.firma.example

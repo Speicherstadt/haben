@@ -20,7 +20,7 @@ const NACHWEISE: { value: SteuerNachweis; label: string; description: string }[]
   { value: "keine", label: "Nicht ausgewiesen", description: "Etwa Wohnraum- und viele Gewerbemieten (§ 4 Nr. 12 UStG) oder Versicherungen" },
 ];
 
-const VORSTEUER_DOCS = "https://haben.app/belege.html#vorsteuer-nur-mit-steuerausweis-oder-als-kleinbetragsrechnung";
+const VORSTEUER_DOCS = "https://haben.app/belege-dauerbelege.html#vorsteuer-nur-mit-steuerausweis-oder-als-kleinbetragsrechnung";
 /** Folge zuerst, die Regel dahinter in der Doku (DESIGN.md, Beleg-Editoren: ein Hinweis ist eine Zeile) */
 const KEINE_VORSTEUER = (
   <>

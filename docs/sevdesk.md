@@ -103,7 +103,7 @@ Die **Käuferreferenz** wird Leitweg-ID, wenn sie die Form einer Leitweg-ID hat 
 
 **Skonto** wird eine Stufe am Kunden und gilt für neue Rechnungen an ihn, wenn die Frist nicht länger als das Zahlungsziel ist ([Skonto](rechnungen-zahlung.md#skonto)), die **IBAN** kommt ohne Leerzeichen an den Kontakt. Beide füllen nur ein leeres Feld: Eigene Werte bleiben, auch „kein Skonto“, und was du in Haben geleert hast, bleibt leer.
 
-Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage oder über dem eigenen Zahlungsziel des Kunden. Skonto eines reinen Lieferanten bleibt im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-bezahlen.md#überweisen-sepa-datei) vor.
+Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage oder über dem eigenen Zahlungsziel des Kunden. Skonto eines reinen Lieferanten bleibt im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-ueberweisen.md#überweisen-sepa-datei) vor.
 
 Für Behörde, Rabatt und BIC hat der Kontakt in Haben kein Feld. **Zahlungsziel** und Mandatsreferenz übernimmt Haben nicht an den Kontakt; ein abweichendes [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) trägst du dort selbst ein. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
 
@@ -269,7 +269,7 @@ Wie den Verlauf kannst du die E-Mails in Haben nicht einzeln löschen.
 
 ### Vorlagen für wiederkehrende Belege
 
-Eine Vorlage für wiederkehrende Belege wird ein [Dauerbeleg](belege.md#dauerbelege), **angehalten**: Haben legt daraus nichts an, bis du ihn geprüft und fortgesetzt hast. Übernommen werden Lieferant, Nummer, Beträge je Steuersatz, Datei, Intervall, nächster Termin und das Startdatum als Vertragsbeginn. Kategorie und Bezahlung kennt die Vorlage nicht: Haben setzt „Sonstiger Aufwand“ und das Geschäftskonto; ändere beides und lade bei einer Vorlage ohne Datei den Vertrag hoch, bevor du fortsetzt ([Ändern, pausieren, beenden](belege.md#ändern-pausieren-beenden)). Vorlagen für Einnahmen, in Fremdwährung, mit negativer Summe, anderem Intervall oder Steuersatz nennt der Abruf; lege sie selbst an.
+Eine Vorlage für wiederkehrende Belege wird ein [Dauerbeleg](belege-dauerbelege.md), **angehalten**: Haben legt daraus nichts an, bis du ihn geprüft und fortgesetzt hast. Übernommen werden Lieferant, Nummer, Beträge je Steuersatz, Datei, Intervall, nächster Termin und das Startdatum als Vertragsbeginn. Kategorie und Bezahlung kennt die Vorlage nicht: Haben setzt „Sonstiger Aufwand“ und das Geschäftskonto; ändere beides und lade bei einer Vorlage ohne Datei den Vertrag hoch, bevor du fortsetzt ([Ändern, pausieren, beenden](belege-dauerbelege.md#ändern-pausieren-beenden)). Vorlagen für Einnahmen, in Fremdwährung, mit negativer Summe, anderem Intervall oder Steuersatz nennt der Abruf; lege sie selbst an.
 
 ### Wiederkehrende Rechnungen
 

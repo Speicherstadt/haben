@@ -100,18 +100,68 @@ export const nav: Nav = [
     ],
   },
   {
-    label: "Ausgaben",
+    label: "Belege",
     items: [
       {
-        label: "Belege",
+        label: "Erfassen",
         collapsed: true,
         items: [
-          ["belege", "Erfassen und buchen"],
-          ["belege-bezahlen", "Bezahlen"],
-          ["belege-ausland", "Aus dem Ausland"],
-          ["belege-bewirtung", "Bewirtung"],
+          ["belege", "Überblick"],
+          ["belege-hochladen", "Hochladen und REST-API"],
+          ["belege-email", "Per E-Mail"],
+          ["belege-e-rechnung", "E-Rechnung und GiroCode"],
+          ["belege-ki", "KI-Auslesung"],
+          ["belege-vertraege", "Anhänge ohne Beleg"],
+          ["belege-liste", "Liste und Status"],
         ],
       },
+      {
+        label: "Prüfen und buchen",
+        collapsed: true,
+        items: [
+          ["belege-pruefen", "Beleg prüfen"],
+          ["belege-betraege", "Beträge und Steuersätze"],
+          ["belege-kategorien", "Kategorien"],
+          ["belege-privatanteil", "Privatanteil"],
+          ["belege-abrechnung", "Abrechnungen"],
+          ["belege-buchen", "Buchen"],
+          ["belege-stornieren", "Stornieren und löschen"],
+        ],
+      },
+      {
+        label: "Bezahlen",
+        collapsed: true,
+        items: [
+          ["belege-bezahlen", "Bezahlung festlegen"],
+          ["belege-ueberweisen", "Überweisen"],
+          ["belege-iban", "Abweichende IBAN"],
+          ["belege-verrechnen", "Verrechnen"],
+        ],
+      },
+      {
+        label: "Aus dem Ausland",
+        collapsed: true,
+        items: [
+          ["belege-ausland", "Reverse Charge (§ 13b)"],
+          ["belege-erwerb", "Erwerb aus der EU"],
+          ["belege-einfuhr", "Einfuhrumsatzsteuer"],
+          ["belege-fremdwaehrung", "Fremdwährung"],
+        ],
+      },
+      {
+        label: "Besondere Belege",
+        collapsed: true,
+        items: [
+          ["belege-dauerbelege", "Dauerbelege"],
+          ["belege-bewirtung", "Bewirtung"],
+          ["belege-weiterberechnen", "Weiterberechnen"],
+        ],
+      },
+    ],
+  },
+  {
+    label: "Ausgaben",
+    items: [
       ["pauschalen", "Pauschalen"],
       ["fahrtenbuch", "Fahrtenbuch"],
       ["kasse", "Kassenbuch"],

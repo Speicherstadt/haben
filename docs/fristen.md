@@ -67,7 +67,7 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 
 Ein Beispiel: Software für 588 € im Jahr verlängert sich jeden Mai um 12 Monate, die Kündigungsfrist beträgt drei Monate. Die Kündigung muss also bis zum 31. Januar beim Anbieter sein.
 
-Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege.md#dauerbelege) oder an der [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) unter **Laufzeit und Kündigung** ein, was im Vertrag steht:
+Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege-dauerbelege.md) oder an der [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) unter **Laufzeit und Kündigung** ein, was im Vertrag steht:
 
 | Feld | Beispiel | Bedeutung |
 | --- | --- | --- |

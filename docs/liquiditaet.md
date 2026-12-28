@@ -28,7 +28,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 | Offene Belege mit Zahlung „Bank“ | Fälligkeit, ohne sie das Belegdatum; mit dem Schalter [Skonto](#skonto) der letzte Tag der Skontofrist | fest |
 | Abschläge aus dem [Zahlungsplan](angebote.md#zahlungsplan) angenommener Angebote, noch nicht festgeschrieben | siehe [Abschläge](#abschläge-aus-zahlungsplänen) | Entwurf erwartet, ohne Rechnung geschätzt |
 | Abgegebene Voranmeldungen | Fälligkeit wie unter [Offene Posten](auswertungen.md#offene-posten) | Zahllast fest, Erstattung erwartet |
-| Aktive [Dauerbelege](belege.md#dauerbelege) mit Zahlung „Bank“ | jeder Termin ab dem nächsten, plus Zahlungsziel | erwartet |
+| Aktive [Dauerbelege](belege-dauerbelege.md) mit Zahlung „Bank“ | jeder Termin ab dem nächsten, plus Zahlungsziel | erwartet |
 | Aktive [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) | jeder Termin ab dem nächsten, plus Zahlungsziel, mit [Zahlungsverhalten](#zahlungsverhalten) der erwartete Zahltag | erwartet |
 | Umsatzsteuer der noch nicht abgegebenen Zeiträume | [Fälligkeit](umsatzsteuer.md#fälligkeit) des Zeitraums | geschätzt |
 | Sondervorauszahlung bei Dauerfrist und monatlicher Abgabe | Termin wie unter [Fristen](fristen.md#welche-fristen), unabhängig vom eingestellten Beginn | angemeldet fest, sonst geschätzt wie im Vorjahr |
@@ -136,7 +136,7 @@ Mit [Zahlungsverhalten](#zahlungsverhalten) steht ein Abschlag am Tag, an dem de
 Der Schalter „Verbindlichkeiten zum Skonto-Termin“ oben ist ab Werk aus und steht eingeschaltet in der Adresse (`skonto=true`). Eingeschaltet gilt:
 
 - Ein offener Beleg mit Skonto steht am letzten Tag der höchsten noch laufenden Stufe, um das Skonto gekürzt; die Liste nennt dazu Fälligkeit, Satz und Abzug.
-- Stufen und Voraussetzungen sind die der [Überweisungen](belege-bezahlen.md#skonto).
+- Stufen und Voraussetzungen sind die der [Überweisungen](belege-ueberweisen.md#skonto).
 - Das Skonto mindert die Vorsteuer (§ 17 Abs. 1 Satz 2 UStG); die geschätzte Umsatzsteuer steigt um ihren Anteil, bei Ist- wie bei Sollversteuerung.
 - Übersicht und Fristen-Mail rechnen ohne Skonto.
 

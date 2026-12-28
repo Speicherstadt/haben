@@ -68,7 +68,7 @@ Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt 
 
 Haben übermittelt die Umsatzsteuererklärung nicht, wenn
 
-- du Kleinunternehmer bist: Ab 2024 gibst du keine Umsatzsteuererklärung mehr ab (§ 19 Abs. 1 Satz 2 UStG), außer das Finanzamt fordert dazu auf oder du schuldest selbst Umsatzsteuer, etwa nach § 13b oder aus einem [Erwerb aus der EU](belege-ausland.md#als-kleinunternehmer) (§ 18 Abs. 4a UStG). Dann gibst du sie im ELSTER-Portal ab; Haben erinnert nicht daran. Für 2023 übermittelst du die Angaben für Kleinunternehmer im ELSTER-Portal.
+- du Kleinunternehmer bist: Ab 2024 gibst du keine Umsatzsteuererklärung mehr ab (§ 19 Abs. 1 Satz 2 UStG), außer das Finanzamt fordert dazu auf oder du schuldest selbst Umsatzsteuer, etwa nach § 13b oder aus einem [Erwerb aus der EU](belege-erwerb.md#als-kleinunternehmer) (§ 18 Abs. 4a UStG). Dann gibst du sie im ELSTER-Portal ab; Haben erinnert nicht daran. Für 2023 übermittelst du die Angaben für Kleinunternehmer im ELSTER-Portal.
 - es weder Umsätze noch Vorsteuer gibt (Nullerklärung über das ELSTER-Portal).
 - das Jahr steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) enthält, die Haben keiner Zeile zuordnen kann. Dann gibst du dieses Jahr im ELSTER-Portal ab:
     - ohne lesbare Nummer in § 4 UStG im Befreiungsgrund, etwa eine Bareinnahme, eine übernommene Buchung ohne Vorschrift oder ein Bereich wie „§ 4 Nr. 8 bis 29 UStG“. Gib bei künftigen Rechnungen den Befreiungsgrund mit Nummer an, etwa „Steuerfrei nach § 4 Nr. 21 UStG“.
@@ -128,7 +128,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | [Entnahme einer Anlage](anlagen.md#entnahme) | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | Rechnung mit [Verkauf aus dem Anlagevermögen](anlagen.md#verkauf), bei Zahlung | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer bei der vereinnahmten Umsatzsteuer |
 | [Sachentnahme](buchhaltung.md#manuelle-und-freie-buchungen) (freie Buchung) | Sonstige Sach-, Nutzungs- und Leistungsentnahmen (Einnahme), die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
-| Einfuhrumsatzsteuer ([Beleg](belege-ausland.md#einfuhrumsatzsteuer)), bei Zahlung | Gezahlte Vorsteuerbeträge |
+| Einfuhrumsatzsteuer ([Beleg](belege-einfuhr.md)), bei Zahlung | Gezahlte Vorsteuerbeträge |
 | Zahlung oder Erstattung der Umsatzsteuer, einer [Voranmeldung zugeordnet](bank.md#voranmeldung-zahllast-und-erstattung) | An das Finanzamt gezahlte bzw. vom Finanzamt erstattete Umsatzsteuer, im Jahr der Zahlung. Die Vorauszahlung für Dezember bzw. das vierte Quartal nach der [Zehn-Tage-Regel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel) (§ 11 Abs. 2 Satz 2 EStG); eine Erstattung im Jahr des Eingangs |
 | [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen): Umsatzsteuer früherer Jahre | An das Finanzamt gezahlte bzw. vom Finanzamt erstattete Umsatzsteuer, im Jahr der Zahlung (§ 11 EStG). Zahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis: Ist es die Vorauszahlung für Dezember bzw. das vierte Quartal, ordne sie der Voranmeldung zu, dann zählt Haben sie im Vorjahr |
 | Steuerzahlung: Zinsen, Säumnis- und Verspätungszuschläge zur Umsatzsteuer | Übrige unbeschränkt abziehbare Betriebsausgaben |

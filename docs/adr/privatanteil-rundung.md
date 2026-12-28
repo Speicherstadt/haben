@@ -9,7 +9,7 @@ description: >-
 
 **Status:** umgesetzt, Entscheidung des Maintainers vom 30.11.2026 nach Vorgabe der Steuerberatung. Die Rundungsgruppe
 aus dem Nachtrag (12.12.2026) ist eine Festlegung von Haben; die Steuerberatung hat sie nicht vorgegeben.
-**Bezug:** [Belege aus Positionen](belege-positionen.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege.md#privatanteil), [#1975](https://github.com/Speicherstadt/haben/issues/1975).
+**Bezug:** [Belege aus Positionen](belege-positionen.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege-privatanteil.md), [#1975](https://github.com/Speicherstadt/haben/issues/1975).
 **Fortsetzung:** [Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md) (08.12.2026) ändert, welchen Satz ein Feld annimmt, und ersetzt den Punkt zu UStAE 15.17 Abs. 3 Satz 6 unter „Offen“. Die Rundung B2 und die Cent-Regeln hier bleiben.
 **Nachtrag:** Die Rundungsgruppe ist seit [#3035](https://github.com/Speicherstadt/haben/issues/3035) der Steuersatz, nicht die Zeile (unten); seit dem Nachtrag vom 13.12.2026 gehört der private Anteil dazu (unten).
 
