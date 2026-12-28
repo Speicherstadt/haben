@@ -5,7 +5,7 @@
 }
 
 .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.chart-legend { list-style: none; margin: 0; padding: 0; display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); }
+.chart-legend { list-style: none; margin: 0; padding: 0; display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
 .chart-legend li { display: flex; align-items: center; gap: 6px; }
 .swatch { width: 12px; height: 12px; border-radius: var(--small-radius); display: inline-block; }
 .swatch-in { background: var(--series-in); }
@@ -379,6 +379,6 @@
 /* Kalender-Abo (-kalender-abo.tsx) */
 .form-dialog:has(> .kalender-abo) { width: min(560px, calc(100vw - 32px)); }
 .kalender-abo p { margin: 0; }
-.kalender-abo-liste { margin: 0; color: var(--ink-2); }
+.kalender-abo-liste { margin: 0; }
 /* „Abo beenden“ steht allein links (DESIGN.md, Reihenfolge der Knöpfe) */
 .kalender-abo .btn-danger { margin-right: auto; }

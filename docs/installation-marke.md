@@ -78,7 +78,7 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 
 | Einsatz | Zusammengehörige Variablen |
 | --- | --- |
-| Text auf Flächen | `--ink`, `--ink-2`, `--muted` auf `--ground` und `--surface` |
+| Text auf Flächen | `--ink`, `--muted` auf `--ground` und `--surface` |
 | Linien und Tönung | `--line`, `--line-soft`, `--line-strong`, `--hover` |
 | Rahmen von Feldern | `--control-border`, `--control-border-flaeche`, `--nav-control-border` |
 | Akzent | `--accent-fg` auf `--accent` und `--accent-hover`, `--accent-ink` auf `--accent-soft` und `--accent-tint` |

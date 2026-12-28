@@ -48,7 +48,6 @@
     /* Papier liegt wie eine Karte auf dem Grund: Haarlinie, Kante, Körper und ein weiter, weicher Schatten nach unten */
     --paper-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 4px -1px rgb(0 0 0 / 0.08), 0 12px 24px -6px rgb(0 0 0 / 0.16), 0 32px 64px -16px rgb(0 0 0 / 0.22);
     --ink: #16211c;
-    --ink-2: #3f4a44;
     --muted: #56625c;
     --ground: #f4f5f2;
     --surface: #ffffff;
@@ -157,21 +156,21 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
     --accent: #1d5fa8; --accent-hover: #164a84; --accent-ink: #174d8a; --accent-soft: #e4eefa; --accent-tint: #eef4fb;
     --finding: #1d5fa8; --finding-ink: #174d8a; --finding-soft: #e4eefa;
     --brand: #4a90d9; --nav: #131c2b; --nav-active: #24324a; --nav-ink: #b6c2d4;
-    --ink: #152030; --ink-2: #3c4859; --muted: #546173; --ground: #f3f5f8; --line: #dbe1e8; --line-soft: #edf0f4; --line-strong: #c6cfda;
+    --ink: #152030; --muted: #546173; --ground: #f3f5f8; --line: #dbe1e8; --line-soft: #edf0f4; --line-strong: #c6cfda;
     --control-border: #858f9c; --nav-control-border: #5a687d;
   }
   [data-theme="pflaume"] {
     --accent: #7a3e8f; --accent-hover: #5f2f70; --accent-ink: #6a347d; --accent-soft: #f3e8f6; --accent-tint: #f8f1fa;
     --finding: #7a3e8f; --finding-ink: #6a347d; --finding-soft: #f3e8f6;
     --brand: #b073c4; --nav: #1f1624; --nav-active: #362840; --nav-ink: #c8bccd;
-    --ink: #21182a; --ink-2: #4a3f52; --muted: #64596b; --ground: #f6f4f7; --line: #e2dce5; --line-soft: #f0ecf1; --line-strong: #d0c7d4;
+    --ink: #21182a; --muted: #64596b; --ground: #f6f4f7; --line: #e2dce5; --line-soft: #f0ecf1; --line-strong: #d0c7d4;
     --control-border: #938a99; --nav-control-border: #6e6076;
   }
   [data-theme="graphit"] {
     --accent: #2f3a45; --accent-hover: #1c242c; --accent-ink: #2f3a45; --accent-soft: #e9ecef; --accent-tint: #f2f4f6;
     --finding: #2f3a45; --finding-ink: #2f3a45; --finding-soft: #e9ecef;
     --brand: #8a98a6; --nav: #15191d; --nav-active: #2a3037; --nav-ink: #b8bfc6;
-    --ink: #181c20; --ink-2: #40474e; --muted: #5c646c; --ground: #f4f5f6; --line: #dee1e4; --line-soft: #eef0f1; --line-strong: #c9cdd2;
+    --ink: #181c20; --muted: #5c646c; --ground: #f4f5f6; --line: #dee1e4; --line-soft: #eef0f1; --line-strong: #c9cdd2;
     --control-border: #8a8e93; --nav-control-border: #5f666d;
   }
   /* Dunkler Modus (data-mode, lib/theme.ts) für jede Farbe: neutrale Flächen ohne Farbstich, Farbe nur im Akzent.
@@ -180,7 +179,7 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
     color-scheme: dark;
     /* Auf Dunkel trägt der Schatten kaum, die helle Haarlinie hält die Kante des Papiers */
     --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 32px -8px rgb(0 0 0 / 0.6), 0 32px 64px -16px rgb(0 0 0 / 0.5);
-    --ink: #f4f4f5; --ink-2: #d4d4d8; --muted: #a1a1aa; --ground: #111113; --surface: #1a1a1d;
+    --ink: #f4f4f5; --muted: #a1a1aa; --ground: #111113; --surface: #1a1a1d;
     --line: #2c2c31; --line-soft: #232327; --line-strong: #3f3f46; --control-border: #66666b;
     /* Die Navigation hat den Ton des Grunds und trennt sich mit einer Linie ab (.nav unten), statt als eigener Block */
     /* --nav-ink heller als --muted: Gruppennamen, Rolle und Version tragen opacity 0.7 und brauchen trotzdem 4,5 : 1 */
@@ -1140,12 +1139,12 @@ section.elster-zu { gap: 4px; }
 /* Status (components/Status.tsx, DESIGN.md › Status): Punkt, Wort und Auskunft darunter. Der Punkt nimmt die Tonfarbe,
    ab „notice“ auch das Wort, „urgent“ bekommt eine Fläche. Der negative Rand hält den Punkt in derselben Spalte wie
    bei den ruhigen Zeilen darüber und darunter. */
-.status { --status-dot: var(--muted); --status-ink: var(--ink-2); --status-soft: var(--line-soft); display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; vertical-align: middle; }
+.status { --status-dot: var(--muted); --status-ink: var(--ink); --status-soft: var(--line-soft); display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; vertical-align: middle; }
 .status-ok { --status-dot: var(--accent); --status-ink: var(--accent-ink); --status-soft: var(--accent-soft); }
 .status-info { --status-dot: var(--info-ink); --status-ink: var(--info-ink); --status-soft: var(--info-soft); }
 .status-warn { --status-dot: var(--warn-dot); --status-ink: var(--warn-ink); --status-soft: var(--warn-soft); }
 .status-danger { --status-dot: var(--danger-ink); --status-ink: var(--danger-ink); --status-soft: var(--danger-soft); }
-.status-label { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.status-label { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; line-height: 20px; color: var(--ink); }
 .status-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--status-dot); flex: none; }
 .status-draft .status-label::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--status-dot); }
 /* Gerade läuft etwas („Wird ausgelesen“): Ein Ring wächst aus dem Punkt und verblasst. Mit „Bewegung reduzieren“ steht er
@@ -2143,9 +2142,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 
 /* Belege */
 .file-picker.dragging { border-color: var(--accent); background: var(--accent-tint); }
-.dropzone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed var(--line-strong); border-radius: var(--card-radius); color: var(--ink-2); background: var(--ground); }
+.dropzone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed var(--line-strong); border-radius: var(--card-radius); color: var(--muted); background: var(--ground); }
 .dropzone.dragging { border-color: var(--accent); background: var(--accent-tint); }
-.dropzone-titel { font-weight: 500; }
+.dropzone-titel { font-weight: 500; color: var(--ink); }
 .dropzone-hinweis { margin: 0; text-align: center; }
 .dropzone > .actions { justify-content: center; }
 .upload-zeile { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); align-items: first baseline; padding-block: 8px; }
@@ -2597,8 +2596,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 
 /* Bank */
 /* Chips gibt es als Link und als Knopf; der Knopf nähme ohne font: inherit die Systemschrift */
-.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
-.chip:hover { color: var(--ink); }
+.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+.chip:hover:not(:disabled, .active) { color: var(--ink); background: var(--hover); }
 .chip:disabled { cursor: default; }
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Ältere Filterzeile über Listen, gilt auf allen Seiten; neue Listen nehmen `.filter-leiste` (DESIGN.md › Bekannte Abweichungen) */
@@ -3373,7 +3372,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .cmd-empty { margin: 0; padding: 20px 12px; text-align: center; font-size: 14px; color: var(--muted); }
 .cmd-foot { flex: none; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
 .cmd-foot > :first-child { margin-inline-end: auto; }
-.cmd-foot .kuerzel { color: var(--ink-2); }
+.cmd-foot .kuerzel { color: var(--ink); }
 @media (max-width: 600px) {
   .cmd-dialog { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; }
   .cmd-head { padding: 12px 8px 12px 16px; }
@@ -3486,7 +3485,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .hilfe-tipp > .btn { color: var(--muted); }
 .hilfe-tipp-blase {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: min(420px, calc(100vw - 48px)); padding: 12px 16px;
-  background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); border-radius: calc(var(--control-radius) * 1.25); box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: calc(var(--control-radius) * 1.25); box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
   font-weight: 400; overflow-wrap: anywhere;
 }
 .hilfe-tipp-blase[hidden] { display: none; }

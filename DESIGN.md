@@ -14,7 +14,7 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 
 | Rolle | Variablen |
 | --- | --- |
-| Text | `--ink`, `--ink-2`, `--muted` |
+| Text | `--ink`, `--muted` |
 | Flächen | `--ground`, `--surface` |
 | Linien | `--line`, `--line-soft`, `--line-strong` |
 | Rahmen von Feldern | `--control-border`, `--nav-control-border` (Felder auf der Navigation) |
