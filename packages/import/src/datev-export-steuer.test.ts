@@ -154,6 +154,14 @@ describe.each(["SKR03", "SKR04"] as const)("DATEV mit Steuerschlüssel %s (#4274
     expect(exportieren(kr, { ...e, date: "2021-01-01" })).toMatchObject({ getrennt: [], rows: [{ amount: 119_00, buKey: "3" }] });
   });
 
+  it("meldet auch steuerpflichtige Grundlagen, deren Steuer auf null Cent rundet", () => {
+    const klein = { net: 2, tax: 0, gross: 2, taxes: [{ rate: 1900, base: 2, tax: 0 }] };
+    const rechnung = eintrag(invoicePosting(klein, kr, "soll"));
+    const eu = eintrag(documentPosting(klein, "software", kr, "gmbh", "bank", true, undefined, 0, "eu"));
+    expect(exportieren(kr, rechnung)).toMatchObject({ getrennt: [rechnung], rows: [{ amount: 2, buKey: "40" }] });
+    expect(exportieren(kr, eu)).toMatchObject({ getrennt: [eu], rows: [{ amount: 2, buKey: "" }] });
+  });
+
   it("nennt Rundungsdifferenz, anteiligen Abzug und fehlende Zuordnung, aber keine steuerfreie Zahlung", () => {
     const rundung = beleg(kr, 1900, null);
     rundung.lines[0]!.debit++;
