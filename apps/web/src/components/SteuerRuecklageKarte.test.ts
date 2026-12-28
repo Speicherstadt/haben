@@ -154,11 +154,15 @@ describe("Steuer-Rücklage: Gewinnanteile aus Gesellschaften (#4219)", () => {
 
   it("im neuen Jahr zählt die Schätzung weiter und trägt „bitte prüfen“, der Abschnitt steht offen", () => {
     const t = text({ jahr: 2027, gewinnanteile });
-    expect(t).toContain(`${ZEILE} Schätzung aus 2026, bitte prüfen 9.000,00 €`);
+    expect(t).toContain(`${ZEILE} Bitte prüfen Schätzung aus 2026 9.000,00 €`);
     expect(t).toContain("Gewinnanteile aus Gesellschaften Schätzung aus 2026, bitte prüfen");
     expect(t).toContain("Für 2027 übernehmen");
     expect(html({ jahr: 2027, gewinnanteile })).toContain('<details open="">');
-    expect(text({ gewinnanteile })).not.toContain("bitte prüfen");
+    expect(text({ gewinnanteile })).not.toMatch(/bitte prüfen/i);
+  });
+
+  it("sind im neuen Jahr alle Zeilen entfernt, gibt es nichts zu übernehmen", () => {
+    expect(text({ jahr: 2027, gewinnanteile: { ...gewinnanteile, zeilen: [] } })).not.toContain("übernehmen");
   });
 
   it("ohne Prozentsatz fehlt der Abschnitt", () => {
@@ -166,7 +170,7 @@ describe("Steuer-Rücklage: Gewinnanteile aus Gesellschaften (#4219)", () => {
   });
 
   it("die Steuerberatung sieht Zeile und „bitte prüfen“, aber kein Formular", () => {
-    expect(text({ jahr: 2027, gewinnanteile }, "steuerberatung")).toContain(`${ZEILE} Schätzung aus 2026, bitte prüfen`);
+    expect(text({ jahr: 2027, gewinnanteile }, "steuerberatung")).toContain(`${ZEILE} Bitte prüfen Schätzung aus 2026`);
     expect(html({ jahr: 2027, gewinnanteile }, "steuerberatung")).not.toMatch(/<form|<input|<details/);
   });
 

@@ -72,7 +72,8 @@ function GewinnanteileForm({ bericht, speicher }: { bericht: SteuerRuecklageBeri
   const naechste = useRef(0);
   const { anteile, fehler } = gewinnanteileEingabe(zeilen);
   const { form, error, check } = useSubmitCheck(fehler);
-  const zuPruefen = gewinnanteileZuPruefen(bericht) !== null;
+  // Ohne Zeile gibt es nichts zu übernehmen: Dann entfernt das Speichern die Schätzung
+  const zuPruefen = gewinnanteileZuPruefen(bericht) !== null && zeilen.length > 0;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,7 +88,7 @@ function GewinnanteileForm({ bericht, speicher }: { bericht: SteuerRuecklageBeri
     <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={(e) => void onSubmit(e)} noValidate>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Bist du an einer GbR, OHG oder KG beteiligt, versteuerst du deinen Anteil an ihrem Gewinn selbst, auch wenn sie nichts auszahlt. Trag ihn geschätzt für
-        das ganze Jahr ein, samt Vergütungen für Arbeit, Darlehen oder Miete, einen Verlust mit Minus davor. Die Karte zählt ihn anteilig bis heute mit.
+        das ganze Jahr ein, einen Verlust mit Minus davor. Die Karte zählt ihn anteilig bis heute mit.
       </p>
       {zuPruefen && (
         <p className="small" style={{ margin: 0 }}>

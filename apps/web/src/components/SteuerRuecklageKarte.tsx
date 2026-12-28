@@ -83,7 +83,6 @@ function Zeile({ name, betrag, stand = false }: { name: ReactNode; betrag: Cents
 
 function Rechnung({ bericht, ergebnis, satz, heute }: { bericht: SteuerRuecklageBericht; ergebnis: Ruecklage; satz: BasisPoints; heute: string }) {
   const { jahr, gewinn, gewinnanteile, gezahlt, umsatzsteuer, sondervorauszahlungen } = bericht;
-  const zuPruefen = gewinnanteileZuPruefen(bericht);
   return (
     <ScrollTable className="report-table" aria-label="Zurückzulegen">
       <tbody>
@@ -93,13 +92,12 @@ function Rechnung({ bericht, ergebnis, satz, heute }: { bericht: SteuerRuecklage
             name={
               <>
                 Gewinnanteile aus Gesellschaften, geschätzt ({formatEuro(gewinnanteile.imJahr)} im Jahr)
-                {zuPruefen && (
-                  <>
-                    {" "}
-                    <Status tone="warn" emphasis="notice">
-                      {zuPruefen}
+                {gewinnanteileZuPruefen(bericht) && (
+                  <div>
+                    <Status tone="warn" emphasis="notice" detail={`Schätzung aus ${gewinnanteile.jahr}`}>
+                      Bitte prüfen
                     </Status>
-                  </>
+                  </div>
                 )}
               </>
             }
@@ -241,7 +239,7 @@ function SatzForm({ bericht, speicher }: { bericht: SteuerRuecklageBericht; spei
       </div>
       <div className="actions">
         <button type="submit" className="btn btn-primary" disabled={speicher.busy}>
-          Speichern
+          Prozentsatz speichern
         </button>
       </div>
       <NoticeBanner notice={speicher.notice} />
