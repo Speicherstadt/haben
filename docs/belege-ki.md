@@ -25,7 +25,7 @@ Mit dem Beleg gehen eine feste Anweisung und die Liste der Ausgabenkategorien an
 
 Die KI liefert die Belegfelder, die Zeilen und einen IBAN-Vorschlag. Nennt der Beleg Anschrift und E-Mail des Rechnungsstellers, liefert sie auch diese für den neuen Kontakt.
 
-- **IBAN:** In den Kontakt kommt sie nur als Vorschlag ([Lieferant wählen](belege-pruefen.md#schritt-für-schritt)), in eine Überweisung nie.
+- **IBAN:** In den Kontakt kommt sie nur als Vorschlag ([Lieferant wählen](belege-pruefen.md#lieferant-wählen)), in eine Überweisung nie.
 - **Abweichung:** Weicht sie von der im Kontakt ab, [weist die Belegseite darauf hin](belege-iban.md#abweichende-iban-auf-pdf-oder-foto).
 
 Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.

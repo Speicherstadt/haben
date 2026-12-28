@@ -62,7 +62,7 @@ Speichern, Buchen, Vorsteuer und Voranmeldung ändern sich nicht. Darf der Liefe
 
 An einer erkannten eigenen Ausgangsrechnung oder Gutschrift eines Kunden steht der Hinweis nicht.
 
-Ein Kleinunternehmer weist keine Umsatzsteuer aus; steht sie trotzdem auf seiner Rechnung, ist sie [keine Vorsteuer](belege-betraege.md).
+Ein Kleinunternehmer weist keine Umsatzsteuer aus; steht sie trotzdem auf seiner Rechnung, ist sie [keine Vorsteuer](belege-betraege.md#summen-gegen-den-beleg-prüfen).
 
 Frag ihn dann, ob er noch Kleinunternehmer ist; wenn nicht, nimm den Vermerk heraus, sonst bleibt der Hinweis aus.
 

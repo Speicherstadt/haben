@@ -5,7 +5,7 @@ description: >-
   E-Mail, KI, E-Rechnung und Bezahlen.
 ---
 
-# Belege und Eingangsrechnungen
+# Belege { #belege-und-eingangsrechnungen }
 
 Unter **Belege** legst du Eingangsrechnungen und Quittungen ab. E-Rechnungen liest Haben direkt aus, andere PDFs und Fotos auf Wunsch mit KI. Du prüfst die Felder, wählst eine Kategorie und buchst den Beleg; danach ist er festgeschrieben.
 
@@ -88,4 +88,4 @@ Wie ein Programm Belege an Haben schickt, steht unter [Belege aus der REST-API](
 
 ### Vorsteuer nur mit Steuerausweis oder als Kleinbetragsrechnung
 
-Vorsteuer ziehst du nur aus einer Rechnung mit Steuerausweis oder aus einer Kleinbetragsrechnung bis 250 € ab. Für Verträge steht das unter [Dauerbelege](belege-dauerbelege.md#vorsteuer-nur-mit-steuerausweis-oder-als-kleinbetragsrechnung).
+Was für die Vorsteuer aus Verträgen gilt (Steuerausweis oder Kleinbetragsrechnung), steht unter [Dauerbelege](belege-dauerbelege.md#vorsteuer-nur-mit-steuerausweis-oder-als-kleinbetragsrechnung).
