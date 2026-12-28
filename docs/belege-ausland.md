@@ -118,10 +118,29 @@ Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkont
 - **Privatanteil:** Die Erwerbsteuer ist voll geschuldet, als Vorsteuer abziehbar nur der betriebliche Teil (§ 15 Abs. 1 Satz 1 Nr. 3 UStG). Unterhalb der [Mindestnutzung](belege.md#mindestnutzung-für-den-vorsteuerabzug) hält Haben beim Buchen an.
 - **EÜR:** Es zählt der gezahlte Nettobetrag; Erwerbsteuer und Vorsteuer heben sich auf.
 
+### Als Kleinunternehmer
+
+Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
+
+- Du hast dem Händler deine **USt-IdNr.** genannt. Das gilt dann mindestens zwei Kalenderjahre für alle Wareneinkäufe aus der EU.
+- Deine Wareneinkäufe aus der EU lagen im Vorjahr über **12.500 €** netto oder liegen dieses Jahr voraussichtlich darüber (Erwerbsschwelle). Dienstleistungen zählen nicht mit.
+- Die Ware ist Alkohol, Tabak oder Mineralöl; dafür gibt es keine Schwelle.
+
+Haben fragt nicht danach und zählt die Einkäufe nicht. Trifft nichts davon zu, berechnet der Händler Umsatzsteuer, und es bleibt ein gewöhnlicher Beleg; [ausländische Umsatzsteuer](belege.md#eigener-steuersatz) steht dann brutto im Aufwand. Ein **Anlagegut** kannst du als Kleinunternehmer nicht als Erwerb buchen ([Grenzen](#grenzen)).
+
+Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
+
+- **Buchung:** 1.190,00 € auf Wareneinkauf, davon 1.000,00 € an Verbindlichkeiten und 190,00 € an Umsatzsteuer aus innergemeinschaftlichem Erwerb.
+- **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61. Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung). Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. An die Abgabe erinnert Haben nicht.
+- **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer ([Anleitung zur Anlage EÜR 2026, Zeilen 58 und 59](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=20)). In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
+
+DATEV führt für die Erwerbsteuer ohne Vorsteuerabzug auch ein eigenes Konto, 1779 (3809); Haben bucht sie auf dasselbe Konto wie mit Abzug. Konto und Zeitpunkt in der EÜR mit Steuerberatung abstimmen.
+
 ### Kein Erwerb
 
 - **Dienstleistungen** aus dem EU-Ausland (Software-Abos, Cloud, Beratung): § 13b, siehe oben.
 - **Händler aus dem EU-Ausland mit deutscher Umsatzsteuer** auf der Rechnung, etwa im Versandhandel oder über einen Marktplatz: ein gewöhnlicher Beleg mit Vorsteuer. Der Sitz des Händlers oder der Marktplatz allein machen keinen Erwerb.
+- **Händler, die in ihrem Land selbst Kleinunternehmer sind:** ein gewöhnlicher Beleg ohne Umsatzsteuer ([§ 1a Abs. 1 Nr. 3 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)). Auf der Rechnung steht dann meist ein Hinweis auf die Steuerbefreiung.
 - **Privatkauf:** Ware, die du von Anfang an nur privat kaufst, ist kein innergemeinschaftlicher Erwerb ([§ 1a Abs. 1 Nr. 2 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)), außer einem neuen Fahrzeug ([§ 1b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1b.html)); dann wählst du nicht **§ 1a, Erwerb aus der EU**.
 
 ## USt-IdNr. des Lieferanten bestätigen
@@ -221,7 +240,8 @@ Ein eigener Kurs bleibt; ein übernommener USt-Kurs wechselt mit, wenn sich der 
 - **Innergemeinschaftlicher Erwerb** nur steuerpflichtig zu 19 % oder 7 % (Kz 89/93 und 61). Nicht unterstützt:
     - steuerfreie Erwerbe (§ 4b UStG, Kz 91) und Erwerbe zu anderen Sätzen (Kz 95/98),
     - neue Fahrzeuge ohne USt-IdNr. des Lieferanten,
-    - Erwerbe als Kleinunternehmer oder mit nur steuerfreien Umsätzen (Erwerbsschwelle, § 1a Abs. 3 UStG),
+    - Erwerbe mit nur steuerfreien Umsätzen, ohne Kleinunternehmer zu sein (Erwerbsschwelle, § 1a Abs. 3 UStG),
+    - Ware, die in einem Jahr vor deinem Wechsel zum Kleinunternehmer geliefert wurde und die du erst danach buchst: Die Vorsteuer steht dir noch zu (Abschn. 15.1 Abs. 5 und 6 UStAE), Haben zöge sie nicht ab; es zählt das Lieferdatum unter **Leistung**, ohne Angabe das Belegdatum,
     - Erwerbe einer Anlage ohne vollständigen Vorsteuerabzug,
     - Dreiecksgeschäfte als letzter Abnehmer (§ 25b UStG),
     - Aufteilung auf mehrere Kategorien oder [mehrere Anlagegüter](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), erhaltenes Skonto und Nachlass eines Dritten.

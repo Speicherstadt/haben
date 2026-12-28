@@ -30,6 +30,7 @@ import {
   aeltesterOffenerZeitraum,
   ladeZahllast,
   frequencyOverview,
+  kleinunternehmerAmMonatsende,
   kz39For,
   loadFrequencies,
   meinElsterUstvaWerte,
@@ -111,11 +112,11 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       /** Abzug der Sondervorauszahlung, nur in der letzten Voranmeldung des Jahres */
       kz39: await kz39For(period),
       /** Zeiträume zur Auswahl nach der Einstellung: der laufende und die der letzten zwölf Monate */
-      periods: recentFilingPeriods(settings, currentMonth(new Date())),
+      periods: recentFilingPeriods(settings, currentMonth(new Date()), 13, await kleinunternehmerAmMonatsende()),
       /** Voranmeldungszeitraum des Jahres und Vorschlag aus der Steuer des Vorjahres */
       frequency: await frequencyOverview(period.year, company.foundedOn, settings),
       /** Passt der Zeitraum nicht zur Einstellung, die Meldung dazu; gesendete Anmeldungen bleiben trotzdem sichtbar */
-      periodProblem: periodProblem(settings, period),
+      periodProblem: await periodProblem(settings, period),
       kleinunternehmer,
       /** Umsätze an Privatkunden im EU-Ausland im Jahr des Zeitraums (#3656); null bei Kleinunternehmern */
       euSchwelle: kleinunternehmer ? null : await euSchwellenStand(period.year),
@@ -157,7 +158,8 @@ export const getOpenFilingPeriodKey = createServerFn({ method: "GET" })
   .handler(async () => {
     const now = new Date();
     const offen = await aeltesterOffenerZeitraum(today(now));
-    return periodKey(offen ?? latestEndedPeriod(await loadFrequencies(), currentMonth(now)) ?? currentFilingPeriod(now));
+    const [settings, kleinunternehmerAm] = await Promise.all([loadFrequencies(), kleinunternehmerAmMonatsende()]);
+    return periodKey(offen ?? latestEndedPeriod(settings, currentMonth(now), kleinunternehmerAm) ?? currentFilingPeriod(now));
   });
 
 export const getOverview = createServerFn({ method: "GET" })

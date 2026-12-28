@@ -664,7 +664,7 @@ Bucht Haben die Zahlung getrennt (bar oder privat bezahlt, mit § 13b oder einem
 <a id="als-kleinunternehmer"></a>
 ### Ohne Vorsteuerabzug
 
-Ohne Vorsteuerabzug bucht Haben den Bruttobetrag auf das Aufwandskonto, ohne Vorsteuerzeile; die Vorsteuer kommt nicht in Kz 66. Im Beispiel oben stünden 119,00 € auf 4964 bzw. 6837. Bei § 13b bleibt die geschuldete Steuer (Kz 46/47 bzw. 84/85), nur wird sie Teil der Ausgabe statt Vorsteuer (Kz 67).
+Ohne Vorsteuerabzug bucht Haben den Bruttobetrag auf das Aufwandskonto, ohne Vorsteuerzeile; die Vorsteuer kommt nicht in Kz 66. Im Beispiel oben stünden 119,00 € auf 4964 bzw. 6837. Bei § 13b (Kz 46/47 bzw. 84/85) und, als Kleinunternehmer, beim [Erwerb aus der EU](belege-ausland.md#als-kleinunternehmer) (Kz 89/93) bleibt die geschuldete Steuer, nur wird sie Teil der Ausgabe statt Vorsteuer (Kz 67 bzw. 61).
 
 - Als Kleinunternehmer nach § 19 UStG buchst du immer so.
 - Mit dem Haken **Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG)** in den Firmendaten gilt es als Vorgabe, etwa bei Heilbehandlung oder Unterricht.

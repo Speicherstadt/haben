@@ -18,6 +18,14 @@ import { ueberzahlungAufhebenPruefen } from "./ueberzahlung.ts";
 import { negatedShares, settledOn } from "./settled-amounts.ts";
 import { reverseWriteOffRow } from "./write-offs.ts";
 import { jahrDesTages } from "../stammdaten/index.ts";
+import { z } from "zod";
+
+/** Aufhebung einer Zuordnung: Pflicht ist der Tag, an dem sie erklärt wird (#782); er ist nicht rückdatiert */
+export const reverseAllocationSchema = z.object({
+  id: z.uuid(),
+  // In der Zukunft aufheben kann niemand; den Rückfall auf das Buchungsdatum verhindert der Tag selbst
+  date: z.iso.date().refine((d) => d <= today(), "Das Datum der Aufhebung liegt in der Zukunft."),
+});
 
 /**
  * Hebt eine Zuordnung per Gegenzeile und Gegenbuchung auf; Teile einer Aufteilung nur alle zusammen.

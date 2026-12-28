@@ -1,5 +1,5 @@
 import { bwaZeitraum, MONTHS, WIRTSCHAFTSJAHR_KALENDERJAHR, type Zeitraum, kalenderjahr } from "@haben/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { formatDate } from "./format.ts";
 
 /*
@@ -14,7 +14,7 @@ export type ListenZeitraum = { von?: string | undefined; bis?: string | undefine
 export const isoDatum = z.iso.date();
 
 /** `von` und `bis` im Schema einer Server-Funktion */
-export const zeitraumFelder = { von: isoDatum.optional(), bis: isoDatum.optional() };
+export const zeitraumFelder = { von: z.optional(isoDatum), bis: z.optional(isoDatum) };
 
 /** Jahr, Quartal (1–4) oder Monat (1–12) eines Jahres als Zeitraum */
 // Kalenderjahr: Filter über Belegen und Bankumsätzen, Quartale und Monate wie die Voranmeldung, kein Buchungsjahr (#2880)

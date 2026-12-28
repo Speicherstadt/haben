@@ -21,7 +21,7 @@ export interface FilingState {
 
 /**
  * Stand einer Jahreserklärung: in Haben übermittelt, außerhalb abgegeben, nicht geschuldet oder offen. Nicht geschuldet ist
- * die Umsatzsteuererklärung eines Kleinunternehmers ab 2024 (§ 18 Abs. 3 UStG): Ohne Sendung und Vermerk ist dann nichts zu tun.
+ * die Umsatzsteuererklärung eines Kleinunternehmers ab 2024 ohne selbst geschuldete Steuer (§ 18 Abs. 4a UStG): Ohne Sendung und Vermerk ist dann nichts zu tun.
  */
 export function filingState({
   sent,

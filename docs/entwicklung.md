@@ -119,13 +119,13 @@ Im Container ist `db` der Name des Datenbankservers, nicht `localhost`. Die Ende
 
 Mit [getrennten Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) bleibt `DATABASE_URL` die App-Anmeldung; `MIGRATION_DATABASE_URL` führt Migration und Rechtevergabe aus. `TEST_DATABASE_URL` braucht weiterhin einen Betreiber mit Superuser- und `CREATEDB`-Rechten für die isolierten Testdatenbanken. Für den abgesicherten Browserlauf bleibt `E2E_DATABASE_URL` die Betreiberbasis; `E2E_APP_DATABASE_URL` ergänzt die echte Serveranmeldung. Der E2E-Reset legt ausschließlich Testrollen namens `haben_e2e_app` oder `haben_e2e_app_<kennung>` an. Ohne die zusätzliche Adresse bleibt der bisherige Testweg erhalten.
 
-Die Doku baut ein Container mit Python, wie in der CI mit Zensical. Er läuft unter der eigenen Nutzerkennung, damit `site/` und `.cache/` danach nicht `root` gehören. Git braucht er nicht, der Befehl geht also auch in einem Git-Worktree; ohne git im Container fehlt nur das Änderungsdatum unter den Seiten:
+Die Website der Doku (`website/`, eigene `bun.lock`) braucht Bun und git, für das Änderungsdatum unter jeder Seite. Ohne Bun baut und prüft sie dieser Container; in einem Git-Worktree findet git dort das Repository nicht, dann bleibt die Prüfung der CI:
 
 ```sh
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/docs -w /docs python:3.15-slim sh -c 'pip install -q --user -r requirements-docs.txt && python -m zensical build --strict && python scripts/doku-listen/haben_doku_listen.py site'
+docker run --rm -v "$PWD":/docs -w /docs/website oven/bun:1.5.0 sh -c 'apt-get update -qq && apt-get install -qq -y git >/dev/null && git config --global --add safe.directory /docs && bun install --frozen-lockfile && bun run build && bun run check:dist; s=$?; chown -R "$(stat -c %u:%g /docs)" node_modules dist .astro; exit $s'
 ```
 
-Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich. Ohne Docker geht das lokal mit `export DOKU_URL=…` und `zensical build --strict`, danach `python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"` und `python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"`. Der zweite legt für Sprachmodelle und Agenten jede Seite im Index als Markdown neben ihre HTML-Fassung und schreibt `llms.txt`.
+Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich; lokal geht das mit `export DOKU_URL=…`.
 
 ### Mehrere Umgebungen nebeneinander
 
@@ -161,7 +161,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run --cwd apps/web start` | Gebaute App starten (`.output/server/index.mjs`) |
 | `bun run --cwd packages/dokumente kosit [ausgabeverzeichnis]` | Beispielrechnungen erzeugen und mit dem KoSIT-Validator prüfen |
 | `bun run --cwd packages/dokumente zugferd [ausgabeverzeichnis]` | ZUGFeRD-PDFs der Beispielrechnungen und eine Rechnung je Layoutvariante erzeugen und mit dem Mustang-Validator prüfen ([ZUGFeRD-PDFs](#zugferd-pdfs)) |
-| `pip install -r requirements-docs.txt && zensical serve` | Diese Dokumentation als Website lokal auf Port 8000 (Zensical); `zensical build --strict` und `python scripts/doku-listen/haben_doku_listen.py site` wie in der CI. Regeln für die Seiten unter der Tabelle |
+| `cd website && bun install && bun run dev` | Diese Dokumentation als Website lokal auf Port 4321 (Astro Starlight). `bun run build`, `typecheck` und `check:dist` wie in der CI. Regeln für die Seiten unter der Tabelle |
 | `bun run docs:screenshots` | Nimmt die Bilder in README und Doku neu auf (`docs/screenshot-*.png`, hell und dunkel, siehe [Bilder für README und Doku](#bilder-für-readme-und-doku)), danach Vorschaubild und Hero |
 | `bun run --cwd apps/firmenportal start` | Startet das Firmenportal (#504); die Variablen wie in `deploy/firmenportal/firmenportal.env.example`, etwa in `apps/firmenportal/.env` (Bun liest sie selbst). Mit `PORTAL_URL=http://localhost:…` geht die Anmeldung nur in Chromium: Safari und WebKit speichern die `Secure`-Cookies dort nicht, für sie gehört TLS davor; Tests laufen mit `bun run test` (`apps/firmenportal/src/*.test.ts`, gegen einen OIDC-Testanbieter auf Loopback) |
 | `bun run --cwd apps/elster-helfer build` | Baut die Erweiterung „Haben für Mein ELSTER“ nach `apps/elster-helfer/dist`; diesen Ordner lädt Chrome als entpackte Erweiterung. Die ZIPs für Chrome und Firefox wie im Release: `bun scripts/elster-helfer/paket.ts v<Version> <Ordner>` |
@@ -174,9 +174,9 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 
 Seiten der Doku:
 
-- **Front Matter:** `title:` (für Suchmaschinen, höchstens etwa 60 Zeichen; die Navigation nimmt den Namen aus `mkdocs.yml`) und `description:` (höchstens etwa 160 Zeichen, Pflicht). Daraus setzt `overrides/main.html` Beschreibung und Open Graph. Eine Seite, deren Inhalt anderswohin umgezogen ist, bleibt mit `weiterleitung:` auf das neue Ziel (etwa `installation-anbindungen.html#kontoabruf-über-fints` oder eine andere Website), `search: exclude: true` und einem Eintrag unter `not_in_nav` in `mkdocs.yml`: Sie leitet sofort weiter, steht mit `noindex` nicht im Index und nicht in der Sitemap.
-- **Hinweise** im Stil von GitHub (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` allein in der ersten Zeile); die deutschen Titel setzt `scripts/doku-hinweise`.
-- **Listen:** eine Leerzeile vor jeder Liste und vor dem Punkt nach einem eingerückten Absatz, sonst stehen die Punkte auf der Website im Fließtext (prüft `scripts/doku-listen` nach dem Build). Was zu einem Punkt gehört (weiterer Absatz, Code, Tabelle, Unterliste), ist um vier Leerzeichen eingerückt; mit zwei oder drei steht es außerhalb des Punkts.
+- **Front Matter:** `title:` (für Suchmaschinen, höchstens etwa 60 Zeichen; die Navigation nimmt den Namen aus `website/src/nav.ts`) und `description:` (höchstens etwa 160 Zeichen, Pflicht). Eine Seite, deren Inhalt anderswohin umgezogen ist, bleibt mit `weiterleitung:` auf das neue Ziel (etwa `installation-anbindungen.md#kontoabruf-über-fints` oder eine andere Website) und `search: exclude: true`, ohne Eintrag in der Navigation: Sie leitet sofort weiter und steht nicht in Suche und Sitemap.
+- **Hinweise** im Stil von GitHub (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` allein in der ersten Zeile).
+- **Listen:** eine Leerzeile vor jeder Liste, wie überall in `docs/`. Was zu einem Punkt gehört (weiterer Absatz, Code, Tabelle, Unterliste), ist bis unter den Text des Punkts eingerückt.
 - **Kurz halten:** So viel wie nötig, so wenig wie möglich. Ein Satz bleibt, wenn ihn jemand braucht, um Haben zu nutzen, zu betreiben oder daran mitzuarbeiten, um zu wissen, was nach Recht, Steuer oder GoBD gilt, oder um Datenverlust oder eine Sicherheitslücke zu vermeiden. Nicht in die Doku gehören:
 
     - wie der Code intern entscheidet: Kommentar im Code; nur Grundsätzliches (Module, Hash-Kette, Siegel) in `architektur.md`;
@@ -188,9 +188,9 @@ Seiten der Doku:
 
 - **Versionen:** Eine Versionsnummer steht nur da, wenn die Version veröffentlicht ist und Betreiber sie zum Handeln brauchen, etwa „Images bis 0.17.0 haben die Nummer noch nicht“; wer sie beim Schreiben schätzt, irrt leicht. Sonst nennt die Seite, was gilt, etwa das Jahr, ab dem etwas zählt.
 - **Skills:** Die Beschreibung im Front Matter sagt nur, wann ein Agent den Skill lädt; sie steht in jeder Session im Kontext. Der Hauptteil trägt den Ablauf, den jeder Aufruf braucht; Vorlagen, lange Befehlslisten und was nur eine Rolle braucht, liegen unter `references/` im Ordner des Skills, und der Hauptteil sagt, wann sie zu lesen sind. Was ein Skript entscheiden kann, entscheidet ein Skript, nicht ein Absatz im Skill.
-- **Unterseiten statt langer Seiten:** Eine Seite bleibt unter etwa 8.000 Wörtern. Was nur ein Teil der Leser braucht (ein Anbieter, eine Rechtsform, ein Sonderfall, eine Nachschlagetabelle), steht auf einer eigenen Seite mit flachem Namen wie `bank-zahlungsdienstleister.md`, nicht in einem Unterordner: Kurzlinks wie `haben.app/bank/` legt `scripts/doku-kurzlinks` nur für Seiten direkt unter `docs/` an, und ein Ordner `bank/` nähme `bank.md` den Kurzlink. Die Anker bleiben gleich; an der alten Stelle steht ein kurzer Abschnitt mit den alten Ankern als `<a id>` und einem Verweis, damit Links aus ausgelieferten Versionen und von außen weiter treffen.
-- **Navigation und Suche:** Eine neue Seite steht in der Navigation in `mkdocs.yml`; `ueberblick.md` nennt je Bereich nur die Einstiege. Seiten für Entwickler (Bereich „Entwicklung“) tragen `search: exclude: true`, damit die Suche Nutzer nicht dorthin führt.
-- Was der Build sonst ergänzt (Änderungsdatum, Weiterleitungen, kanonische Startseite), machen die Skripte `scripts/doku-*`; Tests mit `python -m unittest discover -s scripts/<ordner>`.
+- **Unterseiten statt langer Seiten:** Eine Seite bleibt unter etwa 8.000 Wörtern. Was nur ein Teil der Leser braucht (ein Anbieter, eine Rechtsform, ein Sonderfall, eine Nachschlagetabelle), steht auf einer eigenen Seite mit flachem Namen wie `bank-zahlungsdienstleister.md`, nicht in einem Unterordner: Den Kurzlink `haben.app/bank/` auf `bank.html` legt der Build an, und die Website liest nur `docs/` und `docs/adr/`. Die Anker bleiben gleich; an der alten Stelle steht ein kurzer Abschnitt mit den alten Ankern als `<a id>` und einem Verweis, damit Links aus ausgelieferten Versionen und von außen weiter treffen.
+- **Navigation und Suche:** Eine neue Seite steht in der Navigation in `website/src/nav.ts`; `ueberblick.md` nennt je Bereich nur die Einstiege. Seiten für Entwickler (Bereich „Entwicklung“) tragen `search: exclude: true`, damit die Suche Nutzer nicht dorthin führt.
+- Gemeinsames Aussehen und die Prüfungen nach dem Build kommen aus dem Paket [`@speicherstadt/docs`](https://github.com/Speicherstadt/bausteine/tree/main/packages/docs); in `website/` steht nur, was Haben eigen hat.
 
 ## Tests
 
@@ -663,7 +663,7 @@ Pakete, Apps und Module im Server mit ihren Grenzen stehen unter [Architektur: M
 | `scripts/jahreswerte/` | Prüfung der amtlichen Jahreswerte, Normen und ERiC-Version für den Workflow „Jahreswerte prüfen“ |
 | `scripts/auslandspauschalen/` | Liest die Auslandspauschalen aus dem PDF des BMF-Schreibens (Skill `jahreswerte`) |
 | `deploy` | Compose, Quadlets, Caddyfile, Startskript, Befehl `haben` im Image (`haben.sh`); `deploy/backup`: Backup-Image auf dem gemeinsamen Image aus Bausteine, mit Habens Skripten `ablegen`, `einspielen`, `pruefen` und `melden`; `deploy/instanzen`: Werkzeug für mehrere Instanzen (mit Quadlets in `quadlets/`; TypeScript, läuft mit Bun ohne `bun install`, nur `node:`-Module und Bun) |
-| `docs`, `mkdocs.yml` | Diese Dokumentation; auf `main` baut `.github/workflows/docs.yml` sie nach `DOKU_URL`, ohne die Variable nach https://haben.app/ |
+| `docs`, `website` | Diese Dokumentation und ihre Website; auf `main` baut `.github/workflows/docs.yml` sie nach `DOKU_URL`, ohne die Variable nach https://haben.app/ |
 
 ## Neues Bankformat
 

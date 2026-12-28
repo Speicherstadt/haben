@@ -2,7 +2,7 @@
 title: "sevDesk ohne REST-API"
 description: >-
   Der Umzug aus sevDesk ohne REST-API, per Skript aus der Web-Oberfläche oder über den Export, steht beim Umzug aus sevDesk.
-# Alte Adresse: leitet weiter, damit Links von außen nicht brechen (overrides/main.html).
+# Alte Adresse: leitet weiter, damit Links von außen nicht brechen.
 search:
   exclude: true
 weiterleitung: sevdesk.html#ohne-rest-api

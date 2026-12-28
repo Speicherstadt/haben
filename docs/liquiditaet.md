@@ -150,7 +150,7 @@ Für jeden noch nicht abgegebenen Zeitraum nimmt Haben die Werte, die seine Vora
 - Umsatz- und Vorsteuer aus dem [Rest des Plans](#rest-des-plans), im Planmonat,
 - die Minderung der Vorsteuer durch Skonto.
 
-Kleinunternehmer und die Vorgabe „Ohne Vorsteuerabzug“ haben keine Vorsteuer.
+Kleinunternehmer und die Vorgabe „Ohne Vorsteuerabzug“ haben keine Vorsteuer. Schulden Kleinunternehmer selbst Umsatzsteuer, fehlt sie hier bis zur Abgabe der Voranmeldung.
 
 ## Vorauszahlungen
 
@@ -164,7 +164,7 @@ Ein nicht gezahlter Termin vor heute bleibt in der Vorschau, außer bei noch nic
 
 Für die beiden letzten Jahre rechnet Haben, was nach den Vorauszahlungen noch offen ist, und zieht ab, was im [Bankabgleich](bank-steuern-darlehen.md#steuerzahlungen) mit Steuerart und Jahr schon zugeordnet ist. Eine Erstattung steht als Eingang.
 
-- **Umsatzsteuer:** die Abschlusszahlung der [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), nach einem Vermerk die erklärte Zahl; Kleinunternehmer haben ab 2024 keine (§ 18 Abs. 3 UStG). Sie ist einen Monat nach Eingang der Erklärung fällig (§ 18 Abs. 4 UStG), fest, eine Erstattung erwartet. Vor der Abgabe schätzt Haben einen Monat nach heute, frühestens zur Abgabefrist.
+- **Umsatzsteuer:** die Abschlusszahlung der [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), nach einem Vermerk die erklärte Zahl; bei Kleinunternehmern steht hier ab 2024 keine, auch wenn sie [selbst Umsatzsteuer schulden](jahreserklaerung.md#umsatzsteuererklärung). Sie ist einen Monat nach Eingang der Erklärung fällig (§ 18 Abs. 4 UStG), fest, eine Erstattung erwartet. Vor der Abgabe schätzt Haben einen Monat nach heute, frühestens zur Abgabefrist.
     - Fehlt noch eine Voranmeldung des Jahres, steht ihre Steuer als laufende Umsatzsteuer in der Vorschau und die Abschlusszahlung erst danach. Liegt sie vor dem [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug), steht ihre Steuer nur bis zur Fälligkeit da; die Abschlusszahlung folgt, sobald du die Abgabe der Voranmeldung vermerkst oder die Umsatzsteuererklärung abgegeben oder vermerkt ist.
 - **Körperschaftsteuer mit Soli und Gewerbesteuer (GmbH und UG):** aus der [Steuerberechnung im Abschluss](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug). Von der Bank einbehaltene Kapitalertragsteuer mit Soli zählt als gezahlt, das Finanzamt rechnet sie an (§ 31 Abs. 1 KStG, § 36 Abs. 2 Nr. 2 EStG). Fehlen für ein Jahr mit Buchungen Hebesatz und Verlustvorträge, nennt ein Hinweis das Jahr. Fällig ist die Nachzahlung einen Monat nach Bekanntgabe des Bescheids:
     - Mit dem Körperschaftsteuerbescheid im [ELSTER-Postfach](finanzamt.md) steht der Termin der Körperschaftsteuer. Der Posten ist erwartet, denn den Betrag rechnet Haben selbst.
@@ -235,7 +235,7 @@ Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht. Dabei 
 - Eine Zahlung ohne [Bezug auf eine Voranmeldung](umsatzsteuer.md#zahlung-an-das-finanzamt) mindert zuerst den ältesten Zeitraum ohne Voranmeldung (wie [§ 225 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__225.html)), sofern er bei der Zahlung schon abgelaufen war. Eine abgegebene Voranmeldung gleicht sie nur aus, wenn der Betrag genau passt.
 - Eine Erstattung, die noch aussteht, mindert den Betrag nicht. Eine zurückgegebene Lastschrift zählt wieder als offen.
 - Die Umsatzsteuer des laufenden Zeitraums ist nicht eingerechnet.
-- Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier.
+- Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier. Bei Kleinunternehmern zählt trotzdem das zuletzt abgelaufene Quartal; frühere ohne Voranmeldung fehlen.
 - Gewerbesteuer rechnet die Karte nicht. Liegt dein Gewerbeertrag über dem [Freibetrag](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen), leg auch dafür zurück.
 - Nachzahlungen für das Vorjahr rechnet die Karte nicht ein. Stehen der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung noch aus, leg auch dafür zurück.
 

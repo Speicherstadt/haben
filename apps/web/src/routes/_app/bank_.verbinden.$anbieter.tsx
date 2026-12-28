@@ -2,7 +2,7 @@ import { tabTitel } from "../../lib/tab-titel.ts";
 import { PAYMENT_PROVIDERS } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { z } from "zod";
+import { z } from "zod/mini";
 import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { type Config, type Einstellungen, type PspAnbieter, type PspDaten, standardConfig } from "../../components/ZahlungsdienstleisterFormular.tsx";
 import { bereichAnker, istStore, type PspWeg, wegeVon } from "../../lib/psp-wege.ts";
@@ -21,10 +21,7 @@ import { DateiSchritt, ErgebnisSchritt, KontoSchritt, type KontoWahl, WegSchritt
 
 export const Route = createFileRoute("/_app/bank_/verbinden/$anbieter")({
   validateSearch: z.object({
-    ticket: z
-      .string()
-      .regex(/^[a-f0-9]{64}$/)
-      .optional(),
+    ticket: z.optional(z.string().check(z.regex(/^[a-f0-9]{64}$/))),
   }),
   loaderDeps: ({ search }) => ({ ticket: search.ticket }),
   loader: async ({ deps }) => ({ ...(await getPspSettings()), oauth: deps.ticket ? await getPspOAuthFn({ data: { ticket: deps.ticket } }) : null }),

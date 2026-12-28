@@ -1,7 +1,7 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { computeInvoiceTotals, formatCurrency } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { savedAsChoice } from "../../../components/ContactCombobox.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
@@ -14,7 +14,7 @@ import { CONFIRMATION_FORM_ID, ConfirmationAbschnitte, ConfirmationDetails, Conf
 import { type NewConfirmation, useConfirmation } from "./-bestaetigung-zustand.ts";
 
 export const Route = createFileRoute("/_app/auftragsbestaetigungen/neu")({
-  validateSearch: z.object({ angebot: z.uuid().optional() }),
+  validateSearch: z.object({ angebot: z.optional(z.uuid()) }),
   loaderDeps: ({ search }) => ({ angebot: search.angebot }),
   loader: ({ deps }) => getNewOrderConfirmation({ data: deps.angebot ?? null }),
   head: () => ({ meta: [{ title: tabTitel("Neue Auftragsbestätigung") }] }),

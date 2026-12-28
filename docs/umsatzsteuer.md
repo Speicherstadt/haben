@@ -18,7 +18,7 @@ Haben berechnet die Umsatzsteuer-Voranmeldung für den Monat oder das Quartal au
 
 Ob du monatlich, vierteljährlich oder gar keine Voranmeldung abgibst, stellst du unter [Voranmeldungszeitraum](#voranmeldungszeitraum) ein; ohne Einstellung gilt monatlich.
 
-Bist du als Kleinunternehmer eingetragen, zeigt die Seite oben einen Hinweis: Als Kleinunternehmer gibst du in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor dem Wechsel, die dir jetzt bezahlt wird. Auch die Korrektur einer Rechnung mit Umsatzsteuer nach dem Wechsel mindert weiter die Umsatzsteuer; wie die Berichtigung zum Finanzamt kommt, klärst du mit der Steuerberatung ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
+Bist du als Kleinunternehmer eingetragen, zeigt die Seite oben einen Hinweis: Als Kleinunternehmer gibst du in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge), für [Ware aus der EU](belege-ausland.md#als-kleinunternehmer) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor dem Wechsel, die dir jetzt bezahlt wird. Auch die Korrektur einer Rechnung mit Umsatzsteuer nach dem Wechsel mindert weiter die Umsatzsteuer; wie die Berichtigung zum Finanzamt kommt, klärst du mit der Steuerberatung ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
 
 ## So gehst du vor
 
@@ -59,7 +59,8 @@ Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der
 
 Ist wegen der Art der Tätigkeit keine Umsatzsteuer festzusetzen, gilt die monatliche Abgabe für Neugründungen nicht ([Abschn. 18.7 Abs. 1 Satz 4 UStAE](https://ao.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-18/ae-18-7.html)). Für 2021 bis 2026 ändert das am Vorschlag nichts; ob dann doch eine Befreiung möglich ist, sagt der Erlass nicht ausdrücklich. Beides, auch ob du darunter fällst: mit Steuerberatung abstimmen.
 
-- **Kleinunternehmer:** Haben erkennt sie an den [Firmendaten](einrichtung.md#kleinunternehmer), Stand am Jahresende, und schlägt ab 2027 im Jahr nach der Gründung nach der Tabelle oben vor, ohne Hochrechnung auf ein Jahr. Im Gründungsjahr gibt es keinen Vorschlag. Wäre eine Befreiung möglich, schlägt Haben ihnen vierteljährlich vor: Eine Voranmeldung ist nur für Zeiträume nötig, in denen du selbst Umsatzsteuer schuldest, etwa [nach § 13b](#-13b-als-leistungsempfänger) (§ 18 Abs. 4a UStG), und bei **befreit** nimmt Haben auch die nicht an. Fristen für die Voranmeldung zeigt Haben Kleinunternehmern nicht; an eine nötige denkst du selbst.
+- **Kleinunternehmer:** Haben erkennt sie an den [Firmendaten](einrichtung.md#kleinunternehmer), Stand am Jahresende, und schlägt ab 2027 im Jahr nach der Gründung nach der Tabelle oben vor, ohne Hochrechnung auf ein Jahr. Im Gründungsjahr gibt es keinen Vorschlag. Wäre eine Befreiung möglich, schlägt Haben ihnen vierteljährlich vor.
+- **Voranmeldung als Kleinunternehmer:** Nötig ist sie nur für Zeiträume, in denen du selbst Umsatzsteuer schuldest, etwa [nach § 13b](#-13b-als-leistungsempfänger) oder aus einem [innergemeinschaftlichen Erwerb](#innergemeinschaftlicher-erwerb) (§ 18 Abs. 4a UStG). Davon befreit das Finanzamt nicht (Abschn. 18.2 Abs. 2 Satz 3 UStAE); bei **befreit** nimmt Haben deshalb die Voranmeldung für das Quartal an. Fristen dafür zeigt Haben nicht; an eine nötige denkst du selbst.
 - **Nur steuerfreie Umsätze ohne Vorsteuerabzug** (§ 4 Nr. 8 ff. UStG): Ab 2027 bleibt der Vorschlag im Gründungs- und Folgejahr monatlich, darunter steht ein Hinweis. Haben wertet dafür weder die Buchungen noch den Haken [Ohne Vorsteuerabzug](einrichtung.md#steuerfreie-umsätze-nach--4-ustg) aus.
 
 Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrichtung.md#firmendaten), ohne Gründungsdatum mit der ersten Buchung, auch der eines übernommenen [offenen Postens](umzug.md#schritt-3-offene-posten-übernehmen):
@@ -68,7 +69,7 @@ Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrich
 - **Wechsel zur Bilanz:** Die Eröffnungsbilanz beim [Wechsel von der EÜR](einrichtung.md#gewinnermittlung-eür-oder-bilanz) ändert am Beginn nichts.
 - **Unvollständig:** Beginnen die Buchungen erst im Lauf des Vorjahres und zeigt das Gründungsdatum oder eine Eröffnungsbuchung, dass der Betrieb älter ist, kennt Haben nur einen Teil der Steuer. Unter dem Vorschlag steht dann der erste Monat mit Buchungen; Steuer von davor rechnest du hinzu. Ohne Gründungsdatum und ohne Eröffnung hält Haben die erste Buchung für den Beginn, und der Hinweis fehlt.
 
-Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet. **Befreit** heißt: keine Voranmeldung und keine Frist dafür.
+Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet. **Befreit** heißt: keine Voranmeldung und keine Frist dafür; Kleinunternehmer, die selbst Umsatzsteuer schulden, geben sie trotzdem für das Quartal ab (siehe oben).
 
 ### Wechsel des Zeitraums
 
@@ -379,7 +380,7 @@ Aus [Belegen mit innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinsc
 | --- | --- |
 | 89 | Steuerpflichtige innergemeinschaftliche Erwerbe zu 19 %: Netto in vollen Euro, die Steuer rechnet das Formular daraus wie bei Kz 81 |
 | 93 | Steuerpflichtige innergemeinschaftliche Erwerbe zu 7 %: ebenso |
-| 61 | Vorsteuer aus dem innergemeinschaftlichen Erwerb (§ 15 Abs. 1 Satz 1 Nr. 3 UStG), centgenau; bei Privatanteil nur der betriebliche Teil, bei anteiligem Abzug nur der abziehbare Teil |
+| 61 | Vorsteuer aus dem innergemeinschaftlichen Erwerb (§ 15 Abs. 1 Satz 1 Nr. 3 UStG), centgenau; bei Privatanteil nur der betriebliche Teil, bei anteiligem Abzug nur der abziehbare Teil, [als Kleinunternehmer](belege-ausland.md#als-kleinunternehmer) nichts |
 
 Bei vollem Vorsteuerabzug heben sich Erwerbsteuer und Kz 61 auf, bis auf die Rundung.
 
