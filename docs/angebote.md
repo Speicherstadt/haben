@@ -17,6 +17,7 @@ Rechts in jeder Zeile eines eigenen Angebots stehen dieselben Schnellaktionen wi
 
 - **Gültig bis**, vorbelegt mit 30 Tagen,
 - **optionale** und **alternative** Positionen, die nicht zur Summe zählen (unten),
+- **laufende Leistungen** wie einen Pflegevertrag mit eigener Summe (unten),
 - einen **Zahlungsplan** (unten),
 - **Anhänge** wie AGB oder eine Leistungsbeschreibung (unten).
 
@@ -55,6 +56,16 @@ So legst du sie an:
 Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungsplan. Im PDF steht darüber „Optional“ bzw. „Alternative zu Pos. 1“ und unter dem Betrag „nicht in der Angebotssumme“.
 
 Auf dem festgeschriebenen Angebot hältst du unter **Auswahl des Kunden** fest, was er nimmt: optionale Positionen per Haken, je Hauptposition eine Variante. Rechnung, Abschläge, Auftragsbestätigung und Lieferschein übernehmen nur die gewählten Positionen, ohne Auswahl die Hauptpositionen. Überschrift und Zwischensumme einer Hauptposition gehen auf die gewählte Alternative über, ihre [Textzeile](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise) nicht: Gilt der Text für beide, trage ihn auch an der Alternative ein. Sobald eine Rechnung zum Angebot festgeschrieben ist, ist die Auswahl fest; nach dem Storno dieser Rechnung lässt sie sich wieder ändern.
+
+### Laufende Leistungen
+
+Einmaliges und Wiederkehrendes stehen in einem Angebot, etwa eine Website und der monatliche Pflegevertrag. Wähle im Menü `⋯` der Position **Als laufende Leistung anbieten**.
+
+- Laufende Positionen haben ihre eigene Summe, die wie die Angebotssumme positiv sein muss. Zu dieser zählen sie nicht, auch nicht für Gesamtrabatt und Zahlungsplan.
+- Für alle gilt ein **Intervall**. **Mindestlaufzeit** und **Kündigungsfrist** sind freiwillig und stehen im PDF unter der laufenden Summe.
+- Eine laufende Position hat keinen Positionsrabatt (trag den Preis abzüglich Rabatt ein) und ist weder optional noch Alternative. Laufende Leistungen gibt es nur in Euro.
+- Auftragsbestätigung und Lieferschein enthalten nur die einmaligen Positionen.
+- Ein Angebot kann auch nur laufende Leistungen haben: Dann gibt es keine Angebotssumme, Rechnung oder Auftragsbestätigung, nur die wiederkehrende Rechnung.
 
 ### Artikelbilder
 
@@ -120,7 +131,7 @@ Hast du gerade gegründet und wartest noch auf Steuernummer oder USt-IdNr., kann
 - Beim Festschreiben trägt die Revision die Nummer des Angebots mit Zusatz: `AN-2026-004 Rev. 2`, danach `Rev. 3`. Der Nummernkreis zählt dafür nicht weiter. Rechnung und Auftragsbestätigung aus der Revision nennen diese Nummer.
 - Die bisherige Fassung bekommt den Status **Ersetzt**. Sie bleibt unverändert samt PDF abrufbar. Eine Antwort des Kunden lässt sich an ihr nicht mehr festhalten oder zurücknehmen, abrechnen oder per E-Mail senden lässt sie sich auch nicht. Beide Seiten verweisen aufeinander.
 - Eine Revision geht an denselben Kunden.
-- Auch nach Ablauf oder Ablehnung gibt es eine neue Revision, nicht aber, solange das Angebot angenommen ist oder es dazu eine Rechnung (auch einen Entwurf oder Abschlag) oder eine Auftragsbestätigung gibt: Diese Belege beziehen sich auf genau diese Fassung, auch wenn die Annahme danach zurückgenommen wurde. Eine stornierte Rechnung zählt nicht.
+- Auch nach Ablauf oder Ablehnung gibt es eine neue Revision, nicht aber, solange das Angebot angenommen ist oder es dazu eine Rechnung (auch einen Entwurf oder Abschlag), eine Auftragsbestätigung oder eine wiederkehrende Rechnung gibt: Diese Belege beziehen sich auf genau diese Fassung, auch wenn die Annahme danach zurückgenommen wurde. Eine stornierte Rechnung zählt nicht.
 - Je Fassung gibt es höchstens eine Revision. Liegt ihr Entwurf schon vor, öffnet ihn der Knopf **Revision … bearbeiten** (etwa „Revision 2 bearbeiten“); gelöscht, lässt sich die Revision neu anlegen.
 
 ## Per E-Mail senden
@@ -133,7 +144,7 @@ Wo der Browser es kann, gibst du ein festgeschriebenes Angebot mit [**Teilen**](
 
 Ab sieben Tagen vor „Gültig bis“ ([einstellbar](einrichtung.md#ablaufende-angebote)) steht ein offenes Angebot auf der [Übersicht](einrichtung.md#die-übersicht) unter **Zu erledigen**, mehrere als ein Eintrag. **Nachfassen** am Angebot öffnet das Versandformular mit der Vorlage **Angebot nachfassen** ([ändern](rechnungen.md#per-e-mail-versenden)); das PDF und die angehakten [Anhänge](#anhänge) gehen noch einmal mit. Von selbst fasst Haben nicht nach.
 
-- Der Eintrag verschwindet, sobald du nachgefasst hast, der Kunde angenommen oder abgelehnt hat, eine Rechnung oder Auftragsbestätigung dazu besteht, eine [neue Revision](#neue-revision) das Angebot ersetzt oder es abgelaufen ist. **Erneut senden** zählt nicht als Nachfassen.
+- Der Eintrag verschwindet, sobald du nachgefasst hast, der Kunde angenommen oder abgelehnt hat, eine Rechnung, Auftragsbestätigung oder wiederkehrende Rechnung dazu besteht, eine [neue Revision](#neue-revision) das Angebot ersetzt oder es abgelaufen ist. **Erneut senden** zählt nicht als Nachfassen.
 - Unter **Per E-Mail** steht der Versand als **Nachgefasst**. Nachfassen geht auch früher und mehrmals, aber nur, solange das Angebot offen ist. Ein [geplanter Versand](rechnungen.md#später-senden) des Angebots bleibt dabei stehen.
 
 ## Antwort und Rechnung
@@ -147,7 +158,7 @@ Auf der Seite des Angebots hältst du die Antwort des Kunden fest:
 | Abgelaufen | keine Antwort und „Gültig bis“ ist vorbei | seit wie vielen Tagen |
 | Angenommen | als angenommen markiert; die Rechnung steht an | noch nicht abgerechnet |
 | Abgelehnt | als abgelehnt markiert | – |
-| Abgerechnet | aus dem Angebot ist eine Rechnung entstanden | Nummer der Rechnung, sobald sie festgeschrieben ist |
+| Abgerechnet | Rechnung oder wiederkehrende Rechnung ist angelegt, bei [beidem](#angebot-mit-laufenden-leistungen) erst beide | Nummer der Rechnung, falls vorhanden, sobald sie festgeschrieben ist |
 | Ersetzt | eine [neue Revision](#neue-revision) ist festgeschrieben | Nummer der Revision |
 
 Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) legt **Rechnung erstellen** einen Rechnungsentwurf an und markiert das Angebot als angenommen. Der Entwurf übernimmt:
@@ -161,13 +172,22 @@ Vor dem Festschreiben passt du den Entwurf an, etwa die tatsächlich geleisteten
 
 Eigene Werkzeuge lesen Angebote und legen Entwürfe über die [REST-API](api.md#angebote) an; welche Rechte das Token dafür braucht, steht dort. Auch ein [KI-Assistent](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen.
 
+### Angebot mit laufenden Leistungen
+
+Rechnung und [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen) legst du einzeln an, jede nur einmal. Von selbst entsteht nichts.
+
+- **Rechnung erstellen** übernimmt nur die einmaligen Positionen.
+- **Wiederkehrende Rechnung anlegen** füllt die neue Vorlage mit Kunde, laufenden Positionen und Intervall. Den ersten Termin wählst du; erst mit **Vorlage anlegen** läuft sie, und das Angebot gilt als angenommen; die Antwort lässt sich dann nicht mehr zurücknehmen.
+- Stehen Mindestlaufzeit und Kündigungsfrist beide im Angebot, bekommt die Vorlage sie ab dem ersten Termin.
+- **Abgerechnet** ist das Angebot, sobald die Rechnung über die einmaligen und die Vorlage für die laufenden Positionen angelegt sind, je nachdem, was es hat. Ohne feste oder gewählte einmalige Position genügt die Vorlage.
+
 ### In Abschlägen abrechnen
 
 Bei größeren Aufträgen rechnest du das Angebot in Teilen ab ([Abschlags- und Schlussrechnung](rechnungen.md#abschlags--und-schlussrechnung)):
 
 1. **Mit Zahlungsplan:** Die Übersicht **Zahlungsplan** am Angebot zeigt je Zahlung Plan, Rechnung und Status. **Abschlagsrechnung erstellen** legt zu einer Zahlung den Entwurf an, den Betrag anteilig je Steuersatz aus dem Auftrag; im Entwurf kannst du ihn ändern. Je Zahlung gibt es eine Abschlagsrechnung.
 2. **Ohne Zahlungsplan:** **Abschlagsrechnung erstellen** legt einen Entwurf mit einer Position zu 0,00 € an; den Betrag trägst du ein. Sie hat den Steuersatz mit dem größten Nettoanteil am Auftrag. Enthält der Auftrag mehrere Sätze, teile den Betrag auf eine Position je Satz auf ([§ 14 Abs. 4 Satz 1 Nr. 7 und Abs. 5 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)).
-3. **Schlussrechnung erstellen** erscheint, sobald ein Abschlag festgeschrieben ist, und verschwindet wieder, wenn du den einzigen stornierst. Die Schlussrechnung übernimmt alle Positionen des Angebots und zieht die Abschläge **dieses** Angebots ab. Erst sie rechnet das Angebot ab.
+3. **Schlussrechnung erstellen** erscheint, sobald ein Abschlag festgeschrieben ist, und verschwindet wieder, wenn du den einzigen stornierst. Die Schlussrechnung übernimmt alle einmaligen Positionen des Angebots und zieht die Abschläge **dieses** Angebots ab. Erst sie rechnet das Angebot ab.
 
 Unter **Rechnungen zu diesem Angebot** stehen alle Abschläge und die Schlussrechnung mit Status, darunter wie viel schon abgerechnet ist.
 

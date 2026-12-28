@@ -34,7 +34,7 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
               zahllast: euro(s.voranmeldung.zahllast),
               link: link(s.voranmeldung.pfad),
             }
-          : { zeitraum: s.zeitraum, hinweis: "Kleinunternehmer: keine Voranmeldung" },
+          : { zeitraum: s.zeitraum, hinweis: "Kleinunternehmer: Voranmeldung nur, wenn selbst Steuer geschuldet wird (Werkzeug umsatzsteuer_voranmeldung)" },
         rechnungen: {
           offenSumme: euro(s.rechnungen.offenSumme),
           offenAnzahl: s.rechnungen.offenAnzahl,

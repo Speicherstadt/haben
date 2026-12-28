@@ -19,6 +19,9 @@ import {
   inBasisPoints,
   inCents,
   inMillis,
+  INVOICE_RECURRENCE_PATTERN,
+  KUENDIGUNGSFRIST_PATTERN,
+  VERLAENGERUNG_MAX_MONATE,
 } from "@haben/core";
 import {
   asDraft,
@@ -115,6 +118,7 @@ export const documentPreviewSchema = z.object({
         taxRate: inBasisPoints(z.number().int()),
         discount: z.nullable(discountSchema).default(null),
         kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null),
+        recurring: z.boolean().default(false),
         /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712) */
         arbeitskosten: z.boolean().default(false),
         /** Nur dieser Teil der Position (#3620) */
@@ -138,6 +142,10 @@ export const documentPreviewSchema = z.object({
     .max(500),
   discount: z.nullable(discountSchema).default(null),
   plan: paymentPlanSchema,
+  /** Laufende Positionen im Angebot (#4218); Unfertiges beim Tippen fehlt auf dem Blatt */
+  recurrence: z.string().regex(INVOICE_RECURRENCE_PATTERN).nullable().catch(null).default(null),
+  minTermMonths: z.number().int().min(1).max(VERLAENGERUNG_MAX_MONATE).nullable().catch(null).default(null),
+  noticePeriod: z.string().regex(KUENDIGUNGSFRIST_PATTERN).nullable().catch(null).default(null),
   intro: z.string().max(4000),
   note: z.string().max(4000),
   propertyRetention: z.boolean().default(false),

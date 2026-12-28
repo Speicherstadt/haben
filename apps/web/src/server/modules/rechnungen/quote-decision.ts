@@ -32,7 +32,7 @@ async function deliveredNote(tx: Tx, quoteId: string): Promise<string | null> {
 export async function setQuoteDecision(actor: string, id: string, decision: "angenommen" | "abgelehnt" | null, choices: number[] | null = null): Promise<void> {
   await withActor(actor, async (tx) => {
     const quote = await lockQuote(tx, id);
-    const problem = quoteDecisionProblem(quote);
+    const problem = quoteDecisionProblem(quote, decision);
     if (problem) throw new QuoteError(problem);
     if (quote.decision === "angenommen" && decision !== "angenommen") {
       const note = await deliveredNote(tx, id);

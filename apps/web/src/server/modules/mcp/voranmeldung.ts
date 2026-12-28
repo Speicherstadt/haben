@@ -13,7 +13,7 @@ import { vorpruefungAdresse } from "../../../lib/vorpruefung-ziel.ts";
 import { z } from "zod";
 import { freigabenHinweise, vatAbgleich, vorpruefung } from "../auswertungen/index.ts";
 import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
-import { computeVatFigures, dauerfristFor, loadFrequencies, returnsForPeriod } from "../umsatzsteuer/index.ts";
+import { computeVatFigures, dauerfristFor, kleinunternehmerAmMonatsende, loadFrequencies, returnsForPeriod } from "../umsatzsteuer/index.ts";
 import { McpError } from "./tokens.ts";
 import { euro, link, type McpTool, tool } from "./werkzeug.ts";
 
@@ -24,11 +24,12 @@ import { euro, link, type McpTool, tool } from "./werkzeug.ts";
 
 /**
  * Zeitraum, der als Nächstes abzugeben ist (der Vormonat oder das letzte volle Quartal nach dem eingestellten
- * Voranmeldungszeitraum), nach dem Datum in Deutschland und nicht der Zeitzone des Servers. Befreit: der Vormonat.
+ * Voranmeldungszeitraum), nach dem Datum in Deutschland und nicht der Zeitzone des Servers. Befreit: der Vormonat, für
+ * Kleinunternehmer das Quartal (§ 18 Abs. 4a UStG).
  */
 export async function filingPeriod(today: string): Promise<VatPeriod> {
   const month = { year: kalenderjahr(today), month: Number(today.slice(5, 7)) };
-  return latestEndedPeriod(await loadFrequencies(), month) ?? previousPeriod(month);
+  return latestEndedPeriod(await loadFrequencies(), month, await kleinunternehmerAmMonatsende()) ?? previousPeriod(month);
 }
 
 export async function periodFrom(key: string | undefined, today: string): Promise<VatPeriod> {

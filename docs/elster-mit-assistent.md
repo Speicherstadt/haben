@@ -81,7 +81,7 @@ Bei Claude in Chrome bietet die Rückfrage an, alle Aktionen auf der Website fü
 ## Voranmeldung abgeben
 
 1. In Haben die Voranmeldung des Monats öffnen und die Hinweise der [Vorprüfung](umsatzsteuer.md#vorprüfung) abarbeiten, bis die Zahlen stimmen.
-2. Claude Code starten (mit Claude in Chrome: `claude --chrome`) und den Browser öffnen lassen („Öffne www.elster.de/eportal“), dann selbst anmelden. Trifft der Assistent auf die Anmeldeseite, hält er an und wartet auf dich.
+2. Claude Code starten (mit Claude in Chrome: `claude --chrome`) und den Browser öffnen lassen („Öffne `www.elster.de/eportal`“), dann selbst anmelden. Trifft der Assistent auf die Anmeldeseite, hält er an und wartet auf dich.
 3. Den Prompt unten schicken, Monat anpassen.
 4. Wenn der Assistent anhält: Werte in Mein ELSTER mit der Seite in Haben vergleichen, vor allem Kz 83. Dann selbst **Absenden**.
 5. Das Übermittlungsprotokoll (PDF) herunterladen und bei deinen Unterlagen ablegen.

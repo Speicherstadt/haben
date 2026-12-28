@@ -121,12 +121,13 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     // für den Zähler der externen Referenz, 0603 eins für die Belegart an Rechnungen und 0610 eins für den Lieferschein an
     // ihren Positionen, 0617 wieder zwei (invoices und quotes), das Fahrtenbuch eins (#1092), 0662 eins für das Artikelbild an Angeboten,
     // 0674 eins für eigene Erlöskonten (#1281), 0675 eins für die Kaution (#1664), der Privatanteil des Fahrtenbuchs eins (#1092)
-    // und 0685 zwei für die Referenzen (invoices und quotes, #688).
+    // 0688 zwei für die Referenzen (invoices und quotes, #688)
+    // und 0691 eins für die laufenden Positionen im Angebot (#4218).
     // Bestand und bisherige Audit-Kette bleiben gleich.
     const nachher = await stand();
     expect(nachher.kette.slice(0, vorher.kette.length)).toEqual(vorher.kette);
     const nachgetragen = await sql`select actor, table_name, action, new_value from audit_log where seq > ${Number(vorher.kette.at(-1)?.seq)} order by seq`;
-    expect(nachgetragen).toHaveLength(28);
+    expect(nachgetragen).toHaveLength(29);
     expect(nachgetragen).toMatchObject([
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "documents", format: 3 } },
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "invoices", format: 4 } },
@@ -156,6 +157,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "trip_log_postings", format: 1 } },
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "invoices", format: 14 } },
       { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "quotes", format: 7 } },
+      { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "quotes", format: 8 } },
     ]);
     expect({ ...nachher, kette: vorher.kette, letzte: vorher.letzte }).toEqual(vorher);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);

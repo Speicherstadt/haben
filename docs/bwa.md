@@ -86,7 +86,7 @@ Ist das Jahr gebucht, verteilt die BWA die gebuchte AfA ebenso; weicht sie vom P
 
 Solange es keinen gibt, zeigt die Seite ab dem ersten vollen gebuchten Monat einen Vorschlag, den **Plan anlegen** so speichert, wie er dasteht:
 
-- **Was schon feststeht**, zählt auf den Cent: aktive [Dauerbelege](belege.md#dauerbelege), [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) (GWG, Computer und Software gehören zum Rest) und Zinsen laufender Darlehen. Schon angelegte Belege und Rechnungen zählen mit ihrem eigenen Betrag, ein neuer Preis erst danach.
+- **Was schon feststeht**, zählt auf den Cent: aktive [Dauerbelege](belege-dauerbelege.md), [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) (GWG, Computer und Software gehören zum Rest) und Zinsen laufender Darlehen. Schon angelegte Belege und Rechnungen zählen mit ihrem eigenen Betrag, ein neuer Preis erst danach.
 - **Der Rest** kommt aus den Buchungen des Vorjahres. Ist es nicht vorbei oder nicht voll gebucht, nimmt Haben die letzten vollen Monate, höchstens zwölf; fehlende Monate bekommen den Durchschnitt.
 - **Veränderung in %** gilt für diesen Rest und für alles, was du im Vorschlag übernimmst, nicht für das, was feststeht.
 - **Verteilung** des Rests: wie bisher gebucht oder gleichmäßig auf die Monate.

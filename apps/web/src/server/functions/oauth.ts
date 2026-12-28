@@ -5,7 +5,7 @@ import { freshLogin } from "../frische-anmeldung.ts";
 import { authMiddleware } from "../middleware.ts";
 
 /** Parameter der Autorisierungsanfrage (RFC 6749 4.1.1, PKCE, RFC 8707), wie sie in der Adresse der Zustimmungsseite stehen */
-export const authorizeParamsSchema = z.object({
+const authorizeParamsSchema = z.object({
   response_type: z.string().max(50).optional(),
   client_id: z.string().max(200).optional(),
   redirect_uri: z.string().max(500).optional(),

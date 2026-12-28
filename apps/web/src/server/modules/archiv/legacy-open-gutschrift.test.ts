@@ -371,7 +371,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
   });
 
   it("übernimmt eine Eingangsrechnung mit einer Minuszeile zu einem anderen Satz wie bisher", async () => {
-    // Haben nimmt Plus und Minus nur im selben Satz nicht an (satzIssues in document-split.ts, belege.md „Buchung“)
+    // Haben nimmt Plus und Minus nur im selben Satz nicht an (satzIssues in document-split.ts, docs/belege-betraege.md)
     await setup("SKR03", "soll");
     const id = await gutschrift({
       type: "purchaseinvoice",

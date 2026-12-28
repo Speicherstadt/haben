@@ -133,6 +133,17 @@ export async function ustYear(year: number): Promise<UstYear> {
   };
 }
 
+/** Steuer nach § 13b UStG oder aus innergemeinschaftlichem Erwerb: Mit ihr geben auch Kleinunternehmer Erklärungen ab (§ 18 Abs. 4a UStG) */
+const schuldetSelbst = (f: UstErklaerungFigures): boolean => [f.tax89, f.tax93, f.kz47, f.kz85].some((steuer) => !!steuer);
+
+/**
+ * Ob für das Jahr eine Umsatzsteuererklärung abzugeben ist: von Kleinunternehmern ab 2024 nur, wenn sie selbst Steuer
+ * schulden (§ 19 Abs. 1 Satz 2, § 18 Abs. 4a UStG). Die Fristen kennen diese Ausnahme noch nicht.
+ */
+export function ustErklaerungGeschuldet(kleinunternehmer: boolean, year: number, figures: UstErklaerungFigures): boolean {
+  return !kleinunternehmer || year < 2024 || schuldetSelbst(figures);
+}
+
 /** `kleinunternehmer`: Status im Jahr der Erklärung (kleinunternehmerForYear), nicht der heutige */
 export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number, { vermerkt = false }: IssueOptions = {}): Issue[] {
   const issues: Issue[] = [];
@@ -141,7 +152,9 @@ export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number
       tone: "fehler",
       text:
         year >= 2024
-          ? "Als Kleinunternehmer gibst du ab 2024 keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf."
+          ? schuldetSelbst(data.figures)
+            ? `Für ${year} gibst du auch als Kleinunternehmer eine Umsatzsteuererklärung ab, weil du selbst Umsatzsteuer schuldest, etwa für Leistungen ausländischer Unternehmer (§ 13b UStG) oder für Ware aus der EU (§ 18 Abs. 4a UStG). Haben kann sie nicht übermitteln; gib sie im ELSTER-Portal ab.`
+            : "Als Kleinunternehmer gibst du ab 2024 keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf."
           : `Für ${year} gibst du auch als Kleinunternehmer noch eine Umsatzsteuererklärung ab (erst ab 2024 nicht mehr). Die Angaben für Kleinunternehmer kann Haben nicht übermitteln; gib sie im ELSTER-Portal ab.`,
     });
   }

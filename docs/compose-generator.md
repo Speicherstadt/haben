@@ -18,7 +18,7 @@ Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `mai
 > [!IMPORTANT]
 > **Schlüssel sichern:** Speichere `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` aus `.env` zusätzlich in deinem Passwortmanager, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
 
-<div id="cg-app" class="cg-layout">
+<div id="cg-app" class="cg-layout not-content">
   <form class="cg-panel" onsubmit="return false;">
     <fieldset class="cg-section">
       <div class="cg-section-title">1. Basis-Einrichtung</div>

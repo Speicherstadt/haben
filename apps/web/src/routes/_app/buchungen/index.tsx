@@ -11,7 +11,7 @@ import styles from "../../../styles/auswertungen.css?url";
 import { ERSTES_JAHR, LETZTES_JAHR, naheJahre } from "../../../lib/jahre.ts";
 import { textInAdresse } from "../../../lib/text-in-adresse.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
-import { KONTO_STELLEN } from "./-journal-filter.ts";
+import { KONTO_STELLEN } from "./-konto-stellen.ts";
 import { JournalFilter, useJournalFilter } from "./-journal-filterleiste.tsx";
 import { JournalTabelle } from "./-journal-tabelle.tsx";
 

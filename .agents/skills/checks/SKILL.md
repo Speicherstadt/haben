@@ -32,7 +32,7 @@ export TEST_DATABASE_URL=postgres://haben:haben@localhost:5630/haben_ag<k>_test
 export E2E_DATABASE_URL=postgres://haben:haben@localhost:5630/haben_ag<k>_e2e E2E_PORT=4100
 ```
 
-`E2E_PORT` belegt bis zu 134 Ports darüber (`apps/web/e2e/durchlaeufe.ts`); parallele Agenten nehmen 4100, 4300, 4500 und so weiter. Die SSO-Specs (`playwright.sso-only.config.ts`) haben feste Ports: davon nur ein Lauf gleichzeitig. Am Ende nur die eigenen Datenbanken löschen:
+`E2E_PORT` belegt bis zu 135 Ports darüber (`apps/web/e2e/durchlaeufe.ts`); parallele Agenten nehmen 4100, 4300, 4500 und so weiter. Die SSO-Specs (`playwright.sso-only.config.ts`) haben feste Ports: davon nur ein Lauf gleichzeitig. Am Ende nur die eigenen Datenbanken löschen:
 
 ```sh
 docker exec haben-test-db-1 psql -U haben -d postgres -Atc "select format('drop database %I with (force);', datname) from pg_database where datname like 'haben\_ag<k>\_%'" | docker exec -i haben-test-db-1 psql -U haben -d postgres -q
@@ -54,7 +54,7 @@ Ports vorher prüfen (`lsof -i :5632` oder `docker ps`). Am Ende `docker compose
 - Die Befehle aus „Mitwirken“, im Container mit dem Präfix aus „Prüfungen ohne Bun“. Dort heißt der Datenbankserver `db`, nicht `localhost`.
 - Einzelne Tests: `bun --bun vitest run <pfad>`, Postgres-Tests mit `TEST_DATABASE_URL`.
 - E2E braucht die Browser von Playwright, die der Container nicht hat: dann nur in der CI. Der E2E-Server läuft auf `E2E_PORT` (Standard 3100, Agenten nach Schritt 2).
-- Doku ohne Zensical: der Einzeiler aus „Prüfungen ohne Bun“, er läuft auch im Worktree.
+- Doku: Bun und git, in `website/` (`docs/mitwirken.md`); ohne Bun der Container aus „Prüfungen ohne Bun“, er läuft nicht im Worktree.
 - Vor dem Push: Nennt `bun run lint` einen Befehl mit `--clean` oder `--aufraeumen`, ihn ausführen (`checks …` als `bunx checks …`) und die geänderte Liste mitcommitten ([Automatische Prüfungen der Regeln](../../../docs/mitwirken.md#automatische-prüfungen-der-regeln)).
 
 ## 4. Übersprungenes melden

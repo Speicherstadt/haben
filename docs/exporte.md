@@ -7,7 +7,7 @@ description: >-
 
 # Exporte
 
-Unter **Einstellungen › Export** lädst du die Buchungen als DATEV-Buchungsstapel für die Steuerberatung und das Jahresarchiv als ZIP für die Aufbewahrung herunter. Die EÜR als CSV steht unter [Auswertungen](auswertungen.md#eür-als-csv), gefilterte [Rechnungen](rechnungen.md#liste-als-zip) und [Belege](belege.md#liste-und-status) als ZIP lädst du über ihrer Liste herunter.
+Unter **Einstellungen › Export** lädst du die Buchungen als DATEV-Buchungsstapel für die Steuerberatung und das Jahresarchiv als ZIP für die Aufbewahrung herunter. Die EÜR als CSV steht unter [Auswertungen](auswertungen.md#eür-als-csv), gefilterte [Rechnungen](rechnungen.md#liste-als-zip) und [Belege](belege-liste.md) als ZIP lädst du über ihrer Liste herunter.
 
 ## DATEV-Export für die Steuerberatung
 
@@ -126,7 +126,7 @@ Namen und Anschriften der Debitoren und Kreditoren schreibt der Buchungsstapel n
 
 | Meldung | Was du tust |
 | --- | --- |
-| Ein Beleg hat keinen Lieferanten aus den Kontakten | Der Export lehnt ab und nennt die Belege, statt sie still auf das Sammelkonto zu buchen. Bei Kleinbelegen ohne Kontakt (Parkschein, Tankquittung) trägst du den **Sammelkreditor für Belege ohne Lieferant** ein. Sonst ist ein gebuchter Beleg fest: Zahlung im [Bankabgleich](bank.md) aufheben, den Beleg mit **Beleg stornieren** aufheben ([Stornieren und neu erfassen](belege.md#stornieren-und-neu-erfassen)), **Neu erfassen** mit dem **Lieferant** aus den Kontakten, buchen und die Zahlung neu zuordnen. Buchung und Storno heben sich auf dem Sammelkonto auf. |
+| Ein Beleg hat keinen Lieferanten aus den Kontakten | Der Export lehnt ab und nennt die Belege, statt sie still auf das Sammelkonto zu buchen. Bei Kleinbelegen ohne Kontakt (Parkschein, Tankquittung) trägst du den **Sammelkreditor für Belege ohne Lieferant** ein. Sonst ist ein gebuchter Beleg fest: Zahlung im [Bankabgleich](bank.md) aufheben, den Beleg mit **Beleg stornieren** aufheben ([Stornieren und neu erfassen](belege-stornieren.md)), **Neu erfassen** mit dem **Lieferant** aus den Kontakten, buchen und die Zahlung neu zuordnen. Buchung und Storno heben sich auf dem Sammelkonto auf. |
 | „Der erste Export mit neuen Personenkonten muss vom Inhaber kommen …“ | Den Stapel einmal als Inhaber herunterladen; danach kann ihn die Steuerberatung laden. |
 
 ## Jahresexport
@@ -142,14 +142,14 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | Pfad | Inhalt |
 | --- | --- |
 | `LIESMICH.txt` | Firma, Steuernummer, Zeitraum, Erstellungszeitpunkt, Haben-Version, Erklärung aller Ordner, Prüfanleitung und Hinweise zur Aufbewahrung |
-| `angebote/` | Nur wenn vorhanden: festgeschriebene Angebote als PDF, `angebote.csv` mit Antwort des Kunden, Rechnung, Beträgen in der Währung des Angebots, Währung und SHA-256; ihre [Anhänge](angebote.md#anhänge) unter `angebote/anhaenge/` (Name: Nummer_Dateiname) mit `anhaenge.csv` (Angebot, ursprünglicher Dateiname, Größe, SHA-256, ID, Angehängt am) |
+| `angebote/` | Nur wenn vorhanden: festgeschriebene Angebote als PDF, `angebote.csv` mit Antwort des Kunden, Rechnung, Beträgen in der Währung des Angebots (ohne laufende Positionen), Währung, SHA-256 und Intervall laufender Positionen; ihre [Anhänge](angebote.md#anhänge) unter `angebote/anhaenge/` (Name: Nummer_Dateiname) mit `anhaenge.csv` (Angebot, ursprünglicher Dateiname, Größe, SHA-256, ID, Angehängt am) |
 | `auftragsbestaetigungen/` | Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als gespeichertes PDF, `auftragsbestaetigungen.csv` mit Nummer, Belegdatum, Kunde, Angebot (falls aus einem Angebot), Beträgen in der Währung der Bestätigung, Währung und SHA-256 |
 | `lieferscheine/` | Nur wenn vorhanden: festgeschriebene [Lieferscheine](angebote.md#lieferscheine) als PDF und `lieferscheine.csv` mit Nummer, Datum, Lieferdatum, Kunde, Auftragsbestätigung, Rechnung, Storno, Ersatz und SHA-256 |
 | `rechnungen/` | Festgeschriebene Rechnungen, Stornos und Korrekturen als PDF und E-Rechnungs-XML (bei ZUGFeRD steckt das XML zusätzlich im PDF); `rechnungen.csv` mit Beträgen (in Euro; bei Fremdwährung mit Währung und Kurs), Format, Zeitpunkt der Festschreibung und SHA-256. Entwürfe fehlen. Nur wenn vorhanden: [zusätzliche und nachgereichte Anhänge](rechnungen.md#zusätzliche-anhänge) unter `rechnungen/anhaenge/` (Name: Nummer_Dateiname) mit `anhaenge.csv` (Rechnung, ursprünglicher Dateiname, Größe, SHA-256, ID, Angehängt am). |
 | `rechnungen/verrechnungen.csv` | Nur wenn vorhanden: [Verrechnungen einer Rechnung mit ihrer Korrektur](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) ohne Zahlung, je Verrechnung eine Zeile für jede Seite: Datum, Rechnung, Gegenbeleg, Betrag, Notiz, „Hebt auf“, „Paar“ (verbindet beide Zeilen; die Gegenzeilen einer Aufhebung haben ein eigenes), „Angelegt“ und die IDs von Rechnung und Gegenbeleg; aufgehobene als Gegenzeile, nur dort ist „Hebt auf“ gefüllt |
 | `belege/` | Alle Belege des Jahres als Originaldatei, Name `Datum_Lieferant_Kurz-ID`; `belege.csv` mit Beträgen je Steuersatz, Kategorie und Konto (je Position), Privatanteil, Zahlung, Status, Storno, SHA-256 und ursprünglichem Dateinamen |
 | `belege/bewirtung/`, `belege/bewirtung.csv` | Nur wenn vorhanden: [Bewirtungsbelege](belege-bewirtung.md#bewirtungsbeleg-als-pdf) als PDF, Angaben und Rechnung zusammen; in der CSV alle Fassungen der Angaben mit Zeitpunkt, Person und ob bestätigt |
-| `belege/verrechnungen.csv` | Nur wenn vorhanden: [Verrechnungen von Belegen](belege-bezahlen.md#verrechnen-ohne-zahlung) mit einer Gutschrift oder Aufladung; aufgehobene als Gegenzeile |
+| `belege/verrechnungen.csv` | Nur wenn vorhanden: [Verrechnungen von Belegen](belege-verrechnen.md) mit einer Gutschrift oder Aufladung; aufgehobene als Gegenzeile |
 | `anlagen/anlagenverzeichnis.csv` | Anlagenverzeichnis des Jahres je Anlage: Anschaffung (Kosten mit den nachträglichen bis zum Jahresende), Abschreibung mit Nutzungsdauer, degressivem Satz, Jahr des Wechsels zur linearen AfA und Erinnerungswert (Verzeichnis nach § 7a Abs. 8 EStG), Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang, Buchwert am Jahresende, ob die AfA gebucht ist, bei privat genutzten Fahrzeugen Satz, Bruttolistenpreis, Entnahme und Umsatzsteuer der Privatnutzung, dazu die KOST1 der Anlage und die Belege nachträglicher Anschaffungskosten |
 | `anlagen/fahrzeuge.csv` | Nur wenn vorhanden: [gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) mit Privatnutzung im Jahr: Antrieb, Satz, Listenpreis, Wahl „Umsatzsteuer auf die Privatnutzung“ (ja oder nein), Zeitraum, „In Haben ab“, Monate, Entnahme, Umsatzsteuer im Jahr, ob gebucht |
 | `pauschalen/pauschalen.csv` | Nur wenn vorhanden: Pauschalen ohne Beleg mit ihren Angaben als Eigenbeleg und ihrer KOST1; Stornos als Gegenzeile |

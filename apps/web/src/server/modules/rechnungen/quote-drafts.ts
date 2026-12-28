@@ -39,6 +39,7 @@ function lineRows(quoteId: string, input: QuoteDraftInput) {
     net: lineNets[index]!,
     ...discountColumns(line.discount),
     kind: line.kind ?? null,
+    recurring: line.recurring || null,
     arbeitskosten: line.arbeitskosten ?? false,
     ...arbeitsanteilColumns(line.arbeitsanteil),
     ...lineLayout(line),
@@ -49,6 +50,7 @@ function lineRows(quoteId: string, input: QuoteDraftInput) {
 function draftValues(input: QuoteDraftInput, bankverbindungId: string | null, letterheadProfileId: string | null) {
   const priceMode = effectivePriceMode(input);
   const { totals } = quoteCalculation(input.lines, priceMode, input.discount ?? null);
+  const laufend = input.lines.some((line) => line.recurring);
   return {
     contactId: input.contactId,
     contactPersonId: input.contactPersonId ?? null,
@@ -70,6 +72,9 @@ function draftValues(input: QuoteDraftInput, bankverbindungId: string | null, le
     ...discountColumns(input.discount),
     paymentPlan: input.paymentPlan ?? [],
     paymentPlanInConfirmation: (input.paymentPlan ?? []).length > 0 && (input.paymentPlanInConfirmation ?? false),
+    recurrence: laufend ? (input.recurrence ?? null) : null,
+    minTermMonths: laufend ? (input.minTermMonths ?? null) : null,
+    noticePeriod: laufend ? (input.noticePeriod ?? null) : null,
     net: totals.net,
     tax: totals.tax,
     gross: totals.gross,
