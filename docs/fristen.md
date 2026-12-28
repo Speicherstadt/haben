@@ -105,7 +105,7 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte.md#ust-idnr-beim-bzst-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 
-Ebenso steht ein Kontoabruf über Enable Banking, FinTS oder Vivid in der Mail, der seit zwei Tagen fehlschlägt, und gleich einer, für den die Bank eine TAN verlangt. Die Mail nennt Bank und Status, den Grund das [Abrufprotokoll](bank.md#verbindungen) unter **Einstellungen › Bank**. Jede Störung meldet Haben einmal; nach einem gelungenen Abruf zählt die nächste als neue.
+Ebenso steht ein Kontoabruf über Enable Banking, FinTS oder Vivid in der Mail, der seit zwei Tagen fehlschlägt, und gleich einer, für den die Bank eine TAN verlangt. Die Mail nennt Bank und Status, den Grund das [Abrufprotokoll](bank.md#verbindungen) unter **Einstellungen › Bank**. Jede Störung meldet Haben einmal, und noch einmal, wenn es danach ohne dich nicht weitergeht, etwa weil die Bank eine TAN verlangt. Nach einem gelungenen Abruf zählt die nächste als neue.
 
 Fällt der erwartete Kontostand in den nächsten 13 Wochen unter den [Mindestbestand](liquiditaet.md#mindestbestand), nennt jede Erinnerung den ersten Tag mit Stand, Fehlbetrag und Link auf die Liquiditätsvorschau; eine eigene Mail schickt Haben dafür nicht.
 

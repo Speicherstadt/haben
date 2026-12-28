@@ -31,6 +31,13 @@ describe.skipIf(!testDatabaseUrl)("Stockende Kontoabrufe (#4221, Postgres)", () 
       await bank.runDueVividSyncs(new Date());
     }
   }
+  /** Wie die Morgenmail: was noch nicht gemeldet ist, gilt danach als gemeldet */
+  const gemeldet = new Set<string>();
+  async function melden(tag: string) {
+    const neu = await bank.stockendeAbrufe(tag, gemeldet);
+    for (const key of neu.flatMap((a) => a.schluessel)) gemeldet.add(key);
+    return neu.map((a) => `${a.bank} ${a.grund} ${a.seit}`);
+  }
   const seit = async (tag: string) => (await bank.stockendeAbrufe(tag)).map((a) => `${a.bank} ${a.grund} ${a.seit}`);
   const freigegeben = () => [
     { uid: "a", iban: IBAN_A, label: "Geschäftskonto", identificationHash: "hash-a" },
@@ -87,6 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Stockende Kontoabrufe (#4221, Postgres)", () 
     vi.useRealTimers();
     stoerung.clear();
     vorgemerkt.clear();
+    gemeldet.clear();
     await leeren(sql)`truncate abruf_laeufe, import_sources, bank_connections, fints_connections, vivid_connections, bank_transactions, bank_imports,
       bank_accounts cascade`;
     kontoA = (await bank.createAccount(ACTOR, { name: "Geschäftskonto", iban: IBAN_A, purpose: "geschaeft" })).id;
@@ -113,13 +121,11 @@ describe.skipIf(!testDatabaseUrl)("Stockende Kontoabrufe (#4221, Postgres)", () 
     await taeglich("2026-11-30");
     stoerung.set("a", 400);
     await taeglich("2026-12-01", "2026-12-02", "2026-12-03");
-    const [erste] = await bank.stockendeAbrufe("2026-12-03");
+    expect(await melden("2026-12-03")).toEqual(["Testbank fehler 2026-12-01"]);
     await sql`update bank_accounts set closed_on = null where id = ${kontoB}`;
     stoerung.set("b", 503);
     await taeglich("2026-12-05", "2026-12-06", "2026-12-07");
-    expect(await seit("2026-12-07")).toEqual(["Testbank fehler 2026-12-01", "Testbank fehler 2026-12-05"]);
-    const alle = await bank.stockendeAbrufe("2026-12-07");
-    expect(alle.map((a) => a.schluessel === erste!.schluessel)).toEqual([true, false]);
+    expect(await melden("2026-12-07")).toEqual(["Testbank fehler 2026-12-05"]);
   });
 
   it("nennt einen Ausfall einmal, der erst ein Konto und am nächsten Tag die ganze Verbindung trifft", async () => {
@@ -130,6 +136,40 @@ describe.skipIf(!testDatabaseUrl)("Stockende Kontoabrufe (#4221, Postgres)", () 
     stoerung.set("a", 503);
     await taeglich("2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05");
     expect(await seit("2026-12-05")).toEqual(["Testbank fehler 2026-12-01"]);
+  });
+
+  it("meldet ein drittes Konto auch, wenn sich das zuerst ausgefallene inzwischen erholt hat", async () => {
+    const kontoC = (await bank.createAccount(ACTOR, { name: "Steuern", iban: "DE75512108001245126199", purpose: "geschaeft" })).id;
+    const id = await zustimmung("a", "b");
+    const c = { uid: "c", iban: "DE75512108001245126199", name: "Steuern", bankAccountId: kontoC, syncedTo: null, identificationHash: "hash-c" };
+    await sql`update bank_connections set accounts = accounts || ${JSON.stringify([c])}::jsonb where id = ${id}`;
+    await taeglich("2026-11-30");
+    for (const [uid, tag] of [
+      ["a", "2026-12-01"],
+      ["b", "2026-12-02"],
+      ["c", "2026-12-03"],
+    ] as const) {
+      stoerung.set(uid, 400);
+      await taeglich(tag);
+    }
+    expect(await melden("2026-12-03")).toEqual(["Testbank fehler 2026-12-01"]);
+    stoerung.delete("a");
+    await taeglich("2026-12-04");
+    expect(await melden("2026-12-04")).toEqual([]);
+    await taeglich("2026-12-05");
+    expect(await melden("2026-12-05")).toEqual(["Testbank fehler 2026-12-03"]);
+  });
+
+  it("nennt nicht geholte Konten im Abrufprotokoll mit ihrem heutigen Namen", async () => {
+    await zustimmung("a", "b");
+    await sql`update bank_accounts set name = 'Umbenannt' where id = ${kontoB}`;
+    stoerung.set("a", 503);
+    await taeglich("2026-12-01");
+    const [lauf] = await sql`select bezug from abruf_laeufe`;
+    expect(lauf!.bezug).toEqual([
+      { art: "konto_offen", kontoId: kontoA, kontoName: "Geschäftskonto" },
+      { art: "konto_offen", kontoId: kontoB, kontoName: "Umbenannt" },
+    ]);
   });
 
   it("erkennt einen Zugang, den Haben nicht entschlüsseln kann, obwohl an der Verbindung kein Fehler steht (FinTS, Vivid)", async () => {

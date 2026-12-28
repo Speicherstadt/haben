@@ -27,12 +27,13 @@ function wann(tage: number): string {
 
 const istVertrag = ({ frist }: { frist: Frist }) => frist.art === "vertrag";
 
-/** Den Grund eines Fehlers nennt nur das Abrufprotokoll; TAN und neue Freigabe beginnen an der Verbindung */
+/** Den Grund eines Fehlers, bei dem Haben es weiter versucht, nennt nur das Abrufprotokoll, sonst steht er an der Verbindung */
 const abrufLink = (grund: StockenderAbruf["grund"]) => `/einstellungen?bereich=bank${grund === "fehler" ? "#abrufprotokoll" : ""}`;
 
 const STAND: Record<StockenderAbruf["grund"], (seit: string) => string> = {
   tan: () => "Freigabe nötig (TAN)",
   abgelaufen: () => "Freigabe abgelaufen oder widerrufen",
+  angehalten: (seit) => `angehalten seit ${datumDeutsch(seit)}, Haben versucht es nicht mehr von selbst`,
   fehler: (seit) => `fehlgeschlagen seit ${datumDeutsch(seit)}`,
 };
 
@@ -135,7 +136,8 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
   const settings = await loadReminderSettings();
   if (!settings?.remindersEnabled || berlinHour(now) < 7) return null;
   const stufen = [...settings.reminderDays].sort((a, b) => b - a);
-  const [fristen, sent, ungueltig, stockend] = await Promise.all([listFristen(today), sentReminderKeys(), ungueltigeUstIdNrn(today), stockendeAbrufe(today)]);
+  const sent = await sentReminderKeys();
+  const [fristen, ungueltig, abrufe] = await Promise.all([listFristen(today), ungueltigeUstIdNrn(today), stockendeAbrufe(today, sent)]);
   const neu: { frist: Frist; tage: number; key: string }[] = [];
   for (const frist of fristen) {
     if (frist.status === "erledigt") continue;
@@ -154,7 +156,6 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
   }
   // Je Antwort einmal: Eine neue ungültige Antwort zur selben Nummer erinnert wieder
   const ustIds = ungueltig.filter((u) => !sent.has(`ustid:${u.bestaetigungId}`));
-  const abrufe = stockend.filter((a) => !sent.has(a.schluessel));
   if (neu.length === 0 && ustIds.length === 0 && abrufe.length === 0) return { sent: 0 };
   // Ein Fehler im Hinweis hält die Erinnerung an Fristen nicht auf
   const zusatz = await hinweis().catch((error: unknown) => {
@@ -162,7 +163,7 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
     return null;
   });
   const mail = fristenMail({ fristen: neu, abrufe, ustIds }, today, zusatz);
-  const reminderKeys = [...neu.map((n) => n.key), ...abrufe.flatMap((a) => [a.schluessel, ...a.erledigt]), ...ustIds.map((u) => `ustid:${u.bestaetigungId}`)];
+  const reminderKeys = [...neu.map((n) => n.key), ...abrufe.flatMap((a) => a.schluessel), ...ustIds.map((u) => `ustid:${u.bestaetigungId}`)];
   const result = await send(MAIL_ACTOR, { kind: "fristen", to: settings.reminderTo, systemversand: "system" in settings, ...mail, reminderKeys });
   if (!result.ok) throw new MailError(`Erinnerung nicht gesendet: ${result.error}`);
   return { sent: neu.length };

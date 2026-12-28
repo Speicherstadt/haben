@@ -296,7 +296,10 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       expect(sent).toHaveLength(2);
     });
 
-    it("meldet nach einem Ausfall auch, dass die Bank jetzt eine TAN oder eine neue Freigabe verlangt", async () => {
+    it.each([
+      ["tan", "Freigabe nötig (TAN)"],
+      ["fehler", "angehalten seit 01.12.2026, Haben versucht es nicht mehr von selbst"],
+    ])("meldet nach einem Ausfall auch, dass es ohne die Person nicht weitergeht (FinTS: %s, widerrufene Zustimmung)", async (status, stand) => {
       const eb = await zustimmung("Testbank", { accounts: [konto("a", IBAN_A, "Geschäftskonto", kontoA)] });
       const kasse = await fints("aktiv", [konto("b", IBAN_B, "Rücklagen", kontoB)]);
       for (const id of [eb, kasse]) await lauf(id, "2026-12-01T05:00:00Z", "fehler");
@@ -304,11 +307,11 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       expect(sent.map((m) => m.subject)).toEqual(["2 Kontoabrufe stocken"]);
       for (const id of [eb, kasse]) await lauf(id, "2026-12-04T05:00:00Z", "fehler");
       await sql`update bank_connections set status = 'abgelaufen'`;
-      await sql`update fints_connections set status = 'tan'`;
+      await sql`update fints_connections set status = ${status}`;
       await erinnern("2026-12-04");
       expect(sent).toHaveLength(2);
       expect(sent[1]!.text).toContain("- Testbank: Freigabe abgelaufen oder widerrufen\n");
-      expect(sent[1]!.text).toContain("- Beispielkasse: Freigabe nötig (TAN)\n");
+      expect(sent[1]!.text).toContain(`- Beispielkasse: ${stand}\n`);
       await erinnern("2026-12-05");
       expect(sent).toHaveLength(2);
     });
@@ -323,7 +326,9 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       expect(sent).toEqual([]);
       await erinnern("2026-12-03");
       expect(sent.map((m) => m.subject)).toEqual(["3 Kontoabrufe stocken"]);
-      for (const name of ["Beispielkasse", "Vivid"]) expect(sent[0]!.text).toContain(`- ${name}: fehlgeschlagen seit 01.12.2026\n`);
+      for (const name of ["Beispielkasse", "Vivid"]) {
+        expect(sent[0]!.text).toContain(`- ${name}: angehalten seit 01.12.2026, Haben versucht es nicht mehr von selbst\n`);
+      }
       expect(sent[0]!.text).toContain("- Testbank: Freigabe abgelaufen oder widerrufen\n");
     });
 
@@ -342,7 +347,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       expect(await erinnern("2026-12-04")).toEqual({ sent: 1 });
       expect(sent).toHaveLength(1);
       expect(sent[0]!.subject).toBe("Frist in 7 Tagen: Freigabe für Testbank erneuern");
-      expect(sent[0]!.text).toContain("- Beispielkasse: fehlgeschlagen seit 01.12.2026");
+      expect(sent[0]!.text).toContain("- Beispielkasse: angehalten seit 01.12.2026");
     });
 
     it("schweigt zu stillgelegten und ausgeschlossenen Konten", async () => {
