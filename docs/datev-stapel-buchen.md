@@ -30,11 +30,11 @@ Für jede Rechnung, für die du die Steuer schuldest ([§ 13b](umsatzsteuer.md#-
 - **Drittland** (Kz 84/85): Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.
 - **Bau und andere Fälle** (Kz 84/85): Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung.
 
-Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn mit der Rechnung. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du neu.
+Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn mit der Rechnung. Ohne Vorschlag musst du wählen.
 
 ## Was Haben nicht bucht
 
-Haben bucht alle gewählten Jahre oder nichts, sonst stimmten Ergebnis und Umsatzsteuer nicht. Was nicht geht, steht zusammen in der Vorschau, mit Buchung, Grund und Abhilfe:
+Haben bucht alle gewählten Jahre oder nichts, sonst stimmten Ergebnis und Umsatzsteuer nicht. Die Vorschau nennt jede Buchung, die nicht geht:
 
 | Im Stapel | Warum | Was du tun kannst |
 | --- | --- | --- |
@@ -47,12 +47,12 @@ Haben bucht alle gewählten Jahre oder nichts, sonst stimmten Ergebnis und Umsat
 
 Ein archivierter Stapel lässt sich nicht gegen einen korrigierten tauschen. Bleibt ein Jahr deshalb im Archiv, beginnen GmbH und UG in Haben mit der [Eröffnung aus dem DATEV-Stapel](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) im Jahr danach.
 
-Weggelassen werden Buchungen mit Betrag 0. Kostenstellen bleiben nur im Herkunftsnachweis. Beides steht in den Hinweisen.
+Buchungen mit Betrag 0 lässt Haben weg, Kostenstellen bleiben nur im Herkunftsnachweis.
 
 Außerdem bucht Haben nichts, wenn
 
-- bei **Ist-Versteuerung** Umsätze über Debitorenkonten laufen: Der Stapel sagt nicht, welche Zahlung zu welchem Umsatz gehört, und in der Voranmeldung fehlte der Umsatz,
-- eine Buchung in einen gemeldeten Monat, ein abgeschlossenes Jahr oder ein Jahr davor fällt; ältere Jahre änderten über den Vortrag die abgeschlossene Bilanz,
+- bei **Ist-Versteuerung** Umsätze über Debitorenkonten laufen: Der Stapel sagt nicht, welche Zahlung zu welchem Umsatz gehört,
+- eine Buchung in einen gemeldeten Monat, ein abgeschlossenes Jahr oder ein Jahr davor fällt (über den Vortrag änderte sie die abgeschlossene Bilanz),
 - eine Buchung vor der Eröffnung in Haben liegt,
 - du Kleinunternehmer bist, der Stapel aber Umsatz- oder Vorsteuer bucht; das gilt auch für § 13b, dessen Steuer du ohne Vorsteuerabzug schuldest,
 - [offene Posten](umzug.md#schritt-3-offene-posten-übernehmen) desselben Jahres schon einzeln übernommen sind und der Stapel sie ebenfalls enthält; umgekehrt sperrt ein gebuchter Stapel ihre Übernahme,
@@ -61,4 +61,4 @@ Außerdem bucht Haben nichts, wenn
 - die Kasse nach dem Buchen im Minus stünde,
 - die Auswahl mehr als 10.000 Buchungen oder 20 Jahre umfasst.
 
-**Nichts doppelt:** Haben erkennt schon gebuchte Buchungen wieder, auch aus einer anderen Datei oder Quelle, an Datum, Konten, Betrag, Belegfeld 1 und Text. Dann bucht es nicht und nennt sie. Zwei gleiche Buchungen in einem Stapel, etwa zweimal dieselbe Gebühr an einem Tag, bleiben zwei.
+**Nichts doppelt:** Schon Gebuchtes bucht Haben nicht noch einmal, auch nicht aus einer anderen Datei oder Quelle; es erkennt es an Datum, Konten, Betrag, Belegfeld 1 und Text. Zwei gleiche Buchungen in einem Stapel, etwa zweimal dieselbe Gebühr an einem Tag, bleiben zwei.

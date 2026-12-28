@@ -39,9 +39,9 @@ In der Oberfläche geht das für jeden Stapel [ohne Kommandozeile](datev-stapel-
 bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_2025.csv --quelle BuchhaltungsButler --kontenrahmen SKR03 --rc 2025/799=eu --akteur migration:bhb
 ```
 
-- Ein Stapel je Geschäftsjahr, in Reihenfolge der Jahre, oder ein Stapel aus BuchhaltungsButler [über mehrere Jahre](buchhaltungsbutler.md#mehrere-jahre-in-einem-export); der Prüflauf nennt die Buchungen je Jahr (`entriesPerYear`). Den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) ins Folgejahr rechnet Haben aus dem Journal. Die Bestände zu Beginn des ersten Jahres bucht in GmbH und UG die Eröffnungsbuchung.
+- Ein Stapel je Geschäftsjahr, in Reihenfolge der Jahre, oder ein Stapel aus BuchhaltungsButler [über mehrere Jahre](buchhaltungsbutler.md#mehrere-jahre-in-einem-export); der Prüflauf nennt die Buchungen je Jahr (`entriesPerYear`).
 - `--kontenrahmen` nur, wenn der Stapel keinen nennt; beim Anwenden muss er zu den Firmendaten passen.
-- **[§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger):** Haben schlägt den Fall aus dem Stapel vor; vergleiche ihn mit den Rechnungen (`reverseCharge` im Prüflauf).
+- **[§ 13b](datev-stapel-buchen.md#fälle-nach--13b):** Den vorgeschlagenen Fall nennt der Prüflauf unter `reverseCharge`.
 
     | Fall | Steuerschlüssel | Automatikkonto SKR03 (SKR04) |
     | --- | --- | --- |
@@ -52,7 +52,7 @@ bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_202
     `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=bau`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Grundstücksgeschäfte (521 und 522, Kz 73/74) lehnt der Befehl auch mit `--rc` ab.
 
 - Es gelten dieselben [Grenzen](datev-stapel-buchen.md#was-haben-nicht-bucht) wie in der Oberfläche. Dazu lehnt der Befehl Kostenstellen, Betrag 0 und jeden Saldenvortrag ab, weil sich die Datei noch neu exportieren lässt.
-- Kennung einer Buchung ist Jahr und Buchungsnummer aus der Beleginfo, sonst die Buchungs-GUID, sonst die Zeile; ein zweiter Lauf legt nichts doppelt an, auch wenn inzwischen Beleglinks dazukamen. Weicht eine gebuchte Buchung sonst ab, lehnt der Befehl den Stapel ab. Beleginfo und Belegfelder bleiben im Importdatensatz der Buchung erhalten.
+- Kennung einer Buchung ist Jahr und Buchungsnummer aus der Beleginfo, sonst die Buchungs-GUID, sonst die Zeile; ein zweiter Lauf legt nichts doppelt an, auch wenn inzwischen Beleglinks dazukamen. Weicht eine gebuchte Buchung sonst ab, lehnt der Befehl den Stapel ab.
 
 ## Zahlungen, Journal und EÜR
 

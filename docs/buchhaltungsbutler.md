@@ -42,14 +42,14 @@ Erst ein fehlerfreier Testlauf lässt den Import zu.
 
 ### Mehrere Jahre in einem Export
 
-Im Buchungsstapel steht das Belegdatum ohne Jahr. Haben nimmt es aus der Reihenfolge der Zeilen und zeigt im Testlauf die Zahlen je Geschäftsjahr. Das gilt nur, wenn die Jahreswechsel zum Zeitraum des Exports passen und in jedem Jahr mindestens eine Zeile mit **Datum Zuord. Steuerperiode** das Jahr bestätigt. Sonst bricht der Testlauf ab und nennt den Grund; exportiere dann je Geschäftsjahr einen eigenen Zeitraum.
+Im Buchungsstapel steht das Belegdatum ohne Jahr. Haben nimmt es aus der Reihenfolge der Zeilen und zeigt im Testlauf die Zahlen je Geschäftsjahr. Das gilt nur, wenn die Jahreswechsel zum Zeitraum des Exports passen und in jedem Jahr mindestens eine Zeile mit **Datum Zuord. Steuerperiode** das Jahr bestätigt. Sonst exportiere je Geschäftsjahr einen eigenen Zeitraum.
 
 ## Ins Journal buchen
 
-Mit dem Haken **Auch ins Journal buchen** zeigt Haben vor dem Schreiben Ergebnis, Bilanzsumme und Umsatzsteuer je Jahr. **Archivieren und buchen** legt danach die Belege ins Archiv und die Buchungen ins Journal; jede Buchung mit Beleg verlinkt ihr Original. Vorschau, Fälle nach § 13b und Grenzen sind dieselben wie bei jedem [DATEV-Buchungsstapel](datev-stapel-buchen.md). Bei BuchhaltungsButler gilt dazu:
+Mit dem Haken **Auch ins Journal buchen** legt Haben die Belege ins Archiv und die Buchungen ins Journal; jede Buchung mit Beleg verlinkt ihr Original. Vorschau, Fälle nach § 13b und Grenzen sind dieselben wie bei jedem [DATEV-Buchungsstapel](datev-stapel-buchen.md). Dazu gilt:
 
-- **Schon archiviert?** Buche die Jahre unter **Archiv › DATEV-Buchungen**, oder lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
-- **Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Lade den Export mit Belegen später genauso hoch, Haben bucht dabei nichts doppelt.
+- **Schon archiviert?** Buche die Jahre unter **Archiv › DATEV-Buchungen**, oder lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon da ist. Ebenso, wenn das Buchen nach dem Archivieren scheitert; gebucht ist dann nichts.
+- **Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Den Export mit Belegen kannst du später nachreichen.
 - **Saldenvorträge, Kostenstellen, Betrag 0:** Mit dem Haken bucht Haben einen Export mit solchen Buchungen nicht. Exportiere ohne sie, oder archiviere ohne Haken und buche danach unter **Archiv › DATEV-Buchungen**.
 - **Mehr als 10.000 Buchungen:** Exportiere je Jahr und buche das älteste zuerst.
 
