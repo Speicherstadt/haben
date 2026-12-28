@@ -1,6 +1,7 @@
 import { inCents } from "@haben/core";
 import { inArray } from "drizzle-orm";
 import { z } from "zod";
+import { inBloecken } from "../../db/in-bloecken.ts";
 import { db, schema } from "../../db/index.ts";
 import { openPositions, type OpenPosition } from "../auswertungen/index.ts";
 import { ladeStand } from "../mcp/index.ts";
@@ -149,15 +150,12 @@ const byDue = (a: OpenPosition, b: OpenPosition) =>
 async function contactsOf(receivables: OpenPosition[], payables: OpenPosition[]): Promise<Map<string, string | null>> {
   const { invoices, documents } = schema;
   const ids = (items: OpenPosition[]) => items.map((i) => i.id);
+  // In Blöcken: Bei vielen offenen Posten passen die IDs nicht in eine Anweisung
   const rows = await Promise.all([
-    db
-      .select({ id: invoices.id, contactId: invoices.contactId })
-      .from(invoices)
-      .where(inArray(invoices.id, ids(receivables))),
-    db
-      .select({ id: documents.id, contactId: documents.supplierContactId })
-      .from(documents)
-      .where(inArray(documents.id, ids(payables))),
+    inBloecken(ids(receivables), (block) => db.select({ id: invoices.id, contactId: invoices.contactId }).from(invoices).where(inArray(invoices.id, block))),
+    inBloecken(ids(payables), (block) =>
+      db.select({ id: documents.id, contactId: documents.supplierContactId }).from(documents).where(inArray(documents.id, block)),
+    ),
   ]);
   return new Map(rows.flat().map((r) => [r.id, r.contactId]));
 }
