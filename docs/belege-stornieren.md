@@ -14,7 +14,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an.
     - Bei einer E-Rechnung auch mit IBAN, Skonto, Bestell- und Lieferscheinnummer.
     - Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
-    - Bei einer [Gutschrift an einen Lieferanten](rechnungen.md#gutschrift-an-einen-lieferanten) gibt es stattdessen **Neue Gutschrift**; dort steht auch, welches Datum ein Widerspruch setzt.
+    - Bei einer [Gutschrift an einen Lieferanten](rechnungen-gutschrift.md#gutschrift-an-lieferanten) gibt es stattdessen **Neue Gutschrift**; dort steht auch, welches Datum ein Widerspruch setzt.
 
 ## Was beim Storno passiert
 
@@ -42,7 +42,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 | Jahr des Stornos oder der Zahlung abgeschlossen (GmbH, UG) | Mit einer Buchung im offenen Jahr korrigieren. |
 | Kontenrahmen seit dem Buchen gewechselt | Die Kontonummern bedeuten im neuen Rahmen etwas anderes. |
 
-- **Anlagegut:** Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. [Nachträgliche Anschaffungskosten](anlagen.md#nachträgliche-anschaffungskosten) lassen sich nicht zurücknehmen.
+- **Anlagegut:** Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. [Nachträgliche Anschaffungskosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) lassen sich nicht zurücknehmen.
 - **Umzug:** Gemeint sind Posten aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md). Sie sind im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet.
 - **Abgeschlossenes Jahr:** Dorthin bucht Haben nichts mehr. Korrigiere etwa mit einer Direktbuchung auf die betroffene Kategorie.
 

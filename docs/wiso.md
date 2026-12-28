@@ -22,7 +22,7 @@ Für ein Einzelunternehmen mit EÜR bietet sich der [Wechsel zum 1. Januar](umzu
 | Originalexporte und PDF-Listen | Unverändert aufbewahren; optional als Originaldateien im Archiv ablegen |
 | Buchungs-CSV (WISO EÜR & Kasse und WISO Steuer, Modul EÜR) | Unter **Einstellungen › Import › WISO** prüfen und unveränderlich als durchsuchbare Archivbelege samt Original-CSV übernehmen; Journalbuchungen entstehen daraus nicht |
 | GoBD-Buchungsliste und SuSa | Unter **Einstellungen › Import › WISO** die beiden CSV-Dateien aus demselben Export abgleichen. Haben zeigt Abweichungen je Konto. |
-| Offene Rechnungen und Eingangsbelege | Kein automatischer WISO-Umzug; vor dem Start einzeln klären. Ein Storno oder eine Korrektur nach dem Start zu einer Rechnung davor übernimmst du als [E-Rechnung](rechnungen.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start) |
+| Offene Rechnungen und Eingangsbelege | Kein automatischer WISO-Umzug; vor dem Start einzeln klären. Ein Storno oder eine Korrektur nach dem Start zu einer Rechnung davor übernimmst du als [E-Rechnung](rechnungen-fremdsystem-storno.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start) |
 
 Den CSV-Export der Buchungen (`Daten Export › Buchungen als CSV-Datei`) aus WISO EÜR & Kasse oder WISO Steuer (Modul EÜR) prüft zuerst ein Testlauf; er zeigt die Summen der Spalten **Soll** und **Haben** und die fehlerhaften Datensätze. Solange er Fehler meldet, ist keine Übernahme möglich: Korrigiere den Export und starte ihn erneut. Der **GoBD-Abgleich** vergleicht je Konto Anfangssalden, Buchungssummen und Endsalden aus Buchungsliste und SuSa. Die Buchungs-CSV enthält kein Rechnungsdatum; das Archivdatum ist das Zahlungsdatum.
 
@@ -84,9 +84,9 @@ Wähle für die gesamte Datei als **Ersten Tag in Haben** den 01.01. des ersten 
 
 **Zugänge und Teilabgänge:** Übernimm die Spalte „Zugänge/Teilabgänge“ nicht pauschal als Zuschlag zu den Anschaffungskosten. Prüfe je Anlage Art und Zeitpunkt der Veränderung, die fortgeführten Kosten und den Buchwert anhand der Details. Unklare Fälle klärst du mit der Steuerberatung, statt den Plan passend zu rechnen.
 
-**GWG und vollständig abgeschriebene Anlagen:** Wähle die Methode nach dem tatsächlichen Abschreibungsplan, nicht allein nach dem WISO-Konto. Vollständig abgeschriebene Anlagen musst du nicht übernehmen, außer einem Firmenwagen oder Fahrrad, das du weiter privat nutzt ([Übernahme](anlagen.md#übernahme-aus-einer-anderen-buchhaltung)); die alten Nachweise bleiben in der Sicherung. Ein GWG aus dem Vorjahr mit positivem Restbuchwert wird vom CSV-Import abgelehnt. Prüfe zuerst, ob die letzte WISO-AfA wirklich gebucht und die Liste danach neu ausgegeben wurde.
+**GWG und vollständig abgeschriebene Anlagen:** Wähle die Methode nach dem tatsächlichen Abschreibungsplan, nicht allein nach dem WISO-Konto. Vollständig abgeschriebene Anlagen musst du nicht übernehmen, außer einem Firmenwagen oder Fahrrad, das du weiter privat nutzt ([Übernahme](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung)); die alten Nachweise bleiben in der Sicherung. Ein GWG aus dem Vorjahr mit positivem Restbuchwert wird vom CSV-Import abgelehnt. Prüfe zuerst, ob die letzte WISO-AfA wirklich gebucht und die Liste danach neu ausgegeben wurde.
 
-**Erinnerungswert 1 €:** Der CSV-Import hat dafür keine Spalte und lehnt bei abgelaufener linearer Nutzungsdauer einen positiven Restbuchwert ab. Setze den Wert nicht künstlich auf 0, sondern übernimm die Anlage [von Hand mit Erinnerungswert](anlagen.md#erinnerungswert); passt der bisherige Plan dazu nicht eindeutig, kläre das mit der Steuerberatung.
+**Erinnerungswert 1 €:** Der CSV-Import hat dafür keine Spalte und lehnt bei abgelaufener linearer Nutzungsdauer einen positiven Restbuchwert ab. Setze den Wert nicht künstlich auf 0, sondern übernimm die Anlage [von Hand mit Erinnerungswert](anlagen-abschreibung.md#erinnerungswert); passt der bisherige Plan dazu nicht eindeutig, kläre das mit der Steuerberatung.
 
 Vergleiche nach der Übernahme Anzahl, Anschaffungskosten und Restbuchwerte mit dem endgültigen Verzeichnis je Anlagengruppe. Was der Import nicht übernimmt und nicht bucht, steht unter [CSV-Import](csv-import.md#anlagen).
 
@@ -100,9 +100,9 @@ Erstelle zum 31.12. eine Liste der noch offenen Ausgangsrechnungen und Eingangsb
 
 Die WISO-Kontaktliste und die Buchungsdateien liefern derzeit keinen importierbaren offenen Posten. Die Übernahme unter **Einstellungen › Import › Offene Posten übernehmen** setzt bereits eingelesene Belegdatensätze voraus.
 
-Kläre vor der ersten Zahlung mit der Steuerberatung, wie diese Posten in Haben erfasst und ausgeglichen werden, besonders bei Teilzahlungen und schon berücksichtigter Vorsteuer. Lege keine alte Rechnung als neue Leistung an und erfinde keine Zahlung für den bereits in WISO bezahlten Teil. Die [Grenzen freier Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) gelten auch beim Umzug: Eine Journalbuchung ersetzt keinen offenen Posten im Nebenbuch.
+Kläre vor der ersten Zahlung mit der Steuerberatung, wie diese Posten in Haben erfasst und ausgeglichen werden, besonders bei Teilzahlungen und schon berücksichtigter Vorsteuer. Lege keine alte Rechnung als neue Leistung an und erfinde keine Zahlung für den bereits in WISO bezahlten Teil. Die [Grenzen freier Buchungen](buchhaltung-manuell.md) gelten auch beim Umzug: Eine Journalbuchung ersetzt keinen offenen Posten im Nebenbuch.
 
-Die laufenden Werte entstehen aus der Buchhaltung in Haben; [EÜR](auswertungen.md#eür-nach-zufluss-und-abfluss) und [Voranmeldung](umsatzsteuer.md#wie-die-kennzahlen-entstehen) rechnen aus dem Journal.
+Die laufenden Werte entstehen aus der Buchhaltung in Haben; [EÜR](auswertungen-euer.md#eür-nach-zufluss-und-abfluss) und [Voranmeldung](umsatzsteuer.md#wie-die-kennzahlen-entstehen) rechnen aus dem Journal.
 
 ## Vor dem endgültigen Wechsel
 

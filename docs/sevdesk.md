@@ -95,7 +95,7 @@ Haben legt jeden Artikel einmal an; ein weiterer Abruf überspringt ihn, auch we
 
 Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten und Kontakte ohne Kategorie kommen als Kunde an, mit Hinweis: Prüfe sie unter **Kontakte**. Ein erneuter Abruf ergänzt eine eindeutige Rolle, entfernt aber keine. Die Kundennummer aus sevDesk wird Kundennummer, die eigene Nummer eines Lieferanten nicht.
 
-**Debitor und Kreditor** (DATEV-Personenkonten) übernimmt Haben, damit der [DATEV-Export](exporte.md#personenkonten) dieselben Nummern nennt wie der alte Stand bei der Steuerberatung. Haben setzt eine Nummer nur, wenn der Kontakt noch keine hat, sie im [Bereich](kontakte.md) liegt und kein anderer Kontakt sie trägt, trug oder mit ihr exportiert wurde; sonst nennt der Abruf Kontakt und Grund, und du entscheidest unter **Kontakte**, mit der Steuerberatung. Nummern gelöschter Kontakte hält Haben frei, weil bei der Steuerberatung noch Buchungen darunter stehen.
+**Debitor und Kreditor** (DATEV-Personenkonten) übernimmt Haben, damit der [DATEV-Export](exporte-personenkonten.md#personenkonten) dieselben Nummern nennt wie der alte Stand bei der Steuerberatung. Haben setzt eine Nummer nur, wenn der Kontakt noch keine hat, sie im [Bereich](kontakte-felder.md#nummern) liegt und kein anderer Kontakt sie trägt, trug oder mit ihr exportiert wurde; sonst nennt der Abruf Kontakt und Grund, und du entscheidest unter **Kontakte**, mit der Steuerberatung. Nummern gelöschter Kontakte hält Haben frei, weil bei der Steuerberatung noch Buchungen darunter stehen.
 
 ### Weitere Kontaktfelder
 
@@ -105,11 +105,11 @@ Die **Käuferreferenz** wird Leitweg-ID, wenn sie die Form einer Leitweg-ID hat 
 
 Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage oder über dem eigenen Zahlungsziel des Kunden. Skonto eines reinen Lieferanten bleibt im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-ueberweisen.md#überweisen-sepa-datei) vor.
 
-Für Behörde, Rabatt und BIC hat der Kontakt in Haben kein Feld. **Zahlungsziel** und Mandatsreferenz übernimmt Haben nicht an den Kontakt; ein abweichendes [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) trägst du dort selbst ein. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+Für Behörde, Rabatt und BIC hat der Kontakt in Haben kein Feld. **Zahlungsziel** und Mandatsreferenz übernimmt Haben nicht an den Kontakt; ein abweichendes [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) trägst du dort selbst ein. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte-bankdaten.md#sepa-lastschriftmandate)).
 
 ### E-Mail-Adressen, Telefonnummern und Webseiten
 
-Haben übernimmt alle gültigen, je Art höchstens fünf, die Hauptadresse zuerst; was fehlt, nennt der Abruf, wenn er den Kontakt ergänzt oder dem Kontakt die Art ganz fehlt. Die Art in sevDesk bestimmt den Zweck in Haben und damit, [wohin Rechnungen, Mahnungen und Angebote gehen](kontakte.md):
+Haben übernimmt alle gültigen, je Art höchstens fünf, die Hauptadresse zuerst; was fehlt, nennt der Abruf, wenn er den Kontakt ergänzt oder dem Kontakt die Art ganz fehlt. Die Art in sevDesk bestimmt den Zweck in Haben und damit, [wohin Rechnungen, Mahnungen und Angebote gehen](kontakte-felder.md#e-mail):
 
 | Art in sevDesk | E-Mail in Haben | Telefon in Haben |
 | --- | --- | --- |
@@ -175,7 +175,7 @@ sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Ums
 | eigene Steuerart | Kennzahlen der Steuerart |
 | alles andere | Andere Sätze |
 
-„Nicht im Inland steuerbare Leistung“ kann in sevDesk auch eine Ausfuhrlieferung sein, die in Kz 43 gehört: Vergleiche solche Rechnungen mit der übermittelten Voranmeldung. Im [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt Reverse Charge nach § 13b als Inlandsumsatz; „Nicht im Inland steuerbare Leistung“, § 18b und One Stop Shop bleiben ungeklärt, weil der Leistungsort im Ausland nicht bestätigt ist.
+„Nicht im Inland steuerbare Leistung“ kann in sevDesk auch eine Ausfuhrlieferung sein, die in Kz 43 gehört: Vergleiche solche Rechnungen mit der übermittelten Voranmeldung. Im [Gesamtumsatz nach § 19 UStG](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) zählt Reverse Charge nach § 13b als Inlandsumsatz; „Nicht im Inland steuerbare Leistung“, § 18b und One Stop Shop bleiben ungeklärt, weil der Leistungsort im Ausland nicht bestätigt ist.
 
 **Ausgaben:** Vorsteuer Kz 66 wie im Beleg. Reverse Charge nach § 13b Abs. 2 UStG mit Vorsteuerabzug zählt in Kz 84, 85 und 67 (auch Umsätze nach § 13b Abs. 2 Nr. 3, die eigentlich in Kz 73/74 gehören), Reverse Charge nach § 13b Abs. 1 für EU-Umsätze in Kz 46, 47 und 67. Innergemeinschaftliche Erwerbe und Reverse Charge ohne Vorsteuerabzug haben noch keine eigenen Kennzahlen.
 
@@ -223,7 +223,7 @@ Zu jedem Bankkonto in Haben, das zu einem Zahlungskonto in sevDesk passt (gleich
 | **Weicht ab** | Den Kontoauszug zum Stichtag prüfen |
 | **Unsicher**, mit Grund (frühe Umsätze fehlen, Fremdwährung, kein Anfangssaldo in Haben …) | Den Kontoauszug zum Stichtag prüfen |
 
-**Bestätigen** übernimmt den Stand aus sevDesk, **Betrag festlegen** den vom Kontoauszug (bei Fremdwährung in Euro zum Stichtag). Gebucht wird nichts. Ohne Kontoauszug mit Salden rechnet Haben den Saldo des Kontos aus diesem Stand und den Umsätzen danach, außer bei einem Privatkonto ([Anfangsbestand](bank-von-hand.md#anfangsbestand)). Bei GmbH und UG schlägt Haben den Bestand in der [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) vor, private Konten nicht; **In die Buchung übernehmen** ergänzt das Formular, gebucht wird erst mit **Buchen**. Steht schon eine Eröffnung aus dem DATEV-Stapel, entfällt der Vorschlag.
+**Bestätigen** übernimmt den Stand aus sevDesk, **Betrag festlegen** den vom Kontoauszug (bei Fremdwährung in Euro zum Stichtag). Gebucht wird nichts. Ohne Kontoauszug mit Salden rechnet Haben den Saldo des Kontos aus diesem Stand und den Umsätzen danach, außer bei einem Privatkonto ([Anfangsbestand](bank-von-hand.md#anfangsbestand)). Bei GmbH und UG schlägt Haben den Bestand in der [Eröffnungsbuchung](gmbh-abschluss-eroeffnung.md#saldenvortrag-und-eröffnung-gmbh-und-ug) vor, private Konten nicht; **In die Buchung übernehmen** ergänzt das Formular, gebucht wird erst mit **Buchen**. Steht schon eine Eröffnung aus dem DATEV-Stapel, entfällt der Vorschlag.
 
 ### Tags, Kontaktfelder und Verlauf
 
@@ -231,7 +231,7 @@ Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) k
 
 Die Tags deiner Kontakte übernimmt Haben zusätzlich als [Tags am Kontakt](kontakte.md#tags). Tags an Belegen und Aufträgen bleiben im Archiv, ebenso die an Ansprechpartnern, die in Haben keine eigenen Kontakte sind.
 
-Notizen an deinen Kontakten übernimmt Haben zusätzlich als [Notizen am Kontakt](kontakte.md#notizen), mit der Zeit aus sevDesk und dem Vermerk „aus sevDesk“. Notizen an Belegen und Aufträgen, die Einträge von sevDesk selbst und Notizen an Personen, die in Haben keine eigenen Kontakte sind, bleiben im Archiv.
+Notizen an deinen Kontakten übernimmt Haben zusätzlich als [Notizen am Kontakt](kontakte-notizen.md#notizen), mit der Zeit aus sevDesk und dem Vermerk „aus sevDesk“. Notizen an Belegen und Aufträgen, die Einträge von sevDesk selbst und Notizen an Personen, die in Haben keine eigenen Kontakte sind, bleiben im Archiv.
 
 - **Weiterer Abruf der Notizen:** Er bringt neue Notizen, keine doppelt und keine, die du in Haben gelöscht hast. Änderst du eine Notiz später in sevDesk, folgt Haben dem neuen Text, solange du sie in Haben nicht selbst geändert hast.
 - **Weiterer Abruf der Tags:** Er ergänzt neue Zuordnungen aus sevDesk, bei einem umbenannten Tag am neuen Namen. Was du in Haben entfernt, zusammengeführt oder gelöscht hast, holt er nicht zurück. Trägt in sevDesk ein weiterer Kontakt einen Tag, den es in Haben so nicht mehr gibt, steht er unter den offenen Punkten. Von Hand vergebene Tags bleiben.
@@ -252,7 +252,7 @@ Notizen an deinen Kontakten übernimmt Haben zusätzlich als [Notizen am Kontakt
 Nach dem Abruf oder der Übernahme einer [Sicherung aus der Web-Oberfläche](#sicherung-aus-der-web-oberfläche) zeigt der Schritt darunter **Kopf- und Fußtexte übernehmen**: jede Vorlage für Belege mit Art, Belegart, Text ohne HTML und der Angabe, ob sie in sevDesk Vorgabe war. Hake an, was du brauchst, und klicke **Als Textbausteine übernehmen**; die Texte stehen danach unter [Textbausteine](rechnungen-texte.md#textbausteine).
 
 - **Kein Standard:** Haben macht keinen Text von selbst zum [Standard einer Belegart](rechnungen-texte.md#standard-je-belegart), auch keine Vorgabe aus sevDesk.
-- **Platzhalter** wie `[%KONTAKTPERSON%]` bleiben als Text stehen, und die Vorschau nennt sie. Ersetze sie im Textbaustein durch [Platzhalter von Haben](rechnungen-texte.md#platzhalter) oder festen Text.
+- **Platzhalter** wie `[%KONTAKTPERSON%]` bleiben als Text stehen, und die Vorschau nennt sie. Ersetze sie im Textbaustein durch [Platzhalter von Haben](rechnungen-platzhalter.md#platzhalter) oder festen Text.
 - **Von Hand:** Texte über 2000 Zeichen, Bezeichnungen über 200 Zeichen und Vorlagen ohne Bezeichnung übernimmt Haben nicht. Vorlagen ohne Text stehen als **Nicht nötig** in der Liste.
 - **Nur im Archiv** bleiben Vorlagen für E-Mails und Signaturen.
 - **Weitere Übernahme:** Übernommene Texte legt Haben nicht noch einmal an und lässt sie so, wie du sie geändert hast. Ein gelöschter Textbaustein steht wieder zur Auswahl.
@@ -273,9 +273,9 @@ Eine Vorlage für wiederkehrende Belege wird ein [Dauerbeleg](belege-dauerbelege
 
 ### Wiederkehrende Rechnungen
 
-Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen), **pausiert**, mit „Als Entwurf anlegen“, ohne E-Mail und mit Zahlungsart Überweisung, gleich welchen Status sie in sevDesk hatte. Vor dem Aktivieren:
+Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, mit „Als Entwurf anlegen“, ohne E-Mail und mit Zahlungsart Überweisung, gleich welchen Status sie in sevDesk hatte. Vor dem Aktivieren:
 
-1. **Platzhalter** wie `[%KONTAKTPERSON%]` ersetzen: Haben übernimmt sie als Text und listet sie auf der Seite der Vorlage; nimm die [Platzhalter von Haben](rechnungen.md#wiederkehrende-rechnungen) oder festen Text.
+1. **Platzhalter** wie `[%KONTAKTPERSON%]` ersetzen: Haben übernimmt sie als Text und listet sie auf der Seite der Vorlage; nimm die [Platzhalter von Haben](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen) oder festen Text.
 2. **Leistungszeitraum** prüfen: Haben liest an den erzeugten Rechnungen ab, ob vorschüssig oder nachfällig. Ist es unklar, setze ihn selbst.
 3. **Nächste Rechnung am** prüfen: Ein Termin in der Vergangenheit holt die verpassten Termine nach.
 4. Die Vorlage in sevDesk deaktivieren, dann in Haben unter **Am Termin** **Vorlage aktiv** anhaken.
@@ -288,7 +288,7 @@ Haben archiviert sie unter **Archiv › Auftragsdokumente**, auch Entwürfe und 
 
 ### Mahnungen
 
-Haben archiviert jede gespeicherte Mahnstufe mit Datum, Frist, gemahntem Betrag und PDF; die gemahnte Rechnung zeigt sie unter **Mahnungen**. Mahnungen sind keine Forderung und zählen in keiner Summe. Bei einer übernommenen offenen Rechnung zählt die höchste Stufe im [Mahnwesen](rechnungen-zahlung.md#mahnwesen): Stufe 1 als Zahlungserinnerung, jede höhere als 1. Mahnung; danach schlägt Haben die letzte Mahnung vor. Mahngebühren und Zinsen übernimmt Haben nicht.
+Haben archiviert jede gespeicherte Mahnstufe mit Datum, Frist, gemahntem Betrag und PDF; die gemahnte Rechnung zeigt sie unter **Mahnungen**. Mahnungen sind keine Forderung und zählen in keiner Summe. Bei einer übernommenen offenen Rechnung zählt die höchste Stufe im [Mahnwesen](rechnungen-mahnen.md#mahnen): Stufe 1 als Zahlungserinnerung, jede höhere als 1. Mahnung; danach schlägt Haben die letzte Mahnung vor. Mahngebühren und Zinsen übernimmt Haben nicht.
 
 ### Übermittelte Voranmeldungen
 
@@ -316,7 +316,7 @@ Umsatzsteuer an das und Erstattungen vom Finanzamt stehen nur im Gewinn von sevD
 
 ## Schritt 4: Anlagen übernehmen
 
-Mit verbundenem Token schlägt Haben jede Anlage aus sevDesk zur [Übernahme mit Restbuchwert](anlagen.md#übernahme-aus-lexoffice) vor. Gebucht wird nichts, bis du die AfA des Jahres buchst.
+Mit verbundenem Token schlägt Haben jede Anlage aus sevDesk zur [Übernahme mit Restbuchwert](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung) vor. Gebucht wird nichts, bis du die AfA des Jahres buchst.
 
 1. **Ersten Tag in Haben** wählen: ein 1. Januar, beim Wechsel unter dem Jahr der 1. Januar des Wechseljahrs. Der Restbuchwert gilt zum Vortag.
 2. **Anlagen abrufen.** Die Liste zeigt Anschaffung, Kosten, Restbuchwert und die Art in Haben.
@@ -327,12 +327,12 @@ sevDesk schreibt linear ab oder, bei Nutzungsdauer 0, sofort als GWG ([sevDesk: 
 | In sevDesk | Vorschlag in Haben |
 | --- | --- |
 | Nutzungsdauer über 0, Restbuchwert über 0 | Übernehmen, linear über die restliche Nutzungsdauer |
-| GWG, voll abgeschrieben oder vor dem 1. Januar verkauft | Nicht nötig, außer ein Firmenwagen oder Fahrrad, das du weiter privat nutzt: dann mit **Anlage übernehmen** und Restbuchwert 0 € ([Übernahme](anlagen.md#übernahme-aus-einer-anderen-buchhaltung)) |
+| GWG, voll abgeschrieben oder vor dem 1. Januar verkauft | Nicht nötig, außer ein Firmenwagen oder Fahrrad, das du weiter privat nutzt: dann mit **Anlage übernehmen** und Restbuchwert 0 € ([Übernahme](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung)) |
 | Im Wechseljahr bis zum [Stichtag der offenen Posten](umzug.md#stichtag) angeschafft | Übernehmen zum Anschaffungstag ohne Beleg (Vorsteuer steht schon in sevDesk), AfA ab dem Anschaffungsmonat ([§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)), GWG ganz im Anschaffungsjahr ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)) |
 | Am Tag nach dem Stichtag der offenen Posten oder danach angeschafft | Von Hand: als Beleg mit der Kategorie Anlagegut |
 | Gebäude, unbekannter Status, GWG über 800 €, Kaufpreis und gebuchter Betrag verschieden | Von Hand mit **Anlage übernehmen** |
 
-Die Art folgt aus dem Buchungskonto (Pkw wird **Fahrzeug**); wo Haben sie nicht erkennt, wählst du sie, das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). Hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Einen Verkauf am 1. Januar oder danach trägst du auf der Seite der Anlage ein. Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs; in der zusammengeführten EÜR zählt sie nur aus Haben. Ist für das Jahr schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme ([CSV-Import](csv-import.md#was-der-import-ablehnt)).
+Die Art folgt aus dem Buchungskonto (Pkw wird **Fahrzeug**); wo Haben sie nicht erkennt, wählst du sie, das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen-abschreibung.md#art-und-abschreibung)). Hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Einen Verkauf am 1. Januar oder danach trägst du auf der Seite der Anlage ein. Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs; in der zusammengeführten EÜR zählt sie nur aus Haben. Ist für das Jahr schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme ([CSV-Import](csv-import.md#was-der-import-ablehnt)).
 
 ## Schritt 3, 5 und 6
 

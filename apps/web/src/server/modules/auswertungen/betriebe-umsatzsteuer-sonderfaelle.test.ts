@@ -928,7 +928,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     60_000,
   );
 
-  // Review Runde 4, 2 (Gegenprobe Soll zu docs/buchhaltung.md:397): Bei Soll bucht das Journal den gehaltenen Betrag selbst
+  // Review Runde 4, 2 (Gegenprobe Soll zu docs/buchhaltung-betriebe-steuer.md, „Kz 43 und 48“): Bei Soll bucht das Journal den gehaltenen Betrag selbst
   // („Umsatzsteuer bis zur Rückzahlung“, withAdvanceVatChange), mit der KOST1 nach den Erlösen der Rechnung (Lehre 80 %,
   // PV 20 %), nicht nach der Korrektur, die mindert. Von Hand: Oktober Korrektur der PV −200 € und gehalten +200 €, beides PV:
   // 0 je Gruppe; November Rückzahlung PV −200 €.

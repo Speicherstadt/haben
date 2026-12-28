@@ -33,7 +33,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 
 Im Umzug fragt Haben zuerst, ob du die Public API hast, und zeigt dann die Schritte dieses Wegs; „Nein oder weiß ich nicht“ führt zur Sicherung aus der Web-Oberfläche. Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
 
-Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen.md#übernahme-aus-lexoffice), [CSV-Import](csv-import.md#anlagen)). Angebote, Aufträge, Lieferscheine und Mahnungen übernimmt Haben nicht.
+Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import.md#anlagen)). Angebote, Aufträge, Lieferscheine und Mahnungen übernimmt Haben nicht.
 
 Unter **Archiv › Belege** öffnest du die PDFs und Bilder übernommener Belege in der [Seitenansicht](belege-pruefen.md#seitenansicht-im-archiv).
 
@@ -89,7 +89,7 @@ Die Prüfungen „Belege und Rechnungen per API abgerufen“ und „Jeder Beleg 
 
 Füge den API-Schlüssel ein und klicke **Prüfen und speichern**; klappt das, steht der Firmenname aus Lexware Office da. Nach dem Umzug löschst du ihn mit **Schlüssel entfernen** und widerrufst ihn in Lexware Office. **Alles abrufen** holt dann:
 
-1. **Kontakte** mit Rolle (ohne Rolle als Kunde), Kunden- und Lieferantennummer, Rechnungsadresse, erster E-Mail-Adresse und USt-IdNr.; weitere Lieferadressen als [Lieferanschriften](kontakte.md#lieferanschriften). Archivierte Kontakte kommen archiviert an. Einen gleichnamigen Kontakt verknüpft Haben, ohne Lieferadressen dazuzunehmen.
+1. **Kontakte** mit Rolle (ohne Rolle als Kunde), Kunden- und Lieferantennummer, Rechnungsadresse, erster E-Mail-Adresse und USt-IdNr.; weitere Lieferadressen als [Lieferanschriften](kontakte-ansprechpartner.md#lieferanschriften). Archivierte Kontakte kommen archiviert an. Einen gleichnamigen Kontakt verknüpft Haben, ohne Lieferadressen dazuzunehmen.
 2. **Artikel** in den Artikelkatalog, archivierte archiviert. Einen Artikel mit gleicher Artikelnummer (ohne Nummer: gleicher Bezeichnung) verknüpft Haben, statt ihn zu ändern. Artikel mit unbekannter [Einheit](csv-import.md#artikel) oder anderem Steuersatz als 19, 7 und 0 % stehen bei den offenen Punkten.
 3. **Belegliste:** Ausgangsrechnungen, Gutschriften und Abschlagsrechnungen aus dem Rechnungsmodul sowie Einnahme- und Ausgabebelege samt Gutschriften aus der Buchhaltung, archiviert und nicht archiviert.
 4. **Belege und Dateien:** Details, Zahlungen, Original-PDF, bei E-Rechnungen das XML und bei Buchhaltungsbelegen alle Anhänge, dazu die Namen der Kategorien.
@@ -102,7 +102,7 @@ Bei Schlussrechnungen rechnet Haben die verrechneten Abschläge je Steuersatz he
 - **Keine Bankumsätze:** Kontoauszüge holst du bei der Bank.
 - **Keine [Buchungen ohne Beleg](#buchungen-ohne-beleg):** nur über das Skript.
 - **Keine übermittelten Voranmeldungen** und keine ELSTER-Protokolle.
-- **Kein Anlagenverzeichnis:** Anlagen trägst du unter **Anlagen › Anlage übernehmen** ein ([Anlagen und AfA](anlagen.md#übernahme-aus-lexoffice)).
+- **Kein Anlagenverzeichnis:** Anlagen trägst du unter **Anlagen › Anlage übernehmen** ein ([Anlagen und AfA](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung)).
 
 ## Schritt 3 bis 5
 

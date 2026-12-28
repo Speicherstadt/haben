@@ -62,7 +62,7 @@ Ein Layout ist Code, den Haben auf dem Server ausführt; hochladen kann nur, wer
 
 ## Abwärtskompatibilität
 
-Ein eigenes Layout soll mit jeder neuen Version von Haben weiter funktionieren. Jedes Layout gehört zu einer Version des Feldvertrags (heute Version 1). Neue Felder kommen nur dazu; ein Feld fällt nicht weg, wird nicht umbenannt und wechselt nicht den Typ. Was ein neues Feld enthält, zeigt ein eigenes Layout erst, wenn du es dort einbaust: Eine [Textzeile](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise) etwa fehlt ohne `textAfterBlocks` im PDF, in der E-Rechnung steht sie trotzdem. Lässt sich ein Bruch nicht vermeiden, gibt es eine neue Version, und Layouts der alten bekommen ihre Daten weiter im alten Format.
+Ein eigenes Layout soll mit jeder neuen Version von Haben weiter funktionieren. Jedes Layout gehört zu einer Version des Feldvertrags (heute Version 1). Neue Felder kommen nur dazu; ein Feld fällt nicht weg, wird nicht umbenannt und wechselt nicht den Typ. Was ein neues Feld enthält, zeigt ein eigenes Layout erst, wenn du es dort einbaust: Eine [Textzeile](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise) etwa fehlt ohne `textAfterBlocks` im PDF, in der E-Rechnung steht sie trotzdem. Lässt sich ein Bruch nicht vermeiden, gibt es eine neue Version, und Layouts der alten bekommen ihre Daten weiter im alten Format.
 
 ## Felder
 

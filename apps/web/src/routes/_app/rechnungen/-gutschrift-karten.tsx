@@ -19,7 +19,7 @@ export function SelfBillingDetails({ form, data }: { form: SelfBillingForm; data
       <p className="hint">
         Du schreibst die Rechnung deines Lieferanten selbst und bezahlst sie. Das müsst ihr vorher vereinbart haben, sonst gilt sie nicht als Rechnung und du
         bekommst keine Vorsteuer zurück. Nicht für Leistungen nach § 13b UStG, etwa Bauleistungen an Bauunternehmen.{" "}
-        <NewTabLink href="https://haben.app/rechnungen.html#gutschrift-an-einen-lieferanten">Mehr zur Gutschrift</NewTabLink>
+        <NewTabLink href="https://haben.app/rechnungen-gutschrift.html#gutschrift-an-lieferanten">Mehr zur Gutschrift</NewTabLink>
       </p>
       <EditorHeaderGrid>
         <Field label="Lieferant" error={check.error("contact") ?? data.supplierProblems[fields.contactId]} className="ek-kunde">

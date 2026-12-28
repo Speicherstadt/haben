@@ -31,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Status in der Liste, wenn nur die Entnahme be
       audit_log, audit_chain cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland) values (1, 'Testfirma', 'soll', 'SKR03', 'BY')`;
 
-    // Januar 2018, 7 Jahre: Ende 2024 voll abgeschrieben; mit Restbuchwert 0 € übernommen (docs/anlagen.md, Übernahme)
+    // Januar 2018, 7 Jahre: Ende 2024 voll abgeschrieben; mit Restbuchwert 0 € übernommen (docs/anlagen-uebernehmen.md, Übernahme)
     await assets.createAsset(actor, {
       name: "E-Bike",
       kind: "transport",

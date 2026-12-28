@@ -397,7 +397,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer-Umsätze in Kz 48 (Postgres)
 
   /*
    * GmbH und UG (Verfahren deferred, #750): Der Ersatz einer stornierten Schlussrechnung übernimmt deren Zahlungen, das
-   * Papierstorno eröffnet keine Erstattung (docs/rechnungen.md, „Schlussrechnung bei GmbH und UG ersetzen“). Das Bezahlte
+   * Papierstorno eröffnet keine Erstattung (docs/rechnungen-abschlaege.md, „Schlussrechnung ersetzen“). Das Bezahlte
    * hält Kz 48 deshalb nur bis zum Leistungstag des Ersatzes, wie die Anzahlung bei einer neuen Schlussrechnung
    */
   for (const [kontenrahmen, versteuerung] of [

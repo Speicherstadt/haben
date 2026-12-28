@@ -20,7 +20,7 @@ In dieser Reihenfolge kommst du am schnellsten zu einer vollständigen Buchhaltu
 5. **Nächste Rechnungsnummer setzen** ([Rechnungsnummern](#rechnungsnummern)).
 6. **Hersteller-ID und ELSTER-Zertifikat gleich jetzt beantragen:** Beides dauert Tage bis Wochen ([Was du brauchst](einrichtung-elster.md#was-du-brauchst)).
 7. **ELSTER einrichten,** wenn beides da ist: ERiC laden, Hersteller-ID eintragen, Datenschutzhinweise bestätigen, Zertifikat hochladen, eine Voranmeldung mit „Nur prüfen“ und dann als Testübermittlung schicken ([Schritte](einrichtung-elster.md#schritte)).
-8. **Anlage EÜR vorbereiten:** Art des Betriebs eintragen und die Einkunftsart prüfen ([Jahreserklärungen](jahreserklaerung.md)).
+8. **Anlage EÜR vorbereiten:** Art des Betriebs eintragen und die Einkunftsart prüfen ([Jahreserklärungen](jahreserklaerung.md#angaben-für-die-anlage-eür)).
 9. **Bank verbinden** (automatischer Abruf) oder ersten Kontoauszug importieren ([Bank](bank.md)).
 10. Optional: **KI-Auslesung** für Belege einschalten, mit Claude oder einem Modell über eine OpenAI-kompatible Schnittstelle, selbst betrieben oder ein Cloud-Dienst wie OpenRouter ([KI-Auslesung](#ki-auslesung-von-belegen)).
 11. Optional: deine **Steuerberatung** mit einem [eigenen Zugang](#zugang-für-die-steuerberatung) einladen.
@@ -130,7 +130,7 @@ Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen
 
     | Menüpunkt | Fällt auch weg |
     | --- | --- |
-    | Angebote | der Hinweis auf [ablaufende Angebote](angebote.md#nachfassen) unter **Zu erledigen** |
+    | Angebote | der Hinweis auf [ablaufende Angebote](angebote-versenden.md#nachfassen) unter **Zu erledigen** |
     | Auftragsbestätigungen | die Knöpfe zur Auftragsbestätigung am Angebot |
     | Lieferscheine | „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung, und solange es noch keinen Lieferschein gibt, „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot |
     | Artikel | die Rabatte auf Artikel am Kontakt |
@@ -183,7 +183,7 @@ Haben lässt sich auf Handy und Rechner wie eine App installieren (Progressive W
 | iPhone und iPad | Haben in Safari öffnen, **Teilen › Zum Home-Bildschirm** |
 
 - **Kurzbefehle:** Die installierte App bringt **Beleg hochladen** und **Neue Rechnung** mit: am Handy lange auf das Symbol drücken, am Rechner mit der rechten Maustaste.
-- **Teilen:** Unter Android steht Haben außerdem im **Teilen-Menü**: Ein PDF oder Foto aus einer anderen App teilst du direkt als Beleg ([Belege](belege.md)). Safari auf iPhone und iPad bietet das Teilen an Web-Apps nicht an; dort lädst du Belege in Haben hoch oder nimmst sie mit der Kamera auf. Aus Haben hinaus teilst du [Rechnungen und Angebote](rechnungen.md#teilen).
+- **Teilen:** Unter Android steht Haben außerdem im **Teilen-Menü**: Ein PDF oder Foto aus einer anderen App teilst du direkt als Beleg ([Belege](belege.md)). Safari auf iPhone und iPad bietet das Teilen an Web-Apps nicht an; dort lädst du Belege in Haben hoch oder nimmst sie mit der Kamera auf. Aus Haben hinaus teilst du [Rechnungen und Angebote](rechnungen-liste.md#teilen).
 
 Die App ist dieselbe Seite wie im Browser und speichert nichts auf dem Gerät zwischen. Sie braucht also eine Verbindung zu deinem Server, und die Anmeldung mit Passkey gilt auch dort. Installieren lässt sich Haben nur über HTTPS, wie es die [Installation](installation.md) einrichtet.
 
@@ -211,19 +211,19 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | WEEE-Reg.-Nr. | Optional, für alle Rechtsformen: die Registrierungsnummer bei der Stiftung ear ([§ 6 ElektroG](https://www.gesetze-im-internet.de/elektrog_2015/__6.html), z. B. `DE 12345678`), nötig, wenn du Elektrogeräte in Verkehr bringst. Steht im Fuß der Belege und in der E-Rechnung, siehe [Fußzeile](beleggestaltung.md#fußzeile). Festgeschriebene Rechnungen behalten ihren Stand; leer = nichts davon |
 | Finanzamt | Name des Finanzamts, steht auf der [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung). Haben trägt ihn aus der Steuernummer ein, im Wortlaut der Finanzamtsliste von ELSTER, und sperrt das Feld; von Hand nur, solange Haben die Steuernummer keinem Finanzamt zuordnen kann. Das Empfänger-Finanzamt der Voranmeldung leitet Haben aus der Steuernummer ab |
 | Telefon | Auf der Rechnung; für XRechnung Pflicht; mit dem [Antrag auf Anpassung der Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen) an das Finanzamt für Rückfragen |
-| Bank, IBAN, BIC | Zahlungsangaben auf der Rechnung. Die IBAN ist Pflicht zum Festschreiben; deutsche IBANen stehen beim Tippen gleich in Vierergruppen, das Feld nimmt nach dem Ländercode nur Ziffern und höchstens die zweiundzwanzig Zeichen einer deutschen IBAN an, und Haben prüft Form und Prüfziffer (ISO 13616) beim Speichern. Weitere Konten für einzelne Rechnungen oder Kunden: [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) |
-| Kontoinhaber | Nur nötig, wenn das Konto nicht auf den Firmennamen läuft. Steht im GiroCode, in der Fußzeile und in der E-Rechnung (BT-85); leer = Firmenname. Höchstens 70 Zeichen, siehe [GiroCode](rechnungen-zahlung.md#girocode) |
-| Gläubiger-ID | Nur für [SEPA-Lastschriften](kontakte.md#sepa-lastschriftmandate) nötig. Die Bundesbank vergibt sie auf Antrag; 18 Stellen wie `DE98ZZZ09999999999` |
+| Bank, IBAN, BIC | Zahlungsangaben auf der Rechnung. Die IBAN ist Pflicht zum Festschreiben; deutsche IBANen stehen beim Tippen gleich in Vierergruppen, das Feld nimmt nach dem Ländercode nur Ziffern und höchstens die zweiundzwanzig Zeichen einer deutschen IBAN an, und Haben prüft Form und Prüfziffer (ISO 13616) beim Speichern. Weitere Konten für einzelne Rechnungen oder Kunden: [Zahlungskonto](rechnungen-zahlungswege.md#zahlungskonto) |
+| Kontoinhaber | Nur nötig, wenn das Konto nicht auf den Firmennamen läuft. Steht im GiroCode, in der Fußzeile und in der E-Rechnung (BT-85); leer = Firmenname. Höchstens 70 Zeichen, siehe [GiroCode](rechnungen-zahlungswege.md#girocode) |
+| Gläubiger-ID | Nur für [SEPA-Lastschriften](kontakte-bankdaten.md#sepa-lastschriftmandate) nötig. Die Bundesbank vergibt sie auf Antrag; 18 Stellen wie `DE98ZZZ09999999999` |
 | Rechtsform | Einzelunternehmen, e.K., GbR (mit EÜR), GmbH oder UG (haftungsbeschränkt), siehe [unten](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
 | Einkunftsart | Im Einzelunternehmen und in der GbR: selbständige Arbeit oder Gewerbebetrieb; bei e.K. Gewerbebetrieb. Für die Anlage EÜR und die Gewerbesteuer, siehe [Jahreserklärungen](jahreserklaerung.md) |
-| Sitz bzw. Handelsniederlassung, Registergericht, Registernummer | Bei e.K. siehe [eingetragene Kaufleute](#eingetragene-kaufleute-ek). Bei GmbH und UG im Abschnitt **Handelsregister und Geschäftsführung**: wie im Registerauszug, etwa „Amtsgericht Bremen“ und „HRB 12345 HB“. Sie gehören in den Jahresabschluss (§ 264 Abs. 1a HGB), stehen auf der [Bilanz zur Hinterlegung](gmbh-abschluss.md#hinterlegung-beim-unternehmensregister-gmbh-und-ug) und auf jedem Geschäftsbrief (siehe [Pflichtangaben einer GmbH oder UG](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)). Sitz laut Gesellschaftsvertrag; leer = Ort der Anschrift |
+| Sitz bzw. Handelsniederlassung, Registergericht, Registernummer | Bei e.K. siehe [eingetragene Kaufleute](#eingetragene-kaufleute-ek). Bei GmbH und UG im Abschnitt **Handelsregister und Geschäftsführung**: wie im Registerauszug, etwa „Amtsgericht Bremen“ und „HRB 12345 HB“. Sie gehören in den Jahresabschluss (§ 264 Abs. 1a HGB), stehen auf der [Bilanz zur Hinterlegung](gmbh-abschluss-hinterlegung.md#hinterlegung-beim-unternehmensregister-gmbh-und-ug) und auf jedem Geschäftsbrief (siehe [Pflichtangaben einer GmbH oder UG](rechnungen-festschreiben.md#pflichtangaben-einer-gmbh-oder-ug)). Sitz laut Gesellschaftsvertrag; leer = Ort der Anschrift |
 | Geschäftsführer | Nur GmbH und UG: alle Geschäftsführer, einer je Zeile, mit Familiennamen und mindestens einem ausgeschriebenen Vornamen, etwa „Erika Mustermann“ (§ 35a Abs. 1 GmbHG). Stehen im Fuß von Rechnung, Angebot, Mahnung und Lieferschein und unter E-Mails an Kunden |
 | Vorsitz des Aufsichtsrats | Nur, wenn die Gesellschaft einen Aufsichtsrat mit Vorsitz gebildet hat; sonst leer lassen |
 | Kontenrahmen | SKR03 oder SKR04, siehe unten |
 | Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage); für einzelne Kunden am Kontakt änderbar (siehe [Zahlungsziel vom Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden)) |
 | Skonto | Vorgabe für neue Rechnungen, bis zu drei Stufen aus Satz und Frist in Tagen, z. B. 2 % in 10 Tagen; am Kunden und in der Rechnung änderbar (siehe [Skonto](rechnungen-zahlung.md#skonto)) |
 | Standardformat für Rechnungen | ZUGFeRD (PDF mit eingebettetem XML), XRechnung (CII) oder XRechnung (UBL). Vorgabe für neue Rechnungen |
-| Zahlungslink, Beschriftung des Zahlungslinks | Optional: Link zu PayPal.me oder einem anderen Zahlungsdienst als zweiter QR-Code auf Rechnung und Mahnung, siehe [Zahlungslink](rechnungen-zahlung.md#zahlungslink) |
+| Zahlungslink, Beschriftung des Zahlungslinks | Optional: Link zu PayPal.me oder einem anderen Zahlungsdienst als zweiter QR-Code auf Rechnung und Mahnung, siehe [Zahlungslink](rechnungen-zahlungswege.md#zahlungslink) |
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |
 | Versteuerung | Ist oder Soll, siehe unten |
 | Kleinunternehmer nach § 19 UStG | Haken setzen, wenn du die Kleinunternehmerregelung nutzt, siehe unten |
@@ -236,7 +236,7 @@ Fehlt einer GmbH oder UG etwas davon, zeigt das Formular im Abschnitt **Handelsr
 
 Haben prüft die Steuernummer wie ELSTER ([Prüfung der Steuer- und Steueridentifikationsnummer](https://download.elster.de/download/schnittstellen/Pruefung_der_Steuer_und_Steueridentifikatsnummer.pdf)): die Länge je Bundesland, ob es das Finanzamt gibt, und die Prüfziffer, die letzte Ziffer. Stimmt etwas nicht, steht der Fehler unter dem Feld, sobald du es verlässt, und Speichern geht erst danach. Passt eine Nummer wie auf dem Bescheid nur zu einem Finanzamt in einem anderen als dem gewählten Bundesland, nennt der Fehler es; bei einer 13-stelligen stellt Haben das Bundesland um. Passt sie in mehreren Ländern, etwa die Testnummer `198/815/08152` in Bayern, Sachsen-Anhalt und Thüringen, wählst du das Bundesland selbst.
 
-Mehr zu den Pflichtangaben auf Rechnungen steht in [Rechnungen](rechnungen.md).
+Mehr zu den Pflichtangaben auf Rechnungen steht in [Pflichtangaben je Format](rechnungen-festschreiben.md#pflichtangaben-je-format).
 
 ### Abweichende Postanschrift
 
@@ -247,7 +247,7 @@ Unter **Einstellungen › Firma**, eingeklappt unter der Anschrift, trägst du e
 - **Wo sie steht:** in Absenderzeile und Fußzeile der Belege und in der E-Rechnung, der Zusatz dort als zweite Zeile der Anschrift (BT-36). ELSTER, Lohn und Bescheinigungen nehmen immer die Anschrift oben.
 - **Nur vollständig:** Straße, PLZ und Ort gehen nur zusammen; bleiben sie leer, steht die Anschrift oben auf den Belegen, ein Zusatz trotzdem.
 
-Festgeschriebene Rechnungen, [Auftragsbestätigungen](angebote.md#auftragsbestätigung-und-lieferschein) und [Lieferscheine](angebote.md#lieferscheine) behalten die Anschrift vom Festschreiben; Mahnung und die Auftragsbestätigung auf Abruf am Angebot nehmen die aktuelle ([Festgeschriebene Rechnungen bleiben, wie sie sind](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)).
+Festgeschriebene Rechnungen, [Auftragsbestätigungen](auftragsbestaetigungen.md#auftragsbestätigungen) und [Lieferscheine](lieferscheine.md#lieferscheine) behalten die Anschrift vom Festschreiben; Mahnung und die Auftragsbestätigung auf Abruf am Angebot nehmen die aktuelle ([Festgeschriebene Rechnungen bleiben, wie sie sind](rechnungen-festschreiben.md#ältere-belege)).
 
 ### Zeichen in der Navigation
 
@@ -280,17 +280,17 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | [Pauschalen](pauschalen.md), Spende | ja | nein | nein |
 | Anlage EÜR | bis zum Bilanzbeginn | ja, Abgabe in Mein ELSTER | nein |
 | [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr): Gewinnanteile je Gesellschafter | nein | ja | nein |
-| [Gewinn für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer), [Herabsetzung der Einkommensteuer-Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen), [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) | ja | nein | nein |
+| [Gewinn für die Einkommensteuer](jahreserklaerung-einkommensteuer.md#für-die-einkommensteuer), [Herabsetzung der Einkommensteuer-Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen), [Steuer-Rücklage](liquiditaet-ruecklage.md#steuer-rücklage) | ja | nein | nein |
 | [Gesellschafter-Geschäftsführer](lohn.md#was-haben-abrechnet) im Lohn | nein | nein | ja |
 | Voranmeldung, Umsatzsteuererklärung, DATEV-Export | ja | ja | ja |
-| [Manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) | ja | ja | ja |
-| Saldenvortrag, Eröffnungsbuchung | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#kapital-und-saldenvortrag), vorher ohne Vortrag | nein | [ja](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) |
-| Jahresabschluss: Bilanz und GuV (Entwurf), Jahr abschließen | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#jahresabschluss) | nein | [ja](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) |
-| Gewerbesteuer rechnen | [bei Gewerbebetrieb](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen) | [bei Gewerbebetrieb](gbr-gewerbesteuer.md) | [ja](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) |
-| [Körperschaftsteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | nein | ja |
-| [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | [Gewerbesteuer 2024 und 2025](gbr-gewerbesteuer.md#abgabe) | ja |
-| E-Bilanz an das Finanzamt | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#e-bilanz) | nein | [ja](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) |
-| [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
+| [Manuelle und freie Buchungen](buchhaltung-manuell.md) | ja | ja | ja |
+| Saldenvortrag, Eröffnungsbuchung | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#kapital-und-saldenvortrag), vorher ohne Vortrag | nein | [ja](gmbh-abschluss-eroeffnung.md#saldenvortrag-und-eröffnung-gmbh-und-ug) |
+| Jahresabschluss: Bilanz und GuV (Entwurf), Jahr abschließen | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#jahresabschluss) | nein | [ja](gmbh-abschluss-bilanz.md#jahresabschluss-gmbh-und-ug) |
+| Gewerbesteuer rechnen | [bei Gewerbebetrieb](jahreserklaerung-gewerbesteuer.md#gewerbesteuer-im-einzelunternehmen) | [bei Gewerbebetrieb](gbr-gewerbesteuer.md) | [ja](gmbh-abschluss-steuern.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) |
+| [Körperschaftsteuer](gmbh-abschluss-steuern.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | nein | ja |
+| [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung-gmbh.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | [Gewerbesteuer 2024 und 2025](gbr-gewerbesteuer.md#abgabe) | ja |
+| E-Bilanz an das Finanzamt | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#e-bilanz) | nein | [ja](gmbh-abschluss-ebilanz.md#e-bilanz-gmbh-und-ug) |
+| [Gewinnausschüttung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
 
 **Wirtschaftsjahr.** Eine GmbH oder UG kann ein Wirtschaftsjahr haben, das nicht am 1. Januar beginnt (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG):
 
@@ -298,7 +298,7 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 - **Name:** Das Jahr heißt nach dem Kalenderjahr, in dem es endet: 01.10.2025 bis 30.09.2026 ist 2026, auf den Seiten „2025/26“.
 - **Im Wirtschaftsjahr** rechnen Abschluss, Saldenliste, BWA, Anlagen, Körperschaft- und Gewerbesteuer, E-Bilanz und DATEV-Export. **Beim Kalenderjahr** bleiben Umsatzsteuer (§ 16 Abs. 1 Satz 2 UStG), Lohn, Nummernkreise und Jahresarchiv.
 - **Erstes Jahr:** Wird die Firma im Laufe eines Wirtschaftsjahres gegründet, beginnt das erste am **Gründungsdatum** (Rumpfwirtschaftsjahr, § 8b Satz 2 Nr. 1 EStDV). Gegründet am 15.03.2026, Beginn Oktober, läuft 2026 vom 15.03. bis 30.09.2026 und heißt auf den Seiten „2026“. Körperschaftsteuererklärung und E-Bilanz nennen diesen Zeitraum, die E-Bilanz für 2027 ihn als Vorjahr.
-- **Ein Gründungsdatum, zwei Stellen:** Die Seiten nehmen das Gründungsdatum der Firmendaten, Körperschaftsteuererklärung und E-Bilanz das aus den [Angaben zu den Erklärungen](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) (Feld **Gegründet am**). Änderst du es an einer Stelle, ändere es auch an der anderen, sonst nennen Seiten und Erklärungen verschiedene Zeiträume.
+- **Ein Gründungsdatum, zwei Stellen:** Die Seiten nehmen das Gründungsdatum der Firmendaten, Körperschaftsteuererklärung und E-Bilanz das aus den [Angaben zu den Erklärungen](jahreserklaerung-gmbh.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) (Feld **Gegründet am**). Änderst du es an einer Stelle, ändere es auch an der anderen, sonst nennen Seiten und Erklärungen verschiedene Zeiträume.
 
 > [!WARNING]
 > Eine spätere Umstellung auf ein vom Kalenderjahr abweichendes Wirtschaftsjahr braucht das Einvernehmen mit dem Finanzamt (§ 4a Abs. 1 Satz 2 Nr. 2 Satz 2 EStG, § 7 Abs. 4 Satz 3 KStG); Haben kann sie noch nicht. Für Land- und Forstwirte (Wirtschaftsjahr 1.7. bis 30.6., § 4a Abs. 1 Satz 2 Nr. 1 EStG) und für Einzelunternehmen, e.K. oder GbR mit abweichendem Wirtschaftsjahr (Nr. 2) passt Haben nicht: Jahresabschluss, Steuern und DATEV-Export rechnen bei ihnen im Kalenderjahr und wären dann falsch.
@@ -327,7 +327,7 @@ Außerdem gilt für e.K.:
 - **GmbH und UG:** Eine Kapitalgesellschaft hat kein Privat: Was der Gesellschafter für sie auslegt oder von ihr bekommt, läuft über das Verrechnungskonto, und Privatanteile oder Pauschalen bucht Haben bei ihr nicht. Erstattet die GmbH dir Reisekosten, lädst du die Abrechnung als Beleg hoch und wählst „Vom Gesellschafter ausgelegt“. Den Ablauf eines Jahres und was Haben für GmbH und UG nicht macht, zeigt [GmbH und UG](gmbh.md).
 
 > [!IMPORTANT]
-> Das Gesellschafter-Verrechnungskonto ist das Sammelkonto „Verbindlichkeiten gegenüber Gesellschaftern“ aus dem DATEV-Kontenrahmen. Im Abschluss steht sein Saldo je nach Seite unter den Verbindlichkeiten oder Forderungen, jeweils mit dem Vermerk „gegenüber Gesellschaftern“ (§ 42 Abs. 3 GmbHG); welcher Teil länger als ein Jahr läuft, bestätigst du beim [Jahresabschluss](gmbh-abschluss.md#vermerke-unter-der-bilanz). Stimme die Kontenzuordnung, besonders die Aufwandskonten der Belegkategorien, vor dem Echtbetrieb mit der Steuerberatung ab.
+> Das Gesellschafter-Verrechnungskonto ist das Sammelkonto „Verbindlichkeiten gegenüber Gesellschaftern“ aus dem DATEV-Kontenrahmen. Im Abschluss steht sein Saldo je nach Seite unter den Verbindlichkeiten oder Forderungen, jeweils mit dem Vermerk „gegenüber Gesellschaftern“ (§ 42 Abs. 3 GmbHG); welcher Teil länger als ein Jahr läuft, bestätigst du beim [Jahresabschluss](gmbh-abschluss-bilanz.md#vermerke-unter-der-bilanz). Stimme die Kontenzuordnung, besonders die Aufwandskonten der Belegkategorien, vor dem Echtbetrieb mit der Steuerberatung ab.
 
 ## Versteuerung: Ist oder Soll
 
@@ -366,7 +366,7 @@ Einige Beispiele:
 | Verbindlichkeiten | 1600 | 3300 |
 | Bank (Bankkonten ohne eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto)) | 1200 | 1800 |
 
-Die vollständige Zuordnung, auch die Aufwandskonten der Belegkategorien, steht in [Buchhaltung](buchhaltung.md); stimme sie vor dem Echtbetrieb mit der Steuerberatung ab.
+Die vollständige Zuordnung steht unter [Kontenrahmen](buchhaltung-kontenrahmen.md), die der Belegkategorien unter [Aufwandskonten](buchhaltung-aufwandskonten.md); stimme sie vor dem Echtbetrieb mit der Steuerberatung ab.
 
 ## Kleinunternehmer
 
@@ -374,7 +374,7 @@ Nutzt du die Kleinunternehmerregelung nach § 19 UStG, setzt du unter **Einstell
 
 | Bereich | Wirkung |
 | --- | --- |
-| Rechnungen | Vorgabe ist „Kleinunternehmer, ohne Umsatzsteuer“ mit 0 % und dem entsprechenden Hinweis. Eigene Steuerbefreiungen nach § 4 Nr. 14 Buchst. a oder Nr. 21 und bestätigte Auslandsleistungen lassen sich gesondert zuordnen. Dieselbe Auswahl gilt für Angebote und wiederkehrende Rechnungen, nicht für eine Rechnung über eine Leistung aus einem Jahr vor dem [Wechsel](#wechsel-zum-kleinunternehmer). Siehe [Rechnungen](rechnungen.md#umsatzsteuer-auf-der-rechnung). |
+| Rechnungen | Vorgabe ist „Kleinunternehmer, ohne Umsatzsteuer“ mit 0 % und dem entsprechenden Hinweis. Eigene Steuerbefreiungen nach § 4 Nr. 14 Buchst. a oder Nr. 21 und bestätigte Auslandsleistungen lassen sich gesondert zuordnen. Dieselbe Auswahl gilt für Angebote und wiederkehrende Rechnungen, nicht für eine Rechnung über eine Leistung aus einem Jahr vor dem [Wechsel](#wechsel-zum-kleinunternehmer). Siehe [Rechnungen](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung). |
 | Belege | Gebucht ohne Vorsteuerabzug: der Bruttobetrag geht auf das Aufwandskonto. Siehe [Belege](belege-buchen.md#ohne-vorsteuerabzug). |
 | Voranmeldung | Die Seite weist darauf hin, dass du in der Regel keine Voranmeldung abgibst; wann doch, steht unter [Umsatzsteuer-Voranmeldung](umsatzsteuer.md#voraussetzungen). |
 | Übersicht | Die Aufgaben „Voranmeldung senden“, zum ELSTER-Zertifikat und zu den Firmendaten für ELSTER entfallen. |
@@ -392,13 +392,13 @@ Trage in den **Firmendaten** unter **Unternehmen** das **Gründungsdatum** ein. 
 
 Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr. Er verlinkt die Firmendaten für den [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung).
 
-Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), steht unter [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg). Einen Anlagenverkauf lässt Haben nur weg, wenn die Rechnung **Verkauf aus dem Anlagevermögen: Ja** trägt, auch bei der Rückfrage zur Grenze; bei einer normalen Rechnung prüfe den Betrag selbst.
+Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), steht unter [Gesamtumsatz nach § 19 UStG](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg). Einen Anlagenverkauf lässt Haben nur weg, wenn die Rechnung **Verkauf aus dem Anlagevermögen: Ja** trägt, auch bei der Rückfrage zur Grenze; bei einer normalen Rechnung prüfe den Betrag selbst.
 
 - **Grenze überschritten:** Überschreitest du die laufende Grenze, unterliegt bereits der Umsatz, der sie überschreitet, in voller Höhe der Regelbesteuerung. Lag dein Gesamtumsatz im Vorjahr über 25.000 €, entfällt die Befreiung ab dem 1. Januar des laufenden Jahres ([BMF-Schreiben, Abschnitte 19.1 und 19.7](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
 
 ### Wechsel zum Kleinunternehmer
 
-Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns. Einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach wie ohne Kleinunternehmerregelung ab, meist mit Umsatzsteuer ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
+Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns. Einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach wie ohne Kleinunternehmerregelung ab, meist mit Umsatzsteuer ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zum-kleinunternehmer)).
 
 Fängst du mit Haben als Kleinunternehmer an und warst vorher regelbesteuert, richte Haben zuerst ohne Kleinunternehmerregelung ein und setze den Haken danach in den Firmendaten. Sonst nimmt Haben die Kleinunternehmerregelung auch für die Jahre davor an, und eine Rechnung mit Umsatzsteuer über eine Leistung aus dem Vorjahr lässt sich nicht festschreiben.
 
@@ -406,7 +406,7 @@ Buche Belege aus den Jahren davor, bevor du den Haken setzt. Danach zieht Haben 
 
 ### Wechsel zur Regelbesteuerung
 
-Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Die EÜR nimmt den Stand am Ende jedes Monats, Voranmeldung und Fristen den am Ende ihres Zeitraums: Mit einem Tag mitten darin gilt dort schon der ganze Monat oder das ganze Quartal als Regelbesteuerung. Eine Leistung aus einem Jahr vor dem Wechsel rechnest du auch danach nach § 19 UStG ohne Umsatzsteuer ab, ohne Rückfrage zur Umsatzgrenze ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
+Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Die EÜR nimmt den Stand am Ende jedes Monats, Voranmeldung und Fristen den am Ende ihres Zeitraums: Mit einem Tag mitten darin gilt dort schon der ganze Monat oder das ganze Quartal als Regelbesteuerung. Eine Leistung aus einem Jahr vor dem Wechsel rechnest du auch danach nach § 19 UStG ohne Umsatzsteuer ab, ohne Rückfrage zur Umsatzgrenze ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zur-regelbesteuerung)).
 
 Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege-buchen.md#anteiliger-vorsteuerabzug)). Bei offenen Belegen, die du beim Umzug übernimmst, setzt Haben den Anteil selbst nach dem Stand am Tag der Leistung ([Wie gebucht wird](umzug.md#wie-gebucht-wird)).
 
@@ -415,14 +415,14 @@ Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es da
 - nur, wenn sie 1.000 € übersteigt ([§ 44 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html)),
 - für den Rest von fünf Jahren ab der ersten Nutzung, bei Grundstücken und Gebäuden zehn, bei kürzerer Nutzungsdauer entsprechend weniger.
 
-Haben rechnet das nicht. Lass es von der Steuerberatung rechnen und trag die Beträge in der [Umsatzsteuererklärung](jahreserklaerung.md#berichtigung-nach--15a) ein, bei größeren Beträgen auch in der [Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) (Kz 64); nicht als **Abziehbare Vorsteuer in %** am Beleg.
+Haben rechnet das nicht. Lass es von der Steuerberatung rechnen und trag die Beträge in der [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#berichtigung-nach--15a) ein, bei größeren Beträgen auch in der [Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) (Kz 64); nicht als **Abziehbare Vorsteuer in %** am Beleg.
 
 Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn er in der Zukunft liegt. Warst du in Haben schon Kleinunternehmer, lehnt es ihn auch ab, wenn
 
 - er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
 - ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung).
 
-Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG. Für jedes Jahr ab 2024, das ganz davor liegt, entfällt damit die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), außer das Finanzamt fordert dazu auf. Schuldest du für dieses Jahr Steuer nach § 13b, aus innergemeinschaftlichem Erwerb oder nach § 25b UStG, musst du sie trotzdem erklären ([§ 19 Abs. 1 Satz 2](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [§ 18 Abs. 4a UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)). Haben übermittelt sie dann nicht; gib sie [über Mein ELSTER](elster-abgabe.md#über-mein-elster) ab.
+Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG. Für jedes Jahr ab 2024, das ganz davor liegt, entfällt damit die [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung), außer das Finanzamt fordert dazu auf. Schuldest du für dieses Jahr Steuer nach § 13b, aus innergemeinschaftlichem Erwerb oder nach § 25b UStG, musst du sie trotzdem erklären ([§ 19 Abs. 1 Satz 2](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [§ 18 Abs. 4a UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)). Haben übermittelt sie dann nicht; gib sie [über Mein ELSTER](elster-mein-elster.md#über-mein-elster) ab.
 
 Ab dem Tag ändert sich durch den Nachtrag nichts. Haben lehnt den Tag ab, wenn
 
@@ -436,7 +436,7 @@ Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen
 **Seit Januar regelbesteuert, aber noch als Kleinunternehmer gebucht?** Eine gesendete Voranmeldung, die in den Zeitraum hineinreicht, sperrt den Tag auch nach einem Storno. Kläre dann die Berichtigung mit deiner Steuerberatung. Sind die betroffenen Vorgänge noch nicht gemeldet, geh so vor.
 
 1. Hast du einer Rechnung schon eine Bankzahlung zugeordnet, [hebe die Zuordnung auf](bank-aufheben.md). Die Zahlung ist eine eigene Buchung.
-2. Storniere die betroffenen [Belege](belege-stornieren.md), [freien Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) und [Rechnungen](rechnungen.md#stornieren-und-korrigieren). Für Rechnungen brauchst du ein festgeschriebenes Storno. Eine Teilkorrektur reicht nicht.
+2. Storniere die betroffenen [Belege](belege-stornieren.md), [freien Buchungen](buchhaltung-manuell.md) und [Rechnungen](rechnungen-korrigieren.md#rechnung-stornieren-und-korrigieren). Für Rechnungen brauchst du ein festgeschriebenes Storno. Eine Teilkorrektur reicht nicht.
 3. Nimm unter **Einstellungen › Firma** den Haken **Kleinunternehmer nach § 19 UStG** heraus, trage bei **Regelbesteuerung ab** den 1. Januar ein und speichere.
 4. Erfasse die Vorgänge neu und ordne die Zahlungen wieder zu. **Neu erfassen** übernimmt am Beleg auch den bisherigen Vorsteueranteil, bei Positionen in mehreren Betrieben nur bei einem älteren Beleg, dessen Anteil je Steuersatz vom Abzug der Betriebe abweicht; dann sperrt er das Buchen, bis du die Felder unter **Abweichend je Steuersatz** leerst. Prüfe **Abziehbare Vorsteuer in %** vor dem Buchen. Kläre bei Rechnungen mit deiner Steuerberatung, ob du die Umsatzsteuer zusätzlich berechnest oder aus dem vereinbarten Betrag herausrechnest.
 
@@ -456,10 +456,10 @@ Mehr unter [Belege](belege-buchen.md#ohne-vorsteuerabzug).
 | Basiszinssatz in % | Grundlage der Verzugszinsen, ändert sich zum 1. Januar und 1. Juli (§ 247 Abs. 1 BGB). **Bei der Bundesbank abrufen** trägt den aktuellen Satz der Deutschen Bundesbank ein; er gilt nach dem Speichern. Leer heißt: keine Verzugszinsen. |
 | Basiszinssatz automatisch abrufen | Aus, bis du den Haken setzt. Dann holt Haben den Satz nach jedem 1. Januar und 1. Juli selbst bei der Bundesbank und trägt ihn ein. Einen von Hand geänderten Satz prüft der nächste Lauf und ersetzt ihn durch den veröffentlichten. |
 | Zahlungsfrist in Mahnungen | Tage ab dem Mahndatum, 1 bis 60, Vorgabe 10 |
-| Zahlungserinnerung vorbereiten | Tage nach Fälligkeit, 1 bis 60, Vorgabe 7; nur für Kunden, bei denen du [Zahlungserinnerungen vorbereiten](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen) eingeschaltet hast |
+| Zahlungserinnerung vorbereiten | Tage nach Fälligkeit, 1 bis 60, Vorgabe 7; nur für Kunden, bei denen du [Zahlungserinnerungen vorbereiten](rechnungen-mahnen.md#zahlungserinnerungen-vorbereiten-lassen) eingeschaltet hast |
 | Gebühr je Stufe | Vorschlag für Zahlungserinnerung, 1. Mahnung und letzte Mahnung, z. B. 0 €, 5 €, 10 €; höchstens 1.000 € |
 
-Mehr unter [Rechnungen › Mahnwesen](rechnungen-zahlung.md#mahnwesen).
+Mehr unter [Rechnungen › Mahnwesen](rechnungen-mahnen.md#mahnen).
 
 ## Privatanteile
 
@@ -505,7 +505,7 @@ Für das Vorjahr gelten die bisherigen Einstellungen weiter, auch für die Umsat
 
 - **Umbuchungen in ein späteres Jahr** (Vorsteuer und § 13b einer Leistung im neuen Jahr, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)) bucht Haben erst an ihrem Tag. Wer im Dezember die Rechnung einer Jahreslizenz für das Folgejahr bucht, kann im Januar Kontenrahmen und Versteuerung noch umstellen.
 - **Kleinunternehmer einschalten** geht erst für ein Jahr, in das keine Vorsteuer mehr wartet, denn als Kleinunternehmer entfiele ihr Abzug ([§ 15 Abs. 2 Satz 1 Nr. 1](https://www.gesetze-im-internet.de/ustg_1980/__15.html) mit [§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), UStAE 15.1 Abs. 6); die Meldung nennt die Belege. Storniere sie und erfasse sie neu mit **Abziehbare Vorsteuer in %** 0 ([Anteiliger Vorsteuerabzug](belege-buchen.md#anteiliger-vorsteuerabzug)), solange der Zeitraum ihrer Buchung nicht gemeldet ist.
-- **Schon abgezogene Vorsteuer** ist beim Übergang zum Kleinunternehmer nach § 15a UStG zu berichtigen, soweit die Bagatellgrenzen des § 44 UStDV überschritten sind (UStAE 15.1 Abs. 6 Satz 2). Das rechnet Haben nicht, und für ein Jahr als Kleinunternehmer übermittelt Haben keine Umsatzsteuererklärung ([Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung)); kläre mit der Steuerberatung, wie die Berichtigung zum Finanzamt kommt.
+- **Schon abgezogene Vorsteuer** ist beim Übergang zum Kleinunternehmer nach § 15a UStG zu berichtigen, soweit die Bagatellgrenzen des § 44 UStDV überschritten sind (UStAE 15.1 Abs. 6 Satz 2). Das rechnet Haben nicht, und für ein Jahr als Kleinunternehmer übermittelt Haben keine Umsatzsteuererklärung ([Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung)); kläre mit der Steuerberatung, wie die Berichtigung zum Finanzamt kommt.
 
 Ins Vorjahr buchen geht nach einem Wechsel nur noch, wo es nicht von der Einstellung abhängt:
 
@@ -531,16 +531,16 @@ Rechnungsnummern haben ab Werk die Form `JAHR-NNN`, zum Beispiel `2026-034`; das
 
 - **Zähler:** beginnt jedes Jahr neu, wahlweise jeden Monat neu, oder läuft weiter (siehe [Zähler](#zähler)); eigene Belege werden nach dem Belegdatum eingeordnet, übernommene Fremdrechnungen im eigenen Nummernformat nach ihrer Nummer.
 - **Vergabe:** erst beim Festschreiben, in derselben Transaktion wie PDF, XML und Buchung. Schlägt dabei etwas fehl, wird keine Nummer verbraucht. Entwürfe haben noch keine Nummer, deshalb entstehen keine Lücken.
-- **Rechnungen aus einem Fremdsystem** im selben Format: Übernimmst du eine mit einer höheren Nummer, springt der Zähler ihres Kreises dahinter: das Jahr in ihrer Nummer, bei durchlaufendem Zähler der eine Kreis, beim Zähler je Kunde der Kreis der Kundennummer in der Nummer ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)). Die übersprungenen Nummern sind eine Lücke wie beim Setzen der nächsten Nummer, zulässig wie unter [Zähler](#zähler). Den Sprung hält das Audit-Protokoll mit der übernommenen Rechnung fest.
+- **Rechnungen aus einem Fremdsystem** im selben Format: Übernimmst du eine mit einer höheren Nummer, springt der Zähler ihres Kreises dahinter: das Jahr in ihrer Nummer, bei durchlaufendem Zähler der eine Kreis, beim Zähler je Kunde der Kreis der Kundennummer in der Nummer ([Rechnungen aus einem Fremdsystem](rechnungen-fremdsystem.md#nummer)). Die übersprungenen Nummern sind eine Lücke wie beim Setzen der nächsten Nummer, zulässig wie unter [Zähler](#zähler). Den Sprung hält das Audit-Protokoll mit der übernommenen Rechnung fest.
 
-Unter **Einstellungen › Rechnungen › Rechnungsnummern** siehst du die nächste Nummer des laufenden Jahres oder Monats, bei durchlaufendem Zähler die nächste überhaupt; darunter dasselbe für Angebote, [Auftragsbestätigungen und Lieferscheine](angebote.md#auftragsbestätigung-und-lieferschein).
+Unter **Einstellungen › Rechnungen › Rechnungsnummern** siehst du die nächste Nummer des laufenden Jahres oder Monats, bei durchlaufendem Zähler die nächste überhaupt; darunter dasselbe für Angebote, [Auftragsbestätigungen und Lieferscheine](auftragsbestaetigungen.md#auftragsbestätigungen).
 
 - **Aus Lexoffice oder sevDesk:** Trag unter **Rechnungsnummern** die nächste laufende Nummer ein (z. B. `35`, wenn die letzte Rechnung `2026-034` war); bei den anderen Belegarten ebenso in ihrem Abschnitt. Die letzte Lexoffice-Nummer zeigt dir auch der Abgleich in [Umzug aus Lexoffice](lexoffice.md).
 - **Nur vorwärts:** Der Wert muss größer sein als die zuletzt vergebene Nummer; zurücksetzen geht nicht.
 
 ### Nummernformat
 
-Unter **Einstellungen › Rechnungen › Nummernformat** legst du fest, wie die Nummern von Rechnungen, Angeboten, Auftragsbestätigungen und [Lieferscheinen](angebote.md#lieferscheine) aufgebaut sind, etwa mit eigenem Präfix. Ab Werk sind es `{JJJJ}-{NNN}` (`2026-034`), `AN-{JJJJ}-{NNN}` (`AN-2026-007`), `AB-{JJJJ}-{NNN}` (`AB-2026-012`) und `LS-{JJJJ}-{NNN}` (`LS-2026-003`).
+Unter **Einstellungen › Rechnungen › Nummernformat** legst du fest, wie die Nummern von Rechnungen, Angeboten, Auftragsbestätigungen und [Lieferscheinen](lieferscheine.md#lieferscheine) aufgebaut sind, etwa mit eigenem Präfix. Ab Werk sind es `{JJJJ}-{NNN}` (`2026-034`), `AN-{JJJJ}-{NNN}` (`AN-2026-007`), `AB-{JJJJ}-{NNN}` (`AB-2026-012`) und `LS-{JJJJ}-{NNN}` (`LS-2026-003`).
 
 | Platzhalter | Wird zu |
 | --- | --- |
@@ -555,7 +555,7 @@ Beispiele: `RE-{JJJJ}-{NNNN}` ergibt `RE-2026-0034`, `R{JJ}{NNN}` ergibt `R26034
 - Jahr und Monat kommen aus dem Belegdatum, nicht aus dem Tag des Festschreibens: Eine Rechnung vom 31. Oktober, die du am 2. November festschreibst, heißt `RE-2026-10-…`. Die Überschrift im Editor zeigt die voraussichtliche Nummer schon so.
 - Die laufende Nummer muss genau einmal vorkommen. Beginnt der Zähler jedes Jahr neu, gehört auch das Jahr dazu, erst damit bleibt jede Nummer eindeutig (§ 14 Abs. 4 Nr. 4 UStG); der Monat allein reicht nicht.
 - Mit `{KUNDENNR}` braucht der Kunde eine Kundennummer aus Buchstaben, Ziffern, Bindestrich, Unterstrich und Punkt; fehlt sie oder enthält sie andere Zeichen, schreibt Haben den Beleg nicht fest und sagt es. Mit dem Zähler je Kunde (unten) ist `{KUNDENNR}` Pflicht.
-- Die Nummer muss auch im [DATEV-Belegfeld 1](exporte.md#datev-export-für-die-steuerberatung) eindeutig bleiben, das manche Zeichen weglässt; sonst lehnt Haben sie ab.
+- Die Nummer muss auch im [DATEV-Belegfeld 1](exporte-datev.md#datev-export-für-die-steuerberatung) eindeutig bleiben, das manche Zeichen weglässt; sonst lehnt Haben sie ab.
 - Außerhalb der Platzhalter gehen Buchstaben, Ziffern, Bindestrich, Unterstrich und Punkt, insgesamt höchstens 30 Zeichen. Leerzeichen und Schrägstrich gehen nicht, weil die Nummer auch im Dateinamen und im Verwendungszweck steht.
 - Unter dem Feld steht ein Beispiel oder, was am Format nicht passt.
 
@@ -588,11 +588,11 @@ Unter **Einstellungen › Rechnungen › Vorlagen für den Zahlungsplan** legst 
 - Jede Vorlage hat einen Namen und Zahlungen mit Bezeichnung, Anteil (Prozent oder fester Betrag) und Fälligkeit als Text. Die letzte Zahlung ist immer der Rest.
 - Im Angebot übernimmt **Vorlage übernehmen** eine Kopie; du passt sie dort an. Spätere Änderungen an der Vorlage ändern kein Angebot.
 
-Wie der Plan im Angebot wirkt, steht unter [Zahlungsplan](angebote.md#zahlungsplan).
+Wie der Plan im Angebot wirkt, steht unter [Zahlungsplan](angebote-positionen.md#zahlungsplan).
 
 ### Standardanhänge für Angebote
 
-Unter **Einstellungen › Rechnungen › Standardanhänge für Angebote** hinterlegst du einmal PDF-Dateien, die mit fast jedem Angebot mitgehen, etwa AGB oder eine Widerrufsbelehrung. Es gelten dieselben Regeln wie für [Anhänge am Angebot](angebote.md#anhänge): nur PDF, bis 20 MB, höchstens zehn.
+Unter **Einstellungen › Rechnungen › Standardanhänge für Angebote** hinterlegst du einmal PDF-Dateien, die mit fast jedem Angebot mitgehen, etwa AGB oder eine Widerrufsbelehrung. Es gelten dieselben Regeln wie für [Anhänge am Angebot](angebote-positionen.md#anhänge): nur PDF, bis 20 MB, höchstens zehn.
 
 - Jedes **neue Angebot** bekommt sie beim ersten Speichern als Anhänge. Beim Versand sind sie vorausgewählt; im Entwurf nimmst du einen mit **Entfernen** nach einer Rückfrage heraus, wenn er für dieses Angebot nicht passt.
 - Mit dem Festschreiben sind sie wie alle Anhänge mit dem Angebot gesperrt. So bleibt nachvollziehbar, welche Fassung der AGB mit welchem Angebot ging.
@@ -600,7 +600,7 @@ Unter **Einstellungen › Rechnungen › Standardanhänge für Angebote** hinter
 
 ### Ablaufende Angebote
 
-Unter **Einstellungen › Rechnungen › Ablaufende Angebote** stellst du ein, wie viele Tage vor „Gültig bis“ ein offenes Angebot zum [Nachfassen](angebote.md#nachfassen) unter **Zu erledigen** steht: ab Werk sieben, höchstens 90, mit 0 gar nicht.
+Unter **Einstellungen › Rechnungen › Ablaufende Angebote** stellst du ein, wie viele Tage vor „Gültig bis“ ein offenes Angebot zum [Nachfassen](angebote-versenden.md#nachfassen) unter **Zu erledigen** steht: ab Werk sieben, höchstens 90, mit 0 gar nicht.
 
 ## Beleggestaltung, ELSTER und E-Mail
 

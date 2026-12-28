@@ -107,7 +107,7 @@ const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
 const ASSET_REASON =
   "Anlagegut – Haben zöge die ganze Zahlung als Ausgabe ab, abziehbar ist aber nur die Abschreibung, bei Grund und Boden oder Beteiligungen sind es die Kosten erst bei Verkauf oder Entnahme; nicht als Beleg erfassen, bewegliche Güter unter Anlagen übernehmen, falls sie dort fehlen, und die Zahlung mit der Steuerberatung klären";
 
-/** Sie mindert die Anschaffungskosten; Gutschriften zu Anlagen kann Haben nicht buchen (docs/anlagen.md) */
+/** Sie mindert die Anschaffungskosten; Gutschriften zu Anlagen kann Haben nicht buchen (docs/anlagen-beleg.md) */
 const ASSET_CREDIT_REASON =
   "Gutschrift zu einem Anlagegut – sie mindert die Anschaffungskosten, Haben zählte sie als geringere Ausgabe; mit der Steuerberatung klären";
 

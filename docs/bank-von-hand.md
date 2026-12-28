@@ -23,7 +23,7 @@ Das geht bei Konten ohne Abruf und ohne [externe Quelle](bank-verbinden.md#exter
 
 Der Kontoauszug bleibt der Beleg, beim Zahlungsdienstleister dessen Kontoübersicht oder Abrechnung: Bewahre den Beleg auf, einen elektronischen im Format, in dem Bank oder Anbieter ihn liefert (GoBD, [BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 131, in der Sache gleich in der [Fassung vom 14.07.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Weitere_Steuerthemen/Abgabenordnung/2025-07-14-GoBD-2-aenderung.html)).
 
-Rechts am Umsatz steht, wann er von Hand eingetragen wurde, und darunter seine Fundstelle. Am Pfeil neben dem Hauptknopf legt **Fundstelle ändern** eine neue Fundstelle an; es gilt die letzte, die früheren bleiben im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll).
+Rechts am Umsatz steht, wann er von Hand eingetragen wurde, und darunter seine Fundstelle. Am Pfeil neben dem Hauptknopf legt **Fundstelle ändern** eine neue Fundstelle an; es gilt die letzte, die früheren bleiben im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll).
 
 ## Von Rechnung oder Beleg aus
 
@@ -42,13 +42,13 @@ Ohne Kontoauszug mit Salden kennt Haben keinen Kontostand, und die Kachel des Ko
 Vorgeschlagen ist der Tag vor dem ersten Umsatz. Beim Zahlungsdienstleister: [Saldo und Anfangsbestand](bank-auszahlungen.md#saldo-und-anfangsbestand).
 
 - Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kontos, in der Übersicht (Geschäfts- und Steuerkonto) und in der [Liquiditätsvorschau](liquiditaet.md).
-- Haben bucht dabei nichts. Bei GmbH und UG buchst du den Bestand selbst in der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug).
+- Haben bucht dabei nichts. Bei GmbH und UG buchst du den Bestand selbst in der [Eröffnung](gmbh-abschluss-eroeffnung.md#saldenvortrag-und-eröffnung-gmbh-und-ug).
 - Das Feld gibt es auch für ein Konto, dessen Dateien ([Formattabelle](bank-import.md#unterstützte-formate)) oder Abrufe keine Salden nennen, nicht für ein Privatkonto.
 
     Sobald eine Datei oder ein Abruf mit Salden importiert ist, entfällt das Feld; die Kachel zeigt den Endsaldo des letzten Imports, wenn er einen nennt.
 
 > [!WARNING]
-> Trag den Kontostand nicht als Umsatz ein: Er ist kein Geldeingang. Als Einnahme gebucht erhöht er den Gewinn. Deckt später ein Kontoauszug mit Salden denselben Tag ab, steckt der Betrag schon in dessen Anfangssaldo, und der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) meldet ihn als Abweichung.
+> Trag den Kontostand nicht als Umsatz ein: Er ist kein Geldeingang. Als Einnahme gebucht erhöht er den Gewinn. Deckt später ein Kontoauszug mit Salden denselben Tag ab, steckt der Betrag schon in dessen Anfangssaldo, und der [Abgleich im Journal](buchhaltung-abgleich.md) meldet ihn als Abweichung.
 
 ## Stornieren
 

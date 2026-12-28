@@ -97,7 +97,7 @@ Diese Fälle weichen ab:
 
 - **Nur eine Kategorie:** Bei [Fremdwährung](belege-fremdwaehrung.md), [innergemeinschaftlichem Erwerb](belege-erwerb.md) und einer [Abrechnung über einen Zeitraum](belege-abrechnung.md) schlägt Haben eine Kategorie für den ganzen Beleg vor, denn mehrere lassen sich dort nicht buchen. Wählst du den Erwerb erst danach, gib allen Positionen dieselbe Kategorie.
 - **Anlagegüter:** War eine Position bisher ein Anlagegut, bleibt sie im Vorschlag eines. Stehen andere Positionen daneben, erfasst du sie als eigenen Beleg.
-- **Eigene Konten:** Haben schlägt nur die Kategorie vor. Das [eigene Konto](buchhaltung.md#eigene-konten) wählst du selbst.
+- **Eigene Konten:** Haben schlägt nur die Kategorie vor. Das [eigene Konto](buchhaltung-eigene-konten.md) wählst du selbst.
 - **Privatentnahme** schlägt Haben nie vor. Eine private Position stellst du jedes Mal selbst um.
 
 Die Begründung nennt, wie oft und wann zuletzt so gebucht wurde:

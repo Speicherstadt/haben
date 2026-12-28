@@ -4,7 +4,7 @@ import { type Kontakt, kontaktAnlegen } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 
 /*
- * Unterlagen am Kontakt (#4066, docs/kontakte.md): hochladen, öffnen, herunterladen, umbenennen und löschen. Solange eine da
+ * Unterlagen am Kontakt (#4066, docs/kontakte-notizen.md): hochladen, öffnen, herunterladen, umbenennen und löschen. Solange eine da
  * ist, lässt sich der Kontakt nicht löschen; am Ende löscht der Test seinen eigenen Kontakt.
  */
 

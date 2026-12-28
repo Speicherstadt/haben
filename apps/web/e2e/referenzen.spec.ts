@@ -7,7 +7,7 @@ import { bezeichnungFeld } from "./positionen.ts";
 import { gehe } from "./warten.ts";
 
 /*
- * Referenznummern nach EN 16931 (#688, docs/rechnungen.md#referenznummern): Bestellung und Vertrag stehen am Kontakt als
+ * Referenznummern nach EN 16931 (#688, docs/rechnungen-angaben.md#referenznummern): Bestellung und Vertrag stehen am Kontakt als
  * Vorgabe, der neue Beleg und die neue Vorlage übernehmen sie, jede Art hat eine Zeile und kommt einmal vor. Ein eigener
  * Kunde, am Ende archiviert, und kein Entwurf bleibt, weil die übrigen Tests von „mit-daten“ parallel laufen. PDF, E-Rechnung,
  * Folgebelege und Serienläufe prüfen die Unit-Tests (referenzen.test.ts).

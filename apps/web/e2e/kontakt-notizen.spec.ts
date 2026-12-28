@@ -4,7 +4,7 @@ import { type Kontakt, kontaktAnlegen, ueberSchnellsuche } from "./einrichtung.t
 import { fokusAuf, gehe } from "./warten.ts";
 
 /*
- * Notizen am Kontakt (#2378, docs/kontakte.md): schreiben, über die Schnellsuche wiederfinden, ändern und löschen. Ein eigener
+ * Notizen am Kontakt (#2378, docs/kontakte-notizen.md): schreiben, über die Schnellsuche wiederfinden, ändern und löschen. Ein eigener
  * Kontakt, am Ende archiviert, weil die übrigen Tests von „mit-daten“ parallel mit den Kunden aus dem Grundbestand rechnen.
  */
 

@@ -36,7 +36,7 @@ Haben übernimmt deinen Bestand aus FastBill über die API. Den Ablauf, der für
 
 | Übernommen | Nicht übernommen |
 | --- | --- |
-| Name, Adresse, Land, E-Mail, USt-IdNr., Kundennummer, Telefon, Leitweg-ID und DATEV-Debitor; die [Ansprechpartner](kontakte.md#ansprechpartner) mit Name, E-Mail, Telefon und Position als Funktion; [Tags](kontakte.md#tags) | Zahlungsziel je Kunde, Bankverbindung, Mandatsreferenz (FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht) |
+| Name, Adresse, Land, E-Mail, USt-IdNr., Kundennummer, Telefon, Leitweg-ID und DATEV-Debitor; die [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner) mit Name, E-Mail, Telefon und Position als Funktion; [Tags](kontakte.md#tags) | Zahlungsziel je Kunde, Bankverbindung, Mandatsreferenz (FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht) |
 
 Telefon, Leitweg-ID und Debitor füllen nur leere Felder. Einen Debitor übernimmt Haben nur, wenn er frei ist und im Bereich liegt, wie [beim sevDesk-Umzug](sevdesk.md#kontaktrollen-und-nummern-prüfen); sonst nennt der Abruf den Kunden in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem.
 
@@ -87,14 +87,14 @@ Bei Ausgaben zählt nur die Vorsteuer (Kz 66) im Monat des Belegs.
 
 ### Artikel
 
-Artikel kommen in den [Artikelkatalog](rechnungen-texte.md#artikelkatalog), nicht ins Archiv. Der Kasten **Artikel** unter dem Abruf öffnet mit **Artikel aus FastBill übernehmen** den [CSV-Import](csv-import.md#artikel); dort holt **Aus FastBill holen** den Katalog in dieselbe Vorschau wie bei einer Datei.
+Artikel kommen in den [Artikelkatalog](rechnungen-artikel.md#artikelkatalog), nicht ins Archiv. Der Kasten **Artikel** unter dem Abruf öffnet mit **Artikel aus FastBill übernehmen** den [CSV-Import](csv-import.md#artikel); dort holt **Aus FastBill holen** den Katalog in dieselbe Vorschau wie bei einer Datei.
 
 - **Preis:** FastBill liefert ihn immer netto. Brutto eingegebene Artikel legt Haben mit Endpreis an, auf den Cent gerundet.
 - **Einheit und Steuersatz** wie im [Artikel-Import](csv-import.md#artikel), Steuersätze 0, 7 und 19 %; andere und Preise in Fremdwährung zeigt die Vorschau als Fehler.
 
 ### Wiederkehrende Rechnungen
 
-Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht FastBill und Haben dieselbe Rechnung schicken. Stoppe die Vorlage in FastBill, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an.
+Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht FastBill und Haben dieselbe Rechnung schicken. Stoppe die Vorlage in FastBill, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an.
 
 - **Nächste Rechnung am** ist das Startdatum aus FastBill, liegt es in der Vergangenheit, der erste Termin ab heute. Prüfe es gegen die letzte Rechnung aus der Vorlage; bei einer Begrenzung auf eine Anzahl Rechnungen auch das Enddatum.
 - **Umsatzsteuer** wie unter [Steuerarten](#steuerarten-im-abgleich); alles außer regulär steht mit Hinweis zum Prüfen auf der Seite der Vorlage.
@@ -103,7 +103,7 @@ Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-re
 
 ### Angebote
 
-Angebote liegen danach unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Beträgen und PDF. Sie buchen nichts und zählen nicht zum Abgleich. Fehlt ein PDF, reichst du es auf der Detailseite nach; ein neuer Abruf versucht es auch noch einmal. Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Auftrag (vom Verkäufer)** ein ([Referenznummern](rechnungen.md#referenznummern)).
+Angebote liegen danach unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Beträgen und PDF. Sie buchen nichts und zählen nicht zum Abgleich. Fehlt ein PDF, reichst du es auf der Detailseite nach; ein neuer Abruf versucht es auch noch einmal. Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Auftrag (vom Verkäufer)** ein ([Referenznummern](rechnungen-angaben.md#referenznummern)).
 
 ### Offene Zeiten
 
