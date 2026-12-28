@@ -203,15 +203,15 @@ describe("Lohnkonto als PDF", () => {
     const ohne = lohnkontoPdfData(doc);
     expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon Dienst\u00ADwagen"]);
     expect(ohne.zeilen[0]?.slice(4, 6)).toEqual(["6.000,00", "0,00"]);
-    expect(ohne.hinweise.join(" ")).not.toContain("Sachbezug Dienstwagen ist");
+    expect(ohne.hinweise.join(" ")).not.toContain("Sachbezug Dienstwagen:");
     const zeile = { ...konto.zeilen[0]!, brutto: 6609_00, sachbezug: 609_00, steuerBrutto: 6609_00 };
     const mit = lohnkontoPdfData({ ...doc, lohnkonto: lohnkonto(2026, konto.mitarbeiter, [zeile]) });
     expect(mit.zeilen[0]?.slice(4, 6)).toEqual(["6.609,00", "609,00"]);
     expect(mit.summe.slice(4, 6)).toEqual(["6.609,00", "609,00"]);
     expect(mit.zeilen[0]).toHaveLength(mit.spalten.length);
     expect(mit.summe).toHaveLength(mit.spalten.length);
-    expect(mit.hinweise.join(" ")).toContain(
-      "Der Sachbezug Dienstwagen ist laufend je Lohnzahlungszeitraum mit dem Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG erfasst; ein Nutzungsentgelt rechnet Haben nicht.",
+    expect(mit.hinweise).toContain(
+      "Sachbezug Dienstwagen: laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers.",
     );
     expect(
       Buffer.from(buildLohnkontoPdf({ ...doc, lohnkonto: lohnkonto(2026, konto.mitarbeiter, [zeile]) }))

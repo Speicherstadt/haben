@@ -1,4 +1,4 @@
-import { formatDecimal, type Lohnkonto } from "@haben/core";
+import { formatDecimal, type Lohnkonto, lohnkontoSachbezug } from "@haben/core";
 import { formatDate } from "./format.ts";
 import { renderBlattPdf } from "./pdf.ts";
 
@@ -41,6 +41,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     ].map(betrag),
   ];
   const s = k.summe;
+  const sachbezug = lohnkontoSachbezug(k);
   return {
     docTitle: `Lohnkonto ${k.jahr} ${m.vorname} ${m.nachname}`,
     author: a.name,
@@ -100,9 +101,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     hinweise: [
       "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Andere Sachbezüge als den Dienstwagen, steuerfreie Bezüge, Freibeträge und Versorgungsbezüge rechnet Haben nicht; die Spalte „Steuerfrei“ bleibt daher 0.",
       // § 4 Abs. 2 Nr. 3 Satz 2 LStDV: Bezeichnung, Abgabezeitraum, Entgelt und Wert des Sachbezugs
-      k.zeilen.some((z) => z.sachbezug !== 0)
-        ? "Der Sachbezug Dienstwagen ist laufend je Lohnzahlungszeitraum mit dem Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG erfasst; ein Nutzungsentgelt rechnet Haben nicht."
-        : "",
+      sachbezug ? `Sachbezug Dienstwagen: ${sachbezug}.` : "",
       k.aufbewahrenBis
         ? `Aufbewahren bis ${formatDate(k.aufbewahrenBis)} (Ablauf des sechsten Kalenderjahres nach der letzten Lohnzahlung, § 41 Abs. 1 Satz 9 EStG).`
         : "",

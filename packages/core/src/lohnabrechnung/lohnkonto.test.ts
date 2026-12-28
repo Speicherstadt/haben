@@ -87,5 +87,10 @@ describe("Lohnkonto (§ 41 EStG, § 4 LStDV)", () => {
     expect(csv.find((z) => z.startsWith("28.10.2026;"))).toContain(";6609,00;609,00;6609,00;");
     expect(csv.find((z) => z.startsWith("03.11.2026;"))).toContain(";-6609,00;-609,00;-6609,00;");
     expect(csv.find((z) => z.startsWith("Summe;"))).toContain(";6609,00;609,00;6609,00;");
+    // Satz 2: Abgabezeitraum, Wert und Entgelt stehen als Angabe im Kopf, ohne Sachbezug fehlt die Zeile
+    expect(csv).toContain(
+      "Sachbezug Dienstwagen;laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers",
+    );
+    expect(lohnkontoCsv(lohnkonto(2026, ERIKA, [zeile(10)]))).not.toContain("\r\nSachbezug Dienstwagen;");
   });
 });

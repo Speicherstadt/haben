@@ -9,7 +9,8 @@ import { type Cents, toCsv } from "../money.ts";
  *   und Sachbezügen und die einbehaltene Lohnsteuer; dazu Soli und Kirchensteuer. Einziger Sachbezug ist der
  *   Dienstwagen (#2293): Er steht als „davon“ neben dem Bruttoarbeitslohn, der Barlohn ist der Rest. Der Zeitraum der
  *   Zeile ist der Abgabezeitraum des laufenden Sachbezugs, der Wert der nach § 8 Abs. 2 Sätze 2 und 3 EStG; ein Entgelt
- *   des Arbeitnehmers, das ihn mindert, rechnet Haben nicht. Einen Abgabeort nennt das Lohnkonto nicht.
+ *   des Arbeitnehmers, das ihn mindert, rechnet Haben nicht. Das steht in PDF und CSV als Angabe dabei
+ *   (`lohnkontoSachbezug`). Einen Abgabeort nennt das Lohnkonto nicht.
  * - Abs. 2 Nr. 4: steuerfreie Bezüge; Haben rechnet keine, die Spalte bleibt 0.
  * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG, Minijob) und die Pauschsteuer.
  * Freibeträge (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der Großbuchstabe U
@@ -90,6 +91,15 @@ export function lohnkonto(jahr: number, mitarbeiter: LohnkontoMitarbeiter, zeile
   return { jahr, mitarbeiter, zeilen: sortiert, summe, aufbewahrenBis: letzte ? `${Number(letzte.slice(0, 4)) + 6}-12-31` : null };
 }
 
+/**
+ * Angaben zum Sachbezug Dienstwagen nach § 4 Abs. 2 Nr. 3 Satz 2 LStDV, die nicht in den Spalten stehen: Abgabezeitraum,
+ * maßgebender Wert und Entgelt; null, wenn das Jahr keinen Sachbezug hat
+ */
+export const lohnkontoSachbezug = (k: Lohnkonto): string | null =>
+  k.zeilen.some((z) => z.sachbezug !== 0)
+    ? "laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers"
+    : null;
+
 const SPALTEN = [
   "Tag der Zahlung",
   "Zeitraum",
@@ -114,6 +124,7 @@ const datum = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.sli
 /** Lohnkonto als CSV (Semikolon, Dezimalkomma): Kopf mit den Angaben zur Person, dann je Zahlung eine Zeile und die Summe */
 export function lohnkontoCsv(k: Lohnkonto): string {
   const m = k.mitarbeiter;
+  const sachbezug = lohnkontoSachbezug(k);
   const kopf: string[][] = [
     ["Lohnkonto", String(k.jahr)],
     ["Name", `${m.nachname}, ${m.vorname}`],
@@ -125,6 +136,7 @@ export function lohnkontoCsv(k: Lohnkonto): string {
     ["Sozialversicherung", m.sozialversicherung],
     ["Eintritt", datum(m.eintritt)],
     ["Austritt", m.austritt ? datum(m.austritt) : ""],
+    ...(sachbezug ? [["Sachbezug Dienstwagen", sachbezug]] : []),
     [],
   ];
   const zeilen = k.zeilen.map((z) => [

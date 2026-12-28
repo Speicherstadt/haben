@@ -17,7 +17,7 @@ export type {
   LohnStammdaten,
 } from "./typen.ts";
 export { dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
-export { lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
+export { lohnkonto, lohnkontoCsv, lohnkontoSachbezug, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 
 /*
  * Lohnabrechnung eines Monats aus den Stammdaten eines Mitarbeiters. Gerechnet wird nur mit den Rechenkernen
