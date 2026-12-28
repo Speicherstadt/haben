@@ -24,14 +24,14 @@ Datenverzeichnis und WAL liegen in einem LUKS2-Abbild auf dem Volume. Wer nur da
 
 Für Compose ergänzt [compose.db-sperre.yml](https://github.com/Speicherstadt/haben/blob/main/deploy/compose.db-sperre.yml) den Dienst `db` um `SYS_ADMIN` und `SYS_RESOURCE`, ein gelockertes AppArmor-Profil und Zugriff auf Loop- und Device-Mapper-Geräte des Hosts. Das kommt einem privilegierten Container nahe. `DB_DM_MAJOR` ist die Nummer von `device-mapper` in `/proc/devices`. `DB_UNLOCK_DIR` enthält die drei Dateien für den internen TLS-Port. Veröffentliche den Port nicht.
 
-Mit den Podman Quadlets geht es nur unter root, siehe [unten](#mit-podman-quadlets).
+Für die Podman Quadlets siehe [unten](#mit-podman-quadlets).
 
 Im Helm-Chart ist `postgresql.unlockSecret` der Name eines vorhandenen Secrets mit denselben Dateien. Dieser Wert setzt eine interne Datenbank, `networkPolicy.enabled` und einen Cluster voraus, der die Richtlinie durchsetzt und einen privilegierten Datenbank-Pod zulässt. An Port 5433 darf nur der App-Pod dieser Installation.
 
 - `tls.crt` und `tls.key` sind Zertifikat und privater Schlüssel für den Dienstnamen der Datenbank. Der Client muss Zertifikat und Namen prüfen.
 - `token` enthält das gemeinsame Geheimnis für den Port, erzeugt mit `openssl rand -hex 32`. Der Client sendet es als Bearer-Token über TLS. Es ist vom Datenbankschlüssel unabhängig.
 
-Nach dem Start wartet der Dienst auf Port 5433. Nur die Bereitschaftsprobe `GET /bereit` braucht kein Token. `GET /plaetze` liefert die verpackten Schlüsselplätze oder bei einem leeren Volume HTTP 404. Nur dort akzeptiert `POST /initialisieren` 32 zufällige Bytes als Datenbankschlüssel gefolgt von den bereits verpackten Schlüsselplätzen (höchstens 8192 Bytes). Danach nimmt `POST /entsperren` genau die 32 Bytes an. Die Anfragen brauchen `Content-Length`. Beim Erfolg schließt der Port und Postgres startet.
+Nach dem Start wartet der Dienst auf Port 5433. Nur die Bereitschaftsprobe `GET /bereit` braucht kein Token. `GET /plaetze` liefert die verpackten Schlüsselplätze oder bei einem leeren Volume HTTP 404. Nur dort akzeptiert `POST /initialisieren` 32 zufällige Bytes als Datenbankschlüssel gefolgt von den bereits verpackten Schlüsselplätzen (höchstens 8192 Bytes). Danach nimmt `POST /entsperren` genau die 32 Bytes an. Die Anfragen brauchen `Content-Length`. Beim Erfolg schließt der Port und Postgres startet. Zertifikat und Anfragen mit OpenSSL und curl zeigt [db-sperre-ablauf.sh](https://github.com/Speicherstadt/haben/blob/main/deploy/tests/db-sperre-ablauf.sh).
 
 Das Abbild wächst beim Entsperren mit dem Volume. Beim Einhängen merkt der Dienst die [Freigabe nach dem letzten Zugriff](https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup-close.8.en.html) vor. Ein harter Abbruch davor kann auf dem bisherigen Knoten ein offenes Mapping hinterlassen. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt.
 
@@ -46,10 +46,12 @@ deploy/tests/db-sperre.sh haben-db:probe
 
 Rootless geht der Testbetrieb nicht: Loop- und Device-Mapper-Geräte öffnet der Kernel nur für root auf dem Host. Dafür laufen alle Quadlets unter root, denn eine rootless App findet eine Datenbank unter root nicht über ihren Namen und kann nicht auf deren Dienst warten.
 
-Richte die Testinstanz als root nach [Podman Quadlets](https://haben.app/installation.html#podman-quadlets) ein, mit diesen Unterschieden:
+Nötig ist Podman 5.0 oder neuer, ältere Versionen übergehen das Drop-in.
+
+Richte die Testinstanz in einer Root-Shell (`sudo -i`) nach [Podman Quadlets](https://haben.app/installation.html#podman-quadlets) ein, mit diesen Unterschieden:
 
 - Die Quadlets liegen in `/etc/containers/systemd/`, `haben-backup.timer` in `/etc/systemd/system/`. `%h` und `~` sind `/root`.
-- `systemctl` und `journalctl` laufen ohne `--user`, `loginctl enable-linger` entfällt.
+- `systemctl` und `journalctl` laufen ohne `--user`. `loginctl enable-linger` und die Freigabe der Ports unter 1024 entfallen.
 
 Vor dem ersten Start von `haben-db` kommen das Drop-in [haben-db-sperre.conf](https://github.com/Speicherstadt/haben/blob/main/deploy/quadlet/haben-db-sperre.conf) und die drei Dateien für den TLS-Port als Secrets dazu. `$RAW` ist die Adresse aus der Anleitung:
 
@@ -63,17 +65,29 @@ podman secret create haben-db-unlock-cert tls.crt   # ausgestellt auf haben-db
 podman secret create haben-db-unlock-key tls.key
 podman secret create haben-db-unlock-token token
 systemctl daemon-reload
+systemctl cat haben-db | grep HABEN_DB_LOCK=true
 ```
 
-Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Lege `haben_app` erst nach dem Entsperren an und starte dann `haben-app`. Solange die Datenbank gesperrt ist, gibt die App nach fünf Versuchen auf, auch nach einem Neustart des Hosts; danach hilft `systemctl start haben-app`.
+Liefert die letzte Zeile nichts, fehlt das Drop-in. Starte `haben-db` dann nicht, Postgres liefe unverschlüsselt.
 
-Die Nummer von `device-mapper` kann sich mit einem Neustart ändern. Scheitert das Entsperren danach, vergleiche sie im Drop-in mit `/proc/devices`.
+Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Lege `haben_app` erst an, wenn Postgres läuft, und starte dann `haben-app`. Solange die Datenbank gesperrt ist, auch nach einem Neustart des Hosts, startet die App nicht und gibt nach einigen Versuchen auf; dann hilft `systemctl start haben-app`. Auch das tägliche Backup schlägt so lange fehl.
+
+Die Nummer von `device-mapper` kann sich mit einem Neustart ändern. Scheitert das Entsperren danach, trag die Nummer aus `/proc/devices` im Drop-in ein, dann `systemctl daemon-reload` und `systemctl restart haben-db`. Schlug schon das erste Einrichten fehl, lösche vor dem neuen Versuch das leere Volume (`podman volume rm haben-db`).
 
 Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet AppArmor und SELinux für diesen Container ab und öffnet alle Loop- und Device-Mapper-Geräte des Hosts. Gegenüber rootless gibst du damit auf:
 
-- **Trennung vom Host:** Wer aus `haben-db`, `haben-backup` oder `haben-caddy` ausbricht, ist root. Die App läuft auf dem Host als Nutzer mit der ID 1000, oft der erste angelegte Nutzer.
-- **Abgeschottetes Netz:** Jeder Nutzer des Hosts und ohne Firewall auch andere Rechner im selben Netz erreichen die Ports 5432 und 5433 über die Adresse des Containers. Davor stehen nur Datenbankpasswort und Token.
-- **Firewall wie bisher:** Verbindungen der Container gelten als weitergeleitet, nicht als eingehend. Regeln wie `ufw allow 443` wirken darauf nicht; prüfe von außen, welche Ports offen sind. Eingehend ist nur die Namensauflösung zwischen den Containern. Mit `ufw` braucht sie `ufw allow in on <Bridge> to any port 53`; die Bridge nennt `podman network inspect haben`.
+- **Trennung vom Host:** Root in `haben-db` ist mit diesen Rechten root auf dem Host. Wer aus `haben-backup` oder `haben-caddy` ausbricht, ist es auch.
+- **Eigene Nutzer-IDs:** Die App läuft auf dem Host als Nutzer mit der ID 1000, oft der erste angelegte, Postgres mit der ID 999. Wer dort dieselbe ID hat, liest den `HABEN_ENCRYPTION_KEY` der App oder die geöffnete Datenbank mit.
+- **Abgeschottetes Netz:** Jeder Nutzer des Hosts und ohne Firewall auch andere Rechner im selben Netz erreichen die Container über ihre Adresse. Vor 5432 und 5433 stehen nur Datenbankpasswort und Token. Port 3000 der App hat kein HTTPS, und wer ihn direkt erreicht, umgeht mit gefälschtem `X-Forwarded-For` die Grenze für Anmeldeversuche.
+- **Firewall wie bisher:** Verbindungen der Container gelten als weitergeleitet, nicht als eingehend. Regeln wie `ufw allow 443` wirken darauf nicht; prüfe von außen, welche Ports offen sind. Ein aktives `ufw` sperrt die Container voneinander und nach außen ab, bis es diese Regeln kennt:
+
+  ```sh
+  bridge=$(podman network inspect haben --format '{{.NetworkInterface}}')
+  ufw allow in on "$bridge" to any port 53                       # Namen der Container
+  ufw route allow in on "$bridge"                                # Verbindungen nach außen
+  ufw route allow out on "$bridge" to any port 80,443 proto tcp  # Caddy
+  ufw route allow out on "$bridge" to any port 443 proto udp     # Caddy, HTTP/3
+  ```
 
 Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
 

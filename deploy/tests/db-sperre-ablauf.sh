@@ -39,16 +39,16 @@ sql() {
 }
 
 ablauf_pruefen() {
-  local abbild=/var/lib/postgresql/data/.haben-luks/postgres.luks groesse
+  local daten=/var/lib/postgresql/data/.haben-luks/daten groesse
   gesperrt_starten
-  # Belegt Platz neben dem Volume. Beim zweiten Entsperren ist er wieder frei, und das Abbild muss wachsen.
+  # Belegt Platz neben dem Volume. Beim zweiten Entsperren ist er wieder frei, und das Dateisystem im Abbild muss wachsen.
   im_container fallocate -l 512M /ballast
   anfrage 403 plaetze
   anfrage 404 plaetze -H "@$labor/auth"
   anfrage 409 entsperren -H "@$labor/auth" --data-binary "@$labor/db-key"
   anfrage 204 initialisieren -H "@$labor/auth" --data-binary "@$labor/init"
   sql "create table probe as select 'Testbuchung' as wert"
-  groesse=$(im_container stat -c %s "$abbild")
+  groesse=$(im_container stat -f -c %b "$daten")
   im_container rm /ballast
   toeten
   gesperrt_starten
@@ -58,6 +58,6 @@ ablauf_pruefen() {
   anfrage 403 entsperren -H "@$labor/auth" --data-binary "@$labor/falsch"
   anfrage 204 entsperren -H "@$labor/auth" --data-binary "@$labor/db-key"
   test "$(sql 'select wert from probe')" = Testbuchung
-  if [ "$(im_container stat -c %s "$abbild")" -le "$groesse" ]; then echo "Das Abbild ist nicht gewachsen."; exit 1; fi
-  echo "Datenbank nach SIGKILL gesperrt, Testbuchung nach dem Entsperren vorhanden, Abbild gewachsen."
+  if [ "$(im_container stat -f -c %b "$daten")" -le "$groesse" ]; then echo "Das Dateisystem im Abbild ist nicht gewachsen."; exit 1; fi
+  echo "Datenbank nach SIGKILL gesperrt, Testbuchung nach dem Entsperren vorhanden, Dateisystem gewachsen."
 }

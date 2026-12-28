@@ -45,8 +45,19 @@ test("das Drop-in gibt haben-db dieselben Rechte und Geräte wie die Compose-Dat
 test("das Drop-in schaltet die Sperre ein und liefert die Dateien für den TLS-Port als Secrets", () => {
   expect(werte(SPERRE, "Environment")).toEqual(Object.entries(compose.environment).map(([name, wert]) => `${name}=${wert}`));
   expect(werte(SPERRE, "HealthCmd")).toEqual(compose.healthcheck.test.slice(1));
-  const ziele = werte(SPERRE, "Secret").map((secret) => /,type=mount,target=([^,]+),mode=0400$/.exec(secret)?.[1]);
-  expect(ziele).toEqual(["/run/haben-db/tls.crt", "/run/haben-db/tls.key", "/run/haben-db/token"]);
+  expect(werte(SPERRE, "Secret")).toEqual(
+    [
+      ["cert", "tls.crt"],
+      ["key", "tls.key"],
+      ["token", "token"],
+    ].map(([name, datei]) => `haben-db-unlock-${name},type=mount,target=/run/haben-db/${datei},mode=0400`),
+  );
+});
+
+test("das Drop-in schaltet SELinux ab und gibt haben-db sonst nichts", () => {
+  expect(werte(SPERRE, "SecurityLabelDisable")).toEqual(["true"]);
+  const namen = new Set(zeilen(SPERRE).map((zeile) => zeile.split("=")[0]));
+  expect([...namen].sort()).toEqual(["AddCapability", "AddDevice", "Environment", "HealthCmd", "PodmanArgs", "Secret", "SecurityLabelDisable"]);
 });
 
 test("ohne das Drop-in hat haben-db keine besonderen Rechte", () => {
