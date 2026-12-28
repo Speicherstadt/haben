@@ -4,11 +4,12 @@ import { expect, test } from "@playwright/test";
 /**
  * Die Startseite der Doku (docs/index.md) zeigt jedes Bild hell und dunkel, ausgewählt per `#only-light` und
  * `#only-dark` am Bild. Ausgeblendet wird mit der Regel des Pakets @speicherstadt/docs; website/src/styles/startseite.css
- * darf sie nicht überstimmen. Die Regeln stehen wörtlich so in src/styles/content.css und showcase.css des Pakets
+ * darf sie nicht überstimmen. Die Regeln stehen, auf das hier Nötige gekürzt, in src/styles/content.css und showcase.css des Pakets
  * (Version in website/package.json).
  */
 const PAKET = `:root[data-theme="light"] img[src$="#only-dark"],:root[data-theme="dark"] img[src$="#only-light"]{display:none}
-.showcase-shot img,.showcase-phone img{display:block;width:100%;height:auto}`;
+.showcase-shot img,.showcase-phone img{display:block}
+.showcase-shot img,.showcase-phones img{height:auto;max-width:100%}`;
 
 const CSS = new URL("../../../website/src/styles/startseite.css", import.meta.url);
 
