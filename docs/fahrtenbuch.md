@@ -80,7 +80,7 @@ Quellen: BMF-Schreiben vom 18.11.2009, Rn. 32, [§ 10 Abs. 4 Satz 1 Nr. 2 UStG](
 
 ### Jahr ausgleichen
 
-Maßgeblich sind die Kilometer und Kosten des ganzen Jahres. Ab dem 31. Dezember wählst du als Zeitraum das Jahr und trägst die Kosten des ganzen Jahres ein; vorbelegt ist die Summe der gebuchten Zeiträume. Haben bucht zum 31. Dezember nur den Unterschied, der auch negativ sein kann.
+Maßgeblich sind die Kilometer und Kosten des ganzen Jahres. Ab dem 31. Dezember wählst du als Zeitraum das Jahr und trägst die Kosten des ganzen Jahres ein; vorbelegt ist die Summe der gebuchten Zeiträume. Haben bucht zum 31. Dezember nur den Unterschied, der auch negativ sein kann. In der GbR trifft er den Gesellschafter, den du dabei wählst.
 
 > [!NOTE]
 > Stimm den Jahresausgleich mit deiner Steuerberatung ab, bevor du die Jahreserklärungen abgibst.
