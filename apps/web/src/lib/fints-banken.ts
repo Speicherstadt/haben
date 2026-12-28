@@ -30,6 +30,9 @@ export const FINTS_BANKEN = [
   { name: "TARGOBANK", blz: "30020900", url: "https://fints.targobank.de/travicretail_fints30pintanbroker/FinTs30PinTanHttpGate" },
 ];
 
+// Bei Ziffern in BLZ-Reihenfolge suchen, damit bei 5005020 → 50050201 der aktive Treffer gleich bleibt.
+const NACH_BLZ = FINTS_BANKEN.toSorted((a, b) => a.blz.localeCompare(b.blz));
+
 /** Bei einer gemeinsamen BLZ zuerst den direkten Zugang, danach die mit abweichender FinTS-BLZ. */
 function nachBlz(blz: string) {
   const hits = [...FINTS_BANKEN.filter((bank) => bank.blz === blz), ...FINTS_BANKEN.filter((bank) => bank.kontoBlz === blz)];
@@ -45,5 +48,6 @@ export function sucheFintsBank(eingabe: string) {
     return nachBlz(kompakt.slice(4, 12));
   }
   if (/^\d{8}$/.test(kompakt)) return nachBlz(kompakt);
-  return searchOptions(FINTS_BANKEN, /^\d+$/.test(kompakt) ? kompakt : eingabe, (bank) => [bank.name, bank.blz, bank.kontoBlz]);
+  const ziffern = /^\d+$/.test(kompakt);
+  return searchOptions(ziffern ? NACH_BLZ : FINTS_BANKEN, ziffern ? kompakt : eingabe, (bank) => [bank.name, bank.blz, bank.kontoBlz]);
 }
