@@ -24,23 +24,29 @@ export interface StandDerKorrektur {
 
 /**
  * Korrekturen je Zeile von `anker` mit ihrem Stand zu dessen Zeitpunkt; `anker` wählt einen Schlüssel, die Rechnung und den
- * Zeitpunkt. Rechnungen ohne Korrektur fehlen in der Map.
+ * Zeitpunkt als Zeitstempel oder Position im Audit-Log. Rechnungen ohne Korrektur fehlen in der Map.
  */
-export async function korrekturStaende(anker: SQL, q: Db | Tx): Promise<Map<string, StandDerKorrektur[]>> {
+export async function korrekturStaende(anker: SQL, q: Db | Tx, folge: "zeit" | "audit" = "zeit"): Promise<Map<string, StandDerKorrektur[]>> {
+  // Der letzte Audit-Eintrag einer festgeschriebenen Korrektur ist ihre Festschreibung. Die Ausgleiche sind nur anhängbar.
+  const vorher = (tabelle: SQL, id: SQL, zeit: SQL) =>
+    folge === "audit"
+      ? sql`(select max(l.id) from audit_log l where l.table_name = ${tabelle} and l.row_id = ${id}::text) < a.zeitpunkt`
+      : sql`${zeit} < a.zeitpunkt`;
   const rows = await q.execute<Record<"schluessel" | keyof StandDerKorrektur, string>>(sql`
     select a.schluessel, k.id, a.rechnung, k.gross - e.verrechnet - e.erstattet - e.ausgebucht as offen, e.verrechnet, e.erstattet, e.ausgebucht
     from (${anker}) a(schluessel, rechnung, zeitpunkt)
-    join invoices k on k.corrects_id = a.rechnung and k.kind = 'korrektur' and k.status = 'final' and k.locked_at < a.zeitpunkt
+    join invoices k on k.corrects_id = a.rechnung and k.kind = 'korrektur' and k.status = 'final'
+      and ${vorher(sql`'invoices'`, sql`k.id`, sql`k.locked_at`)}
     cross join lateral (
       select coalesce(sum(x.amount) filter (where x.art = 'verrechnet'), 0) as verrechnet,
         coalesce(sum(x.amount) filter (where x.art = 'erstattet'), 0) as erstattet,
         coalesce(sum(x.amount) filter (where x.art = 'ausgebucht'), 0) as ausgebucht
       from (
-        select 'erstattet' as art, amount, created_at from allocations where invoice_id = k.id
-        union all select 'erstattet', amount, created_at from cash_entries where invoice_id = k.id
-        union all select case when kind = 'kursdifferenz' then 'erstattet' else 'ausgebucht' end, amount, created_at from write_offs where invoice_id = k.id
-        union all select 'verrechnet', amount, created_at from invoice_settlements where invoice_id = k.id
-      ) x where x.created_at < a.zeitpunkt
+        select 'erstattet' as art, amount, created_at, 'allocations' as tabelle, id from allocations where invoice_id = k.id
+        union all select 'erstattet', amount, created_at, 'cash_entries', id from cash_entries where invoice_id = k.id
+        union all select case when kind = 'kursdifferenz' then 'erstattet' else 'ausgebucht' end, amount, created_at, 'write_offs', id from write_offs where invoice_id = k.id
+        union all select 'verrechnet', amount, created_at, 'invoice_settlements', id from invoice_settlements where invoice_id = k.id
+      ) x where ${vorher(sql`x.tabelle`, sql`x.id`, sql`x.created_at`)}
     ) e
     order by k.issue_date, k.id`);
   const result = new Map<string, StandDerKorrektur[]>();

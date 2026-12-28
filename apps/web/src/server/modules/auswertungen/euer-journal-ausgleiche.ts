@@ -20,10 +20,14 @@ async function ausgleichsIds(q: Db | Tx, invoiceIds: string[]) {
     );
     // Nur vor der Verrechnung kann schon die Zahlung allein eine offene Korrektur berücksichtigen (#3962).
     // Ältere Zahlungen nach der Verrechnung bleiben beim damaligen Rest, auch mit überholtem gespeicherten Anteil.
+    // created_at liegt vor dem Warten auf die Rechnungssperre. Erst das Audit-Log zeigt, welche Korrekturen dann offen waren.
     const korrekturen = await korrekturStaende(
-      sql`select id, invoice_id, created_at from allocations where invoice_id in ${block} and amount > 0 and tax_shares is not null
-          union all select id, invoice_id, created_at from cash_entries where invoice_id in ${block} and amount > 0 and tax_shares is not null`,
+      sql`select z.id, z.invoice_id, l.id from (
+            select id, invoice_id, 'allocations' as tabelle from allocations where invoice_id in ${block} and amount > 0 and tax_shares is not null
+            union all select id, invoice_id, 'cash_entries' from cash_entries where invoice_id in ${block} and amount > 0 and tax_shares is not null
+          ) z join audit_log l on l.table_name = z.tabelle and l.row_id = z.id::text and l.action = 'INSERT'`,
       q,
+      "audit",
     );
     for (const r of rows.flat()) {
       if (r.invoiceId) anhaengen(ids, r.invoiceId, r.id);
