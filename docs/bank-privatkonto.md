@@ -19,7 +19,9 @@ Die Auszahlung eines Zahlungsdienstleisters bucht Haben auch auf einem Privatkon
 
 Das Konto eines Zahlungsdienstleisters ist entweder Zahlungsdienstleister oder Privatkonto. Auf dem privaten buchst du auch Gebühren zu betrieblichen Zahlungen ([Privat genutztes Konto](bank-zahlungsdienstleister.md#privat-genutztes-konto)).
 
-## Geschäftsvorfälle gegen Entnahme und Einlage { #privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage }
+<a id="privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage"></a>
+
+## Geschäftsvorfälle gegen Entnahme und Einlage
 
 Geschäftsvorfälle darfst du auf einem Konto mit dem Zweck **privat** buchen. An der Stelle der Bank steht dann:
 
@@ -35,7 +37,9 @@ Ausgenommen sind die Arten, die der Abgleich auf einem privaten Konto nicht anbi
 
 Ältere Zuordnungen auf einem privaten Konto bucht Haben nicht um; wer eine umgestellt haben will, hebt sie auf und ordnet neu zu.
 
-## Umsätze ohne Buchungsart { #privates-konto-umsätze-ohne-buchungsart }
+<a id="privates-konto-umsätze-ohne-buchungsart"></a>
+
+## Umsätze ohne Buchungsart
 
 Für manche Umsätze auf einem privaten Konto gibt es keine Buchungsart, etwa für eine private Einkommensteuer-Erstattung. Einen solchen Umsatz kennzeichnest du rechts mit **Privat, kein Betriebsvorgang**.
 
