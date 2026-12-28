@@ -187,6 +187,13 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     expect(ruecklageMeldung(3_000, bericht({ gewerbe, vorhanden: null }))).toContain("(ohne Gewerbesteuer)");
   });
 
+  it("lässt den Zusatz bei einem langen Fehlbetrag am Handy separat umbrechen", () => {
+    const seite = html({ gewerbe: "ohneHebesatz", gewinn: 400_000_000, gezahlt: 0, vorhanden: 0 });
+    // Das Statuswort bleibt in einer Zeile. Nur das Detail kann bei 320 px darunter stehen.
+    expect(seite).toMatch(/class="status-text">Es fehlen 1.201.900,00[^<]*<\/span>/);
+    expect(seite).toContain('class="status-detail">(ohne Gewerbesteuer)</span>');
+  });
+
   it("nennt die befreiten Monate vor dem laufenden Zeitraum", () => {
     expect(ruecklageHinweise(bericht({ umsatzsteuer: { ...UMSATZSTEUER, befreitBis: { year: 2026, month: 6 } } }))).toContain(
       "Bis Juni 2026 warst du von der Voranmeldung befreit: Diese Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier.",
