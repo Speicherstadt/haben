@@ -46,11 +46,13 @@ export async function belegMitAuslesung(documentId: string, q: Db | Tx = db) {
     girocode: unknown;
     lieferantIban: string | null;
     lautBeleg: unknown;
+    waehrung: string | null;
   }>(sql`with recursive kette(id, vorgaenger, ausgelesen) as (
     select id, replaces_document_id, extraction is not null from documents where id = ${documentId}
     union select d.id, d.replaces_document_id, d.extraction is not null
       from kette join documents d on d.id = kette.vorgaenger where not kette.ausgelesen
-  ) select d.id, d.extraction->'girocode' as girocode, d.extraction->>'lieferantIban' as "lieferantIban", d.extraction->'lautBeleg' as "lautBeleg"
+  ) select d.id, d.extraction->'girocode' as girocode, d.extraction->>'lieferantIban' as "lieferantIban",
+    d.extraction->'lautBeleg' as "lautBeleg", d.extraction->>'waehrung' as waehrung
     from kette join documents d using(id) where ausgelesen`);
   return zeile;
 }

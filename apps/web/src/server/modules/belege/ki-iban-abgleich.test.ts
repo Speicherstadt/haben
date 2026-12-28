@@ -195,14 +195,20 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
   });
 
   it("behält die KI-Werte und zeigt die Widersprüche zum GiroCode auch bei bekannter KI-IBAN", async () => {
-    service.reply(() => ({ body: completion(JSON.stringify(antwort(KONTAKT_IBAN, null))) }));
+    service.reply(() => ({ body: completion(JSON.stringify({ ...antwort(KONTAKT_IBAN, null), waehrung: "Euro" })) }));
     const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE) });
     const { supplierSuggestion } = await import("./lieferantenvorschlag.ts");
     const { girocodeVorschlag } = await import("./girocode-vorschlag.ts");
     const doc = (await documents.getDocument(id))!.document;
     expect(doc.statedGross).toBe(148000);
     expect(await supplierSuggestion(id)).toMatchObject({ iban: { source: "ki", iban: KONTAKT_IBAN } });
-    expect(await girocodeVorschlag(doc)).toMatchObject({ iban: GELESENE_IBAN, amount: 11990, andereIban: KONTAKT_IBAN, andererBetrag: true });
+    expect(await girocodeVorschlag(doc)).toMatchObject({
+      iban: GELESENE_IBAN,
+      amount: 11990,
+      andereIban: KONTAKT_IBAN,
+      andererBetrag: true,
+      kiBetrag: "1.480,00\u00a0€",
+    });
     const { id: contactId } = await kontakt(KONTAKT_IBAN);
     await sql`update documents set supplier_contact_id = ${contactId} where id = ${id}`;
     expect(await abgleich.kiIbanAbweichung(id)).toMatchObject({ geleseneIban: GELESENE_IBAN, ausGirocode: true });

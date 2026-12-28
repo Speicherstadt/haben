@@ -8,8 +8,10 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { belegMitAuslesung } from "./auslesung-merker.ts";
 import { belegBetrag } from "./beleg-schema.ts";
 import type { Document } from "./documents.ts";
+import { ausgeleseneWaehrung } from "./extraction-schema.ts";
 import { girocodeLesen } from "./girocode-lesen.ts";
 import { LAUT_BELEG, lautBelegAus, lautBelegGelesen } from "./laut-beleg.ts";
+import { belegbetrag } from "./steuersatz-lesen.ts";
 
 const gespeichert = z.object({
   name: z.string().min(1).max(140),
@@ -60,5 +62,8 @@ export async function girocodeVorschlag(doc: Document) {
   const gesamt = lautBelegGelesen(quelle)?.gesamt;
   const andererBetrag =
     code.amount !== null && (doc.currency !== "EUR" || [gesamt, doc.statedGross, doc.gross || null].some((wert) => wert != null && wert !== code.amount));
-  return { ...code, andereIban: iban && iban !== code.iban ? iban : null, andererBetrag };
+  // Auch nach einer Korrektur kann allein die ursprüngliche KI-Auslesung widersprechen.
+  const waehrung = typeof quelle?.waehrung === "string" ? ausgeleseneWaehrung(quelle.waehrung) : "";
+  const kiBetrag = code.amount !== null && gesamt != null && gesamt !== code.amount && /^[A-Z]{3}$/.test(waehrung) ? belegbetrag(waehrung)(gesamt) : null;
+  return { ...code, andereIban: iban && iban !== code.iban ? iban : null, andererBetrag, kiBetrag };
 }

@@ -47,7 +47,18 @@ export function GirocodeVorschlag({ code }: { code: Detail["girocodeVorschlag"] 
       <span className="visually-hidden" role="status">
         {neu && `GiroCode prüfen. Abweichung bei ${neu}.`}
       </span>
-      {code.andererBetrag && <strong ref={ref}>Der Betrag weicht vom Beleg ab. Prüfe das Gesamt und die Währung.</strong>}
+      {code.andererBetrag && (
+        <strong ref={ref}>
+          {code.kiBetrag ? (
+            <>
+              Die KI hat einen anderen Betrag gelesen, <span className="amount">{code.kiBetrag}</span>.
+            </>
+          ) : (
+            "Der Betrag weicht vom Beleg ab."
+          )}{" "}
+          Prüfe das Gesamt und die Währung.
+        </strong>
+      )}
       {code.andereIban && (
         <strong ref={code.andererBetrag ? undefined : ref}>
           Die KI hat eine andere IBAN gelesen. Vergleiche beide mit dem Beleg. IBAN laut KI{" "}
