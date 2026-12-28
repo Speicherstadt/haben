@@ -56,9 +56,7 @@ export async function pruefeFintsFormular(form: Locator) {
   await page.getByRole("option", { name: /Frankfurter Sparkasse/ }).click();
   await expect(adresse).toHaveValue("https://banking-hs6.s-fints-pt-hs.de/fints30");
 
-  await form.getByLabel("Anmeldename").fill("muster");
-  await form.getByLabel("Kunden-ID").fill("kunde");
-  await form.getByLabel("PIN").fill("12345");
+  await zugangEintragen(form);
   const iban = "DE02120300000000202051";
   const anfragen: string[] = [];
   const pruefe = (r: Request) => anfragen.push(r.url(), r.postData() ?? "");
@@ -69,12 +67,29 @@ export async function pruefeFintsFormular(form: Locator) {
     await expect(suche).toHaveValue(/DKB/);
     await expect(blz).toHaveValue("12030000");
     await expect(adresse).toHaveValue("https://fints.dkb.de/fints");
-    await expect(form.getByLabel("Anmeldename")).toHaveValue("");
-    await expect(form.getByLabel("Kunden-ID")).toHaveValue("");
-    await expect(form.getByLabel("PIN")).toHaveValue("");
+    await zugangLeer(form);
     expect(await axeVerstoesse(page)).toEqual([]);
     expect(anfragen.join(" ")).not.toContain(iban);
   } finally {
     page.off("request", pruefe);
   }
+
+  // Auch eine neue Adresse bei derselben Bankleitzahl ist ein anderes Ziel für die Zugangsdaten.
+  await zugangEintragen(form);
+  await adresse.fill("https://bank.example/neuer-pfad");
+  await expect(blz).toHaveValue("12030000");
+  await expect(suche).toHaveValue("");
+  await zugangLeer(form);
+}
+
+async function zugangEintragen(form: Locator) {
+  await form.getByLabel("Anmeldename").fill("muster");
+  await form.getByLabel("Kunden-ID").fill("kunde");
+  await form.getByLabel("PIN").fill("12345");
+}
+
+async function zugangLeer(form: Locator) {
+  await expect(form.getByLabel("Anmeldename")).toHaveValue("");
+  await expect(form.getByLabel("Kunden-ID")).toHaveValue("");
+  await expect(form.getByLabel("PIN")).toHaveValue("");
 }
