@@ -7,7 +7,8 @@ import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
  * Ein eigenes Aufwandskonto zählt in der EÜR wie das Konto seiner Elternkategorie (#270). Eine Teilzahlung verteilt sich deshalb
- * auf die Zeilen der EÜR wie bei demselben Beleg ohne eigenes Konto, auch der Rundungscent (#4371). Alle Daten sind erfunden.
+ * auf die Zeilen der EÜR wie bei demselben Beleg ohne eigenes Konto, auch der Rundungscent (#4371). Grenze: Sind alle Positionen
+ * gleich hoch, entscheidet die gebuchte Kontonummer, in welcher Zeile der Cent landet. Alle Daten sind erfunden.
  */
 
 const EIGENES_KONTO: Record<Kontenrahmen, string> = { SKR03: "4999", SKR04: "6999" };
