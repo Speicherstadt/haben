@@ -12,8 +12,6 @@ Eine Auszahlung auf der Bank entspricht dann vielen Rechnungen abzüglich vieler
 
 ## Dein Anbieter
 
-<a id="google-play-und-app-store"></a>
-
 | Anbieter | So kommen die Umsätze |
 | --- | --- |
 | [PayPal](bank-paypal.md) | CSV der Aktivitäten oder [über die API](bank-paypal.md#paypal-umsätze-über-die-api) |

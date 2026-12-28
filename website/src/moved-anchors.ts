@@ -154,6 +154,7 @@ export const movedAnchors: MovedAnchors = {
     "restlaufzeit-im-jahresabschluss": "bank-darlehen",
   },
   "bank-zahlungsdienstleister": {
+    "google-play-und-app-store": "bank-app-stores",
     "zahlungen-und-gebühren-zuordnen": "bank-gebuehren",
     "zahlungen-automatisch-zuordnen": "bank-gebuehren#zahlungen-automatisch-zuordnen",
     "paypal-gebühren-automatisch-buchen": "bank-paypal#paypal-gebühren-automatisch-buchen",
