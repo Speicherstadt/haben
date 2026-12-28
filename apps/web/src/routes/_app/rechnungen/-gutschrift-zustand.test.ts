@@ -21,12 +21,12 @@ describe("Prüfung des Formulars „Neue Gutschrift“ (#1208)", () => {
   it("nimmt vollständige Angaben an, die Steuernummer fehlt nur ohne USt-IdNr. am Kontakt", () => {
     expect(messages({})).toEqual([]);
     expect(messages({}, "")).toEqual(["taxNumber"]);
+    expect(messages({}, "ATU12345678")).toEqual(["taxNumber"]);
     expect(messages({ taxNumber: "20/123/45678" }, "")).toEqual([]);
   });
 
   it("meldet jede fehlende oder unmögliche Angabe an ihrem Feld", () => {
     expect(messages({ contactId: "", category: "" })).toEqual(["contact", "category"]);
-    expect(selfBillingErrors(fields, { ustId: "", problem: "Am Kontakt fehlt: IBAN." }, TODAY).contact).toBe("Am Kontakt fehlt: IBAN.");
     expect(messages({ serviceFrom: "2026-08-16" })).toEqual(["serviceFrom"]);
     expect(messages({ serviceFrom: "", serviceTo: "2026-08-21" })).toEqual(["serviceTo"]);
     expect(messages({ serviceTo: "", serviceFrom: "" })).toEqual(["serviceTo"]);

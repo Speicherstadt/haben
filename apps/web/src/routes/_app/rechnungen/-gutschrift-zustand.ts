@@ -6,6 +6,7 @@ import type { ContactChoice } from "../../../components/ContactCombobox.tsx";
 import { newLine } from "../../../components/RecurringLines.tsx";
 import { einzelpreisFehler, type LineState, parseLine, positionenFehler, positionsSchluessel } from "../../../lib/editor-lines.ts";
 import { ERSTES_DATUM } from "../../../lib/jahre.ts";
+import { land } from "../../../lib/land.ts";
 import { newRequestId } from "../../../lib/request-id.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
@@ -26,20 +27,19 @@ interface Fields {
   note: string;
 }
 
+/** Nur die eigene USt-IdNr. ersetzt die Steuernummer (§ 14 Abs. 4 Satz 1 Nr. 2 UStG), eine ausländische nicht */
+export const hasDomesticVatId = (supplier: Pick<ContactChoice, "ustId">) => land.eigeneUstId.muster.test(supplier.ustId);
+
 function taxNumberError(digits: string, supplier: Pick<ContactChoice, "ustId"> | undefined): string | null {
   if (digits) return /^\d{10,13}$/.test(digits) ? null : "Die Steuernummer hat 10 bis 13 Ziffern.";
-  return supplier && !supplier.ustId ? "Ohne USt-IdNr. am Kontakt ist die Steuernummer Pflicht." : null;
+  return supplier && !hasDomesticVatId(supplier) ? "Ohne deutsche USt-IdNr. am Kontakt ist die Steuernummer Pflicht." : null;
 }
 
 /** Fehler je Feld; geprüft wird dasselbe noch einmal beim Festschreiben auf dem Server */
-export function selfBillingErrors(
-  fields: Fields,
-  supplier: { ustId: string; problem?: string | undefined } | undefined,
-  today: string,
-): Record<string, string | null> {
+export function selfBillingErrors(fields: Fields, supplier: Pick<ContactChoice, "ustId"> | undefined, today: string): Record<string, string | null> {
   const { contactId, taxNumber, serviceFrom, serviceTo, paymentTermDays, category } = fields;
   return {
-    contact: contactId ? (supplier?.problem ?? null) : "Lieferant fehlt.",
+    contact: contactId ? null : "Lieferant fehlt.",
     taxNumber: taxNumberError(taxNumber.replace(/[\s/-]/g, ""), supplier),
     serviceFrom: serviceFrom && serviceTo && serviceFrom > serviceTo ? "„Leistung von“ darf nicht nach „Leistung bis“ liegen." : null,
     serviceTo: serviceTo > today ? "Die Leistung muss schon ausgeführt sein." : datumFehler(serviceTo, ERSTES_DATUM, today),
@@ -93,7 +93,7 @@ export function useSelfBilling(data: NewSelfBilling) {
   const supplier = suppliers.find((s) => s.id === fields.contactId);
   const parsed = lines.map((line) => parseLine(fields.smallBusiness ? { ...line, taxRate: 0 } : line));
   const check = useSubmitCheck<string>({
-    ...selfBillingErrors(fields, supplier && { ustId: supplier.ustId, problem: data.supplierProblems[supplier.id] }, data.today),
+    ...selfBillingErrors(fields, supplier, data.today),
     ...positionenFehler(lines),
     ...zeroRateErrors(lines, fields.smallBusiness),
   });

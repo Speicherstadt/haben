@@ -531,8 +531,8 @@ Was du dabei wissen solltest:
 
 Rechnest du die Leistung eines anderen ab, etwa die Provision eines Vermittlers oder ein Autorenhonorar, schreibst du die Rechnung für ihn: eine **Gutschrift** ([§ 14 Abs. 2 Satz 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Das müsst ihr vorher vereinbart haben; Haben prüft das nicht. Dein Beleg für den Vorsteuerabzug ist dann sie, der Lieferant schickt keine eigene Rechnung.
 
-1. **Rechnungen › Gutschrift an Lieferanten** öffnen und den Lieferanten wählen. Sein Kontakt braucht Anschrift, E-Mail-Adresse und IBAN. Den Knopf sieht der Inhaber, solange **Rechnungen schreiben** [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist.
-2. Hat der Kontakt keine USt-IdNr., die **Steuernummer** eintragen. Ist der Lieferant Kleinunternehmer, **Lieferant ist Kleinunternehmer** anhaken. Beides schlägt Haben beim nächsten Mal vor.
+1. **Rechnungen › Gutschrift an Lieferanten** öffnen und den Lieferanten wählen. Sein Kontakt braucht Anschrift, E-Mail-Adresse und IBAN und darf nicht als Privatperson angelegt sein. Den Knopf sieht der Inhaber, solange **Rechnungen schreiben** [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist.
+2. Hat der Kontakt keine deutsche USt-IdNr., die **Steuernummer** eintragen. Ist der Lieferant Kleinunternehmer, **Lieferant ist Kleinunternehmer** anhaken. Beides schlägt Haben beim nächsten Mal vor.
 3. Leistungszeitraum, Zahlungsziel, Kategorie und Positionen ausfüllen, dann **Festschreiben**.
 
 Haben vergibt eine Nummer aus einem eigenen Kreis (`GS-2026-001`), erzeugt das PDF mit ZUGFeRD-XML (Belegart 389) und bucht es als [Beleg](belege.md) mit dem heutigen Datum. Von dort lädst du die Datei herunter und bezahlst den Beleg wie jeden anderen. **Schick sie dem Lieferanten im selben Voranmeldungszeitraum:** Als Rechnung gilt sie erst, wenn er sie bekommen hat (Abschn. 14.3 Abs. 3 UStAE), vorher steht dir keine Vorsteuer zu.

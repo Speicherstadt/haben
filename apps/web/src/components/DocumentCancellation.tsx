@@ -138,6 +138,12 @@ function CancelForm({
   if (issues.length > 0) {
     return <p className="small muted">{issues.join(" ")}</p>;
   }
+  // Jedes Öffnen beginnt ohne Widerspruch: Das Feld entsteht neu und meldete ein Datum außerhalb der Grenzen nicht mehr
+  const open = () => {
+    setObjectedOn("");
+    setObjectionInvalid(false);
+    setConfirming(true);
+  };
   const cancelNow = () => {
     void run(async () => {
       await cancel({ data: { id: doc.id, cancellation: { reason, allocationIds: allocations.map((a) => a.id), objectedOn: objectedOn || null } } });
@@ -212,7 +218,7 @@ function CancelForm({
       </ConfirmDialog>
       <div className="actions doc-actions">
         <NoticeBanner notice={notice} />
-        <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)} disabled={busy}>
+        <button type="button" className="btn btn-danger" onClick={open} disabled={busy}>
           Beleg stornieren
         </button>
       </div>

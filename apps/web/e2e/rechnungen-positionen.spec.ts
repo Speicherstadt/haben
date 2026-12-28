@@ -181,9 +181,9 @@ test("Gutschrift an einen Lieferanten: anlegen, festschreiben, als Beleg gebucht
   await positionen(page).getByLabel("Menge Position 1").fill("1");
   await preis(page, "1").fill("1.000,00");
   await expect(positionen(page).locator(".summen-gesamt")).toContainText(/1\.190,00\s*€/);
-  // Ohne USt-IdNr. am Kontakt braucht der Beleg die Steuernummer (§ 14 Abs. 4 Satz 1 Nr. 2 UStG)
+  // Ohne deutsche USt-IdNr. am Kontakt braucht der Beleg die Steuernummer (§ 14 Abs. 4 Satz 1 Nr. 2 UStG)
   await festschreiben.click();
-  await expect(page.getByText("Ohne USt-IdNr. am Kontakt ist die Steuernummer Pflicht.")).toBeVisible();
+  await expect(page.getByText("Ohne deutsche USt-IdNr. am Kontakt ist die Steuernummer Pflicht.")).toBeVisible();
   await page.getByLabel("Steuernummer des Lieferanten").fill("20/123/45678");
   await page.getByLabel("Lieferant ist Kleinunternehmer").check();
   await expect(positionen(page).locator(".summen-gesamt")).toContainText(/1\.000,00\s*€/);

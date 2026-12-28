@@ -7,7 +7,7 @@ import { Field } from "../../../components/Field.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { LinesCard } from "../../../components/LinesCard.tsx";
 import type { ExpenseCategory } from "@haben/core";
-import type { NewSelfBilling, SelfBillingForm } from "./-gutschrift-zustand.ts";
+import { hasDomesticVatId, type NewSelfBilling, type SelfBillingForm } from "./-gutschrift-zustand.ts";
 
 /** An wen, für wann und auf welche Kategorie */
 export function SelfBillingDetails({ form, data }: { form: SelfBillingForm; data: NewSelfBilling }) {
@@ -22,7 +22,7 @@ export function SelfBillingDetails({ form, data }: { form: SelfBillingForm; data
         <NewTabLink href="https://haben.app/rechnungen.html#gutschrift-an-einen-lieferanten">Mehr zur Gutschrift</NewTabLink>
       </p>
       <EditorHeaderGrid>
-        <Field label="Lieferant" error={check.error("contact")} className="ek-kunde">
+        <Field label="Lieferant" error={check.error("contact") ?? data.supplierProblems[fields.contactId]} className="ek-kunde">
           {(control) => (
             <ContactCombobox
               {...control}
@@ -35,7 +35,11 @@ export function SelfBillingDetails({ form, data }: { form: SelfBillingForm; data
             />
           )}
         </Field>
-        <Field label={`Steuernummer des Lieferanten${form.supplier?.ustId ? " (optional)" : ""}`} error={check.error("taxNumber")} className="ek-datum">
+        <Field
+          label={`Steuernummer des Lieferanten${form.supplier && hasDomesticVatId(form.supplier) ? " (optional)" : ""}`}
+          error={check.error("taxNumber")}
+          className="ek-datum"
+        >
           {(control) => (
             <input
               {...control}

@@ -132,8 +132,23 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
   it("lehnt geänderte Angaben zur schon festgeschriebenen Gutschrift ab, statt sie still zu verwerfen", async () => {
     const id = crypto.randomUUID();
     await create({}, id);
-    await expect(create({ lines: [{ ...input().lines[0]!, unitPrice: 77_700 }] }, id)).rejects.toThrow(/schon als GS-2026-001 festgeschrieben/);
+    const line = input().lines[0]!;
+    const changed: Partial<Input>[] = [
+      { lines: [{ ...line, unitPrice: 77_700 }] },
+      { category: "software" },
+      { supplierTaxNumber: "214/5678/1230" },
+      { note: "Neu" },
+    ];
+    for (const patch of changed) await expect(create(patch, id)).rejects.toThrow(/schon als GS-2026-001 festgeschrieben/);
     expect(await sql`select count(*)::int as n from self_billings`).toEqual([{ n: 1 }]);
+  });
+
+  it("findet die Gutschrift einer wiederholten Anfrage auch, wenn dem Kontakt inzwischen etwas fehlt", async () => {
+    const id = crypto.randomUUID();
+    const patch: Partial<Input> = { priceMode: "brutto", serviceFrom: null, lines: [{ ...input().lines[0]!, discount: { kind: "prozent", value: 1_000 } }] };
+    const first = await create(patch, id);
+    await sql`update contacts set iban = ''`;
+    expect(await create(patch, id, "2026-10-03")).toEqual(first);
   });
 
   it("vergibt gleichzeitig keine Nummer doppelt", async () => {
