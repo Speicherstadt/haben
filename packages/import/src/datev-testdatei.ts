@@ -64,7 +64,7 @@ function spalten(z: DatevTestzeile): Record<string, string> {
 /** Buchungsstapel für 2025, je Zeile ohne Angaben 119,00 € am 15.03. von Bank an Bürobedarf (SKR03) */
 export function datevTestdatei(
   zeilen: readonly DatevTestzeile[],
-  { wjBeginn = "20250101", von = wjBeginn, bis = `${wjBeginn.slice(0, 4)}1231`, skr = "03", sachkontenlaenge = "4", erzeugt = "" }: DatevTestkopf = {},
+  { wjBeginn = "20250101", von = wjBeginn, bis = wjBeginn.replace(/\d{4}$/, "1231"), skr = "03", sachkontenlaenge = "4", erzeugt = "" }: DatevTestkopf = {},
 ): Uint8Array {
   const kopf = Array.from({ length: 30 }, () => "");
   Object.assign(kopf, { 0: "EXTF", 1: "700", 2: "21", 3: "Buchungsstapel", 4: "12", 5: erzeugt });
