@@ -8,7 +8,7 @@ import { searchOptions } from "./combobox.ts";
  */
 export const FINTS_BANKEN = [
   // https://www.1822direkt.de/fileadmin/Home/Dokumente/PDF/Service/Einrichtung_PIN_TAN_in_HBCI.pdf (S. 1–2)
-  // https://help.lexware.de/de-form/articles/548913-lexware-office-1822direkt-gesellschaft-der-frankfurter-sparkasse-mbh-anbinden
+  // https://www.1822direkt.de/service/iban-und-bic/bankleitzahl/
   { name: "1822direkt", blz: "50050222", kontoBlz: "50050201", url: "https://fints.1822direkt.com/fints/hbci" },
   // https://www.dkb.de/geschaeftskunden/electronic-banking
   { name: "DKB (Deutsche Kreditbank)", blz: "12030000", url: "https://fints.dkb.de/fints" },
