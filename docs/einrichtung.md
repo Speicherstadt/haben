@@ -149,11 +149,11 @@ Darunter legt **Schnellsuche** fest, ob die [Schnellsuche](suche.md) auch Belege
 
 ## Die Übersicht
 
-**Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Eine Freigabe zum [Kontoabruf](bank.md#automatischer-abruf), die in den nächsten 30 Tagen abläuft, steht als eigene Aufgabe da. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
+**Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Eine Freigabe zum [Kontoabruf](bank-verbinden.md#zustimmung), die in den nächsten 30 Tagen abläuft, steht als eigene Aufgabe da. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
 
 Offene [Belege](belege.md) unter **Zu prüfen** stehen dort als „n Belege zu prüfen“ mit „Noch nicht gebucht“ und führen direkt zur Belegliste mit diesem Filter; gibt es keinen, fehlt der Eintrag.
 
-Wird für einen [Dauerbeleg](belege-dauerbelege.md) ein anderer Betrag abgebucht, steht hier „Dauerbeleg Software: 59,00 € statt 49,00 €“ und führt zu diesem [Umsatz](bank.md#anders-abgebucht-als-im-dauerbeleg). Mehrere solche Abbuchungen stehen als eine Aufgabe „n Abbuchungen anders als im Dauerbeleg“, die zur ältesten führt.
+Wird für einen [Dauerbeleg](belege-dauerbelege.md) ein anderer Betrag abgebucht, steht hier „Dauerbeleg Software: 59,00 € statt 49,00 €“ und führt zu diesem [Umsatz](bank-dauerbelege.md#anders-abgebucht-als-im-dauerbeleg). Mehrere solche Abbuchungen stehen als eine Aufgabe „n Abbuchungen anders als im Dauerbeleg“, die zur ältesten führt.
 
 Mit **Anpassen** oben auf der Seite ordnest du Kennzahlen, Letzte Voranmeldungen und Letzte Rechnungen mit den Pfeilen und blendest aus, was du nicht brauchst. Die Wahl hängt an deinem Zugang: Sie gilt auf allen deinen Geräten und ändert nichts bei weiteren Inhabern. **Zu erledigen** bleibt immer oben, damit keine Frist verschwindet. **Zurücksetzen** und dann **Speichern** stellt alles wieder her. Bringt ein Update eine neue Karte mit, erscheint sie von selbst.
 
@@ -364,7 +364,7 @@ Einige Beispiele:
 | Umsatzsteuer nicht fällig 19 % | 1766 | 3816 |
 | Vorsteuer 19 % | 1576 | 1406 |
 | Verbindlichkeiten | 1600 | 3300 |
-| Bank (Bankkonten ohne eigenes [Sachkonto](bank.md#sachkonto)) | 1200 | 1800 |
+| Bank (Bankkonten ohne eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto)) | 1200 | 1800 |
 
 Die vollständige Zuordnung, auch die Aufwandskonten der Belegkategorien, steht in [Buchhaltung](buchhaltung.md); stimme sie vor dem Echtbetrieb mit der Steuerberatung ab.
 
@@ -433,7 +433,7 @@ Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen
 
 **Seit Januar regelbesteuert, aber noch als Kleinunternehmer gebucht?** Eine gesendete Voranmeldung, die in den Zeitraum hineinreicht, sperrt den Tag auch nach einem Storno. Kläre dann die Berichtigung mit deiner Steuerberatung. Sind die betroffenen Vorgänge noch nicht gemeldet, geh so vor.
 
-1. Hast du einer Rechnung schon eine Bankzahlung zugeordnet, [hebe die Zuordnung auf](bank.md#zuordnung-aufheben). Die Zahlung ist eine eigene Buchung.
+1. Hast du einer Rechnung schon eine Bankzahlung zugeordnet, [hebe die Zuordnung auf](bank-aufheben.md). Die Zahlung ist eine eigene Buchung.
 2. Storniere die betroffenen [Belege](belege-stornieren.md), [freien Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) und [Rechnungen](rechnungen.md#stornieren-und-korrigieren). Für Rechnungen brauchst du ein festgeschriebenes Storno. Eine Teilkorrektur reicht nicht.
 3. Nimm unter **Einstellungen › Firma** den Haken **Kleinunternehmer nach § 19 UStG** heraus, trage bei **Regelbesteuerung ab** den 1. Januar ein und speichere.
 4. Erfasse die Vorgänge neu und ordne die Zahlungen wieder zu. **Neu erfassen** übernimmt am Beleg auch den bisherigen Vorsteueranteil, bei Positionen in mehreren Betrieben nur bei einem älteren Beleg, dessen Anteil je Steuersatz vom Abzug der Betriebe abweicht; dann sperrt er das Buchen, bis du die Felder unter **Abweichend je Steuersatz** leerst. Prüfe **Abziehbare Vorsteuer in %** vor dem Buchen. Kläre bei Rechnungen mit deiner Steuerberatung, ob du die Umsatzsteuer zusätzlich berechnest oder aus dem vereinbarten Betrag herausrechnest.
@@ -632,10 +632,10 @@ Mehr unter [KI-Auslesung](belege-ki.md).
 
 Bankkonten musst du meist nicht von Hand anlegen.
 
-- **Automatischer Abruf** über Enable Banking oder FinTS: Haben legt beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints), Ablauf in [Bank](bank.md#automatischer-abruf)).
-- **Dateiimport** wie DKB-CSV, CAMT.053 oder N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
+- **Automatischer Abruf** über Enable Banking oder FinTS: Haben legt beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints), Ablauf in [Bank](bank-verbinden.md)).
+- **Dateiimport** wie DKB-CSV, CAMT.053 oder N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank-import.md#so-gehst-du-vor)).
 
-Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto, [Kreditkarte](bank.md#kreditkarte)) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** beim gewählten Konto, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten und den Kreditkarten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).
+Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto, [Kreditkarte](bank-kreditkarte.md)) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** beim gewählten Konto, auch für automatisch angelegte Konten (siehe [Bank](bank-konto-einstellungen.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten und den Kreditkarten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank-konto-einstellungen.md#sachkonto)).
 
 Import, Abgleich und Buchungen sind in [Bank](bank.md) beschrieben.
 

@@ -95,7 +95,7 @@ Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite **Rest ausb
 - Stornorechnungen lassen sich nicht ausbuchen.
 - Hat sich der ausbuchbare Betrag inzwischen geändert, etwa in einem zweiten Tab, lehnt Haben **Ausbuchen** ab und nennt den neuen.
 
-**Offene Korrektur:** Steht eine festgeschriebene Korrektur noch offen (nicht erstattet, nicht verrechnet), lässt sich höchstens der offene Betrag abzüglich der Korrektur ausbuchen, denn die Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG). Beispiel: Rechnung 119,00 €, offene Korrektur −11,90 €, ausbuchbar 107,10 €; **Rest ausbuchen** zeigt dann „Nach Korrekturen“. Danach verrechnest du Rechnung und Korrektur. Gleicht die Korrektur den Rest ganz aus, verrechnest du nur. Den Fall im Bankabgleich beschreibt [Rest ausbuchen im Bankabgleich](bank.md#rest-ausbuchen-skonto-und-forderungsausfall).
+**Offene Korrektur:** Steht eine festgeschriebene Korrektur noch offen (nicht erstattet, nicht verrechnet), lässt sich höchstens der offene Betrag abzüglich der Korrektur ausbuchen, denn die Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG). Beispiel: Rechnung 119,00 €, offene Korrektur −11,90 €, ausbuchbar 107,10 €; **Rest ausbuchen** zeigt dann „Nach Korrekturen“. Danach verrechnest du Rechnung und Korrektur. Gleicht die Korrektur den Rest ganz aus, verrechnest du nur. Den Fall im Bankabgleich beschreibt [Rest ausbuchen im Bankabgleich](bank-skonto.md#rest-ausbuchen-skonto-und-forderungsausfall).
 
 Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach den Entgelten, die nach der Korrektur übrig sind, ob sie offen, verrechnet oder erstattet ist. Beispiel: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto, 595,00 € bezahlt, danach eine Korrektur von −50,00 € netto zu 7 %. 2 % Skonto auf 1.243,50 € sind 24,87 €: 20,00 € und 3,80 € Umsatzsteuer zu 19 %, 1,00 € und 0,07 € Umsatzsteuer zu 7 %.
 
@@ -137,7 +137,7 @@ In der EÜR ist die Verrechnung kein Zufluss (§ 11 EStG), bei Soll kann sie dor
 
 So hebst du auf und buchst neu:
 
-- **Zahlung über die Bank:** [Zuordnung aufheben](bank.md#zuordnung-aufheben) mit dem Tag der Zahlung und neu zuordnen. Ändert sich dadurch eine schon gesendete Voranmeldung, gibst du sie berichtigt ab.
+- **Zahlung über die Bank:** [Zuordnung aufheben](bank-aufheben.md) mit dem Tag der Zahlung und neu zuordnen. Ändert sich dadurch eine schon gesendete Voranmeldung, gibst du sie berichtigt ab.
 - **Bareinnahme oder einzelne Ausbuchung:** im [Kassenbuch](kasse.md) stornieren bzw. unter **Ausbuchungen** aufheben und mit dem heutigen Datum neu buchen. Haben bucht die Rücknahme heute, der alte Monat ändert sich nicht; mit dem alten Datum stünde der Betrag dort doppelt.
 
 **Alte Zahlung oder Ausbuchung in einem abgeschlossenen Jahr:** Eine Zahlung über die Bank lässt sich dort nicht mehr aufheben. Was den Fehler sonst berichtigt oder ausgleicht, bucht Haben ins offene Jahr, auch eine Bareinnahme oder Ausbuchung, die du heute zurücknimmst und neu buchst. Der Abgleich nennt die Rechnung im alten Jahr trotzdem weiter: Die Umsatzsteuer gehört ins Jahr der Zahlung ([§ 16 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)), bei Soll ins Jahr der Ausbuchung ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Die Umsatzsteuererklärung des alten Jahres bleibt also falsch.

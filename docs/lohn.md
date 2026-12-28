@@ -111,7 +111,7 @@ Eine festgeschriebene Abrechnung der Stufe A oder B korrigierst du mit **Stornie
 
 Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Minijob-Zentrale, auf den letzten Tag des abgerechneten Monats; ein Storno bucht dieselben Zeilen mit getauschten Seiten am selben Tag. Konten und Buchungssätze stehen unter [Buchungssätze](buchhaltung-buchungssaetze.md#lohnabrechnung).
 
-**Bezahlen** ordnest du im [Bankabgleich](bank.md#direkt-buchen) mit **Direkt buchen** zu:
+**Bezahlen** ordnest du im [Bankabgleich](bank-direkt-buchen.md) mit **Direkt buchen** zu:
 
 - „Lohn/Gehalt an Mitarbeiter“,
 - „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“,
@@ -209,7 +209,7 @@ Haben erfährt davon nichts; die Frist bleibt offen (siehe [Abgabe an ELSTER](el
 
 ### Zahlen
 
-Die Lohnsteuer zahlst du mit Soli und Kirchensteuer in einer Summe, den Gesamtbetrag Kz 83. Im [Bankabgleich](bank.md#direkt-buchen) ordnest du die Zahlung als „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ zu; eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten Anmeldung schlägt Haben so vor.
+Die Lohnsteuer zahlst du mit Soli und Kirchensteuer in einer Summe, den Gesamtbetrag Kz 83. Im [Bankabgleich](bank-direkt-buchen.md) ordnest du die Zahlung als „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ zu; eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten Anmeldung schlägt Haben so vor.
 
 ## Entgeltabrechnung
 

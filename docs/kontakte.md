@@ -107,9 +107,9 @@ Unter den Karten eines Kontakts steht eingeklappt der Abschnitt **Notizen und Ve
 Hat ein Lieferant oder Kunde mehrere Konten, trägst du sie auf seiner Detailseite in der Karte **Bankverbindungen** ein, höchstens 10: IBAN und, wenn nötig, Bezeichnung, Kontoinhaber und BIC. Genau eine ist **bevorzugt**.
 
 - **Bevorzugt:** An sie gehen die [Überweisungen](belege-ueberweisen.md#überweisen-sepa-datei) aus Haben. Für einen einzelnen Beleg wählst du dort unter **Zum Überweisen** eine andere.
-- **Bekannt** sind alle aktiven: Eine [E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) mit einer davon wird nicht gesperrt, und der [Bankabgleich](bank.md#vorschläge) wertet Zahlungen von und an jede als „IBAN bekannt vom Kontakt“ oder „IBAN des Lieferanten“.
+- **Bekannt** sind alle aktiven: Eine [E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) mit einer davon wird nicht gesperrt, und der [Bankabgleich](bank-vorschlaege.md) wertet Zahlungen von und an jede als „IBAN bekannt vom Kontakt“ oder „IBAN des Lieferanten“.
 - **Kontoinhaber:** nur, wenn das Konto auf einen anderen Namen läuft. Er steht dann statt des Lieferanten vom Beleg in SEPA-Datei und GiroCode, und die Liste der Überweisungen nennt ihn als Empfänger.
-- **Neue IBANs** kommen nie still dazu. Nennt eine E-Rechnung eine unbekannte oder zahlt ein Kunde von einer, speicherst du sie nach der Prüfung mit **Im Kontakt speichern** am Beleg oder an der Zahlung. Einzige Ausnahme ist die [erste Zahlung](bank.md#teilzahlungen-und-mehrere-zuordnungen) eines Kunden ohne jede Bankverbindung.
+- **Neue IBANs** kommen nie still dazu. Nennt eine E-Rechnung eine unbekannte oder zahlt ein Kunde von einer, speicherst du sie nach der Prüfung mit **Im Kontakt speichern** am Beleg oder an der Zahlung. Einzige Ausnahme ist die [erste Zahlung](bank-zuordnen.md#teilzahlungen-und-mehrere-zuordnungen) eines Kunden ohne jede Bankverbindung.
 - **Deaktivieren** lässt eine alte Bankverbindung stehen, sie zählt aber nicht mehr als bekannt. Die bevorzugte erst, wenn keine andere aktiv ist; sonst bevorzuge vorher eine andere.
 - **Löschen** fragt nach und geht nur, solange keine Überweisung aus Haben dorthin ging. Für die bevorzugte gilt dasselbe wie beim Deaktivieren.
 
@@ -232,7 +232,7 @@ Bei Umsatz und Ausgaben stehen oben die Summen je Jahr, netto und brutto; ein Kl
 
 ### Restguthaben beim Anbieter
 
-Hast du bei einem Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), zeigt sein Kontakt unter **Restguthaben**, was davon übrig ist: jede Aufladung mit den Rechnungen, die du [damit verrechnet](belege-verrechnen.md#mit-einer-aufladung-verrechnen) hast, und ihrem Rest. Verbrauchte Aufladungen stehen eingeklappt darunter. Aufgehobene Aufladungen und Verrechnungen zählen nicht, ebenso wenig ein Guthaben aus der Zeit vor Haben. Zahlt dir der Anbieter Guthaben zurück, zieht Haben das hier nicht ab.
+Hast du bei einem Anbieter [Guthaben aufgeladen](bank-ueberzahlung.md#aufladung-eines-guthabens), zeigt sein Kontakt unter **Restguthaben**, was davon übrig ist: jede Aufladung mit den Rechnungen, die du [damit verrechnet](belege-verrechnen.md#mit-einer-aufladung-verrechnen) hast, und ihrem Rest. Verbrauchte Aufladungen stehen eingeklappt darunter. Aufgehobene Aufladungen und Verrechnungen zählen nicht, ebenso wenig ein Guthaben aus der Zeit vor Haben. Zahlt dir der Anbieter Guthaben zurück, zieht Haben das hier nicht ab.
 
 Am Bankumsatz steht kein Kontakt. Haben ordnet eine Aufladung deshalb so zu:
 

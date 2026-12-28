@@ -13,7 +13,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 
 ## Kontostand am Start
 
-**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten sowie [Kreditkarten](bank.md#kreditkarte) (ihr Saldo, meist eine Schuld) aus dem letzten Kontoauszug oder Abruf, beim [Zahlungsdienstleister](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand) und bei einem Bankkonto ohne Salden im Auszug der [Anfangsbestand](bank-von-hand.md#anfangsbestand) plus die Umsätze danach. Rücklagekonten stehen nur daneben, private, ausgeschlossene und [stillgelegte](bank.md#konto-stilllegen) Konten zählen nicht. Ein Hinweis oben nennt:
+**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten sowie [Kreditkarten](bank-kreditkarte.md) (ihr Saldo, meist eine Schuld) aus dem letzten Kontoauszug oder Abruf, beim [Zahlungsdienstleister](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand) und bei einem Bankkonto ohne Salden im Auszug der [Anfangsbestand](bank-von-hand.md#anfangsbestand) plus die Umsätze danach. Rücklagekonten stehen nur daneben, private, ausgeschlossene und [stillgelegte](bank-konto-entfernen.md#konto-stilllegen) Konten zählen nicht. Ein Hinweis oben nennt:
 
 - Konten ohne Saldo, etwa aus Dateien ohne Kontostand,
 - Stände, die älter als drei Tage sind,
@@ -36,7 +36,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 | Vorauszahlungen zu Körperschaftsteuer und Soli | 10. März, Juni, September, Dezember (§ 31 Abs. 1 KStG) | wie zuletzt gezahlt erwartet |
 | Gewerbesteuer-Vorauszahlung | 15. Februar, Mai, August, November (§ 19 Abs. 1 GewStG) | wie zuletzt gezahlt erwartet |
 | Nachzahlung oder Erstattung der beiden Vorjahre: Umsatzsteuer, bei GmbH und UG auch Körperschaftsteuer mit Soli und Gewerbesteuer | siehe [Nachzahlung](#nachzahlung-der-vorjahre) | Umsatzsteuer nach der Abgabe fest, Erstattung erwartet; Körperschaftsteuer nach dem Bescheid erwartet; sonst geschätzt |
-| Raten der [Darlehen](bank-steuern-darlehen.md#darlehen) | im Rhythmus der letzten Raten | wie zuletzt gezahlt erwartet, nach nur einer Rate geschätzt |
+| Raten der [Darlehen](bank-darlehen.md) | im Rhythmus der letzten Raten | wie zuletzt gezahlt erwartet, nach nur einer Rate geschätzt |
 | Auszahlung der [Löhne](lohn.md), je Zahltag eine Summe ohne Namen | Zahltag der Abrechnung, sonst wie bei den letzten Läufen | festgeschrieben fest, Entwurf und aus den Stammdaten gerechnet erwartet, fortgeschrieben geschätzt |
 | Lohnsteuer mit Soli und Kirchensteuer, je [Anmeldungszeitraum](lohn.md#anmeldungszeitraum) eine Summe | Frist der Lohnsteuer-Anmeldung | wie die Löhne |
 | Beiträge zur Sozialversicherung, je Monat und Einzugsstelle eine Summe | drittletzter Bankarbeitstag des Monats, wie im [SV-Meldeportal](lohn.md#beitragsnachweis) | wie die Löhne |
@@ -162,7 +162,7 @@ Ein nicht gezahlter Termin vor heute bleibt in der Vorschau, außer bei noch nic
 
 ## Nachzahlung der Vorjahre
 
-Für die beiden letzten Jahre rechnet Haben, was nach den Vorauszahlungen noch offen ist, und zieht ab, was im [Bankabgleich](bank-steuern-darlehen.md#steuerzahlungen) mit Steuerart und Jahr schon zugeordnet ist. Eine Erstattung steht als Eingang.
+Für die beiden letzten Jahre rechnet Haben, was nach den Vorauszahlungen noch offen ist, und zieht ab, was im [Bankabgleich](bank-steuern-darlehen.md) mit Steuerart und Jahr schon zugeordnet ist. Eine Erstattung steht als Eingang.
 
 - **Umsatzsteuer:** die Abschlusszahlung der [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), nach einem Vermerk die erklärte Zahl; bei Kleinunternehmern steht hier ab 2024 keine, auch wenn sie [selbst Umsatzsteuer schulden](jahreserklaerung.md#umsatzsteuererklärung). Sie ist einen Monat nach Eingang der Erklärung fällig (§ 18 Abs. 4 UStG), fest, eine Erstattung erwartet. Vor der Abgabe schätzt Haben einen Monat nach heute, frühestens zur Abgabefrist.
     - Fehlt noch eine Voranmeldung des Jahres, steht ihre Steuer als laufende Umsatzsteuer in der Vorschau und die Abschlusszahlung erst danach. Liegt sie vor dem [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug), steht ihre Steuer nur bis zur Fälligkeit da; die Abschlusszahlung folgt, sobald du die Abgabe der Voranmeldung vermerkst oder die Umsatzsteuererklärung abgegeben oder vermerkt ist.
@@ -218,17 +218,17 @@ Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie 
 | --- | --- | --- |
 | Gewinn | EÜR bzw. steuerlicher Bilanzgewinn des laufenden Jahres bis heute | 40.000 € |
 | Davon 30 % | dein Anteil vom Gewinn, bei Verlust 0 € | 12.000 € |
-| Gezahlte Vorauszahlungen | Einkommensteuer, Soli und Kirchensteuer für das laufende Jahr, im Bankabgleich als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) zugeordnet | −6.000 € |
+| Gezahlte Vorauszahlungen | Einkommensteuer, Soli und Kirchensteuer für das laufende Jahr, im Bankabgleich als [Steuerzahlung](bank-steuern-darlehen.md) zugeordnet | −6.000 € |
 | Noch für die Einkommensteuer | Anteil abzüglich Vorauszahlungen, mindestens 0 € | 6.000 € |
-| Offene Umsatzsteuer | wie beim [Steuerkonto](bank.md#name-und-zweck) in der Übersicht: was von abgegebenen Voranmeldungen offen ist, dazu abgelaufene Zeiträume ohne Voranmeldung nach deinen Buchungen und was eine Berichtigung im Entwurf für den letzten Zeitraum dazubringt | 1.900 € |
+| Offene Umsatzsteuer | wie beim [Steuerkonto](bank-konto-einstellungen.md#name-und-zweck) in der Übersicht: was von abgegebenen Voranmeldungen offen ist, dazu abgelaufene Zeiträume ohne Voranmeldung nach deinen Buchungen und was eine Berichtigung im Entwurf für den letzten Zeitraum dazubringt | 1.900 € |
 | USt-Sondervorauszahlung | nur, wenn sie für die [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) angemeldet und noch nicht gezahlt ist | – |
 | **Zurückzulegen** | | **7.900 €** |
-| Vorhanden | Konten mit dem [Zweck](bank.md#name-und-zweck) „Steuerkonto“ oder „Rücklagen“, je mit Datum des Kontostands | 7.000 € |
+| Vorhanden | Konten mit dem [Zweck](bank-konto-einstellungen.md#name-und-zweck) „Steuerkonto“ oder „Rücklagen“, je mit Datum des Kontostands | 7.000 € |
 | **Es fehlen** | steht über der Rechnung, sonst „Gedeckt“ | **900 €** |
 
 Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht. Dabei gilt:
 
-- Zahlungen von einem Privatkonto fehlen, auch wenn es in Haben steht ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen), „Privates Konto“). Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
+- Zahlungen von einem Privatkonto fehlen, auch wenn es in Haben steht ([Steuerzahlungen](bank-steuern-darlehen.md), „Privates Konto“). Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
 - In der EÜR zählt eingenommene Umsatzsteuer zum Gewinn, bis sie ans Finanzamt gezahlt ist ([Bruttomethode](auswertungen.md#bruttomethode)). Die Karte schätzt deshalb eher zu hoch.
 - Hast du mehr vorausgezahlt als deinen Anteil, mindert das die Umsatzsteuer nicht.
 - Frühere Zeiträume ohne Voranmeldung nennt die Karte, etwa mit Dauerfristverlängerung Anfang November den September. Hast du sie außerhalb von Haben abgegeben und bezahlt, vermerke beides ([Schon außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt)), sonst ist der Betrag zu hoch. Was vor deiner [ersten Voranmeldung aus Haben](fristen.md#beginn-nach-einem-umzug) lag, zählt nicht.

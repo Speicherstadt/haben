@@ -59,7 +59,7 @@ Ein eigener Kurs bleibt; ein übernommener USt-Kurs wechselt mit, wenn sich der 
 - **Je Zeile:** Haben rechnet jede Zeile durch den Kurs in Euro um und rundet kaufmännisch auf den Cent. Unter **Gesamt** steht der Betrag in Euro, die Euro-Beträge je Steuersatz zeigt die Vorschau unter **Steuer und Währung**.
 - **Gebucht wird in Euro:** Gebucht, in die Voranmeldung übernommen und im Bankabgleich zugeordnet wird nur der Euro-Betrag. Währung, Kurs und Originalbeträge bleiben am Beleg gespeichert und stehen im Jahresexport in `belege.csv`.
 - **§ 13b:** Auf der Rechnung steht keine Steuer. Haben rechnet dann das Netto in Euro um und berechnet die Steuer aus diesem Euro-Betrag.
-- **Andere Belastung der Bank:** Belastet die Bank einen anderen Euro-Betrag als den umgerechneten, gleichst du die Differenz im Bankabgleich als [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) aus.
+- **Andere Belastung der Bank:** Belastet die Bank einen anderen Euro-Betrag als den umgerechneten, gleichst du die Differenz im Bankabgleich als [Kursdifferenz](bank-skonto.md#kursdifferenz-bei-fremdwährung) aus.
 
 ## Grenzen
 
