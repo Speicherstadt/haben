@@ -1,6 +1,7 @@
 import { ALLE_KUNDEN, ALLE_PLANPOSTEN, HORIZONT_KEYS, inCents, kalenderjahr, MINDESTBESTAND_MAX, SZENARIO_TAGE_MAX } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { darf } from "../../lib/rollen.ts";
 import {
   deletePlanposten,
   liquiditaetsRueckblick,
@@ -89,10 +90,14 @@ export const deletePlanpostenFn = createServerFn({ method: "POST" })
   .validator(planpostenVersionSchema)
   .handler(({ data, context }) => deletePlanposten(context.user.id, data));
 
-/** Steuer-Rücklage (#1629); null außerhalb des Einzelunternehmens. Die Steuerberatung sieht sie lesend */
+/** Steuer-Rücklage (#1629); null außerhalb des Einzelunternehmens. Die Steuerberatung sieht sie lesend, Gewinnanteile nur als Summe */
 export const getSteuerRuecklage = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
-  .handler(() => steuerRuecklageBericht(today()));
+  .handler(async ({ context }) => {
+    const bericht = await steuerRuecklageBericht(today());
+    if (!bericht?.gewinnanteile || darf(context.user.role, "inhaber")) return bericht;
+    return { ...bericht, gewinnanteile: { ...bericht.gewinnanteile, zeilen: [] } };
+  });
 
 /** Prozentsatz vom Gewinn für die Steuer-Rücklage in Basispunkten; null = keiner */
 export const saveRuecklageSatz = createServerFn({ method: "POST" })
