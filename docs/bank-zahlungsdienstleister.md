@@ -65,15 +65,15 @@ Was je Anbieter dazukommt, etwa bei [Amazon in fremder Währung](bank-amazon.md#
 
     Zuordnen, automatisch buchen, Sammelrechnung.
 
-- :material-bank-transfer: **[Auszahlungen und Saldo](bank-auszahlungen.md)**
+- :material-bank-outline: **[Auszahlungen und Saldo](bank-auszahlungen.md)**
 
     Geldtransit und Anfangsbestand.
 
-- :material-cloud-sync-outline: **[Verbindungen über die API](bank-verbindungen-api.md)**
+- :material-api: **[Verbindungen über die API](bank-verbindungen-api.md)**
 
     PayPal, Stripe und eBay abrufen.
 
-- :material-account-outline: **[Privat genutztes Konto](bank-dienstleister-privat.md)**
+- :material-account-cash-outline: **[Privat genutztes Konto](bank-dienstleister-privat.md)**
 
     PayPal privat und für den Betrieb.
 
