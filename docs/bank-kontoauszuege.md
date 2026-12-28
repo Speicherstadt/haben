@@ -14,7 +14,7 @@ Den Kontoauszug deiner Bank oder deines Zahlungsdienstleisters lädst du zu den 
 
 Zum Zeitraum zeigt Haben die Umsätze des Kontos:
 
-- Die Umsätze mit Buchungstag im Zeitraum sind vorgewählt, bestätigte [Dubletten](bank.md#dubletten) nicht.
+- Die Umsätze mit Buchungstag im Zeitraum sind vorgewählt, bestätigte [Dubletten](bank-dubletten.md#dubletten) nicht.
 - Umsätze bis zehn Tage davor und danach lassen sich dazunehmen, etwa wenn die Bank sie auf diesem Auszug führt.
 - Ein Umsatz steht auf höchstens einem Auszug, dieselbe Datei ebenso.
 
@@ -24,7 +24,7 @@ Gehen die Salden nicht auf, sagt Haben das: Anfangssaldo plus gewählte Umsätze
 
 Ein Entwurf lässt sich ändern und löschen. **Festschreiben** sperrt Datei, Angaben und Umsätze und versiegelt den Auszug ([Unveränderbarkeit](buchhaltung.md#gobd-unveränderbarkeit-in-der-datenbank)). Ein Fehler wird nicht geändert: **Stornieren** kennzeichnet den Auszug als storniert, er bleibt samt Datei stehen, und seine Umsätze und die Datei sind für einen neuen Auszug frei.
 
-Ein Konto mit einem Entwurf oder einem festgeschriebenen, nicht stornierten Auszug lässt sich nicht [ausschließen](bank.md#fremdes-konto-ausschließen).
+Ein Konto mit einem Entwurf oder einem festgeschriebenen, nicht stornierten Auszug lässt sich nicht [ausschließen](bank-konto-entfernen.md#fremdes-konto-ausschließen).
 
 ## Wo du den Auszug wiederfindest
 

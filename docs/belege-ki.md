@@ -107,4 +107,4 @@ Die Begründung nennt, wie oft und wann zuletzt so gebucht wurde:
 
 Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es Kategorien und Bezahlung gleich ein. Sonst steht der Vorschlag nach dem **Speichern** da, und du setzt ihn mit **übernehmen**; **für Positionen ohne Kategorie übernehmen** lässt Positionen mit eigener Begründung aus.
 
-Für Bankumsätze ohne Beleg lernt der [Bankabgleich](bank.md#vorschläge-ohne-rechnung-und-geldtransit) auf dieselbe Weise.
+Für Bankumsätze ohne Beleg lernt der [Bankabgleich](bank-vorschlaege-ohne-rechnung.md) auf dieselbe Weise.

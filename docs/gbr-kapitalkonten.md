@@ -26,7 +26,7 @@ Haben bildet einen gemeinsamen Schlüssel für Gewinn und Verlust je Kalenderjah
 
 Zinsen sind Betriebseinnahmen ([§ 20 Abs. 8 EStG](https://www.gesetze-im-internet.de/estg/__20.html)); die Bank behält trotzdem Kapitalertragsteuer und Solidaritätszuschlag ein, einen Freistellungsauftrag kann eine GbR nicht erteilen.
 
-1. Die Gutschrift im Bankabgleich [aufteilen](bank.md#auf-eine-kategorie-buchen): den Bruttozins als **Zinserträge**.
+1. Die Gutschrift im Bankabgleich [aufteilen](bank-kategorie.md): den Bruttozins als **Zinserträge**.
 2. Die einbehaltenen Steuern als **Privat** je Gesellschafter nach dem Verteilungsschlüssel. Sie sind Einkommensteuer der Gesellschafter und damit Entnahmen ([§ 12 Nr. 3 EStG](https://www.gesetze-im-internet.de/estg/__12.html)).
 3. Sie laut Steuerbescheinigung der Bank in die Anlage FE-KAP unter „Anzurechnende Steuern … aus anderen Einkunftsarten“ eintragen; das Finanzamt stellt sie mit fest und rechnet sie den Gesellschaftern an ([§ 36 Abs. 2 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__36.html), [§ 180 Abs. 5 Nr. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__180.html)).
 

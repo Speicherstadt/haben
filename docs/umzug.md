@@ -41,11 +41,11 @@ Der Altbestand bleibt von deiner laufenden Buchhaltung getrennt: Er fließt nich
 
 Am einfachsten ist der Wechsel zum **1. Januar**. Das Jahr davor schließt du im alten Programm ab (EÜR und Voranmeldungen kommen dann vollständig aus einem System), und in Haben beginnt das neue Jahr ohne Altlasten:
 
-- **Bank:** Ein neu verbundenes Konto ruft Haben ab dem 1. Januar des laufenden Jahres ab ([Bank](bank.md#welche-umsätze-abgerufen-werden)). Verbindest du im Januar, beginnen die Umsätze genau am Jahresanfang, ohne Überschneidung mit dem alten Programm.
+- **Bank:** Ein neu verbundenes Konto ruft Haben ab dem 1. Januar des laufenden Jahres ab ([Bank](bank-abruf.md)). Verbindest du im Januar, beginnen die Umsätze genau am Jahresanfang, ohne Überschneidung mit dem alten Programm.
 - **Offene Posten** übernimmst du zum 31. Dezember (Schritt 3), **Anlagen** mit dem Restbuchwert zum 1. Januar ([Anlagen](anlagen.md#übernahme-aus-lexoffice), [CSV-Import](csv-import.md#anlagen)).
 - **Das alte Programm** brauchst du danach nur noch für den Abschluss des alten Jahres.
 
-Ein Wechsel **unter dem Jahr** geht auch, ist aber aufwendiger: Die Monate vor dem Wechsel stehen im alten Programm, die danach in Haben, und für die EÜR musst du beides zusammenführen. Beim Verbinden der Bank trägst du unter **Umsätze abrufen ab** den ersten Tag in Haben ein ([Bank](bank.md#automatischer-abruf)); Umsätze ab diesem Tag, die der Abruf nicht mehr liefert, importierst du als Datei ([Datei und Abruf mischen](bank.md#datei-und-abruf-mischen)).
+Ein Wechsel **unter dem Jahr** geht auch, ist aber aufwendiger: Die Monate vor dem Wechsel stehen im alten Programm, die danach in Haben, und für die EÜR musst du beides zusammenführen. Beim Verbinden der Bank trägst du unter **Umsätze abrufen ab** den ersten Tag in Haben ein ([Bank](bank-verbinden.md)); Umsätze ab diesem Tag, die der Abruf nicht mehr liefert, importierst du als Datei ([Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen)).
 
 Umsätze bis zum [Stichtag](#stichtag) gehören nicht in den Bankabgleich, weder per Abruf noch als Datei: Sie sind im alten Programm gebucht, und jede Zuordnung buchte sie in Haben noch einmal. Verbinde die Bank deshalb erst nach dem Stichtag, denn ein Abruf kann nicht in der Zukunft beginnen. Die Kontoauszüge bis zum Stichtag legst du als PDF in [Schritt 4](#schritt-4-exporte-ablegen) ab.
 
@@ -169,7 +169,7 @@ Statt des Knopfs steht der Grund da. Eine Gutschrift an einen Kunden wird Korrek
 | Stand am Stichtag unklar | Im alten Programm prüfen, wann und was gezahlt wurde, und von Hand erfassen |
 | Stand am Stichtag unklar (Original storniert) | Nichts: Ein storniertes Original ist weder Forderung noch Verbindlichkeit |
 | Fremdwährung, Steuersatz außer 19, 7 und 0 %, Betrag nicht positiv | Von Hand in Haben erfassen |
-| Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, eine Sondervorauszahlung als „Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)“, Umsatzsteuer aus Jahreserklärung oder Bescheid als „[Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen)“ |
+| Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, eine Sondervorauszahlung als „Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)“, Umsatzsteuer aus Jahreserklärung oder Bescheid als „[Steuerzahlung](bank-steuern-darlehen.md)“ |
 | Gutschrift zu Rechnung …, die noch offen ist | Erst die Rechnung übernehmen; **Alle … übernehmen** macht das in dieser Reihenfolge |
 | Einnahmebeleg | Keine Rechnung: den Zahlungseingang direkt buchen. Ist die Umsatzsteuer schon angemeldet (Soll-Versteuerung), darf sie in Haben nicht noch einmal anfallen |
 | Privatentnahme bzw. -einlage, Stammkapital oder Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe: die Zahlung im Bankabgleich der genannten Art zuordnen, Stammkapital direkt buchen |
@@ -218,7 +218,7 @@ Haben erkennt einen Buchungsstapel am Inhalt: DATEV-Format EXTF (oder DTVF), For
 - **Ein Jahr aus der Kanzlei:** DATEV liefert ein Jahr als viele Stapel, die sich überschneiden. Lade sie in einem Upload hoch. Steht dieselbe Buchung in zwei Stapeln, lehnt Haben ab, außer der Upload enthält ihren Storno per Generalumkehr.
 - **ZIP aus DATEV:** Haben packt sie aus und legt jeden Stapel mit dem Jahr aus seiner Kopfzeile ab. Jede andere ZIP liegt unverändert im Archiv.
 
-Unter **DATEV-Buchungen** siehst du die Zeilen je Jahr, durchsuchbar nach Text, Belegfeld und Konto, mit den Filtern „Nur ohne passenden Beleg“ und „Aufladung ohne Bezug“ (Aufladungen eines Guthabens ohne Belegnummer, [Bank](bank.md#aufladung-eines-guthabens)). Ein Belegfeld ohne Ziffer gilt nicht als Belegnummer. Wo eine Steuerautomatik greift, sind die Beträge brutto. Ein [KI-Assistent](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) liest Salden und Buchungen ebenfalls.
+Unter **DATEV-Buchungen** siehst du die Zeilen je Jahr, durchsuchbar nach Text, Belegfeld und Konto, mit den Filtern „Nur ohne passenden Beleg“ und „Aufladung ohne Bezug“ (Aufladungen eines Guthabens ohne Belegnummer, [Bank](bank-ueberzahlung.md#aufladung-eines-guthabens)). Ein Belegfeld ohne Ziffer gilt nicht als Belegnummer. Wo eine Steuerautomatik greift, sind die Beträge brutto. Ein [KI-Assistent](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) liest Salden und Buchungen ebenfalls.
 
 ## Schritt 5: Abgleich je Jahr
 

@@ -22,7 +22,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 | Einkommensteuer-Vorauszahlung | 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG) | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
 | Einspruchsfrist | ein Monat nach Bekanntgabe eines Bescheids aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) | der Bescheid [als geprüft abgehakt](finanzamt.md#als-geprüft-abhaken) ist; die Frist selbst läuft weiter |
 | ELSTER-Zertifikat | „Gültig bis“ des hochgeladenen Zertifikats | ein neues Zertifikat hochgeladen ist |
-| Freigabe zum [Kontoabruf](bank.md#automatischer-abruf) | Ablauf der Freigabe bei der Bank (Enable Banking) oder beim Zahlungsdienstleister, wenn er einen nennt | neu angemeldet |
+| Freigabe zum [Kontoabruf](bank-verbinden.md#zustimmung) | Ablauf der Freigabe bei der Bank (Enable Banking) oder beim Zahlungsdienstleister, wenn er einen nennt | neu angemeldet |
 | [Beitragsnachweis](lohn.md#beitragsnachweis) für Minijobs je Monat | Tag vor dem fünftletzten Bankarbeitstag des Monats (§ 23 Abs. 1 und § 28f Abs. 3 SGB IV) | im Portal vermerkt |
 | [An-, Ab- und Jahresmeldung](lohn.md#meldungen) für Minijobs | Zahltag der nächsten Abrechnung, spätestens sechs Wochen nach Beginn oder Ende bzw. am 15. Februar (§§ 6, 8 und 10 DEÜV) | im Portal vermerkt |
 
@@ -105,7 +105,7 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte.md#ust-idnr-beim-bzst-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 
-Ebenso steht ein Kontoabruf über Enable Banking, FinTS oder Vivid in der Mail, der seit zwei Tagen fehlschlägt, und gleich einer, für den die Bank eine TAN verlangt. Die Mail nennt Bank und Status, den Grund das [Abrufprotokoll](bank.md#verbindungen) unter **Einstellungen › Bank**. Jede Störung meldet Haben einmal, und noch einmal, wenn es danach ohne dich nicht weitergeht, etwa weil die Bank eine TAN verlangt. Nach einem gelungenen Abruf zählt die nächste als neue.
+Ebenso steht ein Kontoabruf über Enable Banking, FinTS oder Vivid in der Mail, der seit zwei Tagen fehlschlägt, und gleich einer, für den die Bank eine TAN verlangt. Die Mail nennt Bank und Status, den Grund das [Abrufprotokoll](bank-konten.md#verbindungen) unter **Einstellungen › Bank**. Jede Störung meldet Haben einmal, und noch einmal, wenn es danach ohne dich nicht weitergeht, etwa weil die Bank eine TAN verlangt. Nach einem gelungenen Abruf zählt die nächste als neue.
 
 Fällt der erwartete Kontostand in den nächsten 13 Wochen unter den [Mindestbestand](liquiditaet.md#mindestbestand), nennt jede Erinnerung den ersten Tag mit Stand, Fehlbetrag und Link auf die Liquiditätsvorschau; eine eigene Mail schickt Haben dafür nicht.
 

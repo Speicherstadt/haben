@@ -75,21 +75,3 @@ Direkt zu: [Hochladen](belege-hochladen.md) · [Per E-Mail](belege-email.md) · 
     [Liste und Status](belege-liste.md) · [Stornieren](belege-stornieren.md)
 
 </div>
-
-## Aus älteren Versionen verlinkt
-
-### Belege per E-Mail
-
-Das Postfach, aus dem Haben Rechnungen holt, beschreibt [Belege per E-Mail](belege-email.md).
-
-### Dauerbelege
-
-Miete, Abos und andere wiederkehrende Ausgaben beschreibt [Dauerbelege](belege-dauerbelege.md).
-
-### Belege aus der REST-API
-
-Wie ein Programm Belege an Haben schickt, steht unter [Belege aus der REST-API](belege-hochladen.md#belege-aus-der-rest-api).
-
-### Vorsteuer nur mit Steuerausweis oder als Kleinbetragsrechnung
-
-Was für die Vorsteuer aus Verträgen gilt (Steuerausweis oder Kleinbetragsrechnung), steht unter [Dauerbelege](belege-dauerbelege.md#vorsteuer-nur-mit-steuerausweis-oder-als-kleinbetragsrechnung).
