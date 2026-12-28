@@ -152,7 +152,7 @@ describe("was an den Server geht", () => {
 
 const plan = (mehr: Partial<PrivateUsePlan> = {}): PrivateUsePlan => ({
   date: "2026-03-31",
-  km: { business: 8_000, total: 10_000, unrecorded: 0 },
+  km: { business: 8_000, total: 10_000, unrecorded: 0, commute: 0 },
   depreciation: 0,
   acquisition: 0,
   use: { withdrawal: 130_000, vatBase: 116_000, vat: 22_040 },
@@ -192,13 +192,14 @@ describe("Rückfragen", () => {
     expect(vorschauHinweise(jahr, true)).toEqual(["Bisher ist zu viel gebucht. Haben nimmt den Unterschied zum 31.12.2026 aus den Privatentnahmen zurück."]);
   });
 
-  it("weist auf gemeldete Zeiträume, Lücken und die fehlende Anlage hin", () => {
-    const hinweise = vorschauHinweise(plan({ reported: true, km: { business: 1, total: 100, unrecorded: 40 } }), false);
-    expect(hinweise).toHaveLength(4);
+  it("weist auf gemeldete Zeiträume, Lücken, Wege zur Betriebsstätte und die fehlende Anlage hin", () => {
+    const hinweise = vorschauHinweise(plan({ reported: true, km: { business: 30, total: 100, unrecorded: 40, commute: 12 } }), false);
+    expect(hinweise).toHaveLength(5);
     expect(hinweise[0]).toContain("Kennzahl 81");
     expect(hinweise[1]).toContain("berichtigte Meldung");
     expect(hinweise[2]).toContain("ohne Aufzeichnung zählen als privat");
-    expect(hinweise[3]).toContain("keiner Anlage verknüpft");
+    expect(hinweise[3]).toMatch(/^12\skm Wege zur Betriebsstätte zählen als betrieblich\. .*nicht abziehbar/);
+    expect(hinweise[4]).toContain("keiner Anlage verknüpft");
   });
 
   it("nennt beim Storno dasselbe wie die Zeile", () => {

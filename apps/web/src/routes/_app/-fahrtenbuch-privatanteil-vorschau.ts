@@ -43,6 +43,11 @@ export function vorschauHinweise(plan: PrivateUsePlan, hasReference: boolean): s
     folge(plan),
     ...(reported ? ["Für diesen Zeitraum ist die Umsatzsteuer schon gemeldet. Gib danach eine berichtigte Meldung ab."] : []),
     ...(km.unrecorded > 0 ? [`${formatKm(km.unrecorded)} ohne Aufzeichnung zählen als privat.`] : []),
+    ...(km.commute > 0
+      ? [
+          `${formatKm(km.commute)} Wege zur Betriebsstätte zählen als betrieblich. Den Teil ihrer Kosten, der über die Entfernungspauschale hinausgeht und nicht abziehbar ist, rechnet Haben nicht.`,
+        ]
+      : []),
     ...(hasReference
       ? []
       : [
