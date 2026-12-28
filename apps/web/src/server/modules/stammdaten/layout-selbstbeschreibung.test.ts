@@ -71,6 +71,26 @@ describe.skipIf(!testDatabaseUrl)("Layouts, die sich selbst beschreiben (Postgre
     expect((await letterhead.loadDesign()).layoutOptions).toEqual({ [id]: { fuss: "seite" } });
   }, 60_000);
 
+  it("setzt je Markenprofil dessen eigene Wahl und nennt dessen Stellen des Logos", async () => {
+    const { markenprofilAnlegen } = await import("./markenprofile.ts");
+    const jeWert = FUSS.replace('name: "Seitlich"', 'name: "Seitlich", logo: ("rechts",)');
+    const id = await anlegen(mitAngabe(`logo: ("links", "rechts"), optionen: (${jeWert},)`));
+    const leer = { brand: "", email: "", phone: "", website: "", bankverbindungId: null };
+    const studio = await markenprofilAnlegen(actor, { ...leer, name: "Studio" });
+    for (const profil of [null, studio]) await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id }, profil);
+    await letterhead.saveDesign(actor, { layoutOptions: { [id]: { fuss: "seite" } } }, studio);
+
+    const blattVon = async (profil?: string) => {
+      const kopf = await letterhead.loadLetterhead(undefined, profil);
+      const { pdf } = await setzen.withCustomLayout("rechnung", kopf, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
+      return (await layoutSeiten(pdf)).join("\n");
+    };
+    expect(await blattVon(studio)).toContain("FUSS-seite LOGO-rechts");
+    expect(await blattVon()).toContain("FUSS-unten LOGO-rechts");
+    expect((await liste.layoutOverview(studio)).hints.logoStellen?.text).toContain("setzt das Logo nur rechts.");
+    expect((await liste.layoutOverview()).hints.logoStellen?.text).toContain("setzt das Logo nur links oder rechts.");
+  }, 60_000);
+
   it("lässt ein Layout ohne Angabe, wie es war", async () => {
     const id = await anlegen(VOLL.replace(/#metadata.*\n/, ""));
     expect(await angabe(id)).toBeNull();
