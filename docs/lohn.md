@@ -134,15 +134,7 @@ Eine festgeschriebene Abrechnung der Stufe A oder B korrigierst du mit **Stornie
 
 Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Minijob-Zentrale, auf den letzten Tag des abgerechneten Monats; ein Storno bucht dieselben Zeilen mit getauschten Seiten am selben Tag. Konten und Buchungssätze stehen unter [Buchungssätze](buchhaltung-buchungssaetze.md#lohnabrechnung).
 
-Den Sachbezug für den [Dienstwagen](#dienstwagen) bucht Haben als eigenen Personalaufwand und zugleich als Erlös: Die Überlassung des Wagens gegen Arbeitsleistung ist ein Umsatz.
-
-- **Umsatzsteuer:** Haben rechnet sie mit 19 % aus dem Sachbezug heraus. Das ist die Vereinfachung nach Abschnitt 15.23 Abs. 11 UStAE: Statt der Ausgaben für den Wagen (Abs. 10) dürfen die lohnsteuerlichen Werte als Bruttowerte angesetzt werden. Bei 609,00 € sind das 511,76 € Erlös und 97,24 € Umsatzsteuer. Als Kleinunternehmer bucht Haben den Erlös ohne Umsatzsteuer.
-- **Voranmeldung:** Der Erlös zählt in Kz 81 des abgerechneten Monats, bei Ist- wie bei Soll-Versteuerung: Das Entgelt ist die Arbeitsleistung des Monats (tauschähnlicher Umsatz, Abschnitt 15.23 Abs. 9 und 10 UStAE), eine spätere Zahlung gibt es nicht. Ein Storno nimmt Buchung und Steuer in diesem Monat zurück. Ist die Voranmeldung des Monats beim Festschreiben oder beim Storno schon gesendet, zeigt der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) sie als abweichend. Dann ist eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) fällig.
-- **Gesellschaftsrechtlich veranlasst:** Beruht die Überlassung nicht auf dem Anstellungsvertrag, sondern auf dem Gesellschaftsverhältnis (verdeckte Gewinnausschüttung), ist sie keine Gegenleistung für Arbeit. Dann gilt § 3 Abs. 9a Nr. 1 UStG mit den Ausgaben als Bemessung (§ 10 Abs. 4 Satz 1 Nr. 2 UStG). Das rechnet Haben nicht, kläre den Fall mit deiner Steuerberatung.
-- **Gehaltsumwandlung:** Überlässt die Gesellschaft den Wagen gegen einen Teil des Barlohns, kann die Bemessung vom lohnsteuerlichen Wert abweichen ([#3084](https://github.com/Speicherstadt/haben/issues/3084)). Haben bucht immer den Sachbezug der Abrechnung, kläre auch das mit deiner Steuerberatung.
-- **Gesamtumsatz nach § 19 UStG:** Der Sachbezug zählt mit seinem Erlös ohne Umsatzsteuer am letzten Tag des Monats, als Kleinunternehmer ganz ([Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg)).
-
-**Bezahlen** ordnest du im [Bankabgleich](bank.md#direkt-buchen) mit **Direkt buchen** zu:
+**Bezahlen** ordnest du im [Bankabgleich](bank-direkt-buchen.md) mit **Direkt buchen** zu:
 
 - „Lohn/Gehalt an Mitarbeiter“,
 - „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“,
