@@ -308,7 +308,8 @@ export interface OptionZurWahl {
 export function optionenZurWahl(layout: LayoutWahl, gewaehlt: Readonly<Record<string, string>> = {}): OptionZurWahl[] {
   const aufgeloest = layoutOptionen(layout, gewaehlt);
   return layout.optionen.flatMap((option) => {
-    const wert = aufgeloest[option.id];
+    // Eine eigene ID wie „constructor“ träfe sonst, was jedes Objekt erbt
+    const wert = Object.hasOwn(aufgeloest, option.id) ? aufgeloest[option.id] : undefined;
     if (wert === undefined) return [];
     const werte = option.werte.map(({ id, name, ...rest }) => ({ id, name, erlaubt: wertErlaubt({ id, name, ...rest }, aufgeloest) }));
     return [{ id: option.id, name: option.name, wert, werte }];

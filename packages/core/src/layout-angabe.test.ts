@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { layoutAngabe, logoStellenHinweis } from "./layout-angabe.ts";
-import { bekannteLayoutOptionen, EINGEBAUTE_LAYOUTS, layoutLogo, layoutOptionen, logoStelle } from "./layout-katalog.ts";
+import { bekannteLayoutOptionen, EINGEBAUTE_LAYOUTS, layoutLogo, layoutOptionen, logoStelle, optionenZurWahl } from "./layout-katalog.ts";
 
 const wert = (id: string, mehr = {}) => ({ id, name: id, ...mehr });
 const option = (id: string, werte: unknown = [wert("a"), wert("b")]) => ({ id, name: id, werte });
@@ -91,5 +91,19 @@ describe("Angabe eines eigenen Layouts über sich selbst (#1472)", () => {
       "Das Layout „Hausstil“ setzt das Logo nur rechts. Ist „Links“ oder „Mitte“ gespeichert, steht es dort rechts.",
     );
     expect(logoStellenHinweis("Hausstil", ["rechts", "links", "mitte"])).toBeNull();
+  });
+
+  it("hält die Meldung kurz, auch wenn die Angabe riesige Schlüssel trägt", () => {
+    const viele = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`feld${i}`, 1]));
+    const lang = { optionen: [{ id: "a", name: "A", werte: [{ id: "x", name: "X", wenn: { ["k".repeat(9000)]: ["x"] } }] }] };
+    for (const roh of [viele, lang]) expect((layoutAngabe(roh) as { fehler: string }).fehler.length).toBeLessThanOrEqual(501);
+  });
+
+  it("lässt eine Option ohne wählbaren Wert auch dann weg, wenn ihre ID ein geerbter Name ist", () => {
+    const optionen = [
+      { id: "a", name: "A", werte: [wert("x"), wert("y")] },
+      { id: "constructor", name: "C", werte: [wert("z", { wenn: { a: ["y"] } })] },
+    ];
+    expect(optionenZurWahl({ optionen }).map((option) => option.id)).toEqual(["a"]);
   });
 });

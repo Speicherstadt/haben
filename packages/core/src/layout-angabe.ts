@@ -78,16 +78,22 @@ const angabeSchema = felder({
 const pfadText = (pfad: readonly PropertyKey[]) =>
   pfad.map((teil, i) => (typeof teil === "number" ? `[${teil}]` : `${i > 0 ? "." : ""}${String(teil)}`)).join("");
 
+/** Die Meldung trägt Schlüssel aus dem Layout; sie bleibt lesbar, auch wenn die beliebig lang sind */
+const gekuerzt = (saetze: readonly string[]) => {
+  const text = saetze.join(" ");
+  return text.length > 500 ? `${text.slice(0, 500)}…` : text;
+};
+
 /** Prüft die Angabe aus dem Layout; fehler nennt die ersten Verstöße, sonst ist angabe vollständig */
 export function layoutAngabe(roh: unknown): { angabe: LayoutAngabe } | { fehler: string } {
   const gelesen = angabeSchema.safeParse(roh);
   if (!gelesen.success) {
     const fehler = gelesen.error.issues.slice(0, 3).map(({ path, message }) => (path.length > 0 ? `${pfadText(path)}: ${message}` : message));
-    return { fehler: fehler.join(" ") };
+    return { fehler: gekuerzt(fehler) };
   }
   const { logo, optionen = [] } = gelesen.data;
   const verstoesse = regelverstoesse(optionen);
-  return verstoesse.length > 0 ? { fehler: verstoesse.slice(0, 3).join(" ") } : { angabe: { ...(logo ? { logo } : {}), optionen } };
+  return verstoesse.length > 0 ? { fehler: gekuerzt(verstoesse.slice(0, 3)) } : { angabe: { ...(logo ? { logo } : {}), optionen } };
 }
 
 /** „links oder rechts“ */
