@@ -29,7 +29,7 @@ function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBer
     gewinn: 4_000_000,
     gezahlt: 600_000,
     keineVorauszahlungen: false,
-    gewerbe: false,
+    gewerbe: null,
     umsatzsteuer: UMSATZSTEUER,
     sondervorauszahlungen: [],
     konten: [
@@ -39,9 +39,12 @@ function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBer
     vorhanden: 700_000,
     ...teil,
   };
-  const { satz, gewinn, gezahlt, vorhanden } = basis;
+  const { satz, gewinn, gezahlt, vorhanden, gewerbe } = basis;
   const umsatzsteuer = basis.sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, basis.umsatzsteuer.betrag);
-  return { ...basis, ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer, vorhanden }) };
+  return {
+    ...basis,
+    ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, gewerbe: typeof gewerbe === "object" ? gewerbe : null, umsatzsteuer, vorhanden }),
+  };
 }
 
 /** Text der Karte ohne Auszeichnung */
@@ -72,8 +75,9 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
 
   it("sagt, dass es eine Schätzung ist, nichts bucht und nur zugeordnete Vorauszahlungen abzieht", () => {
     const t = text();
-    expect(t).toContain("Eine Schätzung, kein Steuerbescheid: Haben berechnet die Einkommensteuer nicht und bucht hier nichts.");
-    expect(t).toContain("die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto gezahlt hast, fehlt, auch wenn das Konto in Haben steht.");
+    expect(t).toContain("Die Schätzung");
+    expect(t).toContain("Haben berechnet die Einkommensteuer nicht und bucht hier nichts.");
+    expect(t).toContain("im Bankabgleich für 2026 zugeordnet hast. Einkommensteuer, Soli und Kirchensteuer vom Privatkonto fehlen.");
   });
 
   it("meldet „Gedeckt“, wenn die Konten reichen", () => {
@@ -131,14 +135,44 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     expect(ruecklageHinweise(bericht({ keineVorauszahlungen: true }))).not.toContain(satz);
   });
 
-  it("nennt, was noch dazukommt: laufender Zeitraum, Gewerbesteuer im Gewerbebetrieb, Vorjahr", () => {
+  it("weist auf den laufenden Zeitraum und das Vorjahr hin", () => {
     const laufend = "Die Umsatzsteuer ab November 2026 ist noch nicht eingerechnet, weil der Zeitraum noch läuft.";
-    const gewerbesteuer = "Gewerbesteuer ist nicht eingerechnet. Liegt dein Gewerbeertrag über dem Freibetrag, leg auch dafür etwas zurück.";
     const vorjahr = "Stehen für 2025 noch der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung aus, leg auch dafür etwas zurück.";
-    expect(ruecklageHinweise(bericht({ gewerbe: true }))).toEqual(expect.arrayContaining([laufend, gewerbesteuer, vorjahr]));
-    const ohne = ruecklageHinweise(bericht({ umsatzsteuer: { ...UMSATZSTEUER, laufendAb: null } }));
-    expect(ohne).not.toContain(laufend);
-    expect(ohne).not.toContain(gewerbesteuer);
+    expect(ruecklageHinweise(bericht())).toEqual(expect.arrayContaining([laufend, vorjahr]));
+    expect(ruecklageHinweise(bericht({ umsatzsteuer: { ...UMSATZSTEUER, laufendAb: null } }))).not.toContain(laufend);
+  });
+
+  it("zeigt die Gewerbesteuer und den Rest auch für die Steuerberatung, ohne Bearbeitung", () => {
+    const gewerbe = { hebesatz: 410, betrag: 509_220, gezahlt: 300_000, vorgeschlagen: false };
+    const beispiel = { gewerbe, gewinn: 6_000_000 };
+    for (const rolle of ["inhaber", "steuerberatung"]) {
+      const t = text(beispiel, rolle);
+      expect(t).toContain("Gewerbesteuer (Hebesatz 410 %) 5.092,20 €");
+      expect(t).toContain("Gezahlte Gewerbesteuer-Vorauszahlungen -3.000,00 €");
+      expect(t).toContain("Noch für die Gewerbesteuer 2.092,20 €");
+      expect(t).toContain("Zurückzulegen 15.992,20 €");
+      expect(t).toContain("Es fehlen 8.992,20 €");
+      expect(t).toContain("§ 35 EStG");
+      expect(t).not.toContain("Gewerbesteuer ist nicht eingerechnet");
+    }
+    expect(html(beispiel, "steuerberatung")).not.toMatch(/<form|<input|href=/);
+    expect(text({ gewerbe: { ...gewerbe, vorgeschlagen: true } })).toContain("aus dem Vorjahr");
+    expect(text({ gewerbe: { ...gewerbe, gezahlt: 600_000 } })).toContain("Noch für die Gewerbesteuer 0,00 €");
+    expect(text()).not.toMatch(/Gewerbesteuer|§ 35 EStG/);
+  });
+
+  it("fehlender Hebesatz verlinkt nur für Berechtigte ins laufende Jahr, mehrere Betriebe bleiben ohne Betrag", () => {
+    const fehlt = { gewerbe: "ohneHebesatz" } as const;
+    expect(text(fehlt)).toContain("Gewerbesteuer ist nicht eingerechnet");
+    expect(text(fehlt)).toContain("Hebesatz in der Jahreserklärung 2026 eintragen");
+    expect(html(fehlt, "steuerberatung")).not.toContain("href=");
+    expect(text(fehlt, "steuerberatung")).toContain("Hebesatz");
+    expect(text({ gewerbe: "mehrereBetriebe" })).toContain("mehreren Betrieben");
+    expect(html({ gewerbe: "mehrereBetriebe" })).not.toContain("jahreserklaerung");
+    for (const gewerbe of ["ohneHebesatz", "mehrereBetriebe"] as const) {
+      expect(text({ gewerbe })).not.toContain("Noch für die Gewerbesteuer");
+      expect(text({ gewerbe })).toContain("Zurückzulegen 7.900,00 €");
+    }
   });
 
   it("nennt die befreiten Monate vor dem laufenden Zeitraum", () => {
