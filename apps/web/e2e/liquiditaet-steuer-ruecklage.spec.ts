@@ -10,19 +10,33 @@ import { gehe } from "./warten.ts";
  */
 
 test.use({ storageState: SESSION });
-// Der Prozentsatz gehört zu den Daten, die „mit-daten“ teilt: Die Tests ändern ihn nacheinander, afterAll entfernt ihn
+// Prozentsatz und Gewinnanteile gehören zu den Daten, die „mit-daten“ teilt: Die Tests ändern sie nacheinander, afterAll entfernt sie
 test.describe.configure({ mode: "serial" });
 
 const karte = (page: Page) => page.getByRole("region", { name: /^Steuer-Rücklage \d{4}$/ });
+const gewinnanteile = (page: Page) => karte(page).getByRole("region", { name: "Gewinnanteile aus Gesellschaften" });
 
 async function satzSpeichern(page: Page, satz: string) {
   await karte(page).getByLabel("Anteil vom Gewinn (%)").fill(satz);
   await karte(page).getByRole("button", { name: "Prozentsatz speichern" }).click();
 }
 
+/** Klappt den Abschnitt mit dem eingetragenen Gewinnanteil auf und entfernt ihn */
+async function anteilEntfernen(page: Page) {
+  const abschnitt = gewinnanteile(page);
+  await abschnitt.getByText("im Jahr, geschätzt").click();
+  await expect(abschnitt.getByLabel("Bezeichnung")).toHaveValue("Atelier Nord GbR");
+  await abschnitt.getByRole("button", { name: "Gewinnanteil 1 entfernen" }).click();
+  await expect(abschnitt.getByRole("button", { name: "Gewinnanteil hinzufügen" })).toBeFocused();
+  await abschnitt.getByRole("button", { name: "Gewinnanteile speichern" }).click();
+  await expect(abschnitt.getByText("Keine Gewinnanteile eingetragen.")).toBeVisible();
+}
+
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: SESSION });
   await gehe(page, "/auswertungen/liquiditaet");
+  // Nur nach einem Abbruch mitten im Test noch da
+  if (await gewinnanteile(page).getByText("im Jahr, geschätzt").isVisible()) await anteilEntfernen(page);
   if ((await karte(page).getByLabel("Anteil vom Gewinn (%)").inputValue()) !== "") {
     await satzSpeichern(page, "");
     await expect(karte(page).getByText("Prozentsatz entfernt.")).toBeVisible();
@@ -63,7 +77,7 @@ test("Steuer-Rücklage: finden, Prozentsatz eintragen, Rechnung ansehen", async 
 
 test("Gewinnanteile aus Gesellschaften: eintragen, in der Rechnung ansehen, wieder entfernen (#4219)", async ({ page }) => {
   await gehe(page, "/auswertungen/liquiditaet");
-  const abschnitt = karte(page).getByRole("region", { name: "Gewinnanteile aus Gesellschaften" });
+  const abschnitt = gewinnanteile(page);
   await abschnitt.getByText("nichts eingetragen").click();
   await abschnitt.getByRole("button", { name: "Gewinnanteil hinzufügen" }).click();
   await expect(abschnitt.getByLabel("Bezeichnung")).toBeFocused();
@@ -85,13 +99,7 @@ test("Gewinnanteile aus Gesellschaften: eintragen, in der Rechnung ansehen, wied
 
   // Gespeichert, nicht nur angezeigt
   await gehe(page, "/auswertungen/liquiditaet");
-  await abschnitt.getByText("im Jahr, geschätzt").click();
-  await expect(abschnitt.getByLabel("Bezeichnung")).toHaveValue("Atelier Nord GbR");
-
-  await abschnitt.getByRole("button", { name: "Gewinnanteil 1 entfernen" }).click();
-  await expect(abschnitt.getByRole("button", { name: "Gewinnanteil hinzufügen" })).toBeFocused();
-  await speichern.click();
-  await expect(abschnitt.getByText("Keine Gewinnanteile eingetragen.")).toBeVisible();
+  await anteilEntfernen(page);
   await expect(zeile).toHaveCount(0);
 });
 
