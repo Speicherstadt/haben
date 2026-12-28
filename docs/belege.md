@@ -2,7 +2,7 @@
 title: "Belege und Eingangsrechnungen erfassen, E-Rechnungen auslesen"
 description: >-
   Eingangsrechnungen und Quittungen ablegen: E-Rechnungen (ZUGFeRD, XRechnung) liest Haben direkt
-  aus, PDFs und Fotos per KI. Prüfen, kategorisieren, buchen.
+  aus, PDFs und Fotos per GiroCode oder KI. Prüfen, kategorisieren, buchen.
 ---
 
 # Belege und Eingangsrechnungen
@@ -58,7 +58,7 @@ Den **Lieferanten** wählst du so:
 - **Neu anlegen:** unten in der Liste „… als neuen Lieferanten anlegen“. Der Dialog übernimmt Name und USt-IdNr. vom Beleg, bei einer E-Rechnung auch Anschrift und E-Mail, bei der KI-Auslesung dieselben Angaben, wenn der Beleg sie nennt, und weist auf einen vorhandenen Kontakt mit derselben USt-IdNr. hin.
 - **Frei eintippen,** ohne Kontakt.
 
-Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen Kontakt von Hand ausfüllen. Einen bestehenden Kontakt ändert der Beleg nie. Eine IBAN vom Beleg (aus der E-Rechnung oder der KI-Auslesung) steht nur als **Vorschlag** unter dem Feld IBAN, mit Herkunft und ob die Prüfziffer stimmt. Ins Feld kommt sie erst mit **IBAN übernehmen**.
+Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen Kontakt von Hand ausfüllen. Einen bestehenden Kontakt ändert der Beleg nie. Eine IBAN vom Beleg (aus der E-Rechnung, der KI-Auslesung oder dem GiroCode) steht nur als **Vorschlag** unter dem Feld IBAN, mit Herkunft und ob die Prüfziffer stimmt. Ins Feld kommt sie erst mit **IBAN übernehmen**.
 
 > [!WARNING]
 > Prüfe eine IBAN vom Beleg beim Lieferanten über einen bekannten Weg, bevor du sie übernimmst. Eine ausgetauschte IBAN in einer Rechnung ist ein bekanntes Muster für Betrug (abweichende IBAN [in der E-Rechnung](belege-bezahlen.md#abweichende-iban-in-der-e-rechnung) und [auf PDF oder Foto](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto)).
@@ -76,7 +76,7 @@ Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen
 
 Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg. Nur den Vertrag eines [Dauerbelegs](#dauerbelege) kannst du zusätzlich als eigenen Beleg hochladen.
 
-Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und Fotos liest die [KI](#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist; der Beleg zeigt solange „Wartet auf Auslesung“, dann „Wird ausgelesen“. Ohne E-Rechnung und ohne KI füllst du die Felder von Hand aus. Bei jedem Weg prüft Haben auch, ob es eine [eigene Ausgangsrechnung oder eine erhaltene Gutschrift](#eigene-ausgangsrechnung-erkennen) ist.
+Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Auf anderen PDFs und Fotos sucht Haben nach einem [GiroCode](#girocode-auf-dem-beleg). Ist die [KI](#ki-auslesung) eingerichtet, liest sie diese Belege außer HEIC-Fotos zusätzlich im Hintergrund. Der Beleg zeigt dann „Wartet auf Auslesung“, danach „Wird ausgelesen“. Fehlende Angaben ergänzt du von Hand. Anhand der E-Rechnung, des PDF-Texts oder der KI-Auslesung erkennt Haben [eigene Ausgangsrechnungen und erhaltene Gutschriften](#eigene-ausgangsrechnung-erkennen).
 
 ## Belege per E-Mail
 
@@ -268,6 +268,18 @@ Der Hinweis kann danebenliegen (Fragen 3, 4, 7, 7b und 11 der [Antworten des BMF
 - **Zu Unrecht da** ist er bei Fahrausweisen, bei Bescheiden über öffentliche Abgaben (bis 30.6.2030), bei vereinbarten EDI-Verfahren und, solange kein Kontakt gewählt ist, bei ausländischen Lieferanten mit deutscher USt-IdNr. ohne Niederlassung hier.
 - **Er fehlt** an Belegen aus einem [Dauerbeleg](#dauerbelege), an Rechnungen nach § 13b von Lieferanten aus Deutschland und bei Leistungen bis Ende 2026, deren Rechnung erst nach dem 30.6.2027 kommt.
 - **Er fehlt auch** bei ZUGFeRD 1.0, MINIMUM und BASIC WL: Haben liest sie, E-Rechnungen im Sinne des Gesetzes sind sie nicht.
+
+## GiroCode auf dem Beleg
+
+Beim Hochladen sucht Haben auf dem Foto oder auf der ersten und letzten PDF-Seite nach einem GiroCode ([EPC-QR-Code](https://www.europeanpaymentscouncil.eu/document-library/guidance-documents/quick-response-code-guidelines-enable-data-capture-initiation), Version 001 oder 002). Das läuft auf deinem Server, auch ohne KI. Bei einer E-Rechnung gelten die Angaben aus der XML-Datei.
+
+Unter **Vorschlag aus dem GiroCode** siehst du Empfänger und IBAN, dazu Betrag und Verwendungszweck, wenn sie im Code stehen. [Prüfe die Bankverbindung](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto), bevor du eine IBAN übernimmst.
+
+- Bei Eurobelegen füllt ein Betrag bis 100 Millionen Euro das leere **Gesamt laut Beleg**. Höhere Beträge siehst du nur im Vorschlag. Der Code legt keine Positionen an.
+- Liest die KI einen anderen Betrag oder eine andere IBAN, bleiben die KI-Werte stehen. Der Beleg zeigt die Abweichung.
+- Nennt der Code die IBAN aus den [Firmendaten](einrichtung.md#firmendaten) und dazu den Firmennamen oder den dort eingetragenen Kontoinhaber, entfällt der Vorschlag.
+
+Bei Dateien über 16 MiB entfällt die Suche. Bei unscharfen Fotos, mehreren Codes oder hoher Auslastung kann der Vorschlag fehlen. Andere QR-Codes wie Zahlungslinks füllen keine Felder.
 
 ## KI-Auslesung
 
@@ -716,6 +728,25 @@ Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Damit du sie ohn
 
 Auf dem Handy wischst du nach links zum nächsten und nach rechts zum vorigen Beleg. Im [Bankabgleich](bank.md#zuordnen) geht es genauso: Nach dem vollständigen Zuordnen springt die Auswahl zum nächsten offenen Umsatz.
 
+## An Kunden weiterberechnen
+
+Was du für einen Kunden eingekauft hast, etwa Material oder ein Hotel, rechnest du aus dem gebuchten Beleg heraus ab, ganz oder in Teilen und auch an mehrere Kunden:
+
+1. Am gebuchten Beleg im Menü **⋯** **An Kunden weiterberechnen** wählen.
+2. **Kunde**, **Bezeichnung**, **Menge** und **Kostenanteil** eintragen. Der **Einzelpreis netto** ist mit dem Kostenanteil je Einheit vorbelegt; für einen Aufschlag änderst du ihn.
+3. **Weiterberechnung anlegen**. Mit **Weiteren Teil weiterberechnen** ordnest du den Rest einem anderen Kunden zu, oder er bleibt dein eigener Aufwand.
+4. **Abrechnen** in der Zeile zeigt alle offenen Weiterberechnungen dieses Kunden, auch aus anderen Belegen. Aus den angehakten wird ein Rechnungsentwurf mit je einer Position und den Vorgaben des Kunden. Dasselbe geht am [Kontakt](kontakte.md#rechnungen-und-belege-am-kontakt). **Ändern** und **Entfernen** stehen daneben im Menü **⋯**.
+
+Beispiel: Von 10 Access Points für zusammen 1.000,00 € netto gehen 5 mit einem Kostenanteil von 500,00 € an einen Kunden, zu 120,00 € je Stück. Auf seiner Rechnung stehen 5 × 120,00 € = 600,00 € netto; am Beleg steht nach dem Abrechnen „500,00 € von 1.000,00 € Kosten weiterberechnet, 500,00 € frei“.
+
+- **Höchstens der gebuchte Aufwand:** Mehr als der Beleg gekostet hat, lässt sich als Kostenanteil nicht verteilen. Das ist der Nettobetrag, [ohne Vorsteuerabzug](#ohne-vorsteuerabzug) der Bruttobetrag und bei [anteiligem Abzug](#anteiliger-vorsteuerabzug) netto samt der nicht abziehbaren Steuer, bei Fremdwährung in Euro. Der [Privatanteil](#privatanteil) zählt nicht mit.
+- **Der Kunde sieht** auf der Rechnung nur Bezeichnung, Menge und Verkaufspreis, weder Lieferant noch Kostenanteil. In Haben zeigen Entwurf und Rechnung unter **Enthaltene Weiterberechnungen**, aus welchem Beleg ein Posten kommt.
+- **Die Buchung des Belegs ändert sich nicht.** Die Rechnung bucht wie jede andere, auch mit ihrer eigenen Umsatzsteuer.
+- **Nicht zweimal abrechnen:** Was auf einem Entwurf oder einer Rechnung steht, lässt sich nicht ändern oder noch einmal abrechnen. Löschst du den Entwurf oder stornierst die Rechnung, ist es wieder offen; eine Korrektur gibt nichts frei. Entfernst du im Entwurf nur die Position, bleibt es mit ihm verknüpft und zählt als abgerechnet; lösch dann lieber den Entwurf und rechne neu ab. Einen anderen Kunden lehnt Haben am Entwurf ab.
+- **Beleg stornieren:** Offene Weiterberechnungen entfallen. Steht etwas schon auf einer Rechnung, nennt der Dialog sie; sie bleibt, wie sie ist. Die [Neuerfassung](#stornieren-und-neu-erfassen) erinnert dich daran.
+
+Der Filter **Abzurechnen** in der [Liste](#liste-und-status) zeigt Belege, bei denen noch etwas abzurechnen ist. Weiterberechnen kannst nur du als Inhaber, bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden); die Steuerberatung sieht am Beleg den Stand.
+
 ## Stornieren und neu erfassen
 
 Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du dich vertippt, etwa den Bruttobetrag ins Feld **Netto** geschrieben, hebst du ihn mit **Beleg stornieren** auf und erfasst ihn richtig neu, wie bei einer Stornorechnung.
@@ -760,7 +791,7 @@ Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zei
 
 Hat derselbe Lieferant die Rechnungsnummer noch auf einem anderen, nicht stornierten Beleg, steht unter der Zeile **Mögliche Dublette**, bei mehreren Treffern mit deren Zahl, ab 100 „Über 99 mögliche Dubletten“. Der Link öffnet den anderen Beleg, bei mehreren den mit dem jüngsten Belegdatum, auch wenn der Filter ihn gerade ausblendet. Stornierte Belege tragen das Merkmal nicht. Was als Dublette gilt, steht unter [Buchen](#buchen).
 
-- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg, als Gutschrift oder als Ausgangsrechnung übernommen) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
+- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg, als Gutschrift oder als Ausgangsrechnung übernommen), **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden) und, solange es welche gibt, **Abzurechnen** ([an Kunden weiterberechnet](#an-kunden-weiterberechnen), aber noch nicht abgerechnet). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens. Der Link **Zu den Belegen** aus der [BWA](bwa.md) wählt **Offen im Zeitraum**: alle ungebuchten Belege des Zeitraums, auch ohne Belegdatum.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
@@ -793,5 +824,6 @@ Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück
 - Mehrere Kategorien auf einem Beleg nur auf die festen Kategorien, nicht auf frei gewählte Sachkonten, und nur in Euro mit deutscher Umsatzsteuer oder § 13b: nicht mit innergemeinschaftlichem Erwerb oder Fremdwährung und kein Anlagegut neben anderen Kategorien. Solche Teile erfasst du als eigenen Beleg. Mehrere Anlagegüter auf einem Beleg [gehen](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung). Die Steuerbehandlung gilt für den ganzen Beleg, nicht je Position.
 - Nicht abziehbare Geschenke: auf demselben Beleg zum selben Steuersatz über 0 % keine andere Position mit Vorsteuerabzug außer einer Privatentnahme; kein § 13b oder innergemeinschaftlicher Erwerb, keine Pauschalsteuer nach [§ 37b EStG](https://www.gesetze-im-internet.de/estg/__37b.html).
 - Die Kategorie Hardware ist für geringwertige Wirtschaftsgüter gedacht; was über mehrere Jahre abgeschrieben wird, buchst du als **Anlagegut** (siehe [Anlagen und AfA](anlagen.md)).
+- [Weiterberechnen](#an-kunden-weiterberechnen) nur aus gebuchten Belegen, nicht aus Anlagegütern, Gutschriften von Lieferanten und beim Umzug übernommenen offenen Posten, und immer in einen neuen Rechnungsentwurf. Durchlaufende Posten ohne eigene Umsatzsteuer gibt es noch nicht.
 - HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.
 - Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Anlagegut oder nicht abziehbare Geschenke. Ihre Positionen dürfen verschiedene Kategorien tragen; einen Privatanteil gibt es nur als eigene Entnahme, bei Miete und beim Arbeitszimmer auch nach Fläche.

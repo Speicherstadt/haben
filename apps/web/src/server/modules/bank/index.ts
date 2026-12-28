@@ -265,6 +265,7 @@ export {
   type ExternalImportResult,
 } from "./externe-quellen.ts";
 export { abgerufeneZeitraeume } from "./abgerufene-zeitraeume.ts";
+export { freigabenBis, type StockenderAbruf, stockendeAbrufe } from "./abruf-stockt.ts";
 export { abrufbaresKonto, keineExterneQuelle, keineExterneQuelleFuerAbruf } from "./abruf-bindung.ts";
 export { runExistingDuplicateCheck } from "./duplicate-scan.ts";
 export { gezahlteSteuern, letzteVorauszahlungen } from "./gezahlte-steuern.ts";

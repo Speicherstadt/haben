@@ -1,5 +1,5 @@
 {
-  "id": "30650530-6fd7-4880-87ba-2b1a84cd7a61",
+  "id": "fefd4ec6-d601-4c18-a447-8cf4f72e6e6f",
   "prevId": "8ac933ad-6597-4867-a89a-03d055f44fdb",
   "version": "7",
   "dialect": "postgresql",
@@ -1176,7 +1176,7 @@
         },
         "allocations_kategorie": {
           "name": "allocations_kategorie",
-          "value": "(case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end) and (\"allocations\".\"own_account_id\" is null or \"allocations\".\"kind\"::text in ('kategorie', 'privat', 'zinsertrag', 'verzugszinsGezahlt'))"
+          "value": "(case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end) and (\"allocations\".\"own_account_id\" is null or \"allocations\".\"kind\"::text = 'kategorie')"
         },
         "allocations_tax_exemption": {
           "name": "allocations_tax_exemption",
@@ -21353,12 +21353,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "interest_own_account_id": {
-          "name": "interest_own_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -21404,19 +21398,6 @@
           "tableTo": "cost_centers",
           "columnsFrom": [
             "default_kost2_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "loans_interest_own_account_id_own_accounts_id_fk": {
-          "name": "loans_interest_own_account_id_own_accounts_id_fk",
-          "tableFrom": "loans",
-          "tableTo": "own_accounts",
-          "columnsFrom": [
-            "interest_own_account_id"
           ],
           "columnsTo": [
             "id"
@@ -32447,7 +32428,7 @@
       "checkConstraints": {
         "write_offs_target": {
           "name": "write_offs_target",
-          "value": "(\"write_offs\".\"kind\" = 'skontoErhalten' and \"write_offs\".\"document_id\" is not null and \"write_offs\".\"invoice_id\" is null) or (\"write_offs\".\"kind\" in ('skonto', 'forderungsausfall') and \"write_offs\".\"invoice_id\" is not null and \"write_offs\".\"document_id\" is null) or (\"write_offs\".\"kind\" = 'kursdifferenz' and (\"write_offs\".\"invoice_id\" is null) <> (\"write_offs\".\"document_id\" is null) and \"write_offs\".\"transaction_id\" is not null)"
+          "value": "(\"write_offs\".\"kind\" in ('skontoErhalten', 'nachlassDritter') and \"write_offs\".\"document_id\" is not null and \"write_offs\".\"invoice_id\" is null) or (\"write_offs\".\"kind\" in ('skonto', 'forderungsausfall') and \"write_offs\".\"invoice_id\" is not null and \"write_offs\".\"document_id\" is null) or (\"write_offs\".\"kind\" = 'kursdifferenz' and (\"write_offs\".\"invoice_id\" is null) <> (\"write_offs\".\"document_id\" is null) and \"write_offs\".\"transaction_id\" is not null)"
         },
         "write_offs_payment": {
           "name": "write_offs_payment",

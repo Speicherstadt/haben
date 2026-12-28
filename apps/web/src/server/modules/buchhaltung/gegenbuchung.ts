@@ -1,5 +1,7 @@
 import { resolveOwnAccount, zeilenImKontenrahmen, type Kontenrahmen, type OwnAccountParent, type PostingLine } from "@haben/core";
-import { LedgerError } from "./ledger.ts";
+import { eq } from "drizzle-orm";
+import { schema, type Tx } from "../../db/index.ts";
+import { type Books, LedgerError, post } from "./ledger.ts";
 
 /** Gegenbuchung zu den Zeilen einer Buchung: Soll und Haben getauscht */
 function reverseLines(lines: PostingLine[]): PostingLine[] {
@@ -28,4 +30,30 @@ export function reverseLinesIn(
     );
   }
   return reverseLines(uebertragen);
+}
+
+/**
+ * Hebt eine Buchung am selben Tag auf, mit ihren Konten und ihrer Herkunft: Eine Homeoffice-Pauschale von vor #2015 steht auf
+ * dem Konto des Arbeitszimmers, ihr Storno bucht dorthin zurück und nicht auf das heutige Konto
+ */
+export async function postReversalOf(tx: Tx, books: Books, entryId: string, sourceId?: string): Promise<string> {
+  const [entry] = await tx.select().from(schema.journalEntries).where(eq(schema.journalEntries.id, entryId));
+  if (!entry) throw new LedgerError("Die Buchung zum Storno fehlt.");
+  const l = schema.journalLines;
+  const lines = await tx
+    .select({ account: l.account, debit: l.debit, credit: l.credit, taxCode: l.taxCode, basis: l.basis, kost1: l.kost1, kost2: l.kost2 })
+    .from(l)
+    .where(eq(l.entryId, entry.id));
+  return post(tx, books, {
+    date: entry.date,
+    description: `Storno: ${entry.description}`,
+    sourceType: entry.sourceType,
+    sourceId: sourceId ?? entry.sourceId,
+    reversesId: entry.id,
+    lines: reverseLinesIn(
+      entry.kontenrahmen as Kontenrahmen,
+      books.kontenrahmen,
+      lines.map((line) => ({ ...line, taxCode: line.taxCode as PostingLine["taxCode"] })),
+    ),
+  });
 }

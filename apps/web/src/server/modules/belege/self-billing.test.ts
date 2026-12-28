@@ -121,6 +121,24 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     expect(xml).toMatch(/<ram:SellerTradeParty>.*Studio Beispiel.*<\/ram:SellerTradeParty>.*<ram:BuyerTradeParty>.*Testfirma/s);
   });
 
+  it("lässt sich wie jeder Beleg an einen Kunden weiterberechnen, bis zum Storno (#1519)", async () => {
+    const recharges = await import("../weiterberechnung/index.ts");
+    const [customer] = await sql`insert into contacts (name, is_customer) values ('Nordwerk Software GmbH', true) returning id`;
+    const { documentId } = await create();
+    expect((await recharges.rechargesOfDocument(documentId)).cost).toBe(100_000);
+    const recharge = {
+      contactId: customer!.id as string,
+      description: "Gestaltung",
+      quantity: 1000,
+      unit: "Stk.",
+      costCents: 100_000,
+      unitPriceCents: 120_000,
+    };
+    await recharges.createRecharge(actor, documentId, recharge);
+    await cancellation.cancelDocument(actor, documentId, {}, today);
+    expect((await recharges.rechargesOfDocument(documentId)).cost).toBeNull();
+  });
+
   it("vergibt je Jahr fortlaufende Nummern und wiederholt eine Anfrage ohne zweite Gutschrift", async () => {
     const id = crypto.randomUUID();
     const first = await create({}, id);

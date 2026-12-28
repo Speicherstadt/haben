@@ -1,4 +1,5 @@
 import { buildTripLogPdf } from "@haben/dokumente";
+import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeseAnfrage } from "../../lese-route.ts";
@@ -26,14 +27,14 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch als Datei (Postgres, #1092)", () 
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate trips, vehicles, company, seals, audit_log, audit_chain cascade`;
+    await leeren(sql)`truncate trips, vehicles, journal_lines, journal_entries, company, seals, audit_log, audit_chain cascade`;
     await sql`insert into company (id, name) values (1, 'Muster IT')`;
     vi.mocked(buildTripLogPdf).mockReset().mockReturnValue(new TextEncoder().encode("%PDF-"));
     requireUser.mockReset().mockResolvedValue({ id: actor });
   });
 
-  const vehicle = async (name: string, licensePlate = "XX-HB 123") =>
-    (await module.createVehicle(actor, { name, licensePlate, assignment: "privat", assetId: null, leasedVehicleId: null })).id;
+  const vehicle = async (name: string, assignment: "privat" | "betrieblich" = "privat") =>
+    (await module.createVehicle(actor, { name, licensePlate: "XX-HB 123", assignment, assetId: null, leasedVehicleId: null })).id;
   const trip = (vehicleId: string, startKm: number, endKm: number, day: string) =>
     module.createTrip(
       actor,
@@ -112,6 +113,40 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch als Datei (Postgres, #1092)", () 
     expect(files.get("fahrtenbuch/Kombi-XX-HB-123.csv")).toContain("2026-05-04;2026-05-04;Betriebliche Fahrt;Musterstadt;;Termin;;0;100;100;");
     expect(problems).toEqual([]);
     expect((await archiv(2024)).files.size).toBe(0);
+  });
+
+  it("hält privatanteil.csv frei, auch wenn ein Fahrzeug so heißt", async () => {
+    const { id } = await module.createVehicle(actor, {
+      ...{ name: "Privatanteil", licensePlate: "–", assignment: "privat", assetId: null, leasedVehicleId: null },
+    });
+    await trip(id, 0, 100, "2026-05-04");
+    expect([...(await archiv(2026)).files.keys()]).toEqual(["fahrtenbuch/Privatanteil-2.csv", "fahrtenbuch/Privatanteil-2.pdf"]);
+  });
+
+  it("legt gebuchte Privatanteile mit ihrer Rechnung und Storno ins Jahresarchiv", async () => {
+    const { tripLogPostingsFile } = await import("./export-fahrtenbuch.ts");
+    const id = await vehicle("Kombi", "betrieblich");
+    expect(await tripLogPostingsFile(2026)).toBeNull();
+    await trip(id, 0, 80, "2026-04-04");
+    await module.createTrip(actor, { kind: "privat", vehicleId: id, startDate: "2026-04-05", endDate: "2026-04-05", startKm: 80, endKm: 100 }, heute);
+    const costs = { runningWithVat: 100_000, runningWithoutVat: 0, leasingWithVat: 0, leasingWithoutVat: 0 };
+    const input = { vehicleId: id, year: 2026, month: 4, costs, costShare: 10_000 as const, inputVat: true, note: "Kontenliste April" };
+    const posting = await module.bookPrivateUse(actor, input, heute);
+    await module.reversePrivateUse(actor, posting.id);
+    const file = await tripLogPostingsFile(2026);
+    expect(file!.path).toBe("fahrtenbuch/privatanteil.csv");
+    const [, booked, reversal] = new TextDecoder()
+      .decode(file!.content as Uint8Array)
+      .trim()
+      .split(/\r?\n/);
+    expect(booked).toContain("2026;2026-04-30;Kombi;XX-HB 123;100;80;1000,00;0,00;0,00;0,00;0,00;100;0,00;200,00;200,00;38,00;Kontenliste April;nein;");
+    expect(reversal).toContain(";-200,00;-200,00;-38,00;Kontenliste April;ja;");
+
+    const { exportYear } = await import("./export.ts");
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of exportYear(2026, new Date("2026-12-31T10:00:00Z"))) chunks.push(chunk);
+    const inArchive = unzipSync(Buffer.concat(chunks))["fahrtenbuch/privatanteil.csv"];
+    expect(new TextDecoder().decode(inArchive)).toContain("2026;2026-04-30;Kombi;");
   });
 
   it("das Archiv enthält die CSV und nennt das fehlende PDF", async () => {

@@ -3,7 +3,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, FINTS_BANK_PORT, FINTS_PRODUKT_E2E } from "./durchlaeufe.ts";
 import { axeVerstoesse, bankVerbinden, bestaetigen, durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
-import { fokusAuf, gehe, mitServerAufrufen } from "./warten.ts";
+import { pruefeFintsFormular } from "./fints-formular.ts";
+import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /**
  * Kontoabruf über FinTS (#654) in eigener, leerer Datenbank (Projekt „fints-abruf“, e2e/durchlaeufe.ts). Der Server
@@ -178,16 +179,7 @@ test("prüft den Zugang im Formular, bevor Haben die Bank fragt", async () => {
   // Ohne Konto und ohne Verbindung erscheint das Formular trotzdem im Bereich „Automatischer Abruf“
   await fintsVerbinden();
   const form = abruf().getByRole("form", { name: "Über FinTS verbinden" });
-  // Mit „Weiter“ schließt der Dialog, und das Formular setzt den Fokus selbst; der Dialog holt ihn nicht zurück (#4267)
-  await fokusAuf(page, form.getByLabel("Bankleitzahl"));
-  await form.getByLabel("Bankleitzahl").fill("1203");
-  await form.getByLabel("FinTS-Adresse der Bank").fill("http://bank.example/fints");
-  await form.getByRole("button", { name: "Verbinden" }).click();
-  await expect(form.getByText("Die Bankleitzahl hat acht Ziffern.")).toBeVisible();
-  await expect(form.getByText("Die FinTS-Adresse beginnt mit https://.")).toBeVisible();
-  await expect(form.getByText("Der Anmeldename fehlt.")).toBeVisible();
-  await expect(form.getByText("Die PIN fehlt.")).toBeVisible();
-  await expect(form.getByLabel("Bankleitzahl")).toBeFocused();
+  await pruefeFintsFormular(form);
   expect(bank.zustand.anfragen).toHaveLength(0);
   await form.getByRole("button", { name: "Abbrechen" }).click();
 });
@@ -349,6 +341,7 @@ test("nach einer abgelehnten PIN den Zugang ändern und dabei ein Konto dazunehm
   const form = page.getByRole("form", { name: "Über FinTS verbinden" });
   await expect(form.getByLabel("Bankleitzahl")).toHaveValue("12030000");
   await expect(form.getByLabel("FinTS-Adresse der Bank")).toHaveValue(bank.url);
+  await expect(form.getByRole("combobox", { name: "Bank (optional)" })).toHaveValue("");
   await expect(form.getByLabel("Anmeldename")).toHaveValue("max");
   await expect(form.getByLabel("PIN")).toHaveValue("");
   await form.getByLabel("PIN").fill("12345");

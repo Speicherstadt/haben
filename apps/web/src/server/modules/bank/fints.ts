@@ -10,7 +10,7 @@ import { kontenAbrufen } from "./fints-abruf.ts";
 import { fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan, vorgangMerken, vorgaengeBeenden } from "./fints-vorgang.ts";
-import { kontenOhneAbruf } from "./konto-stilllegen.ts";
+import { abzurufendeKonten, kontenOhneAbruf } from "./konto-stilllegen.ts";
 import {
   accountFetchFrom,
   type FetchFrom,
@@ -310,6 +310,7 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
       ausloeser: "hand",
       gestartetAm: new Date(),
       bezug: [],
+      konten: await abzurufendeKonten(accounts),
     });
   });
 }

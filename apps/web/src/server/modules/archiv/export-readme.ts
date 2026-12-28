@@ -27,7 +27,10 @@ const FAHRTENBUCH = `fahrtenbuch/<Fahrzeug>.csv
                          Stornos und Kilometern ohne Aufzeichnung.
 fahrtenbuch/<Fahrzeug>.pdf
                          Dasselbe Fahrtenbuch als Bericht mit den Kilometern je Art
-                         und dem betrieblichen Anteil.`;
+                         und dem betrieblichen Anteil.
+fahrtenbuch/privatanteil.csv
+                         Nur wenn vorhanden: gebuchte Privatanteile laut Fahrtenbuch
+                         mit Kilometern, Kosten und Beträgen, auch Stornos.`;
 
 export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined): string {
   const created = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Berlin" }).format(now);
@@ -114,8 +117,9 @@ bank/belege/<Zuordnungs-ID>/ Externe PDFs zu steuerfreien Direktbuchungen im Zah
 bank/verrechnungen.csv   Nur bei Verrechnungen (etwa Kartenprüfung und Rückbuchung).
                          Mit Notiz, ohne Buchung. Aufhebungen stehen als Gegenzeile.
 bank/ausbuchungen.csv    Nur wenn vorhanden: ausgebuchte Reste von Rechnungen und Belegen
-                         (Skonto, Forderungsausfall); aufgehobene als Gegenzeile; bei
-                         Skonto zu einer Bareinnahme die Nummer im Kassenbuch.
+                         (Skonto, Forderungsausfall, Nachlass eines Dritten,
+                         Kursdifferenz); aufgehobene als Gegenzeile; bei Skonto zu einer Bareinnahme
+                         die Nummer im Kassenbuch.
 bank/importe.csv         Importierte Kontoauszugsdateien und Kontoabrufe mit SHA-256,
                          Zeitraum, Salden und Hinweisen; abgelehnte Abrufe ohne Zeitraum
                          nach dem Tag des Abrufs; ein Abruf, der einen Umsatz des Jahres
@@ -263,7 +267,7 @@ Hochladen berechnet und müssen zu den Dateien passen.
 
 Jeder Eintrag im Audit-Log ist mit seinem Vorgänger verkettet: Hash = SHA-256 aus
 Vorgänger-Hash und Inhalt. Festgeschriebene Buchungen, Rechnungen, Belege,
-Voranmeldungen und die Zeilen von Kassenbuch, Fahrtenbuch, Zuordnungen,
+Voranmeldungen und die Zeilen von Kassenbuch, Fahrtenbuch samt Privatanteil, Zuordnungen,
 Pauschalen und AfA tragen ein Siegel über ihren Inhalt, das selbst im Protokoll steht.
 Geprüft wird beides in Haben (Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen).
 Den Prüfwert aus protokoll/pruefwert.txt außerhalb des Servers aufbewahren: Er zeigt

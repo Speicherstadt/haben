@@ -30,6 +30,7 @@ import {
   extractionSettings,
   getDocument,
   hospitalityVersions,
+  girocodeVorschlag,
   kiIbanAbweichung,
   loadExtractionLimits,
   nextExtractionAttempt,
@@ -51,6 +52,7 @@ import {
   updateDocument,
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
+import { rechargesOfDocument } from "../modules/weiterberechnung/index.ts";
 import {
   belegGirocodeFuer,
   documentBankAllocations,
@@ -152,7 +154,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
       lieferantBank: await lieferantBank(data),
-      // Von der KI gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487)
+      girocodeVorschlag: await girocodeVorschlag(result.document),
+      // Gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487, #4305)
       kiIbanAbweichung: await kiIbanAbweichung(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.
       cancellationAllocations: result.document.lockedAt && !cancellation && result.document.payment === "bank" ? await documentBankAllocations(data) : [],
@@ -163,6 +166,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       today: today(),
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
+      // Weiterberechnungen an Kunden (#1519), nur am gebuchten Beleg
+      weiterberechnung: result.document.lockedAt ? await rechargesOfDocument(data) : null,
       // Beim Buchen entstandene (#1469) oder ergänzte Anlagen, je mit Link im Menü, und die zur Wahl (#3938)
       ...(await documentPageAssets(data, result.document.lockedAt !== null)),
       privateShares: company.privateShares,
