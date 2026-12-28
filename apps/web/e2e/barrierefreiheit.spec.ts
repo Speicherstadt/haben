@@ -368,7 +368,7 @@ for (const [device, viewport] of [
 }
 
 // Stammdaten des Minijobbers aus dem Grundbestand; die Adresse steht erst zur Laufzeit fest
-// Rechnung aus dem Grundbestand und die Seite für Raten (#4065); vereinbaren und aufheben prüft rechnungen-abrechnung.spec.ts
+// Rechnung aus dem Grundbestand und die Seite für Raten (#4065); vereinbaren und aufheben prüft rechnungen-mahnung.spec.ts
 for (const theme of THEMES) {
   test(`Rechnung und Ratenzahlung ohne axe-Verstöße (${theme})`, async ({ page }) => {
     await withTheme(page, theme);
