@@ -65,15 +65,17 @@ podman secret create haben-db-unlock-token token
 systemctl daemon-reload
 ```
 
-Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Starte `haben-app` erst nach dem Entsperren. Solange die Datenbank gesperrt ist, gibt sie nach fünf Versuchen auf, auch nach einem Neustart des Hosts; danach hilft `systemctl start haben-app`.
+Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Lege `haben_app` erst nach dem Entsperren an und starte dann `haben-app`. Solange die Datenbank gesperrt ist, gibt die App nach fünf Versuchen auf, auch nach einem Neustart des Hosts; danach hilft `systemctl start haben-app`.
+
+Die Nummer von `device-mapper` kann sich mit einem Neustart ändern. Scheitert das Entsperren danach, vergleiche sie im Drop-in mit `/proc/devices`.
 
 Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet AppArmor und SELinux für diesen Container ab und öffnet alle Loop- und Device-Mapper-Geräte des Hosts. Gegenüber rootless gibst du damit auf:
 
-- **Trennung vom Host:** Wer aus `haben-db` ausbricht, ist root. Die App läuft auf dem Host als Nutzer mit der ID 1000, oft der erste angelegte Nutzer.
-- **Abgeschottetes Netz:** Jeder Nutzer des Hosts erreicht die Ports 5432 und 5433 über die Adresse des Containers. Davor stehen nur Datenbankpasswort und Token.
-- **Firewall wie bisher:** Verbindungen der Container gelten als weitergeleitet, nicht als eingehend. Regeln wie `ufw allow 443` wirken darauf nicht; prüfe von außen, welche Ports offen sind.
+- **Trennung vom Host:** Wer aus `haben-db`, `haben-backup` oder `haben-caddy` ausbricht, ist root. Die App läuft auf dem Host als Nutzer mit der ID 1000, oft der erste angelegte Nutzer.
+- **Abgeschottetes Netz:** Jeder Nutzer des Hosts und ohne Firewall auch andere Rechner im selben Netz erreichen die Ports 5432 und 5433 über die Adresse des Containers. Davor stehen nur Datenbankpasswort und Token.
+- **Firewall wie bisher:** Verbindungen der Container gelten als weitergeleitet, nicht als eingehend. Regeln wie `ufw allow 443` wirken darauf nicht; prüfe von außen, welche Ports offen sind. Eingehend ist nur die Namensauflösung zwischen den Containern. Mit `ufw` braucht sie `ufw allow in on <Bridge> to any port 53`; die Bridge nennt `podman network inspect haben`.
 
-Ohne das Drop-in bleibt `haben-db` rootless und ohne diese Rechte. Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
+Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
 
 Wie für Compose gibt es einen Lauf für eine Wegwerf-VM. Er legt die Quadlets mit ihren festen Namen an, entfernt sie danach und bricht ab, wenn es dort schon eine Installation gibt.
 

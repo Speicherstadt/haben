@@ -25,6 +25,11 @@ const werte = (pfad: string, name: string) => zeilen(pfad).flatMap((zeile) => (z
 
 const SPERRE = "quadlet/haben-db-sperre.conf";
 
+test("haben-db darf im Testbetrieb einhängen und das Dateisystem vergrößern", () => {
+  // Ohne SYS_RESOURCE scheitert das Entsperren, sobald das Volume gewachsen ist (fs/ext4/resize.c, ext4_resize_begin)
+  expect(compose.cap_add).toEqual(["SYS_ADMIN", "SYS_RESOURCE"]);
+});
+
 test("das Drop-in gibt haben-db dieselben Rechte und Geräte wie die Compose-Datei", () => {
   const args = werte(SPERRE, "PodmanArgs");
   // Docker gibt MKNOD von selbst, Podman nicht
