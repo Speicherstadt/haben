@@ -41,11 +41,16 @@ export function auslesungMitHerkunft(doc: typeof schema.documents.$inferSelect, 
  * die neue. `union` statt `union all` beendet die Suche auch, falls sich Belege im Kreis ersetzen.
  */
 export async function belegMitAuslesung(documentId: string, q: Db | Tx = db) {
-  const [zeile] = await q.execute<{ id: string; girocode: unknown; lieferantIban: string | null }>(sql`with recursive kette(id, vorgaenger, ausgelesen) as (
+  const [zeile] = await q.execute<{
+    id: string;
+    girocode: unknown;
+    lieferantIban: string | null;
+    lautBeleg: unknown;
+  }>(sql`with recursive kette(id, vorgaenger, ausgelesen) as (
     select id, replaces_document_id, extraction is not null from documents where id = ${documentId}
     union select d.id, d.replaces_document_id, d.extraction is not null
       from kette join documents d on d.id = kette.vorgaenger where not kette.ausgelesen
-  ) select d.id, d.extraction->'girocode' as girocode, d.extraction->>'lieferantIban' as "lieferantIban"
+  ) select d.id, d.extraction->'girocode' as girocode, d.extraction->>'lieferantIban' as "lieferantIban", d.extraction->'lautBeleg' as "lautBeleg"
     from kette join documents d using(id) where ausgelesen`);
   return zeile;
 }

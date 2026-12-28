@@ -57,7 +57,7 @@ export async function girocodeVorschlag(doc: Document) {
   if (!code) return null;
   const gelesen = quelle?.lieferantIban;
   const iban = typeof gelesen === "string" ? compactIban(gelesen) : "";
-  const gesamt = lautBelegGelesen(doc.extraction)?.gesamt;
+  const gesamt = lautBelegGelesen(quelle)?.gesamt;
   const andererBetrag =
     code.amount !== null && (doc.currency !== "EUR" || [gesamt, doc.statedGross, doc.gross || null].some((wert) => wert != null && wert !== code.amount));
   return { ...code, andereIban: iban && iban !== code.iban ? iban : null, andererBetrag };
