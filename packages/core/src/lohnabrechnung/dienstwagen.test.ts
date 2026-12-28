@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dienstwagenImMonat, dienstwagenSachbezug } from "./dienstwagen.ts";
+import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
 import type { LohnDienstwagen } from "./typen.ts";
 
 /** Monatswerte nach § 8 Abs. 2 Sätze 2 und 3 EStG und R 8.1 Abs. 9 Nr. 1 LStR, von Hand gerechnet */
@@ -19,6 +19,24 @@ describe("dienstwagenSachbezug", () => {
   it("0,03 % des abgerundeten Listenpreises je Entfernungskilometer", () => {
     // 45.600 € × 0,03 % = 13,68 € je Kilometer, mal 17 km = 232,56 €
     expect(dienstwagenSachbezug({ ...WAGEN, listenpreis: 45_678_90, entfernungKm: 17 })).toEqual({ privat: 456_00, fahrten: 232_56 });
+  });
+});
+
+describe("sachbezugKfzAus", () => {
+  it("zählt die Bezüge des Dienstwagens zusammen, nicht den Barlohn", () => {
+    const gehalt = {
+      bezeichnung: "Geschäftsführergehalt",
+      betrag: 5500_00,
+      laufend: true,
+      steuerpflichtig: true,
+      pauschalBesteuert: false,
+      svPflichtig: false,
+      gesamtbrutto: true,
+    };
+    const bezuege = [gehalt, ...dienstwagenBestandteile({ ...WAGEN, listenpreis: 45_678_90, entfernungKm: 17 })];
+    expect(sachbezugKfzAus(bezuege)).toBe(456_00 + 232_56);
+    // Abrechnungen aus der Zeit vor dem Dienstwagen haben das Kennzeichen nicht
+    expect(sachbezugKfzAus([gehalt])).toBe(0);
   });
 });
 

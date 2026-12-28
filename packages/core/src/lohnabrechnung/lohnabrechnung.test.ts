@@ -138,6 +138,7 @@ describe("Dienstwagen als Sachbezug (#2293)", () => {
     svPflichtig: false,
     gesamtbrutto: true,
   });
+  const wagen = (bezeichnung: string, betrag: number) => ({ ...bezug(bezeichnung, betrag), sachbezug: "kfz" });
 
   it("1 % des Listenpreises steht im Gesamtbrutto und im Steuer-Brutto und geht vom Netto ab", () => {
     // 5.500 € Barlohn + 1 % von 50.000 € = 6.000 € Arbeitslohn: Lohnsteuer und Kirchensteuer wie im BMF-Fall für 6.000 € oben
@@ -146,7 +147,7 @@ describe("Dienstwagen als Sachbezug (#2293)", () => {
     expect([r.lohnsteuer, r.soli, r.kirchensteuer]).toEqual([1289_33, 0, 116_03]);
     expect(r.netto).toBe(6000_00 - 1289_33 - 116_03);
     expect(r.auszahlung).toBe(r.netto - 500_00);
-    expect(r.bestandteile).toEqual([bezug("Geschäftsführergehalt", 5500_00), bezug("Dienstwagen, private Nutzung (1 %)", 500_00)]);
+    expect(r.bestandteile).toEqual([bezug("Geschäftsführergehalt", 5500_00), wagen("Dienstwagen, private Nutzung (1 %)", 500_00)]);
   });
 
   it("mit Fahrten zur ersten Tätigkeitsstätte kommen 0,03 % je Entfernungskilometer hinzu", () => {
@@ -165,8 +166,8 @@ describe("Dienstwagen als Sachbezug (#2293)", () => {
     expect([r.lohnsteuer, r.soli, r.kirchensteuer]).toEqual([2562_33, 103_11, 0]);
     expect(r.auszahlung).toBe(9000_00 - 2562_33 - 103_11 - 720_00);
     expect(r.bestandteile.slice(1)).toEqual([
-      bezug("Dienstwagen, private Nutzung (1 %)", 450_00),
-      bezug("Dienstwagen, Fahrten zur ersten Tätigkeitsstätte (0,03 % je km, 20 km)", 270_00),
+      wagen("Dienstwagen, private Nutzung (1 %)", 450_00),
+      wagen("Dienstwagen, Fahrten zur ersten Tätigkeitsstätte (0,03 % je km, 20 km)", 270_00),
     ]);
   });
 

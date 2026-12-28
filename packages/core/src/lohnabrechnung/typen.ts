@@ -100,6 +100,11 @@ export interface Bestandteil {
   pauschalBesteuert: boolean;
   svPflichtig: boolean;
   gesamtbrutto: boolean;
+  /**
+   * Sachbezug Dienstwagen: zählt zum Gesamtbrutto, wird aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV). Fehlt beim Barlohn
+   * und in Abrechnungen aus der Zeit vor #2293; an ihm erkennen Buchung und Lohnkonto den Sachbezug einer Abrechnung
+   */
+  sachbezug?: "kfz";
 }
 
 export interface Lohnabrechnung {

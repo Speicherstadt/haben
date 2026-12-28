@@ -1,7 +1,7 @@
 import { lohnkirchensteuer, lohnsteuer, type LohnsteuerEingabe } from "../lohnsteuer/index.ts";
 import type { Cents } from "../money.ts";
 import { type SvEingabe, sozialversicherung } from "../sozialversicherung/index.ts";
-import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenUngueltig } from "./dienstwagen.ts";
+import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenUngueltig, sachbezugKfzAus } from "./dienstwagen.ts";
 import type { Bestandteil, LohnabrechnungEingabe, LohnabrechnungErgebnis, LohnDienstwagen, LohnStammdaten } from "./typen.ts";
 
 export { BESCHAEFTIGUNGSARTEN, KONFESSIONEN } from "./typen.ts";
@@ -16,6 +16,7 @@ export type {
   LohnKrankenversicherung,
   LohnStammdaten,
 } from "./typen.ts";
+export { sachbezugKfzAus } from "./dienstwagen.ts";
 export { lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 
 /*
@@ -166,7 +167,7 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   const offen = nichtUnterstuetzt(s, wagen);
   if (offen) return fehler("nicht-unterstuetzt", offen);
   const sachbezuege = wagen ? dienstwagenBestandteile(wagen) : [];
-  const sachbezugKfz = sachbezuege.reduce((summe, b) => summe + b.betrag, 0);
+  const sachbezugKfz = sachbezugKfzAus(sachbezuege);
   const entgelt = barlohn + sachbezugKfz;
   const sv = sozialversicherung(e.jahr, svEingabe(e, entgelt));
   if (!sv.ok) return sv;

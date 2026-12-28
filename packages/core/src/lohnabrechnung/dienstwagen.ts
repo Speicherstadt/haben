@@ -55,8 +55,13 @@ export function dienstwagenBestandteile(d: LohnDienstwagen): Bestandteil[] {
     // Nur Gesellschafter-Geschäftsführer ohne SV-Pflicht bekommen einen Dienstwagen abgerechnet
     svPflichtig: false,
     gesamtbrutto: true,
+    sachbezug: "kfz",
   });
   const zeilen = [bezug("Dienstwagen, private Nutzung (1 %)", privat)];
   if (fahrten > 0) zeilen.push(bezug(`Dienstwagen, Fahrten zur ersten Tätigkeitsstätte (0,03 % je km, ${d.entfernungKm} km)`, fahrten));
   return zeilen;
 }
+
+/** Sachbezug Dienstwagen einer Abrechnung: die Summe ihrer so gekennzeichneten Bezüge; 0 ohne Dienstwagen */
+export const sachbezugKfzAus = (bestandteile: readonly Bestandteil[]): Cents =>
+  bestandteile.reduce((summe, b) => (b.sachbezug === "kfz" ? summe + b.betrag : summe), 0);
