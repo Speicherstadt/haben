@@ -241,10 +241,13 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   // Nur das gemeinsame Buchen mit Skonto setzt die Verrechnung voraus.
   await go(`/kasse?rechnung=${new URL(rechnungUrl).pathname.split("/").pop()}`);
   const bar = page.getByRole("form", { name: "Kassenbuchung eintragen" });
-  await expect(bar.getByLabel("Betrag (€)")).toHaveValue("119,00");
-  await bar.getByLabel("Betrag (€)").fill("90,00");
+  const betrag = bar.getByLabel("Betrag (€)");
+  await expect(betrag).toHaveValue("119,00");
+  await expect(betrag).not.toHaveAccessibleDescription(/Verrechne die offene Korrektur/);
+  await betrag.fill("90,00");
   const hinweis = "Die Bareinnahme kannst du schon eintragen.";
   await expect(bar).toContainText(hinweis);
+  await expect(betrag).toHaveAccessibleDescription(/Verrechne die offene Korrektur/);
   await expect(bar).toContainText(
     "Verrechne die offene Korrektur zuerst an der Rechnung, wenn sie einen neuen Steuersatz einführt oder du hier gleich Skonto ausbuchen willst.",
   );
@@ -273,10 +276,11 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
 
   // Verrechnet: In der Kasse ist das Häkchen für Skonto wieder da, der Hinweis ist weg
   await go(`/kasse?rechnung=${new URL(rechnungUrl).pathname.split("/").pop()}`);
-  await expect(bar.getByLabel("Betrag (€)")).toHaveValue("95,20");
-  await bar.getByLabel("Betrag (€)").fill("90,00");
+  await expect(betrag).toHaveValue("95,20");
+  await betrag.fill("90,00");
   await expect(bar.getByRole("checkbox", { name: /Rest von\s*5,20\s*€ als Skonto ausbuchen/ })).toBeVisible();
   await expect(bar).not.toContainText(hinweis);
+  await expect(betrag).not.toHaveAccessibleDescription(/Verrechne die offene Korrektur/);
 
   // Die Buchung der Verrechnung führt im Journal auf die Rechnung, nicht auf die Bank (#877)
   await go("/buchungen");
