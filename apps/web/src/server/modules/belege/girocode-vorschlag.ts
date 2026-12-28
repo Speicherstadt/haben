@@ -9,7 +9,7 @@ import { belegMitAuslesung } from "./auslesung-merker.ts";
 import { belegBetrag } from "./beleg-schema.ts";
 import type { Document } from "./documents.ts";
 import { girocodeLesen } from "./girocode-lesen.ts";
-import { lautBelegGelesen } from "./laut-beleg.ts";
+import { LAUT_BELEG, lautBelegAus, lautBelegGelesen } from "./laut-beleg.ts";
 
 const gespeichert = z.object({
   name: z.string().min(1).max(140),
@@ -41,8 +41,12 @@ export async function merkeGirocode(actor: string, id: string, bytes: Uint8Array
     // Wie girocodePayload auch geschützte und aufeinanderfolgende Leerzeichen zusammenfassen.
     const name = (wert: string) => wert.trim().replace(/\s+/g, " ");
     if (compactIban(firma.iban) === girocode.iban && [firma.name, firma.kontoinhaber].some((eigen) => name(eigen) === name(girocode.name))) return;
-    const statedGross = doc.statedGross ?? (doc.currency === "EUR" && !doc.gross && !doc.extractedBy ? belegBetrag(girocode.amount) : null);
-    await tx.update(schema.documents).set({ extraction: { girocode }, statedGross, updatedAt: new Date() }).where(eq(schema.documents.id, id));
+    const betrag = doc.statedGross === null && doc.currency === "EUR" && !doc.gross && !doc.extractedBy ? belegBetrag(girocode.amount) : null;
+    const extraction = betrag === null ? { girocode } : { girocode, [LAUT_BELEG]: lautBelegAus({ statedGross: betrag, amounts: [] }) };
+    await tx
+      .update(schema.documents)
+      .set({ extraction, statedGross: doc.statedGross ?? betrag, updatedAt: new Date() })
+      .where(eq(schema.documents.id, id));
   });
 }
 

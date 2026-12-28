@@ -86,6 +86,7 @@ async function applyFields(
       return;
     }
     const girocode = extractedBy === "ki" && !istERechnung(doc) ? girocodeAus(await auslesungFuerGirocode(doc, tx)) : null;
+    const statedGross = fields.statedGross ?? (!keineAusgabe && fields.currency === "EUR" ? belegBetrag(girocode?.amount) : null);
     const vorgabe = await ladeVorgabe(tx, id);
     // Vertrag ohne Belegdaten (#3389): Ein Datum am Dateinamenanfang gilt als Belegdatum; ein ausgelesenes bleibt.
     const documentDate = fields.documentDate ?? (keinBeleg ? datumAusDateiname(doc.filename) : null);
@@ -145,7 +146,7 @@ async function applyFields(
         paidAt: gueltigesBezahltAm(payment ?? doc.payment, doc.paidAt, documentDate), // #3625: sonst Belegdatum wie ohne Angabe
         privateShare: 0,
         ...totalsOf(amounts, reverseCharge),
-        statedGross: fields.statedGross ?? (!keineAusgabe && fields.currency === "EUR" ? belegBetrag(girocode?.amount) : null),
+        statedGross,
         // Die drei Zeilen der Abrechnung, damit die Maske die Positionen später gegen die Kostensumme halten kann (#3005)
         abrechnung: fields.abrechnung ?? null,
         averageTaxRateApplies,
@@ -158,7 +159,7 @@ async function applyFields(
         extractionStatus: "fertig",
         extractionQueuePosition: null,
         extractionError: warnings.length > 0 ? warnings.join(" · ") : null,
-        extraction: auslesungMitHerkunft(doc, { ...raw, ...record, ...(girocode ? { girocode } : {}) }, fields, keinBeleg),
+        extraction: auslesungMitHerkunft(doc, { ...raw, ...record, ...(girocode ? { girocode } : {}) }, { ...fields, statedGross }, keinBeleg),
         updatedAt: new Date(),
       })
       .where(eq(schema.documents.id, id));
