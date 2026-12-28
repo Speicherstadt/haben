@@ -25,6 +25,9 @@ Eine Auszahlung auf der Bank entspricht dann vielen Rechnungen abzüglich vieler
 
 ## Konto anlegen und importieren
 
+> [!WARNING]
+> Importierte und abgerufene Umsätze lassen sich nicht löschen. Nimm für einen Zeitraum nur einen Weg: Exportdatei oder Abruf.
+
 1. Unter **Einstellungen › Bank** **Konten hinzufügen › Zahlungsdienstleister hinzufügen** wählen, dann den Anbieter in der Combobox suchen und übernehmen.
 
     Die Wahl führt direkt zur Einrichtung. Unter jedem Anbieter steht, wie seine Umsätze kommen. Bei manchen fragt [der erste Schritt nach dem Weg](#export-oder-abruf-wählen).

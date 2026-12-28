@@ -12,6 +12,9 @@ Haben holt die Finanzberichte dafür selbst ab, legt sie unverändert unter **Ar
 
 ## Einrichten
 
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen.
+
 1. Unter **Verbindungen › Konten hinzufügen › Zahlungsdienstleister hinzufügen**, **Google Play** bzw. **App Store** wählen: Die Einrichtung legt das Konto an (oder nimmt ein vorhandenes) und führt zum Abschnitt unter **Einstellungen › Bank**.
 2. Unter **Einstellungen › Bank › Stores und Marktplätze › Google Play und App Store** den [Zugang](#zugang-bei-google-und-apple) eintragen; solange er fehlt, führt **Abruf einrichten** am Konto dorthin.
 
@@ -21,7 +24,7 @@ Haben holt die Finanzberichte dafür selbst ab, legt sie unverändert unter **Ar
 
 „Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt. Wählst du später einen späteren Monat, holt Haben die Monate dazwischen nicht, und die [BWA](bwa.md) weist mit „nur bis“ darauf hin.
 
-Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der Bankseite](bank-konten.md) aktuell.
+Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der Bankseite](bank-konten.md#probleme-und-status) aktuell.
 
 ### Zugang bei Google und Apple
 

@@ -10,6 +10,9 @@ PayPal, Stripe und eBay ruft Haben über deren Schnittstelle ab. Die Abrechnunge
 
 ## Verbindung anlegen
 
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen. Hast du schon Exporte importiert, wähle **Abruf ab** nach dem letzten Tag des Exports.
+
 Verbunden wird unter **Verbindungen** mit **Konten hinzufügen › Zahlungsdienstleister hinzufügen**; **Über die API** führt durch die Schritte:
 
 1. **Zugang:** eintragen, was der Anbieter braucht, und **Zugang prüfen**. Was das ist, steht bei [PayPal](bank-paypal.md#paypal-umsätze-über-die-api), [Stripe](bank-stripe.md#stripe-umsätze-über-die-api) und [eBay](bank-ebay.md#ebay-umsätze-über-die-api).

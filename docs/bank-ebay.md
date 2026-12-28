@@ -11,13 +11,16 @@ eBay-Umsätze kommen als Transaktionsbericht aus dem Verkäufer-Cockpit Pro oder
 ## Transaktionsbericht importieren
 
 > [!WARNING]
-> eBay hält die Daten nur 90 Tage vor: Lade den Bericht mindestens jedes Quartal herunter.
+> eBay hält die Daten nur 90 Tage vor: Lade den Bericht mindestens jedes Quartal herunter. Importierte Umsätze lassen sich nicht löschen.
 
 Eine Bestellung oder Rückerstattung wird zum Transaktionsbetrag und zu den einbehaltenen Gebühren. Steuer, die eBay selbst abführt (Spalte „Von eBay eingezogene Steuer“), zählt weder zum Erlös noch zu den Gebühren.
 
 Welche Spalten der Bericht enthält, stellst du bei eBay ein. Haben braucht mindestens Datum, Typ, Nettobetrag und Auszahlung Nr., für die Trennung der Gebühren den Transaktionsbetrag (inkl. Kosten).
 
 ## eBay-Umsätze über die API
+
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen. Wechselst du vom Export zum Abruf, ist der gewählte Starttag die Grenze zwischen beiden.
 
 Unter **Verbindungen › Konten hinzufügen › Zahlungsdienstleister hinzufügen › eBay › Über die API** verbindest du dein Verkäuferkonto ([alle Schritte](bank-verbindungen-api.md)).
 
@@ -35,7 +38,7 @@ Der Abruf übernimmt Zahlungen und einbehaltene Gebühren getrennt, außerdem Er
 
 Käuferdaten und Freitexte verwirft Haben. Unbekannte Arten, ausstehende Bewegungen, Fremdwährungen und Beträge unter einem Cent hält Haben mit Hinweis zur Prüfung zurück.
 
-[eBay liefert Finanzdaten](https://developer.ebay.com/api-docs/sell/finances/release-notes.html#v1.17.3) bis zu fünf Jahre zurück. Wechselst du vom Export zum Abruf, ist der gewählte Starttag die Grenze zwischen beiden.
+[eBay liefert Finanzdaten](https://developer.ebay.com/api-docs/sell/finances/release-notes.html#v1.17.3) bis zu fünf Jahre zurück.
 
 ### Freigabe erneuern
 

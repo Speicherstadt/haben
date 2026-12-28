@@ -10,13 +10,17 @@ Stripe-Umsätze kommen als CSV-Export oder [über die API](#stripe-umsätze-übe
 
 ## Export von Stripe
 
+> [!WARNING]
+> Importierte Umsätze lassen sich nicht löschen. Hast du den Zeitraum schon abgerufen, importiere ihn nicht noch einmal.
+
 Exportiere den Saldenverlauf („Balance history“) und wähle in den Spalten zusätzlich `customer_name` und `customer_email`, sonst haben Zahlungen ohne Beschreibung keinen Namen.
 
 ## Stripe-Umsätze über die API
 
 Statt des CSV-Exports „Balance history“ kann Haben die Umsätze von Stripe selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**. Der Export bleibt der Weg für Zeiträume vor dem ersten Abruf.
 
-Stelle **Abruf ab** auf den Tag nach dem letzten Tag des Exports: Nur mit dem aktuellen Export (Spalten `reporting_category` und `description`) erkennt Haben Zahlungen aus Abruf und Export als dieselben, beim älteren entstünden sie doppelt.
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen. Stelle **Abruf ab** auf den Tag nach dem letzten Tag des Exports: Nur mit dem aktuellen Export (Spalten `reporting_category` und `description`) erkennt Haben Zahlungen aus Abruf und Export als dieselben, beim älteren entstünden sie doppelt.
 
 ### Einrichten
 

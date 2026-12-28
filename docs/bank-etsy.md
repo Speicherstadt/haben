@@ -10,13 +10,19 @@ Etsy kommt als monatliche Abrechnung oder als [Zahlungsverlauf über die API](#e
 
 ## Monatsabrechnung importieren
 
+> [!WARNING]
+> Importierte Umsätze lassen sich nicht löschen. Hast du den Monat schon abgerufen, importiere ihn nicht noch einmal.
+
 Ein Verkauf wird zum Bruttobetrag. Gebühren, Etsy Ads und Offsite Ads werden je eigene Umsätze, die du der monatlichen [Sammelrechnung](bank-gebuehren.md#sammelrechnung-der-gebühren) zuordnest.
 
 Steuer, die Etsy für den Käufer abführt (etwa Sales Tax), verrechnet Haben mit dem Verkauf derselben Bestellung am selben Tag, sodass er mit dem Betrag der Rechnung ankommt. Findet Haben keinen solchen Verkauf, bleibt die Steuer als eigener Umsatz „Umsatzsteuer“ mit Hinweis stehen; wie sie zu buchen ist, klärst du mit deiner Steuerberatung.
 
 ## Etsy-Zahlungsverlauf über die API
 
-Statt der Monatsabrechnung kann Haben den Zahlungsverlauf von Etsy Payments selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**. Nimm für einen Zeitraum nur einen Weg; hat ein Monat schon Umsätze aus der CSV, weist Haben beim Abruf darauf hin.
+Statt der Monatsabrechnung kann Haben den Zahlungsverlauf von Etsy Payments selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**.
+
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen. Nimm für einen Zeitraum nur einen Weg; hat ein Monat schon Umsätze aus der CSV, weist Haben beim Abruf darauf hin.
 
 ### App bei Etsy anlegen (einmalig)
 
@@ -39,7 +45,7 @@ Nach dem ersten Abruf schreibt ein Shop immer in dasselbe Konto. Ist es beim neu
 
 ### Status auf der Bankseite
 
-Zwischen zwei Abrufen meldet die Kachel des Kontos [auf der Bankseite](bank-konten.md) kein „Veraltet“: Der Stand ist der letzte Abruf ohne Fehler, und die Frist ist der gewählte Rhythmus plus sieben Tage (stündlich und täglich 8, wöchentlich 14, monatlich 38 Tage).
+Zwischen zwei Abrufen meldet die Kachel des Kontos [auf der Bankseite](bank-konten.md#probleme-und-status) kein „Veraltet“: Der Stand ist der letzte Abruf ohne Fehler, und die Frist ist der gewählte Rhythmus plus sieben Tage (stündlich und täglich 8, wöchentlich 14, monatlich 38 Tage).
 
 Schlägt der Abruf fehl, steht dort „Fehlgeschlagen“, und **Zur Verbindung** führt zur Karte **Etsy Payments** unter **Einstellungen › Bank**.
 

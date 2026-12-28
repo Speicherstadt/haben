@@ -10,6 +10,9 @@ PayPal-Umsätze kommen als CSV-Export der Aktivitäten oder [über die API](#pay
 
 ## Aktivitätenexport importieren
 
+> [!WARNING]
+> Importierte Umsätze lassen sich nicht löschen. Hast du den Zeitraum schon abgerufen, importiere ihn nicht noch einmal.
+
 Nimm den Export mit der Spalte „Auswirkung auf Guthaben“ (englisch „Balance Impact“), sonst bleiben Vormerkungen wie die „Allgemeine Autorisierung“ stehen und die Bankgutschrift zur Lastschrift fehlt. Mit der Spalte lässt Haben weg, was kein Geld bewegt, auch vorübergehende Einbehaltungen.
 
 Schon importierte Vormerkungen entfernt ein erneuter Import nicht; stehen Vormerkung und Rückbuchung beide im Konto, [verrechnest du sie](bank-aufheben.md#gegenläufige-umsätze-verrechnen).
@@ -27,6 +30,9 @@ Die Sofortabbuchung erkennt Haben im englischen Export noch nicht.
 Statt des Aktivitätenexports (CSV) kann Haben die Umsätze von PayPal selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**. Der Export bleibt der Weg für Zeiträume vor dem ersten Abruf; für einen Zeitraum nimmst du nur einen Weg.
 
 ### Einrichten
+
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen. Stelle **Abruf ab** auf den Tag nach dem letzten Tag deines Exports, sonst entstehen [mögliche Dubletten](bank-dubletten.md#dubletten).
 
 1. **Bei PayPal (einmalig):** Im [Developer Dashboard](https://developer.paypal.com/dashboard/applications/live) unter **Apps & Credentials** eine App für die **Live**-Umgebung anlegen (für Tests eine in der **Sandbox**).
 

@@ -10,6 +10,9 @@ Amazon-Umsätze kommen aus dem Settlement Report im Format V2 aus Seller Central
 
 ## Konto und Marktplatz
 
+> [!WARNING]
+> Importierte Umsätze lassen sich nicht löschen.
+
 Ein Amazon-Konto gehört zu genau einem Marktplatz; beim Anlegen ist er Pflicht, eine Abrechnung eines anderen lehnt Haben ab. Ohne gewähltes Konto nimmt Haben das des Marktplatzes, auch ein [privat genutztes](bank-dienstleister-privat.md); gibt es mehrere, wählst du eines.
 
 Übernommen werden die Euro-Marktplätze (Amazon.de, .fr, .it, .es, .nl, .com.be, .ie) und, [umgerechnet](#amazoncouk-pl-und-se), Amazon.co.uk, .pl und .se.
@@ -68,6 +71,9 @@ Amazon schaltet eine Autorisierung ab, wenn sie länger als 365 Tage weder genut
 
 ### In Haben verbinden
 
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen.
+
 1. Im Weg **Über die SP-API** legt **Verbindungen › Konten hinzufügen › Zahlungsdienstleister hinzufügen › Amazon** das Konto mit Marktplatz an und führt in den Abschnitt **Amazon-Abrechnungen** unter **Einstellungen › Bank**.
 2. Dort trägst du Client-ID, Client-Secret und Refresh-Token ein und wählst **Speichern**.
 
@@ -81,7 +87,7 @@ Im Abschnitt **Amazon-Abrechnungen** stellst du ein, ob Haben **täglich** (Vorg
 
 Amazon erzeugt die Reports selbst; anfordern lässt sich keiner. Der Abschnitt zeigt letzten und nächsten Abruf sowie den letzten Fehler.
 
-**Status auf der Bankseite:** Bei eingeschaltetem Zeitplan meldet die Kachel des Kontos [auf der Bankseite](bank-konten.md) kein „Veraltet“, bis das Intervall plus sieben Tage ohne gelungene Prüfung vergangen sind (täglich 8, wöchentlich 14, alle 14 Tage 21 Tage).
+**Status auf der Bankseite:** Bei eingeschaltetem Zeitplan meldet die Kachel des Kontos [auf der Bankseite](bank-konten.md#probleme-und-status) kein „Veraltet“, bis das Intervall plus sieben Tage ohne gelungene Prüfung vergangen sind (täglich 8, wöchentlich 14, alle 14 Tage 21 Tage).
 
 Eine Prüfung ohne neue Abrechnung zählt mit, ein Fehler nicht. Bei ausgeschaltetem Zeitplan gilt die Frist von sieben Tagen, und **Zur Verbindung** führt zum Abschnitt **Amazon-Abrechnungen**.
 
