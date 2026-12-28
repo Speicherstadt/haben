@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { type AbschnittProps, Beschaeftigung, KrankenPflege, Lohnsteuermerkmale, Meldedaten, Person } from "./MitarbeiterAbschnitte.tsx";
 import { Dienstwagen } from "./MitarbeiterDienstwagen.tsx";
-import { auswerten, type MitarbeiterWerte, texte } from "./mitarbeiter-pruefung.ts";
+import { auswerten, type MitarbeiterFeld, type MitarbeiterWerte, texte } from "./mitarbeiter-pruefung.ts";
 
 /*
  * Stammdaten eines Mitarbeiters für die Lohnabrechnung. Felder, die zur Beschäftigungsart nicht gehören, bleiben ausgeblendet
@@ -16,6 +16,8 @@ import { auswerten, type MitarbeiterWerte, texte } from "./mitarbeiter-pruefung.
  * Arten der Beschäftigung, die es in der Rechtsform gibt: einen Gesellschafter-Geschäftsführer nur in GmbH und UG, im
  * Einzelunternehmen ist der Lohn des Inhabers eine Entnahme. Ein schon gespeicherter Geschäftsführer bleibt wählbar.
  */
+const DIENSTWAGEN_FELDER = ["dienstwagenListenpreis", "dienstwagenKm", "dienstwagenAb", "dienstwagenBis"] as const satisfies readonly MitarbeiterFeld[];
+
 export function beschaeftigungsartenFor(gesellschaft: boolean, current?: Beschaeftigungsart): Beschaeftigungsart[] {
   return (Object.keys(BESCHAEFTIGUNGSARTEN) as Beschaeftigungsart[]).filter(
     (art) => art !== "beschaeftigt" && (art !== "ggf" || gesellschaft || art === current),
@@ -57,7 +59,7 @@ export function MitarbeiterForm({
       <Person {...abschnitt} />
       <Beschaeftigung {...abschnitt} arten={arten} />
       {(w.art === "ggf" || w.dienstwagen !== null) && (
-        <Dienstwagen {...abschnitt} gelesen={fehler.dienstwagenListenpreis || fehler.dienstwagenKm ? null : werte.dienstwagen} />
+        <Dienstwagen {...abschnitt} gelesen={DIENSTWAGEN_FELDER.some((feld) => fehler[feld]) ? null : werte.dienstwagen} />
       )}
       <Lohnsteuermerkmale {...abschnitt} />
       <KrankenPflege {...abschnitt} />

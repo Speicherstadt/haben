@@ -1,6 +1,6 @@
 import { amountError } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { auswerten, type MitarbeiterWerte, NEUER_MITARBEITER, type Texte, texte } from "./mitarbeiter-pruefung.ts";
+import { auswerten, type MitarbeiterWerte, NEUER_MITARBEITER, neuerDienstwagen, type Texte, texte } from "./mitarbeiter-pruefung.ts";
 
 const gut: MitarbeiterWerte = {
   ...NEUER_MITARBEITER,
@@ -204,5 +204,18 @@ describe("Dienstwagen im Mitarbeiterformular", () => {
     expect(pruefen({ ...ggf, dienstwagen: { ...wagen, ab: "" } }).fehler.dienstwagenAb).toBe("Wähle den Tag, ab dem der Dienstwagen überlassen ist.");
     expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2025-12-31" } }).fehler.dienstwagenBis).toBe("Wähle einen Tag ab dem Beginn.");
     expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2026-01-01" } }).fehler.dienstwagenBis).toBeNull();
+  });
+
+  it("nimmt wie der Server nur Tage mit vierstelligem Jahr an; das Datumsfeld ließe auch „01.01.20265“ zu", () => {
+    const meldung = "Trag ein Datum mit vierstelligem Jahr ein.";
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, ab: "20265-01-01" } }).fehler.dienstwagenAb).toBe(meldung);
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "20265-01-01" } }).fehler.dienstwagenBis).toBe(meldung);
+  });
+
+  it("beim Ankreuzen ist kein Beginn vorbelegt: ein falscher Tag brächte früheren Monaten einen Sachbezug", () => {
+    expect(neuerDienstwagen()).toEqual({ listenpreis: 0, antrieb: "verbrenner", entfernungKm: 0, ab: "", bis: null });
+    expect(pruefen({ ...ggf, dienstwagen: neuerDienstwagen() }, { dienstwagenListenpreis: "42.000,00" }).fehler.dienstwagenAb).toBe(
+      "Wähle den Tag, ab dem der Dienstwagen überlassen ist.",
+    );
   });
 });

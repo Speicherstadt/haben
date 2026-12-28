@@ -1,4 +1,5 @@
 import { CAR_DRIVES, type CarDrive, dienstwagenSachbezug, formatEuro, type LohnDienstwagen } from "@haben/core";
+import { useRef } from "react";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { Abschnitt, type AbschnittProps } from "./MitarbeiterAbschnitte.tsx";
@@ -33,15 +34,24 @@ function Vorschau({ d }: { d: LohnDienstwagen }) {
   );
 }
 
-/** `gelesen`: der Dienstwagen mit den Zahlen aus den Textfeldern, null solange eine davon nicht lesbar ist */
+/** `gelesen`: der Dienstwagen mit den Zahlen aus den Textfeldern, null solange eine seiner Angaben nicht stimmt */
 export function Dienstwagen({ w, set, text, error, gelesen }: AbschnittProps & { gelesen: LohnDienstwagen | null }) {
   const d = w.dienstwagen;
+  // Wer das Kästchen ab- und wieder ankreuzt, bekommt Antrieb und Zeitraum von vorher zurück
+  const abgewaehlt = useRef<LohnDienstwagen | null>(null);
   const aendern = (teil: Partial<LohnDienstwagen>) => d && set("dienstwagen", { ...d, ...teil });
   const gerechnet = d?.antrieb === "verbrenner" && w.art === "ggf";
   return (
     <Abschnitt titel="Dienstwagen">
       <label className="checkbox">
-        <input type="checkbox" checked={d !== null} onChange={(e) => set("dienstwagen", e.target.checked ? neuerDienstwagen(w.eintritt) : null)} />
+        <input
+          type="checkbox"
+          checked={d !== null}
+          onChange={(e) => {
+            if (!e.target.checked) abgewaehlt.current = d;
+            set("dienstwagen", e.target.checked ? (abgewaehlt.current ?? neuerDienstwagen()) : null);
+          }}
+        />
         Dienstwagen, auch für private Fahrten
       </label>
       {d && (

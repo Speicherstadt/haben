@@ -52,6 +52,11 @@ describe("Dienstwagen im Mitarbeiterformular (#2293)", () => {
     expect(text).toContain("Sachbezug je Monat: 420,00 € für private Fahrten.");
   });
 
+  it("keine Vorschau, solange eine Angabe zum Dienstwagen nicht stimmt, etwa das Ende vor dem Beginn", () => {
+    expect(abschnitt(formular({ ...GGF, dienstwagen: { ...WAGEN, bis: "2025-12-31" } }))).not.toContain("Sachbezug je Monat");
+    expect(abschnitt(formular({ ...GGF, dienstwagen: { ...WAGEN, ab: "" } }))).not.toContain("Sachbezug je Monat");
+  });
+
   it("Elektro und Hybrid: Hinweis am Antrieb, dass Haben den Fall nicht abrechnet, und keine Vorschau", () => {
     const html = abschnitt(formular({ ...GGF, dienstwagen: { ...WAGEN, antrieb: "elektro" } }));
     expect(html).toContain("Für Elektro- und Plug-in-Hybridfahrzeuge rechnet Haben den Sachbezug noch nicht");

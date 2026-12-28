@@ -637,6 +637,9 @@ test("Dienstwagen: in den Stammdaten eintragen, Entwurf neu berechnen, Sachbezug
   await wagen.getByRole("checkbox", { name: "Dienstwagen, auch für private Fahrten" }).check();
   await listenpreis.fill("50.000,00");
   await wagen.getByLabel("Entfernung zur ersten Tätigkeitsstätte in km").fill("20");
+  // Der Beginn ist nicht vorbelegt; ohne ihn rechnet das Formular nichts vor
+  await expect(wagen.getByText(/Sachbezug je Monat/)).toHaveCount(0);
+  await wagen.getByLabel("Überlassen ab").fill("2024-01-01");
   // 1 % und 20 km × 0,03 % von 50.000 €
   await expect(wagen.getByText(/Sachbezug je Monat: 500,00\s€ für private Fahrten und 300,00\s€ für die Fahrten zur ersten Tätigkeitsstätte\./)).toBeVisible();
   expect(await axe(), "/lohn/mitarbeiter/<id> mit Dienstwagen").toEqual([]);

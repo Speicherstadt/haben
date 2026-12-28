@@ -107,8 +107,11 @@ export function parseTausendstel(text: string): number | null {
   return Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0"));
 }
 
-/** Vorgabe beim Ankreuzen: Verbrenner ab dem Eintritt, der Listenpreis fehlt noch */
-export const neuerDienstwagen = (ab: string): LohnDienstwagen => ({ listenpreis: 0, antrieb: "verbrenner", entfernungKm: 0, ab, bis: null });
+/**
+ * Vorgabe beim Ankreuzen: Verbrenner, Listenpreis und Beginn fehlen noch. Kein vorbelegter Beginn: Ein falscher Tag
+ * brächte beim Nachholen früherer Monate Sachbezug, Lohnsteuer und Umsatzsteuer, die es nicht gab.
+ */
+export const neuerDienstwagen = (): LohnDienstwagen => ({ listenpreis: 0, antrieb: "verbrenner", entfernungKm: 0, ab: "", bis: null });
 
 /** Zahlen direkt in den Werten, die als Text bearbeitet werden */
 type ZahlFeld = "monatsgehalt" | "zusatzbeitrag" | "pkvBasisbeitrag" | "pkvZuschuss" | "faktor" | "kinderfreibetraege" | "kinderUnter25";
@@ -226,6 +229,10 @@ function zahlenLesen(w: MitarbeiterWerte, t: Texte) {
   };
 }
 
+/** Der Server nimmt nur JJJJ-MM-TT an (`z.iso.date`); das Datumsfeld lässt auch Jahre mit fünf und sechs Ziffern zu */
+const tagMitVierstelligemJahr = (tag: string) => /^\d{4}-\d{2}-\d{2}$/.test(tag);
+const JAHR_VIERSTELLIG = "Trag ein Datum mit vierstelligem Jahr ein.";
+
 const OHNE_DIENSTWAGEN: FieldErrors<DienstwagenFeld> = { dienstwagenListenpreis: null, dienstwagenKm: null, dienstwagenAb: null, dienstwagenBis: null };
 
 /** Dienstwagen aus Werten und Texten, Grenzen wie `dienstwagenSchema` des Servers; eine leere Entfernung ist 0 */
@@ -239,8 +246,8 @@ function dienstwagenLesen(d: LohnDienstwagen | null, t: Texte): { wert: LohnDien
     fehler: {
       dienstwagenListenpreis: preis.fehler,
       dienstwagenKm: km === null ? "Trag die Entfernung in vollen Kilometern von 0 bis 1.000 ein." : null,
-      dienstwagenAb: d.ab ? null : "Wähle den Tag, ab dem der Dienstwagen überlassen ist.",
-      dienstwagenBis: d.bis && d.ab && d.bis < d.ab ? "Wähle einen Tag ab dem Beginn." : null,
+      dienstwagenAb: !d.ab ? "Wähle den Tag, ab dem der Dienstwagen überlassen ist." : tagMitVierstelligemJahr(d.ab) ? null : JAHR_VIERSTELLIG,
+      dienstwagenBis: !d.bis ? null : !tagMitVierstelligemJahr(d.bis) ? JAHR_VIERSTELLIG : d.ab && d.bis < d.ab ? "Wähle einen Tag ab dem Beginn." : null,
     },
   };
 }
