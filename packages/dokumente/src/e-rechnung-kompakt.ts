@@ -61,6 +61,18 @@ function beteiligter(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
 }
 
 /** Eine Position: Nummer, Bezeichnung und Betrag, darunter Menge × Preis und Steuer und was sie sonst nennt */
+/** Bezieht sich der Preis nicht auf 1 (BT-149), gehört das in die Rechnung; verschiedene Basen am Brutto- und Nettopreis bleiben unten */
+function preisbasis(zeilen: ERechnungZeile[], genutzt: Set<ERechnungZeile>): string | undefined {
+  const mengen = zeilen.filter((zeile) => zeile.bt?.startsWith("BT-149"));
+  // Ohne eigene Zeile steht die Einheit schon hinter der Menge
+  const einheiten = zeilen.filter((zeile) => zeile.bt === "BT-150");
+  const gleich = (liste: ERechnungZeile[]) => new Set(liste.map((zeile) => zeile.wert)).size <= 1;
+  const [menge] = mengen;
+  if (!menge || !gleich(mengen) || !gleich(einheiten) || /^1( |$)/.test(menge.wert)) return undefined;
+  for (const zeile of [...mengen, ...einheiten]) genutzt.add(zeile);
+  return [menge.wert, einheiten[0]?.wert].filter(Boolean).join(" ");
+}
+
 function position(abschnitt: ERechnungAbschnitt): ERechnungPosition {
   // Nachlässe und Zuschläge bleiben je eine Zeile unter ihrem Namen
   const gruppen = abschnitt.abschnitte.filter((inneres) => inneres.bg === "BG-27" || inneres.bg === "BG-28");
@@ -77,9 +89,7 @@ function position(abschnitt: ERechnungAbschnitt): ERechnungPosition {
   const menge = nimm((bt) => bt.startsWith("BT-129"));
   const preis = nimm((bt) => bt === "BT-146");
   const steuer = nimm((bt) => /BT-15[12]/.test(bt));
-  // Bezieht sich der Preis nicht auf 1 (BT-149), gehört das in die Rechnung; nennen Brutto- und Nettopreis je eine, bleiben beide unten
-  const basen = zeilen.filter((zeile) => zeile.bt?.startsWith("BT-149"));
-  const basis = basen.length === 1 && !/^1( |$)/.test(basen[0]?.wert ?? "") ? nimm((bt) => bt.startsWith("BT-149")) : undefined;
+  const basis = preis ? preisbasis(zeilen, genutzt) : undefined;
   const mengePreis = [menge, basis ? `${preis} je ${basis}` : preis].filter(Boolean).join(" × ");
   const rechnung = [mengePreis, steuer].filter(Boolean).join(" · ");
   const weitere = [

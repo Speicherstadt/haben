@@ -107,6 +107,22 @@ describe("verschlankt", () => {
     expect(position?.weitere).toEqual([]);
   });
 
+  const mitPreis = (preis: string) =>
+    `<Invoice><InvoiceLine><InvoicedQuantity unitCode="H87">2</InvoicedQuantity><Price>${preis}</Price></InvoiceLine></Invoice>`;
+  const rechenzeile = (xml: string) => lesbar(gruppe(xml, "BG-25")?.positionen?.[0]?.rechnung ?? "");
+
+  it("lässt die Preisbasis 1 aus der Rechenzeile und nennt ohne Preis keine", () => {
+    expect(rechenzeile(mitPreis("<PriceAmount>5.00</PriceAmount><BaseQuantity>1</BaseQuantity>"))).not.toContain(" je ");
+    expect(rechenzeile(mitPreis("<BaseQuantity>100</BaseQuantity>"))).not.toContain("undefined");
+  });
+
+  it("nennt eine Preisbasis einmal, die Brutto- und Nettopreis beide nennen", () => {
+    const basis = (preis: string) => `<${preis}><ChargeAmount>5.00</ChargeAmount><BasisQuantity unitCode="H87">100</BasisQuantity></${preis}>`;
+    const xml = `<CrossIndustryInvoice><SupplyChainTradeTransaction><IncludedSupplyChainTradeLineItem><SpecifiedLineTradeAgreement>${basis("GrossPriceProductTradePrice")}${basis("NetPriceProductTradePrice")}</SpecifiedLineTradeAgreement></IncludedSupplyChainTradeLineItem></SupplyChainTradeTransaction></CrossIndustryInvoice>`;
+    expect(rechenzeile(xml)).toContain("je 100 Stk. [Stück (H87)]");
+    expect(gruppe(xml, "BG-25")?.positionen?.[0]?.weitere.join()).not.toContain("Preisbasis");
+  });
+
   it("nennt einen Nachlass an der Position nur einmal beim Namen", () => {
     const xml = readFileSync(new URL("../test-fixtures/e-rechnung/rabatt-brutto-zugferd.xml", import.meta.url), "utf8");
     const weitere = gruppe(xml, "BG-25")?.positionen?.flatMap((position) => position.weitere) ?? [];

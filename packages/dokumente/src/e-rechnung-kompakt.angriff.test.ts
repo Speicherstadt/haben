@@ -47,6 +47,29 @@ describe("Angriff: das Verschlanken", () => {
     expect(ansehen(rechnung(summen("<DuePayableAmount>1</DuePayableAmount>".repeat(19_000)))).dauer).toBeLessThan(1000);
   }, 60_000);
 
+  it("lose Verwendungszwecke stehen nicht in jeder Zahlung noch einmal", () => {
+    const xml = rechnung(
+      "<PaymentReference>x</PaymentReference>".repeat(1000) + "<SpecifiedTradeSettlementPaymentMeans><a/></SpecifiedTradeSettlementPaymentMeans>".repeat(1000),
+    );
+    expect(ansehen(xml).text.length).toBeLessThan(2_000_000);
+  }, 60_000);
+
+  it("ein loser Steuerbetrag steht nicht in jedem Summenblock noch einmal", () => {
+    const xml = `<Invoice>${"<TaxTotal><TaxAmount>1</TaxAmount></TaxTotal>".repeat(1000)}${"<LegalMonetaryTotal><a/></LegalMonetaryTotal>".repeat(1000)}</Invoice>`;
+    expect(ansehen(xml).text.length).toBeLessThan(2_000_000);
+  }, 60_000);
+
+  it("zehntausende Anhänge füllen nicht die Antwort", () => {
+    const xml = `<Invoice>${"<AdditionalDocumentReference><ID>a</ID></AdditionalDocumentReference>".repeat(20_000)}</Invoice>`;
+    const ansicht = eRechnungAnsicht(readEInvoiceDocument(xml));
+    expect([ansicht.anhaenge.length, ansicht.gekuerzt]).toEqual([500, true]);
+  }, 60_000);
+
+  it("Anhänge verlieren die Marken aus der Datei", () => {
+    const xml = `<Invoice><AdditionalDocumentReference><ID>\uE000a\uE001b\uE002</ID><DocumentDescription>\uE000a\uE001b\uE002</DocumentDescription></AdditionalDocumentReference></Invoice>`;
+    expect(JSON.stringify(eRechnungAnsicht(readEInvoiceDocument(xml)).anhaenge)).not.toMatch(/[\uE000-\uE002]/);
+  });
+
   it("ein zweiter Summenblock verschwindet nicht", () => {
     const xml = rechnung(summen("<GrandTotalAmount>100</GrandTotalAmount>") + summen("<GrandTotalAmount>9999</GrandTotalAmount>"));
     expect(ansehen(xml).text).toContain("9.999,00");

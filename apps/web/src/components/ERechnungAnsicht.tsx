@@ -134,7 +134,9 @@ function Positionen({ positionen }: { positionen: ERechnungPosition[] }) {
       <tbody>
         {positionen.map((position, nr) => (
           <tr key={nr}>
-            <td>{position.nummer}</td>
+            <td>
+              <Text wert={position.nummer} />
+            </td>
             <td>
               <Text wert={position.name} />
               {[position.rechnung, ...position.weitere].map(

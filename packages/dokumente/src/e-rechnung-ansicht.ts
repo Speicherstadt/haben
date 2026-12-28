@@ -205,6 +205,9 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
   return { alles: zusammengefasst(alles), gekuerzt: stand.gekuerzt };
 }
 
+/** Mehr Anhänge hat keine Rechnung; zehntausende legten den Browser lahm */
+const MAX_ANHAENGE = 500;
+
 /** Was die Liste der Anhänge selbst zeigt: Kennung, Beschreibung, Adresse, Datei und die übliche Art „916“ */
 const inDerListe = (zeile: ERechnungZeile) =>
   /^BT-12[2-5]$/.test(zeile.bt ?? "") || (zeile.name === "Art der Unterlage" && tooltip(zeile.wert).endsWith("(916)"));
@@ -247,8 +250,8 @@ export function eRechnungAnsicht(dokument: EInvoiceDocument): ERechnungAnsicht {
   return {
     alles,
     prozess,
-    gekuerzt,
-    anhaenge: dokument.attachments.map((datei, nr) => anhang(datei, nr, unterlagen[nr])),
+    gekuerzt: gekuerzt || dokument.attachments.length > MAX_ANHAENGE,
+    anhaenge: dokument.attachments.slice(0, MAX_ANHAENGE).map((datei, nr) => anhang(datei, nr, unterlagen[nr])),
     keineERechnung: /:(minimum|basicwl)$/.test(profil),
   };
 }

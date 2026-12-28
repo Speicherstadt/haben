@@ -103,11 +103,13 @@ export function verschoben(alles: ERechnungAbschnitt, terme: string[], bg: strin
     const stelle = vor === -1 ? abschnitt.zeilen.length : vor;
     return { ...abschnitt, zeilen: abschnitt.zeilen.toSpliced(stelle, 0, ...lose) };
   };
-  const da = alles.abschnitte.some((abschnitt) => abschnitt.bg === bg);
-  const abschnitte = da ? alles.abschnitte : [...alles.abschnitte, { titel: bgName(bg) ?? bg, bg, zeilen: [], abschnitte: [] }];
+  // Nur in die erste Gruppe: In jeder wiederholt, vervielfachte ein Absender Zeilen mal Gruppen bis zum Speicherende
+  const da = alles.abschnitte.find((abschnitt) => abschnitt.bg === bg);
+  const ziel = da ?? { titel: bgName(bg) ?? bg, bg, zeilen: [], abschnitte: [] };
+  const abschnitte = da ? alles.abschnitte : [...alles.abschnitte, ziel];
   return {
     ...alles,
     zeilen: alles.zeilen.filter((zeile) => !lose.includes(zeile)),
-    abschnitte: abschnitte.map((abschnitt) => (abschnitt.bg === bg ? einfuegen(abschnitt) : abschnitt)),
+    abschnitte: abschnitte.map((abschnitt) => (abschnitt === ziel ? einfuegen(abschnitt) : abschnitt)),
   };
 }
