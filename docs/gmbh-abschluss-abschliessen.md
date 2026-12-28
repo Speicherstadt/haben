@@ -25,7 +25,7 @@ Unter **Offene Punkte** stehen:
 
 - die sperrenden Fehler, mit „Vor dem Abschluss:“ davor;
 - fehlende AfA, die der Abschluss [mitbucht](#fehlende-afa-mit-dem-abschluss-buchen); sie sperrt nicht;
-- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht;
+- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn-mitarbeiter.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht;
 - ebenso als Hinweis AfA und Privatnutzung früherer Jahre, die sich [nicht mehr buchen lassen](anlagen-buchen.md#gesperrte-jahre).
 
 Bilanzfehler sperren auch das Senden der E-Bilanz und, solange das Jahr offen ist, der Körperschaft- und Gewerbesteuererklärung; in einem abgeschlossenen Jahr stehen sie bei den Erklärungen als Hinweis.

@@ -75,7 +75,7 @@ Die Privatnutzung ist eine unentgeltliche Wertabgabe.
 
 Haben meldet die Privatnutzung nicht, auch wenn du den Wagen vor dem Wechsel mit Vorsteuer gekauft hast. Steuerbar ist sie dann weiter und zählt zum Gesamtumsatz ([§ 3 Abs. 9a Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3.html), [§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)).
 
-Die Pauschale passt aber nicht, weil du keine Vorsteuer mehr ziehst (UStAE 15.23 Abs. 5). Ermittle den Wert mit deiner Steuerberatung und trag ihn unter [Werte von Hand ändern](umsatzsteuer.md#werte-von-hand-ändern) in Kz 48 ein; im [Gesamtumsatz](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) lässt er sich nicht ergänzen.
+Die Pauschale passt aber nicht, weil du keine Vorsteuer mehr ziehst (UStAE 15.23 Abs. 5). Ermittle den Wert mit deiner Steuerberatung und trag ihn unter [Werte von Hand ändern](umsatzsteuer-abgeben.md#werte-von-hand-ändern) in Kz 48 ein; im [Gesamtumsatz](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) lässt er sich nicht ergänzen.
 
 ## EÜR und Buchung
 

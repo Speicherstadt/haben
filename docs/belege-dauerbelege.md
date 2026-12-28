@@ -112,7 +112,7 @@ Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
     - Termine zwischen Beenden und Fortsetzen entstehen nicht. Alles andere änderst du erst nach dem Fortsetzen. Vorübergehend anhalten geht mit **Pausieren**.
 - In der Liste stehen die laufenden Dauerbelege nach ihrem nächsten Termin, darunter die pausierten, zuletzt die beendeten.
 - **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
-- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast (bei beendet im Block **Ende verschieben**).
+- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk-vorlagen.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast (bei beendet im Block **Ende verschieben**).
 
 ## Grenzen
 

@@ -39,7 +39,7 @@ type Reference = Pick<TaxMetadata, "issueDate" | "correctsId"> & Partial<TaxMeta
 
 /**
  * Leistungstag einer Rechnung, wie ihn die Voranmeldung für Umsätze nach Leistung nimmt (Kz 43 und 48, #1268, #1312):
- * beim Festschreiben eingefroren (#694), ohne ihn (vor Version 0.9) wie bei Soll das Rechnungsdatum (docs/umsatzsteuer.md,
+ * beim Festschreiben eingefroren (#694), ohne ihn (vor Version 0.9) wie bei Soll das Rechnungsdatum (docs/umsatzsteuer-kennzahlen.md,
  * Leistungstag bei Soll-Versteuerung). Storno und Korrektur: ihr Datum, auch ohne Original in Haben.
  */
 export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoice, "kind" | "serviceDate">>) =>

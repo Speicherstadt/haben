@@ -42,7 +42,7 @@ Bei Abbruch bleibt in allen drei Fällen der Entwurf.
 
 ### Kleinunternehmer
 
-Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit.
+Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung-kleinunternehmer.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit.
 
 Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
 
@@ -89,8 +89,8 @@ Ausgenommen sind:
 
 Gelingt ein Schritt nicht, bleibt der Entwurf ohne Nummer, und im Nummernkreis entsteht keine Lücke.
 
-1. **Nummer:** fortlaufend je Jahr des Rechnungsdatums, ab Werk `JJJJ-NNN`, also `2026-034` ([Nummernformat](einrichtung.md#nummernformat)).
-2. **Anschriften eingefroren:** Absender aus den Firmendaten (bzw. der [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift)) und Kunde aus dem Kontakt werden mit der Rechnung gespeichert; spätere Änderungen am Kontakt ändern sie nicht.
+1. **Nummer:** fortlaufend je Jahr des Rechnungsdatums, ab Werk `JJJJ-NNN`, also `2026-034` ([Nummernformat](einrichtung-nummern.md#nummernformat)).
+2. **Anschriften eingefroren:** Absender aus den Firmendaten (bzw. der [abweichenden Postanschrift](einrichtung-firmendaten.md#abweichende-postanschrift)) und Kunde aus dem Kontakt werden mit der Rechnung gespeichert; spätere Änderungen am Kontakt ändern sie nicht.
 3. **PDF und XML:** PDF/A-3 aus dem Layout der Belegart ([Eigene Belegvorlagen](belegvorlagen.md)) und die E-Rechnung im gewählten Format. Beide werden nie neu erzeugt.
 4. **Buchung:** Haben legt den Buchungssatz an ([Buchungen](rechnungen-buchungen.md#buchungen)), [mit Ausnahmen](#ohne-buchung).
 5. **Gesperrt und versiegelt:** Rechnung, Positionen und [Anhänge](rechnungen-versenden.md#zusätzliche-anhänge) lassen sich nicht mehr ändern oder löschen; das Siegel schließt die Anhänge ein ([Manipulationserkennung](buchhaltung-siegel.md)).
@@ -109,9 +109,9 @@ Auf allen Geschäftsbriefen einer GmbH oder UG an einen bestimmten Empfänger m�
 
 Angaben zum Kapital sind nicht Pflicht; wer welche macht, muss Stammkapital und ausstehende Einlagen nennen (§ 35a Abs. 1 Satz 2 GmbHG). Haben macht keine.
 
-Haben nimmt die Angaben aus den [Firmendaten](einrichtung.md#firmendaten) und setzt sie in den Fuß aller Belege (Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Steuerbescheinigung), in die E-Rechnung und unter E-Mails.
+Haben nimmt die Angaben aus den [Firmendaten](einrichtung-firmendaten.md#firmendaten) und setzt sie in den Fuß aller Belege (Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Steuerbescheinigung), in die E-Rechnung und unter E-Mails.
 
-Wie sie im Fuß stehen, steht unter [Pflichtangaben in der Fußzeile](beleggestaltung.md#pflichtangaben-einer-gmbh-oder-ug). Die Rechtsform steht nur davor, wenn der Firmenname sie nicht schon nennt (§ 4, § 5a Abs. 1 GmbHG).
+Wie sie im Fuß stehen, steht unter [Pflichtangaben in der Fußzeile](beleggestaltung-fusszeile.md#pflichtangaben-einer-gmbh-oder-ug). Die Rechtsform steht nur davor, wenn der Firmenname sie nicht schon nennt (§ 4, § 5a Abs. 1 GmbHG).
 
 Die WEEE-Reg.-Nr. aus den Firmendaten steht in jeder Rechtsform im Fuß und in der E-Rechnung, nicht unter E-Mails.
 

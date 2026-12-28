@@ -25,7 +25,7 @@ Ohne Angaben für das Jahr übernimmt die Seite Anteilseigner und Verträge aus 
 
 Mit dem Gründungsdatum beginnen Steuerpflicht und erstes Wirtschaftsjahr. Liegt das Gründungsdatum der Firmendaten im Jahr, schlägt Haben es vor. Die Körperschaftsteuererklärung und die E-Bilanz nennen dann das Wirtschaftsjahr ab diesem Tag.
 
-Ändere das Datum nur zusammen mit dem der Firmendaten ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)). Die Gewerbesteuererklärung hat kein Feld dafür, sie nimmt den Gewinn dieses Wirtschaftsjahres (§ 10 Abs. 2 GewStG).
+Ändere das Datum nur zusammen mit dem der Firmendaten ([Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr)). Die Gewerbesteuererklärung hat kein Feld dafür, sie nimmt den Gewinn dieses Wirtschaftsjahres (§ 10 Abs. 2 GewStG).
 
 ## Was Haben sendet
 

@@ -7,7 +7,7 @@ description: >-
 
 # Körperschaft- und Gewerbesteuer (GmbH und UG)
 
-Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag. Ausnahme: Verlustvorträge stehen immer zum 31.12. (§ 10d Abs. 4 EStG, § 10a GewStG).
+Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) dessen erster und letzter Tag. Ausnahme: Verlustvorträge stehen immer zum 31.12. (§ 10d Abs. 4 EStG, § 10a GewStG).
 
 Auf der Seite **Jahresabschluss** rechnet Haben Körperschaftsteuer, Solidaritätszuschlag und Gewerbesteuer des Jahres aus dem Jahresergebnis und bucht die Rückstellungen dafür.
 

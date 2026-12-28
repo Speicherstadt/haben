@@ -9,7 +9,7 @@ description: >-
 Ohne Hersteller-ID gibst du im Portal **Mein ELSTER** ab. Für alle Wege dort gilt:
 
 - **Du meldest dich selbst an**, mit jeder Anmeldeart, die Mein ELSTER anbietet: Zertifikatsdatei, ELSTER Secure oder Ausweis. Haben verbindet sich nicht mit ELSTER und kennt weder Passwort noch Zertifikat.
-- **Die Werte sind dieselben**, die Haben über ERiC senden würde: ein von Hand überschriebener Entwurf der Voranmeldung, sonst die aus den Buchungen gerechneten Werte. Arbeite vorher die Hinweise der [Vorprüfung](umsatzsteuer.md#vorprüfung) bzw. der Jahreserklärung ab.
+- **Die Werte sind dieselben**, die Haben über ERiC senden würde: ein von Hand überschriebener Entwurf der Voranmeldung, sonst die aus den Buchungen gerechneten Werte. Arbeite vorher die Hinweise der [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) bzw. der Jahreserklärung ab.
 - **Prüfen und Absenden machst du** in Mein ELSTER. Lade danach das Übermittlungsprotokoll herunter und [vermerke die Abgabe](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken) in Haben.
 
 ## XML-Import in Mein ELSTER

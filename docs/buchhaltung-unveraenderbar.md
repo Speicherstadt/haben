@@ -45,7 +45,7 @@ Jede Änderung legt eine neue Version an. Ein Kontakt ist [löschbar](kontakte.m
 ### Firmendaten
 
 - **Kontenrahmen, Versteuerung und das Einschalten von § 19 UStG** sind gesperrt, sobald im laufenden Jahr gebucht ist.
-- **Die Rechtsform** ist ab der ersten Buchung gesperrt, ausgenommen der [Registerstatus eines Einzelunternehmens](einrichtung.md#eingetragene-kaufleute-ek).
+- **Die Rechtsform** ist ab der ersten Buchung gesperrt, ausgenommen der [Registerstatus eines Einzelunternehmens](einrichtung-rechtsform.md#eingetragene-kaufleute-ek).
 - **Bei GmbH und UG** ist der Kontenrahmen ab der ersten Buchung gesperrt.
 
 ## Änderungsprotokoll

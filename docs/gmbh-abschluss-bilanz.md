@@ -7,11 +7,11 @@ description: >-
 
 # Jahresabschluss (GmbH und UG)
 
-Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag.
+Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) dessen erster und letzter Tag.
 
 Unter **Buchhaltung › Jahresabschluss** zeigt Haben für eine GmbH oder UG Bilanz und Gewinn- und Verlustrechnung eines Jahres in der Form einer Kleinstkapitalgesellschaft (§ 267a HGB).
 
-Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, bei Beginn Januar der 31.12. ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug), auch zum Rumpfwirtschaftsjahr).
+Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, bei Beginn Januar der 31.12. ([Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr), auch zum Rumpfwirtschaftsjahr).
 
 > [!WARNING]
 > Bilanz und GuV sind ein **Entwurf für die Steuerberatung**. Die Rückstellungen für Körperschaft- und Gewerbesteuer rechnet und bucht Haben ([Steuern](gmbh-abschluss-steuern.md)). Andere Abschlussbuchungen wie Abschlusskosten, Rechnungsabgrenzung und Wertberichtigungen erfasst ihr vorher als [manuelle Buchung](buchhaltung-manuell.md).

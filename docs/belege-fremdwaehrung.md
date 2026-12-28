@@ -13,7 +13,7 @@ Rechnungen in US-Dollar, Pfund oder einer anderen Währung (Software-Abos, Hosti
 2. Die Beträge so eintragen, wie sie auf dem Beleg stehen, also in der Fremdwährung.
 3. **Kurs: 1 EUR = …** leer lassen.
     - Für die Umsatzsteuer gilt der Umsatzsteuer-Umrechnungskurs, den das Bundesministerium der Finanzen (BMF) für jeden Monat veröffentlicht (§ 16 Abs. 6 UStG).
-    - Haben nimmt den Kurs für den Monat, in dem die Leistung ausgeführt wurde (das Datum bei **Leistung bis**, sonst bei **Leistung von**) aus den [abgerufenen Kursen](einrichtung.md#fremdwährung).
+    - Haben nimmt den Kurs für den Monat, in dem die Leistung ausgeführt wurde (das Datum bei **Leistung bis**, sonst bei **Leistung von**) aus den [abgerufenen Kursen](einrichtung-vorgaben.md#fremdwährung).
     - Haben zeigt ihn mit Herkunft an, z. B. „1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)“.
 
 Ohne Leistungszeitraum und bei einer Leistung nach dem Belegdatum gilt der Monat des Belegdatums. Beim innergemeinschaftlichen Erwerb gilt der Monat, in dem die Erwerbsteuer entsteht: der des Belegdatums, bei einer späten Rechnung der Monat nach der Lieferung (Art. 91 Abs. 2 MwStSystRL).

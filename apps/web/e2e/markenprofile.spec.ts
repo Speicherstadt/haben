@@ -8,7 +8,7 @@ import { bezeichnungFeld } from "./positionen.ts";
 import { vorlageAnlegen, vorlageLoeschen } from "./serie.ts";
 
 /*
- * Markenprofile (#245, docs/beleggestaltung.md#markenprofile): unter Einstellungen › Beleggestaltung ein zweites Profil
+ * Markenprofile (#245, docs/beleggestaltung-marken.md#markenprofile): unter Einstellungen › Beleggestaltung ein zweites Profil
  * anlegen, seine Gestaltung bearbeiten, am Kontakt wählen, eigenen Standard-Kopftext und Belegtext geben; der Rechnungseditor schlägt es für diesen Kunden vor, für einen
  * anderen das Standardprofil, und Auswertungen › Verträge filtert danach. Am Ende gelöscht, damit die übrigen Tests von „mit-daten“ den Grundbestand sehen. Was auf
  * dem Beleg und in der E-Rechnung steht, prüft rechnungen/markenprofil-beleg.test.ts, den Absender im Versand

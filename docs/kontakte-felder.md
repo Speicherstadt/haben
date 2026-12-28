@@ -70,7 +70,7 @@ Form `DE123456789`, steht dann auf der Rechnung. Leerzeichen, Punkte und Bindest
 
 Beim Speichern prüft Haben den Aufbau:
 
-- **Deutschland:** neun Ziffern nach `DE`, die erste keine 0, die letzte ist die Prüfziffer ([Konstruktionsregeln der UID](https://www.bmf.gv.at/dam/jcr:d6794f8f-d321-43df-9840-1a841f9bf5dc/BMF_UID_Konstruktionsregeln_Stand_November%202020.pdf), DE). Beides prüfen das Formular und der [CSV-Import](csv-import.md#kontakte), nicht die [REST-API](api.md).
+- **Deutschland:** neun Ziffern nach `DE`, die erste keine 0, die letzte ist die Prüfziffer ([Konstruktionsregeln der UID](https://www.bmf.gv.at/dam/jcr:d6794f8f-d321-43df-9840-1a841f9bf5dc/BMF_UID_Konstruktionsregeln_Stand_November%202020.pdf), DE). Beides prüfen das Formular und der [CSV-Import](csv-import-kontakte.md#kontakte), nicht die [REST-API](api.md).
 - **Andere EU-Mitgliedstaaten und Nordirland (`XI`):** Aufbau laut BZSt.
 - **Länder außerhalb der Tabelle:** Haben nimmt die Nummer ungeprüft.
 
@@ -170,7 +170,7 @@ Nur mit weiteren Zahlungskonten: dein Konto, das neue Rechnungen und Angebote an
 
 ### Markenprofil
 
-Nur mit mehreren Markenprofilen: das Profil, das neue Rechnungen, Angebote und Serienrechnungen an diesen Kunden vorschlagen, im Beleg änderbar (siehe [Markenprofile](beleggestaltung.md#markenprofile)).
+Nur mit mehreren Markenprofilen: das Profil, das neue Rechnungen, Angebote und Serienrechnungen an diesen Kunden vorschlagen, im Beleg änderbar (siehe [Markenprofile](beleggestaltung-marken.md#markenprofile)).
 
 ## Ort zur PLZ
 
@@ -196,7 +196,7 @@ Die Umsatzsteuer steht nur auf der Seite des Kontakts, nicht in den Dialogen „
 
 Unter **Einstellungen › Rechnungen › Kundennummern** trägst du ein Format wie `K-{NNNN}` und die nächste laufende Nummer ein. Legst du dann einen Kontakt ohne Kundennummer an, vergibt Haben die nächste (`K-0001`, `K-0002` …); das Formular zeigt sie vorab an.
 
-Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
+Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung-nummern.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
 
 ## DATEV-Nummer vergeben
 

@@ -13,18 +13,18 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 
 | Frist | Datum | Erledigt, sobald |
 | --- | --- | --- |
-| Umsatzsteuer-Voranmeldung | 10. nach Ablauf des [Voranmeldungszeitraums](umsatzsteuer.md#voranmeldungszeitraum), mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) einen Monat später | echt übermittelt oder [außerhalb von Haben vermerkt](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); die Zahlung ist ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt) |
-| Sondervorauszahlung | Termin der ersten monatlichen Voranmeldung ohne Verlängerung, ganz monatlich der 10. Februar (§ 48 Abs. 2 UStDV), [beim Wechsel auf monatlich im Jahr oder im Gründungsjahr](umsatzsteuer.md#dauerfristverlängerung) später; bei monatlicher Abgabe, auch in einem Teil des Jahres, mit Dauerfristverlängerung ab dem zweiten Jahr mit Buchungen oder ab dem [eingestellten Beginn](#beginn-nach-einem-umzug) | übermittelt oder eingetragen |
-| [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) | 25. nach Quartalsende (§ 18a Abs. 2 UStG), [jährlich bei Befreiung](umsatzsteuer.md#jährlich-bei-befreiung) am 25. Januar des Folgejahres (§ 18a Abs. 9 UStG); nur für Zeiträume mit Leistungen ins EU-Ausland (Reverse Charge) oder innergemeinschaftlichen Lieferungen | echt übermittelt oder [Abgabe vermerkt](umsatzsteuer.md#außerhalb-von-haben-abgegeben) |
+| Umsatzsteuer-Voranmeldung | 10. nach Ablauf des [Voranmeldungszeitraums](umsatzsteuer-zeitraum.md#voranmeldungszeitraum), mit [Dauerfristverlängerung](umsatzsteuer-dauerfrist.md#dauerfristverlängerung) einen Monat später | echt übermittelt oder [außerhalb von Haben vermerkt](umsatzsteuer-abgeben.md#abgabe-außerhalb-von-haben-vermerken); die Zahlung ist ein [offener Posten](umsatzsteuer-zahlung.md#zahlung-an-das-finanzamt) |
+| Sondervorauszahlung | Termin der ersten monatlichen Voranmeldung ohne Verlängerung, ganz monatlich der 10. Februar (§ 48 Abs. 2 UStDV), [beim Wechsel auf monatlich im Jahr oder im Gründungsjahr](umsatzsteuer-dauerfrist.md#dauerfristverlängerung) später; bei monatlicher Abgabe, auch in einem Teil des Jahres, mit Dauerfristverlängerung ab dem zweiten Jahr mit Buchungen oder ab dem [eingestellten Beginn](#beginn-nach-einem-umzug) | übermittelt oder eingetragen |
+| [Zusammenfassende Meldung](umsatzsteuer-zm.md#zusammenfassende-meldung) | 25. nach Quartalsende (§ 18a Abs. 2 UStG), [jährlich bei Befreiung](umsatzsteuer-zm.md#jährlich-bei-befreiung) am 25. Januar des Folgejahres (§ 18a Abs. 9 UStG); nur für Zeiträume mit Leistungen ins EU-Ausland (Reverse Charge) oder innergemeinschaftlichen Lieferungen | echt übermittelt oder [Abgabe vermerkt](umsatzsteuer-zm.md#außerhalb-von-haben-abgegeben) |
 | Umsatzsteuererklärung, Anlage EÜR | ohne Steuerberater 31. Juli des Folgejahres (§ 149 Abs. 2 AO) | echt übermittelt oder [außerhalb von Haben vermerkt](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken); die Anlage EÜR mit [mehreren Betrieben](jahreserklaerung-betriebe.md#mehrere-betriebe) für jeden Betrieb, der für das Jahr zählt |
-| Lohnsteuer-Anmeldung | 10. nach Ablauf des [Anmeldungszeitraums](lohn.md#anmeldungszeitraum) (§ 41a Abs. 1 EStG) | echt übermittelt und passend zu den Abrechnungen |
-| [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung) | letzter Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO) | für jeden Arbeitnehmer übermittelt, vermerkt oder storniert |
+| Lohnsteuer-Anmeldung | 10. nach Ablauf des [Anmeldungszeitraums](lohn-steueranmeldung.md#anmeldungszeitraum) (§ 41a Abs. 1 EStG) | echt übermittelt und passend zu den Abrechnungen |
+| [Lohnsteuerbescheinigung](lohn-bescheinigung.md#lohnsteuerbescheinigung) | letzter Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO) | für jeden Arbeitnehmer übermittelt, vermerkt oder storniert |
 | Einkommensteuer-Vorauszahlung | 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG) | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
 | Einspruchsfrist | ein Monat nach Bekanntgabe eines Bescheids aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) | der Bescheid [als geprüft abgehakt](finanzamt.md#als-geprüft-abhaken) ist; die Frist selbst läuft weiter |
 | ELSTER-Zertifikat | „Gültig bis“ des hochgeladenen Zertifikats | ein neues Zertifikat hochgeladen ist |
 | Freigabe zum [Kontoabruf](bank-verbinden.md#zustimmung) | Ablauf der Freigabe bei der Bank (Enable Banking) oder beim Zahlungsdienstleister, wenn er einen nennt | neu angemeldet |
-| [Beitragsnachweis](lohn.md#beitragsnachweis) für Minijobs je Monat | Tag vor dem fünftletzten Bankarbeitstag des Monats (§ 23 Abs. 1 und § 28f Abs. 3 SGB IV) | im Portal vermerkt |
-| [An-, Ab- und Jahresmeldung](lohn.md#meldungen) für Minijobs | Zahltag der nächsten Abrechnung, spätestens sechs Wochen nach Beginn oder Ende bzw. am 15. Februar (§§ 6, 8 und 10 DEÜV) | im Portal vermerkt |
+| [Beitragsnachweis](lohn-sv.md#beitragsnachweis) für Minijobs je Monat | Tag vor dem fünftletzten Bankarbeitstag des Monats (§ 23 Abs. 1 und § 28f Abs. 3 SGB IV) | im Portal vermerkt |
+| [An-, Ab- und Jahresmeldung](lohn-sv.md#meldungen) für Minijobs | Zahltag der nächsten Abrechnung, spätestens sechs Wochen nach Beginn oder Ende bzw. am 15. Februar (§§ 6, 8 und 10 DEÜV) | im Portal vermerkt |
 
 Ausnahmen und Einzelheiten:
 
@@ -36,9 +36,9 @@ Ausnahmen und Einzelheiten:
 - **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist, auch wenn du sie [wegen selbst geschuldeter Steuer](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung) abgeben musst.
 - **Lohn:** Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung erst für Zeiträume mit festgeschriebenen Abrechnungen, die SV-Meldungen ab dem ersten Lohnlauf in Haben.
 
-    Für die Anmeldung gilt die [Einschränkung für Zahltage 2025](lohn.md#lohnsteuer-anmeldung). Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
+    Für die Anmeldung gilt die [Einschränkung für Zahltage 2025](lohn-steueranmeldung.md#lohnsteuer-anmeldung). Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
 - **Beitragsnachweis:** Er muss zwei Arbeitstage vor der Fälligkeit am drittletzten Bankarbeitstag um 0 Uhr vorliegen; Bankarbeitstage ohne die Feiertage aller Länder und ohne 24. und 31. Dezember.
-- **Einkommensteuer-Vorauszahlung:** Unter 400 € im Jahr oder 100 € je Termin setzt das Finanzamt keine fest (§ 37 Abs. 5 EStG). Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) „Keine Einkommensteuer-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
+- **Einkommensteuer-Vorauszahlung:** Unter 400 € im Jahr oder 100 € je Termin setzt das Finanzamt keine fest (§ 37 Abs. 5 EStG). Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) „Keine Einkommensteuer-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
 
 Bei einer GmbH oder UG fehlen Anlage EÜR und die Einkommensteuer-Vorauszahlungen. Dafür stehen in der Liste:
 
@@ -47,7 +47,7 @@ Bei einer GmbH oder UG fehlen Anlage EÜR und die Einkommensteuer-Vorauszahlunge
 
 Vorauszahlungen zur Körperschaft- und Gewerbesteuer stehen im Bescheid.
 
-Rechts steht der Status jeder Frist: **Offen** mit den Tagen bis zur Frist, danach **Überfällig**, **Hinweis** bei Zahlungen, die Haben nicht nachverfolgt, und **Erledigt**. Überfällige Fristen stehen auch auf der [Übersicht](einrichtung.md#die-übersicht) unter **Zu erledigen**.
+Rechts steht der Status jeder Frist: **Offen** mit den Tagen bis zur Frist, danach **Überfällig**, **Hinweis** bei Zahlungen, die Haben nicht nachverfolgt, und **Erledigt**. Überfällige Fristen stehen auch auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) unter **Zu erledigen**.
 
 Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO).
 
@@ -57,7 +57,7 @@ Ein Klick auf eine Frist führt zur Seite, auf der sie sich erledigen lässt.
 
 Ab drei Voranmeldungen, Lohnsteuer-Anmeldungen oder Zusammenfassenden Meldungen in den nächsten 30 Tagen oder später steht eine Zeile für alle (Überfälliges steht einzeln); ein Klick darauf zeigt sie einzeln.
 
-Beim Einzelunternehmen erscheinen die Einkommensteuer-Vorauszahlungen, sobald [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt sind. Die Fristen der Einkommen- und der Gewerbesteuererklärung stehen nicht im Kalender, weil Haben nicht erfährt, wann du sie in Mein ELSTER abgibst.
+Beim Einzelunternehmen erscheinen die Einkommensteuer-Vorauszahlungen, sobald [persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) hinterlegt sind. Die Fristen der Einkommen- und der Gewerbesteuererklärung stehen nicht im Kalender, weil Haben nicht erfährt, wann du sie in Mein ELSTER abgibst.
 
 Die [Feststellung der GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) führst du außerhalb des Fristenkalenders. Mit Steuerberater gelten längere Fristen; die kennt Haben nicht.
 
@@ -95,7 +95,7 @@ Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege-dauerbelege.md) od
 
 Die Angaben sind freiwillig; Mindestlaufzeit und Kündigungsfrist gehören zusammen. Buchungen, Belege und Rechnungen ändern sie nicht.
 
-- **Wo er steht:** Der letzte Kündigungstag steht unter **Fristen** in der Karte **Vertragsfristen**, unter [Auswertungen › Verträge](auswertungen-vertraege.md#verträge), in den [Erinnerungen per E-Mail](#erinnerungen-per-e-mail) und im [Kalender-Abo](#kalender-abo), 30 Tage vorher auch auf der [Übersicht](einrichtung.md#die-übersicht).
+- **Wo er steht:** Der letzte Kündigungstag steht unter **Fristen** in der Karte **Vertragsfristen**, unter [Auswertungen › Verträge](auswertungen-vertraege.md#verträge), in den [Erinnerungen per E-Mail](#erinnerungen-per-e-mail) und im [Kalender-Abo](#kalender-abo), 30 Tage vorher auch auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht).
 - **Gerechnet:** Der Tag des Zugangs zählt nicht mit (§ 187 Abs. 1 BGB), und fehlt der Tag im Monat, gilt der letzte (§ 188 Abs. 3 BGB): drei Monate zum 31. Mai heißt Ende Februar.
 
     Auf einen Werktag verschiebt sich der Kündigungstag nicht (BGH, Urteil vom 17.02.2005, III ZR 172/04). Fällt er auf ein Wochenende, kündige früher.

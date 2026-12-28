@@ -8,7 +8,7 @@ import { sevNumber } from "./map.ts";
 import type { SevAsset } from "./types-anlagen.ts";
 
 /*
- * Anlagenverzeichnis aus sevDesk als Vorschlag für „Anlage übernehmen“ (docs/sevdesk.md, docs/anlagen-uebernehmen.md). GET /Asset
+ * Anlagenverzeichnis aus sevDesk als Vorschlag für „Anlage übernehmen“ (docs/sevdesk-anlagen.md, docs/anlagen-uebernehmen.md). GET /Asset
  * liefert Anschaffungsdatum, Nettokaufpreis, Nutzungsdauer in Jahren und Verkaufsdatum, aber weder die AfA-Methode noch
  * bisherige Abschreibungen. sevDesk kennt nur lineare AfA und die Sofortabschreibung (Nutzungsdauer 0), keine degressive
  * AfA und keinen Sammelposten. Den Restbuchwert zum Vortag rechnet Haben deshalb selbst: linear und monatsgenau nach

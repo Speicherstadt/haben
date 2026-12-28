@@ -43,7 +43,7 @@ Die Korrektur folgt der Steuerbehandlung der Rechnung, auch nach einem Wechsel z
 
 Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in den alten Büchern steht, übernimmst du das Storno oder die Rechnungskorrektur ebenso, voll oder teilweise.
 
-- **Start** ist der Tag nach dem [Stichtag](umzug.md#stichtag), sobald er feststeht, sonst der Tag der ersten Buchung in Haben.
+- **Start** ist der Tag nach dem [Stichtag](umzug-offene-posten.md#stichtag), sobald er feststeht, sonst der Tag der ersten Buchung in Haben.
 - **Datei:** eine E-Rechnung im PDF, die die Rechnung mit Nummer und Datum nennt (BT-25, BT-26).
 - **Daten:** Das Datum der Rechnung liegt vor dem Start, das der Korrektur nicht.
 
@@ -61,7 +61,7 @@ Die Rückzahlung an den Kunden ordnest du ihr im Bankabgleich zu. Erst sie minde
 
 Galt im Jahr der Leistung Soll, mindert die Korrektur die Umsatzsteuer im Zeitraum ihres Datums ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)):
 
-- **Voranmeldung:** Haben nennt sie, Monat oder Quartal nach deinem [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), und die Minderung je Kennzahl. Um sie änderst du dort die berechneten Werte mit [Werte von Hand ändern](umsatzsteuer.md#werte-von-hand-ändern). Gibst du keine Voranmeldung ab, nennt Haben nur die Umsatzsteuererklärung.
+- **Voranmeldung:** Haben nennt sie, Monat oder Quartal nach deinem [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum), und die Minderung je Kennzahl. Um sie änderst du dort die berechneten Werte mit [Werte von Hand ändern](umsatzsteuer-abgeben.md#werte-von-hand-ändern). Gibst du keine Voranmeldung ab, nennt Haben nur die Umsatzsteuererklärung.
 - **Umsatzsteuererklärung:** Haben rechnet sie aus den Buchungen, ohne diese Minderung ([Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung)). Du gibst sie [über Mein ELSTER](elster-mein-elster.md#über-mein-elster) mit der Minderung ab und [vermerkst die Abgabe](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken) in Haben.
 - **Archiv:** Die Notiz am Original nennt Voranmeldung und Umsatzsteuererklärung, ohne Beträge.
 
@@ -69,8 +69,8 @@ Galt im Jahr der Leistung Soll, mindert die Korrektur die Umsatzsteuer im Zeitra
 
 Die Steuer folgt der Rechnung:
 
-- **Damals Kleinunternehmer:** Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
-- **Jetzt Kleinunternehmer:** Lag sie in einem Jahr vor dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer), mindert sie die Umsatzsteuer ([Abschn. 19.7 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
+- **Damals Kleinunternehmer:** Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
+- **Jetzt Kleinunternehmer:** Lag sie in einem Jahr vor dem [Wechsel zum Kleinunternehmer](einrichtung-kleinunternehmer.md#wechsel-zum-kleinunternehmer), mindert sie die Umsatzsteuer ([Abschn. 19.7 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
 
 Tag der Leistung ist das Ende des Leistungszeitraums der E-Rechnung, sonst das Datum der Rechnung. Korrekturen zu Rechnungen vor dem Start tragen keine Kostenstelle.
 
@@ -85,4 +85,4 @@ Haben lehnt ab und nennt den Grund statt der Frage, wenn
 - die Beträge je Satz nicht den Gesamtbetrag ergeben,
 - Firmendaten oder Steuer dagegen sprechen, etwa § 19 für eine Leistung nach dem Wechsel zur Regelbesteuerung.
 
-Liegt die Rechnung schon in Haben, etwa als [offener Posten aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen), erstellst du die [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) dort.
+Liegt die Rechnung schon in Haben, etwa als [offener Posten aus dem Umzug](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen), erstellst du die [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) dort.

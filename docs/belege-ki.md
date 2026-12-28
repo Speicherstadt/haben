@@ -9,7 +9,7 @@ description: >-
 
 Die KI-Auslesung ist optional. Sie liest PDFs und Fotos (JPEG, PNG, WebP) mit Claude, OpenAI, OpenRouter oder einem eigenen Modell. Ohne Anbieter funktioniert alles andere weiter, auch das Lesen von E-Rechnungen.
 
-Welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung.md#ki-auslesung-von-belegen).
+Welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung-vorgaben.md#ki-auslesung-von-belegen).
 
 ## Was an den Dienst geht
 

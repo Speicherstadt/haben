@@ -28,7 +28,7 @@ Mit [mehreren Betrieben](jahreserklaerung-betriebe.md) steht der Gewinn je Betri
 
 ## Mit der Erweiterung eintragen
 
-**Für ELSTER kopieren** gibt Tätigkeit und Gewinn der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist.
+**Für ELSTER kopieren** gibt Tätigkeit und Gewinn der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung-firmendaten.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist.
 
 Gesperrt ist das Eintragen bis zum Ende des Jahres und solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag offen sind.
 

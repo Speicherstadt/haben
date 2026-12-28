@@ -25,7 +25,7 @@ Bei diesen Konten lässt sich der Zahlungspartner aus der Kontonummer allein nic
 | Im anderen EU-Land geschuldete Umsatzsteuer | 1728, 1767, 1768 | 3798, 3817, 3818 | Teil der im Inland nicht steuerbaren Kundenzahlung in Zeile 16, bei Kleinunternehmern in Zeile 12 und nachrichtlich in Zeile 13 |
 | Vorsteuerberichtigung nach [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) | 1528–1529, 1556–1559 | 1376–1377, 1396–1399 | Eingang als Erstattung vom Finanzamt in Zeile 18, Ausgang als Zahlung ans Finanzamt in Zeile 59 ([§ 9b Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)) |
 
-Die Konten für die Abführung an andere Länder (1729 und 1754 bzw. 3799 und 3854) fallen nicht unter diese Zuordnung. Eine [Berichtigung in der Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) trägst du weiterhin von Hand ein.
+Die Konten für die Abführung an andere Länder (1729 und 1754 bzw. 3799 und 3854) fallen nicht unter diese Zuordnung. Eine [Berichtigung in der Voranmeldung](umsatzsteuer-abgeben.md#berichtigung-nach--15a-kz-64) trägst du weiterhin von Hand ein.
 
 ## Saldenvortrag im übernommenen Journal
 
@@ -41,7 +41,7 @@ Nennt die Zahlung den Vortrag in `settles`, zählt Haben sie im Jahr des Zufluss
 
 Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung-abgleich.md) und in der [Vorprüfung](jahreserklaerung-euer.md); der Abgleich zeigt dazu den Betrag als Abweichung, soweit der Erlös nicht nachgebucht ist.
 
-Bei [Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) fehlt eine solche Zahlung ohne Hinweis in den Einnahmen und Ausgaben der Auswertungen; der Jahresabschluss rechnet nicht damit.
+Bei [Bilanz](einrichtung-rechtsform.md#gewinnermittlung-eür-oder-bilanz) fehlt eine solche Zahlung ohne Hinweis in den Einnahmen und Ausgaben der Auswertungen; der Jahresabschluss rechnet nicht damit.
 
 ### Erlös schon nachgebucht
 

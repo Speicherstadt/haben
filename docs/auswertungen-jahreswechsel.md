@@ -17,7 +17,7 @@ Gezahlt allein reicht nicht, fällig sein muss die Vorauszahlung in den zehn Tag
 
 Deshalb zählt Haben eine Zahlung „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“, die im [Bankabgleich einer Voranmeldung zugeordnet](bank-vorschlaege.md#voranmeldung-zahllast-und-erstattung) und zwischen 1. und 10. Januar gebucht ist, so:
 
-| Vorauszahlung für | ohne Dauerfristverlängerung | mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) |
+| Vorauszahlung für | ohne Dauerfristverlängerung | mit [Dauerfristverlängerung](umsatzsteuer-dauerfrist.md#dauerfristverlängerung) |
 | --- | --- | --- |
 | Dezember bzw. 4. Quartal | fällig 10. Januar ([§ 18 Abs. 1 Satz 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)): **Vorjahr** | fällig 10. Februar ([§ 46 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__46.html)): Jahr der Zahlung (BFH, Urteil vom 21.06.2022, [VIII R 25/20](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202210196/)) |
 | November | verspätet gezahlt: Jahr der Zahlung | fällig 10. Januar: **Vorjahr** |
