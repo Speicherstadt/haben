@@ -42,7 +42,7 @@ Der Browser spricht nur mit der eigenen Anwendung. Seiten laden ihre Daten über
 
 - **ELSTER** über ERiC, dazu `download.elster.de` für das ERiC-Paket,
 - optional der **Anthropic-API** oder einem **OpenAI-kompatiblen KI-Dienst** (selbst betrieben oder in der Cloud),
-- **Enable Banking** oder über **FinTS** direkt mit der Bank für den Kontoabruf,
+- **Enable Banking**, **Vivid** oder über **FinTS** direkt mit der Bank für den Kontoabruf,
 - **Google Play** und **App Store Connect** für die Finanzberichte der App-Stores,
 - dem **Datenportal des BMF** für die Umrechnungskurse,
 - **GitHub** (`api.github.com`) für die neueste stabile Version (abschaltbar mit `HABEN_UPDATE_CHECK=off`),
@@ -60,7 +60,7 @@ Hier steht, wofür jedes Paket und jedes Modul zuständig ist und wo seine Grenz
 | --- | --- |
 | `packages/core` | Reine Fachlogik ohne Ein- und Ausgabe und ohne Datenbank: Cent-Beträge, Zeiträume und Fristen, Kontenrahmen (`kontenplan.ts`), Buchungssätze, Kennzahlen der Voranmeldung und EÜR-Zeilen aus dem Journal, Lohnsteuer nach PAP und Sozialversicherung, BWA, Liquiditätsvorschau, SEPA, Vorschläge für den Bankabgleich. Alles, was sich ohne Postgres testen lässt, gehört hierher |
 | `packages/dokumente` | Daten von Haben → druckfertige Dokumente: Rechnung, Angebot, Mahnung, Lohnabrechnung und weitere PDFs mit Typst (Vorlagen in `templates/`), die Abbildung auf das Modell der E-Rechnung nach EN 16931 und der Feldvertrag der eigenen Layouts (`layout-schema.ts`) |
-| `packages/import` | Daten von außen → Haben: Parser für Kontoauszüge und Exporte der Zahlungsdienstleister, DATEV-Buchungsstapel lesen und schreiben, CSV-Import, Leser und Clients für die Umzüge (Lexware Office, sevDesk, BuchhaltungsButler, Accountable, WISO) und für den Abruf von Banken (Enable Banking, FinTS), Zahlungsdienstleistern und App-Stores; dazu der Importvertrag, den jede Lieferung erfüllen muss (`importvertrag/`) |
+| `packages/import` | Daten von außen → Haben: Parser für Kontoauszüge und Exporte der Zahlungsdienstleister, DATEV-Buchungsstapel lesen und schreiben, CSV-Import, Leser und Clients für die Umzüge (Lexware Office, sevDesk, BuchhaltungsButler, Accountable, WISO) und für den Abruf von Banken (Enable Banking, FinTS, Vivid), Zahlungsdienstleistern und App-Stores; dazu der Importvertrag, den jede Lieferung erfüllen muss (`importvertrag/`) |
 | `packages/elster` | Alles, was an ELSTER geht: `ElsterClient` mit echtem ERiC-Client (Kindprozess, siehe [ERiC-Worker](#eric-worker)) und simuliertem Client, das XML der Anmeldungen und Erklärungen, Abruf von Postfach und Belegen, Feldkennungen für Mein ELSTER (`felder.ts`) |
 | `@speicherstadt/gobd-kern` (aus [bausteine](entwicklung.md#pakete-aus-bausteine)) | Bausteine der Unveränderbarkeit ohne Bezug auf Haben: Dateispeicher unter SHA-256, auf Wunsch verschlüsselt, Dateityp am Inhalt, Prüfwert der Hash-Kette, `index.xml` nach dem Beschreibungsstandard ([#935](https://github.com/Speicherstadt/haben/issues/935)) |
 | `@speicherstadt/einvoice` (aus bausteine) | Nur das Format der E-Rechnung nach EN 16931: CII, UBL, ZUGFeRD im PDF/A-3, eingehende E-Rechnungen lesen |
@@ -341,7 +341,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | --- | --- | --- |
 | Wiederkehrende Rechnungen (`rechnungen/recurring-run.ts`) | stündlich | `system:wiederkehrend` |
 | Dauerbelege als Beleg „Zu prüfen“ (`belege/dauerbelege-lauf.ts`), gebucht wird nichts | stündlich | `system:dauerbelege` |
-| Kontoabruf über Enable Banking und FinTS (`bank/bank-sync.ts`, `fints-abruf.ts`); verlangt FinTS eine TAN, wartet die Verbindung | je Verbindung höchstens alle 20 Stunden, auch nach einem Fehler (PSD2 erlaubt nur wenige Zugriffe ohne den Nutzer) | `system:bankabruf` |
+| Kontoabruf über Enable Banking, FinTS und Vivid (`bank/bank-sync.ts`, `fints-abruf.ts`, `vivid-abruf.ts`); verlangt FinTS eine TAN, wartet die Verbindung | je Verbindung höchstens alle 20 Stunden, auch nach einem Fehler (PSD2 erlaubt nur wenige Zugriffe ohne den Nutzer) | `system:bankabruf` |
 | Eindeutige Zahlungseingänge auf ihre Ausgangsrechnung buchen (`bank/auto-zuordnung.ts`), nur für Konten mit eingeschalteter [Automatik](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen), über denselben Weg wie „Bestätigen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
 | Eindeutige Rücklastschriften buchen (`bank/auto-ruecklastschrift.ts`), an denselben [Bankkonten](bank.md#rücklastschrift-automatisch-zuordnen), über denselben Weg wie „Rechnung wieder öffnen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
 | Umbuchungen zwischen eigenen Konten als Geldtransit buchen (`bank/auto-geldtransit.ts`), nur wenn beide Konten den [Haken](bank.md#umbuchungen-automatisch-zuordnen) haben, über denselben Weg wie „Beide Seiten als Geldtransit buchen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
@@ -398,7 +398,7 @@ Für Änderungen gilt:
 
 ## Sicherheit
 
-- **Verschlüsselung:** ELSTER-Zertifikat und gespeicherte PIN, Lexware-API-Schlüssel, sevDesk-Token, FastBill- und MOCO-API-Schlüssel, der private Schlüssel für Enable Banking, die PIN für den Kontoabruf über FinTS, SMTP- und IMAP-Passwort aus den Einstellungen, Client Secret oder privater Schlüssel für den Versand über Microsoft Graph, die Sitzungskennung des Kontoabrufs und der Schlüssel der KI-Auslesung aus den Einstellungen liegen mit AES-256-GCM verschlüsselt in der Datenbank (`server/crypto.ts`, Format IV | Tag | Chiffrat). Der Schlüssel `HABEN_ENCRYPTION_KEY` (32 Byte, base64) steht nur in der Umgebung.
+- **Verschlüsselung:** ELSTER-Zertifikat und gespeicherte PIN, Lexware-API-Schlüssel, sevDesk-Token, FastBill- und MOCO-API-Schlüssel, der private Schlüssel für Enable Banking, die PIN für den Kontoabruf über FinTS, der API-Schlüssel für Vivid, SMTP- und IMAP-Passwort aus den Einstellungen, Client Secret oder privater Schlüssel für den Versand über Microsoft Graph, die Sitzungskennung des Kontoabrufs und der Schlüssel der KI-Auslesung aus den Einstellungen liegen mit AES-256-GCM verschlüsselt in der Datenbank (`server/crypto.ts`, Format IV | Tag | Chiffrat). Der Schlüssel `HABEN_ENCRYPTION_KEY` (32 Byte, base64) steht nur in der Umgebung.
 - **Dateiauslieferung:** Gespeicherte Dateien gehen mit `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` und einer Content-Security-Policy hinaus: für PDFs `default-src 'none'; object-src 'self'`, sonst `sandbox`. Nur PDFs und Bilder werden im Browser angezeigt; XML und JSON kommen als Text, alles andere als Download.
 - **Manipulationserkennung:** Hash-Kette und Siegel, siehe [Unveränderbarkeit und Manipulationserkennung](#unveränderbarkeit-und-manipulationserkennung).
 - **Eigene Seiten:**

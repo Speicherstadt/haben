@@ -165,6 +165,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `postfach_documents` | Abgeholte Bescheide und Mitteilungen, Datei im Dokumentenspeicher; `unterfallart` und `aenderungsdokument` wie von ELSTER geliefert; fehlt die Angabe, `NULL` | nur anhängen, Audit |
 | `postfach_erledigt` | Erledigt-Vermerke zu Bescheiden: geprüft oder wieder offen, je Ereignis mit Zeitpunkt im Audit-Log | nur anhängen, Audit, TRUNCATE gesperrt |
 | `fints_connections` | Verbindungen für den Kontoabruf über FinTS: Bank, Bankleitzahl, FinTS-Adresse, Anmeldename, gewähltes TAN-Verfahren, Status (aktiv, TAN nötig, Fehler), Konten mit Abrufstand | Audit ohne Chiffrat |
+| `vivid_connections` | Verbindungen für den Kontoabruf über Vivid Business, eine Zeile je API-Schlüssel: Schlüssel verschlüsselt, Status (aktiv, Fehler), Konten mit Abrufstand und Fehler des letzten Abrufs | Audit ohne `ciphertext` |
 | `enable_banking_settings` | Zugang zu Enable Banking (eine Zeile): Application ID, privater Schlüssel verschlüsselt | Audit ohne Schlüssel |
 | `store_connections` | Zugänge zu den Finanzberichten von Google Play und App Store Connect, eine Zeile je Store: Angaben ohne Geheimnis, Servicekonto-JSON bzw. .p8 verschlüsselt, Stand des Abrufs | Audit ohne Schlüssel |
 | `etsy_connections` | Zugang zu Etsy Payments, genau eine Zeile: App-Schlüssel, Shop, Rhythmus, Abruf ab, Stand des Abrufs | Audit ohne `ciphertext`, TRUNCATE gesperrt |
