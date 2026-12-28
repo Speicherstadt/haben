@@ -125,7 +125,7 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeit der Darlehen zum Bilanzstichtag 
     expect(jahr.zeilen.find((z) => z.account === "0631")).toMatchObject({ eingabe: false, betrag: 9_600_00, vorschlag: 0 });
   });
 
-  it("ohne Eröffnungswerte: Hinweis auf die fehlende Restschuld, keine Forderung mit Restlaufzeit", async () => {
+  it("ohne Restschuld in der Eröffnung: Hinweis auf die fehlende Restschuld, keine Forderung mit Restlaufzeit", async () => {
     const { tilgen } = await aufbauen("SKR03", "soll");
     await tilgen("2025-06-30", -800_00);
     const { jahr } = (await restlaufzeiten.restlaufzeitenAnsicht(2025))!;
@@ -134,7 +134,7 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeit der Darlehen zum Bilanzstichtag 
     expect(jahr.zeilen.find((z) => z.account === "0640")).toMatchObject({ eingabe: false, vorschlag: 0 });
   });
 
-  it("im Jahr abbezahlt, ohne Eröffnungswerte: ebenso keine Forderung mit mehr als einem Jahr", async () => {
+  it("im Jahr abbezahlt, ohne Restschuld in der Eröffnung: ebenso keine Forderung mit mehr als einem Jahr", async () => {
     const { tilgen } = await aufbauen("SKR04", "ist");
     await tilgen("2025-06-30", -20_000_00);
     const { jahr } = (await restlaufzeiten.restlaufzeitenAnsicht(2025))!;

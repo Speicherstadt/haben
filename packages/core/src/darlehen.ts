@@ -134,7 +134,6 @@ export function darlehenZinskonto(darlehen: Darlehen, kontenrahmen: Kontenrahmen
   return darlehen.laufzeit === "bis1" ? k.zinsenKurzfristig : k.zinsenLangfristig;
 }
 
-
 /**
  * Fehler als Wert: Richtung und Höhe eines Teils passen nicht zum Darlehen. `bestand` ist, was höchstens getilgt werden darf,
  * `tag` der Tag dieses Bestands, wenn es nicht der heutige ist (darlehenTiefstand in darlehen-bestand.ts).

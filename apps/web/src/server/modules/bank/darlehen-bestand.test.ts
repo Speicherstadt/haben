@@ -182,7 +182,7 @@ describe.skipIf(!testDatabaseUrl)("Bestand der Darlehen zu einem Datum (Postgres
     const k = DARLEHEN_KONTEN[kr].bank;
     const loanId = await uebernommen("2024-12-31");
     await zahlung(loanId, "2025-02-28", -800_00);
-    // Ohne Eröffnungswerte steht im Journal nur die Tilgung
+    // Ohne Restschuld in der Eröffnung steht im Journal nur die Tilgung
     expect(await bank.darlehenAbweichungen("2025-12-31")).toMatchObject([{ geber: "bank", darlehen: 19_200_00, journal: -800_00 }]);
     // Vor der ersten Buchung gibt es nichts zu vergleichen
     expect(await bank.darlehenAbweichungen("2024-12-31")).toEqual([]);
