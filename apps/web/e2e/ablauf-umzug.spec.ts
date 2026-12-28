@@ -76,6 +76,27 @@ test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () =
   await page.unroute("**/api/datev/*");
 });
 
+test("DATEV-Export zeigt vor dem Download die getrennten Ist-Buchungen und fasst die Vorsteuer zusammen (#4274)", async () => {
+  await go("/einstellungen?bereich=export");
+  const card = page.getByRole("form", { name: "DATEV-Export" });
+  const link = card.getByRole("link", { name: "Buchungsstapel herunterladen" });
+  const getrennt = card.getByRole("radio", { name: "Getrennte Zeilen" });
+  await expect(getrennt).toBeChecked();
+  await card.getByLabel("Jahr", { exact: true }).selectOption(String(YEAR));
+  await card.getByRole("radio", { name: "Mit Steuerschlüssel" }).check();
+  await expect(card.getByText(/Buchungen bleiben getrennt/)).toBeVisible();
+  await expect(card.getByRole("link", { name: /Rechnung/ }).first()).toBeVisible();
+  await expect(link).toHaveAttribute("href", /steuerStand=/);
+  const stapel = await page.request.get((await link.getAttribute("href"))!);
+  expect(stapel.status()).toBe(200);
+  expect(new TextDecoder("latin1").decode(await stapel.body())).toContain('45,90;"H";"EUR";;;;1600;4920;"9";');
+  await card.getByLabel("Zeitraum").selectOption("Q1");
+  await expect(link).toHaveAttribute("href", /zeitraum=Q1&steuerStand=/);
+  await getrennt.check();
+  await expect(link).toHaveAttribute("href", `/api/datev/${YEAR}?zeitraum=Q1`);
+  await expect(card.getByText(/Buchungen bleiben getrennt/)).toHaveCount(0);
+});
+
 test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen", async () => {
   await go("/einstellungen?bereich=import");
   await page.getByRole("link", { name: "Import starten" }).click();
