@@ -83,6 +83,8 @@ export async function pruefeFintsFormular(form: Locator) {
   await expect(blz).toHaveValue("12030000");
   await expect(suche).toHaveValue("");
   await zugangLeer(form);
+  await adresse.press("/"); // Beim Weitertippen muss der Hinweis bleiben.
+  await zugangLeer(form);
 }
 
 async function zugangEintragen(form: Locator) {
