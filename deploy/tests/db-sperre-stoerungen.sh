@@ -26,10 +26,14 @@ case "$name $*" in
     frei=$(/usr/sbin/losetup --find)
     if [ ! -e /tmp/belegt ]; then
       geraet=${frei%% *}
-      truncate -s 1M /tmp/fremd
+      /usr/sbin/mke2fs -q /tmp/fremd 1M
       [ -e "$geraet" ] || mknod "$geraet" b 7 "${geraet#/dev/loop}"
       /usr/sbin/losetup "$geraet" /tmp/fremd
-      echo "$geraet" > /tmp/belegt
+      # Eingehängt bleibt das Gerät belegt und wird mit dem Container frei, auch wenn der Dienst an der Störung scheitert.
+      mkdir -p /mnt/fremd
+      mount "$geraet" /mnt/fremd
+      /usr/sbin/losetup --detach "$geraet"
+      touch /tmp/belegt
     fi
     echo "$frei"
     exit
@@ -57,11 +61,10 @@ printf 'services:\n  db:\n    image: ${PROBE_IMAGE}\n    restart: "no"\n' > "$la
 compose() {
   docker compose -p "$projekt" --env-file /dev/null -f compose.yml -f compose.db-sperre.yml -f "$labor/$variante.yml" "$@"
 }
-loop_freigeben() { im_container sh -c '/usr/sbin/losetup --detach "$(cat /tmp/belegt)" && rm /tmp/belegt'; }
+loop_freigeben() { im_container sh -c 'umount /mnt/fremd && rm /tmp/belegt'; }
 aufraeumen() {
   if [ "$?" -ne 0 ]; then compose logs --tail 15 db; fi
-  loop_freigeben 2>/dev/null || true
-  docker rm -f "$projekt-fremd" > /dev/null 2>&1 || true
+  docker rm -f -v "$projekt-fremd" > /dev/null 2>&1 || true
   compose down -v
   rm -r "$labor"
 }
@@ -101,12 +104,16 @@ docker run -d --name "$projekt-fremd" --network "${projekt}_default" --entrypoin
   -c 'for _ in {1..40}; do exec {fd}<>/dev/tcp/db/5433; done; sleep 2; echo offen; sleep 300' > /dev/null
 for _ in {1..50}; do if docker logs "$projekt-fremd" | grep -q offen; then break; fi; sleep 0.1; done
 erwarte "Fremde Verbindungen" "$(docker logs "$projekt-fremd" 2>&1)" offen
+# 1539 ist der Port 5433, 01 eine bestehende Verbindung. Die übrigen hat der Dienst schon geschlossen.
+erwarte "Offene fremde Verbindungen" "$(docker exec "$projekt-fremd" grep -c ':1539 01 ' /proc/net/tcp)" 4
 if ! im_container haben-db-bereit; then echo "Fremde Verbindungen halten die Bereitschaftsprobe auf."; exit 1; fi
 anfrage 404 plaetze -H "@$labor/auth"
 
 einrichten_und_abbrechen
 
 # Neuer Container ohne die Störungen, auf demselben Volume
+# Mit den anonymen Volumes des alten Containers, das Volume mit dem Abbild bleibt.
+compose rm -f -v db
 variante=test
 starten
 if offenes_mapping; then echo "Nach dem Neustart ist das alte Mapping noch offen."; exit 1; fi
@@ -117,12 +124,14 @@ erwarte Postgres "$(sql 'select 1')" 1
 echo "Entsperrt trotz fremder Verbindungen, belegtem Loop-Gerät und SIGKILL vor der Freigabe."
 
 # Ohne Schlüsselplätze ist das Volume nicht zu entsperren. Der Dienst endet, das alte Mapping bleibt nicht zurück.
-docker rm -f "$projekt-fremd" > /dev/null
+docker rm -f -v "$projekt-fremd" > /dev/null
 compose down -v
 variante=stoerung
 starten
 im_container touch /tmp/dateisystem-anhalten
 einrichten_und_abbrechen
+# Mit den anonymen Volumes des alten Containers, das Volume mit dem Abbild bleibt.
+compose rm -f -v db
 variante=test
 compose up --pull never -d db
 erwarte "Start ohne Schlüsselplätze" "$(timeout 30 docker wait "$(compose ps -aq db)")" 1

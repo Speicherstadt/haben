@@ -1,7 +1,7 @@
 import { createServer, type RequestListener } from "node:http";
 import { type AddressInfo, connect, type Server, type Socket } from "node:net";
 import { Duplex } from "node:stream";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { begrenzt } from "./verbindungen.ts";
 
 const GRENZEN = { jeAdresse: 2, gesamt: 5, fristMs: 300 };
@@ -86,4 +86,26 @@ it("schneidet die Antwort auf ein langes Entsperren nicht mit der Frist ab", asy
     server.close();
   });
   expect(await senden(ANFRAGE)).toContain("entsperrt");
+});
+
+it("nimmt im Betrieb vier Verbindungen je Adresse und 256 insgesamt an, jede ohne Anfrage höchstens zehn Sekunden", async () => {
+  const server = begrenzt(createServer());
+  offen.push({ server, sockets: [] });
+  await new Promise<void>((fertig) => server.listen(0, "127.0.0.1", fertig));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const angenommen: Duplex[] = [];
+    for (let i = 1; i <= 64; i++) {
+      const fuenf = Array.from({ length: 5 }, () => verbindung(server, `172.18.0.${i}`));
+      expect(fuenf.map((socket) => socket.destroyed)).toEqual([false, false, false, false, true]);
+      angenommen.push(...fuenf.slice(0, 4));
+    }
+    expect(verbindung(server, "172.18.0.65").destroyed).toBe(true);
+    vi.advanceTimersByTime(9_999);
+    expect(angenommen.some((socket) => socket.destroyed)).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(angenommen.every((socket) => socket.destroyed)).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
