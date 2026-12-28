@@ -1,5 +1,5 @@
 {
-  "id": "91b9b4f0-7900-42de-96f5-744e3c6b7200",
+  "id": "969baba2-3e07-4a8b-a911-1cbd778e95bb",
   "prevId": "87a51e70-deff-4ad5-af35-153a67206a92",
   "version": "7",
   "dialect": "postgresql",
@@ -1831,7 +1831,7 @@
           "name": "invoice_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "url": {
           "name": "url",
@@ -1927,6 +1927,28 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "archive_deliveries_file_url": {
+          "name": "archive_deliveries_file_url",
+          "columns": [
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "url",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"archive_deliveries\".\"invoice_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2127,6 +2149,19 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "incoming": {
+          "name": "incoming",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "incoming_since": {
+          "name": "incoming_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "last_run_at": {
           "name": "last_run_at",
@@ -12254,12 +12289,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "dienstwagen": {
-          "name": "dienstwagen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "krankenversicherung": {
           "name": "krankenversicherung",
@@ -25808,6 +25837,19 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "file_at": {
+          "name": "file_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "previous_files": {
+          "name": "previous_files",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "sevdesk_id": {
           "name": "sevdesk_id",

@@ -38,7 +38,7 @@ import { documentReference, procedureColumns } from "./invoice-finalize-columns.
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { directDebitFor, directDebitIssues } from "./lastschrift.ts";
-import { serviceEntryCustomerIssues } from "./leistungen-kunde.ts";
+import { linkedCustomerIssues } from "./leistungen-kunde.ts";
 import { attachTimesheet, timesheetIssues } from "./stundennachweis.ts";
 import { renderFinal } from "./invoice-finalize-render.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeInvoiceNumber } from "./number-counter.ts";
@@ -112,7 +112,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   if (invoice.quoteId) issues.push(...(await quoteIssues(invoice, invoice.quoteId, lines, q)));
   issues.push(...(await otherBillingPathIssues(invoice, q)), ...(await deliveryNoteProblems(q, invoice, lines)));
   if (invoice.currency !== "EUR") issues.push(...currencyIssues(invoice, lines, company));
-  issues.push(...(await directDebitIssues(invoice, company, q)), ...(await serviceEntryCustomerIssues(q, id, invoice.contactId)));
+  issues.push(...(await directDebitIssues(invoice, company, q)), ...(await linkedCustomerIssues(q, id, invoice.contactId)));
   issues.push(...(await timesheetIssues(q, id, lines)));
   if (contact && issues.length === 0) {
     const preview = rechnungMitPlatzhaltern(

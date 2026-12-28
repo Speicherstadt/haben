@@ -20,7 +20,15 @@ import { db, type Db, type Tx } from "../../db/index.ts";
 import { betriebJeKennung, listBetriebe, listCostCenters } from "../kostenstellen/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { computeVatFigures, kennzahlenJeKost1, kz39For, loadFrequencies, returnsForPeriod, zahllastJeKost1ImJahr } from "../umsatzsteuer/index.ts";
+import {
+  computeVatFigures,
+  kennzahlenJeKost1,
+  kleinunternehmerAmMonatsende,
+  kz39For,
+  loadFrequencies,
+  returnsForPeriod,
+  zahllastJeKost1ImJahr,
+} from "../umsatzsteuer/index.ts";
 
 /*
  * Umsatzsteuer je Betrieb (#484, Stufe 2a): die Kennzahlen der Voranmeldung eines Monats oder Quartals nach der KOST1 der
@@ -173,7 +181,7 @@ export async function betriebeUmsatzsteuer(period: VatPeriod, q: Db | Tx = db): 
   };
 }
 
-/** Der Zeitraum der Ansicht ohne Angabe: der zuletzt abgelaufene der Firma, bei vierteljährlicher Abgabe das Quartal */
+/** Der Zeitraum der Ansicht ohne Angabe: der zuletzt abgelaufene der Firma, bei vierteljährlicher Abgabe und befreiten Kleinunternehmern das Quartal */
 export async function betriebeUstStandardzeitraum(year: number, heute: VatPeriod = currentMonth(), q: Db | Tx = db): Promise<VatPeriod> {
-  return standardPeriodImJahr(await loadFrequencies(q), year, heute);
+  return standardPeriodImJahr(await loadFrequencies(q), year, heute, await kleinunternehmerAmMonatsende(q));
 }

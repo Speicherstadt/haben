@@ -30,6 +30,7 @@ const SOURCE_LABELS: Record<JournalSource, string> = {
   allocation: "Zahlung",
   asset: "Anlage",
   fahrzeug: "Fahrzeug",
+  fahrtenbuch: "Fahrtenbuch",
   pauschale: "Pauschale",
   pauschaleArbeitszimmer: "Arbeitszimmer",
   kasse: "Kasse",

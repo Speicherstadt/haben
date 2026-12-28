@@ -39,7 +39,7 @@ Die Verbindungen unter **Einstellungen › Bank** zeigen vorhandene Konten und e
 
 Banken und Zahlungsdienstleister stehen in Tabellen mit Konto, Abruf, offenen Umsätzen und Status; Konten mit Problem stehen oben. Kontostände und Dateiimport findest du nur unter **Bank**, nicht hier. Eingerichtete **Stores und Marktplätze** stehen darunter eingeklappt. Unter den eingerichteten Stores und Marktplätzen steht das **Abrufprotokoll** als eingeklappte, höhenbegrenzte Liste aufklappbarer Zeilen; es filtert nach Zeitraum, Anbieter und Ergebnis und lädt ältere Läufe über **Mehr anzeigen** nach. Danach folgen die [stillgelegten](#konto-stilllegen) und die [ausgeschlossenen Konten](#fremdes-konto-ausschließen). Unter den Verbindungen steht dort der Zugang der Installation zu Enable Banking und FinTS. Alte Links auf Geld › Verbindungen führen hierher.
 
-Das **Abrufprotokoll** führt je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen Transaktionen bzw. Kurse. Aufgeklappt nennt es den bereinigten Fehlertext, ohne Zugangsdaten, ohne die Werte einer gescheiterten Datenbankabfrage und auf 4.000 Zeichen gekürzt, und die betroffenen Konten bzw. Amazon-Reports; ein Fehler von gestern bleibt dort auch nach einem gelungenen Lauf erhalten.
+Das **Abrufprotokoll** führt je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen Transaktionen bzw. Kurse. Aufgeklappt nennt es den bereinigten Fehlertext, ohne Zugangsdaten, ohne die Werte einer gescheiterten Datenbankabfrage und auf 4.000 Zeichen gekürzt, und die betroffenen Konten bzw. Amazon-Reports, bei Banken auch die nicht abgerufenen; ein Fehler von gestern bleibt dort auch nach einem gelungenen Lauf erhalten.
 
 <img src="screenshot-bank.png#only-light" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem Vorschlag Rechnung 2026-003 und dem Bild der Rechnung" width="900">
 <img src="screenshot-bank-dunkel.png#only-dark" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem Vorschlag Rechnung 2026-003 und dem Bild der Rechnung" width="900">
@@ -78,7 +78,7 @@ Die Wahl der Konten änderst du ohne neue Anmeldung unter **Verbindungen** mit *
 
 ### Zustimmung
 
-Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das Datum steht an der Verbindung. Zwei Wochen vor Ablauf steht **Läuft ab** an Karte und Zeile, dazu der Knopf **Neu anmelden**: dieselbe Anmeldung bei der Bank noch einmal, mit der Wahl der Konten wie oben. Der Abruf macht danach dort weiter, wo er aufgehört hat. Hast du die Freigabe im Online-Banking widerrufen, steht die Verbindung auf **Abgelaufen**.
+Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das Datum steht an der Verbindung. Zwei Wochen vor Ablauf steht **Läuft ab** an Karte und Zeile, dazu der Knopf **Neu anmelden**: dieselbe Anmeldung bei der Bank noch einmal, mit der Wahl der Konten wie oben. Der Abruf macht danach dort weiter, wo er aufgehört hat. Der Ablauf steht auch unter [Fristen](fristen.md) und in der [Erinnerungsmail](fristen.md#erinnerungen-per-e-mail), die auch einen Abruf meldet, der seit zwei Tagen fehlschlägt. Hast du die Freigabe im Online-Banking widerrufen, steht die Verbindung auf **Abgelaufen**.
 
 Beginnst du das Verbinden noch einmal, während Haben die erste Freigabe speichert, geht diese nicht verloren. Nur wenn der zweite Versuch bei derselben Bank und Kontoart früher fertig wird, speichert Haben die erste nicht und sagt das.
 
@@ -118,6 +118,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 | Status | Was du tust |
 | --- | --- |
 | Fehler an der Verbindung, nur ein Konto steht | Die Bank lehnt den Zeitraum für dieses Konto ab, etwa weil er zu lang ist. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](#datei-und-abruf-mischen)); der nächste Abruf beginnt nach dem letzten Umsatz der Datei. |
+| „Negativer Betrag … bei einem Eingang“, nur ein Konto steht | Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein falscher Betrag entsteht, übernimmt Haben für dieses Konto nichts. Liefert die Bank den Umsatz weiter so, die fehlenden Tage bis einschließlich dieses Umsatzes als Datei importieren, wie oben. Ist er erst vorgemerkt, abwarten, bis die Bank ihn bucht oder streicht. |
 | Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. Die Zeile verschwindet, sobald ein neuer Versuch bei derselben Bank mit derselben Kontoart gelingt; scheitert er wieder, ersetzt er sie. |
@@ -296,7 +297,7 @@ Gleiche Umsätze (Buchungsdatum, Betrag, IBAN der Gegenseite und Verwendungszwec
 > [!WARNING]
 > Die Gegen-IBAN gehört zum Vergleich. Hast du einen Zeitraum über eine [Spaltenzuordnung](bank-spaltenzuordnung.md) ohne IBAN-Spalte importiert, importiere ihn nicht noch einmal im Format der Bank (etwa Consorsbank, Deutsche Bank, Volks- und Raiffeisenbank), sonst kommen Umsätze mit Gegen-IBAN doppelt. Ebenso CAMT.053 von Vivid Business, die du bis Version 0.11.0 importiert hast: Damals blieb die Gegenpartei leer.
 
-Ähnliche Umsätze ohne belastbare Bankreferenz, die getrennt abgerufen wurden, zeigt Haben als **Mögliche Dublette**; in den Umsatzdetails stehen beide Texte, und Vorschläge lassen den Verdacht aus. Nennt ein FinTS-Abruf einen Umsatz aus einem früheren FinTS-Abruf jetzt einen Tag später, steht der Verdacht am alten, damit der richtige Tag bleibt; ist der alte schon zugeordnet und liegen beide Tage im selben Monat, steht er am neuen.
+Ähnliche Umsätze, die getrennt abgerufen wurden und nicht beide eine belastbare Bankreferenz haben, zeigt Haben als **Mögliche Dublette**; in den Umsatzdetails stehen beide Texte, und Vorschläge lassen den Verdacht aus. Nennt ein FinTS-Abruf einen Umsatz aus einem früheren FinTS-Abruf jetzt einen Tag später, steht der Verdacht am alten, damit der richtige Tag bleibt; ist der alte schon zugeordnet und liegen beide Tage im selben Monat, steht er am neuen.
 
 - **Ist eine Dublette** nimmt den Umsatz aus den offenen Beträgen und aus dem berechneten Guthaben eines Zahlungsdienstleisters. Hat er schon eine Zuordnung, Verrechnung oder Ausbuchung, hebe sie zuerst auf.
 - **Keine Dublette** kennzeichnet die Zahlung als eigenständig.
@@ -588,11 +589,26 @@ Teile einer Aufteilung hebst du nur gemeinsam auf (**Aufteilung aufheben**): All
 
 ### Rest ausbuchen: Skonto und Forderungsausfall
 
-Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG). Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto und Kursdifferenzen.
+Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG). Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto, Nachlässe Dritter und Kursdifferenzen.
 
 Steht eine Korrektur offen, fehlen die beiden Knöpfe. Bietet Haben auch **Mit Korrektur … zuordnen** nicht an (siehe unten), [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) zuerst an der Rechnung die Korrektur; danach sind sie wieder da, und du ordnest die Zahlung zu. Andersherum verteilt Haben die Zahlung bei mehreren Steuersätzen noch nach der vollen Rechnung, und die Umsatzsteuer kann falsch sein.
 
 Hast du selbst Skonto abgezogen, gibt es beim Beleg **Rest … als erhaltenes Skonto**: Verbindlichkeiten an 3730 bzw. 5730 Erhaltene Skonti und an Vorsteuer, anteilig je Steuersatz; die Vorsteuer sinkt im Monat der Ausbuchung ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)). Bei Belegen mit § 13b, mit Privatanteil oder für Anlagen gibt es das nicht.
+
+<a id="nachlass-eines-dritten"></a>**Gutschein beim Einkauf:** Trägt ein Vermittler einen Teil des Preises, etwa der Marktplatz mit einem Gutschein, nimmst du beim Beleg **Rest … als Nachlass eines Dritten**. Der Verkäufer hat sein volles Entgelt bekommen, deshalb bleiben Rechnungsbetrag und Vorsteuer, wie sie sind ([UStAE 17.2 Abs. 7](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-17/ae-17-2.html)). Nur der Aufwand sinkt ([§ 255 Abs. 1 Satz 3 HGB](https://www.gesetze-im-internet.de/hgb/__255.html)). Beispiel: Beleg über 319,00 € mit 50,93 € Vorsteuer, gezahlt 294,00 €, Gutschein 25,00 €:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | ---: | ---: |
+| 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | 25,00 | |
+| Aufwandskonto des Belegs | Aufwandskonto des Belegs | | 25,00 |
+
+- **Mehrere Positionen:** Der Nachlass verteilt sich nach ihrem Aufwand, mit den Kostenstellen der Position.
+- **EÜR:** Es zählt, was abgeflossen ist, hier 243,07 € Aufwand und 50,93 € Vorsteuer, zusammen 294,00 €.
+- **Nicht bei** § 13b, innergemeinschaftlichem Erwerb, Privatanteil, Anlagen, Einfuhrumsatzsteuer, Gutschriften und übernommenen Belegen, auch wenn nur eine Position betroffen ist. Haben bucht dann nichts und nennt den Grund. Ordne die Zahlung als Teilzahlung zu; der Rest bleibt offen.
+- **Höchstens der Aufwand:** Ist der Nachlass höher als der Aufwand des Belegs, bucht Haben ihn nicht. Auch dann bleibt nur die Teilzahlung.
+- **Lässt der Verkäufer selbst etwas nach,** sinkt deine Vorsteuer ([§ 17 Abs. 1 Satz 1 und 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Nimm dafür **Rest … als erhaltenes Skonto**. Verkäufer ist, wer die Rechnung ausstellt; das kann auch der Marktplatz selbst sein.
+- **Dasselbe gilt für den Großhändler oder Hersteller** weiter oben in der Lieferkette (UStAE 17.2 Abs. 3 Satz 1). Ausnahme: Hat er die Ware aus einem anderen EU-Land nach Deutschland geliefert und kannst du das nachweisen, bleibt die Vorsteuer (Satz 2, Abs. 6a), und **Rest … als Nachlass eines Dritten** passt. Für Ware aus dem Drittland gilt dasselbe (Satz 4); heb auch dort den Nachweis auf.
+- **Schon als Teilzahlung zugeordnet?** [Heb die Zuordnung auf](#zuordnung-aufheben) und ordne die Zahlung mit dem Nachlass neu zu. In einem abgeschlossenen Jahr geht das nicht mehr.
 
 **Rechnung minus Korrektur:** Gleichen offene Korrekturen den Rest genau aus, hat der Kunde sie gleich abgezogen. Am Pfeil unter **Mit Korrektur zuordnen** bucht **Mit Korrektur … zuordnen** dann Rechnung und Korrekturen als Aufteilung; ausgebucht wird nichts.
 
@@ -648,7 +664,7 @@ Greift keine der Regeln oben, schlägt Haben die Buchungsart vor, mit der du fr�
 
 So gelernt werden:
 
-- Kontoführung und Bankgebühren, Privat, Spenden, Mahngebühren und Verzugszinsen (vom Kunden und an Lieferanten) und Zinserträge;
+- Kontoführung und Bankgebühren, Privat, Spenden, Mahngebühren und Verzugszinsen (vom Kunden und an Lieferanten) und Zinserträge, jedes [eigene Konto](buchhaltung.md#eigene-zins--und-privatkonten) für sich;
 - [Einnahmen und Ausgaben auf eine Kategorie](#auf-eine-kategorie-buchen), jede Kategorie und jeder Steuersatz für sich, auch mit eigenem Konto: Hast du die Gebühr eines Anbieters zweimal als Telefon gebucht, steht beim dritten Mal „Ausgabe: Telefon (4920)“ (SKR03; in SKR04 „Telefon (6805)“) als Vorschlag da. Eine Kategorie, die am Tag des Umsatzes nicht buchbar wäre, schlägt Haben nicht vor.
 
 Nie gelernt werden Geldtransit, alles mit dem Finanzamt, Lohn, Sozialversicherung, Steuerzahlungen und Darlehen.
@@ -685,6 +701,8 @@ Auch beim [Darlehen](bank-steuern-darlehen.md#darlehen) wählst du KOST1 und KOS
 Eine **Spende** vom Geschäftskonto ist im Einzelunternehmen eine Entnahme, abziehbar privat als Sonderausgabe (§ 10b EStG). Haben bucht sie auf „Zuwendungen, Spenden“ (SKR03 1840, SKR04 2250); die Summe trägst du mit der Zuwendungsbestätigung in Mein ELSTER als Sonderausgabe ein. In GmbH und UG gibt es die Auswahl nicht: Dort ist eine Spende Aufwand mit eigenem Abzug (§ 9 Abs. 1 Nr. 2 KStG). Bekommt deine gemeinnützige GmbH oder UG eine Spende, buchst du sie als [Spende (erhalten)](#spende-und-zuschuss).
 
 **Mahngebühren und Verzugszinsen an Lieferanten:** Zahlst du sie mit der Rechnung, teilst du die Abbuchung mit **Aufteilen** auf den Beleg und „Mahngebühren an Lieferanten (gezahlt)“ bzw. Verzugszinsen auf. Beides ist Aufwand ohne Vorsteuer, weil kein Entgelt für eine Leistung; die Zinsen stehen in der EÜR als übrige Schuldzinsen (§ 4 Abs. 4a EStG).
+
+**Eigenes Konto:** Bei Privat, Zinserträgen und Verzugszinsen an Lieferanten steht das Feld da, sobald du ein passendes [eigenes Konto](buchhaltung.md#eigene-zins--und-privatkonten) angelegt hast, auch je Teil einer Aufteilung. Bei Darlehen gilt das Zinskonto am [Darlehen](bank-steuern-darlehen.md#darlehen).
 
 **Notiz:** Beim Buchen, auch je Teil einer Aufteilung, kannst du unter **Notiz (optional)** bis zu 200 Zeichen festhalten, etwa wofür gezahlt wurde. Unter **Zugeordnet** ergänzt oder änderst du sie später (**Notiz hinzufügen**, **Notiz ändern**), auch in abgeschlossenen Jahren, denn die Buchung bleibt unverändert; ein leeres Feld entfernt sie. Beim Geldtransit steht eine beim Buchen eingetragene Notiz an der Zuordnung des gewählten Umsatzes. Jede Änderung steht im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll). Nach dem Aufheben ist sie nur noch zu lesen und geht nicht auf eine neue Zuordnung über. Die Notiz steht im Jahresarchiv in `bank/zuordnungen.csv` und im [DATEV-Buchungstext](exporte.md), nicht im Journal.
 

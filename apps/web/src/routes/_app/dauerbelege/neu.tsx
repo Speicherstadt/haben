@@ -1,7 +1,7 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { ActionBar } from "../../../components/ActionBar.tsx";
 import { DAUERBELEG_FORM_ID, DauerbelegForm } from "../../../components/DauerbelegForm.tsx";
 import { Icon } from "../../../components/Icon.tsx";
@@ -9,6 +9,7 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { dauerbelegFormData } from "../../../lib/dauerbeleg.ts";
 import { type DauerbelegValues, leererDauerbeleg } from "../../../lib/dauerbeleg-werte.ts";
 import { formatDate } from "../../../lib/format.ts";
+import { textInAdresse } from "../../../lib/text-in-adresse.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegForm, pruefeVorlagegrundlagen, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
 
@@ -18,9 +19,9 @@ export const Route = createFileRoute("/_app/dauerbelege/neu")({
    * Eine zu lange Kennung scheitert nicht an der Suche, sondern an derselben Prüfung wie jeder Unsinn
    */
   validateSearch: z.object({
-    beleg: z.union([z.string(), z.number()]).transform(String).optional(),
+    beleg: z.optional(textInAdresse(z.string())),
     /** umsatz: aus der regelmäßigen Abbuchung vorbelegen, zu der dieser Umsatz gehört (#4063); sonst wie `beleg` */
-    umsatz: z.union([z.string(), z.number()]).transform(String).optional(),
+    umsatz: z.optional(textInAdresse(z.string())),
   }),
   loaderDeps: ({ search }) => ({ beleg: search.beleg ?? null, umsatz: search.umsatz ?? null }),
   loader: ({ deps }) => getDauerbelegForm({ data: deps }),

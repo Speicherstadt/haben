@@ -67,6 +67,21 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
   },
   // Kassenbuch (cashBookCsv): Einnahme und Ausgabe sind je Zeile eine von beiden, die andere bleibt leer; der Anfangsbestand hat nur den Bestand
   { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand", "Umsatzsteuer"], daten: ["Datum", "Erfasst"] },
+  {
+    pfad: /^fahrtenbuch\/privatanteil\.csv$/,
+    zahlen: [
+      "Laufende Kosten mit Vorsteuer",
+      "Laufende Kosten ohne Vorsteuer",
+      "Leasing mit Vorsteuer",
+      "Leasing ohne Vorsteuer",
+      "AfA",
+      "Anschaffungskosten für die Umsatzsteuer",
+      "Entnahme",
+      "Bemessungsgrundlage",
+      "Umsatzsteuer",
+    ],
+    daten: ["Buchungsdatum"],
+  },
   { pfad: /^fahrtenbuch\/[^/]+\.csv$/, zahlen: [], daten: ["Beginn", "Ende", "Erfasst am", "Storniert am"] },
 ];
 

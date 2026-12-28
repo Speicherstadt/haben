@@ -96,7 +96,7 @@ const JOBS: ScheduledJob[] = [
     run: async () => {
       const result = await runDueArchiveDeliveries();
       if (result && (result.uebertragen > 0 || result.fehler > 0))
-        console.log(`Ablage im Archiv: ${result.uebertragen} Rechnungen übertragen, ${result.fehler} fehlgeschlagen`);
+        console.log(`Ablage im Archiv: ${result.uebertragen} Dokumente übertragen, ${result.fehler} fehlgeschlagen`);
       return !result?.fehler;
     },
   },

@@ -55,6 +55,7 @@ vi.mock("../modules/bank/index.ts", () => ({
   listenGrenze: vi.fn(),
   updateAccount: vi.fn(),
   reverseAllocation: vi.fn(),
+  reverseAllocationSchema: {},
   splitSchema: {},
   transactionDetail: mocks.transactionDetail,
   transferSchema: {},

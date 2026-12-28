@@ -4751,8 +4751,99 @@
     {
       "idx": 678,
       "version": "7",
-      "when": 1798450548788,
-      "tag": "0678_lohn_dienstwagen",
+      "when": 1798447766033,
+      "tag": "0678_ablage_eingang",
+      "breakpoints": true
+    },
+    {
+      "idx": 679,
+      "version": "7",
+      "when": 1798447797868,
+      "tag": "0679_ablage_eingang_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 680,
+      "version": "7",
+      "when": 1798449841809,
+      "tag": "0680_gutschriften",
+      "breakpoints": true
+    },
+    {
+      "idx": 681,
+      "version": "7",
+      "when": 1798449866584,
+      "tag": "0681_gutschriften_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 682,
+      "version": "7",
+      "when": 1798457166012,
+      "tag": "0682_nachlass_dritter",
+      "breakpoints": true
+    },
+    {
+      "idx": 683,
+      "version": "7",
+      "when": 1798474287964,
+      "tag": "0683_fahrtenbuch_buchungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 684,
+      "version": "7",
+      "when": 1798474315361,
+      "tag": "0684_fahrtenbuch_buchungen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 685,
+      "version": "7",
+      "when": 1798476019203,
+      "tag": "0685_weiterberechnungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 686,
+      "version": "7",
+      "when": 1798476046653,
+      "tag": "0686_weiterberechnungen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 687,
+      "version": "7",
+      "when": 1798477572337,
+      "tag": "0687_zins_privatkonten",
+      "breakpoints": true
+    },
+    {
+      "idx": 688,
+      "version": "7",
+      "when": 1798479153547,
+      "tag": "0688_referenzen_en16931",
+      "breakpoints": true
+    },
+    {
+      "idx": 689,
+      "version": "7",
+      "when": 1798483531491,
+      "tag": "0689_textbausteine_sevdesk_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 690,
+      "version": "7",
+      "when": 1798485218563,
+      "tag": "0690_store_covered_to",
+      "breakpoints": true
+    },
+    {
+      "idx": 691,
+      "version": "7",
+      "when": 1798492871678,
+      "tag": "0691_lohn_dienstwagen",
       "breakpoints": true
     }
   ]

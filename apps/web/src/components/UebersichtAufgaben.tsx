@@ -65,13 +65,19 @@ export function mindestbestandAufgaben(w: Unterschreitung | null): Todo[] {
   ];
 }
 
+type UebersichtFrist = { titel: string; datum: string; link: string };
+
+/** Freigaben zum Kontoabruf kommen schon vor ihrem Ablauf mit den überfälligen Fristen (`ueberfaelligeFristen`) */
+const laeuftNoch = (frist: UebersichtFrist) => daysUntil(frist.datum) >= 0;
+
 /**
  * Überfällige Fristen wie auf der Seite Fristen (#2103), ohne die Voranmeldung des Zeitraums, die eine eigene Aufgabe hat:
  * eine mit ihrem Titel und direkt zu ihrer Seite, mehrere als ein Eintrag mit Zahl und der ältesten, der zu den Fristen
  * führt (DESIGN.md › Kennzahlen). `weitere`, wenn die Voranmeldung des Zeitraums selbst überfällig ist.
  */
-export function fristAufgaben(fristen: { id: string; titel: string; datum: string; link: string }[], weitere: boolean): Todo[] {
-  const aelteste = [...fristen].sort((a, b) => a.datum.localeCompare(b.datum))[0];
+export function fristAufgaben(alle: UebersichtFrist[], weitere: boolean): Todo[] {
+  const fristen = alle.filter((f) => !laeuftNoch(f)).sort((a, b) => a.datum.localeCompare(b.datum));
+  const aelteste = fristen[0];
   if (!aelteste) return [];
   const gemeinsam = { id: "fristen-ueberfaellig", frist: aelteste.datum, tone: "warn", to: "/fristen" } as const;
   if (fristen.length === 1)
@@ -150,19 +156,24 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
   ];
 }
 
-/**
- * Verträge, die sich nur noch in den nächsten 30 Tagen kündigen lassen (#4050), der früheste zuerst. Einer führt zu seiner Vorlage,
- * mehrere sind wie die überfälligen Fristen ein Eintrag
- */
-export function vertragAufgaben(fristen: { titel: string; datum: string; detail: string; link: string }[]): Todo[] {
+/** Was in den nächsten 30 Tagen ansteht, das Früheste zuerst: Eins führt zu seiner Seite, mehrere sind wie die überfälligen Fristen ein Eintrag */
+function baldAufgaben<T extends UebersichtFrist>(id: string, fristen: T[], mehrere: string, detail: (wann: string, frist: T) => string): Todo[] {
   const [erste] = fristen;
   if (!erste) return [];
   const tage = daysUntil(erste.datum);
-  const gemeinsam = { id: "vertraege-kuendigen", frist: erste.datum, tone: tage <= 7 ? "warn" : "info", to: "/fristen" } as const;
+  const gemeinsam = { id, frist: erste.datum, tone: tage <= 7 ? "warn" : "info", to: "/fristen" } as const;
   const wann = `${relativeDays(tage)} (${formatDate(erste.datum)})`;
-  if (fristen.length === 1) return [{ ...gemeinsam, title: erste.titel, detail: `${wann} · ${erste.detail}`, action: "Öffnen", href: erste.link }];
-  return [{ ...gemeinsam, title: `${fristen.length} Verträge bald zu kündigen`, detail: `Zuerst ${wann}: ${erste.titel}`, action: "Ansehen" }];
+  if (fristen.length === 1) return [{ ...gemeinsam, title: erste.titel, detail: detail(wann, erste), action: "Öffnen", href: erste.link }];
+  return [{ ...gemeinsam, title: `${fristen.length} ${mehrere}`, detail: `Zuerst ${wann}: ${erste.titel}`, action: "Ansehen" }];
 }
+
+/** Verträge, die sich nur noch in den nächsten 30 Tagen kündigen lassen (#4050) */
+export const vertragAufgaben = (fristen: (UebersichtFrist & { detail: string })[]): Todo[] =>
+  baldAufgaben("vertraege-kuendigen", fristen, "Verträge bald zu kündigen", (wann, frist) => `${wann} · ${frist.detail}`);
+
+/** Freigaben zum Abruf bei Bank oder Zahlungsdienstleister, die in den nächsten 30 Tagen ablaufen (#4221) */
+export const freigabeAufgaben = (fristen: UebersichtFrist[]): Todo[] =>
+  baldAufgaben("freigaben-erneuern", fristen.filter(laeuftNoch), "Freigaben bald zu erneuern", (wann) => `Läuft ${wann} ab`);
 
 /**
  * Anders abgebucht als im Dauerbeleg (#4053), bis Beleg oder Dauerbeleg angepasst ist. Ein Umsatz steht mit beiden Beträgen

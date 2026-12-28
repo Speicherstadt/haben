@@ -56,7 +56,7 @@ export function vermerkeAbgabe(actor: string, returnId: string, input: VermerkIn
     if (!vatReturn) throw new VatError("Anmeldung nicht gefunden.");
     const sendProblem = vatReturnSendProblem(vatReturn);
     if (sendProblem) throw new VatError(sendProblem);
-    const problem = vermerkProblem(input, vatReturn, heute) ?? (vatReturn.berichtigt ? null : periodProblem(await loadFrequencies(), vatReturn));
+    const problem = vermerkProblem(input, vatReturn, heute) ?? (vatReturn.berichtigt ? null : await periodProblem(await loadFrequencies(), vatReturn));
     if (problem) throw new VatError(problem);
     const transferTicket = input.transferTicket.trim();
     const [usedTicket] = await db

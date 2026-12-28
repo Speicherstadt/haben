@@ -36,7 +36,14 @@ Die Umsatzrendite in EÜR-Jahren rechnet ohne Umsatzsteuer und Vorsteuer, denn d
 Darüber weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf dorthin, wo es sich beheben lässt:
 
 - offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege ohne Vorlagegrundlage (nicht abgelegt, nicht in eine Vorlage übernommen) und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
-- „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören.
+- „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören. Als Ende zählt der letzte Auszug oder Umsatz, außerdem:
+    - beim [Abruf](bank-zahlungsdienstleister.md#verbindungen-über-die-api) von Stripe, PayPal und eBay und beim [Abruf von Etsy](bank-zahlungsdienstleister.md#etsy-zahlungsverlauf-über-die-api) der Tag vor dem letzten gelungenen Abruf;
+    - bei [Google Play und dem App Store](bank-zahlungsdienstleister.md#google-play-und-app-store), die nur einmal im Monat buchen, erwartet die BWA den Bericht des letzten abgeschlossenen Monats; im laufenden Monat steht kein Hinweis. Fehlt er, auch weil der Monat keine Verkäufe hatte, erscheint der Hinweis, bis ein späterer Bericht kommt (beim App Store nach gelungenem Abruf höchstens drei Monate lang, siehe unten);
+    - beim App Store zählt zusätzlich, was der Abruf lückenlos an seinen bisherigen Stand anschließend geholt hat. Einen Monat ohne Bericht gibt er nach drei Monaten auf:
+
+        - Der Hinweis kann auch mit Bericht erscheinen, solange der Abruf fehlschlägt oder auf einen älteren Monat ohne Bericht wartet, denn Apples Fiskalmonat kann einige Tage vor dem Monatsende enden.
+        - Wählst du später einen späteren ersten Berichtsmonat, rechnet Haben die Monate davor nicht als geholt: Der Hinweis bleibt, bis ein Bericht eines späteren Monats kommt. Holen lässt sich das Fehlende nur, indem du den ersten Berichtsmonat wieder früher wählst.
+        - Ohne bisherigen Stand (neuer Zugang, andere Vendor-Nummer, Update von einer Version ohne diese Prüfung) gilt der gewählte erste Monat als Anfang; was davor fehlt, erkennt Haben nicht.
 
 Der Knopf **Zu den Belegen** zeigt genau die offenen Belege, die der Hinweis zählt: mit Belegdatum im Zeitraum und ohne Datum, ohne Vorlagegrundlagen.
 
@@ -46,7 +53,7 @@ Anders als die EÜR zählt die BWA nicht abziehbare Ausgaben (30 % der Bewirtung
 
 Ein Klick auf eine Zeile mit Beträgen zeigt darunter, was darin steht: die Zahlungen mit Datum, Betrag und Link zur Rechnung oder zum Beleg, die Abschreibungen je Anlage. Die Kontonummer führt zum Kontenblatt; das zeigt die Buchungen nach Buchungsdatum, nicht nach Zahlung.
 
-Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach Kontakt (Kunde der Rechnung bzw. Lieferant des Belegs), bei Abschreibungen und Privatnutzung nach Anlage bzw. Fahrzeug, die fünf größten einzeln, der Rest als „übrige“. Zusammen ergeben sie genau die Abweichung der Zeile. **neu** heißt: im Vergleich keine Zahlung mit dem Kontakt, **weggefallen**: jetzt keine, sonst **gestiegen** oder **gesunken**. Die Spalte „Vorgänge“ zeigt Anzahl und Betrag je Zahlung („3 × 240,00 € statt 1 × 90,00 €“). Vorgänge ohne Kontakt stehen beim Kontakt mit gleichem Namen oder gleicher USt-IdNr., sonst unter „Ohne Kontakt“.
+Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach Kontakt (Kunde der Rechnung bzw. Lieferant des Belegs), bei Abschreibungen und Privatnutzung nach der 1-%-Regel nach Anlage bzw. Fahrzeug, die fünf größten einzeln, der Rest als „übrige“. Zusammen ergeben sie genau die Abweichung der Zeile. **neu** heißt: im Vergleich keine Zahlung mit dem Kontakt, **weggefallen**: jetzt keine, sonst **gestiegen** oder **gesunken**. Die Spalte „Vorgänge“ zeigt Anzahl und Betrag je Zahlung („3 × 240,00 € statt 1 × 90,00 €“). Vorgänge ohne Kontakt stehen beim Kontakt mit gleichem Namen oder gleicher USt-IdNr., sonst unter „Ohne Kontakt“.
 
 Ein KI-Assistent liest dieselbe Auswertung samt „Warum?“ über das Werkzeug `bwa` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
 
@@ -69,7 +76,7 @@ Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf
 - GWG, Computer und Software und Elektrofahrzeuge im ersten Jahr: alles im Monat der Anschaffung. Elektrofahrzeuge ab dem zweiten Jahr: gleichmäßig auf die Monate, im Jahr des Abgangs bis zum Abgangsmonat.
 - Sammelposten: das Fünftel des Jahres gleichmäßig auf die Monate, im ersten Jahr ab dem Monat der Anschaffung.
 - Sonder-AfA und die Minderung durch einen Investitionsabzugsbetrag (§ 7g EStG) stehen dort, wo sie gebucht werden: im Dezember bzw. am Tag des Abgangs.
-- Restbuchwert und Entnahme einer Anlage stehen am Tag des Abgangs, die Privatnutzung eines Fahrzeugs in jedem Monat. In EÜR-Jahren gilt das auch für [gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) vor dem Buchen; bis dahin führt der Drilldown zum Fahrzeug, danach zur Buchung.
+- Restbuchwert und Entnahme einer Anlage stehen am Tag des Abgangs, die Privatnutzung eines Fahrzeugs in jedem Monat, der [Privatanteil laut Fahrtenbuch](fahrtenbuch.md#privatanteil-buchen) am letzten Tag seines Zeitraums. In EÜR-Jahren gilt das auch für [gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) vor dem Buchen; bis dahin führt der Drilldown zum Fahrzeug, danach zur Buchung.
 
 Ist das Jahr gebucht, verteilt die BWA die gebuchte AfA ebenso; weicht sie vom Plan ab, steht der Unterschied am Tag der Buchung. AfA, die ohne Anlage von Hand gebucht ist, bleibt an ihrem Tag.
 

@@ -22,6 +22,7 @@ export const SCHICHTEN = [
   "rechnungen",
   "ablage",
   "leistungen",
+  "weiterberechnung",
   "vollstaendigkeit",
   "umsatzsteuer",
   "lohn",

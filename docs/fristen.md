@@ -22,6 +22,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 | Einkommensteuer-Vorauszahlung | 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG) | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
 | Einspruchsfrist | ein Monat nach Bekanntgabe eines Bescheids aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) | der Bescheid [als geprüft abgehakt](finanzamt.md#als-geprüft-abhaken) ist; die Frist selbst läuft weiter |
 | ELSTER-Zertifikat | „Gültig bis“ des hochgeladenen Zertifikats | ein neues Zertifikat hochgeladen ist |
+| Freigabe zum [Kontoabruf](bank.md#automatischer-abruf) | Ablauf der Freigabe bei der Bank (Enable Banking) oder beim Zahlungsdienstleister, wenn er einen nennt | neu angemeldet |
 | [Beitragsnachweis](lohn.md#beitragsnachweis) für Minijobs je Monat | Tag vor dem fünftletzten Bankarbeitstag des Monats (§ 23 Abs. 1 und § 28f Abs. 3 SGB IV) | im Portal vermerkt |
 | [An-, Ab- und Jahresmeldung](lohn.md#meldungen) für Minijobs | Zahltag der nächsten Abrechnung, spätestens sechs Wochen nach Beginn oder Ende bzw. am 15. Februar (§§ 6, 8 und 10 DEÜV) | im Portal vermerkt |
 
@@ -30,7 +31,7 @@ Ausnahmen und Einzelheiten:
 - **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet. Eine stornierte Eröffnungsbuchung zählt für beides nicht. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
 - **Voranmeldung:** keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
-- **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist (§ 18 Abs. 3 UStG).
+- **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist, auch wenn du sie [wegen selbst geschuldeter Steuer](jahreserklaerung.md#umsatzsteuererklärung) abgeben musst.
 - **Lohn:** Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung erst für Zeiträume mit festgeschriebenen Abrechnungen, die SV-Meldungen ab dem ersten Lohnlauf in Haben. Für die Anmeldung gilt die [Einschränkung für Zahltage 2025](lohn.md#lohnsteuer-anmeldung). Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
 - **Beitragsnachweis:** Er muss zwei Arbeitstage vor der Fälligkeit am drittletzten Bankarbeitstag um 0 Uhr vorliegen; Bankarbeitstage ohne die Feiertage aller Länder und ohne 24. und 31. Dezember.
 - **Einkommensteuer-Vorauszahlung:** Unter 400 € im Jahr oder 100 € je Termin setzt das Finanzamt keine fest (§ 37 Abs. 5 EStG). Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) „Keine Einkommensteuer-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
@@ -89,7 +90,7 @@ Ob eine Klausel wirksam ist und in welcher Form du kündigen musst, prüft Haben
 
 **Kalender-Abo einrichten** erzeugt einen geheimen Link, den du in deinem Kalender abonnierst (iPhone: Einstellungen › Kalender › Accounts › Kalenderabo; Android über Google Kalender im Browser › Weitere Kalender › Per URL; Thunderbird, Outlook). Jede offene Frist ist ein ganztägiger Termin mit Erinnerung drei Tage vorher und am Morgen des Tages; Erledigtes verschwindet beim nächsten Abgleich. [Vertragsfristen](#vertragsfristen) tragen die Kategorie „Vertragsfrist“.
 
-- Den Link zeigt Haben nur beim Erzeugen; gespeichert ist nur sein SHA-256-Hash. Wer den Link kennt, sieht deine Fristen, auch die Namen in ihnen, etwa von Verträgen, Lieferanten und Kunden, sonst nichts.
+- Den Link zeigt Haben nur beim Erzeugen; gespeichert ist nur sein SHA-256-Hash. Wer den Link kennt, sieht deine Fristen, auch die Namen in ihnen, etwa von Verträgen, Lieferanten, Kunden und Banken, sonst nichts.
 - Einen Link erzeugst du nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
 - **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet das Abo ab. Beides fragt vorher nach, denn jeder Kalender muss danach neu abonnieren.
 - Manche Kalender übernehmen Erinnerungen aus Abos nicht (etwa Google); dort stellst du sie für den abonnierten Kalender selbst ein.
@@ -103,6 +104,8 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 - morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail, [Vertragsfristen](#vertragsfristen) in einem eigenen Abschnitt.
 
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte.md#ust-idnr-beim-bzst-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
+
+Ebenso steht ein Kontoabruf über Enable Banking, FinTS oder Vivid in der Mail, der seit zwei Tagen fehlschlägt, und gleich einer, für den die Bank eine TAN verlangt. Die Mail nennt Bank und Status, den Grund das [Abrufprotokoll](bank.md#verbindungen) unter **Einstellungen › Bank**. Jede Störung meldet Haben einmal, und noch einmal, wenn es danach ohne dich nicht weitergeht, etwa weil die Bank eine TAN verlangt. Nach einem gelungenen Abruf zählt die nächste als neue.
 
 Fällt der erwartete Kontostand in den nächsten 13 Wochen unter den [Mindestbestand](liquiditaet.md#mindestbestand), nennt jede Erinnerung den ersten Tag mit Stand, Fehlbetrag und Link auf die Liquiditätsvorschau; eine eigene Mail schickt Haben dafür nicht.
 

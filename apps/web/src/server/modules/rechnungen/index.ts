@@ -5,7 +5,8 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
-export { cancelledIds } from "./cancelled-invoices.ts";
+export { cancelledIds, onValidInvoice } from "./cancelled-invoices.ts";
+export { customerDraft } from "./customer-draft.ts";
 export { factoringSchema } from "./factoring.ts";
 export {
   addInvoiceAttachment,
@@ -160,13 +161,13 @@ export { NullsatzError } from "./nullsatz.ts";
 export { EuSchwelleError, euSchwelleLaufendesJahr, euSchwellenStand, type EuSchwellenStandMitRechnungen } from "./eu-schwelle.ts";
 export { abschlagLinks, abzugVeraltet, anzahlungsAbzuege, deductedRefs, deductionIds, type GezeigterAbzug, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
-export { arbeitsanteilIssues } from "./draft-line.ts";
+export { arbeitsanteilIssues, invoiceDraftLineSchema } from "./draft-line.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
 export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
 export { bezahltMelden } from "./webhook-bezahlt.ts";
 export { rechnungZahlungen, zahlungMelden, type Zahlungszeile } from "./webhook-zahlung.ts";
-export { buyerFrom, sellerFrom } from "./invoice-document.ts";
+export { buyerFrom, draftSeller, enteredLines, sellerFrom } from "./invoice-document.ts";
 export { assertCustomer, createDraft, deleteDraft, insertDraft, newDraftDefaults, updateDraft } from "./invoice-drafts.ts";
 export { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 export { finalizeExternalDraft, type ExternalFinalizeResult, type Versand } from "./external-finalize.ts";
@@ -269,6 +270,8 @@ export {
 export { recurringPreview, type RecurringPreviewInput, recurringPreviewSchema } from "./recurring-preview.ts";
 export { recurringKuendigungAbhaken, recurringKuendigungOeffnen } from "./recurring-kuendigung.ts";
 export { recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
+export { referenceFieldsSchema } from "./order-references.ts";
+export { referenzenFuerNeuenKunden } from "./kontakt-referenzen.ts";
 export { lastFinalizedByCircle, startRunning, type NumberKind } from "./number-counter.ts";
 export {
   InvoiceSettlementError,

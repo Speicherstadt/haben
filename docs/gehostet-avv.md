@@ -2,7 +2,7 @@
 title: "Auftragsverarbeitung für Haben Cloud"
 description: >-
   Der Vertrag zur Auftragsverarbeitung für Haben Cloud steht auf haben.cloud.
-# Leitet auf die neue Adresse weiter, damit alte Links nicht brechen (overrides/main.html)
+# Leitet auf die neue Adresse weiter, damit alte Links nicht brechen
 search:
   exclude: true
 weiterleitung: https://haben.cloud/avv/

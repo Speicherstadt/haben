@@ -3,7 +3,7 @@ import { currentYear, currentMonth, BESCHAEFTIGUNGSARTEN, formatEuro, isKapitalg
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { AbrechnungKarte } from "../../../components/lohn/AbrechnungKarte.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { formatDate } from "../../../lib/format.ts";
@@ -26,7 +26,10 @@ import { nachPruefung } from "../../../lib/felder-pruefen.ts";
  */
 
 export const Route = createFileRoute("/_app/lohn/")({
-  validateSearch: z.object({ jahr: z.number().int().min(2000).max(2100).optional(), monat: z.number().int().min(1).max(12).optional() }),
+  validateSearch: z.object({
+    jahr: z.optional(z.int().check(z.minimum(2000), z.maximum(2100))),
+    monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
+  }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr ?? currentYear(), monat: search.monat ?? currentMonth().month }),
   loader: async ({ deps }) => {
     const data = { year: deps.jahr, month: deps.monat };

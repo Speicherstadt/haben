@@ -31,7 +31,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { darf, type Rolle } from "../../../lib/rollen.ts";
 import { exportFesthalten } from "./datev-stand.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
-import { DatevExportError, datevJournal, exportZeilen, zeilenJeBuchung } from "./datev-journal.ts";
+import { DatevExportError, datevJournal, exportZeilen, steuerstapel, zeilenJeBuchung } from "./datev-journal.ts";
 
 /** DATEV-Buchungsstapel eines Jahres für die Steuerberatung */
 
@@ -192,6 +192,12 @@ function personenkontenProblem(probleme: string[]): DatevExportError {
   );
 }
 
+/** Liest nur das Journal, ohne Personenkonten zu vergeben oder den Export festzuhalten. */
+export async function datevSteuerVorschau(year: number, zeitraum: string) {
+  const { journal, header } = await grundlage(await loadCompany(), year, new Date(), zeitraum);
+  return steuerstapel(journal, header.kontenrahmen).vorschau;
+}
+
 /** Wer exportiert; festschreiben darf nur eine Rolle mit Zugriff „inhaber“ */
 export interface DatevExporteur {
   id: string;
@@ -212,11 +218,18 @@ export async function datevExport(
   exporteur?: DatevExporteur,
   /** Monat „m3“ oder Quartal „q1“ im Wirtschaftsjahr wie in der Saldenliste; fehlt = das ganze Jahr */
   zeitraum?: string,
+  /** Nur beim Export mit Steuerschlüssel, Stand der angezeigten Ausnahmen. */
+  steuerStand?: string,
 ): Promise<{ bytes: Uint8Array; filename: string; bookings: number; warnings: string[] }> {
   const company = await loadCompany();
   if (!company.datevBeraterNr || !company.datevMandantNr) throw new DatevExportError("Berater- und Mandantennummer fehlen.");
-  const { journal, header, key } = await grundlage(company, year, now, zeitraum);
+  const { journal: original, header, key } = await grundlage(company, year, now, zeitraum);
   const { kontenrahmen } = header;
+  const stapel = steuerStand === undefined ? null : steuerstapel(original, kontenrahmen);
+  if (stapel && stapel.vorschau.stand !== steuerStand) {
+    throw new DatevExportError("Die getrennten Buchungen haben sich geändert. Prüfe die Vorschau erneut.");
+  }
+  const journal = stapel?.entries ?? original;
   let exportEntries: DatevExportEntry[] = journal;
   let verwendet: { rolle: "debitor" | "kreditor"; nummer: number }[] = [];
   if (personenkontenIm(company.datevPersonenkontenAb, year)) {
@@ -241,10 +254,8 @@ export async function datevExport(
     exportEntries = result.entries;
     verwendet = result.verwendet;
   }
-  const { bytes, rows, warnings } = buildDatevBuchungsstapel(
-    { ...header, beraterNr: company.datevBeraterNr, mandantNr: company.datevMandantNr },
-    exportEntries,
-  );
+  const kopf = { ...header, beraterNr: company.datevBeraterNr, mandantNr: company.datevMandantNr };
+  const { bytes, rows, warnings } = buildDatevBuchungsstapel(kopf, exportEntries);
   if (verwendet.length > 0) await festschreiben(exporteur, verwendet, year);
   await exportFesthalten(
     exporteur,

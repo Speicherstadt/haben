@@ -21,7 +21,7 @@ description: >-
 
     ---
 
-    Ein Satz stimmt nicht oder fehlt? Der Stift oben rechts auf jeder Seite öffnet sie auf GitHub zum Bearbeiten; als Titel genügt `Doku: was sich ändert`, den Rest übernehmen wir. Ein Issue genügt auch.
+    Ein Satz stimmt nicht oder fehlt? „Seite bearbeiten“ unter jeder Seite öffnet sie auf GitHub; als Titel genügt `Doku: was sich ändert`, den Rest übernehmen wir. Ein Issue genügt auch.
 
 - :material-flask-outline:{ .lg .middle } **Neue Versionen testen**
 
@@ -175,12 +175,12 @@ bun run typecheck
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run test
 bun run build
 E2E_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_e2e bun run e2e <datei>   # nur neue und berührte Spec-Dateien; ohne Browser von Playwright nur in der CI
-zensical build --strict && python scripts/doku-listen/haben_doku_listen.py site  # wenn docs/ oder mkdocs.yml geändert sind
+(cd website && bun install --frozen-lockfile && bun run build && bun run typecheck && bun run check:dist)  # wenn docs/ oder website/ geändert sind
 ```
 
 **Bei jedem weiteren Push** (Nachbessern, Fixes aus dem Review) `lint` und `typecheck`, dazu nur die Tests, die die neuen Commits treffen:
 
-- neue und geänderte Tests, `vitest related` mit den geänderten Dateien ([Tests](entwicklung.md#tests)), die Spec-Dateien der berührten Seiten, der Doku-Build bei Änderungen in `docs/`;
+- neue und geänderte Tests, `vitest related` mit den geänderten Dateien ([Tests](entwicklung.md#tests)), die Spec-Dateien der berührten Seiten, der Doku-Build bei Änderungen in `docs/` oder `website/`;
 - wählt `vitest related` fast die ganze Suite (etwa bei einer Änderung in `packages/core`), reichen die Tests neben der geänderten Datei und die ihrer direkten Aufrufer;
 - nach einem Rebase ohne Konflikt reichen `lint` und `typecheck`, mit Konflikt kommen die Tests der Dateien mit Konflikt dazu;
 - ist die CI rot, nur die fehlgeschlagenen Tests ([Review](#review), Punkt 5).
@@ -196,7 +196,7 @@ Die ganze Vitest-Suite läuft lokal kein zweites Mal, alle Ende-zu-Ende-Tests la
 | --- | --- |
 | egal was | Selbstprüfung (`beitrag-pruefen`, [Beiträge annehmen](#beiträge-annehmen)) |
 | Code | TDD-Review (`tdd-review`, [Review](#review)) |
-| Markdown, `docs/`, `mkdocs.yml`, `LICENSE` | [Doku-Prüfung](#doku-prüfung) (`doku-pruefen`) |
+| Markdown, `docs/`, `website/src/nav.ts`, `LICENSE` | [Doku-Prüfung](#doku-prüfung) (`doku-pruefen`) |
 | Eingänge von außen (Formular, Server Function, API, Import), Rechte, Geheimnisse, neue Pakete, Workflows, Container | Sicherheitsprüfung (`sicherheit-pruefen`), ein Befund nur mit Angriffstest |
 | sichtbar die Oberfläche | [Bilder vorher und nachher](#was-in-einen-pull-request-gehört) und Design-Prüfung (`design-pruefen`) |
 | fachlich Heikles | Quelle und Gegenrechnung, „OK“ des Maintainers ([Wer mergt was](#wer-mergt-was)) |

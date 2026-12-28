@@ -149,7 +149,7 @@ Darunter legt **Schnellsuche** fest, ob die [Schnellsuche](suche.md) auch Belege
 
 ## Die Übersicht
 
-**Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
+**Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Eine Freigabe zum [Kontoabruf](bank.md#automatischer-abruf), die in den nächsten 30 Tagen abläuft, steht als eigene Aufgabe da. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
 
 Offene [Belege](belege.md) unter **Zu prüfen** stehen dort als „n Belege zu prüfen“ mit „Noch nicht gebucht“ und führen direkt zur Belegliste mit diesem Filter; gibt es keinen, fehlt der Eintrag.
 
@@ -401,6 +401,8 @@ Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet
 Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns. Einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach wie ohne Kleinunternehmerregelung ab, meist mit Umsatzsteuer ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
 
 Fängst du mit Haben als Kleinunternehmer an und warst vorher regelbesteuert, richte Haben zuerst ohne Kleinunternehmerregelung ein und setze den Haken danach in den Firmendaten. Sonst nimmt Haben die Kleinunternehmerregelung auch für die Jahre davor an, und eine Rechnung mit Umsatzsteuer über eine Leistung aus dem Vorjahr lässt sich nicht festschreiben.
+
+Buche Belege aus den Jahren davor, bevor du den Haken setzt. Danach zieht Haben ihre Vorsteuer nicht mehr ab, obwohl sie dir noch zusteht (Abschn. 15.1 Abs. 5 und 6 UStAE); einen [Erwerb aus der EU](belege-ausland.md#grenzen) aus dieser Zeit lehnt es ab.
 
 ### Wechsel zur Regelbesteuerung
 

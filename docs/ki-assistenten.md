@@ -103,7 +103,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | Werkzeug | Liefert |
 | --- | --- |
 | `uebersicht` | aktuelle Voranmeldung mit Zahllast und Fälligkeit, offene und überfällige Rechnungen, Umsatz netto im Monat und im Vormonat (Erlöskonten nach Buchungsdatum wie die Übersicht), Belege zu prüfen, Bankumsätze ohne Zuordnung, ausstehende AfA, Einspruchsfristen, ELSTER-Zertifikat, nächste Fristen |
-| `fristen` | offene Steuerfristen und mit eigener Art die letzten Kündigungstage laufender [Verträge](fristen.md#vertragsfristen), auf Wunsch auch Erledigtes der letzten 60 Tage |
+| `fristen` | offene Steuerfristen und mit eigener Art die letzten Kündigungstage laufender [Verträge](fristen.md#vertragsfristen) und der Ablauf von Freigaben zum Kontoabruf, auf Wunsch auch Erledigtes der letzten 60 Tage |
 | `offene_posten` | offene Forderungen und Verbindlichkeiten mit Summen und Tagen über Fälligkeit |
 | `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten samt Link zur Quelle; `skonto` nimmt Verbindlichkeiten zum Skonto-Termin, `szenario` und `tage` rechnen daneben, dass [ein Kunde später zahlt](liquiditaet.md#szenario-kunde-zahlt-später), `ohnePlanposten` lässt [Planposten](liquiditaet.md#szenario-ohne-planposten) weg |
 | `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe, „nicht mahnen bis“ und dem überfälligen Teil, bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) nur die fehlenden Raten |
@@ -146,7 +146,7 @@ Mit dem Recht `haben:entwuerfe` kommen vier Werkzeuge dazu, für Aufträge wie �
 | `angebot_entwurf_anlegen` | Angebotsentwurf, dazu mit Gültigkeit, optionalen und alternativen Positionen |
 | `angebot_entwurf_aendern` | ändert die genannten Felder eines Angebotsentwurfs, den dieser Zugang angelegt hat |
 
-Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungsziel, Skonto und Format kommen vom Kunden oder aus den Firmendaten. Die Antwort nennt die Summen, was bis zum Festschreiben noch fehlt, und den Link auf den Entwurf. Was die Werkzeuge nicht kennen, etwa Rabatt, Währung oder Zahlungsart, stellst du im Editor ein.
+Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungsziel, Skonto und Format kommen vom Kunden oder aus den Firmendaten. [Bestell- und Vertragsnummer](kontakte.md#bestellung-und-vertrag) nimmt er vom Kunden mit. Die Antwort nennt die Summen, was bis zum Festschreiben noch fehlt, und den Link auf den Entwurf. Was die Werkzeuge nicht kennen, etwa Rabatt, Währung oder Zahlungsart, stellst du im Editor ein.
 
 - **Nichts doppelt:** Der Assistent gibt jedem Entwurf eine Kennung. Wiederholt er den Aufruf, etwa nach einem Verbindungsabbruch, bekommt er den vorhandenen Entwurf zurück.
 - **Nur eigene Entwürfe:** Ein Zugang ändert nur, was er selbst angelegt hat, auch wenn du den Entwurf danach überarbeitet hast. Nach einem neuen Token oder einer neuen Verbindung änderst du ältere Entwürfe in Haben.

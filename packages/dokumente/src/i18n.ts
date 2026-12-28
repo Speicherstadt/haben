@@ -14,6 +14,7 @@ import {
   kalenderjahr,
   datumDeutsch,
 } from "@haben/core";
+import { REFERENZ_TEXTE } from "./i18n-referenzen.ts";
 import type { InvoiceKind, InvoiceVariant } from "./types.ts";
 
 /** Sprache der Belege für den Kunden; XML und Buchhaltung bleiben unverändert */
@@ -75,7 +76,7 @@ export const TEXTS = {
     invoiceRef: "Zu Rechnung",
     deliveryDate: "Lieferdatum",
     deliveryAddress: "Lieferanschrift",
-    orderReferences: { buyerOrder: "Ihre Bestellung", sellerOrder: "Unser Auftrag", despatchAdvice: "Lieferschein" },
+    orderReferences: REFERENZ_TEXTE.de,
     orderTotal: "Auftragssumme",
     confirmationText: "Vielen Dank für Ihren Auftrag. Wir bestätigen ihn mit den oben genannten Positionen und Preisen.",
     received: "Leistung vollständig und ordnungsgemäß erhalten:",
@@ -93,6 +94,12 @@ export const TEXTS = {
     supplierNumber: "Lieferantennummer",
     leitwegId: "Leitweg-ID",
     buyerVatId: "Ihre USt-IdNr.",
+    /** Gutschrift, die der Kunde ausstellt (#1208); Titel in documentTypes */
+    selfBilling: {
+      number: "Gutschriftsnummer",
+      taxNumber: "Ihre Steuernummer",
+      payment: (date: string, account: string | null) => `Den Betrag überweisen wir bis zum ${date}${account ? ` auf Ihr Konto ${account}` : ""}.`,
+    },
     columns: { pos: "Pos.", itemNumber: "Art.-Nr.", description: "Beschreibung", quantity: "Menge", unitPrice: "Einzelpreis", vat: "USt", net: "Netto" },
     grossColumn: "Brutto",
     totalNet: "Summe netto",
@@ -223,7 +230,7 @@ export const TEXTS = {
     invoiceRef: "Invoice",
     deliveryDate: "Delivery date",
     deliveryAddress: "Delivery address",
-    orderReferences: { buyerOrder: "Your order", sellerOrder: "Our order", despatchAdvice: "Delivery note" },
+    orderReferences: REFERENZ_TEXTE.en,
     orderTotal: "Order total",
     confirmationText: "Thank you for your order. We hereby confirm it with the items and prices listed above.",
     received: "Received in full and in good order:",
@@ -241,6 +248,11 @@ export const TEXTS = {
     supplierNumber: "Supplier number",
     leitwegId: "Leitweg ID",
     buyerVatId: "Your VAT ID",
+    selfBilling: {
+      number: "Self-billed invoice number",
+      taxNumber: "Your tax number",
+      payment: (date: string, account: string | null) => `We will transfer the amount${account ? ` to your account ${account}` : ""} by ${date}.`,
+    },
     columns: { pos: "No.", itemNumber: "Item no.", description: "Description", quantity: "Qty", unitPrice: "Unit price", vat: "VAT", net: "Net" },
     grossColumn: "Gross",
     totalNet: "Total net",

@@ -69,7 +69,13 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
         </Field>
         <Bezahlung f={f} data={data} />
         <BelegUmsaetze f={f} data={data} onZuordnen={onZuordnen} />
-        <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
+        <BelegUmsatzsteuer
+          value={f.reverseCharge}
+          onChange={f.chooseReverseCharge}
+          looksLikeReverseCharge={f.looksLikeReverseCharge}
+          // Vor dem Wechsel zum Kleinunternehmer mit Vorsteuer gebucht: Es bleibt bei der Erklärung mit Abzug
+          kleinunternehmer={data.kleinunternehmer && !(data.document.lockedAt && data.document.vorsteuerAbzug)}
+        />
         <Referenzen referenzen={data.referenzen} />
       </EditorHeaderGrid>
     </fieldset>
@@ -109,6 +115,7 @@ const SOURCE_ID = "beleg-ausgelesen";
 
 /** Woher die Felder kommen: „mit KI ausgelesen am 05.11.“; von Hand erfasst und während der Auslesung nichts */
 function extractionSource(data: Detail, running: boolean): string | null {
+  if (data.selfBillingNumber) return "von Haben geschrieben";
   const { extractedBy } = data.document;
   if (!extractedBy || extractedBy === "manuell" || running) return null;
   const woher = extractedBy === "ki" ? "mit KI" : `aus ${extractedBy === "zugferd" ? "ZUGFeRD" : "XRechnung"}`;

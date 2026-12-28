@@ -34,7 +34,7 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
               zahllast: euro(s.voranmeldung.zahllast),
               link: link(s.voranmeldung.pfad),
             }
-          : { zeitraum: s.zeitraum, hinweis: "Kleinunternehmer: keine Voranmeldung" },
+          : { zeitraum: s.zeitraum, hinweis: "Kleinunternehmer: Voranmeldung nur, wenn selbst Steuer geschuldet wird (Werkzeug umsatzsteuer_voranmeldung)" },
         rechnungen: {
           offenSumme: euro(s.rechnungen.offenSumme),
           offenAnzahl: s.rechnungen.offenAnzahl,
@@ -58,7 +58,7 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
     title: "Fristen",
     description:
       "Fristen beim Finanzamt: Voranmeldungen, Jahreserklärungen, Vorauszahlungen, Einspruchsfristen aus Bescheiden und Ablauf des " +
-      "ELSTER-Zertifikats. Dazu mit art=vertrag die letzten Kündigungstage laufender Verträge. Standard: nur offene Fristen; mit alle=true auch Erledigtes der letzten 60 Tage.",
+      "ELSTER-Zertifikats. Mit art=zugang der Ablauf der Freigabe zum Kontoabruf bei Bank oder Zahlungsdienstleister. Dazu mit art=vertrag die letzten Kündigungstage laufender Verträge. Standard: nur offene Fristen; mit alle=true auch Erledigtes der letzten 60 Tage.",
     scope: "haben:lesen",
     input: { alle: z.boolean().default(false).describe("Auch erledigte Fristen zeigen") },
     run: async ({ alle }, { today }) =>

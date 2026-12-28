@@ -4,12 +4,14 @@ import {
   frequencyAt,
   isZmJahr,
   kleinunternehmerAm,
+  lastMonthOfPeriod,
   monthOfDate,
   monthsOfPeriod,
   openFilingPeriods,
   parsePeriodKey,
   periodLabel,
   periodMatchesFrequency,
+  quarterOfMonth,
   settingAt,
   suggestFrequency,
   wechseltZurRegelbesteuerung,
@@ -75,6 +77,12 @@ export async function ersterVoranmeldungszeitraum(today: string, q: Db | Tx = db
   return parsePeriodKey(voranmeldungenAb(await loadCompany(q), await ersterBuchungsmonat(today, q)))!;
 }
 
+/** Kleinunternehmer am Ende eines Monats, wie die Zeiträume in @haben/core danach fragen */
+export async function kleinunternehmerAmMonatsende(q: Db | Tx = db): Promise<(letzterMonat: VatPeriod) => boolean> {
+  const kleinunternehmerAm = await kleinunternehmerHistory(q);
+  return (monat) => kleinunternehmerAm(lastDayOfMonth(monat.year, monat.month));
+}
+
 /**
  * Die abgelaufenen Zeiträume ohne Abgabe ab `voranmeldungenAb`, älteste zuerst, wie bei den Fristen (#2103); leer, wenn alle
  * abgegeben sind. `today` als JJJJ-MM-TT.
@@ -84,9 +92,9 @@ export async function offeneZeitraeume(today: string): Promise<VatPeriod[]> {
     loadFrequencies(),
     ersterVoranmeldungszeitraum(today),
     abgegebeneZeitraeume(),
-    kleinunternehmerHistory(),
+    kleinunternehmerAmMonatsende(),
   ]);
-  return openFilingPeriods(settings, parsePeriodKey(today.slice(0, 7))!, abgegeben, start, (m) => kleinunternehmerAm(lastDayOfMonth(m.year, m.month)));
+  return openFilingPeriods(settings, parsePeriodKey(today.slice(0, 7))!, abgegeben, start, kleinunternehmerAm);
 }
 
 /** Der älteste abgelaufene Zeitraum ohne Abgabe, für /umsatzsteuer; null, wenn alle abgegeben sind */
@@ -173,7 +181,8 @@ export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<
     .select({ id: schema.vatReturns.id, year: schema.vatReturns.year, month: schema.vatReturns.month, status: schema.vatReturns.status })
     .from(schema.vatReturns)
     .where(gte(schema.vatReturns.year, input.year));
-  const conflicts = returns.filter((r) => !periodMatchesFrequency(next, r));
+  const kleinunternehmerAm = await kleinunternehmerAmMonatsende(tx);
+  const conflicts = returns.filter((r) => !periodMatchesFrequency(next, r, kleinunternehmerAm));
   await sendesperrenFreiHalten(
     tx,
     conflicts.map((r) => SPERRE.ustva(r.id)),
@@ -243,10 +252,14 @@ export async function frequencyOverview(year: number, foundedOn: string | null, 
   };
 }
 
-/** Passt der Zeitraum zur Einstellung? Sonst die Meldung für den Nutzer */
-export function periodProblem(settings: readonly VatFrequencySetting[], period: VatPeriod): string | null {
-  if (periodMatchesFrequency(settings, period)) return null;
+/** Passt der Zeitraum zur Einstellung, bei befreiten Kleinunternehmern zum Quartal (#4171)? Sonst die Meldung für den Nutzer */
+export async function periodProblem(settings: readonly VatFrequencySetting[], period: VatPeriod, q: Db | Tx = db): Promise<string | null> {
+  const kleinunternehmerAm = await kleinunternehmerAmMonatsende(q);
+  if (periodMatchesFrequency(settings, period, kleinunternehmerAm)) return null;
   const frequency = frequencyAt(settings, monthsOfPeriod(period)[0]!);
+  const quartal = { year: period.year, month: quarterOfMonth(lastMonthOfPeriod(period).month) };
+  if (frequency === "keine" && kleinunternehmerAm(lastMonthOfPeriod(quartal)))
+    return `Für ${periodLabel(period)} nimmt Haben keine Voranmeldung an: Bei „befreit“ gibst du sie als Kleinunternehmer für das ganze Quartal ab, wenn du selbst Umsatzsteuer schuldest (§ 18 Abs. 4a UStG). Wechsle zum ${periodLabel(quartal)}.`;
   if (frequency === "keine")
     return `Für ${periodLabel(period)} ist keine Voranmeldung eingestellt (befreit). Ändere den Voranmeldungszeitraum, wenn das nicht stimmt.`;
   return `Für ${periodLabel(period)} passt die Voranmeldung nicht zum eingestellten Zeitraum (${frequency === "vierteljaehrlich" ? "vierteljährlich" : "monatlich"}).`;
