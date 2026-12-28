@@ -217,7 +217,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
 | `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |
 | `totals` | `null \| object` | ja | ja | Summenblock; null auf dem Lieferschein |
-| `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz |
+| `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution |
 | `totals.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.rows[].value` | `string` | ja |  | Wert, rechts |
 | `totals.gross` | `object` | ja |  | Gesamtbetrag |
@@ -225,7 +225,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `totals.gross.value` | `string` | ja |  | Wert, rechts |
 | `totals.included` | `null \| object` | nein |  | Bruttopreise: enthaltenes Netto und Umsatzsteuer je Satz; null bei Nettopreisen |
 | `totals.included.label` | `string` | ja |  | Überschrift, z. B. „darin enthalten“ |
-| `totals.included.rows` | `object[]` | ja |  | Enthaltenes Netto und Umsatzsteuer je Satz |
+| `totals.included.rows` | `object[]` | ja |  | Enthaltenes Netto und Umsatzsteuer je Satz, ggf. Kaution |
 | `totals.included.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.included.rows[].value` | `string` | ja |  | Wert, rechts |
 | `totals.euroTax` | `null \| object` | nein |  | Fremdwährung: Umsatzsteuer in Euro (§ 14 Abs. 4 Nr. 8 UStG); null in Euro |

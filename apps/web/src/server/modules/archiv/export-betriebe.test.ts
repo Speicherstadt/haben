@@ -262,7 +262,7 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
       ["Elektroauto", "PV"],
     ]);
     // Hinten, damit ein Einlesen nach Spaltenposition weiter stimmt
-    expect(Object.keys([...verzeichnis.values()][0]!).slice(-2)).toEqual(["ID", "KOST1"]);
+    expect(Object.keys([...verzeichnis.values()][0]!).slice(-3)).toEqual(["ID", "KOST1", "Beleg-IDs nachträglicher Anschaffungskosten"]);
     const buchungen = zeilen(files["buchungen/journal.csv"]).filter((z) => z.Quelle === "Anlage");
     expect(new Set(buchungen.map((z) => verzeichnis.get(z["Quell-ID"]!)?.Bezeichnung))).toEqual(new Set(["Kamera", "Elektroauto"]));
     // Die Privatnutzung trägt keine KOST1; ohne das Verzeichnis stünde sie beim Betrieb für Buchungen ohne KOST1

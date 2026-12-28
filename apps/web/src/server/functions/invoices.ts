@@ -1,6 +1,7 @@
+import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { assistantName } from "../modules/mcp/index.ts";
-import { hoechstensRaten, previousMonthKey } from "@haben/core";
+import { hoechstensRaten, istErtragEltern, previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
   confirmationFrame,
@@ -129,16 +130,19 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
 
 /** Editor-Daten samt offenen Abschlagsrechnungen für die Schlussrechnung */
 async function invoiceEditorContext(role: string, status: "draft" | "final") {
-  const [context, abschlaege, lastFinalized, quotes, kostenstellen] = await Promise.all([
+  const [context, abschlaege, lastFinalized, quotes, kostenstellen, eigeneKonten] = await Promise.all([
     editorContext("rechnung", status, role),
     openAbschlaege(),
     lastFinalizedByCircle(),
     invoiceEditorQuotes(),
     kostenstellenZurWahl(),
+    ownAccountsOverview(),
   ]);
   return {
     ...context,
     kostenstellen,
+    // Aufwandskonten gehören zur Buchhaltung, die „vertrieb“ nicht sieht
+    erloeskonten: eigeneKonten.accounts.filter((konto) => istErtragEltern(konto.parentCategory)),
     abschlaege: abschlaege.map(
       ({
         id,

@@ -92,6 +92,8 @@ Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, öffne unter de
 
 Die Zuordnung steht im Journal und im DATEV-Buchungsstapel. Bei Anzahlungsanforderungen erfolgt sie an der Schlussleistung. Beim [Rechnungsaustausch](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) bleiben die ursprünglichen Kostenstellen fest. Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös zum Festschreiben eine KOST1 mit Sphäre, Anzahlungen erst an der Schlussrechnung.
 
+Hast du [eigene Erlöskonten](buchhaltung.md#eigene-erlöskonten) angelegt, wählst du unter **Erlöskonten** je Position das Konto, auf das ihr Erlös gebucht wird.
+
 | Feld | Werte |
 | --- | --- |
 | Bezeichnung | Name der Position, eine Zeile, z. B. `Beratung Softwarearchitektur`. Pflicht. |
@@ -109,6 +111,18 @@ Der Zeilenbetrag ist Menge mal Einzelpreis, kaufmännisch auf Cent gerundet. Er 
 Über jeder Position steht eine Linie mit ihrer Nummer. Die Reihenfolge änderst du am Griff davor: ziehen oder anklicken und **Nach oben** bzw. **Nach unten** wählen. Am Ende der Linie stehen das Menü `⋯` und der Mülleimer.
 
 In einer Rechnung, einem Angebot, einer Auftragsbestätigung, einer Vorlage für wiederkehrende Rechnungen und einem Lieferschein ohne Auftragsbestätigung kopierst du eine Position über **⋯ → Duplizieren**. Die Kopie lässt sich getrennt bearbeiten. Alternativen bleiben bei ihrer Hauptposition. Endet die ursprüngliche Position mit einer Zwischensumme, steht die Kopie dahinter.
+
+### Kaution
+
+Verlangst du neben der Leistung eine Kaution, etwa bei der Vermietung, leg sie als eigene Position an und wähle **⋯ → Als Kaution berechnen**. Sie zählt nur zum Gesamtbetrag: Miete 100,00 € und 19,00 € Umsatzsteuer, dazu 200,00 € Kaution, ergeben 319,00 €. Als Sicherheit ist sie kein Entgelt für die Leistung ([§ 10 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html)). Haben führt sie deshalb als [Verbindlichkeit](buchhaltung-buchungssaetze.md#rechnung-festschreiben), nicht als Umsatz. Pfand für Verpackungen gehört dagegen zum Entgelt ([Abschn. 10.1 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf)).
+
+- Eine Kaution geht nur in normalen Rechnungen in Euro neben einer Leistung mit positivem Betrag, mit Umsatzsteuer „Regulär“, „Kleinunternehmer“ oder einer steuerfreien Leistung im Inland, nicht in Abschlags- und Schlussrechnungen, Angeboten und wiederkehrenden Rechnungen.
+- Auf die Kaution gibt es keinen Rabatt, ein Gesamtrabatt mindert nur die Leistung. Skonto geht mit Kaution nicht: Entferne vorbelegte Stufen; auch **Skonto gewährt** beim [Ausbuchen](rechnungen-korrigieren.md#ausbuchen) lehnt Haben ab.
+- Eine Teilzahlung zählt anteilig für Leistung und Kaution. GmbH und UG führen vor der Leistung nur den gezahlten Teil der Kaution als Verbindlichkeit ([Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung)).
+- Eine Rechnung mit Kaution lässt sich stornieren und neu ausstellen, aber nicht korrigieren.
+- In der E-Rechnung steht die Kaution als Position ohne Umsatzsteuer mit dem Grund „Kaution, kein Entgelt (§ 10 Abs. 1 UStG)“, Kategorie E: Die Kategorie O für nicht steuerbare Beträge darf nach EN 16931 nicht neben anderen stehen (BR-O-11 bis BR-O-14). Die Summe ohne Umsatzsteuer (BT-109) enthält dort die Kaution.
+
+**Rückzahlung:** Haben bucht sie noch nicht, auch nicht die Verrechnung mit einem Schaden ([#1664](https://github.com/Speicherstadt/haben/issues/1664)). Den Bankumsatz dazu lässt du im [Bankabgleich](bank.md) offen; die Kaution bleibt so lange als Verbindlichkeit stehen.
 
 <a id="überschriften-zwischensummen-und-paketpreise"></a>
 
@@ -173,7 +187,7 @@ Der Editor listet auf, was noch fehlt:
 - Angaben zu den [Pflichtfeldern der Artikel](rechnungen-texte.md#pflichtfelder), etwa die Seriennummer.
 - Umsatzsteuer passt (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)), auch zum Kleinunternehmerstatus.
 - Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
-- Ergeben die Positionen zu 0 % auf „Regulär“ zusammen nicht 0,00 €, fragt Haben nach: Sie zählen als [Umsatz zum Nullsatz](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) (Photovoltaik, Kz 87). Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und wird nicht versendet; diese schreibst du jedes Mal von Hand fest. Ein Storno und die Korrektur einer übernommenen Rechnung fragen nicht.
+- Ergeben die Positionen zu 0 % auf „Regulär“ (ohne [Kaution](#kaution)) zusammen nicht 0,00 €, fragt Haben nach: Sie zählen als [Umsatz zum Nullsatz](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) (Photovoltaik, Kz 87). Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und wird nicht versendet; diese schreibst du jedes Mal von Hand fest. Ein Storno und die Korrektur einer übernommenen Rechnung fragen nicht.
 - Führt die Rechnung deine Umsätze an [Privatkunden in anderen EU-Ländern](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) über 10.000 € im Jahr, fragt Haben nach, denn dann gilt die Umsatzsteuer im Land des Kunden. Danach fragt es bei jeder weiteren, außer bei „EU: Dienstleistung ohne Reverse Charge“. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf auf deine Bestätigung.
 - Eine Rechnung braucht einen positiven Gesamtbetrag, eine Rechnungskorrektur einen negativen. Eine Rechnung nur aus Positionen zu 0,00 € lässt sich deshalb nicht festschreiben.
 - GmbH und UG: Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor einen Hinweis; festschreiben geht trotzdem.
@@ -683,6 +697,7 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Für Ausfuhrlieferungen verwendet Haben die Kundenanschrift einschließlich erkannter oder bestätigter [Sondergebiete](umsatzsteuer-sondergebiete.md). Den Ausfuhrnachweis führst du selbst.
 - Bauleistung (§ 13b UStG) nicht als Abschlags- und Schlussrechnung: Bei Anzahlungen entsteht die Steuer des Kunden schon mit der Zahlung (§ 13b Abs. 4 Satz 2 UStG).
 - Skonto nur vom ganzen Rechnungsbetrag, höchstens drei Stufen, nur in Euro. Keine Zuschläge auf Belegebene; Abschläge auf Belegebene nur als [Gesamtrabatt](#rabatte).
+- [Kautionen](#kaution): Rückzahlung und Verrechnung mit einem Schaden bucht Haben noch nicht.
 - Höchstens 200 Positionen je Rechnung.
 - Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift und Rabatte. Anhänge einer Vorlage hängst du nur in Haben an, nicht über die REST-API, und in die E-Rechnung kommen sie nur, wenn du das am Entwurf einschaltest.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).

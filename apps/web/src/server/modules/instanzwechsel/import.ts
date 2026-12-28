@@ -1,4 +1,4 @@
-import { kategorienMit, type ExpenseCategory } from "@haben/core";
+import { OWN_ACCOUNT_PARENTS } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -56,7 +56,7 @@ const ownAccountSchema = z.object({
   kontenrahmen: z.enum(["SKR03", "SKR04"]),
   account: z.string(),
   name: z.string(),
-  parentCategory: z.enum(kategorienMit("eigenesKonto") as [ExpenseCategory, ...ExpenseCategory[]]),
+  parentCategory: z.enum(OWN_ACCOUNT_PARENTS),
   archivedAt: z.string().min(1).nullable(),
 });
 

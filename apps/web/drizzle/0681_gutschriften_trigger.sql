@@ -19,6 +19,7 @@ LANGUAGE sql IMMUTABLE AS $$
     'annual_submissions',
     'app_versions',
     'archive_files',
+    'asset_additions',
     'audit_hash_since',
     'bank_duplicate_check',
     'bank_duplicate_decisions',

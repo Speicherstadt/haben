@@ -2,6 +2,7 @@ import { notFound } from "@tanstack/react-router";
 import { BELEGKATEGORIEN, betriebeAktiv, kategorieMitKonto, kursUeberfaellig, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
 import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
+import { deliveryForDocument } from "../modules/ablage/index.ts";
 import { z } from "zod";
 import {
   belegeMitGleicherNummer,
@@ -73,7 +74,7 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import { assetsOfDocument, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { documentPageAssets, buchungenZu } from "../modules/buchhaltung/index.ts";
 import { db } from "../db/index.ts";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
@@ -138,6 +139,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // Buchung des Belegs, Freigabe der Vorsteuer (#693) und Storno im Journal (#1855)
       buchungen: result.document.lockedAt ? ((await buchungenZu(["document", "freigabe", "belegzahlung"], [data])).get(data) ?? []) : [],
       sepaTransfers: await documentSepaTransfers(data),
+      // Weitergabe der Datei an das Dokumentenarchiv (#1859)
+      ablage: await deliveryForDocument(data),
       // Zahlungen über die Bank oder bar, je mit dem Weg zum Umsatz bzw. ins Kassenbuch (#2187)
       payments: zeigtZahlungen(result.document, cancellation !== null) ? await documentPaymentList(data) : null,
       // Ohne Zahlung erledigt, etwa mit einer Gutschrift oder einer Aufladung verrechnet: Dann fehlt keine Zahlung mehr
@@ -160,8 +163,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       today: today(),
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
-      // Beim Buchen entstandene Anlagen (#1469), je mit Link im Menü
-      anlagen: await assetsOfDocument(data),
+      // Beim Buchen entstandene (#1469) oder ergänzte Anlagen, je mit Link im Menü, und die zur Wahl (#3938)
+      ...(await documentPageAssets(data, result.document.lockedAt !== null)),
       privateShares: company.privateShares,
       rechtsform: company.rechtsform,
       // GbR: Gesellschafter zur Wahl beim Buchen eines privat bezahlten Belegs oder Privatanteils (#2540)

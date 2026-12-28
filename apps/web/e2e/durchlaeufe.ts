@@ -272,6 +272,7 @@ export const MIT_DATEN_DATEIEN = [
   "dateiauswahl.spec.ts",
   "datumsfelder.spec.ts",
   "einstellungen-export.spec.ts",
+  "erloeskonten.spec.ts",
   "fahrtenbuch.spec.ts",
   "firmenname.spec.ts",
   "formular-dialog.spec.ts",

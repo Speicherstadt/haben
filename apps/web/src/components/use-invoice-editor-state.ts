@@ -158,12 +158,14 @@ function editorProps({ kind, initial, kontext, entwurf, rateInfo = null, attachm
     companySkonto,
     planTemplates,
     kostenstellen = [],
+    erloeskonten = [],
     markenprofile = [],
     ...gemeinsam
   } = kontext;
   return {
     ...gemeinsam,
     kostenstellen,
+    erloeskonten,
     markenprofile,
     kind,
     initial,

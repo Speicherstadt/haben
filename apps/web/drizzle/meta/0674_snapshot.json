@@ -1,5 +1,5 @@
 {
-  "id": "241ea00a-1e9a-41cd-ac8d-8d84d1e1f291",
+  "id": "96b74e62-8947-4711-930b-36d13326df08",
   "prevId": "fc6501c3-4732-436d-b0e2-2f15fb4f97d1",
   "version": "7",
   "dialect": "postgresql",
@@ -15880,6 +15880,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "own_account_id": {
+          "name": "own_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "discount_percent": {
           "name": "discount_percent",
           "type": "integer",
@@ -16044,6 +16050,19 @@
           "tableTo": "cost_centers",
           "columnsFrom": [
             "kost2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoice_lines_own_account_id_own_accounts_id_fk": {
+          "name": "invoice_lines_own_account_id_own_accounts_id_fk",
+          "tableFrom": "invoice_lines",
+          "tableTo": "own_accounts",
+          "columnsFrom": [
+            "own_account_id"
           ],
           "columnsTo": [
             "id"
@@ -26811,119 +26830,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.self_billings": {
-      "name": "self_billings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number_year": {
-          "name": "number_year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number_counter": {
-          "name": "number_counter",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document": {
-          "name": "document",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "self_billings_number_counter": {
-          "name": "self_billings_number_counter",
-          "columns": [
-            {
-              "expression": "number_year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number_counter",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "self_billings_document_id_documents_id_fk": {
-          "name": "self_billings_document_id_documents_id_fk",
-          "tableFrom": "self_billings",
-          "tableTo": "documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "self_billings_number_unique": {
-          "name": "self_billings_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "number"
-          ]
-        },
-        "self_billings_document_id_unique": {
-          "name": "self_billings_document_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "document_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "self_billings_number_counter_positive": {
-          "name": "self_billings_number_counter_positive",
-          "value": "\"self_billings\".\"number_counter\" > 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.sepa_direct_debit_items": {

@@ -28,6 +28,7 @@ Konten und BU-Schlüssel (DATEV-Kontenrahmen SKR03 und SKR04, gültig für 2026)
 | --- | --- | --- | --- |
 | Erlöse 19 % und 7 % | 8400, 8300 | 4400, 4300 | 40 |
 | [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen) 19 % / 7 %, direkt gebucht: eine Zeile mit dem Bruttobetrag | 8603 | 4830 | 3 / 2 ([Steuerschlüssel](https://apps.datev.de/help-center/documents/0907055)) |
+| [Eigenes Erlöskonto](buchhaltung.md#eigene-erlöskonten) | eigene Nummer | eigene Nummer | wie an der Elternkategorie |
 | Sachentnahme | 8910, 8915 | 4620, 4610 (früher auch 4630) | 40 |
 | Private Kfz-Nutzung mit Umsatzsteuer | 8921 | 4645 | 40 |
 | [Entnahme](anlagen.md#entnahme) und [Verkauf](anlagen.md#verkauf) einer Anlage mit 19 % | 8820, 8801 | 4845, 6885 | 40 |
@@ -131,7 +132,7 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | `belege/` | Alle Belege des Jahres als Originaldatei, Name `Datum_Lieferant_Kurz-ID`; `belege.csv` mit Beträgen je Steuersatz, Kategorie und Konto (je Position), Privatanteil, Zahlung, Status, Storno, SHA-256 und ursprünglichem Dateinamen |
 | `belege/bewirtung/`, `belege/bewirtung.csv` | Nur wenn vorhanden: [Bewirtungsbelege](belege-bewirtung.md#bewirtungsbeleg-als-pdf) als PDF, Angaben und Rechnung zusammen; in der CSV alle Fassungen der Angaben mit Zeitpunkt, Person und ob bestätigt |
 | `belege/verrechnungen.csv` | Nur wenn vorhanden: [Verrechnungen von Belegen](belege-bezahlen.md#verrechnen-ohne-zahlung) mit einer Gutschrift oder Aufladung; aufgehobene als Gegenzeile |
-| `anlagen/anlagenverzeichnis.csv` | Anlagenverzeichnis des Jahres je Anlage: Anschaffung, Abschreibung mit Nutzungsdauer, degressivem Satz, Jahr des Wechsels zur linearen AfA und Erinnerungswert (Verzeichnis nach § 7a Abs. 8 EStG), Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang, Buchwert am Jahresende, ob die AfA gebucht ist, bei privat genutzten Fahrzeugen Satz, Bruttolistenpreis, Entnahme und Umsatzsteuer der Privatnutzung, dazu die KOST1 der Anlage |
+| `anlagen/anlagenverzeichnis.csv` | Anlagenverzeichnis des Jahres je Anlage: Anschaffung (Kosten mit den nachträglichen bis zum Jahresende), Abschreibung mit Nutzungsdauer, degressivem Satz, Jahr des Wechsels zur linearen AfA und Erinnerungswert (Verzeichnis nach § 7a Abs. 8 EStG), Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang, Buchwert am Jahresende, ob die AfA gebucht ist, bei privat genutzten Fahrzeugen Satz, Bruttolistenpreis, Entnahme und Umsatzsteuer der Privatnutzung, dazu die KOST1 der Anlage und die Belege nachträglicher Anschaffungskosten |
 | `anlagen/fahrzeuge.csv` | Nur wenn vorhanden: [gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) mit Privatnutzung im Jahr: Antrieb, Satz, Listenpreis, Wahl „Umsatzsteuer auf die Privatnutzung“ (ja oder nein), Zeitraum, „In Haben ab“, Monate, Entnahme, Umsatzsteuer im Jahr, ob gebucht |
 | `pauschalen/pauschalen.csv` | Nur wenn vorhanden: Pauschalen ohne Beleg mit ihren Angaben als Eigenbeleg und ihrer KOST1; Stornos als Gegenzeile |
 | `fahrtenbuch/<Fahrzeug>.csv` und `.pdf` | Nur wenn vorhanden: das [Fahrtenbuch](fahrtenbuch.md) je Fahrzeug mit Einträgen im Jahr, mit Tag der Erfassung, Stornos und Lücken; das PDF nennt auch den betrieblichen Anteil |

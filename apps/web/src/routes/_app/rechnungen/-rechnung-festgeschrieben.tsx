@@ -1,4 +1,4 @@
-import { belegartWorte, formatEuro, positionNumbers } from "@haben/core";
+import { belegartWorte, formatEuro, KORREKTUR_MIT_KAUTION, positionNumbers } from "@haben/core";
 import { useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -245,6 +245,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
         waehrung={invoice.currency}
         preise={invoice.priceMode}
         rest={data.correctionRemainder}
+        gesperrt={data.lines.some((line) => line.kaution) ? `${KORREKTUR_MIT_KAUTION}.` : null}
         onCancel={() => setConfirming(true)}
         onCorrect={onCorrect}
       />

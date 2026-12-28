@@ -1,6 +1,7 @@
 // KOST1 der Folgebuchungen auf eine Rechnung (#484): Gewichte aus den Erlöszeilen ihrer eigenen Buchung im Journal
 
 import {
+  elternkonto,
   folgeKost1,
   invoiceRevenueShares,
   type Erloeswaehrung,
@@ -55,17 +56,19 @@ export interface Ausfall {
  * kommen ihre Erlöse von dort (abgegrenzteErloese).
  */
 async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<BasisPoints, Kost1Betrag[]>> {
-  const rows = await q.execute<{ kontenrahmen: string; account: string; tax_code: string; kost1: string | null; betrag: number }>(sql`
-    select e.kontenrahmen, l.account, l.tax_code, l.kost1, sum(l.credit - l.debit)::bigint as betrag
+  const rows = await q.execute<{ kontenrahmen: string; account: string; parent: string | null; tax_code: string; kost1: string | null; betrag: number }>(sql`
+    select e.kontenrahmen, l.account, o.parent_category as parent, l.tax_code, l.kost1, sum(l.credit - l.debit)::bigint as betrag
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
+      left join own_accounts o on o.kontenrahmen = e.kontenrahmen and o.account = l.account
      where e.source_type = 'invoice' and e.source_id = ${invoiceId} and l.tax_code is not null
-     group by e.kontenrahmen, l.account, l.tax_code, l.kost1`);
+     group by e.kontenrahmen, l.account, o.parent_category, l.tax_code, l.kost1`);
   const gewichte = new Map<BasisPoints, Kost1Betrag[]>();
   for (const r of rows) {
     const kr = r.kontenrahmen as Kontenrahmen;
     const betrag = Number(r.betrag);
-    if (betrag === 0 || !(istRechnungsErloesKonto(kr, r.account) || istAnlagenabgangKonto(kr, r.account))) continue;
+    const konto = elternkonto(kr, r.account, r.parent);
+    if (betrag === 0 || !(istRechnungsErloesKonto(kr, konto) || istAnlagenabgangKonto(kr, konto))) continue;
     const rate = satzZumErloesSchluessel(r.tax_code);
     gewichte.set(rate, [...(gewichte.get(rate) ?? []), { kost1: r.kost1, betrag }]);
   }

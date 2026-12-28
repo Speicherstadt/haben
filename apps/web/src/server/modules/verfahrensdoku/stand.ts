@@ -65,8 +65,8 @@ export interface InstanzStand {
   siegelUmstellung: { am: Date; anzahl: number } | null;
   pruefwertMail: string | null;
   postfach: { username: string; host: string; folder: string; outboundFolder: string | null } | null;
-  /** Ablage festgeschriebener Rechnungen im Archiv: nur der Ursprung der Adresse, Pfad und Anfrage können Kennungen tragen */
-  ablage: { origin: string; since: Date } | null;
+  /** Ablage festgeschriebener Rechnungen und auf Wunsch der Eingangsdokumente im Archiv: nur der Ursprung der Adresse, Pfad und Anfrage können Kennungen tragen */
+  ablage: { origin: string; since: Date; eingangSeit: Date | null } | null;
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
   /**
@@ -160,10 +160,10 @@ async function postfach() {
 async function ablage() {
   const a = schema.archiveTarget;
   const [row] = await db
-    .select({ url: a.url, since: a.since })
+    .select({ url: a.url, since: a.since, incoming: a.incoming, incomingSince: a.incomingSince })
     .from(a)
     .where(and(eq(a.id, 1), eq(a.enabled, true)));
-  return row ? { origin: new URL(row.url).origin, since: row.since } : null;
+  return row ? { origin: new URL(row.url).origin, since: row.since, eingangSeit: row.incoming ? row.incomingSince : null } : null;
 }
 
 async function elster() {

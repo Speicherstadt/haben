@@ -1,4 +1,4 @@
-import { ASSET_KINDS, ASSET_METHODS, CAR_DRIVES, formatDegressiveRate, PAUSCHALE_LABEL } from "@haben/core";
+import { ASSET_KINDS, ASSET_METHODS, CAR_DRIVES, formatDegressiveRate, PAUSCHALE_LABEL, wirtschaftsjahrNummer } from "@haben/core";
 import { and, asc, between, getTableColumns, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { cashBookFiles, cashCountsPdf, cashEntryFiles } from "../bank/index.ts";
@@ -12,6 +12,7 @@ import { EXTENSIONS, safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { groupBy } from "./group-by.ts";
 import { yearEnd, yearStart } from "./jahr.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 
 // Journal, Anlagenverzeichnis, gemietete und geleaste Fahrzeuge, Pauschalen und Kassenbuch des Jahresarchivs
 
@@ -188,6 +189,7 @@ const inAssetsFile = (asset: Awaited<ReturnType<typeof listAssets>>[number], yea
  */
 async function assetsFile(year: number): Promise<ArchiveFile> {
   const codes = new Map((await listCostCenters()).map((c) => [c.id, c.code]));
+  const { wirtschaftsjahrBeginn } = await loadCompany();
   const assetRows: CsvValue[][] = (await listAssets(year))
     .filter((a) => inAssetsFile(a, year))
     .map((a) => [
@@ -196,7 +198,7 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
       ASSET_METHODS[a.method],
       a.account,
       a.acquisitionDate,
-      money(a.cost),
+      money(a.anschaffungskosten),
       a.usefulLifeMonths,
       // Verzeichnis nach § 7a Abs. 8 EStG für die degressive AfA: Satz und Wechsel zur linearen
       a.degressiveRate === null ? "" : formatDegressiveRate(a.degressiveRate),
@@ -220,6 +222,10 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
       a.documentId,
       a.id,
       a.kost1Id && codes.get(a.kost1Id),
+      a.additions
+        .filter((n) => wirtschaftsjahrNummer(n.date, wirtschaftsjahrBeginn) <= year)
+        .map((n) => n.documentId)
+        .join(" "),
     ]);
   return {
     path: "anlagen/anlagenverzeichnis.csv",
@@ -252,6 +258,7 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
         "Beleg-ID",
         "ID",
         "KOST1",
+        "Beleg-IDs nachträglicher Anschaffungskosten",
       ],
       assetRows,
     ),

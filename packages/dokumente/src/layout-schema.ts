@@ -170,10 +170,13 @@ const lieferanschrift = z
 
 const totalsBlock = z
   .strictObject({
-    rows: z.array(row).describe("Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz"),
+    rows: z.array(row).describe("Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution"),
     gross: row.describe("Gesamtbetrag"),
     included: z
-      .strictObject({ label: text("Überschrift, z. B. „darin enthalten“"), rows: z.array(row).describe("Enthaltenes Netto und Umsatzsteuer je Satz") })
+      .strictObject({
+        label: text("Überschrift, z. B. „darin enthalten“"),
+        rows: z.array(row).describe("Enthaltenes Netto und Umsatzsteuer je Satz, ggf. Kaution"),
+      })
       .nullable()
       .optional()
       .describe("Bruttopreise: enthaltenes Netto und Umsatzsteuer je Satz; null bei Nettopreisen"),

@@ -18,7 +18,7 @@ Im Abschnitt **Korrigieren**:
 | Zweck | Hebt die Rechnung vollständig auf. | Mindert den Betrag. |
 | Ergebnis | Stornorechnung mit umgekehrten Vorzeichen, sofort festgeschrieben und gebucht. Festgeschriebene Korrekturen der Rechnung bekommen je ein eigenes Storno. Das Storno einer Schlussrechnung oder Anzahlungsanforderung bei GmbH und UG bucht nichts ([Abschlags- und Schlussrechnung](rechnungen.md#abschlags--und-schlussrechnung)). | Entwurf mit umgekehrten Vorzeichen, den du auf die Minderung kürzt. Die Abzüge einer Schlussrechnung bleiben auf der ursprünglichen Rechnung. |
 | Bestätigung | Im Dialog **Stornieren**. | Festschreiben wie bei einer Rechnung. |
-| Bedingung | – | Der Betrag bleibt negativ. Die Korrekturen zusammen dürfen eine unbezahlte Rechnung nicht ganz aufheben, dafür nimmst du das Storno. Bei einer Schlussrechnung darfst du eine Korrektur über den gesamten Rest festschreiben. Ist ein Teil [ausgebucht](#ausbuchen), mindern Korrekturen die Rechnung höchstens bis auf diesen Teil. Für mehr hebst du zuerst die Ausbuchung auf. |
+| Bedingung | – | Der Betrag bleibt negativ. Die Korrekturen zusammen dürfen eine unbezahlte Rechnung nicht ganz aufheben, dafür nimmst du das Storno. Bei einer Schlussrechnung darfst du eine Korrektur über den gesamten Rest festschreiben. Ist ein Teil [ausgebucht](#ausbuchen), mindern Korrekturen die Rechnung höchstens bis auf diesen Teil. Für mehr hebst du zuerst die Ausbuchung auf. Nicht bei einer Rechnung mit [Kaution](rechnungen.md#kaution). |
 
 **Rechnungskorrektur anlegen** übernimmt alle Leistungen mit umgekehrten Vorzeichen. Möchtest du nur einzelne Leistungen mindern, öffne den Pfeil daneben und wähle **Positionen auswählen**. Markiere die betroffenen Leistungen und klicke auf **Entwurf anlegen**. Menge und Preis kannst du im Entwurf ändern.
 
@@ -28,9 +28,9 @@ Bei einer **Schlussrechnung** findest du unter dem Pfeil auch **Gesamten Restbet
 
 Für den gesonderten Ausweis von Arbeitskosten wähle einzelne Positionen. Bei der Restkorrektur trennst und markierst du die Arbeitskosten selbst im Entwurf.
 
-Bei Kostenstellen auf der Schlussrechnung oder einer festgeschriebenen Korrektur wähle **Positionen auswählen**. Der Entwurf übernimmt die Zuordnungen der ausgewählten Leistungen. Prüfe die Restbeträge und Kostenstellen im Entwurf.
+Bei Kostenstellen oder eigenen Erlöskonten auf der Schlussrechnung oder einer festgeschriebenen Korrektur wähle **Positionen auswählen**. Der Entwurf übernimmt die Zuordnungen der ausgewählten Leistungen. Prüfe die Restbeträge und Zuordnungen im Entwurf.
 
-Unter den Summen siehst du, wie viel nach diesem Entwurf brutto bleibt. Weder netto noch brutto darf der Rechnungsbetrag unter null fallen. Ist der Rest bereits null, ein Teil ausgebucht oder sind Kostenstellen zugeordnet, zeigt Haben am Pfeil, warum du den gesamten Rest nicht übernehmen kannst.
+Unter den Summen siehst du, wie viel nach diesem Entwurf brutto bleibt. Weder netto noch brutto darf der Rechnungsbetrag unter null fallen. Ist der Rest bereits null, ein Teil ausgebucht oder sind Kostenstellen oder eigene Erlöskonten zugeordnet, zeigt Haben am Pfeil, warum du den gesamten Rest nicht übernehmen kannst.
 
 Weist Haben auf einen älteren Entwurf mit übernommenen Abschlägen hin, bleiben diese beim Speichern erhalten. Für eine Teilkorrektur legst du am besten von der Schlussrechnung aus eine neue Korrektur an.
 
@@ -59,7 +59,7 @@ Ein Storno nimmt jeden Beleg genau mit den Beträgen zurück, die auf ihm stehen
 
 ### Rechnung für dieselbe Leistung austauschen
 
-Ändert sich nur der Beleg, nicht die Leistung oder das Entgelt, stornierst du die Rechnung und wählst auf ihrer Seite **Ersatzrechnung erstellen**. Kunde, Leistungszeitraum, Währung, Steuerbehandlung und Beträge je Steuersatz müssen gleich bleiben, bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen auch deren Positionen und Mengen. Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1 und KOST2. Eine Entgeltänderung ist eine Rechnungskorrektur.
+Ändert sich nur der Beleg, nicht die Leistung oder das Entgelt, stornierst du die Rechnung und wählst auf ihrer Seite **Ersatzrechnung erstellen**. Kunde, Leistungszeitraum, Währung, Steuerbehandlung, Beträge je Steuersatz und [Kaution](rechnungen.md#kaution) müssen gleich bleiben, bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen auch deren Positionen und Mengen. Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1, KOST2 und [eigenem Erlöskonto](buchhaltung.md#eigene-erlöskonten). Eine Entgeltänderung ist eine Rechnungskorrektur.
 
 Ist auf dem Storno schon etwas erstattet oder verrechnet, lehnt Haben den Austausch ab, ebenso wenn die Leistung seit dem Storno über die [Auftragsbestätigung](angebote.md#ersatzrechnung-zur-auftragsbestätigung) oder aus einem [Lieferschein](angebote.md#rechnung-aus-lieferscheinen) neu berechnet ist oder ihr Lieferschein nicht mehr gilt.
 
@@ -85,11 +85,13 @@ Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite **Rest ausb
 | --- | --- | ---: | ---: |
 | 8730 Gewährte Skonti bzw. 2400 Forderungsverluste | 4730 bzw. 6930 | netto | |
 | Umsatzsteuer (bei Ist: nicht fällig) | | Steuer | |
+| 1732 Erhaltene Kautionen | 3550 Erhaltene Kautionen | Kaution anteilig | |
 | 1400 Forderungen | 1200 Forderungen | | brutto |
 
 - Bei Soll mindert die Ausbuchung die Voranmeldung des Monats, in dem du ausbuchst; bei Ist zählt ohnehin nur, was bezahlt wurde.
 - Ausbuchungen stehen unter **Ausbuchungen** und lassen sich dort aufheben. Eine Ausbuchung zusammen mit einer Zahlung im Bankabgleich hebst du dort mit der Zuordnung auf, eine mit einer Bareinnahme mit deren Storno im Kassenbuch.
 - Zahlt der Kunde später doch, hebst du die Ausbuchung auf und ordnest die Zahlung zu. Haben bucht die Aufhebung am Tag, an dem du sie vornimmst; bei Soll ist die Steuer im Monat des Zahlungseingangs zu berichtigen (§ 17 Abs. 2 Nr. 1 Satz 2 UStG). Hebe die Ausbuchung deshalb im Monat der Zahlung auf.
+- Mit [Kaution](rechnungen.md#kaution) gibt es kein Skonto; ein Forderungsausfall mindert Leistung und Kaution anteilig.
 - Stornorechnungen lassen sich nicht ausbuchen.
 - Hat sich der ausbuchbare Betrag inzwischen geändert, etwa in einem zweiten Tab, lehnt Haben **Ausbuchen** ab und nennt den neuen.
 

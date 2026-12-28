@@ -376,6 +376,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       // Nummer und Kontenrahmen eines eigenen Kontos ändern sich nie (Trigger 0211): neu anlegen
       await sql`delete from own_accounts`;
       await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values (${kontenrahmen}, ${konto}, 'Software-Abos', 'software', 'test-user')`;
+      const erloeskonto = kontenrahmen === "SKR03" ? "8410" : "4410";
+      await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values (${kontenrahmen}, ${erloeskonto}, 'Erlöse Workshops', 'erloese19', 'test-user')`;
       const zip = await exportierenUndNeu();
       await mailEinrichten();
 
@@ -391,7 +393,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
         rechtsform,
         wirtschaftsjahrBeginn: gmbh ? 10 : 1,
       });
-      expect(nachher.ownAccounts).toEqual([expect.objectContaining({ kontenrahmen, account: konto })]);
+      expect(nachher.ownAccounts).toHaveLength(2);
+      expect(nachher.ownAccounts).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kontenrahmen, account: konto }),
+          expect.objectContaining({ account: erloeskonto, parentCategory: "erloese19" }),
+        ]),
+      );
     },
   );
 

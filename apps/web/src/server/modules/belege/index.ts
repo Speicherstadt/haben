@@ -7,7 +7,6 @@
  */
 export {
   bookDocument,
-  deleteDocument,
   getDocument,
   inputTaxForPeriod,
   queueExtraction,
@@ -18,7 +17,7 @@ export {
   uploadDocument,
 } from "./documents.ts";
 export { dateiAngaben, extractedAt } from "./auslesung-merker.ts";
-export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
+export { ablegenDocument, ablegenZuruecknehmen, deleteDocument, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
 export {
   confirmHospitality,
