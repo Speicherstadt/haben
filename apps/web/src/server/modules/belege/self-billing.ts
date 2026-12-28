@@ -45,6 +45,7 @@ export const selfBillingInputSchema = z.strictObject({
   // Wie beim direkten Buchen: ohne Anlage, Bewirtung und Geschenke, die am Beleg eigene Angaben brauchen
   category: z.enum(DIREKT_AUSGABE_KATEGORIEN),
   priceMode: z.enum(["netto", "brutto"]),
+  intro: z.string().trim().max(2000),
   note: z.string().trim().max(2000),
   lines: z
     .array(invoiceDraftLineSchema.omit({ kost1Id: true, kost2Id: true }).strict())
@@ -136,6 +137,7 @@ async function documentFrom(tx: Tx, company: Company, input: SelfBillingInput, i
     totals,
     ...(priceMode === "brutto" ? { priceMode } : {}),
     ...(input.supplierSmallBusiness ? { taxTreatment: "kleinunternehmer" as const } : {}),
+    ...(input.intro ? { intro: input.intro } : {}),
     ...(input.note ? { note: input.note } : {}),
   };
 }
@@ -174,6 +176,7 @@ async function bookAsDocument(tx: Tx, doc: InvoiceDocument, input: SelfBillingIn
     serviceTo: doc.serviceTo ?? null,
     payment: "bank",
     note: "",
+    statedGross: doc.totals.gross,
     positions: taxes.map((tax) => ({ category: input.category, taxRate: tax.rate, net: tax.base })),
     amounts: taxes.map((tax) => ({ taxRate: tax.rate, net: tax.base, tax: tax.tax })),
   });

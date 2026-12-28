@@ -86,6 +86,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `quote_number_counters` | Letzte Angebotsnummer je Kreis wie bei `invoice_number_counters` | darf nicht sinken, Audit |
 | `order_confirmation_number_counters`, `delivery_note_number_counters` | Letzte Nummer der Auftragsbestätigungen bzw. Lieferscheine je Kreis (Jahr oder durchlaufend), ohne Kreis je Kunde | darf nicht sinken, Audit, TRUNCATE gesperrt |
 | `documents` | Eingangsbelege | gesperrt ab Buchung, Teil des Siegels, Audit |
+| `self_billings` | [Gutschriften an Lieferanten](rechnungen.md#gutschrift-an-einen-lieferanten): Nummer (Zähler je Jahr), Belegdaten als JSON und der gebuchte Beleg mit dem PDF (`document_id`) | nur anhängen, TRUNCATE gesperrt, Audit |
 | `document_amounts` | Beträge eines Belegs je Steuersatz und Vorsteueranteil des Satzes (`vorsteuer_anteil`: im Entwurf die abweichende Angabe, leer = Beleganteil; gebucht der angewandte, leer bei einem gemischten Satz) | gesperrt mit dem Beleg, Audit |
 | `extraction_key` | Zugang der KI-Auslesung aus den Einstellungen (Anthropic, OpenAI, OpenRouter, Ollama oder eigener Dienst; eine Zeile), Schlüssel verschlüsselt in `ciphertext` | Audit ohne den Schlüssel |
 | `recurring_documents` | Dauerbelege mit Positionen, Privatanteil als Entnahmezeile sowie [Laufzeit und Kündigungsfrist](fristen.md#vertragsfristen) des Vertrags | änderbar, Audit; die Belege selbst wie jeder Beleg |

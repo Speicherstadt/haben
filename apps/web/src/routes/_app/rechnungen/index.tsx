@@ -176,6 +176,11 @@ function InvoicesPage() {
                 Ausgangsrechnung hochladen
               </button>
             )}
+            {inhaber && schreiben && (
+              <Link to="/rechnungen/gutschrift" className="btn">
+                Gutschrift an Lieferanten
+              </Link>
+            )}
             {schreiben && (
               <Link to="/rechnungen/neu" className="btn btn-primary">
                 Neue Rechnung

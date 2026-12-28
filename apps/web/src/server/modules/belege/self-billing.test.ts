@@ -61,6 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     paymentTermDays: 14,
     category: "fremdleistung",
     priceMode: "netto",
+    intro: "",
     note: "",
     lines: [{ description: "Gestaltung September", quantity: 10_000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }],
     ...patch,

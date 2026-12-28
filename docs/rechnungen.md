@@ -527,6 +527,20 @@ Was du dabei wissen solltest:
 - **E-Mails:** Unter **E-Mail gescheitert** und **Nicht per E-Mail gesendet** stehen die festgeschriebenen Rechnungen des Laufs ohne erfolgreiche Mail. Von dort sendest du sie nach einer Rückfrage gesammelt nach. Jede Rechnung geht auf diesem Weg höchstens einmal erfolgreich hinaus, stornierte gar nicht.
 - **Fertige Läufe:** Sind alle Entwürfe festgeschrieben, bietet die Auswahl den Lauf nur noch an, solange eine E-Mail gescheitert ist. Nie gesendete Rechnungen sendest du also gleich, oder später einzeln.
 
+## Gutschrift an einen Lieferanten
+
+Rechnest du die Leistung eines anderen ab, etwa die Provision eines Vermittlers oder ein Autorenhonorar, schreibst du die Rechnung für ihn: eine **Gutschrift** ([§ 14 Abs. 2 Satz 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Das müsst ihr vorher vereinbart haben; Haben prüft das nicht. Dein Beleg für den Vorsteuerabzug ist dann sie, der Lieferant schickt keine eigene Rechnung.
+
+1. **Rechnungen › Gutschrift an Lieferanten** öffnen und den Lieferanten wählen. Sein Kontakt braucht Anschrift, E-Mail-Adresse und IBAN.
+2. Hat der Kontakt keine USt-IdNr., die **Steuernummer** eintragen, bei einem Kleinunternehmer dazu **Lieferant ist Kleinunternehmer** anhaken. Beides schlägt Haben beim nächsten Mal vor.
+3. Leistungszeitraum, Zahlungsziel, Kategorie und Positionen ausfüllen, dann **Festschreiben**.
+
+Haben vergibt eine Nummer aus einem eigenen Kreis (`GS-2026-001`), erzeugt das PDF mit ZUGFeRD-XML (Belegart 389) und bucht es als [Beleg](belege.md) mit dem heutigen Datum. Von dort lädst du die Datei herunter und bezahlst sie wie jeden Beleg. **Schick sie dem Lieferanten im selben Voranmeldungszeitraum:** Als Rechnung gilt sie erst, wenn er sie bekommen hat (Abschn. 14.3 Abs. 3 UStAE), vorher steht dir keine Vorsteuer zu.
+
+**Widerspruch oder Fehler:** Widerspricht der Lieferant, gilt die Gutschrift nicht mehr als Rechnung (§ 14 Abs. 2 Satz 6 UStG). Storniere den Beleg. Die Gegenbuchung trägt immer das Datum des Stornos, denn die Vorsteuer entfällt erst in dem Zeitraum, in dem er widerspricht (Abschn. 14.3 Abs. 4 UStAE); storniere deshalb im selben Zeitraum. Wurde die Leistung nie ausgeführt oder ist der Lieferant kein Unternehmer, stand dir die Vorsteuer nie zu; eine schon abgegebene Voranmeldung berichtigst du dann. Eine berichtigte Gutschrift schreibst du neu, mit neuer Nummer.
+
+Noch nicht möglich: Entwürfe, Versand aus Haben, eigenes Nummernformat, XRechnung, Fremdwährung, Anzahlungen, steuerfreie Leistungen und Lieferanten im Ausland.
+
 ## Rechnungen aus einem Fremdsystem
 
 Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine Praxissoftware, übernimmst du sie laufend nach Haben. Übernimm eine Rechnung nur, wenn sie in keinem anderen Programm mehr verbucht wird: Der Erlös steht dann in Haben.
