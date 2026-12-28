@@ -1,8 +1,9 @@
-import { ebilanzPosition, postenForSaldo } from "@haben/core";
+import { addDays, ebilanzPosition, postenForSaldo } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 
 /*
  * Darlehen im Bankabgleich mit Postgres (Roadmap Platz 13, Prüffall 2 aus #312): Auszahlung, Rate aufgeteilt in Tilgung,
@@ -255,6 +256,19 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
     await bank.reverseAllocation(actor, tilgung!.id);
     await bank.reverseAllocation(actor, auszahlung!.id);
     expect((await bank.listLoans())[0]?.balance).toBe(0);
+  });
+
+  it("Auszahlung mit Datum nach heute (vorgemerkt, #2481) lässt sich heute aufheben, solange keine Tilgung sie braucht", async () => {
+    await firma("einzelunternehmen", "SKR03", "ist");
+    const loanId = await darlehen.createLoan(actor, { name: "Hausbank", lender: "bank", term: "ohne", purpose: "betrieb", ...neu });
+    const [jahr, monat, tag] = addDays(today(), 10).split("-");
+    await bank.importStatement(actor, dkbCsv([[`${tag}.${monat}.${jahr!.slice(2)}`, "Hausbank", "Auszahlung", "10.000,00"]]), null);
+    const eingang = await umsatz(10_000_00);
+    await bank.allocate(actor, { kind: "darlehen", transactionId: eingang, amount: 10_000_00, darlehen: { loanId, part: "auszahlung" } });
+    const [auszahlung] = await sql`select id from allocations where loan_part = 'auszahlung'`;
+    await bank.reverseAllocation(actor, auszahlung!.id);
+    expect((await bank.listLoans())[0]?.balance).toBe(0);
+    expect(await salden()).toEqual({});
   });
 
   it("GmbH, SKR03, Soll und SKR04, Ist: Konten mit Restlaufzeitvermerk, Positionen in Bilanz und E-Bilanz", async () => {
