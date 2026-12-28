@@ -29,6 +29,14 @@ export const verbindungsZiel = (verbindungId: string) => ({ to: "/einstellungen"
 
 type AbrufDaten = Pick<Data, "sync" | "fints" | "vivid" | "zahlungsdienstleister">;
 
+/** Die Verbindung zu einem Zugang, unter ihrem Weg; die übrigen sind undefined */
+const verbindungZu = (data: AbrufDaten, z: Zugang) => ({
+  eb: z.art === "enablebanking" ? data.sync.connections.find((c) => c.id === z.verbindungId) : undefined,
+  fints: z.art === "fints" ? data.fints.connections.find((c) => c.id === z.verbindungId) : undefined,
+  vivid: z.art === "vivid" ? data.vivid.connections.find((c) => c.id === z.verbindungId) : undefined,
+  psp: z.art === "psp" ? data.zahlungsdienstleister.verbindungen.find((v) => v.id === z.verbindungId) : undefined,
+});
+
 export function useKontoAbruf(
   data: AbrufDaten,
   {
@@ -56,12 +64,7 @@ export function useKontoAbruf(
   // Etsy ruft in seinem eigenen Abschnitt ab: Bringt das einen neuen Konflikt, stimmt die Meldung nicht mehr
   const wiederOffen = geklaert !== null && konflikteVon(data, geklaert.kontoId).konflikte.length > 0;
 
-  const finde = (z: Zugang) => ({
-    eb: z.art === "enablebanking" ? data.sync.connections.find((c) => c.id === z.verbindungId) : undefined,
-    fints: z.art === "fints" ? data.fints.connections.find((c) => c.id === z.verbindungId) : undefined,
-    vivid: z.art === "vivid" ? data.vivid.connections.find((c) => c.id === z.verbindungId) : undefined,
-    psp: z.art === "psp" ? data.zahlungsdienstleister.verbindungen.find((v) => v.id === z.verbindungId) : undefined,
-  });
+  const finde = (z: Zugang) => verbindungZu(data, z);
 
   /** Ob „Jetzt abrufen“ geht; FinTS nennt den Grund, wenn nicht (an einer anderen Zeile läuft etwas) */
   function abrufbar(z: Zugang): { geht: boolean; grund: { id: string; text: string } | null } {
