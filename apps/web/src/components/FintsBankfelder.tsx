@@ -14,11 +14,13 @@ interface Bank {
 /** Nur die Auswahl setzt beide Felder. Bei manuellen Änderungen darf kein fremder Bankname stehen bleiben. */
 export function FintsBankfelder({
   bank,
+  zugangGeleert,
   onChange,
   fehler,
   busy,
 }: {
   bank: Bank;
+  zugangGeleert: boolean;
   onChange: (bank: Bank) => void;
   fehler: (feld: "blz" | "url") => string | undefined;
   busy: boolean;
@@ -32,9 +34,11 @@ export function FintsBankfelder({
         label="Bank (optional)"
         announceHint
         hint={
-          gewaehlt
-            ? "Bankleitzahl und Adresse sind eingetragen. Du kannst beide ändern."
-            : "Die Suche bleibt im Browser. Fehlt deine Bank, trage die Daten unten ein."
+          zugangGeleert
+            ? "Bankleitzahl oder Adresse geändert. Gib deine Zugangsdaten erneut ein."
+            : gewaehlt
+              ? "Bankleitzahl und Adresse sind eingetragen. Du kannst beide ändern."
+              : "Die Suche bleibt im Browser. Fehlt deine Bank, trage die Daten unten ein."
         }
       >
         {(control) => (

@@ -144,19 +144,25 @@ const meldungenAus = (s: Extract<Schritt, { art: "fertig" }>): Meldung[] => [
 /** Vorgaben für „Zugang ändern“ gelten nur für das bisherige Ziel. */
 function useFintsZugang(vorlage: Verbindung | null) {
   const [bank, setBank] = useState({ blz: vorlage?.bankCode ?? "", url: vorlage?.url ?? "" });
-  const [benutzer, setBenutzer] = useState(vorlage?.login ?? "");
-  const [kundenId, setKundenId] = useState(vorlage?.customerId ?? "");
-  const [pin, setPin] = useState("");
+  const [zugang, setZugang] = useState({ benutzer: vorlage?.login ?? "", kundenId: vorlage?.customerId ?? "", pin: "", geleert: false });
+
+  function eintragen(feld: "benutzer" | "kundenId" | "pin", wert: string) {
+    setZugang((alt) => ({ ...alt, [feld]: wert, geleert: false }));
+  }
 
   function zielAendern(ziel: typeof bank) {
     if (bank.blz === ziel.blz && bank.url === ziel.url) return;
     setBank(ziel);
-    setPin("");
-    setBenutzer("");
-    setKundenId("");
+    // Beim Tippen einer neuen Adresse den Hinweis bis zur ersten neuen Eingabe stehen lassen.
+    setZugang(({ benutzer, kundenId, pin, geleert }) => ({
+      benutzer: "",
+      kundenId: "",
+      pin: "",
+      geleert: geleert || Boolean(benutzer || kundenId || pin),
+    }));
   }
 
-  return { bank, zielAendern, benutzer, setBenutzer, kundenId, setKundenId, pin, setPin };
+  return { bank, zielAendern, zugang, eintragen };
 }
 
 /** Zugang zum Online-Banking; mit vorlage für „Zugang ändern“ schon ausgefüllt, nur die PIN fehlt */
@@ -164,7 +170,8 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
   const connect = useServerFn(connectFints);
   const antwort = useAntwort(onSchritt);
   const today = useHeute();
-  const { bank, zielAendern, benutzer, setBenutzer, kundenId, setKundenId, pin, setPin } = useFintsZugang(vorlage);
+  const { bank, zielAendern, zugang, eintragen } = useFintsZugang(vorlage);
+  const { benutzer, kundenId, pin } = zugang;
   const { blz, url } = bank;
   const [storedFrom] = useState(vorlage && storedFetchFrom(vorlage.accounts, today));
   const [fetchFrom, setFetchFrom] = useState(storedFrom ?? defaultFetchFrom(today));
@@ -215,15 +222,17 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
       spellCheck={false}
       noValidate
     >
-      <FintsBankfelder bank={bank} onChange={zielAendern} fehler={fehler} busy={busy} />
+      <FintsBankfelder bank={bank} zugangGeleert={zugang.geleert} onChange={zielAendern} fehler={fehler} busy={busy} />
       <Field label="Anmeldename" error={fehler("benutzer")} hint="Wie im Online-Banking, auch Benutzerkennung, Legitimations-ID oder Zugangsnummer.">
-        {(control) => <input {...control} value={benutzer} onChange={(e) => setBenutzer(e.target.value)} autoComplete="off" required spellCheck={false} />}
+        {(control) => (
+          <input {...control} value={benutzer} onChange={(e) => eintragen("benutzer", e.target.value)} autoComplete="off" required spellCheck={false} />
+        )}
       </Field>
       <Field label="Kunden-ID (optional)" hint="Nur, wenn deine Bank sie getrennt vom Anmeldenamen nennt.">
-        {(control) => <input {...control} value={kundenId} onChange={(e) => setKundenId(e.target.value)} autoComplete="off" spellCheck={false} />}
+        {(control) => <input {...control} value={kundenId} onChange={(e) => eintragen("kundenId", e.target.value)} autoComplete="off" spellCheck={false} />}
       </Field>
       <Field label="PIN" error={fehler("pin")} hint="Haben speichert die PIN verschlüsselt, damit der tägliche Abruf ohne dich läuft.">
-        {(control) => <input {...control} type="password" value={pin} onChange={(e) => setPin(e.target.value)} autoComplete="off" required />}
+        {(control) => <input {...control} type="password" value={pin} onChange={(e) => eintragen("pin", e.target.value)} autoComplete="off" required />}
       </Field>
       <Field
         label="Umsätze abrufen ab"

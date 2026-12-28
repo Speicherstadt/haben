@@ -11,7 +11,10 @@ export async function pruefeFintsFormular(form: Locator) {
   // Mit „Weiter“ schließt der Dialog, und das Formular setzt den Fokus selbst; der Dialog holt ihn nicht zurück (#4267)
   await fokusAuf(page, suche);
   // Die Standardfarbe der Platzhalter erreicht im dunklen Modus nur 3,77 : 1.
-  const hinweisfarbe = await form.locator(".field-hint").first().evaluate((el) => getComputedStyle(el).color);
+  const hinweisfarbe = await form
+    .locator(".field-hint")
+    .first()
+    .evaluate((el) => getComputedStyle(el).color);
   for (const feld of [suche, adresse]) {
     const platzhalter = await feld.evaluate((el) => {
       const { color, opacity } = getComputedStyle(el, "::placeholder");
