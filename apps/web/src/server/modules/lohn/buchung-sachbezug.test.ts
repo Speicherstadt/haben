@@ -263,6 +263,18 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", (
     expect((await lohn.lohnkontoDesJahres(employeeId, 2026))!.konto.summe).toMatchObject({ brutto: 5500_00, sachbezug: 0 });
   });
 
+  it("Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung lesen die Abrechnung und enthalten den Sachbezug", async () => {
+    await firma("SKR03", "soll");
+    // Eintritt und Austritt im Oktober: Das Lohnkonto ist mit dem einen Monat abzuschließen
+    await festgeschrieben({ ...GGF, eintritt: "2026-10-01", austritt: "2026-10-31" });
+    // Lohnsteuer aus 6.000 €: 5.500 € Barlohn und 500 € Sachbezug; eine eigene Kennzahl hat der Sachbezug nicht
+    const { kennzahlen } = await lohn.lstaOverview({ year: 2026, zeitraum: 10 }, "2026-11-05");
+    expect(kennzahlen?.kz42).toEqual({ vorjahr: 0, lfdJahr: 1289_33, folgejahr: 0 });
+    // Zeile 3: der Bruttoarbeitslohn samt Sachbezug
+    const [m] = (await lohn.lstbUebersicht(2026, "2026-11-05")).mitarbeiter;
+    expect(m?.ergebnis).toMatchObject({ status: "bereit", werte: { bruttoarbeitslohn: 6000_00, lohnsteuer: 1289_33 } });
+  });
+
   it("Elektroauto und Dienstwagen im Minijob: kein Entwurf, der Grund steht in der Meldung", async () => {
     await firma("SKR03", "soll");
     await lohn.saveEmployee(actor, null, { ...GGF, dienstwagen: { ...WAGEN, antrieb: "elektro" } });
