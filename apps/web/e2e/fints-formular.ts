@@ -86,10 +86,12 @@ async function zugangEintragen(form: Locator) {
   await form.getByLabel("Anmeldename").fill("muster");
   await form.getByLabel("Kunden-ID").fill("kunde");
   await form.getByLabel("PIN").fill("12345");
+  await expect(form.getByText(/Gib deine Zugangsdaten erneut ein/)).toHaveCount(0);
 }
 
 async function zugangLeer(form: Locator) {
   await expect(form.getByLabel("Anmeldename")).toHaveValue("");
   await expect(form.getByLabel("Kunden-ID")).toHaveValue("");
   await expect(form.getByLabel("PIN")).toHaveValue("");
+  await expect(form.getByText(/Gib deine Zugangsdaten erneut ein/)).toHaveAttribute("aria-live", "polite");
 }
