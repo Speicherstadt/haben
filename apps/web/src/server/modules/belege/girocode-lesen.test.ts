@@ -73,6 +73,16 @@ describe.skipIf(!testDatabaseUrl)("GiroCode am Beleg ohne KI (#4305)", () => {
     expect(await kiIbanAbweichung(neu)).toMatchObject({ geleseneIban: RECHNUNG_IBAN, ausGirocode: true });
   });
 
+  it.each([
+    ["100000000.00", 10_000_000_000],
+    ["100000000.01", null],
+  ] as const)("lässt das Gesamt bei EUR%s speicherbar", async (euro, erwartet) => {
+    const { id } = await documents.uploadDocument(actor, { filename: "hoch.pdf", bytes: qrPdf(GIROCODE.replace("119.90", euro)) });
+    const doc = (await documents.getDocument(id))!.document;
+    expect(doc.statedGross).toBe(erwartet);
+    expect(doc.extraction?.girocode).toMatchObject({ amount: Number(euro.replace(".", "")) });
+  });
+
   it("findet den GiroCode neben einem Zahlungslink auf derselben Seite", async () => {
     const { girocodeLesen } = await import("./girocode-lesen.ts");
     for (const paar of [

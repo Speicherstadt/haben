@@ -135,6 +135,14 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     }
   });
 
+  it("füllt ein leeres KI-Gesamt nicht über die Beleggrenze hinaus", async () => {
+    const daten = { ...antwort(null, null), betraege: [], brutto: null };
+    service.reply(() => ({ body: completion(JSON.stringify(daten)) }));
+    const { id } = await documents.uploadDocument(actor, { filename: "hoch.pdf", bytes: qrPdf(GIROCODE.replace("119.90", "100000000.01")) });
+    const doc = (await documents.getDocument(id))!.document;
+    expect(doc).toMatchObject({ extractedBy: "ki", statedGross: null, extraction: { girocode: { amount: 10_000_000_001 } } });
+  });
+
   it("behält die KI-Werte und zeigt die Widersprüche zum GiroCode auch bei bekannter KI-IBAN", async () => {
     service.reply(() => ({ body: completion(JSON.stringify(antwort(KONTAKT_IBAN, null))) }));
     const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE) });
