@@ -2,7 +2,7 @@
 title: "Belege aus sevDesk"
 description: >-
   Wie Haben Belege aus sevDesk abbildet, steht beim Umzug aus sevDesk.
-# Alte Adresse: leitet weiter, damit Links von außen nicht brechen (overrides/main.html).
+# Alte Adresse: leitet weiter, damit Links von außen nicht brechen.
 # Ohne Abschnitt im Ziel, damit der Abschnitt eines alten Links (#…) mitkommt.
 search:
   exclude: true

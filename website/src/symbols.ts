@@ -1,0 +1,43 @@
+// Die Karten in ueberblick.md und mitwirken.md nennen Symbole von Material (`:material-…:`). Dafür stehen die
+// Linien-Symbole von lucide wie in der App (DESIGN.md, Symbole); ein unbekannter Name bricht den Build ab.
+import {
+  BookOpen,
+  BookOpenCheck,
+  Bug,
+  Building2,
+  ChartColumn,
+  CodeXml,
+  FileBadge,
+  FilePen,
+  FlaskConical,
+  HandCoins,
+  Landmark,
+  Map as MapIcon,
+  ReceiptText,
+  Rocket,
+  Server,
+  ShieldCheck,
+  Truck,
+  Webhook,
+} from "lucide-static";
+
+export const symbols = {
+  "material-account-cash-outline": HandCoins,
+  "material-api": Webhook,
+  "material-bank-outline": Landmark,
+  "material-book-edit-outline": BookOpenCheck,
+  "material-book-open-variant": BookOpen,
+  "material-bug-outline": Bug,
+  "material-chart-box-outline": ChartColumn,
+  "material-code-tags": CodeXml,
+  "material-domain": Building2,
+  "material-file-certificate-outline": FileBadge,
+  "material-file-document-edit-outline": FilePen,
+  "material-flask-outline": FlaskConical,
+  "material-map-outline": MapIcon,
+  "material-receipt-text-outline": ReceiptText,
+  "material-rocket-launch-outline": Rocket,
+  "material-server-outline": Server,
+  "material-shield-check-outline": ShieldCheck,
+  "material-truck-outline": Truck,
+};

@@ -16,12 +16,9 @@ coverage/
 test-results/
 playwright-report/
 
-# Dokumentation (zensical build); .cache/ hat zwar eine eigene .gitignore, Biome liest aber nur diese hier.
-# In .cache/ liegen auch die DK-Schemas der SEPA-Tests, die nicht ins Repository dürfen (sepa-test-schema.ts)
-site/
+# In .cache/ liegen die DK-Schemas der SEPA-Tests, die nicht ins Repository dürfen (sepa-test-schema.ts). Es hat zwar
+# eine eigene .gitignore, Biome liest aber nur diese hier
 .cache/
-# Tests der Erweiterung für das Änderungsdatum (scripts/doku-aenderungsdatum)
-__pycache__/
 
 # FinTS-Registrierungsnummer, wie das Image sie mitbringt (Containerfile): Im Dev-Container liegt das Repository unter
 # /app, eine zum Ausprobieren angelegte Datei gehört nicht in einen Commit
@@ -32,3 +29,6 @@ __pycache__/
 
 # Abzug der E2E-Einrichtung (apps/web/e2e/abzug.ts)
 apps/web/.e2e-abzug/
+
+# Website aus docs/ (website/)
+website/.astro/

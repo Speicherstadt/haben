@@ -2,7 +2,7 @@
 title: "Kontoabruf über Vivid"
 description: >-
   Der Kontoabruf über Vivid steht unter Anbindungen.
-# Alte Adresse: leitet weiter, damit Links von außen nicht brechen (overrides/main.html)
+# Alte Adresse: leitet weiter, damit Links von außen nicht brechen
 search:
   exclude: true
 weiterleitung: installation-anbindungen.html#kontoabruf-über-vivid

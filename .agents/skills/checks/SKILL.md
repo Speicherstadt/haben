@@ -54,7 +54,7 @@ Ports vorher prüfen (`lsof -i :5632` oder `docker ps`). Am Ende `docker compose
 - Die Befehle aus „Mitwirken“, im Container mit dem Präfix aus „Prüfungen ohne Bun“. Dort heißt der Datenbankserver `db`, nicht `localhost`.
 - Einzelne Tests: `bun --bun vitest run <pfad>`, Postgres-Tests mit `TEST_DATABASE_URL`.
 - E2E braucht die Browser von Playwright, die der Container nicht hat: dann nur in der CI. Der E2E-Server läuft auf `E2E_PORT` (Standard 3100, Agenten nach Schritt 2).
-- Doku ohne Zensical: der Einzeiler aus „Prüfungen ohne Bun“, er läuft auch im Worktree.
+- Doku: Bun und git, in `website/` (`docs/mitwirken.md`); ohne Bun der Container aus „Prüfungen ohne Bun“, er läuft nicht im Worktree.
 - Vor dem Push: Nennt `bun run lint` einen Befehl mit `--clean` oder `--aufraeumen`, ihn ausführen (`checks …` als `bunx checks …`) und die geänderte Liste mitcommitten ([Automatische Prüfungen der Regeln](../../../docs/mitwirken.md#automatische-prüfungen-der-regeln)).
 
 ## 4. Übersprungenes melden
