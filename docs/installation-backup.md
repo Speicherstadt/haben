@@ -466,7 +466,7 @@ haben-db: Der alte Bestand liegt in /var/lib/postgresql/data/16/docker. Was zu t
 
 Nur bei dieser Meldung gehst du so vor. Nennt sie eine ältere Version als die des Images, etwa 18, startet die Datenbank erst danach wieder; nimm dann in den Befehlen diese Version statt 19.
 
-- **Haben läuft nicht, oder es fehlen Daten:** Schieb den halben Bestand beiseite, dann läuft das Upgrade aus dem alten noch einmal. Was seit dem Abbruch gebucht wurde, fehlt danach in Haben und liegt nur noch in `19/halb`. Backups aus dieser Zeit bekommen einen [anderen Tag](#wenn-der-vergleich-abweicht).
+- **Haben läuft nicht, oder es fehlen Daten:** Schieb den halben Bestand beiseite, dann läuft das Upgrade aus dem alten noch einmal. Dafür muss noch einmal so viel Platz frei sein, wie die Datenbank braucht. Was seit dem Abbruch gebucht wurde, fehlt danach in Haben und liegt nur noch in `19/halb`. Backups aus dieser Zeit bekommen einen [anderen Tag](#wenn-der-vergleich-abweicht).
 
     ```sh
     # Compose
@@ -486,7 +486,10 @@ Nur bei dieser Meldung gehst du so vor. Nennt sie eine ältere Version als die d
     kubectl -n haben scale deploy/haben --replicas=1
     ```
 
-    Unter Unraid stoppst du `haben` und `haben-db`, benennst `/mnt/user/appdata/haben/db/19/docker` in `halb` um und startest erst `haben-db`, dann `haben`. Läuft in Kubernetes der Pod der Datenbank nicht, setz `sts/haben-db` auf 0 und häng den Claim `haben-db` zum Umbenennen in einen Hilfs-Pod ein. Läuft Haben danach einwandfrei, kann `19/halb` weg.
+    - **Unraid:** `haben` und `haben-db` stoppen, `/mnt/user/appdata/haben/db/19/docker` in `halb` umbenennen, erst `haben-db` starten, dann `haben`.
+    - **Kubernetes, wenn der Pod der Datenbank nicht läuft:** `sts/haben-db` auf 0 setzen, den Claim `haben-db` zum Umbenennen in einen Hilfs-Pod einhängen, den Hilfs-Pod löschen und `sts/haben-db` wieder auf 1 setzen.
+
+    Läuft Haben danach einwandfrei und fehlt nichts, was du seit dem Abbruch gebucht hast, kann `19/halb` weg.
 
 - **Alle Daten sind da**, etwa weil du danach ein Backup eingespielt hast: Lösch auf demselben Weg nur `/var/lib/postgresql/data/19/docker/pg_upgrade_output.d` (in Kubernetes ohne `data/`), dann entfällt die Meldung.
 
