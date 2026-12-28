@@ -145,7 +145,7 @@ upgrade() {
       log "$f im alten Bestand ist für postgres nicht lesbar und wird nicht übernommen."
     fi
   done
-  as_pg rm -rf "$work"
+  as_pg rm -rf "$work" || log "$work bleibt liegen."
   # Alte Anordnung: den alten Bestand aus der Wurzel des Volumes nach <alte Version>/docker räumen,
   # damit er neben dem neuen liegt statt um ihn herum. PG_VERSION zuerst: Bricht das Verschieben ab,
   # gilt die Wurzel nicht mehr als Datenbestand. Der neue Bestand ist fertig, ein Fehler hier hält den Start nicht auf.
@@ -156,7 +156,7 @@ upgrade() {
       return
     fi
     for e in "$old"/* "$old"/.[!.]*; do
-      [ -e "$e" ] || continue
+      [ -e "$e" ] || [ -L "$e" ] || continue
       case "${e##*/}" in "$PG_MAJOR" | "$old_v") continue ;; esac
       as_pg mv "$e" "$dest/" || log "$e bleibt liegen."
     done
