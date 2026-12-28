@@ -134,6 +134,7 @@ function CancelForm({
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
   const [objectedOn, setObjectedOn] = useState("");
+  const [objectionInvalid, setObjectionInvalid] = useState(false);
   if (issues.length > 0) {
     return <p className="small muted">{issues.join(" ")}</p>;
   }
@@ -150,6 +151,7 @@ function CancelForm({
         title="Beleg stornieren?"
         confirmLabel="Stornieren"
         danger
+        gesperrt={objectionInvalid}
         facts={[
           ...(doc.supplierName ? [{ label: "Lieferant", value: doc.supplierName }] : []),
           ...(doc.documentDate ? [{ label: "Belegdatum", value: formatDate(doc.documentDate) }] : []),
@@ -171,15 +173,28 @@ function CancelForm({
             .
           </p>
         )}
-        {!objectedOn && <p>{cancellationNotice(date, today)}</p>}
+        <p>
+          {objectedOn
+            ? `Haben bucht den Beleg zum ${formatDate(objectedOn)} zurück, dem Tag des Widerspruchs, oder heute, wenn du die Voranmeldung dafür schon abgegeben hast. Der Beleg bleibt festgeschrieben.`
+            : cancellationNotice(date, today)}
+        </p>
         {selfBilling && (
           <>
             <p>Gib dem Lieferanten Bescheid: Haben schickt ihm nichts.</p>
             <Field
               label="Widerspruch des Lieferanten am (optional)"
-              hint="Die Gegenbuchung trägt dann diesen Tag; ist sein Zeitraum schon gemeldet, das heutige Datum."
+              hint="Nur ausfüllen, wenn er der Gutschrift widersprochen hat, nicht bei einem eigenen Fehler."
             >
-              {(control) => <DatumFeld {...control} value={objectedOn} max={today} onChange={setObjectedOn} />}
+              {(control) => (
+                <DatumFeld
+                  {...control}
+                  value={objectedOn}
+                  min={doc.documentDate ?? undefined}
+                  max={today}
+                  onChange={setObjectedOn}
+                  onUngueltig={setObjectionInvalid}
+                />
+              )}
             </Field>
           </>
         )}

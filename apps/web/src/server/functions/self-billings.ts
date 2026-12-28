@@ -2,7 +2,7 @@ import { DIREKT_AUSGABE_KATEGORIEN } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
-import { createSelfBilling, lastSupplierTaxData, selfBillingInputSchema } from "../modules/belege/index.ts";
+import { createSelfBilling, lastSupplierTaxData, selfBillingInputSchema, selfBillingSupplierProblems } from "../modules/belege/index.ts";
 import { listContactChoices, listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { categoryOptions } from "./category-options.ts";
@@ -11,12 +11,13 @@ import { categoryOptions } from "./category-options.ts";
 export const getNewSelfBilling = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
-    const [suppliers, units, { kontenrahmen }, textBlocks, taxData] = await Promise.all([
+    const [suppliers, units, { kontenrahmen }, textBlocks, taxData, supplierProblems] = await Promise.all([
       listContactChoices("lieferant"),
       listUnits(),
       loadCompany(),
       listTextBlocks(),
       lastSupplierTaxData(),
+      selfBillingSupplierProblems(),
     ]);
     return {
       today: today(),
@@ -25,6 +26,7 @@ export const getNewSelfBilling = createServerFn({ method: "GET" })
       categories: categoryOptions(kontenrahmen, DIREKT_AUSGABE_KATEGORIEN),
       textBlocks,
       taxData,
+      supplierProblems,
     };
   });
 

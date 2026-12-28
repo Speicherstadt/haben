@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
 import type { ContactChoice } from "../../../components/ContactCombobox.tsx";
 import { newLine } from "../../../components/RecurringLines.tsx";
-import { parseLine, positionenFehler } from "../../../lib/editor-lines.ts";
+import { einzelpreisFehler, type LineState, parseLine, positionenFehler, positionsSchluessel } from "../../../lib/editor-lines.ts";
 import { ERSTES_DATUM } from "../../../lib/jahre.ts";
 import { newRequestId } from "../../../lib/request-id.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -32,17 +32,31 @@ function taxNumberError(digits: string, supplier: Pick<ContactChoice, "ustId"> |
 }
 
 /** Fehler je Feld; geprüft wird dasselbe noch einmal beim Festschreiben auf dem Server */
-export function selfBillingErrors(fields: Fields, supplier: Pick<ContactChoice, "ustId"> | undefined, today: string): Record<string, string | null> {
+export function selfBillingErrors(
+  fields: Fields,
+  supplier: { ustId: string; problem?: string | undefined } | undefined,
+  today: string,
+): Record<string, string | null> {
   const { contactId, taxNumber, serviceFrom, serviceTo, paymentTermDays, category } = fields;
   return {
-    contact: contactId ? null : "Lieferant fehlt.",
+    contact: contactId ? (supplier?.problem ?? null) : "Lieferant fehlt.",
     taxNumber: taxNumberError(taxNumber.replace(/[\s/-]/g, ""), supplier),
-    serviceFrom: serviceFrom && serviceTo && serviceFrom > serviceTo ? "Leistung von darf nicht nach Leistung bis liegen." : null,
+    serviceFrom: serviceFrom && serviceTo && serviceFrom > serviceTo ? "„Leistung von“ darf nicht nach „Leistung bis“ liegen." : null,
     serviceTo: serviceTo > today ? "Die Leistung muss schon ausgeführt sein." : datumFehler(serviceTo, ERSTES_DATUM, today),
     paymentTermDays: /^\d{1,3}$/.test(paymentTermDays.trim()) && Number(paymentTermDays) <= 365 ? null : "Tage von 0 bis 365 eingeben.",
     category: category ? null : "Kategorie fehlt.",
   };
 }
+
+/** 0 % steht in der Auswahl, gilt hier aber nur beim Kleinunternehmer; der Steuersatz hat kein eigenes Fehlerfeld */
+const zeroRateErrors = (lines: readonly LineState[], smallBusiness: boolean) =>
+  Object.fromEntries(
+    lines.flatMap((line) =>
+      !smallBusiness && line.taxRate === 0 && !einzelpreisFehler(line.unitPrice)
+        ? [[positionsSchluessel(line.key, "einzelpreis"), "0 % USt geht nur, wenn der Lieferant Kleinunternehmer ist."]]
+        : [],
+    ),
+  );
 
 /** Zustand des Formulars; eigene Datei, damit der Start ihn nicht mitlädt (scripts/startcode) */
 export function useSelfBilling(data: NewSelfBilling) {
@@ -66,11 +80,23 @@ export function useSelfBilling(data: NewSelfBilling) {
     intro: "",
     note: "",
   });
-  const set = (patch: Partial<Fields>) => setFields((prev) => ({ ...prev, ...patch }));
+  const [dirty, setDirty] = useState(false);
+  const set = (patch: Partial<Fields>) => {
+    setDirty(true);
+    setFields((prev) => ({ ...prev, ...patch }));
+  };
+  const changeLines: typeof setLines = (next) => {
+    setDirty(true);
+    setLines(next);
+  };
   const suppliers = newContact && !data.suppliers.some((s) => s.id === newContact.id) ? [...data.suppliers, newContact] : data.suppliers;
   const supplier = suppliers.find((s) => s.id === fields.contactId);
   const parsed = lines.map((line) => parseLine(fields.smallBusiness ? { ...line, taxRate: 0 } : line));
-  const check = useSubmitCheck<string>({ ...selfBillingErrors(fields, supplier, data.today), ...positionenFehler(lines) });
+  const check = useSubmitCheck<string>({
+    ...selfBillingErrors(fields, supplier && { ustId: supplier.ustId, problem: data.supplierProblems[supplier.id] }, data.today),
+    ...positionenFehler(lines),
+    ...zeroRateErrors(lines, fields.smallBusiness),
+  });
 
   /** Steuernummer und Kleinunternehmer stehen nicht am Kontakt: aus der letzten Gutschrift an ihn */
   function chooseSupplier(contactId: string) {
@@ -107,7 +133,7 @@ export function useSelfBilling(data: NewSelfBilling) {
           },
         },
       });
-      await navigate({ to: "/belege/$id", params: { id: documentId } });
+      await navigate({ to: "/belege/$id", params: { id: documentId }, ignoreBlocker: true });
     });
   }
 
@@ -120,8 +146,9 @@ export function useSelfBilling(data: NewSelfBilling) {
     newName,
     setNewName,
     setNewContact,
+    dirty,
     lines,
-    setLines,
+    setLines: changeLines,
     parsed,
     check,
     submit,

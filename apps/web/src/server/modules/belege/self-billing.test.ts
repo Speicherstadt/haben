@@ -160,11 +160,11 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
   });
 
   it.each([
-    ["Steuernummer und USt-IdNr.", `update contacts set ust_id = ''`, /Steuernummer oder USt-IdNr\. des Leistenden fehlt/],
-    ["Anschrift", `update contacts set strasse = ''`, /Anschrift des Leistenden ist unvollständig/],
-    ["E-Mail-Adresse", `update contacts set email = ''`, /E-Mail-Adresse des Leistenden fehlt/],
-    ["IBAN", `update contacts set iban = ''`, /IBAN des Leistenden fehlt/],
-    ["deutsche USt-IdNr. oder Steuernummer", `update contacts set ust_id = 'ATU12345678'`, /Steuernummer oder USt-IdNr\. des Leistenden fehlt/],
+    ["Steuernummer und USt-IdNr.", `update contacts set ust_id = ''`, /Steuernummer oder USt-IdNr\. des Lieferanten fehlt/],
+    ["Anschrift", `update contacts set strasse = ''`, /Am Kontakt fehlt: vollständige Anschrift/],
+    ["E-Mail-Adresse", `update contacts set email = ''`, /Am Kontakt fehlt: E-Mail-Adresse/],
+    ["IBAN", `update contacts set iban = ''`, /Am Kontakt fehlt: IBAN/],
+    ["deutsche USt-IdNr. oder Steuernummer", `update contacts set ust_id = 'ATU12345678'`, /Steuernummer oder USt-IdNr\. des Lieferanten fehlt/],
     ["Unternehmer als Leistenden", `update contacts set kundenart = 'privatperson'`, /nur an Unternehmer/],
     ["Kostenstelle bei eingeschalteten Sphären", `update company set rechtsform = 'gmbh', sphaeren = true`, /Sphären/],
     ["Sitz im Inland", `update contacts set land = 'AT', ust_id = 'ATU12345678'`, /Sitz in Deutschland/],
@@ -213,6 +213,12 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     await sql`update contacts set iban = 'DE89370400440532013000'`;
     const payee = (await payees.documentPayees([documentId])).get(documentId)!;
     expect(payee).toMatchObject({ einvoiceIban: before!.iban, contactIban: "DE89370400440532013000" });
+  });
+
+  it("nennt dem Formular je Lieferant, was am Kontakt fehlt", async () => {
+    expect(await selfBilling.selfBillingSupplierProblems()).toEqual({});
+    await sql`update contacts set iban = '', strasse = '' where id = ${supplier}`;
+    expect(await selfBilling.selfBillingSupplierProblems()).toEqual({ [supplier]: "Am Kontakt fehlt: vollständige Anschrift, IBAN." });
   });
 
   it("lehnt eine Steuernummer ohne 10 bis 13 Ziffern ab", async () => {

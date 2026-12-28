@@ -315,6 +315,7 @@ function BelegHinweise({
                 Im Journal: <BuchungLinks buchungen={data.buchungen} />.
               </>
             )}
+            {data.selfBillingNumber && " Schick das PDF dem Lieferanten, falls noch nicht geschehen: Erst dann gilt die Gutschrift als Rechnung."}
           </span>
         </div>
       )}

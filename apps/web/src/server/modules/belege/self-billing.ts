@@ -11,7 +11,7 @@ import {
   UNITS,
 } from "@haben/core";
 import { buildEInvoice, companyFilename, type InvoiceDocument, type Seller, validateForFormat } from "@haben/dokumente";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { land } from "../../../lib/land.ts";
 import { withActor } from "../../db/actor.ts";
@@ -19,7 +19,16 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 import { buyerFrom, draftSeller, enteredLines, invoiceDraftLineSchema } from "../rechnungen/index.ts";
-import { type Company, contactRoleProblem, loadCompany, loadLetterhead, loadUnitCodes, sellerIssues, withCustomLayout } from "../stammdaten/index.ts";
+import {
+  type Company,
+  type Contact,
+  contactRoleProblem,
+  loadCompany,
+  loadLetterhead,
+  loadUnitCodes,
+  sellerIssues,
+  withCustomLayout,
+} from "../stammdaten/index.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
 import { updateDocumentIn } from "./beleg-speichern.ts";
 
@@ -67,32 +76,50 @@ function checkInput(input: SelfBillingInput, today: string) {
     const problem = lineDiscountProblem(line) ?? arbeitsanteilProblem(line);
     if (problem) throw new SelfBillingError(`Position ${index + 1}: ${problem}.`);
     if (!input.supplierSmallBusiness && line.taxRate === 0) {
-      throw new SelfBillingError(`Position ${index + 1}: 0 % gibt es hier nur, wenn der Leistende Kleinunternehmer ist.`);
+      throw new SelfBillingError(`Position ${index + 1}: 0 % gibt es hier nur, wenn der Lieferant Kleinunternehmer ist.`);
     }
   }
 }
 
-/** Der Leistende aus dem Kontakt, mit allem, was der Beleg nennen muss (§ 14 Abs. 4 Satz 1 Nr. 1 und 2 UStG) */
-async function supplierFrom(tx: Tx, input: SelfBillingInput): Promise<Seller> {
-  const problem = await contactRoleProblem(tx, input.contactId, "lieferant", "Lieferant nicht gefunden.");
-  if (problem) throw new SelfBillingError(problem);
-  const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
-  const { name, adresszusatz, strasse, plz, ort, email } = buyerFrom(contact!);
+/** Die eigene Nummer des Lieferanten vom BZSt (§ 14 Abs. 4 Satz 1 Nr. 2 UStG), eine ausländische zählt nicht */
+const domesticVatId = (contact: Contact) => (land.eigeneUstId.muster.test(contact.ustId) ? contact.ustId : "");
+
+/** Was am Kontakt eine Gutschrift verhindert; das Formular zeigt es gleich bei der Wahl */
+function supplierProblem(contact: Contact): string | null {
   // Im Ausland schuldet der Leistungsempfänger die Steuer (§ 13b UStG), das weist dieser Beleg nicht aus
-  if (contact!.land !== land.inland || contact!.vatTerritory) {
-    throw new SelfBillingError(`Gutschriften schreibt Haben bisher nur an Leistende mit Sitz ${sitzImInland(land.inland)}.`);
-  }
+  if (contact.land !== land.inland || contact.vatTerritory) return `Gutschriften gehen bisher nur an Lieferanten mit Sitz ${sitzImInland(land.inland)}.`;
   // Nur ein Unternehmer kann mit Gutschrift abgerechnet werden (§ 14 Abs. 2 Satz 5 UStG)
-  if (contact!.kundenart === "privatperson") throw new SelfBillingError("Der Kontakt ist als Privatperson angelegt. Eine Gutschrift geht nur an Unternehmer.");
-  // Die Nummer vom Finanzamt oder vom BZSt (§ 14 Abs. 4 Satz 1 Nr. 2 UStG), eine ausländische zählt nicht
-  const ustId = land.eigeneUstId.muster.test(contact!.ustId) ? contact!.ustId : "";
-  const missing = [
-    ...(!strasse || !plz || !ort ? ["Die Anschrift des Leistenden ist unvollständig"] : []),
-    ...(!input.supplierTaxNumber && !ustId ? ["Steuernummer oder USt-IdNr. des Leistenden fehlt"] : []),
-    ...(!email ? ["Die E-Mail-Adresse des Leistenden fehlt"] : []),
-    ...(!contact!.iban ? ["Die IBAN des Leistenden fehlt"] : []),
-  ];
-  if (missing.length > 0) throw new SelfBillingError(`${missing.join(". ")}.`);
+  if (contact.kundenart === "privatperson") return "Der Kontakt ist als Privatperson angelegt, eine Gutschrift geht nur an Unternehmer.";
+  const { strasse, plz, ort, email } = buyerFrom(contact);
+  const missing = [...(!strasse || !plz || !ort ? ["vollständige Anschrift"] : []), ...(!email ? ["E-Mail-Adresse"] : []), ...(!contact.iban ? ["IBAN"] : [])];
+  return missing.length > 0 ? `Am Kontakt fehlt: ${missing.join(", ")}.` : null;
+}
+
+/** supplierProblem je Lieferant der Auswahl, nur wo es eines gibt */
+export async function selfBillingSupplierProblems(): Promise<Record<string, string>> {
+  const { contacts } = schema;
+  const rows = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.isSupplier, true), isNull(contacts.archivedAt)));
+  return Object.fromEntries(
+    rows.flatMap((contact) => {
+      const problem = supplierProblem(contact);
+      return problem ? [[contact.id, problem]] : [];
+    }),
+  );
+}
+
+/** Der Lieferant aus dem Kontakt als Leistender, mit allem, was der Beleg nennen muss (§ 14 Abs. 4 Satz 1 Nr. 1 und 2 UStG) */
+async function supplierFrom(tx: Tx, input: SelfBillingInput): Promise<Seller> {
+  const roleProblem = await contactRoleProblem(tx, input.contactId, "lieferant", "Lieferant nicht gefunden.");
+  if (roleProblem) throw new SelfBillingError(roleProblem);
+  const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
+  const problem = supplierProblem(contact!);
+  if (problem) throw new SelfBillingError(problem);
+  const ustId = domesticVatId(contact!);
+  if (!input.supplierTaxNumber && !ustId) throw new SelfBillingError("Steuernummer oder USt-IdNr. des Lieferanten fehlt.");
+  const { name, adresszusatz, strasse, plz, ort, email } = buyerFrom(contact!);
   return {
     name,
     ...(adresszusatz ? { adresszusatz } : {}),

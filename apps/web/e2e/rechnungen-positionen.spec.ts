@@ -162,7 +162,7 @@ test("Gutschrift an einen Lieferanten: anlegen, festschreiben, als Beleg gebucht
   await go("/rechnungen");
   await page.getByRole("link", { name: "Gutschrift an Lieferanten" }).click();
   await page.waitForURL("**/rechnungen/gutschrift");
-  await expect(page.getByRole("heading", { level: 1, name: "Neue Gutschrift" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Gutschrift an Lieferanten" })).toBeVisible();
   const festschreiben = page.locator(".page-head").getByRole("button", { name: "Festschreiben" });
   await festschreiben.click();
   await expect(page.getByText("Lieferant fehlt.")).toBeVisible();
@@ -199,7 +199,13 @@ test("Gutschrift an einen Lieferanten: anlegen, festschreiben, als Beleg gebucht
 
   await page.getByRole("button", { name: "Beleg stornieren" }).click();
   await expect(page.getByRole("dialog")).toContainText("Haben schickt ihm nichts");
-  await expect(page.getByRole("dialog").getByLabel("Widerspruch des Lieferanten am (optional)")).toBeVisible();
+  // Ein unlesbares Datum hält den Storno auf, sonst liefe er ohne den Widerspruch
+  const widerspruch = page.getByRole("dialog").getByLabel("Widerspruch des Lieferanten am (optional)");
+  const stornieren = page.getByRole("dialog").getByRole("button", { name: "Stornieren", exact: true });
+  await widerspruch.fill("31.11.2026");
+  await expect(stornieren).toBeDisabled();
+  await widerspruch.fill("");
+  await expect(stornieren).toBeEnabled();
   await bestaetigen(page, "Stornieren");
   await expect(page.getByText("Storniert mit einer")).toBeVisible();
   await expect(page.getByRole("button", { name: "Neu erfassen" })).toHaveCount(0);

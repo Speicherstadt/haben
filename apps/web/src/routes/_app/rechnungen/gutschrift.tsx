@@ -4,6 +4,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { savedAsChoice } from "../../../components/ContactCombobox.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
+import { VerlassenNachfragen } from "../../../components/VerlassenNachfragen.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
@@ -13,7 +14,7 @@ import { useSelfBilling } from "./-gutschrift-zustand.ts";
 
 export const Route = createFileRoute("/_app/rechnungen/gutschrift")({
   loader: () => getNewSelfBilling(),
-  head: () => ({ meta: [{ title: tabTitel("Neue Gutschrift") }] }),
+  head: () => ({ meta: [{ title: tabTitel("Gutschrift an Lieferanten") }] }),
   component: SelfBillingPage,
 });
 
@@ -31,7 +32,7 @@ function SelfBillingPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">{menueGruppe("/rechnungen")}</div>
-          <h1>Neue Gutschrift</h1>
+          <h1>Gutschrift an Lieferanten</h1>
         </div>
         <div className="actions editor-actions">
           <Link to="/rechnungen" className="btn">
@@ -42,6 +43,7 @@ function SelfBillingPage() {
           </button>
         </div>
       </div>
+      <VerlassenNachfragen geaendert={form.dirty} />
       <NoticeBanner notice={form.notice} />
       <form ref={form.check.form} id={FORM_ID} className="stack" onSubmit={form.submit} noValidate>
         <fieldset className="stack fieldset-plain" disabled={busy}>

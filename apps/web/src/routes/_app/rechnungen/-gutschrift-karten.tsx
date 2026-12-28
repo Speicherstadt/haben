@@ -4,6 +4,7 @@ import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { LinesCard } from "../../../components/LinesCard.tsx";
 import type { ExpenseCategory } from "@haben/core";
 import type { NewSelfBilling, SelfBillingForm } from "./-gutschrift-zustand.ts";
@@ -17,8 +18,8 @@ export function SelfBillingDetails({ form, data }: { form: SelfBillingForm; data
       <h2 id="gutschrift-angaben">Angaben</h2>
       <p className="hint">
         Du schreibst die Rechnung deines Lieferanten selbst und bezahlst sie. Das müsst ihr vorher vereinbart haben, sonst gilt sie nicht als Rechnung und du
-        bekommst keine Vorsteuer zurück. Nicht für Leistungen, für die du als Empfänger die Umsatzsteuer schuldest (§ 13b UStG), etwa Bauleistungen an
-        Bauunternehmen.
+        bekommst keine Vorsteuer zurück. Nicht für Leistungen nach § 13b UStG, etwa Bauleistungen an Bauunternehmen.{" "}
+        <NewTabLink href="https://haben.app/rechnungen.html#gutschrift-an-einen-lieferanten">Mehr zur Gutschrift</NewTabLink>
       </p>
       <EditorHeaderGrid>
         <Field label="Lieferant" error={check.error("contact")} className="ek-kunde">
