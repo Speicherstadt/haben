@@ -3681,6 +3681,13 @@ export const recurringDocuments = pgTable(
     filename: text("filename"),
     mimeType: text("mime_type"),
     size: integer("size"),
+    /**
+     * Wann diese Datei in Haben ankam, beim Anlegen oder Austauschen; die Ablage im Dokumentenarchiv schickt Verträge
+     * danach (#1859). Leer bei Verträgen aus der Zeit davor und aus sevDesk: Sie sind Bestand.
+     */
+    fileAt: timestamp("file_at", { withTimezone: true }),
+    /** Ausgetauschte Dateien mit ihrem `fileAt`: Erzeugte Belege nutzen sie weiter, die Ablage braucht ihre Herkunft (#1859). Kein Dateiverweis, hält keine Datei */
+    previousFiles: jsonb("previous_files").$type<{ sha256: string; filename: string; mimeType: string; fileAt: string | null }[]>().notNull().default([]),
     /** Übernommen aus sevDesk: ID der Vorlage wiederkehrender Belege (voucherType RV); ein weiterer Abruf legt sie nicht neu an */
     sevdeskId: text("sevdesk_id").unique(),
     /** Antwort von sevDesk zur Vorlage samt Positionen, unverändert; die Hinweise zur Übernahme liest Haben daraus */
@@ -8040,23 +8047,29 @@ export const archiveTarget = pgTable(
     enabled: boolean("enabled").notNull().default(true),
     /** Rechnungen, die ab hier festgeschrieben werden, gehen an url; neu gesetzt beim ersten Speichern und bei neuer Adresse */
     since: timestamp("since", { withTimezone: true }).notNull().defaultNow(),
+    /** Auch Eingangsdokumente ablegen (#1859): Belege, Bescheide, Verträge der Dauerbelege und Anhänge */
+    incoming: boolean("incoming").notNull().default(false),
+    /**
+     * Eingangsdokumente, die ab hier ankommen, gehen an url; neu gesetzt beim ersten Einschalten und bei neuer Adresse.
+     * Ausschalten lässt den Wert stehen wie die Pause der ganzen Ablage.
+     */
+    incomingSince: timestamp("incoming_since", { withTimezone: true }),
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check("archive_target_single_row", sql`${t.id} = 1`)],
 );
 
-/** Je Rechnung und Adresse eine Weitergabe mit ihrem Ergebnis; übertragen wird nur einmal */
+/** Je Rechnung bzw. Eingangsdokument (Datei) und Adresse eine Weitergabe mit ihrem Ergebnis; übertragen wird nur einmal */
 export const archiveDeliveries = pgTable(
   "archive_deliveries",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    invoiceId: uuid("invoice_id")
-      .notNull()
-      .references(() => invoices.id),
+    /** Leer bei einem Eingangsdokument (#1859): Es ist an seiner Datei erkennbar (sha256), auch wenn der Beleg gelöscht ist */
+    invoiceId: uuid("invoice_id").references(() => invoices.id),
     url: text("url").notNull(),
     filename: text("filename").notNull(),
-    /** SHA-256 der gesendeten Datei, wie an der Rechnung gespeichert */
+    /** SHA-256 der gesendeten Datei, wie an der Rechnung bzw. am Eingangsdokument gespeichert */
     sha256: text("sha256").notNull(),
     status: text("status", { enum: ["uebertragen", "fehler"] }).notNull(),
     attempts: integer("attempts").notNull().default(0),
@@ -8070,7 +8083,10 @@ export const archiveDeliveries = pgTable(
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("archive_deliveries_invoice_url").on(t.invoiceId, t.url)],
+  (t) => [
+    uniqueIndex("archive_deliveries_invoice_url").on(t.invoiceId, t.url),
+    uniqueIndex("archive_deliveries_file_url").on(t.sha256, t.url).where(sql`${t.invoiceId} is null`),
+  ],
 );
 
 /**

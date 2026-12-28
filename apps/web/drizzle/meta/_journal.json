@@ -4751,15 +4751,29 @@
     {
       "idx": 678,
       "version": "7",
-      "when": 1798447711710,
-      "tag": "0678_weiterberechnungen",
+      "when": 1798447766033,
+      "tag": "0678_ablage_eingang",
       "breakpoints": true
     },
     {
       "idx": 679,
       "version": "7",
-      "when": 1798447722525,
-      "tag": "0679_weiterberechnungen_trigger",
+      "when": 1798447797868,
+      "tag": "0679_ablage_eingang_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 680,
+      "version": "7",
+      "when": 1798450031990,
+      "tag": "0680_weiterberechnungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 681,
+      "version": "7",
+      "when": 1798450041160,
+      "tag": "0681_weiterberechnungen_trigger",
       "breakpoints": true
     }
   ]
