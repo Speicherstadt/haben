@@ -224,6 +224,7 @@ describe("Rechte der Rollen", () => {
       "/umsatzsteuer",
       "/lohn",
       "/darlehen",
+      "/darlehen/0b8f6a52-6d3e-4d43-9a43-3b0c5d1e2f10",
       "/konten/abc",
       "/seiten/0b8f6a52-6d3e-4d43-9a43-3b0c5d1e2f10",
     ]) {

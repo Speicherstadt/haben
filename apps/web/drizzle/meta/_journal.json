@@ -4845,6 +4845,20 @@
       "when": 1798487375292,
       "tag": "0691_angebote_laufend",
       "breakpoints": true
+    },
+    {
+      "idx": 692,
+      "version": "7",
+      "when": 1798500712095,
+      "tag": "0692_darlehen_unterlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 693,
+      "version": "7",
+      "when": 1798500717618,
+      "tag": "0693_darlehen_unterlagen_trigger",
+      "breakpoints": true
     }
   ]
 }

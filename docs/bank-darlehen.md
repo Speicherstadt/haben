@@ -17,6 +17,8 @@ Ein aufgenommenes Darlehen legst du unter **Geld › Darlehen** an:
 
 Die Seite zeigt je Darlehen das Konto und den **Bestand**: Restschuld beim Anlegen plus Auszahlungen minus Tilgungen aus dem Bankabgleich.
 
+Der Name führt auf die Seite des Darlehens. Sie nennt Bestand heute, Restschuld, Darlehensgeber, Restlaufzeit, Verwendung und Konto, darunter alle zugeordneten **Zahlungen**, die jüngste zuerst: eine aufgeteilte Rate als eine Zahlung mit Tilgung und Zinsen, mit Link auf ihren Umsatz. Daneben liegen die [Unterlagen](#unterlagen).
+
 ## Stichtag bei Bilanzierung
 
 Bei Bilanzierung nimmst du als Stichtag den Tag vor der Eröffnung in Haben, meist den 31.12. Derselbe Betrag muss in der Eröffnung auf dem Konto des Darlehens stehen:
@@ -104,3 +106,10 @@ Will die Steuerberatung die Umgliederung auch im Journal und im DATEV-Export seh
 | 01.01.2026 | 0631 an 0640 (SKR04: 3151 an 3160) | 9.600,00 |
 
 Die Rückbuchung ist nötig, weil Haben die Raten weiter auf das Konto des Darlehens bucht. Die Gesamtschuld und der Gewinn ändern sich dadurch nicht. Im Jahresabschluss schlägt Haben dann für 0640 den Rest als länger als ein Jahr vor; 0631 gilt als kurzfristig.
+
+## Unterlagen
+
+Auf der Seite des Darlehens legst du in der Karte **Unterlagen** ab, was dazugehört, etwa Darlehensvertrag, Tilgungsplan oder eine Vertragsänderung.
+
+- **Bedienung:** Hinzufügen, Ansehen, Ändern, Löschen und Aufbewahrung gehen wie bei den [Unterlagen am Kontakt](kontakte-notizen.md#unterlagen); auch hier sehen sie in Haben nur Inhaber, nicht die Steuerberatung.
+- **Tilgungsplan:** Haben liest nichts daraus. Was nach mehr als einem Jahr fällig ist, trägst du im [Jahresabschluss](#restlaufzeit-im-jahresabschluss) selbst ein.

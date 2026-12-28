@@ -93,22 +93,29 @@ export async function updateLoanDefaults(actor: string, input: z.infer<typeof lo
 }
 
 /**
- * Darlehen mit Bestand und den zugeordneten Zahlungen für die Liquiditätsvorschau (#1381): je Zahlung Buchungstag,
- * Teil und Betrag mit dem Vorzeichen des Bankumsatzes. Der Buchungstag, nicht der Wirktag einer Wiederzuordnung: Der Rhythmus
- * der Raten ist der der Abbuchungen. Aufgehobene Zuordnungen und ihre Gegenzeilen zählen nicht.
+ * Zugeordnete Zahlungen, die älteste zuerst: Umsatz, Buchungstag, Teil und Betrag mit dem Vorzeichen des Umsatzes; ohne
+ * `loanId` die aller Darlehen. Der Buchungstag, nicht der Wirktag einer Wiederzuordnung: Der Rhythmus der Raten ist der der
+ * Abbuchungen. Aufgehobene Zuordnungen und ihre Gegenzeilen zählen nicht.
  */
-export async function darlehenZahlungen(q: Db | Tx = db) {
-  const loans = await listLoans(q);
-  const rows = await q.execute<{ loan_id: string; loan_part: DarlehenTeil; amount: number; datum: string }>(sql`
-    select a.loan_id, a.loan_part, a.amount, t.booking_date::text as datum
+export async function zugeordneteZahlungen(q: Db | Tx, loanId?: string) {
+  const rows = await q.execute<{ loan_id: string; umsatz: string; loan_part: DarlehenTeil; amount: number; datum: string }>(sql`
+    select a.loan_id, t.id as umsatz, a.loan_part, a.amount, t.booking_date::text as datum
     from allocations a join bank_transactions t on t.id = a.transaction_id
     where a.kind = 'darlehen' and a.reverses_id is null and not exists (select 1 from allocations r where r.reverses_id = a.id)
+      ${loanId === undefined ? sql`` : sql`and a.loan_id = ${loanId}`}
     order by t.booking_date, a.created_at`);
+  return [...rows].map((r) => ({ loanId: r.loan_id, umsatz: r.umsatz, datum: r.datum, teil: r.loan_part, betrag: Number(r.amount) }));
+}
+
+/** Darlehen mit Bestand und den zugeordneten Zahlungen für die Liquiditätsvorschau (#1381) */
+export async function darlehenZahlungen(q: Db | Tx = db) {
+  const loans = await listLoans(q);
+  const zahlungen = await zugeordneteZahlungen(q);
   return loans.map((l) => ({
     id: l.id,
     name: l.name,
     bestand: l.balance,
-    zahlungen: [...rows].filter((r) => r.loan_id === l.id).map((r) => ({ datum: r.datum, teil: r.loan_part, betrag: Number(r.amount) })),
+    zahlungen: zahlungen.filter((z) => z.loanId === l.id).map(({ datum, teil, betrag }) => ({ datum, teil, betrag })),
   }));
 }
 

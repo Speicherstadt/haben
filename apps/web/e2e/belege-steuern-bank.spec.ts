@@ -26,6 +26,8 @@ test.describe.configure({ mode: "serial" });
 
 let page: Page;
 let pageErrors: string[] = [];
+/** Seite des Darlehens „Hausbank Investitionskredit“ mit Auszahlung und Rate */
+let darlehenSeite = "/darlehen";
 
 test.beforeAll(async ({ browser }) => {
   ({ page, pageErrors } = await durchlaufSeite(browser, await abzugEinspielen("belege-steuern", DURCHLAUF)));
@@ -218,6 +220,15 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await amTag.getByRole("button", { name: "Anzeigen" }).click();
   await expect(page.getByRole("columnheader", { name: "Bestand", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/darlehen$/);
+  // Die Seite des Darlehens nennt die aufgeteilte Rate als eine Zahlung und führt auf ihren Umsatz
+  await page.getByRole("link", { name: "Hausbank Investitionskredit", exact: true }).click();
+  const heute = day(0).split("-").reverse().join(".");
+  const zahlungen = page.getByRole("region", { name: "Zahlungen" });
+  await expect(zahlungen.locator(".history-row")).toHaveCount(2);
+  darlehenSeite = new URL(page.url()).pathname;
+  await expect(zahlungen.locator(".history-row").first()).toContainText(/Tilgung 800,00\s€ · Zinsen 200,00\s€/);
+  await zahlungen.getByRole("link", { name: `Rate vom ${heute}` }).click();
+  await expect(page.getByRole("complementary", { name: "Zuordnung" }).getByText("Rate Darlehen 4711")).toBeVisible();
 
   // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
   // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
@@ -719,7 +730,7 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/darlehen", `/darlehen?am=${day(-1)}`, "/bank"]);
+  await ohneAxeVerstoesse(page, ["/darlehen", `/darlehen?am=${day(-1)}`, darlehenSeite, "/bank"]);
 });
 
 test("Keine Fehler im Browser", async () => {

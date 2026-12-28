@@ -332,8 +332,10 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
       },
       true,
     );
-    const meta = (id: string) => sections.flatMap((s) => s.items).find((item) => item.id === id)?.meta;
+    const treffer = (id: string) => sections.flatMap((s) => s.items).find((item) => item.id === id);
+    const meta = (id: string) => treffer(id)?.meta;
     expect(meta("loan-l1")).toBe("Kreditinstitut");
+    expect(treffer("loan-l1")).toMatchObject({ to: "/darlehen/$id", params: { id: "l1" } });
     expect(meta("pauschale-p1")).toBe("Fahrten mit dem Privatfahrzeug · 15.09.2026");
     expect(meta("employee-e1")).toBe("Personalnr. 7 · Sozialversicherungspflichtig beschäftigt");
     expect(meta("zm-z1")).toBe("Übermittlung");

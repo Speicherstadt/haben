@@ -2048,10 +2048,25 @@ export const contactNotes = pgTable(
 );
 
 /**
- * Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht: PDF oder Bild im Dokumentenspeicher mit Bezeichnung und
- * Datum. Außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, geht mit keiner E-Mail hinaus. Die Datei selbst ist
- * fest, Bezeichnung und Datum sind änderbar. Die Steuerberatung sieht Unterlagen nicht (export-audit.ts).
+ * Spalten einer Unterlage (contact_files, loan_files): PDF oder Bild im Dokumentenspeicher mit Bezeichnung und Datum. Beide
+ * Tabellen liegen außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, und gehen mit keiner E-Mail hinaus. Die Datei
+ * selbst ist fest, Bezeichnung und Datum sind änderbar (Modul unterlagen). Die Steuerberatung sieht Unterlagen nicht
+ * (export-audit.ts).
  */
+const unterlagenSpalten = () => ({
+  label: text("label").notNull(),
+  /** Tag der Unterlage, etwa der Unterschrift */
+  date: date("date").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sha256: text("sha256").notNull(),
+  size: integer("size").notNull(),
+  /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht */
 export const contactFiles = pgTable(
   "contact_files",
   {
@@ -2059,16 +2074,7 @@ export const contactFiles = pgTable(
     contactId: uuid("contact_id")
       .notNull()
       .references(() => contacts.id),
-    label: text("label").notNull(),
-    /** Tag der Unterlage, etwa der Unterschrift */
-    date: date("date").notNull(),
-    filename: text("filename").notNull(),
-    mimeType: text("mime_type").notNull(),
-    sha256: text("sha256").notNull(),
-    size: integer("size").notNull(),
-    /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
-    createdBy: text("created_by").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    ...unterlagenSpalten(),
   },
   (t) => [
     uniqueIndex("contact_files_contact_sha256").on(t.contactId, t.sha256),
@@ -5132,6 +5138,23 @@ export const loans = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("loans_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`)],
+);
+
+/** Unterlagen am Darlehen (#325), etwa Darlehensvertrag oder Tilgungsplan */
+export const loanFiles = pgTable(
+  "loan_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    loanId: uuid("loan_id")
+      .notNull()
+      .references(() => loans.id),
+    ...unterlagenSpalten(),
+  },
+  (t) => [
+    uniqueIndex("loan_files_loan_sha256").on(t.loanId, t.sha256),
+    index("loan_files_sha256").on(t.sha256),
+    check("loan_files_label", sql`length(btrim(${t.label})) > 0`),
+  ],
 );
 
 /**
