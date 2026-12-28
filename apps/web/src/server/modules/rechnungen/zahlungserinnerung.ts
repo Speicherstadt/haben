@@ -1,5 +1,5 @@
 import { addDays, type Cents, ERINNERUNG_TAGE_VORGABE, erinnerungFaellig, erinnerungHindernis } from "@haben/core";
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -51,9 +51,15 @@ interface Stand extends Erinnerung {
   raten?: number;
 }
 
-/** Festgeschriebene Rechnungen eingeschalteter Kunden, deren Fälligkeit vorbei ist, mit dem, was die Rechnungsliste nicht nennt */
+/** Festgeschriebene Rechnungen eingeschalteter Kunden, deren Fälligkeit vorbei ist oder die einen Ratenplan haben, mit dem, was die Rechnungsliste nicht nennt */
 async function rechnungenMitSchalter(today: string, ids?: readonly string[]) {
-  const { invoices: i, contacts: c, mailLog: m } = schema;
+  const { invoices: i, contacts: c, mailLog: m, installmentPlans: p } = schema;
+  const hatRatenplan = exists(
+    db
+      .select({ id: p.id })
+      .from(p)
+      .where(and(eq(p.invoiceId, i.id), isNull(p.liftedOn))),
+  );
   const rows = await db
     .select({
       id: i.id,
@@ -66,7 +72,15 @@ async function rechnungenMitSchalter(today: string, ids?: readonly string[]) {
     })
     .from(i)
     .innerJoin(c, eq(c.id, i.contactId))
-    .where(and(eq(c.paymentReminders, true), eq(i.status, "final"), eq(i.kind, "rechnung"), lt(i.dueDate, today), ids ? inArray(i.id, [...ids]) : undefined));
+    .where(
+      and(
+        eq(c.paymentReminders, true),
+        eq(i.status, "final"),
+        eq(i.kind, "rechnung"),
+        or(lt(i.dueDate, today), hatRatenplan),
+        ids ? inArray(i.id, [...ids]) : undefined,
+      ),
+    );
   return new Map(rows.map(({ id, ...rest }) => [id, rest]));
 }
 
