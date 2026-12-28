@@ -109,6 +109,18 @@ describe("§ 13b", () => {
     expect(j.entries).toHaveLength(vorschlag ? 1 : 0);
   });
 
+  it("rechnet den ermäßigten Schlüssel mit 7 %", () => {
+    const j = journal(stapel([{ ...software, bu: "507" }]));
+    const steuer = j.entries[0]!.lines.filter((z) => z.debit === 700 || z.credit === 700);
+    expect(steuer.map((z) => [z.debit, z.credit])).toEqual(
+      expect.arrayContaining([
+        [700, 0],
+        [0, 700],
+      ]),
+    );
+    expect(kennzahlen(j)).toMatchObject({ kz46: 10_000 });
+  });
+
   it("eine Angabe je Buchung geht vor der je Schlüssel und beide vor dem Vorschlag", () => {
     const s = stapel([
       { ...software, bu: "511", nr: "1" },
