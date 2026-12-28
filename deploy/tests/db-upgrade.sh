@@ -5,6 +5,7 @@
 set -euo pipefail
 image=${1:?Name des Testimages fehlt}
 probe="haben-db-upgrade-$$"
+neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
 # versioniert: Bestand in <Version>/docker, das Volume gehört root, dazu der Rest eines abgebrochenen Upgrades.
 # wurzel: direkt im Volume wie mit postgres:16, dazu ein Ordner, der root gehört.
 # verweis: wie wurzel, dazu ein Link mit dem Namen des Ordners, in den der alte Bestand umzieht.
@@ -13,18 +14,36 @@ probe="haben-db-upgrade-$$"
 # vorhanden: wie wurzel, der Ordner für den alten Bestand ist schon da, gehört root und ist für alle schreibbar.
 # fehlschlag: Bestand in <Version>/docker, das Volume gehört root und hat noch keinen Ordner der neuen Version. Eine Spalte,
 # die pg_upgrade ablehnt, lässt den ersten Start scheitern; danach startet der alte Bestand, und der zweite Start hebt ihn an.
-faelle=(versioniert wurzel verweis umzug vorhanden ziel fehlschlag)
+# abbruch-…: Der Container endet mitten im Upgrade, der zweite Start muss alles fertig machen. leer: der neue Bestand hat noch
+# keine Datenbank, schema: noch keine Daten, einstellungen: noch nicht alle Einstellungen, umzug: wie wurzel, beim Verschieben.
+# halb: Neben dem alten Bestand liegt schon ein halber neuer von einem früheren haben-db. Der Start meldet ihn nur.
+faelle=(versioniert wurzel verweis umzug vorhanden ziel fehlschlag
+  abbruch-initdb abbruch-leer abbruch-schema abbruch-einstellungen abbruch-umzug halb)
 labor=$(mktemp -d)
 mkdir -p "$labor/fremd/docker"
 echo unverändert | tee "$labor/fremd/protokoll" > "$labor/fremd/docker/datei"
 chmod 755 "$labor/fremd" "$labor/fremd/docker"
 chmod 600 "$labor/fremd/protokoll"
+# Steht im Container vor den Programmen des Upgrades und hält sie beim ersten Start an der Stelle an, die der Fall nennt.
+cat > "$labor/halt" << 'SH'
+#!/bin/bash
+halt() { touch /tmp/angehalten; sleep infinity; }
+if [ "$1" != -V ] && [ ! -e /tmp/angehalten ]; then
+  case "$FALL ${0##*/} $*" in
+    "abbruch-initdb initdb "*) "$0.echt" "$@" & until [ -s "$2/PG_VERSION" ]; do :; done; kill -STOP $!; halt ;;
+    "abbruch-leer pg_upgrade "*) halt ;;
+    "abbruch-schema pg_restore "*_dump_?????.custom*) "$0.echt" "$@"; halt ;;
+    "abbruch-einstellungen install "*/postgresql.auto.conf) halt ;;
+    "abbruch-umzug mv "*/pg_wal" "*) halt ;;
+  esac
+fi
+exec "$0.echt" "$@"
+SH
+chmod 755 "$labor/halt"
 aufraeumen() {
   rm -r "$labor"
-  for fall in "${faelle[@]}"; do
-    docker rm -fv "$probe-$fall" > /dev/null 2>&1 || true
-    docker volume rm -f "$probe-$fall" > /dev/null
-  done
+  docker rm -fv "${faelle[@]/#/$probe-}" > /dev/null 2>&1 || true
+  docker volume rm -f "${faelle[@]/#/$probe-}" > /dev/null
 }
 trap aufraeumen EXIT
 
@@ -33,16 +52,23 @@ bestand_anlegen() {
 set -euo pipefail
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
 bestand=/daten
-case "$1" in versioniert | ziel | fehlschlag) bestand=/daten/$version/docker ;; esac
+case "$1" in versioniert | ziel | fehlschlag | halb | abbruch-[!u]*) bestand=/daten/$version/docker ;; esac
 mkdir -p "$bestand"
 chown postgres:postgres "$bestand"
-case "$1" in versioniert | fehlschlag) ;; *) chown postgres:postgres /daten ;; esac
+case "$1" in versioniert | fehlschlag | halb | abbruch-[!u]*) ;; *) chown postgres:postgres /daten ;; esac
 cd "$bestand"
 gosu postgres "/usr/lib/postgresql/$version/bin/initdb" -D . -U haben > /dev/null
 gosu postgres bash -euc '
   echo "max_connections = 77" >> postgresql.auto.conf
   mv pg_hba.conf eigene.conf; echo "# eigene Regel" >> eigene.conf; ln -s eigene.conf pg_hba.conf
   ln -sf /etc/shadow pg_ident.conf'
+server() { gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D . -w -o "-c listen_addresses='' -c unix_socket_directories=/tmp" "$1" > /dev/null; }
+case "$1" in halb | abbruch-*)
+  server start
+  createdb -h /tmp -U haben haben
+  psql -h /tmp -U haben -qc "CREATE TABLE probe AS SELECT generate_series(1, 1000) AS x"
+  server stop ;;
+esac
 case "$1" in
   versioniert)
     mkdir -p "/daten/$PG_MAJOR/docker/rest"
@@ -58,10 +84,13 @@ CONF
   vorhanden) mkdir -p "$version/docker"; chmod 777 "$version" "$version/docker" ;;
   umzug) gosu postgres ln -s /opt/fremd "$version" ;;
   ziel) gosu postgres ln -s /opt/fremd "/daten/$PG_MAJOR" ;;
+  halb)
+    install -d -o postgres -g postgres "/daten/$PG_MAJOR"
+    gosu postgres "/usr/lib/postgresql/$PG_MAJOR/bin/initdb" -D "/daten/$PG_MAJOR/docker" -U haben > /dev/null ;;
   fehlschlag)
-    gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D . -w -o "-c listen_addresses='' -c unix_socket_directories=/tmp" start > /dev/null
+    server start
     psql -h /tmp -U haben -d postgres -qc "CREATE TABLE probe AS SELECT 'vorher' AS x, 'now'::regproc AS y"
-    gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D . -w stop > /dev/null
+    server stop
     # Läuft als postgres neben dem Upgrade weiter und legt einen Link zwischen die Protokolle von pg_upgrade.
     gosu postgres tee -a postgresql.auto.conf > /dev/null << CONF
 archive_mode = on
@@ -73,11 +102,31 @@ SH
 }
 fremd_liste() { docker cp -q "$probe-$1:/opt/fremd" - | tar --numeric-owner -tvf -; }
 starten() {
-  docker create --name "$probe-$1" -v "$probe-$1:/var/lib/postgresql/data" -e POSTGRES_USER=haben -e POSTGRES_PASSWORD=probe "$image" > /dev/null
+  docker create --name "$probe-$1" -v "$probe-$1:/var/lib/postgresql/data" -e POSTGRES_USER=haben -e POSTGRES_PASSWORD=probe -e FALL="$1" \
+    --entrypoint bash "$image" -c '
+      case "$FALL" in abbruch-*)
+        cp -n /usr/bin/mv /usr/bin/install /usr/local/sbin/
+        for p in "/usr/lib/postgresql/$PG_MAJOR/bin/"{initdb,pg_upgrade,pg_restore} /usr/local/sbin/{mv,install}; do
+          [ -e "$p.echt" ] || { /usr/bin/mv "$p" "$p.echt" && ln -s /opt/halt "$p"; }
+        done ;;
+      esac
+      exec haben-db-entrypoint postgres' > /dev/null
   docker cp -q "$labor/fremd" "$probe-$1:/opt/fremd"
+  docker cp -q "$labor/halt" "$probe-$1:/opt/halt"
   fremd_liste "$1" > "$labor/$1"
   docker start "$probe-$1" > /dev/null
+  case "$1" in abbruch-*) abbrechen "$1" ;; esac
   warten "$1"
+}
+abbrechen() {
+  for _ in {1..150}; do
+    if docker exec "$probe-$1" test -e /tmp/angehalten 2> /dev/null; then
+      docker kill "$probe-$1" > /dev/null
+      docker start "$probe-$1" > /dev/null
+      return
+    fi
+    sleep 0.2
+  done
 }
 warten() {
   for _ in {1..120}; do
@@ -109,11 +158,28 @@ SH
     warten "$1"
     if [ "$(docker exec "$probe-$1" psql -h 127.0.0.1 -U haben -d postgres -Atc 'SELECT x FROM probe')" != vorher ]; then echo "Nach dem Fehlschlag gelingt das Upgrade nicht mehr."; return 1; fi
   fi
+  if [ "$1" = halb ]; then
+    # Ohne eigene Datenbank, dann nur noch mit den Protokollen eines abgebrochenen pg_upgrade, dann ohne beides
+    docker exec "$probe-$1" createdb -h 127.0.0.1 -U haben haben
+    docker exec -u postgres "$probe-$1" mkdir "/var/lib/postgresql/data/$neu/docker/pg_upgrade_output.d"
+    for meldungen in 2 2; do
+      docker restart "$probe-$1" > /dev/null
+      warten "$1"
+      if [ "$(docker logs "$probe-$1" 2>&1 | grep -c 'abgebrochenen Upgrades')" != "$meldungen" ]; then echo "Der halbe Bestand ist nicht so oft gemeldet wie erwartet."; return 1; fi
+      docker exec -u postgres "$probe-$1" rm -rf "/var/lib/postgresql/data/$neu/docker/pg_upgrade_output.d"
+    done
+    return
+  fi
   docker exec -i "$probe-$1" bash -s "$1" << 'SH'
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
 fehler=0
 melde() { echo "$1"; fehler=1; }
 cd "/var/lib/postgresql/data/$PG_MAJOR/docker" || exit 1
+[ "$(ls -A ..)" = docker ] || melde "Neben dem neuen Bestand liegen Reste des Upgrades."
+case "$1" in abbruch-*)
+  [ -e /tmp/angehalten ] || melde "Das Upgrade ist nicht bis zum Abbruch gekommen."
+  [ "$(psql -h 127.0.0.1 -U haben -d haben -Atc 'SELECT count(*) FROM probe' 2>&1)" = 1000 ] || melde "Nach dem Abbruch fehlen Daten." ;;
+esac
 if grep -q '^root:' pg_ident.conf; then melde "Eine Datei, die nur root lesen darf, liegt im neuen Bestand."; fi
 if [ "$(stat -c %U /opt/haben-db)" != root ] || [ -e /opt/haben-db/docker ] || [ "$(cat /opt/fremd/protokoll)" != unverändert ]; then melde "Das Upgrade hat Pfade außerhalb des Volumes geändert."; fi
 grep -q 'eigene Regel' pg_hba.conf || melde "pg_hba.conf ist nicht übernommen."
@@ -121,7 +187,8 @@ grep -q 'eigene Regel' pg_hba.conf || melde "pg_hba.conf ist nicht übernommen."
 [ "$(psql -h 127.0.0.1 -U haben -d postgres -Atc 'show max_connections')" = 77 ] || melde "Einstellungen aus ALTER SYSTEM sind nicht übernommen."
 case "$1" in verweis | umzug | vorhanden) ;; *)
   [ "$(stat -c '%U %a' "../../$version/docker")" = "postgres 700" ] || melde "Der alte Bestand liegt nicht in $version/docker."
-  [ -s "../../$version/docker/PG_VERSION" ] && [ -d "../../$version/docker/base" ] && [ ! -e ../../PG_VERSION ] && [ ! -e ../../base ] \
+  [ -s "../../$version/docker/PG_VERSION" ] && [ -d "../../$version/docker/base" ] && [ -d "../../$version/docker/pg_wal" ] \
+    && [ ! -e ../../PG_VERSION ] && [ ! -e ../../base ] && [ ! -e ../../pg_wal ] \
     || melde "Der alte Bestand ist unvollständig verschoben." ;;
 esac
 if [ "$1" = wurzel ]; then
@@ -132,10 +199,12 @@ fi
 exit "$fehler"
 SH
 }
-for fall in "${faelle[@]}"; do (bestand_anlegen "$fall" 2> /dev/null && starten "$fall") & done
+for fall in "${faelle[@]}"; do
+  (bestand_anlegen "$fall" 2> /dev/null && starten "$fall" && pruefen "$fall" && touch "$labor/$fall.gut") > "$labor/$fall.log" 2>&1 &
+done
 wait
 fehler=0
 for fall in "${faelle[@]}"; do
-  if pruefen "$fall"; then echo "$fall: in Ordnung"; else echo "$fall: fehlgeschlagen"; docker logs --tail 8 "$probe-$fall"; fehler=1; fi
+  if [ -e "$labor/$fall.gut" ]; then echo "$fall: in Ordnung"; else echo "$fall: fehlgeschlagen"; cat "$labor/$fall.log"; docker logs --tail 8 "$probe-$fall"; fehler=1; fi
 done
 exit "$fehler"
