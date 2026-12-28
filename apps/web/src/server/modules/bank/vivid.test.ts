@@ -196,9 +196,9 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
 
   it("lässt den Status bei einem Ausfall von Vivid, der nächste Lauf versucht es wieder", async () => {
     await sql`update vivid_connections set status = 'aktiv', last_sync_at = null`;
-    api.state.abgelehnt = new VividApiError("HTTP 503 (internal_error)", 503, "internal_error", "/api/v1/accounts/current/list");
+    api.state.abgelehnt = new VividApiError("HTTP 503 (service_unavailable)", 503, "service_unavailable", "/api/v1/accounts/current/list");
     const lauf = await abruf.runDueVividSyncs(new Date());
-    expect(lauf).toEqual({ synced: 1, added: 0, errors: ["Vivid: Abruf fehlgeschlagen: HTTP 503 (internal_error)"] });
+    expect(lauf).toEqual({ synced: 1, added: 0, errors: ["Vivid: Abruf fehlgeschlagen: HTTP 503 (service_unavailable)"] });
     const [v] = await verbindungen();
     expect(v).toMatchObject({ status: "aktiv" });
     expect(v!.last_sync_at).not.toBeNull();

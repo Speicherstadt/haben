@@ -9,7 +9,7 @@ import { fakeVivid, konto, umsatz, zeit } from "./test-vivid.ts";
 const ACTOR = "test-user";
 const IBAN_HAUPT = "DE89370400440532013000";
 const IBAN_RUECKLAGE = "DE02120300000000202051";
-const GESPERRT = "HTTP 400 (account_blocked)";
+const NICHT_GEFUNDEN = "HTTP 404 (not_found)";
 
 describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)", () => {
   let vivid: typeof import("./vivid.ts");
@@ -24,6 +24,7 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
   ]);
 
   const einUmsatz = (id: string, tag: string, amount: string) => umsatz(id, tag, amount, { account_id: "konto-haupt" });
+  const WEITERE = [einUmsatz("h-2", "2026-11-19", "-8.00"), einUmsatz("h-3", "2026-11-20", "-4.00")];
   const anzahl = async (iban: string) => {
     const [zeile] = await sql`select count(*)::int as n from bank_transactions t join bank_accounts a on a.id = t.bank_account_id where a.iban = ${iban}`;
     return zeile!.n as number;
@@ -81,12 +82,12 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
   });
 
   it("ein Fehler hält nur sein Konto an und steht nur an dessen Zeile", async () => {
-    api.state.fehlerAmKonto["konto-ruecklage"] = new VividApiError(GESPERRT, 400, "account_blocked", "/api/v1/transactions/list");
-    api.state.transactions["konto-haupt"]!.push(einUmsatz("h-2", "2026-11-19", "-8.00"));
-    expect(await abrufen("2026-11-20")).toMatchObject({ ok: false, neu: 1, meldung: `Vivid Rücklage …2051: ${GESPERRT}` });
+    api.state.fehlerAmKonto["konto-ruecklage"] = new VividApiError(NICHT_GEFUNDEN, 404, "not_found", "/api/v1/transactions/list");
+    api.state.transactions["konto-haupt"]!.push(WEITERE[0]!);
+    expect(await abrufen("2026-11-20")).toMatchObject({ ok: false, neu: 1, meldung: `Vivid Rücklage …2051: ${NICHT_GEFUNDEN}` });
     expect(await anzahl(IBAN_HAUPT)).toBe(2);
     expect(await stand()).toEqual({ "konto-haupt": "2026-11-20", "konto-ruecklage": "2026-11-18" });
-    expect(await fehlerJeZeile()).toEqual({ "konto-haupt": null, "konto-ruecklage": GESPERRT });
+    expect(await fehlerJeZeile()).toEqual({ "konto-haupt": null, "konto-ruecklage": NICHT_GEFUNDEN });
   });
 
   it("auch wenn Vivid ein Konto nicht mehr nennt; der nächste gelungene Abruf nimmt den Fehler weg", async () => {
@@ -104,7 +105,7 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
 
   it("ein abgelehnter Schlüssel und ein Ausfall von Vivid stehen an jeder Zeile des Zugangs", async () => {
     for (const fehler of [
-      new VividApiError("HTTP 503 (internal_error)", 503, "internal_error", "/api/v1/accounts/current/list"),
+      new VividApiError("HTTP 503 (service_unavailable)", 503, "service_unavailable", "/api/v1/accounts/current/list"),
       new VividApiError("Der API-Schlüssel ist abgelaufen.", 401, "key_expired", "/api/v1/accounts/current/list"),
     ]) {
       api.state.abgelehnt = fehler;
@@ -114,6 +115,17 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     }
   });
 
+  it("lehnt Vivid den Schlüssel erst beim zweiten Konto ab, bleibt der Abruf des ersten gespeichert", async () => {
+    const abgelehnt = new VividApiError("Der API-Schlüssel ist abgelaufen.", 401, "key_expired", "/api/v1/transactions/list");
+    api.state.fehlerAmKonto["konto-ruecklage"] = abgelehnt;
+    api.state.transactions["konto-haupt"]!.push(WEITERE[1]!);
+    expect(await abrufen("2026-11-21")).toMatchObject({ ok: false, neu: 1 });
+    expect(await anzahl(IBAN_HAUPT)).toBe(3);
+    expect(await stand()).toEqual({ "konto-haupt": "2026-11-21", "konto-ruecklage": "2026-11-20" });
+    const meldung = `Abruf fehlgeschlagen: ${abgelehnt.message}`;
+    expect(await fehlerJeZeile()).toEqual({ "konto-haupt": meldung, "konto-ruecklage": meldung });
+  });
+
   it("ein neuer Schlüssel ersetzt den abgelehnten: dieselben Konten, derselbe Stand, kein Umsatz doppelt", async () => {
     const [alt] = await vivid.listVividConnections();
     expect(await vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_neu" }, zeit("2026-11-21"))).toMatchObject({ ok: true, neu: 0 });
@@ -121,12 +133,12 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     expect(verbindungen).toHaveLength(1);
     expect(verbindungen[0]!.id).not.toBe(alt!.id);
     expect(verbindungen[0]!.accounts.map((a) => a.bankAccountId)).toEqual(alt!.accounts.map((a) => a.bankAccountId));
-    expect(await anzahl(IBAN_HAUPT)).toBe(2);
+    expect(await anzahl(IBAN_HAUPT)).toBe(3);
     expect(await fehlerJeZeile()).toEqual({ "konto-haupt": null, "konto-ruecklage": null });
   });
 
   it("ein Konflikt ist kein Fehlschlag: Die Zeile zeigt ihn als „Konflikt“ aus dem Importprotokoll", async () => {
-    api.state.transactions["konto-haupt"] = [einUmsatz("h-1", "2026-11-10", "-13.00"), einUmsatz("h-2", "2026-11-19", "-8.00")];
+    api.state.transactions["konto-haupt"] = [einUmsatz("h-1", "2026-11-10", "-13.00"), ...WEITERE];
     expect(await abrufen("2026-11-22")).toMatchObject({ ok: false });
     expect(await fehlerJeZeile()).toEqual({ "konto-haupt": null, "konto-ruecklage": null });
     const [verbindung] = await vivid.listVividConnections();
@@ -134,8 +146,8 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
   });
 
   it("ein stillgelegtes Konto wird nicht abgerufen und meldet sich beim Wiederaufnehmen ohne alten Fehler", async () => {
-    api.state.transactions["konto-haupt"] = [einUmsatz("h-1", "2026-11-10", "-12.50"), einUmsatz("h-2", "2026-11-19", "-8.00")];
-    api.state.fehlerAmKonto["konto-ruecklage"] = new VividApiError(GESPERRT, 400, "account_blocked", "/api/v1/transactions/list");
+    api.state.transactions["konto-haupt"] = [einUmsatz("h-1", "2026-11-10", "-12.50"), ...WEITERE];
+    api.state.fehlerAmKonto["konto-ruecklage"] = new VividApiError(NICHT_GEFUNDEN, 404, "not_found", "/api/v1/transactions/list");
     await abrufen("2026-11-22");
     await sql`update bank_accounts set closed_on = '2026-11-22' where iban = ${IBAN_RUECKLAGE}`;
     expect((await vivid.listVividConnections())[0]!.accounts.map((a) => a.ohneAbruf)).toEqual([false, true]);

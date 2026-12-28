@@ -632,7 +632,7 @@ Mehr in [Belege](belege.md).
 
 Bankkonten musst du meist nicht von Hand anlegen.
 
-- **Automatischer Abruf** über Enable Banking, FinTS oder Vivid: Haben legt beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und Kontoabruf über [FinTS](installation-anbindungen.md#kontoabruf-über-fints) und [Vivid](installation-anbindungen.md#kontoabruf-über-vivid), Ablauf in [Bank](bank.md#automatischer-abruf)).
+- **Automatischer Abruf** über Enable Banking, FinTS oder Vivid: Haben legt beim Verbinden die Konten an, die du dabei wählst, bei Vivid alle in Euro, die der Schlüssel freigibt (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und Kontoabruf über [FinTS](installation-anbindungen.md#kontoabruf-über-fints) und [Vivid](installation-anbindungen.md#kontoabruf-über-vivid), Ablauf in [Bank](bank.md#automatischer-abruf)).
 - **Dateiimport** wie DKB-CSV, CAMT.053 oder N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
 
 Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto, [Kreditkarte](bank.md#kreditkarte)) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** beim gewählten Konto, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten und den Kreditkarten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).

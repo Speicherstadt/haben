@@ -107,7 +107,7 @@ interface KontoErgebnis {
 
 type Lauf = { actor: string; api: VividClient; now: Date; today: string };
 
-/** Ruft ein Konto ab; wirft nur, was die ganze Verbindung trifft, etwa einen abgelehnten Schlüssel */
+/** Ruft ein Konto ab; wirft, was den ganzen Lauf beendet: einen abgelehnten Schlüssel oder einen unerwarteten Fehler beim Speichern */
 async function kontoAbrufen({ actor, api, now, today }: Lauf, account: BankConnectionAccount, konto: VividAccount | undefined): Promise<KontoErgebnis> {
   const bisher = { account, fehler: null, hinweise: [], bezug: [], neu: 0, unvollstaendig: false };
   const angehalten = (fehler: string) => ({ account: { ...account, lastError: fehler }, fehler: `${account.name}: ${fehler}` });

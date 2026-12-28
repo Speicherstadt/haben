@@ -72,7 +72,7 @@ test.beforeAll(async ({ browser }) => {
     if (path === "/api/v1/transactions/list") {
       const { account_ids } = JSON.parse(Buffer.concat(await request.toArray()).toString("utf8")) as { account_ids: string[] };
       if (account_ids.includes("konto-haupt")) return send(200, { transactions: api.umsaetze, next_cursor: null });
-      if (api.ruecklageGesperrt) return send(400, { trace_id: "t", errors: [{ code: "account_blocked", message: "blocked" }] });
+      if (api.ruecklageGesperrt) return send(404, { trace_id: "t", errors: [{ code: "not_found", message: "no such account" }] });
       return send(200, { transactions: [], next_cursor: null });
     }
     return send(404, { trace_id: "t", errors: [{ code: "not_found", message: "no such route" }] });
@@ -161,7 +161,7 @@ test("ein Fehler steht nur an der Zeile seines Kontos", async () => {
   api.ruecklageGesperrt = true;
   await abrufKnopf(HAUPTKONTO).click();
   await expect(zeile(RUECKLAGE)).toContainText("Fehlgeschlagen");
-  await expect(zeile(RUECKLAGE)).toContainText("account_blocked");
+  await expect(zeile(RUECKLAGE)).toContainText("HTTP 404 (not_found)");
   await expect(zeile(HAUPTKONTO)).toContainText("Aktiv");
   api.ruecklageGesperrt = false;
   await abrufKnopf(RUECKLAGE).click();
@@ -175,14 +175,25 @@ test("ein abgelaufener Schlüssel steht an beiden Zeilen; „Zugang ändern“ e
   await expect(zeile(RUECKLAGE)).toContainText("Fehlgeschlagen");
   await zeile(RUECKLAGE).getByRole("button", { name: "Zugang ändern", exact: true }).click();
   const aendern = dialog("Zugang zu Vivid Business ändern");
-  // Beide Konten sind schon abgerufen: „Umsätze abrufen ab“ hätte keine Wirkung
-  await expect(aendern.getByLabel("Umsätze abrufen ab")).toHaveCount(0);
+  // Auch wenn beide Konten schon abgerufen sind: Ein neuer Schlüssel kann weitere freigeben
+  await expect(aendern.getByLabel("Umsätze abrufen ab")).toBeVisible();
+  await aendern.getByLabel("API-Schlüssel").fill(NEUER_SCHLUESSEL);
+  await aendern.getByRole("button", { name: "Zugang ändern" }).click();
+  await expect(aendern).toHaveCount(0);
+  await expect(zeile(HAUPTKONTO)).toContainText("Aktiv");
+  await expect(zeile(RUECKLAGE)).toContainText("Aktiv");
+  // Der Knopf an der Zeile ist mit dem Fehler weg, deshalb steht der Fokus auf der Meldung
+  await expect(meldungen().getByText("Vivid verbunden: 0 neue Umsätze.")).toBeFocused();
+});
+
+test("„Zugang ändern“ aus dem Menü gibt den Fokus an das Menü zurück", async () => {
+  await menuepunkt(HAUPTKONTO, "Zugang ändern");
+  const aendern = dialog("Zugang zu Vivid Business ändern");
   await aendern.getByLabel("API-Schlüssel").fill(NEUER_SCHLUESSEL);
   await aendern.getByRole("button", { name: "Zugang ändern" }).click();
   await expect(aendern).toHaveCount(0);
   await expect(meldungen().getByText("Vivid verbunden: 0 neue Umsätze.")).toBeVisible();
-  await expect(zeile(HAUPTKONTO)).toContainText("Aktiv");
-  await expect(zeile(RUECKLAGE)).toContainText("Aktiv");
+  await expect(zeile(HAUPTKONTO).getByRole("button", { name: `Weitere Aktionen für ${HAUPTKONTO}` })).toBeFocused();
 });
 
 test("„Trennen“ nennt alle Konten des Schlüssels; Konten und Umsätze bleiben", async () => {

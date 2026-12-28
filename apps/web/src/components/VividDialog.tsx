@@ -1,6 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { defaultFetchFrom, fetchFromForConnect, storedFetchFrom } from "../lib/bank-connect.ts";
+import { fetchFromForConnect, storedFetchFrom } from "../lib/bank-connect.ts";
 import { errorMessage, formatDate } from "../lib/format.ts";
 import { useHeute } from "../lib/heute.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -13,12 +13,17 @@ import type { VividErgebnis, VividVerbindung } from "./VividAbruf.tsx";
 
 const VIVID_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-über-vivid";
 
-const namen = (verbindung: VividVerbindung) => new Intl.ListFormat("de").format(verbindung.accounts.map((a) => a.name));
+/** Ein Konto, das der neue Schlüssel nicht freigibt, behält den alten; weitere kommen dazu */
+function erklaerung(verbindung: VividVerbindung): string {
+  const konten = verbindung.accounts.filter((a) => !a.ohneAbruf).map((a) => a.name);
+  const bisher = konten.length > 0 ? ` Bisher ruft Haben ${new Intl.ListFormat("de").format(konten)} ab.` : "";
+  return `Der neue Schlüssel löst den gespeicherten für alle Konten ab, die er freigibt.${bisher}`;
+}
 
 /**
  * API-Schlüssel für die Vivid Business API (#1393): „Bank hinzufügen › Vivid Business“ oder mit `verbindung` „Zugang ändern“.
  * Ein neuer Schlüssel für dieselben Konten löst den alten auf dem Server ab. „Umsätze abrufen ab“ wirkt nur auf Konten, die
- * Haben noch nie abgerufen hat; hat die Verbindung keins davon, fehlt das Feld.
+ * Haben noch nie abgerufen hat, auch auf solche, die erst der neue Schlüssel freigibt.
  */
 export function VividDialog({
   verbindung,
@@ -32,9 +37,8 @@ export function VividDialog({
 }) {
   const connect = useServerFn(connectVivid);
   const today = useHeute();
-  const mitTag = !verbindung || verbindung.accounts.some((a) => !a.syncedTo && !a.ohneAbruf);
   const [apiKey, setApiKey] = useState("");
-  const [fetchFrom, setFetchFrom] = useState(verbindung ? storedFetchFrom(verbindung.accounts, today) : defaultFetchFrom(today));
+  const [fetchFrom, setFetchFrom] = useState(storedFetchFrom(verbindung?.accounts.filter((a) => !a.syncedTo) ?? [], today));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
@@ -43,7 +47,7 @@ export function VividDialog({
     check,
   } = useSubmitCheck({
     apiKey: apiKey.trim() ? null : "Der API-Schlüssel fehlt.",
-    fetchFrom: mitTag && fetchFrom > today ? `Wähle einen Tag bis ${formatDate(today)} oder lass das Feld leer.` : null,
+    fetchFrom: fetchFrom > today ? `Wähle einen Tag bis ${formatDate(today)} oder lass das Feld leer.` : null,
   });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -52,7 +56,7 @@ export function VividDialog({
     setBusy(true);
     setError(null);
     try {
-      await onErgebnis(await connect({ data: { apiKey: apiKey.trim(), fetchFrom: mitTag ? fetchFromForConnect(fetchFrom, today) : null } }));
+      await onErgebnis(await connect({ data: { apiKey: apiKey.trim(), fetchFrom: fetchFromForConnect(fetchFrom, today) } }));
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -64,7 +68,7 @@ export function VividDialog({
       <form ref={form} onSubmit={onSubmit} noValidate>
         <p className="small muted" style={{ marginBottom: 0 }}>
           {verbindung
-            ? `Der neue Schlüssel ersetzt den gespeicherten für ${namen(verbindung) || "diese Verbindung"}.`
+            ? erklaerung(verbindung)
             : "Haben ordnet deine Vivid-Konten über die IBAN zu und legt fehlende an. Ohne API-Schlüssel geht Vivid wie jede andere Bank über Enable Banking."}
         </p>
         <Field
@@ -90,15 +94,13 @@ export function VividDialog({
             />
           )}
         </Field>
-        {mitTag && (
-          <Field
-            label="Umsätze abrufen ab"
-            error={fehler("fetchFrom")}
-            hint="Gilt für Konten, die noch nie abgerufen wurden. Vivid liefert die letzten 90 Tage. Ältere Umsätze importierst du vor dem Verbinden per Datei."
-          >
-            {(control) => <DatumFeld {...control} value={fetchFrom} max={today} onChange={setFetchFrom} />}
-          </Field>
-        )}
+        <Field
+          label="Umsätze abrufen ab"
+          error={fehler("fetchFrom")}
+          hint="Gilt für Konten, die noch nie abgerufen wurden. Vivid liefert die letzten 90 Tage. Ältere Umsätze importierst du vor dem Verbinden per Datei."
+        >
+          {(control) => <DatumFeld {...control} value={fetchFrom} max={today} onChange={setFetchFrom} />}
+        </Field>
         {error && (
           <div className="banner banner-danger" role="alert">
             {error}

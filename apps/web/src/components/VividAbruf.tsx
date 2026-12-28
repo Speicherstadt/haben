@@ -77,10 +77,11 @@ export function useVividAbruf({ connections }: Data["vivid"]) {
         <VividDialog
           verbindung={dialog.verbindung}
           onErgebnis={async (ergebnis) => {
-            // Erst neu laden, dann schließen und melden: Der Fokus geht zurück auf einen Knopf, der dann noch da ist
+            // Erst neu laden, dann schließen und melden: Der Fokus geht zurück auf den Auslöser; ist der weg, auf die Meldung
             await router.invalidate({ sync: true });
             setDialog(null);
-            setMeldungen(meldungenAus(ergebnis));
+            const [erste, ...weitere] = meldungenAus(ergebnis);
+            setMeldungen([{ ...erste!, fokus: true }, ...weitere]);
           }}
           onClose={() => setDialog(null)}
         />
