@@ -67,15 +67,20 @@ const warumAntwort = (w: Warum) => ({
 
 /** Die Zerlegung einer Zeile wie „Warum?“ auf der Seite oder ein Satz, warum es sie hier nicht gibt */
 async function zerlegung(bericht: BwaBericht, { zeitraum, vergleich }: BwaWahl, zeile: string) {
-  if (bericht.plan)
-    return {
-      warum: null,
-      warumHinweis: "Zum Plan gibt es keine Zerlegung nach Kontakt. planHerkunft nennt, woraus der Planbetrag der Zeile im Zeitraum besteht.",
-      planHerkunft: (bericht.plan.herkunft[zeile] ?? []).map((teil) => ({ ...teil, betrag: euro(teil.betrag) })),
-    };
-  if (bericht.kapitalgesellschaft)
-    return { warum: null, warumHinweis: "Die Zerlegung gibt es nur in Form 43. In Form 01 zeigt die Seite unter dem Link die Konten einer Zeile." };
+  const planAntwort = (plan: NonNullable<BwaBericht["plan"]>) => ({
+    warum: null,
+    warumHinweis: "Zum Plan gibt es keine Zerlegung nach Kontakt. planHerkunft nennt, woraus der Planbetrag der Zeile im Zeitraum besteht.",
+    planHerkunft: (plan.herkunft[zeile] ?? []).map((teil) => ({ ...teil, betrag: euro(teil.betrag) })),
+  });
+  if (bericht.kapitalgesellschaft) {
+    if (!(FORM01_ZEILEN as readonly string[]).includes(zeile))
+      return { warum: null, warumHinweis: `Die Zeile „${zeile}“ gibt es in Form 01 nicht; möglich sind ${FORM01_ZEILEN.join(", ")}.` };
+    return bericht.plan
+      ? planAntwort(bericht.plan)
+      : { warum: null, warumHinweis: "Die Zerlegung gibt es nur in Form 43. In Form 01 zeigt die Seite unter dem Link die Konten einer Zeile." };
+  }
   if (!istForm43Zeile(zeile)) return { warum: null, warumHinweis: `Die Zeile „${zeile}“ gibt es in Form 43 nicht; möglich sind ${FORM43_ZEILEN.join(", ")}.` };
+  if (bericht.plan) return planAntwort(bericht.plan);
   const warum = await bwaWarum(zeitraum, vergleich, zeile);
   return warum ? { warum: warumAntwort(warum) } : { warum: null, warumHinweis: "Ohne Vergleich gibt es keine Abweichung zu zerlegen." };
 }

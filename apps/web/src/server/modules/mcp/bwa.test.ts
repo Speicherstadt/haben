@@ -276,6 +276,13 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
       expect(a.planHerkunft).toEqual([{ herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: 300 }]);
     });
 
+    it("mit dem Plan und einer Zeile der Form 01: eindeutiger Form-43-Hinweis statt Planherkunft und Zeilink", async () => {
+      const a = await bwa({ zeitraum: "2026-10", vergleich: "plan", zeile: "umsatzerloese" });
+      expect(a).toMatchObject({ warum: null, warumHinweis: expect.stringMatching(/^Die Zeile „umsatzerloese“ gibt es in Form 43 nicht/) });
+      expect(a).not.toHaveProperty("planHerkunft");
+      expect(a.link).not.toContain("zeile=");
+    });
+
     it("ohne Plan für das Jahr: der Grund als Hinweis, keine Planwerte", async () => {
       const a = await bwa({ zeitraum: "2025-10", vergleich: "plan" });
       expect(a).toMatchObject({ vergleich: null, hinweise: [expect.stringMatching(/Für 2025 gibt es noch keinen Plan/)] });
