@@ -1,13 +1,14 @@
+import { type DatevTestzeile, datevTestdatei } from "@haben/import/datev-testdatei";
 import { expect, type Page, test } from "@playwright/test";
-import { datevStapel, kleinesJahr, type StapelZeile } from "../src/server/modules/datenimport/datev-teststapel.ts";
+import { kleinesJahr } from "../src/server/modules/datenimport/datev-teststapel.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
 import { gehe } from "./warten.ts";
 
-const stapel = (jahr: number, zeilen: StapelZeile[] = kleinesJahr(jahr)) => ({
+const stapel = (jahr: number, zeilen: DatevTestzeile[] = kleinesJahr(jahr)) => ({
   name: `Kanzlei_${jahr}.csv`,
   mimeType: "text/csv",
-  buffer: Buffer.from(datevStapel(zeilen, { jahr })),
+  buffer: Buffer.from(datevTestdatei(zeilen, { wjBeginn: `${jahr}0101` })),
 });
 
 async function gmbh(page: Page) {

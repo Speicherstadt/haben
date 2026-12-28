@@ -242,7 +242,7 @@ const neuText = ({ neu, vorhanden }: JournalErgebnis) =>
 
 /** Die Richtung steht im Wort, der Betrag ohne Vorzeichen */
 export const zahllastName = (zahllast: number) => (zahllast < 0 ? "Erstattung" : "Zahllast");
-export const zahllastText = (zahllast: number) => (zahllast === 0 ? formatEuro(0) : `${zahllastName(zahllast)} ${formatEuro(Math.abs(zahllast))}`);
+const zahllastText = (zahllast: number) => (zahllast === 0 ? formatEuro(0) : `${zahllastName(zahllast)} ${formatEuro(Math.abs(zahllast))}`);
 
 function SteuerTabelle({ zeilen }: { zeilen: JournalErgebnis["umsatzsteuer"] }) {
   return (
