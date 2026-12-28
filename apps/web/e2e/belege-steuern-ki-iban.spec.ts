@@ -49,6 +49,12 @@ let kiIbanBeleg = "";
 /** Ungebuchter Beleg mit passendem Bankumsatz, ebenso */
 let umsatzBeleg = "";
 
+const titelFrei = (seite: Page) =>
+  seite.getByRole("heading", { name: "Bankverbindung prüfen" }).evaluate((h) => {
+    const { left, top, height } = h.getBoundingClientRect();
+    return h.contains(document.elementFromPoint(left + 40, top + height / 2));
+  });
+
 test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Buchen, Überweisung an den Kontakt (#487)", async () => {
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Elbdruck GmbH");
@@ -112,12 +118,7 @@ test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Bu
   await mitServerAufrufen(page, () => page.locator(".action-bar").getByRole("button", { name: "Speichern" }).click());
   await hinweisSteht();
   // Der Hinweis ist hier höher als der freie Platz: Der Titel steht unter dem stehenden Kopf, nicht dahinter
-  const titelFrei = () =>
-    pruefen.getByRole("heading").evaluate((h) => {
-      const { left, top, height } = h.getBoundingClientRect();
-      return h.contains(document.elementFromPoint(left + 40, top + height / 2));
-    });
-  await expect.poll(titelFrei).toBe(true);
+  await expect.poll(() => titelFrei(page)).toBe(true);
   await expect(angesagt).toHaveCount(1);
   // Beim Laden bleibt die Seite oben, auch wenn der Hinweis nicht ganz ins Fenster passt
   await page.setViewportSize({ width: 320, height: 480 });
@@ -304,6 +305,17 @@ test("Foto mit GiroCode ohne KI: Vorschlag am Entwurf, IBAN erst auf Klick im ne
   await expect(warnung).toBeVisible();
   await expect.soft(warnung).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("status").filter({ hasText: /GiroCode/ })).toContainText(/Betrag/);
+  // Beide Warnungen entstehen gleichzeitig. Die Bankverbindung hat Vorrang.
+  await gesamt.fill("119,90");
+  await mitServerAufrufen(page, () => page.locator(".action-bar").getByRole("button", { name: "Speichern" }).click());
+  await expect(warnung).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await lieferantWaehlen(page, "Elbdruck GmbH");
+  await gesamt.fill("100,00");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await mitServerAufrufen(page, () => page.locator(".action-bar").getByRole("button", { name: "Speichern" }).click());
+  await expect(page.getByRole("status").filter({ hasText: /GiroCode/ })).toContainText(/Betrag/);
+  await expect.poll(() => titelFrei(page)).toBe(true);
   await page.setViewportSize(desktop);
 });
 
