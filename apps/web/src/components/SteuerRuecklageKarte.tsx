@@ -25,7 +25,7 @@ import { ScrollTable } from "./ScrollTable.tsx";
 import { Status } from "./Status.tsx";
 
 const ANRECHNUNG =
-  "Die Gewerbesteuer kann die Einkommensteuer mindern (§ 35 EStG). Stammt dein Prozentsatz aus einem Bescheid mit dieser Ermäßigung, ist sie schon berücksichtigt. Stammt er aus einem Jahr ohne Gewerbesteuer, legst du womöglich zu viel zurück.";
+  "Die Gewerbesteuer kann die Einkommensteuer mindern (§ 35 EStG). Stammt dein Prozentsatz aus einem Bescheid mit dieser Ermäßigung, ist sie schon berücksichtigt. Stammt er aus einem Jahr ohne Gewerbesteuer, legst du womöglich zu viel zurück.";
 
 /**
  * Steuer-Rücklage (#1629) auf der Seite Liquidität, nur im Einzelunternehmen: was für Einkommen-, Gewerbe- und Umsatzsteuer
@@ -42,7 +42,7 @@ export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: Steue
       </p>
       {ergebnis && satz !== null && (
         <>
-          <Ergebnis fehlt={ergebnis.fehlt} />
+          <Ergebnis ergebnis={ergebnis} gewerbe={bericht.gewerbe} />
           <div className="liq-ruecklage">
             <Rechnung bericht={bericht} ergebnis={ergebnis} satz={satz} heute={heute} />
             <Konten bericht={bericht} fehlt={ergebnis.fehlt} rolle={rolle} />
@@ -56,19 +56,14 @@ export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: Steue
 }
 
 /** „Gedeckt“ oder „Es fehlen …“; ohne bekannten Kontostand steht unter den Konten, was zu tun ist */
-function Ergebnis({ fehlt }: Pick<Ruecklage, "fehlt">) {
+function Ergebnis({ ergebnis, gewerbe }: { ergebnis: Ruecklage; gewerbe: SteuerRuecklageBericht["gewerbe"] }) {
+  const { fehlt } = ergebnis;
   if (fehlt === null) return null;
   return (
     <p className="liq-ruecklage-ergebnis" style={{ margin: 0 }}>
-      {fehlt > 0 ? (
-        <Status tone="warn" emphasis="notice" inline>
-          Es fehlen {formatEuro(fehlt)}
-        </Status>
-      ) : (
-        <Status tone="ok" inline>
-          Gedeckt
-        </Status>
-      )}
+      <Status tone={fehlt > 0 ? "warn" : "ok"} emphasis={fehlt > 0 ? "notice" : undefined} inline>
+        {ergebnisText(ergebnis, gewerbe)}
+      </Status>
     </p>
   );
 }
@@ -85,17 +80,18 @@ function Zeile({ name, betrag, stand = false }: { name: ReactNode; betrag: Cents
 
 function Rechnung({ bericht, ergebnis, satz, heute }: { bericht: SteuerRuecklageBericht; ergebnis: Ruecklage; satz: BasisPoints; heute: string }) {
   const { jahr, gewinn, gezahlt, gewerbe, umsatzsteuer, sondervorauszahlungen } = bericht;
+  const gewst = typeof gewerbe === "object" ? gewerbe : null;
   return (
     <ScrollTable className="report-table" aria-label="Zurückzulegen">
       <tbody>
         <Zeile name={`Gewinn ${formatZeitraumAbJahresanfang(heute)}`} betrag={gewinn} />
         <Zeile name={`Davon ${formatPercent(satz)}`} betrag={ergebnis.anteil} />
-        <Zeile name={`Gezahlte Vorauszahlungen ${jahr}`} betrag={-gezahlt} />
+        <Zeile name={gewst ? `Vorauszahlungen ${jahr} für Einkommensteuer, Soli und Kirchensteuer` : `Gezahlte Vorauszahlungen ${jahr}`} betrag={-gezahlt} />
         <Zeile name="Noch für die Einkommensteuer" betrag={ergebnis.einkommensteuer} />
-        {gewerbe && typeof gewerbe === "object" && (
+        {gewst && (
           <>
-            <Zeile name={`Gewerbesteuer (Hebesatz ${prozentText(gewerbe.hebesatz)} %)`} betrag={gewerbe.betrag} />
-            <Zeile name="Gezahlte Gewerbesteuer-Vorauszahlungen" betrag={-gewerbe.gezahlt} />
+            <Zeile name={`Gewerbesteuer (Hebesatz ${prozentText(gewst.hebesatz)} %)`} betrag={gewst.betrag} />
+            <Zeile name="Gezahlte Gewerbesteuer-Vorauszahlungen" betrag={-gewst.gezahlt} />
             <Zeile name="Noch für die Gewerbesteuer" betrag={ergebnis.gewerbesteuer} />
           </>
         )}
@@ -163,27 +159,33 @@ export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe
     ...konten.filter((k) => k.stand === null).map((k) => `Für ${k.name} kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.`),
     `Abgezogen sind nur Vorauszahlungen, die du im Bankabgleich für ${jahr} zugeordnet hast. Einkommensteuer, Soli und Kirchensteuer vom Privatkonto fehlen.`,
     ...(gewerbe === "mehrereBetriebe" ? ["Bei mehreren Betrieben ist die Gewerbesteuer nicht eingerechnet. Leg dafür gesondert etwas zurück."] : []),
-    ...(gewerbe && typeof gewerbe === "object" && gewerbe.vorgeschlagen
-      ? ["Haben rechnet mit dem Vorschlag aus dem Vorjahr. Prüfe Hebesatz und Gewerbeverlust in der Jahreserklärung."]
-      : []),
     `Stehen für ${jahr - 1} noch der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung aus, leg auch dafür etwas zurück.`,
   ];
 }
 
 function Hinweise({ bericht, rolle }: { bericht: SteuerRuecklageBericht; rolle: string }) {
+  const jahreserklaerung = siehtSeite(rolle, `/jahreserklaerung/${bericht.jahr}`);
+  const { gewerbe } = bericht;
   return (
     <ul className="small muted liq-hinweise">
-      {bericht.gewerbe === "ohneHebesatz" && (
+      {gewerbe === "ohneHebesatz" && (
         <li>
           Die Gewerbesteuer ist nicht eingerechnet, weil der Hebesatz der Gemeinde fehlt.{" "}
-          {siehtSeite(rolle, `/jahreserklaerung/${bericht.jahr}`) && (
+          {jahreserklaerung && (
             <Link to="/jahreserklaerung/$jahr" params={{ jahr: String(bericht.jahr) }} hash="gewerbesteuer">
               Hebesatz in der Jahreserklärung {bericht.jahr} eintragen
             </Link>
           )}
         </li>
       )}
-      {bericht.gewerbe && !darf(rolle, "inhaber") && <li>{ANRECHNUNG}</li>}
+      {gewerbe && typeof gewerbe === "object" && gewerbe.vorgeschlagen && (
+        <li>
+          {jahreserklaerung
+            ? "Haben rechnet mit dem Vorschlag aus dem Vorjahr. Prüfe Hebesatz und Gewerbeverlust in der Jahreserklärung."
+            : "Für Hebesatz und Gewerbeverlust gilt der Vorschlag aus dem Vorjahr."}
+        </li>
+      )}
+      {gewerbe && !darf(rolle, "inhaber") && <li>{ANRECHNUNG}</li>}
       {ruecklageHinweise(bericht).map((h, i) => (
         <li key={h}>
           {h}
@@ -209,9 +211,10 @@ export function ruecklageSatzEingabe(wert: string): { satz: BasisPoints | null; 
   return { satz, fehler: null };
 }
 
-function ergebnisText({ bedarf, fehlt }: Ruecklage): string {
-  if (fehlt === null) return `Zurückzulegen: ${formatEuro(bedarf)}`;
-  return fehlt > 0 ? `Es fehlen ${formatEuro(fehlt)}` : "Gedeckt";
+function ergebnisText({ bedarf, fehlt }: Ruecklage, gewerbe: SteuerRuecklageBericht["gewerbe"]): string {
+  const zusatz = typeof gewerbe === "string" ? " (ohne Gewerbesteuer)" : "";
+  if (fehlt === null) return `Zurückzulegen: ${formatEuro(bedarf)}${zusatz}`;
+  return (fehlt > 0 ? `Es fehlen ${formatEuro(fehlt)}` : "Gedeckt") + zusatz;
 }
 
 /** Meldung nach dem Speichern mit dem Ergebnis: Es steht über dem Feld, am Handy außer Sicht und ohne Ansage */
@@ -219,7 +222,7 @@ export function ruecklageMeldung(satz: BasisPoints | null, bericht: SteuerRueckl
   if (satz === null) return "Prozentsatz entfernt.";
   const { ergebnis } = bericht;
   if (!ergebnis) return "Prozentsatz gespeichert.";
-  return `Prozentsatz gespeichert. ${ergebnisText(ergebnis)}.`;
+  return `Prozentsatz gespeichert. ${ergebnisText(ergebnis, bericht.gewerbe)}.`;
 }
 
 function SatzForm({ bericht }: { bericht: SteuerRuecklageBericht }) {
