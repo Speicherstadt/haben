@@ -417,6 +417,41 @@ describe("Übersicht: überfällige Fristen wie auf der Seite Fristen (#2103)", 
   });
 });
 
+describe("Übersicht: Freigaben zum Kontoabruf, die bald ablaufen (#4221)", () => {
+  const freigabe = (bank: string, tage: number) => ({
+    id: `zugang-${bank}`,
+    titel: `Freigabe für ${bank} erneuern`,
+    datum: inTagen(tage),
+    link: "/einstellungen?bereich=bank",
+  });
+
+  it("eine führt mit dem Tag des Ablaufs zur Verbindung und heißt nicht überfällig", () => {
+    data.fristenUeberfaellig = [freigabe("Testbank", 7)];
+    const html = render();
+    expect(aufgabe(html, "Freigabe für Testbank erneuern")).toEqual({
+      href: "/einstellungen?bereich=bank",
+      detail: `Läuft in 7 Tagen (${formatDate(inTagen(7))}) ab`,
+    });
+    expect(html).not.toMatch(/überfällig/i);
+  });
+
+  it("zählt nicht zu den überfälligen Fristen, erst nach dem Ablauf", () => {
+    data.fristenUeberfaellig = [
+      { id: "euer-2025", titel: "Anlage EÜR 2025", datum: inTagen(-121), link: "/jahreserklaerung/2025" },
+      freigabe("Testbank", 0),
+      freigabe("Beispielbank", 9),
+    ];
+    const html = render();
+    expect(titel(html)).toEqual(expect.arrayContaining(["Anlage EÜR 2025", "2 Freigaben bald zu erneuern"]));
+    expect(aufgabe(html, "2 Freigaben bald zu erneuern")).toEqual({
+      href: "/fristen",
+      detail: `Zuerst heute (${formatDate(inTagen(0))}): Freigabe für Testbank erneuern`,
+    });
+    data.fristenUeberfaellig = [freigabe("Testbank", -1)];
+    expect(aufgabe(render(), "Freigabe für Testbank erneuern")?.detail).toBe(`Überfällig seit 1 Tag (${formatLongDate(inTagen(-1))})`);
+  });
+});
+
 describe("Übersicht: Verträge bald zu kündigen (#4050)", () => {
   const software = {
     titel: "Letzter Kündigungstag für Buchhaltungssoftware",

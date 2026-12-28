@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, lt, max, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import type { AbrufAnbieter, AbrufErgebnis } from "../../../lib/abrufprotokoll.ts";
 import { ohneSqlParameter } from "../../fehlertext.ts";
@@ -34,6 +34,27 @@ export async function anlaeufeSeit(verbindungId: string, seit: Date): Promise<Da
     .from(schema.abrufLaeufe)
     .where(and(eq(schema.abrufLaeufe.verbindungId, verbindungId), gte(schema.abrufLaeufe.gestartetAm, seit)));
   return zeilen.map((zeile) => zeile.gestartetAm);
+}
+
+/**
+ * Erster Lauf einer Verbindung, der ein Konto nach dessen letztem gelungenen Abruf nicht geholt hat; null, wenn der letzte
+ * gelang (#4221). Gelungen ist ein Lauf für das Konto, wenn er es nennt oder ihm gar keins fehlte.
+ */
+export async function ersterFehlversuch(verbindungId: string, kontoId: string): Promise<Pick<AbrufLauf, "id" | "gestartetAm"> | null> {
+  const l = schema.abrufLaeufe;
+  const dieser = eq(l.verbindungId, verbindungId);
+  const geholt = sql`${l.bezug} @> ${JSON.stringify([{ art: "konto", kontoId }])}::jsonb`;
+  const [gelungen] = await db
+    .select({ id: max(l.id) })
+    .from(l)
+    .where(and(dieser, or(inArray(l.ergebnis, ["ok", "nichts_neu"]), geholt)));
+  const [erster] = await db
+    .select({ id: l.id, gestartetAm: l.gestartetAm })
+    .from(l)
+    .where(and(dieser, gt(l.id, gelungen?.id ?? 0)))
+    .orderBy(asc(l.id))
+    .limit(1);
+  return erster ?? null;
 }
 
 /** Läufe für das Protokoll, neueste zuerst; `before` lädt bei „Mehr anzeigen“ ältere nach */

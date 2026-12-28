@@ -205,7 +205,7 @@ export const getOverview = createServerFn({ method: "GET" })
       companyIssues: companyIssueSentences(company),
       companyName: company.name,
       mode: elsterMode(),
-      /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103) */
+      /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103), dazu bald ablaufende Freigaben zum Kontoabruf */
       fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, link: f.link })),
       /** Letzte Kündigungstage der nächsten 30 Tage (#4050) */
       vertragsfristen: (await naheVertragsfristen(today(now))).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, detail: f.detail, link: f.link })),
