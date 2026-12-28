@@ -91,6 +91,7 @@ import {
   PLANPOSTEN_RHYTHMEN,
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
+  type TaxRate,
 } from "@haben/core";
 import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
 import { geprueftesJsonb, gespeichertesMahnwesen, pauschalenDetails } from "./jsonb.ts";
@@ -1034,6 +1035,12 @@ export const postfachDocuments = pgTable(
     steuernummer: text("steuernummer").notNull(),
     bescheiddatum: text("bescheiddatum").notNull(),
     dateibezeichnung: text("dateibezeichnung").notNull(),
+    /**
+     * Metadaten wie von ELSTER geliefert (#1840); NULL, wenn nicht geliefert oder vor der Spalte abgeholt.
+     * `aenderungsdokument` kommt auch als „false“: Dass es da ist, heißt noch nicht, dass der Bescheid ändert.
+     */
+    unterfallart: text("unterfallart"),
+    aenderungsdokument: text("aenderungsdokument"),
     mimeType: text("mime_type").notNull(),
     filename: text("filename").notNull(),
     sha256: text("sha256").notNull(),
@@ -4962,6 +4969,8 @@ export const businessPlanValues = pgTable(
     amounts: jsonb("amounts").$type<(Cents | null)[]>().notNull(),
     /** Warum die Zeile nicht zählt; null = sie zählt */
     excludedReason: text("excluded_reason"),
+    /** Umsatz- bzw. Vorsteuersatz für die Liquiditätsvorschau (#3933); null = der Satz der Kostenart */
+    taxRate: integer("tax_rate").$type<TaxRate>(),
   },
   (t) => [unique("business_plan_values_origin").on(t.planId, t.costType, t.source, t.sourceId).nullsNotDistinct()],
 );
@@ -5524,6 +5533,25 @@ export const datevPersonenkonten = pgTable(
     uniqueIndex("datev_personenkonten_nummer").on(t.rolle, t.nummer),
     check("datev_personenkonten_rolle", sql`${t.rolle} in ('debitor', 'kreditor')`),
   ],
+);
+
+/**
+ * Jeder DATEV-Export des Inhabers (#4056): Zeitraum und letzte enthaltene Buchung. Was danach in den Zeitraum gebucht wurde,
+ * kennt die Steuerberatung noch nicht. Nur anhängen; der Stapel selbst steht hier nicht, er lässt sich neu erzeugen.
+ */
+export const datevExports = pgTable(
+  "datev_exports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Erster und letzter Tag des Stapels, beide einschließlich */
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    /** Zuletzt gebuchte Buchung im Stapel, nach der Kette des Änderungsprotokolls; null = der Zeitraum war leer */
+    lastEntryId: uuid("last_entry_id").references(() => journalEntries.id),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("datev_exports_period", sql`${t.periodFrom} <= ${t.periodTo}`)],
 );
 
 /**

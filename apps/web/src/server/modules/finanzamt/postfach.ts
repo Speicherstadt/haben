@@ -222,6 +222,8 @@ export async function fetchPostfach(actor: string, client: ElsterClient, options
             steuernummer: b.steuernummer,
             bescheiddatum: b.bescheiddatum,
             dateibezeichnung: a.dateibezeichnung,
+            unterfallart: b.unterfallart,
+            aenderungsdokument: b.aenderungsdokument,
             mimeType: file.mimeType,
             filename: postfachDateiname(b, a),
             sha256: file.sha256,

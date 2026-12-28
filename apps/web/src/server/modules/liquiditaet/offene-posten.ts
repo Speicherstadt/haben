@@ -20,7 +20,7 @@ const text = (p: OpenPosition) => [p.number, p.party].filter(Boolean).join(" · 
  * erst mit dem Zahlungseingang (§ 13 Abs. 1 Nr. 1 Buchst. b UStG); bei Sollversteuerung ist sie mit der Rechnung schon
  * gebucht und steckt in der Voranmeldung.
  */
-async function steuerJeRechnung(ids: string[]): Promise<Map<string, { tax: number; gross: number }>> {
+export async function steuerJeRechnung(ids: string[]): Promise<Map<string, { tax: number; gross: number }>> {
   if (ids.length === 0) return new Map();
   const rows = await db
     .select({ id: schema.invoices.id, tax: schema.invoices.tax, gross: schema.invoices.gross })
