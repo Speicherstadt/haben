@@ -1,8 +1,7 @@
 ---
-title: "Liquiditätsvorschau: Kontostand der nächsten Wochen und Monate"
+title: Liquiditätsvorschau und Steuer-Rücklage
 description: >-
-  Erwarteter Kontostand aus offenen Posten, Dauerbelegen, Steuern, Darlehen, Löhnen, eigenen Planposten und dem Rest des Plans,
-  mit Tiefpunkt, Szenario, Steuer-Rücklage und Rückblick.
+  Wie sich dein Kontostand in den nächsten Wochen und Monaten entwickelt, wann er am niedrigsten ist und wie viel du für Steuern zurücklegen solltest.
 ---
 
 # Liquiditätsvorschau
@@ -235,6 +234,7 @@ Die drei Zeilen zur Gewerbesteuer erscheinen nur bei der Einkunftsart **Gewerbeb
 
 - Nur im Bankabgleich für das laufende Jahr zugeordnete [Steuerzahlungen](bank-steuern-darlehen.md) zählen als Vorauszahlungen. Zinsen und Säumniszuschläge zählen nicht mit. Zu viel gezahlte Beträge mindern keine andere Steuer.
 - Vom Privatkonto gezahlte Einkommensteuer, Soli und Kirchensteuer fehlen. Gewerbesteuer vom Privatkonto kannst du im Bankabgleich zuordnen.
+- Bei der EÜR rechnet die Karte mit dem Gewinn aus den Buchungen. [Investitionsabzugsbeträge](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) können den Gewinn in der Anlage EÜR ändern. Dann kann auch die Gewerbesteuer im Werteblatt abweichen.
 - In der EÜR zählt eingenommene Umsatzsteuer zum Gewinn, bis sie ans Finanzamt gezahlt ist ([Bruttomethode](auswertungen.md#bruttomethode)). Die Karte schätzt deshalb eher zu hoch.
 - Frühere Zeiträume ohne Voranmeldung nennt die Karte, etwa mit Dauerfristverlängerung Anfang November den September. Hast du sie außerhalb von Haben abgegeben und bezahlt, vermerke beides ([Schon außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt)), sonst ist der Betrag zu hoch. Was vor deiner [ersten Voranmeldung aus Haben](fristen.md#beginn-nach-einem-umzug) lag, zählt nicht.
 - Eine Zahlung ohne [Bezug auf eine Voranmeldung](umsatzsteuer.md#zahlung-an-das-finanzamt) mindert zuerst den ältesten Zeitraum ohne Voranmeldung (wie [§ 225 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__225.html)), sofern er bei der Zahlung schon abgelaufen war. Eine abgegebene Voranmeldung gleicht sie nur aus, wenn der Betrag genau passt.
