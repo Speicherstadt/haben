@@ -345,3 +345,4 @@ export function ebilanzZuordnung(
 }
 
 export * from "./anlagenspiegel.ts";
+export * from "./anlagenspiegel-journal.ts";

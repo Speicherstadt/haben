@@ -1,3 +1,4 @@
+import { ASSET_ACCOUNTS } from "@haben/core";
 import { ebilanzPruefen } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -55,13 +56,13 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
               ${kontenrahmen}, ${versteuerung}, 'gmbh')`;
   }
 
-  async function book(date: string, lines: [string, number, number][]) {
+  async function book(date: string, lines: [string, number, number][], sourceType: "document" | "import" = "document") {
     const { withActor } = await import("../../db/actor.ts");
     return withActor(actor, async (tx) =>
       ledger.post(tx, await ledger.openBooks(tx), {
         date,
         description: "Test",
-        sourceType: "document",
+        sourceType,
         sourceId: globalThis.crypto.randomUUID(),
         lines: lines.map(([account, debit, credit]) => ({ account, debit, credit, taxCode: null })),
       }),
@@ -545,6 +546,39 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
       const overview = await ebilanz.ebilanzOverview(2026, today);
       expect(overview?.issues).toContainEqual({ tone: "fehler", text: expect.stringContaining(`Konto ${k.fremd}`) });
       await expect(ebilanz.submitEbilanz(actor, 2026, new EricGeprueftClient(), { kind: "validate", today })).rejects.toThrow(`Konto ${k.fremd}`);
+    });
+
+    it("Anlagen aus übernommenen Buchungen stehen ohne Verzeichnis im Anlagenspiegel", async () => {
+      await setup(kontenrahmen, "ist");
+      const { anlage, afaKfz } = ASSET_ACCOUNTS[kontenrahmen];
+      const buchungen: [string, [string, number, number][]][] = [
+        [
+          "2025-10-01",
+          [
+            [k.bank, 2_500_000, 0],
+            [k.kapital, 0, 2_500_000],
+          ],
+        ],
+        [
+          "2025-10-14",
+          [
+            [anlage.kfz, 2_160_000, 0],
+            [k.bank, 0, 2_160_000],
+          ],
+        ],
+        [
+          "2025-12-31",
+          [
+            [afaKfz, 90_000, 0],
+            [anlage.kfz, 0, 90_000],
+          ],
+        ],
+      ];
+      for (const [date, lines] of buchungen) await book(date, lines, "import");
+      const { daten, issues } = await ebilanz.ebilanzDaten(2025, await stammdaten.loadCompany());
+      expect(issues).toEqual([]);
+      expect(daten.anlagen).toEqual([expect.objectContaining({ zugaenge: 2_160_000, afaJahr: 90_000 })]);
+      expect((await ebilanz.submitEbilanz(actor, 2025, new EricGeprueftClient(), { kind: "validate", today })).ok).toBe(true);
     });
 
     it("fehlende Firmendaten nennen das erste leere Feld für den Link", async () => {
