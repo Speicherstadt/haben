@@ -54,16 +54,18 @@ describe("E2E-Teile", () => {
   });
 
   it("belegt über E2E_PORT nicht mehr Ports, als Skill checks parallelen Agenten zuteilt", () => {
-    // Agenten nehmen 4100, 4300, … und verlassen sich auf die Zahl im Skill. Schon ab 116 träfe ein Port ab dem Standard 3100
-    // die festen Ports der SSO-Specs (3216 bis 3223, playwright.sso-only.config.ts)
+    // Agenten nehmen 4100, 4300, … und verlassen sich auf die Zahl im Skill. Abstand 116 bis 123 träfe ab dem Standard 3100
+    // die festen Ports der SSO-Specs (3216 bis 3223, playwright.sso-only.config.ts), ab 200 den nächsten Agenten
     const skill = readFileSync(new URL("../../../../.agents/skills/checks/SKILL.md", import.meta.url), "utf8");
     const bis = Number(skill.match(/`E2E_PORT` belegt bis zu (\d+) Ports darüber/)?.[1]);
     const nachgebaut = Object.entries(durchlaeufe).flatMap(([name, port]) =>
       name.endsWith("_PORT") && typeof port === "number" ? [port - durchlaeufe.PORT] : [],
     );
     expect(nachgebaut.length).toBeGreaterThan(0);
-    expect(Math.max(...Object.values(DURCHLAEUFE), ...nachgebaut)).toBe(bis);
-    expect(bis).toBeLessThan(116);
+    const belegt = [...Object.values(DURCHLAEUFE), ...nachgebaut];
+    expect(Math.max(...belegt)).toBe(bis);
+    expect(bis).toBeLessThan(200);
+    expect(belegt.filter((abstand) => abstand >= 116 && abstand <= 123)).toEqual([]);
   });
 
   it("nimmt jeden Durchlauf und „ohne-daten“ in einen Teil, jede Gruppe von „mit-daten“ in genau einen mit „grundbestand“", () => {
@@ -206,7 +208,7 @@ describe("Schätzung eines Teils (e2e/zuschnitt.ts)", () => {
     projekte: { rechnungen: messung(20), "rechnungen-kontakte": messung(100), gmbh: messung(50), steuerbefreiung: messung(80), "ohne-daten": messung(80, 40) },
     mitDaten: {},
   };
-  const leer = { "mit-daten": [], "mit-daten-2": [], "mit-daten-3": [], "mit-daten-4": [] };
+  const leer = { "mit-daten": [], "mit-daten-2": [], "mit-daten-3": [], "mit-daten-4": [], "mit-daten-5": [] };
 
   it("teilt eine Messung in so viele Stränge, wie Tests gleichzeitig liefen, höchstens vier", () => {
     expect(straenge(messung(100))).toEqual([100]);

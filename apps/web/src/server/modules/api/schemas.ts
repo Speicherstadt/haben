@@ -1,5 +1,5 @@
 import {
-  DISCOUNT_AMOUNT_MAX,
+  arbeitsanteilSchema,
   INVOICE_DOCUMENT_TYPES,
   INVOICE_PAYMENT_METHODS,
   PRICE_MODES,
@@ -10,9 +10,11 @@ import {
 } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
+import { customFieldsSchema, mitCustomFields } from "./custom-fields-schema.ts";
+import { discountInputSchema, discountOut } from "./rabatt-schema.ts";
 import { referenzAusgabe, referenzEingabe } from "./referenzen-schemas.ts";
 import { paymentsSchema } from "./zahlungen-schema.ts";
-import { draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
+import { arbeitsanteilIssues, draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 
 /*
  * Schemas der REST-API: Eingaben, Antworten und Fehler. Die Eingaben bauen auf den Schemas der Module auf (contactSchema in
@@ -83,8 +85,20 @@ export const page = <T extends z.ZodType>(item: T) =>
 
 const draftFields = draftSchema.shape;
 // Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten; den Gesamtrabatt nimmt der Entwurf
+// Eine Kaution (#1664) nehmen nur Rechnungsentwürfe an (invoiceDraftLineInputSchema)
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
-const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
+const lineFields = draftFields.lines.element.omit({
+  kaution: true,
+  discount: true,
+  confirmationPosition: true,
+  deliveryNoteId: true,
+  kost1Id: true,
+  kost2Id: true,
+  ownAccountId: true,
+}).shape;
+
+export const ARBEITSANTEIL =
+  "Nur dieser Teil ist Arbeit (§ 35a EStG): prozent in Basispunkten (6000 = 60 %) oder betrag in Cent je Einheit, höchstens der Einzelpreis; nur mit arbeitskosten true. null = die ganze Position";
 
 export const lineInputSchema = z
   .object({
@@ -97,10 +111,18 @@ export const lineInputSchema = z
     unitPrice: lineFields.unitPrice.check(z.describe("Einzelpreis in Cent, netto oder brutto je nach priceMode")),
     taxRate: lineFields.taxRate.check(z.describe("Steuersatz in Basispunkten: 1900 = 19 %, 700 = 7 %, 0")),
     detail: lineFields.detail.describe("Mehrzeiliger Text unter der Bezeichnung (BT-154)"),
-    itemNumber: lineFields.itemNumber.describe("Artikelnummer des Verkäufers (BT-155); leer = keine"),
+    itemNumber: lineFields.itemNumber.describe(
+      "Artikelnummer des Verkäufers (BT-155); leer = keine. Hat der Katalogartikel mit dieser Nummer Pflichtfelder (requiredFields), braucht die Position ihre Werte zum Festschreiben",
+    ),
+    customFields: customFieldsSchema
+      .optional()
+      .describe(
+        'Werte zu den Pflichtfeldern des Artikels, Name → Wert, etwa { "Seriennummer": "ABC123" }. Haben schreibt sie als Zeilen „Name: Wert“ ans Ende von detail und ersetzt dort eine Zeile mit demselben Namen; lesen lassen sie sich in detail',
+      ),
     arbeitskosten: lineFields.arbeitskosten.describe(
       "Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); ihr Anteil steht dann unter den Summen und im XML. Fehlt = nein",
     ),
+    arbeitsanteil: lineFields.arbeitsanteil.describe(ARBEITSANTEIL),
     heading: lineFields.heading.describe("Überschrift als eigene Zeile über der Position im PDF; leer = keine"),
     textAfter: lineFields.textAfter.describe("Textzeile nach der Position im PDF, ohne Menge und Preis, im XML ein Hinweis (BT-22); leer = keine"),
     subtotalAfter: lineFields.subtotalAfter.describe("Zwischensumme nach der Position im PDF: Beträge seit der vorigen. Fehlt = nein"),
@@ -111,25 +133,15 @@ export const lineInputSchema = z
   .strict()
   .register(requestSchemas, { id: "InvoiceLineInput" });
 
-const DISCOUNT_PERCENT = "Prozent in Basispunkten: 1000 = 10 %";
-const DISCOUNT_AMOUNT = "Betrag in Cent der Rechnungswährung, netto oder brutto je nach priceMode";
-
-/** Gesamtrabatt der Eingabe: wie im Editor größer als 0 (parseDiscount); mit Minus gibt es einen Betrag nur an Storno und Korrektur */
-const discountInputSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("prozent"), value: inBasisPoints(z.number().int().min(1).max(10_000)).describe(DISCOUNT_PERCENT) }).strict(),
-  z.object({ kind: z.literal("betrag"), value: inCents(z.number().int().min(1).max(DISCOUNT_AMOUNT_MAX)).describe(DISCOUNT_AMOUNT) }).strict(),
-]);
-
-const discountOut = z
-  .discriminatedUnion("kind", [
-    z.object({ kind: z.literal("prozent"), value: inBasisPoints(z.number().int()).describe(DISCOUNT_PERCENT) }),
-    z.object({
-      kind: z.literal("betrag"),
-      value: inCents(z.number().int()).describe(`${DISCOUNT_AMOUNT}; an Storno und Korrektur mit umgekehrtem Vorzeichen des Belegs, auf den sie sich beziehen`),
-    }),
-  ])
-  .nullable()
-  .describe("Gesamtrabatt; net, tax und gross enthalten ihn schon, net der Positionen nicht. null = keiner");
+/** Position eines Rechnungsentwurfs; eine Kaution (#1664) gibt es in Angeboten und wiederkehrenden Rechnungen nicht */
+const invoiceDraftLineInputSchema = lineInputSchema
+  .extend({
+    kaution: draftFields.lines.element.shape.kaution.describe(
+      "Kaution: zählt nur zum Gesamtbetrag und bucht auf „Erhaltene Kautionen“ statt auf Erlöse. Nur auf normalen Rechnungen in Euro, mit taxRate 0 und unitPrice über 0, ohne arbeitskosten und Skonto (`skonto: []`). Fehlt = nein",
+    ),
+  })
+  .strict()
+  .register(requestSchemas, { id: "InvoiceDraftLineInput" });
 
 /**
  * Felder eines Entwurfs, die die API annimmt. Den Bezug auf ein Angebot setzt nur POST /angebote/{id}/rechnung (#2432);
@@ -184,7 +196,7 @@ const draftApiFields = {
       "Nur bei schluss: IDs der festgeschriebenen Abschlagsrechnungen, die abgezogen werden; die Abzüge je Steuersatz setzt Haben. [] = noch keine, zum Festschreiben braucht es mindestens eine. Fehlt das Feld, bleiben beim Ändern die Abzüge stehen; hat der Kunde offene Abschläge und wird der Entwurf damit erst zur Schlussrechnung, kommt 422 mit ihren IDs",
     ),
   discount: discountInputSchema.nullable().describe("Gesamtrabatt auf die Summe der Positionen, höchstens so hoch wie sie, sonst 422; null = keiner"),
-  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200),
+  lines: z.array(invoiceDraftLineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues).transform(mitCustomFields),
 };
 
 const referenceFields = {
@@ -230,6 +242,7 @@ export const lineSchema = z.object({
   taxRate: inBasisPoints(z.number().int()).describe("Basispunkte"),
   net: inCents(z.number().int()).describe("Zeilennetto in Cent"),
   arbeitskosten: z.boolean().describe("Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG)"),
+  arbeitsanteil: z.nullable(arbeitsanteilSchema).describe(ARBEITSANTEIL),
   heading: z.string().describe("Überschrift über der Position im PDF; leer = keine"),
   textAfter: z.string().describe("Textzeile nach der Position im PDF, ohne Menge und Preis; leer = keine"),
   subtotalAfter: z.boolean().describe("Zwischensumme nach der Position im PDF"),
@@ -262,7 +275,23 @@ const invoiceSummaryShape = {
   contactId: z.uuid().nullable(),
   customer: z.string().describe("Name des Kunden"),
   issueDate: isoDate,
-  dueDate: isoDate,
+  dueDate: isoDate.describe("Fällig am; bei einer Ratenzahlung (installments) der Termin der nächsten offenen Rate"),
+  installments: z
+    .object({
+      agreedOn: isoDate.describe("Vereinbart am"),
+      invoiceDueDate: isoDate.describe("Fälligkeit auf der Rechnung, bevor Raten vereinbart waren"),
+      count: z.number().int().describe("Anzahl der Raten"),
+      next: z
+        .object({
+          number: z.number().int().describe("Die wievielte Rate"),
+          dueDate: isoDate,
+          open: inCents(z.number().int()).describe(`An dieser Rate noch offen; ${CENTS}`),
+        })
+        .nullable()
+        .describe("Nächste offene Rate; null = alle bezahlt"),
+    })
+    .nullable()
+    .describe("Ratenzahlung zur Rechnung, vereinbart wird sie in Haben; null = keine"),
   net: inCents(z.number().int()).describe(CENTS),
   gross: inCents(z.number().int()).describe(CENTS),
   paid: inCents(z.number().int()).describe(`Bezahlt laut Bankabgleich; ${CENTS}`),
@@ -274,7 +303,10 @@ const invoiceSummaryShape = {
     .describe(
       "Verwendungszweck einer Rechnung aus einem Fremdsystem (BT-83), mit dem der Bankabgleich die Zahlung findet; leer = keiner, bei eigenen Rechnungen immer",
     ),
-  recurringId: z.uuid().nullable().describe("Vorlage aus /rechnungen/wiederkehrend, aus der die Rechnung entstand; null = keine"),
+  recurringId: z
+    .uuid()
+    .nullable()
+    .describe("Vorlage aus /rechnungen/wiederkehrend, aus der die Rechnung entstand, bei zusammengefassten die erste; null = keine"),
   recurringDate: isoDate.nullable().describe("Termin der Vorlage, für den die Rechnung entstand; null = keine Vorlage"),
   url: z.url().describe("Seite der Rechnung in Haben, dort wird festgeschrieben und versendet"),
 };
@@ -321,6 +353,7 @@ export const invoiceSchema = z
     discount: discountOut,
     lines: z.array(
       lineSchema.extend({
+        kaution: z.boolean().describe("Kaution: steckt nur in gross, nicht in net und tax der Rechnung"),
         deductionOf: z
           .uuid()
           .nullable()
@@ -343,7 +376,7 @@ export const invoiceQuerySchema = z
     externalId: externalReferenceSchema.shape.externalId
       .optional()
       .describe("Mit externalSource: die Rechnung zu dieser Bestellung, nach einem Storno die jüngste"),
-    recurringId: z.uuid().optional().describe("Nur Rechnungen aus dieser Vorlage"),
+    recurringId: z.uuid().optional().describe("Nur Rechnungen aus dieser Vorlage, auch mit anderen zusammengefasste"),
     ...pageQuery,
   })
   .strict();

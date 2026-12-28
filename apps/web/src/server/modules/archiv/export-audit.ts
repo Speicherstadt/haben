@@ -11,9 +11,17 @@ const encoder = new TextEncoder();
 /** Felder, die nie ins Archiv dürfen (das Audit-Log früher Versionen enthielt sie noch) */
 const SECRET_KEYS = new Set(["ciphertext", "pin_ciphertext", "calendar_token_hash"]);
 
+/**
+ * Die Steuerberatung lädt das Archiv herunter und sieht Notizen (#2378) und Unterlagen (#4066) am Kontakt nicht; was darin steht, bleibt im Audit-Log.
+ * Auch Prüfsumme und Größe der Datei fehlen.
+ */
+const OWNER_ONLY: Record<string, readonly string[]> = { contact_notes: ["text"], contact_files: ["label", "filename", "sha256", "size"] };
+
 function withoutSecrets(table: string, value: unknown): unknown {
   if (!value || typeof value !== "object") return value;
   const entries = Object.entries(value as Record<string, unknown>).filter(([key]) => !SECRET_KEYS.has(key));
+  const hidden = OWNER_ONLY[table];
+  if (hidden) return Object.fromEntries(entries.filter(([key]) => !hidden.includes(key)));
   // Vom Zertifikat nur die unkritischen Metadaten
   if (table === "elster_certificates") {
     return Object.fromEntries(entries.filter(([key]) => ["id", "filename", "valid_until", "active", "uploaded_at"].includes(key)));

@@ -1,6 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { deliverSoon } from "../modules/ablage/index.ts";
 import { listImportedQuotes } from "../modules/archiv/index.ts";
 import { assistantName } from "../modules/mcp/index.ts";
 import { editorContext, kontaktFuerRolle } from "../modules/stammdaten/index.ts";
@@ -8,6 +9,7 @@ import {
   abschlagFromPlan,
   listDeliveryNotes,
   mailsForQuote,
+  scheduledMailOf,
   orderConfirmationsForQuote,
   quoteIdsByText,
   quotePlanOverview,
@@ -15,16 +17,18 @@ import {
   confirmationInvoiceOfQuote,
   quoteWithVersion,
 } from "../modules/rechnungen/index.ts";
-import { verkaufMiddleware } from "../middleware.ts";
+import { authMiddleware, verkaufMiddleware } from "../middleware.ts";
 import {
   copyQuote,
   createQuoteDraft,
   deleteQuoteDraft,
+  expiringQuotes,
   finalizeQuote,
   listQuotes,
   newQuoteDefaults,
   quoteDraftSchema,
   quoteIssues,
+  quoteReminderProblemOf,
   quoteStatus,
   quoteToInvoice,
   setQuoteDecision,
@@ -47,6 +51,11 @@ export const getQuotes = createServerFn({ method: "GET" })
       ...imported.map((quote) => ({ ...quote, imported: true as const })),
     ];
   });
+
+/** Für „Zu erledigen“ in der Übersicht: offene Angebote vor dem Ablauf (#4052) */
+export const getExpiringQuotes = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(() => expiringQuotes(today()));
 
 /** Angebote, die über Positionen oder Texte zur Suche der Liste passen (#2075) */
 export const getQuoteTextHits = createServerFn({ method: "GET" })
@@ -76,6 +85,8 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       issues: draft ? await quoteIssues(data) : [],
       assistant: await assistantName(quote),
       mails: draft ? [] : await mailsForQuote(data),
+      scheduledMail: draft ? null : await scheduledMailOf({ kind: "angebot", id: data }),
+      canRemind: (await quoteReminderProblemOf(data, today())) === null,
       plan: draft ? null : await quotePlanOverview(data, today(), { ohneZahlungsstand: vertrieb }),
       orderConfirmations: draft || vertrieb ? [] : await orderConfirmationsForQuote(data),
       deliveryNotes: draft || vertrieb ? [] : await listDeliveryNotes({ quoteId: data }),
@@ -109,6 +120,8 @@ export const finalizeQuoteDraft = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid(), version: draftVersionSchema }))
   .handler(async ({ data, context }) => {
     const quote = await finalizeQuote(context.user.id, data.id, data.version);
+    // Die Anhänge des Angebots gehen erst jetzt ins Dokumentenarchiv (#1859)
+    deliverSoon();
     return { id: quote.id, number: quote.number };
   });
 

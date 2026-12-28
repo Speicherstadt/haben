@@ -128,6 +128,14 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug ustid_bestaetigungen (Postgres)"
     expect(inland.kontakte[0]!.nummern).toEqual([{ ustId: "DE123456789", aktuell: true, hinweis: expect.stringContaining("anderen EU-Mitgliedstaats") }]);
   });
 
+  it("sucht nur nach Name und Nummer, nicht in den Notizen der Kontakte (#2378)", async () => {
+    await sql`insert into contact_notes (contact_id, text, created_by) values (${ids.seine!}, 'Kennt Donaublick von der Messe', ${actor})`;
+    const ergebnis = JSON.stringify(await run({ kontakt: "Donaublick" }));
+    await sql`delete from contact_notes where contact_id = ${ids.seine!}`;
+    expect(ergebnis).toContain("Donaublick GmbH");
+    expect(ergebnis).not.toContain("Seine SARL");
+  });
+
   it("liefert zu einer Nummer die letzte Antwort, gleich an welchem Kontakt", async () => {
     expect(await run({ ustid: "fr 12345678901" })).toMatchObject({
       ustId: "FR12345678901",
@@ -178,6 +186,17 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug ustid_bestaetigungen (Postgres)"
       { ustId: "FR12345678901", kunde: "Seine SARL", letzteAntwort: expect.objectContaining({ gueltig: true, frisch: false }) },
     ]);
     expect(await run({ quartal: "2026-Q2" })).toMatchObject({ zm: { quartal: "2026-Q2", nummern: 0 }, ohneFrischeGueltigeAntwort: [] });
+  });
+
+  it("nimmt bei jährlicher Meldung das Kalenderjahr (§ 18a Abs. 9 UStG, #2717)", async () => {
+    await sql`insert into vat_frequencies (year, from_month, frequency, zm_jaehrlich) values (2026, 1, 'keine', true)`;
+    try {
+      const jahr = { quartal: "2026", bezeichnung: "Kalenderjahr 2026", frist: "2027-01-25" };
+      expect((await run()).zm).toMatchObject(jahr);
+      expect((await run({ quartal: "2026" })).zm).toMatchObject(jahr);
+    } finally {
+      await sql`delete from vat_frequencies`;
+    }
   });
 
   it("sagt abgeschaltet, dass die Bestätigung aus ist, und zeigt die Antworten weiter", async () => {

@@ -3,8 +3,9 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, rechnungFestschreiben, ueberSchnellsuche, ohneAxeVerstoesse } from "./einrichtung.ts";
-import { gesamtrabattEintragen, gesamtrabattFeld } from "./editor-abschnitte.ts";
+import { editorAbschnittOeffnen, gesamtrabattEintragen, gesamtrabattFeld } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { pickOption } from "./pick-option.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { bezeichnungFeld } from "./positionen.ts";
@@ -366,6 +367,7 @@ test("Artikel-API: Token, Anlegen, Suchen und Ändern im Katalog (#297)", async 
     await scopes.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
     const stufe = scope === "artikel:lesen" ? "Lesen" : "Schreiben";
     await scopes.getByRole("group", { name: "Artikel" }).getByRole("button", { name: stufe }).click();
+    await sitzungAuffrischen(DURCHLAUF);
     await form.getByRole("button", { name: "Token anlegen" }).click();
     const token = await tokens.getByLabel(new RegExp(`Token für „${name}“`)).inputValue();
     expect(token).toMatch(/^hb_/);
@@ -426,7 +428,7 @@ test("Lieferschein aus der Rechnung: ein Lieferdatum in einem anderen Monat ist 
     lines: [["Netzteil mit Lieferung", "1", "80,00"]],
     gross: "95,20",
   });
-  await page.getByRole("region", { name: "Lieferscheine" }).getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await (await editorAbschnittOeffnen(page, "Lieferscheine")).getByRole("button", { name: "Lieferschein anlegen" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const lieferdatum = page.getByLabel("Lieferdatum", { exact: true });
   const rechnungstag = day(-4).split("-").reverse().join(".");
@@ -628,15 +630,90 @@ test("0 % auf „Regulär“: Rückfrage vor dem Festschreiben, Abbrechen lässt
   await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(rueckfrage).toHaveCount(0);
+  // Der Fokus steht wieder auf dem gedrückten Knopf, nicht am Seitenanfang (#4135): im Kopf, am Handy in der Leiste, auch nach Esc
+  await expect(festschreiben).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const inDerLeiste = page.locator(".main > .action-bar").getByRole("button", { name: "Festschreiben" });
+  await inDerLeiste.press("Enter");
+  await bestaetigen(page, "Festschreiben");
+  await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rueckfrage).toHaveCount(0);
+  await expect(inDerLeiste).toBeFocused();
+  if (viewport) await page.setViewportSize(viewport);
+
+  // Scheitert „Trotzdem festschreiben“, steht er ebenso dort
+  const trotzdem = rueckfrage.getByRole("button", { name: "Trotzdem festschreiben" });
+  await festschreiben.press("Enter");
+  await bestaetigen(page, "Festschreiben");
+  await expect(trotzdem).toBeVisible();
+  const serverFunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
+  await page.route(serverFunktion, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await trotzdem.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: /fetch|Netzwerk|network/i })).toBeVisible();
+  await expect(festschreiben).toBeFocused();
+  await page.unroute(serverFunktion);
+
   await page.reload();
   await warteAufHydrierung(page);
   await expect(page.getByText(/Festgeschrieben/)).toHaveCount(0);
 
   await festschreiben.click();
   await bestaetigen(page, "Festschreiben");
-  await rueckfrage.getByRole("button", { name: "Trotzdem festschreiben" }).press("Enter");
+  await trotzdem.press("Enter");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("1.310,00 €").first()).toBeVisible();
+});
+
+test("Privatkunde im EU-Ausland: Rückfrage über der Schwelle, danach Ergebnis auf der Seite Umsatzsteuer und in der Übersicht (#3656)", async () => {
+  await go("/kontakte/neu");
+  await page.getByLabel("Name oder Firma").fill("Leopold Beispiel");
+  await page.getByLabel("Straße und Hausnummer").fill("Musterring 4");
+  const land = page.getByRole("combobox", { name: "Land", exact: true });
+  await land.fill("Österreich");
+  await land.press("Enter");
+  await page.getByLabel("PLZ").fill("1010");
+  await page.getByLabel("Ort").fill("Wien");
+  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page, "Leopold Beispiel · Wien");
+  await bezeichnungFeld(page, 1).fill("Onlinekurs als Aufzeichnung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10000,01");
+  const steuer = await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await pickOption(steuer.getByRole("combobox", { name: "Kunde in Österreich" }), "Privatkunde");
+  await pickOption(steuer.getByRole("combobox", { name: "Art der Leistung" }), "Digital oder Versand");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+
+  const festschreiben = page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" });
+  const rueckfrage = page.getByRole("dialog", { name: "Rechnung über der EU-Schwelle festschreiben?" });
+  await festschreiben.click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(rueckfrage).toContainText("10.000,01 €");
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage).toHaveCount(0);
+  await expect(festschreiben).toBeFocused();
+  await expect(page.getByText(/Festgeschrieben/)).toHaveCount(0);
+
+  await festschreiben.click();
+  await bestaetigen(page, "Festschreiben");
+  await rueckfrage.getByRole("button", { name: "Trotzdem festschreiben" }).click();
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+
+  await go("/");
+  const hinweis = page.getByRole("region", { name: "Privatkunden in anderen EU-Ländern" });
+  await expect(hinweis).toContainText("Nächster Schritt");
+  await expect(hinweis.getByRole("link", { name: /One-Stop-Shop beim BZSt/ })).toBeVisible();
+  await hinweis.getByRole("link", { name: "Summen und Rechnungen ansehen" }).click();
+  await page.waitForURL(/\/umsatzsteuer\/.+#eu-schwelle$/);
+  await warteAufSeite(page);
+  await expect(page.getByText(/Schwelle mit Rechnung .+ überschritten/)).toBeVisible();
+  await expect(page.getByRole("row", { name: /Österreich.*10\.000,01/ }).first()).toBeVisible();
+  await ohneAxeVerstoesse(page, ["/", new URL(page.url()).pathname]);
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

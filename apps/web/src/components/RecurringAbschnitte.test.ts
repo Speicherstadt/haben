@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amTermin, amTerminWerte, RECURRING_FELDER, terminKurz } from "./RecurringAbschnitte.tsx";
+import { amTermin, amTerminWerte, RECURRING_FELDER, terminHinweis, terminKurz } from "./RecurringAbschnitte.tsx";
 
 describe("Am Termin: eine Wahl für mode und sendByMail", () => {
   it("liest die Wahl aus der Vorlage, ein Entwurf geht nie per Mail", () => {
@@ -23,6 +23,21 @@ describe("Am Termin: eine Wahl für mode und sendByMail", () => {
   });
 });
 
+describe("Hinweis unter „Neue Rechnung“", () => {
+  const offen = { land: "AT", offen: true, ohneSchwelle: false };
+
+  it("warnt ohne Antwort zum Privatkunden, wenn Haben die Rechnungen selbst festschreibt (#3656)", () => {
+    expect(terminHinweis({ mode: "festschreiben", sendByMail: false }, offen)).toMatch(/„Steuer“.*ungeklärt/);
+    expect(terminHinweis({ mode: "entwurf", sendByMail: false }, offen)).toBeUndefined();
+    expect(terminHinweis({ mode: "festschreiben", sendByMail: false }, { ...offen, offen: false })).toBeUndefined();
+  });
+
+  it("nennt beim Versand die Vorlage der E-Mail, auch neben der Warnung", () => {
+    expect(terminHinweis({ mode: "festschreiben", sendByMail: true }, null)).toBe("Die E-Mail nimmt die Vorlage aus Einstellungen › E-Mail-Versand.");
+    expect(terminHinweis({ mode: "festschreiben", sendByMail: true }, offen)).toMatch(/E-Mail-Versand\. .*ungeklärt/);
+  });
+});
+
 describe("RECURRING_FELDER: ein Fehler öffnet den Abschnitt seines Felds", () => {
   const abschnitt = (feld: string) => Object.entries(RECURRING_FELDER).find(([, muster]) => muster.test(feld))?.[0];
 
@@ -41,6 +56,9 @@ describe("RECURRING_FELDER: ein Fehler öffnet den Abschnitt seines Felds", () =
     ["mode", "termin"],
     ["sendByMail", "termin"],
     ["active", "termin"],
+    ["minTermEnd", "laufzeit"],
+    ["renewalMonths", "laufzeit"],
+    ["noticePeriod", "laufzeit"],
   ])("%s liegt in %s", (feld, erwartet) => expect(abschnitt(feld)).toBe(erwartet));
 
   it("Felder in den offenen Karten öffnen keinen Abschnitt", () => {

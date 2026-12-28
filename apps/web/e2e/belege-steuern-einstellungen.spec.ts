@@ -21,7 +21,8 @@ import {
 } from "./einrichtung.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { andererWeg, offenePunkte, vermerkDialog, vermerkKarte } from "./elster-senden.ts";
-import { aufgeklappt, gehe, warteAufHydrierung } from "./warten.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
+import { aufgeklappt, fokusAuf, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -497,6 +498,7 @@ test("Fristen und Kalender-Abo", async () => {
   const einrichten = page.getByRole("button", { name: "Kalender-Abo einrichten" });
   const verwalten = page.getByRole("button", { name: "Kalender-Abo", exact: true });
   const abo = page.getByRole("dialog", { name: "Erinnerungen im Kalender" });
+  await sitzungAuffrischen(DURCHLAUF);
   await einrichten.click();
   await expect(abo.getByLabel("Abo-Link")).toBeFocused();
   expect(await axeVerstoesse(page), "Kalender-Abo mit neuem Link").toEqual([]);
@@ -948,6 +950,7 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   // Danach gilt die Erklärung als abgegeben: der Status nennt den Tag, das Ergebnis den Betrag, der Vermerk Weg und Ticket (#871)
   const status = ust.locator(".tax-return-head");
   await expect(status).toContainText(`Abgegeben am 02.01.${jahr + 1}`);
+  await fokusAuf(page, karte.getByRole("status").filter({ hasText: `Umsatzsteuererklärung ${jahr} als abgegeben vermerkt.` }));
   await expect(karte).toContainText("Außerhalb von Haben");
   await expect(karte).toContainText("et9f3k2m7q1x");
   // Kein zweiter Vermerk und nichts mehr zum Kopieren oder Übermitteln (#1080)
@@ -979,7 +982,7 @@ test("Jahreserklärung: Nach dem Vermerk mit abweichendem Betrag steht der Hinwe
   await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
   await expect(page.locator("#ust .tax-return-result")).toContainText("987.654,32");
   await expect(karte).toContainText("Haben rechnet");
-  await expect(karte.getByRole("status").filter({ hasText: "weicht vom gerechneten Wert" })).toBeVisible();
+  await fokusAuf(page, karte.getByRole("status").filter({ hasText: "weicht vom gerechneten Wert" }));
 });
 
 test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997)", async () => {

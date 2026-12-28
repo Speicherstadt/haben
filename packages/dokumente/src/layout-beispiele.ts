@@ -27,6 +27,9 @@ export const BEISPIEL_PNG = new Uint8Array(
   Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64"),
 );
 
+/** Dateien, die die Beispiele neben der Vorlage erwarten: Logo, Briefpapier und das Artikelbild im Angebot (#3342) */
+export const BEISPIEL_DATEIEN = ["logo.png", "briefpapier.png", "position-1.png"];
+
 const optionen = (mehr: Partial<LetterheadOptions> = {}): LetterheadOptions => ({ ...DEFAULT_OPTIONS, ...mehr });
 
 /** Mit Logo und Briefpapier, damit beide Dateinamen in den Daten stehen; die Bytes liefert erst der Aufrufer */
@@ -97,9 +100,26 @@ export function musterMahnung(lh: Letterhead, seller: DunningDocument["seller"])
   };
 }
 
+/** Beispielangebot mit einem Artikelbild (#3342), einer optionalen Position und einem Zahlungsplan */
+function musterAngebot(lh: Letterhead) {
+  const doc = sampleDocument({});
+  return {
+    ...doc,
+    validUntil: "2026-11-30",
+    lines: doc.lines.map((line, i) => ({
+      ...line,
+      ...(i === 0 ? { image: { data: BEISPIEL_PNG, format: "png" as const } } : {}),
+      ...(i === 1 ? { kind: "optional" as const } : {}),
+    })),
+    paymentPlan: planSchedule([{ label: "Anzahlung", share: { kind: "rest" }, due: "Bei Auftrag" }], orderRateAmounts(doc.totals, "netto"), "netto"),
+    ...lh,
+  };
+}
+
 export function layoutBeispiele(): LayoutBeispiel[] {
   const kopf = briefkopf({ footerColumns: ["*{firma}*\nStraße: | {strasse}", "Steuernummer: | {steuernummer}"], footerAlignValues: true });
-  const rechnung = musterRechnung(kopf, gmbhSeller);
+  const paymentLink = { vorlage: "https://paypal.me/mustermann/{betrag}{waehrung}", text: "Bezahlen per PayPal" };
+  const rechnung = { ...musterRechnung(kopf, gmbhSeller), paymentLink };
   const brutto = { ...sampleDocument({ priceMode: "brutto", discount: { kind: "prozent", value: 1000 }, lines: viele }), ...briefkopf() };
   const fremd = {
     ...sampleDocument({}),
@@ -129,14 +149,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     legalPosition: "zeile",
     footerAlign: "unten",
   });
-  const totals = sampleDocument({}).totals;
-  const angebot = {
-    ...sampleDocument({}),
-    validUntil: "2026-11-30",
-    lines: sampleDocument({}).lines.map((line, i) => (i === 1 ? { ...line, kind: "optional" as const } : line)),
-    paymentPlan: planSchedule([{ label: "Anzahlung", share: { kind: "rest" }, due: "Bei Auftrag" }], orderRateAmounts(totals, "netto"), "netto"),
-    ...kopf,
-  };
+  const angebot = musterAngebot(kopf);
   const lieferschein = {
     reference: { kind: "rechnung" as const, number: "2026-034", issueDate: "2026-10-02" },
     deliveryDate: "2026-10-01",
@@ -147,7 +160,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     note: "Ware *geprüft*",
     ...briefkopf(),
   };
-  const mahnung = musterMahnung(briefkopf(), gmbhSeller);
+  const mahnung = { ...musterMahnung(briefkopf(), gmbhSeller), paymentLink };
   // Markenprofil (#245): Marke, Website und Kontaktangaben des Profils, in der eigenen Fußzeile über {marke} und {website}
   const markenKopf = briefkopf({ footerColumns: ["{marke}\n{firma}\n{strasse}\n{plz} {ort}\n{website}", "{email}\n{telefon}", "Steuernummer {steuernummer}"] });
   const markenRechnung = {
@@ -182,6 +195,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     beleg("Angebot", quotePdfData(angebot), kopf),
     beleg("Auftragsbestätigung", confirmationPdfData(angebot, "2026-10-05"), kopf),
     beleg("Lieferschein", deliveryNotePdfData(lieferschein), briefkopf()),
+    beleg("Lieferschein mit eigenen Rändern neben dem Briefpapier", deliveryNotePdfData(lieferschein), briefkopf({ backgroundMarginRight: 55 })),
     { name: "Mahnung", art: "mahnung", data: templateInputs(dunningPdfData(mahnung), briefkopf()) },
     { name: "Mahnung als Entwurf", art: "mahnung", data: templateInputs(dunningDraftPdfData({ ...mahnung, seller: mitInhaber }), briefkopf()) },
   ];

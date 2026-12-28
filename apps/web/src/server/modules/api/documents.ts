@@ -9,12 +9,16 @@ import {
   documentCancellation,
   documentFileProblem,
   countDocuments,
+  currentHospitality,
   getDocument,
+  hospitalityVersions,
   inVorlageLautKi,
   kostenstellenDerPositionen,
   listDocuments,
+  rechnungsReferenzen,
   uploadDocument,
   type DocumentReference,
+  type RechnungsReferenzen,
 } from "../belege/index.ts";
 import { type DocumentKind, sniff } from "../../storage.ts";
 import { assetsOfDocument } from "../buchhaltung/index.ts";
@@ -42,10 +46,12 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
   Awaited<ReturnType<typeof documentCancellation>> & {
     company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">;
     inVorlage: boolean;
+    referenzen: RechnungsReferenzen;
     assets: { id: string }[];
     betriebe: Awaited<ReturnType<typeof betriebeDerPositionen>>;
     ohneSphaere: string | null;
     kostenstellen: Awaited<ReturnType<typeof kostenstellenDerPositionen>>;
+    bewirtung: ReturnType<typeof currentHospitality>;
   };
 
 export const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
@@ -92,7 +98,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
 }
 
 function documentOut(
-  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, ohneSphaere, assets, kostenstellen }: Loaded,
+  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, referenzen, betriebe, ohneSphaere, assets, kostenstellen, bewirtung }: Loaded,
   request: ApiRequest,
 ): z.output<typeof documentSchema> {
   // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Zeilen bleiben leer, die Splits nur gespeichert
@@ -107,6 +113,7 @@ function documentOut(
     extractionError: document.extractionError,
     supplierUstId: document.supplierUstId,
     supplierContactId: document.supplierContactId,
+    ...referenzen,
     dueDate: document.dueDate,
     serviceFrom: document.serviceFrom,
     serviceTo: document.serviceTo,
@@ -146,6 +153,7 @@ function documentOut(
           vorsteuerAnteil: position.vorsteuerAnteil ?? null,
           assetNumber: position.assetNumber ?? null,
         })),
+    hospitality: bewirtung && { ...bewirtung, confirmedAt: bewirtung.confirmedAt?.toISOString() ?? null },
     issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
@@ -168,10 +176,12 @@ async function load(id: string): Promise<Loaded | null> {
     ...(await documentCancellation(id)),
     company,
     inVorlage: await inVorlageLautKi(id),
+    referenzen: await rechnungsReferenzen(id),
     betriebe: await betriebeDerPositionen(db, loaded.positionen, company),
     ohneSphaere: await belegOhneSphaere(db, company, loaded.positionen),
     kostenstellen: await kostenstellenDerPositionen(db, loaded.positionen, false),
     assets: await assetsOfDocument(id),
+    bewirtung: currentHospitality(await hospitalityVersions(id), loaded.positionen, { ...loaded.document, amounts: loaded.amounts }),
   };
 }
 
@@ -242,7 +252,7 @@ function belegDateiname(wunsch: string, original: string, kind: DocumentKind): s
 export async function createDocumentHandler(request: ApiRequest): Promise<ApiResult> {
   const input = validate(documentUploadSchema, request.body);
   if ("failure" in input) return input.failure;
-  const { note, externalSource, externalId, kost1, kost2 } = input.data;
+  const { note, ocrText, externalSource, externalId, kost1, kost2 } = input.data;
   // Genau eines der beiden Felder ist gesetzt (documentUploadSchema); Fehler nennen das Feld, in dem die Datei kam
   const field = input.data.datei ? "datei" : "file";
   const datei = (input.data.datei ?? input.data.file)!;
@@ -253,7 +263,7 @@ export async function createDocumentHandler(request: ApiRequest): Promise<ApiRes
 
   const filename = belegDateiname(input.data.dateiname ?? "", original, sniff(bytes)!.kind);
   const reference = externalSource && externalId ? { externalSource, externalId } : null;
-  const options = { background: inBackground, note, kostenstellen: { kost1, kost2 }, ...(reference ? { reference } : {}) };
+  const options = { background: inBackground, note, ocrText, kostenstellen: { kost1, kost2 }, ...(reference ? { reference } : {}) };
   try {
     const { id, duplicate } = await uploadDocument(request.actor, { bytes, filename }, options);
     if (duplicate) return await existing(id, reference, request);

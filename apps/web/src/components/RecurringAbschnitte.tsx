@@ -4,8 +4,11 @@ import { REFERENZ_FELDER, referenzWerte } from "../lib/referenzen.ts";
 import { Accordion, useAbschnitteHalten } from "./Accordion.tsx";
 import { ArbeitskostenField } from "./ArbeitskostenField.tsx";
 import { Field } from "./Field.tsx";
+import type { EuFrage } from "../lib/eu-kunde.ts";
+import { laufzeitKurz } from "../lib/vertragslaufzeit.ts";
 import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { bezugKurz, FORMAT_KURZ, steuerKurz, zahlungKurz } from "./invoice-editor-abschnitte.ts";
+import { type AttachmentRow, InvoiceAttachments } from "./InvoiceAttachments.tsx";
 import { InvoiceFormatField } from "./InvoiceFormatField.tsx";
 import { OrderReferenceFields } from "./OrderReferenceFields.tsx";
 import { OutgoingTaxFields } from "./OutgoingTaxFields.tsx";
@@ -13,12 +16,14 @@ import { PaymentMethodField, PaymentTermField } from "./PaymentMethodFields.tsx"
 import { PropertyRetentionField } from "./PropertyRetentionField.tsx";
 import type { FormState, TeilProps } from "./RecurringFormParts.tsx";
 import { Select } from "./Select.tsx";
+import { LAUFZEIT_FELDER, LAUFZEIT_TITEL, VertragslaufzeitFelder } from "./VertragslaufzeitFelder.tsx";
 
 // Karte unter den Positionen der Serie (DESIGN.md, Beleg-Editoren): was eine Vorgabe hat, eingeklappt, das Gesetzte hinter dem
-// Titel, in der Folge des Blatts wie im Rechnungseditor. Zuletzt, was am Termin geschieht. Offen oder zu hält RecurringForm
+// Titel, in der Folge des Blatts wie im Rechnungseditor. Danach, was am Termin geschieht, und an der gespeicherten Vorlage die
+// Anhänge der Rechnungen. Offen oder zu hält RecurringForm
 // (useAbschnitte), damit ein Fehler an einem Feld darin den Abschnitt aufklappt.
 
-export type RecurringAbschnitt = "zahlung" | "steuer" | "bezug" | "format" | "termin";
+export type RecurringAbschnitt = "zahlung" | "steuer" | "bezug" | "format" | "termin" | "laufzeit" | "anhaenge" | "anhaengeNaechste";
 
 /** Anker-IDs der Überschriften; über sie findet der Fokus den Abschnitt eines Felds mit Fehler */
 export const RECURRING_ABSCHNITT_ID: Record<RecurringAbschnitt, string> = {
@@ -27,6 +32,9 @@ export const RECURRING_ABSCHNITT_ID: Record<RecurringAbschnitt, string> = {
   bezug: "serie-bezug",
   format: "serie-format",
   termin: "serie-termin",
+  laufzeit: "serie-laufzeit",
+  anhaenge: "serie-anhaenge",
+  anhaengeNaechste: "serie-anhaenge-naechste",
 };
 
 /** Die Felder je Abschnitt: Schlüssel der Prüfung im Browser (RecurringForm) und Namen am Fehler des Servers */
@@ -36,6 +44,10 @@ export const RECURRING_FELDER: Record<RecurringAbschnitt, RegExp> = {
   bezug: new RegExp(`^(${REFERENZ_FELDER.join("|")})$`),
   format: /^format$/,
   termin: /^(mode|sendByMail|active)$/,
+  laufzeit: LAUFZEIT_FELDER,
+  // Die Anhänge haben kein Feld im Formular: Sie sind mit der Auswahl gespeichert, ihre Fehler stehen bei ihnen
+  anhaenge: /^$/,
+  anhaengeNaechste: /^$/,
 };
 
 /** Die Vorlage kennt keine Zahlung vorab; das Mandat wählt jeder Lauf selbst */
@@ -62,6 +74,9 @@ export const amTerminWerte = (wahl: AmTermin): Pick<FormState, "mode" | "sendByM
   sendByMail: wahl === "mail",
 });
 
+/** Die Anhänge einer gespeicherten Vorlage (#2165): für jede Rechnung oder nur für die nächste */
+export type RecurringAnhaenge = { id: string; dateien: (AttachmentRow & { nextOnly: boolean })[] };
+
 /** Referenznummern (#688), die jede Rechnung der Vorlage trägt */
 function ReferenzAbschnitt({ v, set, aufklappen }: Pick<TeilProps, "v" | "set"> & { aufklappen: Aufklappen & { id: string } }) {
   const werte = referenzWerte(v);
@@ -76,11 +91,14 @@ function ReferenzAbschnitt({ v, set, aufklappen }: Pick<TeilProps, "v" | "set"> 
 
 export function RecurringAbschnitte(
   props: TeilProps & {
-    kleinunternehmer: boolean;
+    /** euKunde: Frage zu einem Kunden im EU-Ausland (#3656) */
+    steuer: { kleinunternehmer: boolean; euKunde: EuFrage };
     abschnitt: (id: RecurringAbschnitt) => Aufklappen;
     arbeitskosten: boolean;
     setArbeitskosten: (an: boolean) => void;
     kostenstellen?: ReactNode;
+    /** Nur an der gespeicherten Vorlage */
+    anhaenge?: RecurringAnhaenge | undefined;
   },
 ) {
   const { v, set, error } = props;
@@ -124,6 +142,7 @@ export function RecurringAbschnitte(
           kurs: "",
           grundstueck: v.propertyRetention,
           arbeitskosten: props.arbeitskosten,
+          euKundeOffen: props.steuer.euKunde?.offen,
         })}
         ebene={2}
         {...abschnitt("steuer")}
@@ -133,9 +152,10 @@ export function RecurringAbschnitte(
             treatment={v.taxTreatment}
             details={v.taxDetails}
             exemptionReason={v.exemptionReason}
-            kleinunternehmer={props.kleinunternehmer}
+            kleinunternehmer={props.steuer.kleinunternehmer}
             error={error("tax")}
             reasonError={error("exemption")}
+            euLand={props.steuer.euKunde?.land}
             onTreatmentChange={(taxTreatment) => set({ taxTreatment })}
             onDetailsChange={(taxDetails) => set({ taxDetails })}
             onReasonChange={(exemptionReason) => set({ exemptionReason })}
@@ -151,12 +171,7 @@ export function RecurringAbschnitte(
       {props.kostenstellen}
       <EinklappAbschnitt titel="Am Termin" kurz={terminKurz(v)} ebene={2} {...abschnitt("termin")}>
         <Raster>
-          <Field
-            label="Neue Rechnung"
-            hint={v.mode === "festschreiben" && v.sendByMail ? "Die E-Mail nimmt die Vorlage aus Einstellungen › E-Mail-Versand." : undefined}
-            announceHint
-            style={{ gridColumn: "1 / -1" }}
-          >
+          <Field label="Neue Rechnung" hint={terminHinweis(v, props.steuer.euKunde)} announceHint style={{ gridColumn: "1 / -1" }}>
             {(control) => (
               <Select {...control} name="mode" value={amTermin(v)} options={[...AM_TERMIN]} onChange={(wahl) => set(amTerminWerte(wahl as AmTermin))} />
             )}
@@ -164,6 +179,27 @@ export function RecurringAbschnitte(
         </Raster>
         <VorlageAktiv checked={v.active} onChange={(active) => set({ active })} />
       </EinklappAbschnitt>
+      <EinklappAbschnitt titel={LAUFZEIT_TITEL} kurz={laufzeitKurz(v.laufzeit)} ebene={2} {...abschnitt("laufzeit")}>
+        <VertragslaufzeitFelder value={v.laufzeit} onChange={(laufzeit) => set({ laufzeit })} error={error} />
+      </EinklappAbschnitt>
+      {props.anhaenge && (
+        <>
+          <InvoiceAttachments
+            kind="vorlage"
+            ownerId={props.anhaenge.id}
+            attachments={props.anhaenge.dateien.filter((datei) => !datei.nextOnly)}
+            editable
+            aufklappen={abschnitt("anhaenge")}
+          />
+          <InvoiceAttachments
+            kind="vorlage-naechste"
+            ownerId={props.anhaenge.id}
+            attachments={props.anhaenge.dateien.filter((datei) => datei.nextOnly)}
+            editable
+            aufklappen={abschnitt("anhaengeNaechste")}
+          />
+        </>
+      )}
     </Accordion>
   );
 }
@@ -174,6 +210,16 @@ const Raster = ({ children }: { children: ReactNode }) => <div className="form-g
 export function terminKurz(v: Pick<FormState, "mode" | "sendByMail" | "active">): string {
   const was = AM_TERMIN.find((wahl) => wahl.value === amTermin(v))!.label;
   return v.active ? was : `${was}, inaktiv`;
+}
+
+/** Unter „Neue Rechnung“: Was Haben selbst festschreibt, sieht vorher niemand mehr, auch keine offene Frage zum Privatkunden (#3656) */
+export function terminHinweis(v: Pick<FormState, "mode" | "sendByMail">, euKunde: EuFrage): string | undefined {
+  if (v.mode !== "festschreiben") return undefined;
+  const saetze = [
+    v.sendByMail && "Die E-Mail nimmt die Vorlage aus Einstellungen › E-Mail-Versand.",
+    euKunde?.offen && "Unter „Steuer“ fehlt noch, ob der Kunde Privatkunde ist und was er bekommt; bis dahin zählt jede Rechnung als ungeklärt.",
+  ].filter(Boolean);
+  return saetze.length > 0 ? saetze.join(" ") : undefined;
 }
 
 function VorlageAktiv({ checked, onChange }: { checked: boolean; onChange: (active: boolean) => void }) {

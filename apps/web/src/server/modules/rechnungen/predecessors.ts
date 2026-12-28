@@ -26,12 +26,15 @@ const moment = momentOf(sql`b.created_at`);
 /** Wann die erste Rechnung der Kette entstand, in Millisekunden */
 export const firstCreated = (id: SQL) => overChain<number>("invoices", id, sql`min(${moment})`);
 
-/** Galt die Rechnung oder eine, die sie ersetzt, irgendwann zwischen `from` und `to` (ms), also angelegt und noch nicht storniert? */
-export const billedDuring = (id: SQL, { from, to }: { from: number; to: number }) =>
+/** Ab wann eine Rechnung gilt: schon als Entwurf oder erst festgeschrieben */
+export type BilledSince = "created_at" | "locked_at";
+
+/** Galt die Rechnung oder eine, die sie ersetzt, irgendwann zwischen `from` und `to` (ms), also ab `since` und noch nicht storniert? */
+export const billedDuring = (id: SQL, { from, to }: { from: number; to: number }, since: BilledSince = "created_at") =>
   overChain<boolean>(
     "invoices",
     id,
-    sql`bool_or(${moment} < ${to}::float8 and not exists (select 1 from invoices s where s.corrects_id = b.id and s.kind = 'storno'
+    sql`bool_or(${momentOf(sql.raw(`b.${since}`))} < ${to}::float8 and not exists (select 1 from invoices s where s.corrects_id = b.id and s.kind = 'storno'
           and s.status = 'final' and ${momentOf(sql`s.created_at`)} <= ${from}::float8))`,
   );
 

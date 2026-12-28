@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Accordion, useAbschnitteHalten } from "../../../components/Accordion.tsx";
 import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
@@ -10,7 +11,7 @@ import { LinesCard } from "../../../components/LinesCard.tsx";
 import { BELEG_NAMEN, BESTAETIGUNG_PLATZHALTER } from "../../../components/beleg-platzhalter-werte.ts";
 import { LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { referenzWerte } from "../../../lib/referenzen.ts";
-import type { ConfirmationFormState, NewConfirmation } from "./neu.tsx";
+import type { ConfirmationFormState, NewConfirmation } from "./-bestaetigung-zustand.ts";
 
 // Karten der neuen Auftragsbestätigung wie im Rechnungseditor (DESIGN.md, Beleg-Editoren): Auftragsdaten, Positionen und das
 // Seltene eingeklappt. Aus einem Angebot stehen dessen Positionen fest da
@@ -73,6 +74,10 @@ export function ConfirmationDetails({ form }: { form: ConfirmationFormState }) {
 
 /** Positionen der direkten Bestätigung, gebaut wie in Rechnung und Serie (LinesCard) */
 export function ConfirmationLines({ form, direct }: { form: ConfirmationFormState; direct: NonNullable<NewConfirmation["direct"]> }) {
+  // Kennzeichen und Arbeitsanteil bringt der Artikel mit. Einmal gezeigt, bleibt die Auswahl stehen, auch auf „Material“.
+  const gekennzeichnet = form.lines.some((line) => line.arbeitskosten);
+  const [mitKosten, setMitKosten] = useState(gekennzeichnet);
+  if (gekennzeichnet && !mitKosten) setMitKosten(true);
   return (
     <LinesCard
       duplizieren
@@ -93,7 +98,7 @@ export function ConfirmationLines({ form, direct }: { form: ConfirmationFormStat
         platzhalter: BESTAETIGUNG_PLATZHALTER,
         platzhalterNamen: BELEG_NAMEN,
       }}
-      arbeitskosten={false}
+      arbeitskosten={mitKosten}
       summe="Gesamtbetrag"
     />
   );

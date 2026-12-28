@@ -25,6 +25,7 @@ vi.mock("../modules/rechnungen/index.ts", () => ({
   deleteRecurring: vi.fn(),
   getRecurring: async () => ({ recurring: { id: "vorlage-1", contactId: "kunde-alt" }, invoices: [] }),
   listRecurring: vi.fn(),
+  listRecurringAttachments: async () => [{ id: "anhang-1", filename: "AGB.pdf", size: 1000, sha256: "ab", createdAt: new Date(), nextOnly: true }],
   recurringInputSchema: z.unknown(),
   recurringPreview: vi.fn(),
   recurringPreviewSchema: z.unknown(),
@@ -69,5 +70,10 @@ describe("Daten für das Formular der Vorlage (#3826)", () => {
   it("enthalten die Bestell- und Vertragsnummer des gespeicherten Kunden, auch wenn er archiviert ist (#688)", async () => {
     const { gespeicherterKunde } = (await getRecurringDetail({ data: "vorlage-1" })) as Awaited<ReturnType<typeof getRecurringDetail>>;
     expect(gespeicherterKunde).toEqual({ id: "kunde-alt", buyerOrderReference: "B-1", contractReference: "" });
+  });
+
+  it("nennen die Anhänge der Vorlage, ohne den Hash der Datei (#2165)", async () => {
+    const { attachments } = await getRecurringDetail({ data: "vorlage-1" });
+    expect(attachments).toEqual([{ id: "anhang-1", filename: "AGB.pdf", size: 1000, nextOnly: true }]);
   });
 });

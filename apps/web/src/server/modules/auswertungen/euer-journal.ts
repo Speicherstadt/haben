@@ -3,8 +3,14 @@ import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type K
 import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
-import { ausgleichsBuchungenJe, verrechnungenJeRechnung } from "./euer-journal-ausgleiche.ts";
-import { bloecke, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
+import {
+  ausgleichsBuchungenJe,
+  korrigierteRechnungen,
+  rechnungskorrekturen,
+  verrechneteRechnungen,
+  verrechnungenJeRechnung,
+} from "./euer-journal-ausgleiche.ts";
+import { bloecke, type Buchung, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
 import { belegNebenbuecher } from "./euer-journal-nebenbuch.ts";
 import { belegZahlungsHistorie } from "./euer-belegzahlungen.ts";
 import { importAnteile } from "./euer-import.ts";
@@ -12,22 +18,26 @@ import { umgebuchteVortragssteuer } from "./euer-import-steuer.ts";
 import { dazu, type EuerLauf, type Verrechnung, wirkung, wirkungVerrechnung, type Ziel } from "./euer-journal-wirkung.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { rechnungenVorWechsel } from "./regel-vor-wechsel.ts";
+import { stornosWieGezahlt } from "../rechnungen/index.ts";
 
 /*
  * EÜR aus dem Journal (#542, Schritt 5b), als Schattenrechnung neben euerForYear. Eine Buchung ohne Forderungen und
  * Verbindlichkeiten (Bank, Kasse, privat bezahlt, Pauschale, AfA) zählt mit ihrem Datum nach ihren Konten. Eine Rechnung
  * bzw. ein Beleg auf Ziel zählt erst mit der Zahlung: Jede Zahlung, Bareinnahme oder Kursdifferenz wird anteilig auf die
  * Zeilen der Buchung verteilt, die sie ausgleicht (zahlungsAnteil). Welche das ist, sagt die Zuordnung im Nebenbuch.
- * Skonto und Forderungsausfall wirken nicht, die EÜR zählt nur, was gezahlt wird.
+ * Skonto und Forderungsausfall wirken nicht, die EÜR zählt nur, was gezahlt wird. Zu einer Rechnung mit Korrektur
+ * berichtigen sie und die Verrechnung nur die Aufteilung auf Entgelt und Umsatzsteuer (rechnungsAnteile, #3907).
  */
 
-/** Rechnung bzw. Beleg, den eine Zahlung, Ausbuchung oder Bareinnahme ausgleicht, je Herkunft der Buchung */
-async function ziele(q: Db | Tx, ids: string[]): Promise<Map<string, Ziel>> {
+/** Rechnung bzw. Beleg, den eine Zahlung, Ausbuchung, Bareinnahme oder Verrechnung mit einer Korrektur ausgleicht, je Herkunft der Buchung */
+async function ziele(q: Db | Tx, jahr: readonly Buchung[]): Promise<Map<string, Ziel>> {
+  const ids = jahr.filter((b) => ["allocation", "ausbuchung", "kasse", "verrechnung"].includes(b.sourceType)).map((b) => b.sourceId);
   const result = new Map<string, Ziel>();
   if (ids.length === 0) return result;
   const a = schema.allocations;
   const w = schema.writeOffs;
   const c = schema.cashEntries;
+  const s = schema.invoiceSettlements;
   for (const block of bloecke(ids)) {
     for (const r of await q
       .select({ id: a.id, invoiceId: a.invoiceId, documentId: a.documentId, loanId: a.loanId, kategorie: a.category })
@@ -35,7 +45,12 @@ async function ziele(q: Db | Tx, ids: string[]): Promise<Map<string, Ziel>> {
       .where(inArray(a.id, block)))
       result.set(r.id, r);
     for (const r of await q.select({ id: w.id, invoiceId: w.invoiceId, documentId: w.documentId }).from(w).where(inArray(w.id, block))) result.set(r.id, r);
-    for (const r of await q.select({ id: c.id, invoiceId: c.invoiceId, documentId: c.documentId }).from(c).where(inArray(c.id, block))) result.set(r.id, r);
+    for (const r of await q
+      .select({ id: c.id, invoiceId: c.invoiceId, documentId: c.documentId, kategorie: c.taxTreatment })
+      .from(c)
+      .where(inArray(c.id, block)))
+      result.set(r.id, r);
+    for (const r of await q.select({ id: s.id, invoiceId: s.invoiceId }).from(s).where(inArray(s.id, block))) result.set(r.id, { ...r, documentId: null });
   }
   return result;
 }
@@ -50,6 +65,30 @@ async function verrechnungenImJahr(q: Db | Tx, year: number): Promise<Verrechnun
     .orderBy(asc(s.date), asc(s.createdAt), asc(s.id));
 }
 
+/** Darlehen fürs Anlagevermögen unter dem, was die Zahlungen ausgleichen */
+async function darlehenFuerAnlagen(q: Db | Tx, zielVon: ReadonlyMap<string, Ziel>): Promise<Set<string>> {
+  const ids = [...new Set([...zielVon.values()].flatMap((z) => (z.loanId ? [z.loanId] : [])))];
+  if (ids.length === 0) return new Set();
+  const l = schema.loans;
+  const rows = await q
+    .select({ id: l.id })
+    .from(l)
+    .where(and(inArray(l.id, ids), eq(l.purpose, "anlagevermoegen")));
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Rechnungen, die die Zahlungen des Jahres ausgleichen, und je Storno nach einer Verrechnung oder nach Korrektur und Ausbuchung
+ * die stornierte: Die Erstattung richtet sich nach deren Zahlungen, auch aus anderen Jahren (#3862, #3907)
+ */
+async function ausgeglicheneRechnungen(q: Db | Tx, zielVon: ReadonlyMap<string, Ziel>) {
+  const ids = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
+  const stornierteVon = new Map([...(await stornosWieGezahlt(ids, q))].map(([storno, { rechnung }]) => [storno, rechnung]));
+  const verrechnetMit = await verrechneteRechnungen(q, ids);
+  const rechnungIds = [...new Set([...ids, ...stornierteVon.values(), ...[...verrechnetMit.values()].flat()])];
+  return { rechnungIds, stornierteVon, verrechnetMit };
+}
+
 /**
  * Rechnungen mit „Verkauf aus dem Anlagevermögen“ (#2022): Ihr Erlös zählt in Zeile 19, auch wenn sie vor #2022 auf das
  * normale Erlöskonto gebucht haben (Herkunft „anlagenverkauf“ in journal-euer.ts)
@@ -62,6 +101,19 @@ async function anlagenverkaeufe(q: Db | Tx, ids: string[]): Promise<Set<string>>
       .select({ id: i.id })
       .from(i)
       .where(and(inArray(i.id, block), sql`(${i.taxDetails} ->> 'assetDisposal')::boolean`)))
+      result.add(r.id);
+  return result;
+}
+
+/** Belege der Kategorie Anlage */
+async function anlagenBelege(q: Db | Tx, ids: string[]): Promise<Set<string>> {
+  const result = new Set<string>();
+  const d = schema.documents;
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ id: d.id })
+      .from(d)
+      .where(and(inArray(d.id, block), sql`${belegKategorieSql(d.id, d.category)} = 'anlage'`)))
       result.add(r.id);
   return result;
 }
@@ -116,26 +168,13 @@ export async function euerAusJournal(
   // Vorauszahlung für Dezember bzw. das vierte Quartal vom 1. bis 10. Januar im Vorjahr (euer-jahreswechsel.ts)
   const jahr = await imEuerJahr(year, buchungenImJahr, q, mitKostenstellen);
   const importiert = await importAnteile(q, jahr, mitKostenstellen);
-  const zielVon = await ziele(
-    q,
-    jahr.filter((b) => b.sourceType === "allocation" || b.sourceType === "ausbuchung" || b.sourceType === "kasse").map((b) => b.sourceId),
-  );
+  const zielVon = await ziele(q, jahr);
   // Getrennt gebuchte Zahlung eines bar oder privat bezahlten Belegs (#2147): Quelle ist der Beleg selbst
   for (const b of jahr) if (b.sourceType === "belegzahlung") zielVon.set(b.sourceId, { invoiceId: null, documentId: b.sourceId });
-  const loanIds = [...new Set([...zielVon.values()].flatMap((z) => (z.loanId ? [z.loanId] : [])))];
-  const anlageDarlehen = new Set(
-    loanIds.length === 0
-      ? []
-      : (
-          await q
-            .select({ id: schema.loans.id })
-            .from(schema.loans)
-            .where(and(inArray(schema.loans.id, loanIds), eq(schema.loans.purpose, "anlagevermoegen")))
-        ).map((r) => r.id),
-  );
+  const anlageDarlehen = await darlehenFuerAnlagen(q, zielVon);
 
   // Was die Zahlungen ausgleichen, gesammelt für alle Rechnungen und Belege des Jahres statt je Posten (#542, Schritt 9)
-  const rechnungIds = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
+  const { rechnungIds, stornierteVon, verrechnetMit } = await ausgeglicheneRechnungen(q, zielVon);
   // Verrechnungen des Jahres (#274): Sie wirken wie Zahlungen auf beide Belege, auch wenn in dem Jahr keine Zahlung sie ausgleicht
   const verrechnet = await verrechnungenImJahr(q, year);
   const einfacheBelege = [...zielVon.values()].flatMap((z) => (!z.invoiceId && z.documentId ? [z.documentId] : []));
@@ -148,21 +187,13 @@ export async function euerAusJournal(
     invoice: await buchungenJe(q, "invoice", rechnungIds, { vorDatum: vorBilanz, mitKostenstellen }),
     document: await buchungenJe(q, "document", belegIds, { vorDatum: vorBilanz, mitKostenstellen }),
   };
-  const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds);
+  const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds, mitKostenstellen);
   // Verrechnungen des Jahres (#274): Sie nehmen das Entgelt der Gegenrechnung aus dem Steuermix, an ihrer Stelle in der
   // Reihenfolge der Buchungen — sonst teilt die EÜR eine Zahlung über die volle Rechnung (#877, Befund 3)
   const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds, mitKostenstellen);
   const belegHistorie = await belegZahlungsHistorie(q, belegIds);
   const nebenbuchVon = await belegNebenbuecher(q, belegIds, belegHistorie);
-  const anlagen = new Set<string>();
-  // Belege der Kategorie Anlage: ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
-  const anlageKandidaten = [...new Set([...belegIds, ...jahr.filter((b) => b.sourceType === "document").map((b) => b.sourceId)])];
-  for (const block of bloecke(anlageKandidaten))
-    for (const r of await q
-      .select({ id: schema.documents.id })
-      .from(schema.documents)
-      .where(and(inArray(schema.documents.id, block), sql`${belegKategorieSql(schema.documents.id, schema.documents.category)} = 'anlage'`)))
-      anlagen.add(r.id);
+  const korrekturVon = await korrigierteRechnungen(q, ausgleicheVon, verrechnungenVon, mitKostenstellen);
   const lauf: EuerLauf = {
     year,
     q,
@@ -174,8 +205,13 @@ export async function euerAusJournal(
     gebuchtVon,
     ausgleicheVon,
     verrechnungenVon,
+    verrechnetMit,
+    korrekturVon,
+    stornierteVon,
+    rechnungskorrekturen: mitKostenstellen ? await rechnungskorrekturen(q, rechnungIds) : new Set(),
     nebenbuchVon,
-    anlagen,
+    // Ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
+    anlagen: await anlagenBelege(q, [...new Set([...belegIds, ...jahr.filter((b) => b.sourceType === "document").map((b) => b.sourceId)])]),
     anlagenverkaeufe: await anlagenverkaeufe(q, rechnungIds),
     // Nur in einem Jahr mit Monaten als Kleinunternehmer: Zeilen 15 bis 17 statt 12 (Anleitung zur Anlage EÜR 2026, Zeile 12)
     regelVorWechsel: kuMonate.some(Boolean) ? await rechnungenVorWechsel(rechnungIds, year, q) : new Set(),

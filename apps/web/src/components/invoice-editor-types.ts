@@ -6,6 +6,7 @@ import type {
   InvoiceDocumentType,
   Bundesland,
   KleinunternehmerStand,
+  Kundenart,
   PriceMode,
   Section4Provision,
   SkontoStufe,
@@ -18,6 +19,7 @@ import type { ReactNode, RefObject } from "react";
 import type { useAction } from "../lib/use-action.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
 import type { ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
+import type { OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { KIND_TITLE } from "../lib/invoice.ts";
 import type { KontaktReferenzQuelle } from "../lib/referenzen.ts";
@@ -44,6 +46,8 @@ export interface ContactOption extends KontaktReferenzQuelle {
   defaultFormat: DraftInput["format"] | null;
   leitwegId: string;
   language: "de" | "en";
+  /** Kundenart (#781), im Angebot unter „Kunde“ */
+  kundenart: Kundenart;
   /** Anrede für {anrede} ohne gewählten Ansprechpartner (#3847); fehlt oder leer = „Guten Tag“ */
   anrede?: string;
   /** Eigenes Zahlungsziel des Kunden (#2585); fehlt oder null = Vorgabe aus den Firmendaten */
@@ -125,6 +129,8 @@ export interface EditorMarkenprofil extends ProfilKostenstellen {
   design: LetterheadDesign;
   /** SHA-256 des Logos; null = keins */
   logo: string | null;
+  /** SHA-256 des Briefpapiers; null = keins */
+  background: string | null;
   /** Zahlungskonto des Profils; null = das aus den Firmendaten */
   bankverbindungId: string | null;
 }
@@ -133,7 +139,7 @@ export interface EditorMarkenprofil extends ProfilKostenstellen {
 type EditorKontext = {
   contacts: ContactOption[];
   /** Gestaltung aus dem Profil und das Logo; die Firmendaten fürs Blatt liest der Server */
-  company: { logo?: string | null; design?: LetterheadDesign } & Partial<OwnTaxNumbers>;
+  company: { logo?: string | null; background?: string | null; design?: LetterheadDesign } & Partial<OwnTaxNumbers>;
   sellerIssues: string[];
   /** GmbH und UG: fehlende Pflichtangaben für Geschäftsbriefe (§ 35a GmbHG); nur ein Hinweis, keine Sperre */
   letterIssues: string[];
@@ -157,6 +163,8 @@ type EditorKontext = {
   /** Artikelkatalog zum Einfügen von Positionen */
   articles: ArticleOption[];
   kostenstellen?: readonly KostenstellenWahlwert[];
+  /** Eigene Konten der Firma für die Erlöskonten der Positionen (#1281) */
+  erloeskonten?: readonly OwnAccountChoice[];
   /** Kopf- und Fußtexte zum Einfügen, mit Belegart und Markenprofil, für die sie Standard sind (#245, lib/standard-texte.ts) */
   textBlocks: (TextBlockOption & { standardFuer: string | null; letterheadProfileId: string | null })[];
   /** Eigene Einheiten (#748) neben den festen */

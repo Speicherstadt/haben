@@ -1,6 +1,6 @@
 import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, EXCHANGE_RATE_SOURCE_KEYS, inBasisPoints, inCents, SELF_ASSESSED_TAX_KEYS } from "@haben/core";
 import { z } from "zod";
-import { documentReferenceSchema } from "../belege/index.ts";
+import { documentReferenceSchema, RECHNUNGSREFERENZ_LAENGE, RECHNUNGSREFERENZ_ZEICHEN } from "../belege/index.ts";
 import { kennungAngabe } from "../kostenstellen/index.ts";
 import { MAX_DOCUMENT_MB } from "./http.ts";
 import { documentTaxShape } from "./document-tax-schema.ts";
@@ -10,6 +10,9 @@ import { CENTS, isoDate, page, pageQuery, requestSchemas, responseSchemas, times
 
 /** Formate wie beim Upload unter Belege; Haben erkennt sie am Inhalt, nicht am Namen oder am angegebenen Typ */
 export const DOCUMENT_MEDIA_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "application/xml", "text/xml"] as const;
+
+/** Rund 40 dicht beschriebene Seiten; ein Beleg hat selten mehr als eine, und der Text bleibt weit unter der Grenze des Suchindex */
+const MAX_OCR_TEXT_CHARS = 100_000;
 
 const kostenstelle = (dimension: "KOST1" | "KOST2") =>
   kennungAngabe(
@@ -39,6 +42,13 @@ export const documentUploadSchema = z
         "Anzeigename des Belegs, wenn die Quelle ihn kennt und die Datei unter einem festen Namen schickt, etwa die Webhook-Aktion von Paperless-ngx mit „document.pdf“ (#1904); ohne Endung ergänzt Haben die des erkannten Dateityps, leer gilt der Name aus dem Upload",
       ),
     note: z.string().max(2000).optional().describe("Notiz am Beleg, z. B. woher er kommt"),
+    ocrText: z
+      .string()
+      .max(MAX_OCR_TEXT_CHARS)
+      .optional()
+      .describe(
+        "Text aus der Texterkennung des Archivs, für Scans ohne Textebene und Fotos: Er geht in die KI-Auslesung (nicht mit Anthropic, das die Datei selbst liest) und in die Suche. Text und E-Rechnungsdaten der Datei gehen vor; an einem vorhandenen Beleg ändert er nichts",
+      ),
     kost1: kostenstelle("KOST1"),
     kost2: kostenstelle("KOST2"),
     externalSource: documentReferenceSchema.shape.externalSource
@@ -115,11 +125,14 @@ const documentSummaryShape = {
 export const documentSummarySchema = z.object(documentSummaryShape).register(responseSchemas, { id: "DocumentSummary" });
 export const documentListSchema = page(documentSummarySchema).register(responseSchemas, { id: "DocumentList" });
 
+const NUR_E_RECHNUNG = `nur lesend, höchstens die ersten ${RECHNUNGSREFERENZ_LAENGE} Zeichen; leer = nicht bekannt`;
+
 const documentAsset = z.object({
   name: z.string(),
   kind: z.enum(ASSET_KIND_KEYS),
   method: z.enum(ASSET_METHOD_KEYS),
   usefulLifeMonths: z.number().int().nullable(),
+  assetId: z.uuid().optional().describe("Vorhandene Anlage, deren Anschaffungskosten der Beleg erhöht; fehlt bei einem neuen Anlagegut"),
 });
 
 export const documentSchema = z
@@ -130,6 +143,8 @@ export const documentSchema = z
     extractionError: z.string().nullable().describe("Hinweis oder Fehler der Auslesung"),
     supplierUstId: z.string(),
     supplierContactId: z.uuid().nullable().describe("Lieferant aus den Kontakten (GET /kontakte/{id}); null = frei eingetragen"),
+    buyerOrderReference: z.string().describe(`Bestellnummer aus der E-Rechnung (BT-13), ${NUR_E_RECHNUNG}`),
+    despatchAdviceReference: z.string().describe(`Lieferscheinnummer aus der E-Rechnung (BT-16), ${NUR_E_RECHNUNG}`),
     dueDate: isoDate.nullable(),
     serviceFrom: isoDate.nullable().describe("Beginn des Leistungszeitraums laut Beleg"),
     serviceTo: isoDate.nullable().describe("Ende des Leistungszeitraums laut Beleg; „ausgeführt am“ ist der letzte Tag"),
@@ -190,17 +205,51 @@ export const documentSchema = z
       .describe(
         "Positionen des Belegs (Kontierung); je Satz ergeben sie Netto und Steuer aus amounts. Ein gebuchter Beleg aus der Zeit vor den Positionen hat eine je Satz; mit kost1 oder kost2 hochgeladen steht bis zu den Beträgen eine leere mit den Kostenstellen da",
       ),
+    hospitality: z
+      .object({
+        occasion: z.string().describe("Anlass"),
+        participants: z.array(z.string()).describe("Teilnehmer, auch wer bewirtet hat"),
+        place: z.string(),
+        day: isoDate.nullable(),
+        confirmedAt: timestamp.nullable().describe("Wann jemand diesen Stand in Haben bestätigt hat; null, solange er nicht bestätigt ist"),
+      })
+      .nullable()
+      .describe("Angaben zur Bewirtung von Geschäftspartnern (Kategorie bewirtung), nur zum Lesen; eintragen und bestätigen in Haben; null ohne"),
     issues: z.array(z.string()).describe("Was vor dem Buchen noch fehlt; leer, wenn bereit oder gebucht"),
     replacedById: z.uuid().nullable().describe("Bei einem stornierten Beleg: der neu erfasste Beleg mit derselben Datei"),
     replacesId: z.uuid().nullable().describe("Bei einer Neuerfassung: der stornierte Beleg, den dieser ersetzt"),
     asset: documentAsset.nullable().describe("Angaben zur Anlage bei der Kategorie anlage; sonst null"),
     furtherAssets: z.array(documentAsset).describe("Weitere Anlagen desselben Belegs, Nummer 2 aufwärts; assetNumber in lines ordnet ihnen Positionen zu"),
-    assetId: z.uuid().nullable().describe("Anlage, die beim Buchen aus dem Beleg entstand (GET /anlagen/{id}), bei mehreren die zu asset; sonst null"),
-    assetIds: z.array(z.uuid()).describe("Alle Anlagen, die beim Buchen aus dem Beleg entstanden, in der Reihenfolge von asset und furtherAssets; leer ohne"),
+    assetId: z
+      .uuid()
+      .nullable()
+      .describe(
+        "Anlage, die beim Buchen aus dem Beleg entstand oder höhere Anschaffungskosten bekam (GET /anlagen/{id}), bei mehreren die zu asset; sonst null",
+      ),
+    assetIds: z
+      .array(z.uuid())
+      .describe(
+        "Alle Anlagen, die beim Buchen aus dem Beleg entstanden oder höhere Anschaffungskosten bekamen, in der Reihenfolge von asset und furtherAssets; leer ohne",
+      ),
     updatedAt: timestamp,
     version: z.string().describe("Stand des Belegs; Ändern und Buchen verlangen ihn und lehnen mit 409 ab, wenn sich der Beleg seither geändert hat"),
   })
   .register(responseSchemas, { id: "Document" });
+
+const NUR_SICHTBAR = "Nummer ohne Steuerzeichen und unsichtbare Formatzeichen";
+
+/**
+ * Genauer Treffer wie externalId; Länge und Zeichen wie in der Ausgabe. Das Muster steht in der OpenAPI-Beschreibung und nennt
+ * deshalb nur, was auch andere Sprachen lesen; die übrigen Zeichen prüft die Regel der Ausgabe
+ */
+const rechnungsreferenz = z
+  .string()
+  .trim()
+  .min(1)
+  .max(RECHNUNGSREFERENZ_LAENGE)
+  .regex(/^[^\p{Cc}]*$/u, { error: NUR_SICHTBAR, abort: true })
+  .refine((nummer) => RECHNUNGSREFERENZ_ZEICHEN.test(nummer), NUR_SICHTBAR)
+  .optional();
 
 export const documentQuerySchema = z
   .object({
@@ -210,6 +259,12 @@ export const documentQuerySchema = z
       .describe("neu = „Zu prüfen“ ohne Vorlagegrundlagen (abgelegt/in Vorlage ausgeschlossen, #3298), gebucht, wartend = wartet auf den Umrechnungskurs"),
     externalSource: z.string().trim().min(1).max(40).optional().describe("Nur Belege aus dieser Quelle"),
     externalId: z.string().trim().min(1).max(100).optional().describe("Mit externalSource: der Beleg zu diesem Dokument"),
+    buyerOrderReference: rechnungsreferenz.describe(
+      "Nur E-Rechnungen mit genau dieser Bestellnummer (BT-13); ohne Steuerzeichen und unsichtbare Formatzeichen",
+    ),
+    despatchAdviceReference: rechnungsreferenz.describe(
+      "Nur E-Rechnungen mit genau dieser Lieferscheinnummer (BT-16); ohne Steuerzeichen und unsichtbare Formatzeichen",
+    ),
     ...pageQuery,
   })
   .strict();

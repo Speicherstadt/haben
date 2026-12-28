@@ -8,8 +8,10 @@ import { draftSchema } from "./draft-schema.ts";
 import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
 import { replacementProblem } from "./invoice-replacement.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
+import { ohneAlteErloeskonten } from "./rechnungs-erloeskonten.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
+import { ohneWertePflichtfelder } from "./pflichtfeld-pruefung.ts";
 import { mitVorlage } from "./beleg-platzhalter.ts";
 
 /** Warum sich eine Rechnung nicht kopieren lässt; null = sie lässt sich kopieren */
@@ -66,6 +68,8 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       attachmentsInEInvoice: false,
       deducts: [],
     });
+    // Eine Seriennummer gehört zur berechneten Leistung; die nächste hat ihre eigene (#1142)
+    if (!replacement) input.lines = await ohneWertePflichtfelder(tx, input.lines);
     if (!replacement && (input.defaultKost1Id || input.defaultKost2Id || input.lines.some((line) => line.kost1Id || line.kost2Id))) {
       const aktiv = new Set((await listCostCenters(tx)).filter((k) => !k.archivedAt).map((k) => k.id));
       if (input.defaultKost1Id && !aktiv.has(input.defaultKost1Id)) input.defaultKost1Id = null;
@@ -75,6 +79,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
         if (line.kost2Id && !aktiv.has(line.kost2Id)) line.kost2Id = null;
       }
     }
+    if (!replacement) await ohneAlteErloeskonten(tx, input.lines);
     // Die Ersatzrechnung berechnet dieselben Positionen der Auftragsbestätigung (#2828), sonst rechnete die Bestätigung doppelt
     const draft = await insertDraft(tx, input, replacement ? { orderConfirmationId: invoice.orderConfirmationId } : {});
     if (replacement) {

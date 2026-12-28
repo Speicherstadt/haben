@@ -156,9 +156,13 @@ function buildDocument() {
           "Eingangsbelege hochladen und ihren Stand lesen; mit eigenen Rechten ihre Dateien herunterladen, ungebuchte Belege ändern und buchen, Storno bleibt in Haben",
       },
       { name: "Anlagen", description: "Anlagenverzeichnis mit AfA, Restbuchwert und Beleg lesen; angelegt und abgeschrieben wird in Haben" },
+      { name: "Ist-Kosten", description: "Gebuchte Aufwandszeilen mit Kostenstellen für den Abgleich mit der Projektplanung" },
       { name: "Artikel", description: "Katalogartikel lesen, anlegen und ändern" },
       { name: "Leistungen", description: "Zeiteinträge je Kunde, auch aus Zeiterfassungsprogrammen wie Kimai; abgerechnet wird in Haben" },
-      { name: "Bank", description: "Bankumsätze nach dem Importvertrag in freigegebene Quellen liefern; zugeordnet und gebucht wird in Haben" },
+      {
+        name: "Bank",
+        description: "Bankumsätze mit ihren Zuordnungen lesen und nach dem Importvertrag in freigegebene Quellen liefern; zugeordnet und gebucht wird in Haben",
+      },
       { name: "Übersicht", description: "Stand auf einen Blick und offene Posten lesen, für die Anzeige in eigenen Programmen" },
       {
         name: "Webhooks",

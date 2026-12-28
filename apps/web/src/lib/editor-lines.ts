@@ -1,9 +1,9 @@
 // Positionen im Editor von Rechnung und Angebot: Eingabestand je Zeile und seine Prüfung (InvoiceEditor.tsx)
 import {
-  convertPrice,
+  type Arbeitsanteil,
+  arbeitsanteilProblem,
   DISCOUNT_AMOUNT_MAX,
   type Cents,
-  type PriceMode,
   discountInput,
   formatDecimal,
   formatQuantity,
@@ -20,10 +20,11 @@ import {
   type InvoiceLineInput,
   type QuoteLineKind,
 } from "@haben/core";
-import type { ArticleOption } from "../components/ArticleCombobox.tsx";
+import { wirksam } from "./editor-kaution.ts";
+import { mitWertenAus, ohnePflichtwerte, ohneVorgabe, vergleichbar } from "./pflichtfelder.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 
-export interface LineState extends PositionsKostenstellen {
+export interface LineState extends PositionsZuordnung {
   key: number;
   description: string;
   /** Mehrzeilige Beschreibung unter der Bezeichnung */
@@ -42,6 +43,8 @@ export interface LineState extends PositionsKostenstellen {
   kind: QuoteLineKind | null;
   /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712), aus dem Artikel vorbelegt */
   arbeitskosten: boolean;
+  /** Teil davon wie eingegeben, „60 %“ oder „24,00“ je Einheit (#3620); null = die ganze Position, "" = Feld offen und noch leer */
+  arbeitsanteil: string | null;
   /** Überschrift über der Position (#2084); null = keine, "" = Feld offen und noch leer */
   heading: string | null;
   /** Textzeile nach der Position (#1210); null = keine, "" = Feld offen und noch leer */
@@ -50,73 +53,22 @@ export interface LineState extends PositionsKostenstellen {
   subtotalAfter: boolean;
   /** Einzelpreis, Betrag und Rabatt auf dem Blatt leer (#2084) */
   hidePrice: boolean;
+  /** Nur im Angebot: SHA-256 vom Bild des Artikels (#3342); null = keins */
+  imageSha256: string | null;
+  /** Das Bild steht nicht auf dem Blatt */
+  hideImage: boolean;
   /** Position der Auftragsbestätigung, die die Zeile berechnet (#2828); der Editor zeigt sie nicht, führt sie aber mit */
   confirmationPosition?: number | null;
   /** Lieferschein, den die Position abrechnet (#3546); der Editor nennt ihn und speichert ihn wieder mit */
   deliveryNoteId?: string | null;
+  /** Nur in der Rechnung: Kaution (#1664), siehe wirksam */
+  kaution?: boolean;
 }
 
 /** Ein fester Positionsrabatt gilt für die ganze Zeile. Der Katalog nennt den Betrag je Einheit. */
-function discountForQuantity(quantity: string, unitPrice: Cents): string {
+export function discountForQuantity(quantity: string, unitPrice: Cents): string {
   const value = lineAmount(parseQuantity(quantity) ?? 0, unitPrice);
   return value > 0 ? discountInput({ kind: "betrag", value }) : "";
-}
-
-export function articleDiscount(
-  article: { priceIncludesTax: boolean; taxRate: number; discounts?: { contactId: string; discount: Discount }[] },
-  contactId: string,
-  quantity: string,
-  mode: PriceMode | null,
-): Pick<LineState, "discount" | "discountPerUnit"> {
-  const discount = article.discounts?.find((d) => d.contactId === contactId)?.discount;
-  if (discount?.kind !== "betrag") return { discount: discountInput(discount), discountPerUnit: undefined };
-  const from = article.priceIncludesTax ? "brutto" : "netto";
-  const discountPerUnit = convertPrice(discount.value, article.taxRate, from, mode ?? from);
-  return { discountPerUnit, discount: discountForQuantity(quantity, discountPerUnit) };
-}
-
-/** Beide Wege in den Katalog übernehmen die Werte nur beim Einfügen. Ohne Umsatzsteuer bleibt die Preisart des Artikels. */
-export function lineWithArticle(
-  line: LineState,
-  article: ArticleOption,
-  contactId: string,
-  language: "de" | "en",
-  mode: PriceMode | null,
-  fixedRate: LineState["taxRate"] | null,
-): LineState {
-  const { description, detail } = articleTexts(article, language);
-  const from = article.priceIncludesTax ? "brutto" : "netto";
-  return {
-    ...line,
-    description,
-    detail: detail || line.detail,
-    itemNumber: article.number,
-    unit: article.unit,
-    unitPrice: formatDecimal(convertPrice(article.unitPrice, article.taxRate, from, mode ?? from)),
-    taxRate: fixedRate ?? (article.taxRate as LineState["taxRate"]),
-    arbeitskosten: article.arbeitskosten,
-    ...articleDiscount(article, contactId, line.quantity, mode),
-  };
-}
-
-/** In der einzigen leeren Position bleiben Gliederung und Kostenstellen erhalten. Bei eigenen Eingaben kommt der Artikel dahinter. */
-export function insertCatalogLine(lines: LineState[], line: LineState): LineState[] {
-  const first = lines[0];
-  if (lines.length !== 1 || !first) return [...lines, line];
-  const hasText = [first.description, first.detail, first.itemNumber, first.unitPrice, first.discount].some((value) => value.trim());
-  if (hasText || first.quantity !== "1" || first.arbeitskosten || first.kind) return [...lines, line];
-  const { heading, textAfter, subtotalAfter, hidePrice, kost1Id, kost2Id } = first;
-  return [
-    {
-      ...line,
-      heading,
-      textAfter,
-      subtotalAfter,
-      hidePrice,
-      ...(kost1Id === undefined ? {} : { kost1Id }),
-      ...(kost2Id === undefined ? {} : { kost2Id }),
-    },
-  ];
 }
 
 export function updateEditorLine(line: LineState, patch: Partial<LineState>): LineState {
@@ -126,10 +78,11 @@ export function updateEditorLine(line: LineState, patch: Partial<LineState>): Li
   return next;
 }
 
-/** Position im Entwurf; im Angebot zusätzlich die Art */
-export type PositionsKostenstellen = Pick<DraftInput["lines"][number], "kost1Id" | "kost2Id">;
+/** Kostenstellen und eigenes Erlöskonto (#1281) einer Position */
+export type PositionsZuordnung = Pick<DraftInput["lines"][number], "kost1Id" | "kost2Id" | "ownAccountId">;
 
-export type EditorLine = DraftInput["lines"][number] & { kind?: QuoteLineKind | null };
+/** Position im Entwurf; im Angebot zusätzlich die Art und das Artikelbild */
+export type EditorLine = DraftInput["lines"][number] & { kind?: QuoteLineKind | null; imageSha256?: string | null; hideImage?: boolean | null };
 
 let nextKey = 1;
 
@@ -137,7 +90,7 @@ let nextKey = 1;
 export const newLineKey = () => nextKey++;
 
 /** Bezeichnungen vergleichen, ohne dass Zeilenumbrüche und doppelte Leerzeichen zählen */
-export const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
+export const sameText = (a: string, b: string) => vergleichbar(a) === vergleichbar(b);
 
 /** Texte eines Artikels für die Sprache des Belegs (#2150): je Feld der englische, wenn es ihn gibt, sonst der deutsche */
 export function articleTexts(
@@ -148,7 +101,14 @@ export function articleTexts(
   return { description: article.descriptionEn || article.description, detail: article.detailEn || article.detail };
 }
 
-type ArticleTextSource = Parameters<typeof articleTexts>[0] & { number: string };
+type ArticleTextSource = Parameters<typeof articleTexts>[0] & { number: string; requiredFields: readonly string[] };
+
+/** Trägt die Position noch Nummer und Texte des Artikels? Ihre Werte zu seinen Pflichtfeldern (#1142) zählen dabei nicht */
+export function wieArtikel(line: { itemNumber: string; description: string; detail: string }, article: ArticleTextSource, language: "de" | "en"): boolean {
+  const texts = articleTexts(article, language);
+  const ohneWerte = (detail: string) => ohnePflichtwerte(detail, article.requiredFields);
+  return article.number === line.itemNumber && sameText(texts.description, line.description) && sameText(ohneWerte(texts.detail), ohneWerte(line.detail));
+}
 
 /**
  * Sprache des Belegs wechseln (#2150): Eine Position, die noch genau die Nummer und den Text eines Artikels in der alten
@@ -162,11 +122,11 @@ export function linesInLanguage<L extends { itemNumber: string; description: str
 ): L[] {
   if (from === to) return [...lines];
   return lines.map((line) => {
-    const article = articles.find((a) => {
-      const texts = articleTexts(a, from);
-      return a.number === line.itemNumber && sameText(texts.description, line.description) && sameText(texts.detail, line.detail);
-    });
-    return article ? { ...line, ...articleTexts(article, to) } : line;
+    const article = articles.find((a) => wieArtikel(line, a, from));
+    if (!article) return line;
+    const { description, detail } = articleTexts(article, to);
+    const eigene = ohneVorgabe(line.detail, article.requiredFields, articleTexts(article, from).detail);
+    return { ...line, description, detail: mitWertenAus(eigene, detail, article.requiredFields) };
   });
 }
 
@@ -186,25 +146,28 @@ export const nullPosition = (line: { valid: boolean; quantity: number; unitPrice
 
 export function toLineState(line: EditorLine): LineState {
   return {
-    key: newLineKey(),
+    ...emptyLine(line.unit, line.kaution ? 1900 : line.taxRate), // gespeichert ist die Kaution mit 0 %
     description: line.description,
     detail: line.detail ?? "",
     itemNumber: line.itemNumber ?? "",
     quantity: formatQuantity(line.quantity),
-    unit: line.unit,
     unitPrice: preisEingabe(line),
-    taxRate: line.taxRate,
     ...(line.kost1Id === undefined ? {} : { kost1Id: line.kost1Id }),
     ...(line.kost2Id === undefined ? {} : { kost2Id: line.kost2Id }),
+    ...(line.ownAccountId === undefined ? {} : { ownAccountId: line.ownAccountId }),
     discount: discountInput(line.discount),
     kind: line.kind ?? null,
     arbeitskosten: line.arbeitskosten ?? false,
+    arbeitsanteil: line.arbeitsanteil ? discountInput(line.arbeitsanteil) : null,
     heading: line.heading ? line.heading : null,
     textAfter: line.textAfter ? line.textAfter : null,
     subtotalAfter: line.subtotalAfter ?? false,
     hidePrice: line.hidePrice ?? false,
+    imageSha256: line.imageSha256 ?? null,
+    hideImage: line.hideImage ?? false,
     confirmationPosition: line.confirmationPosition ?? null,
     ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
+    ...(line.kaution ? { kaution: true } : {}),
   };
 }
 
@@ -221,25 +184,32 @@ export const emptyLine = (unit: string, taxRate: 1900 | 700 | 0): LineState => (
   discount: "",
   kind: null,
   arbeitskosten: false,
+  arbeitsanteil: null,
   heading: null,
   textAfter: null,
   subtotalAfter: false,
   hidePrice: false,
+  imageSha256: null,
+  hideImage: false,
 });
 
 export type ParsedLine = InvoiceLineInput &
-  PositionsKostenstellen & {
+  PositionsZuordnung & {
     detail: string;
     itemNumber: string;
     discount: Discount | null;
     kind: QuoteLineKind | null;
     arbeitskosten: boolean;
+    arbeitsanteil: Arbeitsanteil | null;
     heading: string;
     textAfter: string;
     subtotalAfter: boolean;
     hidePrice: boolean;
+    imageSha256: string | null;
+    hideImage: boolean;
     confirmationPosition?: number | null;
     deliveryNoteId?: string;
+    kaution?: boolean;
     valid: boolean;
     discountError: boolean;
   };
@@ -250,10 +220,25 @@ export function parseEditorDiscount(text: string, negative: boolean) {
   return negative && discount !== "ungültig" ? negateDiscount(discount) : discount;
 }
 
-export function parseLine(line: LineState): ParsedLine {
+/** Kennzeichen und Arbeitsanteil einer Position; ohne „Teils Arbeit“ gilt der Text im Feld nicht. fehler: was am Feld zu melden ist */
+export function parseArbeitskosten({ arbeitskosten, arbeitsanteil: text, unitPrice }: Pick<LineState, "arbeitskosten" | "arbeitsanteil" | "unitPrice">) {
+  if (!arbeitskosten || text === null) return { arbeitskosten, arbeitsanteil: null, fehler: null };
+  // Liest sich wie ein Rabatt: „60 %“ oder „24,00“
+  const anteil = parseDiscount(text);
+  if (anteil === null) return { arbeitskosten, arbeitsanteil: null, fehler: "Arbeitsanteil fehlt." };
+  if (anteil === "ungültig") return { arbeitskosten, arbeitsanteil: null, fehler: "Arbeitsanteil muss ein Prozentsatz bis 100 % oder ein Betrag sein." };
+  const preis = parseEuro(unitPrice);
+  // Ohne lesbaren Einzelpreis meldet nur dessen Feld etwas
+  const problem = preis === null ? null : arbeitsanteilProblem({ unitPrice: preis, arbeitskosten, arbeitsanteil: anteil });
+  return { arbeitskosten, arbeitsanteil: anteil, fehler: problem && `${problem}.` };
+}
+
+export function parseLine(eingabe: LineState): ParsedLine {
+  const line = wirksam(eingabe);
   const quantity = parseQuantity(line.quantity);
   const unitPrice = parseEuro(line.unitPrice);
   const discount = parseEditorDiscount(line.discount, (unitPrice ?? 0) < 0);
+  const { fehler: anteilFehler, ...kosten } = parseArbeitskosten(line);
   const parsed = {
     description: line.description.trim(),
     detail: line.detail.trim(),
@@ -264,33 +249,39 @@ export function parseLine(line: LineState): ParsedLine {
     taxRate: line.taxRate,
     ...(line.kost1Id === undefined ? {} : { kost1Id: line.kost1Id }),
     ...(line.kost2Id === undefined ? {} : { kost2Id: line.kost2Id }),
+    ...(line.ownAccountId === undefined ? {} : { ownAccountId: line.ownAccountId }),
     discount: discount === "ungültig" ? null : discount,
     kind: line.kind,
-    arbeitskosten: line.arbeitskosten,
+    ...kosten,
     heading: line.heading?.trim() ?? "",
     textAfter: line.textAfter?.trim() ?? "",
     subtotalAfter: line.subtotalAfter,
     hidePrice: line.hidePrice,
+    imageSha256: line.imageSha256,
+    hideImage: line.hideImage,
     confirmationPosition: line.confirmationPosition ?? null,
     ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
-  };
+    ...(line.kaution ? { kaution: true } : {}),
+  } satisfies Partial<ParsedLine>;
   const discountError = discount === "ungültig" || lineDiscountProblem(parsed) !== null;
   return {
     ...parsed,
     discountError,
-    valid: quantity !== null && quantity > 0 && unitPrice !== null && line.description.trim() !== "" && !discountError,
+    valid: quantity !== null && quantity > 0 && unitPrice !== null && line.description.trim() !== "" && !discountError && anteilFehler === null,
   };
 }
 
 /** Felder einer Position mit eigener Prüfung, in der Reihenfolge der Tabelle */
-export const POSITIONS_FELDER = ["bezeichnung", "menge", "einzelpreis", "rabatt"] as const;
+export const POSITIONS_FELDER = ["bezeichnung", "arbeitsanteil", "menge", "einzelpreis", "rabatt"] as const;
 export type PositionsFeld = (typeof POSITIONS_FELDER)[number];
 
 /** Schlüssel eines Felds der Position für useSubmitCheck */
 export const positionsSchluessel = (key: number, feld: PositionsFeld) => `pos-${key}-${feld}`;
 
-/** Was die Fehler einer Position braucht; ohne Rabatt (Serienrechnung) bleibt sein Fehler null */
-type PositionsEingabe = Pick<LineState, "description" | "quantity" | "unitPrice"> & { discount?: string };
+/** Was die Fehler einer Position braucht; ohne Rabatt (Serienrechnung) und ohne Arbeitsanteil bleibt deren Fehler null */
+type PositionsEingabe = Pick<LineState, "description" | "quantity" | "unitPrice"> & { discount?: string } & Partial<
+    Pick<LineState, "arbeitskosten" | "arbeitsanteil" | "kaution">
+  >;
 
 // Meldungen nennen das Feld mit dem Namen über ihm und sagen knapp, was fehlt oder nicht stimmt; ohne Anrede und ohne
 // Beispiel, die Felder zeigen die Form schon (#355)
@@ -309,7 +300,7 @@ export function mengeFehler(text: string): string | null {
   return menge > LINE_QUANTITY_MAX ? `Menge darf höchstens ${formatQuantity(LINE_QUANTITY_MAX)} sein.` : null;
 }
 
-function einzelpreisFehler(text: string): string | null {
+export function einzelpreisFehler(text: string): string | null {
   if (text.trim() === "") return "Einzelpreis fehlt.";
   const preis = parseEuro(text);
   if (preis === null) return "Einzelpreis ist kein gültiger Betrag.";
@@ -333,9 +324,11 @@ function rabattFehler(line: PositionsEingabe & { discount: string }): string | n
  * Je Feld der Position der Fehler, der nur dieses Feld nennt, mit den Grenzen des Servers (invoiceLineInputSchema,
  * discountSchema); null, wo die Angabe stimmt. Die Meldungen stehen untereinander unter der Zeile (DESIGN.md, Gesperrte Knöpfe).
  */
-export function positionsFehler(line: PositionsEingabe): Record<PositionsFeld, string | null> {
+export function positionsFehler(eingabe: PositionsEingabe): Record<PositionsFeld, string | null> {
+  const line = wirksam(eingabe);
   return {
     bezeichnung: bezeichnungFehler(line.description),
+    arbeitsanteil: parseArbeitskosten({ arbeitskosten: false, arbeitsanteil: null, ...line }).fehler,
     menge: mengeFehler(line.quantity),
     einzelpreis: einzelpreisFehler(line.unitPrice),
     rabatt: line.discount === undefined ? null : rabattFehler({ ...line, discount: line.discount }),

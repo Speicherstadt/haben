@@ -1,6 +1,5 @@
-import { isEinzelunternehmen } from "@haben/core";
+import { currentFilingPeriod, isEinzelunternehmen, legalInfo } from "@haben/core";
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { currentFilingPeriod } from "@haben/core";
 import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { BackupCard } from "../../components/BackupCard.tsx";
@@ -26,10 +25,12 @@ import { CustomerNumberCard } from "../../components/CustomerNumberCard.tsx";
 import { NumberFormatCard } from "../../components/NumberFormatCard.tsx";
 import { NumberingCard } from "../../components/NumberingCard.tsx";
 import { PlanTemplatesCard } from "../../components/PlanTemplatesCard.tsx";
+import { QuoteReminderCard } from "../../components/QuoteReminderCard.tsx";
 import { InvoiceAttachments } from "../../components/InvoiceAttachments.tsx";
 import { getQuoteDefaultAttachments } from "../../server/functions/invoice-attachments.ts";
 import { MailCard } from "../../components/MailCard.tsx";
 import { MailTemplatesCard } from "../../components/MailTemplatesCard.tsx";
+import { SignaturCard } from "../../components/SignaturCard.tsx";
 import { MarkenAbsenderCard } from "../../components/MarkenAbsenderCard.tsx";
 import { EigeneSeitenCard } from "../../components/EigeneSeitenCard.tsx";
 import { KontenBereich } from "../../components/KontenBereich.tsx";
@@ -49,7 +50,7 @@ import { getEnableBankingSettings } from "../../server/functions/bank.ts";
 import { ABRUF_ANBIETER, ABRUF_ERGEBNISSE } from "../../lib/abrufprotokoll.ts";
 import { COMPANY_FIELD_LABEL, type CompanyField } from "../../lib/company-fields.ts";
 import { isoDatum } from "../../lib/listen-zeitraum.ts";
-import { hatAbsender, hatVorlagen } from "../../lib/marken-versand.ts";
+import { hatAbsender, hatSignatur, hatVorlagen } from "../../lib/marken-versand.ts";
 import { SETTINGS_AREAS, settingsAreas, type SettingsArea } from "../../lib/settings-areas.ts";
 import { getCompany, getExchangeRates } from "../../server/functions/company.ts";
 import reportStyles from "../../styles/auswertungen.css?url";
@@ -70,12 +71,14 @@ import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
 import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
-import { loadStammdaten, StammdatenBereich } from "./-stammdaten-bereich.tsx";
+import { StammdatenBereich } from "./-stammdaten-bereich.tsx";
+import { loadStammdaten } from "./-stammdaten-daten.ts";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
 import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
 import { ElsterMeldungenCard } from "../../components/ElsterMeldungenCard.tsx";
-import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
+import { VerbindungenBereich } from "./-verbindungen-bereich.tsx";
+import { ladeVerbindungen, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-daten.ts";
 import { loadGestaltung } from "./-einstellungen-gestaltung.ts";
 import { GestaltungBereich } from "./-einstellungen-gestaltung-bereich.tsx";
 
@@ -295,13 +298,15 @@ function SettingsPage() {
           )}
           {bereich === "rechnungen" && (
             <>
+              {/* Zuerst: Die Nummern der Belege können die Kundennummer enthalten ({KUNDENNR}), umgekehrt nicht (#4169) */}
+              <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
               {([numbering.invoice, numbering.quote, numbering.orderConfirmation, numbering.deliveryNote] as const).map((kreis) => (
                 <NumberingCard key={kreis.kind} numbering={kreis} />
               ))}
               <NumberFormatCard company={company} date={numbering.invoice.date} />
               <PlanTemplatesCard templates={company.paymentPlanTemplates} />
               <InvoiceAttachments kind="standard" attachments={quoteDefaultAttachments} editable />
-              <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
+              <QuoteReminderCard days={company.quoteReminderDays} />
             </>
           )}
           {bereich === "belegtexte" && <BelegtexteCard texte={company.belegtexte} markenprofile={markenprofile} />}
@@ -315,9 +320,10 @@ function SettingsPage() {
           )}
           {bereich === "email" && (
             <>
-              <MailCard data={mail} marken={markenprofile.some((p) => hatAbsender(p) || hatVorlagen(p))} />
+              <MailCard data={mail} marken={markenprofile.some((p) => hatAbsender(p) || hatVorlagen(p) || hatSignatur(p))} />
               <MarkenAbsenderCard profile={markenprofile} zugang={mail.settings} companyName={mail.companyName} />
               <MailTemplatesCard data={mail} markenprofile={markenprofile} />
+              <SignaturCard settings={mail.settings} markenprofile={markenprofile} pflichtangaben={legalInfo(company) !== undefined} />
               <InboxCard data={inbox} />
             </>
           )}

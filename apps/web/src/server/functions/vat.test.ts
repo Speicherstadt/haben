@@ -84,6 +84,36 @@ describe.skipIf(!testDatabaseUrl)("Beginn der Fristen in Übersicht und Voranmel
     const pflichtig = async (month: number) => (await vat.getVatPeriod({ data: { year: 2025, month } })).pflichtig;
     expect([await pflichtig(10), await pflichtig(11)]).toEqual([false, true]);
   });
+
+  it("die Übersicht rechnet frühere Zeiträume ohne Voranmeldung nur mit einem Steuerkonto (#1629)", async () => {
+    await leeren(sql)`truncate bank_accounts cascade`;
+    expect((await vat.getOverview()).vatFruehere).toEqual([]);
+    await sql`insert into bank_accounts (name, iban, purpose) values ('Steuern', 'DE12500105170648489890', 'steuer')`;
+    expect((await vat.getOverview()).vatFruehere[0]).toEqual({ year: 2025, month: 11, faellig: "2025-12-10", berechnet: 0, gezahlt: 0 });
+  });
+});
+
+describe.skipIf(!testDatabaseUrl)("Link der Übersicht zu den Privatkunden im EU-Ausland (#3656, Postgres)", () => {
+  let sql: postgres.Sql;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    await leeren(sql)`truncate journal_lines, journal_entries, vat_returns, vat_frequencies, company cascade`;
+    await sql`insert into company (id, name) values (1, 'Testfirma')`;
+  });
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  it("führt ohne Voranmeldung in den laufenden Monat, nicht in den letzten Zeitraum davor", async () => {
+    const { currentMonth } = await import("@haben/core");
+    const heute = currentMonth();
+    await sql`insert into vat_frequencies (year, from_month, frequency) values (${heute.year - 1}, 1, 'vierteljaehrlich'), (${heute.year}, 1, 'keine')`;
+    const { laufenderZeitraum, euSchwelle } = await (await import("./vat.ts")).getOverview();
+    expect(laufenderZeitraum).toEqual(heute);
+    expect(euSchwelle?.stand.jahr).toBe(heute.year);
+  });
 });
 
 describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum auf der Seite der Voranmeldung (#3892, Postgres)", () => {

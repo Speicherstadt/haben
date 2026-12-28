@@ -2,12 +2,11 @@ import { userMessage } from "../../errors.ts";
 import { abziehbarerAnteil, ACCOUNTS, periodRange, type VatPeriod, type OwnInvoiceVerdict } from "@haben/core";
 import { readEInvoice } from "@haben/dokumente";
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { deliverSoon } from "../ablage/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import type { BelegBuchenOptionen } from "./beleg-gesellschafter.ts";
 import { isReadOnly, withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { fileInUse } from "../../db/file-in-use.ts";
-import { removeFiles } from "../../datei-entfernen.ts";
 import { amountsByRate, fieldsFromEInvoice } from "./e-rechnung-felder.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
@@ -26,10 +25,10 @@ import {
   SYSTEM_ACTOR,
 } from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
-import { documentFileProblem } from "./belegdatei.ts";
+import { dateiname, documentFileProblem } from "./belegdatei.ts";
 import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
-import { textebeneNachUpload } from "../textebene/index.ts";
+import { ocrTextZuDatei, textebeneNachUpload } from "../textebene/index.ts";
 import { mitPositionsvorschlag, vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
@@ -39,23 +38,14 @@ import { loadPositionen } from "./positionen.ts";
 import { resolveRate } from "./kurs.ts";
 import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
 import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
+import { E_RECHNUNG, EXTRACTED_AT, istERechnung, merkeERechnung } from "./auslesung-merker.ts";
 import { DocumentError } from "./document-error.ts";
 import { type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadOptions, type UploadResult } from "./beleg-anlegen.ts";
-import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
+import { updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
-import { pruefeLoeschbar } from "./ablegen.ts";
 import { VORLAGE_NEU_AUSLESEN_TEXT, vorlagegrundlageInTx, vorlagegrundlageLautKi } from "./vorlagegrundlage.ts";
-
-/** Schlüssel in `documents.extraction` für den Zeitpunkt der Auslesung (ISO 8601); ältere Auslesungen haben ihn nicht */
-export const EXTRACTED_AT = "extractedAt";
-
-/** Zeitpunkt der letzten Auslesung aus `documents.extraction`, null ohne Angabe */
-export function extractedAt(extraction: Record<string, unknown> | null): string | null {
-  const value = extraction?.[EXTRACTED_AT];
-  return typeof value === "string" ? value : null;
-}
 
 export type Document = typeof schema.documents.$inferSelect;
 export type DocumentAmount = typeof schema.documentAmounts.$inferSelect;
@@ -130,7 +120,7 @@ async function applyFields(
     }
     // Neu ausgelesen gilt die ausgelesene Kategorie als Position je Satz, der Privatanteil der Firmendaten gleich
     // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen, nur ihre Kostenstelle bleibt (#3501)
-    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR" };
+    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR", abrechnung: Boolean(fields.abrechnung) };
     const zeilen = mitPositionsvorschlag((fields.positionen ?? []).map(mitSatz), positionen, { ...fields, reverseCharge }, company.privateShares);
     await schreibePositionenMitVorgabe(tx, id, vorgabe, kontierung, amounts, zeilen);
     await tx
@@ -175,6 +165,8 @@ async function applyFields(
           ...record,
           // Werte „laut Beleg“ für die Markierung im Formular, nicht bei einer Beilage ohne Belegdaten
           ...(keinBeleg ? {} : { [LAUT_BELEG]: lautBelegAus(fields) }),
+          // Die KI überschreibt die Quelle einer E-Rechnung; dass die Datei eine ist, bleibt (#4058)
+          ...(istERechnung(doc) ? { [E_RECHNUNG]: true } : {}),
           [EXTRACTED_AT]: new Date().toISOString(),
         },
         updatedAt: new Date(),
@@ -236,7 +228,7 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
     const sniffed = sniff(bytes);
     if (!sniffed) throw new DocumentError("Dateityp unbekannt");
     const [{ extraction, fields }, lines] = await Promise.all([
-      extractDocument(bytes, sniffed.kind, undefined, undefined, gate),
+      extractDocument(bytes, sniffed.kind, undefined, undefined, gate, await ocrTextZuDatei(doc.sha256)),
       textLinesOf(bytes, sniffed.kind),
     ]);
     const gross = totalsOf(fields.amounts).gross;
@@ -263,6 +255,13 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
  * Referenz den vorhandenen Beleg, auch bei gleichzeitigen Anfragen.
  */
 export async function uploadDocument(actor: string, file: { bytes: Uint8Array; filename: string }, options: UploadOptions = {}): Promise<UploadResult> {
+  const result = await aufnehmen(actor, file, options);
+  // Erst nach dem Lesen der E-Rechnung: Die Zusatzfelder der Ablage nennen Nummer und Lieferant (#1859)
+  if (!result.duplicate) deliverSoon();
+  return result;
+}
+
+async function aufnehmen(actor: string, file: { bytes: Uint8Array; filename: string }, options: UploadOptions): Promise<UploadResult> {
   const problem = documentFileProblem(file);
   if (problem) throw new DocumentError(problem.message);
   const type = sniff(file.bytes)!;
@@ -270,10 +269,12 @@ export async function uploadDocument(actor: string, file: { bytes: Uint8Array; f
     actor,
     {
       bytes: file.bytes,
-      filename: file.filename.slice(0, 200),
+      filename: dateiname(file.filename),
       mimeType: type.mimeType,
       note: options.note ?? "",
       reference: options.reference ?? null,
+      // Eine XML-Datei ist selbst Text und geht nie an die KI
+      ocrText: type.kind === "xml" ? undefined : options.ocrText,
     },
     options.fields ?? null,
     options.kostenstellen,
@@ -281,13 +282,16 @@ export async function uploadDocument(actor: string, file: { bytes: Uint8Array; f
   if (result.duplicate) return result;
   const { id } = result;
 
-  // Textebene für die Suche (#2160), neben Auslesung und Erkennung; was hier ausfällt, holt der Nachlauf nach
-  if (type.kind === "pdf") {
+  // Textebene für die Suche (#2160), neben Auslesung und Erkennung; was hier ausfällt, holt der Nachlauf nach.
+  // Mitgespeicherter OCR-Text (#1685) bleibt immer stehen, deshalb spart ein gespeicherter OCR-Text den MuPDF-Lauf.
+  if (type.kind === "pdf" && !result.hatOcrText) {
     const text = textebeneNachUpload({ quelle: "beleg", id }, file.bytes);
-    if (options.background) options.background(text);
-    else await text;
+    await (options.background ? options.background(text) : text);
   }
-  if (options.fields) return { id, duplicate: false };
+  if (options.fields) {
+    await merkeERechnung(actor, id, { ...file, mimeType: type.mimeType });
+    return { id, duplicate: false };
+  }
 
   if (type.kind === "pdf" || type.kind === "xml") {
     try {
@@ -332,11 +336,12 @@ export async function uploadDocument(actor: string, file: { bytes: Uint8Array; f
   if (ai && (type.kind === "pdf" || type.kind === "jpeg" || type.kind === "png" || type.kind === "webp")) {
     // Vorn in die Warteschlange, wie die Liste ihn oben zeigt: Ausgelesen wird dort von oben nach unten
     const { work } = await queueExtraction(actor, [id], { first: true });
-    if (options.background) options.background(work);
-    else await work;
+    await (options.background ? options.background(work) : work);
   }
   return { id, duplicate: false };
 }
+
+export { deleteDocument } from "./ablegen.ts";
 
 export async function updateDocument(actor: string, id: string, input: DocumentInput): Promise<string> {
   return withActor(actor, (tx) => updateDocumentIn(tx, id, input));
@@ -366,17 +371,6 @@ export async function getDocument(id: string) {
 /** Bucht den Beleg (Aufwand + Vorsteuer an Verbindlichkeiten bzw. Privateinlage) und sperrt ihn. */
 export async function bookDocument(actor: string, id: string, optionen: BelegBuchenOptionen = {}): Promise<void> {
   await withActor(actor, (tx) => bookDocumentIn(tx, id, optionen));
-}
-
-/** Nur ungebuchte Belege lassen sich löschen; ein Original gehört zur Vorlage (#3298) und bleibt dann bestehen. */
-export async function deleteDocument(actor: string, id: string): Promise<void> {
-  const { sha256, shared } = await withActor(actor, async (tx) => {
-    const doc = await lockOpen(tx, id);
-    await pruefeLoeschbar(tx, doc);
-    await tx.delete(schema.documents).where(eq(schema.documents.id, id));
-    return { sha256: doc.sha256, shared: await fileInUse(tx, doc.sha256) };
-  });
-  if (!shared) await removeFiles([sha256]);
 }
 
 /** Vorsteuer aus gebuchten Belegen eines Monats oder Quartals (nach Belegdatum), für Kz 66; ohne die vorgetragene aus einer Eröffnung */

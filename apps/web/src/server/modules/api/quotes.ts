@@ -1,4 +1,5 @@
-import { mitFestemSatz } from "@haben/core";
+import { ohneEuKunde } from "../../../lib/eu-kunde.ts";
+import { arbeitskostenFelder, mitFestemSatz } from "@haben/core";
 import type { z } from "zod";
 import { kontaktReferenzen, referenzWerte } from "../../../lib/referenzen.ts";
 import {
@@ -12,8 +13,6 @@ import {
   newQuoteDefaults,
   quoteDraftInputOf,
   quoteDraftSchema,
-  referenzenFuerNeuenKunden,
-  texteNachKundenwechsel,
   updateQuoteDraft,
   withDraftVersion,
 } from "../rechnungen/index.ts";
@@ -23,6 +22,7 @@ import { repeatWhenDraftChanged } from "./draft-changed.ts";
 import { fail, issuesOnlyAt, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
+import { vorgabenNachKundenwechsel } from "./kontakt-vorgaben.ts";
 import { deliveryAddressOf } from "./schemas.ts";
 import { quoteDraftCreateSchema, quoteDraftPatchSchema, quoteQuerySchema, type quoteSchema, type quoteSummarySchema } from "./quotes-schemas.ts";
 
@@ -62,6 +62,7 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, confirmed: Ma
     ...summaryOut(row, baseUrl),
     externalSource: quote.externalSource,
     externalId: quote.externalId,
+    kundenart: quote.buyer?.kundenart ?? null,
     serviceFrom: quote.serviceFrom,
     serviceTo: quote.serviceTo,
     intro: quote.intro,
@@ -88,11 +89,11 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, confirmed: Ma
         taxRate,
         net,
         kind,
-        arbeitskosten,
         heading,
         textAfter,
         subtotalAfter,
         hidePrice,
+        ...kosten
       }) => ({
         position,
         description,
@@ -104,7 +105,7 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, confirmed: Ma
         taxRate,
         net,
         kind,
-        arbeitskosten,
+        ...arbeitskostenFelder(kosten),
         heading,
         textAfter: textAfter ?? "",
         subtotalAfter,
@@ -214,14 +215,14 @@ async function updateQuote(request: ApiRequest): Promise<ApiResult | null> {
   // Zod nimmt die UUID auch in Großbuchstaben an, Postgres liefert sie klein; so ist derselbe Kunde kein Wechsel
   if (typeof body.contactId === "string") body.contactId = body.contactId.toLowerCase();
   const neuerKunde = "contactId" in body && body.contactId !== quote.contactId;
-  // Mit dem Markenprofil des neuen Kunden kommen dessen Standardtexte (#245), wie im Editor
-  const texte = neuerKunde ? await texteNachKundenwechsel("angebot", quote, body.contactId as string | null) : {};
-  const referenzen = neuerKunde ? await referenzenFuerNeuenKunden(quote, body.contactId as string | null) : {};
-  const merged = { ...quoteDraftInputOf(quote, lines), ...texte, ...referenzen, ...body };
+  const vomKunden = neuerKunde ? await vorgabenNachKundenwechsel("angebot", quote, body.contactId as string | null) : {};
+  const merged = { ...quoteDraftInputOf(quote, lines), ...vomKunden, ...body };
   // Ein Ansprechpartner gehört zu genau einem Kunden (#424): Wechselt der Kunde, entfällt die Person, die jemand in Haben gewählt hat
   // Ebenso die Bankverbindung (#1887): Ohne Angabe gilt dann die Vorgabe des neuen Kunden (bankverbindungFuerEntwurf)
   // und das Markenprofil (#245, markenprofilFuerEntwurf)
   if (neuerKunde) Object.assign(merged, { contactPersonId: null, bankverbindungId: undefined, letterheadProfileId: undefined });
+  // Die Antwort zum Privatkunden im EU-Ausland gilt dem bisherigen Kunden (#3656), wie bei Rechnungen
+  if (neuerKunde && !("taxDetails" in body)) merged.taxDetails = ohneEuKunde(quote.taxDetails);
   const input = validatePatched(merged);
   if ("failure" in input) return input.failure;
   const problem = await contactProblem(input.data.contactId);

@@ -80,6 +80,8 @@ export interface LetterheadOptions {
   logoPosition: LogoPosition;
   foldMarks: boolean;
   giroCode: boolean;
+  /** Zweiter QR-Code mit dem Zahlungslink (#1912), sobald in den Firmendaten einer steht */
+  paymentLink: boolean;
   customerNumber: boolean;
   /** Spalte Art.-Nr., sobald eine Position eine Nummer hat; im XML (BT-155) steht sie unabhängig davon */
   itemNumber: boolean;
@@ -103,6 +105,9 @@ export interface LetterheadOptions {
   backgroundPages: BackgroundPages;
   /** Das Briefpapier trägt selbst Fußzeile und Pflichtangaben; gilt nur, solange eines hinterlegt ist */
   footerHidden: boolean;
+  /** Eigener Rand links und rechts in ganzen mm neben dem Briefpapier (#665); null = wie im Layout. Gilt nur mit Briefpapier (briefpapier-raender.ts) */
+  backgroundMarginLeft: number | null;
+  backgroundMarginRight: number | null;
 }
 
 /** Gestaltung eines Briefkopf-Profils (#113). Neue Einstellungen brauchen eine Vorgabe in DEFAULT_DESIGN, ältere Zeilen kennen sie nicht */
@@ -121,6 +126,7 @@ export const DEFAULT_OPTIONS: LetterheadOptions = {
   logoPosition: "rechts",
   foldMarks: true,
   giroCode: true,
+  paymentLink: true,
   customerNumber: true,
   itemNumber: true,
   vatColumn: true,
@@ -131,6 +137,8 @@ export const DEFAULT_OPTIONS: LetterheadOptions = {
   accentFromLayout: true,
   backgroundPages: "erste",
   footerHidden: false,
+  backgroundMarginLeft: null,
+  backgroundMarginRight: null,
 };
 
 export const DEFAULT_DESIGN: LetterheadDesign = {
@@ -162,6 +170,9 @@ export const showsVatColumn = (vatColumn: boolean, rates: number): boolean => va
 /** Steuersätze in den Zeilen des Blatts; anders als die Summen zählen optionale und alternative Positionen eines Angebots mit */
 export const distinctVatRates = (lines: readonly { taxRate: BasisPoints }[]): number => new Set(lines.map((line) => line.taxRate)).size;
 
+/** Ganze mm, bis zu zwei Ziffern wie im Feld: Die Vorschau setzt das Blatt schon beim Tippen, was passt, prüft raenderFehler beim Speichern */
+const randEingabe = z.number().int().min(0).max(99).nullable();
+
 /** Was das Panel und die Einstellungen ändern dürfen; die Layoutwahl kommt mit dem zweiten Layout dazu */
 export const letterheadDesignInputSchema = z
   .object({
@@ -170,6 +181,7 @@ export const letterheadDesignInputSchema = z
     logoPosition: z.enum(["links", "mitte", "rechts"]),
     foldMarks: z.boolean(),
     giroCode: z.boolean(),
+    paymentLink: z.boolean(),
     customerNumber: z.boolean(),
     itemNumber: z.boolean(),
     vatColumn: z.boolean(),
@@ -178,6 +190,8 @@ export const letterheadDesignInputSchema = z
     layoutOptions: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(64))),
     backgroundPages: z.enum(["erste", "alle"]),
     footerHidden: z.boolean(),
+    backgroundMarginLeft: randEingabe,
+    backgroundMarginRight: randEingabe,
     footerCustom: z.boolean(),
     legalPosition: z.enum(["layout", "spalte", "zeile"]),
     footerAlign: z.enum(["oben", "unten"]),

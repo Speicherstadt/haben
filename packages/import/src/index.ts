@@ -3,10 +3,11 @@ export { KursFehltError, StatementParseError } from "./errors.ts";
 export { apiBetragInCent, parseGermanAmount, parseDotAmount, parseDate } from "./text.ts";
 export { decodeText } from "./decode.ts";
 export { parseStatement, detectStatementFormat } from "./parse.ts";
+export { GEFILTERTER_EXPORT } from "./ing.ts";
 export { readAmazonSettlementHead, type AmazonSettlementHead, type KursSuche } from "./amazon.ts";
 export { transactionHash, withDedupHashes } from "./dedup.ts";
 export { findDuplicateCandidates } from "./duplicate-candidates.ts";
-export { checkBalanceContinuity } from "./continuity.ts";
+export { checkBalanceContinuity, type Importzeitraum, lueckenlosBis, nenntBeginn } from "./continuity.ts";
 export {
   parseDatevBuchungsstapel,
   isDatevFile,
@@ -36,6 +37,7 @@ export * from "./amazon-sp/index.ts";
 export * from "./stripe/index.ts";
 export * from "./fints/index.ts";
 export * from "./vivid/index.ts";
+export { enableBankingVormerkungen, fintsVormerkungen, type Vormerkung, vividVormerkungen } from "./vorgemerkt.ts";
 export * from "./importvertrag/index.ts";
 export * from "./stores/index.ts";
 export * from "./csv-import/index.ts";

@@ -76,7 +76,7 @@ Nur die API liefert Positionen, Steuerregel, Zahlungsstand, Angebote und Aufträ
 2. **[Artikel](#artikel).**
 3. **Rechnungen, Gutschriften und Belege** mit Positionen, dem PDF bzw. der hochgeladenen Datei und bei E-Rechnungen dem XML. Der Abruf markiert keine Rechnung als versendet. Belege aus einer Vorlage für wiederkehrende Belege bekommen deren Datei, wenn sie nach dem Hochladen entstanden sind; spätere Dateien holt jeder neue Abruf nach.
 4. **[Mahnungen](#mahnungen)** und **[übermittelte Voranmeldungen](#übermittelte-voranmeldungen)**.
-5. **[Bankumsätze](#bankumsätze)**, **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)**, **[Dateiablage, Zeiten und Textvorlagen](#dateiablage-zeiten-und-textvorlagen)** und **[versendete E-Mails](#versendete-e-mails)**, nur ins Archiv. Die Tags der Kontakte stehen danach auch an den Kontakten.
+5. **[Bankumsätze](#bankumsätze)**, **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)**, **[Dateiablage, Zeiten und Textvorlagen](#dateiablage-zeiten-und-textvorlagen)** und **[versendete E-Mails](#versendete-e-mails)**, nur ins Archiv. Die Tags und Notizen der Kontakte stehen danach auch an den Kontakten.
 6. **Vorlagen** für [wiederkehrende Belege](#vorlagen-für-wiederkehrende-belege) und [Rechnungen](#wiederkehrende-rechnungen), angehalten bzw. pausiert.
 7. **[Auftragsdokumente](#angebote-auftragsbestätigungen-und-lieferscheine).**
 
@@ -145,7 +145,7 @@ Ein erneuter Abruf ergänzt, was in sevDesk neu ist. Was du in Haben geändert o
 | Konto | Kategorie in Haben |
 | --- | --- |
 | Konto einer Ausgabenkategorie, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf; der nicht abzugsfähige Teil einer Bewirtung (4654 / 6644) zählt zur Bewirtung. Steht bei einem offenen Beleg nur dieses Konto und nicht das der abzugsfähigen Bewirtung, oder stehen dort mehr als 30 % der Bewirtung (ohne Trinkgeld), [übernimmt Haben den Beleg bei EÜR nicht](umzug.md#was-nicht-übernommen-wird). Es zöge sonst zu viel ab. Konten ohne passende Kategorie in Haben, etwa Zinsen oder abzugsfähige Verspätungszuschläge (4396 / 6436), als „Sonstiger Aufwand“ mit dem Namen des Kontos |
-| Privat, Geldtransit, Darlehen, Umsatzsteuer, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen; Anlagekonten | Name des Kontos, bei verwandten Konten ein gemeinsamer wie „Umsatzsteuerforderungen und -verbindlichkeiten“; [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) bzw. Anlage ([Schritt 4](#schritt-4-anlagen-übernehmen)) |
+| Privat, Geldtransit, Darlehen, Umsatzsteuer, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen; Anlagekonten | Name des Kontos, bei verwandten Konten ein gemeinsamer wie „Umsatzsteuerforderungen und -verbindlichkeiten“, bei Anlagekonten ohne eigene Art in Haben „Anlagevermögen“; [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) bzw. Anlage ([Schritt 4](#schritt-4-anlagen-übernehmen)) |
 | Nicht abzugsfähige Zinsen und Zuschläge zu Steuern, etwa § 233a AO (2105 / 7308) oder Verspätungszuschläge (4397 / 6437) | Name des Kontos; wie die Gewerbesteuer keine Betriebsausgabe ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen)). Bei GmbH und UG weder Einnahme noch Ausgabe, im Einzelunternehmen im Abgleich Ausgabe. Offen übernimmt Haben sie nicht: die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen |
 | Erlöskonto | Erlöse |
 | anderes Konto, Konto ohne Nummer | „Sonstiges“, in der Belegansicht mit dem Konto; ändere übernommene Belege bei Bedarf in Haben. Im Abgleich zählen sie als Einnahme bzw. Ausgabe: Privates, Darlehen und Umsatzsteuer an das Finanzamt darunter ziehst du selbst ab |
@@ -156,7 +156,7 @@ Ein übernommener offener Ausgabebeleg behält die Kategorie jeder Position. Pos
 
 ### Weder Einnahme noch Ausgabe
 
-sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Umsatzsteuer weg, deren Positionen alle auf Privat- ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Geldtransit- oder Darlehenskonten oder den [Verrechnungskonten der Umsatzsteuer](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) stehen, etwa SKR03 1780 oder 1545 bzw. SKR04 3820 oder 1420, bei GmbH und UG auch die Konten für Gesellschafter, Kapital und Steuern vom Einkommen. Steht bei einem offenen Posten nur ein Teil auf einem solchen Konto, heißt der Grund „teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen“: in sevDesk prüfen und von Hand erfassen.
+sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Umsatzsteuer weg, deren Positionen alle auf Privat- ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Geldtransit- oder Darlehenskonten oder den [Verrechnungskonten der Umsatzsteuer](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) stehen, etwa SKR03 1780 oder 1545 bzw. SKR04 3820 oder 1420, bei GmbH und UG auch die Konten für Gesellschafter, Kapital und Steuern vom Einkommen. Steht bei einem offenen Posten nur ein Teil auf einem solchen Konto, ist er mit dem Grund „teils Privates …“ gesperrt ([was du tust](umzug.md#was-nicht-übernommen-wird)).
 
 ### Steuerarten im Abgleich
 
@@ -231,9 +231,13 @@ Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) k
 
 Die Tags deiner Kontakte übernimmt Haben zusätzlich als [Tags am Kontakt](kontakte.md#tags). Tags an Belegen und Aufträgen bleiben im Archiv, ebenso die an Ansprechpartnern, die in Haben keine eigenen Kontakte sind.
 
-- **Weiterer Abruf:** Er ergänzt neue Zuordnungen aus sevDesk, bei einem umbenannten Tag am neuen Namen. Was du in Haben entfernt, zusammengeführt oder gelöscht hast, holt er nicht zurück. Trägt in sevDesk ein weiterer Kontakt einen Tag, den es in Haben so nicht mehr gibt, steht er unter den offenen Punkten. Von Hand vergebene Tags bleiben. Das gilt nicht über einen [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) hinweg: Ein Abruf dort bringt entfernte und umbenannte Tags wieder.
-- **Andere Namen:** Ein Tag hat in Haben kein Komma und höchstens 40 Zeichen. Aus „Messe, Köln“ wird „Messe Köln“, ein längerer Name wird gekürzt. Der Abruf nennt solche Tags als Hinweis unter den offenen Punkten, übernommen sind sie trotzdem.
-- **Umzug schon fertig:** Hast du mit Version 0.17 oder neuer abgerufen, liegen die Tags im Archiv. Haben ordnet sie nach dem Update beim Start von selbst zu, auch wenn es das Konto in sevDesk nicht mehr gibt. Aus einem älteren Abruf fehlen sie. Hole sie mit **Erneut abrufen**, solange das Konto besteht.
+Notizen an deinen Kontakten übernimmt Haben zusätzlich als [Notizen am Kontakt](kontakte.md#notizen), mit der Zeit aus sevDesk und dem Vermerk „aus sevDesk“. Notizen an Belegen und Aufträgen, die Einträge von sevDesk selbst und Notizen an Personen, die in Haben keine eigenen Kontakte sind, bleiben im Archiv.
+
+- **Weiterer Abruf der Notizen:** Er bringt neue Notizen, keine doppelt und keine, die du in Haben gelöscht hast. Änderst du eine Notiz später in sevDesk, folgt Haben dem neuen Text, solange du sie in Haben nicht selbst geändert hast.
+- **Weiterer Abruf der Tags:** Er ergänzt neue Zuordnungen aus sevDesk, bei einem umbenannten Tag am neuen Namen. Was du in Haben entfernt, zusammengeführt oder gelöscht hast, holt er nicht zurück. Trägt in sevDesk ein weiterer Kontakt einen Tag, den es in Haben so nicht mehr gibt, steht er unter den offenen Punkten. Von Hand vergebene Tags bleiben.
+- **Nach einem [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md)** bringt ein weiterer Abruf entfernte und umbenannte Tags und gelöschte Notizen wieder.
+- **Andere Namen der Tags:** Ein Tag hat in Haben kein Komma und höchstens 40 Zeichen. Aus „Messe, Köln“ wird „Messe Köln“, ein längerer Name wird gekürzt. Der Abruf nennt solche Tags als Hinweis unter den offenen Punkten, übernommen sind sie trotzdem.
+- **Umzug schon fertig:** Hast du mit Version 0.17 oder neuer abgerufen, liegen Tags und Notizen im Archiv. Haben ordnet sie nach dem Update beim Start von selbst zu, auch wenn es das Konto in sevDesk nicht mehr gibt. Aus einem älteren Abruf fehlen sie. Hole sie mit **Erneut abrufen**, solange das Konto besteht.
 
 ### Dateiablage, Zeiten und Textvorlagen
 

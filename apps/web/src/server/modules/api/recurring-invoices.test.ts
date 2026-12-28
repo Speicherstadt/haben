@@ -175,6 +175,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect((await rechnungen.getRecurring(id))!.recurring.contactPersonId).toBeNull();
   });
 
+  it("weist laufzeit ab, statt sie still zu übergehen (#4050)", async () => {
+    const laufzeit = { minTermEnd: "2027-04-30", renewalMonths: 12, noticePeriod: "P3M" };
+    expect((await call(createToken, "POST", collection, newTemplate({ laufzeit }))).status).toBe(400);
+    const id = await create();
+    expect((await call(editToken, "PATCH", path(id), { laufzeit })).status).toBe(400);
+    expect((await rechnungen.getRecurring(id))!.recurring.minTermEnd).toBeNull();
+  });
+
   it("ersetzt Positionen, kann das Enddatum entfernen und prüft die Daten gemeinsam", async () => {
     const id = await create();
     await sql`update recurring_invoices set end_date = '2026-01-01' where id = ${id}`;
@@ -290,13 +298,36 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect(await text()).toBe("Turnus {monat}");
   });
 
+  it("schreibt und liest den Arbeitsanteil einer Position (#3620)", async () => {
+    const arbeitsanteil = { kind: "prozent", value: 6000 };
+    const id = await create({ lines: [{ ...newTemplate().lines[0], arbeitskosten: true, arbeitsanteil }] });
+    expect((await (await call(readToken, "GET", path(id))).json()).lines[0]).toMatchObject({ arbeitskosten: true, arbeitsanteil });
+  });
+
+  it("lehnt einen Arbeitsanteil über dem Einzelpreis ab, beim Anlegen und beim Ändern (#3620, #1142)", async () => {
+    const [position] = newTemplate().lines;
+    const lines = [{ ...position, arbeitskosten: true, arbeitsanteil: { kind: "betrag", value: position!.unitPrice + 1 } }];
+    const antworten = [await call(createToken, "POST", collection, newTemplate({ lines })), await call(editToken, "PATCH", path(await create()), { lines })];
+    expect(antworten.map((antwort) => antwort.status)).toEqual([400, 400]);
+  });
+
   it("liest Positionen älterer Vorlagen ohne die später eingeführten Felder", async () => {
     const id = await create();
     const legacy = [{ description: "Alt", quantity: 2000, unit: "Std.", unitPrice: 7000, taxRate: 700 }];
     await sql`update recurring_invoices set lines = ${JSON.stringify(legacy)}::jsonb where id = ${id}`;
     const response = await (await call(readToken, "GET", path(id))).json();
     expect(response.lines).toEqual([
-      { ...legacy[0], detail: "", itemNumber: "", arbeitskosten: false, heading: "", textAfter: "", subtotalAfter: false, hidePrice: false },
+      {
+        ...legacy[0],
+        detail: "",
+        itemNumber: "",
+        arbeitskosten: false,
+        arbeitsanteil: null,
+        heading: "",
+        textAfter: "",
+        subtotalAfter: false,
+        hidePrice: false,
+      },
     ]);
   });
 
@@ -335,6 +366,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     });
     expect(await manual.json()).toMatchObject({ recurringId: null, recurringDate: null });
   });
+
+  it("findet eine zusammengefasste Rechnung unter jeder ihrer Vorlagen (#2462)", async () => {
+    await sql`update recurring_invoices set active = false where active`;
+    const erste = await create({ name: "A" });
+    const weitere = await create({ name: "B" });
+    await sql`update recurring_invoices set active = true where id in ${sql([erste, weitere])}`;
+    expect(await rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    for (const id of [erste, weitere.toUpperCase()]) {
+      const list = await (await call(readToken, "GET", `/rechnungen?recurringId=${id}`)).json();
+      expect(list).toMatchObject({ total: 1, data: [{ recurringId: erste }] });
+    }
+  });
+
   it("beendet eine Vorlage regulär, wenn mit ihrem Enddatum der Kalender endet", async () => {
     // Der Lauf bis 9999 soll nur die beiden Vorlagen dieses Falls bearbeiten.
     await sql`update recurring_invoices set active = false where active`;

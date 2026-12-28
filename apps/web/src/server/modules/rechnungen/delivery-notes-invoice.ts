@@ -1,4 +1,6 @@
 import {
+  arbeitskostenFelder,
+  convertArbeitsanteil,
   convertPrice,
   formatQuantity,
   kontaktSteuerFelder,
@@ -10,8 +12,9 @@ import {
 } from "@haben/core";
 import { type InvoiceFormat, texts } from "@haben/dokumente";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { articleDiscount } from "../../../lib/editor-lines.ts";
+import { articleDiscount } from "../../../lib/artikel-position.ts";
 import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
+import { ohneEuKunde } from "../../../lib/eu-kunde.ts";
 import { vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
 import { LIEFERSCHEINE_JE_RECHNUNG } from "../../../lib/lieferscheine-abrechnen.ts";
 import { withActor } from "../../db/actor.ts";
@@ -30,6 +33,7 @@ import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
 import type { Invoice } from "./invoices.ts";
 import { referencesFromDeliveryNotes } from "./order-references.ts";
 import { lockQuotes } from "./quote-billing.ts";
+import { vergleichbareSteuerangaben } from "./tax-details.ts";
 
 /*
  * Eine Rechnung aus mehreren Lieferscheinen (#3546), auch aus verschiedenen Auftragsbestätigungen oder ohne. Menge und Text
@@ -101,6 +105,8 @@ const freeTax = (contact: Contact, company: { kleinunternehmer: boolean }): Pick
 const taxDiffers = (a: Pick<Terms, "taxTreatment" | "taxDetails">, b: Pick<Terms, "taxTreatment" | "taxDetails">) =>
   a.taxTreatment !== b.taxTreatment || outgoingTaxDetailConflict(a.taxTreatment, a.taxDetails, b.taxDetails) !== null;
 
+const vergleichswert = (terms: Terms, key: keyof Terms) => (key === "taxDetails" ? vergleichbareSteuerangaben(terms.taxDetails) : JSON.stringify(terms[key]));
+
 function termsOf(
   confirmations: Confirmation[],
   quotes: (Quote | undefined)[],
@@ -135,7 +141,7 @@ function termsOf(
   const terms = all[0]!;
   const [first, ...others] = confirmations;
   for (const [i, other] of others.entries()) {
-    const differing = TERM_NAMES.filter(([key]) => JSON.stringify(terms[key]) !== JSON.stringify(all[i + 1]![key]));
+    const differing = TERM_NAMES.filter(([key]) => vergleichswert(terms, key) !== vergleichswert(all[i + 1]!, key));
     if (differing.length === 0) continue;
     const names = [...new Set(differing.map(([, name]) => name))].join(", ");
     throw new InvoiceError(
@@ -151,7 +157,14 @@ function termsOf(
       `Für Lieferscheine ohne Auftragsbestätigung gilt bei diesem Kunden eine andere Umsatzsteuer als in der Auftragsbestätigung ${first!.number}. Rechne sie getrennt ab.`,
     );
   }
-  return terms;
+  // Privatkunde im EU-Ausland (#3656): Eine Rechnung trägt nur eine Art der Leistung; fehlt die Antwort irgendwo, fragt sie neu
+  const antworten = all.map((t) => t.taxDetails?.euConsumer);
+  if (new Set(antworten.flatMap((a) => a?.supplyKind ?? [])).size > 1) {
+    throw new InvoiceError(
+      "Die Auftragsbestätigungen nennen verschiedene Arten der Leistung an Privatkunden im EU-Ausland. Rechne ihre Lieferscheine getrennt ab.",
+    );
+  }
+  return !hasFree && common(antworten) ? terms : { ...terms, taxDetails: ohneEuKunde(terms.taxDetails) };
 }
 
 /** Positionen eines Lieferscheins zur Bestätigung mit deren Preisen */
@@ -170,6 +183,7 @@ function confirmedLines(note: BillingNote, confirmation: Confirmation): LineInpu
       taxRate: order.taxRate as 1900 | 700 | 0,
       discount: order.discount ?? null,
       arbeitskosten: order.arbeitskosten ?? false,
+      arbeitsanteil: order.arbeitsanteil ?? null,
       hidePrice: order.hidePrice ?? false,
       confirmationPosition: line.position,
       deliveryNoteId: note.id,
@@ -221,12 +235,15 @@ function freeNoteLines(note: BillingNote, contactId: string, article: Awaited<Re
     if (!match) return { ...textOf(line), unitPrice: 0, taxRate: 1900, deliveryNoteId: note.id };
     const { discount } = articleDiscount(match, contactId, formatQuantity(line.quantity), terms.priceMode);
     const parsed = parseDiscount(discount);
+    const preisart = match.priceIncludesTax ? "brutto" : "netto";
+    const { arbeitskosten, arbeitsanteil } = arbeitskostenFelder(match);
     return {
       ...textOf(line),
-      unitPrice: convertPrice(match.unitPrice, match.taxRate, match.priceIncludesTax ? "brutto" : "netto", terms.priceMode),
+      unitPrice: convertPrice(match.unitPrice, match.taxRate, preisart, terms.priceMode),
       taxRate: match.taxRate as 1900 | 700 | 0,
       discount: parsed === "ungültig" ? null : parsed,
-      arbeitskosten: match.arbeitskosten,
+      arbeitskosten,
+      arbeitsanteil: convertArbeitsanteil(arbeitsanteil, match.taxRate, preisart, terms.priceMode),
       deliveryNoteId: note.id,
     };
   });

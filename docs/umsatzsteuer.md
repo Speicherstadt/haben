@@ -40,6 +40,7 @@ Auf der Seite **Umsatzsteuer** klappst du dafür unten **Fristen und Zeitraum ä
 | --- | --- |
 | Zeitraum | monatlich, vierteljährlich oder keine Voranmeldung (befreit) |
 | Gilt ab | Januar für das ganze Jahr; April, Juli oder Oktober für einen Wechsel im Jahr |
+| Zusammenfassende Meldung | nur bei **befreit** ab Januar: vierteljährlich oder [jährlich](#jährlich-bei-befreiung) |
 
 Der Vorschlag kommt aus der Steuer des Vorjahres laut Buchungen (Summe der Zahllast Kz 83):
 
@@ -47,12 +48,19 @@ Der Vorschlag kommt aus der Steuer des Vorjahres laut Buchungen (Summe der Zahll
 | --- | --- | --- |
 | mehr als 9.000 € | monatlich | § 18 Abs. 2 Satz 2 UStG |
 | mehr als 2.000 € bis 9.000 € | vierteljährlich | § 18 Abs. 2 Satz 1 UStG |
-| höchstens 2.000 € | Befreiung möglich, sonst vierteljährlich | § 18 Abs. 2 Satz 3 UStG |
+| höchstens 2.000 € | Befreiung möglich, sonst vierteljährlich; Kleinunternehmer und im [Jahr des Wechsels](#wechsel-vom-kleinunternehmer) vierteljährlich | § 18 Abs. 2 Satz 3 UStG |
 | Überschuss über 9.000 € | vierteljährlich, monatlich wählbar | § 18 Abs. 2a UStG |
 
 Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz); für Jahre bis 2024 rechnet der Vorschlag mit 7.500 € und 1.000 €.
 
-Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor. Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch und schlägt mindestens vierteljährlich vor, denn im Gründungsjahr und im Folgejahr kommt eine Befreiung nicht in Betracht (Abschn. 18.7 Abs. 5 Satz 3 UStAE). Im Gründungsjahr selbst gibt es keinen Vorschlag.
+<a id="wechsel-vom-kleinunternehmer"></a>**Wechsel vom Kleinunternehmer:** Im Jahr, in dem du [zur Regelbesteuerung wechselst](einrichtung.md#wechsel-zur-regelbesteuerung), gibt es ab 2025 keine Befreiung (Abschn. 18.2 Abs. 2 Satz 3 UStAE in der Fassung des [BMF-Schreibens vom 18. März 2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3), Nr. 31). Ab dem Jahr danach gilt wieder die Tabelle. Warst du vor Haben Kleinunternehmer, trag den Tag bei [Regelbesteuerung ab](einrichtung.md#wechsel-zur-regelbesteuerung) ein, sonst erkennt Haben den Wechsel nicht. Haben behandelt den freiwilligen Verzicht auf die Kleinunternehmerregelung (§ 19 Abs. 3 UStG) genauso: Der Erlass spricht vom „gesetzlichen Wechsel“, verweist aber auch auf den Verzicht. Das mit Steuerberatung abstimmen.
+
+Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor (Ausnahmen unten). Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch und schlägt mindestens vierteljährlich vor, denn im Gründungsjahr und im Folgejahr kommt eine Befreiung nicht in Betracht (Abschn. 18.7 Abs. 5 Satz 3 UStAE). Im Gründungsjahr selbst gibt es keinen Vorschlag.
+
+Ist wegen der Art der Tätigkeit keine Umsatzsteuer festzusetzen, gilt die monatliche Abgabe für Neugründungen nicht ([Abschn. 18.7 Abs. 1 Satz 4 UStAE](https://ao.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-18/ae-18-7.html)). Für 2021 bis 2026 ändert das am Vorschlag nichts; ob dann doch eine Befreiung möglich ist, sagt der Erlass nicht ausdrücklich. Beides, auch ob du darunter fällst: mit Steuerberatung abstimmen.
+
+- **Kleinunternehmer:** Haben erkennt sie an den [Firmendaten](einrichtung.md#kleinunternehmer), Stand am Jahresende, und schlägt ab 2027 im Jahr nach der Gründung nach der Tabelle oben vor, ohne Hochrechnung auf ein Jahr. Im Gründungsjahr gibt es keinen Vorschlag. Wäre eine Befreiung möglich, schlägt Haben ihnen vierteljährlich vor: Eine Voranmeldung ist nur für Zeiträume nötig, in denen du selbst Umsatzsteuer schuldest, etwa [nach § 13b](#-13b-als-leistungsempfänger) (§ 18 Abs. 4a UStG), und bei **befreit** nimmt Haben auch die nicht an. Fristen für die Voranmeldung zeigt Haben Kleinunternehmern nicht; an eine nötige denkst du selbst.
+- **Nur steuerfreie Umsätze ohne Vorsteuerabzug** (§ 4 Nr. 8 ff. UStG): Ab 2027 bleibt der Vorschlag im Gründungs- und Folgejahr monatlich, darunter steht ein Hinweis. Haben wertet dafür weder die Buchungen noch den Haken [Ohne Vorsteuerabzug](einrichtung.md#steuerfreie-umsätze-nach--4-ustg) aus.
 
 Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrichtung.md#firmendaten), ohne Gründungsdatum mit der ersten Buchung, auch der eines übernommenen [offenen Postens](umzug.md#schritt-3-offene-posten-übernehmen):
 
@@ -66,7 +74,7 @@ Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung b
 
 Normalerweise wechselt der Zeitraum zum Jahreswechsel. Mitten im Jahr wechselst du nur, wenn das Finanzamt es festlegt, und nur zu Beginn eines Quartals; ein Quartal lässt sich nicht teilen.
 
-Passt eine gesendete Voranmeldung nicht zum neuen Zeitraum, lehnt Haben die Einstellung ab und nennt die Zeiträume; wähle den Wechsel dann ab einem späteren Quartal. Eine berichtigte Anmeldung zu einer gesendeten geht immer. Entwürfe, die nicht mehr zum Zeitraum passen, bleiben stehen, lassen sich aber nicht mehr senden. Jede Änderung steht im Änderungsprotokoll.
+Passt eine gesendete Voranmeldung nicht zum neuen Zeitraum, lehnt Haben die Einstellung ab und nennt die Zeiträume; wähle den Wechsel dann ab einem späteren Quartal. Dasselbe gilt, solange eine solche Voranmeldung gesendet wird oder [unklar](elster-abgabe.md#unklare-übermittlung-klären) ist, ob sie angekommen ist; warte dann das Ergebnis ab oder kläre sie. Eine berichtigte Anmeldung zu einer gesendeten geht immer. Entwürfe, die nicht mehr zum Zeitraum passen, bleiben stehen, lassen sich aber nicht mehr senden. Jede Änderung steht im Änderungsprotokoll.
 
 Die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung) nimmt den ersten Eintrag eines Jahres als Beginn der Tätigkeit, wenn kein früheres Jahr einen hat; sonst als Wechsel.
 
@@ -139,6 +147,18 @@ Leistungen an Unternehmer im EU-Ausland mit Reverse Charge (Kz 21) und innergeme
 
 Die Seite **Umsatzsteuer › Zusammenfassende Meldung** erreichst du über den Hinweis auf der Voranmeldung, sobald es im Zeitraum Kz 21 oder 41 gibt, und über die Frist unter [Fristen](fristen.md). Quartale ohne solche Umsätze tauchen nirgends auf; eine Nullmeldung gibt es nicht.
 
+### Jährlich bei Befreiung
+
+Bist du das ganze Jahr von der Voranmeldung befreit, kannst du statt der Quartale das Kalenderjahr melden, bis zum 25. Januar des Folgejahres ([§ 18a Abs. 9 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18a.html)). Das geht nur, wenn
+
+- deine Lieferungen und sonstigen Leistungen im Vorjahr höchstens 200.000 € betrugen und im laufenden Jahr voraussichtlich nicht darüber liegen,
+- die Lieferungen und Leistungen an Unternehmer im EU-Ausland, zusammen gerechnet, im Vorjahr höchstens 15.000 € betrugen und im laufenden Jahr voraussichtlich nicht darüber liegen,
+- du keine neuen Fahrzeuge an Kunden mit USt-IdNr. in andere EU-Länder lieferst.
+
+Du wählst es beim [Voranmeldungszeitraum](#voranmeldungszeitraum) unter **Zusammenfassende Meldung**. Liegen Vorjahr oder Jahr laut Buchungen über einer der beiden Grenzen, warnt Haben beim Speichern und auf der Seite der Meldung; Umsätze von vor Haben und neue Fahrzeuge kennt es nicht.
+
+Es gibt dann eine Frist und eine Meldung im Jahr, mit den Jahressummen je USt-IdNr. und Umsatzart. Wo diese Seite vom Quartal spricht, gilt das Kalenderjahr. Ist für das Jahr schon ein Quartal gemeldet, geht der Wechsel erst ab dem nächsten Jahr, ebenso zurück nach einer Jahresmeldung. Solange eine Meldung gesendet wird oder unklar ist, ob sie angekommen ist, lehnt Haben den Wechsel ab.
+
 ### Woher die Zeilen kommen
 
 | Umsatz | Quartal |
@@ -161,14 +181,17 @@ Haben fasst alles je USt-IdNr. des Kunden und Umsatzart zusammen und meldet voll
 | USt-IdNr. eines Kunden fehlt, ist deutsch, britisch, bei sonstigen Leistungen nordirisch (XI gilt nur für Lieferungen) oder ohne Länderkennzeichen eines anderen Mitgliedstaats | Senden gesperrt, mit Rechnung und Kunde |
 | USt-IdNr. eines Kunden passt nicht zum Aufbau in ihrem Land ([Übersicht des BZSt](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.html), [FAQ der EU-Kommission zu VIES](https://ec.europa.eu/taxation_customs/vies/#/faq), Frage 11) | Warnung; Senden geht, eine schon gemeldete Nummer lässt sich mit einer Berichtigung zurücknehmen |
 | Zu einer gemeldeten USt-IdNr. fehlt die [Bestätigung des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen), oder sie ist nicht „gültig“ | Warnung; **Beim BZSt bestätigen** in der Karte **Meldezeilen** fragt die Nummern ab. Senden geht. Rückwirkend bestätigt das BZSt nichts |
-| Voranmeldungen des Quartals noch nicht alle gesendet | Hinweis; der Abgleich mit Kz 21 folgt danach |
-| Summe weicht von Kz 21 bzw. Kz 41 der gesendeten Voranmeldungen ab | Warnung. Bis zu einem Euro je Zeile und Voranmeldung ist Rundung; mehr heißt: Voranmeldung oder Meldung braucht eine Berichtigung |
-| Mehr als 50.000 € Lieferungen im Quartal | Senden gesperrt: Die Meldung ist dann monatlich abzugeben (§ 18a Abs. 1 Satz 2 UStG), das kann Haben nicht; gib sie im BZStOnline-Portal ab |
-| Lieferungen im Quartal | Hinweis: Lagen sie in einem der vier vorangegangenen Quartale über 50.000 €, ist ebenfalls monatlich zu melden; für jede Lieferung gehört der Gelangensnachweis (§ 17a UStDV) zu den Unterlagen |
+| Voranmeldungen des Quartals noch nicht alle gesendet | Hinweis; der Abgleich mit Kz 21 folgt danach. Bei Befreiung entfällt er |
+| Summe weicht von Kz 21 bzw. Kz 41 der gesendeten Voranmeldungen ab | Warnung. Bis zu einem Euro je Zeile und Voranmeldung ist Rundung; mehr heißt: Voranmeldung oder Meldung braucht eine Berichtigung. Die Meldung für das Kalenderjahr vergleicht Haben mit der gesendeten Umsatzsteuererklärung |
+| [Jährliche Meldung](#jährlich-bei-befreiung) über einer ihrer Grenzen | Warnung; klär mit dem Bundeszentralamt für Steuern, ob du je Quartal melden musst |
+| Quartal, obwohl jährlich gemeldet wird, oder umgekehrt | Senden und Vermerken gesperrt, mit Link zum richtigen Zeitraum |
+| Kalenderjahr läuft noch | Hinweis; Senden geht, spätere Umsätze brauchen aber eine Berichtigung |
+| Mehr als 50.000 € Lieferungen im Quartal (nicht bei jährlicher Meldung) | Senden gesperrt: Die Meldung ist dann monatlich abzugeben (§ 18a Abs. 1 Satz 2 UStG), das kann Haben nicht; gib sie im BZStOnline-Portal ab |
+| Lieferungen im Quartal | Hinweis, bei jährlicher Meldung nur der Gelangensnachweis: Lagen sie in einem der vier vorangegangenen Quartale über 50.000 €, ist ebenfalls monatlich zu melden; für jede Lieferung gehört der Gelangensnachweis (§ 17a UStDV) zu den Unterlagen |
 
 ### Senden
 
-Wie die Voranmeldung über ERiC ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)), mit demselben Zertifikat und eigener Hersteller-ID. Ein Quartal nimmt ERiC erst ab dem ersten Tag seines zweiten Monats an. Die Frist ist erledigt, sobald die Meldung echt übermittelt ist; danach ändert sie niemand mehr.
+Wie die Voranmeldung über ERiC ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)), mit demselben Zertifikat und eigener Hersteller-ID. Ein Quartal nimmt ERiC erst ab dem ersten Tag seines zweiten Monats an; das Kalenderjahr sendest du am besten nach dem 31. Dezember. Die Frist ist erledigt, sobald die Meldung echt übermittelt ist; danach ändert sie niemand mehr.
 
 ### Außerhalb von Haben abgegeben
 
@@ -193,6 +216,23 @@ Ein Storno oder eine Gutschrift in einem späteren Quartal ist keine Berichtigun
 - Keine Dreiecksgeschäfte (Umsatzart D, § 25b UStG): Die Rechnungen von Haben kennen sie nicht.
 - Keine Monatsmeldung (§ 18a Abs. 1 Satz 2 und Abs. 3 UStG). Die vier vorangegangenen Quartale prüft Haben nicht.
 - Eine außerhalb von Haben abgegebene Berichtigung lässt sich nicht [vermerken](#außerhalb-von-haben-abgegeben).
+
+## Privatkunden in anderen EU-Ländern
+
+Ob dich die Schwelle von 10.000 € für [Privatkunden in anderen EU-Ländern](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) betrifft, sagt der gleichnamige Abschnitt unten auf der Seite **Umsatzsteuer**, für das Jahr des gewählten Zeitraums:
+
+| Ergebnis | Bedeutung |
+| --- | --- |
+| Betrifft dich nicht | Keine Rechnung zählt zur Schwelle, keine ist ungeklärt, und es gibt keine Live-Angebote an Privatkunden dort |
+| Deutsche Umsatzsteuer gilt: 3.420,00 € von 10.000,00 € netto | Unter der Schwelle, es bleibt bei deutscher Umsatzsteuer |
+| Schwelle mit Rechnung … überschritten | Ab dieser Rechnung gilt die Umsatzsteuer im Land des Kunden |
+| Schwelle schon 2025 überschritten | Das ganze folgende Jahr gilt die Umsatzsteuer im Land des Kunden |
+| Ausländische Steuer ohne Schwelle: Live-Angebote in Österreich | Hier gilt immer die Umsatzsteuer im Land des Kunden |
+| vorläufig, 2 Rechnungen ungeklärt | Bei diesen Rechnungen fehlt die Angabe zu Privatkunde oder Leistung; [nachholen](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) lässt sie sich nicht immer |
+
+Aufgeklappt stehen dort die Summen je Land für das Vorjahr und das Jahr und die Rechnungen dahinter. Abschläge zählen mit ihrem eigenen Leistungstag. Verkäufe ohne Rechnung in Haben, etwa aus Kasse, Marktplatz oder der Zeit vor dem Umzug, fehlen; rechne sie selbst dazu.
+
+Die **Übersicht** meldet sich ab 8.000 €, beim Überschreiten mit der Frist für die Anmeldung zum One-Stop-Shop und bei Live-Angeboten an Privatkunden schon ab der ersten Rechnung.
 
 ## Wie die Kennzahlen entstehen
 
@@ -408,12 +448,24 @@ Ein gespeicherter berechneter Entwurf friert die Zahlen nicht ein. Ändern sich 
 
 ## Vorprüfung
 
-Solange die Anmeldung nicht abgegeben ist, prüft Haben, was im Monat noch fehlt und die Zahlen verfälschen könnte. Jeder Hinweis verlinkt auf die passende Seite. Die Hinweise blockieren nichts, außer wartenden Belegen beim Senden.
+Solange die Anmeldung nicht abgegeben ist, prüft Haben, was im Monat noch fehlt und die Zahlen verfälschen könnte. Jeder Hinweis verlinkt auf die passende Liste, bei offenen Umsätzen, Belegen und Rechnungsentwürfen nur mit den gezählten Einträgen. Die Hinweise blockieren nichts, außer wartenden Belegen beim Senden.
+
+Dieselbe Prüfung gibt es unter **Auswertungen › Vorprüfung** für jeden Monat, auch wenn du im Quartal oder gar keine Voranmeldung abgibst oder sie schon abgegeben ist. Dort steht zusätzlich:
+
+- **Voranmeldung:** ob sie fehlt, überfällig ist oder nach der Abgabe nicht mehr zu den Buchungen passt.
+- **Geldtransit:** was am Monatsende darin stand, unter „Zur Kenntnis“. Ein Übertrag, der im Folgemonat ankommt, zählt nicht, sobald das Konto wieder ausgeglichen ist.
+- **Konten mit altem Stand:** Umsätze enden mehr als drei Monate vor dem Monat. Kommen keine mehr, [leg das Konto still](bank.md#konto-stilllegen).
+- **Zur Kenntnis:** Hinweise, bei denen womöglich nichts zu tun ist. Sie halten den Monat nicht offen.
+- **Erledigt:** die Bereiche, zu denen Haben nichts gefunden hat.
+
+„April 2026 ist vollständig“ heißt es nur, wenn nichts offen ist und mindestens ein Konto Umsätze bis zum Monatsende hat. Ob ein Beleg ganz fehlt, kann Haben nicht wissen. Haben rechnet bei jedem Aufruf neu und sperrt den Monat nicht. Auch der [Zugang der Steuerberatung](steuerberatung.md) sieht die Seite.
 
 Ein noch nicht freigegebener Beleg ohne Kurs löst nur eine Warnung aus, wenn sein Belegdatum im Zeitraum liegt oder fehlt: Er ist wie andere ungebuchte Belege noch zu prüfen. Ein zum Buchen freigegebener, auf den BMF-Kurs wartender Beleg sperrt dagegen die betroffene Meldung, wenn er im Datenstand der Sendevorbereitung wartet. So verhindert Haben, dass die freigegebene Buchung unbemerkt in der Meldung fehlt.
 
 | Hinweis | Gewicht | Prüfung |
 | --- | --- | --- |
+| Umsätze vom Konto … nur bis TT.MM. | Warnung, bei GmbH und UG Hinweis | Die Umsätze eines Kontos hören vor dem Ende des Zeitraums auf, höchstens drei Monate vor seinem Anfang, gezählt wie in der [BWA](bwa.md). |
+| … wiederkehrende Rechnungen oder Dauerbelege sind fällig und noch nicht angelegt | Warnung | Haben legt sie sonst am Termin selbst an; den Grund nennt die Vorlage. |
 | … Ausgaben im Zeitraum ohne Beleg oder Zuordnung | Warnung | Bankausgänge im Monat, die nicht voll zugeordnet sind. Ohne Beleg wird keine Vorsteuer angesetzt. |
 | … Zahlungseingänge im Zeitraum noch nicht zugeordnet | Warnung bei Ist, Hinweis bei Soll | Bankeingänge im Monat ohne volle Zuordnung. Bei Ist fehlt sonst Umsatzsteuer. |
 | … Belege sind noch nicht gebucht | Warnung | Ungebuchte Belege mit Belegdatum im Monat oder ganz ohne Belegdatum; Vorlagegrundlagen (abgelegt oder in Vorlage) zählen nicht. |
@@ -480,6 +532,7 @@ Bei einer Lastschrift oder Erstattung des Finanzamts schlägt der Bankabgleich d
 - **Säumniszuschlag:** Zieht das Finanzamt nach der Fälligkeit mehr ein, schlägt Haben nur die Zahllast vor. Der Zuschlag (§ 240 AO, 1 % je angefangenem Monat, nicht bei Zahlung in der Schonfrist von drei Tagen) ist keine Umsatzsteuer, sondern Betriebsausgabe; den Rest ordnest du als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) zu.
 - **Berichtigung nach unten:** Ist die erste Zahllast noch nicht bezahlt, verrechnet Haben die Minderung damit; war sie schon bezahlt, ist die Minderung eine Erstattung.
 - **Zahlung ohne Bezug** („Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ ohne Voranmeldung) gleicht einen Posten nur aus, wenn sie ihn genau trifft; sonst Zuordnung aufheben und der Voranmeldung zuordnen.
+- **Zurückgegebene Lastschrift:** Ordne den Eingang als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ ohne Voranmeldung zu, bei einer aufgeteilten Lastschrift mit denselben Teilbeträgen. Dann ist der Posten wieder offen.
 - **Aufheben** einer Zuordnung öffnet den Posten wieder.
 
 ## Berichtigte Anmeldung

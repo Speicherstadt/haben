@@ -6,11 +6,13 @@ import { type KontaktReferenzen, kontaktReferenzen } from "../lib/referenzen.ts"
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { type BankverbindungOption, BankverbindungField, standardIbanFuer } from "./BankverbindungField.tsx";
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
+import { ContactERechnung, eRechnungKurz } from "./ContactERechnung.tsx";
 import { Field } from "./Field.tsx";
 import { KontaktReferenzFelder } from "./KontaktReferenzFelder.tsx";
 import { Select } from "./Select.tsx";
 import { parseSkontoRows, SkontoFields, type SkontoRow } from "./SkontoFields.tsx";
 import { ContactPersonenkonten, type PersonenkontenStand, personenkontenKurz, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
+import { ContactZahlungserinnerung } from "./ContactZahlungserinnerung.tsx";
 import { WeitereAngaben } from "./WeitereAngaben.tsx";
 
 /** Markenprofil zur Auswahl am Kontakt (#245) */
@@ -42,6 +44,10 @@ export interface KontaktWeitereWerte {
   markenprofil?: string;
   /** Umsatzsteuer-Vorgabe (#2512), wie steuerVorgabeKurz sie nennt; leer = wie in den Einstellungen */
   steuer?: string;
+  /** Zahlungserinnerungen vorbereiten (#4064); fehlt = kein Kunde */
+  erinnerungen?: boolean;
+  /** Vermerk zur E-Rechnung eines Lieferanten (#4058), wie eRechnungKurz ihn nennt; leer = nichts vermerkt, fehlt = kein Lieferant */
+  eRechnung?: string;
 }
 
 const tage = (n: number) => `${n} ${n === 1 ? "Tag" : "Tage"}`;
@@ -89,12 +95,15 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     skonto,
     werte.bankverbindung && `Zahlungskonto ${werte.bankverbindung}`,
     werte.markenprofil && `Markenprofil ${werte.markenprofil}`,
+    werte.erinnerungen && "Zahlungserinnerungen vorbereiten",
+    werte.eRechnung,
   ]
     .filter(Boolean)
     .join(" · ");
+  const felder =
+    "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
   return (
-    gesetzt ||
-    "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat"
+    gesetzt || [felder, werte.erinnerungen !== undefined && "Zahlungserinnerungen", werte.eRechnung !== undefined && "E-Rechnung"].filter(Boolean).join(", ")
   );
 }
 
@@ -114,6 +123,7 @@ const WEITERE_FELDER = [
   "letterheadProfileId",
   "taxTreatment",
   "taxExemption",
+  "eInvoiceExemption",
 ] as const;
 
 /** Das erste Feld im Bereich, an dem ein Fehler liegt; die Seite klappt ihn dann auf und setzt den Fokus dorthin */
@@ -122,12 +132,6 @@ export const weitereAngabenFeld = (error: unknown) => fehlerFelder(error).find((
 /** Fehler der Prüfung im Browser an einem Feld im Bereich, mit denselben `felder` wie vom Server */
 export const feldFehler = (feld: (typeof WEITERE_FELDER)[number], message: string) => Object.assign(new Error(message), { felder: [feld] });
 
-/**
- * Das Seltene am Kontakt eingeklappt (#1253): DATEV-Konten, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer,
- * Lieferantennummer beim Kunden, Umsatzsteuer, Rechnungsformat, Zahlungsziel und Skonto. Die Felder
- * bleiben im Formular, auch zugeklappt, und gehen wie zuvor mit dem Speichern an den Server. Den Skonto-Zustand hält die
- * Seite, weil sie ihn beim Speichern prüft; `offen` auch, damit sie den Bereich bei einem Fehler darin aufklappen kann.
- */
 /** Setter, der eine Änderung zusätzlich meldet: Die Auswahl ist ein Knopf und löst am Formular kein `input` aus (#2550) */
 function gemeldet<T>(setzen: (wert: T) => void, melden: (() => void) | undefined) {
   return (wert: T) => {
@@ -146,6 +150,11 @@ function StundensatzFeld({ value, onChange }: { value: string; onChange: (value:
   );
 }
 
+/**
+ * Das Seltene am Kontakt eingeklappt (#1253), von den DATEV-Konten bis zum Vermerk zur E-Rechnung. Die Felder bleiben im
+ * Formular, auch zugeklappt, und gehen mit dem Speichern an den Server. Den Skonto-Zustand hält die Seite, weil sie ihn
+ * beim Speichern prüft; `offen` auch, damit sie den Bereich bei einem Fehler darin aufklappen kann.
+ */
 export function ContactWeitereAngaben({
   initial,
   ownSkonto,
@@ -198,8 +207,11 @@ export function ContactWeitereAngaben({
   );
   const markenprofil = markenprofile.find((p) => p.id === letterheadProfileId && !p.isDefault)?.name ?? "";
   const [steuer, setSteuer] = useState<SteuerVorgabe>({ taxTreatment: initial.taxTreatment ?? "", taxExemption: initial.taxExemption ?? null });
+  const [vermerk, setVermerk] = useState(initial.eInvoiceExemption ?? null);
+  const [erinnerungen, setErinnerungen] = useState(initial.paymentReminders ?? false);
+  const { debitor: istKunde, kreditor: istLieferant } = personenkonten.rollen;
   const kurz = kontaktWeitereKurz({
-    ...personenkontenKurz(initial, nummern, personenkonten.rollen),
+    ...personenkontenKurz(initial, nummern, personenkonten),
     hourlyRate,
     leitwegId,
     unsereLieferantennummer,
@@ -211,6 +223,8 @@ export function ContactWeitereAngaben({
     bankverbindung,
     markenprofil,
     steuer: steuerVorgabeKurz(steuer.taxTreatment, kleinunternehmer),
+    ...(istKunde ? { erinnerungen } : {}),
+    ...(istLieferant ? { eRechnung: eRechnungKurz(vermerk) } : {}),
   });
   return (
     <div className="form-section">
@@ -261,6 +275,8 @@ export function ContactWeitereAngaben({
           onChange={setBankverbindungId}
         />
         <MarkenprofilVorgabeFeld markenprofile={markenprofile} value={letterheadProfileId} onChange={gemeldet(setLetterheadProfileId, melden)} />
+        {istKunde && <ContactZahlungserinnerung value={erinnerungen} onChange={setErinnerungen} />}
+        {istLieferant && <ContactERechnung value={vermerk} onChange={setVermerk} />}
       </WeitereAngaben>
       {/* Außerhalb des Bereichs, damit der Hinweis nach dem Speichern auch zugeklappt da steht */}
       {skontoHinweis && (

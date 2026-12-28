@@ -89,6 +89,8 @@ export type Kontokarte = {
   einrichten: string | null;
   /** Die Umsätze liefert eine externe Quelle (import_sources) */
   externeQuelle: boolean;
+  /** Im Konto stehen Testdaten des Anbieters (#4175) */
+  testdaten: boolean;
 };
 
 export type Kontenkarten = {
@@ -150,11 +152,17 @@ export function kartenStatus(zugang: KontoZugang | undefined, konflikte: number,
   return null;
 }
 
-/** Eine Teilsumme sähe wie der ganze Bestand aus, darum nur mit dem vollständigen Saldo jedes Kontos, auch stillgelegt */
-const summeSalden = (karten: readonly Kontokarte[], accounts: readonly KontoEingabe[]): number | null =>
-  karten.some((k) => k.saldo === null) || accounts.some((a) => a.purpose === "zahlungsdienstleister" && a.providerBalanceSince)
+/**
+ * Eine Teilsumme sähe wie der ganze Bestand aus, darum nur mit dem vollständigen Saldo jedes Kontos, auch stillgelegt. Ein
+ * Privatkonto bei einem Zahlungsdienstleister führt keinen Saldo (#2864) und lässt die Summe der übrigen stehen
+ */
+const summeSalden = (alle: readonly Kontokarte[], accounts: readonly KontoEingabe[]): number | null => {
+  const ohneSaldo = new Set(accounts.filter((a) => a.purpose === "privat" && a.provider).map((a) => a.id));
+  const karten = alle.filter((k) => !ohneSaldo.has(k.id));
+  return karten.length === 0 || karten.some((k) => k.saldo === null) || accounts.some((a) => a.purpose === "zahlungsdienstleister" && a.providerBalanceSince)
     ? null
     : karten.reduce((summe, k) => summe + (k.saldo ?? 0), 0);
+};
 
 /**
  * Der Anbieter, dessen Abruf sich an diesem Konto noch einrichten lässt: nur Google Play und App Store, solange keine
@@ -184,6 +192,8 @@ export function kontenkarten(input: {
   alleKonten?: readonly KontoEingabe[];
   /** Konten mit externer Quelle */
   externe?: readonly string[];
+  /** Konten mit Testdaten */
+  testkonten?: readonly string[];
   jetzt: Date;
 }): Kontenkarten {
   const karten = input.accounts.map((account): Kontokarte => {
@@ -193,15 +203,17 @@ export function kontenkarten(input: {
     const konflikte = input.konflikte.filter((k) => k.bankAccountId === account.id).length;
     const stand = spaeter(zugang?.lastSyncAt, account.lastImport?.createdAt);
     const weg = zugang?.weg ?? (account.lastImport ? importWeg(account.lastImport.format) : null);
+    // Auch ein Privatkonto beim Anbieter (#2864) steht in dessen Gruppe; Saldo und „Summe seit“ gibt es nur beim betrieblichen
     const zahlungsdienstleister = account.purpose === "zahlungsdienstleister";
+    const anbieter = account.provider ?? null;
     // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
-    const anbieter = zahlungsdienstleister ? (account.provider ?? null) : null;
+    const testdaten = input.testkonten?.includes(account.id) ?? false;
     const externeQuelle = input.externe?.includes(account.id) ?? false;
     return {
       id: account.id,
       name: account.name,
-      gruppe: zahlungsdienstleister ? "zahlungsdienstleister" : "banken",
+      gruppe: anbieter ? "zahlungsdienstleister" : "banken",
       saldo: zahlungsdienstleister ? account.providerBalance : bankkontoStand(account),
       saldoSeit,
       offen: account.openCount,
@@ -214,12 +226,15 @@ export function kontenkarten(input: {
           : "Noch kein Import",
       aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
       vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
-      status: account.closedOn ? null : kartenStatus(zugang, konflikte, stand, input.jetzt),
+      // Testdaten ohne Verbindung veralten nicht: Weder Datei noch Eintrag von Hand gehören dorthin (#4175)
+      status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
-      ohneDatei: anbieter !== null && ohneDateiImport(anbieter),
+      // In ein Konto mit Testdaten kommt keine Datei: Echte Umsätze ließen sich dort nicht mehr trennen (#4175)
+      ohneDatei: testdaten || (anbieter !== null && ohneDateiImport(anbieter)),
       einrichten: externeQuelle ? null : einzurichten(account, input.alleKonten ?? input.accounts, input.zugaenge),
       externeQuelle,
+      testdaten,
     };
   });
   const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));

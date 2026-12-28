@@ -1,29 +1,19 @@
 import { type DocumentListStatus, formatEuro, germanDay, kategorieMitKonto, type Kontenrahmen } from "@haben/core";
 import { z } from "zod";
 import { formatDayMonth } from "./format.ts";
+import { listenZipAdresse } from "./listen-zip.ts";
 import { imZeitraum, type ListenZeitraum, zeitraumFelder } from "./listen-zeitraum.ts";
 import { parseSuchbetrag, suchbetragPasst, type Suchbetraege } from "./suchbetrag.ts";
 import { suchform, suchformNadel } from "./volltext.ts";
+
+import { BELEG_FILTER, BELEG_SPALTEN, RICHTUNGEN, type BelegFilter, type BelegSpalte } from "./belegliste-filter.ts";
 
 /*
  * Filter, Suche und Sortierung der Belegliste. Der Server wendet sie an und schickt höchstens die Grenze an Zeilen (#2118);
  * die Seite sucht mit denselben Funktionen im Browser, solange alle Treffer geladen sind.
  */
 
-/**
- * Filter der Belegliste in der Adresse. Ohne Angabe wählt die Seite „Zu prüfen“, solange Belege warten, sonst „Alle“
- * (#2872); „Alle“ steht deshalb ausdrücklich als `alle` in der Adresse. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“
- * bleiben. „Kein Beleg“ sind die ungebuchten, die laut KI gar kein Beleg sind (#2353); sie zählen auch zu „Zu prüfen“.
- * „In Vorlage“ und „Abgelegt“ sind die Vorlagegrundlagen (#3298): abgeleitet bzw. gespeichert, beide ungebucht.
- * „Offen im Zeitraum“ ist der Filter aus dem BWA-Hinweis (#3400): ungebucht, Datum im Zeitraum oder ohne Datum.
- */
-export type BelegFilter = "alle" | "pruefen" | "kein-beleg" | "gebucht" | "in-vorlage" | "abgelegt" | "unvollstaendig";
-export const BELEG_FILTER = ["alle", "pruefen", "kein-beleg", "gebucht", "in-vorlage", "abgelegt", "unvollstaendig"] as const satisfies readonly BelegFilter[];
-
-/** Spaltenköpfe, nach denen die Liste sortiert (#1112) */
-export const BELEG_SPALTEN = ["datum", "lieferant", "kategorie", "brutto", "status"] as const;
-export type BelegSpalte = (typeof BELEG_SPALTEN)[number];
-export const RICHTUNGEN = ["auf", "ab"] as const;
+export { BELEG_FILTER, BELEG_SPALTEN, RICHTUNGEN, type BelegFilter, type BelegSpalte };
 
 /** So lang darf die Suche sein, wie das Suchfeld sie annimmt */
 export const BELEG_SUCHE_HOECHSTENS = 200;
@@ -41,6 +31,10 @@ export const beleglisteSchema = z.object({
   ...zeitraumFelder,
 });
 export type BelegAuswahl = z.output<typeof beleglisteSchema>;
+
+/** Die Auswahl in der Adresse der ZIP (#4059); `beleglisteSchema` liest sie dort zurück */
+export const belegeZipAdresse = ({ suche, status, sort, dir, von, bis }: BelegAuswahl) =>
+  listenZipAdresse("/api/belege-zip", { suche, status, sort, dir, von, bis });
 
 export type ExtractionStatus = "keine" | "wartet" | "laeuft" | "fertig" | "fehler";
 /**

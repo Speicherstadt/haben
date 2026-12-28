@@ -1,10 +1,13 @@
 import {
   bemessungAnZahlungen,
   bemessungNachSteuerteilen,
+  istAusbuchung,
   IST_NACH_LEISTUNG,
   JOURNAL_KENNZAHLEN,
+  kalenderjahrZeitraum,
   kennzahlenAusJournal,
   kennzahlenAusJournalJeGruppe,
+  kz83WieGebucht,
   leereJournalKennzahlen,
   periodRange,
   STEUERFREI_NACH_LEISTUNG,
@@ -17,7 +20,7 @@ import {
   type Versteuerung,
 } from "@haben/core";
 import { and, eq, gte, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
-import { invoiceTaxReader, rechnungKost1Gewichte } from "../rechnungen/index.ts";
+import { invoiceTaxReader, korrekturUmgehaengt, rechnungKost1Gewichte } from "../rechnungen/index.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { steuerfreiNachLeistungJeKost1 } from "./steuerfrei-nach-leistung.ts";
 import { belegAusAlterVersion } from "./alte-version.ts";
@@ -33,6 +36,8 @@ interface Buchung {
   sourceId: string;
   /** Bei einer Gegenbuchung (Storno, Aufhebung): die gegengebuchte Buchung */
   reversesId: string | null;
+  /** Der Tag, an dem die Buchung zählt: ihr Datum, bei direkten §-4-Erlösen der Leistungstag (#782) */
+  tag: string;
   kontenrahmen: Kontenrahmen;
   versteuerung: Versteuerung;
   alt: boolean;
@@ -40,6 +45,8 @@ interface Buchung {
   nachLeistung: boolean;
   /** Darunter die Buchung einer Anzahlung samt Steuerplan, Storno, Korrektur und Ausbuchung */
   steuerfreieAnzahlung: boolean;
+  /** Der Beleg der Buchung storniert oder korrigiert einen anderen */
+  folgebeleg: boolean;
   /** Die Rechnung der Buchung: sie selbst, ihre Ausbuchung, eine Zahlung oder Bareinnahme darauf */
   rechnung: string | null;
   zeilen: JournalZeile[];
@@ -60,7 +67,7 @@ export async function kennzahlenAusDemJournal(
   versteuerung: Versteuerung,
   q: Db | Tx,
 ): Promise<{ kennzahlen: JournalKennzahlen; zahlungsanteil: SteuerfreiTeil; anzahlungsanteil: SteuerfreiTeil; nullsatzOhneKennzahl: Set<string> }> {
-  const buchungen = await buchungenImZeitraum(period, versteuerung, q);
+  const buchungen = await buchungenVonBis(periodRange(period), versteuerung, q);
   const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil } = summeDerBuchungen(buchungen, () => 0);
   return {
     kennzahlen: kennzahlenJeGruppe.get(0) ?? leereJournalKennzahlen(),
@@ -79,11 +86,11 @@ export async function kennzahlenAusDemJournal(
  * Leistungstag stehen bei der KOST1 ihrer Erlöse (steuerfreiNachLeistungJeKost1).
  */
 export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, JournalKennzahlen>> {
-  const buchungen = await buchungenImZeitraum(period, versteuerung, q);
+  const buchungen = await korrekturenNachLeistung(await buchungenVonBis(periodRange(period), versteuerung, q), q);
   const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil, zahlungOhneAnzahlung } = summeDerBuchungen(
     buchungen,
     (z) => z.kost1 ?? null,
-    await erloeseDerRechnungen(buchungen, q),
+    await erloeseDerAusbuchungen(buchungen, q),
   );
   // Bei Soll fallen die steuerfreien Anzahlungen heraus und alle anderen Buchungen nach dem Leistungstag (Belege, Zahlungen
   // und Kursdifferenzen eines Ist-Jahres nach dem Wechsel); den gehaltenen Betrag und die Rechnungen nach dem Leistungstag
@@ -101,26 +108,65 @@ export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteu
 }
 
 /**
- * Die Erlöse je KOST1 der Rechnungen, zu denen Buchungen des Zeitraums gehören, je Rechnung einmal geladen: damit teilt
- * bemessungNachSteuerteilen die Bemessung von Zeilen ohne KOST1 und ohne Steuerzeile (Skonto und Ausfall steuerfreier und
- * Zahlungen ohne KOST1), mit denselben Gewichten wie die Steuerzeilen der Ausbuchung (rechnungKost1Gewichte). Nur Rechnungen mit
- * einer Zeile ohne KOST1, die einen Steuerschlüssel trägt. Ohne Steuerzeile ist der Satz immer 0 (satzZumErloesSchluessel),
- * deshalb zählen nur die Erlöse zu 0 %: Die Erlöse zu 19 % und 7 % haben Steuerzeilen und teilen sich selbst.
+ * Bei Soll zählen Kz 43 und 48 eine Korrektur, wie sie gebucht ist. Die einer Schlussrechnung steht bei EÜR zum Teil dort, wo der
+ * Erlös der Anzahlung steht (#4140), diese zählt aber mit der Schlussrechnung: Zwei Zeilen je Unterschied, zusammen 0, hängen die
+ * Korrektur zu deren KOST1 um (korrekturUmgehaengt). Bei Ist teilt sie steuerfreiNachLeistungJeKost1.
  */
-async function erloeseDerRechnungen(buchungen: readonly Buchung[], q: Db | Tx): Promise<Map<string, Kost1Betrag[]>> {
-  const ids = new Set(buchungen.filter((b) => b.rechnung !== null && b.zeilen.some((z) => !z.kost1 && z.taxCode !== null)).map((b) => b.rechnung!));
-  const erloese = new Map<string, Kost1Betrag[]>();
-  for (const id of ids) erloese.set(id, (await rechnungKost1Gewichte(q, id)).get(0) ?? []);
-  return erloese;
+async function korrekturenNachLeistung(buchungen: readonly Buchung[], q: Db | Tx): Promise<Buchung[]> {
+  const result: Buchung[] = [];
+  for (const b of buchungen) {
+    const erloes = b.zeilen.find(({ taxCode }) => taxCode);
+    const zaehlt = b.sourceType === "invoice" && b.folgebeleg && b.nachLeistung && b.versteuerung === "soll";
+    const umgehaengt = zaehlt && erloes ? await korrekturUmgehaengt(q, b.sourceId) : [];
+    const zeilen = umgehaengt.map(({ kost1, betrag }) => ({ ...erloes!, debit: 0, credit: betrag, basis: null, kost1 }));
+    result.push({ ...b, zeilen: [...b.zeilen, ...zeilen] });
+  }
+  return result;
 }
 
-/** Die Buchungen des Zeitraums mit ihren Zeilen, Belege und Zahlungen alter Versionen mit der Bemessungsgrundlage wie heute */
-async function buchungenImZeitraum(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Buchung[]> {
-  const { start, end } = periodRange(period);
-  const rows = await buchungszeilenImZeitraum(q, start, end);
+/**
+ * Die gebuchte Steuer (Umsatzsteuer minus Vorsteuer) je KOST1 für die Zeiträume eines Jahres (#3925): liest die Buchungen des Jahres
+ * einmal und verteilt sie danach auf den gefragten Monat oder das Quartal, mit derselben Schleife wie `kennzahlenJeKost1`. Was dort
+ * nur Bemessungsgrundlagen betrifft (Kz 43 und 48 nach dem Leistungstag, Erlöse zu Zeilen ohne KOST1), fehlt hier.
+ */
+export async function steuerJeKost1ImJahr(year: number, versteuerung: Versteuerung, q: Db | Tx): Promise<(period: VatPeriod) => Map<string | null, Cents>> {
+  const jahr = { start: kalenderjahrZeitraum(year).von, end: kalenderjahrZeitraum(year + 1).von };
+  const buchungen = await buchungenVonBis(jahr, versteuerung, q);
+  return (period) => {
+    const { start, end } = periodRange(period);
+    const { kennzahlenJeGruppe } = summeDerBuchungen(
+      buchungen.filter((b) => b.tag >= start && b.tag < end),
+      (z) => z.kost1 ?? null,
+    );
+    return new Map([...kennzahlenJeGruppe].map(([kost1, k]) => [kost1, kz83WieGebucht(k)]));
+  };
+}
+
+/**
+ * Zu jeder Ausbuchung (Skonto, Forderungsausfall) die Erlöse ihrer Rechnung je KOST1, je Rechnung einmal geladen: Damit teilt
+ * bemessungNachSteuerteilen eine Erlösschmälerung ohne Steuerzeile, nach den Erlösen, die ihre Verrechnungen lassen
+ * (rechnungKost1Gewichte). Nur Ausbuchungen: Rechnung, Zahlung und Umbuchung tragen ihre KOST1 selbst, eine Zeile ohne KOST1
+ * gehört dort zu einer Position ohne (#4241). Es zählen nur die Erlöse zu 0 % (satzZumErloesSchluessel): Zu 19 % und 7 % hat
+ * die Ausbuchung Steuerzeilen und teilt sich nach ihnen, außer bei Cent-Beträgen, deren Steuer auf 0 rundet.
+ */
+async function erloeseDerAusbuchungen(buchungen: readonly Buchung[], q: Db | Tx): Promise<Map<string, readonly Kost1Betrag[]>> {
+  const jeRechnung = new Map<string, readonly Kost1Betrag[]>();
+  const jeBuchung = new Map<string, readonly Kost1Betrag[]>();
+  for (const { id, rechnung, kontenrahmen, zeilen } of buchungen) {
+    if (rechnung === null || !istAusbuchung(kontenrahmen, zeilen)) continue;
+    const erloese = jeRechnung.get(rechnung) ?? (await rechnungKost1Gewichte(q, rechnung)).get(0) ?? [];
+    jeRechnung.set(rechnung, erloese);
+    jeBuchung.set(id, erloese);
+  }
+  return jeBuchung;
+}
+
+/** Die Buchungen von `start` bis vor `end` mit ihren Zeilen, Belege und Zahlungen alter Versionen mit der Bemessungsgrundlage wie heute */
+async function buchungenVonBis({ start, end }: ReturnType<typeof periodRange>, versteuerung: Versteuerung, q: Db | Tx): Promise<Buchung[]> {
+  const rows = await buchungszeilenVonBis(q, start, end);
   const buchungen = new Map<string, Buchung>();
   const taxes = invoiceTaxReader(q);
-  const kette = kettenLeser(taxes, q);
+  await taxes.preload(rows.flatMap((r) => [r.invoiceId, r.zahlungFuer]));
   for (const r of rows) {
     let b = buchungen.get(r.id);
     if (!b) {
@@ -138,18 +184,20 @@ async function buchungenImZeitraum(period: VatPeriod, versteuerung: Versteuerung
           }
         : null;
       const mode = rechnung ? await taxes.postingMode(rechnung) : versteuerung;
-      const anfang = rechnung ? await taxes.original(rechnung) : r.zahlungFuer ? await kette(r.zahlungFuer) : null;
+      const anfang = rechnung ? await taxes.original(rechnung) : r.zahlungFuer ? await taxes.originalById(r.zahlungFuer) : null;
       const steuerfrei = !!anfang?.taxTreatment && STEUERFREI_NACH_LEISTUNG.includes(anfang.taxTreatment);
       b = {
         id: r.id,
         sourceType: r.sourceType,
         sourceId: r.sourceId,
         reversesId: r.reversesId,
+        tag: r.tag,
         kontenrahmen: r.kontenrahmen as Kontenrahmen,
         versteuerung: mode,
         alt: r.alt === true,
         nachLeistung: steuerfrei && anfang.exemptRule === "leistung",
         steuerfreieAnzahlung: rechnung !== null && steuerfrei && anfang.advanceType === "anzahlung",
+        folgebeleg: r.correctsId !== null,
         rechnung: r.invoiceId ?? r.zahlungFuer,
         zeilen: [],
       };
@@ -178,14 +226,15 @@ function nullsatzOhneKennzahl(buchungen: readonly Buchung[]): Set<string> {
 }
 
 /** Die getrennten Datumsbereiche halten die Suche im Journal und in den §-4-Zuordnungen indexierbar. */
-function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
+function buchungszeilenVonBis(q: Db | Tx, start: string, end: string) {
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const a = schema.allocations;
-  const zeilen = () =>
+  const zeilen = (tag: typeof e.date | typeof a.serviceDate) =>
     q
       .select({
         id: sql<string>`${e.id}`.as("journal_entry_id"),
+        tag: sql<string>`${tag}`.as("tag"),
         sourceType: e.sourceType,
         sourceId: e.sourceId,
         reversesId: e.reversesId,
@@ -214,17 +263,20 @@ function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
       .leftJoin(schema.allocations, and(eq(e.sourceType, "allocation"), eq(e.sourceId, schema.allocations.id)))
       .leftJoin(schema.cashEntries, and(eq(e.sourceType, "kasse"), eq(e.sourceId, schema.cashEntries.id)))
       .leftJoin(schema.invoices, or(eq(schema.invoices.id, schema.writeOffs.invoiceId), and(eq(e.sourceType, "invoice"), eq(e.sourceId, schema.invoices.id))));
-  const journal = zeilen().where(
+  const journal = zeilen(e.date).where(
     and(gte(e.date, start), lt(e.date, end), notInArray(e.sourceType, ["eroeffnung", "asset", "fahrzeug"]), or(isNull(a.serviceDate), isNotNull(a.reversesId))),
   );
   // Direkte §-4-Erlöse zählen am Leistungstag. Gegenbuchungen bleiben an ihrem Journal-Datum (#782).
-  const direkt = zeilen().where(and(eq(e.sourceType, "allocation"), isNull(a.reversesId), gte(a.serviceDate, start), lt(a.serviceDate, end)));
+  const direkt = zeilen(a.serviceDate).where(and(eq(e.sourceType, "allocation"), isNull(a.reversesId), gte(a.serviceDate, start), lt(a.serviceDate, end)));
   return journal.unionAll(direkt).orderBy(sql`journal_entry_id`);
 }
 
-/** Kennzahlen je Gruppe und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der Buchung */
 const leererTeil = (): SteuerfreiTeil => ({ kz43: 0, kz48: 0 });
 
+/**
+ * Kennzahlen je Gruppe und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der
+ * Buchung. `erloese`: je Ausbuchung die Erlöse ihrer Rechnung (erloeseDerAusbuchungen)
+ */
 function summeDerBuchungen<K>(
   ungeteilt: readonly Buchung[],
   gruppe: (zeile: JournalZeile) => K,
@@ -234,7 +286,7 @@ function summeDerBuchungen<K>(
   // Erlösen der Rechnung (immer, damit die Summe der Gruppen die Kennzahl insgesamt bleibt)
   const buchungen = ungeteilt.map((b) => ({
     ...b,
-    zeilen: bemessungNachSteuerteilen(b.kontenrahmen, b.zeilen, b.rechnung ? erloese.get(b.rechnung) : undefined),
+    zeilen: bemessungNachSteuerteilen(b.kontenrahmen, b.zeilen, erloese.get(b.id)),
   }));
   const imZeitraum = new Set(buchungen.map((b) => b.id));
   const kennzahlenJeGruppe = new Map<K, JournalKennzahlen>();
@@ -270,21 +322,4 @@ function summeDerBuchungen<K>(
         for (const feld of IST_NACH_LEISTUNG) teil(anzahlungsanteil, g)[feld] += k[feld];
     }
   return { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil, zahlungOhneAnzahlung };
-}
-
-/** Anfang der Kette einer Rechnung, an der eine Zahlung hängt, je Leser einmal geladen */
-function kettenLeser(taxes: ReturnType<typeof invoiceTaxReader>, q: Db | Tx) {
-  const geladen = new Map<string, ReturnType<typeof taxes.original>>();
-  return (id: string) => {
-    let anfang = geladen.get(id);
-    if (!anfang) {
-      anfang = q
-        .select({ id: schema.invoices.id, issueDate: schema.invoices.issueDate, correctsId: schema.invoices.correctsId })
-        .from(schema.invoices)
-        .where(eq(schema.invoices.id, id))
-        .then(([rechnung]) => taxes.original(rechnung!));
-      geladen.set(id, anfang);
-    }
-    return anfang;
-  };
 }

@@ -75,7 +75,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | 📦 [Umzug](#haben-und-die-alternativen) | Aus [Lexware Office](https://haben.app/lexoffice.html), [sevDesk](https://haben.app/sevdesk.html), [FastBill](https://haben.app/fastbill.html), [MOCO](https://haben.app/moco.html), [BuchhaltungsButler](https://haben.app/buchhaltungsbutler.html), [Accountable](https://haben.app/accountable.html) oder als [JSON-Paket](https://haben.app/belegimport.html), mit Abgleich je Jahr |
 
 Außerdem: [Fristen](https://haben.app/fristen.html) mit Kalender-Feed,
-[Pauschalen](https://haben.app/pauschalen.html), [Kasse](https://haben.app/kasse.html),
+[Pauschalen](https://haben.app/pauschalen.html), [Fahrtenbuch](https://haben.app/fahrtenbuch.html), [Kasse](https://haben.app/kasse.html),
 [Anlagen und AfA](https://haben.app/anlagen.html), [CSV-Import](https://haben.app/csv-import.html),
 [REST-API](https://haben.app/api.html), [Webhooks](https://haben.app/webhooks.html), [Dokumentenarchiv](https://haben.app/dokumentenarchiv.html),
 [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html), [eigene Seiten](https://haben.app/eigene-seiten.html) im Menü,
@@ -207,17 +207,17 @@ Ja, mit einem [eigenen Zugang](https://haben.app/steuerberatung.html), der nur l
 <details>
 <summary><b>Können mehrere Personen Haben nutzen?</b></summary>
 
-Haben ist für dich und deine eigene Firma gedacht: Im Standardmodus gibt es genau einen Inhaber mit allen Rechten. Dazu kannst du deine
-Steuerberatung per Einladungslink mit einem [Zugang, der nur lesen kann](https://haben.app/steuerberatung.html), dazuholen.
-Mit [Single Sign-on](https://haben.app/installation-sso.html) sind auch mehrere Inhaber
-möglich; die Rolle kommt dann bei jeder Anmeldung aus der Gruppe im Anmeldedienst.
+Ja. Haben ist für dich und deine eigene Firma gedacht; führt ihr sie zu zweit, bekommt jeder per Einladungslink einen eigenen Zugang
+als [Inhaber mit allen Rechten](https://haben.app/steuerberatung.html#weitere-inhaber). Deine Steuerberatung holst du genauso mit einem
+[Zugang, der nur lesen kann](https://haben.app/steuerberatung.html), dazu.
+Mit [Single Sign-on](https://haben.app/installation-sso.html) kommt die Rolle bei jeder Anmeldung aus der Gruppe im Anmeldedienst.
 </details>
 
 <details>
 <summary><b>Kann ich Claude oder andere Agenten mit meiner Buchhaltung nutzen?</b></summary>
 
 Ja, über MCP: „Welche Rechnungen sind überfällig?“ Auf Wunsch legt der Assistent auch Entwürfe für Rechnungen
-und Angebote an. Festschreiben, Buchen und Senden an ELSTER machst du weiter selbst. Siehe [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html). Für
+und Angebote an und ruft Bankumsätze ab. Festschreiben, Buchen und Senden an ELSTER machst du weiter selbst. Siehe [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html). Für
 eigene Werkzeuge und Automationen gibt es die [REST-API](https://haben.app/api.html).
 </details>
 

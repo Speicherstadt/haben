@@ -15,6 +15,7 @@ vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAus
 vi.mock("../server/functions/company.ts", () => ({ getKontaktVorgaben: vi.fn() }));
 vi.mock("../server/functions/markenprofile.ts", () => ({ getMarkenprofilAuswahl: vi.fn() }));
 vi.mock("../server/functions/recurring.ts", () => ({ renderRecurringPreview: vi.fn() }));
+vi.mock("./InvoiceAttachments.tsx", () => ({ InvoiceAttachments: () => null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: async () => {} }), Link: () => null }));
 // Ziehen und Ablegen (dnd-kit) läuft nicht im Rendern ohne DOM
@@ -36,6 +37,7 @@ const vorlage = (patch: Partial<Werte> = {}): Werte => ({
   ...{ recurrence: "P1M", nextDate: "2026-12-31", endDate: null, servicePeriod: "laufend", mode: "entwurf" },
   ...{ sendByMail: false, paymentMethod: "ueberweisung", letterheadProfileId: null, contactPersonId: null },
   ...referenzWerte({}),
+  laufzeit: { minTermEnd: null, renewalMonths: null, noticePeriod: null },
   ...patch,
 });
 

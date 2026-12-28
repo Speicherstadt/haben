@@ -24,7 +24,7 @@ import { mcpEnabled, OAUTH_ACCESS_PREFIX, type TokenScope } from "./tokens.ts";
 
 export const OAUTH_SCOPE = "haben:lesen";
 /** Rechte, die der Inhaber beim Verbinden dazu geben kann; ohne sein Häkchen bekommt sie kein Client, auch wenn er danach fragt */
-export const OAUTH_EXTRA_SCOPES = ["haben:entwuerfe"] as const satisfies readonly TokenScope[];
+export const OAUTH_EXTRA_SCOPES = ["haben:entwuerfe", "haben:bankabruf"] as const satisfies readonly TokenScope[];
 export type OAuthExtraScope = (typeof OAUTH_EXTRA_SCOPES)[number];
 const SCOPES_SUPPORTED: readonly TokenScope[] = [OAUTH_SCOPE, ...OAUTH_EXTRA_SCOPES];
 

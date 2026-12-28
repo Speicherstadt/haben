@@ -22,7 +22,7 @@ export type PaymentRow = Awaited<ReturnType<typeof getInvoiceDetail>>["payments"
 
 /**
  * Zahlungen auf die Rechnung: über die Bank zugeordnet oder bar im Kassenbuch, dazu der Weg zur Bareinnahme und, mit einem
- * Konto für Umsätze von Hand, zur Zahlung von Hand (#1867)
+ * Konto für Umsätze von Hand, zur Zahlung von Hand (#1867), und zur Ratenzahlung (#4065)
  */
 export function Payments({
   invoiceId,
@@ -30,12 +30,14 @@ export function Payments({
   open,
   cashable,
   zahlungVonHand,
+  ratenMoeglich,
 }: {
   invoiceId: string;
   payments: PaymentRow[];
   open: number;
   cashable: boolean;
   zahlungVonHand: boolean;
+  ratenMoeglich: boolean;
 }) {
   // Die Steuerberatung sieht die Rechnung, aber nicht die Bank
   const rolle = appRoute.useRouteContext().user.role;
@@ -44,7 +46,7 @@ export function Payments({
       <h2 id="payments-heading">Zahlungen</h2>
       {payments.length === 0 && <KeineZahlung rolle={rolle} />}
       <ZahlungZeilen zahlungen={payments} rolle={rolle} />
-      {open > 0 && (cashable || zahlungVonHand) && (
+      {open > 0 && (cashable || zahlungVonHand || ratenMoeglich) && (
         <div className="actions">
           {cashable && (
             <Link className="btn" to="/kasse" search={{ rechnung: invoiceId }}>
@@ -54,6 +56,11 @@ export function Payments({
           {zahlungVonHand && (
             <Link className="btn" to="/bank" search={{ rechnung: invoiceId }}>
               Zahlung von Hand eintragen
+            </Link>
+          )}
+          {ratenMoeglich && (
+            <Link className="btn" to="/rechnungen/$id/raten" params={{ id: invoiceId }}>
+              Ratenzahlung vereinbaren
             </Link>
           )}
         </div>
@@ -67,44 +74,40 @@ export type WriteOffRow = Awaited<ReturnType<typeof getInvoiceDetail>>["writeOff
 /**
  * Rest ausbuchen (§ 17 UStG): Skonto, das der Kunde abgezogen hat, oder ein Forderungsausfall, etwa bei Insolvenz.
  * Mindert Erlöse und Umsatzsteuer; mit einer Zahlung zusammen geht es im Bankabgleich („Rest als Skonto“). Selten, deshalb
- * eingeklappt mit dem offenen Betrag in der Überschrift (DESIGN.md, Felder; #2113); die Ausbuchungen stehen offen darüber.
+ * ein eingeklappter Abschnitt mit dem offenen Betrag in der Überschrift (`RestAusbuchen`, #2113); die Ausbuchungen stehen in
+ * einer eigenen Karte. Zwei Meldungen: Die zum Aufheben gehört in die Karte, die zum Ausbuchen ins Formular, solange es noch steht.
  */
-export function WriteOffs({
-  invoiceId,
-  open,
+export const useAusbuchen = () => ({ zeilen: useAction(), formular: useAction() });
+
+export type Ausbuchen = ReturnType<typeof useAusbuchen>;
+
+export function Ausbuchungen({
   ausbuchbar,
   writeOffs,
+  aktionen: { zeilen, formular },
 }: {
-  invoiceId: string;
-  open: number;
   /** Offen, gemindert um offene Korrekturen (#2136): so viel lässt sich höchstens ausbuchen */
   ausbuchbar: number;
   writeOffs: WriteOffRow[];
+  aktionen: Ausbuchen;
 }) {
-  // Getrennt: Eine Meldung zum Aufheben gehört in die Karte, die zum Ausbuchen ins Formular, solange es noch steht
-  const zeilen = useAction();
-  const formular = useAction();
+  if (writeOffs.length === 0) return null;
   return (
-    <>
-      {writeOffs.length > 0 && (
-        <section className="card" aria-labelledby="writeoffs-heading">
-          <h2 id="writeoffs-heading">Ausbuchungen</h2>
-          <WriteOffRows
-            writeOffs={writeOffs}
-            busy={zeilen.busy || formular.busy}
-            run={(work) => {
-              // Nach dem Aufheben gilt „Ausgebucht.“ nicht mehr, auch nicht im Formular, das dann wieder erscheint
-              formular.setNotice(null);
-              return zeilen.run(work);
-            }}
-          />
-          <NoticeBanner notice={zeilen.notice} />
-          {/* Ohne Formular steht „Ausgebucht.“ hier, auch wenn eine offene Korrektur die Rechnung noch offen hält (#2136) */}
-          {ausbuchbar <= 0 && <NoticeBanner notice={formular.notice} />}
-        </section>
-      )}
-      {ausbuchbar > 0 && <RestAusbuchen invoiceId={invoiceId} open={ausbuchbar} gemindert={ausbuchbar < open} action={formular} />}
-    </>
+    <section className="card" aria-labelledby="writeoffs-heading">
+      <h2 id="writeoffs-heading">Ausbuchungen</h2>
+      <WriteOffRows
+        writeOffs={writeOffs}
+        busy={zeilen.busy || formular.busy}
+        run={(work) => {
+          // Nach dem Aufheben gilt „Ausgebucht.“ nicht mehr, auch nicht im Formular, das dann wieder erscheint
+          formular.setNotice(null);
+          return zeilen.run(work);
+        }}
+      />
+      <NoticeBanner notice={zeilen.notice} />
+      {/* Ohne Formular steht „Ausgebucht.“ hier, auch wenn eine offene Korrektur die Rechnung noch offen hält (#2136) */}
+      {ausbuchbar <= 0 && <NoticeBanner notice={formular.notice} />}
+    </section>
   );
 }
 
@@ -168,7 +171,7 @@ function WriteOffRows({ writeOffs, busy, run }: { writeOffs: WriteOffRow[]; busy
  * Formular zum Ausbuchen, zugeklappt. Abgeschickt wird es nur aufgeklappt, denn der Knopf steht darin; ein Fehler am Feld
  * erscheint also nie im zugeklappten Abschnitt
  */
-function RestAusbuchen({
+export function RestAusbuchen({
   invoiceId,
   open,
   gemindert,
@@ -209,6 +212,7 @@ function RestAusbuchen({
       kurz={`${gemindert ? "Nach Korrekturen" : "Offen"}: ${formatEuro(open)}`}
       offen={offen}
       onOffen={setOffen}
+      ebene={2}
     >
       <form ref={pruefung.form} noValidate className="stack" style={{ gap: 10 }} onSubmit={onSubmit}>
         <p className="small muted" style={{ margin: 0 }}>

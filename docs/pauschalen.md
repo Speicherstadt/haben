@@ -17,7 +17,7 @@ Unter **Pauschalen** trägst du Betriebsausgaben ein, für die es keine Rechnung
 
 Pauschalen gibt es nur im Einzelunternehmen; bei einer GbR, GmbH oder UG fehlen sie im Menü (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)). Haben bucht jede Pauschale sofort als Ausgabe an Privateinlage, weil du sie privat getragen hast. Ein „Bezahlt am“ gibt es nur an privat bezahlten Belegen ([Belege bezahlen](belege-bezahlen.md#bezahlung)). In der [Anlage EÜR](jahreserklaerung.md) landet sie in der passenden Zeile.
 
-Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenliste. Das Finanzamt kann danach fragen. Die Eingabe in Haben ist der Eigenbeleg.
+Halte fest, wann du wo warst, zum Beispiel im Kalender oder im [Fahrtenbuch](fahrtenbuch.md). Das Finanzamt kann danach fragen. Die Eingabe in Haben ist der Eigenbeleg.
 
 ## Homeoffice-Tagespauschale
 
@@ -64,7 +64,9 @@ Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, a
 
 ### Jahresaufstellung für den Steuerberater
 
-In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, die Zeile zur Anlage EÜR, den USt-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
+In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Die Datei heißt `Jahresaufstellung-Arbeitszimmer-<Jahr>-<Firma>.pdf`, mit dem heutigen Namen aus den Firmendaten.
+
+Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, die Zeile zur Anlage EÜR, den USt-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
 
 Die **Jahresübersicht** sortiert sachlich nach Kostenart: Miete, Betriebskosten und Heizung, Gutschrift Betriebskosten und Heizung, Nachzahlung Betriebskosten und Heizung, Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser, Gutschrift Frischwasser, Abwasser, Gutschrift Abwasser), danach die übrigen alphabetisch. Die Summenzeile bleibt unten.
 
@@ -245,4 +247,4 @@ Eine falsche Eingabe hebst du mit **Stornieren** auf. Die Rückfrage nennt Datum
 - Das Original bleibt durchgestrichen stehen.
 - Danach trägst du die Pauschale richtig neu ein.
 
-Ändern oder Löschen geht nicht (GoBD). Ein Datum bzw. bei Homeoffice und Wegen zur Betriebsstätte ein Monat in der Zukunft ist nicht möglich. Im [Jahresarchiv](auswertungen.md) stehen die Pauschalen mit allen Angaben außer der Kostenstelle in `pauschalen/pauschalen.csv`.
+Ändern oder Löschen geht nicht (GoBD). Ein Datum bzw. bei Homeoffice und Wegen zur Betriebsstätte ein Monat in der Zukunft ist nicht möglich. Im [Jahresarchiv](exporte.md#jahresexport) stehen die Pauschalen mit allen Angaben und der KOST1 in `pauschalen/pauschalen.csv`.

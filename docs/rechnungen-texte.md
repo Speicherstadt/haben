@@ -20,19 +20,36 @@ Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einric
 - Unten in der Liste legst du mit **Neuen Artikel anlegen** bzw. **„…“ als neuen Artikel anlegen** einen Artikel an, ohne den Entwurf zu verlassen.
 - **Als Artikel speichern** im Menü `⋯` einer Position legt sie im Katalog an.
 - **Einstellungen › Import** übernimmt Artikel aus einer Datei (**Was importieren?** „Artikel“), etwa aus Lexware Office ([CSV-Import](csv-import.md#artikel)).
-- Änderungen am Katalog wirken nur auf neue Positionen. Nicht mehr gebrauchte Artikel archivierst du. Über der Liste suchst du nach Bezeichnung, Nummer oder Text. **Archiviert** zeigt die abgelegten Artikel.
+- Änderungen am Katalog wirken nur auf neue Positionen; offene [Zeiteinträge mit Artikel](leistungen.md#sätze-aus-artikeln) rechnen mit dem aktuellen Stand ab. Nicht mehr gebrauchte Artikel archivierst du. Über der Liste suchst du nach Bezeichnung, Nummer oder Text. **Archiviert** zeigt die abgelegten Artikel.
 
 In der Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) wählst du Artikel genauso. Neue Artikel legst du dort nicht an.
+
+### Bild für Angebote {#artikelbild}
+
+Unter **Bild für Angebote** gibst du dem Artikel ein Bild, das im [Angebot](angebote.md#artikelbilder) unter der Bezeichnung steht. Wähle ein PNG oder JPEG und speichere den Artikel. Ein großes Foto verkleinert Haben auf höchstens 800 Pixel je Seite; Aufnahmeort und andere Angaben aus der Datei speichert Haben nicht mit. Ein neues Bild ersetzt das alte, **Bild entfernen** löscht es, beides beim Speichern. **Als Artikel speichern** nimmt das Bild der Position nicht mit.
 
 ### Rabatte je Kunde
 
 Öffne den Artikel und wähle unter **Rabatte je Kunde** den Knopf **Rabatt hinzufügen**. Wähle den Kunden und trage z. B. `10 %` oder `5,00` ein. Mit dem Papierkorb neben dem Rabatt entfernst du ihn. Bei inaktiven Kunden siehst du Namen und Rabatt. Den Rabatt kannst du nur entfernen. Speichere den Artikel.
 
-Beim Einfügen in eine Rechnung, ein Angebot oder eine direkte Auftragsbestätigung übernimmt Haben den [Positionsrabatt](rechnungen.md#rabatte) für den gewählten Kunden. Ein fester Rabatt gilt je Einheit, netto oder brutto wie der Artikel. Er darf den Einzelpreis auch nach einer Preissenkung nicht übersteigen. Für drei Stunden mit 5 € Rabatt je Stunde stehen bei gleicher Preisart 15 € an der Position. Änderst du die Menge, passt Haben den Betrag an, bis du den Rabatt überschreibst oder löschst. Öffnest du einen gespeicherten Entwurf erneut, gilt der gespeicherte Betrag für die ganze Position.
+Beim Einfügen in eine Rechnung, ein Angebot oder eine direkte Auftragsbestätigung übernimmt Haben den [Positionsrabatt](rechnungen.md#rabatte) für den gewählten Kunden, ebenso beim [Abrechnen von Zeiteinträgen](leistungen.md#abrechnen). Ein fester Rabatt gilt je Einheit, netto oder brutto wie der Artikel. Er darf den Einzelpreis auch nach einer Preissenkung nicht übersteigen. Für drei Stunden mit 5 € Rabatt je Stunde stehen bei gleicher Preisart 15 € an der Position. Änderst du die Menge, passt Haben den Betrag an, bis du den Rabatt überschreibst oder löschst. Öffnest du einen gespeicherten Entwurf erneut, gilt der gespeicherte Betrag für die ganze Position.
 
 Wechselst du im Entwurf den Kunden, behalten eingefügte Positionen ihren Rabatt.
 
 Wiederkehrende Rechnungen haben keinen Positionsrabatt. Gilt für den Kunden ein Rabatt, steht in der Vorlage der volle Einzelpreis, und ein Hinweis unter der Position nennt den Rabatt und den Einzelpreis danach. Soll er gelten, trag diesen Preis ein.
+
+### Pflichtfelder
+
+Braucht jede Rechnung über einen Artikel eine bestimmte Angabe, etwa die Seriennummer eines verkauften Geräts, legst du sie am Artikel fest: Trag eine **Artikelnummer** ein, wähle unter **Pflichtfelder** den Knopf **Pflichtfeld hinzufügen** und gib den Namen ein, z. B. `Seriennummer`. Je Artikel gehen bis zu 10.
+
+- Jede Rechnungsposition mit dieser Artikelnummer zeigt das Feld unter der Bezeichnung. Auf der Rechnung und in der E-Rechnung steht die Angabe als Zeile „Seriennummer: ABC123“ unter der Beschreibung. Schreibst du die Zeile dort selbst, muss die Angabe direkt hinter dem Doppelpunkt stehen, nicht darunter.
+- Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api.md#festschreiben-und-versenden).
+- Auch eine [Abschlagsrechnung](rechnungen.md#abschlags--und-schlussrechnung) mit dieser Artikelnummer verlangt die Angabe, also schon vor der Lieferung. Kennst du sie noch nicht, trag den Abschlag als Position ohne Artikelnummer ein.
+- Verkaufst du mehrere Geräte, leg je Gerät eine Position an (**⋯ → Duplizieren**) oder trag bei Menge 2 beide Nummern mit Komma ein. **Duplizieren** und **Kopieren** übernehmen die Angaben nicht.
+- Angebote, Auftragsbestätigungen und Lieferscheine fragen nicht danach. Kommt die Beschreibung von dort in die Rechnung, füllt eine Zeile „Seriennummer: ABC123“ darin das Feld. Ergänzt du sie erst am Lieferschein, nimm die [Rechnung aus Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen).
+- Die Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen), die aktiv ist und sofort festschreibt, speicherst du nur mit allen Angaben. Kommt ein Pflichtfeld erst später an den Artikel, bleiben ihre Rechnungen als Entwurf stehen, bis du die Angabe in der Vorlage ergänzt; die Vorlage nennt den Grund.
+
+Der Name steht auch auf englischen Belegen so, wie du ihn eingibst. Haben mehrere Artikel dieselbe Nummer, zählt der mit derselben Bezeichnung; passt keine, fragt die Position die Felder aller ab. Archivierte Artikel verlangen nichts. Änderst du die Artikelnummer am Artikel, verlangen offene Entwürfe und Vorlagen mit der alten Nummer die Angabe nicht mehr und lassen sich ohne sie festschreiben, bis du dort die neue Nummer einträgst.
 
 ## Eigene Einheiten
 
@@ -91,30 +108,36 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 
 ### Platzhalter
 
-Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#per-e-mail-versenden). In Einleitung und Schluss einer Mahnung gilt nur `{ansprechpartner}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
+Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#vorlagen). In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundennummer}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
 
 So setzt du einen ein:
 
 - **{ } Platzhalter** rechts über dem Feld öffnet die Platzhalter, die dieses Feld kennt, nach Gruppen. Im Beleg steht neben jedem sein Wert, etwa die Fälligkeit, ohne Wert „noch leer“. Ein Klick setzt ihn an die Stelle, an der du zuletzt im Feld warst.
 - Tippst du `{`, erscheint dieselbe Liste an der Schreibmarke. Weitere Buchstaben filtern, `Enter` oder `Tab` setzt ein und schließt die Klammer, `Esc` lässt das Getippte stehen.
-- Einen Platzhalter, den das Feld nicht kennt, nennt ein Hinweis unter dem Feld. Haben lässt ihn als Text stehen, speichern kannst du trotzdem.
+- Bei Textbausteinen sowie im Kopf- und Fußtext weist Haben unter dem Feld auf unbekannte Platzhalter hin. Du kannst den Text trotzdem speichern.
 
 | Platzhalter | Wert | gilt in |
 | --- | --- | --- |
 | `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur, Gutschrift (eine [erhaltene](rechnungen.md#erhaltene-gutschrift)) bzw. Angebot | Textbaustein, E-Mail |
 | `{nummer}` | Nummer des Belegs; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Textbaustein, E-Mail |
-| `{datum}` | Rechnungs- bzw. Angebotsdatum | Textbaustein, E-Mail |
-| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen | Textbaustein, E-Mail |
+| `{datum}` | Rechnungs- bzw. Angebotsdatum, bei der [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) der Tag des Versands | Textbaustein, E-Mail |
+| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen, bei der Übersicht die Summe je Währung, bei der Ratenzahlung die Summe der Raten | Textbaustein, E-Mail |
 | `{faellig}` | Fälligkeit (nur Rechnung) | Textbaustein, E-Mail |
 | `{gueltig}` | gültig bis (nur Angebot) | Textbaustein, E-Mail |
 | `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Textbaustein, E-Mail |
 | `{marke}` | Marke aus dem [Markenprofil](beleggestaltung.md#markenprofile) des Belegs, ohne Marke dein Firmenname | E-Mail |
+| `{kundennummer}` | Kundennummer aus dem Beleg, bei Mahnungen aus der Rechnung. Fehlt die Nummer im Beleg, bleibt der Wert leer. | Textbaustein, Mahnung, E-Mail, **Einstellungen › Belegtexte › Zahlung per Überweisung** |
 | `{ansprechpartner}` | Name des am Beleg gewählten Ansprechpartners beim Kunden. Mahnungen übernehmen ihn aus der Rechnung. Ohne Auswahl bleibt der Wert leer. | Textbaustein, Mahnung, E-Mail |
 | `{anrede}` | Persönliche Anrede der am Beleg gewählten Person, so wie du sie am [Ansprechpartner](kontakte.md#ansprechpartner) eingetragen hast, etwa „Sehr geehrte Frau Muster“. Ohne gewählte Person gilt die Anrede am [Kontakt](kontakte.md). Ist dort oder an der gewählten Person keine eingetragen, steht „Guten Tag“; Haben leitet sie nie aus dem Namen ab. | Textbaustein |
 | `{leistungszeitraum}` | Leistungszeitraum oder Leistungsdatum | Textbaustein |
 | `{iban}`, `{bic}` | IBAN und BIC des [Zahlungskontos](rechnungen-zahlung.md#zahlungskonto) der Rechnung | Textbaustein |
 | `{zahlbar}` | „, zahlbar bis zum …“ samt Skontofristen bei Rechnungen mit positivem Betrag und Zahlungsart Überweisung; bei Lastschrift und „Bereits bezahlt“ leer | E-Mail |
+| `{zahlungslink}` | [Zahlungslink](rechnungen-zahlung.md#zahlungslink) mit eingesetztem Betrag, immer der gerade in den Firmendaten eingetragene; leer, wo es [keinen gibt](rechnungen-zahlung.md#zahlungslink), und in der Rechnungsmail bei Lastschrift, „Bereits bezahlt“, Storno, Korrektur und Abtretung | E-Mail (Rechnung, Mahnung) |
 | `{absender}` | Name der Person, die das Versandformular öffnet. Bei automatischem Versand, ohne Namen oder mit einer E-Mail-Adresse als Namen bleibt der Wert leer. | E-Mail |
 | `{stufe}`, `{frist}` | Mahnstufe und neue Zahlungsfrist (nur Mahnungen) | E-Mail |
+| `{anzahl}` | Anzahl der offenen Rechnungen (Übersicht offener Rechnungen) bzw. der Raten ([Ratenzahlung](rechnungen-zahlung.md#ratenzahlung)) | E-Mail |
+| `{termin}` | Termin der ersten Rate (nur Ratenzahlung) | E-Mail |
+
+Die Vorlage der Übersicht offener Rechnungen kennt nur `{datum}`, `{betrag}`, `{anzahl}`, `{kunde}`, `{firma}`, `{marke}` und `{absender}`.
 
 Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Mit `{anrede}, vielen Dank für Ihren Auftrag.` beginnt die Einleitung für Frau Muster mit „Sehr geehrte Frau Muster, vielen Dank für Ihren Auftrag.“ Wechselst du im Entwurf den Ansprechpartner, wechselt die Anrede mit. In wiederkehrenden Rechnungen gilt die Person aus der Vorlage, ohne sie die Anrede am Kontakt. Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene.

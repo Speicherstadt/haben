@@ -1,4 +1,4 @@
-import { discountColumns } from "@haben/core";
+import { arbeitsanteilColumns, discountColumns } from "@haben/core";
 import { lineLayout } from "./draft-line.ts";
 import type { LineInput } from "./draft-schema.ts";
 import type { Invoice } from "./invoices.ts";
@@ -23,10 +23,13 @@ export function lineRows(invoice: Pick<Invoice, "id" | "orderConfirmationId" | "
     deductionOf: line.deductionOf ?? null,
     kost1Id: line.kost1Id ?? null,
     kost2Id: line.kost2Id ?? null,
+    ownAccountId: line.kaution ? null : (line.ownAccountId ?? null),
     ...discountColumns(line.discount),
     arbeitskosten: line.arbeitskosten ?? false,
+    ...arbeitsanteilColumns(line.arbeitsanteil),
     ...lineLayout(line),
     confirmationPosition: withConfirmation(line) ? (line.confirmationPosition ?? null) : null,
     deliveryNoteId: line.deliveryNoteId ?? null,
+    kaution: line.kaution || null,
   }));
 }

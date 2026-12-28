@@ -9,6 +9,7 @@ export { searchPostfachDocuments, type PostfachDocumentHit } from "./search.ts";
 export {
   bankChangeIssues,
   bankChangeSchema,
+  gewinnImJahr,
   listMessages,
   messageIssues,
   messageSchema,
@@ -24,6 +25,7 @@ export {
   ueberfaelligeFristen,
   type Frist,
 } from "./fristen.ts";
+export { naheVertragsfristen } from "./fristen-vertraege.ts";
 export {
   calendarTokenActive,
   calendarTokenStatus,
@@ -46,3 +48,4 @@ export {
 } from "./postfach.ts";
 export { erledigtStand, erledigtVermerken, type ErledigtArt, type ErledigtStand } from "./postfach-erledigt.ts";
 export { runDueFristenMails } from "./fristen-mail.ts";
+export { letzteEstVorauszahlung } from "./letzte-vorauszahlung.ts";

@@ -5,6 +5,7 @@ import {
   CONTACT_FIELDS,
   contactCandidates,
   contactKeys,
+  planContacts,
   planRows,
   type ColumnMapping,
   type CsvTable,
@@ -15,7 +16,7 @@ import {
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/index.ts";
 import { schema } from "../../db/index.ts";
-import { articleInputSchema, insertArticle, updateImportedArticle } from "./articles.ts";
+import { ArticleError, articleInputSchema, insertArticle, updateImportedArticle } from "./articles.ts";
 import type { Article, ArticleInput, articlePatchSchema } from "./articles.ts";
 import { lockLedgerAccounts, markReservedPlan } from "./reserved-ledger-accounts.ts";
 import { listUnits } from "./units.ts";
@@ -68,7 +69,7 @@ export async function planContactImport(q: Db | Tx, table: CsvTable, mapping: Co
     validated(row, (c) => contactSchema.safeParse({ ...c, defaultFormat: null, language: "de" }), CONTACT_FIELDS),
   );
   // Erst Dubletten, dann freigehaltene Nummern: Eine Zeile zu einem vorhandenen Kontakt bleibt eine Dublette
-  return markReservedPlan(q, planRows(candidates, await contactKeysInStock(q)));
+  return markReservedPlan(q, planContacts(candidates, await contactKeysInStock(q)));
 }
 
 /**
@@ -232,6 +233,11 @@ export async function applyArticleUpdateImport(tx: Tx, rows: readonly ArticleImp
     rows.flatMap((row) => (row.status === "neu" ? [row.value] : [])),
   );
   const changed = rows.filter((row) => row.status === "geaendert");
-  for (const row of changed) await updateImportedArticle(tx, row.value.id, row.value.input);
+  for (const row of changed) {
+    await updateImportedArticle(tx, row.value.id, row.value.input).catch((error: unknown) => {
+      // Scheitert ein Artikel, kommt keiner dazu; die Meldung nennt, welcher es war
+      throw error instanceof ArticleError ? new ArticleError(`Zeile ${row.line}, ${row.title}: ${error.message}`) : error;
+    });
+  }
   return { created, updated: changed.length };
 }

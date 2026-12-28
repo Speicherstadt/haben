@@ -1,11 +1,12 @@
-import { compactIban } from "@haben/core";
+import { bekannteIbans } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { supplierSuggestion } from "./lieferantenvorschlag.ts";
 
-/** Von der KI gelesene IBAN, die von der des Kontakts abweicht; beide ohne Leerzeichen */
+/** Von der KI gelesene IBAN, die der Kontakt nicht kennt; alle ohne Leerzeichen */
 export interface KiIbanAbweichung {
-  kontaktIban: string;
+  /** Aktive Bankverbindungen des Kontakts, die bevorzugte zuerst (#915) */
+  kontaktIbans: string[];
   geleseneIban: string;
   /** Wörtlicher Ausschnitt des Belegs, in dem die IBAN steht, wenn die KI ihn nennt */
   fundstelle: string | null;
@@ -13,8 +14,8 @@ export interface KiIbanAbweichung {
 
 /**
  * Der Beleg, dessen Auslesung gilt: er selbst, nach „Neu erfassen“ (reenterDocument) der stornierte Vorgänger, auch über
- * mehrere Schritte. Die Neuerfassung nutzt dieselbe Datei, aber ohne deren Auslesung; liest die KI sie neu aus, gilt die
- * neue. `union` statt `union all` beendet die Suche auch, falls sich Belege im Kreis ersetzen.
+ * mehrere Schritte. Die Neuerfassung nutzt dieselbe Datei, aber ohne die Auslesung der KI; liest die KI sie neu aus, gilt
+ * die neue. `union` statt `union all` beendet die Suche auch, falls sich Belege im Kreis ersetzen.
  */
 async function belegMitAuslesung(documentId: string): Promise<string | null> {
   const [zeile] = await db.execute<{ id: string }>(sql`with recursive kette(id, vorgaenger, ausgelesen) as (
@@ -33,15 +34,15 @@ async function belegMitAuslesung(documentId: string): Promise<string | null> {
  */
 export async function kiIbanAbweichung(documentId: string): Promise<KiIbanAbweichung | null> {
   const [kontakt] = await db
-    .select({ iban: schema.contacts.iban })
+    .select({ iban: schema.contacts.iban, bankverbindungen: schema.contacts.bankverbindungen })
     .from(schema.documents)
     .innerJoin(schema.contacts, eq(schema.contacts.id, schema.documents.supplierContactId))
     .where(eq(schema.documents.id, documentId));
-  const kontaktIban = compactIban(kontakt?.iban ?? "");
-  if (kontaktIban === "") return null;
+  const kontaktIbans = bekannteIbans(kontakt ?? {});
+  if (kontaktIbans.length === 0) return null;
   const quelle = await belegMitAuslesung(documentId);
   if (!quelle) return null;
   const { iban: gelesen } = await supplierSuggestion(quelle);
-  if (gelesen?.source !== "ki" || !gelesen.valid || gelesen.iban === kontaktIban) return null;
-  return { kontaktIban, geleseneIban: gelesen.iban, fundstelle: gelesen.fundstelle };
+  if (gelesen?.source !== "ki" || !gelesen.valid || kontaktIbans.includes(gelesen.iban)) return null;
+  return { kontaktIbans, geleseneIban: gelesen.iban, fundstelle: gelesen.fundstelle };
 }

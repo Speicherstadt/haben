@@ -81,6 +81,42 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 43: Angabe zur Kasse für die Verfahrensdokumentation (#3378). Eine ältere Datei hat keine; die Instanz behält ihre, eine
 // neue also keine (procedureDetailsSchema in verfahrensdoku/angaben.ts, das Feld ist optional).
 // 44: Monatliche Zähler für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine (#3632). Ältere Dateien starten sie ausgeschaltet.
-// 45: Bestellung und Vertrag am Kontakt als Vorgabe für neue Belege (buyerOrderReference, contractReference, #688). Eine ältere Datei
+// 45: Prozentsatz der Steuer-Rücklage in den persönlichen Angaben (#1629). Eine ältere Datei hat keinen; die Firma bekommt
+// keinen (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
+// 46: Notizen am Kontakt (contactNotes, #2378). Eine ältere Datei hat keine; ihre Kontakte kommen ohne an.
+// 47: Rand links und rechts neben dem Briefpapier am Markenprofil (#665). Eine ältere Datei hat keine; ihre Profile behalten die
+// üblichen Ränder (designWithDefaults in packages/core).
+// 48: Arbeitsanteil am Artikel (arbeitsanteilProzent, arbeitsanteilBetrag, #3620). Eine ältere Datei hat keinen; mit
+// Kennzeichen zählt der ganze Artikel wie bisher (artikelUebernehmen in stammdaten/uebernahme.ts).
+// 49: Pflichtfelder am Artikel (requiredFields, #1142). Eine ältere Datei hat keine; ihre Artikel bekommen keine
+// (articleInputSchema in stammdaten/articles.ts).
+// 50: Vermerk zur E-Rechnung am Lieferanten (eInvoiceExemption, #4058). Eine ältere Datei hat keinen; ihre Kontakte kommen ohne
+// an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
+// 51: Tage vor dem Ablauf eines Angebots in den Firmendaten (quoteReminderDays, #4052). Eine ältere Datei hat keine; die Firma
+// bekommt sieben (firmaErgaenzen in stammdaten/uebernahme.ts). Dazu Mailvorlagen der Art „nachfassen“.
+// 52: Abteilung am Ansprechpartner (abteilung, #3958). Eine ältere Datei hat keine; ihre Personen bekommen eine leere
+// (contactPersonInputSchema in stammdaten/contact-persons.ts).
+// 53: Signatur unter Mails an Kunden mit dem Schalter für das Logo, je Markenprofil eine eigene (#4021). Eine ältere Datei hat
+// keine; die Einstellungen und Profile dieser Instanz behalten ihre (mailCommonSchema in mail/settings.ts, versandSchema in
+// stammdaten/uebernahme-gestaltung.ts).
+// 54: Zusammenfassende Meldung jährlich am Voranmeldungszeitraum (zmJaehrlich, #2717). Eine ältere Datei hat es nicht; es bleibt
+// bei der Meldung je Quartal (frequencySchema in import.ts, das Feld ist optional).
+// 55: Schalter „DATEV-Personenkonten aus Kunden- und Lieferantennummer“ (datevPersonenkontoAusNummer, #4174). Eine ältere
+// Datei hat keinen; die Instanz behält ihren (firmendatenUebernehmen).
+// 56: Zahlungslink und seine Beschriftung in den Firmendaten (#1912). Eine ältere Datei hat keinen; die Firma behält ihren
+// (companySchema in stammdaten/company.ts, die Felder sind optional).
+// 57: Kundenart am Kontakt (kundenart, #781). Eine ältere Datei hat keine; ihre Kunden kommen als „ungeklaert“ an (contactSchema in
+// stammdaten/contact-input.ts, das Feld ist optional).
+// 58: E-Mail-Vorlage „Offene Rechnungen“ (#4060). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz
+// kennt die Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
+// 59: Schalter „Zahlungserinnerungen vorbereiten“ am Kontakt und die Tage bis dahin im Mahnwesen (paymentReminders, reminderAfterDays,
+// #4064). Eine ältere Datei hat beide nicht; ihre Kontakte kommen ausgeschaltet an, die Tage bleiben, wie sie sind.
+// 60: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
+// stammdaten/kontakt-bankverbindungen.ts).
+// 61: E-Mail-Vorlage „Ratenzahlung“ (#4065). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz kennt die
+// Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
+// 62: Eigene Konten auch unter einem Erlöskonto (#1281). Eine ältere Datei hat nur welche unter Ausgabekategorien; eine ältere
+// Instanz kennt die neuen Elternkategorien nicht und lehnt die Datei deshalb an der Version ab.
+// 63: Bestellung und Vertrag am Kontakt als Vorgabe für neue Belege (buyerOrderReference, contractReference, #688). Eine ältere Datei
 // hat sie nicht; ihre Kontakte bekommen keine (contactSchema in stammdaten/contact-input.ts, die Felder sind optional).
-export const SETTINGS_EXPORT_VERSION = 45;
+export const SETTINGS_EXPORT_VERSION = 63;

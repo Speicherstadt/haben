@@ -9,7 +9,7 @@ import { Icon } from "./Icon.tsx";
  * schon beim Laden da, null: Dann soll die Seite nicht springen.
  */
 function useNeueAbweichung(abweichung: KiIbanAbweichung | null): string | null {
-  const paar = abweichung && `${abweichung.kontaktIban} ${abweichung.geleseneIban}`;
+  const paar = abweichung && `${abweichung.kontaktIbans.join(" ")} ${abweichung.geleseneIban}`;
   const [stand, setStand] = useState({ paar, neu: false });
   if (stand.paar !== paar) setStand({ paar, neu: true });
   return stand.neu ? stand.paar : null;
@@ -37,9 +37,11 @@ export function KiIbanHinweis({ abweichung }: { abweichung: KiIbanAbweichung | n
       </p>
       <dl className="facts facts-iban">
         <dt>Im Kontakt</dt>
-        <dd className="mono" translate="no">
-          {gruppierteIban(abweichung.kontaktIban)}
-        </dd>
+        {abweichung.kontaktIbans.map((iban) => (
+          <dd key={iban} className="mono" translate="no" style={{ gridColumn: 2 }}>
+            {gruppierteIban(iban)}
+          </dd>
+        ))}
         <dt>Auf dem Beleg</dt>
         <dd className="mono" translate="no">
           {gruppierteIban(abweichung.geleseneIban)}

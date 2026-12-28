@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { articleDiscount, insertCatalogLine, lineWithArticle } from "./artikel-position.ts";
 import {
-  articleDiscount,
   articleTexts,
-  insertCatalogLine,
   updateEditorLine,
   emptyLine,
   linesInLanguage,
@@ -15,7 +14,7 @@ import {
 
 const zeile = (patch: Partial<ReturnType<typeof emptyLine>>) => ({ ...emptyLine("Std.", 1900), ...patch });
 const gueltig = { description: "Beratung", quantity: "2", unitPrice: "95,00" };
-const ohneFehler = { bezeichnung: null, menge: null, einzelpreis: null, rabatt: null };
+const ohneFehler = { bezeichnung: null, arbeitsanteil: null, menge: null, einzelpreis: null, rabatt: null };
 
 it("rechnet den Betrag je Einheit in die Preisart des Belegs um und lässt einen bearbeiteten Rabatt stehen", () => {
   const artikel = {
@@ -72,6 +71,7 @@ describe("positionsFehler", () => {
   it("nennt je Feld nur dessen Fehler", () => {
     expect(positionsFehler(zeile({ quantity: "0" }))).toEqual({
       bezeichnung: "Bezeichnung fehlt.",
+      arbeitsanteil: null,
       menge: "Menge muss eine Zahl über 0 sein.",
       einzelpreis: "Einzelpreis fehlt.",
       rabatt: null,
@@ -125,16 +125,81 @@ describe("positionsFehler", () => {
   });
 });
 
+describe("Arbeitsanteil einer Position (#3620)", () => {
+  const teils = (patch: Partial<ReturnType<typeof emptyLine>>) => zeile({ ...gueltig, arbeitskosten: true, arbeitsanteil: "60 %", ...patch });
+
+  it("liest Prozent und Betrag je Einheit und gibt beides nach dem Laden wieder ins Feld", () => {
+    expect(parseLine(teils({}))).toMatchObject({ valid: true, arbeitskosten: true, arbeitsanteil: { kind: "prozent", value: 6000 } });
+    const betrag = parseLine(teils({ arbeitsanteil: "24,00" }));
+    expect(betrag).toMatchObject({ valid: true, arbeitsanteil: { kind: "betrag", value: 2400 } });
+    expect(toLineState(betrag)).toMatchObject({ arbeitskosten: true, arbeitsanteil: "24,00" });
+    expect(toLineState(parseLine(teils({}))).arbeitsanteil?.replace(/\s/g, " ")).toBe("60 %");
+    expect(toLineState(parseLine(zeile({ ...gueltig, arbeitskosten: true }))).arbeitsanteil).toBeNull();
+  });
+
+  it("ohne Kennzeichen zählt kein Anteil, auch wenn im Feld noch einer steht", () => {
+    expect(parseLine(teils({ arbeitskosten: false, arbeitsanteil: "abc" }))).toMatchObject({ valid: true, arbeitsanteil: null });
+    expect(positionsFehler(teils({ arbeitskosten: false, arbeitsanteil: "abc" })).arbeitsanteil).toBeNull();
+  });
+
+  it("verlangt bei „Teils Arbeit“ einen lesbaren Anteil bis zum Einzelpreis", () => {
+    const fehler = (arbeitsanteil: string, unitPrice = "95,00") => {
+      const line = teils({ arbeitsanteil, unitPrice });
+      const meldung = positionsFehler(line).arbeitsanteil;
+      // Was am Feld gemeldet wird, zählt auch nicht zur Summe
+      expect(parseLine(line).valid).toBe(meldung === null);
+      return meldung;
+    };
+    expect(fehler("60 %")).toBeNull();
+    expect(fehler("95,00")).toBeNull();
+    expect(fehler("95,00", "-95,00")).toBeNull();
+    expect(fehler("")).toBe("Arbeitsanteil fehlt.");
+    expect(fehler("  ")).toBe("Arbeitsanteil fehlt.");
+    for (const falsch of ["abc", "0", "101 %", "-5,00"]) expect(fehler(falsch)).toBe("Arbeitsanteil muss ein Prozentsatz bis 100 % oder ein Betrag sein.");
+    expect(fehler("95,01")).toBe("Der Arbeitsanteil ist höher als der Einzelpreis.");
+    // Fehlt der Einzelpreis, meldet nur er etwas
+    expect(positionsFehler(teils({ arbeitsanteil: "24,00", unitPrice: "" })).arbeitsanteil).toBeNull();
+  });
+
+  it("übernimmt die Vorgabe des Artikels und rechnet einen Betrag wie den Preis in die Preisart des Belegs um", () => {
+    const artikel = {
+      id: "a",
+      number: "RWM",
+      description: "Rauchwarnmelder mit Montage",
+      detail: "",
+      descriptionEn: "",
+      detailEn: "",
+      unit: "Stk.",
+      unitPrice: 4760,
+      taxRate: 1900,
+      priceIncludesTax: true,
+      arbeitskosten: true,
+      arbeitsanteil: { kind: "betrag" as const, value: 2856 },
+      requiredFields: [],
+    };
+    const eingefuegt = (patch: object, mode: "netto" | "brutto" | null) => lineWithArticle(zeile({}), { ...artikel, ...patch }, "", "de", mode, null);
+    expect(eingefuegt({}, "brutto")).toMatchObject({ unitPrice: "47,60", arbeitskosten: true, arbeitsanteil: "28,56" });
+    expect(eingefuegt({}, "netto")).toMatchObject({ unitPrice: "40,00", arbeitsanteil: "24,00" });
+    expect(eingefuegt({}, null)).toMatchObject({ unitPrice: "47,60", arbeitsanteil: "28,56" });
+    expect(eingefuegt({ arbeitsanteil: { kind: "prozent", value: 6000 } }, "netto").arbeitsanteil?.replace(/\s/g, " ")).toBe("60 %");
+    expect(eingefuegt({ arbeitsanteil: null }, "netto").arbeitsanteil).toBeNull();
+    // Der Artikel ersetzt auch einen Anteil, der schon in der Position stand
+    expect(lineWithArticle(teils({}), { ...artikel, arbeitskosten: false, arbeitsanteil: null }, "", "de", "netto", null).arbeitsanteil).toBeNull();
+  });
+});
+
 describe("positionenFehler", () => {
   it("gibt je Position und Feld einen eigenen Schlüssel für useSubmitCheck", () => {
     const erste = zeile({ ...gueltig, unitPrice: "" });
     const zweite = zeile({ quantity: "0", unitPrice: "10" });
     expect(positionenFehler([erste, zweite])).toEqual({
       [`pos-${erste.key}-bezeichnung`]: null,
+      [`pos-${erste.key}-arbeitsanteil`]: null,
       [`pos-${erste.key}-menge`]: null,
       [`pos-${erste.key}-einzelpreis`]: "Einzelpreis fehlt.",
       [`pos-${erste.key}-rabatt`]: null,
       [`pos-${zweite.key}-bezeichnung`]: "Bezeichnung fehlt.",
+      [`pos-${zweite.key}-arbeitsanteil`]: null,
       [`pos-${zweite.key}-menge`]: "Menge muss eine Zahl über 0 sein.",
       [`pos-${zweite.key}-einzelpreis`]: null,
       [`pos-${zweite.key}-rabatt`]: null,
@@ -157,7 +222,7 @@ describe("Artikeltexte nach der Sprache des Belegs (#2150)", () => {
 });
 
 describe("Sprache wechseln: Positionen aus dem Katalog nehmen die Texte der neuen Sprache (#2150)", () => {
-  const artikel = { number: "B-01", description: "Beratung", detail: "Konzeption", descriptionEn: "Consulting", detailEn: "Concept" };
+  const artikel = { number: "B-01", description: "Beratung", detail: "Konzeption", descriptionEn: "Consulting", detailEn: "Concept", requiredFields: [] };
   const position = (patch: Partial<ReturnType<typeof emptyLine>>) => zeile({ itemNumber: "B-01", description: "Beratung", detail: "Konzeption", ...patch });
 
   it("tauscht unveränderte Positionen hin und zurück, Menge und Preis bleiben", () => {
@@ -218,5 +283,40 @@ describe("Positionen zu 0,00 € (#2430)", () => {
     expect(nullPosition(geparst("0,001", "4,99"))).toBe(true); // 0,499 Cent → 0
     expect(nullPosition(geparst("0,001", "5,00"))).toBe(false); // 0,5 Cent → 1 Cent
     expect(nullPosition(geparst("0,001", "-5,00"))).toBe(false); // −0,5 Cent → −1 Cent
+  });
+});
+
+describe("Kaution (#1664)", () => {
+  const kaution = { ...zeile({ ...gueltig, unitPrice: "200,00", discount: "5 %", arbeitskosten: true }), kaution: true };
+
+  it("rechnet mit 0 %, ohne Rabatt und Arbeitskosten; der Steuersatz bleibt für den Weg zurück stehen", () => {
+    expect(parseLine(kaution)).toMatchObject({ kaution: true, taxRate: 0, discount: null, arbeitskosten: false, valid: true });
+    // Auch ein Rabatt, den man an einer Kaution nicht mehr ändern kann, darf das Speichern nicht aufhalten
+    expect(positionsFehler({ ...kaution, discount: "abc" }).rabatt).toBeNull();
+    expect(parseLine({ ...kaution, discount: "abc" }).valid).toBe(true);
+    // Zurück zur Leistung ist alles wieder da
+    expect(parseLine({ ...kaution, kaution: false })).toMatchObject({ taxRate: 1900, discount: { kind: "prozent", value: 500 }, arbeitskosten: true });
+    expect(parseLine({ ...kaution, kaution: false })).not.toHaveProperty("kaution");
+  });
+
+  it("bleibt nach Speichern und Öffnen eine Kaution", () => {
+    const { valid: _valid, discountError: _error, ...gespeichert } = parseLine(kaution);
+    expect(toLineState(gespeichert).kaution).toBe(true);
+  });
+
+  it("ein Artikel aus dem Katalog macht daraus keine Leistung", () => {
+    const artikel = {
+      number: "K-1",
+      description: "Kaution Lastenrad",
+      unit: "Stk.",
+      unitPrice: 20_000,
+      taxRate: 1900,
+      priceIncludesTax: false,
+      arbeitskosten: true,
+    };
+    const line = lineWithArticle(kaution, { detail: "", discounts: [], requiredFields: [], ...artikel } as never, "", "de", "netto", null);
+    expect(parseLine(line)).toMatchObject({ kaution: true, taxRate: 0, discount: null, arbeitskosten: false });
+    // Mit Bruttopreisen bleibt der Betrag stehen: Auf eine Kaution kommt keine Umsatzsteuer
+    expect(lineWithArticle(kaution, { detail: "", discounts: [], requiredFields: [], ...artikel } as never, "", "de", "brutto", null).unitPrice).toBe("200,00");
   });
 });

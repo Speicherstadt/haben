@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { ohneTrigger, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /** Jede Abfrage der App, solange `abfragen` eine Liste ist */
 const mitschrift = vi.hoisted(() => ({ abfragen: null as string[] | null }));
@@ -21,7 +21,16 @@ const ID2 = "00000000-0000-4000-8000-000000000002";
  * Tabelle, gehört sie in jahreMitDaten (vollexport-jahre.ts) oder mit Grund hierher.
  */
 const OHNE_EIGENES_JAHR = {
-  "Stand beim Export, in jedem Archiv gleich": ["contacts", "contact_tags", "contact_versions", "gbr_partners", "own_accounts", "tags"],
+  "Stand beim Export, in jedem Archiv gleich": [
+    "betriebe",
+    "contacts",
+    "contact_tags",
+    "contact_versions",
+    "cost_centers",
+    "gbr_partners",
+    "own_accounts",
+    "tags",
+  ],
   "nur für die Verfahrensdokumentation": [
     "archive_target",
     "backup_status",
@@ -38,6 +47,7 @@ const OHNE_EIGENES_JAHR = {
     "vivid_connections",
   ],
   "gehört zu einer Buchung, einem Beleg, einem Umsatz oder einem Kontoauszug, dessen Jahr zählt": [
+    "bank_duplicate_reviews",
     "bank_manual_entries",
     "bank_manual_entry_references",
     "bank_statement_cancellations",
@@ -54,6 +64,7 @@ const OHNE_EIGENES_JAHR = {
     "legacy_file_states",
     "legacy_payment_states",
   ],
+  "gehört zu einer Fahrt, deren Jahr zählt": ["vehicles"],
   "nur zum Rechnen gelesen": ["accounting_transitions", "iab_abzuege", "sevdesk_accounting_type_decisions", "sevdesk_accounting_types"],
   // Ein Jahr ohne jeden Vorgang hat damit eine Zeile in versionen.csv, sonst nichts; der Start selbst steht im Änderungsprotokoll
   "zählt in jedem Jahr, in dem die Version lief": ["app_versions"],
@@ -100,6 +111,8 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
         values (${ID2}, 'privat.csv', 'y', 'dkb', 0, 0, '2013-01-01', '2013-12-31')`;
       await tx`insert into pauschalen (art, date, description, details, amount, journal_entry_id) values ('kilometer', ${tag(2009)}, 'Fahrt', '{}', 30, ${ID})`;
+      // Gezählte Kasse (#3364) in der Silvesternacht: nach deutscher Zeit schon 2024
+      await tx`insert into cash_counts (counted_at, created_by, pieces, counted, expected) values ('2023-12-31T23:30:00Z', 'test', '[]', 0, 0)`;
       await tx`insert into write_offs (kind, date, amount, invoice_id) values ('forderungsausfall', ${tag(2010)}, 100, ${ID})`;
       await tx`insert into document_settlements (document_id, counter_document_id, date, amount, created_by) values (${ID}, ${ID2}, ${tag(2011)}, 100, 'test')`;
       await tx`insert into invoice_settlements (invoice_id, counter_invoice_id, date, amount, created_by) values (${ID}, ${ID2}, ${tag(2012)}, 100, 'test')`;
@@ -119,13 +132,6 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     for await (const stueck of exporter.exportYear(jahr, NOW)) stuecke.push(stueck);
     return unzipSync(Buffer.concat(stuecke));
   };
-
-  /** Ändert Zeilen, die Trigger und Fremdschlüssel sonst schützen */
-  const ohneTrigger = (work: (tx: postgres.TransactionSql) => Promise<unknown>) =>
-    sql.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await work(tx);
-    });
 
   /** Alle Tabellen, die `work` liest */
   async function gelesen(work: () => Promise<unknown>): Promise<Set<string>> {
@@ -159,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       if ([...eigenes].some(([pfad, zeilen]) => zeilen > (leer.get(pfad) ?? -1))) mitInhalt.push(jahr);
     }
     // Die Zeilen oben sind wirklich im Archiv angekommen
-    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2023, 2026]);
+    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2023, 2024, 2026]);
     const jahre = [...new Set(await auswahl.jahreMitDaten(NOW))].sort((a, b) => a - b);
     // 2025: Das vorige Jahr ist immer dabei, wie beim Download
     expect(jahre).toEqual([...mitInhalt, 2025].sort((a, b) => a - b));
@@ -170,7 +176,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     const auszuege = async () => Buffer.from((await archiv(2013))["bank/kontoauszuege.csv"] ?? []).toString();
     // Ein stornierter Kontoauszug (#2546) verhindert den Ausschluss nicht und folgt im Archiv derselben Regel
     const auszug = "00000000-0000-4000-8000-000000000580";
-    await ohneTrigger(async (tx) => {
+    await ohneTrigger(sql, async (tx) => {
       await tx`insert into bank_statements (id, bank_account_id, filename, sha256, mime_type, period_from, period_to, created_by, locked_at)
         values (${auszug}, ${ID2}, 'privat.pdf', 'p580', 'application/pdf', '2013-03-01', '2013-03-31', 'test', now())`;
       await tx`insert into bank_statement_cancellations (statement_id, created_by) values (${auszug}, 'test')`;
@@ -204,16 +210,17 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
   it("bietet beim Download dieselben Jahre an, die neuesten zuerst, ohne die, die er ablehnt (#3803)", async () => {
     // Ohne Trigger: Sonst stünde im Änderungsprotokoll das Jahr, in dem der Test läuft
     await ohneTrigger(
+      sql,
       (tx) => tx`insert into quotes (status, number, locked_at, issue_date, valid_until, net, tax, gross)
         select 'final', 'Grenze ' || tag, now(), tag, tag, 100, 19, 119 from unnest(array['1999-12-31', '2000-01-01', '2100-12-31', '2101-01-01']::date[]) tag`,
     );
     try {
       expect(await auswahl.jahreMitDaten(NOW)).toEqual(expect.arrayContaining([1999, 2000, 2100, 2101]));
       expect(await auswahl.archivJahre(NOW)).toEqual([
-        2100, 2026, 2025, 2023, 2022, 2016, 2015, 2014, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2005, 2004, 2003, 2002, 2001, 2000,
+        2100, 2026, 2025, 2024, 2023, 2022, 2016, 2015, 2014, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2005, 2004, 2003, 2002, 2001, 2000,
       ]);
     } finally {
-      await ohneTrigger((tx) => tx`delete from quotes where number like 'Grenze %'`);
+      await ohneTrigger(sql, (tx) => tx`delete from quotes where number like 'Grenze %'`);
     }
   });
 
@@ -256,12 +263,13 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       expect(await dazwischen()).toEqual([2018, 2019, 2020]);
       // Ein gebuchtes Jahr nach dem Ende verhindert Haben; stünde es in der Datenbank, hätte es eine Zeile im Archiv
       await ohneTrigger(
+        sql,
         (tx) => tx`insert into leased_vehicle_years (vehicle_id, year, private_use, private_use_vat, entry_id) values (${ID}, 2021, 100, 19, ${ID})`,
       );
       expect(Buffer.from((await archiv(2021))["anlagen/fahrzeuge.csv"]!).toString()).toContain("Bus");
       expect(await dazwischen()).toEqual([2018, 2019, 2020, 2021]);
     } finally {
-      await ohneTrigger((tx) => tx`delete from leased_vehicle_years where vehicle_id = ${ID}`);
+      await ohneTrigger(sql, (tx) => tx`delete from leased_vehicle_years where vehicle_id = ${ID}`);
       await sql`delete from leased_vehicles where id = ${ID}`;
     }
   });
@@ -289,7 +297,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
   });
 
   /** Was die Datenbank zu den Testdaten protokolliert, trägt die echte Uhrzeit und ergäbe ab 2027 das Jahr von selbst */
-  const protokollAufNow = () => ohneTrigger((tx) => tx`update audit_log set at = ${NOW.toISOString()} where at > ${NOW.toISOString()}`);
+  const protokollAufNow = () => ohneTrigger(sql, (tx) => tx`update audit_log set at = ${NOW.toISOString()} where at > ${NOW.toISOString()}`);
 
   it("nimmt bei abweichendem Wirtschaftsjahr auch das laufende mit, das nach dem nächsten Kalenderjahr heißt", async () => {
     // Beginn im Juli: Der Kauf im August 2026 gehört ins Wirtschaftsjahr 2026/27 und steht nur im Anlagenverzeichnis 2027
@@ -382,7 +390,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
         expect(jahre).toContain(jahr);
         expect(Buffer.from((await archiv(jahr))["bank/importe.csv"]!).toString()).toContain("auszug.xml");
       } finally {
-        await ohneTrigger((tx) => tx`delete from bank_imports where id = ${ID2}`);
+        await ohneTrigger(sql, (tx) => tx`delete from bank_imports where id = ${ID2}`);
       }
     });
 

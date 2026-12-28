@@ -10,15 +10,15 @@ import {
   type ReferenzSeite,
 } from "@haben/core";
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
-import { db, schema } from "../../db/index.ts";
+import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { bankDuplicateProposalEligibleSql, bankNotPrivateMarkedSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
 
 type Umsatz = Omit<ReferenzSeite, "provider"> & { id: string; bankAccountId: string };
 
-/** Umsätze dieser Konten, die ein Vorschlag sein dürfen, mit dem, was der Abgleich liest */
-async function kandidaten(konten: readonly OwnAccount[], auswahl: SQL | undefined) {
+/** Umsätze dieser Konten, die ein Vorschlag sein dürfen, mit dem, was der Abgleich liest; `auchPrivat` samt den als privat gekennzeichneten */
+async function kandidaten(konten: readonly OwnAccount[], auswahl: SQL | undefined, { auchPrivat = false, q = db }: { auchPrivat?: boolean; q?: Db | Tx } = {}) {
   if (konten.length === 0) return [];
-  return db
+  return q
     .select({
       id: schema.bankTransactions.id,
       bankAccountId: schema.bankTransactions.bankAccountId,
@@ -42,15 +42,24 @@ async function kandidaten(konten: readonly OwnAccount[], auswahl: SQL | undefine
         ),
         auswahl,
         bankDuplicateProposalEligibleSql,
-        bankNotPrivateMarkedSql,
+        auchPrivat ? undefined : bankNotPrivateMarkedSql,
       ),
     );
 }
 
+/** Höchstens fünf Tage vor oder nach diesem Umsatz, wie beim Geldtransit */
+const zeitnah = (umsatz: { bookingDate: string }) =>
+  sql`${schema.bankTransactions.bookingDate} between ${umsatz.bookingDate}::date - 5 and ${umsatz.bookingDate}::date + 5`;
+
+/** Umsätze mit dem Gegenbetrag (± 5 Tage) auf diesen privaten Konten, auch schon als privat gekennzeichnete (#2864) */
+export const gegenbetraegePrivat = (umsatz: { bookingDate: string; amount: number }, konten: readonly OwnAccount[]) =>
+  kandidaten(konten, and(eq(schema.bankTransactions.amount, -umsatz.amount), zeitnah(umsatz)), { auchPrivat: true });
+
 export type ReferenzTreffer = { gegenbuchung: Awaited<ReturnType<typeof kandidaten>>[number]; referenz: string; konto: OwnAccount };
 
 const aufDerBank = (konten: readonly OwnAccount[]) => konten.filter((konto) => !konto.provider);
-const beimDienstleister = (konten: readonly OwnAccount[]) => konten.filter((konto) => mitReferenzabgleich(konto.provider));
+/** Ohne private Konten beim Dienstleister (#2864): Dorthin gibt es vom Bankkonto keinen Geldtransit, nur Entnahme und Einlage */
+const beimDienstleister = (konten: readonly OwnAccount[]) => konten.filter((konto) => konto.purpose !== "privat" && mitReferenzabgleich(konto.provider));
 
 /** Die Kennungen eines Umsatzes: beim Dienstleister seine eigene, auf der Bank alle, die er für einen Dienstleister nennt */
 const kennungenFuer = (dienstleister: readonly OwnAccount[]) => (umsatz: Umsatz & Pick<ReferenzSeite, "provider">) =>
@@ -75,7 +84,11 @@ function nachKennung<T extends Umsatz & Pick<ReferenzSeite, "provider">>(umsaetz
  * Suche): Nennen zwei Bankumsätze dieselbe Kennung oder einer zwei Kennungen mit je einem Gegenstück, bekommt keiner eines.
  * Umsätze auf einem privaten Konto fehlen, dort bietet der Abgleich keinen Geldtransit an (#873); Gegenstück können sie sein.
  */
-export async function referenzGegenbuchungen(umsaetze: readonly Umsatz[], konten: readonly OwnAccount[]): Promise<Map<string, ReferenzTreffer>> {
+export async function referenzGegenbuchungen(
+  umsaetze: readonly Umsatz[],
+  konten: readonly OwnAccount[],
+  q: Db | Tx = db,
+): Promise<Map<string, ReferenzTreffer>> {
   const dienstleister = beimDienstleister(konten);
   if (dienstleister.length === 0) return new Map();
   const quellen = new Map([...aufDerBank(konten), ...dienstleister].filter((k) => aufKontoAngeboten("geldtransit", k.purpose)).map((k) => [k.id, k]));
@@ -88,11 +101,11 @@ export async function referenzGegenbuchungen(umsaetze: readonly Umsatz[], konten
   if (kennungen.size === 0) return new Map();
   // Ein Array-Parameter statt einer Liste: Alle gleich hohen Umsätze können mehr sein, als der Treiber Parameter je Abfrage nimmt
   const mitKennung = (gesucht: Iterable<string>) =>
-    kandidaten(dienstleister, sql`${schema.bankTransactions.endToEndId} = any(${sql.param([...gesucht])}::text[])`);
+    kandidaten(dienstleister, sql`${schema.bankTransactions.endToEndId} = any(${sql.param([...gesucht])}::text[])`, { q });
   const gesucht = await mitKennung(kennungen);
   if (gesucht.length === 0) return new Map();
   const gegenbetraege = [...new Set(gesucht.map((umsatz) => -umsatz.amount))];
-  const bank = (await kandidaten(aufDerBank(konten), inArray(schema.bankTransactions.amount, gegenbetraege))).filter((umsatz) =>
+  const bank = (await kandidaten(aufDerBank(konten), inArray(schema.bankTransactions.amount, gegenbetraege), { q })).filter((umsatz) =>
     kennungenVon(umsatz).some((kennung) => kennungen.has(kennung)),
   );
   // Nennt eine Bankzeile noch andere Kennungen, gehören auch deren Umsätze zum Vergleich
@@ -118,8 +131,7 @@ export async function referenzGegenbuchungen(umsaetze: readonly Umsatz[], konten
 export async function anderswoVergeben(umsatz: Umsatz & { bookingDate: string }, konto: OwnAccount, konten: readonly OwnAccount[]): Promise<Set<string>> {
   const seiten = [aufDerBank(konten), beimDienstleister(konten)] as const;
   const [eigene, andere] = konto.provider ? seiten.toReversed() : seiten;
-  const nahe = sql`${schema.bankTransactions.bookingDate} between ${umsatz.bookingDate}::date - 5 and ${umsatz.bookingDate}::date + 5`;
-  const gegenstuecke = await kandidaten(andere!, and(eq(schema.bankTransactions.amount, -umsatz.amount), nahe));
+  const gegenstuecke = await kandidaten(andere!, and(eq(schema.bankTransactions.amount, -umsatz.amount), zeitnah(umsatz)));
   if (gegenstuecke.length === 0) return new Set();
   const gleiche = nachKennung(await kandidaten(eigene!, eq(schema.bankTransactions.amount, umsatz.amount)), kennungenFuer(beimDienstleister(konten)));
   const vergeben = gegenstuecke.filter((gegenstueck) => {

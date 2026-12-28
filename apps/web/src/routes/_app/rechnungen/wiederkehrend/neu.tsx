@@ -8,6 +8,7 @@ import { getRecurringForm, saveRecurring } from "../../../../server/functions/re
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { referenzWerte } from "../../../../lib/referenzen.ts";
 import { useAction } from "../../../../lib/use-action.ts";
+import { LEERE_LAUFZEIT } from "../../../../lib/vertragslaufzeit.ts";
 import { kalenderjahrZeitraum, kalenderjahr } from "@haben/core";
 
 export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/neu")({
@@ -72,6 +73,7 @@ function NewRecurringPage() {
           paymentMethod: "ueberweisung",
           letterheadProfileId: null,
           contactPersonId: null,
+          laufzeit: LEERE_LAUFZEIT,
         }}
         contacts={contacts}
         contactPersons={contactPersons}

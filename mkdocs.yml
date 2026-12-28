@@ -98,7 +98,9 @@ nav:
           - Erfassen und buchen: belege.md
           - Bezahlen: belege-bezahlen.md
           - Aus dem Ausland: belege-ausland.md
+          - Bewirtung: belege-bewirtung.md
       - Pauschalen: pauschalen.md
+      - Fahrtenbuch: fahrtenbuch.md
       - Kassenbuch: kasse.md
       - Anlagen und AfA: anlagen.md
   - Bank:
@@ -147,6 +149,7 @@ nav:
       - KI-Assistenten (MCP): ki-assistenten.md
       - REST-API: api.md
       - REST-API, Übersicht: api-uebersicht.md
+      - REST-API, Bankumsätze: api-bankumsaetze.md
       - REST-API, Belege buchen: api-buchen.md
       - REST-API, Mahnen: api-mahnen.md
       - Webhooks: webhooks.md

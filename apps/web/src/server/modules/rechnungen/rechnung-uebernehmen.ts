@@ -10,7 +10,8 @@ import type { openBooks } from "../buchhaltung/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { erloeseJeKost1 } from "./rechnung-kost1.ts";
-import { kostenstellenErloesPositionen, rechnungskostenstellenAusBestand } from "./rechnungs-kostenstellen.ts";
+import { zugeordneteErloesPositionen } from "./erloes-positionen.ts";
+import { rechnungskostenstellenAusBestand } from "./rechnungs-kostenstellen.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
 import { procedureColumns } from "./invoice-finalize-columns.ts";
 import { igDeliveryReportDate } from "./invoice-tax.ts";
@@ -114,7 +115,7 @@ async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, pdf
   // Beim Umzug und bei einer Korrektur ohne Original liegt der Erlös in den alten Büchern.
   const procedure =
     "externalSource" in p.origin && (pending.kind === "rechnung" || pending.correctsId) ? await advanceProcedure(pending, [], p.company, tx) : {};
-  const erloese = erloeseJeKost1(await kostenstellenErloesPositionen(tx, p.lines), p.totals.taxes);
+  const erloese = erloeseJeKost1(await zugeordneteErloesPositionen(tx, p.lines), p.totals.taxes);
   const now = new Date();
   const werte = {
     status: "final" as const,
@@ -185,7 +186,7 @@ export async function createTakenOverInvoice(tx: Tx, p: TakenOverInvoice, number
   const { werte, erloese } = await festschreibung(tx, p, draft!, pdfSha256);
   // Wie beim eigenen Festschreiben (invoice-finalize.ts): Mindern Storno oder Korrektur eine schon bezahlte Rechnung, hält
   // die Umbuchung „Umsatzsteuer bis zur Rückzahlung“ die Minderung bei Soll bis zur Rückzahlung (#853)
-  const [invoice] = await withAdvanceVatChange(tx, id, () => tx.update(schema.invoices).set(werte).where(eq(schema.invoices.id, id)).returning(), erloese);
+  const [invoice] = await withAdvanceVatChange(tx, id, () => tx.update(schema.invoices).set(werte).where(eq(schema.invoices.id, id)).returning(), { erloese });
   return invoice!;
 }
 

@@ -83,8 +83,14 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
   });
 
   it("übergibt Logo und Schalter an das PDF", async () => {
-    await letterhead.saveDesign(actor, { logoSize: "s", logoPosition: "links", giroCode: false });
-    expect((await letterhead.loadLetterhead()).options).toMatchObject({ logoSize: "s", logoPosition: "links", giroCode: false, customerNumber: true });
+    await letterhead.saveDesign(actor, { logoSize: "s", logoPosition: "links", giroCode: false, paymentLink: false });
+    expect((await letterhead.loadLetterhead()).options).toMatchObject({
+      logoSize: "s",
+      logoPosition: "links",
+      giroCode: false,
+      paymentLink: false,
+      customerNumber: true,
+    });
   });
 
   it("verliert bei gleichzeitigem Speichern keine Einstellung", async () => {
@@ -125,6 +131,43 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
     await expect(letterhead.saveDesign(actor, { footerColumns: ["{fax}", "{steuernummer}"] })).rejects.toThrow(/ungültig/);
     await letterhead.saveDesign(actor, { footerColumns: null });
     expect((await letterhead.loadLetterhead()).options?.footerColumns).toBeNull();
+  });
+
+  describe("Ränder neben dem Briefpapier (#665)", () => {
+    const raender = async () => {
+      const { backgroundMarginLeft, backgroundMarginRight } = await letterhead.loadDesign();
+      return [backgroundMarginLeft, backgroundMarginRight];
+    };
+
+    it("ab Werk keine; gespeichert gelten sie für jedes neue PDF, leer wieder wie im Layout", async () => {
+      expect(await raender()).toEqual([null, null]);
+      await letterhead.saveDesign(actor, { backgroundMarginRight: 55 });
+      expect((await letterhead.loadLetterhead()).options).toMatchObject({ backgroundMarginLeft: null, backgroundMarginRight: 55 });
+      await letterhead.saveDesign(actor, { logoSize: "l" });
+      expect(await raender()).toEqual([null, 55]);
+      await letterhead.saveDesign(actor, { backgroundMarginRight: null });
+      expect(await raender()).toEqual([null, null]);
+    });
+
+    it("lehnt zu schmalen Rand und zu schmalen Inhalt mit einer Meldung ab und ändert dann nichts", async () => {
+      await letterhead.saveDesign(actor, { backgroundMarginLeft: 40 });
+      await expect(letterhead.saveDesign(actor, { backgroundMarginRight: 5 })).rejects.toThrow(/^Rand rechts: Zu klein: mindestens 10\u00a0mm/);
+      // Allein ginge der Rand rechts, zusammen mit dem gespeicherten links bleiben keine 125 mm
+      await expect(letterhead.saveDesign(actor, { backgroundMarginRight: 55 })).rejects.toThrow(/^Rand rechts: Zu breit: höchstens 45\u00a0mm/);
+      await expect(letterhead.saveDesign(actor, { backgroundMarginLeft: 12.5 })).rejects.toThrow(/ungültig/);
+      expect(await raender()).toEqual([40, null]);
+      await letterhead.saveDesign(actor, { backgroundMarginLeft: null, backgroundMarginRight: 55 });
+      expect(await raender()).toEqual([null, 55]);
+    });
+
+    it("zwei gleichzeitige Änderungen, die nur einzeln passen: Eine wird abgelehnt", async () => {
+      await letterhead.saveDesign(actor, { backgroundMarginLeft: null });
+      const ergebnisse = await Promise.allSettled([
+        letterhead.saveDesign(actor, { backgroundMarginLeft: 60 }),
+        letterhead.saveDesign(actor, { backgroundMarginRight: 60 }),
+      ]);
+      expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
+    });
   });
 
   describe("Pflichtangaben der GmbH in der Fußzeile (#1651)", () => {
@@ -278,10 +321,18 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
       );
     });
 
-    it("lässt sich entfernen", async () => {
+    it("lässt sich entfernen, Ränder und weggelassene Fußzeile gehen mit, der Rest der Gestaltung bleibt (#665)", async () => {
       await background.saveBackground(actor, png);
+      await letterhead.saveDesign(actor, { accent: "#123456", backgroundPages: "alle", footerHidden: true, backgroundMarginRight: 55 });
       await background.removeBackground(actor);
       expect(await letterhead.loadLetterhead()).not.toHaveProperty("background");
+      expect(await letterhead.loadDesign()).toMatchObject({
+        accent: "#123456",
+        backgroundPages: "alle",
+        footerHidden: false,
+        backgroundMarginLeft: null,
+        backgroundMarginRight: null,
+      });
     });
 
     it("lehnt leere, zu große und andere Dateien ab", async () => {

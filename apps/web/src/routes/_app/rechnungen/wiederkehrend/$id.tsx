@@ -1,19 +1,27 @@
 import { tabTitel } from "../../../../lib/tab-titel.ts";
-import { formatEuro, type ServicePeriodMode, type TaxTreatment, type UnitLabel } from "@haben/core";
+import { formatEuro, kuendigungstermin, type ServicePeriodMode, type TaxTreatment, type UnitLabel } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { MoreActionsMenu } from "../../../../components/MoreActionsMenu.tsx";
 import { useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
 import { PreviewButton } from "../../../../components/PreviewButton.tsx";
-import { RECURRING_FORM_ID, RecurringForm, type RecurringValues } from "../../../../components/RecurringForm.tsx";
+import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/RecurringForm.tsx";
 import { RecurringInvoiceStatus } from "../../../../components/RecurringStatus.tsx";
 import { formatDate, formatDateTime } from "../../../../lib/format.ts";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { referenzWerte } from "../../../../lib/referenzen.ts";
 import { useAction } from "../../../../lib/use-action.ts";
-import { getRecurringDetail, removeRecurring, saveRecurring } from "../../../../server/functions/recurring.ts";
+import { laufzeitAus } from "../../../../lib/vertragslaufzeit.ts";
+import {
+  checkOffRecurringKuendigung,
+  getRecurringDetail,
+  removeRecurring,
+  reopenRecurringKuendigung,
+  saveRecurring,
+} from "../../../../server/functions/recurring.ts";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog.tsx";
+import { KuendigungKarte } from "../../../../components/KuendigungKarte.tsx";
 
 export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/$id")({
   loader: ({ params }) => getRecurringDetail({ data: params.id }),
@@ -21,39 +29,41 @@ export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/$id")({
   component: RecurringDetailPage,
 });
 
-/** Formularwerte aus der gespeicherten Vorlage */
-function vorlageWerte(recurring: Awaited<ReturnType<typeof getRecurringDetail>>["recurring"]): RecurringValues {
-  return {
-    name: recurring.name,
-    active: recurring.active,
-    contactId: recurring.contactId,
-    format: recurring.format,
-    paymentTermDays: recurring.paymentTermDays,
-    intro: recurring.intro,
-    note: recurring.note,
-    propertyRetention: recurring.propertyRetention,
-    ...referenzWerte(recurring),
-    groupedNumbering: recurring.groupedNumbering,
-    taxTreatment: recurring.taxTreatment as TaxTreatment,
-    taxDetails: recurring.taxDetails,
-    exemptionReason: recurring.exemptionReason,
-    priceMode: recurring.priceMode,
-    lines: recurring.lines.map((l) => ({ ...l, detail: l.detail ?? "", unit: l.unit as UnitLabel, taxRate: l.taxRate as 1900 | 700 | 0 })),
-    recurrence: recurring.recurrence,
-    nextDate: recurring.nextDate,
-    endDate: recurring.endDate,
-    servicePeriod: recurring.servicePeriod as ServicePeriodMode,
-    mode: recurring.mode,
-    sendByMail: recurring.sendByMail,
-    paymentMethod: recurring.paymentMethod,
-    letterheadProfileId: recurring.letterheadProfileId,
-    contactPersonId: recurring.contactPersonId,
-  };
-}
+type Vorlage = Awaited<ReturnType<typeof getRecurringDetail>>["recurring"];
+
+/** Gespeicherte Vorlage als Anfangswerte des Formulars */
+const eingaben = (recurring: Vorlage) => ({
+  name: recurring.name,
+  active: recurring.active,
+  contactId: recurring.contactId,
+  format: recurring.format,
+  paymentTermDays: recurring.paymentTermDays,
+  intro: recurring.intro,
+  note: recurring.note,
+  propertyRetention: recurring.propertyRetention,
+  ...referenzWerte(recurring),
+  groupedNumbering: recurring.groupedNumbering,
+  taxTreatment: recurring.taxTreatment as TaxTreatment,
+  taxDetails: recurring.taxDetails,
+  exemptionReason: recurring.exemptionReason,
+  priceMode: recurring.priceMode,
+  lines: recurring.lines.map((l) => ({ ...l, detail: l.detail ?? "", unit: l.unit as UnitLabel, taxRate: l.taxRate as 1900 | 700 | 0 })),
+  recurrence: recurring.recurrence,
+  nextDate: recurring.nextDate,
+  endDate: recurring.endDate,
+  servicePeriod: recurring.servicePeriod as ServicePeriodMode,
+  mode: recurring.mode,
+  sendByMail: recurring.sendByMail,
+  paymentMethod: recurring.paymentMethod,
+  letterheadProfileId: recurring.letterheadProfileId,
+  contactPersonId: recurring.contactPersonId,
+  laufzeit: laufzeitAus(recurring),
+});
 
 function RecurringDetailPage() {
   const {
     recurring,
+    attachments,
     gespeicherterKunde,
     invoices,
     contacts,
@@ -67,6 +77,7 @@ function RecurringDetailPage() {
     kostenstellen,
     markenprofile,
     contactPersons,
+    today,
   } = Route.useLoaderData();
   const router = useRouter();
   const navigate = useNavigate();
@@ -113,7 +124,7 @@ function RecurringDetailPage() {
         }
         onClose={() => setConfirmingDelete(false)}
       >
-        <p>Die Vorlage wird endgültig entfernt. Das lässt sich nicht rückgängig machen.</p>
+        <p>Die Vorlage wird endgültig entfernt, mit ihren Anhängen. Das lässt sich nicht rückgängig machen.</p>
       </ConfirmDialog>
       {recurring.lastError && (
         <div className="banner" role="alert">
@@ -124,7 +135,7 @@ function RecurringDetailPage() {
       <RecurringForm
         // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
         key={recurring.updatedAt.toISOString()}
-        initial={vorlageWerte(recurring)}
+        initial={eingaben(recurring)}
         gespeicherterKunde={gespeicherterKunde}
         contacts={contacts}
         contactPersons={contactPersons}
@@ -138,12 +149,14 @@ function RecurringDetailPage() {
         run={run}
         preview={preview}
         erfolg="Gespeichert."
+        anhaenge={{ id: recurring.id, dateien: attachments }}
         onSubmit={async (values) => {
           await save({ data: { id: recurring.id, recurring: values } });
           await router.invalidate({ sync: true });
         }}
         seite={
           <>
+            <Kuendigung recurring={recurring} heute={today} busy={busy} run={run} />
             {sevdesk && <SevdeskOrigin origin={sevdesk} />}
             {fastbill && <ImportOrigin program="FastBill" stop="Stoppe die Vorlage vorher in FastBill" hints={fastbill.hints} />}
             {moco && <ImportOrigin program="MOCO" stop="Beende die Zusatzleistungen vorher in MOCO" hints={moco.hints} />}
@@ -175,6 +188,21 @@ function RecurringDetailPage() {
       />
     </>
   );
+}
+
+const KUENDIGUNG_TEXTE = {
+  ende: (tag: string) => `Letzte Rechnung bis ${tag} eintragen`,
+  laeuftNoch: "Rechnungen bis dahin entstehen noch.",
+  fertig: "Bis dahin entsteht keine Rechnung mehr, die Vorlage wird inaktiv.",
+};
+
+/** Kündigungstermin einer aktiven Vorlage mit Laufzeit (#4050) */
+function Kuendigung({ recurring, heute, busy, run }: { recurring: Vorlage; heute: string } & Pick<ReturnType<typeof useAction>, "busy" | "run">) {
+  const abhaken = useServerFn(checkOffRecurringKuendigung);
+  const oeffnen = useServerFn(reopenRecurringKuendigung);
+  const termin = recurring.active ? kuendigungstermin(recurring, heute) : null;
+  if (!termin) return null;
+  return <KuendigungKarte id={recurring.id} nextDate={recurring.nextDate} texte={KUENDIGUNG_TEXTE} {...{ termin, heute, busy, run, abhaken, oeffnen }} />;
 }
 
 const SEV_STATUS: Record<string, string> = { "50": "deaktiviert", "100": "aktiv", "1000": "beendet" };

@@ -4,10 +4,11 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { z } from "zod/mini";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
-import { formatDate, formatDateTime } from "../../lib/format.ts";
-import { auswahlText } from "../../lib/lastschrift-auswahl.ts";
+import { formatDate, formatDateTime, groupedIban } from "../../lib/format.ts";
+import { auswahlText, rueckfrage } from "../../lib/lastschrift-auswahl.ts";
 import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createDirectDebitFileFn, getDirectDebitPage } from "../../server/functions/sepa.ts";
@@ -30,9 +31,6 @@ export const Route = createFileRoute("/_app/lastschriften")({
 
 type Data = Awaited<ReturnType<typeof getDirectDebitPage>>;
 type Candidate = Data["candidates"][number];
-
-/** IBAN in Vierergruppen, wie sie auf Rechnungen steht */
-const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
 
 const SCHEME_LABEL = { CORE: "CORE (Basis)", B2B: "B2B (Firmen)" } as const;
 
@@ -138,6 +136,20 @@ function createdText(files: { filename: string }[], count: number, total: number
   return `${files.length} Dateien erzeugt: ${debits}. Lade jede im Online-Banking hoch. Falls dein Browser nicht alle geladen hat, stehen sie unter „Erzeugte Dateien“.`;
 }
 
+/** Stand der Seite beim Absenden; den offenen Betrag je Rechnung liest der Server beim Erzeugen neu */
+type PendingRequest = { account: Data["accounts"][number]; chosen: Candidate[]; total: number };
+
+function ConfirmCreate({ request, onConfirm, onClose }: { request: PendingRequest; onConfirm: () => void; onClose: () => void }) {
+  const { title, confirmLabel, facts, consequences } = rueckfrage(request.chosen, request.total, request.account);
+  return (
+    <ConfirmDialog open title={title} confirmLabel={confirmLabel} facts={facts} onConfirm={onConfirm} onClose={onClose}>
+      {consequences.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+    </ConfirmDialog>
+  );
+}
+
 function DirectDebitForm({ data }: { data: Data }) {
   const router = useRouter();
   const create = useServerFn(createDirectDebitFileFn);
@@ -146,19 +158,26 @@ function DirectDebitForm({ data }: { data: Data }) {
   const shown = data.candidates.filter((c) => (!einzug || c.collectionDate === einzug) && (!verfahren || c.scheme === verfahren));
   const { collectable, selected, chosen, hidden, toggle, selectAll, clear } = useSelection(data.candidates, shown);
   const total = chosen.reduce((sum, c) => sum + c.open, 0);
+  const [pending, setPending] = useState<PendingRequest | null>(null);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const bankAccountId = String(new FormData(event.currentTarget).get("account") ?? "");
+    const bankAccountId = new FormData(event.currentTarget).get("account");
+    const account = data.accounts.find((a) => a.id === bankAccountId);
+    if (account) setPending({ account, chosen, total });
+  }
+
+  async function createFiles({ account, chosen, total }: PendingRequest) {
     const created: { files?: { id: string; filename: string }[] } = {};
     const ok = await run(async () => {
-      created.files = await create({ data: { bankAccountId, invoiceIds: chosen.map((c) => c.invoiceId) } });
+      created.files = await create({ data: { bankAccountId: account.id, invoiceIds: chosen.map((c) => c.invoiceId) } });
     });
     if (!ok || !created.files) return;
     for (const { id, filename } of created.files) download(id, filename);
     clear();
     await router.invalidate();
-    setNotice({ tone: "ok", text: createdText(created.files, chosen.length, total) });
+    // Der Auslöser ist jetzt gesperrt: Der Fokus geht auf das Ergebnis
+    setNotice({ tone: "ok", text: createdText(created.files, chosen.length, total), fokus: true });
   }
 
   if (data.accounts.length === 0) {
@@ -197,18 +216,7 @@ function DirectDebitForm({ data }: { data: Data }) {
           Keine Rechnung passt zum Filter. <Link to="/lastschriften">Filter zurücksetzen</Link>
         </p>
       ) : (
-        <div className="table">
-          <div className="table-row head transfer-cols">
-            <div />
-            <div>Einzug</div>
-            <div>Kunde</div>
-            <div>Mandat</div>
-            <div className="num">Betrag</div>
-          </div>
-          {shown.map((c) => (
-            <CandidateRow key={c.invoiceId} candidate={c} selected={selected.has(c.invoiceId)} onSelect={(on) => toggle(c.invoiceId, on)} />
-          ))}
-        </div>
+        <CandidateTable candidates={shown} selected={selected} onSelect={toggle} />
       )}
       <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <div className="actions">
@@ -224,7 +232,25 @@ function DirectDebitForm({ data }: { data: Data }) {
         </button>
       </div>
       <NoticeBanner notice={notice} />
+      {pending && <ConfirmCreate request={pending} onConfirm={() => void createFiles(pending)} onClose={() => setPending(null)} />}
     </form>
+  );
+}
+
+function CandidateTable({ candidates, selected, onSelect }: { candidates: Candidate[]; selected: Set<string>; onSelect: (id: string, on: boolean) => void }) {
+  return (
+    <div className="table">
+      <div className="table-row head transfer-cols">
+        <div />
+        <div>Einzug</div>
+        <div>Kunde</div>
+        <div>Mandat</div>
+        <div className="num">Betrag</div>
+      </div>
+      {candidates.map((c) => (
+        <CandidateRow key={c.invoiceId} candidate={c} selected={selected.has(c.invoiceId)} onSelect={(on) => onSelect(c.invoiceId, on)} />
+      ))}
+    </div>
   );
 }
 

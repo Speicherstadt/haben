@@ -4,7 +4,8 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 
 import { z } from "zod/mini";
-import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
+import { textInAdresse } from "../../../lib/text-in-adresse.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
 import { Status } from "../../../components/Status.tsx";
@@ -164,6 +165,7 @@ function QuotesPage() {
                   <ZeilenAktionen
                     name={`${quote.number ?? "Entwurf"}, ${quote.customer}`}
                     pdfUrl={quote.number ? `/api/angebot/${quote.id}` : `/api/entwurf/angebot/${quote.id}`}
+                    teilen={quote.number ? [`/api/angebot/${quote.id}`] : undefined}
                     busy={busy}
                     items={angebotMenue(
                       quote,

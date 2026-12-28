@@ -19,7 +19,10 @@ import {
   deleteRecurring,
   getRecurring,
   listRecurring,
+  listRecurringAttachments,
   recurringInputSchema,
+  recurringKuendigungAbhaken,
+  recurringKuendigungOeffnen,
   recurringPreview,
   recurringPreviewSchema,
   runDueRecurring,
@@ -29,6 +32,7 @@ import { fastbillRecurringOrigin, mocoRecurringOrigin, sevdeskRecurringOrigin } 
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { today } from "../today.ts";
+import { kuendigungAbhakenSchema } from "../../lib/vertragslaufzeit-eingabe.ts";
 import { detailId } from "./schemas.ts";
 
 async function formContext() {
@@ -48,7 +52,7 @@ async function formContext() {
     articles,
     kostenstellen,
     /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
-    markenprofile: markenprofile.map(({ design: _design, logo: _logo, ...profil }) => profil),
+    markenprofile: markenprofile.map(({ design: _design, logo: _logo, background: _background, ...profil }) => profil),
     /** Ansprechpartner aller Kunden (#3465); das Formular filtert nach dem gewählten */
     contactPersons,
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
@@ -58,6 +62,10 @@ async function formContext() {
       id: c.id,
       name: c.name,
       ort: c.ort,
+      /** Land und Sondergebiet für die Frage nach Privatkunden im EU-Ausland (#3656) */
+      land: c.land,
+      plz: c.plz,
+      vatTerritory: c.vatTerritory,
       defaultFormat: c.defaultFormat,
       leitwegId: c.leitwegId,
       nummer: c.kundennummer,
@@ -99,6 +107,7 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
       ...result,
       /** Auch archiviert, dann fehlt er in contacts */
       gespeicherterKunde: { id: contactId, ...kontaktReferenzen((await getContact(contactId))?.contact) },
+      attachments: (await listRecurringAttachments(data)).map(({ id, filename, size, nextOnly }) => ({ id, filename, size, nextOnly })),
       sevdesk: await sevdeskRecurringOrigin(result.recurring.id),
       fastbill: await fastbillRecurringOrigin(result.recurring.id),
       moco: await mocoRecurringOrigin(result.recurring.id),
@@ -119,6 +128,23 @@ export const removeRecurring = createServerFn({ method: "POST" })
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
     await deleteRecurring(context.user.id, data);
+    return { ok: true };
+  });
+
+/** Kündigung zum angezeigten Vertragsende abhaken, auf Wunsch mit „Letzte Rechnung bis“ (#4050) */
+export const checkOffRecurringKuendigung = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(kuendigungAbhakenSchema)
+  .handler(async ({ data, context }) => {
+    await recurringKuendigungAbhaken(context.user.id, data, today());
+    return { ok: true };
+  });
+
+export const reopenRecurringKuendigung = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(async ({ data, context }) => {
+    await recurringKuendigungOeffnen(context.user.id, data);
     return { ok: true };
   });
 

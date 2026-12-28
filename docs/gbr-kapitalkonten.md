@@ -11,10 +11,12 @@ Bei einer GbR verteilt Haben den Gewinn der EÜR auf die Gesellschafter und füh
 
 1. Öffne **Jahreserklärung › Feststellung** und erfasse unter **Gesellschafter** jeden mit Name und Beteiligtennummer, derselben wie in der Feststellungserklärung. Einen Namen berichtigst du unter derselben Nummer. Solange weniger als zwei erfasst sind, steht der Abschnitt offen.
 2. Gib unter **Verteilungsschlüssel …** den nach [§ 709 Abs. 3 BGB](https://www.gesetze-im-internet.de/bgb/__709.html) maßgeblichen Schlüssel für das Jahr als ganze Verhältniszahlen für mindestens zwei Beteiligte an: `1` und `2` ergeben ein Drittel und zwei Drittel. Lass das Feld eines im Jahr unbeteiligten Gesellschafters leer. Haben verteilt den EÜR-Gewinn oder -Verlust in ganzen Cent; Restcent gehen an die größten Reste. Solange kein Schlüssel erfasst ist, steht der Abschnitt offen.
-3. Lade die **CSV** mit Anteilen, [Sonderbetrieb](gbr-sonderbetrieb.md) und Geldbewegungen je Gesellschafter herunter und übertrage die Grundlagen in die [Feststellungserklärung ESt 1 B](https://www.elster.de/eportal/formulare-leistungen/alleformulare/fein90). Die [Anlage EÜR der GbR](https://www.elster.de/eportal/formulare-leistungen/alleformulare/euer) füllst du mit den Jahreswerten in Mein ELSTER aus.
+3. Lade die **CSV** mit Anteilen, [Sonderbetrieb](gbr-sonderbetrieb.md) und Geldbewegungen je Gesellschafter herunter (`Feststellung-<Jahr>-<Firma>.csv`, mit dem Namen aus den Firmendaten) und übertrage die Grundlagen in die [Feststellungserklärung ESt 1 B](https://www.elster.de/eportal/formulare-leistungen/alleformulare/fein90). Die [Anlage EÜR der GbR](https://www.elster.de/eportal/formulare-leistungen/alleformulare/euer) füllst du mit den Jahreswerten in Mein ELSTER aus.
 4. Die Abgabe der Anlage EÜR [vermerkst](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) du in Haben.
 
 Der Vermerk der Anlage EÜR hält die Feststellung fest; ohne gespeicherten Schlüssel nimmt Haben bei mindestens zwei erfassten Gesellschaftern gleiche Teile ([§ 709 Abs. 3 Satz 3 BGB](https://www.gesetze-im-internet.de/bgb/__709.html), nur ohne vereinbarte Beteiligungsverhältnisse). Im Jahresexport liegt danach der abgegebene Stand unter `steuer/feststellung.csv`. Ändert sich danach etwas, etwa durch eine später gebuchte Barentnahme oder eine [nachträgliche Zuordnung](#nachträglich-zuordnen), nennt die Seite je Gesellschafter die Abweichung vom abgegebenen Stand.
+
+Sind beim Vermerk weniger als zwei Gesellschafter erfasst, hält er keine Feststellung fest. Die Seite zeigt für das Jahr dann den Hinweis **Stand bei Abgabe nicht festgehalten**, auch wenn du die übrigen Gesellschafter später erfasst. Abweichungen nennt sie nicht, und im Jahresexport liegt der heutige Stand, sobald es einen Schlüssel gibt.
 
 Ist unter **Einstellungen › Firma** als Einkunftsart **Gewerbebetrieb** eingetragen, rechnet Haben unter der Feststellung auch die Gewerbesteuer der GbR: [Gewerbesteuer der gewerblichen GbR](gbr-gewerbesteuer.md).
 
@@ -44,7 +46,7 @@ Einlagen und Entnahmen ohne Gesellschafter stehen in der Feststellung unter **Oh
 - Steht der Gesellschafter schon an der Buchung, stornierst du sie und buchst sie neu.
 - Ein Storno folgt der Zuordnung. Steht er erst im Folgejahr, ordnest du die Buchung in ihrem eigenen Jahr zu.
 
-Ist die Anlage EÜR des Jahres als abgegeben vermerkt, warnt der Abschnitt vor dem Zuordnen. Gesperrt ist es nicht: Die Feststellung nennt die Zuordnung danach als Abweichung vom abgegebenen Stand; Kapitalkonten und Vortrag ändern sich mit.
+Ist die Anlage EÜR des Jahres als abgegeben vermerkt, warnt der Abschnitt vor dem Zuordnen. Gesperrt ist es nicht: Die Feststellung nennt die Zuordnung danach als Abweichung vom abgegebenen Stand, sofern er [festgehalten](#feststellung-für-die-gbr) ist; Kapitalkonten und Vortrag ändern sich mit.
 
 ## Kapitalkonten und Privatkonten
 

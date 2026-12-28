@@ -1,6 +1,6 @@
-import { inCents, inMillis, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
+import { inCents, inMillis, KUNDENART_KEYS, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
 import { z } from "zod";
-import { externalReferenceSchema, quoteDraftSchema } from "../rechnungen/index.ts";
+import { arbeitsanteilIssues, externalReferenceSchema, quoteDraftSchema } from "../rechnungen/index.ts";
 import { referenzAusgabe, referenzEingabe } from "./referenzen-schemas.ts";
 import {
   CENTS,
@@ -19,7 +19,7 @@ import {
 /*
  * Schemas der REST-API für Angebote (#297): lesen, Entwürfe anlegen und ändern. Positionen, Steuerangaben und Referenzen
  * beschreibt sie wie bei der Rechnung. Rabatte und Zahlungsplan setzt nur die Oberfläche; sie stecken in net und gross,
- * einzeln weist die API sie nicht aus.
+ * einzeln weist die API sie nicht aus. Auch Artikelbilder (#3342) setzt nur die Oberfläche.
  */
 
 const invoiceFields = invoiceSchema.shape;
@@ -27,8 +27,11 @@ const quoteFields = quoteDraftSchema.shape;
 
 // ── Eingaben ──────────────────────────────────────────────────────────────────
 
+// Pflichtfelder des Artikels verlangt erst die Rechnung (#1142)
 const quoteLineInputSchema = lineInputSchema
+  .omit({ customFields: true })
   .extend({
+    itemNumber: lineInputSchema.shape.itemNumber.describe("Artikelnummer des Verkäufers (BT-155); leer = keine"),
     kind: quoteFields.lines.element.shape.kind.describe(
       "optional = optionale Position, alternative = Alternative zur Hauptposition direkt darüber; beide zählen nicht zur Summe. Fehlt = normale Position",
     ),
@@ -68,7 +71,7 @@ const quoteDraftApiFields = {
     .describe(
       "Währung des Angebots als ISO-4217-Code, z. B. CHF, Vorgabe EUR; Beträge und Zahlungsplan in dieser Währung. Das Angebot trägt keinen Kurs, die Rechnung daraus nimmt den USt-Umrechnungskurs des Leistungsmonats. In Fremdwährung nimmt es einen Zahlungsplan nur ohne deutsche Umsatzsteuer an",
     ),
-  lines: z.array(quoteLineInputSchema).min(1, "Mindestens eine Position").max(200),
+  lines: z.array(quoteLineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues),
 };
 
 export const quoteDraftCreateSchema = z
@@ -139,6 +142,10 @@ export const quoteSchema = z
     ...quoteSummaryShape,
     externalSource: z.string().nullable().describe("Quellsystem der externen Referenz"),
     externalId: z.string().nullable().describe("Vorgangs-ID im Quellsystem"),
+    kundenart: z
+      .enum(KUNDENART_KEYS)
+      .nullable()
+      .describe("Kundenart des Kontakts beim Festschreiben (#781); null im Entwurf und bei Angeboten, die vorher festgeschrieben sind"),
     serviceFrom: isoDate.nullable(),
     serviceTo: isoDate.nullable(),
     intro: z.string().describe("Kopftext über den Positionen"),

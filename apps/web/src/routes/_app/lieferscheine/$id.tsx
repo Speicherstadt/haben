@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
   DeliveryAddressFields,
+  type DeliveryErrors,
   type DeliveryValues,
   deliveryAddressInput,
   deliveryErrors,
@@ -13,13 +14,15 @@ import {
 import { Icon } from "../../../components/Icon.tsx";
 import { LieferscheineAbrechnenKnopf } from "../../../components/LieferscheineAbrechnen.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
+import { TeilenKnopf } from "../../../components/Teilen.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { getDeliveryNoteDetail, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
-import { DeliveryNoteHead, DraftFrame, deliveryNoteTitle, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
+import { DeliveryNoteHead, DraftFrame, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
 import { FreeDraft } from "./-freier-entwurf.tsx";
 import { type FinalDeliveryNote, LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
 import { ConfirmedLines, MehrAlsOffen, mehrAlsOffen, zusatzFehler } from "./-mengen.tsx";
+import { deliveryNoteTitle } from "./-titel.ts";
 
 /**
  * Lieferschein zur Auftragsbestätigung (#2479): Entwurf mit Mengen je Position, festgeschrieben mit eigener Nummer. Ohne
@@ -59,6 +62,7 @@ function DeliveryNotePage() {
             <a className="btn" href={`/api/dokument/lieferschein/${data.id}?download`}>
               PDF herunterladen
             </a>
+            <TeilenKnopf pfade={[`/api/dokument/lieferschein/${data.id}`]} />
             {data.billing?.billable && data.contactId && <LieferscheineAbrechnenKnopf vorauswahl={{ id: data.id, contactId: data.contactId }} />}
           </>
         }
@@ -145,7 +149,7 @@ function Angaben({ data }: { data: FinalDeliveryNote }) {
   );
 }
 
-type FieldKey = "issueDate" | "deliveryDate" | `q${number}` | `z${number}` | keyof ReturnType<typeof deliveryErrors>;
+type FieldKey = "issueDate" | "deliveryDate" | `q${number}` | `z${number}` | keyof DeliveryErrors;
 
 /** Menge je Position wie der Server (deliveryNoteDraftSchema): eine Zahl, 0 erlaubt, höchstens LINE_QUANTITY_MAX */
 const quantityError = (q: number | null) =>

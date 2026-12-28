@@ -1,5 +1,5 @@
 {
-  "id": "eed468a5-1e22-44d3-89da-574380be131c",
+  "id": "381658fd-7d1b-421c-973a-24bbf6470af8",
   "prevId": "47000ebe-7810-4aaa-94ea-13b242f845d2",
   "version": "7",
   "dialect": "postgresql",
@@ -7188,20 +7188,6 @@
         },
         "unsere_lieferantennummer": {
           "name": "unsere_lieferantennummer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "buyer_order_reference": {
-          "name": "buyer_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "contract_reference": {
-          "name": "contract_reference",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -14555,7 +14541,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
+          "value": "\"invitations\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -15596,48 +15582,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "payment_reference": {
           "name": "payment_reference",
@@ -23700,48 +23644,6 @@
           "notNull": true,
           "default": "''"
         },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "language": {
           "name": "language",
           "type": "text",
@@ -24541,76 +24443,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "buyer_order_reference": {
-          "name": "buyer_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "seller_order_reference": {
-          "name": "seller_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "despatch_advice_reference": {
-          "name": "despatch_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
         },
         "tax_treatment": {
           "name": "tax_treatment",
@@ -28213,24 +28045,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "user_inhaber_single": {
-          "name": "user_inhaber_single",
-          "columns": [
-            {
-              "expression": "role",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"user\".\"role\" = 'inhaber'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {

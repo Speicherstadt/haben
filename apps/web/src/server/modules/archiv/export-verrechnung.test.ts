@@ -28,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv: Verrechnungen von Belegen (Post
   let aufhebungPaar: string;
   let verrechnungZeile: string;
   let verrechnungGegenzeile: string;
+  let aufladung: string;
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -41,17 +42,18 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv: Verrechnungen von Belegen (Post
     rechnung = crypto.randomUUID();
     gutschrift = crypto.randomUUID();
     vorjahr = crypto.randomUUID();
-    await sql`insert into documents (id, filename, sha256, mime_type, size, status, payment, supplier_name, category,
+    await sql`insert into documents (id, filename, sha256, mime_type, size, status, payment, supplier_name,
                                      document_date, due_date, net, tax, gross)
       values (${rechnung}, 'rechnung.jpg', ${sha256Rechnung}, 'image/jpeg', ${JPEG.length}, 'gebucht', 'bank', 'Nordlicht Technik GmbH',
-              'telefon', '2026-03-01', '2027-12-31', 100000, 19000, 119000),
+              '2026-03-01', '2027-12-31', 100000, 19000, 119000),
              (${gutschrift}, 'gutschrift.jpg', ${sha256Gutschrift}, 'image/jpeg', ${JPEG.length + 1}, 'gebucht', 'bank', 'Nordlicht Technik GmbH',
-              'telefon', '2026-03-02', '2027-12-31', -40000, -7600, -47600)`;
+              '2026-03-02', '2027-12-31', -40000, -7600, -47600)`;
     // Der Gegenbeleg des zweiten Vorgangs liegt im Vorjahr und ist deshalb nicht selbst im Archiv
-    await sql`insert into documents (id, filename, sha256, mime_type, size, status, payment, supplier_name, category,
+    await sql`insert into documents (id, filename, sha256, mime_type, size, status, payment, supplier_name,
                                      document_date, due_date, net, tax, gross)
       values (${vorjahr}, 'gutschrift-alt.jpg', ${sha256Vorjahr}, 'image/jpeg', ${JPEG.length + 1}, 'gebucht', 'bank', 'Altjahr Handel',
-              'telefon', '2025-12-20', '2026-06-30', -8403, -1597, -10000)`;
+              '2025-12-20', '2026-06-30', -8403, -1597, -10000)`;
+    await sql`insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 1900, net, tax from documents`;
 
     const [ersteZeile] = await sql`insert into document_settlements (document_id, counter_document_id, date, amount, note, created_by)
       values (${rechnung}, ${gutschrift}, '2026-05-10', -47600, 'Gutschrift GS-7', ${actor})
@@ -69,6 +71,18 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv: Verrechnungen von Belegen (Post
     await sql`insert into document_settlements (document_id, counter_document_id, date, amount, note, reverses_id, created_by)
       values (${rechnung}, ${gutschrift}, '2026-06-01', 47600, 'Aufhebung: Gutschrift GS-7', ${erste}, ${actor}),
              (${gutschrift}, ${rechnung}, '2026-06-01', -47600, 'Aufhebung: Gutschrift GS-7', ${zweite}, ${actor})`;
+
+    // Ein Beleg verbraucht eine Aufladung aus dem Vorjahr (#1908): eine Zeile, ohne Gegenbeleg
+    const [konto] = await sql`insert into bank_accounts (name, iban) values ('Girokonto', 'DE12120300001234567890') returning id`;
+    const [einlesen] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'auszug.csv', 'auszug', 'dkb', 1, 0) returning id`;
+    const [umsatz] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${konto!.id}, ${einlesen!.id}, '2025-12-10', -5000, 'Funknetz Mobil', 'Guthaben aufladen', 'aufladung') returning id`;
+    const [zuordnung] = await sql`insert into allocations (transaction_id, kind, amount, category, tax_rate)
+      values (${umsatz!.id}, 'aufladung', -5000, 'telefon', 0) returning id`;
+    aufladung = zuordnung!.id as string;
+    await sql`insert into document_settlements (document_id, counter_allocation_id, date, amount, created_by)
+      values (${rechnung}, ${aufladung}, '2026-03-01', -5000, ${actor})`;
 
     // Verrechnung zweier Ausgangsrechnungen (#877): Rechnung und Kundenkorrektur ohne Zahlung, dazu die Aufhebung
     const [rechnungRow] = await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, net, tax, gross)
@@ -100,6 +114,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv: Verrechnungen von Belegen (Post
     await sql?.end();
   });
 
+  it("nennt bei einer verbrauchten Aufladung deren Tag, Gegenpartei und Zuordnung (#1908)", () => {
+    const zeile = text(files["belege/verrechnungen.csv"])
+      .split("\r\n")
+      .find((z) => z.includes(aufladung));
+    expect(zeile).toContain(`2026-03-01;2026-03-01_Nordlicht-Technik-GmbH_${rechnung.slice(0, 8)}.jpg;Aufladung Guthaben 2025-12-10 Funknetz Mobil;-50,00;`);
+    expect(zeile).toContain(`;${rechnung};${aufladung};`);
+  });
+
   it("legt die Verrechnungen beider Belege als eigene Datei ab, samt Aufhebung", () => {
     expect(Object.keys(files)).toContain("belege/verrechnungen.csv");
     const csv = text(files["belege/verrechnungen.csv"]);
@@ -116,8 +138,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv: Verrechnungen von Belegen (Post
     // Aufhebung: Betrag umgekehrt, „Hebt auf“ nennt die Ursprungszeile
     expect(csv).toContain(`2026-06-01;${rechnungName};${gutschriftName};476,00;Aufhebung: Gutschrift GS-7;${erste};`);
     expect(csv).toContain(`2026-06-01;${gutschriftName};${rechnungName};-476,00;Aufhebung: Gutschrift GS-7;${zweite};`);
-    // Kopf plus sechs Zeilen: zwei Verrechnungen und zwei Aufhebungen, je Verrechnung beide Seiten
-    expect(csv.trim().split("\r\n")).toHaveLength(7);
+    // Kopf plus sieben Zeilen: eine mit der Aufladung, zwei Verrechnungen und zwei Aufhebungen, je Verrechnung beide Seiten
+    expect(csv.trim().split("\r\n")).toHaveLength(8);
   });
 
   it("nimmt die Datei in die Prüfsummen auf", () => {

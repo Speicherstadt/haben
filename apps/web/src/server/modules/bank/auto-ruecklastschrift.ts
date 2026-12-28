@@ -13,8 +13,9 @@ import { bankDuplicateProposalEligibleSql, bankOpenAmountSql } from "../../db/ba
 import { db, schema } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { type AutoLauf, type Meldung, zeitraumGemeldet } from "./auto-meldungen.ts";
-import { ausExternerQuelle, zugeordnet } from "./auto-umsaetze.ts";
+import { zugeordnet } from "./auto-umsaetze.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
+import { externeHerkunft } from "./externe-herkunft.ts";
 import { allocateDirectDebitReturn, collectedDirectDebits } from "./lastschrift-abgleich.ts";
 
 /**
@@ -137,7 +138,7 @@ async function eindeutigeRuecklastschriften(kontoIds: readonly string[]): Promis
     return item && abgaenge.filter((abgang) => abgang.kandidaten.includes(item)).length === 1 ? [{ umsatz, item, items, eigeneIbans }] : [];
   });
   if (treffer.length === 0) return [];
-  const extern = await ausExternerQuelle(treffer.map(({ umsatz }) => umsatz.id));
+  const extern = await externeHerkunft(treffer.map(({ umsatz }) => umsatz.id));
   return treffer.filter(({ umsatz }) => !extern.has(umsatz.id));
 }
 
@@ -161,7 +162,7 @@ export async function ruecklastschriftenBuchen(kontoIds: readonly string[]): Pro
       gebucht.push(umsatz.id);
     } catch (error) {
       // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
-      if (await zugeordnet(umsatz.id)) continue;
+      if (await zugeordnet([umsatz.id])) continue;
       meldungen.push({
         umsatzId: umsatz.id,
         text: `Automatische Zuordnung (Rücklastschrift): ${error instanceof Error ? error.message : "Unbekannter Fehler"}`,

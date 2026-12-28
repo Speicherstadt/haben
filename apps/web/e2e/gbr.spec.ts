@@ -5,10 +5,10 @@ import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { currentDay, currentYear } from "./daten.ts";
 import { wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { ericSenden } from "./elster-senden.ts";
+import { ericSenden, vermerkDialog, vermerkKarte } from "./elster-senden.ts";
 import { einrichten } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { aufgeklappt, gehe, warteAufSeite } from "./warten.ts";
+import { aufgeklappt, fokusAuf, gehe, warteAufSeite } from "./warten.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -86,7 +86,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const wait = page.waitForEvent("download");
   await page.getByRole("button", { name: "CSV herunterladen" }).click();
   const download = await wait;
-  expect(download.suggestedFilename()).toBe(`Feststellung-${year}.csv`);
+  expect(download.suggestedFilename()).toBe(`Feststellung-${year}-Testgesellschaft-GbR.csv`);
   expect(await readFile((await download.path())!, "utf8")).toContain(`${year};2;Testperson B;2;3;0,00;50,00;0,00;0,00;0,00;0,00;0,00`);
 
   // Sonderbetrieb (#2541): eine Sondervergütung kommt in der Feststellung zum Anteil, nicht in die Anlage EÜR
@@ -203,13 +203,13 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const csvWarten = page.waitForEvent("download");
   await gewst.getByRole("button", { name: "Gewerbesteuer als CSV herunterladen" }).click();
   const gewstCsv = await csvWarten;
-  expect(gewstCsv.suggestedFilename()).toBe(`Gewerbesteuer-${year}.csv`);
+  expect(gewstCsv.suggestedFilename()).toBe(`Gewerbesteuer-${year}-Testgesellschaft-GbR.csv`);
   expect(await readFile((await gewstCsv.path())!, "utf8")).toContain(`${year};Gewerbesteuer;4900,00;`);
 
   const feststellungWarten = page.waitForEvent("download");
   await feststellung.getByRole("button", { name: "CSV herunterladen" }).click();
   const feststellungCsv = await feststellungWarten;
-  expect(feststellungCsv.suggestedFilename()).toBe(`Feststellung-${year}.csv`);
+  expect(feststellungCsv.suggestedFilename()).toBe(`Feststellung-${year}-Testgesellschaft-GbR.csv`);
   expect(await readFile((await feststellungCsv.path())!, "utf8")).toContain(";1225,00;33,33;408,33;5000,00;1666,67;Bescheid");
 
   // Privat bezahlter Beleg (#2540): „Buchen“ erst mit Gesellschafter, die Einlage steht dann bei ihm
@@ -324,7 +324,22 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
 
   await test.step("Bankabgleich auf dem Privatkonto fragt bei jeder Buchungsart nach dem Gesellschafter (#2771)", () => privatkontoBuchen(page, feststellung));
   await test.step("Gewerbesteuer der GbR mit ELSTER prüfen (#2731)", () => gewstPruefen(page));
+  await test.step("Gewerbesteuer des Vorjahres als anders abgegeben vermerken: Der Fokus geht auf die Meldung", () => gewstVermerken(page, year - 1));
 });
+
+async function gewstVermerken(page: Page, jahr: number) {
+  await gehe(page, `/jahreserklaerung/${jahr}`);
+  const dialog = await vermerkDialog(page, "gewst", jahr);
+  await dialog.getByLabel("Transferticket").fill("GEWST123456789");
+  await dialog.getByLabel("Begründung").fill("Von der Steuerberatung über DATEV übermittelt.");
+  await dialog.getByRole("button", { name: "Vermerken" }).click();
+  await fokusAuf(
+    page,
+    vermerkKarte(page, "gewst", jahr)
+      .getByRole("status")
+      .filter({ hasText: `Gewerbesteuererklärung ${jahr} als abgegeben vermerkt.` }),
+  );
+}
 
 async function erloesBuchen(page: Page, datum?: string) {
   await gehe(page, "/buchungen/neu");

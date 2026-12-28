@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ArticleOption } from "../components/ArticleCombobox.tsx";
-import { emptyLine, type LineState, lineWithArticle } from "./editor-lines.ts";
+import { lineWithArticle } from "./artikel-position.ts";
+import { emptyLine, type LineState } from "./editor-lines.ts";
 import { ohneRabatt, rabattNichtUebernommen } from "./serien-artikel.ts";
 
 /*
@@ -21,6 +22,8 @@ const artikel = (patch: Partial<ArticleOption> = {}): ArticleOption => ({
   taxRate: 1900,
   priceIncludesTax: false,
   arbeitskosten: false,
+  requiredFields: [],
+  arbeitsanteil: null,
   discounts: [{ contactId: KUNDE, discount: { kind: "prozent", value: 1000 } }],
   ...patch,
 });

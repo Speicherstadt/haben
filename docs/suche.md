@@ -23,8 +23,8 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 
 | Gruppe | Gesucht wird in |
 | --- | --- |
-| Seiten | Name der Seite und ihrer Gruppe, auch die Bereiche der Einstellungen (mit Untertext und Fachwörtern wie ERiC, DATEV, MCP oder Handelsregister), die Seiten unter Auswertungen (BWA, Kunden, Liquidität, Verträge, auch über „Mindestbestand“ oder „Fixkosten“) und [eigene Seiten](eigene-seiten.md), ohne [ausgeblendete Menüpunkte](einrichtung.md#bereiche-ausblenden) |
-| Kontakte, ohne archivierte | Name, Kunden- und Lieferantennummer, E-Mail, Ort, USt-IdNr. und Name und E-Mail der Ansprechpartner (in der Vergleichsform, siehe unten), DATEV-Debitor und -Kreditor, Ende der IBAN ab vier Ziffern |
+| Seiten | Name der Seite und ihrer Gruppe, auch die Bereiche der Einstellungen (mit Untertext und Fachwörtern wie ERiC, DATEV, MCP oder Handelsregister), die Seiten unter Auswertungen (BWA, Kunden, Liquidität, Planung, Verträge, Vorprüfung, auch über „Mindestbestand“ oder „Fixkosten“) und [eigene Seiten](eigene-seiten.md), ohne [ausgeblendete Menüpunkte](einrichtung.md#bereiche-ausblenden) |
+| Kontakte, ohne archivierte | Name, Kunden- und Lieferantennummer, E-Mail, Ort, USt-IdNr. und Name und E-Mail der Ansprechpartner (in der Vergleichsform, siehe unten), DATEV-Debitor und -Kreditor, Ende der IBAN ab vier Ziffern; Text der [Notizen](kontakte.md#notizen) |
 | Rechnungen | Nummer, Kunde, Bestellnummer, eigene Auftragsnummer, Betrag, Datum; Positionen (Bezeichnung, Beschreibung, Artikelnummer), Einleitung, Hinweis, Lieferscheinnummer, Text im Original-PDF bei [Fremdrechnungen](rechnungen.md#rechnungen-aus-einem-fremdsystem) und [Rechnungen aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen) |
 | Angebote | Nummer, Kunde, Betrag, Datum; Positionen, Einleitung, Hinweis |
 | [Lieferscheine](angebote.md#lieferscheine) | Nummer, Kunde, Nummer der Auftragsbestätigung, Datum; nur festgeschriebene |
@@ -36,7 +36,7 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 | Anlagen und Darlehen | Name, bei Anlagen auch Anlagekonto und Notiz |
 | Kasse und Pauschalen | Nummer, Text/Anlass, Art, Datum, Betrag |
 | Mitarbeiter | Name und Personalnummer (nie Steuer-ID, SV-Nummer, IBAN oder Geburtsdatum) |
-| Finanzamt und Meldungen | Zeitraum bei Voranmeldungen und ZM („03/2026“, „Q1 2026“), auch bei einer außerhalb von Haben abgegebenen und vermerkten ZM, Bezeichnung im Postfach |
+| Finanzamt und Meldungen | Zeitraum bei Voranmeldungen und ZM („03/2026“, „Q1 2026“, bei jährlicher ZM „2026“), auch bei einer außerhalb von Haben abgegebenen und vermerkten ZM, Bezeichnung im Postfach |
 | Archiv aus dem Umzug (abschaltbar unter Einstellungen › Bereiche › Schnellsuche) | Nummer, Kontakt, Bemerkung, Betrag, Datum; Text in den PDFs |
 
 **Beträge** vergleicht die Suche mit dem Bruttobetrag bzw. dem gezahlten Betrag, nicht mit Netto, Steuer oder offenem Rest; bei Bankumsätzen, Kasse, Archivbelegen und Buchungen zählen beide Vorzeichen.
@@ -50,13 +50,13 @@ Rechnungen, in Haben erstellte Angebote und Belege in Fremdwährung findest du i
 
 **Daten** wie `14.11.2026` oder `2026-11-14` treffen das Datum in jeder Gruppe, die oben „Datum“ nennt.
 
-**Positionen und Texte** (nach dem Semikolon in der Tabelle) durchsucht Haben ab drei Zeichen, nicht bei einem Datum oder einem Betrag mit Cent, € oder EUR; eine Zahl wie `1190` sucht auch in Artikelnummern. In Positionen, Texten und Notiz passt auch ein Teil eines Worts: „Objekt Nord“ findet „Objekt Nordflügel“. Passt nur eine solche Stelle, zeigt der Treffer in der Schnellsuche sie, etwa „Position: Wartung Objekt Nord“. Die Listen der Rechnungen, Angebote und Belege suchen dort genauso.
+**Positionen und Texte** (nach dem Semikolon in der Tabelle) durchsucht Haben ab drei Zeichen, nicht bei einem Datum oder einem Betrag mit Cent, € oder EUR; eine Zahl wie `1190` sucht auch in Artikelnummern. In Positionen, Texten und Notiz passt auch ein Teil eines Worts: „Objekt Nord“ findet „Objekt Nordflügel“. Passt nur eine solche Stelle, zeigt der Treffer in der Schnellsuche sie, etwa „Position: Wartung Objekt Nord“. Die Listen der Kontakte, Rechnungen, Angebote und Belege suchen dort genauso. In der Schnellsuche steht ein Kontakt, der nur über eine Notiz passt, hinter denen, die selbst passen.
 
 **Lieferant, Nummer und Dateiname** vergleicht die Suche bei Belegen nur über Buchstaben und Ziffern, klein und ohne Akzent: Punkt, Bindestrich, Leerzeichen, Schrägstrich und jedes andere Zeichen zählen nicht, „ABC“ findet „A.B.C. Energie GmbH“, „NL1“ findet „NL-1“, „Strasse“ findet „Straße“. Treffen diese Felder oder der Betrag, bleiben die Treffer aus Notiz, Positionen und PDF außen vor; erst wenn dort nichts passt, sucht Haben in diesen Texten weiter. So zeigt „Energie“ die Belege des Energieversorgers und nicht jeden, in dessen PDF das Wort vorkommt. Das gilt in der Schnellsuche und in der Belegliste.
 
 **Dieselbe Vergleichsform** gilt in der Kontaktliste auch für Telefon und PLZ. Ausgenommen bleiben Datum, Betrag, IBAN-Ende ab vier Ziffern, DATEV-Debitor und -Kreditor sowie Kontonummer und Kontoname in der Schnellsuche; sie vergleichen wörtlich oder ohne Akzent.
 
-**Text im PDF** von Belegen, übernommenen Rechnungen und dem Umzugsarchiv findet die Suche über Wortanfänge in beliebiger Reihenfolge: „Lindenhof Hausmeister“ findet „Hausmeisterdienst Lindenhof“, „meisterdienst“ nicht. Passt nur der PDF-Text, zeigt die Schnellsuche einen Ausschnitt mit dem Hinweis **PDF**. Scans ohne Textebene und Fotos findest du nur über ihre Felder.
+**Text im PDF** von Belegen, übernommenen Rechnungen und dem Umzugsarchiv findet die Suche über Wortanfänge in beliebiger Reihenfolge: „Lindenhof Hausmeister“ findet „Hausmeisterdienst Lindenhof“, „meisterdienst“ nicht. Passt nur der PDF-Text, zeigt die Schnellsuche einen Ausschnitt mit dem Hinweis **PDF**. Scans ohne Textebene und Fotos findest du nur über ihre Felder, außer ein Dokumentenarchiv hat den [OCR-Text mitgeschickt](api.md#ocr-text-mitschicken). Ihn durchsucht Haben dann auch bei einem PDF statt der Textebene, der Hinweis heißt **OCR-Text**.
 
 ## Aktionen
 

@@ -1,3 +1,4 @@
+import { direktBuchen } from "./bank-panel.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
@@ -5,13 +6,14 @@ import { currentDay, day } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { nettoEintragen } from "./beleg-positionen.ts";
-import { gehe, warteAufSeite } from "./warten.ts";
+import { fokusAuf, gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Verrechnung zweier Eingangsbelege ohne Zahlung (#274), eigener Durchlauf mit leerer Datenbank (e2e/durchlaeufe.ts,
  * Projekt „verrechnung“): Rechnung und Gutschrift desselben Lieferanten entstehen über die Oberfläche, verrechnet und
  * wieder aufgehoben wird in der Karte der Beleg-Detailseite. axe prüft die Seite mit der Karte (WCAG 2.2 AA, Desktop
- * und Handy), damit die Karte nicht nur im Code, sondern auch im Browser ohne Verstoß bleibt. Dazu „Konflikt klären“ im Abruf
+ * und Handy), damit die Karte nicht nur im Code, sondern auch im Browser ohne Verstoß bleibt. Dieselbe Karte verrechnet die
+ * Rechnung auch mit dem Guthaben einer Aufladung (#1908). Dazu „Konflikt klären“ im Abruf
  * (#306): Dialog und Hinweis an beiden Umsätzen.
  */
 
@@ -24,6 +26,8 @@ let gutschrift: string;
 
 const LIEFERANT = "Telekom Deutschland GmbH";
 const RECHNUNG = { nummer: "VR-1001", datum: day(-20), netto: "100,00", betrag: "119,00 €" };
+/** Eigene Rechnung für die Aufladung (#1908): Nach einer Aufhebung wie an der ersten wäre „heute“ vorbelegt */
+const RECHNUNG_GUTHABEN = { nummer: "VR-1003", datum: day(-20), netto: "80,00", betrag: "95,20 €" };
 const GUTSCHRIFT = { nummer: "VR-1002", datum: day(-6), netto: "-30,00", betrag: "-35,70 €" };
 /** Teilbetrag der Verrechnung: danach bleiben auf beiden Belegen Reste offen */
 const VERECHNET = "20,00 €";
@@ -106,7 +110,9 @@ test("Verrechnen: Gegenbeleg wählen, Teilbetrag und Grund eintragen, Datum steh
   await karte().getByLabel("Grund", { exact: true }).fill(GRUND);
   await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
 
-  await expect(karte().getByRole("status")).toContainText("Verrechnet: 20,00 EUR");
+  // Der Knopf ist weg: Der Fokus steht auf der Meldung, nicht am Anfang der Seite
+  await expect(karte().getByRole("status")).toContainText(`Verrechnet: ${VERECHNET}`);
+  await expect(karte().getByRole("status")).toBeFocused();
   const zeile = karte().getByRole("listitem");
   await expect(zeile).toHaveCount(1);
   await expect(zeile).toContainText(GRUND);
@@ -156,6 +162,97 @@ test("Aufheben: der offene Rest ist wieder der volle Betrag", async () => {
   await expect(offen()).toHaveText(RECHNUNG.betrag);
   await gehe(page, `/belege/${gutschrift}`);
   await expect(offen()).toHaveText(GUTSCHRIFT.betrag);
+});
+
+test("Rechnung mit einer Aufladung verrechnen und wieder aufheben (#1908)", async ({ browser }) => {
+  const beleg = await belegAnlegen(browser, { ...RECHNUNG_GUTHABEN, art: "Rechnung" });
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  let aufladung: string;
+  try {
+    const [konto] = await sql<{ id: string }[]>`insert into bank_accounts (name, iban) values ('Aufladekonto', 'DE12120300001234567890') returning id`;
+    const [abruf] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'Aufladung', ${"e".repeat(64)}, 'dkb', 1, 0) returning id`;
+    const [umsatz] = await sql<
+      { id: string }[]
+    >`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${konto!.id}, ${abruf!.id}, ${day(-30)}, -5000, 'Telekom Prepaid', 'Guthaben aufladen', 'e2e-aufladung') returning id`;
+    aufladung = umsatz!.id;
+  } finally {
+    await sql.end();
+  }
+  await gehe(page, `/bank?umsatz=${aufladung}`);
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await direktBuchen(panel);
+  await panel.getByLabel("Buchen als").selectOption("aufladung");
+  await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "telefon");
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(panel.getByText(/Aufladung Guthaben/).first()).toBeVisible();
+
+  // Gutschrift und Aufladung stehen in derselben Auswahl, nach Art gruppiert
+  await gehe(page, `/belege/${beleg}`);
+  await karte().getByRole("button", { name: "Mit Beleg oder Aufladung verrechnen" }).click();
+  const auswahl = karte().getByLabel("Verrechnen mit");
+  await expect(auswahl).toBeFocused();
+  await expect(auswahl.locator("optgroup")).toHaveCount(2);
+  await auswahl.selectOption({ label: `${deutsch(day(-30))} · übrig 50,00 € · Telekom Prepaid` });
+  // Vorbelegt: das ganze Guthaben am späteren Tag von Beleg und Aufladung; ein Grund ist nicht nötig
+  await expect(karte().getByLabel("Betrag")).toHaveValue("50,00");
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(deutsch(RECHNUNG_GUTHABEN.datum));
+  // Mehr als das Guthaben: Der Fehler steht am Feld, ein selbst gewählter Tag überlebt eine neue Wahl
+  await karte().getByLabel("Betrag").fill("50,01");
+  await karte()
+    .getByLabel("Tag der Aufrechnung")
+    .fill(deutsch(day(-10)));
+  await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
+  await expect(karte().getByLabel("Betrag")).toBeFocused();
+  await expect(karte().getByLabel("Betrag")).toHaveAccessibleDescription(/Trag höchstens 50,00\s€ ein\./);
+  await auswahl.selectOption("");
+  await auswahl.selectOption({ label: `${deutsch(day(-30))} · übrig 50,00 € · Telekom Prepaid` });
+  await expect(karte().getByLabel("Betrag")).toHaveValue("50,00");
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(deutsch(day(-10)));
+  expect(await axeVerstoesse(page), "Verrechnung mit einer Aufladung").toEqual([]);
+  await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
+
+  await expect(karte().getByRole("status")).toContainText("Verrechnet: 50,00 €");
+  const zeile = karte().getByRole("listitem");
+  await expect(zeile).toContainText(`50,00 € mit der Aufladung über 50,00 € vom ${deutsch(day(-30))} · Telekom Prepaid`);
+  await expect(offen()).toHaveText("45,20 €");
+  // Das Guthaben ist verbraucht, zur Wahl steht nur noch die Gutschrift
+  await expect(karte().getByRole("button", { name: "Mit einem Beleg verrechnen" })).toBeVisible();
+
+  await zeile.getByRole("button", { name: "aufheben" }).click();
+  await zeile.locator("form").getByRole("button", { name: "Aufheben", exact: true }).click();
+  await expect(karte().getByRole("status")).toContainText("Verrechnung aufgehoben");
+  await expect(offen()).toHaveText(RECHNUNG_GUTHABEN.betrag);
+  // Nach der Aufhebung frühestens deren Tag
+  await karte().getByRole("button", { name: "Mit Beleg oder Aufladung verrechnen" }).click();
+  await auswahl.selectOption({ label: `${deutsch(day(-30))} · übrig 50,00 € · Telekom Prepaid` });
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(deutsch(currentDay()));
+});
+
+test("Restguthaben am Kontakt: übrig bleibt, was die Rechnung nicht verbraucht hat (#4124)", async () => {
+  // Setzt den Test darüber fort: Die Aufladung ist wieder frei, die Auswahl am Beleg offen und auf die Aufladung gestellt
+  await karte().getByLabel("Betrag").fill("20,00");
+  await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
+  await expect(karte().getByRole("status")).toContainText("Verrechnet: 20,00 €");
+
+  // Der Beleg nennt den Lieferanten ohne Kontakt; die Aufladung findet ihren über den Namen von der Bank
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  let kontakt: string;
+  try {
+    const [zeile] = await sql<{ id: string }[]>`insert into contacts (name, is_customer, is_supplier) values ('Telekom Prepaid', false, true) returning id`;
+    kontakt = zeile!.id;
+  } finally {
+    await sql.end();
+  }
+  await gehe(page, `/kontakte/${kontakt}`);
+  const guthaben = page.getByRole("region", { name: "Restguthaben", exact: true });
+  await expect(guthaben).toContainText(/30,00\s€ übrig: 50,00\s€ aufgeladen, 20,00\s€ mit Rechnungen verrechnet\./);
+  await expect(guthaben.getByRole("link", { name: /Aufladung · Telekom Prepaid/ })).toContainText(/50,00\s€.*30,00\s€/);
+  await ohneAxeVerstoesse(page, [`/kontakte/${kontakt}`]);
+  await guthaben.getByRole("link", { name: `Rechnung ${RECHNUNG_GUTHABEN.nummer}` }).click();
+  await expect(page).toHaveURL(/\/belege\/[0-9a-f-]{36}$/);
+  await expect(karte().getByRole("listitem").last()).toContainText("Telekom Prepaid");
 });
 
 /** Tag wie auf der Seite: 15.11.2026 */
@@ -219,6 +316,7 @@ test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an
   await dialog.getByRole("button", { name: "Klären" }).click();
   await expect(dialog).toBeHidden();
   await expect(abruf).toHaveCount(0);
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "Geschäftskonto: Konflikt geklärt." }));
 
   // Am bisherigen Umsatz der Verweis auf den neuen, dort zurück auf den bisherigen
   await gehe(page, `/bank?umsatz=${bisher!}`);
@@ -306,6 +404,34 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
   await klaeren.getByRole("button", { name: "Klären" }).click();
   await expect(klaeren).toBeHidden();
   await expect(page.locator(".konto-hinweis")).toHaveCount(0);
+  // Kein Wort von einem Abruf: Der Dienst liefert über REST, Haben ruft hier nichts ab
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: /^eBay: Konflikt geklärt\.$/ }));
+});
+
+test("Verbindungen: „Trennen“ nimmt die Meldung zum geklärten Konflikt weg (#4267)", async () => {
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  try {
+    const geliefert = { bookingDate: day(-3), amount: -9900, currency: "EUR", counterpartyName: "Hosting Nord GmbH", purpose: "Kundennummer 4711", index: 0 };
+    await sql`insert into import_conflicts (movement_id, kind, booking_date, amount, currency, details, transaction, bank_import_id)
+      select id, 'payment', booking_date, -9900, 'EUR', 'd3', ${sql.json(geliefert)}, (select id from bank_imports where sha256 = ${"b".repeat(64)})
+      from import_movements where source_event_id = 'ER-1003' and component = 'main'`;
+  } finally {
+    await sql.end();
+  }
+  await gehe(page, "/einstellungen?bereich=bank");
+  const zeile = page.getByRole("row").filter({ hasText: "Geschäftskonto" });
+  await zeile.getByRole("button", { name: "Klären" }).click();
+  const klaeren = page.getByRole("dialog", { name: "Konflikt klären" });
+  await klaeren.getByRole("button", { name: "Klären" }).click();
+  const meldung = page.getByRole("status").filter({ hasText: "Geschäftskonto: Konflikt geklärt." });
+  await fokusAuf(page, meldung);
+
+  await zeile.getByRole("button", { name: "Weitere Aktionen für Geschäftskonto" }).click();
+  await page.getByRole("menuitem", { name: "Trennen" }).click();
+  const trennen = page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "trennen" });
+  await expect(trennen).toBeVisible();
+  await expect(meldung).toHaveCount(0);
+  await trennen.getByRole("button", { name: "Abbrechen" }).click();
 });
 
 test("Keine Fehler im Browser", () => {

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { deliveriesKnownAt, invoicedAt, type KnownDelivery } from "./confirmation-known-deliveries.ts";
@@ -21,20 +21,74 @@ async function periodOf(q: Db | Tx, invoiceId: string): Promise<{ from: number; 
   return row ?? null;
 }
 
-/** Was an der Bestätigung berechnet ist, ohne andere Entwürfe zum selben Ersatz; `later` = aus einem Lieferschein erst seit dem Storno */
-async function billedNow(q: Db | Tx, original: Invoice, confirmationId: string, period: { from: number; to: number }) {
+/**
+ * Rechnungen, die neben dem Ersatz nicht zählen: andere Entwürfe zum selben Original, und Entwürfe zu einer Rechnung, die
+ * schon eine andere ersetzt hat. Diese lassen sich nicht mehr festschreiben.
+ */
+async function competingReplacements(q: Db | Tx, originalId: string): Promise<string[]> {
   const inv = schema.invoices;
-  const replacements = await q.select({ id: inv.id }).from(inv).where(eq(inv.replacesInvoiceId, original.id));
+  const replaced = sql`${inv.status} = 'draft' and exists (select 1 from invoices f where f.replaces_invoice_id = invoices.replaces_invoice_id and f.status = 'final')`;
+  const rows = await q
+    .select({ id: inv.id })
+    .from(inv)
+    .where(or(eq(inv.replacesInvoiceId, originalId), replaced));
+  return rows.map((row) => row.id);
+}
+
+/** Lieferdaten je Position auf allen Lieferscheinen, auch ersetzten und stornierten: Eine Rechnung nennt das Datum, das beim Berechnen galt */
+async function deliveryDatesOf(q: Db | Tx, confirmationId: string) {
+  const n = schema.deliveryNotes;
+  const notes = await q.select({ document: n.document }).from(n).where(eq(n.orderConfirmationId, confirmationId));
+  return notes.flatMap(({ document }) => document.lines.map(({ position }) => ({ position, date: document.deliveryDate })));
+}
+
+/**
+ * Was an der Bestätigung berechnet ist, ohne andere Entwürfe zum selben Ersatz. Neben dem Original galt, was es (oder seinen
+ * Vorgänger) schon vor dem Storno gab. `later` = erst seitdem berechnet, aus einem Lieferschein oder über die Bestätigung;
+ * `changed` = über die Bestätigung nie gleichzeitig mit dem Original festgeschrieben: Ein Entwurf kann danach mehr aufnehmen.
+ */
+async function billedNow(q: Db | Tx, original: Invoice, confirmationId: string, period: { from: number; to: number; locked: number }) {
+  const inv = schema.invoices;
+  const replacements = await competingReplacements(q, original.id);
   const { perInvoice } = await invoicedByPosition(q, confirmationId);
-  const billed = perInvoice.filter((row) => row.quantity > 0 && !replacements.some(({ id }) => id === row.invoiceId));
-  const fromNotes = [...new Set(billed.filter((row) => row.deliveryNoteId).map((row) => row.invoiceId))];
-  const alongside = await billedAlongside(q, fromNotes, period);
-  return billed.map((row) => ({ ...row, later: row.deliveryNoteId !== null && !alongside.has(row.invoiceId) }));
+  const billed = perInvoice.filter((row) => row.quantity > 0 && !replacements.includes(row.invoiceId));
+  const ids = [...new Set(billed.map((row) => row.invoiceId))];
+  const alongside = await billedAlongside(q, ids, period);
+  const finalAlongside = await billedAlongside(q, ids, { from: period.locked, to: period.to }, "locked_at");
+  const invoices =
+    ids.length > 0 ? await q.select({ id: inv.id, number: inv.number, from: inv.serviceFrom, to: inv.serviceTo }).from(inv).where(inArray(inv.id, ids)) : [];
+  return billed.map((row) => {
+    const invoice = invoices.find(({ id }) => id === row.invoiceId)!;
+    const later = !alongside.has(row.invoiceId);
+    return { ...row, invoice, service: servicePeriodOf(invoice), later, changed: later || (row.deliveryNoteId === null && !finalAlongside.has(row.invoiceId)) };
+  });
 }
 
 const sum = (rows: readonly { quantity: number }[]) => rows.reduce((total, row) => total + row.quantity, 0);
 
+type Period = { from: string; to: string };
 type Billed = Awaited<ReturnType<typeof billedNow>>;
+
+/** Leistungszeitraum, den die Rechnung nennt; null ohne einen */
+function servicePeriodOf({ from, to }: { from: string | null; to: string | null }): Period | null {
+  const first = from ?? to;
+  const last = to ?? from;
+  return first !== null && last !== null ? { from: first, to: last } : null;
+}
+
+/**
+ * Seit dem Storno über die Bestätigung berechnet und nicht erkennbar für eine andere Leistung. Erkennbar ist sie nur an
+ * einem eigenen Leistungszeitraum neben dem des Originals, in dem nichts geliefert ist (nächster Monat eines Vertrags): Mit
+ * Lieferungen darin kann es die des Originals mit berichtigtem Datum sein.
+ */
+function rebilledRows(rows: Billed, service: Period | null, deliveryDates: string[]): Billed {
+  return rows.filter((row) => {
+    if (!row.later || row.deliveryNoteId !== null) return false;
+    const own = row.service;
+    const separate = own !== null && service !== null && (own.from > service.to || own.to < service.from);
+    return !separate || deliveryDates.some((date) => date >= own.from && date <= own.to);
+  });
+}
 
 /**
  * Ist mit `quantity` von den Lieferungen `known`, die beim Festschreiben des Originals offen oder berechnet waren, mehr
@@ -59,12 +113,14 @@ function overKnown(original: Invoice, quantity: number, rows: Billed, known: Kno
 
 /**
  * Gegenstück zu `rebilledProblems` (#3546): Was gegen den Ersatz einer Rechnung zur Auftragsbestätigung spricht, weil ihre
- * Lieferung seit dem Storno aus einem Lieferschein neu berechnet ist. Sie nennt keinen, also entscheidet die Menge:
+ * Leistung seit dem Storno neu berechnet ist. Eine Rechnung über die Bestätigung nennt nicht, welche Teilmenge sie meint:
+ * Jede seitdem angelegte über dieselbe Position gilt als Neuberechnung (#4077, `rebilledRows`). Neben einer Rechnung aus
+ * einem Lieferschein entscheidet die Menge:
  * - Hat das Original nur berechnet, was beim Festschreiben geliefert und offen war, darf mit dem Ersatz nicht mehr berechnet
  *   sein als geliefert, insgesamt und von diesen Lieferungen (`overKnown`).
- * - Hat es im Voraus berechnet, gilt die bestätigte Menge, oder die gelieferte, wenn sie höher ist.
- * Was schon neben dem Original aus Lieferscheinen berechnet war, sperrt nicht, sonst ginge der Ersatz einer Vorausrechnung
- * nicht mehr.
+ * - Hat es im Voraus berechnet, gilt die bestätigte Menge, oder die gelieferte, wenn sie höher ist. Diese Grenze gilt auch
+ *   für alles andere, was sich seit dem Storno geändert hat.
+ * Was schon neben dem Original berechnet war, sperrt nicht, sonst ginge der Ersatz einer Vorausrechnung nicht mehr.
  */
 export async function confirmationRebilledProblem(q: Db | Tx, original: Invoice): Promise<string | null> {
   const confirmationId = original.orderConfirmationId;
@@ -78,23 +134,34 @@ export async function confirmationRebilledProblem(q: Db | Tx, original: Invoice)
   const period = own.length > 0 ? await periodOf(q, original.id) : null;
   if (!period) return null;
   const billed = await billedNow(q, original, confirmationId, period);
+  if (!billed.some((row) => row.changed)) return null;
   const { order } = await orderState(q, confirmationId);
   const known = await deliveriesKnownAt(q, confirmationId, period.locked);
+  const deliveryDates = await deliveryDatesOf(q, confirmationId);
   const invoiced = await invoicedAt(q, confirmationId, original.id, period.locked);
+  const service = servicePeriodOf({ from: original.serviceFrom, to: original.serviceTo });
   for (const line of own) {
     const { position } = line;
     const quantity = Number(line.quantity);
     const rows = billed.filter((row) => row.position === position);
-    const later = rows.find((row) => row.later);
-    if (!later) continue;
+    const changed = rows.filter((row) => row.changed);
+    if (changed.length === 0) continue;
     const ordered = order.find((entry) => entry.position === position);
     const delivered = ordered?.delivered ?? 0;
     const knownHere = known.filter((d) => d.position === position);
+    const dates = deliveryDates.filter((d) => d.position === position).map((d) => d.date);
+    const rebilled = rebilledRows(rows, service, dates);
+    const fromNotes = rows.filter((row) => row.later && row.deliveryNoteId !== null);
+    const total = sum(rows) + quantity;
     const forDeliveries = quantity <= sum(knownHere) - (invoiced.get(position) ?? 0);
-    const limit = forDeliveries ? delivered : Math.max(ordered?.quantity ?? 0, delivered);
-    if (sum(rows) + quantity <= limit && !(forDeliveries && overKnown(original, quantity, rows, knownHere, period.locked))) continue;
-    const [invoice] = await q.select({ number: schema.invoices.number }).from(schema.invoices).where(eq(schema.invoices.id, later.invoiceId));
-    return `Die Lieferung ist seit dem Storno schon über einen Lieferschein auf ${onInvoice(invoice!)} berechnet; rechne einen offenen Rest an der Auftragsbestätigung ab`;
+    const overDelivered = () => total > delivered || overKnown(original, quantity, rows, knownHere, period.locked);
+    const twice = rebilled.length > 0 || (forDeliveries && fromNotes.length > 0 && overDelivered());
+    if (total <= Math.max(ordered?.quantity ?? 0, delivered) && !twice) continue;
+    const { deliveryNoteId, invoice } = rebilled[0] ?? fromNotes[0] ?? changed[0]!;
+    const way = deliveryNoteId
+      ? "Die Lieferung ist seit dem Storno schon über einen Lieferschein"
+      : "Die Leistung ist seit dem Storno schon über die Auftragsbestätigung";
+    return `${way} auf ${onInvoice(invoice)} berechnet; rechne einen offenen Rest an der Auftragsbestätigung ab`;
   }
   return null;
 }

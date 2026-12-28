@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { ANONYMOUS, firstLink, SESSION, USER, YEAR } from "./daten.ts";
+import { ANONYMOUS, BELEG_GRUNDBESTAND, firstLink, SESSION, USER, YEAR } from "./daten.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
@@ -23,6 +24,7 @@ async function axe(p: Page) {
 async function invite(owner: Page, label: string): Promise<string> {
   await gehe(owner, "/einstellungen?bereich=sicherheit");
   await owner.getByLabel("Bezeichnung").fill(label);
+  await sitzungAuffrischen();
   await owner.getByRole("button", { name: "Einladungslink erzeugen" }).click();
   const link = owner.getByRole("textbox", { name: /Einladungslink für/ });
   await expect(link).toHaveValue(/\/einladung\//);
@@ -94,6 +96,8 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await stb.waitForURL(/\/steuerberatung$/);
   await expect(stb.getByRole("heading", { name: "Steuerberatung", level: 1 })).toBeVisible();
   await expect(stb.getByText("Erster Besuch")).toBeVisible();
+  // Den letzten DATEV-Export liest auch sie (#4056); im Grundbestand gibt es keinen
+  await expect(stb.getByText("Für diesen Zeitraum ist noch kein DATEV-Export festgehalten.")).toBeVisible();
   expect(await axe(stb), "/steuerberatung").toEqual([]);
 
   // Derselbe Link gilt nur einmal
@@ -136,7 +140,7 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   // Die Herkunft „Bank“ dieser Zahlung ist für die Steuerberatung nur Text: Die Bank sieht sie nicht (#1855)
   await expect(stb.locator('tr[aria-current] td[data-label="Herkunft"]')).toHaveText("Bank");
   await expect(stb.locator("tr[aria-current]").getByRole("link", { name: "Bank", exact: true })).toHaveCount(0);
-  const beleg = await firstLink(stb, "/belege", /^\/belege\/[0-9a-f-]{36}$/);
+  const beleg = await firstLink(stb, BELEG_GRUNDBESTAND, /^\/belege\/[0-9a-f-]{36}$/);
   expect(beleg, "Der Grundbestand hat einen Beleg gebucht").not.toBeNull();
   await gehe(stb, beleg!);
   // Im Menü `⋯` des Kopfs nur, was nichts ändert: herunterladen, kein Löschen und kein neu Auslesen (#1975)
@@ -182,10 +186,11 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await expect(owner.getByRole("button", { name: "Zurückziehen" }).first()).toBeVisible();
 
   // Der Inhaber sieht die Anmeldung und sperrt den Zugang; die Sitzung endet sofort
-  // Die Zeile des Kontos, nicht die der eingelösten Einladung darunter
-  const row = owner.locator(".history-row", { hasText: KANZLEI.email }).filter({ hasText: "Steuerberatung" });
+  // Die Zeile des Kontos, nicht die der eingelösten Einladung darunter: Nur sie hat das Menü
+  const aktionen = owner.getByRole("button", { name: `Aktionen für ${KANZLEI.name}` });
+  const row = owner.locator(".history-row", { hasText: KANZLEI.email }).filter({ has: aktionen });
+  await expect(row).toContainText("Steuerberatung");
   await expect(row).toContainText("zuletzt angemeldet");
-  const aktionen = row.getByRole("button", { name: `Aktionen für ${KANZLEI.name}` });
   await aktionen.click();
   await row.getByRole("menuitem", { name: "Sperren" }).click();
   await expect(row).toContainText("Gesperrt");

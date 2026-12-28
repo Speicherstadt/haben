@@ -629,6 +629,35 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       });
     });
 
+    it("liest und schreibt den Arbeitsanteil je Position und am Artikel und lehnt einen unpassenden ab (#3620)", async () => {
+      const t = await token(["rechnungen:entwuerfe", "artikel:schreiben"]);
+      const anteil = { kind: "betrag", value: 2_400 };
+      const teils = {
+        description: "Rauchwarnmelder",
+        quantity: 3000,
+        unit: "Stk.",
+        unitPrice: 4_000,
+        taxRate: 1900,
+        arbeitskosten: true,
+        arbeitsanteil: anteil,
+      };
+      const lines = [teils, { ...teils, arbeitsanteil: undefined }];
+      const invoice = schemas.invoiceSchema.parse((await call(t, "POST", "/rechnungen", draft({ lines }))).json);
+      expect(invoice.lines.map((l) => l.arbeitsanteil)).toEqual([anteil, null]);
+      const patched = schemas.invoiceSchema.parse((await call(t, "PATCH", `/rechnungen/${invoice.id}`, { note: "Danke" })).json);
+      expect(patched.lines.map((l) => l.arbeitsanteil)).toEqual([anteil, null]);
+      expect((await call(t, "POST", "/rechnungen", draft({ lines: [{ ...teils, unitPrice: 2_399 }] }))).status).toBe(400);
+      expect((await call(t, "POST", "/rechnungen", draft({ lines: [{ ...teils, arbeitskosten: false }] }))).status).toBe(400);
+
+      const artikel = { description: "Rauchwarnmelder", unit: "Stk.", unitPrice: 4_000, taxRate: 1900, arbeitskosten: true, arbeitsanteil: anteil };
+      const angelegt = await call(t, "POST", "/artikel", artikel);
+      expect(angelegt.json).toMatchObject({ arbeitskosten: true, arbeitsanteil: anteil });
+      const pfad = `/artikel/${(angelegt.json as { id: string }).id}`;
+      expect((await call(t, "PATCH", pfad, { unitPrice: 2_399 })).status).toBe(422);
+      expect((await call(t, "PATCH", pfad, { arbeitsanteil: null })).json).toMatchObject({ arbeitskosten: true, arbeitsanteil: null });
+      expect((await call(t, "POST", "/artikel", { ...artikel, arbeitskosten: false })).status).toBe(422);
+    });
+
     it("liest und schreibt die Textzeile nach einer Position (#1210)", async () => {
       const t = await token(["rechnungen:entwuerfe"]);
       const wartung = { description: "Wartung", quantity: 1000, unit: "Psch.", unitPrice: 8_000, taxRate: 1900 };
@@ -1089,7 +1118,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
     it("liefert die Beschreibung ohne Token, mit allen Endpunkten und Rechten", async () => {
       const response = await call(null, "GET", "/openapi.json");
       expect(response.status).toBe(200);
-      const doc = response.json as { openapi: string; paths: Record<string, Record<string, { security: { token: string[] }[] }>> };
+      const doc = response.json as {
+        openapi: string;
+        paths: Record<string, Record<string, { security: { token: string[] }[]; parameters?: { name: string; in: string }[] }>>;
+      };
       expect(doc.openapi).toBe("3.1.0");
       expect(Object.keys(doc.paths).sort()).toEqual([
         "/angebote",
@@ -1106,11 +1138,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/auftragsbestaetigungen/{id}/rechnung",
         "/bankimporte",
         "/bankquellen",
+        "/bankumsaetze",
+        "/bankumsaetze/{id}",
         "/belege",
         "/belege/{id}",
         "/belege/{id}/buchen",
         "/belege/{id}/buchungsvorschau",
         "/belege/{id}/datei",
+        "/ist-kosten",
         "/kontakte",
         "/kontakte/nummernkreis",
         "/kontakte/{id}",
@@ -1150,10 +1185,15 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(doc.paths["/leistungen"]!.post!.security).toEqual([{ token: ["leistungen:schreiben"] }]);
       expect(doc.paths["/angebote"]!.get!.security).toEqual([{ token: ["angebote:lesen"] }]);
       expect(doc.paths["/bankimporte"]!.post!.security).toEqual([{ token: ["bank:importieren"] }]);
+      expect(doc.paths["/bankumsaetze"]!.get!.security).toEqual([{ token: ["bank:lesen"] }]);
       expect(doc.paths["/rechnungen/{id}/festschreiben"]!.post!.security).toEqual([{ token: ["rechnungen:festschreiben"] }]);
       expect(doc.paths["/rechnungen/extern"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
       expect(doc.paths["/uebersicht"]!.get!.security).toEqual([{ token: ["uebersicht:lesen"] }]);
       expect(doc.paths["/anlagen/{id}"]!.get!.security).toEqual([{ token: ["anlagen:lesen"] }]);
+      expect(doc.paths["/ist-kosten"]!.get!.security).toEqual([{ token: ["ist-kosten:lesen"] }]);
+      expect(doc.paths["/ist-kosten"]!.get!.parameters).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: "kost1", in: "query" }), expect.objectContaining({ name: "after", in: "query" })]),
+      );
     });
   });
 });

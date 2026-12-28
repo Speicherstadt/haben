@@ -17,7 +17,7 @@ import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { Gesamtumsatz } from "../../components/Gesamtumsatz.tsx";
 import { ERSTES_JAHR, jahrText, KALENDERJAHR, laufendesJahr, LETZTES_JAHR, stichtagText } from "../../lib/jahre.ts";
 import { kennung, kostenstellenSucheFelder } from "../../lib/kostenstellen-auswahl.ts";
-import { textInAdresse } from "../../components/ListenFilter.tsx";
+import { textInAdresse } from "../../lib/text-in-adresse.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { StandHinweis, StandSchalter } from "../../components/StandSchalter.tsx";
 import { AdvanceOpenTables, OpenTable } from "./-auswertungen-offen.tsx";
@@ -115,7 +115,7 @@ function ReportsPage() {
 }
 
 /** Die anderen Ansichten der Auswertungen als verbundene Gruppe, nicht gleichrangig neben der Zeitraumgruppe (#2276) */
-function AnsichtenLinks({ year, sphaeren, betriebe }: { year: number; sphaeren: boolean; betriebe: boolean }) {
+function AnsichtenLinks({ year, sphaeren, betriebe, planung }: { year: number; sphaeren: boolean; betriebe: boolean; planung: boolean }) {
   return (
     <div className="segmented ansichten" role="group" aria-label="Weitere Auswertungen">
       <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
@@ -142,6 +142,12 @@ function AnsichtenLinks({ year, sphaeren, betriebe }: { year: number; sphaeren: 
       </Link>
       <Link className="btn" to="/auswertungen/vertraege">
         Verträge
+      </Link>
+      <Link className="btn" to="/auswertungen/vorpruefung">
+        Vorprüfung
+      </Link>
+      <Link className="btn" to="/auswertungen/planung" search={planung ? { jahr: year } : {}}>
+        Planung
       </Link>
     </div>
   );
@@ -191,7 +197,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
             <JahrAuswahl jahr={year} jahre={yearOptions} wj={wirtschaftsjahr} onWahl={(y) => void navigate({ to: "/auswertungen", search: jahrLink(y) })} />
           </Zeitraumwahl>
           {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} ende={stichtagText(year, wirtschaftsjahr)} />}
-          <AnsichtenLinks year={year} sphaeren={Boolean(bericht.sphaeren)} betriebe={Boolean(bericht.betriebe)} />
+          <AnsichtenLinks year={year} sphaeren={Boolean(bericht.sphaeren)} betriebe={Boolean(bericht.betriebe)} planung={bericht.planung} />
           {!bilanz && (
             <a className="btn btn-primary" href={`/api/auswertungen/${year}`} download>
               EÜR als CSV

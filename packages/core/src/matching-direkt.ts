@@ -1,4 +1,5 @@
 import { aufladungFehler, kategorieFehler, type KategorieAngabe } from "./direkt-kategorie.ts";
+import type { DirectSuggestion } from "./direkt-vorschlag.ts";
 import { istKartenausgleichSeite } from "./geldtransit.ts";
 import { amazonAusgleichMarktplatz } from "./matching-amazon.ts";
 import { daysBetween, OTHER_TAX_PURPOSE, SVZ_PURPOSE, TAX_OFFICE, VAT_PURPOSE, type MatchTransaction } from "./matching.ts";
@@ -95,40 +96,10 @@ export function providerMatcher(account: Pick<OwnAccount, "provider">): Provider
   return (bank) => pattern.test(bank.counterpartyName ?? "") || (purpose?.test(bank.purpose ?? "") ?? false);
 }
 
-export interface DirectSuggestion {
-  kind:
-    | "privat"
-    | "spende"
-    | "geldtransit"
-    | "ustVorauszahlung"
-    | "sondervorauszahlung"
-    | "gebuehren"
-    | "mahnerloes"
-    | "mahngebuehrGezahlt"
-    | "verzugszinsGezahlt"
-    | "lohnsteuer"
-    | "zinsertrag"
-    | "kategorie"
-    | "aufladung";
-  reasons: string[];
-  /** Nur bei „kategorie“ und „aufladung“: Kategorie und Steuersatz, wie früher gebucht (#324, #1356) */
-  kategorie?: KategorieAngabe;
-  /** Alle KOST1, mit denen diese Art früher gebucht wurde; nur mit eingeschalteten Sphären (#3325) */
-  kost1Ids?: readonly string[];
-  /**
-   * Nur mit Gegenbuchung vorschlagen: Gegenpartei „PayPal“ auf der Bank kann auch ein mit PayPal bezahlter Einkauf sein;
-   * Geldtransit ist es erst, wenn im Konto des Dienstleisters die passende Auszahlung steht.
-   */
-  requiresCounterpart?: boolean;
-  /** Ausgleich der Kreditkartenabrechnung: Die Gegenbuchung sucht `kartenausgleichGegenkonten` (#521) */
-  kartenausgleich?: boolean;
-  /** Bei Geldtransit: das eigene Konto auf der Gegenseite */
-  counterAccountId?: string;
-}
-
 /**
  * Vorschlag für einen Umsatz ohne Rechnung aus dem Zweck der Konten:
- * - Gegenkonto ist ein eigenes Konto: Geldtransit, bei einem Privatkonto Privatentnahme bzw. -einlage
+ * - Gegenkonto ist ein eigenes Konto: Geldtransit, bei einem Privatkonto Privatentnahme bzw. -einlage; beim
+ *   Zahlungsdienstleister erkennt es der Name
  * - Ausgleich der Kreditkartenabrechnung, auf der Karte oder auf dem Bankkonto: Geldtransit mit Gegenbuchung
  * - Steuerkonto und Gegenpartei ist das Finanzamt: Umsatzsteuer-Zahlung bzw. Erstattung
  */
@@ -166,6 +137,9 @@ export function suggestDirectBooking(tx: MatchTransaction, account: OwnAccount, 
     if (own.purpose === "privat") return { kind: "privat", reasons: [`Gegenkonto ist dein Privatkonto ${own.name}`] };
     return { kind: "geldtransit", reasons: [`Gegenkonto ist dein Konto ${own.name}`], counterAccountId: own.id };
   }
+  // Privatkonto beim Zahlungsdienstleister (#2864), ohne IBAN: Die Gegenbuchung dort sucht erst die Detailansicht, mit eigenem Grund
+  const privat = account.purpose === "privat" ? undefined : ownAccounts.find((a) => a.purpose === "privat" && providerMatcher(a)?.(tx));
+  if (privat) return { kind: "privat", reasons: [`Gegenpartei ist dein Privatkonto ${privat.name}`], requiresCounterpart: true };
   const kartenausgleich = suggestKartenausgleich(tx, account, ownAccounts);
   if (kartenausgleich) return kartenausgleich;
   // Nur bei erkennbarer Umsatzsteuer: auf dem Steuerkonto liegt oft auch die Rücklage für die Einkommensteuer
@@ -200,6 +174,18 @@ export function suggestLohnsteuer(
   const passend = anmeldungen.filter((a) => a.betrag === -tx.amount);
   if (passend.length !== 1) return null;
   return { kind: "lohnsteuer", reasons: [`Gesamtbetrag (Kz 83) der Lohnsteuer-Anmeldung ${passend[0]!.label}`] };
+}
+
+const MINIJOB_ZENTRALE = /knappschaft|minijob/i;
+
+/**
+ * Abbuchung der Minijob-Zentrale (Deutsche Rentenversicherung Knappschaft-Bahn-See), höchstens so hoch wie die offenen
+ * SV-Beiträge: mehr ließe sich nicht zuordnen. Sie ist Einzugsstelle für Minijobs (§ 28i SGB IV) und darf die
+ * Pauschsteuer mit einziehen (§ 40a Abs. 6 EStG).
+ */
+export function suggestSozialversicherung(tx: Pick<MatchTransaction, "amount" | "counterpartyName">, offen: Cents): DirectSuggestion | null {
+  if (tx.amount >= 0 || -tx.amount > offen || !MINIJOB_ZENTRALE.test(tx.counterpartyName)) return null;
+  return { kind: "sozialversicherung", reasons: ["Abbuchung der Minijob-Zentrale zu den offenen SV-Beiträgen"] };
 }
 
 /** Auszahlungs-ID aus der Referenz einer Teilauszahlung („payout-98765|…“, Shopify Payments) */

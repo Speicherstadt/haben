@@ -1,7 +1,7 @@
 // Ausbuchungen: Skonto, Forderungsausfall, erhaltenes Skonto und Kursdifferenz samt Aufhebung
 import { insertWriteOff } from "./settlement-store.ts";
 import { ausbuchbarerRest } from "./ausbuchbarer-rest.ts";
-import { restMixeNachKorrekturen } from "./offene-posten.ts";
+import { ausbuchungsAnteile } from "./ausbuchung-anteile.ts";
 import { BankError } from "./bank-error.ts";
 import {
   type Kontenrahmen,
@@ -9,9 +9,9 @@ import {
   kost1Negiert,
   documentOpen,
   formatEuro,
-  type InvoiceTotals,
   exchangeDifferencePosting,
   invoiceWriteOffPosting,
+  nichtFaelligOhneKost1,
   WRITE_OFF_KINDS,
   invoiceOpen,
   type PostingLine,
@@ -30,7 +30,9 @@ import {
   invoiceTotalsById,
   invoicePostingMode,
   lockInvoice,
-  rechnungKost1,
+  paymentsReportVat,
+  abgrenzendesOriginal,
+  ausbuchungKost1,
   unbilledAdvanceRequest,
   zeilenZurRechnung,
 } from "../rechnungen/index.ts";
@@ -39,7 +41,7 @@ import { belegSkontoPosting } from "./skonto-vorsteuer.ts";
 import { hatEntnahmezeile, skontoMoeglich } from "./skonto-moeglich.ts";
 import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
 import { assertNotCancelled } from "./payment-booking.ts";
-import { invoiceTaxSharesWithKost1, invoiceTaxSharesWithRecorded, negatedShares, settledOn } from "./settled-amounts.ts";
+import { invoiceTaxSharesWithKost1, negatedShares, settledOn } from "./settled-amounts.ts";
 
 export const writeOffSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -201,22 +203,28 @@ async function rechnungAusbuchen(
     );
   }
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
+  if (totals.kaution && input.kind === "skonto") {
+    throw new BankError(`Rechnung ${invoice.number} enthält eine Kaution, die du in voller Höhe zurückzahlst. Skonto geht darauf nicht.`);
+  }
   if (vorgegebeneAnteile && vorgegebeneAnteile.reduce((sum, s) => sum + s.base + s.tax, 0) !== amount) {
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
-  const { shares: berechnet, recorded } = await invoiceTaxSharesWithRecorded(
-    tx,
-    invoice.id,
-    vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen),
-    amount,
-  );
-  const taxShares = vorgegebeneAnteile ?? berechnet;
-  const kost1 = await rechnungKost1(tx, invoice.id, recorded, taxShares);
-  const lines = await zeilenZurRechnung(
+  const versteuerung = await invoicePostingMode(invoice, tx);
+  const gleichtAus = amount === rest && (await paymentsReportVat(invoice, tx));
+  const berechnet = await ausbuchungsAnteile(tx, invoice.id, totals, amount, gleichtAus);
+  const taxShares = vorgegebeneAnteile ?? berechnet?.shares;
+  if (!taxShares) {
+    throw new BankError(
+      "Ausbuchen nach einer Korrektur geht nur, wenn die Korrekturen keinen Steuersatz haben, den die Rechnung nicht hat. Verrechne die Korrektur zuerst oder buche den Rest von Hand.",
+    );
+  }
+  const kost1 = await ausbuchungKost1(tx, invoice.id, berechnet?.recorded ?? [], taxShares, gleichtAus);
+  const zeilen = await zeilenZurRechnung(
     tx,
     invoice,
-    invoiceWriteOffPosting(input.kind, totals, amount, company.kontenrahmen, await invoicePostingMode(invoice, tx), invoice.taxTreatment, taxShares, kost1),
+    invoiceWriteOffPosting(input.kind, totals, amount, company.kontenrahmen, versteuerung, invoice.taxTreatment, taxShares, kost1),
   );
+  const lines = (await abgrenzendesOriginal(tx, invoice.id)) ? nichtFaelligOhneKost1(zeilen, company.kontenrahmen) : zeilen;
   const meldetag = igMinderungVorLieferung(invoice, input.date);
   return {
     amount,
@@ -230,21 +238,6 @@ async function rechnungAusbuchen(
 }
 
 /**
- * Entgelte je Satz, auf die sich eine Ausbuchung verteilt: mit offenen Korrekturen der Rest nach ihnen, wie beim Skonto nach
- * Korrektur (#1586), sonst minderte bei zwei Sätzen der korrigierte Satz ein zweites Mal (#2136). Ohne Korrektur die Rechnung.
- */
-async function restNachKorrekturen(tx: Tx, invoiceId: string, totals: InvoiceTotals, korrekturen: { id: string; open: number }[]): Promise<InvoiceTotals> {
-  if (korrekturen.length === 0) return totals;
-  const mix = (await restMixeNachKorrekturen(new Map([[invoiceId, korrekturen]]), tx)).get(invoiceId);
-  if (!mix) {
-    throw new BankError(
-      "Ausbuchen nach einer Korrektur geht nur, wenn die Korrekturen keinen Steuersatz haben, den die Rechnung nicht hat. Verrechne die Korrektur zuerst oder buche den Rest von Hand.",
-    );
-  }
-  return mix.rest;
-}
-
-/**
  * Bucht den Rest einer Rechnung bzw. eines Belegs aus (ohne amount: den ganzen offenen Betrag). Prüft den offenen
  * Betrag wie eine Zuordnung, bucht Erlösschmälerung bzw. Forderungsverlust oder erhaltenes Skonto samt Korrektur der
  * Umsatzsteuer bzw. Vorsteuer (§ 17 UStG) und gibt den ausgebuchten Betrag zurück.
@@ -253,7 +246,7 @@ export async function bookWriteOff(
   tx: Tx,
   company: Awaited<ReturnType<typeof openBooks>>,
   input: (WriteOffInput & { transactionId?: string; cashEntryId?: string }) | ExchangeDifferenceInput,
-  /** Nur Skonto nach Korrekturen (allocateWithRest, #1586): Anteile je Satz am Rest nach den Korrekturen */
+  /** Anteile je Satz, wenn derselbe Schritt sie schon vor der Zahlung gerechnet hat (allocateWithRest, Kasse; #1586, #4136) */
   vorgabe?: { taxShares: TaxShare[] },
 ): Promise<number> {
   let ausbuchung: Ausbuchung;

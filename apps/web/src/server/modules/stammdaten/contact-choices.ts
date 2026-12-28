@@ -1,4 +1,5 @@
-import { isNotNull, sql } from "drizzle-orm";
+import type { VatTerritory } from "@haben/core";
+import { eq, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { type Contact, type ContactRole, listContacts } from "./contacts.ts";
 
@@ -10,6 +11,10 @@ export interface ContactChoice {
   nummer: string | null;
   ustId: string;
   language?: "de" | "en" | undefined;
+  /** Land samt Sondergebiet, etwa aus listCustomerChoicesWithCountry */
+  land?: string | undefined;
+  plz?: string | undefined;
+  vatTerritory?: VatTerritory | null | undefined;
   isCustomer: boolean;
   isSupplier: boolean;
   /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
@@ -64,12 +69,30 @@ export async function listContactChoices(role: ContactRole): Promise<ContactChoi
   return choices(role, () => ({}));
 }
 
+/** Lieferanten zur Auswahl am Beleg, dazu Ansässigkeit und Vermerk für den Hinweis zur E-Rechnung (#4058) */
+export async function listSupplierChoicesWithEInvoice() {
+  return choices("lieferant", (c) => ({ land: c.land, plz: c.plz, vatTerritory: c.vatTerritory, eInvoiceExemption: c.eInvoiceExemption }));
+}
+
+/** Dieselben Angaben zu dem Lieferanten, der am Beleg steht, auch wenn er archiviert oder kein Lieferant mehr ist */
+export async function eInvoiceSupplier(contactId: string | null) {
+  if (!contactId) return null;
+  const { id, land, plz, vatTerritory, eInvoiceExemption } = schema.contacts;
+  const [contact] = await db.select({ id, land, plz, vatTerritory, eInvoiceExemption }).from(schema.contacts).where(eq(id, contactId));
+  return contact ?? null;
+}
+
 /**
  * Kunden zur Auswahl im freien Lieferschein (#390), dazu Land und gespeicherte Lieferanschriften (#913) aus derselben
  * Abfrage: auch für einen gewählten Kontakt, der kein Kunde mehr ist; sonst fehlten sie im Editor, nicht aber im PDF
  */
 export async function listCustomerChoicesWithDelivery() {
   return choices("kunde", (c) => ({ land: c.land, lieferanschriften: c.lieferanschriften }));
+}
+
+/** Kunden zur Auswahl beim Übernehmen einer Fremdrechnung, dazu Land und Sondergebiet für die Frage nach Privatkunden im EU-Ausland (#3656) */
+export async function listCustomerChoicesWithCountry(): Promise<ContactChoice[]> {
+  return choices("kunde", (c) => ({ land: c.land, plz: c.plz, vatTerritory: c.vatTerritory }));
 }
 
 async function choices<T extends object>(role: ContactRole, extra: (contact: Contact) => T): Promise<(ContactChoice & T)[]> {
