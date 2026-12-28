@@ -589,11 +589,26 @@ Teile einer Aufteilung hebst du nur gemeinsam auf (**Aufteilung aufheben**): All
 
 ### Rest ausbuchen: Skonto und Forderungsausfall
 
-Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG). Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto und Kursdifferenzen.
+Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG). Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto, Nachlässe Dritter und Kursdifferenzen.
 
 Steht eine Korrektur offen, fehlen die beiden Knöpfe. Bietet Haben auch **Mit Korrektur … zuordnen** nicht an (siehe unten), [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) zuerst an der Rechnung die Korrektur; danach sind sie wieder da, und du ordnest die Zahlung zu. Andersherum verteilt Haben die Zahlung bei mehreren Steuersätzen noch nach der vollen Rechnung, und die Umsatzsteuer kann falsch sein.
 
 Hast du selbst Skonto abgezogen, gibt es beim Beleg **Rest … als erhaltenes Skonto**: Verbindlichkeiten an 3730 bzw. 5730 Erhaltene Skonti und an Vorsteuer, anteilig je Steuersatz; die Vorsteuer sinkt im Monat der Ausbuchung ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)). Bei Belegen mit § 13b, mit Privatanteil oder für Anlagen gibt es das nicht.
+
+<a id="nachlass-eines-dritten"></a>**Gutschein beim Einkauf:** Trägt ein Vermittler einen Teil des Preises, etwa der Marktplatz mit einem Gutschein, nimmst du beim Beleg **Rest … als Nachlass eines Dritten**. Der Verkäufer hat sein volles Entgelt bekommen, deshalb bleiben Rechnungsbetrag und Vorsteuer, wie sie sind ([UStAE 17.2 Abs. 7](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-17/ae-17-2.html)). Nur der Aufwand sinkt ([§ 255 Abs. 1 Satz 3 HGB](https://www.gesetze-im-internet.de/hgb/__255.html)). Beispiel: Beleg über 319,00 € mit 50,93 € Vorsteuer, gezahlt 294,00 €, Gutschein 25,00 €:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | ---: | ---: |
+| 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | 25,00 | |
+| Aufwandskonto des Belegs | Aufwandskonto des Belegs | | 25,00 |
+
+- **Mehrere Positionen:** Der Nachlass verteilt sich nach ihrem Aufwand, mit den Kostenstellen der Position.
+- **EÜR:** Es zählt, was abgeflossen ist, hier 243,07 € Aufwand und 50,93 € Vorsteuer, zusammen 294,00 €.
+- **Nicht bei** § 13b, innergemeinschaftlichem Erwerb, Privatanteil, Anlagen, Einfuhrumsatzsteuer, Gutschriften und übernommenen Belegen, auch wenn nur eine Position betroffen ist. Haben bucht dann nichts und nennt den Grund. Ordne die Zahlung als Teilzahlung zu; der Rest bleibt offen.
+- **Höchstens der Aufwand:** Ist der Nachlass höher als der Aufwand des Belegs, bucht Haben ihn nicht. Auch dann bleibt nur die Teilzahlung.
+- **Lässt der Verkäufer selbst etwas nach,** sinkt deine Vorsteuer ([§ 17 Abs. 1 Satz 1 und 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Nimm dafür **Rest … als erhaltenes Skonto**. Verkäufer ist, wer die Rechnung ausstellt; das kann auch der Marktplatz selbst sein.
+- **Dasselbe gilt für den Großhändler oder Hersteller** weiter oben in der Lieferkette (UStAE 17.2 Abs. 3 Satz 1). Ausnahme: Hat er die Ware aus einem anderen EU-Land nach Deutschland geliefert und kannst du das nachweisen, bleibt die Vorsteuer (Satz 2, Abs. 6a), und **Rest … als Nachlass eines Dritten** passt. Für Ware aus dem Drittland gilt dasselbe (Satz 4); heb auch dort den Nachweis auf.
+- **Schon als Teilzahlung zugeordnet?** [Heb die Zuordnung auf](#zuordnung-aufheben) und ordne die Zahlung mit dem Nachlass neu zu. In einem abgeschlossenen Jahr geht das nicht mehr.
 
 **Rechnung minus Korrektur:** Gleichen offene Korrekturen den Rest genau aus, hat der Kunde sie gleich abgezogen. Am Pfeil unter **Mit Korrektur zuordnen** bucht **Mit Korrektur … zuordnen** dann Rechnung und Korrekturen als Aufteilung; ausgebucht wird nichts.
 

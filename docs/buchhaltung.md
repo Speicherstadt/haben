@@ -481,7 +481,7 @@ Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 
 - Darlehenszinsen und -gebühren ohne KOST1 ([Darlehen](bank-steuern-darlehen.md#darlehen));
 - Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
-- Skonto, Forderungsausfall und andere Ausbuchungen;
+- Skonto, Forderungsausfall und andere Ausbuchungen; nur ein [Nachlass eines Dritten](bank.md#nachlass-eines-dritten) folgt der KOST1 des Belegs;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
 - Löhne und manuelle Buchungen ohne KOST1;
 - Korrekturen aus einem Fremdsystem zu Rechnungen vor dem Start.

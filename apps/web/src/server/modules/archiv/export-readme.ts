@@ -117,8 +117,9 @@ bank/belege/<Zuordnungs-ID>/ Externe PDFs zu steuerfreien Direktbuchungen im Zah
 bank/verrechnungen.csv   Nur bei Verrechnungen (etwa Kartenprüfung und Rückbuchung).
                          Mit Notiz, ohne Buchung. Aufhebungen stehen als Gegenzeile.
 bank/ausbuchungen.csv    Nur wenn vorhanden: ausgebuchte Reste von Rechnungen und Belegen
-                         (Skonto, Forderungsausfall); aufgehobene als Gegenzeile; bei
-                         Skonto zu einer Bareinnahme die Nummer im Kassenbuch.
+                         (Skonto, Forderungsausfall, Nachlass eines Dritten,
+                         Kursdifferenz); aufgehobene als Gegenzeile; bei Skonto zu einer Bareinnahme
+                         die Nummer im Kassenbuch.
 bank/importe.csv         Importierte Kontoauszugsdateien und Kontoabrufe mit SHA-256,
                          Zeitraum, Salden und Hinweisen; abgelehnte Abrufe ohne Zeitraum
                          nach dem Tag des Abrufs; ein Abruf, der einen Umsatz des Jahres
