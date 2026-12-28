@@ -11,7 +11,7 @@ import { neuerDienstwagen } from "./mitarbeiter-pruefung.ts";
  * in @haben/core); was Haben nicht rechnet, lässt sich speichern, und der Hinweis sagt, dass dann keine Abrechnung entsteht.
  */
 
-/** Je Monat, sobald Listenpreis und Entfernung lesbar sind; angesagt wird nur der gerechnete Satz */
+/** Je Monat, sobald Listenpreis, Entfernung und Zeitraum stimmen; angesagt wird nur der gerechnete Satz */
 function Vorschau({ d }: { d: LohnDienstwagen }) {
   const { privat, fahrten } = dienstwagenSachbezug(d);
   return (
@@ -35,7 +35,7 @@ function Vorschau({ d }: { d: LohnDienstwagen }) {
 }
 
 /** `gelesen`: der Dienstwagen mit den Zahlen aus den Textfeldern, null solange eine seiner Angaben nicht stimmt */
-export function Dienstwagen({ w, set, text, error, gelesen }: AbschnittProps & { gelesen: LohnDienstwagen | null }) {
+export function MitarbeiterDienstwagen({ w, set, text, error, gelesen }: AbschnittProps & { gelesen: LohnDienstwagen | null }) {
   const d = w.dienstwagen;
   // Wer das Kästchen ab- und wieder ankreuzt, bekommt Antrieb und Zeitraum von vorher zurück
   const abgewaehlt = useRef<LohnDienstwagen | null>(null);

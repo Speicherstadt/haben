@@ -2,7 +2,7 @@ import { BESCHAEFTIGUNGSARTEN, type Beschaeftigungsart } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { type AbschnittProps, Beschaeftigung, KrankenPflege, Lohnsteuermerkmale, Meldedaten, Person } from "./MitarbeiterAbschnitte.tsx";
-import { Dienstwagen } from "./MitarbeiterDienstwagen.tsx";
+import { MitarbeiterDienstwagen } from "./MitarbeiterDienstwagen.tsx";
 import { auswerten, type MitarbeiterFeld, type MitarbeiterWerte, texte } from "./mitarbeiter-pruefung.ts";
 
 /*
@@ -12,12 +12,13 @@ import { auswerten, type MitarbeiterFeld, type MitarbeiterWerte, texte } from ".
  * damit er sich entfernen lässt.
  */
 
+/** Felder des Dienstwagens: Hat eines einen Fehler, bekommt der Abschnitt keinen gelesenen Wert und rechnet nichts vor */
+const DIENSTWAGEN_FELDER = ["dienstwagenListenpreis", "dienstwagenKm", "dienstwagenAb", "dienstwagenBis"] as const satisfies readonly MitarbeiterFeld[];
+
 /**
  * Arten der Beschäftigung, die es in der Rechtsform gibt: einen Gesellschafter-Geschäftsführer nur in GmbH und UG, im
  * Einzelunternehmen ist der Lohn des Inhabers eine Entnahme. Ein schon gespeicherter Geschäftsführer bleibt wählbar.
  */
-const DIENSTWAGEN_FELDER = ["dienstwagenListenpreis", "dienstwagenKm", "dienstwagenAb", "dienstwagenBis"] as const satisfies readonly MitarbeiterFeld[];
-
 export function beschaeftigungsartenFor(gesellschaft: boolean, current?: Beschaeftigungsart): Beschaeftigungsart[] {
   return (Object.keys(BESCHAEFTIGUNGSARTEN) as Beschaeftigungsart[]).filter(
     (art) => art !== "beschaeftigt" && (art !== "ggf" || gesellschaft || art === current),
@@ -59,7 +60,7 @@ export function MitarbeiterForm({
       <Person {...abschnitt} />
       <Beschaeftigung {...abschnitt} arten={arten} />
       {(w.art === "ggf" || w.dienstwagen !== null) && (
-        <Dienstwagen {...abschnitt} gelesen={DIENSTWAGEN_FELDER.some((feld) => fehler[feld]) ? null : werte.dienstwagen} />
+        <MitarbeiterDienstwagen {...abschnitt} gelesen={DIENSTWAGEN_FELDER.some((feld) => fehler[feld]) ? null : werte.dienstwagen} />
       )}
       <Lohnsteuermerkmale {...abschnitt} />
       <KrankenPflege {...abschnitt} />
