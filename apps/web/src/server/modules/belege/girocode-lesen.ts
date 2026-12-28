@@ -20,12 +20,12 @@ async function ausBild(bytes: Uint8Array, pdf: boolean, bis: number) {
   return "daten" in antwort && antwort.daten ? leseGirocode(Uint8Array.from(antwort.daten)) : null;
 }
 
-async function suchen(bytes: Uint8Array, art: DocumentKind, bis: number) {
+async function suchen(bytes: Uint8Array, art: DocumentKind, bis: number, seitenzahl?: number) {
   const dauer = bis - Date.now();
   if (dauer <= 0) return null;
   if (art !== "pdf") return ausBild(bytes, false, bis);
   return mitPdf(bytes, dauer, async (leser, quelle, signal) => {
-    const seiten = await leser.pageCount(quelle, { signal });
+    const seiten = seitenzahl ?? (await leser.pageCount(quelle, { signal }));
     for (const seite of new Set([1, seiten])) {
       if (signal.aborted) return null;
       const bild = await leser.pageImage(quelle, seite, { longestEdge: 1800, format: "png", signal });
@@ -40,7 +40,7 @@ async function suchen(bytes: Uint8Array, art: DocumentKind, bis: number) {
 const schlange = { ende: Promise.resolve(), anzahl: 0 };
 
 /** Eine optionale Lesehilfe. Ohne lesbaren Code und bei Überlastung läuft die normale Belegerfassung weiter. */
-export async function girocodeLesen(bytes: Uint8Array, art: DocumentKind): Promise<GelesenerGirocode | null> {
+export async function girocodeLesen(bytes: Uint8Array, art: DocumentKind, seitenzahl?: number): Promise<GelesenerGirocode | null> {
   if (bytes.length > MAX_BYTES || schlange.anzahl >= 5) return null;
   if (art !== "pdf" && art !== "heic") {
     if (art !== "jpeg" && art !== "png" && art !== "webp") return null;
@@ -48,7 +48,7 @@ export async function girocodeLesen(bytes: Uint8Array, art: DocumentKind): Promi
   }
   const bis = Date.now() + DAUER_MS;
   schlange.anzahl++;
-  const auftrag = schlange.ende.then(() => suchen(bytes, art, bis)).catch(() => null);
+  const auftrag = schlange.ende.then(() => suchen(bytes, art, bis, seitenzahl)).catch(() => null);
   schlange.ende = auftrag.then(() => {
     schlange.anzahl--;
   });

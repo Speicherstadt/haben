@@ -27,7 +27,7 @@ import {
 import { loadFile, sniff } from "../../storage.ts";
 import { dateiname, documentFileProblem } from "./belegdatei.ts";
 import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
-import { pdfTextLines } from "./pdf-text.ts";
+import { pdfTextLines, pdfTextMitSeitenzahl } from "./pdf-text.ts";
 import { ocrTextZuDatei, textebeneNachUpload } from "../textebene/index.ts";
 import { mitPositionsvorschlag, vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
@@ -315,13 +315,14 @@ async function aufnehmen(actor: string, file: { bytes: Uint8Array; filename: str
   }
 
   const ai = await extractionAvailable();
-  if (!ai && type.kind === "pdf") {
-    // Auch ohne KI lassen sich eigene Rechnungen und erhaltene Gutschriften an der Textebene erkennen.
-    const lines = await pdfTextLines(file.bytes);
-    const erkannt = lines ? await detectBeleg({ lines }) : null;
+  // Auch ohne KI lassen sich eigene Rechnungen und erhaltene Gutschriften an der Textebene erkennen.
+  const pdf = !ai && type.kind === "pdf" ? await pdfTextMitSeitenzahl(file.bytes) : null;
+  if (pdf?.zeilen) {
+    const erkannt = await detectBeleg({ lines: pdf.zeilen });
     if (erkannt) await applyBelegHinweis(actor, id, erkannt.ownInvoice, erkannt.creditNote);
   }
-  await merkeGirocode(actor, id, file.bytes, type.kind);
+  // Ein unlesbares PDF nicht erneut öffnen. Das würde je defektem Postfachanhang einen weiteren PDF-Prozess starten.
+  if (pdf?.seiten !== 0) await merkeGirocode(actor, id, file.bytes, type.kind, pdf?.seiten);
 
   if (ai && (type.kind === "pdf" || type.kind === "jpeg" || type.kind === "png" || type.kind === "webp")) {
     // Vorn in die Warteschlange, wie die Liste ihn oben zeigt: Ausgelesen wird dort von oben nach unten

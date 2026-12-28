@@ -31,8 +31,8 @@ export function girocodeAus(extraction: Document["extraction"]) {
 }
 
 /** Nur das leere Gesamt im Entwurf vorbelegen. Keine Buchungsposition, kein Zahlungsempfänger und keine Notiz. */
-export async function merkeGirocode(actor: string, id: string, bytes: Uint8Array, art: DocumentKind) {
-  const girocode = await girocodeLesen(bytes, art);
+export async function merkeGirocode(actor: string, id: string, bytes: Uint8Array, art: DocumentKind, seiten?: number) {
+  const girocode = await girocodeLesen(bytes, art, seiten);
   if (!girocode) return;
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
