@@ -109,7 +109,8 @@ interface Waehrungen {
 /** Währungszeichen eines Betrags: der an ihm genannten Währung, sonst der Rechnungswährung */
 function waehrungVon(element: DocumentElement, waehrungen: Waehrungen): string | undefined {
   if (!BETRAEGE.has(element.term ?? "")) return undefined;
-  const code = element.attributes.currencyID ?? (element.term === "BT-111" ? waehrungen.buchung : waehrungen.rechnung);
+  const genannt = element.attributes.currencyID ?? (element.term === "BT-111" ? waehrungen.buchung : waehrungen.rechnung);
+  const code = genannt === undefined ? undefined : ohneMarken(genannt);
   // Ein Währungscode hat drei Zeichen; längeres stünde hinter jedem Betrag
   return code === undefined || code.length > 3 ? undefined : waehrungszeichen(code);
 }
@@ -131,16 +132,17 @@ function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrun
   const name = (element.term && btName(element.term)) || artName || gekuerzterPfad([...pfad, element.name]);
   const zeilen: ERechnungZeile[] = [];
   const zusatz: string[] = waehrung ? [waehrung] : [];
-  for (const [attribut, wert] of Object.entries(element.attributes)) {
+  for (const [attribut, ausDatei] of Object.entries(element.attributes)) {
+    const wert = ohneMarken(ausDatei);
     const term = element.attributeTerms?.[attribut];
     if (term) zeilen.push({ name: btName(term) ?? attribut, wert: angabeText(term, wert), bt: term });
     else if (attribut === "currencyID") {
       if (!waehrung) zusatz.push(wert);
     } else if (attribut === "schemeID") zusatz.push(kennungsart(wert));
-    else if (attribut !== "format" && element.term !== "BT-125") zusatz.push(ohneMarken(`${attribut}: ${wert}`));
+    else if (attribut !== "format" && element.term !== "BT-125") zusatz.push(`${ohneMarken(attribut)}: ${wert}`);
   }
   // Die Datei eines Anhangs steht bei den Anhängen, nicht als Base64 in der Liste
-  const roh = element.term === "BT-125" ? "siehe Anhänge" : element.value;
+  const roh = element.term === "BT-125" ? "siehe Anhänge" : element.value && ohneMarken(element.value);
   if (roh !== undefined && roh !== "") {
     const wert = [angabeText(element.term, roh, steuerschema ? "TypeCode" : element.name), ...zusatz].join(" ");
     zeilen.unshift({ name, wert, ...(element.term ? { bt: element.term } : {}) });
@@ -209,12 +211,13 @@ const inDerListe = (zeile: ERechnungZeile) =>
 
 /** Ein Anhang der Rechnung samt dem, was seine Gruppe (BG-24) sonst noch sagt */
 function anhang(datei: DocumentAttachment, nr: number, gruppe: ERechnungAbschnitt | undefined): ERechnungAnhang {
-  const ergebnis: ERechnungAnhang = { name: datei.filename || datei.id || `Anhang ${nr + 1}` };
-  if (datei.id && datei.id !== ergebnis.name) ergebnis.kennung = datei.id;
+  const [name, kennung, beschreibung, adresse] = [datei.filename, datei.id, datei.description, datei.uri].map((wert) => ohneMarken(wert ?? ""));
+  const ergebnis: ERechnungAnhang = { name: name || kennung || `Anhang ${nr + 1}` };
+  if (kennung && kennung !== ergebnis.name) ergebnis.kennung = kennung;
   const weitere = gruppe?.zeilen.filter((zeile) => !inDerListe(zeile)).map((zeile) => `${zeile.name}: ${zeile.wert}`);
   if (weitere?.length) ergebnis.weitere = weitere;
-  if (datei.description) ergebnis.beschreibung = datei.description;
-  if (datei.uri) ergebnis.adresse = datei.uri;
+  if (beschreibung) ergebnis.beschreibung = beschreibung;
+  if (adresse) ergebnis.adresse = adresse;
   if (datei.content) ergebnis.groesse = datei.content.byteLength;
   return ergebnis;
 }

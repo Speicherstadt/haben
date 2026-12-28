@@ -77,7 +77,10 @@ function position(abschnitt: ERechnungAbschnitt): ERechnungPosition {
   const menge = nimm((bt) => bt.startsWith("BT-129"));
   const preis = nimm((bt) => bt === "BT-146");
   const steuer = nimm((bt) => /BT-15[12]/.test(bt));
-  const mengePreis = [menge, preis].filter(Boolean).join(" × ");
+  // Bezieht sich der Preis nicht auf 1 (BT-149), gehört das in die Rechnung; nennen Brutto- und Nettopreis je eine, bleiben beide unten
+  const basen = zeilen.filter((zeile) => zeile.bt?.startsWith("BT-149"));
+  const basis = basen.length === 1 && !/^1( |$)/.test(basen[0]?.wert ?? "") ? nimm((bt) => bt.startsWith("BT-149")) : undefined;
+  const mengePreis = [menge, basis ? `${preis} je ${basis}` : preis].filter(Boolean).join(" × ");
   const rechnung = [mengePreis, steuer].filter(Boolean).join(" · ");
   const weitere = [
     ...zeilen.filter((zeile) => !genutzt.has(zeile)).map(bezeichnet),

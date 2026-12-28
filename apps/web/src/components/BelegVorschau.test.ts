@@ -21,8 +21,12 @@ vi.mock("./Belegansicht.tsx", async (original) => {
   };
 });
 
-const html = (mimeType: string, filename = "beleg.pdf", extractedBy?: string | null) =>
-  renderToStaticMarkup(createElement(BelegVorschau, { beleg: { id: "b1", mimeType, filename, ...(extractedBy === undefined ? {} : { extractedBy }) } }));
+const html = (mimeType: string, filename = "beleg.pdf", extractedBy?: string | null, extraction?: { eRechnung: boolean }) =>
+  renderToStaticMarkup(
+    createElement(BelegVorschau, {
+      beleg: { id: "b1", mimeType, filename, ...(extractedBy === undefined ? {} : { extractedBy }), ...(extraction ? { extraction } : {}) },
+    }),
+  );
 
 describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187)", () => {
   it("PDF in der Belegansicht mit dem Viewer aus @speicherstadt/pdf, ohne Rahmen des Browsers; „Öffnen“ führt zum Original (#2155)", () => {
@@ -109,6 +113,8 @@ describe("E-Rechnung in der Vorschau (#3902)", () => {
     antwort.daten = undefined;
     expect(html("application/pdf", "beleg.pdf", "ki")).toContain('<div class="beleg-ansicht">');
     expect(html("application/pdf", "beleg.pdf", null)).toContain('<div class="beleg-ansicht">');
+    // Von der KI neu gelesen, aber als E-Rechnung erkannt (#4058): Das PDF würde sonst gleich wieder ersetzt
+    expect(html("application/pdf", "beleg.pdf", "ki", { eRechnung: true })).toContain('role="status"');
     for (const extractedBy of ["zugferd", "xrechnung", undefined]) {
       expect(html("application/pdf", "beleg.pdf", extractedBy)).toContain('role="status">Vorschau wird geladen …</p>');
     }

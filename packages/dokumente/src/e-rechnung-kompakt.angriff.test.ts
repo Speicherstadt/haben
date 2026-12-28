@@ -2,6 +2,7 @@ import { readEInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { describe, expect, it } from "vitest";
 import { eRechnungAnsicht } from "./e-rechnung-ansicht.ts";
 import { verschlankt } from "./e-rechnung-kompakt.ts";
+import { codeTeile } from "./e-rechnung-marke.ts";
 
 // Angriffe und widersprüchliche Angaben eines Absenders, beim Verschlanken der Ansicht (#3902)
 const rechnung = (abrechnung: string, lieferung = "", kopf = "") =>
@@ -24,6 +25,23 @@ describe("Angriff: das Verschlanken", () => {
     const kaeufer = `<BuyerTradeParty><PostalTradeAddress><LineOne>${"a\n".repeat(500_000)}</LineOne></PostalTradeAddress></BuyerTradeParty>`;
     expect(ansehen(rechnung("", lieferung.repeat(1500), kaeufer)).dauer).toBeLessThan(1000);
   }, 60_000);
+
+  it("tausende halbe Marken als Code blockieren weder Server noch Anzeige", () => {
+    const xml = rechnung(`<ApplicableTradeTax><CategoryCode>${"\uE000".repeat(100_000)}</CategoryCode></ApplicableTradeTax>`);
+    const start = performance.now();
+    const { text } = ansehen(xml);
+    codeTeile("\uE000".repeat(100_000));
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(text).not.toContain("\uE000\uE000");
+  }, 60_000);
+
+  it("eine Marke aus der Datei versteckt nichts im Tooltip", () => {
+    const marke = "\uE000harmlos\uE001GEHEIM\uE002";
+    const xml = `<CrossIndustryInvoice><ExchangedDocument><IncludedNote><Content>${marke}</Content></IncludedNote></ExchangedDocument><SupplyChainTradeTransaction><ApplicableHeaderTradeSettlement><InvoiceCurrencyCode>\uE000\uE001\uE002</InvoiceCurrencyCode>${summen(`<GrandTotalAmount currencyID="${marke}">1</GrandTotalAmount>`)}</ApplicableHeaderTradeSettlement></SupplyChainTradeTransaction></CrossIndustryInvoice>`;
+    const { text } = ansehen(xml);
+    expect(text).toContain("harmlosGEHEIM");
+    expect(text).not.toMatch(/[\uE000-\uE002]/);
+  });
 
   it("viele fällige Beträge ohne Gesamtbetrag blockieren den Server nicht", () => {
     expect(ansehen(rechnung(summen("<DuePayableAmount>1</DuePayableAmount>".repeat(19_000)))).dauer).toBeLessThan(1000);

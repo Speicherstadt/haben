@@ -3,7 +3,8 @@
  * Ansicht, getrennt durch Zeichen aus dem privaten Bereich von Unicode; die aus der Datei selbst werden vorher entfernt.
  */
 
-const MARKE = /\uE000([^\uE001\uE002]*)\uE001([^\uE002]*)\uE002/g;
+// Keine Gruppe darf ein Markenzeichen enthalten: Sonst suchte der Ausdruck bei vielen offenen Marken quadratisch
+const MARKE = /\uE000([^\uE000-\uE002]*)\uE001([^\uE000-\uE002]*)\uE002/g;
 
 export const marke = (anzeige: string, tooltip: string): string => `\uE000${anzeige}\uE001${tooltip}\uE002`;
 

@@ -99,6 +99,14 @@ describe("verschlankt", () => {
     expect(gruppe(xml, "BG-13")?.kurz).toContain("Markt 12, Warenannahme, 20095 Hamburg");
   });
 
+  it("nennt in der Rechenzeile die Preisbasismenge, sonst ginge sie nicht auf", () => {
+    const xml =
+      '<Invoice><InvoiceLine><InvoicedQuantity unitCode="H87">1000</InvoicedQuantity><LineExtensionAmount>50.00</LineExtensionAmount><Price><PriceAmount>5.00</PriceAmount><BaseQuantity unitCode="H87">100</BaseQuantity></Price></InvoiceLine></Invoice>';
+    const position = gruppe(xml, "BG-25")?.positionen?.[0];
+    expect(lesbar(position?.rechnung ?? "")).toBe("1.000 Stk. [Stück (H87)] × 5,00 je 100 Stk. [Stück (H87)]");
+    expect(position?.weitere).toEqual([]);
+  });
+
   it("nennt einen Nachlass an der Position nur einmal beim Namen", () => {
     const xml = readFileSync(new URL("../test-fixtures/e-rechnung/rabatt-brutto-zugferd.xml", import.meta.url), "utf8");
     const weitere = gruppe(xml, "BG-25")?.positionen?.flatMap((position) => position.weitere) ?? [];
