@@ -228,6 +228,7 @@ describe("Struktur der Module", () => {
         "teil-upload.ts",
         "teil-upload-ablage.ts",
         "test-app-lock.ts",
+        "test-bilder.ts",
         "test-db-client.ts",
         "test-db-verbindung.ts",
         "test-db-vorlage.ts",

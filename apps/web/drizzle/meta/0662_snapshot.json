@@ -1,5 +1,5 @@
 {
-  "id": "f2eefb51-fa7f-42be-bbad-c6f48d566c3b",
+  "id": "d1c53e2d-00cb-4912-866c-1f94047fd3be",
   "prevId": "fa32614a-f42e-41fb-a153-2b8c23fb61ce",
   "version": "7",
   "dialect": "postgresql",
@@ -2359,6 +2359,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "image_sha256": {
+          "name": "image_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "note": {
           "name": "note",
@@ -15731,12 +15737,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "own_account_id": {
-          "name": "own_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "discount_percent": {
           "name": "discount_percent",
           "type": "integer",
@@ -15901,19 +15901,6 @@
           "tableTo": "cost_centers",
           "columnsFrom": [
             "kost2_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "invoice_lines_own_account_id_own_accounts_id_fk": {
-          "name": "invoice_lines_own_account_id_own_accounts_id_fk",
-          "tableFrom": "invoice_lines",
-          "tableTo": "own_accounts",
-          "columnsFrom": [
-            "own_account_id"
           ],
           "columnsTo": [
             "id"
@@ -24551,6 +24538,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "image_sha256": {
+          "name": "image_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hide_image": {
+          "name": "hide_image",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

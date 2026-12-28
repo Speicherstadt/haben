@@ -9,7 +9,7 @@ description: >-
 
 Haben schreibt Ausgangsrechnungen als E-Rechnung: ZUGFeRD (PDF/A-3 mit eingebettetem XML, Profil EN 16931) oder XRechnung 3.0 in CII- oder UBL-Syntax. Eine Rechnung ist zuerst ein Entwurf, den du beliebig ändern kannst. Mit dem Festschreiben bekommt sie ihre Nummer, PDF und XML werden erzeugt, sie wird gebucht und ist danach unveränderlich. Haben prüft seine E-Rechnungen mit dem offiziellen KoSIT-Validator.
 
-<a id="zahlung-und-mahnung"></a><a id="fälligkeit"></a><a id="skonto"></a><a id="girocode"></a><a id="lastschrift"></a><a id="sammeldatei-für-die-bank"></a><a id="mahnwesen"></a><a id="kontakte"></a><a id="ansprechpartner"></a><a id="rechnungen-und-belege-am-kontakt"></a><a id="sepa-lastschriftmandate"></a>Weitere Seiten zu Rechnungen: [Zahlung und Mahnung](rechnungen-zahlung.md) (Fälligkeit, Skonto, GiroCode, Lastschrift, Mahnwesen), [Artikel, Einheiten und Textbausteine](rechnungen-texte.md), [Umsatzsteuer und Buchung](rechnungen-umsatzsteuer.md), [Stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md); Kunden und Ansprechpartner unter [Kontakte](kontakte.md).
+<a id="zahlung-und-mahnung"></a><a id="fälligkeit"></a><a id="skonto"></a><a id="girocode"></a><a id="lastschrift"></a><a id="sammeldatei-für-die-bank"></a><a id="mahnwesen"></a><a id="kontakte"></a><a id="ansprechpartner"></a><a id="rechnungen-und-belege-am-kontakt"></a><a id="sepa-lastschriftmandate"></a>Weitere Seiten zu Rechnungen: [Zahlung und Mahnung](rechnungen-zahlung.md) (Fälligkeit, Skonto, GiroCode, Lastschrift, Ratenzahlung, Mahnwesen), [Artikel, Einheiten und Textbausteine](rechnungen-texte.md), [Umsatzsteuer und Buchung](rechnungen-umsatzsteuer.md), [Stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md); Kunden und Ansprechpartner unter [Kontakte](kontakte.md).
 
 <img src="screenshot-rechnung.png" alt="Rechnungseditor mit Kunde, Leistungszeitraum, Positionen und Live-Vorschau der Rechnung rechts daneben" width="900">
 
@@ -300,7 +300,7 @@ Eine **Anzahlung vor Leistung mit deutscher Umsatzsteuer** gibt es in Fremdwähr
 Für Kunden im Ausland stellst du im Kontakt **Sprache von Rechnungen und Angeboten** auf Englisch; im Editor änderst du sie je Beleg unter **Rechnungsart, E-Rechnung und Sprache** bei **Sprache**. Auf Englisch erscheinen:
 
 - im PDF Titel, Beschriftungen, Einheiten, Datumsangaben („10 Sept 2026“), Beträge („€1,190.00“), Zahlungsaufforderung, Hinweise zur Umsatzsteuer und Fußzeile,
-- Betreff und Text der E-Mail aus der englischen [Vorlage](#per-e-mail-versenden),
+- Betreff und Text der E-Mail aus der englischen [Vorlage](#vorlagen),
 - Positionen aus dem Artikelkatalog, wenn der Artikel englische Texte hat.
 
 Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Stellst du einen Kontakt später um, bleiben die Artikeltexte in seinen Vorlagen in der alten Sprache: Füge die Artikel dort mit **Aus dem Katalog einfügen** neu ein, lösche die alten Positionen und prüfe Menge und Preis. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
@@ -342,10 +342,25 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 **Vorschau** im Kopf der Vorlage zeigt das Blatt der nächsten Rechnung, wie es gerade im Formular steht, mit eingesetzten Platzhaltern und allem, was am Termin vom Kunden kommt: Sprache, Skonto, Zahlungskonto und Markenprofil. Bedienen lässt sie sich wie die [Vorschau der Rechnung](#vorschau), nur ohne **Gestaltung**. Sie legt nichts an und verbraucht keine Nummer; statt der Nummer steht „ENTWURF“ (englisch „DRAFT“), denn die Nummer entsteht erst beim Festschreiben. Fehlt bei Zahlungsart Lastschrift ein gültiges Mandat, nennt die Vorschau denselben Grund, aus dem am Termin keine Rechnung entstünde. Liegt der nächste Termin hinter **Letzte Rechnung bis**, sagt sie, dass keine mehr entsteht.
 
 - Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
-- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt.
+- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt. Vor einer gemeinsamen Rechnung kommen erst die früheren Termine der weiteren Vorlagen. Eine [gemeinsame Rechnung](#vorlagen-mit-demselben-termin) ist mit der ersten ihrer Vorlagen dran.
 - Scheitert das Festschreiben, etwa weil die IBAN oder die Angabe zu einem neuen [Pflichtfeld](rechnungen-texte.md#pflichtfelder) fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
+
+### Vorlagen mit demselben Termin
+
+Fallen aktive Vorlagen desselben Kunden auf denselben Tag, entsteht eine Rechnung mit den Positionen aller. Dafür muss Folgendes gleich sein:
+
+- Zahlungsart, Zahlungsziel, E-Rechnung, Umsatzsteuer, Netto oder Brutto, Ansprechpartner und Markenprofil (**wie beim Kunden** und dasselbe fest gewählte Profil gelten als verschieden)
+- der Monat, in dem der Leistungszeitraum endet, ohne Zeitraum der des Rechnungsdatums. Bei Soll-Versteuerung bestimmt er, in welche Voranmeldung die ganze Rechnung gehört ([Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung)). Eine Monatsvorlage (**Laufender Zeitraum**) passt zu einer Jahresvorlage, deren Zeitraum im selben Monat endet, etwa mit **Bis zum Rechnungsmonat**, aber nicht zu einer, die ein Jahr im Voraus abrechnet.
+
+Die gemeinsame Rechnung:
+
+- nennt, wenn eine der Vorlagen einen Leistungszeitraum hat, die ganze Spanne und unter jeder Position den Zeitraum oder das Leistungsdatum ihrer Vorlage
+- hat die Kopf- und Fußtexte aller Vorlagen, gleiche nur einmal, und alle Anhänge
+- bleibt Entwurf, sobald eine Vorlage **Als Entwurf anlegen** hat, und geht nur per E-Mail raus, wenn alle sie versenden. Wird sie deshalb nach dem Festschreiben nicht versendet, steht der Hinweis an den Vorlagen, die versenden wollten
+
+Sollen zwei Vorlagen getrennt bleiben, gib ihnen etwa verschiedene Termine. Scheitert das Anlegen der gemeinsamen Rechnung, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, entsteht für diesen Termin jede für sich, und die betroffene Vorlage zeigt den Fehler. Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), bekommt eine Vorlage, die nicht mehr passt, eine eigene. **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
 
 ### Anhänge an der Vorlage
 
@@ -430,13 +445,13 @@ Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bund
 
 ## Per E-Mail versenden
 
-Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen und Mahnungen, vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Per E-Mail**:
+Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-zahlung.md#ratenzahlung), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Per E-Mail**:
 
 1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular, vorbelegt mit dem Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte.md)) und Betreff und Text aus der Vorlage; unter dem Feld steht, woher die Adresse kommt. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
-2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** über **Entfernen** wieder aus der Auswahl nehmen. Beim Senden werden sie dauerhaft an der Rechnung gespeichert.
+2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** oder **Versand planen** über **Entfernen** wieder aus der Auswahl nehmen. Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den geplanten Versand danach zurücknimmst.
 3. **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
 4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen. Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht sie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist. Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
-5. **Jetzt senden** verschickt die Mail sofort.
+5. **Jetzt senden** verschickt die Mail sofort, **Später senden …** [zu einem gewählten Zeitpunkt](#später-senden).
 
 Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und bei GmbH, UG und [e.K.](einrichtung.md#eingetragene-kaufleute-ek) die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug); das Formular zeigt beides.
 
@@ -446,10 +461,24 @@ Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und b
 | XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung |
 | Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
 | [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) | `Offene-Rechnungen-<Datum>-<Betrieb>.pdf`, dazu die gewählten Rechnungen |
+| Ratenzahlung | das PDF der Vereinbarung, `Ratenzahlung-<Nummer>-<Betrieb>.pdf`, bei englischen Rechnungen `Instalment-agreement-…` |
 
 Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
 
-**Vorlagen:** Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:
+### Später senden
+
+**Später senden …** blendet Datum und volle Stunde in deutscher Zeit ein, vorgeschlagen ist der nächste Werktag um 8 Uhr. **Versand planen** hält Empfänger, Kopien, Betreff, Text und Anhänge so fest, wie sie im Formular stehen; Absender und Signatur kommen beim Senden aus den Einstellungen. Unter **Per E-Mail** steht dann „Geplant für 12.05., 8 Uhr“ mit **Ändern** und **Versand zurücknehmen**. Über **Ändern** und **Jetzt senden …** schickst du die E-Mail doch sofort.
+
+- **Entfällt:** Stornierst oder korrigierst du die Rechnung vorher oder sendest sie von Hand, geht die geplante E-Mail nicht mehr hinaus. Der Grund steht am Beleg. Geht die Rechnung mit einer [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) mit, bleibt der Termin.
+- **Haben lief zum Termin nicht:** Die E-Mail geht nach dem nächsten Start hinaus, wenn der Termin höchstens einen Tag her ist. Sonst bleibt sie liegen.
+- **Nicht gesendet:** Eine gescheiterte oder liegen gebliebene E-Mail steht auf der Übersicht unter **Zu erledigen**. Haben versucht es nicht von selbst noch einmal. Am Beleg sendest oder planst du sie mit **Neu senden** oder nimmst die Meldung mit **Meldung verwerfen** weg. Wer nur [Angebote und Rechnungsentwürfe](steuerberatung.md#angebote-und-rechnungen) bearbeitet, hat keine Übersicht und sieht die Meldung am Angebot.
+- **Ungeklärt:** Endete Haben mitten im Senden oder antwortete der Mailserver nicht mehr, kann die E-Mail schon hinausgegangen sein. Auch das steht unter **Zu erledigen**; frag beim Kunden nach, bevor du sie noch einmal sendest.
+
+Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, korrigiert, ersetzt oder beantwortet sind; Entwürfe, Mahnungen, das [Nachfassen](angebote.md#nachfassen) und die Übersicht offener Rechnungen nicht.
+
+### Vorlagen
+
+Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:
 
 | Vorlage | gilt für | leer |
 | --- | --- | --- |
@@ -460,6 +489,7 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 | Mahnung (allgemein) | alle Mahnstufen ohne eigene Vorlage | Standardtext |
 | Zahlungserinnerung, 1. Mahnung, Letzte Mahnung | diese Stufe | Vorlage Mahnung, sonst Standardtext |
 | Übersicht offener Rechnungen | [Offene Rechnungen senden](rechnungen-zahlung.md#offene-rechnungen-senden) am Kunden | Standardtext |
+| Ratenzahlung | Vereinbarung über Raten | Standardtext |
 
 - Es gilt die Sprache der Rechnung bzw. des Angebots, bei der Übersicht die des Kontakts; Mahnungen sind immer deutsch.
 - Betreff und Text fallen einzeln zurück; unter dem Feld steht, was gilt, wenn es leer bleibt.

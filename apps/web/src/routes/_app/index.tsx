@@ -11,7 +11,9 @@ import {
   angebotAufgaben,
   belegeAufgaben,
   dauerbelegAufgaben,
+  erinnerungsAufgaben,
   fristAufgaben,
+  mailAufgaben,
   mindestbestandAufgaben,
   ordneAufgaben,
   type Todo,
@@ -30,6 +32,7 @@ import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts"
 import { getExpiringQuotes } from "../../server/functions/quotes.ts";
 import { getOverviewCards } from "../../server/functions/uebersicht.ts";
 import { getOverview } from "../../server/functions/vat.ts";
+import { getErinnerungenAnzahl } from "../../server/functions/zahlungserinnerung.ts";
 import { einrichtungsAufgaben } from "../../lib/einrichtung.ts";
 import { offeneAfaText } from "../../lib/offene-afa.ts";
 import { ermutigung, gruss } from "../../lib/begruessung.ts";
@@ -38,7 +41,7 @@ import styles from "../../styles/uebersicht.css?url";
 
 export const Route = createFileRoute("/_app/")({
   loader: async () => {
-    const [vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten] = await Promise.all([
+    const [vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen] = await Promise.all([
       getOverview(),
       getInvoiceSummary(),
       getBackupStatus(),
@@ -46,8 +49,9 @@ export const Route = createFileRoute("/_app/")({
       getExpiringQuotes(),
       getDauerbelegPreise(),
       getOverviewCards(),
+      getErinnerungenAnzahl(),
     ]);
-    return { ...vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten };
+    return { ...vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen };
   },
   head: () => ({ meta: [{ title: tabTitel("Übersicht") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: OverviewPage,
@@ -209,6 +213,7 @@ function OverviewPage() {
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
+    ...mailAufgaben(data.invoices.failedMails),
     ...(angebote ? angebotAufgaben(data.angebote) : []),
     ...vertragAufgaben(data.vertragsfristen),
     ...dauerbelegAufgaben(data.dauerbelegPreise),
@@ -223,6 +228,7 @@ function OverviewPage() {
       to: mahnwesen ? "/rechnungen/mahnwesen" : "/rechnungen",
     });
   }
+  if (mahnwesen) todos.push(...erinnerungsAufgaben(data.erinnerungen));
   for (const appeal of data.appeals) {
     const days = daysUntil(appeal.fristende);
     todos.push({

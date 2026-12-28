@@ -284,7 +284,23 @@ const invoiceSummaryShape = {
   contactId: z.uuid().nullable(),
   customer: z.string().describe("Name des Kunden"),
   issueDate: isoDate,
-  dueDate: isoDate,
+  dueDate: isoDate.describe("Fällig am; bei einer Ratenzahlung (installments) der Termin der nächsten offenen Rate"),
+  installments: z
+    .object({
+      agreedOn: isoDate.describe("Vereinbart am"),
+      invoiceDueDate: isoDate.describe("Fälligkeit auf der Rechnung, bevor Raten vereinbart waren"),
+      count: z.number().int().describe("Anzahl der Raten"),
+      next: z
+        .object({
+          number: z.number().int().describe("Die wievielte Rate"),
+          dueDate: isoDate,
+          open: inCents(z.number().int()).describe(`An dieser Rate noch offen; ${CENTS}`),
+        })
+        .nullable()
+        .describe("Nächste offene Rate; null = alle bezahlt"),
+    })
+    .nullable()
+    .describe("Ratenzahlung zur Rechnung, vereinbart wird sie in Haben; null = keine"),
   net: inCents(z.number().int()).describe(CENTS),
   gross: inCents(z.number().int()).describe(CENTS),
   paid: inCents(z.number().int()).describe(`Bezahlt laut Bankabgleich; ${CENTS}`),
@@ -296,7 +312,10 @@ const invoiceSummaryShape = {
     .describe(
       "Verwendungszweck einer Rechnung aus einem Fremdsystem (BT-83), mit dem der Bankabgleich die Zahlung findet; leer = keiner, bei eigenen Rechnungen immer",
     ),
-  recurringId: z.uuid().nullable().describe("Vorlage aus /rechnungen/wiederkehrend, aus der die Rechnung entstand; null = keine"),
+  recurringId: z
+    .uuid()
+    .nullable()
+    .describe("Vorlage aus /rechnungen/wiederkehrend, aus der die Rechnung entstand, bei zusammengefassten die erste; null = keine"),
   recurringDate: isoDate.nullable().describe("Termin der Vorlage, für den die Rechnung entstand; null = keine Vorlage"),
   url: z.url().describe("Seite der Rechnung in Haben, dort wird festgeschrieben und versendet"),
 };
@@ -367,7 +386,7 @@ export const invoiceQuerySchema = z
     externalId: externalReferenceSchema.shape.externalId
       .optional()
       .describe("Mit externalSource: die Rechnung zu dieser Bestellung, nach einem Storno die jüngste"),
-    recurringId: z.uuid().optional().describe("Nur Rechnungen aus dieser Vorlage"),
+    recurringId: z.uuid().optional().describe("Nur Rechnungen aus dieser Vorlage, auch mit anderen zusammengefasste"),
     ...pageQuery,
   })
   .strict();

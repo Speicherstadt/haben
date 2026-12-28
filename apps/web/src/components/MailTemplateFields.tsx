@@ -22,6 +22,7 @@ const PLACEHOLDERS = {
   nachfassen: placeholderGroups(MAIL_PLACEHOLDERS.nachfassen),
   mahnung: placeholderGroups(MAIL_PLACEHOLDERS.mahnung),
   uebersicht: placeholderGroups(MAIL_PLACEHOLDERS.uebersicht),
+  ratenzahlung: placeholderGroups(MAIL_PLACEHOLDERS.ratenzahlung),
 };
 const placeholdersFor = (kind: MailTemplateKind) => PLACEHOLDERS[MAIL_TEMPLATE_KINDS[kind].group];
 

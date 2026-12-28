@@ -2311,6 +2311,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.installment_plans",
+      "name": "installment_plans_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER installment_plans_audit AFTER INSERT OR DELETE OR UPDATE ON public.installment_plans FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.installment_plans",
+      "name": "installment_plans_fixed",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER installment_plans_fixed BEFORE DELETE OR UPDATE ON public.installment_plans FOR EACH ROW EXECUTE FUNCTION public.haben_installment_plan_fixed()",
+      "function": "public.haben_installment_plan_fixed()"
+    },
+    {
+      "table": "public.installment_plans",
+      "name": "installment_plans_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER installment_plans_no_truncate BEFORE TRUNCATE ON public.installment_plans FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.integrity_explanations",
       "name": "integrity_explanations_append_only",
       "enabled": "O",
@@ -3858,6 +3879,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.recurring_invoice_merges",
+      "name": "recurring_invoice_merges_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER recurring_invoice_merges_audit AFTER INSERT OR DELETE OR UPDATE ON public.recurring_invoice_merges FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.recurring_invoice_merges",
+      "name": "recurring_invoice_merges_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER recurring_invoice_merges_no_truncate BEFORE TRUNCATE ON public.recurring_invoice_merges FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.recurring_invoices",
       "name": "recurring_invoices_audit",
       "enabled": "O",
@@ -3904,6 +3939,20 @@
       "name": "residual_terms_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER residual_terms_no_truncate BEFORE TRUNCATE ON public.residual_terms FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.scheduled_mails",
+      "name": "scheduled_mails_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER scheduled_mails_audit AFTER INSERT OR DELETE OR UPDATE ON public.scheduled_mails FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.scheduled_mails",
+      "name": "scheduled_mails_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER scheduled_mails_no_truncate BEFORE TRUNCATE ON public.scheduled_mails FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -4086,6 +4135,27 @@
       "name": "sepa_mandates_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER sepa_mandates_no_truncate BEFORE TRUNCATE ON public.sepa_mandates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.sepa_payslip_items",
+      "name": "sepa_payslip_items_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sepa_payslip_items_append_only BEFORE DELETE OR UPDATE ON public.sepa_payslip_items FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.sepa_payslip_items",
+      "name": "sepa_payslip_items_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sepa_payslip_items_audit AFTER INSERT ON public.sepa_payslip_items FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.sepa_payslip_items",
+      "name": "sepa_payslip_items_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sepa_payslip_items_no_truncate BEFORE TRUNCATE ON public.sepa_payslip_items FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -5109,8 +5179,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "92fe9a2ab62dc26a4adb72ad91e99a5ccb91960e94eb2e59c579e33caaf6f80e",
-      "definitionHash": "9b4a023852faca5f41e968e7f562abdcbca5198c16bc702e67dd29f5bb4d899a"
+      "sourceHash": "315632a83050360c1e3cb7ac29e49623bd8783e3b40e8d70c9ed6dd8123dfbeb",
+      "definitionHash": "69d932f8477c91f37c4e9b18475d802735756c03e4835b50df850b40f34dfe86"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -5993,6 +6063,14 @@
       "definitionHash": "4e58b5f9567b580417cb032ae6ddeff1bc6658400c875430b303f6260d570276"
     },
     {
+      "name": "public.haben_doc_quotes_6(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "7b8fc9a6e569167a4aee6d5279250fce66d97138d955718162316ed4eb2dea34"
+    },
+    {
       "name": "public.haben_doc_trips_1(rid uuid)",
       "config": [],
       "language": "sql",
@@ -6047,6 +6125,14 @@
       "securityDefiner": false,
       "sourceHash": "d2af9f01d9d879314aebca648b023c94f901d65faca378f539cf16f96c1c07eb",
       "definitionHash": "f16d0db8bbbc137736f696cfc83cac7213c20752d89f1357d2cf54429a016da7"
+    },
+    {
+      "name": "public.haben_installment_plan_fixed()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "01b8e5395b6a94298c3f28520b5ffb3a03b252a605c5ac26fb8eae4d4b135494",
+      "definitionHash": "db2c2a79286fc7ef731bf1b03cf3450eabccb056cca829d028e9e12979988585"
     },
     {
       "name": "public.haben_integrity_problems(max_rows integer)",

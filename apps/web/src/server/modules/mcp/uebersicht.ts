@@ -80,7 +80,8 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
     title: "Offene Posten",
     description:
       "Offene Forderungen (festgeschriebene Rechnungen, die noch nicht bezahlt sind) und offene Verbindlichkeiten (gebuchte Belege, " +
-      "die per Bank zu zahlen sind), nach Fälligkeit, mit Summen und Tagen über Fälligkeit.",
+      "die per Bank zu zahlen sind), nach Fälligkeit, mit Summen und Tagen über Fälligkeit. Eine Rechnung mit Ratenzahlung steht " +
+      "mit jeder offenen Rate einzeln darin, zum Termin der Rate.",
     scope: "haben:lesen",
     input: { limit: limitSchema, offset: offsetSchema },
     run: async ({ limit, offset }, { today }) => {
@@ -94,6 +95,7 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
           brutto: euro(i.gross),
           offen: euro(i.open),
           tageUeberfaellig: Math.max(0, i.daysOverdue),
+          ...(i.rate && { rate: `${i.rate.nr} von ${i.rate.von}` }),
         }));
       return {
         limit,

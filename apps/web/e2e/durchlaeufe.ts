@@ -183,6 +183,8 @@ export const DURCHLAEUFE = {
   "rechnungen-schnittstellen": 131,
   "rechnungen-liste": 132,
   "rechnungen-entwurf": 133,
+  // Später senden, Angebot nachfassen, Standardanhänge, wiederkehrende Rechnung, „Bereits bezahlt“, Ratenzahlung und Zahlungserinnerung aus rechnungen-abrechnung getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "rechnungen-mahnung": 134,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -223,6 +225,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
   "rechnungen-abrechnung": "rechnungen",
+  "rechnungen-mahnung": "rechnungen",
   "rechnungen-lieferscheine": "rechnungen",
   "rechnungen-speichern": "rechnungen",
   "rechnungen-editor": "rechnungen",
@@ -278,6 +281,7 @@ export const MIT_DATEN_DATEIEN = [
   "handy-felder.spec.ts",
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
+  "kontakt-bankverbindungen.spec.ts",
   "kontakt-e-rechnung.spec.ts",
   "kontakt-notizen.spec.ts",
   "kontakt-offene-rechnungen.spec.ts",

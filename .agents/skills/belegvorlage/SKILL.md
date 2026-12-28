@@ -40,6 +40,7 @@ Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung
 ## Dateien und Pakete
 
 - Logo und PNG- oder JPEG-Briefpapier liegen beim Setzen neben der Vorlage; ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). PDF-Briefpapier liegt nicht neben der Vorlage und fehlt in `d.background`, denn Haben unterlegt es nach dem Setzen. Lies das Logo mit `image(d.logo, alt: d.author)`, nie mit festem Namen; der Alternativtext nennt die Firma für Screenreader.
+- Im Angebot liegen auch die Bilder der Artikel daneben; an der Position steht der Dateiname in `image` (fehlt ohne). Setze sie mit fester Höchstgröße, sonst sprengt ein Hochformat das Blatt: `image(l.image, alt: l.description, width: 40mm, height: 30mm, fit: "contain")`.
 - Andere Dateien gibt es nicht, und Typst liest nichts außerhalb des Ordners der Vorlage.
 - Pakete (`#import "@preview/name:1.2.3"`) nur mit fester Version. Haben fragt beim Hochladen nach, lädt sie nach der Bestätigung einmal und setzt danach ohne Netz. Ohne Paket ist ein Layout einfacher zu prüfen; ein zur Laufzeit zusammengesetzter Paketname scheitert.
 - Ein Lauf darf höchstens 5 Sekunden dauern, sonst bricht Haben ihn ab.
@@ -211,6 +212,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `itemNumbers` | `boolean` | ja |  | Spalte Artikelnummer zeigen |
 | `hideVatColumn` | `boolean` | nein |  | Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein |
 | `lines` | `object[]` | ja | ja | Positionen |
+| `lines[].image` | `string` | nein |  | Angebot: Dateiname des Artikelbilds neben der Vorlage, z. B. position-1.png; PNG oder JPEG, je Seite höchstens 800 Pixel, auch im Hochformat. Fehlt ohne Bild und auf allen anderen Belegen |
 | `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne |
 | `lines[].pos` | `string` | ja |  | Positionsnummer, gegliedert nummeriert z. B. „2.1“ |
 | `lines[].itemNumber` | `string` | ja |  | Artikelnummer; leer ohne |
@@ -438,7 +440,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `introBlocks[].items[].runs[].bold` | `boolean` | ja |  | fett |
 | `introBlocks[].items[].runs[].italic` | `boolean` | ja |  | kursiv |
 | `introBlocks[].items[].runs[].underline` | `boolean` | ja |  | unterstrichen |
-| `invoices` | `object[]` | ja | ja | Gemahnte Rechnungen |
+| `invoices` | `object[]` | ja | ja | Gemahnte Rechnungen; bei einer Ratenzahlung je fehlender Rate eine Zeile, die Rate steht hinter der Rechnungsnummer |
 | `invoices[].number` | `string` | ja |  | Rechnungsnummer |
 | `invoices[].date` | `string` | ja |  | Rechnungsdatum |
 | `invoices[].due` | `string` | ja |  | Fällig seit |
@@ -469,13 +471,13 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `paymentHistory[].reversed` | `boolean` | ja |  | Bankzuordnung aufgehoben bzw. Bareinnahme storniert |
 | `claimDetails` | `object` | nein |  | Forderungsbestandteile aus der bestehenden Berechnung; keine neue Berechnung im Layout |
 | `claimDetails.originalAmount` | `null \| string` | ja |  | Bruttobetrag der gemahnten Rechnung; null, wenn der Aufrufer ihn nicht liefert |
-| `claimDetails.openAmount` | `string` | ja |  | Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich |
+| `claimDetails.openAmount` | `string` | ja |  | Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich, bei einer Ratenzahlung nur die fehlenden Raten |
 | `claimDetails.fee` | `null \| string` | ja |  | Angesetzte Mahngebühr nach Anrechnung auf die Pauschale; null ohne |
 | `claimDetails.flatFee` | `null \| string` | ja |  | Angesetzte Verzugspauschale; null ohne |
 | `claimDetails.interest` | `null \| string` | ja |  | Berechnete Verzugszinsen; null ohne |
 | `claimDetails.interestRate` | `null \| string` | ja |  | Jährlicher Zinssatz mit Prozentzeichen; null ohne Zinsen |
-| `claimDetails.interestDays` | `string` | ja |  | Anzahl der Zinstage |
-| `claimDetails.invoiceDueDate` | `string` | ja |  | Fälligkeit der Rechnung |
+| `claimDetails.interestDays` | `string` | ja |  | Anzahl der Zinstage, bei einer Ratenzahlung die der ersten fehlenden Rate |
+| `claimDetails.invoiceDueDate` | `string` | ja |  | Fälligkeit der Rechnung, bei einer Ratenzahlung der ersten fehlenden Rate |
 | `claimDetails.calculatedOn` | `string` | ja |  | Datum der Mahnung und Zinsberechnung |
 | `closing` | `string` | ja | ja | Schlusstext ohne Auszeichnungszeichen |
 | `closingFormatted` | `object[]` | ja | ja | Schlusstext mit Auszeichnungen |
