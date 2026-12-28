@@ -76,7 +76,7 @@ Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen
 
 Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg. Nur den Vertrag eines [Dauerbelegs](#dauerbelege) kannst du zusätzlich als eigenen Beleg hochladen.
 
-Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Auf anderen PDFs und Fotos sucht Haben nach einem [GiroCode](#girocode-auf-dem-beleg). Zusätzlich liest die [KI](#ki-auslesung) den Beleg im Hintergrund, wenn sie eingerichtet ist. Der Beleg zeigt solange „Wartet auf Auslesung“, dann „Wird ausgelesen“. Fehlende Angaben ergänzt du von Hand. Bei jedem Weg prüft Haben auch, ob es eine [eigene Ausgangsrechnung oder eine erhaltene Gutschrift](#eigene-ausgangsrechnung-erkennen) ist.
+Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Auf anderen PDFs und Fotos sucht Haben nach einem [GiroCode](#girocode-auf-dem-beleg). Ist die [KI](#ki-auslesung) eingerichtet, liest sie diese Belege außer HEIC-Fotos zusätzlich im Hintergrund. Der Beleg zeigt dann „Wartet auf Auslesung“, danach „Wird ausgelesen“. Fehlende Angaben ergänzt du von Hand. Anhand der E-Rechnung, des PDF-Texts oder der KI-Auslesung erkennt Haben [eigene Ausgangsrechnungen und erhaltene Gutschriften](#eigene-ausgangsrechnung-erkennen).
 
 ## Belege per E-Mail
 
@@ -275,7 +275,7 @@ Beim Hochladen sucht Haben auf dem Foto oder auf der ersten und letzten PDF-Seit
 
 Unter **Vorschlag aus dem GiroCode** siehst du Empfänger und IBAN, dazu Betrag und Verwendungszweck, wenn sie im Code stehen. Bis 100 Millionen Euro füllt der Betrag ein leeres **Gesamt laut Beleg** in Euro. Höhere Beträge siehst du nur im Vorschlag. Der Code legt keine Positionen an. Stehen deine Firma und ihre IBAN im Code, fällt der Vorschlag weg. Liefert die KI andere Werte, bleiben sie stehen und du siehst die Abweichung am Beleg. [Prüfe die Bankverbindung](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto), bevor du eine IBAN übernimmst.
 
-Bei großen Dateien, unscharfen Fotos oder mehreren Codes kann der Vorschlag fehlen. Andere QR-Codes wie Zahlungslinks füllen keine Felder.
+Bei Dateien über 16 MiB entfällt die Suche. Bei unscharfen Fotos, mehreren Codes oder hoher Auslastung kann der Vorschlag fehlen. Andere QR-Codes wie Zahlungslinks füllen keine Felder.
 
 ## KI-Auslesung
 
