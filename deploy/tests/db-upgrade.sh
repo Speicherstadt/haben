@@ -9,7 +9,11 @@ probe="haben-db-upgrade-$$"
 # wurzel: direkt im Volume wie mit postgres:16, dazu ein Ordner, der root gehört.
 # verweis: wie wurzel, dazu ein Link mit dem Namen des Ordners, in den der alte Bestand umzieht.
 # ziel: Bestand in <Version>/docker, dazu ein Link mit dem Namen des Ordners für den neuen Bestand.
-faelle=(versioniert wurzel verweis ziel)
+# umzug: wie verweis, der Link zeigt aber auf einen Ordner, in dem es den Unterordner schon gibt.
+# vorhanden: wie wurzel, der Ordner für den alten Bestand ist schon da, gehört root und ist für alle schreibbar.
+# fehlschlag: Bestand in <Version>/docker, das Volume gehört root und hat noch keinen Ordner der neuen Version. Eine Spalte,
+# die pg_upgrade ablehnt, lässt den ersten Start scheitern; danach startet der alte Bestand, und der zweite Start hebt ihn an.
+faelle=(versioniert wurzel verweis umzug vorhanden ziel fehlschlag)
 labor=$(mktemp -d)
 mkdir -p "$labor/fremd/docker"
 echo unverändert | tee "$labor/fremd/protokoll" > "$labor/fremd/docker/datei"
@@ -29,10 +33,10 @@ bestand_anlegen() {
 set -euo pipefail
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
 bestand=/daten
-case "$1" in versioniert | ziel) bestand=/daten/$version/docker ;; esac
+case "$1" in versioniert | ziel | fehlschlag) bestand=/daten/$version/docker ;; esac
 mkdir -p "$bestand"
 chown postgres:postgres "$bestand"
-if [ "$1" != versioniert ]; then chown postgres:postgres /daten; fi
+case "$1" in versioniert | fehlschlag) ;; *) chown postgres:postgres /daten ;; esac
 cd "$bestand"
 gosu postgres "/usr/lib/postgresql/$version/bin/initdb" -D . -U haben > /dev/null
 gosu postgres bash -euc '
@@ -51,14 +55,31 @@ CONF
     ;;
   wurzel) mkdir -m 700 lost+found ;;
   verweis) gosu postgres ln -s /opt/haben-db "$version" ;;
+  vorhanden) mkdir -p "$version/docker"; chmod 777 "$version" "$version/docker" ;;
+  umzug) gosu postgres ln -s /opt/fremd "$version" ;;
   ziel) gosu postgres ln -s /opt/fremd "/daten/$PG_MAJOR" ;;
+  fehlschlag)
+    gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D . -w -o "-c listen_addresses='' -c unix_socket_directories=/tmp" start > /dev/null
+    psql -h /tmp -U haben -d postgres -qc "CREATE TABLE probe AS SELECT 'vorher' AS x, 'now'::regproc AS y"
+    gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D . -w stop > /dev/null
+    # Läuft als postgres neben dem Upgrade weiter und legt einen Link zwischen die Protokolle von pg_upgrade.
+    gosu postgres tee -a postgresql.auto.conf > /dev/null << CONF
+archive_mode = on
+archive_command = 'setsid sh -c "until ln -s /etc/shadow /var/lib/postgresql/data/$PG_MAJOR/docker/pg_upgrade_output.d/x.log; do sleep 0.01; done" > /dev/null 2>&1 & true'
+CONF
+    ;;
 esac
 SH
 }
+fremd_liste() { docker cp -q "$probe-$1:/opt/fremd" - | tar --numeric-owner -tvf -; }
 starten() {
   docker create --name "$probe-$1" -v "$probe-$1:/var/lib/postgresql/data" -e POSTGRES_USER=haben -e POSTGRES_PASSWORD=probe "$image" > /dev/null
   docker cp -q "$labor/fremd" "$probe-$1:/opt/fremd"
+  fremd_liste "$1" > "$labor/$1"
   docker start "$probe-$1" > /dev/null
+  warten "$1"
+}
+warten() {
   for _ in {1..120}; do
     if docker exec "$probe-$1" pg_isready -q -h 127.0.0.1 -U haben 2> /dev/null; then return; fi
     if [ "$(docker inspect -f '{{.State.Running}}' "$probe-$1")" != true ]; then return; fi
@@ -67,10 +88,26 @@ starten() {
 }
 pruefen() {
   if ! docker cp -q "$probe-$1:/opt/fremd/docker/datei" - > /dev/null; then echo "Das Upgrade hat außerhalb des Volumes gelöscht."; return 1; fi
+  if [ "$(fremd_liste "$1")" != "$(cat "$labor/$1")" ]; then echo "Das Upgrade hat Besitzer oder Rechte außerhalb des Volumes geändert."; return 1; fi
   # Der neue Bestand hat hier keinen Platz im Volume. Das Upgrade endet, der alte Bestand bleibt.
   if [ "$1" = ziel ]; then
     docker run --rm -v "$probe-$1:/daten" --entrypoint bash "$image" -c 'test -s "/daten/$(ls /usr/lib/postgresql | sort -n | head -n 1)/docker/PG_VERSION"'
     return
+  fi
+  if [ "$1" = fehlschlag ]; then
+    if ! docker logs "$probe-$1" 2>&1 | grep 'pg_upgrade fehlgeschlagen' > /dev/null; then echo "Das Upgrade ist nicht bis pg_upgrade gekommen."; return 1; fi
+    if docker logs "$probe-$1" 2>&1 | grep '^root:' > /dev/null; then echo "Eine Datei, die nur root lesen darf, steht im Log."; return 1; fi
+    docker run --rm -i -v "$probe-$1:/daten" --entrypoint bash "$image" << 'SH' || return 1
+set -euo pipefail
+version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
+if [ -e "/daten/$PG_MAJOR/docker" ]; then echo "Der halbe neue Bestand liegt noch im Volume."; exit 1; fi
+gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D "/daten/$version/docker" -w -o "-c listen_addresses='' -c unix_socket_directories=/tmp" start > /dev/null
+psql -h /tmp -U haben -d postgres -qc "ALTER TABLE probe DROP COLUMN y"
+gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D "/daten/$version/docker" -w stop > /dev/null
+SH
+    docker start "$probe-$1" > /dev/null
+    warten "$1"
+    if [ "$(docker exec "$probe-$1" psql -h 127.0.0.1 -U haben -d postgres -Atc 'SELECT x FROM probe')" != vorher ]; then echo "Nach dem Fehlschlag gelingt das Upgrade nicht mehr."; return 1; fi
   fi
   docker exec -i "$probe-$1" bash -s "$1" << 'SH'
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
@@ -82,11 +119,12 @@ if [ "$(stat -c %U /opt/haben-db)" != root ] || [ -e /opt/haben-db/docker ] || [
 grep -q 'eigene Regel' pg_hba.conf || melde "pg_hba.conf ist nicht übernommen."
 [ "$(stat -c '%U %a %F' pg_hba.conf postgresql.auto.conf | sort -u)" = "postgres 600 regular file" ] || melde "Rechte der übernommenen Dateien stimmen nicht."
 [ "$(psql -h 127.0.0.1 -U haben -d postgres -Atc 'show max_connections')" = 77 ] || melde "Einstellungen aus ALTER SYSTEM sind nicht übernommen."
-if [ "$1" != verweis ]; then
+case "$1" in verweis | umzug | vorhanden) ;; *)
   [ "$(stat -c '%U %a' "../../$version/docker")" = "postgres 700" ] || melde "Der alte Bestand liegt nicht in $version/docker."
   [ -s "../../$version/docker/PG_VERSION" ] && [ -d "../../$version/docker/base" ] && [ ! -e ../../PG_VERSION ] && [ ! -e ../../base ] \
-    || melde "Der alte Bestand ist unvollständig verschoben."
-fi
+    || melde "Der alte Bestand ist unvollständig verschoben." ;;
+esac
+if [ "$1" = wurzel ] && [ ! -d ../../lost+found ]; then melde "lost+found gehört root und ist trotzdem verschoben."; fi
 exit "$fehler"
 SH
 }
