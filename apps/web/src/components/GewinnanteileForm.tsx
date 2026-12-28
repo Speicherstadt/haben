@@ -79,7 +79,7 @@ function GewinnanteileForm({ bericht, speicher }: { bericht: SteuerRuecklageBeri
     event.preventDefault();
     if (!check()) return;
     await speicher.speichern(
-      () => save({ data: { zeilen: anteile } }),
+      () => save({ data: { jahr, zeilen: anteile } }),
       anteile.length === 0 ? "Keine Gewinnanteile eingetragen." : `Gewinnanteile für ${jahr} gespeichert.`,
     );
   }

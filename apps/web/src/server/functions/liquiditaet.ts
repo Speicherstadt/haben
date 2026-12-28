@@ -1,4 +1,4 @@
-import { ALLE_KUNDEN, ALLE_PLANPOSTEN, HORIZONT_KEYS, inCents, kalenderjahr, MINDESTBESTAND_MAX, SZENARIO_TAGE_MAX } from "@haben/core";
+import { ALLE_KUNDEN, ALLE_PLANPOSTEN, HORIZONT_KEYS, inCents, MINDESTBESTAND_MAX, SZENARIO_TAGE_MAX } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { darf } from "../../lib/rollen.ts";
@@ -105,8 +105,11 @@ export const saveRuecklageSatz = createServerFn({ method: "POST" })
   .validator(z.object({ satz: ruecklageSatzSchema.nullable() }))
   .handler(({ data, context }) => setRuecklageSatz(context.user.email, data.satz));
 
-/** Geschätzte Gewinnanteile aus Gesellschaften (#4219); Speichern bestätigt sie für das laufende Jahr */
+/**
+ * Geschätzte Gewinnanteile aus Gesellschaften (#4219). Speichern bestätigt sie für das Jahr, das im Formular steht: Eine Seite,
+ * die seit Dezember offen ist, bestätigt sie nicht für das neue
+ */
 export const saveGewinnanteile = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ zeilen: gewinnanteileSchema }))
-  .handler(({ data, context }) => setGewinnanteile(context.user.email, kalenderjahr(today()), data.zeilen));
+  .validator(z.object({ jahr: z.number().int().min(2000).max(2100), zeilen: gewinnanteileSchema }))
+  .handler(({ data, context }) => setGewinnanteile(context.user.id, data.jahr, data.zeilen));
