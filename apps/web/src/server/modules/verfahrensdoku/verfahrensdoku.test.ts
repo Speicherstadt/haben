@@ -353,6 +353,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       "jeder Kunde hat einen eigenen Zähler; Storno und Korrektur zählen im Kreis, den die Einstellung beim Festschreiben ergibt",
     );
     expect(liste.find((e) => e.startsWith("Angebotsnummern"))).not.toContain("eigenen Zähler");
+    expect(liste).toContain("Nummern der Gutschriften an Lieferanten: Format „GS-{JJJJ}-{NNN}“, der Zähler beginnt jedes Jahr bei 1");
   });
 
   it("nennt monatliche Zähler in der Verfahrensdokumentation (#3632)", async () => {

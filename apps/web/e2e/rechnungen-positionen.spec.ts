@@ -1,12 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
 import { abzugEinspielen } from "./abzug.ts";
-import { axeVerstoesse, bestaetigen, CUSTOMERS, durchlaufSeite, editorMenue, enterFreeText, kundeWaehlen, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { editorAbschnittKopf, editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import {
+  axeVerstoesse,
+  bestaetigen,
+  CUSTOMERS,
+  durchlaufSeite,
+  editorMenue,
+  enterFreeText,
+  kundeWaehlen,
+  neuenLieferantenOeffnen,
+  ohneAxeVerstoesse,
+} from "./einrichtung.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
- * Positionskopien in den drei Editoren und Zeiteinträge mit ihrer Abrechnung, mit eigenem Server und dem Abzug aus
+ * Positionskopien in den drei Editoren, die Gutschrift an einen Lieferanten und Zeiteinträge mit ihrer Abrechnung, mit eigenem Server und dem Abzug aus
  * rechnungen.spec.ts. Die Zeiteinträge stehen hier, damit rechnungen-abrechnung unter 240 s bleibt (e2e/dauern.ts).
  */
 let sitzung: string;
@@ -199,6 +209,71 @@ test("Auftragsbestätigung: Position kopieren, unabhängig bearbeiten und Summen
 
   await beschreibung(page, "2").fill("Montage vor Ort");
   await expect(beschreibung(page, "1")).toHaveValue("Montage");
+});
+
+test("Gutschrift an einen Lieferanten: anlegen, festschreiben, als Beleg gebucht finden und stornieren (#1208)", async () => {
+  await go("/rechnungen");
+  await page.getByRole("link", { name: "Gutschrift an Lieferanten" }).click();
+  await page.waitForURL("**/rechnungen/gutschrift");
+  await expect(page.getByRole("heading", { level: 1, name: "Gutschrift an Lieferanten" })).toBeVisible();
+  const festschreiben = page.locator(".page-head").getByRole("button", { name: "Festschreiben" });
+  await festschreiben.click();
+  await expect(page.getByText("Lieferant fehlt.")).toBeVisible();
+
+  await neuenLieferantenOeffnen(page, "Agentur Nordlicht");
+  const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
+  await dialog.getByLabel("Straße und Hausnummer").fill("Hafenweg 3");
+  await dialog.getByLabel("PLZ").fill("24103");
+  await dialog.getByLabel("Ort", { exact: true }).fill("Kiel");
+  await dialog.getByRole("button", { name: "E-Mail-Adresse hinzufügen" }).click();
+  await dialog.getByRole("textbox", { name: /^E-Mail/ }).fill("buero@nordlicht.example");
+  await dialog.getByLabel("IBAN").fill("DE02120300000000202051");
+  await dialog.getByRole("button", { name: "Lieferanten anlegen" }).click();
+  await expect(dialog).toBeHidden();
+  await beschreibung(page, "1").fill("Provision");
+  await positionen(page).getByLabel("Menge Position 1").fill("1");
+  await preis(page, "1").fill("1.000,00");
+  await expect(positionen(page).locator(".summen-gesamt")).toContainText(/1\.190,00\s*€/);
+  // Ohne deutsche USt-IdNr. am Kontakt braucht der Beleg die Steuernummer (§ 14 Abs. 4 Satz 1 Nr. 2 UStG)
+  await festschreiben.click();
+  await expect(page.getByText("Ohne deutsche USt-IdNr. am Kontakt ist die Steuernummer Pflicht.")).toBeVisible();
+  await page.getByLabel("Steuernummer des Lieferanten").fill("20/123/45678");
+  await page.getByLabel("Lieferant ist Kleinunternehmer").check();
+  await expect(positionen(page).locator(".summen-gesamt")).toContainText(/1\.000,00\s*€/);
+  await page.getByLabel("Lieferant ist Kleinunternehmer").uncheck();
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await festschreiben.click();
+  await expect(page.getByRole("dialog")).toContainText(/1\.190,00\s*€/);
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/belege\/[0-9a-f-]{36}$/);
+  await expect(page.getByLabel("Rechnungsnummer")).toHaveValue(/^GS-\d{4}-001$/);
+  await expect(page.getByText("Der Beleg ist festgeschrieben.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Beleg stornieren" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Haben schickt ihm nichts");
+  // Ein unlesbares Datum hält den Storno auf, sonst liefe er ohne den Widerspruch
+  const widerspruch = page.getByRole("dialog").getByLabel("Widerspruch des Lieferanten am (optional)");
+  const stornieren = page.getByRole("dialog").getByRole("button", { name: "Stornieren", exact: true });
+  await widerspruch.fill("31.11.2026");
+  await expect(stornieren).toBeDisabled();
+  await widerspruch.fill("");
+  await expect(stornieren).toBeEnabled();
+  await bestaetigen(page, "Stornieren");
+  await expect(page.getByText("Storniert mit einer")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Neu erfassen" })).toHaveCount(0);
+
+  // Die nächste Gutschrift kennt die Steuernummer
+  await page.getByRole("link", { name: "Neue Gutschrift" }).click();
+  await page.waitForURL("**/rechnungen/gutschrift");
+  const lieferant = page.getByRole("combobox", { name: "Lieferant", exact: true });
+  await lieferant.fill("Nordlicht");
+  await page
+    .getByRole("option", { name: /Agentur Nordlicht/ })
+    .first()
+    .click();
+  await expect(page.getByLabel("Steuernummer des Lieferanten")).toHaveValue("20/123/45678");
+  expect(pageErrors).toEqual([]);
 });
 
 test("Freier Lieferschein: Position kopieren und Überschrift am Original lassen", async () => {

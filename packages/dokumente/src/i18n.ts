@@ -93,6 +93,12 @@ export const TEXTS = {
     supplierNumber: "Lieferantennummer",
     leitwegId: "Leitweg-ID",
     buyerVatId: "Ihre USt-IdNr.",
+    /** Gutschrift, die der Kunde ausstellt (#1208); Titel in documentTypes */
+    selfBilling: {
+      number: "Gutschriftsnummer",
+      taxNumber: "Ihre Steuernummer",
+      payment: (date: string, account: string | null) => `Den Betrag überweisen wir bis zum ${date}${account ? ` auf Ihr Konto ${account}` : ""}.`,
+    },
     columns: { pos: "Pos.", itemNumber: "Art.-Nr.", description: "Beschreibung", quantity: "Menge", unitPrice: "Einzelpreis", vat: "USt", net: "Netto" },
     grossColumn: "Brutto",
     totalNet: "Summe netto",
@@ -241,6 +247,11 @@ export const TEXTS = {
     supplierNumber: "Supplier number",
     leitwegId: "Leitweg ID",
     buyerVatId: "Your VAT ID",
+    selfBilling: {
+      number: "Self-billed invoice number",
+      taxNumber: "Your tax number",
+      payment: (date: string, account: string | null) => `We will transfer the amount${account ? ` to your account ${account}` : ""} by ${date}.`,
+    },
     columns: { pos: "No.", itemNumber: "Item no.", description: "Description", quantity: "Qty", unitPrice: "Unit price", vat: "VAT", net: "Net" },
     grossColumn: "Gross",
     totalNet: "Total net",

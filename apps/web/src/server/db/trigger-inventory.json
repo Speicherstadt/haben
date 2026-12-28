@@ -4061,6 +4061,27 @@
       "function": "public.haben_append_only()"
     },
     {
+      "table": "public.self_billings",
+      "name": "self_billings_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER self_billings_append_only BEFORE DELETE OR UPDATE ON public.self_billings FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.self_billings",
+      "name": "self_billings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER self_billings_audit AFTER INSERT ON public.self_billings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.self_billings",
+      "name": "self_billings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER self_billings_no_truncate BEFORE TRUNCATE ON public.self_billings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.sepa_direct_debit_items",
       "name": "sepa_direct_debit_items_append_only",
       "enabled": "O",
@@ -5242,8 +5263,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "8c20a2bda3f1caf6c386ccca155dcc13462e060ecedab8634ddb3c571f214228",
-      "definitionHash": "52cca3988b3e6d58b2c4f48b98cf1cfc4d844662614995b4d4b2557bfb2037b1"
+      "sourceHash": "88a65abbcf919bd15564d69fb6509de5bb51f146aced9da71920fa8dd5a32fc4",
+      "definitionHash": "e8ac5fcdb2e5d2be5c9abce1c87dda804d59299d7fd1ff59147c5db02d014ba3"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

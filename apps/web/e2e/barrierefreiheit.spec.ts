@@ -25,6 +25,7 @@ const PAGES = [
   "/",
   "/rechnungen",
   "/rechnungen/neu",
+  "/rechnungen/gutschrift",
   "/rechnungen/mahnwesen",
   "/rechnungen/mahnwesen/freigeben",
   "/rechnungen/wiederkehrend",

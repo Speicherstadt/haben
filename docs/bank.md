@@ -118,6 +118,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 | Status | Was du tust |
 | --- | --- |
 | Fehler an der Verbindung, nur ein Konto steht | Die Bank lehnt den Zeitraum für dieses Konto ab, etwa weil er zu lang ist. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](#datei-und-abruf-mischen)); der nächste Abruf beginnt nach dem letzten Umsatz der Datei. |
+| „Negativer Betrag … bei einem Eingang“, nur ein Konto steht | Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein falscher Betrag entsteht, übernimmt Haben für dieses Konto nichts. Liefert die Bank den Umsatz weiter so, die fehlenden Tage bis einschließlich dieses Umsatzes als Datei importieren, wie oben. Ist er erst vorgemerkt, abwarten, bis die Bank ihn bucht oder streicht. |
 | Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. Die Zeile verschwindet, sobald ein neuer Versuch bei derselben Bank mit derselben Kontoart gelingt; scheitert er wieder, ersetzt er sie. |

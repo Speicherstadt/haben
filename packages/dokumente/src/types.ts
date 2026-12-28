@@ -240,6 +240,11 @@ export interface InvoiceDocument extends Letterhead {
   currency: string;
   seller: Seller;
   buyer: Buyer;
+  /**
+   * Gutschrift nach § 14 Abs. 2 Satz 5 UStG (#1208): Der Käufer schreibt die Rechnung, hier mit den Angaben seines
+   * Briefkopfs. seller bleibt der Leistende; das Blatt setzt self-billing.ts. Fehlt = der Verkäufer stellt aus.
+   */
+  selfBilledBy?: Seller;
   lines: InvoiceDocumentLine[];
   totals: InvoiceTotals;
   /** Abweichender Zahlungsempfänger und Hinweis zur Abtretung der Forderung. */
