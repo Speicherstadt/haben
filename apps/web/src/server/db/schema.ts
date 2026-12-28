@@ -3976,6 +3976,47 @@ export const documentCancellations = pgTable("document_cancellations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Weiterberechnung aus einem gebuchten Beleg (#1519): Ein Teil seines Aufwands geht an einen Kunden. Der Kostenanteil ist
+ * nur für dich, auf der Rechnung stehen Bezeichnung, Menge und Verkaufspreis je Einheit. Die Buchung des Belegs bleibt, wie
+ * sie ist; dass die Kostenanteile zusammen ihren Aufwand nicht übersteigen, prüft das Modul weiterberechnung.
+ */
+export const documentRecharges = pgTable(
+  "document_recharges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    description: text("description").notNull(),
+    quantity: integer("quantity").$type<Millis>().notNull(),
+    unit: text("unit").notNull(),
+    /** Anteil am gebuchten Aufwand des Belegs, für die ganze Menge */
+    costCents: bigint("cost_cents", { mode: "number" }).$type<Cents>().notNull(),
+    /** Verkaufspreis je Einheit, netto; daraus wird der Einzelpreis der Position */
+    unitPriceCents: bigint("unit_price_cents", { mode: "number" }).$type<Cents>().notNull(),
+    /**
+     * Rechnung, auf der die Weiterberechnung steht (Entwurf oder festgeschrieben). Nach dem Storno der Rechnung gilt sie
+     * wieder als offen, wie ein Zeiteintrag. Eigene Spalte statt an invoices: Neue Spalten dort landen im Siegel.
+     */
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("document_recharges_quantity", sql`${t.quantity} > 0`),
+    check("document_recharges_cost", sql`${t.costCents} > 0`),
+    check("document_recharges_unit_price", sql`${t.unitPriceCents} > 0`),
+    index("document_recharges_document").on(t.documentId),
+    index("document_recharges_contact").on(t.contactId),
+    index("document_recharges_invoice").on(t.invoiceId),
+  ],
+);
+
 /** Beträge eines Belegs je Steuersatz */
 export const documentAmounts = pgTable(
   "document_amounts",

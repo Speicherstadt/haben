@@ -5,7 +5,8 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
-export { cancelledIds } from "./cancelled-invoices.ts";
+export { cancelledIds, onValidInvoice } from "./cancelled-invoices.ts";
+export { customerDraft } from "./customer-draft.ts";
 export { factoringSchema } from "./factoring.ts";
 export {
   addInvoiceAttachment,
