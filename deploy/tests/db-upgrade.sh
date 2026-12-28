@@ -50,7 +50,7 @@ case "$1" in
     # Läuft als postgres, während der alte Server für das Upgrade kurz startet.
     gosu postgres tee -a postgresql.auto.conf > /dev/null << 'CONF'
 archive_mode = on
-archive_command = 'for d in /tmp/tmp.*/; do ln -sf /opt/fremd/protokoll "$d/initdb.log"; done; true'
+archive_command = 'for d in /tmp/tmp.*/; do ln -sf /opt/fremd/protokoll "$d/initdb.log"; mkdir -p "$d/fest/x"; chmod 500 "$d/fest"; done; true'
 CONF
     ;;
   wurzel) mkdir -m 700 lost+found ;;
@@ -65,7 +65,7 @@ CONF
     # Läuft als postgres neben dem Upgrade weiter und legt einen Link zwischen die Protokolle von pg_upgrade.
     gosu postgres tee -a postgresql.auto.conf > /dev/null << CONF
 archive_mode = on
-archive_command = 'setsid sh -c "until ln -s /etc/shadow /var/lib/postgresql/data/$PG_MAJOR/docker/pg_upgrade_output.d/x.log; do sleep 0.01; done" > /dev/null 2>&1 & true'
+archive_command = 'mkdir /tmp/schleife && setsid sh -c "until ln -s /etc/shadow /var/lib/postgresql/data/$PG_MAJOR/docker/pg_upgrade_output.d/x.log; do sleep 0.01; done" > /dev/null 2>&1 & true'
 CONF
     ;;
 esac
@@ -124,7 +124,11 @@ case "$1" in verweis | umzug | vorhanden) ;; *)
   [ -s "../../$version/docker/PG_VERSION" ] && [ -d "../../$version/docker/base" ] && [ ! -e ../../PG_VERSION ] && [ ! -e ../../base ] \
     || melde "Der alte Bestand ist unvollständig verschoben." ;;
 esac
-if [ "$1" = wurzel ] && [ ! -d ../../lost+found ]; then melde "lost+found gehört root und ist trotzdem verschoben."; fi
+if [ "$1" = wurzel ]; then
+  [ -d ../../lost+found ] || melde "lost+found gehört root und ist trotzdem verschoben."
+  [ "$(readlink "../../$version/docker/pg_hba.conf")" = eigene.conf ] || melde "Ein Link aus dem alten Bestand ist nicht mit umgezogen."
+  if compgen -G "/tmp/tmp.*" > /dev/null; then melde "Der Arbeitsordner des Upgrades liegt noch in /tmp."; fi
+fi
 exit "$fehler"
 SH
 }
