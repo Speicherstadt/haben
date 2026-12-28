@@ -33,7 +33,7 @@ Unter **Positionen** steht je Position, was auf dem Beleg steht: **Kategorie**, 
 
 ## Summen gegen den Beleg prüfen
 
-Darunter stehen die Summen wie auf einer Rechnung: je Satz Netto und Umsatzsteuer, darunter **Gesamt**. In der Spalte **laut Beleg** trägst du ein, was auf dem Beleg steht:
+Unter den Positionen stehen die Summen wie auf einer Rechnung: je Satz Netto und Umsatzsteuer, darunter **Gesamt**. In der Spalte **laut Beleg** trägst du ein, was auf dem Beleg steht:
 
 - **Umsatzsteuer je Satz:** Leer folgt sie den Positionen. Weicht die Rechnung ab, etwa um einen Cent, trägst du ihren Betrag ein.
     - Gebucht wird die Steuer je Satz genau so: maßgeblich ist der ausgewiesene Betrag (UStAE 14c.1 Abs. 9), höchstens aber die gesetzlich geschuldete Steuer.

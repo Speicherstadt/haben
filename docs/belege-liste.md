@@ -53,6 +53,8 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 - **Ohne Steuer und Betrag:** Bei § 13b und innergemeinschaftlichem Erwerb steht dort wie auf dem Beleg keine Steuer; abgelegte Belege und Verträge stehen ohne Betrag da.
 - **Ungebuchte** kommen mit; ohne Belegdatum beginnt der Name mit `ohne-Datum`.
 
+Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für XML und HEIC zeigt Haben keine Vorschau, sondern einen Link zum Öffnen der Datei.
+
 ## Status
 
 | Status | Bedeutung |
@@ -66,18 +68,15 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Prüfen | Der Beleg ist nicht ausgelesen; der Grund steht am Beleg. |
 | Gebucht | Festgeschrieben, bar oder privat bezahlt (mit dem Buchen erledigt). |
 | Wartend | Zum Buchen freigegeben, wartet auf den USt-Umrechnungskurs ([Fremdwährung](belege-fremdwaehrung.md)). |
-| Offen | Über das Geschäftskonto zu bezahlen, noch keine Zahlung zugeordnet; „fällig …“, wenn vorhanden. |
-| Teilbezahlt | Ein Teil ist zugeordnet, ausgebucht oder verrechnet; „100,00 € von 238,00 €“. |
-| Bezahlt | Ganz bezahlt, auch mit ausgebuchtem Skonto oder verrechnet; mit Tag der letzten Zahlung. |
+| Offen | Gebucht, über das Geschäftskonto zu bezahlen, noch keine Zahlung zugeordnet; „fällig …“, wenn vorhanden. |
+| Teilbezahlt | Gebucht, ein Teil ist zugeordnet, ausgebucht oder verrechnet; „100,00 € von 238,00 €“. |
+| Bezahlt | Gebucht und ganz bezahlt, auch mit ausgebuchtem Skonto oder verrechnet; mit Tag der letzten Zahlung. |
 | Storniert | Gebucht und per Gegenbuchung aufgehoben ([Stornieren](belege-stornieren.md)). |
 
 - **Kein Beleg?:** weder abgelegt noch in einer Vorlage, noch nicht gebucht.
-- **In Vorlage übernommen:** angekündigter Abschlag oder „Kein Beleg?“ (Vertrag) an einem Dauerbeleg mit derselben Datei.
-    - Nicht bei einer Zeitraum-Abrechnung mit mindestens einem erkannten nicht-null-Wert (Aufwand, Zahlung oder Saldo), auch wenn sie einen künftigen Abschlag nennt.
+- **In Vorlage übernommen:** angekündigter Abschlag (nicht bei einer Zeitraum-Abrechnung mit mindestens einem erkannten nicht-null-Wert (Aufwand, Zahlung oder Saldo), auch wenn sie einen künftigen Abschlag nennt) oder „Kein Beleg?“ (Vertrag) an einem Dauerbeleg mit derselben Datei.
     - Statt Positionen steht „Abschlag laut Schreiben“ (bei negativem Betrag „Betrag laut Schreiben“), wenn ein Betrag gelesen wurde.
 - **Abgelegt:** „als Gutschrift“ oder „als Ausgangsrechnung“. Rückgängig zu machen, bei einer Ausgangsrechnung aus derselben Datei erst nach deren Storno.
 - **Gebucht:** Im Kopf der Belegseite, in der Schnellsuche und am Kontakt heißt jeder gebuchte, nicht stornierte Beleg so.
 - **Wartend:** Haben versucht die Buchung, sobald der Kurs des Monats da ist.
 - **Offen, Teilbezahlt, Bezahlt:** Zahlungen kommen aus dem [Bankabgleich](bank.md) oder dem [Verrechnen](belege-verrechnen.md); einzeln stehen sie unter [Zahlungen](belege-bezahlen.md#zahlungen-am-gebuchten-beleg).
-
-Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für XML und HEIC zeigt Haben keine Vorschau, sondern einen Link zum Öffnen der Datei.

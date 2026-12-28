@@ -95,14 +95,17 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 
 ## Personal, Bewirtung und Geschenke
 
-**Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
+**Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Für dich selbst als Inhaber gilt:
+
+- **Altersvorsorge:** keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat. Buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht.
+- **Freiwillige Unternehmerversicherung** bei der Berufsgenossenschaft: Die Beiträge gehören zu **Beiträge**.
 
 **Bewirtung** von Geschäftspartnern zählt zu 70 % als Betriebsausgabe, die Vorsteuer voll; die Aufteilung macht die EÜR. Anlass, Teilnehmer und Trinkgeld trägst du am Beleg ein ([Bewirtung von Geschäftspartnern](belege-bewirtung.md)).
 
 **Geschenke** an Geschäftspartner:
 
 - Bis 50 € je Empfänger und Jahr (bis 2023: 35 €) sind sie abziehbar; die Grenze gilt netto, ohne Vorsteuerabzug brutto ([§ 9b Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)).
-- **Über 50 €:** Buche sie mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)**: brutto, ohne Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)).
+- **Über 50 €:** Teurere Geschenke buchst du mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)**: brutto, ohne Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)).
     - Sie mindern den Gewinn nicht ([§ 4 Abs. 5 Satz 1 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__4.html)); die Anlage EÜR führt sie nur in der Spalte „nicht abziehbar“ ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), [Jahreserklärung](jahreserklaerung.md#anlage-eür)).
     - Was dabei nicht geht, steht unter [Grenzen](#grenzen).
 - Früher als Privatentnahme gebuchte Geschenke bleiben so: Der Gewinn ist derselbe.
@@ -112,7 +115,7 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen eine Anlage im Verzeichnis an, die über die Nutzungsdauer abgeschrieben wird. Das Formular fragt dann nach Bezeichnung, Art, Abschreibung und Nutzungsdauer.
 
 - **Mehrere Geräte** auf der Rechnung: [Teile sie auf](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), dann entsteht je Gerät eine Anlage.
-- **Vorhandene Anlage:** Gehören die Kosten zu ihr, [wählst du diese](anlagen.md#nachträgliche-anschaffungskosten). Mehr unter [Anlagen und AfA](anlagen.md).
+- **Vorhandene Anlage:** Gehören die Kosten zu einer vorhandenen Anlage, [wählst du diese](anlagen.md#nachträgliche-anschaffungskosten). Mehr unter [Anlagen und AfA](anlagen.md).
 
 <a id="auf-mehrere-kategorien-aufteilen"></a>
 ## Mehrere Kategorien auf einem Beleg

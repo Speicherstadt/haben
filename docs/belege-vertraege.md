@@ -29,7 +29,7 @@ Das gilt auch für ein Anschreiben, das nur eine künftige Zahlung ankündigt. B
 | mit Entgelt, ohne Steuer, mit eigener Rechnungsnummer | Beleg |
 | mit Entgelt, ohne Steuer, ohne eigene Rechnungsnummer | Anschreiben |
 
-Ein Plan mit Entgelt und ausgewiesener Steuer kann die Rechnung über die Abschläge sein (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV). Ohne ausgewiesene Steuer weist ihn etwa ein Kleinunternehmer aus.
+Ein Plan mit Entgelt und ausgewiesener Steuer kann die Rechnung über die Abschläge sein (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV). Keine Steuer weist etwa ein Kleinunternehmer aus.
 
 Eine Abschlagsrechnung bleibt ebenfalls ein Beleg:
 
@@ -38,9 +38,9 @@ Eine Abschlagsrechnung bleibt ebenfalls ein Beleg:
 
 ## Hinweis „Angekündigter Abschlag“
 
-Trägt ein solches Anschreiben doch eine eigene Rechnungsnummer, bleibt es ein Beleg. Am Beleg steht dann „Angekündigter Abschlag, keine abgerechnete Leistung“.
+Trägt ein Anschreiben, das nur eine künftige Zahlung ankündigt, doch eine eigene Rechnungsnummer, bleibt es ein Beleg. Am Beleg steht dann „Angekündigter Abschlag, keine abgerechnete Leistung“.
 
-- **Auch hier:** beim Abschlagsplan mit ausgewiesener Steuer und beim Anschreiben zum ersten Abschlag, auch wenn die KI es als Beleg erfasst und seine Beträge vorschlägt.
+- **Denselben Hinweis** tragen der Abschlagsplan mit ausgewiesener Steuer und das Anschreiben zum ersten Abschlag, auch wenn die KI es als Beleg erfasst und seine Beträge vorschlägt.
 - **Nur ein Hinweis:** Er sagt, dass darin keine Leistung abgerechnet ist, und ändert an der Einordnung nichts.
 - **Jahresabrechnung:** Eine Jahres-/Verbrauchsabrechnung (Zeitraum-Abrechnung) trägt ihn nicht, auch wenn sie den künftigen Abschlag nennt.
 - **Voraussetzung dafür:** Die KI hat eine Abrechnung mit mindestens einem nicht-null-Wert erkannt (Aufwand, Zahlung oder Saldo).
@@ -59,16 +59,14 @@ Eine **Vorlagegrundlage** ist ein Beleg mit dem Hinweis „Angekündigter Abschl
 - **Statt Positionen:** „Abschlag laut Schreiben“, sofern ein positiver Betrag gelesen wurde.
 - **Negativer Betrag:** Er steht unter „Betrag laut Schreiben“ mit dem Hinweis, dass das eine Gutschrift oder ein Lesefehler sein kann.
 
-**Ausnahme Abrechnung:** Eine Jahres-/Verbrauchsabrechnung (Zeitraum-Abrechnung), bei der die KI mindestens einen nicht-null-Wert (Aufwand, Zahlung oder Saldo) erkannt hat, ist auch an einem Dauerbeleg mit derselben Datei nicht in Vorlage.
-
-Bei der Kein-Beleg-Regel oben (etwa Vertrag oder Anschreiben) bleibt es nur dann, wenn die KI eine künftige Forderung ohne eigene Rechnungsnummer meldet oder das Dokument als Kein-Beleg einstuft. Das Kein-Beleg-Flag der KI gilt auch mit eigener Rechnungsnummer.
+**Ausnahme Abrechnung:** Eine Jahres-/Verbrauchsabrechnung (Zeitraum-Abrechnung), bei der die KI mindestens einen nicht-null-Wert (Aufwand, Zahlung oder Saldo) erkannt hat, ist auch an einem Dauerbeleg mit derselben Datei nicht in Vorlage. Meldet die KI aber eine künftige Forderung ohne eigene Rechnungsnummer oder stuft sie das Dokument als Kein-Beleg ein, ist auch eine solche Abrechnung in Vorlage (Kein-Beleg-Regel oben, etwa Vertrag oder Anschreiben). Das Kein-Beleg-Flag der KI gilt auch mit eigener Rechnungsnummer.
 
 ## Abschlagszeilen und Belegangaben korrigieren
 
 Die Zeilen für den Abschlag sind die gespeicherten Positionen des Belegs.
 
 - **Privatanteil:** Eine Unterzeile („davon privat“, nach Fläche oder Prozentsatz) zählt zur Position: Die Rate ist betrieblicher Anteil plus Privatanteil.
-- **Rohe KI-Auslesung:** Nur wenn der Beleg keine einzige gespeicherte Position hat, stammen die Zeilen daraus. Das ist Altbestand aus der Zeit vor den Positionen, oder du hast die Positionen in **Belegangaben korrigieren** geleert und gespeichert.
+- **Rohe KI-Auslesung:** Nur wenn der Beleg keine einzige gespeicherte Position hat, stammen die Zeilen aus der rohen KI-Auslesung. Das ist Altbestand aus der Zeit vor den Positionen, oder du hast die Positionen in **Belegangaben korrigieren** geleert und gespeichert.
 - **Gleiche Raten:** Sind es gleich hohe positive Raten und ergeben sie den Betrag, steht die Anzahl daneben, etwa „(12 × 119,00 €)“.
 - **Kein Buchen:** Einen **Buchen**-Knopf gibt es dort nicht.
 
@@ -97,7 +95,12 @@ Legst du einen [Dauerbeleg](belege-dauerbelege.md) an oder hinterlegst eine neue
 - **Trotzdem speichern:** Der Dauerbeleg entsteht, und das Original ist danach **In Vorlage übernommen**.
 - **Keine Rückfrage:** Besteht schon ein Dauerbeleg mit derselben Datei oder ist das Original abgelegt, entfällt sie.
 
-Eine echte Rechnung bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt. Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; das lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
+Außerdem gilt:
+
+- **Echte Rechnung:** Sie bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt.
+- **Ablegen:** Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; das lässt sich rückgängig machen.
+- **Termin-Belege** sind nie Vorlagegrundlage.
+- **Löschen:** Ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
 
 **Als Vorlage anlegen:** Das geht, solange ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ oder „Laut KI kein Beleg“ offen ist und an keiner Vorlage mit derselben Datei hängt.
 

@@ -45,6 +45,7 @@ Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit *
     - Jeder andere Anhang gilt als möglicher Beleg, auch einer mit unbekanntem Typ.
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur.
     - So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
+    - Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fremdes fern, schützt aber nicht vor gefälschten Absendern.
 - **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389) eines Fremdsystems wie eines Shops.
     - Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
 
@@ -57,8 +58,6 @@ Ein Hauptpostfach geht auch ohne Absenderliste.
 - **KI:** Ihre Anhänge werden Belege und gehen mit eingerichteter [KI-Auslesung](belege-ki.md) an deren Anbieter.
 - **Protokoll:** Absender und Betreff bleiben im Abrufprotokoll, auch wenn du den Beleg löschst.
 - **Kein Beleg:** Was laut KI keiner ist, zeigt die Liste unter [„Kein Beleg?“](belege-vertraege.md).
-
-Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fremdes fern, schützt aber nicht vor gefälschten Absendern.
 
 ## Wenn etwas nicht klappt
 

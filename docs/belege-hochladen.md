@@ -61,7 +61,7 @@ Kaufst du beim selben Lieferanten immer wieder Ähnliches, aber nicht in festen 
     - § 13b oder Erwerb, Währung und die Beträge je Steuersatz.
     - Bei einer [Abrechnung über einen Zeitraum](belege-abrechnung.md) auch der Merker mit ihren Kostenpositionen.
     - Ein abweichender [Vorsteueranteil](belege-buchen.md#anteiliger-vorsteuerabzug); bei mehreren Betrieben nur ein abweichender Anteil je Steuersatz eines älteren Belegs (sperrt das Buchen).
-- **Prüfen:** Hast du die Firmendaten seitdem geändert, etwa nach dem Ende der Kleinunternehmerregelung, prüfe ihn.
+- **Prüfen:** Hast du die Firmendaten seitdem geändert, etwa nach dem Ende der Kleinunternehmerregelung, prüfe den neuen Beleg.
 - **Rest und Überschuss:** Decken die Positionen einen Steuersatz nicht ganz, wird der Rest eine Position ohne Kategorie. Ergeben sie mehr als der Steuersatz, dupliziert Haben nicht. Korrigiere dann zuerst den Beleg.
 - **Neu:** Das Belegdatum ist heute; Rechnungsnummer, Fälligkeit, Leistungszeitraum und Notiz sind leer.
 - **Nicht ausgelesen** wird die neue Datei, auch keine E-Rechnung. Die lädst du besser normal hoch; Kategorie und Bezahlung kommen dann aus den [Vorschlägen](belege-ki.md#vorschläge-aus-früheren-belegen).
@@ -71,6 +71,6 @@ Kaufst du beim selben Lieferanten immer wieder Ähnliches, aber nicht in festen 
 Liegen deine Belege schon in einem anderen System, liefert es sie mit einem API-Token über die REST-API. Das geht etwa aus einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx) oder mit einem Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt), das sie aus Kundenportalen holt.
 
 - **Ergebnis:** Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts.
-- **Einrichtung:** Beispiele stehen unter [REST-API › Belege](api.md#belege).
+- **Einrichtung und Beispiele:** [REST-API › Belege](api.md#belege).
 - **Ändern und buchen:** Das kann ein Token mit eigenen Rechten bei ungebuchten Belegen, mit denselben Prüfungen wie hier ([Belege ändern und buchen](api-buchen.md)).
 - **Dateien laden:** Ein Token mit dem Recht `belege:dateien` kann die Dateien aller Belege [herunterladen](api.md#datei-herunterladen).

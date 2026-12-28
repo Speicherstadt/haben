@@ -15,7 +15,7 @@ Welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von 
 
 - **Claude** erhält das PDF als Datei.
 - **OpenAI-kompatibel:** standardmäßig die ersten vier Seiten als Bilder und der auslesbare Text aller Seiten in Reihenfolge, insgesamt bis zu 40.000 Zeichen. So kann etwa der Endbetrag auf Seite 6 mitkommen.
-- **Scan ohne Textschicht:** Die Seite fehlt, wenn sie außerhalb der [Bildgrenze](installation-konfiguration.md#umgebungsvariablen) (`EXTRACTION_MAX_PAGES`) liegt.
+- **Scan ohne Textschicht:** Dann fehlt eine Seite wie diese, wenn sie außerhalb der [Bildgrenze](installation-konfiguration.md#umgebungsvariablen) (`EXTRACTION_MAX_PAGES`) liegt.
 - **Hinweise:** Haben weist am Beleg auf fehlende Seiten und auf gekürzten oder nicht rechtzeitig gelesenen Text hin.
 - **OCR-Text:** Hat ein Dokumentenarchiv zum Scan oder Foto seinen [OCR-Text mitgeschickt](api.md#ocr-text-mitschicken), geht auch der mit.
 
@@ -69,7 +69,7 @@ Unter **Einstellungen › KI-Assistenten und API › Grenzen der Belegauslesung*
 Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält. Eine, die allein schon darüber liegt, schickt es nicht und nennt den Grund am Beleg.
 
 - **Dienst ausgelastet oder startet noch** (HTTP 429 oder 503, bei Anthropic auch 529): Am Beleg steht „KI-Dienst gerade nicht bereit“ statt eines Fehlers.
-- **Nie sofort erneut:** Das verlängerte die Überlastung nur.
+- **Nie sofort erneut:** Haben fragt nie sofort erneut, denn das verlängerte die Überlastung nur.
 
 **Erneut auslesen nach** und **Versuche höchstens** in derselben Karte lassen Haben nach einem vorübergehenden Fehler selbst erneut auslesen: nach der Wartezeit in Minuten, höchstens so oft wie eingestellt, den ersten Versuch mitgezählt. Beide Felder leer heißt nie.
 

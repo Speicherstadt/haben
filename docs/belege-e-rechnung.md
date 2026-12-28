@@ -35,13 +35,11 @@ Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fe
 
 ## Bestell- und Lieferscheinnummer
 
-Zu Bestell- und Lieferscheinnummer gilt:
-
 - **Aus dem Kopf der Rechnung:** Nennt sie mehrere Lieferscheine, steht der erste da; Lieferscheine je Position liest Haben nicht.
 - **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide. Auch an früher hochgeladenen oder [neu erfassten](belege-stornieren.md) Belegen können sie fehlen; Haben liest deren Datei nicht von selbst noch einmal.
 - **Bereinigt:** Es stehen höchstens die ersten 100 Zeichen da. Zeilenumbrüche und andere Steuerzeichen werden zum Leerzeichen; unsichtbare Formatzeichen, auch die für die Schreibrichtung, fallen weg.
 
-### Rechnungen ohne E-Rechnung ab 2027
+## Rechnungen ohne E-Rechnung ab 2027
 
 Zwischen Unternehmern in Deutschland ist die E-Rechnung Pflicht ([§ 14 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Bis Ende 2026 darf jeder Lieferant noch Papier oder ein einfaches PDF schicken, 2027 nur noch, wer im Jahr davor höchstens 800.000 € Umsatz hatte ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Fehlt eine nötige E-Rechnung, ist der Vorsteuerabzug unsicher.
 
@@ -70,7 +68,7 @@ Sonst bitte ihn um eine E-Rechnung:
 
 - **Rückwirkung:** Bezieht sie sich eindeutig auf die erste Rechnung, wirkt die Berichtigung zurück.
 - **Ohne E-Rechnung:** Der Abzug kann möglich bleiben, wenn sich die Voraussetzungen aus der vorhandenen Rechnung und weiteren Unterlagen sicher nachweisen lassen.
-- **Übergangsregel:** Das Finanzamt beanstandet den Vorsteuerabzug auch nicht, wenn du nach dem, was du weißt, von ihr ausgehen durftest ([Fragen und Antworten des BMF](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), Frage 12b).
+- **Übergangsregel:** Das Finanzamt beanstandet den Vorsteuerabzug auch nicht, wenn du nach dem, was du weißt, von der Übergangsregel ausgehen durftest ([Fragen und Antworten des BMF](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), Frage 12b).
 
 Stimm dich im Zweifel mit deiner Steuerberatung ab.
 

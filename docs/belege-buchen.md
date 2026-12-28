@@ -1,7 +1,7 @@
 ---
 title: "Beleg buchen: Prüfungen, Buchungssatz, Vorsteuer"
 description: >-
-  Was zum Buchen fehlen darf, wie die Dublettenwarnung wirkt, was gebucht wird und wie Haben die Vorsteuer abzieht,
+  Was zum Buchen nötig ist, wie die Dublettenwarnung wirkt, was gebucht wird und wie Haben die Vorsteuer abzieht,
   auch anteilig.
 ---
 
@@ -46,7 +46,10 @@ Bei privater Zahlung steht statt Verbindlichkeiten das Konto Privateinlagen (SKR
 
 Wie ein abweichendes **Bezahlt am** bei „Privat bezahlt (Privateinlage)“ gebucht wird, steht unter [Belege bezahlen](belege-bezahlen.md#bezahlung).
 
-Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin; abgelegte und in eine Vorlage übernommene Belege (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
+Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). 
+
+- **Ungebuchte Belege** zählen nicht; die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin.
+- **Abgelegte und in eine Vorlage übernommene Belege** (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
 
 ## So wird gebucht
 
@@ -59,9 +62,9 @@ Unter den Positionen klappst du **So wird gebucht** auf und siehst die Zeilen, m
 Bucht Haben die Zahlung getrennt (bar oder privat bezahlt, mit § 13b oder einem abweichenden „Bezahlt am“), steht sie als zweite Buchung mit ihrem Tag darunter. Lässt sich so nicht buchen, steht dort der Grund, etwa ein abgeschlossenes Jahr oder eine leere Kasse.
 
 <a id="als-kleinunternehmer"></a>
-### Ohne Vorsteuerabzug
+## Ohne Vorsteuerabzug
 
-Ohne Vorsteuerabzug bucht Haben den Bruttobetrag auf das Aufwandskonto, ohne Vorsteuerzeile; die Vorsteuer kommt nicht in Kz 66. Im Beispiel oben stünden 119,00 € auf 4964 bzw. 6837.
+Ohne Vorsteuerabzug bucht Haben den Bruttobetrag auf das Aufwandskonto, ohne Vorsteuerzeile; die Vorsteuer kommt nicht in Kz 66. Im Beispiel unter [Die Buchung](#die-buchung) stünden 119,00 € auf 4964 bzw. 6837.
 
 Bei § 13b (Kz 46/47 bzw. 84/85) und, als Kleinunternehmer, beim [Erwerb aus der EU](belege-erwerb.md#als-kleinunternehmer) (Kz 89/93) bleibt die geschuldete Steuer. Sie wird Teil der Ausgabe statt Vorsteuer (Kz 67 bzw. 61).
 
@@ -82,7 +85,7 @@ Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € 
 
 Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
-**Mit [Betrieben](buchhaltung.md#mehrere-betriebe):** Vor der Firmenvorgabe gilt der Vorsteuerabzug des Betriebs der Position.
+**Mit eingeschalteten [Betrieben](buchhaltung.md#mehrere-betriebe):** Vor der Firmenvorgabe gilt der Vorsteuerabzug des Betriebs der Position.
 
 - **Gemischt:** Liegen Positionen desselben Steuersatzes in Betrieben mit und ohne Abzug, zieht Haben die Vorsteuer je Position ab; die nicht abziehbare Steuer bleibt Aufwand des Betriebs ohne Abzug.
 - **Kein Prozentsatz:** Liegen die Positionen in mehreren Betrieben, gibt es keinen abweichenden Prozentsatz am Beleg oder Steuersatz.
@@ -90,7 +93,7 @@ Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([�
 
 Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Vorgabe in den Firmendaten oder am Betrieb rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG rechnet Haben nicht; die Beträge der Steuerberatung trägst du [von Hand](jahreserklaerung.md#berichtigung-nach--15a) ein.
 
-### Gutschrift für schon Bezahltes
+## Gutschrift für schon Bezahltes
 
 Eine Gutschrift mindert entweder ein noch offenes Entgelt (Storno, Preisnachlass vor der Zahlung) oder eines, das du schon bezahlt hast (Guthaben aus einer Jahresabrechnung, Bonus). Bei einem schon bezahlten Entgelt wird die Vorsteuer erst berichtigt, wenn das Geld zurückkommt oder verrechnet wird (§ 17 Abs. 1 Satz 2 und 8 UStG), bei Ist- wie bei Soll-Versteuerung.
 
@@ -110,7 +113,7 @@ Mit dem Haken bucht Haben die Minderung zunächst auf ein Zwischenkonto, das in 
 
 Kommt das Geld über die Bank zurück oder [verrechnest](belege-verrechnen.md) du die Gutschrift, bucht Haben den Anteil vom Zwischenkonto auf die Vorsteuer des Satzes um (bei 19 % 1548 an 1576 bzw. 1434 an 1406).
 
-Kz 66 mindert sich in diesem Zeitraum, bei einer Teilerstattung anteilig. Eine Gutschrift aus Dezember mit Erstattung im Januar mindert die Voranmeldung im Januar. Ausgebuchtes Skonto erstattet nichts und mindert die Vorsteuer nicht.
+Kz 66 mindert sich im Zeitraum der Erstattung oder Verrechnung, bei einer Teilerstattung anteilig. Eine Gutschrift aus Dezember mit Erstattung im Januar mindert die Voranmeldung im Januar. Ausgebuchtes Skonto erstattet nichts und mindert die Vorsteuer nicht.
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | ---: | ---: |
