@@ -95,6 +95,20 @@ test("DATEV-Export zeigt vor dem Download die getrennten Ist-Buchungen und fasst
   expect(new TextDecoder("latin1").decode(await stapel.body())).toContain('45,90;"H";"EUR";;;;1600;4920;"9";');
   await card.getByLabel("Zeitraum").selectOption("Q1");
   await expect(link).toHaveAttribute("href", /zeitraum=Q1&steuerStand=/);
+  // Bei einer veralteten Liste verschwindet der Link, der Fokus geht zur Meldung.
+  await page.route(
+    "**/api/datev/*",
+    (route) => {
+      const url = new URL(route.request().url());
+      url.searchParams.set("steuerStand", "0".repeat(64));
+      return route.continue({ url: url.href });
+    },
+    { times: 1 },
+  );
+  await link.press("Enter");
+  await expect(card.getByRole("alert")).toHaveText(/Prüfe die Vorschau erneut/);
+  await expect(card.getByRole("alert")).toBeFocused();
+  await expect(link).toHaveAttribute("href", /zeitraum=Q1&steuerStand=/);
   await getrennt.check();
   await expect(link).toHaveAttribute("href", `/api/datev/${YEAR}?zeitraum=Q1`);
   await expect(card.getByText(/Buchungen bleiben getrennt/)).toHaveCount(0);
