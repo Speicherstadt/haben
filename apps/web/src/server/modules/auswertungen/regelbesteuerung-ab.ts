@@ -25,7 +25,7 @@ function festgehalten(tx: Tx, von: string | null, bis: string | null = null, nur
 /**
  * Gebuchter Beleg mit Steuer, aber ohne Vorsteuer, über eine Leistung von `von` bis `bis`: Gälte dort die Regelbesteuerung,
  * stünde ihm der Abzug zu (Abschn. 15.1 Abs. 5 UStAE), auch wenn er erst danach gebucht ist. Prüft nur die App, nicht der
- * Trigger; einen von Hand auf 0 % gesetzten Anteil unterscheidet der gebuchte Beleg nicht, er sperrt mit.
+ * Trigger. Vorsichtig sperrt auch mit, was ohnehin keinen Abzug hätte: von Hand 0 %, Geschenke, Firma ohne Vorsteuerabzug.
  */
 async function belegOhneVorsteuer(tx: Tx, von: string, bis: string) {
   const [beleg] = await tx.execute<{ datum: string }>(sql`select max(coalesce(d.service_to, d.service_from, d.document_date))::text as datum
