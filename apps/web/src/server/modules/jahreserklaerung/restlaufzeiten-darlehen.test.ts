@@ -134,6 +134,17 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeit der Darlehen zum Bilanzstichtag 
     expect(jahr.zeilen.find((z) => z.account === "0640")).toMatchObject({ eingabe: false, vorschlag: 0 });
   });
 
+  it("im Jahr abbezahlt, ohne Eröffnungswerte: ebenso keine Forderung mit mehr als einem Jahr", async () => {
+    const { tilgen } = await aufbauen("SKR04", "ist");
+    await tilgen("2025-06-30", -20_000_00);
+    const { jahr } = (await restlaufzeiten.restlaufzeitenAnsicht(2025))!;
+    expect(jahr.abweichungen).toHaveLength(1);
+    expect(jahr.abweichungen[0]).toMatch(/^Zum 31\.12\.2025 .* 0,00\s€.*-20\.000,00\s€/);
+    const zeile = jahr.zeilen.find((z) => z.account === "3160");
+    expect(zeile).toMatchObject({ art: "forderung", betrag: 20_000_00, eingabe: false, vorschlag: 0 });
+    expect(zeile?.grund).toContain("Eröffnungswerten");
+  });
+
   it("eine Bestätigung von vor dem Darlehen in Haben gilt nicht weiter", async () => {
     const { tilgen } = await aufbauen("SKR04", "ist");
     await eroeffnen("1800", "3160", 20_000_00);
