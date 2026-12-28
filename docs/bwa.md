@@ -46,7 +46,7 @@ Anders als die EÜR zählt die BWA nicht abziehbare Ausgaben (30 % der Bewirtung
 
 Ein Klick auf eine Zeile mit Beträgen zeigt darunter, was darin steht: die Zahlungen mit Datum, Betrag und Link zur Rechnung oder zum Beleg, die Abschreibungen je Anlage. Die Kontonummer führt zum Kontenblatt; das zeigt die Buchungen nach Buchungsdatum, nicht nach Zahlung.
 
-Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach Kontakt (Kunde der Rechnung bzw. Lieferant des Belegs), bei Abschreibungen und Privatnutzung nach Anlage bzw. Fahrzeug, die fünf größten einzeln, der Rest als „übrige“. Zusammen ergeben sie genau die Abweichung der Zeile. **neu** heißt: im Vergleich keine Zahlung mit dem Kontakt, **weggefallen**: jetzt keine, sonst **gestiegen** oder **gesunken**. Die Spalte „Vorgänge“ zeigt Anzahl und Betrag je Zahlung („3 × 240,00 € statt 1 × 90,00 €“). Vorgänge ohne Kontakt stehen beim Kontakt mit gleichem Namen oder gleicher USt-IdNr., sonst unter „Ohne Kontakt“.
+Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach Kontakt (Kunde der Rechnung bzw. Lieferant des Belegs), bei Abschreibungen und Privatnutzung nach der 1-%-Regel nach Anlage bzw. Fahrzeug, die fünf größten einzeln, der Rest als „übrige“. Zusammen ergeben sie genau die Abweichung der Zeile. **neu** heißt: im Vergleich keine Zahlung mit dem Kontakt, **weggefallen**: jetzt keine, sonst **gestiegen** oder **gesunken**. Die Spalte „Vorgänge“ zeigt Anzahl und Betrag je Zahlung („3 × 240,00 € statt 1 × 90,00 €“). Vorgänge ohne Kontakt stehen beim Kontakt mit gleichem Namen oder gleicher USt-IdNr., sonst unter „Ohne Kontakt“.
 
 Ein KI-Assistent liest dieselbe Auswertung samt „Warum?“ über das Werkzeug `bwa` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
 
@@ -69,7 +69,7 @@ Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf
 - GWG, Computer und Software und Elektrofahrzeuge im ersten Jahr: alles im Monat der Anschaffung. Elektrofahrzeuge ab dem zweiten Jahr: gleichmäßig auf die Monate, im Jahr des Abgangs bis zum Abgangsmonat.
 - Sammelposten: das Fünftel des Jahres gleichmäßig auf die Monate, im ersten Jahr ab dem Monat der Anschaffung.
 - Sonder-AfA und die Minderung durch einen Investitionsabzugsbetrag (§ 7g EStG) stehen dort, wo sie gebucht werden: im Dezember bzw. am Tag des Abgangs.
-- Restbuchwert und Entnahme einer Anlage stehen am Tag des Abgangs, die Privatnutzung eines Fahrzeugs in jedem Monat. In EÜR-Jahren gilt das auch für [gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) vor dem Buchen; bis dahin führt der Drilldown zum Fahrzeug, danach zur Buchung.
+- Restbuchwert und Entnahme einer Anlage stehen am Tag des Abgangs, die Privatnutzung eines Fahrzeugs in jedem Monat, der [Privatanteil laut Fahrtenbuch](fahrtenbuch.md#privatanteil-buchen) am letzten Tag seines Zeitraums. In EÜR-Jahren gilt das auch für [gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) vor dem Buchen; bis dahin führt der Drilldown zum Fahrzeug, danach zur Buchung.
 
 Ist das Jahr gebucht, verteilt die BWA die gebuchte AfA ebenso; weicht sie vom Plan ab, steht der Unterschied am Tag der Buchung. AfA, die ohne Anlage von Hand gebucht ist, bleibt an ihrem Tag.
 

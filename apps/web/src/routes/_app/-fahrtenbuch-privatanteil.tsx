@@ -1,9 +1,11 @@
 import { formatEuro, formatKm, isZmJahr } from "@haben/core";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { NewTabLink } from "../../components/NewTabLink.tsx";
 import { Status } from "../../components/Status.tsx";
+import { formatDate } from "../../lib/format.ts";
 import { reversePrivateUseFn } from "../../server/functions/fahrtenbuch.ts";
 import type { PrivateUseListEntry, PrivateUseOverview } from "../../server/modules/fahrtenbuch/index.ts";
 import { stornoFakten, zeitraumName } from "./-fahrtenbuch-privatanteil-vorschau.ts";
@@ -15,15 +17,20 @@ const DOKU = "https://haben.app/fahrtenbuch.html#privatanteil-buchen";
 function Zeile({ buchung: p, busy, onStornieren }: { buchung: PrivateUseListEntry; busy: boolean; onStornieren: () => void }) {
   const name = zeitraumName(p);
   return (
-    <tr style={p.reversed ? { color: "var(--muted)" } : undefined}>
+    <tr style={p.reversedOn ? { color: "var(--muted)" } : undefined}>
       <td data-label="Zeitraum" style={{ overflowWrap: "anywhere" }}>
-        <span style={{ fontWeight: 500, textDecoration: p.reversed ? "line-through" : undefined }}>{name}</span>
-        <div className="small muted">{[p.partner, p.note].filter(Boolean).join(" · ")}</div>
-        {p.kmChanged && (
-          <Status tone="warn" detail={isZmJahr(p) ? "Storniere das Jahr und buche es neu." : "Der Jahresausgleich gleicht das aus."}>
-            Kilometer seit der Buchung geändert
-          </Status>
-        )}
+        <span style={{ fontWeight: 500, textDecoration: p.reversedOn ? "line-through" : undefined }}>{name}</span>
+        <div className="small muted">{[p.isSettlement && "Ausgleich zu den Zeiträumen", p.partner, p.note].filter(Boolean).join(" · ")}</div>
+        {p.kmChanged &&
+          (isZmJahr(p) ? (
+            <Status tone="warn" emphasis="notice" detail="Storniere das Jahr und buche es neu">
+              Kilometer geändert
+            </Status>
+          ) : (
+            <Status tone="warn" detail="Der Jahresausgleich gleicht das aus">
+              Kilometer geändert
+            </Status>
+          ))}
       </td>
       <td data-label="Private Kilometer" className="num">
         {formatKm(p.totalKm - p.businessKm)}
@@ -35,8 +42,12 @@ function Zeile({ buchung: p, busy, onStornieren }: { buchung: PrivateUseListEntr
         {formatEuro(p.vat)}
       </td>
       <td className="num">
-        {p.reversed ? (
-          <Status tone="danger">Storniert</Status>
+        {p.reversedOn ? (
+          <Status tone="danger" detail={`am ${formatDate(p.reversedOn)}`}>
+            Storniert
+          </Status>
+        ) : p.settledByYear ? (
+          <span className="small muted">Zuerst das Jahr stornieren</span>
         ) : (
           <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={onStornieren} aria-label={`Privatanteil für ${name} stornieren`}>
             Stornieren
@@ -77,10 +88,16 @@ function Tabelle({ postings, busy, onStornieren }: { postings: PrivateUseListEnt
 }
 
 /** Warum sich gerade nichts buchen lässt; null, wenn etwas offen ist */
-function hinderung({ problem, periods, postings }: PrivateUseOverview): string | null {
-  if (problem) return problem;
+function hinderung({ problem, periods, postings }: PrivateUseOverview): ReactNode {
+  if (problem) {
+    return (
+      <>
+        {problem} <Link to="/anlagen">Zu den Anlagen</Link>
+      </>
+    );
+  }
   if (periods.length > 0) return null;
-  if (postings.some((p) => !p.reversed && isZmJahr(p))) return null;
+  if (postings.some((p) => !p.reversedOn && isZmJahr(p))) return null;
   return "Buchen lässt sich ein Zeitraum ab seinem letzten Tag, wenn darin private Kilometer stehen.";
 }
 
@@ -126,14 +143,17 @@ export function PrivatanteilKarte({
       {grund && <p style={{ margin: 0 }}>{grund}</p>}
       <ConfirmDialog
         open={confirm !== null}
-        title="Privatanteil stornieren?"
+        title={`Privatanteil für ${confirm ? zeitraumName(confirm) : ""} stornieren?`}
         facts={confirm ? stornoFakten(confirm) : undefined}
         confirmLabel="Stornieren"
         danger
         onConfirm={() => confirm && stornieren(confirm)}
         onClose={() => setConfirm(null)}
       >
-        <p>Haben bucht den Betrag am selben Tag gegen. Die Zeile bleibt durchgestrichen stehen, danach lässt sich der Zeitraum neu buchen.</p>
+        <p>
+          Haben bucht den Betrag zum {confirm && formatDate(confirm.date)} gegen. Die Zeile bleibt durchgestrichen stehen, danach lässt sich der Zeitraum neu
+          buchen.
+        </p>
       </ConfirmDialog>
     </section>
   );

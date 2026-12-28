@@ -38,7 +38,7 @@ export async function privateUseOverview(vehicle: Pick<Vehicle, "id" | "assignme
     rechtsform === "gbr" ? listGbrPartners() : null,
   ]);
   const kmIn = (period: VatPeriod) => log(daysOfPeriod(period)).summary;
-  const booked = postings.filter((p) => !p.reversed);
+  const booked = postings.filter((p) => !p.reversedOn);
   const yearBooked = booked.some(isZmJahr);
   const worthBooking = (period: VatPeriod) => kmIn(period).total > kmIn(period).business || (isZmJahr(period) && booked.length > 0);
   const periods: VatPeriod[] = [...filingPeriodsOfYear(frequencies, year), { year, month: ZM_JAHR }];
@@ -46,9 +46,17 @@ export async function privateUseOverview(vehicle: Pick<Vehicle, "id" | "assignme
     year,
     postings: postings.map((p) => {
       const { total, business } = kmIn(p);
-      const settledByYear = yearBooked && !isZmJahr(p);
-      /** Seit der Buchung kam eine Fahrt dazu oder ist eine storniert; mit dem Jahr zählt nur noch dessen Zeile */
-      return { ...p, kmChanged: !p.reversed && !settledByYear && (total !== p.totalKm || business !== p.businessKm) };
+      const valid = !p.reversedOn;
+      /** Mit dem Jahr verrechnet: Erst dessen Storno gibt den Zeitraum wieder frei */
+      const settledByYear = valid && yearBooked && !isZmJahr(p);
+      return {
+        ...p,
+        settledByYear,
+        /** Das Jahr hat nur den Unterschied zu anderen Zeiträumen gebucht */
+        isSettlement: valid && isZmJahr(p) && booked.length > 1,
+        /** Seit der Buchung kam eine Fahrt dazu oder ist eine storniert; mit dem Jahr zählt nur noch dessen Zeile */
+        kmChanged: valid && !settledByYear && (total !== p.totalKm || business !== p.businessKm),
+      };
     }),
     /** Was sich heute buchen lässt: Voranmeldungszeiträume und das Jahr mit privaten Kilometern, das Jahr auch zum Ausgleich */
     periods: periods.filter((period) => periodProblem(period, booked, today) === null && worthBooking(period)).map((period) => period.month),

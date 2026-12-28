@@ -120,7 +120,7 @@ Voranmeldung und EÜR rechnen aus dem Journal. Statt sie ein zweites Mal aus Rec
 
 Nicht verglichen werden:
 
-- **Buchungen des Anlagenverzeichnisses in der Verprobung.** Bei Hybrid- und Elektroautos weicht die Bemessungsgrundlage der Umsatzsteuer auf die Privatnutzung von der Entnahme ab; die Erlöszeile trägt dann keinen Steuerschlüssel.
+- **Buchungen des Anlagenverzeichnisses und der Privatanteil laut Fahrtenbuch in der Verprobung.** Dort weicht die Bemessungsgrundlage der Umsatzsteuer auf die Privatnutzung oft von der Entnahme ab, etwa bei Hybrid- und Elektroautos; die Erlöszeile trägt dann keinen Steuerschlüssel.
 - **§ 13b, ein [eigener Steuersatz](belege.md#eigener-steuersatz) und Einfuhrumsatzsteuer in der Verprobung.** Der Schlüssel bei § 13b und `VStAndere` nennen keinen Satz, der Bescheid des Zolls nennt die Steuer, keine Bemessungsgrundlage. Beides prüft „Vorgang gegen Buchung“ gegen die Beträge des Belegs.
 - **Das Zwischenkonto** (SKR03 1548, SKR04 1434) einer [Gutschrift „erstattet bereits Bezahltes“](belege.md#gutschrift-für-schon-bezahltes) und eines Belegs mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), auch mit der Vorsteuer nach § 13b ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), in der Verprobung der Vorsteuer: Die Verprobung lässt Buchungen mit diesem Konto aus.
 - **Die [Umbuchung der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) in der Verprobung.** Sie meldet keinen Umsatz, die Steuer darin hat keine Bemessungsgrundlage.
@@ -613,14 +613,14 @@ Umsätze zu 0 % mit dem Schlüssel `frei` meldet Haben nicht; die Vorprüfung we
 
 Unter **Buchungen** steht das Journal je Monat, neueste zuerst. Jede Buchung ist eine Zeile:
 
-- Datum und Herkunft („Rechnung“, „Beleg“, „Verrechnung“, „Bank“, „Anlage“, „Fahrzeug“ (ein [gemietetes oder geleastes](anlagen.md#gemietete-und-geleaste-fahrzeuge)), „Pauschale“, „Arbeitszimmer“ (die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale)), „Kasse“, „Ausbuchung“, „Vorsteuerfreigabe“ (Vorsteuer eines Belegs mit Leistungsdatum nach dem Belegdatum, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), und Steuer nach § 13b mit Leistung nach dem Belegmonat, [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), „Zahlung zum Beleg“ ([bar oder privat bezahlt, früher gebucht](buchhaltung-buchungssaetze.md#zahlung-zum-beleg)), „Lohn“, „Manuell“, „Import“ (aus dem [Datenimport](belegimport.md)), in GmbH und UG „Eröffnung“ und „Ausschüttung“, oder „Gegenbuchung“).
+- Datum und Herkunft („Rechnung“, „Beleg“, „Verrechnung“, „Bank“, „Anlage“, „Fahrzeug“ (ein [gemietetes oder geleastes](anlagen.md#gemietete-und-geleaste-fahrzeuge)), „Fahrtenbuch“ (der [Privatanteil](fahrtenbuch.md#privatanteil-buchen)), „Pauschale“, „Arbeitszimmer“ (die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale)), „Kasse“, „Ausbuchung“, „Vorsteuerfreigabe“ (Vorsteuer eines Belegs mit Leistungsdatum nach dem Belegdatum, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), und Steuer nach § 13b mit Leistung nach dem Belegmonat, [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), „Zahlung zum Beleg“ ([bar oder privat bezahlt, früher gebucht](buchhaltung-buchungssaetze.md#zahlung-zum-beleg)), „Lohn“, „Manuell“, „Import“ (aus dem [Datenimport](belegimport.md)), in GmbH und UG „Eröffnung“ und „Ausschüttung“, oder „Gegenbuchung“).
 - Buchungstext.
 - Soll- und Habenkonto, jeweils das größte. Weitere Konten stehen als „+n“ daneben.
 - Betrag und Steuerschlüssel. Steuer, für die kein Geld fließt (bei Ist die fällig werdende Umsatzsteuer einer Zahlung, bei § 13b und innergemeinschaftlichem Erwerb die selbst geschuldete Steuer), zählt nicht zum Betrag; sie steht in den aufgeklappten Zeilen. Die Summe unter der Liste zählt die gezeigten Beträge, sie ist deshalb nicht die Summe aller Soll-Zeilen.
 
 Aufgeklappt zeigt jede Buchung alle Zeilen mit Soll, Haben und Steuerschlüssel. Filtern lässt sich nach Text, Herkunft und dem Anfang der Kontonummer.
 
-Ein Klick auf die Herkunft öffnet den Vorgang, bei „Bank“ den Umsatz im [Bankabgleich](bank.md), bei „Pauschale“ und „Arbeitszimmer“ die Pauschalen des Jahres, bei „Import“ den Beleg im Archiv, wenn die Buchung auf einen [verweist](belegimport.md#paketformat). Bei der Steuerberatung stehen „Bank“, „Anlage“, „Fahrzeug“ und „Import“ nur als Text, weil sie diese Seiten nicht öffnen kann.
+Ein Klick auf die Herkunft öffnet den Vorgang, bei „Bank“ den Umsatz im [Bankabgleich](bank.md), bei „Pauschale“ und „Arbeitszimmer“ die Pauschalen des Jahres, bei „Import“ den Beleg im Archiv, wenn die Buchung auf einen [verweist](belegimport.md#paketformat). Bei der Steuerberatung stehen „Bank“, „Anlage“, „Fahrzeug“, „Fahrtenbuch“ und „Import“ nur als Text, weil sie diese Seiten nicht öffnen kann.
 
 Der Weg zurück geht auch; ein Klick auf „Buchung vom …“ öffnet die Buchung im Journal:
 

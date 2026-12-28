@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { PrivateUseListEntry, PrivateUseOverview, PrivateUsePlan } from "../../server/modules/fahrtenbuch/index.ts";
 import {
   kostenText,
+  mitZeitraum,
   neuerPrivatanteil,
   privatanteilBuchung,
   type PrivatanteilEingabe,
   privatanteilFehler,
   privatanteilRechnung,
+  zeigtSonderfaelle,
 } from "./-fahrtenbuch-privatanteil-eingabe.ts";
 import { stornoFakten, vorschauFakten, vorschauHinweise } from "./-fahrtenbuch-privatanteil-vorschau.ts";
 
@@ -30,7 +32,10 @@ const gebucht = (month: number, mehr: Partial<PrivateUseListEntry> = {}): Privat
     vat: 1_520,
     partner: null,
     partnerNumber: null,
-    reversed: false,
+    date: "2026-12-31",
+    reversedOn: null,
+    settledByYear: false,
+    isSettlement: false,
     kmChanged: false,
     ...mehr,
   }) as PrivateUseListEntry;
@@ -64,7 +69,7 @@ describe("neuerPrivatanteil", () => {
 
   it("übernimmt Ansatz und Gesellschafter der letzten gültigen Buchung", () => {
     const postings = [
-      gebucht(43, { reversed: true, costShare: 10_000, partnerNumber: 1 }),
+      gebucht(43, { reversedOn: "2026-12-28", costShare: 10_000, partnerNumber: 1 }),
       gebucht(42, { costShare: 2_500, partnerNumber: 2 }),
       gebucht(41, { costShare: 2_500, partnerNumber: 2 }),
     ];
@@ -85,7 +90,7 @@ describe("neuerPrivatanteil", () => {
 });
 
 describe("kostenText", () => {
-  const postings = [gebucht(42), gebucht(41), gebucht(43, { reversed: true })];
+  const postings = [gebucht(42), gebucht(41), gebucht(43, { reversedOn: "2026-12-28" })];
 
   it("schlägt beim Jahr die Summe der gebuchten Zeiträume vor, ohne stornierte", () => {
     const jahr = { month: 45, costs: {} };
@@ -97,6 +102,26 @@ describe("kostenText", () => {
   it("lässt stehen, was eingegeben ist, auch ein geleertes Feld", () => {
     expect(kostenText({ month: 45, costs: { runningWithVat: "" } }, "runningWithVat", uebersicht({ postings }))).toBe("");
     expect(kostenText({ month: 45, costs: { runningWithVat: "12" } }, "runningWithVat", uebersicht({ postings }))).toBe("12");
+  });
+});
+
+describe("mitZeitraum", () => {
+  const costs = { runningWithVat: "400,00" };
+
+  it("behält die Kosten zwischen Monaten und Quartalen, nicht zwischen Zeitraum und Jahr", () => {
+    expect(mitZeitraum(eingabe({ month: 41, costs }), 42)).toMatchObject({ month: 42, costs });
+    expect(mitZeitraum(eingabe({ month: 42, costs }), 45)).toMatchObject({ month: 45, costs: {} });
+    expect(mitZeitraum(eingabe({ month: 45, costs }), 42)).toMatchObject({ month: 42, costs: {} });
+  });
+});
+
+describe("zeigtSonderfaelle", () => {
+  it("Leasing und Elektro stehen beim Fahrzeug aus dem Anlagenverzeichnis nur offen, wenn etwas davon gilt", () => {
+    const anlage = uebersicht({ hasAsset: true });
+    expect(zeigtSonderfaelle(eingabe(), uebersicht())).toBe(true);
+    expect(zeigtSonderfaelle(eingabe(), anlage)).toBe(false);
+    expect(zeigtSonderfaelle(eingabe({ costShare: 5_000 }), anlage)).toBe(true);
+    expect(zeigtSonderfaelle(eingabe(), { ...anlage, postings: [gebucht(41, { leasingWithVat: 30_000 })] })).toBe(true);
   });
 });
 

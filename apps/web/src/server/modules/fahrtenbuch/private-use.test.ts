@@ -200,7 +200,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil laut Fahrtenbuch (Postgres)", ()
       await book(quarter(id, { costs: { ...noCosts, runningWithVat: 100_000 } }));
       expect(await kz81(3)).toEqual({ kz81: 20_000, tax81: 3_800 });
       const list = await log.listPrivateUse(id, 2026);
-      expect(list.map((p) => ({ month: p.month, vatBase: p.vatBase, reversed: p.reversed }))).toEqual([
+      expect(list.map((p) => ({ month: p.month, vatBase: p.vatBase, reversed: p.reversedOn !== null }))).toEqual([
         { month: 41, vatBase: 20_000, reversed: false },
         { month: 41, vatBase: 80_000, reversed: true },
       ]);
@@ -406,7 +406,23 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil laut Fahrtenbuch (Postgres)", ()
       expect((await overview(id))?.periods).toEqual([6, 45]);
       const closing = await book(quarter(id, { month: 45, costs: { ...noCosts, runningWithVat: 900_000 } }));
       expect((await overview(id))?.periods).toEqual([]);
+      const states = async () =>
+        (await overview(id))!.postings.map(({ month, date, reversedOn, isSettlement, settledByYear }) => [
+          month,
+          date,
+          reversedOn,
+          isSettlement,
+          settledByYear,
+        ]);
+      expect(await states()).toEqual([
+        [45, "2026-12-31", null, true, false],
+        [3, "2026-03-31", null, false, true],
+      ]);
       await log.reversePrivateUse(actor, closing.id);
+      expect(await states()).toEqual([
+        [45, "2026-12-31", expect.stringMatching(/^\d{4}-\d\d-\d\d$/), false, false],
+        [3, "2026-03-31", null, false, false],
+      ]);
       expect((await overview(id))?.periods).toEqual([6, 45]);
     });
 

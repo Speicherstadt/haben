@@ -17,7 +17,7 @@ export interface PrivatanteilEingabe {
   gbrPartnerNumber: number | undefined;
 }
 
-const gueltige = ({ postings }: PrivateUseOverview) => postings.filter((p) => !p.reversed);
+const gueltige = ({ postings }: PrivateUseOverview) => postings.filter((p) => !p.reversedOn);
 
 /** Die Vorsteuer beim Kauf zählt nur mit der AfA einer Anlage und nur, wo Umsatzsteuer anfällt */
 export const fragtNachKauf = ({ hasAsset, withVat }: PrivateUseOverview) => hasAsset && withVat;
@@ -40,6 +40,15 @@ export function neuerPrivatanteil(overview: PrivateUseOverview): PrivatanteilEin
     gbrPartnerNumber: bisherigerGesellschafter(overview),
   };
 }
+
+/** Zwischen Voranmeldungszeitraum und Jahr beginnen die Kosten neu: Die Beträge des einen passen nicht zum anderen */
+export function mitZeitraum(eingabe: PrivatanteilEingabe, month: number): PrivatanteilEingabe {
+  return { ...eingabe, month, costs: (month === ZM_JAHR) === (eingabe.month === ZM_JAHR) ? eingabe.costs : {} };
+}
+
+/** Ob Leasing, Elektro oder Hybrid eine Rolle spielen: ohne verknüpfte Anlage, mit gekürztem Ansatz oder gebuchten Raten */
+export const zeigtSonderfaelle = (eingabe: PrivatanteilEingabe, overview: PrivateUseOverview) =>
+  !overview.hasAsset || eingabe.costShare !== 10_000 || gueltige(overview).some((p) => p.leasingWithVat + p.leasingWithoutVat > 0);
 
 /** Beim Jahr die Summe der gebuchten Zeiträume, sonst leer: Was fehlt, etwa das letzte Quartal, kommt von Hand dazu */
 export function kostenText({ month, costs }: Pick<PrivatanteilEingabe, "month" | "costs">, feld: CostField, overview: PrivateUseOverview): string {

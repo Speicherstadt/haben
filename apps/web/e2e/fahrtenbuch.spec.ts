@@ -211,6 +211,7 @@ test("Fahrtenbuch: Privatanteil berechnen, buchen und stornieren", async ({ page
   expect(await axeVerstoesse(page)).toEqual([]);
 
   await zeileGebucht.getByRole("button", { name: /stornieren$/ }).click();
+  await expect(page.getByRole("dialog", { name: /^Privatanteil für .* stornieren\?$/ })).toBeVisible();
   await faktenZeigen(page, "Zeitraum", "Private Kilometer", "Entnahme", "Umsatzsteuer", "Gebucht");
   await bestaetigen(page, "Stornieren");
   await expect(zeileGebucht.getByText("Storniert", { exact: true })).toBeVisible();
