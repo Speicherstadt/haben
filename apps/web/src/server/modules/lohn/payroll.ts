@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { type Bundesland, lohnabrechnung, type LohnabrechnungErgebnis, monatsgrenzen, monatsname, inCents } from "@haben/core";
+import { type Bundesland, lohnabrechnung, type LohnabrechnungErgebnis, monatsgrenzen, monatsname, inCents, sachbezugKfzAus } from "@haben/core";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -293,7 +293,8 @@ export async function festschreiben(actor: string, input: z.input<typeof festsch
   await withActor(actor, async (tx) => {
     const { p, e } = await entwurfZumAendern(tx, id);
     if (veraltet(p, e)) throw new LohnError("Die Stammdaten haben sich seit dem Entwurf geändert. Den Entwurf neu berechnen und prüfen.");
-    const r = berechne(e, p.year, p.month, await bundesland(tx), p.brutto);
+    // Nachgerechnet wird mit dem Barlohn des Entwurfs; den Sachbezug Dienstwagen im Brutto rechnet die Abrechnung selbst hinzu
+    const r = berechne(e, p.year, p.month, await bundesland(tx), p.brutto - sachbezugKfzAus(p.bestandteile));
     if (!r.ok) throw new LohnError(r.meldung);
     if (!wieGerechnet(p, r)) {
       throw new LohnError("Mit den aktuellen Firmendaten (etwa dem Bundesland) ergibt sich ein anderes Ergebnis. Den Entwurf neu berechnen und prüfen.");

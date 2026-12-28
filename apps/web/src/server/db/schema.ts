@@ -84,6 +84,7 @@ import {
   KONFESSIONEN,
   type Beschaeftigungsart,
   type Bestandteil,
+  type LohnDienstwagen,
   type Konfession,
   type LohnStammdaten,
   type LstaKennzahlen,
@@ -7473,6 +7474,8 @@ export const employees = pgTable(
     art: text("art", { enum: Object.keys(BESCHAEFTIGUNGSARTEN) as [Beschaeftigungsart, ...Beschaeftigungsart[]] }).notNull(),
     /** Vereinbartes Monatsgehalt, das regelmäßige Entgelt */
     monatsgehalt: bigint("monatsgehalt", { mode: "number" }).$type<Cents>().notNull(),
+    /** Dienstwagen des Gesellschafter-Geschäftsführers, aus dem die Abrechnung den Sachbezug rechnet (#2293); null ohne */
+    dienstwagen: jsonb("dienstwagen").$type<LohnDienstwagen>(),
     krankenversicherung: text("krankenversicherung", { enum: ["gesetzlich", "privat"] })
       .notNull()
       .default("gesetzlich"),

@@ -4747,6 +4747,13 @@
       "when": 1798445387129,
       "tag": "0677_anlage_nachtraeglich_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 678,
+      "version": "7",
+      "when": 1798450548788,
+      "tag": "0678_lohn_dienstwagen",
+      "breakpoints": true
     }
   ]
 }

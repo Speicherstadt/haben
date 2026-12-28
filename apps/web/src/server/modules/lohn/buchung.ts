@@ -1,8 +1,9 @@
-import { type Cents, type Kontenrahmen, lohnBuchung, lohnStornoBuchung, monatsgrenzen, monatsname, type TaxCode } from "@haben/core";
+import { type Cents, type Kontenrahmen, lohnBuchung, lohnStornoBuchung, monatsgrenzen, monatsname, sachbezugKfzAus, type TaxCode } from "@haben/core";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
+import { kleinunternehmerHistory } from "../stammdaten/index.ts";
 import { LohnError } from "./employees.ts";
 
 /*
@@ -24,10 +25,18 @@ const deutsch = (iso: string) => iso.split("-").reverse().join(".");
 /** Bucht eine festgeschriebene Abrechnung; gibt die Buchung zurück */
 export async function bucheAbrechnung(tx: Tx, p: Abrechnung): Promise<string> {
   const books = await openBooks(tx);
-  const r = lohnBuchung({ ...p, art: p.mitarbeiter.lohn.art }, books.kontenrahmen, books.rechtsform);
+  const date = monatsgrenzen(p.year, p.month).letzter;
+  const sachbezugKfz = sachbezugKfzAus(p.bestandteile);
+  // Als Kleinunternehmer ohne Umsatzsteuer auf den Sachbezug (§ 19 Abs. 1 UStG), nach dem Stand am Tag der Buchung
+  const kleinunternehmer = sachbezugKfz > 0 && (await kleinunternehmerHistory(tx))(date);
+  const r = lohnBuchung({ ...p, art: p.mitarbeiter.lohn.art }, books.kontenrahmen, books.rechtsform, {
+    sachbezugKfz,
+    fahrtkostenzuschuss: 0,
+    kleinunternehmer,
+  });
   if (!r.ok) throw new LohnError(`Die Abrechnung lässt sich nicht buchen: ${r.meldung}`);
   return post(tx, books, {
-    date: monatsgrenzen(p.year, p.month).letzter,
+    date,
     description: `Lohn ${monatsname(p.year, p.month)} · ${name(p)}`,
     sourceType: "lohn",
     sourceId: p.id,

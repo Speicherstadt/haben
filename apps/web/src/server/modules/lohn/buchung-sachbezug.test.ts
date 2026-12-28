@@ -1,28 +1,56 @@
-import type { LohnBuchungsAbrechnung } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { EmployeeInput } from "./employees.ts";
 
 /*
- * Buchung einer eigenen Abrechnung mit Sachbezug Dienstwagen mit Postgres (#2293): Umsatzsteuer in der Voranmeldung des
- * Monats bei Ist und Soll, Gesamtumsatz, Storno samt Steuer, Kleinunternehmer. Die Buchung entsteht wie beim Festschreiben
- * aus lohnBuchung und post; Beträge wie in packages/core/src/lohn-buchung.test.ts (5.500 € Barlohn, 500 € Sachbezug).
+ * Eigene Abrechnung mit Dienstwagen mit Postgres (#2293): Stammdaten, Entwurf, Festschreiben mit Buchung und Umsatzsteuer
+ * in der Voranmeldung des Monats bei Ist und Soll, Gesamtumsatz, Storno samt Steuer, Kleinunternehmer. Beträge wie in
+ * packages/core/src/lohn-buchung.test.ts: 5.500 € Barlohn und 1 % von 50.000 € Listenpreis, Lohnsteuer wie für 6.000 €.
  */
 
-const ABRECHNUNG: LohnBuchungsAbrechnung = {
+const WAGEN = { listenpreis: 50_000_00, antrieb: "verbrenner" as const, entfernungKm: 0, ab: "2024-01-01", bis: null };
+
+const OHNE_WAGEN: EmployeeInput = {
+  vorname: "Erika",
+  nachname: "Muster",
+  strasse: "Lindenweg 1",
+  plz: "28195",
+  ort: "Bremen",
+  geburtsdatum: "1980-04-12",
+  steuerId: "86095742719",
+  steuerklasse: 1,
+  konfession: "ev",
   art: "ggf",
-  brutto: 6000_00,
-  lohnsteuer: 1289_33,
-  soli: 0,
-  kirchensteuer: 116_03,
-  svArbeitnehmer: 0,
-  svArbeitgeber: 0,
-  pauschsteuer: 0,
-  netto: 4594_64,
-  auszahlung: 4094_64,
+  monatsgehalt: 5500_00,
+  krankenversicherung: "gesetzlich",
+  zusatzbeitrag: 290,
+  kinderlosenzuschlag: true,
+  statusfeststellung: "versicherungsfrei",
+  eintritt: "2024-01-01",
+  iban: "DE89 3704 0044 0532 0130 00",
+};
+const GGF: EmployeeInput = { ...OHNE_WAGEN, dienstwagen: WAGEN };
+
+const MINIJOB: EmployeeInput = {
+  ...GGF,
+  svNummer: "12120480m123",
+  kinderlosenzuschlag: false,
+  statusfeststellung: "",
+  vorname: "Mia",
+  nachname: "Aushilfe",
+  steuerId: "57549285017",
+  konfession: null,
+  art: "minijob",
+  monatsgehalt: 603_00,
+  personengruppe: "109",
+  beitragsgruppen: "6500",
+  u1Satz: 80,
+  u2Satz: 22,
 };
 
-describe.skipIf(!testDatabaseUrl)("Lohnbuchung mit Sachbezug Dienstwagen (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", () => {
+  let lohn: typeof import("./index.ts");
   let vat: typeof import("../umsatzsteuer/index.ts");
   let auswertungen: typeof import("../auswertungen/index.ts");
   let sql: postgres.Sql;
@@ -31,6 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung mit Sachbezug Dienstwagen (Postgr
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    lohn = await import("./index.ts");
     vat = await import("../umsatzsteuer/index.ts");
     auswertungen = await import("../auswertungen/index.ts");
   }, 30_000);
@@ -40,34 +69,29 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung mit Sachbezug Dienstwagen (Postgr
   });
 
   async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", kleinunternehmer = false) {
+    // Mit dem Audit-Log: Den Kleinunternehmer im Verlauf liest Haben aus dem Protokoll der Firmendaten
     await leeren(
       sql,
     )`truncate vat_return_submissions, vat_returns, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings,
-      payslip_cancellations, payslips, payroll_runs, employees, company cascade`;
+      payslip_cancellations, payslips, payroll_runs, employees, company, audit_log, audit_chain cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform, kleinunternehmer)
       values (1, 'Nordlicht Software', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB',
               ${kontenrahmen}, ${versteuerung}, 'gmbh', ${kleinunternehmer})`;
   }
 
-  /** Bucht die Abrechnung für Oktober 2026 mit 500 € Sachbezug; gibt die Abrechnung zurück, an der die Buchung hängt */
-  async function gebucht(kleinunternehmer = false) {
-    const { lohnBuchung } = await import("@haben/core");
-    const { withActor } = await import("../../db/actor.ts");
-    const { openBooks, post } = await import("../buchhaltung/index.ts");
-    const payslipId = crypto.randomUUID();
-    await withActor(actor, async (tx) => {
-      const books = await openBooks(tx);
-      const r = lohnBuchung(ABRECHNUNG, books.kontenrahmen, books.rechtsform, { sachbezugKfz: 500_00, fahrtkostenzuschuss: 0, kleinunternehmer });
-      if (!r.ok) throw new Error(r.meldung);
-      await post(tx, books, { date: "2026-10-31", description: "Lohn Oktober 2026 · Erika Muster", sourceType: "lohn", sourceId: payslipId, lines: r.lines });
-    });
-    return payslipId;
+  /** Legt den Mitarbeiter an und rechnet Oktober 2026; gibt den Entwurf zurück */
+  async function entwurf(input: EmployeeInput) {
+    const employeeId = await lohn.saveEmployee(actor, null, input);
+    await lohn.abrechnen(actor, { ...oktober, zahltag: "2026-10-28" });
+    const [p] = await sql<{ id: string }[]>`select id from payslips where employee_id = ${employeeId} and locked_at is null`;
+    if (!p) throw new Error("Kein Entwurf für Oktober 2026");
+    return { employeeId, payslipId: p.id };
   }
 
-  async function storniert(payslipId: string) {
-    const { bucheStorno } = await import("./buchung.ts");
-    const { withActor } = await import("../../db/actor.ts");
-    await withActor(actor, (tx) => bucheStorno(tx, { id: payslipId }, "2026-11-03"));
+  async function festgeschrieben(input: EmployeeInput) {
+    const e = await entwurf(input);
+    await lohn.festschreiben(actor, { id: e.payslipId }, "2026-10-27");
+    return e;
   }
 
   async function zeilen(payslipId: string) {
@@ -89,10 +113,16 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung mit Sachbezug Dienstwagen (Postgr
     ["SKR03", "soll"],
     ["SKR04", "ist"],
   ] as const)(
-    "GmbH, %s, %s: Sachbezug mit Umsatzsteuer in Kz 81 des Monats; der Storno nimmt Buchung und Steuer zurück",
+    "GmbH, %s, %s: Festschreiben bucht den Sachbezug mit Umsatzsteuer in Kz 81 des Monats; der Storno nimmt Buchung und Steuer zurück",
     async (kontenrahmen, versteuerung) => {
       await firma(kontenrahmen, versteuerung);
-      const payslipId = await gebucht();
+      const { payslipId } = await festgeschrieben(GGF);
+      const [p] = await sql`select brutto, steuer_brutto, netto, auszahlung, bestandteile from payslips where id = ${payslipId}`;
+      expect(p).toMatchObject({ brutto: 6000_00, steuer_brutto: 6000_00, netto: 4594_64, auszahlung: 4094_64 });
+      expect(p!.bestandteile).toMatchObject([
+        { bezeichnung: "Geschäftsführergehalt", betrag: 5500_00 },
+        { bezeichnung: "Dienstwagen, private Nutzung (1 %)", betrag: 500_00, sachbezug: "kfz" },
+      ]);
       const [buchung] = await zeilen(payslipId);
       expect(buchung).toEqual(
         kontenrahmen === "SKR03"
@@ -118,15 +148,19 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung mit Sachbezug Dienstwagen (Postgr
       // Gesamtumsatz (§ 19 Abs. 2 UStG): das Nettoentgelt des Sachbezugs
       expect((await auswertungen.gesamtumsatzForYear(2026)).included).toBe(420_17);
 
-      await storniert(payslipId);
+      await lohn.stornieren(actor, { id: payslipId, grund: "Listenpreis falsch" }, "2026-11-03");
       const [, storno] = await zeilen(payslipId);
       expect(storno!.map(([konto, soll, haben, schluessel]) => [konto, haben, soll, schluessel]).sort()).toEqual([...buchung!].sort());
       expect(await vat.computedValues(oktober)).toMatchObject({ kz81: 0, kz83: 0 });
       expect((await auswertungen.gesamtumsatzForYear(2026)).included).toBe(0);
+      // Die neue Abrechnung ist ein Entwurf mit dem Sachbezug, noch ohne Buchung
+      const [neu] = await sql<{ id: string; auszahlung: number }[]>`select id, auszahlung from payslips where replaces_id = ${payslipId}`;
+      expect(neu?.auszahlung).toBe(4094_64);
+      expect(await zeilen(neu!.id)).toEqual([]);
       // Buchung und Gegenbuchung sind versiegelt und unverändert
       const ids = (await sql<{ id: string }[]>`select id::text from journal_entries where source_type = 'lohn' and source_id = ${payslipId}`).map((e) => e.id);
       expect(ids).toHaveLength(2);
-      expect(await sql`select art, befund from haben_integrity_problems(100) where zeile = any(${ids})`).toEqual([]);
+      expect(await sql`select art, befund from haben_integrity_problems(100) where zeile = any(${[...ids, payslipId]})`).toEqual([]);
     },
   );
 
@@ -135,14 +169,78 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung mit Sachbezug Dienstwagen (Postgr
     ["SKR04", "4949"],
   ] as const)("Kleinunternehmer, %s: Sachbezug ohne Umsatzsteuer auf %s, nichts in Kz 81, aber im Gesamtumsatz", async (kontenrahmen, konto) => {
     await firma(kontenrahmen, "ist", true);
-    const payslipId = await gebucht(true);
+    const { payslipId } = await festgeschrieben(GGF);
     const [buchung] = await zeilen(payslipId);
     expect(buchung).toContainEqual([konto, 0, 500_00, null]);
     expect(buchung!.some(([, , , schluessel]) => schluessel !== null)).toBe(false);
     expect(await vat.computedValues(oktober)).toMatchObject({ kz81: 0, kz83: 0 });
     // Der Sachbezug zählt zum Gesamtumsatz, an dem die Grenze des Kleinunternehmers hängt (§ 19 Abs. 1 und 2 UStG)
     expect((await auswertungen.gesamtumsatzForYear(2026)).included).toBe(500_00);
-    await storniert(payslipId);
+    await lohn.stornieren(actor, { id: payslipId, grund: "Listenpreis falsch" }, "2026-11-03");
     expect((await auswertungen.gesamtumsatzForYear(2026)).included).toBe(0);
+  });
+
+  it("ein abweichendes Entgelt im Entwurf ist der Barlohn des Monats; der Sachbezug kommt aus den Stammdaten hinzu", async () => {
+    await firma("SKR03", "soll");
+    const { payslipId } = await entwurf(GGF);
+    await lohn.entwurfNeuBerechnen(actor, { id: payslipId, entgelt: 6000_00 });
+    expect(await sql`select brutto from payslips where id = ${payslipId}`).toEqual([{ brutto: 6500_00 }]);
+    // Festschreiben rechnet mit dem Barlohn nach, nicht mit dem Brutto samt Sachbezug
+    await lohn.festschreiben(actor, { id: payslipId }, "2026-10-27");
+    const [buchung] = await zeilen(payslipId);
+    expect(buchung!.slice(0, 2)).toEqual([
+      ["4124", 6000_00, 0, null],
+      ["4153", 500_00, 0, null],
+    ]);
+  });
+
+  it("ohne Dienstwagen bleibt alles wie bisher: kein Schlüssel im festgehaltenen Stand, keine Umsatzsteuer", async () => {
+    await firma("SKR03", "soll");
+    const { payslipId } = await festgeschrieben(OHNE_WAGEN);
+    // Ein Entwurf aus der Zeit vor dem Dienstwagen hat den Schlüssel auch nicht und gilt deshalb nicht als veraltet
+    expect(
+      await sql`select mitarbeiter -> 'lohn' ? 'dienstwagen' as schluessel, brutto, netto = auszahlung as voll from payslips where id = ${payslipId}`,
+    ).toEqual([{ schluessel: false, brutto: 5500_00, voll: true }]);
+    const [buchung] = await zeilen(payslipId);
+    expect(buchung!.every(([, , , schluessel]) => schluessel === null)).toBe(true);
+    expect(buchung![0]).toEqual(["4124", 5500_00, 0, null]);
+  });
+
+  it("ein nachträglich eingetragener Dienstwagen macht den Entwurf veraltet; neu berechnet enthält er den Sachbezug", async () => {
+    await firma("SKR03", "soll");
+    const { employeeId, payslipId } = await entwurf(OHNE_WAGEN);
+    await lohn.saveEmployee(actor, employeeId, GGF);
+    await expect(lohn.festschreiben(actor, { id: payslipId }, "2026-10-27")).rejects.toThrow(/Stammdaten haben sich seit dem Entwurf geändert/);
+    await lohn.entwurfNeuBerechnen(actor, { id: payslipId });
+    expect(await sql`select brutto, auszahlung from payslips where id = ${payslipId}`).toEqual([{ brutto: 6000_00, auszahlung: 4094_64 }]);
+    await lohn.festschreiben(actor, { id: payslipId }, "2026-10-27");
+    // Ohne Dienstwagen gespeichert, fehlt er wieder
+    await lohn.saveEmployee(actor, employeeId, OHNE_WAGEN);
+    expect(await sql`select dienstwagen from employees where id = ${employeeId}`).toEqual([{ dienstwagen: null }]);
+  });
+
+  it("Elektroauto und Dienstwagen im Minijob: kein Entwurf, der Grund steht in der Meldung", async () => {
+    await firma("SKR03", "soll");
+    await lohn.saveEmployee(actor, null, { ...GGF, dienstwagen: { ...WAGEN, antrieb: "elektro" } });
+    await lohn.saveEmployee(actor, null, MINIJOB);
+    const r = await lohn.abrechnen(actor, { ...oktober, zahltag: "2026-10-28" });
+    expect(r.angelegt).toBe(0);
+    expect(r.fehler).toEqual([
+      { name: "Erika Muster", meldung: expect.stringContaining("Elektro- oder Hybridfahrzeug") },
+      { name: "Mia Aushilfe", meldung: expect.stringContaining("Dienstwagen im Minijob") },
+    ]);
+  });
+
+  it("lehnt ungültige Angaben zum Dienstwagen beim Speichern ab", async () => {
+    await firma("SKR03", "soll");
+    for (const dienstwagen of [
+      { ...WAGEN, listenpreis: 0 },
+      { ...WAGEN, entfernungKm: 12.5 },
+      { ...WAGEN, ab: "2026-05-01", bis: "2026-04-30" },
+      { ...WAGEN, ab: "01.01.2024" },
+    ]) {
+      await expect(lohn.saveEmployee(actor, null, { ...GGF, dienstwagen })).rejects.toThrow();
+    }
+    expect(await sql`select id from employees`).toEqual([]);
   });
 });
