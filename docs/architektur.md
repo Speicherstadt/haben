@@ -34,6 +34,7 @@ flowchart LR
   Services -.->|oder| Local["OpenAI-kompatibler Dienst<br/>z. B. Ollama, OpenRouter"]
   Packages -.->|Umzug| Lexware["Lexware Office, sevDesk<br/>Public API"]
   Packages -.->|optional| Banking["Enable Banking<br/>Kontoabruf (PSD2)"]
+  Packages -.->|optional| Vivid["Vivid Business API<br/>Kontoabruf (API-Schlüssel)"]
   Packages -.->|optional| Fints["Banken über FinTS<br/>Kontoabruf (PIN/TAN)"]
   Packages -.->|optional| Stores["Google Play, App Store Connect<br/>Finanzberichte"]
 ```

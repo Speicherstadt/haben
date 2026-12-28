@@ -127,7 +127,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 
 <a id="abruf-über-fints"></a>Über FinTS holt Haben die Umsätze mit PIN und TAN direkt bei der Bank, ohne Enable Banking; die Registrierungsnummer bringt das offizielle Image mit ([Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints)). FYRST meldest du mit dem [Zugang der Postbank](installation-anbindungen.md#die-fints-adresse-der-bank) an.
 
-Bei [Vivid Business](installation-anbindungen.md#kontoabruf-über-vivid) genügt ein API-Schlüssel, eine TAN fällt beim Abruf nicht an.
+Bei [Vivid Business](installation-anbindungen.md#kontoabruf-über-vivid) fällt beim Abruf keine TAN an.
 
 ### Externe Quelle
 
