@@ -234,6 +234,23 @@ export const nav: Nav = [
         collapsed: true,
         items: [
           ["bank-zahlungsdienstleister", "Alle Anbieter"],
+          ["bank-paypal", "PayPal"],
+          ["bank-stripe", "Stripe"],
+          ["bank-shopify", "Shopify Payments"],
+          ["bank-ebay", "eBay"],
+          ["bank-etsy", "Etsy"],
+          ["bank-amazon", "Amazon"],
+          ["bank-app-stores", "Google Play und App Store"],
+        ],
+      },
+      {
+        label: "Gebühren und Auszahlungen",
+        collapsed: true,
+        items: [
+          ["bank-gebuehren", "Zahlungen und Gebühren"],
+          ["bank-auszahlungen", "Auszahlungen und Saldo"],
+          ["bank-verbindungen-api", "Verbindungen über die API"],
+          ["bank-dienstleister-privat", "Privat genutztes Konto"],
           ["bank-ebay-kontoloeschungen", "eBay-Kontolöschungen"],
         ],
       },

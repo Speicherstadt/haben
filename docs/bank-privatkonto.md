@@ -15,9 +15,9 @@ Auf einem Privatkonto bietet der Abgleich Kontoführung und Bankgebühren, Zinse
 
 Gebühren und Zinsen eines privaten Kontos sind privat: kein Betriebsaufwand (§ 12 Nr. 1 EStG) und keine Betriebseinnahme (§ 20 EStG); „Privat“ und „Spende“ buchten privat gegen privat, Geldtransit wäre Entnahme gegen Entnahme, und auf ein privates Konto zahlt kein Kunde.
 
-Die Auszahlung eines Zahlungsdienstleisters bucht Haben auch auf einem Privatkonto, als Privatentnahme gegen den Geldtransit ([Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen)).
+Die Auszahlung eines Zahlungsdienstleisters bucht Haben auch auf einem Privatkonto, als Privatentnahme gegen den Geldtransit ([Zahlungsdienstleister](bank-auszahlungen.md#auszahlungen)).
 
-Das Konto eines Zahlungsdienstleisters ist entweder Zahlungsdienstleister oder Privatkonto. Auf dem privaten buchst du auch Gebühren zu betrieblichen Zahlungen ([Privat genutztes Konto](bank-zahlungsdienstleister.md#privat-genutztes-konto)).
+Das Konto eines Zahlungsdienstleisters ist entweder Zahlungsdienstleister oder Privatkonto. Auf dem privaten buchst du auch Gebühren zu betrieblichen Zahlungen ([Privat genutztes Konto](bank-dienstleister-privat.md)).
 
 <a id="privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage"></a>
 

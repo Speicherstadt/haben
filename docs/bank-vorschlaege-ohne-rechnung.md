@@ -11,7 +11,7 @@ Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Um
 
 ## Regeln
 
-- **Gegenkonto ist ein eigenes Konto** (Gegen-IBAN gehört zu einem deiner Konten): Geldtransit; ist das Gegenkonto ein Privatkonto, Privat (auf dem Privatkonto selbst gibt es keinen Vorschlag). Das [private Konto eines Zahlungsdienstleisters](bank-zahlungsdienstleister.md#privat-genutztes-konto) hat keine IBAN; dort zählen Name des Anbieters und Gegenbetrag.
+- **Gegenkonto ist ein eigenes Konto** (Gegen-IBAN gehört zu einem deiner Konten): Geldtransit; ist das Gegenkonto ein Privatkonto, Privat (auf dem Privatkonto selbst gibt es keinen Vorschlag). Das [private Konto eines Zahlungsdienstleisters](bank-dienstleister-privat.md) hat keine IBAN; dort zählen Name des Anbieters und Gegenbetrag.
 - **Steuerkonto, Gegenpartei ist das Finanzamt** (Finanzamt, Finanzkasse, Landeshauptkasse, Bundeskasse und ähnliche) **und der Verwendungszweck nennt die Umsatzsteuer** („USt“, „Umsatzsteuer“, „Voranmeldung“): Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung).
     - Nennt er außerdem die Sondervorauszahlung („Sondervorauszahlung“, „SVZ“, „1/11“), schlägt Haben stattdessen Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung) vor.
     - Nennt er eine andere Steuer oder gar keine, gibt es keinen Vorschlag: Auf dem Steuerkonto liegt oft auch die Rücklage für die private Einkommensteuer. Auf anderen Konten schlägt Haben die Umsatzsteuer nie vor.
@@ -22,13 +22,13 @@ Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Um
 
 Findet Haben auf dem anderen Konto die Gegenbuchung (umgekehrter Betrag, höchstens fünf Tage auseinander, noch offen), bucht **Beide Seiten als Geldtransit buchen** beide Umsätze über das Geldtransitkonto (1360 bzw. 1460), wo sie sich aufheben. Mehrere Überträge mit eindeutiger Gegenbuchung bestätigst du [gemeinsam](bank-umsatzliste.md#vorschläge-bestätigen).
 
-Nennen Bankumsatz und PayPal-Konto [dieselbe Referenz](bank-zahlungsdienstleister.md#abgleich-über-die-referenz), geht dieser Geldtransit auch einem passenden Beleg vor. Er steht ohne **Direkt buchen** gleich am Umsatz, und die fünf Tage gelten nicht. Eine Notiz dazu trägst du unter **Direkt buchen** ein oder ergänzt sie danach unter **Zugeordnet**.
+Nennen Bankumsatz und PayPal-Konto [dieselbe Referenz](bank-paypal.md#abgleich-über-die-referenz), geht dieser Geldtransit auch einem passenden Beleg vor. Er steht ohne **Direkt buchen** gleich am Umsatz, und die fünf Tage gelten nicht. Eine Notiz dazu trägst du unter **Direkt buchen** ein oder ergänzt sie danach unter **Zugeordnet**.
 
 Ohne Vorschlag, etwa bei einem Konto „Anderer Zahlungsdienstleister“, dessen Gegenpartei Haben nicht an einem Namen erkennt, wählst du die Gegenbuchung selbst unter **Geldtransit mit eigenem Konto**. Die Liste nennt Umsätze, bei denen alles zutrifft:
 
 - auf einem anderen eigenen Konto, mit umgekehrtem Betrag,
 - höchstens fünf Tage auseinander, beide noch ganz offen,
-- auf einer Seite ein [Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen), oder es ist die [Sammelabbuchung einer Kreditkarte](bank-kreditkarte.md#abbuchung-vom-girokonto).
+- auf einer Seite ein [Zahlungsdienstleister](bank-auszahlungen.md#auszahlungen), oder es ist die [Sammelabbuchung einer Kreditkarte](bank-kreditkarte.md#abbuchung-vom-girokonto).
 
 **Beide Seiten als Geldtransit buchen** bucht dann beide Umsätze in einem Schritt, auch zwischen zwei Zahlungsdienstleistern; zwischen zwei Bankkonten entscheidet weiter das Gegenkonto.
 

@@ -37,8 +37,8 @@ Darüber weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf
 
 - offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege ohne Vorlagegrundlage (nicht abgelegt, nicht in eine Vorlage übernommen) und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
 - „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören. Als Ende zählt der letzte Auszug oder Umsatz, außerdem:
-    - beim [Abruf](bank-zahlungsdienstleister.md#verbindungen-über-die-api) von Stripe, PayPal und eBay und beim [Abruf von Etsy](bank-zahlungsdienstleister.md#etsy-zahlungsverlauf-über-die-api) der Tag vor dem letzten gelungenen Abruf;
-    - bei [Google Play und dem App Store](bank-zahlungsdienstleister.md#google-play-und-app-store), die nur einmal im Monat buchen, erwartet die BWA den Bericht des letzten abgeschlossenen Monats; im laufenden Monat steht kein Hinweis. Fehlt er, auch weil der Monat keine Verkäufe hatte, erscheint der Hinweis, bis ein späterer Bericht kommt (beim App Store nach gelungenem Abruf höchstens drei Monate lang, siehe unten);
+    - beim [Abruf](bank-verbindungen-api.md) von Stripe, PayPal und eBay und beim [Abruf von Etsy](bank-etsy.md#etsy-zahlungsverlauf-über-die-api) der Tag vor dem letzten gelungenen Abruf;
+    - bei [Google Play und dem App Store](bank-app-stores.md), die nur einmal im Monat buchen, erwartet die BWA den Bericht des letzten abgeschlossenen Monats; im laufenden Monat steht kein Hinweis. Fehlt er, auch weil der Monat keine Verkäufe hatte, erscheint der Hinweis, bis ein späterer Bericht kommt (beim App Store nach gelungenem Abruf höchstens drei Monate lang, siehe unten);
     - beim App Store zählt zusätzlich, was der Abruf lückenlos an seinen bisherigen Stand anschließend geholt hat. Einen Monat ohne Bericht gibt er nach drei Monaten auf:
 
         - Der Hinweis kann auch mit Bericht erscheinen, solange der Abruf fehlschlägt oder auf einen älteren Monat ohne Bericht wartet, denn Apples Fiskalmonat kann einige Tage vor dem Monatsende enden.
