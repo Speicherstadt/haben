@@ -421,6 +421,33 @@ describe("Vivid an der Zeile des Kontos (#2478)", () => {
     expect(zeige()).toContain("|Testbank, 0 neue Umsätze.|");
   });
 
+  it.each([
+    ["„Zugang ändern“", "neu"],
+    ["„Trennen“", null],
+  ])("nach %s, solange Enable Banking noch antwortet, fragt „Alle abrufen“ nicht die alte Verbindung", async (_aktion, danach) => {
+    bank.fints = [];
+    bank.eb = [{ id: "e", aspspName: "Nordbank", psuType: "business", status: "aktiv", accounts: [] }];
+    await verbinden(konto("k", "Rücklage"));
+    const nordbank = { fertig: (_: unknown) => {} };
+    bank.ebSync = () =>
+      new Promise((fertig) => {
+        nordbank.fertig = fertig;
+      });
+    bank.vividSync = async () => ({ ok: true, meldung: "Vivid: 0 neue Umsätze.", hinweise: [], neu: 0 });
+    const lauf: Promise<void>[] = [];
+    await act(async () => {
+      lauf.push(abruf.alleAbrufen());
+    });
+    // Wie der Server: Ein neuer Schlüssel legt eine neue Verbindung an, die alte gibt es danach nicht mehr
+    bank.vivid = danach ? [{ id: danach, status: "aktiv", accounts: [konto("k", "Rücklage")], lastSyncAt: null, lastError: null }] : [];
+    await act(async () => bank.neuLaden());
+    await act(async () => {
+      nordbank.fertig({ added: 0, gaps: [], error: null });
+      await lauf[0];
+    });
+    expect(bank.aufrufe).toEqual(["eb e", ...(danach ? [`vivid ${danach}`] : [])]);
+  });
+
   it("„Alle abrufen“ lässt eine Verbindung aus, deren Konten alle stillgelegt oder ausgeschlossen sind", async () => {
     bank.fints = [];
     await verbinden(konto("k", "Rücklage", true));

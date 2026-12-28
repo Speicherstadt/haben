@@ -39,6 +39,15 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     const [verbindung] = await vivid.listVividConnections();
     return abruf.vividAbrufen(ACTOR, verbindung!.id, zeit(tag));
   };
+  /** Konten im Abrufprotokoll des letzten Laufs: geholt mit der Zahl neuer Umsätze oder offen (#4221) */
+  const imProtokoll = async () => {
+    const [lauf] = await sql`select bezug from abruf_laeufe order by id desc limit 1`;
+    return (lauf!.bezug as { art: string; kontoName: string; neu?: number }[]).map((b) => [b.art, b.kontoName, b.neu ?? null]);
+  };
+  const NUR_HAUPT_GEHOLT = [
+    ["konto", "Geschäftskonto", 1],
+    ["konto_offen", "Vivid Rücklage …2051", null],
+  ];
   const stand = async () => {
     const [verbindung] = await vivid.listVividConnections();
     return Object.fromEntries(verbindung!.accounts.map((a) => [a.uid, a.syncedTo]));
@@ -85,6 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     api.state.fehlerAmKonto["konto-ruecklage"] = new VividApiError(NICHT_GEFUNDEN, 404, "not_found", "/api/v1/transactions/list");
     api.state.transactions["konto-haupt"]!.push(WEITERE[0]!);
     expect(await abrufen("2026-11-20")).toMatchObject({ ok: false, neu: 1, meldung: `Vivid Rücklage …2051: ${NICHT_GEFUNDEN}` });
+    expect(await imProtokoll()).toEqual(NUR_HAUPT_GEHOLT);
     expect(await anzahl(IBAN_HAUPT)).toBe(2);
     expect(await stand()).toEqual({ "konto-haupt": "2026-11-20", "konto-ruecklage": "2026-11-18" });
     expect(await fehlerJeZeile()).toEqual({ "konto-haupt": null, "konto-ruecklage": NICHT_GEFUNDEN });
@@ -140,6 +150,7 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     api.state.fehlerAmKonto["konto-ruecklage"] = abgelehnt;
     api.state.transactions["konto-haupt"]!.push(WEITERE[1]!);
     expect(await abrufen("2026-11-21")).toMatchObject({ ok: false, neu: 1 });
+    expect(await imProtokoll()).toEqual(NUR_HAUPT_GEHOLT);
     expect(await anzahl(IBAN_HAUPT)).toBe(3);
     expect(await stand()).toEqual({ "konto-haupt": "2026-11-21", "konto-ruecklage": "2026-11-20" });
     expect(await fehlerJeZeile()).toEqual({ "konto-haupt": abgelehnt.message, "konto-ruecklage": abgelehnt.message });
@@ -176,5 +187,15 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     expect((await vivid.listVividConnections())[0]!.accounts.map((a) => a.ohneAbruf)).toEqual([false, true]);
     expect(await abrufen("2026-11-23")).toMatchObject({ ok: true });
     expect(await fehlerJeZeile()).toEqual({ "konto-haupt": null, "konto-ruecklage": null });
+  });
+
+  it("eine Ablehnung, die kein Konflikt ist, steht an der Zeile, etwa nachdem Vivid dem Konto eine neue IBAN gegeben hat", async () => {
+    api.state.accounts = api.state.accounts.map((k) => (k.id === "konto-haupt" ? konto("konto-haupt", "DE39500105175407324924", "Hauptkonto") : k));
+    expect(await vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_iban" }, zeit("2026-11-24"))).toMatchObject({ ok: false, neu: 0 });
+    expect(await fehlerJeZeile()).toEqual({
+      "konto-haupt": "Die Quelle des Abrufs ist schon mit einem anderen Konto verbunden.",
+      "konto-ruecklage": null,
+    });
+    expect((await stand())["konto-haupt"]).toBeNull();
   });
 });
