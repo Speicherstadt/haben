@@ -2,7 +2,7 @@ import { tabTitel } from "../../lib/tab-titel.ts";
 import { currentYear, currentMonth, datumText, kalenderjahr } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useId } from "react";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { Formular } from "../../components/sv-meldeportal/Formular.tsx";
 import { Vermerk } from "../../components/sv-meldeportal/Vermerk.tsx";
 import { getSvMeldeportal } from "../../server/functions/sv-meldungen.ts";
@@ -20,7 +20,10 @@ import { NewTabLink } from "../../components/NewTabLink.tsx";
  */
 
 export const Route = createFileRoute("/_app/sv-meldeportal")({
-  validateSearch: z.object({ jahr: z.number().int().min(2000).max(2100).optional(), monat: z.number().int().min(1).max(12).optional() }),
+  validateSearch: z.object({
+    jahr: z.optional(z.int().check(z.minimum(2000), z.maximum(2100))),
+    monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
+  }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr ?? currentYear(), monat: search.monat ?? currentMonth().month }),
   loader: ({ deps }) => getSvMeldeportal({ data: { year: deps.jahr, month: deps.monat } }),
   head: () => ({ meta: [{ title: tabTitel("SV-Meldeportal") }], links: [{ rel: "stylesheet", href: styles }] }),
