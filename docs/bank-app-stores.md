@@ -15,23 +15,25 @@ Haben holt die Finanzberichte dafür selbst ab, legt sie unverändert unter **Ar
 > [!WARNING]
 > Abgerufene Umsätze lassen sich nicht löschen.
 
-1. Unter **Verbindungen › Konten hinzufügen › Zahlungsdienstleister hinzufügen**, **Google Play** bzw. **App Store** wählen: Die Einrichtung legt das Konto an (oder nimmt ein vorhandenes) und führt zum Abschnitt unter **Einstellungen › Bank**.
-2. Unter **Einstellungen › Bank › Stores und Marktplätze › Google Play und App Store** den [Zugang](#zugang-bei-google-und-apple) eintragen; solange er fehlt, führt **Abruf einrichten** am Konto dorthin.
-
-    Haben prüft ihn beim Speichern mit einem Abruf. Die Berichte nimmt Haben nur über den Abruf an, nicht als Datei.
-
-3. Haben ruft die Berichte etwa täglich ab. Mit **Jetzt abrufen** startest du den Abruf sofort.
-
-„Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt. Wählst du später einen späteren Monat, holt Haben die Monate dazwischen nicht, und die [BWA](bwa.md) weist mit „nur bis“ darauf hin.
-
-Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der Bankseite](bank-konten.md#probleme-und-status) aktuell.
-
 ### Zugang bei Google und Apple
 
 - **Google Play:** Lege in der Google Cloud ein Servicekonto mit JSON-Schlüssel an. Lade seine E-Mail-Adresse in der Play Console unter Nutzer und Berechtigungen mit „Finanzdaten ansehen“ für alle Apps ein; Rollen am Bucket der Berichte gibt es nicht.
 - **App Store:** In App Store Connect unter Benutzer und Zugriff › Integrationen einen **Team-Schlüssel** mit der Rolle Finanzen anlegen (persönliche Schlüssel sehen keine Finanzberichte).
 
     Trage Issuer ID, Key ID, die Datei `AuthKey_….p8` und die Vendor-Nummer (Zahlungen und Finanzberichte) ein.
+
+### In Haben verbinden
+
+1. Unter **Verbindungen › Konten hinzufügen › Zahlungsdienstleister hinzufügen**, **Google Play** bzw. **App Store** wählen: Die Einrichtung legt das Konto an (oder nimmt ein vorhandenes) und führt zum Abschnitt unter **Einstellungen › Bank**.
+2. Unter **Einstellungen › Bank › Stores und Marktplätze › Google Play und App Store** den [Zugang](#zugang-bei-google-und-apple) eintragen; solange er fehlt, führt **Abruf einrichten** am Konto dorthin.
+
+    Haben prüft ihn beim Speichern mit einem Abruf. Die Berichte nimmt Haben nur über den Abruf an, nicht als Datei.
+
+    „Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt. Wählst du später einen späteren Monat, holt Haben die Monate dazwischen nicht, und die [BWA](bwa.md) weist mit „nur bis“ darauf hin.
+
+3. Haben ruft die Berichte etwa täglich ab. Mit **Jetzt abrufen** startest du den Abruf sofort.
+
+Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der Bankseite](bank-konten.md#probleme-und-status) aktuell.
 
 ## Was Haben übernimmt
 
@@ -78,8 +80,8 @@ Eine Gutschrift stellen Google und Apple dir dafür nicht aus. Haben legt deshal
 
 ### Was im Entwurf steht
 
-- **Betrag:** der Auszahlungsanspruch des Monats, zu 0 % mit Reverse Charge bei einer Gesellschaft im EU-Ausland (auch in Monaco, siehe [Umsatzsteuer](umsatzsteuer.md#zusammenfassende-meldung)).
-- **Außerhalb der EU:** eine nicht steuerbare Leistung ins Drittland (Kz 45).
+- **Betrag:** der Auszahlungsanspruch des Monats.
+- **Steuer:** 0 % mit Reverse Charge bei einer Gesellschaft im EU-Ausland (auch in Monaco, siehe [Umsatzsteuer](umsatzsteuer.md#zusammenfassende-meldung)), bei einer außerhalb der EU nicht steuerbar (Drittland, Kz 45).
 - **Sprache und Zeitraum:** Englisch, mit dem Berichtszeitraum als Leistungszeitraum.
 - **Zahlungsziel:** das [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) des Kontakts, sonst das aus den Firmendaten, und kein Skonto.
 - **Fremdwährung:** der Kurs des Monatsumsatzes, damit Rechnung und Umsatz in Euro übereinstimmen.

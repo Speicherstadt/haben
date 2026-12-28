@@ -17,22 +17,24 @@ Nimm den Export mit der Spalte „Auswirkung auf Guthaben“ (englisch „Balanc
 
 Schon importierte Vormerkungen entfernt ein erneuter Import nicht; stehen Vormerkung und Rückbuchung beide im Konto, [verrechnest du sie](bank-aufheben.md#gegenläufige-umsätze-verrechnen).
 
-### PayPal per Lastschrift
+### Ausstehende Zeilen, die Haben übernimmt
 
-- **„Bankgutschrift auf PayPal-Konto“** übernimmt Haben, obwohl PayPal sie als ausstehend führt: Sie ist das Gegenstück der Lastschrift auf dem Bankkonto ([Auszahlungen](bank-auszahlungen.md#auszahlungen)).
-- **„Allgemeine Abbuchung“** mit Wirkung „Soll“ ebenso: Damit überweist PayPal eine Erstattung aufs Bankkonto zurück.
-- **„Von Nutzer eingeleitete Abbuchung“** mit Wirkung „Soll“ ebenso: die Sofortabbuchung aufs Bankkonto, die dauerhaft auf „Wird bearbeitet“ steht.
+Haben übernimmt sie, obwohl PayPal sie nicht als abgeschlossen führt:
+
+- **„Bankgutschrift auf PayPal-Konto“:** das Gegenstück der Lastschrift auf dem Bankkonto ([Auszahlungen](bank-auszahlungen.md#auszahlungen)).
+- **„Allgemeine Abbuchung“** mit Wirkung „Soll“: Damit überweist PayPal eine Erstattung aufs Bankkonto zurück.
+- **„Von Nutzer eingeleitete Abbuchung“** mit Wirkung „Soll“: die Sofortabbuchung aufs Bankkonto, die dauerhaft auf „Wird bearbeitet“ steht.
 
 Die Sofortabbuchung erkennt Haben im englischen Export noch nicht.
 
 ## PayPal-Umsätze über die API
 
-Statt des Aktivitätenexports (CSV) kann Haben die Umsätze von PayPal selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**. Der Export bleibt der Weg für Zeiträume vor dem ersten Abruf; für einen Zeitraum nimmst du nur einen Weg.
+Statt des Aktivitätenexports (CSV) kann Haben die Umsätze von PayPal selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**. Der Export bleibt der Weg für Zeiträume vor dem ersten Abruf.
 
 ### Einrichten
 
 > [!WARNING]
-> Abgerufene Umsätze lassen sich nicht löschen. Stelle **Abruf ab** auf den Tag nach dem letzten Tag deines Exports, sonst entstehen [mögliche Dubletten](bank-dubletten.md#dubletten).
+> Abgerufene Umsätze lassen sich nicht löschen. Hast du Exporte importiert, stelle **Abruf ab** auf den Tag nach dem letzten Tag des Exports, sonst entstehen [mögliche Dubletten](bank-dubletten.md#dubletten).
 
 1. **Bei PayPal (einmalig):** Im [Developer Dashboard](https://developer.paypal.com/dashboard/applications/live) unter **Apps & Credentials** eine App für die **Live**-Umgebung anlegen (für Tests eine in der **Sandbox**).
 
@@ -50,8 +52,7 @@ PayPal liefert Transaktionen der letzten drei Jahre; einen älteren **Abruf ab**
 - **Zahlungen** brutto und ihre Gebühr als eigene Zeile, Erstattungen und Rückbuchungen mit Bezug auf die Zahlung, Abbuchungen auf das Bankkonto als Geldtransit.
 - **Zurückgebuchte Zahlung:** Eine später zurückgebuchte Zahlung bleibt gebucht; die Rückbuchung ist ein eigener Umsatz.
 - **Ausstehend oder abgelehnt:** keine Umsätze, die Meldung des Abrufs nennt sie. Reservierungen im Guthaben lässt Haben aus.
-- **Trotzdem übernommen,** auch wenn PayPal sie noch als ausstehend meldet: die Bankgutschrift zu einer Lastschrift und die Allgemeine Abbuchung zu einer Erstattung.
-- **Ebenso die Sofortabbuchung** aufs Bankkonto (Ereigniscode T0403, Status R), die PayPal nie abschließt.
+- **Trotzdem übernommen,** auch wenn PayPal sie noch als ausstehend meldet: die Bankgutschrift zu einer Lastschrift, die Allgemeine Abbuchung zu einer Erstattung und die Sofortabbuchung aufs Bankkonto (Ereigniscode T0403, Status R), die PayPal nie abschließt.
 
 ### Zeitzone
 
@@ -59,7 +60,7 @@ Haben bildet den Buchungstag in der Zeitzone, die du beim Verbinden einstellst (
 
 ### Grenzen
 
-- **CSV und Abruf:** Bei Überschneidungen zeigt Haben Umsätze mit derselben PayPal-Kennung und demselben Betrag als [mögliche Dubletten](bank-dubletten.md#dubletten). Vermeide das, indem du **Abruf ab** auf den Tag nach dem letzten Tag des Exports stellst.
+- **CSV und Abruf:** Bei Überschneidungen zeigt Haben Umsätze mit derselben PayPal-Kennung und demselben Betrag als [mögliche Dubletten](bank-dubletten.md#dubletten).
 - **Tag:** Der Export nennt den Tag der Fertigstellung, der Abruf den Beginn der Transaktion; bei verzögerten Zahlungen wie einer Lastschrift weichen sie ab.
 - **Nur Euro:** Andere Währungen meldet Haben und übernimmt sie nicht.
 - **Kein Saldo:** Was vor **Abruf ab** im Guthaben lag, trägst du als Anfangsbestand ein ([Saldo und Anfangsbestand](bank-auszahlungen.md#saldo-und-anfangsbestand)).
@@ -101,3 +102,9 @@ Nennen beide Umsätze dieselbe Kennung, schlägt Haben genau dieses Paar vor. So
 - **Ohne Kennung sind** Umsätze aus dem Aktivitätenexport, der sie nicht nennt, und solche, die Haben abgerufen hat, bevor es die Kennung speicherte. Einen Transaktionscode hinter `TXID` im Verwendungszweck wertet Haben nicht aus.
 
 Geprüft ist das an einer Lastschrift auf einem Konto einer Bank. Bei Auszahlungen aufs Bankkonto hat die Kennung auf beiden Seiten dieselbe Form; einzeln verglichen ist sie noch nicht.
+
+## Danach
+
+- [Was jeder Import übernimmt](bank-zahlungsdienstleister.md#was-der-import-übernimmt) (nur abgeschlossene Zeilen in Euro)
+- [Zahlungen und Gebühren zuordnen](bank-gebuehren.md)
+- [Auszahlungen und Saldo](bank-auszahlungen.md)

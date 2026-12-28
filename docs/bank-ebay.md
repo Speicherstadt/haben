@@ -45,3 +45,9 @@ Käuferdaten und Freitexte verwirft Haben. Unbekannte Arten, ausstehende Bewegun
 Die Verkäuferfreigabe hat eine eigene Ablaufzeit. Vorher erscheint eine Aufgabe in der Übersicht und bei eingerichteter Erinnerung eine E-Mail.
 
 Zum Erneuern unter **Einstellungen › Bank › eBay › Bearbeiten** erneut **Mit eBay verbinden** wählen.
+
+## Danach
+
+- [Was jeder Import übernimmt](bank-zahlungsdienstleister.md#was-der-import-übernimmt) (nur abgeschlossene Zeilen in Euro)
+- [Zahlungen und Gebühren zuordnen](bank-gebuehren.md)
+- [Auszahlungen und Saldo](bank-auszahlungen.md)

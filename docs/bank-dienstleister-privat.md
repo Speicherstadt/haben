@@ -8,7 +8,7 @@ description: >-
 
 Zahlst du über dasselbe PayPal-Konto privat und für den Betrieb, wähle unter **⋯ › Name und Zweck …** den Zweck **Privatkonto**. Ob das Guthaben zum Betrieb gehört, klärst du im Zweifel mit deiner Steuerberatung.
 
-Ändern lässt sich der Zweck in beide Richtungen, solange kein Umsatz des Kontos je zugeordnet war und es keinen Anfangsbestand hat. Ist das Konto schon gebucht, siehe [Schon als Zahlungsdienstleister gebucht](#schon-als-zahlungsdienstleister-gebucht).
+Ändern lässt sich der Zweck in beide Richtungen, solange kein Umsatz des Kontos je zugeordnet war und es keinen Anfangsbestand hat. Ist schon ein Umsatz zugeordnet, siehe [Schon als Zahlungsdienstleister gebucht](#schon-als-zahlungsdienstleister-gebucht).
 
 ## Was dann gilt
 

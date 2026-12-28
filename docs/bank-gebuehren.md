@@ -8,15 +8,17 @@ description: >-
 
 Zahlungen im Konto eines [Zahlungsdienstleisters](bank-zahlungsdienstleister.md) ordnest du wie auf der Bank den Rechnungen zu, mit dem vollen Bruttobetrag. Der Erlös und bei Ist-Versteuerung die Umsatzsteuer zählen damit am Tag der Zahlung beim Dienstleister, nicht erst bei der Auszahlung.
 
+In der **Übersicht** erscheinen Umsätze eines Dienstleisters, die seit über zwei Wochen offen sind.
+
 ## Zuordnen
 
 **Zahlung und Gebühr stehen in der Liste in einer Zeile** (PayPal, Stripe, Shopify Payments, eBay, Amazon), solange beide ganz offen sind. Bei Etsy und auf einem [privat genutzten Konto](bank-dienstleister-privat.md) stehen sie immer einzeln.
 
-1. Ordnest du die Zahlung einer Rechnung oder einem Beleg zu, bleibt die Gebühr offen und erscheint danach als eigene Zeile.
+- **Ohne Häkchen** (Vorgabe) bleibt die Gebühr offen und erscheint nach dem Zuordnen als eigene Zeile.
 
     Das Kästchen **Gebühr mitbuchen** ist aus, weil die Gebühren von Stripe und Shopify meist unter § 13b fallen und einen Beleg brauchen; ohne ihn fehlte die Steuer in der Voranmeldung.
 
-2. Setzt du das Häkchen, ordnet **Zuordnen und Gebühr buchen** beides zu: die Zahlung brutto, die Gebühr als Nebenkosten des Geldverkehrs ohne Steuer.
+- **Mit Häkchen** ordnet **Zuordnen und Gebühr buchen** beides zu: die Zahlung brutto, die Gebühr als Nebenkosten des Geldverkehrs ohne Steuer.
 
     Das passt bei steuerfreien Gebühren wie denen von PayPal. Für Vorsteuer oder § 13b wählst du unter **Steuer der Gebühr** den gebuchten Beleg der Gebühr.
 
@@ -25,8 +27,6 @@ Bei PayPal bucht Haben die Gebühren auf Wunsch [von selbst](bank-paypal.md#payp
 ## Worauf gebucht wird
 
 Gebucht wird statt auf die Bank auf das Verrechnungskonto des Dienstleisters oder, wenn gewählt, auf sein Bank-Sachkonto. Ist alles zugeordnet, steht es auf null, sobald das Guthaben ausgezahlt ist.
-
-In der **Übersicht** erscheinen Umsätze eines Dienstleisters, die seit über zwei Wochen offen sind.
 
 ## Sammelrechnung der Gebühren
 
@@ -63,6 +63,6 @@ Mit Trennzeichen wie `2026-001` reicht sie genau so geschrieben auch am Anfang e
 
 ### Was du selbst zuordnest
 
-- Die **Gebühr** bucht dieser Haken nicht. Du buchst sie [wie beim Zuordnen](#zuordnen), bei PayPal auf Wunsch [von selbst](bank-paypal.md#paypal-gebühren-automatisch-buchen).
+- Die **Gebühr** bucht **Eindeutige Zahlungseingänge automatisch zuordnen** nicht. Du buchst sie [wie beim Zuordnen](#zuordnen), bei PayPal auf Wunsch [von selbst](bank-paypal.md#paypal-gebühren-automatisch-buchen).
 - Erstattungen, Rückbuchungen, Auszahlungen und [von Hand eingetragene](bank-von-hand.md) Umsätze ordnest du selbst zu.
 - Ebenso die Monatsumsätze von Google Play und App Store und die aus einer Fremdwährung umgerechneten Verkäufe von Amazon.co.uk, .pl und .se.

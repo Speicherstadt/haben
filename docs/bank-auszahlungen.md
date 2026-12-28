@@ -20,9 +20,7 @@ Zahlt ein [Zahlungsdienstleister](bank-zahlungsdienstleister.md) dein Guthaben a
 
 - **PayPal über die Referenz:** Tragen beide Seiten [dieselbe Kennung](bank-paypal.md#abgleich-über-die-referenz), schlägt Haben genau dieses Paar vor, noch vor Betrag und Datum.
 - **Gegenbuchung selbst wählen:** Ein Konto „Anderer Zahlungsdienstleister“ hat kein Muster für die Gegenpartei, Haben schlägt dort keine Gegenbuchung vor. Wie du sie wählst: [Vorschläge ohne Rechnung und Geldtransit](bank-vorschlaege-ohne-rechnung.md).
-- **Shopify Payments:** Haben verbindet den Eingang auf der Bank mit allen Teilen derselben Auszahlungs-ID, wenn sie zusammen genau den Eingang ergeben.
-
-    Fehlt ein Teil noch, etwa weil der Export des Vormonats fehlt, gibt es keinen Vorschlag.
+- **Shopify Payments:** Haben verbindet den Eingang mit allen Teilen derselben Auszahlung ([Auszahlungen im Export](bank-shopify.md#auszahlungen-im-export)).
 
 Liegt der Eingang auf einem Privatkonto, bucht Haben ihn als Privatentnahme ([Privates Konto](bank-privatkonto.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); im Konto des Dienstleisters bleibt es beim Geldtransit.
 
@@ -32,8 +30,7 @@ In der **Übersicht** erscheint auch ein Geldtransit ohne Gegenseite: Bleibt auf
 
 Ein Dienstleister nennt beim Import keinen Kontostand. Ohne Anfangsbestand ist der Saldo die Summe der importierten Umsätze, und die Kachel nennt „Summe seit …“.
 
-1. Unter **⋯ › Name und Zweck …** den **Anfangsbestand** eintragen: den Stand beim Anbieter am Ende des **Stichtags**, etwa aus seinem Kontoauszug.
-2. Als Stichtag ist der Tag vor dem ersten Umsatz vorgeschlagen.
+Unter **⋯ › Name und Zweck …** trägst du den **Anfangsbestand** ein: den Stand beim Anbieter am Ende des **Stichtags**, etwa aus seinem Kontoauszug. Vorgeschlagen ist der Tag vor dem ersten Umsatz.
 
 Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kontos und in der [Liquiditätsvorschau](liquiditaet.md). Ein beim [Umzug aus sevDesk](sevdesk.md#anfangsbestand-der-bankkonten) bestätigter Anfangsbestand gilt ebenso.
 

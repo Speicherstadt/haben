@@ -35,7 +35,7 @@ Fehlt der Kurs, übernimmt Haben nichts und nennt Währung und Monat. Nach dem E
 
 `Payable to Amazon` ist der Saldo früherer Abrechnungen, kein Umsatz; ein leeres Konto bucht ihn einmal als „Vortrag“.
 
-Importierst du eine ältere Abrechnung nach einer jüngeren, bleiben ihre Umsätze zuordenbar, und die Hilfsbuchung „Vortrag schon gebucht“ hebt ihre Summe auf, weil die jüngere deren Saldo schon enthält. Die Hilfsbuchung gibt es bei Amazon nicht, sie gehört zu keiner Rechnung.
+Importierst du eine ältere Abrechnung nach einer jüngeren, bleiben ihre Umsätze zuordenbar, und die Hilfsbuchung „Vortrag schon gebucht“ hebt ihre Summe auf, weil die jüngere deren Saldo schon enthält. Die Hilfsbuchung legt Haben selbst an: Bei Amazon gibt es dazu keine Zeile, und sie gehört zu keiner Rechnung.
 
 So steht das Konto in jeder Reihenfolge auf dem Gesamtsaldo der jüngsten Abrechnung, bis auf die Kursdifferenz. Der Abruf lädt nach Zeitraum, älteste zuerst; die Hilfsbuchung entsteht dort nur, wenn schon eine jüngere Abrechnung aus einer Datei im Konto liegt.
 
@@ -118,3 +118,9 @@ Abruf und Dateiimport lesen denselben Report gleich und erkennen schon vorhanden
 ### Grenzen
 
 Die Originaldatei legt Haben nicht im Archiv ab; sie bleibt in Seller Central abrufbar. Ob Amazon die Rolle für eine private App freigibt, entscheidet Amazon.
+
+## Danach
+
+- [Was jeder Import übernimmt](bank-zahlungsdienstleister.md#was-der-import-übernimmt) (nur Euro, Amazon rechnet GBP, PLN und SEK um)
+- [Zahlungen und Gebühren zuordnen](bank-gebuehren.md)
+- [Auszahlungen und Saldo](bank-auszahlungen.md)

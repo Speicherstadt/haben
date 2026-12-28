@@ -92,3 +92,9 @@ Ist eine solche Zeile eine Gutschrift, lässt sie sich der Gebührenrechnung nic
 - **Umsatzsteuer auf Gebühren:** noch nicht an einem echten Verlauf geprüft.
 - **Rechnungen:** Der Abruf legt keine Rechnungen an Kunden an.
 - **Rechte:** Ob Etsy die Rechte für deine App freigibt, entscheidet Etsy.
+
+## Danach
+
+- [Was jeder Import übernimmt](bank-zahlungsdienstleister.md#was-der-import-übernimmt) (nur Zeilen in Euro)
+- [Zahlungen und Gebühren zuordnen](bank-gebuehren.md)
+- [Auszahlungen und Saldo](bank-auszahlungen.md)

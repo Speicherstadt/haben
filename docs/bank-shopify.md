@@ -17,6 +17,8 @@ Shopify nennt Auszahlungen nicht als eigene Zeile: Haben bildet je ausgezahlter 
 
 Den Eingang auf der Bank verbindet Haben mit allen Teilen derselben Auszahlungs-ID, wenn sie zusammen genau den Eingang ergeben. Fehlt ein Teil noch, etwa weil der Export des Vormonats fehlt, gibt es keinen Vorschlag ([Auszahlungen](bank-auszahlungen.md#auszahlungen)).
 
-## Gebühren
+## Danach
 
-Die Gebühren von Shopify fallen meist unter § 13b und brauchen einen Beleg. Wie du sie buchst: [Zahlungen und Gebühren zuordnen](bank-gebuehren.md).
+- [Was jeder Import übernimmt](bank-zahlungsdienstleister.md#was-der-import-übernimmt) (nur abgeschlossene Zeilen in Euro)
+- [Zahlungen und Gebühren zuordnen](bank-gebuehren.md)
+- [Auszahlungen und Saldo](bank-auszahlungen.md)

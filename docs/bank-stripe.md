@@ -66,3 +66,9 @@ Nur für Entwicklung und Vorführung: Mit [`STRIPE_ALLOW_TEST_KEYS`](installatio
 - **Eigenes Konto:** Testdaten kommen immer in ein eigenes Konto; Haben legt es beim ersten Verbinden an. Dateien nimmt es nicht an.
 - **Kein Wechsel:** Eine Verbindung wechselt nicht zwischen Testmodus und Livemodus. Lege für den anderen Schlüssel eine eigene an.
 - **Ohne die Variable** ruft Haben mit einem gespeicherten Testschlüssel nichts mehr ab.
+
+## Danach
+
+- [Was jeder Import übernimmt](bank-zahlungsdienstleister.md#was-der-import-übernimmt) (nur abgeschlossene Zeilen in Euro)
+- [Zahlungen und Gebühren zuordnen](bank-gebuehren.md)
+- [Auszahlungen und Saldo](bank-auszahlungen.md)

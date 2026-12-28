@@ -12,21 +12,23 @@ Eine Auszahlung auf der Bank entspricht dann vielen Rechnungen abzüglich vieler
 
 ## Dein Anbieter
 
-| Anbieter | Export beim Anbieter | Abruf |
-| --- | --- | --- |
-| [PayPal](bank-paypal.md) | Aktivitäten als CSV | [über die API](bank-paypal.md#paypal-umsätze-über-die-api) |
-| [Stripe](bank-stripe.md) | Saldenverlauf mit [zwei zusätzlichen Spalten](bank-stripe.md#export-von-stripe) | [über die API](bank-stripe.md#stripe-umsätze-über-die-api) |
-| [Shopify Payments](bank-shopify.md) | Transaktionen | – |
-| [eBay](bank-ebay.md) | Transaktionsbericht im Verkäufer-Cockpit Pro | [über die API](bank-ebay.md#ebay-umsätze-über-die-api) |
-| [Etsy](bank-etsy.md) | Monatliche Abrechnungen | [Zahlungsverlauf über die API](bank-etsy.md#etsy-zahlungsverlauf-über-die-api) |
-| [Amazon](bank-amazon.md) | Settlement Report im Format V2 im Seller Central | [über die SP-API](bank-amazon.md#amazon-abrechnungen-über-die-sp-api) |
-| [Google Play, App Store](bank-app-stores.md) | kein Import | [Finanzberichte](bank-app-stores.md) |
-| SumUp, **Anderer Zahlungsdienstleister** | kein Import, die Einrichtung legt nur das Konto an; Umsätze [von Hand](bank-von-hand.md) | – |
+<a id="google-play-und-app-store"></a>
+
+| Anbieter | So kommen die Umsätze |
+| --- | --- |
+| [PayPal](bank-paypal.md) | CSV der Aktivitäten oder [über die API](bank-paypal.md#paypal-umsätze-über-die-api) |
+| [Stripe](bank-stripe.md) | Saldenverlauf mit [zwei zusätzlichen Spalten](bank-stripe.md#export-von-stripe) oder [über die API](bank-stripe.md#stripe-umsätze-über-die-api) |
+| [Shopify Payments](bank-shopify.md) | Export der Transaktionen |
+| [eBay](bank-ebay.md) | Transaktionsbericht im Verkäufer-Cockpit Pro oder [über die API](bank-ebay.md#ebay-umsätze-über-die-api) |
+| [Etsy](bank-etsy.md) | Monatliche Abrechnungen oder [Zahlungsverlauf über die API](bank-etsy.md#etsy-zahlungsverlauf-über-die-api) |
+| [Amazon](bank-amazon.md) | Settlement Report im Format V2 im Seller Central oder [über die SP-API](bank-amazon.md#amazon-abrechnungen-über-die-sp-api) |
+| [Google Play, App Store](bank-app-stores.md) | [Finanzberichte](bank-app-stores.md), kein Dateiimport |
+| SumUp, **Anderer Zahlungsdienstleister** | [von Hand](bank-von-hand.md); die Einrichtung legt nur das Konto an |
 
 ## Konto anlegen und importieren
 
 > [!WARNING]
-> Importierte und abgerufene Umsätze lassen sich nicht löschen. Nimm für einen Zeitraum nur einen Weg: Exportdatei oder Abruf.
+> Importierte und abgerufene Umsätze lassen sich nicht löschen. Bevor du für denselben Zeitraum Exportdatei und Abruf nutzt, lies die Seite deines Anbieters: [Amazon](bank-amazon.md#datei-und-abruf-zusammen) erkennt vorhandene Umsätze, [Stripe](bank-stripe.md#stripe-umsätze-über-die-api) nur mit dem aktuellen Export; sonst nimm nur einen Weg.
 
 1. Unter **Einstellungen › Bank** **Konten hinzufügen › Zahlungsdienstleister hinzufügen** wählen, dann den Anbieter in der Combobox suchen und übernehmen.
 
@@ -58,7 +60,7 @@ Im Feld **Sachkonto** wählst du stattdessen ein Bank-Sachkonto (SKR03 1201 bis 
 
 Jede Zeile des Exports wird zu bis zu zwei Umsätzen: dem Bruttobetrag (Kundenzahlung, Erstattung, Auszahlung) und der einbehaltenen Gebühr. Nur abgeschlossene Zeilen in Euro werden übernommen; die übrigen meldet Haben.
 
-Was je Anbieter dazukommt, etwa bei [Amazon in fremder Währung](bank-amazon.md#amazoncouk-pl-und-se), steht auf seiner Seite.
+Ausnahme: [Amazon in fremder Währung](bank-amazon.md#amazoncouk-pl-und-se) rechnet Haben um.
 
 ## Danach
 
