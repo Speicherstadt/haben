@@ -14,14 +14,14 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
   });
 
   /** Gebuchter Beleg über den Kauf einer Anlage oder nachträgliche Kosten an `assetId` */
-  async function purchase(net: number, documentDate: string, assetId?: string) {
-    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 10, 92, assetId ? 38 : 39]);
+  async function purchase(net: number, documentDate: string, { assetId, taxRate = 1900 }: { assetId?: string; taxRate?: number } = {}) {
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 10, 92, assetId ? 38 : 39, taxRate / 100]);
     const document = await documents.uploadDocument(actor, { bytes, filename: "rechnung.jpg" });
     await documents.updateDocument(actor, document.id, {
       ...{ supplierName: "Autohaus GmbH", supplierUstId: "", invoiceNumber: "K-1", documentDate, dueDate: null, payment: "bank", note: "" },
       asset: { name: "Kombi", kind: "kfz", method: "linear", usefulLifeMonths: 72, ...(assetId ? { assetId } : {}) },
       amounts: [],
-      positions: [{ category: "anlage", taxRate: 1900, net, description: "Kombi", assetNumber: null }],
+      positions: [{ category: "anlage", taxRate, net, description: "Kombi", assetNumber: null }],
     });
     await documents.bookDocument(actor, document.id);
     return document.id;
@@ -85,7 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     await reset();
     const asset = await m.books.createAsset(actor, kombiAsset);
     const { id } = await vehicle("Kombi", { assetId: asset.id });
-    await purchase(600_000, "2026-02-10", asset.id);
+    await purchase(600_000, "2026-02-10", { assetId: asset.id });
 
     // AfA (36.000 € + 6.000 €) ÷ 72 × 3 = 1.750 €; Umsatzsteuer: Februar und März je 6.000 € ÷ 60 = 200 €, mit Kauf 1.800 € dazu
     expect(await m.log.previewPrivateUse(quarter(id), today)).toMatchObject({ depreciation: 175_000, acquisition: 200_000 });
@@ -163,9 +163,14 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
       const [row] = await m.db.db.select().from(m.db.schema.vehicles).where(eq(m.db.schema.vehicles.id, id));
       return (await m.log.privateUseOverview(row!, 2026, today))?.inputVat;
     };
-    const documentId = await purchase(3_600_000, "2026-01-10");
-    const [bought] = await m.sql`select id from assets where document_id = ${documentId}`;
-    expect(await inputVat((await vehicle("Van", { assetId: bought!.id as string })).id)).toBe(true);
+    for (const [name, taxRate, expected] of [
+      ["Van", 1900, true],
+      ["Privatkauf", 0, false],
+    ] as const) {
+      const documentId = await purchase(3_600_000, "2026-01-10", { taxRate });
+      const [bought] = await m.sql`select id from assets where document_id = ${documentId}`;
+      expect(await inputVat((await vehicle(name, { assetId: bought!.id as string })).id)).toBe(expected);
+    }
 
     const asset = await m.books.createAsset(actor, kombiAsset);
     const { id } = await vehicle("Kombi", { assetId: asset.id });
@@ -173,7 +178,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     await book(quarter(id));
     expect(await inputVat(id)).toBe(true);
     // Mit nachträglichen Kosten sagt der gebuchte Betrag nichts mehr über den Kauf
-    await purchase(600_000, "2026-04-10", asset.id);
+    await purchase(600_000, "2026-04-10", { assetId: asset.id });
     expect(await inputVat(id)).toBeNull();
   });
 });

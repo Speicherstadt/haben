@@ -8,6 +8,7 @@ import {
   type PrivatanteilEingabe,
   privatanteilFehler,
   privatanteilRechnung,
+  sonderfaelleKurz,
   zeigtSonderfaelle,
 } from "./-fahrtenbuch-privatanteil-eingabe.ts";
 import { privatanteilFuer, stornoFakten, vorschauFakten, vorschauHinweise } from "./-fahrtenbuch-privatanteil-vorschau.ts";
@@ -110,8 +111,8 @@ describe("mitZeitraum", () => {
 
   it("behält die Kosten zwischen Monaten und Quartalen, nicht zwischen Zeitraum und Jahr", () => {
     expect(mitZeitraum(eingabe({ month: 41, costs }), 42)).toMatchObject({ month: 42, costs });
-    expect(mitZeitraum(eingabe({ month: 42, costs }), 45)).toMatchObject({ month: 45, costs: {} });
-    expect(mitZeitraum(eingabe({ month: 45, costs }), 42)).toMatchObject({ month: 42, costs: {} });
+    expect(mitZeitraum(eingabe({ month: 42, costs }), 45)).toEqual(eingabe({ month: 45, costs: {} }));
+    expect(mitZeitraum(eingabe({ month: 45, costs }), 42)).toEqual(eingabe({ month: 42, costs: {} }));
   });
 });
 
@@ -122,6 +123,16 @@ describe("zeigtSonderfaelle", () => {
     expect(zeigtSonderfaelle(eingabe(), anlage)).toBe(false);
     expect(zeigtSonderfaelle(eingabe({ costShare: 5_000 }), anlage)).toBe(true);
     expect(zeigtSonderfaelle(eingabe(), { ...anlage, postings: [gebucht(41, { leasingWithVat: 30_000 })] })).toBe(true);
+  });
+});
+
+describe("sonderfaelleKurz", () => {
+  it("nennt eingeklappt, was gesetzt ist: Raten, auch vorgeschlagene, und den gekürzten Ansatz", () => {
+    const kurz = (mehr: Partial<PrivatanteilEingabe>, o = uebersicht({ hasAsset: true })) => sonderfaelleKurz(eingabe(mehr), o).replaceAll("\u00a0", " ");
+    expect(kurz({})).toBe("");
+    expect(kurz({ costs: { leasingWithVat: "300", leasingWithoutVat: "abc" } })).toBe("Leasingraten 300,00 €");
+    expect(kurz({ costShare: 2_500, costs: { leasingWithoutVat: "300" } })).toBe("Leasingraten 300,00 €, Zu einem Viertel");
+    expect(kurz({ month: 45 }, uebersicht({ postings: [gebucht(41, { leasingWithVat: 30_000 })] }))).toBe("Leasingraten 300,00 €");
   });
 });
 
@@ -167,10 +178,12 @@ describe("was an den Server geht", () => {
 
   it("schickt den Gesellschafter nur in der GbR mit", () => {
     const e = eingabe({ gbrPartnerNumber: 2, note: " Kontenliste " });
-    expect(privatanteilBuchung("kombi", e, uebersicht())).not.toHaveProperty("gbrPartnerNumber");
-    expect(privatanteilBuchung("kombi", e, uebersicht({ gbrPartners: [{ number: 2, name: "Testperson B" }] }))).toMatchObject({
+    const shown = { withdrawal: 20_000, vatBase: 20_000, vat: 3_800 };
+    expect(privatanteilBuchung("kombi", e, uebersicht(), shown)).not.toHaveProperty("gbrPartnerNumber");
+    expect(privatanteilBuchung("kombi", e, uebersicht({ gbrPartners: [{ number: 2, name: "Testperson B" }] }), shown)).toMatchObject({
       gbrPartnerNumber: 2,
       note: "Kontenliste",
+      shown,
     });
   });
 });

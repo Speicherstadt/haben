@@ -1,6 +1,6 @@
-import { amountError, type CarCostShare, type Cents, formatDecimal, parseEuro, type TripLogCosts, ZM_JAHR } from "@haben/core";
+import { amountError, CAR_COST_SHARES, type CarCostShare, type Cents, formatDecimal, formatEuro, parseEuro, type TripLogCosts, ZM_JAHR } from "@haben/core";
 import { MAX_COST } from "../../lib/fahrtenbuch.ts";
-import type { PrivateUseInput, PrivateUseOverview, PrivateUsePostingInput } from "../../server/modules/fahrtenbuch/index.ts";
+import type { PrivateUseInput, PrivateUseOverview, PrivateUsePlan, PrivateUsePostingInput } from "../../server/modules/fahrtenbuch/index.ts";
 
 /* Formular „Privatanteil buchen“ (#1092): womit es beginnt, was darin fehlt und was an den Server geht */
 
@@ -16,6 +16,12 @@ export interface PrivatanteilEingabe {
   note: string;
   gbrPartnerNumber: number | undefined;
 }
+
+/** Wie viel von AfA und Leasingraten zählt (Elektro- und Hybridautos) */
+export const ANSAETZE = CAR_COST_SHARES.map((value) => ({
+  value: String(value),
+  label: { 10000: "In voller Höhe", 5000: "Zur Hälfte", 2500: "Zu einem Viertel" }[value],
+}));
 
 const gueltige = ({ postings }: PrivateUseOverview) => postings.filter((p) => !p.reversedOn);
 
@@ -64,6 +70,13 @@ function betrag(text: string): Cents | null {
   return cents !== null && cents >= 0 && cents <= MAX_COST ? cents : null;
 }
 
+/** Was unter „Leasing, Elektro und Hybrid“ gesetzt ist, für die Überschrift des eingeklappten Bereichs */
+export function sonderfaelleKurz(eingabe: PrivatanteilEingabe, overview: PrivateUseOverview): string {
+  const raten = (["leasingWithVat", "leasingWithoutVat"] as const).reduce((s, feld) => s + (betrag(kostenText(eingabe, feld, overview)) ?? 0), 0);
+  const ansatz = eingabe.costShare === 10_000 ? undefined : ANSAETZE.find((a) => a.value === String(eingabe.costShare))?.label;
+  return [raten > 0 && `Leasingraten ${formatEuro(raten)}`, ansatz].filter(Boolean).join(", ");
+}
+
 export function privatanteilFehler(eingabe: PrivatanteilEingabe, overview: PrivateUseOverview) {
   const kosten = (feld: CostField) =>
     betrag(kostenText(eingabe, feld, overview)) === null ? amountError("die Kosten als positiven Betrag", 45_000, { optional: true }) : null;
@@ -96,11 +109,18 @@ export function privatanteilRechnung(vehicleId: string, eingabe: PrivatanteilEin
   };
 }
 
-export function privatanteilBuchung(vehicleId: string, eingabe: PrivatanteilEingabe, overview: PrivateUseOverview): PrivateUsePostingInput {
+/** Die Buchung mit den Beträgen der Rückfrage (`shown`): Hat sich seitdem etwas geändert, lehnt der Server ab */
+export function privatanteilBuchung(
+  vehicleId: string,
+  eingabe: PrivatanteilEingabe,
+  overview: PrivateUseOverview,
+  shown: PrivateUsePlan["posting"],
+): PrivateUsePostingInput {
   const { note, gbrPartnerNumber } = eingabe;
   return {
     ...privatanteilRechnung(vehicleId, eingabe, overview),
     note: note.trim(),
+    shown,
     ...(overview.gbrPartners && gbrPartnerNumber ? { gbrPartnerNumber } : {}),
   };
 }

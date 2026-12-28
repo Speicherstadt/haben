@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { actor, balances, book, kombiAsset, m, noCosts, privateUseTestbed, quarter, reset, today, vehicle } from "./test-private-use.ts";
+import { actor, changeMarchTrip, balances, book, kombiAsset, m, noCosts, privateUseTestbed, quarter, reset, today, vehicle } from "./test-private-use.ts";
 
 /* Privatanteil nach dem Fahrtenbuch buchen, ausgleichen und stornieren (#1092) mit Postgres, alle Angaben erfunden */
 
@@ -102,6 +102,19 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil laut Fahrtenbuch (Postgres)", ()
       await expect(m.log.bookPrivateUse(actor, quarter(id, { month: 42 }), "2026-06-29")).rejects.toThrow("ab dem 30.06.2026");
       await m.log.bookPrivateUse(actor, quarter(id, { month: 42 }), "2026-06-30");
       expect(await m.sql`select count(*)::int as n from trip_log_postings`).toEqual([{ n: 2 }]);
+    });
+
+    it("bucht nur, was die Rückfrage gezeigt hat", async () => {
+      await reset();
+      const { id } = await vehicle();
+      const { posting: shown } = await m.log.previewPrivateUse(quarter(id), today);
+      // Ein zweiter Tab ändert inzwischen eine Fahrt
+      await changeMarchTrip(id);
+      await expect(book(quarter(id, { shown }))).rejects.toThrow("seit dem Berechnen geändert");
+      expect(await balances()).toEqual({});
+      const { posting: now } = await m.log.previewPrivateUse(quarter(id), today);
+      expect(now.withdrawal).toBe(shown.withdrawal / 2);
+      await book(quarter(id, { shown: now }));
     });
 
     it("gleichzeitig zweimal gebucht entsteht nur eine Buchung", async () => {

@@ -25,8 +25,12 @@ export const privateUseSchema = z.object({
 });
 export type PrivateUseInput = z.infer<typeof privateUseSchema>;
 
+const amount = z.number().int();
+
 export const privateUsePostingSchema = privateUseSchema.extend({
   note: z.string().trim().min(1, "Trag ein, woher die Kosten stammen.").max(MAX_TEXT, `Höchstens ${MAX_TEXT} Zeichen.`),
   gbrPartnerNumber: gbrPartnerNumberSchema.optional(),
+  /** Beträge, die die Rückfrage gezeigt hat; ohne Angabe werden sie nicht verglichen */
+  shown: z.object({ withdrawal: amount, vatBase: amount, vat: amount }).optional(),
 });
 export type PrivateUsePostingInput = z.infer<typeof privateUsePostingSchema>;

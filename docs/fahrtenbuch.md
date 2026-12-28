@@ -62,13 +62,13 @@ Oben wählst du Monat, Quartal, Wirtschaftsjahr oder **Von–bis**. Haben zeigt 
 
 Führst du für ein betriebliches Fahrzeug ein Fahrtenbuch, kannst du statt der [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen) den privaten Teil der tatsächlichen Kosten als Entnahme ansetzen ([§ 6 Abs. 1 Nr. 4 Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Das geht im Einzelunternehmen und in der GbR; in GmbH und UG ist die private Nutzung Arbeitslohn.
 
-1. Klick auf der Karte **Privatanteil** auf **Privatanteil buchen** und wähl den Zeitraum. Er ist so lang wie deine Voranmeldung und lässt sich ab seinem letzten Tag buchen, wenn darin private Kilometer stehen. Gibst du keine Voranmeldungen ab, buchst du nur das Jahr. Ein anderes Jahr wählst du oben auf der Seite.
+1. Klick auf der Karte **Privatanteil** auf **Privatanteil buchen** und wähl den Zeitraum. Er ist so lang wie deine Voranmeldung und lässt sich ab seinem letzten Tag buchen, wenn darin private Kilometer stehen. Gibst du keine Voranmeldungen ab, etwa als Kleinunternehmer, buchst du nur das Jahr. Ein anderes Jahr wählst du oben auf der Seite.
 2. Trag die Kosten des Fahrzeugs in diesem Zeitraum ein, getrennt nach Kosten mit und ohne Vorsteuer. Haben sucht sie nicht selbst zusammen; die Summen findest du etwa unter **Konten**. Kosten nur für Privatfahrten, etwa Maut im Urlaub, lässt du weg und buchst sie ganz als Privatentnahme; außergewöhnliche Kosten, etwa nach einem Unfall, ordnest du ebenso vorab der privaten oder betrieblichen Nutzung zu.
-3. Ist eine Anlage verknüpft, fragt Haben **Beim Kauf Vorsteuer gezogen**; mit einem Beleg zur Anlage ist die Antwort vorbelegt.
+3. Ist eine Anlage verknüpft, fragt Haben **Beim Kauf Vorsteuer gezogen**, außer bei Kleinunternehmern; mit einem Beleg zur Anlage ist die Antwort vorbelegt.
 4. Leasingraten und den Ansatz bei Elektro- und bestimmten Hybridautos, angeschafft 2019 bis 2030, trägst du unter **Leasing, Elektro und Hybrid** ein. Ob die Hälfte oder ein Viertel gilt, prüft Haben nicht.
 5. Schreib unter **Herkunft der Kosten** dazu, woher die Summen stammen. Die Notiz bleibt mit der Buchung gespeichert.
 6. In der GbR wählst du den Gesellschafter, der das Fahrzeug privat nutzt. Die Entnahme zählt dann auf seinem [Kapitalkonto](gbr-kapitalkonten.md).
-7. **Berechnen** zeigt dir die Beträge. Gebucht wird erst mit **Buchen**.
+7. **Berechnen** zeigt dir die Beträge. Gebucht wird erst mit **Buchen**. Ändert sich bis dahin eine Fahrt, etwa in einem zweiten Tab, bucht Haben nichts, und du berechnest neu.
 
 Haben rechnet mit den privaten Kilometern geteilt durch alle Kilometer des Zeitraums. Kilometer ohne Aufzeichnung zählen als privat. Fehlen Einträge am Anfang oder Ende des Zeitraums, weist Haben vor dem Buchen darauf hin.
 

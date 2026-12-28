@@ -35,6 +35,12 @@ async function withCostCenters(tx: Tx, { assetId }: Vehicle, lines: readonly Pos
   return lines.map((line) => (line.account === privateAccount ? line : { ...line, ...centers }));
 }
 
+/** Hat sich seit der Rückfrage etwas geändert, etwa eine Fahrt in einem zweiten Tab, bucht Haben nichts */
+function assertShown({ posting }: PrivateUsePlan, shown: PrivateUsePostingInput["shown"]): void {
+  if (!shown || (posting.withdrawal === shown.withdrawal && posting.vatBase === shown.vatBase && posting.vat === shown.vat)) return;
+  throw new TripLogError("Der Privatanteil hat sich seit dem Berechnen geändert, etwa durch eine Fahrt. Gebucht wurde nichts. Berechne ihn noch einmal.");
+}
+
 export async function bookPrivateUse(actor: string, input: PrivateUsePostingInput, today: string): Promise<{ id: string }> {
   const values = privateUsePostingSchema.parse(input);
   return withActor(actor, async (tx) => {
@@ -42,6 +48,7 @@ export async function bookPrivateUse(actor: string, input: PrivateUsePostingInpu
     await lockReference(tx, vehicle);
     const books = await openBooks(tx);
     const plan = await privateUsePlan(tx, vehicle, values, today);
+    assertShown(plan, values.shown);
     const gbrPartnerNumber = await gbrPartnerForPosting(tx, books.rechtsform === "gbr", values.gbrPartnerNumber);
     const entryId = await post(tx, books, {
       date: plan.date,

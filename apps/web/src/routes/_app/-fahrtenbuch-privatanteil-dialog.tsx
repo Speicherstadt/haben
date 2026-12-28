@@ -1,4 +1,4 @@
-import { CAR_COST_SHARES, type CarCostShare, isZmJahr, type TripLogCosts, type VatPeriod } from "@haben/core";
+import { type CarCostShare, isZmJahr, type TripLogCosts, type VatPeriod } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
@@ -17,6 +17,7 @@ import { bookPrivateUseFn, previewPrivateUseFn } from "../../server/functions/fa
 import type { PrivateUseOverview, PrivateUsePlan } from "../../server/modules/fahrtenbuch/index.ts";
 import type { Fahrzeug } from "./-fahrtenbuch-fahrzeug.tsx";
 import {
+  ANSAETZE,
   fragtNachKauf,
   kostenText,
   mitZeitraum,
@@ -25,6 +26,7 @@ import {
   type PrivatanteilEingabe,
   privatanteilFehler,
   privatanteilRechnung,
+  sonderfaelleKurz,
   zeigtSonderfaelle,
 } from "./-fahrtenbuch-privatanteil-eingabe.ts";
 import { privatanteilFuer, vorschauFakten, vorschauHinweise, zeitraumName } from "./-fahrtenbuch-privatanteil-vorschau.ts";
@@ -49,11 +51,6 @@ const LEASINGRATEN: Kosten = [
 /** Für Kleinunternehmer, deren Kosten nie Vorsteuer enthalten */
 const LAUFENDE_KOSTEN_BRUTTO: Kosten = [{ feld: "runningWithoutVat", label: "Laufende Kosten, brutto (€)" }];
 const LEASINGRATEN_BRUTTO: Kosten = [{ feld: "leasingWithoutVat", label: "Leasingraten, brutto (€)" }];
-
-const ANSAETZE = CAR_COST_SHARES.map((value) => ({
-  value: String(value),
-  label: { 10000: "In voller Höhe", 5000: "Zur Hälfte", 2500: "Zu einem Viertel" }[value],
-}));
 
 const VORSTEUER = [
   { value: "ja", label: "Ja" },
@@ -100,9 +97,14 @@ function Sonderfaelle(felder: FelderProps) {
   const { eingabe, aendern, error, overview } = felder;
   const [offen, setOffen] = useState(() => zeigtSonderfaelle(eingabe, overview));
   const fehler = LEASINGRATEN.some(({ feld }) => error(feld));
-  const kurz = eingabe.costShare !== 10_000 && ANSAETZE.find((a) => a.value === String(eingabe.costShare))?.label;
   return (
-    <EinklappAbschnitt id="privatanteil-sonderfaelle" titel="Leasing, Elektro und Hybrid" kurz={kurz} offen={offen || fehler} onOffen={setOffen}>
+    <EinklappAbschnitt
+      id="privatanteil-sonderfaelle"
+      titel="Leasing, Elektro und Hybrid"
+      kurz={sonderfaelleKurz(eingabe, overview)}
+      offen={offen || fehler}
+      onOffen={setOffen}
+    >
       <Betraege {...felder} kosten={overview.withVat ? LEASINGRATEN : LEASINGRATEN_BRUTTO} />
       <Field
         label="AfA und Leasingraten zählen"
@@ -184,18 +186,20 @@ function Eingabefelder(felder: FelderProps) {
   );
 }
 
-/** Privatanteil eines Zeitraums eingeben, rechnen lassen und nach der Rückfrage buchen */
-export function PrivatanteilDialog({
-  fahrzeug,
-  overview,
-  onClose,
-  onDone,
-}: {
+type DialogProps = {
   fahrzeug: Fahrzeug;
   overview: PrivateUseOverview;
   onClose: () => void;
   onDone: (meldung: string) => Promise<void>;
-}) {
+};
+
+/**
+ * Privatanteil eines Zeitraums eingeben, rechnen lassen und nach der Rückfrage buchen. Fahrzeug und Jahr stehen in der
+ * Adresse: Wechseln sie mit „Zurück“ im Browser hinter dem offenen Dialog, beginnt er neu.
+ */
+export const PrivatanteilDialog = (props: DialogProps) => <Formular key={`${props.fahrzeug.id}-${props.overview.year}`} {...props} />;
+
+function Formular({ fahrzeug, overview, onClose, onDone }: DialogProps) {
   const preview = useServerFn(previewPrivateUseFn);
   const book = useServerFn(bookPrivateUseFn);
   const { busy, notice, run } = useAction();
@@ -212,9 +216,9 @@ export function PrivatanteilDialog({
     void run(async () => setVorschau({ plan: await preview({ data: privatanteilRechnung(fahrzeug.id, eingabe, overview) }), eingabe }));
   }
 
-  function buchen(gerechnet: PrivatanteilEingabe) {
+  function buchen({ plan, eingabe: gerechnet }: NonNullable<typeof vorschau>) {
     void run(async () => {
-      await book({ data: privatanteilBuchung(fahrzeug.id, gerechnet, overview) });
+      await book({ data: privatanteilBuchung(fahrzeug.id, gerechnet, overview, plan.posting) });
       await onDone(`${privatanteilFuer({ year: overview.year, month: gerechnet.month })} gebucht.`);
     });
   }
@@ -248,7 +252,7 @@ export function PrivatanteilDialog({
             overview.gbrPartners?.find((p) => p.number === vorschau.eingabe.gbrPartnerNumber)?.name,
           )}
           confirmLabel="Buchen"
-          onConfirm={() => buchen(vorschau.eingabe)}
+          onConfirm={() => buchen(vorschau)}
           onClose={() => setVorschau(null)}
           fokusDanach={absenden}
         >

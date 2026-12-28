@@ -96,6 +96,16 @@ export async function vehicle(name = "Kombi", { assetId = null, leasedVehicleId 
   return { id, values };
 }
 
+/** Storniert die Privatfahrt im März und trägt sie zur Hälfte als betriebliche ein: 1.000 statt 2.000 km privat */
+export async function changeMarchTrip(vehicleId: string) {
+  const [march] = await m.sql`select id from trips where vehicle_id = ${vehicleId} and start_km = 8000`;
+  await m.log.reverseTrip(actor, march!.id as string);
+  const day = { vehicleId, startDate: "2026-03-20", endDate: "2026-03-20" };
+  const business = { kind: "betrieblich" as const, destination: "Musterstadt", detour: "", purpose: "Workshop", partner: "Kunde A" };
+  await m.log.createTrip(actor, { ...day, ...business, startKm: 8_000, endKm: 9_000 }, today);
+  await m.log.createTrip(actor, { ...day, kind: "privat", startKm: 9_000, endKm: 10_000 }, today);
+}
+
 export const noCosts = { runningWithVat: 0, runningWithoutVat: 0, leasingWithVat: 0, leasingWithoutVat: 0 };
 /** Erstes Quartal mit 4.000 € Kosten mit und 1.000 € ohne Vorsteuer */
 export const quarter = (vehicleId: string, more: Partial<PrivateUsePostingInput> = {}): PrivateUsePostingInput => ({

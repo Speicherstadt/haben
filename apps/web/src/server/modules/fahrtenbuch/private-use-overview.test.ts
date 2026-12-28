@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { actor, book, kombiAsset, m, noCosts, onePercent, privateUseTestbed, quarter, reset, today, vehicle } from "./test-private-use.ts";
+import { actor, book, changeMarchTrip, kombiAsset, m, noCosts, onePercent, privateUseTestbed, quarter, reset, today, vehicle } from "./test-private-use.ts";
 
 /* Was Karte und Formular zum Privatanteil zeigen (#1092), alle Angaben erfunden */
 
@@ -43,15 +43,50 @@ describe.skipIf(!testDatabaseUrl)("Übersicht zum Privatanteil (Postgres)", () =
     await book(quarter(id, { month: 3 }));
     const changed = async () => (await overview(id))!.postings.map(({ month, kmChanged }) => ({ month, kmChanged }));
     expect(await changed()).toEqual([{ month: 3, kmChanged: false }]);
-    const [march] = await m.sql`select id from trips where start_km = 8000`;
-    await m.log.reverseTrip(actor, march!.id as string);
-    const day = { startDate: "2026-03-20", endDate: "2026-03-20" };
-    const split = { vehicleId: id, ...day, kind: "betrieblich" as const, destination: "Musterstadt", detour: "", purpose: "Workshop", partner: "Kunde A" };
-    await m.log.createTrip(actor, { ...split, startKm: 8_000, endKm: 9_000 }, today);
-    await m.log.createTrip(actor, { vehicleId: id, ...day, kind: "privat", startKm: 9_000, endKm: 10_000 }, today);
+    await changeMarchTrip(id);
     expect(await changed()).toEqual([{ month: 3, kmChanged: true }]);
     await book(quarter(id, { month: 45, costs: { ...noCosts, runningWithVat: 900_000 } }));
     expect((await changed()).every(({ kmChanged }) => !kmChanged)).toBe(true);
+    // Nach dem Ausgleich meldet es das Jahr, nach dessen Storno wieder der März, eine stornierte Buchung nie
+    await m.log.createTrip(actor, { vehicleId: id, startDate: "2026-07-01", endDate: "2026-07-01", kind: "privat", startKm: 14_000, endKm: 14_500 }, today);
+    expect(await changed()).toEqual([
+      { month: 45, kmChanged: true },
+      { month: 3, kmChanged: false },
+    ]);
+    const [year, period] = (await overview(id))!.postings;
+    await m.log.reversePrivateUse(actor, year!.id);
+    expect(await changed()).toEqual([
+      { month: 45, kmChanged: false },
+      { month: 3, kmChanged: true },
+    ]);
+    await m.log.reversePrivateUse(actor, period!.id);
+    expect((await changed()).every(({ kmChanged }) => !kmChanged)).toBe(true);
+  });
+
+  it("nennt den Ausgleich nur, solange Jahr und Zeiträume beide gelten, und den Storno am deutschen Tag", async () => {
+    await reset();
+    const { id } = await vehicle();
+    const states = async () => (await overview(id))!.postings.map(({ month, isSettlement, settledByYear }) => [month, isSettlement, settledByYear]);
+    const yearInput = quarter(id, { month: 45, costs: { ...noCosts, runningWithVat: 900_000 } });
+    const first = await book(quarter(id));
+    await m.log.reversePrivateUse(actor, first.id);
+    const whole = await book(yearInput);
+    // Das Quartal ist storniert: Das Jahr hat alles gebucht, nicht nur den Unterschied
+    expect(await states()).toEqual([
+      [45, false, false],
+      [41, false, false],
+    ]);
+    await m.log.reversePrivateUse(actor, whole.id);
+    await book(quarter(id));
+    await book(quarter(id, { month: 42 }));
+    expect((await states()).map(([month, isSettlement]) => [month, isSettlement])).toEqual([42, 41, 45, 41].map((month) => [month, false]));
+
+    // 23:30 Uhr UTC ist in Deutschland schon der nächste Tag
+    await m.sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update trip_log_postings set created_at = '2027-01-10T23:30:00Z' where reverses_id = ${whole.id}`;
+    });
+    expect((await overview(id))!.postings.find((p) => p.month === 45)?.reversedOn).toBe("2027-01-11");
   });
 
   it("nennt die 1-%-Regel als Hindernis und die Gesellschafter der GbR", async () => {
@@ -64,11 +99,11 @@ describe.skipIf(!testDatabaseUrl)("Übersicht zum Privatanteil (Postgres)", () =
     expect(result?.problem).toContain("1-%-Regel");
   });
 
-  it("fragt Kleinunternehmer nicht nach Vorsteuer und zeigt in der GmbH nichts", async () => {
+  it("bietet Kleinunternehmern nur das Jahr an, fragt sie nicht nach Vorsteuer und zeigt in der GmbH nichts", async () => {
     await reset();
     const { id } = await vehicle();
     await m.sql`update company set kleinunternehmer = true`;
-    expect((await overview(id))?.withVat).toBe(false);
+    expect(await overview(id)).toMatchObject({ withVat: false, periods: [45] });
     await m.sql`update company set rechtsform = 'gmbh', kleinunternehmer = false`;
     expect(await overview(id)).toBeNull();
   });

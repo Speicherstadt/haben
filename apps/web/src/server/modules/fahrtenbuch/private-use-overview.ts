@@ -41,7 +41,9 @@ export async function privateUseOverview(vehicle: Pick<Vehicle, "id" | "assignme
   const booked = postings.filter((p) => !p.reversedOn);
   const yearBooked = booked.some(isZmJahr);
   const worthBooking = (period: VatPeriod) => kmIn(period).total > kmIn(period).business || (isZmJahr(period) && booked.length > 0);
-  const periods: VatPeriod[] = [...filingPeriodsOfYear(frequencies, year), { year, month: ZM_JAHR }];
+  /** Als Kleinunternehmer gibt es keine Voranmeldung, auch wenn die Einstellung noch einen Zeitraum nennt */
+  const isRegular = (period: VatPeriod) => monthsOfPeriod(period).some(({ month }) => !isSmallBusiness(month));
+  const periods: VatPeriod[] = [...filingPeriodsOfYear(frequencies, year).filter(isRegular), { year, month: ZM_JAHR }];
   return {
     year,
     postings: postings.map((p) => {
@@ -62,7 +64,7 @@ export async function privateUseOverview(vehicle: Pick<Vehicle, "id" | "assignme
     periods: periods.filter((period) => periodProblem(period, booked, today) === null && worthBooking(period)).map((period) => period.month),
     problem,
     /** Nicht das ganze Jahr Kleinunternehmer: Vorsteuer und Umsatzsteuer kommen vor */
-    withVat: monthsOfPeriod({ year, month: ZM_JAHR }).some(({ month }) => !isSmallBusiness(month)),
+    withVat: isRegular({ year, month: ZM_JAHR }),
     hasAsset: vehicle.assetId !== null,
     hasReference: vehicle.assetId !== null || vehicle.leasedVehicleId !== null,
     inputVat: vehicle.assetId ? await inputVatOfPurchase(vehicle.assetId, booked) : null,
