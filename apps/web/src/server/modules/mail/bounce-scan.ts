@@ -19,7 +19,7 @@ export const MAX_REPORTS = 100;
 /** So viel liest Haben je Teil: Kopfzeilen und Status sind wenige KB groß, der Anhang der ursprünglichen Mail ist unwichtig */
 const MAX_PART_SIZE = 64 * 1024;
 
-/** So lange versucht es Haben bei einer Mail noch einmal, die der Server nicht herausgibt */
+/** Bis zu diesem Alter versucht es Haben bei einer Mail noch einmal, die der Server nicht herausgibt */
 const RETRY_MS = 24 * 60 * 60 * 1000;
 
 /** Bis wohin ein früherer Lauf den Posteingang durchgesehen hat */
@@ -122,7 +122,7 @@ async function loadReports(client: ImapFlow, uids: number[]): Promise<Readable<B
 
 /**
  * Bis wohin dieser Lauf kam. Ob eine Mail kaputt ist oder der Server sie nur gerade nicht herausgibt, sagt er nicht: Vor einer frischen
- * bleibt der Stand stehen, und der nächste Lauf versucht es noch einmal. Eine ältere übergeht Haben, sonst hielte sie die Suche auf.
+ * bleibt der Stand stehen, und der nächste Lauf versucht es noch einmal. An einer älteren geht er vorbei, sonst hielte sie die Suche auf.
  */
 async function positionAfter(client: ImapFlow, lastUid: number, refused: Readable<unknown>["refused"]): Promise<number> {
   const [first] = refused;

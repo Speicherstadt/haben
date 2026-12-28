@@ -175,10 +175,18 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
       const first = await scan();
       expect(ids(first)).toEqual(["<mail-3@testfirma.example>", "<mail-6@testfirma.example>"]);
       expect(first.lastUid).toBe(4);
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toUTCString().slice(5, 16).replaceAll(" ", "-").replace(/^0/, "");
+      expect(lines.filter((line) => line.includes(" SEARCH ")).at(-1)).toMatch(new RegExp(` SINCE 0?${yesterday}$`));
       expect(log).toHaveBeenCalledOnce();
       expect(log.mock.calls.flat().join(" ")).not.toContain("kunde.example");
       mails[2]!.old = true;
       expect((await scan(first)).lastUid).toBe(7);
+    });
+
+    it("geht nicht über Berichte hinweg, die nicht mehr in den Lauf passten", async () => {
+      const last = MAX_REPORTS + 5;
+      mails = [...Array.from({ length: last }, (_, i) => bounce(i + 1)), { ...letter(last + 1), broken: "mail" }];
+      expect((await scan()).lastUid).toBe(MAX_REPORTS);
     });
 
     it("findet Berichte, die der Server nur einmal ablehnt, beim nächsten Lauf", async () => {
