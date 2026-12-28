@@ -116,8 +116,7 @@ export async function darlehenZahlungen(q: Db | Tx = db) {
 export async function darlehenBuchung(
   tx: Tx,
   kontenrahmen: Kontenrahmen,
-  /** `wirktag`: Tag der Buchung, bei einer Wiederzuordnung nicht der des Umsatzes */
-  bank: { counterpartyName: string; bookingDate: string; wirktag: string },
+  bank: { counterpartyName: string; bookingDate: string },
   loanId: string,
   teil: DarlehenTeil,
   amount: Cents,
@@ -127,8 +126,9 @@ export async function darlehenBuchung(
   if (!loan) throw new DarlehenError("Darlehen nicht gefunden.");
   const stichtag = darlehenStichtagFehler(teil, bank.bookingDate, loan.openingDate);
   if (stichtag) throw new DarlehenError(stichtag);
-  // Eine Tilgung darf den Bestand an keinem Tag ab dem eigenen übersteigen; eine spätere Auszahlung deckt sie nicht (#325)
-  const tief = darlehenTiefstand(restschuld(loan), (await darlehenBewegungen([loan.id], tx)).get(loan.id)!, bank.wirktag);
+  // Eine Tilgung darf den Bestand an keinem Tag ab dem eigenen übersteigen; eine spätere Auszahlung deckt sie nicht (#325).
+  // Nach dem Tag der Zahlung: Eine heute richtig zugeordnete Auszahlung vom Januar deckt die Rate vom Februar
+  const tief = darlehenTiefstand(restschuld(loan), (await darlehenBewegungen([loan.id], tx, "zahlung")).get(loan.id)!, bank.bookingDate);
   const fehler = darlehenTeilFehler(teil, amount, tief.bestand, tief.tag);
   if (fehler) throw new DarlehenError(fehler);
   const zinskonto = teil === "zins" ? await eigenesZinskonto(tx, loan, kontenrahmen) : null;

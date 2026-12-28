@@ -5,7 +5,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Restlaufzeit der Darlehen aus Haben zum Bilanzstichtag (#325, § 268 Abs. 5 Satz 1 HGB): je Jahr neu aufgeteilt, ohne
- * Umbuchung. Der Kontoname („1 bis 5 Jahre“) ist nur der Vorschlag, weil von einem Ratenkredit immer ein Teil im
+ * Umbuchung. Der Kontoname („1 bis 5 Jahre“) ist nur der Vorschlag, weil von einem Ratenkredit in der Regel ein Teil im
  * Folgejahr fällig ist.
  */
 describe.skipIf(!testDatabaseUrl)("Restlaufzeit der Darlehen zum Bilanzstichtag (Postgres, #325)", () => {

@@ -26,14 +26,20 @@ type Loan = typeof schema.loans.$inferSelect;
 export const restschuld = (loan: Pick<Loan, "openingBalance" | "openingDate">) => ({ betrag: loan.openingBalance, stichtag: loan.openingDate });
 
 /**
- * Auszahlungen und Tilgungen je Darlehen und Wirktag, der auch der Tag der Buchung im Journal ist: am Umsatz das
- * Buchungsdatum, bei einer Aufhebung und einer Wiederzuordnung deren eigenes Datum (allocations.date).
+ * Auszahlungen und Tilgungen je Darlehen und Tag. `buchung` ist der Tag im Journal: am Umsatz das Buchungsdatum, bei einer
+ * Aufhebung und einer Wiederzuordnung deren eigenes Datum (allocations.date). `zahlung` ist immer der Tag des Umsatzes,
+ * dort heben sich Zuordnung und Aufhebung auf.
  */
-export async function darlehenBewegungen(ids: readonly string[], q: Db | Tx): Promise<Map<string, Darlehensbewegung[]>> {
+export async function darlehenBewegungen(
+  ids: readonly string[],
+  q: Db | Tx,
+  nach: "buchung" | "zahlung" = "buchung",
+): Promise<Map<string, Darlehensbewegung[]>> {
   const bewegungen = new Map<string, Darlehensbewegung[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return bewegungen;
+  const tag = nach === "zahlung" ? sql`t.booking_date` : sql`coalesce(a.date, t.booking_date)`;
   const rows = await q.execute<{ loan_id: string; datum: string; betrag: string }>(sql`
-    select a.loan_id, coalesce(a.date, t.booking_date)::text as datum, sum(a.amount)::text as betrag
+    select a.loan_id, ${tag}::text as datum, sum(a.amount)::text as betrag
       from allocations a join bank_transactions t on t.id = a.transaction_id
      where a.loan_id in ${ids} and a.loan_part in ('auszahlung', 'tilgung')
      group by 1, 2 order by 2`);

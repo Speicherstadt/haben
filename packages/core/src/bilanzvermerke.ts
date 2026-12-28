@@ -153,8 +153,8 @@ export interface DarlehenAmKonto {
 
 /**
  * Konto mit Darlehen, die in Haben geführt werden (#325): Der Kontoname nennt die Restlaufzeit beim Anlegen. Zum Stichtag
- * zählt, was davon noch mehr als ein Jahr läuft; bei einem Ratenkredit ist das nie der ganze Betrag (§ 268 Abs. 5 Satz 1
- * HGB). Raten oder ein Tilgungsplan stehen nicht in Haben, deshalb ist das Konto nur der Vorschlag.
+ * zählt für den Ausweis (§ 268 Abs. 5 Satz 1 HGB), was davon noch mehr als ein Jahr läuft; bei einem Ratenkredit ist das in
+ * der Regel nicht der ganze Betrag. Ein Tilgungsplan steht nicht in Haben, deshalb ist das Konto nur der Vorschlag.
  */
 function darlehenAngabe(k: VermerkKonto, laut: Restlaufzeit | null, darlehen: readonly DarlehenAmKonto[], grenze: string) {
   if (k.posten === "aktiva.B" || k.betrag <= 0) {

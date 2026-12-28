@@ -106,6 +106,25 @@ describe.skipIf(!testDatabaseUrl)("Bestand der Darlehen zu einem Datum (Postgres
     expect(await bestand("2026-08-01")).toEqual([5_000_00]);
   });
 
+  it("Umsatz erst falsch, dann richtig zugeordnet: Für die Grenze zählt der Tag der Zahlung, nicht der Wiederzuordnung", async () => {
+    await firma("einzelunternehmen", "SKR03", "ist");
+    // Auszahlung vom Januar zuerst dem falschen Darlehen zugeordnet, heute aufgehoben und richtig zugeordnet: Sie wirkt ab heute
+    const falsch = await bank.createLoan(actor, { name: "Falsch", lender: "bank", term: "ohne", purpose: "betrieb", openingBalance: 0, openingDate: null });
+    const auszahlung = await zahlung(falsch, "2026-01-10", 10_000_00);
+    await bank.reverseAllocation(actor, auszahlung);
+    const loanId = await neu();
+    const [umsatz] = await sql<{ id: string }[]>`select transaction_id as id from allocations where id = ${auszahlung}`;
+    await bank.allocate(actor, { kind: "darlehen", transactionId: umsatz!.id, amount: 10_000_00, darlehen: { loanId, part: "auszahlung" } });
+    await zahlung(loanId, "2026-02-28", -800_00);
+    expect((await bank.listLoans()).find((l) => l.id === loanId)?.balance).toBe(9_200_00);
+
+    // Schlussrate am falschen Umsatz gebucht, heute aufgehoben, dann am richtigen vom selben Tag
+    const zweites = await uebernommen("2025-12-31");
+    await bank.reverseAllocation(actor, await zahlung(zweites, "2026-06-30", -20_000_00));
+    await zahlung(zweites, "2026-06-30", -20_000_00);
+    expect((await bank.listLoans()).find((l) => l.id === zweites)?.balance).toBe(0);
+  });
+
   it.each([
     ["SKR03", "soll"],
     ["SKR04", "ist"],

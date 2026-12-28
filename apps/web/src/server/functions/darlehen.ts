@@ -1,6 +1,7 @@
 import { DARLEHEN_LAUFZEITEN, DARLEHEN_ZWECKE, DARLEHENSGEBER } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { datumImBereich } from "../../lib/jahre.ts";
 import { authMiddleware } from "../middleware.ts";
 import { createLoan, darlehenAnsicht, loanDefaultsSchema, loanSchema, updateLoanDefaults } from "../modules/bank/index.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
@@ -8,7 +9,7 @@ import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 
 export const getLoans = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.object({ am: z.iso.date().optional() }))
+  .validator(z.object({ am: datumImBereich().optional() }))
   .handler(async ({ data: { am } }) => ({
     ...(await darlehenAnsicht(am ?? null)),
     kostenstellen: await kostenstellenZurWahl(),

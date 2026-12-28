@@ -4,11 +4,11 @@ import type { Kontenrahmen } from "./posting.ts";
 
 /*
  * Bestand eines Darlehens zu einem Datum (#325): Restschuld bei der Übernahme plus Auszahlungen, minus Tilgungen bis zum
- * Ende des Tages. Jede Bewegung zählt an ihrem Wirktag, dem Tag der Buchung im Journal; eine Aufhebung wirkt also ab dem Tag
- * der Aufhebung und lässt frühere Stände stehen.
+ * Ende des Tages. Jede Bewegung zählt am Tag der Buchung im Journal; eine Aufhebung wirkt also ab dem Tag der Aufhebung
+ * und lässt frühere Stände stehen. Nur die Grenze einer neuen Tilgung rechnet mit dem Tag der Zahlung (bank/darlehen.ts).
  */
 
-/** Auszahlung oder Tilgung an ihrem Wirktag, Betrag wie auf dem Konto (Auszahlung positiv) */
+/** Auszahlung oder Tilgung an ihrem Tag, Betrag wie auf dem Konto (Auszahlung positiv) */
 export interface Darlehensbewegung {
   datum: string;
   betrag: Cents;
@@ -72,5 +72,5 @@ export function darlehenAbgleich(
 /** Die Abweichung als Satz, mit dem, was meist dahintersteckt */
 export function darlehenAbgleichText({ geber, konten, darlehen, journal }: DarlehenAbweichung, tag: string): string {
   const wer = geber === "bank" ? "bei Kreditinstituten" : "bei anderen Darlehensgebern";
-  return `Zum ${tag.split("-").reverse().join(".")} ergeben die Darlehen ${wer} in Haben ${formatEuro(darlehen)}, im Journal stehen auf den Konten ${konten[0]} bis ${konten.at(-1)} zusammen ${formatEuro(journal)}. Meist fehlt die Restschuld in den Eröffnungswerten, oder auf den Konten steht eine Schuld, die nicht unter Geld › Darlehen angelegt ist.`;
+  return `Zum ${tag.split("-").reverse().join(".")} ergeben die Darlehen ${wer} in Haben ${formatEuro(darlehen)}, im Journal stehen auf den Konten ${konten.slice(0, -1).join(", ")} und ${konten.at(-1)} zusammen ${formatEuro(journal)}. Meist fehlt die Restschuld in den Eröffnungswerten. Sonst steht dort eine Schuld, die nicht unter Geld › Darlehen angelegt ist, oder jemand hat von Hand auf diese Konten gebucht.`;
 }

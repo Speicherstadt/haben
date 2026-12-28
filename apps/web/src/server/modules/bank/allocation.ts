@@ -264,8 +264,7 @@ export async function bookPart(
     description = `${label} · ${bank.counterpartyName || "Finanzamt"}`;
     target = { vatReturnId: part.vatReturnId };
   } else if (part.kind === "darlehen") {
-    const { loanId, part: teilDerRate } = part.darlehen;
-    ({ lines, description, target } = await darlehenBuchung(tx, company.kontenrahmen, { ...bank, wirktag: date }, loanId, teilDerRate, part.amount, part));
+    ({ lines, description, target } = await darlehenBuchung(tx, company.kontenrahmen, bank, part.darlehen.loanId, part.darlehen.part, part.amount, part));
   } else if (part.kind === "steuer") {
     ({ lines, description, target } = await steuerbuchung(tx, company, bank, part.steuer, part.amount));
   } else if (part.kind === "kategorie") {

@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { z } from "zod/mini";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
+import { datumImBereich } from "../../lib/jahre.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { darlehenFehler } from "./-darlehen-pruefung.ts";
@@ -19,7 +20,7 @@ import { menueGruppe } from "../../lib/menue-gruppe.ts";
 
 export const Route = createFileRoute("/_app/darlehen")({
   /** Bestand am Ende dieses Tages statt heute (#325) */
-  validateSearch: z.object({ am: z.optional(z.iso.date()) }),
+  validateSearch: z.object({ am: z.optional(datumImBereich()) }),
   loaderDeps: ({ search }) => ({ am: search.am }),
   loader: ({ deps }) => getLoans({ data: deps }),
   head: () => ({ meta: [{ title: tabTitel("Darlehen") }], links: [{ rel: "stylesheet", href: styles }] }),

@@ -79,13 +79,11 @@ function Stichtag({ block, werte, setWert }: { block: RestlaufzeitBlock; werte: 
         </table>
       </ScrollBox>
       {block.abweichungen.map((text) => (
-        <div key={text} className="banner banner-warn" role="note">
-          <span>
-            {text}{" "}
-            <Link to="/darlehen" search={{ am: block.stichtag }}>
-              Zu den Darlehen
-            </Link>
-          </span>
+        <div key={text} className="banner banner-warn banner-aktion" role="note">
+          <span>{text}</span>
+          <Link to="/darlehen" search={{ am: block.stichtag }} className="btn btn-sm">
+            Zu den Darlehen
+          </Link>
         </div>
       ))}
       {hinweise.size > 0 && (

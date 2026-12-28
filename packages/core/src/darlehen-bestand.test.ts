@@ -85,7 +85,7 @@ describe.each(["SKR03", "SKR04"] as const)("Abgleich der Darlehen mit dem Journa
     expect(text).toMatch(/19\.200,00\s€/);
     expect(text).toMatch(/im Journal .*-800,00\s€/);
     expect(text).toContain("31.12.2026");
-    expect(text).toContain(`${k.bank.ohne} bis ${k.bank.ueber5}`);
+    expect(text).toContain(`${k.bank.ohne}, ${k.bank.bis1}, ${k.bank.bis5} und ${k.bank.ueber5} zusammen`);
   });
 
   it("vergleicht nicht, solange der Bestand eines Darlehens unbekannt ist", () => {
