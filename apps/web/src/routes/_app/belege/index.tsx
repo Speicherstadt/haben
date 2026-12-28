@@ -210,6 +210,7 @@ function DocumentsPage() {
             keinBelegCount={anzahl.keinBeleg}
             inVorlageCount={anzahl.inVorlage}
             abgelegtCount={anzahl.abgelegt}
+            rechargeCount={anzahl.weiterberechnungOffen}
             filter={status}
           />
         </FilterLeiste>

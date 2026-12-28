@@ -7,5 +7,5 @@
  */
 export { billRecharges, rechargeBillingSchema, type RechargeBillingInput } from "./abrechnen.ts";
 export { RechargeError } from "./fehler.ts";
-export { hasOpenRecharges, openRechargesOfContact, rechargesOfDocument, rechargesOfInvoice, type DocumentRecharges, type Recharge } from "./lesen.ts";
+export { documentsWithOpenRecharges, openRechargesOfContact, rechargesOfDocument, rechargesOfInvoice, type DocumentRecharges, type Recharge } from "./lesen.ts";
 export { createRecharge, deleteRecharge, rechargeSchema, updateRecharge, type RechargeInput } from "./weiterberechnungen.ts";

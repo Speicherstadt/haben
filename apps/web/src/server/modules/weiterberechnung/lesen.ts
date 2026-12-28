@@ -13,10 +13,6 @@ export const onActiveInvoice = onValidInvoice(r.invoiceId);
 /** Angelegt und noch nicht abgerechnet. Mit dem Storno des Belegs entfällt, was offen ist, auch wenn es erst danach wieder offen wird */
 export const isOpen = sql<boolean>`(not ${onActiveInvoice} and not ${documentCancelled(r.documentId)})`;
 
-/** Ob am Beleg der Zeile etwas offen ist, für den Filter der Belegliste */
-export const hasOpenRecharges = (documentId: typeof schema.documents.id) =>
-  sql<boolean>`exists (select 1 from ${r} where ${r}.document_id = ${documentId} and ${isOpen})`;
-
 const columns = {
   id: r.id,
   documentId: r.documentId,
@@ -71,3 +67,9 @@ export const openRechargesOfContact = (contactId: string): Promise<Recharge[]> =
 
 /** Die Weiterberechnungen, die eine Rechnung enthält, auch nach ihrem Storno */
 export const rechargesOfInvoice = (invoiceId: string): Promise<Recharge[]> => selectRecharges().where(eq(r.invoiceId, invoiceId));
+
+/** Belege mit offenen Weiterberechnungen, für den Filter der Belegliste */
+export async function documentsWithOpenRecharges(): Promise<Set<string>> {
+  const rows = await db.selectDistinct({ documentId: r.documentId }).from(r).where(isOpen);
+  return new Set(rows.map((row) => row.documentId));
+}

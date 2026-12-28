@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
+import { rechargesOnCancellation } from "../lib/weiterberechnung.ts";
 import type { getDocumentDetail } from "../server/functions/documents.ts";
 import { cancelDocumentFn, reenterDocumentFn } from "../server/functions/documents.ts";
 import { Icon } from "./Icon.tsx";
@@ -24,7 +25,16 @@ export function DocumentCancellation({ data }: { data: Detail }) {
   if (doc.replacesDocumentId && !doc.lockedAt) return <ReentryNotice replacesId={doc.replacesDocumentId} />;
   if (!doc.lockedAt) return null;
   if (cancellation) return <Cancelled documentId={doc.id} cancellation={cancellation} reentryId={reentryId} />;
-  return <CancelForm doc={doc} issues={data.cancellationIssues} date={data.cancellationDate} today={data.today} allocations={data.cancellationAllocations} />;
+  return (
+    <CancelForm
+      doc={doc}
+      issues={data.cancellationIssues}
+      date={data.cancellationDate}
+      today={data.today}
+      allocations={data.cancellationAllocations}
+      weiterberechnung={rechargesOnCancellation(data.weiterberechnung?.recharges ?? [])}
+    />
+  );
 }
 
 function ReentryNotice({ replacesId }: { replacesId: string }) {
@@ -102,12 +112,15 @@ function CancelForm({
   date,
   today,
   allocations,
+  weiterberechnung,
 }: {
   doc: Detail["document"];
   issues: string[];
   date: string | null;
   today: string;
   allocations: Detail["cancellationAllocations"];
+  /** Was mit den Weiterberechnungen des Belegs geschieht (#1519) */
+  weiterberechnung: string | null;
 }) {
   const router = useRouter();
   const cancel = useServerFn(cancelDocumentFn);
@@ -152,6 +165,7 @@ function CancelForm({
           </p>
         )}
         <p>{cancellationNotice(date, today)}</p>
+        {weiterberechnung && <p>{weiterberechnung}</p>}
         {allocations.length > 0 && (
           <p>
             Die Bankgegenbuchungen einschließlich Skonto werden zum ursprünglichen Buchungsdatum erfasst. Dadurch können sich die neu berechneten Werte früherer

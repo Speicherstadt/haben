@@ -195,13 +195,20 @@ export function documentStatusText({
  * Kurs fehlt noch. „In Vorlage“ und „Abgelegt“ sind die beiden Zustände der Vorlagegrundlagen (#3298).
  */
 export function filterBelege<
-  T extends { status: "neu" | "gebucht" | "wartend"; keinBeleg?: boolean; abgelegtAm?: string | Date | null; inVorlage?: boolean | null },
+  T extends {
+    status: "neu" | "gebucht" | "wartend";
+    keinBeleg?: boolean;
+    abgelegtAm?: string | Date | null;
+    inVorlage?: boolean | null;
+    weiterberechnungOffen?: boolean;
+  },
 >(documents: T[], filter: BelegFilter | undefined): T[] {
   if (!filter || filter === "alle") return documents;
   if (filter === "in-vorlage") return documents.filter((doc) => belegZustand(doc) === "in_vorlage");
   if (filter === "abgelegt") return documents.filter((doc) => belegZustand(doc) === "abgelegt");
   if (filter === "kein-beleg") return documents.filter((doc) => belegZustand(doc) === "neu" && doc.keinBeleg === true);
   if (filter === "pruefen") return documents.filter((doc) => belegZustand(doc) === "neu");
+  if (filter === "weiterberechnung-offen") return documents.filter((doc) => doc.weiterberechnungOffen === true);
   if (filter === "unvollstaendig") return documents.filter((doc) => doc.status !== "gebucht" && !doc.abgelegtAm && !doc.inVorlage);
   return documents.filter((doc) => {
     const zustand = belegZustand(doc);

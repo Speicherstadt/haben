@@ -49,6 +49,7 @@ import {
   updateDocument,
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
+import { rechargesOfDocument } from "../modules/weiterberechnung/index.ts";
 import {
   belegGirocodeFuer,
   documentBankAllocations,
@@ -160,6 +161,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       today: today(),
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
+      // Weiterberechnungen an Kunden (#1519), nur am gebuchten Beleg
+      weiterberechnung: result.document.lockedAt ? await rechargesOfDocument(data, result.document.replacesDocumentId) : null,
       // Beim Buchen entstandene Anlagen (#1469), je mit Link im Menü
       anlagen: await assetsOfDocument(data),
       privateShares: company.privateShares,
