@@ -22,13 +22,13 @@ Unter **Zugeordnet** führt „Buchung vom …“ zur Buchung im [Journal](buchh
 
 ## Teilzahlungen und mehrere Zuordnungen
 
-Ein Umsatz kann auf mehrere Posten verteilt werden: Betrag verringern, zuordnen, dann für den Rest den nächsten Posten wählen. Rechts steht dann „Noch offen: …“, in der Liste „Teilweise“. Umgekehrt kann eine Rechnung über mehrere Zahlungen bezahlt werden; sie steht bis zum vollen Betrag als „Teilbezahlt“ bzw. „Überfällig“ in der [Rechnungsliste](rechnungen.md#rechnungsliste-und-status).
+Ein Umsatz kann auf mehrere Posten verteilt werden: Betrag verringern, zuordnen, dann für den Rest den nächsten Posten wählen. Rechts steht dann „Noch offen: …“, in der Liste „Teilweise“. Umgekehrt kann eine Rechnung über mehrere Zahlungen bezahlt werden; sie steht bis zum vollen Betrag als „Teilbezahlt“ bzw. „Überfällig“ in der [Rechnungsliste](rechnungen-liste.md#rechnungsliste-und-status).
 
 Mehr als den offenen Teil von Umsatz und Posten ordnet Haben nicht zu. Hat sich der offene Betrag inzwischen geändert, etwa in einem zweiten Tab, lehnt Haben **Zuordnen** und **Buchen** ab und nennt den neuen.
 
 Beim ersten Zahlungseingang auf eine Rechnung merkt sich Haben die IBAN der Gegenseite am Kontakt, wenn dort noch keine Bankverbindung steht, nicht aber bei einer [Zuordnung ohne Klick](bank-automatik.md#eindeutige-zahlungseingänge-automatisch-zuordnen). Spätere Zahlungen bekommen dadurch den Grund „IBAN bekannt vom Kontakt“.
 
-Zahlt ein Kunde später von einer IBAN, die sein Kontakt nicht kennt, steht das unter **Zugeordnet**. Mit **Im Kontakt speichern** nimmst du sie als weitere oder bevorzugte [Bankverbindung](kontakte.md#bankverbindungen) auf; geprüft hast du sie vorher über einen bekannten Weg. Das Angebot fehlt bei einem Sammelkontakt, bei abgetretenen Forderungen, bei Rechnungen verschiedener Kunden und bei der IBAN eines eigenen Kontos.
+Zahlt ein Kunde später von einer IBAN, die sein Kontakt nicht kennt, steht das unter **Zugeordnet**. Mit **Im Kontakt speichern** nimmst du sie als weitere oder bevorzugte [Bankverbindung](kontakte-bankdaten.md#bankverbindungen) auf; geprüft hast du sie vorher über einen bekannten Weg. Das Angebot fehlt bei einem Sammelkontakt, bei abgetretenen Forderungen, bei Rechnungen verschiedener Kunden und bei der IBAN eines eigenen Kontos.
 
 ## Aufteilen (Splitbuchung)
 

@@ -74,7 +74,7 @@ Eine Gebühr, die später noch mit dem Datum eines gebündelten Monats kommt, ü
 
 Damit der Bankabgleich einen Verkauf seiner Rechnung vorschlägt, muss die Etsy-Bestellnummer an der Rechnung stehen:
 
-- als [Bestellnummer oder eigene Auftragsnummer](rechnungen.md#referenznummern)
+- als [Bestellnummer oder eigene Auftragsnummer](rechnungen-angaben.md#referenznummern)
 - oder über die REST-API als [externe Referenz](api.md#externe-referenz-eine-rechnung-je-bestellung) (`externalSource` `etsy`, `externalId` die Bestellnummer).
 
 Der Betrag muss genau stimmen; bei Käufern in den USA ist das der Betrag ohne die Sales Tax, die Etsy abführt.

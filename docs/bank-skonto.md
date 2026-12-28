@@ -7,13 +7,13 @@ description: >-
 
 # Rest ausbuchen: Skonto und Forderungsausfall { #rest-ausbuchen-skonto-und-forderungsausfall }
 
-Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG).
+Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-ausbuchen.md#rest-ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG).
 
 Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto, Nachlässe Dritter und Kursdifferenzen.
 
-Steht eine Korrektur offen, fehlen die beiden Knöpfe. Bietet Haben auch [**Mit Korrektur … zuordnen**](#rechnung-minus-korrektur) nicht an, [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) zuerst an der Rechnung die Korrektur; danach sind sie wieder da, und du ordnest die Zahlung zu. Andersherum verteilt Haben die Zahlung bei mehreren Steuersätzen noch nach der vollen Rechnung, und die Umsatzsteuer kann falsch sein.
+Steht eine Korrektur offen, fehlen die beiden Knöpfe. Bietet Haben auch [**Mit Korrektur … zuordnen**](#rechnung-minus-korrektur) nicht an, [verrechne](rechnungen-verrechnen.md#verrechnen-ohne-zahlung) zuerst an der Rechnung die Korrektur; danach sind sie wieder da, und du ordnest die Zahlung zu. Andersherum verteilt Haben die Zahlung bei mehreren Steuersätzen noch nach der vollen Rechnung, und die Umsatzsteuer kann falsch sein.
 
-Einen Forderungsausfall ohne Zahlung, etwa bei Insolvenz des Kunden, buchst du auf der Seite der Rechnung unter **Rest ausbuchen** ([Ausbuchen](rechnungen-korrigieren.md#ausbuchen)). Hebst du die Zuordnung einer Zahlung auf, hebt Haben einen mit ihr ausgebuchten Rest mit auf.
+Einen Forderungsausfall ohne Zahlung, etwa bei Insolvenz des Kunden, buchst du auf der Seite der Rechnung unter **Rest ausbuchen** ([Ausbuchen](rechnungen-ausbuchen.md#rest-ausbuchen)). Hebst du die Zuordnung einer Zahlung auf, hebt Haben einen mit ihr ausgebuchten Rest mit auf.
 
 ## Skonto auf eigene Rechnungen
 

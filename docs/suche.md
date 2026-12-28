@@ -24,10 +24,10 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 | Gruppe | Gesucht wird in |
 | --- | --- |
 | Seiten | Name der Seite und ihrer Gruppe, auch die Bereiche der Einstellungen (mit Untertext und Fachwörtern wie ERiC, DATEV, MCP oder Handelsregister), die Seiten unter Auswertungen (BWA, Kunden, Liquidität, Planung, Verträge, Vorprüfung, auch über „Mindestbestand“ oder „Fixkosten“) und [eigene Seiten](eigene-seiten.md), ohne [ausgeblendete Menüpunkte](einrichtung.md#bereiche-ausblenden) |
-| Kontakte, ohne archivierte | Name, Kunden- und Lieferantennummer, E-Mail, Ort, USt-IdNr. und Name und E-Mail der Ansprechpartner (in der Vergleichsform, siehe unten), DATEV-Debitor und -Kreditor, Ende der IBAN ab vier Ziffern; Text der [Notizen](kontakte.md#notizen) |
-| Rechnungen | Nummer, Kunde, Bestellnummer, eigene Auftragsnummer, Betrag, Datum; Positionen (Bezeichnung, Beschreibung, Artikelnummer), Einleitung, Hinweis, Lieferscheinnummer, Text im Original-PDF bei [Fremdrechnungen](rechnungen.md#rechnungen-aus-einem-fremdsystem) und [Rechnungen aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen) |
+| Kontakte, ohne archivierte | Name, Kunden- und Lieferantennummer, E-Mail, Ort, USt-IdNr. und Name und E-Mail der Ansprechpartner (in der Vergleichsform, siehe unten), DATEV-Debitor und -Kreditor, Ende der IBAN ab vier Ziffern; Text der [Notizen](kontakte-notizen.md#notizen) |
+| Rechnungen | Nummer, Kunde, Bestellnummer, eigene Auftragsnummer, Betrag, Datum; Positionen (Bezeichnung, Beschreibung, Artikelnummer), Einleitung, Hinweis, Lieferscheinnummer, Text im Original-PDF bei [Fremdrechnungen](rechnungen-fremdsystem.md#rechnungen-aus-einem-fremdsystem) und [Rechnungen aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen) |
 | Angebote | Nummer, Kunde, Betrag, Datum; Positionen, Einleitung, Hinweis |
-| [Lieferscheine](angebote.md#lieferscheine) | Nummer, Kunde, Nummer der Auftragsbestätigung, Datum; nur festgeschriebene |
+| [Lieferscheine](lieferscheine.md#lieferscheine) | Nummer, Kunde, Nummer der Auftragsbestätigung, Datum; nur festgeschriebene |
 | Belege | Lieferant, Rechnungsnummer, Dateiname, Betrag, Datum; Notiz, Beschreibung der Positionen aus [E-Rechnung](belege-e-rechnung.md#e-rechnungen) oder [KI-Auslesung](belege-ki.md), Text im PDF |
 | Bankumsätze | Gegenseite und Verwendungszweck (in der Vergleichsform, siehe unten), Ende der IBAN ab vier Ziffern, Betrag (mit und ohne Vorzeichen), Datum |
 | Buchungen und Konten | Buchungstext (in der Vergleichsform, siehe unten; die Buchungsliste vergleicht so auch den Kontonamen), Datum, Betrag, Kontonummer und -name (SKR03/SKR04 und eigene Konten, ohne Akzent; auch der [Name aus „Bank“](buchhaltung.md#die-seite-buchungen) an Geldkonten) |

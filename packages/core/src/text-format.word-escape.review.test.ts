@@ -10,7 +10,7 @@ const run = (text: string, style: Partial<{ bold: boolean; italic: boolean; unde
 });
 
 describe("maskierte Zeichen hinter einem Wortzeichen", () => {
-  // docs/rechnungen.md: „Mit `\*` bzw. `\_` lässt sich ein Zeichen wörtlich schreiben.“
+  // docs/rechnungen-texte.md: „Mit `\*` bzw. `\_` lässt sich ein Zeichen wörtlich schreiben.“
   // `*` ist in Windows-Dateinamen unzulässig, „5\*“ kann also kein Pfad sein.
   it.each([
     ["Preis 5\\* zzgl. MwSt.", "Preis 5* zzgl. MwSt."],

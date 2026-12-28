@@ -17,7 +17,7 @@ Wurde mit Skonto überwiesen, bleibt nach **Zuordnen** der Skontobetrag offen; i
 
 ## Lastschriften aus Haben
 
-Für Rechnungen mit Zahlungsart [Lastschrift](rechnungen-zahlung.md#lastschrift) erzeugt Haben [Sammeldateien](rechnungen-zahlung.md#sammeldatei-für-die-bank). Jede Lastschrift darin trägt eine eigene Referenz (`HABEN-…`).
+Für Rechnungen mit Zahlungsart [Lastschrift](rechnungen-lastschrift.md#lastschrift) erzeugt Haben [Sammeldateien](rechnungen-lastschrift.md#sammeldatei-für-die-bank). Jede Lastschrift darin trägt eine eigene Referenz (`HABEN-…`).
 
 **Sammelgutschrift.** Die Bank schreibt jeden Sammler als eine Summe gut. Mit Einzelangaben (CAMT.053) zerlegt der Import sie in Einzelumsätze. Bleibt es eine Summe, etwa im CSV-Export der DKB, erkennt Haben sie am Betrag und zeigt **Sammler einer Lastschriftdatei**; **Auf … Rechnungen aufteilen** bucht jede Rechnung als [Aufteilung](bank-zuordnen.md#aufteilen-splitbuchung).
 
@@ -38,7 +38,7 @@ Gibt die Bank des Kunden eine Lastschrift zurück (etwa mangels Deckung oder nac
 
 Bei **Ist-Versteuerung** geht die Umsatzsteuer zurück auf „nicht fällig“ (SKR03 1776 an 1766, SKR04 3806 an 3816, hier 47,50 €) und wird mit der erneuten Zahlung wieder fällig; bei Soll bleibt sie. Es gilt das Verfahren des Rechnungsjahres ([Wechsel zwischen Ist und Soll](buchhaltung.md#ist--und-soll-versteuerung)). Eine tatsächliche Uneinbringlichkeit ist ein Forderungsausfall ([§ 17 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)).
 
-Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehoben ist; sonst stünde die Rechnung doppelt offen. Die Rechnung steht danach unter **Lastschriften** zum erneuten Einzug, solange das Mandat gilt. Ob du das Entgelt beim Kunden einforderst, entscheidest du; dafür gibt es die [Mahnung](rechnungen-zahlung.md#mahnwesen) mit Gebühr.
+Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehoben ist; sonst stünde die Rechnung doppelt offen. Die Rechnung steht danach unter **Lastschriften** zum erneuten Einzug, solange das Mandat gilt. Ob du das Entgelt beim Kunden einforderst, entscheidest du; dafür gibt es die [Mahnung](rechnungen-mahnen.md#mahnen) mit Gebühr.
 
 ## Rücklastschrift automatisch zuordnen
 

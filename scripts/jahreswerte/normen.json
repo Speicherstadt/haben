@@ -42,7 +42,7 @@
       "norm": "§ 18a UStG",
       "url": "https://www.gesetze-im-internet.de/ustg_1980/__18a.html",
       "zweck": "Zusammenfassende Meldung: Haben erstellt sie nicht, erinnert aber bei Reverse Charge daran",
-      "stellen": ["docs/rechnungen.md", "docs/umsatzsteuer.md"],
+      "stellen": ["docs/rechnungen-steuerbehandlungen.md", "docs/umsatzsteuer.md"],
       "sha256": "33676a6072f42ae9da9be8dfa8926ffc3ea0915208b07077da674200b32f35a0"
     },
     {
