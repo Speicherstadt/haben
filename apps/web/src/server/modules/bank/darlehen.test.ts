@@ -273,6 +273,46 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
     expect(await salden()).toEqual({});
   });
 
+  it.each([
+    ["einzelunternehmen", "SKR03", "ist"],
+    ["gmbh", "SKR04", "soll"],
+  ] as const)("vorgemerkte Zahlungen heute aufgehoben (%s, %s, %s): Der Bestand heute bleibt, sie zählten noch nicht", async (rechtsform, kr, versteuerung) => {
+    await firma(rechtsform, kr, versteuerung);
+    const laufend = { name: "Hausbank", lender: "bank", term: "ohne", purpose: "betrieb", ...neu } as const;
+    const loanId = await darlehen.createLoan(actor, laufend);
+    const csvTag = (tage: number) => {
+      const [jahr, monat, tag] = addDays(today(), tage).split("-");
+      return `${tag}.${monat}.${jahr!.slice(2)}`;
+    };
+    await bank.importStatement(
+      actor,
+      dkbCsv([
+        [csvTag(-5), "Hausbank", "Auszahlung", "10.000,00"],
+        [csvTag(10), "Hausbank", "Rate", "-800,00"],
+        [csvTag(12), "Hausbank", "Zweite Auszahlung", "5.000,00"],
+      ]),
+      null,
+    );
+    const zuordnen = async (amount: number) => {
+      const part = amount > 0 ? "auszahlung" : "tilgung";
+      await bank.allocate(actor, { kind: "darlehen", transactionId: await umsatz(amount), amount, darlehen: { loanId, part } });
+      return (await sql<{ id: string }[]>`select id from allocations where amount = ${amount}`)[0]!.id;
+    };
+    await zuordnen(10_000_00);
+    const rate = await zuordnen(-800_00);
+    const zweite = await zuordnen(5_000_00);
+    const heute = async () => {
+      const { loans, abweichungen } = await bank.darlehenAnsicht(null);
+      return { bestand: loans.map((l) => l.bestand), abweichungen };
+    };
+    expect(await heute()).toEqual({ bestand: [10_000_00], abweichungen: [] });
+    await bank.reverseAllocation(actor, rate);
+    expect(await heute()).toEqual({ bestand: [10_000_00], abweichungen: [] });
+    await bank.reverseAllocation(actor, zweite);
+    expect(await heute()).toEqual({ bestand: [10_000_00], abweichungen: [] });
+    expect((await bank.darlehenAnsicht(addDays(today(), 12))).loans.map((l) => l.bestand)).toEqual([10_000_00]);
+  });
+
   it("GmbH, SKR03, Soll und SKR04, Ist: Konten mit Restlaufzeitvermerk, Positionen in Bilanz und E-Bilanz", async () => {
     for (const [kr, versteuerung, konten] of [
       ["SKR03", "soll", { darlehen: "0640", zins: "2120", bank: "1200" }],
