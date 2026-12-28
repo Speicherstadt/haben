@@ -23,7 +23,7 @@ import {
 } from "./arbeitszimmer-aufstellung-teile.ts";
 
 /*
- * Jahresaufstellung des häuslichen Arbeitszimmers (#2934, #3538, docs/pauschalen.md): ein Blatt für den Steuerberater, das
+ * Jahresaufstellung des häuslichen Arbeitszimmers (#2934, #3538, docs/pauschalen-aufstellung.md): ein Blatt für den Steuerberater, das
  * zeigt, wie sich die Aufwendungen zusammensetzen. Es rechnet nichts nach — die Beträge kommen je Buchungszeile aus dem
  * Journal, die Fläche aus `document_splits.allocation` der Entnahme (docs/adr/positionen-allocation.md). Pauschale und
  * tatsächliche Kosten stehen „anstelle“ voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt fürs Jahr

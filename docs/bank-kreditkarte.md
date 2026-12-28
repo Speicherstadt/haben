@@ -15,7 +15,7 @@ Eine IBAN braucht sie nicht; du kannst sie beim Anlegen oder einmal später unte
 
 Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 1461 bis 1469, gemeinsam mit den Zahlungsdienstleistern). Für höchstens eine Karte kannst du stattdessen die **Kreditkartenabrechnung** wählen, SKR03 1730 bzw. SKR04 3610 (DATEV-Kontenrahmen [SKR03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=10) und [SKR04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=12)).
 
-Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange kein Umsatz zugeordnet ist und es keinen Anfangsbestand hat; eine Karte ohne IBAN bleibt immer eine Kreditkarte. Solange eine Karte darauf bucht, lehnt die [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) das Konto ab, außer in der Eröffnung.
+Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange kein Umsatz zugeordnet ist und es keinen Anfangsbestand hat; eine Karte ohne IBAN bleibt immer eine Kreditkarte. Solange eine Karte darauf bucht, lehnt die [freie Buchung](buchhaltung-manuell.md) das Konto ab, außer in der Eröffnung.
 
 ## Ausgaben und Tag des Einkaufs
 

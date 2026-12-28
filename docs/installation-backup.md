@@ -37,7 +37,7 @@ Ergebnis und Ziel stehen unter **Einstellungen › Prüfung und Betrieb** und in
 
 ### Jahresarchive ohne Haben lesen
 
-Mit der aktuellen Vorlage sichert der Backup-Dienst zusätzlich zwei [Jahresarchive](exporte.md#jahresexport) als `Haben-<Jahr>.zip`, für das laufende und das vorige Kalenderjahr. Ältere Jahre bleiben im Dump und in den Belegdateien. Die App muss während des Exports laufen. Der Export folgt auf den Dump. Eine Änderung nach dem Dump kann schon im ZIP stehen. Kommt während der Erstellung eines ZIPs eine Buchung hinzu, verwirft der Dienst dieses ZIP. So haben Journal und DATEV-Stapel denselben Buchungsstand.
+Mit der aktuellen Vorlage sichert der Backup-Dienst zusätzlich zwei [Jahresarchive](exporte-jahresarchiv.md#jahresexport) als `Haben-<Jahr>.zip`, für das laufende und das vorige Kalenderjahr. Ältere Jahre bleiben im Dump und in den Belegdateien. Die App muss während des Exports laufen. Der Export folgt auf den Dump. Eine Änderung nach dem Dump kann schon im ZIP stehen. Kommt während der Erstellung eines ZIPs eine Buchung hinzu, verwirft der Dienst dieses ZIP. So haben Journal und DATEV-Stapel denselben Buchungsstand.
 
 App und Backup brauchen dafür ein gemeinsames Volume unter `/run/haben-export`. Fehlt es, sichert das Backup weiter Datenbank und Belege, meldet aber jedes Mal fehlende Jahresarchive. In einer älteren Installation ergänzt du es einmal:
 
@@ -48,7 +48,7 @@ App und Backup brauchen dafür ein gemeinsames Volume unter `/run/haben-export`.
 
 Für die Archive gilt:
 
-- Im ZIP liegen die Originale, `buchungen/journal.csv` und der [DATEV-Stapel](exporte.md#datev-export-für-die-steuerberatung) unter `datev/EXTF_Buchungsstapel.csv`. Der Stapel gehört zum laufenden bzw. vorigen **Wirtschaftsjahr**. Die genauen Daten stehen in `LIESMICH.txt`.
+- Im ZIP liegen die Originale, `buchungen/journal.csv` und der [DATEV-Stapel](exporte-datev.md#datev-export-für-die-steuerberatung) unter `datev/EXTF_Buchungsstapel.csv`. Der Stapel gehört zum laufenden bzw. vorigen **Wirtschaftsjahr**. Die genauen Daten stehen in `LIESMICH.txt`.
 - Fehlt die Berater- oder Mandantennummer, nennt `LIESMICH.txt` den Platzhalter, den die Kanzlei vor dem Import ersetzen muss. Das Backup vergibt keine Personenkonten. Fehlt bei eingeschalteten Personenkonten auch nur eine festgeschriebene Nummer, verwendet der ganze Stapel die Sammelkonten.
 - Das Erstellen kostet Zeit und vorübergehend Platz für beide ZIPs neben dem Dump. Mit `BACKUP_EXPORT=false` beim Dienst `backup` schaltest du es ab. Mit `STORAGE_ENCRYPTION_KEY` entfällt der Export immer, damit Belege im Backup nur mit diesem Schlüssel lesbar bleiben.
 - Bei einem Exportfehler sichert restic weiterhin Dump, Belegdateien und jedes vollständige ZIP. Den Hinweis zeigen **Einstellungen › Prüfung und Betrieb** und `haben status`. Prüfe, ob die App läuft und nur App und Backup dasselbe Volume unter `/run/haben-export` haben. Wer auf den Socket darin zugreifen kann, kann die Archive lesen.
@@ -268,9 +268,9 @@ Ein rest-server mit `--append-only` geht nicht als direktes Ziel. Er verbietet d
 Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup-Container Folgendes:
 
 - Er liest einen Teil der Daten im Repository (`restic check`, `RESTORE_CHECK_SUBSET`, Standard `5%`).
-- Er spielt das neue Backup in eine Wegwerf-Datenbank ein und prüft darin Hash-Kette und Siegel wie **Kette prüfen**. Auch ein [erklärter Befund](buchhaltung.md#befund-erklären) lässt ihn scheitern.
+- Er spielt das neue Backup in eine Wegwerf-Datenbank ein und prüft darin Hash-Kette und Siegel wie **Kette prüfen**. Auch ein [erklärter Befund](buchhaltung-siegel.md#befund-erklären) lässt ihn scheitern.
 - Er vergleicht darin den letzten Eintrag mit der laufenden Datenbank.
-- Er vergleicht den [Prüfwert](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) jedes älteren Stands mit der laufenden Datenbank. Dafür liegt in jedem Stand die Datei `pruefwert.txt` mit Nummer und Hash des letzten Eintrags; eingespielt wird der ältere Stand nicht. Fehlt die Datei in einem jüngeren Stand, obwohl ältere sie haben, schlägt der Test-Restore fehl.
+- Er vergleicht den [Prüfwert](buchhaltung-siegel.md) jedes älteren Stands mit der laufenden Datenbank. Dafür liegt in jedem Stand die Datei `pruefwert.txt` mit Nummer und Hash des letzten Eintrags; eingespielt wird der ältere Stand nicht. Fehlt die Datei in einem jüngeren Stand, obwohl ältere sie haben, schlägt der Test-Restore fehl.
 - Er prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20). Verschlüsselte Belege entschlüsselt er dafür mit demselben `STORAGE_ENCRYPTION_KEY` wie die App ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)); eine Datei, die die App so nicht öffnen würde, lässt ihn scheitern.
 
 `RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch.
@@ -285,7 +285,7 @@ Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der D
 
 - **Du hast einen älteren Stand eingespielt,** etwa um ein Update zurückzunehmen. Die Stände, die zwischen ihm und dem Einspielen entstanden sind, enthalten Einträge, die es nicht mehr gibt. Gib ihnen einen anderen Tag, dann zählen sie beim Vergleich nicht mehr mit.
 - **Im Repository liegen Stände einer anderen Installation,** etwa weil du Haben neu aufgesetzt hast oder zwei Instanzen dasselbe Repository mit demselben `BACKUP_HOST` nutzen. Gib den fremden Ständen einen anderen Tag. Laufen beide Instanzen weiter, braucht jede einen eigenen `BACKUP_HOST`.
-- **Nichts davon trifft zu.** Dann wurden Einträge geändert oder gelöscht, und die älteren Stände sind der Nachweis. [Sichere zuerst das Repository](#repository-als-nachweis-sichern), sonst löscht das tägliche Aufräumen nach und nach die Stände der letzten zwei Wochen. Geh dann weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung.md#wenn-die-prüfung-etwas-findet).
+- **Nichts davon trifft zu.** Dann wurden Einträge geändert oder gelöscht, und die älteren Stände sind der Nachweis. [Sichere zuerst das Repository](#repository-als-nachweis-sichern), sonst löscht das tägliche Aufräumen nach und nach die Stände der letzten zwei Wochen. Geh dann weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung-siegel.md#wenn-die-prüfung-etwas-findet).
 
 „Ohne Prüfwert, obwohl ältere Stände einen haben“ heißt: In den genannten Ständen fehlt die Datei `pruefwert.txt`. Das passiert, wenn du zwischendurch ein älteres Backup-Image benutzt hast oder die Hash-Kette beim Backup nicht lesbar war. Dann steht es im Log des Backup-Containers. Gib auch diesen Ständen einen anderen Tag. Ist der neueste dabei, mach zuerst ein neues Backup. Findest du keinen solchen Grund, behandle die Meldung wie eine Abweichung. Dasselbe gilt für „Dem Dump fehlt die Prüfung der Hash-Kette“.
 
@@ -394,7 +394,7 @@ Ein Umzug ist ein Backup auf dem alten und ein Wiederherstellen auf dem neuen Sy
 3. **App stoppen, letztes Backup.** Stoppe danach die App (`docker compose stop app` bzw. `systemctl --user stop haben-app`) und mach ein letztes Backup. Solange die App läuft, holt sie weiter Bankumsätze und Post von ELSTER ab und schreibt wiederkehrende Rechnungen. Das fehlte sonst im Backup.
 4. **Wiederherstellen.** Auf dem neuen System Haben einrichten und das Backup einspielen, wie unter [Wiederherstellen](#wiederherstellen) für ein frisches System beschrieben, mit denselben Schlüsseln.
 5. **Anmelden.** An derselben Adresse meldest du dich an wie bisher. An einer neuen Adresse meldest du dich mit E-Mail und Passwort an, legst neue Passkeys an und entfernst die alten. Mit [Single Sign-on](installation-sso.md#haben-konfigurieren) übernimmst du dessen Einstellungen und trägst beim Anmeldedienst die neue Adresse ein.
-6. **Prüfen.** „Kette prüfen“ zeigt, dass Festschreibungen, Änderungsprotokoll und Siegel zusammenpassen. Füge dann den notierten Prüfwert in das Feld **Prüfwert aus Mail oder Jahresarchiv** ein und klicke **Vergleichen**. Stimmt er, enthält das Backup den notierten Stand und ist kein älteres ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)).
+6. **Prüfen.** „Kette prüfen“ zeigt, dass Festschreibungen, Änderungsprotokoll und Siegel zusammenpassen. Füge dann den notierten Prüfwert in das Feld **Prüfwert aus Mail oder Jahresarchiv** ein und klicke **Vergleichen**. Stimmt er, enthält das Backup den notierten Stand und ist kein älteres ([Hash-Kette und Siegel](buchhaltung-siegel.md)).
 
 Die App auf dem alten System bleibt gestoppt, sonst arbeiten zwei Instanzen nebeneinander. Du löschst das alte System erst, wenn die Prüfung stimmt.
 
@@ -461,7 +461,7 @@ Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Inst
 
 ### Update auf das Journal
 
-Wer vor Version 0.7.0 gebucht hat, bei dem prüft Haben beim ersten Start nach dem Update einmal, ob die gesendeten Voranmeldungen, Zusammenfassenden Meldungen und Jahreserklärungen mit dem Journal übereinstimmen (wie der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal)).
+Wer vor Version 0.7.0 gebucht hat, bei dem prüft Haben beim ersten Start nach dem Update einmal, ob die gesendeten Voranmeldungen, Zusammenfassenden Meldungen und Jahreserklärungen mit dem Journal übereinstimmen (wie der [Abgleich im Journal](buchhaltung-abgleich.md)).
 
 Belege mit § 13b oder innergemeinschaftlichem Erwerb und Zahlungen auf Ausgangsrechnungen bei Ist, die vor dem Update gebucht wurden, liest Haben dabei mit der Bemessungsgrundlage, die eine heutige Buchung trüge; die gebuchten Zeilen bleiben unverändert, und eine Zahlung, die davon abweicht, meldet die Prüfung.
 

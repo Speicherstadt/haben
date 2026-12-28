@@ -25,7 +25,7 @@ Der Zweck sagt Haben, wofür ein Konto dient, etwa ein Steuerkonto, auf das du d
 | --- | --- |
 | Geschäftskonto (Standard) | sein Kontostand steht in der Übersicht |
 | Steuerkonto | Vorschläge und Übersicht für deine Steuern, siehe [Steuerkonto](#steuerkonto) |
-| Rücklagen- oder Sparkonto | Überträge zu und von eigenen Konten bekommen „Geldtransit“ als Vorschlag; im Einzelunternehmen zählt sein Stand für die [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) |
+| Rücklagen- oder Sparkonto | Überträge zu und von eigenen Konten bekommen „Geldtransit“ als Vorschlag; im Einzelunternehmen zählt sein Stand für die [Steuer-Rücklage](liquiditaet-ruecklage.md#steuer-rücklage) |
 | Kreditkarte | eigenes Konto im Kontenrahmen statt der Bank ([Kreditkarte](bank-kreditkarte.md)) |
 | Privatkonto | Geschäftsvorfälle dort bucht Haben gegen Entnahme bzw. Einlage, siehe [Privatkonto](#privatkonto) |
 
@@ -34,7 +34,7 @@ Der Zweck sagt Haben, wofür ein Konto dient, etwa ein Steuerkonto, auf das du d
 - Vorbelegung für [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern).
 - Lastschriften und Erstattungen der Umsatzsteuer bekommen „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ als Vorschlag.
 - Die Übersicht zeigt den Stand neben der noch offenen Zahllast, auch aus abgelaufenen Zeiträumen ohne Voranmeldung, und warnt, wenn er nicht reicht.
-- Im Einzelunternehmen zählt sein Stand für die [Steuer-Rücklage](liquiditaet.md#steuer-rücklage).
+- Im Einzelunternehmen zählt sein Stand für die [Steuer-Rücklage](liquiditaet-ruecklage.md#steuer-rücklage).
 
 ### Privatkonto
 

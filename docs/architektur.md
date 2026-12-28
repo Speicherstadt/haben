@@ -132,7 +132,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `bank` | Bankkonten, Kontoauszüge und Abruf, Zuordnung von Umsätzen, Kassenbuch, Steuerzahlungen, Darlehen, SEPA-Dateien |
 | `belege` | Eingangsbelege mit Positionen, Auslesen per KI, Buchen und Storno, Dauerbelege, Eingang per Mail (IMAP oder Microsoft Graph) |
 | `sv-meldungen` | Ausfüllliste für das SV-Meldeportal und Vermerke „im Portal abgegeben“ |
-| `auswertungen` | EÜR, BWA, offene Posten, DATEV-Export, [Abgleich im Journal](buchhaltung.md#abgleich-im-journal), Prüfung von Kette, Siegeln, Sperren und Dateien (`integrity`, `file-integrity`) samt Prüfwert-Mail, Sperren der Firmendaten, Kleinunternehmergrenze |
+| `auswertungen` | EÜR, BWA, offene Posten, DATEV-Export, [Abgleich im Journal](buchhaltung-abgleich.md), Prüfung von Kette, Siegeln, Sperren und Dateien (`integrity`, `file-integrity`) samt Prüfwert-Mail, Sperren der Firmendaten, Kleinunternehmergrenze |
 | `koerperschaft` | GmbH und UG: Angaben je Jahr, Körperschaft- und Gewerbesteuer, Steuerrückstellungen; für alle Bilanzierenden der Jahresabschluss, der fehlende AfA mitbucht |
 | `ausschuettung` | Gewinnverwendung, Kapitalertragsteuer-Anmeldung, Steuerbescheinigung |
 | `jahreserklaerung` | Umsatzsteuererklärung, Anlage EÜR, Gewinn für die Einkommensteuer, Erklärungen und E-Bilanz für GmbH und UG, Hinterlegung, Werte für Mein ELSTER |
@@ -366,7 +366,7 @@ Außerhalb des Timers laufen als Promise im Serverprozess:
 
 ## Unveränderbarkeit und Manipulationserkennung
 
-Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unter [GoBD: Unveränderbarkeit](buchhaltung.md#gobd-unveränderbarkeit-in-der-datenbank); welche Tabelle welche Schutzklasse hat, unter [Datenmodell](architektur-datenmodell.md). Hier die Technik:
+Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unter [GoBD: Unveränderbarkeit](buchhaltung-unveraenderbar.md); welche Tabelle welche Schutzklasse hat, unter [Datenmodell](architektur-datenmodell.md). Hier die Technik:
 
 - **Sperren als Trigger.** Festschreibung, nur anhängbare Tabellen, Nummernkreise und die Sperren der Firmendaten stehen als Trigger in Postgres (`apps/web/drizzle/0001_festschreibung.sql` und die `*_trigger.sql`), nicht nur im Code. Zeilen-Trigger feuern bei `TRUNCATE` nicht; deshalb hat jede geschützte Tabelle und jede, deren Löschen das Audit-Log aufzeichnet, einen eigenen Trigger vor `TRUNCATE` (`truncate.test.ts` prüft die Liste am Katalog). Die Firmendaten sperren zusätzlich `DELETE` ab der ersten Buchung, damit Löschen und neu Anlegen nicht an den Sperren vorbeigeht.
 - **Audit-Log.** Trigger schreiben jede Änderung an den wichtigen Tabellen mit altem und neuem Wert als JSON in `audit_log`, mit dem Akteur aus `haben.actor`, den `withActor` (`server/db/actor.ts`) in jeder schreibenden Transaktion setzt. Binärdaten, große Nachrichten, `ciphertext` und von [vorgemerkten Umsätzen](bank-abruf.md#vorgemerkte-umsätze) Gegenseite, IBAN und Zweck bleiben draußen; bei nur anhängbaren Tabellen steht stattdessen ihr SHA-256 unter `omitted_sha256`.
@@ -426,7 +426,7 @@ Für Änderungen gilt:
 
 Der [Fachentwurf zur Bilanzierung erhaltener Anzahlungen bei GmbH und UG](adr/erhaltene-anzahlungen.md)
 aus [#750](https://github.com/Speicherstadt/haben/issues/750) ist als Entscheidung noch nicht angenommen; seinen vom
-Maintainer bestätigten Kern setzt Haben um ([Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung)).
+Maintainer bestätigten Kern setzt Haben um ([Anzahlungen vor Leistung](buchhaltung-anzahlungen.md)).
 
 Entscheidungen mit längerer Begründung stehen unter der Tabelle.
 
@@ -519,7 +519,7 @@ Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Ne
 
 Gilt für jede Quelle in `LEGACY_SOURCES`. Archivierte Belege bleiben unverändert und zählen weder in Voranmeldung noch in Auswertungen; Teil der Buchhaltung werden nur ausdrücklich übernommene offene Posten.
 
-Für Originaljournale und Zahlungsbezüge siehe [Belegimport](belegimport.md#zahlungen-journal-und-eür), für deren zeitliche Berücksichtigung die [EÜR](auswertungen.md#eür-nach-zufluss-und-abfluss) und für außerhalb von Haben abgegebene Voranmeldungen den [Abgabevermerk](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken).
+Für Originaljournale und Zahlungsbezüge siehe [Belegimport](belegimport.md#zahlungen-journal-und-eür), für deren zeitliche Berücksichtigung die [EÜR](auswertungen-euer.md#eür-nach-zufluss-und-abfluss) und für außerhalb von Haben abgegebene Voranmeldungen den [Abgabevermerk](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken).
 
 ## Schnellsuche
 

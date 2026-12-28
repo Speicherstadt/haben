@@ -21,7 +21,7 @@ import type { Data } from "./typen.ts";
  * Geschützte Leerzeichen (\u00a0) halten „§ 15a“ und „Abs. 1“ zusammen.
  */
 
-export const BERICHTIGUNG_15A_DOCS = "https://haben.app/jahreserklaerung.html#berichtigung-nach--15a";
+export const BERICHTIGUNG_15A_DOCS = "https://haben.app/jahreserklaerung-umsatzsteuer.html#berichtigung-nach--15a";
 
 /** Gründe in der Reihenfolge des Vordrucks, kürzer als dessen Wortlaut (BERICHTIGUNG_15A_GRUENDE) */
 const GRUND_TEXT: Record<Berichtigung15aGrund, string> = {

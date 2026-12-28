@@ -36,4 +36,4 @@ Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kon
 
 Haben bucht dabei nichts: Für die EÜR braucht es keine Buchung.
 
-Bei GmbH und UG gehört das Guthaben in die [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); den Anfangsbestand aus sevDesk schlägt Haben dort vor, einen von Hand eingetragenen buchst du selbst.
+Bei GmbH und UG gehört das Guthaben in die [Eröffnung](gmbh-abschluss-eroeffnung.md#saldenvortrag-und-eröffnung-gmbh-und-ug); den Anfangsbestand aus sevDesk schlägt Haben dort vor, einen von Hand eingetragenen buchst du selbst.

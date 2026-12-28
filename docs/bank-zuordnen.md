@@ -18,7 +18,7 @@ So verbindest du einen Umsatz mit einer Rechnung, einem Beleg oder einem anderen
 
 Tastatur: **Enter** ordnet zu, solange der Fokus nicht in einem Eingabefeld, auf einem Knopf oder Link liegt. **J** springt zum nächsten, **K** zum vorigen Umsatz. Auf der Zeile des gewählten Umsatzes bestätigt **Enter** seinen Vorschlag ([Vorschläge bestätigen](bank-umsatzliste.md#vorschläge-bestätigen)).
 
-Unter **Zugeordnet** führt „Buchung vom …“ zur Buchung im [Journal](buchhaltung.md#die-seite-buchungen); das Auge **Vorschau** zeigt den Beleg bzw. das PDF der Rechnung.
+Unter **Zugeordnet** führt „Buchung vom …“ zur Buchung im [Journal](buchhaltung-buchungen.md); das Auge **Vorschau** zeigt den Beleg bzw. das PDF der Rechnung.
 
 ## Teilzahlungen und mehrere Zuordnungen
 

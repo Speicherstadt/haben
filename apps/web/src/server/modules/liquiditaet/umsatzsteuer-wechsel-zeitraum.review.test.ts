@@ -8,7 +8,7 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
  * Review, Runde 2: Kleinunternehmer ohne Eintrag zum Voranmeldungszeitraum (die Fragen zur Einrichtung lassen ihn weg), Leistung
  * aus Irland im Mai (§ 13b, 114 €), ab Juli Regelbesteuerung und erst dafür „vierteljährlich ab Juli“ eingestellt. Fehlt eine
  * Voranmeldung des Jahres, steht ihre Steuer als laufende Umsatzsteuer da und die Abschlusszahlung erst danach
- * (docs/liquiditaet.md, Nachzahlung der Vorjahre): 114 € also genau einmal.
+ * (docs/liquiditaet-nachzahlung.md, Fehlende Voranmeldungen): 114 € also genau einmal.
  */
 describe.skipIf(!testDatabaseUrl)("Review, Runde 2: Wechsel zur Regelbesteuerung, Zeitraum erst ab dem Wechsel eingestellt (Postgres)", () => {
   let sql: postgres.Sql;

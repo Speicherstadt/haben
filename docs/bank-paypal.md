@@ -81,7 +81,7 @@ Gebucht wird nur die Gebühr, die PayPal beim [Abruf über die API](#paypal-ums�
 - Gebühren, deren Zuordnung du aufgehoben hast;
 - Gebühren auf einem [stillgelegten Konto](bank-konto-entfernen.md#konto-stilllegen).
 
-Buchst du die Gebühren auf eine [Sammelrechnung](bank-gebuehren.md#sammelrechnung-der-gebühren) von PayPal, lass den Haken aus. Die Buchung steht in der Liste als **automatisch zugeordnet**, im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) unter `system:bank-zuordnung`, und lässt sich [aufheben](bank-aufheben.md).
+Buchst du die Gebühren auf eine [Sammelrechnung](bank-gebuehren.md#sammelrechnung-der-gebühren) von PayPal, lass den Haken aus. Die Buchung steht in der Liste als **automatisch zugeordnet**, im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll) unter `system:bank-zuordnung`, und lässt sich [aufheben](bank-aufheben.md).
 
 ## Abgleich über die Referenz
 

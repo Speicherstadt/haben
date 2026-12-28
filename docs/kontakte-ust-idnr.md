@@ -44,7 +44,7 @@ Ist eine Nummer nicht mehr gültig, steht das unter **Zu erledigen** und in der 
 
 Jede Antwort speichert Haben unverändert mit Zeitpunkt, gesendeten Angaben und dem empfangenen Datensatz; dieser ist der Nachweis der qualifizierten Abfrage (UStAE 18e.1 Abs. 2 Sätze 3 bis 5).
 
-Eine schriftliche Bestätigung verschickt das BZSt nicht, rückwirkend bestätigt es nichts. Die Antworten lassen sich nicht ändern oder löschen und stehen im [Jahresarchiv](exporte.md#jahresexport).
+Eine schriftliche Bestätigung verschickt das BZSt nicht, rückwirkend bestätigt es nichts. Die Antworten lassen sich nicht ändern oder löschen und stehen im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport).
 
 Das PDF in der Karte ist keine Bestätigung des BZSt.
 

@@ -7,7 +7,7 @@ description: >-
 
 # In Mein ELSTER mit einem KI-Assistenten abgeben
 
-Ohne eigene **Hersteller-ID** ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)) gibst du im Portal **Mein ELSTER** ab. Für die Voranmeldung sind XML-Import und [Browser-Erweiterung](elster-mit-erweiterung.md) bequemer ([alle Wege](elster-abgabe.md#über-mein-elster)); der Assistent bleibt für das, was beide nicht abdecken.
+Ohne eigene **Hersteller-ID** ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)) gibst du im Portal **Mein ELSTER** ab. Für die Voranmeldung sind XML-Import und [Browser-Erweiterung](elster-mit-erweiterung.md) bequemer ([alle Wege](elster-mein-elster.md#über-mein-elster)); der Assistent bleibt für das, was beide nicht abdecken.
 
 Das Abtippen kann ein KI-Assistent übernehmen, etwa Claude Code. Er braucht dafür zwei Dinge:
 

@@ -28,7 +28,7 @@ Beispiel: 100,00 USD netto zu 19 % bei 1 EUR = 1,0812 USD ergibt 92,49 € netto
 - **Kurs fehlt noch:** Buchst du den Beleg, prüft Haben alles andere und setzt ihn auf **Wartend** (blauer Punkt, darunter „Kurs 11/26“).
     - Das gilt für jeden Monat, dessen Kurs fehlt, auch für einen länger zurückliegenden; Haben setzt nie einen Ersatzkurs.
     - Mit dem Kurs bucht Haben den Beleg so, wie du ihn freigegeben hast, mit dem Datum, das er auch sonst bekäme, und mit dir als Akteur.
-    - Fehlt bei eingeschalteten [Sphären](buchhaltung.md#sphären) eine KOST1 mit Sphäre, wartet er nicht, sondern nennt gleich die Position.
+    - Fehlt bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) eine KOST1 mit Sphäre, wartet er nicht, sondern nennt gleich die Position.
 - **Bis dahin ist er nicht festgeschrieben:** Jede Änderung am Beleg nimmt die Freigabe zurück, auch ein neues Auslesen mit der KI, und er ist wieder „Zu prüfen“.
     - Lehnt das Buchen mit dem Kurs ab, etwa weil sich die Firmendaten geändert haben oder die Kasse leer wäre, bleibt er umgerechnet, aber ungebucht „Zu prüfen“.
     - Der Beleg zeigt den Grund und die verfallene Freigabe, bis er erneut gebucht oder freigegeben wird.

@@ -8,7 +8,7 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
 /*
  * Voranmeldung und EÜR über den Jahreswechsel 2026/2027 (#542, #1116, docs/adr/journal-als-quelle.md): Umstellungen zum 1.1.2027 über die Firmendaten (saveCompany mit ihren Sperren) und die
  * Rücklastschrift einer Lastschrift aus dem Dezember. Erwartet, von Hand gerechnet:
- * - Ein Jahr rechnet nach der Versteuerung, nach der es gebucht ist (versteuerungForYear, docs/buchhaltung.md „Ist- und
+ * - Ein Jahr rechnet nach der Versteuerung, nach der es gebucht ist (versteuerungForYear, docs/buchhaltung-versteuerung.md „Ist- und
  *   Soll-Versteuerung“); mit offenen Rechnungen sperrt Haben den Wechsel, sonst würde ihre Steuer doppelt oder gar nicht
  *   gemeldet.
  * - Kleinunternehmer: § 19 Abs. 1 UStG gilt für die Umsätze des Jahres, in dem die Grenze nicht überschritten ist; eine

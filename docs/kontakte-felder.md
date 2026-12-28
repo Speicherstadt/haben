@@ -52,9 +52,9 @@ Personenkonten für die Steuerberatung, eigene Felder neben Kunden- und Lieferan
 
 Fünfstellig wie bei DATEV: Debitoren 10000 bis 69999, Kreditoren 70000 bis 99999 ([DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) und [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf)).
 
-Jede Nummer gehört genau einem Kontakt ([Nummer vergeben](#datev-nummer-vergeben)). Mit [Personenkonten im DATEV-Export](exporte.md#personenkonten) ist sie ab dem ersten Export fest; leer vergibt sie der Export.
+Jede Nummer gehört genau einem Kontakt ([Nummer vergeben](#datev-nummer-vergeben)). Mit [Personenkonten im DATEV-Export](exporte-personenkonten.md#personenkonten) ist sie ab dem ersten Export fest; leer vergibt sie der Export.
 
-Die Nummer, die der [Sammelkreditor](exporte.md#personenkonten) des Exports ist oder war, nimmt das Feld nicht an.
+Die Nummer, die der [Sammelkreditor](exporte-personenkonten.md#personenkonten) des Exports ist oder war, nimmt das Feld nicht an.
 
 ### Unsere Lieferantennummer bei diesem Kunden
 
@@ -200,7 +200,7 @@ Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennumme
 
 ## DATEV-Nummer vergeben
 
-Hat der Kontakt noch keine Nummer, nennt das leere Feld **DATEV-Debitor** bzw. **DATEV-Kreditor** die Nummer, die auch der [Export](exporte.md#personenkonten) nähme: die nächste freie oder, mit dem dort beschriebenen Schalter, die Kunden- bzw. Lieferantennummer.
+Hat der Kontakt noch keine Nummer, nennt das leere Feld **DATEV-Debitor** bzw. **DATEV-Kreditor** die Nummer, die auch der [Export](exporte-personenkonten.md#personenkonten) nähme: die nächste freie oder, mit dem dort beschriebenen Schalter, die Kunden- bzw. Lieferantennummer.
 
 **Nummer vergeben** trägt sie ein, vergeben ist sie mit dem Speichern: Hat sie bis dahin ein anderer Kontakt, nimmt Haben die nächste freie.
 
