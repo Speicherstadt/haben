@@ -302,7 +302,7 @@ Ist die Bank nur nicht erreichbar, bleibt die Verbindung aktiv, und Haben versuc
 
 Die Adresse beginnt mit `https://`. Du findest sie bei deiner Bank unter HBCI oder FinTS mit PIN/TAN. Übernimm auch den Pfad hinter dem Domainnamen. Änderst du die Bankleitzahl eines Treffers, leert Haben die vorgeschlagene Adresse. Änderst du die Bankleitzahl oder Adresse, gib die Zugangsdaten erneut ein.
 
-Die Suche enthält eine Auswahl von Banken. Bei einer deutschen IBAN sucht sie nach den Stellen 5 bis 12. Bei der Bankleitzahl `50050201` in der IBAN kannst du zwischen der Frankfurter Sparkasse und [1822direkt](https://www.1822direkt.de/fileadmin/Home/Dokumente/PDF/Service/Einrichtung_PIN_TAN_in_HBCI.pdf) wählen. Für 1822direkt trägt Haben die FinTS-Bankleitzahl `50050222` ein.
+Die Suche enthält eine Auswahl von Banken. Bei einer deutschen IBAN sucht sie nach den Stellen 5 bis 12. Bei der Bankleitzahl `50050201` kannst du zwischen der Frankfurter Sparkasse und [1822direkt](https://www.1822direkt.de/fileadmin/Home/Dokumente/PDF/Service/Einrichtung_PIN_TAN_in_HBCI.pdf) wählen. Für 1822direkt trägt Haben die FinTS-Bankleitzahl `50050222` ein.
 
 Fehlt eine Bank oder hat sich ihre Adresse geändert? [Melde die Bank mit einer öffentlichen Quelle für Bankleitzahl und Adresse](mitwirken.md#issues-schreiben), ohne IBAN oder Zugangsdaten. Geprüfte Änderungen kommen mit einem Update. Gespeicherte Verbindungen behalten ihre Adresse, bis du sie unter **Zugang ändern** selbst anpasst.
 

@@ -30,15 +30,20 @@ export const FINTS_BANKEN = [
   { name: "TARGOBANK", blz: "30020900", url: "https://fints.targobank.de/travicretail_fints30pintanbroker/FinTs30PinTanHttpGate" },
 ];
 
-/** Deutsche IBAN, Stellen 5–12 laut Bundesbank. Erst der direkte Zugang, dann abweichende FinTS-Bankleitzahlen.
+/** Bei einer gemeinsamen BLZ zuerst den direkten Zugang, danach die mit abweichender FinTS-BLZ. */
+function nachBlz(blz: string) {
+  const hits = [...FINTS_BANKEN.filter((bank) => bank.blz === blz), ...FINTS_BANKEN.filter((bank) => bank.kontoBlz === blz)];
+  return { hits, total: hits.length };
+}
+
+/** Deutsche IBAN, Stellen 5–12 laut Bundesbank.
  * https://www.bundesbank.de/de/aufgaben/unbarer-zahlungsverkehr/serviceangebot/sepa/inhalte/inhalte-642840?index=1 */
 export function sucheFintsBank(eingabe: string) {
   const kompakt = compactIban(eingabe);
   if (/^DE\d/.test(kompakt)) {
     if (!/^DE\d{20}$/.test(kompakt) || !isValidIban(kompakt)) return { hits: [], total: 0 };
-    const blz = kompakt.slice(4, 12);
-    const hits = [...FINTS_BANKEN.filter((bank) => bank.blz === blz), ...FINTS_BANKEN.filter((bank) => bank.kontoBlz === blz)];
-    return { hits, total: hits.length };
+    return nachBlz(kompakt.slice(4, 12));
   }
-  return searchOptions(FINTS_BANKEN, /^\d+$/.test(kompakt) ? kompakt : eingabe, (bank) => [bank.name, bank.blz]);
+  if (/^\d{8}$/.test(kompakt)) return nachBlz(kompakt);
+  return searchOptions(FINTS_BANKEN, /^\d+$/.test(kompakt) ? kompakt : eingabe, (bank) => [bank.name, bank.blz, bank.kontoBlz]);
 }

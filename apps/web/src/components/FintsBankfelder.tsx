@@ -64,7 +64,7 @@ export function FintsBankfelder({
           />
         )}
       </Field>
-      <Field label="Bankleitzahl" error={fehler("blz")} hint="Acht Ziffern, in der deutschen IBAN die Stellen 5 bis 12.">
+      <Field label="Bankleitzahl" error={fehler("blz")} hint="Acht Ziffern, meist die Stellen 5 bis 12 der deutschen IBAN.">
         {(control) => (
           <input
             {...control}

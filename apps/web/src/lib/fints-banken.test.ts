@@ -13,11 +13,12 @@ describe("Bank für FinTS suchen", () => {
       { name: "Frankfurter Sparkasse", blz: "50050201", url: "https://banking-hs6.s-fints-pt-hs.de/fints30" },
     ]);
     expect(sucheFintsBank("500502").hits.map((bank) => bank.blz)).toEqual(["50050222", "50050201"]);
+    expect(sucheFintsBank("5005020").hits.map((bank) => bank.blz)).toEqual(["50050222", "50050201"]);
     expect(sucheFintsBank("1822direkt").hits[0]?.url).toBe("https://fints.1822direkt.com/fints/hbci");
   });
 
-  it("bietet für die gemeinsame IBAN-BLZ beide Zugänge mit der jeweiligen FinTS-BLZ an", () => {
-    const { hits } = sucheFintsBank("DE24 5005 0201 0000 0000 00");
+  it.each(["DE24 5005 0201 0000 0000 00", "500 502 01"])("bietet zu %s beide Zugänge mit der jeweiligen FinTS-BLZ an", (eingabe) => {
+    const { hits } = sucheFintsBank(eingabe);
     expect(hits.map((bank) => [bank.name, bank.blz])).toEqual([
       ["Frankfurter Sparkasse", "50050201"],
       ["1822direkt", "50050222"],
@@ -40,7 +41,8 @@ describe("Bank für FinTS suchen", () => {
       expect(blz).toMatch(/^\d{8}$/);
       const ziel = new URL(url);
       expect(url).toBe(`https://${ziel.hostname}${ziel.pathname}`);
-      expect(sucheFintsBank(blz).hits.map((bank) => bank.url)).toEqual([url]);
+      const weitere = FINTS_BANKEN.filter((bank) => bank.kontoBlz === blz);
+      expect(sucheFintsBank(blz).hits.map((bank) => bank.url)).toEqual([url, ...weitere.map((bank) => bank.url)]);
     }
   });
 });

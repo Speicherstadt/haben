@@ -39,6 +39,7 @@ export async function pruefeFintsFormular(form: Locator) {
   await expect(adresse).toHaveValue("");
   await adresse.fill("https://bank.example/eigener-pfad");
   await suche.fill("50050201");
+  await expect(page.getByRole("option", { name: /1822direkt/ })).toContainText("IBAN-BLZ 50050201");
   await suche.press("Tab");
   await expect(adresse).toHaveValue("https://bank.example/eigener-pfad");
   await suche.fill("DE24 5005 0201 0000 0000 00");
