@@ -179,7 +179,7 @@ Angebote nehmen außerdem [laufende Positionen](angebote-positionen.md#laufende-
 
 ## Umsatzsteuer und Gesamtumsatz
 
-`taxTreatment` bestimmt die [Umsatzsteuer-Behandlung](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), `taxDetails` die ausdrücklich geprüfte Zuordnung für den ganzen Beleg: Befreiungsvorschrift, Hilfsumsatz für den [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg), Leistungsort, Verkauf von Anlagevermögen und Privatkunde in einem anderen EU-Land. Beispiel für Unterricht nach § 4 Nr. 21 UStG:
+`taxTreatment` bestimmt die [Umsatzsteuer-Behandlung](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), `taxDetails` die ausdrücklich geprüfte Zuordnung für den ganzen Beleg: Befreiungsvorschrift, Hilfsumsatz für den [Gesamtumsatz nach § 19 UStG](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg), Leistungsort, Verkauf von Anlagevermögen und Privatkunde in einem anderen EU-Land. Beispiel für Unterricht nach § 4 Nr. 21 UStG:
 
 ```json
 {
@@ -213,7 +213,7 @@ Ein Rechnungsentwurf kann eine externe Referenz tragen: `externalSource` ist die
 
 - **Kein Duplikat:** Schickt ein Workflow dieselbe Bestellung ein zweites Mal, legt Haben nichts an, solange die Rechnung nicht storniert ist, sondern antwortet mit `200` und der vorhandenen Rechnung, unverändert. Neu angelegt heißt `201`. Das gilt auch, wenn zwei Anfragen gleichzeitig kommen.
 - **Rechnung zur Bestellung finden:** `GET /rechnungen?externalSource=etsy&externalId=3141592653` liefert die jüngste Rechnung mit dieser Referenz, auch wenn sie storniert ist. Filter wie `status` gelten für diese eine: Ist sie ein Entwurf, liefert `status=final` nichts. Ältere, stornierte findest du mit `externalSource` allein; jede Rechnung nennt ihre `externalId`.
-- **Die Referenz gehört zum Vorgang:** Sie lässt sich nach dem Anlegen nicht ändern. Wird der Entwurf gelöscht, ist sie wieder frei. Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt wie die übrigen Felder ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Bestellung liefert dann weiter diese Rechnung, solange sie nicht storniert ist. Ein Storno trägt keine Referenz.
+- **Die Referenz gehört zum Vorgang:** Sie lässt sich nach dem Anlegen nicht ändern. Wird der Entwurf gelöscht, ist sie wieder frei. Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt wie die übrigen Felder ([Hash-Kette und Siegel](buchhaltung-siegel.md)); dieselbe Bestellung liefert dann weiter diese Rechnung, solange sie nicht storniert ist. Ein Storno trägt keine Referenz.
 - **Nach einem Storno:** Ist die Rechnung zur Referenz storniert, legt derselbe Aufruf eine neue Rechnung mit derselben Referenz an (`201`), ab dann kommt diese mit `200`. Schick eine Bestellung also nicht mehr, wenn du sie nach dem Storno nicht neu berechnen willst. Bei einer nur korrigierten Rechnung bleibt es bei `200`.
 - **Ersatzrechnung aus Haben:** Hast du sie schon mit **Ersatzrechnung erstellen** angelegt ([Rechnungen korrigieren](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen)), schick die Bestellung nicht mehr. Die Ersatzrechnung trägt die Referenz nicht: `POST /rechnungen` legt eine zweite Rechnung an (`201`), die [Rechnung zur Auftragsbestätigung](#rechnung-zur-auftragsbestätigung) mit `quantities` ebenso. Ohne `quantities` und bei der [Rechnung aus einem Angebot](#rechnung-aus-einem-angebot) kommt `409`.
 - **Ersatz nennen:** Ersetzt die neue Rechnung die stornierte unverändert (derselbe Kunde, dieselbe Leistung, dieselben Beträge je Steuersatz), nennst du die stornierte zusätzlich in `replacesInvoiceId` ([Rechnungsaustausch](#rechnungsaustausch)).
@@ -332,13 +332,13 @@ Skonto steht in `skonto` als Liste von Stufen, Frist in Tagen ab dem Rechnungsda
 
 Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": "brutto"`; dann ist `unitPrice` der Bruttopreis in Cent. Einheiten sind `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-artikel.md#eigene-einheiten), mit ihrer Bezeichnung als Text.
 
-`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen, und dessen Kostenstellen, solange du keine anderen gewählt hast. `lines` ersetzt alle Positionen; die neuen bekommen die Kostenstellen, die der Entwurf vorgibt. Hat eine Position andere, eine archivierte oder ein [eigenes Erlöskonto](buchhaltung.md#eigene-erlöskonten), liefert `lines` den Status `422`; bearbeite sie in Haben. An Rechnungen enthält REST weder Kostenstellen noch Erlöskonten.
+`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen, und dessen Kostenstellen, solange du keine anderen gewählt hast. `lines` ersetzt alle Positionen; die neuen bekommen die Kostenstellen, die der Entwurf vorgibt. Hat eine Position andere, eine archivierte oder ein [eigenes Erlöskonto](buchhaltung-eigene-konten.md#eigene-erlöskonten), liefert `lines` den Status `422`; bearbeite sie in Haben. An Rechnungen enthält REST weder Kostenstellen noch Erlöskonten.
 
 Ohne `lines` bleiben die Positionen. Ihre Kostenstellen wechseln nur mit dem Markenprofil, mit `variant`, denn eine Abschlagsrechnung vor der Leistung trägt keine, und mit `replacesInvoiceId`: Eine Ersatzrechnung hat immer die der ersetzten Rechnung, auch mit neuen `lines`; `null` bringt die des Markenprofils zurück. Ihre Erlöskonten kommen ebenfalls von der ersetzten Rechnung; mit `null` entfallen sie.
 
 Ändert gleichzeitig jemand denselben Entwurf, in Haben oder über die API, bleiben dessen Änderungen an den übrigen Feldern erhalten. Ändert sich der Entwurf während des Aufrufs mehrmals, kommt `409`, und nichts ist gespeichert; schick die Anfrage dann noch einmal. Für `PATCH /kontakte/{id}` gilt dasselbe.
 
-Ein neuer Entwurf bekommt die Kostenstellen seines [Markenprofils](beleggestaltung.md#umsatz-je-marke), mit `replacesInvoiceId` die der ersetzten Rechnung, Position für Position. Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös eine KOST1 mit Sphäre. Kommt sie nicht vom Markenprofil, wähle sie nach dem Anlegen in Haben. Bis dahin liefert das [Festschreiben](#festschreiben-und-versenden) den Status `422` und nennt die Positionen in `issues`.
+Ein neuer Entwurf bekommt die Kostenstellen seines [Markenprofils](beleggestaltung.md#umsatz-je-marke), mit `replacesInvoiceId` die der ersetzten Rechnung, Position für Position. Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) braucht jede Position mit Erlös eine KOST1 mit Sphäre. Kommt sie nicht vom Markenprofil, wähle sie nach dem Anlegen in Haben. Bis dahin liefert das [Festschreiben](#festschreiben-und-versenden) den Status `422` und nennt die Positionen in `issues`.
 
 Ohne `skonto` passt sich das Skonto des Entwurfs an: Stufen über ein neues Zahlungsziel hinaus entfallen, bei Fremdwährung und bei Lastschrift entfällt es ganz. Beispiel:
 
@@ -496,7 +496,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
     - für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140;
     - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-steuerhinweise.md#verkauf-aus-dem-anlagevermögen);
     - `euConsumer` bei einem Kunden in einem anderen EU-Land, wie in `taxDetails` eines Entwurfs;
-    - `kost1` und `kost2`: Kennung einer [Kostenstelle](buchhaltung.md#kostenstellen) für die ganze Rechnung, etwa `PV_1`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins. Unbekannt oder archiviert ergibt `422` mit `angaben.kost1` bzw. `angaben.kost2` in `issues`, es wird nichts abgelegt.
+    - `kost1` und `kost2`: Kennung einer [Kostenstelle](buchhaltung-kostenstellen.md) für die ganze Rechnung, etwa `PV_1`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins. Unbekannt oder archiviert ergibt `422` mit `angaben.kost1` bzw. `angaben.kost2` in `issues`, es wird nichts abgelegt.
 
     Unbekannte Felder oder ungültige Werte ergeben `400`, ein unbekannter Kunde `422` wie bei Entwürfen. Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt, Bestell- und Auftragsnummer, Verwendungszweck, Verkauf aus dem Anlagevermögen, Privatkunde im EU-Ausland, Kostenstellen), kommt aus den Angaben. Die übrigen [Referenznummern](#referenznummern) kommen nur aus der Datei. Was die Angaben anders nennen, steht in `hinweise`.
 
@@ -805,7 +805,7 @@ Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `st
 
 `GET /belege` filtert nach beiden Nummern, einzeln oder zusammen und mit den übrigen Filtern. Es zählt die ganze Nummer, wie die Einzelansicht sie nennt, in derselben Groß- und Kleinschreibung. Leerzeichen, Tabulatoren und Umbrüche am Rand zählen nicht; sonst lehnt der Filter Steuerzeichen und unsichtbare Formatzeichen mit `400` ab. Nach einer Neuerfassung findet der Filter beide Belege, wenn die Einzelansicht die Nummer an beiden nennt; am stornierten steht `cancelledOn`.
 
-Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege-stornieren.md)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Löschen lässt sich ein Beleg nur in Haben.
+Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege-stornieren.md)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung-siegel.md)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Löschen lässt sich ein Beleg nur in Haben.
 
 Die Einzelansicht nennt dazu die Beträge je Steuersatz (`amounts`) und die Kontierung je Position (`lines`). Gehören die Positionen eines gebuchten Belegs zu Betrieben mit und ohne Vorsteuerabzug, ist `vorsteuerAnteil` am Beleg `null`, ebenso `amounts[].vorsteuerAnteil` eines Satzes, dessen Positionen in Betrieben mit und ohne Abzug liegen. Der abziehbare Anteil steht dann je Position in `lines[].vorsteuerAnteil` (`0` oder `10000`); `vorsteuerAbzug` heißt nur, dass wenigstens eine Position abzieht.
 
@@ -823,7 +823,7 @@ curl -sf -o beleg.pdf "$HABEN/belege/0c9a…/datei" -H "Authorization: Bearer $T
 
 ### Kostenstelle beim Hochladen
 
-`POST /belege` nimmt in `kost1` und `kost2` die Kennung einer [Kostenstelle](buchhaltung.md#kostenstellen) an, etwa `KFZ_A`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins:
+`POST /belege` nimmt in `kost1` und `kost2` die Kennung einer [Kostenstelle](buchhaltung-kostenstellen.md) an, etwa `KFZ_A`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins:
 
 ```sh
 curl -s -X POST "$HABEN/belege" -H "Authorization: Bearer $TOKEN" -F datei=@tankquittung.pdf -F kost1=KFZ_A
@@ -906,7 +906,7 @@ Danach ist die Datei in Haben die einzige: Richte vorher ein [Backup](installati
 ## Gebuchte Ist-Kosten
 
 `GET /ist-kosten?from=2026-01-01&to=2026-01-31&kost1=PROJEKT_A` liefert die gebuchten Aufwandszeilen der
-[Kostenstellenauswertung](buchhaltung.md#kostenstellen) nach Buchungstag. Wähle **Ist-Kosten › Lesen** am API-Token
+[Kostenstellenauswertung](buchhaltung-kostenstellen.md#kostenstellen-auswerten) nach Buchungstag. Wähle **Ist-Kosten › Lesen** am API-Token
 (`ist-kosten:lesen`). Das Recht gibt keinen Zugriff auf die Belegansicht, Originaldateien oder Schreibaktionen.
 
 - `from` und `to` zählen einschließlich. Lässt du eine Grenze weg, ist der Zeitraum in diese Richtung offen.
@@ -928,7 +928,7 @@ Ein Programm für Projekte oder Warenwirtschaft liest das [Anlagenverzeichnis](a
 
 - **`GET /anlagen?year=2026`** liefert dieselben Anlagen und Zahlen wie die Seite **Anlagen** für das Jahr. `fiscalYear` ist die Zeile des Jahres: Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang und Restbuchwert am Jahresende. `privateUse` nennt die private Nutzung des Jahres, `pending`, ob im Jahr noch etwas zu buchen ist. Ohne `year` gilt das laufende Wirtschaftsjahr. `status=active` zeigt nur Anlagen im Bestand, `status=disposed` nur abgegangene.
 - **`GET /anlagen/{id}`** liefert die Stammdaten, den Stand von heute (`status`) und den ganzen Abschreibungsplan bis zum Ende der Nutzungsdauer oder bis zum Abgang (`schedule`). Steht nur noch der Erinnerungswert, reicht der Plan bis zum laufenden Jahr. Ein Sammelposten läuft auch nach einem Abgang über seine fünf Jahre weiter ([§ 6 Abs. 2a Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). `fiscalYear`, `privateUse` und `pending` liefert nur die Liste.
-- **Beleg:** `documentId` nennt den Beleg, aus dem die Anlage beim Buchen entstand. Eine übernommene Anlage hat keinen. `additions` an der Anlage nennt die [nachträglichen Anschaffungskosten](anlagen.md#nachträgliche-anschaffungskosten) mit ihrem Beleg; `cost` enthält sie. Umgekehrt nennt `GET /belege/{id}` in `assetIds` alle Anlagen, die aus dem Beleg entstanden oder durch ihn höhere Kosten bekamen, in der Reihenfolge von `asset` und `furtherAssets`, und in `assetId` die zu `asset`. Beim Bearbeiten eines Belegs wählt `assetId` in `asset` oder `furtherAssets` die vorhandene Anlage, dafür braucht das Token zusätzlich `anlagen:lesen`; die übrigen Angaben bleiben Pflicht, Haben ersetzt sie durch die der Anlage.
+- **Beleg:** `documentId` nennt den Beleg, aus dem die Anlage beim Buchen entstand. Eine übernommene Anlage hat keinen. `additions` an der Anlage nennt die [nachträglichen Anschaffungskosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) mit ihrem Beleg; `cost` enthält sie. Umgekehrt nennt `GET /belege/{id}` in `assetIds` alle Anlagen, die aus dem Beleg entstanden oder durch ihn höhere Kosten bekamen, in der Reihenfolge von `asset` und `furtherAssets`, und in `assetId` die zu `asset`. Beim Bearbeiten eines Belegs wählt `assetId` in `asset` oder `furtherAssets` die vorhandene Anlage, dafür braucht das Token zusätzlich `anlagen:lesen`; die übrigen Angaben bleiben Pflicht, Haben ersetzt sie durch die der Anlage.
 
 Bei GmbH und UG sind die Zahlen die des Plans nach Handelsrecht, wie auf der Seite **Anlagen**.
 

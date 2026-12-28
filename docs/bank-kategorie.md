@@ -13,9 +13,9 @@ Eine Einnahme ohne Rechnung, etwa die Zahlung eines Privatkunden, oder eine klei
 
 - **Kategorie:** in einem Suchfeld wählen; die Nummer des Kontos („Telefon (6805)“ in SKR04), die Bezeichnung, die Gruppe oder ein Stichwort („Karton“ für Verpackungsmaterial) finden sie.
 - **Steuersatz:** bei Erlösen und sonstigen betrieblichen Erträgen außerdem 19 % oder 7 %.
-- **Eigenes Konto:** Hast du zur Kategorie ein [eigenes Konto](buchhaltung.md#eigene-konten) angelegt, bei Erlösen zu ihrem Steuersatz, wählst du es hier; leer heißt das Konto der Kategorie. In EÜR, BWA und Voranmeldung zählt es wie seine Kategorie.
+- **Eigenes Konto:** Hast du zur Kategorie ein [eigenes Konto](buchhaltung-eigene-konten.md) angelegt, bei Erlösen zu ihrem Steuersatz, wählst du es hier; leer heißt das Konto der Kategorie. In EÜR, BWA und Voranmeldung zählt es wie seine Kategorie.
 
-Gebucht wird nur auf eine Kategorie, nicht frei auf ein Konto mit Steuerschlüssel; für Vorgänge ohne Bankumsatz gibt es [freie Buchungen mit Steuerschlüssel](buchhaltung.md#manuelle-und-freie-buchungen). Die Karte **Wird gebucht** zeigt vorher, was Haben bucht.
+Gebucht wird nur auf eine Kategorie, nicht frei auf ein Konto mit Steuerschlüssel; für Vorgänge ohne Bankumsatz gibt es [freie Buchungen mit Steuerschlüssel](buchhaltung-manuell.md). Die Karte **Wird gebucht** zeigt vorher, was Haben bucht.
 
 ## Konten und Meldung
 
@@ -26,12 +26,12 @@ Gebucht wird nur auf eine Kategorie, nicht frei auf ein Konto mit Steuerschlüss
 | Erlöse als Kleinunternehmer | 8192 | 4184 | – | Einnahme als Kleinunternehmer |
 | Sonstige betriebliche Erträge 19 % / 7 % | 8603, Steuer 1776 / 1771 | 4830, Steuer 3806 / 3801 | Kz 81 / 86 im Monat der Zahlung, bei Ist und Soll | Einnahme netto, Steuer als vereinnahmte Umsatzsteuer |
 | Steuerfreie Erlöse (§ 4 Nr. 8–29 UStG) | 8100 | 4100 | Kz 48 im Leistungszeitraum | Umsatzsteuerfreie Betriebseinnahme im Zahlungsjahr |
-| Nicht steuerbare Einnahme (z. B. Schadenersatz) | 2742 | 4970 | – | [Nicht steuerbare Betriebseinnahme](auswertungen.md#bruttomethode) |
-| Karten-Cashback | [8603](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=27) | [4830](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=17) | – | [Nicht steuerbare Betriebseinnahme](auswertungen.md#bruttomethode) |
-| Spende (erhalten), Zuschuss (ohne Gegenleistung), nur mit [Sphären](buchhaltung.md#sphären) | 8603 | 4830 | – | entfällt (GmbH und UG) |
-| Ausgabekategorie, z. B. Telefon | Konto der Kategorie ([Belegkategorien](buchhaltung.md#aufwandskonten-der-belegkategorien)) | ebenso | keine Vorsteuer | Ausgabe brutto in der Zeile der Kategorie |
+| Nicht steuerbare Einnahme (z. B. Schadenersatz) | 2742 | 4970 | – | [Nicht steuerbare Betriebseinnahme](auswertungen-euer.md#einnahmen-ohne-gesonderte-umsatzsteuer) |
+| Karten-Cashback | [8603](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=27) | [4830](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=17) | – | [Nicht steuerbare Betriebseinnahme](auswertungen-euer.md#einnahmen-ohne-gesonderte-umsatzsteuer) |
+| Spende (erhalten), Zuschuss (ohne Gegenleistung), nur mit [Sphären](buchhaltung-sphaeren.md) | 8603 | 4830 | – | entfällt (GmbH und UG) |
+| Ausgabekategorie, z. B. Telefon | Konto der Kategorie ([Belegkategorien](buchhaltung-aufwandskonten.md)) | ebenso | keine Vorsteuer | Ausgabe brutto in der Zeile der Kategorie |
 
-Für Buchungsjahre bis 2024 steht statt 8192 bzw. 4184 das Konto 8195 bzw. 4185 ([Neue Ausgabe des Kontenrahmens](buchhaltung.md#neue-ausgabe-des-kontenrahmens)).
+Für Buchungsjahre bis 2024 steht statt 8192 bzw. 4184 das Konto 8195 bzw. 4185 ([Neue Ausgabe des Kontenrahmens](buchhaltung-kontenrahmen.md#neue-ausgabe-des-kontenrahmens)).
 
 ??? info "Beispiel: Ein Privatkunde überweist für eine Reparatur 119,00 €, Erlöse 19 %"
 
@@ -87,12 +87,12 @@ Bei einer Aufhebung übernimmt die Gegenzeile diese Angaben. Direkt auf Erlöse 
 
 ## Spende und Zuschuss
 
-Für eine steuerbegünstigte GmbH oder UG mit eingeschalteten [Sphären](buchhaltung.md#sphären) stehen unter **Einnahme oder Ausgabe (Kategorie, Steuersatz)** zwei weitere Kategorien:
+Für eine steuerbegünstigte GmbH oder UG mit eingeschalteten [Sphären](buchhaltung-sphaeren.md) stehen unter **Einnahme oder Ausgabe (Kategorie, Steuersatz)** zwei weitere Kategorien:
 
 - **Spende (erhalten):** Geld ohne Gegenleistung. Beispiel: Eine Nachbarin überweist 50,00 € für die Jugendarbeit.
 - **Zuschuss (ohne Gegenleistung):** Geld für die laufende Arbeit. Beispiel: Die Stadt überweist 500,00 € für das laufende Jahr und bekommt dafür keine Leistung.
 
-Beides ist kein Umsatz und steht weder in der Voranmeldung noch im Gesamtumsatz nach § 19 UStG ([§ 1 Abs. 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1.html), [UStAE 10.2 Abs. 7](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57#page=445)). Bar erhaltenes Geld trägst du [in der Kasse](kasse.md#bareinnahme-ohne-rechnung) ein.
+Beides ist kein Umsatz und steht weder in der Voranmeldung noch im Gesamtumsatz nach § 19 UStG ([§ 1 Abs. 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1.html), [UStAE 10.2 Abs. 7](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57#page=445)). Bar erhaltenes Geld trägst du [in der Kasse](kasse-bareinnahme.md#bareinnahme-ohne-rechnung) ein.
 
 Nicht hierher gehören:
 
@@ -101,4 +101,4 @@ Nicht hierher gehören:
 - **Investitionszuschüsse** für eine Anschaffung: Kläre die Buchung mit der Steuerberatung.
 - **Rückzahlbare Mittel:** Sie sind ein [Darlehen](bank-darlehen.md).
 
-Gebucht wird auf „Sonstige betriebliche Erträge“ (SKR03 8603, SKR04 4830). Diese Konten sind eine Vorgabe von Haben, stimme sie mit deiner Steuerberatung ab. Die Art steht vorn im Buchungstext, auch im DATEV-Export. Unter **Auswertungen** nennt die [Berechnungsgrundlage](auswertungen.md#gesamtumsatz-nach--19-ustg) jede Spende und jeden Zuschuss getrennt von Schadenersatz und Erlösen; du findest sie dort mit **Einordnung** „Ausgenommen“.
+Gebucht wird auf „Sonstige betriebliche Erträge“ (SKR03 8603, SKR04 4830). Diese Konten sind eine Vorgabe von Haben, stimme sie mit deiner Steuerberatung ab. Die Art steht vorn im Buchungstext, auch im DATEV-Export. Unter **Auswertungen** nennt die [Berechnungsgrundlage](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) jede Spende und jeden Zuschuss getrennt von Schadenersatz und Erlösen; du findest sie dort mit **Einordnung** „Ausgenommen“.

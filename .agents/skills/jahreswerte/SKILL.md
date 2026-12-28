@@ -76,7 +76,7 @@ Befunde `datev-skr03`, `datev-skr04`. Widerspricht eine Kontenfunktion dem Geset
 3. Ein Konto, das Haben bebucht, bekommt eine neue Nummer oder wird reserviert: eine Zeile in `KONTENAENDERUNGEN` (`packages/core/src/kontenaenderungen.ts`) mit `heute`, `frueher` samt letztem Namen, `bisJahr` (das Jahr vor der Ausgabe) und der Fundstelle; dann das heutige Konto in der Tabelle des Moduls anheben. Die Nummer nie nur überschreiben und keine eigene Liste anlegen. `kontenaenderungen.test.ts` prüft jede Zeile von selbst; dazu je ein Fall für SKR03 und SKR04 mit einer Buchung im letzten alten und im ersten neuen Jahr (Vorlage `konten-buchungsjahr.test.ts`).
 4. Meldet der Test, eine frühere Nummer sei heute anders belegt: DATEV hat sie neu vergeben. Dann braucht `heutigesKonto` das Buchungsjahr (`docs/adr/kontenrahmen-ausgaben.md`, Grenzen); nicht den Test anpassen.
 5. Nur die Beschriftung ändert sich: den Namen nachziehen (`kontennamen.ts` oder die Namensliste des Moduls).
-6. Doku: die Tabelle unter `docs/buchhaltung.md`, „Neue Ausgabe des Kontenrahmens“, und die Seite des Bereichs.
+6. Doku: die Tabelle unter `docs/buchhaltung-kontenrahmen.md`, „Neue Ausgabe des Kontenrahmens“, und die Seite des Bereichs.
 7. `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` anheben, auch wenn sich für Haben nichts ändert, und die Quellenangaben („DATEV-Kontenrahmen 2026“) nachziehen.
 
 Neu genutzte Nummern können mit bestehenden eigenen Konten kollidieren (Konvention [„Neue Systemkonten“](../../../docs/entwicklung.md#konventionen)).

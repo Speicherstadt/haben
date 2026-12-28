@@ -62,7 +62,7 @@ Belege, die vor dieser Funktion gebucht wurden, bleiben, wie sie sind; auch sie 
 - **Unterschrift:** Die Zeilen für Ort, Datum und Unterschrift sind leer, falls du auf Papier unterschreibst.
 - **Ohne Bild:** Kann Haben die Rechnung nicht als Bild einfügen (HEIC, XML, Fotos über 64 Megapixel, Seiten nach der zehnten), steht das im PDF; leg das Original dann dazu.
 
-Das [Jahresarchiv](exporte.md#jahresexport) enthält die PDFs unter `belege/bewirtung/` und alle Fassungen in `belege/bewirtung.csv`. Das PDF entsteht bei jedem Abruf neu; das Original der Rechnung bleibt unverändert gespeichert.
+Das [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) enthält die PDFs unter `belege/bewirtung/` und alle Fassungen in `belege/bewirtung.csv`. Das PDF entsteht bei jedem Abruf neu; das Original der Rechnung bleibt unverändert gespeichert.
 
 ## Mit Steuerberatung abstimmen
 

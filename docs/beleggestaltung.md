@@ -18,7 +18,7 @@ Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angebo
 - **Zahlungskonto**: eines der [weiteren Zahlungskonten](rechnungen-zahlungswege.md#zahlungskonto); es gilt, wenn am Beleg keins gewählt ist.
 - E-Mails: [Absender](einrichtung-email.md#absender-je-marke), Vorlagen und [Signatur](einrichtung-email.md#signatur) unter **Einstellungen › E-Mail**.
 - Texte: eigene Sätze unter **Einstellungen › Belegtexte** und eigene [Standard-Textbausteine](rechnungen-texte.md#standard-je-belegart) für Kopf- und Fußtext.
-- **Kostenstelle (KOST1)** und **Kostenstelle (KOST2)** für den [Umsatz je Marke](#umsatz-je-marke), beide freiwillig; ein Feld steht da, sobald es dafür eine [Kostenstelle](buchhaltung.md#kostenstellen) gibt.
+- **Kostenstelle (KOST1)** und **Kostenstelle (KOST2)** für den [Umsatz je Marke](#umsatz-je-marke), beide freiwillig; ein Feld steht da, sobald es dafür eine [Kostenstelle](buchhaltung-kostenstellen.md) gibt.
 
 Was ein Profil nicht angibt, kommt von der Firma. Name, Anschrift, Steuernummer, USt-IdNr., Registerangaben und Nummernkreise bleiben die der Firma, auf jedem Beleg.
 
@@ -37,7 +37,7 @@ Mit nur einem Profil gibt es keine Auswahl.
 2. Am Markenprofil wählen. Neue Rechnungen und die Rechnungen aus Vorlagen bekommen sie für ihre Positionen; je Position kannst du sie bis zum Festschreiben ändern. Wechselst du im Entwurf das Profil, wechselt sie mit, außer wo du eine andere gewählt hast. **Ohne Kostenstelle** bleibt nur stehen, wenn für neue Positionen vorher eine galt.
 3. Unter **Auswertungen › Kostenstellen** den Filter **KOST1** oder **KOST2** auf die Marke setzen. In der Zeile **Gesamt** steht ihr Ertrag.
 
-Bestehende Entwürfe und festgeschriebene Rechnungen bleiben, wie sie sind. Eine Abschlagsrechnung vor der Leistung trägt keine Kostenstelle. Bei Bilanzierung steht der ganze Erlös mit der Schlussrechnung unter der Marke, bei EÜR nur ihr Rest; der angezahlte Teil bleibt unter **Ohne Kostenstelle**. Eine Teilleistung steht ganz unter ihrer Marke, die Schlussrechnung zieht sie dort ab, soweit sie dort etwas berechnet. Wie sich eine Korrektur der Schlussrechnung verteilt, steht unter [Kostenstellen](buchhaltung.md#kostenstellen). Eine Rechnung aus einem Angebot nimmt die Kostenstellen des Angebotsprofils. Storno, Korrektur, Kopie und Ersatzrechnung behalten die Kostenstellen ihrer Rechnung. Eine archivierte Kostenstelle gibt das Profil nicht mehr vor.
+Bestehende Entwürfe und festgeschriebene Rechnungen bleiben, wie sie sind. Eine Abschlagsrechnung vor der Leistung trägt keine Kostenstelle. Bei Bilanzierung steht der ganze Erlös mit der Schlussrechnung unter der Marke, bei EÜR nur ihr Rest; der angezahlte Teil bleibt unter **Ohne Kostenstelle**. Eine Teilleistung steht ganz unter ihrer Marke, die Schlussrechnung zieht sie dort ab, soweit sie dort etwas berechnet. Wie sich eine Korrektur der Schlussrechnung verteilt, steht unter [Kostenstellen](buchhaltung-kostenstellen-steuer.md#schlussrechnungen-mit-abschlägen). Eine Rechnung aus einem Angebot nimmt die Kostenstellen des Angebotsprofils. Storno, Korrektur, Kopie und Ersatzrechnung behalten die Kostenstellen ihrer Rechnung. Eine archivierte Kostenstelle gibt das Profil nicht mehr vor.
 
 ## Logo
 

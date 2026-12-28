@@ -7,7 +7,7 @@ import type { DraftInput } from "./draft-schema.ts";
 
 /*
  * #484: Folgebuchungen auf Rechnungen mit KOST1 bei Ist. Nach der vollen Zahlung steht „Umsatzsteuer nicht
- * fällig“ je KOST1 auf 0 (Beschreibung des Pull Requests, docs/buchhaltung.md, Kostenstellen), auch auf Wegen, auf denen
+ * fällig“ je KOST1 auf 0 (Beschreibung des Pull Requests, docs/buchhaltung-kostenstellen-steuer.md), auch auf Wegen, auf denen
  * die Erlöse nicht an der Buchung der bezahlten Rechnung selbst stehen oder sich durch eine Korrektur verschoben haben.
  */
 describe.skipIf(!testDatabaseUrl)("Folgebuchungen mit KOST1 bei Ist (Postgres, #484)", () => {

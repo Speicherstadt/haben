@@ -18,11 +18,11 @@ Unter den Karten eines Kontakts steht eingeklappt der Abschnitt **Notizen und Ve
 - **Schreiben:** Text eintragen und **Notiz speichern**. Haben merkt sich Zeit und Autor; die neueste Notiz steht oben. Höchstens 10.000 Zeichen je Notiz.
 - **Ändern und Löschen:** Eine geänderte Notiz nennt, wann und von wem. Löschen fragt nach.
 
-    Frühere Fassungen und gelöschte Notizen bleiben im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) in der Datenbank, Haben zeigt sie nicht an.
+    Frühere Fassungen und gelöschte Notizen bleiben im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll) in der Datenbank, Haben zeigt sie nicht an.
 - **Suchen:** Die [Schnellsuche](suche.md) und die Kontaktliste finden einen Kontakt ab drei Zeichen auch über den Text seiner Notizen. Der Treffer der Schnellsuche nennt die Stelle und öffnet den Abschnitt.
 - **Wer sie sieht:** in Haben nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md).
 
-    Im Änderungsprotokoll des [Jahresarchivs](exporte.md#jahresexport) steht, dass sich eine Notiz geändert hat, nicht ihr Text. Notizen stehen auf keinem Beleg.
+    Im Änderungsprotokoll des [Jahresarchivs](exporte-jahresarchiv.md#jahresexport) steht, dass sich eine Notiz geändert hat, nicht ihr Text. Notizen stehen auf keinem Beleg.
 - **Ausnahme sevDesk:** Der Verlauf aus sevDesk liegt im Wortlaut im Jahresarchiv (`sevdesk/verlauf.csv`, `sevdesk/kontaktnotizen.txt`, `protokoll/audit.csv`), also auch die Notizen von dort. Das Archiv kann die Steuerberatung herunterladen.
 - **Umzug:** Aus [sevDesk](sevdesk.md#tags-kontaktfelder-und-verlauf) kommen die Notizen der Kontakte mit. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit ihrer Zeit mit, als Autor steht dort, wer sie übernommen hat.
 - **Nicht dabei:** eine Erinnerung zu einem Datum, die REST-API und der KI-Assistent.
@@ -39,9 +39,9 @@ In der Karte **Unterlagen** neben dem Formular legst du ab, was zu keinem Beleg 
 - **Löschen** fragt nach, eine Sperre gibt es nicht. Haben entfernt die Datei, außer sie liegt noch an anderer Stelle, etwa als Beleg oder an einem zweiten Kontakt.
 
     In älteren [Backups](installation-backup.md) bleibt sie, bis diese ablaufen.
-- **Aufbewahrung:** Für Verträge und Geschäftsbriefe gelten mindestens sechs Jahre ab Jahresende, für Buchungsbelege acht, und länger, solange sie für eine offene Steuer zählen ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html), [Fristen](exporte.md#aufbewahrung)). Haben prüft das hier nicht.
+- **Aufbewahrung:** Für Verträge und Geschäftsbriefe gelten mindestens sechs Jahre ab Jahresende, für Buchungsbelege acht, und länger, solange sie für eine offene Steuer zählen ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html), [Fristen](exporte-aufbewahrung.md#aufbewahrung)). Haben prüft das hier nicht.
 - **Wer sie sieht:** in Haben nur Inhaber, nicht die [Steuerberatung](steuerberatung.md) und nicht Zugänge für Angebote und Rechnungen. Unterlagen gehen mit keiner E-Mail hinaus.
-- **Änderungsprotokoll:** Hochladen, Ändern und Löschen stehen im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll), auch Bezeichnung und Dateiname einer gelöschten Unterlage.
+- **Änderungsprotokoll:** Hochladen, Ändern und Löschen stehen im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll), auch Bezeichnung und Dateiname einer gelöschten Unterlage.
 
-    Im [Jahresarchiv](exporte.md#jahresexport) stehen dazu Zeitpunkt, Benutzer, Kontakt, Datum und Dateityp, aber weder Bezeichnung noch Dateiname; die Dateien liegen nicht darin.
+    Im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) stehen dazu Zeitpunkt, Benutzer, Kontakt, Datum und Dateityp, aber weder Bezeichnung noch Dateiname; die Dateien liegen nicht darin.
 - **Nicht dabei:** Suche, REST-API, KI-Assistent und der [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md). Lade Unterlagen vor dem Umzug herunter und in der neuen Instanz wieder hoch. Im [Backup](installation-backup.md) sind sie enthalten.

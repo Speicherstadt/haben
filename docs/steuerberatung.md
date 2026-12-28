@@ -26,7 +26,7 @@ Die Steuerberatung sieht:
 - **Rechnungen**, nur festgeschriebene, mit PDF, XML und Anhängen, dazu ihre Mahnungen
 - die [Schnellsuche](suche.md#steuerberatung) über diese Seiten, Rechnungen, Belege, Buchungen und Sachkonten
 - die gefilterten [Rechnungen](rechnungen-liste.md#liste-als-zip) und [Belege](belege-liste.md) als ZIP
-- **Exporte**: Jahresarchiv (ZIP), DATEV-Buchungsstapel, Saldenliste; mit [Personenkonten](exporte.md#personenkonten) lädt der Inhaber einen Stapel mit neuen Debitoren oder Kreditoren einmal selbst herunter. Darunter steht, was [nach dem letzten DATEV-Export](exporte.md#änderungen-nach-dem-export) des Inhabers dazugekommen ist
+- **Exporte**: Jahresarchiv (ZIP), DATEV-Buchungsstapel, Saldenliste; mit [Personenkonten](exporte-personenkonten.md#personenkonten) lädt der Inhaber einen Stapel mit neuen Debitoren oder Kreditoren einmal selbst herunter. Darunter steht, was [nach dem letzten DATEV-Export](exporte-datev.md#änderungen-nach-dem-export) des Inhabers dazugekommen ist
 
 Nicht für die Steuerberatung sind:
 
@@ -34,7 +34,7 @@ Nicht für die Steuerberatung sind:
 - Einstellungen, ELSTER-Zertifikat und PIN, Bankzugang, SEPA-Überweisungen, API-Tokens und die Verwaltung der Zugänge
 - Angebote, Auftragsbestätigungen, Bank, Kasse, Anlagen, Lohn, Umsatzsteuer, Jahreserklärungen, Finanzamt, Jahresabschluss und das Archiv aus dem Umzug; was davon für die Steuerberatung zählt, steht im Jahresarchiv
 
-Die Namen der Konten aus **Bank** sieht sie trotzdem, hinter der Kontobezeichnung in [Buchungen und Konten](buchhaltung.md#die-seite-buchungen) und in der Schnellsuche. Im Einzelunternehmen zeigt ihr die [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) auch den Stand der Steuer- und Rücklagekonten. Am ungebuchten Beleg sieht sie außerdem den Hinweis auf [passende Bankumsätze](belege-bezahlen.md#passende-bankumsätze-vor-dem-buchen), ohne Link in die Bank und ohne Umsätze privater Konten.
+Die Namen der Konten aus **Bank** sieht sie trotzdem, hinter der Kontobezeichnung in [Buchungen und Konten](buchhaltung-buchungen.md) und in der Schnellsuche. Im Einzelunternehmen zeigt ihr die [Steuer-Rücklage](liquiditaet-ruecklage.md#steuer-rücklage) auch den Stand der Steuer- und Rücklagekonten. Am ungebuchten Beleg sieht sie außerdem den Hinweis auf [passende Bankumsätze](belege-bezahlen.md#passende-bankumsätze-vor-dem-buchen), ohne Link in die Bank und ohne Umsätze privater Konten.
 
 ## Angebote und Rechnungen
 
@@ -70,7 +70,7 @@ Ein Link gilt **einmal** und **72 Stunden**. Ist er abgelaufen oder verloren, er
 
 Nach der Anmeldung landet die Steuerberatung auf ihrer Startseite **Steuerberatung**. Dort steht, was seit ihrem letzten Besuch dazugekommen ist: neue und gebuchte Belege, festgeschriebene Rechnungen und Buchungen. Tragen neue Buchungen ein Datum vor dem letzten Besuch, weist Haben darauf hin, weil sie einen Zeitraum ändern, den die Steuerberatung vielleicht schon angesehen hat. Darunter stehen die Exporte je Jahr, die eigenen Passkeys und die [Authenticator-App](einrichtung.md#anmeldung-mit-authenticator-app) zum Absichern der Passwort-Anmeldung; ab zwei Passkeys schaltet sie dort mit **Nur mit Passkey anmelden** die Anmeldung mit Passwort ab ([Konto anlegen](einrichtung.md#konto-anlegen)), zurücksetzen kann es dann nur der Inhaber.
 
-Das gewählte Jahr gilt für alle Exporte. Zur Auswahl steht jedes Jahr, zu dem es ein [Jahresarchiv](exporte.md#jahresexport) mit Inhalt gibt; ohne Buchungen in diesem Jahr ist der DATEV-Buchungsstapel leer, und die Saldenliste enthält höchstens Saldenvorträge.
+Das gewählte Jahr gilt für alle Exporte. Zur Auswahl steht jedes Jahr, zu dem es ein [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) mit Inhalt gibt; ohne Buchungen in diesem Jahr ist der DATEV-Buchungsstapel leer, und die Saldenliste enthält höchstens Saldenvorträge.
 
 Als Inhaber siehst du dieselbe Seite unter `/steuerberatung`, um zu prüfen, was deine Steuerberatung sieht.
 
@@ -103,7 +103,7 @@ Der Link gilt **einmal** und **72 Stunden**. Ein neuer Link macht den vorigen un
 
 ## Protokoll
 
-Jede Anmeldung mit ihrer Art, jede Einladung, jeder Link für ein neues Passwort, jedes Sperren und Entfernen und im SSO-Modus jede Änderung der Rolle stehen mit dem handelnden Konto im [Änderungsprotokoll](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Passwörter, Sitzungen, Authenticator-Schlüssel und Wiederherstellungscodes stehen nicht darin.
+Jede Anmeldung mit ihrer Art, jede Einladung, jeder Link für ein neues Passwort, jedes Sperren und Entfernen und im SSO-Modus jede Änderung der Rolle stehen mit dem handelnden Konto im [Änderungsprotokoll](buchhaltung-siegel.md). Passwörter, Sitzungen, Authenticator-Schlüssel und Wiederherstellungscodes stehen nicht darin.
 
 <a id="sicherheit"></a>Zertifikat, PIN, Zugangsdaten und API-Tokens liefert Haben an die Steuerberatung nicht aus. Einladen können nur Inhaber; die Rolle legt die Einladung fest, die eingeladene Person kann sie nicht ändern. Anmeldeversuche sind wie beim Inhaber begrenzt ([Anmeldung](architektur-anmeldung.md#anmeldung)).
 

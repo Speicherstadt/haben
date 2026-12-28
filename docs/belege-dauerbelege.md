@@ -21,7 +21,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
     - Optional: **Vertragsbeginn (gilt ab)** und **Endet nach dem**.
     - **Fällig Tage nach dem Termin** steht auf 0 (fällig am Termin).
 4. Unter **Positionen** je Position **Kategorie**, **Steuersatz**, Betrag und optional eine **Beschreibung** (bis 200 Zeichen) eintragen. Darunter stehen eingeklappt **Laufzeit und Kündigung** ([Vertragsfristen](fristen.md#vertragsfristen)), **USt-IdNr. des Lieferanten** und **Notiz**.
-5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
+5. Sind [Kostenstellen](buchhaltung-kostenstellen.md) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
 6. **Dauerbeleg anlegen**.
 
 Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank-dauerbelege.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen) ohne Dauerbeleg, öffnest du dort dasselbe Formular schon ausgefüllt.
@@ -47,13 +47,13 @@ Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank-dauerbelege.md
 
 ## Kategorien, Steuersätze, Beschreibung
 
-Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Wie [am Beleg](belege-kategorien.md) stehen deine [eigenen Konten](buchhaltung.md#eigene-konten) in der Auswahl direkt unter ihrer Kategorie, etwa „Telefon: Mobilfunk (4926)“ unter „Telefon (4920)“; die Belege zu den Terminen übernehmen das Konto.
+Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Wie [am Beleg](belege-kategorien.md) stehen deine [eigenen Konten](buchhaltung-eigene-konten.md) in der Auswahl direkt unter ihrer Kategorie, etwa „Telefon: Mobilfunk (4926)“ unter „Telefon (4920)“; die Belege zu den Terminen übernehmen das Konto.
 
 Jeder Steuersatz ist je Kategorie und je eigenem Konto einmal möglich: „Telefon“ und „Telefon: Mobilfunk“ dürfen beide 19 % tragen. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz.
 
 **Position hinzufügen** übernimmt Kategorie und eigenes Konto der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
 
-Eine **Beschreibung** ist optional und steht am Termin-Beleg an der Position. Wie die [Jahresaufstellung für den Steuerberater](pauschalen.md#jahresaufstellung-für-den-steuerberater) sie verwendet, steht dort.
+Eine **Beschreibung** ist optional und steht am Termin-Beleg an der Position. Wie die [Jahresaufstellung für den Steuerberater](pauschalen-aufstellung.md#jahresaufstellung-für-den-steuerberater) sie verwendet, steht dort.
 
 Die Beschreibung gilt für künftig erzeugte Termin-Belege. Schon erzeugte tragen eine nachträglich eingetragene Beschreibung nicht an der Position, sie stehen unter dem Namen des Dauerbelegs, bis du sie im [Beleg](belege-betraege.md) änderst.
 
@@ -79,7 +79,7 @@ Haben prüft stündlich, ob ein Termin fällig ist. Verpasste Termine, etwa weil
 Zu jedem Termin entsteht:
 
 - **Ein Beleg „Zu prüfen“** mit Lieferant, Vertragsnummer, Termin als Belegdatum, Fälligkeit, Bezahlung und den Positionen der Vorlage. In der Liste steht er mit „Dauerbeleg“. Du buchst ihn wie jeden Beleg, auch im Bankabgleich mit **Buchen und zuordnen**.
-- **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](auswertungen.md) liegt er bei jedem Beleg.
+- **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](exporte-jahresarchiv.md) liegt er bei jedem Beleg.
 - **Höchstens ein Beleg je Termin**, bei Monaten je Monat, auch nach einem Neustart.
 
 Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](belege-stornieren.md#löschen), etwa für einen mietfreien Monat; Haben legt ihn nicht neu an.

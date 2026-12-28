@@ -54,8 +54,8 @@ mit Haben und geben einen Teil davon an das Projekt zurück, je nach Geschäft; 
 
 ## Wechseln
 
-Deine Daten binden dich nicht an Haben Cloud. Das [Jahresarchiv](exporte.md#jahresexport) und den
-[DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) lädst du jederzeit selbst herunter. Für den
+Deine Daten binden dich nicht an Haben Cloud. Das [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) und den
+[DATEV-Export](exporte-datev.md#datev-export-für-die-steuerberatung) lädst du jederzeit selbst herunter. Für den
 eigenen Server bekommst du das vollständige Backup mit den Schlüsseln der Instanz und dem Passwort des Backups.
 Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
 
@@ -64,7 +64,7 @@ Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
    Dann forderst du das Backup an. Wir halten deine Instanz an und machen das letzte Backup.
 2. Für ELSTER [ERiC laden](einrichtung-elster.md#schritte) und die eigene
    [Hersteller-ID](einrichtung-elster.md#hersteller-id-beantragen) beantragen, bis dahin über
-   [Mein ELSTER](elster-abgabe.md) abgeben. Auf dem eigenen Server geht auch der Bankabruf über
+   [Mein ELSTER](elster-mein-elster.md) abgeben. Auf dem eigenen Server geht auch der Bankabruf über
    [FinTS](installation-anbindungen.md#kontoabruf-über-fints); die Registrierungsnummer bringt das offizielle Image mit.
 
 Die Aufbewahrungspflicht für deine Unterlagen bleibt bei dir, auch nach dem Ende des Vertrags.

@@ -50,7 +50,7 @@ Steuerfreie Umsätze gehören auf eine eigene Rechnung mit Befreiung. Durchlaufe
 - Der Hinweis steht fett über dem Satz zur Zahlung. Im Feld **Hinweis zur Umsatzsteuer** (bei den steuerfreien Behandlungen **Hinweis zur Steuerbefreiung**) ersetzt du ihn durch einen eigenen Text, außer eine gewählte Befreiungsvorschrift setzt ihn.
 - Bei „Steuerfreie Leistung“ ordnest du **Heilbehandlung** (§ 4 Nr. 14 Buchst. a UStG) oder **Unterricht und Bildung** (§ 4 Nr. 21 UStG) zu, ohne Kleinunternehmerregelung auch eine andere Vorschrift als freien Hinweis.
 
-    Ob die Leistung die Voraussetzungen erfüllt, prüfst du. Einen Hilfsumsatz kennzeichnest du unter **Angaben zum Gesamtumsatz** ([Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg)).
+    Ob die Leistung die Voraussetzungen erfüllt, prüfst du. Einen Hilfsumsatz kennzeichnest du unter **Angaben zum Gesamtumsatz** ([Gesamtumsatz](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg)).
 - Bei „Steuerfrei mit Vorsteuerabzug“ wählst du unter **Befreiungsvorschrift** die **Luftfahrt** oder **Seeschifffahrt** (§ 4 Nr. 2 i. V. m. § 8 Abs. 2 bzw. 1 UStG); Haben setzt den Hinweis.
 
     Für § 4 Nr. 3 bis 7 wählst du **Andere Vorschrift** und trägst den Hinweis selbst ein.

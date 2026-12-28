@@ -101,7 +101,7 @@ Ein Storno nimmt jeden Beleg genau mit den Beträgen zurück, die auf ihm stehen
 
 Gleich bleiben müssen Kunde, Leistungszeitraum, Währung, Steuerbehandlung, Beträge je Steuersatz und [Kaution](rechnungen-positionen.md#kaution). Bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen gilt das auch für Positionen und Mengen.
 
-Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1, KOST2 und [eigenem Erlöskonto](buchhaltung.md#eigene-erlöskonten). Eine Entgeltänderung ist eine Rechnungskorrektur.
+Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1, KOST2 und [eigenem Erlöskonto](buchhaltung-eigene-konten.md#eigene-erlöskonten). Eine Entgeltänderung ist eine Rechnungskorrektur.
 
 Ist auf dem Storno schon etwas erstattet oder verrechnet, lehnt Haben den Austausch ab, ebenso wenn die Leistung seit dem Storno über die [Auftragsbestätigung](auftragsbestaetigungen.md#ersatzrechnung-zur-auftragsbestätigung) oder aus einem [Lieferschein](lieferscheine.md#rechnung-aus-lieferscheinen) neu berechnet ist oder ihr Lieferschein nicht mehr gilt.
 

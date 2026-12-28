@@ -68,7 +68,7 @@ Einen Nachlass gibst du in Rechnungen und Angeboten als **Positionsrabatt** oder
 - **Gesamtrabatt:** **Gesamtrabatt** unter den Positionen holt das Feld als erste Zeile der Summen; ein gespeicherter steht beim Öffnen da, der Mülleimer davor entfernt ihn.
 - **Preismodus:** Ein Betrag gilt im Preismodus der Rechnung, bei Bruttopreisen also brutto.
 
-Der Gesamtrabatt gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf. Bei [Kostenstellen](buchhaltung.md#kostenstellen) mindert er den Erlös jeder Position um denselben Anteil.
+Der Gesamtrabatt gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf. Bei [Kostenstellen](buchhaltung-kostenstellen.md) mindert er den Erlös jeder Position um denselben Anteil.
 
 In der Schlussrechnung gilt der Gesamtrabatt nur für die Leistung, nicht für die Abzüge der Abschlagsrechnungen.
 

@@ -167,8 +167,8 @@ Die Software ist kostenlos (AGPL). Du brauchst nur einen Server, etwa einen VPS 
 Du kannst nachrechnen: Vor dem Umzug rechnet Haben deine alten Jahre nach, zum Vergleich mit deinen Voranmeldungen
 und dem Abschluss der Steuerberatung ([Abgleich je Jahr](https://haben.app/umzug.html#schritt-5-abgleich-je-jahr)).
 Danach führt jede Kennzahl zu den Rechnungen, Belegen und Zahlungen dahinter
-([Abgleich im Journal](https://haben.app/buchhaltung.html#abgleich-im-journal)), und das Änderungsprotokoll ist eine
-versiegelte Hashkette ([Hash-Kette und Siegel](https://haben.app/buchhaltung.html#manipulationserkennung-hash-kette-und-siegel)).
+([Abgleich im Journal](https://haben.app/buchhaltung-abgleich.html)), und das Änderungsprotokoll ist eine
+versiegelte Hashkette ([Hash-Kette und Siegel](https://haben.app/buchhaltung-siegel.html)).
 
 Nachprüfbar heißt nicht geprüft: Ein Testat gibt es nicht, und eine falsch verstandene Steuerregel rechnet Haben
 nachvollziehbar falsch. Die fachliche Prüfung bleibt bei dir und deiner Steuerberatung.
@@ -201,7 +201,7 @@ Direkt aus Haben oder über das Portal Mein ELSTER ([alle Wege im Vergleich](htt
 <summary><b>Kann meine Steuerberatung damit arbeiten?</b></summary>
 
 Ja, mit einem [eigenen Zugang](https://haben.app/steuerberatung.html), der nur lesen kann, oder über den
-[DATEV-Export](https://haben.app/exporte.html#datev-export-für-die-steuerberatung) im Kontenrahmen SKR03 oder SKR04.
+[DATEV-Export](https://haben.app/exporte-datev.html#datev-export-für-die-steuerberatung) im Kontenrahmen SKR03 oder SKR04.
 </details>
 
 <details>

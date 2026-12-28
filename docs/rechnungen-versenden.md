@@ -35,7 +35,7 @@ Erlaubt sind PDF-Dateien bis 20 MB, höchstens zehn je Rechnung, den [Stundennac
 
 Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gesperrt. Weitere PDFs reichst du über **PDF anhängen** nach, auch direkt im Formular unter **Per E-Mail**.
 
-Sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert.
+Sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert.
 
 Eigene Werkzeuge hängen PDFs über die [REST-API](api.md#anhänge-an-rechnungsentwürfen) an Entwürfe.
 

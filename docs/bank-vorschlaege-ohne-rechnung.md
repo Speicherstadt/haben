@@ -40,7 +40,7 @@ Der Vorschlag nennt das, etwa „3 von 4 Umsätzen mit dieser Gegen-IBAN so gebu
 
 So gelernt werden:
 
-- Kontoführung und Bankgebühren, Privat, Spenden, Mahngebühren und Verzugszinsen (vom Kunden und an Lieferanten) und Zinserträge, jedes [eigene Konto](buchhaltung.md#eigene-zins--und-privatkonten) für sich;
+- Kontoführung und Bankgebühren, Privat, Spenden, Mahngebühren und Verzugszinsen (vom Kunden und an Lieferanten) und Zinserträge, jedes [eigene Konto](buchhaltung-eigene-konten.md#eigene-zins--und-privatkonten) für sich;
 - [Einnahmen und Ausgaben auf eine Kategorie](bank-kategorie.md), jede Kategorie und jeder Steuersatz für sich, auch mit eigenem Konto: Hast du die Gebühr eines Anbieters zweimal als Telefon gebucht, steht beim dritten Mal „Ausgabe: Telefon (4920)“ (SKR03; in SKR04 „Telefon (6805)“) als Vorschlag da.
 
     Eine Kategorie, die am Tag des Umsatzes nicht buchbar wäre, schlägt Haben nicht vor.

@@ -63,7 +63,7 @@ Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
 
 Buche Skonto oder Forderungsausfall vor der Restzahlung oder zusammen mit ihr, im Bankabgleich mit **Rest … als Skonto** oder **Rest … als Forderungsausfall**.
 
-Eine einzeln gebuchte Zahlung verteilt Haben nach der vollen Rechnung auf Steuersätze und [Kostenstellen](buchhaltung.md#kostenstellen). Eine Ausbuchung danach berichtigt das nicht, und der Abgleich im Journal nennt es nicht.
+Eine einzeln gebuchte Zahlung verteilt Haben nach der vollen Rechnung auf Steuersätze und [Kostenstellen](buchhaltung-kostenstellen-steuer.md#zahlungen-skonto-und-ausfälle). Eine Ausbuchung danach berichtigt das nicht, und der Abgleich im Journal nennt es nicht.
 
 Ist es schon passiert, hebst du beide auf und buchst sie zusammen neu ([So hebst du auf und buchst neu](rechnungen-verrechnen.md#so-hebst-du-auf-und-buchst-neu)).
 
@@ -71,12 +71,12 @@ Ist es schon passiert, hebst du beide auf und buchst sie zusammen neu ([So hebst
 
 Ältere Versionen haben eine Ausbuchung nach einer Korrektur oft falsch auf die Steuersätze verteilt, vor allem nach einer Teilzahlung, einer Erstattung oder mit einem neuen Steuersatz der Korrektur.
 
-Haben ändert sie nicht von selbst. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt sie als „(Ausbuchung nach der Korrektur): Entgelt zu …“.
+Haben ändert sie nicht von selbst. Der [Abgleich im Journal](buchhaltung-abgleich.md) nennt sie als „(Ausbuchung nach der Korrektur): Entgelt zu …“.
 
 Bei Ist meldet erst die nächste Zahlung die Umsatzsteuer falsch; danach nennt er stattdessen die Zahlungen des Jahres als „(Zahlung nach der Ausbuchung): Entgelt zu …“.
 
 Zum Berichtigen hebst du die Ausbuchung und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu ([So hebst du auf und buchst neu](rechnungen-verrechnen.md#so-hebst-du-auf-und-buchst-neu)).
 
-Ältere Versionen haben Skonto und Forderungsausfall nach einer erstatteten Korrektur, bei Ist auch die Zahlung dazu, falsch auf die [Kostenstellen](buchhaltung.md#kostenstellen) verteilt, wenn die Korrektur die Position einer Kostenstelle ganz oder teilweise zurückgenommen oder umgehängt hat.
+Ältere Versionen haben Skonto und Forderungsausfall nach einer erstatteten Korrektur, bei Ist auch die Zahlung dazu, falsch auf die [Kostenstellen](buchhaltung-kostenstellen-steuer.md#zahlungen-skonto-und-ausfälle) verteilt, wenn die Korrektur die Position einer Kostenstelle ganz oder teilweise zurückgenommen oder umgehängt hat.
 
 Der Abgleich nennt das nicht. Zum Berichtigen hebst du die Ausbuchung auf, bei Ist auch die Zahlung, und buchst neu, bei Ist beides in einem Schritt ([So hebst du auf und buchst neu](rechnungen-verrechnen.md#so-hebst-du-auf-und-buchst-neu)).

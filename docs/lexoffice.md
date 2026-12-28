@@ -33,7 +33,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 
 Im Umzug fragt Haben zuerst, ob du die Public API hast, und zeigt dann die Schritte dieses Wegs; „Nein oder weiß ich nicht“ führt zur Sicherung aus der Web-Oberfläche. Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
 
-Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen.md#übernahme-aus-lexoffice), [CSV-Import](csv-import.md#anlagen)). Angebote, Aufträge, Lieferscheine und Mahnungen übernimmt Haben nicht.
+Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import.md#anlagen)). Angebote, Aufträge, Lieferscheine und Mahnungen übernimmt Haben nicht.
 
 Unter **Archiv › Belege** öffnest du die PDFs und Bilder übernommener Belege in der [Seitenansicht](belege-pruefen.md#seitenansicht-im-archiv).
 
@@ -102,7 +102,7 @@ Bei Schlussrechnungen rechnet Haben die verrechneten Abschläge je Steuersatz he
 - **Keine Bankumsätze:** Kontoauszüge holst du bei der Bank.
 - **Keine [Buchungen ohne Beleg](#buchungen-ohne-beleg):** nur über das Skript.
 - **Keine übermittelten Voranmeldungen** und keine ELSTER-Protokolle.
-- **Kein Anlagenverzeichnis:** Anlagen trägst du unter **Anlagen › Anlage übernehmen** ein ([Anlagen und AfA](anlagen.md#übernahme-aus-lexoffice)).
+- **Kein Anlagenverzeichnis:** Anlagen trägst du unter **Anlagen › Anlage übernehmen** ein ([Anlagen und AfA](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung)).
 
 ## Schritt 3 bis 5
 

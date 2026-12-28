@@ -40,7 +40,7 @@ Bei Soll wird dann auch die Steuer auf noch unbezahlte Anzahlungen fällig. Nach
 
 ## Buchung bei GmbH und UG
 
-GmbH und UG buchen eine Anzahlungsanforderung erst mit der Zahlung, als erhaltene Anzahlung; Buchung und Bilanzierung stehen unter [Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung).
+GmbH und UG buchen eine Anzahlungsanforderung erst mit der Zahlung, als erhaltene Anzahlung; Buchung und Bilanzierung stehen unter [Anzahlungen vor Leistung](buchhaltung-anzahlungen.md).
 
 Eine Bank- oder Barzahlung vor dem Leistungstag einer solchen Schlussrechnung lässt sich nicht zuordnen; nimm dafür eine Abschlagsrechnung.
 
@@ -101,7 +101,7 @@ Dieser Monat steht beim Ausstellen der Abschlagsrechnung noch nicht fest, und di
 - In den [Kennzahlen 43, 45 und 48](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48) setzt Haben für Anzahlung und Rest dieselben Euro-Beträge an wie im Journal.
 - Ein [Angebot in Fremdwährung](angebote-positionen.md#angebote-in-fremdwährung) bekommt seinen Zahlungsplan nur ohne deutsche Umsatzsteuer.
 
-Bei GmbH und UG bucht Haben die vollständig bezahlte Anzahlung bis zur Leistung als [erhaltene Anzahlung](buchhaltung.md#anzahlungen-vor-leistung), mit dem Euro-Betrag der Abschlagsrechnung.
+Bei GmbH und UG bucht Haben die vollständig bezahlte Anzahlung bis zur Leistung als [erhaltene Anzahlung](buchhaltung-anzahlungen.md), mit dem Euro-Betrag der Abschlagsrechnung.
 
 Die [Kursdifferenz](bank-skonto.md#kursdifferenz-bei-fremdwährung) zum Bankeingang ist am Zahlungstag Aufwand oder Ertrag. Liegt zwischen Zahlung und Leistung ein Jahreswechsel, stimme diesen Ansatz mit deiner Steuerberatung ab.
 
@@ -118,7 +118,7 @@ Sind beide Felder leer, behandelt Haben eine frühere Zahlung nicht als Vorausza
 
 **Beispiel:** Leistung und Rechnung am 20. Januar über 700 € netto und 133 € Steuer, Zahlung am 13. Dezember des Vorjahres: Die 133 € Steuer gehören in die Voranmeldung für Dezember.
 
-GmbH und UG führen den Nettobetrag bis zur Leistung als [erhaltene Anzahlung](buchhaltung.md#anzahlungen-vor-leistung); die EÜR bleibt beim Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
+GmbH und UG führen den Nettobetrag bis zur Leistung als [erhaltene Anzahlung](buchhaltung-anzahlungen.md); die EÜR bleibt beim Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
 
 ### Ohne Leistungstag festgeschrieben
 
