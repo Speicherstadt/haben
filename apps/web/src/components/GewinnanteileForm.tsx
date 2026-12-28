@@ -87,7 +87,7 @@ function GewinnanteileForm({ bericht, speicher }: { bericht: SteuerRuecklageBeri
     <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={(e) => void onSubmit(e)} noValidate>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Bist du an einer GbR, OHG oder KG beteiligt, versteuerst du deinen Anteil an ihrem Gewinn selbst, auch wenn sie nichts auszahlt. Trag ihn geschätzt für
-        das ganze Jahr ein, einen Verlust mit Minus davor. Die Karte zählt ihn anteilig bis heute mit.
+        das ganze Jahr ein, samt Vergütungen für Arbeit, Darlehen oder Miete, einen Verlust mit Minus davor. Die Karte zählt ihn anteilig bis heute mit.
       </p>
       {zuPruefen && (
         <p className="small" style={{ margin: 0 }}>

@@ -48,6 +48,8 @@ test("Steuer-Rücklage: finden, Prozentsatz eintragen, Rechnung ansehen", async 
 
   await satzSpeichern(page, "32,5");
   await expect(karte(page).getByRole("status")).toHaveText(/^Prozentsatz gespeichert\. (Es fehlen|Gedeckt|Zurückzulegen: )/);
+  // Der Knopf ist beim Speichern gesperrt und verliert dabei den Fokus
+  await expect(karte(page).getByRole("button", { name: "Speichern", exact: true })).toBeFocused();
   const rechnung = karte(page).getByRole("table", { name: "Zurückzulegen" });
   await expect(rechnung.getByRole("rowheader", { name: "Davon 32,5" })).toBeVisible();
   await expect(rechnung.getByRole("rowheader", { name: /^Offene Umsatzsteuer bis / })).toBeVisible();

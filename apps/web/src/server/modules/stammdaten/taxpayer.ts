@@ -74,7 +74,11 @@ async function aendern(actor: string, neu: (alt: TaxpayerData) => TaxpayerData):
 /** Persönliche Angaben aus den Einstellungen; was die Steuer-Rücklage speichert, hat eigene Formulare und bleibt stehen */
 export async function saveTaxpayer(actor: string, input: TaxpayerInput): Promise<TaxpayerData> {
   const data = taxpayerSchema.parse(input);
-  return aendern(actor, ({ a: _a, keineVorauszahlungen: _keine, ...ruecklage }) => ({ ...data, ...ruecklage }));
+  return aendern(actor, ({ ruecklageSatz, gewinnanteile }) => ({
+    ...data,
+    ...(ruecklageSatz === undefined ? {} : { ruecklageSatz }),
+    ...(gewinnanteile === undefined ? {} : { gewinnanteile }),
+  }));
 }
 
 /** Eigener Prozentsatz vom Gewinn für die Steuer-Rücklage (#1629) in Basispunkten; null = keiner */
