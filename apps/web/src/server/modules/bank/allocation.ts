@@ -338,6 +338,7 @@ export async function allocateIn(tx: Tx, input: AllocationInput, optionen: Buchu
   if (Math.abs(input.amount) > Math.abs(bank.open)) {
     throw new BankError("Der Betrag ist größer als der noch offene Teil des Umsatzes.");
   }
+  await sperreKontierung(tx, [part]);
   await bookPart(tx, company, bank, part, null, optionen);
 }
 

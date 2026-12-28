@@ -41,9 +41,8 @@ interface Teil {
 }
 
 /**
- * Sperrt Kostenstellen und eigene Konten einer Aufteilung vor dem ersten Schreiben, auch wenn erst ein späterer Teil sie trägt. Sonst
- * hielte ein früherer Teil schon das Änderungsprotokoll und wartete dann auf ein Konto, das gerade archiviert oder gelöscht wird und
- * seinerseits auf das Protokoll wartet.
+ * Sperrt Kostenstellen und eigene Konten aller Teile vor dem ersten Schreiben. Sonst hielte die Transaktion schon das
+ * Änderungsprotokoll und wartete dann auf ein Konto, das gerade archiviert oder gelöscht wird und seinerseits auf das Protokoll wartet.
  */
 export async function sperreKontierung(tx: Tx, teile: readonly Teil[]): Promise<void> {
   const { costCenters, ownAccounts } = schema;
