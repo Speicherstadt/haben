@@ -63,7 +63,7 @@ Personalnummern vergibt Haben fortlaufend. Die Stammdaten in Stufe A und B lasse
 
 - **Private Fahrten:** je Monat 1 % des Bruttolistenpreises. Das ist die Preisempfehlung bei Erstzulassung mit Sonderausstattung und Umsatzsteuer, auf volle 100 € abgerundet (R 8.1 Abs. 9 Nr. 1 Satz 6 LStR).
 - **Fahrten zur ersten Tätigkeitsstätte:** je Monat 0,03 % des Listenpreises für jeden Kilometer der einfachen Entfernung. Ohne solche Fahrten trägst du 0 ein.
-- **Zeitraum:** von **Überlassen ab** bis **Überlassen bis**. Ein angefangener Monat zählt voll (R 8.1 Abs. 9 Nr. 1 Satz 4 LStR).
+- **Zeitraum:** von **Überlassen ab** bis **Überlassen bis**. Ein angefangener Monat zählt voll (R 8.1 Abs. 9 Nr. 1 Satz 4 LStR). Den Beginn trägst du selbst ein: Auch nachgeholte Monate ab diesem Tag bekommen den Sachbezug.
 
 Bei 42.000,00 € Listenpreis und 15 km sind das 420,00 € und 189,00 € im Monat. Das Formular zeigt die Werte, sobald Listenpreis und Entfernung eingetragen sind.
 
@@ -72,7 +72,7 @@ Der Sachbezug zählt zum Brutto und wird mit dem Gehalt versteuert. Ausgezahlt w
 Nicht gerechnet werden:
 
 - Elektro- und Plug-in-Hybridfahrzeuge mit ihrem geminderten Listenpreis (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 bis 5 EStG) und ein Dienstwagen im Minijob. Beides lässt sich speichern; für die Monate mit Dienstwagen entsteht dann kein Entwurf, der Grund steht am Namen.
-- ein Nutzungsentgelt oder eine Zuzahlung, die den Wert mindern (R 8.1 Abs. 9 Nr. 4 LStR),
+- ein Nutzungsentgelt oder eine Zuzahlung zu den Anschaffungskosten, die den Wert mindern (R 8.1 Abs. 9 Nr. 4 und 4a LStR),
 - die Pauschalierung der Fahrten zur ersten Tätigkeitsstätte mit 15 % (§ 40 Abs. 2 Satz 2 Nr. 1 EStG), die Bewertung einzelner Fahrten, Familienheimfahrten und das Fahrtenbuch.
 
 Die Privatnutzung im [Anlagenverzeichnis](anlagen.md) ist die des Unternehmers; der Wagen des Gesellschafter-Geschäftsführers gehört in seine Abrechnung.
@@ -134,7 +134,7 @@ Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten g
 
 Den Sachbezug für den [Dienstwagen](#dienstwagen) bucht Haben als eigenen Personalaufwand und zugleich als Erlös: Die Überlassung des Wagens gegen Arbeitsleistung ist ein Umsatz.
 
-- **Umsatzsteuer:** Haben rechnet sie mit 19 % aus dem Sachbezug heraus, weil die lohnsteuerlichen Werte als Bruttowerte gelten (Abschnitt 15.23 Abs. 11 UStAE). Bei 609,00 € sind das 511,76 € Erlös und 97,24 € Umsatzsteuer. Als Kleinunternehmer bucht Haben den Erlös ohne Umsatzsteuer.
+- **Umsatzsteuer:** Haben rechnet sie mit 19 % aus dem Sachbezug heraus. Das ist die Vereinfachung nach Abschnitt 15.23 Abs. 11 UStAE: Statt der Ausgaben für den Wagen (Abs. 10) dürfen die lohnsteuerlichen Werte als Bruttowerte angesetzt werden. Bei 609,00 € sind das 511,76 € Erlös und 97,24 € Umsatzsteuer. Als Kleinunternehmer bucht Haben den Erlös ohne Umsatzsteuer.
 - **Voranmeldung:** Der Erlös zählt in Kz 81 des abgerechneten Monats, bei Ist- wie bei Soll-Versteuerung, weil keine Zahlung folgt. Ein Storno nimmt Buchung und Steuer in diesem Monat zurück. Ist dessen Voranmeldung schon gesendet, ist eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) fällig.
 - **Gesamtumsatz nach § 19 UStG:** Der Sachbezug zählt mit seinem Erlös ohne Umsatzsteuer am letzten Tag des Monats, als Kleinunternehmer ganz ([Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg)).
 
@@ -259,7 +259,7 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
 - je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung;
-- den Sachbezug für den [Dienstwagen](#dienstwagen) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. Einen Abgabeort nennt das Lohnkonto nicht.
+- den Sachbezug für den [Dienstwagen](#dienstwagen) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV vermerken dazu, dass er laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt erfasst ist. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
 

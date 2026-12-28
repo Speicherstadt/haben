@@ -267,7 +267,7 @@ Mit [Dienstwagen](lohn.md#dienstwagen) geht der Sachbezug auf ein eigenes Konto,
 | 1776 Umsatzsteuer 19 % | 3806 | | herausgerechnete Umsatzsteuer, Steuerschlüssel USt 19 % |
 | 8614 Verrechnete sonstige Sachbezüge ohne Umsatzsteuer | 4949 | | als Kleinunternehmer der ganze Sachbezug |
 
-Beispiel Gesellschafter-Geschäftsführerin mit 5.500,00 € Barlohn und Dienstwagen zu 50.000,00 € Listenpreis im Oktober 2026 (Sachbezug 500,00 €, Steuerklasse I, evangelisch, Zusatzbeitrag 2,9 %, kinderlos), SKR03:
+Beispiel Gesellschafter-Geschäftsführerin mit 5.500,00 € Barlohn und Dienstwagen zu 50.000,00 € Listenpreis im Oktober 2026 (Sachbezug 500,00 €, Steuerklasse I, evangelisch in Bremen mit 9 % Kirchensteuer, Zusatzbeitrag 2,9 %, kinderlos), SKR03:
 
 | Konto | Soll | Haben |
 | --- | --- | --- |
