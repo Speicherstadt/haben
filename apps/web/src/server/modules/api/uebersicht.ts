@@ -87,7 +87,7 @@ const openItemSchema = z.object({
 const openSideSchema = z.object({
   sum: cents.describe("Summe aller offenen Beträge in Cent, mit contactId die dieses Kontakts, unabhängig von limit und offset"),
   overdueSum: cents.describe("Davon überfällig, in Cent"),
-  total: z.number().int().describe("Anzahl aller Posten, unabhängig von limit und offset"),
+  total: z.number().int().describe("Anzahl aller Posten, mit contactId die dieses Kontakts, unabhängig von limit und offset"),
   data: z.array(openItemSchema).describe("Eine Seite Posten, nach Fälligkeit"),
 });
 
@@ -218,7 +218,7 @@ export const OVERVIEW_ROUTES: ApiRoute[] = [
     summary: "Offene Posten auflisten",
     description:
       "Offene Forderungen und Verbindlichkeiten nach Fälligkeit, mit Summen und Tagen über Fälligkeit. limit und offset gelten für beide Listen; " +
-      "die Summen zählen immer alle Posten. Mit contactId zählen Listen, Summen und Anzahl nur die Posten dieses Kontakts. Anzahlungsanforderungen, Erstattungen von Anzahlungen und offene Posten beim Finanzamt stehen nicht darin. " +
+      "die Summen sind von limit und offset unabhängig. Mit contactId zählen Listen, Summen und Anzahl nur die Posten dieses Kontakts. Anzahlungsanforderungen, Erstattungen von Anzahlungen und offene Posten beim Finanzamt stehen nicht darin. " +
       "Den Zahlungsstand einer einzelnen Rechnung liest GET /rechnungen/{id}.",
     query: openItemsQuerySchema,
     responses: { 200: { schema: "OpenItems", description: "Eine Seite je Liste, mit den Summen" } },

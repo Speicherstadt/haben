@@ -258,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     // 69,00 € − 119,00 € + 357,00 €; überfällig sind die 69,00 € und die Erstattung, soweit sie fällig ist
     expect(eigene.receivables).toMatchObject({ sum: 30_700, total: 3 });
     const ueberfaellig = eigene.receivables.data.filter((p) => p.daysOverdue > 0);
-    expect(eigene.receivables.overdueSum).toBe(ueberfaellig.reduce((s, p) => s + p.open, 0));
+    expect(eigene.receivables.overdueSum).toBe(-5_000);
     expect(ueberfaellig.map((p) => p.id)).not.toContain(uebernommen.id);
 
     // Die Summen zählen alle Posten des Kontakts, auch die außerhalb der Seite; die ID gilt auch in Großbuchstaben

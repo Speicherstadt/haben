@@ -25,7 +25,7 @@ curl -s "$HABEN/offene-posten?contactId=7d1e…" -H "Authorization: Bearer $TOKE
     - `pendingDepreciation`, `appealDeadlines`, `elsterCertificateValidUntil` und `nextDeadlines` (die nächsten fünf offenen Fristen ohne [Vertragsfristen](fristen.md#vertragsfristen), mit `url` zur Seite in Haben).
     - `companyIssues`: Sätze zu fehlenden Firmendaten, leer, wenn alles da ist.
 - **`GET /offene-posten`** listet `receivables` (festgeschriebene Rechnungen, die noch nicht bezahlt sind; bei Bilanzierern mit Anzahlungen auch noch nicht abgerechnete Leistungen) und `payables` (gebuchte Belege, die per Bank zu zahlen sind) nach Fälligkeit, je mit `sum`, `overdueSum`, `total` und einer Seite `data`.
-    - `limit` und `offset` gelten für beide Listen und stehen einmal in der Antwort; `total` steht je Liste; die Summen zählen immer alle Posten.
+    - `limit` und `offset` gelten für beide Listen und stehen einmal in der Antwort; `total` steht je Liste; die Summen sind von `limit` und `offset` unabhängig.
     - Jeder Posten nennt seine `contactId` (`null` ohne Kontakt, etwa bei einem frei eingetragenen Lieferanten).
     - Mit `contactId` stehen in beiden Listen nur die Posten dieses Kontakts, und `sum`, `overdueSum` und `total` zählen nur sie. Die Posten eines [Sammelkontakts](rechnungen.md#sammelkontakt-für-privatkunden) lassen sich nicht nach Käufern trennen. Ein unbekannter Kontakt ergibt leere Listen.
     - `daysOverdue` ist 0, solange ein Posten nicht überfällig ist.
