@@ -126,7 +126,7 @@ interface Stichtag {
 
 async function stichtag(kontenrahmen: Kontenrahmen, tag: string, report: Abschluss, angaben: readonly RestlaufzeitAngabe[] | null): Promise<Stichtag> {
   const loans = await loansAt(tag);
-  const amKonto = loans.filter((l) => l.balance !== 0).map((l) => ({ account: l.account, name: l.name, bestand: l.balance }));
+  const amKonto = loans.map((l) => ({ account: l.account, name: l.name, bestand: l.balance }));
   const zeilen = restlaufzeitZeilen(kontenrahmen, tag, report, await spaetFaellig(tag), amKonto);
   // Gegen die Bilanz des Stichtags: Die Vorjahresspalte kommt im ersten Jahr aus der Eröffnung, davor steht nichts im Journal
   const abweichungen = darlehenAbgleich(

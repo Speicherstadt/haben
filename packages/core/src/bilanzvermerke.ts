@@ -143,20 +143,22 @@ export interface SpaetFaellig {
   verbindlichkeiten: Cents;
 }
 
-/** In Haben geführtes Darlehen, das zum Stichtag auf seinem Konto steht */
+/** In Haben geführtes Darlehen und sein Konto */
 export interface DarlehenAmKonto {
   account: string;
   name: string;
-  /** null = zum Stichtag unbekannt, weil erst danach übernommen */
+  /** 0 = abbezahlt oder noch nicht ausgezahlt; null = zum Stichtag unbekannt, weil erst danach übernommen */
   bestand: Cents | null;
 }
 
 /**
  * Konto mit Darlehen, die in Haben geführt werden (#325): Der Kontoname nennt die Restlaufzeit beim Anlegen. Zum Stichtag
  * zählt für den Ausweis (§ 268 Abs. 5 Satz 1 HGB), was davon noch mehr als ein Jahr läuft; bei einem Ratenkredit ist das in
- * der Regel nicht der ganze Betrag. Ein Tilgungsplan steht nicht in Haben, deshalb ist das Konto nur der Vorschlag.
+ * der Regel nicht der ganze Betrag. Ein Tilgungsplan steht nicht in Haben, deshalb ist das Konto nur der Vorschlag. null,
+ * wenn zum Stichtag kein Darlehen auf dem Konto offen ist; dann gilt das Konto wie ohne Darlehen, außer es steht im Soll.
  */
 function darlehenAngabe(k: VermerkKonto, laut: Restlaufzeit | null, darlehen: readonly DarlehenAmKonto[], grenze: string) {
+  if (darlehen.length === 0) return null;
   if (k.posten === "aktiva.B" || k.betrag <= 0) {
     return {
       eingabe: false,
@@ -164,7 +166,9 @@ function darlehenAngabe(k: VermerkKonto, laut: Restlaufzeit | null, darlehen: re
       grund: "Auf dem Konto ist mehr getilgt, als im Journal an Schuld steht. Meist fehlt die Restschuld in den Eröffnungswerten.",
     };
   }
-  const namen = darlehen.map((d) => (d.bestand === null ? `„${d.name}“` : `„${d.name}“ (${formatEuro(d.bestand)})`)).join(", ");
+  const offen = darlehen.filter((d) => d.bestand !== 0);
+  if (offen.length === 0) return null;
+  const namen = offen.map((d) => (d.bestand === null ? `„${d.name}“` : `„${d.name}“ (${formatEuro(d.bestand)})`)).join(", ");
   return {
     eingabe: true,
     vorschlag: laut === "ueber1" ? k.betrag : 0,
@@ -203,10 +207,8 @@ export function restlaufzeitZeilen(
       });
       const laut = restlaufzeitLautKonto(kontenrahmen, k.account);
       const amKonto = darlehen.filter((d) => d.account === k.account);
-      if (amKonto.length > 0) {
-        const angabe = darlehenAngabe(k, laut, amKonto, grenze);
-        return zeile(angabe.eingabe, angabe.vorschlag, angabe.grund);
-      }
+      const angabe = darlehenAngabe(k, laut, amKonto, grenze);
+      if (angabe) return zeile(angabe.eingabe, angabe.vorschlag, angabe.grund);
       if (laut === "bis1") return zeile(false, 0, "Das Konto führt Beträge mit einer Restlaufzeit bis zu einem Jahr.");
       if (laut === "ueber1") return zeile(false, k.betrag, "Das Konto führt Beträge mit einer Restlaufzeit von mehr als einem Jahr.");
       if (k.betrag <= 0) return zeile(false, 0, "Der Saldo steht auf der Gegenseite und mindert den Posten.");

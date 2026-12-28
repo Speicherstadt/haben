@@ -127,6 +127,26 @@ describe.each(["SKR03", "SKR04"] as const)("Bilanzvermerke %s", (kr: Kontenrahme
     ).toBe("geaendert");
   });
 
+  it("ein abbezahltes Darlehen verlangt keine Angabe, eines ohne Restlaufzeit im Konto bekommt 0 als Vorschlag (#325)", () => {
+    const { ohne } = DARLEHEN_KONTEN[kr].bank;
+    const haben = abschluss(kr, [
+      { account: k.bank, saldo: 1_300_000 },
+      { account: k.darlehen, saldo: -600_000 },
+      { account: ohne, saldo: -700_000 },
+    ]);
+    const zeilen = (darlehen: { account: string; name: string; bestand: number }[]) =>
+      restlaufzeitZeilen(kr, "2025-12-31", haben, { forderungen: 0, verbindlichkeiten: 0 }, darlehen);
+    const abbezahlt = { account: k.darlehen, name: "Altkredit", bestand: 0 };
+    // Was auf dem Konto noch steht, gehört nicht zum abbezahlten Darlehen: fest laut Kontoname, wie ohne Darlehen in Haben
+    expect(zeilen([abbezahlt])).toEqual(zeilen([]));
+    const offen = zeilen([abbezahlt, { account: k.darlehen, name: "Hausbank", bestand: 600_000 }, { account: ohne, name: "Betriebsmittel", bestand: 700_000 }]);
+    const auf = (account: string) => offen.find((z) => z.account === account)!;
+    expect(auf(k.darlehen)).toMatchObject({ eingabe: true, vorschlag: 600_000 });
+    expect(auf(k.darlehen).grund).not.toContain("Altkredit");
+    expect(auf(ohne)).toMatchObject({ eingabe: true, vorschlag: 0 });
+    expect(auf(ohne).grund).toContain("Betriebsmittel");
+  });
+
   it.each(["bank", "sonstige"] as const)(
     "Konto eines Darlehens im Soll (%s): Im Journal fehlt die Restschuld, keine Forderung mit Restlaufzeit (#325)",
     (geber) => {
