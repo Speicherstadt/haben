@@ -19,7 +19,6 @@ import {
   isLohnZahlung,
   aufKontoBuchbar,
   aufRechtsformAngeboten,
-  type DirectBooking,
   type PostingLine,
   inCents,
   type Geldkontowahl,
@@ -35,7 +34,8 @@ import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { kontierungSteuerzahlung, sperreSteuerrueckstellung, steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
 import { ueberzahlungBuchung } from "./ueberzahlung.ts";
-import { aufladungBuchung, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
+import { aufladungBuchung, eigenesKontoSchema, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
+import { direktbuchung } from "./direktbuchung.ts";
 import {
   type Buchungsoptionen,
   documentBooking,
@@ -127,6 +127,7 @@ const allocationTargetSchema = z.discriminatedUnion("kind", [
     kind: z.enum(DIRECT_KINDS),
     transactionId: z.uuid(),
     amount: inCents(z.number().int()),
+    ownAccountId: eigenesKontoSchema,
   }),
   // Steuerzahlung oder Erstattung mit Steuerart, Bezugsjahr und Teil (Steuer oder Nebenleistung)
   z.object({ kind: z.literal("steuer"), transactionId: z.uuid(), amount: inCents(z.number().int()), steuer: steuerangabeSchema }),
@@ -166,7 +167,7 @@ const splitPartSchema = z
     z.object({ kind: z.literal("invoice"), invoiceId: z.uuid(), amount: inCents(z.number().int()) }),
     z.object({ kind: z.literal("document"), documentId: z.uuid(), amount: inCents(z.number().int()) }),
     z.object({ kind: z.literal("ustva"), vatReturnId: z.uuid(), amount: inCents(z.number().int()) }),
-    z.object({ kind: z.enum(DIRECT_KINDS), amount: inCents(z.number().int()) }),
+    z.object({ kind: z.enum(DIRECT_KINDS), amount: inCents(z.number().int()), ownAccountId: eigenesKontoSchema }),
     z.object({ kind: z.literal("steuer"), amount: inCents(z.number().int()), steuer: steuerangabeSchema }),
     z.object({ kind: z.literal("darlehen"), amount: inCents(z.number().int()), darlehen: loanPartSchema }),
     z.object({ kind: z.literal("kategorie"), amount: inCents(z.number().int()), kategorie: kategorieAngabeSchema }),
@@ -278,12 +279,12 @@ export async function bookPart(
     description = `Kursdifferenz · ${bank.counterpartyName || "Bankumsatz"}`;
   } else {
     if (isLohnZahlung(part.kind)) await assertLohnOffen(tx, part.kind, part.amount, company.kontenrahmen);
-    lines = directPosting(part.kind as DirectBooking, part.amount, company.kontenrahmen, company.rechtsform);
+    ({ lines, target } = await direktbuchung(tx, company, part.kind, part.amount, part.ownAccountId));
     if (kostenstellen) {
       const bankkonto = ACCOUNTS[company.kontenrahmen].bank;
       lines = lines.map((line) => (line.account === bankkonto ? line : { ...line, ...kostenstellen }));
     }
-    description = directBookingText(part.kind as DirectBooking, company.rechtsform, bank.counterpartyName);
+    description = directBookingText(part.kind, company.rechtsform, bank.counterpartyName);
   }
   // Privates Konto (#873): Die Richtung des Zahlungskontos gilt für jede Buchungsart — ein Eingang ist eine
   // Privatentnahme, ein Ausgang eine Privateinlage, in GmbH und UG das Gesellschafter-Verrechnungskonto. Die

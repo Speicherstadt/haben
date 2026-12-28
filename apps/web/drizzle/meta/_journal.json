@@ -4775,6 +4775,13 @@
       "when": 1798449866584,
       "tag": "0681_gutschriften_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 682,
+      "version": "7",
+      "when": 1798454906004,
+      "tag": "0682_zins_privatkonten",
+      "breakpoints": true
     }
   ]
 }

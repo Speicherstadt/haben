@@ -62,7 +62,7 @@ export function zuordnungText(a: Allocation, gesellschaft: boolean): string {
     a.steuerLabel ? `: ${a.steuerLabel}` : "",
     a.darlehenLabel ? `: ${a.darlehenLabel}` : "",
     a.ueberzahlungVom ? ` vom ${formatDate(a.ueberzahlungVom)}` : "",
-    a.kategorieLabel ? `: ${a.kategorieLabel}` : "",
+    a.kategorieLabel ? `: ${a.kategorieLabel}` : a.ownAccountNumber ? `: ${a.ownAccountName} (${a.ownAccountNumber})` : "",
     a.gbrPartner ? ` · ${a.gbrPartner}` : "",
   ].join("");
 }

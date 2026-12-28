@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, isKapitalgesellschaft, parseEuro, startwertFuerBuchungsart, type ZahlungMitKorrektur } from "@haben/core";
+import { amountError, formatDecimal, isKapitalgesellschaft, parseEuro, type Rechtsform, startwertFuerBuchungsart, type ZahlungMitKorrektur } from "@haben/core";
 import { getRouteApi } from "@tanstack/react-router";
 import { type RefObject, useRef, useState } from "react";
 import { BANK_ZUORDNEN_GRUPPE } from "../../lib/tastenkuerzel.ts";
@@ -42,6 +42,7 @@ type Modus = "best" | "other" | "direct" | "split";
 function useWahl(
   detail: Detail,
   { directKinds, steuerOptionen, darlehenOptionen, kategorieOptionen, ueberzahlungOptionen, kostenVorgabe, kostenstellen }: Optionen,
+  rechtsform: Rechtsform,
 ) {
   const { transaction: tx, suggestions, candidates, direct } = detail;
   const best = suggestions[0];
@@ -74,6 +75,8 @@ function useWahl(
   const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>(() => gelernteKostenwahl(direct?.kost1Ids, kostenstellen));
   /** Notiz zur Direktbuchung (#2438) */
   const [note, setNote] = useState("");
+  /** Eigenes Zins- oder Privatkonto (#3593); ein gelernter Vorschlag bringt es mit */
+  const [direktkontoId, setDirektkontoId] = useState(direct?.ownAccount?.id);
   const parsedAmount = parseEuro(amount);
   const signedAmount = parsedAmount === null ? null : Math.sign(tx.amount) * Math.abs(parsedAmount);
   const selectedCandidate = candidates.find((c) => `${c.type}:${c.id}` === candidate);
@@ -106,6 +109,8 @@ function useWahl(
     parsedAmount,
     signedAmount,
     selectedCandidate,
+    direktkonto: { accounts: kategorieOptionen.ownAccounts ?? [], art: directKind, amount: tx.amount, rechtsform, id: direktkontoId },
+    setDirektkontoId,
     kosten,
     kostenZumBuchen: sichtbareKostenwahl(kosten.wert, kosten.vorgabe),
   };
@@ -262,10 +267,11 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
   const aufrufe = useZuordnungsAufrufe();
   const ausfuehren = useAusfuehren(detail, nextOpenId);
   // Eine GmbH oder UG hat kein Privat; dieselbe Zuordnung geht dort auf das Gesellschafter-Verrechnungskonto
-  const gesellschaft = isKapitalgesellschaft(bankRoute.useRouteContext().rechtsform);
+  const { rechtsform } = bankRoute.useRouteContext();
+  const gesellschaft = isKapitalgesellschaft(rechtsform);
   // Monate mit abgegebener Voranmeldung: sie entscheiden über die Vorbelegung des Aufhebungstags (#782)
   const { gemeldeteMonate, gbrPartners } = bankRoute.useLoaderData();
-  const wahl = useWahl(detail, optionen);
+  const wahl = useWahl(detail, optionen, rechtsform);
   const [reassignment, setReassignment] = useState<string>();
   const [reversing, setReversing] = useState<AufzuhebendeZuordnung | null>(null);
   const primaryButton = useRef<HTMLButtonElement>(null);
@@ -324,6 +330,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     aufrufe,
     ...ausfuehren,
     busy: ausfuehren.busy || laedt,
+    rechtsform,
     gesellschaft,
     gemeldeteMonate,
     gbrPartners,

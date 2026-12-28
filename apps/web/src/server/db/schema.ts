@@ -5032,7 +5032,7 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
 /**
  * Darlehen, die das Unternehmen aufgenommen hat (packages/core/src/darlehen.ts): Geber und Restlaufzeit bestimmen das
  * Konto, der Zweck das Zinskonto. Ein laufendes Darlehen bringt seine Restschuld zum Stichtag mit. Nach der ersten
- * Zuordnung sind die Grundlagen fest (Trigger); Name und Kostenstellen bleiben änderbar.
+ * Zuordnung sind die Grundlagen fest (Trigger); Name, Kostenstellen und eigenes Zinskonto bleiben änderbar.
  */
 export const loans = pgTable(
   "loans",
@@ -5048,6 +5048,8 @@ export const loans = pgTable(
     /** Vorgabe beim Direktbuchen (#3672); wie beim Namen auch nach Zahlungen änderbar */
     defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
     defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
+    /** Eigenes Zinskonto (#3593), auch nach Zahlungen änderbar; leer heißt Zinskonto nach Restlaufzeit und Zweck */
+    interestOwnAccountId: uuid("interest_own_account_id").references(() => ownAccounts.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("loans_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`)],
@@ -5173,8 +5175,8 @@ export const allocations = pgTable(
     /** Strukturierte Befreiung und Einordnung des Hilfsumsatzes für den Gesamtumsatz nach § 19 Abs. 2 UStG. */
     taxExemption: jsonb("tax_exemption").$type<{ provision: Section4Provision; ancillary: boolean | null }>(),
     /**
-     * Nur bei „Direkt buchen“ auf eine Kategorie (#270): das eigene Aufwandskonto, dessen Nummer die Aufwandszeile trägt.
-     * Leer heißt Konto der Kategorie. Die Aufladung trägt keines, Einnahmen auch nicht (CHECK allocations_kategorie);
+     * Nur bei „Direkt buchen“: das eigene Konto (#270, #1281, #3593), dessen Nummer die Gegenzeile zur Bank trägt. Leer heißt
+     * das eingebaute Konto. Es gibt es an Kategorien, Privat, Zinserträgen und gezahlten Verzugszinsen (CHECK allocations_kategorie);
      * ohne Kaskade, weil ein verwendetes Konto nur archiviert wird (deleteOwnAccount prüft diese Spalte).
      */
     ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
@@ -5206,11 +5208,11 @@ export const allocations = pgTable(
       sql`case when ${t.kind}::text = 'steuer' then ${t.taxType} is not null and ${t.taxYear} is not null and ${t.taxItem} is not null else ${t.taxType} is null and ${t.taxYear} is null and ${t.taxItem} is null end`,
     ),
     check("allocations_vat_return_kind", sql`${t.vatReturnId} is null or ${t.kind} = 'ustVorauszahlung'`),
-    // Eine Aufladung trägt wie die Direktbuchung auf eine Kategorie ihre Pflicht-Kostenkategorie (#1356); ein eigenes
-    // Aufwandskonto (#270) gibt es nur an „kategorie“, nie an einer Aufladung oder einer anderen Art
+    // Eine Aufladung trägt wie die Direktbuchung auf eine Kategorie ihre Pflicht-Kostenkategorie (#1356), aber nie ein eigenes
+    // Konto (#270); das gibt es außer an „kategorie“ nur, wo zinsPrivatElternDerBuchung eins nennt (#3593)
     check(
       "allocations_kategorie",
-      sql`(case when ${t.kind}::text in ('kategorie', 'aufladung') then ${t.category} is not null and ${t.taxRate} is not null else ${t.category} is null and ${t.taxRate} is null end) and (${t.ownAccountId} is null or ${t.kind}::text = 'kategorie')`,
+      sql`(case when ${t.kind}::text in ('kategorie', 'aufladung') then ${t.category} is not null and ${t.taxRate} is not null else ${t.category} is null and ${t.taxRate} is null end) and (${t.ownAccountId} is null or ${t.kind}::text in ('kategorie', 'privat', 'zinsertrag', 'verzugszinsGezahlt'))`,
     ),
     check(
       "allocations_tax_exemption",
