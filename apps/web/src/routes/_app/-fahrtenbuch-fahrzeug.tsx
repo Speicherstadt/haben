@@ -93,7 +93,10 @@ export function FahrzeugDialog({
           error={error("assignment")}
         />
         {assignment === "betrieblich" && auswahl.length > 1 && (
-          <Field label="Anlage oder Leasingfahrzeug (optional)" hint="Zeigt, welches Fahrzeug unter Anlagen gemeint ist. Gebucht wird dadurch nichts.">
+          <Field
+            label="Anlage oder Leasingfahrzeug (optional)"
+            hint="Zeigt, welches Fahrzeug unter Anlagen gemeint ist. Beim Privatanteil zählt dann die AfA der Anlage mit."
+          >
             {(control) => <Select {...control} value={reference} options={auswahl} onChange={setReference} />}
           </Field>
         )}

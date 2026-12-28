@@ -4733,6 +4733,20 @@
       "when": 1798442113606,
       "tag": "0675_kautionen",
       "breakpoints": true
+    },
+    {
+      "idx": 676,
+      "version": "7",
+      "when": 1798446662476,
+      "tag": "0676_fahrtenbuch_buchungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 677,
+      "version": "7",
+      "when": 1798446670240,
+      "tag": "0677_fahrtenbuch_buchungen_trigger",
+      "breakpoints": true
     }
   ]
 }

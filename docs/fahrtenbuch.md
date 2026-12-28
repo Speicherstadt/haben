@@ -1,13 +1,13 @@
 ---
 title: "Fahrtenbuch: Kilometer und betrieblicher Anteil"
 description: >-
-  Fahrten je Fahrzeug mit Kilometerstand festhalten, betrieblichen Anteil ausrechnen, als CSV und PDF
-  ausgeben. Einträge sind sofort fest.
+  Fahrten je Fahrzeug mit Kilometerstand festhalten, betrieblichen Anteil ausrechnen, den Privatanteil
+  mit den tatsächlichen Kosten buchen, als CSV und PDF ausgeben.
 ---
 
 # Fahrtenbuch
 
-Unter **Fahrtenbuch** hältst du Fahrten je Fahrzeug fest, privat oder betrieblich, in jeder Rechtsform. Haben rechnet daraus die Kilometer je Art und den betrieblichen Anteil. Gebucht wird dort nichts.
+Unter **Fahrtenbuch** hältst du Fahrten je Fahrzeug fest, privat oder betrieblich, in jeder Rechtsform. Haben rechnet daraus die Kilometer je Art und den betrieblichen Anteil. Beim betrieblichen Fahrzeug kannst du damit den [Privatanteil](#privatanteil-buchen) buchen.
 
 ## Wofür du es brauchst
 
@@ -21,7 +21,7 @@ Quellen: BMF-Schreiben vom 18.11.2009 (BStBl I S. 1326), [Rn. 4 bis 7 und 21 bis
 
 ## Fahrzeug anlegen
 
-Ein Fahrzeug hat eine Bezeichnung, ein Kennzeichen und eine Zuordnung: **Privates Fahrzeug** oder **Betriebliches Fahrzeug**. Ein betriebliches kannst du mit seiner [Anlage](anlagen.md) oder dem [gemieteten oder geleasten Fahrzeug](anlagen.md#gemietete-und-geleaste-fahrzeuge) verknüpfen; an deren Buchungen ändert das nichts.
+Ein Fahrzeug hat eine Bezeichnung, ein Kennzeichen und eine Zuordnung: **Privates Fahrzeug** oder **Betriebliches Fahrzeug**. Ein betriebliches kannst du mit seiner [Anlage](anlagen.md) oder dem [gemieteten oder geleasten Fahrzeug](anlagen.md#gemietete-und-geleaste-fahrzeuge) verknüpfen. An deren Buchungen ändert das nichts, beim [Privatanteil](#privatanteil-buchen) zählt dann aber die AfA der Anlage mit.
 
 - Bezeichnung und Kennzeichen änderst du jederzeit unter **Bearbeiten**.
 - Die Zuordnung steht ab dem ersten Eintrag fest. Wechselt das Fahrzeug zwischen privat und betrieblich, legst du es neu an.
@@ -58,12 +58,52 @@ Oben wählst du Monat, Quartal, Wirtschaftsjahr oder **Von–bis**. Haben zeigt 
 - Kilometer zwischen zwei Einträgen, zu denen nichts eingetragen ist, stehen als **Ohne Aufzeichnung** in der Liste und zählen als nicht betrieblich. Mit **Als privat eintragen** machst du daraus eine Privatfahrt. Können die Kilometer in zwei Zeiträumen gefahren sein, zählt die Lücke in beiden ganz. Steht am letzten Tag ein Kilometerstand, zählt erst im nächsten, was danach fehlt, außer dort steht gleich am ersten Tag wieder einer.
 - Bei Einzelunternehmen und GbR sagt ein Hinweis, wenn der Anteil nicht zur Zuordnung passt: ein privates Fahrzeug mit mehr als der Hälfte, ein betriebliches mit höchstens der Hälfte betrieblicher Kilometer.
 
+## Privatanteil buchen
+
+Führst du für ein betriebliches Fahrzeug ein Fahrtenbuch, kannst du statt der [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen) den privaten Teil der tatsächlichen Kosten als Entnahme ansetzen ([§ 6 Abs. 1 Nr. 4 Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Das geht im Einzelunternehmen und in der GbR; in GmbH und UG ist die private Nutzung Arbeitslohn.
+
+1. Klick auf der Karte **Privatanteil** auf **Privatanteil buchen** und wähl den Zeitraum. Er ist so lang wie deine Voranmeldung und lässt sich ab seinem letzten Tag buchen, wenn darin private Kilometer stehen.
+2. Trag die Kosten des Fahrzeugs in diesem Zeitraum ein, getrennt nach Kosten mit und ohne Vorsteuer. Haben sucht sie nicht selbst zusammen; die Summen findest du etwa unter **Konten**.
+3. Schreib unter **Herkunft der Kosten** dazu, woher die Summen stammen. Die Notiz bleibt mit der Buchung gespeichert.
+4. In der GbR wählst du den Gesellschafter, der das Fahrzeug privat nutzt. Die Entnahme zählt dann auf seinem [Kapitalkonto](gbr-kapitalkonten.md).
+5. **Berechnen** zeigt dir die Beträge. Gebucht wird erst mit **Buchen**.
+
+Haben rechnet mit den privaten Kilometern geteilt durch alle Kilometer des Zeitraums. Kilometer ohne Aufzeichnung zählen als privat.
+
+| | Entnahme | Umsatzsteuer (19 %, Kennzahl 81) |
+| --- | --- | --- |
+| Laufende Kosten | alle | nur mit Vorsteuer |
+| Leasingraten | alle, bei Elektro- und bestimmten Hybridautos zur Hälfte oder zu einem Viertel | nur mit Vorsteuer, ungekürzt |
+| Kauf | AfA der verknüpften Anlage ohne Sonder-AfA, gekürzt wie die Leasingraten | Anschaffungskosten, verteilt auf fünf Jahre oder die kürzere Nutzungsdauer, wenn du beim Kauf Vorsteuer gezogen hast |
+
+Quellen: BMF-Schreiben vom 18.11.2009, Rn. 32, [§ 10 Abs. 4 Satz 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html) und Abschnitt 15.23 Abs. 5 [UStAE](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html). Als Kleinunternehmer trägst du die Kosten brutto ein, Haben rechnet dann keine Umsatzsteuer; hast du das Fahrzeug vor dem Wechsel mit Vorsteuer gekauft, gilt dasselbe wie bei der [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen). Gebucht wird auf dieselben [Konten](anlagen.md#private-nutzung-von-firmenwagen) wie bei der 1-%-Regel.
+
+### Jahr ausgleichen
+
+Maßgeblich sind die Kilometer und Kosten des ganzen Jahres. Ab dem 31. Dezember wählst du als Zeitraum das Jahr und trägst die Kosten des ganzen Jahres ein; vorbelegt ist die Summe der gebuchten Zeiträume. Haben bucht zum 31. Dezember nur den Unterschied, der auch negativ sein kann.
+
+> [!NOTE]
+> Stimm den Jahresausgleich mit deiner Steuerberatung ab, bevor du die Jahreserklärungen abgibst.
+
+### Eine Methode je Fahrzeug und Jahr
+
+- Ist die Anlage oder das gemietete Fahrzeug verknüpft und gilt dort die 1-%-Regel, lehnt Haben den Privatanteil ab. Umgekehrt lässt sich die 1-%-Regel dort nicht einschalten, solange ein Privatanteil gebucht ist.
+- Ohne Verknüpfung kann Haben das nicht prüfen, und die AfA fehlt in der Rechnung.
+- Ein geleastes Fahrzeug, für das du das Fahrtenbuch nutzt, trägst du nicht unter [Gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) ein: Dort rechnet Haben immer nach der 1-%-Regel.
+
+### Privatanteil korrigieren
+
+**Stornieren** bucht den Betrag am selben Tag gegen, danach buchst du den Zeitraum neu. Ist das Jahr schon ausgeglichen, stornierst du zuerst das Jahr. Ändern sich Fahrten in einem gebuchten Zeitraum, steht dort **Kilometer seit der Buchung geändert**; der Jahresausgleich gleicht das aus.
+
 ## Export
 
-**CSV** und **PDF** enthalten den gewählten Zeitraum eines Fahrzeugs mit allen Angaben, dem Tag der Erfassung, Stornos und Lücken. Im [Jahresarchiv](exporte.md#inhalt) liegt unter `fahrtenbuch/` für jedes Fahrzeug mit Einträgen beides für das Kalenderjahr.
+**CSV** und **PDF** enthalten den gewählten Zeitraum eines Fahrzeugs mit allen Angaben, dem Tag der Erfassung, Stornos und Lücken. Im [Jahresarchiv](exporte.md#inhalt) liegt unter `fahrtenbuch/` für jedes Fahrzeug mit Einträgen beides für das Kalenderjahr, dazu `privatanteil.csv` mit jeder Buchung des Privatanteils.
 
 ## Was noch fehlt
 
-- Haben bucht aus dem Fahrtenbuch nichts: Pauschalen für Fahrten trägst du unter [Pauschalen](pauschalen.md) ein, die private Nutzung eines Firmenwagens rechnet Haben nur nach der [1-%-Regel](anlagen.md#private-nutzung-von-firmenwagen).
+- Pauschalen für Fahrten mit dem Privatfahrzeug bucht das Fahrtenbuch nicht, die trägst du unter [Pauschalen](pauschalen.md) ein.
+- Beim Privatanteil zählen Wege zur Betriebsstätte ganz als betrieblich. Den Teil ihrer Kosten, der über die Entfernungspauschale hinausgeht und deshalb nicht abziehbar ist ([§ 4 Abs. 5 Satz 1 Nr. 6 EStG](https://www.gesetze-im-internet.de/estg/__4.html)), rechnet Haben nicht.
+- Den Abzug für die Batterie bei Elektro- und Hybridautos, angeschafft vor 2023, rechnet Haben beim Privatanteil nicht.
+- Ist die AfA einer Anlage einmal gebucht, lässt sich die 1-%-Regel dort nicht mehr abwählen. Ein Wechsel zum Fahrtenbuch ist für sie dann nicht möglich.
 - Nach einem Tausch des Tachos legst du das Fahrzeug neu an: Einen niedrigeren Kilometerstand an einem späteren Tag lehnt Haben ab.
 - Fahrten aus einer App oder Tabelle kannst du nicht importieren.

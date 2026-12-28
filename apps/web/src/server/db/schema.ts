@@ -69,6 +69,7 @@ import {
   type AssetKind,
   type AssetMethod,
   type PrivateUse,
+  type CarCostShare,
   type PrivateUseRate,
   type AssetWithdrawal,
   DEFAULT_QUOTE_REMINDER_DAYS,
@@ -1582,6 +1583,7 @@ export const seals = pgTable(
         "asset_depreciations",
         "leased_vehicle_years",
         "trips",
+        "trip_log_postings",
       ],
     }).notNull(),
     rowId: uuid("row_id").notNull(),
@@ -3462,6 +3464,8 @@ export const journalEntries = pgTable(
         "belegzahlung",
         // Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085); zählt überall wie die Privatnutzung einer Anlage
         "fahrzeug",
+        // Privatanteil nach dem Fahrtenbuch (#1092), Quelle ist das Fahrzeug; die Zeile dazu steht in trip_log_postings
+        "fahrtenbuch",
       ],
     }).notNull(),
     sourceId: uuid("source_id").notNull(),
@@ -6946,6 +6950,60 @@ export const trips = pgTable(
     // Zu einer Privatfahrt genügen die Kilometer (R 8.1 Abs. 9 Nr. 2 LStR), mehr speichert Haben nicht
     check("trips_only_business", sql`${t.kind} = 'betrieblich' or (${t.detour} = '' and ${t.purpose} = '' and ${t.partner} = '')`),
     check("trips_private", sql`${t.kind} not in ('privat', 'stand') or ${t.destination} = ''`),
+  ],
+);
+
+/**
+ * Gebuchter Privatanteil nach dem Fahrtenbuch (#1092), nur anhängbar und beim Einfügen versiegelt. `month` ist der Zeitraum wie
+ * in vat_returns (1–12, Quartal 41–44), dazu 45 für das Jahr. Kilometer, Kosten und Anteile der Anlage gelten für den ganzen
+ * Zeitraum; Entnahme, Bemessungsgrundlage und Umsatzsteuer stehen, wie sie gebucht sind: beim Jahr der Unterschied zu seinen
+ * schon gebuchten Zeiträumen, beim Storno mit umgekehrtem Vorzeichen.
+ */
+export const tripLogPostings = pgTable(
+  "trip_log_postings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id),
+    year: smallint("year").notNull(),
+    month: smallint("month").notNull(),
+    businessKm: integer("business_km").notNull(),
+    totalKm: integer("total_km").notNull(),
+    /** Laufende Kosten und Leasingraten, von Hand: mit Vorsteuerabzug netto, sonst der ganze Betrag */
+    runningWithVat: bigint("running_with_vat", { mode: "number" }).$type<Cents>().notNull(),
+    runningWithoutVat: bigint("running_without_vat", { mode: "number" }).$type<Cents>().notNull(),
+    leasingWithVat: bigint("leasing_with_vat", { mode: "number" }).$type<Cents>().notNull(),
+    leasingWithoutVat: bigint("leasing_without_vat", { mode: "number" }).$type<Cents>().notNull(),
+    /** Aus der Anlage: AfA und, mit Vorsteuerabzug beim Kauf, Anteil der Anschaffungskosten für die Umsatzsteuer */
+    depreciation: bigint("depreciation", { mode: "number" }).$type<Cents>().notNull(),
+    acquisition: bigint("acquisition", { mode: "number" }).$type<Cents>().notNull(),
+    /** Teil von AfA und Leasingraten in der Entnahme, in Basispunkten (Elektro- und Hybridautos die Hälfte oder ein Viertel) */
+    costShare: smallint("cost_share").$type<CarCostShare>().notNull(),
+    withdrawal: bigint("withdrawal", { mode: "number" }).$type<Cents>().notNull(),
+    vatBase: bigint("vat_base", { mode: "number" }).$type<Cents>().notNull(),
+    vat: bigint("vat", { mode: "number" }).$type<Cents>().notNull(),
+    /** Woher die Kosten stammen, etwa „Kontenblatt Kfz-Kosten“ */
+    note: text("note").notNull(),
+    /** Storno: die aufgehobene Zeile */
+    reversesId: uuid("reverses_id"),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => journalEntries.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ name: "trip_log_postings_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
+    uniqueIndex("trip_log_postings_reverses").on(t.reversesId),
+    index("trip_log_postings_vehicle").on(t.vehicleId, t.year),
+    check("trip_log_postings_month", sql`${t.month} between 1 and 12 or ${t.month} between 41 and 45`),
+    check("trip_log_postings_km", sql`${t.totalKm} > 0 and ${t.businessKm} between 0 and ${t.totalKm}`),
+    check(
+      "trip_log_postings_costs",
+      sql`least(${t.runningWithVat}, ${t.runningWithoutVat}, ${t.leasingWithVat}, ${t.leasingWithoutVat}, ${t.depreciation}, ${t.acquisition}) >= 0`,
+    ),
+    check("trip_log_postings_cost_share", sql`${t.costShare} in (10000, 5000, 2500)`),
+    check("trip_log_postings_note", sql`btrim(${t.note}) <> ''`),
   ],
 );
 

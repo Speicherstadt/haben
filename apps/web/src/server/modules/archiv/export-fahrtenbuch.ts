@@ -1,4 +1,5 @@
-import { tripLogsOfYear } from "../fahrtenbuch/index.ts";
+import { periodLabel, toCsv } from "@haben/core";
+import { tripLogPostingsOfYear, tripLogsOfYear } from "../fahrtenbuch/index.ts";
 import { safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 
@@ -17,4 +18,54 @@ export async function* tripLogFiles(year: number, problems: string[], heute: str
       problems.push(`Fahrtenbuch ${vehicle.licensePlate} ${year}: PDF nicht erstellt – ${error instanceof Error ? error.message : String(error)}`);
     }
   }
+}
+
+const POSTING_COLUMNS = [
+  "Zeitraum",
+  "Buchungsdatum",
+  "Fahrzeug",
+  "Kennzeichen",
+  "Kilometer",
+  "Betriebliche Kilometer",
+  "Laufende Kosten mit Vorsteuer",
+  "Laufende Kosten ohne Vorsteuer",
+  "Leasing mit Vorsteuer",
+  "Leasing ohne Vorsteuer",
+  "AfA",
+  "Ansatz der Anschaffungskosten in %",
+  "Anschaffungskosten für die Umsatzsteuer",
+  "Entnahme",
+  "Bemessungsgrundlage",
+  "Umsatzsteuer",
+  "Herkunft der Kosten",
+  "Storno",
+  "Buchungs-ID",
+];
+
+/** fahrtenbuch/privatanteil.csv: gebuchte Privatanteile mit ihrer Rechnung (#1092); null ohne Buchung im Jahr */
+export async function tripLogPostingsFile(year: number): Promise<ArchiveFile | null> {
+  const rows = await tripLogPostingsOfYear(year);
+  if (rows.length === 0) return null;
+  const lines = rows.map(({ posting: p, name, licensePlate, date }) => [
+    periodLabel(p),
+    date,
+    name,
+    licensePlate,
+    String(p.totalKm),
+    String(p.businessKm),
+    p.runningWithVat,
+    p.runningWithoutVat,
+    p.leasingWithVat,
+    p.leasingWithoutVat,
+    p.depreciation,
+    String(p.costShare / 100),
+    p.acquisition,
+    p.withdrawal,
+    p.vatBase,
+    p.vat,
+    p.note,
+    p.reversesId ? "ja" : "nein",
+    p.entryId,
+  ]);
+  return { path: "fahrtenbuch/privatanteil.csv", content: encoder.encode(toCsv([POSTING_COLUMNS, ...lines])), compress: true };
 }

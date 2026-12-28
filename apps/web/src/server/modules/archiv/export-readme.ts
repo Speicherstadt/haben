@@ -27,7 +27,10 @@ const FAHRTENBUCH = `fahrtenbuch/<Fahrzeug>.csv
                          Stornos und Kilometern ohne Aufzeichnung.
 fahrtenbuch/<Fahrzeug>.pdf
                          Dasselbe Fahrtenbuch als Bericht mit den Kilometern je Art
-                         und dem betrieblichen Anteil.`;
+                         und dem betrieblichen Anteil.
+fahrtenbuch/privatanteil.csv
+                         Nur wenn vorhanden: gebuchte Privatanteile laut Fahrtenbuch
+                         mit Kilometern, Kosten und Beträgen, auch Stornos.`;
 
 export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined): string {
   const created = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Berlin" }).format(now);
@@ -262,7 +265,7 @@ Hochladen berechnet und müssen zu den Dateien passen.
 
 Jeder Eintrag im Audit-Log ist mit seinem Vorgänger verkettet: Hash = SHA-256 aus
 Vorgänger-Hash und Inhalt. Festgeschriebene Buchungen, Rechnungen, Belege,
-Voranmeldungen und die Zeilen von Kassenbuch, Fahrtenbuch, Zuordnungen,
+Voranmeldungen und die Zeilen von Kassenbuch, Fahrtenbuch samt Privatanteil, Zuordnungen,
 Pauschalen und AfA tragen ein Siegel über ihren Inhalt, das selbst im Protokoll steht.
 Geprüft wird beides in Haben (Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen).
 Den Prüfwert aus protokoll/pruefwert.txt außerhalb des Servers aufbewahren: Er zeigt

@@ -1,13 +1,15 @@
 import { and, asc, eq, exists, isNull, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { validTripLogPosting } from "../buchhaltung/index.ts";
 import { TripLogError } from "./error.ts";
+import { assertTripLogMethod, lockReference } from "./private-use-method.ts";
 import { type VehicleInput, vehicleInputSchema } from "./trip-schema.ts";
 import { validTrip } from "./valid-trip.ts";
 
 /* Fahrzeuge des Fahrtenbuchs (#1092), privat oder betrieblich */
 
-const { vehicles, trips, assets, leasedVehicles } = schema;
+const { vehicles, trips, assets, leasedVehicles, tripLogPostings } = schema;
 
 export type Vehicle = typeof vehicles.$inferSelect;
 
@@ -89,6 +91,28 @@ async function checkReference(tx: Tx, { assetId, leasedVehicleId }: VehicleInput
   if (leasedVehicleId && !leased) throw new TripLogError("Leasingfahrzeug nicht gefunden.");
 }
 
+/**
+ * Ist ein Privatanteil gebucht, lässt sich eine Anlage oder ein Leasingfahrzeug nur noch ergänzen, und nur ohne 1-%-Regel in
+ * den gebuchten Jahren: Über die Verknüpfung merkt Haben, dass beides zusammen die Entnahme zweimal buchte.
+ */
+async function checkNewReference(tx: Tx, vehicle: Vehicle, values: VehicleInput): Promise<void> {
+  if (vehicle.assetId === values.assetId && vehicle.leasedVehicleId === values.leasedVehicleId) return;
+  const booked = await tx
+    .selectDistinct({ year: tripLogPostings.year })
+    .from(tripLogPostings)
+    .where(and(eq(tripLogPostings.vehicleId, vehicle.id), validTripLogPosting()));
+  if (booked.length === 0) return;
+  if (vehicle.assetId || vehicle.leasedVehicleId) {
+    throw new TripLogError("Für das Fahrzeug ist ein Privatanteil gebucht. Storniere ihn, bevor du Anlage oder Leasingfahrzeug änderst.");
+  }
+  await lockReference(tx, values);
+  await assertTripLogMethod(
+    tx,
+    values,
+    booked.map((b) => b.year),
+  );
+}
+
 export async function createVehicle(actor: string, input: VehicleInput): Promise<Vehicle> {
   const values = vehicleInputSchema.parse(input);
   return withActor(actor, async (tx) => {
@@ -108,6 +132,7 @@ export async function updateVehicle(actor: string, id: string, input: VehicleInp
         throw new TripLogError("Ob das Fahrzeug privat oder betrieblich ist, steht ab dem ersten Eintrag fest. Leg nach einem Wechsel ein neues Fahrzeug an.");
     }
     await checkReference(tx, values);
+    await checkNewReference(tx, vehicle, values);
     await tx
       .update(vehicles)
       .set({ ...values, updatedAt: new Date() })
