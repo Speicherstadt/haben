@@ -5,11 +5,10 @@ import { useRevealWhen } from "../../../lib/use-page-head.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 /** Der aufgedruckte Code ist ein Vorschlag. Der GiroCode zum Bezahlen entsteht separat aus den geprüften Daten. */
-export function GirocodeVorschlag({ code }: { code: Detail["girocodeVorschlag"] }) {
+export function GirocodeVorschlag({ code, bank }: { code: Detail["girocodeVorschlag"]; bank: Detail["kiIbanAbweichung"] }) {
   const titel = useId();
   const abweichung = [code?.andererBetrag && "Betrag", code?.andereIban && "IBAN"].filter(Boolean).join(" und ");
-  const neu = useNeueAbweichung(abweichung || null);
-  const ref = useRevealWhen<HTMLElement>(neu);
+  const ref = useRevealWhen<HTMLElement>(useNeueAbweichung(abweichung || null, bank));
   if (!code) return null;
   return (
     <section
@@ -45,7 +44,7 @@ export function GirocodeVorschlag({ code }: { code: Detail["girocodeVorschlag"] 
         )}
       </dl>
       <span className="visually-hidden" role="status">
-        {neu && `GiroCode prüfen. Abweichung bei ${neu}.`}
+        {abweichung && `GiroCode prüfen. Abweichung bei ${abweichung}.`}
       </span>
       {code.andererBetrag && (
         <strong ref={ref}>

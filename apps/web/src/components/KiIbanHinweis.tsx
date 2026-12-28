@@ -4,13 +4,15 @@ import { useRevealWhen } from "../lib/use-page-head.ts";
 import type { KiIbanAbweichung } from "../server/modules/belege/index.ts";
 import { Icon } from "./Icon.tsx";
 
-/**
- * Die Abweichung, wenn sie erst auf der offenen Seite dazukam, etwa nach „Speichern“ mit einem neuen Kontakt. War sie
- * schon beim Laden da, null: Dann soll die Seite nicht springen.
- */
-export function useNeueAbweichung(wert: string | null): string | null {
-  const [stand, setStand] = useState({ wert, neu: false });
-  if (stand.wert !== wert) setStand({ wert, neu: true });
+const ibanPaar = (abweichung: KiIbanAbweichung | null) => abweichung && `${abweichung.kontaktIbans.join(" ")} ${abweichung.geleseneIban}`;
+
+/** Beim Laden bleibt die Seite stehen. Bei zwei neuen Warnungen hat „Bankverbindung prüfen“ Vorrang. */
+export function useNeueAbweichung(wert: string | null, bank: KiIbanAbweichung | null = null) {
+  const paar = ibanPaar(bank);
+  const [stand, setStand] = useState({ wert, paar, neu: false });
+  if (stand.wert !== wert || stand.paar !== paar) {
+    setStand({ wert, paar, neu: stand.wert !== wert && (!paar || stand.paar === paar) });
+  }
   return stand.neu ? stand.wert : null;
 }
 
@@ -22,8 +24,7 @@ export function useNeueAbweichung(wert: string | null): string | null {
 export function KiIbanHinweis({ abweichung }: { abweichung: KiIbanAbweichung | null }) {
   const headingId = useId();
   // Am Titel, nicht am ganzen Hinweis: Ist er höher als der freie Platz, stünden Titel und Handlung sonst hinter dem Kopf
-  const paar = abweichung && `${abweichung.kontaktIbans.join(" ")} ${abweichung.geleseneIban}`;
-  const ref = useRevealWhen<HTMLHeadingElement>(useNeueAbweichung(paar));
+  const ref = useRevealWhen<HTMLHeadingElement>(useNeueAbweichung(ibanPaar(abweichung)));
   if (!abweichung) return null;
   return (
     <section className="banner" aria-labelledby={headingId} style={{ flexDirection: "column", gap: 8 }}>

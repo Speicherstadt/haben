@@ -135,7 +135,7 @@ test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Bu
   await warteAufHydrierung(page);
   await hinweisSteht();
   await bilder(page);
-  expect(await titelFrei()).toBe(false);
+  expect(await titelFrei(page)).toBe(false);
   await page.setViewportSize(desktop);
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
