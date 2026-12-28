@@ -264,9 +264,9 @@ FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (
 1. Unter **Einstellungen › Bank** **Konten hinzufügen › Bank hinzufügen › FinTS (PIN/TAN)** wählen.
 2. Unter **Bank (optional)** nach Name, Bankleitzahl oder deutscher IBAN suchen. Die Suche bleibt im Browser. Wähle einen Treffer, um Bankleitzahl und [FinTS-Adresse](#die-fints-adresse-der-bank) zu übernehmen, oder trage beides von Hand ein.
 3. **Prüfe die vollständige Adresse bei deiner Bank.** Dorthin sendet Haben beim Verbinden den Anmeldenamen und die PIN. Trage beide ein, die Kunden-ID nur, wenn die Bank sie getrennt nennt.
-4. TAN-Verfahren wählen, etwa pushTAN oder chipTAN, und wenn nötig das TAN-Medium.
-5. Freigeben: die TAN eintragen oder in der App der Bank freigeben und **Freigegeben, weiter** klicken. Eine offene Freigabe wartet zehn Minuten.
-6. Die Konten anhaken, die Haben übernehmen soll, etwa nicht das private Girokonto unter demselben Zugang. Kreditkarten, Depots und Konten in Fremdwährung stehen nicht zur Wahl.
+4. Klicke **Verbinden**. Wähle das TAN-Verfahren (etwa pushTAN oder chipTAN) und das TAN-Medium, wenn Haben danach fragt.
+5. Verlangt die Bank eine Freigabe, gib die TAN ein und klicke **TAN senden** oder gib in der App der Bank frei und klicke **Freigegeben, weiter**. Eine offene Freigabe wartet zehn Minuten.
+6. Für den Abruf kommen Eurokonten mit IBAN infrage, deren Umsätze die Bank bereitstellt. Ist es nur eines, übernimmt Haben es automatisch. Bei mehreren prüfe die Auswahl und entferne etwa den Haken beim privaten Girokonto.
 
 Haben ordnet die Konten über die IBAN zu, legt fehlende an, holt die ersten Umsätze und ruft danach einmal täglich ab. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder Vivid, holt es ab jetzt FinTS.
 
