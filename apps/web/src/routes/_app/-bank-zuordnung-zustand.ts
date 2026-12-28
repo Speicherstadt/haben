@@ -261,6 +261,18 @@ function korrekturBuchung(
 /** Gebühr derselben Bewegung, wenn der Umsatz eine Zahlung mit abgezogener Gebühr ist */
 export type Gebuehr = Data["transactions"][number] | null;
 
+/** Was der beste Treffer außer der Rechnung selbst bucht, wenn die Zahlung den ganzen Umsatz ausmacht: Korrekturen und Skonto */
+function abzugDesTreffers({ best, mode, signedAmount }: ReturnType<typeof useWahl>, tx: Detail["transaction"], normaleZuordnung: boolean) {
+  if (mode !== "best" || best?.item.type !== "invoice" || signedAmount !== tx.open) return { korrekturTreffer: undefined, skontoRest: 0 };
+  const korrektur = passendeKorrektur(best.item, tx);
+  // „Rechnung minus Korrektur“ über den ganzen Umsatz (#1398): Zuordnen bucht die Aufteilung mit den Korrekturen
+  const korrekturTreffer = normaleZuordnung ? korrektur : undefined;
+  // Zahlung in der Skontofrist um genau das Skonto gekürzt: zuordnen und den Rest gleich als gewährtes Skonto ausbuchen.
+  // Mit Korrekturen ist es nur das Skonto auf den geminderten Betrag, nie der Rest samt Korrektur (#1398)
+  const skontoRest = korrekturTreffer ? korrekturTreffer.skonto : korrektur ? 0 : (best.skonto ?? 0);
+  return { korrekturTreffer, skontoRest };
+}
+
 /** `laedt`: Die Details gehören noch zum vorigen Umsatz oder können veraltet sein; bis die neuen da sind, ist alles gesperrt */
 export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: string | undefined, gebuehr: Gebuehr, laedt: boolean) {
   const tx = detail.transaction;
@@ -288,17 +300,8 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     reassignment: reassignmentError(detail.reassignment, signedAmount, reassignment),
   });
   const reassignsId = signedAmount === null ? undefined : reassignmentId(reassignment, detail.reassignment, signedAmount);
-  // Bester Treffer „Rechnung minus Korrektur“ über den ganzen Umsatz (#1398): Zuordnen bucht die Aufteilung mit den Korrekturen
   const normaleZuordnung = detail.reassignment.length === 0;
-  const korrekturTreffer =
-    normaleZuordnung && mode === "best" && best?.item.type === "invoice" && signedAmount === tx.open ? passendeKorrektur(best.item, tx) : undefined;
-  // Zahlung in der Skontofrist um genau das Skonto gekürzt: zuordnen und den Rest gleich als gewährtes Skonto ausbuchen.
-  // Mit Korrekturen ist es nur das Skonto auf den geminderten Betrag, nie der Rest samt Korrektur (#1398)
-  const skontoRest = korrekturTreffer
-    ? korrekturTreffer.skonto
-    : mode === "best" && best?.skonto && best.item.type === "invoice" && signedAmount === tx.open && !passendeKorrektur(best.item, tx)
-      ? best.skonto
-      : 0;
+  const { korrekturTreffer, skontoRest } = abzugDesTreffers(wahl, tx, normaleZuordnung);
   const rest = useRestBuchungen(wahl, optionen.ueberzahlungOptionen.angeboten, detail, aufrufe, ausfuehren.run, reassignsId, partnerNumber);
   // Zahlung mit der Gebühr ihrer Bewegung: ganze Zahlung auf eine Rechnung oder einen Beleg, die Gebühr gleich mit
   // Beim Treffer mit Korrektur bucht Zuordnen die Aufteilung; eine Gebühr der Bewegung käme dort nicht mit (#1398)

@@ -79,7 +79,11 @@ describe.skipIf(!testDatabaseUrl)("Eigene Zins- und Privatkonten (Postgres, #359
     const { einnahmen, ausgaben } = await u.reports.euerForYear(2026);
     const stapel = parseDatevBuchungsstapel((await u.reports.datevExport(2026)).bytes);
     await ohneAbweichung(u);
+    // Grundlage von Bilanz, E-Bilanz und Körperschaftsteuer
+    const { ledgerRange, saldenliste } = await import("../buchhaltung/ledger.ts");
+    const salden = await saldenliste(ledgerRange({ beginnMonat: 1 }, 2026), { aufgeloest: true });
     return {
+      salden: salden.map((z) => [z.account, z.saldo]),
       euer: { einnahmen, ausgaben },
       privat: await privateMovements(2026),
       // Am selben Tag gebucht ist die Reihenfolge im Stapel nicht fest
@@ -104,6 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Zins- und Privatkonten (Postgres, #359
     expect(mit.privat).toEqual({ entnahmen: 583_34, einlagen: 200_02 });
     expect(mit.privat).toEqual(ohne.privat);
     expect(mit.euer).toEqual(ohne.euer);
+    expect(mit.salden).toEqual(ohne.salden);
     const kr = variante.kontenrahmen;
     const eigen = (nummer: string) => NUMMERN[ELTERN.find((eltern) => ZINS_PRIVAT_ELTERN[eltern][kr] === nummer) ?? "zinsertraege"][kr];
     const eingebaut = new Set<string>(ELTERN.map((eltern) => ZINS_PRIVAT_ELTERN[eltern][kr]));
@@ -166,6 +171,20 @@ describe.skipIf(!testDatabaseUrl)("Eigene Zins- und Privatkonten (Postgres, #359
     await expect(konto("privatentnahmen", "1802")).rejects.toThrow("Eigene Privatkonten gibt es nur im Einzelunternehmen.");
     await expect(buche("privat", -10_00, entnahme)).rejects.toThrow("Für diese Buchungsart gibt es kein eigenes Konto.");
     expect(await gegenkonten()).toEqual([]);
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Aufheben nimmt die Entnahme vom eigenen Konto zurück", async (kontenrahmen) => {
+    await firma(u, { kontenrahmen, versteuerung: "ist" });
+    const amount = -45_00;
+    await u.bank.allocate(actor, { kind: "privat", transactionId: await umsatz(u, amount), amount, ownAccountId: await konto("privatentnahmen") });
+    const [allocation] = await u.sql<{ id: string }[]>`select id from allocations`;
+    await u.bank.reverseAllocation(actor, allocation!.id, "2026-12-01");
+    expect(await u.sql`select debit::int, credit::int from journal_lines where account = ${NUMMERN.privatentnahmen[kontenrahmen]} order by debit`).toEqual([
+      { debit: 0, credit: 45_00 },
+      { debit: 45_00, credit: 0 },
+    ]);
+    const { privateMovements } = await import("../jahreserklaerung/entnahmen-einlagen.ts");
+    expect(await privateMovements(2026)).toEqual({ entnahmen: 0, einlagen: 0 });
   });
 
   it("nach einem Wechsel des Kontenrahmens geht das Aufheben auf das eingebaute Konto", async () => {

@@ -123,7 +123,8 @@ function Liste({ loans, kostenstellen, ownAccounts }: Pick<Data, "loans" | "kost
   );
 }
 
-function NeuesDarlehen({ data }: { data: Data }) {
+/** Eingaben und Absenden des Formulars „Darlehen anlegen“ */
+function useNeuesDarlehen(data: Data) {
   const router = useRouter();
   const create = useServerFn(createLoanFn);
   const action = useAction();
@@ -161,6 +162,15 @@ function NeuesDarlehen({ data }: { data: Data }) {
     }, "Darlehen angelegt.");
   }
 
+  return {
+    ...{ name, setName, restschuld, setRestschuld, stichtag, setStichtag, kosten, setKosten },
+    ...{ einordnung, setEinordnung, zinskonto, setZinskonto, pruefung, submit, action },
+  };
+}
+
+function NeuesDarlehen({ data }: { data: Data }) {
+  const { name, setName, restschuld, setRestschuld, stichtag, setStichtag, kosten, setKosten, ...rest } = useNeuesDarlehen(data);
+  const { einordnung, setEinordnung, zinskonto, setZinskonto, pruefung, submit, action } = rest;
   return (
     <section className="card" aria-labelledby="neu-heading">
       <h2 id="neu-heading" style={{ margin: 0, fontSize: 16 }}>

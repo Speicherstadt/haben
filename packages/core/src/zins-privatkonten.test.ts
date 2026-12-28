@@ -28,6 +28,16 @@ const ELTERN = Object.keys(ZINS_PRIVAT_ELTERN) as ZinsPrivatEltern[];
 const problem = (kontenrahmen: Kontenrahmen, account: string, parentCategory: ZinsPrivatEltern) =>
   ownAccountProblem({ kontenrahmen, account, name: "Hausbank", parentCategory });
 
+/** Posten der Bilanz bzw. GuV, Zeile der EÜR und Position der E-Bilanz */
+const ZINSAUFWAND = ["sonstigeAufwendungen", "schuldzinsen", "is.netIncome.regular.fin.netInterest.expenses.regularInterest.other"];
+const WERTUNG: Record<ZinsPrivatEltern, readonly (string | null)[]> = {
+  zinsenKurzfristig: ZINSAUFWAND,
+  zinsenLangfristig: ZINSAUFWAND,
+  zinsertraege: ["sonstigeErtraege", "einnahmenSteuerfrei", "is.netIncome.regular.fin.netInterest.income.other"],
+  privatentnahmen: ["passiva.A", null, null],
+  privateinlagen: ["passiva.A", null, null],
+};
+
 it("die Schlüssel sind eindeutig und als Elternkategorie zugelassen", () => {
   expect(ELTERN.filter((eltern) => Object.hasOwn(EXPENSE_CATEGORIES, eltern) || Object.hasOwn(ERTRAG_ELTERN, eltern))).toEqual([]);
   expect(OWN_ACCOUNT_PARENTS).toEqual(expect.arrayContaining(ELTERN));
@@ -45,10 +55,7 @@ describe.each(KR)("Elternkonten (%s)", (kr) => {
       expect(isPrivateAccount(kr, nummer), nummer).toBe(isPrivateAccount(kr, konto));
       expect(privatSeite(kr, nummer), nummer).toBe(privatSeite(kr, konto));
       const aufgeloest = resolveOwnAccount(kr, nummer, new Map([[nummer, eltern]]));
-      expect(aufgeloest).toBe(konto);
-      expect(postenOf(kr, aufgeloest)).toBe(postenOf(kr, konto));
-      expect(euerZuordnung(kr, aufgeloest)).toBe(euerZuordnung(kr, konto));
-      expect(ebilanzPosition(kr, aufgeloest, 1)).toBe(ebilanzPosition(kr, konto, 1));
+      expect([postenOf(kr, aufgeloest), euerZuordnung(kr, aufgeloest), ebilanzPosition(kr, aufgeloest, 1)], nummer).toEqual(WERTUNG[eltern]);
     }
   });
 
