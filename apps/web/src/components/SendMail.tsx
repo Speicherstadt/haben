@@ -135,7 +135,7 @@ function versandDaten(kind: MailKind, id: string, state: ReturnType<typeof useMa
 type OnDone = (message: string) => void | Promise<void>;
 
 /** Prüft und sendet das Formular, oder plant den Versand, wenn ein Termin gewählt ist */
-function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, scheduled: ScheduledMail | null, onDone: OnDone) {
+export function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, scheduled: ScheduledMail | null, onDone: OnDone) {
   const router = useRouter();
   const loadUser = useServerFn(getAuthState);
   const send = useServerFn(sendDocumentMail);
@@ -180,7 +180,7 @@ function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useM
   /** Lädt die Seite nur neu, wenn der Server antwortet und die Sitzung gilt; sonst träte eine andere Seite an die Stelle des Formulars */
   async function reload() {
     const auth = await loadUser().catch(() => null);
-    if (auth?.user) await router.invalidate();
+    if (auth?.user) await router.invalidate({ sync: true }).catch(() => null);
   }
 
   async function onSubmit(event: FormEvent) {
@@ -189,8 +189,8 @@ function useMailSubmit(kind: MailKind, id: string, state: ReturnType<typeof useM
     setBusy(true);
     setSubmitError(null);
     const problem = await submit().catch(errorMessage);
-    // Auch was scheitert, steht im Protokoll und kann den geplanten Versand geändert haben
-    if (problem) void reload();
+    // Auch was scheitert, steht im Protokoll und kann den geplanten Versand geändert haben; erst nach dem Neuladen freigeben, sonst trifft „Abbrechen“ den alten Knopf
+    if (problem) await reload();
     setSubmitError(problem);
     setBusy(false);
   }
