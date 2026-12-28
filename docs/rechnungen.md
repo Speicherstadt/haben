@@ -531,7 +531,7 @@ Was du dabei wissen solltest:
 
 Rechnest du die Leistung eines anderen ab, etwa die Provision eines Vermittlers oder ein Autorenhonorar, schreibst du die Rechnung für ihn: eine **Gutschrift** ([§ 14 Abs. 2 Satz 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Das müsst ihr vorher vereinbart haben; Haben prüft das nicht. Dein Beleg für den Vorsteuerabzug ist dann sie, der Lieferant schickt keine eigene Rechnung.
 
-1. **Rechnungen › Gutschrift an Lieferanten** öffnen und den Lieferanten wählen. Sein Kontakt braucht Anschrift, E-Mail-Adresse und IBAN und darf nicht als Privatperson angelegt sein. Den Knopf sieht der Inhaber, solange **Rechnungen schreiben** [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist.
+1. **Rechnungen › Gutschrift an Lieferanten** öffnen und den Lieferanten wählen. Sein Kontakt braucht Anschrift, E-Mail-Adresse und IBAN (bei mehreren steht die [bevorzugte](kontakte.md#bankverbindungen) auf der Gutschrift) und darf nicht als Privatperson angelegt sein. Den Knopf sieht der Inhaber, solange **Rechnungen schreiben** [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist.
 2. Hat der Kontakt keine deutsche USt-IdNr., die **Steuernummer** eintragen. Ist der Lieferant Kleinunternehmer, **Lieferant ist Kleinunternehmer** anhaken. Beides schlägt Haben beim nächsten Mal vor.
 3. Leistungszeitraum, Zahlungsziel, Kategorie und Positionen ausfüllen, dann **Festschreiben**.
 

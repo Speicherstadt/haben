@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { bevorzugteIban, type KontaktBankverbindung } from "@haben/core";
 import { extractFacturXXml } from "@haben/dokumente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -283,12 +284,34 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     await expect(create({ lines: [{ ...line!, unit: "Kiste" }] })).rejects.toThrow(/Unbekannte Einheit „Kiste“/);
   });
 
-  it("hält die IBAN der Gutschrift fest, auch wenn sich der Kontakt ändert (#410)", async () => {
+  // Wie die Kontaktseite seit #915: die Liste und in `iban` die bevorzugte
+  const setBankAccounts = (accounts: Partial<KontaktBankverbindung>[]) => {
+    const list = accounts.map((account) => ({ bic: "", kontoinhaber: "", bezeichnung: "", bevorzugt: false, aktiv: true, iban: "", ...account }));
+    return sql`update contacts set bankverbindungen = ${JSON.stringify(list)}::text::jsonb, iban = ${bevorzugteIban(list)} where id = ${supplier}`;
+  };
+  const [FIRST, SECOND] = ["DE02120300000000202051", "DE89370400440532013000"];
+
+  it("hält die IBAN der Gutschrift fest, auch wenn der Kontakt eine andere bevorzugt (#410, #915)", async () => {
+    await setBankAccounts([{ iban: FIRST, bevorzugt: true }, { iban: SECOND }]);
     const { documentId } = await create();
-    const [before] = await sql`select iban from contacts`;
-    await sql`update contacts set iban = 'DE89370400440532013000'`;
-    const payee = (await payees.documentPayees([documentId])).get(documentId)!;
-    expect(payee).toMatchObject({ einvoiceIban: before!.iban, contactIban: "DE89370400440532013000" });
+    await setBankAccounts([{ iban: FIRST }, { iban: SECOND, bevorzugt: true }]);
+    const payee = (await payees.documentPayees([documentId])).get(documentId);
+    expect(payees.ibanQuellen(payee)).toEqual({ kontaktIban: SECOND, weitereIbans: [FIRST], deaktivierteIbans: [], rechnungsIban: FIRST });
+  });
+
+  it("nennt in der E-Rechnung die bevorzugte Bankverbindung mit BIC und Kontoinhaber (BT-84 bis BT-86)", async () => {
+    await setBankAccounts([{ iban: SECOND }, { iban: FIRST, bic: "BYLADEM1001", kontoinhaber: "Alex Beispiel", bevorzugt: true }]);
+    const { documentId } = await create();
+    const xml = extractFacturXXml(new Uint8Array((await files.loadDocumentFile(documentId))!.bytes))!;
+    expect(xml).toContain(`<ram:IBANID>${FIRST}</ram:IBANID>`);
+    expect(xml).not.toContain(SECOND);
+    expect(xml).toContain("<ram:AccountName>Alex Beispiel</ram:AccountName>");
+    expect(xml).toContain("<ram:BICID>BYLADEM1001</ram:BICID>");
+  });
+
+  it("schreibt keine Gutschrift, wenn jede Bankverbindung deaktiviert ist", async () => {
+    await setBankAccounts([{ iban: FIRST, aktiv: false }]);
+    await expect(create()).rejects.toThrow(/Am Kontakt fehlt: IBAN/);
   });
 
   it("nennt dem Formular je Lieferant, was am Kontakt fehlt", async () => {

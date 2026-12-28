@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import {
   addDays,
+  aktiveBankverbindungen,
   arbeitsanteilProblem,
   computeInvoice,
   DIREKT_AUSGABE_KATEGORIEN,
@@ -86,6 +87,9 @@ function checkInput(input: SelfBillingInput, today: string) {
 /** Die eigene Nummer des Lieferanten vom BZSt (§ 14 Abs. 4 Satz 1 Nr. 2 UStG), eine ausländische zählt nicht */
 const domesticVatId = (contact: Contact) => (land.eigeneUstId.muster.test(contact.ustId) ? contact.ustId : "");
 
+/** Dahin überweist Haben: die bevorzugte Bankverbindung (#915), fehlt, wenn keine aktiv ist */
+const preferredAccount = (contact: Contact) => aktiveBankverbindungen(contact).find((account) => account.bevorzugt);
+
 /** Was am Kontakt eine Gutschrift verhindert; das Formular zeigt es gleich bei der Wahl */
 function supplierProblem(contact: Contact): string | null {
   // Im Ausland schuldet der Leistungsempfänger die Steuer (§ 13b UStG), das weist dieser Beleg nicht aus
@@ -93,7 +97,11 @@ function supplierProblem(contact: Contact): string | null {
   // Nur ein Unternehmer kann mit Gutschrift abgerechnet werden (§ 14 Abs. 2 Satz 5 UStG)
   if (contact.kundenart === "privatperson") return "Der Kontakt ist als Privatperson angelegt, eine Gutschrift geht nur an Unternehmer.";
   const { strasse, plz, ort, email } = buyerFrom(contact);
-  const missing = [...(!strasse || !plz || !ort ? ["vollständige Anschrift"] : []), ...(!email ? ["E-Mail-Adresse"] : []), ...(!contact.iban ? ["IBAN"] : [])];
+  const missing = [
+    ...(!strasse || !plz || !ort ? ["vollständige Anschrift"] : []),
+    ...(!email ? ["E-Mail-Adresse"] : []),
+    ...(!preferredAccount(contact) ? ["IBAN"] : []),
+  ];
   return missing.length > 0 ? `Am Kontakt fehlt: ${missing.join(", ")}.` : null;
 }
 
@@ -122,6 +130,7 @@ async function supplierFrom(tx: Tx, input: SelfBillingInput): Promise<Seller> {
   const ustId = domesticVatId(contact!);
   if (!input.supplierTaxNumber && !ustId) throw new SelfBillingError("Steuernummer oder USt-IdNr. des Lieferanten fehlt.");
   const { name, adresszusatz, strasse, plz, ort, email } = buyerFrom(contact!);
+  const { iban, bic, kontoinhaber } = preferredAccount(contact!)!;
   return {
     name,
     ...(adresszusatz ? { adresszusatz } : {}),
@@ -132,7 +141,9 @@ async function supplierFrom(tx: Tx, input: SelfBillingInput): Promise<Seller> {
     email: email!,
     ...(input.supplierTaxNumber ? { steuernummer: input.supplierTaxNumber } : {}),
     ...(ustId ? { ustId } : {}),
-    iban: contact!.iban,
+    iban,
+    ...(bic ? { bic } : {}),
+    ...(kontoinhaber ? { kontoinhaber } : {}),
   };
 }
 
