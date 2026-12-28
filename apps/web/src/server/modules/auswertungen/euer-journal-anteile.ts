@@ -209,12 +209,10 @@ function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | und
 /**
  * Was jede Buchung zu einer Rechnung in der EÜR bewirkt, als Anteil an deren Zeilen. Jede Teilzahlung zählt gegen das bereits
  * Erfasste; eine Gegenbuchung hebt genau ihre ursprünglichen Anteile auf. Verrechnungen wirken wie eine Zahlung ohne Geld: Sie
- * nehmen das Entgelt der Gegenrechnung aus dem Mix, und zwar an ihrer Stelle in der Reihenfolge der Buchungen — eine Zahlung
- * davor verteilt sich über die volle Rechnung, eine danach über den Rest (#877).
+ * nehmen das Entgelt der Gegenrechnung an ihrer Stelle in der Reihenfolge der Buchungen aus dem Mix (#877).
  *
- * Sobald die Rechnung eine Korrektur und eine Ausbuchung hat, bei Soll schon mit einer Verrechnung (`korrektur`), zählen
- * Ausbuchungen und Zahlungen, wie sie gebucht sind (#3907): Die Ausbuchung trägt dann nur die Sätze, die nach der Korrektur übrig
- * sind, auch wenn noch nichts verrechnet ist, und der gespeicherte Anteil steht auch in der Voranmeldung.
+ * Ab der ersten Korrektur zählen Ausbuchungen und Zahlungen, wie sie gebucht sind (#3907, #3962). Schon vor der Verrechnung
+ * kann der gespeicherte Anteil die verbleibenden Entgelte tragen. Ältere Zahlungen behalten ihre Aufteilung.
  *
  * Bei Soll meldet die Voranmeldung Rechnung, Korrektur und Ausbuchung, nicht die Zahlungen. Tragen Zahlungen von vor der
  * Verrechnung noch die Sätze der vollen Rechnung, wichen die Einnahmen davon ab. Solange die Rechnung erledigt ist, gilt deshalb

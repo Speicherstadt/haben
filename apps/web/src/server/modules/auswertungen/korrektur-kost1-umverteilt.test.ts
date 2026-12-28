@@ -4,9 +4,9 @@ import { FAELLE, kost1Korrektur, LEHRE, minus, type Position, PV, SIEBEN } from 
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
- * Zahlungen vor der Verrechnung behalten die Sätze und Kostenstellen der Rechnung (#4268). Ist mit ihnen alles erledigt, hat jede
- * Kostenstelle brutto genau bekommen, was ihr nach den Korrekturen zusteht, auch wenn die Sätze für sich nicht aufgehen. Das bleibt so,
- * wenn danach erstattet wird, storniert wird oder eine Zahlung platzt.
+ * Wenn alles bezahlt ist, trägt jede Kostenstelle die Umsatzsteuer auf ihr verbleibendes Entgelt (#4268).
+ * Vor der Korrektur gebuchte Zahlungen können noch andere Steuersätze tragen. Danach zählt bis zum Rest die Korrektur
+ * schon vor ihrer Verrechnung (#3962). Beides wirkt bei Erstattung, Storno und geplatzter Zahlung weiter.
  */
 describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, Umsatzsteuer je Kostenstelle (Postgres)", () => {
   const u = umgebung();
@@ -19,7 +19,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
 
   /*
    * 1.000,00 € „PV“ und 100,00 € „LEHRE“ zu 19 %, 1.000,00 € „PV“ zu 7 % (2.379,00 €, 279,00 € Umsatzsteuer). Die Korrektur nimmt 900,00 €
-   * „PV“ zu 19 % zurück. Die 1.308,00 € enthalten 153,40 €, „LEHRE“ ist mit 119,00 € ganz bezahlt: 100,00 € × 19 % = 19,00 €.
+   * „PV“ zu 19 % zurück. Von 108,00 € Steuer sind 19,00 € und 70,00 € für „PV“ und 19,00 € für „LEHRE“.
    */
   it.each(IST)(
     "$kontenrahmen/ist: Mindert die Korrektur nur „PV“, trägt „LEHRE“ genau die Umsatzsteuer auf ihr Entgelt",
@@ -28,13 +28,13 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       const id = await rechnung([PV, LEHRE, { ...SIEBEN, netto: 100_000 }]);
       await korrektur(id, [{ ...PV, netto: -90_000 }]);
       await zahle(id, 130_800, "2026-09-12");
-      expect((await steuer()).faellig).toEqual({ PV: 13_440, LEHRE: 1_900 });
+      expect((await steuer()).faellig).toEqual({ PV: 8_900, LEHRE: 1_900 });
     },
     60_000,
   );
 
-  // 1.416,00 € mit 216,00 €. Die Korrektur nimmt „LEHRE“ zurück und stellt 100,00 € „PV“ auf 7 % um (−131,00 €). In den 1.285,00 € stecken
-  // 196,02 €, alles „PV“, davon gehen zweimal 4,75 € ab
+  // 1.416,00 € mit 216,00 €. Die Korrektur nimmt „LEHRE“ zurück und stellt 100,00 € „PV“ auf 7 % um (−131,00 €). Es bleiben 900,00 €
+  // zu 19 % und 200,00 € zu 7 %, alles „PV“. Von den 185,00 € Steuer gehen zweimal 4,75 € ab.
   it.each(IST)(
     "$kontenrahmen/ist: „LEHRE“ ganz zurückgenommen, zugleich wächst „PV“ zu 7 %",
     async (fall) => {
@@ -46,13 +46,13 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       const zweite = await korrektur(id, [{ ...PV, netto: -5_000 }]);
       await zahle(zweite, -2_975, "2026-10-03");
       await zahle(zweite, -2_975, "2026-10-04");
-      expect((await steuer()).faellig).toEqual({ PV: 18_652 });
+      expect((await steuer()).faellig).toEqual({ PV: 17_550 });
     },
     60_000,
   );
 
-  // 1.416,00 € mit „LEHRE“ zu 19 % (abgezogen) und zu 7 %. In den 1.297,00 € stecken für „LEHRE“ 107,00 €, davon 98,01 € zu 7 % (6,41 €) und
-  // 8,99 € zu 19 % (1,44 €). Die Erstattung für „PV“ nimmt ihr davon nichts
+  // 1.416,00 € mit „LEHRE“ zu 19 % (abgezogen) und zu 7 %. „LEHRE“ bleiben 100,00 € zu 7 %.
+  // Die Erstattung für „PV“ nimmt ihr davon nichts.
   it.each(IST)(
     "$kontenrahmen/ist: Die letzte Erstattung zu einem ganz zurückgenommenen Satz geht nur von „PV“ ab",
     async (fall) => {
@@ -61,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       await korrektur(id);
       await zahle(id, 129_700, "2026-09-12");
       const { LEHRE: vorher } = (await steuer()).faellig;
-      expect(vorher).toBe(785);
+      expect(vorher).toBe(700);
       await zahle(await korrektur(id, [minus(PV)]), -119_000, "2026-10-03");
       expect((await steuer()).faellig.LEHRE).toBe(vorher);
     },
@@ -198,7 +198,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
     60_000,
   );
 
-  // Nach 27,00 € Skonto sind zu 19 % 1.284,23 € offen, zu 7 % 104,77 €. Davon 1.270,00 € haben 187,49 € und 6,26 €, alles „PV“; 4,75 € gehen ab
+  // Nach 27,00 € Skonto bleiben 197,00 € × 1.270 / 1.297 = 192,90 € Umsatzsteuer für „PV“. Davon gehen 4,75 € ab.
   it.each(IST)(
     "$kontenrahmen/ist, zwei Steuersätze: Auch nach Abzug von Korrektur und Skonto ist alles erledigt",
     async (fall) => {
@@ -208,21 +208,21 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       await skonto(id, 2_700, "2026-09-11");
       await zahle(id, 127_000, "2026-09-12");
       await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
-      expect((await steuer()).faellig).toEqual({ PV: 18_900 });
+      expect((await steuer()).faellig).toEqual({ PV: 18_815 });
     },
     60_000,
   );
 
   /*
    * 708,00 € und 562,00 € bezahlt, dann 27,00 € Skonto: „LEHRE“ hat nichts mehr zu bekommen. Die erste Zahlung platzt, das Skonto fällt weg.
-   * Von den 562,00 € sind 519,53 € zu 19 % (82,95 €) und 42,47 € zu 7 % (2,78 €). Bei der EÜR gleicht das Skonto nur sich selbst aus, die
-   * Zahlung bleibt verteilt, wie sie gebucht ist (1/11 von 82,95 €). Bei Bilanzierung verteilt es neu, dabei bleibt es. Mit
-   * weiteren 735,00 € ist alles erledigt: 1.198,99 € zu 19 % (191,44 €) und 98,01 € zu 7 % (6,41 €), beides „PV“
+   * Die zweite Zahlung trägt die Differenz der Steuer auf 1.270,00 € und auf 708,00 € (192,90 € − 107,54 €). Von den 85,36 €
+   * gehen 3,03 € auf den ermäßigten Satz. Bei der EÜR bleibt „LEHRE“ ihr gebuchter Anteil von 1/11 der 82,33 €.
+   * Bei Bilanzierung verteilt das Skonto neu. Mit weiteren 735,00 € ist alles bezahlt, die 197,00 € trägt „PV“.
    */
   it.each(
     IST.flatMap((fall) => [
-      { ...fall, rechtsform: "einzelunternehmen", faellig: { PV: 7_819, LEHRE: 754 } },
-      { ...fall, rechtsform: "gmbh", faellig: { PV: 8_573 } },
+      { ...fall, rechtsform: "einzelunternehmen", faellig: { PV: 7_788, LEHRE: 748 } },
+      { ...fall, rechtsform: "gmbh", faellig: { PV: 8_536 } },
     ]),
   )(
     "$kontenrahmen/ist, $rechtsform, zwei Steuersätze: Ein aufgehobenes Skonto nimmt nur sich selbst zurück",
@@ -238,7 +238,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       await hebeSkontoAuf(id);
       expect((await steuer()).faellig).toEqual(faellig);
       await zahle(id, 73_500, "2026-10-22");
-      expect((await steuer()).faellig).toEqual({ PV: 19_785 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_700 });
     },
     60_000,
   );

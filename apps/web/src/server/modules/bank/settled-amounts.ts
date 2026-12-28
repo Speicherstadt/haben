@@ -13,6 +13,7 @@ import {
   stornosWieGezahlt,
   verrechnungsZeilen,
 } from "../rechnungen/index.ts";
+import { aktuelleKorrekturen, nachOffenenKorrekturen } from "./rest-nach-korrekturen.ts";
 
 /** Erledigter Betrag einer Rechnung bzw. eines Belegs innerhalb einer Transaktion (nach dem Sperren) */
 export async function settledOn(tx: Db | Tx, column: "invoice_id" | "document_id", id: string): Promise<number> {
@@ -33,7 +34,8 @@ export async function invoiceTaxShares(tx: Tx, invoiceId: string, totals: Invoic
 
 /**
  * Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`recorded`), aus denen sich die KOST1-Teile des Zuwachses ergeben
- * (#484). Eine Zahlung verteilt sich erst nach der Verrechnung einer Korrektur über den Rest nach ihr.
+ * (#484). Bei offener Korrektur zählt bis zum korrigierten Rest der Mix nach ihr (#3962). Geht insgesamt mehr ein,
+ * bleibt das volle vereinnahmte Entgelt bis zur Erstattung maßgeblich (§ 13 Abs. 1 Nr. 1 Buchst. b, § 17 Abs. 1 UStG).
  */
 export async function invoiceTaxSharesWithRecorded(
   tx: Tx,
@@ -42,9 +44,17 @@ export async function invoiceTaxSharesWithRecorded(
   amount: number,
 ): Promise<{ shares: TaxShare[]; recorded: TaxShare[]; stornierte?: string }> {
   const { settled, bisher, nachVerrechnungen, stornierte } = await erfasstAuf(tx, invoiceId, totals);
-  const zurueck = stornierte ? await zuErstatten(tx, stornierte) : undefined;
   const recorded = bisher.flatMap((b) => b.shares);
-  return { shares: settlementTaxShares(zurueck ?? nachVerrechnungen(totals), settled, recorded, amount), recorded, stornierte: zurueck && stornierte };
+  const zurueck = stornierte ? await zuErstatten(tx, stornierte) : undefined;
+  const anteile = (mix: InvoiceTotals) => settlementTaxShares(mix, settled, recorded, amount);
+  if (!stornierte && amount > 0 && totals.gross > 0) {
+    const { korrekturen, korrekturTotals } = await aktuelleKorrekturen(tx, invoiceId);
+    const nachOffenen = nachOffenenKorrekturen(totals, korrekturen, korrekturTotals);
+    const rest = nachOffenen && nachOffenen !== totals && nachVerrechnungen(nachOffenen);
+    // Vor der Verrechnung erkennt recordedTaxShares die Zahlung nur mit allen Sätzen der Rechnung.
+    if (rest && settled + amount <= rest.gross) return { shares: mitAllenSaetzen(totals, anteile(rest)), recorded };
+  }
+  return { shares: anteile(zurueck ?? nachVerrechnungen(totals)), recorded, stornierte: zurueck && stornierte };
 }
 
 /**

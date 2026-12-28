@@ -108,8 +108,7 @@ export interface Verrechnung {
  * Verrechnungen je Rechnung (#274, #877): je Aufrechnung mit einer Gegenrechnung der Betrag und die Zeilen der
  * Gegenrechnung, dazu je Aufhebung ein Eintrag mit `hebtAuf`: Ab ihrer Position mindert die aufgehobene Verrechnung den
  * Mix nicht mehr, eine Zahlung davor bleibt beim damaligen Rest. Dazu die Position der Buchung im Audit-Log, damit die EÜR
- * sie zwischen die Zahlungen stellt: Der Bankabgleich rechnet beim Buchen, eine Zahlung vor der Verrechnung verteilt sich
- * deshalb über die volle Rechnung, eine danach nur über den Rest (Befund 3 im Review zu #877).
+ * sie zwischen die Zahlungen stellt. Eine Zahlung danach verteilt sich nur über den Rest (#877).
  */
 export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], mitKostenstellen = false): Promise<Map<string, Verrechnung[]>> {
   const result = new Map<string, Verrechnung[]>();
@@ -191,9 +190,8 @@ export async function verrechneteRechnungen(q: Db | Tx, ids: string[]): Promise<
 /** Eine Rechnung, deren Einnahmen die EÜR nach einer Korrektur so aufteilt wie die Voranmeldung (#3907) */
 export interface KorrigierteRechnung {
   /**
-   * Ab dieser Position im Audit-Log gibt es eine Korrektur und einen Skonto oder Forderungsausfall, auch einen aufgehobenen; bei
-   * Soll genügt eine Verrechnung. Was davor gebucht ist, rechnet wie ohne, damit es bleibt, wie es war. Melden die Zahlungen, zählt
-   * die Zahlung mit, die den Rest im selben Schritt ausbucht: Ihr Anteil richtet sich schon nach ihm (#4136).
+   * Ab der ersten gebuchten Korrektur kann schon die Zahlung allein die verbleibenden Entgelte tragen (#3962).
+   * Der gespeicherte Anteil entscheidet. Was davor gebucht ist, behält die frühere Aufteilung.
    */
   ab: number;
   /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlungsrechnung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
@@ -233,22 +231,14 @@ async function korrekturenJe(
   return new Map([...korrekturen].map(([id, liste]) => [id, { position: erste(liste), belege: belegeVon.get(id), erstattungen: erstattungenVon.get(id) }]));
 }
 
-/** Unter den Rechnungen mit Ausbuchung (`ausgleiche`) oder Verrechnung die, für die KorrigierteRechnung gilt */
+/** Unter den Rechnungen mit Zahlung, Ausbuchung oder Verrechnung die, für die KorrigierteRechnung gilt */
 export async function korrigierteRechnungen(
   q: Db | Tx,
   ausgleiche: ReadonlyMap<string, Buchung[]>,
   verrechnungen: ReadonlyMap<string, readonly Verrechnung[]>,
   mitKostenstellen = false,
 ): Promise<Map<string, KorrigierteRechnung>> {
-  /** Je Rechnung die Positionen ihrer ersten Ausbuchung und der ersten Buchung in deren Schritt */
-  const ausgebucht = new Map(
-    [...ausgleiche].flatMap(([id, liste]) => {
-      const erste = liste.find((b) => istAusbuchung(b.kontenrahmen, b.zeilen));
-      const beginn = liste.find((b) => b.schritt === erste?.schritt);
-      return erste ? [[id, { position: erste.position ?? Infinity, schritt: beginn?.position ?? Infinity }] as const] : [];
-    }),
-  );
-  const korrigiert = await korrekturenJe(q, [...ausgebucht.keys()], mitKostenstellen);
+  const korrigiert = await korrekturenJe(q, [...ausgleiche.keys()], mitKostenstellen);
   const { invoices: i } = schema;
   const taxes = invoiceTaxReader(q);
   const result = new Map<string, KorrigierteRechnung>();
@@ -258,10 +248,9 @@ export async function korrigierteRechnungen(
     for (const r of await q.select({ id: i.id, issueDate: i.issueDate, correctsId: i.correctsId }).from(i).where(inArray(i.id, block))) {
       const zahlungenMelden = await taxes.paymentsReportVat(r);
       const verrechnet = zahlungenMelden ? [] : (verrechnungen.get(r.id) ?? []).map((v) => v.position);
-      const ausbuchung = ausgebucht.get(r.id)?.[zahlungenMelden ? "schritt" : "position"];
       const { position, ...buchungen } = korrigiert.get(r.id) ?? {};
-      const beides = position === undefined ? [] : [Math.max(position, ausbuchung!)];
-      if (verrechnet.length + beides.length > 0) result.set(r.id, { ab: Math.min(...verrechnet, ...beides), zahlungenMelden, ...buchungen });
+      if (position !== undefined || verrechnet.length > 0)
+        result.set(r.id, { ab: Math.min(position ?? Infinity, ...verrechnet), zahlungenMelden, ...buchungen });
     }
   return result;
 }
