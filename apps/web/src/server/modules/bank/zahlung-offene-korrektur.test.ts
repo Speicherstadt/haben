@@ -96,6 +96,20 @@ describe.skipIf(!testDatabaseUrl)("Zahlung bei offener Korrektur (Postgres, #396
     60_000,
   );
 
+  it("zählt oberhalb des Rests nur die bereits verrechnete Hälfte der Korrektur", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const { id, korrektur } = await offeneKorrektur(u);
+    await verrechne(id, korrektur, 2_675);
+    await zahle(id, REST + 2_675, "2026-09-16");
+    expect(await kennzahlen(9)).toEqual({ kz81: 100_000, tax81: 19_000, kz86: 7_500, tax86: 525 });
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 107_500, vereinnahmteUst: 19_525 });
+    await zahle(korrektur, -2_675, "2026-10-01");
+    expect(await kennzahlen(10)).toEqual({ kz81: 0, tax81: 0, kz86: -2_500, tax86: -175 });
+    expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 105_000, vereinnahmteUst: 19_350 });
+    expect(await genannt()).toEqual([]);
+  }, 60_000);
+
   it("wechselt beim Überschreiten des Rests zur vollen Rechnung und berichtigt erst mit der Erstattung", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
     const { id, korrektur } = await offeneKorrektur(u);
