@@ -247,7 +247,7 @@ test("Gutschrift an einen Lieferanten: anlegen, festschreiben, als Beleg gebucht
   await expect(page.getByRole("dialog")).toContainText(/1\.190,00\s*€/);
   await bestaetigen(page, "Festschreiben");
   await page.waitForURL(/\/belege\/[0-9a-f-]{36}$/);
-  await expect(page.getByLabel("Rechnungsnummer")).toHaveValue(/^GS-\d{4}-001$/);
+  await expect(page.getByRole("textbox", { name: "Rechnungsnummer" })).toHaveValue(/^GS-\d{4}-001$/);
   await expect(page.getByText("Der Beleg ist festgeschrieben.")).toBeVisible();
 
   await page.getByRole("button", { name: "Beleg stornieren" }).click();
