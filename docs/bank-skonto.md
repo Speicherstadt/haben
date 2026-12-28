@@ -40,7 +40,9 @@ Die Vorsteuer sinkt im Monat der Ausbuchung ([Vorsteuer (Kz 66)](umsatzsteuer.md
 
 ## Gutschein beim Einkauf
 
-<a id="nachlass-eines-dritten"></a>Trägt ein Vermittler einen Teil des Preises, etwa der Marktplatz mit einem Gutschein, nimmst du beim Beleg **Rest … als Nachlass eines Dritten**. Der Verkäufer hat sein volles Entgelt bekommen, deshalb bleiben Rechnungsbetrag und Vorsteuer, wie sie sind ([UStAE 17.2 Abs. 7](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-17/ae-17-2.html)). Nur der Aufwand sinkt ([§ 255 Abs. 1 Satz 3 HGB](https://www.gesetze-im-internet.de/hgb/__255.html)). Beispiel: Beleg über 319,00 € mit 50,93 € Vorsteuer, gezahlt 294,00 €, Gutschein 25,00 €:
+<a id="nachlass-eines-dritten"></a>Trägt ein Vermittler einen Teil des Preises, etwa der Marktplatz mit einem Gutschein, nimmst du beim Beleg **Rest … als Nachlass eines Dritten**.
+
+Der Verkäufer hat sein volles Entgelt bekommen, deshalb bleiben Rechnungsbetrag und Vorsteuer, wie sie sind ([UStAE 17.2 Abs. 7](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-17/ae-17-2.html)). Nur der Aufwand sinkt ([§ 255 Abs. 1 Satz 3 HGB](https://www.gesetze-im-internet.de/hgb/__255.html)). Beispiel: Beleg über 319,00 € mit 50,93 € Vorsteuer, gezahlt 294,00 €, Gutschein 25,00 €:
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | ---: | ---: |
