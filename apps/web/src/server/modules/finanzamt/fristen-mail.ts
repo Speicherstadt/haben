@@ -27,6 +27,9 @@ function wann(tage: number): string {
 
 const istVertrag = ({ frist }: { frist: Frist }) => frist.art === "vertrag";
 
+/** Den Grund eines Fehlers nennt nur das Abrufprotokoll; TAN und neue Freigabe beginnen an der Verbindung */
+const abrufLink = (grund: StockenderAbruf["grund"]) => `/einstellungen?bereich=bank${grund === "fehler" ? "#abrufprotokoll" : ""}`;
+
 const STAND: Record<StockenderAbruf["grund"], (seit: string) => string> = {
   tan: () => "Freigabe nötig (TAN)",
   abgelaufen: () => "Freigabe abgelaufen oder widerrufen",
@@ -71,7 +74,7 @@ function abschnitte({ fristen, abrufe, ustIds }: Inhalt): Abschnitt[] {
     { titel: "Vertragsfristen; abhaken lassen sie sich an der Vorlage:", eintraege: fristen.filter(istVertrag).map(zeile) },
     {
       titel: "Kontoabruf stockt; bis du ihn unter Einstellungen › Bank wieder in Gang bringst, fehlen neue Umsätze:",
-      eintraege: abrufe.map((a) => ({ text: `${a.bank}: ${STAND[a.grund](a.seit)}`, link: "/einstellungen?bereich=bank" })),
+      eintraege: abrufe.map((a) => ({ text: `${a.bank}: ${STAND[a.grund](a.seit)}`, link: abrufLink(a.grund) })),
     },
     {
       titel: "USt-IdNr. laut BZSt nicht gültig; vor der nächsten Leistung mit dem Kunden klären:",
@@ -159,7 +162,7 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
     return null;
   });
   const mail = fristenMail({ fristen: neu, abrufe, ustIds }, today, zusatz);
-  const reminderKeys = [...neu.map((n) => n.key), ...abrufe.map((a) => a.schluessel), ...ustIds.map((u) => `ustid:${u.bestaetigungId}`)];
+  const reminderKeys = [...neu.map((n) => n.key), ...abrufe.flatMap((a) => [a.schluessel, ...a.erledigt]), ...ustIds.map((u) => `ustid:${u.bestaetigungId}`)];
   const result = await send(MAIL_ACTOR, { kind: "fristen", to: settings.reminderTo, systemversand: "system" in settings, ...mail, reminderKeys });
   if (!result.ok) throw new MailError(`Erinnerung nicht gesendet: ${result.error}`);
   return { sent: neu.length };

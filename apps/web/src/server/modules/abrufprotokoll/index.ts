@@ -10,6 +10,7 @@ export {
   type AbrufAusloeser,
   type AbrufBezug,
   type AbrufErgebnis,
+  type AbrufKonto,
 } from "./typen.ts";
 export {
   type AbrufBewertung,

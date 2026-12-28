@@ -5,6 +5,7 @@ import { withActor } from "../../db/actor.ts";
 import { bankOpenAmountSql } from "../../db/bank-open.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
+import type { AbrufKonto } from "../abrufprotokoll/index.ts";
 import { abrufbaresKonto } from "./abruf-bindung.ts";
 import { BankError } from "./bank-error.ts";
 import { nichtPrivat } from "./privat-kennzeichnung.ts";
@@ -102,6 +103,12 @@ export async function kontenOhneAbruf(): Promise<Set<string>> {
     .from(a)
     .where(or(isNotNull(a.excludedAt), isNotNull(a.closedOn)));
   return new Set(rows.map((r) => r.id));
+}
+
+/** Die Konten einer Verbindung, die ein Lauf abrufen soll, für das Abrufprotokoll (#4221) */
+export async function abzurufendeKonten(konten: readonly { bankAccountId: string; name: string }[]): Promise<AbrufKonto[]> {
+  const ohneAbruf = await kontenOhneAbruf();
+  return konten.filter((k) => !ohneAbruf.has(k.bankAccountId)).map((k) => ({ kontoId: k.bankAccountId, kontoName: k.name }));
 }
 
 /** Meldung statt Abruf: Auch „Jetzt abrufen“ fragt den Anbieter eines stillgelegten Kontos nicht, kein Anlauf, kein Fehler am Zugang */

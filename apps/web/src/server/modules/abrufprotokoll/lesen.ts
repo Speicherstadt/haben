@@ -1,6 +1,6 @@
-import { and, asc, count, desc, eq, gt, gte, inArray, lt, max, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lt, max, not, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import type { AbrufAnbieter, AbrufErgebnis } from "../../../lib/abrufprotokoll.ts";
+import type { AbrufAnbieter, AbrufBezug, AbrufErgebnis } from "../../../lib/abrufprotokoll.ts";
 import { ohneSqlParameter } from "../../fehlertext.ts";
 
 export type AbrufLauf = typeof schema.abrufLaeufe.$inferSelect;
@@ -37,21 +37,24 @@ export async function anlaeufeSeit(verbindungId: string, seit: Date): Promise<Da
 }
 
 /**
- * Erster Lauf einer Verbindung, der ein Konto nach dessen letztem gelungenen Abruf nicht geholt hat; null, wenn der letzte
- * gelang (#4221). Gelungen ist ein Lauf für das Konto, wenn er es nennt oder ihm gar keins fehlte.
+ * Erster der Läufe einer Verbindung, die ein Konto bis heute ununterbrochen nicht geholt haben; null, wenn der letzte es geholt
+ * oder gar nicht abgerufen hat, etwa weil es stillgelegt war (#4221). Läufe von vor dem Update nennen die fehlenden Konten
+ * nicht: Ein ganz gescheiterter zählt für alle Konten, ein teilweiser für keins.
  */
 export async function ersterFehlversuch(verbindungId: string, kontoId: string): Promise<Pick<AbrufLauf, "id" | "gestartetAm"> | null> {
   const l = schema.abrufLaeufe;
+  const nennt = (bezug: Partial<AbrufBezug>) => sql`${l.bezug} @> ${JSON.stringify([bezug])}::jsonb`;
+  const ohneAngabe = and(eq(l.ergebnis, "fehler"), not(nennt({ art: "konto_offen" })), not(nennt({ art: "konto", kontoId })));
+  const nichtGeholt = or(nennt({ art: "konto_offen", kontoId }), ohneAngabe)!;
   const dieser = eq(l.verbindungId, verbindungId);
-  const geholt = sql`${l.bezug} @> ${JSON.stringify([{ art: "konto", kontoId }])}::jsonb`;
-  const [gelungen] = await db
+  const davor = db
     .select({ id: max(l.id) })
     .from(l)
-    .where(and(dieser, or(inArray(l.ergebnis, ["ok", "nichts_neu"]), geholt)));
+    .where(and(dieser, not(nichtGeholt)));
   const [erster] = await db
     .select({ id: l.id, gestartetAm: l.gestartetAm })
     .from(l)
-    .where(and(dieser, gt(l.id, gelungen?.id ?? 0)))
+    .where(and(dieser, sql`${l.id} > coalesce(${davor}, 0)`))
     .orderBy(asc(l.id))
     .limit(1);
   return erster ?? null;

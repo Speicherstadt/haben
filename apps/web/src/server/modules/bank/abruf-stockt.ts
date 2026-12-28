@@ -1,5 +1,5 @@
 import { germanDay, tageBis } from "@haben/core";
-import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+import { and, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { ersterFehlversuch } from "../abrufprotokoll/index.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
@@ -29,8 +29,10 @@ export async function freigabenBis(bis: string): Promise<{ id: string; bank: str
 }
 
 export interface StockenderAbruf {
-  /** Je Störung gleich, nach einem gelungenen Abruf ein anderer */
+  /** Je Störung gleich, nach einem gelungenen Abruf ein anderer: Kennt ihn schon eine Mail, ist die Störung gemeldet */
   schluessel: string;
+  /** Schlüssel, unter denen dieselbe Störung später noch auftreten kann und die mit dieser Meldung erledigt sind */
+  erledigt: string[];
   bank: string;
   /** „tan“: Die Bank wartet auf eine Freigabe; „abgelaufen“: Sie nimmt die Zustimmung vor deren Ablauf nicht mehr an */
   grund: "tan" | "abgelaufen" | "fehler";
@@ -38,26 +40,43 @@ export interface StockenderAbruf {
   seit: string;
 }
 
-/** Verbindungen, deren letzter Abruf nicht oder nicht für alle Konten gelang. Eine abgelaufene Zustimmung steht schon als Frist da */
-async function gescheiterteVerbindungen(today: string) {
+/** Verbindungen, die Haben abruft oder nach einer Ablehnung nicht mehr. Eine abgelaufene Zustimmung steht schon als Frist da */
+async function verbindungen(today: string) {
   const { bankConnections: eb, fintsConnections: fints, vividConnections: vivid } = schema;
-  const [zustimmungen, fintsRows, vividRows] = await Promise.all([
+  const [zustimmungen, fintsRows, vividRows, ohneAbruf] = await Promise.all([
     db
       .select({ id: eb.id, bank: eb.aspspName, status: eb.status, accounts: eb.accounts, validUntil: eb.validUntil })
       .from(eb)
-      .where(or(eq(eb.status, "abgelaufen"), and(eq(eb.status, "aktiv"), isNotNull(eb.lastError)))),
-    db
-      .select({ id: fints.id, bank: fints.bankName, status: fints.status, accounts: fints.accounts })
-      .from(fints)
-      .where(or(ne(fints.status, "aktiv"), isNotNull(fints.lastError))),
-    db
-      .select({ id: vivid.id, status: vivid.status, accounts: vivid.accounts })
-      .from(vivid)
-      .where(or(ne(vivid.status, "aktiv"), isNotNull(vivid.lastError))),
+      .where(inArray(eb.status, ["aktiv", "abgelaufen"])),
+    db.select({ id: fints.id, bank: fints.bankName, status: fints.status, accounts: fints.accounts }).from(fints),
+    db.select({ id: vivid.id, status: vivid.status, accounts: vivid.accounts }).from(vivid),
+    kontenOhneAbruf(),
   ]);
   const gueltig = zustimmungen.filter((z) => !z.validUntil || germanDay(z.validUntil) >= today);
-  const alle = [...gueltig, ...fintsRows, ...vividRows.map((v) => ({ ...v, bank: "Vivid" }))];
-  return mitAbruf(alle, await kontenOhneAbruf());
+  return mitAbruf([...gueltig, ...fintsRows, ...vividRows.map((v) => ({ ...v, bank: "Vivid" }))], ohneAbruf);
+}
+
+interface Fehlversuch {
+  id: number;
+  tag: string;
+}
+
+/** Erste Fehlversuche der Konten einer Verbindung, der älteste zuerst; leer, wenn der letzte Abruf jedes Konto geholt hat */
+async function ersteFehlversuche(id: string, accounts: { bankAccountId: string }[]): Promise<Fehlversuch[]> {
+  const laeufe = await Promise.all(accounts.map((a) => ersterFehlversuch(id, a.bankAccountId)));
+  const jeLauf = new Map(laeufe.flatMap((l) => (l ? [[l.id, germanDay(l.gestartetAm)] as const] : [])));
+  return [...jeLauf].map(([lauf, tag]) => ({ id: lauf, tag })).sort((a, b) => a.id - b.id);
+}
+
+/** Fällt ein Konto aus, bevor der Ausfall eines anderen gemeldet ist, gehört es zu dessen Störung */
+function stoerungen(versuche: Fehlversuch[]): Fehlversuch[][] {
+  const gruppen: Fehlversuch[][] = [];
+  for (const v of versuche) {
+    const letzte = gruppen.at(-1);
+    if (letzte && tageBis(v.tag, letzte[0]!.tag) < STOCKT_NACH_TAGEN) letzte.push(v);
+    else gruppen.push([v]);
+  }
+  return gruppen;
 }
 
 /**
@@ -65,17 +84,20 @@ async function gescheiterteVerbindungen(today: string) {
  * Fehlversuch seit dem letzten gelungenen Abruf eines Kontos: Lehnt die Bank den Zugang ab, versucht Haben es danach nicht weiter.
  */
 export async function stockendeAbrufe(today: string): Promise<StockenderAbruf[]> {
-  const ergebnis: StockenderAbruf[] = [];
-  for (const { id, bank, status, accounts } of await gescheiterteVerbindungen(today)) {
-    const grund = status === "tan" || status === "abgelaufen" ? status : "fehler";
-    const versuche = await Promise.all(accounts.map((a) => ersterFehlversuch(id, a.bankAccountId)));
-    const jeLauf = new Map(versuche.flatMap((v) => (v ? [[v.id, v] as const] : [])));
-    const laeufe = [...jeLauf.values()].sort((a, b) => a.id - b.id);
-    // Eine TAN oder neue Zustimmung braucht die ganze Verbindung: eine Zeile, auch wenn ein Konto schon länger stockt
-    for (const lauf of grund === "fehler" ? laeufe : laeufe.slice(-1)) {
-      const seit = germanDay(lauf.gestartetAm);
-      if (grund === "tan" || tageBis(seit, today) <= -STOCKT_NACH_TAGEN) ergebnis.push({ schluessel: `abruf:${id}:${lauf.id}`, bank, grund, seit });
+  const jeVerbindung = (await verbindungen(today)).map(async ({ id, bank, status, accounts }): Promise<StockenderAbruf[]> => {
+    const versuche = await ersteFehlversuche(id, accounts);
+    const schluessel = (v: Fehlversuch) => `abruf:${id}:${v.id}`;
+    const stockt = (v: Fehlversuch) => tageBis(v.tag, today) <= -STOCKT_NACH_TAGEN;
+    if (status === "tan" || status === "abgelaufen") {
+      // Eine TAN oder neue Zustimmung braucht die ganze Verbindung: eine Zeile, auch wenn ein Konto schon länger stockt. Der eigene
+      // Schlüssel meldet sie auch nach einem schon gemeldeten Ausfall, umgekehrt ist der Ausfall mit ihr erledigt
+      const letzter = versuche.at(-1);
+      if (!letzter || (status === "abgelaufen" && !stockt(letzter))) return [];
+      return [{ schluessel: `${schluessel(letzter)}:${status}`, erledigt: [schluessel(letzter)], bank, grund: status, seit: letzter.tag }];
     }
-  }
-  return ergebnis.sort((a, b) => a.seit.localeCompare(b.seit) || a.bank.localeCompare(b.bank));
+    return stoerungen(versuche)
+      .filter(([erster]) => stockt(erster!))
+      .map(([erster, ...weitere]) => ({ schluessel: schluessel(erster!), erledigt: weitere.map(schluessel), bank, grund: "fehler", seit: erster!.tag }));
+  });
+  return (await Promise.all(jeVerbindung)).flat().sort((a, b) => a.seit.localeCompare(b.seit) || a.bank.localeCompare(b.bank));
 }

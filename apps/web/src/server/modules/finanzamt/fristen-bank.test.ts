@@ -58,7 +58,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
     return row!.id;
   }
 
-  /** Eine Zeile im Abrufprotokoll; `geholt` sind die Konten, die der Lauf übernommen hat */
+  /** Eine Zeile im Abrufprotokoll für beide Konten; `geholt` sind die, die der Lauf übernommen hat */
   async function lauf(verbindungId: string, zeit: string, ergebnis: "ok" | "nichts_neu" | "teilweise" | "fehler", geholt: string[] = []) {
     const { schreibeAbrufLauf } = await import("../abrufprotokoll/index.ts");
     await schreibeAbrufLauf(ACTOR, {
@@ -70,6 +70,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       beendetAm: new Date(zeit),
       ergebnis,
       meldung: ergebnis === "ok" ? null : GEHEIM,
+      konten: beide().map((k) => ({ kontoId: k.bankAccountId, kontoName: k.name })),
       bezug: geholt.map((kontoId) => ({ art: "konto", kontoId, kontoName: "Konto", von: null, bis: null, neu: 0 })),
     });
   }
@@ -208,9 +209,11 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       await morgens("2026-12-04");
       expect(sent.map((m) => m.subject)).toEqual(["Kontoabruf stockt: Testbank"]);
       expect(sent[0]!.text).toMatch(
-        /\n\nKontoabruf stockt; [^\n]+:\n- Testbank: fehlgeschlagen seit 02\.12\.2026\n {2}https?:\/\/[^/]+\/einstellungen\?bereich=bank\n\n/,
+        /\n\nKontoabruf stockt; [^\n]+:\n- Testbank: fehlgeschlagen seit 02\.12\.2026\n {2}https?:\/\/[^/]+\/einstellungen\?bereich=bank#abrufprotokoll\n\n/,
       );
-      expect(sent[0]!.html).toMatch(/<li><a href="https?:\/\/[^"]+\/einstellungen\?bereich=bank">Testbank: fehlgeschlagen seit 02\.12\.2026<\/a><\/li>/);
+      expect(sent[0]!.html).toMatch(
+        /<li><a href="https?:\/\/[^"]+\/einstellungen\?bereich=bank#abrufprotokoll">Testbank: fehlgeschlagen seit 02\.12\.2026<\/a><\/li>/,
+      );
       const [protokoll] = await sql`select subject, reminder_keys, error from mail_log`;
       for (const text of [sent[0]!.text, sent[0]!.html!, JSON.stringify(protokoll)]) {
         expect(text).not.toContain(GEHEIM);
@@ -279,7 +282,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       await lauf(id, "2026-12-01T05:00:00Z", "fehler");
       await erinnern("2026-12-01");
       expect(sent.map((m) => m.subject)).toEqual(["Kontoabruf stockt: Beispielkasse"]);
-      expect(sent[0]!.text).toContain("- Beispielkasse: Freigabe nötig (TAN)\n");
+      expect(sent[0]!.text).toMatch(/- Beispielkasse: Freigabe nötig \(TAN\)\n {2}https?:\/\/[^/]+\/einstellungen\?bereich=bank\n/);
       expect(sent[0]!.text).not.toContain(GEHEIM);
       await lauf(id, "2026-12-02T05:00:00Z", "fehler");
       await sql`update fints_connections set status = 'fehler'`;
@@ -289,6 +292,23 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
       await lauf(id, "2026-12-04T09:00:00Z", "nichts_neu", [kontoA, kontoB]);
       await lauf(id, "2026-12-05T05:00:00Z", "fehler");
       await sql`update fints_connections set status = 'tan'`;
+      await erinnern("2026-12-05");
+      expect(sent).toHaveLength(2);
+    });
+
+    it("meldet nach einem Ausfall auch, dass die Bank jetzt eine TAN oder eine neue Freigabe verlangt", async () => {
+      const eb = await zustimmung("Testbank", { accounts: [konto("a", IBAN_A, "Geschäftskonto", kontoA)] });
+      const kasse = await fints("aktiv", [konto("b", IBAN_B, "Rücklagen", kontoB)]);
+      for (const id of [eb, kasse]) await lauf(id, "2026-12-01T05:00:00Z", "fehler");
+      await erinnern("2026-12-03");
+      expect(sent.map((m) => m.subject)).toEqual(["2 Kontoabrufe stocken"]);
+      for (const id of [eb, kasse]) await lauf(id, "2026-12-04T05:00:00Z", "fehler");
+      await sql`update bank_connections set status = 'abgelaufen'`;
+      await sql`update fints_connections set status = 'tan'`;
+      await erinnern("2026-12-04");
+      expect(sent).toHaveLength(2);
+      expect(sent[1]!.text).toContain("- Testbank: Freigabe abgelaufen oder widerrufen\n");
+      expect(sent[1]!.text).toContain("- Beispielkasse: Freigabe nötig (TAN)\n");
       await erinnern("2026-12-05");
       expect(sent).toHaveLength(2);
     });
