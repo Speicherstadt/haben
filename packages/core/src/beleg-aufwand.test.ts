@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gebuchterAufwand } from "./beleg-aufwand.ts";
 import { documentSplitPosting } from "./document-split.ts";
+import { openingDocumentPosting } from "./eroeffnungsbuchung.ts";
 import { documentPosting } from "./posting.ts";
 
 const beleg = (base: number, tax: number, rate = 1900) => ({ net: base, tax, gross: base + tax, taxes: [{ rate, base, tax }] });
@@ -59,6 +60,10 @@ describe.each(["SKR03", "SKR04"] as const)("Gebuchter Aufwand eines Belegs, %s (
       "bank",
     );
     expect(gebuchterAufwand(zeilen, kr)).toBe(5_000);
+  });
+
+  it("ist null bei einem offenen Beleg aus der Vorgänger-Buchhaltung: Sein Aufwand steht in den alten Büchern", () => {
+    expect(gebuchterAufwand(openingDocumentPosting(11_900, kr), kr)).toBe(0);
   });
 
   it("ist bei einer Gutschrift negativ", () => {

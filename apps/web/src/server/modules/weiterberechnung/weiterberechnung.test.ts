@@ -135,6 +135,17 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen (Postgres, #1519)", () => 
       expect((await recharges.rechargesOfDocument(id)).cost).toBe(4_500);
     });
 
+    it("ist bei Fremdwährung der gebuchte Euro-Betrag", async () => {
+      const id = await beleg({
+        reverseCharge: "drittland",
+        currency: "USD",
+        exchangeRate: "1.25",
+        exchangeRateDate: "2026-09-15",
+        amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 100_000, originalTax: 0 }],
+      });
+      expect((await recharges.rechargesOfDocument(id)).cost).toBe(80_000);
+    });
+
     it("gibt es nicht bei Entwürfen, Gutschriften und Anlagegütern", async () => {
       const entwurf = await beleg({}, false);
       const gutschrift = await beleg({ amounts: [{ taxRate: 1900, net: -9_000, tax: -1_710 }] });
@@ -237,6 +248,8 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen (Postgres, #1519)", () => 
 
       await invoices.cancelInvoice(ACTOR, invoiceId, HEUTE);
       expect(await offen()).toEqual([a]);
+      // Ab jetzt änderbar, auch für einen anderen Kunden: Die stornierte Rechnung zeigt sie nicht mehr
+      expect(await recharges.rechargesOfInvoice(invoiceId)).toEqual([]);
       await recharges.updateRecharge(ACTOR, a, angaben({ unitPriceCents: 3_500 }));
       const zweite = await abrechnen([a]);
       expect(zweite.invoiceId).not.toBe(invoiceId);

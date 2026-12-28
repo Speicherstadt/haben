@@ -2,10 +2,21 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./kontenplan.ts
 import type { Cents } from "./money.ts";
 import { istSteuerkonto } from "./steuerkonten.ts";
 
-/** Was eine Belegbuchung neben Aufwand und Steuer bucht: Gegenkonto der Zahlung, Entnahme und Einfuhrumsatzsteuer */
+/**
+ * Was eine Belegbuchung neben Aufwand und Steuer bucht: Gegenkonto der Zahlung, Entnahme und Einfuhrumsatzsteuer, bei einem
+ * offenen Beleg aus der Vorgänger-Buchhaltung den Saldenvortrag (openingDocumentPosting; der Aufwand steht in den alten Büchern)
+ */
 const keinAufwand = (kontenrahmen: Kontenrahmen): ReadonlySet<string> => {
-  const { verbindlichkeiten, kasse, privateinlagen, privatentnahmen, gesellschafter } = ACCOUNTS[kontenrahmen];
-  return new Set([verbindlichkeiten, kasse, privateinlagen, privatentnahmen, gesellschafter, EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen]]);
+  const { verbindlichkeiten, kasse, privateinlagen, privatentnahmen, gesellschafter, saldenvortrag } = ACCOUNTS[kontenrahmen];
+  return new Set([
+    verbindlichkeiten,
+    kasse,
+    privateinlagen,
+    privatentnahmen,
+    gesellschafter,
+    saldenvortrag,
+    EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
+  ]);
 };
 
 /**

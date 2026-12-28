@@ -65,8 +65,8 @@ export async function rechargesOfDocument(documentId: string, replacesDocumentId
 /** Offene Weiterberechnungen eines Kunden, aus allen Belegen */
 export const openRechargesOfContact = (contactId: string): Promise<Recharge[]> => selectRecharges().where(and(eq(r.contactId, contactId), isOpen));
 
-/** Die Weiterberechnungen, die eine Rechnung enthält, auch nach ihrem Storno */
-export const rechargesOfInvoice = (invoiceId: string): Promise<Recharge[]> => selectRecharges().where(eq(r.invoiceId, invoiceId));
+/** Die Weiterberechnungen, die eine Rechnung enthält. Nach ihrem Storno keine: Sie sind dann wieder änderbar, auch der Kunde */
+export const rechargesOfInvoice = (invoiceId: string): Promise<Recharge[]> => selectRecharges().where(and(eq(r.invoiceId, invoiceId), onActiveInvoice));
 
 /** Belege mit offenen Weiterberechnungen, für den Filter der Belegliste */
 export async function documentsWithOpenRecharges(): Promise<Set<string>> {
