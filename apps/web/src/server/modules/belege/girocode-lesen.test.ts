@@ -1,3 +1,4 @@
+import { girocodePayload } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -96,6 +97,14 @@ describe.skipIf(!testDatabaseUrl)("GiroCode am Beleg ohne KI (#4305)", () => {
   it("schlägt auch das eigene Konto mit abweichendem Kontoinhaber nicht vor", async () => {
     await sql`update company set iban = ${RECHNUNG_IBAN}, kontoinhaber = ${vorschlag.name} where id = 1`;
     const { id } = await documents.uploadDocument(actor, { filename: "eigen.pdf", bytes: qrPdf(GIROCODE) });
+    expect((await documents.getDocument(id))?.document).toMatchObject({ statedGross: null, extraction: null });
+  });
+
+  it("erkennt den eigenen Haben-Code auch mit geschütztem Leerzeichen im Firmennamen", async () => {
+    const name = "Netzwerk Hosting\u00a0GmbH";
+    await sql`update company set iban = ${RECHNUNG_IBAN}, name = ${name} where id = 1`;
+    const code = girocodePayload({ name, iban: RECHNUNG_IBAN, amount: 11990, text: "Rechnung 4711" })!;
+    const { id } = await documents.uploadDocument(actor, { filename: "scan.pdf", bytes: qrPdf(code) });
     expect((await documents.getDocument(id))?.document).toMatchObject({ statedGross: null, extraction: null });
   });
 
