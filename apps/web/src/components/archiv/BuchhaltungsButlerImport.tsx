@@ -76,12 +76,14 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
         </h2>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        Lade die ZIP-Datei des DATEV-Exports mit Belegen so hoch, wie du sie heruntergeladen hast, auch über mehrere Jahre. Einzelne Dateien gehen ebenso:{" "}
-        <code>EXTF_Buchungsstapel.csv</code> und <code>Belege.zip</code>, dazu der BB Standardexport, wenn du ihn hast. Kontenrahmen, Rechtsform und
-        Versteuerungsart liest Haben aus den Firmendaten.
+        Lade den DATEV-Export mit Belegen als ZIP hoch, so wie heruntergeladen. Kontenrahmen, Rechtsform und Versteuerungsart müssen vorher in den Firmendaten
+        stimmen.
       </p>
       <form noValidate className="stack" onSubmit={nachPruefung(onPreview)}>
-        <Field label="BuchhaltungsButler-Exporte" hint="Der Testlauf schreibt noch nichts in die Datenbank.">
+        <Field
+          label="BuchhaltungsButler-Exporte"
+          hint="Auch einzeln: EXTF_Buchungsstapel.csv, Belege.zip und BB Standardexport. Der Testlauf speichert nichts."
+        >
           {(control) => (
             <FilePicker
               {...control}
@@ -147,14 +149,13 @@ function JournalWahl({ journal, disabled, onRechnen }: { journal: DatevJournal; 
           Auch ins Journal buchen
         </label>
         <span id="bb-journal-hint" className="field-hint">
-          Damit stehen die Jahre in deinen Büchern, mit Jahresergebnis und Umsatzsteuer. Vorher siehst du die Zahlen; gebucht ist endgültig. Ohne Haken wird der
-          Export nur archiviert.
+          Gebuchtes lässt sich nicht mehr ändern. Die Zahlen siehst du vorher. Ohne Haken wird nur archiviert.
         </span>
       </div>
       <DatevJournalRechnung
         journal={journal}
         disabled={disabled}
-        rat="Wähle einen korrigierten Export, oder nimm den Haken weg und archiviere nur."
+        rat="Lade einen korrigierten Export hoch, oder archiviere ohne den Haken."
         onRechnen={onRechnen}
       />
     </div>
@@ -205,7 +206,7 @@ function Rueckfrage(props: { open: boolean; preview: Preview | null; journal: Da
       onConfirm={onConfirm}
       onClose={onClose}
     >
-      <p>Die Originalexporte, Belege und PDFs werden unveränderlich archiviert. Bereits vorhandene Dateien und Belege werden übersprungen.</p>
+      <p>Exporte, Belege und PDFs werden unveränderlich archiviert, schon vorhandene übersprungen.</p>
       {ergebnis && <Festgeschrieben />}
     </ConfirmDialog>
   );
@@ -242,12 +243,11 @@ function PreviewFacts({ preview }: { preview: Preview }) {
       {preview.jahre.length > 1 && <JahreTabelle jahre={preview.jahre} />}
       {preview.ohneBelege ? (
         <div className="banner banner-warn" role="status">
-          Buchungsstapel ohne Fehler gelesen, aber es sind keine Belege dabei. Buchen kannst du ihn trotzdem; deine Buchungen haben dann kein Original im
-          Archiv. Besser ist die ZIP-Datei mit Belegen, du kannst sie auch später noch hochladen.
+          Buchungsstapel ohne Fehler, aber es sind keine Belege dabei. Buchen geht trotzdem, die Belege kannst du später hochladen.
         </div>
       ) : (
         <div className="banner banner-ok" role="status">
-          Testlauf ohne Fehler: Alle Buchungsnummern, Beträge, Konten und PDF-Zuordnungen stimmen überein.
+          Testlauf ohne Fehler.
         </div>
       )}
       {preview.warnings.map((warning) => (

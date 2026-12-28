@@ -11,14 +11,10 @@ export type JournalErgebnis = NonNullable<JournalVorschau["ergebnis"]>;
 type RcBuchung = JournalVorschau["rc"][number];
 type Problem = JournalVorschau["probleme"][number];
 
-const FALL: Record<ReverseChargeIn, { label: string; kz: string; satz: string }> = {
-  eu: { label: "EU-Dienstleistung", kz: "Kz 46/47", satz: "Der Anbieter sitzt in einem anderen EU-Land, etwa bei Software oder Werbung." },
-  drittland: {
-    label: "Drittland",
-    kz: "Kz 84/85",
-    satz: "Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.",
-  },
-  bau: { label: "Bau und andere Fälle", kz: "Kz 84/85", satz: "Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung." },
+const FALL: Record<ReverseChargeIn, { label: string; satz: string }> = {
+  eu: { label: "EU-Dienstleistung", satz: "Anbieter in einem anderen EU-Land (Kz 46/47)" },
+  drittland: { label: "Drittland", satz: "Anbieter außerhalb der EU, auch Ware aus der EU mit Einbau (Kz 84/85)" },
+  bau: { label: "Bau und andere Fälle", satz: "Anbieter in Deutschland, etwa Bauleistungen (Kz 84/85)" },
 };
 const FAELLE = Object.entries(FALL).map(([value, { label, satz }]) => ({ value, label, description: satz }));
 
@@ -47,19 +43,11 @@ export function RcFaelleTabelle(props: {
   return (
     <section className="stack" aria-labelledby="datev-rc-heading">
       <h3 id="datev-rc-heading" ref={ueberschrift} tabIndex={-1} style={{ margin: 0 }}>
-        Rechnungen, für die du die Steuer schuldest (§ 13b UStG)
+        Rechnungen nach § 13b UStG
       </h3>
       <p className="small muted" style={{ margin: 0 }}>
-        Entscheidend ist, wo der Anbieter sitzt, der die Rechnung geschrieben hat, und was er geliefert hat. Der Vorschlag kommt aus dem Steuerschlüssel oder
-        dem Konto und kann falsch sein: Vergleiche ihn mit der Rechnung. „Kz“ ist die Kennzahl in deiner Umsatzsteuer-Voranmeldung.
+        Hier schuldest du die Umsatzsteuer. Prüfe an der Rechnung, wo der Anbieter sitzt; der Vorschlag kann falsch sein.
       </p>
-      <ul className="small muted" style={{ margin: 0 }}>
-        {Object.values(FALL).map(({ label, kz, satz }) => (
-          <li key={label}>
-            {label} ({kz}): {satz}
-          </li>
-        ))}
-      </ul>
       <ScrollBox label="Fälle nach § 13b">
         <table className="data-table stack-table" aria-label="Fälle nach § 13b">
           <thead>
@@ -154,7 +142,7 @@ export function ProblemeTabelle({ probleme, gesamt, fokus }: { probleme: Problem
         Das kann Haben nicht buchen
       </h3>
       <p className="small muted" style={{ margin: 0 }}>
-        Haben bucht den ganzen Stapel oder nichts: Fehlte ein Teil, stimmten Ergebnis und Umsatzsteuer nicht.
+        Haben bucht alles oder nichts, sonst stimmten Ergebnis und Umsatzsteuer nicht.
       </p>
       {amStapel.map((p) => (
         <div className="banner banner-warn" role="note" key={p.grund}>
@@ -214,8 +202,8 @@ export function JournalZahlen({ ergebnis, fokus }: { ergebnis: JournalErgebnis; 
       </h3>
       <p className="small muted" style={{ margin: 0 }}>
         {ergebnis.neu === 0
-          ? "Alle Buchungen stehen schon im Journal, es kommt keine dazu."
-          : `${neuText(ergebnis)} Vergleiche vor dem Buchen das Ergebnis mit dem Jahresabschluss oder der EÜR, Aktiva und Passiva mit der Bilanz und die Umsatzsteuer mit der Umsatzsteuererklärung.`}
+          ? "Alle Buchungen stehen schon im Journal."
+          : `${neuText(ergebnis)} Vergleiche die Zahlen mit deinem bisherigen Abschluss und der Umsatzsteuererklärung.`}
       </p>
       <ScrollBox label="Ergebnis je Geschäftsjahr">
         <table className="data-table" aria-label="Ergebnis je Geschäftsjahr">

@@ -55,7 +55,7 @@ export function DatevStapelBuchen({ stand }: { stand: Stand }) {
         Ins Journal buchen
       </h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Damit stehen die Jahre in deinen Büchern, mit Jahresergebnis und Umsatzsteuer. Vorher siehst du die Zahlen; gebucht ist endgültig.
+        Gebuchtes lässt sich nicht mehr ändern. Die Zahlen siehst du vorher.
       </p>
       <FieldGroup label="Geschäftsjahre">
         <div className="chip-row">
@@ -82,7 +82,7 @@ export function DatevStapelBuchen({ stand }: { stand: Stand }) {
       <DatevJournalRechnung
         journal={journal}
         disabled={busy}
-        rat="Wähle oben die betroffenen Jahre ab, oder berechne neu, wenn es behoben ist."
+        rat="Wähle die betroffenen Jahre ab, oder berechne neu, wenn es behoben ist."
         onRechnen={() => {
           // Der Grund, aus dem das Buchen scheiterte, gilt nur für die alten Zahlen
           if (journal.rechneNeu()) buchen.setNotice(null);
