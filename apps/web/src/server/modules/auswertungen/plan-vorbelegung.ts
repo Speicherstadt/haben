@@ -19,6 +19,7 @@ import {
   type Kontenrahmen,
   type PlanIst,
   type PlanPartner,
+  type PlanQuellePosten,
   type PlanVorgaben,
   type PlanZeile,
   type Zeitraum,
@@ -131,6 +132,10 @@ async function istForm43(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
     return [{ kostenart, datum: a.datum, betrag: a.betrag, quelle, ...restbuchwert }];
   });
 }
+
+/** Was im Zeitraum schon gezahlt ist, je Kostenart nach Zufluss und Abfluss, auch in Bilanzjahren (#3933) */
+export const gezahltJeKostenart = async (zeitraum: Zeitraum, q: Db | Tx = db): Promise<(PlanQuellePosten & { quelle: IstQuelle })[]> =>
+  (await istForm43(zeitraum, q)).map(({ kostenart, datum, betrag, quelle }) => ({ kostenart, datum, betrag, quelle }));
 
 /** Die Beträge der Form 01 je Buchung statt als Saldo, die AfA wie dort anteilig aus dem Anlagenverzeichnis */
 async function istForm01(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {

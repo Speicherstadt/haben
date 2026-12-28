@@ -255,6 +255,7 @@ Ein Beispiel: Drei Wartungsverträge zu 89 € im Monat und ein Hosting zu 240 �
 - **Privatanteil:** Er zählt nicht zu den Ausgaben und steht unter dem Lieferanten. Ein ganz privater Dauerbeleg fehlt.
 - **Was zählt:** jede aktive Vorlage ab dem Anlegen, auch wenn ihr erster Termin noch kommt. Pausierte, inaktive und beendete fehlen, ebenso solche, vor deren Ende kein Termin mehr liegt: Ein jährlicher Vertrag fällt also mit seinem letzten Termin heraus, auch wenn er noch Monate läuft.
 - **Endet bald:** Verträge, die in den nächsten 90 Tagen enden, stehen oben. Danach folgt der höchste Betrag je Monat.
+- **Kündigung:** Steht an der Vorlage eine [Laufzeit](fristen.md#vertragsfristen), nennt die Spalte **Ende** den letzten Kündigungstag und das Vertragsende.
 - **Regelmäßige Abbuchungen ohne Dauerbeleg:** Erkennt Haben auf dem Konto eine [regelmäßige Abbuchung](bank.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen), steht sie unter den Zahlen zum Anlegen bereit. Mitgerechnet wird sie erst als Dauerbeleg. Die Steuerberatung sieht diese Vorschläge nicht.
 - **Markenprofil:** Ab zwei [Markenprofilen](beleggestaltung.md#markenprofile) filterst du die Einnahmen danach. Ohne eigenes Profil gilt das des Kunden, sonst das Standardprofil. Die drei Zahlen oben gelten immer für die ganze Firma.
 
@@ -272,7 +273,7 @@ Die Auswertung ist eine Vorschau und ersetzt nicht die Anlage EÜR. Bekannte Lü
 - Bei Regelbesteuerten landen Umsätze zu 0 %, Reverse Charge, Drittland und steuerfreie Umsätze gemeinsam unter „Umsatzsteuerfreie und nicht steuerbare Betriebseinnahmen“.
 - Bei Soll und einer [Vorauszahlung](rechnungen.md#vorauszahlung-auf-normale-rechnungen) berichtigt die EÜR Netto und Umsatzsteuer schon, wenn die Rechnung durch die Verrechnung erledigt ist, die Voranmeldung erst mit der Leistung. Liegt der Jahreswechsel dazwischen, stimmen beide nur über beide Jahre zusammen überein.
 - Bei GmbH und UG zählt eine übernommene Buchung ohne Forderung oder Verbindlichkeit mit ihrem Datum, auch eine Abschlussbuchung ohne Zahlung wie eine Rückstellung.
-- Private Kfz-Nutzung rechnet Haben nur nach der 1-%-Regel ([Anlagen](anlagen.md)), ein Fahrtenbuch fehlt. Für das häusliche Arbeitszimmer gibt es die Jahrespauschale und die Kategorie `arbeitszimmer` ([Pauschalen](pauschalen.md#arbeitszimmer-jahrespauschale)); ob es den Mittelpunkt deiner Arbeit bildet, prüft Haben nicht.
+- Private Kfz-Nutzung rechnet Haben nur nach der 1-%-Regel ([Anlagen](anlagen.md)), nicht mit den tatsächlichen Kosten nach dem [Fahrtenbuch](fahrtenbuch.md). Für das häusliche Arbeitszimmer gibt es die Jahrespauschale und die Kategorie `arbeitszimmer` ([Pauschalen](pauschalen.md#arbeitszimmer-jahrespauschale)); ob es den Mittelpunkt deiner Arbeit bildet, prüft Haben nicht.
 
 > [!NOTE]
 > Lass die EÜR vor der Abgabe von deiner Steuerberatung prüfen, besonders im ersten Jahr mit Haben und wenn du Altbestand aus Lexoffice übernommen hast.
