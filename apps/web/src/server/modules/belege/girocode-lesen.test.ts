@@ -1,6 +1,6 @@
 import { girocodePayload } from "@haben/core";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { GIROCODE, qrPdf } from "./test-girocode.ts";
 import { contactInput, grundstand, KONTAKT_IBAN, RECHNUNG_IBAN } from "./test-iban-beleg.ts";
@@ -26,6 +26,16 @@ describe.skipIf(!testDatabaseUrl)("GiroCode am Beleg ohne KI (#4305)", () => {
     await sql?.end();
   });
   beforeEach(async () => grundstand(sql));
+
+  it.each(["beschädigt", "Scan"])("fragt die Seitenzahl für Text und GiroCode nur einmal ab (%s)", async (fall) => {
+    const { pdfDienst } = await import("./pdf-dienst.ts");
+    using seiten = vi.spyOn(pdfDienst().leser, "pageCount");
+    const bytes = fall === "Scan" ? qrPdf(GIROCODE) : Buffer.from("%PDF-1.4\n% re47\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+    // Mitgelieferter Suchtext spart die separate Indizierung. Übrig bleiben Rechnungserkennung und GiroCode.
+    const { id } = await documents.uploadDocument(actor, { filename: "postfach.pdf", bytes }, { ocrText: "Rechnung 4711" });
+    expect((await documents.getDocument(id))?.document.statedGross).toBe(fall === "Scan" ? 11990 : null);
+    expect(seiten).toHaveBeenCalledTimes(1);
+  });
 
   it("findet den Code auch auf der letzten PDF-Seite nach einem Link und legt nur Vorschläge ab", async () => {
     const { id } = await documents.uploadDocument(actor, { filename: "rechnung.pdf", bytes: qrPdf(link, GIROCODE) });
