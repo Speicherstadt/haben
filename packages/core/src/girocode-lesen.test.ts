@@ -48,6 +48,12 @@ describe("EPC069-12 aus dem QR-Code lesen", () => {
     expect(leseGirocode(bytes(code.with(nr, inhalt)))).toBeNull();
   });
 
+  it("verwirft ein Trennzeichen nach dem letzten Feld und liest Haben-Codes ohne Verwendungszweck weiter", () => {
+    for (const ende of ["\n", "\r\n"]) expect(leseGirocode(new TextEncoder().encode(code.join(ende) + ende))).toBeNull();
+    const ohneZweck = { name: "Müller", iban, amount: 1, text: "" };
+    expect(leseGirocode(new TextEncoder().encode(girocodePayload(ohneZweck)!))).toEqual(ohneZweck);
+  });
+
   it("prüft die Bytezahl vor dem Dekodieren und ignoriert fremde Codes", () => {
     expect(leseGirocode(bytes(code.with(10, "€".repeat(100))))).toBeNull();
     expect(leseGirocode(bytes(["https://example.org"]))).toBeNull();
