@@ -38,6 +38,16 @@ Konten und BU-Schlüssel (DATEV-Kontenrahmen SKR03 und SKR04, gültig für 2026)
 
 Ein Verkauf zu 7 %, steuerfrei nach § 4 Nr. 2 bis 7 und Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar geht auf das normale Erlöskonto, damit DATEV die Kennzahl zuordnet.
 
+### Änderungen nach dem Export
+
+Unter dem Download steht, wann und von wem der gewählte Zeitraum zuletzt exportiert wurde. Buchst du danach noch etwas mit einem Datum darin, steht dahinter etwa „Seitdem 1 neue Buchung und 1 Storno“, unter **Nachträglich gebucht** einzeln mit Datum, Beleg und Betrag. Dann braucht die Steuerberatung den Stapel noch einmal oder einen Hinweis auf diese Buchungen.
+
+- **Zeitraum:** Für einen Monat zählt auch der Export seines Quartals oder Jahres. Wählst du das ganze Jahr und hast bisher Monate exportiert, nennt Haben den letzten davon und alles, was in schon exportierte Monate nachgebucht wurde; noch nicht exportierte Monate zählen nicht.
+- **Storno:** zählt in dem Zeitraum, in dem es gebucht ist, nicht in dem der stornierten Buchung. Eine Stornorechnung zählt mit; eine Rechnungskorrektur und Umbuchungen, die ein Storno auslöst (etwa bei Anzahlungen), sind neue Buchungen.
+- **Was als Export zählt:** dein Download über den Knopf in Haben, nicht über einen kopierten Link. Exporte aus Versionen ohne diese Anzeige kennt Haben nicht; bis zum nächsten steht dort „noch kein DATEV-Export festgehalten“.
+- **Nur Buchungen:** Änderst du Personenkonten, den Sammelkreditor oder die Notiz einer Direktbuchung, sieht ein neuer Stapel auch anders aus, ohne dass es hier steht.
+- **Steuerberatung:** Sie sieht dieselbe Angabe in ihrem [Zugang](steuerberatung.md). Lädt sie den Stapel dort selbst herunter, zählt das nicht als Export, weil ihr Zugang nichts speichert. Dasselbe gilt für eine Instanz im Nur-Lese-Modus.
+
 ### Umlage des Sammelpostens
 
 Eine [Umlage](buchhaltung.md#kosten-des-sammelpostens-umlegen) bucht im Journal nur zwischen Kostenstellen um, das Aufwandskonto bleibt dasselbe. Ein DATEV-Buchungssatz hat aber nur ein Feld für KOST1 ([Buchungsstapel](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch), Feld 37) und kann nicht zugleich den Sammelposten entlasten und eine Sphäre belasten. Im Stapel stehen deshalb je umgelegter Aufwandszeile mindestens zwei Sätze gegen das Verrechnungskonto (SKR03 1590, SKR04 1370): einer für den Sammelposten und einer je Zielkostenstelle.

@@ -22,6 +22,7 @@ const STEUERBERATUNG_LIEST = [
   "bwa.ts:getBwaZeile",
   "bwa-plan.ts:getBwaPlan",
   "bwa-plan.ts:getBwaPlanSeite",
+  "datev-export.ts:getDatevExportStand",
   "documents.ts:getDocumentDetail",
   "documents.ts:getDocuments",
   "documents.ts:getDocumentSettlements",

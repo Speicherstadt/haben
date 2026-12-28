@@ -88,9 +88,12 @@ import {
   type Prozent,
   PAYMENT_PROVIDER_KEYS,
   INVOICE_RECURRENCE_PATTERN,
+  KUENDIGUNGSFRIST_PATTERN,
+  VERLAENGERUNG_MAX_MONATE,
   PLANPOSTEN_RHYTHMEN,
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
+  type TaxRate,
 } from "@haben/core";
 import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
 import { geprueftesJsonb, gespeichertesMahnwesen, pauschalenDetails } from "./jsonb.ts";
@@ -1034,6 +1037,12 @@ export const postfachDocuments = pgTable(
     steuernummer: text("steuernummer").notNull(),
     bescheiddatum: text("bescheiddatum").notNull(),
     dateibezeichnung: text("dateibezeichnung").notNull(),
+    /**
+     * Metadaten wie von ELSTER geliefert (#1840); NULL, wenn nicht geliefert oder vor der Spalte abgeholt.
+     * `aenderungsdokument` kommt auch als „false“: Dass es da ist, heißt noch nicht, dass der Bescheid ändert.
+     */
+    unterfallart: text("unterfallart"),
+    aenderungsdokument: text("aenderungsdokument"),
     mimeType: text("mime_type").notNull(),
     filename: text("filename").notNull(),
     sha256: text("sha256").notNull(),
@@ -3521,6 +3530,31 @@ export const journalLines = pgTable(
 );
 
 /**
+ * Laufzeit und Kündigung des Vertrags hinter einer Vorlage (#4050), alles freiwillig; die Termine rechnet `vertragslaufzeit.ts`
+ * (core) daraus. Auf Buchungen und angelegte Belege wirkt nichts davon.
+ */
+const vertragslaufzeitSpalten = () => ({
+  /** Letzter Tag der Mindestlaufzeit */
+  minTermEnd: date("min_term_end", { mode: "string" }),
+  /** So viele Monate verlängert sich der Vertrag danach jeweils; leer = ohne festes Ende */
+  renewalMonths: smallint("renewal_months"),
+  /** Kündigungsfrist zum Ende der Laufzeit als Dauer nach ISO 8601: P1W bis P99M */
+  noticePeriod: text("notice_period"),
+  /** Vertragsende, zu dem die Kündigung abgehakt ist; ab der nächsten Laufzeit ohne Wirkung */
+  noticeDoneFor: date("notice_done_for", { mode: "string" }),
+});
+
+const vertragslaufzeitChecks = (name: string, t: Record<"minTermEnd" | "renewalMonths" | "noticePeriod" | "noticeDoneFor", AnyPgColumn>) => [
+  check(`${name}_notice_period`, sql`${t.noticePeriod} ~ ${sql.raw(`'${KUENDIGUNGSFRIST_PATTERN.source}'`)}`),
+  check(`${name}_renewal_months`, sql`${t.renewalMonths} between 1 and ${sql.raw(String(VERLAENGERUNG_MAX_MONATE))}`),
+  // Ohne Mindestlaufzeit steht kein Vertragsende fest, ohne Frist kein Kündigungstag
+  check(
+    `${name}_contract_term`,
+    sql`(${t.minTermEnd} is null) = (${t.noticePeriod} is null) and (${t.minTermEnd} is not null or (${t.renewalMonths} is null and ${t.noticeDoneFor} is null))`,
+  ),
+];
+
+/**
  * Dauerbelege (Roadmap Platz 8): Vorlage für wiederkehrende Ausgaben wie Miete, Versicherung, Leasing oder Abos. Ein
  * Hintergrundjob legt zu jedem fälligen Termin einen Eingangsbeleg „Zu prüfen“ an (documents.recurring_document_id),
  * mit dem hinterlegten Vertrag bzw. der Dauerrechnung als Datei. Änderungen gelten nur für künftige Belege, die
@@ -3562,6 +3596,7 @@ export const recurringDocuments = pgTable(
     startDate: date("start_date", { mode: "string" }),
     nextDate: date("next_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
+    ...vertragslaufzeitSpalten(),
     /** Fällig am = Termin plus so viele Tage */
     dueDays: smallint("due_days").notNull().default(0),
     /**
@@ -3591,6 +3626,7 @@ export const recurringDocuments = pgTable(
     ),
     check("recurring_documents_active_file", sql`${t.status} <> 'aktiv' or ${t.sha256} is not null`),
     check("recurring_documents_kleinbetrag", sql`not (${t.taxShown} and ${t.kleinbetrag})`),
+    ...vertragslaufzeitChecks("recurring_documents", t),
     index("recurring_documents_sha256").on(t.sha256),
     index("recurring_documents_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("recurring_documents_supplier_name_trgm_idx").using("gin", sql`haben_unaccent(${t.supplierName}) gin_trgm_ops`),
@@ -4936,6 +4972,8 @@ export const businessPlanValues = pgTable(
     amounts: jsonb("amounts").$type<(Cents | null)[]>().notNull(),
     /** Warum die Zeile nicht zählt; null = sie zählt */
     excludedReason: text("excluded_reason"),
+    /** Umsatz- bzw. Vorsteuersatz für die Liquiditätsvorschau (#3933); null = der Satz der Kostenart */
+    taxRate: integer("tax_rate").$type<TaxRate>(),
   },
   (t) => [unique("business_plan_values_origin").on(t.planId, t.costType, t.source, t.sourceId).nullsNotDistinct()],
 );
@@ -5498,6 +5536,25 @@ export const datevPersonenkonten = pgTable(
     uniqueIndex("datev_personenkonten_nummer").on(t.rolle, t.nummer),
     check("datev_personenkonten_rolle", sql`${t.rolle} in ('debitor', 'kreditor')`),
   ],
+);
+
+/**
+ * Jeder DATEV-Export des Inhabers (#4056): Zeitraum und letzte enthaltene Buchung. Was danach in den Zeitraum gebucht wurde,
+ * kennt die Steuerberatung noch nicht. Nur anhängen; der Stapel selbst steht hier nicht, er lässt sich neu erzeugen.
+ */
+export const datevExports = pgTable(
+  "datev_exports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Erster und letzter Tag des Stapels, beide einschließlich */
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    /** Zuletzt gebuchte Buchung im Stapel, nach der Kette des Änderungsprotokolls; null = der Zeitraum war leer */
+    lastEntryId: uuid("last_entry_id").references(() => journalEntries.id),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("datev_exports_period", sql`${t.periodFrom} <= ${t.periodTo}`)],
 );
 
 /**
@@ -6857,6 +6914,7 @@ export const recurringInvoices = pgTable(
     anchorDay: smallint("anchor_day").notNull(),
     nextDate: date("next_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
+    ...vertragslaufzeitSpalten(),
     servicePeriod: text("service_period", { enum: SERVICE_PERIOD_KEYS }).notNull().default("laufend"),
     /** entwurf = nur anlegen, festschreiben = Nummer ziehen und buchen */
     mode: text("mode", { enum: ["entwurf", "festschreiben"] })
@@ -6874,6 +6932,7 @@ export const recurringInvoices = pgTable(
   (t) => [
     check("recurring_recurrence", sql`${t.recurrence} ~ ${sql.raw(`'${INVOICE_RECURRENCE_PATTERN.source}'`)}`),
     check("recurring_anchor_day", sql`${t.anchorDay} between 1 and 31`),
+    ...vertragslaufzeitChecks("recurring", t),
     index("recurring_invoices_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
   ],
 );

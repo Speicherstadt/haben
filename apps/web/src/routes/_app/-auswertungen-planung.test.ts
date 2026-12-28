@@ -138,12 +138,13 @@ const ausnehmen = (z: PlanZeile) => {
   zeige();
 };
 
+const steuerregeln = { kleinunternehmer: false, ohneVorsteuerabzug: false };
 const vorschlagSeite = (): PlanSeite => ({
-  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, plan: null },
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, plan: null, steuerregeln },
   vorschlag: { basis: { ...BASIS, art: "vorjahr" }, zeilen: [REST, NOTAR, MESSE], andereGewinnermittlung: false },
 });
 const planSeite = (plan: Partial<Plan> = {}): PlanSeite => ({
-  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, vorschlag: null },
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, vorschlag: null, steuerregeln },
   plan: {
     ...{ id: "plan-1", version: 3, jahr: 2027, zeitraum: { von: "2027-01-01", bis: "2027-12-31" }, werte: [] },
     ...{ basis: BASIS, verteilung: "gleichmaessig", regler: 250, reglerJeKostenart: { raum: 700 }, zeilen: [REST, NOTAR, MESSE] },
@@ -379,6 +380,40 @@ describe("Planungsseite: gespeicherter Plan (#1611)", () => {
     expect(t.aendern).toHaveBeenCalledExactlyOnceWith({
       data: { id: "plan-1", version: 3, plan: { ...kopf, zeilen: [{ ...REST, ausgenommen: VON_HAND_AUSGENOMMEN }, NOTAR, MESSE] } },
     });
+  });
+
+  it("nimmt während des Speicherns keinen zweiten Steuersatz an (#3933)", async () => {
+    zeige();
+    bauteil("tabelle").steuer!.onWahl!(REST, 700);
+    zeige();
+    bauteil("tabelle").steuer!.onWahl!(REST, 0);
+    expect(t.aendern).toHaveBeenCalledTimes(1);
+    await new Promise((r) => setTimeout(r, 0));
+    zeige();
+    bauteil("tabelle").steuer!.onWahl!(REST, 0);
+    expect(t.aendern).toHaveBeenCalledTimes(2);
+  });
+
+  it("bietet nach einer Umstellung des Wirtschaftsjahres keinen Steuersatz an (#3933)", () => {
+    t.seite = planSeite({ zeitraumGeaendert: true });
+    zeige();
+    expect(bauteil("tabelle").steuer).toBeUndefined();
+  });
+
+  it("speichert den gewählten Steuersatz nur an seiner Zeile und nennt ihn in der Meldung (#3933)", async () => {
+    zeige();
+    bauteil("tabelle").steuer!.onWahl!(REST, 700);
+    expect(t.aendern).toHaveBeenCalledExactlyOnceWith({
+      data: { id: "plan-1", version: 3, plan: { ...kopf, zeilen: [{ ...REST, steuersatz: 700 }, NOTAR, MESSE] } },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(meldung()).toMatch(/^Sonstige Kosten: Steuersatz 7\s% gespeichert\.$/);
+  });
+
+  it("lässt die Steuerberatung Steuersätze sehen, nicht wählen", () => {
+    t.rolle = "steuerberatung";
+    zeige();
+    expect(bauteil("tabelle").steuer).toEqual({ regeln: steuerregeln, ab: "2027-01-01", onWahl: undefined });
   });
 
   it("nennt in der Meldung einen Posten ohne Namen nach seiner Kostenart, wie Zeile und Knopf", async () => {
