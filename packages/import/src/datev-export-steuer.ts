@@ -63,7 +63,7 @@ function zusammenfassen(kr: Kontenrahmen, sach: DatevExportLine[], steuern: Date
 
 /**
  * Wahl je Download (#4274), vor dem Ersetzen der Sammelkonten durch Personenkonten. Vorschau und Export
- * arbeiten auf denselben Zeilen. Unklare Buchungen bleiben als Ganzes beim bisherigen Export.
+ * arbeiten auf denselben Zeilen. Bei unklaren Buchungen bleiben die Zeilen der ganzen Buchung getrennt.
  */
 export function datevSteuerstapel<T extends DatevExportEntry>(journal: readonly T[], kr: Kontenrahmen) {
   const getrennt: T[] = [];
@@ -72,17 +72,18 @@ export function datevSteuerstapel<T extends DatevExportEntry>(journal: readonly 
   const entries = journal.map((e) => {
     const steuern = e.lines.filter(steuerkonto);
     if (!steuern.length && !e.lines.some((l) => l.taxCode === "EUSt")) return e;
-    if (bruttoZeilen(e, kr) !== e.lines) return e;
     // DATEV Dok. 1018040, Abschnitt 5: Ohne Leistungsdatum zählt das Belegdatum. Im zweiten Halbjahr
-    // 2020 rechnen etwa BU 9 und 8 mit 16 und 5 %. Der Import bildet diesen Wechsel nicht nach.
-    const regulaer = !isCustomRate(1900, e.date) && !isCustomRate(700, e.date);
-    const lines =
-      regulaer &&
-      zusammenfassen(
-        kr,
-        e.lines.filter((l) => !steuerkonto(l)),
-        steuern,
-      );
+    // 2020 rechnen auch BU 3 und 2 für sonstige Erträge mit 16 und 5 %. Der Import kennt den Wechsel nicht.
+    if (isCustomRate(1900, e.date) || isCustomRate(700, e.date)) {
+      getrennt.push(e);
+      return e.sonstigerErtrag ? { ...e, sonstigerErtrag: false } : e;
+    }
+    if (bruttoZeilen(e, kr) !== e.lines) return e;
+    const lines = zusammenfassen(
+      kr,
+      e.lines.filter((l) => !steuerkonto(l)),
+      steuern,
+    );
     if (lines) return { ...e, lines };
     getrennt.push(e);
     return e;

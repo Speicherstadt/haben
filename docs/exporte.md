@@ -16,7 +16,7 @@ Unter **Einstellungen › Export › DATEV-Export** wählst du ein Jahr, ein Qua
 - **Getrennte Zeilen** (Vorgabe) passen, wenn du die Voranmeldung aus Haben sendest. Die Steuer steht wie im Journal auf eigenen Konten. Der Schlüssel 40 schaltet die Steuerautomatik der Erlöskonten ab. Die Salden stimmen, aber für die Voranmeldung in DATEV fehlen der Kanzlei Bemessungsgrundlagen.
 - **Mit Steuerschlüssel** wählst du, wenn die Kanzlei die Voranmeldung in DATEV erstellt. DATEV berechnet die Steuer selbst. **Prüfe vor dem Herunterladen die Liste der Buchungen, die getrennt bleiben**, und gib sie der Kanzlei mit. Ein Klick auf eine Buchung öffnet sie im Journal.
 
-Haben fasst eine Buchung nur zusammen, wenn sich aus dem Stapel je Konto centgenau die Beträge des Journals ergeben. Getrennt bleiben etwa nicht fällige Umsatzsteuer bei Ist-Versteuerung, anteilig abgezogene Vorsteuer und Rundungsdifferenzen. Bei § 13b mit 7 % greifen die Schlüssel aus der Tabelle nur, wenn die Steuerkonten zu DATEV passen. Auf den üblichen Konten von Haben bleiben diese Buchungen getrennt. Auch die Einfuhrumsatzsteuer weist Haben einzeln aus. Für Belegdaten im zweiten Halbjahr 2020 behält Haben wegen der [zeitabhängigen Steuersätze](https://apps.datev.de/help-center/documents/1018040) die bisherige Darstellung bei.
+Haben fasst eine Buchung nur zusammen, wenn sich aus dem Stapel je Konto centgenau die Beträge des Journals ergeben. Getrennt bleiben etwa nicht fällige Umsatzsteuer bei Ist-Versteuerung, anteilig abgezogene Vorsteuer und Rundungsdifferenzen. Bei § 13b mit 7 % greifen die Schlüssel aus der Tabelle nur, wenn die Steuerkonten zu DATEV passen. Auf den üblichen Konten von Haben bleiben diese Buchungen getrennt. Auch die Einfuhrumsatzsteuer weist Haben einzeln aus. Bei **Mit Steuerschlüssel** bleiben für Belegdaten im zweiten Halbjahr 2020 wegen der [zeitabhängigen Steuersätze](https://apps.datev.de/help-center/documents/1018040) auch sonstige Erträge getrennt.
 
 | Mit Steuerschlüssel | Betrag im Stapel | [BU-Schlüssel](https://apps.datev.de/help-center/documents/0907055) für 19 % / 7 % |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Haben fasst eine Buchung nur zusammen, wenn sich aus dem Stapel je Konto centgen
 | Bauleistung im Inland als Empfänger (§ 13b) | netto | 526 / 527 |
 | Innergemeinschaftlicher Erwerb | netto | 701 / 702 |
 
-Bei Storno und Korrektur gilt derselbe Schlüssel. Direkt gebuchte [sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen) gehen bei beiden Varianten brutto mit Schlüssel 3 oder 2 in den Stapel, wenn die Steuer centgenau passt.
+Bei Storno und Korrektur gilt derselbe Schlüssel. Direkt gebuchte [sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen) gehen sonst bei beiden Varianten brutto mit Schlüssel 3 oder 2 in den Stapel, wenn die Steuer centgenau passt.
 
 ### Aufbau des Buchungsstapels
 
