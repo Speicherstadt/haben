@@ -7,7 +7,6 @@
  */
 export {
   bookDocument,
-  deleteDocument,
   getDocument,
   inputTaxForPeriod,
   queueExtraction,
@@ -18,7 +17,7 @@ export {
   uploadDocument,
 } from "./documents.ts";
 export { dateiAngaben, extractedAt } from "./auslesung-merker.ts";
-export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
+export { ablegenDocument, ablegenZuruecknehmen, deleteDocument, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
 export {
   confirmHospitality,
@@ -59,15 +58,24 @@ export {
   zustandVon,
 } from "./vorlagegrundlage.ts";
 export { type Lieferant, positionsvorschlaege, supplierCategory, supplierPayment } from "./vorschlaege.ts";
+export { cancellationInputSchema } from "./cancellation-input.ts";
 export {
   cancelDocument,
-  cancellationInputSchema,
   cancellationIssues,
   documentCancellation,
   plannedCancellationDate,
   reenterDocument,
   type DocumentCancellation,
 } from "./cancellation.ts";
+export {
+  createSelfBilling,
+  lastSupplierTaxData,
+  SELF_BILLING_NUMBER_FORMAT,
+  selfBillingSupplierProblems,
+  SelfBillingError,
+  selfBillingInputSchema,
+} from "./self-billing.ts";
+export { selfBillingNumber } from "./self-billing-lookup.ts";
 export { extractionAvailable, extractionSettings } from "./extraction.ts";
 export { anthropicKeySchema, deleteExtractionKey, saveExtractionKey, storedExtractionSchema } from "./extraction-key.ts";
 export { loadExtractionLimits, nextExtractionAttempt, queueOverview, type QueueOverview } from "./extraction-queue.ts";

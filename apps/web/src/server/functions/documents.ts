@@ -1,7 +1,8 @@
 import { notFound } from "@tanstack/react-router";
-import { BELEGKATEGORIEN, betriebeAktiv, kategorieMitKonto, kursUeberfaellig, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
+import { BELEGKATEGORIEN, betriebeAktiv, kategorieMitKonto, kursUeberfaellig, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
 import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
+import { deliveryForDocument } from "../modules/ablage/index.ts";
 import { z } from "zod";
 import {
   belegeMitGleicherNummer,
@@ -38,6 +39,7 @@ import {
   queueOverview,
   rechnungsReferenzen,
   reenterDocument,
+  selfBillingNumber,
   reextractQueued,
   resumeExtractionQueue,
   saveExtractionKey,
@@ -78,10 +80,8 @@ import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
 import { beleglisteSchema } from "../../lib/belegliste.ts";
+import { categoryOptions } from "./category-options.ts";
 import { inBackground } from "./hintergrund.ts";
-
-/** Kategorien zur Auswahl, die Bezeichnung mit der Nummer des Kontos im Kontenrahmen der Firma (#1438) */
-const categoryOptions = (kontenrahmen: Kontenrahmen) => BELEGKATEGORIEN.map((value) => ({ value, label: kategorieMitKonto(kontenrahmen, value) }));
 
 export const getDocuments = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
@@ -133,11 +133,14 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       referenzen: await rechnungsReferenzen(data),
       cancellation,
       reentryId,
+      selfBillingNumber: await selfBillingNumber(data),
       // Angaben zur Bewirtung (#4055), die jüngste Fassung zuerst; der eigene Name steht als Teilnehmer vorbelegt
       bewirtung: { fassungen: await hospitalityVersions(data), ich: context.user.name },
       // Buchung des Belegs, Freigabe der Vorsteuer (#693) und Storno im Journal (#1855)
       buchungen: result.document.lockedAt ? ((await buchungenZu(["document", "freigabe", "belegzahlung"], [data])).get(data) ?? []) : [],
       sepaTransfers: await documentSepaTransfers(data),
+      // Weitergabe der Datei an das Dokumentenarchiv (#1859)
+      ablage: await deliveryForDocument(data),
       // Zahlungen über die Bank oder bar, je mit dem Weg zum Umsatz bzw. ins Kassenbuch (#2187)
       payments: zeigtZahlungen(result.document, cancellation !== null) ? await documentPaymentList(data) : null,
       // Ohne Zahlung erledigt, etwa mit einer Gutschrift oder einer Aufladung verrechnet: Dann fehlt keine Zahlung mehr
@@ -199,7 +202,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
           ),
       paymentHint: result.document.lockedAt ? null : await supplierPayment(result.document),
       aiAvailable: await extractionAvailable(),
-      categories: categoryOptions(company.kontenrahmen),
+      categories: categoryOptions(company.kontenrahmen, BELEGKATEGORIEN),
       // Eine ganz private Position (#1975): nur im Einzelunternehmen, nur an einer Position, nicht als Kategorie des Belegs
       entnahme: privatZulaessig(company.rechtsform) ? { value: PRIVATENTNAHME, label: kategorieMitKonto(company.kontenrahmen, PRIVATENTNAHME) } : null,
       // Eigene Sachkonten (#270) zur Wahl bei der Kategorie und je Zeile der Aufteilung

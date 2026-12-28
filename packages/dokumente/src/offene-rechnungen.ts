@@ -133,7 +133,7 @@ export const zeilenHinweise = (r: OffeneRechnung, language: Language): string[] 
 const anUnsZuUeberweisen = (r: OffeneRechnung) => r.kind === "rechnung" && r.open > 0 && r.paymentMethod === "ueberweisung" && !r.factoring;
 
 /** Ein Konto im Fließtext; null ohne IBAN */
-function kontoText(seller: Seller, language: Language): string | null {
+export function kontoText(seller: Seller, language: Language): string | null {
   if (!seller.iban) return null;
   const inhaber = accountHolder(seller);
   const zusatz = [seller.bic ? `BIC ${seller.bic}` : "", inhaber !== seller.name ? `${texts(language).accountHolder}: ${inhaber}` : ""].filter(Boolean);

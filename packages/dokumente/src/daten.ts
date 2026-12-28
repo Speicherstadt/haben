@@ -1,4 +1,4 @@
-import { documentAllowances, lineAmount, netOf, plainFormattedText, TAX_TREATMENTS, treatmentNote, type Cents } from "@haben/core";
+import { documentAllowances, lineAmount, netOf, plainFormattedText, SELF_BILLED_INVOICE, TAX_TREATMENTS, treatmentNote, type Cents } from "@haben/core";
 import { arbeitskostenHinweis } from "./arbeitskosten-hinweis.ts";
 import { unitCodeOf } from "./einheit-code.ts";
 import { activeFactoring, isCreditNote, paidInvoicePayment, presentReferences } from "./format.ts";
@@ -64,6 +64,14 @@ function documentAllowanceCharges(doc: InvoiceDocument, allowances: Allowances, 
       "cac:TaxCategory": categoryWithRate(doc, a.rate, "line") as DocumentAllowance["cac:TaxCategory"],
     }),
   );
+}
+
+/** Belegart (BT-3) nach UNTDID 1001 */
+function invoiceTypeCode(doc: InvoiceDocument): string {
+  if (isCreditNote(doc)) return "381";
+  if (doc.selfBilledBy) return SELF_BILLED_INVOICE;
+  // 326 = Teilrechnung (Abschlag); die Schlussrechnung ist eine normale Rechnung
+  return doc.variant === "abschlag" ? "326" : "380";
 }
 
 /**
@@ -133,8 +141,7 @@ export function toEInvoiceData(doc: InvoiceDocument): Invoice {
   const invoice: Invoice = {
     "cbc:ID": doc.number,
     "cbc:IssueDate": doc.issueDate,
-    // 326 = Teilrechnung (Abschlag); die Schlussrechnung ist eine normale Rechnung
-    "cbc:InvoiceTypeCode": credit ? "381" : doc.variant === "abschlag" ? "326" : "380",
+    "cbc:InvoiceTypeCode": invoiceTypeCode(doc),
     "cbc:DocumentCurrencyCode": currency,
     "cbc:BuyerReference": buyer.leitwegId ?? buyer.kundennummer ?? doc.number,
     "cac:AccountingSupplierParty": sellerParty(doc, outOfScope),

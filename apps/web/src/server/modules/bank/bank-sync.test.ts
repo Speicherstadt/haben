@@ -202,8 +202,9 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     );
     const rows = await sql`select purpose, amount from bank_transactions order by booking_date`;
     expect(rows.map((r) => r.purpose)).toEqual(["ALTBESTAND (CSV)", "Telefon 9/2026", "RE-1", "Zinsen"]);
-    const imports = await sql`select format, closing_balance from bank_imports where format = 'enablebanking'`;
-    expect(imports).toHaveLength(2);
+    const imports = await sql`select closing_balance, period_from::text as von from bank_imports where format = 'enablebanking'`;
+    // Der wirklich abgerufene Zeitraum, nicht der abgelehnte ab Jahresbeginn
+    expect(imports.map((i) => i.von).sort()).toEqual([txCalls[0]!, txCalls[2]!].map((c) => c.query.get("date_from")).sort());
     expect(imports[0]!.closing_balance).toBe(150000);
 
     const [connection] = await verbindungen.listConnections();

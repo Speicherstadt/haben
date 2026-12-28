@@ -300,7 +300,7 @@ export function mengeFehler(text: string): string | null {
   return menge > LINE_QUANTITY_MAX ? `Menge darf höchstens ${formatQuantity(LINE_QUANTITY_MAX)} sein.` : null;
 }
 
-function einzelpreisFehler(text: string): string | null {
+export function einzelpreisFehler(text: string): string | null {
   if (text.trim() === "") return "Einzelpreis fehlt.";
   const preis = parseEuro(text);
   if (preis === null) return "Einzelpreis ist kein gültiger Betrag.";
