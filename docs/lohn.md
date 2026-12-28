@@ -23,7 +23,7 @@ Den Stand der Abrechnungen, Anmeldungen und Meldungen liest auch ein KI-Assisten
 
 | Stufe | Beschäftigung | Was Haben rechnet |
 | --- | --- | --- |
-| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer ohne Renten- und Arbeitslosenversicherung; freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers |
+| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer ohne Renten- und Arbeitslosenversicherung; freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers; auf Wunsch mit [Dienstwagen](#dienstwagen) als Sachbezug |
 | B | Minijob im gewerblichen Bereich mit Pauschsteuer | Der Arbeitgeber zahlt Pauschalen zur Kranken- und Rentenversicherung, 2 % Pauschsteuer und die Umlagen einschließlich Insolvenzgeldumlage. Ohne Befreiung gehen 3,6 % für die Rentenversicherung vom Lohn ab, bei weniger als 175 € kann der [Mindestbeitrag](https://www.minijob-zentrale.de/DE/die-minijobs/rentenversicherungspflicht/detailseite.html) den Eigenanteil erhöhen. Haben rundet wie der Minijob-Rechner der Minijob-Zentrale. |
 
 **Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Für bereits angelegte Personen kannst du den Zeitraum unter [Kein Lohn in Haben](#kein-lohn-in-haben) vermerken. Der Vermerk allein bucht keinen Lohn.
@@ -32,7 +32,7 @@ Hast du solche Beschäftigten früher in Haben abgerechnet, bleiben ihre Stammda
 
 Nicht unterstützt sind:
 
-- sonstige Bezüge (Einmalzahlungen, Abfindungen), Sachbezüge und Dienstwagen, Betriebsrente,
+- sonstige Bezüge (Einmalzahlungen, Abfindungen), andere Sachbezüge als der [Dienstwagen](#dienstwagen) des Geschäftsführers, Betriebsrente,
 - Kurzarbeit, Pfändungen, Teilmonate (Eintritt oder Austritt im Monat), Mehrfachbeschäftigung,
 - Steuerklasse VI, das Faktorverfahren, Freibeträge aus den ELStAM,
 - ein Zuschuss zur privaten Krankenversicherung des Geschäftsführers,
@@ -50,11 +50,32 @@ Du kannst auch Monate aus **2025** nachholen und [buchen](#buchung). Haben rechn
 - **Beschäftigung:** Art (Stufe A oder B), Monatsgehalt brutto, Eintritt und Austritt.
     - Den Gesellschafter-Geschäftsführer gibt es nur in GmbH und UG; im Einzelunternehmen ist der Lohn des Inhabers eine Entnahme. Ein Gesellschafter-Geschäftsführer aus der Zeit vor der Wahl der Rechtsform bleibt änderbar, etwa für den Austritt, gebucht wird er nicht.
     - Beim Gesellschafter-Geschäftsführer zusätzlich der Stand der Statusfeststellung (§ 7a SGB IV): Solange sie keine Versicherungsfreiheit ergeben hat, steht ein Hinweis an der Abrechnung; hat sie Versicherungspflicht ergeben, rechnet Haben ihn nicht mehr ohne Sozialversicherung.
+- **Dienstwagen** (Stufe A): Listenpreis, Antrieb, Entfernung zur ersten Tätigkeitsstätte und Zeitraum, siehe [Dienstwagen](#dienstwagen).
 - **Lohnsteuerabzugsmerkmale (ELStAM):** Steuer-ID, Steuerklasse, Kinderfreibeträge und Kirchensteuermerkmal. Den Abruf über ELSTER gibt es noch nicht; du überträgst die Merkmale aus dem ELSTER-Portal (Arbeitgeber › ELStAM).
 - **Kranken- und Pflegeversicherung** für die Lohnsteuer des Geschäftsführers. Trag bei gesetzlicher Versicherung den Zusatzbeitrag der Kasse ein, bei privater Versicherung den Monatsbeitrag zur Basisabsicherung. Für die Pflegeversicherung zählen der Zuschlag für Kinderlose und die Kinder unter 25.
 - **Meldedaten der Sozialversicherung** (Stufe B): Versicherungsnummer, Personengruppe und Beitragsgruppenschlüssel stehen auf der Entgeltbescheinigung. Für das SV-Meldeportal brauchst du zusätzlich den Tätigkeitsschlüssel. Im Minijob zusätzlich Pauschsteuer, Befreiung von der Rentenversicherung und die Teilnahme am U1-Verfahren; die Sätze sind die der Minijob-Zentrale.
 
 Personalnummern vergibt Haben fortlaufend. Die Stammdaten in Stufe A und B lassen sich jederzeit ändern; eine Abrechnung hält den Stand fest, mit dem sie gerechnet ist.
+
+### Dienstwagen
+
+Überlässt die Gesellschaft dem Gesellschafter-Geschäftsführer einen Wagen auch für private Fahrten, kreuzt du in seinen Stammdaten **Dienstwagen, auch für private Fahrten** an ([#2293](https://github.com/Speicherstadt/haben/issues/2293)). Haben rechnet den Sachbezug nach der Listenpreismethode (§ 8 Abs. 2 Sätze 2 und 3 EStG):
+
+- **Private Fahrten:** je Monat 1 % des Bruttolistenpreises. Das ist die Preisempfehlung bei Erstzulassung mit Sonderausstattung und Umsatzsteuer, auf volle 100 € abgerundet (R 8.1 Abs. 9 Nr. 1 Satz 6 LStR).
+- **Fahrten zur ersten Tätigkeitsstätte:** je Monat 0,03 % des Listenpreises für jeden Kilometer der einfachen Entfernung. Ohne solche Fahrten trägst du 0 ein.
+- **Zeitraum:** von **Überlassen ab** bis **Überlassen bis**. Ein angefangener Monat zählt voll (R 8.1 Abs. 9 Nr. 1 Satz 4 LStR).
+
+Bei 42.000,00 € Listenpreis und 15 km sind das 420,00 € und 189,00 € im Monat. Das Formular zeigt die Werte, sobald Listenpreis und Entfernung eingetragen sind.
+
+Der Sachbezug zählt zum Brutto und wird mit dem Gehalt versteuert. Ausgezahlt wird er nicht: Die Auszahlung ist das Netto ohne den Sachbezug. Entgeltabrechnung und Lohnkonto weisen ihn aus, die [Buchung](#buchung) führt ihn mit Umsatzsteuer.
+
+Nicht gerechnet werden:
+
+- Elektro- und Plug-in-Hybridfahrzeuge mit ihrem geminderten Listenpreis (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 bis 5 EStG) und ein Dienstwagen im Minijob. Beides lässt sich speichern; für die Monate mit Dienstwagen entsteht dann kein Entwurf, der Grund steht am Namen.
+- ein Nutzungsentgelt oder eine Zuzahlung, die den Wert mindern (R 8.1 Abs. 9 Nr. 4 LStR),
+- die Pauschalierung der Fahrten zur ersten Tätigkeitsstätte mit 15 % (§ 40 Abs. 2 Satz 2 Nr. 1 EStG), die Bewertung einzelner Fahrten, Familienheimfahrten und das Fahrtenbuch.
+
+Die Privatnutzung im [Anlagenverzeichnis](anlagen.md) ist die des Unternehmers; der Wagen des Gesellschafter-Geschäftsführers gehört in seine Abrechnung.
 
 ### Kein Lohn in Haben
 
@@ -81,11 +102,11 @@ Für jeden Mitarbeiter der Stufen A und B, der im ganzen Monat beschäftigt ist 
 | nicht unterstützt | Ein Fall aus der Liste oben, etwa ein Teilmonat |
 | ungültig | Eine Angabe passt nicht, etwa ein Minijob über der Verdienstgrenze des jeweiligen Jahres oder ein Monat außerhalb der Beschäftigung |
 
-Im Entwurf kannst du für diesen Monat ein anderes Entgelt eintragen und **Neu berechnen**.
+Im Entwurf kannst du für diesen Monat ein anderes Entgelt eintragen und **Neu berechnen**. Mit [Dienstwagen](#dienstwagen) ist das Entgelt der Barlohn; den Sachbezug rechnet Haben hinzu.
 
 ## Prüfen und festschreiben
 
-Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen.md#entwurf-als-pdf). Ändern sich danach die Stammdaten, rechnest du den Entwurf neu; ein Entwurf lässt sich nach einer Rückfrage auch löschen.
+Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; mit [Dienstwagen](#dienstwagen) steht der Sachbezug zwischen Netto und Auszahlung als Abzug. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen.md#entwurf-als-pdf). Ändern sich danach die Stammdaten, rechnest du den Entwurf neu; ein Entwurf lässt sich nach einer Rückfrage auch löschen.
 
 **Festschreiben** (mit einer Rückfrage im Dialog) setzt das PDF, speichert es mit der Abrechnung und sperrt beides. Haben lehnt das Festschreiben ab,
 
@@ -111,6 +132,12 @@ Eine festgeschriebene Abrechnung der Stufe A oder B korrigierst du mit **Stornie
 
 Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Minijob-Zentrale, auf den letzten Tag des abgerechneten Monats; ein Storno bucht dieselben Zeilen mit getauschten Seiten am selben Tag. Konten und Buchungssätze stehen unter [Buchungssätze](buchhaltung-buchungssaetze.md#lohnabrechnung).
 
+Den Sachbezug für den [Dienstwagen](#dienstwagen) bucht Haben als eigenen Personalaufwand und zugleich als Erlös: Die Überlassung des Wagens gegen Arbeitsleistung ist ein Umsatz.
+
+- **Umsatzsteuer:** Haben rechnet sie mit 19 % aus dem Sachbezug heraus, weil die lohnsteuerlichen Werte als Bruttowerte gelten (Abschnitt 15.23 Abs. 11 UStAE). Bei 609,00 € sind das 511,76 € Erlös und 97,24 € Umsatzsteuer. Als Kleinunternehmer bucht Haben den Erlös ohne Umsatzsteuer.
+- **Voranmeldung:** Der Erlös zählt in Kz 81 des abgerechneten Monats, bei Ist- wie bei Soll-Versteuerung, weil keine Zahlung folgt. Ein Storno nimmt Buchung und Steuer in diesem Monat zurück. Ist dessen Voranmeldung schon gesendet, ist eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) fällig.
+- **Gesamtumsatz nach § 19 UStG:** Der Sachbezug zählt mit seinem Erlös ohne Umsatzsteuer am letzten Tag des Monats, als Kleinunternehmer ganz ([Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg)).
+
 **Bezahlen** ordnest du im [Bankabgleich](bank.md#direkt-buchen) mit **Direkt buchen** zu:
 
 - „Lohn/Gehalt an Mitarbeiter“,
@@ -119,7 +146,7 @@ Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten g
 
 Die Zuordnung bucht die Verbindlichkeit an Bank. Das geht erst, wenn es eine festgeschriebene Abrechnung gibt; ein Ausgang geht höchstens über den offenen Betrag, ein Eingang höchstens über eine Überzahlung auf dem Konto. Was offen ist und an den nächsten Zahltagen kommt, zeigt die [Liquiditätsvorschau](liquiditaet.md#liquiditätsvorschau).
 
-**Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung.md#manuelle-und-freie-buchungen) darauf lehnt Haben ab. Ausnahme ist die Eröffnung: Offene Lohnverbindlichkeiten aus der bisherigen Buchhaltung, etwa die Lohnsteuer für Dezember, übernimmst du dort und bezahlst sie im neuen Jahr über die Bank.
+**Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung.md#manuelle-und-freie-buchungen) darauf lehnt Haben ab. Die Konten für den Sachbezug bleiben frei bebuchbar. Ausnahme ist die Eröffnung: Offene Lohnverbindlichkeiten aus der bisherigen Buchhaltung, etwa die Lohnsteuer für Dezember, übernimmst du dort und bezahlst sie im neuen Jahr über die Bank.
 
 **Einzelunternehmen:** Die [EÜR](auswertungen.md) zählt den Lohn bei Zahlung, nicht bei der Abrechnung.
 
@@ -218,6 +245,7 @@ Das PDF ist die Abrechnung in Textform nach § 108 Abs. 1 GewO und als Bescheini
 - Arbeitgeber, Beschäftigter mit Anschrift und Geburtsdatum, Versicherungsnummer, Beginn und im letzten Monat Ende der Beschäftigung, Abrechnungszeitraum mit Steuer- und SV-Tagen;
 - Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal und Steuer-ID; Beitragsgruppenschlüssel, Einzugsstelle, Kennziffer der Pflegeversicherung;
 - jeden Bezug mit Art und Wirkung auf Steuer-, SV- und Gesamtbrutto, die Bruttoentgelte, die gesetzlichen Abzüge, Netto und Auszahlungsbetrag;
+- mit [Dienstwagen](#dienstwagen) den Sachbezug als Bezug und, weil er nicht ausgezahlt wird, als Abzug zwischen Netto und Auszahlungsbetrag (§ 1 Abs. 2 Nr. 6 und 7 EntgBV);
 - zur Information, was der Arbeitgeber zusätzlich trägt.
 
 Das Kirchensteuermerkmal darf der Beschäftigte schwärzen (§ 2 Abs. 2 EntgBV).
@@ -230,7 +258,8 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
-- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung.
+- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung;
+- den Sachbezug für den [Dienstwagen](#dienstwagen) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
 
@@ -371,6 +400,7 @@ Das Finanzamt, an das die Lohnsteuer abgeführt wird, steht auf der Bescheinigun
     - Datenart LStA: Schemas `LStA-2026.xsd` und `LStA-2027.xsd`, Jahresdokumentationen LStA_2026 und LStA_2027 und Beispiel `lsta_2026_ok.xml` in der Dokumentation zu ERiC 45.1.5.0 (`Datenarten/ElsterAnmeldung/LStA`); Muster der Lohnsteuer-Anmeldung 2026, BMF-Schreiben vom 14. August 2025
     - § 38 und § 38a EStG: <https://www.gesetze-im-internet.de/estg/__38.html>, <https://www.gesetze-im-internet.de/estg/__38a.html>
     - § 11 Abs. 2 EStG: <https://www.gesetze-im-internet.de/estg/__11.html>; § 40a Abs. 6 EStG: <https://www.gesetze-im-internet.de/estg/__40a.html>; § 41a EStG: <https://www.gesetze-im-internet.de/estg/__41a.html>
+    - Dienstwagen: § 8 Abs. 2 Sätze 2 und 3 EStG: <https://www.gesetze-im-internet.de/estg/__8.html>; § 6 Abs. 1 Nr. 4 Satz 2 EStG: <https://www.gesetze-im-internet.de/estg/__6.html>; § 40 Abs. 2 Satz 2 Nr. 1 EStG: <https://www.gesetze-im-internet.de/estg/__40.html>; R 8.1 Abs. 9 LStR im Lohnsteuer-Handbuch 2026: <https://lsth.bundesfinanzministerium.de>; Abschnitt 15.23 Abs. 8 bis 11 UStAE
     - § 108 GewO: <https://www.gesetze-im-internet.de/gewo/__108.html>
     - Entgeltbescheinigungsverordnung §§ 1 und 2: <https://www.gesetze-im-internet.de/entgbv/__1.html>, <https://www.gesetze-im-internet.de/entgbv/__2.html>
     - § 41 EStG: <https://www.gesetze-im-internet.de/estg/__41.html>; § 4 LStDV: <https://www.gesetze-im-internet.de/lstdv/__4.html>

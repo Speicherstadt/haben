@@ -43,7 +43,7 @@ Die Kommentare im Code verweisen auf diese Schritte:
 ## Offen
 
 - **Weitere Fälle** wie Stundenlohn, Teilmonate, sonstige Bezüge, ELStAM-Abruf (braucht die Hersteller-ID eine Freischaltung für ElsterLohn2?) und Lohnsteuerbescheinigung ab 2026 über die LSTMitteilung, sobald ihr Schema vorliegt: [#1205](https://github.com/Speicherstadt/haben/issues/1205).
-- **Dienstwagen als Sachbezug** für den Gesellschafter-Geschäftsführer: [#2293](https://github.com/Speicherstadt/haben/issues/2293).
+- **Dienstwagen als Sachbezug** für den Gesellschafter-Geschäftsführer: umgesetzt für Verbrenner nach der Listenpreismethode ([Dienstwagen](lohn.md#dienstwagen), [#2293](https://github.com/Speicherstadt/haben/issues/2293)); offen sind Elektro- und Hybridfahrzeuge, Nutzungsentgelt, Pauschalierung der Fahrten und Fahrtenbuch.
 - **Extern abgerechnete Monate buchen:** [#2159](https://github.com/Speicherstadt/haben/issues/2159).
 - **Jahreswerte 2027:** Lohnsteuer-PAP [#2327](https://github.com/Speicherstadt/haben/issues/2327), Minijob-Abgaben [#2328](https://github.com/Speicherstadt/haben/issues/2328).
 
