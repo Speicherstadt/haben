@@ -38,7 +38,8 @@ describe.skipIf(!testDatabaseUrl)("Erwerb als Kleinunternehmer je Betrieb (Postg
     return (await sql`select id from bank_transactions where purpose = ${zweck}`)[0]!.id as string;
   }
 
-  async function erwerb(documentDate: string, net: number, kost1Id: string) {
+  /** `ohneAbzug`: § 13b mit 0 % abziehbarer Vorsteuer, damit auch Regelbesteuerten eine Zahllast bleibt */
+  async function erwerb(documentDate: string, net: number, kost1Id: string, ohneAbzug = false) {
     const { id } = await documents.uploadDocument(actor, {
       bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, ++lauf]),
       filename: `erwerb-${lauf}.jpg`,
@@ -52,38 +53,51 @@ describe.skipIf(!testDatabaseUrl)("Erwerb als Kleinunternehmer je Betrieb (Postg
         invoiceNumber: `NL-${lauf}`,
         documentDate,
         dueDate: null,
-        category: "wareneinkauf",
+        category: ohneAbzug ? "software" : "wareneinkauf",
         payment: "bank",
         note: "",
-        reverseCharge: "ig_erwerb",
+        reverseCharge: ohneAbzug ? "eu" : "ig_erwerb",
+        ...(ohneAbzug && { serviceFrom: documentDate, vorsteuerAnteil: 0 }),
         amounts: [{ taxRate: 1900, net, tax: (net * 19) / 100 }],
-        positions: [{ category: "wareneinkauf", taxRate: 1900, net, kost1Id }],
+        positions: [{ category: ohneAbzug ? "software" : "wareneinkauf", taxRate: 1900, net, kost1Id }],
       } as never),
     );
     await documents.bookDocument(actor, id);
   }
 
-  /** Kleinunternehmer, zwei Betriebe; Erwerb 1.000 € des Ladens (nicht Rückfall), Q3 vermerkt und bezahlt */
-  async function drittesQuartal(frequency: "keine" | "vierteljaehrlich") {
+  /** Zwei Betriebe, Beratung als Rückfall; gibt die KOST1 des Ladens zurück */
+  async function zweiBetriebe(kleinunternehmer = true): Promise<string> {
     await leeren(
       sql,
     )`truncate annual_submissions, year_closings, vat_return_filings, vat_return_submissions, vat_returns, vat_frequencies, vat_extensions, write_offs,
       allocations, bank_transactions, bank_imports, bank_accounts, external_imports, journal_lines, journal_entries, document_amounts, document_splits, documents,
       cost_centers, betriebe, company cascade`;
     await sql`insert into company (id, name, rechtsform, mehrere_betriebe, kontenrahmen, versteuerung, kleinunternehmer)
-      values (1, 'Testfirma', 'einzelunternehmen', true, 'SKR03', 'ist', true)`;
+      values (1, 'Testfirma', 'einzelunternehmen', true, 'SKR03', 'ist', ${kleinunternehmer})`;
     await ohneTrigger(sql, (tx) => tx`delete from kleinunternehmer_changes`);
     await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('Beratung', 'gewerbe', true, 'test')`;
     const [laden] = await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('Laden', 'gewerbe', false, 'test') returning id`;
     const [kost] =
       await sql`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', 'KLA', 'KLA', ${laden!.id}, 'test') returning id`;
-    await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency });
-    await erwerb("2026-09-15", 100_000, kost!.id);
-    const entwurf = await vat.saveDraft(actor, { year: 2026, month: 43 }, { mode: "berechnet" });
-    const file = { bytes: new TextEncoder().encode("%PDF-1.4\n%%EOF\n"), filename: "p.pdf" };
-    await vermerk.vermerkeAbgabe(actor, entwurf.id, { filedOn: "2026-10-08", transferTicket: `et4171betr${lauf}`, kz83: 19_000, file }, "2026-11-02");
-    await bank.allocate(actor, { kind: "ustva", transactionId: await abbuchung("2026-10-12", 19_000), vatReturnId: entwurf.id, amount: -19_000 } as never);
     return kost!.id as string;
+  }
+
+  /** Voranmeldung mit den berechneten Werten vermerkt und am selben Tag bezahlt */
+  async function abgegeben(period: { year: number; month: number }, am: string, zahlung: number, kz39 = 0) {
+    const entwurf = await vat.saveDraft(actor, period, { mode: "berechnet" });
+    expect({ kz83: entwurf.kz83, kz39: entwurf.kz39 }).toEqual({ kz83: zahlung, kz39 });
+    const file = { bytes: new TextEncoder().encode("%PDF-1.4\n%%EOF\n"), filename: "p.pdf" };
+    await vermerk.vermerkeAbgabe(actor, entwurf.id, { filedOn: am, transferTicket: `et4171betr${++lauf}`, kz83: zahlung, file }, "2026-12-28");
+    await bank.allocate(actor, { kind: "ustva", transactionId: await abbuchung(am, zahlung), vatReturnId: entwurf.id, amount: -zahlung } as never);
+  }
+
+  /** Kleinunternehmer; Erwerb 1.000 € des Ladens, Q3 vermerkt und bezahlt */
+  async function drittesQuartal(frequency: "keine" | "vierteljaehrlich"): Promise<string> {
+    const kost1Id = await zweiBetriebe();
+    await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency });
+    await erwerb("2026-09-15", 100_000, kost1Id);
+    await abgegeben({ year: 2026, month: 43 }, "2026-10-12", 19_000);
+    return kost1Id;
   }
 
   it.each(["vierteljaehrlich", "keine"] as const)(
@@ -113,4 +127,31 @@ describe.skipIf(!testDatabaseUrl)("Erwerb als Kleinunternehmer je Betrieb (Postg
     await drittesQuartal("keine");
     expect(await ansicht.betriebeUstStandardzeitraum(2026, { year: 2026, month: 11 })).toEqual({ year: 2026, month: 43 });
   });
+
+  // Angerechnet wird im letzten eingestellten Zeitraum (dauerfrist.ts), nicht im Quartal danach
+  it.each([true, false])(
+    "Sondervorauszahlung im Juni angerechnet, ab Juli befreit (Kleinunternehmer: %s): Der Laden zahlt genau seine Zahllast",
+    async (ku) => {
+      const kost1Id = await zweiBetriebe(ku);
+      await zeitraum.saveFrequency(actor, { year: 2025, fromMonth: 1, frequency: ku ? "keine" : "monatlich" });
+      await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "monatlich" });
+      await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 7, frequency: "keine" });
+      await erwerb("2025-09-15", 100_000, kost1Id, !ku);
+      await abgegeben({ year: 2025, month: ku ? 43 : 9 }, "2025-10-10", 19_000);
+      await sql`insert into vat_extensions (year, active, sondervorauszahlung) values (2026, true, 10000)`;
+      await bank.allocate(actor, { kind: "sondervorauszahlung", transactionId: await abbuchung("2026-02-05", 10_000), amount: -10_000 } as never);
+      await erwerb("2026-06-15", 100_000, kost1Id, !ku);
+      await abgegeben({ year: 2026, month: 6 }, "2026-08-10", 9_000, 10_000);
+      if (ku) {
+        await erwerb("2026-09-15", 10_000, kost1Id);
+        await abgegeben({ year: 2026, month: 43 }, "2026-10-12", 1_900);
+      }
+      const { betriebe } = (await auswertung.betriebeUstZahlungen(2026))!;
+      const soll = ku ? 20_900 : 19_000;
+      expect(betriebe.map((b) => [b.name, b.zahllast, b.gezahlt - b.erstattet])).toEqual([
+        ["Beratung", 0, 0],
+        ["Laden", soll, soll],
+      ]);
+    },
+  );
 });

@@ -1,4 +1,4 @@
-import { kleinunternehmerBeiLeistung, normalizeUstId, ustIdAufbauProblem, ustIdProblem } from "@haben/core";
+import { kleinunternehmerImZeitraum, leistungsdatum, normalizeUstId, ustIdAufbauProblem, ustIdProblem } from "@haben/core";
 import type { Tx } from "../../db/index.ts";
 import { type Company, kleinunternehmerStand } from "../stammdaten/index.ts";
 import type { BookingIssue } from "./buchungsreife.ts";
@@ -44,12 +44,12 @@ export function igErwerbFirmaIssues(doc: Document, category: string | null, comp
 /**
  * Ware aus einem Jahr vor dem Wechsel zum Kleinunternehmer: Ob die Erwerbsteuer abziehbar ist, entscheidet der Tag der Lieferung
  * (Abschn. 15.1 Abs. 5 Satz 6 und Abs. 6 Satz 1 UStAE), Haben bucht aber nach dem heutigen Stand, also ohne Abzug. Bis das Buchen
- * den Tag kennt: sperren. Der Wechsel gilt ab dem 1. Januar (`kleinunternehmerFuerLeistungstag`).
+ * den Tag kennt: sperren. Eingeschaltet gilt der Status ab dem 1. Januar, ausgeschaltet ab seinem Tag (`kleinunternehmerImZeitraum`).
  */
 export async function erwerbVorWechselIssues(tx: Tx, doc: Document, company: Pick<Company, "kleinunternehmer">): Promise<string[]> {
   if (doc.reverseCharge !== "ig_erwerb" || !company.kleinunternehmer || !doc.documentDate) return [];
-  const leistung = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
-  if (kleinunternehmerBeiLeistung(await kleinunternehmerStand(tx), leistung)) return [];
+  const tag = leistungsdatum({ belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo });
+  if (kleinunternehmerImZeitraum(await kleinunternehmerStand(tx), { von: tag, bis: tag }) === "ganz") return [];
   return [
     "Innergemeinschaftlicher Erwerb aus der Zeit vor dem Wechsel zum Kleinunternehmer wird nicht unterstützt: Haben würde die Vorsteuer nicht abziehen, die dir dafür noch zusteht",
   ];
