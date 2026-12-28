@@ -14,8 +14,8 @@ export default defineConfig(
     title: "Haben",
     description: DESCRIPTION,
     languages: LANGUAGES,
-    // Grün wie die Badges und das Zeichen; als Text auf Weiß 6,0:1, auf dem dunklen Grund 6,4:1
-    accent: { light: "#1f6f5c", dark: "#3fa284" },
+    // Grün wie die Badges und das Zeichen, auch am Hauptknopf; als Text auf Weiß 6,0:1, auf dem dunklen Grund 6,4:1
+    accent: { light: "#1f6f5c", dark: "#3fa284", button: true },
     version,
     repo: REPO,
     nav,

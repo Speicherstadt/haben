@@ -25,17 +25,6 @@
   }
 }
 
-/* Vorläufig (Lücken im Paket): Die Zeile über der Überschrift ist als <p> grau statt in der Akzentfarbe, und das große
-   Bild (.showcase-shot--hero) lädt höchstens 50rem breit, stünde hier aber breiter und damit unscharf da */
-.showcase-hero p.showcase-kicker {
-  margin-bottom: 0;
-  color: var(--dt-accent);
-}
-
-.showcase-shot--hero img {
-  max-width: min(67.5rem, 100%);
-}
-
 /* Die Handy-Aufnahme neben dem Text so groß wie das Bild daneben */
 .showcase-phone img {
   max-width: min(20rem, 100%);
@@ -98,19 +87,3 @@
   --rolle-farbe: #059669;
 }
 
-/* Vorläufig: Das Paket nimmt jeder Seite mit .showcase-hero das Menü, auch ohne `hide: [navigation]` im Front
-   Matter (agentic-engineering.md). Hier bleibt es dort, bis das Paket nur `hide` folgt */
-@media screen and (min-width: 50rem) {
-  :root:has(.showcase-hero):not(:has(meta[name="dt-hide-navigation"])) {
-    --sl-content-width: 50rem;
-    --sl-content-pad-x: 1.5rem;
-  }
-
-  :root:has(.showcase-hero):not(:has(meta[name="dt-hide-navigation"])) .sidebar {
-    display: block;
-  }
-
-  :root[data-has-sidebar]:has(.showcase-hero):not(:has(meta[name="dt-hide-navigation"])) {
-    --sl-content-inline-start: var(--sl-sidebar-width);
-  }
-}
