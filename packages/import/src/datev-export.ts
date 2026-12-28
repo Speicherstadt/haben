@@ -1,10 +1,6 @@
 /**
- * DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 13) aus dem Journal von Haben, für die Steuerberatung. Jede
- * Buchung mit mehreren Zeilen wird in Buchungssätze Konto an Gegenkonto zerlegt; die Summe je Konto bleibt exakt wie in
- * den übergebenen Zeilen, außer bei der Bruttozeile (datev-brutto.ts, #2347) und beim Verrechnungskonto, über das eine
- * Umlage (#3680) und wegen der Kennung geteilte Sätze (#3991) laufen: Es bekommt zusätzlich gleich viel Soll
- * und Haben. Auf DATEV-Automatikkonten setzt der Export den BU-Schlüssel 40 (Aufhebung der Automatik), weil die
- * Umsatzsteuer schon als eigene Zeile im Journal steht und DATEV sie sonst ein zweites Mal herausrechnen würde.
+ * DATEV-Buchungsstapel (EXTF 21, Version 13). Auf Automatikkonten verhindert BU 40 eine zweite Steuer.
+ * Für Bruttozeilen und selbst geschuldete Steuer gilt der Schlüssel aus datev-brutto.ts bzw. datev-export-steuer.ts.
  */
 
 import { ACCOUNTS, ertragKontenMitAutomatik, voucherField, type Cents } from "@haben/core";
@@ -13,6 +9,7 @@ import { bekaemeFremdeKennung, kostenstellencode } from "./datev-kost.ts";
 
 export interface DatevExportLine {
   account: string;
+  taxCode?: string | null;
   debit: Cents;
   credit: Cents;
   kost1?: string | null;
@@ -110,14 +107,15 @@ function buchungssatz(
   amount: Cents,
 ): DatevBookingRow {
   const automatic = DATEV_AUTOMATIC_ACCOUNTS[kontenrahmen];
-  // Der Steuerschlüssel gilt dem Gegenkonto: Steht der Ertrag im Soll (Erstattung, Gegenbuchung), tauschen die Seiten
+  // Die Zeile mit Schlüssel steht im Gegenkonto, auch bei Erstattung oder Gegenbuchung. Leer heißt Automatik.
   const tauschen = debit.buKey !== undefined;
+  const schluessel = debit.buKey ?? credit.buKey;
   return {
     amount,
     side: tauschen ? "H" : "S",
     account: tauschen ? credit.account : debit.account,
     contraAccount: tauschen ? debit.account : credit.account,
-    buKey: automatic.has(debit.account) || automatic.has(credit.account) ? "40" : (debit.buKey ?? credit.buKey ?? ""),
+    buKey: schluessel !== "" && (automatic.has(debit.account) || automatic.has(credit.account)) ? "40" : (schluessel ?? ""),
     kost1: kostenstellencode("KOST1", debit.kost1, credit.kost1, entry.description),
     kost2: kostenstellencode("KOST2", debit.kost2, credit.kost2, entry.description),
     date: entry.date,

@@ -126,14 +126,14 @@ Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überwe
 
 ## Abweichende IBAN auf PDF oder Foto
 
-Liest die [KI-Auslesung](belege.md#ki-auslesung) auf einem Beleg eine IBAN, die keine aktive [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten ist, zeigt die Belegseite ebenfalls **Bankverbindung prüfen**, vor und nach dem Buchen: die gelesene IBAN, die bekannten und, wenn die KI sie nennt, die Fundstelle, also die Textstelle auf dem Beleg. Nach [**Neu erfassen**](belege.md#stornieren-und-neu-erfassen) steht der Hinweis auch am neuen Beleg.
+Nennt der [GiroCode auf dem Beleg](belege.md#girocode-auf-dem-beleg) oder die [KI-Auslesung](belege.md#ki-auslesung) eine IBAN, die keine aktive [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten ist, zeigt die Belegseite vor und nach dem Buchen **Bankverbindung prüfen**. Der Hinweis stellt die abweichende IBAN den bekannten gegenüber. Weichen beide ab, steht hier die IBAN der KI, wenn vorhanden mit der Fundstelle auf dem Beleg. Die andere steht unter **Vorschlag aus dem GiroCode**. Nach [**Neu erfassen**](belege.md#stornieren-und-neu-erfassen) steht der Hinweis auch am neuen Beleg.
 
-- **Nur ein Hinweis:** Die KI kann sich verlesen. Vergleiche die IBAN zuerst mit dem Beleg; steht sie wirklich so da, frag vor einer Überweisung beim Lieferanten über einen bekannten Weg nach, nicht über Telefonnummer oder E-Mail aus diesem Beleg. Verglichen wird mit den heutigen IBANs im Kontakt, auch an schon bezahlten Belegen und an Gutschriften.
+- **Nur ein Hinweis:** Die KI kann sich verlesen, ein GiroCode kann ausgetauscht sein. Vergleiche die IBAN zuerst mit dem Beleg; steht sie wirklich so da, frag vor einer Überweisung beim Lieferanten über einen bekannten Weg nach, nicht über Telefonnummer oder E-Mail aus diesem Beleg. Verglichen wird mit den heutigen IBANs im Kontakt, auch an schon bezahlten Belegen und an Gutschriften.
 - **Erst speichern:** Hast du den Kontakt gerade erst gewählt, drück vor dem Buchen **Speichern**. **Buchen und weiter** springt sonst zum nächsten offenen Beleg, ohne den Hinweis zu zeigen.
 - **Keine Wirkung auf die Zahlung:** Zu entscheiden gibt es nichts, der Beleg bleibt unter **Überweisungen** auswählbar. SEPA-Datei und GiroCode gehen an die bevorzugte oder am Beleg gewählte IBAN des Kontakts, und im Bankabgleich zählt die gelesene IBAN nicht.
-- **Kein Hinweis** erscheint ohne Kontakt am gespeicherten Beleg, bei einem Kontakt ohne IBAN, ohne gelesene IBAN und wenn deren Prüfziffer nicht stimmt, etwa nach einem Lesefehler. Dann hat Haben die IBAN auf dem Beleg nicht verglichen.
+- **Kein Hinweis** erscheint ohne Kontakt am gespeicherten Beleg oder bei einem Kontakt ohne aktive IBAN. Haben vergleicht nur gelesene IBANs mit gültiger Prüfziffer.
 
-Ein PDF oder Foto, das weder E-Rechnung ist noch mit KI ausgelesen wurde, gleicht Haben nicht ab.
+Der aufgedruckte GiroCode bestimmt auch nicht den Betrag oder den Verwendungszweck der Überweisung. Dafür gelten die [Angaben der SEPA-Datei](#überweisen-sepa-datei).
 
 ## Skonto
 
@@ -142,6 +142,8 @@ Skonto bietet Haben nur an, wenn die E-Rechnung es in ihren Zahlungsbedingungen 
 - **Stufen:** Bei mehreren gilt die höchste, deren Frist am Ausführungsdatum noch läuft; die Frist zählt ab dem Rechnungsdatum.
 - **Kein Haken** ohne Skontoangabe, bei schon teilweise bezahlten Belegen und dort, wo der Bankabgleich kein erhaltenes Skonto buchen kann (§ 13b, Privatanteil, Anlagegut).
 - **Nach der Abbuchung** buchst du den Rest im Bankabgleich mit **Rest … als erhaltenes Skonto** aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
+
+Hat der Marktplatz einen Teil des Preises übernommen, etwa mit einem Gutschein, ist das kein Skonto. Dafür gibt es [**Rest … als Nachlass eines Dritten**](bank.md#nachlass-eines-dritten).
 
 Die [Liquiditätsvorschau](liquiditaet.md#skonto) nimmt dieselben Stufen, wenn du dort „Verbindlichkeiten zum Skonto-Termin“ einschaltest.
 

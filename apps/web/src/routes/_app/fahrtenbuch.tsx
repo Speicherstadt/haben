@@ -32,17 +32,22 @@ import { FahrtDialog } from "./-fahrtenbuch-fahrt.tsx";
 import { type Data, type Fahrzeug, FahrzeugDialog, FahrzeugKarte } from "./-fahrtenbuch-fahrzeug.tsx";
 import { anteilHinweis } from "./-fahrtenbuch-hinweis.ts";
 import { FahrtenListe } from "./-fahrtenbuch-liste.tsx";
+import { PrivatanteilKarte } from "./-fahrtenbuch-privatanteil.tsx";
+import { PrivatanteilDialog } from "./-fahrtenbuch-privatanteil-dialog.tsx";
 
 /*
  * Fahrtenbuch (#1092): Fahrten und Kilometerstände je Fahrzeug, Kilometer je Art und betrieblicher Anteil im gewählten Zeitraum,
- * Export als CSV und PDF. Bucht nichts. Fahrzeug und Zeitraum stehen in der Adresse (lib/fahrtenbuch.ts).
+ * Export als CSV und PDF, beim betrieblichen Fahrzeug der Privatanteil. Fahrzeug und Zeitraum stehen in der Adresse
+ * (lib/fahrtenbuch.ts).
  */
 
 export const Route = createFileRoute("/_app/fahrtenbuch")({
   validateSearch: fahrtenbuchSuche,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps, context }) =>
-    getFahrtenbuch({ data: { vehicleId: deps.fahrzeug, zeitraum: fahrtenbuchWahl(deps, context.wirtschaftsjahrBeginn).zeitraum } }),
+  loader: ({ deps, context }) => {
+    const { jahr, zeitraum } = fahrtenbuchWahl(deps, context.wirtschaftsjahrBeginn);
+    return getFahrtenbuch({ data: { vehicleId: deps.fahrzeug, year: jahr, zeitraum } });
+  },
   head: () => ({ meta: [{ title: tabTitel("Fahrtenbuch") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: FahrtenbuchPage,
 });
@@ -168,8 +173,8 @@ function OhneFahrzeug({ onAnlegen }: { onAnlegen: () => void }) {
   );
 }
 
-/** Offener Dialog: Fahrt mit ihren Vorgaben oder ein Fahrzeug (null: neu) */
-type Dialog = { art: "fahrt"; start: FahrtEingabe } | { art: "fahrzeug"; fahrzeug: Fahrzeug | null } | null;
+/** Offener Dialog: Fahrt mit ihren Vorgaben, ein Fahrzeug (null: neu) oder der Privatanteil */
+type Dialog = { art: "fahrt"; start: FahrtEingabe } | { art: "fahrzeug"; fahrzeug: Fahrzeug | null } | { art: "privatanteil" } | null;
 
 function Hinweis({ text }: { text: string | null }) {
   return (
@@ -213,9 +218,9 @@ function useFahrtenbuchAktionen(zeitraum: Zeitraum) {
   }
 
   /** Der Knopf „Stornieren“ ist jetzt weg; wer schon woanders arbeitet, bleibt dort */
-  async function storniert() {
+  async function storniert(meldung = "Eintrag storniert.") {
     await neuLaden();
-    setNotice(meldungMitFokus("Eintrag storniert.", null));
+    setNotice(meldungMitFokus(meldung, null));
   }
 
   async function fahrtEingetragen({ kind, startDate }: FahrtEingabe) {
@@ -236,11 +241,12 @@ function useFahrtenbuchAktionen(zeitraum: Zeitraum) {
     });
   }
 
-  return { busy, notice, run, dialog, oeffnen, schliessen: () => setDialog(null), storniert, fahrtEingetragen, fahrzeugGespeichert, archivieren };
+  const schliessen = () => setDialog(null);
+  return { busy, notice, run, dialog, oeffnen, schliessen, storniert, dialogFertig, fahrtEingetragen, fahrzeugGespeichert, archivieren };
 }
 
 function FahrtenbuchPage() {
-  const { vehicles, vehicle, log, references, contacts, today, zeitraum } = Route.useLoaderData();
+  const { vehicles, vehicle, log, privateUse, references, contacts, today, zeitraum } = Route.useLoaderData();
   const { rechtsform, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const suche = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -269,7 +275,7 @@ function FahrtenbuchPage() {
         />
       )}
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
-        Das Fahrtenbuch zeigt, wie viel du betrieblich fährst. Trag jede Fahrt gleich ein, mit Kilometerstand zu Beginn und am Ende. Gebucht wird hier nichts.
+        Das Fahrtenbuch zeigt, wie viel du betrieblich fährst. Trag jede Fahrt gleich ein, mit Kilometerstand zu Beginn und am Ende.
       </p>
       <NoticeBanner notice={notice} />
       {vehicle && log ? (
@@ -285,6 +291,9 @@ function FahrtenbuchPage() {
           />
           <Kennzahlen summary={log.summary} />
           <Hinweis text={anteilHinweis(vehicle.assignment, log.summary, rechtsform)} />
+          {privateUse && (
+            <PrivatanteilKarte overview={privateUse} busy={busy} run={run} onStorniert={storniert} onBuchen={() => oeffnen({ art: "privatanteil" })} />
+          )}
           <Eintraege
             log={log}
             zeitraumText={zeitraumText}
@@ -308,6 +317,9 @@ function FahrtenbuchPage() {
           onClose={schliessen}
           onDone={danach.fahrtEingetragen}
         />
+      )}
+      {dialog?.art === "privatanteil" && vehicle && privateUse && (
+        <PrivatanteilDialog fahrzeug={vehicle} overview={privateUse} onClose={schliessen} onDone={danach.dialogFertig} />
       )}
       {dialog?.art === "fahrzeug" && (
         <FahrzeugDialog fahrzeug={dialog.fahrzeug} references={references} onClose={schliessen} onDone={danach.fahrzeugGespeichert} />

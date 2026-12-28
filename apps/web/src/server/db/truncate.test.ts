@@ -22,6 +22,7 @@ const versiegelt = [
   "bank_statement_transactions",
   "bank_statement_cancellations",
   "trips",
+  "trip_log_postings",
   "document_cancellations",
   "invoice_attachments",
   "vat_return_filings",

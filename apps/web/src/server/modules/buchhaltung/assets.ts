@@ -21,6 +21,7 @@ import type { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { kleinunternehmerInYear, kleinunternehmerLastUseMonth, type KleinunternehmerInMonth } from "./asset-kleinunternehmer.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
+import { assertNoTripLogPosting } from "./trip-log-postings.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
@@ -283,6 +284,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
         const value = input.privateUse === undefined ? asset.privateUse : input.privateUse;
         next.privateUse = privateUseValue(next.kind, value, company);
       }
+      if (next.privateUse) await assertNoTripLogPosting(tx, { assetId: id }, "die 1-%-Regel gilt");
     } else {
       if (input.privateUse !== undefined && !samePrivateUse(input.privateUse, asset.privateUse)) {
         throw new AssetUserError("Für die Anlage ist schon gebucht; die Privatnutzung lässt sich nicht mehr ändern.");
@@ -345,6 +347,7 @@ export async function deleteAsset(actor: string, id: string): Promise<void> {
     if ((await iabHerabsetzungen([id], tx)).has(id)) {
       throw new AssetUserError("Nimm zuerst die IAB-Zuordnung zurück.");
     }
+    await assertNoTripLogPosting(tx, { assetId: id }, "du die Anlage löschst");
     await tx.delete(schema.assets).where(eq(schema.assets.id, id));
   });
 }

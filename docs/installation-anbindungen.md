@@ -261,10 +261,12 @@ FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (
 
 ### Konten verbinden
 
-1. Unter **Einstellungen › Bank** **Konten hinzufügen › Bank hinzufügen › FinTS (PIN/TAN)** wählen. Bankleitzahl, [FinTS-Adresse](#die-fints-adresse-der-bank), Anmeldename und PIN eintragen, die Kunden-ID nur, wenn die Bank sie getrennt vom Anmeldenamen nennt.
-2. TAN-Verfahren wählen, etwa pushTAN oder chipTAN, und wenn nötig das TAN-Medium.
-3. Freigeben: die TAN eintragen oder in der App der Bank freigeben und **Freigegeben, weiter** klicken. Eine offene Freigabe wartet zehn Minuten.
-4. Die Konten anhaken, die Haben übernehmen soll, etwa nicht das private Girokonto unter demselben Zugang. Kreditkarten, Depots und Konten in Fremdwährung stehen nicht zur Wahl.
+1. Unter **Einstellungen › Bank** **Konten hinzufügen › Bank hinzufügen › FinTS (PIN/TAN)** wählen.
+2. Unter **Bank (optional)** nach Name, Bankleitzahl oder deutscher IBAN suchen. Die Suche bleibt im Browser. Wähle einen Treffer, um Bankleitzahl und [FinTS-Adresse](#die-fints-adresse-der-bank) zu übernehmen, oder trage beides von Hand ein.
+3. **Prüfe die vollständige Adresse bei deiner Bank.** Dorthin sendet Haben beim Verbinden den Anmeldenamen und die PIN. Trage beide ein, die Kunden-ID nur, wenn die Bank sie getrennt nennt.
+4. Klicke **Verbinden**. Wähle das TAN-Verfahren (etwa pushTAN oder chipTAN) und das TAN-Medium, wenn Haben danach fragt.
+5. Verlangt die Bank eine Freigabe, gib die TAN ein und klicke **TAN senden** oder gib in der App der Bank frei und klicke **Freigegeben, weiter**. Eine offene Freigabe wartet zehn Minuten.
+6. Für den Abruf kommen Eurokonten mit IBAN infrage, deren Umsätze die Bank bereitstellt. Ist es nur eines, übernimmt Haben es automatisch. Bei mehreren prüfe die Auswahl und entferne etwa den Haken beim privaten Girokonto.
 
 Haben ordnet die Konten über die IBAN zu, legt fehlende an, holt die ersten Umsätze und ruft danach einmal täglich ab. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder Vivid, holt es ab jetzt FinTS.
 
@@ -298,7 +300,11 @@ Ist die Bank nur nicht erreichbar, bleibt die Verbindung aktiv, und Haben versuc
 
 ### Die FinTS-Adresse der Bank
 
-Die Adresse nennt die Bank, meist auf ihren Seiten zu HBCI oder FinTS oder in der Anleitung für Banking-Programme; sie beginnt mit `https://`. Eine Liste der Adressen bringt Haben nicht mit.
+Die Adresse beginnt mit `https://`. Du findest sie bei deiner Bank unter HBCI oder FinTS mit PIN/TAN. Übernimm auch den Pfad hinter dem Domainnamen. Änderst du die Bankleitzahl eines Treffers, leert Haben die vorgeschlagene Adresse. Änderst du die Bankleitzahl oder Adresse, gib die Zugangsdaten erneut ein.
+
+Die Suche enthält eine Auswahl von Banken. Bei einer deutschen IBAN sucht sie nach den Stellen 5 bis 12. Bei der Bankleitzahl `50050201` kannst du zwischen der Frankfurter Sparkasse und [1822direkt](https://www.1822direkt.de/fileadmin/Home/Dokumente/PDF/Service/Einrichtung_PIN_TAN_in_HBCI.pdf) wählen. Für 1822direkt trägt Haben die FinTS-Bankleitzahl `50050222` ein.
+
+Fehlt eine Bank oder hat sich ihre Adresse geändert? [Melde die Bank mit einer öffentlichen Quelle für Bankleitzahl und Adresse](mitwirken.md#issues-schreiben), ohne IBAN oder Zugangsdaten. Geprüfte Änderungen kommen mit einem Update. Gespeicherte Verbindungen behalten ihre Adresse, bis du sie unter **Zugang ändern** selbst anpasst.
 
 Manche Banken laufen über den Zugang einer anderen. **FYRST** nutzt den der Postbank ([Angaben](https://github.com/Speicherstadt/haben/issues/2502#issuecomment-7413285527) und [BestSign](https://github.com/Speicherstadt/haben/issues/2502#issuecomment-7414061524) aus #2502):
 

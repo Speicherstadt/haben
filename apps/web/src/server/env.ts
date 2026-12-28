@@ -132,6 +132,7 @@ export const envSchema = z
     ERIC_WORKER_PATH: z.string().optional().meta({ intern: true }),
     // Neben dem gebündelten Baustein fehlt der Einstieg für den PDF-Worker. Das Image setzt ihn explizit.
     PDF_WORKER_PATH: z.string().optional().meta({ intern: true }),
+    GIROCODE_WORKER_PATH: z.string().optional().meta({ intern: true }),
     BRIEFPAPIER_PDF_WORKER_PATH: z.string().optional().meta({ intern: true }),
     ERIC_WORKER_COMMAND: z
       .string()

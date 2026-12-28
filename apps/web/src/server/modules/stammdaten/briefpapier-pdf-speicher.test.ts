@@ -13,10 +13,21 @@ vi.mock("node:fs/promises", async (original) => {
     if (!pid) return (fs.readFile as (...args: unknown[]) => Promise<unknown>)(pfad, ...rest);
     proc.messungen++;
     proc.pid = Number(pid);
+    if (proc.status === "ENOENT") return Promise.reject(Object.assign(new Error(), { code: "ENOENT" }));
     return Promise.resolve(proc.status);
   };
   return { ...fs, readFile };
 });
+
+// Ohne /proc (etwa macOS) kommt der Speicherwert des laufenden Prozesses von ps.
+vi.mock("node:child_process", async (original) => ({
+  ...(await original<typeof import("node:child_process")>()),
+  execFile: (cmd: string, args: string[], fertig: (fehler: null, ausgabe: string) => void) => {
+    expect(cmd).toBe("ps");
+    expect(args).toContain(String(proc.pid));
+    fertig(null, "  524288\n");
+  },
+}));
 
 /** Ohne `kib` fehlen alle Vm-Zeilen, wie beim Kern nach dem Freigeben des Speichers (proc_pid_status(5)) */
 const status = (zustand: string, kib?: number) =>
@@ -77,6 +88,13 @@ describe("Speicherwert des PDF-Prozesses", () => {
     await messen(1);
     expect(await fertig).toBe("%PDF-");
     expect(proc.messungen).toBe(1);
+  });
+
+  it("begrenzt auch ohne /proc den Speicher des lebenden Prozesses", async () => {
+    proc.status = "ENOENT";
+    const { stand } = await starte(ANTWORTET_NIE);
+    await messen(1);
+    expect(stand.ergebnis).toBe("Die PDF-Verarbeitung überschritt ihr Speicherlimit.");
   });
 
   it("beendet einen Prozess, dessen Wert dauerhaft fehlt", async () => {

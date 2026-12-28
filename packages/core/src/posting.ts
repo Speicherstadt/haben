@@ -207,17 +207,25 @@ export function paymentProviderAccount(kontenrahmen: Kontenrahmen, index: number
 }
 
 /**
- * Ausbuchung des Rests einer Rechnung oder eines Belegs: § 17 UStG (Entgelt hat sich geändert bzw. ist uneinbringlich)
- * oder die Kursdifferenz einer Zahlung auf eine Rechnung bzw. einen Beleg in Fremdwährung (ohne Umsatzsteuer)
+ * Ausbuchung des Rests einer Rechnung oder eines Belegs: § 17 UStG (Entgelt hat sich geändert bzw. ist uneinbringlich),
+ * der Nachlass eines Dritten auf einen Beleg (#1895) oder die Kursdifferenz einer Zahlung auf eine Rechnung bzw. einen Beleg
+ * in Fremdwährung (beide ohne Umsatzsteuer)
  */
 export const WRITE_OFF_KINDS = {
   skonto: "Skonto gewährt",
   forderungsausfall: "Forderungsausfall",
   skontoErhalten: "Skonto erhalten",
+  nachlassDritter: "Nachlass eines Dritten",
   kursdifferenz: "Kursdifferenz",
 } as const;
 
 export type WriteOffKind = keyof typeof WRITE_OFF_KINDS;
+
+/**
+ * Ausbuchungen, die das Entgelt eines Belegs nicht mindern: Rechnungsbetrag und Vorsteuer bleiben, der Beleg zählt danach wie
+ * ganz bezahlt. Kursdifferenz (§ 16 Abs. 6 UStG) und Nachlass eines Dritten (UStAE 17.2 Abs. 7); Skonto dagegen mindert es.
+ */
+export const OHNE_ENTGELTMINDERUNG = ["kursdifferenz", "nachlassDritter"] as const satisfies readonly WriteOffKind[];
 
 /**
  * Rest einer Rechnung ausbuchen, amount mit dem Vorzeichen einer Zahlung (Rechnung positiv): Erlösschmälerung
@@ -256,7 +264,7 @@ export function invoiceWriteOffPosting(
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
 }
 
-export { documentWriteOffPosting } from "./document-write-off.ts";
+export { documentWriteOffPosting, nachlassDritterPosting, type Aufwandszeile } from "./document-write-off.ts";
 
 /**
  * Eine Seite einer Verrechnung zweier Belege ohne Zahlung (#274, #786): Die Seite bucht ihren Anteil aus dem offenen
