@@ -7,8 +7,8 @@ import { Icon } from "./Icon.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 import { Segmented } from "./Segmented.tsx";
 
-/** `extractedBy` und `extraction` fehlen, wo der Aufrufer sie nicht kennt */
-type Beleg = { id: string; mimeType: string; filename: string; extractedBy?: string | null; extraction?: Record<string, unknown> | null };
+/** `extractedBy` und `eRechnung` fehlen, wo der Aufrufer sie nicht kennt */
+type Beleg = { id: string; mimeType: string; filename: string; extractedBy?: string | null; eRechnung?: boolean };
 
 const ladeERechnung = (id: string) => getBelegERechnung({ data: id });
 
@@ -32,7 +32,7 @@ function MitERechnung(props: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNod
   const pdf = beleg.mimeType === "application/pdf";
   // Ein PDF, das nicht als E-Rechnung ausgelesen wurde, wartet nicht auf die Antwort: Es steht sofort da
   // `eRechnung` am Beleg: Die KI hat ihn neu ausgelesen, die Datei bleibt eine E-Rechnung (#4058)
-  const erkannt = beleg.extractedBy === "zugferd" || beleg.extractedBy === "xrechnung" || beleg.extraction?.eRechnung === true;
+  const erkannt = beleg.extractedBy === "zugferd" || beleg.extractedBy === "xrechnung" || beleg.eRechnung === true;
   const sofort = pdf && beleg.extractedBy !== undefined && !erkannt;
   if (!daten && !fehler && !sofort)
     return (

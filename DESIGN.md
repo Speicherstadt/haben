@@ -731,7 +731,7 @@ Damit lange Rechnungen lesbar bleiben (`verschlankt`):
 - Codes mit bekannter Bezeichnung zeigt nur der Tooltip als „Name (Code)“, die Stelle ist gepunktet unterstrichen; andere (etwa VATEX oder der Grund eines Nachlasses) stehen wie in der Rechnung. Einheit, Steuerfall und Zahlungsart heißen wie beim Erstellen einer Rechnung; „19 %“ steht ohne „Regelsatz“ und „Umsatzsteuer“.
 - Betrag und Währung oder Prozentzeichen bleiben beisammen; wird es eng, rückt der Betrag unter den Namen.
 - Lange und mehrzeilige Werte stehen in voller Breite linksbündig unter ihrem Namen.
-- Im Fenster der Liste ist die Darstellung höchstens 60 % des Bildschirms hoch und rollt in sich.
+- Im Fenster der Liste rollt die Darstellung in sich: am Desktop so hoch wie das Fenster, am Handy höchstens 60 % des Bildschirms.
 - Auf der Belegseite und im Fenster der Liste erscheint ein PDF, das nicht als E-Rechnung ausgelesen wurde, sofort, ohne auf die Prüfung zu warten.
 
 ### Seitenansicht des Belegs

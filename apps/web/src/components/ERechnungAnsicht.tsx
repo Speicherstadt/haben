@@ -66,7 +66,11 @@ function Anhaenge({ belegId, anhaenge }: { belegId: string; anhaenge: Ansicht["a
                   {anhang.name}
                 </a>
               )}
-              {angaben.length > 0 && <span className="muted">{angaben.join(" · ")}</span>}
+              {angaben.length > 0 && (
+                <span className="muted">
+                  <Text wert={angaben.join(" · ")} />
+                </span>
+              )}
             </li>
           );
         })}

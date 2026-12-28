@@ -59,6 +59,8 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       inVorlage: inVorlageSql(schema.documents),
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
+      /** Von der KI neu ausgelesen, die Datei bleibt eine E-Rechnung: Die Vorschau wartet auf ihre Darstellung (#3902) */
+      eRechnung: sql<boolean>`coalesce(${schema.documents.extraction} ->> 'eRechnung' = 'true', false)`,
       keinBeleg: keinBelegSql(schema.documents),
       /** Hinweis „angekündigter Abschlag“ für „Abschlag“ in der Betragsspalte (#3398); wie „In Vorlage“ auch bei laufender Neuauslesung (#3386) */
       angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents, true),

@@ -103,6 +103,16 @@ test("Im Fenster der Belegliste rollt die Darstellung selbst, „Nächster Beleg
   expect(await darstellung.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 });
 
+test("Im Fenster der Belegliste füllt das PDF einer E-Rechnung die Höhe wie jedes PDF", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gehe(page, "/belege?suche=erechnung-anzeige");
+  await page.getByRole("button", { name: new RegExp(`^Vorschau von .*RE-ANZEIGE-1|^Vorschau von ${NAMEN[0]}`) }).click();
+  const fenster = page.getByRole("dialog");
+  await fenster.getByRole("button", { name: "PDF", exact: true }).click();
+  await expect(fenster.getByRole("img", { name: "Seite 1" })).toBeVisible();
+  expect((await fenster.locator(".beleg-ansicht").boundingBox())!.height).toBeGreaterThan(600);
+});
+
 test("Reines XML am Handy, hell und dunkel, ohne Umschalter", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await oeffnen(page, NAMEN[1]);
