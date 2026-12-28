@@ -463,7 +463,7 @@ Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade`
 haben-db: In /var/lib/postgresql/data/19/docker liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen.
 ```
 
-- **Haben läuft seit dem Upgrade nicht oder ohne Daten:** Lösch den halben Bestand, dann läuft das Upgrade noch einmal. Was seitdem gebucht wurde, geht dabei verloren.
+- **Haben läuft seit dem Upgrade nicht, oder es fehlen Daten:** Lösch den halben Bestand, dann läuft das Upgrade noch einmal. Was seitdem gebucht wurde, geht dabei verloren. Der Ordner heißt wie die Version im Hinweis, hier 19:
 
     ```sh
     # Compose
@@ -477,7 +477,11 @@ haben-db: In /var/lib/postgresql/data/19/docker liegt vermutlich der Rest eines 
     systemctl --user start haben-app
     ```
 
-- **Alle Daten sind da**, etwa weil du danach ein Backup eingespielt hast: Lösch im Container `/var/lib/postgresql/data/19/docker/pg_upgrade_output.d`, dann entfällt der Hinweis.
+- **Alle Daten sind da**, etwa weil du danach ein Backup eingespielt hast: Lösch auf demselben Weg nur `19/docker/pg_upgrade_output.d`, dann entfällt der Hinweis.
+
+In Kubernetes liegt der Ordner unter `/var/lib/postgresql/19`. Lösch ihn im Pod `haben-db-0` und starte den Pod neu; läuft der Pod nicht, häng den Claim `haben-db` dafür in einen Hilfs-Pod ein.
+
+Stammt der halbe Bestand von einer älteren Version als der des Images, startet die Datenbank erst wieder, wenn das geklärt ist.
 
 Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
 
