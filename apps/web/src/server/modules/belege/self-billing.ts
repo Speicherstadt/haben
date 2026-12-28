@@ -229,6 +229,9 @@ async function bookAsDocument(tx: Tx, doc: InvoiceDocument, input: SelfBillingIn
   return created!.id;
 }
 
+/** Wie JSONB es speichert: Aus -0, etwa der gerundeten Steuer eines kleinen Abzugs, wird 0 */
+const asStored = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
 /**
  * Die schon festgeschriebene Gutschrift einer wiederholten Anfrage. Mit geänderten Angaben darf sie nicht wie erledigt aussehen.
  * Verglichen wird die Eingabe, nicht ein neu gebauter Beleg: Kontakt und Firma dürfen sich seitdem geändert haben
@@ -268,8 +271,8 @@ async function repeatedRequest(tx: Tx, id: string, input: SelfBillingInput) {
       input.paymentTermDays,
       input.intro,
       input.note,
-      totals,
-      lines,
+      asStored(totals),
+      asStored(lines),
     ],
   );
   if (!same) throw new SelfBillingError(`Die Gutschrift ist schon als ${number} festgeschrieben, mit den Angaben davor. Du findest sie unter Belege.`);

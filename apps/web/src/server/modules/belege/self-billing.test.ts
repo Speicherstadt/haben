@@ -151,6 +151,14 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     expect(await create(patch, id, "2026-10-03")).toEqual(first);
   });
 
+  it("erkennt die Wiederholung auch, wenn die Steuer eines kleinen Abzugs auf 0 rundet", async () => {
+    const id = crypto.randomUUID();
+    const line = input().lines[0]!;
+    const patch: Partial<Input> = { lines: [line, { ...line, quantity: 1_000, unitPrice: -2, taxRate: 700 }] };
+    const first = await create(patch, id);
+    expect(await create(patch, id)).toEqual(first);
+  });
+
   it("vergibt gleichzeitig keine Nummer doppelt", async () => {
     const numbers = (await Promise.all([create(), create(), create()])).map((row) => row.number);
     expect(numbers.sort()).toEqual(["GS-2026-001", "GS-2026-002", "GS-2026-003"]);
