@@ -36,7 +36,14 @@ Die Umsatzrendite in EÜR-Jahren rechnet ohne Umsatzsteuer und Vorsteuer, denn d
 Darüber weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf dorthin, wo es sich beheben lässt:
 
 - offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege ohne Vorlagegrundlage (nicht abgelegt, nicht in eine Vorlage übernommen) und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
-- „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören.
+- „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören. Als Ende zählt der letzte Auszug oder Umsatz, außerdem:
+    - beim [Abruf](bank-zahlungsdienstleister.md#verbindungen-über-die-api) von Stripe, PayPal und eBay und beim [Abruf von Etsy](bank-zahlungsdienstleister.md#etsy-zahlungsverlauf-über-die-api) der Tag vor dem letzten gelungenen Abruf;
+    - bei [Google Play und dem App Store](bank-zahlungsdienstleister.md#google-play-und-app-store), die nur einmal im Monat buchen, erwartet die BWA den Bericht des letzten abgeschlossenen Monats; im laufenden Monat steht kein Hinweis. Fehlt er, auch weil der Monat keine Verkäufe hatte, erscheint der Hinweis, bis ein späterer Bericht kommt (beim App Store nach gelungenem Abruf höchstens drei Monate lang, siehe unten);
+    - beim App Store zählt zusätzlich, was der Abruf lückenlos an seinen bisherigen Stand anschließend geholt hat. Einen Monat ohne Bericht gibt er nach drei Monaten auf:
+
+        - Der Hinweis kann auch mit Bericht erscheinen, solange der Abruf fehlschlägt oder auf einen älteren Monat ohne Bericht wartet, denn Apples Fiskalmonat kann einige Tage vor dem Monatsende enden.
+        - Wählst du später einen späteren ersten Berichtsmonat, rechnet Haben die Monate davor nicht als geholt: Der Hinweis bleibt, bis ein Bericht eines späteren Monats kommt. Holen lässt sich das Fehlende nur, indem du den ersten Berichtsmonat wieder früher wählst.
+        - Ohne bisherigen Stand (neuer Zugang, andere Vendor-Nummer, Update von einer Version ohne diese Prüfung) gilt der gewählte erste Monat als Anfang; was davor fehlt, erkennt Haben nicht.
 
 Der Knopf **Zu den Belegen** zeigt genau die offenen Belege, die der Hinweis zählt: mit Belegdatum im Zeitraum und ohne Datum, ohne Vorlagegrundlagen.
 

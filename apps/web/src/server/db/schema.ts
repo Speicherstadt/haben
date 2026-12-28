@@ -3303,6 +3303,8 @@ export const textBlocks = pgTable(
     standardFuer: text("standard_fuer", { enum: textBlockStandards }),
     /** Standard nur für Belege dieses Markenprofils (#245), vor dem für alle; null = für alle. Vor dem Löschen des Profils gelöst (markenprofilLoeschen) */
     letterheadProfileId: uuid("letterhead_profile_id").references(() => letterheadProfiles.id),
+    /** Herkunft aus dem Umzug aus sevDesk (GET /TextTemplate, #3775); eine weitere Übernahme legt den Baustein nicht noch einmal an */
+    sevdeskId: text("sevdesk_id").unique(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -5835,6 +5837,11 @@ export const storeConnections = pgTable(
     ciphertext: bytea("ciphertext").notNull(),
     /** Erster Berichtsmonat (Tag 1), den der Abruf noch sucht */
     fetchFrom: date("fetch_from").notNull(),
+    /**
+     * Letzter Tag, bis zu dem der Abruf alle Berichte geholt oder aufgegeben hat, lückenlos von einem früheren Stand an.
+     * Nur der Abruf schreibt ihn (App Store); fetch_from wählt auch die Person und taugt deshalb nicht als Nachweis (#2096)
+     */
+    coveredTo: date("covered_to"),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
     lastError: text("last_error"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

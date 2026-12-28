@@ -120,4 +120,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 63: Eigene Konten auch unter einem Zins- oder Privatkonto (#3593), mit derselben Folge für ältere Instanzen wie bei 62.
 // 64: Bestellung und Vertrag am Kontakt als Vorgabe für neue Belege (buyerOrderReference, contractReference, #688). Eine ältere Datei
 // hat sie nicht; ihre Kontakte bekommen keine (contactSchema in stammdaten/contact-input.ts, die Felder sind optional).
-export const SETTINGS_EXPORT_VERSION = 64;
+// 65: Herkunft aus dem Umzug aus sevDesk am Textbaustein (sevdeskId, #3775). Bei älteren Dateien bleibt die Kennung leer
+// (herkunftTextbaustein in stammdaten/uebernahme.ts).
+export const SETTINGS_EXPORT_VERSION = 65;
