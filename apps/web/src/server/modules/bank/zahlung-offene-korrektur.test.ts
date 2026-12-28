@@ -63,6 +63,22 @@ describe.skipIf(!testDatabaseUrl)("Zahlung bei offener Korrektur (Postgres, #396
     expect(await genannt()).toEqual([]);
   }, 60_000);
 
+  it.each(FAELLE.filter((f) => f.weg === "bank"))(
+    "$kontenrahmen/$versteuerung: Storno vor der Verrechnung nimmt genau die gezahlten Anteile zurück",
+    async ({ kontenrahmen, versteuerung, leistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id } = await offeneKorrektur(u, leistung);
+      await zahle(id, REST, "2026-09-11");
+      const storno = await u.invoices.cancelInvoice(actor, id, "2026-09-14");
+      await zahle(storno.id, -REST, "2026-09-15");
+      expect(await kennzahlen(9)).toEqual({ kz81: 0, tax81: 0, kz86: 0, tax86: 0 });
+      expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+      expect(await einnahmen()).toEqual({});
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
+
   it("wechselt beim Überschreiten des Rests zur vollen Rechnung und berichtigt erst mit der Erstattung", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
     const { id, korrektur } = await offeneKorrektur(u);
