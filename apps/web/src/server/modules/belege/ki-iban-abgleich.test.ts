@@ -143,6 +143,25 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     expect(doc).toMatchObject({ extractedBy: "ki", statedGross: null, extraction: { girocode: { amount: 10_000_000_001 } } });
   });
 
+  it("bewahrt den Code beim Neuerfassen und erneuten KI-Lesen, ohne eine alte KI-IBAN mitzunehmen", async () => {
+    const { supplierSuggestion } = await import("./lieferantenvorschlag.ts");
+    const { girocodeVorschlag } = await import("./girocode-vorschlag.ts");
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    service.reply(() => ({ body: completion(JSON.stringify(antwort(ANDERE_IBAN, null))) }));
+    const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE) });
+    await sql`update documents set supplier_contact_id = ${contactId} where id = ${id}`;
+    await documents.bookDocument(actor, id);
+    await cancellation.cancelDocument(actor, id, { reason: "Falsche Kategorie" }, "2026-10-05");
+    const neu = await cancellation.reenterDocument(actor, id);
+    const doc = (await documents.getDocument(neu))!.document;
+    expect(await girocodeVorschlag(doc)).toMatchObject({ text: "Kunde 4711", iban: GELESENE_IBAN });
+    expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ geleseneIban: ANDERE_IBAN });
+    service.reply(() => ({ body: completion(JSON.stringify(antwort(null, null))) }));
+    await (await documents.reextractQueued(actor, neu)).work;
+    expect(await supplierSuggestion(neu)).toMatchObject({ iban: { source: "girocode", iban: GELESENE_IBAN } });
+    expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ geleseneIban: GELESENE_IBAN, ausGirocode: true });
+  });
+
   it("behält die KI-Werte und zeigt die Widersprüche zum GiroCode auch bei bekannter KI-IBAN", async () => {
     service.reply(() => ({ body: completion(JSON.stringify(antwort(KONTAKT_IBAN, null))) }));
     const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE) });

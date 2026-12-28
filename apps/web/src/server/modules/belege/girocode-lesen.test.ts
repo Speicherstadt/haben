@@ -93,6 +93,12 @@ describe.skipIf(!testDatabaseUrl)("GiroCode am Beleg ohne KI (#4305)", () => {
     }
   });
 
+  it("schlägt auch das eigene Konto mit abweichendem Kontoinhaber nicht vor", async () => {
+    await sql`update company set iban = ${RECHNUNG_IBAN}, kontoinhaber = ${vorschlag.name} where id = 1`;
+    const { id } = await documents.uploadDocument(actor, { filename: "eigen.pdf", bytes: qrPdf(GIROCODE) });
+    expect((await documents.getDocument(id))?.document).toMatchObject({ statedGross: null, extraction: null });
+  });
+
   it("ignoriert fremde Codes und überspringt mittlere Seiten", async () => {
     const { id } = await documents.uploadDocument(actor, { filename: "fremd.pdf", bytes: qrPdf(link, GIROCODE, "PAY:EUR119.90") });
     expect((await documents.getDocument(id))?.document).toMatchObject({ statedGross: null, extraction: null });
