@@ -54,6 +54,22 @@ describe.skipIf(!testDatabaseUrl)("Sperrfolge mit eigenem Konto (Postgres, #3593
     expect(await u.sql`select id from allocations`).toHaveLength(0);
   });
 
+  it.each(FAELLE)(
+    "$art in einer Aufteilung aufheben: wartet und gelingt, auch wenn das Konto danach archiviert ist",
+    async ({ account, parentCategory, teil }) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await konto(account, parentCategory);
+      const parts = [
+        { kind: "gebuehren" as const, amount: -1_00 },
+        { ...teil(id), amount: -9_00 },
+      ];
+      await u.bank.allocateSplit(actor, { transactionId: await umsatz(u, -10_00), parts });
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations limit 1`;
+      expect(await gegenArchivieren(id, () => u.bank.reverseAllocation(actor, zuordnung!.id, "2026-12-01"))).toMatchObject({ status: "fulfilled" });
+      expect(await u.sql`select id from allocations where reverses_id is not null`).toHaveLength(2);
+    },
+  );
+
   it.each(FAELLE)("$art beim Bestätigen mehrerer Vorschläge: ebenso", async ({ account, parentCategory, teil }) => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const id = await konto(account, parentCategory);
