@@ -232,7 +232,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     label: "Fremdrechnungen einliefern",
     kurz: "Fremdrechnungen",
     zeilenLabel: "Rechnungen: Fremdsystem",
-    hint: "Liefert Ausgangsrechnungen und Stornos aus einem Fremdsystem ein; übernommen und gebucht wird in Haben. Liest alle Einträge zum Übernehmen mit Dateiname und Stand, auch die aus Postfach und Belegen, außerdem die nächste Rechnungsnummer und die letzte in Haben vergebene mit Datum, je Jahr, beim Zähler je Kunde für einzelne Kunden.",
+    hint: "Liefert Ausgangsrechnungen und Stornos aus einem Fremdsystem ein; übernommen und gebucht wird in Haben. Liest alle Einträge zum Übernehmen mit Dateiname und Stand, auch die aus Postfach, Belegen und dem Hochladen, außerdem die nächste Rechnungsnummer und die letzte in Haben vergebene mit Datum, je Jahr, beim Zähler je Kunde für einzelne Kunden.",
   },
   {
     scope: "rechnungen:vorlagen-anlegen",

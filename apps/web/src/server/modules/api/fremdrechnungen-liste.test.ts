@@ -89,6 +89,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /api/v1/rechnungen/extern (Postg
     });
   });
 
+  it("sortiert nach dem Zeitpunkt, auch wenn die IDs anders herum liegen", async () => {
+    const zeilen = [
+      ["00000000-0000-4000-8000-000000000001", "2026-12-03T08:00:00Z"],
+      ["00000000-0000-4000-8000-000000000002", "2026-12-01T08:00:00Z"],
+      ["00000000-0000-4000-8000-000000000003", "2026-12-02T08:00:00Z"],
+    ] as const;
+    for (const [id, createdAt] of zeilen) await sql`update inbox_outgoing set id = ${id} where id = ${await eintrag(id, "api", createdAt)}`;
+
+    const { json } = await get(await token(), "/rechnungen/extern");
+
+    expect(json.data.map((e) => e.id)).toEqual([zeilen[0][0], zeilen[2][0], zeilen[1][0]]);
+  });
+
   it("grenzt nach status und herkunft ein, total zählt die Treffer", async () => {
     const offenApi = await eintrag("a", "api");
     const offenMail = await eintrag("b", "email");
