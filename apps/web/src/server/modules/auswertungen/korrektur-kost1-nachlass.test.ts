@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import * as korrekturen from "../bank/rest-nach-korrekturen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -20,8 +21,7 @@ describe.skipIf(!testDatabaseUrl)("Nachlass ohne Kostenstelle, Umsatzsteuer je K
 
   /*
    * „PV“ 1.000,00 € zu 19 % und 1.000,00 € zu 7 %, „LEHRE“ 100,00 € zu 7 %, Nachlass 50,00 € zu 7 %: 2.313,50 €. Die Korrektur nimmt „PV“
-   * 595,00 € zurück, bezahlt sind 1.718,50 €. Die Zahlung behält die Sätze der Rechnung, das sind 195,73 € Umsatzsteuer: „LEHRE“ hat 107,00 €
-   * zu 7 % (7,00 €), der Nachlass −53,50 € (−3,50 €), der Rest ist „PV“.
+   * 595,00 € zurück. „PV“ trägt noch 95,00 € und 70,00 € Steuer, „LEHRE“ 7,00 €, der Nachlass −3,50 €.
    */
   const siebenPv: Position = { ...PV, satz: 700 };
   const siebenLehre: Position = { ...LEHRE, satz: 700 };
@@ -42,15 +42,14 @@ describe.skipIf(!testDatabaseUrl)("Nachlass ohne Kostenstelle, Umsatzsteuer je K
       const id = await mitNachlass[wie]();
       await korrektur(id, [{ ...PV, netto: -50_000 }]);
       await zahle(id, 171_850, "2026-09-20");
-      expect((await steuer()).faellig).toEqual({ PV: 19_223, LEHRE: 700, ohne: -350 });
+      expect((await steuer()).faellig).toEqual({ PV: 16_500, LEHRE: 700, ohne: -350 });
     },
     60_000,
   );
 
   /*
    * „PV“ 1.190,00 € zu 19 %, „LEHRE“ 535,00 € zu 7 %, Nachlass 119,00 € zu 19 % verrechnet. „LEHRE“ gehen 53,50 € ab, bezahlt sind 1.552,50 €:
-   * 1.035,33 € zu 19 % und 517,17 € zu 7 %. „LEHRE“ hat 481,50 € zu 7 % (31,50 €). Zu 19 % fehlen 35,67 €, das trifft
-   * „PV“, die dafür den Rest zu 7 % bekommt: 1.154,33 € und 35,67 € (184,31 € + 2,33 €). Der Nachlass zählt ganz: −119,00 € (−19,00 €).
+   * 1.071,00 € zu 19 % (190,00 € „PV“ abzüglich 19,00 € Nachlass) und 481,50 € zu 7 % (31,50 € „LEHRE“).
    */
   it.each(FORMEN)(
     "$rechtsform, $kontenrahmen/ist: Der Nachlass mindert zuerst zu seinem Satz",
@@ -60,31 +59,30 @@ describe.skipIf(!testDatabaseUrl)("Nachlass ohne Kostenstelle, Umsatzsteuer je K
       await verrechne(id, await korrektur(id, [{ netto: -10_000, satz: 1900 }]), 11_900);
       await korrektur(id, [{ ...siebenLehre, netto: -5_000 }]);
       await zahle(id, 155_250, "2026-09-20");
-      expect((await steuer()).faellig).toEqual({ PV: 18_664, LEHRE: 3_150, ohne: -1_900 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_000, LEHRE: 3_150, ohne: -1_900 });
     },
     60_000,
   );
 
   /*
    * „PV“ 1.190,00 € und „LEHRE“ 119,00 € zu 19 %, „LEHRE“ und ohne Kostenstelle je 107,00 € zu 7 %, Nachlass 59,50 € zu 19 %: 1.463,50 €. Die
-   * 7 % sind ganz zurückgenommen, bezahlt sind 1.249,50 €: 1.066,79 € zu 19 % und 182,71 € zu 7 %. Davon behält „LEHRE“ ihre 91,36 €; die
-   * anderen 91,35 € bekommt nicht der Nachlass, sondern wer zu 19 % etwas berechnet hat, 1.190,00 € „PV“ und bei „LEHRE“ noch 27,64 €.
-   * „LEHRE“: 93,43 € zu 7 % und 25,57 € zu 19 % (6,11 € + 4,08 €), Nachlass: −59,50 € zu 19 % (−9,50 €), der Rest ist „PV“.
+   * 7 % sind ganz zurückgenommen. „PV“ trägt 190,00 € Steuer, „LEHRE“ 19,00 € und der Nachlass −9,50 €.
    */
   it.each(FORMEN)(
-    "$rechtsform, $kontenrahmen/ist: Der Nachlass bleibt bei seinem Satz, auch wenn ohne Kostenstelle schon etwas zu einem anderen bezahlt ist",
+    "$rechtsform, $kontenrahmen/ist: Der Nachlass bleibt bei seinem Satz, auch wenn die Korrektur den anderen ganz zurücknimmt",
     async (fall) => {
       await alsFirma(fall);
       const siebenOhne: Position = { ...OHNE, satz: 700 };
       const id = await rechnung([PV, LEHRE, siebenLehre, siebenOhne, { netto: -5_000, satz: 1900 }]);
       await korrektur(id, [minus(siebenLehre), minus(siebenOhne)]);
       await zahle(id, 124_950, "2026-09-20");
-      expect((await steuer()).faellig).toEqual({ PV: 18_159, LEHRE: 1_019, ohne: -950 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_000, LEHRE: 1_900, ohne: -950 });
     },
     60_000,
   );
 
   /*
+   * Altfälle vor #3962 mit Zahlungen nach dem vollen Mix, die bei einzelnen Sätzen zu viel oder zu wenig tragen.
    * Wer den Nachlass trägt, hat zu einem anderen Satz auch eine eigene Position. Zu jedem Satz zählt zuerst das Entgelt, der Nachlass also zu
    * seinem Satz und die Position zu ihrem. Nur bezahlte Umsatzsteuer: Umsatzsteuer der Rechnung × bezahlt / Rechnung.
    */
@@ -164,11 +162,14 @@ describe.skipIf(!testDatabaseUrl)("Nachlass ohne Kostenstelle, Umsatzsteuer je K
     },
   ];
   it.each(FORMEN.flatMap((fall) => EIGENE_POSITION.map((ablauf) => ({ ...fall, ...ablauf }))))(
-    "$rechtsform, $kontenrahmen/ist, $was: Der Nachlass zählt zu seinem Satz",
+    "Altfall, $rechtsform, $kontenrahmen/ist, $was: Der Nachlass zählt zu seinem Satz",
     async ({ zeilen, zurueck, zahlt, je, was: _, ...fall }) => {
       await alsFirma(fall);
       const id = await rechnung(zeilen);
       for (const positionen of zurueck) await korrektur(id, positionen);
+      // Nur die Zahlung wie vor #3962 buchen. Die Prüfung der Kostenstellen bleibt dieselbe.
+      using alt = vi.spyOn(korrekturen, "nachOffenenKorrekturen");
+      alt.mockImplementation((mix) => mix);
       await zahle(id, zahlt, "2026-09-20");
       expect((await steuer()).faellig).toEqual(je);
     },

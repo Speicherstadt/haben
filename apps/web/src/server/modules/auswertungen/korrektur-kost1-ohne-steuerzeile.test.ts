@@ -272,8 +272,8 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   /*
-   * Die Korrektur ist beim Bezahlen schon abgezogen. Nach dem Skonto sind 1.071,00 € zu 19 % und 180,00 € zu 0 % offen, von den
-   * 1.201,00 € entfallen darum 172,81 € auf 0 %. „LEHRE“ stehen 90,00 € zu und ohne Kostenstelle 40,00 €, der Rest füllt „PV“ auf (#4268).
+   * Die Korrektur ist beim Bezahlen schon abgezogen. Von den 180,00 € zu 0 % nach Skonto gehen noch 50,00 € ab.
+   * Es bleiben 90,00 € für „LEHRE“ und 40,00 € ohne Kostenstelle (#3962).
    */
   it.each(IST)(
     "$kontenrahmen/$versteuerung: Skonto, Korrektur selbst abgezogen, jede Kostenstelle hat am Ende ihr Entgelt",
@@ -285,13 +285,13 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
       await zahle(id, 120_100, "2026-09-12");
       await verrechne(id, korrektur, 5_000);
       await zahle(await beleg([{ ...PV, netto: -5_000 }], "2026-10-01", id), -5_950, "2026-10-06");
-      expect(await jeBetrieb("kz87")).toEqual({ PV: 4_281, LEHRE: 9_000, "Ohne KOST1": 4_000, Voranmeldung: 17_281 });
+      expect(await jeBetrieb("kz87")).toEqual({ LEHRE: 9_000, "Ohne KOST1": 4_000, Voranmeldung: 13_000 });
     },
     60_000,
   );
 
-  // Von der Korrektur über 100,00 € sind 25,00 € ausgebucht, 75,00 € selbst abgezogen: Von 1.315,00 € entfallen 189,21 € auf 0 %.
-  // „LEHRE“ stehen noch 25,00 € zu und ohne Kostenstelle 100,00 €, der Rest füllt „PV“ auf
+  // Von der Korrektur über 100,00 € sind 25,00 € ausgebucht, 75,00 € selbst abgezogen: Es bleiben zu 0 %
+  // 25,00 € für „LEHRE“ und 100,00 € ohne Kostenstelle.
   it.each(IST)(
     "$kontenrahmen/$versteuerung: Ausbuchung auf der Korrektur, der Rest selbst abgezogen",
     async (fall) => {
@@ -302,7 +302,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
       await zahle(id, 131_500, "2026-09-15");
       await verrechne(id, korrektur, 7_500);
       await zahle(await beleg([{ ...PV, netto: -5_000 }], "2026-10-01", id), -5_950, "2026-10-06");
-      expect(await jeBetrieb("kz87")).toEqual({ PV: 6_421, LEHRE: 2_500, "Ohne KOST1": 10_000, Voranmeldung: 18_921 });
+      expect(await jeBetrieb("kz87")).toEqual({ LEHRE: 2_500, "Ohne KOST1": 10_000, Voranmeldung: 12_500 });
     },
     60_000,
   );

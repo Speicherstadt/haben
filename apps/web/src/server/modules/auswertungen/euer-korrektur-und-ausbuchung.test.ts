@@ -85,8 +85,8 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
   const FAELLE = [
     // 1.000,00 € / 190,00 € minus Skonto 30,00 € / 5,70 €
     { fall: "1: Skonto, verrechnet, Rest bezahlt", ablauf: skontoVorVerrechnung, soll: [97_000, 18_430], ist: [97_000, 18_430] },
-    // 1.000,00 € / 190,00 € minus Skonto 5,90 € / 1,12 €. Ist meldet die Zahlungen, die Berichtigung der ersten fehlt dort (#3889)
-    { fall: "2: Teilzahlung, Skonto, Rest bezahlt, verrechnet", ablauf: verrechnetNachRestzahlung, soll: [99_410, 18_888], ist: [100_335, 17_963] },
+    // 1.000,00 € / 190,00 € minus Skonto 5,90 € / 1,12 €. Die letzte Zahlung berücksichtigt die offene Korrektur (#3962).
+    { fall: "2: Teilzahlung, Skonto, Rest bezahlt, verrechnet", ablauf: verrechnetNachRestzahlung, soll: [99_410, 18_888], ist: [99_410, 18_888] },
     // 1.000,00 € / 190,00 € minus Ausfall 500,00 € / 95,00 €
     { fall: "3: Teilzahlung, Rest fällt aus, verrechnet", ablauf: verrechnetNachAusfall, soll: [50_000, 9_500], ist: [50_463, 9_037] },
     { fall: "4: Teilzahlung, verrechnet, Rest fällt aus", ablauf: verrechnetVorAusfall, soll: [50_000, 9_500], ist: [50_463, 9_037] },
@@ -169,9 +169,9 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     it.each(VERSTEUERUNG)("%s: Fällt im neuen Jahr eine aufgehobene Zahlung aus, bleibt das alte, wie es war", async (versteuerung) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
       const id = await rechnung(undefined, "2025-11-03");
-      const korrekturId = await korrektur(id, "2025-11-20");
       await zahle(id, 107_100, "2025-12-01");
       await zahle(id, 11_900, "2025-12-02");
+      const korrekturId = await korrektur(id, "2025-12-03");
       await verrechne(id, korrekturId, 10_700, "2025-12-05");
       const bezahlt = await einnahmen(2025);
       const [entgelt, ust] = versteuerung === "soll" ? [100_000, 19_000] : [100_925, 18_075];

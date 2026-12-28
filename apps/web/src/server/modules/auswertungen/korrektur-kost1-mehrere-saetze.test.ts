@@ -4,9 +4,8 @@ import { FAELLE, kost1Korrektur, type Position } from "./test-kost1-korrektur.ts
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
 /*
- * Rechnungen mit mehreren Steuersätzen, die der Kunde nach einer Korrektur ohne sie bezahlt (#4268). Was zu einem Satz fehlt, gibt zuerst
- * ab, wem zu einem anderen schon mehr als ihr Entgelt zugefallen ist, und behält das dafür. Zu einem Satz, zu dem nichts bezahlt ist,
- * bleibt nichts stehen. Die Zahlung teilt sich wie die Rechnung, die Beträge unten sind brutto.
+ * Steuer je Kostenstelle bei zwei und drei Steuersätzen (#4268). Zieht der Kunde die Korrektur ab, zählt schon vor der
+ * Verrechnung der verbleibende Mix (#3962). Bei einem neuen Steuersatz bleibt es bis zur Verrechnung beim alten Mix.
  */
 describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzsteuer je Kostenstelle nach einer Korrektur (Postgres)", () => {
   const u = umgebung();
@@ -21,28 +20,25 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
   };
 
   const ABLAEUFE = [
-    // 1.208,72 € zu 19 %, 543,42 € zu 7 %, 507,87 € zu 0 %. Zu viel sind 18,72 € zu 19 % („PV“) und die 0 % („LEHRE“), zu 7 % fehlen 526,58 €.
-    // „PV“ gibt dort nur 18,72 € ab, nicht so viel, wie ihr von den 19 % zugefallen ist: 2,99 € + 33,78 €. „LEHRE“: 190,00 € + 1,77 €
+    // „PV“ bleibt nur die Hälfte der 7 %. „LEHRE“ behält die andere Hälfte und die 19 %.
     {
-      was: "ein Satz kaum zu viel bezahlt, „PV“ zu 19 % zurück",
+      was: "„PV“ zu 19 % und „LEHRE“ zu 0 % zurück",
       zeilen: [pos("PV", 1900, 100_000), pos("LEHRE", 1900, 100_000), pos("PV", 700, 50_000), pos("LEHRE", 700, 50_000), pos("LEHRE", 0, 100_000)],
       zurueck: [[pos("PV", 1900, -100_000), pos("LEHRE", 0, -100_000)]],
       zahlt: 226_000,
-      je: { PV: 3_677, LEHRE: 19_177 },
+      je: { PV: 3_500, LEHRE: 22_500 },
     },
-    // 611,76 € zu 19 %, 550,07 € zu 7 %, 1.028,17 € zu 0 %. Zu viel sind die 7 % („LEHRE“) und 28,17 € zu 0 % („PV“). „PV“ hat 566,83 € zu
-    // 19 % (90,50 €), „LEHRE“ 44,93 € zu 19 % und die 7 % (7,17 € + 35,99 €)
+    // Zu 19 % bleiben je 500,00 €, die Position zu 7 % entfällt.
     {
-      was: "ein Satz kaum zu viel bezahlt, „PV“ zu 0 % zurück",
+      was: "„PV“ zu 0 % und „LEHRE“ zu 7 % zurück",
       zeilen: [pos("PV", 1900, 50_000), pos("LEHRE", 1900, 50_000), pos("LEHRE", 700, 100_000), pos("PV", 0, 100_000), pos("LEHRE", 0, 100_000)],
       zurueck: [[pos("LEHRE", 700, -100_000), pos("PV", 0, -100_000)]],
       zahlt: 219_000,
-      je: { PV: 9_050, LEHRE: 4_316 },
+      je: { PV: 9_500, LEHRE: 9_500 },
     },
-    // Zu viel sind 818,84 € zu 0 %, je 409,42 € bei „PV“ und „LEHRE“; zu 19 % fehlen 431,16 €, zu 7 % 387,68 €. „LEHRE“ kann nur zu 19 % abgeben,
-    // „PV“ gibt darum dort 21,74 € und die 7 % ab: 186,53 € + 44,64 €. „LEHRE“ hat 780,58 € zu 19 %, ohne Kostenstelle bleibt alles
+    // Die Positionen zu 0 % entfallen. „PV“ trägt 190,00 € und 70,00 €, „LEHRE“ 190,00 € und ohne Kostenstelle bleiben 70,00 €.
     {
-      was: "zu 7 % kann „LEHRE“ nichts abgeben",
+      was: "0 % entfällt bei beiden Kostenstellen",
       zeilen: [
         pos("PV", 1900, 100_000),
         pos("LEHRE", 1900, 100_000),
@@ -53,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
       ],
       zurueck: [[pos("PV", 0, -50_000), pos("LEHRE", 0, -50_000)]],
       zahlt: 452_000,
-      je: { PV: 23_117, LEHRE: 12_463, ohne: 7_000 },
+      je: { PV: 26_000, LEHRE: 19_000, ohne: 7_000 },
     },
     // Alles ist zu 19 % bezahlt. „PV“ stehen 1.070,00 € zu (170,84 €), ohne Kostenstelle 238,00 € − 53,50 € = 184,50 € (29,46 €)
     {
@@ -93,9 +89,8 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
   );
 
   /*
-   * „LEHRE“ nimmt 1.500,00 € zu 0 % zurück. Bezahlt sind 1.688,68 € zu 19 %, 911,03 € zu 7 % und 1.064,29 € zu 0 %. „LEHRE“ gibt dafür zu 19 %
-   * die fehlenden 691,32 € ab (498,68 €, 79,62 €); zu 7 % fehlen „PV“ 310,81 € und ohne Kostenstelle 62,16 €: 190,00 € + 49,67 € und 9,93 €.
-   * Danach gehen 21,40 € zu 7 % ohne Kostenstelle zurück und werden erstattet (1,40 €). Die anderen ändern sich nicht.
+   * „LEHRE“ nimmt 1.500,00 € zu 0 % zurück. „PV“ behält 190,00 € und 70,00 €, „LEHRE“ 190,00 €.
+   * Von den 200,00 € ohne Kostenstelle werden 20,00 € netto zu 7 % erstattet. Die Steuer sinkt von 14,00 € auf 12,60 €.
    */
   it.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Eine zweite Korrektur ohne Kostenstelle verschiebt nichts zwischen „PV“ und „LEHRE“",
@@ -110,9 +105,9 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
       ]);
       await korrektur(id, [pos("LEHRE", 0, -150_000)]);
       await zahle(id, 366_400, "2026-09-20");
-      expect((await steuer()).faellig).toEqual({ PV: 23_967, LEHRE: 7_962, ohne: 993 });
+      expect((await steuer()).faellig).toEqual({ PV: 26_000, LEHRE: 19_000, ohne: 1_400 });
       await zahle(await korrektur(id, [pos(undefined, 700, -2_000)]), -2_140, "2026-09-25");
-      expect((await steuer()).faellig).toEqual({ PV: 23_967, LEHRE: 7_962, ohne: 853 });
+      expect((await steuer()).faellig).toEqual({ PV: 26_000, LEHRE: 19_000, ohne: 1_260 });
     },
     60_000,
   );
@@ -122,17 +117,17 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
    * zurück und wird erstattet. Danach hat jede Kostenstelle brutto schon ihr Entgelt: Die andere behält ihre Umsatzsteuer.
    */
   const UMGESTELLT = [
-    // 1.126,81 € zu 19 % und 1.013,19 € zu 7 %. „PV“ hat 1.070,00 € zu 19 %, „LEHRE“ 56,81 € zu 19 % und die 7 %. Danach „PV“ −535,00 € zu 7 % (−35,00 €)
+    // Je 1.000,00 € zu 7 %. Die Erstattung von 535,00 € nimmt bei „PV“ 35,00 € zurück.
     {
       was: "„PV“ auf 7 % umgestellt, davon die Hälfte zurück",
       zeilen: [pos("PV", 1900, 100_000), pos("LEHRE", 700, 100_000)],
       erste: [pos("PV", 1900, -100_000), pos("PV", 700, 100_000)],
       abzug: 12_000,
       zahlt: 214_000,
-      davor: { PV: 17_084, LEHRE: 7_535 },
+      davor: { PV: 7_000, LEHRE: 7_000 },
       zweite: [pos("PV", 700, -50_000)],
       erstattet: 53_500,
-      danach: { PV: 13_584, LEHRE: 7_535 },
+      danach: { PV: 3_500, LEHRE: 7_000 },
     },
     // 1.725,61 € zu 19 %, 1.034,39 € zu 7 %. „LEHRE“ hat 535,61 € zu 19 % und die 7 % (85,52 € + 67,67 €), auch nach −500,00 € zu 0 %
     {

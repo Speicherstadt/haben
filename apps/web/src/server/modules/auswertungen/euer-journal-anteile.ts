@@ -211,8 +211,8 @@ function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | und
  * Erfasste; eine Gegenbuchung hebt genau ihre ursprünglichen Anteile auf. Verrechnungen wirken wie eine Zahlung ohne Geld: Sie
  * nehmen das Entgelt der Gegenrechnung an ihrer Stelle in der Reihenfolge der Buchungen aus dem Mix (#877).
  *
- * Ab der ersten Korrektur zählen Ausbuchungen und Zahlungen, wie sie gebucht sind (#3907, #3962). Schon vor der Verrechnung
- * kann der gespeicherte Anteil die verbleibenden Entgelte tragen. Ältere Zahlungen behalten ihre Aufteilung.
+ * Nach Korrektur und Ausbuchung, bei Soll schon mit der Verrechnung, zählen die gespeicherten Anteile (#3907).
+ * Bei offener Korrektur kann eine Zahlung schon vorher die verbleibenden Entgelte tragen (#3962).
  *
  * Bei Soll meldet die Voranmeldung Rechnung, Korrektur und Ausbuchung, nicht die Zahlungen. Tragen Zahlungen von vor der
  * Verrechnung noch die Sätze der vollen Rechnung, wichen die Einnahmen davon ab. Solange die Rechnung erledigt ist, gilt deshalb
@@ -261,7 +261,7 @@ export function rechnungsAnteile(
     // Passen beide je Steuersatz, gilt die Zahlung: Dann weicht nur die Kostenstelle ab. Ohne gespeicherten Anteil gilt das Storno.
     if (gezahlt) moeglich[b.anteile ? "unshift" : "push"](verteiltAuf(gezahlt));
     const vorlagen = vorlagenFuer(rest, sicht.rest([]), bisher);
-    const nachBuchung = wieGebucht ? standWieGebucht(kr, vorlagen, bisher, betrag, b.anteile) : undefined;
+    const nachBuchung = wieGebucht || b.offeneKorrektur ? standWieGebucht(kr, vorlagen, bisher, betrag, b.anteile) : undefined;
     if (nachBuchung) moeglich.push(nachBuchung);
     const eigen = naechster(
       kr,

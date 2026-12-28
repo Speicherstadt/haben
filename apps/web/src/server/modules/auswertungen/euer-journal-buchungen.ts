@@ -39,6 +39,8 @@ export interface Buchung {
   anteile?: readonly TaxShare[];
   /** Ausgleich einer Rechnung: der Zeitpunkt seines Schritts; eine Zahlung und der mit ihr ausgebuchte Rest haben denselben */
   schritt?: string;
+  /** Bei ihrer Buchung stand eine Korrektur offen. Der Zahlungsanteil kann sie schon berücksichtigen (#3962). */
+  offeneKorrektur?: boolean;
   /** Datum im Journal, wenn die EÜR die Buchung an einem anderen Tag zählt (verschobeneBuchungen); sonst gleich `date` */
   buchungsdatum?: string;
 }

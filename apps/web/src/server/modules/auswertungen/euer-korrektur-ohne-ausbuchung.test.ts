@@ -6,7 +6,7 @@ import { LEISTUNG, speichereAnteile, zweiSaetze } from "./test-zwei-saetze.ts";
 
 /*
  * Eine Korrektur, nach der Zahlung verrechnet, ohne Skonto oder Forderungsausfall (#3907): Bei Soll meldet die Voranmeldung
- * Rechnung und Korrektur, also 1.000,00 € / 190,00 €. Die Zahlung davor trägt noch beide Sätze der Rechnung (1.009,25 € / 180,75 €);
+ * Rechnung und Korrektur, also 1.000,00 € / 190,00 €. Eine Zahlung vor der Korrektur trägt beide Sätze (1.009,25 € / 180,75 €);
  * die EÜR berichtigt sie, sobald die Rechnung erledigt ist. Bei Ist melden die Zahlungen, es bleibt bei ihrer Aufteilung.
  */
 
@@ -27,11 +27,11 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
     await u.bank.reverseAllocation(actor, zuordnung!.id, date);
   }
 
-  /** 1.190,00 € bezahlt, dann gleicht die Korrektur den Rest aus */
+  /** Vor der Korrektur 1.190,00 € bezahlt, dann verrechnet. Die Zahlung bei offener Korrektur prüft #3962. */
   async function bezahltDannVerrechnet(angaben?: typeof LEISTUNG) {
     const id = await rechnung(angaben);
-    const korrekturId = await korrektur(id);
     const zahlung = await zahle(id, 119_000, "2026-10-06");
+    const korrekturId = await korrektur(id, "2026-10-10");
     const verrechnung = await verrechne(id, korrekturId, 10_700, "2026-11-02");
     return { id, korrekturId, zahlung, verrechnung };
   }
@@ -72,12 +72,12 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
   }
 
   const FAELLE = [
-    { fall: "1: bezahlt, dann verrechnet", ablauf: bezahltDannVerrechnet, soll: [100_000, 19_000], ist: [100_925, 18_075] },
+    { fall: "1: bezahlt, dann korrigiert und verrechnet", ablauf: bezahltDannVerrechnet, soll: [100_000, 19_000], ist: [100_925, 18_075] },
     { fall: "2: halb verrechnet, halb erstattet", ablauf: halbVerrechnetHalbErstattet, soll: [100_000, 19_000], ist: [100_463, 18_537] },
     { fall: "3: verrechnet vor der Restzahlung", ablauf: verrechnetVorRestzahlung, soll: [100_000, 19_000], ist: [100_000, 19_000] },
     { fall: "4: erstattet statt verrechnet", ablauf: erstattet, soll: [100_000, 19_000], ist: [100_000, 19_000] },
-    // Von den 7 % bleiben 2,00 € / 0,14 €
-    { fall: "5: zwei Korrekturen", ablauf: zweiKorrekturen, soll: [100_200, 19_014], ist: [101_107, 18_107] },
+    // Ist berücksichtigt die erste Korrektur (193,50 € × 1.192,14 / 1.243,50). Bei Soll bleiben zu 7 % noch 2,00 € / 0,14 €.
+    { fall: "5: zwei Korrekturen", ablauf: zweiKorrekturen, soll: [100_200, 19_014], ist: [100_663, 18_551] },
   ] as const;
 
   it.each(FAELLE.flatMap((fall) => VERSTEUERUNG.flatMap((versteuerung) => RAHMEN.map((rahmen) => ({ ...fall, versteuerung, ...rahmen })))))(
@@ -116,8 +116,8 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
     async ({ versteuerung, alt, neu }) => {
       await firma(u, { kontenrahmen: alt, versteuerung });
       const id = await rechnung(undefined, "2025-11-03");
-      const korrekturId = await korrektur(id, "2025-11-20");
       await zahle(id, 119_000, "2025-12-05");
+      const korrekturId = await korrektur(id, "2025-12-07");
       expect(await einnahmen(2025)).toEqual(WIE_GEZAHLT);
       await firma(u, { kontenrahmen: neu, versteuerung });
       const verrechnung = await verrechne(id, korrekturId, 10_700, "2026-01-15");
@@ -134,8 +134,8 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
   it("soll: Beginnt die Leistung erst im neuen Jahr, berichtigt die Voranmeldung mit ihr, die EÜR schon mit der Verrechnung", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     const id = await rechnung({ serviceFrom: "2026-01-15", serviceTo: "2026-01-31" }, "2025-11-03");
-    const korrekturId = await korrektur(id, "2025-11-20");
     await zahle(id, 119_000, "2025-12-05");
+    const korrekturId = await korrektur(id, "2025-12-07");
     await verrechne(id, korrekturId, 10_700, "2025-12-10");
     // Bis zur Leistung meldet die Voranmeldung die Zahlung: 1.009,25 € / 180,75 €
     expect(await kennzahlen(12, 2025)).toEqual({ kz81: 91_750, tax81: 17_433, kz86: 9_175, tax86: 642 });
@@ -158,8 +158,8 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
     it.each(["SKR03", "SKR04"] as const)("%s/soll: 2025 verrechnet, 2026 aufgehoben und neu gebucht: 2025 bleibt", async (kontenrahmen) => {
       await firma(u, { kontenrahmen, versteuerung: "soll" });
       const id = await rechnung(undefined, "2025-11-03");
-      const korrekturId = await korrektur(id, "2025-11-20");
       await zahle(id, 119_000, "2025-12-05");
+      const korrekturId = await korrektur(id, "2025-12-07");
       const verrechnung = await verrechne(id, korrekturId, 10_700, "2025-12-10");
       expect(await einnahmen(2025)).toEqual(NACH_DER_KORREKTUR);
       await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-01-10", "falsches Datum");
@@ -261,8 +261,8 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
       { netto: 10_000, satz: 700 as const },
     ];
     const id = await beleg(positionen, "2026-09-01", undefined, { variant: "abschlag", advanceType: "anzahlung" });
-    const korrekturId = await korrektur(id);
     await zahle(id, 119_000, "2026-10-06");
+    const korrekturId = await korrektur(id, "2026-10-10");
     await verrechne(id, korrekturId, 10_700, "2026-11-02");
     expect(await einnahmen()).toEqual(WIE_GEZAHLT);
     expect(await gemeldet()).toEqual(WIE_GEZAHLT);

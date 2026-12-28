@@ -1,13 +1,14 @@
 import { istAusbuchung, type Kontenrahmen } from "@haben/core";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { korrekturStaende } from "../bank/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, positionen, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
 /** Je Rechnung ihre Ausgleiche, je Ausgleich seinen Schritt und seinen gespeicherten Anteil an dieser Rechnung */
 async function ausgleichsIds(q: Db | Tx, invoiceIds: string[]) {
   const ids = new Map<string, string[]>();
-  const angaben = new Map<string, Pick<Buchung, "anteile" | "schritt">>();
+  const angaben = new Map<string, Pick<Buchung, "anteile" | "schritt" | "offeneKorrektur">>();
   for (const block of bloecke(invoiceIds)) {
     const rows = await Promise.all(
       [schema.allocations, schema.writeOffs, schema.cashEntries].map((t) =>
@@ -17,9 +18,20 @@ async function ausgleichsIds(q: Db | Tx, invoiceIds: string[]) {
           .where(inArray(t.invoiceId, block)),
       ),
     );
+    // Nur vor der Verrechnung kann schon die Zahlung allein eine offene Korrektur berücksichtigen (#3962).
+    // Ältere Zahlungen nach der Verrechnung bleiben beim damaligen Rest, auch mit überholtem gespeicherten Anteil.
+    const korrekturen = await korrekturStaende(
+      sql`select id, invoice_id, created_at from allocations where invoice_id in ${block} and amount > 0 and tax_shares is not null
+          union all select id, invoice_id, created_at from cash_entries where invoice_id in ${block} and amount > 0 and tax_shares is not null`,
+      q,
+    );
     for (const r of rows.flat()) {
       if (r.invoiceId) anhaengen(ids, r.invoiceId, r.id);
-      angaben.set(r.id, { schritt: r.schritt, anteile: r.anteileZu === r.invoiceId ? (r.anteile ?? undefined) : undefined });
+      angaben.set(r.id, {
+        schritt: r.schritt,
+        anteile: r.anteileZu === r.invoiceId ? (r.anteile ?? undefined) : undefined,
+        offeneKorrektur: korrekturen.get(r.id)?.some((k) => k.offen < 0) ?? false,
+      });
     }
   }
   return { ids, angaben };
@@ -190,8 +202,9 @@ export async function verrechneteRechnungen(q: Db | Tx, ids: string[]): Promise<
 /** Eine Rechnung, deren Einnahmen die EÜR nach einer Korrektur so aufteilt wie die Voranmeldung (#3907) */
 export interface KorrigierteRechnung {
   /**
-   * Ab der ersten gebuchten Korrektur kann schon die Zahlung allein die verbleibenden Entgelte tragen (#3962).
-   * Der gespeicherte Anteil entscheidet. Was davor gebucht ist, behält die frühere Aufteilung.
+   * Ab dieser Position im Audit-Log gibt es eine Korrektur und einen Skonto oder Forderungsausfall, auch einen aufgehobenen; bei
+   * Soll genügt eine Verrechnung. Was davor gebucht ist, rechnet wie ohne, damit es bleibt, wie es war. Melden die Zahlungen, zählt
+   * die Zahlung mit, die den Rest im selben Schritt ausbucht: Ihr Anteil richtet sich schon nach ihm (#4136).
    */
   ab: number;
   /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlungsrechnung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
@@ -231,14 +244,22 @@ async function korrekturenJe(
   return new Map([...korrekturen].map(([id, liste]) => [id, { position: erste(liste), belege: belegeVon.get(id), erstattungen: erstattungenVon.get(id) }]));
 }
 
-/** Unter den Rechnungen mit Zahlung, Ausbuchung oder Verrechnung die, für die KorrigierteRechnung gilt */
+/** Unter den Rechnungen mit Ausbuchung (`ausgleiche`) oder Verrechnung die, für die KorrigierteRechnung gilt */
 export async function korrigierteRechnungen(
   q: Db | Tx,
   ausgleiche: ReadonlyMap<string, Buchung[]>,
   verrechnungen: ReadonlyMap<string, readonly Verrechnung[]>,
   mitKostenstellen = false,
 ): Promise<Map<string, KorrigierteRechnung>> {
-  const korrigiert = await korrekturenJe(q, [...ausgleiche.keys()], mitKostenstellen);
+  /** Je Rechnung die Positionen ihrer ersten Ausbuchung und der ersten Buchung in deren Schritt */
+  const ausgebucht = new Map(
+    [...ausgleiche].flatMap(([id, liste]) => {
+      const erste = liste.find((b) => istAusbuchung(b.kontenrahmen, b.zeilen));
+      const beginn = liste.find((b) => b.schritt === erste?.schritt);
+      return erste ? [[id, { position: erste.position ?? Infinity, schritt: beginn?.position ?? Infinity }] as const] : [];
+    }),
+  );
+  const korrigiert = await korrekturenJe(q, [...ausgebucht.keys()], mitKostenstellen);
   const { invoices: i } = schema;
   const taxes = invoiceTaxReader(q);
   const result = new Map<string, KorrigierteRechnung>();
@@ -248,9 +269,10 @@ export async function korrigierteRechnungen(
     for (const r of await q.select({ id: i.id, issueDate: i.issueDate, correctsId: i.correctsId }).from(i).where(inArray(i.id, block))) {
       const zahlungenMelden = await taxes.paymentsReportVat(r);
       const verrechnet = zahlungenMelden ? [] : (verrechnungen.get(r.id) ?? []).map((v) => v.position);
+      const ausbuchung = ausgebucht.get(r.id)?.[zahlungenMelden ? "schritt" : "position"];
       const { position, ...buchungen } = korrigiert.get(r.id) ?? {};
-      if (position !== undefined || verrechnet.length > 0)
-        result.set(r.id, { ab: Math.min(position ?? Infinity, ...verrechnet), zahlungenMelden, ...buchungen });
+      const beides = position === undefined ? [] : [Math.max(position, ausbuchung!)];
+      if (verrechnet.length + beides.length > 0) result.set(r.id, { ab: Math.min(...verrechnet, ...beides), zahlungenMelden, ...buchungen });
     }
   return result;
 }
