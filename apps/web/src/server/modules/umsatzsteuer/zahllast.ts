@@ -101,7 +101,7 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
     laufendAb: laufend && monthsOfPeriod(laufend)[0]!,
     /**
      * Letzter befreiter Monat des Jahres vor `laufendAb`, wenn die Befreiung unterjährig endete; nicht als Kleinunternehmer:
-     * Selbst geschuldete Steuer steht dann schon im Betrag (`fruehere`), andere fällt nicht an
+     * Selbst geschuldete Steuer steht dann in `fruehere`, soweit der Zeitraum zählt (`voranmeldungenAb`), andere fällt nicht an
      */
     befreitBis:
       (laufend &&

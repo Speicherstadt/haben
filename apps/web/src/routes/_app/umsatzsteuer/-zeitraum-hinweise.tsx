@@ -96,8 +96,8 @@ export function ZeitraumHinweise({ data }: { data: PageData }) {
 /**
  * Ob ein Kleinunternehmer den Zeitraum meldet: `pflichtig` wie bei den Fristen. Schuldet er darin Steuer und ist er trotzdem
  * nicht zu melden, passt er nicht zur Einstellung (`periodProblem` sagt es) oder liegt vor der ersten Voranmeldung aus Haben;
- * „keine Voranmeldung“ stünde dann neben einer Zahllast. Eine gesendete ist zu berichtigen, auch wenn eine Gutschrift die Steuer
- * danach aufhebt
+ * „keine Voranmeldung“ stünde dann neben einer Zahllast. Eine gesendete (`gesendet`, auch im Entwurf ihrer Berichtigung) ist
+ * zu berichtigen, auch wenn eine Gutschrift die Steuer danach aufhebt
  */
 export function KleinunternehmerHinweis({ pflichtig, schuldetSelbst, gesendet }: { pflichtig: boolean; schuldetSelbst: boolean; gesendet: boolean }) {
   if (!pflichtig && (schuldetSelbst || gesendet)) return null;

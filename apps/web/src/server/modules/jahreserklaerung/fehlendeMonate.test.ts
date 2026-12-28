@@ -66,6 +66,12 @@ describe("fehlendeMonate", () => {
     expect(fehlendeMonate(settings, 2025, new Set([7, 8, 9]), bisJuni, imZweitenQuartal)).toEqual([4, 5, 6, 10, 11, 12]);
   });
 
+  it("Kleinunternehmer bis Juni mit solcher Steuer im Mai, Zeitraum erst ab dem Wechsel eingetragen: Der Mai fehlt trotzdem", () => {
+    const bisJuni = ({ month }: VatPeriod) => month <= 6;
+    const imMai = ({ month }: VatPeriod) => month === 5;
+    expect(fehlendeMonate([setting(2025, 7, "vierteljaehrlich")], 2025, KEINE, bisJuni, imMai)).toEqual([5, 7, 8, 9, 10, 11, 12]);
+  });
+
   it("Kleinunternehmer bis Juni ohne solche Steuer, monatlich eingestellt: Seine Monate fehlen nicht", () => {
     const bisJuni = ({ month }: VatPeriod) => month <= 6;
     expect(fehlendeMonate([setting(2025, 1, "monatlich")], 2025, KEINE, bisJuni)).toEqual([7, 8, 9, 10, 11, 12]);

@@ -1,4 +1,4 @@
-import { abzugebenderZeitraum, type SchuldetSelbstImZeitraum, type VatFrequencySetting, type VatPeriod } from "@haben/core";
+import { abzugebenderZeitraum, lastMonthOfPeriod, type SchuldetSelbstImZeitraum, type VatFrequencySetting, type VatPeriod } from "@haben/core";
 
 /**
  * Monate eines Jahres, für die eine Voranmeldung fällig war und in Haben keine gesendet wurde.
@@ -9,6 +9,7 @@ import { abzugebenderZeitraum, type SchuldetSelbstImZeitraum, type VatFrequencyS
  *
  * Als Kleinunternehmer zählen wie bei den Fristen nur Zeiträume mit selbst geschuldeter Steuer, auch bei
  * „befreit“ (`abzugebenderZeitraum`): Die Liquiditätsvorschau zeigt sie einzeln und wartet so lange mit der Abschlusszahlung.
+ * Der Beginn der Tätigkeit grenzt sie nicht ab: Gebuchte Steuer belegt sie, und den Zeitraum trägt mancher erst zum Wechsel ein.
  */
 export function fehlendeMonate(
   settings: readonly VatFrequencySetting[],
@@ -18,10 +19,11 @@ export function fehlendeMonate(
   schuldetSelbst?: SchuldetSelbstImZeitraum,
 ): number[] {
   const beginn = beginnDerTaetigkeit(settings, year);
-  return Array.from({ length: 12 }, (_, i) => i + 1).filter(
-    (m) =>
-      !covered.has(m) && abzugebenderZeitraum(settings, { year, month: m }, kleinunternehmerAm, schuldetSelbst) !== null && (beginn === null || m >= beginn),
-  );
+  return Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => {
+    const zeitraum = abzugebenderZeitraum(settings, { year, month: m }, kleinunternehmerAm, schuldetSelbst);
+    if (covered.has(m) || zeitraum === null) return false;
+    return beginn === null || m >= beginn || kleinunternehmerAm?.(lastMonthOfPeriod(zeitraum)) === true;
+  });
 }
 
 /**

@@ -4,11 +4,11 @@ import { type Todo, WEGEN_EIGENER_STEUER } from "./UebersichtAufgaben.tsx";
 import type { UebersichtDaten } from "./UebersichtKennzahlen.tsx";
 
 /**
- * Hat der Betrieb eine Voranmeldung zu senden? Kleinunternehmer nur, wenn sie im Zeitraum selbst Steuer schulden oder dafür
- * eine frühere überfällig ist (§ 18 Abs. 4a UStG)
+ * Hat der Betrieb eine Voranmeldung zu senden? Kleinunternehmer nur, wenn sie im Zeitraum selbst Steuer schulden
+ * (§ 18 Abs. 4a UStG) oder eine frühere überfällig ist, auch eine aus der Zeit der Regelbesteuerung
  */
 export function sendetVoranmeldung(data: UebersichtDaten): boolean {
-  return !data.kleinunternehmer || data.schuldetSelbst || data.fristenUeberfaellig.some((f) => f.grund !== undefined);
+  return !data.kleinunternehmer || data.schuldetSelbst || data.fristenUeberfaellig.some((f) => f.id.startsWith("ustva-"));
 }
 
 /** Stand der Voranmeldung des Zeitraums und des Steuerkontos für die Übersicht */

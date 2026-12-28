@@ -264,7 +264,9 @@ function VatReturnEditor({
       <div className="grid-main">
         <form ref={pruefung.form} noValidate className="card" onSubmit={speichern} aria-labelledby="kz-heading">
           <h2 id="kz-heading">Kennzahlen</h2>
-          {data.kleinunternehmer && <KleinunternehmerHinweis pflichtig={data.pflichtig} schuldetSelbst={data.schuldetSelbst} gesendet={locked} />}
+          {data.kleinunternehmer && (
+            <KleinunternehmerHinweis pflichtig={data.pflichtig} schuldetSelbst={data.schuldetSelbst} gesendet={locked || current?.berichtigt === true} />
+          )}
           {drift && (
             <div className="banner" role="alert">
               Seit der Übermittlung haben sich die Buchungen dieses Monats geändert. Aus den Buchungen ergäben sich jetzt {describe(computed)}. Prüfe die
