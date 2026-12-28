@@ -217,7 +217,8 @@ Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie 
 | Zeile | Woher | Beispiel |
 | --- | --- | --- |
 | Gewinn | EÜR bzw. steuerlicher Bilanzgewinn des laufenden Jahres bis heute | 40.000 € |
-| Davon 30 % | dein Anteil vom Gewinn, bei Verlust 0 € | 12.000 € |
+| Gewinnanteile aus Gesellschaften, geschätzt | nur, wenn du sie [einträgst](#gewinnanteile-aus-gesellschaften) | – |
+| Davon 30 % | dein Anteil vom Gewinn und den Gewinnanteilen, bei Verlust 0 € | 12.000 € |
 | Gezahlte Vorauszahlungen | Einkommensteuer, Soli und Kirchensteuer für das laufende Jahr, im Bankabgleich als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) zugeordnet | −6.000 € |
 | Noch für die Einkommensteuer | Anteil abzüglich Vorauszahlungen, mindestens 0 € | 6.000 € |
 | Offene Umsatzsteuer | wie beim [Steuerkonto](bank.md#name-und-zweck) in der Übersicht: was von abgegebenen Voranmeldungen offen ist, dazu abgelaufene Zeiträume ohne Voranmeldung nach deinen Buchungen und was eine Berichtigung im Entwurf für den letzten Zeitraum dazubringt | 1.900 € |
@@ -238,6 +239,16 @@ Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht. Dabei 
 - Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier. Bei Kleinunternehmern zählt trotzdem das zuletzt abgelaufene Quartal; frühere ohne Voranmeldung fehlen.
 - Gewerbesteuer rechnet die Karte nicht. Liegt dein Gewerbeertrag über dem [Freibetrag](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen), leg auch dafür zurück.
 - Nachzahlungen für das Vorjahr rechnet die Karte nicht ein. Stehen der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung noch aus, leg auch dafür zurück.
+
+### Gewinnanteile aus Gesellschaften
+
+Bist du neben deinem Einzelunternehmen an einer GbR, OHG oder KG beteiligt, zählt dein Anteil an ihrem Gewinn zu deinem Einkommen, auch wenn sie nichts auszahlt ([§ 15 Abs. 1 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__15.html), bei Freiberuflern über [§ 18 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__18.html)). Trag ihn unter dem Prozentsatz ein: je Gesellschaft eine Bezeichnung und den geschätzten Betrag für das ganze Jahr, einen Verlust mit Minus davor. Das kann nur der Inhaber.
+
+- Die Karte rechnet den Jahresbetrag anteilig bis heute, jeden Monat mit einem Zwölftel, den laufenden nach Tagen. Beispiel zum 30. September bei 40.000 € Gewinn: Von 12.000 € im Jahr zählen 9.000 €, „Davon 30 %“ sind dann 14.700 € statt 12.000 €.
+- Ein Verlust mindert den Betrag, aus dem die Karte deinen Anteil rechnet, höchstens auf 0 €.
+- Im neuen Jahr zählt die Schätzung weiter und trägt „Schätzung aus 2026, bitte prüfen“, bis du sie mit **Für 2027 übernehmen** bestätigst, unverändert oder mit neuen Beträgen.
+- Gebucht wird nichts. EÜR und Jahreserklärung ändern sich nicht.
+- Den Anhaltspunkt für den Prozentsatz rechnest du dann mit deinem Gewinn samt Gewinnanteilen.
 
 ## Mindestbestand
 

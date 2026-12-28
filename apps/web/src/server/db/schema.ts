@@ -3,6 +3,7 @@ import type {
   Uebergangskorrektur,
   Allocation,
   Gesellschafterbeschluss,
+  Gewinnanteil,
   KommunikationEintrag,
   KontaktBankverbindung,
   PlanKostenart,
@@ -146,6 +147,8 @@ export interface TaxpayerData {
   keineVorauszahlungen?: boolean;
   /** Eigener Prozentsatz vom Gewinn für die Steuer-Rücklage (#1629), in Basispunkten */
   ruecklageSatz?: BasisPoints;
+  /** Geschätzte Gewinnanteile aus Gesellschaften für die Steuer-Rücklage (#4219); `jahr`: für welches Jahr zuletzt gespeichert */
+  gewinnanteile?: { jahr: number; zeilen: Gewinnanteil[] };
 }
 
 /** Firmendaten, genau eine Zeile (id = 1). */

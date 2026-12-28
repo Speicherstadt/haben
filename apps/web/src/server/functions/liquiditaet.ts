@@ -1,4 +1,4 @@
-import { ALLE_KUNDEN, ALLE_PLANPOSTEN, HORIZONT_KEYS, inCents, MINDESTBESTAND_MAX, SZENARIO_TAGE_MAX } from "@haben/core";
+import { ALLE_KUNDEN, ALLE_PLANPOSTEN, HORIZONT_KEYS, inCents, kalenderjahr, MINDESTBESTAND_MAX, SZENARIO_TAGE_MAX } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -11,7 +11,15 @@ import {
   savePlanposten,
   steuerRuecklageBericht,
 } from "../modules/liquiditaet/index.ts";
-import { ruecklageSatzSchema, setLiquiditaetLohn, setLiquiditaetZahlungsverhalten, setMindestbestand, setRuecklageSatz } from "../modules/stammdaten/index.ts";
+import {
+  gewinnanteileSchema,
+  ruecklageSatzSchema,
+  setGewinnanteile,
+  setLiquiditaetLohn,
+  setLiquiditaetZahlungsverhalten,
+  setMindestbestand,
+  setRuecklageSatz,
+} from "../modules/stammdaten/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 
@@ -91,3 +99,9 @@ export const saveRuecklageSatz = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ satz: ruecklageSatzSchema.nullable() }))
   .handler(({ data, context }) => setRuecklageSatz(context.user.email, data.satz));
+
+/** Geschätzte Gewinnanteile aus Gesellschaften (#4219); Speichern bestätigt sie für das laufende Jahr */
+export const saveGewinnanteile = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ zeilen: gewinnanteileSchema }))
+  .handler(({ data, context }) => setGewinnanteile(context.user.email, kalenderjahr(today()), data.zeilen));

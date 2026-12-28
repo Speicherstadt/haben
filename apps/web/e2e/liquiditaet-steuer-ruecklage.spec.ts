@@ -6,7 +6,7 @@ import { gehe } from "./warten.ts";
 
 /*
  * Steuer-Rücklage auf der Seite Liquidität (#1629) mit den Daten aus dem Grundbestand: über die Schnellsuche finden,
- * Prozentsatz eintragen, Rechnung ansehen, am Handy ohne Scrollen, wieder entfernen.
+ * Prozentsatz und Gewinnanteile aus Gesellschaften (#4219) eintragen, Rechnung ansehen, am Handy ohne Scrollen, wieder entfernen.
  */
 
 test.use({ storageState: SESSION });
@@ -57,6 +57,40 @@ test("Steuer-Rücklage: finden, Prozentsatz eintragen, Rechnung ansehen", async 
   // Gespeichert, nicht nur angezeigt
   await gehe(page, "/auswertungen/liquiditaet");
   await expect(karte(page).getByLabel("Anteil vom Gewinn (%)")).toHaveValue("32,5");
+});
+
+test("Gewinnanteile aus Gesellschaften: eintragen, in der Rechnung ansehen, wieder entfernen (#4219)", async ({ page }) => {
+  await gehe(page, "/auswertungen/liquiditaet");
+  const abschnitt = karte(page).getByRole("region", { name: "Gewinnanteile aus Gesellschaften" });
+  await abschnitt.getByText("nichts eingetragen").click();
+  await abschnitt.getByRole("button", { name: "Gewinnanteil hinzufügen" }).click();
+  await expect(abschnitt.getByLabel("Bezeichnung")).toBeFocused();
+  const speichern = abschnitt.getByRole("button", { name: "Gewinnanteile speichern" });
+  await speichern.click();
+  await expect(abschnitt.getByLabel("Bezeichnung")).toHaveAttribute("aria-invalid", "true");
+  await expect(abschnitt).toContainText("Trag einen Betrag ein");
+
+  await abschnitt.getByLabel("Bezeichnung").fill("Atelier Nord GbR");
+  await abschnitt.getByLabel(/^Anteil im ganzen Jahr/).fill("12.000");
+  await speichern.click();
+  await expect(abschnitt.getByRole("status")).toHaveText(/^Gewinnanteile für \d{4} gespeichert\. (Es fehlen|Gedeckt|Zurückzulegen: )/);
+  await expect(speichern).toBeFocused();
+  const zeile = karte(page)
+    .getByRole("table", { name: "Zurückzulegen" })
+    .getByRole("rowheader", { name: /^Gewinnanteile aus Gesellschaften, geschätzt \(12\.000,00/ });
+  await expect(zeile).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Gespeichert, nicht nur angezeigt
+  await gehe(page, "/auswertungen/liquiditaet");
+  await abschnitt.getByText("im Jahr, geschätzt").click();
+  await expect(abschnitt.getByLabel("Bezeichnung")).toHaveValue("Atelier Nord GbR");
+
+  await abschnitt.getByRole("button", { name: "Gewinnanteil 1 entfernen" }).click();
+  await expect(abschnitt.getByRole("button", { name: "Gewinnanteil hinzufügen" })).toBeFocused();
+  await speichern.click();
+  await expect(abschnitt.getByText("Keine Gewinnanteile eingetragen.")).toBeVisible();
+  await expect(zeile).toHaveCount(0);
 });
 
 test("Steuer-Rücklage am Handy: Die Tabelle passt ins Bild und füllt die Karte", async ({ page }) => {

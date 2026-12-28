@@ -9,7 +9,7 @@ import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
 /*
  * Steuer-Rücklage (#1629) gegen Postgres: Gewinn aus der Gewinnermittlung, zugeordnete Zahlungen des laufenden Jahres, die
  * offene Umsatzsteuer der Übersicht und die Steuer- und Rücklagekonten. SKR03 mit Ist und SKR04 mit Soll, monatlich und
- * vierteljährlich, mit und ohne Dauerfristverlängerung.
+ * vierteljährlich, mit und ohne Dauerfristverlängerung. Dazu geschätzte Gewinnanteile aus Gesellschaften (#4219).
  */
 
 const HEUTE = "2026-11-20";
@@ -211,6 +211,65 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
 
       await stammdaten.saveTaxpayer(ACTOR, {});
       expect(await bericht(HEUTE)).toMatchObject({ satz: 3_250, keineVorauszahlungen: false });
+    });
+
+    describe("geschätzte Gewinnanteile aus Gesellschaften (#4219)", () => {
+      const GBR = { bezeichnung: "Atelier Nord GbR", betrag: 1_200_000 };
+
+      it("ohne Eintrag ist nichts dabei, mit Eintrag zählt der Betrag anteilig bis heute zum Gewinn", async () => {
+        await rechnung(await kunde(stammdaten), 1_000_000, "2026-02-02", "2026-02-16");
+        const ohne = await bericht("2026-09-30");
+        expect(ohne).toMatchObject({ gewinn: 1_190_000, gewinnanteile: null, ergebnis: { anteil: 357_000 } });
+
+        await stammdaten.setGewinnanteile(ACTOR, 2026, [GBR]);
+        const mit = await bericht("2026-09-30");
+        expect(mit).toEqual({
+          ...ohne,
+          gewinnanteile: { jahr: 2026, zeilen: [GBR], imJahr: 1_200_000, bisHeute: 900_000 },
+          ergebnis: { ...ohne!.ergebnis, anteil: 627_000, einkommensteuer: 627_000, bedarf: ohne!.ergebnis!.bedarf + 270_000 },
+        });
+      }, 30_000);
+
+      it("zählt mehrere Zeilen zusammen; ein Verlust mindert, insgesamt nicht unter 0 €", async () => {
+        await rechnung(await kunde(stammdaten), 1_000_000, "2026-02-02", "2026-02-16");
+        await stammdaten.setGewinnanteile(ACTOR, 2026, [GBR, { bezeichnung: "Werkhof OHG", betrag: -2_000_000 }]);
+        expect(await bericht("2026-09-30")).toMatchObject({ gewinnanteile: { imJahr: -800_000, bisHeute: -600_000 }, ergebnis: { anteil: 177_000 } });
+        await stammdaten.setGewinnanteile(ACTOR, 2026, [{ bezeichnung: "Werkhof OHG", betrag: -9_000_000 }]);
+        expect(await bericht("2026-09-30")).toMatchObject({ ergebnis: { anteil: 0, einkommensteuer: 0 } });
+      }, 30_000);
+
+      it("gilt im neuen Jahr weiter und nennt das Jahr der Schätzung, bis man sie neu speichert", async () => {
+        await stammdaten.setGewinnanteile(ACTOR, 2026, [GBR]);
+        expect(await bericht("2027-03-31")).toMatchObject({ jahr: 2027, gewinnanteile: { jahr: 2026, bisHeute: 300_000 }, ergebnis: { anteil: 90_000 } });
+        await stammdaten.setGewinnanteile(ACTOR, 2027, [GBR]);
+        expect(await bericht("2027-03-31")).toMatchObject({ gewinnanteile: { jahr: 2027, bisHeute: 300_000 } });
+      });
+
+      it("ändert weder Buchungen noch die Gewinnermittlung", async () => {
+        await rechnung(await kunde(stammdaten), 1_000_000, "2026-02-02", "2026-02-16");
+        const { gewinnImJahr } = await import("../finanzamt/index.ts");
+        const { euerForYear } = await import("../auswertungen/index.ts");
+        const stand = async () => ({
+          gewinn: await gewinnImJahr(await stammdaten.loadCompany(), 2026),
+          euer: await euerForYear(2026),
+          buchungen: await sql`select count(*)::int as n from journal_entries`,
+        });
+        const vorher = await stand();
+        await stammdaten.setGewinnanteile(ACTOR, 2026, [GBR]);
+        expect(await stand()).toEqual(vorher);
+      }, 30_000);
+
+      it("speichert mit Audit; Prozentsatz und persönliche Angaben bleiben, ohne Zeile ist der Eintrag weg", async () => {
+        await stammdaten.setGewinnanteile(ACTOR, 2026, [GBR]);
+        const [audit] = await sql<{ actor: string; neu: { taxpayer: unknown } }[]>`select actor, new_value as neu from audit_log
+          where table_name = 'company' order by id desc limit 1`;
+        expect(audit).toMatchObject({ actor: ACTOR, neu: { taxpayer: { ruecklageSatz: 3_000, gewinnanteile: { jahr: 2026, zeilen: [GBR] } } } });
+        await stammdaten.saveTaxpayer(ACTOR, { keineVorauszahlungen: true });
+        await stammdaten.setRuecklageSatz(ACTOR, null);
+        expect((await stammdaten.loadCompany()).taxpayer).toEqual({ keineVorauszahlungen: true, gewinnanteile: { jahr: 2026, zeilen: [GBR] } });
+        await stammdaten.setGewinnanteile(ACTOR, 2026, []);
+        expect((await stammdaten.loadCompany()).taxpayer).toEqual({ keineVorauszahlungen: true });
+      });
     });
 
     it.each([

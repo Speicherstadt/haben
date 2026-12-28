@@ -1,4 +1,14 @@
-import { isEinzelunternehmen, kalenderjahr, steuerRuecklage, type BasisPoints, type Cents, type Ruecklage } from "@haben/core";
+import {
+  isEinzelunternehmen,
+  jahresbetragBis,
+  kalenderjahr,
+  steuerRuecklage,
+  type BasisPoints,
+  type Cents,
+  type Gewinnanteil,
+  type Ruecklage,
+} from "@haben/core";
+import type { TaxpayerData } from "../../db/schema.ts";
 import { gezahlteSteuern } from "../bank/index.ts";
 import { gewinnImJahr } from "../finanzamt/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -21,6 +31,11 @@ export interface SteuerRuecklageBericht {
   /** Eigener Prozentsatz vom Gewinn; null = noch keiner eingetragen */
   satz: BasisPoints | null;
   gewinn: Cents;
+  /**
+   * Geschätzte Gewinnanteile aus Personengesellschaften (#4219), die zum Gewinn der Person zählen (§ 15 Abs. 1 Satz 1 Nr. 2,
+   * § 18 Abs. 4 EStG); null ohne Eintrag. Liegt `jahr` vor dem laufenden, ist die Schätzung noch nicht bestätigt.
+   */
+  gewinnanteile: { jahr: number; zeilen: Gewinnanteil[]; imJahr: Cents; bisHeute: Cents } | null;
   /** Für das Jahr zugeordnete Einkommensteuer, Soli und Kirchensteuer, Erstattungen abgezogen */
   gezahlt: Cents;
   /** Nach den persönlichen Angaben sind keine Vorauszahlungen festgesetzt: Die ganze Steuer kommt mit dem Bescheid */
@@ -36,6 +51,12 @@ export interface SteuerRuecklageBericht {
   vorhanden: Cents | null;
   /** null ohne Prozentsatz */
   ergebnis: Ruecklage | null;
+}
+
+function gewinnanteileBis({ gewinnanteile }: TaxpayerData, heute: string): SteuerRuecklageBericht["gewinnanteile"] {
+  if (!gewinnanteile) return null;
+  const imJahr = gewinnanteile.zeilen.reduce((summe, z) => summe + z.betrag, 0);
+  return { ...gewinnanteile, imJahr, bisHeute: jahresbetragBis(imJahr, heute) };
 }
 
 /** null außerhalb des Einzelunternehmens; `heute` als JJJJ-MM-TT */
@@ -56,11 +77,13 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
   const bekannt = konten.flatMap((k) => (k.stand === null ? [] : [k.stand]));
   const vorhanden = bekannt.length === 0 ? null : bekannt.reduce((summe, stand) => summe + stand, 0);
   const satz = company.taxpayer.ruecklageSatz ?? null;
+  const gewinnanteile = gewinnanteileBis(company.taxpayer, heute);
   const ust = sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, umsatzsteuer.betrag);
   return {
     jahr,
     satz,
     gewinn,
+    gewinnanteile,
     gezahlt,
     keineVorauszahlungen: company.taxpayer.keineVorauszahlungen ?? false,
     gewerbe: company.einkunftsart === "gewerbe",
@@ -68,6 +91,6 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
     sondervorauszahlungen,
     konten: konten.map(({ id, name, stand, datum }) => ({ id, name, stand, datum })),
     vorhanden,
-    ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer: ust, vorhanden }),
+    ergebnis: satz === null ? null : steuerRuecklage({ gewinn: gewinn + (gewinnanteile?.bisHeute ?? 0), satz, gezahlt, umsatzsteuer: ust, vorhanden }),
   };
 }
