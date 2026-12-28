@@ -8,7 +8,8 @@ import { searchOptions } from "./combobox.ts";
  */
 export const FINTS_BANKEN = [
   // https://www.1822direkt.de/fileadmin/Home/Dokumente/PDF/Service/Einrichtung_PIN_TAN_in_HBCI.pdf (S. 1–2)
-  { name: "1822direkt", blz: "50050222", url: "https://fints.1822direkt.com/fints/hbci" },
+  // https://help.lexware.de/de-form/articles/548913-lexware-office-1822direkt-gesellschaft-der-frankfurter-sparkasse-mbh-anbinden
+  { name: "1822direkt", blz: "50050222", kontoBlz: "50050201", url: "https://fints.1822direkt.com/fints/hbci" },
   // https://www.dkb.de/geschaeftskunden/electronic-banking
   { name: "DKB (Deutsche Kreditbank)", blz: "12030000", url: "https://fints.dkb.de/fints" },
   // https://atruvia.scene7.com/is/content/atruvia/Zugangsdaten%20f%C3%BCr%20Zahlungsverkehrsprogrammepdf
@@ -29,12 +30,14 @@ export const FINTS_BANKEN = [
   { name: "TARGOBANK", blz: "30020900", url: "https://fints.targobank.de/travicretail_fints30pintanbroker/FinTs30PinTanHttpGate" },
 ];
 
-/** Deutsche IBAN, Stellen 5–12 laut Bundesbank (Inhalte, IBAN). Die Eingabe bleibt im Browser. */
+/** Deutsche IBAN, Stellen 5–12 laut Bundesbank. Erst der direkte Zugang, dann abweichende FinTS-Bankleitzahlen.
+ * https://www.bundesbank.de/de/aufgaben/unbarer-zahlungsverkehr/serviceangebot/sepa/inhalte/inhalte-642840?index=1 */
 export function sucheFintsBank(eingabe: string) {
   const kompakt = compactIban(eingabe);
   if (/^DE\d/.test(kompakt)) {
-    const gueltig = /^DE\d{20}$/.test(kompakt) && isValidIban(kompakt);
-    const hits = gueltig ? FINTS_BANKEN.filter((bank) => bank.blz === kompakt.slice(4, 12)) : [];
+    if (!/^DE\d{20}$/.test(kompakt) || !isValidIban(kompakt)) return { hits: [], total: 0 };
+    const blz = kompakt.slice(4, 12);
+    const hits = [...FINTS_BANKEN.filter((bank) => bank.blz === blz), ...FINTS_BANKEN.filter((bank) => bank.kontoBlz === blz)];
     return { hits, total: hits.length };
   }
   return searchOptions(FINTS_BANKEN, /^\d+$/.test(kompakt) ? kompakt : eingabe, (bank) => [bank.name, bank.blz]);

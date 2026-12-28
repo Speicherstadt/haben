@@ -16,6 +16,14 @@ describe("Bank für FinTS suchen", () => {
     expect(sucheFintsBank("1822direkt").hits[0]?.url).toBe("https://fints.1822direkt.com/fints/hbci");
   });
 
+  it("bietet für die gemeinsame IBAN-BLZ beide Zugänge mit der jeweiligen FinTS-BLZ an", () => {
+    const { hits } = sucheFintsBank("DE24 5005 0201 0000 0000 00");
+    expect(hits.map((bank) => [bank.name, bank.blz])).toEqual([
+      ["Frankfurter Sparkasse", "50050201"],
+      ["1822direkt", "50050222"],
+    ]);
+  });
+
   it("findet die DKB mit ausgeschriebenem Namen und FYRST über die Postbank", () => {
     expect(sucheFintsBank("deutsche kreditbank").hits[0]?.blz).toBe("12030000");
     expect(sucheFintsBank("fyrst").hits[0]?.blz).toBe("10010010");

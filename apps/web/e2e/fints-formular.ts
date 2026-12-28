@@ -41,7 +41,8 @@ export async function pruefeFintsFormular(form: Locator) {
   await suche.fill("50050201");
   await suche.press("Tab");
   await expect(adresse).toHaveValue("https://bank.example/eigener-pfad");
-  await suche.fill("50050201");
+  await suche.fill("DE24 5005 0201 0000 0000 00");
+  await expect(page.getByRole("option", { name: /1822direkt/ })).toContainText("FinTS-BLZ 50050222");
   await page.getByRole("option", { name: /Frankfurter Sparkasse/ }).click();
   await expect(adresse).toHaveValue("https://banking-hs6.s-fints-pt-hs.de/fints30");
 

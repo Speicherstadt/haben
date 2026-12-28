@@ -47,7 +47,12 @@ export function FintsBankfelder({
             onInput={setSuche}
             onBlur={() => setSuche(null)}
             search={() => sucheFintsBank(suche ?? "")}
-            describe={(b) => ({ key: b.blz, label: b.name, meta: `BLZ ${b.blz}`, selected: b === gewaehlt })}
+            describe={(b) => ({
+              key: b.blz,
+              label: b.name,
+              meta: b.kontoBlz ? `FinTS-BLZ ${b.blz} · IBAN-BLZ ${b.kontoBlz}` : `BLZ ${b.blz}`,
+              selected: b === gewaehlt,
+            })}
             noHits="Keine Bank gefunden. Prüfe die Eingabe oder trage die Daten von Hand ein."
             onPick={({ blz, url }) => {
               setSuche(null);
