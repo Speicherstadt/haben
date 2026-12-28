@@ -118,4 +118,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 62: Eigene Konten auch unter einem Erlöskonto (#1281). Eine ältere Datei hat nur welche unter Ausgabekategorien; eine ältere
 // Instanz kennt die neuen Elternkategorien nicht und lehnt die Datei deshalb an der Version ab.
 // 63: Eigene Konten auch unter einem Zins- oder Privatkonto (#3593), mit derselben Folge für ältere Instanzen wie bei 62.
-export const SETTINGS_EXPORT_VERSION = 63;
+// 64: Bestellung und Vertrag am Kontakt als Vorgabe für neue Belege (buyerOrderReference, contractReference, #688). Eine ältere Datei
+// hat sie nicht; ihre Kontakte bekommen keine (contactSchema in stammdaten/contact-input.ts, die Felder sind optional).
+export const SETTINGS_EXPORT_VERSION = 64;

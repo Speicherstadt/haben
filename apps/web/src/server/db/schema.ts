@@ -1679,6 +1679,9 @@ export const contacts = pgTable(
     leitwegId: text("leitweg_id").notNull().default(""),
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
+    /** Bestellung (BT-13) und Vertrag (BT-12) als Vorgabe für neue Rechnungen, Angebote und Vorlagen (#688), etwa bei einer Rahmenbestellung; leer = keine */
+    buyerOrderReference: text("buyer_order_reference").notNull().default(""),
+    contractReference: text("contract_reference").notNull().default(""),
     /** Anrede für {anrede} in den Texten des Belegs ohne gewählten Ansprechpartner (#3847), frei wie an der Person; leer = „Guten Tag“ */
     anrede: text("anrede").notNull().default(""),
     defaultFormat: invoiceFormatEnum("default_format"),
@@ -2243,6 +2246,21 @@ export const invoiceStatusEnum = pgEnum("invoice_status", ["draft", "final"]);
 /** Externe Referenz übernommener Fremdrechnungen, Stornos und Korrekturen. Die externe ID ist ihre Nummer. */
 export const FREMDSYSTEM = "fremdsystem";
 
+/**
+ * Weitere Referenzen nach EN 16931 an Rechnung und Angebot (#688): Projekt (BT-11), Vertrag (BT-12), Wareneingang
+ * (BT-15), Ausschreibung oder Los (BT-17), Abrechnungsobjekt mit Kennungsschema (BT-18, BT-18-1) und Buchungsreferenz des
+ * Kunden (BT-19). null = keine: Ein Standardwert trüge an festgeschriebenen Belegen nachträglich etwas ein.
+ */
+const weitereReferenzen = {
+  projectReference: text("project_reference"),
+  contractReference: text("contract_reference"),
+  receivingAdviceReference: text("receiving_advice_reference"),
+  tenderReference: text("tender_reference"),
+  invoicedObjectIdentifier: text("invoiced_object_identifier"),
+  invoicedObjectScheme: text("invoiced_object_scheme"),
+  buyerAccountingReference: text("buyer_accounting_reference"),
+};
+
 /** Ausgangsrechnungen. Beträge in Cent, bei Storno und Korrektur negativ. */
 export const invoices = pgTable(
   "invoices",
@@ -2303,11 +2321,12 @@ export const invoices = pgTable(
     attachmentsInEInvoice: boolean("attachments_in_einvoice").notNull().default(false),
     /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
-     * Lieferschein (BT-16). Im XML an ihrem eigenen Feld, im PDF im Kopfblock.
+     * Lieferschein (BT-16); dazu weitereReferenzen (#688). Im XML an ihrem eigenen Feld, im PDF im Kopfblock.
      */
     buyerOrderReference: text("buyer_order_reference").notNull().default(""),
     sellerOrderReference: text("seller_order_reference").notNull().default(""),
     despatchAdviceReference: text("despatch_advice_reference").notNull().default(""),
+    ...weitereReferenzen,
     /**
      * Verwendungszweck (BT-83) einer Rechnung aus einem Fremdsystem (#2554), leer = keiner. Der Bankabgleich nutzt ihn wie
      * eine zweite Rechnungsnummer. Eigene Rechnungen lassen ihn leer; ihre E-Rechnung nennt dort die Rechnungsnummer.
@@ -2704,11 +2723,12 @@ export const quotes = pgTable(
     groupedNumbering: boolean("grouped_numbering").notNull().default(false),
     /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
-     * Lieferschein (BT-16). Gehen in die Rechnung aus dem Angebot über.
+     * Lieferschein (BT-16); dazu weitereReferenzen (#688). Gehen in die Rechnung aus dem Angebot über.
      */
     buyerOrderReference: text("buyer_order_reference").notNull().default(""),
     sellerOrderReference: text("seller_order_reference").notNull().default(""),
     despatchAdviceReference: text("despatch_advice_reference").notNull().default(""),
+    ...weitereReferenzen,
     language: text("language", { enum: ["de", "en"] })
       .notNull()
       .default("de"),
@@ -7141,6 +7161,17 @@ export const recurringInvoices = pgTable(
     propertyRetention: boolean("property_retention").notNull().default(false),
     /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; aus = durchgehend 1, 2, 3 */
     groupedNumbering: boolean("grouped_numbering").notNull().default(false),
+    /** Referenzen nach EN 16931 wie an der Rechnung (#688); jede erzeugte Rechnung übernimmt sie */
+    buyerOrderReference: text("buyer_order_reference").notNull().default(""),
+    sellerOrderReference: text("seller_order_reference").notNull().default(""),
+    despatchAdviceReference: text("despatch_advice_reference").notNull().default(""),
+    projectReference: text("project_reference").notNull().default(""),
+    contractReference: text("contract_reference").notNull().default(""),
+    receivingAdviceReference: text("receiving_advice_reference").notNull().default(""),
+    tenderReference: text("tender_reference").notNull().default(""),
+    invoicedObjectIdentifier: text("invoiced_object_identifier").notNull().default(""),
+    invoicedObjectScheme: text("invoiced_object_scheme").notNull().default(""),
+    buyerAccountingReference: text("buyer_accounting_reference").notNull().default(""),
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }).notNull().default("regulaer"),
     exemptionReason: text("exemption_reason").notNull().default(""),
     /** Vorlage und erzeugte Rechnungen verwenden dieselbe explizite Ausgangszuordnung. */

@@ -4817,6 +4817,13 @@
       "when": 1798477572337,
       "tag": "0687_zins_privatkonten",
       "breakpoints": true
+    },
+    {
+      "idx": 688,
+      "version": "7",
+      "when": 1798479153547,
+      "tag": "0688_referenzen_en16931",
+      "breakpoints": true
     }
   ]
 }
