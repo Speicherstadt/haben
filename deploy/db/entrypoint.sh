@@ -11,6 +11,9 @@
 # Der alte Bestand bleibt unverändert erhalten (pg_upgrade --copy) und liegt danach in
 # <alte Version>/docker. Schlägt das Upgrade fehl, bleibt alles, wie es war: Das alte Image (etwa
 # postgres:16) startet mit demselben Volume wie vorher.
+#
+# Der neue Bestand entsteht in <Version>/unfertig und heißt erst docker, wenn er vollständig ist. Endet der Container
+# vorher, beginnt der nächste Start von vorn.
 set -Eeuo pipefail
 
 log() { echo "haben-db: $*" >&2; }
@@ -61,6 +64,9 @@ find_old() {
   [ -n "$best" ] && echo "$best_v $best"
 }
 
+# Alles im Volume liest, schreibt und löscht postgres. Dort können Links liegen, root folgte ihnen hinaus.
+as_pg() { gosu postgres "$@"; }
+
 upgrade() {
   local old_v="$1" old="$2"
   local oldbin="/usr/lib/postgresql/$old_v/bin" newbin="/usr/lib/postgresql/$PG_MAJOR/bin"
@@ -75,8 +81,6 @@ upgrade() {
   local work
   work="$(mktemp -d)"
   chown postgres:postgres "$work"
-  # Alles in $work und im Volume liest, schreibt und löscht postgres. Dort können Links liegen, root folgte ihnen hinaus.
-  as_pg() { gosu postgres "$@"; }
 
   # Alten Server einmal kurz starten: holt einen nicht sauber beendeten Lauf nach (pg_upgrade braucht
   # einen sauber heruntergefahrenen Bestand) und liefert Kodierung und Locale für den neuen Cluster.
@@ -107,15 +111,16 @@ upgrade() {
 
   # Den Ordner der Version legt root an, weil das Volume selbst root gehören kann.
   local new="$base/$PG_MAJOR" output
+  local partial="$new/unfertig"
   [ -d "$new" ] || mkdir "$new"
   chown -h postgres:postgres "$new"
-  discard_new() { as_pg rm -rf "$PGDATA"; rmdir "$new" 2> /dev/null || true; }
+  discard_new() { as_pg rm -rf "$partial"; rmdir "$new" 2> /dev/null || true; }
   # Ein abgebrochener früherer Versuch hinterlässt einen halben Cluster; der kommt weg
-  if ! as_pg rm -rf "$PGDATA" || ! as_pg mkdir -m 700 "$PGDATA"; then
-    log "$PGDATA lässt sich nicht anlegen; der alte Bestand ist unverändert."
+  if ! as_pg rm -rf "$partial" "$PGDATA" || ! as_pg mkdir -m 700 "$partial"; then
+    log "$partial lässt sich nicht anlegen; der alte Bestand ist unverändert."
     exit 1
   fi
-  if ! output="$(as_pg "$newbin/initdb" -D "$PGDATA" "${args[@]}")"; then
+  if ! output="$(as_pg "$newbin/initdb" -D "$partial" "${args[@]}")"; then
     echo "$output" >&2
     discard_new
     log "initdb fehlgeschlagen; der alte Bestand ist unverändert."
@@ -124,12 +129,12 @@ upgrade() {
 
   if ! (cd "$work" && as_pg "$newbin/pg_upgrade" --copy \
       --old-bindir="$oldbin" --new-bindir="$newbin" \
-      --old-datadir="$old" --new-datadir="$PGDATA" \
+      --old-datadir="$old" --new-datadir="$partial" \
       --username="$su" --socketdir="$work"); then
     # Die Protokolle legt pg_upgrade im neuen Cluster ab
-    as_pg find "$PGDATA" -path '*pg_upgrade_output.d*' -name '*.log' -exec tail -n 30 {} + >&2 2> /dev/null || true
+    as_pg find "$partial" -path '*pg_upgrade_output.d*' -name '*.log' -exec tail -n 30 {} + >&2 2> /dev/null || true
     # Das Ende eines Protokolls ist oft nur der fehlgeschlagene Befehl; die Ursache steht davor
-    as_pg find "$PGDATA" -path '*pg_upgrade_output.d*' -name '*.log' -exec grep -h -E '(error|ERROR|FATAL):' {} + >&2 2> /dev/null || true
+    as_pg find "$partial" -path '*pg_upgrade_output.d*' -name '*.log' -exec grep -h -E '(error|ERROR|FATAL):' {} + >&2 2> /dev/null || true
     discard_new
     log "pg_upgrade fehlgeschlagen; der alte Bestand in $old ist unverändert."
     log "Zurück geht es mit dem bisherigen Image (etwa postgres:$old_v) und demselben Volume."
@@ -140,27 +145,36 @@ upgrade() {
   local f
   for f in pg_hba.conf pg_ident.conf postgresql.auto.conf; do
     if [ -f "$old/$f" ] && as_pg test -r "$old/$f"; then
-      as_pg install -m 600 "$old/$f" "$PGDATA/$f"
+      as_pg install -m 600 "$old/$f" "$partial/$f"
     elif [ -e "$old/$f" ]; then
       log "$f im alten Bestand ist für postgres nicht lesbar und wird nicht übernommen."
     fi
   done
+  as_pg mv -T "$partial" "$PGDATA"
+  # Der neue Name muss auf der Platte sein, bevor jemand bucht: Nach einem Stromausfall hieße der Bestand sonst wieder
+  # unfertig, und der nächste Start löschte ihn.
+  as_pg sync -f "$new"
   as_pg rm -rf "$work" || log "$work bleibt liegen."
-  # Alte Anordnung: den alten Bestand aus der Wurzel des Volumes nach <alte Version>/docker räumen,
-  # damit er neben dem neuen liegt statt um ihn herum. PG_VERSION zuerst: Bricht das Verschieben ab,
-  # gilt die Wurzel nicht mehr als Datenbestand. Der neue Bestand ist fertig, ein Fehler hier hält den Start nicht auf.
+}
+
+# Der neue Bestand ist fertig, ein Fehler hier hält den Start nicht auf.
+finish() {
+  local old_v="$1" old="$2"
+  # Alte Anordnung: den alten Bestand aus der Wurzel des Volumes nach <alte Version>/docker räumen, damit er neben dem
+  # neuen liegt statt um ihn herum. PG_VERSION zuletzt: Bricht das Verschieben ab, macht der nächste Start hier weiter.
   if [ "$old" = "$base" ]; then
     local dest="$base/$old_v/docker" e
-    if ! as_pg mkdir -p "$dest" || ! as_pg mv "$old/PG_VERSION" "$dest/"; then
+    if ! as_pg mkdir -p "$dest" || ! as_pg test -w "$dest" || [ -e "$dest/PG_VERSION" ]; then
       log "Upgrade auf PostgreSQL $PG_MAJOR fertig. Der alte Bestand lässt sich nicht nach $dest verschieben und bleibt in $old."
       return
     fi
     for e in "$old"/* "$old"/.[!.]*; do
       [ -e "$e" ] || [ -L "$e" ] || continue
-      case "${e##*/}" in "$PG_MAJOR" | "$old_v") continue ;; esac
+      case "${e##*/}" in "$PG_MAJOR" | "$old_v" | PG_VERSION) continue ;; esac
       as_pg mv "$e" "$dest/" || log "$e bleibt liegen."
     done
     as_pg chmod 700 "$dest" || log "Die Rechte von $dest lassen sich nicht auf 700 setzen."
+    as_pg mv "$old/PG_VERSION" "$dest/" || log "$old/PG_VERSION bleibt liegen."
     old="$dest"
   fi
   log "Upgrade auf PostgreSQL $PG_MAJOR fertig. Der alte Bestand liegt unverändert in $old;"
@@ -168,9 +182,24 @@ upgrade() {
   log "(siehe docs/installation-backup.md, Abschnitt PostgreSQL-Update)."
 }
 
-if [ "$(id -u)" = 0 ] && [ ! -s "$PGDATA/PG_VERSION" ]; then
-  if found="$(find_old)"; then
-    upgrade ${found%% *} "${found#* }"
+# Frühere Fassungen bauten den neuen Bestand gleich in $PGDATA auf, nach einem Abbruch galt er als fertig. Erkennbar an den
+# Protokollen, die pg_upgrade erst am Ende löscht, oder daran, dass eigene Datenbanken (Nummern ab 16384) ganz fehlen.
+is_partial() {
+  local old="$1" own='/base/[1-9][0-9][0-9][0-9][0-9]*'
+  [ -e "$PGDATA/pg_upgrade_output.d" ] || { compgen -G "$old$own" && ! compgen -G "$PGDATA$own"; } > /dev/null
+}
+
+if [ "$(id -u)" = 0 ] && found="$(find_old)"; then
+  old_v="${found%% *}" old="${found#* }"
+  if [ ! -s "$PGDATA/PG_VERSION" ]; then
+    upgrade "$old_v" "$old"
+    finish "$old_v" "$old"
+  elif is_partial "$old"; then
+    # Darin kann inzwischen gebucht sein, deshalb nur ein Hinweis
+    log "In $PGDATA liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen."
+    log "Der alte Bestand liegt in $old. Was zu tun ist: docs/installation-backup.md, Abschnitt PostgreSQL-Update."
+  elif [ "$old" = "$base" ]; then
+    finish "$old_v" "$old"
   fi
 fi
 
