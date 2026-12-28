@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import { schema, type Tx } from "./index.ts";
 
 /**
@@ -8,5 +8,11 @@ import { schema, type Tx } from "./index.ts";
  */
 export async function sperreEigeneKonten(tx: Tx, positionen: readonly { ownAccountId?: string | null }[]): Promise<void> {
   const konten = [...new Set(positionen.flatMap((p) => (p.ownAccountId ? [p.ownAccountId] : [])))];
-  if (konten.length > 0) await tx.select({ id: schema.ownAccounts.id }).from(schema.ownAccounts).where(inArray(schema.ownAccounts.id, konten)).for("key share");
+  if (konten.length > 0)
+    await tx
+      .select({ id: schema.ownAccounts.id })
+      .from(schema.ownAccounts)
+      .where(inArray(schema.ownAccounts.id, konten))
+      .orderBy(asc(schema.ownAccounts.id))
+      .for("key share");
 }

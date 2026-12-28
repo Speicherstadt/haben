@@ -10,8 +10,8 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 describe.skipIf(!testDatabaseUrl)("Rechnungsentwurf neben dem Archivieren seines Erlöskontos (#4361, Postgres)", { timeout: 60_000 }, () => {
   const u = umgebung();
 
-  /** Startet `speichern`, während das Archivieren die Zeile des Kontos hält, und archiviert dann */
-  async function gegenArchivieren(id: string, speichern: () => Promise<unknown>) {
+  /** Startet `speichern`, während eine andere Transaktion die Zeile des Kontos hält, und lässt diese dann `dabei` ausführen */
+  async function gegen(id: string, dabei: "archivieren" | "umbenennen" | "loeschen", speichern: () => Promise<unknown>) {
     let lauf: Promise<unknown> | undefined;
     await u.sql.begin(async (tx) => {
       await tx`select id from own_accounts where id = ${id} for update`;
@@ -21,7 +21,9 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsentwurf neben dem Archivieren seines
         async () => expect(await u.sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).toHaveLength(1),
         { timeout: 10_000, interval: 20 },
       );
-      await tx`update own_accounts set archived_at = now() where id = ${id}`;
+      if (dabei === "archivieren") await tx`update own_accounts set archived_at = now() where id = ${id}`;
+      else if (dabei === "umbenennen") await tx`update own_accounts set name = 'Neu' where id = ${id}`;
+      else await tx`delete from own_accounts where id = ${id}`;
     });
     await lauf;
   }
@@ -36,16 +38,35 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsentwurf neben dem Archivieren seines
 
   const zeilen = () => u.sql<{ own_account_id: string | null }[]>`select own_account_id from invoice_lines`;
 
-  it("legt den Entwurf an", async () => {
+  it.each([
+    { dabei: "archivieren", meldung: /ist archiviert/ },
+    { dabei: "loeschen", meldung: /gibt es nicht mehr/ },
+  ] as const)("weist den neuen Entwurf beim $dabei ab", async ({ dabei, meldung }) => {
     const { id, mit } = await vorbereiten();
-    await gegenArchivieren(id, () => u.invoices.createDraft(actor, mit));
+    await expect(gegen(id, dabei, () => u.invoices.createDraft(actor, mit))).rejects.toThrow(meldung);
+    expect(await zeilen()).toEqual([]);
+  });
+
+  it.each([
+    { dabei: "archivieren", meldung: /ist archiviert/ },
+    { dabei: "loeschen", meldung: /gibt es nicht mehr/ },
+  ] as const)("weist das neu gewählte Konto beim $dabei ab", async ({ dabei, meldung }) => {
+    const { id, ohne, mit } = await vorbereiten();
+    const entwurf = await u.invoices.createDraft(actor, ohne);
+    await expect(gegen(id, dabei, () => u.invoices.updateDraft(actor, entwurf.id, mit, entwurf.version))).rejects.toThrow(meldung);
+    expect(await zeilen()).toEqual([{ own_account_id: null }]);
+  });
+
+  it("legt den Entwurf neben dem Umbenennen an", async () => {
+    const { id, mit } = await vorbereiten();
+    await gegen(id, "umbenennen", () => u.invoices.createDraft(actor, mit));
     expect(await zeilen()).toEqual([{ own_account_id: id }]);
   });
 
-  it("ändert den Entwurf", async () => {
-    const { id, ohne, mit } = await vorbereiten();
-    const entwurf = await u.invoices.createDraft(actor, ohne);
-    await gegenArchivieren(id, () => u.invoices.updateDraft(actor, entwurf.id, mit, entwurf.version));
+  it("ändert den Entwurf, der das Konto schon hat, neben dem Archivieren", async () => {
+    const { id, mit } = await vorbereiten();
+    const entwurf = await u.invoices.createDraft(actor, mit);
+    await gegen(id, "archivieren", () => u.invoices.updateDraft(actor, entwurf.id, mit, entwurf.version));
     expect(await zeilen()).toEqual([{ own_account_id: id }]);
   });
 
@@ -59,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungsentwurf neben dem Archivieren seines
     const halb = { ...mit, lines: mit.lines.map((l) => ({ ...l, unitPrice: -l.unitPrice / 2, ownAccountId: zweites })) };
     await u.invoices.updateDraft(actor, korrektur.id, halb as typeof mit);
     await u.invoices.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
-    await gegenArchivieren(zweites, () => u.invoices.cancelInvoice(actor, rechnung.id, "2026-12-01"));
+    await gegen(zweites, "archivieren", () => u.invoices.cancelInvoice(actor, rechnung.id, "2026-12-01"));
     expect((await u.sql`select 1 from invoices where kind = 'storno'`).length).toBeGreaterThan(0);
   });
 });

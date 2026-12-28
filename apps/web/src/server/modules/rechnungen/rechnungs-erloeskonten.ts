@@ -34,6 +34,8 @@ export async function pruefeErloeskonten(tx: Tx, input: DraftInput, lines: reado
   if (istAnzahlung(input)) throw new InvoiceError("Eigene Erlöskonten für eine Anzahlung wählst du an den Leistungspositionen der Schlussrechnung.");
   if (input.taxDetails?.assetDisposal)
     throw new InvoiceError("Ein Verkauf aus dem Anlagevermögen bucht auf die Konten der Anlage, nicht auf ein eigenes Erlöskonto.");
+  // Erst sperren, dann prüfen, und das vor dem ersten Schreiben des Entwurfs, sonst Deadlock (#4361)
+  await sperreEigeneKonten(tx, lines);
   const gefunden = new Map((await tx.select().from(konten).where(inArray(konten.id, ids))).map((k) => [k.id, k]));
   const aktiv = await waehlbar(tx, ids);
   const bisher = bisherigeRechnung
@@ -58,8 +60,6 @@ export async function pruefeErloeskonten(tx: Tx, input: DraftInput, lines: reado
       throw new InvoiceError(`Position ${i + 1}: Das Konto ${konto.account} ist archiviert oder gehört zu einem anderen Kontenrahmen.`);
     }
   });
-  // Vor dem ersten Schreiben des Entwurfs, sonst Deadlock mit dem Archivieren oder Umbenennen (#4361)
-  await sperreEigeneKonten(tx, lines);
 }
 
 /** Eine Kopie ist eine neue Rechnung: Was dort nicht mehr zur Auswahl steht, fällt auf das eingebaute Konto zurück */
