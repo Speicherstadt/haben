@@ -1,57 +1,29 @@
-import { ACCOUNTS } from "@haben/core";
-import { unzipSync } from "fflate";
+import { ACCOUNTS, csvDecimal } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { dkbCsv } from "../bank/test-kontoauszug.ts";
-import { mitKontierung } from "../belege/test-kontierung.ts";
+import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { actor, betriebDerKennung, cent, firma, jahresarchiv, kontakt, kostenstellenAbschnitt, zeilen, type Archiv } from "./test-export-betriebe.ts";
 import type { DraftInput } from "../rechnungen/draft-schema.ts";
 
 /*
- * Journalzeilen, die nicht der KOST1 folgen (#3924): Anlagen, Steuern, Zahlungen, Verrechnungen, Entnahmen und Einlagen. Der Test ordnet sie nur mit den Dateien
+ * Journalzeilen, die nicht der KOST1 folgen (#3924): Anlagen, Steuern, Zahlungen, Entnahmen und Einlagen. Der Test ordnet sie nur mit den Dateien
  * des Archivs und der Regel aus dem Liesmich zu und vergleicht mit der EÜR je Betrieb (euer-betriebe.ts in @haben/core).
  */
 
-const actor = "test-user";
 const YEAR = 2025;
-
-/** Eine CSV des Archivs als Zeilen mit Spaltennamen; die Testdaten enthalten kein Semikolon in einem Feld */
-function zeilen(bytes: Uint8Array | undefined): Record<string, string>[] {
-  const [kopf, ...rest] = new TextDecoder()
-    .decode(bytes)
-    .replace(/^\uFEFF/, "")
-    .trimEnd()
-    .split("\r\n")
-    .map((z) => z.split(";"));
-  return rest.map((z) => Object.fromEntries(kopf!.map((name, i) => [name, z[i]!])));
-}
-
-const cent = (betrag: string) => Math.round(Number(betrag.replace(",", ".") || 0) * 100);
 
 describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht der KOST1 folgen (Postgres, #3924)", () => {
   let sql: postgres.Sql;
-  let files: Record<string, Uint8Array>;
+  let files: Archiv;
   let photovoltaik: string;
-  /** Was die Verrechnung zweier Belege und die einer Rechnung mit ihrer Korrektur an Einnahmen und Ausgaben je Betrieb in der EÜR ändert */
-  let belegVerrechnung: Record<string, number>;
-  let aufladungVerrechnung: Record<string, number>;
-  let rechnungVerrechnung: { verrechnet: Record<string, number>; bezahlt: Record<string, number> };
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    await leeren(sql)`truncate allocations, bank_transactions, bank_imports, bank_accounts, vat_returns, invoices, contacts, journal_lines, journal_entries,
-      asset_depreciations, assets, cost_centers, betriebe, company cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, bundesland, iban, kontenrahmen, versteuerung, rechtsform, einkunftsart, taetigkeit)
-      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '0941 1', '198/113/10010', 'BY',
-      'DE89370400440532013000', 'SKR03', 'ist', 'einzelunternehmen', 'selbstaendig', 'Beratung')`;
-    const { createBetrieb, createCostCenter, setBetriebe } = await import("../kostenstellen/index.ts");
-    await setBetriebe(actor, true);
-    photovoltaik = await createBetrieb(actor, { name: "Photovoltaik", einkunftsart: "gewerbe" });
-    // Ohne Kostenstelle: Auch dieser Betrieb entscheidet mit, ob es genau einen Gewerbebetrieb gibt
-    await createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" });
-    const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: "PV", name: "Dach Süd", betriebId: photovoltaik });
-
+    const betrieb = await firma(sql, "SKR03", "ist");
+    photovoltaik = betrieb.photovoltaik;
+    const { kost1Id } = betrieb;
     const { bookDepreciation, createAsset } = await import("../buchhaltung/index.ts");
     const uebernommen = { method: "linear", openingDate: "2025-01-01", note: "", kost1Id } as const;
     await createAsset(actor, {
@@ -82,12 +54,12 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
 
     const bank = await import("../bank/index.ts");
     const umsatz = async (tag: string, betrag: number, zweck: string, iban?: string) => {
-      await bank.importStatement(actor, dkbCsv([[tag, "Partner", zweck, (betrag / 100).toFixed(2).replace(".", ",")]], iban), null);
+      await bank.importStatement(actor, dkbCsv([[tag, "Partner", zweck, csvDecimal(betrag)]], iban), null);
       return (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${zweck}`)[0]!.id;
     };
     const steuer = async (tag: string, betrag: number, art: "gewst" | "ust", posten: "steuer" | "saeumnis", iban?: string) => {
       const transactionId = await umsatz(tag, betrag, `${art} ${posten} ${betrag}`, iban);
-      await bank.allocate(actor, { kind: "steuer", transactionId, amount: betrag, steuer: { art, jahr: 2024, posten } } as never);
+      await bank.allocate(actor, { kind: "steuer", transactionId, amount: betrag, steuer: { art, jahr: 2024, posten } });
     };
     await steuer("10.11.25", -30_000, "gewst", "steuer");
     await steuer("20.12.25", -19_000, "ust", "steuer");
@@ -96,23 +68,10 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
     await sql`insert into bank_accounts (name, iban, purpose) values ('Privatkonto', 'DE44500105175407324931', 'privat')`;
     await steuer("12.11.25", -50_000, "gewst", "steuer", "DE44500105175407324931");
 
-    const { createContact } = await import("../stammdaten/index.ts");
-    const kontakt = await createContact(actor, {
-      kundennummer: "",
-      name: "Nordwerk Software GmbH",
-      strasse: "Hafenstraße 5",
-      plz: "20457",
-      ort: "Hamburg",
-      land: "DE",
-      email: "rechnung@nordwerk.example",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-    });
+    const kunde = await kontakt();
     const { createDraft, finalizeInvoice } = await import("../rechnungen/index.ts");
     const entwurf = await createDraft(actor, {
-      contactId: kontakt.id,
+      contactId: kunde.id,
       issueDate: "2025-12-05",
       serviceFrom: "2025-12-05",
       serviceTo: null,
@@ -128,132 +87,12 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
     // Der Rest geht auf das private Konto: eine Entnahme in der Buchung einer Zahlung
     await bezahlt(19_000, "Rechnung privat bezahlt", "DE44500105175407324931");
 
-    const { euerJeBetrieb } = await import("../auswertungen/index.ts");
-    /** Einnahmen und Ausgaben der EÜR je Betrieb, mit den Namen statt der IDs */
-    const summen = async () => {
-      const { je, zuordnung } = (await euerJeBetrieb(YEAR))!;
-      const namen = new Map(zuordnung.betriebe.map((b) => [b.id, b.name]));
-      return Object.fromEntries([...je].map(([id, { euer }]) => [namen.get(id)!, [euer.totalEinnahmen, euer.totalAusgaben] as const]));
-    };
-    const unterschied = (vorher: Awaited<ReturnType<typeof summen>>, nachher: Awaited<ReturnType<typeof summen>>, spalte: 0 | 1) =>
-      Object.fromEntries(
-        Object.entries(nachher)
-          .map(([name, werte]) => [name, werte[spalte] - vorher[name]![spalte]] as const)
-          .filter(([, betrag]) => betrag !== 0),
-      );
-
-    // Ein Beleg mit KOST1 und eine Gutschrift desselben Lieferanten ohne KOST1, voll gegeneinander verrechnet
-    const documents = await import("../belege/documents.ts");
-    let lauf = 0;
-    const beleg = async (netto: number, datum: string, kost1: string | null) => {
-      const { id } = await documents.uploadDocument(actor, {
-        bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, ++lauf, 77]),
-        filename: `verrechnung-${lauf}.jpg`,
-      });
-      await documents.updateDocument(
-        actor,
-        id,
-        mitKontierung({
-          supplierName: "Stadtwerke Beispiel GmbH",
-          supplierUstId: "",
-          invoiceNumber: `V-${lauf}`,
-          documentDate: datum,
-          dueDate: null,
-          category: "software",
-          payment: "bank",
-          note: "",
-          erstattetBezahltes: false,
-          amounts: [{ taxRate: 1900, net: netto, tax: Math.round(netto * 0.19) }],
-          positions: [{ category: "software", taxRate: 1900, net: netto, kost1Id: kost1 }],
-        } as never),
-      );
-      await documents.bookDocument(actor, id);
-      return id;
-    };
-    const rechnungDesLieferanten = await beleg(10_000, "2025-12-02", kost1Id);
-    const gutschrift = await beleg(-10_000, "2025-12-03", null);
-    const vorBeleg = await summen();
-    await (await import("../bank/verrechnung.ts")).settleDocuments(actor, {
-      documentId: rechnungDesLieferanten,
-      counterDocumentId: gutschrift,
-      amount: 11_900,
-      date: "2025-12-15",
-      note: "Aufrechnung",
-    });
-    belegVerrechnung = unterschied(vorBeleg, await summen(), 1);
-
-    // Ein Beleg mit KOST1, der das Guthaben einer Aufladung verbraucht (#1908)
-    const aufladung = await umsatz("01.12.25", -11_900, "Guthaben aufladen");
-    await bank.allocate(actor, { kind: "aufladung", transactionId: aufladung, amount: -11_900, kategorie: { kategorie: "telefon", steuersatz: 0 } });
-    const [guthaben] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${aufladung}`;
-    const belegMitGuthaben = await beleg(10_000, "2025-12-04", kost1Id);
-    const vorAufladung = await summen();
-    await bank.settleWithTopUp(actor, { documentId: belegMitGuthaben, allocationId: guthaben!.id, amount: 11_900, date: "2025-12-16" });
-    aufladungVerrechnung = unterschied(vorAufladung, await summen(), 1);
-
-    // Eine Rechnung mit einer Position der Photovoltaik und einer ohne KOST1; die Korrektur nimmt die der Photovoltaik zurück, verrechnet
-    // wird der ganze Betrag, den Rest zahlt der Kunde danach
-    const zweiPositionen = await createDraft(actor, {
-      contactId: kontakt.id,
-      issueDate: "2025-12-08",
-      serviceFrom: "2025-12-08",
-      serviceTo: null,
-      paymentTermDays: 14,
-      format: "zugferd",
-      note: "",
-      lines: [
-        { description: "Leistung Photovoltaik", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900, kost1Id },
-        { description: "Leistung ohne KOST1", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 },
-      ],
-    } as DraftInput);
-    const zweiPositionenRechnung = await finalizeInvoice(actor, zweiPositionen.id, kleinunternehmerStand);
-    const positionen = await sql<
-      { id: string; kost1_id: string | null }[]
-    >`select id, kost1_id from invoice_lines where invoice_id = ${zweiPositionenRechnung.id}`;
-    const { createCorrection, settleInvoices } = await import("../rechnungen/index.ts");
-    const korrektur = await createCorrection(actor, zweiPositionenRechnung.id, "2025-12-10", {
-      kind: "positionen",
-      lineIds: [positionen.find((p) => p.kost1_id === kost1Id)!.id],
-    });
-    await finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
-    const vorRechnung = await summen();
-    await settleInvoices(actor, {
-      invoiceId: zweiPositionenRechnung.id,
-      counterInvoiceId: korrektur.id,
-      amount: 11_900,
-      date: "2025-12-12",
-      note: "Gutschrift",
-    });
-    const verrechnet = await summen();
-    await bank.allocate(actor, {
-      kind: "invoice",
-      transactionId: await umsatz("22.12.25", 11_900, "Rest nach der Verrechnung"),
-      invoiceId: zweiPositionenRechnung.id,
-      amount: 11_900,
-    });
-    rechnungVerrechnung = { verrechnet: unterschied(vorRechnung, verrechnet, 0), bezahlt: unterschied(verrechnet, await summen(), 0) };
-
-    const { exportYear } = await import("./export.ts");
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of exportYear(YEAR, new Date("2026-10-02T10:00:00Z"))) chunks.push(chunk);
-    files = unzipSync(Buffer.concat(chunks));
+    files = await jahresarchiv(YEAR);
   }, 180_000);
 
   afterAll(async () => {
     await sql?.end();
   });
-
-  /** Der Text des Liesmich ab der Liste der Kostenstellen, in der die Regeln stehen, in einer Zeile */
-  const kostenstellenAbschnitt = () => {
-    const liesmich = new TextDecoder().decode(files["LIESMICH.txt"]).replace(/\s+/g, " ");
-    return liesmich.slice(liesmich.indexOf("stammdaten/kostenstellen.csv"));
-  };
-
-  /** Der Betrieb einer KOST1 aus der Liste; ohne Kennung oder ohne Betrieb die Zeile ohne Kennung */
-  const betriebDerKennung = (kennung: string) => {
-    const liste = new Map(zeilen(files["stammdaten/kostenstellen.csv"]).map((z) => [z.Kennung!, z["Betrieb oder Sphäre"]!]));
-    return liste.get(kennung) || liste.get("");
-  };
 
   it("Anlagen: die Quell-ID führt zur KOST1 im Anlagenverzeichnis, auch nach voller Abschreibung", () => {
     const verzeichnis = new Map(zeilen(files["anlagen/anlagenverzeichnis.csv"]).map((z) => [z.ID!, z]));
@@ -267,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
     expect(new Set(buchungen.map((z) => verzeichnis.get(z["Quell-ID"]!)?.Bezeichnung))).toEqual(new Set(["Kamera", "Elektroauto"]));
     // Die Privatnutzung trägt keine KOST1; ohne das Verzeichnis stünde sie beim Betrieb für Buchungen ohne KOST1
     expect(buchungen.some((z) => z.KOST1 === "")).toBe(true);
-    for (const z of buchungen) expect(betriebDerKennung(verzeichnis.get(z["Quell-ID"]!)!.KOST1!)).toBe("Photovoltaik");
+    for (const z of buchungen) expect(betriebDerKennung(files, verzeichnis.get(z["Quell-ID"]!)!.KOST1!)).toBe("Photovoltaik");
   });
 
   it("Gewerbesteuer: firma.json nennt alle Betriebe mit Einkunftsart, also den einzigen Gewerbebetrieb", async () => {
@@ -293,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
     // Bank und Forderung tragen keine KOST1
     expect(zahlung.filter((z) => z.KOST1 === "").length).toBeGreaterThanOrEqual(2);
     const erloese = journal.filter((z) => z.Quelle === "Rechnung" && z["Quell-ID"] === zuordnung!["Rechnungs-ID"] && z.Konto === ACCOUNTS.SKR03.erloese[1900]);
-    expect(erloese.map((z) => betriebDerKennung(z.KOST1!))).toEqual(["Photovoltaik"]);
+    expect(erloese.map((z) => betriebDerKennung(files, z.KOST1!))).toEqual(["Photovoltaik"]);
     const { euerJeBetrieb } = await import("../auswertungen/index.ts");
     const { einnahmen } = (await euerJeBetrieb(YEAR))!.je.get(photovoltaik)!.euer;
     expect(einnahmen.find((e) => e.key === "einnahmenSteuerpflichtig")?.amount).toBe(100_000);
@@ -308,9 +147,10 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
       const uebrige = new Set(
         journal
           .filter((a) => a["Buchungs-ID"] === z["Buchungs-ID"] && a !== z && !/^(Umsatzsteuer|Forderungen)/.test(a.Kontoname!))
-          .map((a) => betriebDerKennung(a.KOST1!)),
+          .map((a) => betriebDerKennung(files, a.KOST1!)),
       );
-      const betrieb = z.Quelle === "Anlage" ? betriebDerKennung(anlagen.get(z["Quell-ID"]!)!) : uebrige.size === 1 ? [...uebrige][0]! : betriebDerKennung("");
+      const betrieb =
+        z.Quelle === "Anlage" ? betriebDerKennung(files, anlagen.get(z["Quell-ID"]!)!) : uebrige.size === 1 ? [...uebrige][0]! : betriebDerKennung(files, "");
       const summe = jeBetrieb[betrieb!] ?? { entnahmen: 0, einlagen: 0 };
       if (z.Konto === privatentnahmen) summe.entnahmen += cent(z.Soll!) - cent(z.Haben!);
       else summe.einlagen += cent(z.Haben!) - cent(z.Soll!);
@@ -326,67 +166,8 @@ describe.skipIf(!testDatabaseUrl)("Betriebe im Jahresarchiv: Zeilen, die nicht d
     expect(jeBetrieb.Photovoltaik!.entnahmen).toBeGreaterThan(0);
   });
 
-  it("Verrechnung zweier Belege: über die Verrechnungs-ID zu den Belegen und deren KOST1, wie in der EÜR", () => {
-    expect(kostenstellenAbschnitt()).toContain(
-      "Verrechnungen zweier Eingangsbelege (Quelle „Verrechnung“, die Quell-ID ist die Verrechnungs-ID in belege/verrechnungen.csv, dort stehen Beleg-ID und Gegenbeleg-ID): am Tag der Verrechnung wie eine Zahlung auf beide Belege, dem Betrieb der KOST1 des jeweiligen Belegs, bei mehreren anteilig",
-    );
-    const journal = zeilen(files["buchungen/journal.csv"]);
-    const verrechnungen = zeilen(files["belege/verrechnungen.csv"]).filter((v) => !v.Gegenbeleg!.startsWith("Aufladung"));
-    expect(verrechnungen).toHaveLength(2);
-    // Die Zeilen der Verrechnung tragen keine KOST1: Ohne die Regel gehörten beide Seiten zum Betrieb für Buchungen ohne KOST1
-    const ids = new Set(verrechnungen.map((v) => v["Verrechnungs-ID"]));
-    const buchungen = journal.filter((z) => z.Quelle === "Verrechnung" && ids.has(z["Quell-ID"]!));
-    expect(buchungen.length).toBeGreaterThanOrEqual(2);
-    for (const z of buchungen) expect(z.KOST1).toBe("");
-    // Die Beleg-ID ist die Quell-ID des Belegs im Journal, dessen KOST1 gibt den Betrieb
-    const jeBetrieb: Record<string, number> = {};
-    for (const v of verrechnungen) {
-      const kennungen = new Set(journal.filter((z) => z.Quelle === "Beleg" && z["Quell-ID"] === v["Beleg-ID"] && z.KOST1 !== "").map((z) => z.KOST1!));
-      const betrieb = betriebDerKennung(kennungen.size === 1 ? [...kennungen][0]! : "")!;
-      jeBetrieb[betrieb] = (jeBetrieb[betrieb] ?? 0) - cent(v.Betrag!);
-    }
-    expect(jeBetrieb).toEqual({ Photovoltaik: 11_900, Beratung: -11_900 });
-    expect(jeBetrieb).toEqual(belegVerrechnung);
-  });
-
-  it("Verrechnung eines Belegs mit einer Aufladung: der Beleg nach seiner KOST1, der Aufwand der Aufladung ohne KOST1", () => {
-    expect(kostenstellenAbschnitt()).toContain(
-      "Verbraucht ein Beleg eine Aufladung, zählt er ebenso nach seiner KOST1; der Aufwand der Aufladung, den die Verrechnung zurückgibt, trägt keine KOST1 und zählt zum Betrieb für Buchungen ohne KOST1",
-    );
-    const journal = zeilen(files["buchungen/journal.csv"]);
-    const [verrechnung] = zeilen(files["belege/verrechnungen.csv"]).filter((v) => v.Gegenbeleg!.startsWith("Aufladung"));
-    // Die Gegenbeleg-ID ist die Zuordnung der Aufladung
-    expect(zeilen(files["bank/zuordnungen.csv"]).map((z) => z["Zuordnungs-ID"])).toContain(verrechnung!["Gegenbeleg-ID"]);
-    const buchungen = journal.filter((z) => z.Quelle === "Verrechnung" && z["Quell-ID"] === verrechnung!["Verrechnungs-ID"]);
-    for (const z of buchungen) expect(z.KOST1).toBe("");
-    const kennungen = new Set(journal.filter((z) => z.Quelle === "Beleg" && z["Quell-ID"] === verrechnung!["Beleg-ID"] && z.KOST1 !== "").map((z) => z.KOST1!));
-    const jeBetrieb: Record<string, number> = { [betriebDerKennung([...kennungen][0]!)!]: -cent(verrechnung!.Betrag!) };
-    // Die Zeile auf dem Aufwandskonto: Die Verrechnung gibt den Aufwand der Aufladung zurück
-    for (const z of buchungen.filter((z) => z.Konto !== ACCOUNTS.SKR03.verbindlichkeiten)) {
-      const betrieb = betriebDerKennung(z.KOST1!)!;
-      jeBetrieb[betrieb] = (jeBetrieb[betrieb] ?? 0) + cent(z.Soll!) - cent(z.Haben!);
-    }
-    expect(jeBetrieb).toEqual({ Photovoltaik: 11_900, Beratung: -11_900 });
-    expect(jeBetrieb).toEqual(aufladungVerrechnung);
-  });
-
-  it("Verrechnung einer Rechnung mit ihrer Korrektur: keine Zahlung, spätere Zahlungen nur über den Rest nach der Korrektur", () => {
-    expect(kostenstellenAbschnitt()).toContain(
-      "Verrechnungen einer Rechnung mit ihrer Korrektur (rechnungen/verrechnungen.csv, ebenfalls Quelle „Verrechnung“, aber ohne Spalte für die Quell-ID): keine Zahlung; spätere Zahlungen auf die Rechnung verteilt Haben über den Rest, der nach der Korrektur bleibt, nicht über alle Zeilen der Rechnung",
-    );
-    const verrechnungen = zeilen(files["rechnungen/verrechnungen.csv"]);
-    expect(verrechnungen.map((v) => v.Betrag).sort()).toEqual(["-119,00", "119,00"]);
-    // Die Verrechnung ändert die Einnahmen keines Betriebs. Der Rest von 119,00 € gehört ganz zu Beratung; anteilig über beide
-    // Positionen der Rechnung gerechnet, bekäme die Photovoltaik die Hälfte
-    expect(rechnungVerrechnung).toEqual({ verrechnet: {}, bezahlt: { Beratung: 11_900 } });
-    // Die Quell-ID einer Verrechnung von Belegen steht in belege/verrechnungen.csv, die dieser nicht
-    const belegIds = new Set(zeilen(files["belege/verrechnungen.csv"]).map((v) => v["Verrechnungs-ID"]));
-    const ohne = zeilen(files["buchungen/journal.csv"]).filter((z) => z.Quelle === "Verrechnung" && !belegIds.has(z["Quell-ID"]!));
-    expect(ohne.length).toBeGreaterThanOrEqual(2);
-  });
-
   it("das Liesmich nennt jede Regel, die von der KOST1 abweicht", () => {
-    const abschnitt = kostenstellenAbschnitt();
+    const abschnitt = kostenstellenAbschnitt(files);
     for (const regel of [
       "Quelle „Anlage“",
       "KOST1 in anlagen/anlagenverzeichnis.csv",
