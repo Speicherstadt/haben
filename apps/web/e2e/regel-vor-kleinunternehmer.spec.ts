@@ -144,7 +144,7 @@ test("Beleg über eine Leistung vor dem Wechsel: Vorsteuer in der Vorschau und n
   await page.getByLabel("Leistung von").fill(`${currentYear() - 1}-12-01`);
   await page.getByLabel("Leistung bis").fill(`${currentYear() - 1}-12-31`);
   await expect(vorschau).toContainText("Abziehbare Vorsteuer 19,00");
-  await expect(anteil).toHaveAccessibleDescription(/^Am Tag der Leistung warst du noch kein Kleinunternehmer\./);
+  await expect(anteil).toHaveAccessibleDescription(/^Am Tag der Leistung warst du kein Kleinunternehmer\./);
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.locator(".page-head").getByText("Gebucht", { exact: true })).toBeVisible();

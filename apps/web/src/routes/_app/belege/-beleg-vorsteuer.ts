@@ -15,6 +15,7 @@ import {
   type DocumentRateAmount,
   type NettoSteuer,
 } from "@haben/core";
+import { vorsteuerAnteilWeichtAb } from "../../../components/VorsteuerAnteil.tsx";
 import { mitGeltenderSteuer, mitSteuerLautBeleg, steuerJeZeile } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { type Basis, speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
@@ -25,8 +26,16 @@ export const RUNDUNG_MINDESTNUTZUNG =
   "Die Rundung auf Cent würde den Vorsteuerabzug ändern. Prüfe Betrag und Steuer laut Beleg oder wähle Privatentnahme für die ganze Position.";
 
 /** Die Firma, wie sie am eingegebenen Tag der Leistung besteuert war, wie beim Buchen (firmaDesBelegs) */
-export const firmaImFormular = (data: Detail, f: Pick<DocumentFields, "documentDate" | "serviceFrom" | "serviceTo">) =>
+export const firmaImFormular = (data: Detail, f: Pick<Detail["document"], "documentDate" | "serviceFrom" | "serviceTo">) =>
   firmaBeimBezug({ kleinunternehmer: data.kleinunternehmer, ohneVorsteuerabzug: data.ohneVorsteuerabzug }, data.kleinunternehmerStand, f);
+
+/**
+ * Beim Öffnen: Weicht der Abzug von dem ab, was heute für die Firma gilt? Durch einen Anteil am Beleg oder, im Entwurf, weil
+ * die Firma am Tag der Leistung anders besteuert war
+ */
+export const vorsteuerWeichtAb = (data: Detail) =>
+  (data.document.status !== "gebucht" && firmaImFormular(data, data.document).kleinunternehmer !== data.kleinunternehmer) ||
+  vorsteuerAnteilWeichtAb(data.ohneVorsteuerabzug, [data.document.vorsteuerAnteil, ...data.amounts.map((a) => a.vorsteuerAnteil)]);
 
 /** Derselbe Privatanteil für die Vorsteuervorschau und den Hinweis an der einzelnen Position. */
 export function vorsteuerVorschau(

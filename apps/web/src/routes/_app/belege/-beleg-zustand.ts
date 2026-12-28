@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { ContactChoice } from "../../../components/ContactCombobox.tsx";
-import { vorsteuerAnteilWeichtAb } from "../../../components/VorsteuerAnteil.tsx";
 import { isEuVatId } from "../../../components/WeitereAngaben.tsx";
 import { fehlerFelder } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -16,6 +15,7 @@ import { useBewirtung } from "./-beleg-bewirtung-zustand.ts";
 import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN, saetzeOhnePosition } from "./-beleg-pruefung.ts";
 import { aenderePositionen, type Basis, beruehrteSaetze, ohneNullProzent, type PositionState, wiederNullProzent } from "./-beleg-positionen.ts";
 import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
+import { vorsteuerWeichtAb } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 /** Zustand, Prüfung und Speichern des Belegformulars; Buchen, Löschen und die Knöpfe stehen in DocumentForm */
@@ -32,7 +32,7 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
     doc,
     issues,
     data.amounts.map((a) => a.taxRate),
-    vorsteuerAnteilWeichtAb(data.ohneVorsteuerabzug, [doc.vorsteuerAnteil, ...data.amounts.map((a) => a.vorsteuerAnteil)]),
+    vorsteuerWeichtAb(data),
   );
   // Alte Entwürfe können überholte Beträge tragen (betraegeVeraltet); festgeschriebene bleiben unverändert
   const rowState = useDocumentRows(data, !readOnly && !running);

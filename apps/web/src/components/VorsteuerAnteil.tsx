@@ -138,7 +138,7 @@ function entwurfText({ company, heuteKleinunternehmer = company.kleinunternehmer
     return heuteKleinunternehmer
       ? "Als Kleinunternehmer ist kein Vorsteuerabzug möglich."
       : "Am Tag der Leistung warst du Kleinunternehmer, deshalb ist kein Vorsteuerabzug möglich.";
-  const wechsel = heuteKleinunternehmer ? "Am Tag der Leistung warst du noch kein Kleinunternehmer. " : "";
+  const wechsel = heuteKleinunternehmer ? "Am Tag der Leistung warst du kein Kleinunternehmer. " : "";
   return `${wechsel}${vorgabeText(vorgabeVon, company.ohneVorsteuerabzug)} Der Anteil folgt der wirtschaftlichen Zuordnung, nicht dem Privatanteil.`;
 }
 

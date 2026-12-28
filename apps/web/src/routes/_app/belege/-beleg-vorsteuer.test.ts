@@ -6,6 +6,7 @@ import { VorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import type { DocumentFields } from "./-beleg-felder.ts";
 import { documentFigures } from "./-beleg-pruefung.ts";
 import { detail, felder, oeffne, stand } from "./-beleg-steuer-testhilfe.ts";
+import { vorsteuerWeichtAb } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 // Den Vorsteuerabzug entscheidet der Stand am Tag der Leistung (UStAE 15.1 Abs. 5 und 6), auch in der Vorschau des Entwurfs,
@@ -36,7 +37,7 @@ describe("Vorsteuervorschau nach einem Wechsel zum oder vom Kleinunternehmer", (
     for (const daten of [{ documentDate: "2025-12-10" }, { documentDate: "2026-01-15", serviceFrom: "2025-12-01", serviceTo: "2025-12-31" }]) {
       const html = vorschau(zumKleinunternehmer, daten);
       expect(html).toMatch(abziehbar("19,00"));
-      expect(html).toContain("Am Tag der Leistung warst du noch kein Kleinunternehmer. Leer gilt die Firmenvorgabe von 100");
+      expect(html).toContain("Am Tag der Leistung warst du kein Kleinunternehmer. Leer gilt die Firmenvorgabe von 100");
       expect(html).not.toContain("disabled");
     }
   });
@@ -57,5 +58,19 @@ describe("Vorsteuervorschau nach einem Wechsel zum oder vom Kleinunternehmer", (
     const html = vorschau(zurRegelbesteuerung, { documentDate: "2026-01-15" });
     expect(html).toMatch(abziehbar("19,00"));
     expect(html).not.toContain("Am Tag der Leistung");
+  });
+
+  // DESIGN.md, Abschnitte: „Steuer und Währung“ steht bei abweichendem Anteil offen, sonst sähe niemand den fehlenden Abzug
+  it.each([
+    ["heute regelbesteuert, Leistung als Kleinunternehmer", zurRegelbesteuerung, { documentDate: "2025-12-20" }, true],
+    ["heute Kleinunternehmer, Leistung davor", zumKleinunternehmer, { documentDate: "2026-01-15", serviceTo: "2025-12-31" }, true],
+    ["Leistung nach dem Wechsel", zurRegelbesteuerung, { documentDate: "2026-01-15" }, false],
+    ["noch ohne Datum", zurRegelbesteuerung, {}, false],
+    ["gebucht zählt der gespeicherte Anteil", zurRegelbesteuerung, { documentDate: "2025-12-20", status: "gebucht" }, false],
+  ])("öffnet den Abschnitt mit dem Anteil: %s", (_, verlauf, beleg, offen) => {
+    const basis = detail();
+    const document = { ...basis.document, status: "entwurf", documentDate: null, serviceFrom: null, serviceTo: null, vorsteuerAnteil: null, ...beleg };
+    const data = { ...basis, amounts: [], document, kleinunternehmer: verlauf.aktuell, kleinunternehmerStand: verlauf } as unknown as Detail;
+    expect(vorsteuerWeichtAb(data)).toBe(offen);
   });
 });
