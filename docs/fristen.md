@@ -31,7 +31,7 @@ Ausnahmen und Einzelheiten:
 - **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet. Eine stornierte Eröffnungsbuchung zählt für beides nicht. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
 - **Voranmeldung:** keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
-- **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist (§ 18 Abs. 3 UStG).
+- **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist, auch wenn du sie [wegen selbst geschuldeter Steuer](jahreserklaerung.md#umsatzsteuererklärung) abgeben musst.
 - **Lohn:** Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung erst für Zeiträume mit festgeschriebenen Abrechnungen, die SV-Meldungen ab dem ersten Lohnlauf in Haben. Für die Anmeldung gilt die [Einschränkung für Zahltage 2025](lohn.md#lohnsteuer-anmeldung). Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
 - **Beitragsnachweis:** Er muss zwei Arbeitstage vor der Fälligkeit am drittletzten Bankarbeitstag um 0 Uhr vorliegen; Bankarbeitstage ohne die Feiertage aller Länder und ohne 24. und 31. Dezember.
 - **Einkommensteuer-Vorauszahlung:** Unter 400 € im Jahr oder 100 € je Termin setzt das Finanzamt keine fest (§ 37 Abs. 5 EStG). Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) „Keine Einkommensteuer-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
@@ -67,7 +67,7 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 
 Ein Beispiel: Software für 588 € im Jahr verlängert sich jeden Mai um 12 Monate, die Kündigungsfrist beträgt drei Monate. Die Kündigung muss also bis zum 31. Januar beim Anbieter sein.
 
-Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege.md#dauerbelege) oder an der [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) unter **Laufzeit und Kündigung** ein, was im Vertrag steht:
+Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege-dauerbelege.md) oder an der [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) unter **Laufzeit und Kündigung** ein, was im Vertrag steht:
 
 | Feld | Beispiel | Bedeutung |
 | --- | --- | --- |

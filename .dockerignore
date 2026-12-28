@@ -9,6 +9,6 @@ apps/web/data
 **/test-results
 **/playwright-report
 docs
-site
+website
 **/*.test.ts
 **/*.test.tsx

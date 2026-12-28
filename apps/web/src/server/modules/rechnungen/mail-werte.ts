@@ -9,6 +9,7 @@ import {
   skontoFristen,
   type Cents,
   zahlungslinkAdresse,
+  recurrenceParts,
 } from "@haben/core";
 import { invoiceKindTitle, type Language, texts } from "@haben/dokumente";
 import type { schema } from "../../db/index.ts";
@@ -98,6 +99,11 @@ export function dunningValues(
   };
 }
 
+const intervall = (recurrence: string, t: ReturnType<typeof texts>) => {
+  const { weeks, months } = recurrenceParts(recurrence);
+  return t.recurring.interval(weeks, months);
+};
+
 export function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValues<"angebot"> {
   const t = texts(quote.language, quote.currency);
   const date = quote.language === "en" ? t.date : datumDeutsch;
@@ -106,7 +112,8 @@ export function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValue
     datum: date(quote.issueDate),
     gueltig: date(quote.validUntil),
     // In der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
-    betrag: t.money(quote.gross),
+    // Nur laufende Positionen (#4218): statt „0,00 €“ deren Bezeichnung mit Intervall
+    betrag: quote.gross === 0 && quote.recurrence ? t.recurring.title(intervall(quote.recurrence, t)) : t.money(quote.gross),
     ...kundenNamen(quote.buyer),
   };
 }

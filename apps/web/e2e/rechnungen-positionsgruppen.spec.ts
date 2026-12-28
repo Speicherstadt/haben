@@ -9,7 +9,7 @@ import { ganzNachUnten, gehe, warteAufHydrierung } from "./warten.ts";
 /**
  * Abschnitt von rechnungen mit eigenem Server und eigener Datenbank (e2e/durchlaeufe.ts), aus rechnungen-angebote
  * geteilt, damit beide unter 240 s bleiben (e2e/dauern.ts): Rabatte in der Vorschau, Abschnitte am Handy, Fokus und
- * Textzeilen in der Positionsliste, Alternativen und optionale Positionen, Positionen und Positionsgruppen verschieben.
+ * Textzeilen in der Positionsliste, Alternativen, optionale und laufende Positionen, Positionen und Positionsgruppen verschieben.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
  */
@@ -569,6 +569,43 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await hauptGriff.hover();
   await expect.poll(rahmen).toBe("solid");
   await expect(block.locator(".line-alternative")).toHaveCount(2);
+});
+
+// #4218: Einmaliges wird Rechnung, Laufendes wiederkehrende Rechnung, jedes genau einmal
+test("Angebot mit laufender Position: Rechnung und wiederkehrende Rechnung", async () => {
+  // Breit genug, dass die Vorschau neben dem Editor steht; frühere Tests stellen das Fenster um
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Website");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("2400");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await bezeichnungFeld(page, 2).fill("Pflegevertrag");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("89");
+  await page.getByRole("button", { name: "Mehr zu Position 2", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Als laufende Leistung anbieten" }).click();
+  const laufend = page.getByRole("region", { name: "Laufende Leistungen" });
+  await expect(laufend).toContainText("105,91\u00a0€");
+  await expect(page.getByLabel("Vorschau des Angebots")).toContainText("Laufende Leistungen, monatlich");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const anlegen = laufend.getByRole("link", { name: "Wiederkehrende Rechnung anlegen" });
+  await expect(anlegen).toBeVisible({ timeout: 30_000 });
+  const angebotUrl = page.url();
+
+  await anlegen.click();
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Pflegevertrag");
+  await page.getByRole("button", { name: "Vorlage anlegen" }).click();
+  await page.waitForURL(/wiederkehrend\/[0-9a-f-]{36}$/);
+
+  await gehe(page, angebotUrl);
+  await expect(laufend.getByRole("link", { name: "wiederkehrende Rechnung" })).toBeVisible();
+  await expect(laufend.getByRole("link", { name: "Wiederkehrende Rechnung anlegen" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Rechnung erstellen", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Website");
+  await expect(bezeichnungFeld(page, 2)).toHaveCount(0);
 });
 
 test("Keine Fehler im Browser", async () => {

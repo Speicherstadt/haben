@@ -1,7 +1,8 @@
 import { EricGeprueftClient } from "../../test-eric.ts";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { protokollEintragen } from "../../db/test-protokoll.ts";
+import { leeren, ohneTrigger, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
@@ -59,13 +60,14 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
     await sql?.end();
   });
 
-  async function setCompany(versteuerung: "ist" | "soll", kontenrahmen: "SKR03" | "SKR04") {
+  async function setCompany(versteuerung: "ist" | "soll", kontenrahmen: "SKR03" | "SKR04", kleinunternehmer = false) {
     await leeren(sql)`truncate vat_frequencies, vat_return_submissions, vat_returns, elster_certificates, allocations, bank_transactions, bank_imports,
       bank_accounts, journal_lines, journal_entries, document_amounts, documents, invoice_lines, invoices, invoice_number_counters,
       contact_versions, contacts, company cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen)
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
+              kleinunternehmer)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
-              'DE123456789', 'BY', 'DE89370400440532013000', ${versteuerung}, ${kontenrahmen})`;
+              'DE123456789', 'BY', 'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, ${kleinunternehmer})`;
   }
 
   beforeEach(() => setCompany("soll", "SKR03"));
@@ -191,10 +193,60 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
     await invoice(100_000, "2026-02-01");
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine" });
     await expect(vat.saveDraft(actor, { year: 2026, month: 2 }, { mode: "berechnet" })).rejects.toThrow("keine Voranmeldung eingestellt");
+    await expect(vat.saveDraft(actor, { year: 2026, month: 41 }, { mode: "berechnet" })).rejects.toThrow("keine Voranmeldung eingestellt");
     const list = await fristen.listFristen("2026-11-04");
     expect(list.filter((f) => f.art === "ustva")).toEqual([]);
     expect((await ustErklaerung.ustYear(2026)).missingMonths).toEqual([]);
   }, 30_000);
+
+  // § 18 Abs. 4a UStG: Voranmeldung auch, wer nur selbst geschuldete Steuer hat; davon befreit das Finanzamt nicht (Abschn. 18.2 Abs. 2 Satz 3 UStAE)
+  describe("befreiter Kleinunternehmer mit selbst geschuldeter Steuer (#4171)", () => {
+    const mitErwerb = { kz81: 0, kz86: 0, kz66: 0, kz89: 100_000 };
+    // Ohne gespeicherten Wechsel gilt der Stand der Firmendaten für alle Tage; die Buchungen der Tests davor stehen noch im Audit-Log
+    const ohneWechsel = () => ohneTrigger(sql, (tx) => tx`delete from kleinunternehmer_changes`);
+    afterEach(ohneWechsel);
+    beforeEach(async () => {
+      await setCompany("ist", "SKR03", true);
+      await ohneWechsel();
+      await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine" });
+    });
+
+    it("Haben nimmt die Voranmeldung des Quartals an, prüft sie und sendet sie", async () => {
+      const draft = await vat.saveDraft(actor, q3, mitErwerb);
+      expect(draft).toMatchObject({ month: 43, kz89: 100_000, kz83: 19_000 });
+      const ergebnis = await vat.submitReturn(actor, draft.id, new EricGeprueftClient(), { kind: "validate", herstellerId: "12345" });
+      expect(ergebnis.ok, ergebnis.message).toBe(true);
+    }, 30_000);
+
+    it("ein Monat passt nicht; die Meldung nennt das Quartal", async () => {
+      await expect(vat.saveDraft(actor, { year: 2026, month: 8 }, mitErwerb)).rejects.toThrow("Wechsle zum 3. Quartal 2026");
+    }, 30_000);
+
+    it("endet der Status mitten im Quartal, verweist die Meldung nicht auf das Quartal, das Haben ablehnt", async () => {
+      const status = (at: string, kleinunternehmer: boolean) => ({
+        at,
+        tableName: "company",
+        rowId: "1",
+        action: "UPDATE" as const,
+        newValue: { kleinunternehmer },
+      });
+      await protokollEintragen(sql, [status("2025-01-10T12:00:00Z", true), status("2026-09-10T12:00:00Z", false)]);
+      expect(await vat.saveDraft(actor, { year: 2026, month: 42 }, mitErwerb)).toMatchObject({ month: 42 });
+      for (const month of [8, q3.month])
+        await expect(vat.saveDraft(actor, { year: 2026, month }, mitErwerb)).rejects.toThrow("keine Voranmeldung eingestellt (befreit). Ändere den");
+    }, 30_000);
+
+    it("die gesendete Voranmeldung des Quartals steht „befreit“ nicht im Weg", async () => {
+      const draft = await vat.saveDraft(actor, q3, mitErwerb);
+      await sql`update vat_returns set status = 'sent', sent_at = now(), locked_at = now() where id = ${draft.id}`;
+      expect((await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine", zmJaehrlich: true })).orphanedDrafts).toEqual([]);
+      await expect(zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "monatlich" })).rejects.toThrow("3. Quartal 2026");
+    }, 30_000);
+
+    it("keine Frist: Ob Steuer geschuldet ist, zeigt erst die Buchung", async () => {
+      expect((await fristen.listFristen("2026-11-04")).filter((f) => f.art === "ustva")).toEqual([]);
+    }, 30_000);
+  });
 
   it("Fristen: Quartale am 10. nach Quartalsende, im Jahr davor die Monate", async () => {
     await invoice(100_000, "2025-11-15");

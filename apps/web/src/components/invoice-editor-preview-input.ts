@@ -57,6 +57,7 @@ export function previewInput(editor: InvoiceEditorModel): ComponentProps<typeof 
     issueDate: issueDate || initial.issueDate,
     dueDate: hasIssueDate ? dueDate : "",
     validUntil: quote ? validUntil || null : null,
+    ...editor.laufzeit,
     serviceFrom: serviceFrom || null,
     serviceTo: serviceTo || null,
     paymentTermDays: termValid ? term : 0,

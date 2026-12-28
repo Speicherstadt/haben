@@ -45,7 +45,7 @@ Je Art sind höchstens fünf Einträge möglich, bei E-Mails also insgesamt fün
 
 Sie beruht auf dem Postal-Codes-Export von [GeoNames](https://www.geonames.org/) ([DE.zip](https://download.geonames.org/export/zip/)) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Haben hat ihn bearbeitet: Firmen und Behörden mit eigener PLZ sind herausgefiltert, die Schreibweise ist vereinheitlicht. Sie kommt mit jedem Release neu aus GeoNames ([Veröffentlichen](entwicklung.md#veröffentlichen)); Datenstand und SHA-256 der Quelle stehen in `scripts/plz-orte/quelle.json`.
 
-**Weitere Angaben.** Das Seltene steht im Formular eingeklappt unter **Weitere Angaben**: DATEV-Debitor und -Kreditor, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer, Unsere Lieferantennummer bei diesem Kunden, Umsatzsteuer, Standardformat, Zahlungsziel, Skonto, mit weiteren Zahlungskonten das bevorzugte Zahlungskonto, mit mehreren Markenprofilen das Markenprofil, bei Kunden der Schalter [Zahlungserinnerungen vorbereiten](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen) und bei Lieferanten der [Vermerk zur E-Rechnung](belege.md#rechnungen-ohne-e-rechnung-ab-2027). Die Überschrift nennt, was dort gesetzt ist. Die Umsatzsteuer steht nur auf der Seite des Kontakts, nicht in den Dialogen „Neuen Kunden anlegen“ und „Kontakt bearbeiten“ eines Belegs; dort bleibt sie, wie sie ist. Verlässt du das Formular mit ungespeicherten Änderungen, [fragt Haben nach](rechnungen.md#ungespeicherte-änderungen).
+**Weitere Angaben.** Das Seltene steht im Formular eingeklappt unter **Weitere Angaben**: DATEV-Debitor und -Kreditor, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer, Unsere Lieferantennummer bei diesem Kunden, Umsatzsteuer, Standardformat, Zahlungsziel, Skonto, mit weiteren Zahlungskonten das bevorzugte Zahlungskonto, mit mehreren Markenprofilen das Markenprofil, bei Kunden der Schalter [Zahlungserinnerungen vorbereiten](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen) und bei Lieferanten der [Vermerk zur E-Rechnung](belege-e-rechnung.md#rechnungen-ohne-e-rechnung-ab-2027). Die Überschrift nennt, was dort gesetzt ist. Die Umsatzsteuer steht nur auf der Seite des Kontakts, nicht in den Dialogen „Neuen Kunden anlegen“ und „Kontakt bearbeiten“ eines Belegs; dort bleibt sie, wie sie ist. Verlässt du das Formular mit ungespeicherten Änderungen, [fragt Haben nach](rechnungen.md#ungespeicherte-änderungen).
 
 **Kundennummern automatisch.** Unter **Einstellungen › Rechnungen › Kundennummern** trägst du ein Format wie `K-{NNNN}` und die nächste laufende Nummer ein. Legst du dann einen Kontakt ohne Kundennummer an, vergibt Haben die nächste (`K-0001`, `K-0002` …); das Formular zeigt sie vorab an. Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
 
@@ -106,8 +106,8 @@ Unter den Karten eines Kontakts steht eingeklappt der Abschnitt **Notizen und Ve
 
 Hat ein Lieferant oder Kunde mehrere Konten, trägst du sie auf seiner Detailseite in der Karte **Bankverbindungen** ein, höchstens 10: IBAN und, wenn nötig, Bezeichnung, Kontoinhaber und BIC. Genau eine ist **bevorzugt**.
 
-- **Bevorzugt:** An sie gehen die [Überweisungen](belege-bezahlen.md#überweisen-sepa-datei) aus Haben. Für einen einzelnen Beleg wählst du dort unter **Zum Überweisen** eine andere.
-- **Bekannt** sind alle aktiven: Eine [E-Rechnung](belege-bezahlen.md#abweichende-iban-in-der-e-rechnung) mit einer davon wird nicht gesperrt, und der [Bankabgleich](bank.md#vorschläge) wertet Zahlungen von und an jede als „IBAN bekannt vom Kontakt“ oder „IBAN des Lieferanten“.
+- **Bevorzugt:** An sie gehen die [Überweisungen](belege-ueberweisen.md#überweisen-sepa-datei) aus Haben. Für einen einzelnen Beleg wählst du dort unter **Zum Überweisen** eine andere.
+- **Bekannt** sind alle aktiven: Eine [E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) mit einer davon wird nicht gesperrt, und der [Bankabgleich](bank.md#vorschläge) wertet Zahlungen von und an jede als „IBAN bekannt vom Kontakt“ oder „IBAN des Lieferanten“.
 - **Kontoinhaber:** nur, wenn das Konto auf einen anderen Namen läuft. Er steht dann statt des Lieferanten vom Beleg in SEPA-Datei und GiroCode, und die Liste der Überweisungen nennt ihn als Empfänger.
 - **Neue IBANs** kommen nie still dazu. Nennt eine E-Rechnung eine unbekannte oder zahlt ein Kunde von einer, speicherst du sie nach der Prüfung mit **Im Kontakt speichern** am Beleg oder an der Zahlung. Einzige Ausnahme ist die [erste Zahlung](bank.md#teilzahlungen-und-mehrere-zuordnungen) eines Kunden ohne jede Bankverbindung.
 - **Deaktivieren** lässt eine alte Bankverbindung stehen, sie zählt aber nicht mehr als bekannt. Die bevorzugte erst, wenn keine andere aktiv ist; sonst bevorzuge vorher eine andere.
@@ -188,7 +188,7 @@ Die Karte **Bestätigung beim BZSt** auf der Detailseite zeigt:
 - nach dem Speichern unter **Kontakte**, wenn die Nummer noch nie angefragt wurde oder sich Name oder Anschrift seit der letzten Bestätigung geändert haben,
 - jederzeit mit **Beim BZSt bestätigen**,
 - [vor dem Festschreiben](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) einer Rechnung mit Reverse Charge oder innergemeinschaftlicher Lieferung,
-- [vor dem Buchen](belege-ausland.md#ust-idnr-des-lieferanten-bestätigen) eines Belegs mit § 1a oder § 13b für eine EU-Leistung,
+- [vor dem Buchen](belege-erwerb.md#ust-idnr-des-lieferanten-bestätigen) eines Belegs mit § 1a oder § 13b für eine EU-Leistung,
 - in der [Zusammenfassenden Meldung](umsatzsteuer.md#vorprüfung-der-zm).
 
 Erst fragt Haben einfach, ob die Nummer gültig ist, dann mit Name und Anschrift (qualifiziert), wie es die [FAQ des BZSt](https://www.bzst.de/DE/Unternehmen/Identifikationsnummern/Umsatzsteuer-Identifikationsnummer/FAQ/faq_ust_node.html) verlangen. Ans BZSt gehen deine USt-IdNr., die des Kontakts und bei der qualifizierten Abfrage Name, Straße, PLZ und Ort.
@@ -215,7 +215,7 @@ Deutsche Nummern bestätigt das BZSt nicht. Mit `HABEN_EVATR=off` ([Umgebungsvar
 
 - **Rechnung schreiben** öffnet einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der vorausgewählte [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer.
 - **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
-- **Weiterberechnungen · 600,00 € offen** steht dort, solange du ihm Teile von [Belegen weiterberechnest](belege.md#an-kunden-weiterberechnen), die noch auf keiner Rechnung stehen, und macht daraus einen Rechnungsentwurf.
+- **Weiterberechnungen · 600,00 € offen** steht dort, solange du ihm Teile von [Belegen weiterberechnest](belege-weiterberechnen.md), die noch auf keiner Rechnung stehen, und macht daraus einen Rechnungsentwurf.
 - **Offene Rechnungen senden** schickt dem Kunden [alle offenen auf einem Blatt](rechnungen-zahlung.md#offene-rechnungen-senden); der Knopf steht dort, solange eine Rechnung offen ist, auch wenn **Rechnungen schreiben** ausgeschaltet ist.
 
 Unter dem Formular zeigt die Detailseite, was mit dem Kontakt gelaufen ist:
@@ -232,7 +232,7 @@ Bei Umsatz und Ausgaben stehen oben die Summen je Jahr, netto und brutto; ein Kl
 
 ### Restguthaben beim Anbieter
 
-Hast du bei einem Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), zeigt sein Kontakt unter **Restguthaben**, was davon übrig ist: jede Aufladung mit den Rechnungen, die du [damit verrechnet](belege-bezahlen.md#mit-einer-aufladung-verrechnen) hast, und ihrem Rest. Verbrauchte Aufladungen stehen eingeklappt darunter. Aufgehobene Aufladungen und Verrechnungen zählen nicht, ebenso wenig ein Guthaben aus der Zeit vor Haben. Zahlt dir der Anbieter Guthaben zurück, zieht Haben das hier nicht ab.
+Hast du bei einem Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), zeigt sein Kontakt unter **Restguthaben**, was davon übrig ist: jede Aufladung mit den Rechnungen, die du [damit verrechnet](belege-verrechnen.md#mit-einer-aufladung-verrechnen) hast, und ihrem Rest. Verbrauchte Aufladungen stehen eingeklappt darunter. Aufgehobene Aufladungen und Verrechnungen zählen nicht, ebenso wenig ein Guthaben aus der Zeit vor Haben. Zahlt dir der Anbieter Guthaben zurück, zieht Haben das hier nicht ab.
 
 Am Bankumsatz steht kein Kontakt. Haben ordnet eine Aufladung deshalb so zu:
 

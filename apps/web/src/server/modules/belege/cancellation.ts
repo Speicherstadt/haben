@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { gemischterAbzug, hatMehrereBetriebe, saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
@@ -23,7 +24,6 @@ import {
   ohnePlatz,
   positionenAusBeleg,
   schreibePositionen,
-  sperreEigeneKonten,
   sperreKostenstellen,
   type Belegposition,
 } from "./positionen.ts";
@@ -370,8 +370,10 @@ export async function reenterDocument(actor: string, id: string): Promise<string
         .values(reentryValues(d, id, positionen, nachBetrieb))
         .returning({ id: schema.documents.id });
       // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer, #2474); geerbt hielte
-      // er auch, wenn die Neuerfassung eine andere Kategorie bekommt (wie duplizieren.ts)
+      // er auch, wenn die Neuerfassung eine andere Kategorie bekommt (wie duplizieren.ts). Ebenso ein Satz mit dem Anteil des
+      // Belegs: Er erbt ihn weiter, sonst bliebe er stehen, wenn jemand den am Beleg ändert
       const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
+      const erbt = (a: (typeof amounts)[number]) => nachBetrieb || ohneAbzug.has(a.taxRate) || a.vorsteuerAnteil === d.vorsteuerAnteil;
       if (amounts.length > 0) {
         await tx.insert(schema.documentAmounts).values(
           amounts.map((a, i) => ({
@@ -379,7 +381,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
             taxRate: a.taxRate,
             net: a.net,
             tax: a.tax,
-            vorsteuerAnteil: gegenBetriebe ? gegenBetriebe[i]! : nachBetrieb || ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
+            vorsteuerAnteil: gegenBetriebe ? gegenBetriebe[i]! : erbt(a) ? null : a.vorsteuerAnteil,
             originalNet: a.originalNet,
             originalTax: a.originalTax,
           })),

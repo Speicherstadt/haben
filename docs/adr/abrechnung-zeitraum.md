@@ -8,7 +8,7 @@ description: >-
 # Entscheidung: Abrechnung über einen Zeitraum bucht die Differenz
 
 **Status:** umgesetzt (#3005).
-**Bezug:** [Belege aus Positionen](belege-positionen.md), [Belege: Abrechnung über einen Zeitraum](../belege.md#abrechnung-über-einen-zeitraum), [Datenmodell](../architektur-datenmodell.md), [#3005](https://github.com/Speicherstadt/haben/issues/3005).
+**Bezug:** [Belege aus Positionen](belege-positionen.md), [Belege: Abrechnung über einen Zeitraum](../belege-abrechnung.md), [Datenmodell](../architektur-datenmodell.md), [#3005](https://github.com/Speicherstadt/haben/issues/3005).
 **Fortsetzung von:** [Belege aus Positionen](belege-positionen.md). Dort bleibt „gebucht wird die Summe der Positionen“ für den gewöhnlichen Beleg stehen; hier steht die Ausnahme für die Abrechnung.
 **Fortsetzung:** [Privatanteil einer Abrechnung gilt für die Differenz](abrechnung-privatanteil.md) (14.12.2026) schließt den offenen Punkt zum Privatanteil; die Sperre für mehrere Kategorien bleibt hier.
 

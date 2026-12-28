@@ -67,7 +67,7 @@ export async function settlementCandidates(documentId: string, q: Db | Tx = db) 
   // jeden Beleg ohne Lieferanten (siehe `lieferant`).
   const name = lieferant(doc.supplier);
   if (!name) return [];
-  // Ein stornierter Beleg lässt sich nicht verrechnen; die Liste bietet ihn deshalb auch nicht an (docs/belege-bezahlen.md)
+  // Ein stornierter Beleg lässt sich nicht verrechnen; die Liste bietet ihn deshalb auch nicht an (docs/belege-verrechnen.md)
   const storniert = await q.execute<{ id: string }>(sql`select id from document_cancellations where document_id = ${documentId} limit 1`);
   if (storniert.length > 0) return [];
   const rows = await q.execute<{

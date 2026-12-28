@@ -24,7 +24,7 @@ export function InvoiceEditorPlan({ editor, aufklappen }: { editor: InvoiceEdito
   const gesperrt =
     currencyCode !== "EUR" &&
     TAX_TREATMENTS[taxTreatment].vatPayable &&
-    parsed.some((line) => line.valid && countsInTotal({ kind: line.kind ?? null }) && line.taxRate > 0);
+    parsed.some((line) => line.valid && countsInTotal({ kind: line.kind ?? null, recurring: line.recurring }) && line.taxRate > 0);
   return (
     <EinklappAbschnitt titel="Zahlungsplan" kurz={planKurz(planRows.length)} ebene={2} {...aufklappen}>
       {gesperrt ? (

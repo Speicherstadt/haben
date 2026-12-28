@@ -7,7 +7,7 @@ import { axeVerstoesse, belegLoeschen, type Kontakt, kontaktAnlegen, lieferantWa
 import { gehe } from "./warten.ts";
 
 /*
- * Hinweis „kann eine E-Rechnung nötig sein“ am Beleg (#4058, docs/belege.md#rechnungen-ohne-e-rechnung-ab-2027): Er folgt
+ * Hinweis „kann eine E-Rechnung nötig sein“ am Beleg (#4058, docs/belege-e-rechnung.md#rechnungen-ohne-e-rechnung-ab-2027): Er folgt
  * Datum, Betrag und Lieferant im Formular, und der Vermerk am Lieferanten nimmt ihn für 2027 weg, ab 2028 nicht mehr. Eigener Lieferant und Beleg, am
  * Ende archiviert und gelöscht, weil die übrigen Tests von „mit-daten“ parallel laufen. Alle Stufen prüfen die Unit-Tests.
  */

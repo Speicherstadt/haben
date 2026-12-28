@@ -6208,6 +6208,14 @@
       "definitionHash": "9b60b1d2577ad33a350fd83305d9e68eee5b432078e9d8bd80b56b8fa9dfce53"
     },
     {
+      "name": "public.haben_doc_quotes_8(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "d7f6816ca351611430368737178074b9996e85a7a11e8c7144fec5832dc412cf"
+    },
+    {
       "name": "public.haben_doc_trip_log_postings_1(rid uuid)",
       "config": [],
       "language": "sql",

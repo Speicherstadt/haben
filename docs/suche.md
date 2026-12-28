@@ -28,7 +28,7 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 | Rechnungen | Nummer, Kunde, Bestellnummer, eigene Auftragsnummer, Betrag, Datum; Positionen (Bezeichnung, Beschreibung, Artikelnummer), Einleitung, Hinweis, Lieferscheinnummer, Text im Original-PDF bei [Fremdrechnungen](rechnungen.md#rechnungen-aus-einem-fremdsystem) und [Rechnungen aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen) |
 | Angebote | Nummer, Kunde, Betrag, Datum; Positionen, Einleitung, Hinweis |
 | [Lieferscheine](angebote.md#lieferscheine) | Nummer, Kunde, Nummer der Auftragsbestätigung, Datum; nur festgeschriebene |
-| Belege | Lieferant, Rechnungsnummer, Dateiname, Betrag, Datum; Notiz, Beschreibung der Positionen aus [E-Rechnung](belege.md#e-rechnungen) oder [KI-Auslesung](belege.md#ki-auslesung), Text im PDF |
+| Belege | Lieferant, Rechnungsnummer, Dateiname, Betrag, Datum; Notiz, Beschreibung der Positionen aus [E-Rechnung](belege-e-rechnung.md#e-rechnungen) oder [KI-Auslesung](belege-ki.md), Text im PDF |
 | Bankumsätze | Gegenseite und Verwendungszweck (in der Vergleichsform, siehe unten), Ende der IBAN ab vier Ziffern, Betrag (mit und ohne Vorzeichen), Datum |
 | Buchungen und Konten | Buchungstext (in der Vergleichsform, siehe unten; die Buchungsliste vergleicht so auch den Kontonamen), Datum, Betrag, Kontonummer und -name (SKR03/SKR04 und eigene Konten, ohne Akzent; auch der [Name aus „Bank“](buchhaltung.md#die-seite-buchungen) an Geldkonten) |
 | Wiederkehrende Vorgänge | Name, Kunde bei wiederkehrenden Rechnungen, Lieferant bei Dauerbelegen |

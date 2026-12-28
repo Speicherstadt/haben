@@ -1,5 +1,7 @@
 import {
   bilanzVermerke,
+  darlehenAbgleich,
+  darlehenAbgleichText,
   ebilanzRestlaufzeiten,
   gewinnermittlungImJahr,
   restlaufzeitAbgleich,
@@ -24,6 +26,7 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { openPositions } from "../auswertungen/index.ts";
+import { loansAt } from "../bank/index.ts";
 import { accountName } from "../buchhaltung/index.ts";
 import { advanceReceivablesAt } from "../rechnungen/index.ts";
 import { jahresBilanzen } from "./bilanzen.ts";
@@ -32,7 +35,8 @@ import { jahresBilanzen } from "./bilanzen.ts";
  * Restlaufzeiten der Forderungen und Verbindlichkeiten zum 31.12. (§ 268 Abs. 4 Satz 1, Abs. 5 Satz 1 HGB) für die
  * Vermerke in Jahresabschluss, Hinterlegung und E-Bilanz. Haben schlägt sie je Konto vor (bilanzvermerke.ts in
  * @haben/core), die Nutzerin bestätigt sie; gespeichert je Jahr für den Stichtag und die Vorjahresspalte, mit Audit.
- * Ändert sich danach ein Betrag, ist die Angabe neu zu bestätigen.
+ * Ändert sich danach ein Betrag, ist die Angabe neu zu bestätigen. Ein Darlehen aus Haben wird hier aufgeteilt, nicht im
+ * Journal umgebucht: Das Gesetz verlangt den Ausweis zum Stichtag, keine andere Kontierung (#325).
  */
 
 export class RestlaufzeitError extends UserError {}
@@ -116,11 +120,21 @@ interface Stichtag {
   ueber1Jahr: Map<string, Cents>;
   /** Gespeicherte Angabe je Konto, auch wenn sie nicht mehr passt */
   angaben: readonly RestlaufzeitAngabe[] | null;
+  /** Darlehen in Haben, die nicht zu den Salden ihrer Konten passen (#325), je Gruppe ein Satz */
+  abweichungen: string[];
 }
 
 async function stichtag(kontenrahmen: Kontenrahmen, tag: string, report: Abschluss, angaben: readonly RestlaufzeitAngabe[] | null): Promise<Stichtag> {
-  const zeilen = restlaufzeitZeilen(kontenrahmen, tag, report, await spaetFaellig(tag));
-  return { stichtag: tag, zeilen, konten: vermerkKonten(kontenrahmen, report), ...restlaufzeitAbgleich(zeilen, angaben), angaben };
+  const loans = await loansAt(tag);
+  const amKonto = loans.map((l) => ({ account: l.account, name: l.name, bestand: l.balance }));
+  const zeilen = restlaufzeitZeilen(kontenrahmen, tag, report, await spaetFaellig(tag), amKonto);
+  // Gegen die Bilanz des Stichtags: Die Vorjahresspalte kommt im ersten Jahr aus der Eröffnung, davor steht nichts im Journal
+  const abweichungen = darlehenAbgleich(
+    kontenrahmen,
+    loans.map((l) => ({ geber: l.lender, bestand: l.balance })),
+    Object.values(report.konten).flat(),
+  ).map((a) => darlehenAbgleichText(a, tag));
+  return { stichtag: tag, zeilen, konten: vermerkKonten(kontenrahmen, report), ...restlaufzeitAbgleich(zeilen, angaben), angaben, abweichungen };
 }
 
 /**
@@ -144,6 +158,8 @@ export interface RestlaufzeitBlock {
   stichtag: string;
   stand: RestlaufzeitStand;
   zeilen: (RestlaufzeitZeile & { name: string; wert: Cents })[];
+  /** Darlehen, die nicht zu den Salden ihrer Konten passen, je ein Satz */
+  abweichungen: string[];
 }
 
 export interface RestlaufzeitenAnsicht {
@@ -157,6 +173,7 @@ function block(kontenrahmen: Kontenrahmen, s: Stichtag): RestlaufzeitBlock {
   return {
     stichtag: s.stichtag,
     stand: s.stand,
+    abweichungen: s.abweichungen,
     zeilen: s.zeilen.map((z) => {
       const alt = s.angaben?.find((a) => a.account === z.account && a.betrag === z.betrag);
       return { ...z, name: accountName(kontenrahmen, z.account), wert: z.eingabe && alt ? alt.ueber1Jahr : z.vorschlag };
@@ -199,7 +216,7 @@ function pruefe(s: Stichtag, eingaben: readonly { account: string; ueber1Jahr: C
 /** Bestätigt die Restlaufzeiten des Jahres und, falls die Bilanz eine hat, der Vorjahresspalte */
 export async function saveRestlaufzeiten(actor: string, year: number, input: RestlaufzeitenInput): Promise<void> {
   const company = await loadCompany();
-  if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new RestlaufzeitError("Restlaufzeiten gibt es nur im Jahresabschluss von GmbH und UG.");
+  if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new RestlaufzeitError("Restlaufzeiten gibt es nur bei Bilanzierung.");
   const parsed = restlaufzeitenSchema.parse(input);
   const s = await stichtage(year, company.kontenrahmen);
   const data = { jahr: pruefe(s.jahr, parsed.jahr), vorjahr: s.vorjahr ? pruefe(s.vorjahr, parsed.vorjahr) : null };
@@ -213,7 +230,8 @@ export async function saveRestlaufzeiten(actor: string, year: number, input: Res
 
 const STAND_TEXT: Record<"fehlt" | "geaendert", (datum: string) => string> = {
   fehlt: (datum) => `Die Restlaufzeiten der Forderungen und Verbindlichkeiten zum ${datum} sind noch nicht bestätigt (§ 268 Abs. 4 und 5 HGB).`,
-  geaendert: (datum) => `Die Salden zum ${datum} haben sich seit der Bestätigung der Restlaufzeiten geändert; bitte neu bestätigen.`,
+  geaendert: (datum) =>
+    `Seit der Bestätigung der Restlaufzeiten zum ${datum} haben sich Salden geändert, oder ein Konto braucht jetzt eine Angabe; bitte neu bestätigen.`,
 };
 
 function mangel(s: Stichtag | null): string[] {

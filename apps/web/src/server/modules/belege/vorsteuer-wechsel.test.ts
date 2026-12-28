@@ -216,10 +216,38 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach einem Wechsel zum oder vom Kle
     expect(await anteil(await gebucht({}))).toBe(0);
   });
 
-  it("Erwerb als Kleinunternehmer: auch nach dem Wechsel zur Regelbesteuerung nicht buchbar", async () => {
+  // Erwerbsteuer schuldet auch der Kleinunternehmer, ohne Abzug (§ 19 Abs. 1 UStG, #4171)
+  it("Erwerb als Kleinunternehmer, gebucht nach dem Wechsel zur Regelbesteuerung: Erwerbsteuer ohne Vorsteuer", async () => {
     await regelbesteuertSeit2026();
-    const { id } = await entwurf({ reverseCharge: "ig_erwerb" });
-    await expect(documents.bookDocument(actor, id)).rejects.toThrow("Innergemeinschaftlicher Erwerb als Kleinunternehmer");
+    expect(await anteil(await gebucht({ reverseCharge: "ig_erwerb" }))).toBe(0);
+    const { kz89, kz61 } = await vat.computeVatFigures(DEZEMBER);
+    expect({ kz89, kz61 }).toEqual({ kz89: 10_000, kz61: 0 });
+  });
+
+  // Die Minderung gehört in den Monat der Gutschrift (§ 17 Abs. 1 Satz 7 UStG), der Abzug folgt der Leistung
+  it("Gutschrift des Lieferanten nach dem Wechsel zum Kleinunternehmer für eine Leistung davor: mindert die Vorsteuer", async () => {
+    await kleinunternehmerSeit2026();
+    const gutschrift = { documentDate: "2026-01-20", amounts: [{ taxRate: 1900 as const, net: -10_000, tax: -1_900 }] };
+    await gebucht({ ...gutschrift, serviceFrom: "2025-12-10", serviceTo: "2025-12-10" });
+    expect((await vat.computeVatFigures(JANUAR)).kz66).toBe(-1_900);
+  });
+
+  // Belege, die Haben früher ohne Vorsteuer gebucht hat, halten 0 % am Beleg und je Steuersatz fest
+  it("ohne Vorsteuer gebuchten Beleg berichtigen: stornieren, neu erfassen und den Anteil am Beleg leeren", async () => {
+    await kleinunternehmerSeit2026();
+    const { id, input } = await entwurf({ vorsteuerAnteil: 0 });
+    await documents.bookDocument(actor, id);
+    await cancellation.cancelDocument(actor, id, { reason: "Vorsteuer fehlt" }, "2025-12-31");
+    const neu = await cancellation.reenterDocument(actor, id);
+    const { document, amounts } = (await documents.getDocument(neu))!;
+    expect([document.vorsteuerAnteil, amounts.map((a) => a.vorsteuerAnteil)]).toEqual([0, [null]]);
+    await documents.updateDocument(actor, neu, {
+      ...input,
+      vorsteuerAnteil: null,
+      amounts: input.amounts.map((a, i) => ({ ...a, vorsteuerAnteil: amounts[i]!.vorsteuerAnteil })),
+    });
+    await documents.bookDocument(actor, neu);
+    expect(await anteil(neu)).toBe(10_000);
   });
 
   it("offener Beleg im MCP und neu erfasster Beleg: Anteil nach dem Tag der Leistung", async () => {

@@ -18,7 +18,7 @@ Gedacht ist das für eine kleine GmbH, etwa die eines Freiberuflers mit einem od
 - **Neu gegründet:** [Stammkapital und Gründungstag](#stammkapital-und-eröffnungsbilanz) in den Fragen zur Einrichtung angeben.
 - **Bestände übernehmen**, wenn die Buchhaltung nicht in Haben beginnt:
     - mit dem DATEV-Stapel des Vorjahres im Archiv die [Eröffnung aus der Schlussbilanz des Stapels](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug), die Haben vorschlägt und nach deiner Bestätigung bucht,
-    - sonst die [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) von Hand mit Bank, Stammkapital, Gewinnvortrag und Gesellschafter-Verrechnungskonto,
+    - sonst die [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) von Hand mit Bank, Stammkapital, Gewinnvortrag, Darlehen und Gesellschafter-Verrechnungskonto,
     - offene Rechnungen und Belege über den Umzug aus [Lexware Office](lexoffice.md) oder [sevDesk](sevdesk.md), offen am [Stichtag](umzug.md#stichtag) 31.12. und gebucht zum 1.1.; Gesellschafter, Kapital, Darlehen und Steuern vom Einkommen [weist der Abgleich eigens aus](lexoffice.md#einordnung-bei-gmbh-und-ug),
     - Anlagen über das [Anlagenverzeichnis](anlagen.md).
 - **Altes Jahr vergleichen:** Aus dem archivierten DATEV-Buchungsstapel der bisherigen Buchhaltung rechnet Haben Bilanz, GuV und Steuern eines Jahres zum Vergleich mit der Steuerberatung, ohne etwas zu buchen: [Abschluss aus dem DATEV-Stapel](umzug.md#abschluss-aus-dem-datev-stapel-gmbh-und-ug).

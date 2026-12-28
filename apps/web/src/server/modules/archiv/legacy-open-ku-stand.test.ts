@@ -226,6 +226,8 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
       const id = await beleg({ number: "R-2", date: "2026-01-05" });
       await bezahlt(id, "20.01.26");
       expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
+      const [doc] = await sql`select note from documents where id = ${id}`;
+      expect(doc!.note).toBe("Aus Lexoffice übernommen.");
     });
   });
 

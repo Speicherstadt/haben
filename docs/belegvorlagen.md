@@ -216,7 +216,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `lines[].subtotal` | `object` | nein |  | Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein |
 | `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
 | `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |
-| `totals` | `null \| object` | ja | ja | Summenblock; null auf dem Lieferschein |
+| `totals` | `null \| object` | ja | ja | Summenblock; null auf dem Lieferschein und beim Angebot nur mit laufenden Positionen |
 | `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution |
 | `totals.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.rows[].value` | `string` | ja |  | Wert, rechts |
@@ -233,6 +233,15 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `totals.euroTax.rows` | `object[]` | ja |  | Umsatzsteuer in Euro je Satz, bei mehreren Sätzen auch gesamt |
 | `totals.euroTax.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.euroTax.rows[].value` | `string` | ja |  | Wert, rechts |
+| `recurring` | `null \| object` | nein |  | Angebot: eigener Summenblock der laufenden Positionen, nicht Teil von totals; null oder fehlt ohne |
+| `recurring.title` | `string` | ja |  | Überschrift mit dem Intervall, z. B. „Laufende Leistungen, monatlich“ |
+| `recurring.rows` | `object[]` | ja |  | Netto und Umsatzsteuer je Satz, bei Bruttopreisen die enthaltenen Beträge |
+| `recurring.rows[].label` | `string` | ja |  | Bezeichnung, links |
+| `recurring.rows[].value` | `string` | ja |  | Wert, rechts |
+| `recurring.gross` | `object` | ja |  | Gesamtbetrag je Intervall |
+| `recurring.gross.label` | `string` | ja |  | Bezeichnung, links |
+| `recurring.gross.value` | `string` | ja |  | Wert, rechts |
+| `recurring.term` | `null \| string` | ja |  | Mindestlaufzeit und Kündigungsfrist; null ohne |
 | `taxNote` | `null \| string` | ja | ja | Feste Hinweise unter den Summen: ohne Steuerausweis (etwa Kleinunternehmer, Reverse Charge), zur Aufbewahrung privater Grundstücksleistungen und zum Anteil der Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); null ohne |
 | `intro` | `null \| string` | nein |  | Einleitung über den Positionen ohne Auszeichnungszeichen; null ohne, fehlt auf dem Lieferschein |
 | `introFormatted` | `null \| object[]` | nein |  | Einleitung mit Auszeichnungen; null ohne, fehlt auf dem Lieferschein |

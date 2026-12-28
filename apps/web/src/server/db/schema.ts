@@ -2764,6 +2764,12 @@ export const quotes = pgTable(
     paymentPlan: jsonb("payment_plan").$type<PaymentPlanRow[]>().notNull().default([]),
     /** Zahlungsplan auch in der Auftragsbestätigung */
     paymentPlanInConfirmation: boolean("payment_plan_in_confirmation").notNull().default(false),
+    /** Intervall aller laufenden Positionen als ISO-8601-Dauer (#4218); null = keine */
+    recurrence: text("recurrence"),
+    /** Mindestlaufzeit der laufenden Leistung in Monaten; null = keine genannt */
+    minTermMonths: smallint("min_term_months"),
+    /** Kündigungsfrist der laufenden Leistung als Dauer nach ISO 8601; null = keine genannt */
+    noticePeriod: text("notice_period"),
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2778,6 +2784,9 @@ export const quotes = pgTable(
     check("quotes_decision_final", sql`${t.decision} is null or ${t.status} = 'final'`),
     check("quotes_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("quotes_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
+    check("quotes_recurrence", sql`${t.recurrence} ~ ${sql.raw(`'${INVOICE_RECURRENCE_PATTERN.source}'`)}`),
+    check("quotes_min_term", sql`${t.minTermMonths} between 1 and ${sql.raw(String(VERLAENGERUNG_MAX_MONATE))}`),
+    check("quotes_notice_period", sql`${t.noticePeriod} ~ ${sql.raw(`'${KUENDIGUNGSFRIST_PATTERN.source}'`)}`),
     check("quotes_revision", sql`(${t.revision} is null) = (${t.replacesQuoteId} is null) and coalesce(${t.revision} >= 2, true)`),
     index("quotes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("quotes_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
@@ -3014,6 +3023,8 @@ export const quoteLines = pgTable(
     imageSha256: text("image_sha256"),
     /** true = Bild nicht auf dem Blatt; null statt false, damit die Spalte an festgeschriebenen Angeboten leer bleibt */
     hideImage: boolean("hide_image"),
+    /** true = laufende Position (#4218), steht mit eigener Summe neben der einmaligen; null statt false wie bei hideImage */
+    recurring: boolean("recurring"),
   },
   (t) => [
     index("quote_lines_quote").on(t.quoteId),
@@ -3021,6 +3032,7 @@ export const quoteLines = pgTable(
     check("quote_lines_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("quote_lines_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
     check("quote_lines_kind", sql`${t.kind} is null or ${t.kind} in ('optional', 'alternative')`),
+    check("quote_lines_recurring_kind", sql`${t.recurring} is not true or ${t.kind} is null`),
     ...arbeitsanteilChecks("quote_lines", t),
   ],
 );
@@ -7228,6 +7240,10 @@ export const recurringInvoices = pgTable(
     paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull().default("ueberweisung"),
     /** Nur mit festschreiben: die Rechnung gleich per E-Mail an den Kunden schicken */
     sendByMail: boolean("send_by_mail").notNull().default(false),
+    /** Angebot, aus dessen laufenden Positionen die Vorlage entstanden ist (#4218); je Angebot höchstens eine */
+    quoteId: uuid("quote_id")
+      .unique()
+      .references((): AnyPgColumn => quotes.id),
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     lastError: text("last_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

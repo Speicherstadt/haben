@@ -160,7 +160,7 @@ Hat das alte Konto schon Umsätze über die API bekommen, bleibt der Abruf an di
 
 Stellt der Dienstleister die Gebühren monatlich in Rechnung (mit Umsatzsteuer oder als § 13b):
 
-1. Die Rechnung unter [Belege](belege.md) hochladen und buchen. Stehen Gebühren verschiedener Art darauf, etwa Transaktionsgebühren und Werbung, [teilst du den Beleg auf](belege.md#mehrere-kategorien-auf-einem-beleg).
+1. Die Rechnung unter [Belege](belege.md) hochladen und buchen. Stehen Gebühren verschiedener Art darauf, etwa Transaktionsgebühren und Werbung, [teilst du den Beleg auf](belege-kategorien.md#mehrere-kategorien-auf-einem-beleg).
 2. Im Konto des Dienstleisters eine Gebühr wählen; passt der Beleg genau, steht er schon als Vorschlag da, sonst wählst du ihn in der Auswahl. Steht ein anderer Vorschlag da, öffnet sie **Rechnung oder Beleg wählen** am Pfeil neben dem Hauptknopf.
 3. Am Pfeil unter **Rest oder Gebühren buchen** **Alle offenen Gebühren aus … diesem Beleg zuordnen** wählen.
 

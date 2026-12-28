@@ -11,6 +11,7 @@ import { Leistung } from "./-beleg-weitere-angaben.tsx";
 import { Bezahlung } from "./-beleg-bezahlung.tsx";
 import { BelegUmsaetze } from "./-beleg-umsaetze.tsx";
 import type { UmsatzAmBeleg } from "./-beleg-umsatz.ts";
+import { firmaImFormular } from "./-beleg-vorsteuer.ts";
 import { BelegUmsatzsteuer } from "../../../components/BelegUmsatzsteuer.tsx";
 
 /**
@@ -69,7 +70,13 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
         </Field>
         <Bezahlung f={f} data={data} />
         <BelegUmsaetze f={f} data={data} onZuordnen={onZuordnen} />
-        <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
+        <BelegUmsatzsteuer
+          value={f.reverseCharge}
+          onChange={f.chooseReverseCharge}
+          looksLikeReverseCharge={f.looksLikeReverseCharge}
+          // Wie am Tag der Leistung; mit Vorsteuer gebucht bleibt es bei der Erklärung mit Abzug
+          kleinunternehmer={firmaImFormular(data, f).kleinunternehmer && !(data.document.lockedAt && data.document.vorsteuerAbzug)}
+        />
         <Referenzen referenzen={data.referenzen} />
       </EditorHeaderGrid>
     </fieldset>

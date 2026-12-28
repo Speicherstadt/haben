@@ -58,6 +58,8 @@ export interface SheetData {
   paymentLinkLabel?: string | null;
   noteFormatted?: FormattedTextRun[] | null;
   plan?: { title: string; rows: { label: string; due: string; share: string; amount: string }[] } | null;
+  /** Angebot: Summen der laufenden Positionen (#4218) */
+  recurring?: { title: string; rows: Row[]; gross: Row; term: string | null } | null;
   footer: string[][];
   legal?: string | null;
 }
@@ -95,13 +97,14 @@ export function sheetText(data: SheetData, language?: Language): SheetTextPart[]
     },
     {
       part: "summen",
-      lines: data.totals
+      lines: (data.totals
         ? [
             ...data.totals.rows.map(row),
             row(data.totals.gross),
             ...(data.totals.included ? [data.totals.included.label, ...data.totals.included.rows.map(row)] : []),
           ]
-        : [],
+        : []
+      ).concat(data.recurring ? [data.recurring.title, ...data.recurring.rows.map(row), row(data.recurring.gross), ...filled([data.recurring.term])] : []),
     },
     {
       part: "hinweise",

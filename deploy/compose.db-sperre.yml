@@ -10,7 +10,8 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    cap_add: [SYS_ADMIN]
+    # SYS_RESOURCE vergrößert das Dateisystem im Abbild, wenn das Volume gewachsen ist
+    cap_add: [SYS_ADMIN, SYS_RESOURCE]
     security_opt: [apparmor=unconfined]
     devices:
       - /dev/loop-control:/dev/loop-control

@@ -1,6 +1,7 @@
 import { ERTRAG_ELTERN, ertragElternDerRechnung } from "@haben/core";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { istAnzahlung } from "../../../lib/marken-kostenstellen.ts";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
@@ -33,6 +34,8 @@ export async function pruefeErloeskonten(tx: Tx, input: DraftInput, lines: reado
   if (istAnzahlung(input)) throw new InvoiceError("Eigene Erlöskonten für eine Anzahlung wählst du an den Leistungspositionen der Schlussrechnung.");
   if (input.taxDetails?.assetDisposal)
     throw new InvoiceError("Ein Verkauf aus dem Anlagevermögen bucht auf die Konten der Anlage, nicht auf ein eigenes Erlöskonto.");
+  // Erst sperren, dann prüfen, und das vor dem ersten Schreiben des Entwurfs, sonst Deadlock (#4361)
+  await sperreEigeneKonten(tx, lines);
   const gefunden = new Map((await tx.select().from(konten).where(inArray(konten.id, ids))).map((k) => [k.id, k]));
   const aktiv = await waehlbar(tx, ids);
   const bisher = bisherigeRechnung

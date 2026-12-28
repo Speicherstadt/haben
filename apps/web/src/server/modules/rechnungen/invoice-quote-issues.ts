@@ -4,7 +4,7 @@ import { deductionIds, openAbschlaege } from "./advance-deductions.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 import { billsWholeQuote } from "./quote-billing.ts";
-import { replacedBySql } from "./quotes-read.ts";
+import { einmaligSql, replacedBySql } from "./quotes-read.ts";
 
 /** Was gegen das gewählte Angebot spricht: Stand, Kunde, Entscheidung, schon abgerechnet, offene Abschläge */
 export async function quoteIssues(invoice: Invoice, quoteId: string, lines: InvoiceLine[], q: Db | Tx): Promise<string[]> {
@@ -15,6 +15,7 @@ export async function quoteIssues(invoice: Invoice, quoteId: string, lines: Invo
       status: schema.quotes.status,
       contactId: schema.quotes.contactId,
       decision: schema.quotes.decision,
+      nurLaufend: einmaligSql.nurLaufend,
       replacedBy: replacedBySql,
     })
     .from(schema.quotes)
@@ -22,6 +23,7 @@ export async function quoteIssues(invoice: Invoice, quoteId: string, lines: Invo
   if (quote?.status !== "final") issues.push("Das gewählte Angebot ist nicht festgeschrieben");
   else if (quote.contactId !== invoice.contactId) issues.push(`Angebot ${quote.number} gehört zu einem anderen Kunden`);
   else if (quote.decision === "abgelehnt") issues.push(`Angebot ${quote.number} ist als abgelehnt markiert`);
+  else if (quote.nurLaufend) issues.push(`Angebot ${quote.number} hat nur laufende Positionen`);
   else if (quote.replacedBy) issues.push(`Angebot ${quote.number} ist ersetzt durch ${quote.replacedBy}; abgerechnet wird die jüngste Revision`);
   else {
     // Schon über das Ganze abgerechnet (auch ältere Rechnungen, die nur über quotes.invoice_id verknüpft sind):

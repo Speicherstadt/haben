@@ -119,7 +119,7 @@ function duplicateFields(
 /**
  * Netto je Position in Belegwährung und der Rest je Satz, den die Positionen noch nicht decken. Eine Aufteilung des
  * früheren Formulars deckte die Beträge je Satz nicht immer ganz, und in Fremdwährung fehlt ihr das Netto laut Beleg
- * (original_net leer). Das Duplikat behält die Beträge je Satz (docs/belege.md, Beträge je Steuersatz): Der Rest wird eine
+ * (original_net leer). Das Duplikat behält die Beträge je Satz (docs/belege-hochladen.md, Beleg duplizieren): Der Rest wird eine
  * Position ohne Kategorie. Ohne Netto laut Beleg teilt Haben das Netto laut Beleg des Satzes nach dem gespeicherten Netto
  * der Positionen und dem Rest; das ist vor dem Kurs das eingegebene, danach das umgerechnete in Euro. Ergeben die
  * Positionen mehr als ihr Satz, lässt sich nicht sagen, welcher Betrag gilt: dann kein Duplikat.

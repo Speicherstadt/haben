@@ -13,6 +13,7 @@ import type { UnitLabel } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { type Company, loadCompany, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
+import { orderLines } from "./quote-calculation.ts";
 import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { quoteChoices } from "./quote-choices.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
@@ -75,6 +76,8 @@ export async function confirmationQuoteDocument(q: Db | Tx, { quote, lines, choi
 export async function confirmationPdf(quoteId: string) {
   const accepted = await acceptedQuote(quoteId);
   const { quote } = accepted;
+  if (orderLines(accepted.lines, accepted.choices).length === 0)
+    throw new OrderDocumentError("Keine einmalige Position gewählt; es gibt nichts zu bestätigen.");
   const company = await loadCompany();
   // Platzhalter mit den Werten der Bestätigung (gewählte Positionen), nicht mit denen des Angebots (#1334); unter der Summe
   // steht der eigene Satz der Bestätigung (confirmationText), nicht der Schlusssatz des Angebots (#1211)

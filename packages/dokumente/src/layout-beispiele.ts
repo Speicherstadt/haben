@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIONS, dunningAmounts, type LetterheadOptions, orderRateAmounts, planSchedule } from "@haben/core";
+import { computeInvoice, DEFAULT_OPTIONS, dunningAmounts, type LetterheadOptions, orderRateAmounts, planSchedule } from "@haben/core";
 import { dunningDraftPdfData, dunningPdfData, type DunningDocument } from "./dunning.ts";
 import { TEXTS } from "./i18n.ts";
 import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
@@ -116,6 +116,16 @@ function musterAngebot(lh: Letterhead) {
   };
 }
 
+/** Das Beispielangebot zusätzlich mit einer laufenden Position (#4218); die Auftragsbestätigung hat keine */
+function mitLaufenderPosition(angebot: ReturnType<typeof musterAngebot>): Parameters<typeof quotePdfData>[0] {
+  const laufend = { ...angebot.lines[0]!, position: angebot.lines.length + 1, description: "Pflegevertrag", image: undefined, recurring: true };
+  return {
+    ...angebot,
+    lines: [...angebot.lines, laufend],
+    recurring: { interval: "P1M", totals: computeInvoice([laufend], "netto").totals, minTermMonths: 12, noticePeriod: "P1M" },
+  };
+}
+
 export function layoutBeispiele(): LayoutBeispiel[] {
   const kopf = briefkopf({ footerColumns: ["*{firma}*\nStraße: | {strasse}", "Steuernummer: | {steuernummer}"], footerAlignValues: true });
   const paymentLink = { vorlage: "https://paypal.me/mustermann/{betrag}{waehrung}", text: "Bezahlen per PayPal" };
@@ -192,7 +202,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
       legalImFuss: true,
     },
     rechnungBeleg("Rechnung mit allen Referenzen und Logo in der Mitte", pdfData(referenzen), briefkopf({ logoPosition: "mitte" })),
-    beleg("Angebot", quotePdfData(angebot), kopf),
+    beleg("Angebot", quotePdfData(mitLaufenderPosition(angebot)), kopf),
     beleg("Auftragsbestätigung", confirmationPdfData(angebot, "2026-10-05"), kopf),
     beleg("Lieferschein", deliveryNotePdfData(lieferschein), briefkopf()),
     beleg("Lieferschein mit eigenen Rändern neben dem Briefpapier", deliveryNotePdfData(lieferschein), briefkopf({ backgroundMarginRight: 55 })),
