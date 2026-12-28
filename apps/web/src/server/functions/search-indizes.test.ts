@@ -100,6 +100,18 @@ describe.skipIf(!testDatabaseUrl)("Pläne der Schnellsuche (#1051, Postgres)", (
     );
   }, 60_000);
 
+  it("prüft bei einer Suche nach vier Ziffern nicht jeden der 5.000 Kontakte über haben_unaccent (#4337)", async () => {
+    await sql`insert into contacts (id, name, kundennummer) select md5('iban' || i)::uuid, 'Kunde ' || i, 'K-' || i from generate_series(1, 5000) i`;
+    await sql.unsafe("vacuum analyze contacts");
+    const { contactsPart } = await import("../modules/stammdaten/contact-search.ts");
+    const { searchPartsQuery } = await import("../db/search-parts.ts");
+    const { PgDialect } = await import("drizzle-orm/pg-core");
+    const alle = await plan(new PgDialect().sqlToQuery(searchPartsQuery({ contacts: contactsPart("4930") })));
+    // Die weiteren IBANs haben keinen Index; ein Durchlauf dafür ist billig, solange er nur die Liste selbst prüft
+    const teuer = alle.filter((k) => k["Node Type"] === "Seq Scan" && k["Relation Name"] === "contacts" && k.Filter?.includes("haben_unaccent"));
+    expect(teuer.map((k) => k.Filter)).toEqual([]);
+  }, 60_000);
+
   it("liest für ein Konto in jeder von 20.000 Buchungen nur die neuesten, nicht alle", async () => {
     await sql.begin(async (tx) => {
       await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)

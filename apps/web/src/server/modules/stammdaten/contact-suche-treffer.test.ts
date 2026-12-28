@@ -93,4 +93,15 @@ describe.skipIf(!testDatabaseUrl)("Treffer der Kontaktsuche (#1051, Postgres)", 
     // Telefon bleibt außerhalb der Kontaktliste draußen
     expect((await suche.searchContacts("987654")).hits).toEqual([]);
   });
+
+  it("findet Kontakte über die letzten Ziffern der bevorzugten und einer weiteren IBAN (#4337)", async () => {
+    await sql`update contacts set iban = 'DE89370400440532013000',
+      bankverbindungen = '[{"iban": "DE89370400440532013000", "bic": "", "kontoinhaber": "", "bezeichnung": "", "bevorzugt": true, "aktiv": true}, {"iban": "DE02120300000000202051", "bic": "", "kontoinhaber": "", "bezeichnung": "", "bevorzugt": false, "aktiv": true}]'::jsonb
+      where name = 'Nordwerk Software GmbH'`;
+    for (const ende of ["3000", "2051"]) {
+      expect(namen((await suche.searchContacts(ende)).hits), ende).toEqual(["Nordwerk Software GmbH"]);
+      expect(namen(await contacts.listContacts(false, undefined, ende)), ende).toEqual(["Nordwerk Software GmbH"]);
+    }
+    expect((await suche.searchContacts("4711")).hits).toEqual([]);
+  });
 });
