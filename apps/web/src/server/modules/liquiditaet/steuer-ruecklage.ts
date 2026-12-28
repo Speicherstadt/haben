@@ -55,7 +55,7 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
   const jahr = kalenderjahr(heute);
   const [{ gewinn }, zahlungen, umsatzsteuer, sondervorauszahlungen, staende] = await Promise.all([
     gewinnImJahr(company, jahr),
-    gezahlteSteuern([...PERSON_STEUERN, "gewst"], [jahr]),
+    gezahlteSteuern([...PERSON_STEUERN, "gewst"], [jahr], heute),
     offeneUmsatzsteuer(heute),
     angemeldeteSondervorauszahlungen(heute),
     kontostaende(heute),
