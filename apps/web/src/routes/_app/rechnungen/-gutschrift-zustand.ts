@@ -26,12 +26,17 @@ interface Fields {
   note: string;
 }
 
+function taxNumberError(digits: string, supplier: Pick<ContactChoice, "ustId"> | undefined): string | null {
+  if (digits) return /^\d{10,13}$/.test(digits) ? null : "Die Steuernummer hat 10 bis 13 Ziffern.";
+  return supplier && !supplier.ustId ? "Ohne USt-IdNr. am Kontakt ist die Steuernummer Pflicht." : null;
+}
+
 /** Fehler je Feld; geprüft wird dasselbe noch einmal beim Festschreiben auf dem Server */
 export function selfBillingErrors(fields: Fields, supplier: Pick<ContactChoice, "ustId"> | undefined, today: string): Record<string, string | null> {
   const { contactId, taxNumber, serviceFrom, serviceTo, paymentTermDays, category } = fields;
   return {
     contact: contactId ? null : "Lieferant fehlt.",
-    taxNumber: supplier && !supplier.ustId && !taxNumber.trim() ? "Ohne USt-IdNr. am Kontakt ist die Steuernummer Pflicht." : null,
+    taxNumber: taxNumberError(taxNumber.replace(/[\s/-]/g, ""), supplier),
     serviceFrom: serviceFrom && serviceTo && serviceFrom > serviceTo ? "Leistung von darf nicht nach Leistung bis liegen." : null,
     serviceTo: serviceTo > today ? "Die Leistung muss schon ausgeführt sein." : datumFehler(serviceTo, ERSTES_DATUM, today),
     paymentTermDays: /^\d{1,3}$/.test(paymentTermDays.trim()) && Number(paymentTermDays) <= 365 ? null : "Tage von 0 bis 365 eingeben.",

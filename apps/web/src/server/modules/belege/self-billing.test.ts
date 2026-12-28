@@ -20,6 +20,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
   let reports: typeof import("../auswertungen/reports.ts");
   let bank: typeof import("../bank/index.ts");
   let files: typeof import("./belegdatei.ts");
+  let payees: typeof import("../bank/document-payees.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   const supplier = "11111111-1111-4111-8111-111111111111";
@@ -33,6 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     reports = await import("../auswertungen/reports.ts");
     bank = await import("../bank/index.ts");
     files = await import("./belegdatei.ts");
+    payees = await import("../bank/document-payees.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -162,6 +164,9 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     ["Anschrift", `update contacts set strasse = ''`, /Anschrift des Leistenden ist unvollständig/],
     ["E-Mail-Adresse", `update contacts set email = ''`, /E-Mail-Adresse des Leistenden fehlt/],
     ["IBAN", `update contacts set iban = ''`, /IBAN des Leistenden fehlt/],
+    ["deutsche USt-IdNr. oder Steuernummer", `update contacts set ust_id = 'ATU12345678'`, /Steuernummer oder USt-IdNr\. des Leistenden fehlt/],
+    ["Unternehmer als Leistenden", `update contacts set kundenart = 'privatperson'`, /nur an Unternehmer/],
+    ["Kostenstelle bei eingeschalteten Sphären", `update company set rechtsform = 'gmbh', sphaeren = true`, /Sphären/],
     ["Sitz im Inland", `update contacts set land = 'AT', ust_id = 'ATU12345678'`, /Sitz in Deutschland/],
     ["Rolle Lieferant", `update contacts set is_supplier = false, is_customer = true`, /Lieferant/],
     ["eigene Anschrift", `update company set strasse = ''`, /Firmendaten: Anschrift unvollständig/],
@@ -187,11 +192,37 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     expect(await sql`select count(*)::int as n from audit_log where table_name = 'self_billings' and row_id = ${id}`).toEqual([{ n: 1 }]);
   });
 
-  it("nimmt sie mit dem Widerspruch am Tag des Stornos zurück, auch wenn der Monat noch nicht gemeldet ist", async () => {
+  it("nimmt einen Fehler im noch nicht gemeldeten Monat der Gutschrift zurück, wie jeden Beleg", async () => {
     const { documentId } = await create();
-    expect(await cancellation.plannedCancellationDate(documentId, "2026-11-06")).toBe("2026-11-06");
-    const row = await cancellation.cancelDocument(actor, documentId, { reason: "Widerspruch" }, "2026-11-06");
-    expect(row.date).toBe("2026-11-06");
+    expect(await cancellation.plannedCancellationDate(documentId, "2026-11-06")).toBe("2026-10-02");
+    expect((await cancellation.cancelDocument(actor, documentId, {}, "2026-11-06")).date).toBe("2026-10-02");
+    expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(0);
+  });
+
+  it("nimmt einen Widerspruch nur zwischen Gutschrift und heute an", async () => {
+    const { documentId } = await create();
+    const cancel = (objectedOn: string) => cancellation.cancelDocument(actor, documentId, { objectedOn }, "2026-11-06");
+    await expect(cancel("2026-10-01")).rejects.toThrow(/nicht vor dem Datum/);
+    await expect(cancel("2026-11-07")).rejects.toThrow(/Zukunft/);
+    await expect(cancel("2026-11-05")).resolves.toMatchObject({ date: "2026-11-05" });
+  });
+
+  it("hält die IBAN der Gutschrift fest, auch wenn sich der Kontakt ändert (#410)", async () => {
+    const { documentId } = await create();
+    const [before] = await sql`select iban from contacts`;
+    await sql`update contacts set iban = 'DE89370400440532013000'`;
+    const payee = (await payees.documentPayees([documentId])).get(documentId)!;
+    expect(payee).toMatchObject({ einvoiceIban: before!.iban, contactIban: "DE89370400440532013000" });
+  });
+
+  it("lehnt eine Steuernummer ohne 10 bis 13 Ziffern ab", async () => {
+    await expect(create({ supplierTaxNumber: "x" })).rejects.toThrow(/10 bis 13 Ziffern/);
+  });
+
+  it("nimmt sie mit dem Widerspruch an dessen Tag zurück, auch wenn der Monat der Gutschrift noch nicht gemeldet ist", async () => {
+    const { documentId } = await create();
+    const row = await cancellation.cancelDocument(actor, documentId, { reason: "Preis strittig", objectedOn: "2026-11-05" }, "2026-12-01");
+    expect(row).toMatchObject({ date: "2026-11-05", reason: "Widerspruch vom 05.11.2026. Preis strittig" });
     expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(19_000);
     expect((await vat.computeVatFigures({ year: 2026, month: 11 })).kz66).toBe(-19_000);
     expect((await bank.openItems()).filter((item) => item.id === documentId)).toEqual([]);

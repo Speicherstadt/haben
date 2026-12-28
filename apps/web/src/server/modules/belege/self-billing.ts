@@ -7,6 +7,7 @@ import {
   kalenderjahr,
   lineDiscountProblem,
   sitzImInland,
+  sphaerenAktiv,
   UNITS,
 } from "@haben/core";
 import { buildEInvoice, companyFilename, type InvoiceDocument, type Seller, validateForFormat } from "@haben/dokumente";
@@ -31,12 +32,16 @@ import { updateDocumentIn } from "./beleg-speichern.ts";
 export class SelfBillingError extends UserError {}
 
 /** Eigener Nummernkreis je Jahr (§ 14 Abs. 4 Satz 1 Nr. 4 UStG); das Format ist noch nicht einstellbar */
-const NUMBER_FORMAT = "GS-{JJJJ}-{NNN}";
+export const SELF_BILLING_NUMBER_FORMAT = "GS-{JJJJ}-{NNN}";
 
 export const selfBillingInputSchema = z.strictObject({
   contactId: z.uuid(),
   /** Steuernummer des Leistenden; steht nicht am Kontakt */
-  supplierTaxNumber: z.string().trim().max(20, "Steuernummer höchstens 20 Zeichen"),
+  supplierTaxNumber: z
+    .string()
+    .trim()
+    .max(20, "Steuernummer höchstens 20 Zeichen")
+    .refine((value) => value === "" || /^\d{10,13}$/.test(value.replace(/[\s/-]/g, "")), "Die Steuernummer hat 10 bis 13 Ziffern"),
   /** Der Leistende ist Kleinunternehmer (§ 19 UStG) */
   supplierSmallBusiness: z.boolean(),
   serviceFrom: z.iso.date().nullable(),
@@ -77,9 +82,13 @@ async function supplierFrom(tx: Tx, input: SelfBillingInput): Promise<Seller> {
   if (contact!.land !== land.inland || contact!.vatTerritory) {
     throw new SelfBillingError(`Gutschriften schreibt Haben bisher nur an Leistende mit Sitz ${sitzImInland(land.inland)}.`);
   }
+  // Nur ein Unternehmer kann mit Gutschrift abgerechnet werden (§ 14 Abs. 2 Satz 5 UStG)
+  if (contact!.kundenart === "privatperson") throw new SelfBillingError("Der Kontakt ist als Privatperson angelegt. Eine Gutschrift geht nur an Unternehmer.");
+  // Die Nummer vom Finanzamt oder vom BZSt (§ 14 Abs. 4 Satz 1 Nr. 2 UStG), eine ausländische zählt nicht
+  const ustId = land.eigeneUstId.muster.test(contact!.ustId) ? contact!.ustId : "";
   const missing = [
     ...(!strasse || !plz || !ort ? ["Die Anschrift des Leistenden ist unvollständig"] : []),
-    ...(!input.supplierTaxNumber && !contact!.ustId ? ["Steuernummer oder USt-IdNr. des Leistenden fehlt"] : []),
+    ...(!input.supplierTaxNumber && !ustId ? ["Steuernummer oder USt-IdNr. des Leistenden fehlt"] : []),
     ...(!email ? ["Die E-Mail-Adresse des Leistenden fehlt"] : []),
     ...(!contact!.iban ? ["Die IBAN des Leistenden fehlt"] : []),
   ];
@@ -93,7 +102,7 @@ async function supplierFrom(tx: Tx, input: SelfBillingInput): Promise<Seller> {
     land: contact!.land,
     email: email!,
     ...(input.supplierTaxNumber ? { steuernummer: input.supplierTaxNumber } : {}),
-    ...(contact!.ustId ? { ustId: contact!.ustId } : {}),
+    ...(ustId ? { ustId } : {}),
     iban: contact!.iban,
   };
 }
@@ -153,16 +162,17 @@ async function nextNumber(tx: Tx, issueDate: string) {
     .orderBy(desc(table.numberCounter))
     .limit(1);
   const numberCounter = (last?.counter ?? 0) + 1;
-  return { number: formatDocumentNumber(NUMBER_FORMAT, issueDate, numberCounter), numberYear, numberCounter };
+  return { number: formatDocumentNumber(SELF_BILLING_NUMBER_FORMAT, issueDate, numberCounter), numberYear, numberCounter };
 }
 
 /** Der Beleg zur Gutschrift, gleich gebucht: je Steuersatz eine Position mit Betrag und Steuer der Gutschrift */
 async function bookAsDocument(tx: Tx, doc: InvoiceDocument, input: SelfBillingInput, pdf: Uint8Array): Promise<string> {
   const filename = companyFilename(`Gutschrift-${doc.number}`, doc.selfBilledBy!.name, "pdf");
+  // Die IBAN steht wie bei einer gelesenen E-Rechnung in extraction: Ändert sich die am Kontakt, warnt die Überweisung (#410)
   const sha256 = await storeGeneratedPdf(tx, pdf);
   const [created] = await tx
     .insert(schema.documents)
-    .values({ sha256, filename, mimeType: "application/pdf", size: pdf.byteLength, extractedBy: "zugferd" })
+    .values({ sha256, filename, mimeType: "application/pdf", size: pdf.byteLength, extractedBy: "zugferd", extraction: { iban: doc.seller.iban } })
     .returning({ id: schema.documents.id });
   const { taxes } = doc.totals;
   await updateDocumentIn(tx, created!.id, {
@@ -195,6 +205,8 @@ export async function createSelfBilling(actor: string, id: string, raw: z.input<
     const [existing] = await tx.select(result).from(table).where(eq(table.id, id));
     if (existing) return existing;
     const company = await loadCompany(tx);
+    if (sphaerenAktiv(company))
+      throw new SelfBillingError("Mit eingeschalteten Sphären schreibt Haben noch keine Gutschriften: Die Kostenstelle fehlt im Formular.");
     const issues = sellerIssues(company, false, false);
     if (issues.length > 0) throw new SelfBillingError(`Firmendaten: ${issues.join(" · ")}.`);
     const { number, ...counter } = await nextNumber(tx, today);

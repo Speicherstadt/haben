@@ -10,6 +10,7 @@ import { Icon } from "./Icon.tsx";
 import { BuchungLink } from "./Ledger.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 
 type Detail = Awaited<ReturnType<typeof getDocumentDetail>>;
@@ -132,12 +133,13 @@ function CancelForm({
   const { busy, notice, run } = useAction();
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
+  const [objectedOn, setObjectedOn] = useState("");
   if (issues.length > 0) {
     return <p className="small muted">{issues.join(" ")}</p>;
   }
   const cancelNow = () => {
     void run(async () => {
-      await cancel({ data: { id: doc.id, cancellation: { reason, allocationIds: allocations.map((a) => a.id) } } });
+      await cancel({ data: { id: doc.id, cancellation: { reason, allocationIds: allocations.map((a) => a.id), objectedOn: objectedOn || null } } });
       await router.invalidate();
     });
   };
@@ -169,8 +171,18 @@ function CancelForm({
             .
           </p>
         )}
-        <p>{cancellationNotice(date, today)}</p>
-        {selfBilling && <p>Der Storno wirkt ab heute, auch wenn der Lieferant widersprochen hat. Gib ihm Bescheid: Haben schickt ihm nichts.</p>}
+        {!objectedOn && <p>{cancellationNotice(date, today)}</p>}
+        {selfBilling && (
+          <>
+            <p>Gib dem Lieferanten Bescheid: Haben schickt ihm nichts.</p>
+            <Field
+              label="Widerspruch des Lieferanten am (optional)"
+              hint="Die Gegenbuchung trägt dann diesen Tag; ist sein Zeitraum schon gemeldet, das heutige Datum."
+            >
+              {(control) => <DatumFeld {...control} value={objectedOn} max={today} onChange={setObjectedOn} />}
+            </Field>
+          </>
+        )}
         {allocations.length > 0 && (
           <p>
             Die Bankgegenbuchungen einschließlich Skonto werden zum ursprünglichen Buchungsdatum erfasst. Dadurch können sich die neu berechneten Werte früherer

@@ -537,9 +537,12 @@ Rechnest du die Leistung eines anderen ab, etwa die Provision eines Vermittlers 
 
 Haben vergibt eine Nummer aus einem eigenen Kreis (`GS-2026-001`), erzeugt das PDF mit ZUGFeRD-XML (Belegart 389) und bucht es als [Beleg](belege.md) mit dem heutigen Datum. Von dort lädst du die Datei herunter und bezahlst sie wie jeden Beleg. **Schick sie dem Lieferanten im selben Voranmeldungszeitraum:** Als Rechnung gilt sie erst, wenn er sie bekommen hat (Abschn. 14.3 Abs. 3 UStAE), vorher steht dir keine Vorsteuer zu.
 
-**Widerspruch oder Fehler:** Widerspricht der Lieferant, gilt die Gutschrift nicht mehr als Rechnung (§ 14 Abs. 2 Satz 6 UStG). Storniere den Beleg. Die Gegenbuchung trägt immer das Datum des Stornos, denn die Vorsteuer entfällt erst in dem Zeitraum, in dem er widerspricht (Abschn. 14.3 Abs. 4 UStAE); storniere deshalb im selben Zeitraum. Wurde die Leistung nie ausgeführt oder ist der Lieferant kein Unternehmer, stand dir die Vorsteuer nie zu; eine schon abgegebene Voranmeldung berichtigst du dann. Eine berichtigte Gutschrift schreibst du neu, mit neuer Nummer.
+**Stornieren** geht am Beleg, danach schreibst du eine neue Gutschrift mit neuer Nummer. Das Datum der Gegenbuchung hängt vom Grund ab:
 
-Noch nicht möglich: Entwürfe, Versand aus Haben, eigenes Nummernformat, XRechnung, Fremdwährung, Anzahlungen, steuerfreie Leistungen und Lieferanten im Ausland.
+- **Der Lieferant widerspricht:** Die Gutschrift gilt nicht mehr als Rechnung (§ 14 Abs. 2 Satz 6 UStG), deine Vorsteuer entfällt in dem Zeitraum, in dem er widerspricht (Abschn. 14.3 Abs. 4 UStAE). Trag den Tag im Dialog ein; die Gegenbuchung bekommt dieses Datum, oder das heutige, wenn der Zeitraum schon gemeldet ist.
+- **Fehler, nicht verschickt oder Leistung nie ausgeführt:** Lass das Feld leer. Es gilt die Regel für [jeden Beleg](belege.md#stornieren-und-neu-erfassen). Ist der Monat schon gemeldet, stand dir die Vorsteuer dort nie zu: Gib eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) ab.
+
+Noch nicht möglich: Entwürfe, Versand aus Haben, eigenes Nummernformat, XRechnung, Kostenstellen (damit auch Firmen mit Sphären), Fremdwährung, Anzahlungen, steuerfreie Leistungen, Lieferanten im Ausland und Leistungen, für die du die Umsatzsteuer schuldest (§ 13b UStG, etwa Bauleistungen an Bauunternehmen oder Gebäudereinigung an Gebäudereiniger).
 
 ## Rechnungen aus einem Fremdsystem
 

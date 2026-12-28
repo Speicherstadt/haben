@@ -199,6 +199,7 @@ test("Gutschrift an einen Lieferanten: anlegen, festschreiben, als Beleg gebucht
 
   await page.getByRole("button", { name: "Beleg stornieren" }).click();
   await expect(page.getByRole("dialog")).toContainText("Haben schickt ihm nichts");
+  await expect(page.getByRole("dialog").getByLabel("Widerspruch des Lieferanten am (optional)")).toBeVisible();
   await bestaetigen(page, "Stornieren");
   await expect(page.getByText("Storniert mit einer")).toBeVisible();
   await expect(page.getByRole("button", { name: "Neu erfassen" })).toHaveCount(0);

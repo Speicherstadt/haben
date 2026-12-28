@@ -1,6 +1,5 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { gemischterAbzug, hatMehrereBetriebe, saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
-import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
@@ -28,7 +27,8 @@ import {
   sperreKostenstellen,
   type Belegposition,
 } from "./positionen.ts";
-import { selfBillingNumber } from "./self-billing-lookup.ts";
+import { cancellationInputSchema, type CancellationInput } from "./cancellation-input.ts";
+import { objectionDate, objectionReason, selfBillingNumber } from "./self-billing-lookup.ts";
 
 /*
  * Storno gebuchter Belege (#237), nach dem Muster der Stornorechnung: Die Belegbuchung wird mit vertauschten Seiten
@@ -41,12 +41,6 @@ import { selfBillingNumber } from "./self-billing-lookup.ts";
  * Bankzuordnungen tragen dasselbe Datum wie der Storno; ihre Gegenzeilen wirken also im selben Zeitraum.
  */
 
-export const cancellationInputSchema = z.object({
-  reason: z.string().trim().max(500).default(""),
-  allocationIds: z.array(z.uuid()).default([]),
-});
-
-export type CancellationInput = z.input<typeof cancellationInputSchema>;
 export type DocumentCancellation = typeof schema.documentCancellations.$inferSelect;
 
 /** Was gegen einen Storno spricht; leere Liste = stornierbar. Bank- und Kassenstand prüft cancelDocument selbst. */
@@ -121,16 +115,14 @@ async function documentEntry(tx: Db | Tx, documentId: string) {
  * Stornos, nie vor dem Belegdatum (sonst minderte der Storno einen Zeitraum, in dem der Beleg noch gar nicht zählt).
  * Bar aus der Kasse immer am Tag des Stornos: Das Kassenbuch wird zeitnah und in der Reihenfolge der Tage geführt, eine
  * zurückdatierte Gegenzeile bekäme eine Nummer hinter späteren Zeilen.
- * Eine selbst ausgestellte Gutschrift (#1208) ebenfalls: Der Widerspruch wirkt „erst in dem Besteuerungszeitraum, in dem er
- * erklärt wird“, auch für den Vorsteuerabzug (UStAE 14.3 Abs. 4; § 14 Abs. 2 Satz 6 UStG).
  */
 export async function cancellationDate(
   q: Db | Tx,
-  input: { id: string; entryDate: string; documentDate: string | null; payment: string },
+  input: { entryDate: string; documentDate: string | null; payment: string },
   todayDate: string,
 ): Promise<string> {
   const current = input.documentDate && input.documentDate > todayDate ? input.documentDate : todayDate;
-  if (input.payment === "kasse" || input.entryDate >= current || (await selfBillingNumber(input.id, q))) return current;
+  if (input.payment === "kasse" || input.entryDate >= current) return current;
   return (await periodReported(q, input.entryDate)) ? current : input.entryDate;
 }
 
@@ -151,7 +143,7 @@ export async function plannedCancellationDate(id: string, todayDate: string): Pr
     entry.id,
     { id, payment: doc.payment },
     "alle",
-    await cancellationDate(db, { id, entryDate: entry.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
+    await cancellationDate(db, { entryDate: entry.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
   );
 }
 
@@ -179,7 +171,7 @@ function heutigeBelegZeilen(
  * Ein abgeschlossenes Jahr lehnt das Hauptbuch ab.
  */
 export async function cancelDocument(actor: string, id: string, input: CancellationInput, todayDate: string): Promise<DocumentCancellation> {
-  const { reason, allocationIds } = cancellationInputSchema.parse(input);
+  const { reason, allocationIds, objectedOn } = cancellationInputSchema.parse(input);
   return withActor(actor, async (tx) => {
     const [peek] = await tx.select({ payment: schema.documents.payment }).from(schema.documents).where(eq(schema.documents.id, id));
     if (!peek) throw new DocumentError("Beleg nicht gefunden.");
@@ -205,7 +197,9 @@ export async function cancelDocument(actor: string, id: string, input: Cancellat
       original.id,
       doc,
       allocationIds,
-      await cancellationDate(tx, { id, entryDate: original.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
+      objectedOn
+        ? await objectionDate(tx, doc, objectedOn, todayDate)
+        : await cancellationDate(tx, { entryDate: original.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
     );
     await reverseConfirmedAllocations(tx, doc, allocationIds, date);
     if (doc.payment === "bank") await pruefeOhneAusgleich(tx, id);
@@ -261,7 +255,10 @@ export async function cancelDocument(actor: string, id: string, input: Cancellat
     // Eine beim Buchen freigegebene Vorsteuer (#693) nimmt der Storno mit zurück; sonst bliebe sie auf dem Vorsteuerkonto,
     // ohne dass der Beleg noch steht
     await freigabeStornieren(tx, books, id, date);
-    const [row] = await tx.insert(schema.documentCancellations).values({ documentId: id, date, reason, journalEntryId }).returning();
+    const [row] = await tx
+      .insert(schema.documentCancellations)
+      .values({ documentId: id, date, reason: objectedOn ? objectionReason(objectedOn, reason) : reason, journalEntryId })
+      .returning();
     return row!;
   });
 }

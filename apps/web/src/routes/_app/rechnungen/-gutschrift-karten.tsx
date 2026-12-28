@@ -17,7 +17,8 @@ export function SelfBillingDetails({ form, data }: { form: SelfBillingForm; data
       <h2 id="gutschrift-angaben">Angaben</h2>
       <p className="hint">
         Du schreibst die Rechnung deines Lieferanten selbst und bezahlst sie. Das müsst ihr vorher vereinbart haben, sonst gilt sie nicht als Rechnung und du
-        bekommst keine Vorsteuer zurück.
+        bekommst keine Vorsteuer zurück. Nicht für Leistungen, für die du als Empfänger die Umsatzsteuer schuldest (§ 13b UStG), etwa Bauleistungen an
+        Bauunternehmen.
       </p>
       <EditorHeaderGrid>
         <Field label="Lieferant" error={check.error("contact")} className="ek-kunde">
