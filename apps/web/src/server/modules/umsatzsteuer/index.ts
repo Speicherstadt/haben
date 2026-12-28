@@ -16,7 +16,7 @@ export {
   ersterVoranmeldungszeitraum,
   voranmeldungenAb,
   frequencyOverview,
-  kleinunternehmerImMonat,
+  kleinunternehmerAmMonatsende,
   loadFrequencies,
   periodProblem,
   saveFrequency,

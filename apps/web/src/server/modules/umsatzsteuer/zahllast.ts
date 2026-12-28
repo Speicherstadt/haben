@@ -19,7 +19,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { loadDauerfrist } from "./dauerfrist.ts";
 import { computedValues, returnsForPeriod } from "./vat.ts";
 import { ustvaPosten } from "./zahlung.ts";
-import { ersterBuchungsmonat, kleinunternehmerImMonat, loadFrequencies, offeneZeitraeume, voranmeldungenAb } from "./zeitraum.ts";
+import { ersterBuchungsmonat, kleinunternehmerAmMonatsende, loadFrequencies, offeneZeitraeume, voranmeldungenAb } from "./zeitraum.ts";
 
 /*
  * Offene Umsatzsteuer: Übersicht und Steuer-Rücklage (#1629) laden dieselben Zahlen und rechnen mit `offeneZahllast` aus
@@ -43,7 +43,7 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
   const settings = await loadFrequencies();
   const monat = parsePeriodKey(heute.slice(0, 7))!;
   // Befreit (keine Voranmeldung) bleibt es beim Vormonat, ohne Aufgabe; beim Kleinunternehmer zählt das Quartal (#4171)
-  const ended = latestEndedPeriod(settings, monat, await kleinunternehmerImMonat());
+  const ended = latestEndedPeriod(settings, monat, await kleinunternehmerAmMonatsende());
   const period: VatPeriod = ended ?? previousPeriod(monat);
   const ohneAbgabe = mitFrueheren ? await offeneZeitraeume(heute) : [];
   const [returns, company, computed, { posten, ohneBezug }, buchungsmonat, fruehere, dauerfrist] = await Promise.all([

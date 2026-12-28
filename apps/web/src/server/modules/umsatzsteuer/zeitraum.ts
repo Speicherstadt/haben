@@ -77,7 +77,7 @@ export async function ersterVoranmeldungszeitraum(today: string, q: Db | Tx = db
 }
 
 /** Kleinunternehmer am Ende eines Monats, wie die Zeiträume in @haben/core danach fragen */
-export async function kleinunternehmerImMonat(q: Db | Tx = db): Promise<(letzterMonat: VatPeriod) => boolean> {
+export async function kleinunternehmerAmMonatsende(q: Db | Tx = db): Promise<(letzterMonat: VatPeriod) => boolean> {
   const kleinunternehmerAm = await kleinunternehmerHistory(q);
   return (monat) => kleinunternehmerAm(lastDayOfMonth(monat.year, monat.month));
 }
@@ -91,7 +91,7 @@ export async function offeneZeitraeume(today: string): Promise<VatPeriod[]> {
     loadFrequencies(),
     ersterVoranmeldungszeitraum(today),
     abgegebeneZeitraeume(),
-    kleinunternehmerImMonat(),
+    kleinunternehmerAmMonatsende(),
   ]);
   return openFilingPeriods(settings, parsePeriodKey(today.slice(0, 7))!, abgegeben, start, kleinunternehmerAm);
 }
@@ -180,7 +180,7 @@ export async function saveFrequencyIn(tx: Tx, eingabe: FrequencyInput): Promise<
     .select({ id: schema.vatReturns.id, year: schema.vatReturns.year, month: schema.vatReturns.month, status: schema.vatReturns.status })
     .from(schema.vatReturns)
     .where(gte(schema.vatReturns.year, input.year));
-  const kleinunternehmerAm = await kleinunternehmerImMonat(tx);
+  const kleinunternehmerAm = await kleinunternehmerAmMonatsende(tx);
   const conflicts = returns.filter((r) => !periodMatchesFrequency(next, r, kleinunternehmerAm));
   await sendesperrenFreiHalten(
     tx,
@@ -253,7 +253,7 @@ export async function frequencyOverview(year: number, foundedOn: string | null, 
 
 /** Passt der Zeitraum zur Einstellung, bei befreiten Kleinunternehmern zum Quartal (#4171)? Sonst die Meldung für den Nutzer */
 export async function periodProblem(settings: readonly VatFrequencySetting[], period: VatPeriod, q: Db | Tx = db): Promise<string | null> {
-  const kleinunternehmerAm = await kleinunternehmerImMonat(q);
+  const kleinunternehmerAm = await kleinunternehmerAmMonatsende(q);
   if (periodMatchesFrequency(settings, period, kleinunternehmerAm)) return null;
   const frequency = frequencyAt(settings, monthsOfPeriod(period)[0]!);
   if (frequency === "keine" && kleinunternehmerAm(lastMonthOfPeriod(period)))

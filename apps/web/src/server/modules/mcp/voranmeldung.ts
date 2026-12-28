@@ -13,7 +13,7 @@ import { vorpruefungAdresse } from "../../../lib/vorpruefung-ziel.ts";
 import { z } from "zod";
 import { freigabenHinweise, vatAbgleich, vorpruefung } from "../auswertungen/index.ts";
 import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
-import { computeVatFigures, dauerfristFor, kleinunternehmerImMonat, loadFrequencies, returnsForPeriod } from "../umsatzsteuer/index.ts";
+import { computeVatFigures, dauerfristFor, kleinunternehmerAmMonatsende, loadFrequencies, returnsForPeriod } from "../umsatzsteuer/index.ts";
 import { McpError } from "./tokens.ts";
 import { euro, link, type McpTool, tool } from "./werkzeug.ts";
 
@@ -29,7 +29,7 @@ import { euro, link, type McpTool, tool } from "./werkzeug.ts";
  */
 export async function filingPeriod(today: string): Promise<VatPeriod> {
   const month = { year: kalenderjahr(today), month: Number(today.slice(5, 7)) };
-  return latestEndedPeriod(await loadFrequencies(), month, await kleinunternehmerImMonat()) ?? previousPeriod(month);
+  return latestEndedPeriod(await loadFrequencies(), month, await kleinunternehmerAmMonatsende()) ?? previousPeriod(month);
 }
 
 export async function periodFrom(key: string | undefined, today: string): Promise<VatPeriod> {

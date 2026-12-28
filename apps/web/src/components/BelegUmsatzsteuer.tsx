@@ -37,7 +37,7 @@ const ERKLAERUNG: Record<SelfAssessedTax, { kurz: string; details: string }> = {
 const ERWERB_KLEINUNTERNEHMER = {
   schwelle:
     "Als Kleinunternehmer wählst du das, wenn du dem Händler deine USt-IdNr. genannt hast oder deine Einkäufe aus der EU 12.500 € übersteigen, im Vorjahr oder voraussichtlich in diesem Jahr (§ 1a Abs. 3 und 4 UStG).",
-  kurz: "Ein Unternehmer aus einem anderen EU-Land liefert dir Ware ohne Umsatzsteuer. Die Erwerbsteuer schuldest du auch als Kleinunternehmer. Haben rechnet sie aus dem Netto und bucht sie zu den Kosten der Ware, denn als Vorsteuer darfst du sie nicht abziehen. Der Händler bekommt nur den Nettobetrag, die Steuer zahlst du mit der Voranmeldung. Nennst du deine USt-IdNr., gilt das mindestens zwei Kalenderjahre für alle Einkäufe aus der EU. Weist der Händler Umsatzsteuer aus, bleibt es ein gewöhnlicher Beleg.",
+  kurz: "Ein Unternehmer aus einem anderen EU-Land liefert dir Ware ohne Umsatzsteuer. Die Erwerbsteuer schuldest du auch als Kleinunternehmer. Haben rechnet sie aus dem Netto und bucht sie zu den Kosten der Ware, denn als Vorsteuer darfst du sie nicht abziehen. Der Händler bekommt nur den Nettobetrag, die Steuer zahlst du mit der Voranmeldung. Nennst du deine USt-IdNr., gilt das mindestens zwei Kalenderjahre für alle Einkäufe aus der EU. Weist der Händler Umsatzsteuer aus oder ist er selbst Kleinunternehmer, bleibt es ein gewöhnlicher Beleg.",
   details:
     "Voranmeldung: Netto in Kz 89 (19 %) bzw. Kz 93 (7 %), nichts in Kz 61, im Monat der Rechnung, spätestens im Monat nach der Lieferung, nach § 13 Abs. 1 Nr. 6 UStG. Das Lieferdatum trägst du unter „Leistung“ ein.",
 };

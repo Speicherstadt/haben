@@ -131,7 +131,7 @@ Haben fragt nicht danach und zählt die Einkäufe nicht. Trifft nichts davon zu,
 Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
 
 - **Buchung:** 1.190,00 € auf Wareneinkauf, davon 1.000,00 € an Verbindlichkeiten und 190,00 € an Umsatzsteuer aus innergemeinschaftlichem Erwerb.
-- **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61. Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst [befreit](umsatzsteuer.md#voranmeldungszeitraum) bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung).
+- **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61. Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung). Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ein, sonst erwartet Haben jeden Monat eine.
 - **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer (Anleitung zur Anlage EÜR, Zeilen 58 und 59). In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
 
 DATEV führt für die Erwerbsteuer ohne Vorsteuerabzug auch ein eigenes Konto, 1779 (3809); Haben bucht sie auf dasselbe Konto wie mit Abzug. Konto und Zeitpunkt in der EÜR mit Steuerberatung abstimmen.
@@ -140,6 +140,7 @@ DATEV führt für die Erwerbsteuer ohne Vorsteuerabzug auch ein eigenes Konto, 1
 
 - **Dienstleistungen** aus dem EU-Ausland (Software-Abos, Cloud, Beratung): § 13b, siehe oben.
 - **Händler aus dem EU-Ausland mit deutscher Umsatzsteuer** auf der Rechnung, etwa im Versandhandel oder über einen Marktplatz: ein gewöhnlicher Beleg mit Vorsteuer. Der Sitz des Händlers oder der Marktplatz allein machen keinen Erwerb.
+- **Händler, die in ihrem Land selbst Kleinunternehmer sind:** ein gewöhnlicher Beleg ohne Umsatzsteuer ([§ 1a Abs. 1 Nr. 3 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)). Auf der Rechnung steht dann ein Hinweis auf die Steuerbefreiung.
 - **Privatkauf:** Ware, die du von Anfang an nur privat kaufst, ist kein innergemeinschaftlicher Erwerb ([§ 1a Abs. 1 Nr. 2 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)), außer einem neuen Fahrzeug ([§ 1b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1b.html)); dann wählst du nicht **§ 1a, Erwerb aus der EU**.
 
 ## USt-IdNr. des Lieferanten bestätigen

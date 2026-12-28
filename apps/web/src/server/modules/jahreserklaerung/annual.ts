@@ -44,7 +44,7 @@ import { estGewinnIssues, type EstGewinn } from "./est-gewinn.ts";
 import { euerIssues } from "./euer-hinweise.ts";
 import { sammelpostenHinweise, sammelpostenMischungImJahr } from "./sammelposten-mischung.ts";
 import type { AnnualForm, AnnualSubmitOptions, EuerYear, Issue } from "./typen.ts";
-import { ustIssues, ustYear, type UstYear } from "./ust-erklaerung.ts";
+import { ustErklaerungGeschuldet, ustIssues, ustYear, type UstYear } from "./ust-erklaerung.ts";
 
 // ------------------------------------------------------------------ Anlage EÜR
 
@@ -153,8 +153,7 @@ export async function annualOverview(year: number, today: string) {
     ust: {
       ...ust,
       issues: [...base(), ...ustIssues(kleinunternehmer, ust, year, { vermerkt: ustVermerk !== null }), ...abweichungHinweis("ust", ustZeilen, ustVermerk)],
-      // Kleinunternehmer geben ab 2024 keine Umsatzsteuererklärung mehr ab (§ 18 Abs. 3 UStG), wie in den Fristen
-      geschuldet: !kleinunternehmer || year < 2024,
+      geschuldet: ustErklaerungGeschuldet(kleinunternehmer, year, ust.figures),
       sent: ustAbgabe,
       submitted: ustVermerk,
       erklaert: ustZeilen,

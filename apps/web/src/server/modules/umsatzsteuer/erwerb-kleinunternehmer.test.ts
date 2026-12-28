@@ -27,6 +27,7 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
   let zahllast: typeof import("./zahllast.ts");
   let zeitraum: typeof import("./zeitraum.ts");
   let mcp: typeof import("../mcp/voranmeldung.ts");
+  let annual: typeof import("../jahreserklaerung/annual.ts");
   let bank: typeof import("../bank/index.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
@@ -45,6 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
     zahllast = await import("./zahllast.ts");
     zeitraum = await import("./zeitraum.ts");
     mcp = await import("../mcp/voranmeldung.ts");
+    annual = await import("../jahreserklaerung/annual.ts");
     bank = await import("../bank/index.ts");
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
@@ -107,15 +109,15 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
         where e.source_id = ${id} group by l.account, l.tax_code order by l.account, l.tax_code nulls last`
     ).map((l) => [l.account, l.tax_code, l.saldo]);
 
-  /** Abgang vom Bankkonto; `tag` als TT.MM.JJ */
-  async function abgang(tag: string, name: string, betrag: string): Promise<string> {
+  /** Umsatz auf dem Bankkonto, negativ ein Abgang; `tag` als TT.MM.JJ */
+  async function umsatz(tag: string, name: string, betrag: string): Promise<string> {
     const zweck = `Zahlung ${name} ${tag}`;
     const bytes = new TextEncoder().encode(
-      `"Girokonto";"DE89370400440532013000"\n\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n"${tag}";"${tag}";"Gebucht";"Testfirma";"${name}";"${zweck}";"Ausgang";"DE02100100100006820101";"${betrag}";"";"";""\n`,
+      `"Girokonto";"DE89370400440532013000"\n\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n"${tag}";"${tag}";"Gebucht";"Testfirma";"${name}";"${zweck}";"${betrag.startsWith("-") ? "Ausgang" : "Eingang"}";"DE02100100100006820101";"${betrag}";"";"";""\n`,
     );
     await bank.importStatement(actor, { bytes, filename: "konto.csv" }, null);
-    const [umsatz] = await sql`select id from bank_transactions where purpose = ${zweck}`;
-    return umsatz!.id;
+    const [zeile] = await sql`select id from bank_transactions where purpose = ${zweck}`;
+    return zeile!.id;
   }
 
   async function euerBetraege() {
@@ -158,14 +160,14 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
         expect(await euerBetraege()).toMatchObject({ waren: 0, gezahlteUst: 0 });
         await bank.allocate(actor, {
           kind: "document",
-          transactionId: await abgang("05.10.26", "Hollandse Hardware", "-1.000,00"),
+          transactionId: await umsatz("05.10.26", "Hollandse Hardware", "-1.000,00"),
           documentId: id,
           amount: -100_000,
         });
         expect(await euerBetraege()).toEqual({ waren: 100_000, vorsteuer: 0, gezahlteUst: 0, vereinnahmteUst: 0 });
         await bank.allocate(actor, {
           kind: "ustVorauszahlung",
-          transactionId: await abgang("12.10.26", "Finanzamt Regensburg", "-190,00"),
+          transactionId: await umsatz("12.10.26", "Finanzamt Regensburg", "-190,00"),
           amount: -19_000,
         });
         expect(await euerBetraege()).toEqual({ waren: 100_000, vorsteuer: 0, gezahlteUst: 19_000, vereinnahmteUst: 0 });
@@ -195,12 +197,20 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
 
         const gutschrift = await gebucht({ net: -40_000, date: "2026-10-20" });
         expect((await zeilen(gutschrift)).filter(([konto]) => konto === k.waren || konto === k.erwerbsteuer19)).toEqual([
-          ...(k.erwerbsteuer19 < k.waren ? [[k.erwerbsteuer19, "IGE19", 7_600]] : []),
+          [k.erwerbsteuer19, "IGE19", 7_600],
           [k.waren, "IGE19", -40_000],
           [k.waren, "keineVSt", -7_600],
         ]);
         expect(await figures.computeVatFigures(OKTOBER)).toMatchObject({ kz89: -40_000, tax89: -7_600, kz61: 0 });
         await abgeglichen(SEPTEMBER, OKTOBER);
+        expect(await euerBetraege()).toMatchObject({ waren: 0, gezahlteUst: 0 });
+        await bank.allocate(actor, {
+          kind: "document",
+          transactionId: await umsatz("26.10.26", "Hollandse Hardware", "400,00"),
+          documentId: gutschrift,
+          amount: 40_000,
+        });
+        expect(await euerBetraege()).toEqual({ waren: -40_000, vorsteuer: 0, gezahlteUst: 0, vereinnahmteUst: 0 });
       }, 60_000);
     }
   }
@@ -228,6 +238,19 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
       "2026-11-02",
     );
     expect(vermerkt).toMatchObject({ status: "sent", month: 43, kz89: 100_000, kz61: 0, kz83: 19_000 });
+  }, 60_000);
+
+  it("Jahreserklärung: mit Erwerbsteuer abzugeben, ohne sie nicht (§ 18 Abs. 4a UStG)", async () => {
+    await reset("SKR03", "ist");
+    await ohneTrigger(sql, (tx) => tx`delete from kleinunternehmer_changes`);
+    const ust = async () => (await annual.annualOverview(2026, "2027-03-01")).ust;
+    expect(await ust()).toMatchObject({ geschuldet: false });
+    await gebucht();
+    const { geschuldet, issues, abschluss } = await ust();
+    expect({ geschuldet, abschluss }).toEqual({ geschuldet: true, abschluss: 19_000 });
+    expect(issues.map((i) => i.text).join(" ")).toMatch(
+      /Für 2026 gibst du auch als Kleinunternehmer eine Umsatzsteuererklärung ab, weil du selbst Umsatzsteuer schuldest/,
+    );
   }, 60_000);
 
   it("auch mit „Ohne Vorsteuerabzug“ in den Firmendaten bucht der Kleinunternehmer den Erwerb", async () => {
