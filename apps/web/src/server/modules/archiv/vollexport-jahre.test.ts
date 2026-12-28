@@ -64,6 +64,7 @@ const OHNE_EIGENES_JAHR = {
     "legacy_file_states",
     "legacy_payment_states",
   ],
+  "gehört zu einer Fahrt, deren Jahr zählt": ["vehicles"],
   "nur zum Rechnen gelesen": ["accounting_transitions", "iab_abzuege", "sevdesk_accounting_type_decisions", "sevdesk_accounting_types"],
   // Ein Jahr ohne jeden Vorgang hat damit eine Zeile in versionen.csv, sonst nichts; der Start selbst steht im Änderungsprotokoll
   "zählt in jedem Jahr, in dem die Version lief": ["app_versions"],

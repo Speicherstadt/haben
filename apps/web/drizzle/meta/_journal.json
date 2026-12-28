@@ -4586,6 +4586,83 @@
       "when": 1798409545974,
       "tag": "0654_mail_kontakt",
       "breakpoints": true
+    },
+    {
+      "idx": 655,
+      "version": "7",
+      "when": 1798412013079,
+      "tag": "0655_planwerte_steuersatz",
+      "breakpoints": true
+    },
+    {
+      "idx": 656,
+      "version": "7",
+      "when": 1798413631610,
+      "tag": "0656_postfach_metadaten",
+      "breakpoints": true
+    },
+    {
+      "idx": 657,
+      "version": "7",
+      "when": 1798415361938,
+      "tag": "0657_datev_exports",
+      "breakpoints": true
+    },
+    {
+      "idx": 658,
+      "version": "7",
+      "when": 1798415395502,
+      "tag": "0658_datev_exports_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 659,
+      "version": "7",
+      "when": 1798416674809,
+      "tag": "0659_vertragslaufzeit",
+      "breakpoints": true
+    },
+    {
+      "idx": 660,
+      "version": "7",
+      "when": 1798418184189,
+      "tag": "0660_fahrtenbuch",
+      "breakpoints": true
+    },
+    {
+      "idx": 661,
+      "version": "7",
+      "when": 1798418216859,
+      "tag": "0661_fahrtenbuch_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 662,
+      "version": "7",
+      "when": 1798419658522,
+      "tag": "0662_artikelbilder",
+      "breakpoints": true
+    },
+    {
+      "idx": 663,
+      "version": "7",
+      "when": 1798421801061,
+      "tag": "0663_geplanter_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 664,
+      "version": "7",
+      "when": 1798421836896,
+      "tag": "0664_geplanter_versand_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 665,
+      "version": "7",
+      "when": 1798423199969,
+      "tag": "0665_zahlungserinnerung",
+      "breakpoints": true
     }
   ]
 }

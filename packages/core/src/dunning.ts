@@ -85,6 +85,16 @@ export function dunningFeeError(text: string): string | null {
   return cents > MAX_DUNNING_FEE ? `Die Mahngebühr beträgt höchstens ${formatEuro(MAX_DUNNING_FEE)}.` : null;
 }
 
+/** Längste Frist in Tagen, für die Zahlungsfrist in Mahnungen und für vorbereitete Zahlungserinnerungen (#4064) */
+export const MAX_DUNNING_DAYS = 60;
+
+/** Fehler einer eingegebenen Frist in Tagen als Satz für das Feld, null wenn sie stimmt; leer heißt Vorgabe */
+export function dunningDaysError(text: string): string | null {
+  const tage = text.trim();
+  if (tage === "" || (/^\d+$/.test(tage) && Number(tage) >= 1 && Number(tage) <= MAX_DUNNING_DAYS)) return null;
+  return `Trag 1 bis ${MAX_DUNNING_DAYS} Tage ein.`;
+}
+
 /** Eingegebener Basiszinssatz in Basispunkten: wie jedes Prozentfeld über parsePercent, aber auch negativ (§ 247 BGB) */
 export function parseBaseRate(text: string): BasisPoints | null {
   return parsePercent(text, { negative: true });

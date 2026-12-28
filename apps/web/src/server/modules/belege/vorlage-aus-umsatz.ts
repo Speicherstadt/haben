@@ -1,6 +1,7 @@
 import { type Abbuchungsreihe, type Cents, kategorienMit } from "@haben/core";
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { type DauerbelegValues, ohneFremdeKonten } from "../../../lib/dauerbeleg-werte.ts";
+import { LEERE_LAUFZEIT } from "../../../lib/vertragslaufzeit.ts";
 import { db, schema } from "../../db/index.ts";
 import { dauerbelegReiheZu } from "../bank/index.ts";
 import { ownAccountsOverview } from "../eigene-konten/index.ts";
@@ -139,6 +140,7 @@ async function werteAus(reihe: Abbuchungsreihe): Promise<Pick<VorlageAusUmsatz, 
       startDate: null,
       endDate: null,
       dueDays: 0,
+      laufzeit: LEERE_LAUFZEIT,
     },
   };
 }

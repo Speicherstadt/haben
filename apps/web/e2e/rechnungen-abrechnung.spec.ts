@@ -1,8 +1,19 @@
-import { addDays } from "@haben/core";
+import { addDays, berlinInstant, sendTimeLabel } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, firstLink } from "./daten.ts";
-import type { Durchlauf } from "./durchlaeufe.ts";
-import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
+import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
+import {
+  axeVerstoesse,
+  bestaetigen,
+  durchlaufSeite,
+  editorMenue,
+  kontaktAnlegen,
+  kundeWaehlen,
+  ohneAxeVerstoesse,
+  rechnungFestschreiben,
+  weitereAngabenOeffnen,
+} from "./einrichtung.ts";
 import { editorAbschnittKopf, editorAbschnittOeffnen, editorAbschnittOffen } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
@@ -12,9 +23,9 @@ import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * Versand per E-Mail mit Signatur, Marken und Anhängen, wiederkehrende Rechnung mit Anhängen, „Bereits bezahlt“. Abschlags- und
- * Schlussrechnung, Lieferscheine und Verrechnung prüft rechnungen-lieferscheine.spec.ts, Zeiteinträge und ihre Abrechnung
- * rechnungen-positionen.spec.ts.
+ * Versand per E-Mail mit Signatur, Marken und Anhängen, wiederkehrende Rechnung mit Anhängen, „Bereits bezahlt“, vorbereitete
+ * Zahlungserinnerung. Abschlags- und Schlussrechnung, Lieferscheine und Verrechnung prüft rechnungen-lieferscheine.spec.ts,
+ * Zeiteinträge und ihre Abrechnung rechnungen-positionen.spec.ts.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
  */
@@ -173,6 +184,10 @@ test("Offene Rechnungen am Kunden: Entwurf aus der Vorlage, Rechnungen einzeln m
   expect(await axeVerstoesse(page)).toEqual([]);
   await formular.getByLabel("An", { exact: true }).fill("buchhaltung@nordwerk.example");
   await formular.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  // Der Versuch steht gleich im Protokoll darüber, das Getippte bleibt trotzdem stehen
+  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Übersicht an buchhaltung@nordwerk.example");
+  await expect(formular.getByLabel("An", { exact: true })).toHaveValue("buchhaltung@nordwerk.example");
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
@@ -535,6 +550,148 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await expect((await editorAbschnittOeffnen(page, "Anhänge")).getByRole("button", { name: "AGB.pdf entfernen" })).toBeVisible();
 });
 
+test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen lässt ihn stehen, mit der Antwort des Kunden entfällt er (#4062)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await bezeichnungFeld(page, 1).fill("Umzug des Servers");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("450,00");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const karte = page.getByRole("region", { name: "Per E-Mail" });
+  await karte.getByRole("button", { name: "Angebot senden" }).click({ timeout: 30_000 });
+
+  // Vorschlag: der nächste Werktag um 8 Uhr. Welche Feiertage zählen, prüft scheduled-mail.test.ts
+  const formular = karte.getByRole("form", { name: "Angebot per E-Mail senden" });
+  await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await formular.getByLabel("Betreff").fill("Unser Angebot zum Umzug");
+
+  // Der Zugang zeigt auf einen Port ohne Mailserver. Was getippt ist, übersteht das Neuladen danach, auch ohne Netz
+  for (const versuche of [1, 2]) {
+    await formular.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect(karte.getByText("Fehlgeschlagen")).toHaveCount(versuche);
+  }
+  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  await page.context().setOffline(true);
+  await formular.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(formular.getByRole("alert")).not.toContainText("Nicht gesendet");
+  await page.context().setOffline(false);
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  // Diese Seite weiß nichts vom Termin; erst ihr Formular holt ihn
+  const seiteVorher = await page.context().newPage();
+  await seiteVorher.goto(page.url());
+  await warteAufSeite(seiteVorher);
+  await formular.getByRole("button", { name: "Später senden …" }).click();
+  const datum = formular.getByLabel("Datum", { exact: true });
+  await expect(datum).toBeFocused();
+  await expect(formular.getByLabel("Uhrzeit (deutsche Zeit)")).toContainText("8 Uhr");
+  // Dieser Server läuft mit HABEN_SCHEDULER=off (playwright.config.ts)
+  const hinweis = karte.getByText("Dieser Server sendet geplante E-Mails nicht");
+  await expect(hinweis).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Ein vergangener Termin geht nicht
+  await datum.fill(addDays(currentDay(), -1));
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  await expect(datum).toHaveAttribute("aria-invalid", "true");
+  await expect(formular).toContainText("Wähl einen Termin in der Zukunft.");
+  const termin = addDays(currentDay(), 20);
+  await datum.fill(termin);
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  const meldung = karte.getByRole("status").filter({ hasText: "Versand" });
+  await expect(meldung).toHaveText("Versand geplant.");
+  await expect(meldung).toBeFocused();
+  await expect(meldung).toBeInViewport();
+  const label = (hour: number) => sendTimeLabel(berlinInstant(termin, hour)!, new Date());
+  await expect(karte).toContainText(`Geplant für ${label(8)}`);
+  await expect(karte).toContainText("An einkauf@rheinpixel.example");
+  await expect(hinweis).toBeVisible();
+  await expect(karte.getByRole("button", { name: "Angebot senden" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Nachfassen lässt sich nicht planen und ändert am geplanten Versand nichts
+  await karte.getByRole("button", { name: "Nachfassen" }).click();
+  const nachfassen = karte.getByRole("form", { name: "Zum Angebot nachfassen" });
+  await expect(nachfassen.getByLabel("Betreff")).toHaveValue(/: gültig bis /);
+  await expect(nachfassen.getByRole("button", { name: "Später senden …" })).toHaveCount(0);
+  await nachfassen.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await nachfassen.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(nachfassen.getByRole("alert")).toContainText("Nicht gesendet");
+  await expect(karte).toContainText(`Geplant für ${label(8)}`);
+  await expect(karte.getByRole("button", { name: "Ändern" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await nachfassen.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(karte.getByRole("button", { name: "Nachfassen" })).toBeFocused();
+
+  // Ändern zeigt, was gewählt war; Abbrechen lässt es, wie es ist
+  await karte.getByRole("button", { name: "Ändern" }).click();
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  await formular.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(karte.getByRole("button", { name: "Ändern" })).toBeFocused();
+  await karte.getByRole("button", { name: "Ändern" }).click();
+  await pickOption(formular.getByLabel("Uhrzeit (deutsche Zeit)", { exact: true }), "14 Uhr");
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  await expect(karte).toContainText(`Geplant für ${label(14)}`);
+
+  const alteSeite = await page.context().newPage();
+  await alteSeite.goto(page.url());
+  await warteAufSeite(alteSeite);
+  const karteVorher = seiteVorher.getByRole("region", { name: "Per E-Mail" });
+  await karteVorher.getByRole("button", { name: "Angebot senden" }).click();
+  await expect(karteVorher.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  await karte.getByRole("button", { name: "Versand zurücknehmen" }).click();
+  await bestaetigen(page, "Versand zurücknehmen");
+  await expect(meldung).toHaveText("Geplanter Versand zurückgenommen.");
+  await expect(meldung).toBeInViewport();
+
+  // Der zurückgenommene Termin lebt aus dem Formular der anderen Seite nicht wieder auf
+  await karteVorher.getByRole("button", { name: "Versand planen" }).click();
+  await expect(karteVorher.getByRole("alert")).toContainText("schon gesendet, zurückgenommen oder entfallen");
+  await seiteVorher.close();
+
+  // Eine alte Seite zeigt den Eintrag noch; öffnet sie erst jetzt das Formular, sendet und plant sie trotzdem nichts
+  const alteKarte = alteSeite.getByRole("region", { name: "Per E-Mail" });
+  await alteKarte.getByRole("button", { name: "Ändern" }).click();
+  await alteKarte.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await alteKarte.getByRole("button", { name: "Später senden …" }).click();
+  await alteKarte.getByRole("button", { name: "Versand planen" }).click();
+  await expect(alteKarte.getByRole("alert")).toContainText("schon gesendet, zurückgenommen oder entfallen");
+  await alteKarte.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(alteKarte.getByRole("button", { name: "Angebot senden" })).toBeFocused();
+  await alteSeite.close();
+
+  await karte.getByRole("button", { name: "Angebot senden" }).click();
+  await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await formular.getByRole("button", { name: "Später senden …" }).click();
+  await formular.getByRole("button", { name: "Versand planen" }).click();
+  await expect(karte).toContainText(/Geplant für .*, 8 Uhr/);
+
+  await page.getByRole("button", { name: "Abgelehnt", exact: true }).click();
+  await expect(karte).toContainText("geplante Versand ist entfallen: Das Angebot ist abgelehnt.");
+  await expect(karte.getByRole("button", { name: "Ändern" })).toHaveCount(0);
+
+  // Ist das Angebot inzwischen ersetzt, zeigt es eine alte Seite nach der Ablehnung an
+  const vorRevision = await page.context().newPage();
+  await vorRevision.goto(page.url());
+  await warteAufSeite(vorRevision);
+  const karteVorRevision = vorRevision.getByRole("region", { name: "Per E-Mail" });
+  await karteVorRevision.getByRole("button", { name: "Angebot senden" }).click();
+  await karteVorRevision.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  const ersetzt = page.url();
+  await page.getByRole("button", { name: "Neue Revision" }).click();
+  await page.waitForURL((url) => /angebote\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== ersetzt);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(karte.getByRole("button", { name: "Angebot senden" })).toBeVisible({ timeout: 30_000 });
+  await karteVorRevision.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(karteVorRevision).toContainText("Ersetzt durch");
+  await vorRevision.close();
+});
+
 test("Angebot nachfassen: Hinweis in „Zu erledigen“, eigene Vorlage, Tage einstellbar (#4052)", async () => {
   await go("/angebote/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
@@ -742,8 +899,55 @@ test("Bereits bezahlt speichert Zahlungsdienst und Datum und lässt die Rechnung
   await expect(page.getByRole("region", { name: "Angaben" }).getByText("Fällig", { exact: true })).toHaveCount(0);
 });
 
+test("Zahlungserinnerung vorbereiten lassen: am Kunden einschalten, freigeben, gescheiterten Versand wiederholen (#4064)", async () => {
+  await kontaktAnlegen(page, { name: "Kaiwerk Logistik GmbH", street: "Am Kai 3", zip: "20457", city: "Hamburg" });
+  await weitereAngabenOeffnen(page);
+  await page.getByRole("checkbox", { name: "Zahlungserinnerungen vorbereiten" }).check();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText(/Version 2/).first()).toBeVisible();
+  await rechnungFestschreiben(page, { customer: "Kaiwerk Logistik GmbH · Hamburg", date: day(-30), lines: [["Lagerkonzept", "1", "500,00"]], gross: "595,00" });
+  const adresse = new URL(page.url()).pathname;
+
+  // Haben hat die Rechnung nicht gesendet und kennt das Konto nicht: angehalten mit Grund statt vorbereitet
+  await go("/rechnungen/mahnwesen/freigeben");
+  const vorbereitet = page.getByRole("region", { name: /^Vorbereitet/ });
+  await expect(vorbereitet).toContainText("Zurzeit wartet keine Zahlungserinnerung auf deine Freigabe.");
+  await expect(page.getByRole("region", { name: "Angehalten (1)" })).toContainText("Kaiwerk Logistik GmbH");
+
+  // Der Durchlauf hat weder Mailserver noch Bank: gesendete Rechnung und Abruf von heute stehen nur in der Datenbank
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql`insert into mail_log (kind, recipient, invoice_id, subject, ok) values ('rechnung', 'buchhaltung@kaiwerk.example', ${adresse.split("/").pop()!}, 'Rechnung', true)`;
+    await sql`with konto as (insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE89370400440532013000') returning id)
+      insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+      select id, 'Abruf', ${"0".repeat(64)}, 'camt053', ${day(-30)}, ${day(0)}, 0, 1 from konto`;
+  } finally {
+    await sql.end();
+  }
+  await go("/rechnungen/mahnwesen");
+  await page.locator(".banner", { hasText: "1 wartet auf deine Freigabe" }).getByRole("link", { name: "Ansehen" }).click();
+  await expect(vorbereitet).toContainText("buchhaltung@kaiwerk.example");
+  await expect(vorbereitet).toContainText("595,00");
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await vorbereitet.getByRole("button", { name: "Eine Zahlungserinnerung senden" }).click();
+  await expect(page.getByRole("dialog")).toContainText("buchhaltung@kaiwerk.example");
+  await bestaetigen(page, "Senden");
+  // Der Mailserver aus „Zugang einrichten“ ist nicht erreichbar: Die Erinnerung bleibt liegen, eine zweite entsteht nicht
+  const gescheitert = page.getByRole("region", { name: "Nicht gesendet (1)" });
+  await expect(gescheitert).toContainText("Kaiwerk Logistik GmbH");
+  await gescheitert.getByRole("button", { name: "Eine Zahlungserinnerung erneut senden" }).click();
+  await bestaetigen(page, "Senden");
+  await expect(gescheitert).toBeVisible();
+  await expect(page.getByText("Keine Zahlungserinnerung gesendet. 1 nicht gesendet.").first()).toBeVisible();
+  await go(adresse);
+  // Eine Mahnung, beide Versuche im Protokoll
+  await expect(page.getByRole("region", { name: "Mahnungen" }).getByText("von Haben vorbereitet")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByText("von Haben vorbereitet")).toHaveCount(2);
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/angebote", "/einstellungen?bereich=email", "/rechnungen"]);
+  await ohneAxeVerstoesse(page, ["/angebote", "/einstellungen?bereich=email", "/rechnungen", "/rechnungen/mahnwesen/freigeben"]);
 });
 
 test("Keine Fehler im Browser", async () => {

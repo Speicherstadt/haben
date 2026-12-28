@@ -228,7 +228,7 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     );
     // Das Nachfassen (#4052) ist dasselbe Angebot mit eigener Vorlage, zehn Tage vor dem Ablauf
     const heute = "2026-09-25";
-    const nachfassen = invoiceMail.sendQuoteMail(actor, deutsch, nachricht, "nachfassen", heute);
+    const nachfassen = invoiceMail.sendQuoteReminderMail(actor, deutsch, nachricht, heute);
     expect(await gesendetWieImFormular(invoiceMail.quoteMailDraft(deutsch, "", "nachfassen", heute), nachfassen)).toContain(
       "Sitz der Gesellschaft: Regensburg",
     );

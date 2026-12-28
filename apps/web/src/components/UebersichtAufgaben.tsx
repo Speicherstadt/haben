@@ -24,19 +24,21 @@ export interface Todo {
     | "/bank"
     | "/anlagen"
     | "/rechnungen/mahnwesen"
+    | "/rechnungen/mahnwesen/freigeben"
     | "/finanzamt"
     | "/kontakte/$id"
     | "/auswertungen/liquiditaet"
     | "/fristen"
     | "/belege"
+    | "/rechnungen/$id"
     | "/angebote"
     | "/angebote/$id";
   /** Bereich der Einstellungen, wenn to „/einstellungen“ ist */
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
   kontakt?: string;
-  /** Das Angebot, wenn to „/angebote/$id“ ist; der Link führt zur Karte „Per E-Mail“ */
-  angebot?: string;
+  /** Der Beleg, wenn to „/rechnungen/$id“ oder „/angebote/$id“ ist; der Link führt zur Karte „Per E-Mail“ */
+  beleg?: string;
   /** Das Konto, wenn to „/bank“ ist; ohne Angabe alle, das Standardkonto versteckte sonst offene Umsätze anderer */
   konto?: string;
   /** Pfad einer Seite, den der Server liefert (Link einer Frist, gefilterte Belegliste); geht vor `to` */
@@ -92,6 +94,32 @@ export function fristAufgaben(fristen: { id: string; titel: string; datum: strin
   ];
 }
 
+interface UnsentMail {
+  kind: "rechnung" | "angebot";
+  id: string;
+  number: string;
+  customer: string;
+  label: string;
+  note: string;
+  /** Vielleicht ist die E-Mail doch hinausgegangen */
+  unresolved: boolean;
+}
+
+/** Geplante E-Mails, die nicht hinausgingen oder bei denen das ungeklärt ist (#4062) */
+export function mailAufgaben(mails: UnsentMail[]): Todo[] {
+  return mails.map((m) => ({
+    id: `mail-${m.id}`,
+    title: m.unresolved
+      ? `Versand ${m.kind === "angebot" ? "des Angebots" : "der Rechnung"} ${m.number} ungeklärt`
+      : `${m.kind === "angebot" ? "Angebot" : "Rechnung"} ${m.number} nicht gesendet`,
+    detail: `Geplant für ${m.label} an ${m.customer}: ${m.note}`,
+    action: "Öffnen",
+    tone: "warn",
+    to: m.kind === "angebot" ? "/angebote/$id" : "/rechnungen/$id",
+    beleg: m.id,
+  }));
+}
+
 /**
  * Offene Angebote vor dem Ablauf (#4052), das früheste zuerst; der letzte Tag zählt wie eine Frist. Eines führt direkt dorthin,
  * wo man nachfasst, mehrere sind wie die überfälligen Fristen ein Eintrag
@@ -108,7 +136,7 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
         detail: `${erstes.customer} · gültig bis ${formatDate(erstes.validUntil)}`,
         action: "Nachfassen",
         to: "/angebote/$id",
-        angebot: erstes.id,
+        beleg: erstes.id,
       },
     ];
   return [
@@ -120,6 +148,20 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
       to: "/angebote",
     },
   ];
+}
+
+/**
+ * Verträge, die sich nur noch in den nächsten 30 Tagen kündigen lassen (#4050), der früheste zuerst. Einer führt zu seiner Vorlage,
+ * mehrere sind wie die überfälligen Fristen ein Eintrag
+ */
+export function vertragAufgaben(fristen: { titel: string; datum: string; detail: string; link: string }[]): Todo[] {
+  const [erste] = fristen;
+  if (!erste) return [];
+  const tage = daysUntil(erste.datum);
+  const gemeinsam = { id: "vertraege-kuendigen", frist: erste.datum, tone: tage <= 7 ? "warn" : "info", to: "/fristen" } as const;
+  const wann = `${relativeDays(tage)} (${formatDate(erste.datum)})`;
+  if (fristen.length === 1) return [{ ...gemeinsam, title: erste.titel, detail: `${wann} · ${erste.detail}`, action: "Öffnen", href: erste.link }];
+  return [{ ...gemeinsam, title: `${fristen.length} Verträge bald zu kündigen`, detail: `Zuerst ${wann}: ${erste.titel}`, action: "Ansehen" }];
 }
 
 /**
@@ -165,6 +207,23 @@ export function belegeAufgaben(offen: number): Todo[] {
   ];
 }
 
+/** Vorbereitete Zahlungserinnerungen (#4064): Sie gehen erst nach der Freigabe hinaus */
+export function erinnerungsAufgaben({ bereit, nichtGesendet }: { bereit: number; nichtGesendet: number }): Todo[] {
+  const anzahl = bereit || nichtGesendet;
+  if (anzahl === 0) return [];
+  const gescheitert = `${nichtGesendet} nicht gesendet, der Versand ist gescheitert`;
+  return [
+    {
+      id: "zahlungserinnerungen",
+      title: `${anzahl} ${anzahl === 1 ? "Zahlungserinnerung" : "Zahlungserinnerungen"} ${bereit > 0 ? "freigeben" : "nicht gesendet"}`,
+      detail: bereit > 0 ? (nichtGesendet > 0 ? gescheitert : "Vorbereitet, noch nicht gesendet") : "Der Versand ist gescheitert",
+      action: "Ansehen",
+      tone: nichtGesendet > 0 ? "warn" : "info",
+      to: "/rechnungen/mahnwesen/freigeben",
+    },
+  ];
+}
+
 const DOT = { info: "var(--info-ink)", warn: "var(--warn-dot)", neutral: "var(--muted)" };
 
 const RANG = { warn: 0, info: 1, neutral: 2 };
@@ -197,8 +256,8 @@ function Eintrag({ todo, zeitraum, onErledigen }: { todo: Todo; zeitraum: string
     <Link to="/kontakte/$id" params={{ id: todo.kontakt ?? "" }} className="todo">
       {inhalt}
     </Link>
-  ) : todo.to === "/angebote/$id" ? (
-    <Link to="/angebote/$id" params={{ id: todo.angebot ?? "" }} hash="mail-heading" className="todo">
+  ) : todo.to === "/rechnungen/$id" || todo.to === "/angebote/$id" ? (
+    <Link to={todo.to} params={{ id: todo.beleg ?? "" }} hash="mail-heading" className="todo">
       {inhalt}
     </Link>
   ) : (

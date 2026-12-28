@@ -113,7 +113,19 @@ export async function bestandJeArt(sql: postgres.Sql, kontenrahmen: Kontenrahmen
     payslip_cancellations: lohnstorno!.id,
     quotes: angebot!.id,
     ...auszug,
+    ...(await fahrt(sql)),
   };
+}
+
+/** Betriebliche Fahrt im Fahrtenbuch (#1092, ab der Migration fahrtenbuch_trigger) */
+async function fahrt(sql: postgres.Sql): Promise<Record<string, string>> {
+  const [tabelle] = await sql<{ da: boolean }[]>`select to_regclass('trips') is not null as da`;
+  if (!tabelle!.da) return {};
+  const [fahrzeug] = await sql`insert into vehicles (name, license_plate, assignment) values ('Kombi', 'XX-HB 123', 'privat') returning id`;
+  const [zeile] = await sql`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km, destination, detour, purpose, partner)
+    values (${fahrzeug!.id}, 'betrieblich', '2026-03-03', '2026-03-04', 12000, 12180, 'Musterstadt', 'über Beispielheim', 'Workshop', 'Kunde A')
+    returning id`;
+  return { trips: zeile!.id as string };
 }
 
 /** Gebuchte Privatnutzung eines geleasten Fahrzeugs (#3085, ab der Migration geleaste_fahrzeuge_trigger); das Ende liegt im Jahr und steht deshalb im Dokument */

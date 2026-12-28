@@ -38,6 +38,7 @@ const TABELLEN: Record<string, string> = {
   allocations: "Zuordnung",
   pauschalen: "Pauschale",
   asset_depreciations: "AfA",
+  trips: "Fahrtenbuch",
   quotes: "Angebot",
   assets: "Anlage",
   seal_formats: "Format der Siegel",

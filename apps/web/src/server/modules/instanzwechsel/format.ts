@@ -109,4 +109,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // stammdaten/contact-input.ts, das Feld ist optional).
 // 58: E-Mail-Vorlage „Offene Rechnungen“ (#4060). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz
 // kennt die Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
-export const SETTINGS_EXPORT_VERSION = 58;
+// 59: Schalter „Zahlungserinnerungen vorbereiten“ am Kontakt und die Tage bis dahin im Mahnwesen (paymentReminders, reminderAfterDays,
+// #4064). Eine ältere Datei hat beide nicht; ihre Kontakte kommen ausgeschaltet an, die Tage bleiben, wie sie sind.
+export const SETTINGS_EXPORT_VERSION = 59;
