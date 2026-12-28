@@ -79,7 +79,7 @@ describe("Nummern nach dem DATEV-Kontenrahmen", () => {
     ["SKR04", "2130", "privatentnahmen", "unentgeltliche Wertabgaben"],
     ["SKR04", "2101", "privateinlagen", "Entnahme"],
     ["SKR04", "2200", "privateinlagen", "Sonderausgaben"],
-  ] as const)("%s: %s geht nicht unter %s (%s)", (kr, nummer, eltern) => {
+  ] as const)("%s: %s geht nicht unter %s (%s)", (kr, nummer, eltern, _grund) => {
     expect(problem(kr, nummer, eltern)).not.toBeNull();
   });
 
