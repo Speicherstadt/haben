@@ -55,14 +55,18 @@ export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: Steue
   );
 }
 
+function ergebnisZusatz(gewerbe: SteuerRuecklageBericht["gewerbe"]) {
+  return typeof gewerbe === "string" ? "(ohne Gewerbesteuer)" : "";
+}
+
 /** „Gedeckt“ oder „Es fehlen …“; ohne bekannten Kontostand steht unter den Konten, was zu tun ist */
 function Ergebnis({ ergebnis, gewerbe }: { ergebnis: Ruecklage; gewerbe: SteuerRuecklageBericht["gewerbe"] }) {
   const { fehlt } = ergebnis;
   if (fehlt === null) return null;
   return (
     <p className="liq-ruecklage-ergebnis" style={{ margin: 0 }}>
-      <Status tone={fehlt > 0 ? "warn" : "ok"} emphasis={fehlt > 0 ? "notice" : undefined} inline>
-        {ergebnisText(ergebnis, gewerbe)}
+      <Status tone={fehlt > 0 ? "warn" : "ok"} emphasis={fehlt > 0 ? "notice" : undefined} detail={ergebnisZusatz(gewerbe)} inline>
+        {ergebnisText(ergebnis)}
       </Status>
     </p>
   );
@@ -211,10 +215,9 @@ export function ruecklageSatzEingabe(wert: string): { satz: BasisPoints | null; 
   return { satz, fehler: null };
 }
 
-function ergebnisText({ bedarf, fehlt }: Ruecklage, gewerbe: SteuerRuecklageBericht["gewerbe"]): string {
-  const zusatz = typeof gewerbe === "string" ? " (ohne Gewerbesteuer)" : "";
-  if (fehlt === null) return `Zurückzulegen: ${formatEuro(bedarf)}${zusatz}`;
-  return (fehlt > 0 ? `Es fehlen ${formatEuro(fehlt)}` : "Gedeckt") + zusatz;
+function ergebnisText({ bedarf, fehlt }: Ruecklage): string {
+  if (fehlt === null) return `Zurückzulegen: ${formatEuro(bedarf)}`;
+  return fehlt > 0 ? `Es fehlen ${formatEuro(fehlt)}` : "Gedeckt";
 }
 
 /** Meldung nach dem Speichern mit dem Ergebnis: Es steht über dem Feld, am Handy außer Sicht und ohne Ansage */
@@ -222,7 +225,8 @@ export function ruecklageMeldung(satz: BasisPoints | null, bericht: SteuerRueckl
   if (satz === null) return "Prozentsatz entfernt.";
   const { ergebnis } = bericht;
   if (!ergebnis) return "Prozentsatz gespeichert.";
-  return `Prozentsatz gespeichert. ${ergebnisText(ergebnis, bericht.gewerbe)}.`;
+  const zusatz = ergebnisZusatz(bericht.gewerbe);
+  return `Prozentsatz gespeichert. ${ergebnisText(ergebnis)}${zusatz ? ` ${zusatz}` : ""}.`;
 }
 
 function SatzForm({ bericht }: { bericht: SteuerRuecklageBericht }) {
