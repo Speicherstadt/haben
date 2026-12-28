@@ -24,7 +24,7 @@ import { bilder, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } fr
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
  * Hinweise am ungebuchten Beleg: eine von der KI gelesene IBAN, die von der des Kontakts abweicht (#487), und passende
  * Bankumsätze (#3876). Den Abgleich der E-Rechnung prüft
- * belege-steuern-bank.spec.ts. Beginnt mit dem Abzug nach Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
+ * belege-steuern-ueberweisungen.spec.ts. Beginnt mit dem Abzug nach Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
 
 const DURCHLAUF = "belege-steuern-ki-iban" satisfies Durchlauf;
