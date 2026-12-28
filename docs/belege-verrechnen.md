@@ -41,7 +41,7 @@ Im Monat der Aufrechnung wirkt der verrechnete Anteil auch auf geparkte Steuer:
 - **Rechnung mit Leistung nach dem Belegdatum:** Die Vorsteuer wird abziehbar ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)).
 - **§ 13b aus dem EU-Ausland mit Leistung nach dem Belegmonat:** Die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
 
-### Mit einer Aufladung verrechnen
+## Mit einer Aufladung verrechnen
 
 Hast du beim Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), verbraucht seine spätere Rechnung dieses Guthaben. Du buchst sie als Beleg mit der Bezahlung **Über das Geschäftskonto**. Danach klickst du auf der Belegseite unter **Verrechnung** auf **Mit einer Aufladung verrechnen**; gibt es auch eine Gutschrift des Lieferanten, heißt der Knopf **Mit Beleg oder Aufladung verrechnen**.
 

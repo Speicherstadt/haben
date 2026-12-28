@@ -7,17 +7,10 @@ description: >-
 
 # Belege aus dem Ausland
 
-| Auf dem Tisch liegt | Seite |
-| --- | --- |
-| Rechnung ohne Umsatzsteuer für eine Dienstleistung aus dem Ausland oder eine Bauleistung im Inland | [Reverse Charge](#reverse-charge-als-leistungsempfänger--13b) |
-| Rechnung ohne Umsatzsteuer für Ware, die aus einem anderen EU-Land kommt | [Erwerb aus der EU](belege-erwerb.md) |
-| Einfuhrabgabenbescheid des Zolls | [Einfuhrumsatzsteuer](belege-einfuhr.md) |
-| Rechnung in US-Dollar, Pfund oder einer anderen Währung | [Fremdwährung](belege-fremdwaehrung.md) |
-
-- **Reverse Charge:** Unter **Umsatzsteuer** wählst du **§ 13b, EU-Leistung**, **§ 13b, Drittland-Leistung** oder **§ 13b, Bauleistung im Inland**. Software, Cloud und Beratung sind typisch.
-- **Erwerb:** Unter **Umsatzsteuer** wählst du **§ 1a, Erwerb aus der EU**.
-- **Zoll:** Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)**, Zoll als eigene Position oder eigener Beleg mit **Zölle und Einfuhrabgaben**.
-- **Währung:** **Währung** unter **Steuer und Währung**.
+- **Dienstleistung ohne Umsatzsteuer aus dem Ausland** (Software, Cloud, Beratung) oder **Bauleistung im Inland**: [Reverse Charge](#reverse-charge-als-leistungsempfänger--13b). Unter **Umsatzsteuer** **§ 13b, EU-Leistung**, **§ 13b, Drittland-Leistung** oder **§ 13b, Bauleistung im Inland** wählen.
+- **Ware ohne Umsatzsteuer aus einem anderen EU-Land:** [Erwerb aus der EU](belege-erwerb.md). Unter **Umsatzsteuer** **§ 1a, Erwerb aus der EU** wählen.
+- **Einfuhrabgabenbescheid des Zolls:** [Einfuhrumsatzsteuer](belege-einfuhr.md). Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)**; Zoll als eigene Position oder eigener Beleg mit **Zölle und Einfuhrabgaben**.
+- **Rechnung in US-Dollar, Pfund oder einer anderen Währung:** [Fremdwährung](belege-fremdwaehrung.md). **Währung** unter **Steuer und Währung** eintragen.
 
 Was Haben bei § 13b nicht abdeckt, steht unter [Grenzen](#grenzen).
 
@@ -33,9 +26,7 @@ Unter **Umsatzsteuer** in den Belegdaten wählst du bei einer Rechnung ohne deut
 | § 13b, Drittland-Leistung | Unternehmer ohne Sitz in der EU, etwa aus den USA, ohne deutsche Umsatzsteuer | Kz 84 (netto) und 85 (Steuer) |
 | § 13b, Bauleistung im Inland | Bauleistung eines Unternehmers aus Deutschland an dich (siehe unten) | Kz 84 (netto) und 85 (Steuer) |
 
-**Bauleistung im Inland:** Voraussetzung ist, dass du selbst nachhaltig Bauleistungen erbringst ([§ 13b Abs. 2 Nr. 4, Abs. 5 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Die Rechnung weist keine Umsatzsteuer aus und nennt die „Steuerschuldnerschaft des Leistungsempfängers“.
-
-Nachweis, dass du selbst nachhaltig Bauleistungen erbringst, ist die Bescheinigung USt 1 TG deines Finanzamts; Haben prüft das nicht.
+**Bauleistung im Inland:** nur, wenn du selbst nachhaltig Bauleistungen erbringst ([§ 13b Abs. 2 Nr. 4, Abs. 5 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Nachweis ist die Bescheinigung USt 1 TG deines Finanzamts; Haben prüft das nicht. Die Rechnung weist keine Umsatzsteuer aus und nennt die „Steuerschuldnerschaft des Leistungsempfängers“.
 
 Ohne Wahl bleibt es bei **Vom Lieferanten ausgewiesen**, mit oder ohne deutsche Umsatzsteuer auf der Rechnung, auch bei der Rechnung eines Kleinunternehmers oder bei 0 %. Die Kennzahlen der Voranmeldung stehen eingeklappt unter **Details zur Voranmeldung**.
 

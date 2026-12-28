@@ -174,7 +174,7 @@ Beim Buchen eines Belegs mit der Kategorie **Anlagegut** bucht Haben den Nettobe
 
 - **Vorsteuer:** zählt wie bei jedem Beleg in der Voranmeldung und, sobald bezahlt, in der EÜR. Der nicht abziehbare Teil gehört zu den Anschaffungskosten.
 - **Kaufpreis:** ist keine Ausgabe; er wirkt nur über die AfA.
-- **Innergemeinschaftlicher Erwerb:** Es gelten die [Grenzen der Belege aus dem Ausland](belege-ausland.md#grenzen).
+- **Innergemeinschaftlicher Erwerb:** Es gelten die [Grenzen beim Erwerb aus der EU](belege-erwerb.md#grenzen).
 
 Die Anlage übernimmt Datum und Betrag vom Beleg, bei [mehreren Anlagegütern](#mehrere-anlagegüter-auf-einer-rechnung) den Betrag ihrer Positionen. Art und Anlagekonto stehen damit fest.
 

@@ -39,15 +39,16 @@ Jede Entscheidung steht im Änderungsprotokoll. Entscheiden und speichern kann n
 Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überweisen**](belege-ueberweisen.md#überweisen-per-girocode) mit **Andere Bankverbindung**, wohin dieser eine geht.
 
 - **Gilt für** GiroCode und SEPA-Datei und steht im Änderungsprotokoll; bevorzugt bleibt am Kontakt dieselbe.
-- **Entfernt oder deaktiviert** im Kontakt: Die Überweisung geht an die bevorzugte; **Zum Überweisen** am Beleg und die Zeile unter **Überweisungen** weisen darauf hin.
-- **Unbekannte IBAN:** Nennt die E-Rechnung eine, ist neu zu entscheiden.
+- **Gewählte entfällt:** Entfernst oder deaktivierst du die gewählte im Kontakt, geht die Überweisung an die bevorzugte; **Zum Überweisen** am Beleg und die Zeile unter **Überweisungen** weisen darauf hin.
+    - Nennt die E-Rechnung dann eine andere bekannte IBAN des Kontakts, geht die Überweisung an diese.
+    - Nennt die E-Rechnung eine unbekannte IBAN, ist dann neu zu entscheiden.
 
 ## Abweichende IBAN auf PDF oder Foto
 
 Nennt der [GiroCode auf dem Beleg](belege-e-rechnung.md#girocode-auf-dem-beleg) oder die [KI-Auslesung](belege-ki.md) eine IBAN, die keine aktive [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten ist, zeigt die Belegseite vor und nach dem Buchen **Bankverbindung prüfen**.
 
 - **Gegenüberstellung:** die abweichende IBAN neben den bekannten.
-- **Weichen beide ab:** Es steht die IBAN der KI, wenn vorhanden mit der Fundstelle auf dem Beleg. Die andere steht unter **Vorschlag aus dem GiroCode**.
+- **KI und GiroCode weichen beide ab:** Der Hinweis zeigt die IBAN der KI, wenn vorhanden mit der Fundstelle auf dem Beleg. Die andere steht unter **Vorschlag aus dem GiroCode**.
 - **Neuerfassung:** Nach [**Neu erfassen**](belege-stornieren.md) steht der Hinweis auch am neuen Beleg.
 - **Nur ein Hinweis:** Die KI kann sich verlesen, ein GiroCode kann ausgetauscht sein. Vergleiche die IBAN zuerst mit dem Beleg.
     - Steht sie wirklich so da, frag vor einer Überweisung beim Lieferanten über einen bekannten Weg nach, nicht über Telefonnummer oder E-Mail aus diesem Beleg.

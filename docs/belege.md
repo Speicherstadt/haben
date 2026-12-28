@@ -58,7 +58,7 @@ Direkt zu: [Hochladen](belege-hochladen.md) · [Per E-Mail](belege-email.md) · 
 
     [Erwerb aus der EU](belege-erwerb.md) · [Einfuhrumsatzsteuer](belege-einfuhr.md) · [Fremdwährung](belege-fremdwaehrung.md)
 
-- :material-book-open-variant:{ .lg .middle } **[Besondere Ausgaben](belege-dauerbelege.md)**
+- :material-book-open-variant:{ .lg .middle } **[Besondere Belege](belege-dauerbelege.md)**
 
     ---
 
@@ -81,6 +81,10 @@ Direkt zu: [Hochladen](belege-hochladen.md) · [Per E-Mail](belege-email.md) · 
 ### Belege per E-Mail
 
 Das Postfach, aus dem Haben Rechnungen holt, beschreibt [Belege per E-Mail](belege-email.md).
+
+### Dauerbelege
+
+Miete, Abos und andere wiederkehrende Ausgaben beschreibt [Dauerbelege](belege-dauerbelege.md).
 
 ### Belege aus der REST-API
 

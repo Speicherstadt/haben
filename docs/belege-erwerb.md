@@ -18,7 +18,7 @@ Beispiel: Hardware von einem Händler aus den Niederlanden für 500 € netto; d
 
 Bezahlt wird der Nettobetrag. Bei einem Anlagegut kommt der Nettobetrag wie sonst ins [Anlagenverzeichnis](anlagen.md), Erwerbsteuer und Vorsteuer stehen daneben; dafür ist vollständiger Vorsteuerabzug nötig (siehe [Grenzen](#grenzen)).
 
-### Buchung und Voranmeldung
+## Buchung und Voranmeldung
 
 Gebucht wird (SKR03, SKR04 in Klammern), Konten aus dem DATEV-Kontenrahmen 2026:
 
@@ -32,7 +32,7 @@ Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkont
 - **Privatanteil:** Die Erwerbsteuer ist voll geschuldet, als Vorsteuer abziehbar nur der betriebliche Teil (§ 15 Abs. 1 Satz 1 Nr. 3 UStG). Unterhalb der [Mindestnutzung](belege-privatanteil.md#mindestnutzung-für-den-vorsteuerabzug) hält Haben beim Buchen an.
 - **EÜR:** Es zählt der gezahlte Nettobetrag; Erwerbsteuer und Vorsteuer heben sich auf.
 
-### Als Kleinunternehmer
+## Als Kleinunternehmer
 
 Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
 
@@ -53,7 +53,7 @@ Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
 
 DATEV führt für die Erwerbsteuer ohne Vorsteuerabzug auch ein eigenes Konto, 1779 (3809); Haben bucht sie auf dasselbe Konto wie mit Abzug. Konto und Zeitpunkt in der EÜR mit Steuerberatung abstimmen.
 
-### Kein Erwerb
+## Kein Erwerb
 
 - **Dienstleistungen** aus dem EU-Ausland (Software-Abos, Cloud, Beratung): § 13b, siehe [Reverse Charge](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b).
 - **Händler aus dem EU-Ausland mit deutscher Umsatzsteuer** auf der Rechnung, etwa im Versandhandel oder über einen Marktplatz: ein gewöhnlicher Beleg mit Vorsteuer. Der Sitz des Händlers oder der Marktplatz allein machen keinen Erwerb.

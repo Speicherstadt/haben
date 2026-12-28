@@ -14,6 +14,7 @@ Am Beleg legst du fest, wie er bezahlt wird. Für Belege über das Geschäftskon
 | [SEPA-Datei](belege-ueberweisen.md#überweisen-sepa-datei) | Offene Belege als Datei fürs Online-Banking |
 | [GiroCode](belege-ueberweisen.md#überweisen-per-girocode) | Einen Beleg mit der Banking-App bezahlen, etwa unterwegs |
 | [Skonto](belege-ueberweisen.md#skonto) | Abzug bei SEPA-Datei und GiroCode, wenn die E-Rechnung ihn anbietet |
+| [Abweichende IBAN](belege-iban.md) | Die Rechnung nennt ein anderes Konto als der Kontakt: vor dem Überweisen prüfen |
 | [Verrechnen](belege-verrechnen.md) | Rechnung gegen Gutschrift desselben Lieferanten oder gegen [aufgeladenes Guthaben](belege-verrechnen.md#mit-einer-aufladung-verrechnen), ohne Geldfluss |
 
 ## Bezahlung
@@ -32,12 +33,13 @@ Unter **Bezahlung** am Beleg wählst du, wie er bezahlt wurde:
 
 In der GbR fragt **Buchen** bei einem privat bezahlten Beleg und bei einem mit [Privatanteil](belege-privatanteil.md), welcher Gesellschafter ihn bezahlt hat bzw. den Anteil trägt. Einlage und Entnahme zählen dann bei ihm, in der [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr) und im [Kapitalkonto](gbr-kapitalkonten.md#kapitalkonten-und-privatkonten); ein Storno folgt ihm.
 
-Bei **Privat bezahlt (Privateinlage)** – in GmbH und UG **Vom Gesellschafter ausgelegt (Verrechnungskonto)** – steht darunter das optionale Feld **Bezahlt am**.
+Bei **Privat bezahlt (Privateinlage)** – in GmbH und UG **Vom Gesellschafter ausgelegt (Verrechnungskonto)** – steht darunter das optionale Feld **Bezahlt am**. Das Feld gibt es nur bei dieser Zahlungsart; Pauschalen, Fahrten und Sacheinlagen haben keine Belegzahlung.
 
-- **Vorbelegt** mit dem Belegdatum, nicht davor und nicht nach heute; ein Tag in der Zukunft wird abgelehnt.
+- **Vorbelegt** mit dem Belegdatum.
+- **Erlaubt** sind Tage ab dem Belegdatum bis heute; ein Tag in der Zukunft wird abgelehnt.
 - **Leer** oder das Belegdatum bucht wie bisher.
 
-Ein abweichender Tag bucht den Beleg am Belegdatum gegen Verbindlichkeiten (bei § 13b und Erwerb an dem Tag, an dem die Steuer entsteht). Die Zahlung bucht er an diesem Tag an Privateinlagen, in GmbH und UG an das Gesellschafter-Verrechnungskonto (SKR03 0730, SKR04 3510).
+Ein abweichender Tag bucht den Beleg am Belegdatum gegen Verbindlichkeiten (bei § 13b und Erwerb an dem Tag, an dem die Steuer entsteht). Die Zahlung an Privateinlagen (in GmbH und UG an das Gesellschafter-Verrechnungskonto, SKR03 0730, SKR04 3510) bucht Haben am Tag unter **Bezahlt am**.
 
 In der EÜR (Einzelunternehmen, GbR) zählt die Ausgabe im Jahr der Zahlung (§ 11 Abs. 2 Satz 1 EStG).
 
@@ -46,7 +48,7 @@ Die Vorsteuer zählt:
 - im Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG),
 - mit abweichendem „Bezahlt am“ vor der Ausführung im Monat dieser Zahlung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG).
 
-Liegt die Leistung danach, steht sie unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), greift § 13b, unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger) (Vorsteuer in Kz 67). Das Feld gibt es nur bei dieser Zahlungsart; Pauschalen, Fahrten und Sacheinlagen haben keine Belegzahlung.
+Liegt die Leistung danach, steht sie unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), greift § 13b, unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger) (Vorsteuer in Kz 67).
 
 ### Passende Bankumsätze vor dem Buchen
 

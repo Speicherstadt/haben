@@ -18,7 +18,8 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
     - den **Vertrag oder die Dauerrechnung** (wie einen Beleg, bis 20 MB),
     - optional die **Vertrags- oder Kundennummer**.
 3. Unter **Termine** wählen: **Erster Beleg am**, **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich) und **Ankertag**.
-    - Optional: **Vertragsbeginn (gilt ab)**, **Endet nach dem** und **Fällig Tage nach dem Termin**.
+    - Optional: **Vertragsbeginn (gilt ab)** und **Endet nach dem**.
+    - **Fällig Tage nach dem Termin** steht auf 0 (fällig am Termin).
 4. Unter **Positionen** je Position **Kategorie**, **Steuersatz**, Betrag und optional eine **Beschreibung** (bis 200 Zeichen) eintragen. Darunter stehen eingeklappt **Laufzeit und Kündigung** ([Vertragsfristen](fristen.md#vertragsfristen)), **USt-IdNr. des Lieferanten** und **Notiz**.
 5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
 6. **Dauerbeleg anlegen**.
@@ -32,7 +33,7 @@ Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank.md#regelmäßi
 | Erster Beleg am, später Nächster Beleg am | Belegdatum des nächsten Belegs, etwa der Zahlungsbeginn laut Vertrag. |
 | Ankertag | Tag im Monat der Folgetermine (1–31), etwa 18, wenn der erste Beleg am 20. liegt. |
 | Vertragsbeginn (gilt ab) | Optional; hält den Vertragszeitraum fest und steuert den Lauf nicht. |
-| Endet nach dem | Optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag. |
+| Endet nach dem | Optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag, danach ist der Dauerbeleg beendet. |
 | Fällig Tage nach dem Termin | Ganze Tage von 0 bis 120; 0 heißt fällig am Termin. |
 | Vertrags- oder Kundennummer | Steht als Rechnungsnummer an jedem Beleg. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
@@ -41,7 +42,6 @@ Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank.md#regelmäßi
 - **Ankertag:** Beim Anlegen mit dem Tag des ersten Termins vorbelegt und änderbar; der erste Beleg bleibt an seinem Datum. Bei wöchentlichem Intervall (auch alle 2 oder 4 Wochen) ohne Wirkung und ausgeblendet.
 - **Vertragsbeginn:** mit dem ersten Termin vorbelegt. Ein Termin davor entsteht trotzdem.
 - **Anzeige:** Liste und Detail zeigen „gilt ab …“, mit Ende „… bis …“, ohne Vertragsbeginn nur „bis …“, ohne beide Grenzen nichts.
-- **Ende:** Danach ist der Dauerbeleg beendet.
 - **Leeres Feld** bei **Fällig Tage nach dem Termin** verhindert das Speichern.
 - **Vertragsnummer:** Sie steht auch im Verwendungszweck einer [SEPA-Überweisung](belege-ueberweisen.md#überweisen-sepa-datei) und des [GiroCodes](belege-ueberweisen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin.
 
@@ -55,7 +55,7 @@ Jeder Steuersatz ist je Kategorie und je eigenem Konto einmal möglich: „Telef
 
 Eine **Beschreibung** ist optional und steht am Termin-Beleg an der Position. Wie die [Jahresaufstellung für den Steuerberater](pauschalen.md#jahresaufstellung-für-den-steuerberater) sie verwendet, steht dort.
 
-Sie gilt für künftig erzeugte Termin-Belege. Schon erzeugte tragen eine nachträglich eingetragene nicht an der Position, sie stehen unter dem Namen des Dauerbelegs, bis du sie im [Beleg](belege-betraege.md) änderst.
+Die Beschreibung gilt für künftig erzeugte Termin-Belege. Schon erzeugte tragen eine nachträglich eingetragene Beschreibung nicht an der Position, sie stehen unter dem Namen des Dauerbelegs, bis du sie im [Beleg](belege-betraege.md) änderst.
 
 Mit [**⋯ › Privatanteil nach Fläche**](belege-privatanteil.md#nach-fläche) legst du unter der Position eine Entnahme an oder ersetzt ihren bisherigen Privatanteil. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
 
@@ -74,7 +74,7 @@ In **Vertrags- oder Kundennummer**, **Beschreibung der Positionen** und **Notiz 
 Haben prüft stündlich, ob ein Termin fällig ist. Verpasste Termine, etwa weil Haben aus war, holt der Lauf mit ihrem Datum nach.
 
 - **Von Hand:** Der Knopf **… fällige Belege jetzt anlegen** in der Liste nennt die Zahl der Belege, die er anlegt, nicht die der Vorlagen.
-- **Rückfrage:** Er zeigt die Zahl der Belege, die betroffenen Vorlagen sowie den ersten und letzten Termin. Erst ihre Aktion startet den Lauf; **Abbrechen** legt nichts an.
+- **Rückfrage:** Der Knopf öffnet eine Rückfrage mit der Zahl der Belege, den betroffenen Vorlagen sowie dem ersten und letzten Termin. Erst ihre Aktion startet den Lauf; **Abbrechen** legt nichts an.
 
 Zu jedem Termin entsteht:
 
@@ -84,7 +84,7 @@ Zu jedem Termin entsteht:
 
 Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](belege-stornieren.md#löschen), etwa für einen mietfreien Monat; Haben legt ihn nicht neu an.
 
-### Vorsteuer nur mit Steuerausweis oder als Kleinbetragsrechnung
+## Vorsteuer nur mit Steuerausweis oder als Kleinbetragsrechnung
 
 - Vorsteuer ziehst du nur aus einer Rechnung ab, die die Umsatzsteuer gesondert ausweist (§ 15 Abs. 1 Satz 1 Nr. 1 und § 14 Abs. 4 Satz 1 Nr. 8 UStG).
 - Bei einer Kleinbetragsrechnung bis 250 € wirkt der angegebene Steuersatz wie der gesonderte Ausweis (§ 33 UStDV, UStAE 14c.2 Abs. 1 Satz 10).

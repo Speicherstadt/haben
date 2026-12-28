@@ -94,6 +94,6 @@ Erstatten lässt sie sich höchstens im Vergütungsverfahren ([§ 18 Abs. 9 UStG
 
 ## Grenzen
 
-- **Ausland:** § 13b, innergemeinschaftlicher Erwerb und Fremdwährung haben eigene Grenzen, siehe [Belege aus dem Ausland › Grenzen](belege-ausland.md#grenzen).
+- **Ausland:** Eigene Grenzen haben [§ 13b](belege-ausland.md#grenzen), der [Erwerb aus der EU](belege-erwerb.md#grenzen) und [Fremdwährung](belege-fremdwaehrung.md#grenzen).
 - **Eigener Satz:** höchstens ein [eigener Steuersatz](#eigener-steuersatz) je Beleg, bis 25 %, nicht bei § 13b, Erwerb, Fremdwährung oder Einfuhrumsatzsteuer.
     - Ausgangsrechnungen, Kassenbuch, Direktbuchung und Dauerbelege bleiben bei 19, 7 und 0 %; vor dem 1. Juli 2020 bietet Haben nur diese an.

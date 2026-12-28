@@ -102,11 +102,11 @@ export const nav: Nav = [
   {
     label: "Belege",
     items: [
+      ["belege", "Überblick"],
       {
         label: "Erfassen",
         collapsed: true,
         items: [
-          ["belege", "Überblick"],
           ["belege-hochladen", "Hochladen und REST-API"],
           ["belege-email", "Per E-Mail"],
           ["belege-e-rechnung", "E-Rechnung und GiroCode"],
@@ -123,7 +123,6 @@ export const nav: Nav = [
           ["belege-betraege", "Beträge und Steuersätze"],
           ["belege-kategorien", "Kategorien"],
           ["belege-privatanteil", "Privatanteil"],
-          ["belege-abrechnung", "Abrechnungen"],
           ["belege-buchen", "Buchen"],
           ["belege-stornieren", "Stornieren und löschen"],
         ],
@@ -153,6 +152,7 @@ export const nav: Nav = [
         collapsed: true,
         items: [
           ["belege-dauerbelege", "Dauerbelege"],
+          ["belege-abrechnung", "Abrechnungen"],
           ["belege-bewirtung", "Bewirtung"],
           ["belege-weiterberechnen", "Weiterberechnen"],
         ],

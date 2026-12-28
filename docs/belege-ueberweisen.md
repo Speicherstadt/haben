@@ -31,22 +31,12 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 | Verwendungszweck | Rechnungsnummer des Lieferanten, ohne Nummer „Rechnung vom …“ |
 | Auftraggeber | Kontoinhaber aus den Firmendaten, sonst der Firmenname |
 
-- **IBAN zuerst:** die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten (als **Lieferant** aus den Kontakten gewählt).
-    - Oder eine andere seiner Bankverbindungen, wenn die E-Rechnung sie nennt oder du sie am Beleg [gewählt hast](belege-iban.md#andere-bankverbindung-für-einen-beleg).
-    - Sonst die am Beleg bestätigte aus der E-Rechnung (BT-84); weichen beide ab, die [am Beleg entschiedene](belege-iban.md#abweichende-iban-in-der-e-rechnung).
+- **IBAN:** in der Regel die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten (als **Lieferant** aus den Kontakten gewählt).
+- **Andere Bankverbindung:** Eine andere seiner Bankverbindungen gilt, wenn du sie am Beleg [gewählt hast](belege-iban.md#andere-bankverbindung-für-einen-beleg) oder die E-Rechnung sie nennt. Deine Wahl geht vor.
+- **Kontakt ohne IBAN:** die am Beleg bestätigte aus der E-Rechnung (BT-84).
+- **E-Rechnung weicht ab:** die [am Beleg entschiedene](belege-iban.md#abweichende-iban-in-der-e-rechnung).
 - **Verwendungszweck mit Skonto:** zusätzlich „abzgl. 2,00 Prozent Skonto 4,31 EUR“.
-- **BIC:** nur wenn die IBAN der Firmendaten das gewählte Konto ist.
-
-## Wann Haben nicht überweisen kann
-
-Nicht überweisen kann Haben einen Beleg:
-
-- ohne IBAN oder mit ungültiger IBAN: Trag sie im [Kontakt](kontakte.md) des Lieferanten ein und wähl ihn am Beleg,
-- mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen): Solche Zahlungen gibst du direkt im Online-Banking ein,
-- ohne Lieferant oder in Fremdwährung,
-- solange über eine [abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) nicht entschieden ist.
-
-Der Grund steht in der Zeile, der Haken ist gesperrt.
+- **BIC des Auftraggebers:** nur wenn die IBAN der Firmendaten das gewählte Konto ist.
 
 ### Vermerk am Beleg
 
@@ -59,6 +49,17 @@ Der Grund steht in der Zeile, der Haken ist gesperrt.
 ??? info "Format der Datei"
 
     pain.001.001.09 nach Anlage 3 des DFÜ-Abkommens der Deutschen Kreditwirtschaft, mit einer Überweisung je Beleg, die die Bank einzeln abbucht. Umlaute schreibt Haben aus (ä → ae), Namen kürzt es auf 70 Zeichen, den Verwendungszweck auf 140.
+
+## Wann Haben nicht überweisen kann
+
+Nicht überweisen kann Haben einen Beleg:
+
+- ohne IBAN oder mit ungültiger IBAN: Trag sie im [Kontakt](kontakte.md) des Lieferanten ein und wähl ihn am Beleg,
+- mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen): Solche Zahlungen gibst du direkt im Online-Banking ein,
+- ohne Lieferant oder in Fremdwährung,
+- solange über eine [abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) nicht entschieden ist.
+
+Der Grund steht in der Zeile, der Haken ist gesperrt.
 
 ## Skonto
 
@@ -85,7 +86,7 @@ Hat der Lieferant mehrere Bankverbindungen, wählst du hier [eine andere](belege
 
 Empfänger, IBAN, Betrag und Verwendungszweck sind dieselben wie in der [SEPA-Datei](#überweisen-sepa-datei), auch mit ausgeschriebenen Umlauten. Haben bucht und vermerkt dabei nichts, denn ob du wirklich überweist, weiß es nicht. Den Bereich sieht nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md).
 
-Kann Haben aus dem Beleg keine Überweisung machen, steht im Bereich statt des Codes derselbe Grund wie unter [**Überweisungen**](#überweisen-sepa-datei):
+Kann Haben aus dem Beleg keine Überweisung machen, steht im Bereich statt des Codes derselbe Grund wie unter [**Überweisungen**](#wann-haben-nicht-überweisen-kann):
 
 - Fehlt jede IBAN oder ist die im Kontakt ungültig, führt **Zum Kontakt** dorthin, wenn am Beleg ein Kontakt gewählt ist.
 - Weicht die IBAN der E-Rechnung vom Kontakt ab oder ist sie noch nicht bestätigt, entscheidest du am Beleg ([Abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung)).
