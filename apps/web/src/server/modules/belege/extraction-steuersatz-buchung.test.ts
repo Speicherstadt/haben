@@ -178,4 +178,13 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
       { account: "5200", debit: 10_000, credit: 0 },
     ]);
   }, 60_000);
+
+  it("Beleg aus der Zeit als Kleinunternehmer, heute regelbesteuert: kein Rat zum Haken; gebucht wird ohne ihn", async () => {
+    await firma("SKR03", "ist", true);
+    await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-10-01'`;
+    const { id, document } = await ausgelesen([["7.8", "100.00", "7.80"]], "107.80");
+    expect(document.extractionError).toMatch(/^7,8\u00a0%: Vorsteuer gibt es nur/);
+    expect(document.extractionError).not.toContain("Haken");
+    await belege.bookDocument(actor, id);
+  }, 60_000);
 });

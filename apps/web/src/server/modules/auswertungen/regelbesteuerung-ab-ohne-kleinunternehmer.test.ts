@@ -326,4 +326,26 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
     }
     for (const konto of erloese) expect(rows.find((r) => r.konto === konto)?.db).toBe(true);
   });
+
+  // Gebucht als Kleinunternehmer am Tag der Leistung (UStAE 15.1 Abs. 5): Nach vorn verschoben fehlte ihm die Vorsteuer
+  it("nach vorn verschieben sperrt ein Beleg ohne Vorsteuer über eine Leistung in dieser Zeit, auch erst danach gebucht", async () => {
+    await regelbesteuert();
+    await speichern(`${vj}-07-01`);
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 35, 40]),
+      filename: "vorn.jpg",
+    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        ...{ supplierName: "Lieferant GmbH", supplierUstId: "", invoiceNumber: "V-1", dueDate: null, note: "" },
+        ...{ documentDate: `${vj}-08-10`, serviceFrom: `${vj}-06-20`, serviceTo: `${vj}-06-20`, category: "software", payment: "bank" },
+        ...{ reverseCharge: null, amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] },
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document.vorsteuerAbzug).toBe(false);
+    await expect(speichern(`${vj}-06-01`)).rejects.toThrow("lässt sich deshalb nicht mehr nach vorn verschieben");
+  });
 });

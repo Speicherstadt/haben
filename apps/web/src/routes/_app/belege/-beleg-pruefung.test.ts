@@ -362,6 +362,16 @@ describe("Vorsteuervorschau mit Betrieben (#484)", () => {
     expect(vorschau(["k-pv"], arzt).html).toMatch(/Abziehbare Vorsteuer <strong class="amount">7,60\s€/);
     expect(vorschau(["k-pv", "k-lehre"], arzt).html).toMatch(/Abziehbare Vorsteuer <strong class="amount">15,20\s€/);
   });
+
+  it("Wechsel zum Kleinunternehmer: Mit Betrieben entscheidet der Stand am Tag der Leistung", () => {
+    const aenderungen = [
+      { date: "2025-01-02", value: false },
+      { date: "2027-01-10", value: true },
+    ];
+    const heuteKlein = { ...data, kleinunternehmer: true, kleinunternehmerStand: { aenderungen, aktuell: true } } as unknown as Detail;
+    for (const kosten of [["k-pv"], ["k-pv", "k-lehre"]])
+      expect(vorschau(kosten, heuteKlein).html).toMatch(/Abziehbare Vorsteuer <strong class="amount">7,60\s€/);
+  });
 });
 
 // „Bezahlt am“ (#3625): optional bei „Privat bezahlt“, vorbelegt mit dem Belegdatum, leer = Belegdatum; nie davor

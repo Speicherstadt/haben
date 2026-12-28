@@ -24,6 +24,9 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach einem Wechsel zum oder vom Kle
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let erklaerung: typeof import("../jahreserklaerung/ust-erklaerung.ts");
   let mcp: typeof import("../mcp/belege.ts");
+  let api: typeof import("../api/documents.ts");
+  let duplizieren: typeof import("./duplizieren.ts");
+  let kostenstellen: typeof import("../kostenstellen/index.ts");
   const actor = "wechsel-test";
   let seq = 0;
 
@@ -37,6 +40,9 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach einem Wechsel zum oder vom Kle
     abgleich = await import("../auswertungen/abgleich.ts");
     erklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
     mcp = await import("../mcp/belege.ts");
+    api = await import("../api/documents.ts");
+    duplizieren = await import("./duplizieren.ts");
+    kostenstellen = await import("../kostenstellen/index.ts");
   }, 30_000);
   afterAll(async () => {
     await sql?.end();
@@ -44,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach einem Wechsel zum oder vom Kle
   beforeEach(async () => {
     await leeren(sql)`truncate document_cancellations, document_settlements, vat_returns, write_offs, allocations, bank_transactions, bank_imports,
       bank_accounts, cash_entries, asset_depreciations, assets, journal_lines, journal_entries, document_splits, document_amounts, documents,
-      year_closings, vat_frequencies, company, seals, audit_log, audit_chain cascade`;
+      cost_centers, betriebe, year_closings, vat_frequencies, company, seals, audit_log, audit_chain cascade`;
   });
 
   async function firma(kontenrahmen: string, versteuerung: string, kleinunternehmer: boolean) {
@@ -56,6 +62,9 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach einem Wechsel zum oder vom Kle
   /** Bis 2025 regelbesteuert; der Haken für 2026 ist erst am 10. Januar gesetzt und gilt ab dem 1. (§ 19 Abs. 1 Satz 1 UStG) */
   async function kleinunternehmerSeit2026(kontenrahmen = "SKR03", versteuerung = "ist") {
     await firma(kontenrahmen, versteuerung, false);
+    await kleinunternehmerAb2026();
+  }
+  async function kleinunternehmerAb2026() {
     await sql`update company set kleinunternehmer = true`;
     const [wechsel] = await sql<{ id: number }[]>`select id::int from kleinunternehmer_changes where kleinunternehmer order by id desc limit 1`;
     await wechseltageSetzen(sql, { [wechsel!.id]: "2026-01-10" });
@@ -260,5 +269,84 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach einem Wechsel zum oder vom Kle
     const neu = await cancellation.reenterDocument(actor, id);
     await documents.bookDocument(actor, neu);
     expect(await anteil(neu)).toBe(10_000);
+  });
+
+  it("Beleg aus der Zeit als Kleinunternehmer duplizieren: das Duplikat hat wieder Vorsteuer nach der Firmenvorgabe", async () => {
+    await regelbesteuertSeit2026();
+    const original = await gebucht({});
+    const bild = { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, ++seq % 256, 8]), filename: "duplikat.jpg" };
+    const { id } = await duplizieren.duplicateDocument(actor, original, bild);
+    expect(await anteil(id)).toBeNull();
+    await documents.bookDocument(actor, id);
+    expect(await anteil(id)).toBe(10_000);
+  });
+
+  // 15.03.–14.05.: Teilleistungen bis 14.04. und bis 14.05.; der Wechsel mitten im Monat kommt vom Überschreiten der 100.000 €
+  it.each([
+    ["2026-04-20", true],
+    ["2026-05-20", false],
+  ])("Teilleistungen über Monatsabschnitte, Regelbesteuerung ab %s: zwei Belege nötig %s", async (ab, getrennt) => {
+    await firma("SKR03", "ist", true);
+    await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = ${ab}`;
+    const { id } = await entwurf({
+      reverseCharge: "eu",
+      teilleistungen13b: true,
+      documentDate: "2026-03-20",
+      serviceFrom: "2026-03-15",
+      serviceTo: "2026-05-14",
+    });
+    const buchen = documents.bookDocument(actor, id);
+    if (getrennt) await expect(buchen).rejects.toThrow("als zwei Belege erfassen");
+    else await buchen;
+    expect(await anteil(id)).toBe(getrennt ? null : 0);
+  });
+
+  it("nicht abziehbares Geschenk neben anderer Position im selben Satz, Leistung vor dem Wechsel zum Kleinunternehmer: eigener Beleg nötig", async () => {
+    await kleinunternehmerSeit2026();
+    const { id, input } = await entwurf({
+      category: undefined,
+      positions: [
+        { category: "geschenkeNichtAbziehbar", taxRate: 1900, net: 5_000 },
+        { category: "software", taxRate: 1900, net: 5_000 },
+      ],
+    });
+    expect(await vorschau.buchungsvorschau(id, input)).toMatchObject({ problem: expect.stringContaining("braucht einen eigenen Beleg") });
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow("braucht einen eigenen Beleg");
+  });
+
+  // Die Bestätigung nach § 24 UStG braucht nur, wer Vorsteuer abzieht (#696)
+  it("7,8 % aus der Zeit als Kleinunternehmer: REST-API und MCP verlangen keine Bestätigung", async () => {
+    await regelbesteuertSeit2026();
+    const { id } = await entwurf({ category: "wareneinkauf", amounts: [{ taxRate: 780, net: 10_000, tax: 780 }] });
+    const rest = await api.getDocumentHandler({ params: { id }, query: new URLSearchParams(), baseUrl: "http://localhost", today: heute() } as never);
+    expect(rest).toMatchObject({ body: { issues: [] } });
+    expect(await mcp.beleg({ id }, (pfad) => pfad, heute())).toMatchObject({ vorsteueranteil: 0, offenePunkte: [] });
+    await documents.bookDocument(actor, id);
+  });
+
+  it("Altbeleg mit mehreren Betrieben von vor dem Wechsel zum Kleinunternehmer: Neu erfassen behält den abweichenden Anteil", async () => {
+    await firma("SKR03", "ist", false);
+    await kostenstellen.setBetriebe(actor, true);
+    const [pv] = await kostenstellen.listBetriebe();
+    const lehre = await kostenstellen.createBetrieb(actor, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: true });
+    const kost = (code: string, betriebId: string) => kostenstellen.createCostCenter(actor, { dimension: "kost1", code, name: code, betriebId });
+    const positions = [await kost("PV", pv!.id), await kost("LEHRE", lehre)].map((kost1Id) => ({
+      category: "software" as const,
+      kost1Id,
+      taxRate: 1900 as const,
+      net: 5_000,
+    }));
+    const { id } = await entwurf({ category: undefined, positions });
+    await documents.bookDocument(actor, id);
+    // Gebucht vor den Anteilen je Position (#484)
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update document_splits set vorsteuer_anteil = null where document_id = ${id}`;
+      await tx`update document_amounts set vorsteuer_anteil = 5000 where document_id = ${id}`;
+    });
+    await cancellation.cancelDocument(actor, id, { reason: "Korrektur" }, "2025-12-31");
+    await kleinunternehmerAb2026();
+    const neu = await cancellation.reenterDocument(actor, id);
+    expect((await documents.getDocument(neu))!.amounts.map((a) => a.vorsteuerAnteil)).toEqual([5_000]);
   });
 });

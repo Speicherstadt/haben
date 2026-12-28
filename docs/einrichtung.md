@@ -425,7 +425,7 @@ Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch 
 Ab dem Tag ändert sich durch den Nachtrag nichts. Haben lehnt den Tag ab, wenn
 
 - vor dem Tag (nach einem schon gespeicherten Tag: ab diesem) etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer, eine Buchung mit Steuerschlüssel (außer „keineVSt“), auf einem Umsatz-, Vorsteuer- oder Erlöskonto oder ein gebuchter Beleg mit Vorsteuer über eine Leistung aus dieser Zeit, auch wenn er später gebucht ist,
-- du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist.
+- du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist, auch ein später gebuchter Beleg ohne Vorsteuer über eine Leistung aus dieser Zeit.
 
 Beim ersten Punkt sperren andere Buchungen nicht, etwa ein Beleg ohne Vorsteuer. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren dort nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
 

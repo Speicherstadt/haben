@@ -1,5 +1,5 @@
 import { leistungsdatum, type Leistungsangabe } from "./leistungsdatum.ts";
-import { teilleistungsmonate } from "./steuer13b-teilleistungen.ts";
+import { teilleistungsenden } from "./steuer13b-teilleistungen.ts";
 
 /*
  * Kleinunternehmer (§ 19 UStG) an einem Tag, aus den gespeicherten Wechseln. Als Daten, damit Server
@@ -152,7 +152,7 @@ export function firmaBeimBezug<F extends { kleinunternehmer: boolean }>(
 /** Enden Teilleistungen je Monat (Abschn. 15.2 Abs. 2 Satz 11 UStAE) vor und nach einem Wechsel? Ein Beleg hat dafür nur einen Stand. */
 export function teilleistungenUeberWechsel(stand: KleinunternehmerStand, von: string | null, bis: string | null): boolean {
   if (!von || !bis) return false;
-  return new Set(teilleistungsmonate(von, bis).map((ende) => kleinunternehmerBeimBezug(stand, { belegdatum: ende }))).size > 1;
+  return new Set(teilleistungsenden(von, bis).map((ende) => kleinunternehmerBeimBezug(stand, { belegdatum: ende }))).size > 1;
 }
 
 /**
