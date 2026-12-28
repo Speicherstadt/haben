@@ -85,7 +85,10 @@ test("DATEV-Export zeigt vor dem Download die getrennten Ist-Buchungen und fasst
   await card.getByLabel("Jahr", { exact: true }).selectOption(String(YEAR));
   await card.getByRole("radio", { name: "Mit Steuerschlüssel" }).check();
   await expect(card.getByText(/Buchungen bleiben getrennt/)).toBeVisible();
-  await expect(card.getByRole("link", { name: /Rechnung/ }).first()).toBeVisible();
+  // Beim Nachsehen im Journal müssen Zeitraum und Steuerwahl der Vorschau erhalten bleiben.
+  const buchung = card.getByRole("link", { name: /Rechnung.*öffnet in neuem Tab/ }).first();
+  await expect(buchung).toHaveAttribute("target", "_blank");
+  await expect(buchung).toHaveAttribute("href", /\/buchungen\?.*#buchung-/);
   await expect(link).toHaveAttribute("href", /steuerStand=/);
   const stapel = await page.request.get((await link.getAttribute("href"))!);
   expect(stapel.status()).toBe(200);
