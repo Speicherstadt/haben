@@ -118,5 +118,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /offene-posten mit nicht abgerec
     // 238,00 € + 733,00 € = 971,00 €: Summe, Anzahl und Liste nennen dieselben Posten
     expect(posten.receivables).toMatchObject({ sum: 97_100, overdueSum: 97_100, total: 2 });
     expect(posten.receivables.data.reduce((s, p) => s + p.open, 0)).toBe(posten.receivables.sum);
+
+    // Auch die nicht abgerechnete Leistung zählt beim Kunden (#4254)
+    const jeKontakt = await api.handleApiRequest(
+      new Request(`http://localhost:3000/api/v1/offene-posten?contactId=${contactId}`, { headers: { Authorization: `Bearer ${token}` } }),
+    );
+    expect(schemas.openItemsSchema.parse(await jeKontakt.json()).receivables).toEqual(posten.receivables);
+    expect(posten.receivables.data.map((p) => p.contactId)).toEqual([contactId, contactId]);
   });
 });
