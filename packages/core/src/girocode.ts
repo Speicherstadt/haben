@@ -56,6 +56,10 @@ export function leseGirocode(bytes: Uint8Array): GelesenerGirocode | null {
     const zeilen = decoder.decode(bytes).split(/\r?\n/);
     if (zeilen.length < 7 || zeilen.length > 12 || zeilen.some((z) => /[\p{Cc}\p{Bidi_Control}]/u.test(z))) return null;
     const [, , , , bic, name, iban, betrag = "", zweck = "", referenz = "", text = "", info = ""] = zeilen;
+    // 2.2 endet am letzten befüllten Feld. Ausnahme für bereits ausgestellte Haben-Codes:
+    // girocodePayload schreibt bei leerem Verwendungszweck die drei leeren Felder hinter dem Betrag.
+    const ohneZweck = kopf[1] === "2" && kopf[2] === "1" && zeilen.length === 11 && betrag && !zweck && !referenz;
+    if (!zeilen.at(-1) && !ohneZweck) return null;
     if (!name?.trim() || [...name].length > 70 || !iban || !/^[A-Z0-9]+$/.test(iban) || !isValidIban(iban)) return null;
     if (bic ? !/^[A-Z0-9]+$/.test(bic) || !isValidBic(bic) : kopf[1] === "1" || !isEwrIban(iban)) return null;
     if (zweck.length > 4 || [...referenz].length > 35 || [...text].length > 140 || [...info].length > 70 || (referenz && text)) return null;
