@@ -164,11 +164,18 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ geleseneIban: GELESENE_IBAN, ausGirocode: true });
   });
 
-  it("zeigt nach Korrektur und Neuerfassung weiterhin den Widerspruch zum gelesenen KI-Betrag", async () => {
+  it.each([
+    { fall: "zeigt nach Korrektur und Neuerfassung weiterhin den Widerspruch zum gelesenen KI-Betrag", ki: {}, kiBetrag: "1.480,00\u00a0€" },
+    {
+      fall: "warnt nach einer Währungskorrektur auch bei gleicher Zahl vor dem abweichenden KI-Betrag",
+      ki: { waehrung: "USD", brutto: "119.00", betraege: [{ steuersatz: "19", netto: "100.00", steuer: "19.00" }] },
+      kiBetrag: "119,00 USD",
+    },
+  ])("$fall", async ({ ki, kiBetrag }) => {
     const { girocodeVorschlag } = await import("./girocode-vorschlag.ts");
-    service.reply(() => ({ body: completion(JSON.stringify(antwort(null, null))) }));
+    service.reply(() => ({ body: completion(JSON.stringify({ ...antwort(null, null), ...ki })) }));
     const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE.replace("119.90", "119.00")) });
-    // Die KI hat 1.480,00 € gelesen. Im Formular auf die 119,00 € des GiroCodes berichtigen.
+    // Im Formular auf die 119,00 € des GiroCodes berichtigen.
     await documents.updateDocument(
       actor,
       id,
@@ -182,16 +189,17 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
         category: "werbung",
         payment: "bank",
         note: "",
+        currency: "EUR",
         amounts: [{ taxRate: 1900, net: 10000, tax: 1900 }],
         statedGross: 11900,
       }),
     );
     const hinweis = async (beleg: string) => girocodeVorschlag((await documents.getDocument(beleg))!.document);
-    expect(await hinweis(id)).toMatchObject({ amount: 11900, andererBetrag: true, kiBetrag: "1.480,00\u00a0€" });
+    expect(await hinweis(id)).toMatchObject({ amount: 11900, andererBetrag: true, kiBetrag });
     await documents.bookDocument(actor, id);
     await cancellation.cancelDocument(actor, id, { reason: "Falsche Kategorie" }, "2026-10-05");
     const neu = await cancellation.reenterDocument(actor, id);
-    expect(await hinweis(neu)).toMatchObject({ amount: 11900, andererBetrag: true, kiBetrag: "1.480,00\u00a0€" });
+    expect(await hinweis(neu)).toMatchObject({ amount: 11900, andererBetrag: true, kiBetrag });
   });
 
   it("behält die KI-Werte und zeigt die Widersprüche zum GiroCode auch bei bekannter KI-IBAN", async () => {
