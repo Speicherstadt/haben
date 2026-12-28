@@ -1,5 +1,6 @@
 import {
   acquisitionInMonths,
+  additionsInMonths,
   addDays,
   depreciationInMonths,
   isKapitalgesellschaft,
@@ -17,7 +18,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { kleinunternehmerInYear, listAssets, periodReported, validTripLogPosting } from "../buchhaltung/index.ts";
+import { type Asset, documentInputVat, kleinunternehmerInYear, listAssets, periodReported, validTripLogPosting } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { TripLogError } from "./error.ts";
 import { assertOnlyVehicleOfAsset, assertTripLogMethod } from "./private-use-method.ts";
@@ -69,6 +70,12 @@ const lastDayOfPeriod = (period: VatPeriod): string => addDays(periodRange(perio
 /** Erster und letzter Tag, für die Auswertung der Kilometer */
 export const daysOfPeriod = (period: VatPeriod): Zeitraum => ({ von: periodRange(period).start, bis: lastDayOfPeriod(period) });
 
+/** Nachträgliche Kosten, deren Beleg Vorsteuer abzieht; nach dem Kauf selbst fragt das Formular */
+async function additionsWithInputVat(q: Db | Tx, { additions }: Pick<Asset, "additions">) {
+  const flags = await Promise.all(additions.map((a) => documentInputVat(a.documentId, a.documentAssetNumber, q)));
+  return additions.filter((_, i) => flags[i]);
+}
+
 /** AfA und Anschaffungskosten der verknüpften Anlage im Zeitraum; ohne Anlage beides 0 */
 async function assetCosts(q: Db | Tx, vehicle: Vehicle, input: PrivateUseInput, regular: readonly number[]) {
   if (!vehicle.assetId) return { depreciation: 0, acquisition: 0 };
@@ -79,9 +86,10 @@ async function assetCosts(q: Db | Tx, vehicle: Vehicle, input: PrivateUseInput, 
     throw new TripLogError("Die Hälfte oder ein Viertel zählt nur bei Fahrzeugen, die 2019 bis 2030 angeschafft sind.");
   }
   const months = monthsOfPeriod(input).map((m) => m.month);
+  const deductible = await additionsWithInputVat(q, asset);
   return {
     depreciation: depreciationInMonths(asset, input.year, asset.year?.depreciation ?? 0, months),
-    acquisition: input.inputVat ? acquisitionInMonths(asset, input.year, regular) : 0,
+    acquisition: (input.inputVat ? acquisitionInMonths(asset, input.year, regular) : 0) + additionsInMonths(asset, deductible, input.year, regular),
   };
 }
 

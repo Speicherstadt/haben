@@ -142,6 +142,7 @@ export * from "./liquiditaet-skonto.ts";
 export * from "./steuer-ruecklage.ts";
 export * from "./afa.ts";
 export * from "./afa-sonder.ts";
+export { type AssetAddition, additionParts, additionsIn, costUntil } from "./afa-nachtrag.ts";
 export * from "./iab.ts";
 export * from "./afa-methoden.ts";
 export * from "./afa-tabelle.ts";

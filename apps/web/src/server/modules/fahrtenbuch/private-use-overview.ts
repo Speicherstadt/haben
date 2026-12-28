@@ -11,26 +11,30 @@ import type { Vehicle } from "./vehicles.ts";
 
 /* Was die Karte „Privatanteil“ und ihr Formular zu einem Fahrzeug und Jahr zeigen (#1092) */
 
-/** Ob beim Kauf Vorsteuer gezogen wurde, soweit es der Beleg der Anlage sagt; null ohne Beleg */
-async function inputVatOfAsset(assetId: string): Promise<boolean | null> {
+/**
+ * Ob beim Kauf Vorsteuer gezogen wurde: laut Beleg der Anlage, sonst wie beim letzten Mal, soweit es daran zu sehen ist. null
+ * heißt nachfragen; mit nachträglichen Kosten sagt der gebuchte Betrag nichts mehr über den Kauf
+ */
+async function inputVatOfPurchase(assetId: string, booked: readonly { acquisition: number }[]): Promise<boolean | null> {
   const [asset] = await db
     .select({ documentId: schema.assets.documentId, number: schema.assets.documentAssetNumber })
     .from(schema.assets)
     .where(eq(schema.assets.id, assetId));
-  return asset?.documentId ? documentInputVat(asset.documentId, asset.number) : null;
+  if (asset?.documentId) return documentInputVat(asset.documentId, asset.number);
+  const additions = await db.$count(schema.assetAdditions, eq(schema.assetAdditions.assetId, assetId));
+  return additions === 0 && booked.some((p) => p.acquisition > 0) ? true : null;
 }
 
 /** null, wo es keinen Privatanteil gibt: privates Fahrzeug, GmbH und UG */
 export async function privateUseOverview(vehicle: Pick<Vehicle, "id" | "assignment" | "assetId" | "leasedVehicleId">, year: number, today: string) {
   const { rechtsform } = await loadCompany();
   if (vehicle.assignment !== "betrieblich" || isKapitalgesellschaft(rechtsform)) return null;
-  const [postings, log, frequencies, isSmallBusiness, problem, inputVat, gbrPartners] = await Promise.all([
+  const [postings, log, frequencies, isSmallBusiness, problem, gbrPartners] = await Promise.all([
     listPrivateUse(vehicle.id, year),
     tripLogReader(vehicle.id),
     loadFrequencies(),
     kleinunternehmerInYear(year),
     tripLogMethodProblem(db, vehicle, [year]),
-    vehicle.assetId ? inputVatOfAsset(vehicle.assetId) : null,
     rechtsform === "gbr" ? listGbrPartners() : null,
   ]);
   const kmIn = (period: VatPeriod) => log(daysOfPeriod(period)).summary;
@@ -53,7 +57,7 @@ export async function privateUseOverview(vehicle: Pick<Vehicle, "id" | "assignme
     withVat: monthsOfPeriod({ year, month: ZM_JAHR }).some(({ month }) => !isSmallBusiness(month)),
     hasAsset: vehicle.assetId !== null,
     hasReference: vehicle.assetId !== null || vehicle.leasedVehicleId !== null,
-    inputVat,
+    inputVat: vehicle.assetId ? await inputVatOfPurchase(vehicle.assetId, booked) : null,
     gbrPartners,
   };
 }

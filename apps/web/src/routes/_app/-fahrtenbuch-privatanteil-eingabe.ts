@@ -31,12 +31,11 @@ function bisherigerGesellschafter(overview: PrivateUseOverview): number | undefi
 /** Beginnt mit dem ersten offenen Zeitraum und dem, was sich zwischen den Zeiträumen selten ändert */
 export function neuerPrivatanteil(overview: PrivateUseOverview): PrivatanteilEingabe {
   const letzter = gueltige(overview)[0];
-  const vorsteuerBisher = letzter && overview.hasAsset ? letzter.acquisition > 0 : null;
   return {
     month: overview.periods[0] ?? ZM_JAHR,
     costs: {},
     costShare: letzter?.costShare ?? 10_000,
-    inputVat: vorsteuerBisher ?? overview.inputVat,
+    inputVat: overview.inputVat,
     note: "",
     gbrPartnerNumber: bisherigerGesellschafter(overview),
   };

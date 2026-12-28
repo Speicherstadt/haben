@@ -6,6 +6,7 @@
  * (dauerbelege-lauf.ts). Der Vertragsbeginn (`startDate`) ist ein eigenes, optionales Feld für den Vertragszeitraum und
  * steuert den Lauf nicht (#3274): Termine kommen allein aus `nextDate`, `recurrence` und `endDate`.
  */
+import { neueDateiSeit } from "./dauerbeleg-datei.ts";
 import { mapSevRecurringVoucher, type SevDauerbeleg, type SevVoucher, type SevVoucherPos } from "@haben/import";
 import {
   dauerbelegProbleme,
@@ -25,6 +26,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { deliverSoon } from "../ablage/index.ts";
 import { removeFiles } from "../../datei-entfernen.ts";
 import { withActor } from "../../db/actor.ts";
 import { fileInUse, lockFileUse } from "../../db/file-in-use.ts";
@@ -197,17 +199,19 @@ export async function dauerbelegName(id: string): Promise<string | null> {
 
 export async function createDauerbeleg(actor: string, input: DauerbelegInput, file: DauerbelegFile): Promise<Dauerbeleg> {
   const row = values(input);
-  return withActor(actor, async (tx) => {
+  const vorlage = await withActor(actor, async (tx) => {
     await checkSupplier(tx, row.supplierContactId);
     await pruefeVorlagenKonten(tx, row.amounts, []);
     await pruefeBelegKostenstellen(tx, row.amounts, []);
     const contract = await storeContract(tx, file);
     const [created] = await tx
       .insert(schema.recurringDocuments)
-      .values({ ...row, ...contract, startDate: row.startDate === undefined ? row.nextDate : row.startDate })
+      .values({ ...row, ...contract, fileAt: new Date(), startDate: row.startDate === undefined ? row.nextDate : row.startDate })
       .returning();
     return created!;
   });
+  deliverSoon();
+  return vorlage;
 }
 
 export async function lockVorlage(tx: Tx, id: string): Promise<Dauerbeleg> {
@@ -255,12 +259,13 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const anchorDay = keepAnchor ? previous.anchorDay : row.anchorDay;
     const [saved] = await tx
       .update(schema.recurringDocuments)
-      .set({ ...row, startDate, anchorDay, ...contract, lastError: null })
+      .set({ ...row, startDate, anchorDay, ...contract, ...neueDateiSeit(contract, previous), lastError: null })
       .where(eq(schema.recurringDocuments.id, id))
       .returning();
     const replaced = file && previous.sha256 && previous.sha256 !== saved!.sha256 ? await unusedFile(tx, previous.sha256) : null;
     return { updated: saved!, unused: replaced };
   });
+  if (file) deliverSoon();
   if (unused) await removeFiles([unused]);
   return updated;
 }

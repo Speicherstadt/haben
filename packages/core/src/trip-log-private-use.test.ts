@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { PostingLine } from "./posting.ts";
-import { acquisitionInMonths, depreciationInMonths, tripLogPrivateUse, type TripLogPrivateUseInput, tripLogPrivateUsePosting } from "./trip-log-private-use.ts";
+import {
+  acquisitionInMonths,
+  additionsInMonths,
+  depreciationInMonths,
+  tripLogPrivateUse,
+  type TripLogPrivateUseInput,
+  tripLogPrivateUsePosting,
+} from "./trip-log-private-use.ts";
 
 const JAHR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const Q1 = [1, 2, 3];
@@ -112,6 +119,20 @@ describe("Anschaffungskosten über den Berichtigungszeitraum (§ 10 Abs. 4 Satz 
     expect(acquisitionInMonths({ ...kombi, usefulLifeMonths: 24 }, 2026, JAHR)).toBe(1_800_000);
     expect(acquisitionInMonths({ ...kombi, cost: 49_999 }, 2026, JAHR)).toBe(49_999);
     expect(acquisitionInMonths({ ...kombi, cost: 50_000 }, 2026, JAHR)).toBe(10_000);
+  });
+
+  it("verteilt nachträgliche Kosten über eigene fünf Jahre, unabhängig von der Nutzungsdauer (Beispiel UStAE 15a.8 Abs. 1)", () => {
+    const car = { ...kombi, acquisitionDate: "2021-07-01", usefulLifeMonths: 48 };
+    const jahre = (additions: { date: string; amount: number }[]) =>
+      [2022, 2023, 2024, 2027, 2028, 2029].map((year) => additionsInMonths(car, additions, year, JAHR));
+    // Angefallen am 31.01.2023: 01.02.2023 bis 31.01.2028
+    expect(jahre([{ date: "2023-01-31", amount: 600_000 }])).toEqual([0, 110_000, 120_000, 120_000, 10_000, 0]);
+    const zwei = [
+      { date: "2023-01-31", amount: 600_000 },
+      { date: "2024-01-05", amount: 30_000 },
+    ];
+    expect(jahre(zwei)).toEqual([0, 110_000, 126_000, 126_000, 16_000, 0]);
+    expect(additionsInMonths(car, [], 2023, JAHR)).toBe(0);
   });
 
   it("zählt vor „In Haben ab“ und nach dem Abgang nicht", () => {

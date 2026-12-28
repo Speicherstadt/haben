@@ -132,6 +132,7 @@ const documentAsset = z.object({
   kind: z.enum(ASSET_KIND_KEYS),
   method: z.enum(ASSET_METHOD_KEYS),
   usefulLifeMonths: z.number().int().nullable(),
+  assetId: z.uuid().optional().describe("Vorhandene Anlage, deren Anschaffungskosten der Beleg erhöht; fehlt bei einem neuen Anlagegut"),
 });
 
 export const documentSchema = z
@@ -219,8 +220,17 @@ export const documentSchema = z
     replacesId: z.uuid().nullable().describe("Bei einer Neuerfassung: der stornierte Beleg, den dieser ersetzt"),
     asset: documentAsset.nullable().describe("Angaben zur Anlage bei der Kategorie anlage; sonst null"),
     furtherAssets: z.array(documentAsset).describe("Weitere Anlagen desselben Belegs, Nummer 2 aufwärts; assetNumber in lines ordnet ihnen Positionen zu"),
-    assetId: z.uuid().nullable().describe("Anlage, die beim Buchen aus dem Beleg entstand (GET /anlagen/{id}), bei mehreren die zu asset; sonst null"),
-    assetIds: z.array(z.uuid()).describe("Alle Anlagen, die beim Buchen aus dem Beleg entstanden, in der Reihenfolge von asset und furtherAssets; leer ohne"),
+    assetId: z
+      .uuid()
+      .nullable()
+      .describe(
+        "Anlage, die beim Buchen aus dem Beleg entstand oder höhere Anschaffungskosten bekam (GET /anlagen/{id}), bei mehreren die zu asset; sonst null",
+      ),
+    assetIds: z
+      .array(z.uuid())
+      .describe(
+        "Alle Anlagen, die beim Buchen aus dem Beleg entstanden oder höhere Anschaffungskosten bekamen, in der Reihenfolge von asset und furtherAssets; leer ohne",
+      ),
     updatedAt: timestamp,
     version: z.string().describe("Stand des Belegs; Ändern und Buchen verlangen ihn und lehnen mit 409 ab, wenn sich der Beleg seither geändert hat"),
   })

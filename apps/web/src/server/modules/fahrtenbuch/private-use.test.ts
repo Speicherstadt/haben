@@ -19,6 +19,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil laut Fahrtenbuch (Postgres)", ()
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let umsatz: typeof import("../auswertungen/gesamtumsatz.ts");
   let gbr: typeof import("../jahreserklaerung/gbr-zuordnung.ts");
+  let documents: typeof import("../belege/documents.ts");
   let db: typeof import("../../db/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -34,6 +35,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil laut Fahrtenbuch (Postgres)", ()
     abgleich = await import("../auswertungen/abgleich.ts");
     umsatz = await import("../auswertungen/gesamtumsatz.ts");
     gbr = await import("../jahreserklaerung/gbr-zuordnung.ts");
+    documents = await import("../belege/documents.ts");
     db = await import("../../db/index.ts");
   }, 30_000);
 
@@ -42,8 +44,10 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil laut Fahrtenbuch (Postgres)", ()
   });
 
   async function reset(versteuerung: "ist" | "soll" = "ist", kontenrahmen: "SKR03" | "SKR04" = "SKR04", rechtsform = "einzelunternehmen") {
-    await leeren(sql)`truncate trip_log_postings, trips, vehicles, leased_vehicle_years, leased_vehicles, asset_depreciations, assets, journal_lines,
-      journal_entries, vat_returns, year_closings, kleinunternehmer_changes, gbr_shares, gbr_partners, company, seals, audit_log, audit_chain cascade`;
+    await leeren(
+      sql,
+    )`truncate trip_log_postings, trips, vehicles, leased_vehicle_years, leased_vehicles, asset_additions, asset_depreciations, assets, journal_lines,
+      journal_entries, document_splits, documents, vat_returns, year_closings, kleinunternehmer_changes, gbr_shares, gbr_partners, company, seals, audit_log, audit_chain cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform)
       values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY', ${rechtsform})`;
   }
@@ -322,6 +326,24 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil laut Fahrtenbuch (Postgres)", ()
       await book(quarter(first.id));
       await expect(book(quarter(second.id))).rejects.toThrow("Mit derselben Anlage ist auch „Kombi“ verknüpft");
     });
+  });
+
+  it("rechnet nachträgliche Kosten der Anlage in AfA und Umsatzsteuer mit, auch bei einem Kauf ohne Vorsteuer", async () => {
+    await reset();
+    const asset = await books.createAsset(actor, kombiAsset);
+    const { id } = await vehicle("Kombi", { assetId: asset.id });
+    const document = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 10, 92, 38]), filename: "einbau.jpg" });
+    await documents.updateDocument(actor, document.id, {
+      ...{ supplierName: "Werkstatt GmbH", supplierUstId: "", invoiceNumber: "N-1", documentDate: "2026-02-10", dueDate: null, payment: "bank", note: "" },
+      asset: { name: "Kombi", kind: "kfz", method: "linear", usefulLifeMonths: 72, assetId: asset.id },
+      amounts: [],
+      positions: [{ category: "anlage", taxRate: 1900, net: 600_000, description: "Einbau", assetNumber: null }],
+    });
+    await documents.bookDocument(actor, document.id);
+
+    // AfA (36.000 € + 6.000 €) ÷ 72 × 3 = 1.750 €; Umsatzsteuer: Februar und März je 6.000 € ÷ 60 = 200 €, mit Kauf 1.800 € dazu
+    expect(await log.previewPrivateUse(quarter(id), today)).toMatchObject({ depreciation: 175_000, acquisition: 200_000 });
+    expect(await log.previewPrivateUse(quarter(id, { inputVat: false }), today)).toMatchObject({ depreciation: 175_000, acquisition: 20_000 });
   });
 
   describe("Voraussetzungen", () => {

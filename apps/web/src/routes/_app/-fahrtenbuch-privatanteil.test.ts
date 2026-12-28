@@ -62,15 +62,14 @@ describe("neuerPrivatanteil", () => {
     });
   });
 
-  it("übernimmt Ansatz, Vorsteuer beim Kauf und Gesellschafter der letzten gültigen Buchung", () => {
+  it("übernimmt Ansatz und Gesellschafter der letzten gültigen Buchung", () => {
     const postings = [
       gebucht(43, { reversed: true, costShare: 10_000, partnerNumber: 1 }),
-      gebucht(42, { costShare: 2_500, acquisition: 30_000, partnerNumber: 2 }),
-      gebucht(41, { costShare: 2_500, acquisition: 30_000, partnerNumber: 2 }),
+      gebucht(42, { costShare: 2_500, partnerNumber: 2 }),
+      gebucht(41, { costShare: 2_500, partnerNumber: 2 }),
     ];
-    expect(neuerPrivatanteil(uebersicht({ postings, hasAsset: true, inputVat: false }))).toMatchObject({
+    expect(neuerPrivatanteil(uebersicht({ postings }))).toMatchObject({
       costShare: 2_500,
-      inputVat: true,
       gbrPartnerNumber: 2,
     });
   });
@@ -80,7 +79,7 @@ describe("neuerPrivatanteil", () => {
     expect(neuerPrivatanteil(uebersicht({ postings })).gbrPartnerNumber).toBeUndefined();
   });
 
-  it("nimmt die Vorsteuer sonst vom Beleg der Anlage", () => {
+  it("übernimmt, was über die Vorsteuer beim Kauf bekannt ist", () => {
     expect(neuerPrivatanteil(uebersicht({ hasAsset: true, inputVat: true })).inputVat).toBe(true);
   });
 });

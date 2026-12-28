@@ -24,6 +24,7 @@ export {
 export { documentInputVat } from "./asset-entnahme.ts";
 export { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
 export { validTripLogPosting } from "./trip-log-postings.ts";
+export { additionProblems, assetsForDocument, documentPageAssets, sammelpostenParts } from "./asset-nachtrag.ts";
 export { afaPlanFehlerFeld, afaPlanFehlerListe } from "./asset-plan.ts";
 export { sammelpostenAnschaffungen } from "./sammelposten-anschaffungen.ts";
 export { afaSperren } from "./asset-sperre.ts";

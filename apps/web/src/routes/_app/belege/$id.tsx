@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
 import { DocumentCancellation } from "../../../components/DocumentCancellation.tsx";
 import { type DuplikatZiel, useBelegDuplizieren } from "../../../components/BelegDuplizieren.tsx";
+import { DocumentArchive } from "../../../components/ArchiveStatus.tsx";
 import { BelegVerrechnung } from "../../../components/BelegVerrechnung.tsx";
 import { BelegVorschau } from "../../../components/BelegVorschau.tsx";
 import { PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
@@ -150,6 +151,7 @@ function DocumentPage() {
               rolle={rolle}
               zahlungVonHand={data.zahlungVonHand}
             />
+            <DocumentArchive ablage={data.ablage} />
             <BelegVerrechnung documentId={doc.id} supplier={doc.supplierName} readOnly={!inhaber} />
             {/* Außerhalb des Formulars: Enter im Feld „Grund“ speichert nicht */}
             {inhaber && <DocumentCancellation data={data} />}

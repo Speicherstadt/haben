@@ -89,6 +89,8 @@ const vorlage = (felder: Partial<Vorlage> = {}): Vorlage => ({
   filename: null,
   mimeType: null,
   size: null,
+  fileAt: null,
+  previousFiles: [],
   sevdeskId: null,
   lastRunAt: null,
   lastError: null,

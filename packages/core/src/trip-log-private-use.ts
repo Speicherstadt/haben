@@ -70,6 +70,8 @@ export function depreciationInMonths(asset: TripLogAsset, year: number, deprecia
   return sum(depreciated.map((month, i) => (months.includes(month) ? monthlyPart(depreciation, depreciated.length, i) : 0)));
 }
 
+/** Berichtigungszeitraum beweglicher Wirtschaftsgüter: fünf Jahre (§ 15a Abs. 1 Satz 1 UStG) */
+const ADJUSTMENT_MONTHS = 60;
 /** Darunter zählen die Anschaffungskosten sofort (§ 10 Abs. 4 Satz 1 Nr. 2 Satz 3 UStG) */
 const SPREAD_FROM: Cents = 50_000;
 
@@ -79,12 +81,30 @@ const SPREAD_FROM: Cents = 50_000;
  * Endet er vor dem 16., zählt der letzte Monat nicht, dafür der erste ganz. Das ist bei einer Anschaffung bis zum 16. so.
  */
 export function acquisitionInMonths(asset: TripLogAsset, year: number, months: readonly number[]): Cents {
-  const length = asset.cost < SPREAD_FROM ? 1 : Math.min(60, asset.usefulLifeMonths ?? 60);
-  const start = monthIndex(monthOfDate(asset.acquisitionDate)) + (Number(asset.acquisitionDate.slice(8, 10)) <= 16 ? 0 : 1);
+  const length = asset.cost < SPREAD_FROM ? 1 : Math.min(ADJUSTMENT_MONTHS, asset.usefulLifeMonths ?? ADJUSTMENT_MONTHS);
+  return spreadInMonths(asset, { date: asset.acquisitionDate, amount: asset.cost }, length, year, months);
+}
+
+/**
+ * Anteil nachträglicher Anschaffungskosten in `months`: Jede läuft ab ihrem Tag über eigene fünf Jahre, auch wenn die
+ * Nutzungsdauer des Fahrzeugs kürzer ist (§ 15a Abs. 6 UStG, UStAE 15a.8 Abs. 1 mit Beispiel)
+ */
+export function additionsInMonths(asset: TripLogAsset, additions: readonly { date: string; amount: Cents }[], year: number, months: readonly number[]): Cents {
+  return sum(additions.map((addition) => spreadInMonths(asset, addition, ADJUSTMENT_MONTHS, year, months)));
+}
+
+function spreadInMonths(
+  asset: TripLogAsset,
+  { date, amount }: { date: string; amount: Cents },
+  length: number,
+  year: number,
+  months: readonly number[],
+): Cents {
+  const start = monthIndex(monthOfDate(date)) + (Number(date.slice(8, 10)) <= 16 ? 0 : 1);
   return sum(
     privateUseMonths(asset, year).map((month) => {
       const index = monthIndex({ year, month }) - start;
-      return months.includes(month) && index >= 0 && index < length ? monthlyPart(asset.cost, length, index) : 0;
+      return months.includes(month) && index >= 0 && index < length ? monthlyPart(amount, length, index) : 0;
     }),
   );
 }

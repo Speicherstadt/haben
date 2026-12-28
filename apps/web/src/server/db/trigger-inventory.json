@@ -319,7 +319,7 @@
       "table": "public.archive_target",
       "name": "archive_target_audit_update",
       "enabled": "O",
-      "definition": "CREATE TRIGGER archive_target_audit_update AFTER UPDATE OF url, file_field, header_name, ciphertext, fields, file, link_template, enabled, since ON public.archive_target FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "definition": "CREATE TRIGGER archive_target_audit_update AFTER UPDATE OF url, file_field, header_name, ciphertext, fields, file, link_template, enabled, since, incoming, incoming_since ON public.archive_target FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
       "function": "public.haben_audit()"
     },
     {
@@ -355,6 +355,34 @@
       "name": "articles_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER articles_no_truncate BEFORE TRUNCATE ON public.articles FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.asset_additions",
+      "name": "asset_additions_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_append_only BEFORE DELETE OR UPDATE ON public.asset_additions FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.asset_additions",
+      "name": "asset_additions_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_audit AFTER INSERT ON public.asset_additions FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.asset_additions",
+      "name": "asset_additions_booked",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_booked BEFORE INSERT ON public.asset_additions FOR EACH ROW EXECUTE FUNCTION public.haben_reject_booked_addition()",
+      "function": "public.haben_reject_booked_addition()"
+    },
+    {
+      "table": "public.asset_additions",
+      "name": "asset_additions_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER asset_additions_no_truncate BEFORE TRUNCATE ON public.asset_additions FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -5214,8 +5242,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "315632a83050360c1e3cb7ac29e49623bd8783e3b40e8d70c9ed6dd8123dfbeb",
-      "definitionHash": "69d932f8477c91f37c4e9b18475d802735756c03e4835b50df850b40f34dfe86"
+      "sourceHash": "8c20a2bda3f1caf6c386ccca155dcc13462e060ecedab8634ddb3c571f214228",
+      "definitionHash": "52cca3988b3e6d58b2c4f48b98cf1cfc4d844662614995b4d4b2557bfb2037b1"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -6336,6 +6364,14 @@
       "securityDefiner": false,
       "sourceHash": "41e67fda707e6b674194b97585b7182498a155635c3f01aa2a77b24ca0bee156",
       "definitionHash": "7df9070a43c83842fbcc498abf46246092c1d5f4ecc6e5a07671bef04d77a4e1"
+    },
+    {
+      "name": "public.haben_reject_booked_addition()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "3dc5e14235a3eaf432e6fa1083b6e9e49aa7b5fa7620215f94cc3eb36c56674e",
+      "definitionHash": "68f4dd3ce899fa8a9dd112213728c27da69f0aa0d6ff9a22aca9634f2d1fba62"
     },
     {
       "name": "public.haben_reject_booked_asset()",
