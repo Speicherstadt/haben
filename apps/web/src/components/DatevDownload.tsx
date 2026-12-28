@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState, type MouseEvent } from "react";
 import { datevZeitraumZuArt } from "../lib/datev-zeitraum.ts";
 import { EXPORT_HEADER, downloadFrom } from "../lib/download.ts";
+import { fokusWoanders } from "../lib/fokus-woanders.ts";
 import { errorMessage, formatDate } from "../lib/format.ts";
 import { jahrText, monateImJahr } from "../lib/jahre.ts";
 import type { useAction } from "../lib/use-action.ts";
@@ -55,13 +56,15 @@ export function DatevDownload({
 
   function onDownload(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
-    const url = event.currentTarget.href;
+    const link = event.currentTarget;
     void run(async () => {
-      const hinweis = await downloadFrom(url, filename, { [EXPORT_HEADER]: "1" });
+      const hinweis = await downloadFrom(link.href, filename, { [EXPORT_HEADER]: "1" });
       setExporte((n) => n + 1);
       if (hinweis) setNotice({ tone: "info", text: hinweis });
     }).then((ok) => {
-      if (!ok) setVersuch((n) => n + 1);
+      if (ok || steuer !== "schluessel") return;
+      if (!fokusWoanders(link)) setNotice((meldung) => meldung && { ...meldung, fokus: true });
+      setVersuch((n) => n + 1);
     });
   }
 

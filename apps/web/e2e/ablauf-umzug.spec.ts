@@ -5,7 +5,7 @@ import { eigeneSeitenPruefen } from "./eigene-seiten.ts";
 import { databaseUrlFuer, type Durchlauf } from "./durchlaeufe.ts";
 import { webBackupZip } from "./grundbestand/umzug.ts";
 import { durchlaufSeite, umzugSchritt } from "./einrichtung.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { anhalten, gehe, warteAufHydrierung } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ketteUnveraendert } from "./kette.ts";
@@ -105,9 +105,15 @@ test("DATEV-Export zeigt vor dem Download die getrennten Ist-Buchungen und fasst
     },
     { times: 1 },
   );
-  await link.press("Enter");
-  await expect(card.getByRole("alert")).toHaveText(/Prüfe die Vorschau erneut/);
-  await expect(card.getByRole("alert")).toBeFocused();
+  const weiter = await anhalten(page);
+  try {
+    await link.press("Enter");
+    await expect(card.getByRole("alert")).toHaveText(/Prüfe die Vorschau erneut/);
+    await expect(card.getByRole("alert")).toBeFocused();
+    await expect(link).toHaveCount(0);
+  } finally {
+    await weiter();
+  }
   await expect(link).toHaveAttribute("href", /zeitraum=Q1&steuerStand=/);
   await getrennt.check();
   await expect(link).toHaveAttribute("href", `/api/datev/${YEAR}?zeitraum=Q1`);
