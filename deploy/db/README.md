@@ -70,9 +70,9 @@ systemctl cat haben-db | grep HABEN_DB_LOCK=true
 
 Liefert die letzte Zeile nichts, fehlt das Drop-in. Starte `haben-db` dann nicht, Postgres liefe unverschlüsselt.
 
-Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Lege `haben_app` erst an, wenn Postgres läuft, und starte dann `haben-app`. Solange die Datenbank gesperrt ist, auch nach einem Neustart des Hosts, startet die App nicht und gibt nach einigen Versuchen auf; dann hilft `systemctl start haben-app`. Auch das tägliche Backup schlägt so lange fehl.
+Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Lege `haben_app` erst an, wenn Postgres läuft, und starte dann `haben-app`. Solange die Datenbank gesperrt ist, auch nach einem Neustart des Hosts, startet die App nicht und gibt nach einigen Versuchen auf; nach dem Entsperren hilft `systemctl start haben-app`. Auch das tägliche Backup schlägt so lange fehl.
 
-Die Nummer von `device-mapper` kann sich mit einem Neustart ändern. Scheitert das Entsperren danach, trag die Nummer aus `/proc/devices` im Drop-in ein, dann `systemctl daemon-reload` und `systemctl restart haben-db`. Schlug schon das erste Einrichten fehl, lösche vor dem neuen Versuch das leere Volume (`podman volume rm haben-db`).
+Die Nummer von `device-mapper` kann sich mit einem Neustart ändern. Scheitert das Entsperren danach, trag die Nummer aus `/proc/devices` im Drop-in ein, dann `systemctl daemon-reload` und `systemctl restart haben-db`. Schlug schon das erste Einrichten fehl, ist das Volume halb eingerichtet und noch ohne Daten. Lösche es vor dem neuen Versuch: `systemctl stop haben-db`, dann `podman volume rm haben-db`.
 
 Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet AppArmor und SELinux für diesen Container ab und öffnet alle Loop- und Device-Mapper-Geräte des Hosts. Gegenüber rootless gibst du damit auf:
 
