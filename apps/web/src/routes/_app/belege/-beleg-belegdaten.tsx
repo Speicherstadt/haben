@@ -69,7 +69,12 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
         </Field>
         <Bezahlung f={f} data={data} />
         <BelegUmsaetze f={f} data={data} onZuordnen={onZuordnen} />
-        <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
+        <BelegUmsatzsteuer
+          value={f.reverseCharge}
+          onChange={f.chooseReverseCharge}
+          looksLikeReverseCharge={f.looksLikeReverseCharge}
+          kleinunternehmer={data.kleinunternehmer}
+        />
         <Referenzen referenzen={data.referenzen} />
       </EditorHeaderGrid>
     </fieldset>

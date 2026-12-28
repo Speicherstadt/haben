@@ -68,7 +68,7 @@ Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt 
 
 Haben übermittelt die Umsatzsteuererklärung nicht, wenn
 
-- du Kleinunternehmer bist: Ab 2024 gibst du keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf (§ 18 Abs. 3 UStG); für 2023 übermittelst du die Angaben für Kleinunternehmer im ELSTER-Portal.
+- du Kleinunternehmer bist: Ab 2024 gibst du keine Umsatzsteuererklärung mehr ab (§ 19 Abs. 1 Satz 2 UStG), außer das Finanzamt fordert dazu auf oder du schuldest selbst Umsatzsteuer, etwa nach § 13b oder aus einem [Erwerb aus der EU](belege-ausland.md#als-kleinunternehmer) (§ 18 Abs. 4a UStG). Dann gibst du sie im ELSTER-Portal ab; Haben erinnert nicht daran. Für 2023 übermittelst du die Angaben für Kleinunternehmer im ELSTER-Portal.
 - es weder Umsätze noch Vorsteuer gibt (Nullerklärung über das ELSTER-Portal).
 - das Jahr steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) enthält, die Haben keiner Zeile zuordnen kann. Dann gibst du dieses Jahr im ELSTER-Portal ab:
     - ohne lesbare Nummer in § 4 UStG im Befreiungsgrund, etwa eine Bareinnahme, eine übernommene Buchung ohne Vorschrift oder ein Bereich wie „§ 4 Nr. 8 bis 29 UStG“. Gib bei künftigen Rechnungen den Befreiungsgrund mit Nummer an, etwa „Steuerfrei nach § 4 Nr. 21 UStG“.

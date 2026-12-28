@@ -118,6 +118,24 @@ Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkont
 - **Privatanteil:** Die Erwerbsteuer ist voll geschuldet, als Vorsteuer abziehbar nur der betriebliche Teil (§ 15 Abs. 1 Satz 1 Nr. 3 UStG). Unterhalb der [Mindestnutzung](belege.md#mindestnutzung-für-den-vorsteuerabzug) hält Haben beim Buchen an.
 - **EÜR:** Es zählt der gezahlte Nettobetrag; Erwerbsteuer und Vorsteuer heben sich auf.
 
+### Als Kleinunternehmer
+
+Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
+
+- Du hast dem Händler deine **USt-IdNr.** genannt. Das gilt dann mindestens zwei Kalenderjahre für alle Einkäufe aus der EU.
+- Deine Einkäufe aus der EU lagen im Vorjahr über **12.500 €** oder liegen dieses Jahr voraussichtlich darüber (Erwerbsschwelle).
+- Es sind verbrauchsteuerpflichtige Waren wie Alkohol, Tabak oder Mineralöl; für sie gibt es keine Schwelle.
+
+Haben fragt nicht danach und zählt die Einkäufe nicht. Trifft nichts davon zu, berechnet der Händler Umsatzsteuer, und es bleibt ein gewöhnlicher Beleg; [ausländische Umsatzsteuer](belege.md#eigener-steuersatz) steht dann brutto im Aufwand.
+
+Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
+
+- **Buchung:** 1.190,00 € auf Wareneinkauf, davon 1.000,00 € an Verbindlichkeiten und 190,00 € an Umsatzsteuer aus innergemeinschaftlichem Erwerb.
+- **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61. Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst [befreit](umsatzsteuer.md#voranmeldungszeitraum) bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung).
+- **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer (Anleitung zur Anlage EÜR, Zeilen 58 und 59). In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
+
+DATEV führt für die Erwerbsteuer ohne Vorsteuerabzug auch ein eigenes Konto, 1779 (3809); Haben bucht sie auf dasselbe Konto wie mit Abzug. Konto und Zeitpunkt in der EÜR mit Steuerberatung abstimmen.
+
 ### Kein Erwerb
 
 - **Dienstleistungen** aus dem EU-Ausland (Software-Abos, Cloud, Beratung): § 13b, siehe oben.
@@ -221,7 +239,7 @@ Ein eigener Kurs bleibt; ein übernommener USt-Kurs wechselt mit, wenn sich der 
 - **Innergemeinschaftlicher Erwerb** nur steuerpflichtig zu 19 % oder 7 % (Kz 89/93 und 61). Nicht unterstützt:
     - steuerfreie Erwerbe (§ 4b UStG, Kz 91) und Erwerbe zu anderen Sätzen (Kz 95/98),
     - neue Fahrzeuge ohne USt-IdNr. des Lieferanten,
-    - Erwerbe als Kleinunternehmer oder mit nur steuerfreien Umsätzen (Erwerbsschwelle, § 1a Abs. 3 UStG),
+    - Erwerbe mit nur steuerfreien Umsätzen, ohne Kleinunternehmer zu sein (Erwerbsschwelle, § 1a Abs. 3 UStG),
     - Erwerbe einer Anlage ohne vollständigen Vorsteuerabzug,
     - Dreiecksgeschäfte als letzter Abnehmer (§ 25b UStG),
     - Aufteilung auf mehrere Kategorien oder [mehrere Anlagegüter](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), erhaltenes Skonto und Nachlass eines Dritten.

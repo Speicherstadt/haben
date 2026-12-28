@@ -33,6 +33,15 @@ const ERKLAERUNG: Record<SelfAssessedTax, { kurz: string; details: string }> = {
   },
 };
 
+/** Der Erwerb als Kleinunternehmer (#4171): Steuer schulden ohne Abzug (§ 1a, § 15 Abs. 2, § 19 Abs. 1 UStG) */
+const ERWERB_KLEINUNTERNEHMER = {
+  schwelle:
+    "Als Kleinunternehmer wählst du das, wenn du dem Händler deine USt-IdNr. genannt hast oder deine Einkäufe aus der EU 12.500 € übersteigen, im Vorjahr oder voraussichtlich in diesem Jahr (§ 1a Abs. 3 und 4 UStG).",
+  kurz: "Ein Unternehmer aus einem anderen EU-Land liefert dir Ware ohne Umsatzsteuer. Die Erwerbsteuer schuldest du auch als Kleinunternehmer. Haben rechnet sie aus dem Netto und bucht sie zu den Kosten der Ware, denn als Vorsteuer darfst du sie nicht abziehen. Der Händler bekommt nur den Nettobetrag, die Steuer zahlst du mit der Voranmeldung. Nennst du deine USt-IdNr., gilt das mindestens zwei Kalenderjahre für alle Einkäufe aus der EU. Weist der Händler Umsatzsteuer aus, bleibt es ein gewöhnlicher Beleg.",
+  details:
+    "Voranmeldung: Netto in Kz 89 (19 %) bzw. Kz 93 (7 %), nichts in Kz 61, im Monat der Rechnung, spätestens im Monat nach der Lieferung, nach § 13 Abs. 1 Nr. 6 UStG. Das Lieferdatum trägst du unter „Leistung“ ein.",
+};
+
 /** Die Wahl in der Liste, kurz; was sie heißt, steht darunter als Satz (Select, `description`) */
 export const UMSATZSTEUER_OPTIONEN: SelectOption[] = [
   { value: "", label: "Vom Lieferanten ausgewiesen", description: LIEFERANT_KURZ },
@@ -55,12 +64,16 @@ export function BelegUmsatzsteuer({
   value,
   onChange,
   looksLikeReverseCharge,
+  kleinunternehmer,
 }: {
   value: SelfAssessedTax | null;
   onChange: (value: SelfAssessedTax | null) => void;
   /** Lieferant mit USt-IdNr. aus einem anderen EU-Land und keine Steuer auf dem Beleg */
   looksLikeReverseCharge: boolean;
+  kleinunternehmer: boolean;
 }) {
+  const erwerbKleinunternehmer = kleinunternehmer && value === "ig_erwerb";
+  const erklaerung = erwerbKleinunternehmer ? ERWERB_KLEINUNTERNEHMER : value && ERKLAERUNG[value];
   return (
     <div className="beleg-umsatzsteuer">
       <Field
@@ -68,7 +81,9 @@ export function BelegUmsatzsteuer({
         hint={
           looksLikeReverseCharge && !value
             ? "Lieferant aus dem EU-Ausland ohne Umsatzsteuer auf der Rechnung? Bei einer Dienstleistung, etwa von Google, Microsoft oder AWS, ist es meist Reverse Charge (§ 13b), bei Ware ein innergemeinschaftlicher Erwerb (§ 1a)."
-            : undefined
+            : erwerbKleinunternehmer
+              ? ERWERB_KLEINUNTERNEHMER.schwelle
+              : undefined
         }
         announceHint
       >
@@ -76,11 +91,11 @@ export function BelegUmsatzsteuer({
           <Select {...control} value={value ?? ""} options={UMSATZSTEUER_OPTIONEN} onChange={(next) => onChange((next || null) as SelfAssessedTax | null)} />
         )}
       </Field>
-      {value && (
+      {erklaerung && (
         <details>
           <summary className="small">Details zur Voranmeldung</summary>
           <p className="small" style={{ margin: "8px 0 0" }}>
-            {ERKLAERUNG[value].kurz} {ERKLAERUNG[value].details}
+            {erklaerung.kurz} {erklaerung.details}
           </p>
         </details>
       )}
