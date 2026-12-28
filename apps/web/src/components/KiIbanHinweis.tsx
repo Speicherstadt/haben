@@ -8,11 +8,10 @@ import { Icon } from "./Icon.tsx";
  * Die Abweichung, wenn sie erst auf der offenen Seite dazukam, etwa nach „Speichern“ mit einem neuen Kontakt. War sie
  * schon beim Laden da, null: Dann soll die Seite nicht springen.
  */
-function useNeueAbweichung(abweichung: KiIbanAbweichung | null): string | null {
-  const paar = abweichung && `${abweichung.kontaktIbans.join(" ")} ${abweichung.geleseneIban}`;
-  const [stand, setStand] = useState({ paar, neu: false });
-  if (stand.paar !== paar) setStand({ paar, neu: true });
-  return stand.neu ? stand.paar : null;
+export function useNeueAbweichung(wert: string | null): string | null {
+  const [stand, setStand] = useState({ wert, neu: false });
+  if (stand.wert !== wert) setStand({ wert, neu: true });
+  return stand.neu ? stand.wert : null;
 }
 
 /**
@@ -23,7 +22,8 @@ function useNeueAbweichung(abweichung: KiIbanAbweichung | null): string | null {
 export function KiIbanHinweis({ abweichung }: { abweichung: KiIbanAbweichung | null }) {
   const headingId = useId();
   // Am Titel, nicht am ganzen Hinweis: Ist er höher als der freie Platz, stünden Titel und Handlung sonst hinter dem Kopf
-  const ref = useRevealWhen<HTMLHeadingElement>(useNeueAbweichung(abweichung));
+  const paar = abweichung && `${abweichung.kontaktIbans.join(" ")} ${abweichung.geleseneIban}`;
+  const ref = useRevealWhen<HTMLHeadingElement>(useNeueAbweichung(paar));
   if (!abweichung) return null;
   return (
     <section className="banner" aria-labelledby={headingId} style={{ flexDirection: "column", gap: 8 }}>
