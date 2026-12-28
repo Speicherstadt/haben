@@ -49,16 +49,22 @@ export interface DocumentRecharges {
   /** Aufwand, den der Beleg gebucht hat; null = hier lässt sich nichts weiterberechnen */
   cost: number | null;
   recharges: Recharge[];
-  /** Ist der Beleg neu erfasst: was aus dem stornierten Vorgänger schon auf einer Rechnung steht */
+  /** Ist der Beleg neu erfasst: was aus seinen stornierten Vorgängern schon auf einer Rechnung steht */
   fromReplaced: Recharge[];
 }
 
-/** Weiterberechnungen eines Belegs. `replacesDocumentId` ist der stornierte Beleg, den er neu erfasst */
-export async function rechargesOfDocument(documentId: string, replacesDocumentId: string | null = null): Promise<DocumentRecharges> {
+/** Die stornierten Belege, die dieser ersetzt, auch über mehrere Neuerfassungen */
+const replacedDocuments = (documentId: string) => sql`(with recursive replaced(id) as (
+    select replaces_document_id from documents where id = ${documentId}
+    union select d.replaces_document_id from documents d join replaced on d.id = replaced.id
+  ) select id from replaced)`;
+
+/** Weiterberechnungen eines Belegs */
+export async function rechargesOfDocument(documentId: string): Promise<DocumentRecharges> {
   return {
     cost: await rechargeableCost(db, documentId),
     recharges: await selectRecharges().where(eq(r.documentId, documentId)),
-    fromReplaced: replacesDocumentId ? await selectRecharges().where(and(eq(r.documentId, replacesDocumentId), onActiveInvoice)) : [],
+    fromReplaced: await selectRecharges().where(and(sql`${r.documentId} in ${replacedDocuments(documentId)}`, onActiveInvoice)),
   };
 }
 

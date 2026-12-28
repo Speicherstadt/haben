@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
@@ -96,6 +96,24 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen (Postgres, #1519)", () => 
   const amBeleg = async (documentId: string) => (await recharges.rechargesOfDocument(documentId)).recharges;
   const offen = async (contactId = nord) => (await recharges.openRechargesOfContact(contactId)).map((r) => r.id);
 
+  /** Hält `schritt` in einer offenen Transaktion fest, bis `versuch` auf deren Sperre wartet; liefert dessen Ergebnis oder Meldung */
+  async function waehrend(schritt: (tx: postgres.TransactionSql) => Promise<unknown>, versuch: () => Promise<unknown>): Promise<unknown> {
+    let ergebnis: Promise<unknown> = Promise.resolve();
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${ACTOR}, true)`;
+      await schritt(tx);
+      ergebnis = versuch().then(
+        () => "gelungen",
+        (e: Error) => e.message,
+      );
+      await vi.waitFor(async () => {
+        const wartend = await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+        expect(wartend.length).toBeGreaterThan(0);
+      }, 10_000);
+    });
+    return ergebnis;
+  }
+
   describe("Grenze", () => {
     it("teilt 10 Stück auf zwei Kunden auf und lehnt eine dritte Zuordnung über den Rest hinaus ab", async () => {
       const id = await beleg({ category: "wareneinkauf", amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }] });
@@ -120,8 +138,15 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen (Postgres, #1519)", () => 
 
     it("hält auch bei zwei gleichzeitigen Eingaben", async () => {
       const id = await beleg();
-      const ergebnisse = await Promise.allSettled([anlegen(id, { costCents: 6_000 }), anlegen(id, { costCents: 6_000 })]);
-      expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
+      const zweite = await waehrend(
+        async (tx) => {
+          await tx`select id from documents where id = ${id} for update`;
+          await tx`insert into document_recharges (document_id, contact_id, description, quantity, unit, cost_cents, unit_price_cents, created_by)
+            values (${id}, ${rhein}, 'Lizenz', 1000, 'Stk.', 6000, 6000, ${ACTOR})`;
+        },
+        () => anlegen(id, { costCents: 6_000 }),
+      );
+      expect(zweite).toContain("sind noch 30,00\u00a0€ frei");
       expect(await amBeleg(id)).toHaveLength(1);
     });
 
@@ -172,6 +197,14 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen (Postgres, #1519)", () => 
     await expect(anlegen(id, { unitPriceCents: 0 })).rejects.toThrow(/Verkaufspreis fehlt/);
     await expect(anlegen(id, { description: " " })).rejects.toThrow(/Bezeichnung fehlt/);
     expect(await amBeleg(id)).toEqual([]);
+
+    // Beim Ändern gilt dasselbe
+    const a = await anlegen(id);
+    await expect(recharges.updateRecharge(ACTOR, a, angaben({ contactId: lieferant!.id }))).rejects.toThrow(/ist kein Kunde/);
+    await expect(recharges.updateRecharge(ACTOR, a, angaben({ unit: "Kiste" }))).rejects.toThrow(/Einheit „Kiste“ gibt es nicht/);
+    const neu = { contactId: rhein, description: "Lizenz neu", quantity: 2000, costCents: 2_500, unitPriceCents: 1_500 };
+    await recharges.updateRecharge(ACTOR, a, angaben(neu));
+    expect(await amBeleg(id)).toMatchObject([{ id: a, ...neu }]);
   });
 
   describe("abrechnen", () => {
@@ -220,6 +253,35 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen (Postgres, #1519)", () => 
       const ergebnisse = await Promise.allSettled([abrechnen([a]), abrechnen([a])]);
       expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
       expect((await sql`select count(*)::int as n from invoices`)[0]!.n).toBe(1);
+
+      await sql`update contacts set is_customer = false, is_supplier = true where id = ${rhein}`;
+      await expect(abrechnen([fremd], rhein)).rejects.toThrow(/ist kein Kunde/);
+    });
+
+    it("nennt dem, der währenddessen ändert oder entfernt, den Entwurf", async () => {
+      const entwurf = await invoices.createDraft(ACTOR, {
+        ...(await invoices.newDraftDefaults(HEUTE)),
+        contactId: nord,
+        lines: [{ description: "Softwarelizenz", quantity: 1000, unit: "Stk.", unitPrice: 3_000, taxRate: 1900 }],
+      });
+      const id = await beleg();
+      for (const versuch of [(a: string) => recharges.updateRecharge(ACTOR, a, angaben()), (a: string) => recharges.deleteRecharge(ACTOR, a)]) {
+        const a = await anlegen(id);
+        const meldung = await waehrend(
+          (tx) => tx`update document_recharges set invoice_id = ${entwurf.id} where id = ${a}`,
+          () => versuch(a),
+        );
+        expect(meldung).toMatch(/steht auf einem Rechnungsentwurf/);
+      }
+    });
+
+    it("zählt nur Belege als offen, bei denen noch etwas abzurechnen ist", async () => {
+      const [abgerechnet, teils, storniert] = [await beleg(), await beleg(), await beleg()];
+      await abrechnen([await anlegen(abgerechnet), await anlegen(teils)]);
+      await anlegen(teils, { contactId: rhein });
+      await anlegen(storniert);
+      await cancellation.cancelDocument(ACTOR, storniert, {}, HEUTE);
+      expect([...(await recharges.documentsWithOpenRecharges())]).toEqual([teils]);
     });
 
     it("auf einem Entwurf gesperrt, mit dem Löschen des Entwurfs wieder offen und löschbar", async () => {
@@ -296,14 +358,20 @@ describe.skipIf(!testDatabaseUrl)("Weiterberechnungen (Postgres, #1519)", () => 
       expect(await offen()).toEqual([]);
     });
 
-    it("die Neuerfassung nennt, was aus dem stornierten Beleg schon auf einer Rechnung steht", async () => {
-      const id = await beleg();
-      const a = await anlegen(id);
-      await anlegen(id, { contactId: rhein });
+    it("jede Neuerfassung nennt, was aus einem stornierten Vorgänger schon auf einer Rechnung steht", async () => {
+      const erster = await beleg();
+      const a = await anlegen(erster);
+      await anlegen(erster, { contactId: rhein });
       await abrechnen([a]);
-      await cancellation.cancelDocument(ACTOR, id, {}, HEUTE);
-      const neu = await cancellation.reenterDocument(ACTOR, id);
-      expect((await recharges.rechargesOfDocument(neu, id)).fromReplaced.map((r) => r.id)).toEqual([a]);
+      const neuErfassen = async (id: string) => {
+        await cancellation.cancelDocument(ACTOR, id, {}, HEUTE);
+        const neu = await cancellation.reenterDocument(ACTOR, id);
+        await documents.bookDocument(ACTOR, neu);
+        return neu;
+      };
+      const zweiter = await neuErfassen(erster);
+      const dritter = await neuErfassen(zweiter);
+      for (const id of [zweiter, dritter]) expect((await recharges.rechargesOfDocument(id)).fromReplaced.map((r) => r.id)).toEqual([a]);
     });
   });
 

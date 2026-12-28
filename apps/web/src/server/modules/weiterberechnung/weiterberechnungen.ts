@@ -58,16 +58,20 @@ async function assertWithinCost(tx: Tx, documentId: string, cost: number, costCe
   );
 }
 
-/** Sperrt die Weiterberechnung und lehnt ab, wenn sie auf einer Rechnung steht, die gilt */
+/**
+ * Sperrt die Weiterberechnung und lehnt ab, wenn sie auf einer Rechnung steht, die gilt. Die Rechnung liest eine zweite
+ * Abfrage: In der ersten stammte sie noch von vor dem Warten auf eine Abrechnung, die gerade läuft.
+ */
 async function lockOpenRecharge(tx: Tx, id: string): Promise<{ contactId: string }> {
   const r = schema.documentRecharges;
-  const [recharge] = await tx
+  const [locked] = await tx.select({ id: r.id }).from(r).where(eq(r.id, id)).for("update");
+  if (!locked) throw new RechargeError("Weiterberechnung nicht gefunden.");
+  const [row] = await tx
     .select({ contactId: r.contactId, billed: onActiveInvoice, number: schema.invoices.number, status: schema.invoices.status })
     .from(r)
     .leftJoin(schema.invoices, eq(schema.invoices.id, r.invoiceId))
-    .where(eq(r.id, id))
-    .for("update", { of: r });
-  if (!recharge) throw new RechargeError("Weiterberechnung nicht gefunden.");
+    .where(eq(r.id, id));
+  const recharge = row!;
   if (recharge.billed) {
     throw new RechargeError(
       recharge.status === "draft"

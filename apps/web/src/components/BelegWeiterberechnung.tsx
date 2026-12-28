@@ -22,6 +22,8 @@ type Zeile = Weiterberechnung["recharges"][number];
 export function useWeiterberechnen(belegId: string) {
   const [stand, setStand] = useState({ belegId, klick: 0 });
   const schreiben = useBereichAktiv("rechnungserstellung");
+  // Weitergeblättert: Zurück an diesem Beleg soll das Formular nicht von selbst wieder offen stehen
+  if (stand.belegId !== belegId) setStand({ belegId, klick: 0 });
   return {
     /** 0 = nicht angefordert; jeder weitere Klick setzt das Formular neu auf */
     klick: stand.belegId === belegId ? stand.klick : 0,
@@ -110,7 +112,7 @@ function WeiterberechnungKarte({
       </div>
       {fromReplaced.length > 0 && (
         <p className="banner banner-info" role="status">
-          Aus dem stornierten Beleg, den dieser ersetzt, steht schon auf einer Rechnung:{" "}
+          Aus einem stornierten Beleg, den dieser ersetzt, steht schon auf einer Rechnung:{" "}
           {fromReplaced.map((r) => `${rechargeTitle(r)} an ${r.contactName} (${rechargeInvoiceName(r)})`).join(", ")}. Leg es hier nicht noch einmal an.
         </p>
       )}

@@ -162,7 +162,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
       // Weiterberechnungen an Kunden (#1519), nur am gebuchten Beleg
-      weiterberechnung: result.document.lockedAt ? await rechargesOfDocument(data, result.document.replacesDocumentId) : null,
+      weiterberechnung: result.document.lockedAt ? await rechargesOfDocument(data) : null,
       // Beim Buchen entstandene (#1469) oder ergänzte Anlagen, je mit Link im Menü, und die zur Wahl (#3938)
       ...(await documentPageAssets(data, result.document.lockedAt !== null)),
       privateShares: company.privateShares,
