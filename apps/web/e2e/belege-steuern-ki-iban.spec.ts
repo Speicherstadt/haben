@@ -291,8 +291,20 @@ test("Foto mit GiroCode ohne KI: Vorschlag am Entwurf, IBAN erst auf Klick im ne
   await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
   await expect(dialog.getByLabel("IBAN")).toHaveValue("DE02 1203 0000 0000 2020 51");
   await page.keyboard.press("Escape");
-  await gesamt.fill("120,00");
+  await expect(dialog).toBeHidden();
+
+  // Erst das Speichern zeigt die Abweichung. Sie muss auch vom Seitenende aus auffallen.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gesamt.fill("101,00");
   await expect(gesamt).not.toHaveClass(/ausgelesen/);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await mitServerAufrufen(page, () => page.locator(".action-bar").getByRole("button", { name: "Speichern" }).click());
+  const warnung = vorschlag.getByText("Der Betrag weicht vom Beleg ab.", { exact: false });
+  await expect(warnung).toBeVisible();
+  await expect.soft(warnung).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("status").filter({ hasText: /GiroCode/ })).toContainText(/Betrag/);
+  await page.setViewportSize(desktop);
 });
 
 test("Keine Fehler im Browser", async () => {
