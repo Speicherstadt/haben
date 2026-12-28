@@ -741,7 +741,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 
 1. Den gebuchten Beleg öffnen und **Beleg stornieren** klicken. Im Dialog stehen die Folgen des Stornos, die betroffenen Bankzuordnungen und das Feld **Grund** (optional, z. B. „Brutto als Netto erfasst“).
 2. Im Dialog **Stornieren** klicken. Der Beleg zeigt danach „Storniert mit einer Gegenbuchung zum …“, in der Liste steht er als **Storniert**.
-3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an, bei einer E-Rechnung auch mit IBAN, Skonto, Bestell- und Lieferscheinnummer. Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
+3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an, bei einer E-Rechnung auch mit IBAN, Skonto, Bestell- und Lieferscheinnummer. Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin. Bei einer [Gutschrift an einen Lieferanten](rechnungen.md#gutschrift-an-einen-lieferanten) gibt es stattdessen **Neue Gutschrift**; dort steht auch, welches Datum ein Widerspruch setzt.
 
 Was dabei passiert:
 
@@ -812,6 +812,6 @@ Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück
 - Mehrere Kategorien auf einem Beleg nur auf die festen Kategorien, nicht auf frei gewählte Sachkonten, und nur in Euro mit deutscher Umsatzsteuer oder § 13b: nicht mit innergemeinschaftlichem Erwerb oder Fremdwährung und kein Anlagegut neben anderen Kategorien. Solche Teile erfasst du als eigenen Beleg. Mehrere Anlagegüter auf einem Beleg [gehen](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung). Die Steuerbehandlung gilt für den ganzen Beleg, nicht je Position.
 - Nicht abziehbare Geschenke: auf demselben Beleg zum selben Steuersatz über 0 % keine andere Position mit Vorsteuerabzug außer einer Privatentnahme; kein § 13b oder innergemeinschaftlicher Erwerb, keine Pauschalsteuer nach [§ 37b EStG](https://www.gesetze-im-internet.de/estg/__37b.html).
 - Die Kategorie Hardware ist für geringwertige Wirtschaftsgüter gedacht; was über mehrere Jahre abgeschrieben wird, buchst du als **Anlagegut** (siehe [Anlagen und AfA](anlagen.md)).
-- [Weiterberechnen](#an-kunden-weiterberechnen) nur aus gebuchten Belegen, nicht aus Anlagegütern, Gutschriften und beim Umzug übernommenen offenen Posten, und immer in einen neuen Rechnungsentwurf. Durchlaufende Posten ohne eigene Umsatzsteuer gibt es noch nicht.
+- [Weiterberechnen](#an-kunden-weiterberechnen) nur aus gebuchten Belegen, nicht aus Anlagegütern, Gutschriften von Lieferanten und beim Umzug übernommenen offenen Posten, und immer in einen neuen Rechnungsentwurf. Durchlaufende Posten ohne eigene Umsatzsteuer gibt es noch nicht.
 - HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.
 - Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Anlagegut oder nicht abziehbare Geschenke. Ihre Positionen dürfen verschiedene Kategorien tragen; einen Privatanteil gibt es nur als eigene Entnahme, bei Miete und beim Arbeitszimmer auch nach Fläche.

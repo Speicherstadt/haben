@@ -4027,6 +4027,32 @@ export const documentRecharges = pgTable(
   ],
 );
 
+/**
+ * Selbst ausgestellte Gutschrift (§ 14 Abs. 2 Satz 5 UStG, #1208): Nummer und Stand der Daten, aus dem das PDF entstand.
+ * Gebucht ist der zugehörige Beleg, dessen Datei das PDF ist. Nur anhängbar. Die erhaltene Gutschrift (Gegenrichtung) ist
+ * `invoices.document_type`.
+ */
+export const selfBillings = pgTable(
+  "self_billings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: text("number").notNull().unique(),
+    /** Kalenderjahr: Kreis der Nummer, das Jahr des Ausstellungsdatums (§ 14 Abs. 4 Satz 1 Nr. 4 UStG) */
+    numberYear: smallint("number_year").notNull(),
+    numberCounter: integer("number_counter").notNull(),
+    documentId: uuid("document_id")
+      .notNull()
+      .unique()
+      .references(() => documents.id),
+    document: jsonb("document").$type<InvoiceDocument>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("self_billings_number_counter").on(t.numberYear, t.numberCounter),
+    check("self_billings_number_counter_positive", sql`${t.numberCounter} > 0`),
+  ],
+);
+
 /** Beträge eines Belegs je Steuersatz */
 export const documentAmounts = pgTable(
   "document_amounts",

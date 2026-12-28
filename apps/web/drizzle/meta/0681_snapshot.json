@@ -1,6 +1,6 @@
 {
-  "id": "32ca84a2-2c81-4d27-9b19-eddc0296bcd3",
-  "prevId": "264fd527-8df2-4ee7-93e9-cc939bb4f7ac",
+  "id": "8ac933ad-6597-4867-a89a-03d055f44fdb",
+  "prevId": "488b37ef-58c6-458c-bb00-a69e7564f590",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -10305,193 +10305,6 @@
         "document_iban_decisions_bestaetigt": {
           "name": "document_iban_decisions_bestaetigt",
           "value": "\"document_iban_decisions\".\"kontakt_iban\" is not null or \"document_iban_decisions\".\"wahl\" = 'e-rechnung'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.document_recharges": {
-      "name": "document_recharges",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit": {
-          "name": "unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cost_cents": {
-          "name": "cost_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_price_cents": {
-          "name": "unit_price_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "document_recharges_document": {
-          "name": "document_recharges_document",
-          "columns": [
-            {
-              "expression": "document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "document_recharges_contact": {
-          "name": "document_recharges_contact",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "document_recharges_invoice": {
-          "name": "document_recharges_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "document_recharges_document_id_documents_id_fk": {
-          "name": "document_recharges_document_id_documents_id_fk",
-          "tableFrom": "document_recharges",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "tableTo": "documents",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "document_recharges_contact_id_contacts_id_fk": {
-          "name": "document_recharges_contact_id_contacts_id_fk",
-          "tableFrom": "document_recharges",
-          "columnsFrom": [
-            "contact_id"
-          ],
-          "tableTo": "contacts",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "document_recharges_invoice_id_invoices_id_fk": {
-          "name": "document_recharges_invoice_id_invoices_id_fk",
-          "tableFrom": "document_recharges",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "tableTo": "invoices",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_recharges_quantity": {
-          "name": "document_recharges_quantity",
-          "value": "\"document_recharges\".\"quantity\" > 0"
-        },
-        "document_recharges_cost": {
-          "name": "document_recharges_cost",
-          "value": "\"document_recharges\".\"cost_cents\" > 0"
-        },
-        "document_recharges_unit_price": {
-          "name": "document_recharges_unit_price",
-          "value": "\"document_recharges\".\"unit_price_cents\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -27205,6 +27018,119 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.self_billings": {
+      "name": "self_billings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number_year": {
+          "name": "number_year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number_counter": {
+          "name": "number_counter",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document": {
+          "name": "document",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "self_billings_number_counter": {
+          "name": "self_billings_number_counter",
+          "columns": [
+            {
+              "expression": "number_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number_counter",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "self_billings_document_id_documents_id_fk": {
+          "name": "self_billings_document_id_documents_id_fk",
+          "tableFrom": "self_billings",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "self_billings_number_unique": {
+          "name": "self_billings_number_unique",
+          "columns": [
+            "number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "self_billings_document_id_unique": {
+          "name": "self_billings_document_id_unique",
+          "columns": [
+            "document_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "self_billings_number_counter_positive": {
+          "name": "self_billings_number_counter_positive",
+          "value": "\"self_billings\".\"number_counter\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.sepa_direct_debit_items": {
