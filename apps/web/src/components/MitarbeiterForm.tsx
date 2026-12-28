@@ -2,11 +2,14 @@ import { BESCHAEFTIGUNGSARTEN, type Beschaeftigungsart } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { type AbschnittProps, Beschaeftigung, KrankenPflege, Lohnsteuermerkmale, Meldedaten, Person } from "./MitarbeiterAbschnitte.tsx";
+import { Dienstwagen } from "./MitarbeiterDienstwagen.tsx";
 import { auswerten, type MitarbeiterWerte, texte } from "./mitarbeiter-pruefung.ts";
 
 /*
  * Stammdaten eines Mitarbeiters für die Lohnabrechnung. Felder, die zur Beschäftigungsart nicht gehören, bleiben ausgeblendet
- * und behalten ihren Wert. Ungültige Angaben meldet useSubmitCheck am Feld (#1277, DESIGN.md, Gesperrte Knöpfe).
+ * und behalten ihren Wert. Ungültige Angaben meldet useSubmitCheck am Feld (#1277, DESIGN.md, Gesperrte Knöpfe). Der
+ * Dienstwagen gehört zum Gesellschafter-Geschäftsführer; im Minijob steht der Abschnitt nur da, wenn einer eingetragen ist,
+ * damit er sich entfernen lässt.
  */
 
 /**
@@ -53,6 +56,9 @@ export function MitarbeiterForm({
     <form ref={pruefung.form} noValidate onSubmit={absenden} aria-label="Stammdaten des Mitarbeiters" className="card form-card">
       <Person {...abschnitt} />
       <Beschaeftigung {...abschnitt} arten={arten} />
+      {(w.art === "ggf" || w.dienstwagen !== null) && (
+        <Dienstwagen {...abschnitt} gelesen={fehler.dienstwagenListenpreis || fehler.dienstwagenKm ? null : werte.dienstwagen} />
+      )}
       <Lohnsteuermerkmale {...abschnitt} />
       <KrankenPflege {...abschnitt} />
       {w.art === "minijob" && <Meldedaten {...abschnitt} />}

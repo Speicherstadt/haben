@@ -159,3 +159,50 @@ describe("Prüfung des Mitarbeiterformulars", () => {
     );
   });
 });
+
+// #2293: Dienstwagen als Sachbezug; Grenzen wie `dienstwagenSchema` des Servers
+describe("Dienstwagen im Mitarbeiterformular", () => {
+  const wagen = { listenpreis: 42_000_00, antrieb: "verbrenner" as const, entfernungKm: 15, ab: "2026-01-01", bis: null };
+  const ggf = { art: "ggf" as const, dienstwagen: wagen };
+
+  it("ohne Dienstwagen meldet sich nichts, auch wenn in den Texten noch etwas steht", () => {
+    const { werte, fehler } = pruefen({ dienstwagen: null }, { dienstwagenListenpreis: "viel", dienstwagenKm: "weit" });
+    expect(werte.dienstwagen).toBeNull();
+    expect(Object.values(fehler).every((f) => f === null)).toBe(true);
+  });
+
+  it("ein gespeicherter Dienstwagen bleibt beim Speichern erhalten", () => {
+    const { werte, fehler } = pruefen(ggf);
+    expect(werte.dienstwagen).toEqual(wagen);
+    expect(Object.values(fehler).every((f) => f === null)).toBe(true);
+    expect(texte({ ...gut, ...ggf })).toMatchObject({ dienstwagenListenpreis: "42.000,00", dienstwagenKm: "15" });
+  });
+
+  it("liest Listenpreis und Entfernung aus den Texten; eine leere Entfernung ist 0", () => {
+    expect(pruefen(ggf, { dienstwagenListenpreis: "50.000 €", dienstwagenKm: " 20 " }).werte.dienstwagen).toEqual({
+      ...wagen,
+      listenpreis: 50_000_00,
+      entfernungKm: 20,
+    });
+    expect(pruefen(ggf, { dienstwagenKm: "" }).werte.dienstwagen?.entfernungKm).toBe(0);
+  });
+
+  it("Listenpreis über 0 bis 10.000.000,00, Entfernung in vollen Kilometern bis 1.000", () => {
+    for (const dienstwagenListenpreis of ["", "viel"])
+      expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBe(amountError("den Listenpreis"));
+    for (const dienstwagenListenpreis of ["0", "-1", "10.000.000,01"])
+      expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBe(
+        "Trag einen Betrag über 0 bis 10.000.000,00 ein, etwa 1.234,56.",
+      );
+    for (const dienstwagenKm of ["12,5", "-3", "1001", "weit"])
+      expect(pruefen(ggf, { dienstwagenKm }).fehler.dienstwagenKm, dienstwagenKm).toBe("Trag die Entfernung in vollen Kilometern von 0 bis 1.000 ein.");
+    // Ungültig bleibt der bisherige Wert stehen
+    expect(pruefen(ggf, { dienstwagenListenpreis: "viel", dienstwagenKm: "weit" }).werte.dienstwagen).toEqual(wagen);
+  });
+
+  it("Beginn ist Pflicht, das Ende liegt nicht davor", () => {
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, ab: "" } }).fehler.dienstwagenAb).toBe("Wähle den Tag, ab dem der Dienstwagen überlassen ist.");
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2025-12-31" } }).fehler.dienstwagenBis).toBe("Wähle einen Tag ab dem Beginn.");
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2026-01-01" } }).fehler.dienstwagenBis).toBeNull();
+  });
+});

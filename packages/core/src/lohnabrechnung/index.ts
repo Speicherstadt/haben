@@ -16,7 +16,7 @@ export type {
   LohnKrankenversicherung,
   LohnStammdaten,
 } from "./typen.ts";
-export { sachbezugKfzAus } from "./dienstwagen.ts";
+export { dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
 export { lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 
 /*
