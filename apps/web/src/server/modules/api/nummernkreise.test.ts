@@ -402,7 +402,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
         const { status } = await send(extern, route.method, route.path.replace(/\{\w+\}/g, unbekannt));
         if (status !== 403) erlaubt.push(`${route.method} ${route.path}`);
       }
-      expect(erlaubt.sort()).toEqual(["GET /rechnungen/extern/{id}", "GET /rechnungen/nummernkreis", "POST /rechnungen/extern"]);
+      expect(erlaubt.sort()).toEqual(["GET /rechnungen/extern", "GET /rechnungen/extern/{id}", "GET /rechnungen/nummernkreis", "POST /rechnungen/extern"]);
     });
   });
 

@@ -1,5 +1,5 @@
 import type { InvoiceDocumentType } from "@haben/core";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -131,6 +131,29 @@ export async function aktualisiereAusBeleg(actor: string, id: string, beleg: { s
 export async function outgoingEntry(id: string): Promise<OutgoingRow | null> {
   const [row] = await db.select().from(schema.inboxOutgoing).where(eq(schema.inboxOutgoing.id, id));
   return row ?? null;
+}
+
+/** Eine Seite aller Einträge in jedem Stand, die neuesten zuerst, mit der Anzahl aller Treffer (#4253) */
+export async function outgoingPage(filter: {
+  status?: OutgoingRow["status"];
+  herkunft?: OutgoingRow["herkunft"];
+  limit: number;
+  offset: number;
+}): Promise<{ rows: OutgoingRow[]; total: number }> {
+  const { inboxOutgoing } = schema;
+  const where = and(
+    filter.status ? eq(inboxOutgoing.status, filter.status) : undefined,
+    filter.herkunft ? eq(inboxOutgoing.herkunft, filter.herkunft) : undefined,
+  );
+  const rows = await db
+    .select()
+    .from(inboxOutgoing)
+    .where(where)
+    // Zuletzt die ID: So bleiben die Seiten auch bei gleichem Zeitpunkt fest
+    .orderBy(desc(inboxOutgoing.createdAt), desc(inboxOutgoing.id))
+    .limit(filter.limit)
+    .offset(filter.offset);
+  return { rows, total: await db.$count(inboxOutgoing, where) };
 }
 
 /** Wartende Ausgangsrechnungen, die älteste zuerst */

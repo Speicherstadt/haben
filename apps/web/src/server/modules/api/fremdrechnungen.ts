@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { db } from "../../db/index.ts";
-import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, type OutgoingRow } from "../belege/index.ts";
+import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, outgoingPage, type OutgoingRow } from "../belege/index.ts";
 import { findCostCenters } from "../kostenstellen/index.ts";
 import { ausgangsDateiProblem, foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice, type ForeignInvoiceAngaben } from "../rechnungen/index.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
 import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
 import type { ApiRoute } from "./routes.ts";
-import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
+import { page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
 
 /*
  * Ausgangsrechnungen, Stornos und Korrekturen aus einem Fremdsystem einliefern (#297, #104, #3108): Ein Shop oder Backoffice schickt das PDF,
@@ -75,13 +75,41 @@ export const externalInvoiceSchema = z
   })
   .register(responseSchemas, { id: "ExternalInvoice" });
 
+/** Die Felder der Liste: alle, für die Haben die Datei nicht lesen muss */
+const externalInvoiceSummarySchema = externalInvoiceSchema
+  .pick({ id: true, status: true, filename: true, herkunft: true, invoiceId: true, createdAt: true, url: true })
+  .register(responseSchemas, { id: "ExternalInvoiceSummary" });
+
+export const externalInvoiceListSchema = page(externalInvoiceSummarySchema).register(responseSchemas, { id: "ExternalInvoiceList" });
+
+export const externalInvoiceQuerySchema = z
+  .object({
+    status: externalInvoiceSchema.shape.status.optional(),
+    herkunft: externalInvoiceSchema.shape.herkunft.optional(),
+    ...pageQuery,
+  })
+  .strict();
+
 type Out = z.output<typeof externalInvoiceSchema>;
 
 type Check = Awaited<ReturnType<typeof foreignDeliveryCheck>>;
 
+/** Was am Eintrag selbst steht, in der Liste wie beim einzelnen Stand */
+function entrySummary(row: OutgoingRow, baseUrl: string): z.output<typeof externalInvoiceSummarySchema> {
+  return {
+    id: row.id,
+    status: row.status,
+    filename: row.filename,
+    herkunft: row.herkunft,
+    invoiceId: row.invoiceId,
+    createdAt: row.createdAt.toISOString(),
+    url: row.invoiceId ? `${baseUrl}/rechnungen/${row.invoiceId}` : `${baseUrl}/rechnungen`,
+  };
+}
+
 /** Stand eines Eintrags: nach dem Übernehmen aus der Rechnung, sonst aus der Datei wie im Formular (`check`: schon gelesen) */
 async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promise<Out> {
-  const base = { id: row.id, status: row.status, filename: row.filename, herkunft: row.herkunft, createdAt: row.createdAt.toISOString() };
+  const base = entrySummary(row, baseUrl);
   const adopted = row.invoiceId ? await getInvoice(row.invoiceId) : null;
   if (adopted) {
     const original = adopted.invoice.correctsId ? await getInvoice(adopted.invoice.correctsId) : null;
@@ -90,11 +118,9 @@ async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promi
     return {
       ...base,
       art: korrektur ? "korrektur" : adopted.invoice.kind === "storno" ? "storno" : "rechnung",
-      invoiceId: adopted.invoice.id,
       storniert: korrektur ? null : bezug,
       korrigiert: korrektur ? bezug : null,
       hinweise: [],
-      url: `${baseUrl}/rechnungen/${adopted.invoice.id}`,
     };
   }
   const { art, proposal } =
@@ -104,11 +130,9 @@ async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promi
   return {
     ...base,
     art,
-    invoiceId: null,
     storniert: cancels ? { id: cancels.invoiceId, number: cancels.number } : null,
     korrigiert: korrigiert ? { id: korrigiert.invoiceId, number: korrigiert.number } : null,
     hinweise: [...proposal.warnings, ...[cancels?.problem, korrigiert?.problem].filter((p): p is string => Boolean(p))],
-    url: `${baseUrl}/rechnungen`,
   };
 }
 
@@ -165,6 +189,15 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   return ok(await entryOut(row, request.baseUrl, duplicate ? undefined : check), duplicate ? 200 : 201, duplicate ? {} : { Location: location(row.id) });
 }
 
+async function listHandler(request: ApiRequest): Promise<ApiResult> {
+  const query = validate(externalInvoiceQuerySchema, request.query);
+  if ("failure" in query) return query.failure;
+  const { limit, offset } = query.data;
+  const { rows, total } = await outgoingPage(query.data);
+  const data = rows.map((row) => entrySummary(row, request.baseUrl));
+  return ok({ data, total, limit, offset } satisfies z.input<typeof externalInvoiceListSchema>);
+}
+
 async function getHandler(request: ApiRequest): Promise<ApiResult> {
   const row = await outgoingEntry(request.params.id!);
   if (!row) return notFound(ENTRY_NOT_FOUND);
@@ -197,6 +230,20 @@ export const EXTERNAL_INVOICE_ROUTES: ApiRoute[] = [
       422: "Ein Storno oder eine Korrektur mit angaben (beide übernimmt Haben nur aus der E-Rechnung) oder in angaben ein unbekannter Kunde oder eine unbekannte oder archivierte Kostenstelle",
     },
     handler: uploadHandler,
+  },
+  {
+    method: "GET",
+    path: "/rechnungen/extern",
+    scope: "rechnungen:extern",
+    tag: "Rechnungen",
+    summary: "Eingelieferte Rechnungen mit ihrem Stand auflisten",
+    description:
+      "Alle Ausgangsrechnungen unter „Zu übernehmen“, gleich ob sie noch warten, übernommen oder verworfen sind, die neuesten zuerst, " +
+      "auch die aus Postfach, Belegen und dem Hochladen in Haben (herkunft). Mit status=offen nennt total, wie viele warten. " +
+      "Art, Bezug und Hinweise nennt GET /rechnungen/extern/{id}.",
+    query: externalInvoiceQuerySchema,
+    responses: { 200: { schema: "ExternalInvoiceList", description: "Eine Seite Einträge" } },
+    handler: listHandler,
   },
   {
     method: "GET",
