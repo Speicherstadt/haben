@@ -11,11 +11,13 @@ import { mitNeuemBetrag, neuerBetragSuche } from "../../../lib/dauerbeleg-neuer-
 import { ohneFremdeKonten } from "../../../lib/dauerbeleg-werte.ts";
 import { formatDate, formatDateTime, formatSize } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
+import { laufzeitAus } from "../../../lib/vertragslaufzeit.ts";
 import { getDauerbelegDetail, pruefeVorlagegrundlagen, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
 import { BeendetFormular } from "./-beendet-formular.tsx";
 import { DauerbelegHinweise } from "./-dauerbeleg-hinweise.tsx";
 import { useDauerbelegKopf } from "./-dauerbeleg-kopf.tsx";
 import { HistorieAngaben } from "./-historie.tsx";
+import { DauerbelegKuendigung } from "./-kuendigung.tsx";
 
 export const Route = createFileRoute("/_app/dauerbelege/$id")({
   validateSearch: neuerBetragSuche,
@@ -31,7 +33,7 @@ const STATUS_TEXT = {
 } as const;
 
 function DauerbelegDetailPage() {
-  const { vorlage, belege, sevdesk, suppliers, categories, ownAccounts, kostenstellen, kleinunternehmer } = Route.useLoaderData();
+  const { vorlage, belege, sevdesk, suppliers, categories, ownAccounts, kostenstellen, kleinunternehmer, today } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const { betrag } = Route.useSearch();
   const router = useRouter();
@@ -55,6 +57,7 @@ function DauerbelegDetailPage() {
 
   const seite = (
     <>
+      <DauerbelegKuendigung vorlage={vorlage} heute={today} busy={busy} run={run} />
       {sevdesk && (
         <section className="card stack" aria-labelledby="sevdesk-heading">
           <h2 id="sevdesk-heading">Aus sevDesk übernommen</h2>
@@ -192,5 +195,6 @@ function dauerbelegWerte({ vorlage, ownAccounts }: Pick<Awaited<ReturnType<typeo
     startDate: vorlage.startDate ?? "",
     endDate: vorlage.endDate,
     dueDays: vorlage.dueDays,
+    laufzeit: laufzeitAus(vorlage),
   };
 }

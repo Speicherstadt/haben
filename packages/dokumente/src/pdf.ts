@@ -267,6 +267,7 @@ type Blattvorlage =
   | "lohnsteuerbescheinigung.typ"
   | "bwa.typ"
   | "kassenbuch.typ"
+  | "fahrtenbuch.typ"
   | "kostenstellen.typ"
   | "eigenbeleg-kasse.typ"
   | "zaehlprotokoll-kasse.typ"

@@ -123,6 +123,20 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
 }
 
 /**
+ * Verträge, die sich nur noch in den nächsten 30 Tagen kündigen lassen (#4050), der früheste zuerst. Einer führt zu seiner Vorlage,
+ * mehrere sind wie die überfälligen Fristen ein Eintrag
+ */
+export function vertragAufgaben(fristen: { titel: string; datum: string; detail: string; link: string }[]): Todo[] {
+  const [erste] = fristen;
+  if (!erste) return [];
+  const tage = daysUntil(erste.datum);
+  const gemeinsam = { id: "vertraege-kuendigen", frist: erste.datum, tone: tage <= 7 ? "warn" : "info", to: "/fristen" } as const;
+  const wann = `${relativeDays(tage)} (${formatDate(erste.datum)})`;
+  if (fristen.length === 1) return [{ ...gemeinsam, title: erste.titel, detail: `${wann} · ${erste.detail}`, action: "Öffnen", href: erste.link }];
+  return [{ ...gemeinsam, title: `${fristen.length} Verträge bald zu kündigen`, detail: `Zuerst ${wann}: ${erste.titel}`, action: "Ansehen" }];
+}
+
+/**
  * Anders abgebucht als im Dauerbeleg (#4053), bis Beleg oder Dauerbeleg angepasst ist. Ein Umsatz steht mit beiden Beträgen
  * da, mehrere sind ein Eintrag mit dem ältesten; der Link führt zum Hinweis an diesem Umsatz
  */
