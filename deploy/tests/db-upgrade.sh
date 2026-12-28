@@ -6,8 +6,9 @@ set -euo pipefail
 image=${1:?Name des Testimages fehlt}
 probe="haben-db-upgrade-$$"
 neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
-# versioniert: Bestand in <Version>/docker, das Volume gehört root, dazu der Rest eines abgebrochenen Upgrades.
-# wurzel: direkt im Volume wie mit postgres:16, dazu ein Ordner, der root gehört.
+# versioniert: Bestand in <Version>/docker, das Volume gehört root, dazu der Rest eines abgebrochenen Upgrades in
+# einem Ordner, den nur root betreten darf.
+# wurzel: direkt im Volume wie mit postgres:16, dazu ein Ordner, der root gehört. Ohne eigene Datenbank, das ist kein halber Bestand.
 # verweis: wie wurzel, dazu ein Link mit dem Namen des Ordners, in den der alte Bestand umzieht.
 # ziel: Bestand in <Version>/docker, dazu ein Link mit dem Namen des Ordners für den neuen Bestand.
 # umzug: wie verweis, der Link zeigt aber auf einen Ordner, in dem es den Unterordner schon gibt.
@@ -20,7 +21,8 @@ neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
 # doppelt: wie wurzel, im Ordner für den alten Bestand liegt aber schon einer. Beide bleiben, wo sie sind.
 # halb: wie wurzel, daneben liegt schon ein halber neuer Bestand von einem früheren haben-db. Der Start meldet ihn nur.
 # Beiseitegeschoben wie in der Doku, gelingt das Upgrade aus dem alten, und er bleibt liegen.
-# kette: wie wurzel, der halbe Bestand stammt aber von einer Version zwischen alter und neuer. Der Start hält an, bis er wie bei halb beiseite liegt.
+# kette: wie halb, der neue Bestand stammt aber aus einem halben einer Version dazwischen. Liegt der neue beiseite, hält der Start
+# an, bis auch der dazwischen beiseite liegt.
 faelle=("${@:2}")
 [ $# -gt 1 ] || faelle=(versioniert wurzel verweis umzug vorhanden doppelt ziel fehlschlag
   abbruch-initdb abbruch-leer abbruch-schema abbruch-einstellungen abbruch-umzug abbruch-voll halb kette)
@@ -83,6 +85,8 @@ case "$1" in
   versioniert)
     mkdir -p "/daten/$PG_MAJOR/docker/rest"
     chown -R postgres:postgres "/daten/$PG_MAJOR"
+    chown root:root "/daten/$PG_MAJOR"
+    chmod 700 "/daten/$PG_MAJOR"
     # Läuft als postgres, während der alte Server für das Upgrade kurz startet.
     gosu postgres tee -a postgresql.auto.conf > /dev/null << 'CONF'
 archive_mode = on
@@ -96,10 +100,12 @@ CONF
   umzug) gosu postgres ln -s /opt/fremd "$version" ;;
   ziel) gosu postgres ln -s /opt/fremd "/daten/$PG_MAJOR" ;;
   halb | kette)
-    halb=$PG_MAJOR
-    [ "$1" = halb ] || halb=$((PG_MAJOR - 1))
-    install -d -o postgres -g postgres "/daten/$halb"
-    gosu postgres "/usr/lib/postgresql/$halb/bin/initdb" --no-sync -D "/daten/$halb/docker" -U haben > /dev/null ;;
+    halbe=("$PG_MAJOR")
+    [ "$1" = halb ] || halbe+=($((PG_MAJOR - 1)))
+    for v in "${halbe[@]}"; do
+      install -d -o postgres -g postgres "/daten/$v"
+      gosu postgres "/usr/lib/postgresql/$v/bin/initdb" --no-sync -D "/daten/$v/docker" -U haben > /dev/null
+    done ;;
   fehlschlag)
     server start
     psql -h /tmp -U haben -d postgres -qc "CREATE TABLE probe AS SELECT 'vorher' AS x, 'now'::regproc AS y"
@@ -155,7 +161,7 @@ beiseite() {
   docker run --rm -v "$probe-$1:/var/lib/postgresql/data" "$image" mv "/var/lib/postgresql/data/$2/docker" "/var/lib/postgresql/data/$2/halb"
   docker start "$probe-$1" > /dev/null
   warten "$1"
-  if ! docker exec "$probe-$1" test -s "/var/lib/postgresql/data/$2/halb/PG_VERSION"; then echo "Der beiseitegeschobene Bestand liegt nicht mehr in $2/halb."; return 1; fi
+  if ! docker run --rm -v "$probe-$1:/daten" --entrypoint test "$image" -s "/daten/$2/halb/PG_VERSION"; then echo "Der beiseitegeschobene Bestand liegt nicht mehr in $2/halb."; return 1; fi
 }
 pruefen() {
   if ! docker cp -q "$probe-$1:/opt/fremd/docker/datei" - > /dev/null; then echo "Das Upgrade hat außerhalb des Volumes gelöscht."; return 1; fi
@@ -194,9 +200,16 @@ SH
     beiseite "$1" "$neu" || return 1
   fi
   if [ "$1" = kette ]; then
-    if ! docker logs "$probe-$1" 2>&1 | grep 'abgebrochenen Upgrades' > /dev/null; then echo "Der halbe Bestand ist nicht gemeldet."; return 1; fi
-    if ! docker run --rm -v "$probe-$1:/daten" --entrypoint test "$image" -s /daten/PG_VERSION -a ! -e "/daten/$neu"; then echo "Trotz des halben Bestands hat das Upgrade begonnen."; return 1; fi
+    if ! docker logs "$probe-$1" 2>&1 | grep "data/$neu/docker .* abgebrochenen Upgrades" > /dev/null; then echo "Der Bestand aus dem halben ist nicht gemeldet."; return 1; fi
+    beiseite "$1" "$neu" || return 1
+    if ! docker logs "$probe-$1" 2>&1 | grep "data/$((neu - 1))/docker .* abgebrochenen Upgrades" > /dev/null; then echo "Der halbe Bestand ist nicht gemeldet."; return 1; fi
+    if ! docker run --rm -v "$probe-$1:/daten" --entrypoint test "$image" -s /daten/PG_VERSION -a ! -e "/daten/$neu/docker"; then echo "Trotz des halben Bestands hat das Upgrade begonnen."; return 1; fi
     beiseite "$1" "$((neu - 1))" || return 1
+  fi
+  if [ "$1" = wurzel ]; then
+    docker restart "$probe-$1" > /dev/null
+    warten "$1"
+    if docker logs "$probe-$1" 2>&1 | grep 'abgebrochenen Upgrades' > /dev/null; then echo "Ein gesunder Bestand ohne eigene Datenbank gilt als halb."; return 1; fi
   fi
   docker exec -i "$probe-$1" bash -s "$1" << 'SH'
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
