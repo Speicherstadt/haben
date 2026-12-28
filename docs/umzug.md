@@ -164,7 +164,7 @@ Statt des Knopfs steht der Grund da. Eine Gutschrift an einen Kunden wird Korrek
 
 | Hinweis | Was du tust |
 | --- | --- |
-| nach dem Stichtag ausgestellt | Gehört in die Bücher von Haben: dort als Rechnung bzw. Beleg erfassen, oder im Einzelunternehmen den Stichtag später setzen. Eine Gutschrift an einen Kunden zu einer Rechnung davor, die du nicht als offenen Posten übernommen hast, übernimmst du mit [Ausgangsrechnung hochladen](rechnungen.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start); zu einer übernommenen erstellst du in Haben eine [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) |
+| nach dem Stichtag ausgestellt | Gehört in die Bücher von Haben: dort als Rechnung bzw. Beleg erfassen, oder im Einzelunternehmen den Stichtag später setzen. Eine Gutschrift an einen Kunden zu einer Rechnung davor, die du nicht als offenen Posten übernommen hast, übernimmst du mit [Ausgangsrechnung hochladen](rechnungen-fremdsystem-storno.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start); zu einer übernommenen erstellst du in Haben eine [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) |
 | bis zum Stichtag teilweise bezahlt | Den Rest im alten Programm ausgleichen oder die Zahlung in Haben direkt buchen |
 | Stand am Stichtag unklar | Im alten Programm prüfen, wann und was gezahlt wurde, und von Hand erfassen |
 | Stand am Stichtag unklar (Original storniert) | Nichts: Ein storniertes Original ist weder Forderung noch Verbindlichkeit |
@@ -188,7 +188,7 @@ So erkennt Haben Privates, Darlehen, Steuern vom Einkommen und Anlagegüter:
 - **Anlagegut nach dem Namen:** „Maschinen“ oder „Pkw“ sperren erst über 800 € netto je Position, bis dahin ist der Betrag meist sofort abziehbar ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Grundstücke, Gebäude, Beteiligungen, Wertpapiere, Firmenwert und Sammelposten sperren immer, ebenso jede Gutschrift zu einem Anlagegut.
 - **Keine Anlagenart in Haben** gibt es für Gebäude, Grund und Boden, Beteiligungen und immaterielle Güter außer Software ([Grenzen](anlagen.md#grenzen)).
 
-Außerdem lehnt Haben ab, wenn die Rechnungsnummer in Haben schon vergeben ist, wenn sich die Steuer aus den Positionen nicht centgenau nachbilden lässt ([Netto- oder Bruttopreise](rechnungen.md#nettopreise-oder-bruttopreise)) oder wenn die Datei schon als Beleg in Haben liegt (dann bezahlst du dort).
+Außerdem lehnt Haben ab, wenn die Rechnungsnummer in Haben schon vergeben ist, wenn sich die Steuer aus den Positionen nicht centgenau nachbilden lässt ([Netto- oder Bruttopreise](rechnungen-gliederung.md#nettopreise-oder-bruttopreise)) oder wenn die Datei schon als Beleg in Haben liegt (dann bezahlst du dort).
 
 ## Schritt 4: Exporte ablegen
 
@@ -315,7 +315,7 @@ Aus Papierkram kommen die Zeiteinträge mit dem [Jahres-ZIP](papierkram.md#zeite
 
 Abgerufene Belege, ihre Dateien, archivierte Exporte und DATEV-Buchungen kann niemand mehr ändern oder löschen ([Architektur](architektur.md)). Jede abgelegte Datei und jeder Abruf stehen im Änderungsprotokoll.
 
-Unter **Belege** findest du den Altbestand je Jahr, filterbar nach Einnahmen und Ausgaben, nach Nummer, Kontakt oder Notiz, ab drei Zeichen nach dem [Text im PDF](suche.md#was-sie-findet) und mit dem Filter „ohne Datei“. Unter **Originaldateien** liegen die hochgeladenen Exporte. Archivierte Belege stehen auch auf der [Kontaktseite](kontakte.md#rechnungen-und-belege-am-kontakt).
+Unter **Belege** findest du den Altbestand je Jahr, filterbar nach Einnahmen und Ausgaben, nach Nummer, Kontakt oder Notiz, ab drei Zeichen nach dem [Text im PDF](suche.md#was-sie-findet) und mit dem Filter „ohne Datei“. Unter **Originaldateien** liegen die hochgeladenen Exporte. Archivierte Belege stehen auch auf der [Kontaktseite](kontakte-rechnungen.md#rechnungen-und-belege-am-kontakt).
 
 Im [Jahresexport](exporte.md#jahresexport) steht der Altbestand jedes Jahres unter `lexoffice/`, gleich aus welchem Programm: Belege mit Dateien, `belege.csv` mit der Spalte „Quelle“, `datev-buchungen.csv` und die Originalexporte unter `originale/`. Angebote und andere Auftragsdokumente liegen unter `sevdesk/`, `fastbill/` bzw. `moco/`.
 

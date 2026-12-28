@@ -16,7 +16,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen**, wählst unt
 - **Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung):** bucht ohne Bezug auf eine Voranmeldung; besser ordnest du die [Voranmeldung](bank-vorschlaege.md#voranmeldung-zahllast-und-erstattung) als offenen Posten zu.
 - **Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)** ([Umsatzsteuer](umsatzsteuer.md#buchen)).
 - **Kontoführung und Bankgebühren**.
-- **Mahngebühren und Verzugszinsen (vom Kunden)** aus deinen [Mahnungen](rechnungen-zahlung.md#mahnwesen).
+- **Mahngebühren und Verzugszinsen (vom Kunden)** aus deinen [Mahnungen](rechnungen-mahnen.md#mahnen).
 - **Mahngebühren an Lieferanten (gezahlt)** und **Verzugszinsen an Lieferanten (gezahlt)**, siehe unten.
 - **Zinserträge:** Guthabenzinsen auf ein betriebliches Konto, ohne Umsatzsteuer (§ 4 Nr. 8 Buchst. a UStG); mit einbehaltener Kapitalertragsteuer siehe [Zinserträge](bank-steuern-darlehen.md#zinserträge-mit-kapitalertragsteuer).
 - **Steuerzahlung oder Erstattung** an Finanzamt oder Gemeinde: [Steuerzahlungen](bank-steuern-darlehen.md).
@@ -57,6 +57,6 @@ Die Erlös- oder Aufwandszeile erhält die Kennung, die Umsatzsteuer einer Einna
 
 Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede dieser Buchungen eine KOST1 mit Sphäre.
 
-Schritte, in denen Haben die Gebühr selbst bucht, bieten keine Auswahl: **Zuordnen und Gebühr buchen**, **Rest … als Gebühr**, die Rücklastschriftgebühr und die [automatisch gebuchten PayPal-Gebühren](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen). Sie nehmen die Vorbelegung des Kontos. Hinterlege dort eine KOST1 mit Sphäre, auch neu, wenn du die bisherige archivierst.
+Schritte, in denen Haben die Gebühr selbst bucht, bieten keine Auswahl: **Zuordnen und Gebühr buchen**, **Rest … als Gebühr**, die Rücklastschriftgebühr und die [automatisch gebuchten PayPal-Gebühren](bank-paypal.md#paypal-gebühren-automatisch-buchen). Sie nehmen die Vorbelegung des Kontos. Hinterlege dort eine KOST1 mit Sphäre, auch neu, wenn du die bisherige archivierst.
 
 Auch beim [Darlehen](bank-darlehen.md) wählst du KOST1 und KOST2, vorbelegt aus dem Darlehen statt aus dem Konto; eine Sphäre verlangt Haben dort nicht.

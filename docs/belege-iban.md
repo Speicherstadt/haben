@@ -14,7 +14,7 @@ Haben vergleicht gelesene IBANs mit der Bankverbindung im Kontakt. So prüfst un
 > [!WARNING]
 > Eine geänderte Bankverbindung in einer Rechnung ist ein bekanntes Muster für Betrug: Jemand fängt die Rechnung ab und tauscht die IBAN aus.
 
-Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit allen aktiven [Bankverbindungen](kontakte.md#bankverbindungen) des Lieferanten ab, sobald der Kontakt am Beleg hängt. Das gilt für die SEPA-Datei und den GiroCode.
+Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit allen aktiven [Bankverbindungen](kontakte-bankdaten.md#bankverbindungen) des Lieferanten ab, sobald der Kontakt am Beleg hängt. Das gilt für die SEPA-Datei und den GiroCode.
 
 - **Bekannt:** Führt der Kontakt die IBAN, nennt die Belegseite die Bankverbindung mit ihrer Bezeichnung. Zu prüfen gibt es nichts. Die Überweisung geht dorthin, außer du hast dich an diesem Beleg schon für eine andere entschieden.
 - **Abweichend:** Oben auf der Belegseite steht **Bankverbindung prüfen** mit der IBAN der E-Rechnung und allen bekannten des Kontakts.
@@ -44,7 +44,7 @@ Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überwe
 
 ## Abweichende IBAN auf PDF oder Foto
 
-Nennt der [GiroCode auf dem Beleg](belege-e-rechnung.md#girocode-auf-dem-beleg) oder die [KI-Auslesung](belege-ki.md) eine IBAN, die keine aktive [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten ist, zeigt die Belegseite vor und nach dem Buchen **Bankverbindung prüfen**.
+Nennt der [GiroCode auf dem Beleg](belege-e-rechnung.md#girocode-auf-dem-beleg) oder die [KI-Auslesung](belege-ki.md) eine IBAN, die keine aktive [Bankverbindung](kontakte-bankdaten.md#bankverbindungen) des Lieferanten ist, zeigt die Belegseite vor und nach dem Buchen **Bankverbindung prüfen**.
 
 - **Gegenüberstellung:** die abweichende IBAN neben den bekannten.
 - **KI und GiroCode weichen beide ab:** Der Hinweis zeigt die IBAN der KI, wenn vorhanden mit der Fundstelle auf dem Beleg. Die andere steht unter **Vorschlag aus dem GiroCode**.

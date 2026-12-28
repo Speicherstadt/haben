@@ -14,7 +14,7 @@ Hier steht, was Haben ohne Klick bucht, wenn du den Haken am Konto einschaltest.
 Den Haken setzt du unter [**Name und Zweck …**](bank-konto-einstellungen.md#name-und-zweck). Ohne ihn bucht Haben so nichts von selbst.
 
 - **Bankkonto:** **Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen**
-- **[Zahlungsdienstleister](bank-zahlungsdienstleister.md#zahlungen-automatisch-zuordnen):** **Eindeutige Zahlungseingänge automatisch zuordnen**
+- **[Zahlungsdienstleister](bank-gebuehren.md#zahlungen-automatisch-zuordnen):** **Eindeutige Zahlungseingänge automatisch zuordnen**
 - Am Privatkonto und an der Kreditkarte gibt es ihn nicht, auf einem [stillgelegten Konto](bank-konto-entfernen.md#konto-stilllegen) wirkt er nicht mehr.
 
 Haben bestätigt dann nach jedem Abruf oder Import und einmal je Stunde die Vorschläge, bei denen nichts zu entscheiden ist, auf demselben Weg wie [**… bestätigen**](bank-umsatzliste.md#vorschläge-bestätigen), mit derselben Buchung und denselben Sperren. Dafür muss alles zutreffen:
@@ -47,7 +47,7 @@ Von zwei offenen Zahlungen derselben Rechnung zählt die ältere, auch auf einem
 
 An einem Bankkonto bucht derselbe Haken auch eindeutige [Rücklastschriften](bank-lastschriften.md#rücklastschrift-automatisch-zuordnen).
 
-Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](bank-dauerbelege.md) und Buchungen ohne Rechnung. Eigene Haken gibt es für [Umbuchungen zwischen deinen Konten](#umbuchungen-automatisch-zuordnen) und [PayPal-Gebühren](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen).
+Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](bank-dauerbelege.md) und Buchungen ohne Rechnung. Eigene Haken gibt es für [Umbuchungen zwischen deinen Konten](#umbuchungen-automatisch-zuordnen) und [PayPal-Gebühren](bank-paypal.md#paypal-gebühren-automatisch-buchen).
 
 Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
 

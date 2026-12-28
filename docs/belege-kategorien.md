@@ -139,7 +139,7 @@ Beispiel, alles zu 19 %: 100,00 € Handelsware, 50,00 € Software und 20,00 �
 - **Storno:** Ein [Storno](belege-stornieren.md) bucht alle Zeilen zurück; **Neu erfassen** übernimmt die Positionen.
 - **Mit § 13b:** Auch ein Beleg mit § 13b kann mehrere Kategorien haben, etwa die Sammelrechnung eines Zahlungsdienstleisters mit Gebühren und Werbung; § 13b gilt dann für den ganzen Beleg.
     - Die Buchung steht unter [Belege aus dem Ausland](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b).
-    - Die Gebühren im Konto des Dienstleisters ordnest du mit [Alle offenen Gebühren … diesem Beleg zuordnen](bank-zahlungsdienstleister.md) zu.
+    - Die Gebühren im Konto des Dienstleisters ordnest du mit [Alle offenen Gebühren … diesem Beleg zuordnen](bank-gebuehren.md#sammelrechnung-der-gebühren) zu.
 
 Was mit mehreren Kategorien nicht geht, steht unter [Grenzen](#grenzen).
 

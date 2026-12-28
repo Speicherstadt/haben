@@ -46,7 +46,7 @@ Der Browser spricht nur mit der eigenen Anwendung. Seiten laden ihre Daten über
 - **Google Play** und **App Store Connect** für die Finanzberichte der App-Stores,
 - dem **Datenportal des BMF** für die Umrechnungskurse,
 - **GitHub** (`api.github.com`) für die neueste stabile Version (abschaltbar mit `HABEN_UPDATE_CHECK=off`),
-- dem **BZSt** (`api.evatr.vies.bzst.de`) für die [Bestätigung ausländischer USt-IdNrn.](kontakte.md#ust-idnr-beim-bzst-bestätigen) am Kontakt, vor dem Festschreiben und Buchen, in der Zusammenfassenden Meldung und monatlich im Hintergrund (abschaltbar mit `HABEN_EVATR=off`),
+- dem **BZSt** (`api.evatr.vies.bzst.de`) für die [Bestätigung ausländischer USt-IdNrn.](kontakte-ust-idnr.md#ust-idnr-bestätigen) am Kontakt, vor dem Festschreiben und Buchen, in der Zusammenfassenden Meldung und monatlich im Hintergrund (abschaltbar mit `HABEN_EVATR=off`),
 - dem **eigenen Mailserver** (SMTP, IMAP)
 - und während des Umzugs mit **Lexware Office** oder **sevDesk**.
 
@@ -147,7 +147,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `zahlungsdienstleister` | Abruf der übrigen Zahlungsdienstleister über ihre API, gemeinsam für alle Anbieter (#1729) |
 | `mcp` | Endpunkt für KI-Assistenten und API-Tokens mit Rechten |
 | `api` | REST-API unter `/api/v1` |
-| `carddav` | Adressbuch per CardDAV unter `/api/carddav`, nur zum Lesen ([Adressbuch am Handy](kontakte.md#adressbuch-am-handy)) |
+| `carddav` | Adressbuch per CardDAV unter `/api/carddav`, nur zum Lesen ([Adressbuch am Handy](adressbuch.md#adressbuch-am-handy)) |
 | `webhooks` | Ausgehende Webhooks: Outbox in der Transaktion der Aktion (`melden`), signierte Zustellung mit Wiederholungen, Protokoll; unterste Schicht, jedes Fachmodul darf melden |
 
 <a id="prüfung-der-modulgrenzen"></a>Die Prüfung der Modulgrenzen (`scripts/modulgrenzen/`) läuft mit `bun run lint` und löst jeden relativen Import auf, auch `export … from`, `import()` und Typimporte:
@@ -345,7 +345,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Eindeutige Zahlungseingänge auf ihre Ausgangsrechnung buchen (`bank/auto-zuordnung.ts`), nur für Konten mit eingeschalteter [Automatik](bank-automatik.md#eindeutige-zahlungseingänge-automatisch-zuordnen), über denselben Weg wie „Bestätigen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
 | Eindeutige Rücklastschriften buchen (`bank/auto-ruecklastschrift.ts`), an denselben [Bankkonten](bank-lastschriften.md#rücklastschrift-automatisch-zuordnen), über denselben Weg wie „Rechnung wieder öffnen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
 | Umbuchungen zwischen eigenen Konten als Geldtransit buchen (`bank/auto-geldtransit.ts`), nur wenn beide Konten den [Haken](bank-automatik.md#umbuchungen-automatisch-zuordnen) haben, über denselben Weg wie „Beide Seiten als Geldtransit buchen“ | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
-| PayPal-Gebühren auf die Nebenkosten des Geldverkehrs buchen (`bank/auto-gebuehren.ts`), nur für PayPal-Konten mit eingeschalteter [Automatik](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen) | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen | `system:bank-zuordnung` |
+| PayPal-Gebühren auf die Nebenkosten des Geldverkehrs buchen (`bank/auto-gebuehren.ts`), nur für PayPal-Konten mit eingeschalteter [Automatik](bank-paypal.md#paypal-gebühren-automatisch-buchen) | stündlich sowie nach einem Abruf oder Import mit neuen Umsätzen | `system:bank-zuordnung` |
 | Umrechnungskurse des BMF, Umrechnung offener Belege und Entwürfe, danach Buchen der wartenden Belege | stündlich | `system:kurse` |
 | Bestätigung der USt-IdNrn. beim BZSt (`runDueUstIdPruefung`) | höchstens einmal am Tag | `system:ustid` |
 | Umbuchungen geparkter Steuer auf ihren Tag (`umsatzsteuer/freigabe-faellig.ts`) | stündlich | `system:freigaben` |

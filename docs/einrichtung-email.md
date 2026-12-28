@@ -7,7 +7,7 @@ description: >-
 
 # E-Mail-Versand
 
-Für [Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen per E-Mail](rechnungen.md#per-e-mail-versenden) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](#e-mail-über-microsoft-365). Wenn die Instanz den Zugang nicht [vorgibt](#zugang-der-instanz), trägst du ihn unter **Einstellungen › E-Mail › E-Mail-Versand** ein:
+Für [Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen per E-Mail](rechnungen-versenden.md#per-e-mail-versenden) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](#e-mail-über-microsoft-365). Wenn die Instanz den Zugang nicht [vorgibt](#zugang-der-instanz), trägst du ihn unter **Einstellungen › E-Mail › E-Mail-Versand** ein:
 
 | Feld | Inhalt |
 | --- | --- |
@@ -25,17 +25,17 @@ Für [Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen per E-
 
 **Gesendete Mails ablegen in Ordner** (nur SMTP): Trägst du einen Ordner ein, etwa „Gesendet“, legt Haben jede gesendete Mail mit Anhängen per IMAP dort ab (Port 993, Zugang wie bei SMTP); bei Gmail und Microsoft 365 passiert das von selbst. Der **IMAP-Server** ist leer der SMTP-Server mit „imap.“ statt „smtp.“. Scheitert die Ablage, ist die Mail trotzdem gesendet, und die zuletzt gesendeten Mails zeigen „gesendet, nicht abgelegt“ mit dem Grund.
 
-In der Karte **E-Mail-Vorlagen** legst du Betreff und Text der E-Mails je Art und Sprache fest, auf Wunsch mehrere mit eigenem Namen zur Wahl beim Versand (siehe [Vorlagen](rechnungen.md#vorlagen)).
+In der Karte **E-Mail-Vorlagen** legst du Betreff und Text der E-Mails je Art und Sprache fest, auf Wunsch mehrere mit eigenem Namen zur Wahl beim Versand (siehe [Vorlagen](rechnungen-versenden.md#vorlagen)).
 
 Zum Ändern anderer Angaben das Passwortfeld leer lassen. Den Zugang einrichten oder Versandweg, Server, Anmeldedaten oder Postfach ändern geht nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
 
 ## Signatur
 
-In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot (auch beim Nachfassen), Mahnung, [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) oder [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe. Was du dort einträgst, nimm aus den **E-Mail-Vorlagen** heraus, sonst steht es doppelt da. Auch der Standardtext endet mit dem Firmennamen; steht der in der Signatur, leg eine eigene Vorlage ohne ihn an.
+In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot (auch beim Nachfassen), Mahnung, [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) oder [Ratenzahlung](rechnungen-raten.md#ratenzahlung) steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe. Was du dort einträgst, nimm aus den **E-Mail-Vorlagen** heraus, sonst steht es doppelt da. Auch der Standardtext endet mit dem Firmennamen; steht der in der Signatur, leg eine eigene Vorlage ohne ihn an.
 
 - **Logo in der Signatur zeigen** setzt das Logo aus der [Beleggestaltung](beleggestaltung.md) über den Text; ab Werk ist es aus. Es steckt in der E-Mail selbst, wird also nicht aus dem Internet geladen. Fehlt das Logo, geht die E-Mail ohne Bild hinaus.
 - Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du unter **Markenprofil**, für welches der Text gilt; ein leerer Text übernimmt die Signatur für alle Marken. Der Schalter für das Logo gilt für alle Marken, gezeigt wird das Logo aus dem Profil des Belegs, bei der Übersicht aus dem des Kunden.
-- Die [Pflichtangaben](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug) von GmbH, UG und e.K. setzt Haben weiter selbst darunter.
+- Die [Pflichtangaben](rechnungen-festschreiben.md#pflichtangaben-einer-gmbh-oder-ug) von GmbH, UG und e.K. setzt Haben weiter selbst darunter.
 
 Das Versandformular zeigt vor dem Senden, was Haben anhängt, und die **Test-Mail** kommt mit der Signatur an, die aus der Zeile eines [Markenprofils](#absender-je-marke) mit dessen Signatur.
 

@@ -16,7 +16,7 @@ type Data = Awaited<ReturnType<typeof getMcpSettings>>;
 
 export const MCP_DOCS = "https://haben.app/ki-assistenten.html";
 export const API_DOCS = "https://haben.app/api.html";
-const ADRESSBUCH_DOCS = "https://haben.app/kontakte.html#adressbuch-am-handy";
+const ADRESSBUCH_DOCS = "https://haben.app/adressbuch.html#adressbuch-am-handy";
 
 const STATUS: Record<"aktiv" | "abgelaufen" | "widerrufen" | "deaktiviert" | "unbestaetigt", StatusLook> = {
   aktiv: { text: "Aktiv", tone: "ok" },

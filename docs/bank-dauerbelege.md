@@ -31,7 +31,7 @@ Haben ändert, bucht und ordnet dabei nichts von selbst zu. Zum neuen Preis geh�
 
 Der Hinweis erscheint nur, wenn alles davon zutrifft:
 
-- Der Ausgang geht an die IBAN, die am [Kontakt](kontakte.md) des Lieferanten steht.
+- Der Ausgang geht an die IBAN, die am [Kontakt](kontakte-bankdaten.md#bankverbindungen) des Lieferanten steht.
 - Der Betrag weicht um höchstens die Hälfte vom Betrag des Belegs ab, bei 49,00 € also von 24,50 € bis 73,50 €.
 - Zwischen Buchungstag und Datum des Belegs liegen höchstens zehn Tage.
 - Der Beleg ist in Euro, noch nicht gebucht und wird über das Geschäftskonto bezahlt.

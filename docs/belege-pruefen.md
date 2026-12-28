@@ -32,7 +32,7 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 
 Den **Lieferanten** wählst du so:
 
-- **Aus den Kontakten** (Rolle **Lieferant**): Haben übernimmt Name und USt-IdNr. Der Stift im Feld öffnet den Kontakt. Gebuchte Belege stehen dann auch am [Kontakt](kontakte.md#rechnungen-und-belege-am-kontakt).
+- **Aus den Kontakten** (Rolle **Lieferant**): Haben übernimmt Name und USt-IdNr. Der Stift im Feld öffnet den Kontakt. Gebuchte Belege stehen dann auch am [Kontakt](kontakte-rechnungen.md#rechnungen-und-belege-am-kontakt).
 - **Neu anlegen:** unten in der Liste „… als neuen Lieferanten anlegen“. Der Dialog übernimmt Name und USt-IdNr. vom Beleg.
     - Bei einer E-Rechnung auch Anschrift und E-Mail, bei der KI-Auslesung dieselben Angaben, wenn der Beleg sie nennt.
     - Er weist auf einen vorhandenen Kontakt mit derselben USt-IdNr. hin.
@@ -89,7 +89,7 @@ Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Oben rechts in d
 - **Nach dem Buchen:** Im Dialog springt **Buchen und weiter** zum nächsten Beleg „Zu prüfen“. **Buchen** bleibt beim gebuchten Beleg, etwa um ihn danach im Bankabgleich zuzuordnen. Ist keiner mehr offen, steht über dem Beleg „Alle Belege geprüft“.
 - **Nach dem Löschen** geht es zum nächsten offenen Beleg, sonst zurück zur Liste.
 - **Ungespeicherte Änderungen:** Beim Wechsel zu einem anderen Beleg oder zurück zur Liste fragt Haben nach; **Ohne Speichern wechseln** verwirft sie.
-    - Über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche fragt es wie sonst [bei ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen); dort heißt der Knopf **Ohne Speichern verlassen**.
+    - Über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche fragt es wie sonst [bei ungespeicherten Änderungen](rechnungen-entwurf.md#ungespeicherte-änderungen); dort heißt der Knopf **Ohne Speichern verlassen**.
     - Nach dem Speichern, Buchen oder Löschen fragt es nicht.
 
 | Taste | Wirkung |
