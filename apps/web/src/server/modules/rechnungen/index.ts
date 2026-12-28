@@ -229,6 +229,8 @@ export { DocumentPreviewError, documentPreview, documentPreviewSchema, type Docu
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";
 export { quoteDraftInputOf } from "./quote-draft-input.ts";
+export { calcLines, recurringCalculation } from "./quote-calculation.ts";
+export { quoteTemplate } from "./recurring-from-quote.ts";
 export { abschlagFromPlan, acceptedQuotePlans, PlanError, quotePlanOverview, type PlanDraft, type PlanRowOverview } from "./quote-plan.ts";
 export { setQuoteDecision } from "./quote-decision.ts";
 export { quoteDraftSchema } from "./quote-draft-schema.ts";

@@ -5,7 +5,7 @@
 #import "entwurf.typ": entwurf-vermerk, zahlung-mit-codes
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
-#import "angebot-zeile.typ": angebots-zeile, plan-tabelle
+#import "angebot-zeile.typ": angebots-zeile, laufend-block, plan-tabelle
 #import "barrierefreiheit.typ": logo-bild, mit-bild, titel-h1
 #import "raender.typ": anschrift-hub, satzspiegel
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG); ohne sie bleibt der Fuß wie bisher. Hier ab Werk als Zeile unter den
@@ -293,6 +293,8 @@
 } }
 
 #v(8mm)
+
+#laufend-block(d.at("recurring", default: none), semibold, muted)
 
 // Zahlungsplan im Angebot und auf Wunsch in der Auftragsbestätigung
 #let plan = d.at("plan", default: none)

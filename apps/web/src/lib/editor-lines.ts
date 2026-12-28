@@ -41,6 +41,8 @@ export interface LineState extends PositionsZuordnung {
   discountPerUnit?: Cents | undefined;
   /** Nur im Angebot: optional oder Alternative zur Hauptposition davor */
   kind: QuoteLineKind | null;
+  /** Nur im Angebot: laufende Position (#4218) */
+  recurring?: boolean;
   /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712), aus dem Artikel vorbelegt */
   arbeitskosten: boolean;
   /** Teil davon wie eingegeben, „60 %“ oder „24,00“ je Einheit (#3620); null = die ganze Position, "" = Feld offen und noch leer */
@@ -82,7 +84,12 @@ export function updateEditorLine(line: LineState, patch: Partial<LineState>): Li
 export type PositionsZuordnung = Pick<DraftInput["lines"][number], "kost1Id" | "kost2Id" | "ownAccountId">;
 
 /** Position im Entwurf; im Angebot zusätzlich die Art und das Artikelbild */
-export type EditorLine = DraftInput["lines"][number] & { kind?: QuoteLineKind | null; imageSha256?: string | null; hideImage?: boolean | null };
+export type EditorLine = DraftInput["lines"][number] & {
+  kind?: QuoteLineKind | null;
+  recurring?: boolean | null;
+  imageSha256?: string | null;
+  hideImage?: boolean | null;
+};
 
 let nextKey = 1;
 
@@ -157,6 +164,7 @@ export function toLineState(line: EditorLine): LineState {
     ...(line.ownAccountId === undefined ? {} : { ownAccountId: line.ownAccountId }),
     discount: discountInput(line.discount),
     kind: line.kind ?? null,
+    ...(line.recurring ? { recurring: true } : {}),
     arbeitskosten: line.arbeitskosten ?? false,
     arbeitsanteil: line.arbeitsanteil ? discountInput(line.arbeitsanteil) : null,
     heading: line.heading ? line.heading : null,
@@ -199,6 +207,7 @@ export type ParsedLine = InvoiceLineInput &
     itemNumber: string;
     discount: Discount | null;
     kind: QuoteLineKind | null;
+    recurring?: boolean;
     arbeitskosten: boolean;
     arbeitsanteil: Arbeitsanteil | null;
     heading: string;
@@ -252,6 +261,7 @@ export function parseLine(eingabe: LineState): ParsedLine {
     ...(line.ownAccountId === undefined ? {} : { ownAccountId: line.ownAccountId }),
     discount: discount === "ungültig" ? null : discount,
     kind: line.kind,
+    ...(line.recurring ? { recurring: true } : {}),
     ...kosten,
     heading: line.heading?.trim() ?? "",
     textAfter: line.textAfter?.trim() ?? "",

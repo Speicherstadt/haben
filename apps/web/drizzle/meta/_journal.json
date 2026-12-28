@@ -4838,6 +4838,13 @@
       "when": 1798485218563,
       "tag": "0690_store_covered_to",
       "breakpoints": true
+    },
+    {
+      "idx": 691,
+      "version": "7",
+      "when": 1798487375292,
+      "tag": "0691_angebote_laufend",
+      "breakpoints": true
     }
   ]
 }

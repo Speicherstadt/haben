@@ -94,7 +94,7 @@ function useAuswertung(records: BankCsvFile["records"] | null, start: ZuordnungS
 const PFLICHT: readonly BankCsvField[] = ["bookingDate", "amount", "direction", "debit", "credit"];
 const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyIban", "purpose"];
 const WEITERE: readonly BankCsvField[] = ["valueDate", "currency", "type", "bankReference"];
-/** Welcher Tag bei einer Kreditkarte zählt (docs/bank.md, Kreditkarte): Viele Exporte nennen den Einkauf und seine Buchung */
+/** Welcher Tag bei einer Kreditkarte zählt (docs/bank-kreditkarte.md): Viele Exporte nennen den Einkauf und seine Buchung */
 const KARTENTAG = "Bei Kreditkarten am besten der Tag des Einkaufs, gleich ab dem ersten Import. In der EÜR bestimmt er das Jahr.";
 /** So viele fehlerfreie Zeilen zeigt die Vorschau; Fehler stehen alle davor */
 const SHOWN_OK = 5;

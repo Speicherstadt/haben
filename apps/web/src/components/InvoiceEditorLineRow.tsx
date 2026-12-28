@@ -60,6 +60,7 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
             mainNumber={line.kind === "alternative" ? mainNumberOf(nummer) : null}
             hidePrice={line.hidePrice}
             kaution={line.kaution}
+            recurring={quote && line.recurring}
           />
         }
         aktionen={<InvoiceLineActions editor={editor} line={line} index={index} nummer={nummer} p={editor.parsed[index]!} />}
@@ -196,8 +197,9 @@ export function LineZahlen({
               {...control}
               className="num"
               value={line.kaution ? "" : line.discount}
-              disabled={line.kaution}
-              placeholder={line.kaution ? undefined : "5 % / 30 €"}
+              // Laufende Positionen haben keinen Rabatt (#4218); ein schon eingetragener bleibt änderbar
+              disabled={line.kaution || (line.recurring && !line.discount)}
+              placeholder={line.kaution || line.recurring ? undefined : "5 % / 30 €"}
               autoComplete="off"
               aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
               onChange={(e) => update({ discount: e.target.value })}

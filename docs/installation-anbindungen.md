@@ -80,7 +80,7 @@ printf '%s' "$KEY" | podman secret create haben-anthropic-key - && unset KEY
 systemctl --user daemon-reload && systemctl --user restart haben-app
 ```
 
-An Anthropic geht nur die Belegdatei mit einer festen Anweisung, nach dem Hochladen oder mit „Mit KI neu auslesen“; E-Rechnungen liest Haben immer lokal. Was genau gesendet wird und zurückkommt, steht unter [KI-Auslesung](belege.md#ki-auslesung).
+An Anthropic geht nur die Belegdatei mit einer festen Anweisung, nach dem Hochladen oder mit „Mit KI neu auslesen“; E-Rechnungen liest Haben immer lokal. Was genau gesendet wird und zurückkommt, steht unter [KI-Auslesung](belege-ki.md).
 
 ## KI-Auslesung über OpenAI-kompatible Schnittstelle
 
@@ -108,7 +108,7 @@ EXTRACTION_API_KEY=sk-or-…                      # Quadlets: als Secret haben-e
 Was dabei passiert:
 
 - **Nur dieser Dienst.** Ist `EXTRACTION_BASE_URL` gesetzt, gehen Belege ausschließlich an diese Adresse, auch wenn zusätzlich `ANTHROPIC_API_KEY` gesetzt ist. Ist der Dienst nicht erreichbar, zu langsam oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nie auf Anthropic oder einen anderen Anbieter aus. Leitet der Dienst auf eine andere Adresse um (HTTP 3xx), folgt Haben dem nicht und meldet es am Beleg.
-- **Fotos und PDFs.** Standardmäßig sendet Haben Fotos als Bild. Bei PDFs kommt auch [Text von Seiten jenseits der Bildgrenze](belege.md#ki-auslesung) mit. Für längere Scans kannst du die Bildgrenze mit `EXTRACTION_MAX_PAGES` erhöhen. Im Textmodus meldet Haben bei Fotos und PDFs ohne auslesbare Textschicht einen Fehler am Beleg und sendet nichts, außer ein Dokumentenarchiv hat den [OCR-Text mitgeschickt](api.md#ocr-text-mitschicken).
+- **Fotos und PDFs.** Standardmäßig sendet Haben Fotos als Bild. Bei PDFs kommt auch [Text von Seiten jenseits der Bildgrenze](belege-ki.md) mit. Für längere Scans kannst du die Bildgrenze mit `EXTRACTION_MAX_PAGES` erhöhen. Im Textmodus meldet Haben bei Fotos und PDFs ohne auslesbare Textschicht einen Fehler am Beleg und sendet nichts, außer ein Dokumentenarchiv hat den [OCR-Text mitgeschickt](api.md#ocr-text-mitschicken).
 - **Daten.** Bei einem selbst betriebenen Modell verlässt der Beleg deinen Server nicht; bei einem Dienst in der Cloud liest ihn dieser Anbieter und, bei Vermittlern wie OpenRouter, der Anbieter des Modells. Was sie speichern oder zum Training nutzen, regeln deren Bedingungen, nicht Haben. Anfragen an OpenRouter [ordnet Haben öffentlich dem Projekt zu](https://openrouter.ai/docs/app-attribution), mit `https://haben.app` als Adresse, nicht der deiner Instanz.
 - **Antwortformat.** Das Modell soll strukturiert nach einem JSON-Schema antworten; Ollama, LM Studio und vLLM können das, bei Cloud-Diensten hängt es vom Modell ab. Haben prüft Beträge, Daten und Summen der Antwort wie bei Claude.
 - **Authentifizierung.** Ohne `EXTRACTION_API_KEY` schickt Haben keinen Schlüssel. Verlangt der Dienst einen (jeder Cloud-Dienst wie OpenRouter, vLLM mit `--api-key`, ein Proxy davor), setze ihn; bei den Quadlets als Secret `haben-extraction-key` (Zeile in `haben-app.container` einkommentieren). Er steht nirgends in der Oberfläche oder im Log.
@@ -204,7 +204,7 @@ podman secret create haben-enablebanking-key ~/Downloads/<Application ID>.pem
 systemctl --user daemon-reload && systemctl --user restart haben-app
 ```
 
-Danach bietet **Konten hinzufügen › Bank hinzufügen** unter **Einstellungen › Bank** den Weg **Online-Banking über Enable Banking (PSD2)** an. Ablauf, Zustimmung und Dubletten stehen in [Bankimport und Abgleich](bank.md#automatischer-abruf).
+Danach bietet **Konten hinzufügen › Bank hinzufügen** unter **Einstellungen › Bank** den Weg **Online-Banking über Enable Banking (PSD2)** an. Ablauf und Zustimmung stehen unter [Bank verbinden](bank-verbinden.md), Dubletten unter [Dubletten](bank-dubletten.md#dubletten).
 
 Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitungsadresse, danach nur Abrufe von Umsätzen und Kontoständen der freigegebenen Konten. Die Anmeldung bei der Bank geschieht auf deren Seite; Haben sieht weder Zugangsdaten noch TAN. Zahlungen auslösen kann Haben nicht.
 
@@ -233,8 +233,8 @@ Haben prüft den Schlüssel, speichert ihn verschlüsselt, ordnet die Konten in 
 Was die API nicht hergibt:
 
 - **Nur 90 Tage:** Ältere Umsätze importierst du vor dem Verbinden per Datei.
-- **Kein Verwendungszweck:** Bei Überweisungen steht nur „Überweisung“, die [Vorschläge](bank.md#vorschläge) gehen dort nur nach Betrag. Bei Kartenzahlungen steht der Händler als Gegenseite.
-- **Kein Buchungstag:** Haben nimmt den Tag der Zahlung, bei Karten den der Freigabe; er kann vom Kontoauszug abweichen. Vorgemerkte Kartenzahlungen stehen [grau über der Liste](bank.md#welche-umsätze-abgerufen-werden), bis Vivid sie bucht.
+- **Kein Verwendungszweck:** Bei Überweisungen steht nur „Überweisung“, die [Vorschläge](bank-vorschlaege.md) gehen dort nur nach Betrag. Bei Kartenzahlungen steht der Händler als Gegenseite.
+- **Kein Buchungstag:** Haben nimmt den Tag der Zahlung, bei Karten den der Freigabe; er kann vom Kontoauszug abweichen. Vorgemerkte Kartenzahlungen stehen [grau über der Liste](bank-abruf.md#vorgemerkte-umsätze), bis Vivid sie bucht.
 - **Kein Kontostand:** Haben übernimmt keinen und prüft keine Salden.
 
 Ein Schlüssel gilt höchstens 180 Tage. Ist er abgelaufen, in Vivid gelöscht oder fehlt ihm ein Recht, steht die Verbindung auf **Schlüssel abgelehnt**; mit einem neuen Schlüssel im selben Abschnitt macht Haben dort weiter, wo es aufgehört hat. **Trennen** löscht den Schlüssel in Haben, in Vivid gilt er, bis du ihn dort löschst.
@@ -284,7 +284,7 @@ Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Manche 
 
 ??? info "Buchungstag bei CAMT"
 
-    Nennt die Bank zu einem Umsatz keinen Buchungstag, nimmt Haben die Wertstellung. Reicht sie später einen anderen Tag nach, kommt der Umsatz noch einmal: [als Dublette markieren](bank.md#dubletten). Fehlen beide Tage, überspringt Haben den Umsatz und vermerkt das im [Abrufprotokoll](bank.md#verbindungen).
+    Nennt die Bank zu einem Umsatz keinen Buchungstag, nimmt Haben die Wertstellung. Reicht sie später einen anderen Tag nach, kommt der Umsatz noch einmal: [als Dublette markieren](bank-dubletten.md#dubletten). Fehlen beide Tage, überspringt Haben den Umsatz und vermerkt das im [Abrufprotokoll](bank-konten.md#verbindungen).
 
 Was an die Bank geht: Produktnummer und Version von Haben, Anmeldename und PIN und danach Abrufe von Umsätzen der Konten, über TLS direkt zur Bank. Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, damit der tägliche Abruf ohne dich läuft; im Audit-Log steht sie nicht. Eine TAN speichert Haben nie. Zahlungen auslösen kann Haben über FinTS nicht.
 

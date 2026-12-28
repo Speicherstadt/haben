@@ -1,6 +1,7 @@
 import {
   groupedQuoteLineNumbers,
   planShareLabel,
+  recurrenceParts,
   type Discount,
   type InvoiceTotals,
   type PriceMode,
@@ -20,6 +21,8 @@ import type { Buyer, DeliveryAddress, InvoiceDocumentLine, Letterhead, Logo, Ord
 /** Position im Angebot; optionale und alternative zählen nicht zur Summe (help.lexware.de, Artikel 547989) */
 export interface QuoteDocumentLine extends InvoiceDocumentLine {
   kind?: QuoteLineKind;
+  /** Laufende Position (#4218): steht mit dem Intervall gekennzeichnet in der Tabelle und zählt nur zu `recurring` */
+  recurring?: boolean;
   /** Bild des Artikels unter der Bezeichnung (#3342), PNG oder JPEG; nur auf dem Angebot, nicht auf der Auftragsbestätigung */
   image?: Logo;
 }
@@ -37,6 +40,8 @@ export interface QuoteDocument extends Letterhead {
   lines: QuoteDocumentLine[];
   /** Summen der Positionen, die zählen (ohne optionale und alternative) */
   totals: InvoiceTotals;
+  /** Laufende Positionen (#4218): Intervall (P1M), ihre Summen je Intervall und freiwillig Laufzeit und Frist; fehlt ohne */
+  recurring?: { interval: string; totals: InvoiceTotals; minTermMonths?: number; noticePeriod?: string };
   /** Gesamtrabatt wie eingegeben */
   discount?: Discount;
   /** Zahlungsplan mit Beträgen; im Angebot immer, in der Auftragsbestätigung nur auf Wunsch */
@@ -98,9 +103,11 @@ export function planPdfData(doc: PricedOrderDocument, t: Texts) {
  */
 function quoteLineMarks(doc: PricedOrderDocument, t: Texts) {
   const numbers = groupedQuoteLineNumbers(doc.lines, doc.groupedNumbering ?? false);
+  const interval = doc.recurring ? intervalText(doc.recurring.interval, t) : "";
   return doc.lines.map((line, i) => {
     // Gegliedert (#2259) zählt die Gruppe wie die Nummern ohne Alternativen: „2. Website“ über 2.1, 2.1a
     const heading = headingField(line, line.kind === "alternative" ? undefined : numbers[i]);
+    if (line.recurring) return { pos: numbers[i]!, ...heading, tag: t.recurring.title(interval), kindLabel: t.recurring.title(interval) };
     if (!line.kind) return { pos: numbers[i]!, ...heading };
     const main = numbers[i]!.replace(/[a-z]$/, "");
     const optional = line.kind === "optional";
@@ -115,6 +122,28 @@ function quoteLineMarks(doc: PricedOrderDocument, t: Texts) {
   });
 }
 
+const intervalText = (value: string, t: Texts) => {
+  const { weeks, months } = recurrenceParts(value);
+  return t.recurring.interval(weeks, months);
+};
+
+/** Eigener Summenblock der laufenden Positionen (#4218); null ohne */
+function recurringPdfData(doc: PricedOrderDocument, t: Texts) {
+  const recurring = doc.recurring;
+  if (!recurring) return null;
+  const lines = doc.lines.filter((l) => l.recurring);
+  const { totalRows, included, grossLabel } = documentPdfData({ ...doc, lines, totals: recurring.totals, discount: undefined }, t);
+  const notice = recurring.noticePeriod ? recurrenceParts(recurring.noticePeriod) : null;
+  const term = [recurring.minTermMonths ? t.recurring.minTerm(recurring.minTermMonths) : null, notice ? t.recurring.notice(notice.weeks, notice.months) : null];
+  const title = t.recurring.title(intervalText(recurring.interval, t));
+  return {
+    title,
+    rows: [...totalRows, ...(included?.rows ?? [])],
+    gross: { label: grossLabel(t.totalGross), value: t.money(recurring.totals.gross) },
+    term: term.filter(Boolean).join(", ") || null,
+  };
+}
+
 /** Angebot ohne Gültigkeit und Schlusssatz: was Angebot und Auftragsbestätigung gemeinsam haben */
 export type PricedOrderDocument = Omit<QuoteDocument, "validUntil" | "closingText">;
 
@@ -122,10 +151,11 @@ export type PricedOrderDocument = Omit<QuoteDocument, "validUntil" | "closingTex
 export function pricedOrderPdfData(doc: PricedOrderDocument) {
   const t = texts(doc.language, doc.currency);
   // Summen und Gesamtrabatt nur aus den Positionen, die zählen; gezeigt werden alle
-  const counted = doc.lines.filter((l) => !l.kind);
+  const counts = (l: QuoteDocumentLine) => !l.kind && !l.recurring;
+  const counted = doc.lines.filter(counts);
   const { totalRows, included, grossLabel, ...body } = documentPdfData({ ...doc, lines: counted }, t);
   // Zwischensummen zählen wie die Angebotssumme nur die Hauptpositionen (#2084)
-  const { lines: all, hideVatColumn } = documentPdfData(doc, t, true, (line) => !line.kind);
+  const { lines: all, hideVatColumn } = documentPdfData(doc, t, true, counts);
   const marks = quoteLineMarks(doc, t);
   return {
     ...body,
@@ -135,6 +165,7 @@ export function pricedOrderPdfData(doc: PricedOrderDocument) {
     plan: planPdfData(doc, t),
     reference: null,
     totals: { rows: totalRows, gross: { label: grossLabel(t.quoteTotal), value: t.money(doc.totals.gross) }, included },
+    recurring: recurringPdfData(doc, t),
     totalAmount: doc.totals.gross,
   };
 }
@@ -146,6 +177,8 @@ export function quotePdfData(doc: QuoteDocument) {
   const { namen } = positionsbilder(doc.lines);
   return {
     ...body,
+    // Nur laufende Positionen (#4218): keine Angebotssumme über 0,00 €
+    totals: doc.recurring && doc.lines.every((l) => l.kind || l.recurring) ? null : body.totals,
     lines: body.lines.map((line, i) => (namen[i] ? { ...line, image: namen[i] } : line)),
     docTitle: `${t.titles.angebot} ${doc.number}`,
     title: t.titles.angebot,

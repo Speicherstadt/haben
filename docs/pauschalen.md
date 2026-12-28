@@ -86,7 +86,7 @@ Ein Beleg ohne Zahlung steht ohne Datum im Block „Ohne Zahlung“ und zählt i
 
 Zahlt jemand denselben Beleg in Raten über mehrere Kalenderjahre, führt jedes Jahresblatt den Stand des vorigen fort: Die Blätter ergeben zusammen in jeder Spalte den Beleg, und jede Rate steht mit dem Betrag darin, mit dem sie in der Anlage EÜR zählt.
 
-Ein [Nachlass eines Dritten](bank.md#nachlass-eines-dritten) steht als eigene Zeile mit negativem Betrag und ohne Umsatzsteuer am Tag der Ausbuchung: Er mindert den Aufwand, die Umsatzsteuer des Belegs bleibt.
+Ein [Nachlass eines Dritten](bank-skonto.md#nachlass-eines-dritten) steht als eigene Zeile mit negativem Betrag und ohne Umsatzsteuer am Tag der Ausbuchung: Er mindert den Aufwand, die Umsatzsteuer des Belegs bleibt.
 
 Die Spalten je Zeile sind **Zahlungsdatum**, **ID**, **Buchung**, **Betr. netto**, **USt betr.**, **Betr. brutto**, **Privat brutto** und **Gesamt**. „USt betr.“ ist die Umsatzsteuer auf den betrieblichen Anteil, nicht der abziehbare Teil; „Betr. brutto“ ist Netto plus USt, „Privat brutto“ die Entnahme brutto, „Gesamt“ beides zusammen.
 
@@ -100,7 +100,7 @@ Der **USt-Hinweis** unter der Jahresübersicht sagt, was die Spalte „USt betr.
 
 Der Umfang der Aufstellung zitiert das Gesetz: Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“. Den Block „Ohne Zahlung“ nennt er nur, wenn es Belege ohne Zahlung gibt. Den Abschluss bildet der Satz „Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.“
 
-Die **Bezeichnung** einer Zeile kommt aus der ersten nicht-leeren Beschreibung der Arbeitszimmer-Positionen der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“. Die Beschreibung beschriftet die Gruppe je Satz und Kostenstelle; die Gruppen entstehen aus Satz und Kostenstelle, nicht aus der Beschreibung. Feld und Platzhalter stehen unter [Dauerbelege › Platzhalter](belege.md#platzhalter).
+Die **Bezeichnung** einer Zeile kommt aus der ersten nicht-leeren Beschreibung der Arbeitszimmer-Positionen der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“. Die Beschreibung beschriftet die Gruppe je Satz und Kostenstelle; die Gruppen entstehen aus Satz und Kostenstelle, nicht aus der Beschreibung. Feld und Platzhalter stehen unter [Dauerbelege › Platzhalter](belege-dauerbelege.md#platzhalter).
 
 Für einen Abrechnungsbeleg über gemischte Kostenarten (Betriebskosten und Heizung) richtet sich die Bezeichnung der Buchung nicht nach einer einzelnen Kostenposition — deren Reihenfolge stammt aus der Auslesung: Die Buchung trägt den Saldo und heißt nach seiner Richtung „Gutschrift Betriebskosten und Heizung“ bei negativem, „Nachzahlung Betriebskosten und Heizung“ bei positivem Saldo. Fehlt der Saldo, entscheidet das Vorzeichen des Betrags; bei 0 bleibt die erste Positionsbeschreibung stehen.
 

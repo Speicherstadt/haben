@@ -195,7 +195,7 @@ export function DauerbelegTermine({
           label={isNew ? "Erster Beleg am" : "Nächster Beleg am"}
           className="ek-halb"
           error={error("nextDate")}
-          // Die folgenden Termine nennt die Seitenspalte; verpasste legt Haben mit ihrem Datum an (docs/belege.md)
+          // Die folgenden Termine nennt die Seitenspalte; verpasste legt Haben mit ihrem Datum an (docs/belege-dauerbelege.md)
           hint="Belegdatum, etwa der Zahlungsbeginn laut Vertrag. Verpasste Termine holt Haben nach."
         >
           {(control) => (

@@ -1768,6 +1768,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    trennt. Art.-Nr., Beschreibung, Zahlen und Meldungen beginnen so an der Kante der Zeile und haben die
    ganze Breite; eine Alternative rückt um --einzug ein. In Serie und Auftragsbestätigung steht der Kopf noch in der Reihe */
 .positionen-beleg-rahmen { --einzug: 24px; }
+.positionen-laufend { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .positionen-beleg-rahmen .line-row.line-alternative { position: relative; margin-left: var(--einzug); }
 /* Haarlinie unter der Mitte des Griffs, von der Hauptposition durch alle ihre Alternativen: zeigt, was zu ihr gehört (#355).
    Sie reicht über den Abstand im Block (12 px) bis an die Zeile davor */

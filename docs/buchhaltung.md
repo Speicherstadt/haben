@@ -121,8 +121,8 @@ Voranmeldung und EÜR rechnen aus dem Journal. Statt sie ein zweites Mal aus Rec
 Nicht verglichen werden:
 
 - **Buchungen des Anlagenverzeichnisses und der Privatanteil laut Fahrtenbuch in der Verprobung.** Dort weicht die Bemessungsgrundlage der Umsatzsteuer auf die Privatnutzung oft von der Entnahme ab, etwa bei Hybrid- und Elektroautos; die Erlöszeile trägt dann keinen Steuerschlüssel.
-- **§ 13b, ein [eigener Steuersatz](belege.md#eigener-steuersatz) und Einfuhrumsatzsteuer in der Verprobung.** Der Schlüssel bei § 13b und `VStAndere` nennen keinen Satz, der Bescheid des Zolls nennt die Steuer, keine Bemessungsgrundlage. Beides prüft „Vorgang gegen Buchung“ gegen die Beträge des Belegs.
-- **Das Zwischenkonto** (SKR03 1548, SKR04 1434) einer [Gutschrift „erstattet bereits Bezahltes“](belege.md#gutschrift-für-schon-bezahltes) und eines Belegs mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), auch mit der Vorsteuer nach § 13b ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), in der Verprobung der Vorsteuer: Die Verprobung lässt Buchungen mit diesem Konto aus.
+- **§ 13b, ein [eigener Steuersatz](belege-betraege.md#eigener-steuersatz) und Einfuhrumsatzsteuer in der Verprobung.** Der Schlüssel bei § 13b und `VStAndere` nennen keinen Satz, der Bescheid des Zolls nennt die Steuer, keine Bemessungsgrundlage. Beides prüft „Vorgang gegen Buchung“ gegen die Beträge des Belegs.
+- **Das Zwischenkonto** (SKR03 1548, SKR04 1434) einer [Gutschrift „erstattet bereits Bezahltes“](belege-buchen.md#gutschrift-für-schon-bezahltes) und eines Belegs mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), auch mit der Vorsteuer nach § 13b ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), in der Verprobung der Vorsteuer: Die Verprobung lässt Buchungen mit diesem Konto aus.
 - **Die [Umbuchung der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) in der Verprobung.** Sie meldet keinen Umsatz, die Steuer darin hat keine Bemessungsgrundlage.
 - **Abschlags- und Schlussrechnungen, Rechnungen im Bilanzverfahren, aus Lexoffice übernommene Rechnungen und Belege** bei Rechnung bzw. Vorgang gegen Buchung: Ihre Buchungen rechnen Anzahlungen gegen bzw. stehen gegen den Saldenvortrag. Bei erledigten Ist-Rechnungen außerdem Rechnungen mit Korrektur oder Verrechnung; Zuordnungen auf privaten Konten, Kassenzeilen aus dem Datenimport und Belege, die die heutige Buchungslogik nicht mehr annimmt (eine später verschärfte Regel). Bei Verrechnung vergleicht der Abgleich davon nur, was oben in der Tabelle steht, bei Rechnungen aus Lexoffice auch die fällige Umsatzsteuer nicht.
 - **Private, ausgeschlossene Bankkonten und Zahlungsdienstleister** sowie Auszüge und Abrufe ohne Salden (manche CSV, manche Banken über FinTS, die API von Vivid) beim Abgleich der Bank.
@@ -174,7 +174,7 @@ Steuerzeitpunkt und Leistungsjahr nach einem Verfahrenswechsel folgen weiterhin 
 
 Haben bucht nach SKR03 oder SKR04.
 
-Ein Wechsel zum Jahreswechsel gilt nur für künftige Buchungen. Ein noch offenes Zwischenkonto (SKR03 1548, SKR04 1434) einer [Gutschrift „erstattet bereits Bezahltes“](belege.md#gutschrift-für-schon-bezahltes) oder einer Vorsteuer, deren Umbuchung auf ihren Tag im neuen Jahr wartet ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), bei § 13b auch SKR03 1725 / SKR04 3865, zieht nicht mit: Der Altsaldo bleibt im alten Rahmen stehen, die Umbuchung bucht im neuen Rahmen (bei der Vorsteuer etwa 1406 an 1434, bei der Gutschrift 1434 an 1406) und findet den geparkten Betrag trotzdem, ohne ihn ein zweites Mal umzubuchen.
+Ein Wechsel zum Jahreswechsel gilt nur für künftige Buchungen. Ein noch offenes Zwischenkonto (SKR03 1548, SKR04 1434) einer [Gutschrift „erstattet bereits Bezahltes“](belege-buchen.md#gutschrift-für-schon-bezahltes) oder einer Vorsteuer, deren Umbuchung auf ihren Tag im neuen Jahr wartet ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), bei § 13b auch SKR03 1725 / SKR04 3865, zieht nicht mit: Der Altsaldo bleibt im alten Rahmen stehen, die Umbuchung bucht im neuen Rahmen (bei der Vorsteuer etwa 1406 an 1434, bei der Gutschrift 1434 an 1406) und findet den geparkten Betrag trotzdem, ohne ihn ein zweites Mal umzubuchen.
 
 > [!IMPORTANT]
 > Die Konten sind sorgfältig gewählt, aber nicht von einer Steuerberatung abgenommen. Sie sollten vor dem Echtbetrieb mit der Steuerberatung abgeglichen werden, besonders wenn diese mit den Daten weiterarbeitet.
@@ -193,7 +193,7 @@ DATEV gibt SKR03 und SKR04 jedes Jahr neu heraus; Konten kommen dazu, andere fal
 | [Arbeitszimmer-Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale) | 4288 | 6348 | ab 2023 |
 | Erlöse als Kleinunternehmer § 19 UStG | 8195 | 4185 | bis 2024 |
 | | 8192 | 4184 | ab 2025 |
-| Vorsteuer 16 % und 5 % (2. Halbjahr 2020, [Eigener Steuersatz](belege.md#eigener-steuersatz)) | 1575 / 1568 | 1405 / 1403 | bis 2023 |
+| Vorsteuer 16 % und 5 % (2. Halbjahr 2020, [Eigener Steuersatz](belege-betraege.md#eigener-steuersatz)) | 1575 / 1568 | 1405 / 1403 | bis 2023 |
 | | 1570 | 1400 | ab 2024 |
 
 Quellen: DATEV, [Programmänderungen zum Kontenrahmen 2025](https://apps.datev.de/myupdates/product-change/details/rel.1037625.productversion_i20241002140543480010133), [Kontenerläuterung zu 8195 bzw. 4185](https://wissensplattform.apps.datev.de/research/document/5360713), [Dok.-Nr. 1029365](https://apps.datev.de/knowledge/help/documents/1029365) (Kap. 4.1, Konten für 16 % und 5 %).
@@ -211,7 +211,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 
 | Zweck | SKR03 | SKR04 |
 | --- | --- | --- |
-| Bank (alle Bankkonten ohne eigenes [Sachkonto](bank.md#sachkonto)) | 1200 | 1800 |
+| Bank (alle Bankkonten ohne eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto)) | 1200 | 1800 |
 | Weitere Bankkonten, je Bankkonto wählbar | 1201–1288 | 1801–1888 |
 | Kasse ([Kassenbuch](kasse.md)) | 1000 | 1600 |
 | Forderungen aus Lieferungen und Leistungen | 1400 | 1200 |
@@ -235,25 +235,25 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Umsatzsteuer nicht fällig 7 % | 1761 | 3811 |
 | Vorsteuer 19 % | 1576 | 1406 |
 | Vorsteuer 7 % | 1571 | 1401 |
-| Abziehbare Vorsteuer: [eigener Steuersatz](belege.md#eigener-steuersatz), ab Buchungsjahr 2024 auch 16 % und 5 % | 1570 | 1400 |
+| Abziehbare Vorsteuer: [eigener Steuersatz](belege-betraege.md#eigener-steuersatz), ab Buchungsjahr 2024 auch 16 % und 5 % | 1570 | 1400 |
 | Vorsteuer 16 % / 5 % (2. Halbjahr 2020), bis Buchungsjahr 2023 | 1575 / 1568 | 1405 / 1403 |
 | Umsatzsteuer nach § 13b UStG bzw. Vorsteuer daraus (Leistungsempfänger) | 1787 bzw. 1577 | 3837 bzw. 1407 |
 | Umsatzsteuer aus innergemeinschaftlichem Erwerb 19 % / 7 % | 1774 / 1772 | 3804 / 3802 |
 | Abziehbare Vorsteuer aus innergemeinschaftlichem Erwerb 19 % / 7 % | 1574 / 1572 | 1404 / 1402 |
 | Umsatzsteuer-Vorauszahlungen | 1780 | 3820 |
 | Sondervorauszahlung bei [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) (Umsatzsteuer-Vorauszahlung 1/11) | 1781 | 3830 |
-| Umsatzsteuerverbindlichkeiten Vorjahr bzw. frühere Jahre ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen)) | 1790 bzw. 1791 | 3841 bzw. 3845 |
+| Umsatzsteuerverbindlichkeiten Vorjahr bzw. frühere Jahre ([Steuerzahlungen](bank-steuern-darlehen.md)) | 1790 bzw. 1791 | 3841 bzw. 3845 |
 | Privatentnahmen | 1800 | 2100 |
 | Privatsteuern (Einkommen-, Kirchensteuer, Soli des Inhabers vom Geschäftskonto) | 1810 | 2150 |
 | Privateinlagen | 1890 | 2180 |
 | Gesellschafter-Verrechnungskonto (nur GmbH, UG): Verbindlichkeiten gegenüber Gesellschaftern | 0730 | 3510 |
 | Einbehaltene Kapitalertragsteuer, Soli und Kirchensteuer auf [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) (nur GmbH, UG) | 1746 | 3760 |
 | Geldtransit | 1360 | 1460 |
-| Verrechnungskonten der Zahlungsdienstleister (PayPal, Stripe, eBay …) und [Kreditkarten](bank.md#kreditkarte) | 1361–1369 | 1461–1469 |
-| Kreditkartenabrechnung, wenn eine [Karte](bank.md#kreditkarte) sie nutzt | 1730 | 3610 |
+| Verrechnungskonten der Zahlungsdienstleister (PayPal, Stripe, eBay …) und [Kreditkarten](bank-kreditkarte.md) | 1361–1369 | 1461–1469 |
+| Kreditkartenabrechnung, wenn eine [Karte](bank-kreditkarte.md) sie nutzt | 1730 | 3610 |
 | Nebenkosten des Geldverkehrs | 4970 | 6855 |
-| Versicherungsentschädigungen und Schadenersatzleistungen ([nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen)) | 2742 | 4970 |
-| [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback, [Spende und Zuschuss](bank.md#spende-und-zuschuss) | 8603 | 4830 |
+| Versicherungsentschädigungen und Schadenersatzleistungen ([nicht steuerbare Einnahme](bank-kategorie.md)) | 2742 | 4970 |
+| [Sonstige betriebliche Erträge](bank-kategorie.md), auch Karten-Cashback, [Spende und Zuschuss](bank-kategorie.md#spende-und-zuschuss) | 8603 | 4830 |
 | Gewährte Skonti | 8730 | 4730 |
 | Erhaltene Skonti | 3730 | 5730 |
 | Forderungsverluste | 2400 | 6930 |
@@ -341,11 +341,11 @@ Eine Nummer, die Haben nur für die Hinzurechnung der Gewerbesteuer und die E-Bi
 
 Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege, Dauerbelege, Rechnungen und Darlehen darauf behalten es. **Löschen** geht nur, solange kein Beleg, kein Dauerbeleg, keine Rechnungsposition, kein Darlehen, keine Bankzuordnung und keine Buchung darauf zeigt.
 
-Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe oder Einnahme ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Steuer und Gegenbuchung bleiben wie bei der Kategorie.
+Im [Bankabgleich](bank-kategorie.md) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe oder Einnahme ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Steuer und Gegenbuchung bleiben wie bei der Kategorie.
 
 In den Listen der Belege und Dauerbelege steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
 
-Am [Dauerbeleg](belege.md#dauerbelege) wählst du es genauso an der Position; jeder Beleg zum Termin trägt es dann schon.
+Am [Dauerbeleg](belege-dauerbelege.md) wählst du es genauso an der Position; jeder Beleg zum Termin trägt es dann schon.
 
 Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Ein Dauerbeleg legt seine Belege danach nur mit der Kategorie an, bis du an der Position ein Konto des neuen Kontenrahmens wählst; beim Öffnen weist Haben darauf hin, bis du gespeichert hast.
 
@@ -374,7 +374,7 @@ Damit trennst du etwa die Zinsen je Bank oder das Haushaltsgeld von den übrigen
 
 | Elternkategorie | SKR03 | SKR04 | Wo du es wählst |
 | --- | --- | --- | --- |
-| Zinsen für kurzfristige Verbindlichkeiten | 2100 bis 2101, 2118 | 7300 bis 7301, 7318 | [Darlehen](bank-steuern-darlehen.md#darlehen) für den laufenden Betrieb mit Restlaufzeit bis 1 Jahr, Bank: Verzugszinsen an Lieferanten |
+| Zinsen für kurzfristige Verbindlichkeiten | 2100 bis 2101, 2118 | 7300 bis 7301, 7318 | [Darlehen](bank-darlehen.md) für den laufenden Betrieb mit Restlaufzeit bis 1 Jahr, Bank: Verzugszinsen an Lieferanten |
 | Zinsen für langfristige Verbindlichkeiten | 2100 bis 2101, 2121 bis 2122 | 7300 bis 7301, 7321 bis 7322 | übrige Darlehen für den laufenden Betrieb, auch ohne Angabe der Restlaufzeit |
 | Zinserträge | 2651 bis 2652, 2680 bis 2681 | 7101 bis 7102, 7110 bis 7114, 7120 bis 7128 | Bank: Zinserträge |
 | Privatentnahmen | 1801 bis 1809 | 2101 bis 2129 | Bank: Privat, bei einem Ausgang |
@@ -400,7 +400,7 @@ Bei einer Rechnung über 119 € mit 19 % Vorsteuer ergeben 60 € und 40 € ne
 Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenbuchung übernimmt die Kennungen ihrer ursprünglichen Buchung.
 
 Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Beide Felder stehen auch im [Anlagenformular](anlagen.md#so-gehst-du-vor) zur Verfügung. Beim Anlegen aus einem Eingangsbeleg übernimmt die Anlage die Zuordnung der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
-Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) und bei [Bareinnahmen ohne Rechnung](kasse.md#bareinnahme-ohne-rechnung) stehen ebenfalls KOST1 und KOST2 zur Wahl.
+Bei [Direktbuchungen im Bankabgleich](bank-direkt-buchen.md) und bei [Bareinnahmen ohne Rechnung](kasse.md#bareinnahme-ohne-rechnung) stehen ebenfalls KOST1 und KOST2 zur Wahl.
 Bei [Pauschalen](pauschalen.md#buchung-und-storno) steht nur KOST1 zur Wahl.
 
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
@@ -409,7 +409,7 @@ Ein Storno scheitert daran nicht: Rechnung und Korrekturen nimmt Haben einzeln z
 
 Bei [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem) wählst du KOST1 und KOST2 beim Übernehmen einmal für die ganze Rechnung.
 
-Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank.md#direkt-buchen) und Bareinnahme ohne Rechnung tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei Bilanzierung bleibt die Steuer aus [Anzahlungsanforderungen vor Leistung](#anzahlungen-vor-leistung) ohne Kostenstelle, die aus einer [Vorauszahlung auf eine normale Rechnung](rechnungen.md#vorauszahlung-auf-normale-rechnungen) nicht. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
+Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank-direkt-buchen.md) und Bareinnahme ohne Rechnung tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei Bilanzierung bleibt die Steuer aus [Anzahlungsanforderungen vor Leistung](#anzahlungen-vor-leistung) ohne Kostenstelle, die aus einer [Vorauszahlung auf eine normale Rechnung](rechnungen.md#vorauszahlung-auf-normale-rechnungen) nicht. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
 
 Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen nur die Steuerzeilen und Bemessungsgrundlagen ohne Betrag nach denselben Erlösen, ebenso die Umsatzsteuer erhaltener Anzahlungen mit festgeschriebener Schlussrechnung. Eine verrechnete Korrektur mindert die Erlöse um ihre eigenen, bei Skonto und Forderungsausfall auch eine offene oder erstattete. Bucht eine Zahlung nach einer erstatteten Korrektur den Rest im selben Schritt aus, trägt sie je KOST1, was danach übrig ist. Erlösschmälerung, Forderungsverlust und Kursdifferenz tragen keine KOST1. So steht „Umsatzsteuer nicht fällig“ je KOST1 nach der vollen Zahlung auf 0.
 
@@ -489,7 +489,7 @@ Wähle **Sammelposten** beim Anlegen ausdrücklich aus. Eine vorhandene `9` ohne
 
 Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im selben Feld nicht erneut vergeben. Ist eine Standardkennung belegt, vereinbare mit der Kanzlei eine freie Kennung, etwa `KULTUR`. Eine Standardkennung kannst du ohne Zuordnung oder mit der Zuordnung aus der Tabelle anlegen.
 
-Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOST1 mit Sphäre, auch der Sammelposten zählt. Geprüft wird beim Festschreiben von eigenen Rechnungen, beim Übernehmen von [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem), beim Buchen von Eingangsbelegen, bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) samt Gebühren und bei [Bareinnahmen ohne Rechnung](kasse.md#bareinnahme-ohne-rechnung). Die Auswahllisten nennen die Sphäre unter dem Namen der Kostenstelle. Bestandskonten brauchen keine Sphäre, auch **Hardware** und Anlagegüter nicht. KOST2 bleibt frei für Projekte.
+Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOST1 mit Sphäre, auch der Sammelposten zählt. Geprüft wird beim Festschreiben von eigenen Rechnungen, beim Übernehmen von [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem), beim Buchen von Eingangsbelegen, bei [Direktbuchungen im Bankabgleich](bank-direkt-buchen.md) samt Gebühren und bei [Bareinnahmen ohne Rechnung](kasse.md#bareinnahme-ohne-rechnung). Die Auswahllisten nennen die Sphäre unter dem Namen der Kostenstelle. Bestandskonten brauchen keine Sphäre, auch **Hardware** und Anlagegüter nicht. KOST2 bleibt frei für Projekte.
 
 - **Schlussrechnung:** Die KOST1 steht an den Leistungen, Anzahlungen und ihre Abzüge brauchen keine.
 - **Korrektur:** Fehlt auf der ursprünglichen Rechnung bei einer Erlösposition die Sphäre, darf auch die Korrektur ohne bleiben. Sonst stünde nur die Minderung in einer Sphäre. Positionen mit Nettobetrag null und Anzahlungsabzüge zählen dabei nicht mit.
@@ -498,9 +498,9 @@ Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOS
 
 Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 
-- Darlehenszinsen und -gebühren ohne KOST1 ([Darlehen](bank-steuern-darlehen.md#darlehen));
+- Darlehenszinsen und -gebühren ohne KOST1 ([Darlehen](bank-darlehen.md));
 - Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
-- Skonto, Forderungsausfall und andere Ausbuchungen; nur ein [Nachlass eines Dritten](bank.md#nachlass-eines-dritten) folgt der KOST1 des Belegs;
+- Skonto, Forderungsausfall und andere Ausbuchungen; nur ein [Nachlass eines Dritten](bank-skonto.md#nachlass-eines-dritten) folgt der KOST1 des Belegs;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
 - Löhne und manuelle Buchungen ohne KOST1;
 - Korrekturen aus einem Fremdsystem zu Rechnungen vor dem Start.
@@ -541,7 +541,7 @@ Am Betrieb trägst du über **Bearbeiten** im Abschnitt **Eigene Steuernummer un
 
 Wie Haben beide in der Anlage EÜR übermittelt, steht unter [Mehrere Betriebe](jahreserklaerung.md#mehrere-betriebe). Die Steuernummer am Betrieb hat kein Gültigkeitsjahr: Haben setzt sie auch für Jahre ein, bevor das Finanzamt sie vergeben hat. Gibst du ein solches Jahr ab, prüfe vorher, unter welcher Steuernummer der Betrieb damals geführt wurde.
 
-Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen, in der Vorsteuervorschau des Belegs und unter [Verträge](auswertungen.md#verträge); die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug).
+Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen, in der Vorsteuervorschau des Belegs und unter [Verträge](auswertungen.md#verträge); die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege-buchen.md#anteiliger-vorsteuerabzug).
 
 Für den [Investitionsabzugsbetrag](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) gilt § 7g EStG je Betrieb.
 
@@ -611,7 +611,7 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 | `VSt19` | 19 % | 66 | Vorsteuer 19 % |
 | `VSt7` | 7 % | 66 | Vorsteuer 7 % |
 | `VSt16` / `VSt5` | 16 % / 5 % | 66 | Vorsteuer 16 % und 5 % im 2. Halbjahr 2020 (§ 28 UStG) |
-| `VStAndere` | 0,01 bis 25 % | 66 | Vorsteuer zu einem [eigenen Steuersatz](belege.md#eigener-steuersatz), etwa dem Durchschnittssatz nach § 24 UStG |
+| `VStAndere` | 0,01 bis 25 % | 66 | Vorsteuer zu einem [eigenen Steuersatz](belege-betraege.md#eigener-steuersatz), etwa dem Durchschnittssatz nach § 24 UStG |
 | `keineVSt` | 0 % | – | Ohne Vorsteuer, auch für Belege ohne Vorsteuerabzug |
 | `IGL` | 0 % | 41 | Steuerfreie innergemeinschaftliche Lieferung |
 | `Ausfuhr` | 0 % | 43 (wie Kz 48) | Steuerfreie Ausfuhrlieferung |
@@ -652,7 +652,7 @@ Gegenbuchungen, etwa nach der Aufhebung einer Zuordnung oder dem Storno eines Be
 
 Gebucht wird über Rechnungen, Belege, Bank, Kasse, Anlagen, Pauschalen, Ausbuchungen und Lohnabrechnungen; mit [manuellen Buchungen](#manuelle-und-freie-buchungen); in einer GmbH oder UG zusätzlich mit der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) und [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug). Ein Klick auf eine Kontonummer öffnet das Kontenblatt des Monats.
 
-Hat ein Konto aus **Bank** ein eigenes [Sachkonto](bank.md#sachkonto), ein Verrechnungskonto oder die [Kreditkartenabrechnung](bank.md#kreditkarte), steht sein Name hinter der Bezeichnung, etwa „1201 Bank (Rücklage)“: in Buchungen, Saldenliste, Kontenblatt, bei der manuellen Buchung und in der Schnellsuche, nach dem Umbenennen auch an alten Buchungen. Die Bank 1200 bzw. 1800, CSV und DATEV-Export bleiben ohne Namen. Ein [ausgeschlossenes Konto](bank.md#fremdes-konto-ausschließen) behält seinen Namen, wenn aufgehobene Buchungen von ihm im Journal stehen.
+Hat ein Konto aus **Bank** ein eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto), ein Verrechnungskonto oder die [Kreditkartenabrechnung](bank-kreditkarte.md), steht sein Name hinter der Bezeichnung, etwa „1201 Bank (Rücklage)“: in Buchungen, Saldenliste, Kontenblatt, bei der manuellen Buchung und in der Schnellsuche, nach dem Umbenennen auch an alten Buchungen. Die Bank 1200 bzw. 1800, CSV und DATEV-Export bleiben ohne Namen. Ein [ausgeschlossenes Konto](bank-konto-entfernen.md#fremdes-konto-ausschließen) behält seinen Namen, wenn aufgehobene Buchungen von ihm im Journal stehen.
 
 ## Manuelle und freie Buchungen
 
@@ -751,8 +751,8 @@ Dasselbe Journal steht im [Jahresexport](exporte.md#jahresexport) als `buchungen
 
 - Gebäude
 - Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen (mit dem Privatfahrzeug gibt es die [Entfernungspauschale](pauschalen.md#wege-zwischen-wohnung-und-betriebsstätte)); Sachentnahmen nur als [freie Buchung](#manuelle-und-freie-buchungen), nicht als Kleinunternehmer
-- Dreiecksgeschäfte, Konsignationslager und innergemeinschaftliches Verbringen; Einfuhrumsatzsteuer nur aus dem Bescheid des Zolls als Beleg ([Belege](belege-ausland.md#einfuhrumsatzsteuer)); innergemeinschaftliche Lieferungen und Erwerbe nur mit den Grenzen unter [Rechnungen](rechnungen.md#grenzen) und [Belege aus dem Ausland](belege-ausland.md#grenzen); § 13b als Leistungsempfänger nur für sonstige Leistungen ausländischer Unternehmer
-- Lohn nur aus der [Lohnabrechnung](lohn.md#buchung), mit deren Grenzen (keine Sachbezüge, kein Zuschuss zur privaten Krankenversicherung, keine Beiträge zur Berufsgenossenschaft); Fremdwährung nur für Belege und Rechnungen (siehe [Belege](belege-ausland.md#fremdwährung) und [Rechnungen](rechnungen.md#rechnungen-in-fremdwährung)), nicht für Bank- und Verrechnungskonten
+- Dreiecksgeschäfte, Konsignationslager und innergemeinschaftliches Verbringen; Einfuhrumsatzsteuer nur aus dem Bescheid des Zolls als Beleg ([Belege](belege-einfuhr.md)); innergemeinschaftliche Lieferungen und Erwerbe nur mit den Grenzen unter [Rechnungen](rechnungen.md#grenzen) und [Belege aus dem Ausland](belege-ausland.md#grenzen); § 13b als Leistungsempfänger nur für sonstige Leistungen ausländischer Unternehmer
+- Lohn nur aus der [Lohnabrechnung](lohn.md#buchung), mit deren Grenzen (keine Sachbezüge, kein Zuschuss zur privaten Krankenversicherung, keine Beiträge zur Berufsgenossenschaft); Fremdwährung nur für Belege und Rechnungen (siehe [Belege](belege-fremdwaehrung.md) und [Rechnungen](rechnungen.md#rechnungen-in-fremdwährung)), nicht für Bank- und Verrechnungskonten
 - Im Einzelunternehmen Abschlussbuchungen und Saldenvorträge zum Jahreswechsel (außer für übernommene offene Posten); in GmbH und UG trägt Haben die Salden [vor](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), einzelne Abschlussbuchungen lassen sich [manuell](#manuelle-und-freie-buchungen) erfassen
 
 > [!NOTE]

@@ -111,7 +111,7 @@ async function pruefeVerrechnung(
     if (d.status !== "gebucht") throw new SettlementError(`Beleg ${d.documentDate ?? ""} ist nicht gebucht.`);
     if (d.payment !== "bank") throw new SettlementError(`Beleg ${d.documentDate ?? ""} läuft nicht über die Bank und hat keinen offenen Posten.`);
   }
-  // Eine Gutschrift gleicht nur Belege desselben Lieferanten aus (docs/belege-bezahlen.md); die Kandidatenliste filtert danach,
+  // Eine Gutschrift gleicht nur Belege desselben Lieferanten aus (docs/belege-verrechnen.md); die Kandidatenliste filtert danach,
   // der Server muss es selbst prüfen.
   const nameA = lieferant(a.supplier);
   const nameB = lieferant(b.supplier);

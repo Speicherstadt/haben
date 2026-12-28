@@ -10,7 +10,7 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
  * Formulars und verschwindet, sobald Datum, Betrag oder Lieferant nicht mehr passen. Nur ein Hinweis, keine Sperre.
  */
 
-const E_RECHNUNG_DOCS = "https://haben.app/belege.html#rechnungen-ohne-e-rechnung-ab-2027";
+const E_RECHNUNG_DOCS = "https://haben.app/belege-e-rechnung.html#rechnungen-ohne-e-rechnung-ab-2027";
 
 type Eingaben = Pick<
   DocumentFormState,

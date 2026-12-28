@@ -289,7 +289,7 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
   });
 
   it("auch eine einzelne Zahlung in abrechnung zählt als Zeitraum-Abrechnung (#3767)", () => {
-    // Die Grenze ist „mindestens ein nicht-null-Wert“ (docs/belege.md:288): eine nichtleere Zahlungsliste genügt,
+    // Die Grenze ist „mindestens ein nicht-null-Wert“ (docs/belege-vertraege.md): eine nichtleere Zahlungsliste genügt,
     // auch wenn der Rechenweg ohne Aufwand keinen Betrag bildet.
     const einordnung = belegEinordnung({
       keinBeleg: false,
@@ -321,7 +321,7 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
   });
 
   it("eine Zeitraum-Abrechnung ohne eigene Rechnungsnummer bleibt kein Beleg (#3767)", () => {
-    // Der Kein-Beleg-Pfad bleibt von der Ausnahme unberührt (docs/belege.md:294): Mit künftiger Forderung ist ein
+    // Der Kein-Beleg-Pfad bleibt von der Ausnahme unberührt (docs/belege-vertraege.md): Mit künftiger Forderung ist ein
     // Schreiben ohne eigene Nummer kein Beleg, auch wenn es einen Zeitraum abrechnet — und ebenso mit der
     // Vertragsnummer im Feld Rechnungsnummer.
     const ohneNummer = belegEinordnung({
@@ -344,7 +344,7 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
 
   it("eine Zeitraum-Abrechnung mit eigenem Kein-Beleg-Flag bleibt kein Beleg, auch mit eigener Rechnungsnummer (#3767)", () => {
     // Widersprüchliche KI-Antwort: gefüllte Abrechnung, aber das Dokument als Kein-Beleg eingestuft. Das Flag gilt
-    // unabhängig von der Rechnungsnummer (docs/belege.md:294); der Hinweis bleibt aus, weil das kein Beleg ist.
+    // unabhängig von der Rechnungsnummer (docs/belege-vertraege.md); der Hinweis bleibt aus, weil das kein Beleg ist.
     const einordnung = belegEinordnung({
       keinBeleg: true,
       kuenftigeForderung: false,

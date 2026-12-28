@@ -20,7 +20,12 @@ export const positionAus = (line: Omit<QuoteLine, "net">) => ({
 });
 
 /** Dieselbe Position für ein Angebot: dazu optional oder Alternative und das Bild des Artikels (#3342) */
-export const angebotspositionAus = (line: QuoteLine) => ({ ...positionAus(line), kind: line.kind, ...lineImage(line) });
+export const angebotspositionAus = (line: QuoteLine) => ({
+  ...positionAus(line),
+  kind: line.kind,
+  recurring: line.recurring ?? false,
+  ...lineImage(line),
+});
 
 /**
  * Eingabe des Editors aus einem gespeicherten Angebotsentwurf, wie die Seite /angebote/$id sie aufbaut. Grundlage für
@@ -51,6 +56,9 @@ export function quoteDraftInputOf(quote: Quote, lines: QuoteLine[]): QuoteDraftI
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
+    recurrence: quote.recurrence,
+    minTermMonths: quote.minTermMonths,
+    noticePeriod: quote.noticePeriod,
     lines: lines.map(angebotspositionAus),
   };
 }

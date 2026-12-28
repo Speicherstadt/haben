@@ -39,7 +39,7 @@ import { belegSaetze, uebernommenesMarkenprofil } from "./beleg-markenprofil.ts"
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
-import { orderCalculation, orderLines } from "./quote-calculation.ts";
+import { calcLines, orderCalculation, orderLines, recurringCalculation } from "./quote-calculation.ts";
 import { quoteDocumentFor } from "./quote-document.ts";
 import { angebotspositionAus, positionAus } from "./quote-draft-input.ts";
 import { lineImageFiles, withLineImages } from "./quote-images.ts";
@@ -108,11 +108,17 @@ export async function quoteIssues(id: string): Promise<string[]> {
   }
   issues.push(...buyerIssues(company.quoteNumberFormat, contact));
   if (lines.length === 0) issues.push("Keine Positionen");
-  if (quote.gross <= 0) issues.push("Angebotssumme muss positiv sein");
+  // Einmaliges und Laufendes je für sich (#4218); nur Laufendes: dann zählt allein dessen Summe
+  const laufend = lines.some((l) => l.recurring);
+  const einmalig = lines.some(countsInTotal);
+  if (quote.gross <= 0 && (einmalig || !laufend)) issues.push("Angebotssumme muss positiv sein");
+  if (laufend && recurringCalculation(calcLines(lines), quote.priceMode).totals.gross <= 0) issues.push("Summe der laufenden Positionen muss positiv sein");
+  if (quote.paymentPlan.length > 0 && !einmalig) issues.push("Ein Zahlungsplan gilt nur für einmalige Leistungen");
   const kindProblem = quoteLineKindProblem(lines);
   if (kindProblem) issues.push(kindProblem);
   // Nur die Positionen, die zur Summe zählen: Aus ihnen entsteht der Zahlungsplan (#516)
-  issues.push(...quoteCurrencyIssues(quote, lines.filter(countsInTotal), company));
+  const berechnet = lines.filter((l) => countsInTotal(l) || l.recurring);
+  issues.push(...quoteCurrencyIssues(quote, berechnet, company));
   const planIssue = planProblem(quote.paymentPlan, quote.priceMode === "brutto" ? quote.gross : quote.net);
   if (planIssue) issues.push(planIssue);
   return issues;
@@ -266,6 +272,9 @@ export async function quoteToInvoice(
     }
     const { lines: allLines, contact, choices } = (await getQuote(id, tx))!;
     const lines = withLineDetails(orderLines(allLines, choices), options.lineDetails ?? []);
+    if (lines.length === 0 && !options.extraLines?.length) {
+      throw new InvoiceError("Halte zuerst fest, welche optionalen Positionen der Kunde nimmt; laufende werden zur wiederkehrenden Rechnung.");
+    }
     const company = await loadCompany(tx);
     const planned = variant === "abschlag" && options.planLines ? await options.planLines(tx, locked, allLines, choices) : null;
     const advances =
@@ -362,6 +371,9 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
+    recurrence: quote.recurrence,
+    minTermMonths: quote.minTermMonths,
+    noticePeriod: quote.noticePeriod,
     lines: lines.map(angebotspositionAus),
   };
   const parsed = quoteDraftSchema.parse(input);

@@ -4,7 +4,7 @@ import { lineDiscountOf, lineLayoutOf } from "./invoice-document.ts";
 import { documentReferences } from "./order-references.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { isPartial, selectedLines, type SelectedQuantity } from "./confirmation-selection.ts";
-import { calcLines, orderLines, quoteCalculation } from "./quote-calculation.ts";
+import { calcLines, orderLines, quoteCalculation, recurringOnDocument } from "./quote-calculation.ts";
 import type { Quote, QuoteLine } from "./quote-draft-schema.ts";
 
 /**
@@ -50,11 +50,13 @@ export function quoteDocumentFor(
         net: calc.lineNets[i]!,
         ...lineDiscountOf(line),
         ...(line.kind ? { kind: line.kind } : {}),
+        ...(line.recurring ? { recurring: true } : {}),
         ...arbeitskostenImBeleg(arbeitskostenFelder(line)),
         ...lineLayoutOf(line),
       }),
     ),
     totals: calc.totals,
+    ...recurringOnDocument(calcLines(lines), quote.priceMode, quote),
     ...(discount ? { discount } : {}),
     ...(withPlan ? { paymentPlan: planSchedule(quote.paymentPlan, orderRateAmounts(calc.totals, quote.priceMode), quote.priceMode) } : {}),
     ...(quote.intro ? { intro: quote.intro } : {}),
