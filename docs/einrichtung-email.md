@@ -25,7 +25,7 @@ Für [Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen per E-
 
 **Gesendete Mails ablegen in Ordner** (nur SMTP): Trägst du einen Ordner ein, etwa „Gesendet“, legt Haben jede gesendete Mail mit Anhängen per IMAP dort ab (Port 993, Zugang wie bei SMTP); bei Gmail und Microsoft 365 passiert das von selbst. Der **IMAP-Server** ist leer der SMTP-Server mit „imap.“ statt „smtp.“. Scheitert die Ablage, ist die Mail trotzdem gesendet, und die zuletzt gesendeten Mails zeigen „gesendet, nicht abgelegt“ mit dem Grund.
 
-**Unzustellbare Rechnungen, Angebote und Mahnungen melden** (nur SMTP mit eigenem Zugang, ab Werk aus): siehe [Unzustellbare E-Mails](#unzustellbare-e-mails).
+**Unzustellbare Rechnungen, Angebote und Mahnungen melden** (ab Werk aus): siehe [Unzustellbare E-Mails](#unzustellbare-e-mails).
 
 In der Karte **E-Mail-Vorlagen** legst du Betreff und Text der E-Mails je Art und Sprache fest, auf Wunsch mehrere mit eigenem Namen zur Wahl beim Versand (siehe [Vorlagen](rechnungen.md#vorlagen)).
 
@@ -46,12 +46,12 @@ Das Versandformular zeigt vor dem Senden, was Haben anhängt, und die **Test-Mai
 Kommt eine E-Mail nicht an, schickt der Mailserver meist einen Zustellbericht an den Absender. Mit **Unzustellbare Rechnungen, Angebote und Mahnungen melden** sucht Haben stündlich danach und zeigt am Beleg und auf der Übersicht unter **Zu erledigen**, wen die Mail [nicht erreicht hat](rechnungen.md#nicht-zugestellt).
 
 - **Im Postfach ändert sich nichts.** Haben öffnet per IMAP (Port 993, Server und Zugang wie bei der Ablage) nur den Posteingang und nur zum Lesen, ungelesene Mails bleiben ungelesen. Von jeder neuen Mail liest es die Kopfzeile, die ihre Art nennt (`Content-Type`), und nur von Zustellberichten den Status und den Anfang der ursprünglichen Mail, in dem ihre Kennung steht. Berichte zu Mails, die nicht von Haben kommen, speichert es nicht.
-- **Ohne Meldung heißt nicht „angekommen“.** Nicht jeder Mailserver schickt einen Bericht. Haben erkennt außerdem nur maschinenlesbare Berichte (RFC 3464) im Posteingang, die höchstens 30 Tage alt sind, nicht im Spam-Ordner oder in einem Ordner, in den eine Regel sie verschiebt.
+- **Ohne Meldung heißt nicht „angekommen“.** Nicht jeder Mailserver schickt einen Bericht. Haben erkennt nur maschinenlesbare (RFC 3464), die die Kopfzeilen deiner Mail mitschicken und höchstens 30 Tage alt sind. Im Spam-Ordner oder in einem Ordner, in den eine Regel sie verschiebt, sucht es nicht.
 - **Verspätungen meldet Haben nicht**, erst den endgültigen Fehler.
 - **Der Bericht muss in diesem Postfach ankommen.** Er geht an die Adresse unter **Absender**, bei einer [Marke mit eigener Adresse](#absender-je-marke) an diese.
-- **Einige Versanddienste ersetzen die Kennung der Mail** (`Message-ID`), etwa Amazon SES. Dann findet Haben den Beleg nicht. E-Mails von vor dem Update auf diese Version kennt es auch nicht.
+- **Die Suche braucht ein Postfach**, das sich mit den Zugangsdaten des Versands öffnen lässt; ein reiner Versanddienst hat meist keines. Manche ersetzen auch die Kennung der Mail (`Message-ID`), etwa [Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/header-fields.html), dann findet Haben den Beleg nicht. E-Mails, die vor Einführung der Meldung hinausgingen, erkennt es nicht.
 
-Mit Microsoft 365 und beim [Zugang der Instanz](#zugang-der-instanz), dessen Postfach dem Betreiber gehört, gibt es die Suche nicht. Den letzten Lauf und seinen Fehler zeigt die Karte **E-Mail-Versand**.
+Mit Microsoft 365 und beim [Zugang der Instanz](#zugang-der-instanz), dessen Postfach dem Betreiber gehört, gibt es die Suche nicht. Wann die Suche zuletzt gelang und woran sie scheitert, zeigt die Karte **E-Mail-Versand**.
 
 ## Zugang der Instanz
 
