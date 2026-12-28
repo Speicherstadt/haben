@@ -9,7 +9,6 @@ export { archiveVehicle, createVehicle, listVehicles, updateVehicle, type Vehicl
 export { createTrip, reverseTrip, tripLog } from "./trips.ts";
 export { tripLogFile, type TripLogFile, tripLogsOfYear } from "./export.ts";
 export { type PrivateUseInput, type PrivateUsePostingInput, privateUsePostingSchema, privateUseSchema } from "./private-use-schema.ts";
-export type { PrivateUsePlan } from "./private-use.ts";
-export { bookPrivateUse, previewPrivateUse, reversePrivateUse } from "./private-use-posting.ts";
+export { bookPrivateUse, type PrivateUsePlan, previewPrivateUse, reversePrivateUse } from "./private-use-posting.ts";
 export { listPrivateUse, tripLogPostingsOfYear, tripLogPrivateUseByMonth } from "./private-use-lists.ts";
 export { type PrivateUseListEntry, type PrivateUseOverview, privateUseOverview } from "./private-use-overview.ts";

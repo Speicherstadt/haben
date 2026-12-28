@@ -34,7 +34,7 @@ const POSTING_COLUMNS = [
   "Leasing mit Vorsteuer",
   "Leasing ohne Vorsteuer",
   "AfA",
-  "Ansatz der Anschaffungskosten in %",
+  "Ansatz AfA und Leasing in %",
   "Anschaffungskosten für die Umsatzsteuer",
   "Entnahme",
   "Bemessungsgrundlage",

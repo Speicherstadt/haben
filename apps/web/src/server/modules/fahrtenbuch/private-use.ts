@@ -150,5 +150,3 @@ const difference = (a: PrivateUseMonth, b: PrivateUseMonth): PrivateUseMonth => 
   vatBase: a.vatBase - b.vatBase,
   vat: a.vat - b.vat,
 });
-
-export type PrivateUsePlan = Awaited<ReturnType<typeof privateUsePlan>>;

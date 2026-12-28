@@ -25,6 +25,7 @@ export async function previewPrivateUse(input: PrivateUseInput, today: string) {
   if (!vehicle) throw new TripLogError("Fahrzeug nicht gefunden.");
   return privateUsePlan(db, vehicle, values, today);
 }
+export type PrivateUsePlan = Awaited<ReturnType<typeof previewPrivateUse>>;
 
 /** Erlöse und Umsatzsteuer mit den Kostenstellen der Anlage, damit der Privatanteil in den Auswertungen zu ihrem Betrieb zählt */
 async function withCostCenters(tx: Tx, { assetId }: Vehicle, lines: readonly PostingLine[], privateAccount: string): Promise<PostingLine[]> {

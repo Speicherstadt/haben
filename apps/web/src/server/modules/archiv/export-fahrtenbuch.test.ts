@@ -1,4 +1,5 @@
 import { buildTripLogPdf } from "@haben/dokumente";
+import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeseAnfrage } from "../../lese-route.ts";
@@ -140,6 +141,12 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch als Datei (Postgres, #1092)", () 
       .split(/\r?\n/);
     expect(booked).toContain("2026;2026-04-30;Kombi;XX-HB 123;100;80;1000,00;0,00;0,00;0,00;0,00;100;0,00;200,00;200,00;38,00;Kontenliste April;nein;");
     expect(reversal).toContain(";-200,00;-200,00;-38,00;Kontenliste April;ja;");
+
+    const { exportYear } = await import("./export.ts");
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of exportYear(2026, new Date("2026-12-31T10:00:00Z"))) chunks.push(chunk);
+    const inArchive = unzipSync(Buffer.concat(chunks))["fahrtenbuch/privatanteil.csv"];
+    expect(new TextDecoder().decode(inArchive)).toContain("2026;2026-04-30;Kombi;");
   });
 
   it("das Archiv enthält die CSV und nennt das fehlende PDF", async () => {

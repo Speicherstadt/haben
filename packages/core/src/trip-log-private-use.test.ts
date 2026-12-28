@@ -39,6 +39,13 @@ describe("Privatanteil nach dem Fahrtenbuch (§ 6 Abs. 1 Nr. 4 Satz 3 EStG, UStA
     expect(tripLogPrivateUse(eingabe({ costs, costShare: 2_500 }))).toEqual({ withdrawal: 80_000, vatBase: 244_000, vat: 46_360 });
   });
 
+  it("kürzt auch Leasingraten ohne Vorsteuer", () => {
+    const costs = { ...ohneKosten, runningWithVat: 100_000, leasingWithoutVat: 400_000 };
+    // (1.000 € + 4.000 € ÷ 4) × 20 % = 400 €
+    const use = tripLogPrivateUse(eingabe({ costs, depreciation: 0, acquisition: 0, costShare: 2_500 }));
+    expect(use).toEqual({ withdrawal: 40_000, vatBase: 20_000, vat: 3_800 });
+  });
+
   it("ohne Vorsteuerabzug beim Kauf zählen für die Umsatzsteuer nur die laufenden Kosten mit Vorsteuer", () => {
     expect(tripLogPrivateUse(eingabe({ acquisition: 0 }))).toEqual({ withdrawal: 220_000, vatBase: 80_000, vat: 15_200 });
   });
@@ -181,6 +188,14 @@ describe("Buchung", () => {
       { account: "4645", debit: 20_000, credit: 0, taxCode: "USt19" },
       { account: "3806", debit: 3_800, credit: 0, taxCode: "USt19" },
     ]);
+  });
+
+  it.each([
+    ["im Zeitraum", gesamt, { withdrawal: 50_000, vatBase: 40_000, vat: 7_600 }],
+    ["im Jahr", { withdrawal: 250_000, vatBase: 200_000, vat: 38_000 }, { withdrawal: 20_000, vatBase: 30_000, vat: 5_700 }],
+  ])("lässt den Steuerschlüssel weg, wenn er nur %s passt", (_, jahr, zeitraum) => {
+    const lines = tripLogPrivateUsePosting(jahr, [zeitraum], "SKR03");
+    expect(lines.find((l) => l.account === "8921")).toEqual({ account: "8921", debit: 0, credit: 180_000, taxCode: null });
   });
 
   it("ohne Unterschied bleibt keine Zeile", () => {
