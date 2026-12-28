@@ -31,11 +31,14 @@ Im Helm-Chart ist `postgresql.unlockSecret` der Name eines vorhandenen Secrets m
 
 Nach dem Start wartet der Dienst auf Port 5433. Nur die Bereitschaftsprobe `GET /bereit` braucht kein Token. `GET /plaetze` liefert die verpackten Schlüsselplätze oder bei einem leeren Volume HTTP 404. Nur dort akzeptiert `POST /initialisieren` 32 zufällige Bytes als Datenbankschlüssel gefolgt von den bereits verpackten Schlüsselplätzen (höchstens 8192 Bytes). Danach nimmt `POST /entsperren` genau die 32 Bytes an. Die Anfragen brauchen `Content-Length`. Beim Erfolg schließt der Port und Postgres startet.
 
-Das Abbild wächst beim Entsperren mit dem Volume. Beim Einhängen merkt der Dienst die [Freigabe nach dem letzten Zugriff](https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup-close.8.en.html) vor. Ein harter Abbruch davor kann auf dem bisherigen Knoten ein offenes Mapping hinterlassen. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt.
+Von einer Adresse nimmt der Port höchstens vier Verbindungen zugleich an. Eine Verbindung ohne vollständige Anfrage endet nach zehn Sekunden.
+
+Das Abbild wächst beim Entsperren mit dem Volume. Beim Einhängen merkt der Dienst die [Freigabe nach dem letzten Zugriff](https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup-close.8.en.html) vor. Ein harter Abbruch davor kann auf dem bisherigen Knoten ein offenes Mapping hinterlassen. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt. Schlägt das erste Einrichten fehl, löscht der Dienst das Angefangene, und der nächste Start beginnt mit dem leeren Volume. Nach einem harten Abbruch dabei können die Schlüsselplätze fehlen. Der Dienst startet dann nicht und braucht ein neues, leeres Volume.
 
 In einer Wegwerf-VM mit Docker Compose, OpenSSL, curl und geladenem `dm_crypt` prüft der folgende Lauf den ersten Start, falsche Zugangsdaten, SIGKILL und das Wiederlesen einer bestätigten Buchung. Er verwendet ein eigenes Compose-Projekt und entfernt dessen Volume anschließend.
 
 ```sh
 docker build -t haben-db:probe -f deploy/db/Containerfile deploy/db
 deploy/tests/db-sperre.sh haben-db:probe
+deploy/tests/db-sperre-stoerungen.sh haben-db:probe   # offene Verbindungen, belegtes Loop-Gerät, früher SIGKILL
 ```
