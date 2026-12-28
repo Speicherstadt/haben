@@ -280,6 +280,30 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
     expect(await laden()).toEqual({ posten: [], hinweise: [], schalter: { einstellung: null, automatisch: false, mitarbeiter: true } });
   });
 
+  it("GmbH, SKR04: Der Sachbezug Dienstwagen ist kein anderes Entgelt: fortgeschrieben wird trotzdem, und er gilt nicht als Sonderzahlung (#2293)", async () => {
+    await neu("gmbh", "SKR04", "soll");
+    await stammdaten.setLiquiditaetLohn(ACTOR, true);
+    const dienstwagen = { listenpreis: 50_000_00, antrieb: "verbrenner" as const, entfernungKm: 0, ab: "2024-01-01", bis: null };
+    await lohn.saveEmployee(ACTOR, null, { ...GGF, dienstwagen });
+    await monat(10, "2026-10-30");
+    // Dieselbe Abrechnung mit Dienstwagen im November des Vorjahres: Das Brutto liegt über dem Monatsgehalt, aber nur um den Sachbezug
+    await sql`insert into payslips (run_id, employee_id, year, month, zahltag, mitarbeiter, bestandteile, brutto, steuer_brutto, sv_brutto,
+        pauschal_brutto, lohnsteuer, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung, steuertage,
+        sv_tage, stufe, gegenpruefen, hinweise)
+      select run_id, employee_id, 2025, 11, '2025-11-28', mitarbeiter, bestandteile, brutto, steuer_brutto,
+        sv_brutto, pauschal_brutto, lohnsteuer, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung,
+        steuertage, sv_tage, stufe, gegenpruefen, hinweise
+      from payslips where month = 10 and year = 2026`;
+    const oktober = await auszahlung("Muster", 10);
+    const r = await laden();
+    // Für 2027 hat Haben noch keine Jahreswerte: die letzte Abrechnung fortgeschrieben, auch mit Sachbezug
+    expect(kurz(r).filter((p) => p[2] === "geschaetzt")).toEqual([
+      ["2027-01-29", oktober, "geschaetzt", "Löhne Januar 2027", "2027-01"],
+      ["2027-02-26", oktober, "geschaetzt", "Löhne Februar 2027", "2027-02"],
+    ]);
+    expect(r.hinweise).toEqual([]);
+  });
+
   it("GmbH, SKR04: Eine Sonderzahlung im selben Monat des Vorjahres nennt ein Hinweis, nur für Monate im Zeitraum", async () => {
     await neu("gmbh", "SKR04", "soll");
     await stammdaten.setLiquiditaetLohn(ACTOR, true);
