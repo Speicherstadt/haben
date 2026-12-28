@@ -10,6 +10,15 @@ export async function pruefeFintsFormular(form: Locator) {
   const adresse = form.getByLabel("FinTS-Adresse der Bank");
   // Mit „Weiter“ schließt der Dialog, und das Formular setzt den Fokus selbst; der Dialog holt ihn nicht zurück (#4267)
   await fokusAuf(page, suche);
+  // Die Standardfarbe der Platzhalter erreicht im dunklen Modus nur 3,77 : 1.
+  const hinweisfarbe = await form.locator(".field-hint").first().evaluate((el) => getComputedStyle(el).color);
+  for (const feld of [suche, adresse]) {
+    const platzhalter = await feld.evaluate((el) => {
+      const { color, opacity } = getComputedStyle(el, "::placeholder");
+      return { color, opacity };
+    });
+    expect(platzhalter).toEqual({ color: hinweisfarbe, opacity: "1" });
+  }
   await suche.press("Tab");
   await expect(blz).toBeFocused();
   await blz.fill("1203");
