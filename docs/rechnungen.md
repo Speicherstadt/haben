@@ -502,7 +502,7 @@ Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebo
 
 Haben kann [unzustellbare E-Mails melden](einrichtung-email.md#unzustellbare-e-mails), ab Werk ist das aus. An der Rechnung steht dann „Rechnung nicht zugestellt an …“ mit dem Tag des Berichts, bei mehreren Empfängern nur mit den betroffenen Adressen, auf der Übersicht ein Eintrag unter **Zu erledigen**; ebenso bei Mahnung, Ratenzahlung und [Angebot](angebote.md#per-e-mail-senden), nicht bei der [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden).
 
-Der Hinweis verschwindet, sobald dieselbe E-Mail erneut hinausgeht (bei Mahnungen dieselbe Stufe) oder du auf **Abhaken** klickst. Im Verlauf bleibt sie „Gesendet“. [Ohne Hinweis heißt nicht „angekommen“](einrichtung-email.md#unzustellbare-e-mails).
+Der Hinweis verschwindet, sobald dieselbe E-Mail erneut hinausgeht (bei Mahnungen dieselbe Stufe), du auf **Abhaken** klickst oder die Rechnung stornierst, am Angebot auch, wenn es ersetzt oder beantwortet ist. Im Verlauf bleibt sie „Gesendet“. [Ohne Hinweis heißt nicht „angekommen“](einrichtung-email.md#unzustellbare-e-mails).
 
 ### Vorlagen
 

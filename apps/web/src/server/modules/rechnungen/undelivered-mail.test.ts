@@ -136,6 +136,30 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
     expect(await u.rechnungen.undeliveredMails()).toEqual([]);
   });
 
+  it.each(["angenommen", "abgelehnt"] as const)("ist am Angebot erledigt, sobald es %s ist", async (decision) => {
+    const quote = await angebot();
+    await senden(quote);
+    await bericht();
+    await u.rechnungen.setQuoteDecision(actor, quote.id, decision);
+    expect(await offen(quote)).toEqual([]);
+    expect(await zuErledigen()).toBe(0);
+  });
+
+  it("ist an der Rechnung mit dem Storno erledigt, nicht mit einer Korrektur: Zu der braucht der Kunde auch das Original", async () => {
+    await senden(u.rechnung);
+    await bericht();
+    const { id } = await u.rechnungen.createCorrection(actor, u.rechnung.id, "2026-05-12");
+    const { draftInputOf } = await import("./external-reference.ts");
+    const { invoice, lines } = (await u.rechnungen.getInvoice(id))!;
+    const input = draftInputOf(invoice, lines);
+    await u.rechnungen.updateDraft(actor, id, { ...input, lines: [{ ...input.lines[0]!, unitPrice: -20_000 }] });
+    await u.rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
+    expect(await offen(u.rechnung)).toHaveLength(1);
+    await u.rechnungen.cancelInvoice(actor, u.rechnung.id, "2026-05-13");
+    expect(await offen(u.rechnung)).toEqual([]);
+    expect(await zuErledigen()).toBe(0);
+  });
+
   it("lässt sich abhaken, aber nur am eigenen Beleg und nur, was die Seite zeigte", async () => {
     const quote = await angebot();
     await senden(u.rechnung, `${kunde}, chef@nordwerk.example`);

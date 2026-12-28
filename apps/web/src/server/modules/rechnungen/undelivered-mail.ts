@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -11,7 +11,8 @@ import { documentOf, type MailDocument } from "./scheduled-mail.ts";
 
 const { invoices, mailBounces, mailLog, quotes } = schema;
 const later = alias(mailLog, "later_mail");
-const revision = alias(quotes, "revision");
+const quote = alias(quotes, "mailed_or_newer_quote");
+const storno = alias(invoices, "storno");
 
 /** Was hinausging; Nachfassen schickt das Angebot noch einmal mit (#4052) */
 const subjectOf = (log: typeof mailLog | typeof later) =>
@@ -20,17 +21,25 @@ const subjectOf = (log: typeof mailLog | typeof later) =>
 /**
  * Weder abgehakt noch durch einen erneuten Versand überholt. Erneut ist eine Mail nach dem Bericht, auch wenn Haben ihn erst danach las:
  * Er liegt im eigenen Postfach. `least`, falls die Uhr des Mailservers vorgeht; `greatest`, weil ein schneller Bericht vor dem
- * Protokolleintrag der eigenen Mail ankommen kann und sie sonst selbst als erneuter Versand gälte. Ein durch eine Revision ersetztes Angebot geht nicht mehr
- * hinaus, sein Hinweis ist mit ihr erledigt.
+ * Protokolleintrag der eigenen Mail ankommen kann und sie sonst selbst als erneuter Versand gälte.
+ *
+ * Erledigt ist der Hinweis auch, wenn der Beleg nicht mehr hinausgeht: Das Angebot ist ersetzt oder beantwortet, die Rechnung storniert.
+ * Anders als beim geplanten Versand (dropReason) bleibt er nach einer Korrektur stehen, denn zu ihr braucht der Kunde auch das Original.
  */
 const isOpen = () =>
   and(
     isNull(mailBounces.dismissedAt),
     notExists(
       db
-        .select({ id: revision.id })
-        .from(revision)
-        .where(and(eq(revision.replacesQuoteId, mailLog.quoteId), eq(revision.status, "final"))),
+        .select({ id: quote.id })
+        .from(quote)
+        .where(or(and(eq(quote.replacesQuoteId, mailLog.quoteId), eq(quote.status, "final")), and(eq(quote.id, mailLog.quoteId), isNotNull(quote.decision)))),
+    ),
+    notExists(
+      db
+        .select({ id: storno.id })
+        .from(storno)
+        .where(and(eq(storno.correctsId, mailLog.invoiceId), eq(storno.kind, "storno"), eq(storno.status, "final"))),
     ),
     notExists(
       db

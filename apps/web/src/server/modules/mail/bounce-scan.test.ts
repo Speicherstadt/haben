@@ -23,6 +23,8 @@ interface Mail {
   broken?: "report" | "mail";
   /** So oft schickt der Server die Zeile zur Mail */
   repeated?: number;
+  /** Der Server schickt die Kopfzeile dieser Mail ungefragt mit */
+  unsolicited?: boolean;
 }
 
 const REPORT = 'multipart/report; report-type=delivery-status; boundary="b"';
@@ -55,6 +57,8 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
   let silent = false;
   /** Bei einer Zeile mit diesem Text kann der Server gerade nicht */
   let busyAt = "";
+  /** Eine Zeile mit diesem Text lehnt der Server ohne Kennung ab */
+  let refuseAt = "";
   /** Bei einer Zeile mit diesem Text trennt der Server die Verbindung */
   let dropAt = "";
   const lines: string[] = [];
@@ -73,7 +77,7 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     const [range, ...items] = uidCommand[2]!.split(" ");
     const wanted = uidsOf(range!);
     return mails.flatMap((mail, i) => {
-      if (!wanted.has(mail.uid)) return [];
+      if (!wanted.has(mail.uid) && !(mail.unsolicited && items.join(" ").includes("HEADER.FIELDS"))) return [];
       if (items.join(" ").includes("HEADER.FIELDS")) {
         const row = `* ${i + 1} FETCH (UID ${mail.uid} BODY[HEADER.FIELDS (Content-Type)] ${literal(`Content-Type: ${mail.contentType}\r\n\r\n`)})`;
         return Array.from({ length: mail.repeated ?? 1 }, () => row);
@@ -96,6 +100,7 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     silent = false;
     dropAt = "";
     busyAt = "";
+    refuseAt = "";
     server = createServer((socket) => {
       socket.on("error", () => {});
       socket.write("* PREAUTH [CAPABILITY IMAP4rev1] bereit\r\n");
@@ -105,7 +110,7 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
         if (line.includes(" SEARCH ") && silent) return;
         if (dropAt && line.includes(dropAt)) return void socket.destroy();
         if (busyAt && line.includes(busyAt)) return void socket.write(`${tag} NO [UNAVAILABLE] gerade nicht\r\n`);
-        const broken = refuses(line);
+        const broken = refuses(line) || (refuseAt !== "" && line.includes(refuseAt));
         socket.write([...(broken ? [] : answer(line)), `${tag} ${broken ? "NO nicht lesbar" : "OK fertig"}`, ""].join("\r\n"));
       });
     }).listen(0, "127.0.0.1");
@@ -132,6 +137,7 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     });
     const sent = lines.join("\n");
     expect(sent).toContain(" EXAMINE INBOX");
+    expect(sent).toContain(" SINCE 28-Nov-2026");
     expect(sent).not.toMatch(/ (SELECT|STORE|MOVE|COPY|EXPUNGE|APPEND|CREATE|DELETE) /);
     // Ohne PEEK gälte die Mail danach als gelesen (RFC 9051, 6.4.5)
     expect(sent).not.toMatch(/BODY\[|RFC822/);
@@ -164,6 +170,23 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     log.mockRestore();
   });
 
+  it.each(["HEADER.FIELDS", "BODY.PEEK[2]"])("scheitert, wenn der Server bei %s alles ablehnt, und findet die Berichte beim nächsten Lauf", async (text) => {
+    refuseAt = text;
+    mails = [bounce(5), bounce(6), bounce(7)];
+    await expect(scan()).rejects.toThrow();
+    refuseAt = "";
+    expect(ids(await scan())).toHaveLength(3);
+  });
+
+  it("scheitert sofort, wenn der Server drosselt", async () => {
+    mails = [bounce(5), bounce(6)];
+    const fetch = vi.spyOn(client, "fetch").mockImplementation(() => {
+      throw Object.assign(new Error("Request is throttled"), { code: "ETHROTTLE" });
+    });
+    await expect(scan()).rejects.toThrow("Request is throttled");
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("übergeht eine Mail, deren Kopfzeile der Server nicht herausgibt, und findet die Berichte daneben", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     mails = [bounce(3), letter(4), { ...letter(5), broken: "mail" }, bounce(6), letter(7)];
@@ -180,12 +203,12 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     await expect(scan()).rejects.toThrow();
   });
 
-  it.each(["HEADER.FIELDS", "BODY.PEEK[2]"])("scheitert, wenn der Server bei %s gerade nicht kann, und findet den Bericht beim nächsten Lauf", async (text) => {
-    busyAt = text;
-    mails = [bounce(5)];
+  it("scheitert, wenn der Server zwischendurch nicht kann, und findet alle Berichte beim nächsten Lauf", async () => {
+    busyAt = " UID FETCH 6 ";
+    mails = [bounce(5), bounce(6)];
     await expect(scan()).rejects.toThrow();
     busyAt = "";
-    expect(ids(await scan())).toEqual(["<mail-5@testfirma.example>"]);
+    expect(ids(await scan())).toHaveLength(2);
   });
 
   it("findet Berichte an den Grenzen der Blöcke und nach der höchsten Zahl an Mails im nächsten Lauf", async () => {
@@ -213,6 +236,16 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
   it("zählt eine Mail einmal, auch wenn der Server sie mehrfach nennt", async () => {
     mails = [bounce(5, { repeated: MAX_REPORTS + 1 }), bounce(6)];
     expect(await scan()).toMatchObject({ lastUid: 6, reports: [{}, {}] });
+  });
+
+  it("übergeht Zeilen zu Mails, nach denen es nicht gefragt hat", async () => {
+    mails = [bounce(4, { unsolicited: true }), bounce(5)];
+    expect(ids(await scan({ uidValidity: 7, lastUid: 4 }))).toEqual(["<mail-5@testfirma.example>"]);
+  });
+
+  it("liest je Teil höchstens 64 KB, auch wenn der Server mehr schickt", async () => {
+    mails = [bounce(5, { original: `X-Lang: ${"a".repeat(64 * 1024)}\r\nMessage-ID: <mail-5@testfirma.example>\r\n\r\n` })];
+    expect(await scan()).toMatchObject({ lastUid: 5, reports: [] });
   });
 
   it("bricht nach der Frist ab", async () => {

@@ -5,6 +5,29 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { BounceScan } from "./bounce-scan.ts";
 import type { OutgoingMail } from "./transport.ts";
 
+/** Ein Postfach ohne neue Mails; hält fest, was Haben damit tut */
+const mailbox = vi.hoisted(() => {
+  const calls: string[] = [];
+  return {
+    calls,
+    failing: false,
+    connect: async () => void calls.push("connect"),
+    getMailboxLock: async () => {
+      calls.push("lesen");
+      if (mailbox.failing) throw new Error("weg");
+      return { release: () => {} };
+    },
+    mailbox: { uidValidity: 7n },
+    search: async () => [],
+    logout: async () => void calls.push("logout"),
+    close: () => {},
+  };
+});
+vi.mock(import("./imap-client.ts"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, imapClient: vi.fn(() => mailbox as never), withDeadline: vi.fn(original.withDeadline) as typeof original.withDeadline };
+});
+
 describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails finden (Postgres, #4222)", () => {
   let mail: typeof import("./index.ts");
   let bounces: typeof import("./bounces.ts");
@@ -158,6 +181,19 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails finden (Postgres, #4222)"
     await bounces.runDueBounceCheck(now, scan);
     expect((scan.mock.lastCall as unknown[])[1]).toEqual({ uidValidity: 7, lastUid: 12 });
     expect(await mail.bounceCheckStatus()).toEqual({ checkedAt: now, lastError: null });
+  });
+
+  it.each([
+    ["meldet sich nach dem Lesen ab", false],
+    ["meldet sich auch nach einem Fehler ab", true],
+  ])("%s, höchstens zehn Minuten nach dem Verbinden", async (_, failing) => {
+    Object.assign(mailbox, { failing });
+    mailbox.calls.length = 0;
+    const run = bounces.runDueBounceCheck(now);
+    await (failing ? expect(run).rejects.toThrow() : expect(run).resolves.toEqual({ found: 0 }));
+    expect(mailbox.calls).toEqual(["connect", "lesen", "logout"]);
+    const { withDeadline } = await import("./imap-client.ts");
+    expect(withDeadline).toHaveBeenLastCalledWith(mailbox, 10 * 60 * 1000, expect.any(Function));
   });
 
   it("schreibt Hinweise ins Audit-Log, den stündlichen Stand nicht", async () => {

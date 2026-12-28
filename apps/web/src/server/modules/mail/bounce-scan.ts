@@ -6,8 +6,8 @@ import { MailError } from "./errors.ts";
 /*
  * Durchsicht des Posteingangs nach Zustellberichten (#4222). Der Ordner ist nur zum Lesen geöffnet (EXAMINE, RFC 9051, 6.3.3), und imapflow
  * fragt mit BODY.PEEK: Keine Mail ändert sich, auch nicht ihr Lesestatus. Von jeder Mail liest Haben die Kopfzeile Content-Type, nur von
- * Zustellberichten mehr. Wer der Adresse schreibt, bestimmt Zahl und Größe der Mails, deshalb die Grenzen; was nicht mehr in einen
- * Lauf passt, nimmt der nächste.
+ * Zustellberichten mehr. Wer der Adresse schreibt, bestimmt Zahl und Größe der Mails, deshalb die Grenzen: Mehr Mails und Berichte
+ * nimmt der nächste Lauf. Scheitert einer, bleibt der Stand, und der nächste beginnt an derselben Stelle.
  */
 
 /** So viele Mails sieht ein Lauf an, je FETCH ein Block davon */
@@ -28,14 +28,34 @@ export interface BounceScan extends ScanPosition {
   reports: { report: DeliveryReport; receivedAt: Date }[];
 }
 
-/** Kennungen eines Servers, der gerade nicht kann (RFC 9051, 7.1) oder drosselt: Der nächste Lauf versucht es noch einmal */
+/** Kennungen eines Servers, der gerade nicht kann (RFC 9051, 7.1) oder drosselt */
 const TEMPORARY: unknown[] = ["UNAVAILABLE", "INUSE", "LIMIT", "THROTTLED", "ETHROTTLE"];
 
-/** Ob es an der Mail liegt, die Haben dann übergeht, statt an der Verbindung oder am Server */
+/** Ob es an der Mail liegen kann und nicht an der Verbindung oder am Server */
 function isUnreadable(client: ImapFlow, error: unknown): boolean {
   // Beim FETCH reicht imapflow die Antwort zerlegt weiter, statt `serverResponseCode` zu setzen: „NO [UNAVAILABLE] …“
   const { code, response } = error as { code?: string; response?: { attributes?: { section?: { value?: unknown }[] }[] } };
   return client.usable && !TEMPORARY.includes(code) && !TEMPORARY.includes(response?.attributes?.[0]?.section?.[0]?.value);
+}
+
+/**
+ * Liest nacheinander und übergeht, was der Server nicht herausgibt. Gibt er gar nichts davon heraus, liegt es an ihm, denn eine Kennung
+ * muss er nicht nennen: Der Lauf scheitert, und der nächste versucht es noch einmal.
+ */
+async function readable<T>(client: ImapFlow, reads: (() => Promise<T>)[]): Promise<T[]> {
+  const results: T[] = [];
+  const errors: unknown[] = [];
+  for (const read of reads) {
+    try {
+      results.push(await read());
+    } catch (error) {
+      if (!isUnreadable(client, error)) throw error;
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0 && results.length === 0) throw errors[0];
+  for (const error of errors) logFailure("Mail beim Suchen nach Zustellberichten nicht lesbar", errorCause(error));
+  return results;
 }
 
 /** Nummern der Zustellberichte in diesem Block; mehr als die Nummer merkt sich Haben nicht */
@@ -53,13 +73,15 @@ async function findReadableReports(client: ImapFlow, block: number[]): Promise<n
   try {
     return await findReports(client, block);
   } catch (error) {
-    if (!isUnreadable(client, error)) throw error;
-    if (block.length === 1) {
-      logFailure("Mail beim Suchen nach Zustellberichten nicht lesbar", errorCause(error));
-      return [];
-    }
+    if (block.length === 1 || !isUnreadable(client, error)) throw error;
     const half = Math.ceil(block.length / 2);
-    return [...(await findReadableReports(client, block.slice(0, half))), ...(await findReadableReports(client, block.slice(half)))];
+    const halves = [block.slice(0, half), block.slice(half)];
+    return (
+      await readable(
+        client,
+        halves.map((part) => () => findReadableReports(client, part)),
+      )
+    ).flat();
   }
 }
 
@@ -91,17 +113,6 @@ async function loadReport(client: ImapFlow, uid: number): Promise<BounceScan["re
   return report && { report, receivedAt: arrivalOf(message.internalDate) };
 }
 
-/** Ein Bericht, den der Server nicht herausgibt, hält die übrigen nicht auf; ist die Verbindung weg, scheitert der Lauf */
-async function loadOrSkip(client: ImapFlow, uid: number) {
-  try {
-    return await loadReport(client, uid);
-  } catch (error) {
-    if (!isUnreadable(client, error)) throw error;
-    logFailure("Zustellbericht nicht lesbar", errorCause(error));
-    return null;
-  }
-}
-
 /** Neue Zustellberichte seit dem letzten Lauf, höchstens so alt wie `since`; nummeriert der Server neu, ab dort von vorn */
 export async function scanForBounces(client: ImapFlow, position: ScanPosition | null, since: Date): Promise<BounceScan> {
   const lock = await client.getMailboxLock("INBOX", { readOnly: true });
@@ -118,12 +129,11 @@ export async function scanForBounces(client: ImapFlow, position: ScanPosition | 
       .slice(0, MAX_MAILS);
     const candidates = await reportUids(client, uids);
     const next = candidates[MAX_REPORTS];
-    const reports: BounceScan["reports"] = [];
-    for (const uid of candidates.slice(0, MAX_REPORTS)) {
-      const report = await loadOrSkip(client, uid);
-      if (report) reports.push(report);
-    }
-    return { uidValidity, lastUid: next ? next - 1 : (uids.at(-1) ?? after), reports };
+    const loaded = await readable(
+      client,
+      candidates.slice(0, MAX_REPORTS).map((uid) => () => loadReport(client, uid)),
+    );
+    return { uidValidity, lastUid: next ? next - 1 : (uids.at(-1) ?? after), reports: loaded.filter((report) => report !== null) };
   } finally {
     lock.release();
   }

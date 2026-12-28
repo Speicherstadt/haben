@@ -51,7 +51,7 @@ const addressOf = (value: string | undefined) =>
     .trim()
     .toLowerCase();
 
-/** Mit einer solchen Message-ID lässt sich suchen: sichtbares ASCII, höchstens so lang wie eine Zeile sein soll (RFC 5322, 2.1.1) */
+/** Mit einer solchen Message-ID lässt sich suchen: sichtbares ASCII (RFC 5322, 3.6.4); 250 Zeichen reichen für die eigenen */
 const MESSAGE_ID = /^<[!-;=?-~]{1,250}>/;
 
 /** Der Bericht aus Status und ursprünglicher Mail; null, wenn er nichts endgültig Gescheitertes nennt oder die Message-ID fehlt */
