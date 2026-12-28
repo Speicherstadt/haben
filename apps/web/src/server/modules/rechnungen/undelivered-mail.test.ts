@@ -137,15 +137,19 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
   });
 
   it.each(["angenommen", "abgelehnt"] as const)("ist am Angebot erledigt, sobald es %s ist", async (decision) => {
-    const quote = await angebot();
+    const [quote, other] = [await angebot(), await angebot()];
     await senden(quote);
     await bericht();
+    await u.rechnungen.setQuoteDecision(actor, other.id, decision);
+    expect(await offen(quote)).toHaveLength(1);
     await u.rechnungen.setQuoteDecision(actor, quote.id, decision);
     expect(await offen(quote)).toEqual([]);
     expect(await zuErledigen()).toBe(0);
+    await u.rechnungen.setQuoteDecision(actor, quote.id, null);
+    expect(await offen(quote)).toHaveLength(1);
   });
 
-  it("ist an der Rechnung mit dem Storno erledigt, nicht mit einer Korrektur: Zu der braucht der Kunde auch das Original", async () => {
+  it("ist an der Rechnung samt Mahnung und Ratenzahlung mit dem Storno erledigt, nicht mit einer Korrektur: Zu der braucht der Kunde auch das Original", async () => {
     await senden(u.rechnung);
     await bericht();
     const { id } = await u.rechnungen.createCorrection(actor, u.rechnung.id, "2026-05-12");
@@ -155,9 +159,17 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
     await u.rechnungen.updateDraft(actor, id, { ...input, lines: [{ ...input.lines[0]!, unitPrice: -20_000 }] });
     await u.rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
     expect(await offen(u.rechnung)).toHaveLength(1);
+    for (const kind of ["mahnung", "ratenzahlung"]) {
+      await gesendet(kind, 0, { invoice: u.rechnung.id });
+      await bericht();
+    }
+    const quote = await angebot();
+    await gesendet("angebot", 0, { quote: quote.id });
+    await bericht();
+    expect(await zuErledigen()).toBe(4);
     await u.rechnungen.cancelInvoice(actor, u.rechnung.id, "2026-05-13");
     expect(await offen(u.rechnung)).toEqual([]);
-    expect(await zuErledigen()).toBe(0);
+    expect(await u.rechnungen.undeliveredMails()).toMatchObject([{ ...quote, mail: "angebot" }]);
   });
 
   it("lässt sich abhaken, aber nur am eigenen Beleg und nur, was die Seite zeigte", async () => {

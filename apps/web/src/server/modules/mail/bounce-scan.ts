@@ -1,4 +1,4 @@
-import type { ImapFlow } from "imapflow";
+import type { ImapFlow, SearchObject } from "imapflow";
 import { decodePart, type DeliveryReport, isDeliveryReport, ORIGINAL_PART, readDeliveryReport, STATUS_PART } from "./delivery-report.ts";
 import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
@@ -7,7 +7,8 @@ import { MailError } from "./errors.ts";
  * Durchsicht des Posteingangs nach Zustellberichten (#4222). Der Ordner ist nur zum Lesen geöffnet (EXAMINE, RFC 9051, 6.3.3), und imapflow
  * fragt mit BODY.PEEK: Keine Mail ändert sich, auch nicht ihr Lesestatus. Von jeder Mail liest Haben die Kopfzeile Content-Type, nur von
  * Zustellberichten mehr. Wer der Adresse schreibt, bestimmt Zahl und Größe der Mails, deshalb die Grenzen: Mehr Mails und Berichte
- * nimmt der nächste Lauf. Scheitert einer, bleibt der Stand, und der nächste beginnt an derselben Stelle.
+ * nimmt der nächste Lauf. Scheitert einer, bleibt der Stand, und der nächste beginnt an derselben Stelle. Einen Bericht zweimal zu lesen,
+ * schadet nicht.
  */
 
 /** So viele Mails sieht ein Lauf an, je FETCH ein Block davon */
@@ -17,6 +18,9 @@ export const BLOCK = 200;
 export const MAX_REPORTS = 100;
 /** So viel liest Haben je Teil: Kopfzeilen und Status sind wenige KB groß, der Anhang der ursprünglichen Mail ist unwichtig */
 const MAX_PART_SIZE = 64 * 1024;
+
+/** So lange versucht es Haben bei einer Mail noch einmal, die der Server nicht herausgibt */
+const RETRY_MS = 24 * 60 * 60 * 1000;
 
 /** Bis wohin ein früherer Lauf den Posteingang durchgesehen hat */
 export interface ScanPosition {
@@ -38,25 +42,13 @@ function isUnreadable(client: ImapFlow, error: unknown): boolean {
   return client.usable && !TEMPORARY.includes(code) && !TEMPORARY.includes(response?.attributes?.[0]?.section?.[0]?.value);
 }
 
-/**
- * Liest nacheinander und übergeht, was der Server nicht herausgibt. Gibt er gar nichts davon heraus, liegt es an ihm, denn eine Kennung
- * muss er nicht nennen: Der Lauf scheitert, und der nächste versucht es noch einmal.
- */
-async function readable<T>(client: ImapFlow, reads: (() => Promise<T>)[]): Promise<T[]> {
-  const results: T[] = [];
-  const errors: unknown[] = [];
-  for (const read of reads) {
-    try {
-      results.push(await read());
-    } catch (error) {
-      if (!isUnreadable(client, error)) throw error;
-      errors.push(error);
-    }
-  }
-  if (errors.length > 0 && results.length === 0) throw errors[0];
-  for (const error of errors) logFailure("Mail beim Suchen nach Zustellberichten nicht lesbar", errorCause(error));
-  return results;
+/** Was der Server von mehreren Mails herausgab, und die übrigen mit seinem Fehler */
+interface Readable<T> {
+  items: T[];
+  refused: { uid: number; error: unknown }[];
 }
+
+const joined = <T>(parts: Readable<T>[]): Readable<T> => ({ items: parts.flatMap((part) => part.items), refused: parts.flatMap((part) => part.refused) });
 
 /** Nummern der Zustellberichte in diesem Block; mehr als die Nummer merkt sich Haben nicht */
 async function findReports(client: ImapFlow, block: number[]): Promise<number[]> {
@@ -68,28 +60,29 @@ async function findReports(client: ImapFlow, block: number[]): Promise<number[]>
   return [...found];
 }
 
-/** Wie `findReports`; lehnt der Server den Block ab, sucht Haben durch Halbieren die Mail, an der es liegt, und übergeht nur sie */
-async function findReadableReports(client: ImapFlow, block: number[]): Promise<number[]> {
+/** Wie `findReports`; lehnt der Server den Block ab, sucht Haben durch Halbieren die Mails, an denen es liegt */
+async function findReadableReports(client: ImapFlow, block: number[]): Promise<Readable<number>> {
   try {
-    return await findReports(client, block);
+    return { items: await findReports(client, block), refused: [] };
   } catch (error) {
-    if (block.length === 1 || !isUnreadable(client, error)) throw error;
+    if (!isUnreadable(client, error)) throw error;
+    if (block.length === 1) return { items: [], refused: [{ uid: block[0]!, error }] };
     const half = Math.ceil(block.length / 2);
-    const halves = [block.slice(0, half), block.slice(half)];
-    return (
-      await readable(
-        client,
-        halves.map((part) => () => findReadableReports(client, part)),
-      )
-    ).flat();
+    return joined([await findReadableReports(client, block.slice(0, half)), await findReadableReports(client, block.slice(half))]);
   }
 }
 
-async function reportUids(client: ImapFlow, uids: number[]): Promise<number[]> {
+async function reportUids(client: ImapFlow, uids: number[]): Promise<Readable<number>> {
   const blocks = Array.from({ length: Math.ceil(uids.length / BLOCK) }, (_, i) => uids.slice(i * BLOCK, (i + 1) * BLOCK));
-  const found: number[] = [];
-  for (const block of blocks) found.push(...(await findReadableReports(client, block)));
-  return found.sort((a, b) => a - b);
+  const parts: Readable<number>[] = [];
+  for (const block of blocks) {
+    const part = await findReadableReports(client, block);
+    // Gibt der Server von mehreren Mails keine heraus, liegt es an ihm, auch wenn er keine Kennung nennt
+    if (block.length > 1 && part.refused.length === block.length) throw part.refused[0]!.error;
+    parts.push(part);
+  }
+  const { items, refused } = joined(parts);
+  return { items: items.sort((a, b) => a - b), refused };
 }
 
 /** Wann die Mail ankam; ein Server kann auch Unlesbares schicken */
@@ -113,6 +106,40 @@ async function loadReport(client: ImapFlow, uid: number): Promise<BounceScan["re
   return report && { report, receivedAt: arrivalOf(message.internalDate) };
 }
 
+async function loadReports(client: ImapFlow, uids: number[]): Promise<Readable<BounceScan["reports"][number]>> {
+  const parts: Readable<BounceScan["reports"][number]>[] = [];
+  for (const uid of uids) {
+    try {
+      const report = await loadReport(client, uid);
+      parts.push({ items: report ? [report] : [], refused: [] });
+    } catch (error) {
+      if (!isUnreadable(client, error)) throw error;
+      parts.push({ items: [], refused: [{ uid, error }] });
+    }
+  }
+  return joined(parts);
+}
+
+/**
+ * Bis wohin dieser Lauf kam. Ob eine Mail kaputt ist oder der Server sie nur gerade nicht herausgibt, sagt er nicht: Vor einer frischen
+ * bleibt der Stand stehen, und der nächste Lauf versucht es noch einmal. Eine ältere übergeht Haben, sonst hielte sie die Suche auf.
+ */
+async function positionAfter(client: ImapFlow, lastUid: number, refused: Readable<unknown>["refused"]): Promise<number> {
+  const [first] = refused;
+  if (!first) return lastUid;
+  logFailure(`Beim Suchen nach Zustellberichten nicht lesbar, Zahl der Mails ${refused.length}`, errorCause(first.error));
+  const uids = new Set(refused.map(({ uid }) => uid));
+  // SINCE vergleicht nur den Tag (RFC 9051, 6.4.4), aus einem Tag werden also bis zu zwei
+  const recent = await searchInbox(client, { uid: `${Math.min(...uids)}:*`, since: new Date(Date.now() - RETRY_MS) });
+  return Math.min(lastUid, ...recent.filter((uid) => uids.has(uid)).map((uid) => uid - 1));
+}
+
+async function searchInbox(client: ImapFlow, query: SearchObject): Promise<number[]> {
+  const found = await client.search(query, { uid: true });
+  if (!found) throw new MailError("Der Mailserver hat die Suche im Posteingang abgelehnt.");
+  return found;
+}
+
 /** Neue Zustellberichte seit dem letzten Lauf, höchstens so alt wie `since`; nummeriert der Server neu, ab dort von vorn */
 export async function scanForBounces(client: ImapFlow, position: ScanPosition | null, since: Date): Promise<BounceScan> {
   const lock = await client.getMailboxLock("INBOX", { readOnly: true });
@@ -120,20 +147,17 @@ export async function scanForBounces(client: ImapFlow, position: ScanPosition | 
     if (!client.mailbox) throw new MailError("Der Posteingang ließ sich nicht öffnen.");
     const uidValidity = Number(client.mailbox.uidValidity);
     const after = position?.uidValidity === uidValidity ? position.lastUid : 0;
-    const found = await client.search({ uid: `${after + 1}:*`, since }, { uid: true });
-    if (!found) throw new MailError("Der Mailserver hat die Suche im Posteingang abgelehnt.");
+    const found = await searchInbox(client, { uid: `${after + 1}:*`, since });
     // „n:*“ trifft immer auch die letzte Mail, selbst mit kleinerer Nummer (RFC 9051, 9: seq-range)
     const uids = found
       .filter((uid) => uid > after)
       .sort((a, b) => a - b)
       .slice(0, MAX_MAILS);
     const candidates = await reportUids(client, uids);
-    const next = candidates[MAX_REPORTS];
-    const loaded = await readable(
-      client,
-      candidates.slice(0, MAX_REPORTS).map((uid) => () => loadReport(client, uid)),
-    );
-    return { uidValidity, lastUid: next ? next - 1 : (uids.at(-1) ?? after), reports: loaded.filter((report) => report !== null) };
+    const next = candidates.items[MAX_REPORTS];
+    const loaded = await loadReports(client, candidates.items.slice(0, MAX_REPORTS));
+    const lastUid = next ? next - 1 : (uids.at(-1) ?? after);
+    return { uidValidity, lastUid: await positionAfter(client, lastUid, [...candidates.refused, ...loaded.refused]), reports: loaded.items };
   } finally {
     lock.release();
   }

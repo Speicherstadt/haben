@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:net";
 import { createInterface } from "node:readline";
 import { ImapFlow } from "imapflow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BLOCK, MAX_MAILS, MAX_REPORTS, scanForBounces } from "./bounce-scan.ts";
 import { withDeadline } from "./imap-client.ts";
 
@@ -21,6 +21,8 @@ interface Mail {
   received?: string;
   /** Der Server lehnt den Abruf dieses Inhalts ab, `mail` auch schon den der Kopfzeile */
   broken?: "report" | "mail";
+  /** Vor mehr als einem Tag angekommen */
+  old?: boolean;
   /** So oft schickt der Server die Zeile zur Mail */
   repeated?: number;
   /** Der Server schickt die Kopfzeile dieser Mail ungefragt mit */
@@ -70,7 +72,8 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     if (/ LIST /.test(line)) return ['* LIST () "/" INBOX'];
     if (uidCommand?.[1] === "SEARCH") {
       const from = Number(/UID (\d+):\*/.exec(uidCommand[2]!)![1]);
-      const hits = mails.filter((mail) => mail.uid >= from).map((mail) => mail.uid);
+      const all = line.includes(" SINCE 28-Nov-2026");
+      const hits = mails.filter((mail) => mail.uid >= from && (all || !mail.old)).map((mail) => mail.uid);
       return [`* SEARCH ${(hits.length > 0 ? hits : mails.slice(-1).map((mail) => mail.uid)).join(" ")}`];
     }
     if (uidCommand?.[1] !== "FETCH") return [];
@@ -162,20 +165,43 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     expect(await scan({ uidValidity: 7, lastUid: 500 })).toMatchObject({ uidValidity: 8, lastUid: 2, reports: [{}] });
   });
 
-  it("übergeht einen Bericht, den der Server nicht herausgibt", async () => {
+  describe("Mails, die der Server nicht herausgibt", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    mails = [bounce(5, { broken: "report" }), bounce(6)];
-    expect(ids(await scan())).toEqual(["<mail-6@testfirma.example>"]);
-    expect(log.mock.calls.flat().join(" ")).not.toContain("kunde.example");
-    log.mockRestore();
-  });
+    beforeEach(() => void log.mockClear());
+    afterAll(() => log.mockRestore());
 
-  it.each(["HEADER.FIELDS", "BODY.PEEK[2]"])("scheitert, wenn der Server bei %s alles ablehnt, und findet die Berichte beim nächsten Lauf", async (text) => {
-    refuseAt = text;
-    mails = [bounce(5), bounce(6), bounce(7)];
-    await expect(scan()).rejects.toThrow();
-    refuseAt = "";
-    expect(ids(await scan())).toHaveLength(3);
+    it.each(["report", "mail"] as const)("liest den Rest und versucht es einen Tag lang noch einmal, danach nicht mehr (%s)", async (broken) => {
+      mails = [bounce(3), letter(4), bounce(5, { broken }), bounce(6), letter(7)];
+      const first = await scan();
+      expect(ids(first)).toEqual(["<mail-3@testfirma.example>", "<mail-6@testfirma.example>"]);
+      expect(first.lastUid).toBe(4);
+      expect(log).toHaveBeenCalledOnce();
+      expect(log.mock.calls.flat().join(" ")).not.toContain("kunde.example");
+      mails[2]!.old = true;
+      expect((await scan(first)).lastUid).toBe(7);
+    });
+
+    it("findet Berichte, die der Server nur einmal ablehnt, beim nächsten Lauf", async () => {
+      mails = [bounce(5), letter(6), bounce(7)];
+      refuseAt = "BODY.PEEK[2]";
+      const first = await scan();
+      expect(first).toMatchObject({ lastUid: 4, reports: [] });
+      refuseAt = "";
+      expect(ids(await scan(first))).toHaveLength(2);
+    });
+
+    it("scheitert, wenn er von mehreren Mails nicht einmal eine Kopfzeile herausgibt, und findet die Berichte beim nächsten Lauf", async () => {
+      refuseAt = "HEADER.FIELDS";
+      mails = [bounce(5), bounce(6), bounce(7)];
+      await expect(scan()).rejects.toThrow();
+      refuseAt = "";
+      expect(ids(await scan())).toHaveLength(3);
+    });
+
+    it("liest auch dann den Rest, wenn die Mail allein in ihrem Block steht", async () => {
+      mails = [...Array.from({ length: BLOCK }, (_, i) => (i === 0 ? bounce(1) : letter(i + 1))), { ...letter(BLOCK + 1), broken: "mail" }];
+      expect(await scan()).toMatchObject({ lastUid: BLOCK, reports: [{}] });
+    });
   });
 
   it("scheitert sofort, wenn der Server drosselt", async () => {
@@ -187,20 +213,14 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it("übergeht eine Mail, deren Kopfzeile der Server nicht herausgibt, und findet die Berichte daneben", async () => {
+  it.each(["HEADER.FIELDS", "BODY.PEEK[2]", " UID FETCH 6 "])("scheitert bei einem Verbindungsabbruch bei %s, statt Berichte zu übergehen", async (text) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    mails = [bounce(3), letter(4), { ...letter(5), broken: "mail" }, bounce(6), letter(7)];
-    const result = await scan();
-    expect(ids(result)).toEqual(["<mail-3@testfirma.example>", "<mail-6@testfirma.example>"]);
-    expect(result.lastUid).toBe(7);
-    expect(log).toHaveBeenCalledTimes(1);
-    log.mockRestore();
-  });
-
-  it.each(["HEADER.FIELDS", "BODY.PEEK[2]"])("scheitert bei einem Verbindungsabbruch bei %s, statt Berichte zu übergehen", async (text) => {
     dropAt = text;
     mails = [bounce(5), bounce(6)];
     await expect(scan()).rejects.toThrow();
+    // An den Mails liegt es nicht
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("scheitert, wenn der Server zwischendurch nicht kann, und findet alle Berichte beim nächsten Lauf", async () => {
