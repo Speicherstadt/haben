@@ -79,6 +79,23 @@ describe.skipIf(!testDatabaseUrl)("Zahlung bei offener Korrektur (Postgres, #396
     60_000,
   );
 
+  it.each(["ist", "soll"] as const)(
+    "%s: beim Storno vor der Verrechnung bleibt ein ganz zurückgenommener Satz auch im Anzahlungsplan bei null",
+    async (versteuerung) => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung });
+      const { id } = await offeneKorrektur(u, true);
+      await beleg([{ netto: -5_000, satz: 700 }], "2026-09-11", id, { serviceFrom: "2026-09-01" });
+      await zahle(id, 119_000, "2026-09-12");
+      const storno = await u.invoices.cancelInvoice(actor, id, "2026-09-14");
+      await zahle(storno.id, -119_000, "2026-09-15");
+      expect(await kennzahlen(9)).toEqual({ kz81: 0, tax81: 0, kz86: 0, tax86: 0 });
+      expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+      expect(await einnahmen()).toEqual({});
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
+
   it("wechselt beim Überschreiten des Rests zur vollen Rechnung und berichtigt erst mit der Erstattung", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
     const { id, korrektur } = await offeneKorrektur(u);
