@@ -271,7 +271,7 @@ Der Hinweis kann danebenliegen (Fragen 3, 4, 7, 7b und 11 der [Antworten des BMF
 
 ## GiroCode auf dem Beleg
 
-Beim Hochladen sucht Haben auf dem Foto oder auf der ersten und letzten PDF-Seite nach einem GiroCode (EPC-QR-Code, Version 001 oder 002). Das läuft auf deinem Server, auch ohne KI. Bei einer E-Rechnung gelten die Angaben aus der XML-Datei.
+Beim Hochladen sucht Haben auf dem Foto oder auf der ersten und letzten PDF-Seite nach einem GiroCode ([EPC-QR-Code](https://www.europeanpaymentscouncil.eu/document-library/guidance-documents/quick-response-code-guidelines-enable-data-capture-initiation), Version 001 oder 002). Das läuft auf deinem Server, auch ohne KI. Bei einer E-Rechnung gelten die Angaben aus der XML-Datei.
 
 Unter **Vorschlag aus dem GiroCode** siehst du Empfänger und IBAN, dazu Betrag und Verwendungszweck, wenn sie im Code stehen. Bis 100 Millionen Euro füllt der Betrag ein leeres **Gesamt laut Beleg** in Euro. Höhere Beträge siehst du nur im Vorschlag. Der Code legt keine Positionen an. Stehen deine Firma und ihre IBAN im Code, fällt der Vorschlag weg. Liefert die KI andere Werte, bleiben sie stehen und du siehst die Abweichung am Beleg. [Prüfe die Bankverbindung](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto), bevor du eine IBAN übernimmst.
 
