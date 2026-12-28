@@ -6,7 +6,7 @@ import { gehe } from "./warten.ts";
 /*
  * Karte „Bankverbindungen“ am Kontakt (#915, docs/kontakte.md#bankverbindungen): anlegen, eine andere bevorzugen, deaktivieren
  * und löschen. Eigener Kontakt, am Ende archiviert, weil die übrigen Tests von „mit-daten“ parallel laufen. „Im Kontakt
- * speichern“ steht am Beleg in belege-steuern-bank.spec.ts und an der Zahlung in bank-bestaetigen.spec.ts.
+ * speichern“ steht am Beleg in belege-steuern-ueberweisungen.spec.ts und an der Zahlung in bank-bestaetigen.spec.ts.
  */
 
 test.use({ storageState: SESSION });

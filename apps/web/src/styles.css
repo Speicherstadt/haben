@@ -960,6 +960,15 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Fieldset als Abschnitt ohne Browser-Rahmen; die Legende ist seine Überschrift */
 .fieldset-plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .fieldset-plain > legend { padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
+/* Referenznummern am Beleg (OrderReferenceFields): Art und Nummer nebeneinander, schmal untereinander, mit mehr Luft zwischen den
+   Zeilen als darin. Der Mülleimer steht neben dem Eingabefeld, nicht neben Name und Hinweis */
+.referenzen { grid-column: 1 / -1; }
+.referenz-liste { display: flex; flex-direction: column; gap: 24px; }
+.referenz-zeile { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; }
+.referenz-zeile > .field { flex: 1 1 220px; min-width: 0; }
+.referenz-zeile > .referenz-angaben { flex: 2 1 300px; min-width: 0; }
+.referenz-nummer { display: flex; align-items: center; gap: 8px; }
+.referenz-nummer > :first-child { flex: 1; min-width: 0; }
 /* Neben einer Warnung, die schwerer wiegen muss (Zustimmungsseite für KI-Assistenten) */
 .fieldset-plain > .legende-leise { font-weight: 500; }
 /* Wiederholte Gruppe in einem Formular (Anteilseigner, Vertrag): Fläche statt Trennlinie */
