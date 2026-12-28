@@ -50,6 +50,13 @@ describe("Render-Prozess", () => {
     expect((await lesbar(pdf)).fenstertitel).toBe(true);
   });
 
+  it("liefert auf Wunsch die Elemente mit einem Label mit (#1472)", async () => {
+    const job = vorlage("label.typ", '#metadata((logo: ("links", "rechts"))) <haben-layout>\nText');
+    expect((await client.render({ ...job, query: "<haben-layout>" })).found).toMatchObject([{ func: "metadata", value: { logo: ["links", "rechts"] } }]);
+    expect((await client.render({ ...job, query: "<fehlt>" })).found).toEqual([]);
+    expect(await client.render(job)).not.toHaveProperty("found");
+  });
+
   it("reicht Dateien nur für diesen Lauf an die Vorlage", async () => {
     const job = vorlage("datei.typ", '#read("notiz.txt")');
     await expect(client.render({ ...job, files: [{ name: "notiz.txt", base64: Buffer.from("hallo").toString("base64") }] })).resolves.toMatchObject({

@@ -1,4 +1,4 @@
-import { LAYOUT_DOCUMENT_LABELS, LETTERHEAD_FONTS } from "@haben/core";
+import { LAYOUT_DOCUMENT_LABELS, LETTERHEAD_FONTS, MAX_LAYOUT_OPTIONEN, MAX_OPTION_WERTE } from "@haben/core";
 import { LAYOUT_GESTALTUNG, LAYOUT_PFLICHTFELDER, LAYOUT_SCHEMA_VERSION, layoutJsonSchema } from "./layout-schema.ts";
 import { type FieldInfo, flattenSchema } from "./layout-schema-paths.ts";
 
@@ -54,7 +54,7 @@ export function feldvertragMarkdown(ueberschrift = "###"): string {
     "- Wirkt sie noch auf andere Belegarten, bleibt sie an, und der Hinweis nennt die Belegarten, auf die sie nicht wirkt.",
     "- Gesucht wird wie bei den Pflichtfeldern der letzte Teil des Namens im Quelltext (`look.foldMarks` → `foldMarks`); auch ein Kommentar oder eine Variable dieses Namens zählt als verwendet.",
     "- Akzentfarbe und Logo bleiben immer an, denn Entgeltabrechnung und Steuerbescheinigung setzt Haben stets mit dem eingebauten Layout.",
-    "- „Mitte“ bei der Stelle des Logos folgt der Regel aus den ersten beiden Punkten: Liest ein Layout nur `look.logoLeft`, steht das Logo dort rechts, und Haben graut „Mitte“ aus, sobald kein Beleg es mehr mittig setzt.",
+    "- „Mitte“ bei der Stelle des Logos folgt der Regel aus den ersten beiden Punkten: Liest ein Layout nur `look.logoLeft`, steht das Logo dort rechts, und Haben graut „Mitte“ aus, sobald kein Beleg es mehr mittig setzt. Nennt das Layout seine Stellen selbst (`<haben-layout>`), gelten diese.",
     "- Kundennummer und Fußzeile stehen in Pflichtfeldern (`meta`, `footer`) und fehlen deshalb hier.",
     "",
     gestaltungTabelle(),
@@ -102,6 +102,23 @@ export const GERUEST = `\`\`\`typst
 #if d.taxNote != none { par(d.taxNote) }
 #if d.payment != none { par(d.payment) }
 #if d.legal != none { text(7pt, d.legal) }
+\`\`\``;
+
+/** Angabe eines Layouts über sich selbst; layout-anleitung.test.ts setzt das Grundgerüst damit */
+export const ANGABE_BEISPIEL = `\`\`\`typst
+#metadata((
+  logo: ("links", "rechts"),
+  optionen: (
+    (id: "fuss", name: "Fuß", werte: ((id: "unten", name: "Unten"), (id: "seite", name: "Seitlich"))),
+    (id: "kerndaten", name: "Kerndaten", werte: (
+      (id: "liste", name: "Liste"),
+      (id: "breit", name: "Zweispaltig", wenn: (fuss: ("unten",))),
+    )),
+  ),
+)) <haben-layout>
+
+#let wahl = d.look.at("options", default: (:))
+#let fuss = wahl.at("fuss", default: "unten")
 \`\`\``;
 
 export function layoutAnleitung(): string {
@@ -160,9 +177,23 @@ Die Prüfung findet nur Offensichtliches. Für ein eigenes Layout übernimmt Hab
 
 ${GERUEST}
 
+## Optionen und Stellen des Logos
+
+Ein Layout kann Optionen anbieten und sagen, an welchen Stellen es das Logo setzt. Beides ist freiwillig und steht als Metadaten mit dem Label \`<haben-layout>\` genau einmal im Dokument, nach \`#let d = …\`:
+
+${ANGABE_BEISPIEL}
+
+- **\`logo\`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen graut die Gestaltung aus. Ist eine davon gespeichert, bekommt das Layout in \`look.logoPosition\` und \`look.logoLeft\` die erste aus der Liste. Ohne \`logo\` gehen alle.
+- **\`optionen\`:** höchstens ${MAX_LAYOUT_OPTIONEN}, je mit \`id\`, \`name\` und bis zu ${MAX_OPTION_WERTE} \`werte\`. Die Gestaltung zeigt die Namen; die gewählte \`id\` steht in \`look.options\`. Ohne Wahl, oder wenn es den gewählten Wert nicht mehr gibt, gilt der erste.
+- **\`wenn\`** an einem Wert: Er ist nur wählbar, solange eine Option davor einen der genannten Werte hat. Ist kein Wert einer Option wählbar, fehlt sie in \`look.options\`.
+- **\`logo\`** an einem Wert ersetzt \`logo\` des Layouts, solange der Wert gilt.
+- IDs bestehen aus a bis z, Ziffern, „-“ und „_“ und sind eindeutig. Namen haben höchstens 40 Zeichen.
+- Lies jede Option mit \`default\` wie oben: In den Beispieldaten und beim Prüfen ist \`look.options\` leer.
+- Die Angabe darf nicht von den Daten des Belegs abhängen. Haben liest sie beim Hochladen aus dem ersten Beispiel und prüft nur ihre Form, nicht, ob sich das Layout daran hält. Setze deshalb selbst jeden Wert zur Probe.
+
 ## Prüfen
 
-Haben bietet unter Einstellungen › Beleggestaltung › Layouts die eingebauten Layouts in jeder Variante als Grundlage und die Beispieldaten zum Herunterladen an. Liest die Vorlage Optionen, stehen sie in der Datei fest als \`#let optionen = (…)\`, denn ein eigenes Layout bekommt \`look.options\` leer. Die Beispieldaten sind eine Liste aus \`name\` und \`data\`; ein Beispiel daraus geht mit der Typst-CLI so (die Schriften oben gibt es frei unter der SIL Open Font License, etwa bei Google Fonts):
+Haben bietet unter Einstellungen › Beleggestaltung › Layouts die eingebauten Layouts in jeder Variante als Grundlage und die Beispieldaten zum Herunterladen an. Liest die Vorlage Optionen, stehen sie in der Datei fest als \`#let optionen = (…)\`, denn ein eigenes Layout bekommt in \`look.options\` nur Optionen, die es selbst nennt. Die Beispieldaten sind eine Liste aus \`name\` und \`data\`; ein Beispiel daraus geht mit der Typst-CLI so (die Schriften oben gibt es frei unter der SIL Open Font License, etwa bei Google Fonts):
 
 \`\`\`sh
 jq '.[0].data' beispieldaten-beleg.json > beispiel.json

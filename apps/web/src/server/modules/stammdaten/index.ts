@@ -220,19 +220,16 @@ export {
   assignLayout,
   assignLayoutToAll,
   createLayout,
-  customLayoutFor,
-  mitEingebautemLayout,
   deleteLayout,
   LayoutError,
-  LayoutRenderError,
   MAX_LAYOUT_BYTES,
   reloadPackages,
   removeOrphanWorkspaces,
   renameLayout,
   replaceLayoutSource,
-  withCustomLayout,
 } from "./layouts.ts";
-export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
+export { customLayoutFor, LayoutRenderError, mitEigenemLayout, mitEingebautemLayout, withCustomLayout } from "./layout-setzen.ts";
+export { layoutChoice, layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, highestCustomerNumber, saveCustomerNumbering } from "./customer-numbers.ts";
 export {
   naechstePersonenkonten,

@@ -35,7 +35,7 @@ import {
 
 import type { Buyer, DeliveryAddress, DeliveryNoteDocument, InvoiceDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
-import type { Arbeitsanteil, LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
+import type { Arbeitsanteil, LayoutAngabe, LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
 import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
 import {
   ASSET_KIND_KEYS,
@@ -3195,6 +3195,8 @@ export const belegLayouts = pgTable(
     packages: jsonb("packages").$type<{ name: string; version: string }[]>().notNull().default([]),
     /** SHA-256 des Quelltexts, für den die Pakete freigegeben sind; null = nicht freigegeben */
     approvedSha256: text("approved_sha256"),
+    /** Was das Layout über sich selbst sagt (#1472): Optionen und Stellen des Logos, beim Prüfen aus <haben-layout> gelesen; null = keine Angabe */
+    selfDescription: jsonb("self_description").$type<LayoutAngabe>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

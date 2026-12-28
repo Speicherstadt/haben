@@ -11,6 +11,7 @@ import {
   type LayoutRef,
   type LetterheadDesign,
 } from "@haben/core";
+import { eigenesAlsWahl, type WaehlbaresLayout } from "../lib/eigenes-layout.ts";
 import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -39,9 +40,9 @@ interface Muster {
 
 /** Neu gewählt oder verändert, noch nicht gespeichert */
 interface Entwurf {
-  /** Neues Layout für alle Belegarten, zu denen es passt; null = nur die Optionen eines eingebauten ändern */
+  /** Neues Layout für alle Belegarten, zu denen es passt; null = nur Optionen ändern */
   ref: LayoutRef | null;
-  /** Optionen je eingebautem Layout: das Muster zeigt sie sofort, gespeichert wird mit „Übernehmen“ */
+  /** Optionen je Layout: das Muster zeigt sie sofort, gespeichert wird mit „Übernehmen“ */
   optionen: LetterheadDesign["layoutOptions"];
 }
 
@@ -58,13 +59,12 @@ const refValue = (ref: LayoutRef) => `${ref.kind}:${ref.id}`;
 
 const untertitel = (muster: Muster): string => (muster.ref.kind === "eingebaut" ? "Eingebaut" : muster.art === "mahnung" ? "Nur Mahnungen" : "Nur Belege");
 
-/** Das eingebaute Layout, dessen Optionen die Auswahl zeigt: das neu gewählte (leer bei eigenem), sonst das erste zugeordnete mit Optionen */
-function betrachteteOptionen(design: LetterheadDesign, entwurf: Entwurf | null): string | null {
-  if (entwurf?.ref) return entwurf.ref.kind === "eingebaut" && (eingebautesLayout(entwurf.ref.id)?.optionen.length ?? 0) > 0 ? entwurf.ref.id : null;
-  return (
-    LAYOUT_DOCUMENT_TYPES.map((type) => design.layouts[type]).find((ref) => ref.kind === "eingebaut" && (eingebautesLayout(ref.id)?.optionen.length ?? 0) > 0)
-      ?.id ?? null
-  );
+/** Das Layout, dessen Optionen die Auswahl zeigt: das neu gewählte, sonst das erste zugeordnete mit Optionen */
+function betrachtetesLayout(design: LetterheadDesign, layouts: LayoutRow[], entwurf: Entwurf | null): WaehlbaresLayout | undefined {
+  const refs = entwurf?.ref ? [entwurf.ref] : LAYOUT_DOCUMENT_TYPES.map((type) => design.layouts[type]);
+  return refs
+    .map((ref) => (ref.kind === "eingebaut" ? eingebautesLayout(ref.id) : eigenesAlsWahl(layouts.find(({ id }) => id === ref.id))))
+    .find((layout) => layout !== undefined && layout.optionen.length > 0);
 }
 
 export function LayoutMusterWahl({
@@ -103,7 +103,7 @@ export function LayoutMusterWahl({
 
   /** Optionen, die ein Muster zeigt: die des Entwurfs, solange sie verändert sind, sonst die gespeicherten */
   const optionen = entwurf?.optionen ?? design.layoutOptions;
-  const optionsId = betrachteteOptionen(design, entwurf);
+  const betrachtet = betrachtetesLayout(design, layouts, entwurf);
 
   /** Ein neuer Entwurf nimmt die Meldung zum vorigen weg */
   const vormerken = (naechster: (stand: Entwurf | null) => Entwurf) => {
@@ -160,11 +160,11 @@ export function LayoutMusterWahl({
           />
         ))}
       </ul>
-      {optionsId && (
-        <section aria-labelledby={`layout-muster-optionen-${optionsId}`} className="layout-muster-optionen">
-          <h3 id={`layout-muster-optionen-${optionsId}`}>{eingebautesLayout(optionsId)!.name}</h3>
+      {betrachtet && (
+        <section aria-labelledby={`layout-muster-optionen-${betrachtet.id}`} className="layout-muster-optionen">
+          <h3 id={`layout-muster-optionen-${betrachtet.id}`}>{betrachtet.name}</h3>
           <p className="small muted">Gilt für jede Belegart mit diesem Layout; erst mit Übernehmen gespeichert.</p>
-          <LayoutOptionFields layoutId={optionsId} design={{ ...design, layoutOptions: optionen }} disabled={busy} onChange={aendern} />
+          <LayoutOptionFields layout={betrachtet} design={{ ...design, layoutOptions: optionen }} disabled={busy} onChange={aendern} />
         </section>
       )}
       <LayoutZuordnung design={design} layouts={layouts} />

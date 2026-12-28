@@ -108,7 +108,7 @@ function DownloadForm({ design, onDone }: { design: LetterheadDesign; onDone: ()
               onChange={setArt}
             />
           </FieldGroup>
-          <LayoutOptionFields layoutId={layout.id} design={{ ...design, layoutOptions: wahl }} onChange={setWahl} />
+          <LayoutOptionFields layout={layout} design={{ ...design, layoutOptions: wahl }} onChange={setWahl} />
         </>
       )}
       <p className="small muted" role="status" style={{ margin: 0 }}>

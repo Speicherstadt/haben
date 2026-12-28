@@ -25,6 +25,7 @@ import {
   loadDesign,
   loadLetterhead,
   logoInfo,
+  mitEigenemLayout,
   rendererFor,
   typstMeldung,
 } from "../stammdaten/index.ts";
@@ -79,7 +80,7 @@ async function schluessel(ref: LayoutRef, optionen: Record<string, string> | und
 
 export async function layoutMuster(
   ref: LayoutRef,
-  /** Ungespeicherte Optionen des eingebauten Layouts aus der Auswahl */
+  /** Ungespeicherte Optionen des Layouts aus der Auswahl */
   optionen: Record<string, string> | undefined,
   /** Gesetzt wird über den üblichen Render-Prozess; der Test reicht einen eigenen Renderer durch */
   renderer?: Pick<RenderClient, "render">,
@@ -101,7 +102,7 @@ async function setzen(
   profil: string | null,
 ): Promise<LayoutMuster> {
   // LayoutRef ist kein Verein mit eigener Art; hier getrennt übergeben
-  if (ref.kind === "eigen") return eigen({ kind: "eigen", id: ref.id }, renderer, profil);
+  if (ref.kind === "eigen") return eigen({ kind: "eigen", id: ref.id }, optionen, renderer, profil);
   return eingebaut({ kind: "eingebaut", id: ref.id }, optionen, renderer, profil);
 }
 
@@ -135,11 +136,16 @@ async function eingebaut(
 }
 
 /** Eigenes Layout aus der Datenbank; Mahnungen mit ihrem Beispiel, alles andere mit der Beispielrechnung */
-async function eigen(ref: LayoutRef & { kind: "eigen" }, renderer: Pick<RenderClient, "render"> | undefined, profil: string | null): Promise<LayoutMuster> {
+async function eigen(
+  ref: LayoutRef & { kind: "eigen" },
+  optionen: Record<string, string> | undefined,
+  renderer: Pick<RenderClient, "render"> | undefined,
+  profil: string | null,
+): Promise<LayoutMuster> {
   const [layout] = await db.select().from(schema.belegLayouts).where(eq(schema.belegLayouts.id, ref.id));
   if (!layout) throw new LayoutError("Das Layout gibt es nicht mehr. Bitte ein anderes wählen.");
   // Kennt das Layout die Stelle der Pflichtangaben nicht, bekommt es sie nur über legal (#1651)
-  const letterhead = await loadLetterhead(db, profil);
+  const letterhead = await mitEigenemLayout(layout, await loadLetterhead(db, profil), optionen ?? {});
   const briefkopf = {
     ...letterhead,
     ...(letterhead.backgroundPdf ? { background: await backgroundPreview(profil) } : {}),

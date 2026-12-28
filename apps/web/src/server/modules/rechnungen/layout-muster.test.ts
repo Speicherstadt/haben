@@ -60,6 +60,26 @@ describe.skipIf(!testDatabaseUrl)("Musteransicht der Layouts (Postgres, #2057)",
     expect(renderer.render).toHaveBeenCalledOnce();
   });
 
+  it("gibt einem eigenen Layout, das sich selbst beschreibt, die ungespeicherte Wahl und setzt je Wahl neu (#1472)", async () => {
+    const werte = [
+      { id: "unten", name: "Unten" },
+      { id: "seite", name: "Seitlich" },
+    ];
+    const angabe = { logo: ["rechts"], optionen: [{ id: "fuss", name: "Fuß", werte }] };
+    const [row] = await sql<{ id: string }[]>`
+      insert into beleg_layouts (name, art, source, sha256, schema_version, packages, self_description)
+      values ('Hausstil', 'beleg', ${startvorlage("beleg")}, 'hausstil', 1, '[]'::jsonb, ${JSON.stringify(angabe)}::jsonb)
+      returning id`;
+    const { renderer, auftraege } = stub();
+    const ref = { kind: "eigen", id: row!.id } as const;
+    await layoutMuster(ref, undefined, renderer);
+    await layoutMuster(ref, { fuss: "seite" }, renderer);
+    expect(auftraege.map(({ data }) => (data as { look: object }).look)).toMatchObject([
+      { options: { fuss: "unten" }, logoPosition: "rechts" },
+      { options: { fuss: "seite" }, logoPosition: "rechts" },
+    ]);
+  });
+
   it("zeigt PDF-Briefpapier im Muster eingebauter und eigener Layouts als Vorschau", async () => {
     const pdf = new Uint8Array(await readFile(new URL("../stammdaten/test-fixtures/briefpapier-a4.pdf", import.meta.url)));
     const { saveBackground, removeBackground } = await import("../stammdaten/background.ts");
