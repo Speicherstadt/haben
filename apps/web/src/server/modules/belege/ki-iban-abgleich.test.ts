@@ -132,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
       expect(doc).toMatchObject({ extractedBy: "ki", currency: waehrung, statedGross: waehrung === "EUR" ? 11990 : null });
       expect(doc.extraction?.lautBeleg).toMatchObject({ gesamt: waehrung === "EUR" ? 11990 : null });
       expect(await supplierSuggestion(id)).toMatchObject({ iban: { source: "girocode", iban: GELESENE_IBAN } });
-      expect(await girocodeVorschlag(doc)).toMatchObject({ andereIban: null, andererBetrag: waehrung !== "EUR" });
+      expect(await girocodeVorschlag(doc)).toMatchObject({ andereIban: null, andererBetrag: waehrung !== "EUR", kiBetrag: null });
     }
   });
 
@@ -187,11 +187,11 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
       }),
     );
     const hinweis = async (beleg: string) => girocodeVorschlag((await documents.getDocument(beleg))!.document);
-    expect(await hinweis(id)).toMatchObject({ amount: 11900, andererBetrag: true });
+    expect(await hinweis(id)).toMatchObject({ amount: 11900, andererBetrag: true, kiBetrag: "1.480,00\u00a0€" });
     await documents.bookDocument(actor, id);
     await cancellation.cancelDocument(actor, id, { reason: "Falsche Kategorie" }, "2026-10-05");
     const neu = await cancellation.reenterDocument(actor, id);
-    expect(await hinweis(neu)).toMatchObject({ amount: 11900, andererBetrag: true });
+    expect(await hinweis(neu)).toMatchObject({ amount: 11900, andererBetrag: true, kiBetrag: "1.480,00\u00a0€" });
   });
 
   it("behält die KI-Werte und zeigt die Widersprüche zum GiroCode auch bei bekannter KI-IBAN", async () => {
