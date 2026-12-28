@@ -1,6 +1,7 @@
 import { ERTRAG_ELTERN, ertragElternDerRechnung } from "@haben/core";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { istAnzahlung } from "../../../lib/marken-kostenstellen.ts";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
@@ -57,6 +58,8 @@ export async function pruefeErloeskonten(tx: Tx, input: DraftInput, lines: reado
       throw new InvoiceError(`Position ${i + 1}: Das Konto ${konto.account} ist archiviert oder gehört zu einem anderen Kontenrahmen.`);
     }
   });
+  // Vor dem ersten Schreiben des Entwurfs, sonst Deadlock mit dem Archivieren oder Umbenennen (#4361)
+  await sperreEigeneKonten(tx, lines);
 }
 
 /** Eine Kopie ist eine neue Rechnung: Was dort nicht mehr zur Auswahl steht, fällt auf das eingebaute Konto zurück */
