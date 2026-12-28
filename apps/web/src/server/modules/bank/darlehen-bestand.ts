@@ -26,20 +26,27 @@ type Loan = typeof schema.loans.$inferSelect;
 export const restschuld = (loan: Pick<Loan, "openingBalance" | "openingDate">) => ({ betrag: loan.openingBalance, stichtag: loan.openingDate });
 
 /**
- * Auszahlungen und Tilgungen je Darlehen und Tag. `buchung` ist der Tag im Journal: am Umsatz das Buchungsdatum, bei einer
- * Aufhebung und einer Wiederzuordnung deren eigenes Datum (allocations.date). `zahlung` ist immer der Tag des Umsatzes,
- * dort heben sich Zuordnung und Aufhebung auf.
+ * Tag, an dem eine Bewegung zählt. `buchung` ist der Tag im Journal: am Umsatz das Buchungsdatum, bei einer Aufhebung und
+ * einer Wiederzuordnung deren eigenes Datum (allocations.date). Bei einem Umsatz nach heute (vorgemerkt) liegt es vor dem
+ * Umsatz; `bestand` zählt sie deshalb frühestens an dessen Tag. `zahlung` ist immer der Tag des Umsatzes, dort heben sich
+ * Zuordnung und Aufhebung auf.
  */
+const ZAEHLTAG = {
+  buchung: sql`coalesce(a.date, t.booking_date)`,
+  bestand: sql`greatest(a.date, t.booking_date)`,
+  zahlung: sql`t.booking_date`,
+} as const;
+
+/** Auszahlungen und Tilgungen je Darlehen und Tag */
 export async function darlehenBewegungen(
   ids: readonly string[],
   q: Db | Tx,
-  nach: "buchung" | "zahlung" = "buchung",
+  nach: keyof typeof ZAEHLTAG = "buchung",
 ): Promise<Map<string, Darlehensbewegung[]>> {
   const bewegungen = new Map<string, Darlehensbewegung[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return bewegungen;
-  const tag = nach === "zahlung" ? sql`t.booking_date` : sql`coalesce(a.date, t.booking_date)`;
   const rows = await q.execute<{ loan_id: string; datum: string; betrag: string }>(sql`
-    select a.loan_id, ${tag}::text as datum, sum(a.amount)::text as betrag
+    select a.loan_id, ${ZAEHLTAG[nach]}::text as datum, sum(a.amount)::text as betrag
       from allocations a join bank_transactions t on t.id = a.transaction_id
      where a.loan_id in ${ids} and a.loan_part in ('auszahlung', 'tilgung')
      group by 1, 2 order by 2`);
@@ -65,13 +72,17 @@ export async function listLoans(q: Db | Tx = db) {
   return (await mitBestand(await alle(q), q)).map((l) => ({ ...l, account: darlehenKonto({ geber: l.lender, laufzeit: l.term }, kontenrahmen) }));
 }
 
-/** Darlehen mit dem Bestand am Ende eines Tages; null, wenn Haben das Darlehen erst danach übernommen hat */
-export async function loansAt(tag: string, q: Db | Tx = db) {
+/**
+ * Darlehen mit dem Bestand am Ende eines Tages; null, wenn Haben das Darlehen erst danach übernommen hat. Ohne `nach` wie im
+ * Journal, für den Vergleich mit Salden und Bilanz.
+ */
+export async function loansAt(tag: string, q: Db | Tx = db, nach: "buchung" | "bestand" = "buchung") {
   const { kontenrahmen } = await loadCompany(q);
   const loans = await alle(q);
   const bewegt = await darlehenBewegungen(
     loans.map((l) => l.id),
     q,
+    nach,
   );
   return loans.map((l) => ({
     id: l.id,
@@ -107,7 +118,7 @@ export async function darlehenAbweichungen(tag: string, q: Db | Tx = db): Promis
 export async function darlehenAnsicht(am: string | null) {
   const tag = am ?? today();
   const loans = await listLoans();
-  const bestand = new Map((await loansAt(tag)).map((l) => [l.id, l.balance]));
+  const bestand = new Map((await loansAt(tag, db, "bestand")).map((l) => [l.id, l.balance]));
   return {
     am,
     loans: loans.map((l) => ({ ...l, bestand: bestand.get(l.id) ?? null })),
