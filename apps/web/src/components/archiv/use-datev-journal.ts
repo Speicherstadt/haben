@@ -4,7 +4,17 @@ import { useAction } from "../../lib/use-action.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import type { JournalVorschau } from "./DatevJournalVorschau.tsx";
 
+type RcBuchung = JournalVorschau["rc"][number];
+
 export type DatevJournal = ReturnType<typeof useDatevJournal>;
+
+export const anbieterName = (b: Pick<RcBuchung, "gegenpartei" | "text">) => b.gegenpartei.trim() || b.text.trim() || null;
+
+/** Noch nicht gebuchte Rechnungen mit demselben Anbieter, `buchung` eingeschlossen; ohne Namen keine */
+export function offeneDesAnbieters<T extends Pick<RcBuchung, "gegenpartei" | "text" | "gebucht">>(rc: readonly T[], buchung: T): T[] {
+  const name = anbieterName(buchung)?.toLowerCase();
+  return name ? rc.filter((b) => !b.gebucht && anbieterName(b)?.toLowerCase() === name) : [];
+}
 
 /** Vorschau des Buchens: probeweise gebucht auf dem Server, nach jeder geänderten Auswahl neu zu rechnen */
 export function useDatevJournal(rechnen: (faelle: Record<string, ReverseChargeIn>) => Promise<JournalVorschau>) {
@@ -42,8 +52,8 @@ export function useDatevJournal(rechnen: (faelle: Record<string, ReverseChargeIn
     void rechne();
     return true;
   }
-  function setFall(id: string, fall: ReverseChargeIn) {
-    setFaelle((alt) => ({ ...alt, [id]: fall }));
+  function setFall(ids: readonly string[], fall: ReverseChargeIn) {
+    setFaelle((alt) => ({ ...alt, ...Object.fromEntries(ids.map((id) => [id, fall])) }));
     setVeraltet(true);
   }
   return {

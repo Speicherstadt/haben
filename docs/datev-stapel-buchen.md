@@ -30,7 +30,7 @@ Für jede Rechnung, für die du die Steuer schuldest ([§ 13b](umsatzsteuer.md#-
 - **Drittland** (Kz 84/85): Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.
 - **Bau und andere Fälle** (Kz 84/85): Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung.
 
-Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn mit der Rechnung. Ohne Vorschlag musst du wählen.
+Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn mit der Rechnung. Ohne Vorschlag musst du wählen. Hat ein Anbieter mehrere Rechnungen, übernimmst du deine Wahl mit **Für alle … von …** für alle noch nicht gebuchten.
 
 ## Was Haben nicht bucht
 

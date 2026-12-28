@@ -1,10 +1,11 @@
 import { formatEuro, type ReverseChargeIn } from "@haben/core";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatDate } from "../../lib/format.ts";
 import type { previewDatevJournal } from "../../server/functions/datev-journal.ts";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { Select } from "../Select.tsx";
 import { Status } from "../Status.tsx";
+import { anbieterName, offeneDesAnbieters } from "./use-datev-journal.ts";
 
 export type JournalVorschau = Awaited<ReturnType<typeof previewDatevJournal>>;
 export type JournalErgebnis = NonNullable<JournalVorschau["ergebnis"]>;
@@ -28,6 +29,25 @@ function useFokusBeimErscheinen(fokus: boolean) {
   return ueberschrift;
 }
 
+/** Nach der Wahl an einer Zeile die übrigen offenen Rechnungen des Anbieters mitnehmen */
+function useMitnehmen(rc: RcBuchung[], faelle: Record<string, ReverseChargeIn>, onChange: (ids: readonly string[], fall: ReverseChargeIn) => void) {
+  // Je Anbieter bietet nur die zuletzt geänderte Zeile an, die übrigen mitzunehmen
+  const [zuletzt, setZuletzt] = useState<readonly string[]>([]);
+  function waehle(buchung: RcBuchung, fall: ReverseChargeIn) {
+    const desAnbieters = offeneDesAnbieters(rc, buchung).map((b) => b.externalId);
+    setZuletzt((alt) => [...alt.filter((id) => !desAnbieters.includes(id)), buchung.externalId]);
+    onChange([buchung.externalId], fall);
+  }
+  /** Leer, wenn es nichts mitzunehmen gibt */
+  function mitzunehmen(buchung: RcBuchung): string[] {
+    const fall = faelle[buchung.externalId];
+    if (!fall || !zuletzt.includes(buchung.externalId)) return [];
+    const offene = offeneDesAnbieters(rc, buchung);
+    return offene.some((b) => (faelle[b.externalId] ?? b.vorschlag) !== fall) ? offene.map((b) => b.externalId) : [];
+  }
+  return { waehle, mitzunehmen };
+}
+
 /** Fälle des § 13b zum Prüfen, die ohne Vorschlag zuerst */
 export function RcFaelleTabelle(props: {
   fokus: boolean;
@@ -35,9 +55,10 @@ export function RcFaelleTabelle(props: {
   faelle: Record<string, ReverseChargeIn>;
   disabled: boolean;
   fehler: (id: string) => string | undefined;
-  onChange: (id: string, fall: ReverseChargeIn) => void;
+  onChange: (ids: readonly string[], fall: ReverseChargeIn) => void;
 }) {
   const { rc, faelle, disabled, fehler, onChange } = props;
+  const { waehle, mitzunehmen } = useMitnehmen(rc, faelle, onChange);
   const ueberschrift = useFokusBeimErscheinen(props.fokus);
   const sortiert = [...rc].sort((a, b) => Number(a.vorschlag !== null) - Number(b.vorschlag !== null) || a.date.localeCompare(b.date));
   return (
@@ -65,7 +86,7 @@ export function RcFaelleTabelle(props: {
               <tr key={b.externalId}>
                 <td data-label="Buchung">{b.name}</td>
                 <td data-label="Datum">{formatDate(b.date)}</td>
-                <td data-label="Anbieter">{b.gegenpartei || b.text || "Nicht angegeben"}</td>
+                <td data-label="Anbieter">{anbieterName(b) ?? "Nicht angegeben"}</td>
                 <td data-label="Betrag" className="num">
                   {formatEuro(b.amount)}
                 </td>
@@ -79,7 +100,9 @@ export function RcFaelleTabelle(props: {
                       gewaehlt={faelle[b.externalId]}
                       fehler={fehler(b.externalId)}
                       disabled={disabled}
-                      onChange={(fall) => onChange(b.externalId, fall)}
+                      onChange={(fall) => waehle(b, fall)}
+                      mitzunehmen={mitzunehmen(b)}
+                      onAlle={onChange}
                     />
                   )}
                 </td>
@@ -98,12 +121,15 @@ function FallWahl(props: {
   fehler: string | undefined;
   disabled: boolean;
   onChange: (fall: ReverseChargeIn) => void;
+  mitzunehmen: readonly string[];
+  onAlle: (ids: readonly string[], fall: ReverseChargeIn) => void;
 }) {
-  const { buchung, gewaehlt, fehler, disabled, onChange } = props;
+  const { buchung, gewaehlt, fehler, disabled, onChange, mitzunehmen, onAlle } = props;
   const notiz = useId();
+  const zelle = useRef<HTMLDivElement>(null);
   const nurVorschlag = !gewaehlt && buchung.vorschlag !== null;
   return (
-    <div className="stack" style={{ gap: 4 }}>
+    <div className="stack" style={{ gap: 4 }} ref={zelle}>
       <Select
         label={`Fall für Buchung ${buchung.name}`}
         options={FAELLE}
@@ -126,6 +152,21 @@ function FallWahl(props: {
             </Status>
           </span>
         )
+      )}
+      {gewaehlt && mitzunehmen.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          style={{ alignSelf: "flex-start", textAlign: "left", whiteSpace: "normal", overflowWrap: "anywhere" }}
+          disabled={disabled}
+          onClick={() => {
+            // Der Knopf verschwindet mit dem Klick
+            zelle.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
+            onAlle(mitzunehmen, gewaehlt);
+          }}
+        >
+          Für alle {mitzunehmen.length} von {anbieterName(buchung)}
+        </button>
       )}
     </div>
   );
