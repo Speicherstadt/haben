@@ -6,7 +6,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { UserError } from "../../errors.ts";
-import { contactPersonInputSchema, insertContactPerson } from "../stammdaten/index.ts";
+import { bankfelder, contactPersonInputSchema, insertContactPerson } from "../stammdaten/index.ts";
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const phone = (value: string) => (telefonProblem(value) === null ? normalizeTelefon(value) : "");
@@ -47,7 +47,7 @@ function contactValues(raw: PapierkramRecord, key: string) {
     land: land || "DE",
     email: email(text(raw.email)),
     telefon: phone(text(raw.phone)),
-    iban: isValidIban(iban) ? iban : "",
+    ...bankfelder({ iban: isValidIban(iban) ? iban : "" }),
     ustId: /^[A-Z]{2}[0-9A-Z+*.]{2,12}$/.test(ustId) ? ustId : "",
     archivedAt: raw.record_state === "archived" ? new Date() : null,
   };

@@ -6,6 +6,7 @@ import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { gesendeteMonate } from "./aufhebung-vorbelegung.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
+import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { today } from "../../today.ts";
@@ -199,13 +200,14 @@ async function reverseOne(tx: Tx, allocation: typeof schema.allocations.$inferSe
   if (entry) {
     // Gegenbuchung im Kontenrahmen der Firmendaten; wechseln kann er nur, solange im Jahr nichts gebucht ist
     const books = await openBooks(tx);
+    const kontenrahmen = entry.kontenrahmen as Kontenrahmen;
     await post(tx, books, {
       date,
       description: `Storno: ${entry.description}`,
       sourceType: "allocation",
       sourceId: reversal!.id,
       lines: reverseLinesIn(
-        entry.kontenrahmen as Kontenrahmen,
+        kontenrahmen,
         books.kontenrahmen,
         lines.map(({ account, debit, credit, taxCode, basis, kost1, kost2, euerGruppierung }) => ({
           account,
@@ -217,6 +219,7 @@ async function reverseOne(tx: Tx, allocation: typeof schema.allocations.$inferSe
           kost2,
           euerGruppierung,
         })),
+        await loadOwnAccountParents(kontenrahmen, tx),
       ),
       reversesId: entry.id,
     });

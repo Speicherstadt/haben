@@ -6,6 +6,7 @@ import { useWidthStep } from "../lib/use-width-step.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddAlternative, appendLine, AddLine, positionNumbers } from "./QuoteLines.tsx";
 import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
+import { InvoiceEditorErloeskonten } from "./InvoiceEditorErloeskonten.tsx";
 import { InvoiceEditorKostenstellen } from "./InvoiceEditorKostenstellen.tsx";
 import { InvoiceCorrectionBalance } from "./InvoiceCorrectionBalance.tsx";
 import { Segmented } from "./Segmented.tsx";
@@ -51,19 +52,14 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
   const {
     abschnitt,
     arbeitskostenAusweisen,
-    currencyCode,
-    discountIssue,
     discountText,
     editable,
     groupedNumbering,
-    grossPrices,
     intro,
     kindIssue,
     lines,
     note,
     priceMode,
-    quote,
-    setDiscountText,
     setGroupedNumbering,
     setPriceMode,
     showsVat,
@@ -106,34 +102,40 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         <Belegpositionsgrenze anzahl={lines.length} />
         <PositionenAktionen editor={editor} rabatt={!rabattOffen} onRabatt={() => rabattZeile.onOffen(true)} />
         <InvoiceEditorKostenstellen editor={editor} />
+        <InvoiceEditorErloeskonten editor={editor} />
         <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
-        <Summen
-          geld={(cents) => formatCurrency(cents, currencyCode)}
-          netto={editor.previewNet}
-          brutto={editor.previewGross}
-          steuern={showsVat ? editor.previewTaxes : null}
-          kaution={editor.previewKaution}
-          name={quote ? "Angebotssumme" : "Gesamtbetrag"}
-          hinweis={quote && lines.some((l) => l.kind !== null) ? "Optionale Positionen und Alternativen zählen nicht mit" : null}
-          rabatt={
-            rabattOffen
-              ? {
-                  text: discountText,
-                  fehler: discountIssue,
-                  basis: grossPrices ? "brutto" : "netto",
-                  onChange: touch(setDiscountText),
-                  onEntfernen: () => {
-                    touch(setDiscountText)("");
-                    rabattZeile.onOffen(false);
-                  },
-                }
-              : null
-          }
-        />
+        <PositionenSummen editor={editor} rabattOffen={rabattOffen} onRabattZu={() => rabattZeile.onOffen(false)} />
         <InvoiceCorrectionBalance editor={editor} />
       </div>
       <EditorText editor={editor} art="fuss" offen={zeigt.hinweis} onOeffnen={() => oeffnen("hinweis")} />
     </section>
+  );
+}
+
+/** Summen des Belegs; der Gesamtrabatt steht als Zeile darin, sobald er gesetzt oder gewählt ist */
+function PositionenSummen({ editor, rabattOffen, onRabattZu }: { editor: InvoiceEditorModel; rabattOffen: boolean; onRabattZu: () => void }) {
+  const { currencyCode, discountIssue, discountText, grossPrices, lines, quote, setDiscountText, touch } = editor;
+  const rabatt = {
+    text: discountText,
+    fehler: discountIssue,
+    basis: grossPrices ? ("brutto" as const) : ("netto" as const),
+    onChange: touch(setDiscountText),
+    onEntfernen: () => {
+      touch(setDiscountText)("");
+      onRabattZu();
+    },
+  };
+  return (
+    <Summen
+      geld={(cents) => formatCurrency(cents, currencyCode)}
+      netto={editor.previewNet}
+      brutto={editor.previewGross}
+      steuern={editor.showsVat ? editor.previewTaxes : null}
+      kaution={editor.previewKaution}
+      name={quote ? "Angebotssumme" : "Gesamtbetrag"}
+      hinweis={quote && lines.some((l) => l.kind !== null) ? "Optionale Positionen und Alternativen zählen nicht mit" : null}
+      rabatt={rabattOffen ? rabatt : null}
+    />
   );
 }
 

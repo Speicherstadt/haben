@@ -23,8 +23,9 @@ import { assertMarkenprofilWaehlbar } from "./markenprofile.ts";
 import type { ContactInput } from "./contact-input.ts";
 import type { ContactReference } from "./contact-reference.ts";
 import { contactSearchFilter } from "./contact-search.ts";
-import { assertIban, assertPlz, assertUstId, ContactError } from "./contact-feldpruefung.ts";
+import { assertPlz, assertUstId, ContactError } from "./contact-feldpruefung.ts";
 import { takeCustomerNumber } from "./customer-numbers.ts";
+import { assertBankfelder, bankfelder, geaenderteBankfelder } from "./kontakt-bankverbindungen.ts";
 import { customerNumberLocked } from "./kundennummer-sperre.ts";
 import { personenkontenVergeben } from "./personenkonten-vergabe.ts";
 import { assertLedgerAccountsFree } from "./reserved-ledger-accounts.ts";
@@ -144,7 +145,8 @@ export async function getContact(id: string) {
 /** Eine Vorschrift nach § 4 hat am Kontakt nur „steuerfrei“, wie die Auswahl am Entwurf (kontaktSteuerVorgabe) */
 const mitVorschrift = (treatment: TaxTreatment | null) => treatment === "steuerfrei";
 
-function clean({ tags: _tags, ...input }: ContactInput, bisher: KommunikationEintrag[] = []) {
+/** Bereinigt die Eingabe; `iban` und Bankverbindungen setzt der Aufrufer (kontakt-bankverbindungen.ts) */
+function clean({ tags: _tags, iban: _iban, bankverbindungen: _bank, ...input }: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
   if (!isCustomer && !isSupplier) throw new ContactError("Ein Kontakt ist Kunde oder Lieferant oder beides.");
@@ -170,7 +172,6 @@ function clean({ tags: _tags, ...input }: ContactInput, bisher: KommunikationEin
     email: emailText(kommunikation),
     telefon: telefonText(kommunikation),
     ustId: input.ustId.replace(/\s/g, "").toUpperCase(),
-    iban: input.iban.replace(/\s/g, "").toUpperCase(),
     ...(input.skonto === undefined ? {} : { skonto: input.skonto && sortSkonto(input.skonto) }),
     // Die Vorschrift gehört nur zu „steuerfrei“ (#2512): nur zusammen mit der Behandlung; fehlt sie, bleiben beide, wie sie sind
     taxExemption: input.taxTreatment === undefined ? undefined : mitVorschrift(input.taxTreatment) ? (input.taxExemption ?? null) : null,
@@ -199,7 +200,7 @@ export async function createContact(
   personenkonten: readonly PersonenkontoRolle[] = [],
 ): Promise<Contact> {
   assertPlz(input);
-  assertIban(input);
+  assertBankfelder(bankfelder(input));
   assertUstId(input);
   return withActor(actor, async (tx) => {
     const contact = await insertContact(tx, input, { reference, personenkonten });
@@ -232,7 +233,7 @@ export async function insertContact(
   // Eine eigene Nummer geht immer über die Sperre der Firmenzeile, damit keine gleichzeitige Vergabe sie doppelt nimmt
   const kundennummer = eingabe.kundennummer || (vergeben && eingabe.isCustomer) ? await takeCustomerNumber(tx, eingabe.kundennummer) : null;
   // Nach der Kundennummer: Aus ihr kann der Debitor kommen (#4174)
-  const values = { ...eingabe, ...(await personenkontenVergeben(tx, null, personenkonten, { ...eingabe, kundennummer })) };
+  const values = { ...eingabe, ...bankfelder(input), ...(await personenkontenVergeben(tx, null, personenkonten, { ...eingabe, kundennummer })) };
   await assertLedgerAccountsFree(tx, values, null, personenkontoError);
   const [created] = await samePersonenkonto(tx, () =>
     tx
@@ -291,6 +292,7 @@ export async function updateContact(
         land: contacts.land,
         ustId: contacts.ustId,
         iban: contacts.iban,
+        bankverbindungen: contacts.bankverbindungen,
         debitorNr: contacts.debitorNr,
         kreditorNr: contacts.kreditorNr,
         kommunikation: contacts.kommunikation,
@@ -303,9 +305,9 @@ export async function updateContact(
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
     if (basis !== undefined && current.version !== basis) throw new ContactError("Der Kontakt wurde zwischenzeitlich geändert.");
     const eingabe = clean(input, current.kommunikation);
-    const values = { ...eingabe, ...(await personenkontenVergeben(tx, id, personenkonten, eingabe)) };
+    const bank = await geaenderteBankfelder(tx, id, input, current);
+    const values = { ...eingabe, ...bank, ...(await personenkontenVergeben(tx, id, personenkonten, eingabe)) };
     assertPlz(input, current);
-    assertIban(input, current.iban);
     assertUstId(input, current.ustId);
     assertSkontoImZiel(input, current);
     await assertBankverbindungWaehlbar(tx, values.bankverbindungId);

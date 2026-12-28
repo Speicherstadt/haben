@@ -1,9 +1,6 @@
 import { dauerbelegSummen, taxIncluded } from "@haben/core";
-import { z } from "zod/mini";
 import type { DauerbelegValues } from "./dauerbeleg-werte.ts";
-
-/** `?betrag=5900`: abgebuchter Betrag in Cent aus dem Bankabgleich (#4053), ungeprüft: Ein Link kann jeden Betrag nennen. Ein Unsinn zählt nicht */
-export const neuerBetragSuche = z.object({ betrag: z.catch(z.optional(z.int().check(z.minimum(1), z.maximum(100_000_000_00))), undefined) });
+export { neuerBetragSuche } from "./dauerbeleg-suche.ts";
 
 export interface NeuerBetrag {
   bisher: number;

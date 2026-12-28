@@ -4639,8 +4639,99 @@
     {
       "idx": 662,
       "version": "7",
-      "when": 1798419994209,
-      "tag": "0662_kautionen",
+      "when": 1798419658522,
+      "tag": "0662_artikelbilder",
+      "breakpoints": true
+    },
+    {
+      "idx": 663,
+      "version": "7",
+      "when": 1798421801061,
+      "tag": "0663_geplanter_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 664,
+      "version": "7",
+      "when": 1798421836896,
+      "tag": "0664_geplanter_versand_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 665,
+      "version": "7",
+      "when": 1798423199969,
+      "tag": "0665_zahlungserinnerung",
+      "breakpoints": true
+    },
+    {
+      "idx": 666,
+      "version": "7",
+      "when": 1798424542668,
+      "tag": "0666_lohn_ueberweisung",
+      "breakpoints": true
+    },
+    {
+      "idx": 667,
+      "version": "7",
+      "when": 1798424581314,
+      "tag": "0667_lohn_ueberweisung_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 668,
+      "version": "7",
+      "when": 1798430098360,
+      "tag": "0668_kontakt_bankverbindungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 669,
+      "version": "7",
+      "when": 1798430133626,
+      "tag": "0669_kontakt_bankverbindungen_daten",
+      "breakpoints": true
+    },
+    {
+      "idx": 670,
+      "version": "7",
+      "when": 1798432356619,
+      "tag": "0670_ratenzahlung",
+      "breakpoints": true
+    },
+    {
+      "idx": 671,
+      "version": "7",
+      "when": 1798432383872,
+      "tag": "0671_ratenzahlung_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 672,
+      "version": "7",
+      "when": 1798435847673,
+      "tag": "0672_wiederkehrend_zusammenfassen",
+      "breakpoints": true
+    },
+    {
+      "idx": 673,
+      "version": "7",
+      "when": 1798435882026,
+      "tag": "0673_wiederkehrend_zusammenfassen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 674,
+      "version": "7",
+      "when": 1798437846688,
+      "tag": "0674_erloeskonten",
+      "breakpoints": true
+    },
+    {
+      "idx": 675,
+      "version": "7",
+      "when": 1798442113606,
+      "tag": "0675_kautionen",
       "breakpoints": true
     }
   ]

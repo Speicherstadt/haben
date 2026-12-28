@@ -1,5 +1,5 @@
 {
-  "id": "1e1864d7-08c7-4e46-a5b8-3cc44f4232f3",
+  "id": "d1c53e2d-00cb-4912-866c-1f94047fd3be",
   "prevId": "fa32614a-f42e-41fb-a153-2b8c23fb61ce",
   "version": "7",
   "dialect": "postgresql",
@@ -2359,6 +2359,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "image_sha256": {
+          "name": "image_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "note": {
           "name": "note",
@@ -15800,12 +15806,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "kaution": {
-          "name": "kaution",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -15945,10 +15945,6 @@
         "invoice_lines_arbeitsanteil_betrag": {
           "name": "invoice_lines_arbeitsanteil_betrag",
           "value": "\"invoice_lines\".\"arbeitsanteil_betrag\" > 0"
-        },
-        "invoice_lines_kaution": {
-          "name": "invoice_lines_kaution",
-          "value": "\"invoice_lines\".\"kaution\" is null or (\"invoice_lines\".\"kaution\" and \"invoice_lines\".\"tax_rate\" = 0 and num_nonnulls(\"invoice_lines\".\"discount_percent\", \"invoice_lines\".\"discount_amount\", \"invoice_lines\".\"deduction_of\") = 0 and not \"invoice_lines\".\"arbeitskosten\")"
         }
       },
       "isRLSEnabled": false
@@ -24542,6 +24538,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "image_sha256": {
+          "name": "image_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hide_image": {
+          "name": "hide_image",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

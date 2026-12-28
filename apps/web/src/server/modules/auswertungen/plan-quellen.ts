@@ -231,6 +231,9 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
     })
     .from(i)
     .where(or(isNotNull(i.recurringId), isNotNull(i.correctsId), isNotNull(i.replacesInvoiceId)));
+  // Weitere Vorlagen einer Rechnung (#2462): ihr Termin ist angelegt, die Beträge zählen bei der ersten
+  const m = schema.recurringInvoiceMerges;
+  const weitere = await q.select({ id: m.invoiceId, vorlage: m.recurringId, termin: m.recurringDate }).from(m);
   const jeId = new Map(rechnungen.map((x) => [x.id, x]));
   // Storno und Korrektur gehören zu ihrer Rechnung, auch das Storno einer Korrektur
   const ersteRechnung = (id: string): string => {
@@ -240,7 +243,9 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
   const ersatz = new Map(rechnungen.flatMap((x): [string, string][] => (x.ersetzt && x.status === "final" ? [[x.ersetzt, x.id]] : [])));
   const mitErsatz = (id: string | undefined): string[] => (id ? [id, ...mitErsatz(ersatz.get(id))] : []);
   const fenster = new Map(vorlagen.map(({ v }) => [v.id, weit(jahr, v.recurrence)]));
-  const imFenster = new Set(rechnungen.flatMap((x) => (x.vorlage && x.termin && imZeitraum(fenster.get(x.vorlage)!, x.termin) ? mitErsatz(x.id) : [])));
+  const imFenster = new Set(
+    [...rechnungen, ...weitere].flatMap((x) => (x.vorlage && x.termin && imZeitraum(fenster.get(x.vorlage)!, x.termin) ? mitErsatz(x.id) : [])),
+  );
   // Die Rechnung mit ihren festgeschriebenen Korrekturen
   const angelegte = rechnungen.filter((x) => imFenster.has(ersteRechnung(x.id)) && (x.korrigiert === null || x.status === "final"));
   const summen = await invoiceTotalsById(
@@ -263,7 +268,7 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
 
   const quellen = vorlagen.map(({ v, kunde }): Quelle => {
     // Ein Storno hat keinen eigenen Termin
-    const angelegt = rechnungen.flatMap((x) => (x.vorlage === v.id && x.termin ? [{ termin: x.termin, datum: x.termin, vorgang: x.id }] : []));
+    const angelegt = [...rechnungen, ...weitere].flatMap((x) => (x.vorlage === v.id && x.termin ? [{ termin: x.termin, datum: x.termin, vorgang: x.id }] : []));
     const ab = frueheste(
       angelegt.map((t) => t.termin),
       v.nextDate,
@@ -277,9 +282,11 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
     const lautVorlage = erloese(computeInvoiceTotals(v.lines, v.priceMode), v.taxTreatment);
     return {
       ...{ herkunft: "wiederkehrend", id: v.id, bezeichnung: v.name, termine },
-      posten: geltende.flatMap(({ datum, vorgang }) =>
-        jeKostenart(anRechnung.get(mitErsatz(vorgang).find((id) => anRechnung.has(id)) ?? "") ?? lautVorlage, datum),
-      ),
+      posten: geltende.flatMap(({ datum, vorgang }) => {
+        const rechnung = anRechnung.get(mitErsatz(vorgang).find((id) => anRechnung.has(id)) ?? "");
+        const beiErster = rechnung !== undefined && weitere.some((x) => x.vorlage === v.id && x.id === vorgang);
+        return beiErster ? [] : jeKostenart(rechnung ?? lautVorlage, datum);
+      }),
       ende: warumNichts(!v.active || (v.endDate !== null && v.endDate < jahr.von) ? "Wiederkehrende Rechnung beendet oder pausiert" : null, geltende),
       kontakt: { id: v.contactId, name: kunde },
     };

@@ -123,7 +123,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
   it("abweichend und gültig: beide IBANs und die Fundstelle, vor und nach dem Buchen gleich", async () => {
     const { id: contactId } = await kontakt("DE75 5121 0800 1245 1261 99");
     const id = await kiBeleg("DE02 1203 0000 0000 2020 51", contactId);
-    const erwartet = { kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE };
+    const erwartet = { kontaktIbans: [KONTAKT_IBAN], geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE };
     expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
     await documents.bookDocument(actor, id);
     expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
@@ -132,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
   it("ohne Fundstelle bleibt der Hinweis, die Fundstelle fehlt", async () => {
     const { id: contactId } = await kontakt(KONTAKT_IBAN);
     const id = await kiBeleg(GELESENE_IBAN, contactId, null);
-    expect(await abgleich.kiIbanAbweichung(id)).toEqual({ kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: null });
+    expect(await abgleich.kiIbanAbweichung(id)).toEqual({ kontaktIbans: [KONTAKT_IBAN], geleseneIban: GELESENE_IBAN, fundstelle: null });
   });
 
   it.each([
@@ -151,9 +151,9 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     const { id: contactId } = await kontakt(KONTAKT_IBAN);
     const id = await kiBeleg("de02 1203 0000 0000 2020 51", contactId);
     // Das Kontaktformular speichert die IBAN schon ohne Leerzeichen; ein Altbestand muss das nicht sein
-    await sql`update contacts set iban = 'de75 5121 0800 1245 1261 99' where id = ${contactId}`;
-    expect(await abgleich.kiIbanAbweichung(id)).toEqual({ kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE });
-    await sql`update contacts set iban = 'de02 1203 0000 0000 2020 51' where id = ${contactId}`;
+    await sql`update contacts set iban = 'de75 5121 0800 1245 1261 99', bankverbindungen = '[]' where id = ${contactId}`;
+    expect(await abgleich.kiIbanAbweichung(id)).toEqual({ kontaktIbans: [KONTAKT_IBAN], geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE });
+    await sql`update contacts set iban = 'de02 1203 0000 0000 2020 51', bankverbindungen = '[]' where id = ${contactId}`;
     expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
   });
 
@@ -165,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
   it("ändert sich die IBAN im Kontakt, vergleicht Haben mit der neuen", async () => {
     const { id: contactId } = await kontakt(KONTAKT_IBAN);
     const id = await kiBeleg(GELESENE_IBAN, contactId);
-    await sql`update contacts set iban = ${GELESENE_IBAN} where id = ${contactId}`;
+    await sql`update contacts set iban = ${GELESENE_IBAN}, bankverbindungen = '[]' where id = ${contactId}`;
     expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
   });
 
@@ -186,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     const eRechnung = await documents.uploadDocument(actor, { bytes: new Uint8Array(xml), filename: "GS-2026-12.xml" });
     await sql`update documents set supplier_contact_id = ${contactId}`;
     expect(await bank.documentIbanCheck(eRechnung.id)).toMatchObject({ art: "abweichend", kontaktIban: ANDERE_IBAN });
-    expect(await abgleich.kiIbanAbweichung(ki.id)).toMatchObject({ kontaktIban: ANDERE_IBAN, geleseneIban: GELESENE_IBAN });
+    expect(await abgleich.kiIbanAbweichung(ki.id)).toMatchObject({ kontaktIbans: [ANDERE_IBAN], geleseneIban: GELESENE_IBAN });
   });
 
   it("nach Storno und „Neu erfassen“ steht der Hinweis auch am neuen Beleg, auch beim zweiten Mal, vor und nach dem Buchen", async () => {
@@ -199,7 +199,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
       // Dieselbe Datei und derselbe Kontakt, laut Beleg weiter von der KI ausgelesen
       const [neu] = await sql`select extracted_by, supplier_contact_id from documents where id = ${id}`;
       expect(neu).toEqual({ extracted_by: "ki", supplier_contact_id: contactId });
-      const erwartet = { kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE };
+      const erwartet = { kontaktIbans: [KONTAKT_IBAN], geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE };
       expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
       await documents.bookDocument(actor, id);
       expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
@@ -225,12 +225,12 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     const neu = await cancellation.reenterDocument(actor, alt);
     const { id: anderer } = await kontakt(ANDERE_IBAN);
     await sql`update documents set supplier_contact_id = ${anderer} where id = ${neu}`;
-    expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ kontaktIban: ANDERE_IBAN, geleseneIban: GELESENE_IBAN });
-    await sql`update contacts set iban = ${GELESENE_IBAN} where id = ${anderer}`;
+    expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ kontaktIbans: [ANDERE_IBAN], geleseneIban: GELESENE_IBAN });
+    await sql`update contacts set iban = ${GELESENE_IBAN}, bankverbindungen = '[]' where id = ${anderer}`;
     expect(await abgleich.kiIbanAbweichung(neu)).toBeNull();
     await sql`update documents set supplier_contact_id = null where id = ${neu}`;
     expect(await abgleich.kiIbanAbweichung(neu)).toBeNull();
-    expect(await abgleich.kiIbanAbweichung(alt)).toMatchObject({ kontaktIban: KONTAKT_IBAN });
+    expect(await abgleich.kiIbanAbweichung(alt)).toMatchObject({ kontaktIbans: [KONTAKT_IBAN] });
   });
 
   it("ersetzen sich Belege im Kreis, endet die Suche ohne Hinweis", async () => {

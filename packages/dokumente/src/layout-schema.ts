@@ -122,6 +122,9 @@ const common = {
 };
 
 const line = z.strictObject({
+  image: text(
+    "Angebot: Dateiname des Artikelbilds neben der Vorlage, z. B. position-1.png; PNG oder JPEG, je Seite höchstens 800 Pixel, auch im Hochformat. Fehlt ohne Bild und auf allen anderen Belegen",
+  ).optional(),
   heading: text(
     "Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne",
   ).optional(),
@@ -258,7 +261,7 @@ export const mahnungDatenSchema = z
     introBlocks: blocks.describe("Einleitung in Absätzen und Listen"),
     invoices: z
       .array(z.strictObject({ number: text("Rechnungsnummer"), date: text("Rechnungsdatum"), due: text("Fällig seit"), open: text("Offener Betrag") }))
-      .describe("Gemahnte Rechnungen"),
+      .describe("Gemahnte Rechnungen; bei einer Ratenzahlung je fehlender Rate eine Zeile, die Rate steht hinter der Rechnungsnummer"),
     invoiceLabels: z
       .strictObject({ number: text("Rechnung oder Gutschrift"), date: text("Rechnungsdatum oder Gutschriftdatum") })
       .optional()
@@ -293,13 +296,13 @@ export const mahnungDatenSchema = z
     claimDetails: z
       .strictObject({
         originalAmount: text("Bruttobetrag der gemahnten Rechnung; null, wenn der Aufrufer ihn nicht liefert").nullable(),
-        openAmount: text("Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich"),
+        openAmount: text("Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich, bei einer Ratenzahlung nur die fehlenden Raten"),
         fee: text("Angesetzte Mahngebühr nach Anrechnung auf die Pauschale; null ohne").nullable(),
         flatFee: text("Angesetzte Verzugspauschale; null ohne").nullable(),
         interest: text("Berechnete Verzugszinsen; null ohne").nullable(),
         interestRate: text("Jährlicher Zinssatz mit Prozentzeichen; null ohne Zinsen").nullable(),
-        interestDays: text("Anzahl der Zinstage"),
-        invoiceDueDate: text("Fälligkeit der Rechnung"),
+        interestDays: text("Anzahl der Zinstage, bei einer Ratenzahlung die der ersten fehlenden Rate"),
+        invoiceDueDate: text("Fälligkeit der Rechnung, bei einer Ratenzahlung der ersten fehlenden Rate"),
         calculatedOn: text("Datum der Mahnung und Zinsberechnung"),
       })
       .optional()

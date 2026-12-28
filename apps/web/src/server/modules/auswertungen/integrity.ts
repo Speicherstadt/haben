@@ -1,4 +1,4 @@
-import { ownAccountHinzurechnungKonflikt, ownAccountNumberReserved, type ExpenseCategory, type Kontenrahmen } from "@haben/core";
+import { ownAccountHinzurechnungKonflikt, ownAccountNumberReserved, type Kontenrahmen, type OwnAccountParent } from "@haben/core";
 import { count, eq, sql } from "drizzle-orm";
 import { abgleichAll, abweichungen, ohneUebernommeneZeilen, type AbgleichZeile } from "./abgleich.ts";
 import { lastFileCheck, type FileCheck } from "./file-integrity.ts";
@@ -188,12 +188,12 @@ function readSnapshot(now: string) {
         .orderBy(schema.ownAccounts.kontenrahmen, schema.ownAccounts.account);
       // Dieselbe Regel wie beim Anlegen: Eine gesperrte Nummer, die wie das Konto der Elternkategorie zählt, ist keine Kollision (#2363)
       const accountCollisions = ownAccounts
-        .filter((a) => ownAccountNumberReserved(a.kontenrahmen, a.account, a.parentCategory as ExpenseCategory))
+        .filter((a) => ownAccountNumberReserved(a.kontenrahmen, a.account, a.parentCategory as OwnAccountParent))
         .map(({ kontenrahmen, account, name, parentCategory }) => ({
           kontenrahmen,
           account,
           name,
-          hinzurechnung: ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory as ExpenseCategory),
+          hinzurechnung: ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory as OwnAccountParent),
         }));
       return {
         rows: [...rows, ...triggers.problems],

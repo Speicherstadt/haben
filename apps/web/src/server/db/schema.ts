@@ -1,4 +1,12 @@
-import type { AufnahmeWoche, Uebergangskorrektur, Allocation, Gesellschafterbeschluss, KommunikationEintrag, PlanKostenart } from "@haben/core";
+import type {
+  AufnahmeWoche,
+  Uebergangskorrektur,
+  Allocation,
+  Gesellschafterbeschluss,
+  KommunikationEintrag,
+  KontaktBankverbindung,
+  PlanKostenart,
+} from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -95,7 +103,7 @@ import {
   SERVICE_PERIOD_KEYS,
   type TaxRate,
 } from "@haben/core";
-import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
+import type { DauerbelegBetrag, LstbWerte, Rate } from "@haben/core";
 import { geprueftesJsonb, gespeichertesMahnwesen, pauschalenDetails } from "./jsonb.ts";
 import { freitexte, positionsText, suchformSpalte, textebeneVektor } from "./volltext.ts";
 
@@ -284,8 +292,9 @@ export const company = pgTable(
     /**
      * Mahnwesen: Basiszinssatz (null = keine Verzugszinsen), Mahngebühr je Stufe,
      * Zahlungsfrist in Tagen. autoBaseRate: Basiszinssatz von der Bundesbank automatisch abrufen (ausdrücklich
-     * einzuschalten); baseRateSince: Halbjahr (JJJJ-01 oder JJJJ-07), für das der Abruf den Satz bestätigt hat.
-     * Beide fehlen in älteren Zeilen.
+     * einzuschalten); baseRateSince: Halbjahr (JJJJ-01 oder JJJJ-07), für das der Abruf den Satz bestätigt hat;
+     * reminderAfterDays: Tage nach der Fälligkeit, bis Haben eine Zahlungserinnerung vorbereitet (#4064). Alle drei fehlen
+     * in älteren Zeilen.
      */
     dunning: geprueftesJsonb("dunning", gespeichertesMahnwesen)
       .notNull()
@@ -1267,7 +1276,7 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
 /** Gesendete E-Mails; Fristen-Erinnerungen merken sich, welche Frist zu welcher Stufe schon erinnert wurde */
 export const mailLog = pgTable("mail_log", {
   id: uuid("id").primaryKey().defaultRandom(),
-  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert", "uebersicht"] }).notNull(),
+  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert", "uebersicht", "ratenzahlung"] }).notNull(),
   /** Versandweg dieses Versuchs; ältere Zeilen sind SMTP */
   transport: text("transport", { enum: ["smtp", "graph"] })
     .notNull()
@@ -1296,6 +1305,42 @@ export const mailLog = pgTable("mail_log", {
   reminderKeys: text("reminder_keys").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Geplanter Versand einer festgeschriebenen Rechnung oder eines Angebots (#4062). `sending` setzt, wer gerade sendet, in einer
+ * eigenen Transaktion vor dem Versand: Ein zweiter Lauf findet die Zeile dann nicht mehr, und nach einem Absturz geht nichts
+ * doppelt hinaus. Offen (`planned`, `sending`, `failed`) ist je Dokument höchstens eine Zeile. Den Versand selbst hält `mail_log` fest.
+ */
+export const scheduledMails = pgTable(
+  "scheduled_mails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id").references(() => invoices.id),
+    quoteId: uuid("quote_id").references(() => quotes.id),
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+    status: text("status", { enum: ["planned", "sending", "sent", "dropped", "cancelled", "failed", "unresolved"] })
+      .notNull()
+      .default("planned"),
+    /** Warum der Versand entfiel (`dropped`), scheiterte (`failed`) oder ungeklärt ist (`unresolved`) */
+    note: text("note"),
+    /** Wie im Formular gewählt; Absender und Signatur kommen beim Senden aus den Einstellungen */
+    recipient: text("recipient").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    copyToMe: boolean("copy_to_me").notNull(),
+    contactPersonCopy: boolean("contact_person_copy").notNull(),
+    attachmentIds: uuid("attachment_ids").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("scheduled_mails_document", sql`num_nonnulls(${t.invoiceId}, ${t.quoteId}) = 1`),
+    check("scheduled_mails_status", sql`${t.status} in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')`),
+    check("scheduled_mails_note", sql`(${t.status} in ('dropped', 'failed', 'unresolved')) = (${t.note} is not null)`),
+    uniqueIndex("scheduled_mails_open_invoice").on(t.invoiceId).where(sql`${t.status} in ('planned', 'sending', 'failed', 'unresolved')`),
+    uniqueIndex("scheduled_mails_open_quote").on(t.quoteId).where(sql`${t.status} in ('planned', 'sending', 'failed', 'unresolved')`),
+  ],
+);
 
 /**
  * Pauschalen ohne Beleg (Homeoffice-Tagespauschale, Fahrten mit dem Privatfahrzeug, Verpflegungsmehraufwand,
@@ -1622,7 +1667,13 @@ export const contacts = pgTable(
      */
     kommunikation: jsonb("kommunikation").$type<KommunikationEintrag[]>().notNull().default([]),
     ustId: text("ust_id").notNull().default(""),
+    /** Bevorzugte IBAN; folgt `bankverbindungen` (#915) */
     iban: text("iban").notNull().default(""),
+    /**
+     * Alle Bankverbindungen (#915), unter den aktiven genau eine bevorzugte. Ist die Liste leer, gilt `iban` allein
+     * (kontaktBankverbindungen in @haben/core); sonst hält der Check unten beide gleich.
+     */
+    bankverbindungen: jsonb("bankverbindungen").$type<KontaktBankverbindung[]>().notNull().default([]),
     leitwegId: text("leitweg_id").notNull().default(""),
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
@@ -1642,6 +1693,8 @@ export const contacts = pgTable(
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
     /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
     eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
+    /** Haben bereitet zu überfälligen Rechnungen dieses Kunden eine Zahlungserinnerung vor (#4064); gesendet wird erst nach der Freigabe */
+    paymentReminders: boolean("payment_reminders").notNull().default(false),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -1707,13 +1760,20 @@ export const contacts = pgTable(
     uniqueIndex("contacts_kreditor_nr_unique").on(t.kreditorNr).where(sql`${t.kreditorNr} is not null`),
     check("contacts_debitor_nr_bereich", sql`${t.debitorNr} between 10000 and 69999`),
     check("contacts_kreditor_nr_bereich", sql`${t.kreditorNr} between 70000 and 99999`),
+    // Die SEPA-Datei nimmt `iban`, die Karte zeigt die Liste: Beide dürfen nicht auseinanderlaufen
+    check(
+      "contacts_bankverbindungen",
+      sql`jsonb_typeof(${t.bankverbindungen}) = 'array' and (${t.bankverbindungen} = '[]' or (
+        jsonb_array_length(jsonb_path_query_array(${t.bankverbindungen}, '$[*] ? (@.bevorzugt == true)')) <= 1
+        and ${t.iban} = coalesce(jsonb_path_query_first(${t.bankverbindungen}, '$[*] ? (@.bevorzugt == true && @.aktiv == true).iban') #>> '{}', '')))`,
+    ),
     check("contacts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     uniqueIndex("contacts_external_ref").on(t.externalSource, t.externalId),
   ],
 );
 
 /**
- * Eigene Sachkonten (#270, Stufe 1): ein Aufwandskonto mit eigener Nummer und eigenem Namen. Für Steuer, EÜR und E-Bilanz
+ * Eigene Sachkonten (#270, #1281): ein Aufwands- oder Erlöskonto mit eigener Nummer und eigenem Namen. Für Steuer, EÜR und E-Bilanz
  * zählt es wie seine Elternkategorie (`parent_category`). Nummer, Kontenrahmen und Elternkategorie ändern sich nie (Trigger,
  * drizzle/0211); wer sich vertippt, löscht das Konto, solange nichts darauf zeigt, und legt es neu an. Der Name ist änderbar.
  */
@@ -2467,6 +2527,8 @@ export const invoiceLines = pgTable(
     /** Interne Kostenstellen der Erlösposition */
     kost1Id: uuid("kost1_id").references(() => costCenters.id),
     kost2Id: uuid("kost2_id").references(() => costCenters.id),
+    /** Eigenes Erlöskonto der Position (#1281); null = Standardkonto von Steuerbehandlung und Satz */
+    ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
     /** Positionsrabatt wie eingegeben: Prozent oder fester Betrag im Preismodus; net ist nach Rabatt */
     discountPercent: integer("discount_percent").$type<BasisPoints>(),
     discountAmount: bigint("discount_amount", { mode: "number" }).$type<Cents>(),
@@ -2500,7 +2562,7 @@ export const invoiceLines = pgTable(
     ...arbeitsanteilChecks("invoice_lines", t),
     check(
       "invoice_lines_kaution",
-      sql`${t.kaution} is null or (${t.kaution} and ${t.taxRate} = 0 and num_nonnulls(${t.discountPercent}, ${t.discountAmount}, ${t.deductionOf}) = 0 and not ${t.arbeitskosten})`,
+      sql`${t.kaution} is null or (${t.kaution} and ${t.taxRate} = 0 and num_nonnulls(${t.discountPercent}, ${t.discountAmount}, ${t.deductionOf}, ${t.ownAccountId}) = 0 and not ${t.arbeitskosten})`,
     ),
   ],
 );
@@ -2926,6 +2988,10 @@ export const quoteLines = pgTable(
     subtotalAfter: boolean("subtotal_after").notNull().default(false),
     /** Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */
     hidePrice: boolean("hide_price").notNull().default(false),
+    /** Bild aus dem Artikel (#3342), PNG oder JPEG im Dokumentenspeicher; bleibt, wenn der Artikel ein anderes bekommt. null = keins */
+    imageSha256: text("image_sha256"),
+    /** true = Bild nicht auf dem Blatt; null statt false, damit die Spalte an festgeschriebenen Angeboten leer bleibt */
+    hideImage: boolean("hide_image"),
   },
   (t) => [
     index("quote_lines_quote").on(t.quoteId),
@@ -3145,6 +3211,8 @@ export const articles = pgTable(
     arbeitsanteilBetrag: bigint("arbeitsanteil_betrag", { mode: "number" }).$type<Cents>(),
     /** Namen der Pflichtfelder (#1142), etwa „Seriennummer“; ihre Werte stehen in der Beschreibung der Position (lib/pflichtfelder.ts) */
     requiredFields: text("required_fields").array().notNull().default(sql`'{}'::text[]`),
+    /** Bild für Angebote (#3342), PNG oder JPEG im Dokumentenspeicher; null = keins */
+    imageSha256: text("image_sha256"),
     /** Interne Notiz, erscheint nicht auf Belegen */
     note: text("note").notNull().default(""),
     /** Herkunft aus dem sevDesk-Abruf (GET /Part); ein neuer Abruf legt den Artikel nicht noch einmal an */
@@ -4741,6 +4809,29 @@ export const sepaTransferItems = pgTable(
   (t) => [index("sepa_transfer_items_document").on(t.documentId), check("sepa_transfer_items_amount", sql`${t.amount} > 0 and ${t.skonto} >= 0`)],
 );
 
+/**
+ * Eine Überweisung einer pain.001-Datei je Lohnabrechnung (#2889); Datei in `sepa_transfers`, nur anhängen. Auch hier
+ * bucht Haben nichts: Bezahlt ist der Lohn erst, wenn der Bankabgleich die Abbuchung zuordnet.
+ */
+export const sepaPayslipItems = pgTable(
+  "sepa_payslip_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    transferId: uuid("transfer_id")
+      .notNull()
+      .references(() => sepaTransfers.id),
+    payslipId: uuid("payslip_id")
+      .notNull()
+      .references(() => payslips.id),
+    endToEndId: text("end_to_end_id").notNull().unique(),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    creditorName: text("creditor_name").notNull(),
+    creditorIban: text("creditor_iban").notNull(),
+    remittance: text("remittance").notNull(),
+  },
+  (t) => [index("sepa_payslip_items_payslip").on(t.payslipId), check("sepa_payslip_items_amount", sql`${t.amount} > 0`)],
+);
+
 /** Erzeugte Lastschriftdateien (pain.008, #445) mit Gläubigerkonto, Anzahl, Summe und XML; nur anhängen */
 export const sepaDirectDebits = pgTable("sepa_direct_debits", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -4799,7 +4890,8 @@ export const sepaDirectDebitItems = pgTable(
  * Entscheidung je Beleg, welche IBAN gilt, wenn die E-Rechnung (BT-84) eine andere nennt als der Kontakt (#410): die
  * des Kontakts oder die der E-Rechnung nur für diesen Beleg; hat der Kontakt keine IBAN, die Bestätigung der IBAN aus der
  * E-Rechnung (kontakt_iban leer). Gilt nur für genau dieses Paar; ändert sich eine der
- * beiden, ist neu zu entscheiden. Nur anhängbar, auch nach dem Buchen (Trigger in drizzle/); die jüngste gilt.
+ * beiden, ist neu zu entscheiden. „bankverbindung“ hält eine am Beleg gewählte Bankverbindung des Kontakts fest (#915),
+ * auch ohne E-Rechnung. Nur anhängbar, auch nach dem Buchen (Trigger in drizzle/); die jüngste gilt.
  */
 export const documentIbanDecisions = pgTable(
   "document_iban_decisions",
@@ -4808,19 +4900,20 @@ export const documentIbanDecisions = pgTable(
     documentId: uuid("document_id")
       .notNull()
       .references(() => documents.id),
-    /** IBAN im Kontakt beim Entscheiden, ohne Leerzeichen; null = Kontakt ohne IBAN, die der E-Rechnung bestätigt */
+    /** Bevorzugte bzw. gewählte IBAN im Kontakt beim Entscheiden, ohne Leerzeichen; null = Kontakt ohne IBAN, die der E-Rechnung bestätigt */
     kontaktIban: text("kontakt_iban"),
-    /** IBAN aus der E-Rechnung, ohne Leerzeichen */
-    rechnungsIban: text("rechnungs_iban").notNull(),
-    wahl: text("wahl", { enum: ["kontakt", "e-rechnung"] }).notNull(),
+    /** IBAN aus der E-Rechnung, ohne Leerzeichen; null nur bei „bankverbindung“ an einem Beleg ohne IBAN aus einer E-Rechnung */
+    rechnungsIban: text("rechnungs_iban"),
+    wahl: text("wahl", { enum: ["kontakt", "e-rechnung", "bankverbindung"] }).notNull(),
     /** Wer entschieden hat (Benutzer-ID wie im Audit-Log) */
     decidedBy: text("decided_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("document_iban_decisions_document").on(t.documentId),
-    check("document_iban_decisions_wahl", sql`${t.wahl} in ('kontakt', 'e-rechnung')`),
-    check("document_iban_decisions_abweichend", sql`${t.kontaktIban} is null or ${t.kontaktIban} <> ${t.rechnungsIban}`),
+    check("document_iban_decisions_wahl", sql`${t.wahl} in ('kontakt', 'e-rechnung', 'bankverbindung')`),
+    check("document_iban_decisions_abweichend", sql`${t.wahl} = 'bankverbindung' or ${t.kontaktIban} is null or ${t.kontaktIban} <> ${t.rechnungsIban}`),
+    check("document_iban_decisions_rechnung", sql`${t.wahl} = 'bankverbindung' or ${t.rechnungsIban} is not null`),
     // Ohne IBAN im Kontakt gibt es nur die Bestätigung der IBAN aus der E-Rechnung
     check("document_iban_decisions_bestaetigt", sql`${t.kontaktIban} is not null or ${t.wahl} = 'e-rechnung'`),
   ],
@@ -6972,6 +7065,25 @@ export const recurringInvoiceAttachments = pgTable(
 );
 
 /**
+ * Weitere Vorlagen, die der Lauf in eine Rechnung zusammengefasst hat (#2462). Die erste steht an der Rechnung selbst
+ * (invoices.recurring_id). Ein Termin je Vorlage kommt höchstens einmal vor; mit dem Entwurf verschwindet die Zeile.
+ */
+export const recurringInvoiceMerges = pgTable(
+  "recurring_invoice_merges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    recurringId: uuid("recurring_id")
+      .notNull()
+      .references(() => recurringInvoices.id),
+    recurringDate: date("recurring_date", { mode: "string" }).notNull(),
+  },
+  (t) => [uniqueIndex("recurring_invoice_merges_date").on(t.recurringId, t.recurringDate), index("recurring_invoice_merges_invoice").on(t.invoiceId)],
+);
+
+/**
  * Aus sevDesk übernommene Vorlagen wiederkehrender Rechnungen (invoiceType WKR, #472): Antwort der API, wie Haben sie
  * gelesen hat, und die Vorlage in Haben. Je sevDesk-Vorlage eine Zeile, ein neuer Abruf überspringt sie; wird die Vorlage
  * in Haben gelöscht, bleibt der Nachweis ohne Verweis.
@@ -7059,6 +7171,8 @@ export const dunnings = pgTable(
     /** Nur bei Zeilen aus der Zeit vor #2835; seither liegt das PDF im Dokumentenspeicher unter `pdfSha256` */
     pdf: bytea("pdf"),
     pdfSha256: text("pdf_sha256").notNull(),
+    /** Von Haben vorbereitet und gesammelt freigegeben (#4064); false: von Hand oder über die REST-API gemahnt */
+    prepared: boolean("prepared").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -7085,6 +7199,37 @@ export const dunningHolds = pgTable(
     reason: text("reason").notNull(),
   },
   (t) => [check("dunning_holds_reason", sql`length(btrim(${t.reason})) > 0`)],
+);
+
+/**
+ * Ratenzahlung zu einer offenen Rechnung (#4065) mit dem Schreiben dazu, je Rechnung höchstens eine geltende. Wie eine Mahnung
+ * unveränderlich, nur Fälligstellen und Aufheben kommen dazu; eine aufgehobene bleibt stehen. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Rechnung, Buchung und Steuer. Was an welcher Rate fehlt, steht nicht hier, sondern folgt aus dem offenen Betrag
+ * (packages/core/src/ratenzahlung.ts).
+ */
+export const installmentPlans = pgTable(
+  "installment_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id),
+    /** Tag der Vereinbarung; ein Stichtag davor rechnet mit der Fälligkeit der Rechnung */
+    agreedOn: date("agreed_on", { mode: "string" }).notNull(),
+    installments: jsonb("installments").$type<Rate[]>().notNull(),
+    /** Rest fällig gestellt an diesem Tag */
+    calledOn: date("called_on", { mode: "string" }),
+    /** Aufgehoben an diesem Tag; von da an gilt wieder die Fälligkeit der Rechnung */
+    liftedOn: date("lifted_on", { mode: "string" }),
+    /** Das Schreiben im Dokumentenspeicher */
+    pdfSha256: text("pdf_sha256").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("installment_plans_installments", sql`jsonb_array_length(${t.installments}) >= 2`),
+    index("installment_plans_invoice").on(t.invoiceId),
+    uniqueIndex("installment_plans_geltend").on(t.invoiceId).where(sql`${t.liftedOn} is null`),
+  ],
 );
 
 /**

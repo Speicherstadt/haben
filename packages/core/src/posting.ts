@@ -1,6 +1,6 @@
 import type { BasisPoints, Cents } from "./money.ts";
 import { formatRate, type InvoiceTotals, type TaxRate } from "./invoice.ts";
-import { invoiceRevenueShares, type Erloeswaehrung, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
+import { hatErloesziel, invoiceRevenueShares, type Erloeswaehrung, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
 import { fixedRate, type TaxTreatment } from "./treatment.ts";
 import { anlagenverkaufKonto } from "./anlagenverkauf.ts";
 import type { ReverseChargeIn } from "./reverse-charge-in.ts";
@@ -29,7 +29,7 @@ export {
   schlussErloesPositionen,
   type Erloeswaehrung,
   type InvoiceRevenuePosition,
-  type KostenstellenBetrag,
+  type ErloeszielBetrag,
 } from "./invoice-revenue.ts";
 export * from "./steueranteile.ts";
 export * from "./direktbuchung.ts";
@@ -125,7 +125,8 @@ function revenueAccount(kontenrahmen: Kontenrahmen, treatment: TaxTreatment, rat
  * Bei Ist-Versteuerung auf „Umsatzsteuer nicht fällig“; fällig wird sie mit dem Zahlungseingang.
  * Negative Summen (Storno, Korrektur) drehen die Seiten. Reverse Charge, Drittland, steuerfreie
  * und Kleinunternehmer-Umsätze gehen auf eigene Erlöskonten, der Verkauf einer Anlage (`assetDisposal`) auf die
- * Verkaufskonten, soweit es sie bei DATEV gibt (anlagenverkauf.ts).
+ * Verkaufskonten, soweit es sie bei DATEV gibt (anlagenverkauf.ts). Eine Position mit eigenem Erlöskonto (#1281) bucht dorthin,
+ * mit Schlüssel und Steuer des eingebauten.
  * Die Steuer trägt die KOST1 ihrer Erlöse (#484), KOST2 bleibt an ihr leer. `steuer`: bei einer Korrektur „jeErloes“, denn hängt
  * sie Umsatz auf eine andere KOST1 um, trägt jede die Steuer auf ihren Erlös, auch wenn sie zusammen null ist (korrekturNachKost1);
  * beim Storno einer Korrektur die Teile, die deren Buchung ausgleichen.
@@ -143,13 +144,13 @@ export function invoicePosting(
   const accounts = ACCOUNTS[kontenrahmen];
   const taxAccounts = versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust;
   const lines: PostingLine[] = [side(accounts.forderungen, totals.gross, true, null)];
-  const kostenstellen = positionen?.some(({ kost1, kost2 }) => kost1 || kost2) ? invoiceRevenueShares(positionen, totals.taxes, waehrung) : undefined;
+  const ziele = positionen?.some(hatErloesziel) ? invoiceRevenueShares(positionen, totals.taxes, waehrung) : undefined;
   for (const [index, { rate, base, tax }] of totals.taxes.entries()) {
     const code = revenueTaxCode(rate, treatment);
     const revenue = revenueAccount(kontenrahmen, treatment, rate, assetDisposal);
-    const erloese = kostenstellen?.get(rate) ?? [{ betrag: base }];
-    for (const { betrag, ...kennung } of erloese) {
-      if (betrag !== 0) lines.push({ ...side(revenue, betrag, false, code), ...kennung, ...(erloese.length > 1 ? { euerGruppierung: index } : {}) });
+    const erloese = ziele?.get(rate) ?? [{ betrag: base }];
+    for (const { betrag, konto, frueheresKonto: _, ...kennung } of erloese) {
+      if (betrag !== 0) lines.push({ ...side(konto ?? revenue, betrag, false, code), ...kennung, ...(erloese.length > 1 ? { euerGruppierung: index } : {}) });
     }
     const gewichte = erloese.map((teil) => ({ kost1: teil.kost1 ?? null, betrag: teil.betrag }));
     const vorgabe = typeof steuer === "object" ? kost1AlsGewichte(steuer).steuer.get(rate) : undefined;

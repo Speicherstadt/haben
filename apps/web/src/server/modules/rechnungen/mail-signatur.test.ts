@@ -208,7 +208,7 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     expect(letzte().mail.html).toContain("HRB 4711");
   });
 
-  it("GmbH: Auch Mahnung, Angebot und Nachfassen tragen Signatur und Pflichtangaben, Rechnung und Angebot auf Englisch die englischen", async () => {
+  it("GmbH: Auch Mahnung, Ratenzahlung, Angebot und Nachfassen tragen Signatur und Pflichtangaben, Rechnung und Angebot auf Englisch die englischen", async () => {
     await alsGmbh();
     await speichern({});
     const gesendetWieImFormular = async (entwurf: Promise<{ signature: string }>, senden: Promise<unknown>) => {
@@ -222,13 +222,18 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     expect(await gesendetWieImFormular(invoiceMail.dunningMailDraft(mahnungId), invoiceMail.sendDunningMail(actor, mahnungId, nachricht))).toContain(
       "Sitz der Gesellschaft: Regensburg",
     );
+    const raten = ["2026-11-02", "2026-12-01"].map((dueDate) => ({ dueDate, amount: 59_500 }));
+    const { id: planId } = await invoices.ratenzahlungVereinbaren(actor, { invoiceId: await rechnung(), installments: raten }, "2026-10-15");
+    expect(await gesendetWieImFormular(invoices.ratenzahlungMailDraft(planId), invoices.sendRatenzahlungMail(actor, planId, nachricht))).toContain(
+      "Sitz der Gesellschaft: Regensburg",
+    );
     const deutsch = await angebot();
     expect(await gesendetWieImFormular(invoiceMail.quoteMailDraft(deutsch), invoiceMail.sendQuoteMail(actor, deutsch, nachricht))).toContain(
       "Sitz der Gesellschaft: Regensburg",
     );
     // Das Nachfassen (#4052) ist dasselbe Angebot mit eigener Vorlage, zehn Tage vor dem Ablauf
     const heute = "2026-09-25";
-    const nachfassen = invoiceMail.sendQuoteMail(actor, deutsch, nachricht, "nachfassen", heute);
+    const nachfassen = invoiceMail.sendQuoteReminderMail(actor, deutsch, nachricht, heute);
     expect(await gesendetWieImFormular(invoiceMail.quoteMailDraft(deutsch, "", "nachfassen", heute), nachfassen)).toContain(
       "Sitz der Gesellschaft: Regensburg",
     );
