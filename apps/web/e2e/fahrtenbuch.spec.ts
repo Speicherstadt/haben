@@ -161,7 +161,8 @@ test("Fahrtenbuch: Privatanteil berechnen, buchen und stornieren", async ({ page
     await page.getByRole("button", { name: "Fahrt eintragen" }).first().click();
     const dialog = fahrtDialog(page);
     await pickOption(dialog.getByRole("combobox", { name: "Art", exact: true }), art);
-    await dialog.getByRole("textbox", { name: "Datum" }).fill(`10.05.${jahr}`);
+    await dialog.getByRole("textbox", { name: "Datum zu Beginn" }).fill(`10.05.${jahr}`);
+    await dialog.getByRole("textbox", { name: "Datum am Ende" }).fill(`10.05.${jahr}`);
     await dialog.getByLabel("Kilometerstand zu Beginn").fill(von);
     await dialog.getByLabel("Kilometerstand am Ende").fill(bis);
     if (art === "Betriebliche Fahrt") {
