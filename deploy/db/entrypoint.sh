@@ -80,7 +80,8 @@ upgrade() {
   local new="$base/$PG_MAJOR" output
   local partial="$new/unfertig"
   # Ein abgebrochener früherer Versuch kommt zuerst weg: Hat er das Volume gefüllt, startet der alte Server nicht.
-  as_pg rm -rf "$partial"
+  # Darf postgres den Ordner der Version noch nicht betreten, folgt das unten nach dem chown.
+  as_pg rm -rf "$partial" 2> /dev/null || true
 
   local work
   work="$(mktemp -d)"
@@ -118,7 +119,7 @@ upgrade() {
   chown -h postgres:postgres "$new"
   discard_new() { as_pg rm -rf "$partial"; rmdir "$new" 2> /dev/null || true; }
   # In $PGDATA liegt hier höchstens ein Rest ohne PG_VERSION
-  if ! as_pg rm -rf "$PGDATA" || ! as_pg mkdir -m 700 "$partial"; then
+  if ! as_pg rm -rf "$partial" "$PGDATA" || ! as_pg mkdir -m 700 "$partial"; then
     log "$partial lässt sich nicht anlegen; der alte Bestand ist unverändert."
     exit 1
   fi
@@ -190,12 +191,17 @@ finish() {
 # (https://www.postgresql.org/docs/current/pgupgrade.html, --retain), oder daran, dass eigene Datenbanken ganz fehlen; ihre
 # Nummern beginnen bei 16384 (FirstNormalObjectId in src/include/access/transam.h).
 warn_partial() {
-  local older own='/base/[1-9][0-9][0-9][0-9][0-9]*'
-  older="$(find_old "$1")" || return 1
-  older="${older#* }"
-  [ -e "$2/pg_upgrade_output.d" ] || { compgen -G "$older$own" && ! compgen -G "$2$own"; } > /dev/null || return 1
-  log "In $2 liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen."
-  log "Der alte Bestand liegt in $older. Was zu tun ist: docs/installation-backup.md, Abschnitt PostgreSQL-Update."
+  local v="$1" older own='/base/[1-9][0-9][0-9][0-9][0-9]*'
+  # Ist der nächstältere Bestand selbst halb, fehlen die Datenbanken in beiden; dann zählt einer davor.
+  while older="$(find_old "$v")"; do
+    v="${older%% *}" older="${older#* }"
+    if [ -e "$2/pg_upgrade_output.d" ] || { compgen -G "$older$own" && ! compgen -G "$2$own"; } > /dev/null; then
+      log "In $2 liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen."
+      log "Der alte Bestand liegt in $older. Was zu tun ist: docs/installation-backup.md, Abschnitt PostgreSQL-Update."
+      return
+    fi
+  done
+  return 1
 }
 
 if [ "$(id -u)" = 0 ] && found="$(find_old "$PG_MAJOR")"; then
