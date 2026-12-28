@@ -219,6 +219,50 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", (
     expect(await sql`select dienstwagen from employees where id = ${employeeId}`).toEqual([{ dienstwagen: null }]);
   });
 
+  it("Entgeltabrechnung und Lohnkonto weisen den Sachbezug aus; ein Storno steht negativ im Lohnkonto", async () => {
+    await firma("SKR03", "soll");
+    // 1 % und 20 km × 0,03 % von 50.000 €: 500 € + 300 €
+    const { employeeId, payslipId } = await festgeschrieben({ ...GGF, dienstwagen: { ...WAGEN, entfernungKm: 20 } });
+    const { abrechnungDokument } = await import("./abrechnung-pdf.ts");
+    const { getPayslip } = await import("./payroll.ts");
+    const d = await abrechnungDokument((await getPayslip(payslipId))!, { entwurf: false, heute: "2026-10-27" });
+    // § 1 Abs. 2 Nr. 6 und 7 EntgBV: der Sachbezug geht nach dem Netto ab, einen Zuschuss gibt es nicht
+    expect(d.betraege).toMatchObject({ brutto: 6300_00, sachbezug: 800_00, zuschuss: 0 });
+    expect(d.betraege.auszahlung).toBe(d.betraege.netto - 800_00);
+    const datei = await lohn.abrechnungDatei(payslipId, "2026-10-27");
+    expect(Buffer.from(datei!.data).toString("latin1").slice(0, 5)).toBe("%PDF-");
+
+    // § 4 Abs. 2 Nr. 3 LStDV: Arbeitslohn getrennt nach Barlohn und Sachbezügen
+    const betraege = async () => (await lohn.lohnkontoDesJahres(employeeId, 2026))!.konto;
+    expect((await betraege()).zeilen.map((z) => [z.storno, z.brutto, z.sachbezug])).toEqual([[false, 6300_00, 800_00]]);
+    await lohn.stornieren(actor, { id: payslipId, grund: "Entfernung falsch" }, "2026-11-03");
+    const konto = await betraege();
+    expect(konto.zeilen.map((z) => [z.storno, z.brutto, z.sachbezug])).toEqual([
+      [false, 6300_00, 800_00],
+      [true, -6300_00, -800_00],
+    ]);
+    expect(konto.summe).toMatchObject({ brutto: 0, sachbezug: 0 });
+    const csv = await lohn.lohnkontoDatei(employeeId, 2026, "csv", "2026-11-05");
+    expect(csv?.format === "csv" && csv.csv).toContain(";6300,00;800,00;6300,00;");
+  });
+
+  it("die Vorschau des Monats nennt neben Brutto und Netto die Auszahlung ohne den Sachbezug", async () => {
+    await firma("SKR03", "soll");
+    await lohn.saveEmployee(actor, null, GGF);
+    const { zeilen: monat } = await lohn.monatsuebersicht(2026, 10);
+    expect(monat[0]?.vorschau).toEqual({ ok: true, brutto: 6000_00, netto: 4594_64, auszahlung: 4094_64 });
+  });
+
+  it("ohne Dienstwagen: kein Sachbezug in Entgeltabrechnung und Lohnkonto", async () => {
+    await firma("SKR03", "soll");
+    const { employeeId, payslipId } = await festgeschrieben(OHNE_WAGEN);
+    const { abrechnungDokument } = await import("./abrechnung-pdf.ts");
+    const { getPayslip } = await import("./payroll.ts");
+    const d = await abrechnungDokument((await getPayslip(payslipId))!, { entwurf: false, heute: "2026-10-27" });
+    expect(d.betraege).toMatchObject({ brutto: 5500_00, sachbezug: 0, zuschuss: 0 });
+    expect((await lohn.lohnkontoDesJahres(employeeId, 2026))!.konto.summe).toMatchObject({ brutto: 5500_00, sachbezug: 0 });
+  });
+
   it("Elektroauto und Dienstwagen im Minijob: kein Entwurf, der Grund steht in der Meldung", async () => {
     await firma("SKR03", "soll");
     await lohn.saveEmployee(actor, null, { ...GGF, dienstwagen: { ...WAGEN, antrieb: "elektro" } });

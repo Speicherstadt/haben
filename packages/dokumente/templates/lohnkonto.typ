@@ -44,7 +44,7 @@
 
 #v(2mm)
 #table(
-  columns: (auto, auto, auto, 1fr, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto),
+  columns: (auto, auto, auto, 1fr, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto),
   align: (x, y) => if x < 4 { left + bottom } else { right + bottom },
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else if y == d.zeilen.len() + 1 { (top: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
   inset: (x: 1mm, y: 1.4mm),

@@ -5,8 +5,11 @@ import { type Cents, toCsv } from "../money.ts";
  * mit den Einzelangaben aus § 4 LStDV (https://www.gesetze-im-internet.de/lstdv/__4.html):
  * - Abs. 1 Nr. 1: Vorname, Familienname, Tag der Geburt, Wohnort, Wohnung und die allgemeinen Besteuerungsmerkmale;
  *   ändern sie sich im Jahr, auch ab wann. Haben hält die Merkmale je Abrechnung fest, die Änderung steht so in der Zeile.
- * - Abs. 2 Nr. 1 und 3: je Lohnabrechnung Tag der Lohnzahlung, Lohnzahlungszeitraum, Arbeitslohn (Barlohn; Sachbezüge
- *   rechnet Haben nicht) und die einbehaltene Lohnsteuer; dazu Soli und Kirchensteuer.
+ * - Abs. 2 Nr. 1 und 3: je Lohnabrechnung Tag der Lohnzahlung, Lohnzahlungszeitraum, Arbeitslohn getrennt nach Barlohn
+ *   und Sachbezügen und die einbehaltene Lohnsteuer; dazu Soli und Kirchensteuer. Einziger Sachbezug ist der
+ *   Dienstwagen (#2293): Er steht als „davon“ neben dem Bruttoarbeitslohn, der Barlohn ist der Rest. Der Zeitraum der
+ *   Zeile ist der Abgabezeitraum des laufenden Sachbezugs, der Wert der nach § 8 Abs. 2 Sätze 2 und 3 EStG; ein Entgelt
+ *   des Arbeitnehmers, das ihn mindert, rechnet Haben nicht. Einen Abgabeort nennt das Lohnkonto nicht.
  * - Abs. 2 Nr. 4: steuerfreie Bezüge; Haben rechnet keine, die Spalte bleibt 0.
  * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG, Minijob) und die Pauschsteuer.
  * Freibeträge (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der Großbuchstabe U
@@ -39,6 +42,8 @@ export interface LohnkontoZeile {
   /** Besteuerungsmerkmale, mit denen abgerechnet wurde */
   merkmale: string;
   brutto: Cents;
+  /** Im Brutto enthaltener Sachbezug Dienstwagen; der Barlohn ist das Brutto ohne ihn */
+  sachbezug: Cents;
   steuerBrutto: Cents;
   steuerfrei: Cents;
   pauschalBrutto: Cents;
@@ -64,6 +69,7 @@ export interface Lohnkonto {
 
 const BETRAEGE: (keyof Betraege)[] = [
   "brutto",
+  "sachbezug",
   "steuerBrutto",
   "steuerfrei",
   "pauschalBrutto",
@@ -90,6 +96,7 @@ const SPALTEN = [
   "Art",
   "Merkmale",
   "Bruttoarbeitslohn",
+  "davon Sachbezug Dienstwagen",
   "Steuerpflichtig",
   "Steuerfrei",
   "Pauschal besteuert",

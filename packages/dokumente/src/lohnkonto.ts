@@ -27,6 +27,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     z.merkmale,
     ...[
       z.brutto,
+      z.sachbezug,
       z.steuerBrutto,
       z.steuerfrei,
       z.pauschalBrutto,
@@ -62,6 +63,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
       "Art",
       "Merkmale",
       "Brutto",
+      "davon Dienst­wagen",
       "Steuer­pflichtig",
       "Steuer­frei",
       "Pauschal versteuert",
@@ -81,6 +83,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
       "",
       ...[
         s.brutto,
+        s.sachbezug,
         s.steuerBrutto,
         s.steuerfrei,
         s.pauschalBrutto,
@@ -95,7 +98,11 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     ],
     leer: k.zeilen.length === 0 ? `Im Jahr ${k.jahr} ist keine Abrechnung festgeschrieben.` : null,
     hinweise: [
-      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Sachbezüge, steuerfreie Bezüge, Freibeträge und Versorgungsbezüge rechnet Haben nicht; die Spalte „Steuerfrei“ bleibt daher 0.",
+      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Andere Sachbezüge als den Dienstwagen, steuerfreie Bezüge, Freibeträge und Versorgungsbezüge rechnet Haben nicht; die Spalte „Steuerfrei“ bleibt daher 0.",
+      // § 4 Abs. 2 Nr. 3 Satz 2 LStDV: Bezeichnung, Abgabezeitraum, Entgelt und Wert des Sachbezugs
+      k.zeilen.some((z) => z.sachbezug !== 0)
+        ? "Der Sachbezug Dienstwagen ist laufend je Lohnzahlungszeitraum mit dem Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG erfasst; ein Nutzungsentgelt rechnet Haben nicht."
+        : "",
       k.aufbewahrenBis
         ? `Aufbewahren bis ${formatDate(k.aufbewahrenBis)} (Ablauf des sechsten Kalenderjahres nach der letzten Lohnzahlung, § 41 Abs. 1 Satz 9 EStG).`
         : "",

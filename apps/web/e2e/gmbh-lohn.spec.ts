@@ -208,7 +208,9 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   expect(kontoCsv.headers()["content-disposition"]).toContain(`Lohnkonto-${lohnJahr}-Gesellschafter-Erika-Nordlicht-Software-GmbH.csv`);
   const csv = await kontoCsv.text();
   expect(csv).toContain(`Lohnkonto;${lohnJahr}`);
-  expect(csv).toContain(`28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;6000,00;0,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`);
+  expect(csv).toContain(
+    `28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`,
+  );
   const konto = await page.request.get(`/api/lohn/lohnkonto/${id}/${lohnJahr}/pdf`);
   expect(konto.headers()["content-disposition"]).toContain(`Lohnkonto-${lohnJahr}-Gesellschafter-Erika-Nordlicht-Software-GmbH.pdf`);
   expect((await konto.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
