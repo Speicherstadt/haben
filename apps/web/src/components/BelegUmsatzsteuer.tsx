@@ -36,7 +36,7 @@ const ERKLAERUNG: Record<SelfAssessedTax, { kurz: string; details: string }> = {
 /** Der Erwerb als Kleinunternehmer (#4171): Steuer schulden ohne Abzug (§ 1a, § 15 Abs. 2, § 19 Abs. 1 UStG) */
 const ERWERB_KLEINUNTERNEHMER = {
   schwelle:
-    "Die Erwerbsteuer zahlst du mit einer Voranmeldung ans Finanzamt und bekommst sie als Kleinunternehmer nicht zurück. Sie fällt an, wenn du dem Händler deine USt-IdNr. genannt hast oder deine Wareneinkäufe aus der EU im Vorjahr über 12.500\u00a0€ lagen oder dieses Jahr voraussichtlich darüber liegen, bei Alkohol, Tabak und Mineralöl immer (§\u00a01a Abs. 3 bis 5 UStG).",
+    "Die Erwerbsteuer zahlst du mit einer Voranmeldung ans Finanzamt und bekommst sie als Kleinunternehmer nicht zurück. Sie fällt an, wenn du dem Händler deine USt-IdNr. genannt hast oder deine Wareneinkäufe aus der EU im Vorjahr über 12.500\u00a0€ netto lagen oder dieses Jahr voraussichtlich darüber liegen, bei Alkohol, Tabak und Mineralöl immer (§\u00a01a Abs. 3 bis 5 UStG).",
   kurz: "Haben rechnet die Erwerbsteuer aus dem Netto und bucht sie zu den Kosten der Ware. Der Händler bekommt nur den Nettobetrag. Hast du deine USt-IdNr. einmal genannt, gilt das mindestens zwei Kalenderjahre für alle Wareneinkäufe aus der EU. Weist der Händler Umsatzsteuer aus oder ist er selbst Kleinunternehmer, wähle „Vom Lieferanten ausgewiesen“.",
   details:
     "Voranmeldung: Netto in Kz 89 (19\u00a0%) bzw. Kz 93 (7\u00a0%), keine Vorsteuer in Kz 61, im Monat der Rechnung, spätestens im Monat nach der Lieferung, nach § 13 Abs. 1 Nr. 6 UStG. Das Lieferdatum trägst du unter „Leistung“ ein.",

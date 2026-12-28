@@ -402,6 +402,8 @@ Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen ab dem 1. 
 
 Fängst du mit Haben als Kleinunternehmer an und warst vorher regelbesteuert, richte Haben zuerst ohne Kleinunternehmerregelung ein und setze den Haken danach in den Firmendaten. Sonst nimmt Haben die Kleinunternehmerregelung auch für die Jahre davor an, und eine Rechnung mit Umsatzsteuer über eine Leistung aus dem Vorjahr lässt sich nicht festschreiben.
 
+Buche Belege aus den Jahren davor, bevor du den Haken setzt. Danach zieht Haben ihre Vorsteuer nicht mehr ab, obwohl sie dir noch zusteht (Abschn. 15.1 Abs. 5 und 6 UStAE); einen [Erwerb aus der EU](belege-ausland.md#grenzen) aus dieser Zeit lehnt es ab.
+
 ### Wechsel zur Regelbesteuerung
 
 Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Die EÜR nimmt den Stand am Ende jedes Monats, Voranmeldung und Fristen den am Ende ihres Zeitraums: Mit einem Tag mitten darin gilt dort schon der ganze Monat oder das ganze Quartal als Regelbesteuerung. Eine Leistung aus einem Jahr vor dem Wechsel rechnest du auch danach nach § 19 UStG ohne Umsatzsteuer ab, ohne Rückfrage zur Umsatzgrenze ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).

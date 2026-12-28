@@ -150,7 +150,7 @@ Für jeden noch nicht abgegebenen Zeitraum nimmt Haben die Werte, die seine Vora
 - Umsatz- und Vorsteuer aus dem [Rest des Plans](#rest-des-plans), im Planmonat,
 - die Minderung der Vorsteuer durch Skonto.
 
-Kleinunternehmer und die Vorgabe „Ohne Vorsteuerabzug“ haben keine Vorsteuer. Schulden Kleinunternehmer selbst Umsatzsteuer, fehlt sie in der Vorschau.
+Kleinunternehmer und die Vorgabe „Ohne Vorsteuerabzug“ haben keine Vorsteuer. Schulden Kleinunternehmer selbst Umsatzsteuer, fehlt sie hier bis zur Abgabe der Voranmeldung.
 
 ## Vorauszahlungen
 
