@@ -279,7 +279,10 @@ test("Foto mit GiroCode ohne KI: Vorschlag am Entwurf, IBAN erst auf Klick im ne
   const vorschlag = page.getByRole("region", { name: "Vorschlag aus dem GiroCode" });
   await expect(vorschlag).toContainText("Rechnung TEST-147");
   await expect(vorschlag).toContainText("DE02 1203 0000 0000 2020 51");
-  await expect(page.getByLabel("Gesamt laut Beleg in Euro")).toHaveValue("119,90");
+  const gesamt = page.getByLabel("Gesamt laut Beleg in Euro");
+  await expect(gesamt).toHaveValue("119,90");
+  await expect(gesamt).toHaveClass(/ausgelesen/);
+  await expect(gesamt).toHaveAccessibleDescription(/so ausgelesen/);
   await expect(axeVerstoesse(page)).resolves.toEqual([]);
   await neuenLieferantenOeffnen(page);
   const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
@@ -288,6 +291,8 @@ test("Foto mit GiroCode ohne KI: Vorschlag am Entwurf, IBAN erst auf Klick im ne
   await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
   await expect(dialog.getByLabel("IBAN")).toHaveValue("DE02 1203 0000 0000 2020 51");
   await page.keyboard.press("Escape");
+  await gesamt.fill("120,00");
+  await expect(gesamt).not.toHaveClass(/ausgelesen/);
 });
 
 test("Keine Fehler im Browser", async () => {

@@ -130,6 +130,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
       const { id } = await documents.uploadDocument(actor, { filename: "giro.pdf", bytes: qrPdf(GIROCODE + waehrung) });
       const doc = (await documents.getDocument(id))!.document;
       expect(doc).toMatchObject({ extractedBy: "ki", currency: waehrung, statedGross: waehrung === "EUR" ? 11990 : null });
+      expect(doc.extraction?.lautBeleg).toMatchObject({ gesamt: waehrung === "EUR" ? 11990 : null });
       expect(await supplierSuggestion(id)).toMatchObject({ iban: { source: "girocode", iban: GELESENE_IBAN } });
       expect(await girocodeVorschlag(doc)).toMatchObject({ andereIban: null, andererBetrag: waehrung !== "EUR" });
     }

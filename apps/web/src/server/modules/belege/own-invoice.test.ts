@@ -224,6 +224,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     const doc = (await documents.getDocument(id))!.document;
     expect(doc).toMatchObject({ extractionStatus: "keine", extractionError: null, statedGross: 59500 });
     expect(doc.extraction).toEqual({
+      lautBeleg: { gesamt: 59500, steuer: {}, zeilen: false },
       girocode: { name: "Druckerei Schulze GmbH", iban: "DE92760700120750007700", amount: 59500, text: expect.stringContaining("DS-77812") },
     });
   });
