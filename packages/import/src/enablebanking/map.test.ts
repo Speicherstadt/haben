@@ -84,11 +84,16 @@ describe("Eingang mit negativem Betrag (#4212)", () => {
     expect(lesen({ ...negativ, status: null })).toThrow(StatementParseError);
   });
 
-  it("nennt ohne Kennung oder Tag, was die Bank angibt", () => {
+  it("nennt ohne Kennung, was die Bank angibt", () => {
     const ohneKennung = { ...negativ, entry_reference: null };
     expect(lesen({ ...ohneKennung, transaction_id: "t-9" })).toThrow("(Umsatz t-9 vom 15.09.2026)");
     expect(lesen(ohneKennung)).toThrow("(Umsatz vom 15.09.2026)");
-    expect(lesen({ ...ohneKennung, booking_date: null, value_date: null })).toThrow("(Umsatz ohne Tag)");
+  });
+
+  it("überspringt einen gebuchten Umsatz ohne Tag weiter mit Hinweis, wie jeden ohne Tag", () => {
+    const auszug = lesen({ ...negativ, booking_date: null, value_date: null })();
+    expect(auszug.transactions).toHaveLength(1);
+    expect(auszug.warnings).toEqual(["Umsatz ref-1 ohne gültiges Datum oder Betrag übersprungen."]);
   });
 
   it.each(["CNCL", "RJCT", "HOLD"])("stört nicht an einem Umsatz mit Status %s, den Haben ohnehin nicht übernimmt", (status) => {

@@ -295,7 +295,8 @@ async function syncConnectionMitVerbindung(
       result.konflikt = true;
     }
   } catch (error) {
-    const message = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
+    // Auch, was vorher Konten angehalten hat: Einen abgelehnten Umsatz (eb-konto-lesen.ts) nennt sonst nichts mehr
+    const message = [...konflikte, `Abruf fehlgeschlagen: ${fehlertext(error)}`].join(" ");
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
     await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
     result.error = expired ? `${message}. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.` : message;

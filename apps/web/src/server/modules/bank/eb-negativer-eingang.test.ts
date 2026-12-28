@@ -1,4 +1,4 @@
-import type { EbTransaction, EnableBankingClient } from "@haben/import";
+import { EnableBankingApiError, type EbTransaction, type EnableBankingClient } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -10,7 +10,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 const ACTOR = "test-user";
 const IBAN_A = "DE12500105170648489890";
 const IBAN_B = "DE02120300000000202051";
-const NEGATIV = "Geschäftskonto: Negativer Betrag „-5.00“ bei einem Eingang (Umsatz r2 vom 21.10.2026); nichts gespeichert.";
+const negativ = (umsatz: string) => `Geschäftskonto: Negativer Betrag „-5.00“ bei einem Eingang (${umsatz} r2 vom 21.10.2026); nichts gespeichert.`;
 
 const umsatz = (ref: string, tag: string, richtung: "CRDT" | "DBIT", amount: string, status = "BOOK"): EbTransaction => ({
   entry_reference: ref,
@@ -29,12 +29,13 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
   let sql: postgres.Sql;
   let kontoA = "";
   let verbindung = "";
-  const api = { umsaetze: {} as Record<string, EbTransaction[]>, saldo: "", abgefragt: [] as string[] };
+  const api = { umsaetze: {} as Record<string, EbTransaction[]>, saldo: "", abgefragt: [] as string[], ausfall: "" };
 
   const ebClient = () =>
     ({
       transactions: async (uid: string, von: string, bis: string) => {
         if (uid === "a") api.abgefragt.push(von);
+        if (uid === api.ausfall) throw new EnableBankingApiError("HTTP 500", 500, "/transactions");
         return (api.umsaetze[uid] ?? []).filter((t) => t.booking_date! >= von && t.booking_date! <= bis);
       },
       balances: async () => [{ balance_amount: { currency: "EUR", amount: api.saldo }, balance_type: "CLBD" }],
@@ -56,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
     importe: (await sql`select count(*)::int as n from bank_imports where bank_account_id = ${kontoA}`)[0]!.n,
     abrufstand: (await bank.listConnections())[0]!.accounts.find((a) => a.bankAccountId === kontoA),
   });
-  const meldungen = async () => (await sql`select ergebnis, meldung from abruf_laeufe order by beendet_am desc limit 1`)[0];
+  const meldungen = async () => (await sql`select ergebnis, meldung from abruf_laeufe order by id desc limit 1`)[0];
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -88,6 +89,7 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
     Object.assign(api, {
       saldo: "100.00",
       abgefragt: [],
+      ausfall: "",
       umsaetze: {
         a: [umsatz("r1", "2026-10-19", "CRDT", "100.00"), umsatz("r2", "2026-10-20", "DBIT", "8.00", "PDNG")],
         b: [umsatz("b1", "2026-10-19", "CRDT", "7.00")],
@@ -96,27 +98,36 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
     expect((await abrufen("2026-10-20")).error).toBeNull();
   });
 
-  it.each(["BOOK", "PDNG"])(
-    "übernimmt mit Status %s für dieses Konto nichts, nennt den Umsatz im Abrufprotokoll und ruft die anderen Konten ab",
-    async (status) => {
-      const vorher = await standA();
-      api.umsaetze.a = [
-        umsatz("r1", "2026-10-19", "CRDT", "100.00"),
-        umsatz("r2", "2026-10-21", "CRDT", "-5.00", status),
-        umsatz("r3", "2026-10-21", "DBIT", "9.00"),
-      ];
-      api.umsaetze.b!.push(umsatz("b2", "2026-10-21", "DBIT", "-5.00"));
-      api.saldo = "86.00";
+  it.each([
+    ["BOOK", negativ("Umsatz")],
+    ["PDNG", negativ("vorgemerkter Umsatz")],
+  ])("übernimmt mit Status %s für dieses Konto nichts, nennt den Umsatz im Abrufprotokoll und ruft die anderen Konten ab", async (status, meldung) => {
+    const vorher = await standA();
+    api.umsaetze.a = [
+      umsatz("r1", "2026-10-19", "CRDT", "100.00"),
+      umsatz("r2", "2026-10-21", "CRDT", "-5.00", status),
+      umsatz("r3", "2026-10-21", "DBIT", "9.00"),
+    ];
+    api.umsaetze.b!.push(umsatz("b2", "2026-10-21", "DBIT", "-5.00"));
+    api.saldo = "86.00";
 
-      expect(await abrufen("2026-10-21")).toMatchObject({ added: 1, error: NEGATIV, konflikt: true });
-      expect(await standA()).toEqual(vorher);
-      expect(await betraege(IBAN_A)).toEqual([10000]);
-      expect(await betraege(IBAN_B)).toEqual([700, -500]);
-      const lauf = await meldungen();
-      expect(lauf).toMatchObject({ ergebnis: "teilweise", meldung: expect.stringContaining(NEGATIV) });
-      expect(lauf!.meldung).not.toMatch(/Geheimwort|Beispiel/);
-    },
-  );
+    expect(await abrufen("2026-10-21")).toMatchObject({ added: 1, error: meldung, konflikt: true });
+    expect(await standA()).toEqual(vorher);
+    expect(await betraege(IBAN_A)).toEqual([10000]);
+    expect(await betraege(IBAN_B)).toEqual([700, -500]);
+    const lauf = await meldungen();
+    expect(lauf).toMatchObject({ ergebnis: "teilweise", meldung: expect.stringContaining(meldung) });
+    expect(lauf!.meldung).not.toMatch(/Geheimwort|Beispiel/);
+  });
+
+  it("nennt den Umsatz auch, wenn danach der Abruf des nächsten Kontos scheitert", async () => {
+    api.umsaetze.a = [umsatz("r2", "2026-10-21", "CRDT", "-5.00")];
+    api.ausfall = "b";
+    const fehler = `${negativ("Umsatz")} Abruf fehlgeschlagen: HTTP 500`;
+    expect(await abrufen("2026-10-21")).toMatchObject({ error: fehler, konflikt: false });
+    expect(await meldungen()).toMatchObject({ ergebnis: "fehler", meldung: fehler });
+    expect((await bank.listConnections())[0]!.lastError).toBe(fehler);
+  });
 
   it("holt alles nach, sobald die Bank den Umsatz richtig liefert", async () => {
     api.umsaetze.a = [umsatz("r2", "2026-10-21", "CRDT", "-5.00")];
@@ -131,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
   // Der Weg aus docs/bank.md, „Wenn etwas schiefgeht“
   it("geht nach einer Datei über den Tag des Umsatzes weiter", async () => {
     api.umsaetze.a = [umsatz("r2", "2026-10-21", "CRDT", "-5.00"), umsatz("r3", "2026-10-23", "CRDT", "3.00")];
-    expect((await abrufen("2026-10-23")).error).toBe(NEGATIV);
+    expect((await abrufen("2026-10-23")).error).toBe(negativ("Umsatz"));
     const { db } = await import("../../db/index.ts");
     const datei = {
       format: "camt053" as const,
