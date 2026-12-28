@@ -15,12 +15,14 @@ neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
 # fehlschlag: Bestand in <Version>/docker, das Volume gehört root und hat noch keinen Ordner der neuen Version. Eine Spalte,
 # die pg_upgrade ablehnt, lässt den ersten Start scheitern; danach startet der alte Bestand, und der zweite Start hebt ihn an.
 # abbruch-…: Der Container endet mitten im Upgrade, der zweite Start muss alles fertig machen. leer: der neue Bestand hat noch
-# keine Datenbank, schema: noch keine Daten, einstellungen: noch nicht alle Einstellungen, umzug: wie wurzel, beim Verschieben.
+# keine Datenbank, schema: noch keine Daten, einstellungen: noch nicht alle Einstellungen, umzug: wie wurzel, beim Verschieben,
+# voll: wie leer, der halbe neue Bestand füllt dabei das Volume.
 # doppelt: wie wurzel, im Ordner für den alten Bestand liegt aber schon einer. Beide bleiben, wo sie sind.
 # halb: wie wurzel, daneben liegt schon ein halber neuer Bestand von einem früheren haben-db. Der Start meldet ihn nur.
+# kette: wie wurzel, der halbe Bestand stammt aber von einer Version zwischen alter und neuer. Der Start hält an, bis er weg ist.
 faelle=("${@:2}")
 [ $# -gt 1 ] || faelle=(versioniert wurzel verweis umzug vorhanden doppelt ziel fehlschlag
-  abbruch-initdb abbruch-leer abbruch-schema abbruch-einstellungen abbruch-umzug halb)
+  abbruch-initdb abbruch-leer abbruch-schema abbruch-einstellungen abbruch-umzug abbruch-voll halb kette)
 labor=$(mktemp -d)
 mkdir -p "$labor/fremd/docker"
 echo unverändert | tee "$labor/fremd/protokoll" > "$labor/fremd/docker/datei"
@@ -33,7 +35,7 @@ halt() { touch /tmp/angehalten; sleep infinity; }
 if [ "$1" != -V ] && [ ! -e /tmp/angehalten ]; then
   case "$FALL ${0##*/} $*" in
     "abbruch-initdb initdb "*) "$0.echt" "$@" & until [ -s "$2/PG_VERSION" ]; do :; done; kill -STOP $!; halt ;;
-    "abbruch-leer pg_upgrade "*) halt ;;
+    "abbruch-leer pg_upgrade "* | "abbruch-voll pg_upgrade "*) halt ;;
     "abbruch-schema pg_restore "*_dump_?????.custom*) "$0.echt" "$@"; halt ;;
     "abbruch-einstellungen install "*/postgresql.auto.conf) halt ;;
     "abbruch-umzug mv "*/pg_wal" "*) halt ;;
@@ -44,12 +46,17 @@ SH
 chmod 755 "$labor/halt"
 aufraeumen() {
   rm -r "$labor"
-  docker rm -fv "${faelle[@]/#/$probe-}" > /dev/null 2>&1 || true
+  docker rm -fv "${faelle[@]/#/$probe-}" "$probe-halter" > /dev/null 2>&1 || true
   docker volume rm -f "${faelle[@]/#/$probe-}" > /dev/null
 }
 trap aufraeumen EXIT
 
 bestand_anlegen() {
+  if [ "$1" = abbruch-voll ]; then
+    # Kleines Volume im Arbeitsspeicher. Es besteht nur, solange ein Container es eingehängt hat.
+    docker volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=400m "$probe-$1" > /dev/null
+    docker run -d --name "$probe-halter" -v "$probe-$1:/daten" --entrypoint sleep "$image" infinity > /dev/null
+  fi
   docker run --rm -i -v "$probe-$1:/daten" --entrypoint bash "$image" -s "$1" << 'SH'
 set -euo pipefail
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
@@ -65,7 +72,7 @@ gosu postgres bash -euc '
   mv pg_hba.conf eigene.conf; echo "# eigene Regel" >> eigene.conf; ln -s eigene.conf pg_hba.conf
   ln -sf /etc/shadow pg_ident.conf'
 server() { gosu postgres "/usr/lib/postgresql/$version/bin/pg_ctl" -D . -w -o "-c listen_addresses='' -c unix_socket_directories=/tmp" "$1" > /dev/null; }
-case "$1" in halb | abbruch-*)
+case "$1" in halb | kette | abbruch-*)
   server start
   createdb -h /tmp -U haben haben
   psql -h /tmp -U haben -qc "CREATE TABLE probe AS SELECT generate_series(1, 1000) AS x"
@@ -87,9 +94,11 @@ CONF
   doppelt) gosu postgres bash -c 'mkdir -p "$0/docker" && cp PG_VERSION "$0/docker/" && echo eigener > "$0/docker/postgresql.conf"' "$version" ;;
   umzug) gosu postgres ln -s /opt/fremd "$version" ;;
   ziel) gosu postgres ln -s /opt/fremd "/daten/$PG_MAJOR" ;;
-  halb)
-    install -d -o postgres -g postgres "/daten/$PG_MAJOR"
-    gosu postgres "/usr/lib/postgresql/$PG_MAJOR/bin/initdb" --no-sync -D "/daten/$PG_MAJOR/docker" -U haben > /dev/null ;;
+  halb | kette)
+    halb=$PG_MAJOR
+    [ "$1" = halb ] || halb=$((PG_MAJOR - 1))
+    install -d -o postgres -g postgres "/daten/$halb"
+    gosu postgres "/usr/lib/postgresql/$halb/bin/initdb" --no-sync -D "/daten/$halb/docker" -U haben > /dev/null ;;
   fehlschlag)
     server start
     psql -h /tmp -U haben -d postgres -qc "CREATE TABLE probe AS SELECT 'vorher' AS x, 'now'::regproc AS y"
@@ -122,8 +131,9 @@ starten() {
   warten "$1"
 }
 abbrechen() {
-  for _ in {1..150}; do
+  for _ in {1..400}; do
     if docker exec "$probe-$1" test -e /tmp/angehalten 2> /dev/null; then
+      [ "$1" != abbruch-voll ] || docker exec -u postgres "$probe-$1" sh -c "cat /dev/zero > /var/lib/postgresql/data/$neu/unfertig/fuellung" 2> /dev/null || true
       docker kill "$probe-$1" > /dev/null
       docker start "$probe-$1" > /dev/null
       return
@@ -132,7 +142,7 @@ abbrechen() {
   done
 }
 warten() {
-  for _ in {1..120}; do
+  for _ in {1..240}; do
     if docker exec "$probe-$1" pg_isready -q -h 127.0.0.1 -U haben 2> /dev/null; then return; fi
     if [ "$(docker inspect -f '{{.State.Running}}' "$probe-$1")" != true ]; then return; fi
     sleep 0.5
@@ -174,14 +184,21 @@ SH
     done
     return
   fi
+  if [ "$1" = kette ]; then
+    if ! docker logs "$probe-$1" 2>&1 | grep 'abgebrochenen Upgrades' > /dev/null; then echo "Der halbe Bestand ist nicht gemeldet."; return 1; fi
+    if ! docker run --rm -v "$probe-$1:/daten" --entrypoint test "$image" -s /daten/PG_VERSION -a ! -e "/daten/$neu"; then echo "Trotz des halben Bestands hat das Upgrade begonnen."; return 1; fi
+    docker run --rm -v "$probe-$1:/daten" --entrypoint rm "$image" -r "/daten/$((neu - 1))"
+    docker start "$probe-$1" > /dev/null
+    warten "$1"
+  fi
   docker exec -i "$probe-$1" bash -s "$1" << 'SH'
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
 fehler=0
 melde() { echo "$1"; fehler=1; }
 cd "/var/lib/postgresql/data/$PG_MAJOR/docker" || exit 1
 [ "$(ls -A ..)" = docker ] || melde "Neben dem neuen Bestand liegen Reste des Upgrades."
-case "$1" in abbruch-*)
-  [ -e /tmp/angehalten ] || melde "Das Upgrade ist nicht bis zum Abbruch gekommen."
+case "$1" in abbruch-*) [ -e /tmp/angehalten ] || melde "Das Upgrade ist nicht bis zum Abbruch gekommen." ;; esac
+case "$1" in kette | abbruch-*)
   [ "$(psql -h 127.0.0.1 -U haben -d haben -Atc 'SELECT count(*) FROM probe' 2>&1)" = 1000 ] || melde "Nach dem Abbruch fehlen Daten." ;;
 esac
 if grep -q '^root:' pg_ident.conf; then melde "Eine Datei, die nur root lesen darf, liegt im neuen Bestand."; fi
