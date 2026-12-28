@@ -14,6 +14,7 @@ vi.mock("../../server/functions/backup.ts", () => ({}));
 vi.mock("../../server/functions/bank-dauerbelege.ts", () => ({}));
 vi.mock("../../server/functions/invoices.ts", () => ({}));
 vi.mock("../../server/functions/vat.ts", () => ({}));
+vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
 vi.mock("../../server/functions/uebersicht.ts", () => ({}));
@@ -95,6 +96,8 @@ function fixture() {
     ustIdUngueltig: [] as unknown[],
     /** Überfällige Fristen aus listFristen ohne die Voranmeldung des Zeitraums, das Zertifikat und Einsprüche (getOverview) */
     fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    /** Vorbereitete Zahlungserinnerungen, die auf die Freigabe warten (#4064) */
+    erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
     /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
     vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
@@ -113,6 +116,7 @@ function fixture() {
       bank: [] as unknown[],
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
+      failedMails: [] as { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string; unresolved: boolean }[],
     },
     backup: { failed: [] as unknown[], overdue: false, state: "ok", lastBackup: null as { at: string } | null },
     karten: KARTEN_AB_WERK,
@@ -174,6 +178,32 @@ describe("Übersicht: Angebote vor dem Ablauf (#4052)", () => {
     data.angebote = [angebot(1, 3)];
     state.ausgeblendet = ["/angebote"];
     expect(render()).not.toContain("Angebot");
+  });
+});
+
+describe("Übersicht: vorbereitete Zahlungserinnerungen (#4064)", () => {
+  it("nennt ihre Zahl und führt zur Freigabe, neben den überfälligen Rechnungen", () => {
+    data.invoices.overdueCount = 4;
+    data.erinnerungen = { bereit: 3, nichtGesendet: 0, angehalten: 2 };
+    const html = render();
+    expect(titel(html)).toEqual(["4 Rechnungen überfällig", expect.stringContaining("Voranmeldung"), "3 Zahlungserinnerungen freigeben"]);
+    expect(aufgabe(html, "3 Zahlungserinnerungen freigeben")).toEqual({ href: "/rechnungen/mahnwesen/freigeben", detail: "Vorbereitet, noch nicht gesendet" });
+    data.erinnerungen = { bereit: 1, nichtGesendet: 0, angehalten: 0 };
+    expect(titel(render())).toContain("1 Zahlungserinnerung freigeben");
+  });
+
+  it("nennt gescheiterte eigens", () => {
+    data.erinnerungen = { bereit: 2, nichtGesendet: 1, angehalten: 0 };
+    expect(aufgabe(render(), "2 Zahlungserinnerungen freigeben")?.detail).toBe("1 nicht gesendet, der Versand ist gescheitert");
+    data.erinnerungen = { bereit: 0, nichtGesendet: 1, angehalten: 0 };
+    expect(aufgabe(render(), "1 Zahlungserinnerung nicht gesendet")?.detail).toBe("Der Versand ist gescheitert");
+  });
+
+  it("ohne vorbereitete und mit ausgeblendetem Mahnwesen steht nichts da", () => {
+    expect(render()).not.toContain("Zahlungserinnerung");
+    data.erinnerungen = { bereit: 2, nichtGesendet: 0, angehalten: 0 };
+    state.ausgeblendet = ["mahnwesen"];
+    expect(render()).not.toContain("Zahlungserinnerung");
   });
 });
 
@@ -290,6 +320,37 @@ describe("Übersicht: Reihenfolge der Aufgaben", () => {
     const html = render();
     expect(titel(html)).toEqual(["2 Rechnungsentwürfe"]);
     expect(html).not.toContain("Genieß den Moment");
+  });
+});
+
+describe("Übersicht: geplanter Versand (#4062)", () => {
+  const mail = {
+    kind: "rechnung" as "rechnung" | "angebot",
+    id: "r1",
+    number: "2026-004",
+    customer: "Nordwerk Software GmbH",
+    label: "12.05., 8 Uhr",
+    note: "Postfach voll",
+    unresolved: false,
+  };
+
+  it("eine nicht gesendete E-Mail steht als Warnung mit Termin, Kunde und Grund", () => {
+    data.invoices.failedMails = [mail, { ...mail, kind: "angebot", id: "a1", number: "AN-2026-002" }];
+    const html = render();
+    expect(titel(html).slice(0, 2)).toEqual(["Rechnung 2026-004 nicht gesendet", "Angebot AN-2026-002 nicht gesendet"]);
+    expect(aufgabe(html, "Rechnung 2026-004 nicht gesendet")).toEqual({
+      href: "/rechnungen/r1#mail-heading",
+      detail: "Geplant für 12.05., 8 Uhr an Nordwerk Software GmbH: Postfach voll",
+    });
+    expect(aufgabe(html, "Angebot AN-2026-002 nicht gesendet")!.href).toBe("/angebote/a1#mail-heading");
+  });
+
+  it("ging die E-Mail vielleicht doch hinaus, sagt der Titel das und nicht „nicht gesendet“", () => {
+    data.invoices.failedMails = [
+      { ...mail, unresolved: true },
+      { ...mail, unresolved: true, kind: "angebot", id: "a1", number: "AN-2026-002" },
+    ];
+    expect(titel(render()).slice(0, 2)).toEqual(["Versand der Rechnung 2026-004 ungeklärt", "Versand des Angebots AN-2026-002 ungeklärt"]);
   });
 });
 

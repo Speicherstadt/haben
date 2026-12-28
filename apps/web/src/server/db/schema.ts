@@ -284,8 +284,9 @@ export const company = pgTable(
     /**
      * Mahnwesen: Basiszinssatz (null = keine Verzugszinsen), Mahngebühr je Stufe,
      * Zahlungsfrist in Tagen. autoBaseRate: Basiszinssatz von der Bundesbank automatisch abrufen (ausdrücklich
-     * einzuschalten); baseRateSince: Halbjahr (JJJJ-01 oder JJJJ-07), für das der Abruf den Satz bestätigt hat.
-     * Beide fehlen in älteren Zeilen.
+     * einzuschalten); baseRateSince: Halbjahr (JJJJ-01 oder JJJJ-07), für das der Abruf den Satz bestätigt hat;
+     * reminderAfterDays: Tage nach der Fälligkeit, bis Haben eine Zahlungserinnerung vorbereitet (#4064). Alle drei fehlen
+     * in älteren Zeilen.
      */
     dunning: geprueftesJsonb("dunning", gespeichertesMahnwesen)
       .notNull()
@@ -1298,6 +1299,42 @@ export const mailLog = pgTable("mail_log", {
 });
 
 /**
+ * Geplanter Versand einer festgeschriebenen Rechnung oder eines Angebots (#4062). `sending` setzt, wer gerade sendet, in einer
+ * eigenen Transaktion vor dem Versand: Ein zweiter Lauf findet die Zeile dann nicht mehr, und nach einem Absturz geht nichts
+ * doppelt hinaus. Offen (`planned`, `sending`, `failed`) ist je Dokument höchstens eine Zeile. Den Versand selbst hält `mail_log` fest.
+ */
+export const scheduledMails = pgTable(
+  "scheduled_mails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id").references(() => invoices.id),
+    quoteId: uuid("quote_id").references(() => quotes.id),
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+    status: text("status", { enum: ["planned", "sending", "sent", "dropped", "cancelled", "failed", "unresolved"] })
+      .notNull()
+      .default("planned"),
+    /** Warum der Versand entfiel (`dropped`), scheiterte (`failed`) oder ungeklärt ist (`unresolved`) */
+    note: text("note"),
+    /** Wie im Formular gewählt; Absender und Signatur kommen beim Senden aus den Einstellungen */
+    recipient: text("recipient").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    copyToMe: boolean("copy_to_me").notNull(),
+    contactPersonCopy: boolean("contact_person_copy").notNull(),
+    attachmentIds: uuid("attachment_ids").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("scheduled_mails_document", sql`num_nonnulls(${t.invoiceId}, ${t.quoteId}) = 1`),
+    check("scheduled_mails_status", sql`${t.status} in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')`),
+    check("scheduled_mails_note", sql`(${t.status} in ('dropped', 'failed', 'unresolved')) = (${t.note} is not null)`),
+    uniqueIndex("scheduled_mails_open_invoice").on(t.invoiceId).where(sql`${t.status} in ('planned', 'sending', 'failed', 'unresolved')`),
+    uniqueIndex("scheduled_mails_open_quote").on(t.quoteId).where(sql`${t.status} in ('planned', 'sending', 'failed', 'unresolved')`),
+  ],
+);
+
+/**
  * Pauschalen ohne Beleg (Homeoffice-Tagespauschale, Fahrten mit dem Privatfahrzeug, Verpflegungsmehraufwand,
  * Entfernungspauschale für Wege zur Betriebsstätte), gebucht Aufwand an Privateinlage. Nur anhängen: ein Storno ist eine eigene Zeile mit negativem Betrag.
  */
@@ -1642,6 +1679,8 @@ export const contacts = pgTable(
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
     /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
     eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
+    /** Haben bereitet zu überfälligen Rechnungen dieses Kunden eine Zahlungserinnerung vor (#4064); gesendet wird erst nach der Freigabe */
+    paymentReminders: boolean("payment_reminders").notNull().default(false),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -7082,6 +7121,8 @@ export const dunnings = pgTable(
     /** Nur bei Zeilen aus der Zeit vor #2835; seither liegt das PDF im Dokumentenspeicher unter `pdfSha256` */
     pdf: bytea("pdf"),
     pdfSha256: text("pdf_sha256").notNull(),
+    /** Von Haben vorbereitet und gesammelt freigegeben (#4064); false: von Hand oder über die REST-API gemahnt */
+    prepared: boolean("prepared").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

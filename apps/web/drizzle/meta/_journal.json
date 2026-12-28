@@ -4646,15 +4646,36 @@
     {
       "idx": 663,
       "version": "7",
-      "when": 1798422945194,
-      "tag": "0663_lohn_ueberweisung",
+      "when": 1798421801061,
+      "tag": "0663_geplanter_versand",
       "breakpoints": true
     },
     {
       "idx": 664,
       "version": "7",
-      "when": 1798422951925,
-      "tag": "0664_lohn_ueberweisung_trigger",
+      "when": 1798421836896,
+      "tag": "0664_geplanter_versand_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 665,
+      "version": "7",
+      "when": 1798423199969,
+      "tag": "0665_zahlungserinnerung",
+      "breakpoints": true
+    },
+    {
+      "idx": 666,
+      "version": "7",
+      "when": 1798424542668,
+      "tag": "0666_lohn_ueberweisung",
+      "breakpoints": true
+    },
+    {
+      "idx": 667,
+      "version": "7",
+      "when": 1798424581314,
+      "tag": "0667_lohn_ueberweisung_trigger",
       "breakpoints": true
     }
   ]

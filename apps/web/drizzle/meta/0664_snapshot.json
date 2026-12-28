@@ -1,6 +1,6 @@
 {
-  "id": "a00f868d-8edd-4f3c-af34-95db40308747",
-  "prevId": "c1c40f42-dd05-426e-9189-187c43169f2b",
+  "id": "ab58117b-3e75-4277-9c3b-40181deed6e6",
+  "prevId": "37210184-e997-4fbe-bcb3-cc290624f22b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -26183,6 +26183,180 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.scheduled_mails": {
+      "name": "scheduled_mails",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quote_id": {
+          "name": "quote_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "send_at": {
+          "name": "send_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'planned'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recipient": {
+          "name": "recipient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "copy_to_me": {
+          "name": "copy_to_me",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_person_copy": {
+          "name": "contact_person_copy",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attachment_ids": {
+          "name": "attachment_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "scheduled_mails_open_invoice": {
+          "name": "scheduled_mails_open_invoice",
+          "columns": [
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
+          "concurrently": false
+        },
+        "scheduled_mails_open_quote": {
+          "name": "scheduled_mails_open_quote",
+          "columns": [
+            {
+              "expression": "quote_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "scheduled_mails_invoice_id_invoices_id_fk": {
+          "name": "scheduled_mails_invoice_id_invoices_id_fk",
+          "tableFrom": "scheduled_mails",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "tableTo": "invoices",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "scheduled_mails_quote_id_quotes_id_fk": {
+          "name": "scheduled_mails_quote_id_quotes_id_fk",
+          "tableFrom": "scheduled_mails",
+          "columnsFrom": [
+            "quote_id"
+          ],
+          "tableTo": "quotes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "scheduled_mails_document": {
+          "name": "scheduled_mails_document",
+          "value": "num_nonnulls(\"scheduled_mails\".\"invoice_id\", \"scheduled_mails\".\"quote_id\") = 1"
+        },
+        "scheduled_mails_status": {
+          "name": "scheduled_mails_status",
+          "value": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')"
+        },
+        "scheduled_mails_note": {
+          "name": "scheduled_mails_note",
+          "value": "(\"scheduled_mails\".\"status\" in ('dropped', 'failed', 'unresolved')) = (\"scheduled_mails\".\"note\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.seal_contents": {
       "name": "seal_contents",
       "schema": "",
@@ -27000,124 +27174,6 @@
         "sepa_mandates_rcur_with_collection": {
           "name": "sepa_mandates_rcur_with_collection",
           "value": "\"sepa_mandates\".\"last_collection_before\" is null or \"sepa_mandates\".\"first_sequence\" = 'RCUR'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.sepa_payslip_items": {
-      "name": "sepa_payslip_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "transfer_id": {
-          "name": "transfer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payslip_id": {
-          "name": "payslip_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_to_end_id": {
-          "name": "end_to_end_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "creditor_name": {
-          "name": "creditor_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "creditor_iban": {
-          "name": "creditor_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "remittance": {
-          "name": "remittance",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "sepa_payslip_items_payslip": {
-          "name": "sepa_payslip_items_payslip",
-          "columns": [
-            {
-              "expression": "payslip_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "sepa_payslip_items_transfer_id_sepa_transfers_id_fk": {
-          "name": "sepa_payslip_items_transfer_id_sepa_transfers_id_fk",
-          "tableFrom": "sepa_payslip_items",
-          "columnsFrom": [
-            "transfer_id"
-          ],
-          "tableTo": "sepa_transfers",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "sepa_payslip_items_payslip_id_payslips_id_fk": {
-          "name": "sepa_payslip_items_payslip_id_payslips_id_fk",
-          "tableFrom": "sepa_payslip_items",
-          "columnsFrom": [
-            "payslip_id"
-          ],
-          "tableTo": "payslips",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "sepa_payslip_items_end_to_end_id_unique": {
-          "name": "sepa_payslip_items_end_to_end_id_unique",
-          "columns": [
-            "end_to_end_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "sepa_payslip_items_amount": {
-          "name": "sepa_payslip_items_amount",
-          "value": "\"sepa_payslip_items\".\"amount\" > 0"
         }
       },
       "isRLSEnabled": false
