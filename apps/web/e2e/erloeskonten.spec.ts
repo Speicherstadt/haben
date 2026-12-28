@@ -70,7 +70,7 @@ test("Eigenes Erlöskonto anlegen, an der Position wählen und behalten, bis der
   await expect(page.getByText("Konto 8410 gelöscht.")).toBeVisible();
 });
 
-test("Eigene Konten: der Fokus bleibt nach Anlegen, Archivieren, Aktivieren und Löschen in der Karte", async ({ page }) => {
+test("Eigene Konten: der Fokus bleibt nach Anlegen, Umbenennen, Archivieren, Aktivieren und Löschen in der Karte", async ({ page }) => {
   await gehe(page, "/einstellungen?bereich=konten");
   const karte = page.getByRole("region", { name: "Eigene Konten", exact: true });
   const neu = karte.getByRole("form", { name: "Neues Konto" });
@@ -82,6 +82,17 @@ test("Eigene Konten: der Fokus bleibt nach Anlegen, Archivieren, Aktivieren und 
   await anlegen.click();
   await expect(karte.getByText("Konto 8415 angelegt.")).toBeVisible();
   await expect(anlegen).toBeFocused();
+
+  // Schließt das Feld zum Umbenennen, geht der Fokus zurück auf „Umbenennen“
+  const umbenennen = karte.getByRole("button", { name: "Konto 8415 umbenennen" });
+  await umbenennen.click();
+  await karte.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(umbenennen).toBeFocused();
+  await umbenennen.click();
+  await karte.getByLabel("Name von Konto 8415").fill("Erlöse Fokus neu");
+  await karte.getByRole("button", { name: "Speichern" }).click();
+  await expect(karte.getByText("Name geändert.")).toBeVisible();
+  await expect(umbenennen).toBeFocused();
 
   // Die Zeile wandert zu den archivierten und zurück, ihr Knopf mit ihr: Der Fokus geht auf die Meldung
   await karte.getByRole("button", { name: "Konto 8415 archivieren" }).click();

@@ -1,8 +1,8 @@
 import { type Kontenrahmen, type OwnAccountParent, ownAccountNameProblem, ownAccountNumberProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { meldungMitFokus } from "../lib/fokus-woanders.ts";
+import { useRef, useState } from "react";
+import { fokusWoanders, meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -212,6 +212,7 @@ function OwnAccountRow({
   const rename = useServerFn(renameOwnAccountFn);
   const archive = useServerFn(archiveOwnAccountFn);
   const [editing, setEditing] = useState<string | null>(null);
+  const umbenennen = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="table-row own-account-cols">
@@ -227,14 +228,24 @@ function OwnAccountRow({
                 await rename({ data: { id: a.id, name: editing } });
                 setEditing(null);
                 await router.invalidate();
-              }, "Name geändert.");
+              }, "Name geändert.").then((ok) => {
+                // Das Feld ist zu: zurück auf den Knopf, der es geöffnet hat, außer man arbeitet inzwischen woanders
+                if (ok && !fokusWoanders(null)) umbenennen.current?.focus();
+              });
             })}
           >
             <input aria-label={`Name von Konto ${a.account}`} value={editing} maxLength={80} onChange={(e) => setEditing(e.target.value)} autoFocus />
             <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>
               Speichern
             </button>
-            <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setEditing(null);
+                umbenennen.current?.focus();
+              }}
+            >
               Abbrechen
             </button>
           </form>
@@ -244,7 +255,7 @@ function OwnAccountRow({
       </div>
       <div className="muted small">{a.parentLabel}</div>
       <div className="actions own-account-aktionen">
-        <button type="button" className="btn btn-sm" aria-label={`Konto ${a.account} umbenennen`} onClick={() => setEditing(a.name)}>
+        <button ref={umbenennen} type="button" className="btn btn-sm" aria-label={`Konto ${a.account} umbenennen`} onClick={() => setEditing(a.name)}>
           Umbenennen
         </button>
         <button
