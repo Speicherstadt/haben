@@ -24,6 +24,10 @@ Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einric
 
 In der Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) wählst du Artikel genauso. Neue Artikel legst du dort nicht an.
 
+### Bild für Angebote {#artikelbild}
+
+Unter **Bild für Angebote** gibst du dem Artikel ein Bild, das im [Angebot](angebote.md#artikelbilder) unter der Bezeichnung steht. Wähle ein PNG oder JPEG und speichere den Artikel. Ein großes Foto verkleinert Haben auf höchstens 800 Pixel je Seite; Aufnahmeort und andere Angaben aus der Datei speichert Haben nicht mit. Ein neues Bild ersetzt das alte, **Bild entfernen** löscht es, beides beim Speichern. **Als Artikel speichern** nimmt das Bild der Position nicht mit.
+
 ### Rabatte je Kunde
 
 Öffne den Artikel und wähle unter **Rabatte je Kunde** den Knopf **Rabatt hinzufügen**. Wähle den Kunden und trage z. B. `10 %` oder `5,00` ein. Mit dem Papierkorb neben dem Rabatt entfernst du ihn. Bei inaktiven Kunden siehst du Namen und Rabatt. Den Rabatt kannst du nur entfernen. Speichere den Artikel.
@@ -104,7 +108,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 
 ### Platzhalter
 
-Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#per-e-mail-versenden). In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundennummer}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
+Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#vorlagen). In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundennummer}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
 
 So setzt du einen ein:
 
@@ -116,8 +120,8 @@ So setzt du einen ein:
 | --- | --- | --- |
 | `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur, Gutschrift (eine [erhaltene](rechnungen.md#erhaltene-gutschrift)) bzw. Angebot | Textbaustein, E-Mail |
 | `{nummer}` | Nummer des Belegs; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Textbaustein, E-Mail |
-| `{datum}` | Rechnungs- bzw. Angebotsdatum | Textbaustein, E-Mail |
-| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen | Textbaustein, E-Mail |
+| `{datum}` | Rechnungs- bzw. Angebotsdatum, bei der [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) der Tag des Versands | Textbaustein, E-Mail |
+| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen, bei der Übersicht die Summe je Währung, bei der Ratenzahlung die Summe der Raten | Textbaustein, E-Mail |
 | `{faellig}` | Fälligkeit (nur Rechnung) | Textbaustein, E-Mail |
 | `{gueltig}` | gültig bis (nur Angebot) | Textbaustein, E-Mail |
 | `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Textbaustein, E-Mail |
@@ -128,7 +132,12 @@ So setzt du einen ein:
 | `{leistungszeitraum}` | Leistungszeitraum oder Leistungsdatum | Textbaustein |
 | `{iban}`, `{bic}` | IBAN und BIC des [Zahlungskontos](rechnungen-zahlung.md#zahlungskonto) der Rechnung | Textbaustein |
 | `{zahlbar}` | „, zahlbar bis zum …“ samt Skontofristen bei Rechnungen mit positivem Betrag und Zahlungsart Überweisung; bei Lastschrift und „Bereits bezahlt“ leer | E-Mail |
+| `{zahlungslink}` | [Zahlungslink](rechnungen-zahlung.md#zahlungslink) mit eingesetztem Betrag, immer der gerade in den Firmendaten eingetragene; leer, wo es [keinen gibt](rechnungen-zahlung.md#zahlungslink), und in der Rechnungsmail bei Lastschrift, „Bereits bezahlt“, Storno, Korrektur und Abtretung | E-Mail (Rechnung, Mahnung) |
 | `{absender}` | Name der Person, die das Versandformular öffnet. Bei automatischem Versand, ohne Namen oder mit einer E-Mail-Adresse als Namen bleibt der Wert leer. | E-Mail |
 | `{stufe}`, `{frist}` | Mahnstufe und neue Zahlungsfrist (nur Mahnungen) | E-Mail |
+| `{anzahl}` | Anzahl der offenen Rechnungen (Übersicht offener Rechnungen) bzw. der Raten ([Ratenzahlung](rechnungen-zahlung.md#ratenzahlung)) | E-Mail |
+| `{termin}` | Termin der ersten Rate (nur Ratenzahlung) | E-Mail |
+
+Die Vorlage der Übersicht offener Rechnungen kennt nur `{datum}`, `{betrag}`, `{anzahl}`, `{kunde}`, `{firma}`, `{marke}` und `{absender}`.
 
 Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Mit `{anrede}, vielen Dank für Ihren Auftrag.` beginnt die Einleitung für Frau Muster mit „Sehr geehrte Frau Muster, vielen Dank für Ihren Auftrag.“ Wechselst du im Entwurf den Ansprechpartner, wechselt die Anrede mit. In wiederkehrenden Rechnungen gilt die Person aus der Vorlage, ohne sie die Anrede am Kontakt. Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene.

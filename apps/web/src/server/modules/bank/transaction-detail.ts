@@ -1,11 +1,10 @@
 // Ein Umsatz mit Zuordnungen und Vorschlägen für den offenen Teil
 
-import { aufKontoAngeboten, suggestLohnsteuer, suggestSozialversicherung } from "@haben/core";
+import { aufKontoAngeboten } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
-import { lstaZahlbetraege } from "../lohn/index.ts";
-import { offeneSvBeitraege } from "./sv-offen.ts";
+import { regelStand, regelVorschlag } from "./regel-vorschlag.ts";
 import { dauerbelegPreise } from "./dauerbeleg-preis.ts";
 import { dauerbelegSuggestions } from "./dauerbeleg-vorschlaege.ts";
 import { ustvaOpenItems } from "../umsatzsteuer/index.ts";
@@ -20,6 +19,7 @@ import { freieGegenbuchungen } from "./transfers.ts";
 import { duplicateReviewsForTransaction } from "./duplicate-review.ts";
 import { transactionAllocations } from "./transaction-allocations.ts";
 import { reassignmentSources } from "./allocation-reassignment.ts";
+import { zahlerIban } from "./zahler-iban.ts";
 
 export async function transactionDetail(id: string, jeAufruf = postenJeAufruf()) {
   const [tx] = await db
@@ -62,9 +62,7 @@ export async function transactionDetail(id: string, jeAufruf = postenJeAufruf())
   let direct = transit?.direct ?? null;
   // Ohne Vorschlag wählt die Person die Gegenbuchung auf einem anderen eigenen Konto selbst, etwa bei „Anderer Zahlungsdienstleister“ (#2094)
   const freieGegenbuchung = automatic && !counterpart && tx.open === tx.amount ? await freieGegenbuchungen(tx.id) : [];
-  // Lohnsteuer: Lastschrift des Finanzamts über den Gesamtbetrag einer übermittelten Lohnsteuer-Anmeldung
-  if (automatic && !direct && tx.open === tx.amount) direct = suggestLohnsteuer(tx, await lstaZahlbetraege());
-  if (automatic && !direct && tx.open === tx.amount) direct = suggestSozialversicherung(tx, await offeneSvBeitraege());
+  if (automatic && !direct && tx.open === tx.amount) direct = regelVorschlag(tx, account, await regelStand());
   // Sonst aus früheren Buchungen derselben Gegenpartei (Gebühren, Privat …), schwächer als die Regeln der Kontozwecke
   if (automatic && !direct && account && tx.open === tx.amount) direct = (await learnedDirectSuggestions([tx])).get(tx.id) ?? null;
   // Was auf diesem Konto nicht buchbar ist, wird auch nicht vorgeschlagen, etwa gelernte Gebühren auf dem Privatkonto (#873)
@@ -86,6 +84,8 @@ export async function transactionDetail(id: string, jeAufruf = postenJeAufruf())
     duplicateReviews,
     transaction: tx,
     allocations,
+    // Zahlt der Kunde von einer Bankverbindung, die sein Kontakt nicht kennt: „Im Kontakt speichern“ (#915)
+    zahlerIban: allocations.some((a) => a.invoiceId && !a.reversed) ? await zahlerIban(id) : null,
     reassignment,
     suggestions: ohneBelege ? [] : vorschlaege,
     sammelrechnung,

@@ -71,6 +71,13 @@ const PATHS = {
     </>
   ),
   pauschale: <path d="M3 11l7-6 7 6M5 9.5V19h10V9.5M8.5 19v-5h3v5M19 4v16M19 8h2M19 14h2" />,
+  route: (
+    <>
+      <circle cx="6" cy="19" r="2.5" />
+      <circle cx="18" cy="5" r="2.5" />
+      <path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5" />
+    </>
+  ),
   assets: <path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17V12l2-5h11l3 5h2v5M7 12h12" />,
   article: (
     <>

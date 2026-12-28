@@ -157,6 +157,7 @@ function NotizListe({ contactId, notes, action, fehlerAn, setFehlerAn }: NotizLi
         items={notes}
         noun="Notizen"
         title="Notizen"
+        notice={fehlerAn === null ? action.notice : null}
         renderItem={(note) => (
           <NotizZeile
             key={note.id}

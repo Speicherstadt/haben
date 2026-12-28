@@ -2,12 +2,12 @@
 // Positionen, Summen und Abschluss. Jedes Layout setzt darauf seinen Stil; die Daten kommen fertig formatiert als JSON über
 // sys.inputs.data (Feldvertrag v1, packages/dokumente/src/layout-schema.ts). Hier wird nichts berechnet.
 
-#import "entwurf.typ": entwurf-vermerk, girocode-feld
+#import "entwurf.typ": entwurf-vermerk, zahlung-mit-codes
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile, plan-tabelle
 #import "flaechen.typ": doppelt-unterstrichen, jede-zweite, kachel, neben-ueberschrift, schrift-auf, streifen
-#import "barrierefreiheit.typ": logo-bild, titel-h1
+#import "barrierefreiheit.typ": logo-bild, mit-bild, titel-h1
 #import "raender.typ": anschrift-hub, satzspiegel, schluss-zusammen
 
 #let d = json(bytes(sys.inputs.data))
@@ -401,11 +401,12 @@
       let tag = l.at("kindLabel", default: none)
       let discount = l.at("discount", default: none)
       let item = if itemNumbers and not item-spalte { l.at("itemNumber", default: "") } else { "" }
-      let desc = if detail == none and tag == none and discount == none and item == "" { zellentext(l.description) } else {
+      let desc = if (detail, tag, discount, l.at("image", default: none)).all(x => x == none) and item == "" { zellentext(l.description) } else {
         let parts = ()
         if item != "" { parts.push(text(size: 8pt, fill: muted, zellentext(cols.at("itemNumber", default: "Art.-Nr.") + " " + item))) }
         if tag != none { parts.push(medium(text(size: 8pt, fill: muted, zellentext(tag)))) }
         parts.push(if detail == none and tag == none { zellentext(l.description) } else { medium(zellentext(l.description)) })
+        parts = mit-bild(l, parts, 1.4mm)
         if detail != none { parts.push(text(size: 0.9em, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }
         if discount != none { parts.push(text(size: 0.9em, fill: muted, zellentext(discount))) }
         stack(spacing: 1.4mm, ..parts)
@@ -482,7 +483,7 @@
   v(8mm)
 } }
 
-// Zahlungsplan (Angebot, Auftragsbestätigung), Pflichthinweis ohne Steuerausweis, Zahlung mit GiroCode, Unterschrift
+// Zahlungsplan (Angebot, Auftragsbestätigung), Pflichthinweis ohne Steuerausweis, Zahlung mit QR-Codes, Unterschrift
 // (Lieferschein) und Hinweis
 #let abschluss(kopf: body => medium(text(size: 8pt, fill: accent, body)), stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) }, fill: none) = {
   let plan = d.at("plan", default: none)
@@ -501,12 +502,7 @@
     block(breakable: false, semibold(d.taxNote))
     v(2mm)
   }
-  let girocode = girocode-feld(d, muted)
-  if girocode != none {
-    block(breakable: false, grid(columns: (1fr, 24mm), column-gutter: 8mm, align: (left + top, right + top), d.payment, girocode))
-  } else if d.payment != none {
-    block(breakable: false, d.payment)
-  }
+  zahlung-mit-codes(d, d.payment, muted)
   let signature = d.at("signature", default: none)
   if signature != none {
     block(breakable: false, {
@@ -525,7 +521,7 @@
   }
 }
 
-// Mahnung: Einleitung mit Anrede, gemahnte Rechnungen, Forderung, Zahlung mit GiroCode, Schluss und Gruß
+// Mahnung: Einleitung mit Anrede, gemahnte Rechnungen, Forderung, Zahlung mit QR-Codes, Schluss und Gruß
 #let mahnung-inhalt(
   kopf: body => medium(text(size: 8pt, fill: accent, body)),
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) },
@@ -567,12 +563,7 @@
     }
   }))
   v(8mm)
-  let girocode = girocode-feld(d, muted)
-  if girocode != none {
-    block(breakable: false, grid(columns: (1fr, 24mm), column-gutter: 8mm, align: (left + top, right + top), semibold(zellentext(d.payment)), girocode))
-  } else {
-    block(breakable: false, semibold(zellentext(d.payment)))
-  }
+  zahlung-mit-codes(d, semibold(zellentext(d.payment)), muted)
   v(2mm)
   let schluss = {
     zellenbloecke(d.closingBlocks, footer-wrap, run-style)

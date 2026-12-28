@@ -14,7 +14,20 @@ const KASSE = `kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahre
                          („nein“: keine Datei, Papier ist möglich).
 kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbestand.
 kasse/belege/<Nr.>/      Nur wenn vorhanden: Dateien zu Einlagen, Entnahmen und Geld von
-                         oder zur Bank, je Nummer im Kassenbuch ein Ordner.`;
+                         oder zur Bank, je Nummer im Kassenbuch ein Ordner.
+kasse/zaehlprotokolle.pdf
+                         Nur wenn vorhanden: Zählprotokolle der Kasse, je Zählung eine
+                         Seite mit Scheinen und Münzen, Bestand laut Kassenbuch
+                         und Differenz.`;
+
+/** Abschnitt der Ordnerliste zu fahrtenbuch/ */
+const FAHRTENBUCH = `fahrtenbuch/<Fahrzeug>.csv
+                         Nur wenn vorhanden: Fahrtenbuch je Fahrzeug mit den Fahrten
+                         und Kilometerständen des Jahres, dem Tag der Erfassung,
+                         Stornos und Kilometern ohne Aufzeichnung.
+fahrtenbuch/<Fahrzeug>.pdf
+                         Dasselbe Fahrtenbuch als Bericht mit den Kilometern je Art
+                         und dem betrieblichen Anteil.`;
 
 export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined): string {
   const created = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Berlin" }).format(now);
@@ -78,7 +91,8 @@ buchungen/journal.csv    Journal, eine Zeile je Buchungszeile (Konto, Soll, Habe
 anlagen/anlagenverzeichnis.csv
                          Anlagenverzeichnis des Jahres: Anschaffung, Buchwert am
                          Jahresanfang, Zugang, AfA, Abgang und Buchwert am Jahresende,
-                         dazu die KOST1 der Anlage.
+                         dazu die KOST1 der Anlage und die Belege
+                         nachträglicher Anschaffungskosten.
 anlagen/fahrzeuge.csv    Nur wenn vorhanden: gemietete und geleaste Fahrzeuge mit
                          Privatnutzung nach der 1-%-Regel, je Fahrzeug Listenpreis,
                          Satz, Zeitraum, Monate, Entnahme und Umsatzsteuer im Jahr.
@@ -87,6 +101,7 @@ pauschalen/pauschalen.csv
                          Fahrten, Verpflegungsmehraufwand, Wege zur Betriebsstätte) mit
                          ihren Angaben als Eigenbeleg und ihrer KOST1; Stornos als
                          Gegenzeile.
+${FAHRTENBUCH}
 ${KASSE}
 bank/<IBAN>/umsaetze.csv Importierte Kontoumsätze je Konto (Zahlungsdienstleister unter ihrem Namen).
                          Bestätigte Dubletten behalten ihren Betrag und ihre Importdatei,
@@ -239,7 +254,8 @@ pruefsummen.sha256       SHA-256 jeder Datei in diesem Archiv.
 ORIGINALE
 
 PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale, unverändert.
-Ausgenommen ist kasse/kassenbuch.pdf, das beim Erstellen des Archivs entsteht.
+Ausgenommen sind kasse/kassenbuch.pdf, kasse/zaehlprotokolle.pdf und die PDFs
+in fahrtenbuch/, die beim Erstellen des Archivs entstehen.
 Die SHA-256-Werte in rechnungen.csv und belege.csv wurden beim Festschreiben bzw.
 Hochladen berechnet und müssen zu den Dateien passen.
 
@@ -248,8 +264,8 @@ Hochladen berechnet und müssen zu den Dateien passen.
 
 Jeder Eintrag im Audit-Log ist mit seinem Vorgänger verkettet: Hash = SHA-256 aus
 Vorgänger-Hash und Inhalt. Festgeschriebene Buchungen, Rechnungen, Belege,
-Voranmeldungen und die Zeilen von Kassenbuch, Zuordnungen, Pauschalen und AfA
-tragen ein Siegel über ihren Inhalt, das selbst im Protokoll steht.
+Voranmeldungen und die Zeilen von Kassenbuch, Fahrtenbuch, Zuordnungen,
+Pauschalen und AfA tragen ein Siegel über ihren Inhalt, das selbst im Protokoll steht.
 Geprüft wird beides in Haben (Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen).
 Den Prüfwert aus protokoll/pruefwert.txt außerhalb des Servers aufbewahren: Er zeigt
 später, ob das Protokoll bis zu diesem Eintrag nachträglich verändert wurde. Die Kette

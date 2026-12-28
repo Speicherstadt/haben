@@ -1,6 +1,6 @@
 import { invoiceTemplateKind, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails, legalInfo, type DunningLevel, type MailTemplateKind } from "@haben/core";
 import { invoiceFilename, legalLines, texts, type Language } from "@haben/dokumente";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
@@ -12,9 +12,11 @@ import { withCurrentBuyer } from "./invoice-document.ts";
 import { copyAddress, MailError, mitSignatur, send, signaturText } from "../mail/index.ts";
 import { fillTemplate } from "./beleg-platzhalter.ts";
 import { type BelegVersand, belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
-import { displayGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
+import { documentGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
 import { quoteReminderProblemOf } from "./quote-reminder.ts";
 import { replacedByNumber } from "./quote-revision.ts";
+import { gemahnteFaelligkeit } from "./ratenzahlung.ts";
+import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
@@ -36,13 +38,13 @@ export { fillTemplate };
  * die Pflichtangaben beim Senden unter die Signatur, damit sie beim Bearbeiten des Textes nicht verloren gehen; leer beim
  * Einzelunternehmen.
  */
-function pflichtangaben(company: Company, language: Language = "de"): string {
+export function pflichtangaben(company: Company, language: Language = "de"): string {
   const lines = legalLines(legalInfo(company), texts(language));
   return lines.length > 0 ? [company.name, ...lines].join("\n") : "";
 }
 
 /** Fürs Formular: was Haben unter den Text setzt, und woraus es besteht */
-function signaturVorschau({ signatur, company }: BelegVersand, language?: Language) {
+export function signaturVorschau({ signatur, company }: BelegVersand, language?: Language) {
   const pflicht = pflichtangaben(company, language);
   return {
     signature: signaturText(signatur, pflicht),
@@ -88,7 +90,9 @@ export const invoiceMailSchema = outgoingMailSchema.extend({
 
 export type InvoiceMail = z.input<typeof invoiceMailSchema>;
 
-function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
+const NO_ACCESS = "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
+
+export function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
   const bcc = copyToMe ? copyAddress(settings) : "";
   return bcc ? { bcc } : {};
 }
@@ -96,7 +100,7 @@ function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typ
 /** Zusätzliche Anhänge zur Auswahl im Formular */
 const choosable = (list: { id: string; filename: string; size: number }[]) => list.map(({ id, filename, size }) => ({ id, filename, size }));
 
-async function loadInvoice(id: string) {
+export async function loadInvoice(id: string) {
   const [invoice] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, id));
   if (!invoice) throw new MailError("Rechnung nicht gefunden.");
   if (invoice.status !== "final" || !invoice.number) throw new MailError("Nur festgeschriebene Rechnungen lassen sich versenden.");
@@ -104,7 +108,7 @@ async function loadInvoice(id: string) {
 }
 
 /** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
-async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
+export async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
   if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });
@@ -120,7 +124,7 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   const invoice = await loadInvoice(invoiceId);
   const versand = await belegVersand(invoice);
   const { settings } = versand;
-  const values = invoiceValues(invoice, await displayGross(invoice));
+  const values = invoiceValues(invoice, await documentGross(invoice), versand.company.zahlungslink);
   const templates = mailChoices(versand, invoiceTemplateKind(invoice), invoice.language, values, senderName);
   const empfaenger = await empfaengerMitQuelle(invoice);
   return {
@@ -140,12 +144,23 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   };
 }
 
+/** Prüft beim Planen (#4062), was sonst erst zum Termin auffiele: festgeschrieben, Zugang eingerichtet, Anhänge vorhanden */
+export async function assertMailable({ kind, id }: MailDocument, attachmentIds: string[]): Promise<void> {
+  const { settings } = await belegVersand(kind === "rechnung" ? await loadInvoice(id) : await loadQuote(id));
+  if (!settings) throw new MailError(NO_ACCESS);
+  await (kind === "rechnung" ? attachmentsForMail(id, attachmentIds) : quoteAttachmentsForMail(id, attachmentIds));
+}
+
+/** Versand von Hand; einen geplanten Versand derselben Rechnung löst er ab (#4062). `seen`: der, den das Formular zeigte */
+export const sendInvoiceMail = (actor: string, invoiceId: string, input: InvoiceMail, seen: SeenMail = null) =>
+  sendByHand(actor, { kind: "rechnung", id: invoiceId }, seen, () => deliverInvoiceMail(actor, invoiceId, input));
+
 /** Versand mit PDF (und bei XRechnung XML) und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
-export async function sendInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
+export async function deliverInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
   const mail = invoiceMailSchema.parse(input);
   const invoice = await loadInvoice(invoiceId);
   const { settings, company, marke, signatur } = await belegVersand(invoice);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   const extra = await attachmentsForMail(invoiceId, mail.attachmentIds);
   return send(actor, {
     kind: "rechnung",
@@ -180,7 +195,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
   const { dunning, invoice } = await loadDunning(dunningId);
   const versand = await belegVersand(invoice);
   const { company, settings } = versand;
-  const values = dunningValues(dunning, invoice);
+  const values = dunningValues(dunning, invoice, versand.company.zahlungslink, await gemahnteFaelligkeit(dunning, invoice));
   const kind: MailTemplateKind = `mahnung-${dunning.level as DunningLevel}`;
   const templates = mailChoices(versand, kind, "de", values, senderName, invoice.documentType);
   const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
@@ -205,7 +220,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
   // Eine frühere Mahnung erneut zu senden, mahnt auch
   await assertNotHeld(invoice, today);
   const { settings, company, marke, signatur } = await belegVersand(invoice);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   return send(actor, {
     kind: "mahnung",
     to: mail.to,
@@ -220,7 +235,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
   });
 }
 
-/** Versand zu einer Rechnung samt ihrer Mahnungen, neueste zuerst */
+/** Versand zu einer Rechnung samt ihrer Mahnungen und Ratenzahlungen, neueste zuerst */
 export async function mailsForInvoice(invoiceId: string) {
   return db
     .select({
@@ -234,10 +249,13 @@ export async function mailsForInvoice(invoiceId: string) {
       sentFolderError: schema.mailLog.sentFolderError,
       attachments: schema.mailLog.attachments,
       dunningId: schema.mailLog.dunningId,
+      /** Zahlungserinnerung, die Haben vorbereitet hat (#4064) */
+      vorbereitet: sql<boolean>`coalesce(${schema.dunnings.prepared}, false)`,
       createdAt: schema.mailLog.createdAt,
     })
     .from(schema.mailLog)
-    .where(and(eq(schema.mailLog.invoiceId, invoiceId), or(eq(schema.mailLog.kind, "rechnung"), eq(schema.mailLog.kind, "mahnung"))))
+    .leftJoin(schema.dunnings, eq(schema.dunnings.id, schema.mailLog.dunningId))
+    .where(and(eq(schema.mailLog.invoiceId, invoiceId), inArray(schema.mailLog.kind, ["rechnung", "mahnung", "ratenzahlung"])))
     .orderBy(desc(schema.mailLog.createdAt));
 }
 
@@ -253,7 +271,7 @@ export async function invoicesSentByMail(): Promise<Set<string>> {
 /** „nachfassen“ (#4052) ist dasselbe Angebot mit eigener Vorlage und eigenem Eintrag im Protokoll */
 export type QuoteMailKind = "angebot" | "nachfassen";
 
-async function loadQuote(id: string, kind: QuoteMailKind, today: string) {
+async function loadQuote(id: string, kind: QuoteMailKind = "angebot", today = serverToday()) {
   const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   if (!quote) throw new MailError("Angebot nicht gefunden.");
   if (quote.status !== "final" || !quote.number || !(quote.pdf || quote.pdfSha256)) throw new MailError("Nur festgeschriebene Angebote lassen sich versenden.");
@@ -289,12 +307,20 @@ export async function quoteMailDraft(quoteId: string, senderName = "", kind: Quo
   };
 }
 
+/** Versand von Hand; einen geplanten Versand desselben Angebots löst er ab (#4062). `seen`: der, den das Formular zeigte */
+export const sendQuoteMail = (actor: string, quoteId: string, input: InvoiceMail, seen: SeenMail = null) =>
+  sendByHand(actor, { kind: "angebot", id: quoteId }, seen, () => deliverQuoteMail(actor, quoteId, input));
+
+/** Nachfassen (#4052) ist eine weitere E-Mail: Ein geplanter Versand des Angebots bleibt, wie er ist */
+export const sendQuoteReminderMail = (actor: string, quoteId: string, input: InvoiceMail, today = serverToday()) =>
+  deliverQuoteMail(actor, quoteId, input, "nachfassen", today);
+
 /** Versand mit dem PDF und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
-export async function sendQuoteMail(actor: string, quoteId: string, input: InvoiceMail, kind: QuoteMailKind = "angebot", today = serverToday()) {
+export async function deliverQuoteMail(actor: string, quoteId: string, input: InvoiceMail, kind: QuoteMailKind = "angebot", today = serverToday()) {
   const mail = invoiceMailSchema.parse(input);
   const quote = await loadQuote(quoteId, kind, today);
   const { settings, company, marke, signatur } = await belegVersand(quote);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   const extra = await quoteAttachmentsForMail(quoteId, mail.attachmentIds);
   return send(actor, {
     kind,

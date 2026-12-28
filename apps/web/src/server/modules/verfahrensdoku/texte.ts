@@ -4,6 +4,7 @@ import { ROLLEN_LABEL, isRolle } from "../../../lib/rollen.ts";
 import { KASSE_FELD } from "../../../lib/verfahrensdoku-felder.ts";
 import type { ProcedureDetails } from "./angaben.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "../bank/index.ts";
+import { SELF_BILLING_NUMBER_FORMAT } from "../belege/index.ts";
 import type { InstanzStand } from "./stand.ts";
 
 /**
@@ -123,6 +124,7 @@ function kasse(s: InstanzStand, angaben: ProcedureDetails): { absaetze: string[]
     s.kasse.uebernommen ? "Bei Kassenbewegungen aus einem früheren Programm ist das der Tag der Übernahme." : "",
     "Zu Einlage, Entnahme und Geldtransit lassen sich Belege anhängen, etwa ein unterschriebener Eigenbeleg; Haben speichert sie mit Prüfsumme, ersetzen oder löschen lassen sie sich nicht.",
     "Ein Storno ist eine Gegenzeile mit eigener Nummer. Eine Zeile, mit der der Bestand am Ende eines Tages negativ würde, lehnt Haben ab.",
+    "Eine in Haben gezählte Kasse speichert Haben als Zählprotokoll mit Stückelung, Zeitpunkt, Person und dem Bestand laut Kassenbuch; ändern oder löschen lässt es sich nicht. Die Differenz weist Haben nur aus, eine Buchung entsteht daraus nicht.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -148,13 +150,13 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
   const kassenfuehrung = kasse(s, angaben);
   return abschnitt("2. Anwenderdokumentation: Erfassung und Verarbeitung", {
     absaetze: [
-      "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
+      "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Eine Gutschrift an einen Lieferanten (§ 14 Abs. 2 Satz 5 UStG) schreibt Haben selbst: Beim Festschreiben bekommt sie ihre Nummer und wird mit PDF und E-Rechnung als Beleg gespeichert und gebucht. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
       BEWIRTUNG,
       s.postfach
         ? `Belege kommen außerdem aus dem Postfach ${s.postfach.username} auf ${s.postfach.host} (Ordner ${s.postfach.folder}); jede abgerufene Mail wird nur einmal übernommen.${s.postfach.outboundFolder ? ` Aus dem Ordner ${s.postfach.outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.` : ""}`
         : "",
       s.ablage
-        ? `Festgeschriebene Rechnungen schickt Haben seit ${tag(s.ablage.since)} zusätzlich als Kopie an das Dokumentenarchiv unter ${s.ablage.origin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.`
+        ? `Festgeschriebene Rechnungen schickt Haben seit ${tag(s.ablage.since)} zusätzlich als Kopie an das Dokumentenarchiv unter ${s.ablage.origin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.${s.ablage.eingangSeit ? ` Seit ${tag(s.ablage.eingangSeit)} gehen auch Eingangsdokumente (Belege, Bescheide, Verträge und Anhänge) als Kopie dorthin; ein Löschen in Haben löscht dort nichts.` : ""}`
         : "",
       ...papier.absaetze,
       ...bank(s),
@@ -178,6 +180,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
               c.orderConfirmationCounterMonthly,
             ),
             nummernkreis("Lieferscheinnummern", c.deliveryNoteNumberFormat, c.deliveryNoteCounterRunning, false, c.deliveryNoteCounterMonthly),
+            nummernkreis("Nummern der Gutschriften an Lieferanten", SELF_BILLING_NUMBER_FORMAT, false, false),
             c.customerNumberFormat ? `Kundennummern: Format „${c.customerNumberFormat}“, fortlaufend ohne Jahr` : "Kundennummern: von Hand",
           ]
         : []),

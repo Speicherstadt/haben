@@ -75,7 +75,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | 📦 [Umzug](#haben-und-die-alternativen) | Aus [Lexware Office](https://haben.app/lexoffice.html), [sevDesk](https://haben.app/sevdesk.html), [FastBill](https://haben.app/fastbill.html), [MOCO](https://haben.app/moco.html), [BuchhaltungsButler](https://haben.app/buchhaltungsbutler.html), [Accountable](https://haben.app/accountable.html) oder als [JSON-Paket](https://haben.app/belegimport.html), mit Abgleich je Jahr |
 
 Außerdem: [Fristen](https://haben.app/fristen.html) mit Kalender-Feed,
-[Pauschalen](https://haben.app/pauschalen.html), [Kasse](https://haben.app/kasse.html),
+[Pauschalen](https://haben.app/pauschalen.html), [Fahrtenbuch](https://haben.app/fahrtenbuch.html), [Kasse](https://haben.app/kasse.html),
 [Anlagen und AfA](https://haben.app/anlagen.html), [CSV-Import](https://haben.app/csv-import.html),
 [REST-API](https://haben.app/api.html), [Webhooks](https://haben.app/webhooks.html), [Dokumentenarchiv](https://haben.app/dokumentenarchiv.html),
 [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html), [eigene Seiten](https://haben.app/eigene-seiten.html) im Menü,

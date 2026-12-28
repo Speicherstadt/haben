@@ -21,6 +21,7 @@ export {
   type Asset,
   updateAsset,
 } from "./assets.ts";
+export { additionProblems, assetsForDocument, documentPageAssets, sammelpostenParts } from "./asset-nachtrag.ts";
 export { afaPlanFehlerFeld, afaPlanFehlerListe } from "./asset-plan.ts";
 export { sammelpostenAnschaffungen } from "./sammelposten-anschaffungen.ts";
 export { afaSperren } from "./asset-sperre.ts";
@@ -112,6 +113,7 @@ export {
   type CashReversalCheck,
   type ManualEntryInput,
 } from "./manual.ts";
+export { bucheBargruendung, gebuchteBargruendung, hatBuchungen, offeneEinlage } from "./gruendung.ts";
 export { periodReported, vatPeriodsOf } from "./gemeldet.ts";
 export { createPauschale, listPauschalen, pauschaleInputSchema, reversePauschale } from "./pauschalen.ts";
 export { jahrespauschaleBetrag, kost1DerPauschale, tagespauschaleAusschluss } from "./pauschalen-ausschluss.ts";

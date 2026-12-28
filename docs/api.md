@@ -69,6 +69,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `belege:bearbeiten` | Lesen wie `belege:lesen`, dazu `PATCH /belege/{id}` |
 | `belege:buchen` | Lesen wie `belege:lesen`, dazu `GET /belege/{id}/buchungsvorschau`, `POST /belege/{id}/buchen` |
 | `anlagen:lesen` | `GET /anlagen`, `GET /anlagen/{id}` |
+| `ist-kosten:lesen` | `GET /ist-kosten` ([gebuchte Ist-Kosten](#gebuchte-ist-kosten)) |
 | `artikel:lesen` | `GET /artikel`, `GET /artikel/{id}` |
 | `artikel:schreiben` | dazu `POST /artikel`, `PATCH /artikel/{id}` |
 | `leistungen:lesen` | `GET /leistungen`, `GET /leistungen/{id}` |
@@ -93,7 +94,7 @@ Ebenfalls unter **Weitere Rechte** liegen `belege:dateien`, `belege:bearbeiten` 
 - **Format:** JSON mit `Content-Type: application/json`, höchstens 1 MB je Anfrage. Nur das Hochladen von Belegen und von Anhängen an Rechnungsentwürfe nimmt `multipart/form-data`, mit der Grenze des Uploads unter Belege (20 MB je Datei).
 - **Einheiten wie überall in Haben:** Beträge in ganzen Cent (`5712` = 57,12 €), Steuersätze in Basispunkten (`1900` = 19 %, `700` = 7 %, `0`), Mengen in Tausendsteln (`1000` = 1 Stück, `1500` = 1,5 Stunden), Datum als `JJJJ-MM-TT`.
 - **Fremdwährung:** Bei Rechnungen sind `net`, `tax` und `gross` in Euro umgerechnet, die Einzelpreise und ein Gesamtrabatt als Betrag stehen in der Währung der Rechnung; bei Angeboten stehen die Beträge in der Währung des Angebots. Auch bei Eingangsbelegen sind `net`, `tax` und `gross` in Euro umgerechnet; die Einzelansicht nennt in `amounts` und `lines` daneben die Beträge laut Beleg, und `PATCH` nimmt sie [in der Währung des Belegs](api-buchen.md).
-- **Listen** haben `limit` (1 bis 500, Vorgabe 100) und `offset` und antworten mit `{ "data": […], "total": …, "limit": …, "offset": … }`.
+- **Listen** haben `limit` (1 bis 500, Vorgabe 100) und meist `offset`. Diese Listen antworten mit `{ "data": […], "total": …, "limit": …, "offset": … }`. Die [Ist-Kosten](#gebuchte-ist-kosten) verwenden einen Cursor.
 - **Grenze:** 120 Anfragen je Minute und Token, darüber `429` mit `Retry-After: 60`. Werkzeuge über MCP und die API zählen zusammen, das [Adressbuch](kontakte.md#adressbuch-am-handy) hat eine eigene Grenze von 300.
 - **Protokoll:** Jeder Aufruf steht ohne Inhalte unter **Letzte Aufrufe** (z. B. `POST /rechnungen`), 90 Tage lang. Was die API anlegt oder ändert, steht im Änderungsprotokoll mit dem Token als Akteur: seiner ID und seinem Namen (`api:5b1d0c4e-…:Shop-Automation`). Über die ID bleiben zwei Tokens mit gleichem Namen unterscheidbar, etwa nach Widerruf und Neuanlage; ältere Einträge tragen nur den Namen (`api:Shop-Automation`).
 
@@ -206,6 +207,13 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 - **Ändern:** Anders als bei Rechnungen lässt sich die Referenz ändern: `PATCH /kontakte/{id}` mit beiden Feldern setzt oder ersetzt sie, beide `null` entfernen sie, ohne die Felder bleibt sie. Trägt ein anderer Kontakt sie schon, kommt `409` mit dessen `existingId`; ohne `existingId` hat sich der Kontakt [während des Aufrufs mehrmals geändert](#beispiele).
 - Die Referenz gehört zum Kontakt, nicht zu einer Version; jede [Version](kontakte.md) hält fest, welche Referenz damals galt. Die Webhooks `kontakt.angelegt` und `kontakt.geaendert` nennen wie alle Ereignisse nur den Kontakt; die Referenz liest der Empfänger mit `GET /kontakte/{id}`. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) geht sie mit.
 
+## Bankverbindungen am Kontakt
+
+`iban` am Kontakt ist die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen), `bankverbindungen` die ganze Liste mit `iban`, `bic`, `kontoinhaber`, `bezeichnung`, `bevorzugt` und `aktiv`.
+
+- **Nur `iban` senden** geht wie bisher: Eine neue ersetzt die bevorzugte, eine schon hinterlegte wird die bevorzugte. Weitere bleiben. Eine deaktivierte lehnt die API mit `422` ab: Aktivieren geht nur über die Liste.
+- **`bankverbindungen` senden** ersetzt die ganze Liste. Genau eine der aktiven ist bevorzugt, keine IBAN steht doppelt. Schickst du `iban` mit, muss sie die bevorzugte sein. Eine IBAN, an die schon eine Überweisung ging, darf nicht fehlen, nur `aktiv: false` tragen; sonst `422`.
+
 ## Zahlungsziel am Kontakt
 
 `paymentTermDays` am Kontakt ist das [Zahlungsziel des Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden) in ganzen Tagen von 0 bis 120, `null` heißt „wie in den Firmendaten“. `POST /rechnungen` und `POST /rechnungen/wiederkehrend` nehmen es, wenn sie kein eigenes `paymentTermDays` nennen; ein gesendeter Wert geht vor. Das Skonto richtet sich nach dem Ziel, das dann gilt. `PATCH /kontakte/{id}` ohne das Feld lässt es stehen. Ist eine Skontostufe des Kunden länger als sein Zahlungsziel, antwortet die API mit `422` und nennt die Stufe, auch wenn du nur eins von beiden änderst.
@@ -213,6 +221,14 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 ## Vermerk zur E-Rechnung am Kontakt
 
 `eInvoiceExemption` hält fest, warum ein Lieferant [Rechnungen ohne E-Rechnung](belege.md#rechnungen-ohne-e-rechnung-ab-2027) schicken darf: `uebergang_2027`, `kleinunternehmer` oder `null` für „nichts vermerkt“. `PATCH /kontakte/{id}` ohne das Feld lässt ihn stehen.
+
+## Kundenart am Kontakt
+
+`kundenart` ist `privatperson`, eine Rechtsform wie `gmbh` oder `ungeklaert`; alle Werte nennt die OpenAPI-Beschreibung. `POST /kontakte` ohne das Feld legt den Kontakt als `ungeklaert` an, `PATCH /kontakte/{id}` lässt es dann stehen, auch wenn der Kontakt kein Kunde mehr ist. `GET /angebote/{id}` nennt unter `kundenart` den Stand beim [Festschreiben](angebote.md#angebot-schreiben), im Entwurf und bei Angeboten von vor diesem Feld `null`. Setzen lässt sie sich am Angebot nicht.
+
+## Zahlungserinnerungen am Kontakt
+
+`paymentReminders` schaltet ein, dass Haben zu überfälligen Rechnungen des Kunden [Zahlungserinnerungen vorbereitet](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen); ab Werk `false`. Vorbereitet und freigegeben werden sie nur in Haben, nicht über die API. `PATCH /kontakte/{id}` ohne das Feld lässt den Schalter stehen.
 
 ## Tags am Kontakt
 
@@ -269,6 +285,7 @@ Felder je Position, alle optional:
 - `customFields`: Angaben zu den [Pflichtfeldern](rechnungen-texte.md#pflichtfelder) des Artikels mit genau dieser `itemNumber`, auch in Groß- und Kleinschreibung, etwa `{"Seriennummer": "ABC123"}`, je Wert eine Zeile bis 500 Zeichen. Haben schreibt sie als Zeile „Seriennummer: ABC123“ ans Ende von `detail` und liefert sie dort zurück; eine Zeile, die du selbst in `detail` schreibst, zählt genauso. Fehlt eine Angabe, entsteht der Entwurf trotzdem, das [Festschreiben](#festschreiben-und-versenden) antwortet mit `422` und nennt Position und Feld.
 - `arbeitskosten: true` kennzeichnet Arbeits-, Maschinen- und Fahrtkosten; ihr Anteil steht dann unter den Summen und in BT-22 ([§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg)). Ohne Feld gilt `false`.
 - `arbeitsanteil`: nur dieser Teil der Position ist Arbeit, `{ "kind": "prozent", "value": 6000 }` für 60 % oder `{ "kind": "betrag", "value": 2400 }` für 24,00 € je Einheit, höchstens der Einzelpreis und in derselben Preisart. Nur mit `arbeitskosten: true`, sonst `400` (bei `/artikel` und `/auftragsbestaetigungen` `422`). Ohne Feld oder mit `null` zählt die ganze Position.
+- `kaution: true` (nur Rechnungsentwürfe, nicht Angebote und wiederkehrende Rechnungen): [Kaution](rechnungen.md#kaution) mit `taxRate` 0. Sie steckt in `gross`, nicht in `net` und `tax`. Skonto geht damit nicht: Sende `"skonto": []`, wenn der Entwurf, der Kontakt oder die Firmendaten eines haben, sonst lehnt Haben ab. Ohne Feld gilt `false`.
 - `heading` (Überschrift über der Position, leer = keine), `textAfter` (Textzeile nach der Position, bis 2000 Zeichen, leer = keine; im XML ein Hinweis zur Rechnung), `subtotalAfter` (Zwischensumme danach) und `hidePrice` (Einzelpreis, Betrag und Rabatt im PDF leer, im XML eine Pauschale) gliedern die Positionen, ohne die Summen zu ändern ([Überschriften, Textzeilen, Zwischensummen und Paketpreise](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise)). Ohne Feld gilt `""` bzw. `false`.
 
 Den Haken, die Positionen nach Überschriften zu nummerieren, kennt die API nicht: Über sie angelegte Belege zählen 1, 2, 3, ein `PATCH` lässt den in Haben gesetzten Haken stehen.
@@ -295,9 +312,9 @@ Skonto steht in `skonto` als Liste von Stufen, Frist in Tagen ab dem Rechnungsda
 
 Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": "brutto"`; dann ist `unitPrice` der Bruttopreis in Cent. Einheiten sind `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-texte.md#eigene-einheiten), mit ihrer Bezeichnung als Text.
 
-`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen, und dessen Kostenstellen, solange du keine anderen gewählt hast. `lines` ersetzt alle Positionen; die neuen bekommen die Kostenstellen, die der Entwurf vorgibt. Hat eine Position andere oder eine archivierte, liefert `lines` den Status `422`; bearbeite sie in Haben. An Rechnungen enthält REST keine Kostenstellenfelder.
+`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen, und dessen Kostenstellen, solange du keine anderen gewählt hast. `lines` ersetzt alle Positionen; die neuen bekommen die Kostenstellen, die der Entwurf vorgibt. Hat eine Position andere, eine archivierte oder ein [eigenes Erlöskonto](buchhaltung.md#eigene-erlöskonten), liefert `lines` den Status `422`; bearbeite sie in Haben. An Rechnungen enthält REST weder Kostenstellen noch Erlöskonten.
 
-Ohne `lines` bleiben die Positionen. Ihre Kostenstellen wechseln nur mit dem Markenprofil, mit `variant`, denn eine Abschlagsrechnung vor der Leistung trägt keine, und mit `replacesInvoiceId`: Eine Ersatzrechnung hat immer die der ersetzten Rechnung, auch mit neuen `lines`; `null` bringt die des Markenprofils zurück.
+Ohne `lines` bleiben die Positionen. Ihre Kostenstellen wechseln nur mit dem Markenprofil, mit `variant`, denn eine Abschlagsrechnung vor der Leistung trägt keine, und mit `replacesInvoiceId`: Eine Ersatzrechnung hat immer die der ersetzten Rechnung, auch mit neuen `lines`; `null` bringt die des Markenprofils zurück. Ihre Erlöskonten kommen ebenfalls von der ersetzten Rechnung; mit `null` entfallen sie.
 
 Ändert gleichzeitig jemand denselben Entwurf, in Haben oder über die API, bleiben dessen Änderungen an den übrigen Feldern erhalten. Ändert sich der Entwurf während des Aufrufs mehrmals, kommt `409`, und nichts ist gespeichert; schick die Anfrage dann noch einmal. Für `PATCH /kontakte/{id}` gilt dasselbe.
 
@@ -370,6 +387,8 @@ In der Antwort stehen die Abzüge als eigene Zeilen in `lines`, mit der ID der A
 Die Summe der Beträge ist `paid`. Zahlungen auf einen Abschlag stehen an der Abschlagsrechnung, nicht an der Schlussrechnung.
 
 Eine Verrechnung steht an der Rechnung und an ihrer Korrektur. Jede neue Zeile meldet der Webhook [`rechnung.zahlung`](webhooks.md) an jede Rechnung, die sie nennt.
+
+Vereinbarst du in Haben eine [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung), nennt `installments` den Tag der Vereinbarung, die Zahl der Raten und unter `next` die nächste offene; `dueDate` ist dann deren Termin, die Fälligkeit der Rechnung steht in `installments.invoiceDueDate`.
 
 ## Ablauf für Bestellungen
 
@@ -498,7 +517,7 @@ curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bear
 
 ## Wiederkehrende Rechnungen
 
-`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage.
+`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage. Bei [zusammengefassten Vorlagen](rechnungen.md#vorlagen-mit-demselben-termin) nennt `recurringId` die erste; die Liste findet die Rechnung auch unter den anderen.
 
 `POST /rechnungen/wiederkehrend` legt eine [Vorlage](rechnungen.md#wiederkehrende-rechnungen) für einen vorhandenen Kunden an. Beispiel für einen Termin alle vier Monate:
 
@@ -546,7 +565,7 @@ Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer 
 
 Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst du je Referenz ein Angebot an. Beide Felder gehören zusammen. Beim Anlegen antwortet Haben mit `201`. Wiederholungen liefern mit `200` dasselbe Angebot in seinem aktuellen Stand zurück, auch nach dem Festschreiben. Beide Antworten haben einen `Location`-Header. Eine Wiederholung ändert das Angebot nicht. Wurde der Entwurf bewusst gelöscht, kann die Referenz erneut verwendet werden. Ohne Referenz legt jeder Aufruf einen eigenen Entwurf an.
 
-`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen; ein neues `contactId` wirkt auf Markenprofil und Texte wie bei [Rechnungen](#beispiele). Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie dort. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
+`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen; ein neues `contactId` wirkt auf Markenprofil und Texte wie bei [Rechnungen](#beispiele). Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie dort. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. Auch [Artikelbilder](angebote.md#artikelbilder) setzt nur Haben, mit `lines` fallen sie weg. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
 
 ### Rechnung aus einem Angebot
 
@@ -864,13 +883,32 @@ Ohne Skript geht es mit der Workflow-Aktion [„In den Papierkorb“](https://gi
 
 Danach ist die Datei in Haben die einzige: Richte vorher ein [Backup](installation-backup.md) ein.
 
+## Gebuchte Ist-Kosten
+
+`GET /ist-kosten?from=2026-01-01&to=2026-01-31&kost1=PROJEKT_A` liefert die gebuchten Aufwandszeilen der
+[Kostenstellenauswertung](buchhaltung.md#kostenstellen) nach Buchungstag. Wähle **Ist-Kosten › Lesen** am API-Token
+(`ist-kosten:lesen`). Das Recht gibt keinen Zugriff auf die Belegansicht, Originaldateien oder Schreibaktionen.
+
+- `from` und `to` zählen einschließlich. Lässt du eine Grenze weg, ist der Zeitraum in diese Richtung offen.
+- `kost1` und `kost2` filtern unabhängig nach der bei der Buchung gespeicherten Kennung, auch bei archivierten
+  Kostenstellen. Ein leerer Filter wie `kost1=` findet Zeilen ohne KOST1. Ohne den Parameter zählen alle Kennungen.
+- Jede Zeile hat eine stabile `id`, eine `entryId`, den `bookingDate` und die gebuchten Kennungen in `costCenters`.
+  `amount` ist Soll minus Haben in Cent, `currency` ist EUR. Maßgeblich ist der gebuchte Aufwand. Entwürfe,
+  separat gebuchte Vorsteuer und Zahlungen ohne eigenen Aufwand erscheinen hier nicht.
+- `documentId` verweist auf den zugehörigen Eingangsbeleg, sofern vorhanden. Gegenbuchungen liefern einen
+  vorzeichenbehafteten Betrag mit ihrem eigenen Buchungstag und `reversesEntryId`. Ein neu gebuchter Ersatzbeleg
+  nennt den Vorgänger in `replacesDocumentId`.
+- Die Antwort enthält `data` und `nextCursor`. Gib den Cursor mit `after` und denselben Filtern zurück, bis
+  `nextCursor` gleich `null` ist. Die Reihenfolge ist aufsteigend nach Buchungstag und Zeilen-ID. Starte für
+  Nachbuchungen erneut am Anfang des Zeitraums und gleiche anhand von `id` ab.
+
 ## Anlagen
 
 Ein Programm für Projekte oder Warenwirtschaft liest das [Anlagenverzeichnis](anlagen.md): was eine Anlage gekostet hat, wie sie abgeschrieben wird und welcher Beleg dazugehört. Anlegen, ändern und abschreiben lässt sich eine Anlage nur in Haben.
 
 - **`GET /anlagen?year=2026`** liefert dieselben Anlagen und Zahlen wie die Seite **Anlagen** für das Jahr. `fiscalYear` ist die Zeile des Jahres: Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang und Restbuchwert am Jahresende. `privateUse` nennt die private Nutzung des Jahres, `pending`, ob im Jahr noch etwas zu buchen ist. Ohne `year` gilt das laufende Wirtschaftsjahr. `status=active` zeigt nur Anlagen im Bestand, `status=disposed` nur abgegangene.
 - **`GET /anlagen/{id}`** liefert die Stammdaten, den Stand von heute (`status`) und den ganzen Abschreibungsplan bis zum Ende der Nutzungsdauer oder bis zum Abgang (`schedule`). Steht nur noch der Erinnerungswert, reicht der Plan bis zum laufenden Jahr. Ein Sammelposten läuft auch nach einem Abgang über seine fünf Jahre weiter ([§ 6 Abs. 2a Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). `fiscalYear`, `privateUse` und `pending` liefert nur die Liste.
-- **Beleg:** `documentId` nennt den Beleg, aus dem die Anlage beim Buchen entstand. Eine übernommene Anlage hat keinen. Umgekehrt nennt `GET /belege/{id}` in `assetIds` alle Anlagen aus dem Beleg, in der Reihenfolge von `asset` und `furtherAssets`, und in `assetId` die zu `asset`.
+- **Beleg:** `documentId` nennt den Beleg, aus dem die Anlage beim Buchen entstand. Eine übernommene Anlage hat keinen. `additions` an der Anlage nennt die [nachträglichen Anschaffungskosten](anlagen.md#nachträgliche-anschaffungskosten) mit ihrem Beleg; `cost` enthält sie. Umgekehrt nennt `GET /belege/{id}` in `assetIds` alle Anlagen, die aus dem Beleg entstanden oder durch ihn höhere Kosten bekamen, in der Reihenfolge von `asset` und `furtherAssets`, und in `assetId` die zu `asset`. Beim Bearbeiten eines Belegs wählt `assetId` in `asset` oder `furtherAssets` die vorhandene Anlage, dafür braucht das Token zusätzlich `anlagen:lesen`; die übrigen Angaben bleiben Pflicht, Haben ersetzt sie durch die der Anlage.
 
 Bei GmbH und UG sind die Zahlen die des Plans nach Handelsrecht, wie auf der Seite **Anlagen**.
 

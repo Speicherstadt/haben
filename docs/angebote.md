@@ -20,6 +20,8 @@ Rechts in jeder Zeile eines eigenen Angebots stehen dieselben Schnellaktionen wi
 - einen **Zahlungsplan** (unten),
 - **Anhänge** wie AGB oder eine Leistungsbeschreibung (unten).
 
+Unter **Kunde** steht die [Kundenart](kontakte.md) aus dem Kontakt; ändern lässt sie sich nur dort. Beim Festschreiben behält das Angebot den Stand von diesem Tag, auch wenn du den Kontakt später änderst. Sie steht auf der Seite des Angebots, nicht im PDF. Ein Angebot, das schon vor diesem Feld festgeschrieben war, nennt keine.
+
 Die Angebotssumme muss positiv sein. Was du hier einträgst, übernimmt die Rechnung aus dem Angebot (siehe [Antwort und Rechnung](#antwort-und-rechnung)).
 
 Unter den Positionen stehen die Summen. Darunter stehen eingeklappt **Zahlung** (Zahlungskonto, nur mit mehreren Konten), **Zahlungsplan**, **Steuer und Währung**, **Bestellung und Lieferung**, **Sprache** und **Anhänge**, jeweils mit dem Gesetzten oder der Zahl der Teile und Dateien in der Überschrift. Ein gespeicherter Plan ist beim Öffnen aufgeklappt; ein Fehler an einem Feld in einem zugeklappten Abschnitt klappt ihn auf.
@@ -53,6 +55,16 @@ So legst du sie an:
 Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungsplan. Im PDF steht darüber „Optional“ bzw. „Alternative zu Pos. 1“ und unter dem Betrag „nicht in der Angebotssumme“.
 
 Auf dem festgeschriebenen Angebot hältst du unter **Auswahl des Kunden** fest, was er nimmt: optionale Positionen per Haken, je Hauptposition eine Variante. Rechnung, Abschläge, Auftragsbestätigung und Lieferschein übernehmen nur die gewählten Positionen, ohne Auswahl die Hauptpositionen. Überschrift und Zwischensumme einer Hauptposition gehen auf die gewählte Alternative über, ihre [Textzeile](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise) nicht: Gilt der Text für beide, trage ihn auch an der Alternative ein. Sobald eine Rechnung zum Angebot festgeschrieben ist, ist die Auswahl fest; nach dem Storno dieser Rechnung lässt sie sich wieder ändern.
+
+### Artikelbilder
+
+Hat ein Artikel ein [Bild](rechnungen-texte.md#artikelbild), kommt es beim Einfügen mit in die Position. Im Editor siehst du es klein an der Position, in Vorschau und PDF unter der Bezeichnung, höchstens 4 cm breit und 3 cm hoch, auch im Hochformat.
+
+- **Bild ausblenden** im Menü `⋯` der Position nimmt es vom Angebot, **Bild einblenden** holt es zurück.
+- Ein neues Bild am Artikel gilt für Positionen, die du danach einfügst. Entwürfe und festgeschriebene Angebote behalten ihres, auch wenn du das Bild am Artikel löschst.
+- Rechnung, Auftragsbestätigung und Lieferschein aus dem Angebot zeigen keine Bilder.
+- Ein [eigenes Layout](belegvorlagen.md) zeigt Bilder erst, wenn es das Feld `image` der Position setzt.
+- Die sichtbaren Bilder eines Angebots sind zusammen höchstens 10 MB groß; sind es mehr, blende einige aus.
 
 ### Zahlungsplan
 
@@ -113,16 +125,16 @@ Hast du gerade gegründet und wartest noch auf Steuernummer oder USt-IdNr., kann
 
 ## Per E-Mail senden
 
-**Angebot senden** schickt das PDF über deinen [E-Mail-Zugang](einrichtung-email.md), mit Betreff und Text aus der Vorlage Angebot und den angehakten [Anhängen](#anhänge), [wie bei der Rechnung](rechnungen.md#per-e-mail-versenden). Jeder Versand steht beim Angebot; ✉ in der Liste markiert versendete Angebote. Für Kunden mit Sprache Englisch sind Angebot und E-Mail englisch ([Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch)).
+**Angebot senden** schickt das PDF über deinen [E-Mail-Zugang](einrichtung-email.md), mit Betreff und Text aus der Vorlage Angebot und den angehakten [Anhängen](#anhänge), [wie bei der Rechnung](rechnungen.md#per-e-mail-versenden). **Später senden …** [plant den Versand](rechnungen.md#später-senden); er entfällt auch, wenn du das Angebot vorher durch eine Revision ersetzt oder die Antwort des Kunden einträgst. Jeder Versand steht beim Angebot; ✉ in der Liste markiert versendete Angebote. Für Kunden mit Sprache Englisch sind Angebot und E-Mail englisch ([Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch)).
 
 Wo der Browser es kann, gibst du ein festgeschriebenes Angebot mit [**Teilen**](rechnungen.md#teilen) direkt an eine andere App, etwa an einen Messenger.
 
 ### Nachfassen
 
-Ab sieben Tagen vor „Gültig bis“ ([einstellbar](einrichtung.md#ablaufende-angebote)) steht ein offenes Angebot auf der [Übersicht](einrichtung.md#die-übersicht) unter **Zu erledigen**, mehrere als ein Eintrag. **Nachfassen** am Angebot öffnet das Versandformular mit der Vorlage **Angebot nachfassen** ([ändern](rechnungen.md#per-e-mail-versenden)); das PDF und die angehakten [Anhänge](#anhänge) gehen noch einmal mit. Haben sendet nichts von selbst.
+Ab sieben Tagen vor „Gültig bis“ ([einstellbar](einrichtung.md#ablaufende-angebote)) steht ein offenes Angebot auf der [Übersicht](einrichtung.md#die-übersicht) unter **Zu erledigen**, mehrere als ein Eintrag. **Nachfassen** am Angebot öffnet das Versandformular mit der Vorlage **Angebot nachfassen** ([ändern](rechnungen.md#per-e-mail-versenden)); das PDF und die angehakten [Anhänge](#anhänge) gehen noch einmal mit. Von selbst fasst Haben nicht nach.
 
 - Der Eintrag verschwindet, sobald du nachgefasst hast, der Kunde angenommen oder abgelehnt hat, eine Rechnung oder Auftragsbestätigung dazu besteht, eine [neue Revision](#neue-revision) das Angebot ersetzt oder es abgelaufen ist. **Erneut senden** zählt nicht als Nachfassen.
-- Unter **Per E-Mail** steht der Versand als **Nachgefasst**. Nachfassen geht auch früher und mehrmals, aber nur, solange das Angebot offen ist.
+- Unter **Per E-Mail** steht der Versand als **Nachgefasst**. Nachfassen geht auch früher und mehrmals, aber nur, solange das Angebot offen ist. Ein [geplanter Versand](rechnungen.md#später-senden) des Angebots bleibt dabei stehen.
 
 ## Antwort und Rechnung
 

@@ -1,4 +1,4 @@
-import { documentOpen, suggestMatches, type MatchTransaction, type OpenItem, type Suggestion } from "@haben/core";
+import { bekannteIbans, documentOpen, suggestMatches, type MatchTransaction, type OpenItem, type Suggestion } from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 
@@ -26,6 +26,7 @@ export async function pendingDauerbelegItems() {
         amounts: schema.recurringDocuments.amounts,
       },
       contactIban: schema.contacts.iban,
+      contactBank: schema.contacts.bankverbindungen,
     })
     .from(schema.documents)
     .innerJoin(schema.recurringDocuments, eq(schema.recurringDocuments.id, schema.documents.recurringDocumentId))
@@ -42,7 +43,7 @@ export async function pendingDauerbelegItems() {
         dueDate: r.dueDate,
         open: documentOpen(r.gross, 0),
         partyName: r.supplierName,
-        partyIbans: r.contactIban ? [r.contactIban] : [],
+        partyIbans: bekannteIbans({ iban: r.contactIban, bankverbindungen: r.contactBank }),
       } satisfies OpenItem,
       selfAssessed: r.reverseCharge !== null,
       currency: r.currency,

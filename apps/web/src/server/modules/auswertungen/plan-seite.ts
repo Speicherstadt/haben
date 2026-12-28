@@ -1,7 +1,7 @@
-import { gewinnermittlungImZeitraum, wirtschaftsjahrZu, type BwaForm, type PlanVorgaben } from "@haben/core";
+import { gewinnermittlungImZeitraum, wirtschaftsjahrZu, type BwaForm, type PlanSteuerregeln, type PlanVorgaben } from "@haben/core";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
-import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
+import { kleinunternehmerHistory, loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { planbareJahre, planLaden, type Plan } from "./plan-speicher.ts";
 import { planVorschlagen, type PlanVorschlag } from "./plan-vorbelegung.ts";
 
@@ -18,6 +18,8 @@ export interface PlanSeite {
   /** Ob sich für dieses Jahr noch ein Plan anlegen lässt: Sonst ist ein gelöschter endgültig weg */
   planbar: boolean;
   plan: Plan | null;
+  /** Was im Planjahr, im laufenden heute, für Umsatz- und Vorsteuer gilt: Danach lassen sich Steuersätze wählen (#3933) */
+  steuerregeln: PlanSteuerregeln;
   /** Nur ohne Plan, nur in einem planbaren Jahr und nur für wen ihn anlegen darf: Er nennt auch Beträge aus Entwürfen */
   vorschlag: PlanVorschlag | null;
 }
@@ -39,12 +41,15 @@ export async function planSeite(
   const plan = await planLaden(jahr, q);
   const planjahr = planbareJahre(company, today()).find((w) => w.jahr === jahr);
   const zeitraum = plan?.zeitraum ?? planjahr;
+  // Ein künftiges Jahr nach seinem Beginn, sonst nach heute: Nur ab heute rechnet die Vorschau mit den Sätzen
+  const stichtag = zeitraum && zeitraum.von > today() ? zeitraum.von : today();
   return {
     jahr,
     jahre: await planJahre(company, q),
     form: zeitraum && gewinnermittlungImZeitraum(company, zeitraum.von, zeitraum.bis) === "bilanz" ? "form01" : "form43",
     planbar: planjahr !== undefined,
     plan,
+    steuerregeln: { kleinunternehmer: (await kleinunternehmerHistory(q))(stichtag), ohneVorsteuerabzug: company.ohneVorsteuerabzug },
     vorschlag: mitVorschlag && !plan && zeitraum ? await planVorschlagen(jahr, vorgaben, q) : null,
   };
 }

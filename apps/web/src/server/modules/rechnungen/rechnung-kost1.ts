@@ -1,6 +1,7 @@
 // KOST1 der Folgebuchungen auf eine Rechnung (#484): Gewichte aus den Erlöszeilen ihrer eigenen Buchung im Journal
 
 import {
+  elternkonto,
   folgeKost1,
   invoiceRevenueShares,
   type Erloeswaehrung,
@@ -32,7 +33,7 @@ import { abgegrenzteErloese } from "./bilanz-kost1.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import { gebuchteAusbuchungen, gebuchteBelegsteuer, gebuchteUmbuchungen, gebuchteZahlungen, satzZumErloesSchluessel } from "./kost1-gebucht.ts";
 import { korrekturenVon } from "./offene-korrekturen.ts";
-import { korrekturNachLeistung } from "./schluss-verteilung.ts";
+import { anzahlungenNachLeistung, korrekturNachLeistung } from "./schluss-verteilung.ts";
 import { verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
 
 type Gewichte = Map<BasisPoints, readonly Kost1Betrag[]>;
@@ -55,27 +56,36 @@ export interface Ausfall {
  * kommen ihre Erlöse von dort (abgegrenzteErloese).
  */
 async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<BasisPoints, Kost1Betrag[]>> {
-  const rows = await q.execute<{ kontenrahmen: string; account: string; tax_code: string; kost1: string | null; betrag: number }>(sql`
-    select e.kontenrahmen, l.account, l.tax_code, l.kost1, sum(l.credit - l.debit)::bigint as betrag
+  const rows = await q.execute<{ kontenrahmen: string; account: string; parent: string | null; tax_code: string; kost1: string | null; betrag: number }>(sql`
+    select e.kontenrahmen, l.account, o.parent_category as parent, l.tax_code, l.kost1, sum(l.credit - l.debit)::bigint as betrag
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
+      left join own_accounts o on o.kontenrahmen = e.kontenrahmen and o.account = l.account
      where e.source_type = 'invoice' and e.source_id = ${invoiceId} and l.tax_code is not null
-     group by e.kontenrahmen, l.account, l.tax_code, l.kost1`);
+     group by e.kontenrahmen, l.account, o.parent_category, l.tax_code, l.kost1`);
   const gewichte = new Map<BasisPoints, Kost1Betrag[]>();
   for (const r of rows) {
     const kr = r.kontenrahmen as Kontenrahmen;
     const betrag = Number(r.betrag);
-    if (betrag === 0 || !(istRechnungsErloesKonto(kr, r.account) || istAnlagenabgangKonto(kr, r.account))) continue;
+    const konto = elternkonto(kr, r.account, r.parent);
+    if (betrag === 0 || !(istRechnungsErloesKonto(kr, konto) || istAnlagenabgangKonto(kr, konto))) continue;
     const rate = satzZumErloesSchluessel(r.tax_code);
     gewichte.set(rate, [...(gewichte.get(rate) ?? []), { kost1: r.kost1, betrag }]);
   }
   return gewichte.size > 0 ? gewichte : abgegrenzteErloese(q, invoiceId);
 }
 
-/** Die Erlöse des Belegs je Satz und KOST1, wie sie im Monat der Leistung zählen: gebucht, außer bei der Korrektur einer Schlussrechnung */
+/**
+ * Die Erlöse des Belegs je Satz und KOST1, wie sie im Monat der Leistung zählen: gebucht, bei einer Schlussrechnung und ihrem
+ * Storno samt den abgezogenen Anzahlungen (alle zu 0 %), bei ihrer Korrektur nach korrekturNachLeistung
+ */
 async function erloeseNachLeistung(q: Db | Tx, invoiceId: string): Promise<Gewichte> {
   const korrektur = await korrekturNachLeistung(q, invoiceId);
-  if (!korrektur) return buchungsErloese(q, invoiceId);
+  if (!korrektur) {
+    const erloese = await buchungsErloese(q, invoiceId);
+    const anzahlungen = await anzahlungenNachLeistung(q, invoiceId);
+    return anzahlungen.length > 0 ? new Map([...erloese, [0, [...(erloese.get(0) ?? []), ...anzahlungen]]]) : erloese;
+  }
   const teile = (rate: BasisPoints) => korrektur.filter(({ taxRate }) => taxRate === rate).map(({ kost1, net }) => ({ kost1: kost1 ?? null, betrag: net }));
   return new Map(korrektur.map(({ taxRate }) => [taxRate, teile(taxRate)]));
 }
@@ -93,10 +103,15 @@ export async function korrekturUmgehaengt(q: Db | Tx, invoiceId: string): Promis
  * #877): Eine Verrechnung nimmt den Anteil der Gegenrechnung weg, geteilt nach deren Erlösen, eine Aufhebung gibt ihn zurück.
  * Ohne diesen Schritt teilte die Zahlung den Rest einer Rechnung nach Erlösen, die die Korrektur schon zurückgenommen hat.
  * Mit `alleKorrekturen` geht jede Korrektur ganz ab, auch offen oder erstattet, für eine Ausbuchung: Sie mindert nur, was dem
- * Kunden nach den Korrekturen berechnet bleibt.
+ * Kunden nach den Korrekturen berechnet bleibt. Mit `bis` (ms) zählen nur die Verrechnungen, die es da schon gab.
  */
-export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, alleKorrekturen = false): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
-  const weg = verrechnetJeGegenrechnung(await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q));
+export async function gewichteNachVerrechnungen(
+  q: Db | Tx,
+  invoiceId: string,
+  { alleKorrekturen = false, bis = Number.POSITIVE_INFINITY }: { alleKorrekturen?: boolean; bis?: number } = {},
+): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
+  const verrechnungen = await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q);
+  const weg = verrechnetJeGegenrechnung(verrechnungen.filter(({ createdAt }) => createdAt <= bis));
   const ganz = alleKorrekturen ? await korrekturenVon([invoiceId], q) : [];
   const totals = await invoiceTotalsById([...new Set([invoiceId, ...weg.keys(), ...ganz])], q);
   for (const id of ganz) weg.set(id, -totals.get(id)!.gross);
@@ -189,7 +204,7 @@ export async function ausbuchungKost1(
 ): Promise<Kost1JeSatz | undefined> {
   const gruppe = await korrigierteRechnungen(q, invoiceId);
   if (!gruppe) return rechnungKost1(q, invoiceId, vorher, anteile);
-  const [davor, danach] = [await gewichteNachVerrechnungen(q, invoiceId), await gewichteNachVerrechnungen(q, invoiceId, true)];
+  const [davor, danach] = [await gewichteNachVerrechnungen(q, invoiceId), await gewichteNachVerrechnungen(q, invoiceId, { alleKorrekturen: true })];
   const bleibt = (rate: BasisPoints) => danach.entgelt.get(rate)?.reduce((summe, { betrag }) => summe + betrag, 0) !== 0;
   const mitRest = (alle: Gewichte, rest: Gewichte): Gewichte => new Map([...alle, ...[...rest].filter(([rate]) => bleibt(rate))]);
   const [entgelt, steuer] = [mitRest(davor.entgelt, danach.entgelt), mitRest(davor.steuer, danach.steuer)];

@@ -94,6 +94,7 @@
       if tag != none { parts.push(text(size: 7.8pt, fill: muted, emph(zellentext(tag)))) }
       if itemNumbers and item != "" { parts.push(text(size: 7.8pt, fill: muted, zellentext(cols.at("itemNumber", default: "Art.-Nr.") + " " + item))) }
       parts.push(zellentext(l.description))
+      parts = mit-bild(l, parts, 1.2mm)
       let detail = l.at("detail", default: none)
       if detail != none { parts.push(text(size: 8.3pt, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }
       let discount = l.at("discount", default: none)

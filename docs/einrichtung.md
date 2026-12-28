@@ -105,9 +105,10 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in drei Schritten:
     - Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung, ob du die Voranmeldung monatlich oder vierteljährlich abgibst und, wenn du vorher Kleinunternehmer warst, ab welchem Tag die [Regelbesteuerung](#wechsel-zur-regelbesteuerung) gilt; warst du vorher regelbesteuert, siehe [Wechsel zum Kleinunternehmer](#wechsel-zum-kleinunternehmer);
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
     - mit Steuerberatung deren Kontenrahmen und wer die Meldungen abgibt ([ELSTER-Hinweise ausblenden](einrichtung-elster.md#wenn-die-steuerberatung-die-meldungen-abgibt));
-    - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
+    - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht;
+    - neue GmbH oder UG ohne Buchung: [Stammkapital und Gründungstag](gmbh.md#stammkapital-und-eröffnungsbilanz).
 - **Verkauf:** ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt.
-- **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nicht in GbR, GmbH und UG), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
+- **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nicht in GbR, GmbH und UG), ein Fahrtenbuch führst, Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
 
 Nach Kontakten, Finanzamt, Fristen, Auswertungen, Buchungen, Konten, Archiv und bei GmbH und UG den Ausschüttungen fragt Haben nicht, die braucht fast jede Buchhaltung; du blendest sie nur unter [Einstellungen › Bereiche](#bereiche-ausblenden) aus.
 
@@ -222,10 +223,11 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage); für einzelne Kunden am Kontakt änderbar (siehe [Zahlungsziel vom Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden)) |
 | Skonto | Vorgabe für neue Rechnungen, bis zu drei Stufen aus Satz und Frist in Tagen, z. B. 2 % in 10 Tagen; am Kunden und in der Rechnung änderbar (siehe [Skonto](rechnungen-zahlung.md#skonto)) |
 | Standardformat für Rechnungen | ZUGFeRD (PDF mit eingebettetem XML), XRechnung (CII) oder XRechnung (UBL). Vorgabe für neue Rechnungen |
+| Zahlungslink, Beschriftung des Zahlungslinks | Optional: Link zu PayPal.me oder einem anderen Zahlungsdienst als zweiter QR-Code auf Rechnung und Mahnung, siehe [Zahlungslink](rechnungen-zahlung.md#zahlungslink) |
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |
 | Versteuerung | Ist oder Soll, siehe unten |
 | Kleinunternehmer nach § 19 UStG | Haken setzen, wenn du die Kleinunternehmerregelung nutzt, siehe unten |
-| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer), [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung). War eine GmbH oder UG als Vorgesellschaft schon ab der Beurkundung nach außen tätig, der Tag der Beurkundung: Ab dann ist die Vorgesellschaft steuerpflichtig (H 1.1 KStH, Beginn der Steuerpflicht) |
+| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer), [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung). War eine GmbH oder UG als Vorgesellschaft schon ab der Beurkundung nach außen tätig, der Tag der Beurkundung: Ab dann ist die Vorgesellschaft steuerpflichtig (H 1.1 KStH, Beginn der Steuerpflicht). Der [Gründungstag](gmbh.md#stammkapital-und-eröffnungsbilanz) aus den Fragen zur Einrichtung wird hier eingetragen |
 | Erste Voranmeldung aus Haben, Erste Jahreserklärung aus Haben | Freiwillig, nach einem Umzug: ab wann du selbst abgibst, siehe [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug) |
 | Beginn des Wirtschaftsjahres | Nur GmbH und UG: erster Monat des Wirtschaftsjahres, Vorgabe Januar; nur vor der ersten Buchung wählbar, siehe [Wirtschaftsjahr](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
 | Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG) | Haken nur, wenn alle Umsätze den Vorsteuerabzug ausschließen, siehe unten |
@@ -451,7 +453,8 @@ Mehr unter [Belege](belege.md#ohne-vorsteuerabzug).
 |---|---|
 | Basiszinssatz in % | Grundlage der Verzugszinsen, ändert sich zum 1. Januar und 1. Juli (§ 247 Abs. 1 BGB). **Bei der Bundesbank abrufen** trägt den aktuellen Satz der Deutschen Bundesbank ein; er gilt nach dem Speichern. Leer heißt: keine Verzugszinsen. |
 | Basiszinssatz automatisch abrufen | Aus, bis du den Haken setzt. Dann holt Haben den Satz nach jedem 1. Januar und 1. Juli selbst bei der Bundesbank und trägt ihn ein. Einen von Hand geänderten Satz prüft der nächste Lauf und ersetzt ihn durch den veröffentlichten. |
-| Zahlungsfrist in Mahnungen | Tage ab dem Mahndatum, Vorgabe 10 |
+| Zahlungsfrist in Mahnungen | Tage ab dem Mahndatum, 1 bis 60, Vorgabe 10 |
+| Zahlungserinnerung vorbereiten | Tage nach Fälligkeit, 1 bis 60, Vorgabe 7; nur für Kunden, bei denen du [Zahlungserinnerungen vorbereiten](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen) eingeschaltet hast |
 | Gebühr je Stufe | Vorschlag für Zahlungserinnerung, 1. Mahnung und letzte Mahnung, z. B. 0 €, 5 €, 10 €; höchstens 1.000 € |
 
 Mehr unter [Rechnungen › Mahnwesen](rechnungen-zahlung.md#mahnwesen).

@@ -58,7 +58,8 @@ export function Mahnverlauf({
             {DUNNING_LEVELS[d.level as DunningLevel].label} vom {formatDate(d.date)}
           </NewTabLink>
           <span className="small muted">
-            {formatEuro(d.total)} bis {formatDate(d.dueDate)} {/* Wie der Versand ruht das Teilen, solange die Rechnung vom Mahnen ausgenommen ist */}
+            {formatEuro(d.total)} bis {formatDate(d.dueDate)}
+            {d.prepared && " · von Haben vorbereitet"} {/* Wie der Versand ruht das Teilen, solange die Rechnung vom Mahnen ausgenommen ist */}
             {!data.dunningHold && (
               <span style={{ display: "inline-flex", gap: 12 }}>
                 {inhaber && mahnwesen && (
@@ -98,7 +99,7 @@ export function Mahnverlauf({
       {mahnbar && (
         <div className="actions">
           <Link to="/rechnungen/mahnwesen/$id" params={{ id: data.invoice.id }} className={primaer ? "btn btn-primary" : "btn"}>
-            {data.dunnings.length === 0 ? "Zahlungserinnerung erstellen" : "Nächste Mahnstufe"}
+            {data.gemahnt ? "Nächste Mahnstufe" : "Zahlungserinnerung erstellen"}
           </Link>
           <button type="button" className="btn" onClick={() => setHolding(true)}>
             Nicht mahnen bis …

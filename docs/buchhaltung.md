@@ -24,7 +24,7 @@ Was festgeschrieben ist, lässt sich nicht mehr ändern oder löschen, auch nich
 | Was | Wirkung |
 | --- | --- |
 | Buchungen, Rechnungen, Belege, Voranmeldungen | Ab dem Festschreiben weder änderbar noch löschbar, samt Positionen, Steuerzeilen und Beträgen. Eine Buchung ist festgeschrieben, sobald sie entsteht, und Soll muss gleich Haben sein |
-| Bankumsätze, Zuordnungen, Kassenbuch, Pauschalen, AfA, Übermittlungen an ELSTER, Änderungsprotokoll | Nur anhängen: eine Korrektur ist eine neue Gegenzeile |
+| Bankumsätze, Zuordnungen, Kassenbuch, Fahrtenbuch, Pauschalen, AfA, Übermittlungen an ELSTER, Änderungsprotokoll | Nur anhängen: eine Korrektur ist eine neue Gegenzeile |
 | Kontoauszüge als Datei | Ab dem Festschreiben weder änderbar noch löschbar, samt Datei und Umsätzen; Korrektur nur per Storno |
 | Kontakte | Jede Änderung legt eine neue Version an; [löschbar](kontakte.md), solange nichts auf den Kontakt verweist, die Versionen bleiben |
 | Angebote | Nach dem Festschreiben nur noch Antwort des Kunden und Verweis auf die Rechnung änderbar |
@@ -45,7 +45,7 @@ Haben hält außerdem fest, welche Version von Haben und PostgreSQL wann im Eins
 Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreiber, Wiederherstellung eines Backups), kommt an ihnen vorbei. Damit das auffällt:
 
 - **Hash-Kette:** Jeder Eintrag im Änderungsprotokoll trägt eine lückenlose Nummer und den Hash seines Vorgängers. Wird ein Eintrag geändert oder gelöscht, bricht die Kette.
-- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung, jede gebuchte Anlage und jeder festgeschriebene Kontoauszug ein Siegel: Haben hält ihre Daten als Dokument fest und den Hash darüber. Zeilen in Kassenbuch, Zuordnungen, Pauschalen, AfA und gebuchter Privatnutzung gemieteter oder geleaster Fahrzeuge und Stornos von Kontoauszügen bekommen es schon beim Anlegen. Siegel aus Versionen vor dem Dokument behalten ihren Hash; das Update legte zu jedem den Text ab, über den er ging, und vermerkte das im Protokoll.
+- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung, jede gebuchte Anlage und jeder festgeschriebene Kontoauszug ein Siegel: Haben hält ihre Daten als Dokument fest und den Hash darüber. Zeilen in Kassenbuch, Fahrtenbuch, Zuordnungen, Pauschalen, AfA und gebuchter Privatnutzung gemieteter oder geleaster Fahrzeuge und Stornos von Kontoauszügen bekommen es schon beim Anlegen. Siegel aus Versionen vor dem Dokument behalten ihren Hash; das Update legte zu jedem den Text ab, über den er ging, und vermerkte das im Protokoll.
 - **Dateien:** Belege und andere Dateien liegen unter ihrem Hash im Dateisystem, mit [`STORAGE_ENCRYPTION_KEY`](installation-konfiguration.md#belegdateien-verschlüsseln) verschlüsselt unter einem daraus abgeleiteten Namen ([Dateiablage](architektur.md#dateiablage)). Einmal am Tag liest Haben jede Datei und vergleicht sie mit ihrem Hash. Nach den GoBD genügt die Ablage im Dateisystem der Unveränderbarkeit nur mit zusätzlichen Maßnahmen (BMF-Schreiben vom 28.11.2019, Rz. 110); die Prüfung macht eine gelöschte oder veränderte Datei sichtbar, zurück holt sie nur ein [Backup](installation-backup.md).
 - **Bestand:** Für die Zeit vor dem Update, mit dem Haben Kette und Siegel einführte, bezeugt die Kette nichts; ein Eintrag im Protokoll weist darauf hin.
 
@@ -110,7 +110,7 @@ Voranmeldung und EÜR rechnen aus dem Journal. Statt sie ein zweites Mal aus Rec
 | Umsatzsteuer-Verprobung, je Monat | Je Buchung die Steuer auf den Steuerkonten gegen Bemessungsgrundlage mal Satz aus Konto und [Steuerschlüssel](#steuerschlüssel-und-kennzahlen) für Umsatz-, Erwerb- und Vorsteuer je Satz (die Umsatzsteuer bei Ist erst mit der Zahlung). Ein Cent je Satz und Buchung gilt als Rundung. Bei anteiligem Vorsteuerabzug ([§ 15 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)) darf die Vorsteuer nur nicht höher sein als Bemessungsgrundlage mal Satz, wenn die nicht abziehbaren Anteile die Lücke zur vollen Vorsteuer genau füllen. Weicht die Vorsteuer eines Belegs ab, rundet meist der Lieferant je Position: ein Hinweis zum Prüfen (abziehbar ist nur die geschuldete Steuer, UStAE 15.2 Abs. 1), keine Abweichung. |
 | Gesendete Voranmeldungen | Je Zeitraum die zuletzt gesendete Anmeldung (auch eine Berichtigung) gegen die Rechnung aus dem Journal, je Kennzahl außer [Kz 50](umsatzsteuer.md#umsatzsteuer-kz-81-und-86), die schon in Kz 81, 86 und 87 steckt; bei von Hand überschriebenen Werten die beim Speichern berechneten; bei einem Vermerk mit Rundung Kz 83 ohne sie ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). So fällt auf, wenn eine Buchung oder eine neue Version von Haben einen angemeldeten Zeitraum still verändert. Ältere Anmeldungen vergleicht der Abgleich so, wie Haben sie damals berechnet hat (etwa Kz 48 ohne die Umsätze als Kleinunternehmer). |
 | Übermittelte und vermerkte Jahreserklärungen | Je über Haben übermittelter Umsatzsteuererklärung und Anlage EÜR jede übermittelte Zahl gegen die Rechnung aus dem Journal, ohne Vorauszahlungen und Abschlusszahlung (sie kommen aus den Voranmeldungen); bei einer [vermerkten](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) jede beim Vermerk gerechnete Zahl, bei älteren Vermerken nur Gewinn bzw. Steuer. So fällt auch eine Änderung an EÜR-Zeilen auf, die keine Voranmeldung berühren. |
-| Gesendete ZM | Je Quartal mit gesendeter oder [vermerkter](umsatzsteuer.md#außerhalb-von-haben-abgegeben) [Zusammenfassender Meldung](umsatzsteuer.md#zusammenfassende-meldung) der Stand beim BZSt nach dem Vermerk und allen Meldungen gegen Kz 21 (sonstige Leistungen) und Kz 41 (Lieferungen) des Quartals aus dem Journal, in vollen Euro; bis zu einem Euro je Zeile und Voranmeldung ist Rundung. Die ZM rechnet aus den Rechnungen; eine Lieferung, die dort nicht oder falsch steht, ist steuerpflichtig ([§ 4 Nr. 1 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__4.html), Anleitung zur Voranmeldung, Zeile 19). |
+| Gesendete ZM | Je Quartal mit gesendeter oder [vermerkter](umsatzsteuer.md#außerhalb-von-haben-abgegeben) [Zusammenfassender Meldung](umsatzsteuer.md#zusammenfassende-meldung) der Stand beim BZSt nach dem Vermerk und allen Meldungen gegen Kz 21 (sonstige Leistungen) und Kz 41 (Lieferungen) des Quartals, bei [jährlicher Meldung](umsatzsteuer.md#jährlich-bei-befreiung) des Kalenderjahres, aus dem Journal, in vollen Euro; bis zu einem Euro je Zeile und Voranmeldung ist Rundung. Die ZM rechnet aus den Rechnungen; eine Lieferung, die dort nicht oder falsch steht, ist steuerpflichtig ([§ 4 Nr. 1 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__4.html), Anleitung zur Voranmeldung, Zeile 19). |
 | Rechnung gegen Buchung | Je festgeschriebener Rechnung Netto und Umsatzsteuer laut Rechnung gegen die Erlös- und Steuerzeilen ihrer Buchung |
 | Vorgang gegen Buchung | Je gebuchtem Beleg die Buchung Konto für Konto gegen die Zeilen, die Haben aus den Angaben des Belegs bucht; je Zuordnung im Bankabgleich, Zeile im Kassenbuch und Pauschale der Betrag gegen das Bank-, Kassen- bzw. Aufwandskonto. Bei Ist zusätzlich: Auf eine ganz erledigte Rechnung steht auf „Umsatzsteuer nicht fällig“ nichts mehr, und ihre Zahlungen melden zusammen die Bemessungsgrundlagen der Rechnung (Kz 81, 86, 43, 48, 0 %). So fällt auch ein Rest auf, den die Verprobung mit ihrer Toleranz nicht sieht. Bei Rechnungen mit [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung): je Steuersatz und Monat die Umsatzsteuer, die Haben für [Anzahlungen](#anzahlungen-vor-leistung), für Rechnungen mit Leistungsdatum und bis zu einer Rückzahlung gesondert bucht, gegen die, die Haben aus Zahlungen, Korrekturen und Verrechnungen rechnet. Hat eine ältere Version nach der Verrechnung Zahlungen ohne den neuen Steuersatz der Korrektur gebucht, dazu bei Ist je Steuersatz das Entgelt aller Zahlungen des Jahres. Ebenso, wenn eine ältere Version Skonto oder einen Forderungsausfall [nach einer Korrektur](rechnungen-korrigieren.md#ausbuchen) falsch auf die Steuersätze verteilt hat, bei Soll das Entgelt aller Ausbuchungen; bis zu einem Cent je Ausbuchung ist Rundung. Ist ein abgeschlossenes Jahr erst [im offenen berichtigt](rechnungen-korrigieren.md#verrechnen-ohne-zahlung), bleibt die Abweichung im alten Jahr genannt. |
 | Bank | Je Bankkonto: Anfangssaldo des ersten Kontoauszugs mit Salden, die im Journal gebuchten Zahlungen und der noch offene Teil der Umsätze bis zum Ende des letzten Auszugs mit Salden gegen dessen Endsaldo. Umsätze von Hand in diesem Zeitraum zählen mit; ein als Umsatz eingetragener Kontostand zählt deshalb doppelt ([Anfangsbestand](bank-von-hand.md#anfangsbestand)). |
@@ -327,7 +327,7 @@ Hardware wird als geringwertiges Wirtschaftsgut voll im Jahr der Zahlung abgezog
 
 ### Eigene Konten
 
-Die Konten der Kategorien reichen nicht immer: Wer Software, Fahrzeuge oder Projekte in der Buchführung getrennt sehen will, legt unter **Einstellungen › Eigene Konten** ein eigenes Aufwandskonto an, etwa „4999 Software: Entwicklung“.
+Die Konten der Kategorien reichen nicht immer: Wer Software, Fahrzeuge oder Umsatzarten in der Buchführung getrennt sehen will, legt unter **Einstellungen › Eigene Konten** ein eigenes Konto an, etwa „4999 Software: Entwicklung“ oder „8410 Erlöse Workshops“. Für Erlöse gelten [andere Elternkategorien und Nummern](#eigene-erlöskonten).
 
 | Angabe | Bedeutung |
 | --- | --- |
@@ -339,13 +339,34 @@ Haben lehnt eine Nummer ab, die es selbst belegt (Konten der Kategorien, Bank, E
 
 Eine Nummer, die Haben nur für die Hinzurechnung der Gewerbesteuer und die E-Bilanz kennt, geht unter einer Elternkategorie, wenn sie in Hinzurechnung, E-Bilanz und BWA genauso zählt wie deren Konto: etwa SKR03 4810 bzw. SKR04 6498 „Mietleasing bewegliche Wirtschaftsgüter für technische Anlagen und Maschinen“ unter „Leasing für Geräte“, nicht aber unter „Kfz: Leasing“, das in der BWA bei den Fahrzeugkosten steht. Dasselbe gilt für die [Unterkonten der Hinzurechnung](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug): SKR03 4571 bzw. SKR04 6561 geht unter „Kfz: Leasing“, etwa ein Konto je Fahrzeug, unter „Kfz: Laden, Tanken, Wartung“ lehnt Haben es ab.
 
-Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege und Dauerbelege darauf behalten es. **Löschen** geht nur, solange kein Beleg, kein Dauerbeleg, keine Bankzuordnung und keine Buchung darauf zeigt.
+Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege und Dauerbelege darauf behalten es. **Löschen** geht nur, solange kein Beleg, kein Dauerbeleg, keine Rechnungsposition, keine Bankzuordnung und keine Buchung darauf zeigt.
 
-Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Vorsteuer und Gegenbuchung bleiben wie bei der Kategorie. In den Listen der Belege und Dauerbelege steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
+Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe oder Einnahme ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Steuer und Gegenbuchung bleiben wie bei der Kategorie.
+
+In den Listen der Belege und Dauerbelege steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
 
 Am [Dauerbeleg](belege.md#dauerbelege) wählst du es genauso an der Position; jeder Beleg zum Termin trägt es dann schon.
 
-Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Ein Dauerbeleg legt seine Belege danach nur mit der Kategorie an, bis du an der Position ein Konto des neuen Kontenrahmens wählst; beim Öffnen weist Haben darauf hin, bis du gespeichert hast. Noch nicht möglich sind eigene Konten für Erlöse.
+Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Ein Dauerbeleg legt seine Belege danach nur mit der Kategorie an, bis du an der Position ein Konto des neuen Kontenrahmens wählst; beim Öffnen weist Haben darauf hin, bis du gespeichert hast.
+
+#### Eigene Erlöskonten
+
+Ein eigenes Erlöskonto teilt die Erlöse eines Steuersatzes auf, etwa Workshops und Beratung zu 19 %. In Voranmeldung, EÜR, BWA und Bilanz zählt es wie seine Elternkategorie.
+
+| Elternkategorie | SKR03 | SKR04 |
+| --- | --- | --- |
+| Erlöse 19 % USt | 8401 bis 8419, 8449, 8519 | 4401 bis 4419, 4449, 4569 |
+| Erlöse 7 % USt | 8301 bis 8309, 8334 | 4301 bis 4309, 4334 |
+| Steuerfreie Erlöse (§ 4 Nr. 8–29 UStG) | 8101 bis 8105, 8110, 8160, 8165, 8514 | 4101 bis 4105, 4110, 4160, 4165, 4564 |
+| Erlöse als Kleinunternehmer (§ 19 UStG) | 8000 bis 8099, 8201 bis 8289, 8291 bis 8299, 8350 bis 8399, 8450 bis 8499, 8510, 8520 bis 8570 | 4000 bis 4099, 4201 bis 4289, 4291 bis 4299, 4350 bis 4399, 4450 bis 4499, 4510 bis 4560, 4570 |
+| Sonstige betriebliche Erträge | 8605, 8615 bis 8624 | 4831, 4835 |
+
+Andere Nummern lehnt Haben ab, weil DATEV sie anders auslegt: Zu 19 %, 7 % und steuerfrei gehen nur Konten, an denen DATEV selbst die Steuer und die Kennzahl der Voranmeldung führt (DATEV-Kontenrahmen SKR03 und SKR04 für 2026, Art.-Nr. 11174 und 11175).
+
+- **An der Rechnung:** Unter den Positionen **Erlöskonten** öffnen und je Position das Konto wählen; ohne Wahl gilt das Standardkonto. Zur Wahl stehen die Konten, die zu Steuerbehandlung und Steuersatz der Position passen. Bei einer Anzahlung wählst du das Konto an den Positionen der Schlussrechnung. Konten unter „Sonstige betriebliche Erträge“ gibt es nur im Bankabgleich.
+- **Storno und Korrektur:** Ein Storno bucht auf dieselben Konten zurück. An einer Korrektur und an der Kopie einer Rechnung steht das Konto der ursprünglichen Position; ein archiviertes übernimmt die Kopie nicht. Nach einem Wechsel des Kontenrahmens bucht ein Storno auf das Standardkonto, auch das Aufheben einer direkten Buchung im Bankabgleich. Beim [Rechnungsaustausch](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) bleibt es fest.
+- **Ohne eigenes Konto:** Nullsteuersatz, § 13b, Leistungen ins Drittland, Ausfuhr, innergemeinschaftliche Lieferung und Steuerbefreiungen mit Vorsteuerabzug: Für sie führt DATEV die Kennzahl der Voranmeldung nur an einem bestimmten Konto; auf einer eigenen Nummer fehlte sie im Import der Steuerberatung. Ebenso nicht: andere nicht steuerbare Umsätze und der [Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen).
+- **Noch nicht möglich:** eigene Erlöskonten in Angeboten, Serienrechnungen, Bareinnahmen und über die REST-API.
 
 ### Kostenstellen
 
@@ -427,7 +448,7 @@ Bei Belegdatum und Leistungsdatum gilt:
 
 Beim **EÜR-Datum** übernehmen Teilzahlungen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs. Gibt eine [verrechnete Rechnungskorrektur](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) einem Umsatz eine Kostenstelle oder nimmt sie ihm eine, wechselt der schon bezahlte Teil am Tag der Verrechnung die Kostenstelle, der Rest zählt mit der Zahlung an der neuen.
 
-Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit der nächsten Zahlung nach der Verrechnung auch das schon Bezahlte auf das, was von der Rechnung bleibt. Bei Soll geschieht das spätestens, wenn die Rechnung erledigt ist; kommt bei Ist keine Zahlung mehr, bleibt es verteilt wie gebucht.
+Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit der nächsten Zahlung nach der Verrechnung auch das schon Bezahlte auf das, was von der Rechnung bleibt. Eine Position der Korrektur ohne Kostenstelle mindert dabei nur Umsatz ohne Kostenstelle; hat die Rechnung davon zu wenig oder keinen, bleibt unter **Ohne Kostenstelle** ein Minus, in der EÜR je Betrieb beim [ersten Betrieb](#mehrere-betriebe). Bei Soll gilt diese Aufteilung spätestens, wenn die Rechnung erledigt ist; kommt bei Ist keine Zahlung mehr, bleibt das Bezahlte verteilt wie vor der Verrechnung.
 
 Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort. Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR. Enthält der Zeitraum ein Bilanzjahr, fehlt **EÜR-Datum** in der Auswahl.
 
@@ -620,7 +641,8 @@ Auf der Seite **Buchungen** steht der Knopf **Buchung erfassen**. Damit buchst d
 
 | Vorgang | SKR03 | SKR04 |
 | --- | --- | --- |
-| Stammkapital, vom Gesellschafter noch nicht über die Bank eingezahlt | 0730 an 0800 Gezeichnetes Kapital | 3510 an 2900 |
+| Stammkapital, vom Gesellschafter noch nicht über die Bank eingezahlt; beim [Einrichten](gmbh.md#stammkapital-und-eröffnungsbilanz) schlägt Haben die Buchung vor | 0730 an 0800 Gezeichnetes Kapital | 3510 an 2900 |
+| Bisher nicht eingeforderten Teil des Stammkapitals einfordern | 0730 an 0820 Ausstehende Einlagen auf das gezeichnete Kapital, nicht eingefordert | 3510 an 2910 |
 | Auslagen des Gesellschafters in ein längerfristiges Darlehen umwandeln | 0730 an 0740 Verbindlichkeiten gegenüber Gesellschaftern, Restlaufzeit 1 bis 5 Jahre | 3510 an 3514 |
 | Falsche Kontierung umbuchen | neues an altes Aufwandskonto | ebenso |
 
@@ -654,7 +676,7 @@ Nicht bebuchbar sind die Konten, die ein Nebenbuch führt, weil eine Buchung dar
 | Kasse | Kassenbuch |
 | Forderungen, Verbindlichkeiten aus Lieferungen und Leistungen | Rechnungen und Belege (offene Posten) |
 | Umsatzsteuer, Vorsteuer (auch § 13b und innergemeinschaftlicher Erwerb), entstandene Einfuhrumsatzsteuer (SKR03 1588, SKR04 1433), Umsatzsteuer-Vorauszahlungen und Sondervorauszahlung | Voranmeldung |
-| Erlöskonten der Rechnungen | Rechnungen |
+| Erlöskonten der Rechnungen, auch [eigene](#eigene-erlöskonten) darunter | Rechnungen |
 | Anlagen, AfA, Restbuchwert | Anlagenverzeichnis |
 | Lohnaufwand und Lohnverbindlichkeiten (SKR03 4120, 4124, 4130, 4144, 4194, 4195, 1740–1742; SKR04 6020, 6024, 6035, 6036, 6110, 6171, 3720–3740) | Lohnabrechnung; die Verbindlichkeiten sind in der Eröffnung erlaubt |
 | Klasse 9 (Saldenvorträge, statistische Konten) | – |
@@ -709,7 +731,7 @@ Dasselbe Journal steht im [Jahresexport](exporte.md#jahresexport) als `buchungen
 ## Was Haben nicht bucht
 
 - Gebäude
-- Fahrtenbuch und Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen (mit dem Privatfahrzeug gibt es die [Entfernungspauschale](pauschalen.md#wege-zwischen-wohnung-und-betriebsstätte)); Sachentnahmen nur als [freie Buchung](#manuelle-und-freie-buchungen), nicht als Kleinunternehmer
+- Private Kfz-Nutzung mit den tatsächlichen Kosten (das [Fahrtenbuch](fahrtenbuch.md) bucht nichts) und Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen (mit dem Privatfahrzeug gibt es die [Entfernungspauschale](pauschalen.md#wege-zwischen-wohnung-und-betriebsstätte)); Sachentnahmen nur als [freie Buchung](#manuelle-und-freie-buchungen), nicht als Kleinunternehmer
 - Dreiecksgeschäfte, Konsignationslager und innergemeinschaftliches Verbringen; Einfuhrumsatzsteuer nur aus dem Bescheid des Zolls als Beleg ([Belege](belege-ausland.md#einfuhrumsatzsteuer)); innergemeinschaftliche Lieferungen und Erwerbe nur mit den Grenzen unter [Rechnungen](rechnungen.md#grenzen) und [Belege aus dem Ausland](belege-ausland.md#grenzen); § 13b als Leistungsempfänger nur für sonstige Leistungen ausländischer Unternehmer
 - Lohn nur aus der [Lohnabrechnung](lohn.md#buchung), mit deren Grenzen (keine Sachbezüge, kein Zuschuss zur privaten Krankenversicherung, keine Beiträge zur Berufsgenossenschaft); Fremdwährung nur für Belege und Rechnungen (siehe [Belege](belege-ausland.md#fremdwährung) und [Rechnungen](rechnungen.md#rechnungen-in-fremdwährung)), nicht für Bank- und Verrechnungskonten
 - Im Einzelunternehmen Abschlussbuchungen und Saldenvorträge zum Jahreswechsel (außer für übernommene offene Posten); in GmbH und UG trägt Haben die Salden [vor](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), einzelne Abschlussbuchungen lassen sich [manuell](#manuelle-und-freie-buchungen) erfassen

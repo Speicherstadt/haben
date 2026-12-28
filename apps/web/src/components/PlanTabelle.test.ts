@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { PlanAusgenommen } from "./PlanAusgenommen.tsx";
+import { PlanBestandteile, type PlanSteuer } from "./PlanBestandteile.tsx";
 import { PlanTabelle } from "./PlanTabelle.tsx";
 
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -91,5 +92,34 @@ describe("Tabellen der Planung (#1611)", () => {
     expect(html).toContain("Aktion");
     // Ohne einen Posten, den man ausnehmen kann, bleibt keine leere Spalte
     expect(tabelle([z({ kostenart: "versicherungen", betraege: [12_000] })], () => {})).not.toContain("Aktion");
+  });
+
+  describe("Steuersatz (#3933)", () => {
+    const regeln = { kleinunternehmer: false, ohneVorsteuerabzug: false };
+    const mitSatz = (zeilen: PlanZeile[], steuer: PlanSteuer | undefined, offen = "raum") =>
+      renderToStaticMarkup(
+        createElement(PlanBestandteile, {
+          ...{ form: "form43", zeilen, onAusnehmen: undefined, steuer, busy: false },
+          zeile: { key: offen, label: "Raumkosten", art: "zeile", jahr: 0, monate: [], herkuenfte: [] },
+        }),
+      );
+    const geschaetzt = z({ kostenart: "raum", betraege: [12_000], steuersatz: 1900 });
+    const miete = z({ kostenart: "raum", herkunft: "dauerbeleg", herkunftId: "m", bezeichnung: "Büromiete", betraege: [50_000] });
+    const steuer = (over: Partial<PlanSteuer> = {}): PlanSteuer => ({ regeln, ab: "2027-01-01", onWahl: () => {}, ...over });
+
+    it("lässt ihn nur an geschätzten Zeilen wählen, am Vertrag steht er im Dauerbeleg", () => {
+      const html = mitSatz([geschaetzt, miete], steuer());
+      expect(html.match(/role="combobox"/g)).toHaveLength(1);
+      expect(html).toContain('aria-label="Steuersatz Raumkosten"');
+      expect(html).toContain("Liquiditätsvorschau");
+    });
+
+    it("zeigt ihn als Text, wo man nur liest, und gar nicht am Vorschlag oder bei Kleinunternehmern", () => {
+      const lesen = mitSatz([geschaetzt], steuer({ onWahl: undefined }));
+      expect(lesen).not.toContain("combobox");
+      expect(lesen).toMatch(/<td>19\s%<\/td>/);
+      for (const ohne of [undefined, steuer({ regeln: { ...regeln, kleinunternehmer: true } })])
+        expect(mitSatz([geschaetzt], ohne)).not.toContain("Steuersatz");
+    });
   });
 });

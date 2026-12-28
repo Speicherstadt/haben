@@ -173,6 +173,17 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(md).toContain("ELSTER-Zertifikat ist hinterlegt, gültig bis 31.03.2028");
   });
 
+  it("nennt die Eingangsdokumente im Archiv nur mit eingeschaltetem Schalter (#1859)", async () => {
+    await seed();
+    const erfassung = async () =>
+      JSON.stringify(doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now).abschnitte.find((x) => x.titel.startsWith("2.")));
+    expect(await erfassung()).not.toContain("Eingangsdokumente");
+    await sql`update archive_target set incoming = true, incoming_since = '2026-11-03T09:00:00Z'`;
+    expect(await erfassung()).toContain("Seit 03.11.2026 gehen auch Eingangsdokumente");
+    await sql`update archive_target set incoming = false`;
+    expect(await erfassung()).not.toContain("Eingangsdokumente");
+  });
+
   it("nennt bei einer Kreditkarte den Zweck im Wortlaut statt des gespeicherten Werts (#2615)", async () => {
     await seed();
     await sql`insert into bank_accounts (name, purpose, ledger_index) values ('Firmenkarte', 'kreditkarte', 1)`;
@@ -192,6 +203,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     const { createCashEntry } = await import("../bank/index.ts");
     await createCashEntry("inhaber-1", { kind: "einlage", date: "2026-11-02", amount: 10_000 }, "2026-11-16");
     expect(await erfassung()).not.toContain("Tag der Übernahme");
+    expect(await erfassung()).toContain("Die Differenz weist Haben nur aus, eine Buchung entsteht daraus nicht.");
     expect(await erfassung()).toMatch(/Das Kassenbuch führt der Betrieb in Haben: .*sofort gebucht und ist damit festgeschrieben.*den Tag der Erfassung/);
     await sql`insert into cash_entries (number, date, amount, kind, text) values (2, '2026-01-05', 5000, 'import', 'Übernommene Kassenbewegung')`;
     expect(await erfassung()).toContain("Bei Kassenbewegungen aus einem früheren Programm ist das der Tag der Übernahme.");
@@ -341,6 +353,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       "jeder Kunde hat einen eigenen Zähler; Storno und Korrektur zählen im Kreis, den die Einstellung beim Festschreiben ergibt",
     );
     expect(liste.find((e) => e.startsWith("Angebotsnummern"))).not.toContain("eigenen Zähler");
+    expect(liste).toContain("Nummern der Gutschriften an Lieferanten: Format „GS-{JJJJ}-{NNN}“, der Zähler beginnt jedes Jahr bei 1");
   });
 
   it("nennt monatliche Zähler in der Verfahrensdokumentation (#3632)", async () => {

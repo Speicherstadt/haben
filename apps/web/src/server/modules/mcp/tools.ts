@@ -48,7 +48,7 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Schätzung des Kontostands der nächsten Wochen oder Monate wie die Seite Liquiditätsvorschau: Start, Tiefpunkt mit Tag, Ende, " +
       "Warnung vor dem Mindestbestand, Hinweise, Zeiträume je Woche oder Monat, Kontostände je Konto und die einzelnen Posten mit Sicherheit " +
-      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen, Nachzahlungen der Vorjahre und von Hand eingetragene Planposten; wahlweise Verbindlichkeiten zum Skonto-Termin " +
+      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen, Nachzahlungen der Vorjahre, von Hand eingetragene Planposten und der Rest des Plans; wahlweise Verbindlichkeiten zum Skonto-Termin " +
       "und ein Szenario, in dem ein Kunde oder alle später zahlen oder Planposten fehlen. " +
       "Eine Prognose, keine Buchung.",
     scope: "haben:lesen",
@@ -196,7 +196,7 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Gespeicherte Antworten des BZSt zu USt-IdNrn. von EU-Kunden und -Lieferanten, je Nummer die letzte: Zeitpunkt, einfach oder qualifiziert, Status mit Meldung, " +
       "Ergebnis für Name, Straße, PLZ und Ort und ob sie frisch ist (höchstens 30 Tage alt). Mit ustid oder kontakt (Name oder Kundennummer) zu diesen; " +
-      "ohne beides die Nummern der nächsten Zusammenfassenden Meldung (oder des Quartals) ohne frische gültige Antwort. Fragt nie selbst beim BZSt.",
+      "ohne beides die Nummern der nächsten Zusammenfassenden Meldung (oder des Quartals oder Jahres in quartal) ohne frische gültige Antwort. Fragt nie selbst beim BZSt.",
     scope: "haben:lesen",
     input: ustidBestaetigungenInput,
     run: (args) => ustidBestaetigungen(args, link),
