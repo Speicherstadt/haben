@@ -154,8 +154,8 @@ test("Kleinunternehmer: Ware aus der EU als Erwerb buchen und trotz „befreit�
 
   await gehe(page, quartal);
   await expect(page.locator("#kz-89")).toHaveText(/1\.000,00/);
-  await expect(page.locator("#kz-61")).toHaveCount(0);
-  await expect(page.locator("#kz-83")).toHaveText(/190,00/);
+  await expect(page.locator("#kz-61")).toHaveText(/^0,00/);
+  await expect(page.getByText(/^Du zahlst 190,00\s€ bis /)).toBeVisible();
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
 });
