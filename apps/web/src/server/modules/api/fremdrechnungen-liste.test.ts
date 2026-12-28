@@ -170,6 +170,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /api/v1/rechnungen/extern (Postg
     expect(stand.get(uebernommen)).toMatchObject({ status: "uebernommen", invoiceId, url: `http://localhost:3000/rechnungen/${invoiceId}` });
     expect(stand.get(verworfen)).toMatchObject({ status: "verworfen", invoiceId: null });
     expect(stand.get(offen)).toMatchObject({ status: "offen", invoiceId: null });
+    expect((await get(t, "/rechnungen/extern?status=uebernommen")).json.data.map((e) => e.id)).toEqual([uebernommen]);
     for (const [id, zeile] of stand) expect((await get(t, `/rechnungen/extern/${id}`)).json, id).toMatchObject(zeile);
   }, 30_000);
 

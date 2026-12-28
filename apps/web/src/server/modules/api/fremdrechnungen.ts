@@ -238,7 +238,7 @@ export const EXTERNAL_INVOICE_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Eingelieferte Rechnungen mit ihrem Stand auflisten",
     description:
-      "Alle Ausgangsrechnungen unter „Zu übernehmen“, gleich ob sie noch warten, übernommen oder verworfen sind, die neuesten zuerst, " +
+      "Alle Einträge zum Übernehmen, gleich ob sie noch warten, übernommen oder verworfen sind, die neuesten zuerst, " +
       "auch die aus Postfach, Belegen und dem Hochladen in Haben (herkunft). Mit status=offen nennt total, wie viele warten. " +
       "Art, Bezug und Hinweise nennt GET /rechnungen/extern/{id}.",
     query: externalInvoiceQuerySchema,
