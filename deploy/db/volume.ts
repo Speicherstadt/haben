@@ -59,7 +59,11 @@ export function pruefeVolume(base: string) {
   if (!bestand.length) return { datei, plaetze, ziel, neu: true };
   pruefePfad(ordner, true);
   pruefePfad(datei);
-  if (!existsSync(plaetze)) throw new Error("Schlüsselplätze fehlen. Nach einem abgebrochenen ersten Einrichten ein leeres Volume verwenden.");
+  if (!existsSync(plaetze)) {
+    // Ein Abbruch nach luksFormat hinterlässt ein offenes Mapping. Es soll das verworfene Volume nicht festhalten.
+    if (spawnSync("cryptsetup", ["isLuks", datei]).status === 0) aufraeumen(datei);
+    throw new Error("Schlüsselplätze fehlen. Nach einem abgebrochenen ersten Einrichten ein leeres Volume verwenden.");
+  }
   const { size } = pruefePfad(plaetze);
   if (size === 0 || size > MAX_PLAETZE_BYTES) throw new Error("Ungültige Größe der Schlüsselplätze.");
   pruefePfad(ziel, true);
@@ -95,12 +99,13 @@ function plaetzeSchreiben({ plaetze }: Volume, slots: Buffer) {
   renameSync(temp, plaetze);
 }
 
-// Zwischen der Suche und dem Öffnen kann ein anderer Prozess das freie Gerät belegen. cryptsetup nimmt dann das nächste
-// freie, wenn es dafür einen Knoten gibt.
+// Zwischen der Suche und dem Öffnen kann ein anderer Prozess das freie Gerät belegen oder eines davor freigeben. cryptsetup
+// nimmt dann das niedrigste freie, wenn es dafür einen Knoten gibt.
 function freieLoopKnoten() {
   const frei = /^\/dev\/loop(\d+)(?: \(lost\))?$/.exec(befehl("losetup", ["--find"]))?.[1];
   if (!frei) throw new Error("Kein freies Loop-Gerät.");
-  for (const i of Array(64).keys()) loopKnoten(Number(frei) + i);
+  const ab = Math.max(0, Number(frei) - 64);
+  for (const i of Array(128).keys()) loopKnoten(ab + i);
 }
 
 function einhaengen(volume: Volume, key: Buffer, slots: Buffer) {
@@ -122,7 +127,8 @@ function einhaengen(volume: Volume, key: Buffer, slots: Buffer) {
     chmodSync(dirname(datei), 0o711);
   } catch (error) {
     if (spawnSync("mountpoint", ["-q", ziel]).status === 0) befehl("umount", [ziel]);
-    spawnSync("cryptsetup", ["close", name]);
+    // Ist das Gerät noch in Benutzung, schließt der Kernel es danach. Sonst bliebe es ohne sein Abbild offen.
+    spawnSync("cryptsetup", ["close", "--deferred", name]);
     throw error;
   }
 }
