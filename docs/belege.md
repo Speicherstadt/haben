@@ -273,7 +273,7 @@ Der Hinweis kann danebenliegen (Fragen 3, 4, 7, 7b und 11 der [Antworten des BMF
 
 Beim Hochladen sucht Haben auf dem Foto oder auf der ersten und letzten PDF-Seite nach einem GiroCode (EPC-QR-Code, Version 001 oder 002). Das läuft auf deinem Server, auch ohne KI. Bei einer E-Rechnung gelten die Angaben aus der XML-Datei.
 
-Unter **Vorschlag aus dem GiroCode** siehst du Empfänger und IBAN, dazu Betrag und Verwendungszweck, wenn sie im Code stehen. Der Betrag füllt ein leeres **Gesamt laut Beleg** in Euro. Der Code legt keine Positionen an. Liefert die KI andere Werte, bleiben sie stehen und du siehst die Abweichung am Beleg. [Prüfe die Bankverbindung](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto), bevor du eine IBAN übernimmst.
+Unter **Vorschlag aus dem GiroCode** siehst du Empfänger und IBAN, dazu Betrag und Verwendungszweck, wenn sie im Code stehen. Der Betrag füllt ein leeres **Gesamt laut Beleg** in Euro. Der Code legt keine Positionen an. Stehen deine Firma und ihre IBAN im Code, fällt der Vorschlag weg. Liefert die KI andere Werte, bleiben sie stehen und du siehst die Abweichung am Beleg. [Prüfe die Bankverbindung](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto), bevor du eine IBAN übernimmst.
 
 Bei großen Dateien, unscharfen Fotos oder mehreren Codes kann der Vorschlag fehlen. Andere QR-Codes wie Zahlungslinks füllen keine Felder.
 
