@@ -13,7 +13,9 @@ Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Um
 
 - **Gegenkonto ist ein eigenes Konto** (Gegen-IBAN gehört zu einem deiner Konten): Geldtransit; ist das Gegenkonto ein Privatkonto, Privat (auf dem Privatkonto selbst gibt es keinen Vorschlag). Das [private Konto eines Zahlungsdienstleisters](bank-zahlungsdienstleister.md#privat-genutztes-konto) hat keine IBAN; dort zählen Name des Anbieters und Gegenbetrag.
 - **Steuerkonto, Gegenpartei ist das Finanzamt** (Finanzamt, Finanzkasse, Landeshauptkasse, Bundeskasse und ähnliche) **und der Verwendungszweck nennt die Umsatzsteuer** („USt“, „Umsatzsteuer“, „Voranmeldung“): Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung).
-    - Nennt er die Sondervorauszahlung („Sondervorauszahlung“, „SVZ“, „1/11“), stattdessen Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung). Nennt er eine andere Steuer oder gar keine, gibt es keinen Vorschlag: Auf dem Steuerkonto liegt oft auch die Rücklage für die private Einkommensteuer. Auf anderen Konten schlägt Haben die Umsatzsteuer nie vor.
+    - Nennt er die Sondervorauszahlung („Sondervorauszahlung“, „SVZ“, „1/11“), stattdessen Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung).
+
+        Nennt er eine andere Steuer oder gar keine, gibt es keinen Vorschlag: Auf dem Steuerkonto liegt oft auch die Rücklage für die private Einkommensteuer. Auf anderen Konten schlägt Haben die Umsatzsteuer nie vor.
 - **Abbuchung der Minijob-Zentrale** (Knappschaft-Bahn-See), höchstens über die offenen SV-Beiträge aus den festgeschriebenen Lohnabrechnungen: SV-Beiträge an Krankenkasse oder Minijob-Zentrale. In der Liste ohne Markierfeld.
 - **Einzahlung auf das Stammkapital** einer GmbH oder UG, solange die [gebuchte Einlage](gmbh.md#stammkapital-und-eröffnungsbilanz) offen ist: ein Eingang genau über den offenen Betrag, ein kleinerer nur, wenn der Verwendungszweck die Einlage nennt („Stammkapital“, „Stammeinlage“, „Einlage“). Gebucht wird gegen das Gesellschafter-Verrechnungskonto.
 
@@ -38,7 +40,7 @@ So gelernt werden:
 - Kontoführung und Bankgebühren, Privat, Spenden, Mahngebühren und Verzugszinsen (vom Kunden und an Lieferanten) und Zinserträge, jedes [eigene Konto](buchhaltung.md#eigene-zins--und-privatkonten) für sich;
 - [Einnahmen und Ausgaben auf eine Kategorie](bank-kategorie.md), jede Kategorie und jeder Steuersatz für sich, auch mit eigenem Konto: Hast du die Gebühr eines Anbieters zweimal als Telefon gebucht, steht beim dritten Mal „Ausgabe: Telefon (4920)“ (SKR03; in SKR04 „Telefon (6805)“) als Vorschlag da.
 
-    - Eine Kategorie, die am Tag des Umsatzes nicht buchbar wäre, schlägt Haben nicht vor.
+    Eine Kategorie, die am Tag des Umsatzes nicht buchbar wäre, schlägt Haben nicht vor.
 
 Nie gelernt werden Geldtransit, alles mit dem Finanzamt, Lohn, Sozialversicherung, Steuerzahlungen und Darlehen.
 

@@ -8,8 +8,6 @@ description: >-
 
 Ein aufgenommenes Darlehen legst du unter **Geld › Darlehen** an:
 
-## Darlehen anlegen
-
 - **Felder:** Name, **Darlehensgeber** (Kreditinstitut oder anderer Darlehensgeber; Darlehen von Gesellschaftern laufen weiter über das Gesellschafter-Verrechnungskonto), **Restlaufzeit** und **Verwendung** (laufender Betrieb oder Finanzierung von Anlagevermögen).
 - **Restschuld:** Ein laufendes Darlehen bringt seine Restschuld zum Stichtag mit, etwa beim Umzug in Haben; ein neues beginnt bei null und bekommt seinen Bestand mit der Auszahlung.
 - **Stichtag:** Die Restschuld gilt nach Tagesabschluss. Einen Bankumsatz von diesem Tag oder früher lehnt Haben deshalb als Auszahlung oder Tilgung ab; Zinsen und Gebühren aus dieser Zeit gehen.

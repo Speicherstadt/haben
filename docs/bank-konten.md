@@ -15,7 +15,9 @@ Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Sald
 
 Ein Link auf ein Konto oder auf **Alle Konten** geht vor; ein Link auf einen Umsatz eines anderen Kontos zeigt **Alle Konten**. Stilllegen oder Ausschließen nimmt die Wahl zurück.
 
-- **Seitenkopf:** Rechts steht zum gewählten Konto, woher der Stand kommt („FinTS · heute 06:00“), daneben **Jetzt abrufen** oder **Datei importieren** und unter **⋯** alles Weitere. Wo Haben keine Datei annimmt, steht dort bei Google Play und App Store **Abruf einrichten** bzw. **Verbindung bearbeiten**, bei SumUp **Umsatz eintragen …**.
+- **Seitenkopf:** Rechts steht zum gewählten Konto, woher der Stand kommt („FinTS · heute 06:00“), daneben **Jetzt abrufen** oder **Datei importieren** und unter **⋯** alles Weitere.
+
+    Wo Haben keine Datei annimmt, steht dort bei Google Play und App Store **Abruf einrichten** bzw. **Verbindung bearbeiten**, bei SumUp **Umsatz eintragen …**.
 - **Ohne vollständigen Saldo:** Ein Zahlungsdienstleister ohne [Anfangsbestand](bank-zahlungsdienstleister.md) zeigt auf der Kachel „Summe seit …“. Ein Bankkonto ohne Salden im Auszug hat erst mit [Anfangsbestand](bank-von-hand.md#anfangsbestand) einen Saldo.
 
 ## Probleme und Status
@@ -28,13 +30,16 @@ Bei einem Problem zeigt die Kachel den Status, und darunter steht, was du tun ka
 | Abgelaufen, Läuft ab | Die Zustimmung bei der Bank ist abgelaufen oder läuft in den nächsten 14 Tagen ab, ab 7 Tagen vorher hervorgehoben. |
 | Freigabe nötig | Die Bank wartet bei FinTS auf eine TAN oder Freigabe in der App. |
 | Konflikt | Der Abruf hat [Konflikte](bank-abruf.md#konflikt-klären), die auf deine Entscheidung warten. |
-| Veraltet | Seit mehr als sieben Tagen gab es weder einen Import noch einen erfolgreichen Abruf. Bei [Google Play und dem App Store](bank-zahlungsdienstleister.md#google-play-und-app-store) zählt auch ein erfolgreicher Abruf ohne neuen Monatsbericht. Bei [Etsy](bank-zahlungsdienstleister.md#etsy-zahlungsverlauf-über-die-api) und [Amazon](bank-zahlungsdienstleister.md#amazon-abrechnungen-über-die-sp-api) gilt dasselbe, aber erst nach dem gewählten Abrufrhythmus plus sieben Tage. |
+| Veraltet | Seit mehr als sieben Tagen gab es weder einen Import noch einen erfolgreichen Abruf. |
+
+Für **Veraltet** gilt bei Stores und Marktplätzen:
+
+- Bei [Google Play und dem App Store](bank-zahlungsdienstleister.md#google-play-und-app-store) zählt auch ein erfolgreicher Abruf ohne neuen Monatsbericht.
+- Bei [Etsy](bank-zahlungsdienstleister.md#etsy-zahlungsverlauf-über-die-api) und [Amazon](bank-zahlungsdienstleister.md#amazon-abrechnungen-über-die-sp-api) gilt dasselbe, aber erst nach dem gewählten Abrufrhythmus plus sieben Tage.
 
 ## Verbindungen
 
-Die Zugänge zu Banken und Zahlungsdienstleistern verwaltest du unter **Einstellungen › Bank**.
-
-Die Verbindungen unter **Einstellungen › Bank** zeigen vorhandene Konten und eingerichtete Dienste, dazu Banken, deren Freigabe fehlschlug oder deren Konten du noch nicht gewählt hast; ohne Verbindungen bleibt die Liste leer.
+Die Zugänge zu Banken und Zahlungsdienstleistern verwaltest du unter **Einstellungen › Bank**. Die Verbindungen dort zeigen vorhandene Konten und eingerichtete Dienste, dazu Banken, deren Freigabe fehlschlug oder deren Konten du noch nicht gewählt hast; ohne Verbindungen bleibt die Liste leer.
 
 Unter **Konten hinzufügen › Bank hinzufügen** findest du auch Vivid Business. Google Play, App Store, Etsy und Amazon stehen unter **Zahlungsdienstleister hinzufügen**.
 

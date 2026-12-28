@@ -33,9 +33,9 @@ Eine **Spende** vom Geschäftskonto ist im Einzelunternehmen eine Entnahme, abzi
 
 In GmbH und UG gibt es die Auswahl nicht: Dort ist eine Spende Aufwand mit eigenem Abzug (§ 9 Abs. 1 Nr. 2 KStG). Bekommt deine gemeinnützige GmbH oder UG eine Spende, buchst du sie als [Spende (erhalten)](bank-kategorie.md#spende-und-zuschuss).
 
-## Mahngebühren an Lieferanten
+## Mahngebühren und Verzugszinsen an Lieferanten
 
-**Mahngebühren und Verzugszinsen an Lieferanten:** Zahlst du sie mit der Rechnung, teilst du die Abbuchung mit **Aufteilen** auf den Beleg und „Mahngebühren an Lieferanten (gezahlt)“ bzw. Verzugszinsen auf. Beides ist Aufwand ohne Vorsteuer, weil kein Entgelt für eine Leistung; die Zinsen stehen in der EÜR als übrige Schuldzinsen (§ 4 Abs. 4a EStG).
+Zahlst du sie mit der Rechnung, teilst du die Abbuchung mit **Aufteilen** auf den Beleg und „Mahngebühren an Lieferanten (gezahlt)“ bzw. Verzugszinsen auf. Beides ist Aufwand ohne Vorsteuer, weil kein Entgelt für eine Leistung; die Zinsen stehen in der EÜR als übrige Schuldzinsen (§ 4 Abs. 4a EStG).
 
 ## Eigenes Konto und Notiz
 

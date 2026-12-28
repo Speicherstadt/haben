@@ -9,7 +9,9 @@ description: >-
 
 Belege aus einem [Dauerbeleg](belege-dauerbelege.md) (Miete, Versicherung, Leasing) entstehen ungebucht mit dem Status „Zu prüfen“. Passt ihr Betrag genau zu einem Ausgang, zeigt Haben sie als Vorschlag **Dauerbeleg**:
 
-- **Buchen und zuordnen** bucht den Beleg wie **Buchen** auf der Belegseite und ordnet ihm in einem Schritt den Umsatz zu. Fehlt dem Beleg etwas, steht der Grund im Feld, und nichts ist gebucht. Bei § 13b oder innergemeinschaftlichem Erwerb steht dort **Beleg prüfen**; dann buchst du auf der Belegseite.
+- **Buchen und zuordnen** bucht den Beleg wie **Buchen** auf der Belegseite und ordnet ihm in einem Schritt den Umsatz zu.
+
+    Fehlt dem Beleg etwas, steht der Grund im Feld, und nichts ist gebucht. Bei § 13b oder innergemeinschaftlichem Erwerb steht dort **Beleg prüfen**; dann buchst du auf der Belegseite.
 - Die Belegnummer öffnet den Beleg; nach dem Buchen erscheint er hier als gewöhnlicher Vorschlag.
 
 Haben bucht einen Dauerbeleg nie von selbst, auch nicht bei einem eindeutigen Treffer.
@@ -43,7 +45,10 @@ Passen mehrere Dauerbelege desselben Lieferanten, nennt Haben alle, bis einer an
 Bucht dieselbe Gegenpartei im gleichen Abstand denselben Betrag ab, etwa ein Abo oder eine Versicherung, steht am Umsatz **Regelmäßige Abbuchung** mit dem Intervall und dem Tag, um den die nächste zu erwarten ist. Alle Vorschläge zusammen stehen unter [Auswertungen › Verträge](auswertungen.md#verträge).
 
 - **Als Dauerbeleg anlegen** öffnet das Formular ausgefüllt mit Lieferant, Betrag, Intervall, nächstem Termin und der Kategorie des letzten zugeordneten Belegs, ohne Beleg der letzten Buchung auf eine Kategorie. Umsatzsteuer übernimmt es nur von einem Beleg über genau diesen Betrag.
-    Du lädst den Vertrag oder die Dauerrechnung hoch, prüfst die Angaben und speicherst; vorher legt Haben nichts an und bucht nichts. Der Dauerbeleg beginnt mit der nächsten Abbuchung. Fehlen Belege zu früheren, setz **Erster Beleg am** auf die erste davon.
+
+    Du lädst den Vertrag oder die Dauerrechnung hoch, prüfst die Angaben und speicherst; vorher legt Haben nichts an und bucht nichts.
+
+    Der Dauerbeleg beginnt mit der nächsten Abbuchung. Fehlen Belege zu früheren, setz **Erster Beleg am** auf die erste davon.
 - **Nicht mehr vorschlagen** gilt für die Gegenpartei, auch bei anderem Betrag, und lässt sich nicht zurücknehmen. Einen [Dauerbeleg](belege-dauerbelege.md) kannst du trotzdem selbst anlegen.
 
 Als regelmäßig gelten Abgänge in Euro mit derselben IBAN, ohne IBAN mit demselben Namen: monatlich oder vierteljährlich ab drei Abbuchungen, jährlich ab zwei.

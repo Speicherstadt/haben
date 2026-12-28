@@ -7,7 +7,7 @@ description: >-
 
 # Überweisungen und Lastschriften aus Haben
 
-Zahlungen aus [SEPA-Dateien](belege-ueberweisen.md#überweisen-sepa-datei) von Haben erkennt der Bankabgleich an ihrer Referenz.
+Hier steht, wie der Bankabgleich Zahlungen zu SEPA-Dateien aus Haben zuordnet und was bei einer Rücklastschrift passiert.
 
 ## Überweisungen aus Haben
 
@@ -44,7 +44,9 @@ Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehob
 
 Ist am Bankkonto [**Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen**](bank-automatik.md#eindeutige-zahlungseingänge-automatisch-zuordnen) eingeschaltet, bucht Haben eine Rücklastschrift nach dem Abruf oder Import und im stündlichen Lauf ohne Klick, genau wie **Rechnung wieder öffnen**. Dafür muss alles zutreffen:
 
-- Die Bank nennt den Abgang eine Rückgabe: im Buchungstext, mit einem Grund wie `AM04` oder im Verwendungszweck mit „Rücklastschrift“, „Rückbelastung“, „Return“ oder „Reject“ neben der Referenz. Ein solches Wort allein im Verwendungszweck reicht nicht, weil auch eigene Erstattungen so heißen. Nennt der Buchungstext eine Überweisung, bucht Haben den Abgang nicht.
+- Die Bank nennt den Abgang eine Rückgabe: im Buchungstext, mit einem Grund wie `AM04` oder im Verwendungszweck mit „Rücklastschrift“, „Rückbelastung“, „Return“ oder „Reject“ neben der Referenz.
+
+    Ein solches Wort allein im Verwendungszweck reicht nicht, weil auch eigene Erstattungen so heißen. Nennt der Buchungstext eine Überweisung, bucht Haben den Abgang nicht.
 - Er nennt genau eine Lastschrift aus Haben, mit ihrer Referenz (`HABEN-…`) oder, steht auch im Verwendungszweck eine Rückgabe, mit „Rechnung“ und der ganzen Nummer, und ist nicht vor ihrem Einzug gebucht.
 
     - Eine zweite Referenz, etwa aus einem anderen Programm, schließt ihn aus.

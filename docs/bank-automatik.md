@@ -7,7 +7,7 @@ description: >-
 
 # Automatisch zuordnen
 
-Von selbst bucht Haben so nur, was du am Konto eingeschaltet hast. Alles andere bleibt ein Vorschlag.
+Hier steht, was Haben ohne Klick bucht, wenn du den Haken am Konto einschaltest.
 
 ## Eindeutige Zahlungseingänge automatisch zuordnen
 

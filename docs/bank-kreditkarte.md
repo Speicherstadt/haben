@@ -29,14 +29,15 @@ Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange
 ## Abbuchung vom Girokonto
 
 - **Sammelabbuchung:** Die Abbuchung vom Bankkonto und der Eingang auf der Karte sind ein [Geldtransit](bank-vorschlaege-ohne-rechnung.md), auch ohne Gegen-IBAN; so zählt die Abbuchung nicht ein zweites Mal. Fehlt der Eingang im Export, erfasst du ihn auf der Karte [von Hand](bank-von-hand.md).
-- **Beide Seiten in einem Schritt:** bei gleichem Betrag und höchstens fünf Tagen Abstand. Diese Paare schlägt Haben am Umsatz unter **Direkt buchen** vor, nicht zum gemeinsamen Bestätigen in der Liste, wenn beide Texte passen:
+- **Beide Seiten in einem Schritt:** Haben schlägt das Paar bei gleichem Betrag und höchstens fünf Tagen Abstand vor, wenn beide Texte passen. Der Vorschlag steht am Umsatz unter **Direkt buchen**, nicht zum gemeinsamen Bestätigen in der Liste.
 
     - **Karte:** Sie nennt etwa „Ausgleich Kreditkarte“ oder „Zahlung/Überweisung erhalten“.
     - **Bankkonto:** Es nennt „Kreditkarte“ oder „Kartenabrechnung“. Oder dort beginnt der Name der Gegenseite oder der Verwendungszweck mit „Mastercard Abrechnung“, „Visa Abrechnung“ oder „American Express Abrechnung“ (auch „Amex“).
 
-
     Sonst wählst du die Gegenbuchung unter **Geldtransit mit eigenem Konto**.
-- **Abstand:** Es zählen die Buchungstage beider Umsätze, mit Wochenenden und Feiertagen. Nimmst du auf der Karte den Tag des Einkaufs als Buchungstag, gilt diese Spalte auch für den Eingang aus der Abrechnung. Er steht dann manchmal einen Tag früher als gebucht und damit weiter weg von der Abbuchung.
+- **Abstand:** Es zählen die Buchungstage beider Umsätze, mit Wochenenden und Feiertagen. Nimmst du auf der Karte den Tag des Einkaufs als Buchungstag, gilt diese Spalte auch für den Eingang aus der Abrechnung.
+
+    Er steht dann manchmal einen Tag früher als gebucht und damit weiter weg von der Abbuchung.
 - **Jede Seite einzeln:** Passen Betrag oder Abstand nicht, buchst du jede Seite unter [**Direkt buchen**](bank-direkt-buchen.md) als **Geldtransit (eigenes Konto)**.
 - **Bilanz:** Ein Sollsaldo ist eine Forderung, ein Habensaldo eine Verbindlichkeit.
 
