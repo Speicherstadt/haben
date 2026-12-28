@@ -1,5 +1,6 @@
-import { formatIban, type MetaZeile } from "./format.ts";
+import type { MetaZeile } from "./format.ts";
 import { texts } from "./i18n.ts";
+import { kontoText } from "./offene-rechnungen.ts";
 import { pdfData, renderQuotePdfData } from "./pdf.ts";
 import type { Address, InvoiceDocument } from "./types.ts";
 
@@ -29,7 +30,7 @@ export function selfBillingPdfData(doc: InvoiceDocument) {
     title,
     docTitle: `${title} ${doc.number}`,
     meta,
-    payment: t.selfBilling.payment(t.date(doc.dueDate), supplier.iban ? formatIban(supplier.iban) : null),
+    payment: t.selfBilling.payment(t.date(doc.dueDate), kontoText(supplier, doc.language ?? "de")),
   };
 }
 

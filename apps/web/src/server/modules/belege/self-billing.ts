@@ -6,6 +6,7 @@ import {
   computeInvoice,
   DIREKT_AUSGABE_KATEGORIEN,
   formatDocumentNumber,
+  isValidIban,
   kalenderjahr,
   lineDiscountProblem,
   sitzImInland,
@@ -97,12 +98,11 @@ function supplierProblem(contact: Contact): string | null {
   // Nur ein Unternehmer kann mit Gutschrift abgerechnet werden (§ 14 Abs. 2 Satz 5 UStG)
   if (contact.kundenart === "privatperson") return "Der Kontakt ist als Privatperson angelegt, eine Gutschrift geht nur an Unternehmer.";
   const { strasse, plz, ort, email } = buyerFrom(contact);
-  const missing = [
-    ...(!strasse || !plz || !ort ? ["vollständige Anschrift"] : []),
-    ...(!email ? ["E-Mail-Adresse"] : []),
-    ...(!preferredAccount(contact) ? ["IBAN"] : []),
-  ];
-  return missing.length > 0 ? `Am Kontakt fehlt: ${missing.join(", ")}.` : null;
+  const account = preferredAccount(contact);
+  const missing = [...(!strasse || !plz || !ort ? ["vollständige Anschrift"] : []), ...(!email ? ["E-Mail-Adresse"] : []), ...(!account ? ["IBAN"] : [])];
+  if (missing.length > 0) return `Am Kontakt fehlt: ${missing.join(", ")}.`;
+  // Ein alter Stand kann eine falsche haben; auf der Gutschrift ließe sie sich nicht mehr ändern
+  return isValidIban(account!.iban) ? null : "Die IBAN am Kontakt ist ungültig.";
 }
 
 /** supplierProblem je Lieferant der Auswahl, nur wo es eines gibt */

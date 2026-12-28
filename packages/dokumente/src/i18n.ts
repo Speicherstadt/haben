@@ -97,7 +97,7 @@ export const TEXTS = {
     selfBilling: {
       number: "Gutschriftsnummer",
       taxNumber: "Ihre Steuernummer",
-      payment: (date: string, iban: string | null) => `Den Betrag überweisen wir bis zum ${date}${iban ? ` auf Ihr Konto ${iban}` : ""}.`,
+      payment: (date: string, account: string | null) => `Den Betrag überweisen wir bis zum ${date}${account ? ` auf Ihr Konto ${account}` : ""}.`,
     },
     columns: { pos: "Pos.", itemNumber: "Art.-Nr.", description: "Beschreibung", quantity: "Menge", unitPrice: "Einzelpreis", vat: "USt", net: "Netto" },
     grossColumn: "Brutto",
@@ -249,7 +249,7 @@ export const TEXTS = {
     selfBilling: {
       number: "Self-billed invoice number",
       taxNumber: "Your tax number",
-      payment: (date: string, iban: string | null) => `We will transfer the amount${iban ? ` to your account ${iban}` : ""} by ${date}.`,
+      payment: (date: string, account: string | null) => `We will transfer the amount${account ? ` to your account ${account}` : ""} by ${date}.`,
     },
     columns: { pos: "No.", itemNumber: "Item no.", description: "Description", quantity: "Qty", unitPrice: "Unit price", vat: "VAT", net: "Net" },
     grossColumn: "Gross",

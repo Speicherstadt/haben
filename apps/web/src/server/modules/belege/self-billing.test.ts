@@ -194,6 +194,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     ["Steuernummer und USt-IdNr.", `update contacts set ust_id = ''`, /Steuernummer oder USt-IdNr\. des Lieferanten fehlt/],
     ["Anschrift", `update contacts set strasse = ''`, /Am Kontakt fehlt: vollständige Anschrift/],
     ["E-Mail-Adresse", `update contacts set email = ''`, /Am Kontakt fehlt: E-Mail-Adresse/],
+    ["gültige IBAN", `update contacts set iban = 'DE00120300000000202051'`, /Die IBAN am Kontakt ist ungültig/],
     ["IBAN", `update contacts set iban = ''`, /Am Kontakt fehlt: IBAN/],
     ["deutsche USt-IdNr. oder Steuernummer", `update contacts set ust_id = 'ATU12345678'`, /Steuernummer oder USt-IdNr\. des Lieferanten fehlt/],
     ["Unternehmer als Leistenden", `update contacts set kundenart = 'privatperson'`, /nur an Unternehmer/],

@@ -41,9 +41,15 @@ describe("Gutschrift", () => {
 
   it("sagt, dass der Aussteller zahlt, ohne eigene Bankverbindung und GiroCode", () => {
     const data = selfBillingPdfData(sampleSelfBilling());
-    expect(data.payment).toBe("Den Betrag überweisen wir bis zum 16.10.2026 auf Ihr Konto DE02 1203 0000 0000 2020 51.");
+    expect(data.payment).toBe("Den Betrag überweisen wir bis zum 16.10.2026 auf Ihr Konto IBAN DE02 1203 0000 0000 2020 51.");
     expect(data.qr).toBeNull();
     expect(JSON.stringify(data.footer)).not.toContain("IBAN");
+  });
+
+  it("nennt BIC und abweichenden Kontoinhaber auf dem Blatt wie in der E-Rechnung (BT-85, BT-86)", () => {
+    const doc = sampleSelfBilling();
+    const data = selfBillingPdfData({ ...doc, seller: { ...doc.seller, bic: "BYLADEM1001", kontoinhaber: "Alex Beispiel" } });
+    expect(data.payment).toContain("IBAN DE02 1203 0000 0000 2020 51 (BIC BYLADEM1001, Kontoinhaber: Alex Beispiel).");
   });
 
   it("weist für einen Kleinunternehmer keine Umsatzsteuer aus und nennt die Befreiung (§ 34a Satz 1 Nr. 5 UStDV)", () => {
