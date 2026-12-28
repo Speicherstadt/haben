@@ -54,12 +54,17 @@ let abhaengigkeiten: string;
 // Eine Nummer, die es auf keinem Rechner gibt: Der Knoten fehlt wie in einem neuen Container.
 const LOOP = 900_000;
 const knoten = new Set<number>();
+let istLuks: boolean;
 /** Bricht den Befehl ab, dessen Name und erstes Argument so beginnen. */
 let scheitert: string | undefined;
 const aufrufe: string[] = [];
 
 vi.mock("node:child_process", () => ({
-  spawnSync: (name: string) => (name === "mountpoint" ? { status: 1 } : info),
+  spawnSync(name: string, args: string[]) {
+    aufrufe.push([name, ...args].join(" "));
+    if (name === "mountpoint") return { status: 1 };
+    return args[0] === "isLuks" ? { status: istLuks ? 0 : 1 } : info;
+  },
   execFileSync(name: string, args: string[]) {
     const aufruf = [name, ...args].join(" ");
     aufrufe.push(aufruf);
@@ -87,6 +92,7 @@ beforeEach(() => {
   schliessen.mockClear();
   aufrufe.length = 0;
   scheitert = undefined;
+  istLuks = true;
 });
 
 describe("Wiederanlauf mit verschlüsseltem Volume", () => {
@@ -106,6 +112,12 @@ describe("Wiederanlauf mit verschlüsseltem Volume", () => {
     info = { status: 1 };
     expect(pruefeVolume(base).neu).toBe(false);
     expect(schliessen).not.toHaveBeenCalled();
+  });
+
+  it("schließt nach einem Abbruch beim ersten Einrichten die Zuordnung und nennt die fehlenden Schlüsselplätze", () => {
+    rmSync(join(base, ".haben-luks", "plaetze"));
+    expect(() => pruefeVolume(base)).toThrow("Schlüsselplätze fehlen");
+    expect(schliessen).toHaveBeenCalledExactlyOnceWith(`haben-${uuid}`);
   });
 
   it.each(["\t", " "])("schließt die Zuordnung zum eigenen Loop-Gerät mit Trennzeichen %j", (trenner) => {
@@ -158,15 +170,24 @@ describe("erstes Einrichten", () => {
     expect(readdirSync(join(base, ".haben-luks")).sort()).toEqual(["daten", "plaetze", "postgres.luks"]);
   });
 
-  it("nennt die fehlenden Schlüsselplätze nach einem Abbruch", () => {
+  it("nennt die fehlenden Schlüsselplätze nach einem Abbruch vor luksFormat", () => {
     volumeMitSchluesselplaetzen(32);
     rmSync(join(base, ".haben-luks", "plaetze"));
+    istLuks = false;
+    scheitert = "cryptsetup luksUUID";
     expect(() => pruefeVolume(base)).toThrow("Schlüsselplätze fehlen");
+  });
+
+  it("gibt das Mapping nach einem Fehler auch frei, wenn es noch in Benutzung ist", () => {
+    scheitert = "mkfs.ext4";
+    expect(() => oeffnen(pruefeVolume(base), key, slots)).toThrow();
+    expect(aufrufe.at(-1)).toBe(`cryptsetup close --deferred haben-${uuid}`);
   });
 });
 
-it("legt auch für die nächsten Loop-Geräte Knoten an, falls ein anderer Prozess das freie belegt", () => {
+it("legt auch für die benachbarten Loop-Geräte Knoten an, falls ein anderer Prozess das freie belegt oder eines davor frei wird", () => {
   expect(oeffnen(pruefeVolume(base), Buffer.alloc(32), Buffer.alloc(92))).toBe(true);
   expect(knoten.has(LOOP)).toBe(true);
   expect(knoten.has(LOOP + 1)).toBe(true);
+  expect(knoten.has(LOOP - 1)).toBe(true);
 });

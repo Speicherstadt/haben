@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Entsperren unter Störung: Ein fremder Container hält Verbindungen offen, ein anderer Prozess belegt das gerade gefundene
-# Loop-Gerät, und SIGKILL trifft den Dienst, bevor die Freigabe des Mappings vorgemerkt ist.
+# Loop-Gerät, und SIGKILL trifft den Dienst, bevor die Freigabe des Mappings vorgemerkt ist oder während er das Dateisystem
+# anlegt.
 # Nur in einer eigenen Linux-Test-VM, wie db-sperre.sh.
 # tests/db-sperre-stoerungen.sh <lokales Image> mit einem frisch aus deploy/db gebauten Image.
 set -euo pipefail
@@ -40,18 +41,25 @@ case "$name $*" in
     exit
     ;;
   "cryptsetup close --deferred "*)
-    touch /tmp/vor-freigabe
+    touch /tmp/angehalten
     sleep 300
+    ;;
+  "mkfs.ext4 "*)
+    if [ -e /tmp/dateisystem-anhalten ]; then
+      touch /tmp/angehalten
+      sleep 300
+    fi
     ;;
 esac
 exec "/usr/sbin/$name" "$@"
 SH
 chmod 755 "$labor/stoerung"
+# resize2fs braucht SYS_RESOURCE beim Vergrößern des eingehängten Dateisystems.
 printf 'services:\n  db:\n    image: ${PROBE_IMAGE}\n    restart: "no"\n    cap_add: [SYS_RESOURCE]\n' > "$labor/test.yml"
 {
   cat "$labor/test.yml"
   printf '    volumes:\n'
-  for name in losetup cryptsetup; do printf '      - %s/stoerung:/usr/local/sbin/%s:ro\n' "$labor" "$name"; done
+  for name in losetup cryptsetup mkfs.ext4; do printf '      - %s/stoerung:/usr/local/sbin/%s:ro\n' "$labor" "$name"; done
 } > "$labor/stoerung.yml"
 compose() {
   docker compose -p "$projekt" --env-file /dev/null -f compose.yml -f compose.db-sperre.yml -f "$labor/$variante.yml" "$@"
@@ -78,6 +86,23 @@ erwarte() {
   if [ "$2" != "$3" ]; then echo "$1: $2 statt $3"; exit 1; fi
 }
 offenes_mapping() { grep -s '^haben-' /sys/block/dm-*/dm/name; }
+# Richtet das Volume ein und bricht den Dienst an der Stelle ab, an der die Störung ihn anhält.
+einrichten_und_abbrechen() {
+  : > "$labor/status"
+  anfrage initialisieren --data-binary "@$labor/init" > "$labor/status" &
+  for _ in {1..120}; do
+    if [ -s "$labor/status" ] || compose exec -T db test -e /tmp/angehalten; then break; fi
+    sleep 0.25
+  done
+  if [ -s "$labor/status" ] || ! compose exec -T db test -e /tmp/belegt; then
+    echo "Das erste Einrichten scheitert am belegten Loop-Gerät (HTTP $(cat "$labor/status"))."
+    exit 1
+  fi
+  loop_freigeben
+  compose kill -s SIGKILL db
+  wait
+  if ! offenes_mapping > /dev/null; then echo "Der Abbruch hat kein Mapping hinterlassen, der Lauf prüft nichts."; exit 1; fi
+}
 
 variante=stoerung
 starten
@@ -89,19 +114,7 @@ erwarte "Fremde Verbindungen" "$(docker logs "$projekt-fremd" 2>&1)" offen
 if ! compose exec -T db haben-db-bereit; then echo "Fremde Verbindungen halten die Bereitschaftsprobe auf."; exit 1; fi
 erwarte "plaetze trotz fremder Verbindungen" "$(anfrage plaetze)" 404
 
-anfrage initialisieren --data-binary "@$labor/init" > "$labor/status" &
-for _ in {1..120}; do
-  if [ -s "$labor/status" ] || compose exec -T db test -e /tmp/vor-freigabe; then break; fi
-  sleep 0.25
-done
-if [ -s "$labor/status" ] || ! compose exec -T db test -e /tmp/belegt; then
-  echo "Das erste Einrichten scheitert am belegten Loop-Gerät (HTTP $(cat "$labor/status"))."
-  exit 1
-fi
-loop_freigeben
-compose kill -s SIGKILL db
-wait
-if ! offenes_mapping > /dev/null; then echo "Der Abbruch hat kein Mapping hinterlassen, der Lauf prüft nichts."; exit 1; fi
+einrichten_und_abbrechen
 
 # Neuer Container ohne die Störungen, auf demselben Volume
 variante=test
@@ -113,3 +126,17 @@ erwarte entsperren "$(anfrage entsperren --data-binary "@$labor/db-key")" 204
 for _ in {1..60}; do if compose exec -T db pg_isready -h 127.0.0.1 -q -U haben; then break; fi; sleep 0.5; done
 erwarte Postgres "$(compose exec -T db psql -U haben -Atc 'select 1')" 1
 echo "Entsperrt trotz fremder Verbindungen, belegtem Loop-Gerät und SIGKILL vor der Freigabe."
+
+# Ohne Schlüsselplätze ist das Volume nicht zu entsperren. Der Dienst endet, das alte Mapping bleibt nicht zurück.
+docker rm -f "$projekt-fremd" > /dev/null
+compose down -v
+variante=stoerung
+starten
+compose exec -T db touch /tmp/dateisystem-anhalten
+einrichten_und_abbrechen
+variante=test
+compose up --pull never -d db
+erwarte "Start ohne Schlüsselplätze" "$(timeout 30 docker wait "$(compose ps -aq db)")" 1
+if ! compose logs db | grep -q 'Schlüsselplätze fehlen'; then echo "Der Start nennt die fehlenden Schlüsselplätze nicht."; exit 1; fi
+if offenes_mapping; then echo "Nach SIGKILL beim Anlegen des Dateisystems bleibt das Mapping offen."; exit 1; fi
+echo "Kein Mapping nach SIGKILL beim Anlegen des Dateisystems."
