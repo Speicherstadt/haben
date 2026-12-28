@@ -1,5 +1,5 @@
 import { amountError, formatEuro, parseEuro } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { formatDate, formatDateTime } from "../lib/format.ts";
@@ -7,6 +7,7 @@ import { sammelHinweise } from "../lib/hinweise.ts";
 import { useAction } from "../lib/use-action.ts";
 import type { RestlaufzeitBlock, RestlaufzeitenAnsicht } from "../server/modules/jahreserklaerung/index.ts";
 import { saveRestlaufzeitenFn } from "../server/functions/abschluss.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ScrollBox } from "./ScrollTable.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
@@ -78,14 +79,6 @@ function Stichtag({ block, werte, setWert }: { block: RestlaufzeitBlock; werte: 
           </tbody>
         </table>
       </ScrollBox>
-      {block.abweichungen.map((text) => (
-        <div key={text} className="banner banner-warn banner-aktion" role="note">
-          <span>{text}</span>
-          <Link to="/darlehen" search={{ am: block.stichtag }} className="btn btn-sm">
-            Zu den Darlehen
-          </Link>
-        </div>
-      ))}
       {hinweise.size > 0 && (
         <ol className="small muted" style={{ margin: 0, paddingLeft: 20 }} aria-label={`Hinweise zum ${datum}`}>
           {[...hinweise.keys()].map((grund, index) => (
@@ -95,6 +88,15 @@ function Stichtag({ block, werte, setWert }: { block: RestlaufzeitBlock; werte: 
           ))}
         </ol>
       )}
+      {block.abweichungen.map((text) => (
+        <div key={text} className="banner banner-warn banner-aktion" role="note">
+          <span>{text}</span>
+          {/* In neuem Tab: Im Formular stehen womöglich ungespeicherte Eingaben */}
+          <NewTabLink href={`/darlehen?am=${block.stichtag}`} className="btn btn-sm">
+            Zu den Darlehen
+          </NewTabLink>
+        </div>
+      ))}
     </section>
   );
 }

@@ -108,6 +108,9 @@ describe.each(["SKR03", "SKR04"] as const)("Bilanzvermerke %s", (kr: Kontenrahme
     expect(zeile(k.darlehen).grund).toMatch(/„Hausbank“ \(6\.000,00\s€\)/);
     expect(zeile(k.darlehen).grund).toContain("nach dem 31.12.2026 fällig");
     expect(zeile(k.darlehenKurz)).toMatchObject({ eingabe: true, vorschlag: 0 });
+    // Wo der ganze Betrag vorbelegt ist, sagt der Grund, dass das bei Raten zu viel ist
+    expect(zeile(k.darlehen).grund).toContain("Vorgeschlagen ist der ganze Betrag, bei Ratenzahlung ist das zu viel.");
+    expect(zeile(k.darlehenKurz).grund).not.toContain("Vorgeschlagen");
     // Ohne Darlehen in Haben bleibt ein Konto mit Restlaufzeit im Namen fest
     expect(zeile(k.forderungGes)).toMatchObject({ eingabe: false, vorschlag: 100_000 });
 
@@ -158,7 +161,7 @@ describe.each(["SKR03", "SKR04"] as const)("Bilanzvermerke %s", (kr: Kontenrahme
       const zeilen = restlaufzeitZeilen(kr, "2025-12-31", soll, { forderungen: 0, verbindlichkeiten: 0 }, [{ account, name: "Hausbank", bestand: null }]);
       const zeile = zeilen.find((z) => z.account === account);
       expect(zeile).toMatchObject({ eingabe: false, vorschlag: 0 });
-      expect(zeile?.grund).toContain("Eröffnungswerte");
+      expect(zeile?.grund).toContain("fehlt die Restschuld in der Eröffnung");
     },
   );
 

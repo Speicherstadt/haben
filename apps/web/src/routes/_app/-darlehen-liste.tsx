@@ -6,6 +6,7 @@ import { Field } from "../../components/Field.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 import { formatDate } from "../../lib/format.ts";
+import { useHeute } from "../../lib/heute.ts";
 import { ERSTES_DATUM, LETZTES_DATUM } from "../../lib/jahre.ts";
 import type { getLoans } from "../../server/functions/darlehen.ts";
 import { kostenstellenText, VorgabenDialog, zinskontoText, zinskontoWaehlbar } from "./-darlehen-vorgaben.tsx";
@@ -35,7 +36,7 @@ function BestandAm({ am }: { am: string | null }) {
       onSubmit={nachPruefung((e) => {
         e.preventDefault();
         const tag = String(new FormData(e.currentTarget).get("am"));
-        void navigate({ to: "/darlehen", search: tag ? { am: tag } : {} });
+        void navigate({ to: "/darlehen", search: tag ? { am: tag } : {}, resetScroll: false });
       })}
     >
       <Field label="Bestand am (leer = heute)">
@@ -69,10 +70,10 @@ function Tabelle({ data, onAendern }: { data: Data; onAendern: (loan: Loan) => v
           <th scope="col">Darlehen</th>
           <th scope="col">Konto</th>
           <th scope="col" className="num">
-            Restschuld beim Anlegen
+            Bestand{am && ` am ${formatDate(am)}`}
           </th>
           <th scope="col" className="num">
-            Bestand{am && ` am ${formatDate(am)}`}
+            Restschuld beim Anlegen
           </th>
           {mitKostenstellen && <th scope="col">Kostenstellen</th>}
           {mitZinskonto && <th scope="col">Zinskonto</th>}
@@ -93,11 +94,11 @@ function Tabelle({ data, onAendern }: { data: Data; onAendern: (loan: Loan) => v
               </Link>
             </td>
             <td className="num">
-              {formatEuro(l.openingBalance)}
-              {l.openingDate ? ` am ${formatDate(l.openingDate)}` : ""}
+              <Bestand loan={l} />
             </td>
             <td className="num">
-              <Bestand loan={l} />
+              {formatEuro(l.openingBalance)}
+              {l.openingDate ? ` am ${formatDate(l.openingDate)}` : ""}
             </td>
             {mitKostenstellen && <td>{kostenstellenText(kostenstellen, l)}</td>}
             {mitZinskonto && <td>{zinskontoText(ownAccounts, l.interestOwnAccountId)}</td>}
@@ -117,7 +118,18 @@ function Tabelle({ data, onAendern }: { data: Data; onAendern: (loan: Loan) => v
   );
 }
 
+/** Sagt nach „Anzeigen“ an, was sich ohne Wechsel des Fokus geändert hat; steht deshalb immer da */
+function Ansage({ data }: { data: Data }) {
+  return (
+    <p className="visually-hidden" aria-live="polite">
+      Bestand {data.am ? `am ${formatDate(data.am)}` : "heute"}
+      {data.abweichungen.length > 0 && ", mit Hinweis unter der Tabelle"}
+    </p>
+  );
+}
+
 export function DarlehenListe({ data }: { data: Data }) {
+  const heute = useHeute();
   const [aendern, setAendern] = useState<Loan | null>(null);
   return (
     <section className="card" aria-labelledby="darlehen-heading">
@@ -135,12 +147,21 @@ export function DarlehenListe({ data }: { data: Data }) {
       ) : (
         <>
           <BestandAm am={data.am} />
+          <Ansage data={data} />
+          {data.am !== null && data.am > heute && (
+            <p className="field-hint" style={{ margin: 0 }}>
+              Künftige Raten sind nicht eingerechnet.
+            </p>
+          )}
           <Tabelle data={data} onAendern={setAendern} />
         </>
       )}
       {data.abweichungen.map((text) => (
-        <div key={text} className="banner banner-warn" role="note">
+        <div key={text} className="banner banner-warn banner-aktion" role="note">
           <span>{text}</span>
+          <Link to="/buchungen/neu" className="btn btn-sm">
+            Buchung erfassen
+          </Link>
         </div>
       ))}
       {aendern && <VorgabenDialog loan={aendern} kostenstellen={data.kostenstellen} accounts={data.ownAccounts} onClose={() => setAendern(null)} />}

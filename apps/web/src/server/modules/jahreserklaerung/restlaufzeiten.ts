@@ -216,7 +216,7 @@ function pruefe(s: Stichtag, eingaben: readonly { account: string; ueber1Jahr: C
 /** Bestätigt die Restlaufzeiten des Jahres und, falls die Bilanz eine hat, der Vorjahresspalte */
 export async function saveRestlaufzeiten(actor: string, year: number, input: RestlaufzeitenInput): Promise<void> {
   const company = await loadCompany();
-  if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new RestlaufzeitError("Restlaufzeiten gibt es nur im Jahresabschluss von GmbH und UG.");
+  if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new RestlaufzeitError("Restlaufzeiten gibt es nur bei Bilanzierung.");
   const parsed = restlaufzeitenSchema.parse(input);
   const s = await stichtage(year, company.kontenrahmen);
   const data = { jahr: pruefe(s.jahr, parsed.jahr), vorjahr: s.vorjahr ? pruefe(s.vorjahr, parsed.vorjahr) : null };

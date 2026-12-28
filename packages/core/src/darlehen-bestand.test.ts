@@ -77,15 +77,15 @@ describe.each(["SKR03", "SKR04"] as const)("Abgleich der Darlehen mit dem Journa
     expect(darlehenAbgleich(kr, darlehen, salden)).toEqual([]);
   });
 
-  it("nennt fehlende Eröffnungswerte je Gruppe mit den Konten", () => {
+  it("nennt eine fehlende Restschuld je Gruppe mit den Konten", () => {
     const [bank, ...weitere] = darlehenAbgleich(kr, [{ geber: "bank", bestand: 19_200_00 }], [{ account: k.bank.ohne, saldo: 800_00 }]);
     expect(weitere).toEqual([]);
     expect(bank).toEqual({ geber: "bank", konten: Object.values(k.bank), darlehen: 19_200_00, journal: -800_00 });
     const text = darlehenAbgleichText(bank!, "2026-12-31");
     expect(text).toMatch(/19\.200,00\s€/);
-    expect(text).toMatch(/im Journal .*-800,00\s€/);
+    expect(text).toMatch(/auf den Konten .*-800,00\s€/);
     expect(text).toContain("31.12.2026");
-    expect(text).toContain(`${k.bank.ohne}, ${k.bank.bis1}, ${k.bank.bis5} und ${k.bank.ueber5} zusammen`);
+    expect(text).toContain(`${k.bank.ohne}, ${k.bank.bis1}, ${k.bank.bis5} und ${k.bank.ueber5} `);
   });
 
   it("vergleicht nicht, solange der Bestand eines Darlehens unbekannt ist", () => {

@@ -163,16 +163,17 @@ function darlehenAngabe(k: VermerkKonto, laut: Restlaufzeit | null, darlehen: re
     return {
       eingabe: false,
       vorschlag: 0,
-      grund: "Auf dem Konto ist mehr getilgt, als im Journal an Schuld steht. Meist fehlt die Restschuld in den Eröffnungswerten.",
+      grund: "Auf dem Konto ist mehr getilgt, als im Journal an Schuld steht. Meist fehlt die Restschuld in der Eröffnung.",
     };
   }
   const offen = darlehen.filter((d) => d.bestand !== 0);
   if (offen.length === 0) return null;
   const namen = offen.map((d) => (d.bestand === null ? `„${d.name}“` : `„${d.name}“ (${formatEuro(d.bestand)})`)).join(", ");
+  const ganz = laut === "ueber1";
   return {
     eingabe: true,
-    vorschlag: laut === "ueber1" ? k.betrag : 0,
-    grund: `Darlehen ${namen}: Trage ein, was laut Tilgungsplan erst nach dem ${grenze} fällig ist. Der Vorschlag kommt nur vom Konto.`,
+    vorschlag: ganz ? k.betrag : 0,
+    grund: `Darlehen ${namen}: ${ganz ? "Vorgeschlagen ist der ganze Betrag, bei Ratenzahlung ist das zu viel. " : ""}Trage ein, was laut Tilgungsplan erst nach dem ${grenze} fällig ist.`,
   };
 }
 

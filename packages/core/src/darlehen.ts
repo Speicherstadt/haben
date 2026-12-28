@@ -1,4 +1,5 @@
 import { formatEuro, type Cents } from "./money.ts";
+import { datumDeutsch } from "./period.ts";
 import { ACCOUNTS, side, type Kontenrahmen, type PostingLine } from "./posting.ts";
 
 /*
@@ -24,7 +25,7 @@ export const DARLEHENSGEBER_KEYS = Object.keys(DARLEHENSGEBER) as [Darlehensgebe
 
 /** Restlaufzeit, wie sie das Konto nennt; „ohne“ = Hauptkonto, die Restlaufzeit steht dann im Abschluss */
 export const DARLEHEN_LAUFZEITEN = {
-  ohne: "ohne Angabe (im Jahresabschluss bestätigen)",
+  ohne: "ohne Angabe",
   bis1: "Restlaufzeit bis 1 Jahr",
   bis5: "Restlaufzeit 1 bis 5 Jahre",
   ueber5: "Restlaufzeit größer 5 Jahre",
@@ -133,7 +134,6 @@ export function darlehenZinskonto(darlehen: Darlehen, kontenrahmen: Kontenrahmen
   return darlehen.laufzeit === "bis1" ? k.zinsenKurzfristig : k.zinsenLangfristig;
 }
 
-const deutsch = (iso: string) => iso.split("-").reverse().join(".");
 
 /**
  * Fehler als Wert: Richtung und Höhe eines Teils passen nicht zum Darlehen. `bestand` ist, was höchstens getilgt werden darf,
@@ -144,7 +144,7 @@ export function darlehenTeilFehler(teil: DarlehenTeil, amount: Cents, bestand: C
   if (teil === "auszahlung" && amount < 0) return "Eine Auszahlung des Darlehens ist ein Eingang auf dem Konto.";
   if (teil === "tilgung") {
     if (amount > 0) return "Eine Tilgung ist ein Ausgang; eine Auszahlung des Darlehens buchst du als Auszahlung.";
-    if (-amount > bestand) return `Die Tilgung ist höher als der Bestand des Darlehens${tag ? ` am ${deutsch(tag)}` : ""} (${formatEuro(bestand)}).`;
+    if (-amount > bestand) return `Die Tilgung ist höher als der Bestand des Darlehens${tag ? ` am ${datumDeutsch(tag)}` : ""} (${formatEuro(bestand)}).`;
   }
   return null;
 }
@@ -156,7 +156,7 @@ export function darlehenTeilFehler(teil: DarlehenTeil, amount: Cents, bestand: C
  */
 export function darlehenStichtagFehler(teil: DarlehenTeil, zahlungstag: string, stichtag: string | null): string | null {
   if (!stichtag || (teil !== "auszahlung" && teil !== "tilgung") || zahlungstag > stichtag) return null;
-  return `Die Restschuld des Darlehens zum ${deutsch(stichtag)} enthält schon alle Auszahlungen und Tilgungen bis zu diesem Tag; ein Umsatz vom ${deutsch(zahlungstag)} lässt sich nicht als ${teil === "tilgung" ? "Tilgung" : "Auszahlung"} zuordnen.`;
+  return `Die Restschuld des Darlehens zum ${datumDeutsch(stichtag)} enthält schon alle Auszahlungen und Tilgungen bis zu diesem Tag; ein Umsatz vom ${datumDeutsch(zahlungstag)} lässt sich nicht als ${teil === "tilgung" ? "Tilgung" : "Auszahlung"} zuordnen.`;
 }
 
 /** Buchung eines Teils, amount wie auf dem Konto (Ausgang negativ) */

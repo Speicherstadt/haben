@@ -1,5 +1,6 @@
 import { DARLEHEN_KONTEN, DARLEHENSGEBER_KEYS, type Darlehensgeber } from "./darlehen.ts";
 import { formatEuro, type Cents } from "./money.ts";
+import { datumDeutsch } from "./period.ts";
 import type { Kontenrahmen } from "./posting.ts";
 
 /*
@@ -72,6 +73,7 @@ export function darlehenAbgleich(
 
 /** Die Abweichung als Satz, mit dem, was meist dahintersteckt */
 export function darlehenAbgleichText({ geber, konten, darlehen, journal }: DarlehenAbweichung, tag: string): string {
-  const wer = geber === "bank" ? "bei Kreditinstituten" : "bei anderen Darlehensgebern";
-  return `Zum ${tag.split("-").reverse().join(".")} ergeben die Darlehen ${wer} in Haben ${formatEuro(darlehen)}, im Journal stehen auf den Konten ${konten.slice(0, -1).join(", ")} und ${konten.at(-1)} zusammen ${formatEuro(journal)}. Meist fehlt die Restschuld in den Eröffnungswerten. Sonst steht dort eine Schuld, die nicht unter Geld › Darlehen angelegt ist, oder jemand hat von Hand auf diese Konten gebucht.`;
+  const wer = geber === "bank" ? "Kreditinstitute" : "andere Darlehensgeber";
+  const liste = `${konten.slice(0, -1).join(", ")} und ${konten.at(-1)}`;
+  return `Zum ${datumDeutsch(tag)} passen Darlehen und Journal nicht zusammen: Unter Geld › Darlehen stehen für ${wer} ${formatEuro(darlehen)}, auf den Konten ${liste} ${formatEuro(journal)}. Meist fehlt die Restschuld in der Eröffnung. Sonst ist eine Schuld nicht als Darlehen angelegt, oder jemand hat von Hand auf diese Konten gebucht.`;
 }

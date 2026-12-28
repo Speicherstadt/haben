@@ -122,19 +122,22 @@ function NeuesDarlehen({ data }: { data: Data }) {
           <Field label="Restschuld bei Übernahme (€, leer bei einem neuen Darlehen)" error={pruefung.error("restschuld")}>
             {(control) => <input {...control} className="amount" inputMode="decimal" value={restschuld} onChange={(e) => setRestschuld(e.target.value)} />}
           </Field>
-          <Field label="Stichtag der Restschuld" error={pruefung.error("stichtag")}>
+          <Field
+            label="Stichtag der Restschuld"
+            hint="Gilt am Ende des Tages. Als Auszahlung oder Tilgung zählen nur Umsätze danach."
+            error={pruefung.error("stichtag")}
+          >
             {(control) => <DatumFeld {...control} disabled={restschuld.trim() === ""} value={stichtag} onChange={setStichtag} />}
           </Field>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          Die Restschuld gilt am Ende des Stichtags; als Auszahlung oder Tilgung zählen nur Umsätze danach. Wer bilanziert, nimmt den Tag vor der Eröffnung in
-          Haben und trägt denselben Betrag in die Eröffnungswerte ein.
-        </p>
-        <p className="small muted" style={{ margin: 0 }}>
+        <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
           Geber und Restlaufzeit bestimmen das Konto (Verbindlichkeiten gegenüber Kreditinstituten bzw. Darlehen), Restlaufzeit und Verwendung das Zinskonto,
-          die Verwendung auch die Zeile der Anlage EÜR. Wie viel davon zum Bilanzstichtag noch mehr als ein Jahr läuft, bestätigt eine GmbH jedes Jahr im
-          Jahresabschluss. Nach der ersten Zuordnung sind diese Angaben fest.
+          die Verwendung auch die Zeile der Anlage EÜR. Nach der ersten Zuordnung sind diese Angaben fest.
           {aenderbar(data, einordnung)}
+        </p>
+        <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
+          Wer bilanziert, nimmt als Stichtag den Tag vor der Eröffnung in Haben; derselbe Betrag gehört in die Eröffnung. Wie viel vom Darlehen noch mehr als
+          ein Jahr läuft, bestätigst du dann jedes Jahr im Jahresabschluss.
         </p>
         <BankKostenstellenWahl kostenstellen={data.kostenstellen} wert={kosten} onChange={setKosten} label=" (Vorgabe)" />
         <ZinskontoWahl accounts={data.ownAccounts} loan={einordnung} value={zinskonto} onChange={setZinskonto} />
