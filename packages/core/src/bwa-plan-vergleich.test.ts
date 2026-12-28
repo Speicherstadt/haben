@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sichtbareZeilen } from "./bwa-ansicht.ts";
 import { FORM43 } from "./bwa.ts";
 import { FORM01 } from "./bwa-form01.ts";
+import type { PlanQuelle } from "./bwa-plan-bekannt.ts";
 import { type PlanKostenart, planMonate } from "./bwa-plan.ts";
 import {
   bwaZeilenMitPlan,
@@ -14,6 +15,7 @@ import {
   type PlanVergleichsbasis,
 } from "./bwa-plan-vergleich.ts";
 import { planWerte, type PlanHerkunft, type PlanZeile } from "./bwa-plan-zeilen.ts";
+import { planVorbelegung, type PlanIst } from "./bwa-plan-vorbelegung.ts";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
 
 /* Vergleich der BWA mit dem Plan (#1611). Alle Beträge sind erfunden. */
@@ -176,6 +178,37 @@ describe("Herkunft der Planzahl", () => {
       planHerkunft("form43", plan([zeile("raum", "vorjahr", jeMonat(100))], JAHR, { regler: 500, reglerJeKostenart }), MAERZ).raum![0]!.herkunft;
     expect(text({ raum: -1_000 })).toBe("Bisherige Buchungen 2025, -10,0\u00a0%");
     expect(text({ raum: 0 })).toBe("Bisherige Buchungen 2025");
+  });
+
+  it("ein übernommener beendeter Dauerbeleg nennt Basiszeitraum und Regler seiner Schätzung", () => {
+    const quelle: PlanQuelle = {
+      herkunft: "dauerbeleg",
+      id: MIETE,
+      bezeichnung: "Wartungsvertrag",
+      posten: [],
+      ende: "Dauerbeleg beendet",
+      partner: "rechenzentrum",
+      termine: [],
+    };
+    const ist: PlanIst = {
+      kostenart: "instandhaltung",
+      datum: "2025-03-15",
+      betrag: 10_000,
+      partner: { schluessel: "rechenzentrum", id: MIETE, name: "Rechenzentrum" },
+      quelle: MIETE,
+    };
+    const [beendet] = planVorbelegung(
+      [ist],
+      { basis: { von: "2025-01-01", bis: "2025-12-31" }, jahr: JAHR, verteilung: "saisonal", regler: 500, reglerJeKostenart: {} },
+      [quelle],
+    );
+    expect(beendet).toMatchObject({ herkunft: "dauerbeleg", ausgenommen: "Dauerbeleg beendet" });
+    expect(beendet!.basis).not.toBeNull();
+
+    const [teil] = planHerkunft("form43", plan([{ ...beendet!, ausgenommen: null }], JAHR, { regler: 500 }), MAERZ).instandhaltung!;
+    expect(teil).toMatchObject({ bezeichnung: "Wartungsvertrag", betrag: 10_500 });
+    expect(teil!.herkunft).toContain("2025");
+    expect(teil!.herkunft).toContain("+5,0\u00a0%");
   });
 
   it("von Hand ersetzt die Vorbelegung nur in seinen Monaten", () => {

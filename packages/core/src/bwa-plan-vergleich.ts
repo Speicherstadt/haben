@@ -132,9 +132,9 @@ export interface PlanHerkunftBestandteil {
   betrag: Cents;
 }
 
-/** Die Veränderung in % gilt nur für bisherige Buchungen: Was feststeht, zählt mit seinem Betrag */
-function herkunftText({ herkunft, kostenart }: PlanZeile, { basis, regler, reglerJeKostenart }: PlanVergleichsbasis): string {
-  if (herkunft !== "vorjahr") return HERKUNFT_TEXT[herkunft];
+/** Was feststeht, hat keine Basis. Übernommenes Geschätztes folgt beim Text den bisherigen Buchungen mit Zeitraum und Regler. */
+function herkunftText({ herkunft, kostenart, basis: basisDerZeile }: PlanZeile, { basis, regler, reglerJeKostenart }: PlanVergleichsbasis): string {
+  if (herkunft !== "vorjahr" && basisDerZeile === null) return HERKUNFT_TEXT[herkunft];
   const veraenderung = reglerJeKostenart[kostenart] ?? regler;
   return `${HERKUNFT_TEXT.vorjahr} ${bwaZeitraumText(basis, true)}${veraenderung === 0 ? "" : `, ${bwaAbweichungText(veraenderung)}`}`;
 }
