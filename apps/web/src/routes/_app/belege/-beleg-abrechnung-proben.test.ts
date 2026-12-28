@@ -71,6 +71,7 @@ function maske(netto: readonly number[], gesamtText: string, zeigen = false, sat
     document: { vorsteuerAbzug: true, abrechnung: auslesung.abrechnung ?? null, gross: auslesung.statedGross ?? 0 },
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
   } as unknown as Detail;
   const zeilen = {

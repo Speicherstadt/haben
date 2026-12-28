@@ -6,7 +6,7 @@ import { isUniqueViolation } from "../../errors.ts";
 import { documentBankAllocations, lockAllocatedTransactions, lockCash, reverseAllocationIn, reverseDocumentCashEntry } from "../bank/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { firmaDesBelegs, loadCompany } from "../stammdaten/index.ts";
 import { anteileGegenBetriebe, betriebeDerPositionen } from "./beleg-betriebe.ts";
 import { belegZeilen } from "./belegbuchung.ts";
 import { copyHospitality } from "./bewirtung.ts";
@@ -360,7 +360,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
       await sperreKostenstellen(tx, positionen);
       // Positionen in mehreren Betrieben oder ein gemischter Satz (#484): Der Satzanteil bleibt nur, wo er vom Abzug der
       // Betriebe abweicht (Altbeleg), der am Beleg nie, sonst sperrt betriebeVorsteuerHinweise das erneute Buchen (wie duplizieren.ts)
-      const firma = await loadCompany(tx);
+      const firma = await firmaDesBelegs(tx, await loadCompany(tx), d);
       const betriebe = await betriebeDerPositionen(tx, positionen, firma);
       const mehrere = hatMehrereBetriebe(betriebe);
       const nachBetrieb = mehrere || amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null);

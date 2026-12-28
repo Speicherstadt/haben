@@ -80,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung mit alter Aufteilung: der Weg im F
     const issues = documents.bookingIssueList(document, amounts, "2026-12-22", positionen);
     const data = {
       ...{ document: doc, amounts, positionen, issues, lautBeleg: lautBelegGelesen(roh as Record<string, unknown> | null) },
-      ...{ privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false },
+      ...{ privatanteilAmBeleg: false, kleinunternehmer: false, kleinunternehmerStand: { aenderungen: [], aktuell: false }, ohneVorsteuerabzug: false },
     } as unknown as Detail;
     const melden = vi.fn<(rows: DocumentRows) => void>();
     const root = createRoot(container);

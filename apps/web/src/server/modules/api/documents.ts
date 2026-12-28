@@ -23,7 +23,7 @@ import {
 import { type DocumentKind, sniff } from "../../storage.ts";
 import { assetsOfDocument } from "../buchhaltung/index.ts";
 import { CostCenterCodeError } from "../kostenstellen/index.ts";
-import { loadCompany, type Company } from "../stammdaten/index.ts";
+import { firmaDesBelegs, loadCompany, type Company } from "../stammdaten/index.ts";
 import { fail, fileProblemFailure, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { db } from "../../db/index.ts";
 import { documentQuerySchema, documentUploadSchema, type documentSchema, type documentSummarySchema } from "./belege-schemas.ts";
@@ -41,7 +41,7 @@ type ListRow = Omit<
   Awaited<ReturnType<typeof listDocuments>>[number],
   "splitCount" | "ownAccount" | "keinBeleg" | "angekuendigterAbschlag" | "kursMonat" | "suchBruttoEuro" | "suchBruttoFremd"
 >;
-/** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975) */
+/** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975); Kleinunternehmer wie am Tag der Leistung */
 type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
   Awaited<ReturnType<typeof documentCancellation>> & {
     company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">;
@@ -174,7 +174,7 @@ async function load(id: string): Promise<Loaded | null> {
   return {
     ...loaded,
     ...(await documentCancellation(id)),
-    company,
+    company: await firmaDesBelegs(db, company, loaded.document),
     inVorlage: await inVorlageLautKi(id),
     referenzen: await rechnungsReferenzen(id),
     betriebe: await betriebeDerPositionen(db, loaded.positionen, company),

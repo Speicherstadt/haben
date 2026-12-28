@@ -63,6 +63,7 @@ function form(): Record<string, unknown> {
     abrechnung: null,
     serviceFrom: "",
     serviceTo: "",
+    vorsteuerBeleg: { company: { kleinunternehmer: false, ohneVorsteuerabzug: false } },
   };
 }
 

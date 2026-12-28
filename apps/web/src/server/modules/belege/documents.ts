@@ -3,7 +3,7 @@ import { abziehbarerAnteil, ACCOUNTS, periodRange, type VatPeriod, type OwnInvoi
 import { readEInvoice } from "@haben/dokumente";
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { deliverSoon } from "../ablage/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { firmaDesBelegs, loadCompany } from "../stammdaten/index.ts";
 import type { BelegBuchenOptionen } from "./beleg-gesellschafter.ts";
 import { isReadOnly, withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -103,7 +103,8 @@ async function applyFields(
       company.tageskurs,
     );
     // Mit dem Kurs des Monats ist der Hinweis auf den fehlenden Kurs erledigt, ohne Vorsteuerabzug der auf den Haken § 24
-    const rateWarnings = hinweiseAmBeleg(fields, Boolean(rate.exchangeRate), abziehbarerAnteil(company, doc.vorsteuerAnteil) > 0);
+    const firma = await firmaDesBelegs(tx, company, { documentDate, serviceFrom, serviceTo });
+    const rateWarnings = hinweiseAmBeleg(fields, Boolean(rate.exchangeRate), abziehbarerAnteil(firma, doc.vorsteuerAnteil) > 0);
     const warnings = hint ? [hint, ...rateWarnings.filter((w) => !w.startsWith(KEIN_BELEG_HINWEIS))] : rateWarnings;
     // Der Beleg weist bei § 13b 0 % aus; gebucht wird mit dem Satz, den der Leistungsempfänger schuldet (§ 12 Abs. 1
     // UStG, 19 %; einen ermäßigten Satz stellt der Nutzer von Hand ein). Die Zeilen ziehen mit, sonst passten sie nicht

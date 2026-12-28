@@ -83,7 +83,11 @@ export function DocumentForm({
 
       {/* Passt die ausgewiesene Steuer nicht zu Netto × Satz (#2790): Hinweis, keine Sperre */}
       <SteuerSatzHinweis hinweise={steuerHinweiseAmBeleg(f, f.locked)} />
-      <ERechnungHinweis stufe={eRechnungStufeAmBeleg(f, data)} vorsteuer={!data.kleinunternehmer && !data.ohneVorsteuerabzug} nurLesen={f.readOnly} />
+      <ERechnungHinweis
+        stufe={eRechnungStufeAmBeleg(f, data)}
+        vorsteuer={!f.vorsteuerBeleg.company.kleinunternehmer && !data.ohneVorsteuerabzug}
+        nurLesen={f.readOnly}
+      />
 
       <Belegdaten f={f} data={data} onZuordnen={aktionen.mitUmsatzBuchen} />
 

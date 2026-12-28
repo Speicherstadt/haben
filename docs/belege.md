@@ -666,17 +666,32 @@ Bucht Haben die Zahlung getrennt (bar oder privat bezahlt, mit § 13b oder einem
 
 Ohne Vorsteuerabzug bucht Haben den Bruttobetrag auf das Aufwandskonto, ohne Vorsteuerzeile; die Vorsteuer kommt nicht in Kz 66. Im Beispiel oben stünden 119,00 € auf 4964 bzw. 6837. Bei § 13b bleibt die geschuldete Steuer (Kz 46/47 bzw. 84/85), nur wird sie Teil der Ausgabe statt Vorsteuer (Kz 67).
 
-- Als Kleinunternehmer nach § 19 UStG buchst du immer so.
+- Für Leistungen, die du als Kleinunternehmer nach § 19 UStG bekommen hast, buchst du immer so, auch [nach einem Wechsel](#nach-einem-wechsel-beim-kleinunternehmer).
 - Mit dem Haken **Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG)** in den Firmendaten gilt es als Vorgabe, etwa bei Heilbehandlung oder Unterricht.
 - Am einzelnen Beleg gibst du unter **Abziehbare Vorsteuer in %** den Wert 0 ein; das geht der Firmenvorgabe vor.
 - Mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)** gilt es für deren Steuersatz, auch gegen Firmenvorgabe und Angabe am Beleg ([Kategorien](#kategorien)).
 - Unterschreitest du bei einem Gegenstand die [Mindestnutzung](#mindestnutzung-für-den-vorsteuerabzug), entfällt der Abzug für seinen Steuersatz ebenfalls unabhängig von deiner Angabe.
 
+### Nach einem Wechsel beim Kleinunternehmer
+
+Bist du Kleinunternehmer geworden oder zur Regelbesteuerung gewechselt, entscheidet der **Tag der Leistung** über die Vorsteuer, nicht der Eingang der Rechnung und nicht der Tag, an dem du buchst ([UStAE 15.1 Abs. 5 und 6](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/ae-15-1.html)). Das gilt auch bei § 13b, Erwerb und Einfuhrumsatzsteuer.
+
+| Wechsel | Leistung davor | Leistung danach |
+| --- | --- | --- |
+| zum Kleinunternehmer, ab 1. Januar des Jahres, in dem du den Haken setzt | mit Vorsteuer | ohne |
+| zur Regelbesteuerung, ab dem Tag unter [Regelbesteuerung ab](einrichtung.md#wechsel-zur-regelbesteuerung) | ohne | mit Vorsteuer |
+
+- **Tag der Leistung** ist das Ende von **Leistung von/bis**, auch wenn der Zeitraum über den Wechsel reicht, ohne Angabe das Belegdatum. Trag ihn ein, wenn Leistung und Rechnung auf verschiedenen Seiten des Wechsels liegen.
+- **Monat des Abzugs** ist der übliche ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)): Eine Rechnung vom Januar über eine Leistung im Dezember zählt im Januar, auch wenn du dann schon Kleinunternehmer bist. Wie diese Vorsteuer zum Finanzamt kommt, klärst du mit der Steuerberatung.
+- **Mehrere Lieferungen oder Teilleistungen**, etwa Miete je Monat, zählen jede für sich (UStAE 15.2 Abs. 2 Satz 11). Liegen sie vor und nach dem Wechsel, erfasse sie als zwei Belege; bei [Teilleistungen je Monat](belege-ausland.md#wann-gemeldet-wird) nach § 13b verlangt Haben das.
+- **Vor dem Wechsel bezahlt, danach geleistet:** Für das Gezahlte gilt nur [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) ([UStAE 15.3 Abs. 2](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=44#page=615)). Haben beachtet das nicht; kläre den Beleg mit der Steuerberatung.
+- **Schon gebuchte Belege** ändern sich nicht. Ist einer falsch gebucht, storniere ihn, erfasse ihn neu und leere **Abziehbare Vorsteuer in %**.
+
 ### Anteiliger Vorsteuerabzug
 
 Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfasst du unter **Steuer und Währung** im Feld **Abziehbare Vorsteuer in %** den **abziehbaren Anteil** zwischen 0 und 100 %, mit bis zu zwei Nachkommastellen, für den Beleg oder je Steuersatz. Ohne eigene Angabe gilt die Firmenvorgabe. Den wirtschaftlich passenden Schlüssel bestimmst du nach [§ 15 Abs. 2–4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html); Haben leitet ihn nicht aus deinem Umsatzverhältnis ab.
 
-Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit. Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
+Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit. Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Für Leistungen an dich als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
 Mit eingeschalteten [Betrieben](buchhaltung.md#mehrere-betriebe) gilt vor der Firmenvorgabe der Vorsteuerabzug des Betriebs der Position. Liegen Positionen desselben Steuersatzes in Betrieben mit und ohne Abzug, zieht Haben die Vorsteuer je Position ab; die nicht abziehbare Steuer bleibt Aufwand des Betriebs ohne Abzug. Liegen die Positionen in mehreren Betrieben, gibt es keinen abweichenden Prozentsatz am Beleg oder Steuersatz. Einen Beleg mit gemischtem Satz teilst du bei § 13b oder Erwerb, erstattetem Bezahltem, noch nicht ausgeführter Leistung und Abrechnungen auf.
 

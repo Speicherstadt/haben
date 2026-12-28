@@ -20,6 +20,7 @@ import {
   satzIssues,
   taxOf,
   teilleistungenProblem,
+  teilleistungenUeberWechsel,
   usesUsefulLife,
   positionenOhneVorsteuerabzug,
   saetzeOhneVorsteuerabzug,
@@ -33,7 +34,7 @@ import {
 import type { Tx } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
-import type { Company } from "../stammdaten/index.ts";
+import { type Company, kleinunternehmerStand } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { belegOhneSphaere } from "./beleg-sphaeren.ts";
 import { belegBuchungstag, leistungNochNichtAusgefuehrt, totalsOf } from "./belegbuchung.ts";
@@ -326,6 +327,7 @@ export async function pruefeBuchungsreife(
   doc: Document,
   amounts: DocumentAmount[],
   positionen: readonly Belegposition[],
+  /** Kleinunternehmer wie am Tag der Leistung (firmaDesBelegs) */
   company: Company,
   wirksameBetraege: readonly { taxRate: BasisPoints; vorsteuerAnteil: number | null }[],
   buchungstag: string | null,
@@ -362,6 +364,8 @@ export async function pruefeBuchungsreife(
   if (buchungstag && !assetDateIssue(buchungstag)) amFeld("asset", ...(await nachtragHinweise(tx, doc, positionen, company, buchungstag)));
   amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug));
   issues.push(...einfuhrumsatzsteuerProbleme(doc, amounts, positionen, vollerAbzug));
+  if (doc.teilleistungen13b && teilleistungenUeberWechsel(await kleinunternehmerStand(tx), doc.serviceFrom, doc.serviceTo))
+    amFeld("teilleistungen13b", "Teilleistungen vor und nach dem Wechsel zum oder vom Kleinunternehmer als zwei Belege erfassen");
   // Gutschrift, die bereits Bezahltes erstattet (#786): nur an einer Gutschrift und nur im noch nicht gemeldeten Zeitraum
   if (doc.erstattetBezahltes) {
     const problem = erstattetBezahltesProblem(totalsOf(amounts, doc.reverseCharge), doc.reverseCharge, doc.payment, category);

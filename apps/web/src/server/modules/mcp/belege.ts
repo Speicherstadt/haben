@@ -22,7 +22,7 @@ import {
 } from "../belege/index.ts";
 import { db } from "../../db/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { firmaDesBelegs, loadCompany } from "../stammdaten/index.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
 import { McpError } from "./tokens.ts";
 
@@ -94,7 +94,8 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   // Der Anteil, mit dem Haben bucht oder gebucht hat: offen wie beim Buchen, gebucht wie gespeichert
   const betriebe = await betriebeDerPositionen(db, positionen, company);
   const ohneSphaere = await belegOhneSphaere(db, company, positionen);
-  const wirksam = wirksameVorsteuer(company, d, amounts, positionen, betriebe);
+  const firma = await firmaDesBelegs(db, company, d);
+  const wirksam = wirksameVorsteuer(firma, d, amounts, positionen, betriebe);
   // Ein gebuchter Beleg ohne einheitlichen Beleganteil (#484: gemischter Satz oder verschiedene Betriebe je Satz) hat null am Beleg;
   // nur Altbestand ohne Positionsanteile fällt auf den gespeicherten Boolean zurück
   const gemischt = (rate: number) => gemischterAbzug(positionen, rate) !== null;
@@ -150,7 +151,7 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
         })),
     privatanteil: !d.lockedAt && d.abrechnung && entnahmeMitSteuerDerDifferenz(positionen) ? { unklar: true } : privatanteil(privat, inEuro),
     bewirtung: bewirtung(await hospitalityVersions(id), positionen, { ...d, amounts }),
-    offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, { ...company, betriebe, ohneSphaere }),
+    offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, { ...firma, betriebe, ohneSphaere }),
     link: link(`/belege/${id}`),
   };
 }
