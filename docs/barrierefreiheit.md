@@ -62,7 +62,7 @@ Tastenkürzel einzelner Seiten und der Textfelder, wie sie auch die Übersicht m
 
 | Seite | Kürzel |
 | --- | --- |
-| [Bankabgleich](bank.md#zuordnen) | `Enter` ordnet zu, `J` nächster, `K` voriger Umsatz, `Enter` auf der Zeile des gewählten Umsatzes bestätigt seinen Vorschlag (den beim Öffnen vorausgewählten wählst du damit erst aus), `Leertaste` markiert einen Umsatz mit bestätigbarem Vorschlag zum gemeinsamen Bestätigen |
+| [Bankabgleich](bank-zuordnen.md) | `Enter` ordnet zu, `J` nächster, `K` voriger Umsatz, `Enter` auf der Zeile des gewählten Umsatzes bestätigt seinen Vorschlag (den beim Öffnen vorausgewählten wählst du damit erst aus), `Leertaste` markiert einen Umsatz mit bestätigbarem Vorschlag zum gemeinsamen Bestätigen |
 | [Beleg prüfen](belege-pruefen.md#belege-nacheinander-prüfen) | `J`/`→` nächster, `K`/`←` voriger Beleg, `Strg+Enter` / `⌘+Enter` bucht, `Esc` zurück zur Liste |
 | [Seitenansicht eines Belegs](belege-pruefen.md#vorschau-und-ansicht) mit dem Fokus in den Seiten | `Strg++` / `⌘++` heranzoomen, `Strg+-` / `⌘+-` herauszoomen, `Strg+0` / `⌘+0` auf Breite einpassen; auf einem Wort `←` voriges, `→` nächstes Wort, `↑` und `↓` zur Zeile darüber und darunter, `Enter` übernimmt es in das gewählte Feld |
 | [Belegtexte](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen) und andere Textfelder mit den Knöpfen **F**, **K**, **U** | `Strg+B` / `⌘+B` fett, `Strg+I` / `⌘+I` kursiv, `Strg+U` / `⌘+U` unterstrichen |

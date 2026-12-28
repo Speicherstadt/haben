@@ -96,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Abgelehnter Abruf in Kontoübersicht und Date
     const nachher = (await listAccounts()).find((a) => a.iban === IBAN_A)!.lastImport;
     expect(nachher).toEqual(vorher);
   });
-  it("der abgelehnte Abruf steht im Importprotokoll (bank/importe.csv im Datenexport), wie docs/bank.md sagt", async () => {
+  it("der abgelehnte Abruf steht im Importprotokoll (bank/importe.csv im Datenexport), wie docs/bank-abruf.md sagt", async () => {
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', 'SKR03') on conflict do nothing`;
     const [n] = await sql`select count(*)::int as n from bank_imports where warnings::text like '%Konflikt%'`;

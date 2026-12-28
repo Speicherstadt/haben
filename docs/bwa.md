@@ -59,7 +59,7 @@ Ein KI-Assistent liest dieselbe Auswertung samt „Warum?“ über das Werkzeug 
 
 Grenzen:
 
-- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum, ein [stillgelegtes Konto](bank.md#konto-stilllegen) oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
+- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum, ein [stillgelegtes Konto](bank-konto-entfernen.md#konto-stilllegen) oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
 - In EÜR-Jahren stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
 
 ## Export

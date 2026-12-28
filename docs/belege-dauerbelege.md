@@ -7,7 +7,7 @@ description: >-
 
 # Dauerbelege
 
-Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank.md#dauerbelege-noch-zu-prüfen) vor; gebucht wird nichts von selbst.
+Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank-dauerbelege.md) vor; gebucht wird nichts von selbst.
 
 ## Anlegen
 
@@ -24,7 +24,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
 6. **Dauerbeleg anlegen**.
 
-Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen) ohne Dauerbeleg, öffnest du dort dasselbe Formular schon ausgefüllt.
+Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank-dauerbelege.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen) ohne Dauerbeleg, öffnest du dort dasselbe Formular schon ausgefüllt.
 
 ## Felder der Vorlage
 
@@ -105,7 +105,7 @@ Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei.
     - Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch.
-    - Wird ein anderer Betrag abgebucht, [weist die Bankseite darauf hin](bank.md#anders-abgebucht-als-im-dauerbeleg). Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
+    - Wird ein anderer Betrag abgebucht, [weist die Bankseite darauf hin](bank-dauerbelege.md#anders-abgebucht-als-im-dauerbeleg). Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
 - **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
 - **⋯ › Beenden** stoppt die Vorlage: Es entstehen keine Belege mehr, die angelegten bleiben.
     - Bei **Beendet** stehen nur **Endet nach dem** (Ende verschieben) und die Datei zum Speichern. Wer verlängert, verschiebt zuerst das Ende und setzt dann mit **⋯ › Fortsetzen** fort.

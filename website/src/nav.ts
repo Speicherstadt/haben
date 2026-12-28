@@ -171,8 +171,64 @@ export const nav: Nav = [
   {
     label: "Bank",
     items: [
-      ["bank", "Bankimport und Abgleich"],
-      ["bank-kontoauszuege", "Kontoauszüge als Datei"],
+      {
+        label: "Überblick",
+        collapsed: true,
+        items: [
+          ["bank", "Bankimport und Abgleich"],
+          ["bank-konten", "Konten und Status"],
+          ["bank-umsatzliste", "Umsatzliste"],
+        ],
+      },
+      {
+        label: "Umsätze holen",
+        collapsed: true,
+        items: [
+          ["bank-verbinden", "Bank verbinden"],
+          ["bank-abruf", "Abruf und Konflikte"],
+          ["bank-import", "Datei importieren"],
+          ["bank-spaltenzuordnung", "Andere Banken"],
+          ["bank-vorzeichen", "Richtung und Vorzeichen"],
+          ["bank-von-hand", "Umsätze von Hand"],
+          ["bank-dubletten", "Dubletten und Salden"],
+          ["bank-kontoauszuege", "Kontoauszüge als Datei"],
+        ],
+      },
+      {
+        label: "Konten einrichten",
+        collapsed: true,
+        items: [
+          ["bank-konto-einstellungen", "Zweck und Sachkonto"],
+          ["bank-kreditkarte", "Kreditkarte"],
+          ["bank-privatkonto", "Privates Konto"],
+          ["bank-konto-entfernen", "Ausschließen und stilllegen"],
+        ],
+      },
+      {
+        label: "Zuordnen",
+        collapsed: true,
+        items: [
+          ["bank-zuordnen", "Zuordnen und aufteilen"],
+          ["bank-skonto", "Skonto und Restbeträge"],
+          ["bank-vorschlaege", "Vorschläge"],
+          ["bank-vorschlaege-ohne-rechnung", "Ohne Rechnung"],
+          ["bank-automatik", "Automatisch zuordnen"],
+          ["bank-dauerbelege", "Dauerbelege und Abos"],
+          ["bank-lastschriften", "Lastschriften"],
+          ["bank-aufheben", "Aufheben und verrechnen"],
+        ],
+      },
+      {
+        label: "Direkt buchen",
+        collapsed: true,
+        items: [
+          ["bank-direkt-buchen", "Buchungsarten"],
+          ["bank-kategorie", "Auf eine Kategorie"],
+          ["bank-ueberzahlung", "Überzahlung und Aufladung"],
+          ["bank-steuern-darlehen", "Steuerzahlungen"],
+          ["bank-darlehen", "Darlehen"],
+        ],
+      },
       {
         label: "Zahlungsdienstleister",
         collapsed: true,
@@ -181,15 +237,6 @@ export const nav: Nav = [
           ["bank-ebay-kontoloeschungen", "eBay-Kontolöschungen"],
         ],
       },
-      {
-        label: "Ohne Abruf",
-        collapsed: true,
-        items: [
-          ["bank-spaltenzuordnung", "Andere Banken"],
-          ["bank-von-hand", "Umsätze von Hand"],
-        ],
-      },
-      ["bank-steuern-darlehen", "Steuerzahlungen und Darlehen"],
     ],
   },
   {

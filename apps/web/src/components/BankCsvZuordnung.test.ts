@@ -984,7 +984,7 @@ describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
     expect(warnung).toMatch(/aria-live="polite"><div class="banner">/);
     expect(warnung).toContain("Schon importierte Umsätze ändert Haben nicht");
     expect(warnung).toContain("stell die Einstellung wieder zurück");
-    expect(warnung).toContain('href="https://haben.app/bank-spaltenzuordnung.html#mit-falschem-vorzeichen-importiert"');
+    expect(warnung).toContain('href="https://haben.app/bank-vorzeichen.html#mit-falschem-vorzeichen-importiert"');
   });
 
   it("sagt mit Richtung, dass der Haken entfällt, und zeigt ihn nicht mehr", () => {
@@ -1005,7 +1005,7 @@ describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
     expect(warnung).toMatch(/aria-live="polite"><div class="banner">/);
     expect(warnung).toContain("wähle „Soll-/Haben-Kennzeichen“ als Richtung");
     expect(warnung).toContain("DATEV-Buchungsstapel");
-    expect(warnung).toContain('href="https://haben.app/bank-spaltenzuordnung.html#richtung-und-vorzeichen"');
+    expect(warnung).toContain('href="https://haben.app/bank-vorzeichen.html"');
     expect(html(null)).not.toContain("DATEV");
   });
 

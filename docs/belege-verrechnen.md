@@ -43,7 +43,7 @@ Im Monat der Aufrechnung wirkt der verrechnete Anteil auch auf geparkte Steuer:
 
 ## Mit einer Aufladung verrechnen
 
-Hast du beim Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), verbraucht seine spätere Rechnung dieses Guthaben. Du buchst sie als Beleg mit der Bezahlung **Über das Geschäftskonto**. Danach klickst du auf der Belegseite unter **Verrechnung** auf **Mit einer Aufladung verrechnen**; gibt es auch eine Gutschrift des Lieferanten, heißt der Knopf **Mit Beleg oder Aufladung verrechnen**.
+Hast du beim Anbieter [Guthaben aufgeladen](bank-ueberzahlung.md#aufladung-eines-guthabens), verbraucht seine spätere Rechnung dieses Guthaben. Du buchst sie als Beleg mit der Bezahlung **Über das Geschäftskonto**. Danach klickst du auf der Belegseite unter **Verrechnung** auf **Mit einer Aufladung verrechnen**; gibt es auch eine Gutschrift des Lieferanten, heißt der Knopf **Mit Beleg oder Aufladung verrechnen**.
 
 - **Aufladung** (mit Gutschrift **Verrechnen mit**): jede als „Aufladung Guthaben“ gebuchte Zahlung mit übrigem Guthaben, die anderer Anbieter in einer eigenen Gruppe.
 - **Betrag:** höchstens, was am Beleg offen und von der Aufladung übrig ist. Reicht das Guthaben nicht, verrechnest du den Rest mit einer weiteren Aufladung oder ordnest ihm eine Zahlung zu.

@@ -24,7 +24,7 @@ PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon, SumUp, Google Play oder de
 1. Unter **Einstellungen › Bank** **Konten hinzufügen › Zahlungsdienstleister hinzufügen** wählen, dann den Anbieter in der Combobox suchen und übernehmen. Die Wahl führt direkt zur Einrichtung. Unter jedem steht, wie seine Umsätze kommen. Bei PayPal, Stripe und eBay fragt der erste Schritt, ob über die API ([Verbindungen über die API](#verbindungen-über-die-api)) oder **Mit Exportdatei**, bei Etsy, ob über die [Verbindung unter **Einstellungen › Bank**](#etsy-zahlungsverlauf-über-die-api) oder mit Datei, bei Amazon, ob mit Exportdatei oder [über die SP-API](#amazon-abrechnungen-über-die-sp-api).
 2. **Konto:** einen Namen, bei **Amazon** den Marktplatz; gibt es schon ein Konto des Anbieters, lässt es sich wählen.
     - Das Konto hat keine IBAN, aber ein eigenes Verrechnungskonto: SKR03 1361 bis 1369, SKR04 1461 bis 1469, je Dienstleister eine Nummer.
-    - Im Feld **Sachkonto** wählst du stattdessen ein Bank-Sachkonto (SKR03 1201 bis 1288, SKR04 1801 bis 1888), wenn deine Steuerberatung das Guthaben wie ein Bankkonto führt; ob das passt, klärst du mit ihr. Wie bei Bankkonten lässt es sich unter **Name und Zweck** bis zur ersten Buchung ändern ([Sachkonto](bank.md#sachkonto)).
+    - Im Feld **Sachkonto** wählst du stattdessen ein Bank-Sachkonto (SKR03 1201 bis 1288, SKR04 1801 bis 1888), wenn deine Steuerberatung das Guthaben wie ein Bankkonto führt; ob das passt, klärst du mit ihr. Wie bei Bankkonten lässt es sich unter **Name und Zweck** bis zur ersten Buchung ändern ([Sachkonto](bank-konto-einstellungen.md#sachkonto)).
 3. **Datei:** Der Schritt sagt, wo der Export beim Anbieter liegt (siehe Tabelle oben). Haben legt das Konto an und importiert die gewählten Dateien; **Nur Konto anlegen, Datei später** legt es ohne Datei an.
 4. Neue Exporte importierst du unter **Bank** beim gewählten Konto über **Datei importieren**; bei Google Play, App Store und SumUp fehlt der Punkt. Ohne Export und ohne Abruf trägst du die Umsätze über **⋯ › Umsatz eintragen …** [von Hand](bank-von-hand.md) ein.
 
@@ -34,7 +34,7 @@ Ein Export geht nur in das Konto desselben Anbieters, nicht in ein Bankkonto und
 
 Jede Zeile des Exports wird zu bis zu zwei Umsätzen: dem Bruttobetrag (Kundenzahlung, Erstattung, Auszahlung) und der einbehaltenen Gebühr. Nur abgeschlossene Zeilen in Euro werden übernommen; die übrigen meldet Haben. Dazu je Anbieter:
 
-- **PayPal:** Nimm den Export mit der Spalte „Auswirkung auf Guthaben“ (englisch „Balance Impact“), sonst bleiben Vormerkungen wie die „Allgemeine Autorisierung“ stehen und die Bankgutschrift zur Lastschrift fehlt. Mit der Spalte lässt Haben weg, was kein Geld bewegt, auch vorübergehende Einbehaltungen. Schon importierte Vormerkungen entfernt ein erneuter Import nicht; stehen Vormerkung und Rückbuchung beide im Konto, [verrechnest du sie](bank.md#gegenläufige-umsätze-verrechnen).
+- **PayPal:** Nimm den Export mit der Spalte „Auswirkung auf Guthaben“ (englisch „Balance Impact“), sonst bleiben Vormerkungen wie die „Allgemeine Autorisierung“ stehen und die Bankgutschrift zur Lastschrift fehlt. Mit der Spalte lässt Haben weg, was kein Geld bewegt, auch vorübergehende Einbehaltungen. Schon importierte Vormerkungen entfernt ein erneuter Import nicht; stehen Vormerkung und Rückbuchung beide im Konto, [verrechnest du sie](bank-aufheben.md#gegenläufige-umsätze-verrechnen).
 - **PayPal per Lastschrift:** Die „Bankgutschrift auf PayPal-Konto“ übernimmt Haben, obwohl PayPal sie als ausstehend führt: Sie ist das Gegenstück der Lastschrift auf dem Bankkonto ([Auszahlungen](#auszahlungen)). Ebenso die „Allgemeine Abbuchung“ mit Wirkung „Soll“, mit der PayPal eine Erstattung aufs Bankkonto zurücküberweist, und die „Von Nutzer eingeleitete Abbuchung“ mit Wirkung „Soll“, die Sofortabbuchung aufs Bankkonto, die dauerhaft auf „Wird bearbeitet“ steht. Die Sofortabbuchung erkennt Haben im englischen Export noch nicht.
 - **Shopify** nennt Auszahlungen nicht als eigene Zeile: Haben bildet je ausgezahlter Transaktion einen Auszahlungsteil am Auszahlungstag, mit der Auszahlungs-ID im Verwendungszweck; jeder Teil kommt genau einmal an.
 - **Etsy-Monatsabrechnung:** Ein Verkauf wird zum Bruttobetrag; Gebühren, Etsy Ads und Offsite Ads werden je eigene Umsätze, die du der monatlichen [Sammelrechnung](#sammelrechnung-der-gebühren) zuordnest. Steuer, die Etsy für den Käufer abführt (etwa Sales Tax), verrechnet Haben mit dem Verkauf derselben Bestellung am selben Tag, sodass er mit dem Betrag der Rechnung ankommt. Findet Haben keinen solchen Verkauf, bleibt die Steuer als eigener Umsatz „Umsatzsteuer“ mit Hinweis stehen; wie sie zu buchen ist, klärst du mit deiner Steuerberatung.
@@ -68,27 +68,27 @@ In der **Übersicht** erscheinen Umsätze eines Dienstleisters, die seit über z
 
 ### Zahlungen automatisch zuordnen
 
-Unter **⋯ › Name und Zweck …** schaltest du je Konto **Eindeutige Zahlungseingänge automatisch zuordnen** ein. Haben bucht dann nach jedem Abruf oder Import und einmal je Stunde Zahlungen von Kunden, bei denen nichts zu entscheiden ist, brutto wie beim Bestätigen von Hand. Es gelten die [Bedingungen der Bankkonten](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen) mit diesen Abweichungen:
+Unter **⋯ › Name und Zweck …** schaltest du je Konto **Eindeutige Zahlungseingänge automatisch zuordnen** ein. Haben bucht dann nach jedem Abruf oder Import und einmal je Stunde Zahlungen von Kunden, bei denen nichts zu entscheiden ist, brutto wie beim Bestätigen von Hand. Es gelten die [Bedingungen der Bankkonten](bank-automatik.md#eindeutige-zahlungseingänge-automatisch-zuordnen) mit diesen Abweichungen:
 
-- Statt der Rechnungsnummer reicht die ganze [**Bestellnummer**](bank.md#vorschläge) der Rechnung (mindestens fünf Buchstaben oder Ziffern, darunter eine Ziffer; `#1042` reicht nicht, und `4500012345` zählt nicht in „4500012345-20“), wenn sie an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht und nicht deren Nummer ist, auch nicht bei einer bezahlten.
+- Statt der Rechnungsnummer reicht die ganze [**Bestellnummer**](bank-vorschlaege.md) der Rechnung (mindestens fünf Buchstaben oder Ziffern, darunter eine Ziffer; `#1042` reicht nicht, und `4500012345` zählt nicht in „4500012345-20“), wenn sie an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht und nicht deren Nummer ist, auch nicht bei einer bezahlten.
 - Eine **Rechnungsnummer nur aus Ziffern** zählt, wenn sie als Rechnung dasteht („Rechnung 1001“, „Invoice #1001“) oder allein in einem Feld des Umsatzes. „Bestellung 1001“, `WC-1001` und `#1001` meinen eine Bestellung. Mit Trennzeichen wie `2026-001` reicht sie genau so geschrieben auch am Anfang eines Feldes („2026-001 Webdesign“).
 - Die **Gebühr** bucht dieser Haken nicht. Du buchst sie wie oben beschrieben, bei PayPal auf Wunsch [von selbst](#paypal-gebühren-automatisch-buchen).
 - Erstattungen, Rückbuchungen, Auszahlungen, [von Hand eingetragene](bank-von-hand.md) Umsätze, die Monatsumsätze von Google Play und App Store und die aus einer Fremdwährung umgerechneten Verkäufe von Amazon.co.uk, .pl und .se ordnest du selbst zu.
 
 ### PayPal-Gebühren automatisch buchen
 
-Unter [**Name und Zweck …**](bank.md#name-und-zweck) schaltest du am PayPal-Konto **PayPal-Gebühren automatisch buchen** ein; ohne den Haken bleibt jede Gebühr offen. Nach jedem Abruf mit neuen Umsätzen und einmal je Stunde bucht Haben dann jede offene Gebühr wie **Kontoführung und Bankgebühren** im Abgleich: auf die Nebenkosten des Geldverkehrs (SKR03 4970, SKR04 6855), ohne Umsatzsteuer, eine erstattete Gebühr als Minderung. Das gilt auch für Gebühren, die beim Einschalten schon offen waren.
+Unter [**Name und Zweck …**](bank-konto-einstellungen.md#name-und-zweck) schaltest du am PayPal-Konto **PayPal-Gebühren automatisch buchen** ein; ohne den Haken bleibt jede Gebühr offen. Nach jedem Abruf mit neuen Umsätzen und einmal je Stunde bucht Haben dann jede offene Gebühr wie **Kontoführung und Bankgebühren** im Abgleich: auf die Nebenkosten des Geldverkehrs (SKR03 4970, SKR04 6855), ohne Umsatzsteuer, eine erstattete Gebühr als Minderung. Das gilt auch für Gebühren, die beim Einschalten schon offen waren.
 
 Gebucht wird nur die Gebühr, die PayPal beim [Abruf über die API](#paypal-umsätze-über-die-api) zu einer Transaktion nennt. Offen bleiben:
 
 - eigenständige Gebühren wie eine Monats- oder Konfliktgebühr;
 - Gebühren, die nur aus einem Aktivitätenexport stammen;
-- Gebühren mit offenem [Dublettenverdacht](bank.md#dubletten) oder ungeklärtem Konflikt des Abrufs;
+- Gebühren mit offenem [Dublettenverdacht](bank-dubletten.md#dubletten) oder ungeklärtem Konflikt des Abrufs;
 - Gebühren in einem schon gemeldeten Zeitraum (Voranmeldung, Jahreserklärung, abgeschlossenes Jahr); die [Überwachung](installation-ueberwachung.md) meldet sie einmal;
 - Gebühren, deren Zuordnung du aufgehoben hast;
-- Gebühren auf einem [stillgelegten Konto](bank.md#konto-stilllegen).
+- Gebühren auf einem [stillgelegten Konto](bank-konto-entfernen.md#konto-stilllegen).
 
-Buchst du die Gebühren auf eine [Sammelrechnung](#sammelrechnung-der-gebühren) von PayPal, lass den Haken aus. Die Buchung steht in der Liste als **automatisch zugeordnet**, im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) unter `system:bank-zuordnung`, und lässt sich [aufheben](bank.md#zuordnung-aufheben).
+Buchst du die Gebühren auf eine [Sammelrechnung](#sammelrechnung-der-gebühren) von PayPal, lass den Haken aus. Die Buchung steht in der Liste als **automatisch zugeordnet**, im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) unter `system:bank-zuordnung`, und lässt sich [aufheben](bank-aufheben.md).
 
 ## Auszahlungen
 
@@ -97,10 +97,10 @@ Auszahlungen sind Geldtransit, außer bei einem [privat genutzten Konto](#privat
 - **Im Konto des Dienstleisters** schlägt Haben bei einer Auszahlung „Geldtransit“ vor und sucht auf den Bankkonten den Eingang über denselben Betrag (± 5 Tage), dessen Gegenpartei der Dienstleister ist. **Beide Seiten als Geldtransit buchen** ordnet beide zu.
 - **Auf der Bank** erkennt Haben einen Umsatz von „PayPal …“ nur mit Gegenstück im PayPal-Konto als Geldtransit: einen Eingang mit der Auszahlung, eine Lastschrift mit der Bankgutschrift. Ohne Gegenstück ist eine mit PayPal bezahlte Rechnung kein Geldtransit.
 - **PayPal über die Referenz:** Tragen beide Seiten [dieselbe Kennung](#abgleich-über-die-referenz), schlägt Haben genau dieses Paar vor, noch vor Betrag und Datum.
-- **Gegenbuchung selbst wählen:** Ein Konto „Anderer Zahlungsdienstleister“ hat kein Muster für die Gegenpartei, Haben schlägt dort keine Gegenbuchung vor. Wie du sie selbst wählst, steht unter [Vorschläge ohne Rechnung und Geldtransit](bank.md#vorschläge-ohne-rechnung-und-geldtransit).
+- **Gegenbuchung selbst wählen:** Ein Konto „Anderer Zahlungsdienstleister“ hat kein Muster für die Gegenpartei, Haben schlägt dort keine Gegenbuchung vor. Wie du sie selbst wählst, steht unter [Vorschläge ohne Rechnung und Geldtransit](bank-vorschlaege-ohne-rechnung.md).
 - **Shopify Payments:** Haben verbindet den Eingang auf der Bank mit allen Teilen derselben Auszahlungs-ID, wenn sie zusammen genau den Eingang ergeben. Fehlt ein Teil noch, etwa weil der Export des Vormonats fehlt, gibt es keinen Vorschlag.
 
-Liegt der Eingang auf einem Privatkonto, bucht Haben ihn als Privatentnahme ([Privates Konto](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); im Konto des Dienstleisters bleibt es beim Geldtransit.
+Liegt der Eingang auf einem Privatkonto, bucht Haben ihn als Privatentnahme ([Privates Konto](bank-privatkonto.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); im Konto des Dienstleisters bleibt es beim Geldtransit.
 
 In der **Übersicht** erscheint auch ein Geldtransit ohne Gegenseite: Bleibt auf dem Geldtransitkonto ein Saldo stehen, fehlt zu einem Übertrag oder einer Auszahlung die andere Seite.
 
@@ -108,8 +108,8 @@ In der **Übersicht** erscheint auch ein Geldtransit ohne Gegenseite: Bleibt auf
 
 PayPal nennt beim [Abruf über die API](#paypal-umsätze-über-die-api) zu einer Bankgutschrift die Kennung, unter der deine Bank die Lastschrift führt. Auf dem Kontoauszug steht sie als EndToEndId, als Kundenreferenz oder im Verwendungszweck hinter `EREF:`. Nennen beide Umsätze dieselbe Kennung, schlägt Haben genau dieses Paar vor. So bekommt von mehreren gleich hohen Lastschriften jede ihr eigenes Gegenstück, auch mehr als fünf Tage auseinander und auch, wenn auf der Bank der Händler steht.
 
-- **Bedingungen:** Gegenbetrag und Währung stimmen, beide Umsätze sind ganz offen und ohne offenen [Dublettenverdacht](bank.md#dubletten), und auf jeder Seite passt nur einer. Nennen zwei Bankumsätze dieselbe Kennung, entscheidet die Referenz nichts.
-- **Wo der Vorschlag steht:** gleich am Umsatz und in der Liste, im Bankkonto als „Geldtransit mit PayPal“, im PayPal-Konto mit dem Namen des Bankkontos. Mehrere [bestätigst du gemeinsam](bank.md#vorschläge-bestätigen). Liegt der Bankumsatz auf einem Privatkonto, steht der Vorschlag nur am Umsatz im PayPal-Konto.
+- **Bedingungen:** Gegenbetrag und Währung stimmen, beide Umsätze sind ganz offen und ohne offenen [Dublettenverdacht](bank-dubletten.md#dubletten), und auf jeder Seite passt nur einer. Nennen zwei Bankumsätze dieselbe Kennung, entscheidet die Referenz nichts.
+- **Wo der Vorschlag steht:** gleich am Umsatz und in der Liste, im Bankkonto als „Geldtransit mit PayPal“, im PayPal-Konto mit dem Namen des Bankkontos. Mehrere [bestätigst du gemeinsam](bank-umsatzliste.md#vorschläge-bestätigen). Liegt der Bankumsatz auf einem Privatkonto, steht der Vorschlag nur am Umsatz im PayPal-Konto.
 - **Beleg zum Einkauf:** Den ordnest du der Zahlung im PayPal-Konto zu; dort schlägt Haben ihn vor, auch wenn sein Datum besser zur Lastschrift passt. Am Bankumsatz schlägt Haben weder Beleg noch Dauerbeleg oder eine gelernte Kategorie vor, sonst zählte der Aufwand doppelt; von Hand bleiben sie wählbar.
 - **Ohne gemeinsame Kennung** bleibt es beim Vorschlag über Betrag und Datum. Ein Gegenstück, das nach seiner Kennung zu einem anderen offenen Umsatz gehört, lässt er aus.
 - **Ohne Kennung sind** Umsätze aus dem Aktivitätenexport, der sie nicht nennt, und solche, die Haben abgerufen hat, bevor es die Kennung speicherte. Einen Transaktionscode hinter `TXID` im Verwendungszweck wertet Haben nicht aus.
@@ -134,9 +134,9 @@ Den Abruf über die API gibt es dort bei PayPal, Stripe und eBay. Die übrigen f
 
 | Umsatz im PayPal-Konto | Was du tust |
 | --- | --- |
-| Zahlung eines Kunden, Einkauf für den Betrieb | wie sonst der Rechnung oder dem Beleg zuordnen; statt des Verrechnungskontos steht [Entnahme oder Einlage](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) |
+| Zahlung eines Kunden, Einkauf für den Betrieb | wie sonst der Rechnung oder dem Beleg zuordnen; statt des Verrechnungskontos steht [Entnahme oder Einlage](bank-privatkonto.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) |
 | Gebühr zu einer betrieblichen Zahlung | als **Kontoführung und Bankgebühren** buchen oder einzeln dem Beleg des Anbieters zuordnen; sie ist Betriebsausgabe ([§ 4 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__4.html)). Haben schlägt sie nicht vor, weil es private und betriebliche Gebühren nicht unterscheiden kann |
-| privater Einkauf samt Gebühr | [**Privat, kein Betriebsvorgang**](bank.md#privates-konto-umsätze-ohne-buchungsart) |
+| privater Einkauf samt Gebühr | [**Privat, kein Betriebsvorgang**](bank-privatkonto.md#privates-konto-umsätze-ohne-buchungsart) |
 | Bankgutschrift oder Abbuchung zwischen PayPal und deinem Bankkonto | **Privat, kein Betriebsvorgang** |
 
 **Auf dem Geschäftskonto** ist die Lastschrift von PayPal oder die Auszahlung dorthin kein Geldtransit, sondern **Privat** (Entnahme bzw. Einlage). Haben schlägt das am gewählten Umsatz vor, wenn er PayPal nennt und der Gegenbetrag höchstens fünf Tage entfernt im privaten PayPal-Konto steht.
@@ -149,8 +149,8 @@ Import und Abruf bringen auch die privaten Umsätze in Haben; löschen lassen si
 
 Der Zweck ist dann fest. So stellst du um:
 
-1. Alle [Zuordnungen](bank.md#zuordnung-aufheben), Verrechnungen und Ausbuchungen des Kontos aufheben und eine Verbindung zum Anbieter entfernen.
-2. Das Konto unter **Verbindungen** mit **⋯ › Konto ausschließen …** [ausschließen](bank.md#fremdes-konto-ausschließen).
+1. Alle [Zuordnungen](bank-aufheben.md), Verrechnungen und Ausbuchungen des Kontos aufheben und eine Verbindung zum Anbieter entfernen.
+2. Das Konto unter **Verbindungen** mit **⋯ › Konto ausschließen …** [ausschließen](bank-konto-entfernen.md#fremdes-konto-ausschließen).
 3. Ein neues Konto beim selben Anbieter [anlegen](#konto-anlegen-und-importieren) (**Nur Konto anlegen, Datei später**) und vor der ersten Buchung auf **Privatkonto** stellen.
 4. Dieselben Exportdateien dort importieren und die Umsätze neu zuordnen.
 
@@ -174,7 +174,7 @@ Google und Apple verkaufen deine Apps im eigenen Namen (als Kommissionär, § 3 
 2. Unter **Einstellungen › Bank › Stores und Marktplätze › Google Play und App Store** den Zugang eintragen; solange er fehlt, führt **Abruf einrichten** am Konto dorthin. Haben prüft ihn beim Speichern mit einem Abruf. Die Berichte nimmt Haben nur über den Abruf an, nicht als Datei.
     - **Google Play:** Lege in der Google Cloud ein Servicekonto mit JSON-Schlüssel an und lade seine E-Mail-Adresse in der Play Console unter Nutzer und Berechtigungen mit „Finanzdaten ansehen“ für alle Apps ein; Rollen am Bucket der Berichte gibt es nicht.
     - **App Store:** In App Store Connect unter Benutzer und Zugriff › Integrationen einen **Team-Schlüssel** mit der Rolle Finanzen anlegen (persönliche Schlüssel sehen keine Finanzberichte) und Issuer ID, Key ID, die Datei `AuthKey_….p8` und die Vendor-Nummer (Zahlungen und Finanzberichte) eintragen.
-3. Haben ruft die Berichte etwa täglich ab. Mit **Jetzt abrufen** startest du den Abruf sofort. Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der Bankseite](bank.md#konten-und-verbindungen) aktuell. „Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt. Wählst du später einen späteren Monat, holt Haben die Monate dazwischen nicht, und die [BWA](bwa.md) weist mit „nur bis“ darauf hin.
+3. Haben ruft die Berichte etwa täglich ab. Mit **Jetzt abrufen** startest du den Abruf sofort. Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der Bankseite](bank-konten.md) aktuell. „Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt. Wählst du später einen späteren Monat, holt Haben die Monate dazwischen nicht, und die [BWA](bwa.md) weist mit „nur bis“ darauf hin.
 
 **Was Haben übernimmt:**
 
@@ -183,7 +183,7 @@ Google und Apple verkaufen deine Apps im eigenen Namen (als Kommissionär, § 3 
 
 Jeder Monatsumsatz kommt genau einmal ins Konto. Jeder Bericht kommt genau einmal ins Archiv und lässt sich danach weder ändern noch löschen; lässt er sich nicht lesen, bleibt er im Archiv und Haben meldet es beim Abruf.
 
-**Auszahlung:** Keiner der Berichte nennt die Zahlung auf dein Bankkonto. Kommt sie an (Gegenpartei etwa „Google Payment Ireland“ bzw. „Apple Distribution Intl Ltd“, bei Apple auch ein Verwendungszweck mit „DEVELOPER PROCEEDS,APPLE“), zeigt Haben beim Eingang auf der Bank **Auszahlung von Google Play** bzw. **App Store** mit den offenen Monatsumsätzen; vorgewählt sind die ältesten, die zum Betrag passen. **Als Auszahlung buchen** legt im Konto des Stores die Auszahlung an und bucht sie dort als Geldtransit, auf dem Geschäftskonto ebenfalls als Geldtransit, auf einem [Privatkonto](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) als Privatentnahme. In der GbR wählst du dort den **Gesellschafter**, dem die Entnahme zugerechnet wird.
+**Auszahlung:** Keiner der Berichte nennt die Zahlung auf dein Bankkonto. Kommt sie an (Gegenpartei etwa „Google Payment Ireland“ bzw. „Apple Distribution Intl Ltd“, bei Apple auch ein Verwendungszweck mit „DEVELOPER PROCEEDS,APPLE“), zeigt Haben beim Eingang auf der Bank **Auszahlung von Google Play** bzw. **App Store** mit den offenen Monatsumsätzen; vorgewählt sind die ältesten, die zum Betrag passen. **Als Auszahlung buchen** legt im Konto des Stores die Auszahlung an und bucht sie dort als Geldtransit, auf dem Geschäftskonto ebenfalls als Geldtransit, auf einem [Privatkonto](bank-privatkonto.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) als Privatentnahme. In der GbR wählst du dort den **Gesellschafter**, dem die Entnahme zugerechnet wird.
 
 - **Google:** Enthält eine Auszahlung älteres Guthaben, trage es als [Anfangsbestand](#saldo-und-anfangsbestand) im Google-Play-Konto ein. Bei einem Eingang nach dem Stichtag darf die Summe der gewählten Monatsbeträge den Eingang um höchstens den noch verfügbaren Anfangsbestand unterschreiten.
 - **Apple** zahlt alle Währungen gesammelt zu eigenen Kursen. Die Abweichung legt Haben als Umsatz „Kursdifferenz“ an und bucht sie als Kursertrag (SKR03 2660, SKR04 4840) bzw. Kursaufwand (SKR03 2150, SKR04 6880). Eine Abweichung über 10 % nimmt Haben nicht an; dann fehlt meist ein Monat in der Auswahl, oder es ist einer zu viel. Fehlt für einen gewählten Monat noch ein Umrechnungskurs, trage ihn unter **Einstellungen › Fremdwährung** ein und rufe die Berichte erneut ab.
@@ -221,16 +221,16 @@ PayPal, Stripe und eBay ruft Haben über deren Schnittstelle ab. Verbunden wird 
 
 Danach steht die Verbindung als Zeile unter **Einstellungen › Bank**: der Pfeil (**Jetzt abrufen**) holt die Umsätze sofort, **⋯ › Bearbeiten …** ändert Zugang und Einstellungen, **⋯ › Verbindung entfernen** löscht den Zugang. Übernommene Umsätze bleiben im Konto stehen. Schlägt ein Abruf fehl, steht **Zugang ändern** an der Zeile und im Hinweis unter den Kacheln.
 
-Jeder Abruf steht danach im [Abrufprotokoll](bank.md#verbindungen), auch wenn er nichts Neues fand.
+Jeder Abruf steht danach im [Abrufprotokoll](bank-konten.md#verbindungen), auch wenn er nichts Neues fand.
 
 Zugangsdaten aller Anbieter liegen verschlüsselt in der Datenbank. Schon Übernommenes erkennt Haben bei jedem Abruf wieder.
 
-Liefert ein Anbieter eine übernommene Bewegung mit anderem Betrag, Tag oder anderer Art, nimmt Haben den Abruf nicht an und zeigt den Konflikt zum Klären, mit denselben zwei Wegen wie beim [Bankabruf](bank.md#konflikt-klären). Eine Art, die Haben nicht einordnet, übernimmt es mit Hinweis; der Zeitraum gilt dann nicht als vollständig abgerufen.
+Liefert ein Anbieter eine übernommene Bewegung mit anderem Betrag, Tag oder anderer Art, nimmt Haben den Abruf nicht an und zeigt den Konflikt zum Klären, mit denselben zwei Wegen wie beim [Bankabruf](bank-abruf.md#konflikt-klären). Eine Art, die Haben nicht einordnet, übernimmt es mit Hinweis; der Zeitraum gilt dann nicht als vollständig abgerufen.
 
 Welches Konto in Haben eine Verbindung füllt:
 
 - Mehrere Verbindungen beim selben Anbieter gehen, etwa zwei Stripe-Konten; jede schreibt in ihr eigenes Konto.
-- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus. [Testdaten von Stripe](#stripe-testschlüssel) nehmen nie ein freies Konto.
+- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank-konto-entfernen.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus. [Testdaten von Stripe](#stripe-testschlüssel) nehmen nie ein freies Konto.
 - Nach dem ersten Abruf schreibt dasselbe Konto beim Anbieter immer in dasselbe Konto in Haben, auch nach Entfernen und neu Verbinden.
 - Haben sieht neun Verrechnungskonten für Zahlungsdienstleister vor, über alle Anbieter zusammen; sind alle vergeben, lehnt Haben eine Verbindung ab, die ein neues Konto braucht. Ein ausgeschlossenes Konto behält seines, ein privates braucht keines.
 
@@ -276,7 +276,7 @@ Statt des Aktivitätenexports (CSV) kann Haben die Umsätze von PayPal selbst ab
 
 **Grenzen:**
 
-- **CSV und Abruf:** Bei Überschneidungen zeigt Haben Umsätze mit derselben PayPal-Kennung und demselben Betrag als [mögliche Dubletten](bank.md#dubletten). Vermeide das, indem du **Abruf ab** auf den Tag nach dem letzten Tag des Exports stellst.
+- **CSV und Abruf:** Bei Überschneidungen zeigt Haben Umsätze mit derselben PayPal-Kennung und demselben Betrag als [mögliche Dubletten](bank-dubletten.md#dubletten). Vermeide das, indem du **Abruf ab** auf den Tag nach dem letzten Tag des Exports stellst.
 - **Tag:** Der Export nennt den Tag der Fertigstellung, der Abruf den Beginn der Transaktion; bei verzögerten Zahlungen wie einer Lastschrift weichen sie ab.
 - **Nur Euro:** Andere Währungen meldet Haben und übernimmt sie nicht.
 - **Kein Saldo:** Was vor **Abruf ab** im Guthaben lag, trägst du als Anfangsbestand ein (siehe [Saldo und Anfangsbestand](#saldo-und-anfangsbestand)).
@@ -300,9 +300,9 @@ Statt der Monatsabrechnung kann Haben den Zahlungsverlauf von Etsy Payments selb
 
 Danach steht in der Karte „Verbunden mit“ und der Name des Shops. Gibt es noch kein Etsy-Konto, legt Haben eines mit dem Namen „Etsy“ an.
 
-Nach dem ersten Abruf schreibt ein Shop immer in dasselbe Konto. Ist es beim neuen Verbinden [ausgeschlossen](bank.md#fremdes-konto-ausschließen), nimmst du es zuerst wieder auf; ist es ein [Privatkonto](#privat-genutztes-konto), stellst du den Zweck zuerst auf „Zahlungsdienstleister“.
+Nach dem ersten Abruf schreibt ein Shop immer in dasselbe Konto. Ist es beim neuen Verbinden [ausgeschlossen](bank-konto-entfernen.md#fremdes-konto-ausschließen), nimmst du es zuerst wieder auf; ist es ein [Privatkonto](#privat-genutztes-konto), stellst du den Zweck zuerst auf „Zahlungsdienstleister“.
 
-Zwischen zwei Abrufen meldet die Kachel des Kontos [auf der Bankseite](bank.md#konten-und-verbindungen) kein „Veraltet“: Der Stand ist der letzte Abruf ohne Fehler, und die Frist ist der gewählte Rhythmus plus sieben Tage (stündlich und täglich 8, wöchentlich 14, monatlich 38 Tage). Schlägt der Abruf fehl, steht dort „Fehlgeschlagen“, und **Zur Verbindung** führt zur Karte **Etsy Payments** unter **Einstellungen › Bank**.
+Zwischen zwei Abrufen meldet die Kachel des Kontos [auf der Bankseite](bank-konten.md) kein „Veraltet“: Der Stand ist der letzte Abruf ohne Fehler, und die Frist ist der gewählte Rhythmus plus sieben Tage (stündlich und täglich 8, wöchentlich 14, monatlich 38 Tage). Schlägt der Abruf fehl, steht dort „Fehlgeschlagen“, und **Zur Verbindung** führt zur Karte **Etsy Payments** unter **Einstellungen › Bank**.
 
 **Trennen** hebt die Verbindung auf und behält den Schlüssel, **Zugang entfernen** löscht beides.
 
@@ -337,7 +337,7 @@ Statt des CSV-Exports „Balance history“ kann Haben die Umsätze von Stripe s
 
 **Metadaten im Verwendungszweck:** Legt dein Shop eigene Angaben (Metadaten) an der Zahlung ab, kannst du ihre Schlüssel im Feld **Metadaten im Verwendungszweck** eintragen, durch Komma getrennt, etwa `invoice_number` (beim Schritt **Zugang** oder später unter **⋯ › Bearbeiten …**).
 
-- Ihre Werte ersetzen bei Zahlungen, Erstattungen und Streitfällen den Verwendungszweck neuer Umsätze, zum Beispiel „RE-2026-0117“. Ist darunter die Rechnungs- oder Bestellnummer, zählt sie bei den [Vorschlägen](bank.md#vorschläge).
+- Ihre Werte ersetzen bei Zahlungen, Erstattungen und Streitfällen den Verwendungszweck neuer Umsätze, zum Beispiel „RE-2026-0117“. Ist darunter die Rechnungs- oder Bestellnummer, zählt sie bei den [Vorschlägen](bank-vorschlaege.md).
 - Haben liest die Metadaten der Zahlung (Charge). Was dein Shop nur an der Checkout-Sitzung setzt, muss er zusätzlich als `payment_intent_data.metadata` mitgeben ([Stripe: Metadaten](https://docs.stripe.com/metadata)).
 - Ohne Eintrag oder ohne Wert gilt der Zweck des Exports, ebenso bei Auszahlungen, Gebühren und Transfers.
 - Wähle nur, was dort dauerhaft stehen darf, denn Bankumsätze lassen sich nicht ändern.
@@ -378,7 +378,7 @@ Haben prüft den Zugang beim Speichern und nennt, wenn Amazon ihn ablehnt oder d
 
 **Automatischer Abruf:** Im Abschnitt **Amazon-Abrechnungen** stellst du ein, ob Haben **täglich** (Vorgabe), **wöchentlich** oder **alle 14 Tage** nachsieht, und ab welcher Stunde. Der Zeitplan ist nach dem Einrichten **aus**; erst **Zeitplan aktiv** schaltet ihn ein. Amazon erzeugt die Reports selbst; anfordern lässt sich keiner. Der Abschnitt zeigt letzten und nächsten Abruf sowie den letzten Fehler.
 
-Bei eingeschaltetem Zeitplan meldet die Kachel des Kontos [auf der Bankseite](bank.md#konten-und-verbindungen) kein „Veraltet“, bis das Intervall plus sieben Tage ohne gelungene Prüfung vergangen sind (täglich 8, wöchentlich 14, alle 14 Tage 21 Tage); eine Prüfung ohne neue Abrechnung zählt mit, ein Fehler nicht. Bei ausgeschaltetem Zeitplan gilt die Frist von sieben Tagen, und **Zur Verbindung** führt hierher.
+Bei eingeschaltetem Zeitplan meldet die Kachel des Kontos [auf der Bankseite](bank-konten.md) kein „Veraltet“, bis das Intervall plus sieben Tage ohne gelungene Prüfung vergangen sind (täglich 8, wöchentlich 14, alle 14 Tage 21 Tage); eine Prüfung ohne neue Abrechnung zählt mit, ein Fehler nicht. Bei ausgeschaltetem Zeitplan gilt die Frist von sieben Tagen, und **Zur Verbindung** führt hierher.
 
 **Was ein Abruf tut:**
 
