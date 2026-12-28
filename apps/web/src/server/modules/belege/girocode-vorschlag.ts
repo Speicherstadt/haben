@@ -60,10 +60,13 @@ export async function girocodeVorschlag(doc: Document) {
   const gelesen = quelle?.lieferantIban;
   const iban = typeof gelesen === "string" ? compactIban(gelesen) : "";
   const gesamt = lautBelegGelesen(quelle)?.gesamt;
-  const andererBetrag =
-    code.amount !== null && (doc.currency !== "EUR" || [gesamt, doc.statedGross, doc.gross || null].some((wert) => wert != null && wert !== code.amount));
-  // Auch nach einer Korrektur kann allein die ursprüngliche KI-Auslesung widersprechen.
+  // Auch nach einer Korrektur kann allein die ursprüngliche KI-Auslesung widersprechen, etwa 119 USD statt 119 EUR.
   const waehrung = typeof quelle?.waehrung === "string" ? ausgeleseneWaehrung(quelle.waehrung) : "";
-  const kiBetrag = code.amount !== null && gesamt != null && gesamt !== code.amount && /^[A-Z]{3}$/.test(waehrung) ? belegbetrag(waehrung)(gesamt) : null;
+  const waehrungLesbar = /^[A-Z]{3}$/.test(waehrung);
+  const auslesungWeichtAb = code.amount !== null && gesamt != null && (gesamt !== code.amount || (waehrungLesbar && waehrung !== "EUR"));
+  const kiBetrag = auslesungWeichtAb && waehrungLesbar ? belegbetrag(waehrung)(gesamt) : null;
+  const andererBetrag =
+    auslesungWeichtAb ||
+    (code.amount !== null && (doc.currency !== "EUR" || [doc.statedGross, doc.gross || null].some((wert) => wert != null && wert !== code.amount)));
   return { ...code, andereIban: iban && iban !== code.iban ? iban : null, andererBetrag, kiBetrag };
 }
