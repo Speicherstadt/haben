@@ -102,6 +102,9 @@ describe.skipIf(!testDatabaseUrl)("Treffer der Kontaktsuche (#1051, Postgres)", 
       expect(namen((await suche.searchContacts(ende)).hits), ende).toEqual(["Nordwerk Software GmbH"]);
       expect(namen(await contacts.listContacts(false, undefined, ende)), ende).toEqual(["Nordwerk Software GmbH"]);
     }
+    // Nur die bevorzugte IBAN, ohne Liste der Bankverbindungen
+    await sql`update contacts set iban = 'DE75512108001245126199' where name = 'Rheinpixel GmbH'`;
+    expect(namen((await suche.searchContacts("6199")).hits)).toEqual(["Rheinpixel GmbH"]);
     expect((await suche.searchContacts("4711")).hits).toEqual([]);
   });
 });
