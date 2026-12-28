@@ -67,6 +67,7 @@ const VERTRIEB = [
   "invoice-attachments.ts:removeInvoiceAttachmentFn",
   "invoice-attachments.ts:uploadInvoiceAttachments",
   "invoice-mail.ts:cancelPlannedMail",
+  "invoice-mail.ts:dismissUndeliveredMail",
   "invoice-mail.ts:getMailDraft",
   "invoice-mail.ts:getScheduleDraft",
   "invoice-mail.ts:planDocumentMail",
