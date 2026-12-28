@@ -31,8 +31,7 @@ export function timestamp(value: string): string | null {
 
 /**
  * Zeitraum des Kopfes, wenn er über das Wirtschaftsjahr ab „WJ-Beginn“ hinausreicht, sonst null. DATEV verlangt je Stapel
- * ein Wirtschaftsjahr (DATEV-Format, Buchungsstapel, Kopfzeile „Datum vom“/„Datum bis“); BuchhaltungsButler exportiert
- * trotzdem mehrere Jahre in einem Stapel; das Jahr eines Belegdatums TTMM steht dann nur fest, wenn belegdatenMitJahr es findet.
+ * ein Wirtschaftsjahr (DATEV-Format, Buchungsstapel, Kopfzeile „Datum vom“/„Datum bis“).
  */
 export function ueberWirtschaftsjahr(header: DatevHeader): string | null {
   const { dateFrom, dateTo, fiscalYearStart } = header;

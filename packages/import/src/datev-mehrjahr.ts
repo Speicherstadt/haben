@@ -2,10 +2,7 @@ import { addDays, kalenderjahr, stichtagVerschoben } from "@haben/core";
 import { isoDate, resolveDate, ueberWirtschaftsjahr } from "./datev-datum.ts";
 import type { DatevBooking, DatevHeader, DatevStack } from "./datev.ts";
 
-/*
- * BuchhaltungsButler exportiert mehrere Wirtschaftsjahre in einem Buchungsstapel, das Belegdatum steht darin nur als TTMM.
- * Das Jahr folgt aus der Reihenfolge der Zeilen (nach Datum sortiert), aber nur, wenn alles zusammenpasst.
- */
+/* BuchhaltungsButler exportiert mehrere Wirtschaftsjahre in einem Buchungsstapel, das Belegdatum steht darin nur als TTMM */
 
 interface Datumsangaben {
   line: number;
@@ -57,10 +54,7 @@ function belegdatenMitJahr(zeilen: Datumsangaben[], header: DatevHeader): { date
   return { daten };
 }
 
-/**
- * Belegdatum je Zeile. Reicht der Stapel über ein Wirtschaftsjahr hinaus, kommt das Jahr aus der Reihenfolge der Zeilen
- * (`mehrereJahre`); steht es nicht fest, lehnt resolveDate die erste Zeile ohne Jahr ab.
- */
+/** Belegdatum je Zeile; steht das Jahr nicht fest, lehnt resolveDate die erste Zeile ohne Jahr ab */
 export function belegdatumLeser(zeilen: Datumsangaben[], header: DatevHeader, mehrereJahre: boolean, warnings: string[]) {
   const ohneJahr = zeilen.some((z) => z.datum.length <= 4);
   const ergebnis = mehrereJahre && ohneJahr && ueberWirtschaftsjahr(header) ? belegdatenMitJahr(zeilen, header) : { grund: "" };

@@ -15,13 +15,16 @@ import { type DatevRcBuchung, datevRcBuchung, rcGrundstueck } from "./datev-rc.t
  * Steuerschlüssel, aus dem die Voranmeldung ihre Kennzahl nimmt (journal-kennzahlen.ts in @haben/core).
  */
 
+/** Fall des § 13b je Buchung (externalId), Schlüssel (ohne führende Nullen) oder Automatikkonto, in dieser Reihenfolge; sonst gilt der Vorschlag */
+export interface DatevRcFaelle {
+  buchungen?: Record<string, ReverseChargeIn>;
+  schluessel?: Record<string, ReverseChargeIn>;
+  konten?: Record<string, ReverseChargeIn>;
+}
+
 export interface DatevJournalOptionen {
   kontenrahmen: Kontenrahmen;
-  /**
-   * Fall je Buchung (externalId), § 13b-Schlüssel (ohne führende Nullen) oder Automatikkonto, in dieser Reihenfolge; sonst
-   * gilt der Vorschlag aus dem Stapel (datev-rc.ts).
-   */
-  rc?: { buchungen?: Record<string, ReverseChargeIn>; schluessel?: Record<string, ReverseChargeIn>; konten?: Record<string, ReverseChargeIn> };
+  rc?: DatevRcFaelle;
   /** Kennung je Buchung, wenn der Aufrufer sie vergibt; sonst datevKennungen */
   kennungen?: ReadonlyMap<DatevBooking, string>;
   /** Stornierte Buchung je Generalumkehr, wenn sie in einem anderen Stapel der Auswahl stehen kann; sonst aus diesem Stapel */
@@ -207,7 +210,7 @@ function journalBuchung(
   };
 }
 
-const mitFall = (b: Omit<DatevRcBuchung, "fall">, angaben: DatevJournalOptionen["rc"]): DatevRcBuchung => ({
+const mitFall = (b: Omit<DatevRcBuchung, "fall">, angaben: DatevRcFaelle | undefined): DatevRcBuchung => ({
   ...b,
   fall: angabe(angaben?.buchungen, b.externalId) ?? angabe(b.womit.art === "schluessel" ? angaben?.schluessel : angaben?.konten, b.womit.wert) ?? b.vorschlag,
 });

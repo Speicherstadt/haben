@@ -30,7 +30,6 @@ export function useDatevJournal(rechnen: (faelle: Record<string, ReverseChargeIn
     setVeraltet(false);
     action.setNotice(null);
   }
-  /** `ueberKnopf`: Der Knopf verschwindet mit dem Rechnen, danach geht der Fokus auf die Zahlen */
   function starte({ ueberKnopf = false } = {}) {
     setAktiv(true);
     setFokus(ueberKnopf);

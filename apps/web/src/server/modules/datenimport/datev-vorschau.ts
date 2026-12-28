@@ -18,8 +18,8 @@ import { computeVatFigures, vatFiguresContext, type VatFigures } from "../umsatz
 import type { ExternalJournal } from "./external-schema.ts";
 
 /*
- * Zahlen und Hinweise nach dem Buchen eines DATEV-Stapels, aus dem Journal derselben Transaktion gelesen: So rechnet die
- * Vorschau mit genau den Zeilen, die gebucht werden, und mit dem Vortrag und den Buchungen, die schon da sind.
+ * Zahlen und Hinweise nach dem Buchen eines DATEV-Stapels, aus dem Journal derselben Transaktion gelesen: So zählen auch der
+ * Vortrag und die Buchungen, die schon da sind.
  */
 
 export interface GeschaeftsjahrZahlen {

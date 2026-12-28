@@ -41,16 +41,9 @@ export async function archivJournalStand(): Promise<ArchivJahr[]> {
       .where(sql`${x.kind} = 'journal' and ${x.payload}->'evidence' ? 'datev'`)
       .groupBy(e.date),
   ]);
-  const jeJahr = (zeilen: { date: string; n: number }[]) => {
-    const summen = new Map<number, number>();
-    for (const { date, n } of zeilen) {
-      const jahr = wirtschaftsjahrNummer(date, wirtschaftsjahrBeginn);
-      summen.set(jahr, (summen.get(jahr) ?? 0) + n);
-    }
-    return summen;
-  };
-  const imJournal = jeJahr(gebucht);
-  return [...jeJahr(tage)].sort(([a], [b]) => a - b).map(([jahr, buchungen]) => ({ jahr, buchungen, gebucht: imJournal.get(jahr) ?? 0 }));
+  const jahrVon = (date: string) => wirtschaftsjahrNummer(date, wirtschaftsjahrBeginn);
+  const imJournal = jeJahr(gebucht, jahrVon);
+  return [...jeJahr(tage, jahrVon)].sort(([a], [b]) => a - b).map(([jahr, buchungen]) => ({ jahr, buchungen, gebucht: imJournal.get(jahr) ?? 0 }));
 }
 
 export const archivJournalVorschau = async (actor: string, jahre: number[], faelle: JournalFaelle) => journalVorschau(actor, await auswahl(jahre), faelle);
@@ -134,8 +127,9 @@ const ohneVorjahr = (company: Company, letztes: number, ungebucht: readonly numb
     : [];
 
 function hinweise(company: Company, { ausgelassen, kostenstellen }: DatevPakete, jahrVon: (date: string) => number): string[] {
-  const vortrag = jeJahr(ausgelassen.filter((a) => a.art === "vortrag").map((a) => jahrVon(a.buchung.date)));
-  const ohneBetrag = jeJahr(ausgelassen.filter((a) => a.art === "betrag0").map((a) => kalenderjahr(a.buchung.date)));
+  const tageVon = (art: "vortrag" | "betrag0") => ausgelassen.filter((a) => a.art === art).map((a) => ({ date: a.buchung.date, n: 1 }));
+  const vortrag = jeJahr(tageVon("vortrag"), jahrVon);
+  const ohneBetrag = jeJahr(tageVon("betrag0"), kalenderjahr);
   return [
     ...[...vortrag].map(([jahr, n]) =>
       gewinnermittlungImJahr(company, jahr) === "bilanz"
@@ -153,8 +147,8 @@ function hinweise(company: Company, { ausgelassen, kostenstellen }: DatevPakete,
 
 const anzahl = (n: number, einzahl: string, mehrzahl: string) => `${n} ${n === 1 ? einzahl : mehrzahl}`;
 
-function jeJahr(jahre: readonly number[]): Map<number, number> {
+function jeJahr(tage: readonly { date: string; n: number }[], jahrVon: (date: string) => number): Map<number, number> {
   const summen = new Map<number, number>();
-  for (const jahr of jahre) summen.set(jahr, (summen.get(jahr) ?? 0) + 1);
+  for (const { date, n } of tage) summen.set(jahrVon(date), (summen.get(jahrVon(date)) ?? 0) + n);
   return summen;
 }

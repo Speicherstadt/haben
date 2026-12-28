@@ -6,8 +6,6 @@ import { type JournalAuswahl, journalBuchenVorbereiten, type JournalFaelle, jour
 import { stapelLesen } from "./datev-paket.ts";
 import { ExternalImportError } from "./external-validation.ts";
 
-/* BuchhaltungsButler-Export in einem Schritt archivieren und buchen; das Buchen selbst ist für alle Stapel gleich (datev-journal.ts) */
-
 /** Quellname im Journal, derselbe wie `--quelle` in docs/belegimport.md */
 export const BHB_QUELLE = "BuchhaltungsButler";
 

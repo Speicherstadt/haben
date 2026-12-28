@@ -21,7 +21,15 @@ export {
 export { stapelJeWirtschaftsjahr, type DatevJahresstapel } from "./datev-mehrjahr.ts";
 export { datevSachkontenSalden, datevSalden, hasOpeningBalances, type DatevSaldenBooking, type DatevSaldo } from "./datev-salden.ts";
 export { datevSteuerHinweise } from "./datev-steuer.ts";
-export { datevJournal, datevKennungen, rcWomit, type DatevJournal, type DatevJournalBuchung } from "./datev-journal.ts";
+export {
+  datevJournal,
+  datevKennungen,
+  rcWomit,
+  type DatevJournal,
+  type DatevJournalBuchung,
+  type DatevJournalOptionen,
+  type DatevRcFaelle,
+} from "./datev-journal.ts";
 export { type DatevProblem, problemText } from "./datev-journal-problem.ts";
 export { datevFelder, generalumkehrOriginale, istGeneralumkehr, stornierteFelder } from "./datev-generalumkehr.ts";
 export { datevBuchungAusArchiv } from "./datev-archiv.ts";

@@ -1,10 +1,12 @@
-import { istReverseChargeIn, kalenderjahr, type Kontenrahmen, type ReverseChargeIn } from "@haben/core";
+import { istReverseChargeIn, kalenderjahr, type Kontenrahmen } from "@haben/core";
 import {
   DatevParseError,
   datevJournal,
   type DatevJournal,
+  type DatevJournalOptionen,
   datevKennungen,
   type DatevRcBuchung,
+  type DatevRcFaelle,
   type DatevStack,
   generalumkehrOriginale,
   parseDatevBuchungsstapel,
@@ -13,13 +15,6 @@ import {
 } from "@haben/import";
 import type { ExternalImport } from "./external-schema.ts";
 import { ExternalImportError } from "./external-validation.ts";
-
-/** Fall des § 13b je Buchung (externalId), je Schlüssel und je Automatikkonto, in dieser Reihenfolge; sonst gilt der Vorschlag */
-export interface RcFaelle {
-  buchungen?: Record<string, ReverseChargeIn>;
-  schluessel?: Record<string, ReverseChargeIn>;
-  konten?: Record<string, ReverseChargeIn>;
-}
 
 export interface DatevPaket {
   paket: ExternalImport;
@@ -37,24 +32,16 @@ const MAX_JAHRE = 20;
 const HOECHSTENS = 20;
 
 /** Ein Stapel der Auswahl, Buchungen und Kennungen aus einer Quelle */
-export interface StapelTeil {
+export interface StapelTeil extends Pick<DatevJournalOptionen, "kennungen" | "archivdatei"> {
   stack: DatevStack;
   quelle: string;
-  /** Ohne Angabe wie bei BuchhaltungsButler und der Befehlszeile (datevKennungen) */
-  kennungen?: ReadonlyMap<DatevStack["bookings"][number], string>;
-  /** Datei im Archiv, wenn die Kennungen nur Zeilen nennen */
-  archivdatei?: { datei: string; sha256: string };
 }
 
-export interface PaketOptionen {
-  rc?: RcFaelle;
+export interface PaketOptionen extends Pick<DatevJournalOptionen, "rc" | "ausArchiv" | "vortragWeglassen" | "vorjahrImArchiv"> {
   /** Gilt, wenn die Kopfzeile keinen nennt (BuchhaltungsButler lässt das Feld leer); das Anwenden prüft ihn gegen die Firmendaten */
   kontenrahmen?: string;
   /** Kontenrahmen aus den Firmendaten: Weicht der Stapel ab, steht das unter den Problemen */
   firma?: Kontenrahmen;
-  ausArchiv?: boolean;
-  vortragWeglassen?: (b: DatevStack["bookings"][number]) => boolean;
-  vorjahrImArchiv?: (b: DatevStack["bookings"][number]) => boolean;
 }
 
 export interface DatevPakete extends Omit<DatevJournal, "entries"> {
@@ -98,7 +85,7 @@ export function anzahlPruefen(n: number, ausArchiv = false): void {
 }
 
 /** Ein Stapel als Paket, für die Befehlszeile: Probleme lehnen ihn ab */
-export function datevPaket(bytes: Uint8Array, quelle: string, rc: RcFaelle = {}, kontenrahmen?: string): DatevPaket {
+export function datevPaket(bytes: Uint8Array, quelle: string, rc: DatevRcFaelle = {}, kontenrahmen?: string): DatevPaket {
   const { pakete, rc: rcBuchungen, probleme } = datevPakete([{ stack: stapelLesen(bytes), quelle }], { rc, kontenrahmen });
   if (probleme.length > 0) throw new ExternalImportError(`Der Stapel lässt sich so nicht buchen:\n${gekuerzt(probleme.map(problemText))}`);
   return { paket: pakete[0]!, rc: rcBuchungen };
@@ -135,17 +122,15 @@ export function stapelLesen(bytes: Uint8Array) {
 }
 
 /** `--rc` der Befehlszeile: je Schlüssel (`511=drittland`), je Automatikkonto (`konto:3125=drittland`) oder je Buchung (`2026/840=eu`) */
-export function rcAngaben(angaben: readonly string[]): RcFaelle {
-  const schluessel: Record<string, ReverseChargeIn> = {};
-  const buchungen: Record<string, ReverseChargeIn> = {};
-  const konten: Record<string, ReverseChargeIn> = {};
+export function rcAngaben(angaben: readonly string[]): DatevRcFaelle {
+  const faelle: Required<DatevRcFaelle> = { schluessel: {}, buchungen: {}, konten: {} };
   for (const angabe of angaben.flatMap((a) => a.split(","))) {
     const [ziel, fall] = angabe.trim().split("=");
     if (!ziel || !istReverseChargeIn(fall))
       throw new ExternalImportError(`--rc „${angabe}“: erwartet Schlüssel, konto:Konto oder Jahr/Buchung, dann =eu, =drittland oder =bau.`);
-    if (ziel.startsWith("konto:")) konten[ziel.slice(6)] = fall;
-    else if (ziel.includes("/")) buchungen[ziel] = fall;
-    else schluessel[ziel.replace(/^0+/, "")] = fall;
+    if (ziel.startsWith("konto:")) faelle.konten[ziel.slice(6)] = fall;
+    else if (ziel.includes("/")) faelle.buchungen[ziel] = fall;
+    else faelle.schluessel[ziel.replace(/^0+/, "")] = fall;
   }
-  return { schluessel, buchungen, konten };
+  return faelle;
 }

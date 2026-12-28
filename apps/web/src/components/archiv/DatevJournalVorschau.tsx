@@ -189,12 +189,8 @@ export function ProblemeTabelle({ probleme, gesamt, fokus }: { probleme: Problem
   );
 }
 
-/** `fokus`: Der Knopf, der gerechnet hat, ist weg; der Fokus geht auf die Überschrift der Zahlen */
 export function JournalZahlen({ ergebnis, fokus }: { ergebnis: JournalErgebnis; fokus: boolean }) {
-  const ueberschrift = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (fokus) ueberschrift.current?.focus();
-  }, [fokus]);
+  const ueberschrift = useFokusBeimErscheinen(fokus);
   return (
     <section className="stack" aria-labelledby="datev-zahlen-heading">
       <h3 id="datev-zahlen-heading" ref={ueberschrift} tabIndex={-1} style={{ margin: 0 }}>
