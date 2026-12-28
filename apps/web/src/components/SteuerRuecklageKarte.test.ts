@@ -147,6 +147,7 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     const beispiel = { gewerbe, gewinn: 6_000_000 };
     for (const rolle of ["inhaber", "steuerberatung"]) {
       const t = text(beispiel, rolle);
+      expect(t).toContain("Vorauszahlungen 2026 für Einkommensteuer, Soli und Kirchensteuer");
       expect(t).toContain("Gewerbesteuer (Hebesatz 410 %) 5.092,20 €");
       expect(t).toContain("Gezahlte Gewerbesteuer-Vorauszahlungen -3.000,00 €");
       expect(t).toContain("Noch für die Gewerbesteuer 2.092,20 €");
@@ -156,7 +157,10 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
       expect(t).not.toContain("Gewerbesteuer ist nicht eingerechnet");
     }
     expect(html(beispiel, "steuerberatung")).not.toMatch(/<form|<input|href=/);
-    expect(text({ gewerbe: { ...gewerbe, vorgeschlagen: true } })).toContain("aus dem Vorjahr");
+    const vorschlag = { gewerbe: { ...gewerbe, vorgeschlagen: true } };
+    expect(text(vorschlag)).toContain("Prüfe Hebesatz und Gewerbeverlust in der Jahreserklärung.");
+    expect(text(vorschlag, "steuerberatung")).toContain("Vorschlag aus dem Vorjahr");
+    expect(text(vorschlag, "steuerberatung")).not.toContain("Prüfe Hebesatz");
     expect(text({ gewerbe: { ...gewerbe, gezahlt: 600_000 } })).toContain("Noch für die Gewerbesteuer 0,00 €");
     expect(text()).not.toMatch(/Gewerbesteuer|§ 35 EStG/);
   });
@@ -173,6 +177,14 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
       expect(text({ gewerbe })).not.toContain("Noch für die Gewerbesteuer");
       expect(text({ gewerbe })).toContain("Zurückzulegen 7.900,00 €");
     }
+  });
+
+  it.each(["ohneHebesatz", "mehrereBetriebe"] as const)("kennzeichnet Ergebnis und Ansage ohne Gewerbesteuer bei %s", (gewerbe) => {
+    const gedeckt = { gewerbe, vorhanden: 790_000 };
+    expect(text(gedeckt)).toContain("Gedeckt (ohne Gewerbesteuer)");
+    expect(text({ gewerbe })).toContain("Es fehlen 900,00 € (ohne Gewerbesteuer)");
+    expect(ruecklageMeldung(3_000, bericht(gedeckt))).toBe("Prozentsatz gespeichert. Gedeckt (ohne Gewerbesteuer).");
+    expect(ruecklageMeldung(3_000, bericht({ gewerbe, vorhanden: null }))).toContain("(ohne Gewerbesteuer)");
   });
 
   it("nennt die befreiten Monate vor dem laufenden Zeitraum", () => {
