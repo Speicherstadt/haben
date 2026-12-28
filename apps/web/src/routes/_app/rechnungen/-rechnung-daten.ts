@@ -11,7 +11,7 @@ export const versendet = (mails: Detail["mails"]) => mails.some((m) => m.kind ==
 
 /**
  * Ob die Rechnung schon beim Kunden ist: per E-Mail aus Haben versendet, beim Umzug als offener Posten übernommen
- * (docs/rechnungen.md, Übernommene Rechnungen) oder von einem anderen Programm ausgestellt, das sie selbst verschickt
+ * (docs/rechnungen-fremdsystem.md, Übernommene Rechnungen) oder von einem anderen Programm ausgestellt, das sie selbst verschickt
  * (Ausgangsrechnung hochladen, `external_source` „fremdsystem“)
  */
 export const beimKunden = ({ mails, invoice }: Pick<Detail, "mails" | "invoice">) =>

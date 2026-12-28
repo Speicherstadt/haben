@@ -67,7 +67,7 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 
 Ein Beispiel: Software für 588 € im Jahr verlängert sich jeden Mai um 12 Monate, die Kündigungsfrist beträgt drei Monate. Die Kündigung muss also bis zum 31. Januar beim Anbieter sein.
 
-Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege-dauerbelege.md) oder an der [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) unter **Laufzeit und Kündigung** ein, was im Vertrag steht:
+Damit Haben daran erinnert, trägst du am [Dauerbeleg](belege-dauerbelege.md) oder an der [wiederkehrenden Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen) unter **Laufzeit und Kündigung** ein, was im Vertrag steht:
 
 | Feld | Beispiel | Bedeutung |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 - einmal, wenn eine Frist überfällig ist, außer bei Einspruchsfristen und reinen Hinweisen wie den Einkommensteuer-Vorauszahlungen,
 - morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail, [Vertragsfristen](#vertragsfristen) in einem eigenen Abschnitt.
 
-Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte.md#ust-idnr-beim-bzst-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
+Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte-ust-idnr.md#ust-idnr-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 
 Ebenso steht ein Kontoabruf über Enable Banking, FinTS oder Vivid in der Mail, der seit zwei Tagen fehlschlägt, und gleich einer, für den die Bank eine TAN verlangt. Die Mail nennt Bank und Status, den Grund das [Abrufprotokoll](bank-konten.md#verbindungen) unter **Einstellungen › Bank**. Jede Störung meldet Haben einmal, und noch einmal, wenn es danach ohne dich nicht weitergeht, etwa weil die Bank eine TAN verlangt. Nach einem gelungenen Abruf zählt die nächste als neue.
 

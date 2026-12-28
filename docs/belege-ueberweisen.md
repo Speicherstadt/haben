@@ -25,13 +25,13 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 
 | Angabe | Woher |
 | --- | --- |
-| Empfänger | Kontoinhaber der [Bankverbindung](kontakte.md#bankverbindungen), sonst der Lieferant am Beleg |
-| IBAN | [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten oder die am Beleg bestätigte (siehe unten) |
+| Empfänger | Kontoinhaber der [Bankverbindung](kontakte-bankdaten.md#bankverbindungen), sonst der Lieferant am Beleg |
+| IBAN | [Bankverbindung](kontakte-bankdaten.md#bankverbindungen) des Lieferanten oder die am Beleg bestätigte (siehe unten) |
 | Betrag | Offener Betrag, mit Skonto abzüglich Skonto |
 | Verwendungszweck | Rechnungsnummer des Lieferanten, ohne Nummer „Rechnung vom …“ |
 | Auftraggeber | Kontoinhaber aus den Firmendaten, sonst der Firmenname |
 
-- **IBAN:** in der Regel die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten (als **Lieferant** aus den Kontakten gewählt).
+- **IBAN:** in der Regel die bevorzugte [Bankverbindung](kontakte-bankdaten.md#bankverbindungen) des Lieferanten (als **Lieferant** aus den Kontakten gewählt).
 - **Andere Bankverbindung:** Eine andere seiner Bankverbindungen gilt, wenn du sie am Beleg [gewählt hast](belege-iban.md#andere-bankverbindung-für-einen-beleg) oder die E-Rechnung sie nennt. Deine Wahl geht vor.
 - **Kontakt ohne IBAN:** die am Beleg bestätigte aus der E-Rechnung (BT-84).
 - **E-Rechnung weicht ab:** die [am Beleg entschiedene](belege-iban.md#abweichende-iban-in-der-e-rechnung).
@@ -54,7 +54,7 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 
 Nicht überweisen kann Haben einen Beleg:
 
-- ohne IBAN oder mit ungültiger IBAN: Trag sie im [Kontakt](kontakte.md) des Lieferanten ein und wähl ihn am Beleg,
+- ohne IBAN oder mit ungültiger IBAN: Trag sie im [Kontakt](kontakte-bankdaten.md#bankverbindungen) des Lieferanten ein und wähl ihn am Beleg,
 - mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen): Solche Zahlungen gibst du direkt im Online-Banking ein,
 - ohne Lieferant oder in Fremdwährung,
 - solange über eine [abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) nicht entschieden ist.
@@ -77,7 +77,7 @@ Die [Liquiditätsvorschau](liquiditaet.md#skonto) nimmt dieselben Stufen, wenn d
 
 Einen einzelnen Beleg bezahlst du auch ohne Datei, etwa unterwegs vom Handy. Ist er gebucht, nicht storniert, über das Geschäftskonto zu bezahlen und noch offen, steht auf der Belegseite oben der Bereich **Zum Überweisen**, mit dem Betrag, wenn sich ein Code erzeugen lässt.
 
-1. Bereich aufklappen: Er zeigt einen [GiroCode](rechnungen-zahlung.md#girocode) (EPC-QR-Code nach EPC069-12, Version 002, wie auf deinen Rechnungen) und darunter dieselben Angaben zum Gegenlesen.
+1. Bereich aufklappen: Er zeigt einen [GiroCode](rechnungen-zahlungswege.md#girocode) (EPC-QR-Code nach EPC069-12, Version 002, wie auf deinen Rechnungen) und darunter dieselben Angaben zum Gegenlesen.
 2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag (vorgewählt) und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
 3. Code mit der Banking-App scannen: Sie liest Empfänger, IBAN, Betrag und Verwendungszweck. Prüfen und die Überweisung dort freigeben.
 4. Nach der Abbuchung schlägt der [Bankabgleich](bank.md) den Beleg vor, über Betrag, Rechnungsnummer, IBAN und Name ([Vorschläge](bank-vorschlaege.md)); einen Skonto-Rest buchst du dort als erhaltenes Skonto aus ([Rest ausbuchen](bank-skonto.md#rest-ausbuchen-skonto-und-forderungsausfall)).

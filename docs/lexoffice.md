@@ -89,7 +89,7 @@ Die Prüfungen „Belege und Rechnungen per API abgerufen“ und „Jeder Beleg 
 
 Füge den API-Schlüssel ein und klicke **Prüfen und speichern**; klappt das, steht der Firmenname aus Lexware Office da. Nach dem Umzug löschst du ihn mit **Schlüssel entfernen** und widerrufst ihn in Lexware Office. **Alles abrufen** holt dann:
 
-1. **Kontakte** mit Rolle (ohne Rolle als Kunde), Kunden- und Lieferantennummer, Rechnungsadresse, erster E-Mail-Adresse und USt-IdNr.; weitere Lieferadressen als [Lieferanschriften](kontakte.md#lieferanschriften). Archivierte Kontakte kommen archiviert an. Einen gleichnamigen Kontakt verknüpft Haben, ohne Lieferadressen dazuzunehmen.
+1. **Kontakte** mit Rolle (ohne Rolle als Kunde), Kunden- und Lieferantennummer, Rechnungsadresse, erster E-Mail-Adresse und USt-IdNr.; weitere Lieferadressen als [Lieferanschriften](kontakte-ansprechpartner.md#lieferanschriften). Archivierte Kontakte kommen archiviert an. Einen gleichnamigen Kontakt verknüpft Haben, ohne Lieferadressen dazuzunehmen.
 2. **Artikel** in den Artikelkatalog, archivierte archiviert. Einen Artikel mit gleicher Artikelnummer (ohne Nummer: gleicher Bezeichnung) verknüpft Haben, statt ihn zu ändern. Artikel mit unbekannter [Einheit](csv-import.md#artikel) oder anderem Steuersatz als 19, 7 und 0 % stehen bei den offenen Punkten.
 3. **Belegliste:** Ausgangsrechnungen, Gutschriften und Abschlagsrechnungen aus dem Rechnungsmodul sowie Einnahme- und Ausgabebelege samt Gutschriften aus der Buchhaltung, archiviert und nicht archiviert.
 4. **Belege und Dateien:** Details, Zahlungen, Original-PDF, bei E-Rechnungen das XML und bei Buchhaltungsbelegen alle Anhänge, dazu die Namen der Kategorien.

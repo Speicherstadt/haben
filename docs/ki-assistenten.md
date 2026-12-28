@@ -106,9 +106,9 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `fristen` | offene Steuerfristen und mit eigener Art die letzten Kündigungstage laufender [Verträge](fristen.md#vertragsfristen) und der Ablauf von Freigaben zum Kontoabruf, auf Wunsch auch Erledigtes der letzten 60 Tage |
 | `offene_posten` | offene Forderungen und Verbindlichkeiten mit Summen und Tagen über Fälligkeit |
 | `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten samt Link zur Quelle; `skonto` nimmt Verbindlichkeiten zum Skonto-Termin, `szenario` und `tage` rechnen daneben, dass [ein Kunde später zahlt](liquiditaet.md#szenario-kunde-zahlt-später), `ohnePlanposten` lässt [Planposten](liquiditaet.md#szenario-ohne-planposten) weg |
-| `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe, „nicht mahnen bis“ und dem überfälligen Teil, bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) nur die fehlenden Raten |
+| `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe, „nicht mahnen bis“ und dem überfälligen Teil, bei einer [Ratenzahlung](rechnungen-raten.md#ratenzahlung) nur die fehlenden Raten |
 | `rechnungen` | Ausgangsrechnungen, filterbar nach Status, Jahr und Kunde oder Rechnungsnummer |
-| `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde, Auftragsbestätigung oder Rechnung |
+| `lieferscheine` | festgeschriebene [Lieferscheine](lieferscheine.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde, Auftragsbestätigung oder Rechnung |
 | `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf zu einer Auftragsbestätigung mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
 | `belege` | Belege zu prüfen, gebucht oder alle |
 | `beleg` | ein Beleg mit Positionen, Beträgen je Steuersatz, Privatanteil, Vorsteueranteil, dem Stand der [Angaben zur Bewirtung](belege-bewirtung.md) und den offenen Punkten vor dem Buchen |
@@ -116,9 +116,9 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `bankumsaetze_ohne_zuordnung` | Bankumsätze ohne Zuordnung je Konto, mit Status, [Vorschlag](#bankabgleich-im-gespräch) und Link |
 | `umsatzsteuer_voranmeldung` | Kennzahlen eines Monats oder Quartals mit Vorprüfung und Abgleich mit dem Journal |
 | `ustva_ausfuellliste` | Werte der Voranmeldung zum Eintragen in Mein ELSTER, in der Reihenfolge des Formulars, siehe [Mein ELSTER mit KI-Assistent](elster-mit-assistent.md) |
-| `ustid_bestaetigungen` | letzte [Antwort des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) je USt-IdNr. oder die Nummern der nächsten Zusammenfassenden Meldung ohne frische gültige Antwort; fragt nie selbst beim BZSt |
+| `ustid_bestaetigungen` | letzte [Antwort des BZSt](kontakte-ust-idnr.md#ust-idnr-bestätigen) je USt-IdNr. oder die Nummern der nächsten Zusammenfassenden Meldung ohne frische gültige Antwort; fragt nie selbst beim BZSt |
 | `kontakte` | [Kontakte](kontakte.md) nach Name, Kunden- oder Lieferantennummer oder USt-IdNr., ohne archivierte: ID, Name, Nummern, Anschrift, USt-IdNr. und ob Kunde oder Lieferant |
-| `artikel` | der [Artikelkatalog](rechnungen-texte.md#artikelkatalog) ohne archivierte Artikel, filterbar nach Nummer oder Bezeichnung: Nummer, Bezeichnung, Beschreibung, Einheit, Einzelpreis, Steuersatz und [Pflichtfelder](rechnungen-texte.md#pflichtfelder) |
+| `artikel` | der [Artikelkatalog](rechnungen-artikel.md#artikelkatalog) ohne archivierte Artikel, filterbar nach Nummer oder Bezeichnung: Nummer, Bezeichnung, Beschreibung, Einheit, Einzelpreis, Steuersatz und [Pflichtfelder](rechnungen-artikel.md#pflichtfelder) |
 | `bwa` | [BWA](bwa.md) eines Monats, Quartals oder Jahres mit den Zahlen der Seite: Form (43 oder 01), Zeilen, Kennzahlen, kumulierte Werte und Unvollständiges; `vergleich` nimmt `vorjahr` (Standard), `vorperiode` oder `keiner`, `zeile` zerlegt bei Form 43 die Abweichung einer Zeile wie „Warum?“ auf der Seite |
 | `kunden` | [Kundenauswertung](auswertungen.md#kunden) eines Monats, Quartals oder Jahres mit den Zahlen der Seite: Umsatz netto, [Status](auswertungen.md#status-eines-kunden) und Zahlungsverhalten je Kunde, dazu der Anteil der größten ein, drei und fünf; `status` nimmt etwa nur die eingeschlafenen, `schwelle` die Monate ohne Rechnung (Standard 3); Summen und Anteile gelten immer für alle Kunden |
 | `lohn` | [Lohnabrechnung](lohn.md) eines Monats: Stand je Mitarbeiter ohne Beträge, für die ganze Firma die [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) mit Frist, Stand und Gesamtbetrag und die Summe der offenen Lohnverbindlichkeiten von heute; eine Abgabe in Mein ELSTER kennt Haben nicht |
@@ -146,7 +146,7 @@ Mit dem Recht `haben:entwuerfe` kommen vier Werkzeuge dazu, für Aufträge wie �
 | `angebot_entwurf_anlegen` | Angebotsentwurf, dazu mit Gültigkeit, optionalen und alternativen Positionen |
 | `angebot_entwurf_aendern` | ändert die genannten Felder eines Angebotsentwurfs, den dieser Zugang angelegt hat |
 
-Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungsziel, Skonto und Format kommen vom Kunden oder aus den Firmendaten. [Bestell- und Vertragsnummer](kontakte.md#bestellung-und-vertrag) nimmt er vom Kunden mit. Die Antwort nennt die Summen, was bis zum Festschreiben noch fehlt, und den Link auf den Entwurf. Was die Werkzeuge nicht kennen, etwa Rabatt, Währung oder Zahlungsart, stellst du im Editor ein.
+Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungsziel, Skonto und Format kommen vom Kunden oder aus den Firmendaten. [Bestell- und Vertragsnummer](kontakte-rechnungen.md#bestellung-und-vertrag) nimmt er vom Kunden mit. Die Antwort nennt die Summen, was bis zum Festschreiben noch fehlt, und den Link auf den Entwurf. Was die Werkzeuge nicht kennen, etwa Rabatt, Währung oder Zahlungsart, stellst du im Editor ein.
 
 - **Nichts doppelt:** Der Assistent gibt jedem Entwurf eine Kennung. Wiederholt er den Aufruf, etwa nach einem Verbindungsabbruch, bekommt er den vorhandenen Entwurf zurück.
 - **Nur eigene Entwürfe:** Ein Zugang ändert nur, was er selbst angelegt hat, auch wenn du den Entwurf danach überarbeitet hast. Nach einem neuen Token oder einer neuen Verbindung änderst du ältere Entwürfe in Haben.

@@ -18,7 +18,7 @@ Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du 
 
 | Bereich | Was die API kann |
 | --- | --- |
-| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern ([löschen](kontakte.md) nur in Haben), mit [Tags](#tags-am-kontakt); [Kundennummernkreis](#nummernkreise) lesen |
+| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern ([löschen](kontakte.md#archivieren-und-löschen) nur in Haben), mit [Tags](#tags-am-kontakt); [Kundennummernkreis](#nummernkreise) lesen |
 | Lastschriftmandate | [je Kunde lesen, mit Status am Stichtag, anlegen und widerrufen](#lastschriftmandate); nicht ändern oder löschen |
 | Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, auch als [Abschlags- und Schlussrechnung](#abschlags--und-schlussrechnung) (festschreiben nur in Haben), und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); Entwürfe einer freigegebenen Quelle [festschreiben und versenden](#festschreiben-und-versenden), bereits bezahlte und mit dem Haken am Token auch unbezahlte; ihren [Mahnstand](api-mahnen.md#mahnstand-lesen) lesen und sie [mahnen](api-mahnen.md); den [Nummernkreis](#nummernkreise) lesen |
 | Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur als E-Rechnung; übernommen und gebucht wird in Haben |
@@ -79,7 +79,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `uebersicht:lesen` | `GET /uebersicht`, `GET /offene-posten` |
 | `webhooks:verwalten` | eigene [Webhooks](webhooks.md) anlegen, lesen, testen und löschen; jedes Ereignis braucht dazu sein Leserecht |
 | `haben:lesen`, `haben:entwuerfe`, `haben:bankabruf` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |
-| `adressbuch:lesen` | nur das [Adressbuch am Handy](kontakte.md#adressbuch-am-handy) unter `/api/carddav/`, mit dem Token als Passwort; nicht die REST-API |
+| `adressbuch:lesen` | nur das [Adressbuch am Handy](adressbuch.md#adressbuch-am-handy) unter `/api/carddav/`, mit dem Token als Passwort; nicht die REST-API |
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
 
@@ -95,7 +95,7 @@ Ebenfalls unter **Weitere Rechte** liegen `belege:dateien`, `belege:bearbeiten` 
 - **Einheiten wie überall in Haben:** Beträge in ganzen Cent (`5712` = 57,12 €), Steuersätze in Basispunkten (`1900` = 19 %, `700` = 7 %, `0`), Mengen in Tausendsteln (`1000` = 1 Stück, `1500` = 1,5 Stunden), Datum als `JJJJ-MM-TT`.
 - **Fremdwährung:** Bei Rechnungen sind `net`, `tax` und `gross` in Euro umgerechnet, die Einzelpreise und ein Gesamtrabatt als Betrag stehen in der Währung der Rechnung; bei Angeboten stehen die Beträge in der Währung des Angebots. Auch bei Eingangsbelegen sind `net`, `tax` und `gross` in Euro umgerechnet; die Einzelansicht nennt in `amounts` und `lines` daneben die Beträge laut Beleg, und `PATCH` nimmt sie [in der Währung des Belegs](api-buchen.md).
 - **Listen** haben `limit` (1 bis 500, Vorgabe 100) und meist `offset`. Diese Listen antworten mit `{ "data": […], "total": …, "limit": …, "offset": … }`. Die [Ist-Kosten](#gebuchte-ist-kosten) verwenden einen Cursor.
-- **Grenze:** 120 Anfragen je Minute und Token, darüber `429` mit `Retry-After: 60`. Werkzeuge über MCP und die API zählen zusammen, das [Adressbuch](kontakte.md#adressbuch-am-handy) hat eine eigene Grenze von 300.
+- **Grenze:** 120 Anfragen je Minute und Token, darüber `429` mit `Retry-After: 60`. Werkzeuge über MCP und die API zählen zusammen, das [Adressbuch](adressbuch.md#adressbuch-am-handy) hat eine eigene Grenze von 300.
 - **Protokoll:** Jeder Aufruf steht ohne Inhalte unter **Letzte Aufrufe** (z. B. `POST /rechnungen`), 90 Tage lang. Was die API anlegt oder ändert, steht im Änderungsprotokoll mit dem Token als Akteur: seiner ID und seinem Namen (`api:5b1d0c4e-…:Shop-Automation`). Über die ID bleiben zwei Tokens mit gleichem Namen unterscheidbar, etwa nach Widerruf und Neuanlage; ältere Einträge tragen nur den Namen (`api:Shop-Automation`).
 
 ### Fehler
@@ -119,7 +119,7 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung, bei ungültigen Ein
 | 403 | `forbidden` | Dem Token fehlt das genannte Recht oder die Instanz ist im [Nur-Lese-Modus](installation-konfiguration.md) für Änderungen gesperrt |
 | 404 | `not_found` | Unbekannter Pfad oder Datensatz |
 | 405 | `method_not_allowed` | Methode gibt es hier nicht; `Allow` nennt die erlaubten |
-| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, aus einem Angebot, einer Auftragsbestätigung oder [Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen)), eine Rechnung zur Auftragsbestätigung oder aus Lieferscheinen soll über die API ersetzt werden, oder der Entwurf oder Kontakt wurde während des Aufrufs mehrmals geändert; bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg; beim [Ändern und Buchen](api-buchen.md) eines Belegs: die `version` ist nicht mehr aktuell, der Beleg wird gerade ausgelesen, ist schon gebucht (beim Buchen: mit einem anderen Stand) oder eine mögliche Dublette ist nicht bestätigt; bei Mandaten: die Referenz ist vergeben |
+| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, aus einem Angebot, einer Auftragsbestätigung oder [Lieferscheinen](lieferscheine.md#rechnung-aus-lieferscheinen)), eine Rechnung zur Auftragsbestätigung oder aus Lieferscheinen soll über die API ersetzt werden, oder der Entwurf oder Kontakt wurde während des Aufrufs mehrmals geändert; bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg; beim [Ändern und Buchen](api-buchen.md) eines Belegs: die `version` ist nicht mehr aktuell, der Beleg wird gerade ausgelesen, ist schon gebucht (beim Buchen: mit einem anderen Stand) oder eine mögliche Dublette ist nicht bestätigt; bei Mandaten: die Referenz ist vergeben |
 | 413, 415 | `payload_too_large`, `unsupported_media_type` | Body größer als 1 MB (Beleg, Anhang: Datei größer als 20 MB) oder nicht als JSON (Beleg, Anhang: nicht als `multipart/form-data`, oder die Datei ist beim Beleg kein PDF, Bild oder E-Rechnungs-XML, beim Anhang kein PDF) |
 | 422 | `unprocessable` | Fachlich abgelehnt, etwa ein unbekannter Kontakt oder ein [Gesamtrabatt](#gesamtrabatt) über der Summe der Positionen oder [Abschläge](#abschlags--und-schlussrechnung), die sich nicht abziehen lassen |
 | 429 | `rate_limited` | Zu viele Anfragen |
@@ -129,11 +129,11 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung, bei ungültigen Ein
 
 Für `POST /rechnungen`, `PATCH /rechnungen/{id}` und [`POST /auftragsbestaetigungen/{id}/rechnung`](#rechnung-zur-auftragsbestätigung) setzt du `paymentMethod` auf `bereits_bezahlt` und gibst `paidVia` (Zahlungsdienstleister oder `bar`) und `paidOn` (Datum als `JJJJ-MM-TT`) an. Das Zahlungsdatum darf vor dem Rechnungsdatum liegen. Bei `PATCH` bleiben ausgelassene Zahlungsangaben erhalten. Mit `paymentMethod: "ueberweisung"` entfernst du den Vermerk. Ohne Angabe gilt bei neuen Entwürfen Überweisung.
 
-Die Antwort enthält die drei Felder. `paid`, `open` und `listStatus` folgen weiter der tatsächlichen Zahlungszuordnung. Siehe [Bereits bezahlt](rechnungen-zahlung.md#bereits-bezahlt).
+Die Antwort enthält die drei Felder. `paid`, `open` und `listStatus` folgen weiter der tatsächlichen Zahlungszuordnung. Siehe [Bereits bezahlt](rechnungen-zahlungswege.md#bereits-bezahlt).
 
 ## Rechnungen mit Lastschrift
 
-Mit `paymentMethod: "lastschrift"` legen `POST /rechnungen` und `PATCH /rechnungen/{id}` einen Entwurf an, den du am Fälligkeitstag per Lastschrift einziehst; Haben erzeugt dafür die Sammeldatei für deine Bank ([Lastschrift](rechnungen-zahlung.md#lastschrift)). Das Mandat gibst du in `sepaMandateId` an. Ohne Angabe nimmt Haben das einzige Mandat des Kunden, das am Fälligkeitstag der Rechnung gilt; hat der Kunde keins oder mehrere, antwortet die API mit `422` und nennt den Grund, bei mehreren auch ihre IDs. Ein genanntes Mandat muss zum Kunden der Rechnung gehören, sonst `422`. Welche Mandate ein Kunde hat und ob sie am Fälligkeitstag gelten, liest `GET /kontakte/{id}/mandate?am=JJJJ-MM-TT` ([Lastschriftmandate](#lastschriftmandate)).
+Mit `paymentMethod: "lastschrift"` legen `POST /rechnungen` und `PATCH /rechnungen/{id}` einen Entwurf an, den du am Fälligkeitstag per Lastschrift einziehst; Haben erzeugt dafür die Sammeldatei für deine Bank ([Lastschrift](rechnungen-lastschrift.md#lastschrift)). Das Mandat gibst du in `sepaMandateId` an. Ohne Angabe nimmt Haben das einzige Mandat des Kunden, das am Fälligkeitstag der Rechnung gilt; hat der Kunde keins oder mehrere, antwortet die API mit `422` und nennt den Grund, bei mehreren auch ihre IDs. Ein genanntes Mandat muss zum Kunden der Rechnung gehören, sonst `422`. Welche Mandate ein Kunde hat und ob sie am Fälligkeitstag gelten, liest `GET /kontakte/{id}/mandate?am=JJJJ-MM-TT` ([Lastschriftmandate](#lastschriftmandate)).
 
 Wie im Editor gehen Lastschrift und Skonto nicht zusammen: Ohne `skonto` bleibt es leer, eine Stufe in `skonto` lehnt die API mit `422` ab. Wechselt bei `PATCH` der Kunde und nennst du kein Mandat, gilt wieder das einzige gültige Mandat des neuen Kunden. Mit `paymentMethod: "ueberweisung"` entfällt das Mandat.
 
@@ -141,7 +141,7 @@ Die Antwort enthält `paymentMethod` und `sepaMandateId`.
 
 ## Lastschriftmandate
 
-Mandate pflegt ein eigenes System, etwa eine Abo-Plattform oder ein CRM, mit denselben Feldern und Prüfungen wie die [Mandate am Kontakt](kontakte.md#sepa-lastschriftmandate). Die Rechte sind eigene, weil Mandate den Einzug steuern und Kontoinhaber und IBAN enthalten: `mandate:lesen` und `mandate:schreiben`.
+Mandate pflegt ein eigenes System, etwa eine Abo-Plattform oder ein CRM, mit denselben Feldern und Prüfungen wie die [Mandate am Kontakt](kontakte-bankdaten.md#sepa-lastschriftmandate). Die Rechte sind eigene, weil Mandate den Einzug steuern und Kontoinhaber und IBAN enthalten: `mandate:lesen` und `mandate:schreiben`.
 
 - **Lesen:** `GET /kontakte/{id}/mandate` liefert die Mandate eines Kontakts, das jüngste zuerst, `GET /mandate/{id}` eines. Mit `?am=JJJJ-MM-TT` steht unter `status` der Stand an diesem Tag, sonst heute: `valid`, bis wann es ohne weiteren Einzug gilt (`validUntil`), oder warum nicht (`reason`: `noch_nicht_gueltig`, `widerrufen`, `abgelaufen`) und seit wann, bei `noch_nicht_gueltig` ab wann es gilt (`since`).
 - **Anlegen:** `POST /kontakte/{id}/mandate` mit `reference`, `signedOn`, `scheme` (`CORE` oder `B2B`), `firstSequence`, `debtorName`, `debtorIban` und freiwillig `debtorBic`. Für ein Mandat, auf das schon vor Haben eingezogen wurde, `firstSequence: "RCUR"` und `lastCollectionBefore`. Was Haben in der Oberfläche ablehnt, lehnt die API mit `422` und dem Grund ab, etwa eine IBAN außerhalb des EWR oder einen Kontakt, der kein Kunde ist.
@@ -153,7 +153,7 @@ Wiederholen ist sicher: Dieselbe Referenz beim selben Kontakt mit denselben Anga
 
 ## Referenznummern
 
-Rechnungs- und Angebotsentwürfe und Vorlagen nehmen die [Referenznummern](rechnungen.md#referenznummern) nach EN 16931 an, je höchstens 100 Zeichen, leer heißt keine:
+Rechnungs- und Angebotsentwürfe und Vorlagen nehmen die [Referenznummern](rechnungen-angaben.md#referenznummern) nach EN 16931 an, je höchstens 100 Zeichen, leer heißt keine:
 
 | Feld | EN 16931 |
 | --- | --- |
@@ -168,18 +168,18 @@ Rechnungs- und Angebotsentwürfe und Vorlagen nehmen die [Referenznummern](rechn
 | `buyerAccountingReference` | BT-19, Buchungsreferenz des Käufers |
 
 - `PATCH` ändert nur, was du nennst.
-- `buyerOrderReference` und `contractReference` gibt es auch am Kontakt, als [Vorgabe](kontakte.md#bestellung-und-vertrag). Ein neuer Entwurf und eine neue Vorlage nehmen sie, wenn du das Feld weglässt; ein leerer Text lässt die Nummer weg.
+- `buyerOrderReference` und `contractReference` gibt es auch am Kontakt, als [Vorgabe](kontakte-rechnungen.md#bestellung-und-vertrag). Ein neuer Entwurf und eine neue Vorlage nehmen sie, wenn du das Feld weglässt; ein leerer Text lässt die Nummer weg.
 - Mit einem anderen Kunden im `PATCH` bekommt eine leere Nummer und eine, die der Vorgabe des bisherigen gleicht, die des neuen.
 
 Die externe Referenz (unten) bleibt davon getrennt; soll die Bestellnummer der Plattform auf der Rechnung stehen, schick sie zusätzlich als `buyerOrderReference` oder `sellerOrderReference`.
 
-Weitere Felder an Rechnungs- und Angebotsentwürfen, beschrieben in der OpenAPI: `deliveryAddress` ([Lieferanschrift](rechnungen.md#lieferanschrift); die gespeicherten [Lieferanschriften](kontakte.md#lieferanschriften) am Kontakt nimmt ein Entwurf aus der API nicht von selbst), `propertyRetention` ([Aufbewahrungshinweis](rechnungen-umsatzsteuer.md#aufbewahrungshinweis-bei-grundstücksleistungen)) und `attachmentsInEInvoice` ([Anhänge in der E-Rechnung](rechnungen.md#anhänge-in-der-e-rechnung)). Für alle gilt: `PATCH` ohne das Feld behält den Wert.
+Weitere Felder an Rechnungs- und Angebotsentwürfen, beschrieben in der OpenAPI: `deliveryAddress` ([Lieferanschrift](rechnungen-angaben.md#lieferanschrift); die gespeicherten [Lieferanschriften](kontakte-ansprechpartner.md#lieferanschriften) am Kontakt nimmt ein Entwurf aus der API nicht von selbst), `propertyRetention` ([Aufbewahrungshinweis](rechnungen-steuerhinweise.md#aufbewahrungshinweis-bei-grundstücksleistungen)) und `attachmentsInEInvoice` ([Anhänge in der E-Rechnung](rechnungen-versenden.md#anhänge-in-der-e-rechnung)). Für alle gilt: `PATCH` ohne das Feld behält den Wert.
 
-Angebote nehmen außerdem [laufende Positionen](angebote.md#laufende-leistungen) an: `recurring: true` an der Position, dazu `recurrence` (ISO 8601, etwa `P1M`) und freiwillig `minTermMonths` und `noticePeriod`. `net` und `gross` enthalten sie nicht.
+Angebote nehmen außerdem [laufende Positionen](angebote-positionen.md#laufende-leistungen) an: `recurring: true` an der Position, dazu `recurrence` (ISO 8601, etwa `P1M`) und freiwillig `minTermMonths` und `noticePeriod`. `net` und `gross` enthalten sie nicht.
 
 ## Umsatzsteuer und Gesamtumsatz
 
-`taxTreatment` bestimmt die [Umsatzsteuer-Behandlung](rechnungen.md#umsatzsteuer-auf-der-rechnung), `taxDetails` die ausdrücklich geprüfte Zuordnung für den ganzen Beleg: Befreiungsvorschrift, Hilfsumsatz für den [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg), Leistungsort, Verkauf von Anlagevermögen und Privatkunde in einem anderen EU-Land. Beispiel für Unterricht nach § 4 Nr. 21 UStG:
+`taxTreatment` bestimmt die [Umsatzsteuer-Behandlung](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), `taxDetails` die ausdrücklich geprüfte Zuordnung für den ganzen Beleg: Befreiungsvorschrift, Hilfsumsatz für den [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg), Leistungsort, Verkauf von Anlagevermögen und Privatkunde in einem anderen EU-Land. Beispiel für Unterricht nach § 4 Nr. 21 UStG:
 
 ```json
 {
@@ -201,11 +201,11 @@ Ohne `taxTreatment` beginnt ein neuer Entwurf (`POST /rechnungen`, `POST /angebo
 
 Den Leistungsort in `foreignPlace` musst du selbst geprüft haben: Die Kundenanschrift ersetzt diese Prüfung nicht, und änderst du den Ort, bestätigst du die Behandlung neu. Ausländische Steuersätze, One-Stop-Shop und § 19a UStG sind nicht enthalten. Fehlende Angaben bleiben in der Gesamtumsatz-Auswertung ungeklärt; beim Festschreiben gelten dieselben Prüfungen wie im Editor, einschließlich der Kleinunternehmer-Sperren.
 
-Bei Kunden in einem anderen EU-Land sagt `euConsumer` in `taxDetails`, ob ein [Privatkunde](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) die Rechnung bekommt und wofür, etwa `"euConsumer": { "isPrivateCustomer": true, "supplyKind": "electronic_or_distance" }`. `supplyKind` ist `electronic_or_distance` (Digital oder Versand), `virtual_event` (Live online), `other_supply` (Andere Leistung) oder `null` (offen), bei `isPrivateCustomer: false` immer `null`. Ohne das Feld bleibt die Rechnung ungeklärt. Wechselt `contactId` ohne neue `taxDetails`, entfällt die Antwort, auch an Angeboten und wiederkehrenden Rechnungen.
+Bei Kunden in einem anderen EU-Land sagt `euConsumer` in `taxDetails`, ob ein [Privatkunde](rechnungen-eu-privatkunden.md) die Rechnung bekommt und wofür, etwa `"euConsumer": { "isPrivateCustomer": true, "supplyKind": "electronic_or_distance" }`. `supplyKind` ist `electronic_or_distance` (Digital oder Versand), `virtual_event` (Live online), `other_supply` (Andere Leistung) oder `null` (offen), bei `isPrivateCustomer: false` immer `null`. Ohne das Feld bleibt die Rechnung ungeklärt. Wechselt `contactId` ohne neue `taxDetails`, entfällt die Antwort, auch an Angeboten und wiederkehrenden Rechnungen.
 
 ## Rechnungsaustausch
 
-Ein Rechnungsentwurf kann in `replacesInvoiceId` eine frühere festgeschriebene Rechnung nennen, die er ersetzt; sie muss beim Festschreiben storniert sein, und Kunde, Leistung, Steuer und Beträge müssen übereinstimmen. Eine Rechnung zur Auftragsbestätigung oder [aus Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen) ersetzt du nur in Haben (sonst `409`).
+Ein Rechnungsentwurf kann in `replacesInvoiceId` eine frühere festgeschriebene Rechnung nennen, die er ersetzt; sie muss beim Festschreiben storniert sein, und Kunde, Leistung, Steuer und Beträge müssen übereinstimmen. Eine Rechnung zur Auftragsbestätigung oder [aus Lieferscheinen](lieferscheine.md#rechnung-aus-lieferscheinen) ersetzt du nur in Haben (sonst `409`).
 
 ## Externe Referenz: eine Rechnung je Bestellung
 
@@ -215,7 +215,7 @@ Ein Rechnungsentwurf kann eine externe Referenz tragen: `externalSource` ist die
 - **Rechnung zur Bestellung finden:** `GET /rechnungen?externalSource=etsy&externalId=3141592653` liefert die jüngste Rechnung mit dieser Referenz, auch wenn sie storniert ist. Filter wie `status` gelten für diese eine: Ist sie ein Entwurf, liefert `status=final` nichts. Ältere, stornierte findest du mit `externalSource` allein; jede Rechnung nennt ihre `externalId`.
 - **Die Referenz gehört zum Vorgang:** Sie lässt sich nach dem Anlegen nicht ändern. Wird der Entwurf gelöscht, ist sie wieder frei. Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt wie die übrigen Felder ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Bestellung liefert dann weiter diese Rechnung, solange sie nicht storniert ist. Ein Storno trägt keine Referenz.
 - **Nach einem Storno:** Ist die Rechnung zur Referenz storniert, legt derselbe Aufruf eine neue Rechnung mit derselben Referenz an (`201`), ab dann kommt diese mit `200`. Schick eine Bestellung also nicht mehr, wenn du sie nach dem Storno nicht neu berechnen willst. Bei einer nur korrigierten Rechnung bleibt es bei `200`.
-- **Ersatzrechnung aus Haben:** Hast du sie schon mit **Ersatzrechnung erstellen** angelegt ([Rechnungen korrigieren](rechnungen-korrigieren.md)), schick die Bestellung nicht mehr. Die Ersatzrechnung trägt die Referenz nicht: `POST /rechnungen` legt eine zweite Rechnung an (`201`), die [Rechnung zur Auftragsbestätigung](#rechnung-zur-auftragsbestätigung) mit `quantities` ebenso. Ohne `quantities` und bei der [Rechnung aus einem Angebot](#rechnung-aus-einem-angebot) kommt `409`.
+- **Ersatzrechnung aus Haben:** Hast du sie schon mit **Ersatzrechnung erstellen** angelegt ([Rechnungen korrigieren](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen)), schick die Bestellung nicht mehr. Die Ersatzrechnung trägt die Referenz nicht: `POST /rechnungen` legt eine zweite Rechnung an (`201`), die [Rechnung zur Auftragsbestätigung](#rechnung-zur-auftragsbestätigung) mit `quantities` ebenso. Ohne `quantities` und bei der [Rechnung aus einem Angebot](#rechnung-aus-einem-angebot) kommt `409`.
 - **Ersatz nennen:** Ersetzt die neue Rechnung die stornierte unverändert (derselbe Kunde, dieselbe Leistung, dieselben Beträge je Steuersatz), nennst du die stornierte zusätzlich in `replacesInvoiceId` ([Rechnungsaustausch](#rechnungsaustausch)).
 
 ## Externe Referenz am Kontakt
@@ -225,11 +225,11 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 - **Kein Duplikat:** `POST /kontakte` mit einer Referenz, die schon ein Kontakt trägt, legt nichts an und antwortet mit `200` und diesem Kontakt, unverändert, auch wenn er archiviert ist. Neu angelegt heißt `201`, auch bei gleichzeitigen Anfragen.
 - **Kontakt finden:** `GET /kontakte?externalSource=abo&externalId=K-4711`; einen archivierten nur mit `archived=true`.
 - **Ändern:** Anders als bei Rechnungen lässt sich die Referenz ändern: `PATCH /kontakte/{id}` mit beiden Feldern setzt oder ersetzt sie, beide `null` entfernen sie, ohne die Felder bleibt sie. Trägt ein anderer Kontakt sie schon, kommt `409` mit dessen `existingId`; ohne `existingId` hat sich der Kontakt [während des Aufrufs mehrmals geändert](#beispiele).
-- Die Referenz gehört zum Kontakt, nicht zu einer Version; jede [Version](kontakte.md) hält fest, welche Referenz damals galt. Die Webhooks `kontakt.angelegt` und `kontakt.geaendert` nennen wie alle Ereignisse nur den Kontakt; die Referenz liest der Empfänger mit `GET /kontakte/{id}`. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) geht sie mit.
+- Die Referenz gehört zum Kontakt, nicht zu einer Version; jede [Version](kontakte-felder.md#versionen) hält fest, welche Referenz damals galt. Die Webhooks `kontakt.angelegt` und `kontakt.geaendert` nennen wie alle Ereignisse nur den Kontakt; die Referenz liest der Empfänger mit `GET /kontakte/{id}`. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) geht sie mit.
 
 ## Bankverbindungen am Kontakt
 
-`iban` am Kontakt ist die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen), `bankverbindungen` die ganze Liste mit `iban`, `bic`, `kontoinhaber`, `bezeichnung`, `bevorzugt` und `aktiv`.
+`iban` am Kontakt ist die bevorzugte [Bankverbindung](kontakte-bankdaten.md#bankverbindungen), `bankverbindungen` die ganze Liste mit `iban`, `bic`, `kontoinhaber`, `bezeichnung`, `bevorzugt` und `aktiv`.
 
 - **Nur `iban` senden** geht wie bisher: Eine neue ersetzt die bevorzugte, eine schon hinterlegte wird die bevorzugte. Weitere bleiben. Eine deaktivierte lehnt die API mit `422` ab: Aktivieren geht nur über die Liste.
 - **`bankverbindungen` senden** ersetzt die ganze Liste. Genau eine der aktiven ist bevorzugt, keine IBAN steht doppelt. Schickst du `iban` mit, muss sie die bevorzugte sein. Eine IBAN, an die schon eine Überweisung ging, darf nicht fehlen, nur `aktiv: false` tragen; sonst `422`.
@@ -244,11 +244,11 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 ## Kundenart am Kontakt
 
-`kundenart` ist `privatperson`, eine Rechtsform wie `gmbh` oder `ungeklaert`; alle Werte nennt die OpenAPI-Beschreibung. `POST /kontakte` ohne das Feld legt den Kontakt als `ungeklaert` an, `PATCH /kontakte/{id}` lässt es dann stehen, auch wenn der Kontakt kein Kunde mehr ist. `GET /angebote/{id}` nennt unter `kundenart` den Stand beim [Festschreiben](angebote.md#angebot-schreiben), im Entwurf und bei Angeboten von vor diesem Feld `null`. Setzen lässt sie sich am Angebot nicht.
+`kundenart` ist `privatperson`, eine Rechtsform wie `gmbh` oder `ungeklaert`; alle Werte nennt die OpenAPI-Beschreibung. `POST /kontakte` ohne das Feld legt den Kontakt als `ungeklaert` an, `PATCH /kontakte/{id}` lässt es dann stehen, auch wenn der Kontakt kein Kunde mehr ist. `GET /angebote/{id}` nennt unter `kundenart` den Stand beim [Festschreiben](angebote.md#kundenart-und-summe), im Entwurf und bei Angeboten von vor diesem Feld `null`. Setzen lässt sie sich am Angebot nicht.
 
 ## Zahlungserinnerungen am Kontakt
 
-`paymentReminders` schaltet ein, dass Haben zu überfälligen Rechnungen des Kunden [Zahlungserinnerungen vorbereitet](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen); ab Werk `false`. Vorbereitet und freigegeben werden sie nur in Haben, nicht über die API. `PATCH /kontakte/{id}` ohne das Feld lässt den Schalter stehen.
+`paymentReminders` schaltet ein, dass Haben zu überfälligen Rechnungen des Kunden [Zahlungserinnerungen vorbereitet](rechnungen-mahnen.md#zahlungserinnerungen-vorbereiten-lassen); ab Werk `false`. Vorbereitet und freigegeben werden sie nur in Haben, nicht über die API. `PATCH /kontakte/{id}` ohne das Feld lässt den Schalter stehen.
 
 ## Tags am Kontakt
 
@@ -285,7 +285,7 @@ curl -s -X POST "$HABEN/kontakte" -H "Authorization: Bearer $TOKEN" -H "Content-
   -d '{"name": "Anna Muster", "strasse": "Lindenweg 3", "plz": "10115", "ort": "Berlin", "email": "anna@example.com"}'
 ```
 
-Rechnungsentwurf zu einer Etsy-Bestellung, zwei Becher zu je 24,00 € netto mit 19 %. Nicht genannte Felder nehmen die Vorgaben aus den Firmendaten (Format, ohne Vorgabe am Kontakt Zahlungsziel und Umsatzsteuer) und Einleitung und Hinweis aus dem [Standard-Textbaustein für Rechnungen](rechnungen-texte.md#standard-je-belegart), Format, Sprache, [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden), Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) und [Markenprofil](beleggestaltung.md#markenprofile) wie im Rechnungseditor vom Kontakt (sein Standardformat, mit Leitweg-ID XRechnung), das Datum ist heute:
+Rechnungsentwurf zu einer Etsy-Bestellung, zwei Becher zu je 24,00 € netto mit 19 %. Nicht genannte Felder nehmen die Vorgaben aus den Firmendaten (Format, ohne Vorgabe am Kontakt Zahlungsziel und Umsatzsteuer) und Einleitung und Hinweis aus dem [Standard-Textbaustein für Rechnungen](rechnungen-texte.md#standard-je-belegart), Format, Sprache, [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden), Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), [Zahlungskonto](rechnungen-zahlungswege.md#zahlungskonto) und [Markenprofil](beleggestaltung.md#markenprofile) wie im Rechnungseditor vom Kontakt (sein Standardformat, mit Leitweg-ID XRechnung), das Datum ist heute:
 
 ```sh
 curl -s -X POST "$HABEN/rechnungen" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
@@ -302,11 +302,11 @@ curl -s -X POST "$HABEN/rechnungen" -H "Authorization: Bearer $TOKEN" -H "Conten
 Felder je Position, alle optional:
 
 - `detail`: Text unter der Bezeichnung (BT-154); `itemNumber`: Artikelnummer (BT-155, bis 50 Zeichen).
-- `customFields`: Angaben zu den [Pflichtfeldern](rechnungen-texte.md#pflichtfelder) des Artikels mit genau dieser `itemNumber`, auch in Groß- und Kleinschreibung, etwa `{"Seriennummer": "ABC123"}`, je Wert eine Zeile bis 500 Zeichen. Haben schreibt sie als Zeile „Seriennummer: ABC123“ ans Ende von `detail` und liefert sie dort zurück; eine Zeile, die du selbst in `detail` schreibst, zählt genauso. Fehlt eine Angabe, entsteht der Entwurf trotzdem, das [Festschreiben](#festschreiben-und-versenden) antwortet mit `422` und nennt Position und Feld.
-- `arbeitskosten: true` kennzeichnet Arbeits-, Maschinen- und Fahrtkosten; ihr Anteil steht dann unter den Summen und in BT-22 ([§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg)). Ohne Feld gilt `false`.
+- `customFields`: Angaben zu den [Pflichtfeldern](rechnungen-artikel.md#pflichtfelder) des Artikels mit genau dieser `itemNumber`, auch in Groß- und Kleinschreibung, etwa `{"Seriennummer": "ABC123"}`, je Wert eine Zeile bis 500 Zeichen. Haben schreibt sie als Zeile „Seriennummer: ABC123“ ans Ende von `detail` und liefert sie dort zurück; eine Zeile, die du selbst in `detail` schreibst, zählt genauso. Fehlt eine Angabe, entsteht der Entwurf trotzdem, das [Festschreiben](#festschreiben-und-versenden) antwortet mit `422` und nennt Position und Feld.
+- `arbeitskosten: true` kennzeichnet Arbeits-, Maschinen- und Fahrtkosten; ihr Anteil steht dann unter den Summen und in BT-22 ([§ 35a EStG](rechnungen-steuerhinweise.md#arbeits--maschinen--und-fahrtkosten--35a-estg)). Ohne Feld gilt `false`.
 - `arbeitsanteil`: nur dieser Teil der Position ist Arbeit, `{ "kind": "prozent", "value": 6000 }` für 60 % oder `{ "kind": "betrag", "value": 2400 }` für 24,00 € je Einheit, höchstens der Einzelpreis und in derselben Preisart. Nur mit `arbeitskosten: true`, sonst `400` (bei `/artikel` und `/auftragsbestaetigungen` `422`). Ohne Feld oder mit `null` zählt die ganze Position.
-- `kaution: true` (nur Rechnungsentwürfe, nicht Angebote und wiederkehrende Rechnungen): [Kaution](rechnungen.md#kaution) mit `taxRate` 0. Sie steckt in `gross`, nicht in `net` und `tax`. Skonto geht damit nicht: Sende `"skonto": []`, wenn der Entwurf, der Kontakt oder die Firmendaten eines haben, sonst lehnt Haben ab. Ohne Feld gilt `false`.
-- `heading` (Überschrift über der Position, leer = keine), `textAfter` (Textzeile nach der Position, bis 2000 Zeichen, leer = keine; im XML ein Hinweis zur Rechnung), `subtotalAfter` (Zwischensumme danach) und `hidePrice` (Einzelpreis, Betrag und Rabatt im PDF leer, im XML eine Pauschale) gliedern die Positionen, ohne die Summen zu ändern ([Überschriften, Textzeilen, Zwischensummen und Paketpreise](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise)). Ohne Feld gilt `""` bzw. `false`.
+- `kaution: true` (nur Rechnungsentwürfe, nicht Angebote und wiederkehrende Rechnungen): [Kaution](rechnungen-positionen.md#kaution) mit `taxRate` 0. Sie steckt in `gross`, nicht in `net` und `tax`. Skonto geht damit nicht: Sende `"skonto": []`, wenn der Entwurf, der Kontakt oder die Firmendaten eines haben, sonst lehnt Haben ab. Ohne Feld gilt `false`.
+- `heading` (Überschrift über der Position, leer = keine), `textAfter` (Textzeile nach der Position, bis 2000 Zeichen, leer = keine; im XML ein Hinweis zur Rechnung), `subtotalAfter` (Zwischensumme danach) und `hidePrice` (Einzelpreis, Betrag und Rabatt im PDF leer, im XML eine Pauschale) gliedern die Positionen, ohne die Summen zu ändern ([Überschriften, Textzeilen, Zwischensummen und Paketpreise](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise)). Ohne Feld gilt `""` bzw. `false`.
 
 Den Haken, die Positionen nach Überschriften zu nummerieren, kennt die API nicht: Über sie angelegte Belege zählen 1, 2, 3, ein `PATCH` lässt den in Haben gesetzten Haken stehen.
 
@@ -330,7 +330,7 @@ Die Antwort enthält Summen, Positionen und `url`, den Link auf den Entwurf in H
 
 Skonto steht in `skonto` als Liste von Stufen, Frist in Tagen ab dem Rechnungsdatum und Satz in Basispunkten: `"skonto": [{ "days": 10, "percent": 200 }]` für 2 % in 10 Tagen, `[]` für keins. Ohne Angabe gilt das Skonto des Kontakts, sonst das aus den Firmendaten, ohne Stufen über das Zahlungsziel der Rechnung hinaus; bei Fremdwährung und bei Lastschrift keins (siehe [Skonto](rechnungen-zahlung.md#skonto)).
 
-Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": "brutto"`; dann ist `unitPrice` der Bruttopreis in Cent. Einheiten sind `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-texte.md#eigene-einheiten), mit ihrer Bezeichnung als Text.
+Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": "brutto"`; dann ist `unitPrice` der Bruttopreis in Cent. Einheiten sind `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-artikel.md#eigene-einheiten), mit ihrer Bezeichnung als Text.
 
 `PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen, und dessen Kostenstellen, solange du keine anderen gewählt hast. `lines` ersetzt alle Positionen; die neuen bekommen die Kostenstellen, die der Entwurf vorgibt. Hat eine Position andere, eine archivierte oder ein [eigenes Erlöskonto](buchhaltung.md#eigene-erlöskonten), liefert `lines` den Status `422`; bearbeite sie in Haben. An Rechnungen enthält REST weder Kostenstellen noch Erlöskonten.
 
@@ -353,11 +353,11 @@ Entwurf löschen (antwortet `204`), etwa wenn die Bestellung storniert wurde, be
 curl -s -X DELETE "$HABEN/rechnungen/5f3e…" -H "Authorization: Bearer $TOKEN"
 ```
 
-Ist die Rechnung schon festgeschrieben, antworten Ändern und Löschen mit `409`. Korrigiert wird dann in Haben per Storno ([Rechnungen](rechnungen.md)). Ob eine Rechnung bezahlt ist, zeigen `listStatus`, `paid` und `open` aus dem Bankabgleich.
+Ist die Rechnung schon festgeschrieben, antworten Ändern und Löschen mit `409`. Korrigiert wird dann in Haben per Storno ([Stornieren und korrigieren](rechnungen-korrigieren.md)). Ob eine Rechnung bezahlt ist, zeigen `listStatus`, `paid` und `open` aus dem Bankabgleich.
 
 ## Gesamtrabatt
 
-`discount` an `POST /rechnungen` und `PATCH /rechnungen/{id}` ist der [Gesamtrabatt](rechnungen.md#rabatte) auf die Summe der Positionen, gerechnet wie im Editor:
+`discount` an `POST /rechnungen` und `PATCH /rechnungen/{id}` ist der [Gesamtrabatt](rechnungen-gliederung.md#rabatte) auf die Summe der Positionen, gerechnet wie im Editor:
 
 - `{ "kind": "prozent", "value": 1000 }`: Prozent in Basispunkten, hier 10 %.
 - `{ "kind": "betrag", "value": 5000 }`: Betrag in Cent, hier 50,00 €, netto oder brutto je nach `priceMode`.
@@ -368,7 +368,7 @@ In der Antwort sind `net`, `tax` und `gross` nach dem Rabatt gerechnet, `net` de
 
 ## Abschlags- und Schlussrechnung
 
-Mit `variant` legst du [Abschlags- und Schlussrechnungen](rechnungen.md#abschlags--und-schlussrechnung) als Entwurf an. Festgeschrieben und versendet werden sie nur in Haben, auch mit dem Recht `rechnungen:festschreiben`.
+Mit `variant` legst du [Abschlags- und Schlussrechnungen](rechnungen-abschlaege.md#abschlags--und-schlussrechnung) als Entwurf an. Festgeschrieben und versendet werden sie nur in Haben, auch mit dem Recht `rechnungen:festschreiben`.
 
 1. **Abschlagsrechnung:** `"variant": "abschlag"`, der Teilbetrag steht als Position in `lines`. Sie gilt als Anzahlung vor Leistung; eine schon erbrachte Teilleistung wählst du in Haben.
 2. **Schlussrechnung:** `"variant": "schluss"`, in `lines` steht die gesamte Leistung, in `deducts` stehen die IDs der festgeschriebenen Abschlagsrechnungen. Die Abzüge je Steuersatz setzt Haben:
@@ -408,25 +408,25 @@ Die Summe der Beträge ist `paid`. Zahlungen auf einen Abschlag stehen an der Ab
 
 Eine Verrechnung steht an der Rechnung und an ihrer Korrektur. Jede neue Zeile meldet der Webhook [`rechnung.zahlung`](webhooks.md) an jede Rechnung, die sie nennt.
 
-Vereinbarst du in Haben eine [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung), nennt `installments` den Tag der Vereinbarung, die Zahl der Raten und unter `next` die nächste offene; `dueDate` ist dann deren Termin, die Fälligkeit der Rechnung steht in `installments.invoiceDueDate`.
+Vereinbarst du in Haben eine [Ratenzahlung](rechnungen-raten.md#ratenzahlung), nennt `installments` den Tag der Vereinbarung, die Zahl der Raten und unter `next` die nächste offene; `dueDate` ist dann deren Termin, die Fälligkeit der Rechnung steht in `installments.invoiceDueDate`.
 
 ## Ablauf für Bestellungen
 
 1. Neue Bestellungen von der Plattform holen (Trigger oder Zeitplan).
 2. `GET /kontakte?q=<E-Mail>`; ist `total` 0, den Kontakt mit `POST /kontakte` anlegen.
 3. `POST /rechnungen` mit `contactId`, `externalSource`, `externalId` und den Positionen. Läuft der Abruf doppelt, kommt `200` mit der vorhandenen Rechnung statt eines Duplikats. Stornierte Bestellungen schickst du nicht mehr: Derselbe Aufruf legt dann eine [neue Rechnung](#externe-referenz-eine-rechnung-je-bestellung) an, und ein Dienst, der Schritt 4 selbst erledigt, schreibt sie fest und versendet sie.
-4. In Haben die Entwürfe prüfen und festschreiben, auch [mehrere gemeinsam](rechnungen.md#mehrere-entwürfe-gemeinsam-freigeben), dann wie gewohnt versenden. Oder der Dienst entscheidet selbst: Ist die Bestellung bezahlt (oder das Token darf auch [unbezahlte Entwürfe](#unbezahlte-entwürfe) festschreiben), ruft er mit einem eigenen Token `POST /rechnungen/{id}/festschreiben` mit `{"senden": true}` auf ([Festschreiben und versenden](#festschreiben-und-versenden)).
+4. In Haben die Entwürfe prüfen und festschreiben, auch [mehrere gemeinsam](rechnungen-freigeben.md#mehrere-entwürfe-gemeinsam-freigeben), dann wie gewohnt versenden. Oder der Dienst entscheidet selbst: Ist die Bestellung bezahlt (oder das Token darf auch [unbezahlte Entwürfe](#unbezahlte-entwürfe) festschreiben), ruft er mit einem eigenen Token `POST /rechnungen/{id}/festschreiben` mit `{"senden": true}` auf ([Festschreiben und versenden](#festschreiben-und-versenden)).
 
 ## Festschreiben und versenden
 
-`POST /rechnungen/{id}/festschreiben` mit dem Body `{}` schreibt einen Entwurf fest, `{"senden": true}` schickt ihn danach mit der Vorlage an die E-Mail-Adresse des Kunden. Haben macht dabei dasselbe wie **Sofort festschreiben** einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen): Nummer, PDF, E-Rechnung und Buchung entstehen wie beim Festschreiben von Hand. Der Versand steht an der Rechnung unter **Per E-Mail**.
+`POST /rechnungen/{id}/festschreiben` mit dem Body `{}` schreibt einen Entwurf fest, `{"senden": true}` schickt ihn danach mit der Vorlage an die E-Mail-Adresse des Kunden. Haben macht dabei dasselbe wie **Sofort festschreiben** einer [wiederkehrenden Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen): Nummer, PDF, E-Rechnung und Buchung entstehen wie beim Festschreiben von Hand. Der Versand steht an der Rechnung unter **Per E-Mail**.
 
 Festgeschrieben wird nur ein Entwurf, der
 
 - die `externalSource` des Tokens trägt, sonst `403`; ohne externe Referenz `422`,
 - keine [Abschlags- oder Schlussrechnung](#abschlags--und-schlussrechnung) ist, sonst `422`, auch wenn sie in Haben schon festgeschrieben ist,
 - die Zahlungsart `bereits_bezahlt` hat ([Bereits bezahlte Rechnungen](#bereits-bezahlte-rechnungen)), sonst `422`; das gilt auch für eine schon in Haben festgeschriebene Rechnung, die versendet werden soll. Andere Zahlungsarten nur mit dem Haken am Token ([Unbezahlte Entwürfe](#unbezahlte-entwürfe)),
-- keinen Hinweis hat, der im Editor das Festschreiben verhindert. Sonst kommt `422` mit den Hinweisen in `issues`. Als `422` kommen auch die [Rückfragen](rechnungen.md#was-vor-dem-festschreiben-geprüft-wird) zur Kleinunternehmergrenze, zu 0 % auf „Regulär“ und zur Schwelle für Privatkunden in anderen EU-Ländern, die ein Token nicht bestätigen kann. `issues` gibt es nur bei den Hinweisen, jeder andere Grund für `422` steht nur in `message`.
+- keinen Hinweis hat, der im Editor das Festschreiben verhindert. Sonst kommt `422` mit den Hinweisen in `issues`. Als `422` kommen auch die [Rückfragen](rechnungen-festschreiben.md#wann-haben-nachfragt) zur Kleinunternehmergrenze, zu 0 % auf „Regulär“ und zur Schwelle für Privatkunden in anderen EU-Ländern, die ein Token nicht bestätigen kann. `issues` gibt es nur bei den Hinweisen, jeder andere Grund für `422` steht nur in `message`.
 
 Mit `senden` braucht Haben einen [E-Mail-Zugang](einrichtung-email.md) und am Kontakt eine E-Mail-Adresse. Fehlt eins davon, kommt `422`, und nichts wird festgeschrieben. Bei `422` bleibt der Entwurf unverändert. Eine stornierte Rechnung versendet die API nicht (`422`); das geht nur in Haben. Wird sie storniert, während der Aufruf wartet und noch keine Mail gegangen ist, meldet er `fehlgeschlagen`. Ändert jemand den Entwurf zwischen Prüfung und Festschreiben, prüft Haben ihn neu; nach drei Änderungen in Folge kommt `422`.
 
@@ -466,7 +466,7 @@ curl -sf -o rechnung.pdf "$HABEN/rechnungen/5f3e…/pdf" -H "Authorization: Bear
 
 ## Anhänge an Rechnungsentwürfen
 
-Ein Werkzeug, das Entwürfe anlegt, kann ihnen PDF-Dateien mitgeben, etwa einen Leistungsnachweis oder einen unterschriebenen Prüfbericht. Es sind dieselben [zusätzlichen Anhänge](rechnungen.md#zusätzliche-anhänge) wie im Editor: Sie stehen dort unter **Anhänge**, und beim Versand per E-Mail wählst du in Haben, welche mitgehen. [`POST /rechnungen/{id}/festschreiben`](#festschreiben-und-versenden) mit `senden` schickt sie nur mit `anhaenge` als eigene Dateien mit; mit `attachmentsInEInvoice` stecken sie unabhängig davon im XML ([Anhänge in der E-Rechnung](rechnungen.md#anhänge-in-der-e-rechnung)).
+Ein Werkzeug, das Entwürfe anlegt, kann ihnen PDF-Dateien mitgeben, etwa einen Leistungsnachweis oder einen unterschriebenen Prüfbericht. Es sind dieselben [zusätzlichen Anhänge](rechnungen-versenden.md#zusätzliche-anhänge) wie im Editor: Sie stehen dort unter **Anhänge**, und beim Versand per E-Mail wählst du in Haben, welche mitgehen. [`POST /rechnungen/{id}/festschreiben`](#festschreiben-und-versenden) mit `senden` schickt sie nur mit `anhaenge` als eigene Dateien mit; mit `attachmentsInEInvoice` stecken sie unabhängig davon im XML ([Anhänge in der E-Rechnung](rechnungen-versenden.md#anhänge-in-der-e-rechnung)).
 
 ```sh
 curl -s -X POST "$HABEN/rechnungen/5f3e…/anhaenge" -H "Authorization: Bearer $TOKEN" -F "datei=@Pruefbericht-2026-09.pdf"
@@ -479,7 +479,7 @@ curl -s -X POST "$HABEN/rechnungen/5f3e…/anhaenge" -H "Authorization: Bearer $
 
 ## Ausgangsrechnungen aus einem Fremdsystem
 
-Schreibt ein anderes Programm deine Rechnungen mit eigener Nummer und eigenem PDF, etwa ein Shop oder eine Praxissoftware, liefert es das PDF mit `POST /rechnungen/extern` ein. Die Datei wartet dann in Haben auf der Seite **Rechnungen** unter **Zu übernehmen**, mit dem Namen des Tokens als Quelle; übernommen und gebucht wird dort mit demselben Formular wie beim Hochladen oder, für eindeutige E-Rechnungen, mit einer Bestätigung für alle ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
+Schreibt ein anderes Programm deine Rechnungen mit eigener Nummer und eigenem PDF, etwa ein Shop oder eine Praxissoftware, liefert es das PDF mit `POST /rechnungen/extern` ein. Die Datei wartet dann in Haben auf der Seite **Rechnungen** unter **Zu übernehmen**, mit dem Namen des Tokens als Quelle; übernommen und gebucht wird dort mit demselben Formular wie beim Hochladen oder, für eindeutige E-Rechnungen, mit einer Bestätigung für alle ([Rechnungen aus einem Fremdsystem](rechnungen-fremdsystem.md#rechnungen-aus-einem-fremdsystem)).
 
 ```sh
 curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F "datei=@Rechnung-SHOP-1042.pdf" \
@@ -489,22 +489,22 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 - **Datei:** ein PDF je Anfrage im Feld `datei` oder `file`, höchstens 20 MB; ein anderes Format ergibt `415`. Steckt eine E-Rechnung (ZUGFeRD) darin, liest Haben die Angaben daraus.
 - **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor:
 
-    - `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`; `contactId` darf auch ein [Sammelkontakt](rechnungen.md#sammelkontakt-für-privatkunden) sein (`isSammelkontakt` bei `/kontakte`, nur für Kunden);
-    - `art: "gutschrift"`, wenn der Kunde die Rechnung als [Gutschrift](rechnungen.md#erhaltene-gutschrift) ausgestellt hat; eine E-Rechnung vom Typ 389 erkennt Haben auch ohne die Angabe, bei anderen Rechnungstypen zählt sie;
+    - `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`; `contactId` darf auch ein [Sammelkontakt](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden) sein (`isSammelkontakt` bei `/kontakte`, nur für Kunden);
+    - `art: "gutschrift"`, wenn der Kunde die Rechnung als [Gutschrift](rechnungen-fremdsystem-kunden.md#erhaltene-gutschrift) ausgestellt hat; eine E-Rechnung vom Typ 389 erkennt Haben auch ohne die Angabe, bei anderen Rechnungstypen zählt sie;
     - `buyerContact` mit `name`, `ustId`, `strasse`, `plz`, `ort`, `land`, `email`: Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers;
     - `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal;
     - für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140;
-    - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen);
+    - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-steuerhinweise.md#verkauf-aus-dem-anlagevermögen);
     - `euConsumer` bei einem Kunden in einem anderen EU-Land, wie in `taxDetails` eines Entwurfs;
     - `kost1` und `kost2`: Kennung einer [Kostenstelle](buchhaltung.md#kostenstellen) für die ganze Rechnung, etwa `PV_1`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins. Unbekannt oder archiviert ergibt `422` mit `angaben.kost1` bzw. `angaben.kost2` in `issues`, es wird nichts abgelegt.
 
     Unbekannte Felder oder ungültige Werte ergeben `400`, ein unbekannter Kunde `422` wie bei Entwürfen. Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt, Bestell- und Auftragsnummer, Verwendungszweck, Verkauf aus dem Anlagevermögen, Privatkunde im EU-Ausland, Kostenstellen), kommt aus den Angaben. Die übrigen [Referenznummern](#referenznummern) kommen nur aus der Datei. Was die Angaben anders nennen, steht in `hinweise`.
 
 - **Storno und Korrektur:** Ein Storno oder eine Rechnungskorrektur zu einer übernommenen Rechnung kommt auf demselben Weg, als E-Rechnung mit Bezug auf die Rechnung (BT-25) und ohne `angaben` (sonst `422`). `art` ist `korrektur` mit der Rechnung in `korrigiert` (`id`, `number`), wenn die Datei eine in Haben übernommene Rechnung teilweise mindert, sonst `storno`, mit der Rechnung in `storniert`, sobald Haben sie kennt. Was schon beim Einliefern gegen die Übernahme spricht, steht in `hinweise`; ob die Rechnung inzwischen storniert oder ausgebucht ist, prüft erst die Übernahme.
-- **Vor dem Start:** Ebenso kommt ein Storno oder eine Rechnungskorrektur zu einer [Rechnung vor dem Start](rechnungen.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start); `art` ist `storno`, `storniert` und `korrigiert` bleiben leer, und ob Haben sie übernimmt, entscheidet erst das Formular unter **Zu übernehmen**. Nach der Übernahme meldet `GET /rechnungen/extern/{id}` sie mit `art: rechnung` und `invoiceId`.
+- **Vor dem Start:** Ebenso kommt ein Storno oder eine Rechnungskorrektur zu einer [Rechnung vor dem Start](rechnungen-fremdsystem-storno.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start); `art` ist `storno`, `storniert` und `korrigiert` bleiben leer, und ob Haben sie übernimmt, entscheidet erst das Formular unter **Zu übernehmen**. Nach der Übernahme meldet `GET /rechnungen/extern/{id}` sie mit `art: rechnung` und `invoiceId`.
 - **Antwort:** `201` mit `id`, `status` (`offen`), `art` (`rechnung`, `storno`, `korrektur` oder ohne E-Rechnung `unbekannt`), `storniert`, `korrigiert`, `hinweise` und `url`. Dieselbe Datei ein zweites Mal ergibt `200` mit dem vorhandenen Eintrag, auch wenn er schon übernommen oder verworfen ist.
-- **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`). `herkunft` ist `email`, `api`, `beleg` (aus einer im Beleg-Upload übernommenen Gutschrift) oder `upload` (in Haben [zu mehreren hochgeladen](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
-- **Belegart:** `documentType` ist bei `GET /rechnungen` und `GET /rechnungen/{id}` `gutschrift` für eine übernommene [Gutschrift](rechnungen.md#erhaltene-gutschrift) des Kunden, sonst `null`; `kind` bleibt `rechnung`.
+- **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`). `herkunft` ist `email`, `api`, `beleg` (aus einer im Beleg-Upload übernommenen Gutschrift) oder `upload` (in Haben [zu mehreren hochgeladen](rechnungen-fremdsystem.md#mehrere-auf-einmal)).
+- **Belegart:** `documentType` ist bei `GET /rechnungen` und `GET /rechnungen/{id}` `gutschrift` für eine übernommene [Gutschrift](rechnungen-fremdsystem-kunden.md#erhaltene-gutschrift) des Kunden, sonst `null`; `kind` bleibt `rechnung`.
 - **Verwendungszweck:** `GET /rechnungen` und `GET /rechnungen/{id}` nennen ihn als `paymentReference`. Bei eigenen Rechnungen ist er leer, und `POST /rechnungen` nimmt ihn nicht an: Deren E-Rechnung nennt als Verwendungszweck die Rechnungsnummer.
 
 ## Nummernkreise
@@ -537,9 +537,9 @@ curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bear
 
 ## Wiederkehrende Rechnungen
 
-`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage. Bei [zusammengefassten Vorlagen](rechnungen.md#vorlagen-mit-demselben-termin) nennt `recurringId` die erste; die Liste findet die Rechnung auch unter den anderen.
+`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage. Bei [zusammengefassten Vorlagen](rechnungen-wiederkehrend.md#vorlagen-mit-demselben-termin) nennt `recurringId` die erste; die Liste findet die Rechnung auch unter den anderen.
 
-`POST /rechnungen/wiederkehrend` legt eine [Vorlage](rechnungen.md#wiederkehrende-rechnungen) für einen vorhandenen Kunden an. Beispiel für einen Termin alle vier Monate:
+`POST /rechnungen/wiederkehrend` legt eine [Vorlage](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen) für einen vorhandenen Kunden an. Beispiel für einen Termin alle vier Monate:
 
 ```json
 {
@@ -557,21 +557,21 @@ curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bear
 
 Ein ungültiges Intervall lehnt Haben mit `400` ab. Ohne `paymentTermDays` gilt das [Zahlungsziel des Kunden](#zahlungsziel-am-kontakt).
 
-`servicePeriod` wählt den [Leistungszeitraum](rechnungen.md#wiederkehrende-rechnungen): `laufend` (Vorgabe), `folgend`, `vorher`, `bis` oder `keiner`.
+`servicePeriod` wählt den [Leistungszeitraum](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen): `laufend` (Vorgabe), `folgend`, `vorher`, `bis` oder `keiner`.
 
 Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. Öffne die pausierte Vorlage in Haben, prüfe die Daten und aktiviere sie dort. Nach der Aktivierung legt Haben zu jedem Termin einen Rechnungsentwurf an.
 
-`PATCH /rechnungen/wiederkehrend/{id}` ändert eine pausierte Vorlage. Sende die Felder, die du ändern willst, etwa `{"name":"Neuer Name"}`. `lines` ersetzt alle Positionen und nimmt wie beim Anlegen `customFields` zu [Pflichtfeldern](rechnungen-texte.md#pflichtfelder), `"endDate": null` entfernt das Enddatum. Je nach Steuerbehandlung leitet Haben die Preisart und den Befreiungshinweis ab. Ablaufmodus, E-Mail-Versand und [Ansprechpartner](kontakte.md#ansprechpartner) stellst du in Haben ein; mit einem anderen Kunden (`contactId`) hat die Vorlage keinen Ansprechpartner mehr. Die Antwort `200 OK` enthält `id`, `active: false` und `url`.
+`PATCH /rechnungen/wiederkehrend/{id}` ändert eine pausierte Vorlage. Sende die Felder, die du ändern willst, etwa `{"name":"Neuer Name"}`. `lines` ersetzt alle Positionen und nimmt wie beim Anlegen `customFields` zu [Pflichtfeldern](rechnungen-artikel.md#pflichtfelder), `"endDate": null` entfernt das Enddatum. Je nach Steuerbehandlung leitet Haben die Preisart und den Befreiungshinweis ab. Ablaufmodus, E-Mail-Versand und [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner) stellst du in Haben ein; mit einem anderen Kunden (`contactId`) hat die Vorlage keinen Ansprechpartner mehr. Die Antwort `200 OK` enthält `id`, `active: false` und `url`.
 
 Für eine aktive Vorlage meldet Haben `409 Conflict`. Beim Ersetzen der `lines` einer pausierten Vorlage mit eigenen Kostenstellen oder **Ohne Kostenstelle** meldet Haben `422 Unprocessable Content`. Die Kostenstellen bearbeitest du in Haben. Andere Felder dieser pausierten Vorlage kannst du weiterhin über `PATCH` ändern.
 
-`DELETE /rechnungen/wiederkehrend/{id}` löscht eine Vorlage und antwortet mit `204 No Content`. Solange eine daraus erzeugte Rechnung oder ein Entwurf vorhanden ist, meldet Haben `409 Conflict`. Die [Anhänge der Vorlage](rechnungen.md#anhänge-an-der-vorlage) zeigt die API nicht; sie gehen beim Löschen mit. Fehlt die Vorlage, antworten alle Endpunkte mit `{id}` mit `404 Not Found`.
+`DELETE /rechnungen/wiederkehrend/{id}` löscht eine Vorlage und antwortet mit `204 No Content`. Solange eine daraus erzeugte Rechnung oder ein Entwurf vorhanden ist, meldet Haben `409 Conflict`. Die [Anhänge der Vorlage](rechnungen-wiederkehrend.md#anhänge-an-der-vorlage) zeigt die API nicht; sie gehen beim Löschen mit. Fehlt die Vorlage, antworten alle Endpunkte mit `{id}` mit `404 Not Found`.
 
 ## Angebote
 
 `GET /angebote` listet alle Angebote, Entwürfe zuerst, dann nach Nummer absteigend; `status` (`draft` oder `final`), `contactId` und `number` grenzen die Liste ein. Mit `number` prüft etwa eine Auftragsverwaltung die Angebotsnummer an einem Auftrag. Eine Revision hat ihre eigene Nummer (`AN-2026-004 Rev. 2`); `number` vergleicht genau und findet mit der Nummer der ersten Fassung nur diese. `GET /angebote/{id}` liefert das Angebot mit Positionen; `lines[].confirmed` nennt die Menge, die Auftragsbestätigungen schon bestätigen.
 
-`listStatus` ist der Stand wie in der Angebotsliste: `entwurf`, `offen`, `abgelaufen` (nach `validUntil`), `angenommen`, `abgelehnt`, `ersetzt`, sobald eine [neue Revision](angebote.md#neue-revision) festgeschrieben ist, oder `abgerechnet`, sobald es eine nicht stornierte Rechnung über das ganze Angebot gibt, also die Rechnung aus dem Angebot oder die Schlussrechnung (`invoiceId`, `invoiceNumber`, auch als Entwurf). Abschlagsrechnungen zählen dabei nicht: Nach einem Abschlag bleibt das Angebot `angenommen` und `invoiceId` leer.
+`listStatus` ist der Stand wie in der Angebotsliste: `entwurf`, `offen`, `abgelaufen` (nach `validUntil`), `angenommen`, `abgelehnt`, `ersetzt`, sobald eine [neue Revision](angebote-versenden.md#neue-revision) festgeschrieben ist, oder `abgerechnet`, sobald es eine nicht stornierte Rechnung über das ganze Angebot gibt, also die Rechnung aus dem Angebot oder die Schlussrechnung (`invoiceId`, `invoiceNumber`, auch als Entwurf). Abschlagsrechnungen zählen dabei nicht: Nach einem Abschlag bleibt das Angebot `angenommen` und `invoiceId` leer.
 
 Optionale Positionen und Alternativen tragen `kind` (`optional` oder `alternative`) und zählen nicht zu `net`, `tax` und `gross`; welche davon der Kunde gewählt hat, steht in `choices` (Positionsnummern). Rabatte sind in den Beträgen enthalten, aber nicht einzeln ausgewiesen.
 
@@ -579,22 +579,22 @@ Die Antwort des Kunden sowie Abschlags- und Schlussrechnungen mit Bezug zum Ange
 
 ### Angebotsentwürfe
 
-Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer Kalkulation oder einer Notiz, die ein KI-Assistent ausgelesen hat. Pflicht sind nur die Positionen (`lines`), aufgebaut wie bei der Rechnung, aber ohne `customFields`. `kind` (`optional` oder `alternative`) macht eine Position zur [Wahlmöglichkeit](angebote.md#optionale-und-alternative-positionen); ohne `kind` und `recurring` zählt sie zur Summe. Was fehlt, nimmt die Vorgaben eines neuen Angebots in Haben: `issueDate` heute, `validUntil` 30 Tage nach dem Angebotsdatum, Einleitung und Hinweis aus den [Standard-Textbausteinen](rechnungen-texte.md#standard-je-belegart) für Angebote, die Steuer des Kunden oder aus den Firmendaten, die Sprache des Kunden und die [Standardanhänge](angebote.md#anhänge). `contactId` muss ein Kunde sein.
+Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer Kalkulation oder einer Notiz, die ein KI-Assistent ausgelesen hat. Pflicht sind nur die Positionen (`lines`), aufgebaut wie bei der Rechnung, aber ohne `customFields`. `kind` (`optional` oder `alternative`) macht eine Position zur [Wahlmöglichkeit](angebote-positionen.md#optionale-und-alternative-positionen); ohne `kind` und `recurring` zählt sie zur Summe. Was fehlt, nimmt die Vorgaben eines neuen Angebots in Haben: `issueDate` heute, `validUntil` 30 Tage nach dem Angebotsdatum, Einleitung und Hinweis aus den [Standard-Textbausteinen](rechnungen-texte.md#standard-je-belegart) für Angebote, die Steuer des Kunden oder aus den Firmendaten, die Sprache des Kunden und die [Standardanhänge](angebote-positionen.md#anhänge). `contactId` muss ein Kunde sein.
 
-`currency` ist die [Währung des Angebots](angebote.md#angebote-in-fremdwährung), Vorgabe `EUR`; `net`, `tax` und `gross` stehen darin, nicht in Euro. Ein Angebot trägt keinen Kurs; in Fremdwährung nimmt es einen Zahlungsplan mit Abschlägen nur ohne deutsche Umsatzsteuer an.
+`currency` ist die [Währung des Angebots](angebote-positionen.md#angebote-in-fremdwährung), Vorgabe `EUR`; `net`, `tax` und `gross` stehen darin, nicht in Euro. Ein Angebot trägt keinen Kurs; in Fremdwährung nimmt es einen Zahlungsplan mit Abschlägen nur ohne deutsche Umsatzsteuer an.
 
 Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst du je Referenz ein Angebot an. Beide Felder gehören zusammen. Beim Anlegen antwortet Haben mit `201`. Wiederholungen liefern mit `200` dasselbe Angebot in seinem aktuellen Stand zurück, auch nach dem Festschreiben. Beide Antworten haben einen `Location`-Header. Eine Wiederholung ändert das Angebot nicht. Wurde der Entwurf bewusst gelöscht, kann die Referenz erneut verwendet werden. Ohne Referenz legt jeder Aufruf einen eigenen Entwurf an.
 
-`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen; ein neues `contactId` wirkt auf Markenprofil und Texte wie bei [Rechnungen](#beispiele). Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie dort. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. Auch [Artikelbilder](angebote.md#artikelbilder) setzt nur Haben, mit `lines` fallen sie weg. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
+`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen; ein neues `contactId` wirkt auf Markenprofil und Texte wie bei [Rechnungen](#beispiele). Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie dort. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. Auch [Artikelbilder](angebote-positionen.md#artikelbilder) setzt nur Haben, mit `lines` fallen sie weg. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
 
 ### Rechnung aus einem Angebot
 
-`POST /angebote/{id}/rechnung` legt aus einem festgeschriebenen Angebot einen Rechnungsentwurf an, wie **Rechnung erstellen** am Angebot in Haben; was er übernimmt, steht unter [Antwort und Rechnung](angebote.md#antwort-und-rechnung). Das Datum ist heute, und das Angebot gilt danach als angenommen. Die Antwort `201` ist die Rechnung wie bei `GET /rechnungen/{id}`, mit `quoteId`. Der Body ist ein JSON-Objekt, `{}` genügt; alle Felder sind freiwillig:
+`POST /angebote/{id}/rechnung` legt aus einem festgeschriebenen Angebot einen Rechnungsentwurf an, wie **Rechnung erstellen** am Angebot in Haben; was er übernimmt, steht unter [Antwort und Rechnung](angebote-abrechnen.md#antwort-und-rechnung). Das Datum ist heute, und das Angebot gilt danach als angenommen. Die Antwort `201` ist die Rechnung wie bei `GET /rechnungen/{id}`, mit `quoteId`. Der Body ist ein JSON-Objekt, `{}` genügt; alle Felder sind freiwillig:
 
 - `choices`: die gewählten optionalen und alternativen Positionen, als Nummern der Positionen im Angebot; ohne sie gilt die in Haben gespeicherte Auswahl.
 - `lines`: Zusatzzeilen nach den Positionen des Angebots, aufgebaut wie bei der Rechnung. Ein Gesamtrabatt des Angebots gilt auch für sie.
-- `lineDetails`: Text je Position, etwa Seriennummern, die erst beim Ausliefern feststehen: `[{"position": 1, "detail": "Seriennummer: A123, A124"}]`. Als Angabe zu einem [Pflichtfeld](rechnungen-texte.md#pflichtfelder) zählt die Zeile nur, wenn sie mit dessen Namen und Doppelpunkt beginnt. `position` ist das Feld aus `GET /angebote/{id}`, nicht die Nummer im PDF.
-- `deliveryAddress`: die [Lieferanschrift](rechnungen.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die des Angebots.
+- `lineDetails`: Text je Position, etwa Seriennummern, die erst beim Ausliefern feststehen: `[{"position": 1, "detail": "Seriennummer: A123, A124"}]`. Als Angabe zu einem [Pflichtfeld](rechnungen-artikel.md#pflichtfelder) zählt die Zeile nur, wenn sie mit dessen Namen und Doppelpunkt beginnt. `position` ist das Feld aus `GET /angebote/{id}`, nicht die Nummer im PDF.
+- `deliveryAddress`: die [Lieferanschrift](rechnungen-angaben.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die des Angebots.
 - `externalSource` und `externalId`: wie bei `POST /rechnungen`. Gibt es die Referenz schon, kommt diese Rechnung mit `200` unverändert zurück; ist sie [storniert](#externe-referenz-eine-rechnung-je-bestellung), entsteht eine neue.
 
 Ist das Angebot Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, gibt es zu einer seiner Auftragsbestätigungen schon eine Rechnung oder hat es festgeschriebene Abschlagsrechnungen, antwortet Haben mit `409`; die Schlussrechnung legst du dann in Haben an. Passen Auswahl, Zusatzzeilen oder `lineDetails` nicht, kommt `422` mit dem Feld in `issues`.
@@ -603,9 +603,9 @@ Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jede
 
 ## Auftragsbestätigungen
 
-`POST /auftragsbestaetigungen` legt eine festgeschriebene Auftragsbestätigung mit eigener Nummer und PDF an. Pflicht sind `externalSource` und `externalId` im Format der [externen Referenz](#externe-referenz-eine-rechnung-je-bestellung): die Plattform in Kleinbuchstaben, Ziffern, `.`, `-` und `_` (höchstens 40 Zeichen), die Bestellnummer bis 100 Zeichen. Für einen Auftrag ohne Angebot sende die ID eines vorhandenen Kunden als `contactId` und die Positionen als `lines`. Rabatte gehen als `lines[].discount` und `discount`, je `{ "kind": "prozent", "value": 1000 }` (Basispunkte) oder `{ "kind": "betrag", "value": 5000 }` (Cent), gerechnet wie im [Editor](rechnungen.md#rabatte). Mit `buyerOrderReference` kannst du die Bestellnummer zusätzlich auf das PDF setzen.
+`POST /auftragsbestaetigungen` legt eine festgeschriebene Auftragsbestätigung mit eigener Nummer und PDF an. Pflicht sind `externalSource` und `externalId` im Format der [externen Referenz](#externe-referenz-eine-rechnung-je-bestellung): die Plattform in Kleinbuchstaben, Ziffern, `.`, `-` und `_` (höchstens 40 Zeichen), die Bestellnummer bis 100 Zeichen. Für einen Auftrag ohne Angebot sende die ID eines vorhandenen Kunden als `contactId` und die Positionen als `lines`. Rabatte gehen als `lines[].discount` und `discount`, je `{ "kind": "prozent", "value": 1000 }` (Basispunkte) oder `{ "kind": "betrag", "value": 5000 }` (Cent), gerechnet wie im [Editor](rechnungen-gliederung.md#rabatte). Mit `buyerOrderReference` kannst du die Bestellnummer zusätzlich auf das PDF setzen.
 
-Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId`; Lieferanschrift und Rabatte kommen dann aus dem Angebot. Das optionale `issueDate` ist ohne Angabe das heutige Datum. Für [einzelne Positionen oder Teilmengen](angebote.md#positionen-und-teilmengen-bestätigen) sende dazu:
+Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId`; Lieferanschrift und Rabatte kommen dann aus dem Angebot. Das optionale `issueDate` ist ohne Angabe das heutige Datum. Für [einzelne Positionen oder Teilmengen](auftragsbestaetigungen.md#positionen-und-teilmengen-bestätigen) sende dazu:
 
 - `lines`: je Position `{ "position": 1, "quantity": 5000 }`, `position` wie bei `GET /angebote/{id}`, `quantity` in Tausendsteln. Fehlende Positionen kommen nicht auf die Bestätigung; ohne `lines` alle gewählten in voller Menge.
 - `buyerOrderReference`: die Bestellnummer dieser Bestätigung; ohne Angabe die des Angebots. Die übrigen Referenznummern kommen aus dem Angebot.
@@ -616,29 +616,29 @@ Beim ersten Aufruf kommt `201 Created`, bei späteren und parallelen Aufrufen f�
 
 Mit `GET /auftragsbestaetigungen?externalSource=testshop&externalId=TEST-001` findest du die Bestätigung zur Bestellung. `net` und `gross` stehen in der Währung der Bestätigung, `currency` nennt sie (Vorgabe `EUR`). `GET /auftragsbestaetigungen/{id}` liest ihre Angaben mit Einleitung (`intro`), Schlusstext (`note`), Bestellnummer des Kunden (`buyerOrderReference`) und Leistungszeitraum, dazu:
 
-- je Position unter `lines` die Position im Angebot (`quotePosition`, `null` ohne Angebot und bei älteren Bestätigungen), Artikelnummer (`itemNumber`), Netto (`net`) und die Mengen: bestätigt (`confirmed`), geliefert (`delivered`), in Lieferschein-Entwürfen (`inDrafts`), offen (`open`), berechnet (`invoiced`, festgeschriebene, nicht stornierte Rechnungen zur Bestätigung oder aus ihren Lieferscheinen, abzüglich der [zurückgenommenen Mengen](angebote.md#rechnungen-zur-auftragsbestätigung)) und in Rechnungsentwürfen (`invoicedInDrafts`);
+- je Position unter `lines` die Position im Angebot (`quotePosition`, `null` ohne Angebot und bei älteren Bestätigungen), Artikelnummer (`itemNumber`), Netto (`net`) und die Mengen: bestätigt (`confirmed`), geliefert (`delivered`), in Lieferschein-Entwürfen (`inDrafts`), offen (`open`), berechnet (`invoiced`, festgeschriebene, nicht stornierte Rechnungen zur Bestätigung oder aus ihren Lieferscheinen, abzüglich der [zurückgenommenen Mengen](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung)) und in Rechnungsentwürfen (`invoicedInDrafts`);
 - unter `references` das Angebot, alle nicht stornierten Rechnungen zur Bestätigung, aus ihren Lieferscheinen und zum Angebot (`invoices`, auch Abschläge und Entwürfe) und die Lieferscheine.
 
 Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind; ein Korrekturentwurf zählt nicht zusätzlich als Entwurf. Rufe das gespeicherte PDF unter `pdfUrl` mit demselben oder einem Token mit Leserecht ab. Der Download hat den Medientyp `application/pdf`.
 
 ### Rechnung zur Auftragsbestätigung
 
-`POST /auftragsbestaetigungen/{id}/rechnung` legt einen Rechnungsentwurf zur Bestätigung an, wie **Rechnung erstellen** an der Bestätigung in Haben; was er übernimmt, steht unter [Rechnungen zur Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung). Je Bestätigung sind mehrere Rechnungen möglich, etwa je Teillieferung. Die Antwort `201` ist die Rechnung wie bei `GET /rechnungen/{id}`. Der Body ist ein JSON-Objekt, `{}` genügt; alle Felder sind freiwillig:
+`POST /auftragsbestaetigungen/{id}/rechnung` legt einen Rechnungsentwurf zur Bestätigung an, wie **Rechnung erstellen** an der Bestätigung in Haben; was er übernimmt, steht unter [Rechnungen zur Auftragsbestätigung](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung). Je Bestätigung sind mehrere Rechnungen möglich, etwa je Teillieferung. Die Antwort `201` ist die Rechnung wie bei `GET /rechnungen/{id}`. Der Body ist ein JSON-Objekt, `{}` genügt; alle Felder sind freiwillig:
 
 - `quantities`: je Position `position` (wie `lines[].position` aus `GET /auftragsbestaetigungen/{id}`) und `quantity` in Tausendsteln, `0` = nicht berechnen. Nicht genannte Positionen stehen nicht auf der Rechnung. Ohne `quantities` nimmt der Entwurf je Position, was noch auf keiner Rechnung zur Bestätigung oder aus ihren Lieferscheinen steht, auch auf keinem Entwurf.
 - `lineDetails`: Text je Position dieser Rechnung, etwa Seriennummern, wie bei der [Rechnung aus einem Angebot](#rechnung-aus-einem-angebot).
-- `deliveryAddress`: die [Lieferanschrift](rechnungen.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die der Bestätigung, `null` heißt wie Rechnungsanschrift.
+- `deliveryAddress`: die [Lieferanschrift](rechnungen-angaben.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die der Bestätigung, `null` heißt wie Rechnungsanschrift.
 - `paymentMethod`: `ueberweisung` (Vorgabe) oder `bereits_bezahlt`, dann mit `paidVia` und `paidOn` wie bei [bereits bezahlten Rechnungen](#bereits-bezahlte-rechnungen); fehlt eins davon oder liegt `paidOn` in der Zukunft, kommt `400`. Eine Lastschrift wählst du in Haben.
 - `note`: der Fußtext unter den Summen; fehlt das Feld, verweist er auf die Auftragsbestätigung.
 - `externalSource` und `externalId`: je Rechnung eine eigene Referenz. Gibt es sie schon, kommt diese Rechnung mit `200` unverändert zurück; ist sie [storniert](#externe-referenz-eine-rechnung-je-bestellung), entsteht eine neue.
 
-Ist nichts mehr zu berechnen, wird das Angebot der Bestätigung schon am Angebot oder über eine [sich überschneidende Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung) abgerechnet oder passt ein fester Rabatt nicht zur Teilmenge, antwortet Haben mit `409`. Eine Position, die nicht zur Bestätigung gehört (in `lineDetails`: nicht auf dieser Rechnung steht), eine doppelte Position in `quantities` und ein zu langer Text ergeben `422` mit dem Feld in `issues`. Mehr als bestätigt ist erlaubt.
+Ist nichts mehr zu berechnen, wird das Angebot der Bestätigung schon am Angebot oder über eine [sich überschneidende Auftragsbestätigung](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung) abgerechnet oder passt ein fester Rabatt nicht zur Teilmenge, antwortet Haben mit `409`. Eine Position, die nicht zur Bestätigung gehört (in `lineDetails`: nicht auf dieser Rechnung steht), eine doppelte Position in `quantities` und ein zu langer Text ergeben `422` mit dem Feld in `issues`. Mehr als bestätigt ist erlaubt.
 
 Den Entwurf änderst du nur in Haben; `PATCH /rechnungen/{id}` antwortet darauf mit `409`. Festgeschrieben und versendet wird er wie jeder Entwurf aus der API: in Haben, mit externer Referenz auch über [Festschreiben und versenden](#festschreiben-und-versenden).
 
 ## Lieferscheine
 
-Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein](angebote.md#lieferscheine) an, zu einer festgeschriebenen Auftragsbestätigung oder [zur Rechnung](#lieferschein-zur-rechnung). `POST /lieferscheine` legt einen Entwurf an; festgeschrieben wird er in Haben, zur Rechnung auch über die API.
+Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein](lieferscheine.md#lieferscheine) an, zu einer festgeschriebenen Auftragsbestätigung oder [zur Rechnung](#lieferschein-zur-rechnung). `POST /lieferscheine` legt einen Entwurf an; festgeschrieben wird er in Haben, zur Rechnung auch über die API.
 
 - `orderConfirmationId`: die Auftragsbestätigung (ohne sie siehe [Zur Rechnung](#lieferschein-zur-rechnung) und [Ohne Auftragsbestätigung](#ohne-auftragsbestätigung)).
 - `lines`: je Position `position` (wie `lines[].position` aus `GET /auftragsbestaetigungen/{id}`), `quantity` in Tausendsteln und optional `detail`, ein Text, den Haben in einer neuen Zeile an den Positionstext der Bestätigung hängt, etwa Seriennummern. Nicht genannte Positionen stehen nicht auf dem Lieferschein. Ohne `lines` nimmt der Entwurf jede Position mit ihrer offenen Menge.
@@ -671,7 +671,7 @@ curl -sf -o lieferschein.pdf "$HABEN/lieferscheine/$LS/pdf" -H "Authorization: B
 
 ### Ohne Auftragsbestätigung
 
-Für ein Leih- oder Vorführgerät legt `POST /lieferscheine` ohne `orderConfirmationId` und `invoiceId` einen [Lieferschein ohne Auftragsbestätigung](angebote.md#lieferscheine) an, mit:
+Für ein Leih- oder Vorführgerät legt `POST /lieferscheine` ohne `orderConfirmationId` und `invoiceId` einen [Lieferschein ohne Auftragsbestätigung](lieferscheine.md#lieferscheine) an, mit:
 
 - `contactId` (Kunde aus den Kontakten) oder `recipient` (Empfänger nur für diesen Lieferschein, Felder wie `deliveryAddress`), genau eins davon;
 - `lines`, Pflicht: je Position `description`, `quantity` in Tausendsteln (über 0), `unit` (eine Einheit aus Haben, siehe [Beispiele](#beispiele)), optional `itemNumber` (etwa aus `GET /artikel`) und `detail` als zweite Zeile, ohne `position`;
@@ -687,9 +687,9 @@ Die Antwort nennt `orderConfirmationId` als `null` und je Position `itemNumber` 
 
 `GET /artikel` listet aktive Artikel, sortiert nach Nummer und Bezeichnung. Mit `q` suchst du nach einem Teil der Nummer oder Bezeichnung. Mit `archived=true` enthält die Liste auch archivierte Artikel. `GET /artikel/{id}` liefert den Artikel zur ID.
 
-Für `POST /artikel` brauchst du eine einzeilige Bezeichnung (`description`), Einheit (`unit`), Einzelpreis in Cent (`unitPrice`) und Steuersatz in Basispunkten (`taxRate`). Die Einheit muss in Haben vorhanden sein. Mit `priceIncludesTax: true` gibst du einen Bruttopreis an. Du kannst Artikelnummer (`number`), Positionstext (`detail`), Bezeichnung und Text auf Englisch (`descriptionEn`, einzeilig, und `detailEn`), die Vorgaben `arbeitskosten` und `arbeitsanteil` für § 35a EStG, [Pflichtfelder](rechnungen-texte.md#pflichtfelder) (`requiredFields`, etwa `["Seriennummer"]`, nur mit Artikelnummer) und interne Notiz (`note`) mitsenden. Bei Erfolg liefert Haben `201`, den angelegten Artikel und seinen API-Pfad im Header `Location`. Auch bei gleicher Artikelnummer legt `POST` einen neuen Artikel an.
+Für `POST /artikel` brauchst du eine einzeilige Bezeichnung (`description`), Einheit (`unit`), Einzelpreis in Cent (`unitPrice`) und Steuersatz in Basispunkten (`taxRate`). Die Einheit muss in Haben vorhanden sein. Mit `priceIncludesTax: true` gibst du einen Bruttopreis an. Du kannst Artikelnummer (`number`), Positionstext (`detail`), Bezeichnung und Text auf Englisch (`descriptionEn`, einzeilig, und `detailEn`), die Vorgaben `arbeitskosten` und `arbeitsanteil` für § 35a EStG, [Pflichtfelder](rechnungen-artikel.md#pflichtfelder) (`requiredFields`, etwa `["Seriennummer"]`, nur mit Artikelnummer) und interne Notiz (`note`) mitsenden. Bei Erfolg liefert Haben `201`, den angelegten Artikel und seinen API-Pfad im Header `Location`. Auch bei gleicher Artikelnummer legt `POST` einen neuen Artikel an.
 
-`PATCH /artikel/{id}` speichert die gesendeten Felder und liefert den Artikel mit `200` zurück. Für eine Preisänderung genügt etwa `{"unitPrice": 2380}`. Liegt der neue Einzelpreis unter einem festen [Kundenrabatt](rechnungen-texte.md#rabatte-je-kunde) oder einem festen `arbeitsanteil`, antwortet Haben mit `422`. Änderst du mit einem anderen `unitPrice` auch `priceIncludesTax`, behält ein gespeicherter Betrag seinen Anteil am Preis (24,00 € von 40,00 € werden 28,56 € von 47,60 €), wenn du keinen neuen `arbeitsanteil` angibst. Speichere für spätere Änderungen die `id` des Artikels. Zum Archivieren öffnest du den [Artikelkatalog](rechnungen-texte.md#artikelkatalog) in Haben.
+`PATCH /artikel/{id}` speichert die gesendeten Felder und liefert den Artikel mit `200` zurück. Für eine Preisänderung genügt etwa `{"unitPrice": 2380}`. Liegt der neue Einzelpreis unter einem festen [Kundenrabatt](rechnungen-artikel.md#rabatte-je-kunde) oder einem festen `arbeitsanteil`, antwortet Haben mit `422`. Änderst du mit einem anderen `unitPrice` auch `priceIncludesTax`, behält ein gespeicherter Betrag seinen Anteil am Preis (24,00 € von 40,00 € werden 28,56 € von 47,60 €), wenn du keinen neuen `arbeitsanteil` angibst. Speichere für spätere Änderungen die `id` des Artikels. Zum Archivieren öffnest du den [Artikelkatalog](rechnungen-artikel.md#artikelkatalog) in Haben.
 
 ## Leistungen und Zeiterfassung
 
@@ -707,7 +707,7 @@ curl -X POST "$HABEN/leistungen" \
   -d '{"contactId":"<Kunden-ID>","workedOn":"2026-03-02","minutes":90,"description":"Konzept Datenmodell","source":"kimai","externalId":"4711"}'
 ```
 
-Gelöscht wird mit `DELETE /leistungen/{id}`, gelesen mit `GET /leistungen/{id}`; `GET /leistungen` mit `contactId`, `articleId`, `from`, `to` und `status` (`offen`, `abgerechnet`, `nicht-abrechenbar`) listet. Jeder Eintrag trägt `invoiceId`, `invoiceNumber` und `invoiceStatus` (`draft` oder `final`) der Rechnung, auf der er steht; `null` heißt offen, auch nach dem Storno der Rechnung. Ein Eintrag auf einer Rechnung lässt sich nicht löschen (`422`), und ein erneutes `POST` mit seiner Kennung ändert ihn nicht. Einen anderen Kunden für einen Rechnungsentwurf mit Einträgen lehnt `PATCH /rechnungen/{id}` ab (`422`). Abgerechnet wird in Haben unter [Zeiteinträge](leistungen.md#abrechnen).
+Gelöscht wird mit `DELETE /leistungen/{id}`, gelesen mit `GET /leistungen/{id}`; `GET /leistungen` mit `contactId`, `articleId`, `from`, `to` und `status` (`offen`, `abgerechnet`, `nicht-abrechenbar`) listet. Jeder Eintrag trägt `invoiceId`, `invoiceNumber` und `invoiceStatus` (`draft` oder `final`) der Rechnung, auf der er steht; `null` heißt offen, auch nach dem Storno der Rechnung. Ein Eintrag auf einer Rechnung lässt sich nicht löschen (`422`), und ein erneutes `POST` mit seiner Kennung ändert ihn nicht. Einen anderen Kunden für einen Rechnungsentwurf mit Einträgen lehnt `PATCH /rechnungen/{id}` ab (`422`). Abgerechnet wird in Haben unter [Zeiteinträge](leistungen-abrechnen.md#abrechnen).
 
 ### Zeitbuchungen aus Kimai holen
 

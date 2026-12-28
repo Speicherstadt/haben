@@ -22,7 +22,7 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung vom Typ 380 mit art: gutschrift wi
     rechnungen = await import("./index.ts");
     fremd = await import("./fremdrechnung.ts");
     const lines = [{ description: "Provision", quantity: 1000, unit: "Psch." as const, unitPrice: 10_000, taxRate: 1900 as const }];
-    // Schon bezahlt: Die E-Rechnung nennt keine Fälligkeit (BT-9), wie bei Gutschriften üblich (docs/rechnungen.md, Erhaltene Gutschrift)
+    // Schon bezahlt: Die E-Rechnung nennt keine Fälligkeit (BT-9), wie bei Gutschriften üblich (docs/rechnungen-fremdsystem-kunden.md, Erhaltene Gutschrift)
     const doc = { ...sampleDocument({ number: "GS-2026-12", buyer: kunde, lines }), paidPayment: { paidVia: "PayPal", paidOn: "2026-10-02" } };
     pdf = (await buildEInvoice(doc)).pdf;
   }, 60_000);

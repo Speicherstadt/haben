@@ -7,7 +7,7 @@ description: >-
 
 # Dokumentenarchiv
 
-Wer alle Geschäftsunterlagen in einem Dokumentenarchiv sammelt, bekommt die eigenen Ausgangsrechnungen dort ohne Handgriff hinein: Haben schickt jede festgeschriebene Rechnung, Stornorechnung und Rechnungskorrektur einmal als Kopie an eine Adresse. Das Original bleibt in Haben, versiegelt und mit seinem SHA-256 ([Was beim Festschreiben passiert](rechnungen.md#was-beim-festschreiben-passiert)); das Archiv hat eine zweite Kopie. Auf Wunsch gehen auch die [Eingangsdokumente](#eingangsdokumente) mit.
+Wer alle Geschäftsunterlagen in einem Dokumentenarchiv sammelt, bekommt die eigenen Ausgangsrechnungen dort ohne Handgriff hinein: Haben schickt jede festgeschriebene Rechnung, Stornorechnung und Rechnungskorrektur einmal als Kopie an eine Adresse. Das Original bleibt in Haben, versiegelt und mit seinem SHA-256 ([Was beim Festschreiben passiert](rechnungen-festschreiben.md#was-beim-festschreiben-passiert)); das Archiv hat eine zweite Kopie. Auf Wunsch gehen auch die [Eingangsdokumente](#eingangsdokumente) mit.
 
 Den umgekehrten Weg, Eingangsrechnungen aus dem Archiv nach Haben, geht das Archiv über die [REST-API](api.md#belege). Für jedes Archiv gilt dasselbe, keines bekommt eine eigene Anbindung ([Bewusst nicht](roadmap.md#bewusst-nicht)).
 
@@ -77,7 +77,7 @@ Mit **Auch Eingangsdokumente ablegen** schickt Haben beim Eingang auch, was bei 
 
 Haben überträgt gleich nach dem Festschreiben, Stornieren oder Eingang im Hintergrund und danach stündlich, was noch fehlt, auch wiederkehrende Rechnungen. Erfolg ist jede Antwort mit einem Status 2xx; danach geht das Dokument nicht noch einmal an dieselbe Adresse. Schlägt es fehl, versucht Haben es stündlich erneut, bis zu 24 Versuche insgesamt, dieselbe Datei unter demselben Namen; **Jetzt übertragen** versucht es sofort, auch darüber hinaus, und **Speichern** setzt die Zählung zurück, etwa nach einem neuen Token.
 
-Den Stand zeigen Rechnung ([Festgeschriebene Rechnung](rechnungen.md#festgeschriebene-rechnung)) und Beleg unter **Archiv**, die letzten Fehlschläge stehen auch in den Einstellungen. Ausschalten, Entfernen oder eine neue Adresse oder Anmeldung halten auch einen laufenden Durchgang vor der nächsten Datei an.
+Den Stand zeigen Rechnung ([Festgeschriebene Rechnung](rechnungen-liste.md#festgeschriebene-rechnung)) und Beleg unter **Archiv**, die letzten Fehlschläge stehen auch in den Einstellungen. Ausschalten, Entfernen oder eine neue Adresse oder Anmeldung halten auch einen laufenden Durchgang vor der nächsten Datei an.
 
 ## Sicherheit
 

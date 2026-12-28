@@ -16,7 +16,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen**, wählst unt
 - **Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung):** bucht ohne Bezug auf eine Voranmeldung; besser ordnest du die [Voranmeldung](bank-vorschlaege.md#voranmeldung-zahllast-und-erstattung) als offenen Posten zu.
 - **Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)** ([Umsatzsteuer](umsatzsteuer.md#buchen)).
 - **Kontoführung und Bankgebühren**.
-- **Mahngebühren und Verzugszinsen (vom Kunden)** aus deinen [Mahnungen](rechnungen-zahlung.md#mahnwesen).
+- **Mahngebühren und Verzugszinsen (vom Kunden)** aus deinen [Mahnungen](rechnungen-mahnen.md#mahnen).
 - **Mahngebühren an Lieferanten (gezahlt)** und **Verzugszinsen an Lieferanten (gezahlt)**, siehe unten.
 - **Zinserträge:** Guthabenzinsen auf ein betriebliches Konto, ohne Umsatzsteuer (§ 4 Nr. 8 Buchst. a UStG); mit einbehaltener Kapitalertragsteuer siehe [Zinserträge](bank-steuern-darlehen.md#zinserträge-mit-kapitalertragsteuer).
 - **Steuerzahlung oder Erstattung** an Finanzamt oder Gemeinde: [Steuerzahlungen](bank-steuern-darlehen.md).

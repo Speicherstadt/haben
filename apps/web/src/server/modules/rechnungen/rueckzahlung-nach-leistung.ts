@@ -51,7 +51,7 @@ async function gehalten(original: Invoice, q: Db | Tx, taxes: ReturnType<typeof 
   const anzahlungen = await anzahlungenDerKette(original, belege, q);
   const mitAbzuegen = new Map([...totals].map(([id, t]) => [id, { taxes: [...t.taxes, ...(anzahlungen.abzuege.get(id) ?? [])] }]));
   // Der Ersatz einer Bilanz-Schlussrechnung (#750) übernimmt deren Zahlungen, das Papierstorno erstattet nichts
-  // (docs/rechnungen.md): Das Bezahlte zählt ab dem Leistungstag des Ersatzes dort. Über § 4 und Ausfuhr zählen beide nicht.
+  // (docs/rechnungen-abschlaege.md): Das Bezahlte zählt ab dem Leistungstag des Ersatzes dort. Über § 4 und Ausfuhr zählen beide nicht.
   const ende = kleinunternehmer ? await ersatzTag(original, q) : null;
   return {
     alles: heldUntilRefund(original, belege, mitAbzuegen, [...bisZumEnde(zahlungen, ende), ...anzahlungen.zahlungen]),

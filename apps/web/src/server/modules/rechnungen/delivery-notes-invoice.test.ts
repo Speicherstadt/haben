@@ -926,7 +926,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       await sql`update contacts set land = 'AT', plz = '1010', ort = 'Wien' where id = ${contactId}`;
     });
 
-    it("zwei verschiedene Arten der Leistung gehen auf getrennte Rechnungen (docs/rechnungen.md, Grenzen)", async () => {
+    it("zwei verschiedene Arten der Leistung gehen auf getrennte Rechnungen (docs/rechnungen-grenzen.md)", async () => {
       await expect(abrechnen(await lieferung(privat("electronic_or_distance")), await lieferung(privat("other_supply")))).rejects.toThrow("getrennt ab");
     });
 

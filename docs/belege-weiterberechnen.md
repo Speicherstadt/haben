@@ -12,7 +12,7 @@ Was du für einen Kunden eingekauft hast, etwa Material oder ein Hotel, rechnest
 1. Am gebuchten Beleg im Menü **⋯** **An Kunden weiterberechnen** wählen.
 2. **Kunde**, **Bezeichnung**, **Menge** und **Kostenanteil** eintragen. Der **Einzelpreis netto** ist mit dem Kostenanteil je Einheit vorbelegt; für einen Aufschlag änderst du ihn.
 3. **Weiterberechnung anlegen**. Mit **Weiteren Teil weiterberechnen** ordnest du den Rest einem anderen Kunden zu, oder er bleibt dein eigener Aufwand.
-4. **Abrechnen** in der Zeile zeigt alle offenen Weiterberechnungen dieses Kunden, auch aus anderen Belegen. Aus den angehakten wird ein Rechnungsentwurf mit je einer Position und den Vorgaben des Kunden. Dasselbe geht am [Kontakt](kontakte.md#rechnungen-und-belege-am-kontakt). **Ändern** und **Entfernen** stehen daneben im Menü **⋯**.
+4. **Abrechnen** in der Zeile zeigt alle offenen Weiterberechnungen dieses Kunden, auch aus anderen Belegen. Aus den angehakten wird ein Rechnungsentwurf mit je einer Position und den Vorgaben des Kunden. Dasselbe geht am [Kontakt](kontakte-rechnungen.md#rechnungen-und-belege-am-kontakt). **Ändern** und **Entfernen** stehen daneben im Menü **⋯**.
 
 Beispiel: Von 10 Access Points für zusammen 1.000,00 € netto gehen 5 mit einem Kostenanteil von 500,00 € an einen Kunden, zu 120,00 € je Stück. Auf seiner Rechnung stehen 5 × 120,00 € = 600,00 € netto; am Beleg steht nach dem Abrechnen „500,00 € von 1.000,00 € Kosten weiterberechnet, 500,00 € frei“.
 

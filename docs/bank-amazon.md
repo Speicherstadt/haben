@@ -19,7 +19,7 @@ Ein Amazon-Konto gehört zu genau einem Marktplatz; beim Anlegen ist er Pflicht,
 
 ## Was im Konto ankommt
 
-Je Bestellung entstehen der Erlös brutto und die einbehaltene Gebühr. Steht die Bestellnummer als [Bestellnummer oder eigene Auftragsnummer](rechnungen.md#referenznummern) an der Rechnung, schlägt der Bankabgleich sie vor.
+Je Bestellung entstehen der Erlös brutto und die einbehaltene Gebühr. Steht die Bestellnummer als [Bestellnummer oder eigene Auftragsnummer](rechnungen-angaben.md#referenznummern) an der Rechnung, schlägt der Bankabgleich sie vor.
 
 Wie der Erlös zu kontieren ist (Marktplatz, Lieferland, OSS), klärst du mit deiner Steuerberatung.
 

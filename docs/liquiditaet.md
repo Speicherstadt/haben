@@ -26,10 +26,10 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 | --- | --- | --- |
 | Offene Rechnungen, bei GmbH und UG auch [Anforderungen vor der Leistung](buchhaltung.md#anzahlungen-vor-leistung) und zu erstattende Anzahlungen | Fälligkeit, mit [Zahlungsverhalten](#zahlungsverhalten) der Tag, an dem der Kunde erfahrungsgemäß zahlt; überfällige frühestens am nächsten Werktag, überfällige Eingänge per Schalter ausblendbar | erwartet, überfällige geschätzt |
 | Offene Belege mit Zahlung „Bank“ | Fälligkeit, ohne sie das Belegdatum; mit dem Schalter [Skonto](#skonto) der letzte Tag der Skontofrist | fest |
-| Abschläge aus dem [Zahlungsplan](angebote.md#zahlungsplan) angenommener Angebote, noch nicht festgeschrieben | siehe [Abschläge](#abschläge-aus-zahlungsplänen) | Entwurf erwartet, ohne Rechnung geschätzt |
+| Abschläge aus dem [Zahlungsplan](angebote-positionen.md#zahlungsplan) angenommener Angebote, noch nicht festgeschrieben | siehe [Abschläge](#abschläge-aus-zahlungsplänen) | Entwurf erwartet, ohne Rechnung geschätzt |
 | Abgegebene Voranmeldungen | Fälligkeit wie unter [Offene Posten](auswertungen.md#offene-posten) | Zahllast fest, Erstattung erwartet |
 | Aktive [Dauerbelege](belege-dauerbelege.md) mit Zahlung „Bank“ | jeder Termin ab dem nächsten, plus Zahlungsziel | erwartet |
-| Aktive [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) | jeder Termin ab dem nächsten, plus Zahlungsziel, mit [Zahlungsverhalten](#zahlungsverhalten) der erwartete Zahltag | erwartet |
+| Aktive [wiederkehrende Rechnungen](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen) | jeder Termin ab dem nächsten, plus Zahlungsziel, mit [Zahlungsverhalten](#zahlungsverhalten) der erwartete Zahltag | erwartet |
 | Umsatzsteuer der noch nicht abgegebenen Zeiträume | [Fälligkeit](umsatzsteuer.md#fälligkeit) des Zeitraums | geschätzt |
 | Sondervorauszahlung bei Dauerfrist und monatlicher Abgabe | Termin wie unter [Fristen](fristen.md#welche-fristen), unabhängig vom eingestellten Beginn | angemeldet fest, sonst geschätzt wie im Vorjahr |
 | Vorauszahlungen zu Einkommensteuer, Soli und Kirchensteuer | wie unter [Fristen](fristen.md#welche-fristen) | wie zuletzt gezahlt erwartet |
@@ -100,7 +100,7 @@ Dabei gilt:
 
 Der Schalter „Zahlungsverhalten einrechnen“ unten auf der Seite ist ab Werk an; ändern darf ihn die Inhaberin oder der Inhaber. Haben nimmt je Kunde den Median der Tage über Fälligkeit aus den Rechnungen, die er in den letzten 12 Monaten ganz bezahlt hat (Rechnung wie unter [Auswertungen › Kunden](auswertungen.md#kunden)), ab drei Rechnungen. Offene Rechnungen und kommende Termine wiederkehrender Rechnungen stehen dann an Fälligkeit plus Median. Ein negativer Median (Skonto) rückt den Termin nach vorn, aber nicht vor heute; überfällige stehen frühestens am nächsten Werktag. Die Liste nennt beide Termine: „fällig 27.02.2026, Kunde zahlt im Schnitt 12 Tage später“.
 
-Lastschriften, [vereinbarte Raten](rechnungen-zahlung.md#ratenzahlung), Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen bleiben bei der Fälligkeit. Bei Istversteuerung wandert die Umsatzsteuer einer Forderung mit dem Termin; bei Sollversteuerung bleibt sie. Ist der Schalter aus, rechnet die Vorschau wie zuvor mit der Fälligkeit.
+Lastschriften, [vereinbarte Raten](rechnungen-raten.md#ratenzahlung), Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen bleiben bei der Fälligkeit. Bei Istversteuerung wandert die Umsatzsteuer einer Forderung mit dem Termin; bei Sollversteuerung bleibt sie. Ist der Schalter aus, rechnet die Vorschau wie zuvor mit der Fälligkeit.
 
 ## Szenario: Kunde zahlt später
 
@@ -126,7 +126,7 @@ Nicht in der Vorschau stehen:
 
 - die letzte Zeile (Rest), die die Schlussrechnung abrechnet,
 - ein Entwurf mit Zahlung „bereits bezahlt“,
-- ein Angebot, das als Ganzes, mit der Schlussrechnung oder über eine [Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung) abgerechnet wird,
+- ein Angebot, das als Ganzes, mit der Schlussrechnung oder über eine [Auftragsbestätigung](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung) abgerechnet wird,
 - ein Angebot in fremder Währung; solange ein Abschlag davon fehlt, nennt es ein Hinweis.
 
 Mit [Zahlungsverhalten](#zahlungsverhalten) steht ein Abschlag am Tag, an dem der Kunde erfahrungsgemäß zahlt, außer bei Lastschrift. Der Posten verlinkt auf das Angebot; die Steuerberatung sieht nur den Text.

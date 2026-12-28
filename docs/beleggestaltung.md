@@ -15,7 +15,7 @@ Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angebo
 
 - Gestaltung: Logo, Akzentfarbe, Schrift, Briefpapier, Fußzeile und Layouts, also alle Karten dieser Seite.
 - Kontaktangaben: **Marke**, **E-Mail**, **Telefon** und **Website**. E-Mail und Telefon ersetzen die aus den [Firmendaten](einrichtung.md#firmendaten), auf dem Blatt und in der E-Rechnung (BT-34, BT-42, BT-43); leer bleiben die der Firma. Marke und Website stehen in den Platzhaltern `{marke}` und `{website}` der [Fußzeile](#fußzeile) und im [Feldvertrag](belegvorlagen.md#felder).
-- **Zahlungskonto**: eines der [weiteren Zahlungskonten](rechnungen-zahlung.md#zahlungskonto); es gilt, wenn am Beleg keins gewählt ist.
+- **Zahlungskonto**: eines der [weiteren Zahlungskonten](rechnungen-zahlungswege.md#zahlungskonto); es gilt, wenn am Beleg keins gewählt ist.
 - E-Mails: [Absender](einrichtung-email.md#absender-je-marke), Vorlagen und [Signatur](einrichtung-email.md#signatur) unter **Einstellungen › E-Mail**.
 - Texte: eigene Sätze unter **Einstellungen › Belegtexte** und eigene [Standard-Textbausteine](rechnungen-texte.md#standard-je-belegart) für Kopf- und Fußtext.
 - **Kostenstelle (KOST1)** und **Kostenstelle (KOST2)** für den [Umsatz je Marke](#umsatz-je-marke), beide freiwillig; ein Feld steht da, sobald es dafür eine [Kostenstelle](buchhaltung.md#kostenstellen) gibt.
@@ -23,9 +23,9 @@ Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angebo
 Was ein Profil nicht angibt, kommt von der Firma. Name, Anschrift, Steuernummer, USt-IdNr., Registerangaben und Nummernkreise bleiben die der Firma, auf jedem Beleg.
 
 - Das erste Profil heißt **Standard**; es ist die Gestaltung, die du bisher hattest. Ein neues Profil übernimmt dessen Akzentfarbe, Schrift, Fußzeile und Layouts; Logo und Briefpapier lädst du je Profil hoch. Höchstens zehn Profile.
-- Ab dem zweiten Profil wählst du oben in der Karte, für welches Profil die Karten darunter gelten (**Gestaltung bearbeiten für**). Das Zahnrad in der [Vorschau](rechnungen.md#vorschau) bearbeitet das Profil des Belegs.
+- Ab dem zweiten Profil wählst du oben in der Karte, für welches Profil die Karten darunter gelten (**Gestaltung bearbeiten für**). Das Zahnrad in der [Vorschau](rechnungen-entwurf.md#vorschau) bearbeitet das Profil des Belegs.
 - **Als Standard** macht ein anderes Profil zum Standard. Es gilt für Kontakte und Entwürfe ohne eigene Wahl, für Lohnabrechnungen und Ausschüttungen, Auftragsbestätigungen und Lieferscheine ohne Angebot oder Rechnung sowie das Logo in der Navigation.
-- Am [Kontakt](kontakte.md) wählst du unter **Weitere Angaben** das Profil, das neue Rechnungen, Angebote und Serienrechnungen an ihn vorschlagen. In Rechnung und Angebot steht das Feld **Markenprofil** unter dem Kunden; ein anderer Kunde bringt sein Profil mit. Kopf- und Fußtext wechseln mit, solange du sie nicht geändert hast.
+- Am [Kontakt](kontakte-felder.md#markenprofil) wählst du unter **Weitere Angaben** das Profil, das neue Rechnungen, Angebote und Serienrechnungen an ihn vorschlagen. In Rechnung und Angebot steht das Feld **Markenprofil** unter dem Kunden; ein anderer Kunde bringt sein Profil mit. Kopf- und Fußtext wechseln mit, solange du sie nicht geändert hast.
 - Beim Festschreiben hält der Beleg sein Profil mit Kontaktangaben und Zahlungskonto fest wie die übrigen Angaben zum Verkäufer. Storno, Korrektur, Kopie, Mahnung, Auftragsbestätigung, Lieferschein und die Rechnung aus dem Angebot oder aus Lieferscheinen erscheinen im Profil des Belegs, auf den sie sich beziehen, mit der Gestaltung von heute.
 - **Löschen** fragt nach; das Standardprofil lässt sich nicht löschen. Kontakte, Entwürfe und Serienrechnungen mit diesem Profil nehmen danach das Standardprofil; Kopf- und Fußtext der Entwürfe bleiben stehen, prüfe sie vor dem Festschreiben. Festgeschriebene Belege behalten ihr PDF und ihre Angaben. Seine Textbausteine bleiben, sind aber kein Standard mehr.
 
@@ -41,7 +41,7 @@ Bestehende Entwürfe und festgeschriebene Rechnungen bleiben, wie sie sind. Eine
 
 ## Logo
 
-Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Zahnrad in der [Vorschau](rechnungen.md#vorschau) lädst du dein Logo hoch, als PNG (gern mit transparentem Hintergrund) oder JPEG bis 1 MB.
+Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Zahnrad in der [Vorschau](rechnungen-entwurf.md#vorschau) lädst du dein Logo hoch, als PNG (gern mit transparentem Hintergrund) oder JPEG bis 1 MB.
 
 - Es steht oben im Briefkopf von Rechnungen, Angeboten und Mahnungen, ohne Verzerrung; Größe und Stelle legst du unter [Logo und Blatt](#logo-und-blatt) fest. Es wird sofort gespeichert; **Entfernen** fragt vorher nach.
 - Die Vorschau bei Rechnung, Angebot und Mahnung zeigt es ebenfalls.
@@ -52,13 +52,13 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 Unter **Einstellungen › Beleggestaltung › Akzentfarbe** stellst du die Farbe der Spaltenköpfe und Linien ein, etwa passend zu deinem Logo. Ab Werk ist **Farbe des Layouts** an: Das [Layout](#layouts) bestimmt die Farbe, Atelier ein Gold, alle anderen das Grün `#1F6F5C`. Übernimmst du eine eigene Farbe, gilt sie für alle Layouts, bis du **Farbe des Layouts** wieder einschaltest.
 
 - Text, Linien und Fußzeile stehen in Grautönen mit dem Farbton der Akzentfarbe, bei Blau also leicht bläulich.
-- Du wählst sie mit dem Farbfeld oder trägst sie als Hex-Wert in der Form `#RRGGBB` ein, hier wie in der Spalte **Gestaltung** der [Vorschau](rechnungen.md#vorschau). Dort stehen zusätzlich Vorschläge; mit **Schwarz** sind die Belege ohne Farbe, die Grautöne neutral. **Auf Standard zurücksetzen** stellt das Grün wieder her und schaltet wie jede eigene Farbe **Farbe des Layouts** aus.
+- Du wählst sie mit dem Farbfeld oder trägst sie als Hex-Wert in der Form `#RRGGBB` ein, hier wie in der Spalte **Gestaltung** der [Vorschau](rechnungen-entwurf.md#vorschau). Dort stehen zusätzlich Vorschläge; mit **Schwarz** sind die Belege ohne Farbe, die Grautöne neutral. **Auf Standard zurücksetzen** stellt das Grün wieder her und schaltet wie jede eigene Farbe **Farbe des Layouts** aus.
 - Die Vorschau im Editor zeigt sie ebenfalls.
 - Ist eine eigene Farbe auf weißem Papier schwer zu lesen (Kontrast unter 4,5 : 1 nach WCAG), weist Haben darauf hin. Speichern geht trotzdem; eine dunklere Variante des Logo-Farbtons liest sich besser.
 
 ## Logo und Blatt
 
-Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Zahnrad in der [Vorschau](rechnungen.md#vorschau) legst du fest, wie das Blatt aussieht.
+Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Zahnrad in der [Vorschau](rechnungen-entwurf.md#vorschau) legst du fest, wie das Blatt aussieht.
 
 | Einstellung | Bedeutung |
 | --- | --- |
@@ -67,7 +67,7 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 | Logo links, Mitte, rechts | Stelle im Briefkopf; „Mitte“ steht mittig auf dem Blatt, mit [eigenen Rändern](#ränder-neben-dem-briefpapier) mittig dazwischen. Elegant mit Fuß in der Randspalte kennt keine Mitte und setzt das Logo dann rechts; in der Vorschau ist „Mitte“ dort aus. |
 | Falz- und Lochmarken | Striche am linken Rand für den Fensterumschlag nach DIN 5008 |
 | GiroCode | QR-Code für die Überweisung, auf Rechnung und Mahnung |
-| Zahlungslink | Zweiter QR-Code auf Rechnung und Mahnung, sobald in den Firmendaten ein [Zahlungslink](rechnungen-zahlung.md#zahlungslink) steht |
+| Zahlungslink | Zweiter QR-Code auf Rechnung und Mahnung, sobald in den Firmendaten ein [Zahlungslink](rechnungen-zahlungswege.md#zahlungslink) steht |
 | Kundennummer | Nur auf dem Blatt; das XML der E-Rechnung nennt sie weiter |
 | Artikelnummer | Spalte „Art.-Nr.“, sobald eine Position eine Nummer hat; nur auf dem Blatt, das XML der E-Rechnung nennt sie weiter (bei einer Position ohne Preis in der Beschreibung ihrer Pauschale) |
 | Spalte USt je Position | Entfällt nur, wenn alle Positionen denselben Steuersatz haben; bei mehreren Sätzen bleibt sie stehen |
@@ -93,7 +93,7 @@ Unter **Einstellungen › Beleggestaltung › Briefpapier** legst du Briefpapier
 
 ### Ränder neben dem Briefpapier
 
-Hat dein Briefbogen rechts oder links einen bedruckten Streifen, etwa mit den Firmendaten, trägst du **Rand links (mm)** oder **Rand rechts (mm)** ein, unter **Briefpapier** oder über das Zahnrad in der [Vorschau](rechnungen.md#vorschau), die das Ergebnis sofort zeigt. Logo, Positionen, Summen, Texte und Fußzeile stehen dann schmaler daneben. Leer bleiben es 25 mm links und 20 mm rechts.
+Hat dein Briefbogen rechts oder links einen bedruckten Streifen, etwa mit den Firmendaten, trägst du **Rand links (mm)** oder **Rand rechts (mm)** ein, unter **Briefpapier** oder über das Zahnrad in der [Vorschau](rechnungen-entwurf.md#vorschau), die das Ergebnis sofort zeigt. Logo, Positionen, Summen, Texte und Fußzeile stehen dann schmaler daneben. Leer bleiben es 25 mm links und 20 mm rechts.
 
 - Gemessen wird von der Blattkante, in ganzen Millimetern. Ist dein Streifen rechts 50 mm breit, bleibt mit 55 mm Rand etwas Abstand.
 - Je Rand sind es mindestens 10 mm, für den Inhalt müssen 125 mm bleiben. Unter dem Feld steht, was geht; anderes speichert Haben nicht, und die Vorschau zeigt so lange die üblichen Ränder.
@@ -106,7 +106,7 @@ Hat dein Briefbogen rechts oder links einen bedruckten Streifen, etwa mit den Fi
 
 Unter **Einstellungen › Beleggestaltung › Fußzeile** schaltest du von der automatischen Fußzeile auf eigene Spalten um. Ab Werk setzt Haben sie aus den Firmendaten zusammen: Kontakt, Bank, Steuernummern und WEEE-Reg.-Nr., bei GmbH und UG dazu die Registerangaben. Die Anschrift darin, auch in den Platzhaltern eigener Spalten, ist die [abweichende Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist. Schaltest du die eigene Fußzeile aus, bleiben deine Spalten gespeichert und sind beim Einschalten wieder da. Unten in der Karte siehst du, wie die Fußzeile auf der Rechnung steht, auch ohne eigene Spalten.
 
-- Du wählst zwei bis vier Spalten mit je höchstens sechs Zeilen und schreibst freien Text mit Platzhaltern: `{firma}`, `{namenszusatz}`, `{adresszusatz}`, `{strasse}`, `{plz}`, `{ort}`, `{email}`, `{telefon}`, `{bank}`, `{kontoinhaber}`, `{iban}`, `{bic}`, `{steuernummer}`, `{ustid}`, `{weee}`, dazu aus dem [Markenprofil](#markenprofile) `{marke}` und `{website}`. `{email}`, `{telefon}` und die Bankangaben nennen die des Markenprofils, wenn es eigene hat. Jede Spalte hat dafür **{ } Platzhalter** mit dem Wert aus den Firmendaten, oder du tippst `{` wie in den [Belegtexten](rechnungen-texte.md#platzhalter).
+- Du wählst zwei bis vier Spalten mit je höchstens sechs Zeilen und schreibst freien Text mit Platzhaltern: `{firma}`, `{namenszusatz}`, `{adresszusatz}`, `{strasse}`, `{plz}`, `{ort}`, `{email}`, `{telefon}`, `{bank}`, `{kontoinhaber}`, `{iban}`, `{bic}`, `{steuernummer}`, `{ustid}`, `{weee}`, dazu aus dem [Markenprofil](#markenprofile) `{marke}` und `{website}`. `{email}`, `{telefon}` und die Bankangaben nennen die des Markenprofils, wenn es eigene hat. Jede Spalte hat dafür **{ } Platzhalter** mit dem Wert aus den Firmendaten, oder du tippst `{` wie in den [Belegtexten](rechnungen-platzhalter.md#platzhalter).
 - Text lässt sich auszeichnen wie in den Belegtexten, nur ohne Listen: markieren und **F**, **K** oder **U** wählen, oder die Zeichen tippen (`*fett*`, `_kursiv_`, `__unterstrichen__`). Das gilt für deinen Text, auch um Platzhalter herum; Zeichen aus den Firmendaten bleiben wörtlich. Text in Backticks bleibt wörtlich wie in den [Belegtexten](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen).
 - Fehlt der Wert zu einem Platzhalter, entfällt die ganze Zeile: Ohne Telefonnummer erscheint keine Zeile „Telefon“.
 - Hat deine Firma einen Namenszusatz und keine Spalte nennt ihn, weder mit `{namenszusatz}` noch von Hand, weist die Karte darauf hin.
@@ -134,7 +134,7 @@ IBAN | {iban}
 
 ### Pflichtangaben einer GmbH oder UG
 
-Die Angaben nach [§ 35a GmbHG](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug) setzt Haben selbst in den Fuß, oder du setzt sie mit Platzhaltern in deine Spalten:
+Die Angaben nach [§ 35a GmbHG](rechnungen-festschreiben.md#pflichtangaben-einer-gmbh-oder-ug) setzt Haben selbst in den Fuß, oder du setzt sie mit Platzhaltern in deine Spalten:
 
 - `{rechtsform}`, `{sitz}`, `{registergericht}`, `{registernummer}`, `{geschaeftsfuehrung}` und `{aufsichtsratsvorsitz}`. Steht einer drin, müssen alle drinstehen, sonst lässt sich die Fußzeile nicht speichern; die Meldung nennt die fehlenden. `{rechtsform}` bleibt leer, wenn der Firmenname sie schon nennt, `{aufsichtsratsvorsitz}` ohne Vorsitzenden des Aufsichtsrats; ihre Zeilen entfallen.
 - **Registerangaben** wählt, wo Haben sie selbst setzt: **Wie im Layout** (Klar in der Fassung „Klassisch“ als Zeile darunter, die übrigen als Spalte), **Als Spalte** oder **Als Zeile darunter**, auch in Klassisch; in der Randspalte von Elegant und Atelier stehen sie immer unter den übrigen Angaben. Die Einstellung steht nur da, wenn die Firma Registerangaben hat, also nicht beim Einzelunternehmen. Stehen die Platzhalter in deiner Fußzeile, gilt deren Stelle, und die Einstellung ist aus.
@@ -156,7 +156,7 @@ Unter **Je Belegart abweichend wählen** bekommt eine Belegart ein anderes, etwa
 | Atelier | Fuß unten (ab Werk) oder in der Randspalte; Kerndaten als Liste oder zweispaltig (nur mit Fuß unten). |
 
 - Die Optionen eines eingebauten Layouts stehen unter den Mustern, für das über **Verwenden** gewählte Layout (sonst für das erste zugeordnete mit Optionen). Das Muster zeigt eine Änderung sofort; gespeichert wird mit **Übernehmen**. Sie gelten für jede Belegart mit diesem Layout. Ein Wert, den eine andere Option ausschließt, ist ausgegraut.
-- In der [Vorschau](rechnungen.md#vorschau) zeigt das Zahnrad das Layout der Belegart mit seinen Optionen; eine Änderung dort siehst du sofort und speicherst sie mit **Gestaltung speichern**.
+- In der [Vorschau](rechnungen-entwurf.md#vorschau) zeigt das Zahnrad das Layout der Belegart mit seinen Optionen; eine Änderung dort siehst du sofort und speicherst sie mit **Gestaltung speichern**.
 - **Eingebautes Layout herunterladen** gibt dir ein Layout als Grundlage für ein [eigenes](belegvorlagen.md): eine Variante seiner Optionen für Belege oder Mahnungen als Typst-Datei ohne Importe, alle Varianten eines Layouts oder alle Layouts als ZIP. Die Variante steht fest in der Datei; die Auswahl dort ändert die Gestaltung nicht.
 
 Verwendet ein eigenes Layout eine Einstellung der Gestaltung nicht, etwa den GiroCode oder die Falz- und Lochmarken, steht darunter ein Hinweis mit dem Namen des Layouts. Wirkt die Einstellung auf keinen Beleg mehr, ist sie aus; siehe [Einstellungen, die das Layout nicht verwendet](belegvorlagen.md#hochladen-und-zuordnen).

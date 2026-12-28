@@ -56,7 +56,7 @@ Ohne die Schalter „Reverse Charge“ und „innergemeinschaftlich“ zählt ei
 
 ### Wiederkehrende Zusatzleistungen
 
-Wiederkehrende Zusatzleistungen an Projekten, etwa Hosting oder eine Betreuungspauschale, kommen als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht MOCO und Haben dieselbe Leistung abrechnen. Beende die Zusatzleistungen in MOCO, prüfe die Vorlage in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an. Ein neuer Abruf legt keine Vorlage doppelt an, auch wenn du sie in Haben gelöscht hast.
+Wiederkehrende Zusatzleistungen an Projekten, etwa Hosting oder eine Betreuungspauschale, kommen als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht MOCO und Haben dieselbe Leistung abrechnen. Beende die Zusatzleistungen in MOCO, prüfe die Vorlage in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an. Ein neuer Abruf legt keine Vorlage doppelt an, auch wenn du sie in Haben gelöscht hast.
 
 - **Je Projekt eine Vorlage:** MOCO rechnet alle Zusatzleistungen eines Projekts auf einer Rechnung ab. Zusatzleistungen eines Projekts mit gleichem Intervall, Leistungszeitraum und nächstem Termin werden eine Vorlage, „Projektname (Projektnummer)“, mit einer Position je Zusatzleistung.
 - **Nächste Rechnung am** ist der nächste Termin in MOCO, liegt er in der Vergangenheit, der erste ab heute. Prüfe ihn gegen die letzte Abrechnung in MOCO, sonst kommt die Rechnung doppelt. Ein Enddatum gibt es, wenn alle Zusatzleistungen der Vorlage eins haben (das letzte). Beendete Zusatzleistungen bleiben draußen.
