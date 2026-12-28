@@ -68,6 +68,8 @@ export {
   reenterDocument,
   type DocumentCancellation,
 } from "./cancellation.ts";
+export { createSelfBilling, lastSupplierTaxData, SelfBillingError, selfBillingInputSchema } from "./self-billing.ts";
+export { selfBillingNumber } from "./self-billing-lookup.ts";
 export { extractionAvailable, extractionSettings } from "./extraction.ts";
 export { anthropicKeySchema, deleteExtractionKey, saveExtractionKey, storedExtractionSchema } from "./extraction-key.ts";
 export { loadExtractionLimits, nextExtractionAttempt, queueOverview, type QueueOverview } from "./extraction-queue.ts";

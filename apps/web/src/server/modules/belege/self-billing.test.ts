@@ -1,0 +1,205 @@
+import type postgres from "postgres";
+import { extractFacturXXml } from "@haben/dokumente";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Selbst ausgestellte Gutschrift (#1208): Festschreiben vergibt die Nummer, erzeugt das ZUGFeRD-PDF und bucht den Beleg in
+ * einem Schritt. Der Widerspruch des Leistenden wirkt erst im Zeitraum, in dem er erklärt wird (UStAE 14.3 Abs. 4).
+ */
+
+const KONTEN = {
+  SKR03: { aufwand: "3100", vorsteuer: "1576", verbindlichkeiten: "1600" },
+  SKR04: { aufwand: "5900", vorsteuer: "1406", verbindlichkeiten: "3300" },
+} as const;
+
+describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
+  let selfBilling: typeof import("./self-billing.ts");
+  let cancellation: typeof import("./cancellation.ts");
+  let vat: typeof import("../umsatzsteuer/vat-figures.ts");
+  let reports: typeof import("../auswertungen/reports.ts");
+  let bank: typeof import("../bank/index.ts");
+  let files: typeof import("./belegdatei.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const supplier = "11111111-1111-4111-8111-111111111111";
+  const today = "2026-10-02";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    selfBilling = await import("./self-billing.ts");
+    cancellation = await import("./cancellation.ts");
+    vat = await import("../umsatzsteuer/vat-figures.ts");
+    reports = await import("../auswertungen/reports.ts");
+    bank = await import("../bank/index.ts");
+    files = await import("./belegdatei.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
+    await leeren(sql)`truncate self_billings, document_cancellations, vat_returns, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines,
+      journal_entries, document_amounts, documents, year_closings, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, iban)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen},
+        'DE89370400440532013000')`;
+    await sql`insert into contacts (id, name, strasse, plz, ort, land, email, ust_id, iban, is_customer, is_supplier)
+      values (${supplier}, 'Studio Beispiel', 'Musterweg 7', '50667', 'Köln', 'DE', 'studio@example.com', 'DE987654321', 'DE02120300000000202051', false, true)`;
+  }
+
+  beforeEach(() => reset());
+
+  type Input = Parameters<typeof selfBilling.createSelfBilling>[2];
+  const input = (patch: Partial<Input> = {}): Input => ({
+    contactId: supplier,
+    supplierTaxNumber: "",
+    supplierSmallBusiness: false,
+    serviceFrom: "2026-09-01",
+    serviceTo: "2026-09-30",
+    paymentTermDays: 14,
+    category: "fremdleistung",
+    priceMode: "netto",
+    note: "",
+    lines: [{ description: "Gestaltung September", quantity: 10_000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }],
+    ...patch,
+  });
+  const create = (patch: Partial<Input> = {}, id: string = crypto.randomUUID(), day = today) => selfBilling.createSelfBilling(actor, id, input(patch), day);
+
+  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    for (const versteuerung of ["ist", "soll"] as const) {
+      it(`${kontenrahmen}, ${versteuerung}: bucht Aufwand mit Vorsteuer im Monat der Gutschrift, der Betrag ist offen`, async () => {
+        await reset(kontenrahmen, versteuerung);
+        const konten = KONTEN[kontenrahmen];
+        const { documentId, number } = await create();
+        expect(number).toBe("GS-2026-001");
+        const lines = await sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
+          where e.source_type = 'document' and e.source_id = ${documentId} order by l.account`;
+        expect(lines).toEqual(
+          [
+            { account: konten.aufwand, debit: 100_000, credit: 0 },
+            { account: konten.vorsteuer, debit: 19_000, credit: 0 },
+            { account: konten.verbindlichkeiten, debit: 0, credit: 119_000 },
+          ].sort((a, b) => a.account.localeCompare(b.account)),
+        );
+        // Vorsteuer mit Leistung und Rechnung (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), bei Ist wie bei Soll
+        expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(19_000);
+        expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
+        expect((await reports.openPositions("2026-10-05")).payables).toHaveLength(1);
+        expect((await bank.openItems()).filter((item) => item.id === documentId)).toHaveLength(1);
+      });
+    }
+  }
+
+  it("legt den Beleg mit den Angaben der Gutschrift an, die Datei ist die E-Rechnung mit Belegart 389", async () => {
+    const { documentId } = await create();
+    const [doc] = await sql`select status, locked_at, supplier_name, supplier_ust_id, supplier_contact_id, invoice_number, document_date, due_date,
+      service_from, service_to, net, tax, gross, extracted_by from documents where id = ${documentId}`;
+    expect(doc).toMatchObject({
+      status: "gebucht",
+      supplier_name: "Studio Beispiel",
+      supplier_ust_id: "DE987654321",
+      supplier_contact_id: supplier,
+      invoice_number: "GS-2026-001",
+      document_date: "2026-10-02",
+      due_date: "2026-10-16",
+      service_from: "2026-09-01",
+      service_to: "2026-09-30",
+      net: 100_000,
+      tax: 19_000,
+      gross: 119_000,
+      extracted_by: "zugferd",
+    });
+    const file = await files.loadDocumentFile(documentId);
+    const xml = extractFacturXXml(new Uint8Array(file!.bytes))!;
+    expect(xml).toContain("<ram:TypeCode>389</ram:TypeCode>");
+    expect(xml).toMatch(/<ram:SellerTradeParty>.*Studio Beispiel.*<\/ram:SellerTradeParty>.*<ram:BuyerTradeParty>.*Testfirma/s);
+  });
+
+  it("vergibt je Jahr fortlaufende Nummern und wiederholt eine Anfrage ohne zweite Gutschrift", async () => {
+    const id = crypto.randomUUID();
+    const first = await create({}, id);
+    expect(await create({}, id)).toEqual(first);
+    expect((await create()).number).toBe("GS-2026-002");
+    expect((await create({}, undefined, "2027-01-04")).number).toBe("GS-2027-001");
+    expect(await sql`select count(*)::int as n from documents`).toEqual([{ n: 3 }]);
+  });
+
+  it("vergibt gleichzeitig keine Nummer doppelt", async () => {
+    const numbers = (await Promise.all([create(), create(), create()])).map((row) => row.number);
+    expect(numbers.sort()).toEqual(["GS-2026-001", "GS-2026-002", "GS-2026-003"]);
+  });
+
+  it("bucht mehrere Steuersätze mit der Steuer der Gutschrift", async () => {
+    const { documentId } = await create({
+      priceMode: "brutto",
+      lines: [
+        { description: "Entwurf", quantity: 3_000, unit: "Std.", unitPrice: 9_999, taxRate: 1900 },
+        { description: "Druckrechte", quantity: 1_000, unit: "Psch.", unitPrice: 5_555, taxRate: 700 },
+      ],
+    });
+    const [row] = await sql`select document from self_billings where document_id = ${documentId}`;
+    const amounts = await sql`select tax_rate, net, tax from document_amounts where document_id = ${documentId} order by tax_rate`;
+    const taxes = (row!.document as { totals: { taxes: { rate: number; base: number; tax: number }[] } }).totals.taxes;
+    expect(amounts).toEqual(taxes.map((t) => ({ tax_rate: t.rate, net: t.base, tax: t.tax })).sort((a, b) => a.tax_rate - b.tax_rate));
+    expect(amounts.reduce((sum, a) => sum + a.net + a.tax, 0)).toBe(35_552);
+  });
+
+  it("weist für einen Kleinunternehmer keine Steuer aus und bucht keine Vorsteuer (§ 19 UStG, § 14c UStG)", async () => {
+    await sql`update contacts set ust_id = ''`;
+    const { documentId } = await create({ supplierSmallBusiness: true, supplierTaxNumber: "214/5678/1230", priceMode: "brutto" });
+    const [doc] = await sql`select net, tax, gross from documents where id = ${documentId}`;
+    expect(doc).toEqual({ net: 100_000, tax: 0, gross: 100_000 });
+    expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(0);
+    // Für die nächste Gutschrift an denselben Kontakt
+    expect(await selfBilling.lastSupplierTaxData()).toEqual({ [supplier]: { taxNumber: "214/5678/1230", smallBusiness: true } });
+  });
+
+  it.each([
+    ["Steuernummer und USt-IdNr.", `update contacts set ust_id = ''`, /Steuernummer oder USt-IdNr\. des Leistenden fehlt/],
+    ["Anschrift", `update contacts set strasse = ''`, /Anschrift des Leistenden ist unvollständig/],
+    ["E-Mail-Adresse", `update contacts set email = ''`, /E-Mail-Adresse des Leistenden fehlt/],
+    ["IBAN", `update contacts set iban = ''`, /IBAN des Leistenden fehlt/],
+    ["Sitz im Inland", `update contacts set land = 'AT', ust_id = 'ATU12345678'`, /Sitz in Deutschland/],
+    ["Rolle Lieferant", `update contacts set is_supplier = false, is_customer = true`, /Lieferant/],
+    ["eigene Anschrift", `update company set strasse = ''`, /Firmendaten: Anschrift unvollständig/],
+  ])("sperrt das Festschreiben ohne %s, ohne Beleg und Nummer", async (_name, change, message) => {
+    await sql.unsafe(change);
+    await expect(create()).rejects.toThrow(message);
+    expect(await sql`select (select count(*) from documents)::int + (select count(*) from self_billings)::int as n`).toEqual([{ n: 0 }]);
+  });
+
+  it("nimmt an regulär besteuerten Positionen nur 19 und 7 % und keinen Betrag bis null", async () => {
+    const [line] = input().lines;
+    await expect(create({ lines: [{ ...line!, taxRate: 0 }] })).rejects.toThrow(/0 %/);
+    await expect(create({ lines: [{ ...line!, unitPrice: -100 }] })).rejects.toThrow(/über 0/);
+    await expect(create({ serviceFrom: "2026-10-01" })).rejects.toThrow(/Leistungszeitraum/);
+    await expect(create({ serviceTo: "2026-10-03" })).rejects.toThrow(/ausgeführt/);
+  });
+
+  it("ist nur anhängbar", async () => {
+    const id = crypto.randomUUID();
+    await create({}, id);
+    await expect(sql`update self_billings set number = 'GS-2026-009'`).rejects.toThrow();
+    await expect(sql`delete from self_billings`).rejects.toThrow();
+    expect(await sql`select count(*)::int as n from audit_log where table_name = 'self_billings' and row_id = ${id}`).toEqual([{ n: 1 }]);
+  });
+
+  it("nimmt sie mit dem Widerspruch am Tag des Stornos zurück, auch wenn der Monat noch nicht gemeldet ist", async () => {
+    const { documentId } = await create();
+    expect(await cancellation.plannedCancellationDate(documentId, "2026-11-06")).toBe("2026-11-06");
+    const row = await cancellation.cancelDocument(actor, documentId, { reason: "Widerspruch" }, "2026-11-06");
+    expect(row.date).toBe("2026-11-06");
+    expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(19_000);
+    expect((await vat.computeVatFigures({ year: 2026, month: 11 })).kz66).toBe(-19_000);
+    expect((await bank.openItems()).filter((item) => item.id === documentId)).toEqual([]);
+  });
+
+  it("lässt sich nach dem Storno nicht unter derselben Nummer neu erfassen", async () => {
+    const { documentId } = await create();
+    await cancellation.cancelDocument(actor, documentId, {}, "2026-11-06");
+    await expect(cancellation.reenterDocument(actor, documentId)).rejects.toThrow(/neue Gutschrift/);
+    expect((await create()).number).toBe("GS-2026-002");
+  });
+});

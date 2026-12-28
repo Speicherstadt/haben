@@ -28,6 +28,7 @@ import {
   sperreKostenstellen,
   type Belegposition,
 } from "./positionen.ts";
+import { selfBillingNumber } from "./self-billing-lookup.ts";
 
 /*
  * Storno gebuchter Belege (#237), nach dem Muster der Stornorechnung: Die Belegbuchung wird mit vertauschten Seiten
@@ -120,14 +121,16 @@ async function documentEntry(tx: Db | Tx, documentId: string) {
  * Stornos, nie vor dem Belegdatum (sonst minderte der Storno einen Zeitraum, in dem der Beleg noch gar nicht zählt).
  * Bar aus der Kasse immer am Tag des Stornos: Das Kassenbuch wird zeitnah und in der Reihenfolge der Tage geführt, eine
  * zurückdatierte Gegenzeile bekäme eine Nummer hinter späteren Zeilen.
+ * Eine selbst ausgestellte Gutschrift (#1208) ebenfalls: Der Widerspruch wirkt „erst in dem Besteuerungszeitraum, in dem er
+ * erklärt wird“, auch für den Vorsteuerabzug (UStAE 14.3 Abs. 4; § 14 Abs. 2 Satz 6 UStG).
  */
 export async function cancellationDate(
   q: Db | Tx,
-  input: { entryDate: string; documentDate: string | null; payment: string },
+  input: { id: string; entryDate: string; documentDate: string | null; payment: string },
   todayDate: string,
 ): Promise<string> {
   const current = input.documentDate && input.documentDate > todayDate ? input.documentDate : todayDate;
-  if (input.payment === "kasse" || input.entryDate >= current) return current;
+  if (input.payment === "kasse" || input.entryDate >= current || (await selfBillingNumber(input.id, q))) return current;
   return (await periodReported(q, input.entryDate)) ? current : input.entryDate;
 }
 
@@ -148,7 +151,7 @@ export async function plannedCancellationDate(id: string, todayDate: string): Pr
     entry.id,
     { id, payment: doc.payment },
     "alle",
-    await cancellationDate(db, { entryDate: entry.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
+    await cancellationDate(db, { id, entryDate: entry.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
   );
 }
 
@@ -202,7 +205,7 @@ export async function cancelDocument(actor: string, id: string, input: Cancellat
       original.id,
       doc,
       allocationIds,
-      await cancellationDate(tx, { entryDate: original.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
+      await cancellationDate(tx, { id, entryDate: original.date, documentDate: doc.documentDate, payment: doc.payment }, todayDate),
     );
     await reverseConfirmedAllocations(tx, doc, allocationIds, date);
     if (doc.payment === "bank") await pruefeOhneAusgleich(tx, id);
@@ -292,6 +295,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
     .from(schema.documentCancellations)
     .where(eq(schema.documentCancellations.documentId, id));
   if (!cancellation) throw new DocumentError("Neu erfassen geht nur bei einem stornierten Beleg.");
+  if (await selfBillingNumber(id)) throw new DocumentError("Eine stornierte Gutschrift behält ihre Nummer. Schreib stattdessen eine neue Gutschrift.");
   // Eindeutig je storniertem Beleg (documents_replaces)
   const existing = async () => (await db.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.replacesDocumentId, id)))[0]?.id;
   const known = await existing();

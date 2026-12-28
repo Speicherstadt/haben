@@ -4719,6 +4719,20 @@
       "when": 1798435882026,
       "tag": "0673_wiederkehrend_zusammenfassen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 674,
+      "version": "7",
+      "when": 1798438270092,
+      "tag": "0674_gutschriften",
+      "breakpoints": true
+    },
+    {
+      "idx": 675,
+      "version": "7",
+      "when": 1798438277683,
+      "tag": "0675_gutschriften_trigger",
+      "breakpoints": true
     }
   ]
 }

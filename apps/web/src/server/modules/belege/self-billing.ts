@@ -1,0 +1,225 @@
+import {
+  addDays,
+  arbeitsanteilProblem,
+  computeInvoice,
+  DIREKT_AUSGABE_KATEGORIEN,
+  formatDocumentNumber,
+  kalenderjahr,
+  lineDiscountProblem,
+  sitzImInland,
+  UNITS,
+} from "@haben/core";
+import { buildEInvoice, companyFilename, type InvoiceDocument, type Seller, validateForFormat } from "@haben/dokumente";
+import { desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { land } from "../../../lib/land.ts";
+import { withActor } from "../../db/actor.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
+import { UserError } from "../../errors.ts";
+import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
+import { buyerFrom, draftSeller, enteredLines, invoiceDraftLineSchema } from "../rechnungen/index.ts";
+import { type Company, contactRoleProblem, loadCompany, loadLetterhead, loadUnitCodes, sellerIssues, withCustomLayout } from "../stammdaten/index.ts";
+import { bookDocumentIn } from "./beleg-buchen.ts";
+import { updateDocumentIn } from "./beleg-speichern.ts";
+
+/*
+ * Gutschrift nach § 14 Abs. 2 Satz 5 UStG (#1208): Der Leistungsempfänger schreibt die Rechnung des Leistenden. Festgeschrieben
+ * wird in einem Schritt, ohne Entwurf: Nummer, ZUGFeRD-PDF und der gebuchte Beleg mit dieser Datei. Buchung, offener Posten,
+ * Bankabgleich, DATEV und Storno sind damit die eines Eingangsbelegs.
+ */
+
+export class SelfBillingError extends UserError {}
+
+/** Eigener Nummernkreis je Jahr (§ 14 Abs. 4 Satz 1 Nr. 4 UStG); das Format ist noch nicht einstellbar */
+const NUMBER_FORMAT = "GS-{JJJJ}-{NNN}";
+
+export const selfBillingInputSchema = z.strictObject({
+  contactId: z.uuid(),
+  /** Steuernummer des Leistenden; steht nicht am Kontakt */
+  supplierTaxNumber: z.string().trim().max(20, "Steuernummer höchstens 20 Zeichen"),
+  /** Der Leistende ist Kleinunternehmer (§ 19 UStG) */
+  supplierSmallBusiness: z.boolean(),
+  serviceFrom: z.iso.date().nullable(),
+  serviceTo: z.iso.date(),
+  paymentTermDays: z.int().min(0).max(365),
+  // Wie beim direkten Buchen: ohne Anlage, Bewirtung und Geschenke, die am Beleg eigene Angaben brauchen
+  category: z.enum(DIREKT_AUSGABE_KATEGORIEN),
+  priceMode: z.enum(["netto", "brutto"]),
+  note: z.string().trim().max(2000),
+  lines: z
+    .array(invoiceDraftLineSchema.omit({ kost1Id: true, kost2Id: true }).strict())
+    .min(1, "Mindestens eine Position eintragen.")
+    .max(200),
+});
+type SelfBillingInput = z.output<typeof selfBillingInputSchema>;
+
+function checkInput(input: SelfBillingInput, today: string) {
+  if (input.serviceFrom && input.serviceFrom > input.serviceTo) throw new SelfBillingError("Der Leistungszeitraum endet vor seinem Beginn.");
+  // Über Anzahlungen müsste der Beleg anders aussehen (§ 14 Abs. 5 UStG)
+  if (input.serviceTo > today) throw new SelfBillingError("Die Leistung muss ausgeführt sein: „Leistung bis“ darf nicht in der Zukunft liegen.");
+  for (const [index, line] of input.lines.entries()) {
+    const problem = lineDiscountProblem(line) ?? arbeitsanteilProblem(line);
+    if (problem) throw new SelfBillingError(`Position ${index + 1}: ${problem}.`);
+    if (!input.supplierSmallBusiness && line.taxRate === 0) {
+      throw new SelfBillingError(`Position ${index + 1}: 0 % gibt es hier nur, wenn der Leistende Kleinunternehmer ist.`);
+    }
+  }
+}
+
+/** Der Leistende aus dem Kontakt, mit allem, was der Beleg nennen muss (§ 14 Abs. 4 Satz 1 Nr. 1 und 2 UStG) */
+async function supplierFrom(tx: Tx, input: SelfBillingInput): Promise<Seller> {
+  const problem = await contactRoleProblem(tx, input.contactId, "lieferant", "Lieferant nicht gefunden.");
+  if (problem) throw new SelfBillingError(problem);
+  const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
+  const { name, adresszusatz, strasse, plz, ort, email } = buyerFrom(contact!);
+  // Im Ausland schuldet der Leistungsempfänger die Steuer (§ 13b UStG), das weist dieser Beleg nicht aus
+  if (contact!.land !== land.inland || contact!.vatTerritory) {
+    throw new SelfBillingError(`Gutschriften schreibt Haben bisher nur an Leistende mit Sitz ${sitzImInland(land.inland)}.`);
+  }
+  const missing = [
+    ...(!strasse || !plz || !ort ? ["Die Anschrift des Leistenden ist unvollständig"] : []),
+    ...(!input.supplierTaxNumber && !contact!.ustId ? ["Steuernummer oder USt-IdNr. des Leistenden fehlt"] : []),
+    ...(!email ? ["Die E-Mail-Adresse des Leistenden fehlt"] : []),
+    ...(!contact!.iban ? ["Die IBAN des Leistenden fehlt"] : []),
+  ];
+  if (missing.length > 0) throw new SelfBillingError(`${missing.join(". ")}.`);
+  return {
+    name,
+    ...(adresszusatz ? { adresszusatz } : {}),
+    strasse,
+    plz,
+    ort,
+    land: contact!.land,
+    email: email!,
+    ...(input.supplierTaxNumber ? { steuernummer: input.supplierTaxNumber } : {}),
+    ...(contact!.ustId ? { ustId: contact!.ustId } : {}),
+    iban: contact!.iban,
+  };
+}
+
+async function documentFrom(tx: Tx, company: Company, input: SelfBillingInput, issueDate: string): Promise<Omit<InvoiceDocument, "number">> {
+  const seller = await supplierFrom(tx, input);
+  const customUnits = await loadUnitCodes(tx);
+  const unknown = input.lines.find((line) => !Object.hasOwn(UNITS, line.unit) && !Object.hasOwn(customUnits, line.unit));
+  if (unknown) throw new SelfBillingError(`Unbekannte Einheit „${unknown.unit}“. Unter Einstellungen › Stammdaten › Einheiten anlegen.`);
+  // Beim Kleinunternehmer ist jeder ausgewiesene Steuerbetrag einer zu viel (§ 14c UStG); ohne Steuer sind brutto und netto gleich
+  const entered = input.supplierSmallBusiness ? input.lines.map((line) => ({ ...line, taxRate: 0 as const })) : input.lines;
+  const priceMode = input.supplierSmallBusiness ? "netto" : input.priceMode;
+  const { totals, lineNets } = computeInvoice(entered, priceMode);
+  if (totals.gross <= 0) throw new SelfBillingError("Der Betrag der Gutschrift muss über 0 liegen.");
+  const issuer = await draftSeller(tx, company, { bankverbindungId: null });
+  return {
+    kind: "rechnung",
+    format: "zugferd",
+    issueDate,
+    dueDate: addDays(issueDate, input.paymentTermDays),
+    paymentTermDays: input.paymentTermDays,
+    serviceFrom: input.serviceFrom ?? input.serviceTo,
+    serviceTo: input.serviceTo,
+    currency: "EUR",
+    seller,
+    selfBilledBy: issuer,
+    buyer: {
+      name: issuer.name,
+      ...(issuer.adresszusatz ? { adresszusatz: issuer.adresszusatz } : {}),
+      strasse: issuer.strasse,
+      plz: issuer.plz,
+      ort: issuer.ort,
+      land: issuer.land,
+      email: issuer.email,
+      ...(issuer.ustId ? { ustId: issuer.ustId } : {}),
+    },
+    lines: enteredLines(entered, lineNets).map((line) => {
+      const unitCode = Object.hasOwn(UNITS, line.unit) ? undefined : customUnits[line.unit];
+      return unitCode ? { ...line, unitCode } : line;
+    }),
+    totals,
+    ...(priceMode === "brutto" ? { priceMode } : {}),
+    ...(input.supplierSmallBusiness ? { taxTreatment: "kleinunternehmer" as const } : {}),
+    ...(input.note ? { note: input.note } : {}),
+  };
+}
+
+/** Unter der Sperre aus createSelfBilling gelesen: Die Tabelle ist nur anhängbar, der höchste Zähler also der letzte */
+async function nextNumber(tx: Tx, issueDate: string) {
+  const table = schema.selfBillings;
+  const numberYear = kalenderjahr(issueDate);
+  const [last] = await tx
+    .select({ counter: table.numberCounter })
+    .from(table)
+    .where(eq(table.numberYear, numberYear))
+    .orderBy(desc(table.numberCounter))
+    .limit(1);
+  const numberCounter = (last?.counter ?? 0) + 1;
+  return { number: formatDocumentNumber(NUMBER_FORMAT, issueDate, numberCounter), numberYear, numberCounter };
+}
+
+/** Der Beleg zur Gutschrift, gleich gebucht: je Steuersatz eine Position mit Betrag und Steuer der Gutschrift */
+async function bookAsDocument(tx: Tx, doc: InvoiceDocument, input: SelfBillingInput, pdf: Uint8Array): Promise<string> {
+  const filename = companyFilename(`Gutschrift-${doc.number}`, doc.selfBilledBy!.name, "pdf");
+  const sha256 = await storeGeneratedPdf(tx, pdf);
+  const [created] = await tx
+    .insert(schema.documents)
+    .values({ sha256, filename, mimeType: "application/pdf", size: pdf.byteLength, extractedBy: "zugferd" })
+    .returning({ id: schema.documents.id });
+  const { taxes } = doc.totals;
+  await updateDocumentIn(tx, created!.id, {
+    supplierName: doc.seller.name,
+    supplierUstId: doc.seller.ustId ?? "",
+    supplierContactId: input.contactId,
+    invoiceNumber: doc.number,
+    documentDate: doc.issueDate,
+    dueDate: doc.dueDate,
+    serviceFrom: doc.serviceFrom ?? null,
+    serviceTo: doc.serviceTo ?? null,
+    payment: "bank",
+    note: "",
+    positions: taxes.map((tax) => ({ category: input.category, taxRate: tax.rate, net: tax.base })),
+    amounts: taxes.map((tax) => ({ taxRate: tax.rate, net: tax.base, tax: tax.tax })),
+  });
+  await bookDocumentIn(tx, created!.id);
+  return created!.id;
+}
+
+/** Schreibt die Gutschrift fest; `id` kommt vom Formular, eine wiederholte Anfrage liefert dieselbe Gutschrift */
+export async function createSelfBilling(actor: string, id: string, raw: z.input<typeof selfBillingInputSchema>, today: string) {
+  const input = selfBillingInputSchema.parse(raw);
+  checkInput(input, today);
+  const table = schema.selfBillings;
+  return withActor(actor, async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.gutschriften'))`);
+    const result = { number: table.number, documentId: table.documentId };
+    const [existing] = await tx.select(result).from(table).where(eq(table.id, id));
+    if (existing) return existing;
+    const company = await loadCompany(tx);
+    const issues = sellerIssues(company, false, false);
+    if (issues.length > 0) throw new SelfBillingError(`Firmendaten: ${issues.join(" · ")}.`);
+    const { number, ...counter } = await nextNumber(tx, today);
+    const document: InvoiceDocument = { ...(await documentFrom(tx, company, input, today)), number };
+    const problems = validateForFormat(document);
+    if (problems.length > 0) throw new SelfBillingError(`${problems.join(". ")}.`);
+    const letterhead = await loadLetterhead(tx, document.selfBilledBy!.profil?.id);
+    const { pdf } = await withCustomLayout("rechnung", letterhead, (lh) => buildEInvoice({ ...document, ...lh }), tx);
+    const documentId = await bookAsDocument(tx, document, input, pdf);
+    const [created] = await tx
+      .insert(table)
+      .values({ id, number, ...counter, documentId, document })
+      .returning(result);
+    return created!;
+  });
+}
+
+/** Steuernummer und Kleinunternehmer je Lieferant aus der letzten Gutschrift an ihn, zum Vorbelegen */
+export async function lastSupplierTaxData(): Promise<Record<string, { taxNumber: string; smallBusiness: boolean }>> {
+  const { selfBillings, documents } = schema;
+  const rows = await db
+    .selectDistinctOn([documents.supplierContactId], {
+      contactId: documents.supplierContactId,
+      taxNumber: sql<string>`coalesce(${selfBillings.document} #>> '{seller,steuernummer}', '')`,
+      smallBusiness: sql<boolean>`coalesce(${selfBillings.document} ->> 'taxTreatment', '') = 'kleinunternehmer'`,
+    })
+    .from(selfBillings)
+    .innerJoin(documents, eq(documents.id, selfBillings.documentId))
+    .orderBy(documents.supplierContactId, desc(selfBillings.createdAt));
+  return Object.fromEntries(rows.map(({ contactId, ...data }) => [contactId!, data]));
+}
