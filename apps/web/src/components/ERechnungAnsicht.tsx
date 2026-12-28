@@ -15,7 +15,7 @@ function zeilenKlasse(zeile: { wert: string; bt?: string }, summen: boolean | un
   const gelesen = codeTeile(zeile.wert)
     .map((teil) => teil.text)
     .join("");
-  return gelesen.length > 60 || gelesen.includes("\n") ? "e-rechnung-lang" : undefined;
+  return gelesen.length > 40 || gelesen.includes("\n") ? "e-rechnung-lang" : undefined;
 }
 
 /** Text mit Codes: gelesen wird der Name, „Name (Code)“ steht im Tooltip */

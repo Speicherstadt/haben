@@ -101,7 +101,7 @@ describe("E-Rechnung in der Vorschau (#3902)", () => {
   it("Lange und mehrzeilige Werte stehen in voller Breite unter ihrem Namen", () => {
     const daten = ansicht(false);
     daten.ansicht.alles.zeilen.push(
-      { name: "Zahlungsbedingungen", wert: "Zahlbar ohne Abzug innerhalb von 14 Tagen ab Rechnungsdatum auf das genannte Konto.", bt: "BT-20" },
+      { name: "Zahlungsbedingungen", wert: "Zahlbar ohne Abzug bis zum 16.10.2026 (14 Tage).", bt: "BT-20" },
       { name: "Hinweis", wert: "Zeile eins\nZeile zwei", bt: "BT-22" },
     );
     const seite = mit(daten, "application/xml");
