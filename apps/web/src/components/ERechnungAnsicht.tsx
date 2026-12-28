@@ -9,6 +9,15 @@ const unteilbar = (text: string) => text.replace(/(\d) (?=%|\p{Sc}|[A-Z]{3}\b)/g
 /** Nummern und Kennungen, die eine Übersetzung im Browser nicht verändern darf */
 const KENNUNGEN = /^BT-(1|31|32|48|63|83|84|85|86|91)$/;
 
+/** Gesamt und Zahlbetrag sind fett; lange Werte bekommen die volle Breite statt der schmalen Wertspalte */
+function zeilenKlasse(zeile: { wert: string; bt?: string }, summen: boolean | undefined): string | undefined {
+  if (summen && /^BT-11[25]$/.test(zeile.bt ?? "")) return "e-rechnung-gesamt";
+  const gelesen = codeTeile(zeile.wert)
+    .map((teil) => teil.text)
+    .join("");
+  return gelesen.length > 60 || gelesen.includes("\n") ? "e-rechnung-lang" : undefined;
+}
+
 /** Text mit Codes: gelesen wird der Name, „Name (Code)“ steht im Tooltip */
 function Text({ wert }: { wert: string }) {
   return codeTeile(wert).map((teil, nr) =>
@@ -103,7 +112,7 @@ function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: nu
       {abschnitt.zeilen.length > 0 && (
         <dl className={abschnitt.summen ? "e-rechnung-angaben e-rechnung-summen" : "e-rechnung-angaben"}>
           {abschnitt.zeilen.map((zeile, nr) => (
-            <div key={nr} className={abschnitt.summen && /^BT-11[25]$/.test(zeile.bt ?? "") ? "e-rechnung-gesamt" : undefined}>
+            <div key={nr} className={zeilenKlasse(zeile, abschnitt.summen)}>
               <dt title={zeile.bt}>
                 <Text wert={zeile.name} />
               </dt>

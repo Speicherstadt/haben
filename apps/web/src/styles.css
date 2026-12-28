@@ -2764,6 +2764,7 @@ fieldset.card > legend + * { clear: both; }
 .e-rechnung-summen > div { justify-content: space-between; }
 .e-rechnung-summen dt, .e-rechnung-summen dd { flex: 0 1 auto; }
 .e-rechnung-summen dd { margin-left: auto; text-align: right; }
+.e-rechnung-angaben > .e-rechnung-lang > dd { flex-basis: 100%; margin-left: 0; text-align: left; }
 .e-rechnung-summen > .e-rechnung-gesamt { border-top-color: var(--line); font-weight: 600; }
 .e-rechnung-gesamt dt { color: var(--ink); }
 .e-rechnung-text { margin: 0; white-space: pre-line; }

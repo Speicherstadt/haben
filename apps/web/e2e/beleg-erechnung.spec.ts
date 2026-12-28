@@ -99,7 +99,7 @@ test("Im Fenster der Belegliste rollt die Darstellung selbst, „Nächster Beleg
   const fenster = page.getByRole("dialog");
   const darstellung = fenster.getByRole("region", { name: "E-Rechnung", exact: true });
   await expect(darstellung).toContainText("RE-ANZEIGE-1");
-  await expect(fenster.getByRole("button", { name: "Nächster Beleg" })).toBeInViewport();
+  await expect(fenster.getByRole("button", { name: "Nächster Beleg" })).toBeInViewport({ ratio: 1 });
   expect(await darstellung.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 });
 

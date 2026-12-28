@@ -98,6 +98,17 @@ describe("E-Rechnung in der Vorschau (#3902)", () => {
     expect(seite).not.toContain('href="https://example.com/a"');
   });
 
+  it("Lange und mehrzeilige Werte stehen in voller Breite unter ihrem Namen", () => {
+    const daten = ansicht(false);
+    daten.ansicht.alles.zeilen.push(
+      { name: "Zahlungsbedingungen", wert: "Zahlbar ohne Abzug innerhalb von 14 Tagen ab Rechnungsdatum auf das genannte Konto.", bt: "BT-20" },
+      { name: "Hinweis", wert: "Zeile eins\nZeile zwei", bt: "BT-22" },
+    );
+    const seite = mit(daten, "application/xml");
+    expect(seite.match(/class="e-rechnung-lang"/g)).toHaveLength(2);
+    expect(seite).toContain('<div><dt title="BT-1">');
+  });
+
   it("MINIMUM und BASIC-WL zeigen zuerst das PDF", () => {
     const seite = mit(ansicht(true), "application/pdf");
     expect(seite).toContain('aria-pressed="true">PDF</button>');

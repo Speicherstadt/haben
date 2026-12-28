@@ -61,6 +61,25 @@ function beteiligter(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
 }
 
 /** Eine Position: Nummer, Bezeichnung und Betrag, darunter Menge × Preis und Steuer und was sie sonst nennt */
+/** BG-27 und BG-28: Betrag, Grundbetrag, Prozentsatz, Grund und sein Code */
+const NACHLASS = { "BG-27": ["BT-136", "BT-137", "BT-138", "BT-139", "BT-140"], "BG-28": ["BT-141", "BT-142", "BT-143", "BT-144", "BT-145"] };
+
+/** „Nachlass 180,00 € (15 % auf 1.200,00 €) · Rabatt · Code des Grunds 95“; was sonst in der Gruppe steht, folgt mit Namen */
+function nachlassZeile(gruppe: ERechnungAbschnitt): string {
+  const zeilen = alleZeilen(gruppe);
+  const terme = NACHLASS[gruppe.bg as keyof typeof NACHLASS];
+  const gefunden = terme.map((bt) => zeilen.find((zeile) => zeile.bt === bt));
+  const [betrag, basis, prozent, grund, code] = gefunden;
+  const anteil = [prozent?.wert, basis && `auf ${basis.wert}`].filter(Boolean).join(" ");
+  const teile = [
+    [gruppe.titel, betrag?.wert, anteil && `(${anteil})`].filter(Boolean).join(" "),
+    grund?.wert,
+    code && `${code.name} ${code.wert}`,
+    ...zeilen.filter((zeile) => !gefunden.includes(zeile)).map(bezeichnet),
+  ];
+  return teile.filter(Boolean).join(" · ");
+}
+
 /** Bezieht sich der Preis nicht auf 1 (BT-149), gehört das in die Rechnung; verschiedene Basen am Brutto- und Nettopreis bleiben unten */
 function preisbasis(zeilen: ERechnungZeile[], genutzt: Set<ERechnungZeile>): string | undefined {
   const mengen = zeilen.filter((zeile) => zeile.bt?.startsWith("BT-149"));
@@ -92,14 +111,7 @@ function position(abschnitt: ERechnungAbschnitt): ERechnungPosition {
   const basis = preis ? preisbasis(zeilen, genutzt) : undefined;
   const mengePreis = [menge, basis ? `${preis} je ${basis}` : preis].filter(Boolean).join(" × ");
   const rechnung = [mengePreis, steuer].filter(Boolean).join(" · ");
-  const weitere = [
-    ...zeilen.filter((zeile) => !genutzt.has(zeile)).map(bezeichnet),
-    // Der Betrag heißt wie seine Gruppe, der Name steht nur einmal
-    ...gruppen.map((gruppe) => {
-      const angaben = alleZeilen(gruppe).map((zeile) => (zeile.name === gruppe.titel ? zeile.wert : bezeichnet(zeile)));
-      return `${gruppe.titel}: ${angaben.join(", ")}`;
-    }),
-  ];
+  const weitere = [...zeilen.filter((zeile) => !genutzt.has(zeile)).map(bezeichnet), ...gruppen.map(nachlassZeile)];
   return { nummer, name, betrag, rechnung, weitere };
 }
 

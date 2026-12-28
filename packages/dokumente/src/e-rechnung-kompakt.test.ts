@@ -123,10 +123,23 @@ describe("verschlankt", () => {
     expect(gruppe(xml, "BG-25")?.positionen?.[0]?.weitere.join()).not.toContain("Preisbasis");
   });
 
+  it("schreibt Nachlass und Zuschlag an der Position als Satz: Betrag, Prozent vom Grundbetrag, Grund", () => {
+    const posten = (zuschlag: boolean, teile: string) => `<AllowanceCharge><ChargeIndicator>${zuschlag}</ChargeIndicator>${teile}</AllowanceCharge>`;
+    const nachlass = posten(
+      false,
+      "<AllowanceChargeReasonCode>95</AllowanceChargeReasonCode><AllowanceChargeReason>Rabatt</AllowanceChargeReason><MultiplierFactorNumeric>15</MultiplierFactorNumeric><Amount>180.00</Amount><BaseAmount>1200.00</BaseAmount>",
+    );
+    const xml = `<Invoice><InvoiceLine>${nachlass}${posten(true, "<Amount>5.00</Amount>")}</InvoiceLine></Invoice>`;
+    expect(gruppe(xml, "BG-25")?.positionen?.[0]?.weitere.map(lesbar)).toEqual([
+      "Nachlass 180,00 (15 % auf 1.200,00) · Rabatt · Code des Grunds 95",
+      "Zuschlag 5,00",
+    ]);
+  });
+
   it("nennt einen Nachlass an der Position nur einmal beim Namen", () => {
     const xml = readFileSync(new URL("../test-fixtures/e-rechnung/rabatt-brutto-zugferd.xml", import.meta.url), "utf8");
     const weitere = gruppe(xml, "BG-25")?.positionen?.flatMap((position) => position.weitere) ?? [];
-    expect(weitere.filter((zeile) => zeile.startsWith("Nachlass"))).not.toEqual([]);
+    expect(weitere.filter((zeile) => zeile.startsWith("Nachlass "))).not.toEqual([]);
     expect(weitere.join("\n")).not.toContain("Nachlass: Nachlass:");
   });
 
