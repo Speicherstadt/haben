@@ -126,10 +126,15 @@ upgrade() {
     exit 1
   fi
 
-  # Zugriffsregeln und ALTER SYSTEM des alten Bestands übernehmen; postgresql.conf ist die neue
+  # Zugriffsregeln und ALTER SYSTEM des alten Bestands übernehmen; postgresql.conf ist die neue.
+  # Ab hier als postgres: Der Bestand gehört postgres und kann Links enthalten, root folgte ihnen aus dem Volume hinaus.
   local f
   for f in pg_hba.conf pg_ident.conf postgresql.auto.conf; do
-    [ ! -f "$old/$f" ] || install -o postgres -g postgres -m 600 "$old/$f" "$PGDATA/$f"
+    if [ -f "$old/$f" ] && as_pg test -r "$old/$f"; then
+      as_pg install -m 600 "$old/$f" "$PGDATA/$f"
+    elif [ -e "$old/$f" ]; then
+      log "$f im alten Bestand ist für postgres nicht lesbar und wird nicht übernommen."
+    fi
   done
   rm -rf "$work"
   # Alte Anordnung: den alten Bestand aus der Wurzel des Volumes nach <alte Version>/docker räumen,
@@ -137,15 +142,14 @@ upgrade() {
   # gilt die Wurzel nicht mehr als Datenbestand.
   if [ "$old" = "$base" ]; then
     local dest="$base/$old_v/docker" e
-    mkdir -p "$dest"
-    mv "$old/PG_VERSION" "$dest/"
+    as_pg mkdir -p "$dest" || { log "Der alte Bestand lässt sich nicht nach $dest verschieben und bleibt in $old."; exit 1; }
+    as_pg mv "$old/PG_VERSION" "$dest/"
     for e in "$old"/* "$old"/.[!.]*; do
       [ -e "$e" ] || continue
       case "${e##*/}" in "$PG_MAJOR" | "$old_v") continue ;; esac
-      mv "$e" "$dest/"
+      as_pg mv "$e" "$dest/"
     done
-    chown postgres:postgres "$base/$old_v"
-    chmod 700 "$dest"
+    as_pg chmod 700 "$dest"
     old="$dest"
   fi
   log "Upgrade auf PostgreSQL $PG_MAJOR fertig. Der alte Bestand liegt unverändert in $old;"
