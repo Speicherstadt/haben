@@ -19,7 +19,8 @@ const subjectOf = (log: typeof mailLog | typeof later) =>
 
 /**
  * Weder abgehakt noch durch einen erneuten Versand überholt. Erneut ist eine Mail nach dem Bericht, auch wenn Haben ihn erst danach las:
- * Er liegt im eigenen Postfach. `least`, falls die Uhr des Mailservers vorgeht. Ein durch eine Revision ersetztes Angebot geht nicht mehr
+ * Er liegt im eigenen Postfach. `least`, falls die Uhr des Mailservers vorgeht; `greatest`, weil ein schneller Bericht vor dem
+ * Protokolleintrag der eigenen Mail ankommen kann und sie sonst selbst als erneuter Versand gälte. Ein durch eine Revision ersetztes Angebot geht nicht mehr
  * hinaus, sein Hinweis ist mit ihr erledigt.
  */
 const isOpen = () =>
@@ -38,7 +39,7 @@ const isOpen = () =>
         .where(
           and(
             eq(later.ok, true),
-            sql`${later.createdAt} > least(${mailBounces.reportedAt}, ${mailBounces.createdAt})`,
+            sql`${later.createdAt} > greatest(${mailLog.createdAt}, least(${mailBounces.reportedAt}, ${mailBounces.createdAt}))`,
             sql`${subjectOf(later)} = ${subjectOf(mailLog)}`,
             sql`${later.invoiceId} is not distinct from ${mailLog.invoiceId}`,
             sql`${later.quoteId} is not distinct from ${mailLog.quoteId}`,

@@ -48,6 +48,7 @@ Kommt eine E-Mail nicht an, schickt der Mailserver meist einen Zustellbericht an
 - **Im Postfach ändert sich nichts.** Haben öffnet per IMAP (Port 993, Server und Zugang wie bei der Ablage) nur den Posteingang und nur zum Lesen, ungelesene Mails bleiben ungelesen. Von jeder neuen Mail liest es die Kopfzeile, die ihre Art nennt (`Content-Type`), und nur von Zustellberichten den Status und den Anfang der ursprünglichen Mail, in dem ihre Kennung steht. Berichte zu Mails, die nicht von Haben kommen, speichert es nicht.
 - **Ohne Meldung heißt nicht „angekommen“.** Nicht jeder Mailserver schickt einen Bericht. Haben erkennt nur maschinenlesbare (RFC 3464), die die Kopfzeilen deiner Mail mitschicken und höchstens 30 Tage alt sind. Im Spam-Ordner oder in einem Ordner, in den eine Regel sie verschiebt, sucht es nicht.
 - **Verspätungen meldet Haben nicht**, erst den endgültigen Fehler.
+- **Ein Bericht ist ein Hinweis, kein Beweis.** Wer deine E-Mail bekommen hat, kann einen fälschen.
 - **Der Bericht muss in diesem Postfach ankommen.** Er geht an die Adresse unter **Absender**, bei einer [Marke mit eigener Adresse](#absender-je-marke) an diese.
 - **Die Suche braucht ein Postfach**, das sich mit den Zugangsdaten des Versands öffnen lässt; ein reiner Versanddienst hat meist keines. Manche ersetzen auch die Kennung der Mail (`Message-ID`), etwa [Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/header-fields.html), dann findet Haben den Beleg nicht. E-Mails, die vor Einführung der Meldung hinausgingen, erkennt es nicht.
 

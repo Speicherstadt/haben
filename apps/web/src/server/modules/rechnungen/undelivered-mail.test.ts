@@ -12,13 +12,17 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
     doc.kind === "rechnung"
       ? u.rechnungen.sendInvoiceMail(actor, doc.id, { ...nachricht, to })
       : u.rechnungen.sendQuoteMail(actor, doc.id, { ...nachricht, to });
-  /** Ein Zustellbericht zur letzten Mail, `vorher` Sekunden vor jetzt im Postfach eingegangen */
-  const bericht = async (recipient = kunde, vorher = 0) => {
-    const [mail] = await u.sql`select id from mail_log order by created_at desc limit 1`;
+  /** Ein Zustellbericht zur letzten Mail, so viele Sekunden nach ihrem Eintrag im Protokoll im Postfach eingegangen */
+  const bericht = async (recipient = kunde, spaeter = 0) => {
     const [bounce] = await u.sql`insert into mail_bounces (mail_log_id, recipient, reported_at)
-      values (${mail!.id}, ${recipient}, now() - make_interval(secs => ${vorher})) returning id`;
+      select id, ${recipient}, created_at + make_interval(secs => ${spaeter}) from mail_log order by created_at desc limit 1 returning id`;
     return bounce!.id as string;
   };
+  /** Eine Mail, die Haben vor so vielen Sekunden gesendet hat */
+  const gesendet = (kind: string, vor: number, beleg: { invoice?: string; quote?: string; dunning?: string }) =>
+    u.sql`insert into mail_log (kind, recipient, subject, ok, invoice_id, quote_id, dunning_id, created_at)
+      values (${kind}, ${kunde}, 'Ihr Beleg', true, ${beleg.invoice ?? null}, ${beleg.quote ?? null}, ${beleg.dunning ?? null}, now() - make_interval(secs => ${vor}))`;
+  const zuErledigen = async () => (await u.rechnungen.undeliveredMails()).length;
   const offen = async (doc: MailDocument) => (await u.rechnungen.undeliveredMailsOf(doc)).map(({ kind, recipients }) => ({ kind, recipients }));
 
   it("steht am Beleg und unter „Zu erledigen“, bis erneut gesendet wird; der Versandstatus bleibt", async () => {
@@ -48,11 +52,50 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails am Beleg (Postgres, #4222
   });
 
   it("ist auch erledigt, wenn man nach dem Bericht schon erneut gesendet hat und Haben ihn erst danach liest", async () => {
-    await senden(u.rechnung);
+    await gesendet("rechnung", 100, { invoice: u.rechnung.id });
     const [first] = await u.sql`select id from mail_log`;
-    await senden(u.rechnung, "buchhaltung@nordwerk.example");
-    await u.sql`insert into mail_bounces (mail_log_id, recipient, reported_at) values (${first!.id}, ${kunde}, now() - interval '1 hour')`;
+    await gesendet("rechnung", 0, { invoice: u.rechnung.id });
+    await u.sql`insert into mail_bounces (mail_log_id, recipient, reported_at) values (${first!.id}, ${kunde}, now() - interval '50 seconds')`;
     expect(await offen(u.rechnung)).toEqual([]);
+  });
+
+  it.each([
+    ["kurz vor dem Protokolleintrag der Mail, etwa während Haben sie noch ablegt", -2],
+    ["mit der Uhr eines Mailservers, die eine Stunde vorgeht", 3600],
+  ])("erscheint auch bei einem Bericht %s und ist mit dem erneuten Versand erledigt", async (_, spaeter) => {
+    await gesendet("rechnung", 100, { invoice: u.rechnung.id });
+    await bericht(kunde, spaeter);
+    expect(await offen(u.rechnung)).toHaveLength(1);
+    expect(await zuErledigen()).toBe(1);
+    await senden(u.rechnung);
+    expect(await offen(u.rechnung)).toEqual([]);
+  });
+
+  it("bleibt stehen, wenn eine Mail zu einem anderen Beleg hinausgeht", async () => {
+    const [invoice] = await u.sql`insert into invoices (contact_id, issue_date, due_date) values (${u.contactId}, '2026-05-11', '2026-05-25') returning id`;
+    const [quote, other] = [await angebot(), await angebot()];
+    await gesendet("rechnung", 100, { invoice: u.rechnung.id });
+    await bericht();
+    await gesendet("angebot", 90, { quote: quote.id });
+    await bericht();
+    await gesendet("rechnung", 0, { invoice: invoice!.id });
+    await gesendet("angebot", 0, { quote: other.id });
+    expect(await zuErledigen()).toBe(2);
+  });
+
+  it("gilt je Mahnung: Die zweite erledigt den Hinweis zur ersten nicht, die erste noch einmal schon", async () => {
+    const mahnung = async (level: number) => {
+      const [row] = await u.sql`insert into dunnings (invoice_id, level, date, due_date, open, total, intro, closing, pdf_sha256)
+        values (${u.rechnung.id}, ${level}, '2026-06-01', '2026-06-15', 1000, 1000, 'Bitte zahlen', 'Danke', ${"a".repeat(64)}) returning id`;
+      return row!.id as string;
+    };
+    const [first, second] = [await mahnung(1), await mahnung(2)];
+    await gesendet("mahnung", 100, { invoice: u.rechnung.id, dunning: first });
+    await bericht();
+    await gesendet("mahnung", 50, { invoice: u.rechnung.id, dunning: second });
+    expect(await zuErledigen()).toBe(1);
+    await gesendet("mahnung", 0, { invoice: u.rechnung.id, dunning: first });
+    expect(await zuErledigen()).toBe(0);
   });
 
   it("bleibt offen, wenn die weitere Mail vor dem Bericht hinausging", async () => {

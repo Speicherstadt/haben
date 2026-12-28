@@ -1,6 +1,7 @@
 import { ImapFlow } from "imapflow";
 import { smtpAccess } from "./transport-smtp.ts";
 import { decrypt } from "../../crypto.ts";
+import { MailError } from "./errors.ts";
 import type { MailSettingsRow } from "./transport.ts";
 
 /** Port 993: TLS ab Verbindungsaufbau, so kommt das Passwort nie im Klartext über die Leitung */
@@ -34,3 +35,15 @@ export function imapClient(settings: MailSettingsRow): ImapFlow {
   client.on("error", () => {});
   return client;
 }
+
+/** Frist für einen ganzen Lauf, von der Anmeldung bis zur Abmeldung */
+export const withDeadline = <T>(client: ImapFlow, ms: number, run: () => Promise<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new MailError("Der Mailserver hat zu lange gebraucht."));
+      client.close();
+    }, ms);
+    void run()
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });

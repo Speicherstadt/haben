@@ -1,11 +1,11 @@
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { type BounceScan, scanForBounces, type ScanPosition } from "./bounce-scan.ts";
 import type { DeliveryReport } from "./delivery-report.ts";
 import { errorCause } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
-import { imapClient, imapHostFor } from "./imap-client.ts";
+import { imapClient, imapHostFor, withDeadline } from "./imap-client.ts";
 import { loadMailSettings } from "./settings.ts";
 import type { MailSettingsRow } from "./transport.ts";
 
@@ -19,6 +19,9 @@ const BOUNCE_ACTOR = "system:zustellberichte";
 
 /** Älteres sieht sich auch der erste Lauf nicht an: Mailserver geben nach wenigen Tagen auf (RFC 5321, 4.5.4.1) */
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** So lange darf ein Lauf dauern */
+const MAX_DURATION_MS = 10 * 60 * 1000;
 
 const { mailBounces, mailBounceState, mailLog } = schema;
 
@@ -42,12 +45,14 @@ export async function bounceCheckStatus() {
 
 async function scanMailbox(settings: MailSettingsRow, position: ScanPosition | null, since: Date): Promise<BounceScan> {
   const client = imapClient(settings);
-  await client.connect();
-  try {
-    return await scanForBounces(client, position, since);
-  } finally {
-    await client.logout().catch(() => {});
-  }
+  return withDeadline(client, MAX_DURATION_MS, async () => {
+    await client.connect();
+    try {
+      return await scanForBounces(client, position, since);
+    } finally {
+      await client.logout().catch(() => {});
+    }
+  });
 }
 
 /** Die Empfänger der Mail, die der Bericht als gescheitert nennt, geschrieben wie im Protokoll */
@@ -61,13 +66,7 @@ async function record(tx: Tx, { messageId, failed }: DeliveryReport, reportedAt:
   const [mail] = await tx
     .select({ id: mailLog.id, recipient: mailLog.recipient, cc: mailLog.cc, bcc: mailLog.bcc })
     .from(mailLog)
-    .where(
-      and(
-        eq(mailLog.messageId, messageId),
-        inArray(mailLog.kind, ["rechnung", "mahnung", "ratenzahlung", "angebot", "nachfassen"]),
-        or(isNotNull(mailLog.invoiceId), isNotNull(mailLog.quoteId)),
-      ),
-    );
+    .where(and(eq(mailLog.messageId, messageId), inArray(mailLog.kind, ["rechnung", "mahnung", "ratenzahlung", "angebot", "nachfassen"])));
   const recipients = mail ? failedRecipients(mail, failed) : [];
   if (!mail || recipients.length === 0) return 0;
   const added = await tx

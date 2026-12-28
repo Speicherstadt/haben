@@ -55,7 +55,7 @@ describe("Zustellbericht nach RFC 3464 (#4222)", () => {
     for (const text of [" ".repeat(65_536), "\r\n".repeat(32_768), "\n ".repeat(32_768), "Action:".repeat(9000), "=\r".repeat(32_768)]) {
       readDeliveryReport(text, text);
       isDeliveryReport(`Content-Type: multipart/report;${text}`);
-      decodePart(Buffer.from(text), "quoted-printable");
+      decodePart(Buffer.from(text), "Content-Transfer-Encoding: quoted-printable");
     }
     expect(performance.now() - start).toBeLessThan(1000);
   });
@@ -81,9 +81,14 @@ describe("Aufbau einer Mail", () => {
 
 describe("Kodierung eines Teils", () => {
   it("liest unkodierte Teile, Base64 und Quoted-Printable", () => {
-    expect(decodePart(Buffer.from("Action: failed"), "7bit")).toBe("Action: failed");
-    expect(decodePart(Buffer.from("Action: failed"), undefined)).toBe("Action: failed");
-    expect(decodePart(Buffer.from(Buffer.from("Action: failed").toString("base64")), "BASE64")).toBe("Action: failed");
-    expect(decodePart(Buffer.from("Action=3A fai=\r\nled"), "quoted-printable")).toBe("Action: failed");
+    expect(decodePart(Buffer.from("Action: failed"), "Content-Transfer-Encoding: 7bit\r\n")).toBe("Action: failed");
+    expect(decodePart(Buffer.from("Action: failed"), "")).toBe("Action: failed");
+    expect(
+      decodePart(
+        Buffer.from(Buffer.from("Action: failed").toString("base64")),
+        "Content-Type: message/delivery-status\r\ncontent-transfer-encoding:\r\n BASE64\r\n",
+      ),
+    ).toBe("Action: failed");
+    expect(decodePart(Buffer.from("Action=3A fai=\r\nled"), "Content-Transfer-Encoding: quoted-printable\r\n")).toBe("Action: failed");
   });
 });

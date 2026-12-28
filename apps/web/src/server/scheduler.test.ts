@@ -191,6 +191,15 @@ describe("Scheduler", () => {
     expect(jobs.runDueMomentaufnahme).toHaveBeenCalledOnce();
   });
 
+  it("sucht stündlich nach Zustellberichten und nennt im Log nur ihre Zahl (#4222)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    jobs.runDueBounceCheck.mockResolvedValueOnce({ found: 2 });
+    await scheduler.runScheduledJobs();
+    expect(jobs.runDueBounceCheck).toHaveBeenCalledOnce();
+    expect(log.mock.calls).toContainEqual(["Zustellberichte: 2 Empfänger nicht erreicht"]);
+    log.mockRestore();
+  });
+
   it("bestätigt die USt-IdNrn. vor der Fristen-Erinnerung und erinnert auch nach einem Fehler dabei", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     jobs.runDueUstIdPruefung.mockRejectedValueOnce(new Error("Testfehler"));

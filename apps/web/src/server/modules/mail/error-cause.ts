@@ -2,14 +2,15 @@ import { UserError } from "../../errors.ts";
 
 /**
  * Kennungen, die nodemailer (`originalCode`, `responseCode`, `command`), imapflow (`serverResponseCode`) und Node (`code`) an
- * einen Fehler hängen, etwa `EAUTH`, `ENOTFOUND` oder `AUTHENTICATIONFAILED`. Was nicht so aussieht, bleibt weg.
+ * einen Fehler hängen, etwa `EAUTH`, `ENOTFOUND` oder `AUTHENTICATIONFAILED`. Was nicht so aussieht oder länger ist, bleibt weg:
+ * Den Antwortcode bestimmt der Server.
  */
 const CODES = {
-  code: /^\w+$/,
-  originalCode: /^\w+$/,
+  code: /^\w{1,40}$/,
+  originalCode: /^\w{1,40}$/,
   responseCode: /^\d{3}$/,
-  command: /^[A-Z]+( [A-Z\d-]+)?$/,
-  serverResponseCode: /^[A-Z-]+$/,
+  command: /^[A-Z]{1,40}( [A-Z\d-]{1,40})?$/,
+  serverResponseCode: /^[A-Z-]{1,40}$/,
 };
 
 /** Der Antwortcode ist in IMAP freiwillig (RFC 9051, 7.1). Diese beiden Gründe erkennt imapflow auch ohne ihn. */

@@ -96,6 +96,11 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails finden (Postgres, #4222)"
     ]);
   });
 
+  it.each(["rechnung", "mahnung", "ratenzahlung", "angebot", "nachfassen"] as const)("ordnet den Bericht zu einer Mail der Art „%s“ zu", async (kind) => {
+    const messageId = await send({ kind });
+    expect(await bounces.runDueBounceCheck(now, found(messageId, ["a@kunde.example"]))).toEqual({ found: 1 });
+  });
+
   it("ändert nichts am Protokoll des Versands", async () => {
     const messageId = await send();
     const before = await sql`select * from mail_log`;
@@ -137,6 +142,8 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails finden (Postgres, #4222)"
     await bounces.runDueBounceCheck(now, scan);
     await mail.saveMailSettings("max", { ...settings, imapHost: "imap.neu.example" });
     expect(await mail.bounceCheckStatus()).toBeNull();
+    // Auch wenn der erste Lauf im neuen Postfach scheitert, gilt der alte Stand dort nicht
+    await expect(bounces.runDueBounceCheck(now, vi.fn().mockRejectedValue(new Error("weg")))).rejects.toThrow();
     await bounces.runDueBounceCheck(now, scan);
     expect((scan.mock.lastCall as unknown[])[1]).toBeNull();
   });

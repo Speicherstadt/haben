@@ -25,11 +25,12 @@ export const isDeliveryReport = (header: string): boolean => {
   return /^multipart\/report\s*;/i.test(type) && /;\s*report-type\s*=\s*"?delivery-status\b/i.test(type);
 };
 
-/** Text eines Teils ohne Transportkodierung; Kopfzeilen und Status sind ASCII */
-export function decodePart(content: Buffer, encoding: string | undefined): string {
+/** Text eines Teils ohne die Transportkodierung, die seine Kopfzeilen nennen (RFC 2045, 6); Kopfzeilen und Status sind ASCII */
+export function decodePart(content: Buffer, header: string): string {
   const text = content.toString("latin1");
-  if (encoding?.toLowerCase() === "base64") return Buffer.from(text, "base64").toString("latin1");
-  if (encoding?.toLowerCase() !== "quoted-printable") return text;
+  const encoding = /^content-transfer-encoding:\s*([\w-]+)/im.exec(unfold(header))?.[1]?.toLowerCase();
+  if (encoding === "base64") return Buffer.from(text, "base64").toString("latin1");
+  if (encoding !== "quoted-printable") return text;
   return text.replace(/=\r?\n/g, "").replace(/=([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
 }
 

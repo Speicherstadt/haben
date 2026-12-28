@@ -3,7 +3,8 @@ import { createServer, type Server } from "node:net";
 import { createInterface } from "node:readline";
 import { ImapFlow } from "imapflow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_REPORTS, scanForBounces } from "./bounce-scan.ts";
+import { BLOCK, MAX_MAILS, MAX_REPORTS, scanForBounces } from "./bounce-scan.ts";
+import { withDeadline } from "./imap-client.ts";
 
 /*
  * Gegen einen nachgebauten IMAP-Server, der jede Zeile mitschreibt: So ist belegt, was Haben im Postfach tut (#4222). Echte Postfächer
@@ -15,8 +16,13 @@ interface Mail {
   contentType: string;
   status?: string;
   original?: string;
-  /** Der Server lehnt den Abruf des Inhalts ab */
-  broken?: boolean;
+  /** Kopfzeilen der beiden Teile */
+  mime?: string;
+  received?: string;
+  /** Der Server lehnt den Abruf dieses Inhalts ab, `mail` auch schon den der Kopfzeile */
+  broken?: "report" | "mail";
+  /** So oft schickt der Server die Zeile zur Mail */
+  repeated?: number;
 }
 
 const REPORT = 'multipart/report; report-type=delivery-status; boundary="b"';
@@ -30,14 +36,27 @@ const bounce = (uid: number, over: Partial<Mail> = {}): Mail => ({
 const letter = (uid: number): Mail => ({ uid, contentType: "text/plain; charset=utf-8" });
 
 const literal = (text: string) => `{${Buffer.byteLength(text)}}\r\n${text}`;
-const PART = '("MESSAGE" "DELIVERY-STATUS" NIL NIL NIL "7BIT" 200 NIL NIL NIL NIL)';
-const STRUCTURE = `(("TEXT" "PLAIN" NIL NIL NIL "7BIT" 10 1 NIL NIL NIL NIL)${PART}("TEXT" "RFC822-HEADERS" NIL NIL NIL "7BIT" 90 2 NIL NIL NIL NIL) "REPORT" ("REPORT-TYPE" "delivery-status" "BOUNDARY" "b") NIL NIL NIL)`;
+const RECEIVED = "28-Dec-2026 10:12:03 +0100";
+/** Nummern der Mails eines UID FETCH, etwa „3,5:7“ */
+const uidsOf = (range: string) =>
+  new Set(
+    range.split(",").flatMap((part) => {
+      const [from, to = from] = part.split(":").map(Number);
+      return Array.from({ length: to! - from! + 1 }, (_, i) => from! + i);
+    }),
+  );
 
 describe("Durchsicht des Posteingangs (#4222)", () => {
   let server: Server;
   let client: ImapFlow;
   let mails: Mail[] = [];
   let uidValidity = 7;
+  /** Der Server beantwortet die Suche nicht */
+  let silent = false;
+  /** Bei einer Zeile mit diesem Text kann der Server gerade nicht */
+  let busyAt = "";
+  /** Bei einer Zeile mit diesem Text trennt der Server die Verbindung */
+  let dropAt = "";
   const lines: string[] = [];
 
   const answer = (line: string): string[] => {
@@ -52,31 +71,41 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     }
     if (uidCommand?.[1] !== "FETCH") return [];
     const [range, ...items] = uidCommand[2]!.split(" ");
-    const wanted = new Set(
-      range!.split(",").flatMap((part) => {
-        const [from, to = from] = part.split(":").map(Number);
-        return Array.from({ length: to! - from! + 1 }, (_, i) => from! + i);
-      }),
-    );
+    const wanted = uidsOf(range!);
     return mails.flatMap((mail, i) => {
       if (!wanted.has(mail.uid)) return [];
-      if (items.join(" ").includes("HEADER.FIELDS"))
-        return [`* ${i + 1} FETCH (UID ${mail.uid} BODY[HEADER.FIELDS (Content-Type)] ${literal(`Content-Type: ${mail.contentType}\r\n\r\n`)})`];
-      const parts = `BODY[2]<0> ${literal(mail.status ?? "")} BODY[3]<0> ${literal(mail.original ?? "")}`;
-      return [`* ${i + 1} FETCH (UID ${mail.uid} INTERNALDATE "28-Dec-2026 10:12:03 +0100" BODYSTRUCTURE ${STRUCTURE} ${parts})`];
+      if (items.join(" ").includes("HEADER.FIELDS")) {
+        const row = `* ${i + 1} FETCH (UID ${mail.uid} BODY[HEADER.FIELDS (Content-Type)] ${literal(`Content-Type: ${mail.contentType}\r\n\r\n`)})`;
+        return Array.from({ length: mail.repeated ?? 1 }, () => row);
+      }
+      const mime = `${mail.mime ?? ""}\r\n`;
+      const parts = [`BODY[2.MIME]<0> ${literal(mime)}`, `BODY[2]<0> ${literal(mail.status ?? "")}`];
+      parts.push(`BODY[3.MIME]<0> ${literal(mime)}`, `BODY[3]<0> ${literal(mail.original ?? "")}`);
+      return [`* ${i + 1} FETCH (UID ${mail.uid} INTERNALDATE "${mail.received ?? RECEIVED}" ${parts.join(" ")})`];
     });
+  };
+  const refuses = (line: string) => {
+    const range = / UID FETCH (\S+) /.exec(line)?.[1];
+    const wanted = range ? uidsOf(range) : new Set();
+    return mails.some((mail) => wanted.has(mail.uid) && (mail.broken === "mail" || (mail.broken === "report" && !line.includes("HEADER.FIELDS"))));
   };
 
   beforeEach(async () => {
     lines.length = 0;
     uidValidity = 7;
+    silent = false;
+    dropAt = "";
+    busyAt = "";
     server = createServer((socket) => {
       socket.on("error", () => {});
       socket.write("* PREAUTH [CAPABILITY IMAP4rev1] bereit\r\n");
       createInterface({ input: socket }).on("line", (line) => {
         lines.push(line);
         const tag = line.split(" ")[0]!;
-        const broken = mails.some((mail) => mail.broken && line.includes(` UID FETCH ${mail.uid} `));
+        if (line.includes(" SEARCH ") && silent) return;
+        if (dropAt && line.includes(dropAt)) return void socket.destroy();
+        if (busyAt && line.includes(busyAt)) return void socket.write(`${tag} NO [UNAVAILABLE] gerade nicht\r\n`);
+        const broken = refuses(line);
         socket.write([...(broken ? [] : answer(line)), `${tag} ${broken ? "NO nicht lesbar" : "OK fertig"}`, ""].join("\r\n"));
       });
     }).listen(0, "127.0.0.1");
@@ -107,9 +136,8 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
     // Ohne PEEK gälte die Mail danach als gelesen (RFC 9051, 6.4.5)
     expect(sent).not.toMatch(/BODY\[|RFC822/);
     // Der Inhalt wird nur vom Bericht geladen, höchstens 64 KB je Teil
-    expect(lines.filter((line) => line.includes("BODY.PEEK[2]"))).toEqual([
-      expect.stringMatching(/ UID FETCH 5 .*BODY\.PEEK\[2\]<0\.65536> BODY\.PEEK\[3\]<0\.65536>/),
-    ]);
+    const parts = ["2.MIME", "2", "3.MIME", "3"].map((part) => `BODY.PEEK[${part}]<0.65536>`).join(" ");
+    expect(lines.filter((line) => line.includes("BODY.PEEK[2]")).map((line) => line.replace(/^\S+ /, ""))).toEqual([`UID FETCH 5 (INTERNALDATE UID ${parts})`]);
   });
 
   it("sieht beim nächsten Lauf nur Neues an", async () => {
@@ -130,10 +158,67 @@ describe("Durchsicht des Posteingangs (#4222)", () => {
 
   it("übergeht einen Bericht, den der Server nicht herausgibt", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    mails = [bounce(5, { broken: true }), bounce(6)];
+    mails = [bounce(5, { broken: "report" }), bounce(6)];
     expect(ids(await scan())).toEqual(["<mail-6@testfirma.example>"]);
     expect(log.mock.calls.flat().join(" ")).not.toContain("kunde.example");
     log.mockRestore();
+  });
+
+  it("übergeht eine Mail, deren Kopfzeile der Server nicht herausgibt, und findet die Berichte daneben", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mails = [bounce(3), letter(4), { ...letter(5), broken: "mail" }, bounce(6), letter(7)];
+    const result = await scan();
+    expect(ids(result)).toEqual(["<mail-3@testfirma.example>", "<mail-6@testfirma.example>"]);
+    expect(result.lastUid).toBe(7);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+
+  it.each(["HEADER.FIELDS", "BODY.PEEK[2]"])("scheitert bei einem Verbindungsabbruch bei %s, statt Berichte zu übergehen", async (text) => {
+    dropAt = text;
+    mails = [bounce(5), bounce(6)];
+    await expect(scan()).rejects.toThrow();
+  });
+
+  it.each(["HEADER.FIELDS", "BODY.PEEK[2]"])("scheitert, wenn der Server bei %s gerade nicht kann, und findet den Bericht beim nächsten Lauf", async (text) => {
+    busyAt = text;
+    mails = [bounce(5)];
+    await expect(scan()).rejects.toThrow();
+    busyAt = "";
+    expect(ids(await scan())).toEqual(["<mail-5@testfirma.example>"]);
+  });
+
+  it("findet Berichte an den Grenzen der Blöcke und nach der höchsten Zahl an Mails im nächsten Lauf", async () => {
+    const reports = [1, BLOCK, BLOCK + 1, 2 * BLOCK, MAX_MAILS, MAX_MAILS + 1];
+    mails = Array.from({ length: MAX_MAILS + 1 }, (_, i) => (reports.includes(i + 1) ? bounce(i + 1) : letter(i + 1)));
+    const first = await scan();
+    expect(ids(first)).toEqual(reports.slice(0, -1).map((uid) => `<mail-${uid}@testfirma.example>`));
+    expect(first.lastUid).toBe(MAX_MAILS);
+    expect(ids(await scan(first))).toEqual([`<mail-${MAX_MAILS + 1}@testfirma.example>`]);
+  });
+
+  it("liest einen kodierten Bericht", async () => {
+    const encoded = bounce(5, { mime: "Content-Transfer-Encoding: base64" });
+    const base64 = (text: string) => Buffer.from(text).toString("base64");
+    mails = [{ ...encoded, status: base64(encoded.status!), original: base64(encoded.original!) }];
+    expect(ids(await scan())).toEqual(["<mail-5@testfirma.example>"]);
+  });
+
+  it("nimmt bei einem unlesbaren Eingangsdatum den Zeitpunkt des Laufs", async () => {
+    mails = [bounce(5, { received: "99-Foo-0000 99:99:99 +9999" })];
+    const [report] = (await scan()).reports;
+    expect(Math.abs(report!.receivedAt.getTime() - Date.now())).toBeLessThan(60_000);
+  });
+
+  it("zählt eine Mail einmal, auch wenn der Server sie mehrfach nennt", async () => {
+    mails = [bounce(5, { repeated: MAX_REPORTS + 1 }), bounce(6)];
+    expect(await scan()).toMatchObject({ lastUid: 6, reports: [{}, {}] });
+  });
+
+  it("bricht nach der Frist ab", async () => {
+    silent = true;
+    await expect(withDeadline(client, 200, () => scan())).rejects.toThrow("Der Mailserver hat zu lange gebraucht.");
+    expect(client.usable).toBe(false);
   });
 
   it("liest höchstens so viele Berichte wie erlaubt und den Rest beim nächsten Lauf", async () => {
