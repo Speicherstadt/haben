@@ -4824,6 +4824,20 @@
       "when": 1798479153547,
       "tag": "0688_referenzen_en16931",
       "breakpoints": true
+    },
+    {
+      "idx": 689,
+      "version": "7",
+      "when": 1798483531491,
+      "tag": "0689_textbausteine_sevdesk_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 690,
+      "version": "7",
+      "when": 1798485218563,
+      "tag": "0690_store_covered_to",
+      "breakpoints": true
     }
   ]
 }

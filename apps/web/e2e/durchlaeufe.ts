@@ -185,6 +185,8 @@ export const DURCHLAEUFE = {
   "rechnungen-entwurf": 133,
   // Später senden, Angebot nachfassen, Standardanhänge, wiederkehrende Rechnung, „Bereits bezahlt“, Ratenzahlung und Zahlungserinnerung aus rechnungen-abrechnung getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "rechnungen-mahnung": 134,
+  // IBAN aus der E-Rechnung, Überweisungen und Sammelrechnung aus belege-steuern-bank getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "belege-steuern-ueberweisungen": 135,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -200,6 +202,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-bank": "belege-steuern",
   "belege-steuern-karte": "belege-steuern",
   "belege-steuern-bankkonten": "belege-steuern",
+  "belege-steuern-ueberweisungen": "belege-steuern",
   "belege-steuern-pauschalen": "belege-steuern",
   "belege-steuern-ki-iban": "belege-steuern",
   "belege-steuern-einstellungen": "belege-steuern",
