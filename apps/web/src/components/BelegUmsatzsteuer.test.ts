@@ -49,13 +49,15 @@ describe("Umsatzsteuer am Beleg als Auswahl (#1975)", () => {
     expect(hinweis(render(null))).not.toContain("Reverse Charge");
   });
 
-  // #4171: Haben fragt nicht nach der Erwerbsschwelle, erklärt sie aber am Feld (§ 1a Abs. 3 und 4 UStG)
-  it("erklärt dem Kleinunternehmer beim Erwerb die Schwelle und dass die Steuer zu den Kosten zählt", () => {
+  // #4171: Haben fragt nicht nach der Erwerbsschwelle, erklärt sie aber am Feld (§ 1a Abs. 3 bis 5 UStG)
+  it("sagt dem Kleinunternehmer beim Erwerb, was er zahlt, ab wann das gilt und dass die Steuer zu den Kosten zählt", () => {
     const html = render("ig_erwerb", { kleinunternehmer: true });
-    expect(hinweis(html)).toContain("12.500 €");
+    expect(hinweis(html)).toContain("bekommst sie als Kleinunternehmer nicht zurück");
+    expect(hinweis(html)).toContain("12.500\u00a0€");
+    expect(hinweis(html)).toContain("Alkohol, Tabak und Mineralöl");
     expect(hinweis(html)).toContain("USt-IdNr.");
     expect(details(html)).toContain("Kosten der Ware");
-    expect(details(html)).toContain("nichts in Kz 61");
+    expect(details(html)).toContain("keine Vorsteuer in Kz 61");
     expect(details(html)).not.toContain("als Vorsteuer wieder ab");
   });
 

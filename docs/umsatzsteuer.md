@@ -69,7 +69,7 @@ Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrich
 - **Wechsel zur Bilanz:** Die Eröffnungsbilanz beim [Wechsel von der EÜR](einrichtung.md#gewinnermittlung-eür-oder-bilanz) ändert am Beginn nichts.
 - **Unvollständig:** Beginnen die Buchungen erst im Lauf des Vorjahres und zeigt das Gründungsdatum oder eine Eröffnungsbuchung, dass der Betrieb älter ist, kennt Haben nur einen Teil der Steuer. Unter dem Vorschlag steht dann der erste Monat mit Buchungen; Steuer von davor rechnest du hinzu. Ohne Gründungsdatum und ohne Eröffnung hält Haben die erste Buchung für den Beginn, und der Hinweis fehlt.
 
-Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet. **Befreit** heißt: keine Voranmeldung und keine Frist dafür.
+Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet. **Befreit** heißt: keine Voranmeldung und keine Frist dafür; Kleinunternehmer, die selbst Umsatzsteuer schulden, geben sie trotzdem für das Quartal ab (siehe oben).
 
 ### Wechsel des Zeitraums
 

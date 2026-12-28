@@ -36,10 +36,10 @@ const ERKLAERUNG: Record<SelfAssessedTax, { kurz: string; details: string }> = {
 /** Der Erwerb als Kleinunternehmer (#4171): Steuer schulden ohne Abzug (§ 1a, § 15 Abs. 2, § 19 Abs. 1 UStG) */
 const ERWERB_KLEINUNTERNEHMER = {
   schwelle:
-    "Als Kleinunternehmer wählst du das, wenn du dem Händler deine USt-IdNr. genannt hast oder deine Einkäufe aus der EU 12.500 € übersteigen, im Vorjahr oder voraussichtlich in diesem Jahr (§ 1a Abs. 3 und 4 UStG).",
-  kurz: "Ein Unternehmer aus einem anderen EU-Land liefert dir Ware ohne Umsatzsteuer. Die Erwerbsteuer schuldest du auch als Kleinunternehmer. Haben rechnet sie aus dem Netto und bucht sie zu den Kosten der Ware, denn als Vorsteuer darfst du sie nicht abziehen. Der Händler bekommt nur den Nettobetrag, die Steuer zahlst du mit der Voranmeldung. Nennst du deine USt-IdNr., gilt das mindestens zwei Kalenderjahre für alle Einkäufe aus der EU. Weist der Händler Umsatzsteuer aus oder ist er selbst Kleinunternehmer, bleibt es ein gewöhnlicher Beleg.",
+    "Die Erwerbsteuer zahlst du mit einer Voranmeldung ans Finanzamt und bekommst sie als Kleinunternehmer nicht zurück. Sie fällt an, wenn du dem Händler deine USt-IdNr. genannt hast oder deine Wareneinkäufe aus der EU im Vorjahr über 12.500\u00a0€ lagen oder dieses Jahr voraussichtlich darüber liegen, bei Alkohol, Tabak und Mineralöl immer (§\u00a01a Abs. 3 bis 5 UStG).",
+  kurz: "Haben rechnet die Erwerbsteuer aus dem Netto und bucht sie zu den Kosten der Ware. Der Händler bekommt nur den Nettobetrag. Hast du deine USt-IdNr. einmal genannt, gilt das mindestens zwei Kalenderjahre für alle Wareneinkäufe aus der EU. Weist der Händler Umsatzsteuer aus oder ist er selbst Kleinunternehmer, wähle „Vom Lieferanten ausgewiesen“.",
   details:
-    "Voranmeldung: Netto in Kz 89 (19 %) bzw. Kz 93 (7 %), nichts in Kz 61, im Monat der Rechnung, spätestens im Monat nach der Lieferung, nach § 13 Abs. 1 Nr. 6 UStG. Das Lieferdatum trägst du unter „Leistung“ ein.",
+    "Voranmeldung: Netto in Kz 89 (19\u00a0%) bzw. Kz 93 (7\u00a0%), keine Vorsteuer in Kz 61, im Monat der Rechnung, spätestens im Monat nach der Lieferung, nach § 13 Abs. 1 Nr. 6 UStG. Das Lieferdatum trägst du unter „Leistung“ ein.",
 };
 
 /** Die Wahl in der Liste, kurz; was sie heißt, steht darunter als Satz (Select, `description`) */

@@ -153,7 +153,7 @@ export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number
       text:
         year >= 2024
           ? schuldetSelbst(data.figures)
-            ? `Für ${year} gibst du auch als Kleinunternehmer eine Umsatzsteuererklärung ab, weil du selbst Umsatzsteuer schuldest, nach § 13b UStG oder für Ware aus der EU (§ 18 Abs. 4a UStG). Haben kann sie nicht übermitteln; gib sie im ELSTER-Portal ab.`
+            ? `Für ${year} gibst du auch als Kleinunternehmer eine Umsatzsteuererklärung ab, weil du selbst Umsatzsteuer schuldest, etwa für Leistungen ausländischer Unternehmer (§ 13b UStG) oder für Ware aus der EU (§ 18 Abs. 4a UStG). Haben kann sie nicht übermitteln; gib sie im ELSTER-Portal ab.`
             : "Als Kleinunternehmer gibst du ab 2024 keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf."
           : `Für ${year} gibst du auch als Kleinunternehmer noch eine Umsatzsteuererklärung ab (erst ab 2024 nicht mehr). Die Angaben für Kleinunternehmer kann Haben nicht übermitteln; gib sie im ELSTER-Portal ab.`,
     });

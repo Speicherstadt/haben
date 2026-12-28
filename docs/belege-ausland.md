@@ -122,17 +122,17 @@ Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkont
 
 Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
 
-- Du hast dem Händler deine **USt-IdNr.** genannt. Das gilt dann mindestens zwei Kalenderjahre für alle Einkäufe aus der EU.
-- Deine Einkäufe aus der EU lagen im Vorjahr über **12.500 €** oder liegen dieses Jahr voraussichtlich darüber (Erwerbsschwelle).
-- Es sind verbrauchsteuerpflichtige Waren wie Alkohol, Tabak oder Mineralöl; für sie gibt es keine Schwelle.
+- Du hast dem Händler deine **USt-IdNr.** genannt. Das gilt dann mindestens zwei Kalenderjahre für alle Wareneinkäufe aus der EU.
+- Deine Wareneinkäufe aus der EU lagen im Vorjahr über **12.500 €** netto oder liegen dieses Jahr voraussichtlich darüber (Erwerbsschwelle). Dienstleistungen zählen nicht mit.
+- Die Ware ist Alkohol, Tabak oder Mineralöl; dafür gibt es keine Schwelle.
 
-Haben fragt nicht danach und zählt die Einkäufe nicht. Trifft nichts davon zu, berechnet der Händler Umsatzsteuer, und es bleibt ein gewöhnlicher Beleg; [ausländische Umsatzsteuer](belege.md#eigener-steuersatz) steht dann brutto im Aufwand.
+Haben fragt nicht danach und zählt die Einkäufe nicht. Trifft nichts davon zu, berechnet der Händler Umsatzsteuer, und es bleibt ein gewöhnlicher Beleg; [ausländische Umsatzsteuer](belege.md#eigener-steuersatz) steht dann brutto im Aufwand. Ein **Anlagegut** kannst du als Kleinunternehmer nicht als Erwerb buchen ([Grenzen](#grenzen)).
 
 Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
 
 - **Buchung:** 1.190,00 € auf Wareneinkauf, davon 1.000,00 € an Verbindlichkeiten und 190,00 € an Umsatzsteuer aus innergemeinschaftlichem Erwerb.
-- **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61. Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung). Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ein, sonst erwartet Haben jeden Monat eine.
-- **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer (Anleitung zur Anlage EÜR, Zeilen 58 und 59). In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
+- **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61. Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung). Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. An die Abgabe erinnert Haben nicht.
+- **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer ([Anleitung zur Anlage EÜR 2026, Zeilen 58 und 59](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=20)). In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
 
 DATEV führt für die Erwerbsteuer ohne Vorsteuerabzug auch ein eigenes Konto, 1779 (3809); Haben bucht sie auf dasselbe Konto wie mit Abzug. Konto und Zeitpunkt in der EÜR mit Steuerberatung abstimmen.
 
@@ -140,7 +140,7 @@ DATEV führt für die Erwerbsteuer ohne Vorsteuerabzug auch ein eigenes Konto, 1
 
 - **Dienstleistungen** aus dem EU-Ausland (Software-Abos, Cloud, Beratung): § 13b, siehe oben.
 - **Händler aus dem EU-Ausland mit deutscher Umsatzsteuer** auf der Rechnung, etwa im Versandhandel oder über einen Marktplatz: ein gewöhnlicher Beleg mit Vorsteuer. Der Sitz des Händlers oder der Marktplatz allein machen keinen Erwerb.
-- **Händler, die in ihrem Land selbst Kleinunternehmer sind:** ein gewöhnlicher Beleg ohne Umsatzsteuer ([§ 1a Abs. 1 Nr. 3 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)). Auf der Rechnung steht dann ein Hinweis auf die Steuerbefreiung.
+- **Händler, die in ihrem Land selbst Kleinunternehmer sind:** ein gewöhnlicher Beleg ohne Umsatzsteuer ([§ 1a Abs. 1 Nr. 3 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)). Auf der Rechnung steht dann meist ein Hinweis auf die Steuerbefreiung.
 - **Privatkauf:** Ware, die du von Anfang an nur privat kaufst, ist kein innergemeinschaftlicher Erwerb ([§ 1a Abs. 1 Nr. 2 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)), außer einem neuen Fahrzeug ([§ 1b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1b.html)); dann wählst du nicht **§ 1a, Erwerb aus der EU**.
 
 ## USt-IdNr. des Lieferanten bestätigen

@@ -11,6 +11,7 @@ import {
   parsePeriodKey,
   periodLabel,
   periodMatchesFrequency,
+  quarterOfMonth,
   settingAt,
   suggestFrequency,
   wechseltZurRegelbesteuerung,
@@ -256,8 +257,9 @@ export async function periodProblem(settings: readonly VatFrequencySetting[], pe
   const kleinunternehmerAm = await kleinunternehmerAmMonatsende(q);
   if (periodMatchesFrequency(settings, period, kleinunternehmerAm)) return null;
   const frequency = frequencyAt(settings, monthsOfPeriod(period)[0]!);
-  if (frequency === "keine" && kleinunternehmerAm(lastMonthOfPeriod(period)))
-    return `Für ${periodLabel(period)} passt die Voranmeldung nicht: Bei „befreit“ gibst du sie als Kleinunternehmer für das Quartal ab, wenn du selbst Umsatzsteuer schuldest (§ 18 Abs. 4a UStG).`;
+  const quartal = { year: period.year, month: quarterOfMonth(lastMonthOfPeriod(period).month) };
+  if (frequency === "keine" && kleinunternehmerAm(lastMonthOfPeriod(quartal)))
+    return `Für ${periodLabel(period)} nimmt Haben keine Voranmeldung an: Bei „befreit“ gibst du sie als Kleinunternehmer für das ganze Quartal ab, wenn du selbst Umsatzsteuer schuldest (§ 18 Abs. 4a UStG). Wechsle zum ${periodLabel(quartal)}.`;
   if (frequency === "keine")
     return `Für ${periodLabel(period)} ist keine Voranmeldung eingestellt (befreit). Ändere den Voranmeldungszeitraum, wenn das nicht stimmt.`;
   return `Für ${periodLabel(period)} passt die Voranmeldung nicht zum eingestellten Zeitraum (${frequency === "vierteljaehrlich" ? "vierteljährlich" : "monatlich"}).`;

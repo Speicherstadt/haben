@@ -131,9 +131,9 @@ test("Kleinunternehmer: Ware aus der EU als Erwerb buchen und trotz „befreit�
   await page.getByLabel(/^USt-IdNr\. des Lieferanten/).fill("NL123456789B01");
 
   // Haben fragt nicht nach der Erwerbsschwelle, erklärt sie aber am Feld
-  await expect(umsatzsteuerFeld(page)).toHaveAccessibleDescription(/USt-IdNr\. genannt hast oder deine Einkäufe aus der EU 12\.500 € übersteigen/);
+  await expect(umsatzsteuerFeld(page)).toHaveAccessibleDescription(/USt-IdNr\. genannt hast oder deine Wareneinkäufe aus der EU im Vorjahr über 12\.500\s€/);
   await page.getByText("Details zur Voranmeldung", { exact: true }).click();
-  await expect(page.getByText(/Netto in Kz 89 \(19 %\) bzw\. Kz 93 \(7 %\), nichts in Kz 61/)).toBeVisible();
+  await expect(page.getByText(/Netto in Kz 89 \(19\s%\) bzw\. Kz 93 \(7\s%\), keine Vorsteuer in Kz 61/)).toBeVisible();
   await expect(
     positionsKarte(page)
       .locator(".summen-tabelle tr")
