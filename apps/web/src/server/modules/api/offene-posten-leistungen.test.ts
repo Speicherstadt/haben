@@ -62,6 +62,20 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /offene-posten mit nicht abgerec
     ).id;
   }, 30_000);
 
+  // Der Treiber nimmt je Anweisung höchstens 65.534 Werte
+  it("liefert die Posten auch bei mehr als 65.534 offenen Belegen (#4254)", async () => {
+    await sql`with beleg as (insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, document_date, due_date, net, tax, gross)
+      select 'm' || g || '.pdf', 'sha-m' || g, 'application/pdf', 1, 'gebucht', 'bank', 'Lieferant', 'M-' || g, '2026-03-01', '2026-03-31', 100, 0, 100
+      from generate_series(1, 65600) g returning id, net, tax)
+      insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 0, net, tax from beleg`;
+    const { token } = await mcp.createMcpToken({ name: "Auftragssoftware", days: 30, scopes: ["uebersicht:lesen"] }, new Date(), actor);
+    const response = await api.handleApiRequest(
+      new Request("http://localhost:3000/api/v1/offene-posten?limit=1", { headers: { Authorization: `Bearer ${token}` } }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ payables: { total: 65_600, sum: 6_560_000 } });
+  }, 120_000);
+
   it("führt die erbrachte, noch nicht abgerechnete Leistung in Liste und Anzahl, passend zur Summe", async () => {
     // Anzahlung 357,00 € brutto, davon 119,00 € bezahlt: 238,00 € offen
     const anzahlung = await invoices.finalizeInvoice(
