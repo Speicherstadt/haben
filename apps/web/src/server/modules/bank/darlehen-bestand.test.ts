@@ -159,6 +159,21 @@ describe.skipIf(!testDatabaseUrl)("Bestand der Darlehen zu einem Datum (Postgres
     expect((await bank.listLoans()).find((l) => l.id === zweites)?.balance).toBe(0);
   });
 
+  it("Aufheben rechnet wie das Buchen mit dem Tag der Zahlung: Eine heute umgehängte Auszahlung deckt die Tilgungen davor", async () => {
+    await firma("einzelunternehmen", "SKR04", "soll");
+    const falsch = await bank.createLoan(actor, { name: "Falsch", lender: "bank", term: "ohne", purpose: "betrieb", openingBalance: 0, openingDate: null });
+    const umgehaengt = await zahlung(falsch, "2026-01-10", 10_000_00);
+    await bank.reverseAllocation(actor, umgehaengt);
+    const loanId = await neu();
+    const [umsatz] = await sql<{ id: string }[]>`select transaction_id as id from allocations where id = ${umgehaengt}`;
+    await bank.allocate(actor, { kind: "darlehen", transactionId: umsatz!.id, amount: 10_000_00, darlehen: { loanId, part: "auszahlung" } });
+    await zahlung(loanId, "2026-02-28", -800_00);
+    // Die zweite Auszahlung gehört nicht hierher; ohne sie decken die 10.000 € vom Januar die Tilgung weiter
+    const zuViel = await zahlung(loanId, "2026-06-01", 5_000_00);
+    await bank.reverseAllocation(actor, zuViel, "2026-06-01");
+    expect((await bank.listLoans()).find((l) => l.id === loanId)?.balance).toBe(9_200_00);
+  });
+
   it.each([
     ["SKR03", "soll"],
     ["SKR04", "ist"],
