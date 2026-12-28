@@ -1,4 +1,5 @@
 import {
+  bekannteIbans,
   gewinnermittlungImZeitraum,
   jahreVon,
   jeSchluessel,
@@ -19,6 +20,7 @@ import {
   type Kontenrahmen,
   type PlanIst,
   type PlanPartner,
+  type PlanQuellePosten,
   type PlanVorgaben,
   type PlanZeile,
   type Zeitraum,
@@ -132,6 +134,10 @@ async function istForm43(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
   });
 }
 
+/** Was im Zeitraum schon gezahlt ist, je Kostenart nach Zufluss und Abfluss, auch in Bilanzjahren (#3933) */
+export const gezahltJeKostenart = async (zeitraum: Zeitraum, q: Db | Tx = db): Promise<(PlanQuellePosten & { quelle: IstQuelle })[]> =>
+  (await istForm43(zeitraum, q)).map(({ kostenart, datum, betrag, quelle }) => ({ kostenart, datum, betrag, quelle }));
+
 /** Die Beträge der Form 01 je Buchung statt als Saldo, die AfA wie dort anteilig aus dem Anlagenverzeichnis */
 async function istForm01(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
   const jahre = jahreVon(zeitraum, wirtschaftsjahrEinstellung(await loadCompany(q)));
@@ -214,8 +220,12 @@ type Verweis = Pick<IstQuelle, "rechnungId" | "belegId" | "zuordnungId">;
 async function direktbuchungen(treffer: readonly { quelle: Verweis }[], q: Db | Tx) {
   const { allocations: z, bankTransactions: t, contacts: c } = schema;
   const ids = [...new Set(treffer.flatMap(({ quelle: v }) => (v.zuordnungId && !v.rechnungId && !v.belegId ? [v.zuordnungId] : [])))];
-  const kontakte = await q.select({ id: c.id, name: c.name, ustId: c.ustId, iban: c.iban }).from(c).where(sql`${c.iban} <> ''`);
-  const jeIban = jeSchluessel(kontakte, (k) => compactIban(k.iban!));
+  const spalten = { id: c.id, name: c.name, ustId: c.ustId, iban: c.iban, bankverbindungen: c.bankverbindungen };
+  const kontakte = await q.select(spalten).from(c).where(sql`${c.iban} <> ''`);
+  const jeIban = jeSchluessel(
+    kontakte.flatMap((k) => bekannteIbans(k).map((bekannt) => ({ ...k, bekannt }))),
+    (k) => k.bekannt,
+  );
   const direkt = new Map<string, { id: string; kontakt: QuellenAngabe["kontakt"] }>();
   for (const block of bloecke(ids))
     for (const r of await q

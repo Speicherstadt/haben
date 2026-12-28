@@ -1,5 +1,5 @@
 {
-  "id": "dc3559b1-873b-48de-8ffb-f0cd3bae01db",
+  "id": "e2001a08-e447-415b-be43-a9af05f16f08",
   "prevId": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "version": "7",
   "dialect": "postgresql",
@@ -5596,6 +5596,12 @@
         "excluded_reason": {
           "name": "excluded_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax_rate": {
+          "name": "tax_rate",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         }
@@ -15248,120 +15254,6 @@
         "input_tax_adjustments_reasons": {
           "name": "input_tax_adjustments_reasons",
           "value": "\"input_tax_adjustments\".\"reasons\" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.installment_plans": {
-      "name": "installment_plans",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agreed_on": {
-          "name": "agreed_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "installments": {
-          "name": "installments",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "called_on": {
-          "name": "called_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lifted_on": {
-          "name": "lifted_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "installment_plans_invoice": {
-          "name": "installment_plans_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "installment_plans_geltend": {
-          "name": "installment_plans_geltend",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"installment_plans\".\"lifted_on\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "installment_plans_invoice_id_invoices_id_fk": {
-          "name": "installment_plans_invoice_id_invoices_id_fk",
-          "tableFrom": "installment_plans",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "installment_plans_installments": {
-          "name": "installment_plans_installments",
-          "value": "jsonb_array_length(\"installment_plans\".\"installments\") >= 2"
         }
       },
       "isRLSEnabled": false

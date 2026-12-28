@@ -282,6 +282,22 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(page.getByText(lohnText)).toBeVisible();
   await expect(page.getByText(/Erika Gesellschafter · Lohn\/Gehalt/)).toBeVisible();
 
+  // SEPA-Datei (#2889): nichts vorausgewählt; nach der Zahlung oben ist kein Lohn mehr offen, die Seite sagt das
+  await go(lohnSeite);
+  const zahlungen = page.getByRole("form", { name: "Zahlungen vorbereiten" });
+  await expect(zahlungen.getByRole("note")).toContainText("nur noch 0,00 € Lohn offen");
+  await expect(zahlungen.getByRole("button", { name: "SEPA-Datei erzeugen" })).toBeDisabled();
+  await zahlungen.getByRole("checkbox", { name: "Erika Gesellschafter überweisen" }).check();
+  const download = page.waitForEvent("download");
+  await zahlungen.getByRole("button", { name: "SEPA-Datei erzeugen" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^HABEN-[0-9A-F]{16}\.xml$/);
+  await expect(zahlungen.getByText(/erzeugt: 1 Überweisung über/)).toBeVisible();
+  await expect(zahlungen.getByRole("status")).toBeFocused();
+  await expect(zahlungen.getByText(/Überweisung erzeugt am/)).toBeVisible();
+  const datei = await page.request.get((await zahlungen.getByRole("link", { name: /^Datei herunterladen für/ }).getAttribute("href"))!);
+  expect(await datei.text()).toContain(`<Ustrd>Lohn ${lohnMonatsname.replace("ä", "ae")} ${lohnJahr}</Ustrd>`);
+  expect(await axe(), "/lohn mit SEPA-Datei").toEqual([]);
+
   // Storno: die Abrechnung bleibt, daneben ein neuer Entwurf für denselben Monat; die Buchung wird gegengebucht
   await go(lohnSeite);
   await abrechnung.getByRole("button", { name: "Stornieren" }).click();

@@ -135,6 +135,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: "/ueberweisungen", icon: "transfer", label: "Überweisungen" },
       // Pauschalen ersetzen Ausgaben des Inhabers, eine GmbH oder UG hat sie nicht
       { to: "/pauschalen", icon: "pauschale", label: "Pauschalen", nurEinzelunternehmen: true },
+      { to: "/fahrtenbuch", icon: "route", label: "Fahrtenbuch" },
       { to: "/anlagen", icon: "assets", label: "Anlagen" },
     ],
   },

@@ -24,6 +24,10 @@ Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einric
 
 In der Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) wählst du Artikel genauso. Neue Artikel legst du dort nicht an.
 
+### Bild für Angebote {#artikelbild}
+
+Unter **Bild für Angebote** gibst du dem Artikel ein Bild, das im [Angebot](angebote.md#artikelbilder) unter der Bezeichnung steht. Wähle ein PNG oder JPEG und speichere den Artikel. Ein großes Foto verkleinert Haben auf höchstens 800 Pixel je Seite; Aufnahmeort und andere Angaben aus der Datei speichert Haben nicht mit. Ein neues Bild ersetzt das alte, **Bild entfernen** löscht es, beides beim Speichern. **Als Artikel speichern** nimmt das Bild der Position nicht mit.
+
 ### Rabatte je Kunde
 
 Öffne den Artikel und wähle unter **Rabatte je Kunde** den Knopf **Rabatt hinzufügen**. Wähle den Kunden und trage z. B. `10 %` oder `5,00` ein. Mit dem Papierkorb neben dem Rabatt entfernst du ihn. Bei inaktiven Kunden siehst du Namen und Rabatt. Den Rabatt kannst du nur entfernen. Speichere den Artikel.
@@ -104,7 +108,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 
 ### Platzhalter
 
-Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#per-e-mail-versenden). In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundennummer}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
+Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#vorlagen). In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundennummer}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
 
 So setzt du einen ein:
 

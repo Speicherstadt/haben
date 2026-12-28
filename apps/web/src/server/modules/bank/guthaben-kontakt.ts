@@ -1,4 +1,4 @@
-import { compactIban, jeSchluessel } from "@haben/core";
+import { bekannteIbans, compactIban, jeSchluessel } from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadTopUps, type TopUp } from "./guthaben-verrechnung.ts";
@@ -36,14 +36,19 @@ async function loadUses(q: Db | Tx) {
 
 /**
  * Sucht den Kontakt einer Aufladung, die noch keine Rechnung eines Kontakts verbraucht: Am Umsatz stehen nur IBAN und Name von
- * der Bank. Tragen mehrere Kontakte dieselbe Angabe, zählt der einzige aktive Lieferant darunter, sonst keiner.
+ * der Bank. Tragen mehrere Kontakte dieselbe Angabe, zählt der einzige aktive Lieferant darunter, sonst keiner. Als IBAN zählen alle aktiven Bankverbindungen des Kontakts (#915).
  */
 async function kontaktSuche(topUps: readonly TopUp[], q: Db | Tx) {
   const { contacts: c, bankTransactions: t } = schema;
-  const kontakte = await q.select({ id: c.id, name: c.name, iban: c.iban, isSupplier: c.isSupplier, archivedAt: c.archivedAt }).from(c);
+  const kontakte = await q
+    .select({ id: c.id, name: c.name, iban: c.iban, bankverbindungen: c.bankverbindungen, isSupplier: c.isSupplier, archivedAt: c.archivedAt })
+    .from(c);
   const umsaetze = topUps.map((a) => a.transactionId);
   const ibans = new Map((await q.select({ id: t.id, iban: t.counterpartyIban }).from(t).where(inArray(t.id, umsaetze))).map((r) => [r.id, r.iban]));
-  const jeIban = jeSchluessel(kontakte, (k) => compactIban(k.iban));
+  const jeIban = jeSchluessel(
+    kontakte.flatMap((k) => bekannteIbans(k).map((iban) => ({ ...k, iban }))),
+    (k) => k.iban,
+  );
   const jeName = jeSchluessel(kontakte, (k) => lieferant(k.name));
   const einziger = (angabe: string, je: typeof jeIban) => {
     const treffer = angabe ? (je.get(angabe) ?? []) : [];
