@@ -106,6 +106,38 @@ describe.skipIf(!testDatabaseUrl)("Bestand der Darlehen zu einem Datum (Postgres
     expect(await bestand("2026-08-01")).toEqual([5_000_00]);
   });
 
+  it("eine Auszahlung am Tag der Zahlung aufheben geht nicht, solange nur eine spätere Auszahlung die Tilgung deckt; heute schon", async () => {
+    await firma("einzelunternehmen", "SKR04", "soll");
+    const loanId = await neu();
+    const erste = await zahlung(loanId, "2026-04-01", 1_000_00);
+    await zahlung(loanId, "2026-05-01", -900_00);
+    await zahlung(loanId, "2026-08-01", 5_000_00);
+    // Rückwirkend stünde das Darlehen von Mai bis August mit 900 € im Minus
+    await expect(bank.reverseAllocation(actor, erste, "2026-04-01")).rejects.toThrow(/„Neu“ höher als der Bestand; hebe zuerst die Tilgungen auf/);
+    expect(await bestand("2026-05-01")).toEqual([100_00]);
+    // Heute decken die 5.000 € vom August die Tilgung
+    await bank.reverseAllocation(actor, erste);
+    expect(await bestand("2026-05-01")).toEqual([100_00]);
+    expect(await bestand(today())).toEqual([4_100_00]);
+  });
+
+  it("Seite Darlehen: Bestand und Abgleich zum gewählten Tag, ohne Tag der heutige", async () => {
+    await firma("gmbh", "SKR04", "ist");
+    const loanId = await uebernommen("2024-12-31");
+    await zahlung(loanId, "2025-02-28", -800_00);
+    await zahlung(loanId, "2026-01-31", -1_200_00);
+    const damals = await bank.darlehenAnsicht("2025-02-28");
+    expect(damals.loans.map((l) => [l.name, l.bestand])).toEqual([["Hausbank", 19_200_00]]);
+    expect(damals.abweichungen).toEqual([expect.stringMatching(/^Zum 28\.02\.2025 .*19\.200,00\s€.*-800,00\s€/)]);
+    const heute = await bank.darlehenAnsicht(null);
+    expect(heute.loans.map((l) => l.bestand)).toEqual([18_000_00]);
+    expect(heute.abweichungen).toEqual([expect.stringMatching(/18\.000,00\s€.*-2\.000,00\s€/)]);
+    // Vor der Übernahme kennt Haben den Bestand nicht und vergleicht nichts
+    const davor = await bank.darlehenAnsicht("2024-12-30");
+    expect(davor.loans.map((l) => l.bestand)).toEqual([null]);
+    expect(davor.abweichungen).toEqual([]);
+  });
+
   it("Umsatz erst falsch, dann richtig zugeordnet: Für die Grenze zählt der Tag der Zahlung, nicht der Wiederzuordnung", async () => {
     await firma("einzelunternehmen", "SKR03", "ist");
     // Auszahlung vom Januar zuerst dem falschen Darlehen zugeordnet, heute aufgehoben und richtig zugeordnet: Sie wirkt ab heute
@@ -116,6 +148,8 @@ describe.skipIf(!testDatabaseUrl)("Bestand der Darlehen zu einem Datum (Postgres
     const [umsatz] = await sql<{ id: string }[]>`select transaction_id as id from allocations where id = ${auszahlung}`;
     await bank.allocate(actor, { kind: "darlehen", transactionId: umsatz!.id, amount: 10_000_00, darlehen: { loanId, part: "auszahlung" } });
     await zahlung(loanId, "2026-02-28", -800_00);
+    // Eine Tilgung lässt sich auch rückwirkend aufheben, obwohl die Auszahlung im Journal erst ab heute steht
+    await bank.reverseAllocation(actor, await zahlung(loanId, "2026-03-31", -700_00), "2026-03-31");
     expect((await bank.listLoans()).find((l) => l.id === loanId)?.balance).toBe(9_200_00);
 
     // Schlussrate am falschen Umsatz gebucht, heute aufgehoben, dann am richtigen vom selben Tag

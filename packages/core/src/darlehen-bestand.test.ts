@@ -93,6 +93,8 @@ describe.each(["SKR03", "SKR04"] as const)("Abgleich der Darlehen mit dem Journa
       { geber: "bank" as const, bestand: null },
       { geber: "sonstige" as const, bestand: 500_00 },
     ];
-    expect(darlehenAbgleich(kr, darlehen, []).map((a) => a.geber)).toEqual(["sonstige"]);
+    // Auf dem Konto der Bank steht eine Schuld: Ohne bekannten Bestand wäre sie sonst als Abweichung gemeldet
+    const salden = [{ account: k.bank.bis5, saldo: -8_000_00 }];
+    expect(darlehenAbgleich(kr, darlehen, salden).map((a) => a.geber)).toEqual(["sonstige"]);
   });
 });
