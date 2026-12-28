@@ -278,6 +278,27 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect(await bericht("2026-11-06")).toMatchObject({ gezahlt: 0, gewerbe: { gezahlt: 30_000 } });
     }, 30_000);
 
+    it("zählt eine vor dem Buchungstag korrigierte Vormerkung erst am Buchungstag", async () => {
+      await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll", taxpayer: { ruecklageSatz: 3_000 } });
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
+      await steuer("est", 2026, 67_890);
+      await steuer("gewst", 2026, 12_345);
+      const transactionId = await umsatz("2026-11-23", "Stadt Regensburg", -30_000);
+      const zahlung = { kind: "steuer", transactionId, amount: -30_000 } as const;
+      await bank.allocate(ACTOR, { ...zahlung, steuer: { art: "est", jahr: 2026, posten: "steuer" } });
+      const [alt] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+        await bank.reverseAllocation(ACTOR, alt!.id, HEUTE);
+        await bank.allocate(ACTOR, { ...zahlung, reassignsId: alt!.id, steuer: { art: "gewst", jahr: 2026, posten: "steuer" } });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(await bericht("2026-11-23")).toMatchObject({ gezahlt: 67_890, gewerbe: { gezahlt: 42_345 } });
+      expect(await bericht(HEUTE)).toMatchObject({ gezahlt: 67_890, gewerbe: { gezahlt: 12_345 } });
+    }, 30_000);
+
     it("nimmt nur den Steueranteil für das Bezugsjahr, ohne aufgehobene Zuordnungen", async () => {
       await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: { ruecklageSatz: 0 } });
       await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
