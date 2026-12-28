@@ -1,0 +1,41 @@
+import { compactIban, isValidIban } from "@haben/core";
+import { searchOptions } from "./combobox.ts";
+
+/**
+ * Öffentlich nachgeschlagene Einzelangaben für FinTS mit PIN/TAN, Stand 28.12.2026 (#4153).
+ * Neue oder geänderte Ziele mit Beleg für BLZ und vollständigen Pfad prüfen. Keine fremden Bankenlisten importieren.
+ * Die BLZ für den Zugang kann von der des Kontos abweichen (1822direkt, FYRST).
+ */
+export const FINTS_BANKEN = [
+  // https://www.1822direkt.de/fileadmin/Home/Dokumente/PDF/Service/Einrichtung_PIN_TAN_in_HBCI.pdf (S. 1–2)
+  { name: "1822direkt", blz: "50050222", url: "https://fints.1822direkt.com/fints/hbci" },
+  // https://www.dkb.de/geschaeftskunden/electronic-banking
+  { name: "DKB (Deutsche Kreditbank)", blz: "12030000", url: "https://fints.dkb.de/fints" },
+  // https://atruvia.scene7.com/is/content/atruvia/Zugangsdaten%20f%C3%BCr%20Zahlungsverkehrsprogrammepdf
+  { name: "Flessabank", blz: "79330111", url: "https://fints2.atruvia.de/cgi-bin/hbciservlet" },
+  // https://www.frankfurter-sparkasse.de/de/home/toolbar/impressum.html
+  // https://www.datev-community.de/t5/Betriebliches-Rechnungswesen/Zahlungsverkehr-und-1822direkt-Frankfurter-Sparkasse/m-p/58874/highlight/true
+  { name: "Frankfurter Sparkasse", blz: "50050201", url: "https://banking-hs6.s-fints-pt-hs.de/fints30" },
+  // https://www.gls.de/konten-karten/zahlungsverkehr/sepa-zahlungsverkehr/daten-zum-onlinebanking/
+  { name: "GLS Bank", blz: "43060967", url: "https://fints1.atruvia.de/cgi-bin/hbciservlet" },
+  // https://www.ing.de/ueber-uns/unternehmen/impressum/ und https://www.ing.de/hilfe/log-in/fints/
+  { name: "ING", blz: "50010517", url: "https://fints.ing.de/fints/" },
+  // https://www.nibc.de/hilfe-services/fragen-und-antworten/homebanking/
+  { name: "NIBC", blz: "51210700", url: "https://fints2.atruvia.de/cgi-bin/hbciservlet" },
+  // https://github.com/Speicherstadt/haben/issues/2502#issuecomment-7413285527
+  { name: "Postbank (auch FYRST)", blz: "10010010", url: "https://hbci.postbank.de/banking/hbci.do" },
+  // https://www.targobank.de/de/service/zahlungsverkehr/index.html
+  // https://github.com/Speicherstadt/haben/issues/4153 und https://homebanking-hilfe.de/forum/topic.php?t=27009
+  { name: "TARGOBANK", blz: "30020900", url: "https://fints.targobank.de/travicretail_fints30pintanbroker/FinTs30PinTanHttpGate" },
+];
+
+/** Deutsche IBAN, Stellen 5–12 laut Bundesbank (Inhalte, IBAN). Die Eingabe bleibt im Browser. */
+export function sucheFintsBank(eingabe: string) {
+  const kompakt = compactIban(eingabe);
+  if (/^DE\d/.test(kompakt)) {
+    const gueltig = /^DE\d{20}$/.test(kompakt) && isValidIban(kompakt);
+    const hits = gueltig ? FINTS_BANKEN.filter((bank) => bank.blz === kompakt.slice(4, 12)) : [];
+    return { hits, total: hits.length };
+  }
+  return searchOptions(FINTS_BANKEN, /^\d+$/.test(kompakt) ? kompakt : eingabe, (bank) => [bank.name, bank.blz]);
+}
