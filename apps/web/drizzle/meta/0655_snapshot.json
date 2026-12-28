@@ -1,5 +1,5 @@
 {
-  "id": "6f6a253c-e324-4108-8368-c67b089a6543",
+  "id": "e2001a08-e447-415b-be43-a9af05f16f08",
   "prevId": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "version": "7",
   "dialect": "postgresql",
@@ -5596,6 +5596,12 @@
         "excluded_reason": {
           "name": "excluded_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax_rate": {
+          "name": "tax_rate",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         }
@@ -25616,108 +25622,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.recurring_invoice_merges": {
-      "name": "recurring_invoice_merges",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recurring_id": {
-          "name": "recurring_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recurring_date": {
-          "name": "recurring_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "recurring_invoice_merges_date": {
-          "name": "recurring_invoice_merges_date",
-          "columns": [
-            {
-              "expression": "recurring_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "recurring_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "recurring_invoice_merges_invoice": {
-          "name": "recurring_invoice_merges_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "recurring_invoice_merges_invoice_id_invoices_id_fk": {
-          "name": "recurring_invoice_merges_invoice_id_invoices_id_fk",
-          "tableFrom": "recurring_invoice_merges",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "recurring_invoice_merges_recurring_id_recurring_invoices_id_fk": {
-          "name": "recurring_invoice_merges_recurring_id_recurring_invoices_id_fk",
-          "tableFrom": "recurring_invoice_merges",
-          "tableTo": "recurring_invoices",
-          "columnsFrom": [
-            "recurring_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },

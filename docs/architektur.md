@@ -119,6 +119,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen, die Prüfung des Dateispeichers vor dem Start und die Befehle `haben status`, `haben eric pruefen`, `haben dateien-aufraeumen` und `haben dateien-umstellen` im Image; schreibt keine Tabellen |
 | `mail` | Versand über SMTP oder Microsoft Graph mit Protokoll, Vorlagen und Signatur |
 | `buchhaltung` | Hauptbuch (`ledger`, einziger Schreiber des Journals), Gegenbuchungen, Anlagenverzeichnis und AfA, Pauschalen, manuelle Buchungen und Eröffnungen |
+| `fahrtenbuch` | Fahrzeuge, Fahrten und Kilometerstände, betrieblicher Anteil, Export als CSV und PDF; bucht nichts |
 | `textebene` | PDF-Text für die Suche in Belegen, Fremdrechnungen und dem Umzugsarchiv auslesen und nachtragen, OCR-Text aus dem API-Upload speichern |
 | `rechnungen` | Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen, Anhänge, Nummernkreise, E-Rechnung und Versand; dazu lesend der Zahlungsstand einer Rechnung |
 | `ablage` | Festgeschriebene Rechnungen an ein Dokumentenarchiv übertragen |
@@ -216,6 +217,7 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
     - Bei Aufteilungen und ihrer Aufhebung folgen die Umsatzsteuer-Voranmeldungen, die Darlehen und die ursprünglichen Überzahlungen, jeweils nach ID. Beim Buchen sperrt Haben danach bei Bedarf die Lohnzahlungen (`haben.lohnzahlung`) und zuletzt die Steuerrückstellung (`haben.steuerrueckstellung`), noch vor dem ersten Teil. Haben bucht die Teile in Eingabereihenfolge und ermittelt offene Beträge erst beim jeweiligen Teil.
     - Storno und Privatkennzeichnung prüfen erst in einer zweiten Abfrage, ob der Umsatz noch offen ist. Das Storno prüft dabei auch die Privatkennzeichnung. So sehen sie auch Änderungen, die während des Wartens auf die Umsatzsperre abgeschlossen wurden.
     - Wer an vorhandene Kontakte Debitoren oder Kreditoren vergibt (DATEV-Export, DATEV-Stammdaten, Umzug), sperrt mit `lockLedgerAccounts` erst alle diese Kontakte nach ID (`FOR NO KEY UPDATE`), dann die Firmenzeile. `updateContact` hält seinen Kontakt schon und nimmt die Firmenzeile danach.
+    - Die SEPA-Datei sperrt die gewählten Belege, dann mit `lockContacts` ihre Lieferanten, und prüft danach, dass jede Überweisung noch an die gezeigte IBAN geht.
     - Verbindet jemand eine Bank oder wählt Konten, sperrt `verbindungenSperren` zuerst alle Bankverbindungen: Dabei kann ein Konto neu entstehen und ein anderes aus einer bestehenden Verbindung fallen.
 - **Webhooks.** `melden` nimmt die Hash-Kette, bevor es die Webhooks sperrt, auch wenn die Aktion noch nichts Protokolliertes geschrieben hat. Deshalb nimmt auch das Löschen eines Webhooks die Kette vor seiner Zeile.
 
@@ -230,7 +232,7 @@ Aufheben legt eine Gegenzeile und eine Gegenbuchung an, statt etwas zu löschen.
 
 ## Dateiablage
 
-Belegdateien, Verträge der Dauerbelege, Unterlagen am Kontakt, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal, Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) und die PDFs der erzeugten Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Lohnabrechnung) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
+Belegdateien, Verträge der Dauerbelege, Unterlagen am Kontakt, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Bilder der Artikel, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal, Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) und die PDFs der erzeugten Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Ratenzahlung, Lohnabrechnung) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
 
 - Dieselbe Datei wird nur einmal abgelegt; ein zweites Hochladen findet den vorhandenen Beleg.
 - Beim Löschen eines Belegs oder Anhangs entfernt `removeFiles` (`server/datei-entfernen.ts`) die Datei erst nach dem Commit, wenn sie weiterhin ungenutzt ist.
@@ -332,7 +334,7 @@ Eingehende E-Rechnungen liest `@speicherstadt/einvoice` (`read-pdf.ts`, über `@
 
 ## Hintergrundarbeit
 
-Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) startet einen Timer: 30 Sekunden nach dem Start und danach stündlich ruft `runScheduledJobs` (`server/scheduler.ts`) die fälligen Läufe der Module auf. `HABEN_SCHEDULER=off` schaltet ihn ab. Jeder Lauf dieses Timers meldet Erfolg oder Scheitern an die [Metriken für Prometheus](installation-ueberwachung.md), die Läufe im eigenen Timer nicht, und schreibt mit einem eigenen Akteur ins Audit-Log. Verpasste Termine holen die Läufe nach; eindeutige Indizes und Zeilensperren verhindern Doppelte. Einzelheiten stehen im Kopf der jeweiligen Datei.
+Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) startet einen Timer: 30 Sekunden nach dem Start und danach stündlich ruft `runScheduledJobs` (`server/scheduler.ts`) die fälligen Läufe der Module auf. `HABEN_SCHEDULER=off` schaltet ihn ab. Jeder Lauf dieses Timers und der geplante Versand melden Erfolg oder Scheitern an die [Metriken für Prometheus](installation-ueberwachung.md), die übrigen Läufe im eigenen Timer nicht. Alle schreiben mit einem eigenen Akteur ins Audit-Log. Verpasste Termine holen die Läufe nach; eindeutige Indizes und Zeilensperren verhindern Doppelte. Einzelheiten stehen im Kopf der jeweiligen Datei.
 
 | Lauf | Takt | Akteur |
 | --- | --- | --- |
@@ -351,6 +353,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Momentaufnahme der Liquiditätsvorschau (`liquiditaet/momentaufnahmen.ts`) | einmal je Woche, ab Montag; Löschen nach zwei Jahren stündlich | `system:liquiditaet` |
 | Textebene der PDFs für die Suche (`runDueTextebene`) | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
 | Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich ab [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) oder alle 24 Stunden, Mail wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
+| Geplanter Versand (`rechnungen/scheduled-mail-run.ts`): fällige E-Mails senden, überholte Einträge schließen. Wer sendet, übernimmt den Eintrag vorher in eigener Transaktion | im eigenen Timer, eine Minute nach dem Ende des vorigen Laufs | `system:geplanter-versand` |
 | Webhooks (`webhooks/zustellen.ts`): fällige Zustellungen und Abgleich für `rechnung.bezahlt`, `rechnung.zahlung` und `beleg.bezahlt`, im eigenen Timer; Zustellungen zusätzlich 300 ms nach jeder Meldung. Das Löschen der Zustellungen nach 30 Tagen läuft stündlich mit | alle 15 Sekunden | `system:webhooks` |
 | Wiederholung der KI-Auslesung (`startRetries` in `belege/extraction-queue.ts`): fällige Versuche nach einem vorübergehenden Fehler hinten in die Warteschlange, im eigenen Timer | jede Minute, kein zweiter Takt, solange einer läuft | `system:auslesung` |
 

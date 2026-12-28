@@ -5,6 +5,7 @@ import {
   formatEuro,
   formatPercent,
   type MAIL_PLACEHOLDERS,
+  type Rate,
   skontoFristen,
   type Cents,
   zahlungslinkAdresse,
@@ -15,7 +16,8 @@ import { kundenNamen } from "./beleg-platzhalter.ts";
 import { invoiceTitle } from "./invoice-document.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 
-/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung, Angebot und Übersicht, für den Versand (invoice-mail.ts, offene-rechnungen-mail.ts) */
+/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung, Angebot, Übersicht und Ratenzahlung, für den Versand (invoice-mail.ts, offene-rechnungen-mail.ts,
+ * ratenzahlung-mail.ts) */
 
 /** Gesamtbetrag in der Währung der Rechnung, wie auf dem PDF */
 export async function documentGross(invoice: typeof schema.invoices.$inferSelect): Promise<Cents> {
@@ -76,14 +78,18 @@ function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
   return skonto.map((s) => ` oder bis zum ${datumDeutsch(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
 }
 
-/** Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung */
+/**
+ * Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung.
+ * `faellig` ist bei einer Ratenzahlung (#4065) der Termin der ersten gemahnten Rate (gemahnteFaelligkeit)
+ */
 export function dunningValues(
   dunning: typeof schema.dunnings.$inferSelect,
   invoice: typeof schema.invoices.$inferSelect,
   linkVorlage: string,
+  faellig = invoice.dueDate,
 ): MailValues<"mahnung"> {
   return {
-    ...invoiceValues(invoice, dunning.total, "", "de"),
+    ...invoiceValues({ ...invoice, dueDate: faellig }, dunning.total, "", "de"),
     // Wie auf dem Blatt der Mahnung unabhängig von der Zahlungsart: Auch eine geplatzte Lastschrift soll der Kunde jetzt selbst zahlen
     zahlungslink: linkAdresse(linkVorlage, invoice, dunning.total) ?? "",
     stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
@@ -126,5 +132,17 @@ export function uebersichtValues(uebersicht: {
     betrag: new Intl.ListFormat(language === "en" ? "en-GB" : "de").format(betraege),
     anzahl: String(rechnungen.filter((r) => r.kind === "rechnung" && r.open > 0).length),
     kunde: uebersicht.kunde,
+  };
+}
+
+/** Vereinbarung über Ratenzahlung (#4065) in der Sprache der Rechnung, wie das Schreiben */
+export function ratenzahlungValues(raten: readonly Rate[], invoice: typeof schema.invoices.$inferSelect): MailValues<"ratenzahlung"> {
+  const t = texts(invoice.language);
+  const { art, nummer, datum, kunde, kundennummer, ansprechpartner } = invoiceValues(invoice, 0, "");
+  return {
+    ...{ art, nummer, datum, kunde, kundennummer, ansprechpartner },
+    betrag: t.money(raten.reduce((s, r) => s + r.amount, 0)),
+    anzahl: String(raten.length),
+    termin: t.date(raten[0]!.dueDate),
   };
 }

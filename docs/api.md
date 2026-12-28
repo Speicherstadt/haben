@@ -207,6 +207,13 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 - **Ändern:** Anders als bei Rechnungen lässt sich die Referenz ändern: `PATCH /kontakte/{id}` mit beiden Feldern setzt oder ersetzt sie, beide `null` entfernen sie, ohne die Felder bleibt sie. Trägt ein anderer Kontakt sie schon, kommt `409` mit dessen `existingId`; ohne `existingId` hat sich der Kontakt [während des Aufrufs mehrmals geändert](#beispiele).
 - Die Referenz gehört zum Kontakt, nicht zu einer Version; jede [Version](kontakte.md) hält fest, welche Referenz damals galt. Die Webhooks `kontakt.angelegt` und `kontakt.geaendert` nennen wie alle Ereignisse nur den Kontakt; die Referenz liest der Empfänger mit `GET /kontakte/{id}`. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) geht sie mit.
 
+## Bankverbindungen am Kontakt
+
+`iban` am Kontakt ist die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen), `bankverbindungen` die ganze Liste mit `iban`, `bic`, `kontoinhaber`, `bezeichnung`, `bevorzugt` und `aktiv`.
+
+- **Nur `iban` senden** geht wie bisher: Eine neue ersetzt die bevorzugte, eine schon hinterlegte wird die bevorzugte. Weitere bleiben. Eine deaktivierte lehnt die API mit `422` ab: Aktivieren geht nur über die Liste.
+- **`bankverbindungen` senden** ersetzt die ganze Liste. Genau eine der aktiven ist bevorzugt, keine IBAN steht doppelt. Schickst du `iban` mit, muss sie die bevorzugte sein. Eine IBAN, an die schon eine Überweisung ging, darf nicht fehlen, nur `aktiv: false` tragen; sonst `422`.
+
 ## Zahlungsziel am Kontakt
 
 `paymentTermDays` am Kontakt ist das [Zahlungsziel des Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden) in ganzen Tagen von 0 bis 120, `null` heißt „wie in den Firmendaten“. `POST /rechnungen` und `POST /rechnungen/wiederkehrend` nehmen es, wenn sie kein eigenes `paymentTermDays` nennen; ein gesendeter Wert geht vor. Das Skonto richtet sich nach dem Ziel, das dann gilt. `PATCH /kontakte/{id}` ohne das Feld lässt es stehen. Ist eine Skontostufe des Kunden länger als sein Zahlungsziel, antwortet die API mit `422` und nennt die Stufe, auch wenn du nur eins von beiden änderst.
@@ -218,6 +225,10 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 ## Kundenart am Kontakt
 
 `kundenart` ist `privatperson`, eine Rechtsform wie `gmbh` oder `ungeklaert`; alle Werte nennt die OpenAPI-Beschreibung. `POST /kontakte` ohne das Feld legt den Kontakt als `ungeklaert` an, `PATCH /kontakte/{id}` lässt es dann stehen, auch wenn der Kontakt kein Kunde mehr ist. `GET /angebote/{id}` nennt unter `kundenart` den Stand beim [Festschreiben](angebote.md#angebot-schreiben), im Entwurf und bei Angeboten von vor diesem Feld `null`. Setzen lässt sie sich am Angebot nicht.
+
+## Zahlungserinnerungen am Kontakt
+
+`paymentReminders` schaltet ein, dass Haben zu überfälligen Rechnungen des Kunden [Zahlungserinnerungen vorbereitet](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen); ab Werk `false`. Vorbereitet und freigegeben werden sie nur in Haben, nicht über die API. `PATCH /kontakte/{id}` ohne das Feld lässt den Schalter stehen.
 
 ## Tags am Kontakt
 
@@ -375,6 +386,8 @@ In der Antwort stehen die Abzüge als eigene Zeilen in `lines`, mit der ID der A
 Die Summe der Beträge ist `paid`. Zahlungen auf einen Abschlag stehen an der Abschlagsrechnung, nicht an der Schlussrechnung.
 
 Eine Verrechnung steht an der Rechnung und an ihrer Korrektur. Jede neue Zeile meldet der Webhook [`rechnung.zahlung`](webhooks.md) an jede Rechnung, die sie nennt.
+
+Vereinbarst du in Haben eine [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung), nennt `installments` den Tag der Vereinbarung, die Zahl der Raten und unter `next` die nächste offene; `dueDate` ist dann deren Termin, die Fälligkeit der Rechnung steht in `installments.invoiceDueDate`.
 
 ## Ablauf für Bestellungen
 
@@ -551,7 +564,7 @@ Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer 
 
 Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst du je Referenz ein Angebot an. Beide Felder gehören zusammen. Beim Anlegen antwortet Haben mit `201`. Wiederholungen liefern mit `200` dasselbe Angebot in seinem aktuellen Stand zurück, auch nach dem Festschreiben. Beide Antworten haben einen `Location`-Header. Eine Wiederholung ändert das Angebot nicht. Wurde der Entwurf bewusst gelöscht, kann die Referenz erneut verwendet werden. Ohne Referenz legt jeder Aufruf einen eigenen Entwurf an.
 
-`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen; ein neues `contactId` wirkt auf Markenprofil und Texte wie bei [Rechnungen](#beispiele). Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie dort. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
+`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen; ein neues `contactId` wirkt auf Markenprofil und Texte wie bei [Rechnungen](#beispiele). Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie dort. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. Auch [Artikelbilder](angebote.md#artikelbilder) setzt nur Haben, mit `lines` fallen sie weg. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
 
 ### Rechnung aus einem Angebot
 

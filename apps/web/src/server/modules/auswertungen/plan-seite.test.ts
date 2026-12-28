@@ -40,7 +40,15 @@ describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
       planbar: true,
       plan: null,
       vorschlag: { basis: null, zeilen: [], andereGewinnermittlung: false },
+      steuerregeln: { kleinunternehmer: false, ohneVorsteuerabzug: false },
     });
+  });
+
+  it("nennt, ob Steuersätze etwas bewirken (#3933)", async () => {
+    await sql`update company set kleinunternehmer = true, ohne_vorsteuerabzug = true`;
+    // Ohne Verlauf gilt der Stand der Firmendaten für jeden Tag, nicht erst ab dem echten heute
+    await leeren(sql)`truncate kleinunternehmer_changes`;
+    expect((await auswertungen.planSeite(2027, VORGABEN, false)).steuerregeln).toEqual({ kleinunternehmer: true, ohneVorsteuerabzug: true });
   });
 
   it("zeigt einen gespeicherten Plan statt des Vorschlags", async () => {

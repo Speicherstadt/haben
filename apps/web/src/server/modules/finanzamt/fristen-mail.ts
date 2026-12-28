@@ -6,7 +6,7 @@ import { type UngueltigeUstId, ungueltigeUstIdNrn } from "../umsatzsteuer/index.
 import { listFristen, type Frist } from "./fristen.ts";
 
 /**
- * Erinnerungen an Steuerfristen per E-Mail; Versand und Protokoll über mail. Dazu einmal je Antwort jede USt-IdNr. eines
+ * Erinnerungen an Steuer- und Vertragsfristen per E-Mail; Versand und Protokoll über mail. Dazu einmal je Antwort jede USt-IdNr. eines
  * Kunden, die das BZSt nicht gültig nennt (#1489), auch wenn gerade keine Frist ansteht.
  */
 
@@ -23,41 +23,51 @@ function wann(tage: number): string {
   return `in ${tage} Tagen`;
 }
 
+const istVertrag = ({ frist }: { frist: Frist }) => frist.art === "vertrag";
+
 /** Betreff: die Frist, sonst die Zahl der Fristen, ohne Fristen die USt-IdNrn. */
 function betreff(neu: { frist: Frist; tage: number }[], ustIds: readonly UngueltigeUstId[]): string {
   if (neu.length === 1) return `Frist ${wann(neu[0]!.tage)}: ${neu[0]!.frist.titel}`;
-  if (neu.length > 1) return `${neu.length} Steuerfristen stehen an`;
+  if (neu.length > 1) return `${neu.length} ${neu.every(istVertrag) ? "Vertragsfristen" : neu.some(istVertrag) ? "Fristen" : "Steuerfristen"} stehen an`;
   return ustIds.length === 1 ? `USt-IdNr. von ${ustIds[0]!.kontakt} laut BZSt nicht gültig` : `${ustIds.length} USt-IdNrn. laut BZSt nicht gültig`;
 }
 
 /**
- * Inhalt einer Erinnerung; neu: was heute erinnert wird, ustIds: ungültige Nummern, die noch in keiner Mail standen,
- * hinweis: steht unter den Fristen, löst selbst keine Mail aus
+ * Inhalt einer Erinnerung, Vertragsfristen (#4050) unter eigener Überschrift; neu: was heute erinnert wird, ustIds: ungültige
+ * Nummern, die noch in keiner Mail standen, hinweis: steht unter den Fristen, löst selbst keine Mail aus
  */
 function fristenMail(neu: { frist: Frist; tage: number }[], ustIds: readonly UngueltigeUstId[], today: string, hinweis: MailHinweis | null) {
   const zeilen = neu.map(({ frist, tage }) => ({ frist, text: `${datumDeutsch(frist.datum)} (${wann(tage)}): ${frist.titel}` }));
+  const vertraege = zeilen.filter(istVertrag);
+  const uebrige = zeilen.filter((z) => !istVertrag(z));
+  const vertragTitel = "Vertragsfristen; abhaken lassen sie sich an der Vorlage:";
   const nummern = ustIds.map((u) => ({
     link: `${baseUrl()}/kontakte/${u.contactId}`,
     text: `${u.nummer} (${u.kontakt}): ${u.meldung}, Antwort vom ${datumDeutsch(germanDay(u.anfrageZeitpunkt))}`,
   }));
   const ustIdTitel = "USt-IdNr. laut BZSt nicht gültig; vor der nächsten Leistung mit dem Kunden klären:";
+  const textZeilen = (eintraege: typeof zeilen) => eintraege.map(({ frist, text }) => `- ${text}\n  ${frist.detail}\n  ${baseUrl()}${frist.link}`);
   const text = [
     `Erinnerung von Haben, Stand ${datumDeutsch(today)}:`,
     "",
-    ...zeilen.map(({ frist, text }) => `- ${text}\n  ${frist.detail}\n  ${baseUrl()}${frist.link}`),
+    ...textZeilen(uebrige),
+    ...(vertraege.length ? [...(uebrige.length ? [""] : []), vertragTitel, ...textZeilen(vertraege)] : []),
     ...(nummern.length ? [...(zeilen.length ? [""] : []), ustIdTitel, ...nummern.map((n) => `- ${n.text}\n  ${n.link}`)] : []),
     ...(hinweis ? ["", `${hinweis.text}\n${baseUrl()}${hinweis.link}`] : []),
     "",
     `Alle Fristen: ${baseUrl()}/fristen`,
   ].join("\n");
   const liste = (eintraege: string[]) => (eintraege.length ? ["<ul>", ...eintraege, "</ul>"] : []);
-  const html = [
-    `<p>Erinnerung von Haben, Stand ${datumDeutsch(today)}:</p>`,
-    ...liste(
-      zeilen.map(
+  const htmlZeilen = (eintraege: typeof zeilen) =>
+    liste(
+      eintraege.map(
         ({ frist, text }) => `<li><a href="${escapeHtml(baseUrl() + frist.link)}">${escapeHtml(text)}</a><br><small>${escapeHtml(frist.detail)}</small></li>`,
       ),
-    ),
+    );
+  const html = [
+    `<p>Erinnerung von Haben, Stand ${datumDeutsch(today)}:</p>`,
+    ...htmlZeilen(uebrige),
+    ...(vertraege.length ? [`<p>${escapeHtml(vertragTitel)}</p>`, ...htmlZeilen(vertraege)] : []),
     ...(nummern.length
       ? [`<p>${escapeHtml(ustIdTitel)}</p>`, ...liste(nummern.map((n) => `<li><a href="${escapeHtml(n.link)}">${escapeHtml(n.text)}</a></li>`))]
       : []),

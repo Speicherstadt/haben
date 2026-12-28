@@ -126,6 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
           startDate: null,
           endDate: null,
           dueDays: 0,
+          laufzeit: { minTermEnd: null, renewalMonths: null, noticePeriod: null },
         },
       });
     expect(await sql`select id from recurring_documents`).toEqual([]);
@@ -144,6 +145,18 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
     });
     await sql`insert into contacts (name, iban, is_supplier) values ('Zahlstelle', ${IBAN}, true)`;
     expect((await vorlage.vorlageAusUmsatz(ids[0]!, HEUTE))?.initial).toMatchObject({ supplierName: "TARIFWERK SOFTWARE GMBH", supplierContactId: null });
+  });
+
+  it("findet den Lieferanten auch über eine weitere Bankverbindung, nicht über eine deaktivierte (#915)", async () => {
+    const ids = await abo();
+    const bevorzugte = "DE02120300000000202051";
+    const verbindung = (iban: string, rest: object) => ({ iban, bic: "", kontoinhaber: "", bezeichnung: "", bevorzugt: false, aktiv: true, ...rest });
+    const liste = (rest: object) => JSON.stringify([verbindung(bevorzugte, { bevorzugt: true }), verbindung(IBAN, rest)]);
+    const [kontakt] = await sql<{ id: string }[]>`
+      insert into contacts (name, iban, bankverbindungen, is_supplier) values ('Zeitdienst', ${bevorzugte}, ${liste({})}::text::jsonb, true) returning id`;
+    expect((await vorlage.vorlageAusUmsatz(ids[0]!, HEUTE))?.initial).toMatchObject({ supplierName: "Zeitdienst", supplierContactId: kontakt!.id });
+    await sql`update contacts set bankverbindungen = ${liste({ aktiv: false })}::text::jsonb where id = ${kontakt!.id}`;
+    expect((await vorlage.vorlageAusUmsatz(ids[0]!, HEUTE))?.initial).toMatchObject({ supplierContactId: null });
   });
 
   it("übernimmt von einer Buchung ohne Beleg nur die Kategorie, nicht die Steuer", async () => {
