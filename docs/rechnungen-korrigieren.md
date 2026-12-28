@@ -152,4 +152,4 @@ So hebst du auf und buchst neu:
 
 Steht dabei der Hinweis, dass Haben die Umsatzsteuer „erst in einem späteren Jahr berichtigt“ hat, buchst du nichts mehr neu. Ob du die Erklärung des alten Jahres berichtigst ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)), klärst du vor der Änderung mit deiner Steuerberatung. Berichtigst du sie, darf der Betrag nicht zusätzlich in der neuen Voranmeldung bleiben.
 
-**Storno nach einer Verrechnung oder nach Korrektur und Ausbuchung:** Hebst du Verrechnung und Ausbuchung auf, stornierst die Rechnung und erstattest das Geld, nimmt die Erstattung dieselben Sätze zurück, die die Zahlungen hatten (§ 17 Abs. 2 Nr. 3 UStG).
+**Stornierst du eine korrigierte oder verrechnete Rechnung**, nimmt die Rückzahlung die Steueranteile der Zahlungen zurück. Das gilt auch, wenn die Korrektur beim Bezahlen noch offen war (§ 17 Abs. 2 Nr. 3 UStG).
