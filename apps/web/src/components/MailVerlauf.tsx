@@ -12,6 +12,8 @@ interface Versand {
   sentFolderError: string | null;
   attachments: string[];
   createdAt: Date;
+  /** Zahlungserinnerung, die Haben vorbereitet hat (#4064) */
+  vorbereitet?: boolean;
 }
 
 /** Bisherige E-Mails zu einem Beleg oder Kunden aus dem Protokoll, mit Ergebnis und Anhängen */
@@ -29,6 +31,7 @@ export function MailVerlauf<T extends Versand>({ mails, titel }: { mails: T[]; t
         {titel(m)} an {m.recipient}
         <span className="small muted" style={{ display: "block" }}>
           {formatDateTime(m.createdAt)}
+          {m.vorbereitet && " · von Haben vorbereitet"}
           {!m.ok && ` · ${m.error}`}
           {m.ok && m.sentFolder && ` · abgelegt in „${m.sentFolder}“`}
           {m.ok && m.sentFolderError && ` · ${m.sentFolderError}`}

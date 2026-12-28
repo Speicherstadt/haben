@@ -1,5 +1,5 @@
 {
-  "id": "67a53f94-d08e-400f-bc5f-25821176e279",
+  "id": "e2001a08-e447-415b-be43-a9af05f16f08",
   "prevId": "20609e57-dd72-4d6e-b965-229fb16e8bb3",
   "version": "7",
   "dialect": "postgresql",
@@ -5598,6 +5598,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "tax_rate": {
+          "name": "tax_rate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -7717,13 +7723,6 @@
           "notNull": true,
           "default": "''"
         },
-        "bankverbindungen": {
-          "name": "bankverbindungen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "leitweg_id": {
           "name": "leitweg_id",
           "type": "text",
@@ -8251,10 +8250,6 @@
         "contacts_kreditor_nr_bereich": {
           "name": "contacts_kreditor_nr_bereich",
           "value": "\"contacts\".\"kreditor_nr\" between 70000 and 99999"
-        },
-        "contacts_bankverbindungen": {
-          "name": "contacts_bankverbindungen",
-          "value": "jsonb_typeof(\"contacts\".\"bankverbindungen\") = 'array' and (\"contacts\".\"bankverbindungen\" = '[]' or (\n        jsonb_array_length(jsonb_path_query_array(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true)')) <= 1\n        and \"contacts\".\"iban\" = coalesce(jsonb_path_query_first(\"contacts\".\"bankverbindungen\", '$[*] ? (@.bevorzugt == true && @.aktiv == true).iban') #>> '{}', '')))"
         },
         "contacts_external_ref_pair": {
           "name": "contacts_external_ref_pair",
@@ -9978,7 +9973,7 @@
           "name": "rechnungs_iban",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "wahl": {
           "name": "wahl",
@@ -10038,15 +10033,11 @@
       "checkConstraints": {
         "document_iban_decisions_wahl": {
           "name": "document_iban_decisions_wahl",
-          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung', 'bankverbindung')"
+          "value": "\"document_iban_decisions\".\"wahl\" in ('kontakt', 'e-rechnung')"
         },
         "document_iban_decisions_abweichend": {
           "name": "document_iban_decisions_abweichend",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
-        },
-        "document_iban_decisions_rechnung": {
-          "name": "document_iban_decisions_rechnung",
-          "value": "\"document_iban_decisions\".\"wahl\" = 'bankverbindung' or \"document_iban_decisions\".\"rechnungs_iban\" is not null"
+          "value": "\"document_iban_decisions\".\"kontakt_iban\" is null or \"document_iban_decisions\".\"kontakt_iban\" <> \"document_iban_decisions\".\"rechnungs_iban\""
         },
         "document_iban_decisions_bestaetigt": {
           "name": "document_iban_decisions_bestaetigt",

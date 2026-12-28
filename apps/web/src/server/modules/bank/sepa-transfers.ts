@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import {
   compactIban,
   documentOpen,
@@ -9,26 +8,26 @@ import {
   isEwrIban,
   isValidIban,
   type KontaktBankverbindung,
-  pain001,
   parseSkontoTerms,
   skontoOffer,
   type Cents,
   type SepaTransaction,
   type SkontoTerm,
 } from "@haben/core";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { withActor } from "../../db/actor.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { today } from "../../today.ts";
-import { loadCompany, lockContacts } from "../stammdaten/index.ts";
+import { lockContacts } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
+import { auftraggeber, newId, schreibeUeberweisungsdatei } from "./sepa-datei.ts";
 import { documentPayments } from "./settled-amounts.ts";
 import { documentPayees, ibanDecisions, ibanQuellen, type DocumentPayee } from "./document-payees.ts";
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { skontoMoeglich } from "./skonto-moeglich.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
+
+export { auftraggeber, newId, schreibeUeberweisungsdatei };
 
 /** Ein offener Beleg, der sich überweisen lässt, oder warum nicht */
 export interface TransferCandidate {
@@ -213,19 +212,6 @@ export const sepaTransferSchema = z.object({
 
 export type SepaTransferInput = z.infer<typeof sepaTransferSchema>;
 
-/** Kennung der Datei und der Überweisungen: HABEN- und 16 Hex-Ziffern, im Zeichensatz des Schemas und eindeutig */
-const newId = () => `HABEN-${randomBytes(8).toString("hex").toUpperCase()}`;
-
-const berlinTime = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Europe/Berlin",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
 /** Verwendungszweck: Rechnungsnummer des Lieferanten, sonst das Datum; mit Skonto der Abzug, damit der Lieferant ihn sieht */
 function remittanceFor(c: TransferCandidate, skonto: { percent: number; amount: Cents } | null): string {
   const [year, month, day] = (c.documentDate ?? "").split("-");
@@ -267,16 +253,7 @@ async function assertZieleGelten(tx: Tx, geplant: { documentId: string; supplier
  * wird nichts: Die Belege bleiben offen, bis der Bankabgleich die Abbuchung zuordnet; die EndToEndId hilft ihm dabei.
  */
 export async function createSepaTransfer(actor: string, input: SepaTransferInput, now = new Date()): Promise<{ id: string; filename: string }> {
-  if (input.executionDate < today(now)) throw new BankError("Das Ausführungsdatum liegt in der Vergangenheit.");
-  const [account] = await db.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.id, input.bankAccountId));
-  if (!account?.iban || account.purpose === "zahlungsdienstleister" || account.purpose === "kreditkarte")
-    throw new BankError("Bitte ein Bankkonto mit IBAN als Auftraggeberkonto wählen.");
-  if (account.excludedAt) throw new BankError(`${account.name} ist ausgeschlossen und kann nicht Auftraggeberkonto sein.`);
-  if (account.closedOn) throw new BankError(`${account.name} ist stillgelegt und kann nicht Auftraggeberkonto sein.`);
-  const company = await loadCompany();
-  const debtorName = (company.kontoinhaber || company.name).trim();
-  if (debtorName === "") throw new BankError("Der Firmenname fehlt in den Einstellungen; er steht als Auftraggeber in der Datei.");
-
+  const auftrag = await auftraggeber(input.bankAccountId, input.executionDate, now);
   const candidates = new Map((await transferCandidates()).map((c) => [c.documentId, c]));
   const problems: string[] = [];
   const planned = input.items.flatMap((item) => {
@@ -301,46 +278,26 @@ export async function createSepaTransfer(actor: string, input: SepaTransferInput
   });
   if (problems.length > 0) throw new BankError(problems.join(" "));
 
-  const messageId = newId();
-  const result = pain001({
-    messageId,
-    paymentInfoId: `${messageId}-1`,
-    createdAt: berlinTime.format(now).replace(" ", "T"),
-    executionDate: input.executionDate,
-    // BIC nur, wenn sie in den Firmendaten zu genau diesem Konto steht; sonst NOTPROVIDED
-    debtor: { name: debtorName, iban: account.iban, bic: company.iban.replace(/\s+/g, "").toUpperCase() === account.iban ? company.bic : undefined },
-    transactions: planned.map((p) => p.transaction),
-  });
-  if (!result.ok) throw new BankError(result.problems.join("; "));
-
-  const id = await withActor(actor, async (tx) => {
-    await assertZieleGelten(tx, planned);
-    const [transfer] = await tx
-      .insert(schema.sepaTransfers)
-      .values({
-        bankAccountId: account.id,
-        messageId,
-        executionDate: input.executionDate,
-        numberOfTransactions: result.numberOfTransactions,
-        controlSum: result.controlSum,
-        xml: result.xml,
-      })
-      .returning({ id: schema.sepaTransfers.id });
-    await tx.insert(schema.sepaTransferItems).values(
-      planned.map((p) => ({
-        transferId: transfer!.id,
-        documentId: p.documentId,
-        endToEndId: p.transaction.endToEndId,
-        amount: p.transaction.amount,
-        skonto: p.skonto,
-        creditorName: p.transaction.creditor.name,
-        creditorIban: p.transaction.creditor.iban,
-        remittance: p.transaction.remittance,
-      })),
-    );
-    return transfer!.id;
-  });
-  return { id, filename: `${messageId}.xml` };
+  return schreibeUeberweisungsdatei(
+    actor,
+    auftrag,
+    planned.map((p) => p.transaction),
+    now,
+    (tx, transferId) =>
+      tx.insert(schema.sepaTransferItems).values(
+        planned.map((p) => ({
+          transferId,
+          documentId: p.documentId,
+          endToEndId: p.transaction.endToEndId,
+          amount: p.transaction.amount,
+          skonto: p.skonto,
+          creditorName: p.transaction.creditor.name,
+          creditorIban: p.transaction.creditor.iban,
+          remittance: p.transaction.remittance,
+        })),
+      ),
+    (tx) => assertZieleGelten(tx, planned),
+  );
 }
 
 /** Erzeugte Dateien, neueste zuerst */
@@ -354,6 +311,8 @@ export async function listSepaTransfers(limit = 50) {
       controlSum: schema.sepaTransfers.controlSum,
       createdAt: schema.sepaTransfers.createdAt,
       accountName: schema.bankAccounts.name,
+      /** Datei mit Lohnzahlungen (#2889) statt Belegen */
+      lohn: sql<boolean>`exists (select 1 from ${schema.sepaPayslipItems} where ${schema.sepaPayslipItems.transferId} = ${schema.sepaTransfers.id})`,
     })
     .from(schema.sepaTransfers)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.sepaTransfers.bankAccountId))

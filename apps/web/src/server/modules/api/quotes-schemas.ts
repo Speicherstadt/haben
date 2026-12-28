@@ -18,7 +18,7 @@ import {
 /*
  * Schemas der REST-API für Angebote (#297): lesen, Entwürfe anlegen und ändern. Positionen, Steuerangaben und Referenzen
  * beschreibt sie wie bei der Rechnung. Rabatte und Zahlungsplan setzt nur die Oberfläche; sie stecken in net und gross,
- * einzeln weist die API sie nicht aus.
+ * einzeln weist die API sie nicht aus. Auch Artikelbilder (#3342) setzt nur die Oberfläche.
  */
 
 const invoiceFields = invoiceSchema.shape;

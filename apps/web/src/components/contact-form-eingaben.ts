@@ -78,6 +78,8 @@ export function kontaktEingaben(
     ...(form.has("kundenart") ? { kundenart: text("kundenart") as NonNullable<ContactInput["kundenart"]> } : {}),
     // Und der Vermerk zur E-Rechnung (#4058), der nur bei Lieferanten steht
     ...(form.has("eInvoiceExemption") ? { eInvoiceExemption: (text("eInvoiceExemption") || null) as ContactInput["eInvoiceExemption"] } : {}),
+    // Und der Schalter für Zahlungserinnerungen (#4064), der nur bei Kunden steht
+    ...(form.has("paymentReminders") ? { paymentReminders: text("paymentReminders") === "ja" } : {}),
     ...(form.has("tags") ? { tags: JSON.parse(text("tags")) as string[] } : {}),
   } satisfies ContactInput;
 }

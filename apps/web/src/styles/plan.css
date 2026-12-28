@@ -14,6 +14,8 @@
 .plan-tabelle tr[aria-current] > :first-child { --seite: 1px; }
 .plan-tabelle tr[aria-current] > :last-child { --seite: -1px; }
 @media (forced-colors: active) { .plan-tabelle tr[aria-current] > :first-child { outline: 2px solid Highlight; outline-offset: -2px; } }
+/* Steuersatz an einem Planwert (#3933): nur so breit wie „19 %“ mit Pfeil */
+.plan-satz { max-width: 110px; }
 .plan-je-monat { max-width: 420px; margin-top: 20px; }
 .plan-je-monat caption { text-align: left; font-weight: 600; padding: 0 8px 8px; }
 @media (max-width: 720px) {
