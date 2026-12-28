@@ -57,9 +57,7 @@ Die EÜR 2026 bleibt dadurch unverändert; die 543,00 € stehen nachrichtlich a
 - Umsatzsteuer als Steuerzahlung gibt es nur für frühere Jahre, also aus Jahreserklärung oder Bescheid; die Steuer des laufenden Jahres lehnt Haben dort ab. Zinsen und Zuschläge zur Umsatzsteuer, etwa ein Säumniszuschlag zur Voranmeldung, gehen auch für das laufende Jahr.
 - Liegt eine Zahlung „Umsatzsteuer früherer Jahre“ zwischen 22. Dezember und 10. Januar, weist die Jahreserklärung darauf hin.
 
-    - Ist es die Vorauszahlung für Dezember oder das vierte Quartal, ordne sie der Voranmeldung zu: Dann zählt sie in der EÜR des Vorjahres, wenn sie ohne Dauerfristverlängerung am 10.
-
-        Januar fällig war (§ 11 Abs. 2 Satz 2 EStG, [Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)); als Steuerzahlung zählt sie im Jahr der Zahlung.
+    - Ist es die Vorauszahlung für Dezember oder das vierte Quartal, ordne sie der Voranmeldung zu: Dann zählt sie in der EÜR des Vorjahres, wenn sie ohne Dauerfristverlängerung am 10. Januar fällig war (§ 11 Abs. 2 Satz 2 EStG, [Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)); als Steuerzahlung zählt sie im Jahr der Zahlung.
 
 ## Privates Konto und GmbH
 

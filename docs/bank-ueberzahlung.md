@@ -6,7 +6,7 @@ description: >-
 
 # Überzahlung und Aufladung
 
-Hier geht es um Geld, zu dem es noch keine passende Rechnung gibt: zu viel gezahlt vom Kunden oder vorab aufgeladen von dir.
+Hier geht es um Geld, das keine Rechnung deckt: Ein Kunde zahlt zu viel, oder du lädst vorab ein Guthaben auf.
 
 ## Überzahlung eines Kunden
 

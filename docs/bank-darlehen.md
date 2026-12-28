@@ -28,7 +28,7 @@ Im Bankabgleich ordnest du unter **Direkt buchen** bzw. mit **Aufteilen** „Dar
 | Zinsen | Zinsaufwand an Bank | Schuldzinsen |
 | Gebühren (Bearbeitung, Bereitstellung) | Kreditprovisionen und Verwaltungskostenbeiträge an Bank | Schuldzinsen |
 
-Konten (DATEV-Kontenrahmen 2026): Das Darlehen steht nach Geber und Restlaufzeit auf
+Konten (DATEV-Kontenrahmen 2026): Das Darlehen steht nach Geber und Restlaufzeit auf:
 
 | Restlaufzeit | Kreditinstitut SKR03 | SKR04 | Anderer Geber SKR03 | SKR04 |
 | --- | --- | --- | --- | --- |

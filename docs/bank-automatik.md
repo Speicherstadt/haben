@@ -11,7 +11,11 @@ Hier steht, was Haben ohne Klick bucht, wenn du den Haken am Konto einschaltest.
 
 ## Eindeutige Zahlungseingänge automatisch zuordnen
 
-Unter [**Name und Zweck …**](bank-konto-einstellungen.md#name-und-zweck) schaltest du an einem Bankkonto **Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen** ein; an einem [Zahlungsdienstleister](bank-zahlungsdienstleister.md#zahlungen-automatisch-zuordnen) heißt der Haken **Eindeutige Zahlungseingänge automatisch zuordnen**. Ohne ihn bucht Haben so nichts von selbst. Am Privatkonto und an der Kreditkarte gibt es ihn nicht, auf einem [stillgelegten Konto](bank-konto-entfernen.md#konto-stilllegen) wirkt er nicht mehr.
+Den Haken setzt du unter [**Name und Zweck …**](bank-konto-einstellungen.md#name-und-zweck). Ohne ihn bucht Haben so nichts von selbst.
+
+- **Bankkonto:** **Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen**
+- **[Zahlungsdienstleister](bank-zahlungsdienstleister.md#zahlungen-automatisch-zuordnen):** **Eindeutige Zahlungseingänge automatisch zuordnen**
+- Am Privatkonto und an der Kreditkarte gibt es ihn nicht, auf einem [stillgelegten Konto](bank-konto-entfernen.md#konto-stilllegen) wirkt er nicht mehr.
 
 Haben bestätigt dann nach jedem Abruf oder Import und einmal je Stunde die Vorschläge, bei denen nichts zu entscheiden ist, auf demselben Weg wie [**… bestätigen**](bank-umsatzliste.md#vorschläge-bestätigen), mit derselben Buchung und denselben Sperren. Dafür muss alles zutreffen:
 

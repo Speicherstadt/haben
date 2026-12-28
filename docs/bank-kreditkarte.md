@@ -43,9 +43,12 @@ Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange
 
 ## easybank-Kreditkarte (Excel)
 
+> [!WARNING]
+> Importierte Umsätze lassen sich nicht löschen. Das gilt auch für diese Datei.
+
 Den Excel-Export `Umsätze.xlsx` importierst du mit **Datei importieren** an der Kreditkarte; ein Konto legt Haben aus ihm nicht an.
 
-Eine Karte ohne IBAN übernimmt beim ersten Import die IBAN aus der Datei und sagt das; danach lässt sie sich nicht mehr ändern. Mit ihr erkennt Haben den Einzug auf dem Girokonto als [Geldtransit](#kreditkarte).
+Eine Karte ohne IBAN übernimmt beim ersten Import die IBAN aus der Datei und sagt das; danach lässt sie sich nicht mehr ändern. Mit ihr erkennt Haben den Einzug auf dem Girokonto als [Geldtransit](#abbuchung-vom-girokonto).
 
 Trägt die Karte eine andere IBAN oder ein anderes Konto die IBAN aus der Datei, lehnt Haben die Datei ab. Stimmt die Prüfziffer nicht, importiert Haben mit einem Hinweis, die Karte bleibt ohne IBAN und du wählst die Gegenbuchung selbst.
 

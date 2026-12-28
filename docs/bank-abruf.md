@@ -57,7 +57,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 
 Die Bank lehnt den Zeitraum für dieses Konto ab, etwa weil er zu lang ist.
 
-Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
+Importierte Umsätze lassen sich nicht löschen. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
 
 ### „Negativer Betrag … bei einem Eingang“, nur ein Konto steht
 

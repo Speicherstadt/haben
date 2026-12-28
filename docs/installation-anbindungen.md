@@ -204,7 +204,7 @@ podman secret create haben-enablebanking-key ~/Downloads/<Application ID>.pem
 systemctl --user daemon-reload && systemctl --user restart haben-app
 ```
 
-Danach bietet **Konten hinzufügen › Bank hinzufügen** unter **Einstellungen › Bank** den Weg **Online-Banking über Enable Banking (PSD2)** an. Ablauf, Zustimmung und Dubletten stehen in [Bankimport und Abgleich](bank-verbinden.md).
+Danach bietet **Konten hinzufügen › Bank hinzufügen** unter **Einstellungen › Bank** den Weg **Online-Banking über Enable Banking (PSD2)** an. Ablauf und Zustimmung stehen unter [Bank verbinden](bank-verbinden.md), Dubletten unter [Dubletten](bank-dubletten.md#dubletten).
 
 Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitungsadresse, danach nur Abrufe von Umsätzen und Kontoständen der freigegebenen Konten. Die Anmeldung bei der Bank geschieht auf deren Seite; Haben sieht weder Zugangsdaten noch TAN. Zahlungen auslösen kann Haben nicht.
 
@@ -234,7 +234,7 @@ Was die API nicht hergibt:
 
 - **Nur 90 Tage:** Ältere Umsätze importierst du vor dem Verbinden per Datei.
 - **Kein Verwendungszweck:** Bei Überweisungen steht nur „Überweisung“, die [Vorschläge](bank-vorschlaege.md) gehen dort nur nach Betrag. Bei Kartenzahlungen steht der Händler als Gegenseite.
-- **Kein Buchungstag:** Haben nimmt den Tag der Zahlung, bei Karten den der Freigabe; er kann vom Kontoauszug abweichen. Vorgemerkte Kartenzahlungen stehen [grau über der Liste](bank-abruf.md), bis Vivid sie bucht.
+- **Kein Buchungstag:** Haben nimmt den Tag der Zahlung, bei Karten den der Freigabe; er kann vom Kontoauszug abweichen. Vorgemerkte Kartenzahlungen stehen [grau über der Liste](bank-abruf.md#vorgemerkte-umsätze), bis Vivid sie bucht.
 - **Kein Kontostand:** Haben übernimmt keinen und prüft keine Salden.
 
 Ein Schlüssel gilt höchstens 180 Tage. Ist er abgelaufen, in Vivid gelöscht oder fehlt ihm ein Recht, steht die Verbindung auf **Schlüssel abgelehnt**; mit einem neuen Schlüssel im selben Abschnitt macht Haben dort weiter, wo es aufgehört hat. **Trennen** löscht den Schlüssel in Haben, in Vivid gilt er, bis du ihn dort löschst.

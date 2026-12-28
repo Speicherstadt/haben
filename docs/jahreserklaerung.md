@@ -136,7 +136,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Steuerzahlung: Gewerbesteuer mit Zinsen und Zuschlägen, abzüglich Erstattungen | Sonstige beschränkt abziehbare Betriebsausgaben, Spalte „nicht abziehbar“, wie es die amtliche Anleitung für Gewerbesteuer und Nebenleistungen verlangt; mindert den Gewinn nicht (§ 4 Abs. 5b EStG), nach Erstattungen auch negativ |
 | [Darlehen](bank-darlehen.md): Zinsen und Gebühren, Verwendung Anlagevermögen | Schuldzinsen zur Finanzierung von Anschaffungs- und Herstellungskosten von Wirtschaftsgütern des Anlagevermögens; Auszahlung und Tilgung zählen nicht |
 | Darlehen: Zinsen und Gebühren, laufender Betrieb | Übrige Schuldzinsen. Die Anlage SZ (nicht abziehbare Schuldzinsen bei Überentnahmen, § 4 Abs. 4a EStG) füllt Haben nicht |
-| [Verzugszinsen an Lieferanten](bank-direkt-buchen.md) (gezahlt) | Übrige Schuldzinsen; Mahngebühren an Lieferanten stehen unter Sonstiger Aufwand |
+| [Verzugszinsen an Lieferanten](bank-direkt-buchen.md#mahngebühren-und-verzugszinsen-an-lieferanten) (gezahlt) | Übrige Schuldzinsen; Mahngebühren an Lieferanten stehen unter Sonstiger Aufwand |
 | Steuerzahlung: Einkommen-, Kirchensteuer, Soli, einbehaltene Kapitalertragsteuer | keine Betriebsausgabe; Entnahme (Privatsteuern), Erstattungen mindern die Entnahmen |
 
 **Vorauszahlung für Dezember bei abgegebenem Vorjahr:** Ist die EÜR des Vorjahres schon abgegeben, bleibt sie, wie sie ist (GoBD); was dann gilt, steht unter [Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel).

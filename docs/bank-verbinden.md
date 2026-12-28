@@ -7,9 +7,12 @@ description: >-
 
 # Bank verbinden
 
-Unter **Verbindungen** öffnet **Konten hinzufügen** ein Menü: **Bank hinzufügen**, **Zahlungsdienstleister hinzufügen** ([geführte Einrichtung](bank-zahlungsdienstleister.md), für jeden Anbieter, mit API oder Exportdatei) und **Konto ohne Abruf anlegen** (ein Bankkonto mit IBAN oder eine [Kreditkarte](bank-kreditkarte.md)).
+Unter **Einstellungen › Bank** öffnet **Konten hinzufügen** bei **Verbindungen** ein Menü: **Bank hinzufügen**, **Zahlungsdienstleister hinzufügen** ([geführte Einrichtung](bank-zahlungsdienstleister.md), für jeden Anbieter, mit API oder Exportdatei) und **Konto ohne Abruf anlegen** (ein Bankkonto mit IBAN oder eine [Kreditkarte](bank-kreditkarte.md)).
 
 **Datei importieren** findest du am ausgewählten Konto ohne automatischen Abruf, auch bei verbundenem Etsy oder Amazon, und unter **Alle Konten**, sobald es ein solches Konto gibt. Für Google Play, App Store und SumUp nimmt Haben [keine Datei](bank-zahlungsdienstleister.md) an.
+
+> [!WARNING]
+> Abgerufene Umsätze lassen sich nicht löschen. Hast du für das Konto schon Dateien importiert, lies zuerst [Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen).
 
 ## Wege zum Konto
 
@@ -65,11 +68,9 @@ Beginnst du das Verbinden noch einmal, während Haben die erste Freigabe speiche
 
 **Trennen** beendet die Zustimmung auch bei Enable Banking. Die schon abgerufenen Umsätze bleiben.
 
-??? info "Neuer `HABEN_ENCRYPTION_KEY`, etwa nach einer Wiederherstellung"
+Läuft Haben mit einem neuen `HABEN_ENCRYPTION_KEY`, etwa nach einer Wiederherstellung ohne den alten, trägst du den Zugang zu Enable Banking unter **Einstellungen › Bank** neu ein, außer er steht in der Umgebung. Danach ruft Haben die Konten weiter ab, und auch **Neu anmelden** und **Trennen** gehen wie sonst.
 
-    Läuft Haben mit einem neuen `HABEN_ENCRYPTION_KEY`, etwa nach einer Wiederherstellung ohne den alten, trägst du den Zugang zu Enable Banking unter **Einstellungen › Bank** neu ein, außer er steht in der Umgebung. Danach ruft Haben die Konten weiter ab, und auch **Neu anmelden** und **Trennen** gehen wie sonst.
-
-    Nur die alte Zustimmung kann Haben dann nicht mehr beenden: Sie läuft bei der Bank von selbst ab; sofort beendest du sie mit dem Widerruf im Online-Banking.
+Nur die alte Zustimmung kann Haben dann nicht mehr beenden: Sie läuft bei der Bank von selbst ab; sofort beendest du sie mit dem Widerruf im Online-Banking.
 
 ## FinTS und Vivid
 

@@ -11,6 +11,9 @@ Hier liest du die Umsätze eines Kontos aus der Exportdatei deiner Bank ein.
 
 ## So gehst du vor
 
+> [!WARNING]
+> Importierte Umsätze lassen sich nicht löschen. Hast du den Zeitraum schon über eine Spaltenzuordnung oder den Abruf im Konto, lies zuerst [Dubletten](bank-dubletten.md#dubletten) und [Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen).
+
 1. Bei deiner Bank die Umsätze in einem [unterstützten Format](#unterstützte-formate) exportieren.
 2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen.
 
@@ -51,6 +54,6 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen.
 - CAMT-Sammelbuchungen mit eigenen Einzelbeträgen werden in einzelne Umsätze aufgeteilt.
 - Sagt eine CAMT-Datei bei einem Umsatz oder Saldo nicht eindeutig, ob er im Plus oder im Minus ist, lehnt Haben sie ab. Importiere dann den CSV-Export der Bank.
 - Eine Datei mit Umsätzen mehrerer Konten lehnt Haben ab; exportiere je Konto bzw. Pocket eine Datei.
-- Ohne Gegen-IBAN (Commerzbank-Eingänge, ING, Umbuchungen zwischen C24-Pockets) zählen für die [Vorschläge](bank-vorschlaege.md) Betrag, Rechnungsnummer und Name; einen [Geldtransit](bank-vorschlaege-ohne-rechnung.md) wählst du dort selbst, außer Haben erkennt die [Sammelabbuchung einer Kreditkarte](bank-kreditkarte.md) am Text.
+- Ohne Gegen-IBAN (Commerzbank-Eingänge, ING, Umbuchungen zwischen C24-Pockets) zählen für die [Vorschläge](bank-vorschlaege.md) Betrag, Rechnungsnummer und Name; einen [Geldtransit](bank-vorschlaege-ohne-rechnung.md) wählst du dort selbst, außer Haben erkennt die [Sammelabbuchung einer Kreditkarte](bank-kreditkarte.md#abbuchung-vom-girokonto) am Text.
 - Bei CAMT.053 von Vivid Business liest Haben Name und IBAN der Gegenpartei aus dem Freitext des Umsatzes.
 - Fremdwährungen in der Datei werden gemeldet; Bankkonten führt Haben nur in Euro. Rechnungen und Belege in Fremdwährung gleichst du mit dem Euro-Betrag aus ([Kursdifferenz](bank-skonto.md#kursdifferenz-bei-fremdwährung)).

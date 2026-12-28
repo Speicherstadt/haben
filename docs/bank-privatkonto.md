@@ -33,7 +33,7 @@ Das gilt für jede Buchungsart, von Voranmeldung und Steuerzahlungen des Betrieb
 
 Der Vorgang selbst bleibt richtig gebucht, nur das Geld kam nicht über das Geschäftskonto. In der GbR wählst du dazu den [Gesellschafter](gbr-kapitalkonten.md#gesellschafter-wählen).
 
-Ausgenommen sind die Arten, die der Abgleich auf einem privaten Konto nicht anbietet ([Name und Zweck](bank-konto-einstellungen.md#name-und-zweck)), und die Steuern des Inhabers ([Steuerzahlungen](bank-steuern-darlehen.md)).
+Ausgenommen sind die Arten, die der [Abgleich auf einem privaten Konto nicht anbietet](#was-der-abgleich-nicht-anbietet), und die Steuern des Inhabers ([Steuerzahlungen](bank-steuern-darlehen.md)).
 
 Ältere Zuordnungen auf einem privaten Konto bucht Haben nicht um; wer eine umgestellt haben will, hebt sie auf und ordnet neu zu.
 

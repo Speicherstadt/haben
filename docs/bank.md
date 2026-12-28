@@ -14,6 +14,9 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 
 ## In vier Schritten
 
+> [!WARNING]
+> Abgerufene und importierte Umsätze lassen sich nicht löschen. Bevor du für dasselbe Konto Datei und Abruf nutzt, lies [Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen).
+
 1. **Konto verbinden oder anlegen:** [Bank verbinden](bank-verbinden.md) oder ein Konto ohne Abruf anlegen.
 2. **Umsätze holen:** [automatisch abrufen](bank-abruf.md) über Enable Banking oder FinTS, als [Datei importieren](bank-import.md) oder [von Hand eintragen](bank-von-hand.md).
 3. **Zuordnen:** Die offenen Umsätze durchgehen und [zuordnen](bank-zuordnen.md) oder [direkt buchen](bank-direkt-buchen.md).
@@ -42,7 +45,7 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 
 - :material-rocket-launch-outline: **[Automatisch zuordnen](bank-automatik.md)**
 
-    Eindeutige Eingänge und Umbuchungen.
+    Eindeutige Eingänge, Rücklastschriften und Umbuchungen.
 
 - :material-book-edit-outline: **[Direkt buchen](bank-direkt-buchen.md)**
 
@@ -59,6 +62,18 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 - :material-domain: **[Darlehen](bank-darlehen.md)**
 
     Auszahlung, Tilgung und Zinsen.
+
+- :material-file-document-edit-outline: **[Aufheben und verrechnen](bank-aufheben.md)**
+
+    Falsche Zuordnung zurücknehmen.
+
+- :material-bank-outline: **[Abruf und Konflikte](bank-abruf.md)**
+
+    Was abgerufen wird und was bei Fehlern hilft.
+
+- :material-receipt-text-outline: **[Zahlung weicht ab](bank-skonto.md)**
+
+    Skonto, Ausfall, Kursdifferenz.
 
 </div>
 

@@ -46,9 +46,11 @@ Gilt das Vorzeichen in der ganzen Datei, stelle **Richtung** auf **nicht überne
 
 Stehen Ausgänge ohne Minus in der Datei und Eingänge mit, wie bei manchen Kreditkarten, setzt du diesen Haken. Mit einer Richtung oder mit Soll und Haben gibt es ihn nicht, dort steht schon fest, was ein Ausgang ist.
 
+## Vor dem Import prüfen
+
 Prüfe in der Vorschau vor dem Import, ob Ausgänge ein Minus tragen; darüber steht, wie viele Ausgänge und Eingänge es sind. Importierte Umsätze lassen sich nicht löschen.
 
-Bei einer Kreditkarte nimmst du als **Buchungstag** schon beim ersten Import am besten die Spalte mit dem Tag des Einkaufs ([warum](bank-kreditkarte.md)). Wechselst du sie später, kommen schon importierte Umsätze mit dem anderen Tag ein zweites Mal.
+Bei einer Kreditkarte nimmst du als **Buchungstag** schon beim ersten Import am besten die Spalte mit dem Tag des Einkaufs ([warum](bank-kreditkarte.md#ausgaben-und-tag-des-einkaufs)). Wechselst du die Spalte später, kommen schon importierte Umsätze mit dem anderen Tag ein zweites Mal.
 
 ## Mit falschem Vorzeichen importiert
 

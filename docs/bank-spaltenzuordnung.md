@@ -10,6 +10,9 @@ Erkennt Haben eine CSV nicht, meldet es „Haben kennt diese Bank nicht“ mit d
 
 Im Dialog wählst du das **Konto**; die Datei nennt keine eigene IBAN, Konten von Zahlungsdienstleistern stehen nicht zur Wahl. Kopfzeile, Spalten und Zahlenformat schlägt Haben vor:
 
+> [!WARNING]
+> Importierte Umsätze lassen sich nicht löschen. Prüfe in der Vorschau vor dem Import, ob Ausgänge ein Minus tragen; darüber steht, wie viele Ausgänge und Eingänge es sind.
+
 ## Die Spalten
 
 - **Buchungstag und Betrag** sind Pflicht. Der Betrag steht in einer Spalte mit Vorzeichen, in einer Spalte ohne Vorzeichen mit der [Richtung](bank-vorzeichen.md) daneben oder in zwei Spalten für [Soll und Haben](bank-vorzeichen.md).
@@ -20,7 +23,7 @@ Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau
 
 Zeilen mit Fehlern übernimmt Haben nicht; sie stehen in der Vorschau oben und nach dem Import als Hinweis. Das sind etwa ein Kontostand am Ende der Datei, eine Zeile mit Soll und Haben zugleich, ein Minus unter „Haben“, eine fehlende oder unbekannte Richtung, ein Betrag von 0,00 € und eine andere Währung als Euro: Bankkonten führt Haben nur in Euro.
 
-Ob Ausgänge ein Minus tragen, regelst du über [Richtung und Vorzeichen](bank-vorzeichen.md).
+Stimmt die Zahl der Ausgänge und Eingänge nicht, siehe [Richtung und Vorzeichen](bank-vorzeichen.md).
 
 ## ING Business
 

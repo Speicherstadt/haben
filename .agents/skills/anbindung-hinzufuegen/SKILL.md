@@ -5,7 +5,7 @@ description: "Eine neue Bank oder einen neuen Zahlungsdienstleister an Haben anb
 
 # Anbindung hinzufügen
 
-Wie Umsätze nach Haben kommen, steht für Menschen in `docs/bank.md` und `docs/bank-zahlungsdienstleister.md`, die Module in `docs/architektur.md`. Hier steht, welchen Weg eine neue Anbindung nimmt und was sie in jedem Fall braucht.
+Wie Umsätze nach Haben kommen, steht für Menschen in `docs/bank-verbinden.md`, `docs/bank-import.md` und `docs/bank-zahlungsdienstleister.md`, die Module in `docs/architektur.md`. Hier steht, welchen Weg eine neue Anbindung nimmt und was sie in jedem Fall braucht.
 
 ## 1. Weg wählen
 
