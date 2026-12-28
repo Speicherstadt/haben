@@ -287,6 +287,31 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeiten und Bilanzvermerke (Postgres)"
       expect(zeile).toMatchObject({ betrag: 300_000, vorschlag: 300_000 });
     });
 
+    it("Personenkonten aus einem übernommenen DATEV-Stapel: bestätigen, Vermerke und E-Bilanz", async () => {
+      await setup(kontenrahmen, "ist");
+      await book("2025-02-01", [
+        [k.bank, 2_500_000, 0],
+        [k.kapital, 0, 2_500_000],
+      ]);
+      await book("2025-11-01", [
+        [k.aufwand, 120_000, 0],
+        ["70000", 0, 120_000],
+      ]);
+      await book("2025-11-02", [
+        ["10000", 50_000, 0],
+        [k.erloese, 0, 50_000],
+      ]);
+      const zeilen = (await restlaufzeiten.restlaufzeitenAnsicht(2025))!.jahr.zeilen;
+      expect(zeilen.map((z) => [z.account, z.art, z.name, z.betrag])).toEqual([
+        ["10000", "forderung", "Debitor", 50_000],
+        ["70000", "verbindlichkeit", "Kreditor", 120_000],
+      ]);
+      await restlaufzeiten.saveRestlaufzeiten(actor, 2025, { jahr: zeilen.map((z) => ({ account: z.account, ueber1Jahr: 0 })), vorjahr: null });
+      expect((await restlaufzeiten.restlaufzeitenAnsicht(2025))?.jahr.stand).toBe("bestaetigt");
+      expect((await hinterlegung.hinterlegungStand(2025, today))?.maengel).toEqual([]);
+      expect(await restlaufzeiten.ebilanzDavon(2025, kontenrahmen)).toMatchObject({ "bs.eqLiab.liab.upTo1year": 120_000 });
+    });
+
     it("Vorjahresspalte aus der Bestätigung des Vorjahres", async () => {
       await setup(kontenrahmen, "ist");
       await book("2025-02-01", [

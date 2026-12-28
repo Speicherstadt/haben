@@ -37,7 +37,8 @@ import { jahresBilanzen } from "./bilanzen.ts";
 
 export class RestlaufzeitError extends UserError {}
 
-const angabe = z.object({ account: z.string().regex(/^\d{4}$/), ueber1Jahr: inCents(z.number().int().min(0).max(100_000_000_000_00)) });
+// Fünfstellig sind Personenkonten aus einem übernommenen Stapel
+const angabe = z.object({ account: z.string().regex(/^\d{4,5}$/), ueber1Jahr: inCents(z.number().int().min(0).max(100_000_000_000_00)) });
 export const restlaufzeitenSchema = z.object({
   jahr: z.array(angabe).max(500),
   vorjahr: z.array(angabe).max(500).nullable().default(null),

@@ -8,6 +8,8 @@ import {
   LOHN_KONTO_NAMEN,
   mitGeldkontoName,
   pauschaleKontoNamen,
+  PERSONENKONTO_LABEL,
+  personenkontoRolle,
   PRIVATE_USE_ACCOUNT_NAMES,
   SACHENTNAHME_KONTO_NAMEN,
   STEUER_KONTO_NAMEN,
@@ -80,7 +82,8 @@ export function accountName(kontenrahmen: Kontenrahmen, account: string): string
   const name = ACCOUNT_NAMES[kontenrahmen][account] ?? EXTRA_NAMES[kontenrahmen][account] ?? ownAccountName(kontenrahmen, account);
   // Ein eigenes Sachkonto eines Bankkontos (1201 …, #1853) heißt wie die Bank
   if (name === undefined && istBankSachkonto(kontenrahmen, account)) return ACCOUNT_NAMES[kontenrahmen][ACCOUNTS[kontenrahmen].bank] ?? "";
-  return name ?? "";
+  const rolle = personenkontoRolle(account);
+  return name ?? (rolle ? PERSONENKONTO_LABEL[rolle] : "");
 }
 
 /** Alle Konten mit Namen, die Haben kennt, z. B. als Hilfe beim Erfassen einer manuellen Buchung */

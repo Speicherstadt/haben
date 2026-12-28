@@ -6,6 +6,7 @@ import { postenForSaldo, type Posten } from "./hgb.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
 import type { Cents } from "./money.ts";
 import { mitFrueherenKonten } from "./kontenaenderungen.ts";
+import { istPersonenkonto, personenkontoRolle, sammelkontoFuerSaldo } from "./personenkonten.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./posting.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
 import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
@@ -304,9 +305,11 @@ export const EBILANZ_AUFFANG: Record<Posten, string | null> = {
 /**
  * Position der E-Bilanz für ein Konto mit diesem Saldo (Soll − Haben); null: keine. Ein Unterkonto der Gewerbesteuer-Hinzurechnung
  * ohne eigene Zuordnung steht wie sein Standardkonto (4571 wie 4570, #1348): Die Buchführung trennt es schon, eine
- * Auffangposition wäre falsch (BMF-Schreiben vom 28.09.2011, Rz. 19).
+ * Auffangposition wäre falsch (BMF-Schreiben vom 28.09.2011, Rz. 19). Ein Personenkonto steht wie sein Sammelkonto.
  */
 export function ebilanzPosition(kontenrahmen: Kontenrahmen, account: string, saldo: Cents, einzelunternehmen = false): string | null {
+  const rolle = personenkontoRolle(account);
+  if (rolle) return ebilanzPosition(kontenrahmen, sammelkontoFuerSaldo(kontenrahmen, rolle, saldo), saldo);
   const privatkapital = einzelunternehmen ? einzelkapitalPosition(kontenrahmen, account) : null;
   if (privatkapital) return privatkapital;
   const ziel = EBILANZ_KONTEN[kontenrahmen][account] ?? EBILANZ_KONTEN[kontenrahmen][hinzurechnungStandardkonto(kontenrahmen, account) ?? ""];
@@ -334,7 +337,7 @@ export function ebilanzZuordnung(
   const fehlend: { account: string; saldo: Cents }[] = [];
   for (const { account, saldo } of salden) {
     if (saldo === 0) continue;
-    const position = account.startsWith("9") ? null : ebilanzPosition(kontenrahmen, account, saldo, einzelunternehmen);
+    const position = account.startsWith("9") && !istPersonenkonto(account) ? null : ebilanzPosition(kontenrahmen, account, saldo, einzelunternehmen);
     if (position) zuordnung.push({ account, saldo, position });
     else fehlend.push({ account, saldo });
   }
