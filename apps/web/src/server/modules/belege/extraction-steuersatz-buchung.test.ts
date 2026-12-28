@@ -32,7 +32,9 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   });
 
   async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", kleinunternehmer = false) {
-    await leeren(sql)`truncate document_cancellations, vat_returns, journal_lines, journal_entries, document_splits, document_amounts, documents,
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, document_cancellations, vat_returns, journal_lines, journal_entries, document_splits, document_amounts, documents,
       year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, ${kleinunternehmer})`;

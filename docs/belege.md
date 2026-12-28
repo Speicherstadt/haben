@@ -685,6 +685,7 @@ Bist du Kleinunternehmer geworden oder zur Regelbesteuerung gewechselt, entschei
 - **Monat des Abzugs** ist der übliche ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)): Eine Rechnung vom Januar über eine Leistung im Dezember zählt im Januar, auch wenn du dann schon Kleinunternehmer bist. Wie diese Vorsteuer zum Finanzamt kommt, klärst du mit der Steuerberatung.
 - **Mehrere Lieferungen oder Teilleistungen**, etwa Miete je Monat, zählen jede für sich (UStAE 15.2 Abs. 2 Satz 11). Liegen sie vor und nach dem Wechsel, erfasse sie als zwei Belege; bei [Teilleistungen je Monat](belege-ausland.md#wann-gemeldet-wird) nach § 13b verlangt Haben das.
 - **Vor dem Wechsel bezahlt, danach geleistet:** Für das Gezahlte gilt nur [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) ([UStAE 15.3 Abs. 2](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=44#page=615)). Haben beachtet das nicht; kläre den Beleg mit der Steuerberatung.
+- **Haken erst später gesetzt:** Warst du schon vorher Kleinunternehmer und hast den Haken beim Einrichten nur vergessen, hält Haben die Jahre davor für regelbesteuert. Trag an Belegen aus dieser Zeit bei **Abziehbare Vorsteuer in %** 0 ein.
 - **Schon gebuchte Belege** ändern sich nicht. Ist einer falsch gebucht, storniere ihn, erfasse ihn neu und leere **Abziehbare Vorsteuer in %**.
 
 ### Anteiliger Vorsteuerabzug
