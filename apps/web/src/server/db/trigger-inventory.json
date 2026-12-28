@@ -1625,6 +1625,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.document_recharges",
+      "name": "document_recharges_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER document_recharges_audit AFTER INSERT OR DELETE OR UPDATE ON public.document_recharges FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.document_recharges",
+      "name": "document_recharges_billed",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER document_recharges_billed BEFORE DELETE OR UPDATE ON public.document_recharges FOR EACH ROW EXECUTE FUNCTION public.haben_reject_billed_document_recharge()",
+      "function": "public.haben_reject_billed_document_recharge()"
+    },
+    {
+      "table": "public.document_recharges",
+      "name": "document_recharges_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER document_recharges_no_truncate BEFORE TRUNCATE ON public.document_recharges FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.document_settlements",
       "name": "document_settlements_append_only",
       "enabled": "O",
@@ -6393,6 +6414,14 @@
       "securityDefiner": false,
       "sourceHash": "f3920f3f4200b78a9e5268e22bf308336cf3af148bfaf79d7b3778330114428d",
       "definitionHash": "d0b6d33cb71eeb57c476629ef9192d578a574d1fa5ed67f068ae1c9b7cb5d8a8"
+    },
+    {
+      "name": "public.haben_reject_billed_document_recharge()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "3de8407601b8b9c258b79f8621d0e81e8c24649daf0068d3684e9d7e0d847960",
+      "definitionHash": "ae93d0552f3a49f2af81064c43f5c2007a8acb7fa769d366b5ef6da3c84c4540"
     },
     {
       "name": "public.haben_reject_billed_service_entry()",

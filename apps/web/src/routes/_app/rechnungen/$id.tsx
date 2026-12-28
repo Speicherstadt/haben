@@ -11,6 +11,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { InvoiceEditor } from "../../../components/InvoiceEditor.tsx";
+import { InvoiceRecharges } from "../../../components/InvoiceRecharges.tsx";
 import { InvoiceServiceEntries } from "../../../components/InvoiceServiceEntries.tsx";
 import { referenzWerte } from "../../../lib/referenzen.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -77,6 +78,7 @@ function InvoicePage() {
           keptDeductions={keptDeductions(data, invoice)}
         />
         <Leistungsnachweis data={data} />
+        <InvoiceRecharges recharges={data.recharges} />
       </>
     );
   }
@@ -84,6 +86,7 @@ function InvoicePage() {
     <>
       <FinalInvoice data={data} />
       <Leistungsnachweis data={data} />
+      <InvoiceRecharges recharges={data.recharges} />
     </>
   );
 }

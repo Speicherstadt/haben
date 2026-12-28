@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
+import { rechargesOnCancellation } from "../lib/weiterberechnung.ts";
 import type { getDocumentDetail } from "../server/functions/documents.ts";
 import { cancelDocumentFn, reenterDocumentFn } from "../server/functions/documents.ts";
 import { Icon } from "./Icon.tsx";
@@ -32,6 +33,7 @@ export function DocumentCancellation({ data }: { data: Detail }) {
       date={data.cancellationDate}
       today={data.today}
       allocations={data.cancellationAllocations}
+      weiterberechnung={rechargesOnCancellation(data.weiterberechnung?.recharges ?? [])}
       selfBilling={data.selfBillingNumber !== null}
     />
   );
@@ -119,6 +121,7 @@ function CancelForm({
   date,
   today,
   allocations,
+  weiterberechnung,
   selfBilling,
 }: {
   doc: Detail["document"];
@@ -126,6 +129,8 @@ function CancelForm({
   date: string | null;
   today: string;
   allocations: Detail["cancellationAllocations"];
+  /** Was mit den Weiterberechnungen des Belegs geschieht (#1519) */
+  weiterberechnung: string | null;
   selfBilling: boolean;
 }) {
   const router = useRouter();
@@ -184,6 +189,7 @@ function CancelForm({
             ? `Haben bucht den Beleg zum ${formatDate(objectedOn)} zurück, dem Tag des Widerspruchs, oder heute, wenn du die Voranmeldung dafür schon abgegeben hast. Der Beleg bleibt festgeschrieben.`
             : cancellationNotice(date, today)}
         </p>
+        {weiterberechnung && <p>{weiterberechnung}</p>}
         {selfBilling && (
           <>
             <p>Gib dem Lieferanten Bescheid: Haben schickt ihm nichts.</p>

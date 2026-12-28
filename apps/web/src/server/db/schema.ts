@@ -4011,6 +4011,47 @@ export const documentCancellations = pgTable("document_cancellations", {
 });
 
 /**
+ * Weiterberechnung aus einem gebuchten Beleg (#1519): Ein Teil seines Aufwands geht an einen Kunden. Der Kostenanteil ist
+ * nur für dich, auf der Rechnung stehen Bezeichnung, Menge und Verkaufspreis je Einheit. Die Buchung des Belegs bleibt, wie
+ * sie ist; dass die Kostenanteile zusammen ihren Aufwand nicht übersteigen, prüft das Modul weiterberechnung.
+ */
+export const documentRecharges = pgTable(
+  "document_recharges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    description: text("description").notNull(),
+    quantity: integer("quantity").$type<Millis>().notNull(),
+    unit: text("unit").notNull(),
+    /** Anteil am gebuchten Aufwand des Belegs, für die ganze Menge */
+    costCents: bigint("cost_cents", { mode: "number" }).$type<Cents>().notNull(),
+    /** Verkaufspreis je Einheit, netto; daraus wird der Einzelpreis der Position */
+    unitPriceCents: bigint("unit_price_cents", { mode: "number" }).$type<Cents>().notNull(),
+    /**
+     * Rechnung, auf der die Weiterberechnung steht (Entwurf oder festgeschrieben). Nach dem Storno der Rechnung gilt sie
+     * wieder als offen, wie ein Zeiteintrag. Eigene Spalte statt an invoices: Neue Spalten dort landen im Siegel.
+     */
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("document_recharges_quantity", sql`${t.quantity} > 0`),
+    check("document_recharges_cost", sql`${t.costCents} > 0`),
+    check("document_recharges_unit_price", sql`${t.unitPriceCents} > 0`),
+    index("document_recharges_document").on(t.documentId),
+    index("document_recharges_contact").on(t.contactId),
+    index("document_recharges_invoice").on(t.invoiceId),
+  ],
+);
+
+/**
  * Selbst ausgestellte Gutschrift (§ 14 Abs. 2 Satz 5 UStG, #1208): Nummer und Stand der Daten, aus dem das PDF entstand.
  * Gebucht ist der zugehörige Beleg, dessen Datei das PDF ist. Nur anhängbar. Die erhaltene Gutschrift (Gegenrichtung) ist
  * `invoices.document_type`.
@@ -5056,7 +5097,7 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
 /**
  * Darlehen, die das Unternehmen aufgenommen hat (packages/core/src/darlehen.ts): Geber und Restlaufzeit bestimmen das
  * Konto, der Zweck das Zinskonto. Ein laufendes Darlehen bringt seine Restschuld zum Stichtag mit. Nach der ersten
- * Zuordnung sind die Grundlagen fest (Trigger); Name und Kostenstellen bleiben änderbar.
+ * Zuordnung sind die Grundlagen fest (Trigger); Name, Kostenstellen und eigenes Zinskonto bleiben änderbar.
  */
 export const loans = pgTable(
   "loans",
@@ -5072,6 +5113,8 @@ export const loans = pgTable(
     /** Vorgabe beim Direktbuchen (#3672); wie beim Namen auch nach Zahlungen änderbar */
     defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
     defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
+    /** Eigenes Zinskonto (#3593), auch nach Zahlungen änderbar; leer heißt Zinskonto nach Restlaufzeit und Zweck */
+    interestOwnAccountId: uuid("interest_own_account_id").references(() => ownAccounts.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("loans_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`)],
@@ -5197,8 +5240,8 @@ export const allocations = pgTable(
     /** Strukturierte Befreiung und Einordnung des Hilfsumsatzes für den Gesamtumsatz nach § 19 Abs. 2 UStG. */
     taxExemption: jsonb("tax_exemption").$type<{ provision: Section4Provision; ancillary: boolean | null }>(),
     /**
-     * Nur bei „Direkt buchen“ auf eine Kategorie (#270): das eigene Aufwandskonto, dessen Nummer die Aufwandszeile trägt.
-     * Leer heißt Konto der Kategorie. Die Aufladung trägt keines, Einnahmen auch nicht (CHECK allocations_kategorie);
+     * Nur bei „Direkt buchen“: das eigene Konto (#270, #1281, #3593), dessen Nummer die Gegenzeile zur Bank trägt. Leer heißt
+     * das eingebaute Konto. Es gibt es an Kategorien, Privat, Zinserträgen und gezahlten Verzugszinsen (CHECK allocations_kategorie);
      * ohne Kaskade, weil ein verwendetes Konto nur archiviert wird (deleteOwnAccount prüft diese Spalte).
      */
     ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
@@ -5230,11 +5273,11 @@ export const allocations = pgTable(
       sql`case when ${t.kind}::text = 'steuer' then ${t.taxType} is not null and ${t.taxYear} is not null and ${t.taxItem} is not null else ${t.taxType} is null and ${t.taxYear} is null and ${t.taxItem} is null end`,
     ),
     check("allocations_vat_return_kind", sql`${t.vatReturnId} is null or ${t.kind} = 'ustVorauszahlung'`),
-    // Eine Aufladung trägt wie die Direktbuchung auf eine Kategorie ihre Pflicht-Kostenkategorie (#1356); ein eigenes
-    // Aufwandskonto (#270) gibt es nur an „kategorie“, nie an einer Aufladung oder einer anderen Art
+    // Eine Aufladung trägt wie die Direktbuchung auf eine Kategorie ihre Pflicht-Kostenkategorie (#1356), aber nie ein eigenes
+    // Konto (#270); das gibt es außer an „kategorie“ nur, wo zinsPrivatElternDerBuchung eins nennt (#3593)
     check(
       "allocations_kategorie",
-      sql`(case when ${t.kind}::text in ('kategorie', 'aufladung') then ${t.category} is not null and ${t.taxRate} is not null else ${t.category} is null and ${t.taxRate} is null end) and (${t.ownAccountId} is null or ${t.kind}::text = 'kategorie')`,
+      sql`(case when ${t.kind}::text in ('kategorie', 'aufladung') then ${t.category} is not null and ${t.taxRate} is not null else ${t.category} is null and ${t.taxRate} is null end) and (${t.ownAccountId} is null or ${t.kind}::text in ('kategorie', 'privat', 'zinsertrag', 'verzugszinsGezahlt'))`,
     ),
     check(
       "allocations_tax_exemption",
