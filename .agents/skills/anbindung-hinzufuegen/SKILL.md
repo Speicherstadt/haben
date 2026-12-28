@@ -5,7 +5,7 @@ description: "Eine neue Bank oder einen neuen Zahlungsdienstleister an Haben anb
 
 # Anbindung hinzufügen
 
-Wie Umsätze nach Haben kommen, steht für Menschen in `docs/bank-verbinden.md`, `docs/bank-import.md` und `docs/bank-zahlungsdienstleister.md`, die Module in `docs/architektur.md`. Hier steht, welchen Weg eine neue Anbindung nimmt und was sie in jedem Fall braucht.
+Wie Umsätze nach Haben kommen, steht für Menschen in `docs/bank-verbinden.md`, `docs/bank-import.md` und `docs/bank-zahlungsdienstleister.md` samt den Seiten je Anbieter, die Module in `docs/architektur.md`. Hier steht, welchen Weg eine neue Anbindung nimmt und was sie in jedem Fall braucht.
 
 ## 1. Weg wählen
 
@@ -45,7 +45,7 @@ Gibt es API und Datei (wie bei Stripe), sind das getrennte Pull Requests, die Da
 
 ## 5. Doku und Pull Request
 
-- Abschnitt des Anbieters in `docs/bank-zahlungsdienstleister.md` (Zugang, was kommt, wie gespeichert, Grenzen) bzw. Zeile in der Formattabelle von `docs/bank-import.md`.
+- Seite des Anbieters wie `docs/bank-paypal.md` (Zugang, was kommt, wie gespeichert, Grenzen), dazu ihr Eintrag in `website/src/nav.ts` und die Zeile in der Tabelle von `docs/bank-zahlungsdienstleister.md`; bei einer Bankdatei die Zeile in der Formattabelle von `docs/bank-import.md`.
 - Aufzählungen der Anbieter und Formate nachziehen, wo sie einzeln genannt sind: `README.md`, `docs/index.md`, bei einem Abruf `docs/einrichtung-echtbetrieb.md` (Zugangsdaten), `docs/exporte.md` (`bank/quellen.csv`) und `docs/installation-anbindungen.md` (Host, den der Server erreichen muss, wie „PayPal-Abruf“); eine neue Umgebungsvariable in `docs/installation-konfiguration.md`.
 - Ändert sich die Oberfläche: Bilder vorher und nachher (Skill `pr-screenshots`), mit nachgebauter API und Testdaten.
 - Pull Request nach Skill `beitrag`; nennt die Quellen und welche Fälle an echten Daten geprüft sind und welche nur nach Doku.

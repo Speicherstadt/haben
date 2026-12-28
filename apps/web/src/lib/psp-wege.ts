@@ -3,7 +3,7 @@ import type { PaymentProvider } from "@haben/core";
 /*
  * Wege eines Zahlungsdienstleisters zu Haben (#2008): Abruf über die API, Exportdatei, eigener Bereich unter Verbindungen
  * oder nur ein Konto. Die Anleitung je Dateiformat steht hier einmal; Einrichtung und Import-Dialog zeigen sie, die Doku
- * (bank-zahlungsdienstleister.md) beschreibt dieselben Schritte. Ohne Serverfunktionen, damit Tests sie laden können.
+ * (bank-zahlungsdienstleister.md und die Seiten je Anbieter) beschreibt dieselben Schritte. Ohne Serverfunktionen, damit Tests sie laden können.
  */
 
 export type PspWeg = "api" | "datei" | "bereich" | "konto";

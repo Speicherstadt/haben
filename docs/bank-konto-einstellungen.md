@@ -11,7 +11,7 @@ Hier stellst du ein, wofür ein Konto da ist und worauf es bucht.
 
 ## Name und Zweck { #name-und-zweck }
 
-**⋯ › Name und Zweck …** beim gewählten Konto oder an der Zeile unter **Verbindungen** ändert Name, Zweck und bis zur ersten Buchung das [Sachkonto](#sachkonto), bei einer [Kreditkarte](bank-kreditkarte.md) die letzten vier Ziffern (eine noch fehlende IBAN trägst du hier einmal nach), beim Zahlungsdienstleister auch den [Anfangsbestand](bank-zahlungsdienstleister.md), bei einem Bankkonto ohne Salden im Auszug [seinen](bank-von-hand.md#anfangsbestand).
+**⋯ › Name und Zweck …** beim gewählten Konto oder an der Zeile unter **Verbindungen** ändert Name, Zweck und bis zur ersten Buchung das [Sachkonto](#sachkonto), bei einer [Kreditkarte](bank-kreditkarte.md) die letzten vier Ziffern (eine noch fehlende IBAN trägst du hier einmal nach), beim Zahlungsdienstleister auch den [Anfangsbestand](bank-auszahlungen.md#saldo-und-anfangsbestand), bei einem Bankkonto ohne Salden im Auszug [seinen](bank-von-hand.md#anfangsbestand).
 
 Der Name ist nur Anzeige: Spätere Importe findet Haben weiter über die IBAN, bei einer Kreditkarte ohne IBAN über das gewählte Konto.
 

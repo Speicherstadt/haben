@@ -39,7 +39,7 @@ Auf einer offenen Rechnung und an einem offenen, gebuchten Beleg „Über das Ge
 
 Ohne Kontoauszug mit Salden kennt Haben keinen Kontostand, und die Kachel des Kontos zeigt keinen. Unter **⋯ › Name und Zweck …** trägst du den **Anfangsbestand** ein: den Kontostand bei der Bank am Ende des **Stichtags**, etwa aus dem Kontoauszug.
 
-Vorgeschlagen ist der Tag vor dem ersten Umsatz. Beim Zahlungsdienstleister: [Saldo und Anfangsbestand](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand).
+Vorgeschlagen ist der Tag vor dem ersten Umsatz. Beim Zahlungsdienstleister: [Saldo und Anfangsbestand](bank-auszahlungen.md#saldo-und-anfangsbestand).
 
 - Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kontos, in der Übersicht (Geschäfts- und Steuerkonto) und in der [Liquiditätsvorschau](liquiditaet.md).
 - Haben bucht dabei nichts. Bei GmbH und UG buchst du den Bestand selbst in der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug).
