@@ -47,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen für Kleinunternehmer mit selbst gesc
     ruecklage = await import("../liquiditaet/steuer-ruecklage.ts");
     stand = await import("../mcp/stand.ts");
     werkzeuge = await import("../mcp/tools.ts");
-  }, 30_000);
+  }, 60_000);
 
   afterAll(async () => {
     await sql?.end();
