@@ -151,5 +151,6 @@ export const movedAnchors: MovedAnchors = {
   "bank-steuern-darlehen": {
     "steuerzahlungen-und-darlehen": "bank-steuern-darlehen#steuerzahlungen",
     darlehen: "bank-darlehen",
+    "restlaufzeit-im-jahresabschluss": "bank-darlehen",
   },
 };
