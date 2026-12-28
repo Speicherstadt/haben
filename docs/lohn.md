@@ -71,7 +71,7 @@ Der Sachbezug zählt zum Brutto und wird mit dem Gehalt versteuert. Ausgezahlt w
 
 Nicht gerechnet werden:
 
-- Elektro- und Plug-in-Hybridfahrzeuge, auch wenn für sie der volle Listenpreis gilt, und ein Dienstwagen im Minijob. Für die meisten dieser Fahrzeuge gilt ein geminderter Listenpreis (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 bis 5 EStG), die Umsatzsteuer rechnet aber mit dem vollen ([#3084](https://github.com/Speicherstadt/haben/issues/3084)). Beides lässt sich speichern; für die Monate mit Dienstwagen entsteht dann kein Entwurf, der Grund steht am Namen.
+- Elektro- und Plug-in-Hybridfahrzeuge, auch wenn für sie der volle Listenpreis gilt, und ein Dienstwagen im Minijob. Für die meisten dieser Fahrzeuge gilt ein geminderter Listenpreis (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 bis 5 EStG). Die Umsatzsteuer rechnet nach Auffassung der Finanzverwaltung aber mit dem vollen (Abschnitt 15.23 Abs. 11 Satz 2 Nr. 1 UStAE, [#3084](https://github.com/Speicherstadt/haben/issues/3084)). Beides lässt sich speichern; für die Monate mit Dienstwagen entsteht dann kein Entwurf, der Grund steht am Namen.
 - ein Nutzungsentgelt oder eine Zuzahlung zu den Anschaffungskosten, die den Wert mindern (R 8.1 Abs. 9 Nr. 4 und 4a LStR), und die Begrenzung auf die Gesamtkosten des Wagens (Kostendeckelung, BMF-Schreiben vom 3. März 2022, Rn. 8),
 - die Pauschalierung der Fahrten zur ersten Tätigkeitsstätte mit 15 % (§ 40 Abs. 2 Satz 2 Nr. 1 EStG), die Bewertung einzelner Fahrten, Familienheimfahrten und das Fahrtenbuch.
 
