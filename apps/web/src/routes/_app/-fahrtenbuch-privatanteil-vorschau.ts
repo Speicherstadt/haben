@@ -8,6 +8,9 @@ import type { PrivateUseListEntry, PrivateUsePlan } from "../../server/modules/f
 /** „1. Quartal 2026“, das Jahr kurz als „Jahr 2026“ */
 export const zeitraumName = (period: VatPeriod) => (isZmJahr(period) ? `Jahr ${period.year}` : periodLabel(period));
 
+/** Im Satz: „Privatanteil für 1. Quartal 2026“, „Privatanteil für das Jahr 2026“ */
+export const privatanteilFuer = (period: VatPeriod) => `Privatanteil für ${isZmJahr(period) ? "das " : ""}${zeitraumName(period)}`;
+
 const privateKm = ({ total, business }: { total: number; business: number }) => `${formatKm(total - business)} von ${formatKm(total)}`;
 
 const fakt = (label: string, betrag: number): ConfirmFact => ({ label, value: formatEuro(betrag) });

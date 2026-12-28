@@ -8,18 +8,17 @@ import { Status } from "../../components/Status.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { reversePrivateUseFn } from "../../server/functions/fahrtenbuch.ts";
 import type { PrivateUseListEntry, PrivateUseOverview } from "../../server/modules/fahrtenbuch/index.ts";
-import { stornoFakten, zeitraumName } from "./-fahrtenbuch-privatanteil-vorschau.ts";
+import { privatanteilFuer, stornoFakten, zeitraumName } from "./-fahrtenbuch-privatanteil-vorschau.ts";
 
 /* Karte „Privatanteil“ (#1092): was für das betriebliche Fahrzeug im Jahr gebucht ist, mit Buchen und Stornieren */
 
 const DOKU = "https://haben.app/fahrtenbuch.html#privatanteil-buchen";
 
 function Zeile({ buchung: p, busy, onStornieren }: { buchung: PrivateUseListEntry; busy: boolean; onStornieren: () => void }) {
-  const name = zeitraumName(p);
   return (
     <tr style={p.reversedOn ? { color: "var(--muted)" } : undefined}>
       <td data-label="Zeitraum" style={{ overflowWrap: "anywhere" }}>
-        <span style={{ fontWeight: 500, textDecoration: p.reversedOn ? "line-through" : undefined }}>{name}</span>
+        <span style={{ fontWeight: 500, textDecoration: p.reversedOn ? "line-through" : undefined }}>{zeitraumName(p)}</span>
         <div className="small muted">{[p.isSettlement && "Ausgleich zu den Zeiträumen", p.partner, p.note].filter(Boolean).join(" · ")}</div>
         {p.kmChanged &&
           (isZmJahr(p) ? (
@@ -49,7 +48,7 @@ function Zeile({ buchung: p, busy, onStornieren }: { buchung: PrivateUseListEntr
         ) : p.settledByYear ? (
           <span className="small muted">Zuerst das Jahr stornieren</span>
         ) : (
-          <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={onStornieren} aria-label={`Privatanteil für ${name} stornieren`}>
+          <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={onStornieren} aria-label={`${privatanteilFuer(p)} stornieren`}>
             Stornieren
           </button>
         )}
@@ -121,7 +120,7 @@ export function PrivatanteilKarte({
   function stornieren(buchung: PrivateUseListEntry) {
     void run(async () => {
       await reverse({ data: buchung.id });
-      await onStorniert(`Privatanteil für ${zeitraumName(buchung)} storniert.`);
+      await onStorniert(`${privatanteilFuer(buchung)} storniert.`);
     });
   }
 
@@ -143,7 +142,7 @@ export function PrivatanteilKarte({
       {grund && <p style={{ margin: 0 }}>{grund}</p>}
       <ConfirmDialog
         open={confirm !== null}
-        title={`Privatanteil für ${confirm ? zeitraumName(confirm) : ""} stornieren?`}
+        title={`${confirm ? privatanteilFuer(confirm) : "Privatanteil"} stornieren?`}
         facts={confirm ? stornoFakten(confirm) : undefined}
         confirmLabel="Stornieren"
         danger

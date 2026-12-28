@@ -27,7 +27,7 @@ import {
   privatanteilRechnung,
   zeigtSonderfaelle,
 } from "./-fahrtenbuch-privatanteil-eingabe.ts";
-import { vorschauFakten, vorschauHinweise, zeitraumName } from "./-fahrtenbuch-privatanteil-vorschau.ts";
+import { privatanteilFuer, vorschauFakten, vorschauHinweise, zeitraumName } from "./-fahrtenbuch-privatanteil-vorschau.ts";
 
 type FelderProps = {
   eingabe: PrivatanteilEingabe;
@@ -215,7 +215,7 @@ export function PrivatanteilDialog({
   function buchen(gerechnet: PrivatanteilEingabe) {
     void run(async () => {
       await book({ data: privatanteilBuchung(fahrzeug.id, gerechnet, overview) });
-      await onDone(`Privatanteil für ${zeitraumName({ year: overview.year, month: gerechnet.month })} gebucht.`);
+      await onDone(`${privatanteilFuer({ year: overview.year, month: gerechnet.month })} gebucht.`);
     });
   }
 

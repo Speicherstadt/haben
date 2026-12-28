@@ -10,7 +10,7 @@ import {
   privatanteilRechnung,
   zeigtSonderfaelle,
 } from "./-fahrtenbuch-privatanteil-eingabe.ts";
-import { stornoFakten, vorschauFakten, vorschauHinweise } from "./-fahrtenbuch-privatanteil-vorschau.ts";
+import { privatanteilFuer, stornoFakten, vorschauFakten, vorschauHinweise } from "./-fahrtenbuch-privatanteil-vorschau.ts";
 
 /* Formular und Rückfragen zum Privatanteil (#1092), alle Angaben erfunden */
 
@@ -233,6 +233,11 @@ describe("Rückfragen", () => {
     expect(hinweise).toHaveLength(3);
     expect(hinweise[1]).toMatch(/^Das Fahrtenbuch beginnt erst am 10\.02\.2026\./);
     expect(hinweise[2]).toMatch(/^Der letzte Eintrag ist vom 05\.03\.2026\./);
+  });
+
+  it("nennt den Zeitraum im Satz", () => {
+    expect(privatanteilFuer({ year: 2026, month: 3 })).toBe("Privatanteil für März 2026");
+    expect(privatanteilFuer({ year: 2026, month: 45 })).toBe("Privatanteil für das Jahr 2026");
   });
 
   it("nennt beim Storno dasselbe wie die Zeile", () => {
