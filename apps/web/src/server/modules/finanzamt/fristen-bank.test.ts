@@ -146,7 +146,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf in Fristen und Erinnerungsmail (#4
         art: "zugang",
         datum: "2026-12-08",
         titel: "Freigabe für Testbank erneuern",
-        detail: "Nach Ablauf kann Haben keine Umsätze mehr abrufen. Unter Einstellungen › Bank neu anmelden.",
+        detail: "Nach Ablauf kann Haben keine Umsätze mehr abrufen. Unter Einstellungen › Bank im Menü der Verbindung neu anmelden.",
         status: "offen",
         link: "/einstellungen?bereich=bank",
       });

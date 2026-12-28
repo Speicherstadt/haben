@@ -24,7 +24,7 @@ export async function zugangsFristen(bis: string): Promise<Frist[]> {
     link: "/einstellungen?bereich=bank",
   });
   return [
-    ...banken.map((b) => frist({ id: b.id, name: b.bank, tag: b.tag }, "neu anmelden")),
+    ...banken.map((b) => frist({ id: b.id, name: b.bank, tag: b.tag }, "im Menü der Verbindung neu anmelden")),
     ...anbieter
       .map((a) => ({ id: a.id, name: a.name, tag: germanDay(a.gueltigBis!) }))
       .filter((a) => a.tag <= bis)
