@@ -124,7 +124,7 @@ export async function learnedDirectSuggestions(
     const suggestion = history ? learnedDirectBooking(t, history.kinds, history.total, history.basis, kleinunternehmer) : null;
     // Spende und Zuschuss nur, solange die Sphären eingeschaltet sind (#3769)
     if (suggestion?.kategorie && sphaerenEinnahmeFehler(suggestion.kategorie.kategorie, mitKost1)) continue;
-    // Ein eigenes Privatkonto (#3593) gibt es nach einem Wechsel der Rechtsform nicht mehr
+    // Nur ein eigenes Konto (#3593), das der Server beim Buchen auch annimmt
     const { kind, ownAccount } = suggestion ?? {};
     if (ownAccount && zinsPrivatElternDerBuchung(kind!, t.amount, rechtsform) !== ownAccount.parentCategory) continue;
     if (suggestion && aufRechtsformAngeboten(suggestion.kind, rechtsform)) result.set(t.id, suggestion);

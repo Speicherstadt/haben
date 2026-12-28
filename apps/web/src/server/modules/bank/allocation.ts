@@ -24,10 +24,9 @@ import {
   type Geldkontowahl,
 } from "@haben/core";
 import { z } from "zod";
-import { asc, inArray } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import { schema, type Tx } from "../../db/index.ts";
+import type { Tx } from "../../db/index.ts";
 import { offeneLohnverbindlichkeit, sperreLohnzahlung } from "../lohn/index.ts";
 import { loadCostCenterCodes, ohneSphaere, SPHAERE_ANLEGEN } from "../kostenstellen/index.ts";
 import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
@@ -35,7 +34,7 @@ import { kontierungSteuerzahlung, sperreSteuerrueckstellung, steuerangabeSchema,
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
 import { ueberzahlungBuchung } from "./ueberzahlung.ts";
 import { aufladungBuchung, eigenesKontoSchema, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
-import { direktbuchung } from "./direktbuchung.ts";
+import { direktbuchung, sperreKontierung } from "./direktbuchung.ts";
 import {
   type Buchungsoptionen,
   documentBooking,
@@ -381,10 +380,7 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   });
   if (mitRueckstellung) await sperreSteuerrueckstellung(tx);
   const splitId = randomUUID();
-  // Vor dem ersten Journaleintrag sperren, auch wenn erst ein späterer Teil explizite Kostenstellen trägt.
-  const ids = input.parts.flatMap(({ kost1Id, kost2Id }) => [kost1Id, kost2Id]).filter((id): id is string => id != null);
-  const t = schema.costCenters;
-  if (ids.length) await tx.select({ id: t.id }).from(t).where(inArray(t.id, ids)).orderBy(asc(t.id)).for("share");
+  await sperreKontierung(tx, input.parts);
   for (const [i, part] of input.parts.entries()) await bookPart(tx, company, bank, part, splitId, {}, i + 1);
 }
 

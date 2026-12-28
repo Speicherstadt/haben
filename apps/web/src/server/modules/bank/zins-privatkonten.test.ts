@@ -118,6 +118,28 @@ describe.skipIf(!testDatabaseUrl)("Eigene Zins- und Privatkonten (Postgres, #359
     expect(mit.stapel).not.toEqual(ohne.stapel);
   });
 
+  // Körperschaft- und Gewerbesteuer lösen eigene Konten selbst auf und brauchen für die Hinzurechnung die gebuchte Nummer
+  it.each(["SKR03", "SKR04"] as const)("%s, GmbH: Steuern und Hinzurechnung der Zinsen wie auf den eingebauten Konten", async (kontenrahmen) => {
+    const steuern = async (eigene: boolean) => {
+      await grundstand(u);
+      await firma(u, { kontenrahmen, versteuerung: "soll", rechtsform: "gmbh" });
+      for (const [kind, amount, eltern] of [
+        ["zinsertrag", 500_000_01, "zinsertraege"],
+        ["verzugszinsGezahlt", -300_000_00, "zinsenKurzfristig"],
+      ] as const) {
+        const ownAccountId = eigene ? await konto(eltern) : null;
+        await u.bank.allocate(actor, { kind, transactionId: await umsatz(u, amount), amount, ownAccountId });
+      }
+      const { kapgSteuernJahr, saveKapgAngaben } = await import("../koerperschaft/index.ts");
+      await saveKapgAngaben(actor, 2026, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+      return (await kapgSteuernJahr(2026))!.steuern;
+    };
+    const ohne = await steuern(false);
+    expect(await steuern(true)).toEqual(ohne);
+    // Ein Viertel der 100.000 € über dem Freibetrag von 200.000 € (§ 8 Nr. 1 GewStG)
+    expect(ohne?.hinzurechnungGewst).toBe(25_000_00);
+  });
+
   const betriebe = (betriebJeKennung = new Map<string, string>()) => ({
     rueckfall: "b",
     betriebJeKennung,
