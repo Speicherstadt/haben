@@ -275,6 +275,21 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", (
     expect(m?.ergebnis).toMatchObject({ status: "bereit", werte: { bruttoarbeitslohn: 6000_00, lohnsteuer: 1289_33 } });
   });
 
+  it("gemeldeter Monat: Festschreiben bucht trotzdem, der Abgleich im Journal zeigt die gesendete Voranmeldung als abweichend", async () => {
+    await firma("SKR03", "soll");
+    const gesendet = { ...oktober, ...(await vat.computedValues(oktober)), status: "sent", source: "berechnet", sent_at: new Date().toISOString() };
+    await sql`insert into vat_returns ${sql(gesendet as never)}`;
+    await festgeschrieben(GGF);
+    const abweichend = auswertungen
+      .abweichungen((await auswertungen.abgleichJahr(2026, "2026-12-31")).zeilen)
+      .filter((z) => z.posten.startsWith("Gesendete Voranmeldung"));
+    expect(abweichend).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ zeitraum: "2026-10", posten: "Gesendete Voranmeldung, Kz 81", journal: 420_00, quelle: 0, gegen: "gesendet" }),
+      ]),
+    );
+  });
+
   it("Elektroauto und Dienstwagen im Minijob: kein Entwurf, der Grund steht in der Meldung", async () => {
     await firma("SKR03", "soll");
     await lohn.saveEmployee(actor, null, { ...GGF, dienstwagen: { ...WAGEN, antrieb: "elektro" } });
