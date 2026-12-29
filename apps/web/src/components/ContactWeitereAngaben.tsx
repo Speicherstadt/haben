@@ -2,14 +2,17 @@ import { formatDecimal, formatHundredths, type SkontoStufe, sortSkonto } from "@
 import { useState } from "react";
 import { fehlerFelder } from "../lib/format.ts";
 import { FORMAT_LABEL, FORMATS, gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
+import { type KontaktReferenzen, kontaktReferenzen } from "../lib/referenzen.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { type BankverbindungOption, BankverbindungField, standardIbanFuer } from "./BankverbindungField.tsx";
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
 import { ContactERechnung, eRechnungKurz } from "./ContactERechnung.tsx";
 import { Field } from "./Field.tsx";
+import { KontaktReferenzFelder } from "./KontaktReferenzFelder.tsx";
 import { Select } from "./Select.tsx";
 import { parseSkontoRows, SkontoFields, type SkontoRow } from "./SkontoFields.tsx";
 import { ContactPersonenkonten, type PersonenkontenStand, personenkontenKurz, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
+import { ContactZahlungserinnerung } from "./ContactZahlungserinnerung.tsx";
 import { WeitereAngaben } from "./WeitereAngaben.tsx";
 
 /** Markenprofil zur Auswahl am Kontakt (#245) */
@@ -27,6 +30,8 @@ export interface KontaktWeitereWerte {
   hourlyRate: string;
   leitwegId: string;
   unsereLieferantennummer: string;
+  /** Vorgaben für Bestellung und Vertrag (#688) */
+  referenzen?: KontaktReferenzen;
   defaultFormat: InvoiceFormat | "";
   /** Zahlungsziel in Tagen, wie eingegeben (#2585); leer = wie in den Einstellungen */
   zahlungsziel?: string;
@@ -39,6 +44,8 @@ export interface KontaktWeitereWerte {
   markenprofil?: string;
   /** Umsatzsteuer-Vorgabe (#2512), wie steuerVorgabeKurz sie nennt; leer = wie in den Einstellungen */
   steuer?: string;
+  /** Zahlungserinnerungen vorbereiten (#4064); fehlt = kein Kunde */
+  erinnerungen?: boolean;
   /** Vermerk zur E-Rechnung eines Lieferanten (#4058), wie eRechnungKurz ihn nennt; leer = nichts vermerkt, fehlt = kein Lieferant */
   eRechnung?: string;
 }
@@ -79,6 +86,8 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     werte.kreditorNr.trim() && `DATEV-Kreditor ${werte.kreditorNr.trim()}`,
     werte.hourlyRate.trim() && `Stundensatz ${werte.hourlyRate.trim()} €`,
     werte.leitwegId.trim() && "Leitweg-ID gesetzt",
+    werte.referenzen?.buyerOrderReference.trim() && `Bestellnummer ${werte.referenzen.buyerOrderReference.trim()}`,
+    werte.referenzen?.contractReference.trim() && `Vertrag ${werte.referenzen.contractReference.trim()}`,
     werte.unsereLieferantennummer.trim() && `Unsere Lieferantennummer ${werte.unsereLieferantennummer.trim()}`,
     werte.steuer,
     werte.defaultFormat && `Format ${FORMAT_LABEL[werte.defaultFormat].split(" · ")[0]}`,
@@ -86,12 +95,16 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     skonto,
     werte.bankverbindung && `Zahlungskonto ${werte.bankverbindung}`,
     werte.markenprofil && `Markenprofil ${werte.markenprofil}`,
+    werte.erinnerungen && "Zahlungserinnerungen vorbereiten",
     werte.eRechnung,
   ]
     .filter(Boolean)
     .join(" · ");
-  const felder = "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
-  return gesetzt || (werte.eRechnung === undefined ? felder : `${felder}, E-Rechnung`);
+  const felder =
+    "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
+  return (
+    gesetzt || [felder, werte.erinnerungen !== undefined && "Zahlungserinnerungen", werte.eRechnung !== undefined && "E-Rechnung"].filter(Boolean).join(", ")
+  );
 }
 
 /** Die Felder im Bereich, benannt wie im Formular und in `contactSchema`; ein Fehler nennt sie in `felder` (UserError, Pfad der Zod-Prüfung) */
@@ -101,6 +114,8 @@ const WEITERE_FELDER = [
   "hourlyRateCents",
   "leitwegId",
   "unsereLieferantennummer",
+  "buyerOrderReference",
+  "contractReference",
   "defaultFormat",
   "paymentTermDays",
   "skonto",
@@ -123,6 +138,16 @@ function gemeldet<T>(setzen: (wert: T) => void, melden: (() => void) | undefined
     setzen(wert);
     melden?.();
   };
+}
+
+function StundensatzFeld({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <Field label="Stundensatz (€, optional)" hint="Vorgabe für neue Leistungseinträge dieses Kunden; jeder Eintrag behält den Satz vom Anlegen.">
+      {(control) => (
+        <input {...control} name="hourlyRateCents" value={value} onChange={(e) => onChange(e.target.value)} inputMode="decimal" placeholder="95,00" />
+      )}
+    </Field>
+  );
 }
 
 /**
@@ -169,6 +194,7 @@ export function ContactWeitereAngaben({
   const [hourlyRate, setHourlyRate] = useState(initial.hourlyRateCents == null ? "" : formatDecimal(initial.hourlyRateCents));
   const [leitwegId, setLeitwegId] = useState(initial.leitwegId);
   const [unsereLieferantennummer, setUnsereLieferantennummer] = useState(initial.unsereLieferantennummer ?? "");
+  const [referenzen, setReferenzen] = useState(() => kontaktReferenzen(initial));
   const [defaultFormat, setDefaultFormat] = useState<InvoiceFormat | "">(initial.defaultFormat ?? "");
   const [zahlungsziel, setZahlungsziel] = useState(String(initial.paymentTermDays ?? ""));
   const stufen = parseSkontoRows(skontoRows).stufen;
@@ -182,12 +208,14 @@ export function ContactWeitereAngaben({
   const markenprofil = markenprofile.find((p) => p.id === letterheadProfileId && !p.isDefault)?.name ?? "";
   const [steuer, setSteuer] = useState<SteuerVorgabe>({ taxTreatment: initial.taxTreatment ?? "", taxExemption: initial.taxExemption ?? null });
   const [vermerk, setVermerk] = useState(initial.eInvoiceExemption ?? null);
-  const istLieferant = personenkonten.rollen.kreditor;
+  const [erinnerungen, setErinnerungen] = useState(initial.paymentReminders ?? false);
+  const { debitor: istKunde, kreditor: istLieferant } = personenkonten.rollen;
   const kurz = kontaktWeitereKurz({
-    ...personenkontenKurz(initial, nummern, personenkonten.rollen),
+    ...personenkontenKurz(initial, nummern, personenkonten),
     hourlyRate,
     leitwegId,
     unsereLieferantennummer,
+    referenzen,
     defaultFormat,
     zahlungsziel,
     ownSkonto,
@@ -195,25 +223,16 @@ export function ContactWeitereAngaben({
     bankverbindung,
     markenprofil,
     steuer: steuerVorgabeKurz(steuer.taxTreatment, kleinunternehmer),
+    ...(istKunde ? { erinnerungen } : {}),
     ...(istLieferant ? { eRechnung: eRechnungKurz(vermerk) } : {}),
   });
   return (
     <div className="form-section">
       <WeitereAngaben kurz={kurz} offen={offen} onOffen={onOffen}>
         <ContactPersonenkonten gespeichert={initial} werte={nummern} onWerte={setNummern} onVergeben={melden} {...personenkonten} />
-        <Field label="Stundensatz (€, optional)" hint="Vorgabe für neue Leistungseinträge dieses Kunden; jeder Eintrag behält den Satz vom Anlegen.">
-          {(control) => (
-            <input
-              {...control}
-              name="hourlyRateCents"
-              value={hourlyRate}
-              onChange={(e) => setHourlyRate(e.target.value)}
-              inputMode="decimal"
-              placeholder="95,00"
-            />
-          )}
-        </Field>
+        <StundensatzFeld value={hourlyRate} onChange={setHourlyRate} />
         <LeitwegIdFeld value={leitwegId} onChange={setLeitwegId} />
+        <KontaktReferenzFelder value={referenzen} onChange={setReferenzen} />
         <UnsereLieferantennummerFeld value={unsereLieferantennummer} onChange={setUnsereLieferantennummer} />
         {kleinunternehmer !== undefined && <ContactSteuerVorgabe value={steuer} onChange={gemeldet(setSteuer, melden)} kleinunternehmer={kleinunternehmer} />}
         <Field label="Standardformat für Rechnungen">
@@ -256,6 +275,7 @@ export function ContactWeitereAngaben({
           onChange={setBankverbindungId}
         />
         <MarkenprofilVorgabeFeld markenprofile={markenprofile} value={letterheadProfileId} onChange={gemeldet(setLetterheadProfileId, melden)} />
+        {istKunde && <ContactZahlungserinnerung value={erinnerungen} onChange={setErinnerungen} />}
         {istLieferant && <ContactERechnung value={vermerk} onChange={setVermerk} />}
       </WeitereAngaben>
       {/* Außerhalb des Bereichs, damit der Hinweis nach dem Speichern auch zugeklappt da steht */}

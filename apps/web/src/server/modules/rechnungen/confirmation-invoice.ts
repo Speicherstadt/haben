@@ -1,4 +1,4 @@
-import { deliveredPeriod, type Delivery, LINE_DETAIL_MAX, type UnitLabel, zahlungsVorgabe } from "@haben/core";
+import { deliveredPeriod, type Delivery, keepLayout, LINE_DETAIL_MAX, type UnitLabel, zahlungsVorgabe } from "@haben/core";
 import { texts } from "@haben/dokumente";
 import { and, eq, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -16,6 +16,7 @@ import type { ExternalReference } from "./external-reference.ts";
 import { insertDraft } from "./invoice-drafts.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
+import { referencesFromConfirmation } from "./order-references.ts";
 import { confirmationInvoiceOfQuote, lockQuotes } from "./quote-billing.ts";
 import { LineDetailError } from "./quote-line-details.ts";
 
@@ -150,11 +151,6 @@ function linesWithDetails<L extends { position: number; detail?: string }>(lines
 }
 
 /**
- * Das Angebot der Bestätigung sperren und prüfen, dass es nicht schon am Angebot abgerechnet wird: Rechnung aus dem Angebot,
- * Abschlag oder Schlussrechnung rechnen das ganze Angebot ab, eine Teilrechnung dazu rechnete doppelt.
- * ponytail: Teilrechnungen deshalb nur ohne Abschläge; verrechnen müsste sie die Schlussrechnung.
- */
-/**
  * Grund, warum das Angebot schon am Angebot oder über eine andere seiner Bestätigungen abgerechnet wird, sonst null; die Karte
  * an der Bestätigung zeigt ihn statt des Knopfs. Eine Bestätigung, die sich mit einer anderen überschneidet, ist eine neue Fassung
  * derselben Bestellung (#3182).
@@ -174,6 +170,11 @@ export async function quoteBilledProblem(quoteId: string | null, q: Db | Tx = db
   return `Das Angebot zur Auftragsbestätigung wird schon am Angebot abgerechnet${billed?.number ? ` (Rechnung ${billed.number})` : ""}; dort weiter.`;
 }
 
+/**
+ * Das Angebot der Bestätigung sperren und prüfen, dass es nicht schon am Angebot abgerechnet wird: Rechnung aus dem Angebot,
+ * Abschlag oder Schlussrechnung rechnen das ganze Angebot ab, eine Teilrechnung dazu rechnete doppelt.
+ * ponytail: Teilrechnungen deshalb nur ohne Abschläge; verrechnen müsste sie die Schlussrechnung.
+ */
 async function lockedQuote(tx: Tx, quoteId: string | null, confirmationId: string) {
   if (!quoteId) return null;
   await lockQuotes(tx, [quoteId]);
@@ -209,7 +210,8 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
     const [contact] = confirmation.contactId ? await tx.select().from(schema.contacts).where(eq(schema.contacts.id, confirmation.contactId)) : [];
     const t = texts(doc.language ?? "de");
     const lines = linesWithDetails(
-      order.filter((line) => chosen.has(line.position)),
+      // Überschrift und Zwischensumme einer nicht berechneten Position gehen auf die übrigen über (#2084)
+      keepLayout(order, (line) => chosen.has(line.position)),
       options.lineDetails ?? [],
     );
     const contactPersonId =
@@ -229,10 +231,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
       format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
       intro: quote ? mitVorlage(quote).intro : (await standardTexte("rechnung", letterheadProfileId, tx)).kopf,
       note: options.note ?? t.fromConfirmation(confirmation.number, t.date(confirmation.issueDate)),
-      buyerOrderReference: doc.references?.buyerOrder ?? "",
-      // Eigene Auftragsnummer (BT-14) der Bestätigung, sonst ihre Nummer, wie referencesFromQuote beim Angebot
-      sellerOrderReference: doc.references?.sellerOrder || confirmation.number,
-      despatchAdviceReference: "",
+      ...referencesFromConfirmation(confirmation, contact),
       taxTreatment: doc.taxTreatment ?? "regulaer",
       exemptionReason: doc.exemptionReason ?? "",
       taxDetails: quote?.taxDetails ?? doc.taxDetails ?? null,

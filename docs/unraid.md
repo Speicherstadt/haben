@@ -9,13 +9,13 @@ description: >-
 
 Haben läuft auf Unraid als drei Container aus den Vorlagen in
 [`deploy/unraid/`](https://github.com/Speicherstadt/haben/tree/main/deploy/unraid): `haben-db`, `haben` und `haben-backup`,
-mit denselben Images wie mit [Docker Compose](installation.md#docker-compose). In den Community Applications ist Haben
+mit denselben Images wie mit [Docker Compose](installation-docker.md#docker-compose). In den Community Applications ist Haben
 noch nicht; die Vorlagen holst du mit einem Befehl im Terminal.
 
 ## Voraussetzungen
 
 - Unraid mit aktiviertem Docker.
-- Für ELSTER ein Server mit Intel- oder AMD-Prozessor, siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden).
+- Für ELSTER ein Server mit Intel- oder AMD-Prozessor, siehe [ERiC einbinden](installation-eric.md#eric-einbinden).
 - Ein Reverse Proxy mit HTTPS, etwa Nginx Proxy Manager, SWAG oder Traefik aus den Community Applications, und eine
   Domain. Ohne HTTPS funktionieren Passkeys und die Installation als App nicht, und die Anmeldung ist nur unter der
   Adresse möglich, die du in `haben` einträgst.
@@ -62,7 +62,7 @@ Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#g
 
 Der Proxy leitet deine Domain an `haben` weiter: an `haben:3000`, wenn er im Netzwerk `haben` hängt, sonst an
 `IP-DES-SERVERS:3000`. Er muss Uploads bis 50 MB annehmen; die Einträge
-für Nginx Proxy Manager, Traefik und andere stehen unter [Eigener Reverse Proxy](installation.md#beispiele). Port 3000
+für Nginx Proxy Manager, Traefik und andere stehen unter [Eigener Reverse Proxy](installation-reverse-proxy.md#beispiele). Port 3000
 gibst du im Router nicht frei.
 
 ## Konto anlegen
@@ -73,7 +73,7 @@ dein Konto an; weiter geht es in [Erste Schritte](einrichtung.md).
 ## Backup
 
 `haben-backup` sichert jeden Tag nach `/mnt/user/appdata/haben/backups`, also auf denselben Server ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)). Gegen den Verlust des Servers trägst du unter **Show more settings** bei `RESTIC_REPOSITORY` ein
-zweites System ein, siehe [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system).
+zweites System ein, siehe [Repository auf einem zweiten System](installation-backup-ziel.md#repository-auf-einem-zweiten-system).
 Das Plugin Appdata Backup ersetzt das nicht: Es stoppt die Container und kopiert ihre Ordner, ohne Test-Restore.
 
 Ein Backup von Hand, etwa vor einem Update: **Docker › `haben-backup` › Console**, dort `backup.sh`.
@@ -89,9 +89,9 @@ docker run --rm -it --net haben -e PGHOST=haben-db -e PGPASSWORD='…' \
 docker start haben
 ```
 
-Was dabei passiert, steht unter [Wiederherstellen](installation-backup.md#wiederherstellen).
+Was dabei passiert, steht unter [Wiederherstellen](installation-wiederherstellen.md#wiederherstellen).
 
 ## Updates
 
 Erst ein Backup von Hand wie oben, dann unter **Docker** mit **Check for Updates** und **apply update** alle drei
-Container aktualisieren. Migrationen laufen beim Start der App, siehe [Updates](installation-backup.md#updates).
+Container aktualisieren. Migrationen laufen beim Start der App, siehe [Updates](installation-updates.md#updates).

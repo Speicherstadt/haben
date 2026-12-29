@@ -18,18 +18,20 @@ const facts = {
   invoiceId: quotes.invoiceId,
   validUntil: quotes.validUntil,
   replacedBy: replacedBySql,
+  recurringId: quoteFollowUpColumns.recurringId,
   followUpInvoice: quoteFollowUpColumns.invoice,
   followUpConfirmation: quoteFollowUpColumns.orderConfirmation,
 };
 
 type Facts = Pick<typeof quotes.$inferSelect, "status" | "decision" | "invoiceId" | "validUntil"> & {
   replacedBy: string | null;
+  recurringId: string | null;
   followUpInvoice: boolean;
   followUpConfirmation: boolean;
 };
 
 const problemOf = (quote: Facts, today: string) =>
-  quoteReminderProblem(quote, { invoice: quote.followUpInvoice, orderConfirmation: quote.followUpConfirmation }, today);
+  quoteReminderProblem(quote, { invoice: quote.followUpInvoice, orderConfirmation: quote.followUpConfirmation, recurringId: quote.recurringId }, today);
 
 /** Was gegen das Nachfassen spricht; null = in Ordnung */
 export async function quoteReminderProblemOf(quoteId: string, today: string): Promise<string | null> {

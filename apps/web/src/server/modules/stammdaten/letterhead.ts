@@ -3,6 +3,7 @@ import {
   bekannteLayoutOptionen,
   designWithDefaults,
   isKapitalgesellschaft,
+  type LayoutAngabe,
   legalAsColumn,
   legalFooterIssues,
   letterheadDesignInputSchema,
@@ -121,6 +122,12 @@ export async function loadLetterhead(q: Db | Tx = db, profil?: string | null): P
   };
 }
 
+/** Was eigene Layouts über sich selbst sagen (#1472), nach ID */
+async function eigeneAngaben(tx: Tx): Promise<Map<string, LayoutAngabe>> {
+  const rows = await tx.select({ id: schema.belegLayouts.id, angabe: schema.belegLayouts.selfDescription }).from(schema.belegLayouts);
+  return new Map(rows.flatMap(({ id, angabe }) => (angabe ? [[id, angabe] as const] : [])));
+}
+
 /** Ändert ein Markenprofil, ohne Angabe das Standardprofil; was die Eingabe nicht nennt, bleibt. Farben werden groß geschrieben gespeichert */
 export async function saveDesign(actor: string, input: LetterheadDesignInput, profil?: string | null): Promise<LetterheadDesign> {
   const parsed = letterheadDesignInputSchema.safeParse(input);
@@ -132,7 +139,7 @@ export async function saveDesign(actor: string, input: LetterheadDesignInput, pr
       "footerColumns" in input && !("footerCustom" in input) ? { ...input, footerCustom: input.footerColumns !== null } : input;
     // Eine eigene Farbe gilt ab jetzt statt der des Layouts; „Wie im Layout“ schaltet sie erst ausdrücklich wieder ab
     const changes: LetterheadDesignInput = rest.accent ? { accentFromLayout: false, ...rest, accent: rest.accent.toUpperCase() } : rest;
-    const optionen = layoutOptions ? bekannteLayoutOptionen(layoutOptions) : undefined;
+    const optionen = layoutOptions ? bekannteLayoutOptionen(layoutOptions, await eigeneAngaben(tx)) : undefined;
     if (optionen) changes.layoutOptions = optionen;
     await lockFooter(tx);
     const id = profil ? await profilZumSchreiben(tx, profil) : null;

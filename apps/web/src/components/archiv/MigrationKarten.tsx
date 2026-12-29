@@ -8,6 +8,7 @@ import { Connection } from "./MigrationVerbindung.tsx";
 import { OffeneZeiten } from "./OffeneZeiten.tsx";
 import { PapierkramExportImport } from "./PapierkramExportImport.tsx";
 import { SevdeskExportImport } from "./SevdeskExportImport.tsx";
+import { SevdeskTextBlocks } from "./SevdeskTextBlocks.tsx";
 import { WebBackup } from "./WebBackup.tsx";
 import { WisoImport } from "./WisoImport.tsx";
 import { WisoAssets } from "./WisoAssets.tsx";
@@ -102,7 +103,7 @@ export function quellenSchritte(source: Source, data: MigrationData, zugang: { w
 }
 
 /**
- * Lexware Office hat zwei Wege (docs/lexoffice.md › Drei Wege): die Public API nur im Tarif XL, sonst die Sicherung aus
+ * Lexware Office hat zwei Wege (docs/lexoffice.md#drei-wege): die Public API nur im Tarif XL, sonst die Sicherung aus
  * der Web-Oberfläche. Erst die Antwort bringt die Schritte des Wegs; ohne API zeigt die Sicherung den Fortschritt der
  * hochgeladenen Teile (Schritt 2) gleich darunter.
  */
@@ -160,7 +161,7 @@ function lexofficeSchritte(data: MigrationData, weg: ApiWeg | null, onWeg: (weg:
 }
 
 /**
- * sevDesk hat zwei Wege (docs/sevdesk.md): mit API-Token Abruf, DATEV-Export über die API und Anlagen; ohne die
+ * sevDesk hat zwei Wege (docs/sevdesk-ohne-api.md): mit API-Token Abruf, DATEV-Export über die API und Anlagen; ohne die
  * Sicherung aus der Web-Oberfläche (Skript, #3629) und den DATEV-Export als ZIP. Neutral gefragt, der Tarif steht nur im Hinweis; „weiß ich
  * nicht“ führt zur API, weil sie mehr bringt und Schritt 1 sagt, wo der Token steht. Mit Token oder Abruf über die API
  * steht die Antwort fest, mit Sicherung oder übernommenem Export „ohne“.
@@ -202,7 +203,7 @@ function sevdeskSchritte(data: MigrationData, weg: ApiWeg | null, onWeg: (weg: A
       {
         key: "abruf",
         titel: "Kontakte, Rechnungen und Belege abrufen",
-        node: <ImportCard key={sevdeskImport?.id ?? "neu"} source="sevdesk" connected={Boolean(sevdeskConnection)} initial={sevdeskImport} />,
+        node: <SevdeskAbruf data={data} />,
       },
       datevExport,
     ];
@@ -215,7 +216,7 @@ function sevdeskSchritte(data: MigrationData, weg: ApiWeg | null, onWeg: (weg: A
         node: (
           <>
             <WebBackup quelle="sevdesk" />
-            {sevdeskImport && <ImportCard key={sevdeskImport.id} source="sevdesk" connected={false} initial={sevdeskImport} sicherung />}
+            {sevdeskImport && <SevdeskAbruf data={data} sicherung />}
           </>
         ),
       },
@@ -262,6 +263,25 @@ function ZugangFrage({
         {hinweis[weg ?? "offen"]}
       </p>
     </section>
+  );
+}
+
+/** Abruf aus sevDesk oder Stand der Sicherung, darunter die Kopf- und Fußtexte daraus, die warten, solange er läuft (#3775) */
+function SevdeskAbruf({ data, sicherung = false }: { data: MigrationData; sicherung?: boolean }) {
+  const { sevdeskConnection, sevdeskImport, sevdeskTextBlocks } = data;
+  const [importing, setImporting] = useState(sevdeskImport?.status === "laeuft");
+  return (
+    <>
+      <ImportCard
+        key={sevdeskImport?.id ?? "neu"}
+        source="sevdesk"
+        connected={!sicherung && Boolean(sevdeskConnection)}
+        initial={sevdeskImport}
+        onRunning={setImporting}
+        sicherung={sicherung}
+      />
+      {sevdeskTextBlocks.length > 0 && <SevdeskTextBlocks rows={sevdeskTextBlocks} importing={importing} sicherung={sicherung} />}
+    </>
   );
 }
 

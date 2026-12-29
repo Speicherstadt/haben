@@ -1,4 +1,5 @@
 import {
+  elternkonto,
   istAnlagenabgangKonto,
   istRechnungsErloesKonto,
   type Erloeswaehrung,
@@ -11,6 +12,7 @@ import { and, eq } from "drizzle-orm";
 import { jahrFehler } from "../../../lib/jahre.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { datevKostenstellenProblem, datumGesperrt, type openBooks, post, type Posting, reverseLinesIn } from "../buchhaltung/index.ts";
+import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { invoiceBookings } from "./invoice-booking-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
@@ -26,6 +28,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
     .where(and(eq(invoices.correctsId, replacedId), eq(invoices.kind, "storno"), eq(invoices.status, "final")));
   for (const { entry } of entries) {
     const lines = await tx.select().from(journalLines).where(eq(journalLines.entryId, entry.id));
+    const kontenrahmen = entry.kontenrahmen as Kontenrahmen;
     await post(tx, books, {
       date: entry.date,
       description: `Rechnungsaustausch · ${description}`,
@@ -33,7 +36,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
       sourceId: replacementId,
       reversesId: entry.id,
       lines: reverseLinesIn(
-        entry.kontenrahmen as Kontenrahmen,
+        kontenrahmen,
         books.kontenrahmen,
         lines.map((line) => ({
           account: line.account,
@@ -45,6 +48,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
           kost2: line.kost2,
           euerGruppierung: line.euerGruppierung,
         })),
+        await loadOwnAccountParents(kontenrahmen, tx),
       ),
     });
   }
@@ -117,13 +121,15 @@ async function tagDerAltbuchung(tx: Tx, company: Awaited<ReturnType<typeof openB
 async function alsAnlagenverkauf(tx: Tx, invoice: Invoice, corrects: Invoice | undefined): Promise<boolean> {
   const kennzeichen = invoice.taxDetails?.assetDisposal ?? false;
   if (!corrects) return kennzeichen;
-  const { journalEntries, journalLines } = schema;
+  const { journalEntries, journalLines, ownAccounts } = schema;
   const lines = await tx
-    .select({ account: journalLines.account, kontenrahmen: journalEntries.kontenrahmen })
+    .select({ account: journalLines.account, kontenrahmen: journalEntries.kontenrahmen, parent: ownAccounts.parentCategory })
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
+    .leftJoin(ownAccounts, and(eq(ownAccounts.kontenrahmen, journalEntries.kontenrahmen), eq(ownAccounts.account, journalLines.account)))
     .where(and(eq(journalEntries.sourceType, "invoice"), eq(journalEntries.sourceId, corrects.id)));
   if (lines.some((l) => istAnlagenabgangKonto(l.kontenrahmen as Kontenrahmen, l.account))) return true;
-  if (lines.some((l) => istRechnungsErloesKonto(l.kontenrahmen as Kontenrahmen, l.account))) return false;
+  if (lines.some((l) => istRechnungsErloesKonto(l.kontenrahmen as Kontenrahmen, elternkonto(l.kontenrahmen as Kontenrahmen, l.account, l.parent))))
+    return false;
   return kennzeichen;
 }

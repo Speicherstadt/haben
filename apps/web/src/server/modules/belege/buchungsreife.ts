@@ -39,7 +39,7 @@ import { today } from "../../today.ts";
 import { belegOhneSphaere } from "./beleg-sphaeren.ts";
 import { belegBuchungstag, leistungNochNichtAusgefuehrt, totalsOf } from "./belegbuchung.ts";
 import { betriebeVorsteuerHinweise, type BetriebeJePosition } from "./beleg-betriebe.ts";
-import { igErwerbFirmaIssues, igErwerbIssues } from "./beleg-erwerb.ts";
+import { erwerbVorWechselIssues, igErwerbFirmaIssues, igErwerbIssues } from "./beleg-erwerb.ts";
 import { taxRateDate } from "./average-rate-confirmation.ts";
 import { kursHinweis } from "./kurs.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
@@ -52,6 +52,7 @@ import { abrechnungBetragIssues, abrechnungKontierung } from "./abrechnung-buchu
 import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
 import { anlageDerKontierung, anlagenDesBelegs, anlagenZuordnungIssues } from "./anlagen-des-belegs.ts";
 import { type Belegposition, belegKategorie, ganzPrivat, istEntnahme } from "./positionen.ts";
+import { nachtragHinweise } from "./vorhandene-anlagen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
@@ -292,7 +293,8 @@ export function bookingIssueList(
 
 /** Je Anlage, was gegen ihre Abschreibung spricht (GWG-Grenze, Nutzungsdauer); mit mehreren steht der Name davor (#1469) */
 function anlagenIssues(doc: Document, positionen: readonly Belegposition[], belegNetto: Cents, tag: string): string[] {
-  const anlagen = anlagenDesBelegs(doc, positionen).filter((a) => a.positionen.length > 0);
+  // Vorhandene Anlagen prüft nachtragHinweise mit ihrem Plan
+  const anlagen = anlagenDesBelegs(doc, positionen).filter((a) => a.positionen.length > 0 && !a.asset.assetId);
   return anlagen.flatMap(({ asset, positionen: eigene }) => {
     // Eine Abrechnung über einen Zeitraum bucht die Differenz, nicht ihre Positionen (#3005)
     const net = doc.abrechnung ? belegNetto : eigene.reduce((s, p) => s + p.net, 0);
@@ -304,7 +306,7 @@ function anlagenIssues(doc: Document, positionen: readonly Belegposition[], bele
 /**
  * Teilleistungen je Monat (#2182): wie das Schema (teilleistungenProblem), dazu keine Gutschrift (sie berichtigt im
  * Zeitraum der Änderung, § 17 UStG) und keine Fremdwährung (je Teilleistung gälte der Kurs ihres Monats; Grenze,
- * docs/belege.md).
+ * docs/belege-ausland.md, Grenzen).
  */
 function teilleistungenIssue(doc: Document, foreign: boolean): string | null {
   if (!doc.teilleistungen13b) return null;
@@ -371,7 +373,8 @@ export async function pruefeBuchungsreife(
   const vollerAbzug = wirksameBetraege.every((a) => a.vorsteuerAnteil === VOLLER_ABZUG);
   if (anlagenDesBelegs(doc, positionen).some((a) => a.asset.method === "elektro") && !elektroAvailable(company.rechtsform))
     amFeld("asset", ELEKTRO_NUR_EINZELUNTERNEHMEN);
-  amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug));
+  if (buchungstag && !assetDateIssue(buchungstag)) amFeld("asset", ...(await nachtragHinweise(tx, doc, positionen, company, buchungstag)));
+  amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug), ...(await erwerbVorWechselIssues(tx, doc, company)));
   issues.push(...einfuhrumsatzsteuerProbleme(doc, amounts, positionen, vollerAbzug));
   // Gutschrift, die bereits Bezahltes erstattet (#786): nur an einer Gutschrift und nur im noch nicht gemeldeten Zeitraum
   if (doc.erstattetBezahltes) {

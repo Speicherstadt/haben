@@ -65,7 +65,7 @@ Lokal in zwei Stufen: vor dem ersten Push einmal lint, typecheck, alle Tests mit
 was die neuen Commits treffen; die volle Suite prüft die CI. Stufen und Befehle stehen unter
 [Mitwirken](https://haben.app/mitwirken.html). Die Tests leeren ihre Datenbanken; nie auf einen Server mit
 echten Daten zeigen lassen. Ohne Bun auf dem Rechner laufen dieselben Prüfungen im Dev-Container, siehe
-[Prüfungen ohne Bun auf dem Rechner](https://haben.app/entwicklung.html#prüfungen-ohne-bun-auf-dem-rechner).
+[Prüfungen ohne Bun auf dem Rechner](https://haben.app/entwicklung-umgebung.html#prüfungen-ohne-bun-auf-dem-rechner).
 
 ## Lizenz
 

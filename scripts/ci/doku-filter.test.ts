@@ -38,6 +38,7 @@ const schreibe = (cwd: string, pfad: string, inhalt: string) => {
 
 const BESTAND = {
   "docs/seite.md": "alt\n",
+  "website/astro.config.ts": "alt\n",
   "README.md": "alt\n",
   LICENSE: "alt\n",
   "src/a.ts": "alt\n",
@@ -85,6 +86,21 @@ const filterFuer = (aenderung: Aenderung, umgebung: Record<string, string> = {})
 describe("Filter des Jobs changes in ci.yml", () => {
   it("überspringt die Prüfungen bei geändertem oder neuem Markdown, docs/ und LICENSE", () => {
     expect(filterFuer({ schreiben: { "docs/seite.md": "neu\n", "docs/neu.md": "neu\n", "README.md": "neu\n", LICENSE: "neu\n" } }).code).toBe("false");
+  });
+
+  it("überspringt die Prüfungen bei der Website der Doku, die docs.yml baut und prüft", () => {
+    const ausgabe = filterFuer(
+      { schreiben: { "website/astro.config.ts": "neu\n", "website/package.json": "neu\n", "website/bun.lock": "neu\n" } },
+      { EREIGNIS: "pull_request" },
+    );
+    expect(ausgabe).toMatchObject({ code: "false", erechnung: "false", deploy: "false", migrationen: "false", bild: "false", sso: "false", webkit: "false" });
+  });
+
+  it("prüft bei Code neben der Website, bei ähnlichen Namen und bei gelöschten Dateien darin", () => {
+    expect(filterFuer({ schreiben: { "website/astro.config.ts": "neu\n", "src/a.ts": "neu\n" } }).code).toBe("true");
+    expect(filterFuer({ schreiben: { "apps/web/src/website/a.ts": "neu\n" } }).code).toBe("true");
+    expect(filterFuer({ schreiben: { "website-alt/a.ts": "neu\n" } }).code).toBe("true");
+    expect(filterFuer({ loeschen: ["website/astro.config.ts"] }).code).toBe("true");
   });
 
   it("prüft bei geändertem Code", () => {

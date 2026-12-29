@@ -13,12 +13,12 @@ hide:
 
 Hier entstehen `.env`, bei Bedarf `compose.override.yml` und die Befehle für den ersten Start. Passwörter und Schlüssel erzeugt dein Browser; sie verlassen dein Gerät nicht. Abweichungen von `compose.yml` stehen im Override.
 
-Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `main`, auch wenn du ein festes Image-Tag wählst. Für eine Installation mit Vorlagen aus dem passenden Release verwende die [Docker-Compose-Anleitung](installation.md#docker-compose).
+Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `main`, auch wenn du ein festes Image-Tag wählst. Für eine Installation mit Vorlagen aus dem passenden Release verwende die [Docker-Compose-Anleitung](installation-docker.md#docker-compose).
 
 > [!IMPORTANT]
 > **Schlüssel sichern:** Speichere `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` aus `.env` zusätzlich in deinem Passwortmanager, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
 
-<div id="cg-app" class="cg-layout">
+<div id="cg-app" class="cg-layout not-content">
   <form class="cg-panel" onsubmit="return false;">
     <fieldset class="cg-section">
       <div class="cg-section-title">1. Basis-Einrichtung</div>
@@ -130,7 +130,7 @@ Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `mai
         </label>
         <label class="cg-check">
           <input id="cg-arm64" type="checkbox">
-          <span><strong>arm64-Server (z. B. Raspberry Pi)</strong> – bindet <code>/opt/haben-x86_64</code> ein und setzt <code>ERIC_WORKER_COMMAND</code>; die Laufzeit legst du vorher nach <a href="installation-anbindungen.html#elster-auf-arm64">ELSTER auf arm64</a> an.</span>
+          <span><strong>arm64-Server (z. B. Raspberry Pi)</strong> – bindet <code>/opt/haben-x86_64</code> ein und setzt <code>ERIC_WORKER_COMMAND</code>; die Laufzeit legst du vorher nach <a href="installation-eric.html#elster-auf-arm64">ELSTER auf arm64</a> an.</span>
         </label>
       </details>
 
@@ -154,7 +154,7 @@ Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `mai
             <label for="cg-extraction-model">EXTRACTION_MODEL</label>
             <input id="cg-extraction-model" class="cg-input cg-input--mono" type="text" placeholder="qwen2.5vl:7b">
           </div>
-          <span class="cg-hint">Ollama auf dem Server muss auf der Docker-Bridge lauschen, siehe <a href="installation-anbindungen.html#den-dienst-aus-dem-container-erreichen">Den Dienst aus dem Container erreichen</a>.</span>
+          <span class="cg-hint">Ollama auf dem Server muss auf der Docker-Bridge lauschen, siehe <a href="installation-ki.html#den-dienst-aus-dem-container-erreichen">Den Dienst aus dem Container erreichen</a>.</span>
         </div>
       </details>
 
@@ -272,7 +272,7 @@ Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `mai
       <ol>
         <li>Die Startbefehle der Reihe nach auf dem Server ausführen; <code>.env</code> und gegebenenfalls <code>compose.override.yml</code> legst du nach dem <code>curl</code> in den Ordner <code>haben/</code>.</li>
         <li>Bei <code>createuser</code> zweimal das App-Passwort eingeben: <button id="cg-copy-app-pw" type="button" class="cg-btn cg-btn--sm">App-Passwort kopieren</button></li>
-        <li>Mit dem Einrichtungscode aus dem Log das <a href="einrichtung.html#konto-anlegen">Konto anlegen</a>.</li>
+        <li>Mit dem Einrichtungscode aus dem Log das <a href="einrichtung-konto.html#konto-anlegen">Konto anlegen</a>.</li>
       </ol>
     </div>
   </div>

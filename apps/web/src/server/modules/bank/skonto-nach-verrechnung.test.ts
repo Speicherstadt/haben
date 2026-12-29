@@ -4,7 +4,7 @@ import { testDatabaseUrl } from "../../test-db.ts";
 import { actor, firma, korrektur, rechnung, saldo, umgebung, umsatz } from "../auswertungen/test-korrektur-ausbuchung.ts";
 
 /*
- * Der Weg, den docs/bank.md, docs/kasse.md und CashInvoiceFields bei offener Korrektur nennen: erst verrechnen, dann die Zahlung
+ * Der Weg, den docs/bank-skonto.md, docs/kasse-rechnung.md und CashInvoiceFields bei offener Korrektur nennen: erst verrechnen, dann die Zahlung
  * mit dem Rest als Skonto buchen. Die Zahlung verteilt sich dann nach den Entgelten, die nach der Korrektur übrig sind; vor der
  * Verrechnung zugeordnet verteilte sie sich nach der vollen Rechnung.
  *

@@ -1,0 +1,1 @@
+ALTER TABLE "beleg_layouts" ADD COLUMN "self_description" jsonb;

@@ -165,12 +165,12 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
   });
 
   it("ein Beleg des Profils erscheint im Layout dieses Profils", async () => {
-    const layouts = await import("./layouts.ts");
+    const setzen = await import("./layout-setzen.ts");
     const id = await markenprofile.markenprofilAnlegen(actor, profil());
     await sql`update letterhead_profiles set settings = jsonb_set(settings, '{layouts,rechnung}', '{"kind":"eingebaut","id":"atelier"}') where id = ${id}`;
 
-    expect((await layouts.mitEingebautemLayout("rechnung", await letterhead.loadLetterhead(undefined, id))).layout?.id).toBe("atelier");
-    expect((await layouts.mitEingebautemLayout("rechnung", await letterhead.loadLetterhead())).layout?.id).toBe("klar");
+    expect((await setzen.mitEingebautemLayout("rechnung", await letterhead.loadLetterhead(undefined, id))).layout?.id).toBe("atelier");
+    expect((await setzen.mitEingebautemLayout("rechnung", await letterhead.loadLetterhead())).layout?.id).toBe("klar");
   });
 
   it("wechselt das Standardprofil", async () => {

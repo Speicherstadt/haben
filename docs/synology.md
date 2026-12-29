@@ -12,7 +12,7 @@ Haben läuft auf einer Synology im Container Manager als Projekt aus einer einzi
 eine Zeile, die Adresse. Die Schlüssel erzeugt das Projekt beim ersten Start selbst, HTTPS übernimmt der Reverse Proxy von
 DSM. Für die Grundeinrichtung brauchst du keine Kommandozeile.
 
-Gestartet werden dieselben Images wie mit [Docker Compose](installation.md#docker-compose): App, Datenbank und das
+Gestartet werden dieselben Images wie mit [Docker Compose](installation-docker.md#docker-compose): App, Datenbank und das
 tägliche Backup, dazu der kurze Dienst `schluessel`, der die Schlüssel anlegt.
 
 ## Voraussetzungen
@@ -20,7 +20,7 @@ tägliche Backup, dazu der kurze Dienst `schluessel`, der die Schlüssel anlegt.
 - DSM 7.2 oder neuer mit dem Paket **Container Manager** (Paket-Zentrum). Es gibt ihn für Modelle mit Intel- oder
   AMD-Prozessor und für einige mit ARMv8, etwa DS223 und DS124.
 - Für die Übermittlung an ELSTER ein Modell mit Intel- oder AMD-Prozessor. Auf ARM läuft alles andere, ELSTER nur
-  emuliert und mit Shell, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
+  emuliert und mit Shell, siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 - Eine Adresse mit HTTPS, sonst funktionieren Passkeys und die Installation als App nicht. Am einfachsten ist ein Name bei
   Synology DDNS (`deinname.synology.me`) mit dem Zertifikat von Let's Encrypt, das DSM selbst holt und erneuert, auch
   [nur fürs Heimnetz](#nur-im-heimnetz-ohne-internet).
@@ -102,7 +102,9 @@ reichen nicht: Passkeys gehen nur unter dem Namen aus `BETTER_AUTH_URL`.
 
 Der Router leitet Port 443 an die Synology weiter (Fritzbox: **Internet › Freigaben**). Die Anmeldeseite ist dann aus dem
 Internet erreichbar. Ein Gerät im Heimnetz erreicht Haben über die öffentliche Adresse nur, wenn der Router solche
-Anfragen ins Heimnetz zurückleitet; nicht jeder kann das, dann hilft der Eintrag aus dem Weg oben zusätzlich. Ohne eigene
+Anfragen ins Heimnetz zurückleitet; nicht jeder kann das, dann hilft der Eintrag aus dem Weg oben zusätzlich.
+
+Ohne eigene
 öffentliche IPv4-Adresse (DS-Lite, bei manchen Kabelanschlüssen) geht die Freigabe über IPv4 nicht.
 
 ## Konto anlegen
@@ -112,14 +114,16 @@ Einrichtungscode. Ruf deine Adresse auf, gib den Code ein und leg dein Konto an;
 [Erste Schritte](einrichtung.md).
 
 ERiC für ELSTER lädst du unter **Einstellungen › ELSTER › ERiC** per Knopf herunter, siehe
-[ERiC einbinden](installation-anbindungen.md#eric-einbinden).
+[ERiC einbinden](installation-eric.md#eric-einbinden).
 
 ## Backup
 
 Der Container `haben-backup` sichert jeden Tag in das Volume `backups`, also auf dieselbe Synology ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)). Gegen einen Defekt der Synology hilft nur
 ein zweiter Ort: Trag im Projekt (**Projekt › haben › YAML-Konfiguration**) bei `RESTIC_REPOSITORY` ein zweites System
 ein, etwa einen S3-Speicher (dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`, bei Cloudflare R2 auch `AWS_DEFAULT_REGION`) oder einen restic REST-Server, siehe
-[Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system). SFTP braucht einen
+[Repository auf einem zweiten System](installation-backup-ziel.md#repository-auf-einem-zweiten-system).
+
+SFTP braucht einen
 eingehängten SSH-Schlüssel und damit die Kommandozeile.
 
 Ein Backup von Hand, etwa vor einem Update: **Container › `haben-backup` › Details › Terminal**, dort `backup.sh`
@@ -134,10 +138,10 @@ sudo docker compose run --rm restore latest
 sudo docker compose start app
 ```
 
-Einen älteren Stand wählst du wie unter [Wiederherstellen](installation-backup.md#wiederherstellen).
+Einen älteren Stand wählst du wie unter [Wiederherstellen](installation-wiederherstellen.md#wiederherstellen).
 
 ## Updates
 
 Erst ein Backup von Hand wie oben, dann im **Container Manager › Projekt › haben** das Projekt stoppen, unter **Image** die
 Images `tristanteu/haben`, `tristanteu/haben-db` und `tristanteu/haben-backup` aktualisieren und das Projekt wieder
-starten. Migrationen laufen beim Start der App, siehe [Updates](installation-backup.md#updates).
+starten. Migrationen laufen beim Start der App, siehe [Updates](installation-updates.md#updates).

@@ -12,7 +12,7 @@ import {
 import type { Asset } from "./assets.ts";
 
 /*
- * Regeln für Abschreibung und Privatnutzung beim Anlegen und Ändern einer Anlage (docs/anlagen.md).
+ * Regeln für Abschreibung und Privatnutzung beim Anlegen und Ändern einer Anlage (docs/anlagen-abschreibung.md).
  * Die Rechnung selbst steht in @haben/core (afa.ts, private-use.ts).
  */
 

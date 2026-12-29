@@ -5,7 +5,7 @@ description: "Eigenes Layout für Belege von Haben in Typst schreiben oder ände
 
 # Eigene Belegvorlage für Haben
 
-Haben setzt Belege mit [Typst](https://typst.app/docs/) 0.14.2 als PDF/A-3b. Ein eigenes Layout ist eine einzelne `.typ`-Datei. Haben übergibt ihr die Daten des Belegs fertig formatiert, die Vorlage rechnet nichts: Beträge, Daten und Mengen sind Text. Die E-Rechnung (ZUGFeRD-XML) hängt Haben selbst an, eine Vorlage kann sie nicht verlieren.
+Haben setzt Belege mit [Typst](https://typst.app/docs/) 0.14.2 als PDF/A-3b. Ein eigenes Layout ist eine einzelne `.typ`-Datei. Haben übergibt ihr die Daten des Belegs fertig formatiert, die Vorlage rechnet nichts: Beträge, Daten und Mengen sind Text; nur `totalAmount` ist zusätzlich eine Zahl in Cent, für eigene QR-Codes und Links. Die E-Rechnung (ZUGFeRD-XML) hängt Haben selbst an, eine Vorlage kann sie nicht verlieren.
 
 ## Daten lesen
 
@@ -40,6 +40,7 @@ Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung
 ## Dateien und Pakete
 
 - Logo und PNG- oder JPEG-Briefpapier liegen beim Setzen neben der Vorlage; ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). PDF-Briefpapier liegt nicht neben der Vorlage und fehlt in `d.background`, denn Haben unterlegt es nach dem Setzen. Lies das Logo mit `image(d.logo, alt: d.author)`, nie mit festem Namen; der Alternativtext nennt die Firma für Screenreader.
+- Im Angebot liegen auch die Bilder der Artikel daneben; an der Position steht der Dateiname in `image` (fehlt ohne). Setze sie mit fester Höchstgröße, sonst sprengt ein Hochformat das Blatt: `image(l.image, alt: l.description, width: 40mm, height: 30mm, fit: "contain")`.
 - Andere Dateien gibt es nicht, und Typst liest nichts außerhalb des Ordners der Vorlage.
 - Pakete (`#import "@preview/name:1.2.3"`) nur mit fester Version. Haben fragt beim Hochladen nach, lädt sie nach der Bestätigung einmal und setzt danach ohne Netz. Ohne Paket ist ein Layout einfacher zu prüfen; ein zur Laufzeit zusammengesetzter Paketname scheitert.
 - Ein Lauf darf höchstens 5 Sekunden dauern, sonst bricht Haben ihn ab.
@@ -92,9 +93,37 @@ Die Prüfung findet nur Offensichtliches. Für ein eigenes Layout übernimmt Hab
 #if d.legal != none { text(7pt, d.legal) }
 ```
 
+## Optionen und Stellen des Logos
+
+Ein Layout kann Optionen anbieten und sagen, an welchen Stellen es das Logo setzt. Beides ist freiwillig und steht als Metadaten mit dem Label `<haben-layout>` genau einmal im Dokument, nach `#let d = …`:
+
+```typst
+#metadata((
+  logo: ("links", "rechts"),
+  optionen: (
+    (id: "fuss", name: "Fuß", werte: ((id: "unten", name: "Unten"), (id: "seite", name: "Seitlich"))),
+    (id: "kerndaten", name: "Kerndaten", werte: (
+      (id: "liste", name: "Liste"),
+      (id: "breit", name: "Zweispaltig", wenn: (fuss: ("unten",))),
+    )),
+  ),
+)) <haben-layout>
+
+#let wahl = d.look.at("options", default: (:))
+#let fuss = wahl.at("fuss", default: "unten")
+```
+
+- **`logo`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen sind neben der Vorschau ausgegraut, in den Einstellungen erst, wenn sie auf keinem Beleg mehr gehen. Ist eine davon gespeichert, bekommt das Layout in `look.logoPosition` und `look.logoLeft` die erste aus der Liste. Ohne `logo` gehen alle.
+- **`optionen`:** höchstens 3, je mit `id`, `name` und bis zu 3 `werte`. Die Gestaltung zeigt die Namen; die gewählte `id` steht in `look.options`. Ohne Wahl, oder wenn der gewählte Wert fehlt oder nicht wählbar ist, gilt der erste wählbare.
+- **`wenn`** an einem Wert: Er ist nur wählbar, solange eine Option davor einen der genannten Werte hat. Ist kein Wert einer Option wählbar, fehlt sie in `look.options`.
+- **`logo`** an einem Wert ersetzt `logo` des Layouts, solange der Wert gilt.
+- IDs haben bis zu 64 Zeichen aus kleinen Buchstaben a bis z, Ziffern, „-“ und „_“, vorn ein Buchstabe oder eine Ziffer. Jede Option hat eine eigene ID, jeder Wert eine eigene innerhalb seiner Option. Eine Option heißt mit höchstens 40 Zeichen, ein Wert mit höchstens 24: Er steht auf einem Knopf.
+- Lies jede Option mit `default` wie oben: In den Beispieldaten und beim Prüfen ist `look.options` leer.
+- Die Angabe darf nicht von den Daten des Belegs abhängen. Haben liest sie beim Hochladen aus dem ersten Beispiel und prüft nur ihre Form, nicht, ob sich das Layout daran hält. Setze deshalb selbst jeden Wert zur Probe.
+
 ## Prüfen
 
-Haben bietet unter Einstellungen › Beleggestaltung › Layouts die eingebauten Layouts in jeder Variante als Grundlage und die Beispieldaten zum Herunterladen an. Liest die Vorlage Optionen, stehen sie in der Datei fest als `#let optionen = (…)`, denn ein eigenes Layout bekommt `look.options` leer. Die Beispieldaten sind eine Liste aus `name` und `data`; ein Beispiel daraus geht mit der Typst-CLI so (die Schriften oben gibt es frei unter der SIL Open Font License, etwa bei Google Fonts):
+Haben bietet unter Einstellungen › Beleggestaltung › Layouts die eingebauten Layouts in jeder Variante als Grundlage und die Beispieldaten zum Herunterladen an. Liest die Vorlage Optionen, stehen sie in der Datei fest als `#let optionen = (…)`, denn ein eigenes Layout bekommt in `look.options` nur Optionen, die es selbst nennt. Die Beispieldaten sind eine Liste aus `name` und `data`; ein Beispiel daraus geht mit der Typst-CLI so (die Schriften oben gibt es frei unter der SIL Open Font License, etwa bei Google Fonts):
 
 ```sh
 jq '.[0].data' beispieldaten-beleg.json > beispiel.json
@@ -143,9 +172,13 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `meta` | `object[]` | ja | ja | Angaben rechts neben der Anschrift: Nummer, Datum, Leistungsdatum, Kundennummer, Referenzen |
 | `meta[].label` | `string` | ja |  | Bezeichnung, links |
 | `meta[].value` | `string` | ja |  | Wert, rechts |
-| `meta[].group` | `"kerndaten" \| "referenz"` | ja |  | „kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (unser Auftrag, Lieferschein, Leitweg-ID …), die ein Layout gesondert setzen kann |
+| `meta[].group` | `"kerndaten" \| "referenz"` | ja |  | „kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (Vertrag, Projekt, unser Auftrag, Lieferschein, Wareneingang, Ausschreibung, Abrechnungsobjekt, Buchungsreferenz, Leitweg-ID …), die ein Layout gesondert setzen kann |
 | `payment` | `null \| string` | ja | ja | Satz zur Zahlung, etwa Fälligkeit, Skonto oder Lastschrift |
 | `qr` | `null \| string` | nein |  | GiroCode als SVG; null oder fehlt, wenn keiner gedruckt wird |
+| `paymentLink` | `null \| string` | nein |  | Zahlungslink aus den Firmendaten mit eingesetztem Betrag, etwa für link(); null oder fehlt, wenn keiner gedruckt wird |
+| `paymentLinkQr` | `null \| string` | nein |  | Zahlungslink als QR-Code (SVG); null oder fehlt wie paymentLink |
+| `paymentLinkLabel` | `null \| string` | nein |  | Beschriftung zum Zahlungslink, z. B. „Bezahlen per PayPal“; null oder fehlt ohne Zahlungslink |
+| `totalAmount` | `integer` | nein |  | Gesamtbetrag als Zahl in Cent der Währung des Belegs, wie totals.gross.value bzw. auf der Mahnung total.value: 123450 für 1.234,50 €; fehlt auf dem Lieferschein |
 | `footer` | `string[][]` | ja | ja | Spalten der Fußzeile, je Spalte die Zeilen als Text; eine leere Zeile der eigenen Fußzeile ist ein leerer Text und bleibt als Abstand stehen |
 | `footerFormatted` | `null \| object[][][]` | ja | ja | Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; eine leere Zeile ist ein Abschnitt mit leerem Text; null bei der automatischen Fußzeile |
 | `footerFormatted[][][].text` | `string` | ja |  | Text des Abschnitts |
@@ -180,7 +213,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `look.marginRight` | `number` | nein |  | Rechter Rand des Inhalts in mm von der Blattkante, wie look.marginLeft; fehlt sonst (üblich sind 20) |
 | `look.legalPosition` | `"layout" \| "spalte" \| "zeile"` | nein |  | Stelle von legal im Fuß: „spalte“ als eigene Spalte neben footer, je Angabe eine Zeile; „zeile“ als Zeile unter den Spalten; „layout“, wie es das Layout vorsieht. Eingebaute Layouts bekommen die Stelle aufgelöst, außer mit Randspalte (Elegant, Atelier): Die setzt legal immer selbst und bekommt die Wahl, wie sie ist |
 | `look.footerAlign` | `"oben" \| "unten"` | nein |  | Spalten von footer oben oder unten bündig, für alle gemeinsam; bei „unten“ stehen die letzten Zeilen auf einer Linie. Gilt auch für die Spalte aus legal; eine Randspalte, die die Spalten untereinander setzt, braucht es nicht |
-| `look.options` | `object` | nein |  | Optionen eines eingebauten Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; leer bei eigenen Layouts |
+| `look.options` | `object` | nein |  | Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe `<haben-layout>`, leer ohne |
 | `font` | `object` | ja |  | Gewählte Schrift; Familien, wie Typst sie nennt |
 | `font.regular` | `string` | ja |  | Familie für normalen Text |
 | `font.medium` | `string` | ja |  | Familie für mittelfett |
@@ -189,6 +222,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `background` | `string` | nein |  | PNG/JPEG-Dateiname neben der Vorlage; PDF-Briefpapier wird nach Typst unterlegt |
 | `draft` | `string` | nein | ja | Vermerk über jeder Seite, wenn es ein Entwurf ist, z. B. „ENTWURF“; fehlt sonst |
 | `qrPlaceholder` | `null \| string` | nein |  | Entwurf: Text im Platzhalter an der Stelle des GiroCodes; null ohne GiroCode |
+| `paymentLinkPlaceholder` | `null \| string` | nein |  | Entwurf: Text im Platzhalter an der Stelle des QR-Codes zum Zahlungslink; null ohne |
 | `labels` | `object` | ja |  | Beschriftungen in der Sprache des Belegs |
 | `labels.columns` | `object` | ja |  | Köpfe der Positionstabelle in der Sprache des Belegs |
 | `labels.columns.pos` | `string` | ja |  | Kopf der Spalte Position |
@@ -206,6 +240,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `itemNumbers` | `boolean` | ja |  | Spalte Artikelnummer zeigen |
 | `hideVatColumn` | `boolean` | nein |  | Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein |
 | `lines` | `object[]` | ja | ja | Positionen |
+| `lines[].image` | `string` | nein |  | Angebot: Dateiname des Artikelbilds neben der Vorlage, z. B. position-1.png; PNG oder JPEG, je Seite höchstens 800 Pixel, auch im Hochformat. Fehlt ohne Bild und auf allen anderen Belegen |
 | `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne |
 | `lines[].pos` | `string` | ja |  | Positionsnummer, gegliedert nummeriert z. B. „2.1“ |
 | `lines[].itemNumber` | `string` | ja |  | Artikelnummer; leer ohne |
@@ -263,8 +298,8 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `lines[].subtotal` | `object` | nein |  | Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein |
 | `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
 | `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |
-| `totals` | `null \| object` | ja | ja | Summenblock; null auf dem Lieferschein |
-| `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz |
+| `totals` | `null \| object` | ja | ja | Summenblock; null auf dem Lieferschein und beim Angebot nur mit laufenden Positionen |
+| `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution |
 | `totals.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.rows[].value` | `string` | ja |  | Wert, rechts |
 | `totals.gross` | `object` | ja |  | Gesamtbetrag |
@@ -272,7 +307,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `totals.gross.value` | `string` | ja |  | Wert, rechts |
 | `totals.included` | `null \| object` | nein |  | Bruttopreise: enthaltenes Netto und Umsatzsteuer je Satz; null bei Nettopreisen |
 | `totals.included.label` | `string` | ja |  | Überschrift, z. B. „darin enthalten“ |
-| `totals.included.rows` | `object[]` | ja |  | Enthaltenes Netto und Umsatzsteuer je Satz |
+| `totals.included.rows` | `object[]` | ja |  | Enthaltenes Netto und Umsatzsteuer je Satz, ggf. Kaution |
 | `totals.included.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.included.rows[].value` | `string` | ja |  | Wert, rechts |
 | `totals.euroTax` | `null \| object` | nein |  | Fremdwährung: Umsatzsteuer in Euro (§ 14 Abs. 4 Nr. 8 UStG); null in Euro |
@@ -280,6 +315,15 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `totals.euroTax.rows` | `object[]` | ja |  | Umsatzsteuer in Euro je Satz, bei mehreren Sätzen auch gesamt |
 | `totals.euroTax.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.euroTax.rows[].value` | `string` | ja |  | Wert, rechts |
+| `recurring` | `null \| object` | nein |  | Angebot: eigener Summenblock der laufenden Positionen, nicht Teil von totals; null oder fehlt ohne |
+| `recurring.title` | `string` | ja |  | Überschrift mit dem Intervall, z. B. „Laufende Leistungen, monatlich“ |
+| `recurring.rows` | `object[]` | ja |  | Netto und Umsatzsteuer je Satz, bei Bruttopreisen die enthaltenen Beträge |
+| `recurring.rows[].label` | `string` | ja |  | Bezeichnung, links |
+| `recurring.rows[].value` | `string` | ja |  | Wert, rechts |
+| `recurring.gross` | `object` | ja |  | Gesamtbetrag je Intervall |
+| `recurring.gross.label` | `string` | ja |  | Bezeichnung, links |
+| `recurring.gross.value` | `string` | ja |  | Wert, rechts |
+| `recurring.term` | `null \| string` | ja |  | Mindestlaufzeit und Kündigungsfrist; null ohne |
 | `taxNote` | `null \| string` | ja | ja | Feste Hinweise unter den Summen: ohne Steuerausweis (etwa Kleinunternehmer, Reverse Charge), zur Aufbewahrung privater Grundstücksleistungen und zum Anteil der Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); null ohne |
 | `intro` | `null \| string` | nein |  | Einleitung über den Positionen ohne Auszeichnungszeichen; null ohne, fehlt auf dem Lieferschein |
 | `introFormatted` | `null \| object[]` | nein |  | Einleitung mit Auszeichnungen; null ohne, fehlt auf dem Lieferschein |
@@ -360,9 +404,13 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `meta` | `object[]` | ja | ja | Angaben rechts neben der Anschrift: Nummer, Datum, Leistungsdatum, Kundennummer, Referenzen |
 | `meta[].label` | `string` | ja |  | Bezeichnung, links |
 | `meta[].value` | `string` | ja |  | Wert, rechts |
-| `meta[].group` | `"kerndaten" \| "referenz"` | ja |  | „kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (unser Auftrag, Lieferschein, Leitweg-ID …), die ein Layout gesondert setzen kann |
+| `meta[].group` | `"kerndaten" \| "referenz"` | ja |  | „kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (Vertrag, Projekt, unser Auftrag, Lieferschein, Wareneingang, Ausschreibung, Abrechnungsobjekt, Buchungsreferenz, Leitweg-ID …), die ein Layout gesondert setzen kann |
 | `payment` | `null \| string` | ja |  | Satz zur Zahlung, etwa Fälligkeit, Skonto oder Lastschrift |
 | `qr` | `null \| string` | nein |  | GiroCode als SVG; null oder fehlt, wenn keiner gedruckt wird |
+| `paymentLink` | `null \| string` | nein |  | Zahlungslink aus den Firmendaten mit eingesetztem Betrag, etwa für link(); null oder fehlt, wenn keiner gedruckt wird |
+| `paymentLinkQr` | `null \| string` | nein |  | Zahlungslink als QR-Code (SVG); null oder fehlt wie paymentLink |
+| `paymentLinkLabel` | `null \| string` | nein |  | Beschriftung zum Zahlungslink, z. B. „Bezahlen per PayPal“; null oder fehlt ohne Zahlungslink |
+| `totalAmount` | `integer` | nein |  | Gesamtbetrag als Zahl in Cent der Währung des Belegs, wie totals.gross.value bzw. auf der Mahnung total.value: 123450 für 1.234,50 €; fehlt auf dem Lieferschein |
 | `footer` | `string[][]` | ja | ja | Spalten der Fußzeile, je Spalte die Zeilen als Text; eine leere Zeile der eigenen Fußzeile ist ein leerer Text und bleibt als Abstand stehen |
 | `footerFormatted` | `null \| object[][][]` | ja | ja | Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; eine leere Zeile ist ein Abschnitt mit leerem Text; null bei der automatischen Fußzeile |
 | `footerFormatted[][][].text` | `string` | ja |  | Text des Abschnitts |
@@ -397,7 +445,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `look.marginRight` | `number` | nein |  | Rechter Rand des Inhalts in mm von der Blattkante, wie look.marginLeft; fehlt sonst (üblich sind 20) |
 | `look.legalPosition` | `"layout" \| "spalte" \| "zeile"` | nein |  | Stelle von legal im Fuß: „spalte“ als eigene Spalte neben footer, je Angabe eine Zeile; „zeile“ als Zeile unter den Spalten; „layout“, wie es das Layout vorsieht. Eingebaute Layouts bekommen die Stelle aufgelöst, außer mit Randspalte (Elegant, Atelier): Die setzt legal immer selbst und bekommt die Wahl, wie sie ist |
 | `look.footerAlign` | `"oben" \| "unten"` | nein |  | Spalten von footer oben oder unten bündig, für alle gemeinsam; bei „unten“ stehen die letzten Zeilen auf einer Linie. Gilt auch für die Spalte aus legal; eine Randspalte, die die Spalten untereinander setzt, braucht es nicht |
-| `look.options` | `object` | nein |  | Optionen eines eingebauten Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; leer bei eigenen Layouts |
+| `look.options` | `object` | nein |  | Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe `<haben-layout>`, leer ohne |
 | `font` | `object` | ja |  | Gewählte Schrift; Familien, wie Typst sie nennt |
 | `font.regular` | `string` | ja |  | Familie für normalen Text |
 | `font.medium` | `string` | ja |  | Familie für mittelfett |
@@ -406,6 +454,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `background` | `string` | nein |  | PNG/JPEG-Dateiname neben der Vorlage; PDF-Briefpapier wird nach Typst unterlegt |
 | `draft` | `string` | nein | ja | Vermerk über jeder Seite, wenn es ein Entwurf ist, z. B. „ENTWURF“; fehlt sonst |
 | `qrPlaceholder` | `null \| string` | nein |  | Entwurf: Text im Platzhalter an der Stelle des GiroCodes; null ohne GiroCode |
+| `paymentLinkPlaceholder` | `null \| string` | nein |  | Entwurf: Text im Platzhalter an der Stelle des QR-Codes zum Zahlungslink; null ohne |
 | `salutation` | `string` | ja |  | „Sehr geehrte Damen und Herren,“, wenn die Zeile darunter ohne Leerraum mit Text beginnt; sonst leer, jede Anrede steht dann in intro |
 | `intro` | `string` | ja | ja | Einleitung ohne Auszeichnungszeichen |
 | `introFormatted` | `object[]` | ja | ja | Einleitung mit Auszeichnungen |
@@ -428,7 +477,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `introBlocks[].items[].runs[].bold` | `boolean` | ja |  | fett |
 | `introBlocks[].items[].runs[].italic` | `boolean` | ja |  | kursiv |
 | `introBlocks[].items[].runs[].underline` | `boolean` | ja |  | unterstrichen |
-| `invoices` | `object[]` | ja | ja | Gemahnte Rechnungen |
+| `invoices` | `object[]` | ja | ja | Gemahnte Rechnungen; bei einer Ratenzahlung je fehlender Rate eine Zeile, die Rate steht hinter der Rechnungsnummer |
 | `invoices[].number` | `string` | ja |  | Rechnungsnummer |
 | `invoices[].date` | `string` | ja |  | Rechnungsdatum |
 | `invoices[].due` | `string` | ja |  | Fällig seit |
@@ -459,13 +508,13 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `paymentHistory[].reversed` | `boolean` | ja |  | Bankzuordnung aufgehoben bzw. Bareinnahme storniert |
 | `claimDetails` | `object` | nein |  | Forderungsbestandteile aus der bestehenden Berechnung; keine neue Berechnung im Layout |
 | `claimDetails.originalAmount` | `null \| string` | ja |  | Bruttobetrag der gemahnten Rechnung; null, wenn der Aufrufer ihn nicht liefert |
-| `claimDetails.openAmount` | `string` | ja |  | Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich |
+| `claimDetails.openAmount` | `string` | ja |  | Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich, bei einer Ratenzahlung nur die fehlenden Raten |
 | `claimDetails.fee` | `null \| string` | ja |  | Angesetzte Mahngebühr nach Anrechnung auf die Pauschale; null ohne |
 | `claimDetails.flatFee` | `null \| string` | ja |  | Angesetzte Verzugspauschale; null ohne |
 | `claimDetails.interest` | `null \| string` | ja |  | Berechnete Verzugszinsen; null ohne |
 | `claimDetails.interestRate` | `null \| string` | ja |  | Jährlicher Zinssatz mit Prozentzeichen; null ohne Zinsen |
-| `claimDetails.interestDays` | `string` | ja |  | Anzahl der Zinstage |
-| `claimDetails.invoiceDueDate` | `string` | ja |  | Fälligkeit der Rechnung |
+| `claimDetails.interestDays` | `string` | ja |  | Anzahl der Zinstage, bei einer Ratenzahlung die der ersten fehlenden Rate |
+| `claimDetails.invoiceDueDate` | `string` | ja |  | Fälligkeit der Rechnung, bei einer Ratenzahlung der ersten fehlenden Rate |
 | `claimDetails.calculatedOn` | `string` | ja |  | Datum der Mahnung und Zinsberechnung |
 | `closing` | `string` | ja | ja | Schlusstext ohne Auszeichnungszeichen |
 | `closingFormatted` | `object[]` | ja | ja | Schlusstext mit Auszeichnungen |
@@ -492,7 +541,14 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 
 ### Einstellungen der Gestaltung
 
-Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr Feld aufs Blatt. Nennt das zugeordnete Layout keines der Felder, deaktiviert Haben die Einstellung, sobald sie auf keinen Beleg mehr wirkt, und sagt im Hinweis daneben, welches Layout welches Feld nicht verwendet. Wirkt sie noch auf andere Belegarten, bleibt sie an, und der Hinweis nennt die Belegarten, auf die sie nicht wirkt. Gesucht wird wie bei den Pflichtfeldern der letzte Teil des Namens im Quelltext (`look.foldMarks` → `foldMarks`); auch ein Kommentar oder eine Variable dieses Namens zählt als verwendet. Akzentfarbe und Logo bleiben immer an, denn Entgeltabrechnung und Steuerbescheinigung setzt Haben stets mit dem eingebauten Layout. „Mitte“ bei der Stelle des Logos folgt derselben Regel: Liest ein Layout nur `look.logoLeft`, steht das Logo dort rechts, und Haben graut „Mitte“ aus, sobald kein Beleg es mehr mittig setzt. Kundennummer und Fußzeile stehen in Pflichtfeldern (`meta`, `footer`) und fehlen deshalb hier.
+Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr Feld aufs Blatt.
+
+- Nennt das zugeordnete Layout keines der Felder, deaktiviert Haben die Einstellung, sobald sie auf keinen Beleg mehr wirkt, und sagt im Hinweis daneben, welches Layout welches Feld nicht verwendet.
+- Wirkt sie noch auf andere Belegarten, bleibt sie an, und der Hinweis nennt die Belegarten, auf die sie nicht wirkt.
+- Gesucht wird wie bei den Pflichtfeldern der letzte Teil des Namens im Quelltext (`look.foldMarks` → `foldMarks`); auch ein Kommentar oder eine Variable dieses Namens zählt als verwendet.
+- Akzentfarbe und Logo bleiben immer an, denn Entgeltabrechnung und Steuerbescheinigung setzt Haben stets mit dem eingebauten Layout.
+- „Mitte“ bei der Stelle des Logos folgt der Regel aus den ersten beiden Punkten: Liest ein Layout nur `look.logoLeft`, steht das Logo dort rechts, und Haben graut „Mitte“ aus, sobald kein Beleg es mehr mittig setzt. Nennt das Layout seine Stellen selbst (`<haben-layout>`), gelten diese.
+- Kundennummer und Fußzeile stehen in Pflichtfeldern (`meta`, `footer`) und fehlen deshalb hier.
 
 | Einstellung | Feld | Belegarten |
 | --- | --- | --- |
@@ -504,6 +560,7 @@ Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr
 | Stelle des Logos „Mitte“ | `look.logoPosition` | alle |
 | Falz- und Lochmarken | `look.foldMarks` | alle |
 | GiroCode | `qr` | Rechnung, Storno und Korrektur; Mahnung |
+| Zahlungslink | `paymentLink` oder `paymentLinkQr` | Rechnung, Storno und Korrektur; Mahnung |
 | Artikelnummer | `itemNumbers` | Rechnung, Storno und Korrektur; Angebot; Auftragsbestätigung; Lieferschein |
 | Spalte USt je Position | `hideVatColumn` | Rechnung, Storno und Korrektur; Angebot; Auftragsbestätigung |
 | Briefpapier | `background` | alle |

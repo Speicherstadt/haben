@@ -9,6 +9,7 @@ import {
   VERMERK,
   vermerkKonten,
 } from "./bilanzvermerke.ts";
+import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { abschluss } from "./hgb.ts";
 import { hinterlegungBilanz } from "./hinterlegung.ts";
 import type { Kontenrahmen } from "./posting.ts";
@@ -95,6 +96,74 @@ describe.each(["SKR03", "SKR04"] as const)("Bilanzvermerke %s", (kr: Kontenrahme
     expect(oktober.find((z) => z.account === k.forderungen)?.grund).toContain("bis zum 30.09.2027 fällig");
     expect(zeilen.some((z) => z.account === k.ausleihung)).toBe(false);
   });
+
+  it("Darlehen in Haben: Das Konto nennt nur den Vorschlag, den Teil über einem Jahr trägt die Nutzerin zum Stichtag ein (#325)", () => {
+    const darlehen = [
+      { account: k.darlehen, name: "Hausbank", bestand: 600_000 },
+      { account: k.darlehenKurz, name: "Kontokorrentkredit", bestand: 120_000 },
+    ];
+    const zeilen = restlaufzeitZeilen(kr, "2025-12-31", report, { forderungen: 0, verbindlichkeiten: 0 }, darlehen);
+    const zeile = (account: string) => zeilen.find((z) => z.account === account)!;
+    expect(zeile(k.darlehen)).toMatchObject({ eingabe: true, vorschlag: 600_000, betrag: 600_000, art: "verbindlichkeit" });
+    expect(zeile(k.darlehen).grund).toMatch(/„Hausbank“ \(6\.000,00\s€\)/);
+    expect(zeile(k.darlehen).grund).toContain("nach dem 31.12.2026 fällig");
+    expect(zeile(k.darlehenKurz)).toMatchObject({ eingabe: true, vorschlag: 0 });
+    // Wo der ganze Betrag vorbelegt ist, sagt der Grund, dass das bei Raten zu viel ist
+    expect(zeile(k.darlehen).grund).toContain("Vorgeschlagen ist der ganze Betrag, bei Ratenzahlung ist das zu viel.");
+    expect(zeile(k.darlehenKurz).grund).not.toContain("Vorgeschlagen");
+    // Ohne Darlehen in Haben bleibt ein Konto mit Restlaufzeit im Namen fest
+    expect(zeile(k.forderungGes)).toMatchObject({ eingabe: false, vorschlag: 100_000 });
+
+    // 4.800 € der 6.000 € sind im Folgejahr fällig: Die Aufteilung ändert den Ausweis, nicht die Schuld
+    const angaben = zeilen.filter((z) => z.eingabe).map((z) => ({ account: z.account, betrag: z.betrag, ueber1Jahr: z.account === k.darlehen ? 120_000 : 0 }));
+    const { stand, ueber1Jahr } = restlaufzeitAbgleich(zeilen, angaben);
+    expect(stand).toBe("bestaetigt");
+    const vermerke = bilanzVermerke(vermerkKonten(kr, report), ueber1Jahr);
+    expect(vermerke.find((v) => v.label === VERMERK.verbindlichkeitenUeber1Jahr)?.betrag).toBe(120_000);
+    expect(vermerke.find((v) => v.label === VERMERK.verbindlichkeitenBis1Jahr)?.betrag).toBe(1_180_000);
+    // Eine Bestätigung von vorher kennt das Konto des Darlehens nicht: neu bestätigen
+    expect(
+      restlaufzeitAbgleich(
+        zeilen,
+        angaben.filter((a) => a.account !== k.darlehen),
+      ).stand,
+    ).toBe("geaendert");
+  });
+
+  it("ein abbezahltes Darlehen verlangt keine Angabe, eines ohne Restlaufzeit im Konto bekommt 0 als Vorschlag (#325)", () => {
+    const { ohne } = DARLEHEN_KONTEN[kr].bank;
+    const haben = abschluss(kr, [
+      { account: k.bank, saldo: 1_300_000 },
+      { account: k.darlehen, saldo: -600_000 },
+      { account: ohne, saldo: -700_000 },
+    ]);
+    const zeilen = (darlehen: { account: string; name: string; bestand: number }[]) =>
+      restlaufzeitZeilen(kr, "2025-12-31", haben, { forderungen: 0, verbindlichkeiten: 0 }, darlehen);
+    const abbezahlt = { account: k.darlehen, name: "Altkredit", bestand: 0 };
+    // Was auf dem Konto noch steht, gehört nicht zum abbezahlten Darlehen: fest laut Kontoname, wie ohne Darlehen in Haben
+    expect(zeilen([abbezahlt])).toEqual(zeilen([]));
+    const offen = zeilen([abbezahlt, { account: k.darlehen, name: "Hausbank", bestand: 600_000 }, { account: ohne, name: "Betriebsmittel", bestand: 700_000 }]);
+    const auf = (account: string) => offen.find((z) => z.account === account)!;
+    expect(auf(k.darlehen)).toMatchObject({ eingabe: true, vorschlag: 600_000 });
+    expect(auf(k.darlehen).grund).not.toContain("Altkredit");
+    expect(auf(ohne)).toMatchObject({ eingabe: true, vorschlag: 0 });
+    expect(auf(ohne).grund).toContain("Betriebsmittel");
+  });
+
+  it.each(["bank", "sonstige"] as const)(
+    "Konto eines Darlehens im Soll (%s): Im Journal fehlt die Restschuld, keine Forderung mit Restlaufzeit (#325)",
+    (geber) => {
+      const account = DARLEHEN_KONTEN[kr][geber].bis5;
+      const soll = abschluss(kr, [
+        { account: k.bank, saldo: -80_000 },
+        { account, saldo: 80_000 },
+      ]);
+      const zeilen = restlaufzeitZeilen(kr, "2025-12-31", soll, { forderungen: 0, verbindlichkeiten: 0 }, [{ account, name: "Hausbank", bestand: null }]);
+      const zeile = zeilen.find((z) => z.account === account);
+      expect(zeile).toMatchObject({ eingabe: false, vorschlag: 0 });
+      expect(zeile?.grund).toContain("fehlt die Restschuld in der Eröffnung");
+    },
+  );
 
   it("Abgleich: fehlt, bestätigt, geändert", () => {
     const zeilen = restlaufzeitZeilen(kr, "2025-12-31", report, { forderungen: 0, verbindlichkeiten: 0 });

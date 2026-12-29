@@ -1,5 +1,7 @@
 import {
   bilanzVermerke,
+  darlehenAbgleich,
+  darlehenAbgleichText,
   ebilanzRestlaufzeiten,
   gewinnermittlungImJahr,
   restlaufzeitAbgleich,
@@ -23,6 +25,8 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
+import { openPositions } from "../auswertungen/index.ts";
+import { loansAt } from "../bank/index.ts";
 import { accountName } from "../buchhaltung/index.ts";
 import { advanceReceivablesAt } from "../rechnungen/index.ts";
 import { jahresBilanzen } from "./bilanzen.ts";
@@ -31,7 +35,8 @@ import { jahresBilanzen } from "./bilanzen.ts";
  * Restlaufzeiten der Forderungen und Verbindlichkeiten zum 31.12. (§ 268 Abs. 4 Satz 1, Abs. 5 Satz 1 HGB) für die
  * Vermerke in Jahresabschluss, Hinterlegung und E-Bilanz. Haben schlägt sie je Konto vor (bilanzvermerke.ts in
  * @haben/core), die Nutzerin bestätigt sie; gespeichert je Jahr für den Stichtag und die Vorjahresspalte, mit Audit.
- * Ändert sich danach ein Betrag, ist die Angabe neu zu bestätigen.
+ * Ändert sich danach ein Betrag, ist die Angabe neu zu bestätigen. Ein Darlehen aus Haben wird hier aufgeteilt, nicht im
+ * Journal umgebucht: Das Gesetz verlangt den Ausweis zum Stichtag, keine andere Kontierung (#325).
  */
 
 export class RestlaufzeitError extends UserError {}
@@ -58,7 +63,8 @@ async function gespeichert(year: number): Promise<{ data: z.output<typeof gespei
  * Offene Rechnungen und Belege zum Stichtag, die erst mehr als ein Jahr danach fällig sind: ausgestellt bzw. datiert bis
  * zum Stichtag, nicht bis dahin storniert, abzüglich der bis dahin zugeordneten Zahlungen, Verrechnungen, Bareinnahmen und
  * Ausbuchungen (Skonto, Forderungsausfall, Kursdifferenz). Offen wie in den offenen Posten (lebenszyklus.ts): Eine
- * Korrekturrechnung ist ein eigener Posten mit negativem Betrag und mindert, was offen ist.
+ * Korrekturrechnung ist ein eigener Posten mit negativem Betrag und mindert, was offen ist. Ist bis zum Stichtag eine
+ * Ratenzahlung vereinbart (#4065), zählen statt der Fälligkeit der Rechnung die Termine der Raten.
  */
 async function spaetFaellig(stichtag: string): Promise<SpaetFaellig> {
   const grenze = stichtagVerschoben(stichtag, 1);
@@ -73,12 +79,14 @@ async function spaetFaellig(stichtag: string): Promise<SpaetFaellig> {
         ${spalte === "invoice_id" ? sql`union all select c.amount from cash_entries c where c.invoice_id = ${id} and c.date <= ${stichtag}` : sql``}
         ${spalte === "invoice_id" ? sql`union all select v.amount from invoice_settlements v where v.invoice_id = ${id} and v.date <= ${stichtag}` : sql``}
       ) z), 0)`;
+  const raten = await spaeteRaten(stichtag, grenze);
+  const gesondert = [...advances.invoiceIds, ...raten.invoiceIds];
   const [row] = await db.execute<{ forderungen: string; verbindlichkeiten: string }>(sql`
     select
       (select greatest(coalesce(sum(case when i.kind = 'korrektur' then least(o.offen, 0) else greatest(o.offen, 0) end), 0), 0)
          from invoices i cross join lateral (select i.gross - ${erledigt("invoice_id", sql.raw("i.id"))} as offen) o
         where i.status = 'final' and i.kind in ('rechnung', 'korrektur') and i.issue_date <= ${stichtag} and i.due_date > ${grenze}
-          ${advances.invoiceIds.length ? sql`and i.id not in ${advances.invoiceIds}` : sql``}
+          ${gesondert.length ? sql`and i.id not in ${gesondert}` : sql``}
           and not exists (select 1 from invoices s where s.corrects_id = i.id and s.kind = 'storno' and s.status = 'final' and s.issue_date <= ${stichtag})
       ) as forderungen,
       (select coalesce(sum(greatest(d.gross + ${erledigt("document_id", sql.raw("d.id"))}, 0)), 0)
@@ -89,9 +97,19 @@ async function spaetFaellig(stichtag: string): Promise<SpaetFaellig> {
   // Neue Anforderungen sind vor Leistung unbilanziert. Ein Papierstorno nimmt einen realisierten Schlussrest nicht
   // zurück; der gemeinsame Leser erhält damalige Fälligkeit und Zahlungen über die gespeicherte Ersatzkette.
   const neueForderungen = advances.positions
-    .filter((p) => (p.kind === "receivable" || p.kind === "unbilled") && p.dueDate > grenze)
+    .filter((p) => (p.kind === "receivable" || p.kind === "unbilled") && !raten.invoiceIds.includes(p.id) && p.dueDate > grenze)
     .reduce((sum, p) => sum + p.open, 0);
-  return { forderungen: Math.max(0, Number(row?.forderungen ?? 0) + neueForderungen), verbindlichkeiten: Number(row?.verbindlichkeiten ?? 0) };
+  return { forderungen: Math.max(0, Number(row?.forderungen ?? 0) + neueForderungen + raten.betrag), verbindlichkeiten: Number(row?.verbindlichkeiten ?? 0) };
+}
+
+/** Rechnungen mit einer bis zum Stichtag vereinbarten Ratenzahlung und was davon erst nach der Grenze fällig ist */
+async function spaeteRaten(stichtag: string, grenze: string): Promise<{ invoiceIds: string[]; betrag: Cents }> {
+  const { receivables } = await openPositions(stichtag, { bis: stichtag });
+  const raten = receivables.filter((p) => p.rate);
+  return {
+    invoiceIds: [...new Set(raten.map((p) => p.id))],
+    betrag: raten.filter((p) => p.dueDate > grenze).reduce((summe, p) => summe + p.open, 0),
+  };
 }
 
 interface Stichtag {
@@ -102,11 +120,21 @@ interface Stichtag {
   ueber1Jahr: Map<string, Cents>;
   /** Gespeicherte Angabe je Konto, auch wenn sie nicht mehr passt */
   angaben: readonly RestlaufzeitAngabe[] | null;
+  /** Darlehen in Haben, die nicht zu den Salden ihrer Konten passen (#325), je Gruppe ein Satz */
+  abweichungen: string[];
 }
 
 async function stichtag(kontenrahmen: Kontenrahmen, tag: string, report: Abschluss, angaben: readonly RestlaufzeitAngabe[] | null): Promise<Stichtag> {
-  const zeilen = restlaufzeitZeilen(kontenrahmen, tag, report, await spaetFaellig(tag));
-  return { stichtag: tag, zeilen, konten: vermerkKonten(kontenrahmen, report), ...restlaufzeitAbgleich(zeilen, angaben), angaben };
+  const loans = await loansAt(tag);
+  const amKonto = loans.map((l) => ({ account: l.account, name: l.name, bestand: l.balance }));
+  const zeilen = restlaufzeitZeilen(kontenrahmen, tag, report, await spaetFaellig(tag), amKonto);
+  // Gegen die Bilanz des Stichtags: Die Vorjahresspalte kommt im ersten Jahr aus der Eröffnung, davor steht nichts im Journal
+  const abweichungen = darlehenAbgleich(
+    kontenrahmen,
+    loans.map((l) => ({ geber: l.lender, bestand: l.balance })),
+    Object.values(report.konten).flat(),
+  ).map((a) => darlehenAbgleichText(a, tag));
+  return { stichtag: tag, zeilen, konten: vermerkKonten(kontenrahmen, report), ...restlaufzeitAbgleich(zeilen, angaben), angaben, abweichungen };
 }
 
 /**
@@ -130,6 +158,8 @@ export interface RestlaufzeitBlock {
   stichtag: string;
   stand: RestlaufzeitStand;
   zeilen: (RestlaufzeitZeile & { name: string; wert: Cents })[];
+  /** Darlehen, die nicht zu den Salden ihrer Konten passen, je ein Satz */
+  abweichungen: string[];
 }
 
 export interface RestlaufzeitenAnsicht {
@@ -143,6 +173,7 @@ function block(kontenrahmen: Kontenrahmen, s: Stichtag): RestlaufzeitBlock {
   return {
     stichtag: s.stichtag,
     stand: s.stand,
+    abweichungen: s.abweichungen,
     zeilen: s.zeilen.map((z) => {
       const alt = s.angaben?.find((a) => a.account === z.account && a.betrag === z.betrag);
       return { ...z, name: accountName(kontenrahmen, z.account), wert: z.eingabe && alt ? alt.ueber1Jahr : z.vorschlag };
@@ -185,7 +216,7 @@ function pruefe(s: Stichtag, eingaben: readonly { account: string; ueber1Jahr: C
 /** Bestätigt die Restlaufzeiten des Jahres und, falls die Bilanz eine hat, der Vorjahresspalte */
 export async function saveRestlaufzeiten(actor: string, year: number, input: RestlaufzeitenInput): Promise<void> {
   const company = await loadCompany();
-  if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new RestlaufzeitError("Restlaufzeiten gibt es nur im Jahresabschluss von GmbH und UG.");
+  if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new RestlaufzeitError("Restlaufzeiten gibt es nur bei Bilanzierung.");
   const parsed = restlaufzeitenSchema.parse(input);
   const s = await stichtage(year, company.kontenrahmen);
   const data = { jahr: pruefe(s.jahr, parsed.jahr), vorjahr: s.vorjahr ? pruefe(s.vorjahr, parsed.vorjahr) : null };
@@ -199,7 +230,8 @@ export async function saveRestlaufzeiten(actor: string, year: number, input: Res
 
 const STAND_TEXT: Record<"fehlt" | "geaendert", (datum: string) => string> = {
   fehlt: (datum) => `Die Restlaufzeiten der Forderungen und Verbindlichkeiten zum ${datum} sind noch nicht bestätigt (§ 268 Abs. 4 und 5 HGB).`,
-  geaendert: (datum) => `Die Salden zum ${datum} haben sich seit der Bestätigung der Restlaufzeiten geändert; bitte neu bestätigen.`,
+  geaendert: (datum) =>
+    `Seit der Bestätigung der Restlaufzeiten zum ${datum} haben sich Salden geändert, oder ein Konto braucht jetzt eine Angabe; bitte neu bestätigen.`,
 };
 
 function mangel(s: Stichtag | null): string[] {

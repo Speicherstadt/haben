@@ -7,7 +7,7 @@ description: >-
 
 # In Mein ELSTER mit einem KI-Assistenten abgeben
 
-Ohne eigene **Hersteller-ID** ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)) gibst du im Portal **Mein ELSTER** ab. Für die Voranmeldung sind XML-Import und [Browser-Erweiterung](elster-mit-erweiterung.md) bequemer ([alle Wege](elster-abgabe.md#über-mein-elster)); der Assistent bleibt für das, was beide nicht abdecken.
+Ohne eigene **Hersteller-ID** ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)) gibst du im Portal **Mein ELSTER** ab. Für die Voranmeldung sind XML-Import und [Browser-Erweiterung](elster-mit-erweiterung.md) bequemer ([alle Wege](elster-mein-elster.md#über-mein-elster)); der Assistent bleibt für das, was beide nicht abdecken.
 
 Das Abtippen kann ein KI-Assistent übernehmen, etwa Claude Code. Er braucht dafür zwei Dinge:
 
@@ -30,7 +30,9 @@ Abgegeben wird über das offizielle Portal und mit deiner eigenen Anmeldung.
 
 ## Datenschutz
 
-- Was der Assistent liest, geht an den Anbieter des Modells, bei Claude an Anthropic. Das gilt für die Werte aus Haben wie beim [Haben-MCP](ki-assistenten.md#datenschutz) und hier zusätzlich für alles, was der Assistent in Mein ELSTER sieht: Name, Anschrift, Steuernummer, die Formularinhalte und Bildschirmfotos der Seite. Ganz lokal bleibt es nur mit einem lokalen Modell.
+- Was der Assistent liest, geht an den Anbieter des Modells, bei Claude an Anthropic.
+
+    Das gilt für die Werte aus Haben wie beim [Haben-MCP](ki-assistenten.md#datenschutz) und hier zusätzlich für alles, was der Assistent in Mein ELSTER sieht: Name, Anschrift, Steuernummer, die Formularinhalte und Bildschirmfotos der Seite. Ganz lokal bleibt es nur mit einem lokalen Modell.
 - Die Anmeldung machst du selbst im Browserfenster. Gib dem Assistenten nie Zertifikatsdatei, Passwort oder PIN.
 - Nimm ein eigenes Browserprofil nur für ELSTER, nicht dein Alltagsprofil. Sonst kann der Assistent auch alles andere sehen, wo du angemeldet bist. Das gilt für beide Wege unten.
 
@@ -38,7 +40,7 @@ Abgegeben wird über das offizielle Portal und mit deiner eigenen Anmeldung.
 
 ### Haben-MCP
 
-Zugang einschalten, Token anlegen und in Claude Code eintragen wie unter [KI-Assistenten › Einrichten](ki-assistenten.md#einrichten).
+Zugang einschalten, Token anlegen und in Claude Code eintragen wie unter [KI-Assistenten › Einrichten](ki-assistenten-einrichten.md#einrichten).
 
 ### Weg 1: Claude in Chrome
 
@@ -56,7 +58,9 @@ Sie braucht ein Claude-Abo; die übrigen Voraussetzungen stehen unter [Claude Co
 
     In einer laufenden Sitzung geht auch `/chrome`. Dort siehst du den Verbindungsstatus und wählst den Browser, falls mehrere verbunden sind.
 
-Nimm die Erweiterung zusammen mit Claude Code, nicht allein im Seitenpanel von Chrome. Allein bräuchte sie das Haben-MCP als Connector, den die Server von Anthropic aus dem Internet erreichen. Ein Haben im Heimnetz ist so nicht erreichbar, und freigeben willst du es dafür meist nicht.
+Nimm die Erweiterung zusammen mit Claude Code, nicht allein im Seitenpanel von Chrome. Allein bräuchte sie das Haben-MCP als Connector, den die Server von Anthropic aus dem Internet erreichen.
+
+Ein Haben im Heimnetz ist so nicht erreichbar, und freigeben willst du es dafür meist nicht.
 
 ### Alternative: Playwright MCP
 
@@ -74,14 +78,18 @@ Andere Browser-MCPs oder Erweiterungen, die einen Browser auf deinem Rechner ste
 
 ### Erlaubnisse
 
-Lass den Assistenten Browserklicks nicht ohne Rückfrage ausführen, also kein Modus, der alle Werkzeuge vorab erlaubt, und kein Auto-Modus. Die Regel „nicht selbst absenden“ im Prompt ist eine Anweisung, keine technische Sperre. Mit Rückfrage siehst du vor jedem Klick, was er vorhat, und lehnst einen Klick auf **Absenden** ab.
+Lass den Assistenten Browserklicks nicht ohne Rückfrage ausführen, also kein Modus, der alle Werkzeuge vorab erlaubt, und kein Auto-Modus.
 
-Bei Claude in Chrome bietet die Rückfrage an, alle Aktionen auf der Website für die Sitzung zu erlauben. Nimm das für Mein ELSTER nicht, sonst fragt er auch vor **Absenden** nicht mehr. Im Auto-Modus überspringt die Erweiterung ihre eigene Prüfung je Website.
+Die Regel „nicht selbst absenden“ im Prompt ist eine Anweisung, keine technische Sperre. Mit Rückfrage siehst du vor jedem Klick, was er vorhat, und lehnst einen Klick auf **Absenden** ab.
+
+Bei Claude in Chrome bietet die Rückfrage an, alle Aktionen auf der Website für die Sitzung zu erlauben.
+
+Nimm das für Mein ELSTER nicht, sonst fragt er auch vor **Absenden** nicht mehr. Im Auto-Modus überspringt die Erweiterung ihre eigene Prüfung je Website.
 
 ## Voranmeldung abgeben
 
-1. In Haben die Voranmeldung des Monats öffnen und die Hinweise der [Vorprüfung](umsatzsteuer.md#vorprüfung) abarbeiten, bis die Zahlen stimmen.
-2. Claude Code starten (mit Claude in Chrome: `claude --chrome`) und den Browser öffnen lassen („Öffne www.elster.de/eportal“), dann selbst anmelden. Trifft der Assistent auf die Anmeldeseite, hält er an und wartet auf dich.
+1. In Haben die Voranmeldung des Monats öffnen und die Hinweise der [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) abarbeiten, bis die Zahlen stimmen.
+2. Claude Code starten (mit Claude in Chrome: `claude --chrome`) und den Browser öffnen lassen („Öffne `www.elster.de/eportal`“), dann selbst anmelden. Trifft der Assistent auf die Anmeldeseite, hält er an und wartet auf dich.
 3. Den Prompt unten schicken, Monat anpassen.
 4. Wenn der Assistent anhält: Werte in Mein ELSTER mit der Seite in Haben vergleichen, vor allem Kz 83. Dann selbst **Absenden**.
 5. Das Übermittlungsprotokoll (PDF) herunterladen und bei deinen Unterlagen ablegen.
@@ -108,20 +116,22 @@ Ich bin im Browser schon angemeldet.
 
 ### Was die Ausfüllliste liefert
 
-`ustva_ausfuellliste` nimmt die Werte, die Haben auch senden würde: einen von Hand überschriebenen Entwurf, sonst die aktuell aus den Buchungen berechneten Kennzahlen. Ist die Voranmeldung in Haben schon gesendet oder vermerkt, liefert es die festgeschriebenen Werte mit einem Hinweis, dass eine Korrektur eine berichtigte Anmeldung braucht.
+`ustva_ausfuellliste` nimmt die Werte, die Haben auch senden würde: einen von Hand überschriebenen Entwurf, sonst die aktuell aus den Buchungen berechneten Kennzahlen.
+
+Ist die Voranmeldung in Haben schon gesendet oder vermerkt, liefert es die festgeschriebenen Werte mit einem Hinweis, dass eine Korrektur eine berichtigte Anmeldung braucht.
 
 | Feld | Inhalt |
 | --- | --- |
 | `formular`, `anmeldungszeitraum` | Name des Formulars und Monat, wie sie in Mein ELSTER heißen |
 | `faellig`, `grundlage`, `hinweis` | Fälligkeit; ob die Werte aus den Buchungen berechnet, von Hand überschrieben oder schon gesendet sind; ein Hinweis bei schon gesendeter Anmeldung oder für Kleinunternehmer |
-| `felder` | nur Kennzahlen mit Wert, die Paare nach § 13b (Kz 46/47, 84/85) nur [gemeinsam](umsatzsteuer.md#rundung-und-kz-83), in der Reihenfolge des Formulars: Kennzahl, Abschnitt, Bezeichnung und `eingabe`, der Wert zum Eintippen (Dezimalkomma, kein Tausenderpunkt, Bemessungsgrundlagen in vollen Euro). Bei einer [berichtigten Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) steht Kz 10 = 1 vorn. |
+| `felder` | nur Kennzahlen mit Wert, die Paare nach § 13b (Kz 46/47, 84/85) nur [gemeinsam](umsatzsteuer-rundung.md#rundung-und-kz-83), in der Reihenfolge des Formulars: Kennzahl, Abschnitt, Bezeichnung und `eingabe`, der Wert zum Eintippen (Dezimalkomma, kein Tausenderpunkt, Bemessungsgrundlagen in vollen Euro). Bei einer [berichtigten Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung) steht Kz 10 = 1 vorn. |
 | `zumVergleich` | was Mein ELSTER selbst rechnet: Steuer zu Kz 81 und 86 sowie Kz 83 |
-| `vorpruefung` | die offenen Hinweise der [Vorprüfung](umsatzsteuer.md#vorprüfung) |
+| `vorpruefung` | die offenen Hinweise der [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) |
 | `regeln` | die Regeln für den Assistenten: über Kennzahlen suchen, bei Unklarheit fragen, nie selbst absenden |
 
 Maßgeblich ist immer die Kennzahl. Abschnitte und Bezeichnungen folgen dem amtlichen Vordruck und können in Mein ELSTER etwas anders heißen; die Oberfläche kann sich ändern.
 
 ## Grenzen
 
-- **Die Abgabe vermerkst du selbst in Haben**, wie unter [Abgabe vermerken](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); der MCP-Zugang kann das nicht. Abgesendet wird nur von dir.
+- **Die Abgabe vermerkst du selbst in Haben**, wie unter [Abgabe vermerken](umsatzsteuer-abgeben.md#abgabe-außerhalb-von-haben-vermerken); der MCP-Zugang kann das nicht. Abgesendet wird nur von dir.
 - **Nur die Voranmeldung.** Für die Jahreserklärungen gibt es keine Ausfüllliste; das Werkzeug `jahreserklaerung` liefert nur Summen und Hinweise.

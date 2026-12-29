@@ -5,7 +5,7 @@ import { type SvLohnDaten, svLohnDaten } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
 /*
- * Ausfüllliste für das SV-Meldeportal (docs/lohn-plan.md, PR 6): je Monat die Beitragsnachweise je Einzugsstelle und je
+ * Ausfüllliste für das SV-Meldeportal (docs/lohn-sv.md): je Monat die Beitragsnachweise je Einzugsstelle und je
  * Person die DEÜV-Meldungen, gerechnet in @haben/core aus den festgeschriebenen Abrechnungen und den Stammdaten.
  * Gelesen wird nur; geschrieben werden allein die Vermerke (vermerke.ts).
  */

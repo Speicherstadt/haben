@@ -1,10 +1,11 @@
-import { BESCHAEFTIGUNGSARTEN, DARLEHENSGEBER, formatEuro, PAUSCHALE_LABEL, periodKey, recurrenceLabel } from "@haben/core";
+import { BESCHAEFTIGUNGSARTEN, DARLEHENSGEBER, formatEuro, isZmJahr, PAUSCHALE_LABEL, periodKey, recurrenceLabel } from "@haben/core";
 import type { PaletteItem, PaletteSection } from "./befehlspalette.ts";
 import { ELSTER_KIND_LABEL } from "./elster.ts";
 import { formatDate } from "./format.ts";
 import type { CommandPaletteResult } from "../server/functions/search.ts";
 
 function periodLabel(year: number, month: number): string {
+  if (isZmJahr({ year, month })) return String(year);
   return month >= 41 && month <= 44 ? `Q${month - 40} ${year}` : `${String(month).padStart(2, "0")}/${year}`;
 }
 
@@ -162,7 +163,8 @@ function buildAssetsAndCashSections(remote: CommandPaletteResult): PaletteSectio
         meta: [DARLEHENSGEBER[l.lender], l.openingDate ? formatDate(l.openingDate) : ""].filter(Boolean).join(" · "),
         amount: formatEuro(l.balance),
         icon: "bank",
-        to: "/darlehen",
+        to: "/darlehen/$id",
+        params: { id: l.id },
       }),
     ),
   ];

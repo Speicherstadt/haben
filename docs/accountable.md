@@ -7,7 +7,9 @@ description: >-
 
 # Umzug aus Accountable
 
-Accountable bietet keinen API-Zugang an (Stand November 2026). Haben liest deshalb den DATEV-Export: den Buchungsstapel, die Belege und die Verknüpfung zwischen beiden. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei Accountable anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „Accountable“ und klickst **Import starten**.
+Accountable bietet keinen API-Zugang an (Stand November 2026). Haben liest deshalb den DATEV-Export: den Buchungsstapel, die Belege und die Verknüpfung zwischen beiden.
+
+Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei Accountable anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „Accountable“ und klickst **Import starten**.
 
 > [!WARNING]
 > Der Import ist gegen echte Exporte (Stand November 2026) gebaut und damit getestet. Accountable kann Aufbau und Belegnamen ohne Ankündigung ändern. Prüfe nach dem Hochladen den Punkt „Jeder Beleg hat eine Datei“ und kündige erst, wenn der Abgleich für jedes Jahr aufgeht.
@@ -27,13 +29,17 @@ Die Datei heißt `Accountable_<Vorname>_<Nachname>_skr03_<Datum>_<Zufall>.zip`; 
 
 ## Schritt 2: Export hochladen und übernehmen
 
-<a id="was-in-der-datei-steckt"></a><a id="was-übernommen-wird"></a><a id="belegverknüpfung-außerhalb-des-imports"></a>Wähle eine oder mehrere Exportdateien und klicke **Hochladen und übernehmen**. Der Fortschritt zeigt gefundene Belege, übernommene und angekommene Dateien; fehlende Belege und private Zeilen stehen als Hinweis am Lauf. Ein Jahr wird nur einmal übernommen: Liegt dafür schon ein Buchungsstapel im Archiv, bricht der Lauf ab. Dieselbe ZIP noch einmal übernimmt nur, was fehlt.
+Wähle eine oder mehrere Exportdateien und klicke **Hochladen und übernehmen**. Der Fortschritt zeigt gefundene Belege, übernommene und angekommene Dateien; fehlende Belege und private Zeilen stehen als Hinweis am Lauf.
+
+Ein Jahr wird nur einmal übernommen: Liegt dafür schon ein Buchungsstapel im Archiv, bricht der Lauf ab. Dieselbe ZIP noch einmal übernimmt nur, was fehlt.
 
 - **Belege:** Aus jeder Ausgabe im Stapel wird ein Archivbeleg mit Datum, Brutto, Steuer, Lieferant (aus dem Buchungstext) und Datei. Ohne BU-Schlüssel gilt der Betrag als steuerfrei gebucht.
-- **Keine Belege in Haben:** Accountable bucht zahlungsbasiert; die Belege sind dort bezahlt und die Vorsteuer angemeldet. Was am Stichtag noch offen war, übernimmst du in [Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen).
+- **Keine Belege in Haben:** Accountable bucht zahlungsbasiert; die Belege sind dort bezahlt und die Vorsteuer angemeldet. Was am Stichtag noch offen war, übernimmst du in [Schritt 3](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen).
 - **Private Zeilen** (SKR03 1800 bis 1899 und 1360, SKR04 2100 bis 2199 und 1460) zählt der Import, legt dafür aber nichts an; dazu gehören auch Privatanteile, etwa am Arbeitszimmer.
-- <a id="belegnummern-sind-synthetisch"></a>**Belegnummern:** Accountable vergibt für Ausgaben keine; im Archiv stehen sie unter `TTMMJJJJ_Cent`, etwa `04112026_3841` für 38,41 €. Vergleiche deshalb Summen je Jahr und Umsatzsteuer je Monat statt Einzelposten.
-- **Buchung ohne Beleg:** Eine Buchung ohne Einzelbeleg steht als „Ohne Beleg“ im Archiv und lässt sich in der Belegansicht bestätigen ([Dateistand](umzug.md#dateistand)). Hat sie einen Beleg, dessen Datei im Export fehlt, oder meldet `Daten.xlsx` „Dokument Vorhanden“, geht das nicht: Dann gibt es einen Beleg, er hängt an einer anderen Zeile.
+- **Belegnummern:** Accountable vergibt für Ausgaben keine; im Archiv stehen sie unter `TTMMJJJJ_Cent`, etwa `04112026_3841` für 38,41 €. Vergleiche deshalb Summen je Jahr und Umsatzsteuer je Monat statt Einzelposten.
+- **Buchung ohne Beleg:** Eine Buchung ohne Einzelbeleg steht als „Ohne Beleg“ im Archiv und lässt sich in der Belegansicht bestätigen ([Dateistand](umzug-abruf.md#dateistand)).
+
+    Hat sie einen Beleg, dessen Datei im Export fehlt, oder meldet `Daten.xlsx` „Dokument Vorhanden“, geht das nicht: Dann gibt es einen Beleg, er hängt an einer anderen Zeile.
 
 ### Kategorie und Zahlungsstatus
 
@@ -46,7 +52,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | 3850, 5840 | | Zölle und Einfuhrabgaben |
 | 0420, 4280, 4930 | Büroeinrichtung, Dekoration, Büromaterial | Bürobedarf (Haben hat keine eigene für Möbel) |
 | 4288 | Miete/Nebenkosten häusliches Arbeitszimmer | Arbeitszimmer, eigene Zeile der Anlage EÜR, siehe unten |
-| 4635 | | Geschenke an Geschäftspartner über 50 €, nicht abziehbar ([Kategorien](belege.md#kategorien)) |
+| 4635 | | Geschenke an Geschäftspartner über 50 €, nicht abziehbar ([Kategorien](belege-kategorien.md)) |
 | 4670 | Öffentliche Verkehrsmittel | Reisekosten: Fahrten |
 | 4710, 6710 | | Verpackungsmaterial |
 | 4730, 6740 | | Ausgangsfrachten (Versand an Kunden) |
@@ -63,10 +69,10 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 „Nicht bezahlt“ heißt offener Posten über den Bruttobetrag. Fehlt `Daten.xlsx`, gilt jeder Beleg als bezahlt.
 
 > [!WARNING]
-> Belege mit Code 4288 landen seit #2391 in der Kategorie `arbeitszimmer` und in der Anlage EÜR unter „Aufwendungen für ein häusliches Arbeitszimmer“ (E6003101). Abziehbar ist das Arbeitszimmer nur als Mittelpunkt deiner Arbeit ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), sonst gilt die [Tagespauschale](pauschalen.md#homeoffice-tagespauschale); Haben prüft das nicht. Prüfe diese Belege und den Abzug in der EÜR.
+> Belege mit Code 4288 landen seit #2391 in der Kategorie `arbeitszimmer` und in der Anlage EÜR unter „Aufwendungen für ein häusliches Arbeitszimmer“ (E6003101). Abziehbar ist das Arbeitszimmer nur als Mittelpunkt deiner Arbeit ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), sonst gilt die [Tagespauschale](pauschalen-homeoffice.md#homeoffice-tagespauschale); Haben prüft das nicht. Prüfe diese Belege und den Abzug in der EÜR.
 
 > [!WARNING]
-> <a id="rechnungen-mit-mehreren-buchungscodes"></a>**Rechnungen mit mehreren Buchungscodes:** Verteilt Accountable eine Rechnung auf mehrere Konten, kommt sie als mehrere Zeilen ohne gemeinsame Nummer; Haben fasst sie nicht zusammen. Prüfe Zeilen mit gleichem Lieferanten und Datum, sonst fehlen Teile in Aufwand und Vorsteuer. Wer einen eigenen Exportadapter nutzt, kann sie dort zusammenfassen und über den [Belegimport](belegimport.md) übernehmen.
+> **Rechnungen mit mehreren Buchungscodes:** Verteilt Accountable eine Rechnung auf mehrere Konten, kommt sie als mehrere Zeilen ohne gemeinsame Nummer; Haben fasst sie nicht zusammen. Prüfe Zeilen mit gleichem Lieferanten und Datum, sonst fehlen Teile in Aufwand und Vorsteuer. Wer einen eigenen Exportadapter nutzt, kann sie dort zusammenfassen und über den [Belegimport](belegimport.md) übernehmen.
 
 ## Was nicht übernommen wird
 
@@ -75,14 +81,14 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | IDEA-Export für die Betriebsprüfung | Accountable, Export „IDEA“, als IDEA-Export ablegen |
 | Steuererklärungen | Accountable bzw. das Finanzamt, als PDF ablegen |
 | Ausgangsrechnungen: Der Stapel enthält keine Positionen, der Import zählt und meldet sie nur | in Haben neu schreiben oder über die Eröffnungsbuchung führen |
-| Kontakte | [CSV-Import](csv-import.md#kontakte) oder von Hand |
-| <a id="bankumsätze-kommen-aus-den-kontoauszügen"></a>Bankumsätze | bis zum [Stichtag](umzug.md#stichtag) Kontoauszüge als PDF [ablegen](umzug.md#schritt-4-exporte-ablegen), danach Abruf oder Datei ([Bank](bank.md)); wechselst du die Quelle eines Kontos, achte auf [Dubletten](bank.md#dubletten) |
+| Kontakte | [CSV-Import](csv-import-kontakte.md#kontakte) oder von Hand |
+| Bankumsätze | bis zum [Stichtag](umzug-offene-posten.md#stichtag) Kontoauszüge als PDF [ablegen](umzug-exporte.md#schritt-4-exporte-ablegen), danach Abruf oder Datei ([Bank](bank.md)); wechselst du die Quelle eines Kontos, achte auf [Dubletten](bank-dubletten.md#dubletten) |
 | Übermittelte Voranmeldungen | Protokolle ablegen |
-| Anlagenverzeichnis (`Abschreibungstabelle.xlsx` wird nur archiviert) | [Anlagen übernehmen](anlagen.md) |
+| Anlagenverzeichnis (`Abschreibungstabelle.xlsx` wird nur archiviert) | [Anlagen übernehmen](anlagen-uebernehmen.md) |
 
 ## Schritt 3 bis 5
 
-Offene Posten, Exporte und Abgleich laufen wie unter [Umzug nach Haben](umzug.md#schritt-3-offene-posten-übernehmen). Bei Accountable:
+Offene Posten, Exporte und Abgleich laufen wie beim Umzug aus jedem Programm ([offene Posten](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen), [Exporte](umzug-exporte.md#schritt-4-exporte-ablegen), [Abgleich je Jahr](umzug-abgleich.md#schritt-5-abgleich-je-jahr)). Bei Accountable:
 
 - Den Buchungsstapel aus dem Export musst du nicht noch einmal ablegen; der Abgleich findet die Buchungen an ihren Belegnummern oder am Beleglink.
 - Erlösbuchungen zählen bei „Jede Buchung mit Belegnummer findet ihren Beleg“ nicht mit, weil Accountable keine Ausgangsrechnungen exportiert.

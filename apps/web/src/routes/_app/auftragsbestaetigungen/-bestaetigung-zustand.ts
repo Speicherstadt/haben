@@ -7,22 +7,15 @@ import { newLine } from "../../../components/RecurringLines.tsx";
 import { useAbschnitte } from "../../../components/use-abschnitte.ts";
 import { parseLine, positionenFehler } from "../../../lib/editor-lines.ts";
 import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
+import { newRequestId } from "../../../lib/request-id.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { finalizeOrderConfirmation, type getNewOrderConfirmation } from "../../../server/functions/order-confirmations.ts";
+import { useUnsaved } from "../lieferscheine/-ungespeichert.ts";
 import { useQuoteSelection } from "./-bestaetigung-angebot.tsx";
 import { CONFIRMATION_ABSCHNITT_ID, CONFIRMATION_FELDER, CONFIRMATION_FORM_ID } from "./-bestaetigung-karten.tsx";
 
 export type NewConfirmation = Awaited<ReturnType<typeof getNewOrderConfirmation>>;
-
-/** Je geöffnetem Formular ein Schlüssel; getRandomValues funktioniert auch auf lokalen HTTP-Installationen. */
-function newRequestId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6]! & 15) | 64;
-  bytes[8] = (bytes[8]! & 63) | 128;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 /** Felder der direkten Bestätigung; beim Formular zum Angebot bleiben sie ungenutzt */
 function useDirectFields(direct: NewConfirmation["direct"]) {
@@ -68,7 +61,7 @@ function useDirectFields(direct: NewConfirmation["direct"]) {
 
 type DirectFields = ReturnType<typeof useDirectFields>;
 
-function directInput(fields: DirectFields, issueDate: string) {
+export function directInput(fields: DirectFields, issueDate: string) {
   return {
     contactId: fields.contactId,
     issueDate,
@@ -78,8 +71,10 @@ function directInput(fields: DirectFields, issueDate: string) {
     priceMode: fields.priceMode,
     intro: fields.intro,
     note: fields.note,
-    // confirmationPosition gibt es nur an Rechnungszeilen (#2828); das Schema der Bestätigung ist streng
-    lines: fields.parsed.map(({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, ...line }) => line),
+    // confirmationPosition gibt es nur an Rechnungszeilen (#2828), Bilder nur an Angebotszeilen (#3342); das Schema der Bestätigung ist streng
+    lines: fields.parsed.map(
+      ({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, imageSha256: _bild, hideImage: _ohneBild, ...line }) => line,
+    ),
   };
 }
 
@@ -96,9 +91,12 @@ export function useConfirmation(data: NewConfirmation) {
   const selection = useQuoteSelection(quote);
   const [issueDate, setIssueDate] = useState(data.issueDate);
   const [confirming, setConfirming] = useState(false);
+  // Nur die Eingaben: Was der Server liefert, etwa die Kundenauswahl, ändert sich auch ohne Zutun
+  const { contactId, serviceFrom, serviceTo, orderNumber, priceMode, intro, note, lines } = fields;
+  const direkt = [contactId, serviceFrom, serviceTo, orderNumber, priceMode, intro, note, lines];
+  const { changed } = useUnsaved([issueDate, direkt, selection.quantities, selection.orderNumber], busy);
   // Aus dem Angebot frühestens am Tag der Annahme, wie der Server prüft
   const minDate = quote?.decidedOn ?? ERSTES_DATUM;
-  const { contactId, serviceFrom, serviceTo, lines } = fields;
   const fehler: Record<string, string | null> = {
     contact: direct && !contactId ? "Kunde fehlt." : null,
     date: datumFehler(issueDate, minDate, LETZTES_DATUM),
@@ -119,7 +117,8 @@ export function useConfirmation(data: NewConfirmation) {
     void abschnitte.run(async () => {
       requestId.current ??= newRequestId();
       const confirmation = await finalize({ data: { requestId: requestId.current, input, selection: quote?.selection } });
-      await navigate({ to: "/auftragsbestaetigungen", search: { suche: confirmation.number } });
+      // Festgeschrieben, `geaendert` ist hier noch wahr (VerlassenNachfragen)
+      await navigate({ to: "/auftragsbestaetigungen", search: { suche: confirmation.number }, ignoreBlocker: true });
     });
   }
 
@@ -128,6 +127,7 @@ export function useConfirmation(data: NewConfirmation) {
     selection,
     busy,
     notice,
+    geaendert: changed,
     direct,
     quote,
     issueDate,

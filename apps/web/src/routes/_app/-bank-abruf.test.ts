@@ -12,9 +12,11 @@ const bank = vi.hoisted(() => ({
   fints: [] as Conn[],
   eb: [] as unknown[],
   psp: [] as unknown[],
+  vivid: [] as unknown[],
   neuLaden: () => {},
   sync: (async () => {}) as unknown as (id: string) => Promise<unknown>,
   ebSync: (async () => ({ added: 0, gaps: [], error: null })) as (id: string) => Promise<unknown>,
+  vividSync: (async () => ({ ok: true, meldung: "Vivid: 0 neue Umsätze.", hinweise: [], neu: 0 })) as (id: string) => Promise<unknown>,
   aufrufe: [] as string[],
 }));
 vi.mock("@tanstack/react-router", () => ({
@@ -45,6 +47,14 @@ vi.mock("../../server/functions/bank.ts", () => ({
   connectBank: async () => ({}),
   disconnectBank: async () => ({}),
   getEnableBanks: async () => [],
+}));
+vi.mock("../../server/functions/vivid.ts", () => ({
+  syncVivid: ({ data }: { data: string }) => {
+    bank.aufrufe.push(`vivid ${data}`);
+    return bank.vividSync(data);
+  },
+  connectVivid: async () => ({}),
+  disconnectVivid: async ({ data }: { data: string }) => bank.aufrufe.push(`vivid trennen ${data}`),
 }));
 const platzhalter = {
   DATABASE_URL: "postgres://unused@localhost/unused",
@@ -93,6 +103,7 @@ const verbindung = (id: string, bankName: string, iban: string): Conn => ({
 const daten = () => ({
   sync: { configured: true, callbackUrl: "", connections: [...bank.eb], konflikte: [] },
   fints: { configured: true, connections: bank.fints.map((c) => ({ ...c })) },
+  vivid: { connections: [...bank.vivid] },
   zahlungsdienstleister: { verbindungen: [...bank.psp], anbieter: [] },
 });
 const setze = (id: string, werte: Partial<Conn>) => {
@@ -150,6 +161,8 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   bank.eb = [];
   bank.psp = [];
+  bank.vivid = [];
+  bank.ebSync = async () => ({ added: 0, gaps: [], error: null });
   bank.aufrufe = [];
   bank.fints = [verbindung("z", "Zweitbank", "DE39500105175407324924"), verbindung("t", "Testbank", "DE02120300000000202051")];
   bank.neuLaden = () => root.render(createElement(Probe, { data: daten() }));
@@ -386,5 +399,80 @@ describe("Sperren rund um „Alle abrufen“ (#3863)", () => {
     expect(id).toBeTruthy();
     expect(html()).toMatch(/<button[^>]*disabled=""/);
     expect(html()).toContain(`aria-describedby="${id}"`);
+  });
+});
+
+describe("Vivid an der Zeile des Kontos (#2478)", () => {
+  const konto = (bankAccountId: string, name: string, ohneAbruf = false) => ({ bankAccountId, name, ohneAbruf });
+  const verbinden = async (...konten: ReturnType<typeof konto>[]) => {
+    bank.vivid = [{ id: "v", status: "aktiv", accounts: konten, lastSyncAt: null, lastError: null }];
+    await act(async () => bank.neuLaden());
+  };
+  const zugang = { art: "vivid", verbindungId: "v" } as const;
+
+  it("„Alle abrufen“ holt Vivid nach Enable Banking und vor FinTS, ein Fehler hält die übrigen nicht auf", async () => {
+    bank.eb = [{ id: "e", aspspName: "Nordbank", psuType: "business", status: "aktiv", accounts: [] }];
+    await verbinden(konto("k", "Rücklage"));
+    bank.vividSync = async () => ({ ok: false, meldung: "Rücklage: HTTP 400", hinweise: ["Rücklage: Umsätze fehlen."], neu: 0 });
+    bank.sync = async (id) => geholt(id);
+    await act(async () => abruf.alleAbrufen());
+    expect(bank.aufrufe).toEqual(["eb e", "vivid v", "fints z", "fints t"]);
+    expect(zeige()).toContain("|Vivid: Rücklage: HTTP 400|Vivid: Rücklage: Umsätze fehlen.|");
+    expect(zeige()).toContain("|Testbank, 0 neue Umsätze.|");
+  });
+
+  it.each([
+    ["„Zugang ändern“", "neu"],
+    ["„Trennen“", null],
+  ])("nach %s, solange Enable Banking noch antwortet, fragt „Alle abrufen“ nicht die alte Verbindung", async (_aktion, danach) => {
+    bank.fints = [];
+    bank.eb = [{ id: "e", aspspName: "Nordbank", psuType: "business", status: "aktiv", accounts: [] }];
+    await verbinden(konto("k", "Rücklage"));
+    const nordbank = { fertig: (_: unknown) => {} };
+    bank.ebSync = () =>
+      new Promise((fertig) => {
+        nordbank.fertig = fertig;
+      });
+    bank.vividSync = async () => ({ ok: true, meldung: "Vivid: 0 neue Umsätze.", hinweise: [], neu: 0 });
+    const lauf: Promise<void>[] = [];
+    await act(async () => {
+      lauf.push(abruf.alleAbrufen());
+    });
+    // Wie der Server: Ein neuer Schlüssel legt eine neue Verbindung an, die alte gibt es danach nicht mehr
+    bank.vivid = danach ? [{ id: danach, status: "aktiv", accounts: [konto("k", "Rücklage")], lastSyncAt: null, lastError: null }] : [];
+    await act(async () => bank.neuLaden());
+    await act(async () => {
+      nordbank.fertig({ added: 0, gaps: [], error: null });
+      await lauf[0];
+    });
+    expect(bank.aufrufe).toEqual(["eb e", ...(danach ? [`vivid ${danach}`] : [])]);
+  });
+
+  it("„Alle abrufen“ lässt eine Verbindung aus, deren Konten alle stillgelegt oder ausgeschlossen sind", async () => {
+    bank.fints = [];
+    await verbinden(konto("k", "Rücklage", true));
+    await act(async () => abruf.alleAbrufen());
+    expect(bank.aufrufe).toEqual([]);
+  });
+
+  it("„Jetzt abrufen“ meldet das Ergebnis und sperrt solange die Knöpfe von Vivid, nicht die von FinTS", async () => {
+    await verbinden(konto("k", "Rücklage"));
+    const vivid = { fertig: (_: unknown) => {} };
+    bank.vividSync = () =>
+      new Promise((fertig) => {
+        vivid.fertig = fertig;
+      });
+    expect(abruf.abrufbar(zugang)).toEqual({ geht: true, grund: null });
+    const lauf: Promise<void>[] = [];
+    await act(async () => {
+      lauf.push(abruf.abrufen(zugang));
+    });
+    expect([abruf.laeuft(zugang), abruf.abrufbar(zugang).geht, abruf.abrufbar(testbank).geht, abruf.alleGesperrt]).toEqual([true, false, true, true]);
+    await act(async () => {
+      vivid.fertig({ ok: true, meldung: "Vivid: 1 neuer Umsatz.", hinweise: [], neu: 1 });
+      await lauf[0];
+    });
+    expect([abruf.laeuft(zugang), abruf.abrufbar(zugang).geht, abruf.alleGesperrt]).toEqual([false, true, false]);
+    expect(zeige()).toBe("|Vivid: 1 neuer Umsatz.|");
   });
 });

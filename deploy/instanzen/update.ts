@@ -42,7 +42,7 @@ async function aeltereAblehnen(k: Kontext, liste: Instanz[], ziel: string, neues
   }
   if (neuer.length > 0)
     abbrechen(
-      `${ziel} ist älter als die laufende Version von ${neuer.join(", ")}; nichts geändert. Zurück auf eine ältere Version nur mit dem Backup davor (docs/installation-backup.md, „Update zurücknehmen“).`,
+      `${ziel} ist älter als die laufende Version von ${neuer.join(", ")}; nichts geändert. Zurück auf eine ältere Version nur mit dem Backup davor (docs/installation-updates.md, „Update zurücknehmen“).`,
     );
   if (unbekannt.length > 0)
     abbrechen(

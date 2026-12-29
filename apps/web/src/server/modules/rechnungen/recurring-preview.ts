@@ -1,11 +1,11 @@
 import { invoiceRecurrenceDueDate, RECURRING_DUE_DATE_ERROR } from "@haben/core";
 import { texts } from "@haben/dokumente";
 import type { z } from "zod";
+import { jeReferenz } from "../../../lib/referenzen.ts";
 import { db } from "../../db/index.ts";
 import { kontaktBankverbindung, kontaktMarkenprofil, loadCompany } from "../stammdaten/index.ts";
 import { type DocumentPreview, documentPreview, documentPreviewSchema } from "./document-preview.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
-import { referenceColumns } from "./order-references.ts";
 import { RecurringError } from "./recurring-error.ts";
 import { recurringInputSchema } from "./recurring-schema.ts";
 import { rechnungenZurVorlage } from "./recurring-termin.ts";
@@ -27,6 +27,7 @@ export const recurringPreviewSchema = documentPreviewSchema
     note: true,
     propertyRetention: true,
     groupedNumbering: true,
+    ...jeReferenz(() => true as const),
     taxTreatment: true,
     exemptionReason: true,
     taxDetails: true,
@@ -45,7 +46,6 @@ export async function recurringPreview(input: z.output<typeof recurringPreviewSc
   const rechnung = await rechnungAm(input.nextDate);
   return documentPreview({
     ...rechnung,
-    ...referenceColumns({}),
     kind: "rechnung",
     number: texts(rechnung.language).draft.mark,
     dueDate,
@@ -54,7 +54,11 @@ export async function recurringPreview(input: z.output<typeof recurringPreviewSc
     bankverbindungId: rechnung.paymentMethod === "lastschrift" ? null : await kontaktBankverbindung(db, contactId),
     letterheadProfileId: input.letterheadProfileId ?? (await kontaktMarkenprofil(db, contactId)),
     deliveryAddress: null,
-    lines: rechnung.lines.map((line) => ({ ...line, discount: null, kind: null })),
+    // Nur fürs Angebot (#4218)
+    recurrence: null,
+    minTermMonths: null,
+    noticePeriod: null,
+    lines: rechnung.lines.map((line) => ({ ...line, discount: null, kind: null, recurring: false })),
     discount: null,
     plan: [],
     variant: null,

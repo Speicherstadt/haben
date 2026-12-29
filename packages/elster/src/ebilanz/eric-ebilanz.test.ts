@@ -53,7 +53,7 @@ const TAXONOMIEN: [EbilanzTaxonomie, number][] = [
 describe.each(TAXONOMIEN)("E-Bilanz mit ERiC (Taxonomie %s, Wirtschaftsjahr %i)", (taxonomie, year) => {
   // Ohne ERiC oder ohne dessen Plugin für die Taxonomie (ERiC 44 kennt 6.10 nicht) übersprungen
   const fall = ericHome && hatJahresPlugin(ericHome, `Bilanz_${taxonomie}`) ? it : it.skip;
-  // Mit ERIC_WORKER_COMMAND auch unter QEMU (docs/entwicklung.md, „Tests mit echtem ERiC“)
+  // Mit ERIC_WORKER_COMMAND auch unter QEMU (docs/entwicklung-tests.md, „Tests mit echtem ERiC“)
   const client = ericHome ? new EricProcessClient({ ericHome, workerCommand: parseWorkerCommand(process.env.ERIC_WORKER_COMMAND) }) : null;
   const pruefe = async (input: Omit<EbilanzInput, "year" | "taxonomie" | "konten"> & { konten?: EbilanzInput["konten"] }, mitKontennachweis = true) => {
     const xml = buildEbilanzXml({ year, taxonomie, konten: kontenAus(input.werte as Record<string, number>), ...input });
@@ -78,6 +78,26 @@ describe.each(TAXONOMIEN)("E-Bilanz mit ERiC (Taxonomie %s, Wirtschaftsjahr %i)"
           [SONSTIGE]: 690_000,
         },
         bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 2_500_000 },
+        anlagen: [],
+      });
+    },
+    60_000,
+  );
+
+  fall(
+    "Gründungsjahr: Stammkapital nicht voll eingefordert, der Rest offen abgesetzt (#4172)",
+    async () => {
+      await pruefe({
+        ...basis,
+        werte: {
+          "bs.ass.currAss.cashEquiv.bank": 1_560_000,
+          "bs.eqLiab.equity.subscribed.corp": 2_500_000,
+          "bs.eqLiab.equity.subscribed.unpaidCap": 1_250_000,
+          "bs.eqLiab.equity.netIncome": 310_000,
+          [ERLOESE_19]: 1_000_000,
+          [SONSTIGE]: 690_000,
+        },
+        bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 1_250_000 },
         anlagen: [],
       });
     },

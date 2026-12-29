@@ -5,7 +5,7 @@ import { AUSSCHLUSS_HINWEIS } from "../../components/BankKontoAusschliessen.tsx"
 import { quelleText } from "../../components/ExterneQuelle.tsx";
 import { stichtagText } from "../../components/ImportKonflikt.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
-import { Status } from "../../components/Status.tsx";
+import { Status, Trait } from "../../components/Status.tsx";
 import { RHYTHMUS_LABELS } from "../../components/ZahlungsdienstleisterFormular.tsx";
 import type { KartenStatus, Kontokarte } from "../../lib/kontenkarten.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
@@ -21,7 +21,7 @@ import { grundId } from "./-verbindungen-menue.ts";
  * Verbindungen ohne Konto in der Leiste stehen mit in ihrer Gruppe, sonst ließen sie sich weder sehen noch trennen.
  */
 
-type Seite = Pick<Data, "accounts" | "sync" | "fints" | "zahlungsdienstleister" | "karten"> & {
+type Seite = Pick<Data, "accounts" | "sync" | "fints" | "vivid" | "zahlungsdienstleister" | "karten"> & {
   quellen: { accountId: string; provider: string; externalAccountId: string; cutoverDate: string | null; checkpoint: string | null; complete: boolean }[];
   gebundeneKonten: string[];
   /** Amazon-Zugang zur SP-API (#1947): mit ihm ruft die Zeile über die API ab statt nur Dateien zu nehmen */
@@ -45,9 +45,13 @@ export type Zeile = {
   ohneDatei?: boolean;
   einrichten?: string | null;
   externeQuelle?: boolean;
+  /** Holt nur Testdaten (#4175) */
+  testdaten?: boolean;
   /** Das Konto, das „Bank“ beim Öffnen zeigt */
   standard?: boolean;
 };
+
+const VIVID = "Vivid Business";
 
 /** Zeit aus der leisen Zeile der Karte („FinTS · heute 06:00“ → „heute 06:00“) */
 const zeitAus = (quelle: string) => quelle.split(" · ").slice(1).join(" · ");
@@ -55,7 +59,7 @@ const zeitAus = (quelle: string) => quelle.split(" · ").slice(1).join(" · ");
 /** Unterzeile einer Zeile, für alle Wege gleich gebaut: Bank bzw. Anbieter · Weg · Kennung, was davon bekannt ist */
 const kennungAus = (...teile: (string | null | undefined | false)[]) => teile.filter(Boolean).join(" · ");
 
-/** Unterzeile und Stand des Abrufs je Weg: Enable Banking und FinTS mit der Bank, Zahlungsdienstleister mit dem Anbieter */
+/** Unterzeile und Stand des Abrufs je Weg: Enable Banking, FinTS und Vivid mit der Bank, Zahlungsdienstleister mit dem Anbieter */
 function weg(data: Seite, karte: Kontokarte, iban: string | null, provider: string | null): { kennung: string; abruf: string } {
   const z = karte.zugang;
   const eb = z?.art === "enablebanking" ? data.sync.connections.find((c) => c.id === z.verbindungId) : undefined;
@@ -74,6 +78,7 @@ function weg(data: Seite, karte: Kontokarte, iban: string | null, provider: stri
   // Seit wann der Bankabruf das Konto füllt, davor Dateien oder FinTS (#306)
   if (eb) return { kennung: kennungAus(eb.aspspName, "Abruf", kurz), abruf: `${karte.quelle}${stichtagText(data.sync.stichtage, karte.id)}` };
   if (fints) return { kennung: kennungAus(fints.bankName, "FinTS", kurz), abruf: karte.quelle };
+  if (z?.art === "vivid") return { kennung: kennungAus(VIVID, "API", kurz), abruf: karte.quelle };
   const anbieter = provider ? (PAYMENT_PROVIDERS[provider as keyof typeof PAYMENT_PROVIDERS]?.label ?? provider) : null;
   // Amazon ruft seit #1947 über die SP-API ab; die Dateien bleiben für Zeiträume davor
   if (provider === "amazon" && data.amazon.configured) return { kennung: kennungAus(anbieter, "API", kurz), abruf: karte.quelle };
@@ -84,89 +89,147 @@ function weg(data: Seite, karte: Kontokarte, iban: string | null, provider: stri
   return { kennung: kennungAus(anbieter, ohneAbruf, kurz), abruf: karte.quelle };
 }
 
+function zeileDesKontos(data: Seite, k: Kontokarte): Zeile {
+  const konto = data.accounts.find((a) => a.id === k.id);
+  const { kennung, abruf } = weg(data, k, konto?.iban ?? null, konto?.provider ?? null);
+  return {
+    key: k.id,
+    name: k.name,
+    kontoId: k.id,
+    // Ein Privatkonto zeigt keinen Saldo; hier steht, warum (#2864)
+    kennung: kennungAus(kennung, konto?.purpose === "privat" && "Privatkonto"),
+    abruf,
+    offen: k.offen,
+    status: k.status,
+    zugang: k.zugang,
+    fehler: k.fehler,
+    ohneDatei: k.ohneDatei,
+    einrichten: k.einrichten,
+    externeQuelle: k.externeQuelle,
+    testdaten: k.testdaten,
+    standard: konto?.openByDefault ?? false,
+  };
+}
+
+/** Zeile einer Verbindung ohne Karte; sind ihre Konten stillgelegt (#2899), bleibt sie zum Trennen stehen, meldet aber nichts mehr */
+function zeileOhneKonto(
+  data: Seite,
+  konten: readonly (string | null)[],
+  weg: string,
+  zeile: Pick<Zeile, "name" | "fehler" | "status"> & Partial<Zeile> & { zugang: Zugang },
+): Zeile {
+  const stillgelegt = data.closedAccounts.some((a) => konten.includes(a.id));
+  return {
+    key: zeile.zugang.verbindungId,
+    kontoId: null,
+    kennung: `${weg} · kein Konto in Haben`,
+    abruf: "",
+    offen: 0,
+    ...zeile,
+    ...(stillgelegt && { kennung: `${weg} · Konto stillgelegt`, status: null, fehler: null }),
+  };
+}
+
+const fehlgeschlagen = (fehler: string | null): KartenStatus | null =>
+  fehler ? { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null } : null;
+
+/** Verbindungen der Banken und Zahlungsdienstleister, deren Konten keine Karte haben */
+function zeilenOhneKonto(data: Seite, gruppe: Kontokarte["gruppe"]): Zeile[] {
+  const mitKarte = new Set(data.karten.karten.map((k) => k.id));
+  const ohneKarte = (ids: readonly (string | null)[]) => !ids.some((id) => id !== null && mitKarte.has(id));
+  if (gruppe === "zahlungsdienstleister")
+    return data.zahlungsdienstleister.verbindungen
+      .filter((v) => ohneKarte([v.bankAccountId]))
+      .map((v) =>
+        zeileOhneKonto(
+          data,
+          [v.bankAccountId],
+          kennungAus(data.zahlungsdienstleister.anbieter.find((a) => a.provider === v.provider)?.name ?? v.provider, "API"),
+          {
+            name: v.name,
+            abruf: RHYTHMUS_LABELS[v.rhythmus],
+            status: fehlgeschlagen(v.lastError),
+            zugang: { art: "psp", verbindungId: v.id },
+            fehler: v.lastError,
+            testdaten: v.testdaten,
+          },
+        ),
+      );
+  const ids = (c: { accounts: readonly { bankAccountId: string }[] }) => c.accounts.map((a) => a.bankAccountId);
+  // FinTS und Vivid: Der Fehler steht nur nach einem abgelehnten Zugang an der ganzen Verbindung
+  const abgelehnt = (c: { status: string; lastError: string | null }) => (c.status === "fehler" ? (c.lastError ?? "Fehler") : null);
+  return [
+    ...data.sync.connections
+      .filter((c) => ohneKarte(ids(c)))
+      .map((c) =>
+        zeileOhneKonto(data, ids(c), "Abruf", {
+          name: c.aspspName,
+          // Wartet die Zustimmung auf die Wahl der Konten (#2168), steht sie hier, bis die Person gewählt hat
+          ...(c.status === "wahl" && { kennung: "Abruf · Konten noch nicht gewählt" }),
+          status: statusOhneKonto(c.status),
+          zugang: { art: "enablebanking", verbindungId: c.id },
+          fehler: c.status === "fehler" ? c.lastError : null,
+        }),
+      ),
+    ...data.fints.connections
+      .filter((c) => ohneKarte(ids(c)))
+      .map((c) =>
+        zeileOhneKonto(data, ids(c), "FinTS", {
+          name: c.bankName,
+          status: fehlgeschlagen(abgelehnt(c)),
+          zugang: { art: "fints", verbindungId: c.id },
+          fehler: abgelehnt(c),
+        }),
+      ),
+    ...data.vivid.connections
+      .filter((c) => ohneKarte(ids(c)))
+      .map((c) =>
+        zeileOhneKonto(data, ids(c), "API", {
+          name: VIVID,
+          status: fehlgeschlagen(abgelehnt(c)),
+          zugang: { art: "vivid", verbindungId: c.id },
+          fehler: abgelehnt(c),
+        }),
+      ),
+  ];
+}
+
 /** Zeilen einer Gruppe: die Konten, dazu die Verbindungen ohne Karte; die mit Problem oben */
 export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeile[] {
-  const konten = new Map(data.accounts.map((a) => [a.id, a]));
-  const mitKarte = new Set(data.karten.karten.map((k) => k.id));
-  const zeilen: Zeile[] = data.karten.karten
-    .filter((k) => k.gruppe === gruppe)
-    .map((k) => {
-      const konto = konten.get(k.id);
-      const { kennung, abruf } = weg(data, k, konto?.iban ?? null, konto?.provider ?? null);
-      return {
-        key: k.id,
-        name: k.name,
-        kontoId: k.id,
-        // Ein Privatkonto zeigt keinen Saldo; hier steht, warum (#2864)
-        kennung: kennungAus(kennung, konto?.purpose === "privat" && "Privatkonto"),
-        abruf,
-        offen: k.offen,
-        status: k.status,
-        zugang: k.zugang,
-        fehler: k.fehler,
-        ohneDatei: k.ohneDatei,
-        einrichten: k.einrichten,
-        externeQuelle: k.externeQuelle,
-        standard: konto?.openByDefault ?? false,
-      };
-    });
-  const ohne = (ids: (string | null)[]) => !ids.some((id) => id !== null && mitKarte.has(id));
-  // Eine Verbindung, deren Konten stillgelegt sind (#2899), bleibt zum Trennen stehen, meldet aber nichts mehr
-  const stillgelegt = new Set(data.closedAccounts.map((a) => a.id));
-  const ruht = (ids: (string | null)[], weg: string) =>
-    ids.some((id) => id !== null && stillgelegt.has(id)) ? { kennung: `${weg} · Konto stillgelegt`, status: null, fehler: null } : {};
-  const fehlgeschlagen = (fehler: string | null): KartenStatus | null =>
-    fehler ? { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null } : null;
-  if (gruppe === "banken") {
-    // Wartet die Zustimmung auf die Wahl der Konten (#2168), steht sie hier, bis die Person gewählt hat
-    for (const c of data.sync.connections.filter((c) => ohne(c.accounts.map((a) => a.bankAccountId))))
-      zeilen.push({
-        key: c.id,
-        name: c.aspspName,
-        kontoId: null,
-        kennung: c.status === "wahl" ? "Abruf · Konten noch nicht gewählt" : "Abruf · kein Konto in Haben",
-        abruf: "",
-        offen: 0,
-        status: statusOhneKonto(c.status),
-        zugang: { art: "enablebanking", verbindungId: c.id },
-        fehler: c.status === "fehler" ? c.lastError : null,
-        ...ruht(
-          c.accounts.map((a) => a.bankAccountId),
-          "Abruf",
-        ),
-      });
-    for (const c of data.fints.connections.filter((c) => ohne(c.accounts.map((a) => a.bankAccountId))))
-      zeilen.push({
-        key: c.id,
-        name: c.bankName,
-        kontoId: null,
-        kennung: "FinTS · kein Konto in Haben",
-        abruf: "",
-        offen: 0,
-        status: c.status === "fehler" ? fehlgeschlagen(c.lastError ?? "Fehler") : null,
-        zugang: { art: "fints", verbindungId: c.id },
-        fehler: c.status === "fehler" ? c.lastError : null,
-        ...ruht(
-          c.accounts.map((a) => a.bankAccountId),
-          "FinTS",
-        ),
-      });
-  } else {
-    for (const v of data.zahlungsdienstleister.verbindungen.filter((v) => ohne([v.bankAccountId])))
-      zeilen.push({
-        key: v.id,
-        name: v.name,
-        kontoId: null,
-        kennung: kennungAus(data.zahlungsdienstleister.anbieter.find((a) => a.provider === v.provider)?.name ?? v.provider, "API", "kein Konto in Haben"),
-        abruf: RHYTHMUS_LABELS[v.rhythmus],
-        offen: 0,
-        status: fehlgeschlagen(v.lastError),
-        zugang: { art: "psp", verbindungId: v.id },
-        fehler: v.lastError,
-        ...ruht([v.bankAccountId], kennungAus(data.zahlungsdienstleister.anbieter.find((a) => a.provider === v.provider)?.name ?? v.provider, "API")),
-      });
-  }
-  return nachDringlichkeit(zeilen);
+  const konten = data.karten.karten.filter((k) => k.gruppe === gruppe).map((k) => zeileDesKontos(data, k));
+  return nachDringlichkeit([...konten, ...zeilenOhneKonto(data, gruppe)]);
+}
+
+function ZeilenName({ zeile, onName, zugang }: { zeile: Zeile; onName: () => void; zugang: { disabled?: boolean; "aria-describedby"?: string } }) {
+  return (
+    <div className="verbindung-name">
+      <span className="verbindung-kachel" aria-hidden="true">
+        {zeile.name.slice(0, 1).toUpperCase()}
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <button type="button" className="link-button verbindung-link" onClick={onName} {...zugang}>
+          {zeile.name}
+        </button>
+        {zeile.testdaten && (
+          <>
+            {" "}
+            <Trait>Testdaten</Trait>
+          </>
+        )}
+        <div className="verbindung-kennung">{zeile.kennung}</div>
+        {zeile.standard && <div className="verbindung-kennung">Wird beim Öffnen von Bank gezeigt</div>}
+      </div>
+    </div>
+  );
+}
+
+function ZeilenStatus({ zeile: { status, fehler, zugang } }: { zeile: Zeile }) {
+  if (!status) return zugang ? <Status tone="ok">Aktiv</Status> : null;
+  return (
+    <Status tone={status.tone} emphasis={status.emphasis} detail={(status.text === "Fehlgeschlagen" ? fehler : status.detail) ?? undefined}>
+      {status.text}
+    </Status>
+  );
 }
 
 /** Eine Zeile; der Knopf zum Status, „Jetzt abrufen“ und `⋯` stehen am Ende */
@@ -193,32 +256,10 @@ function VerbindungsZeile({
   const beschreibung = f && grund ? grundId(f, zeile, abruf) : undefined;
   const zugang = z && abruf.zugangGesperrt(z) ? { disabled: true, "aria-describedby": beschreibung } : {};
   const ausschlussGrund = menue.find((item) => item.key === "ausschliessen")?.beschreibung;
-  const status: ReactNode = zeile.status ? (
-    <Status
-      tone={zeile.status.tone}
-      emphasis={zeile.status.emphasis}
-      detail={(zeile.status.text === "Fehlgeschlagen" ? zeile.fehler : zeile.status.detail) ?? undefined}
-    >
-      {zeile.status.text}
-    </Status>
-  ) : z ? (
-    <Status tone="ok">Aktiv</Status>
-  ) : null;
   return (
     <tr>
       <td className="spalte-konto">
-        <div className="verbindung-name">
-          <span className="verbindung-kachel" aria-hidden="true">
-            {zeile.name.slice(0, 1).toUpperCase()}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <button type="button" className="link-button verbindung-link" onClick={onName} {...zugang}>
-              {zeile.name}
-            </button>
-            <div className="verbindung-kennung">{zeile.kennung}</div>
-            {zeile.standard && <div className="verbindung-kennung">Wird beim Öffnen von Bank gezeigt</div>}
-          </div>
-        </div>
+        <ZeilenName zeile={zeile} onName={onName} zugang={zugang} />
       </td>
       <td className="spalte-abruf">
         <span className="nw">{zeile.abruf}</span>
@@ -242,7 +283,9 @@ function VerbindungsZeile({
           <span className="muted">–</span>
         )}
       </td>
-      <td className="spalte-status">{status}</td>
+      <td className="spalte-status">
+        <ZeilenStatus zeile={zeile} />
+      </td>
       <td className="spalte-aktionen">
         <div className="verbindung-aktionen">
           {zeile.kontoId && (
@@ -301,7 +344,6 @@ export function VerbindungsGruppe({
   abruf,
   menue,
   onName,
-  children,
 }: {
   titel: string;
   hinzufuegen: ReactNode;
@@ -311,7 +353,6 @@ export function VerbindungsGruppe({
   abruf: KontoAbruf;
   menue: (zeile: Zeile) => ActionMenuItem[];
   onName: (zeile: Zeile) => void;
-  children?: ReactNode;
 }) {
   const id = `gruppe-${titel.toLowerCase()}`;
   return (
@@ -344,7 +385,6 @@ export function VerbindungsGruppe({
           </tbody>
         </table>
       )}
-      {children}
     </section>
   );
 }
