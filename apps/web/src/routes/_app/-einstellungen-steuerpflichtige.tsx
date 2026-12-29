@@ -70,7 +70,7 @@ export function VorauszahlungsFelder({ haken, taxpayer }: { haken: Haken[]; taxp
   if (haken.length === 0) return null;
   return (
     <div className="form-section">
-      <div className="checkbox-hinted">
+      <div className="stack checkbox-hinted" style={{ gap: 8 }}>
         {haken.map(({ name, steuer }) => (
           <label key={name} className="checkbox">
             <input type="checkbox" name={name} defaultChecked={taxpayer[name] ?? false} aria-describedby="keine-vorauszahlungen-hint" />
