@@ -1,10 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { allowedRedirectUri } from "./oauth-redirect.ts";
-
-const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+import { actor, approve, CLAUDE, connect, headers, loadOAuthModules, pkce, register, rpc, token } from "./test-oauth.ts";
 
 describe("Redirect-URIs bei der Registrierung", () => {
   it("nimmt nur Claude per https und Loopback per http", () => {
@@ -33,14 +31,11 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
   let mcp: typeof import("./index.ts");
   let server: typeof import("./server.ts");
   let sql: postgres.Sql;
-  const actor = "test-user";
-  let ip = 0;
 
   beforeAll(async () => {
     sql = await setupTestDb();
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber')`;
-    mcp = await import("./index.ts");
-    server = await import("./server.ts");
+    ({ mcp, server } = await loadOAuthModules());
   }, 30_000);
 
   afterAll(async () => {
@@ -54,36 +49,6 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland) values (1, 'Testfirma', 'Musterstraße 1', '77815', 'Bühl', '35/123/45678', 'BW')`;
     await mcp.setMcpEnabled(actor, true);
   });
-
-  /** Jede Anfrage von einer eigenen Adresse, damit das Rate-Limit nur greift, wo es geprüft wird */
-  const headers = (extra: Record<string, string> = {}) => ({ "x-forwarded-for": `10.0.0.${++ip % 250}`, ...extra });
-
-  /** Ausgeschaltet antworten die Endpunkte mit einer schlichten 404 ohne JSON */
-  const jsonBody = (response: Response) => (response.headers.get("content-type")?.includes("json") ? response.json() : Promise.resolve({}));
-
-  async function register(body: Record<string, unknown>, from = headers()) {
-    const response = await mcp.handleRegister(
-      new Request("http://localhost:3000/api/oauth/register", {
-        method: "POST",
-        headers: { ...from, "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }),
-    );
-    return { status: response.status, body: (await jsonBody(response)) as Record<string, string> };
-  }
-
-  function token(form: Record<string, string>, extra: Record<string, string> = {}, now?: Date) {
-    return mcp
-      .handleToken(
-        new Request("http://localhost:3000/api/oauth/token", {
-          method: "POST",
-          headers: headers({ "Content-Type": "application/x-www-form-urlencoded", ...extra }),
-          body: new URLSearchParams(form).toString(),
-        }),
-        now,
-      )
-      .then(async (response) => ({ status: response.status, body: (await jsonBody(response)) as Record<string, string | number> }));
-  }
 
   it("liest bei Registrierung und Token höchstens 64 KiB, auch ohne Content-Length", async () => {
     /** Ein Body als Strom ohne Content-Length, wie bei Transfer-Encoding: chunked */
@@ -101,46 +66,6 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     // Unter der Grenze wie bisher: Die Registrierung prüft dann den Inhalt
     expect((await register({ redirect_uris: [CLAUDE] })).status).toBe(201);
   });
-
-  function rpc(bearer: string, writeTools: readonly import("./index.ts").McpWriteTool[] = []) {
-    return server.handleMcpRequest(
-      new Request("http://localhost:3000/api/mcp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${bearer}` },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-      }),
-      writeTools,
-    );
-  }
-
-  const pkce = () => {
-    const verifier = randomBytes(32).toString("base64url");
-    return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
-  };
-
-  /** Zustimmung des Inhabers; gibt den Code aus dem Rücksprung zurück */
-  async function approve(clientId: string, challenge: string, state = "xyz", extra: import("./oauth.ts").OAuthExtraScope[] = [], scope?: string) {
-    const url = new URL(
-      await mcp.decideAuthorization(
-        { response_type: "code", client_id: clientId, redirect_uri: CLAUDE, state, scope, code_challenge: challenge, code_challenge_method: "S256" },
-        { id: actor, signedInAt: new Date() },
-        true,
-        extra,
-      ),
-    );
-    expect(url.origin + url.pathname).toBe(CLAUDE);
-    expect(url.searchParams.get("state")).toBe(state);
-    return url.searchParams.get("code")!;
-  }
-
-  async function connect() {
-    const { body: client } = await register({ redirect_uris: [CLAUDE], client_name: "Claude", token_endpoint_auth_method: "none" });
-    const { verifier, challenge } = pkce();
-    const code = await approve(client.client_id!, challenge);
-    const issued = await token({ grant_type: "authorization_code", code, code_verifier: verifier, client_id: client.client_id!, redirect_uri: CLAUDE });
-    expect(issued.status).toBe(200);
-    return { clientId: client.client_id!, ...(issued.body as { access_token: string; refresh_token: string }) };
-  }
 
   it("zeigt bei 401 auf die Metadaten; diese beschreiben Ressource und Autorisierungsserver", async () => {
     const response = await rpc("hb_unbekannt");
