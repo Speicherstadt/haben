@@ -55,9 +55,10 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 
 ### Fehler an der Verbindung, nur ein Konto steht
 
-Die Bank lehnt den Zeitraum für dieses Konto ab, etwa weil er zu lang ist.
+Haben hat für dieses Konto nichts übernommen; der nächste Abruf holt denselben Zeitraum noch einmal.
 
-Importierte Umsätze lassen sich nicht löschen. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
+- **„HTTP 408“ oder „HTTP 400“ in der Meldung:** Meist ist die Bank gerade ausgefallen. Nichts tun: Der nächste planmäßige Abruf versucht es wieder.
+- **„HTTP 422“, oder die Meldung bleibt:** Die Bank lehnt den Zeitraum ab, etwa weil er zu lang ist. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)); löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
 
 ### „Negativer Betrag … bei einem Eingang“, nur ein Konto steht
 

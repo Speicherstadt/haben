@@ -17,18 +17,26 @@ import { BankError } from "./bank-error.ts";
 import type { StoreBatchInput } from "./import-batch.ts";
 import { kontokennung } from "./kontokennung.ts";
 
+/**
+ * Damit lehnt Enable Banking einen Zeitraum ab, den die Bank nicht herausgibt (WRONG_TRANSACTIONS_PERIOD,
+ * https://enablebanking.com/docs/faq/). Die Doku nennt nur den Code; der Status stammt aus echten Antworten
+ * (https://github.com/we-promise/sure/issues/789).
+ */
+const PERIOD_REFUSED_STATUS = 422;
+
 /** Umsätze ab dem Beginn des Abrufs; lehnt die Bank den Zeitraum ab, ab dem späteren Tag, den `syncStart` dafür nennt */
 async function umsaetzeHolen(api: EnableBankingClient, account: BankConnectionAccount, today: string) {
   const { from, fallback } = await syncStart(account, today);
   try {
     return { dateFrom: from, transactions: await api.transactions(account.uid, from, today) };
   } catch (error) {
-    // Abgelehnt ist der Zeitraum nur bei 4xx; 401 und 403 (Zustimmung), 429 (zu viele Abrufe) und 5xx sind kein Urteil über
-    // den Zeitraum: Der Abruf endet, und der nächste planmäßige Abruf versucht es wieder (runDueBankSyncs)
-    const refused = error instanceof EnableBankingApiError && error.status >= 400 && error.status < 500 && ![401, 403, 429].includes(error.status);
-    if (!refused) throw error;
-    // Ohne Rückfall (Folgeabruf, etwa eines Kontos, das ein Konflikt anhält) nur dieses Konto anhalten
-    if (!fallback) throw new BankError(`Abruf fehlgeschlagen: ${fehlertext(error)}`);
+    // 401 und 403 (Zustimmung), 429 (zu viele Abrufe), 5xx und Netzwerkfehler betreffen die ganze Verbindung: Der Abruf endet, und
+    // der nächste planmäßige Abruf versucht es wieder (runDueBankSyncs)
+    const accountOnly = error instanceof EnableBankingApiError && error.status >= 400 && error.status < 500 && ![401, 403, 429].includes(error.status);
+    if (!accountOnly) throw error;
+    // Sonst nur dieses Konto anhalten, der nächste Abruf holt denselben Zeitraum: ohne Rückfall (Folgeabruf, etwa eines Kontos, das ein
+    // Konflikt anhält) und wenn die Bank ausfällt (408 ASPSP_TIMEOUT, 400 ASPSP_ERROR). Kürzer gefragt, fehlten ältere Umsätze ohne Hinweis
+    if (!fallback || error.status !== PERIOD_REFUSED_STATUS) throw new BankError(`Abruf fehlgeschlagen: ${fehlertext(error)}`);
     // Manche Banken geben ohne frische Anmeldung nur 90 Tage heraus
     return { dateFrom: fallback, transactions: await api.transactions(account.uid, fallback, today) };
   }

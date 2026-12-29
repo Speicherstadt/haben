@@ -1,0 +1,134 @@
+import { EnableBankingClient } from "@haben/import";
+import { generateKeyPairSync } from "node:crypto";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+const ACTOR = "test-user";
+const HEUTE = "2026-10-20";
+const JAHRESBEGINN = "2026-01-01";
+/** Die letzten 89 Tage vor HEUTE */
+const RUECKFALL = "2026-07-23";
+const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+
+// Antworten wie von Enable Banking (ErrorResponse und ErrorCode, https://enablebanking.com/docs/api/reference/)
+const BANK_ANTWORTET_NICHT = { code: 408, error: "ASPSP_TIMEOUT", message: "Timeout interacting with ASPSP" };
+const FEHLER_DER_BANK = { code: 400, error: "ASPSP_ERROR", message: "Error interacting with ASPSP" };
+const ZEITRAUM_ABGELEHNT = {
+  code: 422,
+  error: "WRONG_TRANSACTIONS_PERIOD",
+  message: "Wrong transactions period requested",
+  detail: { message: "You can not access transactions more than 90 days in the past." },
+};
+type Fehler = typeof BANK_ANTWORTET_NICHT;
+
+const UMSATZ_IM_MAERZ = {
+  entry_reference: "r1",
+  status: "BOOK",
+  transaction_amount: { currency: "EUR", amount: "3.00" },
+  credit_debit_indicator: "DBIT",
+  booking_date: "2026-03-02",
+  creditor: { name: "Bäckerei" },
+  remittance_information: ["Einkauf"],
+};
+
+/** Nur eine Ablehnung des Zeitraums führt zum kürzeren Abruf: Nach einem Ausfall fehlten ältere Umsätze sonst ohne Hinweis */
+describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank und abgelehnter Zeitraum (Postgres)", () => {
+  let bank: typeof import("./index.ts");
+  let sql: postgres.Sql;
+  /** Je Konto die Antworten auf die nächsten Abrufe der Umsätze; danach liefert die Bank */
+  const fehler: Record<string, Fehler[]> = {};
+  /** Abrufe der Umsätze in ihrer Reihenfolge, als „Konto ab Tag“ */
+  const abrufe: string[] = [];
+
+  const antworten = (async (url: string) => {
+    const { pathname, searchParams } = new URL(url);
+    if (!pathname.endsWith("/transactions")) return Response.json({ balances: [] });
+    const uid = pathname.split("/")[2]!;
+    const ab = searchParams.get("date_from")!;
+    abrufe.push(`${uid} ab ${ab}`);
+    const antwort = fehler[uid]?.shift();
+    if (antwort) return Response.json(antwort, { status: antwort.code });
+    return Response.json({ transactions: ab <= UMSATZ_IM_MAERZ.booking_date ? [UMSATZ_IM_MAERZ] : [] });
+  }) as unknown as typeof fetch;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    Object.assign(process.env, { ENABLE_BANKING_APP_ID: "app-1", ENABLE_BANKING_KEY: "unbenutzt" });
+    bank = await import("./index.ts");
+    bank.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, privateKey, fetch: antworten }));
+  }, 60_000);
+
+  beforeEach(() => {
+    abrufe.length = 0;
+  });
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  /** Verbindung mit einem Konto je Kennung und IBAN */
+  async function verbinden(konten: Record<string, string>, syncedTo: string | null = null): Promise<string> {
+    const { encrypt } = await import("../../crypto.ts");
+    const accounts = [];
+    for (const [uid, iban] of Object.entries(konten)) {
+      const konto = await bank.createAccount(ACTOR, { name: uid, iban, purpose: "geschaeft" });
+      accounts.push({ uid, iban, name: uid, bankAccountId: konto.id, syncedTo, identificationHash: `hash-${uid}` });
+    }
+    const [verbindung] = await sql`insert into bank_connections (aspsp_name, aspsp_country, psu_type, status, ciphertext, accounts, valid_until)
+      values ('Testbank', 'DE', 'business', 'aktiv', ${encrypt(Buffer.from("sitzung"))}, ${JSON.stringify(accounts)}::jsonb, '2099-12-31') returning id`;
+    return verbindung!.id;
+  }
+
+  async function abrufstand(id: string): Promise<(string | null)[]> {
+    const [verbindung] = await sql`select accounts from bank_connections where id = ${id}`;
+    return verbindung!.accounts.map((a: { syncedTo: string | null }) => a.syncedTo);
+  }
+
+  it.each([
+    [BANK_ANTWORTET_NICHT, "a", "DE12500105170648489890", "b", "DE02120300000000202051"],
+    [FEHLER_DER_BANK, "c", "DE89370400440532013000", "d", "DE02100100100006820101"],
+  ])("nach $error hält nur dieses Konto an, der nächste Abruf holt den ganzen Zeitraum", async (antwort, uid, iban, anderes, andereIban) => {
+    const id = await verbinden({ [uid]: iban, [anderes]: andereIban });
+    fehler[uid] = [antwort];
+
+    const erster = await bank.syncConnection(ACTOR, id, HEUTE);
+    expect(abrufe).toEqual([`${uid} ab ${JAHRESBEGINN}`, `${anderes} ab ${JAHRESBEGINN}`]);
+    expect(erster).toMatchObject({ added: 1, error: `${uid}: Abruf fehlgeschlagen: HTTP ${antwort.code}: ${antwort.message}` });
+    expect(await abrufstand(id)).toEqual([null, HEUTE]);
+
+    abrufe.length = 0;
+    expect(await bank.syncConnection(ACTOR, id, HEUTE)).toMatchObject({ added: 1, error: null });
+    expect(abrufe[0]).toBe(`${uid} ab ${JAHRESBEGINN}`);
+    expect(await abrufstand(id)).toEqual([HEUTE, HEUTE]);
+  });
+
+  it("lehnt die Bank den Zeitraum ab, holt der erste Abruf die letzten 89 Tage", async () => {
+    const id = await verbinden({ e: "DE75512108001245126199" });
+    fehler.e = [ZEITRAUM_ABGELEHNT];
+
+    expect(await bank.syncConnection(ACTOR, id, HEUTE)).toMatchObject({ added: 0, error: null });
+    expect(abrufe).toEqual([`e ab ${JAHRESBEGINN}`, `e ab ${RUECKFALL}`]);
+    expect(await abrufstand(id)).toEqual([HEUTE]);
+  });
+
+  it("fällt die Bank beim kürzeren Abruf aus, bleibt der Abrufstand leer", async () => {
+    const id = await verbinden({ f: "DE44500105175407324931" });
+    fehler.f = [ZEITRAUM_ABGELEHNT, BANK_ANTWORTET_NICHT];
+
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(BANK_ANTWORTET_NICHT.message);
+    expect(await abrufstand(id)).toEqual([null]);
+  });
+
+  it.each([
+    [BANK_ANTWORTET_NICHT, "g", "DE02500105170137075030"],
+    [ZEITRAUM_ABGELEHNT, "h", "DE60123456780012345678"],
+  ])("ein Folgeabruf mit $error behält den Abrufstand", async (antwort, uid, iban) => {
+    const id = await verbinden({ [uid]: iban }, "2026-10-10");
+    fehler[uid] = [antwort];
+
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(antwort.message);
+    expect(abrufe).toEqual([`${uid} ab 2026-10-03`]);
+    expect(await abrufstand(id)).toEqual(["2026-10-10"]);
+  });
+});
