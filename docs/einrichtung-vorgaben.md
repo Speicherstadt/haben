@@ -83,6 +83,8 @@ Optional. E-Rechnungen (ZUGFeRD, Factur-X, XRechnung) liest Haben immer selbst a
 
 Dafür gibt es zwei Schnittstellen: Claude (Anthropic) und OpenAI-kompatible Dienste.
 
+Beim Ändern eines Zugangs in Haben bleibt der gespeicherte Schlüssel, wenn du das Feld leer lässt. Mit einer neuen Adresse (Schema, Host oder Port) gibst du ihn neu ein.
+
 | | Claude (Anthropic-API) | OpenAI-kompatibel, selbst betrieben | OpenAI-kompatibel, in der Cloud |
 | --- | --- | --- | --- |
 | Beispiele | Claude-Modelle von Anthropic | Ollama, LM Studio, vLLM, `docker model run` | OpenRouter, OpenAI, andere Anbieter mit OpenAI-kompatibler API |
