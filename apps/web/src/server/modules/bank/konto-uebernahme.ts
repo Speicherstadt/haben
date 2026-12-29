@@ -1,7 +1,8 @@
 import { eq, sql } from "drizzle-orm";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { keineExterneQuelle } from "./abruf-bindung.ts";
+import { BankError } from "./bank-error.ts";
 import { sitzungVon } from "./eb-verbindungen.ts";
 
 /**
@@ -15,6 +16,26 @@ export async function verbindungenSperren(tx: Tx): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.bankverbindungen'))`);
   for (const tabelle of [schema.fintsConnections, schema.vividConnections, schema.bankConnections])
     await tx.select({ id: tabelle.id }).from(tabelle).orderBy(tabelle.id).for("update");
+}
+
+/**
+ * Erster Abruf nach dem Verbinden. Ersetzt ein neuerer Versuch die Verbindung schon vorher oder währenddessen, nennt die Meldung
+ * das statt eines Fehlers der Bank (#4117).
+ */
+export async function ersterAbruf<T>(
+  tabelle: typeof schema.bankConnections | typeof schema.vividConnections,
+  id: string,
+  abrufen: () => Promise<T>,
+  gelungen: (ergebnis: T) => boolean,
+): Promise<T> {
+  const nochDa = async () => (await db.select({ id: tabelle.id }).from(tabelle).where(eq(tabelle.id, id))).length > 0;
+  try {
+    const ergebnis = await abrufen();
+    if (gelungen(ergebnis) || (await nochDa())) return ergebnis;
+  } catch (error) {
+    if (await nochDa()) throw error;
+  }
+  throw new BankError("Diese Verbindung wurde inzwischen getrennt oder durch einen neueren Versuch ersetzt.");
 }
 
 /** Kontenliste am Ende eines Abrufs: Ein Konto, das inzwischen eine andere Verbindung abruft, kommt nicht zurück */

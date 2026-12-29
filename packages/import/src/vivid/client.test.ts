@@ -1,6 +1,6 @@
 import { createServer, type RequestListener, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VividApiError, vividClient, vividZugangAbgelehnt } from "./client.ts";
 
 interface Call {
@@ -51,7 +51,8 @@ async function mitServer(vivid: RequestListener, timeoutMs = 500) {
   return { client: vividClient({ apiKey: "k", baseUrl, timeoutMs, sleep: async () => {} }), anfragen, schliessen };
 }
 
-const halbeAntwort = (antwort: ServerResponse) => void antwort.writeHead(200, { "content-type": "application/json" }).write('{"accounts":[');
+const halbeAntwort = (antwort: ServerResponse, status = 200) =>
+  void antwort.writeHead(status, { "content-type": "application/json" }).write(status === 200 ? '{"accounts":[' : '{"errors":[');
 
 const tx = (id: string) => ({ id, account_id: "acc-1", amount: "-1.00", currency: "EUR", state: "completed", show_at: "2026-11-01T10:00:00Z" });
 
@@ -169,6 +170,42 @@ describe("vividClient", () => {
     const accounts = await client.accounts().finally(schliessen);
     expect(accounts).toEqual([{ id: "k" }]);
     expect(anfragen).toHaveLength(2);
+  });
+
+  it.each<[string, RequestListener]>([
+    ["ausbleibt", (_, antwort) => halbeAntwort(antwort, 401)],
+    [
+      "abreißt",
+      (_, antwort) => {
+        halbeAntwort(antwort, 401);
+        setTimeout(() => antwort.destroy(), 20);
+      },
+    ],
+  ])("meldet einen abgelehnten Schlüssel auch, wenn der Text der Fehlerantwort %s", async (_, vivid) => {
+    const { client, anfragen, schliessen } = await mitServer(vivid);
+    const error = await client.accounts().catch((e: unknown) => e);
+    schliessen();
+    expect(error).toMatchObject({ status: 401, message: "Vivid hat die Anfrage abgelehnt (HTTP 401)." });
+    expect(vividZugangAbgelehnt(error)).toBe(true);
+    expect(anfragen).toHaveLength(1);
+  });
+
+  it("begrenzt eine Anfrage ohne eigene Vorgabe auf 30 Sekunden", async () => {
+    const zeitgrenze = vi.spyOn(AbortSignal, "timeout");
+    await setup(() => json({})).client.ping();
+    const aufrufe = [...zeitgrenze.mock.calls];
+    zeitgrenze.mockRestore();
+    expect(aufrufe).toEqual([[30_000]]);
+  });
+
+  it("gibt bei einem Netzwerkfehler nach drei Wiederholungen auf, nach 1, 2 und 4 Sekunden", async () => {
+    const sleeps: number[] = [];
+    const { client, calls } = setup(() => {
+      throw new TypeError("fetch failed");
+    }, sleeps);
+    await expect(client.ping()).rejects.toMatchObject({ status: 0, message: "Vivid nicht erreichbar: fetch failed" });
+    expect(calls).toHaveLength(4);
+    expect(sleeps).toEqual([1000, 2000, 4000]);
   });
 
   it("verlangt einen Schlüssel", () => {

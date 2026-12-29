@@ -1,6 +1,8 @@
+import { generateKeyPairSync } from "node:crypto";
+import { EnableBankingClient } from "@haben/import";
 import { type FintsTestbank, startFintsTestbank } from "@haben/import/fints-testbank";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import { today } from "../../today.ts";
@@ -8,6 +10,13 @@ import { fakeVivid, konto, umsatz } from "./test-vivid.ts";
 
 const PRODUKT = "HABENTESTPRODUKT01";
 const IBAN = "DE89370400440532013000";
+
+/** Hält einen Ablauf an einer Stelle an, bis ein anderer sie öffnet */
+function tor() {
+  const griff = { oeffnen: () => {} };
+  const offen = new Promise<void>((resolve) => Object.assign(griff, { oeffnen: resolve }));
+  return { offen, oeffnen: () => griff.oeffnen() };
+}
 
 /*
  * Zwei Personen oder zwei Tabs verbinden denselben Zugang zum ersten Mal zur selben Zeit. Solange es keine Verbindung gibt,
@@ -21,7 +30,12 @@ describe.skipIf(!testDatabaseUrl)("Zwei erste Verbindungen zur selben Zeit (Post
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    process.env.FINTS_PRODUKT_ID = PRODUKT;
+    const { privateKey } = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    });
+    Object.assign(process.env, { ENABLE_BANKING_APP_ID: "app-1", ENABLE_BANKING_KEY: privateKey.replace(/\n/g, "\\n"), FINTS_PRODUKT_ID: PRODUKT });
     bank = await import("./index.ts");
     bank.setVividClientFactory((o) => vivid.client(o.apiKey));
     fintsBank = await startFintsTestbank({ produktId: PRODUKT, bankname: "Testbank", konten: [{ iban: IBAN, nummer: "0532013000", name: "Girokonto" }] });
@@ -33,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Zwei erste Verbindungen zur selben Zeit (Post
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate vivid_connections, fints_connections, bank_transactions, bank_imports, bank_accounts cascade`;
+    await leeren(sql)`truncate vivid_connections, fints_connections, bank_connections, bank_transactions, bank_imports, bank_accounts cascade`;
     vivid.state.transactions["konto-haupt"] = [umsatz("u-1", today(), "-12.50")];
   });
 
@@ -61,5 +75,55 @@ describe.skipIf(!testDatabaseUrl)("Zwei erste Verbindungen zur selben Zeit (Post
     expect(verbindungen).toEqual([{ konten: 1 }]);
     const umsaetze = await sql`select amount::int as betrag from bank_transactions`;
     expect(umsaetze).toEqual(verbinden === mitVivid ? [{ betrag: -1250 }] : []);
+  });
+
+  it("Der zweite Vorgang sperrt auch die Verbindung, die der erste gerade erst angelegt hat", async () => {
+    // Sonst verklemmte er sich mit dem ersten Abruf dieser Verbindung, der sie beim Abschließen sperrt und dann die Hash-Kette nimmt
+    const { withActor } = await import("../../db/actor.ts");
+    const { schema } = await import("../../db/index.ts");
+    const { verbindungenSperren } = await import("./konto-uebernahme.ts");
+    const angelegt = tor();
+    const weiter = tor();
+    const erster = withActor("person-1", async (tx) => {
+      await verbindungenSperren(tx);
+      await tx.insert(schema.vividConnections).values({ ciphertext: Buffer.from("x") });
+      angelegt.oeffnen();
+      await weiter.offen;
+    });
+    await angelegt.offen;
+    const zweiter = withActor("person-2", async (tx) => {
+      await verbindungenSperren(tx);
+      return [...(await sql`select id from vivid_connections for update skip locked`)];
+    });
+    const wartet = () => sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+    await vi.waitFor(async () => expect(await wartet()).toHaveLength(1), { timeout: 10_000 });
+    weiter.oeffnen();
+    await erster;
+    expect(await zweiter).toEqual([]);
+    expect(await sql`select id from vivid_connections`).toHaveLength(1);
+  });
+
+  it("Vivid: Löst eine zweite Person die Verbindung vor dem ersten Abruf ab, sagt die Meldung das", async () => {
+    const { encrypt } = await import("../../crypto.ts");
+    // Das Konto kommt von Enable Banking: Zwischen Speichern und erstem Abruf beendet Haben dort die Zustimmung
+    const gefragt = tor();
+    const antworten = tor();
+    const fetch = (async () => {
+      gefragt.oeffnen();
+      await antworten.offen;
+      return Response.json({ message: "OK" });
+    }) as unknown as typeof globalThis.fetch;
+    bank.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch }));
+    await sql`insert into bank_accounts (name, iban) values ('Hauptkonto', ${IBAN})`;
+    await sql`insert into bank_connections (aspsp_name, aspsp_country, psu_type, status, ciphertext, accounts)
+      select 'Beispielbank', 'DE', 'business', 'aktiv', ${encrypt(Buffer.from("sitzung-1"))},
+        jsonb_build_array(jsonb_build_object('uid', 'eb-1', 'iban', iban, 'name', name, 'bankAccountId', id, 'syncedTo', null)) from bank_accounts`;
+
+    const erste = bank.vividVerbinden("person-1", { apiKey: "vivid_sk_v1_testschluessel" }).catch((error: Error) => error.message);
+    await gefragt.offen;
+    await mitVivid("person-2")();
+    antworten.oeffnen();
+    expect(await erste).toBe("Diese Verbindung wurde inzwischen getrennt oder durch einen neueren Versuch ersetzt.");
+    expect(await sql`select status from vivid_connections`).toEqual([{ status: "aktiv" }]);
   });
 });

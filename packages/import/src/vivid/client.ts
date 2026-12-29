@@ -13,7 +13,7 @@ export const VIVID_DEFAULT_BASE_URL = "https://api.prime.vivid.money/sme-integra
 
 /** Fehler beim Zugriff auf die Vivid-API; `code` aus der Fehlerantwort ({trace_id, errors: [{code, message}]}) */
 export class VividApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly code: string | null;
   readonly path: string;
