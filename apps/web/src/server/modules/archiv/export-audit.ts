@@ -41,7 +41,15 @@ const FUER_STEUERBERATUNG = new Set([
 function fuerSteuerberatung(table: string, value: unknown): unknown {
   if (!FUER_STEUERBERATUNG.has(table)) return null;
   if (table === "invoices" && (value as { status?: unknown } | null)?.status === "draft") return null;
+  if (table === "seals") return siegelFuerSteuerberatung(value);
   return value;
+}
+
+/** Über den Digest ließe sich ein Wert durch Probieren bestätigen: Er bleibt nur, wo auch die Werte der Tabelle stehen */
+function siegelFuerSteuerberatung(value: unknown): unknown {
+  const siegel = value as { table_name?: string } | null;
+  if (!siegel || FUER_STEUERBERATUNG.has(siegel.table_name ?? "")) return value;
+  return { ...siegel, digest: null };
 }
 
 function withoutSecrets(table: string, value: unknown): unknown {

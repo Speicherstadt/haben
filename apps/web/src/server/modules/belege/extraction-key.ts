@@ -4,6 +4,7 @@ import { decrypt, encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { gleichesKiZiel } from "../../../lib/extraction-providers.ts";
 import { UserError } from "../../errors.ts";
 import { endpointBlockedReason } from "./extraction-endpunkt.ts";
 import { STORED_PROVIDERS, type StoredExtractionConfig } from "./extraction-config.ts";
@@ -178,15 +179,26 @@ export async function loadExtractionKey(): Promise<StoredExtractionConfig | null
   return { provider, model: row.model, endpoint: row.endpoint, apiKey };
 }
 
+/**
+ * Ein leer gelassenes Schlüsselfeld behält den gespeicherten Schlüssel desselben Anbieters, aber nur für dasselbe Ziel:
+ * Sonst ginge er an einen Dienst, für den ihn niemand eingegeben hat. Löschen geht über Entfernen.
+ */
+async function gespeicherterSchluessel(neu: StoredExtractionConfig): Promise<string | null> {
+  const bisher = await loadExtractionKey();
+  if (bisher?.provider !== neu.provider || !bisher.apiKey) return null;
+  if (!gleichesKiZiel(bisher.endpoint, neu.endpoint)) {
+    throw new UserError("Die Adresse ist neu. Bitte den Schlüssel neu eingeben; braucht der Dienst dort keinen, entferne zuerst den gespeicherten Zugang.");
+  }
+  return bisher.apiKey;
+}
+
 /** Speichert den Zugang; ein einzelner String gilt weiter als Anthropic-Schlüssel (Aufrufe und Tests aus #2324) */
 export async function saveExtractionKey(actor: string, input: string | StoredExtractionInput): Promise<void> {
   const base =
     typeof input === "string"
       ? normalize({ provider: "anthropic", model: null, endpoint: null, apiKey: anthropicKeySchema.parse(input) })
       : normalize(storedExtractionSchema.parse(input));
-  // Ein leer gelassenes Schlüsselfeld behält den gespeicherten Schlüssel desselben Anbieters; löschen geht über Entfernen
-  const existing = base.apiKey ? null : await loadExtractionKey();
-  const parsed = !base.apiKey && existing?.provider === base.provider && existing.apiKey ? { ...base, apiKey: existing.apiKey } : base;
+  const parsed = base.apiKey ? base : { ...base, apiKey: await gespeicherterSchluessel(base) };
   if (!parsed.apiKey && (parsed.provider === "anthropic" || parsed.provider === "openai" || parsed.provider === "openrouter")) {
     throw new UserError("Bitte den Schlüssel eintragen.");
   }

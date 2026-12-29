@@ -22,6 +22,8 @@ function allocationRowsForTransaction(id: string) {
       createdAt: schema.allocations.createdAt,
       invoiceId: schema.allocations.invoiceId,
       invoiceNumber: schema.invoices.number,
+      /** Aus einem Fremdsystem übernommen: Die Vorschau zeigt dann die E-Rechnung (#3902) */
+      invoiceUebernommen: sql<boolean>`coalesce(${schema.invoices.externalSource} = ${schema.FREMDSYSTEM}, false)`.mapWith(Boolean),
       documentId: schema.allocations.documentId,
       documentSupplier: schema.documents.supplierName,
       documentNumber: schema.documents.invoiceNumber,

@@ -1,4 +1,12 @@
-import { abschnitt, alsMarkdown, kernAbschnitt, tagInDeutschland, verfahrensdoku, type Verfahrensdoku } from "@speicherstadt/gobd-kern/verfahrensdoku";
+import {
+  abschnitt,
+  alsMarkdown,
+  datenbankRollenText,
+  kernAbschnitt,
+  tagInDeutschland,
+  verfahrensdoku,
+  type Verfahrensdoku,
+} from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { releaseNotesUrl } from "../../../lib/release-notes.ts";
 import { loadProcedureDetails, type ProcedureDetails } from "./angaben.ts";
 import { readInstanzStand, type InstanzStand } from "./stand.ts";
@@ -23,7 +31,16 @@ const VERSIEGELT = [
   "festgeschriebene Kontoauszüge mit Datei und Umsätzen sowie ihre Stornos",
 ];
 
-function system(s: InstanzStand): ReturnType<typeof kernAbschnitt> {
+/** Der Text des Kerns nennt den Namen der Anmeldung; die Steuerberatung liest nur, was die Prüfung der Rechte ergab */
+function datenbank(s: InstanzStand, fuerSteuerberatung: boolean): string {
+  const { loginRole, restricted, problems } = s.datenbank;
+  if (!fuerSteuerberatung) return datenbankRollenText({ anmeldung: loginRole, eingeschraenkt: restricted, probleme: problems });
+  if (restricted)
+    return "Die Anwendung meldet sich bei der Datenbank mit eingeschränkten Rechten an, mit denen sie Sperren und Protokoll nicht umgehen kann (Rz. 100 und 103).";
+  return `Die Anwendung meldet sich bei der Datenbank mit mehr Rechten als nötig an: ${problems.join(" ")} Mit diesen Rechten ließen sich die Sperren abschalten (Rz. 100 und 103).`;
+}
+
+function system(s: InstanzStand, fuerSteuerberatung: boolean): ReturnType<typeof kernAbschnitt> {
   const kern = kernAbschnitt("3. Technische Systemdokumentation: Unveränderbarkeit und Änderungsprotokoll", {
     versiegelt: VERSIEGELT,
     pruefwert: s.pruefwert,
@@ -31,10 +48,10 @@ function system(s: InstanzStand): ReturnType<typeof kernAbschnitt> {
     dokumente: true,
     dateien: true,
     verschluesselt: s.belegeVerschluesselt,
-    zugriff: { anmeldung: s.datenbank.loginRole, eingeschraenkt: s.datenbank.restricted, probleme: s.datenbank.problems },
   });
+  const empfaenger = fuerSteuerberatung ? "per E-Mail" : `an ${s.pruefwertMail}`;
   const mail = s.pruefwertMail
-    ? `Haben prüft wöchentlich Kette, Siegel und Sperren und schickt den Prüfwert an ${s.pruefwertMail}, damit er außerhalb des Servers liegt.`
+    ? `Haben prüft wöchentlich Kette, Siegel und Sperren und schickt den Prüfwert ${empfaenger}, damit er außerhalb des Servers liegt.`
     : "Die wöchentliche Mail mit dem Prüfwert ist ausgeschaltet; außerhalb des Servers liegt der Prüfwert dann nur im Jahresarchiv oder dort, wo der Betrieb ihn selbst ablegt.";
   // Aktualisierte Installation (GoBD Rz. 142): wie der Bestand in die Dokumente überführt wurde und was sein Dokument belegt
   const umstellung = s.siegelUmstellung
@@ -44,6 +61,7 @@ function system(s: InstanzStand): ReturnType<typeof kernAbschnitt> {
     ...kern,
     absaetze: [
       ...kern.absaetze,
+      datenbank(s, fuerSteuerberatung),
       ...(umstellung ? [umstellung] : []),
       mail,
       "Mahnungen und Übermittlungen an ELSTER tragen kein Siegel; ihr Anlegen steht im Änderungsprotokoll. Kontoumsätze stehen nicht im Protokoll; sie sind ab dem Import gegen Ändern gesperrt, ihre Auszugsdatei ist mit SHA-256 erfasst. Geprüft wird unter Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen.",
@@ -62,12 +80,21 @@ function versionen(s: InstanzStand) {
   });
 }
 
-export function buildProcedureDocument(s: InstanzStand, angaben: ProcedureDetails, now: Date): Verfahrensdoku {
+/** `fuerSteuerberatung` lässt Zugangsangaben weg: Adressen, Ziele, Namen der Anmeldungen und API-Tokens */
+export function buildProcedureDocument(s: InstanzStand, angaben: ProcedureDetails, now: Date, fuerSteuerberatung = false): Verfahrensdoku {
   const zusatz = ergaenzungen(angaben);
   return verfahrensdoku({
     titel: s.company?.name ? `Verfahrensdokumentation ${s.company.name}` : "Verfahrensdokumentation",
     stand: { datum: tagInDeutschland(now), programm: "Haben", version: s.version },
-    abschnitte: [allgemein(s, angaben), anwender(s, angaben), system(s), versionen(s), zugaenge(s), betrieb(s, angaben), ...(zusatz ? [zusatz] : [])],
+    abschnitte: [
+      allgemein(s, angaben),
+      anwender(s, angaben, fuerSteuerberatung),
+      system(s, fuerSteuerberatung),
+      versionen(s),
+      zugaenge(s, fuerSteuerberatung),
+      betrieb(s, angaben, fuerSteuerberatung),
+      ...(zusatz ? [zusatz] : []),
+    ],
   });
 }
 
@@ -77,8 +104,11 @@ export async function procedureDocument(now = new Date()): Promise<Verfahrensdok
   return buildProcedureDocument(stand, angaben, now);
 }
 
-/** Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown; `ohnePruefwert` für das Archiv der Steuerberatung */
-export async function procedureMarkdown(now = new Date(), { ohnePruefwert = false } = {}): Promise<string> {
+/**
+ * Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown. Im Archiv der Steuerberatung fehlen der Prüfwert
+ * und die Zugangsangaben
+ */
+export async function procedureMarkdown(now = new Date(), { fuerSteuerberatung = false } = {}): Promise<string> {
   const [stand, angaben] = await Promise.all([readInstanzStand(now), loadProcedureDetails()]);
-  return alsMarkdown(buildProcedureDocument(ohnePruefwert ? { ...stand, pruefwert: null } : stand, angaben, now));
+  return alsMarkdown(buildProcedureDocument(fuerSteuerberatung ? { ...stand, pruefwert: null } : stand, angaben, now, fuerSteuerberatung));
 }

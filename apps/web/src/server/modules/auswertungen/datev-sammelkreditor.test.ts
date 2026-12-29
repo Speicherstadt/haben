@@ -24,7 +24,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
   let ledger: typeof import("../buchhaltung/ledger.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
-  const inhaber = { id: actor, role: "inhaber" as const };
+  const inhaber = { id: actor, role: "inhaber" as const, festhalten: true };
   const steuerberatung = { id: "steuerberatung-user", role: "steuerberatung" as const };
   const ANFANG_2026 = new Date(2026, 0, 1);
   const HERBST_2026 = new Date(2026, 9, 4);

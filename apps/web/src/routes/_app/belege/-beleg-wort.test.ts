@@ -127,3 +127,9 @@ describe("eintragenWort", () => {
     expect(setSteuerLautBeleg).not.toHaveBeenCalled();
   });
 });
+
+describe("Steuerzeichen im angeklickten Wort", () => {
+  it("kommen nicht ins Feld", () => {
+    expect(wortAlsWert("nummer", "RE\u0001-\u007f2026\u009f")).toBe("RE-2026");
+  });
+});

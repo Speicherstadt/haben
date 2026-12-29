@@ -14,7 +14,7 @@ import type { CorrectionSelection } from "../../../server/modules/rechnungen/ind
 import { cancelFinalInvoice, correctFinalInvoice } from "../../../server/functions/invoices.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { KorrekturAktionen } from "../../../components/KorrekturAktionen.tsx";
-import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
+import { RechnungVorschau } from "../../../components/RechnungVorschau.tsx";
 import { Ausbuchungen, Payments, useAusbuchen } from "./-rechnung-zahlungen.tsx";
 import { beimKunden, type Detail, naechsterSchritt, titleOf, versendet } from "./-rechnung-daten.ts";
 import { Korrekturen } from "./-rechnung-korrekturen.tsx";
@@ -64,7 +64,12 @@ export function FinalInvoice({ data }: { data: Detail }) {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        <PdfVorschau src={`/api/rechnung/${invoice.id}/pdf`} title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`} />
+        <RechnungVorschau
+          id={invoice.id}
+          title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`}
+          fremd={invoice.externalSource === "fremdsystem"}
+          karte
+        />
         <div className="stack">
           <RechnungAngaben data={data} cancelled={cancelled} />
 

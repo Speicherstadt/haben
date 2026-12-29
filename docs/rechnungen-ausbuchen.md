@@ -55,9 +55,7 @@ Eine erstattete Korrektur zählt dabei nicht mit, wenn sie einen Steuersatz hat,
 
 Ebenso, wenn du mehr erstattet hast, als der Kunde bezahlt hat, und insgesamt mehr ausbuchst, als die Rechnung nach der Korrektur beträgt.
 
-Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung aufgeteilt. Das gleicht erst die nächste Zahlung nach der Verrechnung aus: Verrechne die Korrektur also, bevor du die Restzahlung zuordnest.
-
-Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
+Wie sich eine [Zahlung bei offener Korrektur](rechnungen-verrechnen.md#zahlung-bei-offener-korrektur) auf die Steuersätze verteilt, hängt vom gezahlten und ausgebuchten Betrag ab.
 
 ### Korrektur erstattet, bei Ist
 

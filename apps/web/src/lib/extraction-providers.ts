@@ -152,6 +152,15 @@ function blockedHostLiteral(hostname: string): boolean {
   );
 }
 
+/**
+ * Ginge ein gespeicherter Schlüssel an dasselbe Ziel? Verglichen werden Schema, Host und Port, nicht der Pfad; ohne
+ * eigene Adresse gilt die feste des Anbieters.
+ */
+export function gleichesKiZiel(bisher: string | null, neu: string | null): boolean {
+  const ziel = (adresse: string | null) => (adresse && URL.canParse(adresse) ? new URL(adresse).origin : adresse || null);
+  return ziel(bisher) === ziel(neu);
+}
+
 /** Gespeicherte Adresse für das Formular: ohne /chat/completions, weil das Feld die Basisadresse erwartet */
 export function extractionBaseEndpoint(endpoint: string | null): string {
   return endpoint?.replace(/\/chat\/completions$/, "") ?? "";

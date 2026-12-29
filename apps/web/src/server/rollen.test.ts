@@ -60,7 +60,13 @@ const STEUERBERATUNG_LIEST = [
 ];
 
 /** Lesen aus dem Verkauf für Steuerberatung und „vertrieb“; nur GET, Zahlungsdaten lässt der Handler für „vertrieb“ weg */
-const VERKAUF_LESEN = ["invoices.ts:getInvoiceDetail", "invoices.ts:getInvoiceTextHits", "invoices.ts:getInvoices", "markenprofile.ts:getMarkenprofilNamen"];
+const VERKAUF_LESEN = [
+  "e-rechnung.ts:getRechnungERechnung",
+  "invoices.ts:getInvoiceDetail",
+  "invoices.ts:getInvoiceTextHits",
+  "invoices.ts:getInvoices",
+  "markenprofile.ts:getMarkenprofilNamen",
+];
 
 /** Was „vertrieb“ sonst aufrufen darf, auch schreibend. Kein Festschreiben, Stornieren oder Versenden von Rechnungen. */
 const VERTRIEB = [
@@ -130,6 +136,7 @@ const STEUERBERATUNG_LAEDT = [
   "mahnung/$id.ts",
   "ratenzahlung/$id.ts",
   "rechnung/$id.$datei.ts",
+  "rechnunganhang-erechnung/$id.$nr.ts",
   "rechnungen-zip.ts",
   "rechnungsanhang/$id.ts",
   "vorschaubild/$art.$id.ts",

@@ -10,10 +10,9 @@ import {
   type InvoiceTotals,
   type TaxShare,
 } from "@haben/core";
-import { sql } from "drizzle-orm";
 import type { Tx } from "../../db/index.ts";
 import { type Ausfall, ausbuchungKost1, invoiceTotalsById, rechnungKost1 } from "../rechnungen/index.ts";
-import { korrekturStaende, restNachKorrekturen } from "./rest-nach-korrekturen.ts";
+import { aktuelleKorrekturen, restNachKorrekturen } from "./rest-nach-korrekturen.ts";
 import { erfasstAuf, invoiceTaxSharesWithKost1, invoiceTaxSharesWithRecorded } from "./settled-amounts.ts";
 
 const summe = (betraege: readonly Cents[]) => betraege.reduce((sum, betrag) => sum + betrag, 0);
@@ -37,12 +36,7 @@ export async function ausbuchungsAnteile(
   gleichtAus: boolean,
 ): Promise<{ shares: TaxShare[]; recorded: TaxShare[]; nachErstattung: boolean; passt: boolean } | null> {
   const { settled, bisher, mixe, nachVerrechnungen } = await erfasstAuf(tx, invoiceId, totals);
-  const staende = await korrekturStaende(sql`select ${invoiceId}::uuid, ${invoiceId}::uuid, 'infinity'::timestamptz`, tx);
-  const korrekturen = staende.get(invoiceId) ?? [];
-  const korrekturTotals = await invoiceTotalsById(
-    korrekturen.map((k) => k.id),
-    tx,
-  );
+  const { korrekturen, korrekturTotals } = await aktuelleKorrekturen(tx, invoiceId);
   const ausgebucht = amount + summe(bisher.filter((b) => !b.zahlung).map((b) => b.amount));
   const rest = restNachKorrekturen(totals, korrekturen, korrekturTotals, { ausgebucht, nachVerrechnungen });
   if (!rest) return null;

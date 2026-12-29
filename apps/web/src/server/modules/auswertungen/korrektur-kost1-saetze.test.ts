@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import * as korrekturen from "../bank/rest-nach-korrekturen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -7,9 +8,16 @@ import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
  * Ist alles erledigt, hat jede Kostenstelle brutto ihr Entgelt bekommen, aber nicht jeder Satz geht für sich auf (#4268). Zu viel
  * Bezahltes behält zuerst, wem es zu diesem Satz schon zugefallen war. Eine Position ohne Kostenstelle zählt dabei wie eine Kostenstelle.
  */
-describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welchen Steuersatz trägt (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welchen Steuersatz trägt (Postgres, Altfälle vor #3962)", () => {
   const u = umgebung();
   const { firma, rechnung, korrektur, verrechne, zahle, steuer } = kost1Korrektur(u);
+  // Vor #3962 trugen Zahlungen den vollen Mix, auch wenn der Kunde die Korrektur abgezogen hatte.
+  // Nur die Zahlung so erzeugen. Ihre spätere Verrechnung, Aufhebung und Erstattung laufen unverändert.
+  async function zahleWieVor3962(...args: Parameters<typeof zahle>) {
+    using alt = vi.spyOn(korrekturen, "nachOffenenKorrekturen");
+    alt.mockImplementation((mix) => mix);
+    return await zahle(...args);
+  }
   const FORMEN = FAELLE.filter((f) => f.leistung && f.versteuerung === "ist").flatMap((fall) =>
     (["einzelunternehmen", "gmbh"] as const).map((rechtsform) => ({ ...fall, rechtsform })),
   );
@@ -18,6 +26,19 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
     await u.sql`update company set rechtsform = ${rechtsform}, mehrere_betriebe = ${rechtsform !== "gmbh"}`;
   };
   const OHNE7: Position = { ...OHNE, satz: 700 };
+
+  it.each(FORMEN)(
+    "$kontenrahmen/ist, $rechtsform: Die nächste Rate gleicht die frühere Aufteilung der ersten aus",
+    async (fall) => {
+      await alsFirma(fall);
+      const id = await rechnung([PV, LEHRE, OHNE7]);
+      await korrektur(id);
+      await zahleWieVor3962(id, 70_800, "2026-09-10");
+      await zahle(id, 58_900, "2026-09-12");
+      expect((await steuer()).faellig).toEqual({ PV: 19_000, ohne: 700 });
+    },
+    60_000,
+  );
 
   /*
    * 1.000,00 € „PV“ und 100,00 € „LEHRE“ zu 19 %, 100,00 € ohne Kostenstelle zu 7 % (1.416,00 €). Von 1.297,00 € sind 1.198,99 € zu 19 %
@@ -30,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
       await alsFirma(fall);
       const id = await rechnung([PV, LEHRE, OHNE7]);
       const erste = await korrektur(id);
-      await zahle(id, 129_700, "2026-09-12");
+      await zahleWieVor3962(id, 129_700, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 19_000, ohne: 785 });
       await verrechne(id, erste, 11_900);
       // 50,00 € „PV“ zurück: 9,50 €
@@ -48,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
       const id = await rechnung([PV, LEHRE, OHNE7]);
       const geplatzt = await zahle(id, 70_800, "2026-09-10");
       const erste = await korrektur(id);
-      await zahle(id, 58_900, "2026-09-12");
+      await zahleWieVor3962(id, 58_900, "2026-09-12");
       await verrechne(id, erste, 11_900);
       const [zeile] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${geplatzt}`;
       await u.bank.reverseAllocation(actor, zeile!.id, "2026-10-20");
@@ -64,7 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
       await alsFirma(fall);
       const id = await rechnung([PV, LEHRE, OHNE7]);
       await korrektur(id, [{ ...PV, netto: -10_000 }]);
-      await zahle(id, 129_700, "2026-09-12");
+      await zahleWieVor3962(id, 129_700, "2026-09-12");
       await zahle(await korrektur(id, [{ ...PV, netto: -5_000 }]), -5_950, "2026-10-03");
       expect((await steuer()).faellig).toEqual({ PV: 16_150, LEHRE: 1_900, ohne: 785 });
     },
@@ -85,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
         { ...PV, netto: -50_000 },
         { ...PV, satz: 700, netto: 50_000 },
       ]);
-      await zahle(id, 166_500, "2026-09-12");
+      await zahleWieVor3962(id, 166_500, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 18_042, [andere ?? "ohne"]: 3_675 });
     },
     60_000,
@@ -105,7 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
         { ...PV, netto: -50_000 },
         { ...PV, satz: 700, netto: 50_000 },
       ]);
-      await zahle(id, 216_500, "2026-09-12");
+      await zahleWieVor3962(id, 216_500, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 18_042, LEHRE: 3_636, ohne: 215 });
     },
     60_000,
@@ -120,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
       const id = await rechnung([PV, { ...LEHRE, satz: 700 }]);
       await zahle(id, 60_000, "2026-09-10");
       await korrektur(id, [minus(PV), { ...PV, satz: 700 }]);
-      await zahle(id, 57_700, "2026-09-12");
+      await zahleWieVor3962(id, 57_700, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 17_084, LEHRE: 793 });
     },
     60_000,
@@ -138,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
       const lehre: Position = { ...LEHRE, satz: 700, netto: 50_000 };
       const id = await rechnung([PV, lehre]);
       const erste = await korrektur(id, [minus(PV)]);
-      await zahle(id, 53_500, "2026-09-12");
+      await zahleWieVor3962(id, 53_500, "2026-09-12");
       await korrektur(id, [minus(lehre)]);
       await zahle(erste, -53_500, "2026-10-03");
       expect((await steuer()).faellig).toEqual({ PV: -1_079, LEHRE: -485 });
@@ -167,7 +188,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
       const id = await rechnung([satz("PV", 1900, je), satz("PV", 700, je), satz(andere, 0, 100_000)]);
       if (raten.length > 1) await zahle(id, raten[0], "2026-09-05");
       await korrektur(id, [satz("PV", 700, zurueck)]);
-      await zahle(id, raten.at(-1)!, "2026-09-20");
+      await zahleWieVor3962(id, raten.at(-1)!, "2026-09-20");
       expect((await steuer()).faellig).toEqual({ PV: pv, [andere ?? "ohne"]: rest });
     },
     60_000,

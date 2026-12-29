@@ -84,6 +84,8 @@ Ist keine eindeutig, nennt Haben nur die Gründe; übernimm sie dann mit **Alle 
 
 Sobald die Datei gewählt ist, steht sie neben dem Formular in derselben Seitenansicht [wie ein Beleg](belege-pruefen.md#vorschau-und-ansicht), nur ohne Wort übernehmen und Fundstellen, auch bei Storno, Korrektur und **Zu übernehmen**; gespeichert oder gebucht ist dabei noch nichts.
 
+Trägt die Datei eine E-Rechnung, stehen zuerst die [Angaben aus ihrem XML](belege-e-rechnung.md#e-rechnung-ansehen) da, umschaltbar auf das **PDF**; Anhänge aus dem XML lädst du erst nach dem Übernehmen herunter. Dieselbe Darstellung zeigen danach die Seite der Rechnung, ihr Fenster in der Liste und die Vorschau auf der Bankseite.
+
 Am Handy öffnet **Beleg** unten sie, bei wenig Platz oder ausgeblendet **Vorschau** neben der Überschrift. Sind **Ausgangsrechnung hochladen** und **Zu übernehmen** zugleich offen, steht nur die daneben, die zuerst da war.
 
 ### So wird gebucht

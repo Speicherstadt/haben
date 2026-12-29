@@ -109,12 +109,24 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
 
   it("behält einen gespeicherten optionalen Schlüssel, wenn das Feld leer bleibt; ein anderer Anbieter übernimmt ihn nicht", async () => {
     await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ollama.example.de/v1", apiKey: "geheim-proxy" });
-    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ollama2.example.de/v1", apiKey: null });
-    expect(await key.loadExtractionKey()).toMatchObject({ endpoint: "https://ollama2.example.de/v1", apiKey: "geheim-proxy" });
+    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ollama.example.de/api/v1", apiKey: null });
+    expect(await key.loadExtractionKey()).toMatchObject({ endpoint: "https://ollama.example.de/api/v1", apiKey: "geheim-proxy" });
 
     await key.saveExtractionKey(actor, { provider: "openai-compatible", model: "qwen2.5vl:7b", endpoint: "https://ki.example.de/v1", apiKey: null });
     expect(await key.loadExtractionKey()).toMatchObject({ provider: "openai-compatible", apiKey: null });
   });
+
+  it.each(["https://ollama2.example.de/v1", "http://ollama.example.de/v1", "https://ollama.example.de:8443/v1"])(
+    "verlangt den Schlüssel neu, wenn er an ein anderes Ziel ginge: %s",
+    async (endpoint) => {
+      const bisher = { provider: "openai-compatible" as const, model: "qwen2.5vl:7b", endpoint: "https://ollama.example.de/v1" };
+      await key.saveExtractionKey(actor, { ...bisher, apiKey: "geheim-proxy" });
+      await expect(key.saveExtractionKey(actor, { ...bisher, endpoint })).rejects.toThrow("Bitte den Schlüssel neu eingeben");
+      expect(await key.loadExtractionKey()).toMatchObject({ endpoint: bisher.endpoint, apiKey: "geheim-proxy" });
+      await key.saveExtractionKey(actor, { ...bisher, endpoint, apiKey: "geheim-neu" });
+      expect(await key.loadExtractionKey()).toMatchObject({ endpoint, apiKey: "geheim-neu" });
+    },
+  );
 
   it("behält den Schlüssel eines Cloud-Anbieters, wenn nur das Modell geändert wird", async () => {
     await key.saveExtractionKey(actor, { provider: "openai", model: "gpt-5.2", apiKey: "sk-proj-test_geheim" });

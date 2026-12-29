@@ -20,7 +20,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Verrechnung zweier Belege (Post
   let documents: typeof import("../belege/documents.ts");
   let sql: postgres.Sql;
   const actor = "datev-verrechnung";
-  const inhaber = { id: actor, role: "inhaber" as const };
+  const inhaber = { id: actor, role: "inhaber" as const, festhalten: true };
   let lauf = 0;
 
   beforeAll(async () => {

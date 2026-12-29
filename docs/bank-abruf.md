@@ -13,7 +13,7 @@ Jeder Abruf wird wie eine Datei als Import gespeichert, mit Zeitraum und Kontost
 
 - **Neues Konto:** ab dem 1. Januar des laufenden Jahres oder ab dem Tag unter **Umsätze abrufen ab**.
 
-    Manche Banken geben nur etwa 90 Tage zurück; dann holt Haben die letzten 89 Tage, nie aber Tage vor dem gewählten. Ältere Umsätze importierst du als Datei.
+    Manche Banken geben nur etwa 90 Tage zurück; dann holt Haben die letzten 89 Tage, nie aber Tage vor dem gewählten, und vermerkt das im [Abrufprotokoll](bank-konten.md#abrufprotokoll). Ältere Umsätze importierst du als Datei.
 - **Konto schon per Datei importiert:** Der erste Abruf beginnt am Tag nach dem letzten vorhandenen Umsatz, höchstens aber heute ([Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen)); Umsätze mit einem Datum nach heute meldet der Dateiimport als Hinweis.
 
     Lehnt die Bank diesen Zeitraum ab, meldet Haben einen Fehler, statt eine Lücke zu lassen.
@@ -55,9 +55,15 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 
 ### „Fehlgeschlagen“ mit „HTTP 4…“, nur ein Konto steht
 
-Die Bank lehnt den Zeitraum für dieses Konto ab, etwa weil er zu lang ist.
+Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es noch einmal. Die Meldung steht auch im [Abrufprotokoll](bank-konten.md#abrufprotokoll).
 
-Importierte Umsätze lassen sich nicht löschen. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
+- **„HTTP 408“ oder „HTTP 400“ in der Meldung:** Meist ist die Bank gerade ausgefallen; bei einem Folgeabruf nichts tun.
+
+    War es der erste Abruf des Kontos, eilt es: Viele Banken geben Umsätze, die älter als 90 Tage sind, [nur etwa eine Stunde nach der Anmeldung](https://enablebanking.com/docs/faq/#why-is-only-90-days-of-transactions-history-available) heraus.
+    - **In dieser Stunde:** **Jetzt abrufen**. Haben versucht es auch selbst beim nächsten stündlichen Lauf noch einmal, danach erst am nächsten Tag.
+    - **Später, solange die Meldung kommt:** unter **Einstellungen › Bank** **⋯ › Neu anmelden**, damit beginnt die Stunde neu.
+    - **Nennt das Abrufprotokoll einen späteren Beginn:** die fehlenden Tage als Datei importieren, wie im nächsten Punkt.
+- **„HTTP 422“, oder die Meldung bleibt:** Die Bank lehnt den Zeitraum ab, etwa weil er zu lang ist. Nur die fehlenden Tage exportieren und als Datei importieren; meldet Haben ausgelassene Buchungen, **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
 
 ### „Negativer Betrag … bei einem Eingang“, nur ein Konto steht
 
@@ -70,7 +76,7 @@ Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein
 
 | Status | Was du tust |
 | --- | --- |
-| Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. |
+| Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. War es der erste Abruf eines Kontos, wie oben bei „HTTP 408“. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
 | **Fehlgeschlagen** an einem Konto | Der Grund steht dabei, weiter wie bei der Meldung nach dem Abruf. **Jetzt abrufen** versucht es sofort wieder. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. |

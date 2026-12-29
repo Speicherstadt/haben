@@ -11,7 +11,7 @@ Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** 
 
 Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto, Nachlässe Dritter und Kursdifferenzen.
 
-Steht eine Korrektur offen, fehlen die beiden Knöpfe. Bietet Haben auch [**Mit Korrektur … zuordnen**](#rechnung-minus-korrektur) nicht an, [verrechne](rechnungen-verrechnen.md#verrechnen-ohne-zahlung) zuerst an der Rechnung die Korrektur; danach sind sie wieder da, und du ordnest die Zahlung zu. Andersherum verteilt Haben die Zahlung bei mehreren Steuersätzen noch nach der vollen Rechnung, und die Umsatzsteuer kann falsch sein.
+Steht eine Korrektur offen, fehlen die beiden Knöpfe. Enthält sie nur Steuersätze der Rechnung, kannst du die [Zahlung bei offener Korrektur](rechnungen-verrechnen.md#zahlung-bei-offener-korrektur) zuordnen und den Rest später an der Rechnung ausbuchen. Willst du beides zusammen buchen und fehlt auch [**Mit Korrektur … zuordnen**](#rechnung-minus-korrektur), [verrechne](rechnungen-verrechnen.md#verrechnen-ohne-zahlung) zuerst die Korrektur an der Rechnung.
 
 Einen Forderungsausfall ohne Zahlung, etwa bei Insolvenz des Kunden, buchst du auf der Seite der Rechnung unter **Rest ausbuchen** ([Ausbuchen](rechnungen-ausbuchen.md#rest-ausbuchen)). Hebst du die Zuordnung einer Zahlung auf, hebt Haben einen mit ihr ausgebuchten Rest mit auf.
 
@@ -28,7 +28,7 @@ Gleichen offene Korrekturen den Rest genau aus, hat der Kunde sie gleich abgezog
 **Korrektur und Skonto:** Zieht der Kunde die Korrektur und dann Skonto ab, rechnet Haben das Skonto vom geminderten Betrag (Rechnung 119,00 €, Korrektur −23,80 €, 2 % Skonto auf 95,20 € = 1,90 €, Zahlung 93,30 €); **Mit Korrektur … zuordnen, Rest … als Skonto** bucht nur diese 1,90 € als Skonto aus.
 
 - Bei mehreren Steuersätzen mindert das Skonto die Entgelte, die nach den Korrekturen übrig sind, nicht den Mix der Rechnung ([§ 17 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)).
-- Hat eine Korrektur einen Steuersatz, den die Rechnung nicht hat, gibt es den Knopf nicht; dann teilst du auf und buchst den Rest einzeln.
+- Führt die Korrektur einen neuen Steuersatz ein, fehlt der Knopf. [Verrechne die Korrektur zuerst](rechnungen-verrechnen.md#zahlung-bei-offener-korrektur) und ordne dann die Zahlung zu.
 
 ## Du hast Skonto abgezogen
 

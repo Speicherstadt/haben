@@ -1,6 +1,8 @@
+import type { ERechnungDarstellung } from "@haben/dokumente";
 import { useEffect, useState } from "react";
 import { type DocumentPreview, useDocumentPreview } from "./DocumentPreview.tsx";
 import { FILE_PREVIEW } from "../lib/vorschau.ts";
+import { ERechnungOderPdf } from "./ERechnungVorschau.tsx";
 import { Belegansicht } from "./Belegansicht.tsx";
 
 /**
@@ -12,13 +14,16 @@ export function useUebernahmeVorschau(heftet: boolean): DocumentPreview {
   return heftet ? preview : { ...preview, canPin: false, pinned: false };
 }
 
-/** Die gewählte Datei in der Seitenansicht; „Öffnen“ zeigt sie aus dem Browser, immer als PDF, was auch immer drinsteht */
-export function UebernahmeAnsicht({ file }: { file: File }) {
+/** Die gewählte Datei in der Seitenansicht, eine E-Rechnung zuerst als Darstellung aus dem XML (#3902); „Öffnen“ zeigt sie aus dem Browser, immer als PDF, was auch immer drinsteht */
+export function UebernahmeAnsicht({ file, eRechnung }: { file: File; eRechnung: ERechnungDarstellung | null }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     const neu = URL.createObjectURL(new Blob([file], { type: "application/pdf" }));
     setUrl(neu);
     return () => URL.revokeObjectURL(neu);
   }, [file]);
-  return url && <Belegansicht quelle={{ art: "datei", datei: file }} oeffnen={url} />;
+  if (!url) return null;
+  const pdf = <Belegansicht quelle={{ art: "datei", datei: file }} oeffnen={url} />;
+  // Noch ist nichts gespeichert, die Anhänge des XML stehen nur mit Namen da
+  return eRechnung?.art === "ansicht" ? <ERechnungOderPdf daten={eRechnung} pdf={pdf} /> : pdf;
 }
