@@ -45,7 +45,13 @@ const felder = {
   ...{ exchangeRate: "", exchangeRateGeladen: null, exchangeRateDate: "", assetMethod: "linear" },
 } as unknown as DocumentFields;
 
-const data = { document: { vorsteuerAbzug: true }, privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false } as unknown as Detail;
+const data = {
+  document: { vorsteuerAbzug: true },
+  privatanteilAmBeleg: false,
+  kleinunternehmer: false,
+  kleinunternehmerStand: { aenderungen: [], aktuell: false },
+  ohneVorsteuerabzug: false,
+} as unknown as Detail;
 
 /** Der Eingabestand des Formulars, wie ihn der Beleg nach der Auslesung öffnet */
 function maske(zahlungen: string, saldo: string) {
@@ -164,6 +170,7 @@ function gebucht(opts: {
     amounts: opts.amounts,
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
   } as unknown as Detail;
   const figures = documentFigures({ ...felder, reverseCharge: opts.reverseCharge ?? null } as DocumentFields, zeilen, detail, true);

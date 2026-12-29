@@ -25,7 +25,7 @@ interface Umgebung {
   baseUrl: string;
   timeoutMs?: number;
 }
-const laufzeit = ({ timeoutMs }: Umgebung) => ({ now: () => NOW, sleep: async () => {}, ...(timeoutMs ? { timeoutMs } : {}) });
+const laufzeit = ({ timeoutMs }: Umgebung) => ({ now: () => NOW, sleep: async () => {}, ...(timeoutMs ? { timeoutMs, requestTimeoutMs: timeoutMs } : {}) });
 
 const enableBanking = (u: Umgebung) => new EnableBankingClient({ applicationId: "app", privateKey: rsa, baseUrl: u.baseUrl, ...laufzeit(u) });
 const etsy = (u: Umgebung, expiresAt = NOW) =>

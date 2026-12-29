@@ -60,14 +60,14 @@ async function readJson(request: Request): Promise<{ body: unknown } | { failure
   }
 }
 
+/** Mehr Felder hat kein Endpunkt; ein größeres Formular lehnt der Router ab, bevor er es auswertet */
+const MAX_FORM_FIELDS = 100;
+
 /** Felder eines Formulars als Objekt wie ein JSON-Body; ein mehrfach gesendetes Feld wird zur Liste, die das Schema ablehnt */
-function formFields(form: FormData): Record<string, unknown> {
-  return Object.fromEntries(
-    [...new Set(form.keys())].map((name) => {
-      const values = form.getAll(name);
-      return [name, values.length === 1 ? values[0] : values];
-    }),
-  );
+function formFields(entries: [string, string | File][]): Record<string, unknown> {
+  const groups = new Map<string, (string | File)[]>();
+  for (const [name, value] of entries) groups.set(name, [...(groups.get(name) ?? []), value]);
+  return Object.fromEntries([...groups].map(([name, values]) => [name, values.length === 1 ? values[0] : values]));
 }
 
 /** multipart/form-data für Datei-Uploads, mit der Grenze des Endpunkts statt der für JSON */
@@ -84,7 +84,9 @@ async function readMultipart(request: Request, { limit, fields }: Multipart): Pr
   const bytes = await readBodyLimited(request, limit);
   if (!bytes) return tooLarge();
   try {
-    return { body: formFields(await new Response(bytes, { headers: { "content-type": type } }).formData()) };
+    const entries = [...(await new Response(bytes, { headers: { "content-type": type } }).formData())];
+    if (entries.length > MAX_FORM_FIELDS) return { failure: fail("invalid_multipart", `Das Formular hat mehr als ${MAX_FORM_FIELDS} Felder.`) };
+    return { body: formFields(entries) };
   } catch {
     return { failure: fail("invalid_multipart", "Body ist kein gültiges multipart/form-data.") };
   }

@@ -50,7 +50,7 @@ Haben bekommt so eine eigene Subdomain, etwa `https://haben.deinname.synology.me
 4. Die Webportal-Einstellungen überspringen, „Projekt nach der Erstellung starten“ anhaken und fertigstellen. Der erste
    Start lädt die Images, das dauert ein paar Minuten.
 
-Optional richtest du mit der Kommandozeile [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; das Passwort des Eigentümers steht als `db-passwort` im Volume `schluessel`.
+Optional richtest du mit der Kommandozeile [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; das Passwort des Eigentümers steht als `db-passwort` im Volume `schluessel`. Trag beide Adressen oben in der Vorlage unter `x-datenbank` ein: Dann kann nur noch root diese Datei lesen, die App nicht mehr. Stehen sie bei dir noch unter `app.environment`, übernimm die aktuelle Vorlage.
 
 ## Schlüssel sichern
 

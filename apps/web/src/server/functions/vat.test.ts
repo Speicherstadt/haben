@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
+import { leeren, ohneTrigger, setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 // Der Test führt den Handler von getOverview aus und ersetzt die HTTP-Laufzeit.
 vi.mock("@tanstack/react-start", () => ({
@@ -42,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht: offene Belege (#3401, Postgres)",
       values ('vorlage-sha', 'vertrag.pdf', 'application/pdf', 1000, 'neu', 'Lieferant Sechs', 'RE-6', date '2026-01-06', 6000, timestamptz '2026-11-01 12:05', 'ki', 'fertig', ${JSON.stringify(hinweis)}::jsonb)`;
     uebersicht = await import("./vat.ts");
     belege = await import("../modules/belege/index.ts");
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
@@ -73,7 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Beginn der Fristen in Übersicht und Voranmel
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
     vat = await import("./vat.ts");
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
@@ -90,6 +90,48 @@ describe.skipIf(!testDatabaseUrl)("Beginn der Fristen in Übersicht und Voranmel
     expect((await vat.getOverview()).vatFruehere).toEqual([]);
     await sql`insert into bank_accounts (name, iban, purpose) values ('Steuern', 'DE12500105170648489890', 'steuer')`;
     expect((await vat.getOverview()).vatFruehere[0]).toEqual({ year: 2025, month: 11, faellig: "2025-12-10", berechnet: 0, gezahlt: 0 });
+  });
+});
+
+describe.skipIf(!testDatabaseUrl)("Kleinunternehmer mit selbst geschuldeter Steuer in Übersicht und Voranmeldung (#4171, Postgres)", () => {
+  let sql: postgres.Sql;
+  let vat: typeof import("./vat.ts");
+
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T10:00:00Z") });
+    sql = await setupTestDb();
+    await leeren(sql)`truncate journal_lines, journal_entries, vat_returns, vat_frequencies, company cascade`;
+    await sql`insert into company (id, name, kleinunternehmer) values (1, 'Testfirma', true)`;
+    await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'vierteljaehrlich')`;
+    await ohneTrigger(sql, (tx) => tx`delete from kleinunternehmer_changes`);
+    // Leistung aus Irland im Mai (§ 13b UStG): 100,00 € und 19,00 € Steuer, im Quartal danach nichts
+    await sql.begin(async (tx) => {
+      const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values ('2026-05-12', 'Hosting aus Irland', 'import', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code) values
+        (${e!.id}, '3123', 10000, 0, 'RC13bEU'), (${e!.id}, '3123', 1900, 0, 'keineVSt'), (${e!.id}, '1787', 0, 1900, null), (${e!.id}, '1600', 0, 10000, null)`;
+      await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
+    });
+    vat = await import("./vat.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    await sql?.end();
+  });
+
+  it("die Übersicht nennt die überfällige Voranmeldung von früher mit Grund, für den letzten Zeitraum keine", async () => {
+    const { schuldetSelbst, fristenUeberfaellig } = await vat.getOverview();
+    expect(schuldetSelbst).toBe(false);
+    expect(fristenUeberfaellig).toEqual([expect.objectContaining({ id: "ustva-2026-Q2", grund: expect.stringContaining("als Kleinunternehmer nötig") })]);
+  });
+
+  it.each([
+    ["2. Quartal", 42, { pflichtig: true, schuldetSelbst: true }],
+    ["1. Quartal", 41, { pflichtig: false, schuldetSelbst: false }],
+    ["Mai, der nicht zur Einstellung passt", 5, { pflichtig: false, schuldetSelbst: true }],
+  ])("Voranmeldung %s", async (_name, month, erwartet) => {
+    expect(await vat.getVatPeriod({ data: { year: 2026, month } })).toMatchObject(erwartet);
   });
 });
 
@@ -132,7 +174,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum auf 
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
     vat = await import("./vat.ts");
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await sql?.end();

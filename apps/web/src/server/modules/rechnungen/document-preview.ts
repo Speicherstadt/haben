@@ -58,11 +58,11 @@ import {
   rendererFor,
   typstMeldung,
 } from "../stammdaten/index.ts";
-import { deductedRefs } from "./advance-deductions.ts";
+import { deductedRefs, waehlbareAbzuege } from "./advance-deductions.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
 import { vorschauKaeufer } from "./beleg-kaeufer.ts";
 import { draftSeller, lineLayoutOf } from "./invoice-document.ts";
-import { directDebitFor } from "./lastschrift.ts";
+import { directDebitFor, draftMandateProblem } from "./lastschrift.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
 import { sha256Schema } from "./draft-line.ts";
@@ -266,7 +266,10 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
   const [company, stored] = await Promise.all([loadCompany(), loadLetterhead(db, input.letterheadProfileId)]);
   const buyer = await vorschauKaeufer(company, input, vertrieb);
   const letterhead = withDesign(stored, input.design);
-  const directDebit = input.dueDate
+  const zahlung = { paymentMethod: input.sepaMandateId ? ("lastschrift" as const) : ("ueberweisung" as const), sepaMandateId: input.sepaMandateId };
+  // Dieselbe Prüfung wie beim Speichern: Ein Mandat eines anderen Kunden fehlt auf dem Blatt wie ein unbekanntes
+  const mandatPasst = input.dueDate && (await draftMandateProblem(db, zahlung, input.contactId, input.dueDate)) === null;
+  const directDebit = mandatPasst
     ? await directDebitFor(
         {
           kind: input.kind,
@@ -274,8 +277,7 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
           currency: input.currency,
           dueDate: input.dueDate,
           skonto: input.skonto,
-          paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
-          sepaMandateId: input.sepaMandateId,
+          ...zahlung,
         },
         company,
         db,
@@ -284,11 +286,13 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
     : undefined;
   const seller = await draftSeller(db, company, {
     bankverbindungId: input.bankverbindungId,
-    paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
+    paymentMethod: zahlung.paymentMethod,
     letterheadProfileId: input.letterheadProfileId,
   });
   // Abgezogene Abschlagsrechnungen wie im Entwurfs-PDF, mit ihrem Anteil nach § 35a EStG (#1667); nur IDs, die es geben kann
-  const deducted = input.kind === "rechnung" ? await deductedRefs(input.lines.filter((line) => z.uuid().safeParse(line.deductionOf).success)) : [];
+  const abzuege = input.kind === "rechnung" ? input.lines.filter((line) => z.uuid().safeParse(line.deductionOf).success) : [];
+  // „vertrieb“ (#607) öffnet keine festgeschriebene Rechnung: nur Abschläge, die ihm auch der Editor zur Wahl stellt
+  const deducted = await deductedRefs(vertrieb ? await waehlbareAbzuege(abzuege, input.contactId) : abzuege);
   const saetze = await belegSaetze(db, company, { seller });
   const t = texts(input.language, input.currency);
   // Lieferscheine führt der Inhaber; „vertrieb“ (#607) bekommt über eine geratene id auch keine Nummer

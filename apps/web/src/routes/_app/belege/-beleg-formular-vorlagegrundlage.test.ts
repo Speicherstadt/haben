@@ -18,6 +18,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("../../../server/functions/documents.ts", () => ({ checkSameInvoiceNumber: vi.fn() }));
 vi.mock("./-beleg-zustand.ts", () => ({ useDocumentForm: () => mocks.form }));
 vi.mock("./-beleg-aktionen.tsx", () => ({ useBelegAktionen: () => mocks.aktionen, useBelegFormApi: () => {} }));
+vi.mock("./-beleg-e-rechnung.tsx", async (orig) => ({ ...(await orig<object>()), eRechnungStufeAmBeleg: () => "ausnahmen" }));
 vi.mock("./-beleg-belegdaten.tsx", () => ({ Belegdaten: () => null }));
 vi.mock("./-beleg-bewirtung-abschnitt.tsx", () => ({ Bewirtung: () => null, BewirtungVorBuchen: () => null }));
 vi.mock("./-beleg-positionen-tabelle.tsx", () => ({ Positionen: () => null }));
@@ -63,6 +64,7 @@ function form(): Record<string, unknown> {
     abrechnung: null,
     serviceFrom: "",
     serviceTo: "",
+    vorsteuerBeleg: { company: { kleinunternehmer: false, ohneVorsteuerabzug: false } },
   };
 }
 
@@ -192,5 +194,16 @@ describe("Belegformular einer Vorlagegrundlage (#3386)", () => {
     expect(dialog("rechnung-1", true)).toContain("gezählt. Rückgängig geht jederzeit.");
     expect(dialog("rechnung-1")).toContain("gezählt. Dieselbe Datei ist als Ausgangsrechnung gebucht; rückgängig geht es erst nach deren Storno.");
     expect(dialog("rechnung-1")).not.toContain("jederzeit");
+  });
+
+  it("nennt beim Hinweis zur E-Rechnung den Vorsteuerabzug nach dem Stand am Tag der Leistung", () => {
+    mocks.aktionen = aktionen;
+    const markup = (heute: boolean, amLeistungstag: boolean) => {
+      mocks.form = { ...form(), vorsteuerBeleg: { company: { kleinunternehmer: amLeistungstag, ohneVorsteuerabzug: false } } };
+      return render({ ...detail({}), zustand: "neu", inVorlage: false, kleinunternehmer: heute, ohneVorsteuerabzug: false } as unknown as Detail);
+    };
+    expect(markup(true, false)).toContain("Vorsteuerabzug unsicher");
+    expect(markup(false, true)).toContain("kann eine E-Rechnung nötig sein");
+    expect(markup(false, true)).not.toContain("Vorsteuerabzug unsicher");
   });
 });

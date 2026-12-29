@@ -3,6 +3,7 @@ import { openPositions } from "../auswertungen/index.ts";
 import { listFristen } from "../finanzamt/index.ts";
 import { limitSchema, offsetSchema, seite } from "./seite.ts";
 import { ladeStand } from "./stand.ts";
+import { HINWEIS_OHNE_VORANMELDUNG } from "./voranmeldung.ts";
 import { euro, link, type McpTool, tool } from "./werkzeug.ts";
 
 /*
@@ -34,7 +35,7 @@ export const UEBERSICHT_TOOLS: McpTool[] = [
               zahllast: euro(s.voranmeldung.zahllast),
               link: link(s.voranmeldung.pfad),
             }
-          : { zeitraum: s.zeitraum, hinweis: "Kleinunternehmer: Voranmeldung nur, wenn selbst Steuer geschuldet wird (Werkzeug umsatzsteuer_voranmeldung)" },
+          : { zeitraum: s.zeitraum, hinweis: HINWEIS_OHNE_VORANMELDUNG },
         rechnungen: {
           offenSumme: euro(s.rechnungen.offenSumme),
           offenAnzahl: s.rechnungen.offenAnzahl,

@@ -4,7 +4,7 @@ import { db, schema } from "../../db/index.ts";
 import { userMessage } from "../../errors.ts";
 import { kassenbestandProblem } from "../bank/index.ts";
 import { datevKostenstellenProblem, datumGesperrt, openBooks, vorschauZeilen, type VorschauZeile } from "../buchhaltung/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { firmaDesBelegs, loadCompany } from "../stammdaten/index.ts";
 import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerAbrechnung, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { belegbuchungPlanen, belegBuchungstagIn, leistungNochNichtAusgefuehrt, totalsOf, wirksameVorsteuer } from "./belegbuchung.ts";
@@ -105,10 +105,11 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
         // Was das Buchen ablehnt, nennt die Vorschau als Grund; in derselben Reihenfolge wie bookDocumentIn
         const satzzeilen = amounts.map((a) => ({ ...a, id: "", documentId: id, vorsteuerAnteil: a.vorsteuerAnteil ?? null }));
         const betriebe = await betriebeDerPositionen(tx, positionen, firma);
-        const { wirksameBetraege } = wirksameVorsteuer(firma, doc, satzzeilen, positionen, betriebe);
-        await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, firma, wirksameBetraege, tag, false, betriebe);
+        const beimBezug = await firmaDesBelegs(tx, firma, doc);
+        const { wirksameBetraege } = wirksameVorsteuer(beimBezug, doc, satzzeilen, positionen, betriebe);
+        await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, beimBezug, wirksameBetraege, tag, false, betriebe);
         const buchungstag = tag!;
-        const { lines, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, buchungstag, { sperren: false, betriebe });
+        const { lines, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, beimBezug, buchungstag, { sperren: false, betriebe });
         const problem = (await datumGesperrt(tx, firma, buchungstag)) ?? datevKostenstellenProblem(firma, { date: buchungstag, description: "", lines });
         if (problem) return { problem };
         const buchungen: VorschauBuchung[] = [{ datum: buchungstag, art: "beleg", zeilen: await vorschauZeilen(tx, firma, buchungstag, "document", lines) }];

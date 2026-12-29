@@ -18,11 +18,18 @@ export const noAnswerText = (provider: string, error: unknown): string =>
 /**
  * `fetch` mit Zeitgrenze, liest eine gelungene Antwort gleich ganz: Verstummt sie oder reißt sie ab, scheitert schon diese Anfrage,
  * nicht erst der Aufrufer beim Lesen. Bei einem Fehlerstatus zählt der Status, auch wenn sein Text ausbleibt; den liest der Aufrufer.
+ * `read` liest die gelungene Antwort, etwa mit einer Grenze für die Größe.
  */
-export async function fetchWithTimeout(doFetch: typeof fetch, url: string | URL, init: RequestInit, timeoutMs: number): Promise<Response> {
+export async function fetchWithTimeout(
+  doFetch: typeof fetch,
+  url: string | URL,
+  init: RequestInit,
+  timeoutMs: number,
+  read: (response: Response) => Promise<ArrayBuffer | Uint8Array<ArrayBuffer>> = (response) => response.arrayBuffer(),
+): Promise<Response> {
   const response = await doFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) return response;
-  const body = await response.arrayBuffer();
+  const body = await read(response);
   // Eine Antwort mit 204 darf keinen Inhalt haben, auch keinen leeren
   return new Response(body.byteLength > 0 ? body : null, response);
 }

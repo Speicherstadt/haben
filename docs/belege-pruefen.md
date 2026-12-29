@@ -77,7 +77,7 @@ Haben umrahmt im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Re
 
 Gesucht wird im Text des PDF, so wie der Wert im Feld steht, ein Datum auch als „30. September 2025“ oder „30.09.25“, ein Betrag mit und ohne Tausenderpunkt. Nach dem Speichern sucht Haben neu. Scans, Fotos und Seiten nach der zehnten bekommen keine Boxen.
 
-**Warnzeichen „!“:** Bei einem ausgelesenen Beleg (E-Rechnung oder KI) steht es in Warnfarbe, wenn der Wert im Text fehlt, etwa nach einem Lesefehler; prüfe ihn dann besonders.
+**Warnzeichen „!“:** Bei einem ausgelesenen Beleg (E-Rechnung oder KI) steht es in Warnfarbe, wenn der Wert im Text fehlt, etwa nach einem Lesefehler; prüfe ihn dann besonders. Überlange Namen und Nummern einer E-Rechnung kürzt Haben auf die Länge der Felder und nennt sie im Hinweis.
 
 - **Wo:** an Rechnungsnummer, Belegdatum, USt-IdNr. sowie an so ausgelesener Steuer oder Gesamt.
 - **Nicht** bei Lieferant und Positionen: Der Kontaktname weicht oft vom Briefkopf ab, und Positionen teilst du auch selbst auf.

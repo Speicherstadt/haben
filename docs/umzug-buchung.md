@@ -32,7 +32,7 @@ Ob Haben bei einem übernommenen Eingangsbeleg Vorsteuer abzieht, richtet sich n
     Das weiß Haben nicht; reicht ein solcher Beleg über den Wechsel, kläre ihn mit der Steuerberatung.
 - Den Tag des Wechsels kennt Haben aus „Regelbesteuerung ab“: in den [Firmendaten](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung) oder, wenn du bis zum Umzug Kleinunternehmer warst, in den [Fragen zur Einrichtung](einrichtung-fragen.md#fragen-zur-einrichtung) bei „Warst du vorher Kleinunternehmer?“.
 
-    Sonst ist es der Tag, an dem du den Haken in den Firmendaten geändert hast. Trage ihn vor der ersten Übernahme ein. Die Übernahmebuchung am Tag nach dem Stichtag sperrt diesen und frühere Wechseltage.
+    Sonst ist es der Tag, an dem du den Haken in den Firmendaten geändert hast, beim Wechsel zum Kleinunternehmer der 1. Januar des Jahres, in dem du ihn gesetzt hast. Trage den Tag ein oder setze den Haken vor der ersten Übernahme. Die Übernahmebuchung am Tag nach dem Stichtag sperrt diesen und frühere Wechseltage.
 - Warst du am Belegdatum Kleinunternehmer, am Tag der Leistung aber regelbesteuert, etwa bei einer Vorauszahlungsrechnung vor dem Wechsel zur Regelbesteuerung oder bei einer Rechnung nach dem Wechsel zum Kleinunternehmer für eine Leistung davor, zieht Haben die Vorsteuer ab.
 
     Das alte Programm hat sie nicht angemeldet, darauf weist die Notiz am Beleg hin. Trage sie nach:

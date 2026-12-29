@@ -37,6 +37,30 @@ describe("Adressen der KI-Auslesung aus den Einstellungen", () => {
     }
   });
 
+  it("sperrt IPv6-Adressen, in denen eine interne IPv4-Adresse steckt, und das veraltete site-local", () => {
+    for (const host of [
+      "64:ff9b::a9fe:a9fe",
+      "[64:ff9b::a00:1]",
+      "64:ff9b::10.0.0.1",
+      "64:ff9b:1::a00:1",
+      "2002:7f00:1::",
+      "2002:a00:1::1",
+      "::7f00:1",
+      "::ffff:0:7f00:1",
+      "fec0::1",
+    ]) {
+      expect(blockedHost(host), host).toBe(true);
+    }
+  });
+
+  it("erlaubt eine öffentliche IPv4-Adresse in IPv6, wie DNS64 sie in reinen IPv6-Netzen liefert", async () => {
+    expect(blockedHost("64:ff9b::808:808")).toBe(false);
+    dns.mockResolvedValueOnce([{ address: "64:ff9b::808:808", family: 6 }] as never);
+    expect(await endpointAllowedAtFetch("https://ki.example.de/v1")).toBeNull();
+    dns.mockResolvedValueOnce([{ address: "64:ff9b::a00:7", family: 6 }] as never);
+    expect(await endpointAllowedAtFetch("https://ki.example.de/v1")).toContain("löst auf ein lokales");
+  });
+
   it("erlaubt öffentliche Hostnamen und Adressen", () => {
     for (const host of ["ki.example.de", "openrouter.ai", "8.8.8.8", "2606:4700:4700::1111", "februar.de", "fc-ai.de"]) {
       expect(blockedHost(host), host).toBe(false);

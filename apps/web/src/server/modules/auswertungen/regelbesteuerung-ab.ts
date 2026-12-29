@@ -23,6 +23,21 @@ function festgehalten(tx: Tx, von: string | null, bis: string | null = null, nur
 }
 
 /**
+ * Gebuchter Beleg mit Steuer, aber ohne Vorsteuer, über eine Leistung von `von` bis `bis`: Gälte dort die Regelbesteuerung,
+ * stünde ihm der Abzug zu (Abschn. 15.1 Abs. 5 UStAE), auch wenn er erst danach gebucht ist. Prüft nur die App, nicht der
+ * Trigger. Vorsichtig sperrt auch mit, was ohnehin keinen Abzug hätte: von Hand 0 %, Geschenke, Firma ohne Vorsteuerabzug.
+ */
+async function belegOhneVorsteuer(tx: Tx, von: string, bis: string) {
+  const [beleg] = await tx.execute<{ datum: string }>(sql`select max(coalesce(d.service_to, d.service_from, d.document_date))::text as datum
+    from documents d
+    where d.status = 'gebucht' and not d.vorsteuer_abzug
+      and coalesce(d.service_to, d.service_from, d.document_date) between ${von} and ${bis}
+      and exists (select from document_amounts a where a.document_id = d.id and a.tax <> 0)
+      and not exists (select from document_cancellations c where c.document_id = d.id)`);
+  return beleg?.datum ? { datum: beleg.datum, art: "ein gebuchter Beleg ohne Vorsteuer" } : undefined;
+}
+
+/**
  * Nie Kleinunternehmer (#3540): Vor dem Wechsel gilt durch den Tag der Kleinunternehmer (§ 19 UStG), ab ihm wie bisher die
  * Regelbesteuerung. Geprüft werden deshalb nur die Tage, deren Stand sich ändert. Was zum Kleinunternehmer wird, sperrt
  * nur, wenn es dann anders aussähe; was zur Regelbesteuerung wird, sperrt ganz.
@@ -30,7 +45,8 @@ function festgehalten(tx: Tx, von: string | null, bis: string | null = null, nur
 async function ohneKleinunternehmerProblem(tx: Tx, alt: KleinunternehmerStand, bisher: Bisher, ab: string): Promise<string | null> {
   const wechsel = bisher.regelbesteuerungAb ?? alt.aenderungen.findLast((a) => a.ab)?.date ?? null;
   if (wechsel !== null && ab < wechsel) {
-    const [davor] = await festgehalten(tx, ab, vortag(wechsel));
+    const [gebucht] = await festgehalten(tx, ab, vortag(wechsel));
+    const davor = gebucht ?? (await belegOhneVorsteuer(tx, ab, vortag(wechsel)));
     return davor
       ? `Regelbesteuerung ab: Am ${formatDate(davor.datum)} ist unter dem bisherigen Stand schon ${davor.art} festgehalten. Der ${formatDate(wechsel)} lässt sich deshalb nicht mehr nach vorn verschieben.`
       : null;

@@ -48,7 +48,13 @@ describe("Belegformular mit Positionen (#1975)", () => {
     ...{ payment: "bank", vorsteuerAnteil: "", erstattetBezahltes: false, teilleistungen13b: false, confirmedRate: null },
     ...{ exchangeRate: "", exchangeRateGeladen: null, exchangeRateDate: "" },
   } as unknown as DocumentFields;
-  const data = { document: { vorsteuerAbzug: true }, privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false } as unknown as Detail;
+  const data = {
+    document: { vorsteuerAbzug: true },
+    privatanteilAmBeleg: false,
+    kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
+    ohneVorsteuerabzug: false,
+  } as unknown as Detail;
   const positionen = positionenAusDetail(
     [
       { category: "telefon", ownAccountId: null, description: "Tarif Business M", taxRate: 1900, net: 2_940, tax: 559, originalNet: null },
@@ -200,7 +206,13 @@ describe("§ 13b: die Steuer rechnet Haben", () => {
       ...{ payment: "bank", vorsteuerAnteil: "", erstattetBezahltes: false, teilleistungen13b: false, confirmedRate: null },
       ...{ exchangeRate: currency === "EUR" ? "" : "1,1", exchangeRateGeladen: null, exchangeRateDate: "" },
     }) as unknown as DocumentFields;
-  const data = { document: { vorsteuerAbzug: true }, privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false } as unknown as Detail;
+  const data = {
+    document: { vorsteuerAbzug: true },
+    privatanteilAmBeleg: false,
+    kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
+    ohneVorsteuerabzug: false,
+  } as unknown as Detail;
   const zeilen = (fremd: boolean) =>
     ({
       positionen: positionenAusDetail(
@@ -240,7 +252,13 @@ describe("Kategorie des Belegs neben einer Entnahme ohne Verweis (Review #2463)"
     ...{ exchangeRate: "", exchangeRateGeladen: null, exchangeRateDate: "" },
     ...{ anlagen: [{ key: 1, name: "Laptop", kind: "edv", method: "linear", years: "3" }] },
   } as unknown as DocumentFields;
-  const data = { document: { vorsteuerAbzug: true }, privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false } as unknown as Detail;
+  const data = {
+    document: { vorsteuerAbzug: true },
+    privatanteilAmBeleg: false,
+    kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
+    ohneVorsteuerabzug: false,
+  } as unknown as Detail;
 
   it("Anlage mit Privatanteil aus der Zeit vor dem Verweis bleibt eine Anlage", () => {
     const positionen = positionenAusDetail(
@@ -280,6 +298,7 @@ describe("Vorsteuervorschau mit Betrieben (#484)", () => {
     document: { vorsteuerAbzug: true },
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
     kostenstellen: [
       { id: "k-pv", betriebId: "b-pv" },
@@ -342,6 +361,16 @@ describe("Vorsteuervorschau mit Betrieben (#484)", () => {
     } as unknown as Detail;
     expect(vorschau(["k-pv"], arzt).html).toMatch(/Abziehbare Vorsteuer <strong class="amount">7,60\s€/);
     expect(vorschau(["k-pv", "k-lehre"], arzt).html).toMatch(/Abziehbare Vorsteuer <strong class="amount">15,20\s€/);
+  });
+
+  it("Wechsel zum Kleinunternehmer: Mit Betrieben entscheidet der Stand am Tag der Leistung", () => {
+    const aenderungen = [
+      { date: "2025-01-02", value: false },
+      { date: "2027-01-10", value: true },
+    ];
+    const heuteKlein = { ...data, kleinunternehmer: true, kleinunternehmerStand: { aenderungen, aktuell: true } } as unknown as Detail;
+    for (const kosten of [["k-pv"], ["k-pv", "k-lehre"]])
+      expect(vorschau(kosten, heuteKlein).html).toMatch(/Abziehbare Vorsteuer <strong class="amount">7,60\s€/);
   });
 });
 

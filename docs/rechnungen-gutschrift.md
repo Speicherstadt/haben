@@ -21,7 +21,7 @@ Schuldest du als Empfänger die Umsatzsteuer (§ 13b UStG, etwa Bauleistungen an
 
 ### Voraussetzungen
 
-Der Kontakt des Lieferanten braucht Anschrift, E-Mail-Adresse und IBAN (bei mehreren steht die [bevorzugte](kontakte-bankdaten.md#bankverbindungen) auf der Gutschrift) und darf nicht als Privatperson angelegt sein. Den Knopf sieht der Inhaber, solange **Rechnungen schreiben** [eingeschaltet](einrichtung-fragen.md#bereiche-ausblenden) ist.
+Der Kontakt des Lieferanten braucht Anschrift, E-Mail-Adresse und IBAN (bei mehreren steht die [bevorzugte](kontakte-bankdaten.md#bankverbindungen) auf der Gutschrift; stammt sie aus einem Zahlungseingang, muss sie geprüft sein) und darf nicht als Privatperson angelegt sein. Den Knopf sieht der Inhaber, solange **Rechnungen schreiben** [eingeschaltet](einrichtung-fragen.md#bereiche-ausblenden) ist.
 
 ## Was Haben damit macht
 

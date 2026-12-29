@@ -1,3 +1,4 @@
+import { gekuerzterDateiname } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { HOECHSTENS_AUSGANGSRECHNUNGEN } from "../../../lib/ausgang-hochladen.ts";
 import { db, schema } from "../../db/index.ts";
@@ -5,7 +6,7 @@ import { UserError } from "../../errors.ts";
 import { sha256Of, sniff } from "../../storage.ts";
 import { type FormDatei, formDateien } from "../../teil-upload.ts";
 import { readForeignFile } from "../rechnungen/index.ts";
-import { dateiname, documentFileProblem, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
+import { documentFileProblem, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
 import { hochladenAblegen, outgoingBySha256, wiederOeffnen } from "./inbox-ausgang.ts";
 
 /*
@@ -68,7 +69,7 @@ function ablehnungsgrund(file: { bytes: Uint8Array; filename: string }): string 
 }
 
 async function hochladenDatei(actor: string, upload: FormDatei): Promise<Hochgeladen> {
-  const filename = dateiname(upload.name) || "Rechnung.pdf";
+  const filename = gekuerzterDateiname(upload.name) || "Rechnung.pdf";
   // Vor dem Einlesen prüfen, die anderen Dateien laufen trotzdem durch
   if (upload.size > MAX_DOCUMENT_SIZE) return abgelehnt(filename, "Größer als 20 MB.");
   const file = { bytes: new Uint8Array(await upload.arrayBuffer()), filename };

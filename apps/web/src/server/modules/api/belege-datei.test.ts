@@ -101,6 +101,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /belege/{id}/datei (Postgres, #3
     expect(response.headers.get("content-disposition")).toBe("attachment; filename*=UTF-8''Rechnung%20%22M%C3%BCller%22%20%281%29.pdf");
   });
 
+  it("nennt auch einen früher gespeicherten Beleg ohne Richtungszeichen und mit der Endung seines Inhalts", async () => {
+    const id = await beleg();
+    await sql`update documents set filename = ${"Rechnung\u202efdp.hta"} where id = ${id}`;
+    const response = await datei(await token(["belege:dateien"]), id);
+    expect(response.headers.get("content-disposition")).toBe("attachment; filename*=UTF-8''Rechnungfdp.hta.pdf");
+  });
+
   it("nimmt den Typ aus dem Inhalt, nicht aus dem gespeicherten Wert, der im Altbestand vom alten Programm stammt", async () => {
     const t = await token(["belege:dateien"]);
     const id = await beleg();

@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { ladeBegrenzt } from "../begrenzt-laden.ts";
 import { fetchWithTimeout, isTimeout, noAnswerText } from "../fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 
@@ -20,16 +21,19 @@ export class StoreApiError extends Error {
   }
 }
 
-/** Länger als bei anderen Anbietern: Ein Bericht ist eine ganze Datei und soll auch über eine langsame Leitung ankommen */
-const REQUEST_TIMEOUT_MS = 120_000;
-
 /** Für Tests injizierbar: Netzwerk, Uhr, Warten und Zeitgrenze */
 export interface StoreRuntime {
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
-  timeoutMs?: number;
+  /** Für Tests kürzer; Standard REQUEST_TIMEOUT_MS */
+  requestTimeoutMs?: number;
 }
+
+/** Längste Zeit, die eine einzelne Anfrage samt Bericht dauern darf, wie bei der SP-API von Amazon */
+const REQUEST_TIMEOUT_MS = 120_000;
+/** Größter Bericht, so wie der Anbieter ihn liefert (gepackt) */
+export const MAX_STORE_REPORT_BYTES = 50 * 1024 * 1024;
 
 export type ResolvedRuntime = Required<StoreRuntime>;
 
@@ -38,7 +42,7 @@ export function resolveRuntime(runtime: StoreRuntime): ResolvedRuntime {
     fetch: runtime.fetch ?? globalThis.fetch.bind(globalThis),
     now: runtime.now ?? Date.now,
     sleep: runtime.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
-    timeoutMs: runtime.timeoutMs ?? REQUEST_TIMEOUT_MS,
+    requestTimeoutMs: runtime.requestTimeoutMs ?? REQUEST_TIMEOUT_MS,
   };
 }
 
@@ -62,7 +66,8 @@ const MAX_RETRIES = 3;
 
 /**
  * Ein Request mit Wiederholung, wenn er lesend ist (GET) oder ausdrücklich als wiederholbar markiert (Token holen).
- * Liefert die Antwort bei 2xx und bei den Status in `accept` (z. B. 404 für „kein Bericht“); sonst StoreApiError.
+ * Liefert die Antwort bei 2xx und bei den Status in `accept` (z. B. 404 für „kein Bericht“); sonst StoreApiError. Bei 2xx ist
+ * sie schon ganz gelesen, höchstens MAX_STORE_REPORT_BYTES.
  */
 export async function storeRequest(
   rt: ResolvedRuntime,
@@ -74,11 +79,18 @@ export async function storeRequest(
   const method = init.method ?? "GET";
   const retries = method === "GET" || init.retry ? MAX_RETRIES : 0;
   const path = new URL(url).pathname;
+  const request: RequestInit = { method, headers: init.headers, body: init.body, redirect: "error" };
+  const read = async (response: Response) => {
+    const bytes = await ladeBegrenzt(response, MAX_STORE_REPORT_BYTES);
+    if (!bytes) throw new StoreApiError(`${label}: Der Bericht ist größer als ${MAX_STORE_REPORT_BYTES / 1024 / 1024} MB.`, 0, path);
+    return bytes;
+  };
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
-      response = await fetchWithTimeout(rt.fetch, url, { method, headers: init.headers, body: init.body }, rt.timeoutMs);
+      response = await fetchWithTimeout(rt.fetch, url, request, rt.requestTimeoutMs, read);
     } catch (cause) {
+      if (cause instanceof StoreApiError) throw cause;
       if (attempt < retries && !isTimeout(cause)) {
         await rt.sleep(backoff(attempt));
         continue;

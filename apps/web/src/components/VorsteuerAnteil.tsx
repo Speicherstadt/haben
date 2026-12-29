@@ -90,7 +90,10 @@ interface Props {
   rows: VorsteuerRow[];
   beleg: {
     value: string;
+    /** Im Entwurf wie am Tag der Leistung besteuert (firmaBeimBezug) */
     company: { kleinunternehmer: boolean; ohneVorsteuerabzug: boolean };
+    /** Stand der Firmendaten heute; weicht er ab, nennt der Hinweis den Tag der Leistung */
+    heuteKleinunternehmer?: boolean;
     booked: boolean;
     storedDeduction: boolean;
     /** Sätze ohne Abzug im Entwurf. Bei gebuchten Belegen zählt der gespeicherte Anteil. */
@@ -127,6 +130,16 @@ interface Props {
 function vorgabeText(von: Beleg["vorgabeVon"], ohne: boolean): string {
   if (von === "betriebe") return "Leer gilt je Position die Vorgabe ihres Betriebs.";
   return `Leer gilt die ${von === "betrieb" ? "Vorgabe des Betriebs" : "Firmenvorgabe"} von ${ohne ? "0" : "100"} %.`;
+}
+
+/** Hinweis am Anteil eines Entwurfs; nach einem Wechsel des Kleinunternehmers nennt er den Tag der Leistung, der entscheidet */
+function entwurfText({ company, heuteKleinunternehmer = company.kleinunternehmer, vorgabeVon }: Beleg): string {
+  if (company.kleinunternehmer)
+    return heuteKleinunternehmer
+      ? "Als Kleinunternehmer ist kein Vorsteuerabzug möglich."
+      : "Am Tag der Leistung warst du Kleinunternehmer, deshalb ist kein Vorsteuerabzug möglich.";
+  const wechsel = heuteKleinunternehmer ? "Am Tag der Leistung warst du kein Kleinunternehmer. " : "";
+  return `${wechsel}${vorgabeText(vorgabeVon, company.ohneVorsteuerabzug)} Der Anteil folgt der wirtschaftlichen Zuordnung, nicht dem Privatanteil.`;
 }
 
 function AnteilField({
@@ -201,13 +214,11 @@ export function VorsteuerAnteil(props: Props) {
         disabled={blocked || booked}
         onChange={onChange}
         hint={
-          blocked
-            ? "Als Kleinunternehmer ist kein Vorsteuerabzug möglich."
-            : booked
-              ? jeBetrieb
-                ? "Der Abzug gilt je Position nach ihrem Betrieb."
-                : `Gespeicherter Beleganteil: ${formatVorsteuerAnteil(defaultShare)} %.`
-              : `${vorgabeText(beleg.vorgabeVon, company.ohneVorsteuerabzug)} Der Anteil folgt der wirtschaftlichen Zuordnung, nicht dem Privatanteil.`
+          !booked
+            ? entwurfText(beleg)
+            : jeBetrieb
+              ? "Der Abzug gilt je Position nach ihrem Betrieb."
+              : `Gespeicherter Beleganteil: ${formatVorsteuerAnteil(defaultShare)} %.`
         }
       />
       {!blocked && (

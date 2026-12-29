@@ -102,7 +102,10 @@ function supplierProblem(contact: Contact): string | null {
   const missing = [...(!strasse || !plz || !ort ? ["vollständige Anschrift"] : []), ...(!email ? ["E-Mail-Adresse"] : []), ...(!account ? ["IBAN"] : [])];
   if (missing.length > 0) return `Am Kontakt fehlt: ${missing.join(", ")}.`;
   // Ein alter Stand kann eine falsche haben; auf der Gutschrift ließe sie sich nicht mehr ändern
-  return isValidIban(account!.iban) ? null : "Die IBAN am Kontakt ist ungültig.";
+  if (!isValidIban(account!.iban)) return "Die IBAN am Kontakt ist ungültig.";
+  return account!.ausZahlung
+    ? "Die IBAN am Kontakt stammt aus einem Zahlungseingang und ist nicht geprüft: dort bei der Bankverbindung „Ändern“ wählen, prüfen und speichern."
+    : null;
 }
 
 /** supplierProblem je Lieferant der Auswahl, nur wo es eines gibt */

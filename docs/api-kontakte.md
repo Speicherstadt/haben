@@ -34,10 +34,11 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 ## Bankverbindungen am Kontakt
 
-`iban` am Kontakt ist die bevorzugte [Bankverbindung](kontakte-bankdaten.md#bankverbindungen), `bankverbindungen` die ganze Liste mit `iban`, `bic`, `kontoinhaber`, `bezeichnung`, `bevorzugt` und `aktiv`.
+`iban` am Kontakt ist die bevorzugte [Bankverbindung](kontakte-bankdaten.md#bankverbindungen), `bankverbindungen` die ganze Liste mit `iban`, `bic`, `kontoinhaber`, `bezeichnung`, `bevorzugt`, `aktiv` und, nur solange sie nicht geprüft ist, `ausZahlung: true`.
 
 - **Nur `iban` senden** geht wie bisher: Eine neue ersetzt die bevorzugte, eine schon hinterlegte wird die bevorzugte. Weitere bleiben. Eine deaktivierte lehnt die API mit `422` ab: Aktivieren geht nur über die Liste.
 - **`bankverbindungen` senden** ersetzt die ganze Liste. Genau eine der aktiven ist bevorzugt, keine IBAN steht doppelt. Schickst du `iban` mit, muss sie die bevorzugte sein. Eine IBAN, an die schon eine Überweisung ging, darf nicht fehlen, nur `aktiv: false` tragen; sonst `422`.
+- **`ausZahlung: true`** heißt: aus einem Zahlungseingang übernommen und noch nicht geprüft, Haben überweist nicht dorthin. Fehlt das Feld in der gesendeten Liste, bleibt der Stand; `false` bestätigt die IBAN als geprüft.
 
 ## Zahlungsziel am Kontakt
 

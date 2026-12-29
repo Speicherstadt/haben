@@ -80,7 +80,7 @@ function TransferForm({ data }: { data: Data }) {
         data: {
           bankAccountId,
           executionDate,
-          items: chosen.map((c) => ({ documentId: c.documentId, skonto: skonto.has(c.documentId) && offer(c) !== null })),
+          items: chosen.map((c) => ({ documentId: c.documentId, iban: c.iban ?? "", skonto: skonto.has(c.documentId) && offer(c) !== null })),
         },
       });
     });

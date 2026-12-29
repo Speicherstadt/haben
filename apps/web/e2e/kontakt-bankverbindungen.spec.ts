@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { testClient } from "../src/server/test-db-client.ts";
 import { SESSION } from "./daten.ts";
+import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, type Kontakt, kontaktAnlegen } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 
@@ -25,6 +27,16 @@ async function hinzufuegen(page: Page, iban: string, bezeichnung: string, alsBev
   await karte(page).getByLabel("Bezeichnung (optional)").fill(bezeichnung);
   if (alsBevorzugte) await karte(page).getByRole("checkbox", { name: "Bevorzugt" }).check();
   await karte(page).getByRole("button", { name: "Bankverbindung anlegen" }).click();
+}
+
+/** Kennzeichnet die Bankverbindungen des Kontakts, als hätte Haben sie aus einem Zahlungseingang übernommen */
+async function alsUngeprueft(kontaktId: string) {
+  const sql = testClient(databaseUrlFuer(), { max: 1, onnotice: () => {} });
+  const zeilen = await sql`
+    update contacts set bankverbindungen = (select jsonb_agg(b || '{"ausZahlung": true}') from jsonb_array_elements(bankverbindungen) b)
+     where id = ${kontaktId} returning id`;
+  await sql.end();
+  expect(zeilen).toHaveLength(1);
 }
 
 test("Bankverbindungen am Kontakt anlegen, umstellen, deaktivieren und löschen", async ({ page }) => {
@@ -60,6 +72,16 @@ test("Bankverbindungen am Kontakt anlegen, umstellen, deaktivieren und löschen"
   await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText("Bankverbindung Hausbank gelöscht.")).toBeVisible();
   await expect(karte(page).locator(".history-row")).toHaveCount(1);
+
+  // Aus einem Zahlungseingang übernommen: „Ändern“ und Speichern bestätigt sie
+  const pfad = new URL(page.url()).pathname;
+  await alsUngeprueft(pfad.split("/").at(-1)!);
+  await gehe(page, pfad);
+  await expect(zeile(page, "Factoring").getByText("nicht geprüft", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Factoring ändern" }).click();
+  await karte(page).getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Bankverbindung gespeichert.")).toBeVisible();
+  await expect(zeile(page, "Factoring").getByText("nicht geprüft", { exact: true })).toHaveCount(0);
 
   // Alles steht nach dem Neuladen noch da, auch am schmalen Handy ohne waagrechtes Rollen
   await page.setViewportSize({ width: 320, height: 720 });

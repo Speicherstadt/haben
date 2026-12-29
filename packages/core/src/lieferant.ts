@@ -1,3 +1,5 @@
+import { ohneUnsichtbares } from "./unsichtbar.ts";
+
 /*
  * Derselbe Lieferant (#1514): derselbe Kontakt, dieselbe USt-IdNr. oder derselbe Name (ohne Groß- und Kleinschreibung, ohne
  * Leerzeichen am Rand). „Warum?“ der BWA fasst damit viele Belege und Rechnungen zu Gruppen (lieferantGruppen). Die
@@ -12,10 +14,10 @@ export interface LieferantMerkmale {
   namen: readonly string[];
 }
 
-/** Die USt-IdNr., wie updateDocument sie speichert: ohne Leerzeichen und groß */
-export const ustIdVergleichbar = (ustId: string) => ustId.replace(/\s/g, "").toUpperCase();
+/** Die USt-IdNr., wie updateDocument sie speichert: ohne Leerzeichen und unsichtbare Zeichen und groß */
+export const ustIdVergleichbar = (ustId: string) => ohneUnsichtbares(ustId).replace(/\s/g, "").toUpperCase();
 
-const nameVergleichbar = (name: string) => name.trim().toLocaleLowerCase("de");
+const nameVergleichbar = (name: string) => ohneUnsichtbares(name).trim().toLocaleLowerCase("de");
 
 /** Die vergleichbaren Merkmale außer dem Kontakt, mit Art, damit eine USt-IdNr. nie einem Namen gleicht */
 const merkmale = ({ ustIds, namen }: LieferantMerkmale): string[] => [

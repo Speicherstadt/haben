@@ -34,7 +34,7 @@ Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkont
 
 ## Als Kleinunternehmer
 
-Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
+Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. Nach einem [Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer) zählt, was du am Tag der Lieferung warst. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
 
 - Du hast dem Händler deine **USt-IdNr.** genannt. Das gilt dann mindestens zwei Kalenderjahre für alle Wareneinkäufe aus der EU.
 - Deine Wareneinkäufe aus der EU lagen im Vorjahr über **12.500 €** netto oder liegen dieses Jahr voraussichtlich darüber (Erwerbsschwelle). Dienstleistungen zählen nicht mit.
@@ -47,7 +47,7 @@ Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
 - **Buchung:** 1.190,00 € auf Wareneinkauf, davon 1.000,00 € an Verbindlichkeiten und 190,00 € an Umsatzsteuer aus innergemeinschaftlichem Erwerb.
 - **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61.
     - Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung).
-    - Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. An die Abgabe erinnert Haben nicht.
+    - Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. Sobald der Beleg gebucht ist, steht die Voranmeldung in den [Fristen](fristen.md#welche-fristen), die Umsatzsteuererklärung ab einem Jahr vor ihrem Termin.
 - **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer ([Anleitung zur Anlage EÜR 2026, Zeilen 58 und 59](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=20)).
     - In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
 
@@ -84,7 +84,4 @@ Weitere Grenzen für § 13b und Bezahlung stehen unter [Belege aus dem Ausland](
     - Erwerbe mit nur steuerfreien Umsätzen, ohne Kleinunternehmer zu sein (Erwerbsschwelle, § 1a Abs. 3 UStG),
     - Erwerbe einer Anlage ohne vollständigen Vorsteuerabzug,
     - Dreiecksgeschäfte als letzter Abnehmer (§ 25b UStG),
-    - Aufteilung auf mehrere Kategorien oder [mehrere Anlagegüter](anlagen-beleg.md#mehrere-anlagegüter-auf-einer-rechnung), erhaltenes Skonto und Nachlass eines Dritten,
-    - Ware aus der Zeit vor deinem Wechsel zum Kleinunternehmer (nächster Punkt).
-- **Wechsel zum Kleinunternehmer:** Ware, die in einem Jahr davor geliefert wurde und die du erst danach buchst: Die Vorsteuer steht dir noch zu (Abschn. 15.1 Abs. 5 und 6 UStAE), Haben zöge sie nicht ab.
-    - Es zählt das Lieferdatum unter **Leistung**, ohne Angabe das Belegdatum.
+    - Aufteilung auf mehrere Kategorien oder [mehrere Anlagegüter](anlagen-beleg.md#mehrere-anlagegüter-auf-einer-rechnung), erhaltenes Skonto und Nachlass eines Dritten.

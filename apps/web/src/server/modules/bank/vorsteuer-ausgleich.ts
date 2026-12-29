@@ -10,6 +10,7 @@ import {
 } from "@haben/core";
 import type { Tx } from "../../db/index.ts";
 import {
+  anteileJeTag,
   ausfuehrungMitFreigabe,
   faelligeFreigabenNachholen,
   parkart,
@@ -87,6 +88,11 @@ export async function vorsteuerAbschreibung(
   amount: number,
   datum: string,
 ): Promise<TaxShare[] | null> {
-  const anteile = await vorsteuerAnteile(tx, doc, totals, amount, datum);
-  return anteile?.map((s) => ({ rate: s.rate, base: -s.base, tax: -s.tax })) ?? null;
+  // Ganz an ihrem Tag, auch wenn danach noch eine Zahlung aufgehoben wurde: Auf die Vorsteuer kommt davon nichts
+  const anteile = (await anteileJeTag(tx, doc, totals, amount, datum))?.map((t) => t.anteile);
+  if (!anteile) return null;
+  return totals.taxes.map(({ rate }) => {
+    const satz = anteile.flat().filter((s) => s.rate === rate);
+    return { rate, base: -satz.reduce((summe, s) => summe + s.base, 0), tax: -satz.reduce((summe, s) => summe + s.tax, 0) };
+  });
 }

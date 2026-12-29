@@ -1,4 +1,4 @@
-import type { VatFrequencySetting } from "@haben/core";
+import type { VatFrequencySetting, VatPeriod } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { fehlendeMonate } from "./fehlende-voranmeldungen.ts";
 
@@ -57,5 +57,23 @@ describe("fehlendeMonate", () => {
   it("behandelt Jahre ohne Eintrag als monatlich, auch wenn andere Jahre Einträge haben", () => {
     const settings = [setting(2024, 1, "monatlich")];
     expect(fehlendeMonate(settings, 2025, KEINE)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it("Kleinunternehmer bis Juni, danach vierteljährlich: Von den befreiten Quartalen fehlt nur das mit selbst geschuldeter Steuer", () => {
+    const settings = [setting(2025, 1, "keine"), setting(2025, 7, "vierteljaehrlich")];
+    const bisJuni = ({ month }: VatPeriod) => month <= 6;
+    const imZweitenQuartal = ({ month }: VatPeriod) => month === 42;
+    expect(fehlendeMonate(settings, 2025, new Set([7, 8, 9]), bisJuni, imZweitenQuartal)).toEqual([4, 5, 6, 10, 11, 12]);
+  });
+
+  it("Kleinunternehmer bis Juni mit solcher Steuer im Mai, Zeitraum erst ab dem Wechsel eingetragen: Der Mai fehlt trotzdem", () => {
+    const bisJuni = ({ month }: VatPeriod) => month <= 6;
+    const imMai = ({ month }: VatPeriod) => month === 5;
+    expect(fehlendeMonate([setting(2025, 7, "vierteljaehrlich")], 2025, KEINE, bisJuni, imMai)).toEqual([5, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it("Kleinunternehmer bis Juni ohne solche Steuer, monatlich eingestellt: Seine Monate fehlen nicht", () => {
+    const bisJuni = ({ month }: VatPeriod) => month <= 6;
+    expect(fehlendeMonate([setting(2025, 1, "monatlich")], 2025, KEINE, bisJuni)).toEqual([7, 8, 9, 10, 11, 12]);
   });
 });

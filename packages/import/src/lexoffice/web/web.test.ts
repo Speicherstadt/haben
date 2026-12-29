@@ -385,8 +385,9 @@ describe("Sicherung lesen", () => {
     eocdView.setUint16(8, entries, true);
     eocdView.setUint16(10, entries, true);
     eocdView.setUint32(12, cd.length, true);
+    // Schon der erste Eintrag nennt eine andere Größe, als er hat
     const bomb = new Uint8Array([...base.subarray(0, cdOffset), ...cd, ...eocd]);
-    expect(() => readWebExport([{ name: "x.zip", bytes: bomb }])).toThrow(/entpackt viel größer als die ZIP-Datei/);
+    expect(() => readWebExport([{ name: "x.zip", bytes: bomb }])).toThrow(/keine gültige ZIP-Datei/);
   });
 
   it("liest eine Sicherung mit großen, aber gewöhnlichen Dateien weiter", () => {

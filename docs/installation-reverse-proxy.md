@@ -27,6 +27,7 @@ Port 3000 der App gehört nicht ins Internet: Dort gäbe es kein HTTPS, und wer 
 Haben begrenzt Anmeldeversuche je Client-Adresse; ohne den Header zählen alle Anfragen als eine Adresse.
 
 - Ohne `HABEN_TRUSTED_PROXIES` glaubt Haben den Header nur einem Proxy aus Loopback oder einem privaten Netz (`127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) und nimmt den letzten Eintrag, den er angehängt hat. Was ein Client davor mitschickt, zählt nicht.
+- Ist Port 3000 im Netz erreichbar, wie bei [TrueNAS](truenas.md) und [Unraid](unraid.md), trag die Adresse deines Proxys in `HABEN_TRUSTED_PROXIES` ein. Sonst gilt jedes Gerät im privaten Netz als Proxy und kann die Adresse vorgeben, nach der Haben Anmeldeversuche zählt.
 - Läuft dein Proxy auf einem anderen Rechner mit öffentlicher Adresse, oder stehen zwei Proxys hintereinander (etwa ein CDN vor nginx; für Cloudflare gilt stattdessen [dieser Abschnitt](#cloudflare)), trag alle Proxys, auch den inneren (im Container-Netz etwa `172.16.0.0/12`), in [`HABEN_TRUSTED_PROXIES`](installation-konfiguration.md#umgebungsvariablen) ein; Haben überspringt sie alle. Die Variable ersetzt die Vorgabe. Sonst teilen sich alle Nutzer einen Zähler.
 
 ## Compose
@@ -228,7 +229,7 @@ Bei einem anderen Proxy gilt dasselbe: Er übernimmt `CF-Connecting-IP`, aber nu
 
 - Unter SSL/TLS „Full (strict)“ einstellen. Mit „Flexible“ leitet Caddy endlos auf HTTPS um.
 - Port 80 und 443 (TCP und UDP) nur für die Netze von Cloudflare öffnen, sonst ist Haben an Cloudflare vorbei erreichbar. Nimm dafür die Firewall des Anbieters: Ports, die Docker veröffentlicht, laufen an ufw vorbei.
-- Diese Netze teilen sich alle Kunden von Cloudflare. Ob eine Anfrage wirklich über deine Domain kam, belegen erst [Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/) mit eigenem Zertifikat, und nur, wenn dein Proxy dieses Client-Zertifikat auch verlangt. Bei Cloudflare allein eingeschaltet, prüfen sie nichts. Mit einem Tunnel brauchst du weder sie noch offene Ports.
+- Diese Netze teilen sich alle Kunden von Cloudflare. Ob eine Anfrage wirklich über deine Domain kam, belegen erst [Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/) mit eigenem Zertifikat, und nur, wenn dein Proxy dieses Client-Zertifikat auch verlangt. Bei Cloudflare allein eingeschaltet, prüfen sie nichts. Ohne sie kann, wer über einen eigenen Zugang bei Cloudflare zu deinem Server verbindet, in `CF-Connecting-IP` eine beliebige Adresse nennen und so die Grenze der Anmeldeversuche umgehen. Mit einem Tunnel brauchst du weder sie noch offene Ports.
 
 **Tunnel:** `cloudflared` ersetzt den Reverse Proxy, Caddy brauchst du nicht. Häng den Container von `cloudflared` wie unter [Compose](#compose) oder [Quadlets](#quadlets) in ein Netz mit der App und trag im Tunnel als Dienst `http://haben-app:3000` ein.
 

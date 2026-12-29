@@ -147,7 +147,8 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
       let response: Response;
       try {
         const headers = { "x-api-key": apiKey, authorization: `Bearer ${await freshToken()}`, accept: "application/json" };
-        response = await fetchWithTimeout(runtime.fetch, url, { headers }, runtime.timeoutMs);
+        // Bei einem fremden Ziel entfernt fetch nur Authorization, nicht x-api-key
+        response = await fetchWithTimeout(runtime.fetch, url, { headers, redirect: "error" }, runtime.timeoutMs);
       } catch (error) {
         if (versuch < MAX_RETRIES && !isTimeout(error)) {
           await runtime.sleep(backoff(versuch));
@@ -264,8 +265,10 @@ async function errorText(response: Response, path: string): Promise<string> {
   return `Etsy antwortet mit ${response.status}: ${meldung || "ohne Meldung"}`;
 }
 
-const tokenRequest = (runtime: ResolvedRuntime, tokenUrl: string, body: URLSearchParams) =>
-  fetchWithTimeout(runtime.fetch, tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }, runtime.timeoutMs);
+function tokenRequest(runtime: ResolvedRuntime, tokenUrl: string, body: URLSearchParams): Promise<Response> {
+  const init: RequestInit = { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, redirect: "error" };
+  return fetchWithTimeout(runtime.fetch, tokenUrl, init, runtime.timeoutMs);
+}
 
 /** Felder der Token-Antwort von Etsy */
 interface TokenResponse {
