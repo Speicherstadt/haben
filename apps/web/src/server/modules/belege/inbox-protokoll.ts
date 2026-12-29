@@ -21,7 +21,8 @@ export const retryKey = (messageId: string, n: number) => `${messageId.slice(0, 
 /** So viele Hinweise zeigt die Belegseite höchstens; abgehakt rücken die übrigen nach */
 const MAX_OPEN = 500;
 
-const hasSkipped = sql`cardinality(${inboxMessages.skipped}) > 0`;
+/** Es fehlt etwas: Eine Mail ohne Anhang, wie sie Haben früher auch ins Protokoll schrieb, zählt nicht */
+const hasSkipped = sql`(cardinality(${inboxMessages.skipped}) > 0 and ${inboxMessages.skipped} <> array[${NO_ATTACHMENTS}])`;
 
 /** Zu einer gescheiterten Mail gibt es einen späteren Versuch: Dann zählt nur dessen Ergebnis */
 function retried(): SQL {
@@ -34,7 +35,6 @@ function retried(): SQL {
 const isOpen = () =>
   and(
     hasSkipped,
-    sql`${inboxMessages.skipped} <> array[${NO_ATTACHMENTS}]`,
     notExists(db.select({ id: inboxDismissals.id }).from(inboxDismissals).where(eq(inboxDismissals.inboxMessageId, inboxMessages.id))),
     sql`not ${retried()}`,
   );

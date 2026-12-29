@@ -19,7 +19,9 @@ describe("inboxMailStatus: Was aus einer abgerufenen Mail wurde", () => {
       text: "Fehlgeschlagen",
       detail: "Speicher voll",
     });
-    expect(inboxMailStatus({ ...mail, skipped: ["x.pdf: leer"] })).toEqual({ tone: "neutral", text: "Übersprungen", detail: "x.pdf: leer" });
+    expect(inboxMailStatus({ ...mail, skipped: ["x.pdf: leer"] })).toEqual({ tone: "warn", text: "Übersprungen", detail: "x.pdf: leer" });
+    // Hier fehlt nichts
+    expect(inboxMailStatus({ ...mail, skipped: ["keine Anhänge"] })).toEqual({ tone: "neutral", text: "Übersprungen", detail: "keine Anhänge" });
     expect(inboxMailStatus({ ...mail, duplicates: 1 })).toEqual({ tone: "neutral", text: "Schon vorhanden", detail: undefined });
   });
 

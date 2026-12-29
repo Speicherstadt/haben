@@ -54,7 +54,7 @@ Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit *
 
 Konnte Haben einen Anhang oder eine ganze Mail nicht übernehmen, steht sie unter **Belege** in der Karte **Nicht übernommene Anhänge aus E-Mails**, mit Absender, Betreff, Datei und Grund.
 
-1. Sieh in der Mail nach, ob eine Rechnung fehlt. Je nach Einstellung liegt sie gelesen im Ordner oder schon im Zielordner.
+1. Sieh in der Mail nach, ob eine Rechnung fehlt. Je nach Einstellung liegt sie noch im Ordner oder schon im Zielordner.
 2. Lade die Datei selbst hoch oder lass sie dir neu schicken.
 3. Klick auf **Abhaken**. Wer wann abgehakt hat, steht im Änderungsprotokoll.
 

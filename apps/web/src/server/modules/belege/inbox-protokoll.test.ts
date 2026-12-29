@@ -156,6 +156,7 @@ describe.skipIf(!testDatabaseUrl)("Übersprungene Anhänge aus dem Postfach (#44
     expect(await inbox.fetchInbox(actor)).toMatchObject({ documents: 2 });
     expect(await open()).toEqual([]);
     expect(await sql`select skipped from inbox_messages where subject = 'Nur Signatur'`).toEqual([{ skipped: ["keine Anhänge"] }]);
+    expect(await protokoll.inboxLog({ skipped: true, limit: 10 })).toMatchObject({ mails: [], total: 0 });
 
     await deliver({ subject: "Word", attachments: [{ filename: "Rechnung.docx", content: Buffer.from("PK") }, rechnung] });
     await inbox.fetchInbox(actor);

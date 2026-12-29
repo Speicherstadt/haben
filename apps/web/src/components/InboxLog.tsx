@@ -64,7 +64,10 @@ export function InboxLog({ log, skipped }: { log: Log; skipped: boolean }) {
       </FilterLeiste>
       {mails.length === 0 ? (
         <p className="small muted" style={{ margin: 0 }}>
-          Keine Mail mit übersprungenen Anhängen.
+          Keine Mail mit übersprungenen Anhängen.{" "}
+          <Link to="/einstellungen" search={{ bereich: "email" }} resetScroll={false}>
+            Filter zurücksetzen
+          </Link>
         </p>
       ) : (
         <ul className="stack small" style={{ margin: 0, padding: 0, listStyle: "none" }}>

@@ -25,11 +25,14 @@ export const getInbox = createServerFn({ method: "GET" })
   .validator(z.object({ skipped: z.boolean().optional() }))
   .handler(({ data }) => inboxSummary(data));
 
+/** So viele Mails lädt „Mehr anzeigen“ nach */
+const LOG_PAGE = 50;
+
 /** Weitere Einträge des Abrufprotokolls */
 export const getInboxLog = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.object({ skipped: z.boolean().optional(), before: z.uuid().optional(), limit: z.number().int().min(1).max(500).default(50) }))
-  .handler(({ data }) => inboxLog(data));
+  .validator(z.object({ skipped: z.boolean().optional(), before: z.uuid().optional() }))
+  .handler(({ data }) => inboxLog({ ...data, limit: LOG_PAGE }));
 
 /** Hinweise auf übersprungene Anhänge auf der Belegseite abhaken */
 export const dismissSkippedAttachments = createServerFn({ method: "POST" })
