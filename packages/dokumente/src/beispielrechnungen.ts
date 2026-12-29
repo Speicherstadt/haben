@@ -1,11 +1,13 @@
 // Beispielrechnungen aller Fälle, die Haben als E-Rechnung erzeugt: geprüft mit dem KoSIT-Validator
 // (scripts/kosit-check.ts) und als festgehaltenes XML (e-rechnung-vergleich.test.ts)
 import type { Discount } from "@haben/core";
+import { GUTSCHRIFTEN } from "./beispielrechnungen-gutschrift.ts";
 import { KLEINBETRAG } from "./beispielrechnungen-kleinbetrag.ts";
 import { KORREKTUREN_AUS_GESAMTSTAND, korrekturMitZuschlag } from "./beispielrechnungen-korrektur.ts";
 import { LIEFERANSCHRIFTEN } from "./beispielrechnungen-lieferanschrift.ts";
 import { NAMENSZUSAETZE } from "./beispielrechnungen-namenszusatz.ts";
 import { NULLPOSITIONEN } from "./beispielrechnungen-nullposition.ts";
+import { KAUTIONEN } from "./beispielrechnungen-kaution.ts";
 import { PAKETPREISE } from "./beispielrechnungen-paketpreis.ts";
 import { POSITIONSTEXTE } from "./beispielrechnungen-positionstexte.ts";
 import {
@@ -22,6 +24,7 @@ import {
   zeroRateLines,
 } from "./samples.ts";
 import type { InvoiceDocument } from "./types.ts";
+import { REFERENZEN } from "./beispielrechnungen-referenzen.ts";
 import { UNTERLAGEN } from "./beispielrechnungen-unterlagen.ts";
 
 const sampleDirectDebit = {
@@ -33,7 +36,6 @@ const sampleDirectDebit = {
 /** Bauunternehmen in Deutschland, das selbst Bauleistungen erbringt (§ 13b Abs. 5 Satz 2 UStG) */
 const bauBuyer = { ...sampleBuyer, name: "Beispielbau GmbH", ustId: "DE123456788" };
 const cO = { ...sampleSeller, adresszusatz: "c/o Musterbüro#12" };
-const orderReferences = { buyerOrder: "4500012345", sellerOrder: "AN-2026-007", despatchAdvice: "LS-0815" };
 
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
@@ -335,16 +337,7 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
       ] as [string, InvoiceDocument["format"][], (format: InvoiceDocument["format"]) => InvoiceDocument][]
     ).flatMap(([name, formats, make]) => formats.map((format) => [`${name}-${format}`, make(format)])),
   ),
-  // Bestellnummer (BT-13), Auftragsnummer (BT-14) und Lieferschein (BT-16); BT-16 mit Lieferdatum und ohne
-  ...Object.fromEntries(
-    (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).flatMap((format) => [
-      [`referenzen-${format}`, { ...sampleDocument({ format }), references: orderReferences }],
-      [`referenzen-lieferdatum-${format}`, { ...sampleDocument({ format }), serviceFrom: "2026-09-30", serviceTo: "2026-09-30", references: orderReferences }],
-      // Ohne Bestellnummer: im UBL „NA“ in cac:OrderReference/cbc:ID, im CII kein BT-13
-      [`referenzen-ohne-bestellung-${format}`, { ...sampleDocument({ format }), references: { sellerOrder: "AN-2026-007" } }],
-      [`referenzen-storno-${format}`, { ...sampleDocument({ kind: "storno", format }), references: orderReferences }],
-    ]),
-  ),
+  ...REFERENZEN,
   ...LIEFERANSCHRIFTEN,
   // Artikelnummer des Verkäufers (BT-155) an der ersten Position, die zweite ohne; auch als Storno
   ...Object.fromEntries(
@@ -357,9 +350,11 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
     ),
   ),
   ...PAKETPREISE,
+  ...KAUTIONEN,
   ...NULLPOSITIONEN,
   ...POSITIONSTEXTE,
   ...KLEINBETRAG,
+  ...GUTSCHRIFTEN,
 };
 
 /**

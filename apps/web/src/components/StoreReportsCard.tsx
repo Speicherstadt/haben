@@ -40,7 +40,7 @@ export function StoreReportsCard({ connections, contacts }: { connections: Conne
       <p className="small muted" style={{ margin: 0 }}>
         Haben holt die monatlichen Finanzberichte der Stores selbst, legt sie unverändert ins Archiv und übernimmt je Monat den Auszahlungsanspruch in das
         Zahlungsdienstleister-Konto des Stores (unter Bank anlegen, Anbieter Google Play bzw. App Store).{" "}
-        <NewTabLink href="https://github.com/Speicherstadt/haben/blob/main/docs/bank-zahlungsdienstleister.md#google-play-und-app-store">Anleitung</NewTabLink>
+        <NewTabLink href="https://github.com/Speicherstadt/haben/blob/main/docs/bank-app-stores.md">Anleitung</NewTabLink>
       </p>
       <StoreForm store="googleplay" connection={connections.find((c) => c.store === "googleplay") ?? null} contacts={contacts} />
       <StoreForm store="appstore" connection={connections.find((c) => c.store === "appstore") ?? null} contacts={contacts} />
@@ -67,6 +67,8 @@ function StoreForm({ store, connection, contacts }: { store: Store; connection: 
   const { busy, notice, run, setNotice } = useAction();
   const label = store === "googleplay" ? "Google Play" : "App Store";
   const prefix = `store-${store}`;
+  // Ein nicht mehr lesbarer Schlüssel (#4189) lässt sich nicht behalten
+  const gespeichert = connection !== null && !connection.unlesbar;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -149,14 +151,14 @@ function StoreForm({ store, connection, contacts }: { store: Store; connection: 
         </>
       )}
       {connection?.lastError && (
-        <div className="banner banner-warn" role="status">
+        <div className={`banner ${connection.unlesbar ? "banner-danger" : "banner-warn"}`} role="status">
           {connection.lastError}
         </div>
       )}
       <Field
-        label={connection ? "Neuer Schlüssel (leer lassen zum Behalten)" : store === "googleplay" ? "Schlüssel des Servicekontos (.json)" : "Schlüssel (.p8)"}
+        label={gespeichert ? "Neuer Schlüssel (leer lassen zum Behalten)" : store === "googleplay" ? "Schlüssel des Servicekontos (.json)" : "Schlüssel (.p8)"}
       >
-        {(control) => <FilePicker {...control} name="key" accept={store === "googleplay" ? ".json" : ".p8"} required={!connection} />}
+        {(control) => <FilePicker {...control} name="key" accept={store === "googleplay" ? ".json" : ".p8"} required={!gespeichert} />}
       </Field>
       <StoreZugang store={store} values={zugang} onChange={(patch) => setZugang((z) => ({ ...z, ...patch }))} />
       <Field label="Berichte ab Monat">{(control) => <MonthPicker {...control} value={fetchFrom} onChange={setFetchFrom} />}</Field>

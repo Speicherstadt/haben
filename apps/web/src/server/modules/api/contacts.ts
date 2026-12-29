@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { gespeicherteKontaktVorgabe, kontaktwege } from "@haben/core";
+import { gespeicherteKontaktVorgabe, kontaktBankverbindungen, kontaktwege } from "@haben/core";
 import {
   contactSchema as contactInputSchema,
   createContact,
@@ -38,19 +38,24 @@ export function contactOut(contact: Contact, baseUrl: string, tags: readonly { n
     kommunikation: kontaktwege(contact),
     ustId: contact.ustId,
     iban: contact.iban,
+    bankverbindungen: kontaktBankverbindungen(contact).map((b) => ({ ...b })),
     leitwegId: contact.leitwegId,
     unsereLieferantennummer: contact.unsereLieferantennummer,
     anrede: contact.anrede,
+    buyerOrderReference: contact.buyerOrderReference,
+    contractReference: contact.contractReference,
     hourlyRateCents: contact.hourlyRateCents,
     isCustomer: contact.isCustomer,
     isSupplier: contact.isSupplier,
     isSammelkontakt: contact.isSammelkontakt,
+    kundenart: contact.kundenart,
     defaultFormat: contact.defaultFormat,
     language: contact.language,
     paymentTermDays: contact.paymentTermDays,
     taxTreatment: gespeicherteKontaktVorgabe(contact.taxTreatment),
     taxExemption: contact.taxExemption,
     eInvoiceExemption: contact.eInvoiceExemption,
+    paymentReminders: contact.paymentReminders,
     lieferanschriften: contact.lieferanschriften.map((address) => ({ adresszusatz: "", ...address })),
     tags: tags.map((tag) => tag.name),
     externalSource: contact.externalSource,
@@ -65,10 +70,11 @@ export function contactOut(contact: Contact, baseUrl: string, tags: readonly { n
 
 /**
  * Eingabe der Oberfläche aus einem gespeicherten Kontakt, für Änderungen einzelner Felder. Mit allen Feldern des
- * Schemas: Was hier fehlt, setzte contactSchema auf seine Vorgabe zurück (etwa einen Lieferanten wieder auf Kunde).
+ * Schemas: Was hier fehlt, setzte contactSchema auf seine Vorgabe zurück (etwa einen Lieferanten wieder auf Kunde). Ohne
+ * IBAN und Bankverbindungen: Sie bleiben, wenn der Aufruf sie nicht nennt.
  */
 function inputOf(contact: Contact) {
-  const { kundennummer, name, strasse, plz, ort, land, email, telefon, ustId, iban, leitwegId, defaultFormat, language, isCustomer, isSupplier } = contact;
+  const { kundennummer, name, strasse, plz, ort, land, email, telefon, ustId, leitwegId, defaultFormat, language, isCustomer, isSupplier } = contact;
   return {
     kundennummer: kundennummer ?? "",
     name,
@@ -80,7 +86,6 @@ function inputOf(contact: Contact) {
     email,
     telefon,
     ustId,
-    iban,
     leitwegId,
     defaultFormat,
     language,

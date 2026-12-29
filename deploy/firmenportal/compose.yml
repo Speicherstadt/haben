@@ -1,5 +1,5 @@
 # Firmenportal (#504, Stufe 2): neben den Instanzen der eigenen Firmen, nur mit SSO. Einrichtung in
-# docs/installation-instanzen.md, Abschnitt „Firmenportal“. Werte in .env daneben (Vorlage firmenportal.env.example).
+# docs/installation-firmenportal.md, Abschnitt „Firmenportal“. Werte in .env daneben (Vorlage firmenportal.env.example).
 services:
   firmenportal:
     image: tristanteu/haben-firmenportal:latest

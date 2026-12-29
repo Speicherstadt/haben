@@ -58,7 +58,7 @@ export function postenKacheln({ kontenrahmen, vortrag, laufendesJahr, saldo, off
 
 /**
  * Der Kontenrahmen des gewählten Jahres: Jedes Jahr ist in genau einem gebucht, nach einem Wechsel zum Jahreswechsel
- * ein anderer als in den Firmendaten (docs/buchhaltung.md, „Kontenrahmen“). Ohne Buchungen gilt der eingestellte.
+ * ein anderer als in den Firmendaten (docs/buchhaltung-kontenrahmen.md). Ohne Buchungen gilt der eingestellte.
  */
 export function kontenrahmenDerZeilen(zeilen: readonly { kontenrahmen: Kontenrahmen }[], eingestellt: Kontenrahmen): Kontenrahmen {
   return zeilen[0]?.kontenrahmen ?? eingestellt;

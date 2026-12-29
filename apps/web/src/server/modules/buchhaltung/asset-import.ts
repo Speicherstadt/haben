@@ -20,7 +20,7 @@ import { wertgrenzenPruefer } from "./asset-wertgrenzen.ts";
 import { type AssetInput, assetInputSchema, insertAsset } from "./assets.ts";
 
 /*
- * CSV-Import von Anlagen (docs/csv-import.md): Übernahme mit Restbuchwert zum Vortag wie „Anlage übernehmen“. Der
+ * CSV-Import von Anlagen (docs/csv-import-anlagen.md): Übernahme mit Restbuchwert zum Vortag wie „Anlage übernehmen“. Der
  * Import bucht nichts; die Eröffnungsbuchung entsteht erst mit der ersten AfA-Buchung (bookDepreciation), bis dahin
  * lässt sich jede übernommene Anlage ändern oder löschen.
  */

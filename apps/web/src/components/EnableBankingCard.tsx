@@ -64,9 +64,7 @@ export function EnableBankingCard({ data }: { data: Data }) {
             Mit einer Anwendung bei <NewTabLink href="https://enablebanking.com">Enable Banking</NewTabLink> holt Haben die Umsätze täglich selbst. Lege dort im
             Kontrollzentrum unter „API applications“ eine Anwendung an, trage als Redirect URL <code>{data.callbackUrl}</code> ein und lass den Schlüssel im
             Browser erzeugen. Die heruntergeladene .pem-Datei lädst du hier hoch; sie liegt verschlüsselt in der Datenbank.{" "}
-            <NewTabLink href="https://github.com/Speicherstadt/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-enable-banking">
-              Anleitung
-            </NewTabLink>
+            <NewTabLink href="https://github.com/Speicherstadt/haben/blob/main/docs/installation-bankabruf.md#kontoabruf-enable-banking">Anleitung</NewTabLink>
           </>
         }
       >

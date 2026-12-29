@@ -219,7 +219,7 @@ describe("Beleg: gespeicherte Zeilen beim erneuten Öffnen (#1099)", () => {
   });
 
   it("aus einem Brutto gespeichert, das Netto ergibt dieselbe Steuer (11,90 € = 10,00 € + 1,90 €): Grundlage ist das Netto", () => {
-    // Gespeichert sind nur Netto und Steuer; daraus lässt sich das Brutto als Eingabe hier nicht erkennen (docs/belege.md)
+    // Gespeichert sind nur Netto und Steuer; daraus lässt sich das Brutto als Eingabe hier nicht erkennen (docs/belege-betraege.md)
     expect(aendereBetragszeile(geladen(1000, 190), { taxRate: 700 }, false)).toMatchObject({ net: "10,00", tax: "0,70", gross: "10,70" });
   });
 

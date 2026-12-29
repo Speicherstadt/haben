@@ -20,7 +20,7 @@ import { NewTabLink } from "../../components/NewTabLink.tsx";
  * dieser Installation nicht geht, steht ausgegraut mit Grund.
  */
 
-export type BankWeg = "enablebanking" | "fints" | "datei";
+export type BankWeg = "enablebanking" | "fints" | "datei" | "vivid";
 export type VerbindenDialog = "bank" | "anbieter" | null;
 
 /** Eine Wahl im Dialog: Name, wann sie passt, und, wenn sie gerade nicht geht, warum (mit Link, wo es sich beheben lässt) */
@@ -34,7 +34,7 @@ const EINSTELLUNGEN_BANK = (
 );
 
 /** Wege zur Bank; FinTS wartet auf „Alle abrufen“ (#3863) und einen offenen Schritt oder Abruf an einer Zeile (#1647, #1660) */
-export function bankWege(data: Pick<Data, "sync" | "fints">, fintsZustand: Pick<FintsZustand, "offen" | "busy" | "alleLaeuft">): Wahl<BankWeg | "vivid">[] {
+export function bankWege(data: Pick<Data, "sync" | "fints">, fintsZustand: Pick<FintsZustand, "offen" | "busy" | "alleLaeuft">): Wahl<BankWeg>[] {
   const sobald = wartetAuf(data.fints.connections, fintsZustand);
   return [
     {
@@ -253,13 +253,7 @@ export function KontoVerbinden({
         ]}
       />
       {dialog === "bank" && (
-        <WahlDialog
-          titel="Wie verbinden?"
-          legend="Weg zur Bank"
-          wahlen={bankWege(data, fintsZustand)}
-          onWeiter={(weg) => (weg === "vivid" ? void navigate({ to: "/einstellungen", search: { bereich: "bank" }, hash: "vivid" }) : onBankWeg(weg))}
-          onClose={() => setDialog(null)}
-        />
+        <WahlDialog titel="Wie verbinden?" legend="Weg zur Bank" wahlen={bankWege(data, fintsZustand)} onWeiter={onBankWeg} onClose={() => setDialog(null)} />
       )}
       {dialog === "anbieter" && (
         <AnbieterDialog

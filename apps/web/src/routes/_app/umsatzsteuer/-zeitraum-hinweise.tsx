@@ -1,4 +1,4 @@
-import { periodKey, quarterOfMonth } from "@haben/core";
+import { isZmJahr, periodKey } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
@@ -8,7 +8,7 @@ import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
 import { VORPRUEFUNG_ZIEL_NAME, vorpruefungZiel } from "../../../lib/vorpruefung-ziel.ts";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
-const ELSTER_ABGABE_DOCS = "https://haben.app/elster-abgabe.html";
+const ELSTER_ABGABE_DOCS = "https://haben.app/elster-mein-elster.html#xml-import-in-mein-elster";
 
 /**
  * Die Hinweise über den Kennzahlen (#1253). Was das Senden hindert oder Zahlen verfälscht, bleibt je ein eigener Hinweis:
@@ -32,14 +32,9 @@ export function ZeitraumHinweise({ data }: { data: PageData }) {
       key: "zm",
       inhalt: (
         <>
-          {data.figures.kz41 !== 0 ? "Leistungen und Lieferungen ins EU-Ausland (Kz 21, 41)" : "Leistungen ins EU-Ausland (Kz 21)"} meldest du je Quartal
-          zusätzlich dem BZSt.{" "}
-          <Link
-            to="/umsatzsteuer/zm/$quartal"
-            params={{
-              quartal: periodKey({ year: data.period.year, month: data.period.month >= 41 ? data.period.month : quarterOfMonth(data.period.month) }),
-            }}
-          >
+          {data.figures.kz41 !== 0 ? "Leistungen und Lieferungen ins EU-Ausland (Kz 21, 41)" : "Leistungen ins EU-Ausland (Kz 21)"} meldest du{" "}
+          {isZmJahr(data.zmZeitraum) ? "einmal im Jahr" : "je Quartal"} zusätzlich dem BZSt.{" "}
+          <Link to="/umsatzsteuer/zm/$quartal" params={{ quartal: periodKey(data.zmZeitraum) }}>
             Zur Zusammenfassenden Meldung
           </Link>
         </>

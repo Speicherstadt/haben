@@ -1,4 +1,5 @@
 import { computeInvoice } from "@haben/core";
+import { startvorlage } from "@haben/dokumente";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -171,6 +172,40 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
       await assignLayout("test", "rechnung", { kind: "eingebaut", id: "klar" });
     }
   });
+
+  it("setzt ungespeicherte Optionen eines eigenen Layouts, das sich selbst beschreibt (#1472)", async () => {
+    const { assignLayout, createLayout, deleteLayout } = await import("../stammdaten/layouts.ts");
+    const { loadDesign } = await import("../stammdaten/letterhead.ts");
+    const source = `${startvorlage("beleg")}
+#metadata((optionen: ((id: "marke", name: "Marke", werte: ((id: "ohne", name: "Ohne"), (id: "mit", name: "Mit")))))) <haben-layout>
+#if d.look.at("options", default: (:)).at("marke", default: "ohne") == "mit" { place(top + left, rect(width: 20mm, height: 5mm, fill: rgb("#ab12cd"))) }`;
+    const { id } = (await createLayout("test", { name: "Hausstil", art: "beleg", source })) as { id: string };
+    await assignLayout("test", "rechnung", { kind: "eigen", id });
+    try {
+      expect((await preview.documentPreview(input())).svg).not.toContain("#ab12cd");
+      const mit = await preview.documentPreview(input({ design: { layoutOptions: { [id]: { marke: "mit" } } } }));
+      expect(mit.svg).toContain("#ab12cd");
+      expect((await loadDesign()).layoutOptions).toEqual({});
+    } finally {
+      await deleteLayout("test", id);
+    }
+  }, 60_000);
+
+  it("setzt ohne Änderung im Panel die gespeicherte Option eines eigenen Layouts (#1472)", async () => {
+    const { assignLayout, createLayout, deleteLayout } = await import("../stammdaten/layouts.ts");
+    const { saveDesign } = await import("../stammdaten/letterhead.ts");
+    const source = `${startvorlage("beleg")}
+#metadata((optionen: ((id: "marke", name: "Marke", werte: ((id: "ohne", name: "Ohne"), (id: "mit", name: "Mit")))))) <haben-layout>
+#if d.look.at("options", default: (:)).at("marke", default: "ohne") == "mit" { place(top + left, rect(width: 20mm, height: 5mm, fill: rgb("#ab12cd"))) }`;
+    const { id } = (await createLayout("test", { name: "Hausstil", art: "beleg", source })) as { id: string };
+    await assignLayout("test", "rechnung", { kind: "eigen", id });
+    await saveDesign("test", { layoutOptions: { [id]: { marke: "mit" } } });
+    try {
+      expect((await preview.documentPreview(input())).svg).toContain("#ab12cd");
+    } finally {
+      await deleteLayout("test", id);
+    }
+  }, 60_000);
 
   it("setzt Angebote mit optionalen Positionen und Zahlungsplan", async () => {
     const result = await preview.documentPreview(

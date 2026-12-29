@@ -492,10 +492,9 @@ describe.skipIf(!testDatabaseUrl)("Aufhebung einer Zuordnung am Tag der Aufhebun
   }, 30_000);
 
   it("ein Datum in der Zukunft weist die Server-Funktion ab, ohne Gegenzeile", async () => {
-    const { reverseAllocationSchema } = await import("../../functions/bank.ts");
     const invoice = await marchInvoice();
     const { allocationId } = await marchPayment(invoice.id);
-    const geprueft = reverseAllocationSchema.safeParse({ id: allocationId, date: morgen() });
+    const geprueft = bank.reverseAllocationSchema.safeParse({ id: allocationId, date: morgen() });
     expect(geprueft.success).toBe(false);
     expect(geprueft.error?.issues[0]?.message).toBe("Das Datum der Aufhebung liegt in der Zukunft.");
     // Erst ein erfolgreicher Validator erreicht den Handler; der Aufruf entsteht hier also nicht

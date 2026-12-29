@@ -54,9 +54,7 @@ function eingetragen(k: Kontext, name: string, liste: string[] | null): string |
   if (liste === null) return null;
   const offen = nichtFest(liste);
   if (offen.length > 0)
-    k.fehler(
-      `${name}: nennt ${[...new Set(offen)].join(", ")} ohne feste Version; update trägt eine ein (docs/installation-instanzen.md, „Mit dem Werkzeug“).`,
-    );
+    k.fehler(`${name}: nennt ${[...new Set(offen)].join(", ")} ohne feste Version; update trägt eine ein (docs/installation-instanzen-werkzeug.md).`);
   return eingetrageneVersion(liste) ?? null;
 }
 

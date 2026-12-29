@@ -51,7 +51,7 @@ export function datevStackOverlap(from: string, to: string, nebenstapelVon?: str
  * wie ein leeres Feld und ist kein offener Punkt.
  *
  * Ohne JIT: Die Filter prüfen je Zeile Beleglinks und Kontoart, die geschätzten Kosten liegen weit über der Ausführung
- * (docs/entwicklung.md, „Abgleich je Jahr“).
+ * (docs/umzug-abgleich.md).
  */
 export async function datevBookingCounts(kontenrahmen: "SKR03" | "SKR04"): Promise<Map<number, DatevBookingCounts>> {
   const rows = await ohneJit((tx) =>

@@ -7,7 +7,7 @@ import { insertImportedContacts, validated } from "./csv-import.ts";
 import { assertNotReserved, lockLedgerAccounts, markReserved } from "./reserved-ledger-accounts.ts";
 
 /*
- * Kontakte aus DATEV-Stammdaten „Debitoren/Kreditoren“ (docs/csv-import.md, „Kontakte aus DATEV“): Planen und Zusammenführen
+ * Kontakte aus DATEV-Stammdaten „Debitoren/Kreditoren“ (docs/csv-import-datev.md): Planen und Zusammenführen
  * macht @haben/import (csv-import/datev-kontakte.ts), hier kommen das Schema des Formulars, der Bestand samt exportierter
  * Nummern (datev_personenkonten) und das Schreiben in der Transaktion des Aufrufers dazu.
  */

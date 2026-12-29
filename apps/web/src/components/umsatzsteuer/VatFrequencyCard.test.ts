@@ -17,6 +17,7 @@ const karte = (stand: Partial<Overview>) =>
         year: 2027,
         own: [],
         frequency: "monatlich",
+        zmJaehrlich: false,
         inherited: false,
         previousYearTax: null,
         taetigkeitAb: null,
@@ -68,7 +69,7 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
   // Kleinunternehmer (#4038): Satz 4 gilt nicht (Abschn. 18.7 Abs. 1 Satz 4 UStAE), 2021 bis 2026 bleibt es bei Satz 6
   const nichtMonatlich = "Als Kleinunternehmer musst du nicht allein wegen der Gründung monatlich abgeben (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
   const nurBeiEigenerSteuer =
-    "Vorschlag: vierteljährlich. Steuer 2026: 0 €, höchstens 2.000 €: vierteljährlich. Abgeben musst du als Kleinunternehmer nur für Zeiträume, in denen du selbst Umsatzsteuer schuldest, etwa nach § 13b UStG (§ 18 Abs. 4a UStG). Bei „befreit“ nimmt Haben auch diese Voranmeldung nicht an.";
+    "Vorschlag: vierteljährlich. Steuer 2026: 0 €, höchstens 2.000 €: vierteljährlich. Abgeben musst du als Kleinunternehmer nur für Zeiträume, in denen du selbst Umsatzsteuer schuldest, etwa nach § 13b UStG oder für Ware aus der EU (§ 18 Abs. 4a UStG). Davon befreit dich das Finanzamt nicht.";
   it.each([
     [2027, 2026, 0, `${nurBeiEigenerSteuer} ${nichtMonatlich}`],
     [2027, 2015, 0, nurBeiEigenerSteuer],
@@ -117,5 +118,22 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
     const html = karte({ previousYearTax: 380_000, taetigkeitAb: 2019, suggestion });
     expect(html).toMatch(/Steuer 2026: 3\.800 €\.<\/p><p[^>]*>Unvollständig: Buchungen erst ab Juli 2026\.<\/p>/);
     expect(karte({ previousYearTax: 380_000, suggestion: { ...suggestion, unvollstaendig: null } })).not.toContain("Unvollständig");
+  });
+});
+
+describe("Zusammenfassende Meldung jährlich (§ 18a Abs. 9 UStG, #2717)", () => {
+  it("steht nur bei Befreiung zur Wahl, mit den Voraussetzungen", () => {
+    expect(karte({ frequency: "vierteljaehrlich" })).not.toContain("Zusammenfassende Meldung");
+    const html = karte({ frequency: "keine" });
+    expect(html).toMatch(/role="combobox"[^>]*>(<[^>]+>)*vierteljährlich/);
+    expect(html).toMatch(/200\.000 €.*15\.000 €.*Neue Fahrzeuge/);
+  });
+
+  it("zeigt die gespeicherte Wahl, auch wenn sie aus dem Vorjahr kommt", () => {
+    const html = karte({ frequency: "keine", zmJaehrlich: true, inherited: true });
+    expect(html).toContain(
+      "Eingestellt: keine Voranmeldung (befreit), Zusammenfassende Meldung jährlich (ohne eigene Einstellung für 2027, aus dem Vorjahr übernommen)",
+    );
+    expect(html).toMatch(/role="combobox"[^>]*>(<[^>]+>)*jährlich/);
   });
 });

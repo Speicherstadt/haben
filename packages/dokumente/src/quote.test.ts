@@ -20,7 +20,7 @@ describe("Angebot", () => {
       { label: "Leistungszeitraum", value: "01.–30.11.2026" },
       { label: "Kundennummer", value: "K-1007" },
     ]);
-    expect(data.totals.gross.label).toBe("Angebotssumme");
+    expect(data.totals!.gross.label).toBe("Angebotssumme");
     expect(data.payment).toBe("Dieses Angebot gilt bis zum 31.10.2026. Wir freuen uns auf Ihren Auftrag.");
     expect(data.taxNote).toBeNull();
   });
@@ -28,28 +28,28 @@ describe("Angebot", () => {
   it("zeigt Bruttopreise mit „darin enthalten“", () => {
     const { lines, totals } = sampleDocument({ lines: grossPriceLines, priceMode: "brutto" });
     const data = quotePdfData(sampleQuote({ lines, totals, priceMode: "brutto" }));
-    expect(data.totals.gross).toEqual({ label: "Angebotssumme (inkl. USt)", value: "447,17\u00a0€" });
-    expect(data.totals.included?.rows).toHaveLength(4);
+    expect(data.totals!.gross).toEqual({ label: "Angebotssumme (inkl. USt)", value: "447,17\u00a0€" });
+    expect(data.totals!.included?.rows).toHaveLength(4);
     expect(data.labels.columns.net).toBe("Brutto");
   });
 
   it("druckt die Beträge in der Währung des Angebots (#2063)", () => {
     const { lines, totals } = sampleDocument();
     const data = quotePdfData(sampleQuote({ currency: "CHF", lines, totals }));
-    expect(data.totals.gross.value).toBe("17.409,58\u00a0CHF");
+    expect(data.totals!.gross.value).toBe("17.409,58\u00a0CHF");
     expect(data.lines[0]?.net).toBe("14.440,00\u00a0CHF");
-    expect(data.totals.rows[0]?.value).toBe("14.629,90\u00a0CHF");
+    expect(data.totals!.rows[0]?.value).toBe("14.629,90\u00a0CHF");
   });
 
   it("druckt auch die Auftragsbestätigung in der Währung des Angebots (#2063)", () => {
     const { lines, totals } = sampleDocument();
     const data = confirmationPdfData(sampleQuote({ currency: "CHF", lines, totals }), "2026-10-05");
-    expect(data.totals.gross.value).toBe("17.409,58\u00a0CHF");
+    expect(data.totals!.gross.value).toBe("17.409,58\u00a0CHF");
   });
 
   it("zeigt bei Kleinunternehmern den Hinweis statt der Steuer", () => {
     const data = quotePdfData(sampleQuote({ taxTreatment: "kleinunternehmer" }));
-    expect(data.totals.rows).toHaveLength(1);
+    expect(data.totals!.rows).toHaveLength(1);
     expect(data.taxNote).toMatch(/§ 19 UStG/);
   });
 
@@ -81,7 +81,7 @@ describe("Angebot", () => {
       ["2", "optional", "Optional, nicht in der Angebotssumme", "Optional"],
     ]);
     expect(data.labels.notInTotal).toBe("nicht in der Angebotssumme");
-    expect(data.totals.rows[0]).toEqual({ label: "Summe netto", value: "14.440,00\u00a0€" });
+    expect(data.totals!.rows[0]).toEqual({ label: "Summe netto", value: "14.440,00\u00a0€" });
     expect(totals.net).not.toBe(1_444_000);
   });
 
@@ -99,7 +99,7 @@ describe("Angebot", () => {
         discount: { kind: "prozent", value: 1000 },
       }),
     );
-    expect(data.totals.rows.slice(0, 3)).toEqual([
+    expect(data.totals!.rows.slice(0, 3)).toEqual([
       { label: "Zwischensumme", value: "14.440,00\u00a0€" },
       { label: "Gesamtrabatt 10\u00a0%", value: "\u22121.444,00\u00a0€" },
       { label: "Summe netto", value: "12.996,00\u00a0€" },

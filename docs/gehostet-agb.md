@@ -2,7 +2,7 @@
 title: "AGB für Haben Cloud"
 description: >-
   Die AGB für Haben Cloud stehen auf haben.cloud.
-# Leitet auf die neue Adresse weiter, damit alte Links nicht brechen (overrides/main.html)
+# Leitet auf die neue Adresse weiter, damit alte Links nicht brechen
 search:
   exclude: true
 weiterleitung: https://haben.cloud/agb/

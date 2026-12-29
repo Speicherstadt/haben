@@ -26,7 +26,7 @@ import { LohnError } from "./employees.ts";
 export { type TurnusStand, turnusDesJahres } from "./anmeldung-turnus.ts";
 
 /*
- * Lohnsteuer-Anmeldung (§ 41a EStG, docs/lohn-plan.md PR 5) aus den festgeschriebenen, nicht stornierten Abrechnungen:
+ * Lohnsteuer-Anmeldung (§ 41a EStG, docs/lohn-steueranmeldung.md) aus den festgeschriebenen, nicht stornierten Abrechnungen:
  * Kennzahlen je Anmeldungszeitraum nach dem Zahltag (lohnsteuer-anmeldung.ts in @haben/core), Anmeldungszeitraum je
  * Jahr, Prüfen und Senden über ERiC (lsta.ts in @haben/elster), Verlauf in lsta_submissions (nur anhängen). Nach der
  * ersten Echtübermittlung geht jede weitere als berichtigte Anmeldung (Kz 10) mit allen Kennzahlen; ein Storno nach dem

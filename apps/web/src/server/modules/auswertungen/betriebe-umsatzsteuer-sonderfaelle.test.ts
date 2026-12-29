@@ -599,8 +599,8 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     60_000,
   );
 
-  // Review Runde 2, C: Ohne Steuerzeile teilt bemessungNachSteuerteilen nach den Erlösen der Rechnung über alle Sätze
-  // (erloeseDerRechnungen, `.flat()`). Der Skonto auf den 0-%-Teil gehört zur KOST1 der 0-%-Erlöse, nicht zu denen zu 19 %.
+  // Ohne Steuerzeile teilt bemessungNachSteuerteilen den Skonto nur nach den Erlösen der Rechnung zu 0 %
+  // (erloeseDerAusbuchungen): Sein 0-%-Teil gehört zur KOST1 der 0-%-Erlöse, nicht zu denen zu 19 %.
   // Von Hand: 1.000 € zu 19 % Lehre, 1.000 € zu 0 % PV, brutto 2.190 €; bezahlt 1.971 €, Skonto 219 €: 19 %-Teil 100 € und
   // 19 € (Lehre), 0-%-Teil 100 € (PV, Kz 87).
   it.each(["SKR03", "SKR04"] as const)(
@@ -928,7 +928,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     60_000,
   );
 
-  // Review Runde 4, 2 (Gegenprobe Soll zu docs/buchhaltung.md:397): Bei Soll bucht das Journal den gehaltenen Betrag selbst
+  // Review Runde 4, 2 (Gegenprobe Soll zu docs/buchhaltung-betriebe-steuer.md, „Kz 43 und 48“): Bei Soll bucht das Journal den gehaltenen Betrag selbst
   // („Umsatzsteuer bis zur Rückzahlung“, withAdvanceVatChange), mit der KOST1 nach den Erlösen der Rechnung (Lehre 80 %,
   // PV 20 %), nicht nach der Korrektur, die mindert. Von Hand: Oktober Korrektur der PV −200 € und gehalten +200 €, beides PV:
   // 0 je Gruppe; November Rückzahlung PV −200 €.

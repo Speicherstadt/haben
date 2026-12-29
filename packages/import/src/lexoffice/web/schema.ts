@@ -4,7 +4,7 @@ import { z } from "zod";
  * Schemas der Sicherung aus der Web-Oberfläche von Lexware Office (apps/web/public/lexware-sicherung.js).
  * Die Antworten stammen von nicht dokumentierten Endpunkten, die die Web-Oberfläche selbst aufruft.
  * Geprüft wird nur, was Haben liest; alles ist "loose", damit die Antworten unverändert archiviert werden.
- * Beobachtet im November 2026 an einem echten Konto, siehe docs/lexoffice.md.
+ * Beobachtet im November 2026 an einem echten Konto, siehe docs/lexoffice-sicherung.md.
  */
 
 export const WEB_EXPORT_FORMAT = "haben-lexware-web";

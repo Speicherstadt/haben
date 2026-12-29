@@ -2,7 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, expect, describe, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-// #2378: Die Steuerberatung lädt das Jahresarchiv herunter und sieht Notizen nicht, also fehlt ihr Text im Änderungsprotokoll darin
+// #2378, #4066: Die Steuerberatung lädt das Jahresarchiv herunter und sieht Notizen und Unterlagen nicht, also fehlt ihr Inhalt im Änderungsprotokoll darin
 describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv (Postgres)", () => {
   let sql: postgres.Sql;
   let auditCsv: typeof import("./export-audit.ts").auditCsv;
@@ -17,7 +17,7 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv (Postgres
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate contact_notes, contacts, invoices, text_blocks, audit_log, audit_chain cascade`;
+    await leeren(sql)`truncate contact_files, contact_notes, contacts, loan_files, loans, invoices, text_blocks, audit_log, audit_chain cascade`;
   });
 
   async function protokoll(leser?: "steuerberatung"): Promise<string> {
@@ -65,5 +65,27 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv (Postgres
     expect(csv).not.toContain("vertraulich");
     // Andere Tabellen behalten ihre Werte
     expect(csv).toContain("Nordwerk GmbH");
+  });
+
+  it.each([
+    ["contact_files", "contact_id"],
+    ["loan_files", "loan_id"],
+  ])("nennt jede Änderung einer Unterlage (%s), aber weder Bezeichnung und Dateinamen noch Größe und Prüfsumme der Datei", async (tabelle, spalte) => {
+    const [besitzer] =
+      tabelle === "contact_files"
+        ? await sql`insert into contacts (name) values ('Nordwerk GmbH') returning id`
+        : await sql`insert into loans (name, lender, term, purpose) values ('Hausbank', 'bank', 'ohne', 'betrieb') returning id`;
+    const sha256 = "ab".repeat(32);
+    const [file] = await sql`insert into ${sql(tabelle)} (${sql(spalte)}, label, date, filename, mime_type, sha256, size, created_by)
+      values (${besitzer!.id}, 'Vertraulicher Vertrag', '2026-01-01', 'vertraulich.pdf', 'application/pdf', ${sha256}, 987654321, 'x') returning id`;
+    await sql`update ${sql(tabelle)} set label = 'Sehr vertraulich'`;
+    await sql`delete from ${sql(tabelle)}`;
+    const csv = await protokoll();
+    const rows = csv.split("\r\n").filter((row) => row.includes(`;${tabelle};`));
+    expect(rows.map((row) => row.split(";")[4])).toEqual(["INSERT", "UPDATE", "DELETE"]);
+    for (const row of rows) expect(row).toContain(file!.id as string);
+    expect(csv).not.toMatch(/vertraulich/i);
+    expect(csv).not.toContain(sha256);
+    expect(csv).not.toContain("987654321");
   });
 });

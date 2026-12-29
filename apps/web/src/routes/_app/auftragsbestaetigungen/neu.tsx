@@ -1,11 +1,12 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { computeInvoiceTotals, formatCurrency } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { savedAsChoice } from "../../../components/ContactCombobox.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
+import { VerlassenNachfragen } from "../../../components/VerlassenNachfragen.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { getNewOrderConfirmation } from "../../../server/functions/order-confirmations.ts";
@@ -14,7 +15,7 @@ import { CONFIRMATION_FORM_ID, ConfirmationAbschnitte, ConfirmationDetails, Conf
 import { type NewConfirmation, useConfirmation } from "./-bestaetigung-zustand.ts";
 
 export const Route = createFileRoute("/_app/auftragsbestaetigungen/neu")({
-  validateSearch: z.object({ angebot: z.uuid().optional() }),
+  validateSearch: z.object({ angebot: z.optional(z.uuid()) }),
   loaderDeps: ({ search }) => ({ angebot: search.angebot }),
   loader: ({ deps }) => getNewOrderConfirmation({ data: deps.angebot ?? null }),
   head: () => ({ meta: [{ title: tabTitel("Neue Auftragsbestätigung") }] }),
@@ -56,6 +57,7 @@ function ConfirmationForm({ data }: { data: NewConfirmation }) {
         </div>
       </div>
       <NoticeBanner notice={notice} />
+      <VerlassenNachfragen geaendert={form.geaendert} />
       <form ref={check.form} id={CONFIRMATION_FORM_ID} className="stack" onSubmit={form.submit} noValidate>
         <fieldset className="stack fieldset-plain" disabled={busy}>
           <ConfirmationDetails form={form} />

@@ -6,7 +6,7 @@ import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
 
 /*
- * Ein Konto hat höchstens eine Quelle (#306, Schritt 4; docs/bank.md): Hat es schon eine externe Quelle, bekommt es keinen
+ * Ein Konto hat höchstens eine Quelle (#306, Schritt 4; docs/bank-verbinden.md): Hat es schon eine externe Quelle, bekommt es keinen
  * Abruf in Haben dazu, weder beim Verbinden über Enable Banking noch beim Speichern des Zugangs zu PayPal, Stripe oder Etsy
  * noch beim ersten Abruf. FinTS steht in fints.test.ts. Erfundene Daten.
  */

@@ -4,7 +4,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { kleinunternehmerHistory, lastDayOfMonth } from "../stammdaten/index.ts";
 
 /*
- * Abgang einer Anlage als Entnahme ins Privatvermögen (#1970, docs/anlagen.md): Entnahmewert, Umsatzsteuer und Zeile 19
+ * Abgang einer Anlage als Entnahme ins Privatvermögen (#1970, docs/anlagen-abgang.md): Entnahmewert, Umsatzsteuer und Zeile 19
  * der EÜR aus dem Anlagenverzeichnis. Die Regeln stehen in @haben/core (afa-entnahme.ts). Wie bei der Privatnutzung bucht
  * das Journal die Entnahme erst mit der AfA des Jahres; Voranmeldung und EÜR nehmen sie bis dahin von hier.
  */

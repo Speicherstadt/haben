@@ -20,7 +20,7 @@ import { insertImportedLayout } from "./layout-uebernahme.ts";
 import { artFor, type LayoutArt } from "./layouts.ts";
 import { raenderPruefen } from "./letterhead.ts";
 import { putLogo } from "./logo.ts";
-import { markenAbsenderSchema } from "./markenprofil-versand.ts";
+import { mailSignaturSchema, markenAbsenderSchema } from "./markenprofil-versand.ts";
 import { anzahlMarkenprofile, MAX_MARKENPROFILE, markenprofilSchema } from "./markenprofile.ts";
 import { putFont } from "./schriften.ts";
 import { genannt, UebernahmeError } from "./uebernahme.ts";
@@ -59,8 +59,10 @@ const profilSchema = z.object({
   bankverbindungId: z.uuid().nullable().default(null),
 });
 
-/** Absender, E-Mail-Vorlagen und Belegtexte (#245), ab Version 42; was fehlt, bleibt in dieser Instanz, wie es ist */
-const versandSchema = z.object({ ...markenAbsenderSchema.shape, mailTemplates: mailTemplateMapSchema, belegtexte: belegtexteSchema }).partial();
+/** Absender, E-Mail-Vorlagen und Belegtexte (#245), ab Version 42, Signatur (#4021) ab Version 52; was fehlt, bleibt in dieser Instanz, wie es ist */
+const versandSchema = z
+  .object({ ...markenAbsenderSchema.shape, mailTemplates: mailTemplateMapSchema, mailSignature: mailSignaturSchema, belegtexte: belegtexteSchema })
+  .partial();
 
 type ProfilDatei = { logo: Uint8Array | null; background: Uint8Array | null };
 
@@ -156,7 +158,7 @@ async function profilUebernehmen(
 function einstellungen(profil: z.infer<typeof profilSchema>, arten: ReadonlyMap<string, LayoutArt>) {
   // Vor Migration 0312 (#113) gab es accentFromLayout nicht, und das eingebaute Layout hieß „klassisch“
   const vor0312 = !("accentFromLayout" in profil.settings);
-  const optionen = bisherigesLayout(geprueft(letterheadDesignInputSchema, profil.settings, "Beleggestaltung"), vor0312);
+  const optionen = bisherigesLayout(geprueft(letterheadDesignInputSchema, profil.settings, "Beleggestaltung"), vor0312, arten);
   raenderPruefen(optionen);
   const layouts: Partial<LayoutAssignment> = {};
   for (const type of LAYOUT_DOCUMENT_TYPES) {
@@ -178,10 +180,13 @@ function einstellungen(profil: z.infer<typeof profilSchema>, arten: ReadonlyMap<
 
 /**
  * Gestaltung aus einer Datei von vor Migration 0312 wie die Migration: das bisherige Layout (Klar in der Fassung
- * „Klassisch“), die bisherige Schrift (Vorgabe war IBM Plex Sans) und die eigene Akzentfarbe. Optionen nur aus dem Katalog.
+ * „Klassisch“), die bisherige Schrift (Vorgabe war IBM Plex Sans) und die eigene Akzentfarbe. Optionen nur aus dem Katalog oder für ein eigenes Layout.
  */
-function bisherigesLayout(optionen: LetterheadDesignInput, vor0312: boolean): LetterheadDesignInput {
-  const layoutOptions = bekannteLayoutOptionen(optionen.layoutOptions ?? {});
+function bisherigesLayout(optionen: LetterheadDesignInput, vor0312: boolean, arten: ReadonlyMap<string, LayoutArt>): LetterheadDesignInput {
+  const gewaehlt = optionen.layoutOptions ?? {};
+  // Die Wahl für ein eigenes Layout der Datei (#1472) bleibt ungeprüft: Seine Angabe kennt Haben bei Paketen erst nach „Pakete neu laden“
+  const eigene = Object.fromEntries(Object.entries(gewaehlt).filter(([id]) => arten.has(id)));
+  const layoutOptions = { ...bekannteLayoutOptionen(gewaehlt), ...eigene };
   if (!vor0312) return { ...optionen, layoutOptions };
   return { font: "plex-sans", ...optionen, accentFromLayout: false, layoutOptions: { ...layoutOptions, klar: { fassung: "klassisch" } } };
 }

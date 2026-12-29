@@ -1,7 +1,7 @@
 /*
  * Reihenfolge der Module im Server, von unten nach oben. Ein Modul importiert nur Module, die vor ihm stehen; so kann
  * kein Ring entstehen (regel.ts). Ein neues Modul kommt über alle Module, die es importiert, und unter alle, die es
- * importieren. Passt ein Import nicht in die Reihenfolge, gehört meist der Code woanders hin (docs/architektur.md,
+ * importieren. Passt ein Import nicht in die Reihenfolge, gehört meist der Code woanders hin (docs/architektur-module.md,
  * „Module im Server“).
  */
 export const SCHICHTEN = [
@@ -10,6 +10,7 @@ export const SCHICHTEN = [
   "eigene-seiten",
   "abrufprotokoll",
   "tags",
+  "unterlagen",
   "stammdaten",
   "eigene-konten",
   "kostenstellen",
@@ -17,10 +18,12 @@ export const SCHICHTEN = [
   "betrieb",
   "mail",
   "buchhaltung",
+  "fahrtenbuch",
   "textebene",
   "rechnungen",
   "ablage",
   "leistungen",
+  "weiterberechnung",
   "vollstaendigkeit",
   "umsatzsteuer",
   "lohn",

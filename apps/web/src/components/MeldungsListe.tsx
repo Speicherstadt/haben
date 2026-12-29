@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { fokusWoanders } from "../lib/fokus-woanders.ts";
 import { errorMessage } from "../lib/format.ts";
 
-export type Meldung = { tone: "ok" | "danger" | "info"; text: string };
+/** fokus: bekommt den Fokus, wenn der Auslöser mit der Aktion verschwunden ist, etwa „Zugang ändern“ an einer Zeile mit Fehler */
+export type Meldung = { tone: "ok" | "danger" | "info"; text: string; fokus?: true };
 
 /**
- * Meldungen eines Bereichs und der Vorgang, der gerade läuft, für FinTS und Enable Banking. Nach „Alle abrufen“ stehen die
+ * Meldungen eines Bereichs und der Vorgang, der gerade läuft, für FinTS, Enable Banking und Vivid. Nach „Alle abrufen“ stehen die
  * Meldungen mehrerer Banken untereinander; mitBank setzt deshalb vor einen Fehler den Namen der Bank zur ID.
  */
 export function useMeldungen(setBusy: (id: string | null) => void, mitBank: (id: string, text: string) => string) {
@@ -29,13 +31,18 @@ export function useMeldungen(setBusy: (id: string | null) => void, mitBank: (id:
 
 /** Ergebnisse eines Bankabrufs untereinander, je Bank oder Hinweis eine Meldung */
 export function MeldungsListe({ meldungen }: { meldungen: readonly Meldung[] }) {
+  const ziel = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    // Ein schließender Dialog hat den Fokus schon zurückgegeben, wenn sein Auslöser noch da ist; dann bleibt er dort
+    if (meldungen.some((m) => m.fokus) && !fokusWoanders(null)) ziel.current?.focus();
+  }, [meldungen]);
   if (meldungen.length === 0) return null;
   return (
     // aria-atomic: Bei „Alle abrufen“ kommt je Bank eine Meldung dazu, vorgelesen wird nur die neue
     <div role="status" aria-atomic="false">
       <ul className="upload-messages">
         {meldungen.map((m, i) => (
-          <li key={i} className={`banner banner-${m.tone}`}>
+          <li key={i} ref={m.fokus && ziel} tabIndex={m.fokus && -1} className={`banner banner-${m.tone}`}>
             {m.text}
           </li>
         ))}

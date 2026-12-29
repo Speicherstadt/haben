@@ -18,7 +18,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus sevDesk: belegter Stand ble
   };
 
   describe("spätere Zahlungszeilen zu einer schon belegten Archivkopie", () => {
-    // docs/sevdesk.md: Einen Beleg, den du löschst oder auf Entwurf zurücksetzt, nennt sevDesk nicht mehr: Sein letzter Stand bleibt
+    // docs/sevdesk-zahlungen.md: Einen Beleg, den du löschst oder auf Entwurf zurücksetzt, nennt sevDesk nicht mehr: Sein letzter Stand bleibt
     it.each([
       ["Rechnung", "Invoice", "invoice/1", "100"],
       ["Beleg", "Voucher", "voucher/1", "50"],
@@ -49,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus sevDesk: belegter Stand ble
       expect(await offen("invoice/1")).toMatchObject({ open: 6_900, openKnown: true });
     });
 
-    // docs/sevdesk.md: Eine Sicherung aus der Web-Oberfläche trägt nur nach, wenn sie neuer ist als der Stand in Haben
+    // docs/sevdesk-zahlungen.md: Eine Sicherung aus der Web-Oberfläche trägt nur nach, wenn sie neuer ist als der Stand in Haben
     it("lässt den Stand nach einer älteren Sicherung, wie er ist", async () => {
       konto.rechnung("1");
       konto.zahlen("Invoice", "1", { betrag: 119, datum: "2025-12-01" });
@@ -104,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus sevDesk: belegter Stand ble
     expect(await detail("invoice/1")).toMatchObject(KLAR);
   });
 
-  // docs/sevdesk.md: Unklar bleibt eine Teilzahlung auf einen Beleg, dessen Betrag du in sevDesk nach dem Abruf geändert hast
+  // docs/sevdesk-zahlungen.md: Unklar bleibt eine Teilzahlung auf einen Beleg, dessen Betrag du in sevDesk nach dem Abruf geändert hast
   it("führt eine erhöhte Rechnung auch dann als unklar, wenn die Teilzahlung gleich bleibt", async () => {
     konto.rechnung("1");
     await abruf();

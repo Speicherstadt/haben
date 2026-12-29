@@ -1,0 +1,89 @@
+/* Was nur Haben braucht; Startseite, Karten, Knöpfe und Bilder kommen aus @speicherstadt/docs (styles/showcase.css). */
+
+/* Ab 30em die Aufnahme vom Desktop (.showcase-breit), darunter die vom Handy (.showcase-schmal): Ein auf Handybreite
+   verkleinertes Desktopfenster ist nicht zu lesen. Nur ausblenden, damit #only-light/#only-dark des Pakets weiter gilt */
+@media screen and (min-width: 30em) {
+  .showcase-shot img.showcase-schmal {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 29.99em) {
+  .showcase-shot img.showcase-breit {
+    display: none;
+  }
+
+  .showcase-shot img.showcase-schmal {
+    max-width: min(20rem, 100%);
+    margin: 0 auto;
+    border-radius: 1.4rem;
+  }
+
+  /* „Am Handy“ zeigt dieselbe Übersicht wie das erste Bild der Seite am Handy: dort reicht der Text */
+  .showcase-phone {
+    display: none;
+  }
+}
+
+/* Die Handy-Aufnahme neben dem Text so groß wie das Bild daneben */
+.showcase-phone img {
+  max-width: min(20rem, 100%);
+}
+
+/* Karten aus `grid cards` in ueberblick.md und mitwirken.md: je vier, deshalb höchstens zwei nebeneinander */
+.sl-markdown-content .grid.cards > ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+}
+
+.sl-markdown-content .showcase-center .showcase-claim {
+  margin: 0 auto 1.4rem;
+  max-width: 36em;
+  font-size: var(--sl-text-lg);
+  color: var(--sl-color-gray-2);
+}
+
+/* min(): mit großer Schrift im Browser sind 17,5rem breiter als die Spalte am Handy */
+.showcase-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr));
+}
+
+/* Drei Karten nebeneinander, auch neben dem Inhaltsverzeichnis; am Handy untereinander */
+.showcase-cards.showcase-cards--drei {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+
+/* Sechs Karten: am Desktop drei Spalten statt einer halb leeren zweiten Zeile */
+@media screen and (min-width: 60em) {
+  .showcase-cards.showcase-cards--sechs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Ein Satz unter den Karten, etwa wie Haben gebaut wird: klein und mittig, mit Abstand zum nächsten Abschnitt */
+.sl-markdown-content .showcase-nachsatz {
+  margin: -2.5rem auto 3.75rem;
+  max-width: 44em;
+  text-align: center;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
+
+/* Agentic Engineering (agentic-engineering.md): Karten in den Farben des Ablaufdiagramms, Mensch gelb, Agent blau,
+   Automatik grün */
+.showcase-cards > .rolle {
+  border-top: 4px solid var(--rolle-farbe);
+  background: color-mix(in srgb, var(--rolle-farbe) 8%, transparent);
+}
+
+.rolle--mensch {
+  --rolle-farbe: #d97706;
+}
+
+.rolle--agent {
+  --rolle-farbe: #6366f1;
+}
+
+.rolle--auto {
+  --rolle-farbe: #059669;
+}
+
