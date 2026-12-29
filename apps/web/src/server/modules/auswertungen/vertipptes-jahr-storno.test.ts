@@ -83,7 +83,8 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
   }
 
   type Behandlung = "regulaer" | "reverse_charge" | "steuerfrei";
-  async function rechnung(datum: string, leistung: string | null, behandlung: Behandlung = "regulaer") {
+  type Entwurf = Partial<Parameters<typeof import("../rechnungen/index.ts").createDraft>[1]>;
+  async function rechnung(datum: string, leistung: string | null, behandlung: Behandlung = "regulaer", felder: Entwurf = {}) {
     const eu = behandlung === "reverse_charge";
     const contact = await contacts.createContact(ACTOR, {
       kundennummer: "",
@@ -109,22 +110,32 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       taxTreatment: behandlung,
       exemptionReason: behandlung === "steuerfrei" ? "§ 4 Nr. 21 UStG" : "",
       lines: [{ description: "Beratung", quantity: 1000, unit: "Psch." as const, unitPrice: 100_000, taxRate: behandlung === "regulaer" ? 1900 : 0 }],
+      ...felder,
     });
     return (await invoices.finalizeInvoice(ACTOR, id, kleinunternehmerStand, { nullsatz: true })).id;
   }
   const alteRechnung = (datum: string, leistung: string | null, behandlung?: Behandlung) => wieFrueher(() => rechnung(datum, leistung, behandlung));
+  /** Anzahlung vom 05.10.2026 über 1.000 € netto und ihre Schlussrechnung über 3.000 € mit dieser Leistung */
+  async function schlusskette(leistung: string, buchen: typeof wieFrueher = wieFrueher) {
+    const anzahlung = await rechnung("2026-10-05", null, "regulaer", { variant: "abschlag", advanceType: "anzahlung" });
+    const [{ contact_id: contactId }] = (await sql`select contact_id from invoices where id = ${anzahlung}`) as unknown as [{ contact_id: string }];
+    const lines = [{ description: "Beratung", quantity: 1000, unit: "Psch." as const, unitPrice: 300_000, taxRate: 1900 }];
+    const schluss = await buchen(() => rechnung(RICHTIG, leistung, "regulaer", { contactId, variant: "schluss", deducts: [anzahlung], lines }));
+    return { anzahlung, schluss };
+  }
   const stornieren = async (id: string) => (await invoices.cancelInvoice(ACTOR, id, HEUTE)).id;
   const bar = (invoiceId: string, date: string, amount: number) => bank.createCashInvoiceEntry(ACTOR, { invoiceId, date, amount }, HEUTE);
 
-  /** Rückzahlung vom Bankkonto, zugeordnet im Bankabgleich */
-  async function erstatten(invoiceId: string, datum: string) {
+  /** Zahlung (positiv) oder Rückzahlung auf dem Bankkonto, zugeordnet im Bankabgleich */
+  async function zahlen(invoiceId: string, datum: string, betrag: number) {
     const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft') returning id`;
     const [imp] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
       values (${konto!.id}, 'konto.csv', ${"a".repeat(64)}, 'swan', 1, 0) returning id`;
     const [umsatz] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, dedup_hash)
-      values (${konto!.id}, ${imp!.id}, ${datum}, ${-BRUTTO}, 'Nordwerk Software GmbH', 'rueckzahlung') returning id`;
-    await bank.allocate(ACTOR, { kind: "invoice", transactionId: umsatz!.id as string, invoiceId, amount: -BRUTTO });
+      values (${konto!.id}, ${imp!.id}, ${datum}, ${betrag}, 'Nordwerk Software GmbH', 'rueckzahlung') returning id`;
+    await bank.allocate(ACTOR, { kind: "invoice", transactionId: umsatz!.id as string, invoiceId, amount: betrag });
   }
+  const erstatten = (invoiceId: string, datum: string) => zahlen(invoiceId, datum, -BRUTTO);
 
   /** Umsatzsteuer in Cent und Summe der Quellen darunter, je Monat */
   async function monat(month: number) {
@@ -234,6 +245,54 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       },
       60_000,
     );
+  });
+
+  it.each(FAELLE)(
+    "Leistung 2206, Zahlung wieder gelöst: Die Steuer verlässt 2026 (%s, %s, %s)",
+    async (kontenrahmen, versteuerung, rechtsform) => {
+      await firma(kontenrahmen, versteuerung, rechtsform);
+      const alt = await alteRechnung(RICHTIG, ZUKUNFT);
+      await zahlen(alt, "2026-11-20", BRUTTO);
+      const [zuordnung] = await sql`select id from allocations where reverses_id is null`;
+      await bank.reverseAllocation(ACTOR, zuordnung!.id as string, HEUTE);
+      expect(await steuer()).toEqual({ november: 100_000, dezember: -100_000, jahr: 0 });
+      await stimmig();
+    },
+    60_000,
+  );
+
+  it.each(ALLGEMEIN)(
+    "Schlussrechnung und danach Anzahlung storniert: offene Posten wie im Journal (%s, %s)",
+    async (kontenrahmen, versteuerung) => {
+      await firma(kontenrahmen, versteuerung, "gmbh");
+      const { anzahlung, schluss } = await schlusskette(FALSCH);
+      await stornieren(schluss);
+      await stimmig();
+      await stornieren(anzahlung);
+      await stimmig();
+    },
+    60_000,
+  );
+
+  it.each([
+    ["soll", "einzelunternehmen"],
+    ["soll", "gmbh"],
+    ["ist", "gmbh"],
+  ] as const)("eine neue Schlussrechnung mit Leistung 1026 lehnt Haben ab, auch zu einer Anzahlung (%s, %s)", async (versteuerung, rechtsform) => {
+    await firma("SKR03", versteuerung, rechtsform);
+    await expect(schlusskette(FALSCH, (buchen) => buchen())).rejects.toThrow("01.01.2000");
+  });
+
+  it.each([
+    [FALSCH, null],
+    [RICHTIG, FALSCH],
+    [RICHTIG, ZUKUNFT],
+  ])("keine Ersatzrechnung für eine Rechnung vom %s mit Leistung %s: Sie buchte die Steuer nicht nach", async (datum, leistung) => {
+    await firma("SKR03", "soll");
+    const alt = await alteRechnung(datum, leistung);
+    await stornieren(alt);
+    await expect(invoices.copyInvoice(ACTOR, alt, HEUTE, { replacement: true })).rejects.toThrow("Kopiere die Rechnung, statt sie zu ersetzen");
+    expect((await invoices.copyInvoice(ACTOR, alt, HEUTE)).replacesInvoiceId).toBeNull();
   });
 
   describe("Quellen, Zusammenfassende Meldung und Kennzahlen stimmen überein", () => {

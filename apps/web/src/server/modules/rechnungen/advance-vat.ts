@@ -247,7 +247,9 @@ export async function steuerUmbuchungen(
       postings.push({ ...buchung, description: balanceDescription, sourceType: "invoice", sourceId: originalId });
     }
   }
-  const alttage = alttageVon(before);
+  // Auch die Leistung selbst: Nach einer Zahlung steht dort keine Steuer mehr, bis die Zahlung wieder gelöst wird
+  const leistungstag = before.kette?.ausgefuehrtAm;
+  const alttage = new Set([...alttageVon(before), ...(leistungstag && istAlttag(leistungstag) ? [leistungstag] : [])]);
   for (const tag of new Set(postings.map(({ date }) => date).filter((date) => alttage.has(date)))) {
     const problem = await alttagProblem(tx, books, tag);
     if (problem) throw new InvoiceError(problem);

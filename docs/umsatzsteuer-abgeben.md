@@ -54,9 +54,11 @@ Haben bucht nur zwischen dem 01.01.2000 und dem 31.12.2100. Ältere Versionen na
 2. Den [Beleg](belege-stornieren.md), die [Rechnung](rechnungen-korrigieren.md) oder die freie Buchung stornieren. Die Gegenbuchung steht am selben vertippten Tag und ändert deshalb keine Voranmeldung.
 
     War die Rechnung schon bezahlt, behält Umsatzsteuer, die mit der Zahlung in einer Voranmeldung stand (Ist-Versteuerung, Anzahlung), ihren Monat; sie mindert sich erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung).
-3. Mit richtigem Datum neu erfassen. Ist die Voranmeldung für diesen Monat schon abgegeben, ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) nötig.
+3. Mit richtigem Datum neu erfassen, eine Rechnung über **Kopieren**, nicht als Ersatzrechnung: Die buchte die Umsatzsteuer nicht nach. Ist die Voranmeldung für diesen Monat schon abgegeben, ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) nötig.
 
-Hast du inzwischen den [Kontenrahmen gewechselt](buchhaltung-kontenrahmen.md#wechsel-des-kontenrahmens), nimmt das vertippte Jahr keine Buchung mehr an. Storno und Korrektur der Rechnung gehen dann nur noch bei der EÜR mit Ist-Versteuerung oder als Kleinunternehmer, mit dem Datum des Stornos: Dort zählt erst die Zahlung. Sonst lehnt Haben sie ab, denn die Gegenbuchung minderte Umsatzsteuer oder Erlöse, die in diesem Jahr nie enthalten waren; kläre den Fall mit deiner Steuerberatung.
+Eine Schlussrechnung, die eine Anzahlung abzieht, lässt sich so nicht berichtigen: Haben nimmt die neue nur mit demselben Leistungsdatum an wie die stornierte. Kläre den Fall mit deiner Steuerberatung.
+
+Hast du inzwischen den [Kontenrahmen gewechselt](buchhaltung-kontenrahmen.md#wechsel-des-kontenrahmens), nimmt das vertippte Jahr keine Buchung mehr an. Storno und Korrektur der Rechnung gehen dann nur noch bei der EÜR mit Ist-Versteuerung oder als Kleinunternehmer, mit dem Datum des Stornos: Dort zählt erst die Zahlung. Sonst lehnt Haben sie ab, denn die Gegenbuchung minderte Umsatzsteuer oder Erlöse, die in diesem Jahr nie enthalten waren; mit Leistungsdatum gilt das bei Soll-Versteuerung auch für Skonto und Ausbuchung. Kläre den Fall mit deiner Steuerberatung.
 
 ## Veralteter Entwurf
 

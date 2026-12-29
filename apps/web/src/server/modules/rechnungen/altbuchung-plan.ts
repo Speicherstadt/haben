@@ -96,9 +96,14 @@ type OffenerBeleg = Pick<Invoice, "id" | "correctsId" | "kind" | "issueDate"> & 
 
 /**
  * Die Belege der offenen Posten; Storno und Korrektur mindern die Forderung am Alttag (`effectiveDate`), wenn die Leistung dort
- * steht. Sonst wiche der Bestand jedes Monats dazwischen vom Journal ab.
+ * steht. Sonst wiche der Bestand jedes Monats dazwischen vom Journal ab. Die Leistung einer Anzahlung steht an der
+ * Schlussrechnung, die sie abzieht (`abzuege`).
  */
-export async function belegeAmAlttag<T extends OffenerBeleg>(q: Db | Tx, belege: T[]): Promise<(T & { effectiveDate?: string })[]> {
+export async function belegeAmAlttag<T extends OffenerBeleg>(
+  q: Db | Tx,
+  belege: T[],
+  abzuege: readonly { invoiceId: string; advanceId: string | null }[],
+): Promise<(T & { effectiveDate?: string })[]> {
   const jeId = new Map(belege.map((beleg) => [beleg.id, beleg]));
   const anfang = (beleg: T): T => {
     const davor = beleg.kind !== "rechnung" && beleg.correctsId ? jeId.get(beleg.correctsId) : undefined;
@@ -107,7 +112,8 @@ export async function belegeAmAlttag<T extends OffenerBeleg>(q: Db | Tx, belege:
   const result: (T & { effectiveDate?: string })[] = [];
   for (const beleg of belege) {
     const original = anfang(beleg);
-    const alttag = original.performanceDate;
+    const schlusstage = abzuege.flatMap(({ invoiceId, advanceId }) => (advanceId === original.id ? (jeId.get(invoiceId)?.performanceDate ?? []) : []));
+    const alttag = schlusstage.find(istAlttag) ?? original.performanceDate;
     if (original === beleg || !istAlttag(alttag) || alttag > beleg.issueDate) {
       result.push(beleg);
       continue;

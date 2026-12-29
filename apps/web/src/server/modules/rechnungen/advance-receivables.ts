@@ -58,17 +58,18 @@ export async function advanceReceivablesAt(cutoff: string, q: Db | Tx = db, incl
     .leftJoin(schema.contacts, eq(schema.contacts.id, i.contactId))
     .where(inArray(i.id, scope))
     .orderBy(asc(i.createdAt), asc(i.id));
+  const deductions = await q
+    .select({ invoiceId: schema.invoiceLines.invoiceId, advanceId: schema.invoiceLines.deductionOf })
+    .from(schema.invoiceLines)
+    .where(and(inArray(schema.invoiceLines.invoiceId, scope), isNotNull(schema.invoiceLines.deductionOf)));
   const alle = await belegeAmAlttag(
     q,
     rows.map(({ serviceDate, serviceTo, serviceFrom, ...invoice }) => ({
       ...invoice,
       performanceDate: serviceDate ?? serviceTo ?? serviceFrom ?? invoice.issueDate,
     })),
+    deductions,
   );
-  const deductions = await q
-    .select({ invoiceId: schema.invoiceLines.invoiceId, advanceId: schema.invoiceLines.deductionOf })
-    .from(schema.invoiceLines)
-    .where(and(inArray(schema.invoiceLines.invoiceId, scope), isNotNull(schema.invoiceLines.deductionOf)));
   const { invoices, finalMembers, legacyFinals } = advanceScope(alle, company, legacyBefore, deductions);
   const ids = invoices.map((i) => i.id);
   if (!ids.length) return advanceReceivables([], [], [], cutoff);
