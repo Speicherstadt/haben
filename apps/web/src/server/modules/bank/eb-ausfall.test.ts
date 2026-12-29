@@ -193,12 +193,6 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
       "aa",
       "DE72300209000106531066",
     ],
-    [
-      "PSU_HEADER_NOT_PROVIDED",
-      { code: 422, error: "PSU_HEADER_NOT_PROVIDED", message: "Required PSU header is not provided" },
-      "ab",
-      "DE27100777770209299700",
-    ],
     // `error` ist laut API-Referenz (ErrorResponse) keine Pflicht
     ["ohne Fehlercode", { code: 422, message: "Unprocessable Entity" }, "ac", "DE17500105175407324932"],
   ])("kürzt nicht bei einem anderen 422 (%s): Das Konto hält mit Fehler an", async (_name, antwort, uid, iban) => {

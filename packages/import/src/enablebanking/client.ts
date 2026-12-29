@@ -295,7 +295,7 @@ export class EnableBankingClient {
 
 type ErrorFields = { message?: unknown; detail?: unknown; error?: unknown };
 
-/** Felder einer Fehlerantwort (ErrorResponse); leer, wenn sie kein JSON-Objekt ist */
+/** Felder einer Fehlerantwort (ErrorResponse, https://enablebanking.com/docs/api/reference/#errorresponse); leer, wenn sie kein JSON ist */
 function errorFields(body: string): ErrorFields {
   try {
     return (JSON.parse(body) as ErrorFields | null) ?? {};
@@ -304,7 +304,7 @@ function errorFields(body: string): ErrorFields {
   }
 }
 
-/** Fehlermeldung aus der Antwort: Enable Banking liefert {message, detail} oder {error, message} */
+/** Fehlermeldung aus der Antwort: `message`, dazu `detail`, wenn es Text ist; sonst der Code oder der Anfang der Antwort */
 function errorText(status: number, body: string, { message, detail: more, error }: ErrorFields): string {
   const parts = [message, more].filter((p): p is string => typeof p === "string" && p !== "");
   const detail = parts.length > 0 ? parts.join(": ") : typeof error === "string" ? error : body.slice(0, 300);

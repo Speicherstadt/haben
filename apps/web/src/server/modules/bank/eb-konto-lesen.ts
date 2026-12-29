@@ -37,8 +37,10 @@ const accountOnly = (error: unknown) =>
 
 /**
  * Umsätze ab dem Beginn des Abrufs; lehnt die Bank den Zeitraum ab, ab dem späteren Tag, den `syncStart` dafür nennt, mit Hinweis.
- * Nicht mit `strategy=longest`, das dieselbe FAQ für den ersten Abruf empfiehlt: Dann meldet Enable Banking einen abgelehnten Zeitraum
- * nicht mehr, und Haben hielte den ganzen Zeitraum für abgerufen, auch wenn die Bank nur einen Teil liefert.
+ * Bewusst ohne `strategy=longest`, das Enable Banking für den ersten Abruf empfiehlt
+ * (https://enablebanking.com/docs/faq/#can-i-find-somewhere-how-long-history-of-transactions-an-aspsp-provides): Einen abgelehnten
+ * Zeitraum meldet es damit nicht mehr, und Haben hielte den ganzen Zeitraum für abgerufen. Auch nach einer Ablehnung nicht: Die Antwort
+ * kann leer oder kürzer als 89 Tage sein und nennt ihren Beginn nicht.
  */
 async function umsaetzeHolen(api: EnableBankingClient, account: BankConnectionAccount, today: string) {
   const { from, fallback } = await syncStart(account, today);
