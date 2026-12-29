@@ -46,10 +46,10 @@ const DUNNING_TEMPLATE = join(PACKAGE_DIR, "templates", "mahnung.typ");
 const STEUERBESCHEINIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "steuerbescheinigung.typ");
 const HINTERLEGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "hinterlegung.typ");
 const USTID_BESTAETIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "ustid-bestaetigung.typ");
-/** Spaltenköpfe und Seitenzahl für das Template; bei Bruttopreisen steht in der letzten Spalte der Bruttobetrag */
-export function templateLabels(t: Texts, gross = false) {
+/** Spaltenköpfe und Seitenzahl für das Template; die letzte Spalte heißt je nach Beleg Netto, Brutto oder Betrag */
+export function templateLabels(t: Texts, amountColumn: string = t.columns.net) {
   return {
-    columns: gross ? { ...t.columns, net: t.grossColumn } : t.columns,
+    columns: { ...t.columns, net: amountColumn },
     page: t
       .page("#", "#")
       .split("#")
@@ -116,8 +116,9 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
   const treatment = doc.taxTreatment ?? "regulaer";
   const gross = showsGrossPrices(doc);
   const multipleRates = doc.totals.taxes.length > 1;
+  const { showsVat } = TAX_TREATMENTS[treatment];
   // Ohne Steuerausweis (Kleinunternehmer, Reverse Charge usw.) keine Zeile „Umsatzsteuer 0 %“
-  const taxes = TAX_TREATMENTS[treatment].showsVat ? doc.totals.taxes : [];
+  const taxes = showsVat ? doc.totals.taxes : [];
   const taxRows = taxes.map((tax) => ({
     label: t.vat(t.rate(tax.rate), multipleRates ? t.money(tax.base) : undefined),
     value: t.money(tax.tax),
@@ -129,20 +130,22 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
   ]);
   // Die Kaution steht zwischen Umsatzsteuer und Gesamtbetrag, bei Bruttopreisen unter „darin enthalten“
   const depositRows = doc.totals.kaution ? [{ label: t.deposit, value: t.money(doc.totals.kaution) }] : [];
+  // Ohne Steuerausweis wäre „Summe netto“ derselbe Betrag wie der Gesamtbetrag; nur eine Kaution macht den Unterschied
+  const netRows = showsVat || depositRows.length > 0 ? [{ label: showsVat ? t.totalNet : t.totalBeforeDeposit, value: t.money(doc.totals.net) }] : [];
   return {
     ...authorData(seller),
-    labels: templateLabels(t, gross),
+    labels: templateLabels(t, showsVat ? (gross ? t.grossColumn : t.columns.net) : t.amountColumn),
     senderLine: senderLine(seller),
     sender: senderData(seller),
     recipient: recipientLines(buyer, seller.land, t),
     deliveryAddress: deliveryAddressData(doc.deliveryAddress, seller.land, t).deliveryAddress,
     ...itemNumberColumn(doc.lines, doc.options),
     lines: sheetLines(doc.lines, t, { gross, treatment, counts, grouped: doc.groupedNumbering }),
-    totalRows: [...documentDiscountRows(doc, gross, t), ...(gross ? [] : [{ label: t.totalNet, value: t.money(doc.totals.net) }, ...taxRows, ...depositRows])],
+    totalRows: [...documentDiscountRows(doc, gross, t), ...(gross ? [] : [...netRows, ...taxRows, ...depositRows])],
     included: gross ? { label: t.included, rows: [...includedRows, ...depositRows] } : null,
     grossLabel: (label: string) => (gross ? t.inclVat(label) : label),
     taxNote: mitArbeitskostenHinweis(t.note(treatment, doc.exemptionReason), doc, t),
-    hideVatColumn: !showsVatColumn(doc.options?.vatColumn ?? true, TAX_TREATMENTS[treatment].showsVat ? distinctVatRates(doc.lines) : doc.totals.taxes.length),
+    hideVatColumn: !showsVatColumn(doc.options?.vatColumn ?? true, showsVat ? distinctVatRates(doc.lines) : doc.totals.taxes.length),
     ...belegText("intro", doc.intro),
     ...belegText("note", doc.note),
     ...footerData(showBank ? seller : { ...seller, bank: "", iban: "", bic: "", kontoinhaber: "" }, t, doc, treatment),

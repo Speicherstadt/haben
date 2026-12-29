@@ -299,7 +299,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
 | `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |
 | `totals` | `null \| object` | ja | ja | Summenblock; null auf dem Lieferschein und beim Angebot nur mit laufenden Positionen |
-| `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution |
+| `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution; leer, wenn nur der Gesamtbetrag bleibt (ohne Umsatzsteuer, bei Bruttopreisen ohne Rabatt) |
 | `totals.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `totals.rows[].value` | `string` | ja |  | Wert, rechts |
 | `totals.gross` | `object` | ja |  | Gesamtbetrag |
@@ -317,7 +317,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `totals.euroTax.rows[].value` | `string` | ja |  | Wert, rechts |
 | `recurring` | `null \| object` | nein |  | Angebot: eigener Summenblock der laufenden Positionen, nicht Teil von totals; null oder fehlt ohne |
 | `recurring.title` | `string` | ja |  | Überschrift mit dem Intervall, z. B. „Laufende Leistungen, monatlich“ |
-| `recurring.rows` | `object[]` | ja |  | Netto und Umsatzsteuer je Satz, bei Bruttopreisen die enthaltenen Beträge |
+| `recurring.rows` | `object[]` | ja |  | Netto und Umsatzsteuer je Satz, bei Bruttopreisen die enthaltenen Beträge; leer ohne Umsatzsteuer |
 | `recurring.rows[].label` | `string` | ja |  | Bezeichnung, links |
 | `recurring.rows[].value` | `string` | ja |  | Wert, rechts |
 | `recurring.gross` | `object` | ja |  | Gesamtbetrag je Intervall |

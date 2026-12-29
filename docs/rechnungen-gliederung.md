@@ -54,6 +54,7 @@ Wer an Verbraucher verkauft, nennt Endpreise inklusive Umsatzsteuer, z. B. 9,80 
 | Letzte Spalte in Vorschau und PDF | Netto | Brutto |
 | Summenblock | Summe netto, Umsatzsteuer je Satz, Gesamtbetrag | Gesamtbetrag (inkl. USt), darunter „darin enthalten“ Netto und Umsatzsteuer je Satz |
 
+- **Ohne Umsatzsteuer:** Weist der Beleg keine Umsatzsteuer aus (Kleinunternehmer, Reverse Charge, Ausfuhr usw.), heißt die letzte Spalte „Betrag“, und „Summe netto“ entfällt; mit einer Kaution steht dort „Summe ohne Kaution“.
 - **Centgenau:** Der Gesamtbetrag stimmt auf den Cent mit den Endpreisen überein; die Steuer kann einen Cent von der Summe der einzelnen Zeilen abweichen, wie EN 16931 es vorsieht.
 - **Nur „Regulär“:** Bruttopreise gibt es nur bei „Regulär“.
 - **Wechsel:** Den Preismodus zu wechseln rechnet die eingegebenen Preise nicht um.
