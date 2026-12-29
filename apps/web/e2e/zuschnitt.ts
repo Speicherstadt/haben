@@ -231,7 +231,17 @@ export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzei
   const mindestens = MIT_DATEN.length + FAMILIEN.length + 1;
   if (!Number.isInteger(anzahl) || anzahl < mindestens) throw new Error(`Mindestens ${mindestens} E2E-Teile, nicht ${anzahl}`);
   const gruppen = gruppiere(laufzeiten);
-  const dauer: Dauer = (einheiten) => schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
+  // Beim Verteilen und Tauschen kommen dieselben Teile tausendfach vor, über alle Aufteilungen auf die Familien hinweg
+  const bekannt = new Map<string, number>();
+  const dauer: Dauer = (einheiten) => {
+    const schluessel = [...einheiten].sort().join();
+    let sekunden = bekannt.get(schluessel);
+    if (sekunden === undefined) {
+      sekunden = schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
+      bekannt.set(schluessel, sekunden);
+    }
+    return sekunden;
+  };
   const fest = new Set<Projekt>(["grundbestand", ...MIT_DATEN]);
   // Ein Durchlauf aus GEMEINSAM kommt nur mit seinen Abschnitten (mitQuellen, beiGeschwistern), nicht als eigene Einheit
   const offen: Projekt[] = [...(Object.keys(DURCHLAEUFE) as Durchlauf[]).filter((durchlauf) => !Object.hasOwn(GEMEINSAM, durchlauf)), "ohne-daten"];
