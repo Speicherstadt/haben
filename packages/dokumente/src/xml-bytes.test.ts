@@ -9,6 +9,8 @@ describe("Bytes eines Rechnungs-XML (#4412)", () => {
     ['<?xml version="1.0" encoding="UTF-16"?>', '<?xml version="1.0" encoding="UTF-8"?>'],
     ["<?xml version='1.0' encoding='windows-1252' standalone='yes'?>", "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"],
     ['<?xml version="1.0"\n  encoding = "ISO-8859-15" ?>', '<?xml version="1.0"\n  encoding = "UTF-8" ?>'],
+    // Leerraum davor liest @speicherstadt/einvoice trotzdem als Deklaration
+    ['\r\n <?xml version="1.0" encoding="ISO-8859-1"?>', '\r\n <?xml version="1.0" encoding="UTF-8"?>'],
   ])("nennt statt %j die Kodierung UTF-8", (kopf, erwartet) => {
     expect(ausgabe(`${kopf}<a>Bäckerei Müßig €</a>`)).toBe(`${erwartet}<a>Bäckerei Müßig €</a>`);
   });
