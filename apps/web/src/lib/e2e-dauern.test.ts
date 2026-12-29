@@ -2,7 +2,8 @@ import type { FullResult, TestCase, TestResult } from "@playwright/test/reporter
 import { afterEach, describe, expect, it, vi } from "vitest";
 import dauerReporter from "../../e2e/dauer-reporter.ts";
 import { DAUER_AUSNAHMEN, DAUER_GRENZE, dauernJeProjekt, grenzeFuer, zusammenfassung } from "../../e2e/dauern.ts";
-import { DURCHLAEUFE, HAUPTPROJEKTE } from "../../e2e/durchlaeufe.ts";
+import { DURCHLAEUFE, HAUPTPROJEKTE, MIT_DATEN } from "../../e2e/durchlaeufe.ts";
+import { BUDGET_TEIL } from "../../e2e/zuschnitt.ts";
 
 // Wächter über die Dauer je E2E-Projekt (e2e/dauer-reporter.ts)
 describe("dauernJeProjekt", () => {
@@ -20,7 +21,8 @@ describe("dauernJeProjekt", () => {
   });
 
   it("nimmt die Ausnahme eines Projekts, sonst die allgemeine Grenze", () => {
-    expect(grenzeFuer("mit-daten-2")).toBe(DAUER_AUSNAHMEN["mit-daten-2"]);
+    expect(grenzeFuer("rechnungen-angebote")).toBe(DAUER_AUSNAHMEN["rechnungen-angebote"]);
+    for (const gruppe of MIT_DATEN) expect(grenzeFuer(gruppe), gruppe).toBe(BUDGET_TEIL);
     expect(grenzeFuer("betriebe")).toBe(DAUER_GRENZE);
   });
 });
