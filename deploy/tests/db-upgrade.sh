@@ -18,7 +18,8 @@ neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
 # abbruch-…: Der Container endet mitten im Upgrade, der zweite Start muss alles fertig machen. leer: der neue Bestand hat noch
 # keine Datenbank, schema: noch keine Daten, einstellungen: noch nicht alle Einstellungen, umzug: wie wurzel, beim Verschieben,
 # voll: wie leer, der halbe neue Bestand füllt dabei das Volume.
-# umzug-fehler, umzug-version: wie wurzel, beim Verschieben scheitert einmal pg_wal oder PG_VERSION. Der nächste Start holt es nach.
+# umzug-fehler, umzug-version: wie wurzel, beim Verschieben scheitert einmal pg_wal, das hier root gehört, oder PG_VERSION. Der
+# nächste Start holt es nach.
 # doppelt: wie wurzel, im Ordner für den alten Bestand liegt aber schon einer. Beide bleiben, wo sie sind.
 # halb: wie wurzel, daneben liegt schon ein halber neuer Bestand von einem früheren haben-db. Der Start meldet ihn nur.
 # Beiseitegeschoben wie in der Doku, gelingt das Upgrade aus dem alten, und er bleibt liegen.
@@ -96,6 +97,7 @@ archive_command = 'for d in /tmp/tmp.*/; do ln -sf /opt/fremd/protokoll "$d/init
 CONF
     ;;
   wurzel) mkdir -m 700 lost+found sicherung ;;
+  umzug-fehler) chown root:root pg_wal; chmod 777 pg_wal ;;
   verweis) gosu postgres ln -s /opt/haben-db "$version" ;;
   vorhanden) mkdir -p "$version/docker"; chmod 777 "$version" "$version/docker" ;;
   doppelt) gosu postgres bash -c 'mkdir -p "$0/docker" && cp PG_VERSION "$0/docker/" && echo eigener > "$0/docker/postgresql.conf"' "$version" ;;
