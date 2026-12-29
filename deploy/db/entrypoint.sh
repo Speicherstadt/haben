@@ -165,7 +165,8 @@ upgrade() {
 finish() {
   local old_v="$1" old="$2"
   # Alte Anordnung: den alten Bestand aus der Wurzel des Volumes nach <alte Version>/docker räumen, damit er neben dem
-  # neuen liegt statt um ihn herum. Ordner anderer Versionen bleiben stehen, ebenso lost+found, das zum Dateisystem gehört.
+  # neuen liegt statt um ihn herum. Ordner anderer Versionen bleiben stehen, ebenso fremde wie lost+found: Im Bestand
+  # gehört jeder Ordner postgres.
   # PG_VERSION zuletzt und nur, wenn alles andere umgezogen ist: Solange es hier liegt, macht der nächste Start weiter.
   if [ "$old" = "$base" ]; then
     local dest="$base/$old_v/docker" e rest=0
@@ -175,12 +176,14 @@ finish() {
     fi
     for e in "$old"/* "$old"/.[!.]*; do
       [ -e "$e" ] || [ -L "$e" ] || continue
-      case "${e##*/}" in [1-9][0-9] | lost+found | PG_VERSION) continue ;; esac
+      case "${e##*/}" in [1-9][0-9] | PG_VERSION) continue ;; esac
+      if [ -d "$e" ] && [ ! -L "$e" ] && [ "$(stat -c %U "$e")" != postgres ]; then continue; fi
       as_pg mv "$e" "$dest/" || { log "$e bleibt liegen."; rest=1; }
     done
     as_pg chmod 700 "$dest" || log "Die Rechte von $dest lassen sich nicht auf 700 setzen."
     if [ "$rest" = 1 ] || ! as_pg mv "$old/PG_VERSION" "$dest/"; then
-      log "Der alte Bestand ist erst zum Teil nach $dest verschoben, der nächste Start macht weiter."
+      log "Upgrade auf PostgreSQL $PG_MAJOR fertig, der alte Bestand ist aber erst zum Teil nach $dest verschoben."
+      log "Der nächste Start macht weiter. Was im Weg ist, steht in den Meldungen darüber."
       return
     fi
     old="$dest"
