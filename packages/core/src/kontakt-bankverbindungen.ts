@@ -14,6 +14,11 @@ export interface KontaktBankverbindung {
   bezeichnung: string;
   bevorzugt: boolean;
   aktiv: boolean;
+  /**
+   * Haben hat die IBAN aus einem Zahlungseingang übernommen, und noch niemand hat sie geprüft: Der Bankabgleich kennt sie,
+   * überwiesen wird erst, wenn jemand die Bankverbindung am Kontakt prüft und mit false speichert. Gespeichert steht hier nur true.
+   */
+  ausZahlung?: boolean | undefined;
 }
 
 export const MAX_KONTAKT_BANKVERBINDUNGEN = 10;
@@ -63,6 +68,7 @@ export function mitBankverbindung(liste: readonly KontaktBankverbindung[], neu: 
     bezeichnung: neu.bezeichnung || (vorhanden?.bezeichnung ?? ""),
     bevorzugt: vorhanden?.bevorzugt ?? false,
     aktiv: true,
+    ausZahlung: neu.ausZahlung ?? vorhanden?.ausZahlung,
   };
   const danach = vorhanden ? liste.map((b) => (b === vorhanden ? eintrag : b)) : [...liste, eintrag];
   return neu.bevorzugt || bevorzugteIban(danach) === "" ? bevorzuge(danach, neu.iban) : danach;

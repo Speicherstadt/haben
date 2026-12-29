@@ -88,7 +88,9 @@ Issue [#716](https://github.com/Speicherstadt/haben/issues/716) mit den Pull Req
 2. **Bauen:** Ein Collaborator kommentiert `/übernehmen` mit einem kurzen Plan. Sekunden später ist das Issue ihm zugewiesen und die Karte steht in „In Arbeit“. Sein Agent richtet in #814 den Satz am Zahlstand aus, ohne Zahlung sagt das Storno keine Erstattung mehr zu. Zuerst kommen rote Tests, dann der Fix.
 3. **Prüfen und Ausliefern:** Selbstprüfung und TDD-Review finden nichts. Der Maintainer prüft nach und merged. Wegen `Umgesetzt #716` wandert die Karte nach „Im nächsten Release“.
 4. **Noch einmal bauen und prüfen:** Danach soll das Storno auch den Saldo des Kundenkontos nennen. Der Agent baut in #821 einen Satz dafür („Ihr Kundenkonto weist ein Guthaben i. H. v. … aus“), wieder mit roten Tests zuerst. Zwei Runden TDD-Review durch frische Agenten finden nichts. Für jeden Verdacht schrieben sie einen eigenen Test, und jeder blieb grün.
-5. **So nicht:** In der Beitragsprüfung rechnet der Maintainer den Saldo selbst nach. Er stimmt. Gemergt wird trotzdem nicht: Das Storno wird festgeschrieben und geht an den Kunden. Der Saldo stimmt aber nur, wenn der Bankabgleich vollständig ist. Bei einer eingegangenen, noch nicht zugeordneten Zahlung würde Haben dem Kunden schriftlich eine Forderung bescheinigen, die es nicht gibt. Sein Vorschlag lautet deshalb: nur „Die ursprüngliche Rechnung wird storniert.“
+5. **So nicht:** In der Beitragsprüfung rechnet der Maintainer den Saldo selbst nach. Er stimmt. Gemergt wird trotzdem nicht: Das Storno wird festgeschrieben und geht an den Kunden. Der Saldo stimmt aber nur, wenn der Bankabgleich vollständig ist.
+
+    Bei einer eingegangenen, noch nicht zugeordneten Zahlung würde Haben dem Kunden schriftlich eine Forderung bescheinigen, die es nicht gibt. Sein Vorschlag lautet deshalb: nur „Die ursprüngliche Rechnung wird storniert.“
 6. **Zurück zum Bauen:** Wieder kommt der rote Test zuerst, dann der Fix. Die Berechnung des Saldos fällt ganz weg. Weil sich der Ansatz geändert hat, läuft die Selbstprüfung neu.
 7. **Prüfen, Code und Markdown getrennt:** `tdd-review` und `doku-pruefen` laufen nebeneinander, je in einem frischen Agenten. Das TDD-Review schreibt 25 eigene Tests für Grenzfälle und ältere Belege, die Doku-Prüfung gleicht `docs/rechnungen.md` mit Code und Entscheidung ab. Keiner findet einen Befund. Die CI ist grün, der Maintainer merged per Squash.
 8. **Ausliefern:** #821 verweist nur mit `Refs #716`, umgesetzt war das Issue schon mit #814. Es bleibt offen, bis das nächste Release es schließt.
@@ -114,7 +116,7 @@ Tests für jede Änderung, keiner abgeschwächt. Ein unabhängiges Review meldet
 <div markdown>
 **✅ Regeln als Skript**
 
-Was sich sicher entscheiden lässt, prüfen Skripte und die CI ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)), dazu fremde Maßstäbe wie [KoSIT-Validator](entwicklung.md#kosit-validator), SEPA-Schemas und WCAG 2.2 AA.
+Was sich sicher entscheiden lässt, prüfen Skripte und die CI ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)), dazu fremde Maßstäbe wie [KoSIT-Validator](entwicklung-tests.md#kosit-validator), SEPA-Schemas und WCAG 2.2 AA.
 </div>
 <div markdown>
 **📖 Doku für Menschen, Skills für Agenten**
@@ -124,7 +126,9 @@ Jede Regel steht einmal in `docs/` oder `DESIGN.md`, kurz und auf Deutsch. Ein S
 </div>
 
 > [!WARNING]
-> **Was das nicht leistet:** Ist die fachliche Annahme falsch wie im Beispiel, sind Code und Test gemeinsam falsch und trotzdem grün. Dagegen helfen nur die Primärquelle im Code, Rückmeldungen aus echten Abgaben, die Prüfung durch eine Steuerberatung und ein Mensch, der bei Steuer, Buchung, ELSTER und GoBD vor dem Merge zustimmt. Ein unabhängiges Audit der Software oder ihrer Fachlogik gibt es bisher nicht.
+> **Was das nicht leistet:** Ist die fachliche Annahme falsch wie im Beispiel, sind Code und Test gemeinsam falsch und trotzdem grün. Dagegen helfen nur die Primärquelle im Code, Rückmeldungen aus echten Abgaben, die Prüfung durch eine Steuerberatung und ein Mensch, der bei Steuer, Buchung, ELSTER und GoBD vor dem Merge zustimmt.
+>
+> Ein unabhängiges Audit der Software oder ihrer Fachlogik gibt es bisher nicht.
 
 <div class="showcase-hero" markdown>
 

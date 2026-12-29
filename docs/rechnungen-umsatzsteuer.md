@@ -12,7 +12,7 @@ Wie du eine Rechnung schreibst, steht unter [Rechnungen und E-Rechnung](rechnung
 
 Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich behandelt wird.
 
-Daraus folgen Erlöskonto, Kennzahl der [Voranmeldung](umsatzsteuer.md), Angaben in der E-Rechnung und der Pflichthinweis. Die Liste ordnet die Behandlungen nach Inland, EU und außerhalb der EU; der Ort steht in der Gruppe, nicht im Namen. Unter der Auswahl steht die Vorschrift.
+Daraus folgen Erlöskonto, Kennzahl der [Voranmeldung](umsatzsteuer-kennzahlen.md), Angaben in der E-Rechnung und der Pflichthinweis. Die Liste ordnet die Behandlungen nach Inland, EU und außerhalb der EU; der Ort steht in der Gruppe, nicht im Namen. Unter der Auswahl steht die Vorschrift.
 
 Das geschlossene Feld, die Angaben der Rechnung und die Übernahme fremder Rechnungen zeigen die kurze Form mit dem Ort vorn, etwa „EU: Dienstleistung ohne Reverse Charge“.
 
@@ -50,7 +50,7 @@ Steuerfreie Umsätze gehören auf eine eigene Rechnung mit Befreiung. Durchlaufe
 - Der Hinweis steht fett über dem Satz zur Zahlung. Im Feld **Hinweis zur Umsatzsteuer** (bei den steuerfreien Behandlungen **Hinweis zur Steuerbefreiung**) ersetzt du ihn durch einen eigenen Text, außer eine gewählte Befreiungsvorschrift setzt ihn.
 - Bei „Steuerfreie Leistung“ ordnest du **Heilbehandlung** (§ 4 Nr. 14 Buchst. a UStG) oder **Unterricht und Bildung** (§ 4 Nr. 21 UStG) zu, ohne Kleinunternehmerregelung auch eine andere Vorschrift als freien Hinweis.
 
-    Ob die Leistung die Voraussetzungen erfüllt, prüfst du. Einen Hilfsumsatz kennzeichnest du unter **Angaben zum Gesamtumsatz** ([Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg)).
+    Ob die Leistung die Voraussetzungen erfüllt, prüfst du. Einen Hilfsumsatz kennzeichnest du unter **Angaben zum Gesamtumsatz** ([Gesamtumsatz](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg)).
 - Bei „Steuerfrei mit Vorsteuerabzug“ wählst du unter **Befreiungsvorschrift** die **Luftfahrt** oder **Seeschifffahrt** (§ 4 Nr. 2 i. V. m. § 8 Abs. 2 bzw. 1 UStG); Haben setzt den Hinweis.
 
     Für § 4 Nr. 3 bis 7 wählst du **Andere Vorschrift** und trägst den Hinweis selbst ein.
@@ -73,7 +73,7 @@ Wählst du den Kunden in einer neuen Rechnung, einem Angebot oder einer wiederke
 
 Lässt die Behandlung keinen anderen Satz zu, setzt Haben alle Positionen auf 0 %.
 
-Dasselbe gilt für **Rechnung schreiben** auf der Seite des Kontakts, für das [Abrechnen von Zeiteinträgen](leistungen-abrechnen.md) und für Entwürfe über die [REST-API](api.md#umsatzsteuer-und-gesamtumsatz), die keine eigene Behandlung nennen.
+Dasselbe gilt für **Rechnung schreiben** auf der Seite des Kontakts, für das [Abrechnen von Zeiteinträgen](leistungen-abrechnen.md) und für Entwürfe über die [REST-API](api-rechnungen.md#umsatzsteuer-und-gesamtumsatz), die keine eigene Behandlung nennen.
 
 - Es ist nur eine Vorgabe. Ob die Voraussetzungen beim Kunden noch gelten, etwa seine Bescheinigung USt 1 TG, prüfst du am Beleg; beim Festschreiben gelten dieselben Prüfungen wie sonst.
 - Hast du im Beleg die Umsatzsteuer, die Befreiungsvorschrift oder den Hinweis selbst gewählt, bleibt die Umsatzsteuer, wenn du danach den Kunden wechselst. Ein gespeicherter Entwurf, eine gespeicherte Vorlage und eine Schlussrechnung behalten ihre Behandlung.

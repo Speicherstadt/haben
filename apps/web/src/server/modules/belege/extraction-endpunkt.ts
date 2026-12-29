@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
-import { inNetwork, parseIp, parseNetwork, type Network } from "@speicherstadt/auth-security/ip";
+import { parseIp, parseNetwork } from "@speicherstadt/auth-security/ip";
+import { inGesperrtemNetz } from "../../gesperrte-netze.ts";
 
 /*
  * Adressen der KI-Auslesung aus den Einstellungen: Sie kommen vom Inhaber, laufen aber auf gehosteten Instanzen in
@@ -9,7 +10,7 @@ import { inNetwork, parseIp, parseNetwork, type Network } from "@speicherstadt/a
  * EXTRACTION_BASE_URL ein; dort prüft Haben nicht.
  */
 
-const GESPERRTE_NETZE: Network[] = [
+const GESPERRTE_NETZE = [
   "0.0.0.0/8",
   "10.0.0.0/8",
   "100.64.0.0/10",
@@ -23,8 +24,10 @@ const GESPERRTE_NETZE: Network[] = [
   "240.0.0.0/4",
   "::/128",
   "::1/128",
+  "64:ff9b:1::/48",
   "fc00::/7",
   "fe80::/10",
+  "fec0::/10",
   "ff00::/8",
 ].map(parseNetwork);
 
@@ -44,8 +47,7 @@ export function blockedHost(host: string): boolean {
     .toLowerCase()
     .replace(/\.+$/, "");
   if (name === "localhost" || name.endsWith(".localhost") || GESPERRTE_NAMEN.has(name)) return true;
-  const ip = parseIp(name);
-  return ip !== null && GESPERRTE_NETZE.some((netz) => inNetwork(ip, netz));
+  return inGesperrtemNetz(name, GESPERRTE_NETZE);
 }
 
 /** Was gegen die Adresse spricht; null heißt erlaubt. betterAuthUrl sperrt Haben selbst. */

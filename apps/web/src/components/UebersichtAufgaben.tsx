@@ -65,7 +65,11 @@ export function mindestbestandAufgaben(w: Unterschreitung | null): Todo[] {
   ];
 }
 
-type UebersichtFrist = { titel: string; datum: string; link: string };
+/** `grund` tragen nur Voranmeldungen eines Kleinunternehmers, der selbst Steuer schuldet (`Frist`) */
+type UebersichtFrist = { titel: string; datum: string; link: string; grund?: string };
+
+/** Warum ein Kleinunternehmer eine Voranmeldung unter „Zu erledigen“ hat; ausführlich steht es an der Frist und auf ihrer Seite */
+export const WEGEN_EIGENER_STEUER = ", nötig wegen selbst geschuldeter Umsatzsteuer";
 
 /** Freigaben zum Kontoabruf kommen schon vor ihrem Ablauf mit den überfälligen Fristen (`ueberfaelligeFristen`) */
 const laeuftNoch = (frist: UebersichtFrist) => daysUntil(frist.datum) >= 0;
@@ -85,7 +89,7 @@ export function fristAufgaben(alle: UebersichtFrist[], weitere: boolean): Todo[]
       {
         ...gemeinsam,
         title: aelteste.titel,
-        detail: `Überfällig ${relativeDays(daysUntil(aelteste.datum))} (${formatLongDate(aelteste.datum)})`,
+        detail: `Überfällig ${relativeDays(daysUntil(aelteste.datum))} (${formatLongDate(aelteste.datum)})${aelteste.grund ? WEGEN_EIGENER_STEUER : ""}`,
         action: "Öffnen",
         href: aelteste.link,
       },

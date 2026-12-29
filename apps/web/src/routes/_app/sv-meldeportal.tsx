@@ -14,7 +14,7 @@ import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { NewTabLink } from "../../components/NewTabLink.tsx";
 
 /*
- * Personal › SV-Meldeportal: Ausfüllliste je Monat (docs/lohn-plan.md, PR 6). Beitragsnachweise je Einzugsstelle und
+ * Personal › SV-Meldeportal: Ausfüllliste je Monat (docs/lohn-sv.md). Beitragsnachweise je Einzugsstelle und
  * DEÜV-Meldungen je Person, Feld für Feld wie im SV-Meldeportal, dazu der Vermerk „im Portal abgegeben“. Haben
  * übermittelt nichts an die Sozialversicherung; das Portal verbietet automatisches Befüllen.
  */

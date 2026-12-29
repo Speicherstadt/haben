@@ -59,7 +59,8 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
 
   async function reset(kontenrahmen: Kontenrahmen, versteuerung: "ist" | "soll", { ohneVorsteuerabzug = false, kleinunternehmer = true } = {}) {
     await leeren(sql)`truncate document_cancellations, allocations, bank_transactions, bank_imports, bank_accounts, asset_depreciations, assets,
-      journal_lines, journal_entries, document_amounts, documents, vat_returns, vat_frequencies, company cascade`;
+      journal_lines, journal_entries, document_amounts, documents, vat_returns, vat_frequencies, company,
+      audit_log, audit_chain, kleinunternehmer_changes cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, kleinunternehmer, ohne_vorsteuerabzug, datev_berater_nr, datev_mandant_nr)
       values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, ${kleinunternehmer}, ${ohneVorsteuerabzug}, '1001', '10001')`;
   }
@@ -269,11 +270,12 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
     });
   }
 
-  // Der Abzug richtet sich nach dem Tag der Leistung (Abschn. 15.1 Abs. 5 und 6 UStAE), Haben bucht nach dem heutigen Stand
-  it("Ware aus dem Jahr vor dem Wechsel zum Kleinunternehmer: gesperrt statt ohne Vorsteuer gebucht", async () => {
+  // Der Abzug richtet sich nach dem Tag der Leistung (Abschn. 15.1 Abs. 5 und 6 UStAE), nicht nach dem Tag des Buchens
+  it("Ware aus dem Jahr vor dem Wechsel zum Kleinunternehmer: mit Vorsteuer in Kz 61", async () => {
     await reset("SKR03", "ist");
     await verlauf(["2024-01-01", false], ["2026-03-10", true]);
-    await expect(documents.bookDocument(actor, await erwerb({ date: "2025-12-10" }))).rejects.toThrow("vor dem Wechsel zum Kleinunternehmer");
+    await gebucht({ date: "2025-12-10" });
+    expect(await figures.computeVatFigures({ year: 2025, month: 12 })).toMatchObject({ kz89: 100_000, tax89: 19_000, kz61: 19_000 });
     // Der Wechsel gilt ab dem 1. Januar, auch wenn er erst im März gespeichert ist
     await gebucht({ date: "2026-02-10" });
     expect(await figures.computeVatFigures({ year: 2026, month: 2 })).toMatchObject({ kz89: 100_000, kz61: 0 });
@@ -281,7 +283,8 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb als Kleinunter
     await verlauf(["2024-01-01", true], ["2025-07-01", false], ["2026-01-08", true]);
     await gebucht({ date: "2025-03-10" });
     expect(await figures.computeVatFigures({ year: 2025, month: 3 })).toMatchObject({ kz89: 100_000, kz61: 0 });
-    await expect(documents.bookDocument(actor, await erwerb({ date: "2025-08-10" }))).rejects.toThrow("vor dem Wechsel zum Kleinunternehmer");
+    await gebucht({ date: "2025-08-10" });
+    expect(await figures.computeVatFigures({ year: 2025, month: 8 })).toMatchObject({ kz89: 100_000, kz61: 19_000 });
   }, 60_000);
 
   it("eine Anlage und wer ohne Kleinunternehmer zu sein nur steuerfreie Umsätze hat: weiter nicht unterstützt", async () => {

@@ -41,7 +41,7 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 ### Vermerk am Beleg
 
 - Für jede Überweisung steht am Beleg „Überweisung erzeugt am …“ mit Betrag, Ausführungsdatum und Referenz, in der Liste der Überweisungen zusätzlich die letzte.
-- Die Datei lässt sich nicht ändern oder löschen; sie steht im [Änderungsprotokoll](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel).
+- Die Datei lässt sich nicht ändern oder löschen; sie steht im [Änderungsprotokoll](buchhaltung-siegel.md).
 - Ob die Bank die Datei angenommen hat, weiß Haben nicht. Eine zweite Datei für denselben Beleg ist möglich; Haben warnt davor nur mit dem Vermerk.
 
 <a id="die-datei"></a>
@@ -56,6 +56,7 @@ Nicht überweisen kann Haben einen Beleg:
 
 - ohne IBAN oder mit ungültiger IBAN: Trag sie im [Kontakt](kontakte-bankdaten.md#bankverbindungen) des Lieferanten ein und wähl ihn am Beleg,
 - mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen): Solche Zahlungen gibst du direkt im Online-Banking ein,
+- mit einer IBAN, die Haben aus einem Zahlungseingang übernommen hat und die noch niemand [geprüft](kontakte-bankdaten.md#bankverbindungen) hat: Wähl im Kontakt an der Bankverbindung **Ändern**, prüf sie und speicher,
 - ohne Lieferant oder in Fremdwährung,
 - solange über eine [abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) nicht entschieden ist.
 
@@ -71,7 +72,7 @@ Skonto bietet Haben nur an, wenn die E-Rechnung es in ihren Zahlungsbedingungen 
 
 Hat der Marktplatz einen Teil des Preises übernommen, etwa mit einem Gutschein, ist das kein Skonto. Dafür gibt es [**Rest … als Nachlass eines Dritten**](bank-skonto.md#nachlass-eines-dritten).
 
-Die [Liquiditätsvorschau](liquiditaet.md#skonto) nimmt dieselben Stufen, wenn du dort „Verbindlichkeiten zum Skonto-Termin“ einschaltest.
+Die [Liquiditätsvorschau](liquiditaet-abschlaege.md#skonto) nimmt dieselben Stufen, wenn du dort „Verbindlichkeiten zum Skonto-Termin“ einschaltest.
 
 ## Überweisen per GiroCode
 
@@ -88,5 +89,5 @@ Empfänger, IBAN, Betrag und Verwendungszweck sind dieselben wie in der [SEPA-Da
 
 Kann Haben aus dem Beleg keine Überweisung machen, steht im Bereich statt des Codes derselbe Grund wie unter [**Überweisungen**](#wann-haben-nicht-überweisen-kann):
 
-- Fehlt jede IBAN oder ist die im Kontakt ungültig, führt **Zum Kontakt** dorthin, wenn am Beleg ein Kontakt gewählt ist.
+- Fehlt jede IBAN oder ist die im Kontakt ungültig oder noch nicht geprüft, führt **Zum Kontakt** dorthin, wenn am Beleg ein Kontakt gewählt ist.
 - Weicht die IBAN der E-Rechnung vom Kontakt ab oder ist sie noch nicht bestätigt, entscheidest du am Beleg ([Abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung)).

@@ -77,6 +77,6 @@ export async function candidate(id: string) {
 export async function transfer(documentId: string) {
   const { createAccount, createSepaTransfer } = await import("../bank/index.ts");
   const { id: bankAccountId } = await createAccount(actor, { name: "Geschäftskonto", iban: ACCOUNT_IBAN });
-  const items = [{ documentId, skonto: false }];
+  const items = [{ documentId, iban: (await candidate(documentId)).iban ?? "", skonto: false }];
   return createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items }, new Date("2026-09-16T08:00:00Z"));
 }

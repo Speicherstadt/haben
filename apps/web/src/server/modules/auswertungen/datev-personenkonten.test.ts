@@ -365,7 +365,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export mit Personenkonten (Postgres, #3
   }, 30_000);
 
   it("lässt nach Storno und Neuerfassung eines gebuchten Belegs ohne Lieferanten den Export zu, wie die Doku es verspricht", async () => {
-    // docs/auswertungen.md, Personenkonten: „Für einen gebuchten Beleg ohne Lieferanten hilft nur Storno und neu erfassen“
+    // docs/exporte-personenkonten.md, Personenkonten: „Für einen gebuchten Beleg ohne Lieferanten hilft nur Storno und neu erfassen“
     await reset("SKR03", "soll");
     await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: 2026 }, new Date(2026, 0, 1));
     const lieferant = await contacts.createContact(actor, contactInput("Papierwerk Süd AG", { isCustomer: false, isSupplier: true, kreditorNr: 70001 }));
@@ -383,7 +383,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export mit Personenkonten (Postgres, #3
     expect(saldo("70001")).toBe(-119_00);
   });
 
-  it("Storno im Folgejahr (Zeitraum schon gemeldet): Storno und Neuerfassung geben beide Jahre frei, wie docs/auswertungen.md es beschreibt", async () => {
+  it("Storno im Folgejahr (Zeitraum schon gemeldet): Storno und Neuerfassung geben beide Jahre frei, wie docs/exporte-personenkonten.md es beschreibt", async () => {
     await reset("SKR03", "soll");
     await sql`delete from vat_returns`;
     await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: 2026 }, new Date(2026, 0, 1));

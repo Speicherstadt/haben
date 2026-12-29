@@ -42,7 +42,7 @@ describe("Routen begrenzen „vertrieb“ (#607)", () => {
   beforeEach(() => vi.clearAllMocks());
   it("Anhang-Route liefert „vertrieb“ nur Anhänge von Entwürfen", async () => {
     await get((await import("../../routes/api/rechnungsanhang/$id.ts")).Route);
-    expect(load).toHaveBeenCalledWith(id, { nurEntwuerfe: true });
+    expect(load).toHaveBeenCalledWith(id, "entwuerfe");
   }, 60_000);
   it("Entwurfs-PDF kürzt für „vertrieb“ die IBAN", async () => {
     await get((await import("../../routes/api/entwurf/rechnung.$id.ts")).Route);

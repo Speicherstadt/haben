@@ -4,6 +4,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sperrtest } from "../../testdaten/test-banksperren.ts";
 
+/** Läuft zwischen der letzten Antwort der Bank und dem Speichern der Umsätze, einmal */
+const vorDemSpeichern = vi.hoisted(() => ({ tun: null as null | (() => Promise<void>) }));
+vi.mock("./vormerkungen.ts", async (original) => {
+  const echt = await original<typeof import("./vormerkungen.ts")>();
+  const speichernMitVormerkungen: typeof echt.speichernMitVormerkungen = async (...args) => {
+    const { tun } = vorDemSpeichern;
+    vorDemSpeichern.tun = null;
+    await tun?.();
+    return echt.speichernMitVormerkungen(...args);
+  };
+  return { ...echt, speichernMitVormerkungen };
+});
+
 const PRODUKT = "HABENTESTPRODUKT01";
 const ACTOR = "test-user";
 const IBAN_A = "DE02120300000000202051";
@@ -180,11 +193,43 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
     expect((await zugang()).konten).toEqual([[IBAN_A, "2026-10-22"]]);
   });
 
-  it("legt eine getrennte Verbindung nicht wieder an", async () => {
+  it("legt eine getrennte Verbindung nicht wieder an und speichert nichts mehr von ihr", async () => {
     const weiterlaufen = await laufenderAbruf();
     await fints.removeFintsConnection(ACTOR, (await verbindung()).id);
-    expect(await weiterlaufen()).toMatchObject({ art: "fertig", ok: true });
+    umsaetze[IBAN_A]!.push({ tag: "2026-10-22", betrag: "250,00", name: "Kunde AG", zweck: "RE-2026-0050", ref: "A2" });
+    const vorher = await sql`select id from bank_transactions`;
+    expect(await weiterlaufen()).toMatchObject({ art: "fertig", ok: false, neu: 0, meldung: expect.stringContaining("inzwischen getrennt") });
+    umsaetze[IBAN_A]!.pop();
     expect(await sql`select id from fints_connections`).toHaveLength(0);
+    expect(await sql`select id from bank_transactions`).toHaveLength(vorher.length);
+  });
+
+  it("speichert auch nichts, wenn das Trennen beim Speichern gerade noch läuft", async () => {
+    const vorher = await sql`select id from bank_transactions`;
+    umsaetze[IBAN_A]!.push({ tag: "2026-10-22", betrag: "250,00", name: "Kunde AG", zweck: "RE-2026-0050", ref: "A2" });
+    const weiterlaufen = await laufenderAbruf();
+    // let: der Abruf wartet in der Transaktion und endet erst nach ihr
+    let ende: Promise<unknown> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`delete from fints_connections`;
+      ende = weiterlaufen().catch((error: unknown) => error);
+      const wartet = () => tx`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+      await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), { timeout: 10_000 });
+    });
+    await ende;
+    umsaetze[IBAN_A]!.pop();
+    expect(await sql`select id from bank_transactions`).toHaveLength(vorher.length);
+  });
+
+  it("speichert auch nichts, wenn sie zwischen der Antwort der Bank und dem Speichern getrennt wird", async () => {
+    const vorher = await sql`select id from bank_transactions`;
+    umsaetze[IBAN_A]!.push({ tag: "2026-10-22", betrag: "250,00", name: "Kunde AG", zweck: "RE-2026-0050", ref: "A2" });
+    const { id } = await verbindung();
+    vorDemSpeichern.tun = () => fints.removeFintsConnection(ACTOR, id);
+    await abruf.fintsAbrufen(ACTOR, id, "2026-10-22").catch((error: unknown) => error);
+    umsaetze[IBAN_A]!.pop();
+    expect(vorDemSpeichern.tun).toBeNull();
+    expect(await sql`select id from bank_transactions`).toHaveLength(vorher.length);
   });
 
   it("schreibt ohne geänderten Zugang alles wie bisher, auch wenn er dazwischen neu verschlüsselt wurde", async () => {
@@ -203,5 +248,21 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
         [IBAN_B, "2026-10-22"],
       ],
     });
+  });
+
+  it("hält die PIN aus Verbindung, Abrufprotokoll und Audit-Log heraus, wenn die Bank sie in der Ablehnung wiederholt", async () => {
+    const pin = "Abend-Rot7";
+    bank.zustand.pins = [pin];
+    await verbinden(pin, [IBAN_A, IBAN_B]);
+    Object.assign(bank.zustand, { pins: [NEU], pinImText: true });
+    const schritt = await abruf.fintsAbrufen(ACTOR, (await verbindung()).id, "2026-10-23");
+    bank.zustand.pinImText = false;
+
+    expect(schritt).toMatchObject({ art: "fertig", ok: false, meldung: "Abruf fehlgeschlagen: PIN [entfernt] ungültig. (9942)" });
+    expect(await zugang()).toMatchObject({ status: "fehler", fehler: "Abruf fehlgeschlagen: PIN [entfernt] ungültig. (9942)" });
+    const gespeichert = await sql`select meldung from abruf_laeufe where ergebnis = 'fehler'`;
+    expect(gespeichert).toHaveLength(1);
+    expect(gespeichert[0]!.meldung).not.toContain(pin);
+    expect(await sql`select id from audit_log t where t::text like ${`%${pin}%`}`).toHaveLength(0);
   });
 });

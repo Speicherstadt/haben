@@ -56,6 +56,33 @@ describe("Hinweise der Gestaltung an den Einstellungen", () => {
   });
 });
 
+describe("Stellen des Logos, die ein eigenes Layout selbst nennt (#1472)", () => {
+  const html = (stellen: string[]) =>
+    renderToStaticMarkup(
+      createElement(() =>
+        DesignOptionFields({
+          design: DEFAULT_DESIGN,
+          onChange: () => {},
+          logoUpload: null,
+          hints: { logoStellen: { aus: false, text: "Das Layout „Hausstil“ setzt das Logo nur links oder rechts.", stellen } } as LayoutHints,
+        }),
+      ),
+    );
+  const gesperrt = (seite: string) => [...seite.matchAll(/<button[^>]*title="(Links|Mitte|Rechts)"[^>]*disabled/g)].map((treffer) => treffer[1]);
+
+  it("graut die ausgeschlossenen aus und verbindet den Hinweis mit der Gruppe", () => {
+    const seite = html(["mitte"]);
+    expect(gesperrt(seite)).toEqual(["Mitte"]);
+    expect(seite).toMatch(/aria-label="Stelle des Logos" aria-describedby="layout-hint-logoStellen"/);
+    expect(seite).toContain('id="layout-hint-logoStellen"');
+  });
+
+  it("lässt alle an, solange ein anderer Beleg die Stelle kennt; der Hinweis bleibt", () => {
+    expect(gesperrt(html([]))).toEqual([]);
+    expect(html([])).toContain("nur links oder rechts");
+  });
+});
+
 describe("Hinweis zur Probe über dem Blatt", () => {
   const note = (preview: object | null, font = DEFAULT_DESIGN.font) =>
     renderToStaticMarkup(createElement(FontPreviewNote, { draft: { preview, design: { ...DEFAULT_DESIGN, font } } as unknown as DesignDraft }));

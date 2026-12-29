@@ -92,7 +92,7 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     expect(tokens.find((t) => t.id === id)?.scopes).toEqual(["rechnungen:festschreiben"]);
   });
 
-  // Die OpenAPI-Beschreibung und docs/api.md sagen, wo der Grund steht: Rückfragen nur in message, Hinweise auch in issues (#4158)
+  // Die OpenAPI-Beschreibung und docs/api-festschreiben.md sagen, wo der Grund steht: Rückfragen nur in message, Hinweise auch in issues (#4158)
   it.each([
     {
       frage: "zur Kleinunternehmergrenze",

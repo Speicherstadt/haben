@@ -10,12 +10,12 @@ Auf der Seite eines [Kontakts](kontakte.md) siehst du, was mit ihm gelaufen ist,
 
 ## Vom Kontakt aus abrechnen
 
-Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen.
+Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen.
 
 Oben auf der Detailseite eines Kunden stehen:
 
 - **Rechnung schreiben** öffnet einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der vorausgewählte [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner), die [Lieferanschrift](kontakte-ansprechpartner.md#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer.
-- **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
+- **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung-fragen.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
 - **Weiterberechnungen · 600,00 € offen** steht dort, solange du ihm Teile von [Belegen weiterberechnest](belege-weiterberechnen.md), die noch auf keiner Rechnung stehen, und macht daraus einen Rechnungsentwurf.
 - **Offene Rechnungen senden** schickt dem Kunden [alle offenen auf einem Blatt](rechnungen-raten.md#offene-rechnungen-senden); der Knopf steht dort, solange eine Rechnung offen ist, auch wenn **Rechnungen schreiben** ausgeschaltet ist.
 
@@ -33,7 +33,7 @@ Bei Umsatz und Ausgaben stehen oben die Summen je Jahr, netto und brutto; ein Kl
 
 - **Zugeordnet werden Rechnungen und Belege nur über den Kontakt**, nie über den Namen: Ein zweiter Kontakt mit gleichem Namen zählt nicht mit, ebenso wenig eine Rechnung, ein Beleg oder ein archivierter Beleg ohne Kontakt.
 - **Das Jahr ist das Rechnungs- bzw. Belegdatum.** Die Seite ist eine Übersicht, keine EÜR: Zahlungsdatum, Ist- und Soll-Versteuerung spielen keine Rolle.
-- Ein [übernommener offener Posten](umzug.md#schritt-3-offene-posten-übernehmen) steht nur einmal da, als Rechnung bzw. Beleg in Haben.
+- Ein [übernommener offener Posten](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen) steht nur einmal da, als Rechnung bzw. Beleg in Haben.
 
 ## Restguthaben beim Anbieter
 

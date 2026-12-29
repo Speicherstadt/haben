@@ -11,6 +11,8 @@ export interface RenderJob {
   files: { name: string; base64: string }[];
   /** Statt des SVG ein PDF/A-3b mit diesem Datum als Erstellungszeit (ISO-Datum) */
   pdf?: { date: string };
+  /** Label, dessen Elemente das Blatt mitliefert (found), etwa die Angabe eines Layouts über sich selbst (#1472); nur ohne pdf */
+  query?: string;
   /** Eigene Schriften neben den mitgelieferten (#1376); sha256 kennzeichnet die Datei */
   fonts?: RenderFont[];
 }
@@ -31,6 +33,8 @@ export interface RenderedSheet {
   ms: number;
   /** Schriftfamilien, die die Vorlage nennt, die Typst aber nicht kennt, in Kleinbuchstaben wie von Typst gemeldet */
   missingFonts: string[];
+  /** Elemente mit dem Label aus query, wie `typst query` sie ausgibt */
+  found?: { func?: unknown; value?: unknown }[];
 }
 
 /** Eine Schrift, die der Prozess schon hat, kommt nur mit sha256 (render-client.ts merkt sich, was er geschickt hat) */

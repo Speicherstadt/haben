@@ -16,7 +16,7 @@ vi.mock("../../rollen.ts", async (original) => ({
 }));
 
 /*
- * Lohnsteuerbescheinigung mit Postgres (docs/lohn-plan.md, PR 7): Werte aus den festgeschriebenen Abrechnungen, Vermerk
+ * Lohnsteuerbescheinigung mit Postgres (docs/lohn-bescheinigung.md): Werte aus den festgeschriebenen Abrechnungen, Vermerk
  * einer Übermittlung im ELSTER-Portal (ab 2026), Korrektur nach Storno einer Abrechnung, Stornierung, Übermittlung über
  * ERiC bis 2025, Sperre der Historie, Audit, Frist und Ausdruck. SKR03 und SKR04, Ist und Soll: Die Bescheinigung hängt
  * weder vom Kontenrahmen noch von der Versteuerung ab.

@@ -31,7 +31,7 @@ export const overviewSchema = z
         url: z.url().describe("Seite der Voranmeldung in Haben"),
       })
       .nullable()
-      .describe("null bei Kleinunternehmern: keine Voranmeldung"),
+      .describe("null bei Kleinunternehmern, die in diesem Zeitraum keine Umsatzsteuer selbst schulden: keine Voranmeldung"),
     invoices: z.object({
       openSum: cents.describe("Summe aller offenen Beträge festgeschriebener Rechnungen in Cent"),
       openCount: z.number().int().describe("Rechnungen mit offenem Betrag"),

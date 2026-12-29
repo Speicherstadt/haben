@@ -35,7 +35,7 @@ async function laufendeVersionen(k: Kontext, liste: Instanz[], ziel: string): Pr
     if (version === undefined || !istVersion(version)) abbrechen(`Die laufende Version von ${name} ist unbekannt, ${ziel} könnte älter sein; nichts geändert.`);
     if (vergleichen(ziel, version) < 0)
       abbrechen(
-        `${ziel} ist älter als die laufende Version von ${name} (${version}); nichts geändert. Zurück nur mit dem Backup davor (docs/installation-backup.md, „Update zurücknehmen“).`,
+        `${ziel} ist älter als die laufende Version von ${name} (${version}); nichts geändert. Zurück nur mit dem Backup davor (docs/installation-updates.md, „Update zurücknehmen“).`,
       );
     laufend.set(name, version);
   }

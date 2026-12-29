@@ -28,6 +28,7 @@ const data = {
   amounts: [],
   privatanteilAmBeleg: false,
   kleinunternehmer: false,
+  kleinunternehmerStand: { aenderungen: [], aktuell: false },
   ohneVorsteuerabzug: false,
 } as unknown as Detail;
 const zeilen = (positionen: unknown[], steuerLautBeleg: Record<number, string> = {}) =>

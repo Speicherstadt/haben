@@ -29,13 +29,13 @@ Vor dem Start gut zu wissen: Das geht bei [Rechnungen](rechnungen.md) nicht oder
 
 ## Versand und Anhänge
 
-- **Versandwege:** Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
+- **Versandwege:** Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email-microsoft.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
 - **Anhänge** nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an.
 - **Anhänge einer Vorlage** hängst du nur in Haben an, nicht über die REST-API, und in die E-Rechnung kommen sie nur, wenn du das am Entwurf einschaltest.
 
 Eine Auswahl der Anhänge gibt es nur im Formular:
 
-- Wiederkehrende Rechnungen nehmen am Termin alle mit, die [REST-API](api.md#festschreiben-und-versenden) alle oder keinen.
+- Wiederkehrende Rechnungen nehmen am Termin alle mit, die [REST-API](api-festschreiben.md#festschreiben-und-versenden) alle oder keinen.
 - Bei der [gemeinsamen Freigabe](rechnungen-freigeben.md) mit Versand bleiben Entwürfe mit Anhängen liegen.
 - Mahnungen gehen ohne die Anhänge der Rechnung.
 

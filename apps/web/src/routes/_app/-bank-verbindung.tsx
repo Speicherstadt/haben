@@ -34,7 +34,7 @@ export function useEnableBankingAbruf({
   sync: Sync;
   connecting: boolean;
   setConnecting: (v: boolean) => void;
-  /** Rückmeldung nach der Anmeldung bei der Bank aus der Adresse (abruf, meldung) */
+  /** Rückmeldung nach der Anmeldung bei der Bank aus der Adresse (abruf, meldung mit Siegel); ohne Text steht der allgemeine da */
   result: { ok: boolean; message: string } | null;
   /** Nach der Rückleitung: Die Zustimmung wartet auf die Wahl der Konten (wahl, meldung mit Hinweisen zu den Konten) */
   wahl: { id: string; hinweis: string | null } | null;
@@ -55,7 +55,7 @@ export function useEnableBankingAbruf({
   /** Schließt „Konten wählen“; die Wahl aus der Rückleitung fällt aus der Adresse, sonst käme sie beim Neuladen wieder */
   function wahlSchliessen() {
     setWaehlt(null);
-    if (wahl) void navigate({ search: (prev) => ({ ...prev, wahl: undefined, meldung: undefined }), replace: true });
+    if (wahl) void navigate({ search: (prev) => ({ ...prev, wahl: undefined, meldung: undefined, siegel: undefined }), replace: true });
   }
 
   const abrufen = (c: Verbindung, dazu?: boolean) =>
@@ -97,7 +97,7 @@ export function useEnableBankingAbruf({
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => void navigate({ search: (prev) => ({ ...prev, abruf: undefined, meldung: undefined }), replace: true })}
+            onClick={() => void navigate({ search: (prev) => ({ ...prev, abruf: undefined, meldung: undefined, siegel: undefined }), replace: true })}
           >
             Schließen
           </button>

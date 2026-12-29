@@ -1,7 +1,7 @@
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
 import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
-import { imapClient } from "./imap-client.ts";
+import { connectImap, imapClient } from "./imap-client.ts";
 import type { MailSettingsRow, OutgoingMail } from "./transport.ts";
 
 /*
@@ -35,8 +35,8 @@ export async function zusammensetzen(mail: OutgoingMail): Promise<{ raw: Buffer;
 function imapSentFolder(settings: MailSettingsRow): SentFolder {
   return {
     append: async (folder, raw) => {
-      const client = imapClient(settings);
-      await client.connect();
+      const client = await imapClient(settings);
+      await connectImap(client);
       try {
         // imapflow setzt in mailboxCreate und append das Präfix des Namensraums davor (etwa „INBOX.“), list() nennt es mit
         const praefix = client.namespace?.prefix ?? "";

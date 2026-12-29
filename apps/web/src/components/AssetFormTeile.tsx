@@ -32,7 +32,7 @@ const KIND_OPTIONS: SelectOption[] = Object.entries(ASSET_KINDS).map(([value, k]
 export const DRIVE_OPTIONS: SelectOption[] = Object.entries(CAR_DRIVES).map(([value, label]) => ({ value, label }));
 
 /**
- * Einträge von „Satz je Monat“, je mit dem Fall, für den der Satz gilt (§ 6 Abs. 1 Nr. 4 Satz 2 EStG, docs/anlagen.md).
+ * Einträge von „Satz je Monat“, je mit dem Fall, für den der Satz gilt (§ 6 Abs. 1 Nr. 4 Satz 2 EStG, docs/anlagen-firmenwagen.md).
  * Der Vorschlag steht in der Bezeichnung, damit das geschlossene Feld ihn zeigt. Die Preisgrenze für 0,25 % hängt am
  * Anschaffungsdatum (§ 52 Abs. 12 Sätze 4 bis 6 EStG, `electricPriceLimit`); ohne Datum heißt sie nur so. Bei Miete und
  * Leasing (#3085) zählt statt der Anschaffung der Beginn (BMF-Schreiben vom 05.11.2021, Rdnr. 21).

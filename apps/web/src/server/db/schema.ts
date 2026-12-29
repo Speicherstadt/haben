@@ -35,7 +35,7 @@ import {
 
 import type { Buyer, DeliveryAddress, DeliveryNoteDocument, InvoiceDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
-import type { Arbeitsanteil, LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
+import type { Arbeitsanteil, LayoutAngabe, LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
 import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
 import {
   ASSET_KIND_KEYS,
@@ -492,7 +492,7 @@ export const vatReturns = pgTable(
     kz39: bigint("kz39", { mode: "number" }).$type<Cents>().notNull().default(0),
     /**
      * Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand (#3144): positiv nachträglich abziehbar, negativ
-     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung.md, Versiegelte
+     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung-migrationen.md, Versiegelte
      * Tabellen ändern); leer zählt wie 0.
      */
     kz64: bigint("kz64", { mode: "number" }).$type<Cents>(),
@@ -2061,6 +2061,12 @@ export const LEGACY_SOURCES = [
 export type LegacySource = (typeof LEGACY_SOURCES)[number];
 
 /**
+ * Zufallswert, den ein Trigger bei jeder Änderung neu setzt: Er geht in den Hash der Zeile im Audit-Log ein und fehlt im
+ * Jahresarchiv wie der Inhalt. Aus dem Hash neben einer Zeile lässt sich ein kurzer Text sonst erraten.
+ */
+const auditZufall = () => uuid("audit_zufall").notNull().default(sql`gen_random_uuid()`);
+
+/**
  * Notizen am Kontakt (#2378): Text mit Autor und Zeit, änderbar und löschbar; jede Fassung steht im Audit-Log. Außerhalb
  * jedes Siegels und jeder Kontaktversion, ohne Wirkung auf Belege und Steuer. Eine Notiz aus einem Umzug trägt Quelle und
  * Kennung (je Quelle eindeutig) und die Zeit aus der Quelle. Die Steuerberatung sieht Notizen nicht (export-audit.ts).
@@ -2082,6 +2088,7 @@ export const contactNotes = pgTable(
     /** Letzte Änderung in Haben; null = nie geändert */
     updatedBy: text("updated_by"),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
+    auditZufall: auditZufall(),
   },
   (t) => [
     index("contact_notes_contact").on(t.contactId, t.createdAt),
@@ -2094,10 +2101,26 @@ export const contactNotes = pgTable(
 );
 
 /**
- * Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht: PDF oder Bild im Dokumentenspeicher mit Bezeichnung und
- * Datum. Außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, geht mit keiner E-Mail hinaus. Die Datei selbst ist
- * fest, Bezeichnung und Datum sind änderbar. Die Steuerberatung sieht Unterlagen nicht (export-audit.ts).
+ * Spalten einer Unterlage (contact_files, loan_files): PDF oder Bild im Dokumentenspeicher mit Bezeichnung und Datum. Beide
+ * Tabellen liegen außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, und gehen mit keiner E-Mail hinaus. Die Datei
+ * selbst ist fest, Bezeichnung und Datum sind änderbar (Modul unterlagen). Die Steuerberatung sieht Unterlagen nicht
+ * (export-audit.ts).
  */
+const unterlagenSpalten = () => ({
+  label: text("label").notNull(),
+  /** Tag der Unterlage, etwa der Unterschrift */
+  date: date("date").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sha256: text("sha256").notNull(),
+  size: integer("size").notNull(),
+  /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  auditZufall: auditZufall(),
+});
+
+/** Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht */
 export const contactFiles = pgTable(
   "contact_files",
   {
@@ -2105,16 +2128,7 @@ export const contactFiles = pgTable(
     contactId: uuid("contact_id")
       .notNull()
       .references(() => contacts.id),
-    label: text("label").notNull(),
-    /** Tag der Unterlage, etwa der Unterschrift */
-    date: date("date").notNull(),
-    filename: text("filename").notNull(),
-    mimeType: text("mime_type").notNull(),
-    sha256: text("sha256").notNull(),
-    size: integer("size").notNull(),
-    /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
-    createdBy: text("created_by").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    ...unterlagenSpalten(),
   },
   (t) => [
     uniqueIndex("contact_files_contact_sha256").on(t.contactId, t.sha256),
@@ -3241,6 +3255,8 @@ export const belegLayouts = pgTable(
     packages: jsonb("packages").$type<{ name: string; version: string }[]>().notNull().default([]),
     /** SHA-256 des Quelltexts, für den die Pakete freigegeben sind; null = nicht freigegeben */
     approvedSha256: text("approved_sha256"),
+    /** Was das Layout über sich selbst sagt (#1472): Optionen und Stellen des Logos, beim Prüfen aus <haben-layout> gelesen; null = keine Angabe */
+    selfDescription: jsonb("self_description").$type<LayoutAngabe>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -4539,6 +4555,8 @@ export type BankConnectionAccount = {
   fetchFrom?: string;
   /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
   fetchFromDerived?: true;
+  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen (Vivid, #2478) */
+  lastError?: string;
 };
 
 /**
@@ -5132,7 +5150,7 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
   "kursdifferenz",
   "kapest",
   "sondervorauszahlung",
-  // Zahlungen aus der Lohnabrechnung (docs/lohn-plan.md, PR 4)
+  // Zahlungen aus der Lohnabrechnung (docs/lohn-buchung.md)
   "lohn",
   "lohnsteuer",
   "sozialversicherung",
@@ -5178,6 +5196,23 @@ export const loans = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("loans_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`)],
+);
+
+/** Unterlagen am Darlehen (#325), etwa Darlehensvertrag oder Tilgungsplan */
+export const loanFiles = pgTable(
+  "loan_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    loanId: uuid("loan_id")
+      .notNull()
+      .references(() => loans.id),
+    ...unterlagenSpalten(),
+  },
+  (t) => [
+    uniqueIndex("loan_files_loan_sha256").on(t.loanId, t.sha256),
+    index("loan_files_sha256").on(t.sha256),
+    check("loan_files_label", sql`length(btrim(${t.label})) > 0`),
+  ],
 );
 
 /**
@@ -7645,7 +7680,7 @@ export const customPages = pgTable("custom_pages", {
 });
 
 /*
- * Lohn (docs/lohn-plan.md, PR 3): Stammdaten der Mitarbeiter, Lohnläufe je Monat und Abrechnungen je Mitarbeiter. Eine
+ * Lohn (docs/lohn-abrechnung.md): Stammdaten der Mitarbeiter, Lohnläufe je Monat und Abrechnungen je Mitarbeiter. Eine
  * festgeschriebene Abrechnung ist gesperrt und versiegelt wie eine Rechnung; korrigiert wird nur mit Storno
  * (payslip_cancellations) und einer neuen Abrechnung, die auf die stornierte verweist.
  */
@@ -7831,7 +7866,7 @@ export const payslipCancellations = pgTable("payslip_cancellations", {
 });
 
 /*
- * SV-Meldeportal (docs/lohn-plan.md, PR 6): Haben übermittelt nicht an die Sozialversicherung, es erzeugt nur die
+ * SV-Meldeportal (docs/lohn-sv.md): Haben übermittelt nicht an die Sozialversicherung, es erzeugt nur die
  * Ausfüllliste. Hat der Nutzer einen Beitragsnachweis oder eine Meldung im Portal abgegeben, hält er das hier fest, mit
  * Tag, den Werten der Liste zu diesem Zeitpunkt und auf Wunsch dem Protokoll des Portals als Datei. Nur anhängbar; ein
  * versehentlicher Vermerk wird mit einer neuen Zeile zurückgenommen (`revokes_id`), die alte bleibt sichtbar.

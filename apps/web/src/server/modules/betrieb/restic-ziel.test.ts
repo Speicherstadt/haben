@@ -77,6 +77,25 @@ describe("ohneZugangsdaten", () => {
   it("entfernt Nutzer und Passwort einer rclone-Verbindungszeichenkette", () => {
     expect(ohneZugangsdaten("rclone::sftp,host=backup.example,user=nutzer,pass=GEHEIM:haben")).toBe("rclone::sftp:haben");
     expect(ohneZugangsdaten("rclone:fern,pass='a:GEHEIM':haben")).toBe("rclone:fern:haben");
+    // Namen dürfen bei rclone auch Leerzeichen, +, @ und Umlaute haben
+    for (const name of ["mein speicher", "büro", "a+b", "max@fern"]) {
+      expect(ohneZugangsdaten(`Fatal: rclone:${name},pass=GEHEIM:haben`)).toBe(`Fatal: rclone:${name}:haben`);
+    }
+    expect(ohneZugangsdaten("rclone:fern,pass=GE HEIM:haben")).toBe("rclone:fern:haben");
+    // Ein Anführungszeichen mitten im Wert beginnt keinen neuen, ein verdoppeltes beendet ihn nicht
+    expect(ohneZugangsdaten("rclone:fern,user=O'Brien,pass='a:GEHEIM':haben")).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten('rclone:fern,user=5",pass="a:GEHEIM":haben')).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten("rclone:fern,pass='a'':GEHEIM':haben")).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten('rclone:fern,pass="a"":GEHEIM",key_pem:haben')).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten(JSON.stringify({ message: 'rclone:fern,pass="a"":GEHEIM":haben' }))).toBe('{"message":"rclone:fern:haben"}');
+    expect(ohneZugangsdaten("rclone::webdav,url='https://dav.example',user=max@firma.example,pass='a:GEHEIM':haben")).toBe("rclone::webdav:haben");
+    // Ohne schließendes Anführungszeichen ist nicht zu sehen, wo das Passwort endet
+    expect(ohneZugangsdaten("rclone:fern,pass='a:GEHEIM:haben")).toBe("rclone:fern");
+    // Anführungszeichen an der falschen Stelle: um den ganzen Parameter oder nach einem Leerzeichen
+    for (const falsch of [`"pass=a:GEHEIM"`, `'pass=a:GEHEIM'`, `pass = "a:GEHEIM"`, `pass= "a:GEHEIM"`]) {
+      expect(ohneZugangsdaten(`rclone:fern,${falsch}:haben`)).toBe("rclone:fern:haben");
+      expect(ohneZugangsdaten(JSON.stringify({ message: `rclone:fern,${falsch}:haben` }))).toBe('{"message":"rclone:fern:haben"}');
+    }
   });
 
   it("entfernt Zugangsdaten auch in s3-Adressen", () => {

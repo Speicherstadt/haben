@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { networkErrorText } from "@haben/core";
+import { fetchWithTimeout, isTimeout, noAnswerText, REQUEST_TIMEOUT_MS } from "../fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import { apiBetragInCent } from "../text.ts";
 
@@ -17,7 +17,7 @@ export type PayPalEnvironment = keyof typeof PAYPAL_HOSTS;
 
 /** Fehler beim Zugriff auf die PayPal-API */
 export class PayPalApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly path: string;
   constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
@@ -38,6 +38,8 @@ export interface PayPalClientOptions {
   now?: () => number;
   /** Für Tests injizierbar; Standard setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** Für Tests kürzer; Standard `REQUEST_TIMEOUT_MS` */
+  timeoutMs?: number;
 }
 
 /**
@@ -153,7 +155,7 @@ const MAX_PAGES = 10_000;
 const MAX_RETRIES = 3;
 
 const startOfDay = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000);
-const isoSeconds = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 19) + "Z";
+const isoSeconds = (unix: number) => `${new Date(unix * 1000).toISOString().slice(0, 19)}Z`;
 
 export class PayPalClient {
   readonly #clientId: string;
@@ -162,6 +164,7 @@ export class PayPalClient {
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #sleep: (ms: number) => Promise<void>;
+  readonly #timeoutMs: number;
   #token: { value: string; expiresAt: number } | null = null;
 
   constructor(options: PayPalClientOptions) {
@@ -172,6 +175,7 @@ export class PayPalClient {
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#now = options.now ?? Date.now;
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.#timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   /**
@@ -263,13 +267,13 @@ export class PayPalClient {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.#fetch(`${this.#baseUrl}${path}`, init);
+        response = await fetchWithTimeout(this.#fetch, `${this.#baseUrl}${path}`, init, this.#timeoutMs);
       } catch (cause) {
-        if (attempt < MAX_RETRIES) {
+        if (attempt < MAX_RETRIES && !isTimeout(cause)) {
           await this.#sleep(backoff(attempt));
           continue;
         }
-        throw new PayPalApiError(`PayPal nicht erreichbar: ${networkErrorText(cause)}`, 0, path, { cause });
+        throw new PayPalApiError(noAnswerText("PayPal", cause), 0, path, { cause });
       }
       if (response.ok || (allow401 && response.status === 401)) return response;
       const body = await response.text().catch(() => "");

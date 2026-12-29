@@ -5,7 +5,7 @@ import { type BounceScan, scanForBounces, type ScanPosition } from "./bounce-sca
 import type { DeliveryReport } from "./delivery-report.ts";
 import { errorCause } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
-import { imapClient, imapHostFor, withDeadline } from "./imap-client.ts";
+import { connectImap, imapClient, imapHostFor, withDeadline } from "./imap-client.ts";
 import { loadMailSettings } from "./settings.ts";
 import type { MailSettingsRow } from "./transport.ts";
 
@@ -44,9 +44,9 @@ export async function bounceCheckStatus() {
 }
 
 async function scanMailbox(settings: MailSettingsRow, position: ScanPosition | null, since: Date): Promise<BounceScan> {
-  const client = imapClient(settings);
+  const client = await imapClient(settings);
   return withDeadline(client, MAX_DURATION_MS, async () => {
-    await client.connect();
+    await connectImap(client);
     try {
       return await scanForBounces(client, position, since);
     } finally {

@@ -10,7 +10,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen, type PostingLine } fro
 import { carriesForward } from "./vortrag.ts";
 
 /*
- * Buchung einer festgeschriebenen Lohnabrechnung (docs/lohn-plan.md, PR 4). Konten aus dem DATEV-Kontenrahmen 2026
+ * Buchung einer festgeschriebenen Lohnabrechnung (docs/lohn-buchung.md). Konten aus dem DATEV-Kontenrahmen 2026
  * (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175). Die Beträge kommen aus lohnabrechnung(); die Lohnsteuer des
  * Geschäftsführers (1.289,33 €) ist die des BMF-Steuerrechners (lohnabrechnung.test.ts).
  */

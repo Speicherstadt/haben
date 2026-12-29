@@ -1,13 +1,14 @@
-import { isEinzelunternehmen, kalenderjahr, steuerRuecklage, type BasisPoints, type Cents, type Ruecklage } from "@haben/core";
+import { isEinzelunternehmen, kalenderjahr, steuerRuecklage, type BasisPoints, type Cents, type Prozent, type Ruecklage } from "@haben/core";
 import { gezahlteSteuern } from "../bank/index.ts";
 import { gewinnImJahr } from "../finanzamt/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { einzelGewerbesteuerJahr } from "../jahreserklaerung/index.ts";
+import { type Company, loadCompany } from "../stammdaten/index.ts";
 import { offeneUmsatzsteuer, type OffeneUmsatzsteuer } from "../umsatzsteuer/index.ts";
 import { kontostaende, type Kontostand } from "./konten.ts";
 import { angemeldeteSondervorauszahlungen } from "./umsatzsteuer.ts";
 
 /*
- * Steuer-Rücklage (#1629): was ein Einzelunternehmer für Einkommensteuer und Umsatzsteuer zurücklegen sollte und ob Steuer-
+ * Steuer-Rücklage (#1629): was ein Einzelunternehmer für Einkommen-, Gewerbe- und Umsatzsteuer zurücklegen sollte und ob Steuer-
  * und Rücklagekonten dafür reichen. Eine Schätzung mit eigenem Prozentsatz vom Gewinn, denn eine Einkommensteuer rechnet
  * Haben nicht (#2739). Nur Lesen, keine Buchung. GmbH und UG: #3647.
  */
@@ -25,8 +26,8 @@ export interface SteuerRuecklageBericht {
   gezahlt: Cents;
   /** Nach den persönlichen Angaben sind keine Vorauszahlungen festgesetzt: Die ganze Steuer kommt mit dem Bescheid */
   keineVorauszahlungen: boolean;
-  /** Gewerbebetrieb: Gewerbesteuer kommt dazu, sie steht nicht in der Rechnung */
-  gewerbe: boolean;
+  /** Nur beim Gewerbebetrieb, ohne Berechnungsgrundlage ein Hinweis statt eines Betrags */
+  gewerbe: null | "ohneHebesatz" | "mehrereBetriebe" | { hebesatz: Prozent; betrag: Cents; gezahlt: Cents; vorgeschlagen: boolean };
   umsatzsteuer: OffeneUmsatzsteuer;
   /** Angemeldet, noch nicht gezahlt; in der Zahllast der Übersicht steht sie nicht */
   sondervorauszahlungen: { jahr: number; betrag: Cents }[];
@@ -38,6 +39,15 @@ export interface SteuerRuecklageBericht {
   ergebnis: Ruecklage | null;
 }
 
+/** Das Werteblatt rechnet mit dem bisherigen Gewinn und dem ganzen Freibetrag (§ 11 GewStG). Bescheidwerte gelten nur für Anlage G. */
+async function gewerbesteuerImJahr(company: Company, jahr: number, gewinn: Cents, gezahlt: Cents): Promise<SteuerRuecklageBericht["gewerbe"]> {
+  const blatt = await einzelGewerbesteuerJahr(jahr, gewinn, company);
+  if (!blatt) return null;
+  if (blatt.mehrereBetriebe) return "mehrereBetriebe";
+  if (!blatt.angaben || !blatt.steuer) return "ohneHebesatz";
+  return { hebesatz: blatt.angaben.hebesatz, betrag: blatt.steuer.gewst, gezahlt, vorgeschlagen: !blatt.gespeichert };
+}
+
 /** null außerhalb des Einzelunternehmens; `heute` als JJJJ-MM-TT */
 export async function steuerRuecklageBericht(heute: string): Promise<SteuerRuecklageBericht | null> {
   const company = await loadCompany();
@@ -45,13 +55,14 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
   const jahr = kalenderjahr(heute);
   const [{ gewinn }, zahlungen, umsatzsteuer, sondervorauszahlungen, staende] = await Promise.all([
     gewinnImJahr(company, jahr),
-    gezahlteSteuern(PERSON_STEUERN, [jahr]),
+    gezahlteSteuern([...PERSON_STEUERN, "gewst"], [jahr], heute),
     offeneUmsatzsteuer(heute),
     angemeldeteSondervorauszahlungen(heute),
     kontostaende(heute),
   ]);
   // Vorauszahlungen mindern die Steuer des Jahres, für das sie festgesetzt sind (§ 37 Abs. 1, § 36 Abs. 2 Nr. 1 EStG)
   const gezahlt = PERSON_STEUERN.reduce((summe, art) => summe + (zahlungen.get(`${art}-${jahr}`) ?? 0), 0);
+  const gewerbe = await gewerbesteuerImJahr(company, jahr, gewinn, zahlungen.get(`gewst-${jahr}`) ?? 0);
   const konten = staende.konten.filter((k) => k.zweck === "steuer" || k.zweck === "ruecklage");
   const bekannt = konten.flatMap((k) => (k.stand === null ? [] : [k.stand]));
   const vorhanden = bekannt.length === 0 ? null : bekannt.reduce((summe, stand) => summe + stand, 0);
@@ -63,11 +74,12 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
     gewinn,
     gezahlt,
     keineVorauszahlungen: company.taxpayer.keineVorauszahlungen ?? false,
-    gewerbe: company.einkunftsart === "gewerbe",
+    gewerbe,
     umsatzsteuer,
     sondervorauszahlungen,
     konten: konten.map(({ id, name, stand, datum }) => ({ id, name, stand, datum })),
     vorhanden,
-    ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer: ust, vorhanden }),
+    ergebnis:
+      satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, gewerbe: typeof gewerbe === "object" ? gewerbe : null, umsatzsteuer: ust, vorhanden }),
   };
 }

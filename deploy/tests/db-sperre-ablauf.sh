@@ -1,4 +1,5 @@
-# Gemeinsamer Ablauf für db-sperre.sh und db-sperre-quadlet.sh, wird von ihnen eingebunden. Vorher gesetzt sein müssen
+# Gemeinsamer Ablauf für db-sperre.sh und db-sperre-quadlet.sh, wird von ihnen eingebunden. db-sperre-stoerungen.sh nutzt
+# daraus Schlüssel, Zertifikat und Anfragen. Vorher gesetzt sein müssen
 # labor (leeres Verzeichnis im Arbeitsspeicher) und dienst (Name der Datenbank im Netz und im Zertifikat). Dazu liefert
 # jedes Skript drei Funktionen:
 #   starten       startet die Datenbank, wartet auf die Bereitschaftsprobe und setzt ip

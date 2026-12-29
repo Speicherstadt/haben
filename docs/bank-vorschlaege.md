@@ -47,7 +47,7 @@ Nennt ein Umsatz die Nummer oder Referenz, geht er vor und behält seinen Vorsch
 
 ## Voranmeldung: Zahllast und Erstattung
 
-Jede gesendete oder [vermerkte](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) Voranmeldung ist ein offener Posten, die Zahllast als Ausgang, ein Überschuss als Eingang ([Zahlung an das Finanzamt](umsatzsteuer.md#zahlung-an-das-finanzamt)), bei einer [außerhalb von Haben bezahlten Anmeldung](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt) erst ab der ersten zugeordneten Zahlung mit Bezug.
+Jede gesendete oder [vermerkte](umsatzsteuer-abgeben.md#abgabe-außerhalb-von-haben-vermerken) Voranmeldung ist ein offener Posten, die Zahllast als Ausgang, ein Überschuss als Eingang ([Zahlung an das Finanzamt](umsatzsteuer-zahlung.md#zahlung-an-das-finanzamt)), bei einer [außerhalb von Haben bezahlten Anmeldung](umsatzsteuer-zahlung.md#schon-außerhalb-von-haben-bezahlt) erst ab der ersten zugeordneten Zahlung mit Bezug.
 
 Vorgeschlagen wird sie nur, wenn die Gegenpartei das Finanzamt ist (Finanzamt, Finanzkasse, Landeshauptkasse …) oder der Verwendungszweck die Umsatzsteuer nennt, und nie, wenn er eine andere Steuer oder die Sondervorauszahlung nennt.
 
@@ -59,4 +59,4 @@ Gründe:
 - **Finanzamt als Gegenpartei**;
 - **Teilbetrag des offenen Betrags**.
 
-Gebucht wird wie „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ (SKR03 1780, SKR04 3820), mit dem Bezug auf die Voranmeldung. In der EÜR zählt die Zahlung am Buchungstag, außer um den Jahreswechsel ([Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)). Auf einem Konto mit dem Zweck **privat** bucht Haben gegen Entnahme bzw. Einlage ([Privates Konto](bank-privatkonto.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)).
+Gebucht wird wie „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ (SKR03 1780, SKR04 3820), mit dem Bezug auf die Voranmeldung. In der EÜR zählt die Zahlung am Buchungstag, außer um den Jahreswechsel ([Vorauszahlung um den Jahreswechsel](auswertungen-jahreswechsel.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)). Auf einem Konto mit dem Zweck **privat** bucht Haben gegen Entnahme bzw. Einlage ([Privates Konto](bank-privatkonto.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)).

@@ -86,6 +86,8 @@ export interface FintsTestbank {
     umsatzTanVerschwiegen: boolean;
     /** Antwortet mit HTTP 503 */
     nichtErreichbar: boolean;
+    /** Wiederholt eine abgelehnte PIN im Text der Ablehnung */
+    pinImText: boolean;
     /** HKKAZ: :61: ohne Kundenreferenz, die SWIFT MT940 verlangt (sonst NONREF); lib-fints kann das MT940 dann nicht lesen */
     mt940Unlesbar: boolean;
     /**
@@ -301,7 +303,10 @@ function antworte(bank: Bank, segmente: Seg[], anfrage: FintsTestbankAnfrage): A
     return { dialogId, segmente: ["HIRMG:{n}:2+9050::Teilweise fehlerhaft.", "HIRMS:{n}:2+9952::Das Kundenprodukt wird nicht unterstützt."] };
   }
   if (!bank.zustand.pins.includes(anfrage.pin ?? "") || (idn && (idn.customerId !== bank.benutzer || idn.bank.bankId !== bank.blz))) {
-    return { dialogId, segmente: ["HIRMG:{n}:2+9800::Dialog abgebrochen.", "HIRMS:{n}:2+9942::PIN ungültig."] };
+    return {
+      dialogId,
+      segmente: ["HIRMG:{n}:2+9800::Dialog abgebrochen.", `HIRMS:{n}:2+9942::PIN${bank.zustand.pinImText ? ` ${esc(anfrage.pin ?? "")}` : ""} ungültig.`],
+    };
   }
   if (idn) return anmeldung(bank, segmente, anfrage, dialogId);
   if (hktan && (hktan.tanProcess === "2" || hktan.tanProcess === "S")) return tanFortsetzung(bank, hktan, anfrage, dialogId);
@@ -345,6 +350,7 @@ export async function startFintsTestbank(optionen: FintsTestbankOptionen): Promi
       appTanEintippen: false,
       umsatzTanVerschwiegen: false,
       nichtErreichbar: false,
+      pinImText: false,
       mt940Unlesbar: false,
       camt: false,
       camtXml: {},

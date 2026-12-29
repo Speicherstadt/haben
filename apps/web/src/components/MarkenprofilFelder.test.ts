@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /*
  * Die Hinweise unter „Marke“ und „Website“ im Formular eines Markenprofils nennen den Platzhalter der Fußzeile (#245). Den
- * muss die Fußzeile kennen (docs/beleggestaltung.md, Fußzeile: `{marke}` und `{website}`), sonst lehnt das Speichern
+ * muss die Fußzeile kennen (docs/beleggestaltung-fusszeile.md: `{marke}` und `{website}`), sonst lehnt das Speichern
  * der Fußzeile ihn als unbekannt ab.
  */
 

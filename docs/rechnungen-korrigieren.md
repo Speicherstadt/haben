@@ -70,6 +70,7 @@ Weist Haben auf einen älteren Entwurf mit übernommenen Abschlägen hin, bleibe
 
 - Sie bekommen eine eigene Nummer aus demselben Nummernkreis und das heutige Datum.
 - Sie gehen an Anschrift und Ansprechpartner der ursprünglichen Rechnung, auch wenn sich der Kontakt seither geändert hat, und übernehmen Umsatzsteuer-Behandlung, USt-IdNr. des Kunden, Hinweis, Preismodus, Kurs, Sprache und [Referenznummern](rechnungen-angaben.md#referenznummern).
+- Sie bleiben beim Kunden der ursprünglichen Rechnung: Mit einem anderen Kunden speichert und schreibt Haben den Entwurf nicht fest. Ging die Rechnung an den falschen Kunden, storniere sie und stelle dem richtigen eine neue aus.
 - PDF und E-Rechnung verweisen auf die ursprüngliche Rechnung („zur Rechnung 2026-034 vom …“); in der E-Rechnung sind sie eine Gutschrift.
 - Eine stornierte Rechnung lässt sich nicht noch einmal stornieren oder korrigieren, Storno und Korrektur selbst nicht weiter korrigieren.
 - Ausgebuchte oder verrechnete Rechnungen stornierst du erst, wenn du [Ausbuchung](rechnungen-ausbuchen.md) bzw. [Verrechnung](rechnungen-verrechnen.md) aufgehoben hast.
@@ -101,7 +102,7 @@ Ein Storno nimmt jeden Beleg genau mit den Beträgen zurück, die auf ihm stehen
 
 Gleich bleiben müssen Kunde, Leistungszeitraum, Währung, Steuerbehandlung, Beträge je Steuersatz und [Kaution](rechnungen-positionen.md#kaution). Bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen gilt das auch für Positionen und Mengen.
 
-Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1, KOST2 und [eigenem Erlöskonto](buchhaltung.md#eigene-erlöskonten). Eine Entgeltänderung ist eine Rechnungskorrektur.
+Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1, KOST2 und [eigenem Erlöskonto](buchhaltung-eigene-konten.md#eigene-erlöskonten). Eine Entgeltänderung ist eine Rechnungskorrektur.
 
 Ist auf dem Storno schon etwas erstattet oder verrechnet, lehnt Haben den Austausch ab, ebenso wenn die Leistung seit dem Storno über die [Auftragsbestätigung](auftragsbestaetigungen.md#ersatzrechnung-zur-auftragsbestätigung) oder aus einem [Lieferschein](lieferscheine.md#rechnung-aus-lieferscheinen) neu berechnet ist oder ihr Lieferschein nicht mehr gilt.
 

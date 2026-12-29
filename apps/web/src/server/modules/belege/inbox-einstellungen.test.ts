@@ -134,6 +134,19 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail über Microsoft 365 (Postgr
     expect(row).toEqual({ transport: "imap", host: "imap.example.com" });
   });
 
+  it("schickt ein gespeichertes Passwort nie an einen anderen Server", async () => {
+    const imap = { transport: "imap" as const, host: "imap.example.com", port: 993, secure: true, username: "belege@firma.example", folder: "INBOX" };
+    const rest = { outboundFolder: "", allowedSenders: [], afterFetch: "seen" as const, archiveFolder: "", enabled: true };
+    await inbox.saveInboxSettings(actor, { ...imap, ...rest, password: "geheim" });
+    for (const ziel of [{ host: "imap.fremd.example" }, { port: 1993 }, { username: "andere@firma.example" }]) {
+      await expect(inbox.saveInboxSettings(actor, { ...imap, ...rest, ...ziel, password: "" }), JSON.stringify(ziel)).rejects.toThrow(
+        "Bitte das Passwort neu eingeben",
+      );
+    }
+    await inbox.saveInboxSettings(actor, { ...imap, ...rest, folder: "Rechnungen", password: "" });
+    expect(await inbox.loadInboxSettings()).toMatchObject({ host: "imap.example.com", port: 993, folder: "Rechnungen" });
+  });
+
   it("lässt eine Mail ungelesen, wenn die genauere Prüfung der Anhänge keinen möglichen Beleg findet", async () => {
     await versandUeberGraph();
     await inbox.saveInboxSettings(actor, graph);

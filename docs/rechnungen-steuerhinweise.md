@@ -50,6 +50,6 @@ Beispiel: 3 Rauchwarnmelder je 31,00 €, Montage 3 × 8,00 € und Anfahrt 35,0
 
 Verkaufst du etwas aus deinem Anlagevermögen, etwa einen gebrauchten Laptop, stellst du **Verkauf aus dem Anlagevermögen** unter dem Feld **Umsatzsteuer** auf **Ja**. Die Umsatzsteuer wählst du wie für jede Lieferung.
 
-Haben bucht den Erlös auf „Erlöse aus Verkäufen Sachanlagevermögen“ ([Konten](anlagen.md#verkauf)). In der EÜR steht er in Zeile 19, im [Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg) nicht.
+Haben bucht den Erlös auf „Erlöse aus Verkäufen Sachanlagevermögen“ ([Konten](anlagen-abgang.md#verkauf)). In der EÜR steht er in Zeile 19, im [Gesamtumsatz](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) nicht.
 
-Den Abgang trägst du zusätzlich an der [Anlage](anlagen.md#abgang) ein.
+Den Abgang trägst du zusätzlich an der [Anlage](anlagen-abgang.md#abgang) ein.

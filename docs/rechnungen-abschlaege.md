@@ -26,7 +26,7 @@ Die Grundlage sind [§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-in
 
 ### Anzahlung vor Leistung (Vorgabe)
 
-Die Steuer entsteht mit dem Zahlungseingang, bei Teilzahlung anteilig, bei Soll spätestens mit der Schlussleistung. Bei steuerfreien Umsätzen und Ausfuhr meldet erst die Schlussrechnung die ganze Leistung in [Kz 48 bzw. 43](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48).
+Die Steuer entsteht mit dem Zahlungseingang, bei Teilzahlung anteilig, bei Soll spätestens mit der Schlussleistung. Bei steuerfreien Umsätzen und Ausfuhr meldet erst die Schlussrechnung die ganze Leistung in [Kz 48 bzw. 43](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60).
 
 ### Teilleistung bereits erbracht
 
@@ -40,7 +40,7 @@ Bei Soll wird dann auch die Steuer auf noch unbezahlte Anzahlungen fällig. Nach
 
 ## Buchung bei GmbH und UG
 
-GmbH und UG buchen eine Anzahlungsanforderung erst mit der Zahlung, als erhaltene Anzahlung; Buchung und Bilanzierung stehen unter [Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung).
+GmbH und UG buchen eine Anzahlungsanforderung erst mit der Zahlung, als erhaltene Anzahlung; Buchung und Bilanzierung stehen unter [Anzahlungen vor Leistung](buchhaltung-anzahlungen.md).
 
 Eine Bank- oder Barzahlung vor dem Leistungstag einer solchen Schlussrechnung lässt sich nicht zuordnen; nimm dafür eine Abschlagsrechnung.
 
@@ -98,10 +98,10 @@ Dieser Monat steht beim Ausstellen der Abschlagsrechnung noch nicht fest, und di
 
 - Abziehen lässt eine Schlussrechnung nur Abschlagsrechnungen **derselben Währung**.
 - Ohne deutsche Umsatzsteuer rechnet Haben die Anzahlung zum Kurs der Abschlagsrechnung um, auch wenn der Kunde erst im Folgemonat zahlt. Für den Rest gilt der Kurs der Schlussrechnung.
-- In den [Kennzahlen 43, 45 und 48](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48) setzt Haben für Anzahlung und Rest dieselben Euro-Beträge an wie im Journal.
+- In den [Kennzahlen 43, 45 und 48](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60) setzt Haben für Anzahlung und Rest dieselben Euro-Beträge an wie im Journal.
 - Ein [Angebot in Fremdwährung](angebote-positionen.md#angebote-in-fremdwährung) bekommt seinen Zahlungsplan nur ohne deutsche Umsatzsteuer.
 
-Bei GmbH und UG bucht Haben die vollständig bezahlte Anzahlung bis zur Leistung als [erhaltene Anzahlung](buchhaltung.md#anzahlungen-vor-leistung), mit dem Euro-Betrag der Abschlagsrechnung.
+Bei GmbH und UG bucht Haben die vollständig bezahlte Anzahlung bis zur Leistung als [erhaltene Anzahlung](buchhaltung-anzahlungen.md), mit dem Euro-Betrag der Abschlagsrechnung.
 
 Die [Kursdifferenz](bank-skonto.md#kursdifferenz-bei-fremdwährung) zum Bankeingang ist am Zahlungstag Aufwand oder Ertrag. Liegt zwischen Zahlung und Leistung ein Jahreswechsel, stimme diesen Ansatz mit deiner Steuerberatung ab.
 
@@ -118,8 +118,8 @@ Sind beide Felder leer, behandelt Haben eine frühere Zahlung nicht als Vorausza
 
 **Beispiel:** Leistung und Rechnung am 20. Januar über 700 € netto und 133 € Steuer, Zahlung am 13. Dezember des Vorjahres: Die 133 € Steuer gehören in die Voranmeldung für Dezember.
 
-GmbH und UG führen den Nettobetrag bis zur Leistung als [erhaltene Anzahlung](buchhaltung.md#anzahlungen-vor-leistung); die EÜR bleibt beim Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
+GmbH und UG führen den Nettobetrag bis zur Leistung als [erhaltene Anzahlung](buchhaltung-anzahlungen.md); die EÜR bleibt beim Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
 
 ### Ohne Leistungstag festgeschrieben
 
-Eine früher ohne Leistungstag festgeschriebene Rechnung stornierst du im Monat der Leistung, stellst sie mit Leistungszeitraum neu aus und ordnest die Zahlung der neuen Rechnung zu. Ist der Monat des Zahlungseingangs schon gemeldet, zeigt die [Umsatzsteuerseite](umsatzsteuer.md) die Abweichung zur Berichtigung.
+Eine früher ohne Leistungstag festgeschriebene Rechnung stornierst du im Monat der Leistung, stellst sie mit Leistungszeitraum neu aus und ordnest die Zahlung der neuen Rechnung zu. Ist der Monat des Zahlungseingangs schon gemeldet, zeigt die [Seite des Monats](umsatzsteuer-abgeben.md#berichtigte-anmeldung) die Abweichung zur Berichtigung.

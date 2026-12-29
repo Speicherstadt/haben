@@ -17,7 +17,7 @@ import { type Parsed, parseImportAmount, parseImportDate } from "./values.ts";
 
 /**
  * Anlagen aus CSV, als Übernahme aus der Vorgänger-Buchhaltung mit Buchwert zum Vortag, genau wie „Anlage übernehmen“
- * (docs/anlagen.md). Der Import bucht nichts: Die Eröffnungsbuchung entsteht wie bei einer von Hand übernommenen
+ * (docs/anlagen-uebernehmen.md). Der Import bucht nichts: Die Eröffnungsbuchung entsteht wie bei einer von Hand übernommenen
  * Anlage erst mit der ersten AfA-Buchung, und bis dahin lässt sich die Anlage noch ändern oder löschen.
  * Lexware Office exportiert das Anlagenverzeichnis nicht als Datei; die Spaltennamen folgen dessen Anzeige und
  * den üblichen Namen eines Anlagenspiegels.

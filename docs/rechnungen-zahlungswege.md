@@ -10,7 +10,7 @@ So legst du fest, wohin dein Kunde zahlt und was dafür auf der [Rechnung](rechn
 
 ## Zahlungskonto
 
-Auf der Rechnung steht als Zahlungskonto die Bankverbindung aus den [Firmendaten](einrichtung.md#firmendaten).
+Auf der Rechnung steht als Zahlungskonto die Bankverbindung aus den [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 
 Für Zahlungen auf ein anderes eigenes Konto, etwa je Objekt, Auftraggeber oder für Rücklagen, legst du unter **Einstellungen › Firma › Weitere Zahlungskonten** beliebig viele an: Bezeichnung (nur für die Auswahl), IBAN, Kontoinhaber, Bank und BIC.
 
@@ -22,7 +22,7 @@ Diese Auswahl gilt für eigene Konten. Bei einer Abtretung gelten die Angaben zu
 
 - **Vorgabe:** Ein neuer Entwurf nimmt das bevorzugte Zahlungskonto des Kunden.
 
-    Ist am Beleg keins gewählt, gilt das Konto des [Markenprofils](beleggestaltung.md#markenprofile), sonst der Standard; die Auswahl „Standard“ zeigt dieses Konto. Das gilt auch bei wiederkehrenden Rechnungen, Rechnungen aus Zeiteinträgen und Entwürfen aus der [REST-API](api.md).
+    Ist am Beleg keins gewählt, gilt das Konto des [Markenprofils](beleggestaltung-marken.md#markenprofile), sonst der Standard; die Auswahl „Standard“ zeigt dieses Konto. Das gilt auch bei wiederkehrenden Rechnungen, Rechnungen aus Zeiteinträgen und Entwürfen aus der [REST-API](api.md).
 
     Rechnung aus einem Angebot, Kopie, Storno und Korrektur übernehmen das Konto des Originals, solange es das Konto noch gibt.
 - **Auf dem Beleg:** IBAN, BIC, Bank und Kontoinhaber des Zahlungskontos stehen in Fußzeile, Zahlungsaufforderung, [GiroCode](#girocode), den Platzhaltern `{iban}` und `{bic}` und in der E-Rechnung.
@@ -86,8 +86,8 @@ Trag den Link unter **Einstellungen › Firma › Rechnungen und Angebote** ein,
     - auf Mahnungen über den offenen Gesamtbetrag bei jeder Zahlungsart.
 
     In Fremdwährung fehlt er, wenn der Link `{betrag}` ohne `{waehrung}` enthält. Entwurf und Vorschau zeigen einen Platzhalter.
-- **Eigene Layouts** drucken ihn nur mit den Feldern `paymentLinkQr` oder `paymentLink` ([Feldvertrag](belegvorlagen.md)).
-- **Ausschalten:** Unter [Logo und Blatt](beleggestaltung.md#logo-und-blatt) nimmst du ihn vom Blatt; `{zahlungslink}` in der E-Mail bleibt.
+- **Eigene Layouts** drucken ihn nur mit den Feldern `paymentLinkQr` oder `paymentLink` ([Feldvertrag](belegvorlagen-felder.md#felder)).
+- **Ausschalten:** Unter [Logo und Blatt](beleggestaltung-logo.md#logo-und-blatt) nimmst du ihn vom Blatt; `{zahlungslink}` in der E-Mail bleibt.
 - **Betrag:** wie beim GiroCode der volle Betrag ohne Abzug von Skonto.
 - **In der E-Mail:** mit `{zahlungslink}` in der [Vorlage](rechnungen-platzhalter.md#platzhalter).
 

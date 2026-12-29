@@ -1,13 +1,14 @@
 import { createSign } from "node:crypto";
 import { z } from "zod";
-import { networkErrorText } from "@haben/core";
+import { fetchWithTimeout, isTimeout, noAnswerText } from "../fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
+import { withoutNul } from "../text.ts";
 
 export const ENABLE_BANKING_DEFAULT_BASE_URL = "https://api.enablebanking.com";
 
 /** Fehler beim Zugriff auf die Enable-Banking-API */
 export class EnableBankingApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly path: string;
   constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
@@ -28,6 +29,8 @@ export interface EnableBankingClientOptions {
   now?: () => number;
   /** Für Tests injizierbar; Standard setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** Für Tests kürzer; Standard `REQUEST_TIMEOUT_MS` */
+  timeoutMs?: number;
 }
 
 const aspspSchema = z.looseObject({
@@ -107,6 +110,11 @@ export type EbBalance = z.infer<typeof balanceSchema>;
 const MAX_PAGES = 500;
 /** Wiederholungen lesender Abrufe bei 429/502/503/504 und Netzwerkfehlern */
 const MAX_RETRIES = 3;
+/**
+ * Länger als bei anderen Anbietern: Umsätze und Salden holt Enable Banking erst während der Anfrage bei der Bank. Bleibt sie stumm,
+ * meldet es das selbst (408, ASPSP_TIMEOUT), nennt aber nicht, nach welcher Zeit (https://enablebanking.com/docs/api/reference/)
+ */
+const REQUEST_TIMEOUT_MS = 120_000;
 
 const base64url = (input: string | Buffer) => Buffer.from(input).toString("base64url");
 
@@ -121,6 +129,7 @@ export class EnableBankingClient {
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #sleep: (ms: number) => Promise<void>;
+  readonly #timeoutMs: number;
   #token: { value: string; expires: number } | null = null;
 
   constructor(options: EnableBankingClientOptions) {
@@ -132,6 +141,7 @@ export class EnableBankingClient {
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#now = options.now ?? Date.now;
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.#timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   /** JWT für die Authentifizierung gegenüber Enable Banking */
@@ -160,13 +170,22 @@ export class EnableBankingClient {
     state: string;
     psuType: "personal" | "business";
   }): Promise<{ url: string }> {
-    return this.#json("POST", "/auth", authSchema, {
+    const result = await this.#json("POST", "/auth", authSchema, {
       access: { valid_until: input.validUntil.toISOString() },
       aspsp: input.aspsp,
       state: input.state,
       redirect_url: input.redirectUrl,
       psu_type: input.psuType,
     });
+    if (!this.#zustimmungsadresse(result.url)) throw new EnableBankingApiError("Die Adresse zur Zustimmung ist keine https-Adresse", 200, "/auth");
+    return result;
+  }
+
+  /** Der Browser wechselt in der angemeldeten Seite dorthin: nur https ohne Zugangsdaten, im Test auch die nachgebaute API (baseUrl) */
+  #zustimmungsadresse(value: string): boolean {
+    const url = URL.parse(value);
+    if (!url || url.username || url.password) return false;
+    return url.protocol === "https:" || url.origin === new URL(this.#baseUrl).origin;
   }
 
   /** Tauscht den Code aus der Rückleitung gegen eine Sitzung mit den freigegebenen Konten. */
@@ -220,12 +239,12 @@ export class EnableBankingClient {
 
   async #json<T>(method: string, path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
     const response = await this.#request(method, path, body);
-    let json: unknown;
-    try {
-      json = await response.json();
-    } catch (cause) {
-      throw new EnableBankingApiError("Antwort ist kein JSON", response.status, path, { cause });
-    }
+    const json: unknown = await response
+      .text()
+      .then((text) => JSON.parse(text, (_key, value: unknown) => (typeof value === "string" ? withoutNul(value) : value)))
+      .catch((cause: unknown) => {
+        throw new EnableBankingApiError("Antwort ist kein JSON", response.status, path, { cause });
+      });
     const parsed = schema.safeParse(json);
     if (!parsed.success) {
       throw new EnableBankingApiError(`Unerwartete Antwort von Enable Banking: ${parsed.error.issues[0]?.message ?? ""}`, response.status, path);
@@ -239,7 +258,7 @@ export class EnableBankingClient {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.#fetch(`${this.#baseUrl}${path}`, {
+        const init: RequestInit = {
           method,
           headers: {
             authorization: `Bearer ${this.token()}`,
@@ -247,13 +266,16 @@ export class EnableBankingClient {
             ...(body === undefined ? {} : { "content-type": "application/json" }),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
-        });
+          // JWT und Kontodaten gehen nur an Enable Banking selbst
+          redirect: "error",
+        };
+        response = await fetchWithTimeout(this.#fetch, `${this.#baseUrl}${path}`, init, this.#timeoutMs);
       } catch (cause) {
-        if (attempt < retries) {
+        if (attempt < retries && !isTimeout(cause)) {
           await this.#sleep(backoff(attempt));
           continue;
         }
-        throw new EnableBankingApiError(`Enable Banking nicht erreichbar: ${networkErrorText(cause)}`, 0, path, { cause });
+        throw new EnableBankingApiError(noAnswerText("Enable Banking", cause), 0, path, { cause });
       }
       if (response.ok) return response;
       const text = await response.text().catch(() => "");
@@ -261,7 +283,7 @@ export class EnableBankingClient {
         await this.#sleep(parseRetryAfter(response.headers.get("retry-after"), this.#now()) ?? backoff(attempt));
         continue;
       }
-      throw new EnableBankingApiError(errorText(response.status, text), response.status, path);
+      throw new EnableBankingApiError(withoutNul(errorText(response.status, text)), response.status, path);
     }
   }
 }

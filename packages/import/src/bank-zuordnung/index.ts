@@ -11,4 +11,4 @@ export {
   unassignedDirection,
   type BankCsvFile,
 } from "./lesen.ts";
-export { bankMappingProblem, parseMappedStatement, type MappedRow, type MappedStatement } from "./parse.ts";
+export { bankMappingProblem, FEHLERZEILEN_EINZELN, parseMappedStatement, type MappedRow, type MappedStatement } from "./parse.ts";

@@ -114,14 +114,18 @@ export async function darlehenAbweichungen(tag: string, q: Db | Tx = db): Promis
   );
 }
 
+/** Darlehen, wie die Seiten sie zeigen: `bestand` am Ende des Tages, null = vor der Übernahme */
+export async function darlehenAmTag(tag: string) {
+  const bestand = new Map((await loansAt(tag, db, "bestand")).map((l) => [l.id, l.balance]));
+  return (await listLoans()).map((l) => ({ ...l, bestand: bestand.get(l.id) ?? null }));
+}
+
 /** Seite Darlehen: Bestand heute oder am Ende des gewählten Tages (null = vor der Übernahme) und was zum Journal nicht passt */
 export async function darlehenAnsicht(am: string | null) {
   const tag = am ?? today();
-  const loans = await listLoans();
-  const bestand = new Map((await loansAt(tag, db, "bestand")).map((l) => [l.id, l.balance]));
   return {
     am,
-    loans: loans.map((l) => ({ ...l, bestand: bestand.get(l.id) ?? null })),
+    loans: await darlehenAmTag(tag),
     abweichungen: (await darlehenAbweichungen(tag)).map((a) => darlehenAbgleichText(a, tag)),
   };
 }

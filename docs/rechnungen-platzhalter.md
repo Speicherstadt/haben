@@ -35,7 +35,7 @@ In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundenn
 | `{faellig}` | Fälligkeit (nur Rechnung) | Textbaustein, E-Mail |
 | `{gueltig}` | gültig bis (nur Angebot) | Textbaustein, E-Mail |
 | `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Textbaustein, E-Mail |
-| `{marke}` | Marke aus dem [Markenprofil](beleggestaltung.md#markenprofile) des Belegs, ohne Marke dein Firmenname | E-Mail |
+| `{marke}` | Marke aus dem [Markenprofil](beleggestaltung-marken.md#markenprofile) des Belegs, ohne Marke dein Firmenname | E-Mail |
 | `{kundennummer}` | Kundennummer aus dem Beleg bzw. der Rechnung, [siehe unten](#kundennummer-und-ansprechpartner). | Textbaustein, Mahnung, E-Mail, **Einstellungen › Belegtexte › Zahlung per Überweisung** |
 | `{ansprechpartner}` | Name des am Beleg gewählten Ansprechpartners, [siehe unten](#kundennummer-und-ansprechpartner). | Textbaustein, Mahnung, E-Mail |
 | `{anrede}` | Persönliche [Anrede](#anrede) der gewählten Person oder des Kontakts. | Textbaustein |

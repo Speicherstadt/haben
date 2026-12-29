@@ -183,6 +183,17 @@ describe.skipIf(!testDatabaseUrl)("Unzustellbare Mails finden (Postgres, #4222)"
     expect(await mail.bounceCheckStatus()).toEqual({ checkedAt: now, lastError: null });
   });
 
+  it("verbindet sich nicht mit einer gesperrten Adresse und nennt sie in den Einstellungen", async () => {
+    await mail.saveMailSettings("max", { ...settings, imapHost: "169.254.169.254" });
+    const { imapClient } = await import("./imap-client.ts");
+    const original = await vi.importActual<typeof import("./imap-client.ts")>("./imap-client.ts");
+    vi.mocked(imapClient).mockImplementationOnce(original.imapClient);
+    mailbox.calls.length = 0;
+    await expect(bounces.runDueBounceCheck(now)).rejects.toThrow("Gesperrte Adresse");
+    expect(mailbox.calls).toEqual([]);
+    expect((await mail.bounceCheckStatus())!.lastError).toMatch(/^Gesperrte Adresse: 169\.254\.169\.254 ist Link-Local/);
+  });
+
   it.each([
     ["meldet sich nach dem Lesen ab", false],
     ["meldet sich auch nach einem Fehler ab", true],

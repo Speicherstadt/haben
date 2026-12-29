@@ -132,7 +132,7 @@ describe("Schalter der Gestaltung im PDF", () => {
   });
 });
 
-/** Ausgabe eines Poppler-Werkzeugs für das PDF; null, wenn es fehlt (Tabelle der übersprungenen Tests in docs/entwicklung.md) */
+/** Ausgabe eines Poppler-Werkzeugs für das PDF; null, wenn es fehlt (Tabelle der übersprungenen Tests in docs/entwicklung-tests.md) */
 function poppler(tool: string, args: string[], pdf: Uint8Array, after: string[] = []): string | null {
   const dir = mkdtempSync(join(tmpdir(), "haben-gestaltung-"));
   try {

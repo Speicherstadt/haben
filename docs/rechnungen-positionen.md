@@ -24,7 +24,7 @@ Positionen erfasst du im [Rechnungseditor](rechnungen.md#so-gehst-du-vor). **Pos
 
 ### Artikelnummer im PDF
 
-Im PDF steht sie als eigene Spalte, wenn eine Position eine Nummer hat; der Schalter **Artikelnummer** unter [Gestaltung](beleggestaltung.md#logo-und-blatt) blendet sie aus.
+Im PDF steht sie als eigene Spalte, wenn eine Position eine Nummer hat; der Schalter **Artikelnummer** unter [Gestaltung](beleggestaltung-logo.md#logo-und-blatt) blendet sie aus.
 
 ### Preis 0,00
 
@@ -50,18 +50,18 @@ Die Kopie lässt sich getrennt bearbeiten. Alternativen bleiben bei ihrer Hauptp
 
 ## Kostenstellen und Erlöskonten
 
-Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, öffne unter den Positionen **Kostenstellen**. Wähle KOST1, KOST2 oder beide als Vorbelegung für neue Positionen.
+Sind [Kostenstellen](buchhaltung-kostenstellen.md) eingerichtet, öffne unter den Positionen **Kostenstellen**. Wähle KOST1, KOST2 oder beide als Vorbelegung für neue Positionen.
 
-- **Markenprofil:** Hat das [Markenprofil](beleggestaltung.md#umsatz-je-marke) Kostenstellen, sind sie schon vorbelegt.
+- **Markenprofil:** Hat das [Markenprofil](beleggestaltung-marken.md#umsatz-je-marke) Kostenstellen, sind sie schon vorbelegt.
 - **Bestehende Felder:** Mit **Positionen ohne Zuordnung vorbelegen** übernimmst du die Vorgabe auch in bestehende freie Felder.
 - **Je Position** kannst du die Zuordnung ändern oder auf **Ohne Kostenstelle** setzen.
 - **Archivierte:** Bereits zugeordnete archivierte Kostenstellen bleiben erhalten. Nur aktive Kostenstellen werden vorbelegt.
 
 Die Zuordnung steht im Journal und im DATEV-Buchungsstapel. Bei Anzahlungsanforderungen erfolgt sie an der Schlussleistung. Beim [Rechnungsaustausch](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) bleiben die ursprünglichen Kostenstellen fest.
 
-Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös zum Festschreiben eine KOST1 mit Sphäre, Anzahlungen erst an der Schlussrechnung.
+Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) braucht jede Position mit Erlös zum Festschreiben eine KOST1 mit Sphäre, Anzahlungen erst an der Schlussrechnung.
 
-Hast du [eigene Erlöskonten](buchhaltung.md#eigene-erlöskonten) angelegt, wählst du unter **Erlöskonten** je Position das Konto, auf das ihr Erlös gebucht wird.
+Hast du [eigene Erlöskonten](buchhaltung-eigene-konten.md#eigene-erlöskonten) angelegt, wählst du unter **Erlöskonten** je Position das Konto, auf das ihr Erlös gebucht wird.
 
 ## Kaution
 
@@ -83,7 +83,7 @@ Pfand für Verpackungen gehört dagegen zum Entgelt ([Abschn. 10.1 Abs. 8 UStAE]
 
 - **Kein Rabatt:** Auf die Kaution gibt es keinen Rabatt, ein Gesamtrabatt mindert nur die Leistung.
 - **Kein Skonto:** Skonto geht mit Kaution nicht: Entferne vorbelegte Stufen; auch **Skonto gewährt** beim [Ausbuchen](rechnungen-ausbuchen.md#rest-ausbuchen) lehnt Haben ab.
-- **Teilzahlung:** Sie zählt anteilig für Leistung und Kaution. GmbH und UG führen vor der Leistung nur den gezahlten Teil der Kaution als Verbindlichkeit ([Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung)).
+- **Teilzahlung:** Sie zählt anteilig für Leistung und Kaution. GmbH und UG führen vor der Leistung nur den gezahlten Teil der Kaution als Verbindlichkeit ([Anzahlungen vor Leistung](buchhaltung-anzahlungen.md)).
 - **Storno:** Eine Rechnung mit Kaution lässt sich stornieren und neu ausstellen, aber nicht korrigieren.
 
 In der E-Rechnung steht die Kaution als Position ohne Umsatzsteuer mit dem Grund „Kaution, kein Entgelt (§ 10 Abs. 1 UStG)“, Kategorie E.

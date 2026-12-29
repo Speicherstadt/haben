@@ -32,6 +32,9 @@ describe("Angeklicktes Wort der Vorschau (#2289)", () => {
     expect(wortAlsWert("nummer", " 900123 ")).toBe("900123");
     expect(wortAlsWert("lieferant", "Hoster GmbH")).toBe("Hoster GmbH");
     expect(wortAlsWert("nummer", "   ")).toBeNull();
+    // Unsichtbares aus dem PDF käme sonst mit, und dieselbe Nummer gälte als eine andere
+    expect(wortAlsWert("nummer", "KN-\u200b47\u202e11\u{e0041}")).toBe("KN-4711");
+    expect(wortAlsWert("nummer", "\u200b \u2060")).toBeNull();
   });
 });
 

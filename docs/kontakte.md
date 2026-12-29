@@ -67,17 +67,17 @@ Tags ordnen deine Kontakte nach dem, was dir wichtig ist, etwa „Stammkunde“,
     Das × an einem Tag oder die Rücktaste im leeren Feld nimmt ihn wieder ab.
 - **Filtern:** **Alle Tags** über der Liste bietet die Tags, die Kontakte tragen. Mit mehreren gewählten zeigt die Liste jeden Kontakt, der einen davon trägt.
 - **Verwalten:** Unter **Einstellungen › Stammdaten › Tags** benennst du Tags um, führst zwei zusammen, die dasselbe meinen, oder löschst einen. Die Rückfrage nennt, wie vielen Kontakten er zugeordnet ist.
-- **Mitbringen:** Beim Umzug aus [sevDesk](sevdesk.md#tags-kontaktfelder-und-verlauf) und [FastBill](fastbill.md#kunden) kommen die Tags der Kontakte mit, im [CSV-Import](csv-import.md#kontakte) aus der Spalte „Tags“.
+- **Mitbringen:** Beim Umzug aus [sevDesk](sevdesk-weiteres.md#tags-kontaktfelder-und-verlauf) und [FastBill](fastbill.md#kunden) kommen die Tags der Kontakte mit, im [CSV-Import](csv-import-kontakte.md#kontakte) aus der Spalte „Tags“.
 
 Tags gehören nicht zu den Versionen des Kontakts (siehe [Versionen](kontakte-felder.md#versionen)): Eine alte Version zeigt nicht, welche Tags damals galten.
 
 Speicherst du nur geänderte Tags, entsteht trotzdem eine neue Version, die sich nicht von der vorigen unterscheidet. Jede Änderung an Tags steht im Änderungsprotokoll.
 
-Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit, ein Tag ohne Kontakt nicht. Im [Jahresarchiv](exporte.md#jahresexport) stehen sie in `stammdaten/kontakte.csv`, über die [REST-API](api.md#tags-am-kontakt) liest und setzt ein Programm sie mit.
+Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit, ein Tag ohne Kontakt nicht. Im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) stehen sie in `stammdaten/kontakte.csv`, über die [REST-API](api-kontakte.md#tags-am-kontakt) liest und setzt ein Programm sie mit.
 
 ## Aus einer Liste übernehmen
 
-**Einstellungen › Import** übernimmt mit **CSV importieren** Kunden und Lieferanten aus einer CSV-Datei, etwa dem Kontakt-Export von Lexware Office, mit Vorschau und ohne Dubletten ([CSV-Import](csv-import.md#kontakte)), auch Debitoren und Kreditoren aus einem DATEV-Export ([Kontakte aus DATEV](csv-import.md#kontakte-aus-datev)).
+**Einstellungen › Import** übernimmt mit **CSV importieren** Kunden und Lieferanten aus einer CSV-Datei, etwa dem Kontakt-Export von Lexware Office, mit Vorschau und ohne Dubletten ([CSV-Import](csv-import-kontakte.md#kontakte)), auch Debitoren und Kreditoren aus einem DATEV-Export ([Kontakte aus DATEV](csv-import-datev.md#kontakte-aus-datev)).
 
 ## Archivieren und löschen
 
@@ -93,6 +93,6 @@ Einen Kontakt, an dem noch nichts hängt, etwa einen doppelt angelegten, löschs
     - die App-Store-Anbindung oder ein Personenkonto, das schon in einem DATEV-Export stand.
 - **Ansprechpartner und Notizen** löscht Haben mit, die Tags selbst bleiben.
 - **Nach einem Umzug** legt ein erneuter Abruf oder Upload einen gelöschten Kontakt wieder an. Soll er wegbleiben, archivierst du ihn.
-- **Stehen bleiben** der letzte Stand im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll), die früheren Stände des Kontakts und Antworten des BZSt zu seiner USt-IdNr. Beides steht weiter im [Jahresarchiv](exporte.md#jahresexport).
+- **Stehen bleiben** der letzte Stand im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll), die früheren Stände des Kontakts und Antworten des BZSt zu seiner USt-IdNr. Beides steht weiter im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport).
 
     Seine Debitoren- und Kreditorennummer vergibt Haben nicht von selbst neu, du kannst sie aber beim richtigen Kontakt eintragen.

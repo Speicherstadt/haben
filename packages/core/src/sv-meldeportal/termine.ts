@@ -2,7 +2,7 @@ import { addDays, publicHolidays } from "../holidays.ts";
 import { BUNDESLAENDER, type Bundesland } from "../steuernummer.ts";
 
 /*
- * Termine der Sozialversicherung für die Ausfüllliste (docs/lohn-plan.md, PR 6).
+ * Termine der Sozialversicherung für die Ausfüllliste (docs/lohn-sv.md).
  *
  * Beiträge: fällig am drittletzten Bankarbeitstag des Monats, in dem gearbeitet wird (§ 23 Abs. 1 Satz 2 SGB IV,
  * https://www.gesetze-im-internet.de/sgb_4/__23.html). Beitragsnachweis: „zwei Arbeitstage vor Fälligkeit“ (§ 28f

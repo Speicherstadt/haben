@@ -15,7 +15,7 @@ Mehr dazu: [Sammelkontakt und erhaltene Gutschrift](rechnungen-fremdsystem-kunde
 
 ## Eine Rechnung übernehmen
 
-1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege-email.md) oder über die [REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem).
+1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege-email.md) oder über die [REST-API](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem).
 2. [Angaben prüfen](#angaben-prüfen).
 3. Sind Kostenstellen angelegt, [KOST1 und KOST2 wählen](#kostenstellen).
 4. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank-vorschlaege.md) die Zahlung. Die übrigen [Referenznummern](rechnungen-angaben.md#referenznummern) übernimmt Haben aus der E-Rechnung.
@@ -34,13 +34,13 @@ Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistun
 
 ### Kostenstellen
 
-Sind [Kostenstellen](buchhaltung.md#kostenstellen) angelegt, wählst du unter **Kostenstellen** KOST1 und KOST2. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern.
+Sind [Kostenstellen](buchhaltung-kostenstellen.md) angelegt, wählst du unter **Kostenstellen** KOST1 und KOST2. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern.
 
-Mit [Sphären](buchhaltung.md#sphären) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
+Mit [Sphären](buchhaltung-sphaeren.md) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
 
 ### Nummer
 
-Trägt die Rechnung eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
+Trägt die Rechnung eine Nummer in deinem [Nummernformat](einrichtung-nummern.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
 
 Die Nummer bleibt, wie sie auf der Rechnung steht, auch mit `/` oder `\` (`RE-2026/0042`). In Dateinamen von Download, E-Mail-Anhang und Jahresarchiv wird daraus `-` (`RE-2026-0042`).
 
@@ -67,7 +67,7 @@ Die Rückfrage nennt Nummer, Kunde, Steuerbehandlung, Kostenstellen (ohne Kennun
 - Im PDF steckt eine E-Rechnung, die kein Storno und keine Rechnungskorrektur ist und zu der Haben keinen Hinweis zeigt.
 - Der Kunde steht fest, als nicht archivierter Kontakt, der zum Käufer auf der E-Rechnung passt, oder als [Sammelkontakt](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden), den die Angaben der REST-API nennen.
 - Die E-Rechnung oder die Angaben der REST-API nennen ein Fälligkeitsdatum und ein Leistungsdatum oder einen Leistungszeitraum.
-- Bei eingeschalteten [Sphären](buchhaltung.md#sphären) nennen die Angaben der REST-API eine KOST1 mit Sphäre.
+- Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) nennen die Angaben der REST-API eine KOST1 mit Sphäre.
 - Die Nummer gibt es in Haben noch nicht; tragen mehrere Rechnungen dieselbe Nummer, übernimmt Haben nur die erste, die sonst eindeutig ist.
 - Die Steuer lässt nur eine Behandlung zu: regulär zu 19 % oder 7 % (Steuerkategorie S), als Kleinunternehmer § 19 UStG (Kategorie E).
 - Bei einem Kunden in einem anderen EU-Land, außer mit § 19 UStG, sagen die Angaben der REST-API, ob er [Privatkunde](rechnungen-eu-privatkunden.md) ist und was er bekommt.
@@ -113,8 +113,8 @@ Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
 ### Nach einem Wechsel
 
-- **Zur [Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung):** Das Formular bietet § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zur-regelbesteuerung)); bei Steuerkategorie E schlägt Haben ihn dann vor.
-- **Zum [Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer):** Für eine Leistung aus einem Jahr davor bietet es alle Behandlungen außer § 19 an und schlägt die aus der E-Rechnung vor.
+- **Zur [Regelbesteuerung](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung):** Das Formular bietet § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zur-regelbesteuerung)); bei Steuerkategorie E schlägt Haben ihn dann vor.
+- **Zum [Kleinunternehmer](einrichtung-kleinunternehmer.md#wechsel-zum-kleinunternehmer):** Für eine Leistung aus einem Jahr davor bietet es alle Behandlungen außer § 19 an und schlägt die aus der E-Rechnung vor.
 
 ## Was nicht geht
 
@@ -131,6 +131,6 @@ Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im
 
 ## Übernommene Rechnungen aus dem Umzug
 
-Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)), erscheinen festgeschrieben mit ihrer bisherigen Nummer und dem Original-PDF; unter **Format** steht die Herkunft.
+Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen)), erscheinen festgeschrieben mit ihrer bisherigen Nummer und dem Original-PDF; unter **Format** steht die Herkunft.
 
-Gebucht werden sie gegen den Saldenvortrag statt als Erlös, auch Storno und Korrektur, siehe [Wie gebucht wird](umzug.md#wie-gebucht-wird).
+Gebucht werden sie gegen den Saldenvortrag statt als Erlös, auch Storno und Korrektur, siehe [Wie gebucht wird](umzug-buchung.md#wie-gebucht-wird).

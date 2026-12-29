@@ -17,7 +17,7 @@ import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { ownAccountAssignmentProblem } from "../eigene-konten/index.ts";
 import { listCostCenters, type CostCenterAssignment } from "../kostenstellen/index.ts";
-import { getContact, loadCompany, type Company } from "../stammdaten/index.ts";
+import { firmaDesBelegs, getContact, loadCompany, type Company } from "../stammdaten/index.ts";
 import type { UploadResult } from "./beleg-anlegen.ts";
 import { anteileGegenBetriebe, betriebeDerPositionen, type BetriebeJePosition } from "./beleg-betriebe.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
@@ -182,7 +182,8 @@ export async function duplicateDocument(actor: string, id: string, file: { bytes
   const zeilen = await Promise.all(
     positionen.map(async (p) => ({ ...p, ...uebernehmeKostenstellen(p), ownAccountId: await konto(p.ownAccountId, p.category) })),
   );
-  const company = await loadCompany();
+  // Was am Beleg nur der Stand am Tag der Leistung ergab, ist keine Angabe und geht nicht mit
+  const company = await firmaDesBelegs(db, await loadCompany(), original);
   const betriebe = await betriebeDerPositionen(db, zeilen, company);
   // Ein Entwurf in Euro von vor #3608 bekommt seine Steuer je Position wie beim Öffnen; die Positionen einer Abrechnung über
   // einen Zeitraum tragen ihre eigene, und ihre Sätze sind die Differenz

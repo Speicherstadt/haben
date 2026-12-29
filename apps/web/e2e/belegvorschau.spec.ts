@@ -174,7 +174,8 @@ test("Belege: Vorschaubilder lädt die Liste erst, wenn ihre Zeile in Sicht komm
   page.on("request", (r) => {
     if (/\/api\/(vorschaubild\/beleg|beleg)\//.test(r.url())) angefordert.push(r.url());
   });
-  await gehe(page, "/belege");
+  // Parallele Tests laden weitere Belege hoch, auch solche ohne Vorschaubild: hier zählen nur die eigenen beiden
+  await gehe(page, "/belege?suche=listenfenster");
   await expect(knopf(page, neu)).toBeVisible();
   expect(angefordert).toHaveLength(1);
   await knopf(page, alt).scrollIntoViewIfNeeded();

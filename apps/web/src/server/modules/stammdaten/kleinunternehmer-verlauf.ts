@@ -1,4 +1,4 @@
-import { kalenderjahr, kalenderjahrZeitraum, kleinunternehmerAm, type KleinunternehmerStand, kleinunternehmerVerlauf } from "@haben/core";
+import { firmaBeimBezug, kalenderjahr, kalenderjahrZeitraum, kleinunternehmerAm, type KleinunternehmerStand, kleinunternehmerVerlauf } from "@haben/core";
 import { ne } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { lastDayOfMonth, loadCompany } from "./company.ts";
@@ -25,6 +25,11 @@ export async function kleinunternehmerStand(q: Db | Tx = db): Promise<Kleinunter
     explicitDate ? { date, value, ab: true } : { date, value },
   );
   return { aenderungen, aktuell: (await loadCompany(q)).kleinunternehmer };
+}
+
+/** Die Firma für Vorsteuerabzug und Prüfung eines Belegs: Kleinunternehmer nach dem Stand am Tag seiner Leistung (firmaBeimBezug) */
+export async function firmaDesBelegs<F extends { kleinunternehmer: boolean }>(q: Db | Tx, firma: F, beleg: Parameters<typeof firmaBeimBezug>[2]): Promise<F> {
+  return firmaBeimBezug(firma, await kleinunternehmerStand(q), beleg);
 }
 
 /** Kleinunternehmer in einem Voranmeldungszeitraum: Stand am Monatsende */

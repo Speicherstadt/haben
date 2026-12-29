@@ -14,11 +14,11 @@ Haben schreibt Ausgangsrechnungen als E-Rechnung. Eine Rechnung ist zuerst ein E
 
 Bevor du die erste Rechnung festschreibst, brauchst du:
 
-- **Firmendaten** unter Einstellungen: Firmenname, Anschrift, E-Mail-Adresse, IBAN und Steuernummer oder USt-IdNr. Fehlt etwas, zeigt der Editor oben „Vor dem Festschreiben: …“ mit einem Link „Firmendaten ergänzen“. Siehe [Erste Schritte](einrichtung.md).
+- **Firmendaten** unter Einstellungen: Firmenname, Anschrift, E-Mail-Adresse, IBAN und Steuernummer oder USt-IdNr. Fehlt etwas, zeigt der Editor oben „Vor dem Festschreiben: …“ mit einem Link „Firmendaten ergänzen“. Siehe [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 - **Einen Kontakt** für den Kunden (siehe [Kontakte](kontakte.md)).
 - Für XRechnung zusätzlich eine **Telefonnummer** in den Firmendaten und beim Kunden eine **E-Mail-Adresse** oder **Leitweg-ID**; die Leitweg-ID steht im Kontakt unter **Weitere Angaben**.
 
-Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) ein.
+Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden) ein.
 
 ## So gehst du vor
 
@@ -37,7 +37,7 @@ Die Überschrift im Editor nennt die voraussichtliche Nummer; vergeben wird sie 
 
 Suche nach Name, Kundennummer oder Ort. Fehlt er, legst du ihn unten in der Liste mit **Neuen Kunden anlegen** an, ohne den Entwurf zu verlassen.
 
-Format, Zahlungsziel und Skonto kommen vom Kontakt, soweit dort eingetragen; hat er eine Leitweg-ID und kein Standardformat, stellt Haben auf XRechnung 3.0 (CII) um. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) steht darunter **Markenprofil**, vorbelegt mit dem Profil des Kunden.
+Format, Zahlungsziel und Skonto kommen vom Kontakt, soweit dort eingetragen; hat er eine Leitweg-ID und kein Standardformat, stellt Haben auf XRechnung 3.0 (CII) um. Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) steht darunter **Markenprofil**, vorbelegt mit dem Profil des Kunden.
 
 ### Datum und Leistungszeitraum
 

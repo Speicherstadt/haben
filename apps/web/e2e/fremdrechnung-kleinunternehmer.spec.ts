@@ -7,7 +7,7 @@ import { day, YEAR } from "./daten.ts";
 import { bestaetigen, CUSTOMERS, dkb, durchlaufSeite, einrichten, fristenOeffnen, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
+import { aufgeklappt, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #660 mit einer Kleinunternehmer-Firma (der Wechsel geht nur ohne Buchungen im Jahr, deshalb nicht
@@ -151,6 +151,9 @@ test("Kleinunternehmer: Ware aus der EU als Erwerb buchen und trotz „befreit�
   await karte.getByLabel("Gilt ab").selectOption("1");
   await karte.getByRole("button", { name: "Zeitraum speichern" }).click();
   await expect(karte).toContainText("Eingestellt: keine Voranmeldung (befreit)");
+  // Der Zeitraum passt jetzt; der Bereich bleibt trotzdem offen, sonst sähe man die Meldung nicht
+  await expect(karte).toContainText(`Voranmeldungszeitraum ${YEAR} gespeichert.`);
+  await aufgeklappt(page.locator('section[aria-labelledby="ust-fristen"] > details'));
 
   await gehe(page, quartal);
   await expect(page.locator("#kz-89")).toHaveText(/1\.000,00/);

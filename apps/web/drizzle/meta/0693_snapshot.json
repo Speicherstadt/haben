@@ -1,6 +1,6 @@
 {
-  "id": "b193028f-de35-4c8f-a923-d54cf7e1265d",
-  "prevId": "0d07990f-684b-48d8-a2d8-c179743c463d",
+  "id": "11072637-2aa1-4538-86ed-5b11d338455c",
+  "prevId": "e31d9162-ea4a-40d0-95b4-84617bfe7189",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -21536,6 +21536,137 @@
       },
       "isRLSEnabled": false
     },
+    "public.loan_files": {
+      "name": "loan_files",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "loan_id": {
+          "name": "loan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filename": {
+          "name": "filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "loan_files_loan_sha256": {
+          "name": "loan_files_loan_sha256",
+          "columns": [
+            {
+              "expression": "loan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "loan_files_sha256": {
+          "name": "loan_files_sha256",
+          "columns": [
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "loan_files_loan_id_loans_id_fk": {
+          "name": "loan_files_loan_id_loans_id_fk",
+          "tableFrom": "loan_files",
+          "columnsFrom": [
+            "loan_id"
+          ],
+          "tableTo": "loans",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "loan_files_label": {
+          "name": "loan_files_label",
+          "value": "length(btrim(\"loan_files\".\"label\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.loans": {
       "name": "loans",
       "schema": "",
@@ -22070,136 +22201,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.mail_bounce_state": {
-      "name": "mail_bounce_state",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "mailbox": {
-          "name": "mailbox",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "uid_validity": {
-          "name": "uid_validity",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_uid": {
-          "name": "last_uid",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mail_bounce_state_single_row": {
-          "name": "mail_bounce_state_single_row",
-          "value": "\"mail_bounce_state\".\"id\" = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.mail_bounces": {
-      "name": "mail_bounces",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "mail_log_id": {
-          "name": "mail_log_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient": {
-          "name": "recipient",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mail_bounces_mail_log_id_mail_log_id_fk": {
-          "name": "mail_bounces_mail_log_id_mail_log_id_fk",
-          "tableFrom": "mail_bounces",
-          "columnsFrom": [
-            "mail_log_id"
-          ],
-          "tableTo": "mail_log",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "mail_bounces_recipient": {
-          "name": "mail_bounces_recipient",
-          "columns": [
-            "mail_log_id",
-            "recipient"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.mail_log": {
       "name": "mail_log",
       "schema": "",
@@ -22309,12 +22310,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -22496,13 +22491,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "bounce_check": {
-          "name": "bounce_check",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "reminder_to": {
           "name": "reminder_to",

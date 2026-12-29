@@ -201,19 +201,20 @@ describe.skipIf(!testDatabaseUrl)("Einladungen, Links, Tokens, Ziele und Inhaber
   });
 
   it.each([
-    ["Ablage: andere Adresse", "saveArchiveTargetFn", ABLAGE, { ...ABLAGE_WIE_GESPEICHERT, url: "http://127.0.0.1:9/fremd" }],
+    // Ein neues Ziel verlangt die Zugangsdaten noch einmal, deshalb stehen sie bei diesen dabei
+    ["Ablage: andere Adresse", "saveArchiveTargetFn", ABLAGE, { ...ABLAGE, url: "http://127.0.0.1:9/fremd" }],
     ["Ablage: anderer Wert der Kopfzeile", "saveArchiveTargetFn", ABLAGE, { ...ABLAGE, headerValue: "Bearer zwei" }],
     ["Ablage: andere Kopfzeile", "saveArchiveTargetFn", ABLAGE, { ...ABLAGE_WIE_GESPEICHERT, headerName: "X-Konto" }],
     ["Ablage: anderes Zusatzfeld", "saveArchiveTargetFn", ABLAGE, { ...ABLAGE_WIE_GESPEICHERT, fields: [{ name: "konto", value: "fremd" }] }],
-    ["SMTP: anderer Server", "saveMail", SMTP, { ...SMTP_WIE_GESPEICHERT, host: "smtp.example.net" }],
-    ["SMTP: anderer Port", "saveMail", SMTP, { ...SMTP_WIE_GESPEICHERT, port: 2525 }],
-    ["SMTP: andere Verschlüsselung", "saveMail", SMTP, { ...SMTP_WIE_GESPEICHERT, secure: false }],
-    ["SMTP: anderer Benutzer", "saveMail", SMTP, { ...SMTP_WIE_GESPEICHERT, username: "mallory" }],
+    ["SMTP: anderer Server", "saveMail", SMTP, { ...SMTP, host: "smtp.example.net" }],
+    ["SMTP: anderer Port", "saveMail", SMTP, { ...SMTP, port: 2525 }],
+    ["SMTP: andere Verschlüsselung", "saveMail", SMTP, { ...SMTP, secure: false }],
+    ["SMTP: anderer Benutzer", "saveMail", SMTP, { ...SMTP, username: "mallory" }],
     ["SMTP: neues Passwort", "saveMail", SMTP, { ...SMTP, password: "zwei" }],
-    ["SMTP: anderer IMAP-Server", "saveMail", SMTP, { ...SMTP_WIE_GESPEICHERT, imapHost: "imap.example.net" }],
+    ["SMTP: anderer IMAP-Server", "saveMail", SMTP, { ...SMTP, imapHost: "imap.example.net" }],
     ["Wechsel zu Microsoft 365", "saveMail", SMTP, GRAPH],
-    ["Microsoft 365: anderer Tenant", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, graphTenantId: "fremd.example" }],
-    ["Microsoft 365: andere Anwendungs-ID", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, graphClientId: "66666666-7777-8888-9999-000000000000" }],
+    ["Microsoft 365: anderer Tenant", "saveMail", GRAPH, { ...GRAPH, graphTenantId: "fremd.example" }],
+    ["Microsoft 365: andere Anwendungs-ID", "saveMail", GRAPH, { ...GRAPH, graphClientId: "66666666-7777-8888-9999-000000000000" }],
     ["Microsoft 365: neues Secret", "saveMail", GRAPH, { ...GRAPH, clientSecret: "zwei" }],
     ["Microsoft 365: anderes Postfach", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, graphMailbox: "fremd@example.de" }],
     ["Microsoft 365: Absender als Postfach", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, fromAddress: "fremd@example.de" }],

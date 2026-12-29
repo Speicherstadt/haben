@@ -31,6 +31,7 @@ import { type Company, kleinunternehmerHistory, kleinunternehmerStand, lastDayOf
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { sendesperrenFreiHalten, SPERRE } from "../elster/index.ts";
+import { ladeSelbstGeschuldet } from "./selbst-geschuldet.ts";
 import { computeVatFigures } from "./vat-figures.ts";
 import { VatError } from "./vat.ts";
 import { gemeldeteZmZeitraeume } from "./zm-gemeldet.ts";
@@ -84,17 +85,18 @@ export async function kleinunternehmerAmMonatsende(q: Db | Tx = db): Promise<(le
 }
 
 /**
- * Die abgelaufenen Zeiträume ohne Abgabe ab `voranmeldungenAb`, älteste zuerst, wie bei den Fristen (#2103); leer, wenn alle
- * abgegeben sind. `today` als JJJJ-MM-TT.
+ * Die abgelaufenen Zeiträume ohne Abgabe ab `voranmeldungenAb`, älteste zuerst, wie bei den Fristen (#2103), auch die eines
+ * Kleinunternehmers mit selbst geschuldeter Steuer; leer, wenn alle abgegeben sind. `today` als JJJJ-MM-TT.
  */
 export async function offeneZeitraeume(today: string): Promise<VatPeriod[]> {
-  const [settings, start, abgegeben, kleinunternehmerAm] = await Promise.all([
+  const [settings, start, abgegeben, kleinunternehmerAm, { imZeitraum }] = await Promise.all([
     loadFrequencies(),
     ersterVoranmeldungszeitraum(today),
     abgegebeneZeitraeume(),
     kleinunternehmerAmMonatsende(),
+    ladeSelbstGeschuldet(),
   ]);
-  return openFilingPeriods(settings, parsePeriodKey(today.slice(0, 7))!, abgegeben, start, kleinunternehmerAm);
+  return openFilingPeriods(settings, parsePeriodKey(today.slice(0, 7))!, abgegeben, start, kleinunternehmerAm, imZeitraum);
 }
 
 /** Der älteste abgelaufene Zeitraum ohne Abgabe, für /umsatzsteuer; null, wenn alle abgegeben sind */

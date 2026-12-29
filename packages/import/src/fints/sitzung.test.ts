@@ -461,6 +461,60 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
     expect(antwort).toEqual({ art: "abgelehnt", meldung: "PIN ungültig. (9942)", codes: [9800, 9942] });
   });
 
+  it("nimmt die PIN aus dem Text der Bank, auch eine mit Buchstaben und Sonderzeichen", async () => {
+    bank.zustand.pinImText = true;
+    for (const pin of ["99999", "Geh+eim(1)", "ge$&heim"]) {
+      const antwort = await fintsSynchronisieren(fintsClient(PRODUKT, { ...zugang, pin }));
+      expect(antwort).toEqual({ art: "abgelehnt", meldung: "PIN [entfernt] ungültig. (9942)", codes: [9800, 9942] });
+    }
+    bank.zustand.pinImText = false;
+  });
+
+  describe("ohne die PIN, auch wenn die Antwort sie wiederholt", () => {
+    const PIN = `G<b>&"1'+x`;
+    const KODIERT = "G&lt;b&gt;&amp;&quot;1&#39;+x";
+    const WEITER = { referenz: "R1", tan: "123456" };
+    const mitAntwort = (antwort: object, pin = PIN) => {
+      const client = fintsClient(PRODUKT, { ...zugang, pin });
+      vi.spyOn(client, "synchronizeWithTan").mockResolvedValue({ bankAnswers: [], success: false, requiresTan: false, ...antwort } as never);
+      return fintsSynchronisieren(client, WEITER);
+    };
+
+    it.each([
+      ["nur Ziffern", "99999", "99999"],
+      ["wörtlich", PIN, PIN],
+      ["HTML-kodiert", KODIERT, PIN],
+      ["mit Nummern kodiert", "g&#60;B&#x3E;&#038;&#x22;1&apos;+X", PIN],
+      ["mit Umlauten", "Äpfel-süß", "Äpfel-süß"],
+      ["mit Umlauten HTML-kodiert", "&Auml;&ouml;&uuml;&auml;&Ouml;&Uuml;&szlig;1", "ÄöüäÖÜß1"],
+    ])("in der TAN-Anfrage, %s", async (_, gezeigt, pin) => {
+      const antwort = await mitAntwort({ requiresTan: true, tanReference: "R2", tanChallenge: `<p>PIN ${gezeigt} gesehen.</p>TAN eingeben` }, pin);
+      expect(antwort).toMatchObject({ art: "tan", anfrage: { referenz: "R2", text: "PIN [entfernt] gesehen.\nTAN eingeben" } });
+    });
+
+    it("im Fehler und in seinen Ursachen, die das Log mitschreibt", async () => {
+      const innen = Object.assign(new TypeError(`innen ${KODIERT}`), { code: "ECONNRESET" });
+      const cause = new Error(`außen ${PIN}`, { cause: innen });
+      const fehler: Error = await mitAntwort({ error: { message: `Antwort ${PIN} unlesbar`, cause } }).then(
+        () => expect.unreachable(),
+        (e) => e,
+      );
+      const aussen = fehler.cause as Error;
+      expect(fehler.message).toBe("Antwort [entfernt] unlesbar");
+      expect(aussen.message).toBe("außen [entfernt]");
+      expect(aussen.cause).toMatchObject({ name: "TypeError", message: "innen [entfernt]", code: "ECONNRESET" });
+      for (const e of [fehler, aussen, aussen.cause as Error]) {
+        expect(e.stack).toMatch(/sitzung(\.test)?\.ts/);
+        expect(e.stack).not.toContain(PIN);
+        expect(e.stack).not.toContain(KODIERT);
+      }
+    });
+
+    it("in einer Ursache, die kein Fehler ist", async () => {
+      await expect(mitAntwort({ error: { message: "x", cause: `Rohtext ${PIN}` } })).rejects.toMatchObject({ cause: "Rohtext [entfernt]" });
+    });
+  });
+
   it("meldet, wenn die Bank die Produktnummer nicht kennt", async () => {
     const antwort = await fintsSynchronisieren(fintsClient({ ...PRODUKT, id: "UNBEKANNT" }, zugang));
     expect(antwort).toEqual({ art: "abgelehnt", meldung: "Das Kundenprodukt wird nicht unterstützt. (9952)", codes: [9050, 9952] });

@@ -13,7 +13,7 @@ Beispiel: Hardware von einem Händler aus den Niederlanden für 500 € netto; d
 
 1. Unter **Umsatzsteuer** **§ 1a, Erwerb aus der EU** wählen. Die Steuerbehandlung ist unabhängig von der Kategorie: Ware zum Weiterverkauf („Wareneinkauf (Handelsware)“), Büroausstattung, Hardware und auch ein **Anlagegut** gehen.
 2. Das Netto aus der Rechnung eintragen und 19 % oder 7 % wählen. Die Summen unter den Positionen zeigen die berechnete Steuer („USt 19 %, von dir geschuldet“); bei Änderungen am Netto oder am Satz rechnet Haben sie neu.
-3. Unter **Steuer und Währung** die **USt-IdNr. des Lieferanten** aus einem anderen EU-Land eintragen, im Aufbau dieses Landes wie bei der [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm); ohne sie bucht Haben nicht. Mit einer deutschen USt-IdNr. ist es kein innergemeinschaftlicher Erwerb.
+3. Unter **Steuer und Währung** die **USt-IdNr. des Lieferanten** aus einem anderen EU-Land eintragen, im Aufbau dieses Landes wie bei der [Vorprüfung der ZM](umsatzsteuer-zm.md#vorprüfung-der-zm); ohne sie bucht Haben nicht. Mit einer deutschen USt-IdNr. ist es kein innergemeinschaftlicher Erwerb.
 4. Das Lieferdatum unter **Leistung von** oder **Leistung bis** eintragen; danach richtet sich, in welchem Monat die Erwerbsteuer spätestens zählt (siehe [Buchung und Voranmeldung](#buchung-und-voranmeldung)).
 
 Bezahlt wird der Nettobetrag. Bei einem Anlagegut kommt der Nettobetrag wie sonst ins [Anlagenverzeichnis](anlagen.md), Erwerbsteuer und Vorsteuer stehen daneben; dafür ist vollständiger Vorsteuerabzug nötig (siehe [Grenzen](#grenzen)).
@@ -25,16 +25,16 @@ Gebucht wird (SKR03, SKR04 in Klammern), Konten aus dem DATEV-Kontenrahmen 2026:
 - Aufwand bzw. Anlagekonto netto an Verbindlichkeiten bzw. Privateinlage,
 - Vorsteuer aus innergemeinschaftlichem Erwerb 19 % auf 1574 (1404), 7 % auf 1572 (1402), an Umsatzsteuer aus innergemeinschaftlichem Erwerb 19 % auf 1774 (3804), 7 % auf 1772 (3802).
 
-Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkonten 3425/3420 (5425/5420); die Steuer steht als eigene Zeile im Journal, deshalb rechnet DATEV sie beim [Export](auswertungen.md) nicht ein zweites Mal heraus.
+Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkonten 3425/3420 (5425/5420); die Steuer steht als eigene Zeile im Journal, deshalb rechnet DATEV sie beim [Export](exporte-datev.md) nicht ein zweites Mal heraus.
 
-- **[Voranmeldung](umsatzsteuer.md#innergemeinschaftlicher-erwerb):** das Netto in **Kz 89** (19 %) bzw. **Kz 93** (7 %), die Vorsteuer in **Kz 61**; beides hebt sich auf.
+- **[Voranmeldung](umsatzsteuer-vorsteuer.md#innergemeinschaftlicher-erwerb):** das Netto in **Kz 89** (19 %) bzw. **Kz 93** (7 %), die Vorsteuer in **Kz 61**; beides hebt sich auf.
 - **Monat:** Die Erwerbsteuer zählt im Monat des **Belegdatums**, auch bei Ist-Versteuerung, spätestens im Monat nach der Lieferung (§ 13 Abs. 1 Nr. 6 UStG). Beispiel: Lieferung am 20.10., Rechnung vom 10.01.: Voranmeldung November.
 - **Privatanteil:** Die Erwerbsteuer ist voll geschuldet, als Vorsteuer abziehbar nur der betriebliche Teil (§ 15 Abs. 1 Satz 1 Nr. 3 UStG). Unterhalb der [Mindestnutzung](belege-privatanteil.md#mindestnutzung-für-den-vorsteuerabzug) hält Haben beim Buchen an.
 - **EÜR:** Es zählt der gezahlte Nettobetrag; Erwerbsteuer und Vorsteuer heben sich auf.
 
 ## Als Kleinunternehmer
 
-Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
+Die Erwerbsteuer schuldest du auch als Kleinunternehmer, darfst sie aber nicht als Vorsteuer abziehen: Sie gehört zu den Kosten der Ware. Nach einem [Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer) zählt, was du am Tag der Lieferung warst. **§ 1a, Erwerb aus der EU** wählst du, wenn eines davon zutrifft ([§ 1a Abs. 3 bis 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)):
 
 - Du hast dem Händler deine **USt-IdNr.** genannt. Das gilt dann mindestens zwei Kalenderjahre für alle Wareneinkäufe aus der EU.
 - Deine Wareneinkäufe aus der EU lagen im Vorjahr über **12.500 €** netto oder liegen dieses Jahr voraussichtlich darüber (Erwerbsschwelle). Dienstleistungen zählen nicht mit.
@@ -46,8 +46,8 @@ Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
 
 - **Buchung:** 1.190,00 € auf Wareneinkauf, davon 1.000,00 € an Verbindlichkeiten und 190,00 € an Umsatzsteuer aus innergemeinschaftlichem Erwerb.
 - **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61.
-    - Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung).
-    - Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. An die Abgabe erinnert Haben nicht.
+    - Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung).
+    - Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. Sobald der Beleg gebucht ist, steht die Voranmeldung in den [Fristen](fristen.md#welche-fristen), die Umsatzsteuererklärung ab einem Jahr vor ihrem Termin.
 - **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer ([Anleitung zur Anlage EÜR 2026, Zeilen 58 und 59](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=20)).
     - In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
 
@@ -84,7 +84,4 @@ Weitere Grenzen für § 13b und Bezahlung stehen unter [Belege aus dem Ausland](
     - Erwerbe mit nur steuerfreien Umsätzen, ohne Kleinunternehmer zu sein (Erwerbsschwelle, § 1a Abs. 3 UStG),
     - Erwerbe einer Anlage ohne vollständigen Vorsteuerabzug,
     - Dreiecksgeschäfte als letzter Abnehmer (§ 25b UStG),
-    - Aufteilung auf mehrere Kategorien oder [mehrere Anlagegüter](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), erhaltenes Skonto und Nachlass eines Dritten,
-    - Ware aus der Zeit vor deinem Wechsel zum Kleinunternehmer (nächster Punkt).
-- **Wechsel zum Kleinunternehmer:** Ware, die in einem Jahr davor geliefert wurde und die du erst danach buchst: Die Vorsteuer steht dir noch zu (Abschn. 15.1 Abs. 5 und 6 UStAE), Haben zöge sie nicht ab.
-    - Es zählt das Lieferdatum unter **Leistung**, ohne Angabe das Belegdatum.
+    - Aufteilung auf mehrere Kategorien oder [mehrere Anlagegüter](anlagen-beleg.md#mehrere-anlagegüter-auf-einer-rechnung), erhaltenes Skonto und Nachlass eines Dritten.

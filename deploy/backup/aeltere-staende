@@ -5,7 +5,7 @@
 #
 # Verglichen wird jeder Stand, den die Aufbewahrung noch hat: Einträge der letzten Tage stehen nur in den jüngsten,
 # Einträge früherer Jahre in allen seither. Der Vergleich zeigt so viel, wie das Repository verlässlich ist; wer es
-# überschreiben kann, kann auch den Prüfwert darin ändern (docs/installation-backup.md, „Ziel gegen Löschen schützen“).
+# überschreiben kann, kann auch den Prüfwert darin ändern (docs/installation-backup-ziel.md, „Ziel gegen Löschen schützen“).
 pruefwert_datei="${BACKUP_STATE:-/var/lib/haben-backup}/stand/pruefwert.txt"
 
 # Hash eines Eintrags in der laufenden Datenbank, leer ohne Eintrag mit dieser Nummer

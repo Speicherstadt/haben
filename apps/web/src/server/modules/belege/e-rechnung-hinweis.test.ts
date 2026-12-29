@@ -120,6 +120,8 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
       const { document } = (await documents.getDocument(neu))!;
       expect(document.extraction).toBeNull();
       expect(await dateiAngaben(document)).toMatchObject({ eRechnung: true });
+      const { listDocuments } = await import("./belegliste.ts");
+      expect((await listDocuments()).find((beleg) => beleg.id === neu)).toMatchObject({ eRechnung: null });
     } finally {
       ai.enabled = false;
     }

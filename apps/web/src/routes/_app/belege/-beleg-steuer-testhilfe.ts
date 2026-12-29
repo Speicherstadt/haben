@@ -22,6 +22,7 @@ export const detail = (abrechnung: object | null = null) =>
     amounts: [],
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
   }) as unknown as Detail;
 

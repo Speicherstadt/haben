@@ -5,7 +5,7 @@ import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 
-export const FINTS_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-über-fints";
+export const FINTS_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-fints.md#kontoabruf-über-fints";
 
 export type Fints = Awaited<ReturnType<typeof getBankOverview>>["fints"];
 export type Verbindung = Fints["connections"][number];

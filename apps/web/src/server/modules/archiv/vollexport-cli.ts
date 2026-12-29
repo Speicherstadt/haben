@@ -17,7 +17,7 @@ const HILFE = `Aufruf: haben export <verzeichnis> [--jahr JJJJ]
 Schreibt für jedes Jahr mit Daten das Jahresarchiv Haben-<Jahr>-<Datum>.zip in das Verzeichnis, dazu PRUEFSUMMEN.txt.
 Mit --jahr nur dieses Jahr (0001 bis 9998); mehrfach möglich. Ohne --jahr schreibt der Befehl nur Jahre von 2000 bis 2100;
 andere Jahre mit Daten nennt er. Das Verzeichnis muss es schon geben.
-Die Archive sind nicht verschlüsselt. Doku: https://haben.app/installation-instanzen.html#alle-jahre-exportieren`;
+Die Archive sind nicht verschlüsselt. Doku: https://haben.app/installation-fuer-andere.html#alle-jahre-exportieren`;
 
 /** So viele fehlende Dateien nennt die Konsole je Jahr; die ganze Liste steht in FEHLER.txt */
 const HOECHSTENS = 20;

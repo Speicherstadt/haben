@@ -9,11 +9,11 @@ const DOCS = "https://haben.app/";
 
 /** Anleitungen zum Aktualisieren je Installationsart, jeweils aus dem Abschnitt „Updates“ der Seite */
 const UPDATE_GUIDES = [
-  { label: "Docker Compose und Podman Quadlets", hint: "Backup, dann Images ziehen und neu starten", href: "installation-backup.html#updates" },
+  { label: "Docker Compose und Podman Quadlets", hint: "Backup, dann Images ziehen und neu starten", href: "installation-updates.html#updates" },
   {
     label: "Mehrere Instanzen mit dem Werkzeug",
     hint: "Der Befehl update sichert und aktualisiert alle der Reihe nach",
-    href: "installation.html#mit-dem-werkzeug",
+    href: "installation-instanzen-werkzeug.html#mit-dem-werkzeug",
   },
   { label: "Coolify", hint: "Dienst neu deployen", href: "coolify.html#updates" },
   { label: "Synology", hint: "Images im Container Manager aktualisieren", href: "synology.html#updates" },
