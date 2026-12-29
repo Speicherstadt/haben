@@ -9,7 +9,7 @@ import {
   StatementParseError,
   type Vormerkung,
 } from "@haben/import";
-import { formatDate, mitPunkt } from "../../../lib/format.ts";
+import { formatDate } from "../../../lib/format.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
@@ -59,7 +59,7 @@ async function umsaetzeHolen(api: EnableBankingClient, account: BankConnectionAc
     });
   } catch (error) {
     // Ohne neuen Abrufstand hält nur dieses Konto an, auch bei einem Folgeabruf; der nächste Abruf versucht es noch einmal
-    if (accountOnly(error)) throw new BankError(mitPunkt(`Abruf fehlgeschlagen: ${fehlertext(error)}`));
+    if (accountOnly(error)) throw new BankError(`Abruf fehlgeschlagen: ${fehlertext(error)}`);
     throw error;
   }
 }
