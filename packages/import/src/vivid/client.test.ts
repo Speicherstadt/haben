@@ -1,3 +1,5 @@
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { VividApiError, vividClient, vividZugangAbgelehnt } from "./client.ts";
 
@@ -114,6 +116,40 @@ describe("vividClient", () => {
       .client.transactions("acc-1")
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(VividApiError);
+  });
+
+  it("lässt NUL-Zeichen aus allen Texten weg, PostgreSQL speichert sie nicht", async () => {
+    const umsatz = { ...tx("a"), merchant: { name: "Kaf\u0000fee", city: null, country: "DE\u0000" } };
+    const { client } = setup(({ url }) =>
+      json(url.endsWith("/transactions/list") ? { transactions: [umsatz] } : { accounts: [{ id: "k", name: "Rück\u0000lage" }] }),
+    );
+    expect(await client.transactions("acc-1")).toEqual([{ ...tx("a"), merchant: { name: "Kaffee", city: null, country: "DE" } }]);
+    expect(await client.accounts()).toEqual([{ id: "k", name: "Rücklage" }]);
+  });
+
+  it.each<[string, RequestListener]>([
+    ["gar nicht antwortet", () => {}],
+    ["mitten in der Antwort verstummt", (_, antwort) => void antwort.writeHead(200, { "content-type": "application/json" }).write('{"accounts":[')],
+  ])("gibt nach der Zeitgrenze auf, wenn Vivid %s, und wiederholt die Anfrage nicht", async (_, vivid) => {
+    // let: zählt die Anfragen am Server
+    let anfragen = 0;
+    const server = createServer((anfrage, antwort) => {
+      anfragen++;
+      vivid(anfrage, antwort);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const error = await vividClient({ apiKey: "k", baseUrl, zeitgrenzeMs: 200, sleep: async () => {} })
+        .accounts()
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(VividApiError);
+      expect(error).toMatchObject({ status: 0, message: "Vivid antwortet nicht. Versuche es später noch einmal." });
+      expect(anfragen).toBe(1);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   it("verlangt einen Schlüssel", () => {
