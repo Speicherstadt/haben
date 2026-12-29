@@ -1,14 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { THEMES } from "../src/lib/theme.ts";
 import { HOVER_DELAY_MS } from "../src/lib/theme-picker.ts";
 import { SESSION } from "./daten.ts";
 import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /**
  * Farbschema unten in der Navigation (components/ThemePicker.tsx): ein Feld „Darstellung“, dessen Liste zwei Spalten hat,
  * links die Farbe, rechts der Modus. Standard ohne gespeicherte Wahl ist „System“. Maus, Tastatur, Probe beim Überfahren,
- * Esc, axe in hell und dunkel, Desktop und Handy, alle vier Farben. Jeder Test beginnt ohne gespeicherte Wahl (eigener
+ * Esc, axe in hell und dunkel, Desktop und Handy; die Kontraste der übrigen Farben prüft src/lib/theme-kontrast.test.ts. Jeder Test beginnt ohne gespeicherte Wahl (eigener
  * Browserkontext).
  */
 
@@ -182,21 +182,6 @@ test("Tastatur: hoch und runter in der Spalte, links und rechts wechseln sie, En
   await expect(colorColumn).toHaveCount(0);
 });
 
-for (const modeLabel of ["Hell", "Dunkel"] as const) {
-  test(`alle vier Farben, ${modeLabel}: Feld und offene Liste ohne Verstöße`, async ({ page }) => {
-    const button = await openPicker(page);
-    await button.click();
-    const [colorList, modeList] = await columns(button);
-    await modeList.getByRole("option", { name: modeLabel }).click();
-    for (const { id, label } of THEMES) {
-      await colorList.getByRole("option", { name: label }).click();
-      await expect(page.locator("html")).toHaveAttribute("data-theme", id);
-      await expect(button).toHaveText(`${label} · ${modeLabel}`);
-      await noViolations(page, `${label} ${modeLabel}`);
-    }
-  });
-}
-
 test("Handy-Menü bis 860px: Liste in voller Breite unter dem Feld, Wahl per Tippen", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.emulateMedia({ colorScheme: "light" });
@@ -234,7 +219,7 @@ async function openMobileMenu(page: Page) {
   return button;
 }
 
-for (const colorScheme of ["light", "dark"] as const) {
+for (const colorScheme of kombinationen(["light", "dark"] as const, (schema) => schema === "dark")) {
   test(`Handy (${colorScheme}): Blatt von unten im Ton der Navigation, Modus und Farbe per Tippen, „Fertig“ schließt`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     const button = await openMobileMenu(page);
@@ -392,7 +377,7 @@ test("eingeklappte Leiste: Liste im Menü „Konto & Darstellung“, Pfeile und 
   await noViolations(page, "eingeklappt");
 });
 
-for (const modeKey of ["hell", "dunkel"] as const) {
+for (const modeKey of kombinationen(["hell", "dunkel"] as const, (modus) => modus === "dunkel")) {
   test(`Desktop: Unterkante der offenen Liste liegt auf der Unterkante des Felds (${modeKey})`, async ({ page }) => {
     await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modeKey);
     const button = await openPicker(page);

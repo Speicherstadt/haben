@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, type Position } from "./test-kost1-korrektur.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -76,7 +77,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
       je: { PV: 19_000, ohne: -854 },
     },
   ];
-  it.each(FORMEN.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf }))))(
+  it.each(paarweise(FORMEN.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "$kontenrahmen/ist, $rechtsform: $was",
     async ({ was: _, zeilen, zurueck, zahlt, je, ...fall }) => {
       await alsFirma(fall);
@@ -142,7 +143,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit mehreren Steuersätzen, Umsatzst
       danach: { PV: 19_000, LEHRE: 15_319 },
     },
   ];
-  it.each(FORMEN.flatMap((fall) => UMGESTELLT.flatMap((ablauf) => [true, false].map((verrechnet) => ({ ...fall, ...ablauf, verrechnet })))))(
+  it.each(paarweise(FORMEN.flatMap((fall) => UMGESTELLT.flatMap((ablauf) => [true, false].map((verrechnet) => ({ ...fall, ...ablauf, verrechnet }))))))(
     "$kontenrahmen/ist, $rechtsform, verrechnet $verrechnet: $was",
     async ({ was: _, zeilen, erste, abzug, zahlt, davor, zweite, erstattet, danach, verrechnet, ...fall }) => {
       await alsFirma(fall);

@@ -1127,8 +1127,10 @@ export const mailSettings = pgTable(
     replyTo: text("reply_to").notNull().default(""),
     /** SMTP: Ordner im eigenen Postfach, in den Haben jede gesendete Mail per IMAP legt; leer: keine Ablage (#2326) */
     sentFolder: text("sent_folder").notNull().default(""),
-    /** IMAP-Server für die Ablage; leer: der SMTP-Server mit „imap.“ statt „smtp.“ (imapHostFor in mail/ablage.ts) */
+    /** IMAP-Server für die Ablage; leer: der SMTP-Server mit „imap.“ statt „smtp.“ (imapHostFor in mail/imap-client.ts) */
     imapHost: text("imap_host").notNull().default(""),
+    /** SMTP: stündlich im Posteingang desselben Postfachs nach Zustellberichten sehen (#4222); ab Werk aus */
+    bounceCheck: boolean("bounce_check").notNull().default(false),
     /** Empfänger der Erinnerungen */
     reminderTo: text("reminder_to").notNull(),
     remindersEnabled: boolean("reminders_enabled").notNull().default(true),
@@ -1307,8 +1309,52 @@ export const mailLog = pgTable("mail_log", {
   sentFolderError: text("sent_folder_error"),
   /** Fristen-ID und Tage vorher, z. B. ustva-2026-09:7 */
   reminderKeys: text("reminder_keys").array().notNull().default(sql`'{}'::text[]`),
+  /** Message-ID der Mail (RFC 5322, 3.6.4), über die ein Zustellbericht zu ihr findet (#4222); null bei Microsoft 365 und vor #4222 */
+  messageId: text("message_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Empfänger, die eine gesendete Mail laut Zustellbericht nicht erreicht hat (#4222). Nur ein Hinweis, der Versand in `mail_log` bleibt,
+ * wie er ist: Ein Bericht lässt sich fälschen. Aus ihm stammt deshalb nur der Tag, die Adresse ist die aus `mail_log`.
+ */
+export const mailBounces = pgTable(
+  "mail_bounces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    mailLogId: uuid("mail_log_id")
+      .notNull()
+      .references(() => mailLog.id),
+    recipient: text("recipient").notNull(),
+    /** Wann der Bericht im Postfach ankam */
+    reportedAt: timestamp("reported_at", { withTimezone: true }).notNull(),
+    /** Abgehakt; ein erneuter Versand erledigt den Hinweis auch ohne das (undelivered-mail.ts in rechnungen) */
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("mail_bounces_recipient").on(t.mailLogId, t.recipient)],
+);
+
+/**
+ * Bis wohin der Posteingang nach Zustellberichten durchgesehen ist (#4222), genau eine Zeile (id = 1). Betriebsdaten: ohne Audit-Log,
+ * sonst stünde jeder stündliche Lauf in der Kette.
+ */
+export const mailBounceState = pgTable(
+  "mail_bounce_state",
+  {
+    id: smallint("id").primaryKey().default(1),
+    /** Benutzer und IMAP-Server: Nach einem Wechsel des Zugangs beginnt die Suche von vorn */
+    mailbox: text("mailbox").notNull(),
+    /** Gilt nicht mehr, vergibt der Server die Nummern neu (RFC 9051, 2.3.1.1); null, solange noch kein Lauf gelang */
+    uidValidity: bigint("uid_validity", { mode: "number" }),
+    lastUid: bigint("last_uid", { mode: "number" }).notNull().default(0),
+    /** Letzter gelungener Lauf */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    /** Warum der letzte Lauf scheiterte */
+    lastError: text("last_error"),
+  },
+  (t) => [check("mail_bounce_state_single_row", sql`${t.id} = 1`)],
+);
 
 /**
  * Geplanter Versand einer festgeschriebenen Rechnung oder eines Angebots (#4062). `sending` setzt, wer gerade sendet, in einer

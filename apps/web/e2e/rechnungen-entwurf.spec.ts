@@ -191,7 +191,7 @@ test("§ 35a EStG: Artikel mit Arbeitskosten setzt den Haken, die Vorschau nennt
   await expect(page).toHaveURL(/\/rechnungen(?:\?.*)?$/);
 });
 
-test("§ 35a EStG: Artikel mit „Teils Arbeit“ bringt seinen Anteil ins Angebot, auch nach dem Laden (#3620)", async () => {
+test("§ 35a EStG: Artikel mit „Teils Arbeit“ bringt seinen Anteil ins Angebot, auch nach dem Laden (#3620); der Hinweis zum Leistungszeitraum nennt kein Rechnungsdatum (#1253)", async () => {
   await go("/artikel");
   await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();
   const form = page.getByRole("form", { name: "Neuer Artikel" });
@@ -203,6 +203,11 @@ test("§ 35a EStG: Artikel mit „Teils Arbeit“ bringt seinen Anteil ins Angeb
   await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
 
   await go("/angebote/neu");
+  await test.step("Hinweis zum Leistungszeitraum im Angebot (#1253)", async () => {
+    const hinweis = await page.getByLabel("Leistung von", { exact: true }).evaluate((el) => el.getAttribute("aria-describedby"));
+    expect(hinweis).not.toBeNull();
+    await expect(page.getByLabel("Leistung von", { exact: true })).not.toHaveAccessibleDescription(/Rechnungsdatum/);
+  });
   await kundeWaehlen(page);
   await artikelInPosition(page, 1, "Funkmelder mit Montage");
   const kosten = page.getByLabel("Kosten der Position 1 für § 35a EStG", { exact: true });
@@ -326,26 +331,7 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
   await expect(page.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription("Leistungszeitraum 18.12.2026 bis 19.08.2027.");
 });
 
-test("Angebot: Hinweis zum Leistungszeitraum nennt kein Rechnungsdatum (#1253)", async () => {
-  await go("/angebote/neu");
-  const hinweis = await page.getByLabel("Leistung von", { exact: true }).evaluate((el) => el.getAttribute("aria-describedby"));
-  expect(hinweis).not.toBeNull();
-  await expect(page.getByLabel("Leistung von", { exact: true })).not.toHaveAccessibleDescription(/Rechnungsdatum/);
-});
-
-test("Teilleistung: nur „Leistung von“ ist Pflicht, „Leistung bis“ ist nicht als Pflicht beschrieben (#1253)", async () => {
-  await go("/rechnungen/neu");
-  await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
-  await pickOption(page.getByLabel("Rechnungsart", { exact: true }), "Abschlagsrechnung");
-  await page.getByRole("checkbox", { name: "Teilleistung bereits erbracht" }).check();
-  const bis = page.getByLabel("Leistung bis", { exact: true });
-  await expect(bis).not.toHaveAttribute("required");
-  await expect(bis).not.toHaveAccessibleDescription(/Pflicht/);
-  await expect(page.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription("Tag der erbrachten Teilleistung, Pflicht.");
-  await expect(bis).toHaveAccessibleDescription(/Nur bei einem Zeitraum/);
-});
-
-test("Abschlag: Anzahlung ist Vorgabe, erbrachte Teilleistung braucht ein Leistungsdatum (#622)", async () => {
+test("Abschlag: Anzahlung ist Vorgabe, erbrachte Teilleistung braucht ein Leistungsdatum; nur „Leistung von“ ist Pflicht (#622, #1253)", async () => {
   await go("/rechnungen/neu");
   await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
   await pickOption(page.getByLabel("Rechnungsart", { exact: true }), "Abschlagsrechnung");
@@ -355,6 +341,13 @@ test("Abschlag: Anzahlung ist Vorgabe, erbrachte Teilleistung braucht ein Leistu
     page.getByText("Umsatzsteuer entsteht bei Zahlungseingang; bei Soll-Versteuerung spätestens mit der Schlussleistung.", { exact: true }),
   ).toBeVisible();
   await erbracht.check();
+  await test.step("„Leistung bis“ ist nicht als Pflicht beschrieben (#1253)", async () => {
+    const bis = page.getByLabel("Leistung bis", { exact: true });
+    await expect(bis).not.toHaveAttribute("required");
+    await expect(bis).not.toHaveAccessibleDescription(/Pflicht/);
+    await expect(page.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription("Tag der erbrachten Teilleistung, Pflicht.");
+    await expect(bis).toHaveAccessibleDescription(/Nur bei einem Zeitraum/);
+  });
   await expect(page.getByLabel("Leistung von", { exact: true })).toHaveAttribute("required", "");
   await expect(page.getByText("Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung.", { exact: true })).toBeVisible();
   await erbracht.uncheck();
@@ -572,7 +565,7 @@ test("Festschreiben ohne Kunden nennt den Kunden am Feld statt der Rückfrage (R
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveAccessibleDescription("Wähle den Kunden.");
 });
 
-test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunden, Festschreiben schon", async () => {
+test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunden, Festschreiben schon; eine unvollständige negative Zahl bleibt ungültig", async () => {
   await go("/rechnungen/neu");
   await bezeichnungFeld(page, 1).fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
@@ -617,21 +610,17 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
   await expect(kunde).toHaveAccessibleDescription("Wähle den Kunden.");
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
-});
-
-test("Zahlungsziel mit unvollständiger negativer Zahl bleibt ungültig", async () => {
-  await go("/rechnungen/neu");
-  await bezeichnungFeld(page, 1).fill("Beratung");
-  await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
-  await editorAbschnittOeffnen(page, "Zahlung");
-  const ziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
-  await ziel.fill("");
-  await ziel.pressSequentially("-");
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
-  await expect(ziel).toBeFocused();
-  await expect(ziel).toHaveAccessibleDescription(/ganzen Tagen von 0 bis 120/);
+  await test.step("Zahlungsziel mit unvollständiger negativer Zahl", async () => {
+    // Erst gültig, damit keine Meldung von vorher stehen bleibt
+    await ziel.fill("14");
+    await expect(ziel).toHaveAccessibleDescription("fällig 24.12.2026");
+    await ziel.fill("");
+    await ziel.pressSequentially("-");
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+    await expect(ziel).toBeFocused();
+    await expect(ziel).toHaveAccessibleDescription(/ganzen Tagen von 0 bis 120/);
+  });
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

@@ -68,33 +68,33 @@ async function enableBankingAttrappe(): Promise<Server> {
   return server;
 }
 
-test("Seiten nur von derselben Origin einbettbar", async () => {
-  // Clickjacking-Schutz kommt von der App selbst, damit der Proxy SAMEORIGIN statt DENY setzen kann
+test("Antwort-Header: nur von derselben Origin einbettbar, Seiten und Server-Funktionen nie in geteilte Caches, public/ neu validieren", async () => {
   const html = await page.request.get("/rechnungen");
-  expect(html.headers()["content-type"]).toContain("text/html");
-  expect(html.headers()["content-security-policy"]).toBe("frame-ancestors 'self'");
-  expect(html.headers()["x-frame-options"]).toBeUndefined();
-});
-
-test("Cache-Header: Seiten und Server-Funktionen nie in geteilte Caches, Dateien aus public/ neu validieren", async () => {
-  const html = await page.request.get("/rechnungen");
-  expect(html.headers()["cache-control"]).toBe("private, no-store");
-  const serverFn = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith("/_serverFn/") && r.request().method() === "GET");
-  await go("/rechnungen");
-  await page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Belege", exact: true }).click();
-  expect((await serverFn).headers()["cache-control"]).toBe("private, no-store");
-  // Nur der gebaute Server: Im Entwicklungsserver liefert Vite public/ und die Assets aus, ohne die routeRules von Nitro
-  if (!process.env.E2E_SERVER_COMMAND) return;
-  for (const datei of ["/sw.js", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/fastbill-belege.js"]) {
-    expect((await page.request.get(datei)).headers()["cache-control"], datei).toBe("no-cache");
-  }
-  const skript = new URL(
-    await page
-      .locator('script[src^="/assets/"], link[href^="/assets/"]')
-      .first()
-      .evaluate((e) => (e as HTMLScriptElement).src || (e as HTMLLinkElement).href),
-  );
-  expect((await page.request.get(skript.pathname)).headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  await test.step("Seiten nur von derselben Origin einbettbar", async () => {
+    // Clickjacking-Schutz kommt von der App selbst, damit der Proxy SAMEORIGIN statt DENY setzen kann
+    expect(html.headers()["content-type"]).toContain("text/html");
+    expect(html.headers()["content-security-policy"]).toBe("frame-ancestors 'self'");
+    expect(html.headers()["x-frame-options"]).toBeUndefined();
+  });
+  await test.step("Cache-Header: Seiten und Server-Funktionen nie in geteilte Caches, Dateien aus public/ neu validieren", async () => {
+    expect(html.headers()["cache-control"]).toBe("private, no-store");
+    const serverFn = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith("/_serverFn/") && r.request().method() === "GET");
+    await go("/rechnungen");
+    await page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Belege", exact: true }).click();
+    expect((await serverFn).headers()["cache-control"]).toBe("private, no-store");
+    // Nur der gebaute Server: Im Entwicklungsserver liefert Vite public/ und die Assets aus, ohne die routeRules von Nitro
+    if (!process.env.E2E_SERVER_COMMAND) return;
+    for (const datei of ["/sw.js", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/fastbill-belege.js"]) {
+      expect((await page.request.get(datei)).headers()["cache-control"], datei).toBe("no-cache");
+    }
+    const skript = new URL(
+      await page
+        .locator('script[src^="/assets/"], link[href^="/assets/"]')
+        .first()
+        .evaluate((e) => (e as HTMLScriptElement).src || (e as HTMLLinkElement).href),
+    );
+    expect((await page.request.get(skript.pathname)).headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  });
 });
 
 // Prüfwert-Mails vor #2116 verlinken ?bereich=export; von dort führt ein Link in den neuen Bereich
@@ -130,52 +130,50 @@ test("Die Liste der Bereiche rollt zum per Link geöffneten Bereich (#2116)", as
   }
 });
 
-test("Änderungsprotokoll: Kette prüfen, Prüfwert vergleichen", async () => {
+test("Prüfung und Betrieb: Kette und Prüfwert, installierte und eingesetzte Versionen (#1239, #841)", async () => {
   await go("/einstellungen?bereich=betrieb");
-  const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
-  const pruefwert = (await card.locator("code").textContent())!;
-  expect(pruefwert).toMatch(/^Nr\. \d+ · [0-9a-f]{64}$/);
-  await card.getByRole("button", { name: "Kette prüfen" }).click();
-  await expect(card.getByRole("status")).toContainText("Kette, Siegel und Sperren sind unverändert");
-  const field = card.getByLabel("Prüfwert aus Mail oder Jahresarchiv");
-  await field.fill(pruefwert);
-  await card.getByRole("button", { name: "Vergleichen" }).click();
-  await expect(card.getByRole("status")).toContainText("stimmt und die Kette ist bis dorthin lückenlos");
-  await field.fill(pruefwert.slice(0, -1) + (pruefwert.endsWith("0") ? "1" : "0"));
-  await card.getByRole("button", { name: "Vergleichen" }).click();
-  await expect(card.getByRole("alert")).toContainText("stimmt nicht");
-});
-
-test("Version: installierte Version ohne Fehlermeldung, Update-Anleitung verlinkt (#1239)", async () => {
-  await go("/einstellungen?bereich=betrieb");
-  const card = page.getByRole("region", { name: "Version", exact: true });
-  await expect(card).toBeVisible();
-  await expect(card).toContainText(/Installiert: v\d+\.\d+\.\d+/);
-  await expect(card.getByRole("alert")).toHaveCount(0);
-  // Die Karte enthält seit #2116 auch die eingesetzten Versionen mit „Versionshinweise (vX.Y.Z)“ je Zeile
-  const installiert = card.locator("p", { hasText: "Installiert:" });
-  await expect(installiert.getByRole("link", { name: "Versionshinweise" })).toHaveAttribute(
-    "href",
-    /^https:\/\/github\.com\/Speicherstadt\/haben\/releases\/tag\/v\d+\.\d+\.\d+/,
-  );
-  await card.getByText("So aktualisierst du").click();
-  await expect(card.getByRole("link", { name: "Docker Compose und Podman Quadlets" })).toHaveAttribute(
-    "href",
-    "https://haben.app/installation-updates.html#updates",
-  );
-});
-
-test("Eingesetzte Versionen: Verlauf und Versionshinweise anzeigen (#841)", async () => {
-  await go("/einstellungen?bereich=betrieb");
-  const card = page.getByRole("region", { name: "Eingesetzte Versionen" });
-  await expect(card).toBeVisible();
-  const rows = card.locator("tbody tr");
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText(/v\d+\.\d+\.\d+/);
-  await expect(rows.first().getByRole("link", { name: /Versionshinweise/ })).toHaveAttribute(
-    "href",
-    /^https:\/\/github\.com\/Speicherstadt\/haben\/releases\/tag\/v\d+\.\d+\.\d+/,
-  );
+  await test.step("Änderungsprotokoll: Kette prüfen, Prüfwert vergleichen", async () => {
+    const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
+    const pruefwert = (await card.locator("code").textContent())!;
+    expect(pruefwert).toMatch(/^Nr\. \d+ · [0-9a-f]{64}$/);
+    await card.getByRole("button", { name: "Kette prüfen" }).click();
+    await expect(card.getByRole("status")).toContainText("Kette, Siegel und Sperren sind unverändert");
+    const field = card.getByLabel("Prüfwert aus Mail oder Jahresarchiv");
+    await field.fill(pruefwert);
+    await card.getByRole("button", { name: "Vergleichen" }).click();
+    await expect(card.getByRole("status")).toContainText("stimmt und die Kette ist bis dorthin lückenlos");
+    await field.fill(pruefwert.slice(0, -1) + (pruefwert.endsWith("0") ? "1" : "0"));
+    await card.getByRole("button", { name: "Vergleichen" }).click();
+    await expect(card.getByRole("alert")).toContainText("stimmt nicht");
+  });
+  await test.step("Version: installierte Version ohne Fehlermeldung, Update-Anleitung verlinkt (#1239)", async () => {
+    const card = page.getByRole("region", { name: "Version", exact: true });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(/Installiert: v\d+\.\d+\.\d+/);
+    await expect(card.getByRole("alert")).toHaveCount(0);
+    // Die Karte enthält seit #2116 auch die eingesetzten Versionen mit „Versionshinweise (vX.Y.Z)“ je Zeile
+    const installiert = card.locator("p", { hasText: "Installiert:" });
+    await expect(installiert.getByRole("link", { name: "Versionshinweise" })).toHaveAttribute(
+      "href",
+      /^https:\/\/github\.com\/Speicherstadt\/haben\/releases\/tag\/v\d+\.\d+\.\d+/,
+    );
+    await card.getByText("So aktualisierst du").click();
+    await expect(card.getByRole("link", { name: "Docker Compose und Podman Quadlets" })).toHaveAttribute(
+      "href",
+      "https://haben.app/installation-updates.html#updates",
+    );
+  });
+  await test.step("Eingesetzte Versionen: Verlauf und Versionshinweise anzeigen (#841)", async () => {
+    const card = page.getByRole("region", { name: "Eingesetzte Versionen" });
+    await expect(card).toBeVisible();
+    const rows = card.locator("tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(/v\d+\.\d+\.\d+/);
+    await expect(rows.first().getByRole("link", { name: /Versionshinweise/ })).toHaveAttribute(
+      "href",
+      /^https:\/\/github\.com\/Speicherstadt\/haben\/releases\/tag\/v\d+\.\d+\.\d+/,
+    );
+  });
 });
 
 test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende Rechte als Warnhinweis (#619, #2116)", async () => {
@@ -630,26 +628,39 @@ test("Eine gültige Eingabe neben ungültigen Optionsfeldern lässt die Meldung 
   await expect(dialog).toHaveCount(0);
 });
 
-test("Jahreserklärung: Summen stehen offen, die Einzelzeilen in der Zeile zum Aufklappen, auch per Tastatur (#1253, #355)", async () => {
+test("Jahreserklärung: Karten in der Reihenfolge der Abgabe, Schalter ohne Pfeilzeichen, Summen offen und Zeilen zum Aufklappen (#1253, #355, #3383)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
-  const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
-  const euer = page.getByRole("region", { name: "Anlage EÜR", exact: true });
-  // Der Kopf des Abschnitts nennt die Summe, aufgeklappt stehen darin ihre Zeilen
-  const umsatzsteuer = ust.locator("summary", { has: page.locator("#ust-zeilen") });
-  await expect(umsatzsteuer).toContainText(/^(Umsatzsteuer|Überschuss).*€/);
-  await expect(ust.getByRole("row", { name: /^Abschlusszahlung|^Erstattung/ })).toBeVisible();
-  await expect(euer.locator("summary").filter({ hasText: "Betriebseinnahmen" })).toContainText("€");
-  await expect(euer.getByRole("row", { name: /^Gewinn|^Verlust/ })).toBeVisible();
-  // Zugeklappt: die Zeilen sind nicht zu sehen, der Knopf zum Aufklappen schon
-  await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeHidden();
-  await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeHidden();
-  // Mit der Tastatur: Fokus auf die Summe, Enter klappt auf
-  await umsatzsteuer.focus();
-  await page.keyboard.press("Enter");
-  await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeVisible();
-  await expect(ust.getByRole("row", { name: /^Abziehbare Vorsteuer aus Rechnungen/ })).toBeVisible();
-  await euer.locator("summary").filter({ hasText: "Entnahmen und Einlagen" }).click();
-  await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeVisible();
+  await test.step("Jahreserklärung: je Erklärung eine Karte in der Reihenfolge der Abgabe, mit Ergebnis und Stand (#1253, #3383)", async () => {
+    await expect(page.locator(".tax-return").getByRole("heading", { level: 2 })).toHaveText(["Umsatzsteuer", "Anlage EÜR", "Einkommensteuer"]);
+    await expect(page.locator(".tax-return-result")).toHaveText([/^(Abschlusszahlung|Erstattung): .*€$/, /^(Gewinn|Verlust): .*€$/, /^(Gewinn|Verlust): .*€$/]);
+  });
+  await test.step("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeilzeichen (#1253)", async () => {
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
+    expect(namen.some((n) => n.includes("Betriebseinnahmen"))).toBe(true);
+    expect(namen.filter((n) => n.includes("›"))).toEqual([]);
+  });
+  await test.step("Jahreserklärung: Summen stehen offen, die Einzelzeilen in der Zeile zum Aufklappen, auch per Tastatur (#1253, #355)", async () => {
+    const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
+    const euer = page.getByRole("region", { name: "Anlage EÜR", exact: true });
+    // Der Kopf des Abschnitts nennt die Summe, aufgeklappt stehen darin ihre Zeilen
+    const umsatzsteuer = ust.locator("summary", { has: page.locator("#ust-zeilen") });
+    await expect(umsatzsteuer).toContainText(/^(Umsatzsteuer|Überschuss).*€/);
+    await expect(ust.getByRole("row", { name: /^Abschlusszahlung|^Erstattung/ })).toBeVisible();
+    await expect(euer.locator("summary").filter({ hasText: "Betriebseinnahmen" })).toContainText("€");
+    await expect(euer.getByRole("row", { name: /^Gewinn|^Verlust/ })).toBeVisible();
+    // Zugeklappt: die Zeilen sind nicht zu sehen, der Knopf zum Aufklappen schon
+    await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeHidden();
+    await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeHidden();
+    // Mit der Tastatur: Fokus auf die Summe, Enter klappt auf
+    await umsatzsteuer.focus();
+    await page.keyboard.press("Enter");
+    await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeVisible();
+    await expect(ust.getByRole("row", { name: /^Abziehbare Vorsteuer aus Rechnungen/ })).toBeVisible();
+    await euer.locator("summary").filter({ hasText: "Entnahmen und Einlagen" }).click();
+    await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeVisible();
+  });
 });
 
 test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsatzsteuer, und wieder entfernen (#3144)", async () => {
@@ -732,21 +743,6 @@ test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsa
     });
     await sql.end();
   }
-});
-
-test("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeilzeichen (#1253)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const cdp = await page.context().newCDPSession(page);
-  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
-  const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
-  expect(namen.some((n) => n.includes("Betriebseinnahmen"))).toBe(true);
-  expect(namen.filter((n) => n.includes("›"))).toEqual([]);
-});
-
-test("Jahreserklärung: je Erklärung eine Karte in der Reihenfolge der Abgabe, mit Ergebnis und Stand (#1253, #3383)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  await expect(page.locator(".tax-return").getByRole("heading", { level: 2 })).toHaveText(["Umsatzsteuer", "Anlage EÜR", "Einkommensteuer"]);
-  await expect(page.locator(".tax-return-result")).toHaveText([/^(Abschlusszahlung|Erstattung): .*€$/, /^(Gewinn|Verlust): .*€$/, /^(Gewinn|Verlust): .*€$/]);
 });
 
 test("Jahreserklärung: der Status zeigt seine offenen Punkte beim Überfahren, ein Klick hält sie offen (#3383)", async () => {

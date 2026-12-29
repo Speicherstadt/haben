@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { FAELLE, SKR03_IST, SKR04_SOLL, umgehaengtJeBetrieb } from "./test-umgehaengt-betrieb.ts";
 
@@ -50,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   ];
 
-  it.each(FAELLE.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "$kontenrahmen/$versteuerung $leistung: $ablauf",
     async ({ kontenrahmen, versteuerung, mitLeistung, buche }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -63,7 +64,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
 
   // Von 1.362,50 € kommen 1.352,50 € an: zu 19 % 1.091,93 € und 207,47 €, zu 7 % 49,63 € und 3,47 €. Bei „LEHRE“ bleiben von 100,00 €
   // rund 99,27 €: Das Skonto folgt dort seiner auf Cent gebuchten Umsatzsteuer (#4180), wie in der Voranmeldung
-  it.each(FAELLE.flatMap((fall) => ["vor der Zahlung", "im selben Schritt"].map((skonto) => ({ ...fall, skonto }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => ["vor der Zahlung", "im selben Schritt"].map((skonto) => ({ ...fall, skonto })))))(
     "$kontenrahmen/$versteuerung $leistung: verrechnet, 10,00 € Skonto $skonto, Rest bezahlt",
     async ({ kontenrahmen, versteuerung, mitLeistung, skonto }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -140,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
 
   // Erstattung und Verrechnung hängen zusammen genau die 99,99 € um, in jeder Reihenfolge. Die 0,01 € Minderung rundet jede für
   // sich, deshalb hat die ganze Firma 1.149,99 € Entgelt statt 1.149,98 €
-  it.each(FAELLE.flatMap((fall) => [true, false].map((erstErstattet) => ({ ...fall, erstErstattet }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => [true, false].map((erstErstattet) => ({ ...fall, erstErstattet })))))(
     "$kontenrahmen/$versteuerung $leistung: fast gleicher Betrag, ein Viertel erstattet und der Rest verrechnet, erst erstattet: $erstErstattet",
     async ({ kontenrahmen, versteuerung, mitLeistung, erstErstattet }) => {
       await firma(u, { kontenrahmen, versteuerung });

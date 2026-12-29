@@ -64,7 +64,7 @@ Der Grund steht in der Zeile, der Haken ist gesperrt.
 
 ## Skonto
 
-Skonto bietet Haben nur an, wenn die E-Rechnung es in ihren Zahlungsbedingungen angibt (XRechnung, Regel BR-DE-18). Dann steht in der Liste der **Überweisungen** unter dem Lieferanten ein Haken **2,00 % Skonto bis … abziehen**.
+Skonto bietet Haben nur an, wenn die E-Rechnung es in ihren Zahlungsbedingungen angibt (XRechnung, Regel BR-DE-18). Dann steht in der Liste der **Überweisungen** unter dem Lieferanten ein Haken **2,00 % Skonto bis … abziehen**. Fristen über zehn Jahre übergeht Haben.
 
 - **Stufen:** Bei mehreren gilt die höchste, deren Frist am Ausführungsdatum noch läuft; die Frist zählt ab dem Rechnungsdatum.
 - **Kein Haken** ohne Skontoangabe, bei schon teilweise bezahlten Belegen und dort, wo der Bankabgleich kein erhaltenes Skonto buchen kann (§ 13b, Privatanteil, Anlagegut).

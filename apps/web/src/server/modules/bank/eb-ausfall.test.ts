@@ -20,7 +20,7 @@ const ZEITRAUM_ABGELEHNT = {
   message: "Wrong transactions period requested",
   detail: { message: "You can not access transactions more than 90 days in the past." },
 };
-type Fehler = typeof BANK_ANTWORTET_NICHT;
+type Fehler = { code: number; error?: string; message: string };
 const GEKUERZT = "Die Bank gibt Umsätze ab 01.01.2026 nicht heraus, abgerufen sind sie ab 23.07.2026. Fehlende ältere lassen sich als Datei importieren.";
 
 const UMSATZ_IM_MAERZ = {
@@ -172,14 +172,36 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     expect(await abrufstand(id)).toEqual([null, null]);
   });
 
-  it("lehnt die Bank den Zeitraum ab, holt der erste Abruf die letzten 89 Tage und vermerkt das", async () => {
-    const id = await verbinden({ e: "DE75512108001245126199" });
-    fehler.e = [ZEITRAUM_ABGELEHNT];
+  // Den Status zum Code nennt die Doku nicht, gemeldet ist 422
+  it.each([
+    [422, "e", "DE75512108001245126199"],
+    [400, "z", "DE21500500009876543210"],
+  ])("lehnt die Bank den Zeitraum mit %i ab, holt der erste Abruf die letzten 89 Tage und vermerkt das", async (code, uid, iban) => {
+    const id = await verbinden({ [uid]: iban });
+    fehler[uid] = [{ ...ZEITRAUM_ABGELEHNT, code }];
 
     expect(await bank.syncConnection(ACTOR, id, HEUTE)).toMatchObject({ added: 0, error: null });
-    expect(abrufe).toEqual([`e ab ${JAHRESBEGINN}`, `e ab ${RUECKFALL}`]);
+    expect(abrufe).toEqual([`${uid} ab ${JAHRESBEGINN}`, `${uid} ab ${RUECKFALL}`]);
     expect(await abrufstand(id)).toEqual([HEUTE]);
     expect(await hinweise(id)).toEqual({ importe: [GEKUERZT], laeufe: [GEKUERZT] });
+  });
+
+  it.each([
+    [
+      "WRONG_REQUEST_PARAMETERS",
+      { code: 422, error: "WRONG_REQUEST_PARAMETERS", message: "Wrong request parameters provided" },
+      "aa",
+      "DE72300209000106531066",
+    ],
+    // `error` ist laut API-Referenz (ErrorResponse) keine Pflicht
+    ["ohne Fehlercode", { code: 422, message: "Unprocessable Entity" }, "ac", "DE17500105175407324932"],
+  ])("kürzt nicht bei einem anderen 422 (%s): Das Konto hält mit Fehler an", async (_name, antwort, uid, iban) => {
+    const id = await verbinden({ [uid]: iban });
+    fehler[uid] = [antwort];
+
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: HTTP 422: ${antwort.message}`);
+    expect(abrufe).toEqual([`${uid} ab ${JAHRESBEGINN}`]);
+    expect(await abrufstand(id)).toEqual([null]);
   });
 
   it("vermerkt den kürzeren Abruf auch, wenn die Bank den Zeitraum erst nach einem Ausfall ablehnt", async () => {

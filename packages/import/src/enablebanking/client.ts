@@ -10,11 +10,14 @@ export const ENABLE_BANKING_DEFAULT_BASE_URL = "https://api.enablebanking.com";
 export class EnableBankingApiError extends Error {
   /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
+  /** Fehlercode aus dem Feld `error` (ErrorCode, https://enablebanking.com/docs/api/reference/); null, wenn die Antwort keinen nennt */
+  readonly code: string | null;
   readonly path: string;
-  constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
+  constructor(message: string, status: number, path: string, options: { cause?: unknown; code?: string | null } = {}) {
     super(message, options);
     this.name = "EnableBankingApiError";
     this.status = status;
+    this.code = options.code ?? null;
     this.path = path;
   }
 }
@@ -283,22 +286,28 @@ export class EnableBankingClient {
         await this.#sleep(parseRetryAfter(response.headers.get("retry-after"), this.#now()) ?? backoff(attempt));
         continue;
       }
-      throw new EnableBankingApiError(withoutNul(errorText(response.status, text)), response.status, path);
+      const fields = errorFields(text);
+      const code = typeof fields.error === "string" ? fields.error : null;
+      throw new EnableBankingApiError(withoutNul(errorText(response.status, text, fields)), response.status, path, { code });
     }
   }
 }
 
-/** Fehlermeldung aus der Antwort: Enable Banking liefert {message, detail} oder {error, message} */
-function errorText(status: number, body: string): string {
-  let detail = body.slice(0, 300);
+type ErrorFields = { message?: unknown; detail?: unknown; error?: unknown };
+
+/** Felder einer Fehlerantwort (ErrorResponse, https://enablebanking.com/docs/api/reference/#errorresponse); leer, wenn sie kein JSON ist */
+function errorFields(body: string): ErrorFields {
   try {
-    const json = JSON.parse(body) as { message?: unknown; detail?: unknown; error?: unknown };
-    const parts = [json.message, typeof json.detail === "string" ? json.detail : undefined].filter((p): p is string => typeof p === "string" && p !== "");
-    if (parts.length > 0) detail = parts.join(": ");
-    else if (typeof json.error === "string") detail = json.error;
+    return (JSON.parse(body) as ErrorFields | null) ?? {};
   } catch {
-    // kein JSON
+    return {};
   }
+}
+
+/** Fehlermeldung aus der Antwort: `message`, dazu `detail`, wenn es Text ist; sonst der Code oder der Anfang der Antwort */
+function errorText(status: number, body: string, { message, detail: more, error }: ErrorFields): string {
+  const parts = [message, more].filter((p): p is string => typeof p === "string" && p !== "");
+  const detail = parts.length > 0 ? parts.join(": ") : typeof error === "string" ? error : body.slice(0, 300);
   const prefix = status === 401 || status === 403 ? "Zugriff abgelehnt" : status === 429 ? "Zu viele Abrufe" : `HTTP ${status}`;
   return detail ? `${prefix}: ${detail}` : prefix;
 }

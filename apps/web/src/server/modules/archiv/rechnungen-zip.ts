@@ -1,3 +1,4 @@
+import { xmlBytes } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import type { RechnungenAuswahl } from "../../../lib/rechnungsliste.ts";
 import { db, schema } from "../../db/index.ts";
@@ -17,7 +18,7 @@ async function rechnungsdateien(id: string): Promise<ListenDatei[]> {
   const pdf = row && (await generatedPdf(row.pdf, row.sha256));
   return [
     ...(pdf ? [{ endung: "pdf", inhalt: new Uint8Array(pdf) }] : []),
-    ...(row?.xml && row.format !== "zugferd" ? [{ endung: "xml", inhalt: new TextEncoder().encode(row.xml) }] : []),
+    ...(row?.xml && row.format !== "zugferd" ? [{ endung: "xml", inhalt: xmlBytes(row.xml) }] : []),
   ];
 }
 

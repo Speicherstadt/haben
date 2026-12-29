@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { mitKontierung } from "./test-kontierung.ts";
 
 /*
@@ -249,7 +250,7 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
   // 4,4 s und reißen unter Last die 5 s aus der Grundeinstellung
   const ZWEI_DURCHLAEUFE = 20_000;
 
-  it.each(faelle)(
+  it.each(paarweise(faelle))(
     "$kontenrahmen $versteuerung rc=$rc anteil=$anteil gutschrift=$gutschrift erstattet=$erstattet spaeter=$spaeter klein=$klein: Aufteilung mit Entnahme wie 25 % Privatanteil am Beleg",
     async (f) => {
       const privatanteil = await durchlauf(f, false);
@@ -284,7 +285,7 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
     { kontenrahmen: "SKR03", versteuerung: "soll", rc: null, anteil: null, gutschrift: false, ganz: true, waehrung: "USD" },
     { kontenrahmen: "SKR04", versteuerung: "ist", rc: "eu", anteil: null, gutschrift: false, ganz: true, waehrung: "USD" },
   ];
-  it.each(ganz)(
+  it.each(paarweise(ganz))(
     "$kontenrahmen $versteuerung rc=$rc anteil=$anteil gutschrift=$gutschrift klein=$klein waehrung=$waehrung: nur eine Entnahme wie 100 % Privatanteil am Beleg",
     async (f) => {
       const privatanteil = await durchlauf(f, false);

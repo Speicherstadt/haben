@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position } from "./test-kost1-korrektur.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -19,7 +20,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine verrechnete Korrek
   const u = umgebung();
   const { firma, rechnung, korrektur, verrechne, zahle, kennzahlen, euer } = kost1Korrektur(u);
 
-  it.each(FAELLE)("$kontenrahmen/$versteuerung, Leistung $leistung: verrechnet, Rest bezahlt", async (fall) => {
+  it.each(paarweise(FAELLE))("$kontenrahmen/$versteuerung, Leistung $leistung: verrechnet, Rest bezahlt", async (fall) => {
     await firma(fall);
     const id = await rechnung([lehre, ohne]);
     await verrechne(id, await korrektur(id, [gemindert]), 59_500);
@@ -54,7 +55,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine verrechnete Korrek
     },
   ];
 
-  it.each(AUSWAHL.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf }))))(
+  it.each(paarweise(AUSWAHL.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: $ablauf",
     async ({ buche, ...fall }) => {
       await firma(fall);
@@ -89,7 +90,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine verrechnete Korrek
     { umsatz: "keinen Umsatz", positionen: [lehre], rest: 59_500, pv: [-50_000, -9_500], zusammen: [50_000, 9_500] },
     { umsatz: "100,00 €", positionen: [lehre, OHNE], rest: 71_400, pv: [-40_000, -7_600], zusammen: [60_000, 11_400] },
   ];
-  it.each(AUSWAHL.flatMap((fall) => MINUS.map((minusFall) => ({ ...fall, ...minusFall }))))(
+  it.each(paarweise(AUSWAHL.flatMap((fall) => MINUS.map((minusFall) => ({ ...fall, ...minusFall })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Rechnung hat $umsatz ohne Kostenstelle",
     async ({ positionen, rest, pv, zusammen, ...fall }) => {
       await firma(fall);

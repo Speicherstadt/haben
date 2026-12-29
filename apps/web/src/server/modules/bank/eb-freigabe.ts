@@ -7,6 +7,7 @@ import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionReleasedAccount } from "../../db/schema.ts";
+import { bereinigeMeldung } from "../abrufprotokoll/index.ts";
 
 /*
  * Rückleitung der Bank über Enable Banking speichern, auch wenn währenddessen ein zweiter Versuch beginnt (#4117). Solange Haben
@@ -68,11 +69,12 @@ async function speichernOderBeenden<T>(sitzung: Sitzung | null, speichern: () =>
 
 /**
  * Gescheiterter Versuch: Der Grund bleibt an der Verbindung stehen, bis eine Freigabe bei derselben Bank gelingt, und ersetzt
- * den eines früheren Versuchs (#3964). `sitzung`, wenn die Bank freigegeben hat, aber kein Konto, das Haben abrufen kann.
+ * den eines früheren Versuchs (#3964). Gespeichert wird er wie im Abrufprotokoll ohne Zugangsdaten und gekürzt. `sitzung`, wenn die
+ * Bank freigegeben hat, aber kein Konto, das Haben abrufen kann.
  */
 export async function fehlversuchSpeichern(actor: string, z: Zustimmung, message: string, sitzung: Sitzung | null = null) {
   const { ersetzt } = await speichernOderBeenden(sitzung, () =>
-    withActor(actor, (tx) => ergebnisSpeichern(tx, z, sitzung, ["fehler"], { status: "fehler", lastError: message })),
+    withActor(actor, (tx) => ergebnisSpeichern(tx, z, sitzung, ["fehler"], { status: "fehler", lastError: bereinigeMeldung(message) })),
   );
   await zustimmungenBeenden(ersetzt);
   return { connectionId: z.id, ok: false, wahl: false, message };

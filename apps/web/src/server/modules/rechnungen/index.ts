@@ -93,6 +93,7 @@ export {
   sendQuoteReminderMail,
 } from "./invoice-mail.ts";
 export { hatOffeneRechnungen, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
+export { dismissUndelivered, type UndeliveredMail, undeliveredMails, undeliveredMailsOf } from "./undelivered-mail.ts";
 export { mailsForContact, offeneRechnungenMailDraft, sendOffeneRechnungenMail, uebersichtGesendet, uebersichtMailSchema } from "./offene-rechnungen-mail.ts";
 export {
   cancelScheduledMail,

@@ -42,6 +42,7 @@ describe("Ursache eines Mailfehlers für das Server-Log", () => {
       fehler("x", { code: `535 ${password}\nzweite Zeile`, responseCode: password, command: `AUTH ${password}`, serverResponseCode: password }),
       "ohne Kennung (Error)",
     ],
+    ["überlanger Antwortcode des Servers", fehler("x", { serverResponseCode: "A".repeat(1_000_000) }), "ohne Kennung (Error)"],
   ])("%s", (_, error, erwartet) => {
     expect(errorCause(error)).toBe(erwartet);
   });

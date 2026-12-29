@@ -31,7 +31,7 @@ Was im Einzelnen drinliegt, steht unter [Inhalt des Jahresarchivs](exporte-inhal
 
 ## Originale und fehlende Dateien
 
-PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Ausgenommen sind `kasse/kassenbuch.pdf`, `kasse/zaehlprotokolle.pdf` und die PDFs unter `belege/bewirtung/`, die Haben bei jedem Export neu erstellt.
+PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Ausgenommen sind `kasse/kassenbuch.pdf`, `kasse/zaehlprotokolle.pdf` und die PDFs unter `belege/bewirtung/`, die Haben bei jedem Export neu erstellt. Das XML unter `rechnungen/` ist der gespeicherte Text in UTF-8; nennt sein Kopf bei einer [aus einem Fremdsystem übernommenen Rechnung](rechnungen-fremdsystem.md) eine andere Kodierung, gilt das Original im PDF daneben.
 
 - **Belegdatei fehlt** im Speicher oder ihr Inhalt passt nicht mehr zum Hash: Der Export bricht nicht ab. Die Zeile in `belege.csv` trägt dann „FEHLT“, und `FEHLER.txt` nennt den Beleg.
 - **Datei zu einer Kassenzeile fehlt:** Das nennt nur `FEHLER.txt`.

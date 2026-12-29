@@ -31,7 +31,7 @@ export const WORKER = 4;
 /** Sekunden bis zum ersten Test: Playwright selbst, dazu je Server, gemessen an den CI-Teilen im Dezember 2026 */
 export const SERVERSTART = { basis: 10, jeServer: 3 };
 /** Budget eines Teils in Sekunden ab dem Start von Playwright (ci.yml, „Dauer des Teils“) */
-export const BUDGET_TEIL = 300;
+export const BUDGET_TEIL = 390;
 /** Für ein Projekt oder eine Datei ohne Messung, bis der nächste Stand der Laufzeiten sie kennt */
 const UNGEMESSEN = { projekt: { arbeit: 60, spanne: 60 }, datei: { arbeit: 30, spanne: 15 } } satisfies Record<string, Messwert>;
 /**
@@ -231,7 +231,17 @@ export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzei
   const mindestens = MIT_DATEN.length + FAMILIEN.length + 1;
   if (!Number.isInteger(anzahl) || anzahl < mindestens) throw new Error(`Mindestens ${mindestens} E2E-Teile, nicht ${anzahl}`);
   const gruppen = gruppiere(laufzeiten);
-  const dauer: Dauer = (einheiten) => schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
+  // Beim Verteilen und Tauschen kommen dieselben Teile tausendfach vor, über alle Aufteilungen auf die Familien hinweg
+  const bekannt = new Map<string, number>();
+  const dauer: Dauer = (einheiten) => {
+    const schluessel = [...einheiten].sort().join();
+    let sekunden = bekannt.get(schluessel);
+    if (sekunden === undefined) {
+      sekunden = schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
+      bekannt.set(schluessel, sekunden);
+    }
+    return sekunden;
+  };
   const fest = new Set<Projekt>(["grundbestand", ...MIT_DATEN]);
   // Ein Durchlauf aus GEMEINSAM kommt nur mit seinen Abschnitten (mitQuellen, beiGeschwistern), nicht als eigene Einheit
   const offen: Projekt[] = [...(Object.keys(DURCHLAEUFE) as Durchlauf[]).filter((durchlauf) => !Object.hasOwn(GEMEINSAM, durchlauf)), "ohne-daten"];

@@ -23,6 +23,8 @@ Mehr dazu: [Sammelkontakt und erhaltene Gutschrift](rechnungen-fremdsystem-kunde
 
 Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-buchungen.md#buchungen)).
 
+**XML herunterladen** gibt das XML der E-Rechnung in UTF-8 aus, auch wenn das Original anders kodiert ist; die Angabe im Kopf passt dazu. Das PDF bleibt unverändert.
+
 ### Angaben prüfen
 
 Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistungszeitraum, Steuer je Satz und den Kunden vor; sonst trägst du die Angaben ein.

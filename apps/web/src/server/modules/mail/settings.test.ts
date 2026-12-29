@@ -72,10 +72,14 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
   });
 
   it("speichert das Client Secret nur verschlüsselt, auch nicht im Audit-Log", async () => {
+    await mail.saveMailSettings(actor, { ...smtp, bounceCheck: true });
+    expect((await row()).bounce_check).toBe(true);
     await mail.saveMailSettings(actor, graph);
     const stored = await row();
     expect(stored.transport).toBe("graph");
     expect(stored.host).toBeNull();
+    // Microsoft 365 hat keinen IMAP-Zugang, die Suche nach Zustellberichten geht mit dem Wechsel aus (#4222)
+    expect(stored.bounce_check).toBe(false);
     expect(stored.graph_tenant_id).toBe(GUID);
     expect(Buffer.from(stored.ciphertext).toString("utf8")).not.toContain(SECRET);
     expect(crypto.decrypt(stored.ciphertext).toString("utf8")).toBe(SECRET);

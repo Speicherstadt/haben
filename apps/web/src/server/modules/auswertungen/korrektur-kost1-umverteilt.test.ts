@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -78,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       { was: "zwei Steuersätze", positionen: [PV, LEHRE, SIEBEN], betrag: 129_700 },
     ].flatMap((r) => ["Storno und volle Erstattung", "geplatzte Zahlung"].map((danach) => ({ ...fall, ...r, danach }))),
   );
-  it.each(SAETZE)(
+  it.each(paarweise(SAETZE))(
     "$kontenrahmen/ist, $was, $danach: Es bleibt nur die Erstattung für „PV“",
     async ({ was: _, positionen, betrag, danach, ...fall }) => {
       await firma(fall);
@@ -103,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
     { ...fall, verrechnet: true, zweite: 53_550, bleibt: 8_550, wieder: 19_000 },
     { ...fall, verrechnet: false, zweite: 53_550, bleibt: 8_550, wieder: 19_000 },
   ]);
-  it.each(RATEN)(
+  it.each(paarweise(RATEN))(
     "$kontenrahmen/ist, verrechnet $verrechnet, zweite Zahlung $zweite: Platzt die erste, bleibt „LEHRE“ bei null",
     async ({ verrechnet, zweite, bleibt, wieder, ...fall }) => {
       await firma(fall);

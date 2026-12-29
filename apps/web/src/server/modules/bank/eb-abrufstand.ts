@@ -33,7 +33,8 @@ export function uebrigeScheitern(stand: Abrufstand, accounts: readonly BankConne
 /**
  * Schreibt den Stand des Abrufs je Konto in die Liste, wie sie jetzt gespeichert ist: Wählt die Person während des Abrufs
  * die Konten (#2168) oder übernimmt ein anderer Zugang eins, bleibt das erhalten. Der Fehler des vorigen Abrufs entfällt. Läuft
- * die Zustimmung dabei ab, gehen auch ihre Vormerkungen (#1394).
+ * die Zustimmung dabei ab, gehen auch ihre Vormerkungen (#1394). Die Meldung bleibt an der Verbindung und im Audit-Log stehen,
+ * deshalb wie im Abrufprotokoll ohne Zugangsdaten und gekürzt.
  */
 export async function abrufstandSchreiben(actor: string, id: string, stand: Abrufstand, values: Partial<typeof schema.bankConnections.$inferInsert>) {
   await withActor(actor, async (tx) => {
@@ -42,7 +43,11 @@ export async function abrufstandSchreiben(actor: string, id: string, stand: Abru
     if (!jetzt) return;
     await tx
       .update(schema.bankConnections)
-      .set({ ...values, accounts: jetzt.accounts.map(({ lastError: _voriger, ...a }) => ({ ...a, ...stand.get(a.uid) })) })
+      .set({
+        ...values,
+        lastError: values.lastError && bereinigeMeldung(values.lastError),
+        accounts: jetzt.accounts.map(({ lastError: _voriger, ...a }) => ({ ...a, ...stand.get(a.uid) })),
+      })
       .where(where);
     await verwaisteVormerkungenLoeschen(tx);
   });

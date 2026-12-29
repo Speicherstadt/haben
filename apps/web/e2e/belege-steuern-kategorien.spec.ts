@@ -10,6 +10,7 @@ import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { belegLoeschen, bestaetigen, durchlaufSeite, ohneAxeVerstoesse, trefferliste, ueberSchnellsuche } from "./einrichtung.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { kategorieName, waehleKategorie } from "./kategorie.ts";
+import { kombinationen } from "./nacht.ts";
 import { optionList } from "./pick-option.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung } from "./warten.ts";
 
@@ -256,7 +257,8 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
         await warteAufHydrierung(page);
         await expect(privat).toHaveValue("42,87");
         await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
-        for (const width of [1280, 375]) {
+        // Im Pull Request hell am Desktop und dunkel am Handy, nachts alle vier (nacht.ts)
+        for (const width of kombinationen([1280, 375], (w) => w === (modus === "hell" ? 1280 : 375))) {
           await page.setViewportSize({ width, height: 900 });
           // Am Handy steht die Zeile im Blatt der Position (#1975)
           const handy = width < 640;

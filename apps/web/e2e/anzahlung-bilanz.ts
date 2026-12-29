@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { currentDay, currentYear } from "./daten.ts";
 import { axeVerstoesse, bestaetigen, editorMenue, faktenZeigen, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { NACHT } from "./nacht.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
@@ -117,7 +118,7 @@ async function korrekturZeilen(page: Page, schluss: Invoice) {
 }
 
 /** #3229: Am Desktop per Tastatur, am Handy über die sichtbaren Schaltflächen; `entwurfPruefen` prüft den Entwurf danach. */
-async function korrekturWeg(page: Page, schluss: Invoice, tastatur: boolean, rest: boolean, entwurfPruefen = true) {
+async function korrekturWeg(page: Page, schluss: Invoice, tastatur: boolean, rest: boolean, entwurfPruefen = true, nurDialog = false) {
   await gehe(page, schluss.path);
   const pfeil = page.getByRole("button", { name: "Weitere Korrekturmöglichkeiten" });
   const punkt = page.getByRole("menuitem", { name: rest ? /Gesamten Restbetrag korrigieren/ : "Positionen auswählen" });
@@ -135,6 +136,11 @@ async function korrekturWeg(page: Page, schluss: Invoice, tastatur: boolean, res
     await expect(dialog.getByRole("checkbox")).toHaveCount(3);
     await expect(dialog.getByRole("checkbox").last()).toHaveAccessibleName(/^3\.1\. Abnahme/);
     expect(await axeVerstoesse(page)).toEqual([]);
+    if (nurDialog) {
+      await dialog.getByRole("button", { name: "Abbrechen" }).click();
+      await expect(dialog).toHaveCount(0);
+      return;
+    }
     for (const name of ["Umsetzung", "Abnahme"]) {
       const zeile = dialog.getByRole("checkbox", { name });
       if (tastatur) await zeile.press("Space");
@@ -177,10 +183,11 @@ async function auswahlPruefen(page: Page, schluss: Invoice) {
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 812 });
       for (const modus of ["hell", "dunkel"]) {
-        // Vom Modus hängt nur axe im Dialog ab; dunkel wiederholt Rest und Speichern nicht
+        // Vom Modus hängt nur axe im Dialog ab; dunkel wiederholt Rest und Speichern nicht, im Pull Request auch keinen Entwurf
+        // (nacht.ts)
         const hell = modus === "hell";
         await page.evaluate((wert) => localStorage.setItem("haben-modus", wert), modus);
-        await korrekturWeg(page, schluss, width === 1280, false, hell);
+        await korrekturWeg(page, schluss, width === 1280, false, hell, !hell && !NACHT);
         await expect(page.locator("html")).toHaveAttribute("data-mode", hell ? "light" : "dark");
         if (hell) await korrekturWeg(page, schluss, width === 1280, true);
       }

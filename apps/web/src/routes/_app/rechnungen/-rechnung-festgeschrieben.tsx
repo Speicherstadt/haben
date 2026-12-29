@@ -6,6 +6,7 @@ import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx
 import { MailVerlauf } from "../../../components/MailVerlauf.tsx";
 import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
+import { UndeliveredMails } from "../../../components/UndeliveredMails.tsx";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { type Notice, useAction } from "../../../lib/use-action.ts";
@@ -85,7 +86,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
               setMailing(null);
               focusOpenMail();
             }}
-            onCancelled={setMailNotice}
+            onNotice={setMailNotice}
           />
 
           <Ratenzahlung
@@ -144,7 +145,7 @@ function MailKarte({
   onSend,
   onDone,
   onCancel,
-  onCancelled,
+  onNotice,
 }: {
   data: Detail;
   inhaber: boolean;
@@ -154,13 +155,15 @@ function MailKarte({
   onSend: () => void;
   onDone: (message: string) => void;
   onCancel: () => void;
-  onCancelled: (notice: Notice) => void;
+  onNotice: (notice: Notice) => void;
 }) {
   const { invoice, scheduledMail } = data;
+  const titel = (m: { kind: string }) => (m.kind === "rechnung" ? titleOf(invoice) : m.kind === "mahnung" ? "Mahnung" : "Ratenzahlung");
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
-      <MailVerlauf mails={data.mails} titel={(m) => (m.kind === "rechnung" ? titleOf(invoice) : m.kind === "mahnung" ? "Mahnung" : "Ratenzahlung")} />
+      <UndeliveredMails kind="rechnung" id={invoice.id} mails={data.undelivered} titel={titel} readOnly={!inhaber} onDismissed={onNotice} />
+      <MailVerlauf mails={data.mails} titel={titel} />
       <NoticeBanner notice={notice} />
       {scheduledMail && !formOffen && (
         <ScheduledMailEntry
@@ -170,7 +173,7 @@ function MailKarte({
           readOnly={!inhaber}
           primary={primaer}
           onEdit={onSend}
-          onCancelled={onCancelled}
+          onCancelled={onNotice}
         />
       )}
       {!inhaber ? null : formOffen ? (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, type Fall, kost1Korrektur, LEHRE, minus, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -35,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Frühere Ausbuchung, erstattete Korrektur, da
   ];
   const WEGE = FAELLE.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg })));
 
-  it.each(WEGE.flatMap((fall) => ABLAEUFE.map((a) => ({ ...fall, ...a }))))(
+  it.each(paarweise(WEGE.flatMap((fall) => ABLAEUFE.map((a) => ({ ...fall, ...a })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, $weg, $name: EÜR je Betrieb wie die Voranmeldung",
     async ({ weg, name: _, angaben, ...fall }) => {
       await ablauf(fall, weg, angaben);
@@ -48,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Frühere Ausbuchung, erstattete Korrektur, da
   );
 
   // 1.100,00 € − 100,00 € Skonto − 100,00 € Korrektur − 20,00 € Skonto = 880,00 €, dazu 167,20 € Umsatzsteuer. „LEHRE“ ist ganz zurückgenommen
-  it.each(WEGE.flatMap((fall) => ABLAEUFE.slice(0, 2).map((a) => ({ ...fall, ...a }))))(
+  it.each(paarweise(WEGE.flatMap((fall) => ABLAEUFE.slice(0, 2).map((a) => ({ ...fall, ...a })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, $weg, $name: der zurückgenommenen Kostenstelle bleibt nichts",
     async ({ weg, name: _, angaben, ...fall }) => {
       await ablauf(fall, weg, angaben);

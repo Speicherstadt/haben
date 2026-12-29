@@ -150,8 +150,8 @@ describe.skipIf(!testDatabaseUrl || !cert)("Vorgegebener SMTP-Zugang (TLS, Postg
   });
   it("überstimmt einen vorhandenen Zugang und schützt ihn vor Überschreiben und Löschen", async () => {
     await sql`delete from mail_settings`;
-    await sql`insert into mail_settings (host,port,secure,username,ciphertext,from_address,reminder_to,imap_host)
-    values('alt.example',465,true,'alt',${Buffer.from("alt")},'alt@example.org','alt@firma.example','fremd.example')`;
+    await sql`insert into mail_settings (host,port,secure,username,ciphertext,from_address,reminder_to,imap_host,bounce_check)
+    values('alt.example',465,true,'alt',${Buffer.from("alt")},'alt@example.org','alt@firma.example','fremd.example',true)`;
     await expect(mail.deleteMailSettings(actor)).rejects.toThrow("Konfiguration");
     await expect(
       mail.saveMailSettings(actor, {
@@ -170,7 +170,8 @@ describe.skipIf(!testDatabaseUrl || !cert)("Vorgegebener SMTP-Zugang (TLS, Postg
     const test = await simpleParser(messages.at(-1)!);
     expect(test.from?.value).toEqual([{ address, name: "Rechnung" }]);
     expect(test.to).toMatchObject({ value: [{ address: "alt@firma.example" }] });
-    expect(await mail.loadMailSettings()).toMatchObject({ imapHost: "" });
+    // Das Postfach gehört dem Betreiber: keine Ablage und keine Suche nach Zustellberichten (#4222)
+    expect(await mail.loadMailSettings()).toMatchObject({ imapHost: "", bounceCheck: false });
     expect(await sql`select host,imap_host from mail_settings`).toEqual([{ host: "alt.example", imap_host: "fremd.example" }]);
   });
   describe("schreibt die Ursache ins Server-Log, nicht in Oberfläche und Protokoll", () => {

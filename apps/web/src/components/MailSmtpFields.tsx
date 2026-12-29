@@ -1,4 +1,6 @@
 import type { getMailSettings } from "../server/functions/mail.ts";
+import { formatDateTime } from "../lib/format.ts";
+import { ErrorBanner } from "./ErrorBanner.tsx";
 import { Field } from "./Field.tsx";
 
 type Data = Awaited<ReturnType<typeof getMailSettings>>;
@@ -6,15 +8,48 @@ type Data = Awaited<ReturnType<typeof getMailSettings>>;
 /** Server, Port und Verschlüsselung; der Port bleibt Text, solange er im Feld steht */
 export type SmtpServer = { host: string; port: string; secure: boolean };
 
+/** Suche nach Zustellberichten im selben Postfach (#4222), ab Werk aus, mit dem Stand des stündlichen Laufs */
+function BounceCheck({ enabled, status }: { enabled: boolean; status: Data["bounceCheck"] }) {
+  return (
+    <>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input type="checkbox" name="bounceCheck" defaultChecked={enabled} aria-describedby="bounce-check-hint" />
+          Unzustellbare Rechnungen, Angebote und Mahnungen melden
+        </label>
+        <span id="bounce-check-hint" className="field-hint">
+          Kommt eine E-Mail nicht an, steht das am Beleg und unter „Zu erledigen“. Haben sucht dafür stündlich im Posteingang nach Zustellberichten, den
+          automatischen Antworten der Mailserver, und ändert dort nichts.
+          <span style={{ display: "block" }}>
+            <strong>Keine Meldung heißt nicht, dass die E-Mail angekommen ist:</strong> Nicht jeder Mailserver schickt einen Bericht.
+          </span>
+          {enabled && (
+            <span style={{ display: "block" }}>
+              {status?.checkedAt ? `Zuletzt durchgesehen: ${formatDateTime(status.checkedAt)}.` : "Noch nicht durchgesehen."}
+            </span>
+          )}
+        </span>
+      </div>
+      {status?.lastError && (
+        <ErrorBanner title="Suche nach Zustellberichten" detail={status.lastError}>
+          Bis sie gelingt, meldet Haben keine unzustellbaren E-Mails. Prüfe IMAP-Server, Benutzername und Passwort.
+        </ErrorBanner>
+      )}
+    </>
+  );
+}
+
 /** Felder für den Versand über SMTP: Anbieter als Vorlage, Server und Anmeldung */
 export function MailSmtpFields({
   stored,
   presets,
+  bounceCheck,
   server,
   set,
 }: {
   stored: Data["settings"];
   presets: Data["presets"];
+  bounceCheck: Data["bounceCheck"];
   server: SmtpServer;
   set: (patch: Partial<SmtpServer>) => void;
 }) {
@@ -92,6 +127,7 @@ export function MailSmtpFields({
           {(control) => <input {...control} name="imapHost" defaultValue={stored?.imapHost ?? ""} />}
         </Field>
       </div>
+      <BounceCheck enabled={stored?.bounceCheck ?? false} status={bounceCheck} />
     </>
   );
 }

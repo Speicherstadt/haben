@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, type Fall, kost1Korrektur, LEHRE, minus, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -37,7 +38,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur auf einen neuen Satz erstattet, zum
   );
 
   // Rechnung 1.201,90 €, Korrektur −120,00 €, 2 % Skonto auf 1.081,90 € sind 21,64 €
-  it.each(IST.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg }))))(
+  it.each(paarweise(IST.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg })))))(
     "$kontenrahmen/Ist, Leistung $leistung, $weg: 2 % Skonto machen den Umsatz von „LEHRE“ (10,00 €) nicht negativ",
     async ({ weg, ...fall }) => {
       await ablauf(fall, weg, { ...LEHRE, netto: 1_000 }, 2_164, "skonto");

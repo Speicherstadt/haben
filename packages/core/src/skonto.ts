@@ -29,7 +29,8 @@ export function parseSkontoTerms(paymentTerms: string): SkontoTerm[] {
     .flatMap((m) => {
       if (!m) return [];
       const percent = Number(m[2]) * 100 + Number(m[3]);
-      if (percent === 0) return [];
+      // Länger als zehn Jahre läuft keine Skontofrist
+      if (percent === 0 || Number(m[1]) > 3650) return [];
       // Betrag ohne Punkt gelesen ist der Betrag in Cent: 100.00 → 10000
       const base = m[4] === undefined ? undefined : Number(`${m[4]}${m[5]}`);
       return [{ days: Number(m[1]), percent, ...(base === undefined ? {} : { base }) }];
