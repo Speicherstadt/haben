@@ -65,7 +65,7 @@ Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es n
     - **In dieser Stunde:** **Jetzt abrufen**. Haben versucht es auch selbst beim nächsten stündlichen Lauf noch einmal, danach erst am nächsten Tag.
     - **Später, solange die Meldung kommt:** unter **Einstellungen › Bank** **⋯ › Neu anmelden**, damit beginnt die Stunde neu.
     - **Nennt das Abrufprotokoll einen späteren Beginn:** die fehlenden Tage als Datei importieren, wie im nächsten Punkt.
-- **„HTTP 422“, oder die Meldung bleibt:** Meist lehnt die Bank den Zeitraum ab („Wrong transactions period requested“), etwa weil er zu lang ist. Nur die fehlenden Tage exportieren und als Datei importieren; meldet Haben ausgelassene Buchungen, **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
+- **„HTTP 422“, oder die Meldung bleibt:** Meist lehnt die Bank den Zeitraum ab („Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus“), etwa weil er zu lang ist. Nur die fehlenden Tage exportieren und als Datei importieren; meldet Haben ausgelassene Buchungen, **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
 
 ### „Negativer Betrag … bei einem Eingang“, nur ein Konto steht
 
@@ -79,6 +79,7 @@ Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein
 | Status | Was du tust |
 | --- | --- |
 | Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. War es der erste Abruf eines Kontos, wie oben bei „HTTP 408“. |
+| „HTTP 429“ in der Meldung | [Etwa sechs Stunden warten](https://enablebanking.com/docs/faq/#why-am-i-getting-429-response-code-are-there-rate-limits-for-the-api): Viele Banken erlauben nur vier Abrufe am Tag. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. |
 
