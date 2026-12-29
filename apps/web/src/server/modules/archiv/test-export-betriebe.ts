@@ -73,7 +73,8 @@ export function kostenstellenAbschnitt(files: Archiv) {
 
 /** Der Betrieb einer KOST1 aus der Liste; ohne Kennung oder ohne Betrieb die Zeile ohne Kennung */
 export function betriebDerKennung(files: Archiv, kennung: string) {
-  const liste = new Map(zeilen(files["stammdaten/kostenstellen.csv"]).map((z) => [z.Kennung!, z["Betrieb oder Sphäre"]!]));
+  const kost1 = zeilen(files["stammdaten/kostenstellen.csv"]).filter((z) => z.Feld === "KOST1");
+  const liste = new Map(kost1.map((z) => [z.Kennung!, z["Betrieb oder Sphäre"]!]));
   return liste.get(kennung) || liste.get("");
 }
 
