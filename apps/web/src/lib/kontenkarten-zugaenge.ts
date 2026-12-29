@@ -81,7 +81,7 @@ function bankZugaenge(weg: Pick<KontoZugang, "art" | "weg">, verbindungen: reado
       bankAccountId: a.bankAccountId,
       verbindungId: v.id,
       // Ein gescheiterter planmäßiger Lauf setzt den Zeitpunkt auch; dann zählt an jedem Konto der letzte Import
-      lastSyncAt: versuchtWieder && !v.lastError && !a.lastError ? v.lastSyncAt : null,
+      lastSyncAt: versuchtWieder && !v.lastError ? v.lastSyncAt : null,
       fehler: kartenFehler(v, a.lastError, imKonflikt.has(a.bankAccountId)),
       freigabe: v.status === "tan",
       versuchtWieder,

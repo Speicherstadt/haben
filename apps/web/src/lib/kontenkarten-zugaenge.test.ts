@@ -105,9 +105,10 @@ describe.each([
     ]);
   });
 
-  it("den Zeitpunkt der Verbindung nennt nur ein Konto ohne Fehler an einem gültigen Zugang", () => {
+  it("der Zeitpunkt der Verbindung zählt nur nach einem gelungenen Lauf an einem gültigen Zugang", () => {
     const zeitpunkt = (teil: Parameters<typeof zugang>[0]) => zugang(teil).map((z) => z.lastSyncAt);
-    expect(zeitpunkt({ accounts: [konto("k1"), konto("k2", "HTTP 503")] })).toEqual([GEHOLT, null]);
+    expect(zeitpunkt({})).toEqual([GEHOLT, GEHOLT]);
+    expect(zeitpunkt({ lastError: "HTTP 503", accounts: [konto("k1"), konto("k2", "HTTP 503")] })).toEqual([null, null]);
     expect(zeitpunkt({ status: "fehler" })).toEqual([null, null]);
     expect(zeitpunkt({ status: "tan" })).toEqual([null, null]);
   });
