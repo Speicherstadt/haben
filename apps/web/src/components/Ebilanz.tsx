@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { CompanyField } from "../lib/company-fields.ts";
 import { ELSTER_KIND_LABEL, elsterNotice } from "../lib/elster.ts";
 import { useAction } from "../lib/use-action.ts";
@@ -78,24 +78,8 @@ export function Ebilanz({
           Eine Überleitung von der Handels- zur Steuerbilanz rechnet Haben nicht: Gesendet wird, was gebucht ist. Nur die Anlagen gehen mit ihren steuerlichen
           Werten hinein, also mit Investitionsabzugsbetrag und Sonder-AfA nach § 7g EStG aus dem steuerlichen Abschreibungsplan.
         </p>
-        {ebilanz.issues.length > 0 && (
-          <ul className="stack" style={{ gap: 4 }} aria-label="Offene Punkte der E-Bilanz">
-            {ebilanz.issues.map((i) => (
-              <li key={i.text}>
-                {i.text}
-                {i.companyData && (
-                  <>
-                    {" "}
-                    <Link to="/einstellungen" search={{ bereich: "firma", ...(i.feld && { feld: i.feld }) }}>
-                      Zu den Firmendaten
-                    </Link>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {ebilanz.history.length > 0 && <Verlauf history={ebilanz.history} />}
+        <OffenePunkte label="Offene Punkte der E-Bilanz" issues={ebilanz.issues} />
+        {ebilanz.history.length > 0 && <Verlauf label="Verlauf der E-Bilanz" history={ebilanz.history} />}
       </section>
       <div className="stack">
         <UebermittlungKlaeren unklar={setup.unklar} />
@@ -126,10 +110,42 @@ export function Ebilanz({
           />
         )}
         {!ebilanz.sent && !setup.unklar && (
-          <EbilanzVermerk year={year} stichtag={stichtag} vermerk={ebilanz.vermerk} closed={closed} offenAnfangs={!setup.herstellerIdConfigured} />
+          <AussenVermerk
+            art="ebilanz"
+            year={year}
+            stichtag={stichtag}
+            vermerk={ebilanz.vermerk}
+            sperrgrund={closed ? null : `Vermerken geht erst, wenn ${year} abgeschlossen ist.`}
+            offenAnfangs={!setup.herstellerIdConfigured}
+          >
+            Hat die Steuerberatung die E-Bilanz {year} übermittelt, etwa über DATEV, hältst du das hier mit dem Tag fest. Die Frist ist damit erledigt, und der
+            Ablauf geht weiter zum Hinterlegen.
+          </AussenVermerk>
         )}
       </div>
     </div>
+  );
+}
+
+/** Was gegen die Übermittlung spricht oder zu beachten ist, bei fehlenden Firmendaten mit dem Weg dorthin */
+export function OffenePunkte({ label, issues }: { label: string; issues: EbilanzData["issues"] }) {
+  if (issues.length === 0) return null;
+  return (
+    <ul className="stack" style={{ gap: 4 }} aria-label={label}>
+      {issues.map((i) => (
+        <li key={i.text}>
+          {i.text}
+          {i.companyData && (
+            <>
+              {" "}
+              <Link to="/einstellungen" search={{ bereich: "firma", ...(i.feld && { feld: i.feld }) }}>
+                Zu den Firmendaten
+              </Link>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -137,39 +153,44 @@ export function Ebilanz({
  * Außerhalb von Haben übermittelt: vermerkt als Karte, sonst zugeklappt „Schon anders übermittelt?“ wie der Abgabevermerk der
  * Jahreserklärungen. Ohne eigene Hersteller-ID kann Haben nicht senden; dann steht der Abschnitt anfangs offen (DESIGN.md).
  */
-function EbilanzVermerk({
+export function AussenVermerk({
+  art,
   year,
   stichtag,
   vermerk,
-  closed,
+  sperrgrund = null,
   offenAnfangs,
+  children,
 }: {
+  art: "ebilanz" | "eroeffnungsbilanz";
   year: number;
   stichtag: string;
   vermerk: AbschlussVermerkStand | null;
-  closed: boolean;
+  /** Warum noch kein Vermerk geht, als Satz statt des Knopfs */
+  sperrgrund?: string | null;
   offenAnfangs: boolean;
+  /** Wofür der Vermerk da ist, solange es keinen gibt */
+  children: ReactNode;
 }) {
   // Nach dem Zurücknehmen steht die Meldung im Abschnitt, zugeklappt sähe sie niemand: Mit Vermerk ist er schon offen
   const [offen, setOffen] = useState(offenAnfangs || vermerk !== null);
   const aktion = useAction();
   const karte = (
     // Benannt nach der Überschrift: Ein Name mit „E-Bilanz <Jahr>“ träfe auch die Suche nach dem Abschnitt der E-Bilanz
-    <section className="card" aria-labelledby="ebilanz-vermerk-heading">
-      <h3 id="ebilanz-vermerk-heading" style={{ margin: 0 }}>
-        Außerhalb von Haben übermittelt
+    <section className="card" aria-labelledby={`${art}-vermerk-heading`}>
+      <h3 id={`${art}-vermerk-heading`} style={{ margin: 0 }}>
+        {art === "ebilanz" ? "Außerhalb von Haben übermittelt" : "Eröffnungsbilanz außerhalb von Haben übermittelt"}
       </h3>
       {!vermerk && (
         <p className="small muted" style={{ margin: 0 }}>
-          Hat die Steuerberatung die E-Bilanz {year} übermittelt, etwa über DATEV, hältst du das hier mit dem Tag fest. Die Frist ist damit erledigt, und der
-          Ablauf geht weiter zum Hinterlegen.
+          {children}
         </p>
       )}
-      {closed || vermerk ? (
-        <AbschlussVermerk art="ebilanz" year={year} stichtag={stichtag} vermerk={vermerk} aktion={aktion} />
+      {sperrgrund === null || vermerk ? (
+        <AbschlussVermerk art={art} year={year} stichtag={stichtag} vermerk={vermerk} aktion={aktion} />
       ) : (
         <p className="small" style={{ margin: 0 }}>
-          Vermerken geht erst, wenn {year} abgeschlossen ist.
+          {sperrgrund}
         </p>
       )}
     </section>
@@ -177,7 +198,7 @@ function EbilanzVermerk({
   if (vermerk) return karte;
   return (
     <EinklappAbschnitt
-      id="ebilanz-vermerk"
+      id={`${art}-vermerk`}
       titel="Schon anders übermittelt?"
       kurz="Übermittlung außerhalb von Haben vermerken"
       offen={offen}
@@ -189,10 +210,10 @@ function EbilanzVermerk({
 }
 
 /** Jeder Versuch mit Art, Ergebnis, Zeit und Ticket, das Protokoll unter der Art */
-function Verlauf({ history }: { history: EbilanzEntry[] }) {
+export function Verlauf({ label, history }: { label: string; history: EbilanzEntry[] }) {
   return (
     <HistoryList
-      label="Verlauf der E-Bilanz"
+      label={label}
       entries={history.map((entry) => ({
         id: entry.id,
         title: ELSTER_KIND_LABEL[entry.kind],

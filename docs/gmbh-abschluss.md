@@ -21,6 +21,8 @@ Nach dem Abschluss verlinkt dieser Hinweis auf den nächsten Schritt auch die [A
 4. **[E-Bilanz senden](gmbh-abschluss-ebilanz.md)** oder als [außerhalb von Haben übermittelt](gmbh-abschluss-ebilanz.md#e-bilanz-außerhalb-von-haben-übermittelt) vermerken.
 5. **[Hinterlegen](gmbh-abschluss-hinterlegung.md)** beim Unternehmensregister und [vermerken](gmbh-abschluss-hinterlegung.md#hinterlegung-vermerken).
 
+Im Jahr der Gründung geht außerdem die [Eröffnungsbilanz](gmbh.md#stammkapital-und-eröffnungsbilanz) an das Finanzamt, auch schon vor dem Abschluss.
+
 ## Wobei brauchst du Hilfe?
 
 <div class="grid cards" markdown>

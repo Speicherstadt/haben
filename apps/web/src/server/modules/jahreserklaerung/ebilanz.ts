@@ -2,6 +2,7 @@ import { einzelBilanzgewinn } from "./bilanzgewinn.ts";
 import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import {
   anlagenspiegelZeile,
+  type Bargruendung,
   depreciationAccount,
   ebilanzPosition,
   ebilanzZuordnung,
@@ -72,9 +73,9 @@ export interface EbilanzDaten {
   taxonomie: EbilanzTaxonomie;
   werte: Record<string, Cents>;
   /** Kontennachweis: Saldo je Konto auf seiner Position */
-  konten: EbilanzKontensaldo[];
+  konten: readonly EbilanzKontensaldo[];
   bvv: { eigenkapitalVorjahr: Cents; ausschuettungen: Cents; einlagen: Cents };
-  anlagen: AnlagenspiegelZeile[];
+  anlagen: readonly AnlagenspiegelZeile[];
 }
 
 const EIGENKAPITAL = "bs.eqLiab.equity.";
@@ -206,7 +207,15 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
   };
 }
 
-function xmlFor(year: number, company: Company, daten: EbilanzDaten, test: boolean, herstellerId: string, erstellt: string, berichtigt = false): string {
+export function xmlFor(
+  year: number,
+  company: Company,
+  daten: EbilanzDaten & { eroeffnung?: boolean },
+  test: boolean,
+  herstellerId: string,
+  erstellt: string,
+  berichtigt = false,
+): string {
   return buildEbilanzXml({
     year,
     steuernummer13: toElsterSteuernummer(company.steuernummer, company.bundesland!),
@@ -220,7 +229,8 @@ function xmlFor(year: number, company: Company, daten: EbilanzDaten, test: boole
   });
 }
 
-export async function ebilanzSubmissions(year: number) {
+/** Prüfungen, Tests und Sendungen eines Jahres, neueste zuerst; die Eröffnungsbilanz hat einen eigenen Verlauf */
+export async function ebilanzSubmissions(year: number, form: "ebilanz" | "eroeffnungsbilanz" = "ebilanz") {
   return (
     db
       .select({
@@ -229,6 +239,8 @@ export async function ebilanzSubmissions(year: number) {
         ok: schema.annualSubmissions.ok,
         aktuell: abgabeNichtErsetzt,
         iabStand: sql<string | null>`${schema.annualSubmissions.figures}->>'iabStand'`,
+        /** Nur Eröffnungsbilanz: Stammkapital und eingeforderter Teil */
+        gruendung: sql<Bargruendung | null>`case when ${schema.annualSubmissions.form} = 'eroeffnungsbilanz' then ${schema.annualSubmissions.figures}->'gruendung' end`,
         correctsId: schema.annualSubmissions.correctsId,
         code: schema.annualSubmissions.code,
         message: schema.annualSubmissions.message,
@@ -241,7 +253,7 @@ export async function ebilanzSubmissions(year: number) {
       // bleibt, damit später ergänzte Arten nicht im Verlauf der E-Bilanz auftauchen; er verengt den Typ nicht.
       .where(
         and(
-          eq(schema.annualSubmissions.form, "ebilanz"),
+          eq(schema.annualSubmissions.form, form),
           eq(schema.annualSubmissions.year, year),
           inArray(schema.annualSubmissions.kind, ["validate", "test", "send"]),
         ),
@@ -269,14 +281,9 @@ export async function ebilanzOverview(year: number, today: string) {
   };
 }
 
-/**
- * Alles, was gegen die Übermittlung spricht: Firmendaten, offene Punkte des Abschlusses, Konten ohne Position und
- * Widersprüche, die erst der Baustein findet (Anlagenspiegel gegen Bilanz, Betriebsvermögensvergleich gegen GuV).
- */
-async function ebilanzIssues(year: number, today: string, company: Company, rahmen?: { taxonomie: EbilanzTaxonomie }): Promise<EbilanzHinweis[]> {
-  const abschluss = await jahresabschluss(year, today);
-  const { taxonomie } = rahmen ?? (await ebilanzRahmen(year, company));
-  const base: EbilanzHinweis[] = [
+/** Was jede E-Bilanz des Jahres braucht, auch die Eröffnungsbilanz: Firmendaten und ein ERiC mit der Taxonomie */
+export function ebilanzVoraussetzungen(year: number, company: Company, taxonomie: EbilanzTaxonomie): EbilanzHinweis[] {
+  return [
     ...companyIssuesWithField(company).map(({ text, feld }) => ({ tone: "fehler" as const, text, companyData: true as const, feld })),
     ...(ericKennt(`Bilanz_${taxonomie}`)
       ? []
@@ -287,6 +294,18 @@ async function ebilanzIssues(year: number, today: string, company: Company, rahm
             text: `Für ${year} gilt die HGB-Taxonomie ${taxonomie}, die das installierte ERiC nicht prüfen kann. Unter Einstellungen › ELSTER › ERiC eine Version ab 45 installieren.`,
           },
         ]),
+  ];
+}
+
+/**
+ * Alles, was gegen die Übermittlung spricht: Firmendaten, offene Punkte des Abschlusses, Konten ohne Position und
+ * Widersprüche, die erst der Baustein findet (Anlagenspiegel gegen Bilanz, Betriebsvermögensvergleich gegen GuV).
+ */
+async function ebilanzIssues(year: number, today: string, company: Company, rahmen?: { taxonomie: EbilanzTaxonomie }): Promise<EbilanzHinweis[]> {
+  const abschluss = await jahresabschluss(year, today);
+  const { taxonomie } = rahmen ?? (await ebilanzRahmen(year, company));
+  const base: EbilanzHinweis[] = [
+    ...ebilanzVoraussetzungen(year, company, taxonomie),
     ...(abschluss.bilanzierend ? abschluss.issues.filter((i) => i.tone === "fehler") : []),
     ...(abschluss.bilanzierend && !abschluss.status
       ? [{ tone: "hinweis" as const, text: `Echt senden lässt sich die E-Bilanz erst, wenn ${year} abgeschlossen ist.` }]

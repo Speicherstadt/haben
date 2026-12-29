@@ -4,6 +4,7 @@ import { strToU8, zipSync } from "fflate";
 import { testClient } from "../src/server/test-db-client.ts";
 import { day, USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
+import { ericSenden } from "./elster-senden.ts";
 import { durchlaufSeite, SETUP_CODE } from "./einrichtung.ts";
 import { abgearbeitet, gehe } from "./warten.ts";
 
@@ -772,7 +773,7 @@ test("Neue Instanz übernimmt die Einstellungsdatei einer anderen, danach gibt e
   await expect(page.getByRole("region", { name: "Einstellungen übernehmen" })).toHaveCount(0);
 });
 
-test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der Bank bestätigen, Eröffnungsbilanz als PDF (#4172)", async () => {
+test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der Bank bestätigen, Eröffnungsbilanz als PDF und prüfen (#4172)", async () => {
   await gehe(page, "/einrichtung");
   await antworten(frage("Wie bist du selbständig?"), "GmbH");
   const stammkapital = page.getByLabel("Stammkapital (€)");
@@ -807,9 +808,9 @@ test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der
     // Ohne Firmennamen sagt die Karte, was fehlt, statt einen Knopf zu zeigen, der scheitert
     await sql`update company set name = ''`;
     await gehe(page, `/abschluss/${day(-20).slice(0, 4)}`);
-    await expect(page.getByText("Der Name der Gesellschaft fehlt.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Offene Punkte der Eröffnungsbilanz" })).toContainText("Firmenname");
     await expect(page.getByRole("link", { name: "Eröffnungsbilanz als PDF herunterladen" })).toHaveCount(0);
-    await sql`update company set name = 'Nordlicht GmbH', ort = 'Bremen'`;
+    await sql`update company set name = 'Nordlicht GmbH', strasse = 'Hafenallee 3', plz = '28217', ort = 'Bremen', steuernummer = '60/145/12345', bundesland = 'HB'`;
     const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Gründungskonto', 'DE12120300001234567890', 'geschaeft') returning id`;
     const [abruf] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
       values (${konto!.id}, 'umsatz.csv', ${"4172".padStart(64, "0")}, 'swan', 1, 0) returning id`;
@@ -830,4 +831,43 @@ test("Neue GmbH: Stammkapital erst nach der Rückfrage buchen, Einzahlung in der
   const antwort = await page.request.get((await link.getAttribute("href"))!);
   expect(antwort.status()).toBe(200);
   expect(antwort.headers()["content-type"]).toContain("application/pdf");
+
+  // Prüfen ohne ERiC, also simuliert; der Versuch steht nur im Verlauf der Eröffnungsbilanz
+  const pruefen = async () => (await ericSenden(page, "Eröffnungsbilanz übermitteln")).getByRole("button", { name: "Nur prüfen" }).click();
+  const verlauf = page.getByRole("group", { name: "Verlauf der Eröffnungsbilanz" }).getByText("Prüfung", { exact: true });
+  await pruefen();
+  await expect(verlauf).toHaveCount(1);
+  await expect(page.getByRole("group", { name: "Verlauf der E-Bilanz" })).toHaveCount(0);
+
+  // Ohne Buchung am Gründungstag fragt der Abschnitt nach dem Stammkapital und bucht nichts
+  const db = testClient(databaseUrlFuer("einrichtung"), { max: 1 });
+  try {
+    const [vorher] = await db`select count(*)::int as n from journal_entries`;
+    await db`update company set founded_on = ${day(-18)}`;
+    await gehe(page, `/abschluss/${day(-18).slice(0, 4)}`);
+    await stammkapital.fill("10.000");
+    await link.click();
+    await expect(stammkapital).toBeFocused();
+    await expect(stammkapital).toHaveAccessibleDescription(/^Eine GmbH hat mindestens 25\.000 € Stammkapital\./);
+    await stammkapital.fill("30.000");
+    await page.getByLabel("Davon sofort einzuzahlen (€)").fill("15.000");
+    const teilweise = await page.request.get((await link.getAttribute("href"))!);
+    expect(teilweise.status()).toBe(200);
+    await pruefen();
+    await expect(verlauf).toHaveCount(2);
+    const [versuch] =
+      await db`select figures -> 'gruendung' as gruendung from annual_submissions where form = 'eroeffnungsbilanz' order by created_at desc limit 1`;
+    expect(versuch!.gruendung).toEqual({ stammkapital: 3_000_000, eingefordert: 1_500_000 });
+    const [nachher] = await db`select count(*)::int as n from journal_entries`;
+    expect(nachher).toEqual(vorher);
+  } finally {
+    await db.end();
+  }
+
+  // Außerhalb übermittelt: Mit dem Vermerk fehlt das Senden der Eröffnungsbilanz
+  await page.locator("summary:has(#eroeffnungsbilanz-vermerk)").click();
+  await page.getByRole("region", { name: "Eröffnungsbilanz außerhalb von Haben übermittelt" }).getByRole("button", { name: "Übermittlung vermerken" }).click();
+  await page.getByRole("dialog", { name: "Eröffnungsbilanz als übermittelt vermerken" }).getByRole("button", { name: "Vermerken" }).click();
+  await expect(page.getByText("Eröffnungsbilanz als übermittelt vermerkt.")).toBeFocused();
+  await expect(page.locator('[aria-label="Über ERiC senden: Eröffnungsbilanz übermitteln"]')).toHaveCount(0);
 });

@@ -6,7 +6,8 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
 import { SPERRE, underSendLock } from "../elster/index.ts";
-import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
+import { gruendungImJahr } from "../koerperschaft/index.ts";
+import { type Company, loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 
 /*
  * Vermerke zum Jahresabschluss einer GmbH oder UG (#2174): Gibt die Steuerberatung die E-Bilanz ab (§ 5b EStG) oder
@@ -19,9 +20,13 @@ import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 
 export class AbschlussVermerkError extends UserError {}
 
-export type AbschlussVermerkArt = "ebilanz" | "hinterlegung";
+export type AbschlussVermerkArt = "ebilanz" | "hinterlegung" | "eroeffnungsbilanz";
 
-const LABEL: Record<AbschlussVermerkArt, string> = { ebilanz: "Die Übermittlung der E-Bilanz", hinterlegung: "Die Hinterlegung" };
+const LABEL: Record<AbschlussVermerkArt, string> = {
+  ebilanz: "Die Übermittlung der E-Bilanz",
+  hinterlegung: "Die Hinterlegung",
+  eroeffnungsbilanz: "Die Übermittlung der Eröffnungsbilanz",
+};
 
 export const abschlussVermerkSchema = z.object({
   datum: z.iso.date("Bitte den Tag angeben."),
@@ -41,7 +46,21 @@ export function abschlussVermerkProblem(year: number, stichtag: string, datum: s
   return null;
 }
 
-/** Beide Vermerke eines Jahres, je Art oder null */
+function abschlussProblem(firma: Company, year: number, art: "ebilanz" | "hinterlegung", datum: string, heute: string): string | null {
+  const problem = abschlussVermerkProblem(year, wirtschaftsjahrDerFirma(firma, year).bis, datum, heute);
+  if (problem) return problem;
+  const zulaessig = art === "ebilanz" ? gewinnermittlungImJahr(firma, year) === "bilanz" : isKapitalgesellschaft(firma.rechtsform);
+  return zulaessig ? null : "Einen Jahresabschluss mit Bilanz gibt es nur für GmbH und UG.";
+}
+
+function eroeffnungsbilanzProblem(firma: Company, year: number, datum: string, heute: string): string | null {
+  const gruendung = isKapitalgesellschaft(firma.rechtsform) ? gruendungImJahr(firma, year) : null;
+  if (!gruendung) return "Eine Eröffnungsbilanz gibt es nur im Jahr der Gründung einer GmbH oder UG.";
+  if (datum > heute) return "Der Tag liegt in der Zukunft.";
+  return datum > gruendung ? null : "Übermitteln lässt sich die Eröffnungsbilanz erst nach dem Gründungstag.";
+}
+
+/** Die Vermerke eines Jahres, je Art oder null */
 export async function abschlussVermerke(year: number): Promise<Record<AbschlussVermerkArt, AbschlussVermerk | null>> {
   const v = schema.abschlussVermerke;
   const rows = await db.select({ art: v.art, datum: v.datum, note: v.note, createdAt: v.createdAt }).from(v).where(eq(v.year, year));
@@ -49,13 +68,14 @@ export async function abschlussVermerke(year: number): Promise<Record<AbschlussV
     const row = rows.find((r) => r.art === art);
     return row ? { datum: row.datum, note: row.note, createdAt: row.createdAt } : null;
   };
-  return { ebilanz: von("ebilanz"), hinterlegung: von("hinterlegung") };
+  return { ebilanz: von("ebilanz"), hinterlegung: von("hinterlegung"), eroeffnungsbilanz: von("eroeffnungsbilanz") };
 }
 
 /**
  * Vermerkt die E-Bilanz als außerhalb übermittelt bzw. die Bilanz als hinterlegt. Nur für ein abgeschlossenes Jahr einer GmbH
  * oder UG: Haben sendet die E-Bilanz erst danach, und hinterlegt wird der festgestellte Abschluss. Die E-Bilanz unter derselben
  * Sendesperre wie ihre Übermittlung, damit nicht beides zugleich geschieht; eine aus Haben gesendete braucht keinen Vermerk.
+ * Die Eröffnungsbilanz genauso, aber im Jahr der Gründung und ohne Abschluss: Sie geht schon während des Jahres hinaus.
  */
 export async function vermerkeAbschluss(
   actor: string,
@@ -69,17 +89,16 @@ export async function vermerkeAbschluss(
   const { datum } = parsed.data;
   const note = parsed.data.note || null;
   const firma = await loadCompany();
-  const problem = abschlussVermerkProblem(year, wirtschaftsjahrDerFirma(firma, year).bis, datum, heute);
+  const problem = art === "eroeffnungsbilanz" ? eroeffnungsbilanzProblem(firma, year, datum, heute) : abschlussProblem(firma, year, art, datum, heute);
   if (problem) throw new AbschlussVermerkError(problem);
-  const { rechtsform } = firma;
-  const zulaessig = art === "ebilanz" ? gewinnermittlungImJahr(firma, year) === "bilanz" : isKapitalgesellschaft(rechtsform);
-  if (!zulaessig) throw new AbschlussVermerkError("Einen Jahresabschluss mit Bilanz gibt es nur für GmbH und UG.");
 
   return underSendLock(SPERRE.jahreserklaerung(art, year), "send", async () => {
     const [closed] = await db.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
-    if (!closed) throw new AbschlussVermerkError(`Das Jahr ${year} ist noch nicht abgeschlossen.`);
-    if (art === "ebilanz" && (await ebilanzGesendet(year)))
-      throw new AbschlussVermerkError(`Die E-Bilanz ${year} ist schon über Haben übermittelt; ein Vermerk ist nicht nötig.`);
+    if (!closed && art !== "eroeffnungsbilanz") throw new AbschlussVermerkError(`Das Jahr ${year} ist noch nicht abgeschlossen.`);
+    if (art !== "hinterlegung" && (await gesendet(year, art)))
+      throw new AbschlussVermerkError(
+        `${art === "ebilanz" ? "Die E-Bilanz" : "Die Eröffnungsbilanz"} ${year} ist schon über Haben übermittelt; ein Vermerk ist nicht nötig.`,
+      );
     if ((await abschlussVermerke(year))[art]) throw new AbschlussVermerkError(`${LABEL[art]} ${year} ist schon vermerkt.`);
     return withActor(actor, async (tx) => {
       const [row] = await tx
@@ -105,12 +124,12 @@ export async function nimmAbschlussVermerkZurueck(actor: string, year: number, a
   );
 }
 
-async function ebilanzGesendet(year: number): Promise<boolean> {
+async function gesendet(year: number, form: "ebilanz" | "eroeffnungsbilanz"): Promise<boolean> {
   const a = schema.annualSubmissions;
-  const [gesendet] = await db
+  const [abgabe] = await db
     .select({ id: a.id })
     .from(a)
-    .where(and(eq(a.form, "ebilanz"), eq(a.year, year), eq(a.kind, "send"), eq(a.ok, true)))
+    .where(and(eq(a.form, form), eq(a.year, year), eq(a.kind, "send"), eq(a.ok, true)))
     .limit(1);
-  return Boolean(gesendet);
+  return Boolean(abgabe);
 }

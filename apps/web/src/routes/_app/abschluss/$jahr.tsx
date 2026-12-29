@@ -106,7 +106,9 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
         jahrName={jahrText(data.year, wirtschaftsjahr)}
       />
 
-      {data.eroeffnungsbilanz && <Eroeffnungsbilanz {...data.eroeffnungsbilanz} />}
+      {data.eroeffnungsbilanz && (
+        <Eroeffnungsbilanz year={data.year} bilanz={data.eroeffnungsbilanz} setup={{ ...data.elster, unklar: data.elster.unklarEroeffnung }} />
+      )}
 
       {data.restlaufzeiten && <Restlaufzeiten year={data.year} jahrName={jahrText(data.year, wirtschaftsjahr)} data={data.restlaufzeiten} />}
 

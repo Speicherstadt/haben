@@ -53,8 +53,11 @@ export async function bucheBargruendung(tx: Tx, { tag, ...angaben }: Bargruendun
   });
 }
 
-/** Die Bargründung aus den Buchungen am Gründungsdatum der Firmendaten, ohne stornierte; auch von Hand erfasste, dann auch in mehreren Teilen. Sonst null */
-export async function gebuchteBargruendung(q: Db | Tx = db): Promise<(Bargruendung & { tag: string }) | null> {
+/**
+ * Die Bargründung aus den Buchungen am Gründungsdatum der Firmendaten, ohne stornierte; auch von Hand erfasste, dann auch in
+ * mehreren Teilen. „sacheinlage“, wenn dort etwas anderes das gezeichnete Kapital bucht, sonst null.
+ */
+export async function gebuchteBargruendung(q: Db | Tx = db): Promise<(Bargruendung & { tag: string }) | "sacheinlage" | null> {
   const { rechtsform, kontenrahmen, foundedOn } = await loadCompany(q);
   if (!isKapitalgesellschaft(rechtsform) || !foundedOn) return null;
   const rows = await q
@@ -70,7 +73,8 @@ export async function gebuchteBargruendung(q: Db | Tx = db): Promise<(Bargruendu
   const { gezeichnet } = KAPITAL_KONTEN[kontenrahmen];
   const kapital = [...buchungen.values()].filter((lines) => lines.some((line) => line.account === gezeichnet));
   const teile = kapital.map((lines) => bargruendungAus(kontenrahmen, lines)).filter((teil) => teil !== null);
-  if (teile.length === 0 || teile.length < kapital.length) return null;
+  if (teile.length < kapital.length) return "sacheinlage";
+  if (teile.length === 0) return null;
   return {
     stammkapital: teile.reduce((sum, teil) => sum + teil.stammkapital, 0),
     eingefordert: teile.reduce((sum, teil) => sum + teil.eingefordert, 0),

@@ -49,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Vermerke zum Jahresabschluss (Postgres)", () 
       ebilanz: { datum: "2026-07-20", note: "Steuerberatung über DATEV" },
       hinterlegung: { datum: "2026-08-03", note: null },
     });
-    expect(await vermerke.abschlussVermerke(2024)).toEqual({ ebilanz: null, hinterlegung: null });
+    expect(await vermerke.abschlussVermerke(2024)).toEqual({ ebilanz: null, hinterlegung: null, eroeffnungsbilanz: null });
     await expect(vermerke.vermerkeAbschluss(actor, 2025, "hinterlegung", { datum: "2026-08-04" }, heute)).rejects.toThrow(
       "Die Hinterlegung 2025 ist schon vermerkt.",
     );
@@ -78,7 +78,7 @@ describe.skipIf(!testDatabaseUrl)("Vermerke zum Jahresabschluss (Postgres)", () 
     );
     await expect(vermerke.vermerkeAbschluss(actor, 2025, "hinterlegung", { datum: "2026-11-30" }, heute)).rejects.toThrow("in der Zukunft");
     await expect(vermerke.vermerkeAbschluss(actor, 2025, "hinterlegung", { datum: "kein Datum" }, heute)).rejects.toThrow("Bitte den Tag angeben.");
-    expect(await vermerke.abschlussVermerke(2025)).toEqual({ ebilanz: null, hinterlegung: null });
+    expect(await vermerke.abschlussVermerke(2025)).toEqual({ ebilanz: null, hinterlegung: null, eroeffnungsbilanz: null });
   });
 
   it("lehnt den Vermerk ab, wenn Haben die E-Bilanz schon gesendet hat", async () => {

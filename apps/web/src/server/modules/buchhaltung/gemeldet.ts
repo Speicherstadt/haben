@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { kalenderjahr } from "@haben/core";
 
@@ -20,6 +20,7 @@ export function vatPeriodsOf(date: string): { year: number; months: number[] } {
  * Quartal (je nach Einstellung gibt es nur eins von beiden), eine gesendete Jahreserklärung des Jahres oder ein
  * abgeschlossenes Jahr. Jede Jahreserklärung zählt: Bei einer GmbH meldet die E-Bilanz (mit KSt und GewSt) die Zahlen
  * des Jahres, auch ohne Voranmeldung oder Umsatzsteuererklärung (Kleinunternehmer, befreit); ebenso die ESt-Erklärung.
+ * Nur die Eröffnungsbilanz nicht: Sie meldet den Gründungstag, nicht das Jahr.
  */
 export async function periodReported(q: Db | Tx, date: string): Promise<boolean> {
   const { year, months } = vatPeriodsOf(date);
@@ -34,7 +35,7 @@ export async function periodReported(q: Db | Tx, date: string): Promise<boolean>
   const [annual] = await q
     .select({ id: a.id })
     .from(a)
-    .where(and(eq(a.year, year), inArray(a.kind, ["send", "vermerk"]), eq(a.ok, true)))
+    .where(and(eq(a.year, year), ne(a.form, "eroeffnungsbilanz"), inArray(a.kind, ["send", "vermerk"]), eq(a.ok, true)))
     .limit(1);
   if (annual) return true;
   const [closed] = await q.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));

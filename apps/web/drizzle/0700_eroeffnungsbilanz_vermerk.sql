@@ -1,0 +1,2 @@
+ALTER TABLE "abschluss_vermerke" DROP CONSTRAINT "abschluss_vermerke_art";--> statement-breakpoint
+ALTER TABLE "abschluss_vermerke" ADD CONSTRAINT "abschluss_vermerke_art" CHECK ("abschluss_vermerke"."art" in ('ebilanz', 'hinterlegung', 'eroeffnungsbilanz'));

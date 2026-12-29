@@ -15,7 +15,7 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
 import { DatumFeld } from "../DatumFeld.tsx";
 
-export type AbschlussVermerkArt = "ebilanz" | "hinterlegung";
+export type AbschlussVermerkArt = "ebilanz" | "hinterlegung" | "eroeffnungsbilanz";
 
 /** Ein Vermerk, wie ihn die Seite lädt */
 export interface AbschlussVermerkStand {
@@ -42,6 +42,15 @@ const TEXT = {
     frage: (year: number) => `Vermerk zur Hinterlegung ${year} zurücknehmen?`,
     folgen: "Der Schritt „Hinterlegen“ ist dann wieder offen, und die Seite nennt wieder die Frist. Beim Unternehmensregister ändert sich nichts.",
   },
+  eroeffnungsbilanz: {
+    knopf: "Übermittlung vermerken",
+    dialog: () => "Eröffnungsbilanz als übermittelt vermerken",
+    tag: "Tag der Übermittlung",
+    status: "Übermittelt am",
+    gespeichert: () => "Eröffnungsbilanz als übermittelt vermerkt.",
+    frage: () => "Vermerk zur Eröffnungsbilanz zurücknehmen?",
+    folgen: "Danach lässt sie sich wieder aus Haben senden. An das Finanzamt geht nichts.",
+  },
 } as const;
 
 type Aktion = ReturnType<typeof useAction>;
@@ -49,7 +58,7 @@ type Aktion = ReturnType<typeof useAction>;
 interface VermerkProps {
   art: AbschlussVermerkArt;
   year: number;
-  /** Bilanzstichtag, letzter Tag des Wirtschaftsjahres */
+  /** Bilanzstichtag: letzter Tag des Wirtschaftsjahres, bei der Eröffnungsbilanz der Gründungstag */
   stichtag: string;
   vermerk: AbschlussVermerkStand | null;
   /** Vom Abschnitt gehalten: Mit dem Vermerk rückt dieser Teil bei der E-Bilanz an eine andere Stelle, entsteht neu und verlöre seine Meldung */
@@ -87,7 +96,7 @@ function Vermerkt({ art, year, vermerk, aktion: { busy, run, setNotice } }: Omit
         <Status tone="ok" inline>
           {text.status} {formatDate(vermerk.datum)}
         </Status>
-        {art === "ebilanz" && <span className="small muted">außerhalb von Haben</span>}
+        {art !== "hinterlegung" && <span className="small muted">außerhalb von Haben</span>}
       </div>
       {vermerk.note && (
         <p className="small" style={{ margin: 0, overflowWrap: "anywhere" }}>

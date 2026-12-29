@@ -749,8 +749,8 @@ export const annualSubmissions = pgTable(
   "annual_submissions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** GmbH und UG: kst Körperschaftsteuer, gewst Gewerbesteuer, ebilanz E-Bilanz (§ 5b EStG) */
-    form: text("form", { enum: ["ust", "euer", "est", "kst", "gewst", "ebilanz"] }).notNull(),
+    /** GmbH und UG: kst Körperschaftsteuer, gewst Gewerbesteuer, ebilanz E-Bilanz, eroeffnungsbilanz im Jahr der Gründung (§ 5b EStG) */
+    form: text("form", { enum: ["ust", "euer", "est", "kst", "gewst", "ebilanz", "eroeffnungsbilanz"] }).notNull(),
     year: smallint("year").notNull(),
     kind: text("kind", { enum: ["validate", "test", "send", "vermerk"] }).notNull(),
     ok: boolean("ok").notNull(),
@@ -937,7 +937,7 @@ export const residualTerms = pgTable("residual_terms", {
 });
 
 /**
- * Vermerke zum Jahresabschluss einer GmbH oder UG (#2174): die E-Bilanz außerhalb von Haben übermittelt (§ 5b EStG, etwa
+ * Vermerke zum Jahresabschluss einer GmbH oder UG (#2174): die E-Bilanz oder die Eröffnungsbilanz außerhalb von Haben übermittelt (§ 5b EStG, etwa
  * von der Steuerberatung über DATEV) und die Bilanz beim Unternehmensregister hinterlegt (§ 326 Abs. 2 HGB). Je Jahr und
  * Art einer, mit Tag. Sie ändern keine Buchung und lassen sich zurücknehmen; jede Änderung steht im Audit-Log.
  */
@@ -947,13 +947,16 @@ export const abschlussVermerke = pgTable(
     // Eigene ID statt (Jahr, Art): Das Audit-Log nennt je Zeile die ID (haben_audit)
     id: uuid("id").primaryKey().defaultRandom(),
     year: smallint("year").notNull(),
-    art: text("art", { enum: ["ebilanz", "hinterlegung"] }).notNull(),
+    art: text("art", { enum: ["ebilanz", "hinterlegung", "eroeffnungsbilanz"] }).notNull(),
     /** Tag der Übermittlung bzw. der Hinterlegung */
     datum: date("datum", { mode: "string" }).notNull(),
     note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("abschluss_vermerke_jahr_art").on(t.year, t.art), check("abschluss_vermerke_art", sql`${t.art} in ('ebilanz', 'hinterlegung')`)],
+  (t) => [
+    uniqueIndex("abschluss_vermerke_jahr_art").on(t.year, t.art),
+    check("abschluss_vermerke_art", sql`${t.art} in ('ebilanz', 'hinterlegung', 'eroeffnungsbilanz')`),
+  ],
 );
 
 /** Ein Gesellschafter in einer Ausschüttung: Anteil, Beträge und Kirchensteuerabzugsmerkmal zum Zeitpunkt des Beschlusses */

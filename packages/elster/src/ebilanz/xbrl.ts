@@ -37,6 +37,8 @@ export interface EbilanzInput {
   /** Taxonomie nach dem Wirtschaftsjahr, ebilanzTaxonomie() */
   taxonomie: EbilanzTaxonomie;
   berichtigt?: boolean;
+  /** Eröffnungsbilanz zum Gründungstag statt Jahresabschluss (eroeffnungsbilanz.ts): nur Bilanz und Kontennachweis */
+  eroeffnung?: boolean;
   steuernummer13: string;
   firma: { name: string; strasse: string; plz: string; ort: string; telefon?: string; email?: string };
   /** Werte je Blattposition der Taxonomie (ohne Präfix), im Vorzeichen der Position: Soll-Position Soll positiv */
@@ -93,9 +95,10 @@ export function ebilanzKontensalden(
 
 const decimal = (cents: Cents) => `${cents < 0 ? "-" : ""}${Math.trunc(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, "0")}`;
 
-/** Fakten von Bilanz und GuV: alle Positionen mit Wert, dazu Muss- und Summenmussfelder leer */
-function gaapFacts(summen: Map<string, Cents>, version: EbilanzTaxonomie, einzelunternehmen = false): string[] {
+/** Fakten von Bilanz und GuV: alle Positionen mit Wert, dazu Muss- und Summenmussfelder leer; `teil` beschränkt auf einen Berichtsteil */
+function gaapFacts(summen: Map<string, Cents>, version: EbilanzTaxonomie, einzelunternehmen = false, teil = ""): string[] {
   return Object.entries(ebilanzPositionen(version, einzelunternehmen))
+    .filter(([name]) => name.startsWith(teil))
     .filter(([name, [req]]) => summen.has(name) || req === "M" || req === "S")
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, [, , , , period]]) => {
@@ -277,8 +280,9 @@ function kapitalKontennachweise(input: EbilanzInput, summen: ReadonlyMap<string,
 /** E-Bilanz im ELSTER-Umschlag, Datenart Bilanz; Empfänger ist das Finanzamt nach der Bundesfinanzamtsnummer */
 export function buildEbilanzXml(input: EbilanzInput): string {
   if (!/^\d{13}$/.test(input.steuernummer13)) throw new EbilanzError("Steuernummer im ELSTER-Format (13 Ziffern) fehlt");
-  const mitAnlagenspiegel = input.taxonomie === "6.9" || input.anlagen.length > 0;
-  const summen = guvOhneBuchung(anlagenOhneBuchwert(input, ebilanzPruefen(input)));
+  const mitAnlagenspiegel = !input.eroeffnung && (input.taxonomie === "6.9" || input.anlagen.length > 0);
+  const geprueft = ebilanzPruefen(input);
+  const summen = input.eroeffnung ? geprueft : guvOhneBuchung(anlagenOhneBuchwert(input, geprueft));
   if (input.rechtsform === "einzelunternehmen" || input.rechtsform === "ek") {
     // Ein angekündigter SGE-Berichtsteil braucht auch im Jahr ohne Gewinn einen Wert.
     if (!summen.has("fpl.netIncome")) {
@@ -291,25 +295,30 @@ export function buildEbilanzXml(input: EbilanzInput): string {
   const nachweis = kontennachweis(summen, kapitalKontennachweise(input, summen), input.taxonomie);
   // 6.9 verlangt, wenn KS angekündigt ist, zu Bilanz und GuV je mindestens einen Kontensaldo (Technischer Leitfaden 6.9,
   // Tz. B.12); fehlt einer, bleibt es dort bei der Begründung. 6.10 verlangt den Nachweis je Position (kontennachweis.ts).
-  const mitKontensalden = input.taxonomie === "6.9" ? ["bs.", "is."].every((teil) => nachweis.some((e) => e.position.startsWith(teil))) : nachweis.length > 0;
+  // Die Eröffnungsbilanz hat keine GuV, dort genügt die Bilanz
+  const teile = input.eroeffnung ? ["bs."] : ["bs.", "is."];
+  const mitKontensalden = input.taxonomie === "6.9" ? teile.every((teil) => nachweis.some((e) => e.position.startsWith(teil))) : nachweis.length > 0;
   const datum = ebilanzTaxonomieDatum(input.taxonomie);
   const gcd = `http://www.xbrl.de/taxonomies/de-gcd-${datum}`;
   const gaap = `http://www.xbrl.de/taxonomies/de-gaap-ci-${datum}`;
   const entity = `<xbrli:entity><xbrli:identifier scheme="http://www.rzf-nrw.de/Steuernummer">${input.steuernummer13}</xbrli:identifier></xbrli:entity>`;
   const wj = ebilanzZeitraum(input);
+  // Eröffnungsbilanz: Stichtag ist der Beginn des Wirtschaftsjahres (Technischer Leitfaden 6.9 und 6.10, Tz. B.14.3.1.6); der
+  // Zeitraum endet mit ihm, weil die Kontensalden zum Ende des Zeitraums gelten (Tz. A.12 und B.14.7)
+  const stichtag = input.eroeffnung ? wj.von : wj.bis;
   const instanz = [
     `<ebilanz:EBilanz version="000002" xmlns:ebilanz="http://rzf.fin-nrw.de/RMS/EBilanz/2016/XMLSchema">`,
-    `<ebilanz:stichtag>${wj.bis.replaceAll("-", "")}</ebilanz:stichtag>`,
+    `<ebilanz:stichtag>${stichtag.replaceAll("-", "")}</ebilanz:stichtag>`,
     `<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:de-gcd="${gcd}" xmlns:de-gaap-ci="${gaap}">`,
     `<link:schemaRef xlink:type="simple" xlink:href="${gcd}/de-gcd-${datum}-shell.xsd"/>`,
     `<link:schemaRef xlink:type="simple" xlink:href="${gaap}/de-gaap-ci-${datum}-shell-fiscal.xsd"/>`,
-    `<xbrli:context id="I-AKTJAHR">${entity}<xbrli:period><xbrli:instant>${wj.bis}</xbrli:instant></xbrli:period></xbrli:context>`,
-    `<xbrli:context id="D-AKTJAHR">${entity}<xbrli:period><xbrli:startDate>${wj.von}</xbrli:startDate><xbrli:endDate>${wj.bis}</xbrli:endDate></xbrli:period></xbrli:context>`,
+    `<xbrli:context id="I-AKTJAHR">${entity}<xbrli:period><xbrli:instant>${stichtag}</xbrli:instant></xbrli:period></xbrli:context>`,
+    `<xbrli:context id="D-AKTJAHR">${entity}<xbrli:period><xbrli:startDate>${wj.von}</xbrli:startDate><xbrli:endDate>${stichtag}</xbrli:endDate></xbrli:period></xbrli:context>`,
     `<xbrli:unit id="EUR"><xbrli:measure>iso4217:EUR</xbrli:measure></xbrli:unit>`,
     `<xbrli:unit id="PURE"><xbrli:measure>xbrli:pure</xbrli:measure></xbrli:unit>`,
     ...(mitAnlagenspiegel ? anlagenspiegel(input, summen, entity) : []),
     ...gcdFacts(input, mitKontensalden, mitAnlagenspiegel),
-    ...gaapFacts(summen, input.taxonomie, input.rechtsform === "einzelunternehmen" || input.rechtsform === "ek"),
+    ...gaapFacts(summen, input.taxonomie, input.rechtsform === "einzelunternehmen" || input.rechtsform === "ek", input.eroeffnung ? "bs." : ""),
     ...(mitKontensalden ? kontennachweisXml(nachweis, input.taxonomie) : []),
     `</xbrli:xbrl>`,
     `</ebilanz:EBilanz>`,

@@ -43,11 +43,13 @@ Das gilt für die Bargründung; Sacheinlagen einer GmbH buchst du [von Hand](buc
 2. **Einzahlen:** Solange die Einlage offen ist, [schlägt die Bank die Einzahlung vor](bank-vorschlaege-ohne-rechnung.md).
 
     Ohne andere Buchungen steht das Gesellschafter-Verrechnungskonto danach auf null; zahlt ein Gesellschafter nur einen Teil ein, bleibt der Rest offen. Ausgelegte Belege rechnet Haben nicht auf die Einlage an.
-3. **Eröffnungsbilanz:** Im Jahr der Gründung steht unter **Buchhaltung › Jahresabschluss** die Eröffnungsbilanz zum Gründungstag als PDF (§ 242 Abs. 1 HGB), zum Unterschreiben.
+3. **Eröffnungsbilanz:** Im Jahr der Gründung steht unter **Buchhaltung › Jahresabschluss** die Eröffnungsbilanz zum Gründungsdatum der [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 
-    Sie braucht die Buchung am Gründungsdatum der [Firmendaten](einrichtung-firmendaten.md#firmendaten); auch eine von Hand erfasste zählt, wenn sie nur die Konten der Tabelle anspricht.
+    Das PDF unterschreibt die Geschäftsführung (§ 242 Abs. 1 HGB). Daneben prüfst und sendest du sie elektronisch an das Finanzamt ([§ 5b Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__5b.html)), mit Zertifikat und PIN wie die [E-Bilanz](gmbh-abschluss-ebilanz.md); das Jahr muss dafür nicht abgeschlossen sein. Hat die Steuerberatung sie übermittelt, vermerkst du das unter **Schon anders übermittelt?**
 
-    Mit einer Sacheinlage am selben Tag gibt es kein PDF. Dem Finanzamt ist sie elektronisch zu übermitteln ([§ 5b Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__5b.html)); das kann Haben nicht, dafür brauchst du die Steuerberatung oder ein anderes Programm.
+    Fehlt die Buchung am Gründungstag, etwa nach einem DATEV-Import, der das Stammkapital erst bei der Einzahlung bucht, trägst du Stammkapital und sofort einzuzahlenden Teil dort ein. Haben bucht dabei nichts, und es geht auch noch nach dem Abschluss des Jahres.
+
+    Für eine Gründung mit Sacheinlage brauchst du die Steuerberatung; ist sie am Gründungstag von Hand gebucht, fehlt der Abschnitt.
 
 | Buchung zum Gründungstag | SKR03 | SKR04 |
 | --- | --- | --- |

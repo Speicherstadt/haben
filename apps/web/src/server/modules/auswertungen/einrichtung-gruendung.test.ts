@@ -152,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
 
     it("Eröffnungsbilanz zum Gründungstag geht auf, auch nach der Einzahlung", async () => {
       await speichern(antworten(kr, TEILWEISE));
-      expect(await erklaerung.eroeffnungsbilanzStand(2026)).toEqual({ stichtag: "2026-09-15", nameFehlt: true });
+      expect(await erklaerung.eroeffnungsbilanzStand(2026)).toMatchObject({ stichtag: "2026-09-15", nameFehlt: true, gebucht: true });
       await expect(erklaerung.eroeffnungsbilanzPdf(today)).rejects.toThrow(/Name der Gesellschaft/);
       await sql`update company set name = 'Nordlicht GmbH', ort = 'Bremen'`;
       await bestaetigen.bestaetigeVorschlaege(actor, [await eingang(1_250_000, "Stammeinlage")]);
@@ -163,7 +163,7 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
         expect(text).toContain(teil);
       expect(text).toMatch(/Summe Aktiva 12\.500,00/);
       expect(text).toMatch(/Summe Passiva .*12\.500,00/);
-      expect(await erklaerung.eroeffnungsbilanzStand(2026)).toEqual({ stichtag: "2026-09-15", nameFehlt: false });
+      expect(await erklaerung.eroeffnungsbilanzStand(2026)).toMatchObject({ stichtag: "2026-09-15", nameFehlt: false });
       expect(await erklaerung.eroeffnungsbilanzStand(2027)).toBeNull();
     });
   });
@@ -214,13 +214,13 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
     expect(await stammdaten.loadEinrichtung()).toBeNull();
   });
 
-  it("nach dem Storno der Gründungsbuchung gibt es keine Eröffnungsbilanz und keinen Vorschlag mehr", async () => {
+  it("nach dem Storno der Gründungsbuchung fragt die Eröffnungsbilanz nach dem Stammkapital, ohne Vorschlag", async () => {
     await speichern(antworten("SKR03", VOLL));
     const [entry] = await sql<{ id: string }[]>`select id from journal_entries`;
     await buchhaltung.reverseManualEntry(actor, entry!.id);
-    expect(await erklaerung.eroeffnungsbilanzStand(2026)).toBeNull();
+    expect(await erklaerung.eroeffnungsbilanzStand(2026)).toMatchObject({ gebucht: false, vorschlag: null });
     expect(await buchhaltung.offeneEinlage()).toBe(0);
-    await expect(erklaerung.eroeffnungsbilanzPdf(today)).rejects.toThrow(/Gründungsbuchung/);
+    await expect(erklaerung.eroeffnungsbilanzPdf(today)).rejects.toThrow(/Gib das Stammkapital/);
   });
 
   describe.each(KR)("Grenzen, %s", (kr, k) => {
@@ -232,7 +232,7 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
           { account, debit: 1_250_000, credit: 0 },
           { account: k.kapital, debit: 0, credit: 1_250_000 },
         ]);
-      expect(await buchhaltung.gebuchteBargruendung()).toBeNull();
+      expect(await buchhaltung.gebuchteBargruendung()).toBe("sacheinlage");
     });
     it("gleichzeitig in zwei Aufrufen bestätigt: nur einer bucht", async () => {
       await speichern(antworten(kr, VOLL));
@@ -252,7 +252,7 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
     });
     it("Rest im Folgejahr eingefordert", async () => {
       await speichern(antworten(kr, { ...TEILWEISE, tag: "2025-09-15" }));
-      expect(await erklaerung.eroeffnungsbilanzStand(2025)).toEqual({ stichtag: "2025-09-15", nameFehlt: true });
+      expect(await erklaerung.eroeffnungsbilanzStand(2025)).toMatchObject({ stichtag: "2025-09-15", gebucht: true });
       expect(await erklaerung.eroeffnungsbilanzStand(2026)).toBeNull();
       await hand([
         { account: k.gesellschafter, debit: 1_250_000, credit: 0 },
@@ -282,14 +282,18 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
       });
       expect(await buchhaltung.offeneEinlage()).toBe(2_100_000);
     });
-    it("eine frühere Buchung gegen das Kapital an einem anderen Tag ist nicht die Eröffnungsbilanz", async () => {
+    it("eine Buchung gegen das Kapital an einem anderen Tag ist nicht die Gründungsbuchung, nur der Vorschlag", async () => {
       await speichern(antworten(kr));
       await sql`update company set founded_on = '2026-09-10'`;
       await hand([
         { account: k.gesellschafter, debit: 2_500_000, credit: 0 },
         { account: k.kapital, debit: 0, credit: 2_500_000 },
       ]);
-      expect(await erklaerung.eroeffnungsbilanzStand(2026)).toBeNull();
+      expect(await erklaerung.eroeffnungsbilanzStand(2026)).toMatchObject({
+        stichtag: "2026-09-10",
+        gebucht: false,
+        vorschlag: { stammkapital: 2_500_000, eingefordert: 2_500_000 },
+      });
     });
   });
 
@@ -298,7 +302,7 @@ describe.skipIf(!testDatabaseUrl)("Stammkapital beim Einrichten (Postgres, #4172
     await sql`update company set wirtschaftsjahr_beginn = 7`;
     await speichern(antworten("SKR04", VOLL));
     expect((await stammdaten.loadCompany()).wirtschaftsjahrBeginn).toBe(7);
-    expect(await erklaerung.eroeffnungsbilanzStand(2027)).toEqual({ stichtag: VOLL.tag, nameFehlt: true });
+    expect(await erklaerung.eroeffnungsbilanzStand(2027)).toMatchObject({ stichtag: VOLL.tag, gebucht: true });
     expect(await erklaerung.eroeffnungsbilanzStand(2026)).toBeNull();
     expect((await ebilanz.ebilanzDaten(2027, await stammdaten.loadCompany())).daten.bvv.einlagen).toBe(2_500_000);
   });
