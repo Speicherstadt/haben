@@ -20,11 +20,8 @@ export class StoreApiError extends Error {
   }
 }
 
-/**
- * Je Anfrage samt Bericht, wie die Bibliothek von Google für Cloud Storage (_DEFAULT_TIMEOUT,
- * https://github.com/googleapis/google-cloud-python/blob/main/packages/google-cloud-storage/google/cloud/storage/constants.py)
- */
-const REQUEST_TIMEOUT_MS = 60_000;
+/** Länger als bei anderen Anbietern: Ein Bericht ist eine ganze Datei und soll auch über eine langsame Leitung ankommen */
+const REQUEST_TIMEOUT_MS = 120_000;
 
 /** Für Tests injizierbar: Netzwerk, Uhr, Warten und Zeitgrenze */
 export interface StoreRuntime {

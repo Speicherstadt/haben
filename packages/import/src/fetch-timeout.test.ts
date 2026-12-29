@@ -80,8 +80,8 @@ interface Fall {
 
 const EB = { anbieter: "Enable Banking", grenze: 120_000 };
 const ETSY = { anbieter: "Etsy", grenze: 30_000 };
-const GOOGLE = { anbieter: "Google Cloud Storage", grenze: 60_000 };
-const APPLE = { anbieter: "App Store Connect", grenze: 60_000 };
+const GOOGLE = { anbieter: "Google Cloud Storage", grenze: 120_000 };
+const APPLE = { anbieter: "App Store Connect", grenze: 120_000 };
 const PAYPAL = { anbieter: "PayPal", grenze: 30_000 };
 const STRIPE = { anbieter: "Stripe", grenze: 80_000 };
 
