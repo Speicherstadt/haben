@@ -162,6 +162,17 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
     expect(await namen("2026-09-16")).toEqual(["Ohne Datei"]);
   });
 
+  it("liest eine zunächst fehlende Datei beim nächsten Aufruf", async () => {
+    const id = await beleg({ supplierName: "Zurück", dueDate: "2026-09-16", bytes: eRechnung("M-1", "59") });
+    const [datei] = await sql<{ sha256: string }[]>`select sha256 from documents where id = ${id}`;
+    const { loadFile, removeFile, storeFile } = await import("../../storage.ts");
+    const bytes = await loadFile(datei!.sha256);
+    await removeFile(datei!.sha256);
+    expect(await namen("2026-09-16")).toEqual(["Zurück"]);
+    await storeFile(bytes);
+    expect(await namen("2026-09-16")).toEqual([]);
+  });
+
   it("erinnert bei einem beschädigten PDF und meldet es nur einmal", async () => {
     const warnung = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     await beleg({ supplierName: "Beschädigt", dueDate: "2026-09-16", bytes: new TextEncoder().encode("%PDF-1.7\nkaputt"), filename: "rechnung.pdf" });

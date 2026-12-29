@@ -57,7 +57,7 @@ Haben erinnert auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) u
 - Belege, für die schon eine SEPA-Datei erzeugt ist, auch wenn du sie nicht hochgeladen hast,
 - E-Rechnungen mit Zahlungsart Lastschrift (BT-81: 49 oder 59).
 
-Von einer Lastschrift weiß Haben nur aus der E-Rechnung. Ein abgebuchter Beleg aus PDF, Foto oder [Dauerbeleg](belege-dauerbelege.md) steht deshalb in der Erinnerung, bis der [Bankabgleich](bank.md) die Abbuchung zugeordnet hat. Ohne Fälligkeit am Beleg erinnert Haben nur an das Skonto.
+Von einer Lastschrift weiß Haben nur aus der E-Rechnung. Ein abgebuchter Beleg, dessen Datei keine E-Rechnung ist (PDF, Foto, Vertrag eines [Dauerbelegs](belege-dauerbelege.md)), steht deshalb in der Erinnerung, bis der [Bankabgleich](bank.md) die Abbuchung zugeordnet hat. Ohne Fälligkeit am Beleg erinnert Haben nur an das Skonto.
 
 ## Wann Haben nicht überweisen kann
 
