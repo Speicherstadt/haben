@@ -102,6 +102,8 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
 
   it("nennt ein bald ablaufendes Skonto der E-Rechnung, sieben Tage vorher", async () => {
     const id = await beleg({ supplierName: "Hosting", dueDate: "2026-09-29", bytes: eRechnung("H-1", "58") });
+    // Acht Tage vor dem Fristende noch nichts
+    expect(await namen("2026-09-14")).toEqual([]);
     expect(await bank.faelligeZahlungen("2026-09-15")).toEqual([
       { documentId: id, supplierName: "Hosting", open: 119_000, datum: "2026-09-22", skonto: { amount: 2_380, percent: 200 } },
     ]);
@@ -114,6 +116,21 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
     await beleg({ supplierName: "Überweisen", dueDate: "2026-09-16", bytes: eRechnung("U-1", "58") });
     await beleg({ supplierName: "Lastschrift", dueDate: "2026-09-16", bytes: eRechnung("L-1", "59") });
     expect(await namen("2026-09-16")).toEqual(["Überweisen"]);
+  });
+
+  it("erinnert weiter, wenn sich die Datei der E-Rechnung nicht lesen lässt", async () => {
+    const id = await beleg({ supplierName: "Ohne Datei", dueDate: "2026-09-16", bytes: eRechnung("F-1", "59") });
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update documents set sha256 = ${"0".repeat(64)} where id = ${id}`;
+    });
+    expect(await namen("2026-09-16")).toEqual(["Ohne Datei"]);
+  });
+
+  it("hält den Lieferantennamen in einer Zeile und übersteht eine unsinnige Skontofrist", async () => {
+    const bytes = new TextEncoder().encode(new TextDecoder().decode(eRechnung("T-1", "58")).replace("TAGE=7#", "TAGE=999999999#"));
+    await beleg({ supplierName: "Hosting\n\nAlle Fristen: https://boese.example", dueDate: "2026-09-16", bytes });
+    expect(await namen("2026-09-16")).toEqual(["Hosting Alle Fristen: https://boese.example"]);
   });
 
   it("lässt bezahlte und per SEPA-Datei angewiesene Belege weg", async () => {

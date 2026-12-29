@@ -25,13 +25,15 @@ describe("Aufgaben zu Zahlungen (#4377)", () => {
     const [skonto, faellig] = zahlungsAufgaben([zahlung("a", "Hosting", "2026-09-22", { amount: 2_380, percent: 200 }), zahlung("b", "Büro", "2026-09-19")]);
     expect(skonto).toMatchObject({ title: "Skonto läuft in 2 Tagen ab: Hosting", href: "/belege/a", frist: "2026-09-22" });
     expect(skonto!.detail).toBe("1.190,00\u00a0€ · 2\u00a0% Skonto (23,80\u00a0€) bis 22.09.2026");
-    expect(faellig).toMatchObject({ title: "Beleg von Büro überfällig", href: "/belege/b", detail: "1.190,00\u00a0€ · überfällig seit 19.09.2026" });
+    expect(faellig).toMatchObject({ title: "Beleg von Büro überfällig", href: "/belege/b", detail: "1.190,00\u00a0€ · fällig seit 19.09.2026" });
   });
 
   it("fasst mehrere zu je einem Eintrag zusammen, der zu den Überweisungen führt", () => {
     const [eintrag] = zahlungsAufgaben([zahlung("a", "Alt", "2026-09-01"), zahlung("b", "Heute", "2026-09-20")]);
     expect(eintrag).toMatchObject({ title: "2 Belege fällig oder überfällig", to: "/ueberweisungen", action: "Überweisen" });
-    expect(eintrag!.detail).toBe("Der älteste überfällig seit 01.09.2026: Alt");
+    expect(eintrag!.detail).toBe("Am längsten offen: Alt, fällig seit 01.09.2026");
     expect(eintrag!.href).toBeUndefined();
+    const [ohneBereich] = zahlungsAufgaben([zahlung("a", "Alt", "2026-09-01"), zahlung("b", "Heute", "2026-09-20")], false);
+    expect(ohneBereich).toMatchObject({ to: "/belege", action: "Ansehen" });
   });
 });

@@ -22,11 +22,23 @@ export interface FaelligeZahlung {
 
 /** Läuft ein Skonto bald ab, zählt der Beleg nur damit, auch wenn er schon fällig ist */
 function zahlung(c: TransferCandidate, today: string): FaelligeZahlung | null {
-  const basis = { documentId: c.documentId, supplierName: c.supplierName.trim() || "Lieferant fehlt", open: c.open };
+  const basis = { documentId: c.documentId, supplierName: c.supplierName.replace(/\s+/g, " ").trim() || "Lieferant fehlt", open: c.open };
   const angebot = c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, today, c.open) : null;
   if (angebot && tageBis(angebot.until, today) <= SKONTO_VORLAUF_TAGE)
     return { ...basis, datum: angebot.until, skonto: { amount: angebot.amount, percent: angebot.term.percent } };
   return c.dueDate && c.dueDate <= today ? { ...basis, datum: c.dueDate, skonto: null } : null;
+}
+
+/** Zahlungsart je Datei (SHA-256): Die Datei ändert sich nie, und die Übersicht fragt bei jedem Aufruf */
+const einzugJeDatei = new Map<string, boolean>();
+
+async function zieht(sha256: string, datei: { mimeType: string; filename: string }): Promise<boolean> {
+  const bekannt = einzugJeDatei.get(sha256);
+  if (bekannt !== undefined) return bekannt;
+  const eRechnung = await readEInvoice({ bytes: await loadFile(sha256), ...datei });
+  const einzug = eRechnung !== null && perLastschrift(eRechnung.xml);
+  einzugJeDatei.set(sha256, einzug);
+  return einzug;
 }
 
 /**
@@ -50,8 +62,7 @@ async function ohneLastschrift(zahlungen: FaelligeZahlung[]): Promise<FaelligeZa
   const eingezogen = new Set<string>();
   for (const { id, sha256, filename, mimeType } of eRechnungen) {
     try {
-      const eRechnung = await readEInvoice({ bytes: await loadFile(sha256), mimeType, filename });
-      if (eRechnung && perLastschrift(eRechnung.xml)) eingezogen.add(id);
+      if (await zieht(sha256, { mimeType, filename })) eingezogen.add(id);
     } catch (error) {
       console.warn(`Zahlungserinnerung: E-Rechnung zum Beleg ${id} nicht gelesen`, error);
     }

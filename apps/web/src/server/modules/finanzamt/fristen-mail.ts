@@ -183,7 +183,11 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
     listFristen(today),
     ungueltigeUstIdNrn(today),
     stockendeAbrufe(today, sent),
-    faelligeZahlungen(today),
+    // Ein Fehler bei den Zahlungen hält die Erinnerung an Fristen nicht auf
+    faelligeZahlungen(today).catch((error: unknown) => {
+      console.warn("Fristen-Erinnerung: Zahlungen nicht berechnet", error);
+      return [];
+    }),
   ]);
   const neu = neueFristen(fristen, stufen, sent, today);
   // Je Antwort einmal: Eine neue ungültige Antwort zur selben Nummer erinnert wieder

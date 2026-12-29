@@ -1,5 +1,5 @@
 export * from "./types.ts";
-export { perLastschrift } from "./lastschrift.ts";
+export { perLastschrift } from "./zahlungsart-lesen.ts";
 export {
   COUNTRY_CODES as LAENDERCODES,
   OBJECT_SCHEME_CODES as ABRECHNUNGSOBJEKT_SCHEMATA,

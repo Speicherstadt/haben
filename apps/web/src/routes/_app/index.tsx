@@ -215,6 +215,7 @@ function OverviewPage() {
   const mahnwesen = useBereichAktiv("mahnwesen");
   const elsterHinweise = useBereichAktiv("elsterhinweise");
   const angebote = useBereichAktiv("/angebote");
+  const ueberweisen = useBereichAktiv("/ueberweisungen");
   const todos: Todo[] = [...einrichtungsAufgaben(einrichtung), ...ustIdAufgaben(data.ustIdUngueltig)];
   todos.push(
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
@@ -226,7 +227,7 @@ function OverviewPage() {
     ...(angebote ? angebotAufgaben(data.angebote) : []),
     ...vertragAufgaben(data.vertragsfristen),
     ...dauerbelegAufgaben(data.dauerbelegPreise),
-    ...zahlungsAufgaben(data.zahlungen),
+    ...zahlungsAufgaben(data.zahlungen, ueberweisen),
     ...bankAufgaben(data),
   );
   if (data.invoices.overdueCount > 0) {
