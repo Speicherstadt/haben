@@ -13,7 +13,7 @@ const telefon = { category: "telefon", ownAccountId: null, description: "Tarif B
 /** Die Unterzeile ohne Browser: welche Beschreibung hängt an welchem Feld (#2623) */
 function render(prozent: string, readOnly = false) {
   const [position] = positionenAusDetail([telefon], [], false, "brutto");
-  const anteil = neuerAnteil(position!.key, 99, prozent);
+  const anteil = neuerAnteil(position!.key, -99, prozent);
   const f = {
     readOnly,
     error: () => undefined,
@@ -37,7 +37,7 @@ describe("Davon privat: Hinweise an den Feldern (#2623)", () => {
   it("der Hinweis des leeren Prozentfelds beschreibt nur das Prozentfeld, nicht den Betrag", () => {
     const html = render("");
     expect(html).toContain("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
-    expect(beschreibung(html, /Prozent privat Position/)).toBe("position-privat-99-feld-hinweis");
+    expect(beschreibung(html, /Prozent privat Position/)).toBe("position-privat--99-feld-hinweis");
     expect(beschreibung(html, /brutto in Euro/)).toBeNull();
   });
 
@@ -58,7 +58,7 @@ const HINWEIS = "Gilt als Betrag, kein ganzer Prozentsatz";
 
 function zeile(readOnly: boolean) {
   const [position] = positionenAusDetail([telefon], [], false, "brutto");
-  const positionen = aenderePositionen([position!, neuerAnteil(position!.key, 701, "")], 701, { privatBetrag: "10,00" }, "brutto");
+  const positionen = aenderePositionen([position!, neuerAnteil(position!.key, -701, "")], -701, { privatBetrag: "10,00" }, "brutto");
   expect(prozentAnzeige(positionen[0]!, positionen[1]!, "brutto").ganz).toBe(false);
   const f = {
     positionen,
@@ -98,7 +98,7 @@ const miete = { category: "miete", ownAccountId: null, description: "Wohnung", t
 /** Die Unterzeile „davon privat“ unter einer Position der genannten Kategorie, mit und ohne Bearbeitung */
 function unterKategorie(category: string, readOnly = false) {
   const [position] = positionenAusDetail([{ ...miete, category }], [], false, "brutto");
-  const anteil = neuerAnteil(position!.key, 98, "81,63");
+  const anteil = neuerAnteil(position!.key, -98, "81,63");
   const f = {
     readOnly,
     error: () => undefined,
@@ -137,7 +137,7 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
 
   it("steht auch am Anteil nach Fläche, dem Regelfall des häuslichen Arbeitszimmers", () => {
     const [position] = positionenAusDetail([miete], [], false, "brutto");
-    const anteil = { ...neuerAnteil(position!.key, 96, ""), flaeche: { business: "14,77", total: "80,42" } };
+    const anteil = { ...neuerAnteil(position!.key, -96, ""), flaeche: { business: "14,77", total: "80,42" } };
     const f = {
       readOnly: false,
       error: () => undefined,
@@ -156,7 +156,7 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
 
   it("der Knopf stellt die Kategorie der betrieblichen Position, nicht die des Anteils", () => {
     const [position] = positionenAusDetail([miete], [], false, "brutto");
-    const anteil = neuerAnteil(position!.key, 97, "81,63");
+    const anteil = neuerAnteil(position!.key, -97, "81,63");
     const rufe: Array<[number, Partial<PositionState>]> = [];
     const f = {
       positionen: [position!, anteil],
@@ -171,7 +171,7 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
   // schließt `eigenesKonto` für arbeitszimmer aus (nicht: ["direkt", "eigenesKonto"])
   it("lässt kein eigenes Konto der Miete stehen", () => {
     const [position] = positionenAusDetail([{ ...miete, ownAccountId: "konto-miete-1" }], [], false, "brutto");
-    const anteil = neuerAnteil(position!.key, 95, "81,63");
+    const anteil = neuerAnteil(position!.key, -95, "81,63");
     const rufe: Array<[number, Partial<PositionState>]> = [];
     const f = {
       positionen: [position!, anteil],

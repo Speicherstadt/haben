@@ -95,7 +95,7 @@ describe("Die Unterzeile zeigt, was gespeichert wird", () => {
     ];
     const { positionen, steuer, saetze } = oeffne(FRUEHER, "brutto", [{}, { parentId: 1 }, {}]);
     const software = positionen[2]!;
-    const mitAnteil = [...positionen, neuerAnteil(software.key, 99, "50", 1900)];
+    const mitAnteil = [...positionen, neuerAnteil(software.key, -99, "50", 1900)];
 
     it("gebucht", () => {
       expect(zeile(zustand(positionen, steuer, "brutto", saetze as unknown as Detail["amounts"]))).toMatchObject({
