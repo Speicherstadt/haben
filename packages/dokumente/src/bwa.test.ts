@@ -161,7 +161,9 @@ describe("BWA als PDF", () => {
     expect(text).toMatch(/Umsatzerlöse Dauerbelege Wartungsvertrag 3\.000,00/);
     expect(text).toMatch(/Raumkosten Von Hand – 500,00/);
     expect(text.indexOf("Umsatzerlöse Bisherige Buchungen 2025")).toBeLessThan(text.indexOf("Raumkosten Von Hand"));
-    expect(spawnSync("pdftotext", ["-raw", "-", "-"], { input: buildBwaPdf({ ...beispiel, planHerkunft }), encoding: "utf8" }).stdout).not.toContain("Planherkunft");
+    expect(spawnSync("pdftotext", ["-raw", "-", "-"], { input: buildBwaPdf({ ...beispiel, planHerkunft }), encoding: "utf8" }).stdout).not.toContain(
+      "Planherkunft",
+    );
   });
 
   it("Kontennachweis: Konten mit Summe der Zeile, darunter die Anlagen mit „davon“ und Vermerk", () => {
