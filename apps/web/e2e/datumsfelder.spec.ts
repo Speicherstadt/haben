@@ -327,6 +327,10 @@ test("Rechnungsdatum: ungültiger Tag, Höhe und deutsche Schreibweise, kurzes D
     await feld.blur();
     await expect(feld).toHaveValue("03.11.2026");
     expect((await feld.boundingBox())?.height).toBe(nachbar?.height);
+    // Aus einer PDF mit dem Punkt am Satzende kopiert (#4458)
+    await feld.fill("04.11.2026.");
+    await feld.blur();
+    await expect(feld).toHaveValue("04.11.2026");
   });
   await test.step("ein kurzes Datum gilt beim Tippen und steht nach dem Verlassen ausgeschrieben da (#3972)", async () => {
     const feld = page.getByLabel("Rechnungsdatum");
