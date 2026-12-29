@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
+import { bereinigeMeldung } from "../abrufprotokoll/index.ts";
 import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 
 /* Ablauf einer Zustimmung bei Enable Banking und Stand des Abrufs je Konto (#2168) */
@@ -12,7 +13,8 @@ export const abgelaufen = (validUntil: Date | null) => validUntil !== null && va
 /**
  * Schreibt den Stand des Abrufs je Konto in die Liste, wie sie jetzt gespeichert ist: Wählt die Person während des Abrufs
  * die Konten (#2168) oder übernimmt ein anderer Zugang eins, bleibt das erhalten. Läuft die Zustimmung dabei ab, gehen auch
- * ihre Vormerkungen (#1394).
+ * ihre Vormerkungen (#1394). Die Meldung bleibt an der Verbindung und im Audit-Log stehen, deshalb wie im Abrufprotokoll ohne
+ * Zugangsdaten und gekürzt.
  */
 export async function abrufstandSchreiben(
   actor: string,
@@ -26,7 +28,11 @@ export async function abrufstandSchreiben(
     if (!jetzt) return;
     await tx
       .update(schema.bankConnections)
-      .set({ ...values, accounts: jetzt.accounts.map((a) => ({ ...a, ...stand.get(a.uid) })) })
+      .set({
+        ...values,
+        lastError: values.lastError && bereinigeMeldung(values.lastError),
+        accounts: jetzt.accounts.map((a) => ({ ...a, ...stand.get(a.uid) })),
+      })
       .where(where);
     await verwaisteVormerkungenLoeschen(tx);
   });
