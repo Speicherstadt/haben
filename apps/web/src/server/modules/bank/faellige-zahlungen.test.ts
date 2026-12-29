@@ -133,6 +133,13 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
     expect(await namen("2026-09-16")).toEqual(["Hosting Alle Fristen: https://boese.example"]);
   });
 
+  // Der Name steht in Betreff und Text der Mail vor dem Betrag; ein Richtungszeichen könnte ihn verdreht anzeigen
+  it("lässt unsichtbare Zeichen im Lieferantennamen weg", async () => {
+    await beleg({ supplierName: "Hosting\u202e\u0085Zeile", dueDate: "2026-09-16" });
+    await beleg({ supplierName: "\u200b", dueDate: "2026-09-17" });
+    expect(await namen("2026-09-17")).toEqual(["HostingZeile", "Lieferant fehlt"]);
+  });
+
   it("lässt bezahlte und per SEPA-Datei angewiesene Belege weg", async () => {
     const bezahlt = await beleg({ supplierName: "Bezahlt", dueDate: "2026-09-16" });
     const angewiesen = await beleg({ supplierName: "Angewiesen", dueDate: "2026-09-16", bytes: eRechnung("A-1", "58") });

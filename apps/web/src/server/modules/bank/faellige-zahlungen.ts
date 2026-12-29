@@ -1,4 +1,4 @@
-import { type Cents, skontoOffer, tageBis } from "@haben/core";
+import { type Cents, ohneUnsichtbares, skontoOffer, tageBis } from "@haben/core";
 import { perLastschrift, readEInvoice } from "@haben/dokumente";
 import { and, inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -22,7 +22,7 @@ export interface FaelligeZahlung {
 
 /** Läuft ein Skonto bald ab, zählt der Beleg nur damit, auch wenn er schon fällig ist */
 function zahlung(c: TransferCandidate, today: string): FaelligeZahlung | null {
-  const basis = { documentId: c.documentId, supplierName: c.supplierName.replace(/\s+/g, " ").trim() || "Lieferant fehlt", open: c.open };
+  const basis = { documentId: c.documentId, supplierName: ohneUnsichtbares(c.supplierName).replace(/\s+/g, " ").trim() || "Lieferant fehlt", open: c.open };
   const angebot = c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, today, c.open) : null;
   if (angebot && tageBis(angebot.until, today) <= SKONTO_VORLAUF_TAGE)
     return { ...basis, datum: angebot.until, skonto: { amount: angebot.amount, percent: angebot.term.percent } };
