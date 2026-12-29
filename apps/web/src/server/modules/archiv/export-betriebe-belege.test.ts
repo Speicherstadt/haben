@@ -172,20 +172,26 @@ describe.skipIf(!testDatabaseUrl)("Verrechnungen von Belegen je Betrieb (Postgre
     expect(kostenstellenAbschnitt(storno)).toContain("Die Gegenzeile („Hebt auf“) wirkt mit umgekehrtem Vorzeichen am Tag der Aufhebung.");
   });
 
-  it("Beleg aus einem früheren Jahr: Die Beleg-ID führt zur KOST1 des früheren Journals", async () => {
+  it.each([
+    { datum: "2024-12-21", reverseCharge: null, betrag: 11_900 },
+    { datum: "2025-01-03", reverseCharge: "eu", betrag: 10_000 },
+  ] as const)("Beleg vom $datum: Die Beleg-ID führt zur KOST1 im Journal von 2024", async ({ datum, reverseCharge, betrag }) => {
     const { kost1Id } = await firma(sql, "SKR04", "soll");
-    const rechnung = await beleg("J-1", "2024-12-21", 10_000, { kost1Id });
+    const rechnung = await beleg("J-1", datum, 10_000, { kost1Id, reverseCharge, serviceFrom: "2024-12-21" });
     const vorher = await ausgabenJeBetrieb(2025);
-    await verrechne(rechnung, await beleg("J-2", "2025-12-02", -10_000, {}));
+    await verrechne(rechnung, await beleg("J-2", "2025-12-02", -10_000, { reverseCharge }), betrag);
     const alt = await jahresarchiv(2024);
     const neu = await jahresarchiv(2025);
     const v = paar(neu).find((z) => z["Beleg-ID"] === rechnung)!;
+    expect(v.Beleg).toContain(datum);
     expect(zeilenZumBeleg(neu, v)).toEqual([]);
     expect(zeilenZumBeleg(alt, v).map((z) => z.KOST1)).toContain("PV");
     const delta = belegeAusArchiv(neu, "SKR04", alt);
-    expect(delta).toEqual({ Photovoltaik: 11_900, Beratung: -11_900 });
+    expect(delta).toEqual({ Photovoltaik: betrag, Beratung: -betrag });
     expect(unterschied(vorher, await ausgabenJeBetrieb(2025))).toEqual(delta);
-    expect(kostenstellenAbschnitt(neu)).toContain("Bei einem Beleg aus einem früheren Jahr steht seine KOST1 im Journal des damaligen Jahresarchivs.");
+    expect(kostenstellenAbschnitt(neu)).toContain(
+      "Die KOST1 steht im Journal des Jahres, in dem Haben den Beleg gebucht hat. Das kann vor dem Belegjahr liegen.",
+    );
   });
 
   it("Umbuchung der Vorsteuer bei späterer Leistung und Erstattung von Bezahltem trägt die jeweilige KOST1", async () => {
