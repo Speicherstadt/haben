@@ -39,16 +39,42 @@ test("BWA: Zeitraum und Vergleich wählen, Erlöse bis zur Rechnung aufklappen",
   await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
 });
 
-test("BWA: Warum? erklärt die Abweichung zum Vorjahr nach Kontakt", async ({ page }) => {
+test("BWA: Warum? erklärt die Abweichung zum Vorjahr, Anteil je Zeile und Kennzahlen über der Tabelle (#1635)", async ({ page }) => {
   await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr&vergleich=vorjahr`);
-  const tabelle = page.getByRole("table", { name: `BWA ${YEAR}` });
-  await tabelle.getByRole("link", { name: "Erlöse aus betrieblicher Tätigkeit" }).click();
-  const details = page.getByRole("region", { name: `Erlöse aus betrieblicher Tätigkeit · ${YEAR}` });
-  const warum = details.getByRole("region", { name: "Warum?" });
-  await expect(warum).toBeVisible();
-  await expect(warum.getByRole("rowheader", { name: "Abweichung der Zeile" })).toBeVisible();
-  // Die Erlöse kommen aus bezahlten Rechnungen (Grundbestand), deren Kunde ist ein Kontakt
-  await expect(warum.getByRole("link").first()).toHaveAttribute("href", /\/kontakte\/[0-9a-f-]{36}$/);
+  await test.step("BWA: Warum? erklärt die Abweichung zum Vorjahr nach Kontakt", async () => {
+    const tabelle = page.getByRole("table", { name: `BWA ${YEAR}` });
+    await tabelle.getByRole("link", { name: "Erlöse aus betrieblicher Tätigkeit" }).click();
+    const details = page.getByRole("region", { name: `Erlöse aus betrieblicher Tätigkeit · ${YEAR}` });
+    const warum = details.getByRole("region", { name: "Warum?" });
+    await expect(warum).toBeVisible();
+    await expect(warum.getByRole("rowheader", { name: "Abweichung der Zeile" })).toBeVisible();
+    // Die Erlöse kommen aus bezahlten Rechnungen (Grundbestand), deren Kunde ist ein Kontakt
+    await expect(warum.getByRole("link").first()).toHaveAttribute("href", /\/kontakte\/[0-9a-f-]{36}$/);
+  });
+  await test.step("BWA: Anteil je Zeile und Kennzahlen über der Tabelle (#1635)", async () => {
+    const tabelle = page.getByRole("table", { name: `BWA ${YEAR}` });
+    // Die Spalte „Anteil“ steht direkt nach dem Betrag des Zeitraums
+    await expect(tabelle.locator("thead th").nth(2)).toHaveText("Anteil");
+    const anteil = (zeile: string) =>
+      tabelle
+        .locator("tbody tr")
+        .filter({ has: page.getByRole("rowheader", { name: zeile, exact: true }) })
+        .locator("td")
+        .nth(1);
+    await expect(anteil("Summe der Erlöse")).toHaveText("100,0\u00a0%");
+    await expect(anteil("Summe der Betriebseinnahmen")).toHaveText("–");
+    await expect(anteil("Gewinn laut EÜR")).toHaveText("–");
+
+    const kennzahlen = page.getByRole("region", { name: "Kennzahlen" });
+    for (const name of ["Rohertragsquote", "Personalkostenquote", "Kostenquote", "Umsatzrendite"])
+      await expect(kennzahlen.getByText(name, { exact: true })).toBeVisible();
+    await expect(kennzahlen.getByText("Aufschlag", { exact: true })).toHaveCount(0);
+    await expect(kennzahlen.getByText("ohne Umsatzsteuer, in % der Erlöse")).toBeVisible();
+    // Mit Vergleich steht der Wert des Vorjahres klein darunter, ohne Vergleich nicht
+    await expect(kennzahlen.getByText(`${YEAR - 1}:`)).toHaveCount(4);
+    await page.getByRole("combobox", { name: "Vergleich", exact: true }).selectOption("keiner");
+    await expect(kennzahlen.getByText(`${YEAR - 1}:`)).toHaveCount(0);
+  });
 });
 
 test("BWA: freier Zeitraum von–bis", async ({ page }) => {
@@ -91,32 +117,6 @@ test("BWA: leere Zeilen anzeigen, der Schalter bleibt beim Wechsel von Zeitraum 
   await schalter.uncheck();
   await expect(page).not.toHaveURL(/[?&]leer=/);
   await expect(page.getByRole("table", { name: `BWA 1. Quartal ${YEAR}` }).locator("tbody tr")).not.toHaveCount(FORM43.length);
-});
-
-test("BWA: Anteil je Zeile und Kennzahlen über der Tabelle (#1635)", async ({ page }) => {
-  await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr&vergleich=vorjahr`);
-  const tabelle = page.getByRole("table", { name: `BWA ${YEAR}` });
-  // Die Spalte „Anteil“ steht direkt nach dem Betrag des Zeitraums
-  await expect(tabelle.locator("thead th").nth(2)).toHaveText("Anteil");
-  const anteil = (zeile: string) =>
-    tabelle
-      .locator("tbody tr")
-      .filter({ has: page.getByRole("rowheader", { name: zeile, exact: true }) })
-      .locator("td")
-      .nth(1);
-  await expect(anteil("Summe der Erlöse")).toHaveText("100,0\u00a0%");
-  await expect(anteil("Summe der Betriebseinnahmen")).toHaveText("–");
-  await expect(anteil("Gewinn laut EÜR")).toHaveText("–");
-
-  const kennzahlen = page.getByRole("region", { name: "Kennzahlen" });
-  for (const name of ["Rohertragsquote", "Personalkostenquote", "Kostenquote", "Umsatzrendite"])
-    await expect(kennzahlen.getByText(name, { exact: true })).toBeVisible();
-  await expect(kennzahlen.getByText("Aufschlag", { exact: true })).toHaveCount(0);
-  await expect(kennzahlen.getByText("ohne Umsatzsteuer, in % der Erlöse")).toBeVisible();
-  // Mit Vergleich steht der Wert des Vorjahres klein darunter, ohne Vergleich nicht
-  await expect(kennzahlen.getByText(`${YEAR - 1}:`)).toHaveCount(4);
-  await page.getByLabel("Vergleich").selectOption("keiner");
-  await expect(kennzahlen.getByText(`${YEAR - 1}:`)).toHaveCount(0);
 });
 
 test("BWA: Umsatzsteuer-Zahlung ohne Beleg führt zur markierten Buchung im Kontenblatt (#1635)", async ({ page }) => {
@@ -219,10 +219,11 @@ test("BWA: Export als CSV und PDF, genau die gezeigte Auswahl ohne aufgeklappte 
   expect((await readFile((await pdfDatei.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
 });
 
-for (const breite of [320, 390]) {
-  test(`BWA am Handy (${breite} px): Vergleich über die ganze Breite, CSV und PDF füllen die Zeile darunter (#1635)`, async ({ page }) => {
+test("BWA am Handy (320 und 390 px): Vergleich über die ganze Breite, CSV und PDF füllen die Zeile darunter (#1635)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
+  for (const breite of [320, 390]) {
     await page.setViewportSize({ width: breite, height: 800 });
-    await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
     const kopf = page.locator(".page-head .actions");
     const vergleich = kopf.getByRole("combobox", { name: "Vergleich", exact: true });
     await expect(vergleich).toHaveValue("vorjahr");
@@ -254,5 +255,5 @@ for (const breite of [320, 390]) {
     expect(Math.round(pdf.x + pdf.width)).toBe(Math.round(auswahl.x + auswahl.width));
     // Nicht rechts abgeschnitten, auch nicht von einem Vorfahren (DESIGN.md, Seitenkopf)
     expect(pdf.x + pdf.width).toBeLessThanOrEqual(breite);
-  });
-}
+  }
+});

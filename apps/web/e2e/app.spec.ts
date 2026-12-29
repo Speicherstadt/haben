@@ -571,48 +571,92 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
   await expect(page.getByText("noch nicht gemahnt")).toHaveCount(offen);
 });
 
-test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  // Angeheftet wie in jedem Durchlauf (vorschauAnheften): neben dem Formular, ohne Klick
-  const blatt = page.getByLabel("Vorschau der Mahnung");
-  await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
-  await expect(blatt.locator('[data-teil="kopf"]')).toContainText("Zahlungserinnerung");
-
-  await pickOptionByKeyboard(page.getByRole("combobox", { name: "Stufe" }), "1. Mahnung");
-  await expect(page.getByRole("heading", { level: 1, name: "1. Mahnung" })).toBeVisible();
-  await page.getByLabel("Mahngebühr (€)").fill("5,00");
-  // Die Anrede steht im Feld und nur dort: Eine eigene ersetzt sie, Haben setzt keine davor (#355)
-  const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
-  await expect(einleitung).toHaveValue(/^Sehr geehrte Damen und Herren,\nleider/);
-  await einleitung.fill("Guten Tag Frau Muster,\nbitte überweisen Sie den offenen Betrag.");
-  await expect(blatt.locator('[data-teil="kopf"]')).toContainText(/Guten Tag Frau Muster,\s*bitte überweisen Sie den offenen Betrag\./);
-  await expect(blatt.locator('[data-teil="kopf"]')).not.toContainText("Sehr geehrte");
-  await expect(blatt.locator('[data-teil="summen"]')).toContainText(/Mahngebühr: 5,00\s€/);
-});
-
 // Hier statt in knopfreihenfolge.spec.ts: Nach „ablauf“ ist keine Rechnung mehr überfällig, die Mahnseite gibt es nur jetzt
-test("Mahnung: Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf als PDF dahinter (DESIGN.md, Reihenfolge der Knöpfe)", async () => {
+test("Mahnung: Seitenkopf, Vorschau, Auszeichnen (#359) und Schalter auf einer Mahnseite", async () => {
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
-  const kopf = page.locator(".page-head .actions");
-  const knoepfe = kopf.locator(":scope > .btn");
-  await expect(knoepfe).toHaveText(["Zahlungserinnerung erstellen"]);
-  await expect(knoepfe).toHaveClass(/btn-primary/);
-  await expect(knoepfe).toHaveAccessibleDescription("Danach nicht mehr änderbar, Haben speichert das PDF");
-  await expect(kopf).toHaveCSS("flex-direction", "row");
-  await knoepfe.focus();
-  await page.keyboard.press("Tab");
-  const mehr = kopf.getByRole("button", { name: "Weitere Aktionen" });
-  await expect(mehr).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem")).toHaveText(["Entwurf als PDF herunterladen"]);
-  await page.keyboard.press("Escape");
-  await expect(mehr).toBeFocused();
+  await test.step("Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf als PDF dahinter (DESIGN.md, Reihenfolge der Knöpfe)", async () => {
+    const kopf = page.locator(".page-head .actions");
+    const knoepfe = kopf.locator(":scope > .btn");
+    await expect(knoepfe).toHaveText(["Zahlungserinnerung erstellen"]);
+    await expect(knoepfe).toHaveClass(/btn-primary/);
+    await expect(knoepfe).toHaveAccessibleDescription("Danach nicht mehr änderbar, Haben speichert das PDF");
+    await expect(kopf).toHaveCSS("flex-direction", "row");
+    await knoepfe.focus();
+    await page.keyboard.press("Tab");
+    const mehr = kopf.getByRole("button", { name: "Weitere Aktionen" });
+    await expect(mehr).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem")).toHaveText(["Entwurf als PDF herunterladen"]);
+    await page.keyboard.press("Escape");
+    await expect(mehr).toBeFocused();
+  });
+  await test.step("Die Vorschau zeigt das Blatt, während das Formular sich ändert", async () => {
+    // Angeheftet wie in jedem Durchlauf (vorschauAnheften): neben dem Formular, ohne Klick
+    const blatt = page.getByLabel("Vorschau der Mahnung");
+    await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
+    await expect(blatt.locator('[data-teil="kopf"]')).toContainText("Zahlungserinnerung");
+
+    await pickOptionByKeyboard(page.getByRole("combobox", { name: "Stufe" }), "1. Mahnung");
+    await expect(page.getByRole("heading", { level: 1, name: "1. Mahnung" })).toBeVisible();
+    await page.getByLabel("Mahngebühr (€)").fill("5,00");
+    // Die Anrede steht im Feld und nur dort: Eine eigene ersetzt sie, Haben setzt keine davor (#355)
+    const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
+    await expect(einleitung).toHaveValue(/^Sehr geehrte Damen und Herren,\nleider/);
+    await einleitung.fill("Guten Tag Frau Muster,\nbitte überweisen Sie den offenen Betrag.");
+    await expect(blatt.locator('[data-teil="kopf"]')).toContainText(/Guten Tag Frau Muster,\s*bitte überweisen Sie den offenen Betrag\./);
+    await expect(blatt.locator('[data-teil="kopf"]')).not.toContainText("Sehr geehrte");
+    await expect(blatt.locator('[data-teil="summen"]')).toContainText(/Mahngebühr: 5,00\s€/);
+  });
+  await test.step("Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (#359)", async () => {
+    const fett = page.getByRole("button", { name: "Fett", exact: true });
+    const kursiv = page.getByRole("button", { name: "Kursiv", exact: true });
+    const unterstrichen = page.getByRole("button", { name: "Unterstrichen", exact: true });
+
+    const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
+    await einleitung.fill("Bitte zahlen Sie sofort");
+    await einleitung.focus();
+    await expect(fett).toBeHidden();
+    await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(6, 12));
+    await expect(fett).toBeVisible();
+    await fett.click();
+    await expect(einleitung).toHaveValue("Bitte *zahlen* Sie sofort");
+    await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(19, 25));
+    await kursiv.click();
+    await expect(einleitung).toHaveValue("Bitte *zahlen* Sie _sofort_");
+
+    const schluss = page.getByRole("textbox", { name: "Schluss", exact: true });
+    await schluss.fill("Mit Dank im Voraus");
+    await schluss.focus();
+    await schluss.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(4, 8));
+    await expect(unterstrichen).toBeVisible();
+    await unterstrichen.click();
+    await expect(schluss).toHaveValue("Mit __Dank__ im Voraus");
+    await page.keyboard.press("ControlOrMeta+b");
+    await expect(schluss).toHaveValue("Mit *__Dank__* im Voraus");
+
+    // Die Auszeichnungen gehen mit in den Prüfausdruck, gespeichert wird nichts
+    const download = page.waitForEvent("download");
+    await editorMenue(page, "Entwurf als PDF herunterladen");
+    const file = await download;
+    expect(
+      readFileSync(await file.path())
+        .subarray(0, 5)
+        .toString(),
+    ).toBe("%PDF-");
+  });
+  await test.step("Das Zahnrad zeigt nur Schalter, die auf das Blatt wirken", async () => {
+    await page.getByRole("button", { name: "Gestaltung" }).first().click();
+    const gestaltung = page.getByRole("complementary", { name: "Gestaltung" });
+    for (const schalter of ["Falz- und Lochmarken", "GiroCode", "Kundennummer"])
+      await expect(gestaltung.getByRole("checkbox", { name: schalter })).toBeVisible();
+    // mahnung.typ hat keine Positionen
+    for (const schalter of ["Artikelnummer", "Spalte USt je Position"]) await expect(gestaltung.getByRole("checkbox", { name: schalter })).toHaveCount(0);
+    await expect(gestaltung).not.toContainText("Spalte USt");
+    await page.keyboard.press("Escape");
+  });
 });
 
 test("Mahnung: Pauschale steht über der Summe, ohne Basiszinssatz keine Zinsen (#355); falsche Gebühr und leere Frist stehen am Feld (#1242)", async () => {
@@ -734,62 +778,6 @@ test("Mahnung am Handy: Die Aktionen stehen in der Leiste unten, der Kopf zeigt 
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }
-});
-
-test("Mahnung: Das Zahnrad zeigt nur Schalter, die auf das Blatt wirken", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  await page.getByRole("button", { name: "Gestaltung" }).first().click();
-  const gestaltung = page.getByRole("complementary", { name: "Gestaltung" });
-  for (const schalter of ["Falz- und Lochmarken", "GiroCode", "Kundennummer"]) await expect(gestaltung.getByRole("checkbox", { name: schalter })).toBeVisible();
-  // mahnung.typ hat keine Positionen
-  for (const schalter of ["Artikelnummer", "Spalte USt je Position"]) await expect(gestaltung.getByRole("checkbox", { name: schalter })).toHaveCount(0);
-  await expect(gestaltung).not.toContainText("Spalte USt");
-  await page.keyboard.press("Escape");
-});
-
-test("Mahnung: Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (#359)", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  const fett = page.getByRole("button", { name: "Fett", exact: true });
-  const kursiv = page.getByRole("button", { name: "Kursiv", exact: true });
-  const unterstrichen = page.getByRole("button", { name: "Unterstrichen", exact: true });
-
-  const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
-  await einleitung.fill("Bitte zahlen Sie sofort");
-  await einleitung.focus();
-  await expect(fett).toBeHidden();
-  await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(6, 12));
-  await expect(fett).toBeVisible();
-  await fett.click();
-  await expect(einleitung).toHaveValue("Bitte *zahlen* Sie sofort");
-  await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(19, 25));
-  await kursiv.click();
-  await expect(einleitung).toHaveValue("Bitte *zahlen* Sie _sofort_");
-
-  const schluss = page.getByRole("textbox", { name: "Schluss", exact: true });
-  await schluss.fill("Mit Dank im Voraus");
-  await schluss.focus();
-  await schluss.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(4, 8));
-  await expect(unterstrichen).toBeVisible();
-  await unterstrichen.click();
-  await expect(schluss).toHaveValue("Mit __Dank__ im Voraus");
-  await page.keyboard.press("ControlOrMeta+b");
-  await expect(schluss).toHaveValue("Mit *__Dank__* im Voraus");
-
-  // Die Auszeichnungen gehen mit in den Prüfausdruck, gespeichert wird nichts
-  const download = page.waitForEvent("download");
-  await editorMenue(page, "Entwurf als PDF herunterladen");
-  const file = await download;
-  expect(
-    readFileSync(await file.path())
-      .subarray(0, 5)
-      .toString(),
-  ).toBe("%PDF-");
 });
 
 test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Blatt (#355)", async () => {

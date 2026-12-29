@@ -8,6 +8,7 @@ import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { planSperre } from "./plan-sperre.ts";
 import { gehe, mitServerAufrufen } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /*
  * Rest des Plans in der Liquiditätsvorschau (#3933): den Rest im nächsten Monat als „geschätzt“ sehen, zum Plan und dort den
@@ -73,7 +74,8 @@ test("Liquidität: Der Rest des Plans steht als „geschätzt“ im Verlauf, mit
     await mitServerAufrufen(page, () => pickOption(satz, "0 %"));
     await expect(satz).toHaveText(/^0\s%/);
     await expect(satz).toBeFocused();
-    for (const modus of ["hell", "dunkel"]) {
+    // Im Pull Request nur dunkel, nachts auch hell
+    for (const modus of kombinationen(["hell", "dunkel"], (m) => m === "dunkel")) {
       await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
       for (const [adresse, element] of [
         [VORSCHAU, zeile],

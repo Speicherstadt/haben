@@ -12,31 +12,6 @@ import { gehe } from "./warten.ts";
 
 test.use({ storageState: SESSION });
 
-test("Datumsfeld ist so hoch wie sein Nachbar und zeigt das Datum deutsch", async ({ page }) => {
-  await gehe(page, "/rechnungen/neu");
-  await editorAbschnittOeffnen(page, "Zahlung");
-  const nachbar = await page.getByLabel("Zahlungsziel in Tagen").boundingBox();
-  const feld = page.getByLabel("Rechnungsdatum");
-  await feld.fill("3.11.2026");
-  await feld.blur();
-  await expect(feld).toHaveValue("03.11.2026");
-  expect((await feld.boundingBox())?.height).toBe(nachbar?.height);
-});
-
-test("ein kurzes Datum gilt beim Tippen und steht nach dem Verlassen ausgeschrieben da (#3972)", async ({ page }) => {
-  await gehe(page, "/rechnungen/neu");
-  await editorAbschnittOeffnen(page, "Zahlung");
-  const feld = page.getByLabel("Rechnungsdatum");
-  const ziel = page.getByLabel("Zahlungsziel in Tagen");
-  await ziel.fill("20");
-  await feld.fill("1.8.26");
-  await expect(ziel).toHaveAccessibleDescription("fällig 21.08.2026");
-  await expect(feld).toHaveValue("1.8.26");
-  await feld.press("Tab");
-  await expect(feld).toHaveValue("01.08.2026");
-  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
-});
-
 test("das kurze Jahr 20 gilt erst nach dem Verlassen, weil 2026 so anfängt (#3972)", async ({ page }) => {
   await gehe(page, "/rechnungen/neu");
   await editorAbschnittOeffnen(page, "Zahlung");
@@ -62,65 +37,6 @@ test("das kurze Jahr 20 gilt erst nach dem Verlassen, weil 2026 so anfängt (#39
   await feld.fill("2.7.20");
   await feld.evaluate((el: HTMLInputElement) => el.form?.requestSubmit());
   await expect(feld).toHaveValue("02.07.2020");
-});
-
-test("ein kurzes Datum löst die Meldung des Formulars beim Tippen, außerhalb der Grenzen meldet es sich (#3972)", async ({ page }) => {
-  await gehe(page, "/buchungen/neu");
-  const feld = page.getByLabel("Datum", { exact: true });
-  const grenze = page.getByText(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
-  await feld.fill("31.12.40");
-  await feld.press("Tab");
-  await expect(feld).toHaveValue("31.12.2040");
-  await expect(grenze).toHaveCount(1);
-  await page.getByRole("button", { name: "Buchen", exact: true }).click();
-  // Jetzt meldet das Formular die Grenze, mit seinem Wert statt mit dem Text im Feld
-  await expect(feld).toBeFocused();
-  await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis \d\d\.\d\d\.\d{4}\.$/);
-  await feld.fill("1.7.26");
-  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
-});
-
-test("Enter im Feld schickt ein kurzes Datum ausgeschrieben ab (#3972)", async ({ page }) => {
-  await gehe(page, "/belege?von=2026-11-03&bis=2026-12-24");
-  await page.getByRole("button", { name: /bis/ }).click();
-  const von = page.getByLabel("Von", { exact: true });
-  // Nach einem Fehler verschwindet die Meldung, sobald der Text ein Tag ist, auch mit kurzem Jahr
-  await von.fill("31.11.26");
-  await von.press("Enter");
-  await expect(von).toHaveAccessibleDescription(/^Den 31\.11\.2026 gibt es nicht, der November hat 30 Tage\.$/);
-  await von.fill("5.11.26");
-  await expect(von).not.toHaveAttribute("aria-invalid", "true");
-  await von.press("Enter");
-  await expect.poll(() => new URL(page.url()).searchParams.get("von")).toBe("2026-11-05");
-
-  await page.getByRole("button", { name: /bis/ }).click();
-  await von.fill("5.11.20");
-  await von.press("Enter");
-  await expect.poll(() => new URL(page.url()).searchParams.get("von")).toBe("2020-11-05");
-});
-
-test("Fälligkeit und Skontofrist folgen dem sichtbaren Rechnungsdatum", async ({ page }) => {
-  await gehe(page, "/rechnungen/neu");
-  await editorAbschnittOeffnen(page, "Zahlung");
-  const feld = page.getByLabel("Rechnungsdatum");
-  const ziel = page.getByLabel("Zahlungsziel in Tagen");
-  await feld.fill("08.12.2026");
-  await ziel.fill("20");
-  await expect(ziel).toHaveAccessibleDescription("fällig 28.12.2026");
-  await bezeichnungFeld(page, 1).fill("Beratung");
-  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
-  await page.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
-  const skonto = page.getByRole("group", { name: "Skonto", exact: true });
-  await skonto.getByLabel("Stufe 1: Skonto in %").fill("2");
-  await skonto.getByLabel("Stufe 1: Frist in Tagen").fill("5");
-  await expect(skonto.getByText(/^bis /)).toBeVisible();
-
-  await feld.fill("31.04.2026");
-  await expect(ziel).toHaveAccessibleDescription("Fälligkeit ergibt sich aus dem Rechnungsdatum.");
-  await expect(skonto.getByText("Die Frist ergibt sich aus dem Rechnungsdatum.", { exact: true })).toBeVisible();
-  await feld.fill("01.04.2026");
-  await expect(ziel).toHaveAccessibleDescription("fällig 21.04.2026");
-  await expect(skonto.getByText(/^bis 06.04.2026/)).toBeVisible();
 });
 
 test("der Angebotskalender öffnet im getippten Monat und übernimmt erst die Wahl", async ({ page }) => {
@@ -161,22 +77,53 @@ test("bei 320px steht das ganze Datum im Zeitraum, der Kalender wählt per Tasta
   await expect(von).toBeFocused();
 });
 
-test("ein Text, der kein Datum ist, bleibt stehen, meldet sich am Feld und hält das Absenden auf", async ({ page }) => {
+test("Zeitraum: ein Text, der kein Datum ist, meldet sich und hält das Absenden auf; Enter schickt ein kurzes Datum ausgeschrieben ab (#3972)", async ({
+  page,
+}) => {
   await gehe(page, "/belege?von=2026-11-03&bis=2026-12-24");
   await page.getByRole("button", { name: /bis/ }).click();
-  const von = page.getByLabel("Von", { exact: true });
-  await von.fill("31.04.2026");
-  await von.press("Tab");
-  await expect(von).toHaveValue("31.04.2026");
-  await expect(von).toHaveAttribute("aria-invalid", "true");
-  await expect(von).toHaveAccessibleDescription(/^Den 31\.04\.2026 gibt es nicht, der April hat 30 Tage\.$/);
-  await page.getByRole("button", { name: "Anzeigen" }).click();
-  await expect(von).toBeFocused();
-  expect(new URL(page.url()).searchParams.get("von")).toBe("2026-11-03");
-  // Sobald der Text ein Tag ist, verschwindet die Meldung
-  await von.fill("01.11.2026");
-  await expect(von).not.toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText(/gibt es nicht/)).toHaveCount(0);
+  await test.step("ein Text, der kein Datum ist, bleibt stehen, meldet sich am Feld und hält das Absenden auf", async () => {
+    const von = page.getByLabel("Von", { exact: true });
+    await von.fill("31.04.2026");
+    await von.press("Tab");
+    await expect(von).toHaveValue("31.04.2026");
+    await expect(von).toHaveAttribute("aria-invalid", "true");
+    await expect(von).toHaveAccessibleDescription(/^Den 31\.04\.2026 gibt es nicht, der April hat 30 Tage\.$/);
+    await page.getByRole("button", { name: "Anzeigen" }).click();
+    await expect(von).toBeFocused();
+    expect(new URL(page.url()).searchParams.get("von")).toBe("2026-11-03");
+    // Sobald der Text ein Tag ist, verschwindet die Meldung
+    await von.fill("01.11.2026");
+    await expect(von).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText(/gibt es nicht/)).toHaveCount(0);
+  });
+  await test.step("Enter im Feld mit einem Text, der kein Datum ist, übernimmt nicht das Datum davor", async () => {
+    const von = page.getByLabel("Von", { exact: true });
+    await von.fill("31.04.2026");
+    // Ohne das Feld zu verlassen: Enter schickt das Formular ab
+    await von.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Zeitraum wählen" })).toBeVisible();
+    await expect(von).toBeFocused();
+    await expect(von).toHaveValue("31.04.2026");
+    await expect(von).toHaveAttribute("aria-invalid", "true");
+    await expect(von).toHaveAccessibleDescription(/^Den 31\.04\.2026 gibt es nicht, der April hat 30 Tage\.$/);
+  });
+  await test.step("Enter im Feld schickt ein kurzes Datum ausgeschrieben ab (#3972)", async () => {
+    const von = page.getByLabel("Von", { exact: true });
+    // Nach einem Fehler verschwindet die Meldung, sobald der Text ein Tag ist, auch mit kurzem Jahr
+    await von.fill("31.11.26");
+    await von.press("Enter");
+    await expect(von).toHaveAccessibleDescription(/^Den 31\.11\.2026 gibt es nicht, der November hat 30 Tage\.$/);
+    await von.fill("5.11.26");
+    await expect(von).not.toHaveAttribute("aria-invalid", "true");
+    await von.press("Enter");
+    await expect.poll(() => new URL(page.url()).searchParams.get("von")).toBe("2026-11-05");
+
+    await page.getByRole("button", { name: /bis/ }).click();
+    await von.fill("5.11.20");
+    await von.press("Enter");
+    await expect.poll(() => new URL(page.url()).searchParams.get("von")).toBe("2020-11-05");
+  });
 });
 
 test("Formular mit Prüfung beim Absenden speichert nicht mit dem alten Datum", async ({ page }) => {
@@ -190,68 +137,6 @@ test("Formular mit Prüfung beim Absenden speichert nicht mit dem alten Datum", 
   await expect(feld).toHaveValue("abc");
   await expect(feld).toHaveAccessibleDescription(/Trag ein gültiges Datum als TT\.MM\.JJJJ ein/);
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
-});
-
-test("ein getippter Tag außerhalb der Grenzen meldet sich beim Verlassen am Feld", async ({ page }) => {
-  await gehe(page, "/buchungen/neu");
-  const feld = page.getByLabel("Datum", { exact: true });
-  await feld.fill("31.12.2099");
-  await feld.press("Tab");
-  await expect(feld).toHaveAttribute("aria-invalid", "true");
-  await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
-  await expect(page.getByRole("alert").filter({ hasText: /^Wähle einen Tag bis zum / })).toHaveCount(0);
-});
-
-test("der Monatstitel springt über das Monatsraster zu Jahr und Monat", async ({ page }) => {
-  await gehe(page, "/rechnungen/neu");
-  const feld = page.getByLabel("Rechnungsdatum");
-  await feld.fill("15.06.2026");
-  await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
-  const kalender = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
-  await expect(kalender.getByRole("button", { name: "Montag, 15. Juni 2026" })).toBeFocused();
-  const titel = kalender.getByRole("button", { name: "Juni 2026, Monat und Jahr wählen" });
-  await titel.focus();
-  await page.keyboard.press("Enter");
-  // Das Raster der Monatsauswahl: der gezeigte Monat gewählt und im Fokus, das Jahr mit Pfeilen
-  const monate = kalender.getByRole("group", { name: "Monat und Jahr wählen" });
-  await expect(monate.getByRole("button", { name: "Juni 2026", exact: true })).toBeFocused();
-  await expect(monate.getByRole("button", { name: "Juni 2026", exact: true })).toHaveAttribute("aria-pressed", "true");
-  // Esc führt zurück zu den Tagen, nicht aus dem Kalender
-  await page.keyboard.press("Escape");
-  await expect(kalender).toBeVisible();
-  await expect(titel).toBeFocused();
-  await page.keyboard.press("Enter");
-  await monate.getByRole("button", { name: "Vorheriges Jahr" }).click();
-  await monate.getByRole("button", { name: "März 2025", exact: true }).click();
-  await expect(kalender.getByRole("button", { name: "Samstag, 15. März 2025" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(kalender).toBeHidden();
-  await expect(feld).toHaveValue("15.03.2025");
-
-  // Am Handy im Blatt, mit derselben Bedienung
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
-  const blatt = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
-  await blatt.getByRole("button", { name: "März 2025, Monat und Jahr wählen" }).click();
-  await blatt.getByRole("button", { name: "Nächstes Jahr" }).click();
-  await blatt.getByRole("button", { name: "Januar 2026", exact: true }).click();
-  await blatt.getByRole("button", { name: "Donnerstag, 15. Januar 2026" }).click();
-  await expect(blatt).toBeHidden();
-  await expect(feld).toHaveValue("15.01.2026");
-});
-
-test("Enter im Feld mit einem Text, der kein Datum ist, übernimmt nicht das Datum davor", async ({ page }) => {
-  await gehe(page, "/belege?von=2026-11-03&bis=2026-12-24");
-  await page.getByRole("button", { name: /bis/ }).click();
-  const von = page.getByLabel("Von", { exact: true });
-  await von.fill("31.04.2026");
-  // Ohne das Feld zu verlassen: Enter schickt das Formular ab
-  await von.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Zeitraum wählen" })).toBeVisible();
-  await expect(von).toBeFocused();
-  await expect(von).toHaveValue("31.04.2026");
-  await expect(von).toHaveAttribute("aria-invalid", "true");
-  await expect(von).toHaveAccessibleDescription(/^Den 31\.04\.2026 gibt es nicht, der April hat 30 Tage\.$/);
 });
 
 test("Enter im Feld eines Formulars mit Prüfung beim Absenden zeigt den Fehler am Datum", async ({ page }) => {
@@ -278,50 +163,112 @@ test("Weiter in den Fragen zur Einrichtung hält bei einem Text an, der kein Dat
   await expect(ab).toHaveAttribute("aria-invalid", "true");
 });
 
-test("der Kalender behält den Fokus, wenn der Pfeil zum Monat an der Grenze gesperrt wird", async ({ page }) => {
+test("Buchungsdatum: Fokus im Kalender an der Grenze, Tag außerhalb der Grenzen am Feld, kurzes Datum löst die Meldung (#3972)", async ({ page }) => {
   await gehe(page, "/buchungen/neu");
-  const feld = page.getByLabel("Datum", { exact: true });
-  await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
-  const kalender = page.getByRole("dialog", { name: "Datum wählen" });
-  await kalender.getByRole("button", { name: "Vorheriger Monat" }).press("Enter");
-  // Zurück in den Monat von heute: Weiter geht es nicht (max heute), der Pfeil sperrt sich
-  await kalender.getByRole("button", { name: "Nächster Monat" }).press("Enter");
-  await expect(kalender.getByRole("button", { name: "Nächster Monat" })).toBeDisabled();
-  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(kalender).toBeHidden();
-  await expect(feld).toBeFocused();
+  await test.step("der Kalender behält den Fokus, wenn der Pfeil zum Monat an der Grenze gesperrt wird", async () => {
+    const feld = page.getByLabel("Datum", { exact: true });
+    await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
+    const kalender = page.getByRole("dialog", { name: "Datum wählen" });
+    await kalender.getByRole("button", { name: "Vorheriger Monat" }).press("Enter");
+    // Zurück in den Monat von heute: Weiter geht es nicht (max heute), der Pfeil sperrt sich
+    await kalender.getByRole("button", { name: "Nächster Monat" }).press("Enter");
+    await expect(kalender.getByRole("button", { name: "Nächster Monat" })).toBeDisabled();
+    expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(kalender).toBeHidden();
+    await expect(feld).toBeFocused();
+  });
+  await test.step("ein getippter Tag außerhalb der Grenzen meldet sich beim Verlassen am Feld", async () => {
+    const feld = page.getByLabel("Datum", { exact: true });
+    await feld.fill("31.12.2099");
+    await feld.press("Tab");
+    await expect(feld).toHaveAttribute("aria-invalid", "true");
+    await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
+    await expect(page.getByRole("alert").filter({ hasText: /^Wähle einen Tag bis zum / })).toHaveCount(0);
+  });
+  await test.step("ein kurzes Datum löst die Meldung des Formulars beim Tippen, außerhalb der Grenzen meldet es sich (#3972)", async () => {
+    const feld = page.getByLabel("Datum", { exact: true });
+    const grenze = page.getByText(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
+    await feld.fill("31.12.40");
+    await feld.press("Tab");
+    await expect(feld).toHaveValue("31.12.2040");
+    await expect(grenze).toHaveCount(1);
+    await page.getByRole("button", { name: "Buchen", exact: true }).click();
+    // Jetzt meldet das Formular die Grenze, mit seinem Wert statt mit dem Text im Feld
+    await expect(feld).toBeFocused();
+    await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis \d\d\.\d\d\.\d{4}\.$/);
+    await feld.fill("1.7.26");
+    await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+  });
 });
 
-test("im Raster der Monate führt das Jahr zum Raster der Jahre", async ({ page }) => {
+test("Kalender: vom Monatstitel zum Raster der Monate und Jahre, am Laptop und am Handy", async ({ page }) => {
   await gehe(page, "/rechnungen/neu");
-  const feld = page.getByLabel("Rechnungsdatum");
-  await feld.fill("15.06.2026");
-  await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
-  const kalender = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
-  await kalender.getByRole("button", { name: "Juni 2026, Monat und Jahr wählen" }).click();
-  const jahr = kalender.getByRole("button", { name: "2026, Jahr wählen" });
-  await jahr.focus();
-  await page.keyboard.press("Enter");
-  // Zwölf Jahre, das gezeigte gewählt und im Fokus; Esc führt zurück zum Jahr in den Monaten
-  const jahre = kalender.getByRole("group", { name: "Jahr wählen" });
-  await expect(jahre.getByRole("button", { name: "2026", exact: true })).toBeFocused();
-  await expect(jahre.getByRole("button", { name: "2026", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(jahre.getByRole("button", { name: /^\d{4}$/ })).toHaveCount(12);
-  await page.keyboard.press("Escape");
-  await expect(kalender).toBeVisible();
-  await expect(jahr).toBeFocused();
+  await test.step("im Raster der Monate führt das Jahr zum Raster der Jahre", async () => {
+    const feld = page.getByLabel("Rechnungsdatum");
+    await feld.fill("15.06.2026");
+    await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
+    const kalender = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
+    await kalender.getByRole("button", { name: "Juni 2026, Monat und Jahr wählen" }).click();
+    const jahr = kalender.getByRole("button", { name: "2026, Jahr wählen" });
+    await jahr.focus();
+    await page.keyboard.press("Enter");
+    // Zwölf Jahre, das gezeigte gewählt und im Fokus; Esc führt zurück zum Jahr in den Monaten
+    const jahre = kalender.getByRole("group", { name: "Jahr wählen" });
+    await expect(jahre.getByRole("button", { name: "2026", exact: true })).toBeFocused();
+    await expect(jahre.getByRole("button", { name: "2026", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(jahre.getByRole("button", { name: /^\d{4}$/ })).toHaveCount(12);
+    await page.keyboard.press("Escape");
+    await expect(kalender).toBeVisible();
+    await expect(jahr).toBeFocused();
 
-  // Zum Geburtsjahr mit wenigen Klicks: zwölf Jahre je Pfeil
-  await jahr.click();
-  await jahre.getByRole("button", { name: "Vorherige Jahre" }).click();
-  await jahre.getByRole("button", { name: "Vorherige Jahre" }).click();
-  await jahre.getByRole("button", { name: "1995", exact: true }).click();
-  await expect(kalender.getByRole("button", { name: "1995, Jahr wählen" })).toBeFocused();
-  await kalender.getByRole("button", { name: "März 1995", exact: true }).click();
-  await expect(kalender.getByRole("button", { name: "Mittwoch, 15. März 1995" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(feld).toHaveValue("15.03.1995");
+    // Zum Geburtsjahr mit wenigen Klicks: zwölf Jahre je Pfeil
+    await jahr.click();
+    await jahre.getByRole("button", { name: "Vorherige Jahre" }).click();
+    await jahre.getByRole("button", { name: "Vorherige Jahre" }).click();
+    await jahre.getByRole("button", { name: "1995", exact: true }).click();
+    await expect(kalender.getByRole("button", { name: "1995, Jahr wählen" })).toBeFocused();
+    await kalender.getByRole("button", { name: "März 1995", exact: true }).click();
+    await expect(kalender.getByRole("button", { name: "Mittwoch, 15. März 1995" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(feld).toHaveValue("15.03.1995");
+  });
+  await test.step("der Monatstitel springt über das Monatsraster zu Jahr und Monat", async () => {
+    const feld = page.getByLabel("Rechnungsdatum");
+    await feld.fill("15.06.2026");
+    await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
+    const kalender = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
+    await expect(kalender.getByRole("button", { name: "Montag, 15. Juni 2026" })).toBeFocused();
+    const titel = kalender.getByRole("button", { name: "Juni 2026, Monat und Jahr wählen" });
+    await titel.focus();
+    await page.keyboard.press("Enter");
+    // Das Raster der Monatsauswahl: der gezeigte Monat gewählt und im Fokus, das Jahr mit Pfeilen
+    const monate = kalender.getByRole("group", { name: "Monat und Jahr wählen" });
+    await expect(monate.getByRole("button", { name: "Juni 2026", exact: true })).toBeFocused();
+    await expect(monate.getByRole("button", { name: "Juni 2026", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // Esc führt zurück zu den Tagen, nicht aus dem Kalender
+    await page.keyboard.press("Escape");
+    await expect(kalender).toBeVisible();
+    await expect(titel).toBeFocused();
+    await page.keyboard.press("Enter");
+    await monate.getByRole("button", { name: "Vorheriges Jahr" }).click();
+    await monate.getByRole("button", { name: "März 2025", exact: true }).click();
+    await expect(kalender.getByRole("button", { name: "Samstag, 15. März 2025" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(kalender).toBeHidden();
+    await expect(feld).toHaveValue("15.03.2025");
+
+    // Am Handy im Blatt, mit derselben Bedienung
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
+    const blatt = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
+    await blatt.getByRole("button", { name: "März 2025, Monat und Jahr wählen" }).click();
+    await blatt.getByRole("button", { name: "Nächstes Jahr" }).click();
+    await blatt.getByRole("button", { name: "Januar 2026", exact: true }).click();
+    await blatt.getByRole("button", { name: "Donnerstag, 15. Januar 2026" }).click();
+    await expect(blatt).toBeHidden();
+    await expect(feld).toHaveValue("15.01.2026");
+  });
 });
 
 test("mit Touch sind Tage und Pfeile im Kalender 44px groß, auch über 640px Breite", async ({ browser }) => {
@@ -347,25 +294,70 @@ test("mit Touch sind Tage und Pfeile im Kalender 44px groß, auch über 640px Br
   await context.close();
 });
 
-test("ein Tag, den es nicht gibt, nennt den Grund, und das Feld trägt einen roten Rahmen", async ({ page }) => {
+test("Rechnungsdatum: ungültiger Tag, Höhe und deutsche Schreibweise, kurzes Datum beim Tippen, Fälligkeit und Skontofrist folgen (#3972)", async ({
+  page,
+}) => {
   await gehe(page, "/rechnungen/neu");
-  const feld = page.getByLabel("Rechnungsdatum");
-  const rahmen = () => feld.evaluate((el) => getComputedStyle(el).borderTopColor);
-  const rot = await feld.evaluate((el) => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--danger-ink)";
-    el.parentElement?.append(probe);
-    const farbe = getComputedStyle(probe).color;
-    probe.remove();
-    return farbe;
+  await editorAbschnittOeffnen(page, "Zahlung");
+  await test.step("ein Tag, den es nicht gibt, nennt den Grund, und das Feld trägt einen roten Rahmen", async () => {
+    const feld = page.getByLabel("Rechnungsdatum");
+    const rahmen = () => feld.evaluate((el) => getComputedStyle(el).borderTopColor);
+    const rot = await feld.evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--danger-ink)";
+      el.parentElement?.append(probe);
+      const farbe = getComputedStyle(probe).color;
+      probe.remove();
+      return farbe;
+    });
+    expect(await rahmen()).not.toBe(rot);
+    await feld.fill("29.02.2026");
+    await feld.press("Tab");
+    await expect(feld).toHaveAccessibleDescription("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
+    // Der Rahmen wechselt mit einem Übergang (--fade): warten, bis er steht
+    await expect.poll(rahmen).toBe(rot);
+    await feld.fill("28.02.2026");
+    await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+    await expect.poll(rahmen).not.toBe(rot);
   });
-  expect(await rahmen()).not.toBe(rot);
-  await feld.fill("29.02.2026");
-  await feld.press("Tab");
-  await expect(feld).toHaveAccessibleDescription("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
-  // Der Rahmen wechselt mit einem Übergang (--fade): warten, bis er steht
-  await expect.poll(rahmen).toBe(rot);
-  await feld.fill("28.02.2026");
-  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
-  await expect.poll(rahmen).not.toBe(rot);
+  await test.step("Datumsfeld ist so hoch wie sein Nachbar und zeigt das Datum deutsch", async () => {
+    const nachbar = await page.getByLabel("Zahlungsziel in Tagen").boundingBox();
+    const feld = page.getByLabel("Rechnungsdatum");
+    await feld.fill("3.11.2026");
+    await feld.blur();
+    await expect(feld).toHaveValue("03.11.2026");
+    expect((await feld.boundingBox())?.height).toBe(nachbar?.height);
+  });
+  await test.step("ein kurzes Datum gilt beim Tippen und steht nach dem Verlassen ausgeschrieben da (#3972)", async () => {
+    const feld = page.getByLabel("Rechnungsdatum");
+    const ziel = page.getByLabel("Zahlungsziel in Tagen");
+    await ziel.fill("20");
+    await feld.fill("1.8.26");
+    await expect(ziel).toHaveAccessibleDescription("fällig 21.08.2026");
+    await expect(feld).toHaveValue("1.8.26");
+    await feld.press("Tab");
+    await expect(feld).toHaveValue("01.08.2026");
+    await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+  });
+  await test.step("Fälligkeit und Skontofrist folgen dem sichtbaren Rechnungsdatum", async () => {
+    const feld = page.getByLabel("Rechnungsdatum");
+    const ziel = page.getByLabel("Zahlungsziel in Tagen");
+    await feld.fill("08.12.2026");
+    await ziel.fill("20");
+    await expect(ziel).toHaveAccessibleDescription("fällig 28.12.2026");
+    await bezeichnungFeld(page, 1).fill("Beratung");
+    await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
+    await page.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
+    const skonto = page.getByRole("group", { name: "Skonto", exact: true });
+    await skonto.getByLabel("Stufe 1: Skonto in %").fill("2");
+    await skonto.getByLabel("Stufe 1: Frist in Tagen").fill("5");
+    await expect(skonto.getByText(/^bis /)).toBeVisible();
+
+    await feld.fill("31.04.2026");
+    await expect(ziel).toHaveAccessibleDescription("Fälligkeit ergibt sich aus dem Rechnungsdatum.");
+    await expect(skonto.getByText("Die Frist ergibt sich aus dem Rechnungsdatum.", { exact: true })).toBeVisible();
+    await feld.fill("01.04.2026");
+    await expect(ziel).toHaveAccessibleDescription("fällig 21.04.2026");
+    await expect(skonto.getByText(/^bis 06.04.2026/)).toBeVisible();
+  });
 });

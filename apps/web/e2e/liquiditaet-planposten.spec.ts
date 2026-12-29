@@ -5,6 +5,7 @@ import { currentDay, SESSION } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { fokusAuf, gehe } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /*
  * Planposten der Liquiditätsvorschau (#2760): eintragen, im Verlauf sehen und von dort ändern, im Szenario weglassen, am Handy ohne
@@ -161,7 +162,8 @@ test("Planposten: im Szenario weglassen, ohne ihn zu löschen", async ({ page })
   await expect(zeile(page, LAPTOP)).toBeVisible();
 });
 
-for (const modus of ["hell", "dunkel"]) {
+// Im Pull Request nur dunkel (hell zeigen die übrigen Tests der Datei), nachts beide
+for (const modus of kombinationen(["hell", "dunkel"], (m) => m === "dunkel")) {
   test(`Planposten ohne Verstöße gegen die Barrierefreiheit (${modus})`, async ({ page }) => {
     await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
     await gehe(page, SEITE);
