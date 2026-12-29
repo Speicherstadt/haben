@@ -137,7 +137,7 @@ export interface LohnSachbezug {
   sachbezugKfz: Cents;
   /** Steuerfreier Zuschuss zu den Fahrten zur Arbeit, etwa ein Jobticket (§ 3 Nr. 15 EStG); mit dem Lohn ausgezahlt */
   fahrtkostenzuschuss: Cents;
-  /** Kleinunternehmer am Tag der Buchung: Sachbezug ohne Umsatzsteuer (§ 19 Abs. 1 UStG) */
+  /** Kleinunternehmer im abgerechneten Monat: Sachbezug ohne Umsatzsteuer (§ 19 Abs. 1 UStG) */
   kleinunternehmer: boolean;
 }
 

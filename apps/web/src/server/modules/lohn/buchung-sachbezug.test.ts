@@ -1,11 +1,13 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { wechseltageSetzen } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 /*
  * Eigene Abrechnung mit Dienstwagen mit Postgres (#2293): Stammdaten, Entwurf, Festschreiben mit Buchung und Umsatzsteuer
- * in der Voranmeldung des Monats bei Ist und Soll, Gesamtumsatz, Storno samt Steuer, Kleinunternehmer. Beträge wie in
+ * in der Voranmeldung des Monats bei Ist und Soll, Gesamtumsatz, Storno samt Steuer, Kleinunternehmer und der Wechsel
+ * dorthin und zurück mitten im Jahr. Beträge wie in
  * packages/core/src/lohn-buchung.test.ts: 5.500 € Barlohn und 1 % von 50.000 € Listenpreis, Lohnsteuer wie für 6.000 €.
  */
 
@@ -178,6 +180,37 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", (
     expect((await auswertungen.gesamtumsatzForYear(2026)).included).toBe(500_00);
     await lohn.stornieren(actor, { id: payslipId, grund: "Listenpreis falsch" }, "2026-11-03");
     expect((await auswertungen.gesamtumsatzForYear(2026)).included).toBe(0);
+  });
+
+  // Eingeschaltet gilt § 19 UStG ab dem 1. Januar, auch wenn es später gespeichert ist (§ 19 Abs. 1 Satz 1 UStG, #2938);
+  // ausgeschaltet gilt die Regelbesteuerung ab ihrem Tag, die Monate davor bleiben steuerfrei (Abschn. 19.1 Abs. 2 Satz 3 UStAE)
+  it.each([
+    { fall: "am 10.02. eingeschaltet, Januar danach", ab: ["2025-01-01", "2026-02-10"], year: 2026, month: 1, heute: "2026-02-12", mitSteuer: false },
+    { fall: "am 10.02. eingeschaltet, Dezember davor", ab: ["2025-01-01", "2026-02-10"], year: 2025, month: 12, heute: "2026-02-12", mitSteuer: true },
+    { fall: "am 15.08. ausgeschaltet, Juli danach", ab: ["2026-08-15"], year: 2026, month: 7, heute: "2026-08-20", mitSteuer: false },
+    { fall: "am 15.08. ausgeschaltet, August", ab: ["2026-08-15"], year: 2026, month: 8, heute: "2026-08-28", mitSteuer: true },
+  ])("Wechsel im Jahr, $fall: Umsatzsteuer $mitSteuer", async ({ ab, year, month, heute, mitSteuer }) => {
+    // Kleinunternehmer seit 2024, mit jedem Tag in `ab` wechselt der Stand
+    await firma("SKR03", "soll", true);
+    for (const _ of ab) await sql`update company set kleinunternehmer = not kleinunternehmer where id = 1`;
+    const verlauf = await sql<{ id: number; kleinunternehmer: boolean }[]>`select id::int, kleinunternehmer from kleinunternehmer_changes order by id`;
+    expect(verlauf.map((v) => v.kleinunternehmer)).toEqual([true, false, true].slice(0, ab.length + 1));
+    await wechseltageSetzen(sql, Object.fromEntries(verlauf.map(({ id }, i) => [id, ["2024-01-01", ...ab][i]!])));
+
+    await lohn.saveEmployee(actor, null, GGF);
+    await lohn.abrechnen(actor, { year, month, zahltag: heute });
+    const [p] = await sql<{ id: string }[]>`select id from payslips where locked_at is null`;
+    await lohn.festschreiben(actor, { id: p!.id }, heute);
+    const [buchung] = await zeilen(p!.id);
+    expect(buchung!.filter(([konto, , , schluessel]) => schluessel !== null || konto === "8614")).toEqual(
+      mitSteuer
+        ? [
+            ["1776", 0, 79_83, "USt19"],
+            ["8611", 0, 420_17, "USt19"],
+          ]
+        : [["8614", 0, 500_00, null]],
+    );
+    expect(await vat.computedValues({ year, month })).toMatchObject(mitSteuer ? { kz81: 420_00, kz83: 79_80 } : { kz81: 0, kz83: 0 });
   });
 
   it("ein abweichendes Entgelt im Entwurf ist der Barlohn des Monats; der Sachbezug kommt aus den Stammdaten hinzu", async () => {
