@@ -118,9 +118,17 @@ describe("Hinterlegung des Jahresabschlusses (#4378)", () => {
     ]);
   });
 
-  it("Wirtschaftsjahr ab März: Stichtag und Frist am letzten Tag im Februar, auch im Schaltjahr", () => {
-    const c = { ...firma({ wirtschaftsjahrBeginn: 3 }, "2026-03"), today: "2027-03-01" };
-    expect(termine(c)).toEqual([["hinterlegung-2027", "2028-02-29", "offen"]]);
+  it("Wirtschaftsjahr ab Oktober: ein Jahr nach dem 30. September", () => {
+    const c = { ...firma({ wirtschaftsjahrBeginn: 10 }, "2025-10"), today: "2026-10-01" };
+    expect(termine(c)).toEqual([["hinterlegung-2026", "2027-09-30", "offen"]]);
+  });
+
+  it("nach einem Umzug: gegründet 2020, Buchungen ab 2023 übernommen, erste Jahreserklärung aus Haben 2025: frühere Jahre fehlen", () => {
+    const c = { ...firma({ foundedOn: "2020-05-01", ersteJahreserklaerung: 2025 }, "2023-01"), today: "2026-12-21" };
+    expect(termine(c)).toEqual([
+      ["hinterlegung-2025", "2026-12-31", "offen"],
+      ["hinterlegung-2026", "2027-12-31", "offen"],
+    ]);
   });
 
   it("beginnt mit dem Jahr, in dem das erste Wirtschaftsjahr endet, oder mit der ersten Jahreserklärung aus Haben", () => {

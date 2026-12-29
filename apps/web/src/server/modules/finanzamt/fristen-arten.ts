@@ -206,7 +206,8 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
 /**
  * GmbH und UG: Jahresabschluss beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag
  * (§ 325 Abs. 1a HGB, #4378); erledigt mit dem Vermerk auf der Seite Jahresabschluss (#2174). Das Datum ist dasselbe wie dort und
- * verschiebt sich nicht auf den nächsten Werktag: § 108 Abs. 3 AO gilt nur für Steuerfristen
+ * verschiebt sich nicht auf den nächsten Werktag: § 108 Abs. 3 AO gilt nur für Steuerfristen, und ob § 193 BGB greift, ist offen;
+ * der frühere Tag ist die sichere Seite
  */
 export function hinterlegungFristen(c: Kontext, vermerkt: number[]): Frist[] {
   if (!isKapitalgesellschaft(c.company.rechtsform)) return [];

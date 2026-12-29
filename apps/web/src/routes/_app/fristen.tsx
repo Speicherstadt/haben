@@ -80,7 +80,7 @@ function FristenHilfe() {
       </ul>
       <p className="muted">
         Fällt eine Steuerfrist auf ein Wochenende oder einen Feiertag, gilt der nächste Werktag; ein Kündigungstag verschiebt sich nicht. Erledigt ist, was echt
-        übermittelt oder als im Portal abgegeben vermerkt ist.
+        übermittelt oder als abgegeben vermerkt ist.
       </p>
     </HilfeTipp>
   );

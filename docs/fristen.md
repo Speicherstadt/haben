@@ -28,7 +28,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 
 Ausnahmen und Einzelheiten:
 
-- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet.
+- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn und die Hinterlegung ab dem Jahr, in dem das erste Wirtschaftsjahr endet.
 
     Eine stornierte Eröffnungsbuchung zählt für beides nicht. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
 - **Voranmeldung:** keine, wenn du befreit bist. Als Kleinunternehmer (Stand am Ende des Zeitraums) zeigt Haben sie bei jeder Einstellung, aber nur für Zeiträume, in denen du [selbst Umsatzsteuer schuldest](umsatzsteuer-zeitraum.md#voranmeldung-als-kleinunternehmer); die Frist erscheint, sobald der erste solche Beleg gebucht ist.
