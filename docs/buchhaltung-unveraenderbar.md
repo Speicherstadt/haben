@@ -11,7 +11,7 @@ Was festgeschrieben ist, lässt sich nicht mehr ändern oder löschen, auch nich
 
 Mit [getrennten Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) kann auch die laufende App sie nicht abschalten. Ohne die Trennung warnt **Einstellungen › Prüfung und Betrieb › Datenbankzugriff**.
 
-Der Betreiber hat weiterhin vollen Zugriff auf Server und Datenbank. Den Nachweis tragen zusätzlich [Prüfwerte](buchhaltung-siegel.md) und Backups. Wie das technisch umgesetzt ist: [Architektur](architektur.md#unveränderbarkeit-und-manipulationserkennung).
+Der Betreiber hat weiterhin vollen Zugriff auf Server und Datenbank. Den Nachweis tragen zusätzlich [Prüfwerte](buchhaltung-siegel.md) und Backups. Wie das technisch umgesetzt ist: [Architektur](architektur-sicherheit.md#unveränderbarkeit-und-manipulationserkennung).
 
 ## Was gesperrt ist
 
@@ -45,7 +45,7 @@ Jede Änderung legt eine neue Version an. Ein Kontakt ist [löschbar](kontakte.m
 ### Firmendaten
 
 - **Kontenrahmen, Versteuerung und das Einschalten von § 19 UStG** sind gesperrt, sobald im laufenden Jahr gebucht ist.
-- **Die Rechtsform** ist ab der ersten Buchung gesperrt, ausgenommen der [Registerstatus eines Einzelunternehmens](einrichtung.md#eingetragene-kaufleute-ek).
+- **Die Rechtsform** ist ab der ersten Buchung gesperrt, ausgenommen der [Registerstatus eines Einzelunternehmens](einrichtung-rechtsform.md#eingetragene-kaufleute-ek).
 - **Bei GmbH und UG** ist der Kontenrahmen ab der ersten Buchung gesperrt.
 
 ## Änderungsprotokoll

@@ -5,6 +5,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { completion, startTestService, type TestService } from "./test-ki-dienst.ts";
 import { GIROCODE, qrPdf } from "./test-girocode.ts";
 import { mitKontierung } from "./test-kontierung.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
 
 /*
  * Abweichende IBAN auf einem PDF oder Foto (#487): Die Belegseite vergleicht die von der KI gelesene IBAN mit der des
@@ -364,7 +365,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
       const { id: bankAccountId } = await konto();
       const { id: transferId } = await bank.createSepaTransfer(
         actor,
-        { bankAccountId, executionDate: "2026-09-17", items: [{ documentId: id, skonto: false }] },
+        { bankAccountId, executionDate: "2026-09-17", items: [await sepaPosten(id)] },
         new Date("2026-09-16T08:00:00Z"),
       );
       const datei = await bank.sepaTransferFile(transferId);

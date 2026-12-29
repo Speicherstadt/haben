@@ -4845,6 +4845,41 @@
       "when": 1798487375292,
       "tag": "0691_angebote_laufend",
       "breakpoints": true
+    },
+    {
+      "idx": 692,
+      "version": "7",
+      "when": 1798500712095,
+      "tag": "0692_darlehen_unterlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 693,
+      "version": "7",
+      "when": 1798500717618,
+      "tag": "0693_darlehen_unterlagen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 694,
+      "version": "7",
+      "when": 1798521178509,
+      "tag": "0694_layout_selbstbeschreibung",
+      "breakpoints": true
+    },
+    {
+      "idx": 695,
+      "version": "7",
+      "when": 1798530594300,
+      "tag": "0695_audit_zufall",
+      "breakpoints": true
+    },
+    {
+      "idx": 696,
+      "version": "7",
+      "when": 1798530599204,
+      "tag": "0696_audit_zufall_trigger",
+      "breakpoints": true
     }
   ]
 }

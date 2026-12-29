@@ -7,7 +7,7 @@ description: >-
 
 # Übernahme aus einer anderen Buchhaltung
 
-Aus Lexoffice und den meisten anderen Programmen kommt kein Anlagenverzeichnis über die Schnittstelle. Aus sevDesk holt Haben das Anlagenverzeichnis selbst ([Umzug aus sevDesk](sevdesk.md#schritt-4-anlagen-übernehmen)).
+Aus Lexoffice und den meisten anderen Programmen kommt kein Anlagenverzeichnis über die Schnittstelle. Aus sevDesk holt Haben das Anlagenverzeichnis selbst ([Umzug aus sevDesk](sevdesk-anlagen.md#schritt-4-anlagen-übernehmen)).
 
 ## So gehst du vor
 
@@ -26,7 +26,7 @@ Beispiel: Ein Auto für 36.000 € vom März 2024 mit sechs Jahren Nutzungsdauer
 
 ## Viele Anlagen auf einmal
 
-Unter **Einstellungen › Import** (**Was importieren?** „Anlagen“) übernimmst du sie aus einer Liste, mit denselben Regeln und einem ersten Tag in Haben für die ganze Datei ([CSV-Import](csv-import.md#anlagen)).
+Unter **Einstellungen › Import** (**Was importieren?** „Anlagen“) übernimmst du sie aus einer Liste, mit denselben Regeln und einem ersten Tag in Haben für die ganze Datei ([CSV-Import](csv-import-anlagen.md#anlagen)).
 
 ## Was du nicht übernehmen musst
 

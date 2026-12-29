@@ -7,16 +7,22 @@ description: >-
 
 # In Mein ELSTER mit der Erweiterung abgeben
 
-Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab. Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein: für Umsatzsteuer-Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und den Gewinn in der Einkommensteuererklärung, nicht für die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr). Die anderen Wege stehen unter [Abgabe an ELSTER](elster-mein-elster.md#über-mein-elster).
+Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab.
+
+Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein: für Umsatzsteuer-Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und den Gewinn in der Einkommensteuererklärung, nicht für die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr). Die anderen Wege stehen unter [Abgabe an ELSTER](elster-mein-elster.md#über-mein-elster).
 
 ## Wie es funktioniert
 
 - **Du meldest dich selbst bei Mein ELSTER an** (Zertifikatsdatei, ELSTER Secure oder Ausweis). Haben und die Erweiterung kennen weder Passwort noch Zertifikat noch Steuer-ID, und Haben verbindet sich nicht mit ELSTER.
 - **Haben liefert die Werte**: „Werte für Mein ELSTER kopieren“ legt eine Liste aus Feldkennung und Wert in die Zwischenablage. Die Werte stammen aus genau dem XML, das Haben über ERiC senden würde.
-- **Die Erweiterung trägt sie ein**: Mein ELSTER benennt jedes Eingabefeld nach seiner amtlichen Kennung und führt dazu den Pfad im ERiC-XML. Die Erweiterung sucht auf der geöffneten Seite jedes Feld mit einer Kennung aus der Liste und trägt den Wert ein. Sie rät nichts aus Beschriftungen.
+- **Die Erweiterung trägt sie ein**: Mein ELSTER benennt jedes Eingabefeld nach seiner amtlichen Kennung und führt dazu den Pfad im ERiC-XML.
+
+    Die Erweiterung sucht auf der geöffneten Seite jedes Feld mit einer Kennung aus der Liste und trägt den Wert ein. Sie rät nichts aus Beschriftungen.
 - **Du blätterst, prüfst und sendest**: Die Erweiterung klickt nie. Seiten wechseln, „Eintrag übernehmen“, „Prüfen“ und „Absenden“ machst du in Mein ELSTER.
 
-Die Werte liegen nur im Sitzungsspeicher der Erweiterung und sind weg, sobald du den Browser schließt oder im Fenster der Erweiterung **Werte löschen** klickst. Die Erweiterung schickt nichts an Haben, an Anthropic oder sonst wohin; sie liest und schreibt nur auf `www.elster.de/eportal/interpreter/eingabe/…` ([Datenschutz der Erweiterung](elster-erweiterung-datenschutz.md)).
+Die Werte liegen nur im Sitzungsspeicher der Erweiterung und sind weg, sobald du den Browser schließt oder im Fenster der Erweiterung **Werte löschen** klickst.
+
+Die Erweiterung schickt nichts an Haben, an Anthropic oder sonst wohin; sie liest und schreibt nur auf `www.elster.de/eportal/interpreter/eingabe/…` ([Datenschutz der Erweiterung](elster-erweiterung-datenschutz.md)).
 
 ## Einrichten
 
@@ -42,12 +48,14 @@ In Firefox lädst du das ZIP unter `about:debugging#/runtime/this-firefox` mit *
 
 ## Abgeben
 
-1. In Haben bei der Voranmeldung auf **Werte für Mein ELSTER kopieren** bzw. bei der Jahreserklärung auf **Für ELSTER kopieren** klicken. Der Knopf erscheint ohne eigene Hersteller-ID, solange die Erklärung offen ist; ist er gesperrt, steht darüber, warum, bei der Jahreserklärung als Zahl der Warnungen, die ein Klick zeigt.
+1. In Haben bei der Voranmeldung auf **Werte für Mein ELSTER kopieren** bzw. bei der Jahreserklärung auf **Für ELSTER kopieren** klicken.
+
+    Der Knopf erscheint ohne eigene Hersteller-ID, solange die Erklärung offen ist; ist er gesperrt, steht darüber, warum, bei der Jahreserklärung als Zahl der Warnungen, die ein Klick zeigt.
 2. Auf das Symbol der Erweiterung (das grüne „H“) klicken, die Werte einfügen und **Werte übernehmen**.
 3. In Mein ELSTER das Formular für denselben Zeitraum öffnen (Formulare und Leistungen › Formular › Jahr), „Ohne Datenübernahme fortfahren“, bei Jahreserklärungen die Anlagen wählen.
 4. Seite für Seite durchgehen. Auf jeder Seite trägt die Erweiterung ein, was dorthin gehört, rahmt die Felder grün und zeigt unten rechts eine Leiste (siehe [unten](#was-die-leiste-zeigt)).
 5. Nach der letzten Seite in Mein ELSTER **Prüfen**, Fehler und Hinweise mit Haben abgleichen und selbst **Absenden**.
-6. Das Übermittlungsprotokoll herunterladen. Danach [vermerkst du die Abgabe](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken) in Haben, für die [Voranmeldung](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) wie für eine [Jahreserklärung](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken).
+6. Das Übermittlungsprotokoll herunterladen. Danach [vermerkst du die Abgabe](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken) in Haben, für die [Voranmeldung](umsatzsteuer-abgeben.md#abgabe-außerhalb-von-haben-vermerken) wie für eine [Jahreserklärung](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken).
 
 Hast du eine Seite verlassen und kommst zurück, trägt die Erweiterung erneut ein; was schon gleich ist, lässt sie stehen. „Erneut eintragen“ in der Leiste wiederholt das für die offene Seite.
 
@@ -65,17 +73,25 @@ Hast du eine Seite verlassen und kommst zurück, trägt die Erweiterung erneut e
 
 ### Umsatzsteuer-Voranmeldung
 
-Die Werte enthalten Monat und Kennzahlen. Auf der Startseite des Formulars wählt die Erweiterung den **Voranmeldungszeitraum**, wenn er noch leer ist. Die Steuer zu Kz 81 und 86 und die Zahllast Kz 83 rechnet Mein ELSTER; die Erweiterung vergleicht sie nur mit Haben.
+Die Werte enthalten Monat und Kennzahlen. Auf der Startseite des Formulars wählt die Erweiterung den **Voranmeldungszeitraum**, wenn er noch leer ist.
+
+Die Steuer zu Kz 81 und 86 und die Zahllast Kz 83 rechnet Mein ELSTER; die Erweiterung vergleicht sie nur mit Haben.
 
 ### Einkommensteuer
 
-Für die Einkommensteuer liefert Haben den Gewinn aus der Anlage EÜR oder den steuerlichen Bilanzgewinn des Jahres mit Einkunftsart und Tätigkeit, für Anlage S oder G ([Für die Einkommensteuer](jahreserklaerung-einkommensteuer.md#für-die-einkommensteuer)). Mein ELSTER füllt die Erklärung aus der Vorjahresabgabe vor; die Erweiterung zeigt einen solchen Wert als **abweichend**, wenn Haben etwas anderes hat, und überschreibt ihn nur auf deinen Klick.
+Für die Einkommensteuer liefert Haben den Gewinn aus der Anlage EÜR oder den steuerlichen Bilanzgewinn des Jahres mit Einkunftsart und Tätigkeit, für Anlage S oder G ([Für die Einkommensteuer](jahreserklaerung-einkommensteuer.md#für-die-einkommensteuer)).
+
+Mein ELSTER füllt die Erklärung aus der Vorjahresabgabe vor; die Erweiterung zeigt einen solchen Wert als **abweichend**, wenn Haben etwas anderes hat, und überschreibt ihn nur auf deinen Klick.
 
 Mit mehreren Betrieben kopiert Haben den Gewinn nicht ([Für die Einkommensteuer](jahreserklaerung-einkommensteuer.md#für-die-einkommensteuer)).
 
-Die Anlagen **S** und **G** führt Mein ELSTER je Person, mit dem Namen in der Überschrift: „Anlage S (Erika Muster)“. Haben gibt deinen Namen aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben) mit; die Erweiterung trägt den Gewinn nur auf deine Anlage ein, bei Zusammenveranlagung nicht auf die des Ehegatten. Stimmen die Namen in Haben und Mein ELSTER nicht überein, erkennt sie die Person nicht und listet die Werte unter „gehört zur Anlage einer anderen Person“.
+Die Anlagen **S** und **G** führt Mein ELSTER je Person, mit dem Namen in der Überschrift: „Anlage S (Erika Muster)“. Haben gibt deinen Namen aus den [persönlichen Angaben](einrichtung-firmendaten.md#persönliche-angaben) mit; die Erweiterung trägt den Gewinn nur auf deine Anlage ein, bei Zusammenveranlagung nicht auf die des Ehegatten.
 
-Der Gewinn aus freiberuflicher Tätigkeit steht in der Anlage S als Eintrag einer Liste („Gewinn aus freiberuflicher Tätigkeit“). Öffne den Eintrag mit **Eintrag bearbeiten** (oder lege ihn mit „Weitere Daten hinzufügen“ an); im Editor trägt die Erweiterung Tätigkeit und Betrag ein, übernehmen klickst du.
+Stimmen die Namen in Haben und Mein ELSTER nicht überein, erkennt sie die Person nicht und listet die Werte unter „gehört zur Anlage einer anderen Person“.
+
+Der Gewinn aus freiberuflicher Tätigkeit steht in der Anlage S als Eintrag einer Liste („Gewinn aus freiberuflicher Tätigkeit“).
+
+Öffne den Eintrag mit **Eintrag bearbeiten** (oder lege ihn mit „Weitere Daten hinzufügen“ an); im Editor trägt die Erweiterung Tätigkeit und Betrag ein, übernehmen klickst du.
 
 ## Grenzen
 

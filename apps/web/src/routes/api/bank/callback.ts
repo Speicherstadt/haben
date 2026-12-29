@@ -1,5 +1,6 @@
 import { schreibsperre } from "../../../server/nur-lesen.ts";
 import { createFileRoute } from "@tanstack/react-router";
+import { meldungSiegeln } from "../../../server/meldung-siegel.ts";
 import { requireUser } from "../../../server/rollen.ts";
 import { BankError } from "../../../server/modules/bank/index.ts";
 import { completeConnection } from "../../../server/modules/bank/index.ts";
@@ -39,7 +40,11 @@ export const Route = createFileRoute("/api/bank/callback")({
         // Mehr als ein Konto: weiter zu „Konten wählen“ (#2168); die Meldung nennt dann nur Hinweise zu den Konten
         if (wahl) target.searchParams.set("wahl", wahl);
         else target.searchParams.set("abruf", ok ? "ok" : "fehler");
-        if (message) target.searchParams.set("meldung", message.slice(0, 500));
+        if (message) {
+          const meldung = message.slice(0, 500);
+          target.searchParams.set("meldung", meldung);
+          target.searchParams.set("siegel", meldungSiegeln(user.id, meldung));
+        }
         return new Response(null, { status: 303, headers: { location: `${target.pathname}${target.search}` } });
       },
     },

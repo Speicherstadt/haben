@@ -18,7 +18,7 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 > Abgerufene und importierte Umsätze lassen sich nicht löschen. Bevor du für dasselbe Konto Datei und Abruf nutzt, lies [Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen).
 
 1. **Konto verbinden oder anlegen:** [Bank verbinden](bank-verbinden.md) oder ein Konto ohne Abruf anlegen.
-2. **Umsätze holen:** [automatisch abrufen](bank-abruf.md) über Enable Banking oder FinTS, als [Datei importieren](bank-import.md) oder [von Hand eintragen](bank-von-hand.md).
+2. **Umsätze holen:** [automatisch abrufen](bank-abruf.md) über Enable Banking, FinTS oder Vivid, als [Datei importieren](bank-import.md) oder [von Hand eintragen](bank-von-hand.md).
 3. **Zuordnen:** Die offenen Umsätze durchgehen und [zuordnen](bank-zuordnen.md) oder [direkt buchen](bank-direkt-buchen.md).
     Eindeutige Zahlungseingänge, Rücklastschriften und Umbuchungen zwischen deinen Konten bucht Haben auf Wunsch [automatisch](bank-automatik.md).
 4. **Kontoauszug ablegen:** Den Auszug, etwa als PDF, zu seinen Umsätzen [hochladen und festschreiben](bank-kontoauszuege.md).

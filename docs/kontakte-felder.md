@@ -70,7 +70,7 @@ Form `DE123456789`, steht dann auf der Rechnung. Leerzeichen, Punkte und Bindest
 
 Beim Speichern prüft Haben den Aufbau:
 
-- **Deutschland:** neun Ziffern nach `DE`, die erste keine 0, die letzte ist die Prüfziffer ([Konstruktionsregeln der UID](https://www.bmf.gv.at/dam/jcr:d6794f8f-d321-43df-9840-1a841f9bf5dc/BMF_UID_Konstruktionsregeln_Stand_November%202020.pdf), DE). Beides prüfen das Formular und der [CSV-Import](csv-import.md#kontakte), nicht die [REST-API](api.md).
+- **Deutschland:** neun Ziffern nach `DE`, die erste keine 0, die letzte ist die Prüfziffer ([Konstruktionsregeln der UID](https://www.bmf.gv.at/dam/jcr:d6794f8f-d321-43df-9840-1a841f9bf5dc/BMF_UID_Konstruktionsregeln_Stand_November%202020.pdf), DE). Beides prüfen das Formular und der [CSV-Import](csv-import-kontakte.md#kontakte), nicht die [REST-API](api-kontakte.md).
 - **Andere EU-Mitgliedstaaten und Nordirland (`XI`):** Aufbau laut BZSt.
 - **Länder außerhalb der Tabelle:** Haben nimmt die Nummer ungeprüft.
 
@@ -170,7 +170,7 @@ Nur mit weiteren Zahlungskonten: dein Konto, das neue Rechnungen und Angebote an
 
 ### Markenprofil
 
-Nur mit mehreren Markenprofilen: das Profil, das neue Rechnungen, Angebote und Serienrechnungen an diesen Kunden vorschlagen, im Beleg änderbar (siehe [Markenprofile](beleggestaltung.md#markenprofile)).
+Nur mit mehreren Markenprofilen: das Profil, das neue Rechnungen, Angebote und Serienrechnungen an diesen Kunden vorschlagen, im Beleg änderbar (siehe [Markenprofile](beleggestaltung-marken.md#markenprofile)).
 
 ## Ort zur PLZ
 
@@ -180,7 +180,7 @@ Der Vorschlag liest nur eine Liste, die mit Haben kommt, und fragt nichts nach a
 
 Sie beruht auf dem Postal-Codes-Export von [GeoNames](https://www.geonames.org/) ([DE.zip](https://download.geonames.org/export/zip/)) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Haben hat ihn bearbeitet: Firmen und Behörden mit eigener PLZ sind herausgefiltert, die Schreibweise ist vereinheitlicht. Sie kommt mit jedem Release neu aus GeoNames ([Veröffentlichen](entwicklung.md#veröffentlichen)); Datenstand und SHA-256 der Quelle stehen in `scripts/plz-orte/quelle.json`.
+Haben hat ihn bearbeitet: Firmen und Behörden mit eigener PLZ sind herausgefiltert, die Schreibweise ist vereinheitlicht. Sie kommt mit jedem Release neu aus GeoNames ([Veröffentlichen](entwicklung-veroeffentlichen.md#veröffentlichen)); Datenstand und SHA-256 der Quelle stehen in `scripts/plz-orte/quelle.json`.
 
 ## Weitere Angaben
 
@@ -196,7 +196,7 @@ Die Umsatzsteuer steht nur auf der Seite des Kontakts, nicht in den Dialogen „
 
 Unter **Einstellungen › Rechnungen › Kundennummern** trägst du ein Format wie `K-{NNNN}` und die nächste laufende Nummer ein. Legst du dann einen Kontakt ohne Kundennummer an, vergibt Haben die nächste (`K-0001`, `K-0002` …); das Formular zeigt sie vorab an.
 
-Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
+Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung-nummern.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
 
 ## DATEV-Nummer vergeben
 
@@ -218,4 +218,4 @@ Jede Änderung am Kontakt erhöht seine Versionsnummer, der vorige Stand bleibt 
 
 ## Externe Referenz
 
-Legt ein Dienst Kontakte über die [REST-API](api.md#externe-referenz-am-kontakt) an, kann er an jedem eine eigene Kennung hinterlegen und den Kontakt darüber wiederfinden. In Haben selbst ist sie nicht zu sehen.
+Legt ein Dienst Kontakte über die [REST-API](api-kontakte.md#externe-referenz-am-kontakt) an, kann er an jedem eine eigene Kennung hinterlegen und den Kontakt darüber wiederfinden. In Haben selbst ist sie nicht zu sehen.

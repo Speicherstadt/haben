@@ -53,7 +53,7 @@ export const gewinnanteileSchema = z
 export const taxpayerUebernahmeSchema = taxpayerSchema.extend({
   // Fehlt in Dateien vor Version 45
   ruecklageSatz: ruecklageSatzSchema.optional(),
-  // Fehlt in Dateien vor Version 66
+  // Fehlt in Dateien vor Version 67
   gewinnanteile: z.object({ jahr: z.number().int().min(2000).max(2100), zeilen: gewinnanteileSchema.min(1) }).optional(),
 });
 

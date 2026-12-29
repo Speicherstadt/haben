@@ -1,4 +1,5 @@
 import { computeInvoice } from "@haben/core";
+import { startvorlage } from "@haben/dokumente";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -172,6 +173,40 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     }
   });
 
+  it("setzt ungespeicherte Optionen eines eigenen Layouts, das sich selbst beschreibt (#1472)", async () => {
+    const { assignLayout, createLayout, deleteLayout } = await import("../stammdaten/layouts.ts");
+    const { loadDesign } = await import("../stammdaten/letterhead.ts");
+    const source = `${startvorlage("beleg")}
+#metadata((optionen: ((id: "marke", name: "Marke", werte: ((id: "ohne", name: "Ohne"), (id: "mit", name: "Mit")))))) <haben-layout>
+#if d.look.at("options", default: (:)).at("marke", default: "ohne") == "mit" { place(top + left, rect(width: 20mm, height: 5mm, fill: rgb("#ab12cd"))) }`;
+    const { id } = (await createLayout("test", { name: "Hausstil", art: "beleg", source })) as { id: string };
+    await assignLayout("test", "rechnung", { kind: "eigen", id });
+    try {
+      expect((await preview.documentPreview(input())).svg).not.toContain("#ab12cd");
+      const mit = await preview.documentPreview(input({ design: { layoutOptions: { [id]: { marke: "mit" } } } }));
+      expect(mit.svg).toContain("#ab12cd");
+      expect((await loadDesign()).layoutOptions).toEqual({});
+    } finally {
+      await deleteLayout("test", id);
+    }
+  }, 60_000);
+
+  it("setzt ohne Änderung im Panel die gespeicherte Option eines eigenen Layouts (#1472)", async () => {
+    const { assignLayout, createLayout, deleteLayout } = await import("../stammdaten/layouts.ts");
+    const { saveDesign } = await import("../stammdaten/letterhead.ts");
+    const source = `${startvorlage("beleg")}
+#metadata((optionen: ((id: "marke", name: "Marke", werte: ((id: "ohne", name: "Ohne"), (id: "mit", name: "Mit")))))) <haben-layout>
+#if d.look.at("options", default: (:)).at("marke", default: "ohne") == "mit" { place(top + left, rect(width: 20mm, height: 5mm, fill: rgb("#ab12cd"))) }`;
+    const { id } = (await createLayout("test", { name: "Hausstil", art: "beleg", source })) as { id: string };
+    await assignLayout("test", "rechnung", { kind: "eigen", id });
+    await saveDesign("test", { layoutOptions: { [id]: { marke: "mit" } } });
+    try {
+      expect((await preview.documentPreview(input())).svg).toContain("#ab12cd");
+    } finally {
+      await deleteLayout("test", id);
+    }
+  }, 60_000);
+
   it("setzt Angebote mit optionalen Positionen und Zahlungsplan", async () => {
     const result = await preview.documentPreview(
       input({
@@ -330,6 +365,37 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(text(result.text)).not.toContain("ziehen wir am");
     const valid = await preview.documentPreview(input({ contactId: contact.id, sepaMandateId }));
     expect(text(valid.text)).toContain("ziehen wir am 16.11.2026");
+  });
+
+  it("nennt ein Mandat nur beim Kunden, dem es gehört, dort auch ein abgelaufenes", async () => {
+    const { createContact } = await import("../stammdaten/contacts.ts");
+    const { createMandate } = await import("../stammdaten/sepa-mandate.ts");
+    const kunde = (kundennummer: string) =>
+      createContact("test", {
+        kundennummer,
+        name: `Kunde ${kundennummer}`,
+        strasse: "Testweg 1",
+        plz: "20457",
+        ort: "Hamburg",
+        land: "DE",
+        email: "",
+        ustId: "",
+        iban: "",
+        leitwegId: "",
+        defaultFormat: null,
+      });
+    const [eigener, anderer] = [await kunde("PV-M1"), await kunde("PV-M2")];
+    const angaben = { reference: "PV-M1-ALT", signedOn: "2022-01-10", scheme: "CORE", debtorName: "Kunde", debtorIban: "DE02120300000000202051" } as const;
+    const sepaMandateId = await createMandate("test", eigener.id, { ...angaben, firstSequence: "RCUR", lastCollectionBefore: "2023-11-14" }, "2026-11-02");
+    for (const optionen of [{}, { vertrieb: true }]) {
+      const blatt = async (contactId: string | null) => text((await preview.documentPreview(input({ contactId, sepaMandateId }), optionen)).text);
+      expect(await blatt(eigener.id)).toContain("PV-M1-ALT");
+      for (const contactId of [anderer.id, null]) {
+        const fremd = await blatt(contactId);
+        expect(fremd).not.toContain("PV-M1-ALT");
+        expect(fremd).not.toContain("2051");
+      }
+    }
   });
 
   it("zeigt die abweichende Lieferanschrift in der Vorschau der Rechnung, eine unfertige noch nicht (#913)", async () => {

@@ -80,7 +80,7 @@ Du prüfst, wählst die Kategorie und buchst.
 
 ## Enter, und die Zahlung ist zugeordnet
 
-Die Umsätze kommen über Enable Banking (PSD2) oder FinTS von selbst oder als Datei von DKB, ING, N26,
+Die Umsätze kommen über Enable Banking (PSD2), FinTS oder Vivid von selbst oder als Datei von DKB, ING, N26,
 PayPal, Stripe und vielen anderen.
 Zu jedem Umsatz schlägt Haben die passende Rechnung oder den Beleg vor und sagt, warum: Betrag,
 Rechnungsnummer, IBAN, Name.
@@ -199,7 +199,7 @@ Verrechnungskonto und Gewinnausschüttung mit Kapitalertragsteuer.
 Haben lässt sich auf dem Handy und am Desktop als App installieren. Den Beleg fotografierst oder
 teilst du direkt hinein, die Übersicht hast du unterwegs dabei.
 
-[Als App installieren](einrichtung.md#als-app-installieren)
+[Als App installieren](einrichtung-oberflaeche.md#als-app-installieren)
 </div>
 <div class="showcase-phone" markdown>
 ![Übersicht am Handy: die nächsten Aufgaben, offene Forderungen, Umsatz, Zahllast und Kontostand](screenshot-mobil.png#only-light){ width="390" height="844" loading="lazy" }
@@ -241,7 +241,7 @@ Voranmeldung, Zusammenfassende Meldung und Jahreserklärungen über ELSTER.
 
 Unter jeder Kennzahl die Belege dahinter, das Journal
 [gegen Belege, Anmeldungen und Kontoauszüge geprüft](buchhaltung-abgleich.md), vor dem Umzug
-[deine alten Jahre zum Vergleich](umzug.md#schritt-5-abgleich-je-jahr).
+[deine alten Jahre zum Vergleich](umzug-abgleich.md#schritt-5-abgleich-je-jahr).
 </div>
 <div markdown>
 **🤝 Mit deiner Steuerberatung**

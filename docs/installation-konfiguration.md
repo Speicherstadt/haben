@@ -8,18 +8,22 @@ description: >-
 
 ## Getrennte Datenbankrollen
 
-`DATABASE_URL` ist die Anmeldung des laufenden Servers, `MIGRATION_DATABASE_URL` der Eigentümerzugang für Migrationen und Rechtevergabe; der Server erhält diese Adresse nicht. So kann die App lesen und schreiben, aber die GoBD-Sperren nicht abschalten und nichts an den Triggern vorbei ins Audit-Log oder in die Siegel schreiben, auch nicht nach einer Lücke im Code. Die Rollenverwaltung bleibt beim Betreiber: Der App-Start legt keine Rolle an und ändert kein Passwort.
+`DATABASE_URL` ist die Anmeldung des laufenden Servers, `MIGRATION_DATABASE_URL` der Eigentümerzugang für Migrationen und Rechtevergabe; der Server erhält diese Adresse nicht. So kann die App lesen und schreiben, aber die GoBD-Sperren nicht abschalten und nichts an den Triggern vorbei ins Audit-Log oder in die Siegel schreiben, auch nicht nach einer Lücke im Code.
+
+Die Rollenverwaltung bleibt beim Betreiber: Der App-Start legt keine Rolle an und ändert kein Passwort.
 
 Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`createuser`](https://www.postgresql.org/docs/18/app-createuser.html) fragt das Passwort der App-Rolle verdeckt ab; nimm ein eigenes Passwort aus Buchstaben und Ziffern, dasselbe wie in `DATABASE_URL`. Der Datenbanknutzer `haben` bleibt Eigentümer und Betreiberzugang für Backup, Restore und PostgreSQL-Upgrade.
 
 - Ohne `MIGRATION_DATABASE_URL` startet eine bestehende Installation weiter mit dem bisherigen Zugang; **Einstellungen › Prüfung und Betrieb** warnt vor dessen weitergehenden Rechten.
 - Mit Trennung startet die App nicht, wenn ihr Zugang zu viele Rechte hat (etwa Superuser, Rollenverwaltung, Eigentümerrechte) oder per Login-Vorgabe `session_replication_role=replica` die Trigger ausschaltet. Korrigiere dann die Rolle; Haben überschreibt sie nicht.
-- Mit `HABEN_MIGRATION=extern` migriert ein eigener Dienst `migrate` vor der App, und nur er bekommt die Eigentümerverbindung ([Secrets als Dateien](#secrets-als-dateien)). Die App migriert dann nicht, prüft beim Start aber dieselben Rechte und den Stand der Datenbank. So startet sie auch nach einem Neustart des Hosts, bei dem Docker nur die App wieder hochfährt, nicht `migrate`. Fehlt eine Migration, etwa nach einem neuen Image ohne Lauf von `migrate`, startet sie nicht.
+- Mit `HABEN_MIGRATION=extern` migriert ein eigener Dienst `migrate` vor der App, und nur er bekommt die Eigentümerverbindung ([Secrets als Dateien](#secrets-als-dateien)).
+
+    Die App migriert dann nicht, prüft beim Start aber dieselben Rechte und den Stand der Datenbank. So startet sie auch nach einem Neustart des Hosts, bei dem Docker nur die App wieder hochfährt, nicht `migrate`. Fehlt eine Migration, etwa nach einem neuen Image ohne Lauf von `migrate`, startet sie nicht.
 
 **Bestehende Installation umstellen:**
 
 1. Backup anlegen und die App stoppen.
-2. Die Rolle einmal mit dem `createuser`-Befehl aus [Docker Compose](installation.md#docker-compose) bzw. [Quadlets › Starten](installation.md#starten) anlegen.
+2. Die Rolle einmal mit dem `createuser`-Befehl aus [Docker Compose](installation-docker.md#docker-compose) bzw. [Quadlets › Starten](installation-quadlets.md#starten) anlegen.
 3. Compose: die bisherige Datenbankadresse in `MIGRATION_DATABASE_URL` übernehmen und `DATABASE_URL` auf den neuen App-Zugang setzen. Quadlets: den bisherigen Wert von `haben-database-url` als neues Secret `haben-migration-database-url` anlegen, `haben-database-url` durch den App-Zugang ersetzen, die vorbereitete Secret-Zeile in `haben-app.container` einkommentieren und `systemctl --user daemon-reload`.
 4. Die App starten und unter **Einstellungen › Prüfung und Betrieb** den Stand der Verbindung und **Kette prüfen** kontrollieren. Buchungen und Siegel bleiben erhalten.
 
@@ -34,7 +38,9 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 
 Die App prüft ihre Variablen beim Start und meldet Fehler im Log von `haben-app`.
 
-Für die automatisierte Einrichtung findest du im [GitHub-Release](https://github.com/Speicherstadt/haben/releases) die Datei `manifest.json`. Unter `env` beschreibt ein JSON Schema die öffentlichen Variablen, die der Server beim Start prüft. `ebene` unterscheidet gemeinsame Vorgaben (`betreiber`), Angaben je `instanz` und automatisch erzeugte Werte (`auto`). Werte mit `geheim: true` verschlüsselt speichern und nie anzeigen. Die Schalter `HABEN_SCHEDULER`, `HABEN_UPDATE_CHECK` und `HABEN_EVATR` sowie reine Einstellungen für Migrationen, Containerstart und Backup liegen außerhalb des Schemas.
+Für die automatisierte Einrichtung findest du im [GitHub-Release](https://github.com/Speicherstadt/haben/releases) die Datei `manifest.json`. Unter `env` beschreibt ein JSON Schema die öffentlichen Variablen, die der Server beim Start prüft. `ebene` unterscheidet gemeinsame Vorgaben (`betreiber`), Angaben je `instanz` und automatisch erzeugte Werte (`auto`).
+
+Werte mit `geheim: true` verschlüsselt speichern und nie anzeigen. Die Schalter `HABEN_SCHEDULER`, `HABEN_UPDATE_CHECK` und `HABEN_EVATR` sowie reine Einstellungen für Migrationen, Containerstart und Backup liegen außerhalb des Schemas.
 
 Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pfade für `DOCUMENTS_DIR` und `ERIC_DIR` auf den eingebundenen Volumes erhalten. Die `default`-Werte im Manifest gelten für den Server ohne Vorgaben des Images.
 
@@ -59,15 +65,15 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `STORAGE_ENCRYPTION_KEY` | nein | Genau 32 Byte, base64-kodiert, getrennt von `HABEN_ENCRYPTION_KEY`. Damit liegen die Belegdateien verschlüsselt im Volume ([Belegdateien verschlüsseln](#belegdateien-verschlüsseln)). Ohne den Schlüssel sind alle Belege verloren | Ausgabe von `openssl rand -base64 32` |
 | `HABEN_SETUP_CODE` | nein | Fester Einrichtungscode für das Anlegen des Kontos (mindestens 8 Zeichen). Ohne ihn erzeugt Haben bei jedem Start einen neuen und schreibt ihn ins Log, solange es kein Konto gibt | `mein-einrichtungscode` |
 | `HABEN_CSP` | nein | Standard `report-only`. Prüfe in der Browserkonsole, ob deine Seiten beim normalen Gebrauch Verstöße gegen die Content-Security-Policy melden. Mit `enforce` blockiert der Browser Verstöße. Meldungen bleiben im Browser. | `enforce` |
-| `HABEN_TRUSTED_PROXIES` | nein | Proxys, deren `X-Forwarded-For` für die Client-Adresse zählt, als Adressen oder Netze mit Komma; ersetzt die Vorgabe (ein Proxy aus Loopback oder einem privaten Netz). Wann du sie brauchst: [Eigener Reverse Proxy](installation.md#x-forwarded-for) | `203.0.113.10, 2001:db8::/48` |
-| `HABEN_ABWEICHUNG_UEBERNEHMEN` | nein | Jahre (mit Komma), deren Abweichung bei der Prüfung beim Update auf das Journal ausdrücklich übernommen wird; ohne sie startet Haben bei einer Abweichung nicht, siehe [Update auf das Journal](installation-backup.md#update-auf-das-journal) | `2026` |
+| `HABEN_TRUSTED_PROXIES` | nein | Proxys, deren `X-Forwarded-For` für die Client-Adresse zählt, als Adressen oder Netze mit Komma; ersetzt die Vorgabe (ein Proxy aus Loopback oder einem privaten Netz). Wann du sie brauchst: [Eigener Reverse Proxy](installation-reverse-proxy.md#x-forwarded-for) | `203.0.113.10, 2001:db8::/48` |
+| `HABEN_ABWEICHUNG_UEBERNEHMEN` | nein | Jahre (mit Komma), deren Abweichung bei der Prüfung beim Update auf das Journal ausdrücklich übernommen wird; ohne sie startet Haben bei einer Abweichung nicht, siehe [Update auf das Journal](installation-updates.md#update-auf-das-journal) | `2026` |
 | `ERIC_HOME` | nein | Verzeichnis eines von Hand entpackten ERiC-Pakets; hat Vorrang vor dem heruntergeladenen. Ohne beides werden Prüfen und Senden simuliert | `/opt/eric` |
 | `ERIC_DIR` | nein | Ziel für das von Haben heruntergeladene ERiC. Standard `data/eric`; im Image `/var/lib/haben/eric` (Volume) | `/var/lib/haben/eric` |
 | `ERIC_AUTO_INSTALL` | nein | `ja`: fehlt ERiC, lädt der Container es beim Start (Zustimmung zu den Nutzungsbedingungen) | `ja` |
 | `ERIC_VERSION` | nein | Version, die `ERIC_AUTO_INSTALL` bzw. `install-cli.ts` ohne Versionsangabe lädt. Standard ist die von Haben vorgeschlagene | `45.2.6.0` |
 | `ERIC_SHA256` | nein | Erwartete SHA-256 des ERiC-Pakets (64 Hex-Zeichen). Stimmt sie nicht, bricht die Installation ab. Die Prüfsumme eines Downloads steht danach im Log und in `HABEN_ERIC_SHA256` im ERiC-Verzeichnis | `3f5a…` |
 | `ERIC_LOG_DIR` | nein | Logverzeichnis für ERiC. Ohne Angabe das temporäre Verzeichnis; im Image `/var/lib/haben/eric-log` | `/var/lib/haben/eric-log` |
-| `ERIC_WORKER_COMMAND` | nein | Befehl, der den ERiC-Worker statt der eigenen Laufzeit startet; `worker.ts` kommt als letztes Argument dazu. Mehrere Wörter durch Leerzeichen getrennt, ohne Anführungszeichen. Für ELSTER auf arm64 das Skript aus `deploy/eric-x86_64/einrichten.sh`, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64) | `/opt/haben-x86_64/worker.sh` |
+| `ERIC_WORKER_COMMAND` | nein | Befehl, der den ERiC-Worker statt der eigenen Laufzeit startet; `worker.ts` kommt als letztes Argument dazu. Mehrere Wörter durch Leerzeichen getrennt, ohne Anführungszeichen. Für ELSTER auf arm64 das Skript aus `deploy/eric-x86_64/einrichten.sh`, siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64) | `/opt/haben-x86_64/worker.sh` |
 | `ELSTER_HERSTELLER_ID` | nein | Eigene Hersteller-ID, genau fünf Ziffern. Mit ERiC nötig für Prüfen, Test- und Echtübermittlung; ohne ERiC läuft alles simuliert | `12345` |
 | `DOCUMENTS_DIR` | nein | Ablage der Belegdateien. Standard `data/belege` (relativ zum Arbeitsverzeichnis); im Image `/var/lib/haben/belege` | `/var/lib/haben/belege` |
 | `HABEN_MAIL_SMTP_…`, `HABEN_MAIL_FROM` | nein | [Versand für die ganze Instanz](#e-mail-zugang-der-instanz), auch an Kunden | siehe unten |
@@ -75,7 +81,7 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `HABEN_SYSTEM_SMTP_URL` | nein | SMTP-Zugang für den [Systemversand](#systemversand), auch als Datei | `smtps://benutzer:passwort@smtp.example.org:465` |
 | `HABEN_SYSTEM_MAIL_FROM` | mit Systemversand | Absenderadresse des Betreibers | `haben@betreiber.example` |
 | `ANTHROPIC_API_KEY` | nein | Schaltet die KI-Auslesung von Belegen mit Claude ein. Ohne sie lässt sich der Zugang in den Einstellungen eintragen (Anthropic, OpenAI, OpenRouter, Ollama oder ein eigener OpenAI-kompatibler Dienst); mit ihr (oder `EXTRACTION_BASE_URL`, `EXTRACTION_PROVIDER`) nicht | `sk-ant-…` |
-| `EXTRACTION_BASE_URL` | nein | Basis-URL eines KI-Dienstes mit OpenAI-kompatibler Schnittstelle, selbst betrieben (Ollama) oder in der Cloud (OpenRouter, OpenAI, …). Ist sie gesetzt, liest nur dieser Dienst Belege aus, auch wenn `ANTHROPIC_API_KEY` gesetzt ist ([OpenAI-kompatible Schnittstelle](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | `http://host.docker.internal:11434/v1`, `https://openrouter.ai/api/v1` |
+| `EXTRACTION_BASE_URL` | nein | Basis-URL eines KI-Dienstes mit OpenAI-kompatibler Schnittstelle, selbst betrieben (Ollama) oder in der Cloud (OpenRouter, OpenAI, …). Ist sie gesetzt, liest nur dieser Dienst Belege aus, auch wenn `ANTHROPIC_API_KEY` gesetzt ist ([OpenAI-kompatible Schnittstelle](installation-ki.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | `http://host.docker.internal:11434/v1`, `https://openrouter.ai/api/v1` |
 | `EXTRACTION_MODEL` | mit `EXTRACTION_BASE_URL` | Name des Modells beim Dienst, so wie der Dienst ihn schreibt. Fehlt er, startet die App nicht | `qwen2.5vl:7b` |
 | `EXTRACTION_API_KEY` | nein | Schlüssel des Dienstes, falls er einen verlangt; geht als `Authorization: Bearer …` mit | `…` |
 | `EXTRACTION_PROVIDER` | nein | Anbieter ausdrücklich wählen: `anthropic` oder `openai-compatible`. Ohne Angabe gilt der eigene Dienst, sobald `EXTRACTION_BASE_URL` gesetzt ist | `openai-compatible` |
@@ -94,17 +100,17 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `HABEN_METRICS_TOKEN` | nein | Bearer-Token für die [Metriken für Prometheus](installation-ueberwachung.md) unter `/api/metrics`, mindestens 32 Zeichen. Ohne ihn gibt es den Endpunkt nicht | `openssl rand -hex 32` |
 | `HABEN_UPDATE_CHECK` | nein | `off` schaltet die Abfrage der neuesten Version für Einstellungen › Prüfung und Betrieb › Version ab, etwa für Instanzen ohne Internet; die Karte zeigt dann nur die installierte Version. Sonst fragt der Server höchstens einmal am Tag bei GitHub (`api.github.com`) nach dem neuesten stabilen Release, nach einem Neustart beim ersten Öffnen der Karte erneut, ohne Cookie, Token oder Angabe zur Instanz | `off` |
 | `HABEN_EVATR` | nein | `off` schaltet die [Bestätigung ausländischer USt-IdNrn. beim BZSt](kontakte-ust-idnr.md#ust-idnr-bestätigen) ab, etwa für Instanzen ohne Internet. Sonst fragt der Server `api.evatr.vies.bzst.de` nur zu ausländischen USt-IdNrn. | `off` |
-| `HABEN_FIRMEN` | nein | Instanzen der eigenen Firmen für „Firma wechseln“ am Firmennamen in der Navigation: Name und Adresse je Firma, mit SSO auch Inhaber-Gruppe und Farbe, Format unter [Firma wechseln](installation-instanzen.md#firma-wechseln) | siehe dort |
-| `HABEN_FIRMENPORTAL_URL` | nein | Nur mit SSO: Adresse des Firmenportals, in das „Zum Firmenportal“ in der Navigation führt, neben oder statt der Liste aus `HABEN_FIRMEN`, siehe [Firmenportal](installation-instanzen.md#firmenportal) | – |
-| `HABEN_BETREIBER_DIR` | nein | Verzeichnis im Container für die [eigene Marke](installation-instanzen.md#eigene-marke), [Links des Betreibers](installation-instanzen.md#links-des-betreibers) und [CSS-Variablen](installation-instanzen.md#farben-und-rundungen). Nur lesbar einhängen, nach Änderungen die App neu starten | `/etc/haben/betreiber` |
-| `HABEN_READONLY` | nein | Mit `true` bleibt die Buchhaltung für alle [nur lesbar](installation-instanzen.md#nur-lesen-und-exportieren). Voreinstellung ist `false` | `true` |
+| `HABEN_FIRMEN` | nein | Instanzen der eigenen Firmen für „Firma wechseln“ am Firmennamen in der Navigation: Name und Adresse je Firma, mit SSO auch Inhaber-Gruppe und Farbe, Format unter [Firma wechseln](installation-instanzen-von-hand.md#firma-wechseln) | siehe dort |
+| `HABEN_FIRMENPORTAL_URL` | nein | Nur mit SSO: Adresse des Firmenportals, in das „Zum Firmenportal“ in der Navigation führt, neben oder statt der Liste aus `HABEN_FIRMEN`, siehe [Firmenportal](installation-firmenportal.md#firmenportal) | – |
+| `HABEN_BETREIBER_DIR` | nein | Verzeichnis im Container für die [eigene Marke](installation-marke.md#eigene-marke), [Links des Betreibers](installation-marke.md#links-des-betreibers) und [CSS-Variablen](installation-marke.md#farben-und-rundungen). Nur lesbar einhängen, nach Änderungen die App neu starten | `/etc/haben/betreiber` |
+| `HABEN_READONLY` | nein | Mit `true` bleibt die Buchhaltung für alle [nur lesbar](installation-fuer-andere.md#nur-lesen-und-exportieren). Voreinstellung ist `false` | `true` |
 | `HABEN_READONLY_HINWEIS` | nein | Zusatz zum Hinweis im Nur-Lese-Modus, bis zu 500 Zeichen. Für angemeldete Konten sichtbar. Die REST-API liefert den Hinweis bei Schreibversuchen mit dem nötigen Recht | `Die Firma zieht um.` |
-| `HABEN_BETREIBER_NAME` | nein | Nur für Instanzen, die du für andere betreibst: Name des Betreibers, höchstens 80 Zeichen. Haben zeigt unten in der Navigation und auf der Anmeldeseite „Betrieben von …“, siehe [Für andere betreiben](installation-instanzen.md#für-andere-betreiben). Ohne die Variable steht die Zeile nicht da. Mit ERiC über `ERIC_HOME` nennt auch der Hinweis unter Einstellungen › ELSTER den Betreiber | `Muster Hosting` |
+| `HABEN_BETREIBER_NAME` | nein | Nur für Instanzen, die du für andere betreibst: Name des Betreibers, höchstens 80 Zeichen. Haben zeigt unten in der Navigation und auf der Anmeldeseite „Betrieben von …“, siehe [Für andere betreiben](installation-fuer-andere.md#für-andere-betreiben). Ohne die Variable steht die Zeile nicht da. Mit ERiC über `ERIC_HOME` nennt auch der Hinweis unter Einstellungen › ELSTER den Betreiber | `Muster Hosting` |
 | `HABEN_BETREIBER_SUPPORT_URL`, `HABEN_BETREIBER_IMPRESSUM_URL`, `HABEN_BETREIBER_DATENSCHUTZ_URL` | nein | Links des Betreibers zu Support, Impressum und Datenschutzerklärung, neben dem Namen in Navigation und Anmeldeseite. Jede Adresse wirkt für sich und öffnet in einem neuen Tab; mit `ERIC_HOME` und Namen steht die Support-Adresse auch im ERiC-Hinweis unter Einstellungen › ELSTER. Nur `https://`-Adressen ohne Zugangsdaten; andere lassen Haben nicht starten. „Quellcode (AGPL)“ bleibt immer sichtbar. Die Vorlagen für Synology, TrueNAS und Unraid reichen sie nicht durch | `https://muster-hosting.example/impressum` |
 | `ENABLE_BANKING_APP_ID` | nein | Application ID der Enable-Banking-Anwendung. Schaltet zusammen mit dem Schlüssel den automatischen Kontoabruf ein. Einfacher: unter Einstellungen › Bank hochladen; das geht dann vor | `0b7c3f1e-…` |
 | `ENABLE_BANKING_KEY_FILE` | nein | Pfad zum privaten Schlüssel (PEM) der Anwendung. Bei Compose und Quadlets fest `/run/secrets/enablebanking.pem` | `/run/secrets/enablebanking.pem` |
 | `ENABLE_BANKING_KEY` | nein | Alternativ der Schlüssel selbst; Zeilenumbrüche als `\n` erlaubt | `-----BEGIN PRIVATE KEY-----\n…` |
-| `FINTS_PRODUKT_ID` | nein | Eigene Registrierungsnummer der Deutschen Kreditwirtschaft für den Kontoabruf über FinTS, bis 25 Buchstaben und Ziffern. Nur für einen eigenen Build nötig: Das offizielle Image bringt eine mit, eine hier gesetzte geht ihr vor ([Eigene Nummer](installation-anbindungen.md#eigene-nummer)) | `<Registrierungsnummer>` |
+| `FINTS_PRODUKT_ID` | nein | Eigene Registrierungsnummer der Deutschen Kreditwirtschaft für den Kontoabruf über FinTS, bis 25 Buchstaben und Ziffern. Nur für einen eigenen Build nötig: Das offizielle Image bringt eine mit, eine hier gesetzte geht ihr vor ([Eigene Nummer](installation-fints.md#eigene-nummer)) | `<Registrierungsnummer>` |
 | `EBAY_DELETION_URL` | nein | Exakte öffentliche HTTPS-Adresse des optionalen [Kontolöschungs-Empfangs](bank-ebay-kontoloeschungen.md), ohne Query, Fragment oder Zugangsdaten. Im Normalbetrieb gemeinsam mit Prüf-Token und eindeutig zugeordneter eBay-Verbindung. | `https://meldungen.example.de/api/eingang/ebay-kontoloeschung` |
 | `EBAY_DELETION_TOKEN` | nein | Derselbe Prüf-Token wie im eBay Developer Portal: 32–80 Buchstaben, Ziffern, `_` oder `-`. Geheim halten. | Ausgabe von `openssl rand -hex 32` |
 | `EBAY_DELETION_SETUP` | nein | Nur für den Erstaufbau einer neuen Production-App: Mit `true`, URL und Prüf-Token ausschließlich die Challenge beantworten. POST bleibt im Einrichtungsmodus 404. Nach Aktivierung des Keysets und Einrichtung der Verbindung wieder entfernen. Standard `false`. | `true` |
@@ -132,7 +138,9 @@ Bun nennt das Verfahren selbst [experimentell](https://bun.com/docs/compiler/aot
 
 ### E-Mail-Zugang der Instanz
 
-Du kannst den [Versand](einrichtung-email.md#zugang-der-instanz), das [Belegpostfach](belege-email.md) oder beides in `.env` bzw. `haben.env` vorgeben. Ein Zugang muss vollständig sein und jede Angabe gültig, sonst startet Haben nicht und nennt die Variable im Log. Den Zugang sieht und ändert dann niemand in den Einstellungen. Die Vorgabe hat Vorrang vor früher gespeicherten Zugangsdaten. Entfernst du sie ganz und startest Haben neu (bei Compose mit `docker compose up -d`), gelten diese wieder.
+Du kannst den [Versand](einrichtung-email.md#zugang-der-instanz), das [Belegpostfach](belege-email.md) oder beides in `.env` bzw. `haben.env` vorgeben. Ein Zugang muss vollständig sein und jede Angabe gültig, sonst startet Haben nicht und nennt die Variable im Log.
+
+Den Zugang sieht und ändert dann niemand in den Einstellungen. Die Vorgabe hat Vorrang vor früher gespeicherten Zugangsdaten. Entfernst du sie ganz und startest Haben neu (bei Compose mit `docker compose up -d`), gelten diese wieder.
 
 ```dotenv
 HABEN_MAIL_SMTP_HOST=smtp.firma.example
@@ -152,7 +160,7 @@ HABEN_MAIL_IMAP_PASSWORD=<Passwort>
 - **Abruf** braucht die vier IMAP-Angaben im Beispiel. Haben nutzt direktes TLS, auf Port 143 STARTTLS. Mit `HABEN_MAIL_IMAP_SECURE` wählst du wie beim Versand selbst. `HABEN_MAIL_IMAP_FOLDER` legt auf Wunsch den Eingangsordner fest. Sonst wählst du ihn in Haben, anfangs gilt `INBOX`.
 - **Passwörter** stehen bei Compose in der `.env`, mit Zeichen wie `$` oder `#` in einfachen Anführungszeichen. Mit `_FILE` am Namen liest Haben sie stattdessen aus einer eigenen Datei. Bei Podman gehören sie immer in ein Secret, nicht in `haben.env`:
     - **Compose:** `_FILE` ist der absolute Pfad **auf dem Host**, etwa `HABEN_MAIL_SMTP_PASSWORD_FILE=/opt/haben/secrets/smtp`. Die Datei muss für UID 1000 lesbar sein, Compose bindet sie nur für die App und schreibgeschützt ein. Fehlt sie, startet der Container nicht.
-    - **Podman:** `_FILE` ist der Pfad im Container, `/run/secrets/haben-smtp` bzw. `/run/secrets/haben-imap`. Leg die [Secrets](installation.md#podman-quadlets) an und aktiviere die passenden `Secret=`-Zeilen in `haben-app.container`.
+    - **Podman:** `_FILE` ist der Pfad im Container, `/run/secrets/haben-smtp` bzw. `/run/secrets/haben-imap`. Leg die [Secrets](installation-quadlets.md#podman-quadlets) an und aktiviere die passenden `Secret=`-Zeilen in `haben-app.container`.
 - **Schlägt Versand oder Abruf fehl**, steht die Ursache nur im [Server-Log](installation-probleme.md#start-und-server-log), bei einer abgelehnten Anmeldung etwa `E-Mail-Zugang der Instanz: EAUTH, 535, AUTH PLAIN` oder `Belegpostfach der Instanz: Anmeldung abgelehnt, AUTHENTICATIONFAILED`. Die Antwort des Mailservers lässt Haben weg, sie kann Zugangsdaten enthalten.
 
 ### Systemversand
@@ -195,12 +203,14 @@ Datenbank und Belege gehören ins Backup, denn sie unterliegen der [Aufbewahrung
 
 ### Belegdateien verschlüsseln
 
-Mit `STORAGE_ENCRYPTION_KEY` verschlüsselt Haben jede Belegdatei, bevor sie ins Volume `haben-belege` geht, auch die Teile unfertiger Uploads. Ein Abzug dieses Volumes zeigt dann weder Inhalte noch Dateinamen, die auf einen Beleg schließen lassen. Unverschlüsselt bleiben eigene [Belegvorlagen](belegvorlagen.md) im Ordner `vorlagen` und die Datenbank mit den erfassten Angaben, dem Text der Belege für die Suche und den Rechnungen als XML. Ab Werk ist die Verschlüsselung aus.
+Mit `STORAGE_ENCRYPTION_KEY` verschlüsselt Haben jede Belegdatei, bevor sie ins Volume `haben-belege` geht, auch die Teile unfertiger Uploads. Ein Abzug dieses Volumes zeigt dann weder Inhalte noch Dateinamen, die auf einen Beleg schließen lassen.
+
+Unverschlüsselt bleiben eigene [Belegvorlagen](belegvorlagen.md) im Ordner `vorlagen` und die Datenbank mit den erfassten Angaben, dem Text der Belege für die Suche und den Rechnungen als XML. Ab Werk ist die Verschlüsselung aus.
 
 > [!IMPORTANT]
 > Ohne `STORAGE_ENCRYPTION_KEY` lässt sich kein verschlüsselter Beleg mehr lesen, auch nicht aus dem Backup. Sichere den Schlüssel wie `HABEN_ENCRYPTION_KEY` getrennt vom Server ([Backup](installation-backup.md#backup-und-wiederherstellen)). Nach einem Wechsel oder dem Ausschalten bewahrst du auch den bisherigen auf, solange es Backups von vorher gibt: Nur mit ihm lassen sich deren Belege einspielen.
 
-Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Den Schlüssel braucht auch das Backup, für den [Test-Restore](installation-backup.md#test-restore) und zum [Wiederherstellen](installation-backup.md#wiederherstellen):
+Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Den Schlüssel braucht auch das Backup, für den [Test-Restore](installation-wiederherstellen.md#test-restore) und zum [Wiederherstellen](installation-wiederherstellen.md#wiederherstellen):
 
 - **Compose:** Er steht in der `.env`, `compose.yml` gibt ihn App und Backup.
 - **Quadlets:** Er kommt als Podman-Secret `haben-storage-key`, mit den vorbereiteten Zeilen in `haben-app.container` und `haben-backup.container`.
@@ -236,7 +246,9 @@ Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann 
 
     Mit Single Sign-on (`OIDC_ONLY=true`) kommt `--secret haben-oidc-client-secret,type=env,target=OIDC_CLIENT_SECRET` dazu, sonst startet der Befehl nicht.
 
-    Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu. Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen: Ersetze sie aus dem Backup und rufe den Befehl noch einmal auf, vorher startet Haben nicht.
+    Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu.
+
+    Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen: Ersetze sie aus dem Backup und rufe den Befehl noch einmal auf, vorher startet Haben nicht.
 
 4. Haben und das Backup starten: `docker compose up -d` bzw. `systemctl --user start haben-app haben-backup.timer`. Das Backup läuft danach mit dem neuen Schlüssel.
 

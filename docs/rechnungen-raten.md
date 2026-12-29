@@ -25,7 +25,7 @@ Den Knopf gibt es, sobald eine Rechnung des Kunden offen ist, auch vor der Fäll
 - **Fremdwährung:** Beträge in der Währung der Rechnung, je Währung mit eigener Summe.
 
     Nach einer Teilzahlung rechnet Haben den Rest zum Kurs der Rechnung um, weil die Bank nur den Euro-Betrag bucht. Er kann deshalb von dem abweichen, was der Kunde noch schuldet; Seite und Blatt weisen darauf hin.
-- **Aussehen:** Briefbogen aus dem [Markenprofil](beleggestaltung.md#markenprofile) und Sprache des Kontakts. Eigene Vorlagen für Rechnung und Mahnung gelten hier nicht.
+- **Aussehen:** Briefbogen aus dem [Markenprofil](beleggestaltung-marken.md#markenprofile) und Sprache des Kontakts. Eigene Vorlagen für Rechnung und Mahnung gelten hier nicht.
 - **Herunterladen** speichert das PDF, **Jetzt senden** schickt es mit der Vorlage „Übersicht offener Rechnungen“ an die Adresse, an die auch Mahnungen gehen ([Per E-Mail versenden](rechnungen-versenden.md#per-e-mail-versenden)).
 
     Unter **Rechnungen mitsenden** wählst du, welche Rechnungen mitgehen, höchstens 50. Kommt nach dem Öffnen eine Zahlung dazu oder beginnt ein neuer Tag, sendet Haben nicht und bittet dich, die Seite neu zu laden.

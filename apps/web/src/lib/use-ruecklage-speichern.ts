@@ -5,14 +5,20 @@ import type { SteuerRuecklageBericht } from "../server/modules/liquiditaet/index
 import { type Notice, useAction } from "./use-action.ts";
 import { useFokusNachSperre } from "./use-fokus-nach-sperre.ts";
 
-function ergebnisText({ bedarf, fehlt }: Ruecklage): string {
+export function ergebnisText({ bedarf, fehlt }: Ruecklage): string {
   if (fehlt === null) return `Zurückzulegen: ${formatEuro(bedarf)}`;
   return fehlt > 0 ? `Es fehlen ${formatEuro(fehlt)}` : "Gedeckt";
 }
 
+export function ergebnisZusatz(gewerbe: SteuerRuecklageBericht["gewerbe"]): string {
+  return typeof gewerbe === "string" ? "(ohne Gewerbesteuer)" : "";
+}
+
 /** Meldung nach dem Speichern mit dem Ergebnis: Es steht über den Feldern, am Handy außer Sicht und ohne Ansage */
-export function ruecklageMeldung(text: string, { ergebnis }: Pick<SteuerRuecklageBericht, "ergebnis">): string {
-  return ergebnis ? `${text} ${ergebnisText(ergebnis)}.` : text;
+export function ruecklageMeldung(text: string, { ergebnis, gewerbe }: Pick<SteuerRuecklageBericht, "ergebnis" | "gewerbe">): string {
+  if (!ergebnis) return text;
+  const zusatz = ergebnisZusatz(gewerbe);
+  return `${text} ${ergebnisText(ergebnis)}${zusatz ? ` ${zusatz}` : ""}.`;
 }
 
 export interface RuecklageSpeichern {

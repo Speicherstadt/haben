@@ -10,7 +10,7 @@ Was hier steht, gilt für [Rechnungen](rechnungen.md) und [Angebote](angebote.md
 
 ## Artikelkatalog
 
-Unter **Artikel** (Bereich Verkauf) legst du Positionen an, die du oft brauchst: Stundensatz, Tagessatz, Wartungspauschale. Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) ein oder aus.
+Unter **Artikel** (Bereich Verkauf) legst du Positionen an, die du oft brauchst: Stundensatz, Tagessatz, Wartungspauschale. Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden) ein oder aus.
 
 - **Grundangaben:** Ein Artikel hat Bezeichnung, Einheit, Preis und Steuersatz. Unter **Preis ist** wählst du netto oder brutto.
 - **Optional:** ein **Text zur Position**, eine Artikelnummer und eine interne Notiz.
@@ -21,7 +21,7 @@ Unter **Artikel** (Bereich Verkauf) legst du Positionen an, die du oft brauchst:
 - Ein Klick in die Bezeichnung einer Position zeigt den Katalog. Wählst du einen Treffer, übernimmt die Position Text, Artikelnummer, Einheit, Preis und Steuersatz; die Menge bleibt. Ohne Auswahl bleibt die Bezeichnung freier Text.
 - Unten in der Liste legst du mit **Neuen Artikel anlegen** bzw. **„…“ als neuen Artikel anlegen** einen Artikel an, ohne den Entwurf zu verlassen.
 - **Als Artikel speichern** im Menü `⋯` einer Position legt sie im Katalog an.
-- **Einstellungen › Import** übernimmt Artikel aus einer Datei (**Was importieren?** „Artikel“), etwa aus Lexware Office ([CSV-Import](csv-import.md#artikel)).
+- **Einstellungen › Import** übernimmt Artikel aus einer Datei (**Was importieren?** „Artikel“), etwa aus Lexware Office ([CSV-Import](csv-import-artikel.md#artikel)).
 
 ### Ändern und archivieren
 
@@ -67,7 +67,7 @@ Braucht jede Rechnung über einen Artikel eine bestimmte Angabe, etwa die Serien
 - Jede Rechnungsposition mit dieser Artikelnummer zeigt das Feld unter der Bezeichnung.
 
     Auf der Rechnung und in der E-Rechnung steht die Angabe als Zeile „Seriennummer: ABC123“ unter der Beschreibung. Schreibst du die Zeile dort selbst, muss die Angabe direkt hinter dem Doppelpunkt stehen, nicht darunter.
-- Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api.md#festschreiben-und-versenden).
+- Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api-festschreiben.md#festschreiben-und-versenden).
 - Auch eine [Abschlagsrechnung](rechnungen-abschlaege.md#abschlags--und-schlussrechnung) mit dieser Artikelnummer verlangt die Angabe, also schon vor der Lieferung.
 
     Kennst du sie noch nicht, trag den Abschlag als Position ohne Artikelnummer ein.

@@ -19,7 +19,7 @@ import {
   type VatPeriod,
   type Versteuerung,
 } from "@haben/core";
-import { and, eq, gte, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { invoiceTaxReader, korrekturUmgehaengt, rechnungKost1Gewichte } from "../rechnungen/index.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { steuerfreiNachLeistungJeKost1 } from "./steuerfrei-nach-leistung.ts";
@@ -161,9 +161,12 @@ async function erloeseDerAusbuchungen(buchungen: readonly Buchung[], q: Db | Tx)
   return jeBuchung;
 }
 
-/** Die Buchungen von `start` bis vor `end` mit ihren Zeilen, Belege und Zahlungen alter Versionen mit der Bemessungsgrundlage wie heute */
-async function buchungenVonBis({ start, end }: ReturnType<typeof periodRange>, versteuerung: Versteuerung, q: Db | Tx): Promise<Buchung[]> {
-  const rows = await buchungszeilenVonBis(q, start, end);
+/**
+ * Die Buchungen von `start` bis vor `end` mit ihren Zeilen, Belege und Zahlungen alter Versionen mit der Bemessungsgrundlage
+ * wie heute; `nur` grenzt sie weiter ein
+ */
+export async function buchungenVonBis({ start, end }: ReturnType<typeof periodRange>, versteuerung: Versteuerung, q: Db | Tx, nur?: SQL): Promise<Buchung[]> {
+  const rows = await buchungszeilenVonBis(q, start, end, nur);
   const buchungen = new Map<string, Buchung>();
   const taxes = invoiceTaxReader(q);
   await taxes.preload(rows.flatMap((r) => [r.invoiceId, r.zahlungFuer]));
@@ -226,7 +229,7 @@ function nullsatzOhneKennzahl(buchungen: readonly Buchung[]): Set<string> {
 }
 
 /** Die getrennten Datumsbereiche halten die Suche im Journal und in den §-4-Zuordnungen indexierbar. */
-function buchungszeilenVonBis(q: Db | Tx, start: string, end: string) {
+function buchungszeilenVonBis(q: Db | Tx, start: string, end: string, nur?: SQL) {
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const a = schema.allocations;
@@ -269,10 +272,11 @@ function buchungszeilenVonBis(q: Db | Tx, start: string, end: string) {
       lt(e.date, end),
       notInArray(e.sourceType, ["eroeffnung", "asset", "fahrzeug", "fahrtenbuch"]),
       or(isNull(a.serviceDate), isNotNull(a.reversesId)),
+      nur,
     ),
   );
   // Direkte §-4-Erlöse zählen am Leistungstag. Gegenbuchungen bleiben an ihrem Journal-Datum (#782).
-  const direkt = zeilen(a.serviceDate).where(and(eq(e.sourceType, "allocation"), isNull(a.reversesId), gte(a.serviceDate, start), lt(a.serviceDate, end)));
+  const direkt = zeilen(a.serviceDate).where(and(eq(e.sourceType, "allocation"), isNull(a.reversesId), gte(a.serviceDate, start), lt(a.serviceDate, end), nur));
   return journal.unionAll(direkt).orderBy(sql`journal_entry_id`);
 }
 

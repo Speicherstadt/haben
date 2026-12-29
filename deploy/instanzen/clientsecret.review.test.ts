@@ -1,6 +1,6 @@
 /**
  * Beitragsprüfung #548: Das Clientsecret kommt aus einer Datei oder von der Standardeingabe, nicht als Argument und
- * nicht aus der Umgebung. Ein Argument steht in der Prozessliste und in der Shell-Historie; docs/installation.md,
+ * nicht aus der Umgebung. Ein Argument steht in der Prozessliste und in der Shell-Historie; docs/installation-sso.md,
  * „Zurück zum Standardmodus“, verlangt für Betreiberbefehle: „Kein Passwort in Kommandozeilenargumente,
  * Shell-Historie oder Logs schreiben.“
  */

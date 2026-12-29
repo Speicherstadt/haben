@@ -6,7 +6,7 @@ import { openBooks, post } from "../buchhaltung/index.ts";
 import { LohnError } from "./employees.ts";
 
 /*
- * Buchung der Lohnabrechnung (docs/lohn-plan.md, PR 4): Beim Festschreiben bucht Haben in derselben Transaktion Aufwand an
+ * Buchung der Lohnabrechnung (docs/lohn-buchung.md): Beim Festschreiben bucht Haben in derselben Transaktion Aufwand an
  * Verbindlichkeiten (lohnBuchung in @haben/core), beim Storno die Gegenbuchung. Bezahlt werden die Verbindlichkeiten im
  * Bankabgleich. Lässt sich eine Abrechnung nicht buchen, wird sie nicht festgeschrieben.
  *

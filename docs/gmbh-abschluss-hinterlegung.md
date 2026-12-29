@@ -7,7 +7,7 @@ description: >-
 
 # Hinterlegung beim Unternehmensregister (GmbH und UG)
 
-Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag.
+Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) dessen erster und letzter Tag.
 
 Eine Kleinstkapitalgesellschaft (§ 267a HGB) muss ihren Jahresabschluss nicht offenlegen, sondern kann nur die Bilanz beim Unternehmensregister hinterlegen (§ 326 Abs. 2 HGB). Dritte sehen sie dann nur auf Antrag und gegen Gebühr.
 
@@ -29,7 +29,7 @@ Das Eigenkapital steht als ein Posten ohne gezeichnetes Kapital: Das genügt bei
 
 ## Was auf dem Blatt steht
 
-- **Firma, Sitz, Registergericht und Registernummer** (§ 264 Abs. 1a HGB) aus den [Firmendaten](einrichtung.md#firmendaten). Fehlen Registergericht oder Registernummer, ist der Download gesperrt und die Seite sagt, was fehlt.
+- **Firma, Sitz, Registergericht und Registernummer** (§ 264 Abs. 1a HGB) aus den [Firmendaten](einrichtung-firmendaten.md#firmendaten). Fehlen Registergericht oder Registernummer, ist der Download gesperrt und die Seite sagt, was fehlt.
 - **Die Bilanz** in der verkürzten Form wie auf der Seite [Bilanz und GuV](gmbh-abschluss-bilanz.md), mit der **Spalte des Vorjahres** (§ 265 Abs. 2 HGB). Posten ohne Betrag in beiden Jahren entfallen (§ 265 Abs. 8 HGB), das Eigenkapital steht immer da.
 
     Die Vorjahreszahlen sind die Salden zum 1. Januar samt dem, was gegen 9000 Saldenvorträge übernommen ist; im ersten Geschäftsjahr fehlt die Spalte.

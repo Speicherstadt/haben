@@ -83,7 +83,7 @@ An der Zuordnung stehen, gesperrt und versiegelt:
 - Kategorie, Steuersatz und eigenes Konto,
 - bei steuerfreien Erlösen auch Befreiungsvorschrift, Leistungsdatum und gegebenenfalls die Angabe zum Hilfsumsatz.
 
-Bei einer Aufhebung übernimmt die Gegenzeile diese Angaben. Direkt auf Erlöse oder sonstige betriebliche Erträge gebuchte Umsätze erscheinen in den Quellen der [Voranmeldung](umsatzsteuer.md#quellen-aufklappen) als „Direktbuchung“.
+Bei einer Aufhebung übernimmt die Gegenzeile diese Angaben. Direkt auf Erlöse oder sonstige betriebliche Erträge gebuchte Umsätze erscheinen in den Quellen der [Voranmeldung](umsatzsteuer-rundung.md#quellen-aufklappen) als „Direktbuchung“.
 
 ## Spende und Zuschuss
 

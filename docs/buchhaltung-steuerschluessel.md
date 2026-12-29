@@ -20,8 +20,8 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 | `RC` | 0 % | 21 | Reverse Charge, Leistung im EU-Ausland |
 | `RC13bBau` | 0 % | 60 | Bauleistung im Inland als Leistender, Kunde schuldet die Steuer (§ 13b Abs. 2 Nr. 4 UStG) |
 | `Drittland` | 0 % | 45 | Nicht steuerbar, Leistungsort im Drittland |
-| `Steuerfrei` | 0 % | 48 (auch bei Ist nach dem Leistungstag, ohne Anzahlungen, siehe [Umsätze ohne Steuer](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48)) | Steuerfrei ohne Vorsteuerabzug |
-| `KU` | 0 % | – (Kz 48 siehe [Umsätze ohne Steuer](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48)) | Kleinunternehmer § 19 UStG |
+| `Steuerfrei` | 0 % | 48 (auch bei Ist nach dem Leistungstag, ohne Anzahlungen, siehe [Umsätze ohne Steuer](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60)) | Steuerfrei ohne Vorsteuerabzug |
+| `KU` | 0 % | – (Kz 48 siehe [Umsätze ohne Steuer](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60)) | Kleinunternehmer § 19 UStG |
 | `VSt19` | 19 % | 66 | Vorsteuer 19 % |
 | `VSt7` | 7 % | 66 | Vorsteuer 7 % |
 | `VSt16` / `VSt5` | 16 % / 5 % | 66 | Vorsteuer 16 % und 5 % im 2. Halbjahr 2020 (§ 28 UStG) |
@@ -40,6 +40,6 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 
 ## Wie daraus die Voranmeldung wird
 
-Diese Zuordnung ergibt die Kennzahlen der Voranmeldung. Was die einzelnen Vorgänge beitragen und wie Kz 83 entsteht, steht unter [Wie die Kennzahlen entstehen](umsatzsteuer.md#wie-die-kennzahlen-entstehen) und [Rundung und Kz 83](umsatzsteuer.md#rundung-und-kz-83).
+Diese Zuordnung ergibt die Kennzahlen der Voranmeldung. Was die einzelnen Vorgänge beitragen und wie Kz 83 entsteht, steht unter [Wie die Kennzahlen entstehen](umsatzsteuer-kennzahlen.md#wie-die-kennzahlen-entstehen) und [Rundung und Kz 83](umsatzsteuer-rundung.md#rundung-und-kz-83).
 
-Umsätze zu 0 % mit dem Schlüssel `frei` meldet Haben nicht; die Vorprüfung weist darauf hin ([Kz 87](umsatzsteuer.md#umsatzsteuer-kz-81-und-86)).
+Umsätze zu 0 % mit dem Schlüssel `frei` meldet Haben nicht; die Vorprüfung weist darauf hin ([Kz 87](umsatzsteuer-kennzahlen.md#umsatzsteuer-kz-81-86-und-87)).

@@ -24,7 +24,7 @@ Die Umsatzrendite in EÜR-Jahren rechnet ohne Umsatzsteuer und Vorsteuer, denn d
 
 Über der Tabelle weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf dorthin, wo es sich beheben lässt:
 
-- offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege ohne Vorlagegrundlage (nicht abgelegt, nicht in eine Vorlage übernommen) und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
+- offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege ohne Vorlagegrundlage (nicht abgelegt, nicht in eine Vorlage übernommen) und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer-abgeben.md#vorprüfung);
 - „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören. Als Ende zählt der letzte Auszug oder Umsatz, außerdem:
     - beim [Abruf](bank-verbindungen-api.md) von Stripe, PayPal und eBay und beim [Abruf von Etsy](bank-etsy.md#etsy-zahlungsverlauf-über-die-api) der Tag vor dem letzten gelungenen Abruf;
     - bei [Google Play und dem App Store](bank-app-stores.md), die nur einmal im Monat buchen, erwartet die BWA den Bericht des letzten abgeschlossenen Monats; im laufenden Monat steht kein Hinweis.

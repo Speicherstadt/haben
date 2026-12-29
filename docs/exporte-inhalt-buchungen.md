@@ -31,7 +31,7 @@ Diese Seite nennt die Dateien zu Journal, Steuer, Bank, Stammdaten und Protokoll
 | `umsatzsteuer/<JJJJ-MM>/` | Je Monat die Voranmeldung als `anmeldung.json` (bei mehreren, etwa berichtigten, `anmeldung-1.json`, `anmeldung-2.json` …), `übermittlungen.csv` und je Prüfung oder Übermittlung das ERiC-Protokoll (PDF) sowie das gesendete und empfangene XML; bei einer [Abgabe außerhalb von Haben](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken) das Übermittlungsprotokoll des Vermerks (PDF), in `übermittlungen.csv` mit Kz 83 und gegebenenfalls „außerhalb von Haben bezahlt“ |
 | `lexoffice/` | Nur bei übernommenem Altbestand aus Lexware Office, sevDesk, FastBill und den anderen Umzugsquellen, siehe unten |
 | `stammdaten/` | `kontakte.csv` (aktueller Stand, in den letzten Spalten die [Tags](kontakte.md#tags), durch Komma getrennt, und bei Kunden die Kundenart), `kontakt-versionen.csv` (alle Versionen), `bankkonten.csv`, `kostenstellen.csv` (Feld, Kennung, Name, Betrieb oder Sphäre, auch archivierte), `firma.json` (bei mehreren Betrieben mit deren Namen und Einkunftsart); nur wenn vorhanden `kontakt-bankverbindungen.csv` (alle [Bankverbindungen](kontakte-bankdaten.md#bankverbindungen); `kontakte.csv` nennt nur die bevorzugte) und `ustid-bestaetigungen.csv` mit den [Bestätigungen beim BZSt](kontakte-ust-idnr.md#ust-idnr-bestätigen) des Jahres: gesendete Angaben, Status mit Meldung, Vergleich von Name und Anschrift und die Antwort des BZSt unverändert als Nachweis |
-| `protokoll/audit.csv` | Änderungsprotokoll des Jahres mit altem und neuem Wert als JSON, in der Reihenfolge der Hash-Kette mit Ketten-Nr., Vorgänger-Hash und Hash; bei [Notizen am Kontakt](kontakte-notizen.md#notizen) ohne Text und bei [Unterlagen am Kontakt](kontakte-notizen.md#unterlagen) ohne Bezeichnung, Dateiname, Größe und Prüfsumme der Datei, ihr Hash rechnet das mit |
+| `protokoll/audit.csv` | Änderungsprotokoll des Jahres mit altem und neuem Wert als JSON, in der Reihenfolge der Hash-Kette mit Ketten-Nr., Vorgänger-Hash und Hash; bei [Notizen am Kontakt](kontakte-notizen.md#notizen) ohne Text und bei Unterlagen am [Kontakt](kontakte-notizen.md#unterlagen) und am [Darlehen](bank-darlehen.md#unterlagen) ohne Bezeichnung, Dateiname, Größe und Prüfsumme der Datei, ihr Hash rechnet das und einen ebenfalls weggelassenen Zufallswert mit; lädt die [Steuerberatung](steuerberatung.md) das Archiv, stehen die Werte nur bei Buchhaltung und Stammdaten, beide Hashes und der Prüfwert in `protokoll/pruefwert.txt` und in der Verfahrensdokumentation fehlen; für eine Prüfung (Z3) lädt es deshalb der Inhaber |
 | `protokoll/pruefwert.txt` | Prüfwert (Kopf der Hash-Kette) beim Erstellen des Archivs und am Ende des Jahres, zum Aufbewahren außerhalb des Servers |
 | `protokoll/versionen.csv` | Eingesetzte Haben- und PostgreSQL-Versionen im Jahr mit Startzeitpunkt, Bestands-Hinweis (sofern vorhanden) und Link auf die Versionshinweise, einschließlich eines noch aus dem Vorjahr laufenden Stands |
 | `verfahrensdokumentation.md` | [Verfahrensdokumentation](verfahrensdokumentation.md) in der Fassung vom Tag der Erstellung, mit Stand und Haben-Version |
@@ -46,10 +46,10 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 | Pfad | Inhalt |
 | --- | --- |
 | `lexoffice/belege/` | Original-PDFs, E-Rechnungs-XML und Anhänge der Lexoffice-Belege des Jahres |
-| `lexoffice/belege.csv` | Je Beleg Art, Richtung, Nummer, Kontakt, Beträge, Status, Zahlungsdatum, Steuersätze und Kategorien als JSON, Dateien mit SHA-256, Lexoffice-ID, [Dateistand](umzug.md#dateistand) und bei sevDesk die Tags |
+| `lexoffice/belege.csv` | Je Beleg Art, Richtung, Nummer, Kontakt, Beträge, Status, Zahlungsdatum, Steuersätze und Kategorien als JSON, Dateien mit SHA-256, Lexoffice-ID, [Dateistand](umzug-abruf.md#dateistand) und bei sevDesk die Tags |
 | `lexoffice/dateistand.csv` | Verlauf des Dateistands von Belegen aus sevDesk, aus dem Accountable-Stapel und aus Lexoffice: fehlende Datei, fehlgeschlagener Abruf, fehlender Anhang, Bestätigung ohne Datei mit Benutzer-ID, Rücknahme einer Bestätigung, nachgeladene Datei |
 | `lexoffice/zahlungen.csv` | Einzelzahlungen zu sevDesk-Vorgängen nach Zahlungsdatum: Belegnummer, Betrag, Konto, Umsatz- und Zuordnungs-ID der Quelle; auch später aufgehobene. Welche gelten, nennt `zahlungsstand.csv` |
-| `lexoffice/zahlungsstand.csv` | Zahlungsstände zu sevDesk-Belegen des Jahres, die ein späterer Abruf [nachgetragen](sevdesk.md#zahlungen) hat: Zeitpunkt, Status, offener Betrag, Zahldatum und die Zuordnungs-IDs der Zahlungen, die dazu gehören. `belege.csv` nennt den jüngsten Stand |
+| `lexoffice/zahlungsstand.csv` | Zahlungsstände zu sevDesk-Belegen des Jahres, die ein späterer Abruf [nachgetragen](sevdesk-zahlungen.md#zahlungen) hat: Zeitpunkt, Status, offener Betrag, Zahldatum und die Zuordnungs-IDs der Zahlungen, die dazu gehören. `belege.csv` nennt den jüngsten Stand |
 | `lexoffice/bankumsaetze.csv` | Bankumsätze aus sevDesk nach Konto und Buchungstag, auch ohne Zuordnung, mit Wertstellung, Gebühr, Status und Umbuchung; ohne die Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in Haben für dasselbe Konto abdeckt |
 | `lexoffice/datev-buchungen.csv` | Die Zeilen des DATEV-Buchungsstapels mit Datei und Zeilennummer im Original |
 | `lexoffice/originale/<Art>/` | Die unveränderten Originalexporte des Jahres: `datev`, `idea`, `elster`, `kontoauszug`, `storebericht` (Finanzberichte von Google Play und App Store), `sonstiges` |
@@ -58,10 +58,10 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 
 Aus sevDesk liegen unter `sevdesk/` außerdem:
 
-- die [Auftragsdokumente](sevdesk.md#angebote-auftragsbestätigungen-und-lieferscheine): `auftraege.csv` mit Spalte „Tags“ und `auftraege/`,
-- die [Mahnungen](sevdesk.md#mahnungen) (`mahnungen.csv`) und die [übermittelten Voranmeldungen](sevdesk.md#übermittelte-voranmeldungen) (`voranmeldungen.csv`),
-- der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und beim Export die Kontaktfelder, die Haben nur archiviert, samt den eigenen (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk.md#tags-kontaktfelder-und-verlauf),
-- die [versendeten E-Mails](sevdesk.md#versendete-e-mails) des Jahres (`emails.csv`),
-- die Zeiten des Jahres (`zeiten.csv`) und die Textvorlagen (`textvorlagen.csv`), siehe [Dateiablage, Zeiten und Textvorlagen](sevdesk.md#dateiablage-zeiten-und-textvorlagen).
+- die [Auftragsdokumente](sevdesk-vorlagen.md#angebote-auftragsbestätigungen-und-lieferscheine): `auftraege.csv` mit Spalte „Tags“ und `auftraege/`,
+- die [Mahnungen](sevdesk-vorlagen.md#mahnungen) (`mahnungen.csv`) und die [übermittelten Voranmeldungen](sevdesk-vorlagen.md#übermittelte-voranmeldungen) (`voranmeldungen.csv`),
+- der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und beim Export die Kontaktfelder, die Haben nur archiviert, samt den eigenen (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk-weiteres.md#tags-kontaktfelder-und-verlauf),
+- die [versendeten E-Mails](sevdesk-weiteres.md#versendete-e-mails) des Jahres (`emails.csv`),
+- die Zeiten des Jahres (`zeiten.csv`) und die Textvorlagen (`textvorlagen.csv`), siehe [Dateiablage, Zeiten und Textvorlagen](sevdesk-weiteres.md#dateiablage-zeiten-und-textvorlagen).
 
 Die Dateiablage liegt unter `lexoffice/originale/sonstiges/`.

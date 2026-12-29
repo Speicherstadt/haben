@@ -3,7 +3,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { addDocumentCashEntry, lockCash } from "../bank/index.ts";
 import { openBooks } from "../buchhaltung/index.ts";
-import { gbrPartnerWahl } from "../stammdaten/index.ts";
+import { firmaDesBelegs, gbrPartnerWahl } from "../stammdaten/index.ts";
 import { freigabeAmAusfuehrung } from "../umsatzsteuer/index.ts";
 import { anlagenAusBeleg } from "./beleg-anlage.ts";
 import { betriebeDerPositionen } from "./beleg-betriebe.ts";
@@ -28,13 +28,14 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   const positionen = await loadPositionen(id, tx);
   // Abziehbarer Anteil der Vorsteuer: beim Buchen am Beleg festgehalten, damit spätere Auswertungen stimmen
   const betriebe = await betriebeDerPositionen(tx, positionen, company);
-  const { vorsteuerAnteil, wirksameBetraege, vorsteuerAbzug, anteile } = wirksameVorsteuer(company, doc, amounts, positionen, betriebe);
+  const firma = await firmaDesBelegs(tx, company, doc);
+  const { vorsteuerAnteil, wirksameBetraege, vorsteuerAbzug, anteile } = wirksameVorsteuer(firma, doc, amounts, positionen, betriebe);
   // Vor der Prüfung, die die Anlage an diesem Tag prüft; ohne Belegdatum lehnt die Prüfung ab
   const tag = await belegBuchungstagIn(tx, doc, company);
   // Kurs des Monats noch nicht veröffentlicht: Alles andere muss passen, dann wartet der Beleg und applyPublishedRates
   // bucht ihn mit dem Kurs, sobald er da ist. Jede Änderung am Beleg nimmt das zurück (updateDocumentIn)
   const kursMonat = kursAusstehend(doc, company.tageskurs);
-  await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege, tag, kursMonat !== null, betriebe);
+  await pruefeBuchungsreife(tx, doc, amounts, positionen, firma, wirksameBetraege, tag, kursMonat !== null, betriebe);
   if (kursMonat) {
     // Schon vor dem Warten prüfen: Der Beleg hält die Nummer fest, gebucht wird erst mit dem Kurs
     const gbrPartnerNumber = await gbrPartnerWahl(tx, belegBeruehrtPrivatkonto(company, doc, positionen), optionen.gbrPartnerNumber);
@@ -54,7 +55,7 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   // Bar oder privat bezahlt und früher gebucht (#2147) oder privat mit „Bezahlt am“ (#3625): der Beleg gegen
   // Verbindlichkeiten, die Zahlung zum Tag der Zahlung; dann parkt er wie über die Bank bezahlt, die Zahlung gibt den
   // Rest der Steuer nach § 13b frei (#2182)
-  const { lines, getrennt, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, company, buchungstag, { betriebe });
+  const { lines, getrennt, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, buchungstag, { betriebe });
   const gesellschafter = await belegGesellschafter(tx, company, lines, getrennt && doc.payment === "privat", optionen.gbrPartnerNumber);
   const entryId = await bucheBelegzeilen(tx, company, {
     date: buchungstag,

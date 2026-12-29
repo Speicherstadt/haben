@@ -12,7 +12,7 @@ import { Field } from "../components/Field.tsx";
 import { NewTabLink } from "../components/NewTabLink.tsx";
 
 // Die Anleitung nennt, wo der Einrichtungscode steht (Log des Servers)
-const CODE_DOCS = "https://haben.app/einrichtung.html#konto-anlegen";
+const CODE_DOCS = "https://haben.app/einrichtung-konto.html#konto-anlegen";
 
 export const Route = createFileRoute("/setup")({
   beforeLoad: async () => {

@@ -198,6 +198,12 @@ test("Lehnt die Bank die Freigabe ab, steht der Grund an der Verbindung, und Hab
   await expect(zeile("Testbank")).toHaveCount(0);
 });
 
+test("Eine Meldung in der Adresse zeigt Haben nur, wenn es sie selbst geschrieben hat", async () => {
+  await page.goto(`/bank?${new URLSearchParams({ abruf: "fehler", meldung: "Fremder Text" })}`);
+  await expect(page.getByText("Die Verbindung ist fehlgeschlagen.")).toBeVisible();
+  await expect(page.getByText("Fremder Text")).toHaveCount(0);
+});
+
 test("Freigabe mit Rückleitung: legt das Konto an und holt ab dem gewählten Tag alle gebuchten Umsätze", async () => {
   api.anfragen.length = 0;
   await zurBank("Testbank", AB);

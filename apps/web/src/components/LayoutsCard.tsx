@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { LetterheadDesign } from "@haben/core";
+import type { LayoutAngabe, LetterheadDesign } from "@haben/core";
 import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
@@ -30,6 +30,8 @@ export interface LayoutRow {
   updatedAt: Date | string;
   /** Freigegebene Pakete fehlen im Cache, etwa nach einem Restore */
   packagesMissing: boolean;
+  /** Optionen und Stellen des Logos, die das Layout selbst nennt (#1472) */
+  selfDescription: LayoutAngabe | null;
 }
 
 const ART_LABEL = { beleg: "Belege", mahnung: "Mahnungen" } as const;

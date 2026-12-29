@@ -35,7 +35,7 @@ export class FinanzamtError extends UserError {}
 
 /**
  * Lehnt ab, was es nur für die Einkommensteuer einer Person gibt: Eine GmbH oder UG zahlt Körperschaftsteuer
- * (§ 1 Abs. 1 Nr. 1 KStG) und hat keine Einkommensteuer-Vorauszahlungen (docs/einrichtung.md, Rechtsform).
+ * (§ 1 Abs. 1 Nr. 1 KStG) und hat keine Einkommensteuer-Vorauszahlungen (docs/einrichtung-rechtsform.md, Rechtsform).
  */
 export function nurEinzelunternehmen(rechtsform: Rechtsform, was: string): void {
   if (rechtsform === "gbr") throw new FinanzamtError(`${was} gibt es hier nur im Einzelunternehmen. Für die GbR gibt es die Feststellung.`);

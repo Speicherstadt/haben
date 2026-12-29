@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   abweichendeZeitraeume,
+  firmaBeimBezug,
   letztesEinschalten,
   kleinunternehmerAm,
   kleinunternehmerBeiLeistung,
@@ -12,6 +13,7 @@ import {
   type KleinunternehmerStand,
   regelbesteuertVorWechsel,
   regelbesteuerungAbNach,
+  teilleistungenUeberWechsel,
   wechseltZurRegelbesteuerung,
 } from "./kleinunternehmer-stand.ts";
 
@@ -336,6 +338,14 @@ describe("Kleinunternehmer beim Bezug einer Eingangsleistung (#3124)", () => {
     ],
     aktuell: false,
   };
+  // Bis 31.12.2026 regelbesteuert, der Haken für 2027 erst am 10.01.2027 gespeichert
+  const zurueck: KleinunternehmerStand = {
+    aenderungen: [
+      { date: "2025-01-10", value: false },
+      { date: "2027-01-10", value: true },
+    ],
+    aktuell: true,
+  };
 
   it("nimmt den Tag der Leistung: das Ende des Zeitraums, sonst den Anfang", () => {
     expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2027-01-08", leistungVon: "2026-12-01", leistungBis: "2026-12-10" })).toBe(true);
@@ -349,17 +359,16 @@ describe("Kleinunternehmer beim Bezug einer Eingangsleistung (#3124)", () => {
     expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2027-01-02" })).toBe(false);
   });
 
-  it("Wechsel zum Kleinunternehmer: eine Leistung aus der Zeit davor zählt nach der Regelbesteuerung", () => {
-    const zurueck: KleinunternehmerStand = {
-      aenderungen: [
-        { date: "2025-01-10", value: false },
-        { date: "2026-12-14", value: true },
-      ],
-      aktuell: true,
-    };
-    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-20", leistungBis: "2026-12-01" })).toBe(false);
-    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-01" })).toBe(false);
-    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-20" })).toBe(true);
+  it("Wechsel zum Kleinunternehmer: eine Leistung aus dem Jahr davor zählt nach der Regelbesteuerung", () => {
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2027-01-20", leistungBis: "2026-12-31" })).toBe(false);
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-20" })).toBe(false);
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2027-01-20" })).toBe(true);
+  });
+
+  // § 19 Abs. 1 Satz 1 UStG stellt auf das Kalenderjahr ab; gespeichert wird der Haken oft erst einige Tage nach Neujahr
+  it("Wechsel zum Kleinunternehmer: gilt ab dem 1. Januar, auch wenn er später gespeichert ist", () => {
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2027-01-05" })).toBe(true);
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2027-01-05", leistungVon: "2027-01-01", leistungBis: "2027-01-04" })).toBe(true);
   });
 
   // Eine sonstige Leistung über einen Zeitraum ist mit seinem Ende ausgeführt (UStAE 13.1 Abs. 3 Satz 2), wie bei Rechnungen (#2014)
@@ -372,15 +381,8 @@ describe("Kleinunternehmer beim Bezug einer Eingangsleistung (#3124)", () => {
   });
 
   it("Wechsel zum Kleinunternehmer: ein Zeitraum, der danach endet, zählt als Kleinunternehmer", () => {
-    const zurueck: KleinunternehmerStand = {
-      aenderungen: [
-        { date: "2025-01-10", value: false },
-        { date: "2026-12-14", value: true },
-      ],
-      aktuell: true,
-    };
-    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2026-12-31" })).toBe(true);
-    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2026-12-13" })).toBe(false);
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2027-01-31" })).toBe(true);
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2026-12-31" })).toBe(false);
   });
 
   // Für den Vorsteuerabzug zählt der Tag, nicht das Jahr wie bei den eigenen Umsätzen (kleinunternehmerBeiLeistung, UStAE 19.7 Abs. 1)
@@ -394,6 +396,25 @@ describe("Kleinunternehmer beim Bezug einer Eingangsleistung (#3124)", () => {
     };
     expect(kleinunternehmerBeimBezug(mitten, { belegdatum: "2026-06-20", leistungBis: "2026-05-20" })).toBe(true);
     expect(kleinunternehmerBeimBezug(mitten, { belegdatum: "2026-05-25", leistungVon: "2026-05-01", leistungBis: "2026-06-01" })).toBe(false);
+  });
+
+  it("firmaBeimBezug: die Firma mit dem Stand am Tag der Leistung, ohne jedes Datum wie heute", () => {
+    const firma = { kleinunternehmer: true, ohneVorsteuerabzug: false };
+    const ohne = { documentDate: null, serviceFrom: null, serviceTo: null };
+    expect(firmaBeimBezug(firma, zurueck, { ...ohne, documentDate: "2026-12-10" })).toEqual({ kleinunternehmer: false, ohneVorsteuerabzug: false });
+    expect(firmaBeimBezug(firma, zurueck, { ...ohne, serviceTo: "2026-12-10" }).kleinunternehmer).toBe(false);
+    expect(firmaBeimBezug(firma, zurueck, { documentDate: "2027-01-20", serviceFrom: "", serviceTo: "" }).kleinunternehmer).toBe(true);
+    // Leere Eingaben des Formulars wie fehlende Angaben
+    for (const leer of [ohne, { documentDate: "", serviceFrom: "", serviceTo: "" }]) expect(firmaBeimBezug(firma, zurueck, leer)).toBe(firma);
+  });
+
+  it("teilleistungenUeberWechsel: Monate mit verschiedenem Stand", () => {
+    expect(teilleistungenUeberWechsel(zurueck, "2026-11-01", "2027-01-31")).toBe(true);
+    expect(teilleistungenUeberWechsel(wechsel, "2026-11-01", "2027-01-31")).toBe(true);
+    expect(teilleistungenUeberWechsel(zurueck, "2026-10-01", "2026-12-31")).toBe(false);
+    // Beide Monatsabschnitte enden nach dem Wechsel
+    expect(teilleistungenUeberWechsel(zurueck, "2026-12-15", "2027-02-14")).toBe(false);
+    expect(teilleistungenUeberWechsel(zurueck, "2026-11-01", null)).toBe(false);
   });
 
   it("ohne Verlauf der heutige Stand", () => {

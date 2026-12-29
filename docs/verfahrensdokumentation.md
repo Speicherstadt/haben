@@ -23,7 +23,7 @@ Haben erzeugt sie unter **Einstellungen › Prüfung und Betrieb › Verfahrensd
 - **Sicherheit:** mit welcher Datenbankrolle die App läuft und ob ihre Rechte eingeschränkt sind ([Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen)), ob die Belegdateien verschlüsselt liegen ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)) und ob die Prüfwert-Mail an ist.
 - **Zugänge:** jeder Zugang mit Rolle, Beginn, letzter Anmeldung und Sperre ([Anmeldung](architektur-anmeldung.md)).
 - **API-Tokens:** wenn der Zugang für Programme an ist, die gültigen Tokens mit Rechten, siehe [unten](#was-bei-api-tokens-steht).
-- **Backup:** Ziel, letzte Sicherung und letzter [Test-Restore](installation-backup.md#test-restore) des Backup-Containers.
+- **Backup:** Ziel, letzte Sicherung und letzter [Test-Restore](installation-wiederherstellen.md#test-restore) des Backup-Containers.
 
 ### Was bei API-Tokens steht
 
@@ -75,8 +75,8 @@ Die Abschnitte folgen Rz. 153. Was dort nur kurz steht, beschreiben diese Seiten
 | --- | --- | --- |
 | Allgemeine Beschreibung | 1 | [Einrichtung](einrichtung.md), [Buchhaltung in Haben](buchhaltung.md) |
 | Anwenderdokumentation | 2 | [Rechnungen](rechnungen.md), [Belege](belege.md), [Bewirtung](belege-bewirtung.md), [Bank](bank.md), [Kasse](kasse.md), [Umsatzsteuer](umsatzsteuer.md), [Auswertungen und Jahresexport](auswertungen.md) |
-| Technische Systemdokumentation | 3 Unveränderbarkeit und Änderungsprotokoll, 4 eingesetzte Versionen | [Buchhaltung in Haben](buchhaltung-siegel.md), [Architektur](architektur.md), [Datenmodell](architektur-datenmodell.md) |
-| Betriebsdokumentation mit internem Kontrollsystem (Rz. 100 bis 102) und Datensicherung (Rz. 106) | 5 Zugänge und Rechte, 6 Betrieb und Datensicherung | [Anmeldung und SSO-Modus](architektur-anmeldung.md), [Backup und Updates](installation-backup.md), [Konfiguration](installation-konfiguration.md) |
+| Technische Systemdokumentation | 3 Unveränderbarkeit und Änderungsprotokoll, 4 eingesetzte Versionen | [Buchhaltung in Haben](buchhaltung-siegel.md), [Architektur](architektur-sicherheit.md), [Datenmodell](architektur-datenmodell.md) |
+| Betriebsdokumentation mit internem Kontrollsystem (Rz. 100 bis 102) und Datensicherung (Rz. 106) | 5 Zugänge und Rechte, 6 Betrieb und Datensicherung | [Anmeldung](architektur-anmeldung.md), [SSO-Modus](architektur-sso.md), [Backup und Updates](installation-backup.md), [Konfiguration](installation-konfiguration.md) |
 
 Nicht von Haben kommt, was ein Betrieb über die Software hinaus regelt: eine Organisationsanweisung für ersetzendes Scannen (Rz. 136), Kontrollen außerhalb von Haben und Programme neben Haben. Diese trägst du in die Ergänzungen ein.
 

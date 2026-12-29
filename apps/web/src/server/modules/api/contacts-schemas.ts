@@ -92,6 +92,12 @@ export const contactSchema = z
           bezeichnung: z.string(),
           bevorzugt: z.boolean().describe("Genau eine der aktiven; ihre IBAN steht auch in iban"),
           aktiv: z.boolean().describe("false: deaktiviert, zählt nicht mehr als bekannt"),
+          ausZahlung: z
+            .boolean()
+            .optional()
+            .describe(
+              "true: aus einem Zahlungseingang übernommen und noch nicht geprüft, Haben überweist nicht dorthin; im PATCH mit false gilt sie als geprüft",
+            ),
         }),
       )
       .describe("Alle Bankverbindungen (#915); ändern mit bankverbindungen im PATCH, die Liste ersetzt die bisherige"),

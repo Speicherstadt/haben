@@ -3,6 +3,7 @@ import { currentDay, day } from "../daten.ts";
 import { receiptJpeg } from "../belegbild.ts";
 import { dkb } from "../einrichtung.ts";
 import { SUPPLIER_IBAN } from "./stammdaten.ts";
+import { sepaPosten } from "../../src/server/testdaten/test-sepa-posten.ts";
 
 /** Kopf und Spalten eines DKB-Kontoauszugs für das Girokonto; `kontostand` als Zeile darunter, wenn angegeben */
 function dkbCsv(zeilen: string[][], kontostand?: string): string {
@@ -82,7 +83,7 @@ export async function mobilfunkBelegBuchen(actor: string, browser: Browser, funk
 export async function girokontoUndZahlungen(actor: string, beleg: string, rechnungen: Record<string, string>): Promise<void> {
   const { allocate, createAccount, createSepaTransfer } = await import("../../src/server/modules/bank/index.ts");
   const konto = await createAccount(actor, { name: "Girokonto", iban: "DE45 1203 0000 1234 5678 90" });
-  await createSepaTransfer(actor, { bankAccountId: konto.id, executionDate: currentDay(), items: [{ documentId: beleg, skonto: false }] });
+  await createSepaTransfer(actor, { bankAccountId: konto.id, executionDate: currentDay(), items: [await sepaPosten(beleg)] });
   const { db, schema } = await import("../../src/server/db/index.ts");
   const [ueberweisung] = await db.select({ endToEndId: schema.sepaTransferItems.endToEndId }).from(schema.sepaTransferItems);
   await kontoauszug(

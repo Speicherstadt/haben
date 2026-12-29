@@ -24,7 +24,7 @@ const angaben = (row: Row) =>
   [KIND_LABEL[row.kind], row.objectType === "alle" ? "alle Belegarten" : row.objectType, row.main && "Vorgabe in sevDesk"].filter(Boolean).join(" · ");
 
 /**
- * Kopf- und Fußtexte aus sevDesk als Textbausteine (docs/sevdesk.md, #3775): Übernommen wird nur, was angehakt ist, und
+ * Kopf- und Fußtexte aus sevDesk als Textbausteine (docs/sevdesk-weiteres.md, #3775): Übernommen wird nur, was angehakt ist, und
  * nichts davon als Standard. Schon Übernommenes bleibt, wie es in Haben steht.
  */
 export function SevdeskTextBlocks({ rows, importing, sicherung }: { rows: Row[]; importing: boolean; sicherung: boolean }) {

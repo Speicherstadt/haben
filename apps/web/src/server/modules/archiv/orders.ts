@@ -107,10 +107,11 @@ export function orderKindCounts(year: number) {
     .groupBy(o.kind);
 }
 
-export async function listOrderDocuments(filter: { year: number; search: string; kind?: keyof typeof ORDER_KINDS }) {
+/** Mit ohnePdfText, für den KI-Assistenten, sucht es nur nach Nummer und Kontakt: Der Text der PDFs steht nicht in seiner Antwort */
+export async function listOrderDocuments(filter: { year: number; search: string; kind?: keyof typeof ORDER_KINDS; ohnePdfText?: boolean }) {
   const o = schema.legacyOrderDocuments;
   const term = filter.search.trim();
-  const anfrage = textebeneAnfrage(term);
+  const anfrage = filter.ohnePdfText ? null : textebeneAnfrage(term);
   return db
     .select({
       id: o.id,

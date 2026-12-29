@@ -5,6 +5,9 @@ import type { schema } from "../../db/index.ts";
 
 export const HABEN_VERSION: string = pkg.version;
 
+/** Für wen das Archiv entsteht; der Steuerberatung fehlen Werte im Änderungsprotokoll (export-audit.ts) */
+export type ArchivLeser = "inhaber" | "steuerberatung";
+
 /** Abschnitt der Ordnerliste zu kasse/ */
 const KASSE = `kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahres mit fortlaufender
                          Nummer, Anfangsbestand und Bestand nach jeder Zeile; bei
@@ -32,7 +35,16 @@ fahrtenbuch/privatanteil.csv
                          Nur wenn vorhanden: gebuchte Privatanteile laut Fahrtenbuch
                          mit Kilometern, Kosten und Beträgen, auch Stornos.`;
 
-export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined): string {
+const OHNE_WERTE = `Dieses Archiv ist mit dem Zugang der Steuerberatung geladen: Alte und neue
+Werte stehen in audit.csv nur bei Buchhaltung und Stammdaten, also festgeschriebenen
+Rechnungen, Belegen, Buchungen, Bank, Kasse, Umsatzsteuer, Anlagen, Kontakten und
+Firmendaten. Bei allem anderen steht dort nur, dass sich etwas geändert hat.
+Die Spalten Vorgänger-Hash und Hash sind leer, und der Prüfwert fehlt in
+protokoll/pruefwert.txt und in der Verfahrensdokumentation.
+Für eine Prüfung (Z3) lädt der Inhaber das Archiv.
+`;
+
+export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined, leser: ArchivLeser = "inhaber"): string {
   const created = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Berlin" }).format(now);
   return `Haben – Jahresarchiv ${year}
 ${"=".repeat(21 + String(year).length)}
@@ -196,16 +208,26 @@ stammdaten/kostenstellen.csv
                            Gegenbeleg-ID): am Tag der Verrechnung wie eine Zahlung
                            auf beide Belege, dem Betrieb der KOST1 des jeweiligen
                            Belegs, bei mehreren anteilig. Die Beleg-ID ist im Journal
-                           die Quell-ID des Belegs. Verbraucht ein Beleg eine
-                           Aufladung, zählt er ebenso nach seiner KOST1; der Aufwand
-                           der Aufladung, den die Verrechnung zurückgibt, trägt keine
-                           KOST1 und zählt zum Betrieb für Buchungen ohne KOST1.
+                           die Quell-ID des Belegs. Die KOST1 steht im Journal des
+                           Jahres, in dem Haben den Beleg gebucht hat. Das kann vor
+                           dem Belegjahr liegen.
+                           Die Gegenzeile („Hebt auf“) wirkt mit umgekehrtem Vorzeichen
+                           am Tag der Aufhebung.
+                           Bucht die Verrechnung Vorsteuer vom Zwischenkonto um,
+                           tragen die Steuerzeilen die KOST1 des Belegs. Die Umbuchung
+                           zählt nicht noch einmal als Ausgabe.
+                           Verbraucht ein Beleg eine Aufladung, zählt er ebenso nach
+                           seiner KOST1. Der Aufwand der Aufladung, den die Verrechnung
+                           zurückgibt, trägt keine KOST1 und zählt zum Betrieb für
+                           Buchungen ohne KOST1.
                          - Verrechnungen einer Rechnung mit ihrer Korrektur
                            (rechnungen/verrechnungen.csv, ebenfalls Quelle
-                           „Verrechnung“, aber ohne Spalte für die Quell-ID): keine
-                           Zahlung; spätere Zahlungen auf die Rechnung verteilt Haben
-                           über den Rest, der nach der Korrektur bleibt, nicht über
-                           alle Zeilen der Rechnung.
+                           „Verrechnung“, aber ohne Spalte für die Quell-ID):
+                           Es fließt kein Geld. Bei Skonto oder Forderungsausfall
+                           kann die Verrechnung die Zuordnung von Entgelt und
+                           Umsatzsteuer je Betrieb berichtigen. Spätere Zahlungen
+                           auf die Rechnung verteilt Haben über den Rest, der nach
+                           der Korrektur bleibt.
                          - Gewerbesteuer mit Zinsen und Zuschlägen: dem Betrieb mit
                            Einkunftsart „gewerbe“ in stammdaten/firma.json (betriebe),
                            wenn es genau einen gibt.
@@ -275,7 +297,7 @@ Den Prüfwert aus protokoll/pruefwert.txt außerhalb des Servers aufbewahren: Er
 später, ob das Protokoll bis zu diesem Eintrag nachträglich verändert wurde. Die Kette
 verhindert keine Änderung, sie macht sie sichtbar. Geheimnisse (Zugangsdaten) sind
 in audit.csv entfernt; den Hash eines Eintrags nachrechnen kann daher nur Haben.
-
+${leser === "steuerberatung" ? OHNE_WERTE : ""}
 
 PRÜFSUMMEN PRÜFEN
 

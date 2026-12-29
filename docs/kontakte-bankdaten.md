@@ -17,13 +17,13 @@ Hat ein Lieferant oder Kunde mehrere Konten, trägst du sie auf seiner Detailsei
 - **Kontoinhaber:** nur, wenn das Konto auf einen anderen Namen läuft. Er steht dann statt des Lieferanten vom Beleg in SEPA-Datei und GiroCode, und die Liste der Überweisungen nennt ihn als Empfänger.
 - **Neue IBANs** kommen nie still dazu. Nennt eine E-Rechnung eine unbekannte oder zahlt ein Kunde von einer, speicherst du sie nach der Prüfung mit **Im Kontakt speichern** am Beleg oder an der Zahlung.
 
-    Einzige Ausnahme ist die [erste Zahlung](bank-zuordnen.md#teilzahlungen-und-mehrere-zuordnungen) eines Kunden ohne jede Bankverbindung.
+    Einzige Ausnahme ist die [erste Zahlung](bank-zuordnen.md#teilzahlungen-und-mehrere-zuordnungen) eines Kunden ohne jede Bankverbindung. Sie steht dort als **nicht geprüft**: Der Bankabgleich kennt sie, überwiesen wird erst dorthin, wenn du sie mit **Ändern** prüfst und speicherst.
 - **Deaktivieren** lässt eine alte Bankverbindung stehen, sie zählt aber nicht mehr als bekannt. Die bevorzugte erst, wenn keine andere aktiv ist; sonst bevorzuge vorher eine andere.
 - **Löschen** fragt nach und geht nur, solange keine Überweisung aus Haben dorthin ging. Für die bevorzugte gilt dasselbe wie beim Deaktivieren.
 
 ## SEPA-Lastschriftmandate
 
-Ziehst du Rechnungen per Lastschrift ein, hinterlegst du das Mandat des Kunden, seine Einzugsermächtigung, auf seiner Detailseite unter **SEPA-Lastschriftmandate**. Dafür braucht es zuerst die Gläubiger-ID in den [Firmendaten](einrichtung.md#firmendaten). Mandate gibt es nur von Kunden.
+Ziehst du Rechnungen per Lastschrift ein, hinterlegst du das Mandat des Kunden, seine Einzugsermächtigung, auf seiner Detailseite unter **SEPA-Lastschriftmandate**. Dafür braucht es zuerst die Gläubiger-ID in den [Firmendaten](einrichtung-firmendaten.md#firmendaten). Mandate gibt es nur von Kunden.
 
 | Feld | Hinweis |
 | --- | --- |
@@ -54,4 +54,4 @@ Mandate, ihre PDFs und Widerrufe lassen sich nur anlegen, nicht ändern oder lö
 
 **Widerrufen** beendet ein Mandat ab heute, nach einer Rückfrage.
 
-Ein eigenes System, etwa eine Abo-Plattform, legt Mandate über die [REST-API](api.md#lastschriftmandate) an, liest sie mit Status und widerruft sie.
+Ein eigenes System, etwa eine Abo-Plattform, legt Mandate über die [REST-API](api-kontakte.md#lastschriftmandate) an, liest sie mit Status und widerruft sie.

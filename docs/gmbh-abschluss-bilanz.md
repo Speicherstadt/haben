@@ -7,11 +7,11 @@ description: >-
 
 # Jahresabschluss (GmbH und UG)
 
-Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag.
+Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) dessen erster und letzter Tag.
 
 Unter **Buchhaltung › Jahresabschluss** zeigt Haben für eine GmbH oder UG Bilanz und Gewinn- und Verlustrechnung eines Jahres in der Form einer Kleinstkapitalgesellschaft (§ 267a HGB).
 
-Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, bei Beginn Januar der 31.12. ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug), auch zum Rumpfwirtschaftsjahr).
+Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, bei Beginn Januar der 31.12. ([Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr), auch zum Rumpfwirtschaftsjahr).
 
 > [!WARNING]
 > Bilanz und GuV sind ein **Entwurf für die Steuerberatung**. Die Rückstellungen für Körperschaft- und Gewerbesteuer rechnet und bucht Haben ([Steuern](gmbh-abschluss-steuern.md)). Andere Abschlussbuchungen wie Abschlusskosten, Rechnungsabgrenzung und Wertberichtigungen erfasst ihr vorher als [manuelle Buchung](buchhaltung-manuell.md).
@@ -73,7 +73,7 @@ Die Seite **Jahresabschluss** zeigt deshalb den Abschnitt **Restlaufzeiten** mit
     Fest ist er auch bei Konten, deren Saldo auf der Gegenseite den Posten mindert.
 - **Darlehen:** Das Konto liefert nur den Vorschlag, bei „1 bis 5 Jahre“ und „größer 5 Jahre“ den ganzen Betrag, sonst 0.
 
-    Du trägst ein, was laut Tilgungsplan erst nach dem Ende des Folgejahres fällig ist; den Plan kennt Haben nicht. Passt der Bestand der Darlehen nicht zum Journal, steht ein Hinweis darunter.
+    Du trägst ein, was laut Tilgungsplan erst nach dem Ende des Folgejahres fällig ist; aus einem [abgelegten Tilgungsplan](bank-darlehen.md#unterlagen) liest Haben nichts. Passt der Bestand der Darlehen nicht zum Journal, steht ein Hinweis darunter.
 - **Vorgeschlagen** wird für Forderungen und Verbindlichkeiten aus Lieferungen und Leistungen, was an offenen Rechnungen bzw. gebuchten Belegen am Stichtag erst mehr als ein Jahr später fällig ist, bei einer [Ratenzahlung](rechnungen-raten.md#ratenzahlung) nach den Terminen der Raten.
 - **Alle anderen Konten,** auch das Gesellschafter-Verrechnungskonto: Haben kennt keine Laufzeit und schlägt 0 vor. Ohne vereinbarte Zeit ist eine Leistung sofort fällig ([§ 271 Abs. 1 BGB](https://www.gesetze-im-internet.de/bgb/__271.html)).
 

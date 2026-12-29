@@ -7,9 +7,9 @@ description: >-
 
 # Übersicht und offene Posten
 
-Ein eigenes Programm, etwa eine Praxis- oder Auftragssoftware, zeigt damit, was in Haben offen ist, ohne dass du Haben öffnest. Beide Endpunkte lesen nur und brauchen das Recht `uebersicht:lesen`.
+Adresse, Fehler und Grenzen: [Grundlagen](api-grundlagen.md). Rechte: [Einrichten](api.md#einrichten). `HABEN`, `TOKEN` sowie Ändern und Löschen: [Beispiele](api-beispiele.md#beispiele).
 
-Adresse und Token stehen wie in den [Beispielen der REST-API](api.md#beispiele) in `HABEN` und `TOKEN`.
+Ein eigenes Programm, etwa eine Praxis- oder Auftragssoftware, zeigt damit, was in Haben offen ist, ohne dass du Haben öffnest. Beide Endpunkte lesen nur und brauchen das Recht `uebersicht:lesen`.
 
 ```sh
 curl -s "$HABEN/uebersicht" -H "Authorization: Bearer $TOKEN"
@@ -20,7 +20,7 @@ curl -s "$HABEN/offene-posten?limit=50" -H "Authorization: Bearer $TOKEN"
     - `invoices`: Summe und Anzahl der offenen Rechnungen, davon überfällig, Entwürfe, Umsatz netto im laufenden Monat und im Vormonat (Erlöskonten nach Buchungsdatum).
     - `documentsToReview`: Belege mit dem Stand „Zu prüfen“.
     - `unmatchedBankTransactions`: Bankumsätze ohne Zuordnung als Anzahl je Konto. Einzelne Umsätze liest [`GET /bankumsaetze`](api-bankumsaetze.md) mit `bank:lesen`.
-    - `vatReturn`: die aktuelle Umsatzsteuer-Voranmeldung mit Fälligkeit, Stand (`sent`, `draft`, `missing`) und Zahllast; `null` bei Kleinunternehmern. `vatPeriod` nennt den Zeitraum immer.
+    - `vatReturn`: die aktuelle Umsatzsteuer-Voranmeldung mit Fälligkeit, Stand (`sent`, `draft`, `missing`) und Zahllast; `null` bei Kleinunternehmern, die in diesem Zeitraum keine Umsatzsteuer [selbst schulden](umsatzsteuer-zeitraum.md#voranmeldung-als-kleinunternehmer). `vatPeriod` nennt den Zeitraum immer.
     - `pendingDepreciation`, `appealDeadlines`, `elsterCertificateValidUntil` und `nextDeadlines` (die nächsten fünf offenen Fristen ohne [Vertragsfristen](fristen.md#vertragsfristen), mit `url` zur Seite in Haben).
     - `companyIssues`: Sätze zu fehlenden Firmendaten, leer, wenn alles da ist.
 - **`GET /offene-posten`** listet `receivables` (festgeschriebene Rechnungen, die noch nicht bezahlt sind; bei Bilanzierern mit Anzahlungen auch noch nicht abgerechnete Leistungen) und `payables` (gebuchte Belege, die per Bank zu zahlen sind) nach Fälligkeit, je mit `sum`, `overdueSum`, `total` und einer Seite `data`.
@@ -35,6 +35,8 @@ curl -s "$HABEN/offene-posten?limit=50" -H "Authorization: Bearer $TOKEN"
 
 ## Was das Recht `uebersicht:lesen` sieht
 
-Nur den Firmennamen und Hinweise auf fehlende Firmendaten, Summen, die Namen der Bankkonten mit der Anzahl offener Umsätze, Fristen mit dem Namen des Bescheids, das Ablaufdatum des ELSTER-Zertifikats und die einzelnen offenen Rechnungen und Belege mit Kunde oder Lieferant, Nummer und Betrag. Keine PDFs und keine einzelnen Bankumsätze. Wie du ein Token anlegst und was für alle Tokens gilt, steht unter [REST-API](api.md#einrichten) und [Sicherheit](api.md#sicherheit).
+Nur den Firmennamen und Hinweise auf fehlende Firmendaten, Summen, die Namen der Bankkonten mit der Anzahl offener Umsätze, Fristen mit dem Namen des Bescheids, das Ablaufdatum des ELSTER-Zertifikats und die einzelnen offenen Rechnungen und Belege mit Kunde oder Lieferant, Nummer und Betrag.
+
+Keine PDFs und keine einzelnen Bankumsätze. Wie du ein Token anlegst und was für alle Tokens gilt, steht unter [REST-API](api.md#einrichten) und [Sicherheit](api-grundlagen.md#sicherheit).
 
 [Zurück zur REST-API](api.md)

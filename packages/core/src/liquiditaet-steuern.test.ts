@@ -110,6 +110,16 @@ describe("Offene Voranmeldungszeiträume", () => {
   it("ohne Voranmeldung kein Zeitraum", () => {
     expect(offeneUstZeitraeume({ ...basis, ab: { year: 2026, month: 10 }, frequencies: [{ year: 2026, fromMonth: 1, frequency: "keine" }] })).toEqual([]);
   });
+
+  it.each([
+    ["vierteljährlich", QUARTAL],
+    ["befreit", [{ year: 2026, fromMonth: 1, frequency: "keine" as const }]],
+  ])("Kleinunternehmer, %s: nur das Quartal, in dem er selbst Steuer schuldet (§ 18 Abs. 4a UStG)", (_, frequencies) => {
+    const kleinunternehmer = { ...basis, ab: { year: 2026, month: 7 }, frequencies, kleinunternehmerAm: () => true };
+    expect(offeneUstZeitraeume(kleinunternehmer)).toEqual([]);
+    const liste = offeneUstZeitraeume({ ...kleinunternehmer, schuldetSelbst: (z) => z.month === 43 });
+    expect(liste.map((z) => [z.zeitraum.month, z.faellig, z.von, z.bis])).toEqual([[43, "2026-10-12", "2026-07-01", "2026-10-01"]]);
+  });
 });
 
 describe("Umsatzsteuer aus den Posten", () => {

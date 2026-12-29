@@ -20,6 +20,9 @@ const refused = () => Object.assign(new Error("Command failed"), { serverRespons
 vi.mock("imapflow", () => ({
   ImapFlow: class {
     capabilities = state.capabilities;
+    usable = true;
+    on() {}
+    close() {}
     async connect() {
       state.calls.push("connect");
     }

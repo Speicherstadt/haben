@@ -20,7 +20,7 @@ Unter **Finanzamt** holst du Bescheide aus deinem ELSTER-Postfach und schreibst 
 
 - Die Nachricht geht an das Finanzamt der Steuernummer aus den Einstellungen; für Einzelunternehmer ist das meist dieselbe Steuernummer wie für die Einkommensteuer.
 - Gesendet wird mit Zertifikat und PIN wie unter [Abgabe an ELSTER](elster-direkt.md#direkt-aus-haben). Ist eine Übermittlung [unklar](elster-fehler.md#unklare-übermittlung-klären), geht bis zur Klärung keine Nachricht derselben Art echt raus, auch keine mit anderem Text.
-- Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung stehen unter [Lohn](lohn.md#lohnsteuer-anmeldung).
+- Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung stehen unter [Lohn](lohn-steueranmeldung.md#lohnsteuer-anmeldung).
 
 ## Bescheide aus dem ELSTER-Postfach
 
@@ -112,7 +112,7 @@ Haben begründet den Antrag mit den Zahlen aus deiner Buchhaltung:
 
 ??? info "Keine Vorauszahlungen festgesetzt"
 
-    Hast du unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) angegeben, dass keine Einkommensteuer-Vorauszahlungen festgesetzt sind, steht unter dieser Art ein Hinweis: Ein Herabsetzungsantrag ist dann gegenstandslos, es sei denn, das Finanzamt hat inzwischen wieder etwas festgesetzt.
+    Hast du unter [Einstellungen › Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) angegeben, dass keine Einkommensteuer-Vorauszahlungen festgesetzt sind, steht unter dieser Art ein Hinweis: Ein Herabsetzungsantrag ist dann gegenstandslos, es sei denn, das Finanzamt hat inzwischen wieder etwas festgesetzt.
 
     Der Antrag bleibt trotzdem ausfüllbar, nur ohne vorbelegte bisherige Vorauszahlung, weil der Haken eine Angabe von dir ist und kein Bescheid.
 
@@ -129,7 +129,7 @@ Teilt dem Finanzamt ein neues Konto für Erstattungen und, falls du eine Lastsch
     Vorbelegt ist das Konto mit dem Zweck „Steuerkonto“, sonst die IBAN aus den Firmendaten. Ist ein Konto gewählt, geht genau dessen IBAN an das Finanzamt, ein Eingabefeld gibt es dann nicht.
 2. Für ein Konto, das nicht in Haben steht, **Anderes Konto** wählen und die IBAN eintippen. Haben prüft die IBAN-Prüfsumme vor dem Senden.
 
-ELSTER braucht dazu deine persönlichen Angaben, also Steuer-ID, Name und Geburtsdatum, aus [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben).
+ELSTER braucht dazu deine persönlichen Angaben, also Steuer-ID, Name und Geburtsdatum, aus [Einstellungen › Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben).
 
 ## Verlauf
 
@@ -139,7 +139,7 @@ Der Verlauf zeigt je Nachricht Betreff, Ergebnis und Zeitpunkt, ein Klick auf de
 
 ??? info "Absender und Zeichensatz"
 
-    - **Absender:** Sind [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt, geht die Nachricht unter deinem Namen und deiner Steuer-ID als natürliche Person; sonst unter dem Firmennamen.
+    - **Absender:** Sind [persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) hinterlegt, geht die Nachricht unter deinem Namen und deiner Steuer-ID als natürliche Person; sonst unter dem Firmennamen.
     - **Anschrift:** ELSTER braucht Straße und Hausnummer getrennt; Haben trennt die Hausnummer am Ende der Straße ab. Fehlt sie, meldet die Seite das.
     - **Telefon:** Die Telefonnummer aus den Firmendaten geht beim Antrag für Rückfragen mit, wenn sie ohne Leerzeichen, Klammern und „(0)“ höchstens 20 Zeichen aus Ziffern, `+`, `-` und `/` hat.
     - **Zeichensatz:** Text, Betreff, Namen und Anschrift nimmt ELSTER nur in einem eingeschränkten Zeichensatz. Gedankenstriche, typografische Anführungszeichen und Auslassungspunkte wandelt Haben um, unsichtbare Zeichen fallen weg, jedes andere Zeichen außerhalb, etwa ein Emoji, meldet die Seite vor dem Senden.

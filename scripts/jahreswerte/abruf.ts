@@ -123,5 +123,5 @@ export async function begrenzt<T, E>(eingaben: readonly T[], parallel: number, a
   return ergebnisse;
 }
 
-/** Die Schritte zum Nachziehen, je Abschnitt mit Anker; was beobachtet wird und warum: docs/entwicklung.md, „Jahreswerte“ */
+/** Die Schritte zum Nachziehen, je Abschnitt mit Anker; was beobachtet wird und warum: docs/entwicklung-jahreswerte.md, „Jahreswerte“ */
 export const SKILL_JAHRESWERTE = "https://github.com/Speicherstadt/haben/blob/main/.agents/skills/jahreswerte/SKILL.md";

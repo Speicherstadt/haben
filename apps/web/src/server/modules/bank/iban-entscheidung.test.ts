@@ -13,6 +13,7 @@ import {
   stand,
   transfer,
 } from "../belege/test-iban-beleg.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
 
 /** Kontoauszug im CSV-Format der DKB, wie in bank.test.ts */
 function dkbCsv(rows: string[][]) {
@@ -152,7 +153,7 @@ describe.skipIf(!testDatabaseUrl)("Abweichende IBAN der E-Rechnung am Beleg (Pos
       problem: "Die IBAN aus der E-Rechnung ist noch nicht bestätigt: am Beleg übernehmen",
     });
     const { id: bankAccountId } = await bank.createAccount(actor, { name: "Geschäftskonto", iban: ACCOUNT_IBAN });
-    const file = () => bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items: [{ documentId: id, skonto: false }] }, now);
+    const file = async () => bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items: [await sepaPosten(id)] }, now);
     await expect(file()).rejects.toThrow("noch nicht bestätigt");
 
     await bank.decideDocumentIban(actor, id, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: RECHNUNG_IBAN });

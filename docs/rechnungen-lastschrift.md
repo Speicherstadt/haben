@@ -10,7 +10,7 @@ Mit einer SEPA-Lastschrift ziehst du den Betrag einer [Rechnung](rechnungen.md) 
 
 ## Lastschrift einrichten
 
-Dafür braucht es die Gläubiger-ID in den [Firmendaten](einrichtung.md#firmendaten) und ein gültiges [Mandat des Kunden](kontakte-bankdaten.md#sepa-lastschriftmandate), seine Einzugsermächtigung.
+Dafür braucht es die Gläubiger-ID in den [Firmendaten](einrichtung-firmendaten.md#firmendaten) und ein gültiges [Mandat des Kunden](kontakte-bankdaten.md#sepa-lastschriftmandate), seine Einzugsermächtigung.
 
 Im Rechnungseditor stellst du die **Zahlungsart** auf **SEPA-Lastschrift**; das jüngste gültige Mandat des Kunden ist vorgewählt. Hat der Kunde keins, führt ein Link zu den Mandaten beim Kontakt. Eingezogen wird am Fälligkeitstag, also Rechnungsdatum plus Zahlungsziel.
 

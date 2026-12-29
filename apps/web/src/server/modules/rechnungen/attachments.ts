@@ -124,9 +124,13 @@ export async function uploadInvoiceAttachment(
 
 export const removeInvoiceAttachment = store.remove;
 
-export async function loadInvoiceAttachment(id: string, { nurEntwuerfe = false } = {}): Promise<{ filename: string; mimeType: string; bytes: Buffer } | null> {
+/** `nur`: allein Anhänge an Entwürfen oder an festgeschriebenen Rechnungen, sonst beide */
+export async function loadInvoiceAttachment(
+  id: string,
+  nur?: "entwuerfe" | "festgeschriebene",
+): Promise<{ filename: string; mimeType: string; bytes: Buffer } | null> {
+  if (nur && (await anEntwurf(id)) !== (nur === "entwuerfe")) return null;
   const fromDraft = await store.load(id);
-  if (nurEntwuerfe && !(await anEntwurf(id))) return null;
   if (fromDraft) return fromDraft;
   const [row] = await db
     .select({

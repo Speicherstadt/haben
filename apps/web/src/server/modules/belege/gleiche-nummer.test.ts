@@ -306,7 +306,10 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     expect(await ids(await pruefling(sieben[0]!))).toEqual(sieben.slice(1, 6));
   }, 30_000);
 
-  /** E-Rechnung RE-2026/0815 über den echten Weg des Imports, mit eigenem Lieferanten und eigener USt-IdNr. */
+  /**
+   * E-Rechnung RE-2026/0815 über den echten Weg des Imports, mit eigenem Lieferanten und eigener USt-IdNr. Der Import kürzt sie auf
+   * die Längen der Maske; die Werte stehen danach ungekürzt da wie bei Belegen von vorher.
+   */
   async function eRechnung(lieferant: string, ustId: string, nummer = "RE-2026/0815") {
     const vorlage = readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
     const xml = vorlage.replace("DE987654328", ustId).replace("Netzwerk Hosting GmbH", lieferant).replaceAll("RE-2026/0815", nummer);
@@ -314,6 +317,9 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     // Laufende Nummer im Kommentar: Dieselbe Datei legt Haben kein zweites Mal an
     const bytes = new TextEncoder().encode(`${xml}<!-- ${fileSeq} -->`);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `rechnung-${fileSeq}.xml` });
+    if (Math.max(lieferant.length, ustId.length, nummer.length) > 20) {
+      await sql`update documents set supplier_name = ${lieferant}, supplier_ust_id = ${ustId}, invoice_number = ${nummer} where id = ${id}`;
+    }
     return pruefling(id);
   }
 
@@ -327,7 +333,7 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     expect(await ids(perMail)).toEqual([ausPortal.id]);
   }, 30_000);
 
-  it("Belegliste: Leerraum ist, was JavaScript dafür hält, auch schmale geschützte Leerzeichen; anderes Unsichtbares nicht (#1599)", async () => {
+  it("Belegliste: Leerraum ist, was JavaScript dafür hält, auch schmale geschützte Leerzeichen; Unsichtbares zählt ebenso wenig (#1599)", async () => {
     // Alle Zeichen von \s, unabhängig von der Liste im Code
     const leerraum = Array.from({ length: 0xffff }, (_, i) => String.fromCharCode(i + 1)).filter((zeichen) => /\s/.test(zeichen));
     expect(leerraum).toContain("\u202f");
@@ -343,11 +349,13 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
       await paar("P-1", { invoice_number: `P${rand}-1` }),
       await paar("P-2", { supplier_name: `${rand}Muster GmbH${rand}` }),
       await paar("P-3", { supplier_ust_id: `de${rand}123456789` }, "DE123456789"),
+      // Breite null, Schreibrichtung, weiches Trennzeichen und Tags sieht man im Beleg nicht
+      await paar("P-4", { invoice_number: "P\u200b-\u202e4\u{e0041}" }),
+      await paar("P-5", { supplier_name: "Mus\u00adter GmbH\u2060" }),
+      await paar("P-6", { supplier_ust_id: "DE\u200b987654328" }, "DE987654328"),
     ];
-    const ohneBreite = await paar("P-4", { invoice_number: "P\u200b-4" });
     const zeilen = await inDerListe();
     for (const [a, b] of paare) expect([zeilen.get(a)?.id, zeilen.get(b)?.id]).toEqual([b, a]);
-    expect(ohneBreite.map((id) => zeilen.get(id))).toEqual([null, null]);
   }, 30_000);
 
   it("Belegliste: ein Beleg ohne Belegdatum gilt nicht als jüngster (#1599)", async () => {

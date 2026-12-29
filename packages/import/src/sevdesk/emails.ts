@@ -1,7 +1,7 @@
 import { mapSevStoredDocument } from "./dateiablage.ts";
 import { refId } from "./map.ts";
 import type { SevEmail, SevStoredDocument } from "./types-zusatzdaten.ts";
-import { sevPlainText } from "./vorlagen.ts";
+import { replaceTags, sevPlainText } from "./vorlagen.ts";
 
 /*
  * Aus sevDesk versendete E-Mails (#3629), nur fürs Archiv: Die Antworten bleiben unverändert in sevdesk_list_snapshots,
@@ -63,8 +63,9 @@ const ENTITIES: Record<string, string> = {
 /**
  * Ein Tag bis zu seinem Ende. Ein „>“ in einem Attributwert mit Anführungszeichen beendet es nicht. Ein Wert mit „<“ gilt als
  * offen gelassen, dann endet das Tag am nächsten „>“: Das lässt höchstens einen Rest stehen, verschluckt aber keinen Text.
+ * Ebenso bei einem „<“ zwischen den Attributen; so liest keine Suche über das nächste Tag hinaus.
  */
-const TAG = /<\s*(\/?)([a-z][a-z0-9]*)(?:(?:[^>=]|=(?!\s*["'])|=\s*"[^"<]*"|=\s*'[^'<]*')*>|[^>]*>)/gi;
+const TAG = /<\s*(\/?)([a-z][a-z0-9]*)(?:(?:[^<>=]|=(?!\s*["'])|=\s*"[^"<]*"|=\s*'[^'<]*')*>|[^>]*>)/gi;
 const NEW_LINE_AT = new Set(["br", "hr", "/p", "/div", "/li", "/tr", "/h1", "/h2", "/h3", "/h4", "/h5", "/h6"]);
 const SPACE_AT = new Set(["/td", "/th"]);
 
@@ -73,13 +74,38 @@ function tagText(slash: string, name: string): string {
   return NEW_LINE_AT.has(tag) ? "\n" : SPACE_AT.has(tag) ? " " : "";
 }
 
+const HIDDEN_START = /<!--|<(style|script|head)\b/gi;
+const HIDDEN_END: Record<string, RegExp> = { "": /-->/g, style: /<\/style\s*>/gi, script: /<\/script\s*>/gi, head: /<\/head\s*>/gi };
+
+/** Lässt Kommentare, style, script und head samt Inhalt weg; ohne Ende bleiben sie stehen, und nach dem Ende sucht Haben dann nur einmal */
+function withoutHidden(html: string): string {
+  const parts: string[] = [];
+  const openEnded = new Set<string>();
+  // let: Ende des zuletzt weggelassenen Stücks
+  let after = 0;
+  for (const start of html.matchAll(HIDDEN_START)) {
+    const kind = (start[1] ?? "").toLowerCase();
+    if (start.index < after || openEnded.has(kind)) continue;
+    const pattern = HIDDEN_END[kind]!;
+    pattern.lastIndex = start.index + start[0].length;
+    const end = pattern.exec(html);
+    if (!end) {
+      openEnded.add(kind);
+      continue;
+    }
+    parts.push(html.slice(after, start.index));
+    after = end.index + end[0].length;
+  }
+  return parts.join("") + html.slice(after);
+}
+
 /** Eine E-Mail ist ganz HTML, anders als eine Textvorlage mit Platzhaltern: Jede Auszeichnung fällt weg, auch unbekannte */
 const emailText = (html: string | null | undefined) =>
   sevPlainText(
-    html
-      ?.replace(/<!--[\s\S]*?-->|<(style|script|head)\b[\s\S]*?<\/\1\s*>/gi, "")
-      .replace(TAG, (_tag, slash: string, name: string) => tagText(slash, name))
-      .replace(/&([a-z]+);/gi, (entity, name: string) => ENTITIES[name] ?? entity),
+    replaceTags(withoutHidden(html ?? ""), TAG, (_tag, slash = "", name = "") => tagText(slash, name)).replace(
+      /&([a-z]+);/gi,
+      (entity, name: string) => ENTITIES[name] ?? entity,
+    ),
   );
 
 export function mapSevEmail(raw: SevEmail, documents: readonly SevStoredDocument[] | null): SevSentEmail {

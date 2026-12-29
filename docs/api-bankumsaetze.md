@@ -7,14 +7,16 @@ description: >-
 
 # Bankumsätze lesen
 
-Ein eigenes Programm prüft damit etwa vor der Umsatzsteuer-Voranmeldung, ob zu jeder Abbuchung ein Beleg da ist. Das [Token](api.md#einrichten) braucht dafür das Recht `bank:lesen`: die Zeile **Bankumsätze** auf *Lesen*. Adresse und Token stehen wie in den [Beispielen der REST-API](api.md#beispiele) in `HABEN` und `TOKEN`.
+Adresse, Fehler und Grenzen: [Grundlagen](api-grundlagen.md). Rechte: [Einrichten](api.md#einrichten). `HABEN`, `TOKEN` sowie Ändern und Löschen: [Beispiele](api-beispiele.md#beispiele).
+
+Ein eigenes Programm prüft damit etwa vor der Umsatzsteuer-Voranmeldung, ob zu jeder Abbuchung ein Beleg da ist. Das [Token](api.md#einrichten) braucht dafür das Recht `bank:lesen`: die Zeile **Bankumsätze** auf *Lesen*. Adresse und Token stehen wie in den [Beispielen der REST-API](api-beispiele.md#beispiele) in `HABEN` und `TOKEN`.
 
 ```sh
 curl -s "$HABEN/bankumsaetze?from=2026-09-01&to=2026-09-30&status=offen" -H "Authorization: Bearer $TOKEN"
 curl -s "$HABEN/bankumsaetze/7b1e…" -H "Authorization: Bearer $TOKEN"
 ```
 
-`GET /bankumsaetze` liefert die Umsätze aller Konten, der neueste zuerst, mit `limit` und `offset` wie jede [Liste](api.md#grundlagen). Umsätze [ausgeschlossener Konten](bank-konto-entfernen.md#fremdes-konto-ausschließen) fehlen.
+`GET /bankumsaetze` liefert die Umsätze aller Konten, der neueste zuerst, mit `limit` und `offset` wie jede [Liste](api-grundlagen.md#grundlagen). Umsätze [ausgeschlossener Konten](bank-konto-entfernen.md#fremdes-konto-ausschließen) fehlen.
 
 | Filter | Wirkung |
 | --- | --- |
@@ -38,7 +40,7 @@ Ein Umsatz über 150,00 €, von dem 119,00 € einem Beleg zugeordnet sind (erf
 - **Offen:** `open` ist der noch nicht zugeordnete Teil mit dem Vorzeichen des Umsatzes. Er ist auch `0`, ohne `allocations`, wenn du den Umsatz in Haben als [Dublette](bank-dubletten.md#dubletten) bestätigt oder mit einem gegenläufigen [verrechnet](bank-aufheben.md#gegenläufige-umsätze-verrechnen) hast.
 - **Privat gekennzeichnet:** Ein Umsatz mit `privateMarked: true` ([Privates Konto](bank-privatkonto.md#privates-konto-umsätze-ohne-buchungsart)) zählt weder als offen noch als zugeordnet, auch wenn `open` seinen Betrag nennt, und kommt nur mit `status=alle`.
 - **Zugeordnet:** `allocations` nennt die geltenden Zuordnungen, auch mehrere und die Teile einer [Aufteilung](bank-zuordnen.md#aufteilen-splitbuchung); aufgehobene fehlen. Vorschläge für offene Umsätze stehen nicht darin, die siehst du im Bankabgleich.
-- **Externe Quelle:** Umsätze aus `POST /bankimporte` ([Bankumsätze liefern](api.md#bankumsätze)) tragen `provider`, `externalAccountId`, `sourceEventId` und `component` der Lieferung, alle anderen `null`. So erkennt ein Dienst seine Bewegungen wieder, auch zwei gleiche am selben Tag. Hast du nach einem [Konflikt](bank-abruf.md#konflikt-klären) einen weiteren Umsatz übernommen, tragen beide dieselben Kennungen.
+- **Externe Quelle:** Umsätze aus `POST /bankimporte` ([Bankumsätze liefern](api-bankimporte.md#bankumsätze)) tragen `provider`, `externalAccountId`, `sourceEventId` und `component` der Lieferung, alle anderen `null`. So erkennt ein Dienst seine Bewegungen wieder, auch zwei gleiche am selben Tag. Hast du nach einem [Konflikt](bank-abruf.md#konflikt-klären) einen weiteren Umsatz übernommen, tragen beide dieselben Kennungen.
 
 | `kind` | Zugeordnet ist |
 | --- | --- |

@@ -320,7 +320,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Nebenbücher (
   });
 
   // Eine Gutschrift berichtigt nach § 17 Abs. 1 UStG im Zeitraum der Änderung; ohne „erstattet bereits Bezahltes“ gilt
-  // das Belegdatum (docs/umsatzsteuer.md, Vorsteuer). Ein Leistungszeitraum, etwa aus BT-73/74 der E-Rechnung, ändert daran nichts
+  // das Belegdatum (docs/umsatzsteuer-vorsteuer.md, Vorsteuer). Ein Leistungszeitraum, etwa aus BT-73/74 der E-Rechnung, ändert daran nichts
   it("Gutschrift mit Leistungszeitraum nach dem Belegdatum mindert im Belegmonat", async () => {
     await firma();
     await beleg({

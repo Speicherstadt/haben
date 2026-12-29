@@ -23,7 +23,7 @@ Im Verlauf steht der Posten mit der Quelle „Von Hand“; ein Klick darauf öff
 > Kommt später eine Rechnung, ein Beleg oder ein Dauerbeleg für dieselbe Zahlung, lösch den Planposten, sonst zählt sie doppelt.
 
 - Ein Planposten bucht nichts und ändert weder EÜR noch Umsatzsteuer. Enthält die Anschaffung Vorsteuer, fehlt deren Erstattung in der Vorschau.
-- Der Text bleibt nach dem Löschen im [Änderungsprotokoll](architektur.md#unveränderbarkeit-und-manipulationserkennung) stehen, das auch im Jahresarchiv liegt.
+- Der Text bleibt nach dem Löschen im [Änderungsprotokoll](architektur-sicherheit.md#unveränderbarkeit-und-manipulationserkennung) stehen, das auch im Jahresarchiv liegt.
 - Es zählen nur Termine ab heute. Ob eine vergangene Zahlung kam, prüft Haben nicht.
 - Nach dem letzten Termin sieht der Inhaber oben auf der Seite einen Hinweis, bis er den Planposten verschiebt oder löscht.
 

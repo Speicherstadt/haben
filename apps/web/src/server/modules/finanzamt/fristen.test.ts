@@ -417,9 +417,11 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     };
     await expect(mail.saveMailSettings(actor, base)).rejects.toThrow(/Passwort fehlt/);
     await mail.saveMailSettings(actor, { ...base, password: "geheim" });
-    await mail.saveMailSettings(actor, { ...base, port: 2525 });
-    const [row] = await sql`select port, ciphertext from mail_settings`;
-    expect(row!.port).toBe(2525);
+    // An einen anderen Server geht das gespeicherte Passwort nicht
+    await expect(mail.saveMailSettings(actor, { ...base, port: 2525 })).rejects.toThrow(/Passwort neu eingeben/);
+    await mail.saveMailSettings(actor, { ...base, fromAddress: "c@example.com" });
+    const [row] = await sql`select port, from_address, ciphertext from mail_settings`;
+    expect(row).toMatchObject({ port: 587, from_address: "c@example.com" });
     expect(new TextDecoder().decode(crypto.decrypt(row!.ciphertext))).toBe("geheim");
     expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null, sentFolderError: null });
     expect(sent.at(-1)).toMatchObject({ to: "b@example.com", subject: "Haben: Test-Mail" });

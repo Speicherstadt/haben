@@ -37,7 +37,7 @@ Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gespe
 
 Sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert.
 
-Eigene Werkzeuge hängen PDFs über die [REST-API](api.md#anhänge-an-rechnungsentwürfen) an Entwürfe.
+Eigene Werkzeuge hängen PDFs über die [REST-API](api-abschlaege.md#anhänge-an-rechnungsentwürfen) an Entwürfe.
 
 ### Anhänge in der E-Rechnung
 
@@ -63,7 +63,7 @@ Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtu
 
 Unter dem Feld steht, woher die Adresse kommt. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
 
-Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und bei GmbH, UG und [e.K.](einrichtung.md#eingetragene-kaufleute-ek) die [Pflichtangaben](rechnungen-festschreiben.md#pflichtangaben-einer-gmbh-oder-ug); das Formular zeigt beides.
+Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und bei GmbH, UG und [e.K.](einrichtung-rechtsform.md#eingetragene-kaufleute-ek) die [Pflichtangaben](rechnungen-festschreiben.md#pflichtangaben-einer-gmbh-oder-ug); das Formular zeigt beides.
 
 ### Weitere PDFs beim Senden
 
@@ -137,6 +137,6 @@ Die Felder erscheinen erst mit eingerichtetem E-Mail-Zugang; **Entfernen** beim 
 
 ### Mehrere Markenprofile
 
-Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, für welches die Vorlagen gelten. Eine Vorlage des Profils geht der für alle Marken vor, auch der ihrer Art: Die allgemeine Vorlage Rechnung einer Marke gilt vor der Vorlage Abschlagsrechnung für alle Marken.
+Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) wählst du oben, für welches die Vorlagen gelten. Eine Vorlage des Profils geht der für alle Marken vor, auch der ihrer Art: Die allgemeine Vorlage Rechnung einer Marke gilt vor der Vorlage Abschlagsrechnung für alle Marken.
 
 Vorlagen mit eigenem Namen gelten für alle Marken.

@@ -53,16 +53,17 @@ export function zeilenMenue(
     items.push({ key: "waehlen", label: "Konten wählen …", disabled: abruf.eb.gesperrt, onSelect: () => abruf.kontenWaehlen(z) });
   // Zugang und Trennen eines Stores liegen in seinem Abschnitt, nicht an der Zeile des Kontos (#2900)
   if (z && z.art !== "store") {
-    const label = z.art === "psp" ? "Bearbeiten …" : z.art === "fints" ? "Zugang ändern" : "Neu anmelden";
+    const label = z.art === "psp" ? "Bearbeiten …" : z.art === "enablebanking" ? "Neu anmelden" : "Zugang ändern";
     items.push({ key: "zugang", label, disabled: abruf.zugangGesperrt(z), beschreibung: grund(false), onSelect: () => abruf.zugangAendern(z) });
   }
   if (id && kannQuelle) items.push({ key: "quelle", label: "Externe Quelle hinzufügen …", onSelect: () => quelleFreigeben(id) });
   if (id) items.push({ key: "stilllegen", label: "Konto stilllegen …", onSelect: () => stilllegen(id) });
   if (id) items.push(ausschlussMenuePunkt(id, zeile.key, ausschliessen));
   if (z && z.art !== "store") {
-    const trennt = (f && abruf.fints.laeuft(f) === "trennen") || false;
+    const v = z.art === "vivid" ? abruf.finde(z).vivid : undefined;
+    const trennt = (f ? abruf.fints.laeuft(f) : v && abruf.vivid.laeuft(v)) === "trennen";
     const label = z.art === "psp" ? "Verbindung entfernen" : trennt ? "Trenne …" : "Trennen";
-    const gesperrt = f ? abruf.fints.gesperrt : z.art === "enablebanking" ? abruf.eb.gesperrt : false;
+    const gesperrt = f ? abruf.fints.gesperrt : z.art === "vivid" ? abruf.vivid.gesperrt : z.art === "enablebanking" ? abruf.eb.gesperrt : false;
     items.push({ key: "trennen", label, danger: true, trenner: true, disabled: gesperrt, beschreibung: grund(true), onSelect: () => abruf.trennen(z) });
   }
   return items;

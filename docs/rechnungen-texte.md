@@ -30,7 +30,7 @@ Im Kopftext, im Text zu einer Position, in einer [Textzeile](rechnungen-gliederu
 
 ## Textbausteine
 
-Den Menüpunkt **Textbausteine** blendest du unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) ein oder aus. Unter **Textbausteine** (Bereich Verkauf) legst du Kopf- und Fußtexte an, etwa Pflichtangaben eines Kunden, eine Einleitung je Projekt oder einen Dank.
+Den Menüpunkt **Textbausteine** blendest du unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden) ein oder aus. Unter **Textbausteine** (Bereich Verkauf) legst du Kopf- und Fußtexte an, etwa Pflichtangaben eines Kunden, eine Einleitung je Projekt oder einen Dank.
 
 - Ein Baustein hat eine **Bezeichnung** (nur für die Auswahl), eine **Art** und den **Text**. Ein **Kopftext** steht als Einleitung über den Positionen, ein **Fußtext** als Hinweis unter den Summen.
 - Optional ordnest du ihn einem **Kunden** zu. Bei Belegen an diesen Kunden steht er in der Auswahl oben unter „Für diesen Kunden“.
@@ -51,7 +51,7 @@ Rechnungen aus einem Angebot, aus einer wiederkehrenden Rechnung und Abrechnunge
 | Lieferschein | – | Fußtext des neuen Entwurfs |
 
 - Je Belegart und Art gibt es einen Standard, bei der Mahnung je Stufe. Ein neuer Standard löst den bisherigen ab; ein archivierter Baustein ist keiner mehr.
-- Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du unter **Markenprofil**, ob der Standard für alle Marken oder nur für ein Profil gilt.
+- Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) wählst du unter **Markenprofil**, ob der Standard für alle Marken oder nur für ein Profil gilt.
 
     Der eines Profils geht vor. Lieferscheine und Auftragsbestätigungen nehmen das Profil ihrer Rechnung oder ihres Angebots, sonst das Standardprofil.
 - Ein Standard gilt für alle Kunden; ein Baustein für einen bestimmten Kunden kann keiner sein.

@@ -143,7 +143,7 @@ export async function inboxSummary() {
   };
 }
 
-/** Zugang je Weg: bei Microsoft 365 weder Server noch Passwort, bei IMAP das neue oder das gespeicherte Passwort */
+/** Zugang je Weg: bei Microsoft 365 weder Server noch Passwort, bei IMAP das neue Passwort oder für denselben Server und Benutzer das gespeicherte */
 async function zugang(data: z.output<typeof inboxSettingsSchema>, password: string | undefined, existing: InboxSettings | null) {
   if (data.transport === "graph") {
     if (!(await storedGraph())) throw new InboxError(GRAPH_FEHLT);
@@ -151,6 +151,9 @@ async function zugang(data: z.output<typeof inboxSettingsSchema>, password: stri
   }
   const kept = existing?.transport === "imap" ? existing.ciphertext : null;
   if (!password && !kept) throw new InboxError("Passwort fehlt.");
+  if (!password && (["host", "port", "secure", "username"] as const).some((key) => existing![key] !== data[key])) {
+    throw new InboxError("Server oder Benutzername sind neu. Bitte das Passwort neu eingeben.");
+  }
   return {
     host: data.host!,
     port: data.port!,

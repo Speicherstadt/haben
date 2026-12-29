@@ -26,6 +26,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { hostOf, zielPruefen } from "../../ziel.ts";
 
 /*
  * Kontoabruf über FinTS (#654), Verbinden: Zugang prüfen, TAN-Verfahren wählen, Konten wählen, über die IBAN zuordnen
@@ -89,6 +90,7 @@ export async function fintsVerbinden(actor: string, input: z.input<typeof fintsV
   const produkt = fintsProduktOderFehler();
   const data = fintsVerbindenSchema.parse(input);
   if (data.fetchFrom && data.fetchFrom > today) throw new BankError("Der Abruf kann nicht in der Zukunft beginnen.");
+  await zielPruefen(hostOf(new URL(data.url)));
   const zugang: FintsZugang = { url: data.url, blz: data.blz, benutzer: data.benutzer, kundenId: data.kundenId || null, pin: data.pin };
   const abruf = { fetchFrom: data.fetchFrom ?? null, fetchFromUnchanged: data.fetchFromUnchanged };
   const v: Verbindung = { actor, client: fintsClient(produkt, zugang), zugang, ...abruf, today };
@@ -359,4 +361,6 @@ export async function removeFintsConnection(actor: string, id: string): Promise<
     if (!row) throw new BankError("Verbindung nicht gefunden.");
     await verwaisteVormerkungenLoeschen(tx);
   });
+  // Ein Abruf, der noch auf die TAN wartet, hielte die PIN sonst weiter im Speicher und ließe sich noch zu Ende führen
+  vorgaengeBeenden(id.toLowerCase());
 }

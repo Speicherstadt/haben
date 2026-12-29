@@ -24,7 +24,7 @@ Positionen erfasst du im [Rechnungseditor](rechnungen.md#so-gehst-du-vor). **Pos
 
 ### Artikelnummer im PDF
 
-Im PDF steht sie als eigene Spalte, wenn eine Position eine Nummer hat; der Schalter **Artikelnummer** unter [Gestaltung](beleggestaltung.md#logo-und-blatt) blendet sie aus.
+Im PDF steht sie als eigene Spalte, wenn eine Position eine Nummer hat; der Schalter **Artikelnummer** unter [Gestaltung](beleggestaltung-logo.md#logo-und-blatt) blendet sie aus.
 
 ### Preis 0,00
 
@@ -52,7 +52,7 @@ Die Kopie lässt sich getrennt bearbeiten. Alternativen bleiben bei ihrer Hauptp
 
 Sind [Kostenstellen](buchhaltung-kostenstellen.md) eingerichtet, öffne unter den Positionen **Kostenstellen**. Wähle KOST1, KOST2 oder beide als Vorbelegung für neue Positionen.
 
-- **Markenprofil:** Hat das [Markenprofil](beleggestaltung.md#umsatz-je-marke) Kostenstellen, sind sie schon vorbelegt.
+- **Markenprofil:** Hat das [Markenprofil](beleggestaltung-marken.md#umsatz-je-marke) Kostenstellen, sind sie schon vorbelegt.
 - **Bestehende Felder:** Mit **Positionen ohne Zuordnung vorbelegen** übernimmst du die Vorgabe auch in bestehende freie Felder.
 - **Je Position** kannst du die Zuordnung ändern oder auf **Ohne Kostenstelle** setzen.
 - **Archivierte:** Bereits zugeordnete archivierte Kostenstellen bleiben erhalten. Nur aktive Kostenstellen werden vorbelegt.

@@ -20,8 +20,8 @@ Die Einkommensteuererklärung gibst du in Mein ELSTER ab; den Gewinn für Anlage
 
 Die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) füllst du in Mein ELSTER von Hand aus. Weitere Verfahren sendet Haben auf demselben Weg über ERiC; ihre Besonderheiten stehen hier:
 
-- [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) und [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung)
-- [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) und [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung)
+- [Zusammenfassende Meldung](umsatzsteuer-zm.md#zusammenfassende-meldung) und [Dauerfristverlängerung](umsatzsteuer-dauerfrist.md#dauerfristverlängerung)
+- [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#lohnsteuer-anmeldung) und [Lohnsteuerbescheinigung](lohn-bescheinigung.md#lohnsteuerbescheinigung)
 - [Gewerbesteuererklärung der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe)
 - [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung-gmbh.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) und [E-Bilanz](gmbh-abschluss-ebilanz.md#e-bilanz-gmbh-und-ug) (GmbH und UG)
 - [Kapitalertragsteuer-Anmeldung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug) zu einer Ausschüttung

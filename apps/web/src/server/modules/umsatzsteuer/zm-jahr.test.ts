@@ -275,7 +275,7 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung für das Kalenderjah
   });
 
   // § 18a Abs. 9 Satz 1 Nr. 1 UStG: Summe aller Lieferungen und sonstigen Leistungen. Freie Buchungen mit Steuerschlüssel sind
-  // Umsätze (docs/umsatzsteuer.md, „Umsatzsteuer (Kz 81, 86 und 87)“): 297.500 € brutto zu 19 % sind 250.000 € netto
+  // Umsätze (docs/umsatzsteuer-kennzahlen.md, „Umsatzsteuer (Kz 81, 86 und 87)“): 297.500 € brutto zu 19 % sind 250.000 € netto
   it("zählt freie Buchungen mit Steuerschlüssel bei der Grenze von 200.000 € mit", async () => {
     await firma();
     const { createManualEntry } = await import("../buchhaltung/index.ts");
@@ -306,7 +306,7 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung für das Kalenderjah
     expect(await texte()).not.toMatch(/läuft noch/);
   });
 
-  // Eine Zeile und eine Erklärung: je höchstens 1 € Rundung (docs/umsatzsteuer.md, Vorprüfung), 3 € sind keine
+  // Eine Zeile und eine Erklärung: je höchstens 1 € Rundung (docs/umsatzsteuer-zm.md, Vorprüfung der ZM), 3 € sind keine
   it("Abgleich mit der Umsatzsteuererklärung: 2 € sind Rundung, 3 € eine Abweichung", async () => {
     await firma();
     await befreit(true);

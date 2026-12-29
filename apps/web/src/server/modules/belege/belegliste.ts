@@ -59,6 +59,12 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       inVorlage: inVorlageSql(schema.documents),
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
+      /** Nach „Neu erfassen“ kann erst der Abruf der Vorschau die Datei sicher einordnen (#3902) */
+      eRechnung: sql<boolean | null>`case
+        when ${schema.documents.extraction} ->> 'eRechnung' = 'true' then true
+        when ${schema.documents.replacesDocumentId} is not null then null
+        else false
+      end`,
       keinBeleg: keinBelegSql(schema.documents),
       /** Hinweis „angekündigter Abschlag“ für „Abschlag“ in der Betragsspalte (#3398); wie „In Vorlage“ auch bei laufender Neuauslesung (#3386) */
       angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents, true),

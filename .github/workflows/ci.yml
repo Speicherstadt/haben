@@ -203,7 +203,7 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
           TMPDIR: /dev/shm
-      # Budget je Teil 4 Minuten (docs/entwicklung.md, Tests): ab 3:30 eine Warnung, kein Fehlschlag
+      # Budget je Teil 4 Minuten (docs/entwicklung-tests.md, Tests): ab 3:30 eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.TEST_START != ''
         run: |
@@ -374,7 +374,7 @@ jobs:
       - name: Code beim Start
         if: ${{ !cancelled() && matrix.teil == 1 }}
         run: bun scripts/startcode/pruefen.ts
-      # Budget je Teil 5 Minuten (docs/entwicklung.md, Tests): ab 4:30 eine Warnung, kein Fehlschlag
+      # Budget je Teil 5 Minuten (docs/entwicklung-e2e.md, Ende-zu-Ende-Tests): ab 4:30 eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.E2E_START != ''
         run: |
@@ -788,7 +788,7 @@ jobs:
         run: |
           docker compose up -d --wait db
           printf 'ci_app\nci_app\n' | docker compose exec -T db createuser -U haben --login --no-superuser --no-createdb --no-createrole --pwprompt haben_app
-      # Wie unter Linux üblich: erst `docker compose up` mit der Vorgabe-ID 1000, dann nach docs/entwicklung.md
+      # Wie unter Linux üblich: erst `docker compose up` mit der Vorgabe-ID 1000, dann nach docs/entwicklung-umgebung.md
       # mit der eigenen ID neu bauen. Die Volumes gehören danach noch der alten ID; der Start muss trotzdem gehen.
       - name: Erster Start mit der Vorgabe-ID
         run: |

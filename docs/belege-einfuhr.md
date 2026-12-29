@@ -21,7 +21,8 @@ Bei der Einfuhr von Waren aus dem Drittland erhebt der Zoll die Einfuhrumsatzste
 
 - **Voranmeldung:** Kz 62 im Monat des Belegdatums, bei Ist- und Soll-Versteuerung; sie mindert die Zahllast (Kz 83) wie Vorsteuer. Die [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung) übernimmt die Summe der zwölf Monate.
 - **EÜR:** gezahlte Vorsteuer, wenn der Bescheid bezahlt ist (im Bankabgleich wie jeder Beleg); keine Betriebsausgabe.
-- **Nicht unterstützt:** Teilabzug, Kleinunternehmer und Belege ohne Vorsteuerabzug (dann gehört die Einfuhrumsatzsteuer zu den Kosten der Ware; buche sie mit deren Kategorie), Privatanteil und § 13b.
+- **Nicht unterstützt:** Teilabzug und Belege ohne Vorsteuerabzug, auch als Kleinunternehmer (dann gehört die Einfuhrumsatzsteuer zu den Kosten der Ware; buche sie mit deren Kategorie), Privatanteil und § 13b.
+    - [Nach einem Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer) zählt, was du am Tag der Einfuhr warst. Weicht er vom Belegdatum ab, trag ihn unter **Leistung** ein.
 
 ### Sammelbeleg mit Zoll und Gebühren
 
@@ -40,7 +41,7 @@ Die Reihenfolge der Positionen spielt keine Rolle. Beispiel mit 380,00 € Einfu
 | 1576 Vorsteuer 19 % | 1406 | 1,90 | |
 | 1600 Verbindlichkeiten | 3300 | | 436,90 |
 
-- **Voranmeldung:** Die Einfuhrumsatzsteuer steht im Monat des Belegdatums in Kz 62. Für die [Vorsteuer auf die Gebühr (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66) zählen auch der Leistungstag und eine mögliche Vorauszahlung.
+- **Voranmeldung:** Die Einfuhrumsatzsteuer steht im Monat des Belegdatums in Kz 62. Für die [Vorsteuer auf die Gebühr (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66) zählen auch der Leistungstag und eine mögliche Vorauszahlung.
 - **EÜR:** Die Einfuhrumsatzsteuer und die Umsatzsteuer der Gebühr sind gezahlte Vorsteuer; Zoll und Gebühr sind Betriebsausgaben.
 - **Regeln:** An der Position Einfuhrumsatzsteuer gilt, was für den Bescheid allein gilt: 0 %, voller Vorsteuerabzug, kein Privatanteil, kein § 13b, keine Gutschrift, die Bezahltes erstattet.
     - Ohne Vorsteuerabzug lehnt Haben die Position ab; trage den Betrag mit der Kategorie der Ware ein, denn er gehört zu ihren Kosten.

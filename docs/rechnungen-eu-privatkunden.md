@@ -40,7 +40,7 @@ Die Regeln stehen in [Abschn. 3a.9a Abs. 1 UStAE](https://www.bundesfinanzminist
 - Alle EU-Länder zählen zusammen, netto. Genau 10.000,00 € überschreiten die Schwelle nicht.
 
     Die Rechnung, die darüber führt, gehört schon ins Land des Kunden, ebenso alle danach und das ganze folgende Jahr.
-- Zum Jahr gehört, was darin geleistet wurde, bei Ist und Soll gleich. Es zählt der [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), nicht die Zahlung.
+- Zum Jahr gehört, was darin geleistet wurde, bei Ist und Soll gleich. Es zählt der [Leistungstag](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung), nicht die Zahlung.
 - **Annahmen von Haben** (siehe [unten](#mit-der-steuerberatung-abstimmen)): Eine Anzahlungsrechnung ohne Leistungszeitraum zählt im Jahr ihres Datums. Storno und Korrektur mindern das Jahr der ursprünglichen Leistung, Skonto und Forderungsausfälle mindern nichts.
 - Nennt dir der Kunde bei Digitalem keine USt-IdNr., darfst du ihn in der Regel als Privatkunden behandeln.
 
