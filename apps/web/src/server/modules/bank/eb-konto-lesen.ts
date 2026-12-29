@@ -13,14 +13,17 @@ import { formatDate } from "../../../lib/format.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
+import { bereinigeMeldung } from "../abrufprotokoll/index.ts";
 import { syncStart } from "./abruf-beginn.ts";
 import { BankError } from "./bank-error.ts";
 import type { StoreBatchInput } from "./import-batch.ts";
 import { kontokennung } from "./kontokennung.ts";
 
 /**
- * Den Zeitraum gibt die Bank nicht heraus (WRONG_TRANSACTIONS_PERIOD, https://enablebanking.com/docs/faq/). Die Doku nennt nur den
- * Code; der Status 422 stammt aus echten Antworten (https://github.com/we-promise/sure/issues/789).
+ * Den Zeitraum gibt die Bank nicht heraus (WRONG_TRANSACTIONS_PERIOD, https://enablebanking.com/docs/faq/). Den Status dazu nennt die
+ * Doku nicht, 422 stammt aus echten Antworten (https://github.com/we-promise/sure/issues/789). Andere Fehler mit
+ * 422 löst Haben nach heutigem Stand nicht aus: Es schickt weder PSU-Header (PSU_HEADER_NOT_PROVIDED, FAQ) noch einen Filter
+ * (WRONG_REQUEST_PARAMETERS, https://github.com/2manyvcos/enable-actual/issues/30).
  */
 const periodRefused = (error: unknown) => error instanceof EnableBankingApiError && error.status === 422;
 
@@ -50,7 +53,8 @@ async function umsaetzeHolen(api: EnableBankingClient, account: BankConnectionAc
     });
   } catch (error) {
     // Ohne neuen Abrufstand hält nur dieses Konto an, auch bei einem Folgeabruf; der nächste Abruf versucht es noch einmal
-    if (accountOnly(error)) throw new BankError(`Abruf fehlgeschlagen: ${fehlertext(error)}`);
+    // Die Meldung bleibt an der Verbindung und im Audit-Log stehen, deshalb wie im Abrufprotokoll gekürzt
+    if (accountOnly(error)) throw new BankError(`Abruf fehlgeschlagen: ${bereinigeMeldung(fehlertext(error))}`);
     throw error;
   }
 }

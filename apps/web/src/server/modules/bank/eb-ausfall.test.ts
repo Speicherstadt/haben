@@ -49,6 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     const ab = searchParams.get("date_from")!;
     abrufe.push(`${uid} ab ${ab}`);
     const antwort = fehler[uid]?.shift();
+    if (antwort?.code === 0) throw new TypeError(antwort.message);
     if (antwort) return Response.json(antwort, { status: antwort.code });
     return Response.json({ transactions: ab <= UMSATZ_IM_MAERZ.booking_date ? [UMSATZ_IM_MAERZ] : [] });
   }) as unknown as typeof fetch;
@@ -57,7 +58,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     sql = await setupTestDb();
     Object.assign(process.env, { ENABLE_BANKING_APP_ID: "app-1", ENABLE_BANKING_KEY: "unbenutzt" });
     bank = await import("./index.ts");
-    bank.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, privateKey, fetch: antworten }));
+    bank.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, privateKey, fetch: antworten, sleep: async () => {} }));
   }, 60_000);
 
   beforeEach(() => {
@@ -112,6 +113,36 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     expect(await abrufstand(id)).toEqual([HEUTE, HEUTE]);
   });
 
+  it("holt nach einem Ausfall beim ersten Abruf schon beim nächsten planmäßigen Lauf nach, danach erst am nächsten Tag", async () => {
+    const id = await verbinden({ n: "DE02100500000054540402" });
+    fehler.n = [BANK_ANTWORTET_NICHT, BANK_ANTWORTET_NICHT];
+    const planmaessig = async (uhrzeit: string) => {
+      abrufe.length = 0;
+      await bank.runDueBankSyncs(new Date(uhrzeit));
+      return abrufe.filter((a) => a.startsWith("n "));
+    };
+
+    await bank.syncConnection(ACTOR, id, HEUTE);
+    expect(await planmaessig(`${HEUTE}T12:00:00Z`)).toEqual([`n ab ${JAHRESBEGINN}`]);
+    expect(await planmaessig(`${HEUTE}T13:00:00Z`)).toEqual([]);
+    expect(await planmaessig("2026-10-21T09:00:00Z")).toEqual([`n ab ${JAHRESBEGINN}`]);
+    expect(await abrufstand(id)).toEqual(["2026-10-21"]);
+  });
+
+  it.each([
+    ["429", { code: 429, error: "ASPSP_RATE_LIMIT_EXCEEDED", message: "Rate limit exceeded" }, "o", "DE02200505501015871393", "p", "DE02300209000106531065"],
+    ["403", { code: 403, error: "REVOKED_SESSION", message: "Session is revoked" }, "q", "DE02370501980001802057", "r", "DE04010020030000000143"],
+    ["Netzwerkfehler", { code: 0, error: "", message: "fetch failed" }, "s", "DE05010020030000000125", "t", "DE06000000000000987321"],
+  ])("%s beendet den Abruf der ganzen Verbindung", async (_name, antwort, uid, iban, anderes, andereIban) => {
+    const id = await verbinden({ [uid]: iban, [anderes]: andereIban });
+    // Auch jede Wiederholung des Clients scheitert
+    fehler[uid] = Array<Fehler>(10).fill(antwort);
+
+    expect(await bank.syncConnection(ACTOR, id, HEUTE)).toMatchObject({ added: 0, konflikt: false, error: expect.stringContaining(antwort.message) });
+    expect(new Set(abrufe)).toEqual(new Set([`${uid} ab ${JAHRESBEGINN}`]));
+    expect(await abrufstand(id)).toEqual([null, null]);
+  });
+
   it("lehnt die Bank den Zeitraum ab, holt der erste Abruf die letzten 89 Tage und vermerkt das", async () => {
     const id = await verbinden({ e: "DE75512108001245126199" });
     fehler.e = [ZEITRAUM_ABGELEHNT];
@@ -140,6 +171,15 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
 
     expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: HTTP ${antwort.code}: ${antwort.message}`);
     expect(await abrufstand(id)).toEqual([null, HEUTE]);
+  });
+
+  it("kürzt eine sehr lange Meldung der Bank", async () => {
+    const id = await verbinden({ m: "DE88500700100175526303" });
+    fehler.m = [{ ...FEHLER_DER_BANK, message: "x".repeat(100_000) }];
+
+    const { error } = await bank.syncConnection(ACTOR, id, HEUTE);
+    expect(error).toMatch(/^m: Abruf fehlgeschlagen: HTTP 400: x+…$/);
+    expect(error!.length).toBeLessThan(5000);
   });
 
   it.each([

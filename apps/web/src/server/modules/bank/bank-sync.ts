@@ -234,6 +234,7 @@ async function syncConnectionMitVerbindung(
   const stand = new Map<string, Partial<BankConnectionAccount>>();
   const ohneAbruf = await kontenOhneAbruf();
   const konflikte: string[] = [];
+  const nieAbgerufen: string[] = [];
   try {
     for (const account of connection.accounts) {
       if (ohneAbruf.has(account.bankAccountId)) continue;
@@ -241,6 +242,7 @@ async function syncConnectionMitVerbindung(
       if ("abgelehnt" in gelesen) {
         // Hält nur dieses Konto an, ohne neuen Abrufstand: Der nächste Abruf holt denselben Zeitraum noch einmal
         konflikte.push(`${account.name}: ${gelesen.abgelehnt}`);
+        if (!account.syncedTo) nieAbgerufen.push(account.uid);
         continue;
       }
       const { identificationHash, transactions, balances, statement, vorgemerkt, dateFrom, source } = gelesen;
@@ -281,7 +283,10 @@ async function syncConnectionMitVerbindung(
         stand.set(account.uid, { identificationHash });
       }
     }
-    await abrufstandSchreiben(actor, connectionId, stand, { lastSyncAt: new Date(), lastError: konflikte.length > 0 ? konflikte.join(" ") : null });
+    // Scheitert der erste Abruf eines Kontos, wartet der nächste planmäßige nicht 20 Stunden: Viele Banken geben ältere Umsätze nur
+    // etwa eine Stunde nach der Anmeldung heraus (https://enablebanking.com/docs/faq/). Nach dessen Fehlschlag gilt die Wartezeit
+    const abgerufen = nieAbgerufen.length === 0 ? { lastSyncAt: new Date() } : {};
+    await abrufstandSchreiben(actor, connectionId, stand, { ...abgerufen, lastError: konflikte.length > 0 ? konflikte.join(" ") : null });
     if (konflikte.length > 0) {
       result.error = konflikte.join(" ");
       result.konflikt = true;
