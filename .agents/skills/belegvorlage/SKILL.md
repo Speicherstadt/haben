@@ -113,7 +113,7 @@ Ein Layout kann Optionen anbieten und sagen, an welchen Stellen es das Logo setz
 #let fuss = wahl.at("fuss", default: "unten")
 ```
 
-- **`logo`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen graut die Gestaltung aus, sobald sie auf keinem Beleg mehr gehen. Ist eine davon gespeichert, bekommt das Layout in `look.logoPosition` und `look.logoLeft` die erste aus der Liste. Ohne `logo` gehen alle.
+- **`logo`:** eine Auswahl aus „links“, „mitte“ und „rechts“. Die anderen Stellen sind neben der Vorschau ausgegraut, in den Einstellungen erst, wenn sie auf keinem Beleg mehr gehen. Ist eine davon gespeichert, bekommt das Layout in `look.logoPosition` und `look.logoLeft` die erste aus der Liste. Ohne `logo` gehen alle.
 - **`optionen`:** höchstens 3, je mit `id`, `name` und bis zu 3 `werte`. Die Gestaltung zeigt die Namen; die gewählte `id` steht in `look.options`. Ohne Wahl, oder wenn der gewählte Wert fehlt oder nicht wählbar ist, gilt der erste wählbare.
 - **`wenn`** an einem Wert: Er ist nur wählbar, solange eine Option davor einen der genannten Werte hat. Ist kein Wert einer Option wählbar, fehlt sie in `look.options`.
 - **`logo`** an einem Wert ersetzt `logo` des Layouts, solange der Wert gilt.

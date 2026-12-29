@@ -37,7 +37,7 @@ Ein eigenes Layout kann Optionen anbieten und sagen, an welchen Stellen es das L
 )) <haben-layout>
 ```
 
-- **`logo`:** Die Stellen, die fehlen, sind in der Gestaltung ausgegraut, sobald sie auf keinem Beleg mehr gehen; ein Hinweis nennt das Layout. Ist eine davon noch gespeichert, steht das Logo an der ersten Stelle der Liste.
+- **`logo`:** Die Stellen, die fehlen, sind neben der Vorschau ausgegraut, in den Einstellungen erst, wenn sie auf keinem Beleg mehr gehen; ein Hinweis nennt das Layout. Ist eine davon noch gespeichert, steht das Logo an der ersten Stelle der Liste.
 - **`optionen`:** Höchstens drei mit je höchstens drei Werten; keine zwei Optionen und keine zwei Werte einer Option haben dieselbe ID. Du wählst sie wie bei den [eingebauten](beleggestaltung-layouts.md#layouts); das Layout liest die Wahl aus `look.options`. Ist ein gewählter Wert gesperrt oder fehlt er nach dem Ersetzen, gilt der erste wählbare.
 - **`wenn`** an einem Wert bindet ihn an eine frühere Option, etwa `wenn: (fuss: ("unten",))`. **`logo`** an einem Wert ersetzt die Stellen des Layouts, solange der Wert gilt.
 - Haben prüft nur die Form der Angabe, nicht, ob sich das Layout daran hält.
