@@ -23,6 +23,7 @@ import {
 } from "../../components/UebersichtAufgaben.tsx";
 import { sendetVoranmeldung, umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { UebersichtAnpassen } from "../../components/UebersichtAnpassen.tsx";
+import { verjaehrungsAufgaben } from "../../components/uebersicht-verjaehrung.ts";
 import { UebersichtKarten, type KartenInhalt } from "../../components/UebersichtKarten.tsx";
 import { LetzteRechnungen } from "../../components/UebersichtRechnungen.tsx";
 import { LetzteVoranmeldungen } from "../../components/UebersichtVoranmeldungen.tsx";
@@ -235,6 +236,7 @@ function OverviewPage() {
     });
   }
   if (mahnwesen) todos.push(...erinnerungsAufgaben(data.erinnerungen));
+  todos.push(...verjaehrungsAufgaben(data.invoices.verjaehrung));
   for (const appeal of data.appeals) {
     const days = daysUntil(appeal.fristende);
     todos.push({

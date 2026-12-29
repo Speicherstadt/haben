@@ -623,6 +623,27 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   });
 });
 
+test("Übersicht warnt ab Oktober vor der Verjährung einer alten Rechnung und führt dorthin (#4379)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  const heute = new Date();
+  await page.getByLabel("Rechnungsdatum").fill(`${heute.getFullYear() - 3}-03-10`);
+  await bezeichnungFeld(page, 1).fill("Beratung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
+  await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  const rechnung = new URL(page.url()).pathname;
+
+  await go("/");
+  const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: /verjährt voraussichtlich/ });
+  // Vor Oktober gibt es den Hinweis nicht; die Übersicht rechnet mit dem Tag des Servers
+  if (heute.getMonth() < 9) return expect(aufgabe).toHaveCount(0);
+  await aufgabe.click();
+  await expect(page).toHaveURL(new RegExp(`${rechnung}$`));
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
   await ohneAxeVerstoesse(page, ["/kontakte", "/rechnungen"]);
 });

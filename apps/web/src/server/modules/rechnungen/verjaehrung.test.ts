@@ -1,0 +1,70 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+
+describe.skipIf(!testDatabaseUrl)("Verjährung in den Kennzahlen der Übersicht (Postgres, #4379)", () => {
+  let rechnungen: typeof import("./index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  let contactId: string;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    rechnungen = await import("./index.ts");
+  }, 60_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate write_offs, invoice_lines, invoices, contact_versions, contacts, journal_lines, journal_entries, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, versteuerung, kontenrahmen)
+      values (1, 'Max Mustermann', 'Musterstraße 1', '93047', 'Regensburg', 'a@example.com', '198/113/10010', 'BY',
+              'DE89370400440532013000', 'COBADEFFXXX', 'ist', 'SKR03')`;
+    const [kunde] = await sql`insert into contacts (kundennummer, name, strasse, plz, ort, is_customer)
+      values ('K1', 'Nordwerk GmbH', 'Hafenstraße 5', '20457', 'Hamburg', true) returning id`;
+    contactId = kunde!.id;
+  });
+
+  async function rechnung(issueDate: string, leistung = issueDate) {
+    const draft = await rechnungen.createDraft(actor, {
+      contactId,
+      issueDate,
+      serviceFrom: leistung,
+      serviceTo: leistung,
+      paymentTermDays: 14,
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }],
+    } as never);
+    return rechnungen.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+  }
+
+  const stand = async (heute: string) => (await rechnungen.invoiceSummary(heute)).verjaehrung;
+
+  it("nennt offene Forderungen aus dem dritten Jahr zurück, erst ab Oktober", async () => {
+    const alt = await rechnung("2023-03-10");
+    await rechnung("2024-03-10");
+    expect(await stand("2026-09-30")).toBeNull();
+    expect(await stand("2026-10-01")).toEqual({ jahr: 2026, count: 1, open: 11_900, erste: { id: alt.id, number: alt.number, customer: "Nordwerk GmbH" } });
+  });
+
+  it("lässt bezahlte, ausgebuchte, stornierte Rechnungen und Entwürfe weg", async () => {
+    const storniert = await rechnung("2023-03-10");
+    await rechnungen.cancelInvoice(actor, storniert.id, "2026-10-15");
+    await rechnungen.createDraft(actor, { contactId, issueDate: "2023-03-10", paymentTermDays: 14, lines: [] } as never);
+    expect(await stand("2026-11-01")).toBeNull();
+    const bank = await import("../bank/index.ts");
+    const ausfall = await rechnung("2023-04-10");
+    expect(await stand("2026-11-01")).toMatchObject({ count: 1 });
+    await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: ausfall.id, date: "2026-10-31" });
+    expect(await stand("2026-11-01")).toBeNull();
+  });
+
+  it("warnt bei Leistung vor und Fälligkeit nach dem Jahreswechsel in beiden Jahren", async () => {
+    await rechnung("2024-01-05", "2023-12-20");
+    expect(await stand("2026-11-01")).toMatchObject({ count: 1 });
+    expect(await stand("2027-11-01")).toMatchObject({ count: 1 });
+    expect(await stand("2028-11-01")).toBeNull();
+  });
+});

@@ -13,6 +13,8 @@ description: >-
 
 Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Eine Freigabe zum [Kontoabruf](bank-verbinden.md#zustimmung), die in den nächsten 30 Tagen abläuft, steht als eigene Aufgabe da. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
 
+Ab Oktober steht dort auch, welche offenen Rechnungen [voraussichtlich zum Jahresende verjähren](rechnungen-mahnen.md#verjährung-zum-jahresende).
+
 Offene [Belege](belege.md) unter **Zu prüfen** stehen dort als „n Belege zu prüfen“ mit „Noch nicht gebucht“ und führen direkt zur Belegliste mit diesem Filter; gibt es keinen, fehlt der Eintrag.
 
 Wird für einen [Dauerbeleg](belege-dauerbelege.md) ein anderer Betrag abgebucht, steht hier „Dauerbeleg Software: 59,00 € statt 49,00 €“ und führt zu diesem [Umsatz](bank-dauerbelege.md#anders-abgebucht-als-im-dauerbeleg). Mehrere solche Abbuchungen stehen als eine Aufgabe „n Abbuchungen anders als im Dauerbeleg“, die zur ältesten führt.

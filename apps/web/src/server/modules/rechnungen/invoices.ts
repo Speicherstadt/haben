@@ -7,6 +7,7 @@ import { paperCancellationIds } from "./advance-payment-group.ts";
 import { cancelledIds, cancelledIdsUpTo } from "./cancelled-invoices.ts";
 import { mitRaten, ratenplaeneFor } from "./ratenzahlung.ts";
 import { invoiceLastSettledOn, invoiceLosses, invoicePayments } from "./zahlungsstand.ts";
+import { verjaehrendeForderungen } from "./verjaehrung.ts";
 
 /* Rechnungen lesen: eine Rechnung mit Positionen und Bezügen, die Rechnungsliste mit Status und die Kennzahlen der Übersicht */
 
@@ -231,5 +232,6 @@ export async function invoiceSummary(today: string) {
     overdueCount: open.filter((i) => i.listStatus === "ueberfaellig").length,
     recent: list.filter((i) => i.status === "final").slice(0, 5),
     drafts: list.filter((i) => i.status === "draft").length,
+    verjaehrung: await verjaehrendeForderungen(list, today),
   };
 }
