@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export mit Personenkonten (Postgres, #3
   let ledger: typeof import("../buchhaltung/ledger.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
-  const inhaber = { id: actor, role: "inhaber" as const };
+  const inhaber = { id: actor, role: "inhaber" as const, festhalten: true };
   const steuerberatung = { id: "steuerberatung-user", role: "steuerberatung" as const };
   let fileSeq = 0;
 
