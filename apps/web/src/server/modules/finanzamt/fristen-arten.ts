@@ -203,34 +203,6 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
   return fristen;
 }
 
-/**
- * GmbH und UG: Jahresabschluss beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag
- * (§ 325 Abs. 1a HGB, #4378); erledigt mit dem Vermerk auf der Seite Jahresabschluss (#2174). Das Datum ist dasselbe wie dort und
- * verschiebt sich nicht auf den nächsten Werktag: § 108 Abs. 3 AO gilt nur für Steuerfristen, und ob § 193 BGB greift, ist offen;
- * der frühere Tag ist die sichere Seite
- */
-export function hinterlegungFristen(c: Kontext, vermerkt: number[]): Frist[] {
-  if (!isKapitalgesellschaft(c.company.rechtsform)) return [];
-  const ab = Math.max(erstesWirtschaftsjahr(c), c.company.ersteJahreserklaerung ?? 0);
-  const jahre = Array.from({ length: Math.max(0, kalenderjahr(c.today) - ab + 1) }, (_, i) => ab + i);
-  return jahre.flatMap((year): Frist[] => {
-    const datum = hinterlegungFrist(wirtschaftsjahr(year, { beginnMonat: c.company.wirtschaftsjahrBeginn })!.bis);
-    const erledigt = vermerkt.includes(year);
-    if (!c.relevant(datum, !erledigt)) return [];
-    return [
-      {
-        id: `hinterlegung-${year}`,
-        art: "hinterlegung",
-        datum,
-        titel: `Hinterlegung des Jahresabschlusses ${year}`,
-        detail: "Beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag (§ 325 Abs. 1a HGB)",
-        status: erledigt ? "erledigt" : "offen",
-        link: `/abschluss/${year}`,
-      },
-    ];
-  });
-}
-
 /** Einkommensteuer-Vorauszahlungen als Hinweis */
 export function vorauszahlungFristen(c: Kontext): Frist[] {
   const fristen: Frist[] = [];
@@ -320,4 +292,32 @@ export async function lohnFristen(c: Kontext): Promise<Frist[]> {
     fristen.push({ id: f.id, art: "sv", datum: f.datum, titel: f.titel, detail: f.detail, status: f.erledigt ? "erledigt" : "offen", link: f.link });
   }
   return fristen;
+}
+
+/**
+ * GmbH und UG: Jahresabschluss beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag
+ * (§ 325 Abs. 1a HGB, #4378); erledigt mit dem Vermerk auf der Seite Jahresabschluss (#2174). Das Datum ist dasselbe wie dort und
+ * verschiebt sich nicht auf den nächsten Werktag: § 108 Abs. 3 AO gilt nur für Steuerfristen, und ob § 193 BGB greift, ist offen;
+ * der frühere Tag ist die sichere Seite
+ */
+export function hinterlegungFristen(c: Kontext, vermerkt: number[]): Frist[] {
+  if (!isKapitalgesellschaft(c.company.rechtsform)) return [];
+  const ab = Math.max(erstesWirtschaftsjahr(c), c.company.ersteJahreserklaerung ?? 0);
+  const jahre = Array.from({ length: Math.max(0, kalenderjahr(c.today) - ab + 1) }, (_, i) => ab + i);
+  return jahre.flatMap((year): Frist[] => {
+    const datum = hinterlegungFrist(wirtschaftsjahr(year, { beginnMonat: c.company.wirtschaftsjahrBeginn })!.bis);
+    const erledigt = vermerkt.includes(year);
+    if (!c.relevant(datum, !erledigt)) return [];
+    return [
+      {
+        id: `hinterlegung-${year}`,
+        art: "hinterlegung",
+        datum,
+        titel: `Hinterlegung des Jahresabschlusses ${year}`,
+        detail: "Beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag (§ 325 Abs. 1a HGB)",
+        status: erledigt ? "erledigt" : "offen",
+        link: `/abschluss/${year}`,
+      },
+    ];
+  });
 }

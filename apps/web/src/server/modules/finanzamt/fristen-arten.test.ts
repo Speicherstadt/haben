@@ -96,6 +96,19 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
   );
 });
 
+describe("Einkommensteuer-Vorauszahlungen je Rechtsform", () => {
+  it("GbR: keine, auch mit persönlichen Angaben", () => {
+    expect(vorauszahlungFristen(kontext("gbr"))).toEqual([]);
+  });
+
+  it("Einzelunternehmen: die Termine im Fenster", () => {
+    expect(vorauszahlungFristen(kontext("einzelunternehmen")).map((f) => f.datum)).toEqual(["2026-03-10", "2026-06-10", "2026-09-10", "2026-12-10"]);
+  });
+  it("e.K. hat dieselben Einkommensteuer-Vorauszahlungstermine", () => {
+    expect(vorauszahlungFristen(kontext("ek"))).toEqual(vorauszahlungFristen(kontext("einzelunternehmen")));
+  });
+});
+
 describe("Hinterlegung des Jahresabschlusses (#4378)", () => {
   const firma = (company: Partial<Kontext["company"]>, start = "2024-10"): Kontext => {
     const c = kontext("gmbh");
@@ -144,18 +157,5 @@ describe("Hinterlegung des Jahresabschlusses (#4378)", () => {
       "hinterlegung-2024",
       "hinterlegung-2025",
     ]);
-  });
-});
-
-describe("Einkommensteuer-Vorauszahlungen je Rechtsform", () => {
-  it("GbR: keine, auch mit persönlichen Angaben", () => {
-    expect(vorauszahlungFristen(kontext("gbr"))).toEqual([]);
-  });
-
-  it("Einzelunternehmen: die Termine im Fenster", () => {
-    expect(vorauszahlungFristen(kontext("einzelunternehmen")).map((f) => f.datum)).toEqual(["2026-03-10", "2026-06-10", "2026-09-10", "2026-12-10"]);
-  });
-  it("e.K. hat dieselben Einkommensteuer-Vorauszahlungstermine", () => {
-    expect(vorauszahlungFristen(kontext("ek"))).toEqual(vorauszahlungFristen(kontext("einzelunternehmen")));
   });
 });
