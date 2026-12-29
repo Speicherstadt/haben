@@ -5,14 +5,14 @@ import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { abrufLaeuft, einzelnerAbruf, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
 import { BankError } from "./bank-error.ts";
 import { storeStatement, type ImportResult } from "./statement-import.ts";
-import { storeBatch } from "./import-batch.ts";
+import { MovementConflictError, storeBatch } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { ersterAbruf, fremdwaehrung, neuAngelegt, nichtMehrAbgerufen, verbindungenSperren } from "./konto-uebernahme.ts";
 import { abgebrocheneVersucheLoeschen, fehlversuchSpeichern, freigabeSpeichern, STATE_MAX_AGE_MS } from "./eb-freigabe.ts";
 import { freigegebeneKonten, type Gespeichert, kontenSpeichern, kontenZurWahl, wahlPruefen } from "./eb-kontenwahl.ts";
 import { kontoLesen } from "./eb-konto-lesen.ts";
-import { ABGELAUFEN, abgelaufen, abrufstandSchreiben } from "./eb-abrufstand.ts";
+import { ABGELAUFEN, abgelaufen, abrufstandSchreiben, kontoFehler, uebrigeScheitern } from "./eb-abrufstand.ts";
 import { DAY } from "./abruf-beginn.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
 import { client, enableBankingConfigured, envCredentials, listBanks, loadSettingsRow } from "./eb-zugang.ts";
@@ -241,6 +241,7 @@ async function syncConnectionMitVerbindung(
       if (ohneAbruf.has(account.bankAccountId)) continue;
       const gelesen = await kontoLesen(api, account, connection.aspspName, today);
       if ("abgelehnt" in gelesen) {
+        stand.set(account.uid, kontoFehler(gelesen.abgelehnt));
         // Hält nur dieses Konto an, ohne neuen Abrufstand: Der nächste Abruf holt denselben Zeitraum noch einmal
         konflikte.push(`${account.name}: ${gelesen.abgelehnt}`);
         if (!account.syncedTo) nieAbgerufen.push(account.uid);
@@ -281,7 +282,8 @@ async function syncConnectionMitVerbindung(
         if (!(error instanceof BankError)) throw error;
         await withActor(actor, (tx) => recordRefusedBatch(tx, account.bankAccountId, input, error));
         konflikte.push(`${account.name}: ${error.message}`);
-        stand.set(account.uid, { identificationHash });
+        // Einen Konflikt zeigt die Karte aus dem Importprotokoll, bis ihn jemand klärt
+        stand.set(account.uid, { identificationHash, ...(!(error instanceof MovementConflictError) && kontoFehler(error.message)) });
       }
     }
     // Scheitert der erste Abruf eines Kontos, wartet der nächste planmäßige nicht 20 Stunden: Viele Banken geben ältere Umsätze nur
@@ -295,6 +297,8 @@ async function syncConnectionMitVerbindung(
   } catch (error) {
     // Auch, was vorher Konten angehalten hat: Einen abgelehnten Umsatz (eb-konto-lesen.ts) nennt sonst nichts mehr
     const message = [...konflikte, mitPunkt(`Abruf fehlgeschlagen: ${fehlertext(error)}`)].join(" ");
+    const abzurufen = connection.accounts.filter((a) => !ohneAbruf.has(a.bankAccountId));
+    uebrigeScheitern(stand, abzurufen, fehlertext(error));
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
     await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
     // Auch bei einem bekannten anderen Grund: Die Verbindung ruht, bis man sich neu anmeldet

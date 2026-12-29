@@ -20,9 +20,10 @@ describe("loesungFuer", () => {
     expect(loesungFuer({ status: status("Freigabe nötig"), zugang: fints })).toEqual({ art: "abrufen", label: "Jetzt abrufen" });
   });
 
-  it("Enable Banking meldet man neu an, bei FinTS, Vivid und Zahlungsdienstleistern ändert man den Zugang", () => {
+  it("Enable Banking ruft man nach einem Fehlschlag neu ab und meldet es vor und nach dem Ablauf neu an, sonst ändert man den Zugang", () => {
+    expect(loesungFuer({ status: status("Fehlgeschlagen"), zugang: bank })?.label).toBe("Jetzt abrufen");
+    for (const text of ["Abgelaufen", "Läuft ab"]) expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe("Neu anmelden");
     for (const text of ["Fehlgeschlagen", "Abgelaufen", "Läuft ab"]) {
-      expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe("Neu anmelden");
       expect(loesungFuer({ status: status(text), zugang: fints })?.label).toBe("Zugang ändern");
       expect(loesungFuer({ status: status(text), zugang: psp })?.label).toBe("Zugang ändern");
       expect(loesungFuer({ status: status(text), zugang: vivid })?.label).toBe("Zugang ändern");
@@ -44,13 +45,20 @@ describe("hinweisText", () => {
 
   it("nennt den Fehler des Abrufs im Wortlaut", () => {
     expect(hinweisText({ ...karte, status: status("Fehlgeschlagen", { tone: "danger" }), fehler: "Schlüssel abgelehnt" })).toBe(
-      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt",
+      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt.",
     );
+  });
+
+  it("sagt bei Enable Banking dazu, dass Haben es selbst wieder versucht; nach einer Kürzung folgt kein Punkt", () => {
+    const text = (fehler: string) => hinweisText({ ...karte, zugang: bank, status: status("Fehlgeschlagen", { tone: "danger" }), fehler });
+    const wieder = "Haben versucht es beim nächsten planmäßigen Abruf wieder.";
+    expect(text("HTTP 503: Wartung")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: Wartung. ${wieder}`);
+    expect(text("HTTP 503: War…")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: War… ${wieder}`);
   });
 
   it("wiederholt „fehlgeschlagen“ nicht, wenn der Fehler schon so beginnt (FinTS und Zahlungsdienstleister schreiben „Abruf fehlgeschlagen: …“)", () => {
     expect(hinweisText({ ...karte, status: status("Fehlgeschlagen", { tone: "danger" }), fehler: "Abruf fehlgeschlagen: Schlüssel abgelehnt" })).toBe(
-      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt",
+      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt.",
     );
   });
 
