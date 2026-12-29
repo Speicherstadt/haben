@@ -3221,6 +3221,20 @@
       "function": "public.haben_append_only()"
     },
     {
+      "table": "public.loan_files",
+      "name": "loan_files_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER loan_files_audit AFTER INSERT OR DELETE OR UPDATE ON public.loan_files FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.loan_files",
+      "name": "loan_files_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER loan_files_no_truncate BEFORE TRUNCATE ON public.loan_files FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.loans",
       "name": "loans_audit",
       "enabled": "O",

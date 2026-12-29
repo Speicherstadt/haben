@@ -80,7 +80,7 @@ Für Betreiber nicht gedacht, deshalb nicht in [Konfiguration](installation-konf
 
 | Variable | Wofür |
 | --- | --- |
-| `ENABLE_BANKING_API_URL`, `STRIPE_API_URL`, `PAYPAL_API_URL` (Live und Sandbox), `AMAZON_SP_API_URL`, `AMAZON_LWA_TOKEN_URL`, `ETSY_API_URL`, `ETSY_TOKEN_URL`, `ETSY_AUTH_URL`, `EBAY_API_URL`, `EBAY_TOKEN_URL`, `EBAY_AUTH_URL`, `GOOGLE_PLAY_TOKEN_URL`, `GOOGLE_PLAY_STORAGE_URL`, `APP_STORE_CONNECT_URL`, `EVATR_API_URL`, `FASTBILL_API_URL`, `MOCO_API_URL`, `ERIC_DOWNLOAD_URL` | andere Adresse des Anbieters, etwa ein Nachbau auf `localhost` in Tests; ohne Angabe die echte |
+| `ENABLE_BANKING_API_URL`, `VIVID_API_URL`, `STRIPE_API_URL`, `PAYPAL_API_URL` (Live und Sandbox), `AMAZON_SP_API_URL`, `AMAZON_LWA_TOKEN_URL`, `ETSY_API_URL`, `ETSY_TOKEN_URL`, `ETSY_AUTH_URL`, `EBAY_API_URL`, `EBAY_TOKEN_URL`, `EBAY_AUTH_URL`, `GOOGLE_PLAY_TOKEN_URL`, `GOOGLE_PLAY_STORAGE_URL`, `APP_STORE_CONNECT_URL`, `EVATR_API_URL`, `FASTBILL_API_URL`, `MOCO_API_URL`, `ERIC_DOWNLOAD_URL` | andere Adresse des Anbieters, etwa ein Nachbau auf `localhost` in Tests; ohne Angabe die echte |
 | `PDF_WORKER_PATH` | Prozess für die Vorschau von PDF-Belegen; im Image gesetzt, nötig für jeden gebauten Server (`bun run --cwd apps/web start`), nicht für den Entwicklungsserver |
 | `ERIC_WORKER_PATH`, `HABEN_EINVOICE_DIR` | Pfad zum ERiC-Worker bzw. zu `packages/dokumente` (Typst-Vorlage, Schriften); im Image gesetzt |
 | `ELSTER_SIMULIERT_DAUER_MS` | ohne ERiC: so viele Millisekunden braucht jede Antwort des simulierten Clients, für Tests mit langsamem ERiC |

@@ -18,6 +18,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `eigene-seiten` | Eigene Menüeinträge, die eine Seite außerhalb von Haben zeigen, mit Prüfung der Adresse |
 | `abrufprotokoll` | Verlauf der Abrufe von Banken und Zahlungsdienstleistern, Stores, Marktplätzen und Wechselkursen: je Lauf eine Zeile, nur anhängbar (#2874) |
 | `tags` | Tags anlegen, umbenennen, zusammenführen und löschen, ihre Zuordnung an Kontakten, der Filter danach und die Übernahme aus einem Umzug (#2377) |
+| `unterlagen` | Unterlagen wie Vertrag oder Tilgungsplan ablegen, ändern und löschen, gemeinsam für Kontakte (`stammdaten`) und Darlehen (`bank`) |
 | `stammdaten` | Firmendaten mit Versteuerung und Kleinunternehmer je Jahr, Kontakte, Artikel, Einheiten, SEPA-Mandate, Bestätigung von USt-IdNrn. beim BZSt |
 | `eigene-konten` | Eigene Sachkonten, die wie ihre Elternkategorie zählen (#270) |
 | `kostenstellen` | Eigene Kostenstellen für KOST1 und KOST2 (#313) |

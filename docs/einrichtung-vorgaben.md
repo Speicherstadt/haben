@@ -105,7 +105,7 @@ Mehr unter [KI-Auslesung](belege-ki.md).
 
 Bankkonten musst du meist nicht von Hand anlegen.
 
-- **Automatischer Abruf** über Enable Banking oder FinTS: Haben legt beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-bankabruf.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-fints.md#kontoabruf-über-fints), Ablauf in [Bank](bank-verbinden.md)).
+- **Automatischer Abruf** über Enable Banking, FinTS oder Vivid: Haben legt beim Verbinden die Konten an, die du dabei wählst, bei Vivid alle in Euro mit IBAN, die der Schlüssel freigibt (Einrichtung in [Anbindungen](installation-bankabruf.md#kontoabruf-enable-banking) und Kontoabruf über [FinTS](installation-fints.md#kontoabruf-über-fints) und [Vivid](installation-fints.md#kontoabruf-über-vivid), Ablauf in [Bank](bank-verbinden.md)).
 - **Dateiimport** wie DKB-CSV, CAMT.053 oder N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank-import.md#so-gehst-du-vor)).
 
 Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto, [Kreditkarte](bank-kreditkarte.md)) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** beim gewählten Konto, auch für automatisch angelegte Konten (siehe [Bank](bank-konto-einstellungen.md#name-und-zweck)).

@@ -26,6 +26,8 @@ test.describe.configure({ mode: "serial" });
 
 let page: Page;
 let pageErrors: string[] = [];
+/** Seite des Darlehens „Hausbank Investitionskredit“ mit Auszahlung und Rate */
+let darlehenSeite = "/darlehen";
 
 test.beforeAll(async ({ browser }) => {
   ({ page, pageErrors } = await durchlaufSeite(browser, await abzugEinspielen("belege-steuern", DURCHLAUF)));
@@ -214,10 +216,23 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await expect(page.getByRole("columnheader", { name: `Bestand am ${gestern}` })).toBeVisible();
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("10.000,00");
   await expect(page).toHaveURL(new RegExp(`/darlehen\\?am=${day(-1)}$`));
+  // Der Tag bleibt über die Seite des Darlehens und den Link zurück
+  await page.getByRole("link", { name: "Hausbank Investitionskredit", exact: true }).click();
+  await page.locator(".page-head").getByRole("link", { name: "Darlehen", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: `Bestand am ${gestern}` })).toBeVisible();
   await amTag.getByLabel("Bestand am (leer = heute)").fill("");
   await amTag.getByRole("button", { name: "Anzeigen" }).click();
   await expect(page.getByRole("columnheader", { name: "Bestand", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/darlehen$/);
+  // Die Seite des Darlehens nennt die aufgeteilte Rate als eine Zahlung und führt auf ihren Umsatz
+  await page.getByRole("link", { name: "Hausbank Investitionskredit", exact: true }).click();
+  const heute = day(0).split("-").reverse().join(".");
+  const zahlungen = page.getByRole("region", { name: "Zahlungen" });
+  await expect(zahlungen.locator(".history-row")).toHaveCount(2);
+  darlehenSeite = new URL(page.url()).pathname;
+  await expect(zahlungen.locator(".history-row").first()).toContainText(/Tilgung 800,00\s€ · Zinsen 200,00\s€/);
+  await zahlungen.getByRole("link", { name: `Rate vom ${heute}` }).click();
+  await expect(page.getByRole("complementary", { name: "Zuordnung" }).getByText("Rate Darlehen 4711")).toBeVisible();
 
   // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
   // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
@@ -245,7 +260,7 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await expect(karte.getByText("KOST1 · KREDIT", { exact: true })).toBeVisible();
   const neuesKonto = page.getByRole("form", { name: "Neues Konto" });
   for (const [eltern, nummer, name] of [
-    ["Zinsen für langfristige Verbindlichkeiten", "2121", "Zinsen Hausbank"],
+    ["Zinsen für langfristige Verbindlichkeiten", "2121", "Zinsen Immobilienfinanzierungsdarlehen"],
     ["Privatentnahmen", "1801", "Haushalt"],
   ] as const) {
     await neuesKonto.getByLabel("Elternkategorie").selectOption({ label: eltern });
@@ -263,7 +278,7 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await expect(page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" })).toBeFocused();
   await page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" }).click();
   await pickOption(dialog.getByRole("combobox", { name: "KOST1 (Vorgabe)" }), "KREDIT Finanzierung");
-  await dialog.getByLabel("Eigenes Zinskonto").selectOption({ label: "2121 Zinsen Hausbank" });
+  await dialog.getByLabel("Eigenes Zinskonto").selectOption({ label: "2121 Zinsen Immobilienfinanzierungsdarlehen" });
   // Escape schließt nicht, solange gespeichert wird; sonst sähe niemand einen Fehler
   const server = await serverAnhalten(page, buchungsabruf);
   server.anhalten();
@@ -274,7 +289,16 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await mitServerAufrufen(page, () => server.freigeben());
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" })).toBeFocused();
-  await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText(/KREDIT.*2121 Zinsen Hausbank/);
+  await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText(/KREDIT.*2121 Zinsen Immobilienfinanzierungsdarlehen/);
+  await page.getByRole("link", { name: "Hausbank Investitionskredit", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Bestand" })).toContainText(
+    /Kostenstellen\s*KOST1 KREDIT\s*Eigenes Zinskonto\s*2121 Zinsen Immobilienfinanzierungsdarlehen/,
+  );
+  // Neben ihrem Begriff bleibt den Werten am Handy wenig Platz: Ein langes Wort bricht um (WCAG 1.4.10)
+  const fenster = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize(fenster);
 
   const csv =
     "\ufeff" +
@@ -719,7 +743,7 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/darlehen", `/darlehen?am=${day(-1)}`, "/bank"]);
+  await ohneAxeVerstoesse(page, ["/darlehen", `/darlehen?am=${day(-1)}`, darlehenSeite, "/bank"]);
 });
 
 test("Keine Fehler im Browser", async () => {

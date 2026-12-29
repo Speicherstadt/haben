@@ -65,7 +65,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | 🧾 [Rechnungen](https://haben.app/rechnungen.html) | Live-Vorschau, ZUGFeRD/XRechnung (mit dem KoSIT-Validator geprüft), [eigene Layouts](https://haben.app/belegvorlagen.html) in Typst, Storno, Abschlags- und wiederkehrende Rechnungen, Mahnwesen mit Basiszinssatz von der Bundesbank, Versand per E-Mail |
 | 📝 [Angebote](https://haben.app/angebote.html) | Optionale und alternative Positionen, Zahlungsplan mit Abschlagsrechnungen, mit einem Klick zur Rechnung |
 | 📎 [Belege](https://haben.app/belege.html) | Hochladen per Drag-and-drop, Kamera oder E-Mail, aus Kundenportalen mit [Abgeholt](#rechnungen-aus-online-portalen); E-Rechnungen und [GiroCodes](https://haben.app/belege-e-rechnung.html#girocode-auf-dem-beleg) lokal lesen, PDFs und Fotos optional per KI (Claude, Ollama, OpenRouter …); Dauerbelege, SEPA-Überweisung |
-| 🏦 [Bankabgleich](https://haben.app/bank.html) | Automatischer Abruf über Enable Banking oder FinTS oder Import (DKB, N26, CAMT.053, PayPal, Stripe …), Vorschläge mit Begründung, Steuerzahlungen und Darlehen |
+| 🏦 [Bankabgleich](https://haben.app/bank.html) | Automatischer Abruf über Enable Banking, FinTS oder Vivid oder Import (DKB, N26, CAMT.053, PayPal, Stripe …), Vorschläge mit Begründung, Steuerzahlungen und Darlehen |
 | 📤 [Voranmeldung](https://haben.app/umsatzsteuer.html) · [Abgabe an ELSTER](https://haben.app/elster-abgabe.html) | Kennzahlen aus den Buchungen (Ist oder Soll) mit Herkunft jeder Zahl, Zusammenfassende Meldung; Übermittlung per ERiC oder über Mein ELSTER, siehe [FAQ](#faq) |
 | 📑 [Jahreserklärungen](https://haben.app/jahreserklaerung.html) · [Finanzamt](https://haben.app/finanzamt.html) | USt-Erklärung, Anlage EÜR, Gewinn für die Einkommensteuer; Bescheide und Nachrichten über ELSTER, Herabsetzung der Vorauszahlungen |
 | 🏢 [GmbH und UG](https://haben.app/gmbh.html) | Bilanz und GuV, E-Bilanz per ERiC, Körperschaft- und Gewerbesteuer, Gesellschafter-Verrechnungskonto, Gewinnausschüttung mit Kapitalertragsteuer |
@@ -286,7 +286,7 @@ Aufbau und Abläufe beschreibt die [Architektur](https://haben.app/architektur.h
 | `packages/core` | Beträge, Zeiträume, Voranmeldung, EÜR, Buchungssätze, Zuordnungsvorschläge |
 | `packages/dokumente` | Druckfertige Dokumente aus Habens Daten: Rechnungs-PDF, Angebot, Mahnung, Lohn- und Steuerdokumente; E-Rechnung daraus |
 | `packages/elster` | ERiC-Anbindung im Worker-Prozess, XML für Anmeldungen und Erklärungen, Postfach |
-| `packages/import` | Kontoauszüge und Zahlungsdienstleister, Kontoabruf (Enable Banking, FinTS), DATEV, Umzug aus Lexware Office und sevDesk, CSV-Import |
+| `packages/import` | Kontoauszüge und Zahlungsdienstleister, Kontoabruf (Enable Banking, FinTS, Vivid), DATEV, Umzug aus Lexware Office und sevDesk, CSV-Import |
 | [bausteine](https://github.com/Speicherstadt/bausteine) | Mit anderen Apps geteilt: Format der E-Rechnung, unveränderbare Ablage nach GoBD, Bausteine für Anmeldung, Mail und MCP |
 | `apps/elster-helfer` | Browser-Erweiterung „Haben für Mein ELSTER“ (TypeScript, Vite): trägt die Werte aus Haben in die Formulare ein |
 | `apps/firmenportal` | [Firmenportal](https://haben.app/installation-firmenportal.html#firmenportal) für mehrere Firmen mit je eigener Instanz: zeigt nach der Anmeldung per SSO die eigenen Firmen, ohne Datenbank |

@@ -142,7 +142,7 @@ export function useDateiImport(data: Pick<Data, "accounts" | "allAccounts" | "ac
 export type DateiImport = ReturnType<typeof useDateiImport>;
 
 /**
- * Kopf der Seite Verbindungen: „Konten hinzufügen ▾“; Enable Banking und FinTS öffnet die Seite über
+ * Kopf der Seite Verbindungen: „Konten hinzufügen ▾“; Enable Banking, FinTS und Vivid öffnet die Seite über
  * onBankWeg, „Kontoauszüge als Datei“ und „Konto ohne Abruf anlegen“ hier das Formular „Konto hinzufügen“. Ein neues Konto
  * wird danach gewählt (onCreated)
  */

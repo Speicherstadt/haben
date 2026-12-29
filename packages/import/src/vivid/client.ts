@@ -161,7 +161,7 @@ export function vividClient(options: VividClientOptions): VividClient {
   };
 }
 
-/** Bekannte Fehlercodes in Klartext (API: Errors); unbekannte als Fehler ihres Status */
+/** Bekannte Fehlercodes in Klartext (API: Errors); bei unbekannten steht der Code hinter dem Satz zu ihrem Status */
 const CODES: Record<string, string> = {
   invalid_key: "Der API-Schlüssel ist ungültig.",
   key_revoked: "Der API-Schlüssel wurde in Vivid gelöscht. Bitte einen neuen anlegen.",
@@ -186,5 +186,9 @@ function errorText(status: number, body: string): { code: string | null; message
   }
   const known = code ? CODES[code] : undefined;
   if (known) return { code, message: known };
-  return { code, message: `HTTP ${status}${code ? ` (${code})` : ""}` };
+  const technisch = `(HTTP ${status}${code ? `, ${code}` : ""})`;
+  return {
+    code,
+    message: status >= 500 ? `Vivid hat gerade eine Störung ${technisch}. Versuche es später noch einmal.` : `Vivid hat die Anfrage abgelehnt ${technisch}.`,
+  };
 }

@@ -69,6 +69,7 @@ flowchart LR
   Packages -.->|Umzug| Lexware["Lexware Office, sevDesk<br/>Public API"]
   Packages -.->|optional| Banking["Enable Banking<br/>Kontoabruf (PSD2)"]
   Packages -.->|optional| Fints["Banken über FinTS<br/>Kontoabruf (PIN/TAN)"]
+  Packages -.->|optional| Vivid["Vivid Business API<br/>Kontoabruf (API-Schlüssel)"]
   Packages -.->|optional| Stores["Google Play, App Store Connect<br/>Finanzberichte"]
 ```
 
@@ -76,7 +77,7 @@ Der Browser spricht nur mit der eigenen Anwendung. Seiten laden ihre Daten über
 
 - **ELSTER** über ERiC, dazu `download.elster.de` für das ERiC-Paket,
 - optional der **Anthropic-API** oder einem **OpenAI-kompatiblen KI-Dienst** (selbst betrieben oder in der Cloud),
-- **Enable Banking** oder über **FinTS** direkt mit der Bank für den Kontoabruf,
+- **Enable Banking**, **Vivid** oder über **FinTS** direkt mit der Bank für den Kontoabruf,
 - **Google Play** und **App Store Connect** für die Finanzberichte der App-Stores,
 - dem **Datenportal des BMF** für die Umrechnungskurse,
 - **GitHub** (`api.github.com`) für die neueste stabile Version (abschaltbar mit `HABEN_UPDATE_CHECK=off`),
@@ -94,7 +95,7 @@ Hier steht, wofür jedes Paket und jede App zuständig ist; die Module im Server
 | --- | --- |
 | `packages/core` | Reine Fachlogik ohne Ein- und Ausgabe und ohne Datenbank: Cent-Beträge, Zeiträume und Fristen, Kontenrahmen (`kontenplan.ts`), Buchungssätze, Kennzahlen der Voranmeldung und EÜR-Zeilen aus dem Journal, Lohnsteuer nach PAP und Sozialversicherung, BWA, Liquiditätsvorschau, SEPA, Vorschläge für den Bankabgleich. Alles, was sich ohne Postgres testen lässt, gehört hierher |
 | `packages/dokumente` | Daten von Haben → druckfertige Dokumente: Rechnung, Angebot, Mahnung, Lohnabrechnung und weitere PDFs mit Typst (Vorlagen in `templates/`), die Abbildung auf das Modell der E-Rechnung nach EN 16931 und der Feldvertrag der eigenen Layouts (`layout-schema.ts`) |
-| `packages/import` | Daten von außen → Haben: Parser für Kontoauszüge und Exporte der Zahlungsdienstleister, DATEV-Buchungsstapel lesen und schreiben, CSV-Import, Leser und Clients für die Umzüge (Lexware Office, sevDesk, BuchhaltungsButler, Accountable, WISO) und für den Abruf von Banken (Enable Banking, FinTS), Zahlungsdienstleistern und App-Stores; dazu der Importvertrag, den jede Lieferung erfüllen muss (`importvertrag/`) |
+| `packages/import` | Daten von außen → Haben: Parser für Kontoauszüge und Exporte der Zahlungsdienstleister, DATEV-Buchungsstapel lesen und schreiben, CSV-Import, Leser und Clients für die Umzüge (Lexware Office, sevDesk, BuchhaltungsButler, Accountable, WISO) und für den Abruf von Banken (Enable Banking, FinTS, Vivid), Zahlungsdienstleistern und App-Stores; dazu der Importvertrag, den jede Lieferung erfüllen muss (`importvertrag/`) |
 | `packages/elster` | Alles, was an ELSTER geht: `ElsterClient` mit echtem ERiC-Client (Kindprozess, siehe [ERiC-Worker](architektur-elster.md#eric-worker)) und simuliertem Client, das XML der Anmeldungen und Erklärungen, Abruf von Postfach und Belegen, Feldkennungen für Mein ELSTER (`felder.ts`) |
 | `@speicherstadt/gobd-kern` (aus [bausteine](entwicklung.md#pakete-aus-bausteine)) | Bausteine der Unveränderbarkeit ohne Bezug auf Haben: Dateispeicher unter SHA-256, auf Wunsch verschlüsselt, Dateityp am Inhalt, Prüfwert der Hash-Kette, `index.xml` nach dem Beschreibungsstandard ([#935](https://github.com/Speicherstadt/haben/issues/935)) |
 | `@speicherstadt/einvoice` (aus bausteine) | Nur das Format der E-Rechnung nach EN 16931: CII, UBL, ZUGFeRD im PDF/A-3, eingehende E-Rechnungen lesen |

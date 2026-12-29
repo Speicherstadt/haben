@@ -77,7 +77,7 @@ Mit **Auch Eingangsdokumente ablegen** schickt Haben beim Eingang auch, was bei 
 
     Ebenso nichts aus einem Umzug aus einem anderen Programm. Schickt ein Werkzeug Belege ohne `externalSource`, gelten sie als neu; ein Ablauf im Archiv, der Dokumente an Haben zurückschickt, sollte die aus Haben auslassen.
 - **Löschen wirkt nicht im Archiv.** Löschst du einen ungebuchten Beleg in Haben, bleibt die schon übertragene Kopie dort; mit Object Lock bis zum Ende der Sperre. Lad deshalb nichts hoch, was nicht ins Archiv darf.
-- Nicht dabei sind die Dateien an Kontakten, SEPA-Mandaten, Kasse, Gesellschafterbeschlüssen und Direktbuchungen, Kontoauszüge sowie Ausgangsrechnungen aus dem Mail-Ordner.
+- Nicht dabei sind die Dateien an Kontakten, Darlehen, SEPA-Mandaten, Kasse, Gesellschafterbeschlüssen und Direktbuchungen, Kontoauszüge sowie Ausgangsrechnungen aus dem Mail-Ordner.
 
 ## Wann und wie oft
 

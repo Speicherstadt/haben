@@ -34,7 +34,8 @@ Nicht für die Steuerberatung sind:
 
 - alles Schreibende: buchen, festschreiben, stornieren, ändern, löschen, hochladen, senden an ELSTER oder per E-Mail
 - Einstellungen, ELSTER-Zertifikat und PIN, Bankzugang, SEPA-Überweisungen, API-Tokens und die Verwaltung der Zugänge
-- Angebote, Auftragsbestätigungen, Bank, Kasse, Anlagen, Lohn, Umsatzsteuer, Jahreserklärungen, Finanzamt, Jahresabschluss und das Archiv aus dem Umzug; was davon für die Steuerberatung zählt, steht im Jahresarchiv
+- Angebote, Auftragsbestätigungen, Bank, Darlehen, Kasse, Anlagen, Lohn, Umsatzsteuer, Jahreserklärungen, Finanzamt, Jahresabschluss und das Archiv aus dem Umzug; was davon für die Steuerberatung zählt, steht im Jahresarchiv
+- Unterlagen am [Kontakt](kontakte-notizen.md#unterlagen) und am [Darlehen](bank-darlehen.md#unterlagen); sie liegen auch nicht im Jahresarchiv
 
 Die Namen der Konten aus **Bank** sieht sie trotzdem, hinter der Kontobezeichnung in [Buchungen und Konten](buchhaltung-buchungen.md) und in der Schnellsuche. Im Einzelunternehmen zeigt ihr die [Steuer-Rücklage](liquiditaet-ruecklage.md#steuer-rücklage) auch den Stand der Steuer- und Rücklagekonten.
 

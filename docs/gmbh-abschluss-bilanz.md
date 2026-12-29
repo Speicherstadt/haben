@@ -73,7 +73,7 @@ Die Seite **Jahresabschluss** zeigt deshalb den Abschnitt **Restlaufzeiten** mit
     Fest ist er auch bei Konten, deren Saldo auf der Gegenseite den Posten mindert.
 - **Darlehen:** Das Konto liefert nur den Vorschlag, bei „1 bis 5 Jahre“ und „größer 5 Jahre“ den ganzen Betrag, sonst 0.
 
-    Du trägst ein, was laut Tilgungsplan erst nach dem Ende des Folgejahres fällig ist; den Plan kennt Haben nicht. Passt der Bestand der Darlehen nicht zum Journal, steht ein Hinweis darunter.
+    Du trägst ein, was laut Tilgungsplan erst nach dem Ende des Folgejahres fällig ist; aus einem [abgelegten Tilgungsplan](bank-darlehen.md#unterlagen) liest Haben nichts. Passt der Bestand der Darlehen nicht zum Journal, steht ein Hinweis darunter.
 - **Vorgeschlagen** wird für Forderungen und Verbindlichkeiten aus Lieferungen und Leistungen, was an offenen Rechnungen bzw. gebuchten Belegen am Stichtag erst mehr als ein Jahr später fällig ist, bei einer [Ratenzahlung](rechnungen-raten.md#ratenzahlung) nach den Terminen der Raten.
 - **Alle anderen Konten,** auch das Gesellschafter-Verrechnungskonto: Haben kennt keine Laufzeit und schlägt 0 vor. Ohne vereinbarte Zeit ist eine Leistung sofort fällig ([§ 271 Abs. 1 BGB](https://www.gesetze-im-internet.de/bgb/__271.html)).
 

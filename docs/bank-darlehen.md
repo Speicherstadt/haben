@@ -17,6 +17,8 @@ Ein aufgenommenes Darlehen legst du unter **Geld › Darlehen** an:
 
 Die Seite zeigt je Darlehen das Konto und den **Bestand**: Restschuld beim Anlegen plus Auszahlungen minus Tilgungen aus dem Bankabgleich.
 
+Der Name führt auf die Seite des Darlehens. Sie nennt Bestand heute, Restschuld, Darlehensgeber, Restlaufzeit, Verwendung und Konto, dazu gesetzte Kostenstellen und das eigene Zinskonto, darunter alle zugeordneten **Zahlungen**, die jüngste zuerst: eine aufgeteilte Rate als eine Zahlung mit Tilgung und Zinsen, mit Link auf ihren Umsatz. Daneben liegen die [Unterlagen](#unterlagen).
+
 ## Stichtag bei Bilanzierung
 
 Bei Bilanzierung nimmst du als Stichtag den Tag vor der Eröffnung in Haben, meist den 31.12. Derselbe Betrag muss in der Eröffnung auf dem Konto des Darlehens stehen:
@@ -32,7 +34,7 @@ Wechselst du mit einem laufenden Darlehen von der EÜR zur Bilanz, trägst du de
 
 ### Bestand an einem Tag
 
-Mit **Bestand am** siehst du ihn am Ende eines Tages, etwa zum 31.12.; künftige Raten rechnet Haben nicht ein, und vor dem Stichtag der Übernahme kennt es den Bestand nicht.
+Mit **Bestand am** über der Liste der Darlehen siehst du ihn am Ende eines Tages, etwa zum 31.12.; künftige Raten rechnet Haben nicht ein, und vor dem Stichtag der Übernahme kennt es den Bestand nicht.
 
 Es zählt der Tag der Buchung:
 
@@ -104,3 +106,11 @@ Will die Steuerberatung die Umgliederung auch im Journal und im DATEV-Export seh
 | 01.01.2026 | 0631 an 0640 (SKR04: 3151 an 3160) | 9.600,00 |
 
 Die Rückbuchung ist nötig, weil Haben die Raten weiter auf das Konto des Darlehens bucht. Die Gesamtschuld und der Gewinn ändern sich dadurch nicht. Im Jahresabschluss schlägt Haben dann für 0640 den Rest als länger als ein Jahr vor; 0631 gilt als kurzfristig.
+
+## Unterlagen
+
+Auf der Seite des Darlehens legst du in der Karte **Unterlagen** ab, was dazugehört, etwa Darlehensvertrag, Tilgungsplan oder eine Vertragsänderung.
+
+- **Wie am Kontakt:** Vom Hinzufügen bis zu Aufbewahrung, Änderungsprotokoll, Backup und Umzug gilt dasselbe wie bei den [Unterlagen am Kontakt](kontakte-notizen.md#unterlagen).
+- **Wer sie sieht:** in Haben nur Inhaber, nicht die Steuerberatung. Auch im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) liegen die Dateien nicht.
+- **Tilgungsplan:** Haben liest nichts daraus, auch nicht für die [Restlaufzeit im Jahresabschluss](#restlaufzeit-im-jahresabschluss).
