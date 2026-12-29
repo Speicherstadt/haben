@@ -19,12 +19,12 @@ const HOST = String.raw`(?:\[[0-9a-f:.]*\]|[^/?#\s"\\@:[\]]*)(?::\d+:(?=\s|$)|(?
 const ADRESSE = new RegExp(String.raw`([a-z][a-z0-9+.-]*:\/\/)(?:[^/?#\s"]*@(?=${HOST})|[^/?#\s"[]*?:[^\s"]*?@(?=${HOST})|[^/?#\s"]*@)`, "gi");
 
 /**
- * Wert eines rclone-Parameters: in Anführungszeichen nur, wenn er damit beginnt, ein verdoppeltes gehört dann zum Wert (in
- * JSON steht \" statt "). Sonst reicht er bis zum nächsten Komma oder Doppelpunkt, auch über ein ' mittendrin (O'Brien).
- * Fehlt das schließende Zeichen, fällt alles danach weg.
+ * Text in Anführungszeichen am Anfang eines rclone-Parameters oder seines Werts, auch nach Leerraum; ein verdoppeltes gehört
+ * zum Text (in JSON steht \" statt "). Fehlt das schließende Zeichen, fällt alles danach weg.
  */
-const RCLONE_WERT = String.raw`(?:(?:\\"(?:[^"\\]|\\[^"]|\\"\\")*(?:\\"|$)|"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*(?:'|$))?[^,:\n]*)`;
-const RCLONE = new RegExp(String.raw`(^|[^\w]|\\[nrt])(rclone::?[\p{L}\p{M}\p{N}_.+@ -]+)(?:,[^=,:\n]*(?:=${RCLONE_WERT})?)+`, "giu");
+const RCLONE_ZITAT = String.raw`(?:[ \t]*(?:\\"(?:[^"\\]|\\[^"]|\\"\\")*(?:\\"|$)|"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*(?:'|$)))?`;
+/** Ohne Anführungszeichen am Anfang reicht ein Wert bis zum nächsten Komma oder Doppelpunkt, auch über ein ' mittendrin (O'Brien) */
+const RCLONE = new RegExp(String.raw`(^|[^\w]|\\[nrt])(rclone::?[\p{L}\p{M}\p{N}_.+@ -]+)(?:,${RCLONE_ZITAT}[^=,:\n]*(?:=${RCLONE_ZITAT}[^,:\n]*)?)+`, "giu");
 
 /**
  * Zugangsdaten in einem Ziel von restic fallen weg, auch in Fehlermeldungen des Backups: Nutzer und Passwort einer

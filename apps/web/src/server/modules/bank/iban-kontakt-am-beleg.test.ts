@@ -49,6 +49,18 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
     const alsWeitere = { iban: RECHNUNG_IBAN, bezeichnung: "Neue Bank" };
     const kontaktBank = async (id: string) => (await sql`select iban, bankverbindungen from contacts where id = ${id}`)[0];
 
+    it("eine ungeprüfte, deaktivierte IBAN gilt danach als geprüft", async () => {
+      const contact = await contacts.createContact(actor, contactInput(KONTAKT_IBAN));
+      const id = await bookedEInvoice(contact.id);
+      const bankverbindungen = [
+        { iban: KONTAKT_IBAN, bevorzugt: true },
+        { iban: RECHNUNG_IBAN, aktiv: false, ausZahlung: true },
+      ];
+      await setKontaktBankverbindungen(actor, { ...(await stand(contact.id)), bankverbindungen });
+      await bank.saveDocumentIban(actor, id, await stand(contact.id), alsWeitere);
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, problem: null });
+    });
+
     it("neu: Die IBAN wird die bevorzugte des Kontakts, der Beleg ist ohne Entscheidung nicht mehr gesperrt", async () => {
       const contact = await contacts.createContact(actor, contactInput(""));
       const id = await bookedEInvoice(contact.id);

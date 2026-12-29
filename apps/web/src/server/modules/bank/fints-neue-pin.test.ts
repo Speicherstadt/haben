@@ -4,6 +4,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sperrtest } from "../../testdaten/test-banksperren.ts";
 
+/** Läuft zwischen der letzten Antwort der Bank und dem Speichern der Umsätze, einmal */
+const vorDemSpeichern = vi.hoisted(() => ({ tun: null as null | (() => Promise<void>) }));
+vi.mock("./vormerkungen.ts", async (original) => {
+  const echt = await original<typeof import("./vormerkungen.ts")>();
+  const speichernMitVormerkungen: typeof echt.speichernMitVormerkungen = async (...args) => {
+    const { tun } = vorDemSpeichern;
+    vorDemSpeichern.tun = null;
+    await tun?.();
+    return echt.speichernMitVormerkungen(...args);
+  };
+  return { ...echt, speichernMitVormerkungen };
+});
+
 const PRODUKT = "HABENTESTPRODUKT01";
 const ACTOR = "test-user";
 const IBAN_A = "DE02120300000000202051";
@@ -205,6 +218,17 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
     });
     await ende;
     umsaetze[IBAN_A]!.pop();
+    expect(await sql`select id from bank_transactions`).toHaveLength(vorher.length);
+  });
+
+  it("speichert auch nichts, wenn sie zwischen der Antwort der Bank und dem Speichern getrennt wird", async () => {
+    const vorher = await sql`select id from bank_transactions`;
+    umsaetze[IBAN_A]!.push({ tag: "2026-10-22", betrag: "250,00", name: "Kunde AG", zweck: "RE-2026-0050", ref: "A2" });
+    const { id } = await verbindung();
+    vorDemSpeichern.tun = () => fints.removeFintsConnection(ACTOR, id);
+    await abruf.fintsAbrufen(ACTOR, id, "2026-10-22").catch((error: unknown) => error);
+    umsaetze[IBAN_A]!.pop();
+    expect(vorDemSpeichern.tun).toBeNull();
     expect(await sql`select id from bank_transactions`).toHaveLength(vorher.length);
   });
 
