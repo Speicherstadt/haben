@@ -131,6 +131,31 @@ describe("EnableBankingClient", () => {
     await expect(client.deleteSession("s1")).resolves.toBeUndefined();
   });
 
+  it("lässt NUL-Zeichen aus allen Texten weg, auch aus der Fehlermeldung, PostgreSQL speichert sie nicht", async () => {
+    const umsatz = (nul: string) => ({
+      entry_reference: `r${nul}1`,
+      transaction_amount: { currency: "EUR", amount: "4.00" },
+      credit_debit_indicator: "DBIT",
+      creditor: { name: `Kiosk${nul}` },
+      remittance_information: [`Zei${nul}tung`],
+    });
+    const { client } = setup(({ url }) =>
+      json(
+        url.pathname === "/sessions"
+          ? { session_id: "s", accounts: [{ uid: "k", name: "Rück\u0000lage" }] }
+          : url.pathname.endsWith("/transactions")
+            ? { transactions: [umsatz("\u0000")] }
+            : { message: "Bank\u0000 gestört" },
+        url.pathname.endsWith("/balances") ? 400 : 200,
+      ),
+    );
+    expect(await client.transactions("k", "2026-10-01")).toEqual([umsatz("")]);
+    expect((await client.createSession("code")).accounts).toEqual([{ uid: "k", name: "Rücklage" }]);
+    await expect(client.balances("k")).rejects.toThrow("HTTP 400: Bank gestört");
+    // Auch, wenn die Antwort kein JSON ist
+    await expect(setup(() => new Response("Stö\u0000rung", { status: 500 })).client.balances("k")).rejects.toThrow("HTTP 500: Störung");
+  });
+
   it("lehnt eine Antwort ohne erwartete Felder ab", async () => {
     const { client } = setup(() => json({ nope: true }));
     await expect(client.createSession("code")).rejects.toThrow(/Unerwartete Antwort/);
