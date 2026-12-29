@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { networkErrorText } from "./network.ts";
+import { networkErrorText, withoutUrl } from "./network.ts";
 
 const fetchFailed = (cause: unknown) => new TypeError("fetch failed", { cause });
 const withCode = (code: string) => Object.assign(new Error(`getaddrinfo ${code}`), { code });
@@ -41,6 +41,11 @@ describe("networkErrorText", () => {
     // Ohne deutschen Grund steht der Name des Fehlers nur einmal da
     expect(networkErrorText(mitAdresse("InvalidHTTPResponse"))).toBe("InvalidHTTPResponse");
     expect(networkErrorText(mitAdresse("InvalidHTTPResponse").message)).toBe("InvalidHTTPResponse");
+  });
+
+  it("behält den Text eines Anbieters, der selbst etwas mit „fetching“ nennt", () => {
+    const text = 'Error while fetching "transactions": consent revoked by PSU';
+    expect(withoutUrl(text)).toBe(text);
   });
 
   it("nimmt sonst die Meldung", () => {

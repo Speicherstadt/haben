@@ -30,12 +30,15 @@ function errorCode(error: unknown, depth = 0): string | null {
   return errorCode(cause, depth + 1);
 }
 
+const BUN_URL = / fetching "\S*"\. For more information, pass `verbose: true` in the second argument to fetch\(\)/;
+
 /**
  * Meldung ohne die abgerufene Adresse. Bun hängt sie an manche Fehler von fetch, etwa bei einer Weiterleitung oder einer beschädigten
  * Antwort: „UnexpectedRedirect fetching "https://…". For more information, …“ (Bun 1.5.0, src/runtime/webcore/fetch/FetchTasklet.rs).
- * In eine Meldung, die gespeichert und angezeigt wird, gehört nur der Grund.
+ * In eine Meldung, die gespeichert und angezeigt wird, gehört nur der Grund. Nur dieser Zusatz: Auch der Text eines Anbieters kann
+ * „fetching "…"“ enthalten.
  */
-export const withoutUrl = (message: string): string => message.replace(/ fetching "[\s\S]*$/, "");
+export const withoutUrl = (message: string): string => message.replace(BUN_URL, "");
 
 /** Lesbarer Grund für einen gescheiterten fetch-Aufruf, z. B. „Name nicht auflösbar, DNS antwortet nicht (EAI_AGAIN)“ */
 export function networkErrorText(error: unknown): string {
