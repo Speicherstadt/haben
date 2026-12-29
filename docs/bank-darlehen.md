@@ -34,7 +34,7 @@ Wechselst du mit einem laufenden Darlehen von der EÜR zur Bilanz, trägst du de
 
 ### Bestand an einem Tag
 
-Mit **Bestand am** siehst du ihn am Ende eines Tages, etwa zum 31.12.; künftige Raten rechnet Haben nicht ein, und vor dem Stichtag der Übernahme kennt es den Bestand nicht.
+Mit **Bestand am** über der Liste der Darlehen siehst du ihn am Ende eines Tages, etwa zum 31.12.; künftige Raten rechnet Haben nicht ein, und vor dem Stichtag der Übernahme kennt es den Bestand nicht.
 
 Es zählt der Tag der Buchung:
 
@@ -111,5 +111,6 @@ Die Rückbuchung ist nötig, weil Haben die Raten weiter auf das Konto des Darle
 
 Auf der Seite des Darlehens legst du in der Karte **Unterlagen** ab, was dazugehört, etwa Darlehensvertrag, Tilgungsplan oder eine Vertragsänderung.
 
-- **Bedienung:** Hinzufügen, Ansehen, Ändern, Löschen und Aufbewahrung gehen wie bei den [Unterlagen am Kontakt](kontakte-notizen.md#unterlagen); auch hier sehen sie in Haben nur Inhaber, nicht die Steuerberatung.
-- **Tilgungsplan:** Haben liest nichts daraus. Was nach mehr als einem Jahr fällig ist, trägst du im [Jahresabschluss](#restlaufzeit-im-jahresabschluss) selbst ein.
+- **Wie am Kontakt:** Vom Hinzufügen bis zu Aufbewahrung, Änderungsprotokoll, Backup und Umzug gilt dasselbe wie bei den [Unterlagen am Kontakt](kontakte-notizen.md#unterlagen).
+- **Wer sie sieht:** in Haben nur Inhaber, nicht die Steuerberatung. Auch im [Jahresarchiv](exporte.md#jahresexport) liegen die Dateien nicht.
+- **Tilgungsplan:** Haben liest nichts daraus, auch nicht für die [Restlaufzeit im Jahresabschluss](#restlaufzeit-im-jahresabschluss).
