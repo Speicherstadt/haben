@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Darlehensseite über die Server Functions (Po
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate loan_files, loans, company, audit_log cascade`;
+    await leeren(sql)`truncate loan_files, loans, cost_centers, company, audit_log cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung)
       values (1, 'Nordlicht Software', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', 'SKR03', 'ist')`;
     loanId = (await sql<{ id: string }[]>`insert into loans (name, lender, term, purpose) values ('Hausbank', 'bank', 'ohne', 'betrieb') returning id`)[0]!.id;
@@ -45,6 +45,13 @@ describe.skipIf(!testDatabaseUrl)("Darlehensseite über die Server Functions (Po
   };
   const datei = () => new File(["%PDF-1.7\nvertrag\n%%EOF"], "vertrag.pdf", { type: "application/pdf" });
   const alles = () => ({ loanId, file: datei(), label: "Darlehensvertrag", date: "2026-03-01" });
+
+  it("liefert Kostenstellen und eigene Konten mit, aus denen die Seite die Vorgaben beim Namen nennt", async () => {
+    const seite = () => aufrufen<{ kostenstellen: { code: string }[]; ownAccounts: unknown[] }>(darlehen.getLoan, "liest", loanId);
+    expect(await seite()).toMatchObject({ loan: { defaultKost1Id: null, interestOwnAccountId: null }, kostenstellen: [], ownAccounts: [] });
+    await sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'KREDIT', 'Finanzierung', 'test')`;
+    expect((await seite()).kostenstellen.map((k) => k.code)).toEqual(["KREDIT"]);
+  });
 
   it("lädt das Darlehen mit seinen Unterlagen; Hochladen, Ändern und Löschen tragen den angemeldeten Namen", async () => {
     await aufrufen(fns.uploadLoanFile, "laedt-hoch", formular(alles()));

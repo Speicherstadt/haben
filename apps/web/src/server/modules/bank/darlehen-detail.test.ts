@@ -35,18 +35,22 @@ describe.skipIf(!testDatabaseUrl)("Darlehen mit seinen Zahlungen (Postgres, #325
     return (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${purpose}`)[0]!.id;
   }
 
-  /** Rate, im Dialog zuerst mit den Zinsen aufgeteilt */
-  async function rate(loanId: string, tag: string, tilgung: number, zins: number): Promise<string> {
-    const transactionId = await umsatz(tag, tilgung + zins);
-    await bank.allocateSplit(actor, {
-      transactionId,
-      parts: [
-        { kind: "darlehen", amount: zins, darlehen: { loanId, part: "zins" } },
-        { kind: "darlehen", amount: tilgung, darlehen: { loanId, part: "tilgung" } },
-      ],
-    });
+  type Teil = { part: "tilgung" | "zins"; amount: number };
+  async function aufgeteilt(loanId: string, tag: string, teile: Teil[]): Promise<string> {
+    const transactionId = await umsatz(
+      tag,
+      teile.reduce((summe, t) => summe + t.amount, 0),
+    );
+    await bank.allocateSplit(actor, { transactionId, parts: teile.map(({ part, amount }) => ({ kind: "darlehen", amount, darlehen: { loanId, part } })) });
     return transactionId;
   }
+
+  /** Rate, im Dialog zuerst mit den Zinsen aufgeteilt */
+  const rate = (loanId: string, tag: string, tilgung: number, zins: number) =>
+    aufgeteilt(loanId, tag, [
+      { part: "zins", amount: zins },
+      { part: "tilgung", amount: tilgung },
+    ]);
 
   it("nennt je Umsatz eine Zahlung, die jüngste zuerst, Tilgung vor Zinsen; andere Darlehen und Aufgehobenes fehlen", async () => {
     const loanId = await anlegen("Hausbank");
@@ -81,6 +85,15 @@ describe.skipIf(!testDatabaseUrl)("Darlehen mit seinen Zahlungen (Postgres, #325
         ],
       },
     ]);
+  });
+
+  it("fasst denselben Teil eines Umsatzes zusammen, etwa Zinsen auf zwei Kostenstellen", async () => {
+    const loanId = await anlegen("Hausbank");
+    await aufgeteilt(loanId, "2026-03-31", [
+      { part: "zins", amount: -30_00 },
+      { part: "zins", amount: -10_00 },
+    ]);
+    expect((await bank.loanDetail(loanId))!.zahlungen).toMatchObject([{ betrag: -40_00, teile: [{ teil: "zins", betrag: -40_00 }] }]);
   });
 
   it("kennt ein fremdes Darlehen nicht", async () => {

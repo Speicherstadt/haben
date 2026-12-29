@@ -17,7 +17,7 @@ Ein aufgenommenes Darlehen legst du unter **Geld › Darlehen** an:
 
 Die Seite zeigt je Darlehen das Konto und den **Bestand**: Restschuld beim Anlegen plus Auszahlungen minus Tilgungen aus dem Bankabgleich.
 
-Der Name führt auf die Seite des Darlehens. Sie nennt Bestand heute, Restschuld, Darlehensgeber, Restlaufzeit, Verwendung und Konto, darunter alle zugeordneten **Zahlungen**, die jüngste zuerst: eine aufgeteilte Rate als eine Zahlung mit Tilgung und Zinsen, mit Link auf ihren Umsatz. Daneben liegen die [Unterlagen](#unterlagen).
+Der Name führt auf die Seite des Darlehens. Sie nennt Bestand heute, Restschuld, Darlehensgeber, Restlaufzeit, Verwendung und Konto, dazu gesetzte Kostenstellen und das eigene Zinskonto, darunter alle zugeordneten **Zahlungen**, die jüngste zuerst: eine aufgeteilte Rate als eine Zahlung mit Tilgung und Zinsen, mit Link auf ihren Umsatz. Daneben liegen die [Unterlagen](#unterlagen).
 
 ## Stichtag bei Bilanzierung
 

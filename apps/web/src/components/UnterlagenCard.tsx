@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
-import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { FELD_GUELTIG, nachPruefung } from "../lib/felder-pruefen.ts";
 import { formatDate, formatSize } from "../lib/format.ts";
 import { type Notice, useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -27,7 +27,7 @@ export const labelFromFilename = (filename: string) =>
 interface UnterlagenCardProps {
   files: Unterlage[];
   today: string;
-  /** Was hier hineingehört, als Satz über der Liste */
+  /** Über der Liste: was hier hineingehört und wer es sieht */
   einleitung: string;
   /** Hinweis am Feld „Bezeichnung“ mit zwei Beispielen */
   beispiele: string;
@@ -39,7 +39,7 @@ interface UnterlagenCardProps {
   remove: (id: string) => Promise<{ found: boolean }>;
 }
 
-/** Welcher Dialog offen ist, wo die Meldung steht und wohin der Fokus zurückgeht */
+/** Welcher Dialog offen ist und wo die Meldung steht */
 function useUnterlagenKarte(remove: UnterlagenCardProps["remove"]) {
   const router = useRouter();
   const { busy, notice, setNotice, run } = useAction();
@@ -47,23 +47,19 @@ function useUnterlagenKarte(remove: UnterlagenCardProps["remove"]) {
   const [editing, setEditing] = useState<Unterlage | "neu" | null>(null);
   // Scheitert das Löschen, steht der Grund an der Unterlage: Oben läge er hinter dem Dialog „Alle n Unterlagen“
   const [errorAt, setErrorAt] = useState<string | null>(null);
-  // Der Formulardialog verschwindet aus dem Dokument, ohne den Fokus zurückzugeben: zurück auf seinen Auslöser (WCAG 2.4.3)
-  const trigger = useRef<HTMLButtonElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
 
-  function open(target: Unterlage | "neu", button: HTMLButtonElement) {
+  function open(target: Unterlage | "neu") {
     setErrorAt(null);
     setNotice(null);
-    trigger.current = button;
     setEditing(target);
   }
 
   function close() {
     setEditing(null);
+    // Den Fokus gibt der Dialog an seinen Auslöser zurück. Mit einem neuen Datum kann die Zeile hinter „n weitere“ gerutscht
+    // sein, ihr alter Knopf ist dann weg (WCAG 2.4.3)
     requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
-      trigger.current?.focus();
-      // Mit einem neuen Datum kann die Zeile hinter „n weitere“ gerutscht sein, ihr alter Knopf ist dann weg
       if (document.activeElement === document.body) addButton.current?.focus();
     });
   }
@@ -95,7 +91,7 @@ export function UnterlagenCard({ files, today, einleitung, beispiele, adresse, u
     <section className="card" aria-labelledby="unterlagen-heading">
       <h2 id="unterlagen-heading">Unterlagen</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        {einleitung} In Haben sehen sie nur Inhaber, und sie gehen mit keiner E-Mail hinaus.
+        {einleitung}
       </p>
       {errorAt === null && <NoticeBanner notice={notice} />}
       {files.length > 0 ? (
@@ -112,7 +108,7 @@ export function UnterlagenCard({ files, today, einleitung, beispiele, adresse, u
                 href={`${adresse}/${file.id}`}
                 busy={busy}
                 error={errorAt === file.id ? notice : null}
-                onEdit={(button) => open(file, button)}
+                onEdit={() => open(file)}
                 onDelete={() => setDeleting(file)}
               />
             )}
@@ -124,7 +120,7 @@ export function UnterlagenCard({ files, today, einleitung, beispiele, adresse, u
         </p>
       )}
       <div className="actions">
-        <button ref={addButton} type="button" className="btn" disabled={busy} onClick={(event) => open("neu", event.currentTarget)}>
+        <button ref={addButton} type="button" className="btn" disabled={busy} onClick={() => open("neu")}>
           Unterlage hinzufügen
         </button>
       </div>
@@ -177,7 +173,7 @@ interface FileRowProps {
   href: string;
   busy: boolean;
   error: Notice;
-  onEdit: (button: HTMLButtonElement) => void;
+  onEdit: () => void;
   onDelete: () => void;
 }
 
@@ -194,7 +190,7 @@ function FileRow({ file, href, busy, error, onEdit, onDelete }: FileRowProps) {
         <a className="btn btn-sm" href={`${href}?download`} aria-label={`${file.label} herunterladen`}>
           Herunterladen
         </a>
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={(event) => onEdit(event.currentTarget)} aria-label={`${file.label} ändern`}>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={onEdit} aria-label={`${file.label} ändern`}>
           Ändern
         </button>
         <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={onDelete} aria-label={`${file.label} löschen`}>
@@ -220,13 +216,18 @@ function FileDialog({ file, today, beispiele, upload, save, onClose, onDone }: F
   const [label, setLabel] = useState(file?.label ?? "");
   // Der letzte Vorschlag aus dem Dateinamen: Eine andere Datei ersetzt ihn, eine getippte Bezeichnung bleibt
   const suggested = useRef("");
+  const labelInput = useRef<HTMLInputElement>(null);
   useFokusNachSperre(busy);
 
   function onFile(event: ChangeEvent<HTMLInputElement>) {
     // Die Meldung zur vorigen Datei stünde sonst neben der neuen
     setNotice(null);
     const suggestion = labelFromFilename(event.target.files?.[0]?.name ?? "");
-    if (label === suggested.current) setLabel(suggestion);
+    if (label === suggested.current) {
+      setLabel(suggestion);
+      // „Bezeichnung fehlt.“ gilt mit dem Vorschlag nicht mehr
+      if (suggestion) labelInput.current?.dispatchEvent(new Event(FELD_GUELTIG));
+    }
     suggested.current = suggestion;
   }
 
@@ -260,14 +261,24 @@ function FileDialog({ file, today, beispiele, upload, save, onClose, onDone }: F
         <NoticeBanner notice={notice} />
         <fieldset className="fieldset-plain stack" disabled={busy}>
           {!file && (
-            <Field label="Datei" hint="PDF oder Bild (JPEG, PNG, WebP, HEIC), höchstens 20 MB.">
+            <Field label="Datei" hint={"PDF oder Bild (JPEG, PNG, WebP, HEIC), höchstens 20\u00a0MB."}>
               {(control) => (
                 <FilePicker {...control} name="file" required accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" onChange={onFile} />
               )}
             </Field>
           )}
           <Field label="Bezeichnung" hint={beispiele}>
-            {(control) => <input {...control} name="label" required maxLength={MAX_LABEL} value={label} onChange={(event) => setLabel(event.target.value)} />}
+            {(control) => (
+              <input
+                {...control}
+                ref={labelInput}
+                name="label"
+                required
+                maxLength={MAX_LABEL}
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            )}
           </Field>
           <Field label="Datum" hint="Etwa der Tag der Unterschrift. Danach ist die Liste sortiert.">
             {(control) => <DatumFeld {...control} name="date" required defaultValue={file?.date ?? today} />}

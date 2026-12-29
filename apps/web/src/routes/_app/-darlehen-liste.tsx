@@ -88,7 +88,7 @@ function Tabelle({ data, onAendern }: { data: Data; onAendern: (loan: Loan) => v
         {loans.map((l) => (
           <tr key={l.id}>
             <th scope="row">
-              <Link to="/darlehen/$id" params={{ id: l.id }}>
+              <Link to="/darlehen/$id" params={{ id: l.id }} search={am ? { am } : {}}>
                 {l.name}
               </Link>
             </th>

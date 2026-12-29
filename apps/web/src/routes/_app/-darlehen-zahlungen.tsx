@@ -47,7 +47,10 @@ function Zeile({ zahlung }: { zahlung: Darlehenszahlung }) {
         </Link>
         {zahlung.teile.length > 1 && <div className="small muted">{teiletext(zahlung.teile)}</div>}
       </div>
-      <span className="amount">{formatEuro(zahlung.betrag)}</span>
+      {/* Bricht die Zeile am Handy um, bleibt der Betrag rechts unter den anderen */}
+      <span className="amount" style={{ marginLeft: "auto" }}>
+        {formatEuro(zahlung.betrag)}
+      </span>
     </div>
   );
 }

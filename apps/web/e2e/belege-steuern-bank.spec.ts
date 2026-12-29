@@ -216,6 +216,10 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await expect(page.getByRole("columnheader", { name: `Bestand am ${gestern}` })).toBeVisible();
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("10.000,00");
   await expect(page).toHaveURL(new RegExp(`/darlehen\\?am=${day(-1)}$`));
+  // Der Tag bleibt über die Seite des Darlehens und den Link zurück
+  await page.getByRole("link", { name: "Hausbank Investitionskredit", exact: true }).click();
+  await page.locator(".page-head").getByRole("link", { name: "Darlehen", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: `Bestand am ${gestern}` })).toBeVisible();
   await amTag.getByLabel("Bestand am (leer = heute)").fill("");
   await amTag.getByRole("button", { name: "Anzeigen" }).click();
   await expect(page.getByRole("columnheader", { name: "Bestand", exact: true })).toBeVisible();
@@ -286,6 +290,8 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" })).toBeFocused();
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText(/KREDIT.*2121 Zinsen Hausbank/);
+  await page.getByRole("link", { name: "Hausbank Investitionskredit", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Bestand" })).toContainText(/Kostenstellen\s*KOST1 KREDIT\s*Eigenes Zinskonto\s*2121 Zinsen Hausbank/);
 
   const csv =
     "\ufeff" +

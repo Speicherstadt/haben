@@ -14,7 +14,7 @@ test.use({ storageState: SESSION });
 const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.7\n% ${name}\n%%EOF`) });
 
 test("Darlehen anlegen, seine Seite öffnen, Vertrag ablegen, umbenennen und löschen", async ({ page }) => {
-  const name = `ZZZ Maschinenkredit ${Date.now()}`;
+  const name = `ZZZ Immobilienfinanzierungsdarlehen ${Date.now()}`;
   await gehe(page, "/darlehen");
   const formular = page.getByRole("form", { name: "Darlehen anlegen" });
   await formular.getByLabel("Name").fill(name);
@@ -23,6 +23,12 @@ test("Darlehen anlegen, seine Seite öffnen, Vertrag ablegen, umbenennen und lö
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await expect(page).toHaveURL(/\/darlehen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("region", { name: "Zahlungen" })).toContainText("Noch keine Zahlung.");
+
+  // Ein langes Wort im Namen bricht am Handy um, statt die Seite zu verbreitern (WCAG 1.4.10)
+  const fenster = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize(fenster);
 
   const karte = page.getByRole("region", { name: "Unterlagen", exact: true });
   const hinzufuegen = karte.getByRole("button", { name: "Unterlage hinzufügen" });

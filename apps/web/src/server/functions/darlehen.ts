@@ -21,14 +21,19 @@ export const getLoans = createServerFn({ method: "GET" })
     purposes: Object.entries(DARLEHEN_ZWECKE).map(([value, label]) => ({ value, label })),
   }));
 
-/** Detailseite: Stammdaten, Bestand heute, Zahlungen und Unterlagen (#325) */
+/** Detailseite: Stammdaten mit den Namen der Vorgaben, Bestand heute, Zahlungen und Unterlagen (#325) */
 export const getLoan = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(detailId)
   .handler(async ({ data }) => {
     const detail = await loanDetail(data);
     if (!detail) throw notFound();
-    return { ...detail, files: await listLoanFiles(data) };
+    return {
+      ...detail,
+      files: await listLoanFiles(data),
+      kostenstellen: await kostenstellenZurWahl(),
+      ownAccounts: (await ownAccountsOverview()).accounts,
+    };
   });
 
 export const createLoanFn = createServerFn({ method: "POST" })
