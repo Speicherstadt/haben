@@ -52,4 +52,12 @@ describe("Swan-Kontoauszug mit unklaren Zeilen", () => {
     expect(auszug.warnings.join()).toMatch(/der Ausgang gilt/);
     expect(auszug.transactions.map((t) => t.amount)).toEqual([-27_000]);
   });
+
+  it("nennt höchstens 100 Zeilen einzeln und dazu die Zahl der weiteren", () => {
+    const leer = "07/01/2026,Beispiel GmbH,Überweisung,Test,,,,DE11111111111111111111\n";
+    const auszug = parseStatement(new TextEncoder().encode(`${kopf}${leer.repeat(5_000)}`));
+    expect(auszug.warnings).toHaveLength(101);
+    expect(auszug.warnings[0]).toBe("Zeile 6: weder Eingang noch Ausgang gefüllt, übersprungen.");
+    expect(auszug.warnings.at(-1)).toBe("4900 weitere Hinweise zu dieser Datei.");
+  });
 });

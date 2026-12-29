@@ -2,6 +2,7 @@ import type { Cents } from "@haben/core";
 import { counterpartyIbanOf, finish, indexed, optional, optionalReference, type Tx } from "../common.ts";
 import { mappingProblem } from "../csv-import/mapping.ts";
 import type { CsvRow } from "../csv-import/read.ts";
+import { begrenzteHinweise, zitat } from "../hinweise.ts";
 import { normalizeText, parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
 import type { ParsedStatement } from "../types.ts";
 import { BANK_CSV_FIELDS, type BankCsvField, type BankCsvMapping } from "./felder.ts";
@@ -41,10 +42,10 @@ function extraPurposeProblem({ columns, header, extraPurposeColumns = [] }: Bank
   const seen = new Set<number>();
   for (const index of extraPurposeColumns) {
     if (!Number.isInteger(index) || index < 0 || index >= header.length) return "Weiterer Verwendungszweck: Spalte gibt es nicht";
-    if (seen.has(index)) return `Die Spalte „${header[index]}“ ist zweimal als Verwendungszweck zugeordnet`;
+    if (seen.has(index)) return `Die Spalte ${zitat(header[index]!)} ist zweimal als Verwendungszweck zugeordnet`;
     seen.add(index);
     const field = BANK_CSV_FIELDS.find((f) => columns[f.key] === index);
-    if (field) return `Die Spalte „${header[index]}“ ist ${field.label} und Verwendungszweck zugeordnet`;
+    if (field) return `Die Spalte ${zitat(header[index]!)} ist ${field.label} und Verwendungszweck zugeordnet`;
   }
   return null;
 }
@@ -59,16 +60,11 @@ function purposeOf(row: CsvRow, mapping: BankCsvMapping): string {
   return normalizeText(indexes.map((index) => (index === null || index === undefined ? "" : (row.cells[index] ?? ""))).join(""));
 }
 
-/** Zelle für eine Meldung; ein vergessenes Anführungszeichen macht aus einer halben Datei eine Zelle */
-const zitat = (value: string) => `„${value.length > 100 ? `${value.slice(0, 100)}…` : value}“`;
-
-/** So viele fehlerhafte Zeilen nennt der Import einzeln, der Hinweis bleibt am Import gespeichert; auch die Vorschau */
-export const FEHLERZEILEN_EINZELN = 100;
-
 function hinweise(skipped: MappedRow[]): string[] {
-  const einzeln = skipped.slice(0, FEHLERZEILEN_EINZELN).map((r) => `Zeile ${r.line} nicht übernommen: ${r.errors.join(" ")}`);
-  const weitere = skipped.length - einzeln.length;
-  return weitere > 0 ? [...einzeln, weitere === 1 ? "1 weitere Zeile nicht übernommen." : `${weitere} weitere Zeilen nicht übernommen.`] : einzeln;
+  return begrenzteHinweise(
+    skipped.map((r) => `Zeile ${r.line} nicht übernommen: ${r.errors.join(" ")}`),
+    (weitere) => (weitere === 1 ? "1 weitere Zeile nicht übernommen." : `${weitere} weitere Zeilen nicht übernommen.`),
+  );
 }
 
 /**
@@ -131,7 +127,7 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
     const hasCredit = credit !== null && credit !== 0;
     if (hasDebit && hasCredit) errors.push("Soll und Haben sind beide gefüllt.");
     else if (hasCredit && credit < 0) {
-      errors.push(`Unter „Haben“ steht „${raw("credit")}“ mit Minus; ob das ein Storno ist, sagt die Datei nicht (Doku: Richtung und Vorzeichen).`);
+      errors.push(`Unter „Haben“ steht ${zitat(raw("credit"))} mit Minus; ob das ein Storno ist, sagt die Datei nicht (Doku: Richtung und Vorzeichen).`);
     }
     if (raw("debit") === "" && raw("credit") === "") errors.push("Soll und Haben sind beide leer.");
     amount = hasCredit ? credit : hasDebit ? -Math.abs(debit) : 0;
