@@ -58,4 +58,16 @@ describe.skipIf(!testDatabaseUrl)("Bestehende OAuth-Verbindungen (Postgres)", ()
     expect((await refresh(first.refresh_token, other.clientId)).body.error).toBe("invalid_grant");
     expect((await refresh(String(second.body.refresh_token), first.clientId)).status).toBe(200);
   });
+
+  it("räumt beim nächsten Verbinden die verbrauchten Tokens beendeter Verbindungen weg", async () => {
+    const widerrufen = await connect();
+    const abgelaufen = await connect();
+    const aktiv = await connect();
+    for (const { refresh_token, clientId } of [widerrufen, abgelaufen, aktiv]) expect((await refresh(refresh_token, clientId)).status).toBe(200);
+    const [erste, zweite, dritte] = await sql`select id from mcp_tokens order by created_at`;
+    await sql`update mcp_tokens set revoked_at = now() where id = ${erste!.id}`;
+    await sql`update mcp_tokens set expires_at = now() - interval '1 minute' where id = ${zweite!.id}`;
+    await connect();
+    expect(await sql`select token_id from mcp_used_refresh_tokens`).toEqual([{ token_id: dritte!.id }]);
+  });
 });

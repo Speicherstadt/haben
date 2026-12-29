@@ -292,6 +292,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `webhook_beleg_bezahlt` | Belege, die der Abgleich als bezahlt gemeldet hat, damit jeder nur einmal meldet | ohne Audit (Betriebsdaten) |
 | `webhook_rechnung_zahlung` | Zahl der Zahlungszeilen je Rechnung beim letzten Abgleich, gezählt wie `payments`; ändert sie sich, meldet der Abgleich `rechnung.zahlung` | ohne Audit (Betriebsdaten) |
 | `mcp_oauth_clients` | Per Dynamic Client Registration angemeldete OAuth-Clients: `client_id`, SHA-256 des Secrets, Name, Redirect-URIs | ohne Audit (Zugangsdaten) |
+| `mcp_used_refresh_tokens` | SHA-256 der schon getauschten Refresh-Tokens je Verbindung; Zeilen beendeter Verbindungen fallen beim nächsten Verbinden weg | ohne Audit (Zugangsdaten) |
 | `mcp_calls` | Aufrufe über MCP und REST-API ohne Inhalte: Token, Werkzeug, Erfolg, Dauer | ohne Audit |
 | `backup_status` | Läufe des Backup-Containers (tägliches Backup, wöchentlicher Test-Restore) mit Ergebnis, Snapshot, Größe, Meldung und Ziel ohne Zugangsdaten (`target`, für Einstellungen › Prüfung und Betrieb und die [Verfahrensdokumentation](verfahrensdokumentation.md)) | ohne Audit und Siegel (Betriebsdaten) |
 | `file_checks` | Zeitpunkt der Vollprüfung, Anzahl der geprüften Dateien, Zahl der Befunde und die ersten 100 davon (Tabelle, Datensatz, Dateiname, Befund). Anzahl und Größe verwaister Dateien stehen in `orphan_count` und `orphan_bytes`, beide leer bei früheren Läufen. | ohne Audit und Siegel (Betriebsdaten) |

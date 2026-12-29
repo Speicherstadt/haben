@@ -7578,8 +7578,6 @@ export const mcpTokens = pgTable("mcp_tokens", {
   accessExpiresAt: timestamp("access_expires_at", { withTimezone: true }),
   /** OAuth: SHA-256 des aktuellen Refresh-Tokens; jede Erneuerung tauscht beide Tokens */
   refreshHash: text("refresh_hash").unique(),
-  /** OAuth: SHA-256 des vorigen Refresh-Tokens; kommt es noch einmal, ist es kopiert worden und die Verbindung wird widerrufen */
-  previousRefreshHash: text("previous_refresh_hash"),
   createdBy: text("created_by"),
   responsibleId: text("responsible_id"),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
@@ -7601,6 +7599,22 @@ export const mcpTokens = pgTable("mcp_tokens", {
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
+
+/**
+ * OAuth: SHA-256 jedes schon getauschten Refresh-Tokens einer Verbindung. Kommt eines noch einmal, ist es kopiert worden und
+ * die Verbindung wird widerrufen. Zeilen beendeter Verbindungen fallen beim nächsten Verbinden weg. Zugangsdaten: ohne
+ * Audit-Log (wie mcp_tokens).
+ */
+export const mcpUsedRefreshTokens = pgTable(
+  "mcp_used_refresh_tokens",
+  {
+    hash: text("hash").primaryKey(),
+    tokenId: uuid("token_id")
+      .notNull()
+      .references(() => mcpTokens.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("mcp_used_refresh_tokens_token").on(t.tokenId)],
+);
 
 /** Protokoll der Werkzeugaufrufe über MCP: Werkzeug, Zeitpunkt, Zugang und Ergebnis, ohne Inhalte. 90 Tage. */
 export const mcpCalls = pgTable(

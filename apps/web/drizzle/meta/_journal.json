@@ -4880,6 +4880,13 @@
       "when": 1798530599204,
       "tag": "0696_audit_zufall_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 697,
+      "version": "7",
+      "when": 1798541936370,
+      "tag": "0697_mcp_verbrauchte_tokens",
+      "breakpoints": true
     }
   ]
 }
