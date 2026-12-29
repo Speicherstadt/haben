@@ -158,6 +158,21 @@ describe("EnableBankingClient", () => {
     await expect(stumm.client.balances("uid-1")).rejects.toMatchObject({ status: 0, code: null });
   });
 
+  it.each([
+    [
+      "message und detail, wenn detail Text ist",
+      { error: "ASPSP_ERROR", message: "Error interacting with ASPSP", detail: "Consent expired" },
+      "Error interacting with ASPSP: Consent expired",
+    ],
+    ["nur message, wenn detail leer ist", { message: "Error interacting with ASPSP", detail: "" }, "Error interacting with ASPSP"],
+    ["den Code, wenn message fehlt", { error: "ASPSP_ERROR" }, "ASPSP_ERROR"],
+    ["sonst die ersten 300 Zeichen", { text: "x".repeat(500) }, `{"text":"${"x".repeat(291)}`],
+  ])("meldet %s", async (_name, antwort, text) => {
+    const { client } = setup(() => json(antwort, 400));
+    const error = await client.balances("uid-1").catch((e: unknown) => e);
+    expect((error as Error).message).toBe(`HTTP 400: ${text}`);
+  });
+
   it("wiederholt lesende Abrufe bei 429/5xx mit Retry-After oder Backoff", async () => {
     const sleeps: number[] = [];
     const answers = [new Response("", { status: 429, headers: { "retry-after": "7" } }), new Response("", { status: 503 }), json({ balances: [] })];
