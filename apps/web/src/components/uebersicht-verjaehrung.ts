@@ -11,8 +11,9 @@ export function verjaehrungsAufgaben(verjaehrung: Verjaehrung | null): Todo[] {
   if (!verjaehrung) return [];
   const { jahr, count, open, erste, bis } = verjaehrung;
   const ende = kalenderjahrZeitraum(jahr).bis;
-  // § 214 Abs. 1 BGB; § 204: eine Mahnung allein hemmt die Verjährung nicht
-  const folge = "danach darf der Kunde die Zahlung verweigern; eine Mahnung allein hält das nicht auf";
+  // § 214 Abs. 1 BGB; § 204: eine Mahnung allein hemmt die Verjährung nicht; § 212 Abs. 1 Nr. 1: Eine Teilzahlung kann ein Anerkenntnis sein
+  const folge =
+    "danach darf der Kunde die Zahlung verweigern; eine Mahnung allein hält das nicht auf, nach einer Teilzahlung kann die Frist neu begonnen haben (§ 212 BGB)";
   const gemeinsam = { id: "verjaehrung", frist: ende, tone: "warn", action: "Prüfen", to: "/rechnungen" } as const;
   if (count === 1)
     return [

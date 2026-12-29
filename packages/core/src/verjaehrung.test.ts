@@ -13,9 +13,9 @@ describe("Verjährung zum Jahresende (§§ 195, 199 BGB)", () => {
     expect(verjaehrtZumJahresende("2023-03-10", "2023-03-24", "2027-10-01")).toBe(false);
   });
 
-  it("warnt bei Leistung und Fälligkeit über den Jahreswechsel in beiden Jahren", () => {
+  it("zählt bei Leistung und Fälligkeit über den Jahreswechsel nur das frühere Jahr", () => {
     expect(verjaehrtZumJahresende("2023-12-20", "2024-01-03", "2026-11-01")).toBe(true);
-    expect(verjaehrtZumJahresende("2023-12-20", "2024-01-03", "2027-11-01")).toBe(true);
+    expect(verjaehrtZumJahresende("2023-12-20", "2024-01-03", "2027-11-01")).toBe(false);
   });
 
   it("zählt bei Vorauszahlung die Fälligkeit, wenn die Leistung später liegt", () => {

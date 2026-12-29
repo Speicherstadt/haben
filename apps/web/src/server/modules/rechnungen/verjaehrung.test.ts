@@ -21,7 +21,7 @@ describe.skipIf(!testDatabaseUrl)("Verjährung in den Kennzahlen der Übersicht 
   beforeEach(async () => {
     await leeren(
       sql,
-    )`truncate installment_plans, invoice_number_counters, write_offs, invoice_lines, invoices, contact_versions, contacts, journal_lines, journal_entries, company cascade`;
+    )`truncate installment_plans, allocations, bank_transactions, bank_imports, bank_accounts, invoice_number_counters, write_offs, invoice_lines, invoices, contact_versions, contacts, journal_lines, journal_entries, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, versteuerung, kontenrahmen)
       values (1, 'Max Mustermann', 'Musterstraße 1', '93047', 'Regensburg', 'a@example.com', '198/113/10010', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'ist', 'SKR03')`;
@@ -72,11 +72,26 @@ describe.skipIf(!testDatabaseUrl)("Verjährung in den Kennzahlen der Übersicht 
     expect(await stand("2026-11-01")).toBeNull();
   });
 
-  it("warnt bei Leistung vor und Fälligkeit nach dem Jahreswechsel in beiden Jahren", async () => {
+  it("zählt bei Leistung vor und Fälligkeit nach dem Jahreswechsel das frühere Jahr", async () => {
     await rechnung("2024-01-05", "2023-12-20");
     expect(await stand("2026-11-01")).toMatchObject({ count: 1 });
-    expect(await stand("2027-11-01")).toMatchObject({ count: 1 });
-    expect(await stand("2028-11-01")).toBeNull();
+    expect(await stand("2025-11-01")).toBeNull();
+    expect(await stand("2027-11-01")).toBeNull();
+  });
+
+  it("meldet eine teilweise bezahlte Rechnung weiter, mit dem Rest", async () => {
+    const alt = await rechnung("2023-03-10");
+    const bank = await import("../bank/index.ts");
+    const konto = await bank.createAccount(actor, { name: "Girokonto", iban: "DE89370400440532013000" });
+    await bank.umsatzEintragen(actor, {
+      id: crypto.randomUUID(),
+      bankAccountId: konto.id,
+      bookingDate: "2025-05-10",
+      amount: 5_000,
+      counterpartyName: "Nordwerk GmbH",
+      ziel: { kind: "invoice", invoiceId: alt.id },
+    });
+    expect(await stand("2026-11-01")).toMatchObject({ count: 1, open: 6_900, erste: { id: alt.id } });
   });
 
   it("zieht eine offene Korrektur ab wie das Mahnwesen", async () => {
