@@ -1,4 +1,4 @@
-import { ohneSteuerzeichen } from "@haben/core";
+import { gekuerzterDateiname } from "@haben/core";
 import { eq, inArray, or, sql } from "drizzle-orm";
 import { simpleParser } from "mailparser";
 import { createHash } from "node:crypto";
@@ -14,7 +14,7 @@ import { env } from "../../env.ts";
 import { type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
 import { type InboxConnection, InboxError, type MailHead } from "./inbox-imap.ts";
 import { fetchErrorText, opener } from "./inbox-oeffnen.ts";
-import { FAILED, NO_ATTACHMENTS, retryKey } from "./inbox-protokoll.ts";
+import { FAILED, limitReasons, NO_ATTACHMENTS, retryKey } from "./inbox-protokoll.ts";
 import { logFailure } from "../mail/index.ts";
 
 /**
@@ -164,7 +164,7 @@ async function processMessage(
   const attachments = source.tooLarge ? [] : mail.attachments.filter(isBeleg);
   if (source.tooLarge) skipped.push(`Mail größer als ${MAX_MAIL_SIZE / 1024 / 1024} MB, Anhänge bitte einzeln hochladen`);
   for (const [index, attachment] of attachments.entries()) {
-    const filename = ohneSteuerzeichen(attachment.filename ?? "").trim() || `Anhang-${index + 1}`;
+    const filename = gekuerzterDateiname(attachment.filename ?? "") || `Anhang-${index + 1}`;
     const file = { bytes: new Uint8Array(attachment.content), filename };
     try {
       if (direction === "ausgang") {
@@ -204,7 +204,7 @@ async function processMessage(
         direction,
         documentIds,
         duplicates,
-        skipped,
+        skipped: limitReasons(skipped),
       })
       .onConflictDoNothing({ target: schema.inboxMessages.messageId });
   });

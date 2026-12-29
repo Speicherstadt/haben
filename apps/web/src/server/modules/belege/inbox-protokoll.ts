@@ -21,29 +21,48 @@ export const retryKey = (messageId: string, n: number) => `${messageId.slice(0, 
 /** So viele Hinweise zeigt die Belegseite höchstens; abgehakt rücken die übrigen nach */
 const MAX_OPEN = 500;
 
+/** So viele Gründe je Mail speichert und zeigt Haben höchstens, jeden bis zu dieser Länge: Anhänge und ihre Namen bestimmt der Absender */
+const MAX_REASONS = 50;
+const MAX_REASON_LENGTH = 1000;
+
+export function limitReasons(reasons: string[]): string[] {
+  if (reasons.length <= MAX_REASONS) return reasons;
+  return [...reasons.slice(0, MAX_REASONS - 1), `und ${reasons.length - MAX_REASONS + 1} weitere Anhänge`];
+}
+
+/** Die Gründe, auch aus Einträgen von vor der Begrenzung; ändern lassen die sich nicht */
+const reasons = sql<string[]>`array(select left(reason, ${MAX_REASON_LENGTH}::int)
+  from unnest(${inboxMessages.skipped}[1:${MAX_REASONS}::int]) with ordinality as r (reason, position) order by position)`;
+
 /** Es fehlt etwas: Eine Mail ohne Anhang, wie sie Haben früher auch ins Protokoll schrieb, zählt nicht */
 const hasSkipped = sql`(cardinality(${inboxMessages.skipped}) > 0 and ${inboxMessages.skipped} <> array[${NO_ATTACHMENTS}])`;
 
-/** Zu einer gescheiterten Mail gibt es einen späteren Versuch: Dann zählt nur dessen Ergebnis */
-function retried(): SQL {
+/**
+ * Zu einer gescheiterten Mail gibt es keinen späteren Versuch; sonst zählt nur dessen Ergebnis. Eine Message-ID kann auch eine andere
+ * Mail tragen, deshalb müssen Absender, Betreff und Datum passen (ein Fehlschlag kennt nur die Adresse des Absenders). Als eigenes
+ * `not exists` verbindet PostgreSQL beide Seiten in einem Durchgang statt je Mail neu zu suchen.
+ */
+function notRetried(): SQL {
   const later = alias(inboxMessages, "later");
-  return sql`(starts_with(${inboxMessages.skipped}[1], ${FAILED}) and exists (select 1 from ${inboxMessages} ${sql.identifier("later")}
-    where ${later.messageId} ~ ${RETRY} and ${later.createdAt} > ${inboxMessages.createdAt}
-      and regexp_replace(${later.messageId}, ${RETRY}, '') = left(regexp_replace(${inboxMessages.messageId}, ${RETRY}, ''), ${RETRY_BASE}::int)))`;
+  return sql`not exists (select 1 from ${inboxMessages} ${sql.identifier("later")}
+    where starts_with(${inboxMessages.skipped}[1], ${FAILED})
+      and ${later.messageId} ~ ${RETRY} and ${later.createdAt} > ${inboxMessages.createdAt}
+      and regexp_replace(${later.messageId}, ${RETRY}, '') = left(regexp_replace(${inboxMessages.messageId}, ${RETRY}, ''), ${RETRY_BASE}::int)
+      and (${later.sender} = ${inboxMessages.sender} or right(${later.sender}, length(${inboxMessages.sender}) + 2) = '<' || ${inboxMessages.sender} || '>')
+      and ${later.subject} = ${inboxMessages.subject} and ${later.receivedAt} is not distinct from ${inboxMessages.receivedAt})`;
 }
 
+/** Was im Protokoll unter „Mit Übersprungenem“ steht, auch abgehakt */
+const missing = () => and(hasSkipped, notRetried());
+
 const isOpen = () =>
-  and(
-    hasSkipped,
-    notExists(db.select({ id: inboxDismissals.id }).from(inboxDismissals).where(eq(inboxDismissals.inboxMessageId, inboxMessages.id))),
-    sql`not ${retried()}`,
-  );
+  and(missing(), notExists(db.select({ id: inboxDismissals.id }).from(inboxDismissals).where(eq(inboxDismissals.inboxMessageId, inboxMessages.id))));
 
 /** Mails mit übersprungenen Anhängen, die noch niemand abgehakt hat, die neueste zuerst; `total` zählt auch die über der Grenze */
 export async function openSkippedMails() {
-  const { id, sender, subject, direction, skipped, createdAt } = inboxMessages;
+  const { id, sender, subject, direction, createdAt } = inboxMessages;
   const mails = await db
-    .select({ id, sender, subject, direction, skipped, createdAt })
+    .select({ id, sender, subject, direction, skipped: reasons, createdAt })
     .from(inboxMessages)
     .where(isOpen())
     .orderBy(desc(createdAt), desc(id))
@@ -76,13 +95,13 @@ export interface InboxLogFilter {
 
 /** Eine Seite des Abrufprotokolls, die neueste Mail zuerst; `total` gilt für den Filter */
 export async function inboxLog({ skipped = false, before, limit }: InboxLogFilter) {
-  const filter = skipped ? hasSkipped : undefined;
+  const filter = skipped ? missing() : undefined;
   // Der Vergleich läuft in der Datenbank: Als Date verlöre der Zeitpunkt die Mikrosekunden, und Mails fehlten auf der nächsten Seite
   const older = before
     ? sql`(${inboxMessages.createdAt}, ${inboxMessages.id}) < (select b.created_at, b.id from ${inboxMessages} b where b.id = ${before})`
     : undefined;
   const rows = await db
-    .select(getTableColumns(inboxMessages))
+    .select({ ...getTableColumns(inboxMessages), skipped: reasons })
     .from(inboxMessages)
     .where(and(filter, older))
     .orderBy(desc(inboxMessages.createdAt), desc(inboxMessages.id))

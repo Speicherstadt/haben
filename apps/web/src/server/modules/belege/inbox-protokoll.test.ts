@@ -184,11 +184,72 @@ describe.skipIf(!testDatabaseUrl)("Übersprungene Anhänge aus dem Postfach (#44
     expect(skipped.total).toBe(8);
   });
 
+  it("zeigt die neuesten Hinweise zuerst und lässt über der Grenze die ältesten weg", async () => {
+    await sql`insert into inbox_messages (message_id, sender, subject, skipped, created_at)
+      select '<' || n || '@x.example>', 'a@x.example', 'Mail ' || n, array['x.pdf: kaputt'], '2026-12-01 08:00:00+00'::timestamptz + n * interval '1 minute'
+      from generate_series(1, 502) n`;
+    const subjects = (await open()).map((mail) => mail.subject);
+    expect([subjects[0], subjects[1], subjects.at(-1)]).toEqual(["Mail 502", "Mail 501", "Mail 3"]);
+  });
+
+  it("nimmt den Hinweis auch bei einer überlangen Message-ID weg, sobald das Nachholen gelingt", async () => {
+    // Der Schlüssel des zweiten Versuchs behält nur die ersten 970 Zeichen
+    const messageId = `<${"a".repeat(965)}@funknetz.example>`;
+    await sql`insert into inbox_messages (message_id, sender, subject, received_at, skipped, created_at)
+      values (${messageId}, 'rechnung@funknetz.example', 'Lang', '2026-12-29 08:00:00+00', array['Verarbeitung fehlgeschlagen: Speicher voll'], now() - interval '1 hour')`;
+    expect(await open()).toHaveLength(1);
+    await deliver({ subject: "Lang", messageId, date: new Date("2026-12-29T08:00:00Z"), attachments: [{ filename: "lang.pdf", content: pdf("lang") }] });
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ documents: 1 });
+    expect(await sql`select length(message_id) as zeichen from inbox_messages order by created_at`).toEqual([{ zeichen: 984 }, { zeichen: 983 }]);
+    expect(await open()).toEqual([]);
+  });
+
+  it("zeigt mit dem Filter keine gescheiterte Mail, die Haben inzwischen nachgeholt hat", async () => {
+    const mail = { subject: "Nachgeholt", messageId: "<nachgeholt@funknetz.example>", attachments: [{ filename: "kaputt.pdf", content: pdf("nachgeholt") }] };
+    await sql`alter table documents add constraint test_kaputt check (filename <> 'kaputt.pdf')`;
+    try {
+      await deliver(mail);
+      await inbox.fetchInbox(actor);
+    } finally {
+      await sql`alter table documents drop constraint test_kaputt`;
+    }
+    expect((await protokoll.inboxLog({ skipped: true, limit: 10 })).total).toBe(1);
+    await deliver(mail);
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ documents: 1 });
+    expect((await protokoll.inboxLog({ limit: 10 })).total).toBe(2);
+    expect(await protokoll.inboxLog({ skipped: true, limit: 10 })).toMatchObject({ mails: [], total: 0 });
+  });
+
   it("zählt über der Grenze der Belegseite weiter", async () => {
     await sql`insert into inbox_messages (message_id, sender, subject, skipped)
       select '<' || n || '@x.example>', 'a@x.example', '', array['x.pdf: kaputt'] from generate_series(1, 501) n`;
     const { mails, total } = await protokoll.openSkippedMails();
     expect([mails.length, total]).toEqual([500, 501]);
+  });
+
+  it("lässt den Hinweis auf eine gescheiterte Rechnung stehen, wenn unter ihrer Message-ID eine andere Mail kommt", async () => {
+    const messageId = "<rechnung-4711@funknetz.example>";
+    await sql`insert into inbox_messages (message_id, sender, subject, skipped, created_at)
+      values (${messageId}, 'rechnung@funknetz.example', 'Ihre Rechnung 4711', array['Verarbeitung fehlgeschlagen: Speicher voll'], now() - interval '1 hour')`;
+    await deliver({ from: "fremd@example.com", subject: "Hallo", messageId, attachments: [{ filename: "werbung.pdf", content: pdf("werbung") }] });
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ documents: 1 });
+    expect((await open()).map((mail) => mail.subject)).toEqual(["Ihre Rechnung 4711"]);
+  });
+
+  it("begrenzt je Mail Zahl und Länge der Gründe, auch bei früher gespeicherten", async () => {
+    const attachments = Array.from({ length: 60 }, (_, n) => ({ filename: `${n}${"a".repeat(2000)}.pdf`, content: Buffer.from("x") }));
+    await deliver({ subject: "Viele", attachments });
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 1, skipped: 60 });
+    const [mail] = await open();
+    expect([mail!.skipped.length, mail!.skipped.at(-1)]).toEqual([50, "und 11 weitere Anhänge"]);
+    expect(mail!.skipped[0]).toMatch(/^0a{199}: Erlaubt sind PDF/);
+
+    await leeren(sql)`truncate inbox_dismissals, inbox_messages cascade`;
+    await sql`insert into inbox_messages (message_id, sender, subject, skipped)
+      select '<alt@x.example>', 'a@x.example', 'Alt', array_agg(n || repeat('b', 5000) order by n) from generate_series(1, 900) n`;
+    const [old] = await open();
+    expect([old!.skipped.length, Math.max(...old!.skipped.map((reason) => reason.length)), old!.skipped[1]!.slice(0, 2)]).toEqual([50, 1000, "2b"]);
+    expect((await protokoll.inboxLog({ limit: 10 })).mails[0]!.skipped).toEqual(old!.skipped);
   });
 
   it("nennt die Zahl der Mails ohne möglichen Beleg auch nach dem stündlichen Abruf", async () => {

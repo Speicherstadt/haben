@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDateTime } from "../lib/format.ts";
 import { inboxMailStatus } from "../lib/inbox-mail-status.ts";
 import { useAction } from "../lib/use-action.ts";
@@ -49,12 +49,17 @@ export function InboxLog({ log, skipped }: { log: Log; skipped: boolean }) {
   const { busy, notice, run } = useAction();
   const [{ mails, hasMore, total }, setShown] = useState(log);
   // Nach einem Abruf oder einem Wechsel des Filters liefert die Seite den Anfang neu; er ersetzt das Nachgeladene
-  useEffect(() => setShown(log), [log]);
+  const current = useRef(log);
+  useEffect(() => {
+    current.current = log;
+    setShown(log);
+  }, [log]);
   if (total === 0 && !skipped) return null;
   const onMore = () =>
     run(async () => {
       const page = await load({ data: { skipped, before: mails.at(-1)?.id } });
-      setShown({ ...page, mails: [...mails, ...page.mails] });
+      // Inzwischen steht ein anderer Filter oder ein neuer Abruf da: Die Seite gehört nicht mehr dazu
+      if (current.current === log) setShown({ ...page, mails: [...mails, ...page.mails] });
     });
   return (
     <section className="card" aria-labelledby="inbox-mails">

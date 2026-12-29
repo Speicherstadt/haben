@@ -69,6 +69,21 @@ describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => 
     const all = JSON.stringify([summary, await sql`select * from inbox_settings`, await sql`select * from audit_log`]);
     for (const value of Object.values(config)) expect(all).not.toContain(value);
   });
+  it("nennt nach dem stündlichen Abruf, wie viele Mails ungelesen liegen blieben (#4424)", async () => {
+    inbox.setInboxConnectorForTests(async () => ({
+      unseen: async () => [1, 2],
+      envelopes: async function* () {
+        for (const uid of [1, 2]) yield { uid, sender: "news@example.com", receiptAttachment: false };
+      },
+      source: async () => Promise.reject(new Error("Mail ohne Beleg geladen")),
+      markSeen: async () => {},
+      move: async () => {},
+      remove: async () => {},
+      close: async () => {},
+    }));
+    expect(await inbox.runDueInboxFetch()).toMatchObject({ messages: 0, withoutReceipt: 2 });
+    expect((await inbox.inboxSummary()).settings).toMatchObject({ managed: true, lastWithoutReceipt: 2, lastRejected: 0 });
+  });
   it("schützt den Zugang und den festen Ordner, lässt die Abrufregeln ändern", async () => {
     const saved = { transport: "instance" as const, username: "", afterFetch: "move" as const, archiveFolder: "Erledigt", enabled: false };
     await expect(inbox.saveInboxSettings(actor, { ...saved, archiveFolder: config.folder })).rejects.toThrow("Zielordner");

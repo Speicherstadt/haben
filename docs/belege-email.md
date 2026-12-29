@@ -39,7 +39,10 @@ Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit *
 - **Abruf:** stündlich, solange **Stündlich abrufen** an ist, oder sofort mit **Jetzt abrufen**, je Lauf höchstens 50 Mails je Ordner.
 - **Anhänge:** Haben holt jede ungelesene Mail mit möglichem Beleg. Die Anhänge werden Belege wie beim Hochladen, mit Absender und Betreff als Notiz.
 - **Ausgelassen:** Eingebettete Bilder wie Logos lässt es aus, ebenso Signaturen, Termine und Visitenkarten.
-- **Übersprungen:** Beschädigte Dateien, Dateien wie Word oder ZIP und Mails über 60 MB übernimmt es nicht und [meldet sie auf der Belegseite](#übersprungene-anhänge).
+- **Übersprungen:** Hat eine Mail einen möglichen Beleg, [meldet Haben auf der Belegseite](#übersprungene-anhänge), was es daraus nicht übernehmen kann:
+    - leere Dateien, Dateien über 20 MB und andere als die [erlaubten Formate](belege-hochladen.md#formate-und-doppelte-dateien), etwa Word oder ZIP,
+    - die ganze Mail, wenn sie größer als 60 MB ist oder die Verarbeitung scheitert.
+    - Ob sich ein PDF öffnen lässt, prüft Haben dabei nicht: Ein beschädigtes kann als Beleg ankommen.
 - **Mails ohne möglichen Beleg** bleiben ungelesen und unverändert im Postfach, auch von freigegebenen Absendern.
     - Das sind Mails ohne Anhang oder nur mit eingebetteten Bildern, Office-Dokumenten, Archiven wie ZIP, Kalendereinträgen oder Signaturen.
     - Haben erkennt das am Aufbau der Mail, ohne sie zu laden. Ihre Zahl beim letzten Abruf steht in den Einstellungen unter **Abruf**; sie zählen nicht zu den 50 je Lauf.
@@ -56,9 +59,9 @@ Konnte Haben einen Anhang oder eine ganze Mail nicht übernehmen, steht sie unte
 
 1. Sieh in der Mail nach, ob eine Rechnung fehlt. Je nach Einstellung liegt sie noch im Ordner oder schon im Zielordner.
 2. Lade die Datei selbst hoch oder lass sie dir neu schicken.
-3. Klick auf **Abhaken**. Wer wann abgehakt hat, steht im Änderungsprotokoll.
+3. Klick auf **Abhaken**. Wer wann abgehakt hat, steht im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll).
 
-Alle abgerufenen Mails stehen unter **Einstellungen › E-Mail › Abgerufene Mails**, auch abgehakte. **Mit Übersprungenem** zeigt nur die, bei denen etwas fehlt.
+Alle abgerufenen Mails stehen im Abrufprotokoll unter **Einstellungen › E-Mail › Abgerufene Mails**, auch abgehakte. **Mit Übersprungenem** zeigt nur die, bei denen etwas fehlt.
 
 ## Hauptpostfach anbinden
 
