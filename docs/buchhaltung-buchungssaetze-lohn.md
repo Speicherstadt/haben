@@ -59,7 +59,7 @@ Beispiel Gesellschafter-Geschäftsführerin mit 5.500,00 € Barlohn und Dienstw
 | 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | | 420,17 |
 | 1776 Umsatzsteuer 19 % | | 79,83 |
 
-In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und Gehälter (`staff.salaries.inKind`), der Erlös auf den Sachbezug aus Kfz-Gestellung unter den sonstigen Erträgen (`otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`). Die Konten für den Sachbezug führt kein Nebenbuch.
+In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und Gehälter (`staff.salaries.inKind`), der Erlös auf den Sachbezug aus Kfz-Gestellung unter den sonstigen Erträgen (`otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`).
 
 ## Storno und Zahlung
 
