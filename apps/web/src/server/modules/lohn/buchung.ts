@@ -6,7 +6,7 @@ import { openBooks, post } from "../buchhaltung/index.ts";
 import { LohnError } from "./employees.ts";
 
 /*
- * Buchung der Lohnabrechnung (docs/lohn-plan.md, PR 4): Beim Festschreiben bucht Haben in derselben Transaktion Aufwand an
+ * Buchung der Lohnabrechnung (docs/lohn-buchung.md): Beim Festschreiben bucht Haben in derselben Transaktion Aufwand an
  * Verbindlichkeiten (lohnBuchung in @haben/core), beim Storno die Gegenbuchung. Bezahlt werden die Verbindlichkeiten im
  * Bankabgleich. Lässt sich eine Abrechnung nicht buchen, wird sie nicht festgeschrieben.
  *
@@ -63,13 +63,20 @@ export async function bucheStorno(tx: Tx, p: Abrechnung, stornoTag: string): Pro
   });
 }
 
-/** Je Abrechnung, ob sie gebucht ist; für festgeschriebene ohne Buchung bietet die Seite „Buchen“ an */
-export async function gebuchteAbrechnungen(ids: string[], q: Db | Tx = db): Promise<Set<string>> {
+/** Je Abrechnung, ob sie gebucht ist (auf Wunsch nur im genannten Kontenrahmen); ohne Buchung bietet die Seite „Buchen“ an */
+export async function gebuchteAbrechnungen(ids: string[], q: Db | Tx = db, kontenrahmen?: Kontenrahmen): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await q
     .select({ id: schema.journalEntries.sourceId })
     .from(schema.journalEntries)
-    .where(and(eq(schema.journalEntries.sourceType, "lohn"), inArray(schema.journalEntries.sourceId, ids), isNull(schema.journalEntries.reversesId)));
+    .where(
+      and(
+        eq(schema.journalEntries.sourceType, "lohn"),
+        inArray(schema.journalEntries.sourceId, ids),
+        isNull(schema.journalEntries.reversesId),
+        kontenrahmen && eq(schema.journalEntries.kontenrahmen, kontenrahmen),
+      ),
+    );
   return new Set(rows.map((r) => r.id));
 }
 

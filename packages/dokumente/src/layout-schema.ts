@@ -1,5 +1,6 @@
 import type { LayoutDocumentType } from "@haben/core";
 import { z } from "zod";
+import { laufendBlock, totalsBlock } from "./layout-schema-summen.ts";
 import { absender, blocks, flag, row, runs, text } from "./layout-schema-text.ts";
 
 /*
@@ -8,7 +9,8 @@ import { absender, blocks, flag, row, runs, text } from "./layout-schema-text.ts
  * - Jedes Feld, das die Daten tragen, steht hier (layout-schema.test.ts scheitert sonst).
  * - Felder kommen nur dazu. Wegfallen, umbenennen oder den Typ wechseln darf keines, solange die Version gilt; der
  *   eingefrorene Stand liegt in layout-schema.v1.json. Ein unvermeidbarer Bruch wird eine neue Version mit Adapter.
- * - Alles ist fertig formatierter Text: Beträge, Daten und Mengen setzt Haben, die Vorlage rechnet nichts.
+ * - Alles ist fertig formatierter Text: Beträge, Daten und Mengen setzt Haben, die Vorlage rechnet nichts. Nur totalAmount
+ *   ist eine Zahl, für eigene QR-Codes und Links (#1912).
  */
 
 /** Version des Feldvertrags; ein eigenes Layout merkt sich, für welche es geschrieben ist */
@@ -30,13 +32,25 @@ const common = {
         group: z
           .enum(["kerndaten", "referenz"])
           .describe(
-            "„kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (unser Auftrag, Lieferschein, Leitweg-ID …), die ein Layout gesondert setzen kann",
+            "„kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (Vertrag, Projekt, unser Auftrag, Lieferschein, Wareneingang, Ausschreibung, Abrechnungsobjekt, Buchungsreferenz, Leitweg-ID …), die ein Layout gesondert setzen kann",
           ),
       }),
     )
     .describe("Angaben rechts neben der Anschrift: Nummer, Datum, Leistungsdatum, Kundennummer, Referenzen"),
   payment: text("Satz zur Zahlung, etwa Fälligkeit, Skonto oder Lastschrift").nullable(),
   qr: text("GiroCode als SVG; null oder fehlt, wenn keiner gedruckt wird").nullable().optional(),
+  paymentLink: text("Zahlungslink aus den Firmendaten mit eingesetztem Betrag, etwa für link(); null oder fehlt, wenn keiner gedruckt wird")
+    .nullable()
+    .optional(),
+  paymentLinkQr: text("Zahlungslink als QR-Code (SVG); null oder fehlt wie paymentLink").nullable().optional(),
+  paymentLinkLabel: text("Beschriftung zum Zahlungslink, z. B. „Bezahlen per PayPal“; null oder fehlt ohne Zahlungslink").nullable().optional(),
+  totalAmount: z
+    .number()
+    .int()
+    .optional()
+    .describe(
+      "Gesamtbetrag als Zahl in Cent der Währung des Belegs, wie totals.gross.value bzw. auf der Mahnung total.value: 123450 für 1.234,50 €; fehlt auf dem Lieferschein",
+    ),
   footer: z
     .array(z.array(z.string()))
     .describe("Spalten der Fußzeile, je Spalte die Zeilen als Text; eine leere Zeile der eigenen Fußzeile ist ein leerer Text und bleibt als Abstand stehen"),
@@ -95,7 +109,9 @@ const common = {
       options: z
         .record(z.string(), z.string())
         .optional()
-        .describe("Optionen eines eingebauten Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; leer bei eigenen Layouts"),
+        .describe(
+          "Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe `<haben-layout>`, leer ohne",
+        ),
     })
     .describe("Einstellungen der Gestaltung"),
   font: z
@@ -105,9 +121,13 @@ const common = {
   background: text("PNG/JPEG-Dateiname neben der Vorlage; PDF-Briefpapier wird nach Typst unterlegt").optional(),
   draft: text("Vermerk über jeder Seite, wenn es ein Entwurf ist, z. B. „ENTWURF“; fehlt sonst").optional(),
   qrPlaceholder: text("Entwurf: Text im Platzhalter an der Stelle des GiroCodes; null ohne GiroCode").nullable().optional(),
+  paymentLinkPlaceholder: text("Entwurf: Text im Platzhalter an der Stelle des QR-Codes zum Zahlungslink; null ohne").nullable().optional(),
 };
 
 const line = z.strictObject({
+  image: text(
+    "Angebot: Dateiname des Artikelbilds neben der Vorlage, z. B. position-1.png; PNG oder JPEG, je Seite höchstens 800 Pixel, auch im Hochformat. Fehlt ohne Bild und auf allen anderen Belegen",
+  ).optional(),
   heading: text(
     "Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne",
   ).optional(),
@@ -151,23 +171,6 @@ const lieferanschrift = z
   .optional()
   .describe("Lieferanschrift, wenn sie von der des Empfängers abweicht, sonst null oder fehlt; steht auch als Zeile in meta (Gruppe „referenz“)");
 
-const totalsBlock = z
-  .strictObject({
-    rows: z.array(row).describe("Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz"),
-    gross: row.describe("Gesamtbetrag"),
-    included: z
-      .strictObject({ label: text("Überschrift, z. B. „darin enthalten“"), rows: z.array(row).describe("Enthaltenes Netto und Umsatzsteuer je Satz") })
-      .nullable()
-      .optional()
-      .describe("Bruttopreise: enthaltenes Netto und Umsatzsteuer je Satz; null bei Nettopreisen"),
-    euroTax: z
-      .strictObject({ label: text("Überschrift mit dem Kurs"), rows: z.array(row).describe("Umsatzsteuer in Euro je Satz, bei mehreren Sätzen auch gesamt") })
-      .nullable()
-      .optional()
-      .describe("Fremdwährung: Umsatzsteuer in Euro (§ 14 Abs. 4 Nr. 8 UStG); null in Euro"),
-  })
-  .describe("Summenblock");
-
 /** Daten für templates/rechnung.typ: Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein */
 export const belegDatenSchema = z
   .strictObject({
@@ -195,7 +198,8 @@ export const belegDatenSchema = z
     itemNumbers: flag("Spalte Artikelnummer zeigen"),
     hideVatColumn: flag("Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein").optional(),
     lines: z.array(line).describe("Positionen"),
-    totals: totalsBlock.nullable().describe("Summenblock; null auf dem Lieferschein"),
+    totals: totalsBlock.nullable().describe("Summenblock; null auf dem Lieferschein und beim Angebot nur mit laufenden Positionen"),
+    recurring: laufendBlock,
     taxNote: text(
       "Feste Hinweise unter den Summen: ohne Steuerausweis (etwa Kleinunternehmer, Reverse Charge), zur Aufbewahrung privater Grundstücksleistungen und zum Anteil der Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); null ohne",
     ).nullable(),
@@ -241,7 +245,7 @@ export const mahnungDatenSchema = z
     introBlocks: blocks.describe("Einleitung in Absätzen und Listen"),
     invoices: z
       .array(z.strictObject({ number: text("Rechnungsnummer"), date: text("Rechnungsdatum"), due: text("Fällig seit"), open: text("Offener Betrag") }))
-      .describe("Gemahnte Rechnungen"),
+      .describe("Gemahnte Rechnungen; bei einer Ratenzahlung je fehlender Rate eine Zeile, die Rate steht hinter der Rechnungsnummer"),
     invoiceLabels: z
       .strictObject({ number: text("Rechnung oder Gutschrift"), date: text("Rechnungsdatum oder Gutschriftdatum") })
       .optional()
@@ -276,13 +280,13 @@ export const mahnungDatenSchema = z
     claimDetails: z
       .strictObject({
         originalAmount: text("Bruttobetrag der gemahnten Rechnung; null, wenn der Aufrufer ihn nicht liefert").nullable(),
-        openAmount: text("Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich"),
+        openAmount: text("Aktueller offener Betrag nach Zahlungen, Korrekturen und sonstigem Ausgleich, bei einer Ratenzahlung nur die fehlenden Raten"),
         fee: text("Angesetzte Mahngebühr nach Anrechnung auf die Pauschale; null ohne").nullable(),
         flatFee: text("Angesetzte Verzugspauschale; null ohne").nullable(),
         interest: text("Berechnete Verzugszinsen; null ohne").nullable(),
         interestRate: text("Jährlicher Zinssatz mit Prozentzeichen; null ohne Zinsen").nullable(),
-        interestDays: text("Anzahl der Zinstage"),
-        invoiceDueDate: text("Fälligkeit der Rechnung"),
+        interestDays: text("Anzahl der Zinstage, bei einer Ratenzahlung die der ersten fehlenden Rate"),
+        invoiceDueDate: text("Fälligkeit der Rechnung, bei einer Ratenzahlung der ersten fehlenden Rate"),
         calculatedOn: text("Datum der Mahnung und Zinsberechnung"),
       })
       .optional()
@@ -366,6 +370,7 @@ export const LAYOUT_GESTALTUNG = {
   logoMitte: { label: "Stelle des Logos „Mitte“", felder: "look.logoPosition", belege: ALLE_BELEGE },
   foldMarks: { label: "Falz- und Lochmarken", felder: "look.foldMarks", belege: ALLE_BELEGE },
   giroCode: { label: "GiroCode", felder: "qr", belege: ["rechnung", "mahnung"] },
+  paymentLink: { label: "Zahlungslink", felder: "paymentLink|paymentLinkQr", belege: ["rechnung", "mahnung"] },
   itemNumber: { label: "Artikelnummer", felder: "itemNumbers", belege: ["rechnung", "angebot", "auftragsbestaetigung", "lieferschein"] },
   vatColumn: { label: "Spalte USt je Position", felder: "hideVatColumn", belege: ["rechnung", "angebot", "auftragsbestaetigung"] },
   background: { label: "Briefpapier", felder: "background", belege: ALLE_BELEGE },

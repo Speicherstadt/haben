@@ -4,7 +4,7 @@ import { gehe } from "./warten.ts";
 import { optionList } from "./pick-option.ts";
 
 /*
- * Anzeige nach Rechtsform im Einzelunternehmen aus dem Grundbestand: nichts, was es nur in GmbH und UG gibt (docs/einrichtung.md,
+ * Anzeige nach Rechtsform im Einzelunternehmen aus dem Grundbestand: nichts, was es nur in GmbH und UG gibt (docs/einrichtung-rechtsform.md,
  * Abschnitt Rechtsform). Das Gegenstück für die GmbH steht in gmbh-abschluss.spec.ts.
  */
 

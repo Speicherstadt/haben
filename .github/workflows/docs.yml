@@ -1,4 +1,4 @@
-# Baut docs/ mit Zensical und veröffentlicht sie auf GitHub Pages:
+# Baut docs/ mit Astro Starlight (website/) und veröffentlicht sie auf GitHub Pages:
 # https://haben.app/
 # Die eigene Domain steht unter Settings → Pages → Custom domain; ihr DNS liegt bei Cloudflare
 # (A/AAAA auf GitHub Pages, www als CNAME auf speicherstadt.github.io, ohne Cloudflare-Proxy, damit
@@ -14,29 +14,15 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
-      - 'mkdocs.yml'
-      - 'overrides/**'
-      - 'requirements-docs.txt'
-      - 'scripts/doku-aenderungsdatum/**'
-      - 'scripts/doku-hinweise/**'
-      - 'scripts/doku-kurzlinks/**'
-      - 'scripts/doku-listen/**'
-      - 'scripts/doku-llms/**'
-      - 'scripts/doku-startseite/**'
+      - 'website/**'
       - '.github/workflows/docs.yml'
+      # Die Version im Kopf der Website
+      - 'package.json'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'docs/**'
-      - 'mkdocs.yml'
-      - 'overrides/**'
-      - 'requirements-docs.txt'
-      - 'scripts/doku-aenderungsdatum/**'
-      - 'scripts/doku-hinweise/**'
-      - 'scripts/doku-kurzlinks/**'
-      - 'scripts/doku-listen/**'
-      - 'scripts/doku-llms/**'
-      - 'scripts/doku-startseite/**'
+      - 'website/**'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -55,7 +41,7 @@ jobs:
     permissions:
       contents: read
       pages: write
-    # Adresse der Doku aus der Repo-Variable DOKU_URL (mkdocs.yml: site_url); nicht gesetzt ist sie leer, dann gilt die Vorgabe
+    # Adresse der Doku aus der Repo-Variable DOKU_URL (website/src/site.ts); nicht gesetzt ist sie leer, dann gilt die Vorgabe
     env:
       DOKU_URL: ${{ vars.DOKU_URL || 'https://haben.app/' }}
     steps:
@@ -69,68 +55,33 @@ jobs:
         with:
           # Ganze Historie: das Änderungsdatum unter jeder Seite kommt aus dem letzten Commit ihrer Datei
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          python-version: '3.15'
-          cache: pip
-          cache-dependency-path: requirements-docs.txt
-      - run: pip install -r requirements-docs.txt
-      - run: python -m unittest discover -s scripts/doku-aenderungsdatum
-      - run: python -m unittest discover -s scripts/doku-hinweise
-      - run: python -m unittest discover -s scripts/doku-kurzlinks
-      - run: python -m unittest discover -s scripts/doku-listen
-      - run: python -m unittest discover -s scripts/doku-llms
-      - run: python -m unittest discover -s scripts/doku-startseite
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+        working-directory: website
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
         with:
           enablement: true
-      - run: zensical build --strict
-      # Liste ohne Leerzeile davor: Punkte im Fließtext eines Absatzes, das meldet der Build nicht (scripts/doku-listen)
-      - run: python scripts/doku-listen/haben_doku_listen.py site
-      # Adressen mit Schrägstrich: haben.app/api/ führt auf api.html, statt 404 (scripts/doku-kurzlinks)
-      - run: python scripts/doku-kurzlinks/haben_doku_kurzlinks.py site
-      - run: grep -q 'url=../api.html' site/api/index.html
-      # Startseite als https://haben.app/, nicht index.html: Canonical, og:url, Sitemap ohne Seiten mit noindex (scripts/doku-startseite)
-      - run: python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"
-      - run: grep -qF "<link rel=\"canonical\" href=\"$DOKU_URL\">" site/index.html
-      - run: "! grep -qF \"${DOKU_URL}index.html\" site/index.html site/sitemap.xml"
-      - run: "! grep -qE '/(gehostet-agb|gehostet-avv)\\.html<' site/sitemap.xml"
-      # Ohne git-Historie fehlt das Datum, ohne dass der Build scheitert; hier fällt es auf
-      - run: grep -q 'class="aenderungsdatum"' site/index.html
-      # Das Datum gehört nicht in den Suchindex, sonst findet die Suche nach „Update“ jede Seite
-      - run: "! grep -q 'Letztes Update' site/search.json"
-      # Jeder Hinweis im GitHub-Stil ist ein Kasten; ein Absatz, der mit dem Marker beginnt, hieße, pymdownx.quotes
-      # fehlt. Nur am Anfang eines Absatzes: als Code (`> [!NOTE]` in entwicklung.md) darf der Marker stehen
-      - run: "! grep -rlE '<p>\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\]' site --include='*.html'"
-      # Suchmaschinen: jede Seite mit eigener Beschreibung im Front Matter (sonst stünde überall
-      # site_description), Open Graph auf jeder Seite, strukturierte Daten auf der Startseite,
-      # noindex nur auf der 404-Seite und den Seiten mit weiterleitung: im Front Matter (overrides/main.html) und robots.txt mit der Sitemap
-      - run: test -z "$(grep -L '^description:' docs/*.md)"
-      - run: test -z "$(grep -L 'property="og:image"' site/*.html)"
-      - run: grep -q 'application/ld+json' site/index.html
-      - run: test "$(grep -l 'name="robots" content="noindex"' site/*.html | sort | tr '\n' ' ')" = "$( (echo site/404.html; grep -l '^weiterleitung:' docs/*.md | sed 's|^docs/\(.*\)\.md$|site/\1.html|') | sort | tr '\n' ' ')"
-      # Alte Adressen der AGB und der Auftragsverarbeitung führen auf haben.cloud (docs/gehostet-agb.md, gehostet-avv.md)
-      - run: grep -qF 'content="0; url=https://haben.cloud/agb/"' site/gehostet-agb.html
-      - run: grep -qF 'content="0; url=https://haben.cloud/avv/"' site/gehostet-avv.html
-      - run: "grep -qxF \"Sitemap: ${DOKU_URL}sitemap.xml\" site/robots.txt"
-      # Sprachmodelle und Agenten: llms.txt und jede Seite ohne noindex auch als Markdown, im Kopf verlinkt (scripts/doku-llms)
-      - run: python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"
-      - run: |
-          grep -qF "](${DOKU_URL}rechnungen.md): " site/llms.txt
-      - run: grep -qF "<link rel=\"alternate\" type=\"text/markdown\" href=\"${DOKU_URL}rechnungen.md\">" site/rechnungen.html
-      - run: test "$(ls site/*.md site/adr/*.md | wc -l)" = "$(grep -L 'name="robots" content="noindex"' site/*.html site/adr/*.html | wc -l)"
-      - run: |
-          grep -qx 'Content-Signal: search=yes, ai-input=yes, ai-train=yes' site/robots.txt
-      # Datenschutz: Schriften kommen von haben.app selbst (privacy-Plugin), nicht von Google Fonts;
-      # Impressum und Datenschutzerklärung stehen im Fuß jeder Seite (copyright in mkdocs.yml)
-      - run: "! grep -rlE '//fonts\\.(googleapis|gstatic)\\.com' site --include='*.html'"
-      - run: test -z "$(grep -L 'speicherstadt.org/datenschutz/' site/*.html site/adr/*.html)"
-      - run: test -z "$(grep -L 'teufel-it.de/de/impressum/' site/*.html site/adr/*.html)"
+      # Bricht ab bei fehlender description:, unbekanntem Kasten-Typ oder Symbol. Das Token liest nur Sterne und Forks
+      # für den Kopf der Seiten
+      - run: bun run build
+        working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # Erst nach dem Build: Er erzeugt die Typen der Sammlungen (website/.astro/)
+      - run: bun run typecheck
+        working-directory: website
+      # Kaputte Links und Anker, Punkte im Fließtext, stehengebliebene Markdown-Zeichen, Suchmaschinen- und
+      # llms-Angaben, Änderungsdatum, keine Dateien von fremden Servern, Impressum und Datenschutz auf jeder Seite
+      # (website/scripts/check-dist.ts und check.ts des Pakets)
+      - run: bun run check:dist
+        working-directory: website
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
-          path: site
+          path: website/dist
 
   deploy:
     if: github.event_name != 'pull_request'

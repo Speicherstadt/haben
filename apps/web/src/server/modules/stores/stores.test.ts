@@ -138,6 +138,9 @@ describe.skipIf(!testDatabaseUrl)("Finanzberichte der App-Stores (Postgres)", ()
     // Juni ist älter als drei Monate und bleibt ohne Bericht; August und Oktober werden weiter gefragt
     const [connection] = await sql`select to_char(fetch_from, 'YYYY-MM-DD') as f from store_connections where store = 'appstore'`;
     expect(connection!.f).toBe("2026-08-01");
+    // Lückenlos abgedeckt ist, was vor dem nächsten offenen Monat liegt (BWA, #2096)
+    const abgedeckt = async () => (await sql`select to_char(covered_to, 'YYYY-MM-DD') as c from store_connections where store = 'appstore'`)[0]!.c;
+    expect(await abgedeckt()).toBe("2026-07-31");
 
     fake.apple.set("2027-01", new Uint8Array([0x1f, 0x8b, 10]));
     fake.appleCalls.length = 0;
@@ -148,6 +151,8 @@ describe.skipIf(!testDatabaseUrl)("Finanzberichte der App-Stores (Postgres)", ()
     // Oktober 2026: Das Archiv führt den Bericht im Kalenderjahr, nicht in Apples Fiskaljahr 2027
     expect(archived!.year).toBe(2026);
     expect(archived!.mime_type).toBe("application/gzip");
+    // Der August bleibt offen, der Stand rückt nicht vor
+    expect(await abgedeckt()).toBe("2026-07-31");
   });
 
   it("vermerkt Fehler am Zugang; der automatische Abruf wartet danach einen Tag", async () => {
@@ -162,6 +167,21 @@ describe.skipIf(!testDatabaseUrl)("Finanzberichte der App-Stores (Postgres)", ()
     const later = await stores.runDueStoreSyncs(new Date("2026-11-12T20:00:00Z"));
     expect(later.synced).toBe(0);
     fake.googleFails = false;
+  });
+
+  it("neues Speichern nach einem Fehler: der gescheiterte Anlauf zählt nicht als Abruf, wie bei Stripe und PayPal (#2096)", async () => {
+    // Der Zeitplan hat last_sync_at auch beim Fehler gesetzt; ohne Fehler sähe der Anlauf wie ein gelungener Abruf aus
+    const stand = async (store: string) =>
+      (await sql`select (last_sync_at at time zone 'UTC')::text as zuletzt, last_error as fehler from store_connections where store = ${store}`)[0];
+    const vorher = await stand("googleplay");
+    expect(vorher).toEqual({ zuletzt: "2026-11-12 08:00:00", fehler: expect.stringContaining("Zugriff abgelehnt") });
+    await stores.saveStoreConnection(actor, { store: "googleplay", bucket: "gs://pubsite_prod_rev_0123/", fetchFrom: "2026-09" });
+    expect(await stand("googleplay")).toEqual({ zuletzt: null, fehler: null });
+    // Ein gelungener Abruf bleibt beim Speichern stehen
+    const apple = await stand("appstore");
+    expect(apple).toEqual({ zuletzt: expect.any(String), fehler: null });
+    await stores.saveStoreConnection(actor, { store: "appstore", issuerId: ISSUER, keyId: "2X9R4HXF34", vendorNumber: "85012345", fetchFrom: "2026-06" });
+    expect(await stand("appstore")).toEqual(apple);
   });
 
   it("protokolliert den automatischen Abruf unter system:storeabruf", async () => {
@@ -184,5 +204,51 @@ describe.skipIf(!testDatabaseUrl)("Finanzberichte der App-Stores (Postgres)", ()
     expect((await stores.runDueStoreSyncs(faellig)).synced).toBe(0);
     await sql`update bank_accounts set closed_on = null where provider = 'appstore'`;
     expect((await stores.runDueStoreSyncs(faellig)).synced).toBe(1);
+  });
+
+  it("App Store: als abgedeckt gilt nur, was lückenlos an den Stand anschließt; ein später gewählter erster Monat lässt eine Lücke (#2096)", async () => {
+    await stores.deleteStoreConnection(actor, "appstore");
+    const zugang = { store: "appstore" as const, issuerId: ISSUER, keyId: "2X9R4HXF34", vendorNumber: "85012345" };
+    const abgedeckt = async () => (await sql`select to_char(covered_to, 'YYYY-MM-DD') as c from store_connections where store = 'appstore'`)[0]!.c;
+    const heute = new Date("2027-01-10T10:00:00Z");
+
+    // Juli, September und Oktober haben Berichte, der August ist älter als drei Monate und gilt als ohne Verkäufe, der November fehlt noch
+    await stores.saveStoreConnection(actor, { ...zugang, privateKey: p8, fetchFrom: "2026-07" });
+    await stores.syncStore(actor, "appstore", heute);
+    expect(await abgedeckt()).toBe("2026-10-31");
+
+    // Dezember als neuer erster Monat überspringt den November, obwohl dort ein Bericht fehlt: Die Lücke bleibt
+    fake.apple.set("2027-03", new Uint8Array([0x1f, 0x8b, 12]));
+    await stores.saveStoreConnection(actor, { ...zugang, fetchFrom: "2026-12" });
+    await stores.syncStore(actor, "appstore", heute);
+    expect((await sql`select to_char(fetch_from, 'YYYY-MM-DD') as f from store_connections where store = 'appstore'`)[0]!.f).toBe("2027-01-01");
+    expect(await abgedeckt()).toBe("2026-10-31");
+
+    // Wieder ab November gewählt: Der Abruf wartet auf den Bericht, dann schließt er an
+    await stores.saveStoreConnection(actor, { ...zugang, fetchFrom: "2026-11" });
+    await stores.syncStore(actor, "appstore", heute);
+    expect(await abgedeckt()).toBe("2026-10-31");
+    fake.apple.set("2027-02", new Uint8Array([0x1f, 0x8b, 13]));
+    await stores.syncStore(actor, "appstore", heute);
+    expect(await abgedeckt()).toBe("2026-12-31");
+
+    // Ein anderer Account (andere Vendor-Nummer) erbt den Stand nicht, wie bei Stripe und PayPal ein anderes Konto
+    await stores.saveStoreConnection(actor, { ...zugang, vendorNumber: "85099999", fetchFrom: "2026-11" });
+    expect(await abgedeckt()).toBeNull();
+    expect((await sql`select last_sync_at as zuletzt from store_connections where store = 'appstore'`)[0]!.zuletzt).toBeNull();
+  });
+
+  it("App Store: ein früher gewählter erster Monat mit offenem Monat holt covered_to nicht zurück (#2096)", async () => {
+    await stores.deleteStoreConnection(actor, "appstore");
+    const zugang = { store: "appstore" as const, issuerId: ISSUER, keyId: "2X9R4HXF34", vendorNumber: "85012345" };
+    const abgedeckt = async () => (await sql`select to_char(covered_to, 'YYYY-MM-DD') as c from store_connections where store = 'appstore'`)[0]!.c;
+    const heute = new Date("2026-11-10T10:00:00Z");
+    await stores.saveStoreConnection(actor, { ...zugang, privateKey: p8, fetchFrom: "2026-10" });
+    await stores.syncStore(actor, "appstore", heute);
+    expect(await abgedeckt()).toBe("2026-10-31");
+    // Der August hat keinen Bericht und gilt noch nicht als aufgegeben: Der Abruf ab Juli wartet auf ihn, der Stand bleibt
+    await stores.saveStoreConnection(actor, { ...zugang, fetchFrom: "2026-07" });
+    await stores.syncStore(actor, "appstore", heute);
+    expect(await abgedeckt()).toBe("2026-10-31");
   });
 });

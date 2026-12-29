@@ -13,7 +13,7 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 /*
  * Migration „JSON-Typ im Hash“ (#2133, 0358): Einträge von vorher nennen den JSON-Typ von vast_requests.abholung nicht.
  * Die Prüfung vergleicht ihn nur, wenn der maßgebliche Eintrag ihn nennt: kein Fehlalarm auf dem Bestand, und für Zeilen
- * von vor dem Update bleibt der Typ ungeprüft, wie in docs/buchhaltung.md unter „Nicht abgedeckt“. Die Tabelle gab es bis
+ * von vor dem Update bleibt der Typ ungeprüft, wie in docs/buchhaltung-siegel.md unter „Nicht abgedeckt“. Die Tabelle gab es bis
  * 0451 (#2739); der Test migriert deshalb nur bis davor.
  */
 describe.skipIf(!testDatabaseUrl)("Migration: JSON-Typ weggelassener jsonb-Spalten (Postgres)", () => {

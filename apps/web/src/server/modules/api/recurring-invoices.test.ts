@@ -152,12 +152,35 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect(after).toMatchObject({ active: false, mode: "festschreiben", sendByMail: true, priceMode: "brutto", note: "Alte Notiz", contactPersonId: mara });
   });
 
+  it("belegt Bestellung und Vertrag vom Kunden vor, liest und ändert alle Referenzen (#688)", async () => {
+    const kunde = async (name: string, refs: object) => (await (await call(createToken, "POST", "/kontakte", { name, ...refs })).json()).id as string;
+    const rahmen = await kunde("Rahmen GmbH", { buyerOrderReference: "B-RAHMEN", contractReference: "RV-1" });
+    const andere = { projectReference: "P-4711", invoicedObjectIdentifier: "DE0001234567", invoicedObjectScheme: "AVE" };
+    const id = await create({ contactId: rahmen, buyerOrderReference: "Abruf 17", ...andere });
+    const lesen = async () => (await call(readToken, "GET", path(id))).json();
+    expect(await lesen()).toMatchObject({ buyerOrderReference: "Abruf 17", contractReference: "RV-1", tenderReference: "", ...andere });
+    expect((await call(editToken, "PATCH", path(id), { tenderReference: "VG-3" })).status).toBe(200);
+    expect(await lesen()).toMatchObject({ buyerOrderReference: "Abruf 17", contractReference: "RV-1", tenderReference: "VG-3", ...andere });
+    // Mit dem Kunden wechselt seine Vorgabe, die eigene Bestellnummer bleibt
+    expect((await call(editToken, "PATCH", path(id), { contactId: await kunde("Andere GmbH", { contractReference: "RV-2" }) })).status).toBe(200);
+    expect(await lesen()).toMatchObject({ buyerOrderReference: "Abruf 17", contractReference: "RV-2", tenderReference: "VG-3" });
+    expect((await call(editToken, "PATCH", path(id), { invoicedObjectScheme: "Zähler" })).status).toBe(400);
+  });
+
   it("weist contactPersonId ab, statt es still zu übergehen (#3465)", async () => {
     const contactPersonId = await createContactPerson(actor, contactId, { name: "Erika Muster" });
     expect((await call(createToken, "POST", collection, newTemplate({ contactPersonId }))).status).toBe(400);
     const id = await create();
     expect((await call(editToken, "PATCH", path(id), { contactPersonId })).status).toBe(400);
     expect((await rechnungen.getRecurring(id))!.recurring.contactPersonId).toBeNull();
+  });
+
+  it("weist laufzeit ab, statt sie still zu übergehen (#4050)", async () => {
+    const laufzeit = { minTermEnd: "2027-04-30", renewalMonths: 12, noticePeriod: "P3M" };
+    expect((await call(createToken, "POST", collection, newTemplate({ laufzeit }))).status).toBe(400);
+    const id = await create();
+    expect((await call(editToken, "PATCH", path(id), { laufzeit })).status).toBe(400);
+    expect((await rechnungen.getRecurring(id))!.recurring.minTermEnd).toBeNull();
   });
 
   it("ersetzt Positionen, kann das Enddatum entfernen und prüft die Daten gemeinsam", async () => {
@@ -343,6 +366,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     });
     expect(await manual.json()).toMatchObject({ recurringId: null, recurringDate: null });
   });
+
+  it("findet eine zusammengefasste Rechnung unter jeder ihrer Vorlagen (#2462)", async () => {
+    await sql`update recurring_invoices set active = false where active`;
+    const erste = await create({ name: "A" });
+    const weitere = await create({ name: "B" });
+    await sql`update recurring_invoices set active = true where id in ${sql([erste, weitere])}`;
+    expect(await rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    for (const id of [erste, weitere.toUpperCase()]) {
+      const list = await (await call(readToken, "GET", `/rechnungen?recurringId=${id}`)).json();
+      expect(list).toMatchObject({ total: 1, data: [{ recurringId: erste }] });
+    }
+  });
+
   it("beendet eine Vorlage regulär, wenn mit ihrem Enddatum der Kalender endet", async () => {
     // Der Lauf bis 9999 soll nur die beiden Vorlagen dieses Falls bearbeiten.
     await sql`update recurring_invoices set active = false where active`;

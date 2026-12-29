@@ -10,7 +10,7 @@ export const FINALIZE_HINT = "Danach nicht mehr änderbar, Haben vergibt die Num
 /**
  * Erster Satz der Rückfrage beim Festschreiben einer Rechnung. Sagt nichts über Buchung: Nicht jede Rechnung bucht dabei, eine
  * Anzahlungsanforderung bei GmbH und UG etwa nicht (`advanceInvoicePosting` in `advance-invoice.ts`); Nummer, PDF und XML entstehen immer
- * (docs/rechnungen.md, „Was beim Festschreiben passiert“).
+ * (docs/rechnungen-festschreiben.md, „Was beim Festschreiben passiert“).
  */
 export const FINALIZE_DIALOG_TEXT = "Haben vergibt die Nummer und erzeugt PDF und XML.";
 
@@ -103,7 +103,7 @@ export function serviceHintText(state: ServiceHintState, dates: ServiceDates): {
   return { von: satz, bis: satz };
 }
 
-export const ADVANCE_DOCS = "https://haben.app/rechnungen.html#vorauszahlung-auf-normale-rechnungen";
+export const ADVANCE_DOCS = "https://haben.app/rechnungen-abschlaege.html#vorauszahlung-auf-normale-rechnungen";
 
 /** Ein gemeinsamer Hinweis für beide Felder, bei erbrachter Teilleistung je Feld einer */
 export const serviceHintIds = (state: ServiceHintState) =>
@@ -142,8 +142,8 @@ function MitVorauszahlungLink({ text }: { text: string }) {
   );
 }
 
-export const FOREIGN_CURRENCY_DOCS = "https://haben.app/rechnungen.html#rechnungen-in-fremdwährung";
-export const QUOTE_CURRENCY_DOCS = "https://haben.app/angebote.html#angebote-in-fremdwährung";
+export const FOREIGN_CURRENCY_DOCS = "https://haben.app/rechnungen-ausland.html#rechnungen-in-fremdwährung";
+export const QUOTE_CURRENCY_DOCS = "https://haben.app/angebote-positionen.html#angebote-in-fremdwährung";
 
 /** Hinweis bei einer Fremdwährung, drei kurze Sätze; Einzelheiten stehen in der Doku, `id` verbindet ihn mit Währung und Kurs */
 export function ForeignCurrencyHint({ currencyCode, rateInfo, quote = false }: { currencyCode: string; rateInfo: string | null; quote?: boolean }) {

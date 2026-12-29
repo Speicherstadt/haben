@@ -13,7 +13,7 @@ import { dialogZeilen, zahlungsSpalten } from "./-auswertungen-betriebe-ust-zeil
 type Jahr = NonNullable<Awaited<ReturnType<typeof getBetriebeUstZahlungen>>>;
 type Betrieb = Jahr["betriebe"][number];
 
-const DOKU = "https://haben.app/buchhaltung.html#mehrere-betriebe";
+const DOKU = "https://haben.app/buchhaltung-betriebe-steuer.html#zahlungen-ans-finanzamt";
 
 /**
  * Zahlungen ans Finanzamt je Betrieb (#484, Stufe 2b): die Zeilen „gezahlt“ und „erstattet“ der Anlage EÜR je Betrieb, im Vordruck des

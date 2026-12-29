@@ -12,7 +12,7 @@ export const VERALTET_TAGE = 7;
 const DRINGEND_TAGE = 7;
 
 /**
- * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Stripe, PayPal, App Store, Google Play, Etsy Payments, Amazon. Heute aus den Tabellen je Weg zusammengestellt;
+ * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Vivid, Stripe, PayPal, App Store, Google Play, Etsy Payments, Amazon. Heute aus den Tabellen je Weg zusammengestellt;
  * eine gemeinsame Tabelle der Verbindungen (#1729) liefert später dieselben Felder.
  */
 export type KontoZugang = {
@@ -20,7 +20,7 @@ export type KontoZugang = {
   /** Art und ID der Verbindung, damit Karte und Seite Verbindungen sie abrufen oder bearbeiten können */
   art: ZugangArt;
   verbindungId: string;
-  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Stripe“, „PayPal“, „App Store“ */
+  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Vivid“, „Stripe“, „PayPal“, „App Store“ */
   weg: string;
   /** Letzter erfolgreicher Abruf */
   lastSyncAt: string | Date | null;
@@ -41,7 +41,7 @@ export type KontoZugang = {
  * und Google Play (#2900), Etsy Payments und Amazon (#3138). `verbindungId` ist der Store bzw. `etsy` oder `amazon`; einen Abruf am
  * Konto gibt es nicht, nur die Verbindung.
  */
-export type ZugangArt = "enablebanking" | "fints" | "psp" | "store";
+export type ZugangArt = "enablebanking" | "fints" | "vivid" | "psp" | "store";
 
 export type KontoEingabe = {
   id: string;
@@ -89,6 +89,8 @@ export type Kontokarte = {
   einrichten: string | null;
   /** Die Umsätze liefert eine externe Quelle (import_sources) */
   externeQuelle: boolean;
+  /** Im Konto stehen Testdaten des Anbieters (#4175) */
+  testdaten: boolean;
 };
 
 export type Kontenkarten = {
@@ -190,6 +192,8 @@ export function kontenkarten(input: {
   alleKonten?: readonly KontoEingabe[];
   /** Konten mit externer Quelle */
   externe?: readonly string[];
+  /** Konten mit Testdaten */
+  testkonten?: readonly string[];
   jetzt: Date;
 }): Kontenkarten {
   const karten = input.accounts.map((account): Kontokarte => {
@@ -204,6 +208,7 @@ export function kontenkarten(input: {
     const anbieter = account.provider ?? null;
     // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
+    const testdaten = input.testkonten?.includes(account.id) ?? false;
     const externeQuelle = input.externe?.includes(account.id) ?? false;
     return {
       id: account.id,
@@ -221,12 +226,15 @@ export function kontenkarten(input: {
           : "Noch kein Import",
       aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
       vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
-      status: account.closedOn ? null : kartenStatus(zugang, konflikte, stand, input.jetzt),
+      // Testdaten ohne Verbindung veralten nicht: Weder Datei noch Eintrag von Hand gehören dorthin (#4175)
+      status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
-      ohneDatei: anbieter !== null && ohneDateiImport(anbieter),
+      // In ein Konto mit Testdaten kommt keine Datei: Echte Umsätze ließen sich dort nicht mehr trennen (#4175)
+      ohneDatei: testdaten || (anbieter !== null && ohneDateiImport(anbieter)),
       einrichten: externeQuelle ? null : einzurichten(account, input.alleKonten ?? input.accounts, input.zugaenge),
       externeQuelle,
+      testdaten,
     };
   });
   const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));

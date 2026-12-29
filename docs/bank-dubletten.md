@@ -1,0 +1,61 @@
+---
+title: "Doppelte Bankumsätze vermeiden und klären"
+description: >-
+  Wie Haben Dubletten erkennt, was beim Mischen von Datei und Abruf gilt, Saldenprüfung und warum Importe
+  unveränderlich sind.
+---
+
+# Was beim Import passiert
+
+Hier steht, was Haben mit den Umsätzen aus Datei und Abruf macht.
+
+## Dubletten
+
+Gleiche Umsätze (Buchungsdatum, Betrag, IBAN der Gegenseite und Verwendungszweck) überspringt Haben. Du kannst also überlappende Zeiträume oder dieselbe Datei noch einmal importieren. Zwei echte, gleiche Buchungen in einer Datei bleiben beide.
+
+Beim Abruf erkennt Haben Umsätze zuerst an der Kennung der Bank, bei FinTS nur an diesen vier Angaben.
+
+> [!WARNING]
+> Die Gegen-IBAN gehört zum Vergleich. Hast du einen Zeitraum über eine [Spaltenzuordnung](bank-spaltenzuordnung.md) ohne IBAN-Spalte importiert, importiere ihn nicht noch einmal im Format der Bank (etwa Consorsbank, Deutsche Bank, Volks- und Raiffeisenbank), sonst kommen Umsätze mit Gegen-IBAN doppelt. Ebenso CAMT.053 von Vivid Business, die du bis Version 0.11.0 importiert hast: Damals blieb die Gegenpartei leer.
+
+## Mögliche Dublette
+
+Ähnliche Umsätze, die getrennt abgerufen wurden und nicht beide eine belastbare Bankreferenz haben, zeigt Haben als **Mögliche Dublette**; in den Umsatzdetails stehen beide Texte, und Vorschläge lassen den Verdacht aus.
+
+Nennt ein FinTS-Abruf einen Umsatz aus einem früheren FinTS-Abruf jetzt einen Tag später, steht der Verdacht am alten, damit der richtige Tag bleibt; ist der alte schon zugeordnet und liegen beide Tage im selben Monat, steht er am neuen.
+
+- **Ist eine Dublette** nimmt den Umsatz aus den offenen Beträgen und aus dem berechneten Guthaben eines Zahlungsdienstleisters. Hat er schon eine Zuordnung, Verrechnung oder Ausbuchung, hebe sie zuerst auf.
+- **Keine Dublette** kennzeichnet die Zahlung als eigenständig.
+- **Entscheidung zurücknehmen** hebt die Entscheidung auf. Der Umsatz bleibt erhalten; das Änderungsprotokoll hält alles fest.
+
+Ohne automatischen Verdacht wählst du im offenen Umsatz am Pfeil neben dem Hauptknopf **Als Dublette markieren**, suchst den vollständig offenen Originalumsatz desselben Kontos, prüfst beide mit **Auswahl prüfen** und bestätigst mit **Als Dublette markieren**.
+
+## Datei und Abruf mischen
+
+Abruf und Datei schreiben denselben Umsatz oft verschieden, dann erkennt Haben ihn nicht als Dublette. Ein Konto bekommt seine Umsätze deshalb ab einem Tag aus einer Quelle; wer wechselt, beginnt am Tag nach dem letzten vorhandenen Umsatz.
+
+- **Nach einem Dateiimport** beginnt der [Abruf](bank-abruf.md) von selbst am Tag nach dem letzten Umsatz, auch wenn der im Vorjahr liegt. Ein selbst eingetragener Tag unter **Umsätze abrufen ab** gilt nur, wenn die Datei nicht bis dahin reicht.
+- **Datei nach einem Abruf:** Der nächste Abruf beginnt erst nach der Datei, wenn sie ohne Lücke an den Stand des letzten Abrufs anschließt oder ihn überdeckt, auch über mehrere Dateien hinweg.
+
+    Beginnt sie später, holt der Abruf die Tage dazwischen, bei Bankabruf, FinTS und Vivid.
+    - **Bankabruf und Vivid:** Einen Umsatz, den die Datei am selben Tag mit demselben Betrag schon hat, legt Haben nicht noch einmal an und vermerkt das im Importprotokoll.
+    - **FinTS:** Haben erkennt ihn nur als Dublette, wenn auch Gegen-IBAN und Verwendungszweck übereinstimmen; sonst markierst du ihn im offenen Umsatz über **Als Dublette markieren** ([Dubletten](#dubletten)).
+- **Stichtag:** Mit dem ersten Abruf merkt sich Haben, ab welchem Tag die Bank liefert.
+
+    - **Automatischer Abruf** zeigt ihn hinter dem Konto („Bankabruf seit …“, mit „davor Dateien oder FinTS“).
+    - Abgerufene Umsätze davor übernimmt Haben nicht und nennt sie im Importprotokoll; fehlt einer in deiner Datei, exportiere diesen Tag neu und importiere ihn.
+- **Datei nach dem Stichtag:** Aus einer Datei übernimmt Haben nur Buchungen vor dem Stichtag; die Meldung nennt die ausgelassenen.
+
+    Gibt es ab dem Stichtag eine echte Lücke, exportiere nur den fehlenden Zeitraum, importiere ihn und wähle in der Meldung **Trotzdem übernehmen**. Diese Ausnahme kann doppelte Umsätze bringen.
+
+Kommen in einen Zeitraum, der schon Umsätze aus einem anderen Format oder dem Abruf hat, neue dazu, meldet Haben Quelle, Zeitraum und Anzahl.
+
+## Saldenprüfung
+
+Haben vergleicht den Anfangssaldo der neuen Datei mit dem Endsaldo des vorigen Imports desselben Kontos. Passen sie nicht zusammen, meldet Haben eine Lücke mit Differenz, etwa: „Lücke: Anfangssaldo … passt nicht zum Endsaldo … des vorigen Imports. … vermutlich fehlen Umsätze dazwischen.“
+
+Reicht der vorige Import über den Anfang der neuen Datei hinaus, kommt ein Hinweis auf die Überschneidung. Importiert wird trotzdem. Welche Formate Salden haben, steht in der [Formattabelle](bank-import.md#unterstützte-formate).
+
+## Unveränderlichkeit
+
+Importe, Umsätze, auch [von Hand eingetragene](bank-von-hand.md) mit ihren Fundstellen, Zuordnungen und [Verrechnungen](bank-aufheben.md#gegenläufige-umsätze-verrechnen) lassen sich nur ergänzen, nicht ändern oder löschen. Ein Fehler wird nicht überschrieben, sondern mit einer Gegenzeile aufgehoben (siehe [Zuordnung aufheben](bank-aufheben.md)).

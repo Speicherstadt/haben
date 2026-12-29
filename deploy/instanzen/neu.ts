@@ -66,7 +66,7 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
 /**
  * Wohin das offizielle Image die Registrierungsnummer für FinTS legt (apps/web/src/server/modules/bank/fints-produkt.ts).
  * Instanzen für andere blenden sie aus: Mit PIN und TAN der Kunden abzurufen ist ein Kontoinformationsdienst mit
- * Registrierungspflicht bei der BaFin (docs/installation-anbindungen.md, Kontoabruf über FinTS).
+ * Registrierungspflicht bei der BaFin (docs/installation-fints.md).
  */
 export const FINTS_PRODUKT_DATEI = "/app/fints-produkt-id";
 

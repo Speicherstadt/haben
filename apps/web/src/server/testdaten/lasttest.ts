@@ -3,7 +3,7 @@ import { TESTZUGANG } from "./zugang.ts";
 
 /*
  * `bun run dev:lasttest [Adresse]`: misst die großen Seiten der laufenden App mit dem Bestand aus `bun run dev:daten --last`
- * (docs/entwicklung.md, Lasttest). Jede Seite zweimal, gezählt wird der schnellere Aufruf; eine nach der anderen, weil
+ * (docs/entwicklung-umgebung.md, Lasttest). Jede Seite zweimal, gezählt wird der schnellere Aufruf; eine nach der anderen, weil
  * eine langsame Seite die übrigen aufhält.
  */
 

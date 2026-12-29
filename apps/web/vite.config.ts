@@ -47,7 +47,7 @@ async function skriptBauen(einstieg: string, name: string, minify: boolean, bann
 
 /**
  * Kopf des Sicherungsskripts für sevDesk; „Skript ansehen“ zeigt ihn zuerst. Das Bündel bleibt unverkleinert, damit es
- * lesbar ist (docs/sevdesk.md, „Ohne REST-API“).
+ * lesbar ist (docs/sevdesk-ohne-api.md, „Ohne REST-API“).
  */
 const SEVDESK_KOPF = `/*
  * Sicherung aus sevDesk für den Umzug nach Haben, ohne REST-API (Tarife ohne Buchhaltung Pro).

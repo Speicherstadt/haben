@@ -21,7 +21,7 @@ const IMAGES: Record<string, string> = { app: "haben", db: "haben-db", backup: "
  */
 const praefixVon = (zeile: string) => /^\s*image:\s*["']?(\S*\/)haben(-db|-backup)?(:[^\s"'#]*)?["']?\s*(#.*)?$/.exec(zeile)?.[1];
 
-/** x.y.z oder ein Release Candidate x.y.z-rc.N, wie die Tags vX.Y.Z der Releases (docs/entwicklung.md, Release Candidates) */
+/** x.y.z oder ein Release Candidate x.y.z-rc.N, wie die Tags vX.Y.Z der Releases (docs/entwicklung-veroeffentlichen.md, Release Candidates) */
 const FORMAT = /^v?(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$/;
 
 /** Die Version ohne führendes v; bricht ab, wenn sie keine Release-Version ist */
@@ -137,7 +137,7 @@ const istHaben = (image: string) => /(^|\/)haben(-db|-backup)?(:|$)/.test(image)
 
 /**
  * Images von Haben und Caddy ohne feste Version: latest, ohne Tag oder nur mit Hauptversion wie caddy:2. Eigene
- * Dienste daneben, etwa Ollama (docs/installation-anbindungen.md), legt das Werkzeug nicht fest und prüft sie nicht.
+ * Dienste daneben, etwa Ollama (docs/installation-ki.md), legt das Werkzeug nicht fest und prüft sie nicht.
  */
 export function nichtFest(liste: string[]): string[] {
   const eigene = liste.filter((image) => istHaben(image) || /(^|\/)caddy(:|$)/.test(image));

@@ -5,7 +5,7 @@ import { bankDuplicateConfirmedSql, bankDuplicatePendingSql, bankNeutralizedSql,
 import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { suchformIlike, suchformMuster } from "../../db/volltext.ts";
-import { bestaende } from "./darlehen.ts";
+import { mitBestand } from "./darlehen-bestand.ts";
 
 export interface BankTransactionHit {
   id: string;
@@ -136,11 +136,7 @@ function loansPart(query: string, limit: number) {
         .limit(limit + 1),
     async (rows): Promise<{ hits: LoanHit[]; more: boolean }> => {
       const { hits, more } = firstHits(rows, limit);
-      const bewegt = await bestaende(
-        hits.map((loan) => loan.id),
-        db,
-      );
-      return { hits: hits.map((loan) => ({ ...loan, balance: loan.openingBalance + (bewegt.get(loan.id) ?? 0) })), more };
+      return { hits: await mitBestand(hits, db), more };
     },
   );
 }

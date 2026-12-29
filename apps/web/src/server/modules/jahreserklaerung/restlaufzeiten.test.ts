@@ -147,7 +147,7 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeiten und Bilanzvermerke (Postgres)"
       ]);
       expect((await restlaufzeiten.restlaufzeitenAnsicht(2026))?.jahr.stand).toBe("geaendert");
       expect((await hinterlegung.hinterlegungStand(2026, today))?.maengel).toEqual([
-        "Die Salden zum 31.12.2026 haben sich seit der Bestätigung der Restlaufzeiten geändert; bitte neu bestätigen.",
+        "Seit der Bestätigung der Restlaufzeiten zum 31.12.2026 haben sich Salden geändert, oder ein Konto braucht jetzt eine Angabe; bitte neu bestätigen.",
       ]);
     });
 
@@ -194,6 +194,32 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeiten und Bilanzvermerke (Postgres)"
       const zeilen = (await restlaufzeiten.restlaufzeitenAnsicht(2025))!.jahr.zeilen;
       expect(zeilen.find((z) => z.account === k.verb)).toMatchObject({ betrag: 391_000, vorschlag: 291_000 });
       expect(zeilen.find((z) => z.account === k.ford)).toMatchObject({ betrag: 400_000, vorschlag: 300_000 });
+    });
+
+    it("Ratenzahlung: über ein Jahr zählen nur die Raten, die so spät fällig sind (#4065)", async () => {
+      await setup(kontenrahmen, "soll");
+      await book("2025-11-01", [
+        [k.ford, 500_000, 0],
+        [k.erloese, 0, 500_000],
+      ]);
+      const [rechnung] = await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, net, tax, gross)
+        values ('rechnung', 'final', 'RLZ-R', now(), '2025-11-01', '2025-11-15', 500000, 0, 500000) returning id`;
+      const raten = [
+        { dueDate: "2026-06-30", amount: 200_000 },
+        { dueDate: "2026-12-31", amount: 100_000 },
+        { dueDate: "2027-06-30", amount: 200_000 },
+      ];
+      const vorschlag = async () => (await restlaufzeiten.restlaufzeitenAnsicht(2025))!.jahr.zeilen.find((z) => z.account === k.ford)!.vorschlag;
+      expect(await vorschlag()).toBe(0);
+
+      const vereinbart = (am: string, aufgehoben: string | null = null) =>
+        sql`insert into installment_plans (invoice_id, agreed_on, lifted_on, installments, pdf_sha256)
+          values (${rechnung!.id}, ${am}, ${aufgehoben}, ${JSON.stringify(raten)}::jsonb, ${"0".repeat(64)})`;
+      // Erst nach dem Stichtag vereinbart: Am 31.12. galt noch die Fälligkeit der Rechnung
+      await vereinbart("2026-01-10", "2026-01-15");
+      expect(await vorschlag()).toBe(0);
+      await vereinbart("2025-12-10", "2026-02-01");
+      expect(await vorschlag()).toBe(200_000);
     });
 
     it.each(["ist", "soll"] as const)("%s: Verrechnung zweier Belege mindert den Beleg wie eine Zahlung", async (versteuerung) => {

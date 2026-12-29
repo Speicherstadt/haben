@@ -2,6 +2,9 @@ import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
 import {
   computeInvoice,
   countsInTotal,
+  INVOICE_RECURRENCE_PATTERN,
+  KUENDIGUNGSFRIST_PATTERN,
+  VERLAENGERUNG_MAX_MONATE,
   discountSchema,
   documentDiscountProblem,
   lineDiscountProblem,
@@ -44,7 +47,7 @@ export const quoteDraftSchema = z
     /** Einleitung über den Positionen, etwa aus einem Textbaustein */
     intro: z.string().max(2000).default(""),
     note: z.string().max(2000),
-    /** Bestellnummer des Kunden, eigene Auftragsnummer und Lieferschein; gehen in die Rechnung aus dem Angebot über */
+    /** Referenzen BT-11 bis BT-19 (#389, #688), leer = keine; gehen in die Rechnung aus dem Angebot über */
     ...referenceFieldsSchema,
     taxTreatment: z.enum(TAX_TREATMENT_KEYS).default("regulaer"),
     exemptionReason: z.string().trim().max(300).default(""),
@@ -66,6 +69,12 @@ export const quoteDraftSchema = z
     paymentPlan: z._default(paymentPlanSchema, []),
     /** Zahlungsplan auch in der Auftragsbestätigung */
     paymentPlanInConfirmation: z.boolean().default(false),
+    /** Intervall aller laufenden Positionen (#4218), etwa P1M */
+    recurrence: z.string().regex(INVOICE_RECURRENCE_PATTERN, "Ungültiges Intervall").nullable().default(null),
+    /** Mindestlaufzeit der laufenden Leistung in Monaten, freiwillig */
+    minTermMonths: z.number().int().min(1).max(VERLAENGERUNG_MAX_MONATE).nullable().default(null),
+    /** Kündigungsfrist der laufenden Leistung, freiwillig */
+    noticePeriod: z.string().regex(KUENDIGUNGSFRIST_PATTERN, "Ungültige Kündigungsfrist").nullable().default(null),
   })
   .refine((d) => d.validUntil >= d.issueDate, { message: "Das Angebot muss mindestens bis zum Angebotsdatum gelten", path: ["validUntil"] })
   .refine((d) => !d.serviceFrom || !d.serviceTo || d.serviceFrom <= d.serviceTo, {
@@ -80,6 +89,11 @@ export const quoteDraftSchema = z
     });
     const kindProblem = quoteLineKindProblem(lines);
     if (kindProblem) ctx.addIssue({ code: "custom", message: kindProblem, path: ["lines"] });
+    if (lines.some((line) => line.recurring)) {
+      if (!d.recurrence) ctx.addIssue({ code: "custom", message: "Für laufende Positionen fehlt das Intervall.", path: ["recurrence"] });
+      // Wiederkehrende Rechnungen gibt es nur in Euro
+      if (d.currency !== "EUR") ctx.addIssue({ code: "custom", message: "Laufende Positionen gibt es nur in Euro.", path: ["currency"] });
+    }
     const counted = lines.filter(countsInTotal);
     const discountProblem = documentDiscountProblem(counted, d.discount);
     if (discountProblem) ctx.addIssue({ code: "custom", message: discountProblem, path: ["discount"] });

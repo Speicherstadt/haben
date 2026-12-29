@@ -1,95 +1,117 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { errorMessage, formatDateTime } from "../lib/format.ts";
-import { disconnectVivid, type getVividSettings, syncVivid } from "../server/functions/vivid.ts";
-import { VividStatus } from "./BankStatus.tsx";
+import { useRef, useState } from "react";
+import type { Data } from "../routes/_app/-bank-daten.ts";
+import { disconnectVivid, syncVivid } from "../server/functions/vivid.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
-import { type Meldung, MeldungsListe } from "./MeldungsListe.tsx";
+import { type Meldung, MeldungsListe, useMeldungen } from "./MeldungsListe.tsx";
+import { VividDialog } from "./VividDialog.tsx";
 
 /*
- * Verbindungen zur Vivid Business API (#1393) mit „Jetzt abrufen“ und „Trennen“. Ein neuer Schlüssel löst einen abgelehnten ab.
+ * Vivid Business API (#1393) an den Zeilen der Konten (#2478): „Jetzt abrufen“, „Zugang ändern“ und „Trennen“, dazu der Dialog
+ * zum Verbinden aus „Bank hinzufügen“. Ein Zugang ruft alle Konten seines Schlüssels ab.
  */
 
-type Vivid = Awaited<ReturnType<typeof getVividSettings>>;
-type Verbindung = Vivid["connections"][number];
-export type Ergebnis = Awaited<ReturnType<typeof syncVivid>>;
+export type VividVerbindung = Data["vivid"]["connections"][number];
+export type VividErgebnis = Awaited<ReturnType<typeof syncVivid>>;
 
-const kontoName = (a: { name: string; iban: string }) => (a.name.endsWith(a.iban.slice(-4)) ? a.name : `${a.name} …${a.iban.slice(-4)}`);
+/** Nach „Alle abrufen“ stehen Meldungen mehrerer Banken untereinander; die von Haben angelegten Konten heißen schon „Vivid …“ */
+const mitVivid = (text: string) => (text.startsWith("Vivid") ? text : `Vivid: ${text}`);
 
-export const meldungenAus = (e: Ergebnis): Meldung[] => [
-  { tone: e.ok ? "ok" : "danger", text: e.meldung },
-  ...e.hinweise.map((text) => ({ tone: "info" as const, text })),
+const meldungenAus = (e: VividErgebnis): Meldung[] => [
+  { tone: e.ok ? "ok" : "danger", text: mitVivid(e.meldung) },
+  ...e.hinweise.map((text) => ({ tone: "info" as const, text: mitVivid(text) })),
 ];
 
-/** Je Verbindung eine Zeile mit Zustand, Konten und letztem Abruf */
-export function VividZeilen({ vivid }: { vivid: Vivid }) {
+/** Rückfrage vor „Trennen“; bei mehreren Konten nennt sie alle, weil die Zeile nur eins davon zeigt */
+function TrennenDialog({ verbindung, onTrennen, onClose }: { verbindung: VividVerbindung | null; onTrennen: (id: string) => void; onClose: () => void }) {
+  const konten = verbindung?.accounts.filter((a) => !a.ohneAbruf).map((a) => a.name) ?? [];
+  return (
+    <ConfirmDialog
+      open={verbindung !== null}
+      title="Verbindung zu Vivid Business trennen?"
+      confirmLabel="Trennen"
+      danger
+      onConfirm={() => verbindung && onTrennen(verbindung.id)}
+      onClose={onClose}
+    >
+      {konten.length > 1 && <p>Haben ruft dann {new Intl.ListFormat("de").format(konten)} nicht mehr ab.</p>}
+      <p>Haben löscht den gespeicherten API-Schlüssel. In Vivid gilt er weiter, bis du ihn dort löschst. Die abgerufenen Umsätze bleiben erhalten.</p>
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * Aktionen der Vivid-Verbindungen und der Bereich mit Dialogen und Meldungen. Die Seite ruft den Hook einmal auf und stellt
+ * `bereich` dorthin, wo die Meldungen erscheinen sollen.
+ */
+export function useVividAbruf({ connections }: Data["vivid"]) {
   const router = useRouter();
   const sync = useServerFn(syncVivid);
   const disconnect = useServerFn(disconnectVivid);
+  /** ID der Verbindung beim Abruf, `x-<ID>` beim Trennen */
   const [busy, setBusy] = useState<string | null>(null);
-  const [meldungen, setMeldungen] = useState<Meldung[]>([]);
-  const [trennt, setTrennt] = useState<Verbindung | null>(null);
+  const { meldungen, setMeldungen, melden, run } = useMeldungen(setBusy, (_id, text) => mitVivid(text));
+  const [dialog, setDialog] = useState<{ verbindung: VividVerbindung | null } | null>(null);
+  const [trennt, setTrennt] = useState<VividVerbindung | null>(null);
+  // „Alle abrufen“ fragt vorher Enable Banking: Bis Vivid dran ist, kann „Zugang ändern“ die Verbindung ersetzt oder „Trennen“ sie gelöscht haben
+  const aktuell = useRef(connections);
+  aktuell.current = connections;
 
-  async function run(id: string, work: () => Promise<void>) {
-    setBusy(id);
+  const abrufen = (c: VividVerbindung, dazu?: boolean) =>
+    run(
+      c.id,
+      async () => {
+        melden(meldungenAus(await sync({ data: c.id })));
+        await router.invalidate();
+      },
+      dazu,
+    );
+
+  /** Ruft alle Verbindungen nacheinander ab, deren Konten nicht alle stillgelegt oder ausgeschlossen sind */
+  async function alleAbrufen() {
     setMeldungen([]);
-    try {
-      await work();
-      await router.invalidate();
-    } catch (e) {
-      setMeldungen([{ tone: "danger", text: errorMessage(e) }]);
-    } finally {
-      setBusy(null);
-    }
+    for (const c of aktuell.current.filter((c) => c.accounts.some((a) => !a.ohneAbruf))) await abrufen(c, true);
   }
 
-  return (
+  const bereich = (
     <>
-      <ConfirmDialog
-        open={trennt !== null}
-        title="Vivid-Verbindung trennen?"
-        confirmLabel="Trennen"
-        danger
-        onConfirm={() => {
-          if (!trennt) return;
-          const { id } = trennt;
-          void run(`x-${id}`, () => disconnect({ data: id }).then(() => undefined));
-        }}
+      {dialog && (
+        <VividDialog
+          verbindung={dialog.verbindung}
+          onErgebnis={async (ergebnis) => {
+            // Erst neu laden, dann schließen und melden: Der Fokus geht zurück auf den Auslöser; ist der weg, auf die Meldung
+            await router.invalidate({ sync: true });
+            setDialog(null);
+            const [erste, ...weitere] = meldungenAus(ergebnis);
+            setMeldungen([{ ...erste!, fokus: true }, ...weitere]);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      <TrennenDialog
+        verbindung={trennt}
+        onTrennen={(id) =>
+          void run(`x-${id}`, async () => {
+            await disconnect({ data: id });
+            await router.invalidate();
+          })
+        }
         onClose={() => setTrennt(null)}
-      >
-        <p>Haben löscht den gespeicherten API-Schlüssel. In Vivid gilt er weiter, bis du ihn dort löschst. Die abgerufenen Umsätze bleiben erhalten.</p>
-      </ConfirmDialog>
-
-      {vivid.connections.map((c) => (
-        <div key={c.id} className="history-row" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: "1 1 260px" }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <span style={{ fontWeight: 600 }}>Vivid Business</span>
-              <VividStatus status={c.status} />
-              <span className="small muted">API</span>
-            </div>
-            <span className="small muted">{c.accounts.map(kontoName).join(" · ") || "Keine Konten"}</span>
-            <span className="small muted">{c.lastSyncAt ? `Zuletzt abgerufen ${formatDateTime(c.lastSyncAt)}` : "Noch nicht abgerufen"}</span>
-            {c.lastError && <span className="field-error">{c.lastError}</span>}
-          </div>
-          <div className="actions">
-            <button type="button" className="btn btn-danger" disabled={busy !== null} onClick={() => setTrennt(c)}>
-              Trennen
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy !== null}
-              onClick={() => void run(c.id, async () => setMeldungen(meldungenAus(await sync({ data: c.id }))))}
-            >
-              {busy === c.id ? "Rufe ab …" : "Jetzt abrufen"}
-            </button>
-          </div>
-        </div>
-      ))}
-
+      />
       <MeldungsListe meldungen={meldungen} />
     </>
   );
+
+  return {
+    gesperrt: busy !== null,
+    laeuft: (c: VividVerbindung) => (busy === c.id ? "abruf" : busy === `x-${c.id}` ? "trennen" : null),
+    verbinden: () => setDialog({ verbindung: null }),
+    zugangAendern: (c: VividVerbindung) => setDialog({ verbindung: c }),
+    abrufen,
+    alleAbrufen,
+    trennenFragen: (c: VividVerbindung) => setTrennt(c),
+    sichtbar: meldungen.length > 0,
+    bereich,
+  };
 }

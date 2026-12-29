@@ -8,6 +8,7 @@ import { draftSchema } from "./draft-schema.ts";
 import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
 import { replacementProblem } from "./invoice-replacement.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
+import { ohneAlteErloeskonten } from "./rechnungs-erloeskonten.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { ohneWertePflichtfelder } from "./pflichtfeld-pruefung.ts";
@@ -33,10 +34,10 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
   if (replacement && invoice.status !== "final") throw new InvoiceError("Ein Entwurf kann keine ausgestellte Rechnung ersetzen.");
   const paid = invoice.paymentMethod === "bereits_bezahlt";
   const vorlage = draftInputOf(invoice, lines);
-  // Eine Kopie berechnet eine neue Leistung: ohne Bezug zu den Lieferscheinen und ohne deren Nummer (BT-16, #3546)
+  // Eine Kopie berechnet eine neue Leistung: ohne Bezug zu den Lieferscheinen, ohne deren Nummer (BT-16, #3546) und den Wareneingang dazu (BT-15)
   const ohneLieferscheine =
     !replacement && lines.some((line) => line.deliveryNoteId)
-      ? { lines: vorlage.lines.map((line) => ({ ...line, deliveryNoteId: null })), despatchAdviceReference: "" }
+      ? { lines: vorlage.lines.map((line) => ({ ...line, deliveryNoteId: null })), despatchAdviceReference: "", receivingAdviceReference: "" }
       : {};
   return withActor(actor, async (tx) => {
     // Sonst berechnete die Bestätigung oder ein Lieferschein dieselbe Lieferung gleichzeitig
@@ -78,6 +79,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
         if (line.kost2Id && !aktiv.has(line.kost2Id)) line.kost2Id = null;
       }
     }
+    if (!replacement) await ohneAlteErloeskonten(tx, input.lines);
     // Die Ersatzrechnung berechnet dieselben Positionen der Auftragsbestätigung (#2828), sonst rechnete die Bestätigung doppelt
     const draft = await insertDraft(tx, input, replacement ? { orderConfirmationId: invoice.orderConfirmationId } : {});
     if (replacement) {

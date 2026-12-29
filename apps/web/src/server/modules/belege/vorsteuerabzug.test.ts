@@ -202,11 +202,11 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuerabzug unabhängig vom Kleinunternehm
     expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
   }, 30_000);
 
-  it("innergemeinschaftlicher Erwerb mit nur steuerfreien Umsätzen ist gesperrt wie bei Kleinunternehmern", async () => {
+  it("innergemeinschaftlicher Erwerb mit nur steuerfreien Umsätzen ist gesperrt", async () => {
     await reset("SKR03", "ist", { ohneVorsteuerabzug: true });
     const id = await draft({ reverseCharge: "ig_erwerb" });
     await expect(documents.bookDocument(actor, id)).rejects.toThrow(
-      /Innergemeinschaftlicher Erwerb als Kleinunternehmer oder mit nur steuerfreien Umsätzen \(Erwerbsschwelle, § 1a Abs. 3 UStG\)/,
+      /Innergemeinschaftlicher Erwerb mit nur steuerfreien Umsätzen \(Erwerbsschwelle, § 1a Abs. 3 UStG\)/,
     );
     expect(await sql`select count(*)::int as n from journal_entries`).toEqual([{ n: 0 }]);
   }, 30_000);

@@ -42,7 +42,7 @@ x-backup: &backup
     AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
     # Ziel über rclone (WebDAV, OneDrive, SMB …): RESTIC_REPOSITORY=rclone:<abschnitt>:<pfad>. Die rclone-Konfiguration
     # liegt als Datei unter /var/lib/haben-backup/rclone.conf, dem Vorgabewert im Image (siehe
-    # docs/installation-backup.md); ein anderer Pfad gehört in RCLONE_CONFIG
+    # docs/installation-backup-ziel.md); ein anderer Pfad gehört in RCLONE_CONFIG
     RCLONE_CONFIG: ${RCLONE_CONFIG:-/var/lib/haben-backup/rclone.conf}
 
 services:
@@ -107,7 +107,7 @@ services:
       ERIC_HOME: ${ERIC_HOME:-}
       ERIC_AUTO_INSTALL: ${ERIC_AUTO_INSTALL:-}
       ERIC_SHA256: ${ERIC_SHA256:-}
-      # ELSTER auf arm64: startet den ERiC-Worker emuliert als x86_64 (docs/installation-anbindungen.md, „ELSTER auf arm64“)
+      # ELSTER auf arm64: startet den ERiC-Worker emuliert als x86_64 (docs/installation-eric.md, „ELSTER auf arm64“)
       ERIC_WORKER_COMMAND: ${ERIC_WORKER_COMMAND:-}
       ELSTER_HERSTELLER_ID: ${ELSTER_HERSTELLER_ID:-}
       HABEN_MAIL_SMTP_HOST: ${HABEN_MAIL_SMTP_HOST:-}
@@ -143,7 +143,7 @@ services:
       ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
       ENABLE_BANKING_KEY_FILE: /run/secrets/enablebanking.pem
       # Kontoabruf über FinTS: eigene Registrierungsnummer der Deutschen Kreditwirtschaft, nur für einen eigenen Build oder
-      # als Ersatz für die Nummer, die das offizielle Image mitbringt (docs/installation-anbindungen.md)
+      # als Ersatz für die Nummer, die das offizielle Image mitbringt (docs/installation-fints.md, „Registrierungsnummer“)
       FINTS_PRODUKT_ID: ${FINTS_PRODUKT_ID:-}
       HABEN_CSP: ${HABEN_CSP:-report-only}
       FILE_CHECK_TIME: ${FILE_CHECK_TIME:-}

@@ -10,7 +10,8 @@ import type { openBooks } from "../buchhaltung/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { erloeseJeKost1 } from "./rechnung-kost1.ts";
-import { kostenstellenErloesPositionen, rechnungskostenstellenAusBestand } from "./rechnungs-kostenstellen.ts";
+import { zugeordneteErloesPositionen } from "./erloes-positionen.ts";
+import { rechnungskostenstellenAusBestand } from "./rechnungs-kostenstellen.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
 import { procedureColumns } from "./invoice-finalize-columns.ts";
 import { igDeliveryReportDate } from "./invoice-tax.ts";
@@ -19,6 +20,7 @@ import { buyerFrom, sellerFrom } from "./invoice-document.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
 import { sha256 } from "./invoice-finalize.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
+import type { ReferenceColumns } from "./order-references.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -48,8 +50,8 @@ export interface TakenOverInvoice extends RebuiltInvoice {
   xml: string | null;
   /** Wo die Rechnung herkommt: ein Fremdsystem (externe Referenz) oder der Beleg des Quellprogramms beim Umzug */
   origin: { externalSource: string; externalId: string } | { lexofficeVoucherId: string };
-  /** Bestellnummer, Auftragsnummer und Verwendungszweck (BT-13, BT-14, BT-83) aus dem Fremdsystem (#2554); ohne Angabe leer */
-  referenzen?: { buyerOrderReference: string; sellerOrderReference: string; paymentReference: string };
+  /** Referenzen BT-11 bis BT-19 und Verwendungszweck (BT-83) aus dem Fremdsystem (#2554, #688); ohne Angabe leer */
+  referenzen?: Partial<ReferenceColumns> & { paymentReference: string };
   /**
    * Storno aus dem Fremdsystem (#1900): hebt die Rechnung `correctsId` auf und trägt deren Käufer, wie ein Storno in Haben
    * (buyerForFinalization); sonst eine Rechnung mit dem Käufer von heute
@@ -113,7 +115,7 @@ async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, pdf
   // Beim Umzug und bei einer Korrektur ohne Original liegt der Erlös in den alten Büchern.
   const procedure =
     "externalSource" in p.origin && (pending.kind === "rechnung" || pending.correctsId) ? await advanceProcedure(pending, [], p.company, tx) : {};
-  const erloese = erloeseJeKost1(await kostenstellenErloesPositionen(tx, p.lines), p.totals.taxes);
+  const erloese = erloeseJeKost1(await zugeordneteErloesPositionen(tx, p.lines), p.totals.taxes);
   const now = new Date();
   const werte = {
     status: "final" as const,

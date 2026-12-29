@@ -8,6 +8,7 @@ const status = (text: string, teil: Partial<KartenStatus> = {}): KartenStatus =>
 const bank = { art: "enablebanking" as const, verbindungId: "eb" };
 const fints = { art: "fints" as const, verbindungId: "f" };
 const psp = { art: "psp" as const, verbindungId: "p" };
+const vivid = { art: "vivid" as const, verbindungId: "v" };
 
 describe("loesungFuer", () => {
   it("ohne Status kein Knopf", () => {
@@ -19,11 +20,12 @@ describe("loesungFuer", () => {
     expect(loesungFuer({ status: status("Freigabe nötig"), zugang: fints })).toEqual({ art: "abrufen", label: "Jetzt abrufen" });
   });
 
-  it("Enable Banking meldet man neu an, FinTS und Zahlungsdienstleister ändern den Zugang", () => {
+  it("Enable Banking meldet man neu an, bei FinTS, Vivid und Zahlungsdienstleistern ändert man den Zugang", () => {
     for (const text of ["Fehlgeschlagen", "Abgelaufen", "Läuft ab"]) {
       expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe("Neu anmelden");
       expect(loesungFuer({ status: status(text), zugang: fints })?.label).toBe("Zugang ändern");
       expect(loesungFuer({ status: status(text), zugang: psp })?.label).toBe("Zugang ändern");
+      expect(loesungFuer({ status: status(text), zugang: vivid })?.label).toBe("Zugang ändern");
     }
   });
 

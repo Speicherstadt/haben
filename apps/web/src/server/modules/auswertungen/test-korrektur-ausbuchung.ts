@@ -53,8 +53,8 @@ export function umgebung(): Umgebung {
   return u;
 }
 
-async function grundstand(u: Umgebung) {
-  await leeren(u.sql)`truncate year_closings, invoice_settlements, dunnings, journal_lines, journal_entries, allocations, write_offs,
+export async function grundstand(u: Umgebung) {
+  await leeren(u.sql)`truncate year_closings, invoice_settlements, dunnings, journal_lines, journal_entries, allocations, write_offs, own_accounts,
     cash_entries, invoice_taxes, invoice_lines, invoices, invoice_number_counters, bank_transactions, bank_imports,
     bank_accounts, contact_versions, contacts, company cascade`;
   await u.sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban,
@@ -84,14 +84,14 @@ export async function firma(
 }
 
 /** Umsatz auf dem Geschäftskonto, wie aus dem Kontoauszug */
-export async function umsatz(u: Umgebung, betrag: number, datum = "2026-10-01"): Promise<string> {
+export async function umsatz(u: Umgebung, betrag: number, datum = "2026-10-01", gegenpartei = "Nordwerk Software GmbH"): Promise<string> {
   u.zaehler += 1;
   const [import_] = await u.sql`
     insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
     values (${u.kontoId}, ${`umsatz${u.zaehler}.csv`}, ${String(u.zaehler).padStart(64, "a")}, 'swan', 1, 0) returning id`;
   const [zeile] = await u.sql`
     insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, dedup_hash)
-    values (${u.kontoId}, ${(import_ as { id: string }).id}, ${datum}, ${betrag}, 'Nordwerk Software GmbH', ${`h${u.zaehler}`})
+    values (${u.kontoId}, ${(import_ as { id: string }).id}, ${datum}, ${betrag}, ${gegenpartei}, ${`h${u.zaehler}`})
     returning id`;
   return (zeile as { id: string }).id;
 }

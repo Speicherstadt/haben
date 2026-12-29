@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
-import { DEFAULT_DESIGN, type LetterheadDesign } from "@haben/core";
+import { DEFAULT_DESIGN, eingebautesLayout, type LetterheadDesign } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
+import { eigenesAlsWahl } from "../lib/eigenes-layout.ts";
 import { LayoutOptionFields } from "./LayoutOptionFields.tsx";
 
 // Die Server-Funktion zum Speichern braucht die Umgebung der App; hier wird nur die Wahl geprüft
@@ -28,14 +29,14 @@ function gruppen(node: ReactNode): SegmentedProps[] {
 
 /** Beschriftung, Werte und Gewähltes je Option, wie sie in der Gestaltung stehen */
 function angebot(layoutId: string, layoutOptions: LetterheadDesign["layoutOptions"] = {}) {
-  const props = gruppen(LayoutOptionFields({ layoutId, design: { ...DEFAULT_DESIGN, layoutOptions }, onChange: () => {} }));
+  const props = gruppen(LayoutOptionFields({ layout: eingebautesLayout(layoutId)!, design: { ...DEFAULT_DESIGN, layoutOptions }, onChange: () => {} }));
   return props.map((g) => ({ label: g.label, werte: g.options.map((o) => o.name), gewaehlt: g.value, gesperrt: g.disabledValues }));
 }
 
 function waehle(layoutId: string, layoutOptions: LetterheadDesign["layoutOptions"], option: string, wert: string) {
   const design = { ...DEFAULT_DESIGN, layoutOptions };
   let gesendet: LetterheadDesign["layoutOptions"] | undefined;
-  const baum = LayoutOptionFields({ layoutId, design, onChange: (neu) => (gesendet = neu) });
+  const baum = LayoutOptionFields({ layout: eingebautesLayout(layoutId)!, design, onChange: (neu) => (gesendet = neu) });
   const gruppe = gruppen(baum).find((g) => g.label.startsWith(`${option} (`));
   if (!gruppe) throw new Error(`keine Gruppe ${option}`);
   gruppe.onChange(wert);
@@ -85,5 +86,20 @@ describe("Optionen eines Layouts in der Gestaltung", () => {
 
   it("Klar: Kacheln gibt es nur in der Fassung „Standard“; „Klassisch“ hat keine Kerndaten zur Wahl", () => {
     expect(angebot("klar", { klar: { fassung: "klassisch", kerndaten: "kacheln" } }).map((g) => g.label)).toEqual(["Fassung (Klar)"]);
+  });
+
+  it("zeigt die Optionen eines eigenen Layouts, das sich selbst beschreibt, und behält die Wahl anderer Layouts (#1472)", () => {
+    const werte = [
+      { id: "unten", name: "Unten" },
+      { id: "seite", name: "Seitlich" },
+    ];
+    const layout = eigenesAlsWahl({ id: "a1", name: "Hausstil", selfDescription: { optionen: [{ id: "fuss", name: "Fuß", werte }] } })!;
+    const design = { ...DEFAULT_DESIGN, layoutOptions: { klar: { fassung: "klassisch" } } };
+    const gesendet: LetterheadDesign["layoutOptions"][] = [];
+    const [gruppe] = gruppen(LayoutOptionFields({ layout, design, onChange: (neu) => gesendet.push(neu) }));
+    expect(gruppe).toMatchObject({ label: "Fuß (Hausstil)", value: "unten" });
+    gruppe!.onChange("seite");
+    expect(gesendet).toEqual([{ klar: { fassung: "klassisch" }, a1: { fuss: "seite" } }]);
+    expect(eigenesAlsWahl({ id: "a2", name: "Alt", selfDescription: null })).toBeUndefined();
   });
 });

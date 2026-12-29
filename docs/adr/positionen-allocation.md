@@ -9,7 +9,7 @@ description: >-
 # Entscheidung: Fläche an der Entnahme
 
 **Status:** umgesetzt mit dem Pull Request zu [#2721](https://github.com/Speicherstadt/haben/issues/2721), für die Positionen der Dauerbelege mit dem zu [#2812](https://github.com/Speicherstadt/haben/issues/2812) (Nachtrag vom 10.12.2026); Entscheidung des Maintainers vom 08.12.2026.
-**Bezug:** [Position gehört zu einer Position](positionen-parent-id.md), [Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md), [Rundung des Privatanteils](privatanteil-rundung.md), [Belege: Nach Fläche](../belege.md#nach-fläche), [#2721](https://github.com/Speicherstadt/haben/issues/2721).
+**Bezug:** [Position gehört zu einer Position](positionen-parent-id.md), [Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md), [Rundung des Privatanteils](privatanteil-rundung.md), [Belege: Nach Fläche](../belege-privatanteil.md#nach-fläche), [#2721](https://github.com/Speicherstadt/haben/issues/2721).
 
 **Anlass:** Wer ein häusliches Arbeitszimmer absetzen darf (§ 4 Abs. 5 Satz 1 Nr. 6b EStG), teilt die Miete der Wohnung nach der Fläche, etwa 14,77 von 80,42 qm. Das ergibt 18,3661 % betrieblich. Mit einem Satz von zwei Nachkommastellen ([#2623](https://github.com/Speicherstadt/haben/issues/2623)) musste man selbst runden, und nach dem Speichern öffnete die Entnahme als Betrag. Woraus der Satz entstand, ging verloren.
 
@@ -26,7 +26,7 @@ description: >-
 - Bestehende Entnahmen haben keine Fläche und öffnen wie bisher. Die Spalte ist ohne Standardwert, alte Siegel bleiben gültig.
 - Duplizieren und erneut Erfassen nach einem Storno übernehmen die Flächen.
 - REST-API, `belege.csv` und der Feldvertrag der Belegvorlagen geben die Fläche nicht aus.
-- Ein häusliches Arbeitszimmer gehört in die Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeile 65), die Haben noch nicht kennt ([#2391](https://github.com/Speicherstadt/haben/issues/2391)); gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
+- Ein häusliches Arbeitszimmer gehört in die Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeile 65), die Haben noch nicht kennt ([#2391](https://github.com/Speicherstadt/haben/issues/2391)); gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege-privatanteil.md#nach-fläche)).
 - Dauerbelege tragen keine Fläche; das folgt mit [#2812](https://github.com/Speicherstadt/haben/issues/2812).
 
 ### Nachtrag: Fläche an der Position der Vorlage (10.12.2026)
@@ -43,11 +43,11 @@ Die Zeile gibt es inzwischen. Mit [#2391](https://github.com/Speicherstadt/haben
 
 ### Nachtrag (12. Dezember 2026): die Fläche trägt auch die Jahresaufstellung
 
-Die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-für-den-steuerberater) liest die Fläche der Entnahme, um je Kostenzeile den betrieblichen Anteil zu zeigen ([#2934](https://github.com/Speicherstadt/haben/issues/2934)). Sie ändert die Entscheidung nicht: Die Fläche bleibt die Herkunft des Satzes, maßgeblich sind die gebuchten Beträge, und die Entnahme trägt weiterhin `parent_id` auf ihre Ausgangsposition. Ein Beleg mit zwei Räumen, also zwei Entnahmen mit verschiedenen Flächen, erscheint deshalb nicht mit einem Satz im Kopf, sondern mit einer Fläche je Beleg; hat ein Beleg zwei Räume, bleibt die Fläche auf dem Blatt leer.
+Die [Jahresaufstellung des Arbeitszimmers](../pauschalen-aufstellung.md#jahresaufstellung-für-den-steuerberater) liest die Fläche der Entnahme, um je Kostenzeile den betrieblichen Anteil zu zeigen ([#2934](https://github.com/Speicherstadt/haben/issues/2934)). Sie ändert die Entscheidung nicht: Die Fläche bleibt die Herkunft des Satzes, maßgeblich sind die gebuchten Beträge, und die Entnahme trägt weiterhin `parent_id` auf ihre Ausgangsposition. Ein Beleg mit zwei Räumen, also zwei Entnahmen mit verschiedenen Flächen, erscheint deshalb nicht mit einem Satz im Kopf, sondern mit einer Fläche je Beleg; hat ein Beleg zwei Räume, bleibt die Fläche auf dem Blatt leer.
 
 ### Nachtrag (13. Dezember 2026): Zeiträume folgen der Fläche, nicht der Pauschale
 
-Die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-für-den-steuerberater) gliedert ihre Abschnitte seit der Entscheidung in [#3000](https://github.com/Speicherstadt/haben/issues/3000) nach der Fläche der Entnahme und nicht mehr nach den Monaten der gebuchten Jahrespauschale:
+Die [Jahresaufstellung des Arbeitszimmers](../pauschalen-aufstellung.md#jahresaufstellung-für-den-steuerberater) gliedert ihre Abschnitte seit der Entscheidung in [#3000](https://github.com/Speicherstadt/haben/issues/3000) nach der Fläche der Entnahme und nicht mehr nach den Monaten der gebuchten Jahrespauschale:
 
 - **Je Fläche ein Abschnitt.** Jede unterschiedliche Fläche (`allocation`) bekommt einen Abschnitt, von der ersten bis zur letzten Buchung dieser Fläche — etwa vor und nach einem Umzug, solange die Fläche je Beleg eindeutig ist. Trägt ein Beleg zwei Flächen, bleibt seine Fläche leer ([Nachtrag vom 12. Dezember 2026](#nachtrag-12-dezember-2026-die-fläche-trägt-auch-die-jahresaufstellung)), und seine Zeilen stehen wie alle ohne Fläche im Abschnitt „Jahr“. Ohne Fläche steht alles in einem Abschnitt „Jahr“.
 - **Die Pauschale gibt keinen Zeitraum mehr.** Sie bleibt ein eigener Block mit ihrem Betrag, ihre Monate erzeugen keinen Kostenabschnitt: Haben sperrt die Übermittlung, solange Pauschale und Belege im selben Jahr gebucht sind (`arbeitszimmer-hinweise.ts`); die Abschnitte hängen trotzdem nur an den Belegen. Nachtrag (25.12.2026): Seit [#2944](https://github.com/Speicherstadt/haben/issues/2944) sperrt Haben nicht mehr, die Belege stehen dann als nicht abziehbar in `E6005102`.
@@ -55,7 +55,7 @@ Die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-f�
 
 ### Nachtrag (20. Dezember 2026): Halbjahresseiten statt Flächenabschnitte (#3538)
 
-Mit [#3538](https://github.com/Speicherstadt/haben/issues/3538) gliedert die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-für-den-steuerberater) ihre Tabellen nicht mehr nach Flächenabschnitten, sondern hat eine kompakte 3-Seiten-Form: Seite 1 trägt Kopf, den Block „Betrieblicher Anteil netto“, Abzugsmethode, Kontenzeile, Jahresübersicht, Hinweise, Belegverzeichnis und Umfang. Danach folgt je eine Seite für Januar bis Juni und für Juli bis Dezember mit den Zeilen je Monat, Monatssummen und der „Summe Halbjahr“. Der Nachtrag vom 13. Dezember 2026 beschreibt den Stand davor und bleibt dafür stehen.
+Mit [#3538](https://github.com/Speicherstadt/haben/issues/3538) gliedert die [Jahresaufstellung des Arbeitszimmers](../pauschalen-aufstellung.md#jahresaufstellung-für-den-steuerberater) ihre Tabellen nicht mehr nach Flächenabschnitten, sondern hat eine kompakte 3-Seiten-Form: Seite 1 trägt Kopf, den Block „Betrieblicher Anteil netto“, Abzugsmethode, Kontenzeile, Jahresübersicht, Hinweise, Belegverzeichnis und Umfang. Danach folgt je eine Seite für Januar bis Juni und für Juli bis Dezember mit den Zeilen je Monat, Monatssummen und der „Summe Halbjahr“. Der Nachtrag vom 13. Dezember 2026 beschreibt den Stand davor und bleibt dafür stehen.
 
 Die Fläche steht nur noch als Infozeile im Block „Betrieblicher Anteil netto“. `arbeitszimmerAufstellung` in `packages/core` sammelt die unterschiedlichen Flächen (`flaechen`, nach dem ersten Monat sortiert, mit Zeitraum) und zählt die Buchungen ohne Fläche (`zeilenOhneFlaeche`). `flaechenZeilen` in `packages/dokumente` formt daraus eine Zeile je Fläche mit Anteil und — bei mehr als einer Fläche — Zeitraum und hängt die Buchungen ohne Fläche an; die Vorlage `arbeitszimmer-aufstellung.typ` setzt sie unter den Betrag.
 

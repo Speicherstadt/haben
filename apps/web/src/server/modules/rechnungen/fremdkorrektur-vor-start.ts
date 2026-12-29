@@ -9,7 +9,7 @@ import { formatDate } from "../../../lib/format.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { sellerIssues, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { referenzenDerDatei } from "./fremdrechnung-referenzen.ts";
+import { referenzenDerDatei, weitereReferenzenDerDatei } from "./fremdrechnung-referenzen.ts";
 import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 import { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur, type KorrekturBehandlung } from "./fremdkorrektur-pruefung.ts";
@@ -22,7 +22,7 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
  * Storno oder Rechnungskorrektur aus dem Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911): Die Rechnung steht in
- * den alten Büchern (docs/umzug.md: keine alte Rechnung als neue Leistung anlegen), die Korrektur entsteht danach und gehört
+ * den alten Büchern (docs/wiso.md: keine alte Rechnung als neue Leistung anlegen), die Korrektur entsteht danach und gehört
  * nach Haben. Haben legt sie als festgeschriebene Korrektur ohne Original an (wie die Gutschrift aus dem Altprogramm, #472),
  * mit Nummer, PDF und XML aus dem Fremdsystem und der Minderung je Steuersatz aus der E-Rechnung, voll oder teilweise.
  *
@@ -150,7 +150,7 @@ export async function bereiteKorrekturVorStartVor(
     taxTreatment: behandlung,
     note: `Korrektur der Rechnung ${rechnung.number} vom ${formatDate(rechnung.issueDate)} aus den alten Büchern, aus dem Fremdsystem übernommen; das PDF ist das Original.`,
     // Die Erstattung beim Zahlungsdienstleister nennt die Bestellung; der Verwendungszweck gehört zur Zahlung der Rechnung (#2554)
-    referenzen: { ...referenzenDerDatei(xml), paymentReference: "" },
+    referenzen: { ...weitereReferenzenDerDatei(xml), ...referenzenDerDatei(xml), paymentReference: "" },
     ...rebuild(xml, input.number),
     pdf,
     xml: read.xml,

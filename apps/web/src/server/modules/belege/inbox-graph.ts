@@ -248,7 +248,7 @@ export function graphConnector(mailbox: string, deps: GraphInboxDeps) {
         messages.clear();
         for (const [index, message] of (await unreadMessages(client, source)).entries()) {
           const uid = index + 1;
-          // hasAttachments zählt keine Anhänge mit isInline, auch kein PDF, das so verschickt wurde: solche Mails bleiben liegen (belege.md)
+          // hasAttachments zählt keine Anhänge mit isInline, auch kein PDF, das so verschickt wurde: solche Mails bleiben liegen (docs/belege-email.md)
           messages.set(uid, {
             id: message.id,
             head: {

@@ -10,7 +10,7 @@ export { csvKopfzeile, DTD_DATEI, type SpaltenTyp };
  * übersprungenen Kopfzeile und den Spalten. Die Annahme durch eine Prüfsoftware ist ungeprüft.
  *
  * Die DTD (gdpdu-01-03-2019.dtd) darf nicht verändert werden und liegt dem Archiv nicht bei: Haben hat keine
- * Originalfassung; die Prüfsoftware oder die Prüfung stellt sie, siehe docs/auswertungen.md. Das XML schreibt
+ * Originalfassung; die Prüfsoftware oder die Prüfung stellt sie, siehe docs/exporte-aufbewahrung.md. Das XML schreibt
  * @speicherstadt/gobd-kern; hier steht, was nur Haben weiß: welche Spalten Beträge und Daten sind und welche Dateien Originale.
  */
 
@@ -34,6 +34,7 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
     zahlen: ["Netto 19 %", "Vorsteuer 19 %", "Netto 7 %", "Vorsteuer 7 %", "Netto 0 %", "Netto", "Vorsteuer", "Brutto"],
     daten: ["Datum", "Fällig"],
   },
+  { pfad: /^belege\/bewirtung\.csv$/, zahlen: ["Höhe", "Trinkgeld"], daten: ["Tag"] },
   { pfad: /^buchungen\/journal\.csv$/, zahlen: ["Soll", "Haben", "Bemessungsgrundlage"], daten: ["Datum"] },
   { pfad: /^bank\/[^/]+\/umsaetze\.csv$/, zahlen: ["Betrag", "Zugeordnet", "Offen"], daten: ["Buchungsdatum", "Wertstellung"] },
   { pfad: /^bank\/zuordnungen\.csv$/, zahlen: ["Betrag"], daten: ["Buchungsdatum"] },
@@ -66,6 +67,22 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
   },
   // Kassenbuch (cashBookCsv): Einnahme und Ausgabe sind je Zeile eine von beiden, die andere bleibt leer; der Anfangsbestand hat nur den Bestand
   { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand", "Umsatzsteuer"], daten: ["Datum", "Erfasst"] },
+  {
+    pfad: /^fahrtenbuch\/privatanteil\.csv$/,
+    zahlen: [
+      "Laufende Kosten mit Vorsteuer",
+      "Laufende Kosten ohne Vorsteuer",
+      "Leasing mit Vorsteuer",
+      "Leasing ohne Vorsteuer",
+      "AfA",
+      "Anschaffungskosten für die Umsatzsteuer",
+      "Entnahme",
+      "Bemessungsgrundlage",
+      "Umsatzsteuer",
+    ],
+    daten: ["Buchungsdatum"],
+  },
+  { pfad: /^fahrtenbuch\/[^/]+\.csv$/, zahlen: [], daten: ["Beginn", "Ende", "Erfasst am", "Storniert am"] },
 ];
 
 /** Die Spalten je Datei mit bekanntem Betrags- oder Datumsformat; für den Test, der die Werte dagegen prüft */
@@ -117,7 +134,11 @@ export function indexXml(info: IndexInfo & { tabellen: Tabelle[] }): string {
  * haben ein fremdes Format, die index.xml beschreibt sie nicht. Anhänge unter anhaenge/ sind immer PDF; die anhaenge.csv
  * dort schreibt Haben selbst.
  */
-const ORIGINALE = [/^lexoffice\/(originale|belege)\//, /^(sevdesk|fastbill|moco|papierkram)\/auftraege\//, /^belege\/(?!belege\.csv$|verrechnungen\.csv$)/];
+const ORIGINALE = [
+  /^lexoffice\/(originale|belege)\//,
+  /^(sevdesk|fastbill|moco|papierkram)\/auftraege\//,
+  /^belege\/(?!(belege|bewirtung|verrechnungen)\.csv$)/,
+];
 
 const istEigeneCsv = (path: string) => path.endsWith(".csv") && !ORIGINALE.some((muster) => muster.test(path));
 
