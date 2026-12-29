@@ -27,7 +27,7 @@ curl -s "$HABEN/offene-posten?contactId=7d1e…" -H "Authorization: Bearer $TOKE
 - **`GET /offene-posten`** listet `receivables` (festgeschriebene Rechnungen, die noch nicht bezahlt sind; bei Bilanzierern mit Anzahlungen auch noch nicht abgerechnete Leistungen) und `payables` (gebuchte Belege, die per Bank zu zahlen sind) nach Fälligkeit, je mit `sum`, `overdueSum`, `total` und einer Seite `data`.
     - `limit` und `offset` gelten für beide Listen und stehen einmal in der Antwort; `total` steht je Liste; die Summen sind von `limit` und `offset` unabhängig.
     - Jeder Posten nennt seine `contactId` (`null` ohne Kontakt, etwa bei einem frei eingetragenen Lieferanten).
-    - Mit `contactId` stehen in beiden Listen nur die Posten dieses Kontakts, und `sum`, `overdueSum` und `total` zählen nur sie. Die Posten eines [Sammelkontakts](rechnungen.md#sammelkontakt-für-privatkunden) lassen sich nicht nach Käufern trennen. Ein unbekannter Kontakt ergibt leere Listen.
+    - Mit `contactId` stehen in beiden Listen nur die Posten dieses Kontakts, und `sum`, `overdueSum` und `total` zählen nur sie. Die Posten eines [Sammelkontakts](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden) lassen sich nicht nach Käufern trennen. Ein unbekannter Kontakt ergibt leere Listen.
     - `daysOverdue` ist 0, solange ein Posten nicht überfällig ist.
     - Eine Rechnung mit [Ratenzahlung](rechnungen-raten.md#ratenzahlung) steht je offener Rate einmal in der Liste, `installment` nennt Nummer und Anzahl; `gross` und `open` sind dann die Beträge der Rate.
     - `open` ist negativ bei einer Erstattung, etwa aus dem Storno einer bezahlten Rechnung.
