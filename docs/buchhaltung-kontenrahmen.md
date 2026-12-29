@@ -21,6 +21,8 @@ Ein Wechsel zum Jahreswechsel gilt nur für künftige Buchungen. Ein noch offene
 
 Der Altsaldo bleibt im alten Rahmen stehen. Die Umbuchung bucht im neuen Rahmen (bei der Vorsteuer etwa 1406 an 1434, bei der Gutschrift 1434 an 1406). Sie findet den geparkten Betrag trotzdem und bucht ihn nicht ein zweites Mal um.
 
+Eine Rechnung mit [vertipptem Jahr](umsatzsteuer-abgeben.md#buchung-mit-vertipptem-jahr) stornierst du vor dem Wechsel, danach geht es oft nicht mehr.
+
 ## Neue Ausgabe des Kontenrahmens
 
 DATEV gibt SKR03 und SKR04 jedes Jahr neu heraus; Konten kommen dazu, andere fallen weg. Haben richtet sich nach dem Buchungsjahr.

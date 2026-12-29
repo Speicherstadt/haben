@@ -41,9 +41,24 @@ Ein zum Buchen freigegebener, auf den BMF-Kurs wartender Beleg sperrt dagegen di
 | Umsätze zu 0 % ohne Kennzahl | Warnung | Haben meldet sie nicht; welche das sind und was du tust, steht unter [Umsatzsteuer (Kz 81, 86 und 87)](umsatzsteuer-kennzahlen.md#umsatzsteuer-kz-81-86-und-87). |
 | Im Journal passt etwas nicht | Warnung | Eine Buchung, deren Steuer nicht zur Bemessungsgrundlage passt, oder die gesendete ZM des Quartals passt nicht zu Kz 21 bzw. 41 ([Abgleich im Journal](buchhaltung-abgleich.md)). |
 | Umbuchungen vom Zwischenkonto fehlen | Warnung | Eine fällige Umbuchung geparkter Vorsteuer ließ sich nicht buchen oder steht noch aus (im [Zugang der Steuerberatung](steuerberatung.md) und in den [KI-Werkzeugen](ki-assistenten.md) bucht Haben nichts); ihre Steuer fehlt, bis der Inhaber die Voranmeldung öffnet. |
+| Die Buchung vom TT.MM.JJJJ steht in keiner Voranmeldung | Warnung | Eine nicht stornierte Buchung vor 2000 oder nach 2100, meist mit vertipptem Jahr, siehe [Buchung mit vertipptem Jahr](#buchung-mit-vertipptem-jahr). |
 | Bitte prüfen: Vorsteuer … | Hinweis | Die Vorsteuer eines Belegs weicht von Netto mal Satz ab, meist weil der Lieferant je Position rundet. |
 
 Verrechnete und als [privat gekennzeichnete](bank-privatkonto.md#privates-konto-umsätze-ohne-buchungsart) Bankumsätze zählen nicht.
+
+### Buchung mit vertipptem Jahr
+
+Haben bucht nur zwischen dem 01.01.2000 und dem 31.12.2100. Ältere Versionen nahmen auch ein vertipptes Datum wie den 12.11.1026 an; die Steuer einer solchen Buchung steht in keiner Voranmeldung. So holst du sie nach:
+
+1. **Zu den Buchungen** im Hinweis öffnet den Monat der Buchung; von dort geht es zu Beleg oder Rechnung.
+2. Den [Beleg](belege-stornieren.md), die [Rechnung](rechnungen-korrigieren.md) oder die freie Buchung stornieren. Die Gegenbuchung steht am selben vertippten Tag und ändert deshalb keine Voranmeldung.
+
+    War die Rechnung schon bezahlt, behält Umsatzsteuer, die mit der Zahlung in einer Voranmeldung stand (Ist-Versteuerung, Anzahlung), ihren Monat; sie mindert sich erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung).
+3. Mit richtigem Datum neu erfassen, eine Rechnung über **Kopieren**, nicht als Ersatzrechnung: Die buchte die Umsatzsteuer nicht nach. Ist die Voranmeldung für diesen Monat schon abgegeben, ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) nötig.
+
+Eine Schlussrechnung, die eine Anzahlung abzieht, lässt sich so nur bei der EÜR mit Ist-Versteuerung berichtigen. Bei Bilanzierung nimmt Haben die neue nur mit demselben Leistungsdatum an wie die stornierte. Bei der EÜR mit Soll-Versteuerung bleibt die Umsatzsteuer der Anzahlung im vertippten Jahr. Kläre den Fall mit deiner Steuerberatung.
+
+Hast du inzwischen den [Kontenrahmen gewechselt](buchhaltung-kontenrahmen.md#wechsel-des-kontenrahmens), nimmt das vertippte Jahr keine Buchung mehr an. Storno und Korrektur der Rechnung gehen dann nur noch bei der EÜR mit Ist-Versteuerung oder als Kleinunternehmer, mit dem Datum des Stornos: Dort zählt erst die Zahlung. Sonst lehnt Haben sie ab, denn die Gegenbuchung minderte Umsatzsteuer oder Erlöse, die in diesem Jahr nie enthalten waren; mit Leistungsdatum gilt das bei Soll-Versteuerung auch für Skonto und Ausbuchung. Kläre den Fall mit deiner Steuerberatung.
 
 ## Veralteter Entwurf
 

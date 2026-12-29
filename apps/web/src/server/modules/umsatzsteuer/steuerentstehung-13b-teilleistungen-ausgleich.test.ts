@@ -202,7 +202,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Teilleistungen je Monat: Ausgleich
       await f.firma({ kontenrahmen });
       await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: null }, new Date(2026, 0, 1));
       await f.beleg({ datum: "2026-04-05", ...abo });
-      const { bytes } = await datev.datevExport(2026, new Date(2027, 1, 4), { id: actor, role: "inhaber" });
+      const { bytes } = await datev.datevExport(2026, new Date(2027, 1, 4), { id: actor, role: "inhaber", festhalten: true });
       const konto = ACCOUNTS[kontenrahmen].ustRcNochNichtEntstanden;
       const zeilen = parseDatevBuchungsstapel(bytes).bookings.filter((b) => b.account === konto || b.contraAccount === konto);
       expect(

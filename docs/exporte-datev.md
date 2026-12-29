@@ -57,7 +57,7 @@ Unter **Nachträglich gebucht** stehen sie einzeln mit Datum, Beleg und Betrag. 
 
     Wählst du das ganze Jahr und hast bisher Monate exportiert, nennt Haben den letzten davon und alles, was in schon exportierte Monate nachgebucht wurde; noch nicht exportierte Monate zählen nicht.
 - **Storno:** zählt in dem Zeitraum, in dem es gebucht ist, nicht in dem der stornierten Buchung. Eine Stornorechnung zählt mit; eine Rechnungskorrektur und Umbuchungen, die ein Storno auslöst (etwa bei Anzahlungen), sind neue Buchungen.
-- **Was als Export zählt:** dein Download über den Knopf in Haben, nicht über einen kopierten Link. Exporte aus Versionen ohne diese Anzeige kennt Haben nicht; bis zum nächsten steht dort „noch kein DATEV-Export festgehalten“.
+- **Was als Export zählt:** dein Download über den Knopf in Haben, nicht über einen kopierten Link. Nur der Knopf vergibt und schreibt auch [Personenkonten](exporte-personenkonten.md#personenkonten) fest; fehlen welche, lehnt ein Link ab. Exporte aus Versionen ohne diese Anzeige kennt Haben nicht; bis zum nächsten steht dort „noch kein DATEV-Export festgehalten“.
 - **Nur Buchungen:** Änderst du die Darstellung der Umsatzsteuer, Personenkonten, den Sammelkreditor oder die Notiz einer Direktbuchung, sieht ein neuer Stapel auch anders aus, ohne dass es hier steht.
 - **Steuerberatung:** Sie sieht dieselbe Angabe in ihrem [Zugang](steuerberatung.md). Dort lädt sie den Stapel mit getrennten Zeilen herunter.
 

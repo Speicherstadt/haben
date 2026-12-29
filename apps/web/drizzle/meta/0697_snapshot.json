@@ -1,5 +1,5 @@
 {
-  "id": "2cd3bdcc-8c94-4940-bb36-1ffd6e85ee87",
+  "id": "d92cf027-ac56-4939-95ab-92e1b2aeb0bd",
   "prevId": "be0a42fb-18de-433b-83f5-f0c30f3a0e9c",
   "version": "7",
   "dialect": "postgresql",
@@ -22228,136 +22228,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.mail_bounce_state": {
-      "name": "mail_bounce_state",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "mailbox": {
-          "name": "mailbox",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "uid_validity": {
-          "name": "uid_validity",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_uid": {
-          "name": "last_uid",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mail_bounce_state_single_row": {
-          "name": "mail_bounce_state_single_row",
-          "value": "\"mail_bounce_state\".\"id\" = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.mail_bounces": {
-      "name": "mail_bounces",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "mail_log_id": {
-          "name": "mail_log_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient": {
-          "name": "recipient",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mail_bounces_mail_log_id_mail_log_id_fk": {
-          "name": "mail_bounces_mail_log_id_mail_log_id_fk",
-          "tableFrom": "mail_bounces",
-          "tableTo": "mail_log",
-          "columnsFrom": [
-            "mail_log_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "mail_bounces_recipient": {
-          "name": "mail_bounces_recipient",
-          "nullsNotDistinct": false,
-          "columns": [
-            "mail_log_id",
-            "recipient"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.mail_log": {
       "name": "mail_log",
       "schema": "",
@@ -22467,12 +22337,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -22654,13 +22518,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "bounce_check": {
-          "name": "bounce_check",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "reminder_to": {
           "name": "reminder_to",
@@ -22903,12 +22760,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "previous_refresh_hash": {
-          "name": "previous_refresh_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -23036,6 +22887,61 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mcp_used_refresh_tokens": {
+      "name": "mcp_used_refresh_tokens",
+      "schema": "",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_id": {
+          "name": "token_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "mcp_used_refresh_tokens_token": {
+          "name": "mcp_used_refresh_tokens_token",
+          "columns": [
+            {
+              "expression": "token_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mcp_used_refresh_tokens_token_id_mcp_tokens_id_fk": {
+          "name": "mcp_used_refresh_tokens_token_id_mcp_tokens_id_fk",
+          "tableFrom": "mcp_used_refresh_tokens",
+          "tableTo": "mcp_tokens",
+          "columnsFrom": [
+            "token_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

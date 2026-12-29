@@ -1,10 +1,8 @@
-import { UserError } from "../../errors.ts";
 import {
   ACCOUNTS,
   addDays,
   germanDay,
   kalenderjahr,
-  PERSONENKONTO_LABEL,
   personenkontenBetroffen,
   personenkontenIm,
   personenkontoProblem,
@@ -12,23 +10,22 @@ import {
   wirtschaftsjahrZu,
 } from "@haben/core";
 import { aufSammelkreditor, buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ledgerRange } from "../buchhaltung/index.ts";
 import {
   type Company,
   loadCompany,
-  lockContacts,
   lockLedgerAccounts,
   personenkontoKey,
   sammelkreditorFreihalten,
   sammelkreditorVergeben,
-  vergibPersonenkonten,
   wirtschaftsjahrEinstellung,
 } from "../stammdaten/index.ts";
-import { ReadOnlyError, withActor } from "../../db/actor.ts";
+import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { darf, type Rolle } from "../../../lib/rollen.ts";
+import type { Rolle } from "../../../lib/rollen.ts";
+import { festschreiben, vergibFuerExport } from "./datev-festschreiben.ts";
 import { exportFesthalten } from "./datev-stand.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
 import { DatevExportError, datevJournal, exportZeilen, steuerstapel, zeilenJeBuchung } from "./datev-journal.ts";
@@ -202,15 +199,19 @@ export async function datevSteuerVorschau(year: number, zeitraum: string) {
 export interface DatevExporteur {
   id: string;
   role: Rolle;
-  /** Über den Knopf in Haben ausgelöst: Nur dann steht der Stapel danach im Protokoll der Exporte (#4056) */
+  /**
+   * Über den Knopf in Haben ausgelöst (Kopfzeile X-Haben-Export, die nur die eigene Seite mitschicken kann): Nur dann
+   * vergibt und schreibt der Export Personenkonten fest und steht danach im Protokoll der Exporte (#4056)
+   */
   festhalten?: boolean;
 }
 
 /**
  * Mit Personenkonten (Schalter in den Firmendaten) hält der Export fest, welche Nummern er geschrieben hat; ab dann sind
- * sie am Kontakt fest (datev_personenkonten, Trigger in 0172). Neue Nummern festschreiben darf nur der Inhaber; wer nur
- * lesen darf, bekommt den Stapel, solange alle Nummern darin schon festgeschrieben sind, und schreibt dabei nichts (#452).
- * Lädt ihn der Inhaber über den Knopf, steht ein fertiger Stapel danach im Protokoll der Exporte (datev-stand.ts).
+ * sie am Kontakt fest (datev_personenkonten, Trigger in 0172). Neue Nummern vergibt und schreibt nur der Inhaber über
+ * den Knopf in Haben fest; jeder andere Aufruf liest nur und bekommt den Stapel, solange alle Nummern darin schon
+ * festgeschrieben sind (#452). Lädt ihn der Inhaber über den Knopf, steht ein fertiger Stapel danach im Protokoll der
+ * Exporte (datev-stand.ts).
  */
 export async function datevExport(
   year: number,
@@ -242,9 +243,7 @@ export async function datevExport(
         ? [{ contactId: e.contactId, rolle: e.bezug.rolle }]
         : [],
     );
-    // Vergeben schreibt wie das Festschreiben, deshalb nur durch den Inhaber (#452)
-    if (fehlend.length > 0 && (!exporteur || !darf(exporteur.role, "inhaber"))) throw ohneNummer(journal, fehlend);
-    const vergeben = fehlend.length > 0 ? await vergibFuerExport(exporteur!.id, fehlend) : new Map<string, number>();
+    const vergeben = fehlend.length > 0 ? await vergibFuerExport(exporteur, journal, fehlend) : new Map<string, number>();
     for (const e of journal) {
       const nummer = e.contactId && e.bezug?.kontakt ? vergeben.get(personenkontoKey(e.contactId, e.bezug.rolle)) : undefined;
       if (nummer !== undefined && e.bezug?.kontakt) e.bezug = { ...e.bezug, kontakt: { ...e.bezug.kontakt, nummer } };
@@ -263,76 +262,6 @@ export async function datevExport(
     journal.map((e) => e.id),
   );
   return { bytes, filename: `EXTF_Buchungsstapel_${key}.csv`, bookings: rows.length, warnings };
-}
-
-/** Ablehnung für jemanden ohne Recht zum Vergeben: welche Kontakte noch keine Nummer haben */
-function ohneNummer(
-  journal: readonly { contactId: string | null; bezug: { kontakt: { name: string } | null } | null }[],
-  fehlend: readonly { contactId: string; rolle: "debitor" | "kreditor" }[],
-): DatevExportError {
-  const namen = new Map(journal.flatMap((e) => (e.contactId && e.bezug?.kontakt ? [[e.contactId, e.bezug.kontakt.name] as const] : [])));
-  const liste = [...new Set(fehlend.map((f) => `${PERSONENKONTO_LABEL[f.rolle]} für ${namen.get(f.contactId) ?? "einen Kontakt"}`))].join(", ");
-  return new DatevExportError(
-    `Der erste Export mit neuen Personenkonten muss vom Inhaber kommen, weil er fehlende Nummern vergibt und festschreibt. Noch ohne Nummer: ${liste}.`,
-  );
-}
-
-/** Vergabe für den Export; ein voller Bereich kommt als DatevExportError, damit der Download die Meldung zeigt statt eines 500 */
-async function vergibFuerExport(actor: string, fehlend: Parameters<typeof vergibPersonenkonten>[1]): Promise<Map<string, number>> {
-  try {
-    return await vergibPersonenkonten(actor, fehlend);
-  } catch (error) {
-    if (error instanceof UserError && !(error instanceof ReadOnlyError)) throw new DatevExportError(error.message);
-    throw error;
-  }
-}
-
-/**
- * Exportierte Nummern festhalten, je Kontakt und Rolle einmal; der Trigger prüft, dass die Nummer noch am Kontakt steht.
- * Sind alle schon festgeschrieben, schreibt der Export nichts; sonst nur, wenn er vom Inhaber kommt.
- */
-async function festschreiben(
-  exporteur: DatevExporteur | undefined,
-  verwendet: { rolle: "debitor" | "kreditor"; nummer: number }[],
-  year: number,
-): Promise<void> {
-  const neu: { contactId: string; name: string; rolle: "debitor" | "kreditor"; nummer: number }[] = [];
-  for (const rolle of ["debitor", "kreditor"] as const) {
-    const nummern = verwendet.filter((v) => v.rolle === rolle).map((v) => v.nummer);
-    if (nummern.length === 0) continue;
-    const column = rolle === "debitor" ? schema.contacts.debitorNr : schema.contacts.kreditorNr;
-    const owners = await db
-      .select({ contactId: schema.contacts.id, name: schema.contacts.name, nummer: column })
-      .from(schema.contacts)
-      .where(inArray(column, nummern));
-    const fest = new Set(
-      (
-        await db
-          .select({ nummer: schema.datevPersonenkonten.nummer })
-          .from(schema.datevPersonenkonten)
-          .where(and(eq(schema.datevPersonenkonten.rolle, rolle), inArray(schema.datevPersonenkonten.nummer, nummern)))
-      ).map((r) => r.nummer),
-    );
-    neu.push(...owners.filter((o) => o.nummer !== null && !fest.has(o.nummer)).map((o) => ({ ...o, rolle, nummer: o.nummer! })));
-  }
-  if (neu.length === 0) return;
-  if (!exporteur || !darf(exporteur.role, "inhaber")) {
-    const liste = neu.map((n) => `${PERSONENKONTO_LABEL[n.rolle]} ${n.nummer} (${n.name})`).join(", ");
-    throw new DatevExportError(
-      `Der erste Export mit neuen Personenkonten muss vom Inhaber kommen, weil er die Nummern festschreibt. Noch nicht festgeschrieben: ${liste}.`,
-    );
-  }
-  await withActor(exporteur.id, async (tx) => {
-    // Der Fremdschlüssel sperrt die Kontakte erst je Zeile, ab der zweiten mit gehaltener Audit-Kette (#4049)
-    await lockContacts(
-      tx,
-      neu.map((n) => n.contactId),
-    );
-    await tx
-      .insert(schema.datevPersonenkonten)
-      .values(neu.map((n) => ({ contactId: n.contactId, rolle: n.rolle, nummer: n.nummer, jahr: year })))
-      .onConflictDoNothing();
-  });
 }
 
 async function grundlage(company: Company, year: number, now: Date, zeitraum?: string) {

@@ -72,6 +72,7 @@ Namen und Anschriften der Debitoren und Kreditoren schreibt der Buchungsstapel n
 | --- | --- |
 | Ein Beleg hat keinen Lieferanten aus den Kontakten | Der Export lehnt ab und nennt die Belege, statt sie still auf das Sammelkonto zu buchen. Was du tust, steht unter der Tabelle. |
 | „Der erste Export mit neuen Personenkonten muss vom Inhaber kommen …“ | Den Stapel einmal als Inhaber herunterladen; danach kann ihn die Steuerberatung laden. |
+| „Dieser Aufruf liest nur …“ | Der Aufruf kam nicht vom Knopf in Haben, etwa über einen Link. Den Stapel einmal dort herunterladen. |
 
 **Beleg ohne Lieferant:** Bei Kleinbelegen ohne Kontakt (Parkschein, Tankquittung) trägst du den **Sammelkreditor für Belege ohne Lieferant** ein. Sonst ist ein gebuchter Beleg fest:
 

@@ -11,7 +11,7 @@ Vor dem Buchen prüft Haben den Beleg. Danach ist er festgeschrieben.
 
 ## Was du zum Buchen brauchst
 
-- **Lieferant und Belegdatum.**
+- **Lieferant und Belegdatum.** Belegdatum und Leistungszeitraum müssen zwischen dem 01.01.2000 und dem 31.12.2100 liegen.
 - **Kategorie** in jeder Position und mindestens ein eingetragener **Betrag**.
 - **Gesamt:** Steht ein Gesamt laut Beleg da, müssen die Positionen es ergeben ([Trinkgeld](belege-bewirtung.md#trinkgeld) ausgenommen).
 - **Abrechnung über einen Zeitraum:** Haben prüft stattdessen die Positionen gegen die Kosten des Zeitraums und den Betrag gegen den Saldo ([Abrechnung](belege-abrechnung.md)).
@@ -132,6 +132,8 @@ Mit dem Haken bucht Haben die Minderung zunächst auf ein Zwischenkonto, das in 
 Kommt das Geld über die Bank zurück oder [verrechnest](belege-verrechnen.md) du die Gutschrift, bucht Haben den Anteil vom Zwischenkonto auf die Vorsteuer des Satzes um (bei 19 % 1548 an 1576 bzw. 1434 an 1406).
 
 Kz 66 mindert sich im Zeitraum der Erstattung oder Verrechnung, bei einer Teilerstattung anteilig. Eine Gutschrift aus Dezember mit Erstattung im Januar mindert die Voranmeldung im Januar. Ausgebuchtes Skonto erstattet nichts und mindert die Vorsteuer nicht.
+
+Hebst du eine Erstattung auf und ordnest sie mit einem früheren Tag neu zu, zählt sie nicht doppelt: Bis zum Tag der [Aufhebung](bank-aufheben.md) gilt die alte Zuordnung, die neue mindert erst ab diesem Tag, was die Aufhebung zurücknimmt.
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | ---: | ---: |

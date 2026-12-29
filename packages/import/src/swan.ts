@@ -1,5 +1,6 @@
 import { finish, indexed, optional, type Tx } from "./common.ts";
 import { isBlankRow } from "./csv.ts";
+import { begrenzteHinweise } from "./hinweise.ts";
 import { Columns } from "./table.ts";
 import { normalizeIban, normalizeText, parseDate, parseGermanAmount, requireDate } from "./text.ts";
 import type { ParsedStatement } from "./types.ts";
@@ -81,6 +82,6 @@ export function parseSwan(rows: string[][], headerRow: number): ParsedStatement 
     openingBalance: alt ?? undefined,
     closingBalance: neu ?? undefined,
     transactions: indexed(list),
-    warnings,
+    warnings: begrenzteHinweise(warnings),
   });
 }

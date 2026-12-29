@@ -29,7 +29,7 @@ Bewahre diese Mails auf. Mit ihnen lässt sich später zeigen, dass das Protokol
 
 **Gesendete Mails ablegen in Ordner** (nur SMTP): Trägst du einen Ordner ein, etwa „Gesendet“, legt Haben jede gesendete Mail mit Anhängen per IMAP dort ab (Port 993, Zugang wie bei SMTP); bei Gmail und Microsoft 365 passiert das von selbst.
 
-Der **IMAP-Server** ist leer der SMTP-Server mit „imap.“ statt „smtp.“. Scheitert die Ablage, ist die Mail trotzdem gesendet, und die zuletzt gesendeten Mails zeigen „gesendet, nicht abgelegt“ mit dem Grund.
+Der **IMAP-Server** ist leer der SMTP-Server mit „imap.“ statt „smtp.“. Scheitert die Ablage oder dauert sie länger als zwei Minuten, ist die Mail trotzdem gesendet, und die zuletzt gesendeten Mails zeigen „gesendet, nicht abgelegt“ mit dem Grund.
 
 **Unzustellbare Rechnungen, Angebote und Mahnungen melden** (ab Werk aus): siehe [Unzustellbare E-Mails](#unzustellbare-e-mails).
 

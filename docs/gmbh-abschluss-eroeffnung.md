@@ -41,7 +41,7 @@ Sie steht am 1. Januar des ersten Jahres in Haben und bucht nur Bestandskonten, 
 | Saldenvorträge an Gezeichnetes Kapital, Gewinnvortrag, Gesellschafter, [Darlehen](bank-darlehen.md) | 9000 an 0800, 0860, 0730, 0640 | 9000 an 2900, 2970, 3510, 3160 |
 
 > [!IMPORTANT]
-> Gibt es vor dem 1. Januar schon Buchungen in Haben, lehnt Haben eine Eröffnung ab; die Salden trägt es dann selbst vor.
+> Gibt es vor dem 1. Januar schon Buchungen in Haben, lehnt Haben eine Eröffnung ab; die Salden trägt es dann selbst vor. Eine stornierte [Buchung mit vertipptem Jahr](umsatzsteuer-abgeben.md#buchung-mit-vertipptem-jahr) zählt nicht.
 >
 > Umgekehrt lässt sich nach einer Eröffnung nichts mehr davor buchen, auch kein rückdatierter Beleg, sonst zählten die übernommenen Salden doppelt.
 

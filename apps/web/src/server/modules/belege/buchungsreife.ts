@@ -50,6 +50,7 @@ import type { Document, DocumentAmount } from "./documents.ts";
 type DocumentMitZustand = Document & { inVorlage?: boolean };
 import { abrechnungBetragIssues, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
 import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
+import { tageAusserhalb } from "./buchungsreife-tage.ts";
 import { anlageDerKontierung, anlagenDesBelegs, anlagenZuordnungIssues } from "./anlagen-des-belegs.ts";
 import { type Belegposition, belegKategorie, ganzPrivat, istEntnahme } from "./positionen.ts";
 import { nachtragHinweise } from "./vorhandene-anlagen.ts";
@@ -221,6 +222,7 @@ export function bookingIssueList(
   if (rateProblem) amFeld(onlyConfirmation ? "averageTaxRateApplies" : "positions", rateProblem.replace(/\.$/, ""));
   if (!doc.supplierName) amFeld("supplierName", "Lieferant fehlt");
   if (!doc.documentDate) amFeld("documentDate", "Belegdatum fehlt");
+  issues.push(...tageAusserhalb(doc));
   // „Bezahlt am“ (#3625): nur bei privat bezahlt, nie vor dem Belegdatum und nicht in der Zukunft; ein Entwurf verstößt nicht dagegen (Schema)
   if (doc.paidAt != null && doc.payment !== "privat") issues.push({ text: "„Bezahlt am“ gibt es nur bei „Privat bezahlt (Privateinlage)“" });
   else if (doc.paidAt != null && doc.documentDate !== null && doc.paidAt < doc.documentDate)

@@ -1,3 +1,4 @@
+import type { ImapFlow } from "imapflow";
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
 import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
@@ -32,21 +33,44 @@ export async function zusammensetzen(mail: OutgoingMail): Promise<{ raw: Buffer;
   return { raw, envelope: { from: from || mail.from.address, to } };
 }
 
+/** So lange darf die Ablage höchstens dauern. Die Frist für Untätigkeit beginnt mit jeder Zeile des Servers neu */
+const GESAMTFRIST_MS = 2 * 60_000;
+
+/** Schließt nach der Gesamtfrist die Verbindung; der laufende Befehl scheitert dann, und der Fehler nennt die Frist */
+async function mitGesamtfrist(client: ImapFlow, ablauf: () => Promise<void>): Promise<void> {
+  const stand = { abgelaufen: false };
+  const frist = setTimeout(() => {
+    stand.abgelaufen = true;
+    client.close();
+  }, GESAMTFRIST_MS);
+  try {
+    await ablauf();
+  } catch (error) {
+    throw stand.abgelaufen ? new MailError("Die Ablage hat zu lange gedauert und wurde abgebrochen.") : error;
+  } finally {
+    clearTimeout(frist);
+  }
+}
+
+async function anhaengen(client: ImapFlow, folder: string, raw: Buffer): Promise<void> {
+  await connectImap(client);
+  try {
+    // imapflow setzt in mailboxCreate und append das Präfix des Namensraums davor (etwa „INBOX.“), list() nennt es mit
+    const praefix = client.namespace?.prefix ?? "";
+    const vorhanden = (await client.list()).some((box) => box.path === folder || box.path === praefix + folder);
+    if (!vorhanden) await client.mailboxCreate(folder);
+    const ergebnis = await client.append(folder, raw, ["\\Seen"]);
+    if (!ergebnis) throw new MailError(`Der Server hat die Mail nicht in „${folder}“ angenommen.`);
+  } finally {
+    await client.logout().catch(() => {});
+  }
+}
+
 function imapSentFolder(settings: MailSettingsRow): SentFolder {
   return {
     append: async (folder, raw) => {
       const client = await imapClient(settings);
-      await connectImap(client);
-      try {
-        // imapflow setzt in mailboxCreate und append das Präfix des Namensraums davor (etwa „INBOX.“), list() nennt es mit
-        const praefix = client.namespace?.prefix ?? "";
-        const vorhanden = (await client.list()).some((box) => box.path === folder || box.path === praefix + folder);
-        if (!vorhanden) await client.mailboxCreate(folder);
-        const ergebnis = await client.append(folder, raw, ["\\Seen"]);
-        if (!ergebnis) throw new MailError(`Der Server hat die Mail nicht in „${folder}“ angenommen.`);
-      } finally {
-        await client.logout().catch(() => {});
-      }
+      await mitGesamtfrist(client, () => anhaengen(client, folder, raw));
     },
   };
 }

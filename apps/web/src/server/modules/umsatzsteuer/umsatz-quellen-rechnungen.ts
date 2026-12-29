@@ -44,7 +44,7 @@ export async function rechnungsQuellen(q: Db | Tx, context: VatFiguresContext, s
     issued.map((i) => i.id),
     q,
   );
-  await context.taxes.preload(issued.map((i) => i.id));
+  await context.taxes.preload(issued.flatMap((i) => [i.id, i.correctsId]));
   for (const inv of issued) {
     if (advanceIds.has(inv.id)) continue;
     if (!(await context.taxes.invoicePostingAllowed(inv))) continue;

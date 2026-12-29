@@ -17,6 +17,7 @@ import { today } from "../../today.ts";
 import { datevKostenstellenProblem, datumGesperrt, openBooks, post, type Posting } from "../buchhaltung/index.ts";
 import { abgrenzungenEinzeln } from "./abgrenzung-ruecknahme.ts";
 import { gebuchteAbgrenzung, gebuchteSteueranteile, hatVerrechnung, UMBUCHUNGSTEXTE, verrechnungstage } from "./advance-vat-gebucht.ts";
+import { alttagProblem, istAlttag } from "./altbuchung.ts";
 import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly, type ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { type Ausfall, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
@@ -124,6 +125,9 @@ const unterschied = (davor: Stand, danach: Stand) => ({
 
 type Unterschied = ReturnType<typeof unterschied>;
 
+/** Die Alttage eines Stands: Was dort steht, lässt sich dort auch aufheben (altbuchung.ts) */
+const alttageVon = ({ postingChanges, balanceChanges }: Stand) => new Set([...postingChanges, ...balanceChanges].map(({ date }) => date).filter(istAlttag));
+
 const tageVon = ({ steuer, bilanz }: Unterschied) => [...new Set([...steuer, ...bilanz].map(({ date }) => date))].sort();
 
 /**
@@ -147,7 +151,8 @@ export async function istNachgebucht(
   const tage = tageVon({ steuer, bilanz });
   if (!hebtSichAuf(tage)) return false;
   const offen: string[] = [];
-  for (const tag of tage) if (!(await datumGesperrt(q, books, tag))) offen.push(tag);
+  const alttage = alttageVon(journal);
+  for (const tag of tage) if (!(await datumGesperrt(q, books, tag, alttage.has(tag)))) offen.push(tag);
   const geplant = new Set([...plan.postingChanges, ...plan.balanceChanges].map(({ date }) => date));
   const verrechnet = await verrechnungstage(original, q);
   return !offen.length || !hebtSichAuf(offen) || offen.some((tag) => verrechnet.has(tag) && tag !== original.serviceDate && !geplant.has(tag));
@@ -179,7 +184,10 @@ async function nochZuBuchen(
   const offen = unterschied(davor, after);
   const eigene = new Set(verrechnetAm ? [] : tageVon(geplant));
   const gesperrt = new Set<string>();
-  for (const tag of new Set([...altfehler, ...tageVon(offen)])) if (!eigene.has(tag) && (await datumGesperrt(tx, books, tag))) gesperrt.add(tag);
+  const alttage = alttageVon(journal);
+  for (const tag of new Set([...altfehler, ...tageVon(offen)])) {
+    if (!eigene.has(tag) && (await datumGesperrt(tx, books, tag, alttage.has(tag)))) gesperrt.add(tag);
+  }
   const frei = (tag: string) => !gesperrt.has(tag);
   const ziel = altfehler.find(frei) ?? verrechnetAm ?? tageVon(geplant).find(frei) ?? today();
   const buchbar = <T extends { date: string }>(changes: T[]) =>
@@ -194,7 +202,7 @@ async function nochZuBuchen(
 export async function steuerUmbuchungen(
   tx: Tx,
   originalId: string,
-  before: Stand & Pick<ManagedAdvancePlan, "kette" | "mitLeistung">,
+  before: Stand & Pick<ManagedAdvancePlan, "kette" | "mitLeistung" | "leistungstage">,
   after: ManagedAdvancePlan,
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
   { verrechnetAm, ausfall }: { verrechnetAm?: string | undefined; ausfall?: Ausfall | undefined } = {},
@@ -239,7 +247,13 @@ export async function steuerUmbuchungen(
       postings.push({ ...buchung, description: balanceDescription, sourceType: "invoice", sourceId: originalId });
     }
   }
-  return { books, postings };
+  // Auch die Leistung selbst: Nach einer Zahlung steht dort keine Steuer mehr, bis die Zahlung wieder gelöst wird
+  const alttage = new Set([...alttageVon(before), ...(before.leistungstage ?? []).filter(istAlttag)]);
+  for (const tag of new Set(postings.map(({ date }) => date).filter((date) => alttage.has(date)))) {
+    const problem = await alttagProblem(tx, books, tag);
+    if (problem) throw new InvoiceError(problem);
+  }
+  return { books, postings: postings.map((posting) => (alttage.has(posting.date) ? { ...posting, zurAltbuchung: true } : posting)) };
 }
 
 /**

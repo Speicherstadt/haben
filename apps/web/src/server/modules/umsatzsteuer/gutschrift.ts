@@ -1,5 +1,6 @@
 import {
   abziehbareSteuer,
+  type BelegPrivat,
   belegPrivat,
   betrieblichNetto,
   betrieblichSteuer,
@@ -143,8 +144,80 @@ async function gutschriftVorgaenge(q: Db | Tx): Promise<Vorgang[]> {
   return [...zahlungen, ...verrechnungen, ...ausbuchungen].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
+type Belegsatz = TaxShare & { vorsteuerAnteil: number | null };
+
+/** Anteile, die ein Vorgang an einem Tag bewegt; der Tag ist sein eigener oder der einer späteren Aufhebung (#782) */
+interface Bewegung {
+  vorgang: Vorgang;
+  date: string;
+  anteile: TaxShare[];
+}
+
 /**
- * Anteile je Vorgang, der eine Gutschrift ausgleicht, mit dem Datum des Vorgangs. Zahlungen zählen mit dem
+ * Geschäftlicher, abziehbarer Anteil am bis `bis` (null: insgesamt) Ausgeglichenen, höchstens am Bruttobetrag, abzüglich
+ * dessen, was bis dahin erfasst ist. Fortgeschrieben wird der geschäftliche Teil des kumulierten Anteils, wie die
+ * Umbuchung im Journal (vorsteuer-ausgleich.ts): Den Privatanteil je Vorgang zu runden ließe über mehrere
+ * Teilerstattungen einen Cent neben der Vorsteuer, die beim Buchen auf dem Zwischenkonto steht (drei Drittel bei 50 %:
+ * 316 + 317 + 316 statt 950).
+ */
+function offen(vorgaenge: Vorgang[], erfasst: Bewegung[], taxes: Belegsatz[], privat: BelegPrivat, bis: string | null): TaxShare[] {
+  const v = vorgaenge[0]!;
+  const zaehlt = (tag: string) => bis === null || tag <= bis;
+  // Der Vorgang ist eine Zahlung auf die Gutschrift (positiv); mit dem Vorzeichen des Belegs ist das -amount.
+  // Eine Erstattung von 9025 Cent mindert die Vorsteuer damit um 1441 Cent.
+  const summe = vorgaenge.filter((x) => zaehlt(x.date)).reduce((s, x) => s - x.amount, 0);
+  const gezahlt = Math.sign(summe) * Math.min(Math.abs(v.gross), Math.abs(summe));
+  const bisher = erfasst.filter((b) => zaehlt(b.date)).flatMap((b) => b.anteile);
+  return paidTaxShares({ net: v.net, tax: v.tax, gross: v.gross, taxes }, gezahlt).map((t) => {
+    const recorded = bisher.filter((r) => r.rate === t.rate);
+    const gesamt = taxes.find((a) => a.rate === t.rate);
+    return {
+      rate: t.rate,
+      base: betrieblichNetto(privat, t.rate, t.base, gesamt?.base ?? t.base) - recorded.reduce((sum, r) => sum + r.base, 0),
+      tax:
+        abziehbareSteuer(betrieblichSteuer(privat, t.rate, t.tax, gesamt?.tax ?? t.tax), gespeicherterAnteil(v, gesamt?.vorsteuerAnteil)) -
+        recorded.reduce((sum, r) => sum + r.tax, 0),
+    };
+  });
+}
+
+/** Tage nach `datum`, an denen sich das Ausgeglichene ändert, wenn darunter eine Aufhebung ist; wie tageMitAufhebung */
+function tageNachAufhebung(vorgaenge: Vorgang[], datum: string): string[] {
+  const spaeter = vorgaenge.filter((x) => x.date > datum);
+  return spaeter.some((x) => x.reversesId) ? [...new Set(spaeter.map((x) => x.date))].sort() : [];
+}
+
+/**
+ * Die Bewegungen einer Gutschrift in der Reihenfolge des Journals. Ein Vorgang trägt an seinem Tag, was bis dahin noch
+ * nicht erfasst ist; eine Gegenzeile (Aufhebung) nimmt genau den Anteil ihres Vorgangs zurück, wie die Gegenbuchung im
+ * Journal (reverseLines): neu gerechnet läge er bei einer früheren Teilerstattung einen Cent daneben. Wirkt danach noch
+ * eine Aufhebung, kommt an ihrem Tag hinzu, was sie verschiebt, wie der Nachtrag im Journal (ohneFreigabeNachziehen).
+ */
+function bewegungen(vorgaenge: Vorgang[], taxes: Belegsatz[], privat: BelegPrivat): Bewegung[] {
+  const erfasst: Bewegung[] = [];
+  const jeVorgang = new Map<string, TaxShare[]>();
+  const nachtraege = new Set<string>();
+  vorgaenge.forEach((v, i) => {
+    const bisher = vorgaenge.slice(0, i + 1);
+    const spaeter = tageNachAufhebung(bisher, v.date);
+    const aufgehoben = v.reversesId ? jeVorgang.get(v.reversesId) : undefined;
+    const eigene =
+      aufgehoben?.map((t) => ({ rate: t.rate, base: -t.base, tax: -t.tax })) ?? offen(bisher, erfasst, taxes, privat, spaeter.length ? v.date : null);
+    jeVorgang.set(v.id, eigene);
+    erfasst.push({ vorgang: v, date: v.date, anteile: eigene });
+    if (spaeter.length === 0 && nachtraege.size === 0) return;
+    for (const [j, date] of [v.date, ...spaeter].entries()) {
+      const anteile = offen(bisher, erfasst, taxes, privat, j === spaeter.length ? null : date);
+      if (anteile.every((a) => a.tax === 0)) continue;
+      nachtraege.add(v.id);
+      erfasst.push({ vorgang: v, date, anteile });
+    }
+  });
+  return erfasst;
+}
+
+/**
+ * Anteile je Vorgang, der eine Gutschrift ausgleicht, mit dem Tag, an dem sie zählen. Zahlungen zählen mit dem
  * Buchungstag des Bankumsatzes, Verrechnungen mit dem Tag der Aufrechnung, Ausbuchungen mit ihrem Datum.
  *
  * Gelesen werden alle Vorgänge, nicht nur die im Zeitraum: Der Anteil eines Vorgangs ist
@@ -161,61 +234,21 @@ export async function gutschriftAnteile(period: VatPeriod, q: Db | Tx = db): Pro
   for (const zeilen of (await abzugZeilen(ids, q)).values()) keinGemischterAbzug(zeilen);
   // Eine Gutschrift mit Zeilen privatentnahme trägt ihren Privatanteil dort (#1975)
   const entnahme = await entnahmeZeilen(ids, q);
-  // Stand je Gutschrift: der Betrag, der schon ausgeglichen ist, und die dafür erfassten Anteile
-  const ausgeglichen = new Map<string, Cents>();
-  const erfasst = new Map<string, TaxShare[]>();
-  const jeVorgang = new Map<string, TaxShare[]>();
-  const anteile: GutschriftAnteil[] = [];
-  for (const v of vorgaenge) {
+  const alle = ids.flatMap((id) => {
+    const eigene = vorgaenge.filter((v) => v.documentId === id);
     const taxes = rows
-      .filter((a) => a.documentId === v.documentId)
+      .filter((a) => a.documentId === id)
       .map((a) => ({ rate: a.taxRate, base: a.net, tax: a.tax, vorsteuerAnteil: a.vorsteuerAnteil }))
       .sort((a, b) => b.rate - a.rate);
-    const totals = { net: v.net, tax: v.tax, gross: v.gross, taxes };
-    // Der Vorgang ist eine Zahlung auf die Gutschrift (positiv); mit dem Vorzeichen des Belegs ist das -amount.
-    // Eine Erstattung von 9025 Cent mindert die Vorsteuer damit um 1441 Cent.
-    const privat = belegPrivat(v.privateShare, entnahme.get(v.documentId) ?? []);
-    const betrag = -v.amount;
-    const vorher = ausgeglichen.get(v.documentId) ?? 0;
-    const bisher = erfasst.get(v.documentId) ?? [];
-    // Fortgeschrieben wird der geschäftliche Teil des kumulierten Anteils, wie die Umbuchung im Journal
-    // (vorsteuer-ausgleich.ts): Den Privatanteil je Vorgang zu runden ließe über mehrere Teilerstattungen einen Cent
-    // neben der Vorsteuer, die beim Buchen auf dem Zwischenkonto steht (drei Drittel bei 50 %: 316 + 317 + 316 statt 950).
-    // Eine Gegenzeile (Aufhebung) nimmt genau den Anteil ihres Vorgangs zurück, wie die Gegenbuchung im Journal
-    // (reverseLines); neu gerechnet läge er bei einer früheren Teilerstattung einen Cent daneben.
-    const aufgehoben = v.reversesId ? jeVorgang.get(v.reversesId) : undefined;
-    const neu =
-      aufgehoben?.map((t) => ({ rate: t.rate, base: -t.base, tax: -t.tax })) ??
-      paidTaxShares(totals, vorher + betrag).map((t) => {
-        const recorded = bisher.filter((r) => r.rate === t.rate);
-        const gesamt = taxes.find((a) => a.rate === t.rate);
-        return {
-          rate: t.rate,
-          base: betrieblichNetto(privat, t.rate, t.base, gesamt?.base ?? t.base) - recorded.reduce((sum, r) => sum + r.base, 0),
-          tax:
-            abziehbareSteuer(betrieblichSteuer(privat, t.rate, t.tax, gesamt?.tax ?? t.tax), gespeicherterAnteil(v, gesamt?.vorsteuerAnteil)) -
-            recorded.reduce((sum, r) => sum + r.tax, 0),
-        };
-      });
-    jeVorgang.set(v.id, neu);
-    ausgeglichen.set(v.documentId, vorher + betrag);
-    erfasst.set(
-      v.documentId,
-      [...bisher, ...neu].filter((s) => s.base !== 0 || s.tax !== 0),
+    return bewegungen(eigene, taxes, belegPrivat(eigene[0]!.privateShare, entnahme.get(id) ?? []));
+  });
+  // Die Liste bleibt in der Reihenfolge, in der die Vorgänge erfasst sind, über alle Gutschriften
+  return alle
+    .filter((b) => b.date >= start && b.date < end)
+    .sort((a, b) => vorgaenge.indexOf(a.vorgang) - vorgaenge.indexOf(b.vorgang))
+    .flatMap(({ vorgang: v, date, anteile }) =>
+      anteile
+        .filter((a) => a.tax !== 0)
+        .map(({ rate, base, tax }) => ({ documentId: v.documentId, date, supplier: v.supplier, number: v.number, rate, base, tax })),
     );
-    if (v.date < start || v.date >= end) continue;
-    for (const { rate, base, tax } of neu) {
-      if (tax === 0) continue;
-      anteile.push({
-        documentId: v.documentId,
-        date: v.date,
-        supplier: v.supplier,
-        number: v.number,
-        rate,
-        base,
-        tax,
-      });
-    }
-  }
-  return anteile;
 }

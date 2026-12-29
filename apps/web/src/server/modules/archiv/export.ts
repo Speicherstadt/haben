@@ -58,7 +58,7 @@ async function* withProcedure(files: AsyncIterable<ArchiveFile>, now: Date, lese
   yield* files;
   yield {
     path: "verfahrensdokumentation.md",
-    content: encoder.encode(await procedureMarkdown(now, { ohnePruefwert: leser === "steuerberatung" })),
+    content: encoder.encode(await procedureMarkdown(now, { fuerSteuerberatung: leser === "steuerberatung" })),
     compress: true,
   };
 }

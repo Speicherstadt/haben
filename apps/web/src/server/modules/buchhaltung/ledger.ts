@@ -23,6 +23,7 @@ import { openingAfter } from "./eroeffnung.ts";
 import { accountName, herkunftVerweise } from "./journal.ts";
 import { UserError } from "../../errors.ts";
 import { formatDate } from "../../../lib/format.ts";
+import { jahrFehler } from "../../../lib/jahre.ts";
 import { BOOKS, type Books, type Posting } from "./ledger-typen.ts";
 import { bilanzBeginn, type LedgerRange, wirtschaftsjahrRange } from "./ledger-zeitraum.ts";
 
@@ -45,8 +46,18 @@ export async function openBooks(tx: Tx): Promise<Company> {
 /**
  * Warum sich an diesem Tag nichts buchen lässt; null = es geht. Dieselben Regeln prüft post() vor jeder Buchung; wer einen
  * Buchungstag wählt (Belege mit § 13b, #2137), weicht damit vorher auf einen anderen aus, statt am Fehler zu scheitern.
+ *
+ * Ein Tag außerhalb der Jahre, die Haben kennt, stünde in keiner Voranmeldung (jahrFehler). Nur eine `gegenbuchung` darf
+ * dorthin, damit sich eine früher so gebuchte noch aufheben lässt.
  */
-export async function datumGesperrt(q: Db | Tx, books: Pick<Books, "kontenrahmen" | "wirtschaftsjahrBeginn">, date: string): Promise<string | null> {
+export async function datumGesperrt(
+  q: Db | Tx,
+  books: Pick<Books, "kontenrahmen" | "wirtschaftsjahrBeginn">,
+  date: string,
+  gegenbuchung = false,
+): Promise<string | null> {
+  const ausserhalb = gegenbuchung ? null : jahrFehler(date);
+  if (ausserhalb) return `Der ${formatDate(date)} ${ausserhalb}.`;
   // Abgeschlossene Jahre nehmen nichts mehr an; die Datenbank prüft dasselbe noch einmal (drizzle/0098, 0491)
   const wj = wirtschaftsjahrZu(date, wirtschaftsjahrEinstellung(books));
   const year = wj.jahr;
@@ -80,7 +91,8 @@ export async function datumGesperrt(q: Db | Tx, books: Pick<Books, "kontenrahmen
  */
 export async function post(tx: Tx, books: Books, posting: Posting): Promise<string> {
   // Vorab mit verständlicher Meldung; ein abgeschlossenes Jahr lehnte sonst schon der Trigger beim Einfügen ab (0098)
-  const vorab = await datumGesperrt(tx, books, posting.date);
+  const gegenbuchung = Boolean(posting.reversesId) || posting.zurAltbuchung === true;
+  const vorab = await datumGesperrt(tx, books, posting.date, gegenbuchung);
   if (vorab) throw new LedgerError(vorab);
   const [ursprung] = posting.reversesId
     ? await tx
@@ -110,7 +122,7 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
   }
   // Noch einmal unter der Sperre der Hash-Kette, die das Einfügen genommen hat: Erst jetzt sieht die Prüfung eine Eröffnung
   // oder Buchung, die eine andere Transaktion inzwischen festgeschrieben hat
-  const hindernis = await datumGesperrt(tx, books, posting.date);
+  const hindernis = await datumGesperrt(tx, books, posting.date, gegenbuchung);
   if (hindernis) throw new LedgerError(hindernis);
   // Zeilen ohne Betrag fallen weg, außer sie tragen eine Bemessungsgrundlage (Anteil ohne Steuer bei Ist, #542)
   // Konten nach dem Buchungsjahr (#2043, docs/adr/kontenrahmen-ausgaben.md): Die Module kontieren mit den Konten der

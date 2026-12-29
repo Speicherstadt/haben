@@ -30,23 +30,22 @@ export async function paypalDateiabgleich(
         ),
       ),
   );
-  const result = new Map<ParsedTransaction, string[]>();
-  for (const row of rows) {
-    if (!row.bankReference) continue;
-    const matches = candidates.filter(
-      (candidate) =>
-        candidate.reference !== null &&
-        referenceOf(candidate.reference) === referenceOf(row.bankReference!) &&
-        candidate.amount === row.amount &&
-        candidate.currency === row.currency,
-    );
-    if (matches.length > 0)
-      result.set(
-        row,
-        matches.map((candidate) => candidate.id),
-      );
+  // Kandidaten vorab nach den exakten Vergleichsfeldern, in der Reihenfolge der Abfrage
+  const schluessel = (reference: string, amount: number, currency: string) => JSON.stringify([referenceOf(reference), amount, currency]);
+  const index = new Map<string, string[]>();
+  for (const { id, reference, amount, currency } of candidates) {
+    if (reference === null) continue;
+    const key = schluessel(reference, amount, currency);
+    const ids = index.get(key);
+    if (ids) ids.push(id);
+    else index.set(key, [id]);
   }
-  return result;
+  return new Map(
+    rows.flatMap((row): [ParsedTransaction, string[]][] => {
+      const matches = row.bankReference ? index.get(schluessel(row.bankReference, row.amount, row.currency)) : undefined;
+      return matches ? [[row, [...matches]]] : [];
+    }),
+  );
 }
 
 /** Der Nutzer entscheidet über die vorgeschlagenen Paare; beide Umsätze bleiben erhalten. */

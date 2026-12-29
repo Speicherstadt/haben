@@ -19,7 +19,7 @@ Auf der Seite **Buchungen** steht der Knopf **Buchung erfassen**. Damit buchst d
 3. Bis zu 20 Zeilen je Buchung; Soll und Haben müssen gleich sein.
 4. Bei Bedarf einen [Steuerschlüssel](#freie-buchung-mit-steuerschlüssel) wählen.
 
-Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapital“. Das Datum darf nicht in der Zukunft liegen.
+Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapital“. Das Datum darf nicht in der Zukunft und nicht vor dem 01.01.2000 liegen.
 
 ## Beispiele in GmbH und UG
 

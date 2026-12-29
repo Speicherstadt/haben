@@ -213,6 +213,10 @@ export const envBlocks = (cfg) => [
     ],
   },
   {
+    titel: "Gehostete Instanz: ausgehende Verbindungen nur an öffentliche Adressen",
+    variablen: [["HABEN_NUR_OEFFENTLICHE_ZIELE", "false"]],
+  },
+  {
     titel: "Betreiber für andere (Name und https://-Links; leer heißt nicht angezeigt)",
     variablen: [
       ["HABEN_BETREIBER_DIR", ""],

@@ -17,7 +17,7 @@ import {
   type Prozent,
   OHNE_ENTGELTMINDERUNG,
 } from "@haben/core";
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, notLike, sql, type SQL } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { abzugZeilen } from "./abzug-zeilen.ts";
 import { entnahmeZeilen } from "./entnahme-zeilen.ts";
@@ -124,12 +124,24 @@ export async function steuerlichAusgeglichen(tx: Tx, documentId: string, ausfueh
   return Number(row?.summe ?? 0);
 }
 
+/**
+ * Buchungstext der Nachträge von Belegen ohne Freigabe (freigabeNachziehen): Sie stehen im Journal wie Freigaben, machen
+ * den Beleg aber zu keinem, der seine Steuer zur Ausführung führt. Der Text ist festgeschrieben und unterscheidet beide.
+ */
+export const NACHTRAG = "Vorsteuer nach aufgehobener Zuordnung";
+
 /** Trägt der Beleg eine Freigabe zum Leistungs- oder Rechnungsdatum (auch eine aufgehobene)? */
 async function hatFreigabe(tx: Tx, documentId: string): Promise<boolean> {
   const [freigabe] = await tx
     .select({ id: schema.journalEntries.id })
     .from(schema.journalEntries)
-    .where(and(eq(schema.journalEntries.sourceType, "freigabe"), eq(schema.journalEntries.sourceId, documentId)))
+    .where(
+      and(
+        eq(schema.journalEntries.sourceType, "freigabe"),
+        eq(schema.journalEntries.sourceId, documentId),
+        notLike(schema.journalEntries.description, `%${NACHTRAG}%`),
+      ),
+    )
     .limit(1);
   return freigabe !== undefined;
 }
@@ -256,10 +268,10 @@ async function offenerAnteil(
 }
 
 /**
- * Tage nach `datum` und vor der Ausführung, an denen sich das Gezahlte ändert, wenn darunter eine Aufhebung ist; sonst
- * leer. Ohne Aufhebung bleibt der Anteil ganz am Tag des Ausgleichs: Ein nachgereichter, älterer Auszug verteilt ihn nicht neu.
+ * Tage nach `datum` und vor der Ausführung (null: ohne Grenze), an denen sich das Gezahlte ändert, wenn darunter eine
+ * Aufhebung ist; sonst leer. Ohne Aufhebung bleibt der Anteil ganz am Tag des Ausgleichs: Ein nachgereichter, älterer Auszug verteilt ihn nicht neu.
  */
-async function tageMitAufhebung(tx: Tx, documentId: string, datum: string, ausfuehrung: string): Promise<string[]> {
+async function tageMitAufhebung(tx: Tx, documentId: string, datum: string, ausfuehrung: string | null): Promise<string[]> {
   const rows = await tx.execute<{ date: string; aufhebung: boolean }>(sql`
     select date::text as date, bool_or(aufhebung) as aufhebung from (
       select coalesce(a.date, t.booking_date) as date, a.reverses_id is not null as aufhebung
@@ -267,7 +279,7 @@ async function tageMitAufhebung(tx: Tx, documentId: string, datum: string, ausfu
       union all select date, reverses_id is not null from document_settlements where document_id = ${documentId}
       union all select date, reverses_id is not null from write_offs where document_id = ${documentId}
     ) ausgleiche
-    where date > ${datum}::date and date < ${ausfuehrung}::date
+    where date > ${datum}::date and (${ausfuehrung}::date is null or date < ${ausfuehrung}::date)
     group by date order by date`);
   return [...rows].some((r) => r.aufhebung) ? [...rows].map((r) => r.date) : [];
 }
@@ -297,7 +309,7 @@ export async function anteileJeTag(
   if (ausfuehrung !== null && datum >= ausfuehrung) return null;
   if (kursdifferenz && ausfuehrung !== null) return [];
   const ganz = await offenerAnteil(tx, doc, totals, amount, ausfuehrung, ausfuehrung);
-  const spaeter = ausfuehrung === null ? [] : await tageMitAufhebung(tx, doc.id, datum, ausfuehrung);
+  const spaeter = await tageMitAufhebung(tx, doc.id, datum, ausfuehrung);
   if (spaeter.length === 0) return [{ tag: datum, anteile: ganz }];
 
   const kumuliert: { tag: string; bis: TaxShare[] }[] = [];

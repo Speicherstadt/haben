@@ -1,20 +1,12 @@
 import { kost1Zuwachs, nachKost1, periodRange, type AdvanceVatChange, type Kost1Betrag, type TaxTreatment, type VatPeriod } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import {
-  advancePayments,
-  anzahlungenImStorno,
-  anzahlungsAbzuege,
-  invoiceTaxReader,
-  invoiceTotalsById,
-  leistungstag,
-  rechnungKost1Gewichte,
-} from "../rechnungen/index.ts";
+import { advancePayments, anzahlungenImStorno, anzahlungsAbzuege, invoiceTaxReader, invoiceTotalsById, rechnungKost1Gewichte } from "../rechnungen/index.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 
 /*
  * Belege, die die Voranmeldung im Zeitraum der Leistung meldet (Kz 43 und 48, umsaetze-nach-leistung.ts): Rechnungen,
- * Stornos und Korrekturen nach dem Leistungstag (leistungstag in rechnungen), die Schlussrechnung mit den abgezogenen
+ * Stornos und Korrekturen nach dem Leistungstag (leistungstagImZeitraum in rechnungen), die Schlussrechnung mit den abgezogenen
  * Anzahlungen, Skonto und Forderungsausfall im Monat der Ausbuchung, bis zur Rückzahlung gehaltene Minderungen. Welche
  * Belege zählen, entscheidet der Aufrufer.
  */
@@ -53,9 +45,12 @@ export async function rechnungenNachLeistung(period: VatPeriod, behandlungen: re
         or(imZeitraum(i.issueDate), imZeitraum(i.serviceDate)),
       ),
     );
-  const rechnungen = kandidaten.filter((r) => leistungstag(r) >= start && leistungstag(r) < end);
-  if (rechnungen.length === 0) return [];
   const taxes = invoiceTaxReader(q);
+  await taxes.preload(kandidaten.map((r) => r.correctsId));
+  const tage = new Map<string, string>();
+  for (const r of kandidaten) tage.set(r.id, await taxes.leistungstagImZeitraum(r));
+  const rechnungen = kandidaten.filter((r) => tage.get(r.id)! >= start && tage.get(r.id)! < end);
+  if (rechnungen.length === 0) return [];
   const zaehlen: Rechnung[] = [];
   for (const r of rechnungen) if (await zaehlt(r, taxes)) zaehlen.push(r);
   const entgelte = await entgeltJeBeleg(
@@ -64,7 +59,7 @@ export async function rechnungenNachLeistung(period: VatPeriod, behandlungen: re
   );
   return zaehlen.map((r) => ({
     type: "invoice",
-    date: leistungstag(r),
+    date: tage.get(r.id)!,
     invoiceId: r.id,
     number: r.number ?? "",
     customer: r.buyer?.name ?? "",

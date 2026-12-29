@@ -8,6 +8,7 @@ import {
   checkBalanceContinuity,
   parseStatement,
   StatementParseError,
+  umsatzgrenzeProblem,
   withDedupHashes,
   type BankCsvMapping,
   type ParsedStatement,
@@ -73,6 +74,8 @@ export async function importStatement(
     if (error instanceof StatementParseError) throw new BankError(`${file.filename}: ${error.message}`);
     throw error;
   }
+  const zuViele = umsatzgrenzeProblem(statement.transactions.length);
+  if (zuViele) throw new BankError(`${file.filename}: ${zuViele}`);
   const hinweis = futureDateHint(statement.transactions, today());
   if (hinweis) statement = { ...statement, warnings: [...statement.warnings, hinweis] };
   const ergebnis = await withActor(actor, (tx) =>

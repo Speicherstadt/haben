@@ -107,8 +107,8 @@ async function anzahlungenDerSchlussrechnungBeiSoll(period: VatPeriod, q: Db | T
   for (const { rechnung: r } of kandidaten) {
     const abzug = abzuege.get(r.id) ?? 0;
     if (abzug === 0 || (await taxes.companyMode(await taxes.original(r))) !== "soll" || !(await taxes.invoicePostingAllowed(r))) continue;
-    // Derselbe Tag wie die Buchung der Schlussrechnung (invoiceVatDate), beim Storno sein Datum
-    const date = r.kind === "rechnung" ? await taxes.date(r) : r.issueDate;
+    // Derselbe Tag wie die Buchung der Schlussrechnung oder ihres Stornos (invoiceVatDate)
+    const date = await taxes.date(r);
     if (date < start || date >= end) continue;
     result.push({
       ...(jeKost1 && { kost1Teile: await anzahlungenNachLeistung(q, r.id) }),

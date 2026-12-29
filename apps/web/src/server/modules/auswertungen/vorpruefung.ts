@@ -41,6 +41,7 @@ import {
 } from "../umsatzsteuer/index.ts";
 import { ersterVorgang, faelligeVorlagen, kontoAbdeckung } from "../vollstaendigkeit/index.ts";
 import { abgleichIssues, vatAbgleich, type Abgleich } from "./abgleich.ts";
+import { vertipptesJahrHinweis } from "./vertipptes-jahr.ts";
 
 /*
  * Vorprüfung: was in einem Zeitraum noch fehlt. Eine Abfrage für die Voranmeldung, das KI-Werkzeug und die Ansicht je Monat
@@ -94,6 +95,7 @@ export async function vorpruefung(
 ): Promise<PreflightIssue[]> {
   const zeitraum = tage(period);
   return [
+    ...(await vertipptesJahrHinweis(meldung)),
     ...(await kontenZuKurz(zeitraum, heute)),
     ...(await faelligeVorlagenHinweise(zeitraum, heute)),
     ...(await preflight(period, figures, meldung)),

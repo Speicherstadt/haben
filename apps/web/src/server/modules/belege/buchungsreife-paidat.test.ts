@@ -115,3 +115,21 @@ describe("Buchungsreife: „Bezahlt am“ (#3625)", () => {
     expect(issues).toContainEqual({ text: "„Bezahlt am“ darf nicht in der Zukunft liegen", feld: "paidAt" });
   });
 });
+
+describe("Buchungsreife: Belegdatum und Leistung in den Zeiträumen, die Haben kennt", () => {
+  const texte = (overrides: Partial<Document>) =>
+    bookingIssueList(baseDoc(overrides), [amount()], "2026-06-20", [position()]).filter((i) => i.text.includes("01.01.2000"));
+
+  it("meldet einen Tag außerhalb am jeweiligen Feld", () => {
+    expect(texte({ documentDate: "1026-09-15", serviceFrom: "1999-12-31", serviceTo: "2101-01-01" })).toEqual([
+      { text: "Belegdatum liegt nicht zwischen dem 01.01.2000 und dem 31.12.2100, bitte das Jahr prüfen", feld: "documentDate" },
+      { text: "Leistungsbeginn liegt nicht zwischen dem 01.01.2000 und dem 31.12.2100, bitte das Jahr prüfen", feld: "serviceFrom" },
+      { text: "Leistungsende liegt nicht zwischen dem 01.01.2000 und dem 31.12.2100, bitte das Jahr prüfen", feld: "serviceTo" },
+    ]);
+  });
+
+  it("lässt den ersten und den letzten Tag und fehlende Angaben zu", () => {
+    expect(texte({ documentDate: "2000-01-01", serviceTo: "2100-12-31" })).toEqual([]);
+    expect(texte({ documentDate: null })).toEqual([]);
+  });
+});
