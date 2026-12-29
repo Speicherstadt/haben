@@ -1,6 +1,7 @@
 import type { DocumentInput } from "../belege/beleg-schema.ts";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -68,69 +69,89 @@ describe.skipIf(!testDatabaseUrl)("EÜR: Belege in Raten (Postgres, #3437)", () 
 
   describe.each(faelle)("$kontenrahmen, $versteuerung", (fall) => {
     // Einzeln gerundet wären es 25,00 € und 25,01 € und dann 74,99 € und 75,00 €, also 99,99 € und 100,01 €
-    it("zwei Raten im selben Jahr", async () => {
-      await firma(u, fall);
-      const id = await beleg([software, geldverkehr]);
-      await zahle(id, 5_001, "2026-01-10");
-      await zahle(id, 14_999, "2026-02-10");
-      expect(await euer(2026)).toEqual({ "ausgabe:software": 10_000, "ausgabe:geldverkehr": 10_000 });
-    }, 60_000);
+    nachts(
+      "zwei Raten im selben Jahr",
+      async () => {
+        await firma(u, fall);
+        const id = await beleg([software, geldverkehr]);
+        await zahle(id, 5_001, "2026-01-10");
+        await zahle(id, 14_999, "2026-02-10");
+        expect(await euer(2026)).toEqual({ "ausgabe:software": 10_000, "ausgabe:geldverkehr": 10_000 });
+      },
+      60_000,
+    );
 
-    it("zwei Raten über den Jahreswechsel; die zweite ändert das erste Jahr nicht", async () => {
-      await firma(u, fall);
-      const id = await beleg([software, geldverkehr]);
-      await zahle(id, 5_001, "2025-12-10");
-      const vorher = await euer(2025);
-      expect(Object.values(vorher).sort()).toEqual([2_500, 2_501]);
-      await zahle(id, 14_999, "2026-02-10");
-      const jahre = [await euer(2025), await euer(2026)];
-      expect(jahre[0]).toEqual(vorher);
-      expect([summe(jahre, "ausgabe:software"), summe(jahre, "ausgabe:geldverkehr")]).toEqual([10_000, 10_000]);
-      expect(jahre[1]!["ausgabe:software"]! + jahre[1]!["ausgabe:geldverkehr"]!).toBe(14_999);
-    }, 60_000);
+    nachts(
+      "zwei Raten über den Jahreswechsel; die zweite ändert das erste Jahr nicht",
+      async () => {
+        await firma(u, fall);
+        const id = await beleg([software, geldverkehr]);
+        await zahle(id, 5_001, "2025-12-10");
+        const vorher = await euer(2025);
+        expect(Object.values(vorher).sort()).toEqual([2_500, 2_501]);
+        await zahle(id, 14_999, "2026-02-10");
+        const jahre = [await euer(2025), await euer(2026)];
+        expect(jahre[0]).toEqual(vorher);
+        expect([summe(jahre, "ausgabe:software"), summe(jahre, "ausgabe:geldverkehr")]).toEqual([10_000, 10_000]);
+        expect(jahre[1]!["ausgabe:software"]! + jahre[1]!["ausgabe:geldverkehr"]!).toBe(14_999);
+      },
+      60_000,
+    );
 
-    it("aufgehobene Rate: Sie nimmt genau ihre Beträge zurück, die nächste gleicht aus", async () => {
-      await firma(u, fall);
-      const id = await beleg([software, geldverkehr]);
-      const erste = await zahle(id, 5_001, "2025-12-10");
-      await zahle(id, 14_999, "2026-01-10");
-      const [y25, voll] = [await euer(2025), await euer(2026)];
-      await u.bank.reverseAllocation(actor, erste, "2026-02-01");
-      const aufgehoben = await euer(2026);
-      for (const key of ["ausgabe:software", "ausgabe:geldverkehr"]) expect(aufgehoben[key]).toBe(voll[key]! - y25[key]!);
-      await zahle(id, 5_001, "2026-03-01");
-      const jahre = [await euer(2025), await euer(2026)];
-      expect(jahre[0]).toEqual(y25);
-      expect([summe(jahre, "ausgabe:software"), summe(jahre, "ausgabe:geldverkehr")]).toEqual([10_000, 10_000]);
-    }, 60_000);
+    nachts(
+      "aufgehobene Rate: Sie nimmt genau ihre Beträge zurück, die nächste gleicht aus",
+      async () => {
+        await firma(u, fall);
+        const id = await beleg([software, geldverkehr]);
+        const erste = await zahle(id, 5_001, "2025-12-10");
+        await zahle(id, 14_999, "2026-01-10");
+        const [y25, voll] = [await euer(2025), await euer(2026)];
+        await u.bank.reverseAllocation(actor, erste, "2026-02-01");
+        const aufgehoben = await euer(2026);
+        for (const key of ["ausgabe:software", "ausgabe:geldverkehr"]) expect(aufgehoben[key]).toBe(voll[key]! - y25[key]!);
+        await zahle(id, 5_001, "2026-03-01");
+        const jahre = [await euer(2025), await euer(2026)];
+        expect(jahre[0]).toEqual(y25);
+        expect([summe(jahre, "ausgabe:software"), summe(jahre, "ausgabe:geldverkehr")]).toEqual([10_000, 10_000]);
+      },
+      60_000,
+    );
 
     // 238,00 €: Je Rate gerundet ergäben drei Raten zu 79,33 €, 79,33 € und 79,34 € 38,01 € Vorsteuer
-    it("Vorsteuer und Bewirtung in drei Raten wie in einer Zahlung", async () => {
-      await firma(u, fall);
-      const positionen = [
-        { category: "bewirtung", taxRate: 1900, net: 1_005 },
-        { category: "software", taxRate: 1900, net: 18_995 },
-      ];
-      const [ganz, raten] = [await beleg(positionen, { documentDate: "2026-01-02" }), await beleg(positionen, { documentDate: "2027-01-02" })];
-      await zahle(ganz, 23_800, "2026-01-10");
-      for (const [i, betrag] of [7_933, 7_933, 7_934].entries()) await zahle(raten, betrag, `2027-0${i + 1}-10`);
-      // 70 % von 10,05 € sind 7,035 €
-      expect(await euer(2026)).toEqual({ "ausgabe:software": 18_995, "ausgabe:bewirtung": 704, bewirtungNichtAbziehbar: 301, vorsteuer: 3_800 });
-      expect(await euer(2027)).toEqual(await euer(2026));
-    }, 60_000);
+    nachts(
+      "Vorsteuer und Bewirtung in drei Raten wie in einer Zahlung",
+      async () => {
+        await firma(u, fall);
+        const positionen = [
+          { category: "bewirtung", taxRate: 1900, net: 1_005 },
+          { category: "software", taxRate: 1900, net: 18_995 },
+        ];
+        const [ganz, raten] = [await beleg(positionen, { documentDate: "2026-01-02" }), await beleg(positionen, { documentDate: "2027-01-02" })];
+        await zahle(ganz, 23_800, "2026-01-10");
+        for (const [i, betrag] of [7_933, 7_933, 7_934].entries()) await zahle(raten, betrag, `2027-0${i + 1}-10`);
+        // 70 % von 10,05 € sind 7,035 €
+        expect(await euer(2026)).toEqual({ "ausgabe:software": 18_995, "ausgabe:bewirtung": 704, bewirtungNichtAbziehbar: 301, vorsteuer: 3_800 });
+        expect(await euer(2027)).toEqual(await euer(2026));
+      },
+      60_000,
+    );
 
-    it("ohne Vorsteuerabzug", async () => {
-      await firma(u, fall);
-      const id = await beleg(
-        [
-          { category: "software", taxRate: 1900, net: 10_000 },
-          { category: "geldverkehr", taxRate: 1900, net: 10_000 },
-        ],
-        { vorsteuerAnteil: 0 },
-      );
-      for (const [i, betrag] of [7_933, 7_933, 7_934].entries()) await zahle(id, betrag, `2026-0${i + 1}-10`);
-      expect(await euer(2026)).toEqual({ "ausgabe:software": 11_900, "ausgabe:geldverkehr": 11_900 });
-    }, 60_000);
+    nachts(
+      "ohne Vorsteuerabzug",
+      async () => {
+        await firma(u, fall);
+        const id = await beleg(
+          [
+            { category: "software", taxRate: 1900, net: 10_000 },
+            { category: "geldverkehr", taxRate: 1900, net: 10_000 },
+          ],
+          { vorsteuerAnteil: 0 },
+        );
+        for (const [i, betrag] of [7_933, 7_933, 7_934].entries()) await zahle(id, betrag, `2026-0${i + 1}-10`);
+        expect(await euer(2026)).toEqual({ "ausgabe:software": 11_900, "ausgabe:geldverkehr": 11_900 });
+      },
+      60_000,
+    );
 
     it("Anlage in Raten mit aufgehobener Rate: Die Gegenprobe nach der DATEV-Formel geht auf", async () => {
       await firma(u, fall);

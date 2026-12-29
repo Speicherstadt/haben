@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kost1Korrektur, type Fall } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { frei, korrektur, SKR03_IST, SKR03_SOLL, SKR04_IST, SKR04_SOLL, STORNO, stornoNachKorrektur, zahlung } from "./test-storno-nach-korrektur.ts";
@@ -11,7 +12,7 @@ import { frei, korrektur, SKR03_IST, SKR03_SOLL, SKR04_IST, SKR04_SOLL, STORNO, 
 describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung über 200,00 € „PV“ und 100,00 € „LEHRE“ (Postgres)", { timeout: 60_000 }, () => {
   const { pruefe } = stornoNachKorrektur(umgebung());
 
-  it.each([
+  nachts.each([
     { fall: SKR03_IST, anzahlung: 30_000, kennzahl: "kz48" },
     { fall: SKR03_SOLL, anzahlung: 30_000, kennzahl: "kz43" },
     { fall: SKR04_IST, anzahlung: 30_000, kennzahl: "kz43" },
@@ -24,7 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung übe
   );
 
   // Die Teilleistung zählt schon im August, für September bleibt nichts
-  it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: Eine Teilleistung über alles bleibt in ihrem Monat", (fall) =>
+  nachts.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: Eine Teilleistung über alles bleibt in ihrem Monat", (fall) =>
     pruefe(fall, [], { PV: [0, 0, 0, 0], LEHRE: [0, 0, 0, 0] }, { anzahlung: 30_000, teilleistung: true }),
   );
 
@@ -78,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teille
   }
 
   // Zusammen abgezogen: Jede Anzahlung für sich geteilt, wichen die Betriebe um einen Cent von ihren Positionen ab
-  it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: zwei Anzahlungen mit krummen Beträgen", async (fall) => {
+  nachts.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: zwei Anzahlungen mit krummen Beträgen", async (fall) => {
     expect(await mitAnzahlungen(fall, [5_001, 5_001], [10_001, 10_000])).toEqual({ PV: 10_001, LEHRE: 10_000, "Ohne KOST1": 0, Voranmeldung: 20_001 });
   });
 
@@ -99,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teille
   }
 
   // Von „LEHRE“ zählen 100,00 € schon im August, die Anzahlung über 200,00 € gehört darum ganz zu „PV“
-  it.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: neben einer Teilleistung der „LEHRE“ zählt die Anzahlung bei „PV“", async (fall) => {
+  nachts.each([SKR03_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: neben einer Teilleistung der „LEHRE“ zählt die Anzahlung bei „PV“", async (fall) => {
     await nebenTeilleistung(fall, 10_000, 20_000);
     expect(await kz48(8)).toEqual({ PV: 0, LEHRE: 10_000, "Ohne KOST1": 0, Voranmeldung: 10_000 });
     expect(await kz48(9)).toEqual({ PV: 20_000, LEHRE: 0, "Ohne KOST1": 0, Voranmeldung: 20_000 });
@@ -107,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 48 je Betrieb: mehrere Anzahlungen, Teille
 
   // Für September bleiben 200,00 € und 50,00 €, davon sind 80,00 € und 20,00 € die Anzahlung. Das Storno nimmt sie so zurück, wie die
   // Schlussrechnung sie gezählt hat, nicht im Verhältnis 200 zu 100
-  it.each([SKR03_IST, SKR03_SOLL, SKR04_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: Storno nach Teilleistung und Anzahlung", async (fall) => {
+  nachts.each([SKR03_IST, SKR03_SOLL, SKR04_IST, SKR04_SOLL])("$kontenrahmen $versteuerung: Storno nach Teilleistung und Anzahlung", async (fall) => {
     const { vorab, schluss } = await nebenTeilleistung(fall, 5_000, 10_000);
     await zahle(schluss, 15_000, "2026-09-05");
     const storno = await u.invoices.cancelInvoice(actor, schluss, "2026-10-10");

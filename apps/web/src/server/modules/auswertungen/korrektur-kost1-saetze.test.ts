@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import * as korrekturen from "../bank/rest-nach-korrekturen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -28,7 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
   };
   const OHNE7: Position = { ...OHNE, satz: 700 };
 
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Die nächste Rate gleicht die frühere Aufteilung der ersten aus",
     async (fall) => {
       await alsFirma(fall);
@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
    * (191,44 €) und 98,01 € zu 7 % (6,41 €) bezahlt. „PV“ stehen 1.190,00 € zu, ohne Kostenstelle 107,00 €: Die 8,99 € zu 19 % (1,44 €)
    * füllen die 98,01 € auf.
    */
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: „LEHRE“ zurückgenommen, ohne Kostenstelle bleibt ihr Entgelt",
     async (fall) => {
       await alsFirma(fall);
@@ -63,7 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
   );
 
   // Bezahlt wie oben, 708,00 € und 589,00 €. Ohne die ersten bleiben 86,94 € und 2,91 €; von den 86,94 € hat „PV“ 1.190,00 / 1.198,99
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Platzt danach die erste Zahlung, bleibt „LEHRE“ bei null",
     async (fall) => {
       await alsFirma(fall);
@@ -80,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
   );
 
   // Dieselbe Rechnung, die Korrektur mindert „PV“ um 100,00 €, eine zweite um 50,00 €: „LEHRE“ behält 100,00 € × 19 %, „PV“ hat 850,00 € × 19 %
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Nur „PV“ gemindert, „LEHRE“ und ohne Kostenstelle behalten ihr Entgelt",
     async (fall) => {
       await alsFirma(fall);
@@ -153,7 +153,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
    * auch „LEHRE“ zurück, erstattet wird zu 19 % (85,42 €). Zusammen bleiben −26,50 € und 10,86 €, brutto null. Beides teilt sich wie die
    * Rechnung, 1.190 : 535, damit bei keiner Kostenstelle ein Entgelt stehen bleibt.
    */
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Ist alles zurückgenommen und erstattet, teilt sich der Rest wie die Rechnung",
     async (fall) => {
       await alsFirma(fall);
@@ -182,7 +182,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
     { was: "ganz zurück, 1.000,00 € davor bezahlt", je: 100_000, zurueck: -100_000, raten: [100_000, 119_000], andere: "LEHRE", steuer: [15_319, 2_147] },
     { was: "zur Hälfte zurück", je: 50_000, zurueck: -25_000, raten: [186_250], andere: "LEHRE", steuer: [10_546, 821] },
   ] as const;
-  it.each(paarweise(FORMEN.flatMap((fall) => NUR_NULL.map((ablauf) => ({ ...fall, ...ablauf })))))(
+  nachts.each(paarweise(FORMEN.flatMap((fall) => NUR_NULL.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "$kontenrahmen/ist, $rechtsform, 7 % $was: Wer nur 0 % berechnet hat, bekommt nichts von den 19 %",
     async ({ was: _, je, zurueck, raten, andere, steuer: [pv, rest], ...fall }) => {
       await alsFirma(fall);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     return Object.fromEntries([...summen].filter(([, betrag]) => betrag !== 0));
   }
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Die Korrektur mindert nur die Position ohne Kostenstelle",
     async (fall) => {
       await firma(fall);
@@ -42,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Die erste Zahlung hat die 50,00 € von „LEHRE“ schon gemeldet, die zweite meldet nur noch 50,00 € ohne Kostenstelle
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Teilzahlung vor der Verrechnung, die Korrektur mindert „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -55,7 +55,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Erst die Korrektur berechnet bei „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -67,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: steuerfrei, erst die Korrektur berechnet bei „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -81,7 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Die Erlösschmälerung selbst trägt nie eine Kostenstelle: Sie teilt sich weiter nach den Erlösen, die die Korrektur lässt
-  it.each(paarweise(FAELLE.flatMap((fall) => (["skonto", "forderungsausfall"] as const).map((kind) => ({ ...fall, kind })))))(
+  nachts.each(paarweise(FAELLE.flatMap((fall) => (["skonto", "forderungsausfall"] as const).map((kind) => ({ ...fall, kind })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: $kind im Monat der Korrektur steht ganz bei „LEHRE“",
     async ({ kind, ...fall }) => {
       await firma(fall);
@@ -127,7 +127,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     return id;
   }
 
-  it.each(
+  nachts.each(
     paarweise(
       FAELLE.flatMap((fall) => [
         { ...fall, position: OHNE_0, gruppe: "Ohne KOST1" },
@@ -146,7 +146,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(MIT_LEISTUNG)(
+  nachts.each(MIT_LEISTUNG)(
     "$kontenrahmen/$versteuerung: Skonto, dann eine verrechnete Korrektur und die Zahlung",
     async (fall) => {
       await firma(fall);
@@ -159,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(MIT_LEISTUNG)(
+  nachts.each(MIT_LEISTUNG)(
     "$kontenrahmen/$versteuerung: Das Skonto von vor der Korrektur ist aufgehoben und nachgezahlt",
     async (fall) => {
       await firma(fall);
@@ -173,7 +173,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(MIT_LEISTUNG)(
+  nachts.each(MIT_LEISTUNG)(
     "$kontenrahmen/$versteuerung: Zahlung, Forderungsausfall und Korrektur vor der Leistung",
     async (fall) => {
       await firma({ ...fall, leistung: "2026-11-02" });
@@ -214,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     return { id, zahlung };
   }
 
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/$versteuerung: erstattete Korrektur, Zahlung, Skonto, dann kommt die Zahlung zurück",
     async (fall) => {
       await firma(fall);
@@ -227,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Die Hälfte kommt wieder, 90,00 € zu 0 %. Mit den 20,00 € Skonto sind das je 55,00 €, davon hat das Skonto je 10,00 € geräumt
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/$versteuerung: erstattete Korrektur, Zahlung, Skonto, die Zahlung platzt und kommt zur Hälfte wieder",
     async (fall) => {
       await firma(fall);
@@ -240,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/$versteuerung: erstattete Korrektur, Zahlung, Skonto, dann mindert eine zweite nur „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -255,7 +255,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Zahlung und Skonto eines Schritts haben denselben Zeitpunkt; das Skonto räumt, was nach der Umbuchung der Zahlung offen ist
-  it.each(IST.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg }))))(
+  nachts.each(IST.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg }))))(
     "$kontenrahmen/$versteuerung: letzte Zahlung mit Skonto ($weg), dann mindert eine Korrektur nur „PV“ zu 19 %",
     async ({ weg, ...fall }) => {
       await firma(fall);
@@ -278,7 +278,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
    * Die Korrektur ist beim Bezahlen schon abgezogen. Von den 180,00 € zu 0 % nach Skonto gehen noch 50,00 € ab.
    * Es bleiben 90,00 € für „LEHRE“ und 40,00 € ohne Kostenstelle (#3962).
    */
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/$versteuerung: Skonto, Korrektur selbst abgezogen, jede Kostenstelle hat am Ende ihr Entgelt",
     async (fall) => {
       await firma(fall);

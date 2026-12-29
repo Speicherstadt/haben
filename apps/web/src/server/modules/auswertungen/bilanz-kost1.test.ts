@@ -3,7 +3,7 @@ import { ACCOUNTS } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, OHNE, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -173,7 +173,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
   );
 
   // Den Satz zu 7 % gibt es nur in der Korrektur, nicht in den Erlösen der Rechnung (#4223)
-  it.each(JE_EINMAL)("GmbH, $kontenrahmen/$versteuerung: Korrektur auf einen neuen Steuersatz", async (fall) => {
+  nachts.each(JE_EINMAL)("GmbH, $kontenrahmen/$versteuerung: Korrektur auf einen neuen Steuersatz", async (fall) => {
     await gmbh(fall);
     const id = await rechnung([PV, LEHRE, OHNE]);
     await zahle(id, 142_800, "2026-09-05");
@@ -183,14 +183,14 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     await nichtFaelligOhneKost1();
   });
 
-  it.each(MIT_LEISTUNG)("GmbH, $kontenrahmen/$versteuerung: noch offen", async (fall) => {
+  nachts.each(MIT_LEISTUNG)("GmbH, $kontenrahmen/$versteuerung: noch offen", async (fall) => {
     await gmbh(fall);
     await rechnung();
     expect(await steuer()).toEqual(fall.versteuerung === "soll" ? { faellig: BEIDE, nichtFaellig: {} } : { faellig: {}, nichtFaellig: { ohne: 20_900 } });
     await nichtFaelligOhneKost1();
   });
 
-  it.each(MIT_LEISTUNG.filter((f) => f.kontenrahmen === "SKR03"))(
+  nachts.each(MIT_LEISTUNG.filter((f) => f.kontenrahmen === "SKR03"))(
     "SKR03/$versteuerung: DATEV bekommt die Steuer je Buchung in einem Satz",
     async (fall) => {
       await gmbh(fall);
@@ -209,7 +209,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
   describe("bilanzierendes Einzelunternehmen mit zwei Betrieben", () => {
     const NICHTS = { PV: [0, 0], LEHRE: [0, 0], zusammen: [0, 0] };
 
-    it.each(JE_EINMAL)("$kontenrahmen/$versteuerung: Skonto und Zahlung zählen bei ihrem Betrieb", async (fall) => {
+    nachts.each(JE_EINMAL)("$kontenrahmen/$versteuerung: Skonto und Zahlung zählen bei ihrem Betrieb", async (fall) => {
       await bilanzierendesEinzelunternehmen(fall);
       const id = await rechnung();
       await buche("skonto", id, 13_090);
@@ -217,7 +217,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
       expect(await kennzahlen()).toEqual({ PV: [90_000, 17_100], LEHRE: [9_000, 1_710], zusammen: [99_000, 18_810] });
     });
 
-    it.each(JE_EINMAL)("$kontenrahmen/$versteuerung: nach dem Storno bleibt bei keinem Betrieb etwas stehen", async (fall) => {
+    nachts.each(JE_EINMAL)("$kontenrahmen/$versteuerung: nach dem Storno bleibt bei keinem Betrieb etwas stehen", async (fall) => {
       await bilanzierendesEinzelunternehmen(fall);
       await storniere(await rechnung());
       expect(await kennzahlen()).toEqual(NICHTS);
@@ -226,7 +226,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
 
   // Ein Skonto nach der letzten Zahlung ändert nichts an dem, was bei Ist je KOST1 bezahlt ist (#4268)
   const IST = MIT_LEISTUNG.filter((f) => f.versteuerung === "ist");
-  it.each(IST)("$kontenrahmen/ist: Skonto nach einer Teilzahlung, dann wird eine zweite Korrektur zur Hälfte erstattet", async (fall) => {
+  nachts.each(IST)("$kontenrahmen/ist: Skonto nach einer Teilzahlung, dann wird eine zweite Korrektur zur Hälfte erstattet", async (fall) => {
     await gmbh(fall);
     const id = await rechnung();
     await verrechne(id, await korrektur(id), 11_900);
@@ -236,7 +236,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     await zahle(await korrektur(id, [{ ...PV, netto: -5_000 }]), -2_975, "2026-10-12");
     expect((await steuer()).faellig).toEqual({ PV: 9_025 });
   });
-  it.each(IST)("$kontenrahmen/ist: Skonto zwischen zwei Zahlungen, die zweite wird aufgehoben", async (fall) => {
+  nachts.each(IST)("$kontenrahmen/ist: Skonto zwischen zwei Zahlungen, die zweite wird aufgehoben", async (fall) => {
     await gmbh(fall);
     const id = await rechnung();
     await zahle(id, 65_450, "2026-09-05");
@@ -258,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     // 892,50 € bezahlt, nach der Verrechnung alles für „PV“
     expect((await steuer()).faellig).toEqual({ PV: 14_250 });
   });
-  it.each(IST)("$kontenrahmen/ist: Skonto nach einer Teilzahlung, dann wird die Korrektur zur Hälfte erstattet", async (fall) => {
+  nachts.each(IST)("$kontenrahmen/ist: Skonto nach einer Teilzahlung, dann wird die Korrektur zur Hälfte erstattet", async (fall) => {
     await gmbh(fall);
     const id = await rechnung();
     await zahle(id, 65_450, "2026-09-05");
@@ -268,7 +268,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     await zahle(gutschrift, -5_950, "2026-10-06");
     expect((await steuer()).faellig).toEqual({ PV: 9_500 });
   });
-  it.each(IST)("$kontenrahmen/ist: Skonto vor und nach der Korrektur, das erste wird aufgehoben", async (fall) => {
+  nachts.each(IST)("$kontenrahmen/ist: Skonto vor und nach der Korrektur, das erste wird aufgehoben", async (fall) => {
     await gmbh(fall);
     const id = await rechnung();
     await zahle(id, 65_450, "2026-09-05");
@@ -289,7 +289,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     await zahle(await korrektur(id), -5_950, "2026-10-06");
     expect((await steuer()).faellig).toEqual({ PV: 9_500 });
   });
-  it.each(IST)("$kontenrahmen/ist: Skonto vor und nach der Verrechnung, die nächste Teilzahlung ist ganz für „PV“", async (fall) => {
+  nachts.each(IST)("$kontenrahmen/ist: Skonto vor und nach der Verrechnung, die nächste Teilzahlung ist ganz für „PV“", async (fall) => {
     await gmbh(fall);
     const id = await rechnung();
     await buche("skonto", id, 13_090, "2026-09-05");

@@ -25,6 +25,8 @@ TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun --bun vit
 
 **Kombinationen:** Läuft ein Test über Kontenrahmen, Versteuerung, Leistungsdatum und weitere Felder, wählt `paarweise` (`apps/web/src/server/test-kombinationen.ts`) daraus so viele Fälle, dass jedes Paar von Werten vorkommt: `it.each(paarweise(FAELLE))`. Alle Kombinationen laufen jede Nacht und vor jedem Release, lokal mit `HABEN_ALLE_KOMBINATIONEN=1`. Einen Fall, auf den es einzeln ankommt, schreibst du als eigenen Test.
 
+**Nur nachts:** Finden andere Tests im Pull Request denselben Fehler schon, schreibst du `nachts(…)` oder `nachts.each(…)` aus derselben Datei statt `it`. Diese Fälle laufen jede Nacht und vor jedem Release. Jede Regel behält mindestens einen Test mit `it`.
+
 ## Tests mit Postgres
 
 Die Integrationstests in `apps/web/src/server` brauchen `TEST_DATABASE_URL`, sonst werden sie übersprungen.

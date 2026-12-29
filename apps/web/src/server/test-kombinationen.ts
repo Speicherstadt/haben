@@ -1,8 +1,16 @@
+import { it } from "vitest";
+
 /*
  * Viele Buchungstests laufen über alle Kombinationen aus Kontenrahmen, Versteuerung, Leistungsdatum und Zahlungsweg. Ein
  * Fehler hängt fast immer an einem Wert oder am Zusammentreffen von zweien. Pull Request und main prüfen deshalb eine
  * Auswahl, in der jedes Paar von Werten vorkommt, nachts und vor jedem Release laufen alle (HABEN_ALLE_KOMBINATIONEN=1).
  */
+
+/**
+ * `it` für Fälle, deren Fehler im Pull Request schon andere Tests finden: Sie laufen nur nachts und vor jedem Release,
+ * auch als `nachts.each(…)`
+ */
+export const nachts = it.skipIf(process.env.HABEN_ALLE_KOMBINATIONEN !== "1");
 
 const paare = (fall: object): string[] => {
   const werte = Object.entries(fall).map(([name, wert]) => `${name}=${typeof wert === "function" ? String(wert) : JSON.stringify(wert)}`);
