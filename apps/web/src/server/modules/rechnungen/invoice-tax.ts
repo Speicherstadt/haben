@@ -180,6 +180,18 @@ function performanceReader(q: Db | Tx) {
   };
 }
 
+function yearModeReader(q: Db | Tx) {
+  const modes = new Map<number, Promise<Versteuerung>>();
+  return (year: number): Promise<Versteuerung> => {
+    let mode = modes.get(year);
+    if (!mode) {
+      mode = versteuerungForYear(year, q);
+      modes.set(year, mode);
+    }
+    return mode;
+  };
+}
+
 /**
  * Ein Leser je Auswertung/Schreibschritt, nie global: Korrekturkette, Leistungsdatum und Jahresverfahren nur einmal laden.
  * § 17 UStG: Korrekturen folgen der ursprünglichen Leistung, auch nach Versteuerungswechsel und Rechnungsaustausch.
@@ -189,7 +201,7 @@ export function invoiceTaxReader(q: Db | Tx = db) {
   const { snapshotById, snapshot, preload } = invoiceMetadataReader(q);
   const originals = new Map<string, Promise<Reference>>();
   const performanceDate = performanceReader(q);
-  const modes = new Map<number, Promise<Versteuerung>>();
+  const modeForYear = yearModeReader(q);
   async function original(invoice: Reference): Promise<Reference> {
     const current = await snapshot(invoice);
     const parentId = current.correctsId ?? (current.variant === null || current.advanceAccounting === "deferred" ? current.replacesInvoiceId : null);
@@ -208,14 +220,6 @@ export function invoiceTaxReader(q: Db | Tx = db) {
   async function taxYear(invoice: Reference): Promise<number> {
     const first = await original(invoice);
     return kalenderjahr((await performanceDate(first)) ?? first.issueDate);
-  }
-  function modeForYear(year: number): Promise<Versteuerung> {
-    let mode = modes.get(year);
-    if (!mode) {
-      mode = versteuerungForYear(year, q);
-      modes.set(year, mode);
-    }
-    return mode;
   }
   async function companyMode(invoice: Reference) {
     return modeForYear(await taxYear(invoice));
