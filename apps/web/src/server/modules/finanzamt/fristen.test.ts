@@ -127,6 +127,31 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     await sql`delete from vat_frequencies where year = 2025`;
   });
 
+  it("Gewerbesteuer im Einzelunternehmen: in Fristen, Kalender-Abo und E-Mail, abgestellt nirgends (#4380)", async () => {
+    await sql`update company set einkunftsart = 'gewerbe'`;
+    await mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "geheim",
+      fromAddress: "haben@example.com",
+      reminderTo: "max@example.com",
+      remindersEnabled: true,
+      reminderDays: [7],
+    });
+    const titel = "Gewerbesteuer-Vorauszahlung 4/2026";
+    const ics = async () => fristen.fristenToIcs(await fristen.listFristen("2026-11-09"), "https://haben.example");
+    expect((await fristen.listFristen("2026-11-09")).find((f) => f.titel === titel)).toMatchObject({ datum: "2026-11-16", status: "hinweis" });
+    expect(await ics()).toContain(titel);
+    await erinnerung.runDueFristenMails("2026-11-09", new Date("2026-11-09T07:00:00Z"));
+    expect(sent.at(-1)!.text).toContain(`16.11.2026 (in 7 Tagen): ${titel}`);
+
+    await taxpayer.saveTaxpayer(actor, { keineGewerbesteuerVorauszahlungen: true });
+    expect((await taxpayer.loadTaxpayer()).keineGewerbesteuerVorauszahlungen).toBe(true);
+    expect(await ics()).not.toContain("Gewerbesteuer-Vorauszahlung");
+  });
+
   it("speichert den Haken und lässt ihn beim Abwählen weg (#1240)", async () => {
     const person = { idnr: "65929970489", anrede: "Herrn" as const, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" };
     await taxpayer.saveTaxpayer(actor, { a: person, keineVorauszahlungen: true });
@@ -179,7 +204,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     expect(await frist()).toBe("erledigt");
   });
 
-  it("GmbH: Voranmeldungen, Umsatz-, Körperschaft- und Gewerbesteuererklärung und E-Bilanz, keine EÜR, Einkommensteuer oder Vorauszahlungen dafür", async () => {
+  it("GmbH: Voranmeldungen, Umsatz-, Körperschaft- und Gewerbesteuererklärung und E-Bilanz, Vorauszahlungen zur Körperschaft- und Gewerbesteuer, keine EÜR oder Einkommensteuer", async () => {
     await alsKapitalgesellschaft("gmbh");
     const list = await fristen.listFristen("2026-10-03");
     const ids = list.map((f) => f.id);
@@ -189,6 +214,9 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     expect(ids).toContain("gewst-2026");
     expect(list.find((f) => f.id === "ebilanz-2026")).toMatchObject({ titel: "E-Bilanz 2026", link: "/abschluss/2026", status: "offen" });
     expect(ids.filter((id) => /^(euer|est|vz)-/.test(id))).toEqual([]);
+    expect(list.filter((f) => f.art === "vorauszahlung").map((f) => f.titel)).toEqual(
+      expect.arrayContaining(["Körperschaftsteuer-Vorauszahlung 4/2026", "Gewerbesteuer-Vorauszahlung 4/2026"]),
+    );
   });
 
   it.each([

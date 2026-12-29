@@ -126,7 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
         order_confirmation_number_format, order_confirmation_counter_running, quote_reminder_days, datev_personenkonto_aus_nummer, zahlungslink, zahlungslink_text)
       values (1, 'Muster Design', 'Lindenstraße 4', '04109', 'Leipzig', 'c/o Musterbüro#12', 'Brühl 1', '04109', 'Leipzig', 'rechnung@muster.example', '231/815/08150', 'DE123456789', 'DE89370400440532013000',
         'COBADEFFXXX', 'SKR04', 'soll', 21, 'RE-{JJ}{MM}-{NNNN}', 'AN-{JJJJ}-{NNN}', 'LI-{JJ}-{NNNN}', false, true, 'K-{NNNN}', 42, '12345', '678',
-        ${JSON.stringify({ a: ERIKA, ruecklageSatz: 3_250, gewinnanteile: GEWINNANTEILE })}::jsonb, ${JSON.stringify({ "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." }, "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
+        ${JSON.stringify({ a: ERIKA, keineGewerbesteuerVorauszahlungen: true, ruecklageSatz: 3_250, gewinnanteile: GEWINNANTEILE })}::jsonb, ${JSON.stringify({ "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." }, "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
         '#1D4ED8', false, true, now(), 500000, 'Bitte zahle bis {faellig}.', 'Gilt bis {gueltig}.', false,
         'AB{NNNN}', true, 14, true, 'https://paypal.me/muster/{betrag}{waehrung}', 'Bezahlen per PayPal')`;
     await sql`insert into einrichtung(id, ausgeblendete_bereiche, fragen_at) values (1, ${JSON.stringify(["personal"])}::jsonb, now())`;
@@ -212,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       // DATEV-Personenkonten aus Kunden- und Lieferantennummer (#4174)
       datev_personenkonto_aus_nummer: true,
       // Prozentsatz der Steuer-Rücklage (#1629) und geschätzte Gewinnanteile (#4219)
-      taxpayer: { a: ERIKA, ruecklageSatz: 3_250, gewinnanteile: GEWINNANTEILE },
+      taxpayer: { a: ERIKA, keineGewerbesteuerVorauszahlungen: true, ruecklageSatz: 3_250, gewinnanteile: GEWINNANTEILE },
       nav_color: "#1D4ED8",
       archive_search: false,
       mcp_enabled: false,
@@ -1155,12 +1155,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     ]);
   });
 
-  it("liest eine Datei der Version 66: Ohne geschätzte Gewinnanteile bekommt die Firma keine (#4219)", async () => {
+  it("liest eine Datei der Version 66: Ohne geschätzte Gewinnanteile (#4219) und Haken zur Gewerbesteuer (#4380) bekommt die Firma keine", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
-    const { gewinnanteile, ...taxpayer } = inhalt.company.taxpayer;
+    const { gewinnanteile, keineGewerbesteuerVorauszahlungen, ...taxpayer } = inhalt.company.taxpayer;
     expect(gewinnanteile).toEqual(GEWINNANTEILE);
+    expect(keineGewerbesteuerVorauszahlungen).toBe(true);
     const alt = withChecksum({ ...inhalt, version: 66, company: { ...inhalt.company, taxpayer } });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select taxpayer from company`).toEqual([{ taxpayer: { a: ERIKA, ruecklageSatz: 3_250 } }]);

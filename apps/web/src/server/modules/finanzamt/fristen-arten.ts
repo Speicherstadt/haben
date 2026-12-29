@@ -3,6 +3,7 @@ import {
   abgabefrist,
   dauerfristActive,
   dueDate,
+  gewerbesteuertermine,
   gewinnermittlungImJahr,
   isKapitalgesellschaft,
   kapestFrist,
@@ -16,6 +17,7 @@ import {
   sondervorauszahlungTermin,
   ustErklaerungGeschuldet,
   zaehlendeZeitraeume,
+  vorauszahlungNummer,
   vorauszahlungstermine,
   isZmJahr,
   zmFristVon,
@@ -190,29 +192,44 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
   return fristen;
 }
 
-/** Einkommensteuer-Vorauszahlungen als Hinweis */
+/** Zu welchen Steuern Vorauszahlungen anfallen können: Rechtsform, Einkunftsart und was in den persönlichen Angaben abgestellt ist */
+function vorauszahlungsSteuern({ rechtsform, einkunftsart, taxpayer }: Kontext["company"]) {
+  const kapitalgesellschaft = isKapitalgesellschaft(rechtsform);
+  const est = isEinzelunternehmen(rechtsform) && taxpayer.a !== undefined;
+  const gewst = kapitalgesellschaft || einkunftsart === "gewerbe";
+  return [
+    ...(est && !taxpayer.keineVorauszahlungen ? [{ id: "vz", name: "Einkommensteuer", termine: vorauszahlungstermine }] : []),
+    ...(kapitalgesellschaft && !taxpayer.keineVorauszahlungen ? [{ id: "kstvz", name: "Körperschaftsteuer", termine: vorauszahlungstermine }] : []),
+    ...(gewst && !taxpayer.keineGewerbesteuerVorauszahlungen ? [{ id: "gewstvz", name: "Gewerbesteuer", termine: gewerbesteuertermine }] : []),
+  ];
+}
+
+/**
+ * Vorauszahlungen zur Einkommen-, Körperschaft- und Gewerbesteuer als Hinweis; ob welche festgesetzt sind, steht im Bescheid. Wer
+ * keine zahlt, schaltet die Hinweise in den Einstellungen ab (#1240, #4380) und bekommt dann auch keinen Kalendereintrag
+ */
 export function vorauszahlungFristen(c: Kontext): Frist[] {
-  const fristen: Frist[] = [];
-  // Einkommensteuer-Vorauszahlungen; ob welche festgesetzt sind, steht im Bescheid. Wer keine zahlt, schaltet die
-  // Hinweise in den Einstellungen ab (#1240) und bekommt dann auch keinen Kalendereintrag
-  if (c.company.taxpayer.a && isEinzelunternehmen(c.company.rechtsform) && !c.company.taxpayer.keineVorauszahlungen) {
-    // Kalenderjahr: Vorauszahlungstermine
-    for (const year of [kalenderjahr(c.today), kalenderjahr(c.today) + 1]) {
-      for (const [index, datum] of vorauszahlungstermine(year, c.bundesland).entries()) {
-        if (datum < c.today || datum > c.bis) continue;
-        fristen.push({
-          id: `vz-${year}-q${index + 1}`,
-          art: "vorauszahlung",
-          datum,
-          titel: `Einkommensteuer-Vorauszahlung ${index + 1}/${year}`,
-          detail: "falls im Bescheid festgesetzt; Betrag laut Vorauszahlungsbescheid",
-          status: "hinweis",
-          link: "/finanzamt",
-        });
-      }
-    }
-  }
-  return fristen;
+  // Kalenderjahr: Vorauszahlungstermine
+  const jahre = [kalenderjahr(c.today), kalenderjahr(c.today) + 1];
+  return vorauszahlungsSteuern(c.company).flatMap(({ id, name, termine }) =>
+    jahre.flatMap((year) =>
+      termine(year, c.bundesland).flatMap((datum, index): Frist[] => {
+        if (datum < c.today || datum > c.bis) return [];
+        const { nummer, jahr } = vorauszahlungNummer(datum, c.company.wirtschaftsjahrBeginn);
+        return [
+          {
+            id: `${id}-${year}-q${index + 1}`,
+            art: "vorauszahlung",
+            datum,
+            titel: `${name}-Vorauszahlung ${nummer}/${jahr}`,
+            detail: "falls im Bescheid festgesetzt; Betrag laut Vorauszahlungsbescheid",
+            status: "hinweis",
+            link: "/finanzamt",
+          },
+        ];
+      }),
+    ),
+  );
 }
 
 /** Kapitalertragsteuer-Anmeldungen je Ausschüttung */

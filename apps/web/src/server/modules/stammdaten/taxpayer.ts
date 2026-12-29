@@ -32,8 +32,10 @@ export const personSchema = z.object({
 
 export const taxpayerSchema = z.object({
   a: personSchema.optional(),
-  /** Keine Einkommensteuer-Vorauszahlungen festgesetzt (#1240) */
+  /** Keine Vorauszahlungen zur Einkommensteuer (GmbH, UG: Körperschaftsteuer) festgesetzt (#1240) */
   keineVorauszahlungen: z.boolean().optional(),
+  /** Keine Vorauszahlungen zur Gewerbesteuer festgesetzt (#4380); fehlt in Einstellungsdateien vor Version 68 */
+  keineGewerbesteuerVorauszahlungen: z.boolean().optional(),
 });
 
 export type TaxpayerInput = z.input<typeof taxpayerSchema>;

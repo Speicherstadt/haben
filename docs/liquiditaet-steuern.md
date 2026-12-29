@@ -26,7 +26,7 @@ Kleinunternehmer und die Vorgabe „Ohne Vorsteuerabzug“ haben keine Vorsteuer
 
 ## Vorauszahlungen
 
-Die Beträge aus den Bescheiden kennt Haben nicht. Es schreibt je Steuerart die letzte im Bankabgleich zugeordnete Vorauszahlung des laufenden Jahres fort.
+Die Beträge aus den Bescheiden kennt Haben nicht. Es schreibt je Steuerart die letzte im Bankabgleich zugeordnete Vorauszahlung des laufenden Jahres fort, außer du hast unter [Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) angegeben, dass keine festgesetzt sind.
 
 Fehlt sie bei der Einkommensteuer, fehlt der Posten, und ein Hinweis nennt den Grund; mit „Keine Einkommensteuer-Vorauszahlungen festgesetzt“ entfällt auch der Hinweis.
 

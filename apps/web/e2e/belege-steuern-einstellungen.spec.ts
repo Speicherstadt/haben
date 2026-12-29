@@ -540,18 +540,20 @@ test("Fristen und Kalender-Abo", async () => {
   expect((await page.request.get(zweiterLink)).status()).toBe(404);
 });
 
-test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinweise aus den Fristen (#1240)", async () => {
-  /** Alle Fristen aufklappen und die Titel der Einkommensteuer-Vorauszahlungen und Voranmeldungen zählen */
+test("Keine Vorauszahlungen: jedes Kästchen nimmt nur die Hinweise seiner Steuer aus den Fristen (#1240, #4380)", async () => {
+  /** Alle Fristen aufklappen und die Titel der Vorauszahlungen je Steuer und der Voranmeldungen zählen */
   const zaehlen = async () => {
     await go("/fristen");
     await alleFristenZeigen(page);
     return {
       vorauszahlungen: await page.getByRole("link", { name: /^Einkommensteuer-Vorauszahlung \d\/\d{4}$/ }).count(),
+      gewerbesteuer: await page.getByRole("link", { name: /^Gewerbesteuer-Vorauszahlung \d\/\d{4}$/ }).count(),
       voranmeldungen: await page.getByRole("link", { name: /^UStVA/ }).count(),
     };
   };
   const vorher = await zaehlen();
   expect(vorher.vorauszahlungen).toBeGreaterThan(0);
+  expect(vorher.gewerbesteuer).toBeGreaterThan(0);
   expect(vorher.voranmeldungen).toBeGreaterThan(0);
 
   await go("/einstellungen?bereich=persoenlich");
@@ -565,11 +567,20 @@ test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinwe
 
   await go("/einstellungen?bereich=persoenlich");
   await expect(kaestchen).toBeChecked();
-  expect(await zaehlen()).toEqual({ vorauszahlungen: 0, voranmeldungen: vorher.voranmeldungen });
+  expect(await zaehlen()).toEqual({ ...vorher, vorauszahlungen: 0 });
+
+  await go("/einstellungen?bereich=persoenlich");
+  const gewerbesteuer = taxpayer.getByRole("checkbox", { name: "Keine Gewerbesteuer-Vorauszahlungen festgesetzt" });
+  await expect(gewerbesteuer).toHaveAccessibleDescription(/nur eine Erinnerung/);
+  await gewerbesteuer.check();
+  await taxpayer.getByRole("button", { name: "Speichern" }).click();
+  await expect(taxpayer.getByRole("status")).toBeVisible();
+  expect(await zaehlen()).toEqual({ ...vorher, vorauszahlungen: 0, gewerbesteuer: 0 });
 
   // Abgewählt sind die Hinweise wieder da, für die folgenden Tests wie vorher
   await go("/einstellungen?bereich=persoenlich");
   await kaestchen.uncheck();
+  await gewerbesteuer.uncheck();
   await taxpayer.getByRole("button", { name: "Speichern" }).click();
   await expect(taxpayer.getByRole("status")).toBeVisible();
   expect(await zaehlen()).toEqual(vorher);

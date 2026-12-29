@@ -126,4 +126,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // verwürfe sie still und hielte die IBAN für geprüft (bankverbindungSchema in stammdaten/kontakt-bankverbindungen.ts).
 // 67: Geschätzte Gewinnanteile aus Gesellschaften für die Steuer-Rücklage (gewinnanteile, #4219). Eine ältere Datei hat keine; die
 // Firma bekommt keine (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
-export const SETTINGS_EXPORT_VERSION = 67;
+// 68: Haken „Keine Gewerbesteuer-Vorauszahlungen festgesetzt“ in den persönlichen Angaben (#4380). Eine ältere Datei hat keinen; die
+// Hinweise unter Fristen erscheinen (taxpayerSchema in stammdaten/taxpayer.ts).
+export const SETTINGS_EXPORT_VERSION = 68;

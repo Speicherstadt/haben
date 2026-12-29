@@ -17,7 +17,7 @@ import { erklaerungFristen, vorauszahlungFristen, type Kontext } from "./fristen
 
 const PERSON = { a: { vorname: "Max", name: "Muster" } };
 
-function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh"): Kontext {
+function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh" | "ug"): Kontext {
   return {
     today: "2026-03-01",
     bis: "2027-03-01",
@@ -96,15 +96,58 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
   );
 });
 
-describe("Einkommensteuer-Vorauszahlungen je Rechtsform", () => {
-  it("GbR: keine, auch mit persönlichen Angaben", () => {
-    expect(vorauszahlungFristen(kontext("gbr"))).toEqual([]);
+describe("Vorauszahlungen je Rechtsform", () => {
+  /** Titel und Datum der Hinweise, Fenster 1.3.2026 bis 1.3.2027 */
+  const hinweise = (rechtsform: Parameters<typeof kontext>[0], company: Partial<Kontext["company"]> = {}) => {
+    const c = kontext(rechtsform);
+    return vorauszahlungFristen({ ...c, company: { ...c.company, ...company } });
+  };
+  const steuern = (fristen: { titel: string }[]) => [...new Set(fristen.map((f) => f.titel.split("-")[0]))];
+
+  it("GbR: keine zur Einkommensteuer, auch mit persönlichen Angaben; Gewerbesteuer als Gewerbebetrieb (§ 5 Abs. 1 Satz 3 GewStG)", () => {
+    expect(hinweise("gbr", { einkunftsart: "selbstaendig" })).toEqual([]);
+    expect(steuern(hinweise("gbr", { einkunftsart: "gewerbe" }))).toEqual(["Gewerbesteuer"]);
   });
 
   it("Einzelunternehmen: die Termine im Fenster", () => {
-    expect(vorauszahlungFristen(kontext("einzelunternehmen")).map((f) => f.datum)).toEqual(["2026-03-10", "2026-06-10", "2026-09-10", "2026-12-10"]);
+    expect(hinweise("einzelunternehmen").map((f) => f.datum)).toEqual(["2026-03-10", "2026-06-10", "2026-09-10", "2026-12-10"]);
   });
   it("e.K. hat dieselben Einkommensteuer-Vorauszahlungstermine", () => {
-    expect(vorauszahlungFristen(kontext("ek"))).toEqual(vorauszahlungFristen(kontext("einzelunternehmen")));
+    expect(hinweise("ek")).toEqual(hinweise("einzelunternehmen"));
+  });
+
+  it("gewerbliches Einzelunternehmen: dazu Gewerbesteuer, auch ohne persönliche Angaben (#4380)", () => {
+    expect(steuern(hinweise("einzelunternehmen", { einkunftsart: "selbstaendig" }))).toEqual(["Einkommensteuer"]);
+    expect(steuern(hinweise("einzelunternehmen", { einkunftsart: "gewerbe" }))).toEqual(["Einkommensteuer", "Gewerbesteuer"]);
+    // 15.8.2026 ist ein Samstag, 15.11.2026 ein Sonntag (§ 108 Abs. 3 AO)
+    expect(hinweise("einzelunternehmen", { einkunftsart: "gewerbe", taxpayer: {} }).map((f) => [f.id, f.datum, f.titel, f.status])).toEqual([
+      ["gewstvz-2026-q2", "2026-05-15", "Gewerbesteuer-Vorauszahlung 2/2026", "hinweis"],
+      ["gewstvz-2026-q3", "2026-08-17", "Gewerbesteuer-Vorauszahlung 3/2026", "hinweis"],
+      ["gewstvz-2026-q4", "2026-11-16", "Gewerbesteuer-Vorauszahlung 4/2026", "hinweis"],
+      ["gewstvz-2027-q1", "2027-02-15", "Gewerbesteuer-Vorauszahlung 1/2027", "hinweis"],
+    ]);
+  });
+
+  it.each(["gmbh", "ug"] as const)("%s: Körperschaft- und Gewerbesteuer, keine Einkommensteuer (#4380)", (rechtsform) => {
+    const fristen = hinweise(rechtsform);
+    expect(steuern(fristen)).toEqual(["Körperschaftsteuer", "Gewerbesteuer"]);
+    expect(fristen.filter((f) => f.id.startsWith("kstvz-")).map((f) => f.datum)).toEqual(["2026-03-10", "2026-06-10", "2026-09-10", "2026-12-10"]);
+  });
+
+  it("Wirtschaftsjahr ab Juli: dieselben Tage, gezählt für das Jahr, in dem es endet", () => {
+    const titel = hinweise("gmbh", { wirtschaftsjahrBeginn: 7 }).map((f) => `${f.datum} ${f.titel}`);
+    expect(titel).toContain("2026-06-10 Körperschaftsteuer-Vorauszahlung 4/2026");
+    expect(titel).toContain("2026-09-10 Körperschaftsteuer-Vorauszahlung 1/2027");
+    expect(titel).toContain("2026-08-17 Gewerbesteuer-Vorauszahlung 1/2027");
+    expect(titel).toContain("2027-02-15 Gewerbesteuer-Vorauszahlung 3/2027");
+  });
+
+  it("jede Steuer lässt sich für sich abstellen (#4380)", () => {
+    expect(steuern(hinweise("gmbh", { taxpayer: { keineVorauszahlungen: true } }))).toEqual(["Gewerbesteuer"]);
+    expect(steuern(hinweise("gmbh", { taxpayer: { keineGewerbesteuerVorauszahlungen: true } }))).toEqual(["Körperschaftsteuer"]);
+    const gewerbe = (taxpayer: Kontext["company"]["taxpayer"]) =>
+      steuern(hinweise("ek", { einkunftsart: "gewerbe", taxpayer: { ...PERSON, ...taxpayer } as never }));
+    expect(gewerbe({ keineVorauszahlungen: true })).toEqual(["Gewerbesteuer"]);
+    expect(gewerbe({ keineGewerbesteuerVorauszahlungen: true })).toEqual(["Einkommensteuer"]);
   });
 });
