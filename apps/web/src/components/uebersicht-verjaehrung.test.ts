@@ -9,19 +9,19 @@ describe("Aufgabe zur Verjährung (#4379)", () => {
   });
 
   it("führt bei einer zur Rechnung, als Hinweis mit „voraussichtlich“", () => {
-    expect(verjaehrungsAufgaben({ jahr: 2026, count: 1, open: 95_000, erste })).toMatchObject([
+    expect(verjaehrungsAufgaben({ jahr: 2026, count: 1, open: 95_000, erste, bis: "2023-03-10" })).toMatchObject([
       {
         title: "Rechnung RE-2023-001 verjährt voraussichtlich am 31.12.2026",
-        detail: "Nordwerk · 950,00\u00a0€ offen",
+        detail: "Nordwerk · 950,00\u00a0€ offen, danach darf der Kunde die Zahlung verweigern; eine Mahnung allein hält das nicht auf",
         href: "/rechnungen/a",
         frist: "2026-12-31",
       },
     ]);
   });
 
-  it("fasst mehrere zusammen und führt zu den überfälligen Rechnungen", () => {
-    expect(verjaehrungsAufgaben({ jahr: 2026, count: 3, open: 200_000, erste })).toMatchObject([
-      { title: "3 Rechnungen verjähren voraussichtlich am 31.12.2026", href: "/rechnungen?status=ueberfaellig" },
+  it("fasst mehrere zusammen und führt zu den offenen Rechnungen", () => {
+    expect(verjaehrungsAufgaben({ jahr: 2026, count: 3, open: 200_000, erste, bis: "2023-04-10" })).toMatchObject([
+      { title: "3 Rechnungen verjähren voraussichtlich am 31.12.2026", href: "/rechnungen?status=offen&bis=2023-04-10" },
     ]);
   });
 });

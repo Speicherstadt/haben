@@ -11,7 +11,7 @@ const WARNEN_AB = "10-01";
 
 /**
  * Verjährt die offene Forderung voraussichtlich am 31.12. des Jahres von `heute`? Entstanden ist sie frühestens mit der
- * Leistung und spätestens mit der Fälligkeit; liegen beide in verschiedenen Jahren, warnt Haben in beiden.
+ * Leistung und spätestens mit der Fälligkeit; liegen beide in verschiedenen Jahren, warnt Haben in jedem dritten Jahr danach.
  */
 export function verjaehrtZumJahresende(leistung: string, faellig: string, heute: string): boolean {
   if (heute.slice(5) < WARNEN_AB) return false;

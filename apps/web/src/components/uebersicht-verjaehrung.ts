@@ -4,20 +4,22 @@ import type { Verjaehrung } from "../server/modules/rechnungen/index.ts";
 import type { Todo } from "./UebersichtAufgaben.tsx";
 
 /**
- * Hinweis ab Herbst, keine Rechtsaussage (#4379). Eine Forderung führt zu ihrer Rechnung, mehrere zu den überfälligen.
+ * Hinweis ab Herbst, keine Rechtsaussage (#4379). Eine Forderung führt zu ihrer Rechnung, mehrere zu den offenen bis zur jüngsten von ihnen.
  * `frist` ist der 31.12. und rückt die Aufgabe in den letzten zwei Wochen nach oben.
  */
 export function verjaehrungsAufgaben(verjaehrung: Verjaehrung | null): Todo[] {
   if (!verjaehrung) return [];
-  const { jahr, count, open, erste } = verjaehrung;
+  const { jahr, count, open, erste, bis } = verjaehrung;
   const ende = kalenderjahrZeitraum(jahr).bis;
+  // § 214 Abs. 1 BGB; § 204: eine Mahnung allein hemmt die Verjährung nicht
+  const folge = "danach darf der Kunde die Zahlung verweigern; eine Mahnung allein hält das nicht auf";
   const gemeinsam = { id: "verjaehrung", frist: ende, tone: "warn", action: "Prüfen", to: "/rechnungen" } as const;
   if (count === 1)
     return [
       {
         ...gemeinsam,
         title: `Rechnung ${erste.number} verjährt voraussichtlich am ${formatDate(ende)}`,
-        detail: `${erste.customer} · ${formatEuro(open)} offen`,
+        detail: `${erste.customer} · ${formatEuro(open)} offen, ${folge}`,
         href: `/rechnungen/${erste.id}`,
       },
     ];
@@ -25,8 +27,8 @@ export function verjaehrungsAufgaben(verjaehrung: Verjaehrung | null): Todo[] {
     {
       ...gemeinsam,
       title: `${count} Rechnungen verjähren voraussichtlich am ${formatDate(ende)}`,
-      detail: `${formatEuro(open)} offen, die älteste ${erste.number} (${erste.customer})`,
-      href: "/rechnungen?status=ueberfaellig",
+      detail: `${formatEuro(open)} offen, ${folge}`,
+      href: `/rechnungen?status=offen&bis=${bis}`,
     },
   ];
 }
