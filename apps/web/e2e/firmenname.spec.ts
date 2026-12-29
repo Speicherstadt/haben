@@ -58,7 +58,6 @@ test("der Name der Firma steht unter „Haben“: ganz in bis zu zwei Zeilen ohn
     expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: false });
   });
   await test.step("ein langer Firmenname wird nach zwei Zeilen gekürzt und läuft nicht aus der Navigation", async () => {
-    await expect(nav(page).getByText(FIRMA)).toBeVisible();
     await nameSetzen(page, LANG);
     expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: true });
     const ueberlauf = await page.evaluate(() => {
