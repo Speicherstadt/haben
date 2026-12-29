@@ -1,5 +1,5 @@
 import { createSign } from "node:crypto";
-import { networkErrorText } from "@haben/core";
+import { fetchWithTimeout, isTimeout, noAnswerText } from "../fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 
 /*
@@ -9,7 +9,7 @@ import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 
 /** Fehler beim Zugriff auf die API eines App-Stores */
 export class StoreApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly path: string;
   constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
@@ -20,24 +20,28 @@ export class StoreApiError extends Error {
   }
 }
 
-/** Für Tests injizierbar: Netzwerk, Uhr und Warten */
+/**
+ * Je Anfrage samt Bericht, wie die Bibliothek von Google für Cloud Storage (_DEFAULT_TIMEOUT,
+ * https://github.com/googleapis/google-cloud-python/blob/main/packages/google-cloud-storage/google/cloud/storage/constants.py)
+ */
+const REQUEST_TIMEOUT_MS = 60_000;
+
+/** Für Tests injizierbar: Netzwerk, Uhr, Warten und Zeitgrenze */
 export interface StoreRuntime {
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  timeoutMs?: number;
 }
 
-export interface ResolvedRuntime {
-  fetch: typeof fetch;
-  now: () => number;
-  sleep: (ms: number) => Promise<void>;
-}
+export type ResolvedRuntime = Required<StoreRuntime>;
 
 export function resolveRuntime(runtime: StoreRuntime): ResolvedRuntime {
   return {
     fetch: runtime.fetch ?? globalThis.fetch.bind(globalThis),
     now: runtime.now ?? Date.now,
     sleep: runtime.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+    timeoutMs: runtime.timeoutMs ?? REQUEST_TIMEOUT_MS,
   };
 }
 
@@ -76,13 +80,13 @@ export async function storeRequest(
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
-      response = await rt.fetch(url, { method, headers: init.headers, body: init.body });
+      response = await fetchWithTimeout(rt.fetch, url, { method, headers: init.headers, body: init.body }, rt.timeoutMs);
     } catch (cause) {
-      if (attempt < retries) {
+      if (attempt < retries && !isTimeout(cause)) {
         await rt.sleep(backoff(attempt));
         continue;
       }
-      throw new StoreApiError(`${label} nicht erreichbar: ${networkErrorText(cause)}`, 0, path, { cause });
+      throw new StoreApiError(noAnswerText(label, cause), 0, path, { cause });
     }
     if (response.ok || init.accept?.includes(response.status)) return response;
     const text = await response.text().catch(() => "");

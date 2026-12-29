@@ -1,5 +1,5 @@
-import { networkErrorText } from "@haben/core";
 import { z } from "zod";
+import { fetchWithTimeout, isTimeout, noAnswerText } from "../fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 
 /*
@@ -12,7 +12,7 @@ export const STRIPE_DEFAULT_BASE_URL = "https://api.stripe.com";
 
 /** Fehler beim Zugriff auf die Stripe-API */
 export class StripeApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly path: string;
   constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
@@ -31,6 +31,8 @@ export interface StripeClientOptions {
   now?: () => number;
   /** Für Tests injizierbar; Standard setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** Für Tests kürzer; Standard `REQUEST_TIMEOUT_MS` */
+  timeoutMs?: number;
 }
 
 export interface StripeHttp {
@@ -47,6 +49,8 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 10_000;
 /** Wiederholungen bei 429/502/503/504 und Netzwerkfehlern */
 const MAX_RETRIES = 3;
+/** Je Anfrage samt Antwort, wie die Bibliothek von Stripe (DEFAULT_TIMEOUT, https://github.com/stripe/stripe-node#configuration) */
+const REQUEST_TIMEOUT_MS = 80_000;
 /** Mehr liest Haben von einer Fehlerantwort nicht; Stripe nennt den Grund in wenigen hundert Zeichen */
 const MAX_ERROR_BYTES = 64 * 1024;
 /** Weiterleitungen bis zur Datei; von pay.stripe.com aus ist es eine */
@@ -80,6 +84,7 @@ function isStripeUrl(url: string): boolean {
 
 /** Nur der Grund, nie die Antwort oder die Ursache: Beide können die Adresse der Datei enthalten, und die trägt ihr eigenes Geheimnis */
 const fileError = (reason: string, status = 0) => new StripeApiError(`Stripe liefert die Datei nicht (${reason}).`, status, "Datei");
+const fileFailure = (cause: unknown) => fileError(isTimeout(cause) ? "keine Antwort" : "Netzwerkfehler");
 
 /** Inhalt der Antwort; null, wenn er größer ist als `maxBytes`, nach der Ankündigung oder sobald es sich beim Lesen zeigt */
 async function readUpTo(response: Response, maxBytes: number): Promise<Uint8Array | null> {
@@ -109,6 +114,7 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   /** Stand der Drossel; nur `throttle` ändert ihn */
   const gate = { turn: Promise.resolve(), lastStart: Number.NEGATIVE_INFINITY };
 
@@ -127,13 +133,16 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
   /** Ein Versuch: die Antwort, oder der Fehler mit der Wartezeit bis zum nächsten Versuch (null = keiner) */
   async function attemptRequest(url: string, init: RequestInit, path: string, attempt: number) {
     await throttle();
-    const result = await doFetch(url, { method: "GET", ...init }).then(
+    // Eine Datei (`redirect: "manual"`) liest erst `file`, höchstens bis `maxBytes`; die Zeitgrenze gilt auch dort
+    const sent =
+      init.redirect === "manual" ? doFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }) : fetchWithTimeout(doFetch, url, init, timeoutMs);
+    const result = await sent.then(
       (response) => ({ response }),
       (cause: unknown) => ({ cause }),
     );
     if ("cause" in result) {
-      const error = new StripeApiError(`Stripe nicht erreichbar: ${networkErrorText(result.cause)}`, 0, path, { cause: result.cause });
-      return { error, retryAfterMs: backoff(attempt) };
+      const error = new StripeApiError(noAnswerText("Stripe", result.cause), 0, path, { cause: result.cause });
+      return { error, retryAfterMs: isTimeout(result.cause) ? null : backoff(attempt) };
     }
     const { response } = result;
     if (response.ok || (init.redirect === "manual" && response.status < 400)) return { response };
@@ -189,8 +198,8 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
     if (redirects > MAX_REDIRECTS) throw fileError("zu viele Weiterleitungen");
     if (!isStripeUrl(url)) throw new StripeApiError("Die Adresse der Datei gehört nicht zu Stripe.", 0, "Datei");
     const response = await request(url, { redirect: "manual" }, "Datei").catch((error: unknown) => {
-      const status = error instanceof StripeApiError ? error.status : 0;
-      throw fileError(status ? `HTTP ${status}` : "Netzwerkfehler", status);
+      if (error instanceof StripeApiError && error.status) throw fileError(`HTTP ${error.status}`, error.status);
+      throw fileFailure(error instanceof StripeApiError ? error.cause : error);
     });
     if (response.ok) return response;
     await response.body?.cancel();
@@ -199,8 +208,8 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
 
   async function file(url: string, maxBytes: number): Promise<Uint8Array> {
     const response = await requestFile(url);
-    const content = await readUpTo(response, maxBytes).catch(() => {
-      throw fileError("Netzwerkfehler");
+    const content = await readUpTo(response, maxBytes).catch((cause: unknown) => {
+      throw fileFailure(cause);
     });
     if (!content) throw new StripeApiError(`Die Datei ist größer als ${Math.floor(maxBytes / 1024 / 1024)} MB.`, response.status, "Datei");
     return content;

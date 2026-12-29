@@ -6,6 +6,9 @@ export function normalizeText(value: string | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
 }
 
+/** Ohne NUL-Zeichen, PostgreSQL speichert keine */
+export const withoutNul = (value: string): string => value.replaceAll("\0", "");
+
 export function normalizeIban(value: string | undefined): string | undefined {
   const iban = (value ?? "").replace(/\s+/g, "").toUpperCase();
   return /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban) ? iban : undefined;

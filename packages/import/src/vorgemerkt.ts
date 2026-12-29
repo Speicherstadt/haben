@@ -3,7 +3,7 @@ import type { EbTransaction } from "./enablebanking/client.ts";
 import { enableBankingInhalt, enableBankingTag } from "./enablebanking/map.ts";
 import { fintsBookingDay, fintsInhalt } from "./fints/map.ts";
 import type { FintsAuszug } from "./fints/sitzung.ts";
-import { parseDate } from "./text.ts";
+import { parseDate, withoutNul } from "./text.ts";
 import { mapVividTransaction } from "./vivid/batch.ts";
 import type { VividTransaction } from "./vivid/client.ts";
 
@@ -22,9 +22,6 @@ export interface Vormerkung {
   purpose: string;
 }
 
-/** PostgreSQL speichert kein NUL-Zeichen */
-const ohneNul = (text: string) => text.replaceAll("\0", "");
-
 /**
  * Nur, was die Anzeige braucht, und nur, was die Datenbank annimmt: Die Vormerkungen stehen in derselben Transaktion wie die
  * gebuchten Umsätze, ein unmöglicher Tag oder ein NUL-Zeichen darin hielte sonst auch diese auf.
@@ -32,9 +29,9 @@ const ohneNul = (text: string) => text.replaceAll("\0", "");
 const vormerkung = (tag: string | undefined, { amount, counterpartyName, counterpartyIban, purpose }: Omit<Vormerkung, "date">): Vormerkung => ({
   date: parseDate(tag ?? ""),
   amount,
-  counterpartyName: ohneNul(counterpartyName),
-  ...(counterpartyIban ? { counterpartyIban: ohneNul(counterpartyIban) } : {}),
-  purpose: ohneNul(purpose),
+  counterpartyName: withoutNul(counterpartyName),
+  ...(counterpartyIban ? { counterpartyIban: withoutNul(counterpartyIban) } : {}),
+  purpose: withoutNul(purpose),
 });
 
 /** Vorgemerkte Umsätze eines Abrufs über Enable Banking: Status PDNG (https://enablebanking.com/docs/api/reference/, TransactionStatus) */
