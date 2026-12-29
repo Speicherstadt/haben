@@ -1,5 +1,5 @@
-/** Die Angabe `encoding` in der XML-Deklaration am Anfang (XML 1.0, Produktionen [23], [80], [81]) */
-const ENCODING = /^(<\?xml\s[^>]*?\sencoding\s*=\s*)(["'])([A-Za-z][\w.-]*)\2/;
+/** Die Angabe `encoding` in der XML-Deklaration am Anfang (XML 1.0, Produktionen [23], [80], [81]), auch nach Leerraum wie in einvoice */
+const ENCODING = /^(\s*<\?xml\s[^>]*?\sencoding\s*=\s*)(["'])([A-Za-z][\w.-]*)\2/;
 
 /**
  * Die Datei zu einem gespeicherten Rechnungs-XML: UTF-8, und die Deklaration sagt das auch. Eine übernommene E-Rechnung
