@@ -107,6 +107,7 @@ export { supplierDocuments } from "./lieferant-belege.ts";
 export { documentReferenceSchema, type DocumentReference } from "./external-reference.ts";
 export { documentNavigation, type DocumentNavigation } from "./navigation.ts";
 export { fetchInbox, runDueInboxFetch } from "./inbox.ts";
+export { dismissSkippedMails, inboxLog, type InboxLogMail, type OpenSkippedMail, openSkippedMails } from "./inbox-protokoll.ts";
 export { deleteInboxSettings, inboxSettingsSchema, inboxSummary, loadInboxSettings, saveInboxSettings } from "./inbox-einstellungen.ts";
 export {
   assertOutgoingOpen,

@@ -5,11 +5,13 @@ import {
   ausgangsDateien,
   deleteInboxSettings,
   discardOutgoing,
+  dismissSkippedMails,
   documentTypeOf,
   eindeutigePruefen,
   eindeutigeUebernehmen,
   fetchInbox,
   hochladenAusgang,
+  inboxLog,
   inboxSettingsSchema,
   inboxSummary,
   listOutgoing,
@@ -20,7 +22,23 @@ import { authMiddleware } from "../middleware.ts";
 
 export const getInbox = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(() => inboxSummary());
+  .validator(z.object({ skipped: z.boolean().optional() }))
+  .handler(({ data }) => inboxSummary(data));
+
+/** Weitere Einträge des Abrufprotokolls */
+export const getInboxLog = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ skipped: z.boolean().optional(), before: z.uuid().optional(), limit: z.number().int().min(1).max(500).default(50) }))
+  .handler(({ data }) => inboxLog(data));
+
+/** Hinweise auf übersprungene Anhänge auf der Belegseite abhaken */
+export const dismissSkippedAttachments = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ ids: z.array(z.uuid()).min(1).max(500) }))
+  .handler(async ({ data, context }) => {
+    await dismissSkippedMails(context.user.id, data.ids);
+    return { ok: true };
+  });
 
 export const saveInbox = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
