@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { actor, umgebung } from "../auswertungen/test-korrektur-ausbuchung.ts";
 import { kost1Korrektur, LEHRE, minus, OHNE, PV, SIEBEN } from "../auswertungen/test-kost1-korrektur.ts";
-import { betriebDerKennung, cent, jahresarchiv, kostenstellenAbschnitt, zeilen, type Archiv } from "./test-export-betriebe.ts";
+import { betriebDerKennung, cent, einnahmenJeBetrieb, jahresarchiv, kostenstellenAbschnitt, zeilen, type Archiv } from "./test-export-betriebe.ts";
 
 /** Verrechnung ohne Bankumsatz. Die IDs verbinden beide Seiten, „Paar“ verbindet die Zeilen miteinander. */
-function pruefePaar(files: Archiv, id: string, gegen: string, betrag: number) {
+function pruefePaar(files: Archiv, id: string, gegen: string, betrag: string) {
   const verrechnungen = zeilen(files["rechnungen/verrechnungen.csv"]);
   expect(verrechnungen).toHaveLength(2);
   const a = verrechnungen.find((z) => z["Rechnungs-ID"] === id)!;
@@ -14,8 +14,9 @@ function pruefePaar(files: Archiv, id: string, gegen: string, betrag: number) {
   expect(a.Paar).toBeTruthy();
   expect(a["Gegenbeleg-ID"]).toBe(gegen);
   expect(b).toMatchObject({ Paar: a.Paar, "Gegenbeleg-ID": id, Datum: a.Datum });
-  expect(cent(a.Betrag!)).toBe(betrag);
-  expect(cent(b.Betrag!)).toBe(-betrag);
+  expect(a.Betrag).toBe(betrag);
+  expect(b.Betrag).toBe(`-${betrag}`);
+  expect(files["belege/verrechnungen.csv"]).toBeUndefined();
   const buchungen = zeilen(files["buchungen/journal.csv"]).filter((z) => z.Quelle === "Verrechnung");
   expect(buchungen.length).toBeGreaterThanOrEqual(2);
   expect(a).not.toHaveProperty("Verrechnungs-ID");
@@ -46,15 +47,17 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrekturen je Betrieb im Jahresa
     const vorher = await euer();
     await verrechne(id, gegen, 11_900);
     expect(await euer()).toEqual(vorher);
+    expect(await einnahmenJeBetrieb(2026)).toEqual({ PV: 0, LEHRE: 0 });
     await zahle(id, 11_900, "2026-09-22");
     const files = await jahresarchiv(2026);
-    pruefePaar(files, id, gegen, 11_900);
+    pruefePaar(files, id, gegen, "119,00");
     const rest = erloeseNachKorrektur(files, id, gegen, ACCOUNTS[fall.kontenrahmen].erloese[1900]);
     expect(rest).toEqual({ PV: 10_000, LEHRE: 0 });
     const [zahlung] = zeilen(files["bank/zuordnungen.csv"]);
     expect(zahlung!["Rechnungs-ID"]).toBe(id);
     expect(cent(zahlung!.Betrag!)).toBe(11_900);
     expect(await euer()).toEqual({ PV: [rest.PV, 1_900], LEHRE: [0, 0] });
+    expect(await einnahmenJeBetrieb(2026)).toEqual({ PV: 11_900, LEHRE: 0 });
     expect(kostenstellenAbschnitt(files)).toContain(
       "Verrechnungen einer Rechnung mit ihrer Korrektur (rechnungen/verrechnungen.csv, ebenfalls Quelle „Verrechnung“, aber ohne Spalte für die Quell-ID): Es fließt kein Geld.",
     );
@@ -75,7 +78,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrekturen je Betrieb im Jahresa
     await verrechne(id, gegen, 10_700, "2026-11-02");
     const nachher = await euer();
     const files = await jahresarchiv(2026);
-    pruefePaar(files, id, gegen, 10_700);
+    pruefePaar(files, id, gegen, "107,00");
     const { erloese } = ACCOUNTS.SKR04;
     expect(erloeseNachKorrektur(files, id, gegen, erloese[1900])).toEqual({ PV: 100_000 });
     expect(erloeseNachKorrektur(files, id, gegen, erloese[700])).toEqual({ LEHRE: 0 });
@@ -88,6 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrekturen je Betrieb im Jahresa
     expect(bezahlt + cent(ausbuchung!.Betrag!)).toBe(119_000);
     const ust = taxIncluded(bezahlt, 1900);
     expect(nachher).toEqual({ PV: [bezahlt - ust, ust], LEHRE: [0, 0] });
+    expect(await einnahmenJeBetrieb(2026)).toEqual({ PV: bezahlt, LEHRE: 0 });
     expect(
       Object.values(vorher)
         .flat()

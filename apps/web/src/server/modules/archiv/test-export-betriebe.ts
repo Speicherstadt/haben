@@ -77,14 +77,17 @@ export function betriebDerKennung(files: Archiv, kennung: string) {
   return liste.get(kennung) || liste.get("");
 }
 
-/** Ausgaben der EÜR je Betrieb, mit den Namen statt der internen IDs. */
-export async function ausgabenJeBetrieb(jahr: number) {
+/** Gesamteinnahmen oder -ausgaben der EÜR je Betrieb, mit Namen statt interner IDs. */
+async function summeJeBetrieb(jahr: number, feld: "totalEinnahmen" | "totalAusgaben") {
   const { euerJeBetrieb } = await import("../auswertungen/index.ts");
   const { je, zuordnung } = (await euerJeBetrieb(jahr))!;
-  return Object.fromEntries(zuordnung.betriebe.map(({ id, name }) => [name, je.get(id)!.euer.totalAusgaben] as const));
+  return Object.fromEntries(zuordnung.betriebe.map(({ id, name }) => [name, je.get(id)!.euer[feld]] as const));
 }
 
-type Summen = Awaited<ReturnType<typeof ausgabenJeBetrieb>>;
+export const ausgabenJeBetrieb = (jahr: number) => summeJeBetrieb(jahr, "totalAusgaben");
+export const einnahmenJeBetrieb = (jahr: number) => summeJeBetrieb(jahr, "totalEinnahmen");
+
+type Summen = Awaited<ReturnType<typeof summeJeBetrieb>>;
 export function unterschied(vorher: Summen, nachher: Summen) {
   return Object.fromEntries(
     Object.entries(nachher)
