@@ -62,12 +62,21 @@ function versionen(s: InstanzStand) {
   });
 }
 
-export function buildProcedureDocument(s: InstanzStand, angaben: ProcedureDetails, now: Date): Verfahrensdoku {
+/** `fuerSteuerberatung` lässt die Angaben zu Postfach, Zugängen und API-Tokens weg */
+export function buildProcedureDocument(s: InstanzStand, angaben: ProcedureDetails, now: Date, fuerSteuerberatung = false): Verfahrensdoku {
   const zusatz = ergaenzungen(angaben);
   return verfahrensdoku({
     titel: s.company?.name ? `Verfahrensdokumentation ${s.company.name}` : "Verfahrensdokumentation",
     stand: { datum: tagInDeutschland(now), programm: "Haben", version: s.version },
-    abschnitte: [allgemein(s, angaben), anwender(s, angaben), system(s), versionen(s), zugaenge(s), betrieb(s, angaben), ...(zusatz ? [zusatz] : [])],
+    abschnitte: [
+      allgemein(s, angaben),
+      anwender(s, angaben, fuerSteuerberatung),
+      system(s),
+      versionen(s),
+      zugaenge(s, fuerSteuerberatung),
+      betrieb(s, angaben),
+      ...(zusatz ? [zusatz] : []),
+    ],
   });
 }
 
@@ -77,8 +86,11 @@ export async function procedureDocument(now = new Date()): Promise<Verfahrensdok
   return buildProcedureDocument(stand, angaben, now);
 }
 
-/** Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown; `ohnePruefwert` für das Archiv der Steuerberatung */
-export async function procedureMarkdown(now = new Date(), { ohnePruefwert = false } = {}): Promise<string> {
+/**
+ * Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown. Im Archiv der Steuerberatung fehlen der Prüfwert
+ * und die Zugangsangaben
+ */
+export async function procedureMarkdown(now = new Date(), { fuerSteuerberatung = false } = {}): Promise<string> {
   const [stand, angaben] = await Promise.all([readInstanzStand(now), loadProcedureDetails()]);
-  return alsMarkdown(buildProcedureDocument(ohnePruefwert ? { ...stand, pruefwert: null } : stand, angaben, now));
+  return alsMarkdown(buildProcedureDocument(fuerSteuerberatung ? { ...stand, pruefwert: null } : stand, angaben, now, fuerSteuerberatung));
 }

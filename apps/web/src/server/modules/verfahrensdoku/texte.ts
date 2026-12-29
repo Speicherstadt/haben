@@ -148,7 +148,17 @@ function elster(s: InstanzStand): string {
 const BEWIRTUNG =
   "Zu Belegen der Bewirtung von Geschäftspartnern lassen sich Anlass, Teilnehmer, Ort und Tag eintragen; die Höhe folgt aus den Positionen. Beim Bestätigen hält Haben das Benutzerkonto und den Zeitpunkt fest. Jede Änderung ist eine neue Fassung, frühere lassen sich weder ändern noch löschen; das gilt auch für Angaben, die nach dem Buchen ergänzt werden. Der Bewirtungsbeleg als PDF fügt Angaben und Rechnung zusammen und entsteht bei jedem Abruf aus der jüngsten Fassung; das Original der Rechnung bleibt unverändert gespeichert.";
 
-export function anwender(s: InstanzStand, angaben: ProcedureDetails): VerfahrensdokuAbschnitt {
+function postfach(s: InstanzStand, fuerSteuerberatung: boolean): string {
+  if (fuerSteuerberatung) return `Ein Postfach für Belege ist ${s.postfach ? "" : "nicht "}eingerichtet.`;
+  if (!s.postfach) return "";
+  const { username, host, folder, outboundFolder } = s.postfach;
+  const ausgang = outboundFolder
+    ? ` Aus dem Ordner ${outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.`
+    : "";
+  return `Belege kommen außerdem aus dem Postfach ${username} auf ${host} (Ordner ${folder}); jede abgerufene Mail wird nur einmal übernommen.${ausgang}`;
+}
+
+export function anwender(s: InstanzStand, angaben: ProcedureDetails, fuerSteuerberatung: boolean): VerfahrensdokuAbschnitt {
   const c = s.company;
   const papier = angabenAbsaetze(angaben, ["papierbelege"]);
   const kassenfuehrung = kasse(s, angaben);
@@ -156,9 +166,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
     absaetze: [
       "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Eine Gutschrift an einen Lieferanten (§ 14 Abs. 2 Satz 5 UStG) schreibt Haben selbst: Beim Festschreiben bekommt sie ihre Nummer und wird mit PDF und E-Rechnung als Beleg gespeichert und gebucht. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
       BEWIRTUNG,
-      s.postfach
-        ? `Belege kommen außerdem aus dem Postfach ${s.postfach.username} auf ${s.postfach.host} (Ordner ${s.postfach.folder}); jede abgerufene Mail wird nur einmal übernommen.${s.postfach.outboundFolder ? ` Aus dem Ordner ${s.postfach.outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.` : ""}`
-        : "",
+      postfach(s, fuerSteuerberatung),
       s.ablage
         ? `Festgeschriebene Rechnungen schickt Haben seit ${tag(s.ablage.since)} zusätzlich als Kopie an das Dokumentenarchiv unter ${s.ablage.origin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.${s.ablage.eingangSeit ? ` Seit ${tag(s.ablage.eingangSeit)} gehen auch Eingangsdokumente (Belege, Bescheide, Verträge und Anhänge) als Kopie dorthin; ein Löschen in Haben löscht dort nichts.` : ""}`
         : "",
@@ -223,7 +231,26 @@ const tokenRechte = (t: InstanzStand["tokens"][number]) =>
     )
     .join(", ");
 
-export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
+function konten(s: InstanzStand, fuerSteuerberatung: boolean): string[] {
+  return s.zugaenge.map((z) =>
+    [
+      `${z.name}${fuerSteuerberatung ? "" : ` (${z.email})`}: ${rolle(z.role)}`,
+      z.createdAt ? `seit ${tag(z.createdAt)}` : "",
+      z.lastLoginAt && !fuerSteuerberatung ? `zuletzt angemeldet ${zeit(z.lastLoginAt)}` : "",
+      z.lockedAt ? `gesperrt seit ${tag(z.lockedAt)}` : "",
+    ]
+      .filter(Boolean)
+      .join(", "),
+  );
+}
+
+function apiTokens(s: InstanzStand, fuerSteuerberatung: boolean): string[] {
+  if (!s.company?.mcpEnabled) return [];
+  if (fuerSteuerberatung) return [`API-Tokens: ${s.tokens.length}`];
+  return s.tokens.map((t) => `API-Token „${t.name}“: ${tokenRechte(t)}, gültig bis ${tag(t.expiresAt)}`);
+}
+
+export function zugaenge(s: InstanzStand, fuerSteuerberatung: boolean): VerfahrensdokuAbschnitt {
   return abschnitt("5. Betriebsdokumentation: Zugänge und Rechte", {
     absaetze: [
       "Inhaber haben alle Rechte; nur sie buchen, schreiben Rechnungen fest und ändern Einstellungen. Zugänge für Angebote und Rechnungen schreiben und versenden Angebote und legen Rechnungsentwürfe an. Die Steuerberatung liest Auswertungen, Journal, Konten, Belege, Rechnungen und Exporte, ändern kann sie nichts. Der Server prüft das bei jeder Anfrage; jede Änderung steht mit dem Konto als Akteur im Änderungsprotokoll (GoBD Rz. 100).",
@@ -265,19 +292,7 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
         : []),
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",
     ],
-    liste: [
-      ...s.zugaenge.map((z) =>
-        [
-          `${z.name} (${z.email}): ${rolle(z.role)}`,
-          z.createdAt ? `seit ${tag(z.createdAt)}` : "",
-          z.lastLoginAt ? `zuletzt angemeldet ${zeit(z.lastLoginAt)}` : "",
-          z.lockedAt ? `gesperrt seit ${tag(z.lockedAt)}` : "",
-        ]
-          .filter(Boolean)
-          .join(", "),
-      ),
-      ...(s.company?.mcpEnabled ? s.tokens.map((t) => `API-Token „${t.name}“: ${tokenRechte(t)}, gültig bis ${tag(t.expiresAt)}`) : []),
-    ],
+    liste: [...konten(s, fuerSteuerberatung), ...apiTokens(s, fuerSteuerberatung)],
   });
 }
 
