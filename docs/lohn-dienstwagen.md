@@ -42,3 +42,5 @@ Die Privatnutzung im [Anlagenverzeichnis](anlagen-firmenwagen.md) ist die des Un
 ## Fahrzeugwechsel
 
 Je Mitarbeiter gibt es einen Dienstwagen. Den neuen trägst du ein, wenn alle Monate mit dem alten festgeschrieben sind. Stornierst du später einen dieser Monate, rechnet der neue Entwurf mit dem jetzt eingetragenen Wagen. Trage dafür vorübergehend den alten wieder ein.
+
+Im Monat des Wechsels zählt der Listenpreis des Wagens, der überwiegend überlassen ist (BMF-Schreiben vom 3. März 2022, Rn. 15). Ist es der neue, trägst du ihn ein, bevor du diesen Monat abrechnest.
