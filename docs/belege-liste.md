@@ -39,7 +39,7 @@ Hat derselbe Lieferant die Rechnungsnummer noch auf einem anderen, nicht stornie
 
 Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 
-- **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens. Der Link **Zu den Belegen** aus der [BWA](bwa.md) wählt **Offen im Zeitraum**: alle ungebuchten Belege des Zeitraums, auch ohne Belegdatum.
+- **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens. Der Link **Zu den Belegen** aus der [BWA](bwa-hinweise.md) wählt **Offen im Zeitraum**: alle ungebuchten Belege des Zeitraums, auch ohne Belegdatum.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
 Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt dieselbe Liste.
@@ -49,7 +49,7 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 **Als ZIP herunterladen (14)** über der Liste packt alle Belege, die der Filter gerade findet, etwa die eines Lieferanten aus einem Quartal für einen Förderantrag.
 
 - **Inhalt:** je Beleg die Originaldatei mit Datum, Nummer und Lieferant im Namen (`2026-04-14_4711-Bürobedarf-Köhler.pdf`), dazu `belege.csv` mit den Beträgen in Euro.
-- **Aufbau und Grenze:** wie bei der [Rechnungsliste](rechnungen.md#liste-als-zip).
+- **Aufbau und Grenze:** wie bei der [Rechnungsliste](rechnungen-liste.md#liste-als-zip).
 - **Ohne Steuer und Betrag:** Bei § 13b und innergemeinschaftlichem Erwerb steht dort wie auf dem Beleg keine Steuer; abgelegte Belege und Verträge stehen ohne Betrag da.
 - **Ungebuchte** kommen mit; ohne Belegdatum beginnt der Name mit `ohne-Datum`.
 

@@ -48,7 +48,7 @@ Die Vorsteuer zählt:
 - im Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG),
 - mit abweichendem „Bezahlt am“ vor der Ausführung im Monat dieser Zahlung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG).
 
-Liegt die Leistung danach, steht sie unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), greift § 13b, unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger) (Vorsteuer in Kz 67).
+Liegt die Leistung danach, steht sie unter [Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66), greift § 13b, unter [§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger) (Vorsteuer in Kz 67).
 
 ### Passende Bankumsätze vor dem Buchen
 

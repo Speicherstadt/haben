@@ -22,7 +22,7 @@ export interface BelegTagAngaben {
 
 /**
  * Mit DATEV-Personenkonten (ab dem Jahr des Belegdatums) stünden Beleg und Zahlung auf Verbindlichkeiten; ohne Lieferanten
- * aus den Kontakten und ohne Sammelkreditor lehnt der Export solche Buchungen ab (docs/exporte.md, „Personenkonten“). Dann
+ * aus den Kontakten und ohne Sammelkreditor lehnt der Export solche Buchungen ab (docs/exporte-personenkonten.md, „Personenkonten“). Dann
  * bleibt es bei der einen Buchung zum Belegdatum wie vor #2147, auch mit Sammelkreditor (#1439): Er ist eine Einstellung
  * des Exports und ändert das Journal nicht.
  */

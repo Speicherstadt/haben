@@ -86,6 +86,6 @@ Unter **Vorschlag aus dem GiroCode** siehst du Empfänger und IBAN, dazu Betrag 
 
 - Bei Eurobelegen füllt ein Betrag bis 100 Millionen Euro das leere **Gesamt laut Beleg**. Höhere Beträge siehst du nur im Vorschlag. Der Code legt keine Positionen an.
 - Liest die KI einen anderen Betrag oder eine andere IBAN, bleiben die KI-Werte stehen. Der Beleg zeigt die Abweichung.
-- Nennt der Code die IBAN aus den [Firmendaten](einrichtung.md#firmendaten) und dazu den Firmennamen oder den dort eingetragenen Kontoinhaber, entfällt der Vorschlag.
+- Nennt der Code die IBAN aus den [Firmendaten](einrichtung-firmendaten.md#firmendaten) und dazu den Firmennamen oder den dort eingetragenen Kontoinhaber, entfällt der Vorschlag.
 
 Bei Dateien über 16 MiB entfällt die Suche. Bei unscharfen Fotos, mehreren Codes oder hoher Auslastung kann der Vorschlag fehlen. Andere QR-Codes wie Zahlungslinks füllen keine Felder.

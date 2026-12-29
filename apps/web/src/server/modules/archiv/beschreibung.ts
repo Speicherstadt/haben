@@ -10,7 +10,7 @@ export { csvKopfzeile, DTD_DATEI, type SpaltenTyp };
  * übersprungenen Kopfzeile und den Spalten. Die Annahme durch eine Prüfsoftware ist ungeprüft.
  *
  * Die DTD (gdpdu-01-03-2019.dtd) darf nicht verändert werden und liegt dem Archiv nicht bei: Haben hat keine
- * Originalfassung; die Prüfsoftware oder die Prüfung stellt sie, siehe docs/auswertungen.md. Das XML schreibt
+ * Originalfassung; die Prüfsoftware oder die Prüfung stellt sie, siehe docs/exporte-aufbewahrung.md. Das XML schreibt
  * @speicherstadt/gobd-kern; hier steht, was nur Haben weiß: welche Spalten Beträge und Daten sind und welche Dateien Originale.
  */
 

@@ -7,7 +7,7 @@ description: >-
 
 # Rechnungen mahnen
 
-Ein Dienst, der seine Rechnungen über die API anlegt, etwa eine eigene Abo-Plattform, mahnt sie damit auch, sobald sie überfällig sind. Haben erstellt die Mahnung wie unter [Mahnwesen](rechnungen-zahlung.md#mahnwesen), mit PDF im Briefbogen und auf Wunsch per E-Mail. Gebucht wird nichts. Im Änderungsprotokoll steht das Token. Adresse und Token stehen wie in den [Beispielen der REST-API](api.md#beispiele) in `HABEN` und `TOKEN`.
+Ein Dienst, der seine Rechnungen über die API anlegt, etwa eine eigene Abo-Plattform, mahnt sie damit auch, sobald sie überfällig sind. Haben erstellt die Mahnung wie unter [Mahnwesen](rechnungen-mahnen.md#mahnen), mit PDF im Briefbogen und auf Wunsch per E-Mail. Gebucht wird nichts. Im Änderungsprotokoll steht das Token. Adresse und Token stehen wie in den [Beispielen der REST-API](api.md#beispiele) in `HABEN` und `TOKEN`.
 
 ## Einrichten
 
@@ -19,9 +19,9 @@ Ein Dienst, der seine Rechnungen über die API anlegt, etwa eine eigene Abo-Plat
 
 - `overdue`: überfällig wie unter Mahnwesen
 - `open`: offener Betrag in Cent
-- `overdueAmount`: davon heute überfällig, so viel wird gemahnt: `0`, solange nichts überfällig ist, sonst `open`, bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) nur die fehlenden Raten
+- `overdueAmount`: davon heute überfällig, so viel wird gemahnt: `0`, solange nichts überfällig ist, sonst `open`, bei einer [Ratenzahlung](rechnungen-raten.md#ratenzahlung) nur die fehlenden Raten
 - `nextLevel`: nächste Stufe, `null`, solange nichts überfällig oder die Rechnung ausgenommen ist
-- `holdUntil`: bis einschließlich dieses Datums [vom Mahnen ausgenommen](rechnungen-zahlung.md#vom-mahnen-ausnehmen), sonst `null`; der Grund bleibt in Haben
+- `holdUntil`: bis einschließlich dieses Datums [vom Mahnen ausgenommen](rechnungen-mahnen.md#vom-mahnen-ausnehmen), sonst `null`; der Grund bleibt in Haben
 - `waiting`: die Frist der letzten Mahnung läuft noch
 - `data`: die Mahnungen aus Haben, neueste zuerst; `pdfUrl` an jeder liefert ihr PDF
 
@@ -33,7 +33,7 @@ curl -s -X POST "$HABEN/rechnungen/5f3e…/mahnungen" -H "Authorization: Bearer 
 ```
 
 - `level`: 1 Zahlungserinnerung, 2 Mahnung, 3 letzte Mahnung. Eine frühere Stufe als die nächste geht wie in Haben nicht.
-- Frist (heute plus die Frist aus den Einstellungen) und Mahngebühr der Stufe kommen aus den [Einstellungen](einrichtung.md#mahnwesen), Einleitung und Schluss aus dem [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) der Stufe. `flatFee: true` setzt die Verzugspauschale an, `interest` (`geschaeftskunde`, `verbraucher`) die Verzugszinsen.
+- Frist (heute plus die Frist aus den Einstellungen) und Mahngebühr der Stufe kommen aus den [Einstellungen](einrichtung-vorgaben.md#mahnwesen), Einleitung und Schluss aus dem [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) der Stufe. `flatFee: true` setzt die Verzugspauschale an, `interest` (`geschaeftskunde`, `verbraucher`) die Verzugszinsen.
 - `senden: true` schickt die Mahnung mit der Vorlage der Stufe und dem PDF an den Kunden. Ohne E-Mail-Zugang oder Adresse kommt `422`; keine Mahnung entsteht oder geht hinaus. `versand` in der Antwort wie beim [Festschreiben](api.md#festschreiben-und-versenden).
 - Jede Stufe entsteht höchstens einmal, bei einer Ratenzahlung einmal je Forderung: Sind die gemahnten Raten bezahlt, beginnt die nächste verpasste wieder bei Stufe 1. Gibt es die Stufe schon, kommt sie mit `gemahnt: false` zurück, und eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist, die Rechnung offen ist, ihre Frist noch läuft und es keine höhere Stufe gibt; sonst kommt `422`. Auch bei gleichzeitigen Aufrufen geht nur eine.
 

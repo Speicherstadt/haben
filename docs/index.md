@@ -186,7 +186,7 @@ Gesellschafter-Geschäftsführer.
 **💼 Gesellschafter**
 
 Verrechnungskonto und Gewinnausschüttung mit Kapitalertragsteuer.
-[Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug)
+[Gewinnausschüttung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug)
 </div>
 </div>
 
@@ -199,7 +199,7 @@ Verrechnungskonto und Gewinnausschüttung mit Kapitalertragsteuer.
 Haben lässt sich auf dem Handy und am Desktop als App installieren. Den Beleg fotografierst oder
 teilst du direkt hinein, die Übersicht hast du unterwegs dabei.
 
-[Als App installieren](einrichtung.md#als-app-installieren)
+[Als App installieren](einrichtung-oberflaeche.md#als-app-installieren)
 </div>
 <div class="showcase-phone" markdown>
 ![Übersicht am Handy: die nächsten Aufgaben, offene Forderungen, Umsatz, Zahllast und Kontostand](screenshot-mobil.png#only-light){ width="390" height="844" loading="lazy" }
@@ -240,14 +240,14 @@ Voranmeldung, Zusammenfassende Meldung und Jahreserklärungen über ELSTER.
 **🧮 Zahlen zum Nachrechnen**
 
 Unter jeder Kennzahl die Belege dahinter, das Journal
-[gegen Belege, Anmeldungen und Kontoauszüge geprüft](buchhaltung.md#abgleich-im-journal), vor dem Umzug
-[deine alten Jahre zum Vergleich](umzug.md#schritt-5-abgleich-je-jahr).
+[gegen Belege, Anmeldungen und Kontoauszüge geprüft](buchhaltung-abgleich.md), vor dem Umzug
+[deine alten Jahre zum Vergleich](umzug-abgleich.md#schritt-5-abgleich-je-jahr).
 </div>
 <div markdown>
 **🤝 Mit deiner Steuerberatung**
 
 [Eigener Zugang](steuerberatung.md), der nur lesen kann, oder
-[DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) in SKR03 oder SKR04.
+[DATEV-Export](exporte-datev.md#datev-export-für-die-steuerberatung) in SKR03 oder SKR04.
 </div>
 </div>
 

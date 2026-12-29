@@ -13,7 +13,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 > Kategorien und Konten sind ein Vorschlag für typische Freiberufler-Ausgaben. Gleiche sie vor dem Echtbetrieb mit deiner Steuerberatung ab, besonders Hardware (GWG-Grenze) und Reisekosten.
 
 - **Kontonummer:** Hinter der Bezeichnung steht in Klammern die Nummer im Kontenrahmen der Firma, etwa „Telefon (6805)“ in SKR04 und „Telefon (4920)“ in SKR03; „6805“ oder „Telefon“ finden die Kategorie, ebenso ein Stichwort wie „Karton“ für Verpackungsmaterial. Bei „Anlagegut“ steht keine, gebucht wird auf das Anlagekonto der Art.
-- **Eigenes Konto:** Ein [eigenes Konto](buchhaltung.md#eigene-konten) steht direkt unter seiner Kategorie, etwa „Telefon: Mobilfunk (4926)“. Wählst du es, gilt seine Kategorie mit, und Haben bucht auf seine Nummer.
+- **Eigenes Konto:** Ein [eigenes Konto](buchhaltung-eigene-konten.md) steht direkt unter seiner Kategorie, etwa „Telefon: Mobilfunk (4926)“. Wählst du es, gilt seine Kategorie mit, und Haben bucht auf seine Nummer.
 - **Gruppe:** Jede Kategorie gehört zu einer Gruppe (Büro und IT, Räume und Ausstattung, Reisen, Fahrzeug, Werbung und Bewirtung, Beratung und Weiterbildung, Versicherungen und Beiträge, Personal, Waren und Fremdleistungen, Sonstiges, Anlagegut und Zoll). Sie ordnet nur die Liste.
 
 ## Alle Kategorien
@@ -89,7 +89,7 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 
 **Entsorgung** ist die Abholung von Müll, Bauschutt oder Altgeräten, etwa ein Container oder eine Rechnung des Wertstoffhofs (DATEV „Aufwendungen für Abraum- und Abfallbeseitigung“).
 
-- **Eigenes Konto auf 4969 bzw. 6859:** Hast du schon eines angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel).
+- **Eigenes Konto auf 4969 bzw. 6859:** Hast du schon eines angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung-siegel.md).
 - **Folge:** Solange es besteht, auch archiviert, zählt Haben alles auf dieser Nummer wie seine Elternkategorie, auch Belege mit **Entsorgung**.
 - **Lösen:** Zeigt noch kein Beleg, keine Bankzuordnung und keine Buchung darauf, lösche es; sonst kläre den Umgang mit deiner Steuerberatung.
 
@@ -106,7 +106,7 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 
 - Bis 50 € je Empfänger und Jahr (bis 2023: 35 €) sind sie abziehbar; die Grenze gilt netto, ohne Vorsteuerabzug brutto ([§ 9b Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)).
 - **Über 50 €:** Teurere Geschenke buchst du mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)**: brutto, ohne Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)).
-    - Sie mindern den Gewinn nicht ([§ 4 Abs. 5 Satz 1 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__4.html)); die Anlage EÜR führt sie nur in der Spalte „nicht abziehbar“ ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), [Jahreserklärung](jahreserklaerung.md#anlage-eür)).
+    - Sie mindern den Gewinn nicht ([§ 4 Abs. 5 Satz 1 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__4.html)); die Anlage EÜR führt sie nur in der Spalte „nicht abziehbar“ ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), [Jahreserklärung](jahreserklaerung-euer.md#anlage-eür)).
     - Was dabei nicht geht, steht unter [Grenzen](#grenzen).
 - Früher als Privatentnahme gebuchte Geschenke bleiben so: Der Gewinn ist derselbe.
 
@@ -114,8 +114,8 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 
 Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen eine Anlage im Verzeichnis an, die über die Nutzungsdauer abgeschrieben wird. Das Formular fragt dann nach Bezeichnung, Art, Abschreibung und Nutzungsdauer.
 
-- **Mehrere Geräte** auf der Rechnung: [Teile sie auf](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), dann entsteht je Gerät eine Anlage.
-- **Vorhandene Anlage:** Gehören die Kosten zu einer vorhandenen Anlage, [wählst du diese](anlagen.md#nachträgliche-anschaffungskosten). Mehr unter [Anlagen und AfA](anlagen.md).
+- **Mehrere Geräte** auf der Rechnung: [Teile sie auf](anlagen-beleg.md#mehrere-anlagegüter-auf-einer-rechnung), dann entsteht je Gerät eine Anlage.
+- **Vorhandene Anlage:** Gehören die Kosten zu einer vorhandenen Anlage, [wählst du diese](anlagen-beleg.md#nachträgliche-anschaffungskosten). Mehr unter [Anlagen und AfA](anlagen.md).
 
 <a id="auf-mehrere-kategorien-aufteilen"></a>
 ## Mehrere Kategorien auf einem Beleg
@@ -135,7 +135,7 @@ Beispiel, alles zu 19 %: 100,00 € Handelsware, 50,00 € Software und 20,00 �
 | 1600 (3300) Verbindlichkeiten | | 202,30 |
 
 - **Vorsteuer:** Haben verteilt die Vorsteuer des Satzes anteilig nach Netto auf seine Zeilen (3 × 33,33 € mit 19,00 € Vorsteuer ergeben 6,34 €, 6,33 € und 6,33 €). Die Voranmeldung zählt die Beträge je Satz wie bei einer Kategorie.
-- **Zahlung und EÜR:** Der Beleg steht einmal in den offenen Posten. In der [EÜR](auswertungen.md) zählt jede Zahlung anteilig je Zeile in deren Kategorie.
+- **Zahlung und EÜR:** Der Beleg steht einmal in den offenen Posten. In der [EÜR](auswertungen-euer.md) zählt jede Zahlung anteilig je Zeile in deren Kategorie.
 - **Storno:** Ein [Storno](belege-stornieren.md) bucht alle Zeilen zurück; **Neu erfassen** übernimmt die Positionen.
 - **Mit § 13b:** Auch ein Beleg mit § 13b kann mehrere Kategorien haben, etwa die Sammelrechnung eines Zahlungsdienstleisters mit Gebühren und Werbung; § 13b gilt dann für den ganzen Beleg.
     - Die Buchung steht unter [Belege aus dem Ausland](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b).
@@ -147,7 +147,7 @@ Was mit mehreren Kategorien nicht geht, steht unter [Grenzen](#grenzen).
 
 - **Mehrere Kategorien** nur auf die festen Kategorien, nicht auf frei gewählte Sachkonten, und nur in Euro mit deutscher Umsatzsteuer oder § 13b.
     - Nicht mit innergemeinschaftlichem Erwerb oder Fremdwährung und kein Anlagegut neben anderen Kategorien. Solche Teile erfasst du als eigenen Beleg.
-    - Mehrere Anlagegüter auf einem Beleg [gehen](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung).
+    - Mehrere Anlagegüter auf einem Beleg [gehen](anlagen-beleg.md#mehrere-anlagegüter-auf-einer-rechnung).
     - Die Steuerbehandlung gilt für den ganzen Beleg, nicht je Position.
 - **Nicht abziehbare Geschenke:** auf demselben Beleg zum selben Steuersatz über 0 % keine andere Position mit Vorsteuerabzug außer einer Privatentnahme. Kein § 13b oder innergemeinschaftlicher Erwerb, keine Pauschalsteuer nach [§ 37b EStG](https://www.gesetze-im-internet.de/estg/__37b.html).
 - **Hardware** ist für geringwertige Wirtschaftsgüter gedacht; was über mehrere Jahre abgeschrieben wird, buchst du als **Anlagegut** (siehe [Anlagen und AfA](anlagen.md)).

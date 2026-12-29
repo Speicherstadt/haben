@@ -14,7 +14,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an.
     - Bei einer E-Rechnung auch mit IBAN, Skonto, Bestell- und Lieferscheinnummer.
     - Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
-    - Bei einer [Gutschrift an einen Lieferanten](rechnungen.md#gutschrift-an-einen-lieferanten) gibt es stattdessen **Neue Gutschrift**; dort steht auch, welches Datum ein Widerspruch setzt.
+    - Bei einer [Gutschrift an einen Lieferanten](rechnungen-gutschrift.md#gutschrift-an-lieferanten) gibt es stattdessen **Neue Gutschrift**; dort steht auch, welches Datum ein Widerspruch setzt.
 
 ## Was beim Storno passiert
 
@@ -22,14 +22,14 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
     - **Zeitraum der Belegbuchung noch nicht gemeldet:** am Datum der Belegbuchung. Ein Erfassungsfehler, etwa der 11.03. statt des 03.11., verschiebt so keine Vorsteuer in einen falschen Zeitraum.
     - **Schon gemeldet** (Voranmeldung gesendet oder vermerkt, Jahreserklärung gesendet oder Jahr abgeschlossen): mit heutigem Datum, frühestens am Belegdatum.
         - Die abgegebene Voranmeldung bleibt unberührt; der Storno mindert die Vorsteuer im laufenden Zeitraum (§ 17 Abs. 1 UStG).
-        - Eine außerhalb von Haben abgegebene Voranmeldung kennt Haben nur mit [Abgabevermerk](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); prüfe dann das Datum im Hinweis.
+        - Eine außerhalb von Haben abgegebene Voranmeldung kennt Haben nur mit [Abgabevermerk](umsatzsteuer-abgeben.md#abgabe-außerhalb-von-haben-vermerken); prüfe dann das Datum im Hinweis.
     - Ebenso die geschuldete Steuer bei § 13b (Kz 46/47 bzw. 84/85 und 67) und beim Erwerb (Kz 89/93 und 61), bei Ist- und Soll-Versteuerung gleich.
 - **Der Beleg bleibt** gebucht, gesperrt und versiegelt; der Storno steht im Änderungsprotokoll.
 - **EÜR:** Ein privat oder bar bezahlter Beleg zählt am Datum der Gegenbuchung mit umgekehrtem Vorzeichen, im Folgejahr dort.
 - **Bar aus der Kasse:** Im [Kassenbuch](kasse.md) entsteht am Tag des Stornos eine Gegenzeile mit dem Betrag zurück in die Kasse.
 - **Über das Geschäftskonto:** Bestätigte Bankzuordnungen und ein ausgebuchter Rest wie Skonto werden mit zurückgenommen, eine Aufteilung nur insgesamt; die Umsätze sind danach wieder offen.
     - Liegt die Zahlung nach dem Datum der Gegenbuchung, tragen ihre Gegenbuchungen den Tag der Zahlung.
-    - Gespeicherte Voranmeldungen überschreibt Haben nicht: Prüfe, ob eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) nötig ist.
+    - Gespeicherte Voranmeldungen überschreibt Haben nicht: Prüfe, ob eine [berichtigte Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung) nötig ist.
 
 ## Nicht stornieren lassen sich
 
@@ -42,7 +42,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 | Jahr des Stornos oder der Zahlung abgeschlossen (GmbH, UG) | Mit einer Buchung im offenen Jahr korrigieren. |
 | Kontenrahmen seit dem Buchen gewechselt | Die Kontonummern bedeuten im neuen Rahmen etwas anderes. |
 
-- **Anlagegut:** Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. [Nachträgliche Anschaffungskosten](anlagen.md#nachträgliche-anschaffungskosten) lassen sich nicht zurücknehmen.
+- **Anlagegut:** Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. [Nachträgliche Anschaffungskosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) lassen sich nicht zurücknehmen.
 - **Umzug:** Gemeint sind Posten aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md). Sie sind im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet.
 - **Abgeschlossenes Jahr:** Dorthin bucht Haben nichts mehr. Korrigiere etwa mit einer Direktbuchung auf die betroffene Kategorie.
 
