@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { BELEG_GRUNDBESTAND, day, fakeEigeneSeite, firstLink, SESSION, YEAR } from "./daten.ts";
+import { BELEG_GRUNDBESTAND, day, fakeEigeneSeite, firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION, YEAR } from "./daten.ts";
 import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
@@ -12,7 +12,7 @@ test.use({ storageState: SESSION });
 
 async function routes(page: Page): Promise<[string, string | null][]> {
   const details = {
-    rechnung: await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/),
+    rechnung: await firstLink(page, RECHNUNGEN_FESTGESCHRIEBEN, /^\/rechnungen\/[0-9a-f-]{36}$/),
     beleg: await firstLink(page, BELEG_GRUNDBESTAND, /^\/belege\/[0-9a-f-]{36}$/),
     kontakt: await firstLink(page, "/kontakte", /^\/kontakte\/[0-9a-f-]{36}$/),
     eigeneSeite: await firstLink(page, "/einstellungen?bereich=seiten", /^\/seiten\/[0-9a-f-]{36}$/),

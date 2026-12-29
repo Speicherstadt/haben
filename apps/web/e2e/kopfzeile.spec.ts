@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { firstLink, SESSION, YEAR } from "./daten.ts";
+import { firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION, YEAR } from "./daten.ts";
 import { kopfAktion } from "./dauerbeleg.ts";
 import { enterFreeText, kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
 import { HANDY, kopfUnterkante, LAPTOP, leisteOberkante, sichtbar, statusBleibtSichtbar, zumEnde } from "./kopfzeile.ts";
@@ -118,7 +118,7 @@ test("Einstellungen am Handy: der Link aus dem Mahnwesen öffnet die Firma", asy
 
 // Das Angebot prüft rechnungen-angebote.spec.ts: der Grundbestand hat keine Angebote
 test("Rechnung am Handy: Status bleibt neben dem Titel sichtbar", async ({ page }) => {
-  const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
+  const rechnung = await firstLink(page, RECHNUNGEN_FESTGESCHRIEBEN, /^\/rechnungen\/[0-9a-f-]{36}$/);
   expect(rechnung).not.toBeNull();
   await statusBleibtSichtbar(page, rechnung as string);
 });

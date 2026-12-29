@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { footerAction, pickOption } from "./pick-option.ts";
 import { bestaetigen, fristenOeffnen, umzugSchritt } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
-import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
+import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION, USER } from "./daten.ts";
 import { warteAufHydrierung } from "./warten.ts";
 
 /**
@@ -373,7 +373,7 @@ for (const [device, viewport] of [
 for (const theme of THEMES) {
   test(`Rechnung und Ratenzahlung ohne axe-Verstöße (${theme})`, async ({ page }) => {
     await withTheme(page, theme);
-    const path = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
+    const path = await firstLink(page, RECHNUNGEN_FESTGESCHRIEBEN, /^\/rechnungen\/[0-9a-f-]{36}$/);
     expect(path, "Der Grundbestand hat Rechnungen angelegt").not.toBeNull();
     await open(page, path!);
     expect(await axe(page), path!).toEqual([]);
