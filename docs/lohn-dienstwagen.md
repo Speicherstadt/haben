@@ -29,7 +29,7 @@ Den Sachbezug bucht Haben beim [Festschreiben](lohn-buchung.md#buchung) als eige
 
 ### Eigene Konten auf den Nummern
 
-Die Nummern der Konten für Sachzuwendungen und Fahrtkosten verwendet Haben jetzt selbst. Hast du schon ein [eigenes Konto](buchhaltung-eigene-konten.md) auf 4152, 4153 oder 4175 bzw. 6072, 6073 oder 6090 angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung-siegel.md#kontenkollisionen). Zeigt noch kein Beleg, keine Bankzuordnung und keine Buchung darauf, lösche es; sonst kläre den Umgang mit deiner Steuerberatung.
+Die Nummern der Konten für Sachzuwendungen und Fahrtkosten verwendet Haben jetzt selbst. Hast du schon ein [eigenes Konto](buchhaltung-eigene-konten.md) auf 4152, 4153 oder 4175 bzw. 6072, 6073 oder 6090 angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung-siegel.md#kontenkollisionen). Lässt es sich noch [löschen](buchhaltung-eigene-konten.md#ändern-archivieren-löschen), lösche es; sonst kläre den Umgang mit deiner Steuerberatung.
 
 ## Was Haben nicht rechnet
 
