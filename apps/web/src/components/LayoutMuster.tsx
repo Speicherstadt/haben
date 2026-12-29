@@ -161,13 +161,12 @@ export function LayoutMusterWahl({
           />
         ))}
       </ul>
-      {betrachteteLayouts(design, layouts, entwurf).map((betrachtet) => (
-        <section key={betrachtet.id} aria-labelledby={`layout-muster-optionen-${betrachtet.id}`} className="layout-muster-optionen">
-          <h3 id={`layout-muster-optionen-${betrachtet.id}`}>{betrachtet.name}</h3>
-          <p className="small muted">Gilt für jede Belegart mit diesem Layout; erst mit Übernehmen gespeichert.</p>
-          <LayoutOptionFields layout={betrachtet} design={{ ...design, layoutOptions: optionen }} disabled={busy} onChange={aendern} />
-        </section>
-      ))}
+      <OptionenJeLayout
+        betrachtet={betrachteteLayouts(design, layouts, entwurf)}
+        design={{ ...design, layoutOptions: optionen }}
+        disabled={busy}
+        onChange={aendern}
+      />
       <LayoutZuordnung design={design} layouts={layouts} />
       {entwurf && (
         <div ref={zeile} className="actions layout-muster-entwurf">
@@ -185,6 +184,30 @@ export function LayoutMusterWahl({
       <NoticeBanner notice={notice} />
     </>
   );
+}
+
+/**
+ * Je Layout ein Abschnitt mit seinen Optionen. Eigene Komponente, damit die Auswahl je Belegart dahinter ihren Platz
+ * behält: Kommt ein Abschnitt dazu, hinge Redact sie sonst neu ein, und sie klappte samt ihrer Meldung zu (docs/architektur.md)
+ */
+function OptionenJeLayout({
+  betrachtet,
+  design,
+  disabled,
+  onChange,
+}: {
+  betrachtet: WaehlbaresLayout[];
+  design: LetterheadDesign;
+  disabled: boolean;
+  onChange: (layoutOptions: LetterheadDesign["layoutOptions"]) => void;
+}) {
+  return betrachtet.map((layout) => (
+    <section key={layout.id} aria-labelledby={`layout-muster-optionen-${layout.id}`} className="layout-muster-optionen">
+      <h3 id={`layout-muster-optionen-${layout.id}`}>{layout.name}</h3>
+      <p className="small muted">Gilt für jede Belegart mit diesem Layout; erst mit Übernehmen gespeichert.</p>
+      <LayoutOptionFields layout={layout} design={design} disabled={disabled} onChange={onChange} />
+    </section>
+  ));
 }
 
 function MusterKachel({
