@@ -18,13 +18,14 @@ neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
 # abbruch-…: Der Container endet mitten im Upgrade, der zweite Start muss alles fertig machen. leer: der neue Bestand hat noch
 # keine Datenbank, schema: noch keine Daten, einstellungen: noch nicht alle Einstellungen, umzug: wie wurzel, beim Verschieben,
 # voll: wie leer, der halbe neue Bestand füllt dabei das Volume.
+# umzug-fehler: wie wurzel, beim Verschieben scheitert einmal pg_wal. Der nächste Start holt es nach.
 # doppelt: wie wurzel, im Ordner für den alten Bestand liegt aber schon einer. Beide bleiben, wo sie sind.
 # halb: wie wurzel, daneben liegt schon ein halber neuer Bestand von einem früheren haben-db. Der Start meldet ihn nur.
 # Beiseitegeschoben wie in der Doku, gelingt das Upgrade aus dem alten, und er bleibt liegen.
 # kette: wie halb, der neue Bestand stammt aber aus einem halben einer Version dazwischen. Liegt der neue beiseite, hält der Start
 # an, bis auch der dazwischen beiseite liegt.
 faelle=("${@:2}")
-[ $# -gt 1 ] || faelle=(versioniert wurzel verweis umzug vorhanden doppelt ziel fehlschlag
+[ $# -gt 1 ] || faelle=(versioniert wurzel verweis umzug umzug-fehler vorhanden doppelt ziel fehlschlag
   abbruch-initdb abbruch-leer abbruch-schema abbruch-einstellungen abbruch-umzug abbruch-voll halb kette)
 labor=$(mktemp -d)
 mkdir -p "$labor/fremd/docker"
@@ -42,6 +43,7 @@ if [ "$1" != -V ] && [ ! -e /tmp/angehalten ]; then
     "abbruch-schema pg_restore "*_dump_?????.custom*) "$0.echt" "$@"; halt ;;
     "abbruch-einstellungen install "*/postgresql.auto.conf) halt ;;
     "abbruch-umzug mv "*/pg_wal" "*) halt ;;
+    "umzug-fehler mv "*/pg_wal" "*) touch /tmp/angehalten; exit 1 ;;
   esac
 fi
 exec "$0.echt" "$@"
@@ -123,7 +125,7 @@ fremd_liste() { docker cp -q "$probe-$1:/opt/fremd" - | tar --numeric-owner -tvf
 starten() {
   docker create --name "$probe-$1" -v "$probe-$1:/var/lib/postgresql/data" -e POSTGRES_USER=haben -e POSTGRES_PASSWORD=probe -e FALL="$1" \
     --entrypoint bash "$image" -c '
-      case "$FALL" in abbruch-*)
+      case "$FALL" in abbruch-* | umzug-fehler)
         cp -n /usr/bin/mv /usr/bin/install /usr/local/sbin/
         for p in "/usr/lib/postgresql/$PG_MAJOR/bin/"{initdb,pg_upgrade,pg_restore} /usr/local/sbin/{mv,install}; do
           [ -e "$p.echt" ] || { /usr/bin/mv "$p" "$p.echt" && ln -s /opt/halt "$p"; }
@@ -211,13 +213,19 @@ SH
     warten "$1"
     if docker logs "$probe-$1" 2>&1 | grep 'abgebrochenen Upgrades' > /dev/null; then echo "Ein gesunder Bestand ohne eigene Datenbank gilt als halb."; return 1; fi
   fi
+  if [ "$1" = umzug-fehler ]; then
+    if docker logs "$probe-$1" 2>&1 | grep 'liegt unverändert in' > /dev/null; then echo "Der alte Bestand ist unvollständig verschoben und gilt trotzdem als unverändert."; return 1; fi
+    docker restart "$probe-$1" > /dev/null
+    warten "$1"
+    if ! docker logs "$probe-$1" 2>&1 | grep 'liegt unverändert in' > /dev/null; then echo "Der zweite Start hat das Verschieben nicht beendet."; return 1; fi
+  fi
   docker exec -i "$probe-$1" bash -s "$1" << 'SH'
 version=$(ls /usr/lib/postgresql | sort -n | head -n 1)
 fehler=0
 melde() { echo "$1"; fehler=1; }
 cd "/var/lib/postgresql/data/$PG_MAJOR/docker" || exit 1
 [ "$(ls -A -I halb ..)" = docker ] || melde "Neben dem neuen Bestand liegen Reste des Upgrades."
-case "$1" in abbruch-*) [ -e /tmp/angehalten ] || melde "Das Upgrade ist nicht bis zum Abbruch gekommen." ;; esac
+case "$1" in abbruch-* | umzug-fehler) [ -e /tmp/angehalten ] || melde "Das Upgrade ist nicht bis zum Abbruch gekommen." ;; esac
 case "$1" in halb | kette | abbruch-*)
   [ "$(psql -h 127.0.0.1 -U haben -d haben -Atc 'SELECT count(*) FROM probe' 2>&1)" = 1000 ] || melde "Nach dem Abbruch fehlen Daten." ;;
 esac
