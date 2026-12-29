@@ -43,7 +43,7 @@ Ein Belegfeld ohne Ziffer gilt nicht als Belegnummer. Wo eine Steuerautomatik gr
 
 ## Unveränderlich archiviert
 
-Abgerufene Belege, ihre Dateien, archivierte Exporte und DATEV-Buchungen kann niemand mehr ändern oder löschen ([Architektur](architektur.md)). Jede abgelegte Datei und jeder Abruf stehen im Änderungsprotokoll.
+Abgerufene Belege, ihre Dateien, archivierte Exporte und DATEV-Buchungen kann niemand mehr ändern oder löschen ([Architektur](architektur-sicherheit.md)). Jede abgelegte Datei und jeder Abruf stehen im Änderungsprotokoll.
 
 Unter **Belege** findest du den Altbestand je Jahr, filterbar nach Einnahmen und Ausgaben, nach Nummer, Kontakt oder Notiz, ab drei Zeichen nach dem [Text im PDF](suche.md#was-sie-findet) und mit dem Filter „ohne Datei“.
 

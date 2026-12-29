@@ -14,7 +14,7 @@ import { NewTabLink } from "./NewTabLink.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import type { VividErgebnis, VividVerbindung } from "./VividAbruf.tsx";
 
-const VIVID_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-über-vivid";
+const VIVID_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-fints.md#kontoabruf-über-vivid";
 
 /** Ein Konto, das der neue Schlüssel nicht freigibt, behält den alten; weitere kommen dazu */
 function erklaerung(verbindung: VividVerbindung): string {

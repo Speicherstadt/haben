@@ -5,10 +5,10 @@ name: Jahreswerte prüfen
 # (ERiC, Finanzamtsliste) und den DATEV-Shop (SKR03/SKR04) und öffnet je Befund ein Issue mit dem Label „jahreswerte“. Ein offenes Issue
 # mit derselben Kennung bekommt kein zweites, bei geändertem Befund einen Kommentar. Eine Quelle, die nicht antwortet oder
 # sich nicht lesen lässt, ist nur eine Warnung; eine Norm, die auch im vorigen Lauf nicht antwortete, ein Befund (Artefakt jahreswerte-stand).
-# Was dann zu tun ist: docs/entwicklung.md, „Jahreswerte“, die Schritte im Skill jahreswerte.
+# Was dann zu tun ist: docs/entwicklung-jahreswerte.md, „Jahreswerte“, die Schritte im Skill jahreswerte.
 # gesetze-im-internet.de lässt GitHub-Runner nicht durch (#2329): Die Seiten von dort kommen aus dem Spiegel
 # Speicherstadt/haben-normen, den ein Job außerhalb von GitHub täglich schreibt; gelesen mit scripts/jahreswerte/spiegel.ts
-# (#2338, docs/entwicklung.md, „Jahreswerte“).
+# (#2338, docs/entwicklung-jahreswerte.md, „Jahreswerte“).
 on:
   schedule:
     # Montags früh (UTC); der BMF veröffentlicht den PAP meist im November, die SV-Werte erscheinen im November

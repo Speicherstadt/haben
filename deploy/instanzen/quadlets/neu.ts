@@ -139,7 +139,7 @@ async function anlegen(k: Kontext, a: NeuAngaben, dir: string, units: Units, sec
     await writeFile(join(neu, ENV), habenEnv(umbenennen(await readFile(join(k.vorlagen, "haben.env.example"), "utf8"), a.name, dir), a), { mode: 0o600 });
     await writeFile(
       join(neu, BACKUP_ENV),
-      `# Ziel und Zugangsdaten des Backups (docs/installation-backup.md); ohne RESTIC_REPOSITORY im Volume ${einheit(a.name, "backups")}\nBACKUP_HOST=haben-${a.name}\n`,
+      `# Ziel und Zugangsdaten des Backups (docs/installation-backup-ziel.md); ohne RESTIC_REPOSITORY im Volume ${einheit(a.name, "backups")}\nBACKUP_HOST=haben-${a.name}\n`,
       { mode: 0o600 },
     );
     if (a.fintsProduktId === undefined) await dateiErsetzen(join(neu, OHNE_FINTS), "");

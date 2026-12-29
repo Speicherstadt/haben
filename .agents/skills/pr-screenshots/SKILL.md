@@ -14,7 +14,7 @@ Nur Testdaten zeigen, nie echte Belege, Steuernummern, IBANs oder Zugangsdaten: 
 ## 1. Vorher aufnehmen
 
 - App starten: eigene Instanz im Dev-Container (Skill `checks`, Schritt 2, eigenes Compose-Projekt und Ports).
-- Testdaten mit `bun run dev:daten` statt über die E2E-Tests, im Container mit dem Befehl aus `docs/entwicklung.md` unter „Mit Docker Compose“; `COMPOSE_PROJECT_NAME` und die Ports gelten auch für `exec`. Danach hat jeder Belegeditor Beispiele; angemeldet wird mit dem Testzugang, den der Befehl ausgibt.
+- Testdaten mit `bun run dev:daten` statt über die E2E-Tests, im Container mit dem Befehl aus `docs/entwicklung-umgebung.md` unter „Mit Docker Compose“; `COMPOSE_PROJECT_NAME` und die Ports gelten auch für `exec`. Danach hat jeder Belegeditor Beispiele; angemeldet wird mit dem Testzugang, den der Befehl ausgibt.
 - Zeigt die betroffene Ansicht noch nichts, die fehlenden Daten in der Oberfläche ergänzen und sich merken, wie (dieselben Daten für „nachher“).
 - Mit einem Browser-Werkzeug (Browserfenster der Session, Playwright o. Ä.) je betroffene Ansicht:
   - hell und dunkel: unten in der Navigation unter „Darstellung“ den Modus wählen oder vor dem Laden `localStorage` `haben-modus` auf `hell` bzw. `dunkel` setzen. Ohne gespeicherte Wahl und ohne Vorgabe der Instanz gilt „System“ mit `prefers-color-scheme`.

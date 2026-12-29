@@ -3,7 +3,7 @@ import { isIPv4, isIPv6 } from "node:net";
 /*
  * Begrenzung der Anmeldewege je Client-Adresse, wie Haben (rateLimit in apps/web/src/server/auth.ts: 20 je Minute). Das
  * Firmenportal hat keine Datenbank, die Zähler liegen im Speicher und gelten je Prozess; nach einem Neustart beginnen
- * sie neu. Hinter dem Reverse Proxy kommt die Adresse aus X-Forwarded-For (docs/installation.md: genau eine Adresse,
+ * sie neu. Hinter dem Reverse Proxy kommt die Adresse aus X-Forwarded-For (docs/installation-reverse-proxy.md: genau eine Adresse,
  * die des Clients); hängt ein Proxy an, gilt die letzte, die er selbst gesetzt hat. IPv6 zählt je /64.
  */
 

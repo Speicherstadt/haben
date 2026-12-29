@@ -1,6 +1,6 @@
 /**
  * Nachgebautes podman und systemctl für die Tests: merkt sich Secrets, Volumes, Netze und laufende Dienste. Jeder Aufruf
- * steht in `aufrufe`. Mit echtem Podman 5 und systemd laufen diese Tests nicht (docs/entwicklung.md, Tests).
+ * steht in `aufrufe`. Mit echtem Podman 5 und systemd laufen diese Tests nicht (docs/entwicklung-tests.md, Tests).
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";

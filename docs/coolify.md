@@ -9,7 +9,7 @@ description: >-
 
 [Coolify](https://coolify.io/) startet Haben aus einer Datei,
 `deploy/coolify/compose.yml` aus dem [letzten Release](https://github.com/Speicherstadt/haben/releases/latest): App, Datenbank
-und das tägliche Backup mit denselben Images wie mit [Docker Compose](installation.md#docker-compose). Die Schlüssel
+und das tägliche Backup mit denselben Images wie mit [Docker Compose](installation-docker.md#docker-compose). Die Schlüssel
 erzeugt Coolify beim Anlegen, Domain und HTTPS übernimmt sein Proxy statt des mitgelieferten Caddy.
 
 ## Dienst anlegen
@@ -24,7 +24,7 @@ erzeugt Coolify beim Anlegen, Domain und HTTPS übernimmt sein Proxy statt des m
 
 Die übrigen Einstellungen aus [Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen), etwa `ERIC_AUTO_INSTALL=ja` oder
 die KI-Auslesung, trägst du unter **Environment Variables** ein. ELSTER geht nur auf einem Server mit Intel- oder
-AMD-Prozessor, siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden).
+AMD-Prozessor, siehe [ERiC einbinden](installation-eric.md#eric-einbinden).
 
 Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; das Passwort des Eigentümers ist das von Coolify erzeugte `SERVICE_HEX_64_POSTGRES`.
 
@@ -56,7 +56,7 @@ Proxy neu starten:
 Der Dienst `backup` sichert jeden Tag in das Volume `backups` auf demselben Server ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)).
 Gegen den Verlust des Servers trägst du unter **Environment Variables** bei `RESTIC_REPOSITORY` ein zweites System ein,
 für S3 dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY` (bei Cloudflare R2 auch `AWS_DEFAULT_REGION`), siehe
-[Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system).
+[Repository auf einem zweiten System](installation-backup-ziel.md#repository-auf-einem-zweiten-system).
 
 Ein Backup von Hand, etwa vor einem Update: im **Terminal** von Coolify den Container `backup` wählen und `backup.sh`
 ausführen.
@@ -71,9 +71,9 @@ docker compose run --rm restore latest
 docker compose start app
 ```
 
-Was dabei passiert, steht unter [Wiederherstellen](installation-backup.md#wiederherstellen).
+Was dabei passiert, steht unter [Wiederherstellen](installation-wiederherstellen.md#wiederherstellen).
 
 ## Updates
 
 Erst ein Backup von Hand wie oben, dann den Dienst neu deployen; Coolify holt dabei die aktuellen Images. Migrationen
-laufen beim Start der App, siehe [Updates](installation-backup.md#updates).
+laufen beim Start der App, siehe [Updates](installation-updates.md#updates).

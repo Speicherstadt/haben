@@ -78,7 +78,7 @@ jobs:
   # Secrets mit Namen statt `inherit`: `inherit` reicht nur an Workflows desselben Owners, firsttris/workflows
   # gehört seit dem Umzug nach Speicherstadt einem anderen (wie Speicherstadt/kontext#276). DOCKER_PAT liegt im
   # Environment release, das der Docker-Release setzt; übergeben werden muss es trotzdem, sonst ist es dort leer
-  # (docs/entwicklung.md, „Veröffentlichen“)
+  # (docs/entwicklung-veroeffentlichen.md, „Veröffentlichen“)
   docker:
     needs: [tested, checks, checks-voll, erweiterung, fints-nummer]
     # Die Prüfungen liefen durch oder waren nicht nötig; ohne Tag (Start von Hand, :edge) fehlt die Erweiterung, im

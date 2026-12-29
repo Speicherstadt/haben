@@ -11,7 +11,7 @@ Wer alle Geschäftsunterlagen in einem Dokumentenarchiv sammelt, bekommt die eig
 
 Das Original bleibt in Haben, versiegelt und mit seinem SHA-256 ([Was beim Festschreiben passiert](rechnungen-festschreiben.md#was-beim-festschreiben-passiert)); das Archiv hat eine zweite Kopie. Auf Wunsch gehen auch die [Eingangsdokumente](#eingangsdokumente) mit.
 
-Den umgekehrten Weg, Eingangsrechnungen aus dem Archiv nach Haben, geht das Archiv über die [REST-API](api.md#belege). Für jedes Archiv gilt dasselbe, keines bekommt eine eigene Anbindung ([Bewusst nicht](roadmap.md#bewusst-nicht)).
+Den umgekehrten Weg, Eingangsrechnungen aus dem Archiv nach Haben, geht das Archiv über die [REST-API](api-belege.md#belege). Für jedes Archiv gilt dasselbe, keines bekommt eine eigene Anbindung ([Bewusst nicht](roadmap.md#bewusst-nicht)).
 
 ## Einrichten
 
@@ -73,7 +73,7 @@ Mit **Auch Eingangsdokumente ablegen** schickt Haben beim Eingang auch, was bei 
 - Gesendet wird, was ab dem Einschalten ankommt. Eine Datei, die vorher schon in Haben lag, bleibt Bestand, auch wenn du sie neu verwendest, etwa für einen Dauerbeleg aus einem alten Beleg. Ausschalten pausiert nur, wie bei den Rechnungen.
 - Gesendet wird sofort. Liest die KI ein PDF oder Foto erst danach aus, sind `{nummer}` und `{kunde}` leer und `{datum}` ist der Tag des Eingangs.
 - Jede Datei geht einmal an dieselbe Adresse, auch wenn sie mehrfach in Haben liegt oder gelöscht und neu hochgeladen wird.
-- Nicht gesendet wird ein Beleg mit [externer Referenz](api.md#belege), auch wenn er nicht aus dem Archiv stammt: Haben nimmt an, dass er dort schon liegt.
+- Nicht gesendet wird ein Beleg mit [externer Referenz](api-belege.md#belege), auch wenn er nicht aus dem Archiv stammt: Haben nimmt an, dass er dort schon liegt.
 
     Ebenso nichts aus einem Umzug aus einem anderen Programm. Schickt ein Werkzeug Belege ohne `externalSource`, gelten sie als neu; ein Ablauf im Archiv, der Dokumente an Haben zurückschickt, sollte die aus Haben auslassen.
 - **Löschen wirkt nicht im Archiv.** Löschst du einen ungebuchten Beleg in Haben, bleibt die schon übertragene Kopie dort; mit Object Lock bis zum Ende der Sperre. Lad deshalb nichts hoch, was nicht ins Archiv darf.

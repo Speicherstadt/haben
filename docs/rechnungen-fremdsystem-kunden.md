@@ -18,7 +18,7 @@ Ein Webshop mit vielen Einmalkäufern müsste für jede Person einen Kontakt anl
 > Das gilt für das PDF aus dem Shop. Der Sammelkontakt ist nur die Zuordnung in deinen Büchern; ob sie dort genügt, klärt deine Steuerberatung.
 
 1. Im [Kontakt](kontakte-felder.md#sammelkontakt) einen Kunden als **Sammelkontakt** kennzeichnen, z. B. „Webshop-Kunden“.
-2. Seine `contactId` in den [Angaben der REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem) mitgeben.
+2. Seine `contactId` in den [Angaben der REST-API](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem) mitgeben.
 
 Das Kennzeichen hat keine Betragsgrenze.
 

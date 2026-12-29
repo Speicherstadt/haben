@@ -37,9 +37,9 @@ Siegel aus Versionen vor dem Dokument behalten ihren Hash. Das Update legte zu j
 
 ### Dateien
 
-Belege und andere Dateien liegen unter ihrem Hash im Dateisystem. Mit [`STORAGE_ENCRYPTION_KEY`](installation-konfiguration.md#belegdateien-verschlüsseln) sind sie verschlüsselt, unter einem daraus abgeleiteten Namen ([Dateiablage](architektur.md#dateiablage)). Einmal am Tag liest Haben jede Datei und vergleicht sie mit ihrem Hash.
+Belege und andere Dateien liegen unter ihrem Hash im Dateisystem. Mit [`STORAGE_ENCRYPTION_KEY`](installation-konfiguration.md#belegdateien-verschlüsseln) sind sie verschlüsselt, unter einem daraus abgeleiteten Namen ([Dateiablage](architektur-dateien.md#dateiablage)). Einmal am Tag liest Haben jede Datei und vergleicht sie mit ihrem Hash.
 
-Nach den GoBD genügt die Ablage im Dateisystem der Unveränderbarkeit nur mit zusätzlichen Maßnahmen (BMF-Schreiben vom 28.11.2019, Rz. 110). Die Prüfung macht eine gelöschte oder veränderte Datei sichtbar. Zurück holt sie nur ein [Backup](installation-backup.md).
+Nach den GoBD genügt die Ablage im Dateisystem der Unveränderbarkeit nur mit zusätzlichen Maßnahmen (BMF-Schreiben vom 28.11.2019, Rz. 110). Die Prüfung macht eine gelöschte oder veränderte Datei sichtbar. Zurück holt sie nur ein [Backup](installation-wiederherstellen.md).
 
 ## Was die Prüfung meldet
 
@@ -103,9 +103,9 @@ Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ e
 
 ### Vergleich beim Test-Restore
 
-Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.md#test-restore) von selbst, mit dem Prüfwert in jedem älteren Backup. Er ersetzt den Prüfwert außerhalb des Servers nicht:
+Denselben Vergleich macht der wöchentliche [Test-Restore](installation-wiederherstellen.md#test-restore) von selbst, mit dem Prüfwert in jedem älteren Backup. Er ersetzt den Prüfwert außerhalb des Servers nicht:
 
-- Wer am Ziel des Backups alte Stände überschreiben kann, kann auch ihren Prüfwert ändern ([Ziel gegen Löschen schützen](installation-backup.md#ziel-gegen-löschen-schützen)).
+- Wer am Ziel des Backups alte Stände überschreiben kann, kann auch ihren Prüfwert ändern ([Ziel gegen Löschen schützen](installation-backup-ziel.md#ziel-gegen-löschen-schützen)).
 - Wer Datenbank oder App in der Hand hat, kann auch die Anzeige des Ergebnisses fälschen.
 
 Im Zweifel zählen das Log des Backup-Containers und ein Prüfwert, den du selbst aufbewahrt hast.
@@ -118,7 +118,7 @@ Haben repariert nichts automatisch.
 | --- | --- |
 | Kette, Siegel oder nur anhängbare Zeilen | [Kette oder Siegel passen nicht](#kette-oder-siegel-passen-nicht) |
 | Sperren abgeschaltet, verändert oder umgangen | [Sperren wiederherstellen](#sperren-wiederherstellen) |
-| Datei fehlt oder ist verändert | Die Datei aus dem [Backup](installation-backup.md#wiederherstellen) zurückholen |
+| Datei fehlt oder ist verändert | Die Datei aus dem [Backup](installation-wiederherstellen.md#wiederherstellen) zurückholen |
 | Prüfung abgebrochen | Über Kette und Siegel sagt der Bericht dann nichts; die Ursache steht in der Meldung und im Log |
 
 ### Kette oder Siegel passen nicht
@@ -126,7 +126,7 @@ Haben repariert nichts automatisch.
 1. Schreibende Zugriffe stoppen.
 2. Mit dem Betreiber klären, was passiert ist.
 3. Einen außerhalb aufbewahrten Prüfwert vergleichen.
-4. Im Zweifel aus einem geprüften [Backup wiederherstellen](installation-backup.md#wiederherstellen) und mit der Steuerberatung sprechen.
+4. Im Zweifel aus einem geprüften [Backup wiederherstellen](installation-wiederherstellen.md#wiederherstellen) und mit der Steuerberatung sprechen.
 
 Geklärt, aber nicht zu beseitigen: [Befund erklären](#befund-erklären).
 
@@ -153,7 +153,7 @@ Danach steht er unter **Erklärte Befunde** mit Begründung, Datum und Person, g
 Die wöchentliche Mail nennt die Zahl der erklärten Befunde und einzeln jeden Vermerk seit der letzten Mail. Gibt es keinen neuen Vermerk, nennt sie die drei neuesten.
 
 - **Nicht erklären** lassen sich abgeschaltete oder veränderte Sperren, der Kopf der Kette, eine abgebrochene Prüfung, Befunde zu einem Vermerk selbst und Befunde, die keinen Datensatz nennen. Dafür fehlt der Knopf.
-- **Prüfwert und Test-Restore:** Der [Test-Restore](installation-backup.md#test-restore) schlägt auch bei erklärten Befunden fehl. Der Vergleich mit einem Prüfwert meldet weiter jeden veränderten Eintrag im Protokoll bis zu dieser Nummer.
+- **Prüfwert und Test-Restore:** Der [Test-Restore](installation-wiederherstellen.md#test-restore) schlägt auch bei erklärten Befunden fehl. Der Vergleich mit einem Prüfwert meldet weiter jeden veränderten Eintrag im Protokoll bis zu dieser Nummer.
 
 Ein Vermerk hebt keine Festschreibung auf und ersetzt nicht die Klärung mit der Steuerberatung.
 

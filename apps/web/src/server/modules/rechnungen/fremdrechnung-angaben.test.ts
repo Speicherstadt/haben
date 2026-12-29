@@ -238,7 +238,7 @@ describe("Privatkunde im EU-Ausland (#3656)", () => {
 
   it("nimmt die Art der Leistung nur zu einem Privatkunden an", () => {
     expect(foreignInvoiceAngabenSchema.safeParse({ euConsumer: { isPrivateCustomer: false, supplyKind: "virtual_event" } }).success).toBe(false);
-    // docs/api.md: Unbekannte Felder ergeben 400, auch hier
+    // docs/api-weitere-rechnungen.md: Unbekannte Felder ergeben 400, auch hier
     expect(foreignInvoiceAngabenSchema.safeParse({ euConsumer: { ...euConsumer, privateCustomer: true } }).success).toBe(false);
   });
 });

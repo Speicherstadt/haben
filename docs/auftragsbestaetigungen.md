@@ -24,7 +24,7 @@ Du legst sie an:
     - Übernommen werden die Auswahl des Kunden, Preise, Rabatte und Lieferanschrift, auf Wunsch der Zahlungsplan.
     - Das Belegdatum liegt frühestens am Tag der Annahme.
     - Zu einem Angebot kann es mehrere geben, auch über [einzelne Positionen und Teilmengen](#positionen-und-teilmengen-bestätigen).
-- über die [REST-API](api.md#auftragsbestätigungen).
+- über die [REST-API](api-angebote.md#auftragsbestätigungen).
 
 Außerdem gibt es bei einem angenommenen Angebot die **Auftragsbestätigung (PDF)** auf Abruf, mit den Positionen nach der Auswahl des Kunden, datiert auf den Tag der Annahme.
 
@@ -51,7 +51,7 @@ Ersetzt eine neue eine frühere, etwa 8 statt 5 Lizenzen, rechne nur die neue ab
 
 Unter **Rechnungen** an der festgeschriebenen Auftragsbestätigung legt **Rechnung erstellen** einen Rechnungsentwurf über alles an, was noch auf keiner Rechnung steht; **Nur Geliefertes berechnen** im Menü daneben nimmt je Position nur, was festgeschriebene Lieferscheine geliefert haben.
 
-Eine Integration legt solche Entwürfe über die [REST-API](api.md#rechnung-zur-auftragsbestätigung) an.
+Eine Integration legt solche Entwürfe über die [REST-API](api-angebote.md#rechnung-zur-auftragsbestätigung) an.
 
 - Der Entwurf übernimmt aus der Bestätigung:
     - Kunde, Positionen mit Einzelpreis, Rabatt und Steuersatz und den Gesamtrabatt,

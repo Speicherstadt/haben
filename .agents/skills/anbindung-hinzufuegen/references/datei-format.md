@@ -1,6 +1,6 @@
 # Neues Dateiformat
 
-Die Schritte für ein Bankformat stehen in `docs/entwicklung.md`, „Neues Bankformat“; hier nur, was ein Agent darüber hinaus prüft. Vorbild für eine Bank: #698 (C24), für einen Zahlungsdienstleister: `parseStripe` in `packages/import/src/psp.ts`.
+Die Schritte für ein Bankformat stehen in `docs/entwicklung-erweitern.md`, „Neues Bankformat“; hier nur, was ein Agent darüber hinaus prüft. Vorbild für eine Bank: #698 (C24), für einen Zahlungsdienstleister: `parseStripe` in `packages/import/src/psp.ts`.
 
 ## Vor dem Parser
 
@@ -19,7 +19,7 @@ Die Schritte für ein Bankformat stehen in `docs/entwicklung.md`, „Neues Bankf
 | --- | --- |
 | `packages/import/src/types.ts` | `StatementFormat` und die Liste daneben |
 | `packages/import/src/format-namen.ts` | `FORMAT_NAMEN` (gleicher Name = gleiche Quelle beim Wechsel) |
-| Migration in `apps/web/drizzle/` | das Format in die Liste der Dateiformate in `haben_bank_duplicate_import_blocked`, dazu `trigger-inventory.json` (`docs/entwicklung.md`, „Neues Bankformat“) |
+| Migration in `apps/web/drizzle/` | das Format in die Liste der Dateiformate in `haben_bank_duplicate_import_blocked`, dazu `trigger-inventory.json` (`docs/entwicklung-erweitern.md`, „Neues Bankformat“) |
 | `packages/core/src/matching-direkt.ts` | `PAYMENT_PROVIDERS`, bei einem neuen Zahlungsdienstleister |
 | `apps/web/src/lib/psp-wege.ts` | `DATEI_WEGE` beim Zahlungsdienstleister: Name des Exports, Dateityp, Link und Anleitung; die Einrichtung und der Import-Dialog zeigen sie (#2008) |
 
