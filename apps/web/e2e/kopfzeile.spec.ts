@@ -4,6 +4,7 @@ import { kopfAktion } from "./dauerbeleg.ts";
 import { enterFreeText, kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
 import { HANDY, kopfUnterkante, LAPTOP, leisteOberkante, sichtbar, statusBleibtSichtbar, zumEnde } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { kombinationen } from "./nacht.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -112,6 +113,7 @@ test("Einstellungen am Handy: der Link aus dem Mahnwesen öffnet die Firma", asy
   await gehe(page, "/rechnungen/mahnwesen");
   await page.locator(".main").getByRole("link", { name: "Einstellungen", exact: true }).click();
   await expect(page).toHaveURL(/bereich=firma/);
+  await expect(page).toHaveURL(/#company-dunning/);
   await expect(page.getByRole("heading", { level: 1, name: "Firma" })).toBeVisible();
   await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
 });
@@ -217,27 +219,49 @@ test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im F
   await sichtbar(page.getByRole("dialog", { name: /festschreiben\?$/ }));
 });
 
-test("Einstellungen am Handy, rückwärts tabben: kein Feld mit Fokus liegt unter dem Kopf", async ({ page }) => {
+test("Einstellungen am Handy, rückwärts tabben: weder Überschrift zum Aufklappen noch Feld liegt unter dem Kopf (#1253)", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await gehe(page, "/einstellungen?bereich=firma");
-  // Felder in zugeklappten Abschnitten erreicht der Fokus nicht (#1253)
-  for (const abschnitt of await page.locator(".settings-content details > summary").all()) await abschnitt.click();
-  const felder = page.locator(".settings-content").locator("input:not([type=hidden]), select, textarea");
-  await felder.last().focus();
-  let geprueft = 0;
-  for (let i = 0; i < 80; i++) {
-    await page.keyboard.press("Shift+Tab");
-    const focus = await page.evaluate(() => {
-      const el = document.activeElement;
-      if (!el?.closest(".settings-content")) return "ende";
-      const box = el.getBoundingClientRect();
-      return { name: el.getAttribute("aria-label") ?? (el as HTMLInputElement).labels?.[0]?.textContent?.trim().slice(0, 40) ?? el.tagName, top: box.top };
-    });
-    if (focus === "ende") break;
-    expect(focus.top, `„${focus.name}“ liegt unter dem Kopf`).toBeGreaterThanOrEqual((await kopfUnterkante(page)) - 1);
-    geprueft++;
-  }
-  expect(geprueft).toBeGreaterThan(5);
+  await test.step("zugeklappt: auch die Überschriften zum Aufklappen", async () => {
+    const felder = page.locator(".settings-content").locator("input:not([type=hidden]), select, textarea, summary");
+    await felder.last().focus();
+    let geprueft = 0;
+    let summaries = 0;
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const focus = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el?.closest(".settings-content")) return "ende";
+        return { tag: el.tagName, name: (el.textContent ?? "").trim().slice(0, 30), top: el.getBoundingClientRect().top };
+      });
+      if (focus === "ende") break;
+      if (focus.tag === "SUMMARY") summaries++;
+      expect(focus.top, `„${focus.name}“ liegt unter dem Kopf`).toBeGreaterThanOrEqual((await kopfUnterkante(page)) - 1);
+      geprueft++;
+    }
+    expect(summaries).toBeGreaterThanOrEqual(3);
+    expect(geprueft).toBeGreaterThan(8);
+  });
+  await test.step("aufgeklappt: die Felder der Abschnitte", async () => {
+    // Felder in zugeklappten Abschnitten erreicht der Fokus nicht (#1253)
+    for (const abschnitt of await page.locator(".settings-content details > summary").all()) await abschnitt.click();
+    const felder = page.locator(".settings-content").locator("input:not([type=hidden]), select, textarea");
+    await felder.last().focus();
+    let geprueft = 0;
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const focus = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el?.closest(".settings-content")) return "ende";
+        const box = el.getBoundingClientRect();
+        return { name: el.getAttribute("aria-label") ?? (el as HTMLInputElement).labels?.[0]?.textContent?.trim().slice(0, 40) ?? el.tagName, top: box.top };
+      });
+      if (focus === "ende") break;
+      expect(focus.top, `„${focus.name}“ liegt unter dem Kopf`).toBeGreaterThanOrEqual((await kopfUnterkante(page)) - 1);
+      geprueft++;
+    }
+    expect(geprueft).toBeGreaterThan(5);
+  });
 });
 
 for (const [geraet, viewport] of [
@@ -278,10 +302,14 @@ for (const [geraet, viewport] of [
   });
 }
 
-for (const [geraet, viewport] of [
-  ["Laptop", LAPTOP],
-  ["Handy", HANDY],
-] as const) {
+// Im Pull Request nur am Handy; den Dialog am Laptop prüfen dort die Tests davor und danach
+for (const [geraet, viewport] of kombinationen(
+  [
+    ["Laptop", LAPTOP],
+    ["Handy", HANDY],
+  ] as const,
+  ([geraet]) => geraet === "Handy",
+)) {
   test(`Kontaktdialog am ${geraet}: Fehlermeldung nach Klick auf den stehenden Knopf ist sichtbar`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Erst nach der Hydration klicken, sonst öffnet der Knopf den Dialog nicht
@@ -342,33 +370,37 @@ async function entwurfAusfuellen(page: Page): Promise<void> {
 /** Der Server antwortet nicht: geschrieben wird nichts, die Aktion endet mit einer Fehlermeldung */
 const serverAntwortetNicht = (page: Page) => page.route(/_serverFn/, (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
 
-for (const [geraet, viewport] of [
-  ["Laptop", LAPTOP],
-  ["Handy", HANDY],
-] as const) {
-  for (const knopf of ["Speichern", "Speichern und PDF herunterladen"]) {
-    test(`Entwurf am ${geraet}: Fehler nach „${knopf}“ erscheint im Fenster`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await entwurfAusfuellen(page);
-      await zumEnde(page);
-      await serverAntwortetNicht(page);
-      if (knopf === "Speichern") {
-        await page
-          .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
-          .getByRole("button", { name: knopf, exact: true })
-          .click();
-      } else {
-        await page
-          .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
-          .getByRole("button", { name: "Weitere Aktionen" })
-          .click();
-        await page.getByRole("menuitem", { name: knopf }).click();
-      }
-      // Am Laptop ist die Vorschau angeheftet; setzt sie ihr Blatt nach dem Abfangen neu, scheitert das ebenso und sie
-      // meldet es in ihrer Spalte. Geprüft wird die Meldung zum Speichern außerhalb der Vorschau
-      await sichtbar(page.locator(".main").getByRole("alert").and(page.locator(":not(.preview-pane *)")));
-    });
-  }
+// Im Pull Request je Gerät ein Weg: am Handy „Speichern“, am Laptop über das Menü
+for (const [geraet, viewport, knopf] of kombinationen(
+  [
+    ["Laptop", LAPTOP, "Speichern"],
+    ["Laptop", LAPTOP, "Speichern und PDF herunterladen"],
+    ["Handy", HANDY, "Speichern"],
+    ["Handy", HANDY, "Speichern und PDF herunterladen"],
+  ] as const,
+  ([geraet, , knopf]) => (geraet === "Handy") === (knopf === "Speichern"),
+)) {
+  test(`Entwurf am ${geraet}: Fehler nach „${knopf}“ erscheint im Fenster`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await entwurfAusfuellen(page);
+    await zumEnde(page);
+    await serverAntwortetNicht(page);
+    if (knopf === "Speichern") {
+      await page
+        .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
+        .getByRole("button", { name: knopf, exact: true })
+        .click();
+    } else {
+      await page
+        .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
+        .getByRole("button", { name: "Weitere Aktionen" })
+        .click();
+      await page.getByRole("menuitem", { name: knopf }).click();
+    }
+    // Am Laptop ist die Vorschau angeheftet; setzt sie ihr Blatt nach dem Abfangen neu, scheitert das ebenso und sie
+    // meldet es in ihrer Spalte. Geprüft wird die Meldung zum Speichern außerhalb der Vorschau
+    await sichtbar(page.locator(".main").getByRole("alert").and(page.locator(":not(.preview-pane *)")));
+  });
 }
 
 test("Kontakt am Handy: Fehler nach „Archivieren“ im stehenden Kopf erscheint im Fenster", async ({ page }) => {
@@ -401,10 +433,14 @@ for (const [geraet, viewport] of [
 
 /** Der längere Knopf der Rückfrage bricht die Aktionen um: Der Kopf wächst im selben Moment, in dem der Hinweis ins Bild kommt */
 // 400 % Zoom: WCAG 1.4.10 rechnet mit 320×256, ein Fenster mit 1280×720 ergibt 320×180
-for (const viewport of [
-  { width: 320, height: 256 },
-  { width: 320, height: 180 },
-]) {
+for (const viewport of kombinationen(
+  [
+    { width: 320, height: 256 },
+    { width: 320, height: 180 },
+  ],
+  // Im Pull Request nur das niedrigere Fenster, das strengere
+  ({ height }) => height === 180,
+)) {
   test(`Entwurf bei 400 % Zoom (${viewport.width}×${viewport.height}): der Kopf verdeckt kein Feld mit Fokus`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await gehe(page, "/rechnungen/neu");

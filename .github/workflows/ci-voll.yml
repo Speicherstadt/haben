@@ -97,6 +97,7 @@ jobs:
         env:
           E2E_TEIL: barrierefreiheit-voll
           E2E_VOLL: "1"
+          E2E_NACHT: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_SERVER_COMMAND: bun .output/server/index.mjs
@@ -171,6 +172,8 @@ jobs:
         run: bun run e2e ${{ matrix.teil == 'sso' && '--config playwright.sso-only.config.ts' || '' }}
         env:
           E2E_TEIL: ${{ matrix.teil != 'sso' && format('{0}/11', matrix.teil) || '' }}
+          # Alle Kombinationen aus Gerät und Darstellung (e2e/nacht.ts), in ci.yml läuft nur eine Auswahl
+          E2E_NACHT: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_SERVER_COMMAND: bun --aot-program-file .output/haben-server.aot

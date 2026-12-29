@@ -12,6 +12,7 @@ import {
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
 } from "./einrichtung.ts";
+import { NACHT } from "./nacht.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -192,6 +193,7 @@ test("Wiederkehrende Rechnung: Menü am Handy per Tastatur und Touch bedienen", 
 });
 
 test("Auftragsbestätigung: Position kopieren, unabhängig bearbeiten und Summen prüfen", async () => {
+  test.skip(!NACHT, "Nur in der Nacht: Das Duplizieren prüfen positionszeilen.test.ts und im Pull Request die Rechnung");
   await gehe(page, "/auftragsbestaetigungen/neu");
   await positionen(page).getByLabel("Artikelnummer Position 1 (optional)").fill("AB-10");
   await beschreibung(page, "1").fill("Montage");
@@ -277,6 +279,7 @@ test("Gutschrift an einen Lieferanten: anlegen, festschreiben, als Beleg gebucht
 });
 
 test("Freier Lieferschein: Position kopieren und Überschrift am Original lassen", async () => {
+  test.skip(!NACHT, "Nur in der Nacht: Das Duplizieren prüfen positionszeilen.test.ts und im Pull Request die Rechnung");
   await gehe(page, "/lieferscheine");
   await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
   await page.waitForURL(/\/lieferscheine\/[0-9a-f-]{36}$/);

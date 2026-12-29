@@ -478,30 +478,11 @@ test("Kontakt: Personenkonten folgen der Rolle, „Nummer vergeben“ nimmt die 
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(kreditor).toHaveAccessibleDescription(new RegExp(`^Kreditor ${vorschlag} hat schon „Schneller Lieferant GmbH“`));
   await expect(gespeichert).toHaveCount(0);
+  // Die korrigierte Nummer ist noch nicht gespeichert, der letzte Versuch ist gescheitert: weiter kein „Gespeichert“
+  await kreditor.fill(String(Number(vorschlag) + 50));
+  await expect(kreditor).not.toHaveAttribute("aria-invalid", "true");
+  await expect(gespeichert).toHaveCount(0);
   await page.getByLabel("Lieferant", { exact: true }).uncheck();
-  await page.getByRole("button", { name: "Archivieren" }).click();
-  await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
-});
-
-test("Kontakt: Nach einem gescheiterten Speichern meldet das Korrigieren der Nummer nicht wieder „Gespeichert“ (#1439)", async () => {
-  await go("/kontakte/neu");
-  await page.getByLabel("Name oder Firma").fill("Korrektur Kunde GmbH");
-  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
-  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
-  await page.getByRole("button", { name: "Speichern" }).click();
-  const gespeichert = page.getByText("Gespeichert. Die vorige Fassung bleibt als Version erhalten.");
-  await expect(gespeichert).toBeVisible();
-  await weitereAngabenOeffnen(page);
-  const debitor = page.getByLabel("DATEV-Debitor", { exact: true });
-  // 10042 trägt die Musterpartner GmbH
-  await debitor.fill("10042");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(debitor).toHaveAccessibleDescription(/^Debitor 10042 hat schon/);
-  await expect(gespeichert).toHaveCount(0);
-  await debitor.fill("10044");
-  await expect(debitor).not.toHaveAttribute("aria-invalid", "true");
-  // Die neue Nummer ist noch nicht gespeichert, der letzte Versuch ist gescheitert
-  await expect(gespeichert).toHaveCount(0);
   await page.getByRole("button", { name: "Archivieren" }).click();
   await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
 });

@@ -66,6 +66,8 @@ Ein Teil mit Abschnitten von `rechnungen` oder `belege-steuern` hat nur die eine
 
 Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit`, `search-messung.test.ts` und alle Teile samt SSO gegen den [vorab übersetzten Server](#vorab-übersetzter-server) (`e2e-aot`) prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
+Prüft ein Test dasselbe je Gerät, in hell und dunkel oder in mehreren Formularen, läuft im Pull Request nur eine Auswahl: `kombinationen()` aus `e2e/nacht.ts` lässt mit `E2E_NACHT=1` (`ci-voll.yml`) alle laufen. Jedes Gerät kommt auch im Pull Request vor, hell und dunkel überall dort, wo die Farben etwas ändern können. Rechenregeln, Texte und Sperrgründe prüft Vitest, der Browser nur Bedienung, Darstellung und Zusammenspiel.
+
 - **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in `MIT_DATEN_DATEIEN`, ein neuer Durchlauf in `DURCHLAEUFE`; verteilt werden sie von selbst.
 
     Liegt die Schätzung eines Teils mehr als 5 % über 6:30 Minuten oder, wenn die länger ist, über der längsten Einheit allein, schlägt `e2e-teile.test.ts` fehl: dann eine Zahl mehr in die Matrix von `e2e-teil` in `ci.yml` und von `e2e-aot` in `ci-voll.yml` (dort auch die Gesamtzahl in `E2E_TEIL`) oder das längste Projekt teilen.

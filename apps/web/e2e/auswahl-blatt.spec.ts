@@ -6,6 +6,7 @@ import { kundeWaehlen } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { gehe } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /**
  * Die aufgeklappte Liste von Auswahl und Combobox (Optionsliste, OptionSheet; DESIGN.md: Felder, Blätter am Handy): am
@@ -492,7 +493,7 @@ test.describe("Desktop: Liste weicht nach links aus", () => {
     return { field, f, p: await boxOf(popup), minWidth };
   }
 
-  for (const mode of ["hell", "dunkel"] as const) {
+  for (const mode of kombinationen(["hell", "dunkel"] as const, (modus) => modus === "dunkel")) {
     test(`rechtsbündig ans Feld, wenn sie rechts nicht passt (${mode})`, async ({ page }) => {
       // Rechtsbündig endet die Liste 40px vor dem linken Rand des Fensters
       const { f, p, minWidth } = await prepare(page, mode, (field) => field.x + field.width - 40);
