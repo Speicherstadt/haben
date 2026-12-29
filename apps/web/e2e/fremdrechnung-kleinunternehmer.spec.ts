@@ -4,10 +4,10 @@ import { direktBuchen } from "./bank-panel.ts";
 import { nettoEintragen, positionsKarte, umsatzsteuerFeld, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { day, YEAR } from "./daten.ts";
-import { bestaetigen, CUSTOMERS, dkb, durchlaufSeite, einrichten, fristenOeffnen, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
+import { bestaetigen, CUSTOMERS, dkb, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
+import { bilder, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #660 mit einer Kleinunternehmer-Firma (der Wechsel geht nur ohne Buchungen im Jahr, deshalb nicht
@@ -144,13 +144,30 @@ test("Kleinunternehmer: Ware aus der EU als Erwerb buchen und trotz „befreit�
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
 
   const quartal = `/umsatzsteuer/${periodKey({ year: YEAR, month: quarterOfMonth(Number(day(0).slice(5, 7))) })}`;
-  await gehe(page, quartal);
-  await fristenOeffnen(page);
+  // Wie auf einem langsamen Gerät: Die Seite steht schon da, bevor ihre Skripte laufen, und der Browser meldet das offene
+  // <details> (toggle), bevor React zuhört
+  const dargestellt = Promise.withResolvers<void>();
+  await page.route("**/*.js", async (route) => {
+    await dargestellt.promise;
+    await route.continue();
+  });
+  await page.goto(quartal, { waitUntil: "commit" });
+  await expect(page.getByRole("form", { name: `Voranmeldungszeitraum ${YEAR}` })).toBeVisible();
+  await bilder(page);
+  dargestellt.resolve();
+  await warteAufHydrierung(page);
+  await page.unrouteAll({ behavior: "wait" });
   const karte = page.getByRole("form", { name: `Voranmeldungszeitraum ${YEAR}` });
   await karte.getByRole("combobox", { name: "Zeitraum" }).selectOption("keine");
   await karte.getByLabel("Gilt ab").selectOption("1");
-  await karte.getByRole("button", { name: "Zeitraum speichern" }).click();
+  await mitServerAufrufen(page, () => karte.getByRole("button", { name: "Zeitraum speichern" }).click());
+  const bereich = page.locator("details:has(> summary > #ust-fristen)");
+  await expect(bereich.locator(":scope > summary")).toContainText(`${YEAR}: keine Voranmeldung (befreit)`);
+  // Der Bereich stand nur offen, weil der Zeitraum nicht passte: Jetzt passt er, und Karte und Meldung bleiben trotzdem stehen.
+  // `open` statt der Karte, denn beim Zuklappen gleitet sie noch 0,2 s lang sichtbar weg
+  await expect(bereich).toHaveJSProperty("open", true);
   await expect(karte).toContainText("Eingestellt: keine Voranmeldung (befreit)");
+  await expect(karte).toContainText(`Voranmeldungszeitraum ${YEAR} gespeichert.`);
 
   await gehe(page, quartal);
   await expect(page.locator("#kz-89")).toHaveText(/1\.000,00/);
