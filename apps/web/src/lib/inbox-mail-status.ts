@@ -5,21 +5,21 @@ const FAILED = /^Verarbeitung fehlgeschlagen: /;
 /** So steht eine Mail ohne Anhang im Protokoll: Hier fehlt nichts */
 const NO_ATTACHMENTS = "keine Anhänge";
 
-/** Wie eine abgerufene Mail im Protokoll heißt; `detail` nennt je übersprungenem Anhang den Grund, auch neben angelegten Belegen */
+/** Wie eine abgerufene Mail im Protokoll heißt; `reasons` nennt je übersprungenem Anhang den Grund, auch neben angelegten Belegen */
 export function inboxMailStatus({ documentIds, skipped, duplicates, direction }: Pick<InboxLogMail, "documentIds" | "skipped" | "duplicates" | "direction">): {
   tone: StatusTone;
   text: string;
   detail?: string;
+  reasons: string[];
 } {
-  const reasons = skipped.join("; ");
   const documents = documentIds.length;
   if (documents > 0) {
     const text = `${documents} ${documents === 1 ? "Beleg" : "Belege"}`;
-    return skipped.length > 0 ? { tone: "warn", text: `${text}, ${skipped.length} übersprungen`, detail: reasons } : { tone: "ok", text };
+    return skipped.length > 0 ? { tone: "warn", text, detail: "Rest übersprungen", reasons: skipped } : { tone: "ok", text, reasons: [] };
   }
   // Aus dem Ausgangsordner entsteht kein Beleg: ohne Dublette und ohne Grund wartet jede Datei auf „Übernehmen“
-  if (direction === "ausgang" && skipped.length === 0 && duplicates === 0) return { tone: "ok", text: "Zum Übernehmen" };
-  if (FAILED.test(reasons)) return { tone: "danger", text: "Fehlgeschlagen", detail: reasons.replace(FAILED, "") };
-  if (duplicates > 0) return { tone: "neutral", text: "Schon vorhanden", detail: reasons || undefined };
-  return { tone: reasons === NO_ATTACHMENTS ? "neutral" : "warn", text: "Übersprungen", detail: reasons || undefined };
+  if (direction === "ausgang" && skipped.length === 0 && duplicates === 0) return { tone: "ok", text: "Zum Übernehmen", reasons: [] };
+  if (FAILED.test(skipped[0] ?? "")) return { tone: "danger", text: "Fehlgeschlagen", reasons: skipped.map((reason) => reason.replace(FAILED, "")) };
+  if (duplicates > 0) return { tone: "neutral", text: "Schon vorhanden", reasons: skipped };
+  return { tone: skipped[0] === NO_ATTACHMENTS ? "neutral" : "warn", text: "Übersprungen", reasons: skipped };
 }

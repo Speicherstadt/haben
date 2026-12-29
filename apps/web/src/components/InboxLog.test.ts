@@ -29,6 +29,8 @@ vi.mock("react", async (original) => ({
     hooks.effects.push(effect);
   },
 }));
+// Braucht ein Dokument; den Fokus prüft der E2E-Test
+vi.mock("../lib/use-fokus-nach-sperre.ts", () => ({ useFokusNachSperre: () => undefined }));
 vi.mock("../server/functions/inbox.ts", () => ({ getInboxLog: load }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ Link: "a", useRouter: () => ({}), useRouterState: () => undefined }));

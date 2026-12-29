@@ -68,7 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Übersprungene Anhänge aus dem Postfach (#44
         {
           sender: "Funknetz <rechnung@funknetz.example>",
           subject: "Ihre Rechnung 4711",
-          skipped: [expect.stringMatching(/^Rechnung-4711\.pdf: Erlaubt sind PDF/)],
+          skipped: [expect.stringMatching(/^Rechnung-4711\.pdf: Die Datei ist beschädigt oder kein echtes PDF oder Bild\. Erlaubt sind PDF/)],
         },
       ],
     });
@@ -234,6 +234,43 @@ describe.skipIf(!testDatabaseUrl)("Übersprungene Anhänge aus dem Postfach (#44
     await deliver({ from: "fremd@example.com", subject: "Hallo", messageId, attachments: [{ filename: "werbung.pdf", content: pdf("werbung") }] });
     expect(await inbox.fetchInbox(actor)).toMatchObject({ documents: 1 });
     expect((await open()).map((mail) => mail.subject)).toEqual(["Ihre Rechnung 4711"]);
+  });
+
+  it.each([
+    ["Absender", { from: "fremd@example.com" }],
+    ["Betreff", { subject: "Ihre Rechnung 4712" }],
+  ])("lässt den Hinweis auch stehen, wenn sich nur eines unterscheidet: %s", async (_name, other) => {
+    const messageId = "<4711@funknetz.example>";
+    await sql`insert into inbox_messages (message_id, sender, subject, skipped, created_at)
+      values (${messageId}, 'rechnung@funknetz.example', 'Ihre Rechnung 4711', array['Verarbeitung fehlgeschlagen: Speicher voll'], now() - interval '1 hour')`;
+    await deliver({ subject: "Ihre Rechnung 4711", messageId, attachments: [{ filename: "a.pdf", content: pdf("andere") }], ...other });
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ documents: 1 });
+    expect((await open()).map((mail) => mail.subject)).toEqual(["Ihre Rechnung 4711"]);
+  });
+
+  it("erkennt den letzten Versuch auch, wenn das Datum der Mail unlesbar ist", async () => {
+    const { message } = await composer.sendMail({
+      from: "Funknetz <rechnung@funknetz.example>",
+      to: "belege@mustermann.example",
+      subject: "Ihre Rechnung 4711",
+      messageId: "<datum@funknetz.example>",
+      attachments: [{ filename: "kaputt.pdf", content: pdf("datum") }],
+    });
+    const raw = Buffer.from((message as Buffer).toString("latin1").replace(/^Date: .*\r\n/m, "Date: Di, 29 Dez 2026 08:00:00 +0100\r\n"), "latin1");
+    const fetchAgain = async () => {
+      box.set(++uid, raw);
+      return inbox.fetchInbox(actor);
+    };
+    await sql`alter table documents add constraint test_kaputt check (filename <> 'kaputt.pdf')`;
+    try {
+      await fetchAgain();
+      await fetchAgain();
+    } finally {
+      await sql`alter table documents drop constraint test_kaputt`;
+    }
+    expect(await open()).toHaveLength(1);
+    expect(await fetchAgain()).toMatchObject({ documents: 1 });
+    expect(await open()).toEqual([]);
   });
 
   it("begrenzt je Mail Zahl und Länge der Gründe, auch bei früher gespeicherten", async () => {

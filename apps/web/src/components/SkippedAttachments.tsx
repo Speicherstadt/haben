@@ -1,8 +1,10 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { dismissSkippedAttachments } from "../server/functions/inbox.ts";
 import type { OpenSkippedMail } from "../server/modules/belege/index.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -12,11 +14,12 @@ import { TrimmedList } from "./TrimmedList.tsx";
 
 function SkippedMail({ mail, busy, onDismiss }: { mail: OpenSkippedMail; busy: boolean; onDismiss: () => void }) {
   const titleId = useId();
+  const senderId = useId();
   return (
     <div className="history-row skipped-mail">
       <div className="verlauf-betreff">
         <span id={titleId}>{mail.subject || "(ohne Betreff)"}</span>
-        <span className="small muted">
+        <span id={senderId} className="small muted">
           von {mail.sender || "unbekannt"} · abgerufen {formatDateTime(mail.createdAt)}
           {mail.direction === "ausgang" && " · Ordner für Ausgangsrechnungen"}
         </span>
@@ -26,7 +29,7 @@ function SkippedMail({ mail, busy, onDismiss }: { mail: OpenSkippedMail; busy: b
           </span>
         ))}
       </div>
-      <button type="button" className="btn btn-sm" aria-describedby={titleId} disabled={busy} onClick={onDismiss}>
+      <button type="button" className="btn btn-sm" aria-describedby={`${titleId} ${senderId}`} disabled={busy} onClick={onDismiss}>
         Abhaken
       </button>
     </div>
@@ -41,13 +44,15 @@ export function SkippedAttachments({ mails, total }: { mails: OpenSkippedMail[];
   const router = useRouter();
   const dismiss = useServerFn(dismissSkippedAttachments);
   const { busy, notice, setNotice, run } = useAction();
+  useFokusNachSperre(busy);
   const [asking, setAsking] = useState(false);
   const onDismiss = (ids: string[]) =>
     run(async () => {
       await dismiss({ data: { ids } });
       // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
       await router.invalidate({ sync: true });
-      setNotice({ tone: "ok", text: ids.length === 1 ? "Mail abgehakt." : `${ids.length} Mails abgehakt.`, fokus: true });
+      const text = ids.length === 1 ? "Mail abgehakt. Sie steht" : `${ids.length} Mails abgehakt. Sie stehen`;
+      setNotice(meldungMitFokus(`${text} weiter unter Einstellungen › E-Mail › Abgerufene Mails.`, null));
     });
   return (
     <>
@@ -55,14 +60,14 @@ export function SkippedAttachments({ mails, total }: { mails: OpenSkippedMail[];
         <section className="card" aria-labelledby="skipped-attachments">
           <div className="skipped-mails-head">
             <h2 id="skipped-attachments">Nicht übernommene Anhänge aus E-Mails</h2>
-            <Status tone="warn" emphasis="notice">
+            <Status tone="warn" emphasis="notice" edge>
               {total} {total === 1 ? "Mail" : "Mails"}
             </Status>
           </div>
-          <p className="small muted">
-            Hier kann eine Rechnung fehlen. Sieh in der Mail nach, lade die Datei selbst hoch oder lass sie dir neu schicken. Danach hakst du die Mail ab. Im{" "}
+          <p className="small muted" style={{ maxWidth: 760 }}>
+            Hier kann eine Rechnung fehlen. Sieh in der Mail nach, lade die Datei selbst hoch oder lass sie dir neu schicken. Danach hakst du die Mail ab. Unter{" "}
             <Link to="/einstellungen" search={{ bereich: "email", mails: "uebersprungen" }} hash="inbox-mails">
-              Abrufprotokoll
+              Abgerufene Mails
             </Link>{" "}
             bleibt sie stehen.
           </p>
@@ -87,7 +92,7 @@ export function SkippedAttachments({ mails, total }: { mails: OpenSkippedMail[];
             onConfirm={() => void onDismiss(mails.map((mail) => mail.id))}
             onClose={() => setAsking(false)}
           >
-            <p>Die Hinweise verschwinden hier und kommen nicht wieder. Im Abrufprotokoll unter Einstellungen › E-Mail bleiben die Mails mit Grund stehen.</p>
+            <p>Die Hinweise verschwinden hier und kommen nicht wieder. Unter Einstellungen › E-Mail › Abgerufene Mails bleiben sie mit Grund stehen.</p>
           </ConfirmDialog>
         </section>
       )}

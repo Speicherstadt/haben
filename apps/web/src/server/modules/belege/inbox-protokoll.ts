@@ -39,8 +39,8 @@ const hasSkipped = sql`(cardinality(${inboxMessages.skipped}) > 0 and ${inboxMes
 
 /**
  * Zu einer gescheiterten Mail gibt es keinen späteren Versuch; sonst zählt nur dessen Ergebnis. Eine Message-ID kann auch eine andere
- * Mail tragen, deshalb müssen Absender, Betreff und Datum passen (ein Fehlschlag kennt nur die Adresse des Absenders). Als eigenes
- * `not exists` verbindet PostgreSQL beide Seiten in einem Durchgang statt je Mail neu zu suchen.
+ * Mail tragen, deshalb müssen Absender und Betreff passen (ein Fehlschlag kennt nur die Adresse des Absenders; das Datum taugt nicht,
+ * mailparser setzt für ein unlesbares die Uhrzeit ein). Als eigenes `not exists` verbindet PostgreSQL beide Seiten in einem Durchgang statt je Mail neu zu suchen.
  */
 function notRetried(): SQL {
   const later = alias(inboxMessages, "later");
@@ -49,7 +49,7 @@ function notRetried(): SQL {
       and ${later.messageId} ~ ${RETRY} and ${later.createdAt} > ${inboxMessages.createdAt}
       and regexp_replace(${later.messageId}, ${RETRY}, '') = left(regexp_replace(${inboxMessages.messageId}, ${RETRY}, ''), ${RETRY_BASE}::int)
       and (${later.sender} = ${inboxMessages.sender} or right(${later.sender}, length(${inboxMessages.sender}) + 2) = '<' || ${inboxMessages.sender} || '>')
-      and ${later.subject} = ${inboxMessages.subject} and ${later.receivedAt} is not distinct from ${inboxMessages.receivedAt})`;
+      and ${later.subject} = ${inboxMessages.subject})`;
 }
 
 /** Was im Protokoll unter „Mit Übersprungenem“ steht, auch abgehakt */

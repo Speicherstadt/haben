@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
+import { fokusWoanders } from "../lib/fokus-woanders.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { inboxMailStatus } from "../lib/inbox-mail-status.ts";
 import { useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { getInboxLog } from "../server/functions/inbox.ts";
 import type { InboxLogMail } from "../server/modules/belege/index.ts";
 import { FilterLeiste, zaehlerText } from "./ListenFilter.tsx";
@@ -31,14 +33,19 @@ function LogChips() {
   );
 }
 
-function LogMail({ mail }: { mail: InboxLogMail }) {
+function LogMail({ mail, ref }: { mail: InboxLogMail; ref?: Ref<HTMLLIElement> }) {
   const status = inboxMailStatus(mail);
   return (
-    <li style={{ overflowWrap: "anywhere" }}>
+    <li ref={ref} tabIndex={ref ? -1 : undefined} style={{ overflowWrap: "anywhere" }}>
       <span className="muted">{formatDateTime(mail.createdAt)}</span> · {mail.subject || "(ohne Betreff)"} <span className="muted">von {mail.sender}</span>{" "}
       <Status tone={status.tone} inline detail={status.detail}>
         {status.text}
       </Status>
+      {status.reasons.map((reason, index) => (
+        <div key={index} className="muted">
+          {reason}
+        </div>
+      ))}
     </li>
   );
 }
@@ -49,6 +56,13 @@ export function InboxLog({ log, skipped }: { log: Log; skipped: boolean }) {
   const { busy, notice, run } = useAction();
   const [{ mails, hasMore, total }, setShown] = useState(log);
   // Nach einem Abruf oder einem Wechsel des Filters liefert die Seite den Anfang neu; er ersetzt das Nachgeladene
+  useFokusNachSperre(busy);
+  /** Die erste nachgeladene Mail: Mit der letzten Seite verschwindet „Mehr anzeigen“, dann bekommt sie den Fokus */
+  const [firstNew, setFirstNew] = useState<string>();
+  const firstNewRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (firstNew && firstNewRow.current && !fokusWoanders(null)) firstNewRow.current.focus();
+  }, [firstNew]);
   const current = useRef(log);
   useEffect(() => {
     current.current = log;
@@ -59,7 +73,9 @@ export function InboxLog({ log, skipped }: { log: Log; skipped: boolean }) {
     run(async () => {
       const page = await load({ data: { skipped, before: mails.at(-1)?.id } });
       // Inzwischen steht ein anderer Filter oder ein neuer Abruf da: Die Seite gehört nicht mehr dazu
-      if (current.current === log) setShown({ ...page, mails: [...mails, ...page.mails] });
+      if (current.current !== log) return;
+      setShown({ ...page, mails: [...mails, ...page.mails] });
+      if (!page.hasMore) setFirstNew(page.mails[0]?.id);
     });
   return (
     <section className="card" aria-labelledby="inbox-mails">
@@ -77,7 +93,7 @@ export function InboxLog({ log, skipped }: { log: Log; skipped: boolean }) {
       ) : (
         <ul className="stack small" style={{ margin: 0, padding: 0, listStyle: "none" }}>
           {mails.map((mail) => (
-            <LogMail key={mail.id} mail={mail} />
+            <LogMail key={mail.id} mail={mail} ref={mail.id === firstNew ? firstNewRow : undefined} />
           ))}
         </ul>
       )}

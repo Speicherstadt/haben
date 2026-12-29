@@ -320,7 +320,7 @@ test("Belege per E-Mail: übersprungene Anhänge stehen auf der Belegseite, bis 
   const sql = testClient(databaseUrlFuer(DURCHLAUF));
   try {
     await sql`insert into inbox_messages (message_id, sender, subject, skipped, created_at) values
-      ('<e2e-1@lieferant.example>', 'Lieferant <rechnung@lieferant.example>', 'Ihre Rechnung 4711', array['Rechnung-4711.pdf: Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML.'], now() - interval '2 days'),
+      ('<e2e-1@lieferant.example>', 'Lieferant <rechnung@lieferant.example>', 'Ihre Rechnung 4711', array['Rechnung-4711.pdf: Die Datei ist beschädigt oder kein echtes PDF oder Bild. Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML.'], now() - interval '2 days'),
       ('<e2e-2@lieferant.example>', 'rechnung@funknetz.example', 'Rechnung Dezember', array['Rechnung.docx: Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML.'], now() - interval '1 day')`;
     await sql`insert into inbox_messages (message_id, sender, subject, duplicates) select '<e2e-gut-' || n || '@lieferant.example>', 'a@lieferant.example', 'Gut ' || n, 1 from generate_series(1, 12) n`;
   } finally {
@@ -331,7 +331,7 @@ test("Belege per E-Mail: übersprungene Anhänge stehen auf der Belegseite, bis 
   await expect(karte.getByText("2 Mails", { exact: true })).toBeVisible();
   await expect(karte).toContainText("Ihre Rechnung 4711");
   await expect(karte).toContainText("von Lieferant <rechnung@lieferant.example>");
-  await expect(karte).toContainText("Rechnung-4711.pdf: Erlaubt sind PDF");
+  await expect(karte).toContainText("Rechnung-4711.pdf: Die Datei ist beschädigt");
   await ohneAxeVerstoesse(page, ["/belege"]);
 
   await karte.locator(".history-row", { hasText: "Rechnung Dezember" }).getByRole("button", { name: "Abhaken" }).click();
@@ -339,7 +339,7 @@ test("Belege per E-Mail: übersprungene Anhänge stehen auf der Belegseite, bis 
   await expect(karte.getByText("1 Mail", { exact: true })).toBeVisible();
 
   // Das Protokoll in den Einstellungen: beide noch da, blätterbar und gefiltert
-  await karte.getByRole("link", { name: "Abrufprotokoll" }).click();
+  await karte.getByRole("link", { name: "Abgerufene Mails" }).click();
   const protokoll = page.getByRole("region", { name: "Abgerufene Mails" });
   await expect(protokoll.getByRole("listitem")).toHaveCount(2);
   await expect(protokoll).toContainText("Rechnung Dezember");
@@ -350,6 +350,8 @@ test("Belege per E-Mail: übersprungene Anhänge stehen auf der Belegseite, bis 
   await protokoll.getByRole("button", { name: "Mehr anzeigen" }).click();
   await expect(protokoll.getByRole("listitem")).toHaveCount(14);
   await expect(protokoll.getByRole("button", { name: "Mehr anzeigen" })).toHaveCount(0);
+  // Der Knopf ist weg: Der Fokus steht auf der ersten nachgeladenen Mail
+  await expect(protokoll.getByRole("listitem").nth(10)).toBeFocused();
 
   await go("/belege");
   await karte.getByRole("button", { name: "Abhaken" }).click();
