@@ -43,13 +43,14 @@ Ausnahmen und Einzelheiten:
 Bei einer GmbH oder UG fehlen Anlage EÜR und die Einkommensteuer-Vorauszahlungen. Dafür stehen in der Liste:
 
 - Körperschaftsteuer- und Gewerbesteuererklärung und die [E-Bilanz](gmbh-abschluss-ebilanz.md#e-bilanz-gmbh-und-ug) mit der Frist der Erklärungen, erledigt mit der echten Übermittlung oder dem Vermerk ([Erklärungen](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken), [E-Bilanz](gmbh-abschluss-ebilanz.md#e-bilanz-außerhalb-von-haben-übermittelt)),
-- zu jeder [Ausschüttung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug) die Kapitalertragsteuer-Anmeldung am 10. des Monats nach dem Zufluss, erledigt mit der echten Übermittlung.
+- zu jeder [Ausschüttung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug) die Kapitalertragsteuer-Anmeldung am 10. des Monats nach dem Zufluss, erledigt mit der echten Übermittlung,
+- die [Hinterlegung des Jahresabschlusses](gmbh-abschluss-hinterlegung.md) beim Unternehmensregister, spätestens ein Jahr nach dem Stichtag (§ 325 Abs. 1a HGB), erledigt mit dem [Vermerk](gmbh-abschluss-hinterlegung.md#hinterlegung-vermerken), auch wenn du den Abschluss offenlegst.
 
 Vorauszahlungen zur Körperschaft- und Gewerbesteuer stehen im Bescheid.
 
 Rechts steht der Status jeder Frist: **Offen** mit den Tagen bis zur Frist, danach **Überfällig**, **Hinweis** bei Zahlungen, die Haben nicht nachverfolgt, und **Erledigt**. Überfällige Fristen stehen auch auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) unter **Zu erledigen**.
 
-Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO).
+Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO). Die Hinterlegung verschiebt Haben nicht: Diese Regel gilt nur für Steuerfristen.
 
 Die Liste reicht ein Jahr voraus; Offenes bleibt stehen, bis es erledigt ist, Erledigtes der letzten 60 Tage steht eingeklappt darunter unter **Erledigt**.
 
@@ -70,7 +71,7 @@ Unter **Einstellungen › Firma › Steuern** legst du deshalb fest, ab wann du 
 | Feld | Beispiel | Wirkung |
 | --- | --- | --- |
 | Erste Voranmeldung aus Haben | November 2026 | Frühere Voranmeldungen sind nicht fällig. Ein Quartal zählt, wenn sein letzter Monat nicht davor liegt, die Sondervorauszahlung, wenn sie zum Termin einer Voranmeldung ab diesem Monat fällig ist |
-| Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Mit Gründungsdatum zählt vor dem Jahr, in dem das erste Wirtschaftsjahr endet (ab Gründung oder früherer erster Buchung), nur die Umsatzsteuererklärung |
+| Erste Jahreserklärung aus Haben | 2025 | Erklärungen, E-Bilanz und Hinterlegung für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Mit Gründungsdatum zählt vor dem Jahr, in dem das erste Wirtschaftsjahr endet (ab Gründung oder früherer erster Buchung), nur die Umsatzsteuererklärung |
 
 - **Auch anderswo:** Beide Angaben gelten für Übersicht, E-Mail und Kalender-Abo, die erste Voranmeldung auch dafür, welchen Zeitraum **Umsatzsteuer** öffnet und ab welchem überfälligen Zeitraum die [Liquiditätsvorschau](liquiditaet.md) rechnet.
 

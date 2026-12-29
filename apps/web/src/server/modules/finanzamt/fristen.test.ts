@@ -213,6 +213,44 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     },
   );
 
+  it.each([
+    ["gmbh", "SKR03"],
+    ["ug", "SKR04"],
+  ] as const)(
+    "%s, %s: Die Hinterlegung steht in Fristen, Übersicht, Kalender-Abo und E-Mail, bis sie vermerkt ist (#4378)",
+    async (rechtsform, kontenrahmen) => {
+      await alsKapitalgesellschaft(rechtsform, kontenrahmen);
+      await mail.saveMailSettings(actor, {
+        host: "smtp.example.com",
+        port: 465,
+        secure: true,
+        username: "max",
+        password: "geheim",
+        fromAddress: "haben@example.com",
+        reminderTo: "max@example.com",
+        remindersEnabled: true,
+        reminderDays: [7],
+      });
+      const frist = async (heute: string) => (await fristen.listFristen(heute)).find((f) => f.id === "hinterlegung-2026");
+      const ics = async (heute: string) => fristen.fristenToIcs(await fristen.listFristen(heute), "https://haben.example");
+      const ueberfaellig = async () => (await fristen.ueberfaelligeFristen("2028-01-03", { year: 2027, month: 12 })).map((f) => f.id);
+
+      expect(await frist("2026-12-30")).toBeUndefined(); // Das Geschäftsjahr läuft noch
+      expect(await frist("2027-12-24")).toMatchObject({ art: "hinterlegung", datum: "2027-12-31", status: "offen", link: "/abschluss/2026" });
+      expect(await ics("2027-12-24")).toContain("UID:hinterlegung-2026@haben");
+      expect(await ueberfaellig()).toContain("hinterlegung-2026");
+      await erinnerung.runDueFristenMails("2027-12-24", new Date("2027-12-24T07:00:00Z"));
+      expect(sent.at(-1)!.text).toContain("31.12.2027 (in 7 Tagen): Hinterlegung des Jahresabschlusses 2026");
+      // Eine Frist des HGB, keine Steuerfrist
+      expect(sent.at(-1)!.subject).toMatch(/^\d+ Fristen stehen an$/);
+
+      await sql`insert into abschluss_vermerke (year, art, datum) values (2026, 'hinterlegung', '2027-12-28')`;
+      expect((await frist("2027-12-29"))?.status).toBe("erledigt");
+      expect(await ics("2027-12-29")).not.toContain("UID:hinterlegung-2026@haben");
+      expect(await ueberfaellig()).not.toContain("hinterlegung-2026");
+    },
+  );
+
   // Erste geltende Buchung ist der 15.07.2026; Eröffnung zum 01.01.2025 und Gegenbuchung zählen nicht (#3892)
   it("stornierte Eröffnung: Voranmeldungen, Sondervorauszahlung, Jahreserklärungen und E-Bilanz erst ab der ersten übrigen Buchung (GmbH)", async () => {
     await alsKapitalgesellschaft("gmbh");

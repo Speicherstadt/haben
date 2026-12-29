@@ -91,6 +91,8 @@ describe.skipIf(!testDatabaseUrl)("Fristen ab der ersten eigenen Abgabe (#3662, 
     await sql`update company set rechtsform = 'gmbh'`;
     await beginn("2026-11", 2025);
     expect((await ueberfaellig()).filter((id) => id.endsWith("2025")).sort()).toEqual(["ebilanz-2025", "gewst-2025", "kst-2025", "ust-2025"]);
+    // Die Hinterlegung läuft bis Ende des Folgejahres (#4378)
+    expect((await ueberfaellig("2027-01-04")).filter((id) => id.startsWith("hinterlegung-"))).toEqual(["hinterlegung-2025"]);
   });
 
   it("die Datenbank lehnt ungültige Monate und Jahre ab", async () => {

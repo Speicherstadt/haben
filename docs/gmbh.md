@@ -87,7 +87,7 @@ Falsch gebucht? Storniere die Buchung unter **Buchungen** und erfasse sie dort n
     Sitz, Registergericht und Registernummer stehen in den [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 6. **Erklärungen** an das Finanzamt: Umsatzsteuer, Körperschaftsteuer mit der Feststellung des Einlagekontos (Anlage KSt 1 F) und Gewerbesteuer, siehe [Jahreserklärungen](jahreserklaerung-gmbh.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug).
 
-Die Termine für Voranmeldung, Kapitalertragsteuer-Anmeldung und Erklärungen stehen unter [Fristen](fristen.md).
+Die Termine für Voranmeldung, Kapitalertragsteuer-Anmeldung, Erklärungen und Hinterlegung stehen unter [Fristen](fristen.md).
 
 ## Was Haben nicht macht
 

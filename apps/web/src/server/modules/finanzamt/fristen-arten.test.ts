@@ -7,7 +7,7 @@ vi.mock("../lohn/index.ts", () => ({}));
 vi.mock("../umsatzsteuer/index.ts", () => ({}));
 vi.mock("../sv-meldungen/index.ts", () => ({}));
 
-import { erklaerungFristen, vorauszahlungFristen, type Kontext } from "./fristen-arten.ts";
+import { erklaerungFristen, hinterlegungFristen, vorauszahlungFristen, type Kontext } from "./fristen-arten.ts";
 
 /*
  * Erklärungen und Vorauszahlungen je Rechtsform, ohne Datenbank: Die GbR gibt eine Anlage EÜR ab, aber keine
@@ -17,7 +17,7 @@ import { erklaerungFristen, vorauszahlungFristen, type Kontext } from "./fristen
 
 const PERSON = { a: { vorname: "Max", name: "Muster" } };
 
-function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh"): Kontext {
+function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh" | "ug"): Kontext {
   return {
     today: "2026-03-01",
     bis: "2027-03-01",
@@ -94,6 +94,49 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
       expect(ids(2024)).toEqual(ids(null));
     },
   );
+});
+
+describe("Hinterlegung des Jahresabschlusses (#4378)", () => {
+  const firma = (company: Partial<Kontext["company"]>, start = "2024-10"): Kontext => {
+    const c = kontext("gmbh");
+    return { ...c, start, company: { ...c.company, ...company } };
+  };
+  const termine = (c: Kontext, vermerkt: number[] = []) => hinterlegungFristen(c, vermerkt).map((f) => [f.id, f.datum, f.status]);
+
+  it.each(["einzelunternehmen", "ek", "gbr"] as const)("%s: keine", (rechtsform) => {
+    expect(hinterlegungFristen(kontext(rechtsform), [])).toEqual([]);
+  });
+
+  it.each(["gmbh", "ug"] as const)("%s: ein Jahr nach dem Stichtag (§ 325 Abs. 1a HGB), auch am Sonntag, erledigt mit dem Vermerk", (rechtsform) => {
+    // 31.12.2028 ist ein Sonntag; die Frist ist keine der Abgabenordnung und bleibt stehen
+    const c = { ...firma({ rechtsform }, "2025-03"), today: "2028-01-02" };
+    expect(termine(c, [2025])).toEqual([
+      ["hinterlegung-2025", "2026-12-31", "erledigt"],
+      ["hinterlegung-2026", "2027-12-31", "offen"],
+      ["hinterlegung-2027", "2028-12-31", "offen"],
+      ["hinterlegung-2028", "2029-12-31", "offen"],
+    ]);
+  });
+
+  it("Wirtschaftsjahr ab März: Stichtag und Frist am letzten Tag im Februar, auch im Schaltjahr", () => {
+    const c = { ...firma({ wirtschaftsjahrBeginn: 3 }, "2026-03"), today: "2027-03-01" };
+    expect(termine(c)).toEqual([["hinterlegung-2027", "2028-02-29", "offen"]]);
+  });
+
+  it("beginnt mit dem Jahr, in dem das erste Wirtschaftsjahr endet, oder mit der ersten Jahreserklärung aus Haben", () => {
+    const ids = (company: Partial<Kontext["company"]>) => hinterlegungFristen(firma(company), []).map((f) => f.id);
+    expect(ids({})[0]).toBe("hinterlegung-2024");
+    expect(ids({ wirtschaftsjahrBeginn: 10 })[0]).toBe("hinterlegung-2025");
+    expect(ids({ ersteJahreserklaerung: 2025 })[0]).toBe("hinterlegung-2025");
+    expect(ids({ wirtschaftsjahrBeginn: 10, ersteJahreserklaerung: 2024, foundedOn: "2024-10-01" })[0]).toBe("hinterlegung-2025");
+  });
+
+  it("nur im Fenster der Liste", () => {
+    expect(hinterlegungFristen({ ...firma({}), relevant: (datum) => datum <= "2026-12-31" }, []).map((f) => f.id)).toEqual([
+      "hinterlegung-2024",
+      "hinterlegung-2025",
+    ]);
+  });
 });
 
 describe("Einkommensteuer-Vorauszahlungen je Rechtsform", () => {
