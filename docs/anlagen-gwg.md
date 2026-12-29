@@ -45,6 +45,6 @@ Ist etwas in diesem Rahmen anders abgeschrieben, nennt Haben die betroffenen Ans
 
 - Anlagen, die du erst nach dem Jahr der Anschaffung aus einem anderen Programm übernommen hast,
 - stornierte Belege und was im Jahr der Anschaffung schon wieder abging (Rn. 10),
-- Belege, die im alten Programm schon bezahlt waren: Als Beleg übernimmt es nur [offene Posten](umzug.md#schritt-3-offene-posten-übernehmen).
+- Belege, die im alten Programm schon bezahlt waren: Als Beleg übernimmt es nur [offene Posten](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen).
 
 Ohne Vorsteuerabzug und ohne Beleg rechnet Haben für den Vergleich 19 % Umsatzsteuer aus den Anschaffungskosten heraus. Bei 7 % oder ohne Umsatzsteuer kann der Hinweis deshalb fehlen oder zu viel nennen.

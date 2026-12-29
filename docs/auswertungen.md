@@ -63,7 +63,7 @@ Außerdem: [Gesamtumsatz nach § 19 UStG](auswertungen-gesamtumsatz.md), [Jahres
 - die [Kostenstellenauswertung](buchhaltung-kostenstellen.md#kostenstellen-auswerten),
 - bei einer steuerbegünstigten GmbH oder UG Ertrag und Aufwand je [Sphäre](buchhaltung-sphaeren.md),
 - bei mehreren [Betrieben](buchhaltung-betriebe.md#ergebnis-je-betrieb) eines Einzelunternehmens das Ergebnis je Betrieb und gesamt, mit dem Schalter **Umsatzsteuer** auch Umsatzsteuer, Vorsteuer und Zahllast je Betrieb und für das Jahr die Zahlungen ans Finanzamt je Betrieb,
-- die [Liquiditätsvorschau](liquiditaet.md) und die [Vorprüfung](umsatzsteuer.md#vorprüfung) eines Monats.
+- die [Liquiditätsvorschau](liquiditaet.md) und die [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) eines Monats.
 
 ## Grenzen
 

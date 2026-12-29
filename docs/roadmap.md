@@ -24,6 +24,10 @@ Freiberuflern und kleinen GmbHs beim Buchen am meisten fehlt. Wünsche kommen al
 Kommentar, ob und wo es ins Board kommt, oder eine Rückfrage; was umgesetzt ist, steht im jeweiligen
 Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/releases).
 
+## Offen beim Lohn
+
+Der Dienstwagen als Sachbezug für den Gesellschafter-Geschäftsführer ([#2293](https://github.com/Speicherstadt/haben/issues/2293)) und die Werte für 2027, für die Lohnsteuer ([#2327](https://github.com/Speicherstadt/haben/issues/2327)) und die Minijob-Abgaben ([#2328](https://github.com/Speicherstadt/haben/issues/2328)).
+
 ## Bewusst nicht
 
 | Thema | Grund |
@@ -40,7 +44,7 @@ Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/re
 | Kundenportal | Bräuchte je Instanz eine öffentliche Oberfläche neben den Finanzdaten, mit Impressum und Datenschutz für jeden Betreiber, und bei der Annahme von Angeboten die Pflichten aus § 312j BGB. Rechnungen gehen per E-Mail mit PDF, E-Rechnung und GiroCode; ein fremdes Portal holt die PDFs über die [REST-API](api.md) ([#577](https://github.com/Speicherstadt/haben/issues/577)) |
 | Mehrere Firmen in einer Installation | Eine Instanz je Firma, Begründung unter [Mehrere Instanzen](installation.md#mehrere-instanzen) ([#66](https://github.com/Speicherstadt/haben/issues/66)) |
 | Vereine und gemeinnützige Körperschaften | Brauchen Sphären (ideeller Bereich, Vermögensverwaltung, Zweckbetrieb, wirtschaftlicher Geschäftsbetrieb), Zuwendungsbestätigungen, Anlage Gem und einen Vereinskontenrahmen wie SKR42 oder SKR49. Das planen wir nicht selbst; ausgeschlossen ist es nicht, wenn jemand mit Erfahrung in Vereinsbuchhaltung es umsetzen und dauerhaft betreuen will, nach einem gemeinsamen Entwurf, wie die Sphären ins Datenmodell passen ([#412](https://github.com/Speicherstadt/haben/issues/412), [#497](https://github.com/Speicherstadt/haben/issues/497)) |
-| Mehrere Geschäftsidentitäten mit eigenen Steuerdaten | Ein Unternehmer hat ein Unternehmen (§ 2 Abs. 1 Satz 2 UStG), auf der Rechnung steht sein vollständiger Name; Marken mit Logo, Kontakt und Zahlungskonto gibt es als [Markenprofile](beleggestaltung.md#markenprofile) ([#245](https://github.com/Speicherstadt/haben/issues/245)) |
+| Mehrere Geschäftsidentitäten mit eigenen Steuerdaten | Ein Unternehmer hat ein Unternehmen (§ 2 Abs. 1 Satz 2 UStG), auf der Rechnung steht sein vollständiger Name; Marken mit Logo, Kontakt und Zahlungskonto gibt es als [Markenprofile](beleggestaltung-marken.md#markenprofile) ([#245](https://github.com/Speicherstadt/haben/issues/245)) |
 | E-Mails als HTML mit Editor | Hoher Aufwand (Editor, Vorschau, sicheres HTML, Darstellung in vielen Mailprogrammen) bei wenig Nutzen. Textvorlagen je Art und Sprache mit Platzhaltern gibt es ([#115](https://github.com/Speicherstadt/haben/issues/115)), dazu eine feste [Signatur](einrichtung-email.md#signatur), auf Wunsch mit Logo ([#4021](https://github.com/Speicherstadt/haben/issues/4021)) |
 | Vorlagen mit HTML-Renderer | Ein Renderer wie WeasyPrint brächte Python in den Container und ein Risiko für PDF/A; auch kein eigener Renderer-Container und kein zweiter Dienst, der die PDFs von Typst nachbearbeitet (etwa Gotenberg für Briefpapier), denn zwei Wege zu PDF/A und ZUGFeRD wären doppelt zu prüfen und zu pflegen. Nachbearbeiten mit pdf-lib, wie beim Anhängen von `factur-x.xml` in `@speicherstadt/einvoice`, bleibt der eine Weg. Die Gestaltung läuft über die Typst-Vorlage, auch mit [eigenen Layouts](belegvorlagen.md) ([#113](https://github.com/Speicherstadt/haben/issues/113), [#1590](https://github.com/Speicherstadt/haben/issues/1590)) |
 | Eigenes lernendes Modell für Vorschläge | Vorschläge lernen ohne Modell aus allen früheren Zuordnungen ([Bank](bank-vorschlaege-ohne-rechnung.md), [Belege](belege-ki.md#vorschläge-aus-früheren-belegen), [#295](https://github.com/Speicherstadt/haben/issues/295)); ein Modell kostet Pflege ohne deutlichen Gewinn ([#107](https://github.com/Speicherstadt/haben/issues/107)) |
@@ -67,7 +71,7 @@ Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/re
 
 | Thema | Warum nicht | Was Haben stattdessen tut |
 | --- | --- | --- |
-| Meldungen an die Sozialversicherung, Beitragsnachweise, Erstattungsanträge | Nur aus systemgeprüften Programmen (§ 95b SGB IV, Prüfung durch die ITSG) | [Ausfüllliste](lohn.md#sv-meldeportal) für Minijobs zum Eintragen im SV-Meldeportal der ITSG |
+| Meldungen an die Sozialversicherung, Beitragsnachweise, Erstattungsanträge | Nur aus systemgeprüften Programmen (§ 95b SGB IV, Prüfung durch die ITSG) | [Ausfüllliste](lohn-sv.md#sv-meldeportal) für Minijobs zum Eintragen im SV-Meldeportal der ITSG |
 | Datenübermittlung zur Betriebsprüfung der Rentenversicherung (euBP) | Nur aus systemgeprüften Programmen (§ 28p Abs. 6a SGB IV mit § 95b SGB IV) | Lohnbüro oder systemgeprüftes Entgeltprogramm; die Buchungen über den DATEV-Export |
 | Eigenes Geschäftskonto | Banklizenz | Abruf bestehender Konten über Enable Banking oder FinTS |
 | DATEV-Online-Schnittstellen | Kostenpflichtige Partnerschaft mit DATEV | DATEV-Export (Buchungsstapel) |
@@ -78,8 +82,8 @@ Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/re
 
 | Thema | Was fehlt |
 | --- | --- |
-| Bescheide automatisch prüfen | Die Liste der Bescheidwertnummern, um festgesetzte Steuer und neue Vorauszahlungen aus den Bescheiddaten (ESB) zu lesen und mit der Erklärung zu vergleichen. Das Satzformat steht im ERiC-Entwicklerhandbuch (Kap. 15.4), die Liste (`Bescheidnr_*.zip`) laut Handbuch (Kap. 9.1) im ELSTER-Entwicklerbereich, nicht im Dokumentationspaket. Automatischer Abruf und Einspruchsfrist sind fertig ([Finanzamt](finanzamt.md#automatisch-abrufen)) |
-| Lohnsteuerbescheinigung ab 2026 über ERiC | Die Schnittstelle der LSTMitteilung (Verfahren ElsterKMV), die ab 2026 die Datenart LStB ablöst; sie steht nur auf esteuer.de, nicht im ERiC-Paket. Bis dahin übermittelst du im ELSTER-Portal und vermerkst die Übermittlung ([Lohn](lohn.md#lohnsteuerbescheinigung)) |
+| Bescheide automatisch prüfen | Die Liste der Bescheidwertnummern, um festgesetzte Steuer und neue Vorauszahlungen aus den Bescheiddaten (ESB) zu lesen und mit der Erklärung zu vergleichen. Das Satzformat steht im ERiC-Entwicklerhandbuch (Kap. 15.4), die Liste (`Bescheidnr_*.zip`) laut Handbuch (Kap. 9.1) im ELSTER-Entwicklerbereich, nicht im Dokumentationspaket. |
+| Lohnsteuerbescheinigung ab 2026 über ERiC | Die Schnittstelle der LSTMitteilung (Verfahren ElsterKMV), die ab 2026 die Datenart LStB ablöst; sie steht nur auf esteuer.de, nicht im ERiC-Paket. Bis dahin übermittelst du im ELSTER-Portal und vermerkst die Übermittlung ([Lohn](lohn-bescheinigung.md#lohnsteuerbescheinigung)) |
 
 Schemas und Feldlisten der Datenarten, die ERiC kennt, stehen in der **Jahresdokumentation** der Finanzverwaltung. Sie liegt ohne Anmeldung neben den ERiC-Paketen auf download.elster.de, als `ERiC-<Version>-Dokumentation.zip` im Ordner der Hauptversion (für 44.3.6.0: [`eric_44/ERiC-44.3.6.0-Dokumentation.zip`](https://download.elster.de/download/eric/eric_44/ERiC-44.3.6.0-Dokumentation.zip)).
 

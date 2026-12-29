@@ -40,7 +40,7 @@ Mit [Sphären](buchhaltung-sphaeren.md) ist eine KOST1 mit Sphäre Pflicht; ist 
 
 ### Nummer
 
-Trägt die Rechnung eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
+Trägt die Rechnung eine Nummer in deinem [Nummernformat](einrichtung-nummern.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
 
 Die Nummer bleibt, wie sie auf der Rechnung steht, auch mit `/` oder `\` (`RE-2026/0042`). In Dateinamen von Download, E-Mail-Anhang und Jahresarchiv wird daraus `-` (`RE-2026-0042`).
 
@@ -113,8 +113,8 @@ Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
 ### Nach einem Wechsel
 
-- **Zur [Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung):** Das Formular bietet § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zur-regelbesteuerung)); bei Steuerkategorie E schlägt Haben ihn dann vor.
-- **Zum [Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer):** Für eine Leistung aus einem Jahr davor bietet es alle Behandlungen außer § 19 an und schlägt die aus der E-Rechnung vor.
+- **Zur [Regelbesteuerung](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung):** Das Formular bietet § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zur-regelbesteuerung)); bei Steuerkategorie E schlägt Haben ihn dann vor.
+- **Zum [Kleinunternehmer](einrichtung-kleinunternehmer.md#wechsel-zum-kleinunternehmer):** Für eine Leistung aus einem Jahr davor bietet es alle Behandlungen außer § 19 an und schlägt die aus der E-Rechnung vor.
 
 ## Was nicht geht
 
@@ -131,6 +131,6 @@ Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im
 
 ## Übernommene Rechnungen aus dem Umzug
 
-Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)), erscheinen festgeschrieben mit ihrer bisherigen Nummer und dem Original-PDF; unter **Format** steht die Herkunft.
+Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen)), erscheinen festgeschrieben mit ihrer bisherigen Nummer und dem Original-PDF; unter **Format** steht die Herkunft.
 
-Gebucht werden sie gegen den Saldenvortrag statt als Erlös, auch Storno und Korrektur, siehe [Wie gebucht wird](umzug.md#wie-gebucht-wird).
+Gebucht werden sie gegen den Saldenvortrag statt als Erlös, auch Storno und Korrektur, siehe [Wie gebucht wird](umzug-buchung.md#wie-gebucht-wird).

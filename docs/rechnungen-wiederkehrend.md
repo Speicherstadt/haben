@@ -54,14 +54,14 @@ Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen.
 | Zahlungsart | Überweisung oder SEPA-Lastschrift ([Lastschrift](rechnungen-lastschrift.md#lastschrift)) |
 | Referenznummern | [Nummern](rechnungen-angaben.md#referenznummern), die jede Rechnung der Vorlage trägt |
 | Laufzeit und Kündigung | optional. Haben erinnert an den letzten Kündigungstag ([Vertragsfristen](fristen.md#vertragsfristen)). |
-| Markenprofil | nur mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile), siehe unten |
+| Markenprofil | nur mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile), siehe unten |
 
 - **Referenznummern:** Eine neue Vorlage beginnt mit Bestellung und Vertrag des Kunden; änderst du sie später am Kontakt, trag sie auch in der Vorlage ein.
 - **Markenprofil:** **wie beim Kunden** (ab Werk, auch bei Vorlagen aus der [REST-API](api.md#wiederkehrende-rechnungen)) nimmt bei jedem Termin das Profil am Kontakt, sonst gilt das gewählte.
 
 ## Kostenstellen
 
-Unter **Kostenstellen je Position** kannst du KOST1 und KOST2 für jede Position wählen. Hat das [Markenprofil](beleggestaltung.md#umsatz-je-marke) welche, gelten sie, solange **Wie Markenprofil** gewählt ist.
+Unter **Kostenstellen je Position** kannst du KOST1 und KOST2 für jede Position wählen. Hat das [Markenprofil](beleggestaltung-marken.md#umsatz-je-marke) welche, gelten sie, solange **Wie Markenprofil** gewählt ist.
 
 Neue Rechnungen übernehmen die Zuordnung aus der Vorlage. Beim Festschreiben geht sie mit der jeweiligen Position ins Journal und in den DATEV-Export. Änderungen an der Vorlage gelten für künftige Rechnungen.
 
@@ -113,14 +113,14 @@ Die Vorlage zeigt den Fehler.
 
 Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 
-Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
+Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk-vorlagen.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
 
 ## Vorlagen mit demselben Termin
 
 Fallen aktive Vorlagen desselben Kunden auf denselben Tag, entsteht eine Rechnung mit den Positionen aller. Dafür muss Folgendes gleich sein:
 
 - Zahlungsart, Zahlungsziel, E-Rechnung, Umsatzsteuer, Netto oder Brutto, [Referenznummern](rechnungen-angaben.md#referenznummern), Ansprechpartner und Markenprofil (**wie beim Kunden** und dasselbe fest gewählte Profil gelten als verschieden),
-- der Monat, in dem der Leistungszeitraum endet, ohne Zeitraum der des Rechnungsdatums. Bei Soll-Versteuerung bestimmt er, in welche Voranmeldung die ganze Rechnung gehört ([Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung)).
+- der Monat, in dem der Leistungszeitraum endet, ohne Zeitraum der des Rechnungsdatums. Bei Soll-Versteuerung bestimmt er, in welche Voranmeldung die ganze Rechnung gehört ([Leistungstag](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung)).
 
 Eine Monatsvorlage (**Laufender Zeitraum**) passt zu einer Jahresvorlage, deren Zeitraum im selben Monat endet, etwa mit **Bis zum Rechnungsmonat**, aber nicht zu einer, die ein Jahr im Voraus abrechnet.
 
@@ -148,6 +148,6 @@ PDF-Dateien hängst du an die gespeicherte Vorlage, in zwei Abschnitten unter de
 
 Holt Haben mehrere Termine nach, bekommt die nur einmaligen Anhänge der früheste. Löschst du diesen Entwurf, sind sie mit weg.
 
-An der Rechnung sind es dann gewöhnliche [Anhänge](rechnungen-versenden.md#zusätzliche-anhänge). Versendet Haben sie am Termin, gehen alle mit. Sind sie dafür zu groß (Microsoft 365: [2,5 MB](einrichtung-email.md#e-mail-über-microsoft-365)), scheitert der Versand; beim Versand von Hand kannst du Anhänge abwählen.
+An der Rechnung sind es dann gewöhnliche [Anhänge](rechnungen-versenden.md#zusätzliche-anhänge). Versendet Haben sie am Termin, gehen alle mit. Sind sie dafür zu groß (Microsoft 365: [2,5 MB](einrichtung-email-microsoft.md#e-mail-über-microsoft-365)), scheitert der Versand; beim Versand von Hand kannst du Anhänge abwählen.
 
 Erlaubt sind PDF-Dateien bis 20 MB, zusammen höchstens zehn je Vorlage. Entfernst du einen Anhang an der Vorlage, behalten ihn die schon erzeugten Rechnungen.

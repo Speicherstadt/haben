@@ -22,18 +22,28 @@ Unter **Einstellungen › Eigene Seiten** verlinkst du als Inhaber etwa dein Kun
 | In neuem Tab | Pfeil aus dem Kasten | Haben bleibt im bisherigen Tab offen. |
 | Im selben Tab | Kettenglieder | Du verlässt Haben. Mit **Zurück** im Browser kommst du wieder zu Haben. |
 
-Nur der Rahmen braucht die Erlaubnis zum Einbetten. Erreicht der Server die Seite bei der Prüfung nicht, etwa weil sie nur in deinem Netz läuft, probiere sie nach dem Speichern im Menü aus. Über **In neuem Tab öffnen** oben rechts gibst du einer eingebetteten Seite mehr Platz.
+Nur der Rahmen braucht die Erlaubnis zum Einbetten. Erreicht der Server die Seite bei der Prüfung nicht, etwa weil sie nur in deinem Netz läuft, probiere sie nach dem Speichern im Menü aus.
 
-Mit **Bearbeiten** änderst du alle vier Angaben. **Entfernen** löscht nur den Menüeintrag. Jede Änderung steht im Änderungsprotokoll. Beim [Instanzwechsel](einrichtung-echtbetrieb.md) gehen Position und Öffnen mit. Seiten aus älteren Dateien stehen wie bisher hinter der Navigation und öffnen im Rahmen oder im neuen Tab.
+Über **In neuem Tab öffnen** oben rechts gibst du einer eingebetteten Seite mehr Platz.
+
+Mit **Bearbeiten** änderst du alle vier Angaben. **Entfernen** löscht nur den Menüeintrag. Jede Änderung steht im Änderungsprotokoll. Beim [Instanzwechsel](einrichtung-echtbetrieb.md) gehen Position und Öffnen mit.
+
+Seiten aus älteren Dateien stehen wie bisher hinter der Navigation und öffnen im Rahmen oder im neuen Tab.
 
 ## Links des Betreibers
 
-[Links des Betreibers](installation-instanzen.md#links-des-betreibers) sehen auch alle eingeladenen Zugänge. An jeder Position stehen sie in der vorgegebenen Reihenfolge vor deinen eigenen Seiten. In den Einstellungen erkennst du sie an **Vom Betreiber vorgegeben**. Nur der Betreiber kann sie ändern oder entfernen. Diese Links gehören zur Instanz und fehlen deshalb im Export.
+[Links des Betreibers](installation-instanzen.md#links-des-betreibers) sehen auch alle eingeladenen Zugänge. An jeder Position stehen sie in der vorgegebenen Reihenfolge vor deinen eigenen Seiten.
+
+In den Einstellungen erkennst du sie an **Vom Betreiber vorgegeben**. Nur der Betreiber kann sie ändern oder entfernen. Diese Links gehören zur Instanz und fehlen deshalb im Export.
 
 ## Was die Seite können muss
 
-- **Eine eigene Adresse.** Nutze einen anderen Hostnamen als für Haben, etwa `n8n.example.de` neben `haben.example.de`. Haben lehnt die eigene Herkunft ab. Ein anderer Port ist zwar erlaubt, doch beim gleichen Hostnamen kann der Browser das Sitzungscookie von Haben auch an diesen Port senden.
-- **Einbetten erlauben** (nur für **In Haben**). Viele Seiten verbieten, dass eine andere Seite sie im Rahmen zeigt (`X-Frame-Options: DENY` oder `SAMEORIGIN`, oder `Content-Security-Policy: frame-ancestors` ohne die Adresse von Haben). Dann bleibt der Rahmen leer oder der Browser meldet, dass die Verbindung abgelehnt wurde. Abhilfe: die Seite mit diesem Header ausliefern, mit der Adresse deiner Haben-Instanz:
+- **Eine eigene Adresse.** Nutze einen anderen Hostnamen als für Haben, etwa `n8n.example.de` neben `haben.example.de`. Haben lehnt die eigene Herkunft ab.
+
+    Ein anderer Port ist zwar erlaubt, doch beim gleichen Hostnamen kann der Browser das Sitzungscookie von Haben auch an diesen Port senden.
+- **Einbetten erlauben** (nur für **In Haben**). Viele Seiten verbieten, dass eine andere Seite sie im Rahmen zeigt (`X-Frame-Options: DENY` oder `SAMEORIGIN`, oder `Content-Security-Policy: frame-ancestors` ohne die Adresse von Haben).
+
+    Dann bleibt der Rahmen leer oder der Browser meldet, dass die Verbindung abgelehnt wurde. Abhilfe: die Seite mit diesem Header ausliefern, mit der Adresse deiner Haben-Instanz:
 
     ```
     Content-Security-Policy: frame-ancestors https://haben.example.de
@@ -47,7 +57,9 @@ Mit **Bearbeiten** änderst du alle vier Angaben. **Entfernen** löscht nur den 
 
 Haben fügt dem Link kein Anmeldetoken hinzu. Rahmen und Links senden keinen Referrer. Die Seite kümmert sich selbst um ihre Anmeldung, etwa mit der Anmeldung von n8n oder einem Reverse-Proxy davor.
 
-Braucht die Seite Daten aus Haben, nutzt sie die [REST-API](api.md) mit einem eigenen API-Token. Das Token gehört auf den Server, also in den Workflow in n8n, nicht in das JavaScript der Seite: Was im Browser steht, kann jeder lesen, der die Seite öffnet. Für eine Bestellübersicht, die Rechnungen anlegt, reichen meist die Rechte „Kontakte lesen, anlegen und ändern“ und „Rechnungen lesen, Entwürfe anlegen, ändern und löschen“. Mit diesen Rechten bucht nichts und nichts wird festgeschrieben: Die Rechnung schreibst du in Haben fest.
+Braucht die Seite Daten aus Haben, nutzt sie die [REST-API](api.md) mit einem eigenen API-Token. Das Token gehört auf den Server, also in den Workflow in n8n, nicht in das JavaScript der Seite: Was im Browser steht, kann jeder lesen, der die Seite öffnet.
+
+Für eine Bestellübersicht, die Rechnungen anlegt, reichen meist die Rechte „Kontakte lesen, anlegen und ändern“ und „Rechnungen lesen, Entwürfe anlegen, ändern und löschen“. Mit diesen Rechten bucht nichts und nichts wird festgeschrieben: Die Rechnung schreibst du in Haben fest.
 
 ## Was die Seite im Rahmen darf
 

@@ -10,7 +10,7 @@ Mit einer Auftragsbestätigung hältst du fest, was dein Kunde bestellt hat. [Li
 
 ## Anlegen
 
-Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und ein gespeichertes PDF.
+Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung-nummern.md#nummernformat)), und ein gespeichertes PDF.
 
 Sie bucht nichts und erzeugt keine Rechnung. Eine festgeschriebene Auftragsbestätigung lässt sich weder ändern noch löschen.
 
@@ -65,7 +65,7 @@ Eine Integration legt solche Entwürfe über die [REST-API](api.md#rechnung-zur-
 - Mit Überschrift und Zwischensumme einer Position, die nicht auf den Entwurf kommt, verfährt Haben wie bei [Teilmengen](#positionen-und-teilmengen-bestätigen). Die Mengen änderst du im Entwurf.
 - Bei **Nur Geliefertes berechnen** ist der Leistungszeitraum das erste bis letzte Lieferdatum der Lieferungen, die noch auf keiner Rechnung stehen.
 
-    Bei [Soll-Versteuerung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung) zählt die ganze Rechnung im Monat des letzten Tags: Reichen die Lieferungen über mehrere Monate, kürze im Entwurf Mengen und Zeitraum auf einen Monat und wähle die Funktion für den Rest noch einmal.
+    Bei [Soll-Versteuerung](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung) zählt die ganze Rechnung im Monat des letzten Tags: Reichen die Lieferungen über mehrere Monate, kürze im Entwurf Mengen und Zeitraum auf einen Monat und wähle die Funktion für den Rest noch einmal.
 - Prüfe den Zeitraum im Entwurf, wenn eine andere Rechnung storniert oder über eine Menge korrigiert ist oder vor ihrem Lieferschein entstand: Welche Lieferung zu welcher Rechnung gehört, schließt Haben aus Datum, Menge und Reihenfolge.
 - Als **berechnet** zählt je Position, was auf Rechnungen zur Bestätigung oder [aus ihren Lieferscheinen](lieferscheine.md#rechnung-aus-lieferscheinen) steht, auch auf Entwürfen; stornierte zählen nicht, ihre Ersatzrechnung wieder. Mehr als bestätigt geht, mit einem Hinweis an der Bestätigung und im Entwurf unter der Position.
 

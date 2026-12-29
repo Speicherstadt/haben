@@ -38,8 +38,8 @@ Danach:
 Im Monat der Aufrechnung wirkt der verrechnete Anteil auch auf geparkte Steuer:
 
 - **Gutschrift mit Erstattet bereits Bezahltes:** Die Vorsteuer mindert sich (§ 17 Abs. 1 Satz 2 UStG, [Gutschrift für schon Bezahltes](belege-buchen.md#gutschrift-für-schon-bezahltes)).
-- **Rechnung mit Leistung nach dem Belegdatum:** Die Vorsteuer wird abziehbar ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)).
-- **§ 13b aus dem EU-Ausland mit Leistung nach dem Belegmonat:** Die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
+- **Rechnung mit Leistung nach dem Belegdatum:** Die Vorsteuer wird abziehbar ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)).
+- **§ 13b aus dem EU-Ausland mit Leistung nach dem Belegmonat:** Die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger)).
 
 ## Mit einer Aufladung verrechnen
 

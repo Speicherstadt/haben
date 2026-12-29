@@ -45,7 +45,7 @@ Gerechnet wird wie bei DATEV aus den Buchungen im Journal; eine Rechnung bzw. ei
 | Beleg, mit einer Aufladung verrechnet | Tag der Aufrechnung | Ausgabe und Vorsteuer wie bei einer Zahlung des Belegs; die Kategorie der Aufladung sinkt um den verrechneten Betrag ([Mit einer Aufladung verrechnen](belege-verrechnen.md#mit-einer-aufladung-verrechnen)) |
 | Bankumsatz „Darlehen“ | Buchungstag | Zinsen und Gebühren als „Schuldzinsen zur Finanzierung von Anlagevermögen“ bzw. „Übrige Schuldzinsen“; Auszahlung und Tilgung zählen nicht ([Darlehen](bank-darlehen.md)) |
 | Bankumsatz „Überzahlung eines Kunden“ oder „Rückzahlung einer Überzahlung“ | Buchungstag | zählt nicht ([Überzahlung eines Kunden](bank-ueberzahlung.md#überzahlung-eines-kunden)) |
-| Bankumsatz „Lohn/Gehalt an Mitarbeiter“, „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ oder „SV-Beiträge an Krankenkasse oder Minijob-Zentrale“ | Buchungstag | Löhne und Gehälter einschließlich Lohnsteuer und Sozialversicherung; eine Rückzahlung mindert sie ([Lohn](lohn.md#buchung)) |
+| Bankumsatz „Lohn/Gehalt an Mitarbeiter“, „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ oder „SV-Beiträge an Krankenkasse oder Minijob-Zentrale“ | Buchungstag | Löhne und Gehälter einschließlich Lohnsteuer und Sozialversicherung; eine Rückzahlung mindert sie ([Lohn](lohn-buchung.md#buchung)) |
 
 ### Kursdifferenz, Nachlass, Darlehen
 
@@ -94,7 +94,7 @@ Nicht als Einnahme oder Ausgabe zählen bei GmbH und UG:
 - Belege, die noch nicht gebucht sind, und über die Bank zu zahlende Belege ohne zugeordnete Zahlung (die stehen unter „Offene Verbindlichkeiten“).
 - Privatentnahmen und -einlagen sowie Geldtransit zwischen eigenen Konten. Sie sind nicht betrieblich. Ausnahmen sind die Sachentnahme und die private Nutzung von Firmenwagen: Sie zählen als Einnahme (§ 6 Abs. 1 Nr. 4 EStG).
 - Rechnungsentwürfe und Rechnungen ohne Zahlungseingang.
-- [Umbuchungen der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) über 1789 bzw. 3840, der Saldenvortrag und die Anrechnung der Sondervorauszahlung. Sie gleichen nur Bestände aus.
+- [Umbuchungen der Steuerkonten im Abschluss](umsatzsteuer-rundung.md#umbuchung-der-steuerkonten-im-abschluss) über 1789 bzw. 3840, der Saldenvortrag und die Anrechnung der Sondervorauszahlung. Sie gleichen nur Bestände aus.
 
 ## Bruttomethode
 

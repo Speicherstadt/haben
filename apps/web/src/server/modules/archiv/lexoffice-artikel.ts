@@ -5,7 +5,7 @@ import { listUnits } from "../stammdaten/index.ts";
 import { storeSourceArticle } from "./umzug-artikel.ts";
 import { progressMessage, storableText } from "./umzug-gemeinsam.ts";
 
-/* Artikel aus Lexware Office (#1910, docs/lexoffice.md) in den Artikelkatalog, verknüpft über die ID aus Lexware */
+/* Artikel aus Lexware Office (#1910, docs/lexoffice-api.md) in den Artikelkatalog, verknüpft über die ID aus Lexware */
 
 function isFatal(error: unknown, signal: AbortSignal): boolean {
   if (error instanceof LexofficeApiError && error.status === 401) return true;

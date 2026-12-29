@@ -15,7 +15,7 @@ description: >-
 | Abgegebene Voranmeldungen | Fälligkeit wie unter [Offene Posten](auswertungen-offene-posten.md#offene-posten) | Zahllast fest, Erstattung erwartet |
 | Aktive [Dauerbelege](belege-dauerbelege.md) mit Zahlung „Bank“ | jeder Termin ab dem nächsten, plus Zahlungsziel | erwartet |
 | Aktive [wiederkehrende Rechnungen](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen) | jeder Termin ab dem nächsten, plus Zahlungsziel, mit [Zahlungsverhalten](liquiditaet-szenarien.md#zahlungsverhalten) der erwartete Zahltag | erwartet |
-| Umsatzsteuer der noch nicht abgegebenen Zeiträume | [Fälligkeit](umsatzsteuer.md#fälligkeit) des Zeitraums | geschätzt |
+| Umsatzsteuer der noch nicht abgegebenen Zeiträume | [Fälligkeit](umsatzsteuer-abgeben.md#fälligkeit) des Zeitraums | geschätzt |
 | Sondervorauszahlung bei Dauerfrist und monatlicher Abgabe | Termin wie unter [Fristen](fristen.md#welche-fristen), unabhängig vom eingestellten Beginn | angemeldet fest, sonst geschätzt wie im Vorjahr |
 | Vorauszahlungen zu Einkommensteuer, Soli und Kirchensteuer | wie unter [Fristen](fristen.md#welche-fristen) | wie zuletzt gezahlt erwartet |
 | Vorauszahlungen zu Körperschaftsteuer und Soli | 10. März, Juni, September, Dezember (§ 31 Abs. 1 KStG) | wie zuletzt gezahlt erwartet |
@@ -23,8 +23,8 @@ description: >-
 | Nachzahlung oder Erstattung der beiden Vorjahre: Umsatzsteuer, bei GmbH und UG auch Körperschaftsteuer mit Soli und Gewerbesteuer | siehe [Nachzahlung](liquiditaet-nachzahlung.md#nachzahlung-der-vorjahre) | Umsatzsteuer nach der Abgabe fest, Erstattung erwartet; Körperschaftsteuer nach dem Bescheid erwartet; sonst geschätzt |
 | Raten der [Darlehen](bank-darlehen.md) | im Rhythmus der letzten Raten | wie zuletzt gezahlt erwartet, nach nur einer Rate geschätzt |
 | Auszahlung der [Löhne](lohn.md), je Zahltag eine Summe ohne Namen | Zahltag der Abrechnung, sonst wie bei den letzten Läufen | festgeschrieben fest, Entwurf und aus den Stammdaten gerechnet erwartet, fortgeschrieben geschätzt |
-| Lohnsteuer mit Soli und Kirchensteuer, je [Anmeldungszeitraum](lohn.md#anmeldungszeitraum) eine Summe | Frist der Lohnsteuer-Anmeldung | wie die Löhne |
-| Beiträge zur Sozialversicherung, je Monat und Einzugsstelle eine Summe | drittletzter Bankarbeitstag des Monats, wie im [SV-Meldeportal](lohn.md#beitragsnachweis) | wie die Löhne |
+| Lohnsteuer mit Soli und Kirchensteuer, je [Anmeldungszeitraum](lohn-steueranmeldung.md#anmeldungszeitraum) eine Summe | Frist der Lohnsteuer-Anmeldung | wie die Löhne |
+| Beiträge zur Sozialversicherung, je Monat und Einzugsstelle eine Summe | drittletzter Bankarbeitstag des Monats, wie im [SV-Meldeportal](lohn-sv.md#beitragsnachweis) | wie die Löhne |
 | Eigene [Planposten](liquiditaet-planposten.md#planposten), etwa Privatentnahmen oder eine Anschaffung | die eingetragenen Tage, auch am Wochenende | wählst du selbst |
 | [Rest des Plans](liquiditaet-planrest.md#rest-des-plans) je Kostenart, wenn es für das Jahr einen gibt | letzter Werktag des Monats | geschätzt |
 

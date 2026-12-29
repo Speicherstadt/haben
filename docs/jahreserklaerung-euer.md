@@ -35,7 +35,7 @@ Summen und Gewinn können von den Auswertungen abweichen, etwa um die ausgeschlo
 | Bewirtung von Geschäftspartnern | Bewirtungsaufwendungen: 70 % „abziehbar“, 30 % „nicht abziehbar“. Die Vorsteuer bleibt voll abziehbar. |
 | Wareneinkauf (Handelsware), Bezugsnebenkosten, Zölle und Einfuhrabgaben | Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten |
 | Fremdleistungen | Bezogene Fremdleistungen |
-| Lohn, Lohnsteuer und SV-Beiträge aus dem Bankabgleich ([Lohn](lohn.md#buchung)) | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge). Lohnzahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis (§ 11 Abs. 2 Satz 2 EStG) |
+| Lohn, Lohnsteuer und SV-Beiträge aus dem Bankabgleich ([Lohn](lohn-buchung.md#buchung)) | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge). Lohnzahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis (§ 11 Abs. 2 Satz 2 EStG) |
 | Kontoführung und Gebühren, Sonstiger Aufwand, Sonstiger Betriebsbedarf, Entsorgung | Übrige Betriebsausgaben |
 | Miete für Geschäftsräume | Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke (Kz 150) |
 | Arbeitszimmer (Belege und [Jahrespauschale](pauschalen-arbeitszimmer.md#arbeitszimmer-jahrespauschale)) | Aufwendungen für ein häusliches Arbeitszimmer (Kz E6003101). Belege neben der Jahrespauschale: Spalte „nicht abziehbar“ (Kz 162, E6005102), mindern den Gewinn nicht |

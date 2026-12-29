@@ -10,7 +10,7 @@ So prüfst du eine [Rechnung](rechnungen.md), bevor du sie festschreibst: in der
 
 ## Vorschau
 
-**Vorschau** im Kopf des Editors zeigt die Rechnung so, wie sie gerade im Formular steht, aus derselben Vorlage wie das PDF, mit dem Layout der Belegart ([eigene Layouts](belegvorlagen.md#hochladen-und-zuordnen)).
+**Vorschau** im Kopf des Editors zeigt die Rechnung so, wie sie gerade im Formular steht, aus derselben Vorlage wie das PDF, mit dem Layout der Belegart ([eigene Layouts](belegvorlagen-hochladen.md#hochladen-und-zuordnen)).
 
 Statt der QR-Codes stehen Platzhalter, damit niemand eine Vorschau bezahlt. **Schließen** oder Esc bringt dich an dieselbe Stelle im Formular zurück.
 
@@ -21,7 +21,7 @@ Statt der QR-Codes stehen Platzhalter, damit niemand eine Vorschau bezahlt. **Sc
 - **Langsamer Server:** Setzt dein Server das Blatt langsam, erscheint **Aktualisieren**, und das Blatt wird nur auf Klick neu gesetzt.
 - **Gestaltung** (Zahnrad) zeigt Layout, Farbe, Schrift, Logo und weitere Optionen neben dem Blatt. Gespeichert wird erst mit **Gestaltung speichern**; schließt du die Vorschau vorher, gehen die Änderungen verloren.
 
-    Die Gestaltung gilt dann für alles, was ab jetzt erzeugt wird, festgeschriebene PDFs bleiben. Dasselbe stellst du unter [Einstellungen › Beleggestaltung](beleggestaltung.md#logo-und-blatt) ein.
+    Die Gestaltung gilt dann für alles, was ab jetzt erzeugt wird, festgeschriebene PDFs bleiben. Dasselbe stellst du unter [Einstellungen › Beleggestaltung](beleggestaltung-logo.md#logo-und-blatt) ein.
 
 ## Entwurf als PDF
 

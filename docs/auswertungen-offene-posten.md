@@ -15,9 +15,9 @@ Die drei Tabellen am Ende der [Auswertungen](auswertungen.md) zeigen den Stand v
 
     Eine Korrektur erscheint mit negativem offenem Betrag, ebenso eine Stornorechnung, solange die Zahlung auf die stornierte Rechnung noch nicht erstattet ist. Bei einer [Ratenzahlung](rechnungen-raten.md#ratenzahlung) steht jede offene Rate für sich mit ihrem Termin.
 - **Offene Verbindlichkeiten:** gebuchte Belege mit Zahlung „Bank“, abzüglich zugeordneter Zahlungen. Ohne Fälligkeitsdatum gilt das Belegdatum.
-- **Umsatzsteuer gegenüber dem Finanzamt:** Zahllast (positiv) und Erstattung (negativ) jeder abgegebenen Voranmeldung, abzüglich der zugeordneten Zahlungen; eine berichtigte Anmeldung als eigene Zeile über die Differenz ([Zahlung an das Finanzamt](umsatzsteuer.md#zahlung-an-das-finanzamt)).
+- **Umsatzsteuer gegenüber dem Finanzamt:** Zahllast (positiv) und Erstattung (negativ) jeder abgegebenen Voranmeldung, abzüglich der zugeordneten Zahlungen; eine berichtigte Anmeldung als eigene Zeile über die Differenz ([Zahlung an das Finanzamt](umsatzsteuer-zahlung.md#zahlung-an-das-finanzamt)).
 
-    Bei [außerhalb von Haben bezahlten Anmeldungen](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt) gilt das ab der ersten zugeordneten Zahlung mit Bezug.
+    Bei [außerhalb von Haben bezahlten Anmeldungen](umsatzsteuer-zahlung.md#schon-außerhalb-von-haben-bezahlt) gilt das ab der ersten zugeordneten Zahlung mit Bezug.
 
 Posten aus früheren Jahren stehen als Zeile über der Liste, die Spalte **Jahr** kennzeichnet sie. Eine Erstattung des Finanzamts ist nie überfällig; sie steht als „Erstattung erwartet“.
 

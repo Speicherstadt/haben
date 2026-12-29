@@ -22,7 +22,7 @@ Der Hinweis ist eine Prüfhilfe, denn die PLZ kann fehlen oder falsch sein:
 
 - Er stellt keine gewählte Behandlung um und sperrt allein keine Festschreibung.
 - Eine Ausfuhr oder Drittlandleistung wählst du bei diesen Anschriften selbst; die übrigen Voraussetzungen und Nachweise bleiben nötig. Neue Shop-Entwürfe schlagen Drittland vor. Prüfe vorher, ob das tatsächliche Lieferziel oder der Leistungsort im Gemeinschaftsgebiet liegt.
-- Voranmeldung und ZM folgen der gewählten Behandlung: Ausfuhren in Kz 43, Drittlandleistungen in Kz 45 ohne ZM, innergemeinschaftliche Lieferungen in Kz 41 und Reverse Charge in Kz 21 mit [ZM](umsatzsteuer.md#zusammenfassende-meldung). Festgeschriebene Belege und gesendete Meldungen behalten ihren Stand.
+- Voranmeldung und ZM folgen der gewählten Behandlung: Ausfuhren in Kz 43, Drittlandleistungen in Kz 45 ohne ZM, innergemeinschaftliche Lieferungen in Kz 41 und Reverse Charge in Kz 21 mit [ZM](umsatzsteuer-zm.md#zusammenfassende-meldung). Festgeschriebene Belege und gesendete Meldungen behalten ihren Stand.
 
 ## Sondergebiet ausdrücklich angeben
 

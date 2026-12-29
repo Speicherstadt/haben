@@ -19,7 +19,7 @@ Im Einzelunternehmen und in der GbR erfasst du es unter **Anlagen › Gemietete 
 | Leasing bis | Leer, solange du es nutzt; wie die anderen Tage bis zum 31.12.2100 |
 | In Haben ab | Leer, wenn Haben ab **Leasing ab** rechnen soll. Lief das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher selbst als [freie Buchung](buchhaltung-manuell.md) gebucht: der Monatserste, ab dem Haben rechnet. Ohne das Feld verlangt Haben beim Buchen erst die Jahre davor, und von Hand Gebuchtes zählt doppelt. Der Satz bleibt nach **Leasing ab**. |
 | Bruttolistenpreis, Antrieb, Satz je Monat | Wie beim [Firmenwagen](anlagen-firmenwagen.md#private-nutzung-von-firmenwagen). Bei Miete und Leasing nennt der Hinweis am Satz nur die Bedingung für Plug-in-Hybride. |
-| Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus Raten und laufenden Kosten voll ziehst (UStAE 15.23 Abs. 7 Satz 4). Teilst du sie nach der Nutzung auf, fällt keine Umsatzsteuer an: dann aus (Satz 3). Als Kleinunternehmer gilt die Wahl für Monate mit [Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung). |
+| Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus Raten und laufenden Kosten voll ziehst (UStAE 15.23 Abs. 7 Satz 4). Teilst du sie nach der Nutzung auf, fällt keine Umsatzsteuer an: dann aus (Satz 3). Als Kleinunternehmer gilt die Wahl für Monate mit [Regelbesteuerung](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung). |
 
 ## So wird gerechnet und gebucht
 

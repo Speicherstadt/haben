@@ -46,10 +46,10 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 | Pfad | Inhalt |
 | --- | --- |
 | `lexoffice/belege/` | Original-PDFs, E-Rechnungs-XML und Anhänge der Lexoffice-Belege des Jahres |
-| `lexoffice/belege.csv` | Je Beleg Art, Richtung, Nummer, Kontakt, Beträge, Status, Zahlungsdatum, Steuersätze und Kategorien als JSON, Dateien mit SHA-256, Lexoffice-ID, [Dateistand](umzug.md#dateistand) und bei sevDesk die Tags |
+| `lexoffice/belege.csv` | Je Beleg Art, Richtung, Nummer, Kontakt, Beträge, Status, Zahlungsdatum, Steuersätze und Kategorien als JSON, Dateien mit SHA-256, Lexoffice-ID, [Dateistand](umzug-abruf.md#dateistand) und bei sevDesk die Tags |
 | `lexoffice/dateistand.csv` | Verlauf des Dateistands von Belegen aus sevDesk, aus dem Accountable-Stapel und aus Lexoffice: fehlende Datei, fehlgeschlagener Abruf, fehlender Anhang, Bestätigung ohne Datei mit Benutzer-ID, Rücknahme einer Bestätigung, nachgeladene Datei |
 | `lexoffice/zahlungen.csv` | Einzelzahlungen zu sevDesk-Vorgängen nach Zahlungsdatum: Belegnummer, Betrag, Konto, Umsatz- und Zuordnungs-ID der Quelle; auch später aufgehobene. Welche gelten, nennt `zahlungsstand.csv` |
-| `lexoffice/zahlungsstand.csv` | Zahlungsstände zu sevDesk-Belegen des Jahres, die ein späterer Abruf [nachgetragen](sevdesk.md#zahlungen) hat: Zeitpunkt, Status, offener Betrag, Zahldatum und die Zuordnungs-IDs der Zahlungen, die dazu gehören. `belege.csv` nennt den jüngsten Stand |
+| `lexoffice/zahlungsstand.csv` | Zahlungsstände zu sevDesk-Belegen des Jahres, die ein späterer Abruf [nachgetragen](sevdesk-zahlungen.md#zahlungen) hat: Zeitpunkt, Status, offener Betrag, Zahldatum und die Zuordnungs-IDs der Zahlungen, die dazu gehören. `belege.csv` nennt den jüngsten Stand |
 | `lexoffice/bankumsaetze.csv` | Bankumsätze aus sevDesk nach Konto und Buchungstag, auch ohne Zuordnung, mit Wertstellung, Gebühr, Status und Umbuchung; ohne die Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in Haben für dasselbe Konto abdeckt |
 | `lexoffice/datev-buchungen.csv` | Die Zeilen des DATEV-Buchungsstapels mit Datei und Zeilennummer im Original |
 | `lexoffice/originale/<Art>/` | Die unveränderten Originalexporte des Jahres: `datev`, `idea`, `elster`, `kontoauszug`, `storebericht` (Finanzberichte von Google Play und App Store), `sonstiges` |
@@ -58,10 +58,10 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 
 Aus sevDesk liegen unter `sevdesk/` außerdem:
 
-- die [Auftragsdokumente](sevdesk.md#angebote-auftragsbestätigungen-und-lieferscheine): `auftraege.csv` mit Spalte „Tags“ und `auftraege/`,
-- die [Mahnungen](sevdesk.md#mahnungen) (`mahnungen.csv`) und die [übermittelten Voranmeldungen](sevdesk.md#übermittelte-voranmeldungen) (`voranmeldungen.csv`),
-- der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und beim Export die Kontaktfelder, die Haben nur archiviert, samt den eigenen (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk.md#tags-kontaktfelder-und-verlauf),
-- die [versendeten E-Mails](sevdesk.md#versendete-e-mails) des Jahres (`emails.csv`),
-- die Zeiten des Jahres (`zeiten.csv`) und die Textvorlagen (`textvorlagen.csv`), siehe [Dateiablage, Zeiten und Textvorlagen](sevdesk.md#dateiablage-zeiten-und-textvorlagen).
+- die [Auftragsdokumente](sevdesk-vorlagen.md#angebote-auftragsbestätigungen-und-lieferscheine): `auftraege.csv` mit Spalte „Tags“ und `auftraege/`,
+- die [Mahnungen](sevdesk-vorlagen.md#mahnungen) (`mahnungen.csv`) und die [übermittelten Voranmeldungen](sevdesk-vorlagen.md#übermittelte-voranmeldungen) (`voranmeldungen.csv`),
+- der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und beim Export die Kontaktfelder, die Haben nur archiviert, samt den eigenen (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk-weiteres.md#tags-kontaktfelder-und-verlauf),
+- die [versendeten E-Mails](sevdesk-weiteres.md#versendete-e-mails) des Jahres (`emails.csv`),
+- die Zeiten des Jahres (`zeiten.csv`) und die Textvorlagen (`textvorlagen.csv`), siehe [Dateiablage, Zeiten und Textvorlagen](sevdesk-weiteres.md#dateiablage-zeiten-und-textvorlagen).
 
 Die Dateiablage liegt unter `lexoffice/originale/sonstiges/`.

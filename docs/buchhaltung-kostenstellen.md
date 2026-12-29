@@ -53,7 +53,7 @@ Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je 
 - **Filter:** **KOST1** und **KOST2** gelten gemeinsam, jeweils auch als **Ohne Kostenstelle**. Sobald einer gesetzt ist, stehen darunter die zugehörigen Buchungen.
 - **Zeitraum:** Jahr, Monat, **Alle Zeiträume** oder **Von–bis**.
 - **Herunterladen:** **CSV** (im [Format der Exporte](exporte-inhalt.md#csv-format)) und **PDF** enthalten die gezeigte Auswahl mit den Summen und allen ihren Buchungen.
-- **Markenprofil:** Hat es Kostenstellen, siehst du hier den [Umsatz je Marke](beleggestaltung.md#umsatz-je-marke).
+- **Markenprofil:** Hat es Kostenstellen, siehst du hier den [Umsatz je Marke](beleggestaltung-marken.md#umsatz-je-marke).
 
 Das **Ergebnis** ist die Differenz zwischen Ertrag und Aufwand beziehungsweise zwischen Einnahmen und Ausgaben.
 

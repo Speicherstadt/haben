@@ -17,7 +17,7 @@ Haben bucht nach SKR03 oder SKR04. Die Aufwandskonten stehen unter [Aufwandskont
 Ein Wechsel zum Jahreswechsel gilt nur für künftige Buchungen. Ein noch offenes Zwischenkonto zieht nicht mit:
 
 - SKR03 1548 bzw. SKR04 1434 einer [Gutschrift „erstattet bereits Bezahltes“](belege-buchen.md#gutschrift-für-schon-bezahltes),
-- oder einer Vorsteuer, deren Umbuchung auf ihren Tag im neuen Jahr wartet ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), bei § 13b auch SKR03 1725 / SKR04 3865.
+- oder einer Vorsteuer, deren Umbuchung auf ihren Tag im neuen Jahr wartet ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)), bei § 13b auch SKR03 1725 / SKR04 3865.
 
 Der Altsaldo bleibt im alten Rahmen stehen. Die Umbuchung bucht im neuen Rahmen (bei der Vorsteuer etwa 1406 an 1434, bei der Gutschrift 1434 an 1406). Sie findet den geparkten Betrag trotzdem und bucht ihn nicht ein zweites Mal um.
 
@@ -112,7 +112,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Umsatzsteuer aus innergemeinschaftlichem Erwerb 19 % / 7 % | 1774 / 1772 | 3804 / 3802 |
 | Abziehbare Vorsteuer aus innergemeinschaftlichem Erwerb 19 % / 7 % | 1574 / 1572 | 1404 / 1402 |
 | Umsatzsteuer-Vorauszahlungen | 1780 | 3820 |
-| Sondervorauszahlung bei [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) (Umsatzsteuer-Vorauszahlung 1/11) | 1781 | 3830 |
+| Sondervorauszahlung bei [Dauerfristverlängerung](umsatzsteuer-dauerfrist.md#dauerfristverlängerung) (Umsatzsteuer-Vorauszahlung 1/11) | 1781 | 3830 |
 | Umsatzsteuerverbindlichkeiten Vorjahr bzw. frühere Jahre ([Steuerzahlungen](bank-steuern-darlehen.md)) | 1790 bzw. 1791 | 3841 bzw. 3845 |
 | Privatentnahmen | 1800 | 2100 |
 | Privatsteuern (Einkommen-, Kirchensteuer, Soli des Inhabers vom Geschäftskonto) | 1810 | 2150 |
@@ -146,7 +146,7 @@ Kleinunternehmererlöse bis zum Buchungsjahr 2024 stehen auf 8195 bzw. 4185 ([Ne
 
 ### Bei GmbH und UG
 
-In einer GmbH oder UG (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)) bucht Haben auf das Gesellschafter-Verrechnungskonto, überall wo im Einzelunternehmen Privateinlage oder Privatentnahme stünde:
+In einer GmbH oder UG (siehe [Rechtsform](einrichtung-rechtsform.md#rechtsform-einzelunternehmen-ek-gbr-gmbh-oder-ug)) bucht Haben auf das Gesellschafter-Verrechnungskonto, überall wo im Einzelunternehmen Privateinlage oder Privatentnahme stünde:
 
 - beim vom Gesellschafter ausgelegten Beleg,
 - bei Bankumsätzen „Gesellschafter (Verrechnungskonto)“,

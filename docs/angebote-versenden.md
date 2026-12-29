@@ -15,8 +15,8 @@ So wird aus dem Entwurf eines [Angebots](angebote.md) ein Beleg, den dein Kunde 
 
 **Festschreiben** vergibt die Nummer und erzeugt das PDF:
 
-- Angebote haben einen eigenen Nummernkreis, ab Werk `AN-2026-001` ([Nummernformat](einrichtung.md#nummernformat)).
-- Das PDF hat dasselbe Layout wie die Rechnung, mit dem Satz „Dieses Angebot gilt bis zum …“ oder deinem eigenen aus den [Firmendaten](einrichtung.md#firmendaten). Eine E-Rechnung gibt es für Angebote nicht.
+- Angebote haben einen eigenen Nummernkreis, ab Werk `AN-2026-001` ([Nummernformat](einrichtung-nummern.md#nummernformat)).
+- Das PDF hat dasselbe Layout wie die Rechnung, mit dem Satz „Dieses Angebot gilt bis zum …“ oder deinem eigenen aus den [Firmendaten](einrichtung-firmendaten.md#firmendaten). Eine E-Rechnung gibt es für Angebote nicht.
 - Gebucht wird nichts: Ein Angebot ist kein Geschäftsvorfall.
 - Steuernummer und USt-IdNr. dürfen noch fehlen, siehe [Angebot ohne eigene USt-IdNr.](#angebot-ohne-eigene-ust-idnr).
 
@@ -29,7 +29,7 @@ Er übernimmt alles außer Datum, „Gültig bis“ und Leistungszeitraum: Das D
 Hast du gerade gegründet und wartest noch auf Steuernummer oder USt-IdNr., kannst du Angebote trotzdem festschreiben. Das gilt auch bei Reverse Charge, innergemeinschaftlicher Lieferung und Ausfuhr. Im Entwurf steht dann oben ein Hinweis; im Fuß des PDF fehlt die Nummer.
 
 - Ist die Nummer beantragt, schreib das in den Fußtext, etwa „USt-IdNr. ist beantragt und wird nachgereicht“. Für mehrere Angebote lohnt sich ein [Textbaustein](rechnungen-texte.md#textbausteine).
-- Die **Rechnung** aus dem Angebot braucht Steuernummer oder USt-IdNr. in den [Firmendaten](einrichtung.md#firmendaten), bei Reverse Charge, innergemeinschaftlicher Lieferung und Ausfuhr die USt-IdNr.
+- Die **Rechnung** aus dem Angebot braucht Steuernummer oder USt-IdNr. in den [Firmendaten](einrichtung-firmendaten.md#firmendaten), bei Reverse Charge, innergemeinschaftlicher Lieferung und Ausfuhr die USt-IdNr.
 
     Auch die Auftragsbestätigung braucht Steuernummer oder USt-IdNr.; sie nennt dann die inzwischen eingetragenen Nummern, übernimmt aber den Fußtext des Angebots.
 - Die USt-IdNr. des Kunden bleibt bei Reverse Charge und innergemeinschaftlicher Lieferung auch im Angebot Pflicht.
@@ -64,7 +64,7 @@ Wo der Browser es kann, gibst du ein festgeschriebenes Angebot mit [**Teilen**](
 
 ### Nachfassen
 
-Ab sieben Tagen vor „Gültig bis“ ([einstellbar](einrichtung.md#ablaufende-angebote)) steht ein offenes Angebot auf der [Übersicht](einrichtung.md#die-übersicht) unter **Zu erledigen**, mehrere als ein Eintrag.
+Ab sieben Tagen vor „Gültig bis“ ([einstellbar](einrichtung-vorgaben.md#ablaufende-angebote)) steht ein offenes Angebot auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) unter **Zu erledigen**, mehrere als ein Eintrag.
 
 **Nachfassen** am Angebot öffnet das Versandformular mit der Vorlage **Angebot nachfassen** ([ändern](rechnungen-versenden.md#per-e-mail-versenden)). PDF und angehakte [Anhänge](angebote-positionen.md#anhänge) gehen noch einmal mit. Von selbst fasst Haben nicht nach.
 

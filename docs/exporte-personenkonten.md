@@ -13,7 +13,7 @@ Mit **DATEV-Personenkonten** unter **Einstellungen › Export › DATEV-Export**
 
 ## Nummern und Konten
 
-- **Nummern:** am Kontakt unter **Weitere Angaben**, Felder **DATEV-Debitor** und **DATEV-Kreditor** ([Kontakte](kontakte-felder.md#datev-nummer-vergeben)), oder aus dem [CSV-Import](csv-import.md#kontakte).
+- **Nummern:** am Kontakt unter **Weitere Angaben**, Felder **DATEV-Debitor** und **DATEV-Kreditor** ([Kontakte](kontakte-felder.md#datev-nummer-vergeben)), oder aus dem [CSV-Import](csv-import-kontakte.md#kontakte).
 - **Bereiche:** Debitoren 10000 bis 69999, Kreditoren 70000 bis 99999 ([DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) bzw. [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf) 2026, jeweils S. 36).
 - **Welches Konto:** Eine Rechnung und alles dazu (Zahlung, Skonto, Forderungsausfall, Storno, Korrektur, Bareinnahme) geht auf den Debitor des Kunden; ein Beleg und seine Zahlungen, Erstattungen und Skonti auf den Kreditor des Lieferanten aus den Kontakten.
 - **Summen:** Die Summe der Debitoren ist der Saldo von 1400 bzw. 1200, die der Kreditoren der von 1600 bzw. 3300, jeweils zuzüglich der Personenkonten, auf die ein [Belegimport](belegimport.md#zahlungen-journal-und-eür) direkt bucht.
@@ -60,7 +60,7 @@ Ein Beleg ohne Lieferanten aus den Kontakten, etwa ein Parkschein, hat keinen Kr
 
 ## Eröffnung und Steuerberatung
 
-Eröffnungsbuchungen mit Restsalden aus der Vorgänger-Buchhaltung, etwa die [Eröffnung aus einem DATEV-Stapel](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug), und [übernommene offene Posten](umzug.md#schritt-3-offene-posten-übernehmen) ohne eigene Buchung bleiben mit ihren Zahlungen auf den Sammelkonten.
+Eröffnungsbuchungen mit Restsalden aus der Vorgänger-Buchhaltung, etwa die [Eröffnung aus einem DATEV-Stapel](umzug-gmbh.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug), und [übernommene offene Posten](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen) ohne eigene Buchung bleiben mit ihren Zahlungen auf den Sammelkonten.
 
 Der [Zugang der Steuerberatung](steuerberatung.md) lädt den Stapel, solange alle Nummern darin schon festgeschrieben sind. Braucht er eine neue, lehnt der Export ab und nennt die Kontakte; lade ihn dann einmal selbst herunter.
 

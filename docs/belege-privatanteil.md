@@ -7,7 +7,7 @@ description: >-
 
 # Privatanteil
 
-Den Privatanteil gibt es im Einzelunternehmen und in der GbR; bei einer GmbH oder UG fehlt er (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)). Wird etwas auch privat genutzt, etwa der Handy- oder Internetvertrag:
+Den Privatanteil gibt es im Einzelunternehmen und in der GbR; bei einer GmbH oder UG fehlt er (siehe [Rechtsform](einrichtung-rechtsform.md#rechtsform-einzelunternehmen-ek-gbr-gmbh-oder-ug)). Wird etwas auch privat genutzt, etwa der Handy- oder Internetvertrag:
 
 1. Im Menü **⋯** der Position **Privatanteil abspalten** wählen (nicht bei Anlagen und Einfuhrumsatzsteuer). Darunter steht dann die Zeile **davon privat**.
 2. Den Prozentsatz (0,01 bis 99,99) oder den Betrag eingeben. Es gilt das Feld, das du zuletzt geändert hast.
@@ -39,7 +39,7 @@ Für eine ganz private Position wählst du **Privatentnahme**. Beim gemischt gen
 
 [Ohne Vorsteuerabzug](belege-buchen.md#ohne-vorsteuerabzug) wird der betriebliche Teil samt Steuer Ausgabe, im Beispiel 38,08 €. Gerundet werden Brutto- und Steueranteil je kaufmännisch: 40 % von 34,99 € mit 5,59 € Steuer sind 14,00 € Entnahme mit 2,24 € Steuer; abziehbar bleiben 3,35 €.
 
-**Vorgaben je Kategorie** stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus.
+**Vorgaben je Kategorie** stellst du in den [Einstellungen](einrichtung-vorgaben.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus.
 
 Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen mit mehr als 50 % betrieblicher Nutzung, auch [gemietete und geleaste](anlagen-leasing.md#gemietete-und-geleaste-fahrzeuge), gilt die [Listenpreismethode](anlagen-firmenwagen.md#private-nutzung-von-firmenwagen).
 

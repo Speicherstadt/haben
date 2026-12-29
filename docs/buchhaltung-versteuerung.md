@@ -16,7 +16,7 @@ Die Versteuerungsart legst du unter Einstellungen fest. Sie bestimmt, wann die U
 
 ### Soll: mit der Leistung
 
-Die Rechnungsbuchung geht direkt auf das Konto „Umsatzsteuer“. Maßgeblich ist der [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung).
+Die Rechnungsbuchung geht direkt auf das Konto „Umsatzsteuer“. Maßgeblich ist der [Leistungstag](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung).
 
 Die Ausnahmen stehen unter [Anzahlungen vor Leistung](buchhaltung-anzahlungen.md) und [Vorauszahlung auf normale Rechnungen](rechnungen-abschlaege.md#vorauszahlung-auf-normale-rechnungen).
 
@@ -26,7 +26,7 @@ Die Rechnungsbuchung geht auf „Umsatzsteuer nicht fällig“. Beim Zahlungsein
 
 - **Bemessungsgrundlage:** Die Umbuchung trägt die des bezahlten Anteils (im Journal-Export als Bemessungsgrundlage), wie bei DATEV der Steuerschlüssel am Zahlungseingang ([DATEV-Dok. 1080673](https://help-center.apps.datev.de/documents/1080673)).
 - **0 %, steuerfrei, Ausfuhr:** Den Anteil zu 0 % sowie Zahlungen auf steuerfreie Rechnungen und Ausfuhrlieferungen trägt die Forderungszeile mit Steuerschlüssel und Bemessungsgrundlage.
-- **Kz 43 und 48** meldet die Voranmeldung trotzdem im [Zeitraum der Leistung](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48).
+- **Kz 43 und 48** meldet die Voranmeldung trotzdem im [Zeitraum der Leistung](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60).
 
 Rundet der Steueranteil eines Satzes auf 0,00 € (kleine Raten, Restzahlungen von wenigen Cent), steht seine Bemessungsgrundlage an einer Umsatzsteuerzeile ohne Betrag. Der DATEV-Export lässt solche Zeilen weg.
 
@@ -36,15 +36,15 @@ Reverse Charge, Bauleistungen nach § 13b (Kz 60), innergemeinschaftliche Liefer
 
 Die Vorsteuer zählt bei Ist und Soll nach Belegdatum. Abweichend davon:
 
-- **§ 13b und innergemeinschaftlicher Erwerb:** im Monat der Entstehung ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
+- **§ 13b und innergemeinschaftlicher Erwerb:** im Monat der Entstehung ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger)).
 - **Leistungsdatum nach dem Belegdatum:** im Monat der Ausführung oder einer Zahlung davor.
 - **Erhaltene Gutschrift mit „erstattet bereits Bezahltes“:** erst, wenn sie ausgeglichen ist, anteilig im Monat des Ausgleichs.
 
-    Ohne die Angabe zählt sie nach Belegdatum (§ 17 Abs. 1 Satz 2 und Satz 8 UStG, siehe [Umsatzsteuer](umsatzsteuer.md#vorsteuer-kz-66)).
+    Ohne die Angabe zählt sie nach Belegdatum (§ 17 Abs. 1 Satz 2 und Satz 8 UStG, siehe [Umsatzsteuer](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)).
 
 ## Nach einem Wechsel
 
-Haben sperrt den Wechsel der Versteuerung, solange Rechnungen offen sind oder es im laufenden Jahr schon Buchungen gibt (siehe [Erste Schritte](einrichtung.md#wann-sich-die-einstellungen-ändern-lassen)).
+Haben sperrt den Wechsel der Versteuerung, solange Rechnungen offen sind oder es im laufenden Jahr schon Buchungen gibt (siehe [Erste Schritte](einrichtung-versteuerung.md#wann-sich-die-einstellungen-ändern-lassen)).
 
 Die EÜR ist unabhängig von der Versteuerung immer eine Zufluss-Abfluss-Rechnung (siehe [Auswertungen](auswertungen-euer.md)).
 

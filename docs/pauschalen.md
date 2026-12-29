@@ -7,7 +7,7 @@ description: >-
 
 # Pauschalen ohne Beleg
 
-Unter **Pauschalen** trägst du Betriebsausgaben ein, für die es keine Rechnung gibt. Pauschalen gibt es nur im Einzelunternehmen; bei einer GbR, GmbH oder UG fehlen sie im Menü ([Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)).
+Unter **Pauschalen** trägst du Betriebsausgaben ein, für die es keine Rechnung gibt. Pauschalen gibt es nur im Einzelunternehmen; bei einer GbR, GmbH oder UG fehlen sie im Menü ([Rechtsform](einrichtung-rechtsform.md#rechtsform-einzelunternehmen-ek-gbr-gmbh-oder-ug)).
 
 ## So trägst du eine Pauschale ein
 

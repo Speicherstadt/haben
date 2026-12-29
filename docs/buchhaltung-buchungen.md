@@ -43,8 +43,8 @@ Aufgeklappt zeigt jede Buchung alle Zeilen mit Soll, Haben und Steuerschlüssel.
 
 Dazu gehören:
 
-- Vorsteuer eines Belegs mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)),
-- Steuer nach § 13b mit Leistung nach dem Belegmonat ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
+- Vorsteuer eines Belegs mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)),
+- Steuer nach § 13b mit Leistung nach dem Belegmonat ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger)).
 
 ## Zum Vorgang und zurück
 
@@ -63,7 +63,7 @@ Bei der Steuerberatung stehen „Bank“, „Anlage“, „Fahrzeug“, „Fahrt
 Ein Klick auf „Buchung vom …“ öffnet die Buchung im Journal:
 
 - Eine festgeschriebene **Rechnung** nennt unter **Angaben** bei **Im Journal** ihre Buchungen.
-- Ein gebuchter **Beleg** nennt hinter „Im Journal:“ seine Buchung und die der [Vorsteuerfreigabe](umsatzsteuer.md#vorsteuer-kz-66) bzw. der [Zahlung zum Beleg](buchhaltung-buchungssaetze-belege.md#zahlung-zum-beleg).
+- Ein gebuchter **Beleg** nennt hinter „Im Journal:“ seine Buchung und die der [Vorsteuerfreigabe](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66) bzw. der [Zahlung zum Beleg](buchhaltung-buchungssaetze-belege.md#zahlung-zum-beleg).
 - Eine **Zuordnung** im Bankabgleich nennt ihre Buchung unter **Zugeordnet**.
 - Ein **übernommener Beleg** im Archiv nennt bei **Im Journal** die Buchungen, die mit `beleg` auf ihn [verweisen](belegimport.md#paketformat).
 

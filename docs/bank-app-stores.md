@@ -43,7 +43,7 @@ Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der B
 
 - **App Store:** je Fiskalmonat und Währung einen Umsatz über den Anteil des Entwicklers. Apples Fiskalmonat reicht einige Tage in den Nachbarmonat; Haben führt ihn unter dem Kalendermonat, den er überwiegend abdeckt.
 
-    Fremdwährung rechnet Haben mit dem [Umsatzsteuer-Umrechnungskurs](einrichtung.md#fremdwährung) dieses Monats um (§ 16 Abs. 6 UStG). Fehlt der Kurs noch, kommt die Währung erst, wenn er vorliegt. Quellen: [Download Finance Reports](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-financereports), [Financial report fields](https://developer.apple.com/help/app-store-connect/reference/reporting/financial-report-fields/).
+    Fremdwährung rechnet Haben mit dem [Umsatzsteuer-Umrechnungskurs](einrichtung-vorgaben.md#fremdwährung) dieses Monats um (§ 16 Abs. 6 UStG). Fehlt der Kurs noch, kommt die Währung erst, wenn er vorliegt. Quellen: [Download Finance Reports](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-financereports), [Financial report fields](https://developer.apple.com/help/app-store-connect/reference/reporting/financial-report-fields/).
 
 Jeder Monatsumsatz kommt genau einmal ins Konto. Jeder Bericht kommt genau einmal ins Archiv und lässt sich danach weder ändern noch löschen; lässt er sich nicht lesen, bleibt er im Archiv und Haben meldet es beim Abruf.
 
@@ -64,7 +64,7 @@ Jeder Monat lässt sich nur einer Auszahlung zuordnen. Hebst du den Geldtransit 
 
 ## Rechnung an die Store-Gesellschaft
 
-Im Kommissionsmodell erbringst du deine Leistung an den Store, nicht an die Käufer ([EuGH C-101/24 Xyrality](https://curia.europa.eu/juris/liste.jsf?num=C-101/24)). Sitzt die Gesellschaft im EU-Ausland, ist die Leistung dort steuerbar (§ 3a Abs. 2 UStG) und die Gesellschaft schuldet die Steuer: Reverse Charge, Kz 21 und [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung).
+Im Kommissionsmodell erbringst du deine Leistung an den Store, nicht an die Käufer ([EuGH C-101/24 Xyrality](https://curia.europa.eu/juris/liste.jsf?num=C-101/24)). Sitzt die Gesellschaft im EU-Ausland, ist die Leistung dort steuerbar (§ 3a Abs. 2 UStG) und die Gesellschaft schuldet die Steuer: Reverse Charge, Kz 21 und [Zusammenfassende Meldung](umsatzsteuer-zm.md#zusammenfassende-meldung).
 
 Eine Gutschrift stellen Google und Apple dir dafür nicht aus. Haben legt deshalb je Monat (bei Apple je Monat und Währung) einen Rechnungsentwurf an:
 
@@ -81,7 +81,7 @@ Eine Gutschrift stellen Google und Apple dir dafür nicht aus. Haben legt deshal
 ### Was im Entwurf steht
 
 - **Betrag:** der Auszahlungsanspruch des Monats.
-- **Steuer:** 0 % mit Reverse Charge bei einer Gesellschaft im EU-Ausland (auch in Monaco, siehe [Umsatzsteuer](umsatzsteuer.md#zusammenfassende-meldung)), bei einer außerhalb der EU nicht steuerbar (Drittland, Kz 45).
+- **Steuer:** 0 % mit Reverse Charge bei einer Gesellschaft im EU-Ausland (auch in Monaco, siehe [Umsatzsteuer](umsatzsteuer-zm.md#zusammenfassende-meldung)), bei einer außerhalb der EU nicht steuerbar (Drittland, Kz 45).
 - **Sprache und Zeitraum:** Englisch, mit dem Berichtszeitraum als Leistungszeitraum.
 - **Zahlungsziel:** das [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) des Kontakts, sonst das aus den Firmendaten, und kein Skonto.
 - **Fremdwährung:** der Kurs des Monatsumsatzes, damit Rechnung und Umsatz in Euro übereinstimmen.
@@ -93,5 +93,5 @@ Keinen Entwurf gibt es ohne gewählten Kontakt, für einen Monat ohne positiven 
 ## Grenzen
 
 - **Andere Apple-Gesellschaften:** Apple verkauft in manchen Ländern über andere Gesellschaften als Apple Distribution International; Haben legt alle Entwürfe an den einen gewählten Kontakt an. Prüfe sie vor dem Festschreiben gegen deinen Vertrag.
-- **Kz 21** zählt Haben nach dem Rechnungsdatum, nicht nach dem Monat der Leistung ([Umsätze ohne Steuer](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48)); ein Entwurf vom Abruf Anfang des Folgemonats landet damit einen Monat später.
+- **Kz 21** zählt Haben nach dem Rechnungsdatum, nicht nach dem Monat der Leistung ([Umsätze ohne Steuer](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60)); ein Entwurf vom Abruf Anfang des Folgemonats landet damit einen Monat später.
 - **Buchung:** Wie der Monatsumsatz zu buchen ist, klärst du mit deiner Steuerberatung.
