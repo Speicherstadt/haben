@@ -1,7 +1,7 @@
 export {
   EnableBankingClient,
   EnableBankingApiError,
-  enableBankingZustimmungBeendet,
+  enableBankingZugangAbgelehnt,
   ENABLE_BANKING_DEFAULT_BASE_URL,
   type EnableBankingClientOptions,
   type Aspsp,

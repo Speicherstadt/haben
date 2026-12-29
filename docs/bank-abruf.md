@@ -78,7 +78,7 @@ Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein
 
 | Status | Was du tust |
 | --- | --- |
-| Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. War es der erste Abruf eines Kontos, wie oben bei „HTTP 408“. |
+| Bank oder Enable Banking nicht erreichbar, „HTTP 5…“ in der Meldung | Nichts: Der nächste planmäßige Abruf versucht es wieder. War es der erste Abruf eines Kontos, wie oben bei „HTTP 408“. |
 | „HTTP 429“ in der Meldung | [Etwa sechs Stunden warten](https://enablebanking.com/docs/faq/#why-am-i-getting-429-response-code-are-there-rate-limits-for-the-api): Viele Banken erlauben nur vier Abrufe am Tag. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. |

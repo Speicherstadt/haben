@@ -23,9 +23,9 @@ const ZEITRAUM_ABGELEHNT = {
 type Fehler = { code: number; error?: string; message: string };
 /** Der Satz, den Haben zu der Antwort zeigt (packages/import/src/enablebanking/client.ts) */
 const MELDUNG: Record<string, string> = {
-  ASPSP_TIMEOUT: "Die Bank antwortet gerade nicht (HTTP 408)",
-  ASPSP_ERROR: "Die Bank meldet einen Fehler, meist eine vorübergehende Störung (HTTP 400)",
-  WRONG_TRANSACTIONS_PERIOD: "Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus (HTTP 422)",
+  ASPSP_TIMEOUT: "Die Bank antwortet gerade nicht (HTTP 408).",
+  ASPSP_ERROR: "Die Bank meldet einen Fehler, meist eine vorübergehende Störung (HTTP 400).",
+  WRONG_TRANSACTIONS_PERIOD: "Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus (HTTP 422).",
 };
 const GEKUERZT = "Die Bank gibt Umsätze ab 01.01.2026 nicht heraus, abgerufen sind sie ab 23.07.2026. Fehlende ältere lassen sich als Datei importieren.";
 
@@ -50,6 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
 
   const antworten = (async (url: string) => {
     const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith("/details")) return Response.json(BANK_ANTWORTET_NICHT, { status: BANK_ANTWORTET_NICHT.code });
     if (!pathname.endsWith("/transactions")) return Response.json({ balances: [] });
     const uid = pathname.split("/")[2]!;
     const ab = searchParams.get("date_from")!;
@@ -167,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
   it.each([
     [
       { code: 429, error: "ASPSP_RATE_LIMIT_EXCEEDED", message: "Rate limit exceeded" },
-      "Die Bank erlaubt gerade keine weiteren Abrufe, warte etwa sechs Stunden (HTTP 429)",
+      "Die Bank erlaubt gerade keine weiteren Abrufe, warte etwa sechs Stunden (HTTP 429).",
       "o",
       "DE02200505501015871393",
       "p",
@@ -175,13 +176,21 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     ],
     [
       { code: 403, error: "REVOKED_SESSION", message: "Session is revoked" },
-      "Die Zustimmung bei der Bank gilt nicht mehr (HTTP 403). Bitte neu anmelden.",
+      "Die Zustimmung bei der Bank gilt nicht mehr, bitte neu anmelden (HTTP 403).",
       "q",
       "DE02370501980001802057",
       "r",
       "DE04010020030000000143",
     ],
-    // Ohne Code der Sitzung ist der Grund nur wahrscheinlich
+    // Kennt Haben den Grund, vermutet es keinen zweiten
+    [
+      { code: 403, error: "ASPSP_PSU_ACTION_REQUIRED", message: "PSU action is required to proceed" },
+      "Die Bank verlangt erst etwas von dir, sieh im Online-Banking nach (HTTP 403).",
+      "af",
+      "DE33500105175407324935",
+      "ag",
+      "DE06500105175407324936",
+    ],
     [
       { code: 401, message: "Unauthorized" },
       "Enable Banking lehnt den Zugang ab (HTTP 401). Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.",
@@ -190,7 +199,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
       "ae",
       "DE60500105175407324934",
     ],
-    [{ code: 0, message: "fetch failed" }, "Enable Banking nicht erreichbar: fetch failed", "s", "DE05010020030000000125", "t", "DE06000000000000987321"],
+    [{ code: 0, message: "fetch failed" }, "Enable Banking nicht erreichbar: fetch failed.", "s", "DE05010020030000000125", "t", "DE06000000000000987321"],
   ])("$code beendet den Abruf der ganzen Verbindung und meldet den Grund in Klartext", async (antwort: Fehler, meldung, uid, iban, anderes, andereIban) => {
     const id = await verbinden({ [uid]: iban, [anderes]: andereIban });
     // Auch jede Wiederholung des Clients scheitert
@@ -228,7 +237,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     const id = await verbinden({ [uid]: iban });
     fehler[uid] = [antwort];
 
-    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: Enable Banking hat die Anfrage abgelehnt (${grund})`);
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: Enable Banking hat die Anfrage abgelehnt (${grund}).`);
     expect(abrufe).toEqual([`${uid} ab ${JAHRESBEGINN}`]);
     expect(await abrufstand(id)).toEqual([null]);
   });
@@ -251,6 +260,25 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
 
     expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: ${MELDUNG[antwort.error]}`);
     expect(await abrufstand(id)).toEqual([null, HEUTE]);
+  });
+
+  it("trennt die Meldungen zweier Konten mit Punkt", async () => {
+    const id = await verbinden({ ah: "DE76500105175407324937", ai: "DE49500105175407324938" });
+    fehler.ah = [BANK_ANTWORTET_NICHT];
+    fehler.ai = [FEHLER_DER_BANK];
+
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(
+      `ah: Abruf fehlgeschlagen: ${MELDUNG.ASPSP_TIMEOUT} ai: Abruf fehlgeschlagen: ${MELDUNG.ASPSP_ERROR}`,
+    );
+  });
+
+  it("nennt den Grund auch, wenn nur die Kennung des Kontos fehlt", async () => {
+    const id = await verbinden({ aj: "DE22500105175407324939" });
+    await sql`update bank_connections set accounts = accounts #- '{0,identificationHash}' where id = ${id}`;
+
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(
+      `aj: Kennung des Kontos bei der Bank nicht abrufbar, nichts gespeichert: ${MELDUNG.ASPSP_TIMEOUT}`,
+    );
   });
 
   it("meldet den Wortlaut der Bank nicht, auch keinen sehr langen", async () => {

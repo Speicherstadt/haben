@@ -623,11 +623,17 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
   });
 
   it.each([
-    ["den Enable Banking ablehnt", 401, "Enable Banking lehnt den Zugang ab (HTTP 401). Passen Application ID und Schlüssel zusammen?"],
-    ["den es wegen einer Störung nicht prüft", 500, "Der Zugang ließ sich nicht prüfen: Enable Banking hat gerade eine Störung (HTTP 500)"],
-  ])("speichert keinen Zugang, %s", async (_name, status, meldung) => {
+    ["den Enable Banking ablehnt", 401, undefined, "Enable Banking lehnt den Zugang ab (HTTP 401). Passen Application ID und Schlüssel zusammen?"],
+    [
+      "der noch kein Konto hat",
+      403,
+      "NO_ACCOUNTS_ADDED",
+      "Der Zugang ließ sich nicht prüfen: In der Anwendung bei Enable Banking ist noch kein Konto verknüpft (HTTP 403)",
+    ],
+    ["den es wegen einer Störung nicht prüft", 500, undefined, "Der Zugang ließ sich nicht prüfen: Enable Banking hat gerade eine Störung (HTTP 500)"],
+  ])("speichert keinen Zugang, %s", async (_name, status, error, meldung) => {
     const { EnableBankingClient } = await import("@haben/import");
-    const reject = (async () => Response.json({ message: "Invalid JWT" }, { status })) as unknown as typeof fetch;
+    const reject = (async () => Response.json({ message: "Invalid JWT", error }, { status })) as unknown as typeof fetch;
     zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: reject }));
     onTestFinished(() => zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn })));
     const { privateKey } = generateKeyPairSync("rsa", {

@@ -301,12 +301,11 @@ function errorCode(body: string): string | null {
   }
 }
 
-const ZUSTIMMUNG_BEENDET = "Die Zustimmung bei der Bank gilt nicht mehr";
-const BANK_ANTWORTET_NICHT = "Die Bank antwortet gerade nicht";
+const ZUSTIMMUNG_BEENDET = "Die Zustimmung bei der Bank gilt nicht mehr, bitte neu anmelden";
 
 /** Fehlercodes (ErrorCode, https://enablebanking.com/docs/api/reference/#errorcode), zu denen Haben mehr sagen kann als zum Status */
 const CODES = new Map([
-  ["ASPSP_TIMEOUT", BANK_ANTWORTET_NICHT],
+  ["ASPSP_TIMEOUT", "Die Bank antwortet gerade nicht"],
   ["ASPSP_ERROR", "Die Bank meldet einen Fehler, meist eine vorübergehende Störung"],
   ["WRONG_TRANSACTIONS_PERIOD", "Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus"],
   // Ohne den Nutzer oft nur vier Abrufe am Tag; Enable Banking rät, sechs Stunden zu warten (https://enablebanking.com/docs/faq/)
@@ -314,20 +313,20 @@ const CODES = new Map([
   ["EXPIRED_SESSION", ZUSTIMMUNG_BEENDET],
   ["REVOKED_SESSION", ZUSTIMMUNG_BEENDET],
   ["CLOSED_SESSION", ZUSTIMMUNG_BEENDET],
-  ["ASPSP_PSU_ACTION_REQUIRED", "Die Bank wartet auf eine Bestätigung von dir, etwa im Online-Banking"],
-  ["ASPSP_ACCOUNT_NOT_ACCESSIBLE", "Die Bank gibt dieses Konto nicht frei, oder es besteht nicht mehr"],
+  ["ASPSP_PSU_ACTION_REQUIRED", "Die Bank verlangt erst etwas von dir, sieh im Online-Banking nach"],
+  ["ASPSP_ACCOUNT_NOT_ACCESSIBLE", "Du hast bei der Bank keinen Zugriff auf dieses Konto, oder es gibt es nicht"],
   ["REDIRECT_URI_NOT_ALLOWED", "In der Anwendung bei Enable Banking fehlt die Redirect URL von Haben"],
   ["NO_ACCOUNTS_ADDED", "In der Anwendung bei Enable Banking ist noch kein Konto verknüpft"],
 ]);
 
-/** Abgelaufen, widerrufen oder beendet: Nur eine neue Anmeldung hilft */
-export function enableBankingZustimmungBeendet(error: unknown): boolean {
-  return error instanceof EnableBankingApiError && CODES.get(error.code ?? "") === ZUSTIMMUNG_BEENDET;
+/** 401 oder 403 ohne einen Code, der den Grund nennt: Ob es am Schlüssel oder an der Zustimmung liegt, kann nur der Aufrufer vermuten */
+export function enableBankingZugangAbgelehnt(error: unknown): boolean {
+  return error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403) && !CODES.has(error.code ?? "");
 }
 
 function statusText(status: number): string {
   if (status === 401 || status === 403) return "Enable Banking lehnt den Zugang ab";
-  if (status === 408) return BANK_ANTWORTET_NICHT;
+  if (status === 408) return "Enable Banking antwortet gerade nicht";
   if (status === 429) return "Zu viele Abrufe, versuche es später noch einmal";
   return status >= 500 ? "Enable Banking hat gerade eine Störung" : "Enable Banking hat die Anfrage abgelehnt";
 }
