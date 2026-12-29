@@ -9,7 +9,7 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
  * dem Journal. Geprüft wird gegen von Hand gerechnete Werte: Jeder Euro Umsatzsteuer wird genau einmal gemeldet, die EÜR
  * zählt nach Zufluss (§ 11 Abs. 1 EStG), und der Abgleich findet in keinem der beiden Zeiträume eine Abweichung.
  *
- * Erwartung je Versteuerung (docs/buchhaltung.md „Ist- und Soll-Versteuerung“): Soll nach Rechnungsdatum (§ 13 Abs. 1
+ * Erwartung je Versteuerung (docs/buchhaltung-versteuerung.md): Soll nach Rechnungsdatum (§ 13 Abs. 1
  * Nr. 1 Buchst. a Satz 1 UStG), Ist mit der Zahlung (§ 13 Abs. 1 Nr. 1 Buchst. b UStG); Skonto mindert bei Soll im Monat
  * der Ausbuchung (§ 17 Abs. 1 UStG), bei Ist zählt nur, was bezahlt ist. Der Steueranteil einer Teilzahlung ist
  * Zahlbetrag × Steuer ÷ Brutto je Satz, gerundet (paidTaxShares in packages/core/src/steueranteile.ts).

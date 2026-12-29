@@ -41,7 +41,7 @@ Für eine ganz private Position wählst du **Privatentnahme**. Beim gemischt gen
 
 **Vorgaben je Kategorie** stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus.
 
-Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen mit mehr als 50 % betrieblicher Nutzung, auch [gemietete und geleaste](anlagen.md#gemietete-und-geleaste-fahrzeuge), gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen mit mehr als 50 % betrieblicher Nutzung, auch [gemietete und geleaste](anlagen-leasing.md#gemietete-und-geleaste-fahrzeuge), gilt die [Listenpreismethode](anlagen-firmenwagen.md#private-nutzung-von-firmenwagen).
 
 ## Mindestnutzung für den Vorsteuerabzug
 
@@ -78,12 +78,12 @@ Dabei gilt:
 
 Ein häusliches Arbeitszimmer ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)) gehört in der Anlage EÜR nicht zur Miete, sondern „ausschließlich“ in die eigene Zeile des Arbeitszimmers ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), Zeile 65).
 
-- **Kategorie:** Dorthin bringt ihn die Kategorie **Häusliches Arbeitszimmer (abziehbarer Anteil)** ([Anlage EÜR](jahreserklaerung.md#anlage-eür)). Lege den Anteil deshalb als eigene Position mit dieser Kategorie an.
+- **Kategorie:** Dorthin bringt ihn die Kategorie **Häusliches Arbeitszimmer (abziehbarer Anteil)** ([Anlage EÜR](jahreserklaerung-euer.md#anlage-eür)). Lege den Anteil deshalb als eigene Position mit dieser Kategorie an.
 - **Nach Fläche:** Den Privatanteil gibt es seit [#2853](https://github.com/Speicherstadt/haben/issues/2853) auch für sie; bei **Miete für Geschäftsräume** steht der betriebliche Teil in der Zeile der Miete.
-- **Jahrespauschale:** Hast du für das Jahr die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale) gebucht, gehören die Belege nicht zusätzlich dorthin.
+- **Jahrespauschale:** Hast du für das Jahr die [Jahrespauschale](pauschalen-arbeitszimmer.md#arbeitszimmer-jahrespauschale) gebucht, gehören die Belege nicht zusätzlich dorthin.
 - **Tagespauschale** (Nr. 6c): Dafür brauchst du keine Fläche.
 
-Die [Jahresaufstellung](pauschalen.md#jahresaufstellung-für-den-steuerberater) an der Anlage EÜR nennt je Beleg dessen Fläche; hat ein Beleg zwei Räume, bleibt sie dort leer.
+Die [Jahresaufstellung](pauschalen-aufstellung.md#jahresaufstellung-für-den-steuerberater) an der Anlage EÜR nennt je Beleg dessen Fläche; hat ein Beleg zwei Räume, bleibt sie dort leer.
 
 **Miete falsch gewählt?** Erfasst jemand eine Wohnungsmiete als **Miete für Geschäftsräume** und setzt darunter „davon privat“ oder „Privatanteil nach Fläche“, steht unter dem Anteil der Hinweis *Arbeitszimmer in der Wohnung?*.
 

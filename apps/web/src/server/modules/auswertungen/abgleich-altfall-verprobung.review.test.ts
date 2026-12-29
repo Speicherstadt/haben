@@ -20,7 +20,7 @@ vi.mock("../rechnungen/advance-vat-gebucht.ts", async (original) => {
 /*
  * Der Abgleich nennt den Altfall, bis die nächste Änderung ihn berichtigt, im abgeschlossenen Jahr auch danach. Die
  * Berichtigung selbst darf keinen neuen Befund der Umsatzsteuer-Verprobung auslösen: Er bliebe für immer stehen
- * (docs/buchhaltung.md, „Abgleich im Journal“: ein Cent je Satz und Buchung gilt als Rundung). Rechnung 1.000,00 € zu 19 %, 100,00 € zu 7 % (verrechnet).
+ * (docs/buchhaltung-abgleich.md, „Abgleich im Journal“: ein Cent je Satz und Buchung gilt als Rundung). Rechnung 1.000,00 € zu 19 %, 100,00 € zu 7 % (verrechnet).
  */
 describe.skipIf(!testDatabaseUrl)("Altfall #3820: Berichtigung und Umsatzsteuer-Verprobung (Postgres)", () => {
   const u = umgebung();

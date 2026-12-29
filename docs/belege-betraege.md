@@ -7,7 +7,7 @@ description: >-
 
 # Beträge und Positionen
 
-Unter **Positionen** steht je Position, was auf dem Beleg steht: **Kategorie**, **Beschreibung**, Betrag und **Satz**; hat die Firma [Kostenstellen](buchhaltung.md#kostenstellen), dazu das Feld **Kostenstelle**.
+Unter **Positionen** steht je Position, was auf dem Beleg steht: **Kategorie**, **Beschreibung**, Betrag und **Satz**; hat die Firma [Kostenstellen](buchhaltung-kostenstellen.md), dazu das Feld **Kostenstelle**.
 
 ## Brutto, netto und Positionen
 
@@ -67,7 +67,7 @@ Für Fahrausweise gilt das unabhängig vom Betrag (§ 34 und § 35 Abs. 2 UStDV)
 
 ## Eigener Steuersatz
 
-Das Feld **Satz** bietet die Sätze an, die am Tag der Leistung galten (§ 27 Abs. 1 UStG), mit eigenen [Vorsteuerkonten](buchhaltung-buchungssaetze.md#beleg-buchen):
+Das Feld **Satz** bietet die Sätze an, die am Tag der Leistung galten (§ 27 Abs. 1 UStG), mit eigenen [Vorsteuerkonten](buchhaltung-buchungssaetze-belege.md#beleg-buchen):
 
 - **heute:** 19 %, 7 % und 0 %,
 - **1. Juli bis 31. Dezember 2020:** 16 %, 5 % und 0 % ([§ 28 UStG](https://www.gesetze-im-internet.de/ustg_1980/__28.html)).

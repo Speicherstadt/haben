@@ -48,7 +48,7 @@ Danach liegt unter `~/haben` (anders mit `--basis` oder `HABEN_INSTANZEN`):
 | `status` | Je Instanz laufende und eingetragene Version, Erreichbarkeit, ERiC, Speicher und letzte erfolgreiche Sicherung. Nennt eine Instanz oder der gemeinsame Caddy ein Image von Haben oder Caddy ohne feste Version, etwa `latest`, warnt es; `update` bzw. `update --caddy` trägt eine ein |
 | `liste` | Name, Domain und Verzeichnis |
 | `sperren <name>`, `entsperren <name>` | Schaltet den Nur-Lese-Modus der laufenden Instanz ein oder aus. Nur die App startet neu |
-| `export <name> <verzeichnis>` | Schreibt und prüft die [Jahresarchive](exporte.md#jahresexport) aller Jahre mit Daten |
+| `export <name> <verzeichnis>` | Schreibt und prüft die [Jahresarchive](exporte-jahresarchiv.md#jahresexport) aller Jahre mit Daten |
 | `loeschen <name> --ja` | Löscht die gesperrte Instanz nach dem [Export zur Übergabe](#export-zur-übergabe). Das Backup bleibt erhalten |
 | `entfernen <name>` | Räumt nach dem Löschen einer Instanz den gemeinsamen Caddy auf, siehe [Instanz löschen](#instanz-löschen) |
 | `firmen [<name> …]` | Schreibt die Liste für [Firma wechseln](#firma-wechseln) in die `.env` der Instanzen und startet laufende Apps neu |
@@ -129,7 +129,7 @@ Das Werkzeug prüft die feste App-Version vor dem Neustart. Für den Export müs
 3. Übergib die Archive verschlüsselt. Lass das Verzeichnis bis zum Löschen unverändert. Nach dem Entsperren, einem Containerwechsel oder geänderten Einstellungen musst du erneut sperren und exportieren.
 4. Erst danach löscht `bun deploy/instanzen/haben-instanzen.ts loeschen firma1 --ja` die Container, Datenvolumes, das Instanzverzeichnis und den Eintrag im gemeinsamen Caddy. Der Befehl prüft die Archive erneut. Er ist für Instanzen aus `neu` mit der üblichen Volume-Aufteilung gedacht. Zusätzliche Dateien im Verzeichnis musst du vorher sichern und verschieben.
 
-Export und Backup-Repository bleiben erhalten. Die `.env` mit `RESTIC_PASSWORD`, `ENCRYPTION_KEY` und `STORAGE_ENCRYPTION_KEY` löscht der Befehl: Ohne deine Kopie der Schlüssel ist das Backup wertlos. Kläre vorher, wer die Daten für die [Aufbewahrung](exporte.md#aufbewahrung) behält. Das lokale Backup-Volume belegt weiter den Projektnamen. Bei eigenem Proxy entfernst du Block und Netz [von Hand](#instanz-löschen).
+Export und Backup-Repository bleiben erhalten. Die `.env` mit `RESTIC_PASSWORD`, `ENCRYPTION_KEY` und `STORAGE_ENCRYPTION_KEY` löscht der Befehl: Ohne deine Kopie der Schlüssel ist das Backup wertlos. Kläre vorher, wer die Daten für die [Aufbewahrung](exporte-aufbewahrung.md#aufbewahrung) behält. Das lokale Backup-Volume belegt weiter den Projektnamen. Bei eigenem Proxy entfernst du Block und Netz [von Hand](#instanz-löschen).
 
 ### Werkzeug aktualisieren
 
@@ -157,7 +157,7 @@ Nach `neu` nennt das Werkzeug die Gruppen und die Redirect-URI `https://<domain>
 ### Instanz löschen
 
 > [!WARNING]
-> `docker compose down -v` entfernt alle Volumes der Instanz: Datenbank, Belege und, solange `RESTIC_REPOSITORY` nicht auf ein zweites System zeigt, auch das Backup. Sichere vorher den Jahresexport jedes Jahres, auf einmal mit [`haben export`](#alle-jahre-exportieren), und ein Backup an einem zweiten Ort ([Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system)). Bücher und Aufzeichnungen bewahrst du 10 Jahre auf, Buchungsbelege 8 Jahre (§ 147 Abs. 3 AO, siehe [Aufbewahrung](exporte.md#aufbewahrung)).
+> `docker compose down -v` entfernt alle Volumes der Instanz: Datenbank, Belege und, solange `RESTIC_REPOSITORY` nicht auf ein zweites System zeigt, auch das Backup. Sichere vorher den Jahresexport jedes Jahres, auf einmal mit [`haben export`](#alle-jahre-exportieren), und ein Backup an einem zweiten Ort ([Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system)). Bücher und Aufzeichnungen bewahrst du 10 Jahre auf, Buchungsbelege 8 Jahre (§ 147 Abs. 3 AO, siehe [Aufbewahrung](exporte-aufbewahrung.md#aufbewahrung)).
 
 1. Im Verzeichnis der Instanz `docker compose down -v`, dann das Verzeichnis löschen. Liegen exportierte Archive darin, verschiebe sie vorher.
 2. `bun deploy/instanzen/haben-instanzen.ts entfernen <name>`: entfernt ihren Eintrag und ihr Netz aus dem gemeinsamen Caddy, ohne ihn neu aufzubauen. Mit `--eigener-proxy` nimmst du stattdessen Block und Netz aus deinem Proxy, baust ihn neu auf und löschst das Netz mit `docker network rm haben-proxy-<name>`.
@@ -458,9 +458,9 @@ Betreibst du Haben für andere, etwa als gehostete Instanz für Kunden, übernim
 - **E-Mail an den Inhaber.** Bei lokaler Anmeldung kannst du Prüfwert und Fristen schon vor dem ersten eigenen Mailzugang per [Systemversand](installation-konfiguration.md#systemversand) zustellen.
 - **Auftragsverarbeiter nach DSGVO.** Wer Buchhaltungen für andere hostet, verarbeitet Namen, Anschriften, Bankverbindungen und Umsätze in deren Auftrag und braucht mit jedem Kunden einen Vertrag nach Art. 28 DSGVO mit den technischen und organisatorischen Maßnahmen (Art. 32 DSGVO). Dienste, die du dazuschaltest, etwa die [KI-Auslesung](installation-anbindungen.md#ki-auslesung-anthropic) bei einem Cloud-Anbieter, sind dann deine Unterauftragsverarbeiter.
 - **Jeder sendet mit seinem eigenen Zertifikat.** Haben übermittelt mit dem ELSTER-Zertifikat der Instanz. Sendest du für Kunden mit deinem eigenen, ist das Datenübermittlung im Auftrag nach [§ 87d AO](https://www.gesetze-im-internet.de/ao_1977/__87d.html) mit Pflichten zu Identifizierung, Aufbewahrung und Zustimmung ([Warum Lexoffice ohne dein Zertifikat sendet](einrichtung-elster.md#warum-lexoffice-ohne-dein-zertifikat-sendet)). Dafür ist Haben nicht gebaut.
-- **Aufbewahrung und Datenzugriff.** Für die Bücher bleibt der Kunde verantwortlich, auch für den Zugriff des Finanzamts bei einer Außenprüfung (§ 147 Abs. 3 und 6 AO, siehe [Aufbewahrung](exporte.md#aufbewahrung)). Regle im Vertrag, wie er an seine Daten kommt, wenn er kündigt oder du den Dienst einstellst: mindestens das [Jahresarchiv](exporte.md#jahresexport) mit dem Änderungsprotokoll, rechtzeitig vor dem Löschen. Alle Jahre auf einmal schreibt [`haben export`](#alle-jahre-exportieren).
+- **Aufbewahrung und Datenzugriff.** Für die Bücher bleibt der Kunde verantwortlich, auch für den Zugriff des Finanzamts bei einer Außenprüfung (§ 147 Abs. 3 und 6 AO, siehe [Aufbewahrung](exporte-aufbewahrung.md#aufbewahrung)). Regle im Vertrag, wie er an seine Daten kommt, wenn er kündigt oder du den Dienst einstellst: mindestens das [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) mit dem Änderungsprotokoll, rechtzeitig vor dem Löschen. Alle Jahre auf einmal schreibt [`haben export`](#alle-jahre-exportieren).
 - **Du hast vollen Zugriff.** Die GoBD-Sperren schützen vor Versehen, nicht vor Absicht: Wer Server und Datenbank betreibt, kann sie abschalten ([Architektur › Entwurfsentscheidungen](architektur.md#entwurfsentscheidungen)). Sag das deinen Kunden. Den Nachweis, dass nachträglich nichts verändert wurde, tragen der wöchentliche Prüfwert des Änderungsprotokolls an die Adresse des Kunden und seine eigenen Exporte.
-- **Betrieb und Haftung.** Updates, Backups mit Test-Restore, Erneuerung von ERiC und Überwachung liegen bei dir. Fällt deine Instanz vor einer Frist aus, trifft der Verspätungszuschlag den Kunden. Leg im Vertrag fest, was du zusagst, und sag ihm, wie er im Notfall in Mein ELSTER abgibt ([Abgabe an ELSTER](elster-abgabe.md)).
+- **Betrieb und Haftung.** Updates, Backups mit Test-Restore, Erneuerung von ERiC und Überwachung liegen bei dir. Fällt deine Instanz vor einer Frist aus, trifft der Verspätungszuschlag den Kunden. Leg im Vertrag fest, was du zusagst, und sag ihm, wie er im Notfall in Mein ELSTER abgibt ([Über Mein ELSTER](elster-mein-elster.md)).
 - **Kein FinTS.** Mit PIN und TAN deiner Kunden ihre Konten abzurufen braucht eine Registrierung bei der BaFin. Schalte FinTS ab ([Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints)).
 - **Nur Software, keine Steuerberatung.** Bucht der Kunde selbst, stellst du nur Software und Server bereit. Buchst du für ihn, erstellst seine Voranmeldung oder berätst ihn, ist das Hilfeleistung in Steuersachen, die das Steuerberatungsgesetz nur bestimmten Personen erlaubt (§§ 2 bis 6 StBerG).
 
@@ -468,7 +468,7 @@ Eine offizielle Aussage der Finanzverwaltung zum Betrieb freier Software für an
 
 ### Alle Jahre exportieren
 
-`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Es sind dieselben Jahre, die auch der Download zur Auswahl stellt. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
+`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Es sind dieselben Jahre, die auch der Download zur Auswahl stellt. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
 
 > [!WARNING]
 > Die Archive enthalten die ganze Buchhaltung **unverschlüsselt**, auch wenn die Belegdateien verschlüsselt liegen. Lesen darf sie nur ihr Besitzer. Gib sie nur verschlüsselt weiter und lösche sie danach vom Server.
@@ -509,5 +509,5 @@ podman unshare chown -R 0:0 export
 - **Nach einem harten Abbruch,** etwa bei Stromausfall oder `docker kill`, kann eine unfertige `….zip.teil` liegen bleiben. Du kannst sie löschen. Nach Strg+C räumt der Befehl sie selbst weg; fertige Archive bleiben, nur `PRUEFSUMMEN.txt` fehlt.
 - **Fehlende Dateien:** Lässt sich ein Beleg nicht lesen, entsteht das Archiv trotzdem. Der Befehl nennt die Datei auf stderr, und im Archiv steht sie in `FEHLER.txt`. Der Exit-Code bleibt 0. Ein Skript prüft deshalb zusätzlich jedes ZIP: `unzip -l <Datei>.zip FEHLER.txt` endet mit 0, wenn etwas fehlt.
 - **Exit-Code:** 0 heißt, alle Archive sind geschrieben. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist oder vor 2000 liegt; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
-- **Prüfen:** `sha256sum -c PRUEFSUMMEN.txt` im Ordner vergleicht die ZIP-Dateien. Für die Dateien in einem ZIP liegt dort `pruefsummen.sha256` ([Prüfsummen prüfen](exporte.md#prüfsummen-prüfen)).
+- **Prüfen:** `sha256sum -c PRUEFSUMMEN.txt` im Ordner vergleicht die ZIP-Dateien. Für die Dateien in einem ZIP liegt dort `pruefsummen.sha256` ([Prüfsummen prüfen](exporte-aufbewahrung.md#prüfsummen-prüfen)).
 - **Prüfwert:** Den Prüfwert des Änderungsprotokolls beim Export enthält jedes Archiv unter `protokoll/pruefwert.txt`.

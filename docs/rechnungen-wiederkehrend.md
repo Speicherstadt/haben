@@ -67,7 +67,7 @@ Neue Rechnungen übernehmen die Zuordnung aus der Vorlage. Beim Festschreiben ge
 
 Ist eine zugeordnete Kostenstelle archiviert, zeigt die Vorlage den Fehler. Wähle eine verfügbare Kostenstelle oder entferne die Zuordnung. Der Termin bleibt fällig.
 
-Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös eine KOST1 mit Sphäre, aus der Vorlage oder vom Markenprofil, sonst lässt sich die Rechnung nicht festschreiben.
+Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) braucht jede Position mit Erlös eine KOST1 mit Sphäre, aus der Vorlage oder vom Markenprofil, sonst lässt sich die Rechnung nicht festschreiben.
 
 ## Platzhalter für Monat und Zeitraum
 

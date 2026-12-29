@@ -17,7 +17,7 @@ import { steuerJeRechnung } from "./offene-posten.ts";
  * Dazu gehört je Betrag sein Vertrag (Dauerbeleg, wiederkehrende Rechnung, Darlehen): Steht der im Plan, deckt der Betrag nur ihn.
  * Alte Belege mit einem Privatanteil in Prozent haben keinen Aufwand je Position und gehen nicht ab.
  * Umsatzsteuer, Voraus- und Nachzahlungen der Ertragsteuern plant niemand als Kostenart, die in die Vorschau geht. Planposten
- * von Hand (#2760) haben keine Kostenart; wer eine Ausgabe dort und im Plan einträgt, hat sie doppelt (docs/liquiditaet.md).
+ * von Hand (#2760) haben keine Kostenart; wer eine Ausgabe dort und im Plan einträgt, hat sie doppelt (docs/liquiditaet-planrest.md).
  */
 
 type Anteil = Pick<PlanDeckung, "kostenart" | "betrag">;

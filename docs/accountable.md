@@ -63,7 +63,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 „Nicht bezahlt“ heißt offener Posten über den Bruttobetrag. Fehlt `Daten.xlsx`, gilt jeder Beleg als bezahlt.
 
 > [!WARNING]
-> Belege mit Code 4288 landen seit #2391 in der Kategorie `arbeitszimmer` und in der Anlage EÜR unter „Aufwendungen für ein häusliches Arbeitszimmer“ (E6003101). Abziehbar ist das Arbeitszimmer nur als Mittelpunkt deiner Arbeit ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), sonst gilt die [Tagespauschale](pauschalen.md#homeoffice-tagespauschale); Haben prüft das nicht. Prüfe diese Belege und den Abzug in der EÜR.
+> Belege mit Code 4288 landen seit #2391 in der Kategorie `arbeitszimmer` und in der Anlage EÜR unter „Aufwendungen für ein häusliches Arbeitszimmer“ (E6003101). Abziehbar ist das Arbeitszimmer nur als Mittelpunkt deiner Arbeit ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), sonst gilt die [Tagespauschale](pauschalen-homeoffice.md#homeoffice-tagespauschale); Haben prüft das nicht. Prüfe diese Belege und den Abzug in der EÜR.
 
 > [!WARNING]
 > <a id="rechnungen-mit-mehreren-buchungscodes"></a>**Rechnungen mit mehreren Buchungscodes:** Verteilt Accountable eine Rechnung auf mehrere Konten, kommt sie als mehrere Zeilen ohne gemeinsame Nummer; Haben fasst sie nicht zusammen. Prüfe Zeilen mit gleichem Lieferanten und Datum, sonst fehlen Teile in Aufwand und Vorsteuer. Wer einen eigenen Exportadapter nutzt, kann sie dort zusammenfassen und über den [Belegimport](belegimport.md) übernehmen.
@@ -78,7 +78,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | Kontakte | [CSV-Import](csv-import.md#kontakte) oder von Hand |
 | <a id="bankumsätze-kommen-aus-den-kontoauszügen"></a>Bankumsätze | bis zum [Stichtag](umzug.md#stichtag) Kontoauszüge als PDF [ablegen](umzug.md#schritt-4-exporte-ablegen), danach Abruf oder Datei ([Bank](bank.md)); wechselst du die Quelle eines Kontos, achte auf [Dubletten](bank-dubletten.md#dubletten) |
 | Übermittelte Voranmeldungen | Protokolle ablegen |
-| Anlagenverzeichnis (`Abschreibungstabelle.xlsx` wird nur archiviert) | [Anlagen übernehmen](anlagen.md) |
+| Anlagenverzeichnis (`Abschreibungstabelle.xlsx` wird nur archiviert) | [Anlagen übernehmen](anlagen-uebernehmen.md) |
 
 ## Schritt 3 bis 5
 

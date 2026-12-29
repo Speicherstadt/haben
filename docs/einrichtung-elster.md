@@ -6,7 +6,7 @@ description: >-
 
 # ELSTER einrichten
 
-Haben übermittelt Voranmeldung, Jahreserklärungen und Nachrichten über ERiC, die offizielle Bibliothek der Steuerverwaltung, und holt darüber Bescheide aus dem ELSTER-Postfach. Ohne ERiC laufen Prüfen und Senden [simuliert](elster-abgabe.md#simulierter-modus). Welcher Weg zum Finanzamt ohne Hersteller-ID bleibt, steht in [Abgabe an ELSTER](elster-abgabe.md).
+Haben übermittelt Voranmeldung, Jahreserklärungen und Nachrichten über ERiC, die offizielle Bibliothek der Steuerverwaltung, und holt darüber Bescheide aus dem ELSTER-Postfach. Ohne ERiC laufen Prüfen und Senden [simuliert](elster-direkt.md#simulierter-modus). Welcher Weg zum Finanzamt ohne Hersteller-ID bleibt, steht in [Abgabe an ELSTER](elster-abgabe.md).
 
 ## Was du brauchst
 
@@ -16,13 +16,13 @@ Haben übermittelt Voranmeldung, Jahreserklärungen und Nachrichten über ERiC, 
 | **Hersteller-ID** (fünf Ziffern) | Kennung der Software in jeder Übermittlung; ERiC verlangt sie schon fürs Prüfen | ELSTER-Entwicklerbereich, siehe [unten](#hersteller-id-beantragen) | Tage bis Wochen |
 | **Zertifikatsdatei** (.pfx) und PIN | unterschreibt jede Übermittlung | ELSTER-Benutzerkonto mit der Anmeldeart „Zertifikatsdatei“, siehe [unten](#zertifikatsdatei-statt-elster-secure) | ein bis zwei Wochen (Brief) |
 
-Bis Hersteller-ID und Zertifikat da sind, arbeitest du normal und gibst in Mein ELSTER ab ([Abgabe an ELSTER › Über Mein ELSTER](elster-abgabe.md#über-mein-elster)).
+Bis Hersteller-ID und Zertifikat da sind, arbeitest du normal und gibst in Mein ELSTER ab ([Abgabe an ELSTER › Über Mein ELSTER](elster-mein-elster.md#über-mein-elster)).
 
 ## Wenn die Steuerberatung die Meldungen abgibt
 
 Gibt deine Steuerberatung Voranmeldung, Zusammenfassende Meldung und Erklärungen ab, brauchst du dafür in Haben weder ERiC noch ein Zertifikat. Wähle unter **Einstellungen › ELSTER** bei **Wer gibt die Meldungen ab?** „Meldungen gibt die Steuerberatung ab“, oder in den [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung) direkt nach der Steuerberatung. Die Übersicht zeigt dann nicht mehr den Hinweis, dass Senden nicht eingerichtet ist, die Aufgabe „ELSTER-Zertifikat hinterlegen“ und die Zeile zum Zertifikat unter „Letzte Voranmeldungen“.
 
-- Die Seiten zu den Steuern bleiben mit ihren Fristen. Was die Steuerberatung abgegeben hat, vermerkst du dort unter [Schon anders abgegeben?](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken).
+- Die Seiten zu den Steuern bleiben mit ihren Fristen. Was die Steuerberatung abgegeben hat, vermerkst du dort unter [Schon anders abgegeben?](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken).
 - Ein hinterlegtes Zertifikat meldet die Übersicht weiter, bevor es abläuft.
 - Bescheide aus dem ELSTER-Postfach holt Haben weiter nur mit ERiC, Hersteller-ID und Zertifikat ([Finanzamt](finanzamt.md#bescheide-aus-dem-elster-postfach)).
 - Antwortest du in den Fragen zur Einrichtung bei der Steuerberatung „Nein“ oder „Weiß ich nicht“, zeigt die Übersicht die Hinweise wieder.
@@ -63,7 +63,7 @@ Die Hersteller-ID gehört dem Softwarehersteller, nicht dem Steuerpflichtigen. B
 4. **Datenschutzhinweise bestätigen.** Unter **Einstellungen › ELSTER › ERiC** die Datenschutzhinweise der Finanzverwaltung lesen und bestätigen. Der ERiC-Lizenzvertrag verlangt das vor der ersten Nutzung; ohne Bestätigung lehnt Haben jeden Aufruf von ERiC ab. Die Bestätigung gilt für die Installation und steht im Änderungsprotokoll.
 5. **Zertifikat hochladen.** Die `.pfx`-Datei aus deinem Konto mit Anmeldeart Zertifikatsdatei ([siehe oben](#zertifikatsdatei-statt-elster-secure)) unter **Einstellungen › ELSTER › ELSTER-Zertifikat** hochladen (höchstens 64 KB). Haben speichert die Datei verschlüsselt. Gibst du die PIN dazu an, liest Haben das Ablaufdatum aus der Datei und verwirft die PIN danach; ohne PIN oder wenn Haben die Datei damit nicht lesen kann, trägst du „Gültig bis“ selbst ein. Mit Datum warnt die Übersicht 30 Tage vor Ablauf. Ein neues Zertifikat ersetzt das alte.
 6. **Formate prüfen.** Unter **Einstellungen › ELSTER › ERiC** lässt **Formate mit ERiC prüfen** ERiC die Nachrichten des Postfachs gegen seine Schemas prüfen, ohne etwas zu senden. Bemängelt ERiC etwas, melde die Meldungen bitte als Issue.
-7. **Testen und senden** wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben): erst **Nur prüfen**, dann eine Testübermittlung, dann echt.
+7. **Testen und senden** wie unter [Abgabe an ELSTER](elster-direkt.md#direkt-aus-haben): erst **Nur prüfen**, dann eine Testübermittlung, dann echt.
 
 Die PIN fragt Haben bei jeder Übermittlung ab. Nur für den automatischen Postfach-Abruf kannst du sie verschlüsselt speichern, siehe [Finanzamt](finanzamt.md#automatisch-abrufen).
 

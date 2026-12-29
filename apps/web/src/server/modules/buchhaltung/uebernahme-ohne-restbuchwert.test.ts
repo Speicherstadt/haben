@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * #530, aus der Doku-Prüfung in PR #3127: docs/anlagen.md rät, einen voll abgeschriebenen Firmenwagen oder ein Fahrrad,
+ * #530, aus der Doku-Prüfung in PR #3127: docs/anlagen-uebernehmen.md rät, einen voll abgeschriebenen Firmenwagen oder ein Fahrrad,
  * das weiter privat genutzt wird, mit Restbuchwert 0 € zu übernehmen. Dann muss sich das Jahr buchen lassen. Früher hatte
  * die Eröffnungsbuchung (bookOpening in assets-buchen.ts) mit 0 € keine Zeilen, und die Festschreibung lehnte sie ab.
  */

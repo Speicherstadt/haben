@@ -4,7 +4,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
 // § 11 Abs. 2 EStG: Ausgaben wirken im Abflussjahr; eine spätere Aufhebung hebt die ursprüngliche Zahlung exakt auf,
-// auch wenn dazwischen eine weitere Teilzahlung lag (docs/auswertungen.md, #2041).
+// auch wenn dazwischen eine weitere Teilzahlung lag (docs/auswertungen-euer.md, #2041).
 // Quelle: https://www.gesetze-im-internet.de/estg/__11.html
 describe.skipIf(!testDatabaseUrl)("EÜR: Beleg mit Entnahmezeile bei Aufhebung einer früheren Teilzahlung", () => {
   let sql: postgres.Sql;

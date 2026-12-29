@@ -42,7 +42,7 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 | Jahr des Stornos oder der Zahlung abgeschlossen (GmbH, UG) | Mit einer Buchung im offenen Jahr korrigieren. |
 | Kontenrahmen seit dem Buchen gewechselt | Die Kontonummern bedeuten im neuen Rahmen etwas anderes. |
 
-- **Anlagegut:** Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. [Nachträgliche Anschaffungskosten](anlagen.md#nachträgliche-anschaffungskosten) lassen sich nicht zurücknehmen.
+- **Anlagegut:** Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. [Nachträgliche Anschaffungskosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) lassen sich nicht zurücknehmen.
 - **Umzug:** Gemeint sind Posten aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md). Sie sind im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet.
 - **Abgeschlossenes Jahr:** Dorthin bucht Haben nichts mehr. Korrigiere etwa mit einer Direktbuchung auf die betroffene Kategorie.
 

@@ -82,7 +82,7 @@ Neben jeder Stufe zeigt der Editor das Datum, den Skontobetrag und den Zahlbetra
 
 ### Wenn der Kunde zahlt
 
-Zahlt der Kunde in der Frist den Betrag abzüglich Skonto, erkennt der [Bankabgleich](bank-skonto.md#skonto-auf-eigene-rechnungen) die Zahlung und bucht das Skonto mit einem Klick aus; bei einer [Barzahlung](kasse.md#rechnung-bar-bezahlt) im Kassenbuch ebenso.
+Zahlt der Kunde in der Frist den Betrag abzüglich Skonto, erkennt der [Bankabgleich](bank-skonto.md#skonto-auf-eigene-rechnungen) die Zahlung und bucht das Skonto mit einem Klick aus; bei einer [Barzahlung](kasse-rechnung.md#rechnung-bar-bezahlt) im Kassenbuch ebenso.
 
 Wie das Skonto Erlöse und Umsatzsteuer mindert, steht unter [Ausbuchen](rechnungen-ausbuchen.md#rest-ausbuchen).
 

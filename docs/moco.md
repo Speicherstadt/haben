@@ -52,7 +52,7 @@ Den Tag des Ausbuchens nennt MOCO nicht. Wurde eine ausgebuchte Rechnung erst na
 
 ### Steuerarten im Abgleich
 
-Ohne die Schalter „Reverse Charge“ und „innergemeinschaftlich“ zählt eine Rechnung nach ihrem Satz zu Kz 81 (19 %) oder Kz 86 (7 %). Mit einem der Schalter, mit 0 % oder einem anderen Satz steht sie unter „Andere Sätze“, denn MOCO sagt nicht, ob Lieferung oder Leistung, EU oder Drittland, steuerfrei oder nicht steuerbar. Im [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt sie deshalb nicht als Inlandsumsatz; prüfe solche Rechnungen.
+Ohne die Schalter „Reverse Charge“ und „innergemeinschaftlich“ zählt eine Rechnung nach ihrem Satz zu Kz 81 (19 %) oder Kz 86 (7 %). Mit einem der Schalter, mit 0 % oder einem anderen Satz steht sie unter „Andere Sätze“, denn MOCO sagt nicht, ob Lieferung oder Leistung, EU oder Drittland, steuerfrei oder nicht steuerbar. Im [Gesamtumsatz nach § 19 UStG](auswertungen-gesamtumsatz.md#gesamtumsatz-nach--19-ustg) zählt sie deshalb nicht als Inlandsumsatz; prüfe solche Rechnungen.
 
 ### Wiederkehrende Zusatzleistungen
 
