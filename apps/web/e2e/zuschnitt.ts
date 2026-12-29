@@ -31,7 +31,7 @@ export const WORKER = 4;
 /** Sekunden bis zum ersten Test: Playwright selbst, dazu je Server, gemessen an den CI-Teilen im Dezember 2026 */
 export const SERVERSTART = { basis: 10, jeServer: 3 };
 /** Budget eines Teils in Sekunden ab dem Start von Playwright (ci.yml, „Dauer des Teils“) */
-export const BUDGET_TEIL = 300;
+export const BUDGET_TEIL = 390;
 /** Für ein Projekt oder eine Datei ohne Messung, bis der nächste Stand der Laufzeiten sie kennt */
 const UNGEMESSEN = { projekt: { arbeit: 60, spanne: 60 }, datei: { arbeit: 30, spanne: 15 } } satisfies Record<string, Messwert>;
 /**

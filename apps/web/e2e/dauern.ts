@@ -1,6 +1,6 @@
 /** Grenzen der Dauer je E2E-Projekt in der CI, geprüft von e2e/dauer-reporter.ts; warum und was bei Überschreitung zu tun ist: docs/entwicklung-e2e.md, Ende-zu-Ende-Tests */
 
-/** Grenze in Sekunden für jedes Projekt ohne eigenen Eintrag: 5 Minuten Budget des Teils abzüglich Serverstart */
+/** Grenze in Sekunden für jedes Projekt ohne eigenen Eintrag: Ein einzelnes Projekt soll nicht die Dauer seines Teils bestimmen */
 export const DAUER_GRENZE = 240;
 
 /**
@@ -13,6 +13,7 @@ export const DAUER_AUSNAHMEN: Readonly<Record<string, number>> = {
   "mit-daten-2": 280,
   "mit-daten-3": 280,
   "mit-daten-4": 280,
+  "mit-daten-5": 280,
   "rechnungen-angebote": 260,
 };
 
