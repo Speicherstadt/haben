@@ -197,6 +197,8 @@ jobs:
         env:
           # Tests festgeschriebener Migrationen: im Pull Request nur, wenn sich dort etwas ändert, sonst immer
           OHNE_MIGRATIONSTESTS: ${{ github.event_name == 'pull_request' && needs.changes.outputs.migrationen == 'false' && '1' || '' }}
+          # Alle Kombinationen statt der Auswahl aus test-kombinationen.ts: nachts und vor jedem Release
+          HABEN_ALLE_KOMBINATIONEN: ${{ github.event_name != 'pull_request' && !(github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '' }}
           TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
           TMPDIR: /dev/shm
       # Budget je Teil 4 Minuten (docs/entwicklung-tests.md, Tests): ab 3:30 eine Warnung, kein Fehlschlag

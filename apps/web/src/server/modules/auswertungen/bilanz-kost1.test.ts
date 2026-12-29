@@ -3,6 +3,7 @@ import { ACCOUNTS } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, OHNE, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -159,7 +160,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je KOST1 bei Bilanzierung mit Le
     },
   ];
 
-  it.each(ERLEDIGT.flatMap((erledigt) => (erledigt.ausIssue ? MIT_LEISTUNG : JE_EINMAL).map((fall) => ({ ...fall, ...erledigt }))))(
+  it.each(paarweise(ERLEDIGT.flatMap((erledigt) => (erledigt.ausIssue ? MIT_LEISTUNG : JE_EINMAL).map((fall) => ({ ...fall, ...erledigt })))))(
     "GmbH, $kontenrahmen/$versteuerung: $name",
     async (fall) => {
       await gmbh(fall);

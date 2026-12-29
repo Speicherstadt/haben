@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, NACHGETRAGEN, OHNE, PV, SIEBEN, type Position } from "./test-kost1-korrektur.ts";
 
@@ -48,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Umgehängte Kostenstelle, Ausbuchung vor und 
       },
     ],
   ];
-  it.each(faelle.flatMap((fall) => ablaeufe.map(([name, lehre, lauf]) => ({ ...fall, name, lehre, lauf }))))(
+  it.each(paarweise(faelle.flatMap((fall) => ablaeufe.map(([name, lehre, lauf]) => ({ ...fall, name, lehre, lauf })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: $name",
     async ({ name: _, lehre, lauf, ...fall }) => {
       await firma(fall);

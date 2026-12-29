@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -21,7 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur stellt Positionen mit und ohne Kost
     return id;
   }
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: „LEHRE“ behält ihren Umsatz zu 7 %",
     async (fall) => {
       await firma(fall);

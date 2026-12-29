@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, type Zeile } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
 
@@ -30,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach einer Verrechnung über den Jahresw
     ).map(([alt, neu]) => ({ versteuerung, alt, neu })),
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$versteuerung, $alt, im neuen Jahr $neu: Korrektur und Zahlung im neuen Jahr",
     async ({ versteuerung, alt, neu }) => {
       await firma(u, { kontenrahmen: alt, versteuerung });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
 import { LEISTUNG, speichereAnteile, zweiSaetze } from "./test-zwei-saetze.ts";
@@ -80,7 +81,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
     { fall: "5: zwei Korrekturen", ablauf: zweiKorrekturen, soll: [100_200, 19_014], ist: [100_663, 18_551] },
   ] as const;
 
-  it.each(FAELLE.flatMap((fall) => VERSTEUERUNG.flatMap((versteuerung) => RAHMEN.map((rahmen) => ({ ...fall, versteuerung, ...rahmen })))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => VERSTEUERUNG.flatMap((versteuerung) => RAHMEN.map((rahmen) => ({ ...fall, versteuerung, ...rahmen }))))))(
     "$kontenrahmen/$versteuerung, $name, Fall $fall",
     async ({ kontenrahmen, versteuerung, ablauf, angaben, ...fall }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -108,8 +109,10 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach verrechneter Korrektur ohne Ausbuch
   );
 
   it.each(
-    VERSTEUERUNG.flatMap((versteuerung) =>
-      (["SKR03", "SKR04"] as const).flatMap((alt) => (["SKR03", "SKR04"] as const).map((neu) => ({ versteuerung, alt, neu }))),
+    paarweise(
+      VERSTEUERUNG.flatMap((versteuerung) =>
+        (["SKR03", "SKR04"] as const).flatMap((alt) => (["SKR03", "SKR04"] as const).map((neu) => ({ versteuerung, alt, neu }))),
+      ),
     ),
   )(
     "$versteuerung, $alt, im neuen Jahr $neu: Die Verrechnung im neuen Jahr lässt das alte, wie es war",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { LEISTUNG, speichereAnteile, UEBER_ALLES, zweiSaetze } from "./test-zwei-saetze.ts";
 
@@ -97,7 +98,9 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     { fall: "7: Skonto zwischen zwei Korrekturen", ablauf: skontoZwischenKorrekturen, soll: [97_186, 18_458], ist: [97_186, 18_458] },
   ] as const;
 
-  it.each(FAELLE.flatMap((fall) => (["soll", "ist"] as const).flatMap((versteuerung) => RAHMEN.map((rahmen) => ({ ...fall, versteuerung, ...rahmen })))))(
+  it.each(
+    paarweise(FAELLE.flatMap((fall) => (["soll", "ist"] as const).flatMap((versteuerung) => RAHMEN.map((rahmen) => ({ ...fall, versteuerung, ...rahmen }))))),
+  )(
     "$kontenrahmen/$versteuerung, $name, Fall $fall",
     async ({ kontenrahmen, versteuerung, ablauf, angaben, ...fall }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -145,8 +148,10 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     const GEZAHLT = { einnahmenSteuerpflichtig: 50_463, vereinnahmteUst: 9_037 };
 
     it.each(
-      VERSTEUERUNG.flatMap((versteuerung) =>
-        (["SKR03", "SKR04"] as const).flatMap((alt) => (["SKR03", "SKR04"] as const).map((neu) => ({ versteuerung, alt, neu }))),
+      paarweise(
+        VERSTEUERUNG.flatMap((versteuerung) =>
+          (["SKR03", "SKR04"] as const).flatMap((alt) => (["SKR03", "SKR04"] as const).map((neu) => ({ versteuerung, alt, neu }))),
+        ),
       ),
     )(
       "$versteuerung, $alt, im neuen Jahr $neu: Die Verrechnung im neuen Jahr lässt das alte, wie es war",
