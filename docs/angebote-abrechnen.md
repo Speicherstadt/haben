@@ -35,7 +35,7 @@ Gibt es schon eine [Rechnung zu einer Auftragsbestätigung](auftragsbestaetigung
 
 Ein abgelehntes Angebot rechnet Haben nicht ab; mit **Antwort zurücknehmen** setzt du es wieder auf offen.
 
-Eigene Werkzeuge lesen Angebote und legen Entwürfe über die [REST-API](api.md#angebote) an; welche Rechte das Token dafür braucht, steht dort.
+Eigene Werkzeuge lesen Angebote und legen Entwürfe über die [REST-API](api-angebote.md#angebote) an; welche Rechte das Token dafür braucht, steht dort.
 
 Auch ein [KI-Assistent](ki-assistenten-aufgaben.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen.
 

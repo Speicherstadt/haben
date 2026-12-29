@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useFintsAbruf, type FintsZustand } from "../../components/FintsAbruf.tsx";
 import { KonfliktKlaeren } from "../../components/ImportKonflikt.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
+import { useVividAbruf } from "../../components/VividAbruf.tsx";
 import { usePspAbruf } from "../../components/ZahlungsdienstleisterAbruf.tsx";
 import { quelleZuAnbieter } from "../../lib/import-quelle.ts";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
@@ -14,8 +15,8 @@ import { useEnableBankingAbruf } from "./-bank-verbindung.tsx";
 
 /*
  * Abruf der Konten für Bankseite und Seite Verbindungen (#1951): eine Stelle, die zu einer Karte die Verbindung findet
- * und sie abruft, ihren Zugang ändert oder trennt, gleich ob Enable Banking, FinTS oder ein Zahlungsdienstleister. Formulare,
- * Schritte der Bank und Meldungen stehen im `bereich`, den die Seite unter Kacheln bzw. Kopf stellt.
+ * und sie abruft, ihren Zugang ändert oder trennt, gleich ob Enable Banking, FinTS, Vivid oder ein Zahlungsdienstleister.
+ * Formulare, Schritte der Bank und Meldungen stehen im `bereich`, den die Seite unter Kacheln bzw. Kopf stellt.
  */
 
 export type Zugang = NonNullable<Kontokarte["zugang"]>;
@@ -26,7 +27,15 @@ export type Zugang = NonNullable<Kontokarte["zugang"]>;
  */
 export const verbindungsZiel = (verbindungId: string) => ({ to: "/einstellungen", search: { bereich: "bank" }, hash: verbindungsAnker(verbindungId) }) as const;
 
-type AbrufDaten = Pick<Data, "sync" | "fints" | "zahlungsdienstleister">;
+type AbrufDaten = Pick<Data, "sync" | "fints" | "vivid" | "zahlungsdienstleister">;
+
+/** Die Verbindung zu einem Zugang, unter ihrem Weg; die übrigen sind undefined */
+const verbindungZu = (data: AbrufDaten, z: Zugang) => ({
+  eb: z.art === "enablebanking" ? data.sync.connections.find((c) => c.id === z.verbindungId) : undefined,
+  fints: z.art === "fints" ? data.fints.connections.find((c) => c.id === z.verbindungId) : undefined,
+  vivid: z.art === "vivid" ? data.vivid.connections.find((c) => c.id === z.verbindungId) : undefined,
+  psp: z.art === "psp" ? data.zahlungsdienstleister.verbindungen.find((v) => v.id === z.verbindungId) : undefined,
+});
 
 export function useKontoAbruf(
   data: AbrufDaten,
@@ -48,23 +57,21 @@ export function useKontoAbruf(
 ) {
   const eb = useEnableBankingAbruf({ sync: data.sync, connecting, setConnecting, result, wahl, von });
   const fints = useFintsAbruf(data.fints, fintsZustand);
+  const vivid = useVividAbruf(data.vivid);
   const psp = usePspAbruf(data.zahlungsdienstleister);
   /** Ein Konflikt ist geklärt, bis zum nächsten Abruf oder zum Trennen */
   const [geklaert, setGeklaert] = useState<{ kontoId: string; meldung: Notice } | null>(null);
-  // Etsy und vivid rufen in ihrem eigenen Abschnitt ab: Bringt das einen neuen Konflikt, stimmt die Meldung nicht mehr
+  // Etsy ruft in seinem eigenen Abschnitt ab: Bringt das einen neuen Konflikt, stimmt die Meldung nicht mehr
   const wiederOffen = geklaert !== null && konflikteVon(data, geklaert.kontoId).konflikte.length > 0;
 
-  const finde = (z: Zugang) => ({
-    eb: z.art === "enablebanking" ? data.sync.connections.find((c) => c.id === z.verbindungId) : undefined,
-    fints: z.art === "fints" ? data.fints.connections.find((c) => c.id === z.verbindungId) : undefined,
-    psp: z.art === "psp" ? data.zahlungsdienstleister.verbindungen.find((v) => v.id === z.verbindungId) : undefined,
-  });
+  const finde = (z: Zugang) => verbindungZu(data, z);
 
   /** Ob „Jetzt abrufen“ geht; FinTS nennt den Grund, wenn nicht (an einer anderen Zeile läuft etwas) */
   function abrufbar(z: Zugang): { geht: boolean; grund: { id: string; text: string } | null } {
     const v = finde(z);
     if (v.eb) return { geht: v.eb.status === "aktiv" && !eb.gesperrt, grund: null };
     if (v.fints) return { geht: fints.configured && !fints.gesperrt && !fintsZustand.verbinden, grund: fints.grund(v.fints) };
+    if (v.vivid) return { geht: !vivid.gesperrt, grund: null };
     if (v.psp) return { geht: !psp.gesperrt, grund: null };
     return { geht: false, grund: null };
   }
@@ -74,23 +81,26 @@ export function useKontoAbruf(
     const v = finde(z);
     if (v.eb) await eb.abrufen(v.eb);
     else if (v.fints) await fints.abrufen(v.fints);
+    else if (v.vivid) await vivid.abrufen(v.vivid);
     else if (v.psp) await psp.abrufen(v.psp);
   }
 
   /** Läuft gerade eine Anfrage an diese Verbindung: „Rufe ab …“ statt „Jetzt abrufen“ */
   function laeuft(z: Zugang): boolean {
     const v = finde(z);
-    return (v.eb && eb.laeuft(v.eb) === "abruf") || (v.fints && fints.laeuft(v.fints) === "abruf") || (v.psp && psp.laeuft(v.psp) === "abruf") || false;
+    const stand = (v.eb && eb.laeuft(v.eb)) || (v.fints && fints.laeuft(v.fints)) || (v.vivid && vivid.laeuft(v.vivid)) || (v.psp && psp.laeuft(v.psp));
+    return stand === "abruf";
   }
 
   /** „Zugang ändern“ bei FinTS wartet überall wie „Jetzt abrufen“ (#3863); den Grund nennt abrufbar */
   const zugangGesperrt = (z: Zugang) => z.art === "fints" && (fints.gesperrt || fints.verbinden);
 
-  /** Zugang ändern: FinTS im Formular, Zahlungsdienstleister im Dialog, Enable Banking mit neuer Anmeldung bei der Bank */
+  /** Zugang ändern: FinTS im Formular, Vivid und Zahlungsdienstleister im Dialog, Enable Banking mit neuer Anmeldung bei der Bank */
   function zugangAendern(z: Zugang) {
     const v = finde(z);
     if (v.eb) void eb.erneuern(v.eb);
     else if (v.fints) fints.zugangAendern(v.fints);
+    else if (v.vivid) vivid.zugangAendern(v.vivid);
     else if (v.psp) psp.bearbeiten(v.psp);
   }
 
@@ -105,6 +115,7 @@ export function useKontoAbruf(
     const v = finde(z);
     if (v.eb) eb.trennenFragen(v.eb);
     else if (v.fints) fints.trennenFragen(v.fints);
+    else if (v.vivid) vivid.trennenFragen(v.vivid);
     else if (v.psp) psp.entfernenFragen(v.psp);
   }
 
@@ -118,6 +129,7 @@ export function useKontoAbruf(
     fintsZustand.setAlleLaeuft(true);
     try {
       await eb.alleAbrufen();
+      await vivid.alleAbrufen();
       for (const v of data.zahlungsdienstleister.verbindungen) await psp.abrufen(v);
       await fints.alleAbrufen();
     } finally {
@@ -125,11 +137,12 @@ export function useKontoAbruf(
     }
   }
   /** Eine Anfrage läuft irgendwo, oder ein Schritt der Bank ist offen */
-  const beschaeftigt = eb.gesperrt || fints.gesperrt || psp.gesperrt;
+  const beschaeftigt = eb.gesperrt || fints.gesperrt || vivid.gesperrt || psp.gesperrt;
 
   return {
     eb,
     fints,
+    vivid,
     psp,
     finde,
     abrufbar,
@@ -145,7 +158,7 @@ export function useKontoAbruf(
     /** „Alle abrufen“ wartet auch auf das offene Formular „Über FinTS verbinden“ (#3863) */
     alleGesperrt: beschaeftigt || fints.verbinden,
     alleGrund: fints.alleGrund,
-    sichtbar: eb.sichtbar || fints.sichtbar || psp.sichtbar,
+    sichtbar: eb.sichtbar || fints.sichtbar || vivid.sichtbar || psp.sichtbar,
     /** Sagt an, welche Banken noch fehlen; steht immer auf der Seite, sonst läse ein Screenreader den Hinweis nicht vor (#3863) */
     ansage: (
       <span className="visually-hidden" role="status">
@@ -156,6 +169,7 @@ export function useKontoAbruf(
       <>
         {eb.bereich}
         {fints.bereich}
+        {vivid.bereich}
         {psp.bereich}
         <NoticeBanner notice={wiederOffen ? null : (geklaert?.meldung ?? null)} />
       </>

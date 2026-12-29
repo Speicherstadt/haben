@@ -72,7 +72,7 @@ So zeigt „Energie“ die Belege des Energieversorgers und nicht jeden, in dess
 
 **Text im PDF** von Belegen, übernommenen Rechnungen und dem Umzugsarchiv findet die Suche über Wortanfänge in beliebiger Reihenfolge: „Lindenhof Hausmeister“ findet „Hausmeisterdienst Lindenhof“, „meisterdienst“ nicht. Passt nur der PDF-Text, zeigt die Schnellsuche einen Ausschnitt mit dem Hinweis **PDF**.
 
-Scans ohne Textebene und Fotos findest du nur über ihre Felder, außer ein Dokumentenarchiv hat den [OCR-Text mitgeschickt](api.md#ocr-text-mitschicken). Ihn durchsucht Haben dann auch bei einem PDF statt der Textebene, der Hinweis heißt **OCR-Text**.
+Scans ohne Textebene und Fotos findest du nur über ihre Felder, außer ein Dokumentenarchiv hat den [OCR-Text mitgeschickt](api-belege.md#ocr-text-mitschicken). Ihn durchsucht Haben dann auch bei einem PDF statt der Textebene, der Hinweis heißt **OCR-Text**.
 
 ## Aktionen
 

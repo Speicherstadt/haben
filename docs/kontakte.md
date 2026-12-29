@@ -73,7 +73,7 @@ Tags gehören nicht zu den Versionen des Kontakts (siehe [Versionen](kontakte-fe
 
 Speicherst du nur geänderte Tags, entsteht trotzdem eine neue Version, die sich nicht von der vorigen unterscheidet. Jede Änderung an Tags steht im Änderungsprotokoll.
 
-Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit, ein Tag ohne Kontakt nicht. Im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) stehen sie in `stammdaten/kontakte.csv`, über die [REST-API](api.md#tags-am-kontakt) liest und setzt ein Programm sie mit.
+Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit, ein Tag ohne Kontakt nicht. Im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) stehen sie in `stammdaten/kontakte.csv`, über die [REST-API](api-kontakte.md#tags-am-kontakt) liest und setzt ein Programm sie mit.
 
 ## Aus einer Liste übernehmen
 

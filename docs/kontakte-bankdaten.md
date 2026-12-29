@@ -54,4 +54,4 @@ Mandate, ihre PDFs und Widerrufe lassen sich nur anlegen, nicht ändern oder lö
 
 **Widerrufen** beendet ein Mandat ab heute, nach einer Rückfrage.
 
-Ein eigenes System, etwa eine Abo-Plattform, legt Mandate über die [REST-API](api.md#lastschriftmandate) an, liest sie mit Status und widerruft sie.
+Ein eigenes System, etwa eine Abo-Plattform, legt Mandate über die [REST-API](api-kontakte.md#lastschriftmandate) an, liest sie mit Status und widerruft sie.

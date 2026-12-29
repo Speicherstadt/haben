@@ -59,6 +59,15 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit vielen Belegen (Postgres, #211
     });
   });
 
+  it("nennt je Beleg, ob er nach einer neuen Auslesung eine E-Rechnung bleibt (#3902)", async () => {
+    const [beleg] = await sql<{ id: string }[]>`update documents set extracted_by = 'ki', extraction = '{"eRechnung": true}'
+      where invoice_number = 'RE-1' returning id`;
+    const id = beleg!.id;
+    const zeilen = await liste.listDocuments();
+    expect(zeilen.filter((zeile) => zeile.eRechnung).map((zeile) => zeile.id)).toEqual([id]);
+    await sql`update documents set extracted_by = null, extraction = null where id = ${id}`;
+  });
+
   it("Suche und Filter finden auch Belege jenseits der Grenze", async () => {
     const gesucht = await liste.belegliste({ suche: "ganz alt" }, "SKR03");
     expect(gesucht.documents.map((d) => d.supplierName)).toEqual(["Ganz Alt GmbH"]);

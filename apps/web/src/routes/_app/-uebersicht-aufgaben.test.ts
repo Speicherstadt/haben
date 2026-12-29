@@ -84,6 +84,8 @@ function fixture() {
     /** Erster Buchungsmonat (JJJJ-MM); ohne Buchung der heutige Monat */
     voranmeldungenAb: "2026-01",
     exempt: false,
+    /** Kleinunternehmer mit selbst geschuldeter Steuer im Zeitraum (§ 18 Abs. 4a UStG) */
+    schuldetSelbst: false,
     kleinunternehmer: false,
     afaPending: [] as unknown[],
     appeals: [] as unknown[],
@@ -95,7 +97,7 @@ function fixture() {
     mode: "echt",
     ustIdUngueltig: [] as unknown[],
     /** Überfällige Fristen aus listFristen ohne die Voranmeldung des Zeitraums, das Zertifikat und Einsprüche (getOverview) */
-    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string; grund?: string }[],
     /** Vorbereitete Zahlungserinnerungen, die auf die Freigabe warten (#4064) */
     erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
     /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
@@ -693,6 +695,12 @@ describe("Übersicht: Aufgaben zur Bank", () => {
     data.invoices.bank = [konto({ id: "s1", name: "Rücklage", purpose: "steuer", balance: 0 })];
     expect(render()).not.toContain("deckt die Zahllast nicht");
   });
+
+  it("schuldet der Kleinunternehmer die Steuer selbst, meldet das Steuerkonto, was fehlt", () => {
+    Object.assign(data, { kleinunternehmer: true, schuldetSelbst: true, computedKz83: 19_000 });
+    data.invoices.bank = [konto({ id: "s1", name: "Rücklage", purpose: "steuer", balance: 0 })];
+    expect(render()).toContain("Steuerkonto Rücklage deckt die Zahllast nicht");
+  });
 });
 
 describe("Übersicht: Aufgaben zu den Einstellungen", () => {
@@ -740,6 +748,28 @@ describe("Übersicht: Aufgaben zu den Einstellungen", () => {
     data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
     data.certificate = null;
     expect(titel(render())).toEqual([]);
+  });
+
+  it("Kleinunternehmer mit selbst geschuldeter Steuer: Firmendaten und Zertifikat fehlen zum Senden", () => {
+    Object.assign(data, { kleinunternehmer: true, schuldetSelbst: true, certificate: null });
+    data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
+    expect(titel(render())).toEqual(["Firmendaten vervollständigen", "Voranmeldung Oktober 2026 senden", "ELSTER-Zertifikat hinterlegen"]);
+  });
+
+  it("Kleinunternehmer mit selbst geschuldeter Steuer: nach dem Termin ist die Voranmeldung überfällig", () => {
+    Object.assign(data, { kleinunternehmer: true, schuldetSelbst: true, dueDate: inTagen(-3) });
+    expect(aufgabe(render(), "Voranmeldung Oktober 2026 senden")?.detail).toBe(
+      `Überfällig seit 3 Tagen (${formatLongDate(inTagen(-3))}), nötig wegen selbst geschuldeter Umsatzsteuer`,
+    );
+  });
+
+  it("Kleinunternehmer mit überfälliger Voranmeldung nur für einen früheren Zeitraum: mit Grund, Firmendaten und Zertifikat", () => {
+    const frist = { id: "ustva-2026-Q2", titel: "Umsatzsteuer-Voranmeldung 2. Quartal 2026", datum: inTagen(-90), link: "/umsatzsteuer/2026-Q2" };
+    Object.assign(data, { kleinunternehmer: true, certificate: null, fristenUeberfaellig: [{ ...frist, grund: "nötig, weil …" }] });
+    data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
+    const html = render();
+    expect(aufgabe(html, frist.titel)?.detail).toBe(`Überfällig seit 90 Tagen (${formatLongDate(inTagen(-90))}), nötig wegen selbst geschuldeter Umsatzsteuer`);
+    expect(titel(html)).toEqual(expect.arrayContaining(["Firmendaten vervollständigen", "ELSTER-Zertifikat hinterlegen"]));
   });
 
   it("Backup überfällig nennt das letzte erfolgreiche, sonst dass es keins gibt", () => {

@@ -1,13 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type ContactFileRow, ContactFilesCard, labelFromFilename } from "./ContactFilesCard.tsx";
+import type { Unterlage } from "../server/modules/unterlagen/index.ts";
+import { ContactFilesCard } from "./ContactFilesCard.tsx";
+import { labelFromFilename } from "./UnterlagenCard.tsx";
 
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: vi.fn() }) }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("../server/functions/contact-files.ts", () => ({ uploadContactFile: vi.fn(), saveContactFile: vi.fn(), deleteContactFileFn: vi.fn() }));
 
-const file = (over: Partial<ContactFileRow> = {}): ContactFileRow => ({
+const file = (over: Partial<Unterlage> = {}): Unterlage => ({
   id: "u1",
   label: "AVV",
   date: "2026-03-01",
@@ -15,7 +17,7 @@ const file = (over: Partial<ContactFileRow> = {}): ContactFileRow => ({
   size: 2048,
   ...over,
 });
-const html = (files: ContactFileRow[]) => renderToStaticMarkup(createElement(ContactFilesCard, { contactId: "k1", files, today: "2026-03-02" }));
+const html = (files: Unterlage[]) => renderToStaticMarkup(createElement(ContactFilesCard, { contactId: "k1", files, today: "2026-03-02" }));
 
 describe("Karte „Unterlagen“ am Kontakt (#4066)", () => {
   it("nennt Bezeichnung, Datum, Datei und Größe und verlinkt Ansehen und Herunterladen", () => {

@@ -45,7 +45,7 @@ Beispiel: In den Firmendaten stehen 14 Tage, ein Kunde zahlt nach 30 Tagen netto
     - beim Wählen des Kunden in einer neuen Rechnung oder [wiederkehrenden Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen) und bei **Rechnung schreiben** auf der Seite des Kontakts,
     - für Rechnung, Abschlags- und Schlussrechnung aus einem [Angebot](angebote.md) und die [Rechnung aus einer Auftragsbestätigung](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung),
     - für Entwürfe an die [Store-Gesellschaft](bank-app-stores.md) und das [Abrechnen von Zeiteinträgen](leistungen-abrechnen.md),
-    - in der [REST-API](api.md#zahlungsziel-am-kontakt), wenn der Aufruf kein eigenes Ziel nennt.
+    - in der [REST-API](api-kontakte.md#zahlungsziel-am-kontakt), wenn der Aufruf kein eigenes Ziel nennt.
 - **Im Entwurf änderbar:** Hast du das Zahlungsziel selbst eingetragen, bleibt es, wenn du danach den Kunden wechselst. Gespeicherte Entwürfe, Kopien und gespeicherte wiederkehrende Rechnungen behalten ihres.
 
     Soll eine gespeicherte Vorlage das neue Ziel bekommen, trägst du es dort ein; bis dahin misst Haben auch das Skonto an ihrem alten. Änderst du den Kontakt über den Stift im Entwurf, bleibt der Entwurf, wie er ist.

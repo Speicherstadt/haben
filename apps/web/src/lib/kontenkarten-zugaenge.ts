@@ -1,6 +1,6 @@
 import type { KontoZugang } from "./kontenkarten.ts";
 
-/* Zugänge der Zahlungsdienstleister für die Kartenleiste (#1951), ohne Serverfunktionen, damit Tests sie laden können */
+/* Zugänge der Zahlungsdienstleister (#1951) und von Vivid (#2478) für die Kartenleiste, ohne Serverfunktionen, damit Tests sie laden können */
 
 type Verbindung = {
   id: string;
@@ -41,4 +41,29 @@ export function anbieterZugaenge(
       },
     ];
   });
+}
+
+type VividVerbindung = {
+  id: string;
+  status: "aktiv" | "fehler";
+  lastSyncAt: Date | string | null;
+  lastError: string | null;
+  accounts: readonly { bankAccountId: string; lastError?: string }[];
+};
+
+/**
+ * Je Konto einer Vivid-Verbindung ein Zugang. Der Fehler ist der am Konto: Der an der Verbindung fasst alle Konten zusammen und
+ * enthält auch Konflikte. Nur ein vor #2478 abgelehnter Schlüssel steht noch allein an der Verbindung.
+ */
+export function vividZugaenge(verbindungen: readonly VividVerbindung[]): KontoZugang[] {
+  return verbindungen.flatMap((v) =>
+    v.accounts.map((a) => ({
+      bankAccountId: a.bankAccountId,
+      art: "vivid" as const,
+      verbindungId: v.id,
+      weg: "Vivid",
+      lastSyncAt: v.lastSyncAt,
+      fehler: a.lastError ?? (v.status === "fehler" ? (v.lastError ?? "Fehler") : null),
+    })),
+  );
 }

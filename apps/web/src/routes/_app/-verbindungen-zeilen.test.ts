@@ -52,6 +52,7 @@ const seite = (status: string, stillgelegt: string[] = []) =>
       stichtage: {},
     },
     fints: { configured: true, connections: [] },
+    vivid: { connections: [] },
     zahlungsdienstleister: { verbindungen: [], anbieter: [] },
     karten: { karten: [] },
     quellen: [],
@@ -282,5 +283,78 @@ describe("Verbindungen: „⋯ › Abruf einrichten“ (#3940)", () => {
 
   it("fehlt, wo es nichts einzurichten gibt", () => {
     expect(menue(null).item).toBeUndefined();
+  });
+});
+
+describe("Verbindungen: Konten über Vivid (#2478)", () => {
+  const vivid = (teil: object = {}) => ({
+    id: "v-1",
+    status: "aktiv",
+    accounts: [{ bankAccountId: "k", name: "Vivid Hauptkonto …3000", iban: "DE89370400440532013000" }],
+    lastSyncAt: null,
+    lastError: null,
+    ...teil,
+  });
+  const zugang = { art: "vivid", verbindungId: "v-1" } as const;
+  const mitVivid = (verbindung: object, teil: object = {}) =>
+    ({ ...seite("aktiv"), sync: { ...seite("aktiv").sync, connections: [] }, vivid: { connections: [verbindung] }, ...teil }) as unknown as Seite;
+
+  it("die Zeile nennt Vivid Business, den Weg und das Konto", () => {
+    const data = mitVivid(vivid(), {
+      accounts: [{ id: "k", iban: "DE89370400440532013000", provider: null }],
+      karten: {
+        karten: [{ id: "k", name: "Vivid Hauptkonto …3000", gruppe: "banken", quelle: "Vivid · heute 06:00", offen: 2, zugang, status: null, fehler: null }],
+      },
+    });
+    expect(zeilenDerGruppe(data, "banken")).toEqual([
+      expect.objectContaining({ kontoId: "k", kennung: "Vivid Business · API · DE89 …3000", abruf: "Vivid · heute 06:00", zugang }),
+    ]);
+  });
+
+  it("eine Verbindung ohne Konto in Haben bleibt zum Trennen stehen, mit ihrem Fehler; ist das Konto stillgelegt, ohne", () => {
+    const abgelehnt = vivid({ status: "fehler", lastError: "Abruf fehlgeschlagen: Schlüssel abgelaufen" });
+    expect(zeilenDerGruppe(mitVivid(abgelehnt), "banken")).toEqual([
+      expect.objectContaining({
+        key: "v-1",
+        name: "Vivid Business",
+        kontoId: null,
+        kennung: "API · kein Konto in Haben",
+        status: expect.objectContaining({ text: "Fehlgeschlagen" }),
+        fehler: "Abruf fehlgeschlagen: Schlüssel abgelaufen",
+        zugang,
+      }),
+    ]);
+    expect(zeilenDerGruppe(mitVivid(abgelehnt, { closedAccounts: [{ id: "k" }] }), "banken")).toEqual([
+      expect.objectContaining({ kennung: "API · Konto stillgelegt", status: null, fehler: null, zugang }),
+    ]);
+  });
+
+  it("im Menü stehen „Zugang ändern“ und „Trennen“; getrennt wird nicht, solange ein Abruf läuft", () => {
+    const punkte = (gesperrt: boolean) => {
+      const gerufen: string[] = [];
+      const items = zeilenMenue({ key: "v-1", name: "Vivid Business", kontoId: null, kennung: "", abruf: "", offen: 0, status: null, zugang, fehler: null }, {
+        abruf: {
+          finde: () => ({ vivid: vivid() }),
+          zugangGesperrt: () => false,
+          vivid: { gesperrt, laeuft: () => null },
+          zugangAendern: () => gerufen.push("zugang"),
+          trennen: () => gerufen.push("trennen"),
+        },
+        standard: null,
+        ausschliessen: null,
+        kannQuelle: false,
+      } as unknown as Parameters<typeof zeilenMenue>[1]);
+      for (const i of items) i.onSelect?.();
+      expect(gerufen).toEqual(["zugang", "trennen"]);
+      return items.map((i) => [i.label, i.disabled ?? false]);
+    };
+    expect(punkte(false)).toEqual([
+      ["Zugang ändern", false],
+      ["Trennen", false],
+    ]);
+    expect(punkte(true)).toEqual([
+      ["Zugang ändern", false],
+      ["Trennen", true],
+    ]);
   });
 });

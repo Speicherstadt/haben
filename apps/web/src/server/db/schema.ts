@@ -35,7 +35,7 @@ import {
 
 import type { Buyer, DeliveryAddress, DeliveryNoteDocument, InvoiceDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
-import type { Arbeitsanteil, LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
+import type { Arbeitsanteil, LayoutAngabe, LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
 import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
 import {
   ASSET_KIND_KEYS,
@@ -492,7 +492,7 @@ export const vatReturns = pgTable(
     kz39: bigint("kz39", { mode: "number" }).$type<Cents>().notNull().default(0),
     /**
      * Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand (#3144): positiv nachträglich abziehbar, negativ
-     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung.md, Versiegelte
+     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung-migrationen.md, Versiegelte
      * Tabellen ändern); leer zählt wie 0.
      */
     kz64: bigint("kz64", { mode: "number" }).$type<Cents>(),
@@ -2048,10 +2048,25 @@ export const contactNotes = pgTable(
 );
 
 /**
- * Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht: PDF oder Bild im Dokumentenspeicher mit Bezeichnung und
- * Datum. Außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, geht mit keiner E-Mail hinaus. Die Datei selbst ist
- * fest, Bezeichnung und Datum sind änderbar. Die Steuerberatung sieht Unterlagen nicht (export-audit.ts).
+ * Spalten einer Unterlage (contact_files, loan_files): PDF oder Bild im Dokumentenspeicher mit Bezeichnung und Datum. Beide
+ * Tabellen liegen außerhalb jedes Siegels, ohne Wirkung auf Belege und Steuer, und gehen mit keiner E-Mail hinaus. Die Datei
+ * selbst ist fest, Bezeichnung und Datum sind änderbar (Modul unterlagen). Die Steuerberatung sieht Unterlagen nicht
+ * (export-audit.ts).
  */
+const unterlagenSpalten = () => ({
+  label: text("label").notNull(),
+  /** Tag der Unterlage, etwa der Unterschrift */
+  date: date("date").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sha256: text("sha256").notNull(),
+  size: integer("size").notNull(),
+  /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht */
 export const contactFiles = pgTable(
   "contact_files",
   {
@@ -2059,16 +2074,7 @@ export const contactFiles = pgTable(
     contactId: uuid("contact_id")
       .notNull()
       .references(() => contacts.id),
-    label: text("label").notNull(),
-    /** Tag der Unterlage, etwa der Unterschrift */
-    date: date("date").notNull(),
-    filename: text("filename").notNull(),
-    mimeType: text("mime_type").notNull(),
-    sha256: text("sha256").notNull(),
-    size: integer("size").notNull(),
-    /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
-    createdBy: text("created_by").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    ...unterlagenSpalten(),
   },
   (t) => [
     uniqueIndex("contact_files_contact_sha256").on(t.contactId, t.sha256),
@@ -3195,6 +3201,8 @@ export const belegLayouts = pgTable(
     packages: jsonb("packages").$type<{ name: string; version: string }[]>().notNull().default([]),
     /** SHA-256 des Quelltexts, für den die Pakete freigegeben sind; null = nicht freigegeben */
     approvedSha256: text("approved_sha256"),
+    /** Was das Layout über sich selbst sagt (#1472): Optionen und Stellen des Logos, beim Prüfen aus <haben-layout> gelesen; null = keine Angabe */
+    selfDescription: jsonb("self_description").$type<LayoutAngabe>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -4493,6 +4501,8 @@ export type BankConnectionAccount = {
   fetchFrom?: string;
   /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
   fetchFromDerived?: true;
+  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen (Vivid, #2478) */
+  lastError?: string;
 };
 
 /**
@@ -5132,6 +5142,23 @@ export const loans = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("loans_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`)],
+);
+
+/** Unterlagen am Darlehen (#325), etwa Darlehensvertrag oder Tilgungsplan */
+export const loanFiles = pgTable(
+  "loan_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    loanId: uuid("loan_id")
+      .notNull()
+      .references(() => loans.id),
+    ...unterlagenSpalten(),
+  },
+  (t) => [
+    uniqueIndex("loan_files_loan_sha256").on(t.loanId, t.sha256),
+    index("loan_files_sha256").on(t.sha256),
+    check("loan_files_label", sql`length(btrim(${t.label})) > 0`),
+  ],
 );
 
 /**

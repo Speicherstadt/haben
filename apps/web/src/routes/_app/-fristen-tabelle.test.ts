@@ -70,6 +70,13 @@ describe("Tabelle der Fristen (#3383)", () => {
     expect(sonder).toContain("Umsatzsteuer melden und zahlen: ein Elftel der Vorauszahlungen des Vorjahres");
   });
 
+  it("die Voranmeldung eines Kleinunternehmers nennt hinter dem Fragezeichen, warum sie nötig ist (§ 18 Abs. 4a UStG)", () => {
+    const grund = "nötig, weil du in diesem Zeitraum selbst Umsatzsteuer schuldest";
+    const html = offene(ustva("3. Quartal 2026", { detail: `Abgabe und Zahlung der Zahllast; ${grund}`, grund }));
+    expect(html).toContain("Erklärung zu UStVA 3. Quartal 2026");
+    expect(html).toContain("Umsatzsteuer melden und zahlen: nötig, weil du in diesem Zeitraum selbst Umsatzsteuer schuldest");
+  });
+
   it("Erledigtes nennt keine Aktion mehr, sonst läse sich „Zahlung“ wie bezahlt", () => {
     expect(offene(ustva("Januar 2027"))).toContain(">Zahlung<");
     const html = renderToStaticMarkup(createElement(ErledigteFristen, { fristen: [ustva("Oktober 2026", { status: "erledigt" })], today: HEUTE }));

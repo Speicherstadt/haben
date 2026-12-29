@@ -1,7 +1,7 @@
 import { addDays, kalenderjahr } from "@haben/core";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
@@ -121,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
         });
         // Eingegangen sind 17.000 € netto; die EÜR zählt die 3.230 € Umsatzsteuer darauf als Einnahme
         expect(r.gewinn).toBe(2_023_000);
-        expect(r.ergebnis).toEqual({ anteil: 606_900, einkommensteuer: 606_900, bedarf: 606_900 + ust, fehlt: null });
+        expect(r.ergebnis).toEqual({ anteil: 606_900, einkommensteuer: 606_900, gewerbesteuer: 0, bedarf: 606_900 + ust, fehlt: null });
       },
       30_000,
     );
@@ -166,6 +166,174 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${kist}`;
       await bank.reverseAllocation(ACTOR, zuordnung!.id, "2026-11-06");
       expect(await bericht(HEUTE)).toMatchObject({ gezahlt: 158_000, ergebnis: { einkommensteuer: 606_900 - 158_000 } });
+    }, 30_000);
+  });
+
+  describe("Gewerbesteuer im Einzelunternehmen (#4310)", () => {
+    const angaben = { hebesatz: 410, verlustvortrag: 0, kuerzungen: 0 };
+
+    let erklaerung: typeof import("../jahreserklaerung/index.ts");
+
+    beforeAll(async () => {
+      erklaerung = await import("../jahreserklaerung/index.ts");
+    });
+
+    afterEach(async () => {
+      await leeren(sql)`truncate corporate_tax_inputs, accounting_transitions`;
+    });
+
+    async function erloes(kontenrahmen: "SKR03" | "SKR04", betrag: number) {
+      const { createManualEntry } = await import("../buchhaltung/index.ts");
+      await createManualEntry(
+        ACTOR,
+        {
+          date: "2026-03-02",
+          description: "Erlös",
+          lines: [
+            { account: kontenrahmen === "SKR03" ? "1800" : "2100", debit: betrag, credit: 0 },
+            { account: kontenrahmen === "SKR03" ? "8400" : "4400", debit: 0, credit: betrag, taxCode: "USt19" },
+          ],
+        },
+        HEUTE,
+      );
+    }
+
+    it.each([
+      ["SKR03", "ist", "euer"],
+      ["SKR04", "soll", "euer"],
+      ["SKR03", "soll", "bilanz"],
+      ["SKR04", "ist", "bilanz"],
+    ] as const)(
+      "%s, %s, %s: derselbe Betrag wie im Werteblatt, abzüglich der Vorauszahlung",
+      async (kontenrahmen, versteuerung, art) => {
+        await firma(sql, { kontenrahmen, versteuerung, taxpayer: { ruecklageSatz: 3_000 } });
+        await sql`update company set erste_voranmeldung = '2026-11'`;
+        if (art === "bilanz") {
+          await sql.begin(async (tx) => {
+            await tx`insert into accounting_transitions (year, kind, balances, corrections) values (2026, 'direkt', '[]', '[]')`;
+            await tx`update company set bilanz_ab_jahr = 2026, bilanz_einstieg = 'direkt'`;
+          });
+        }
+        await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
+        // 60.000 € Gewinn: EÜR brutto, Bilanz netto. Keine offene USt aus der Zeit vor der ersten Voranmeldung.
+        await erloes(kontenrahmen, art === "bilanz" ? 7_140_000 : 6_000_000);
+        await steuer("gewst", 2026, 300_000);
+        await konto("Steuern", "steuer", 1_800_000);
+        const gewinn = (await erklaerung.annualOverview(2026, HEUTE)).est!.gewinn;
+        expect(gewinn).toBe(6_000_000);
+        const blatt = await erklaerung.einzelGewerbesteuerJahr(2026, gewinn);
+        // (60.000 − 24.500) × 3,5 % = 1.242,50 €, abgerundet 1.242 €, × 410 % = 5.092,20 €
+        expect(blatt?.steuer).toMatchObject({ messbetrag: 124_200, gewst: 509_220 });
+        expect(await bericht(HEUTE)).toMatchObject({
+          gewinn,
+          gezahlt: 0,
+          gewerbe: { hebesatz: 410, betrag: blatt!.steuer!.gewst, gezahlt: 300_000, vorgeschlagen: false },
+          ergebnis: { einkommensteuer: 1_800_000, gewerbesteuer: 209_220, bedarf: 2_009_220, fehlt: 209_220 },
+        });
+      },
+      30_000,
+    );
+
+    it("nutzt den Verlustvortrag aus dem Vorjahr und bei eigenen Angaben das Werteblatt, auch mit abweichendem Bescheid", async () => {
+      await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: { ruecklageSatz: 0 } });
+      await erloes("SKR03", 6_000_000);
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2025, { ...angaben, verlustvortrag: 3_550_000 });
+      expect(await bericht(HEUTE)).toMatchObject({ gewerbe: { vorgeschlagen: true, betrag: 0 } });
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, { ...angaben, messbetragBescheid: 100_000, gewstBescheid: 410_000 });
+      expect(await bericht(HEUTE)).toMatchObject({ gewerbe: { vorgeschlagen: false, betrag: 509_220 }, ergebnis: { gewerbesteuer: 509_220 } });
+    }, 30_000);
+
+    it("zieht vorgemerkte Gewerbesteuer erst ab dem Buchungstag ab", async () => {
+      await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: { ruecklageSatz: 3_000 } });
+      await sql`update company set erste_voranmeldung = '2026-11'`;
+      await erloes("SKR03", 6_000_000);
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
+      await konto("Steuern", "steuer", 2_009_220);
+      const transactionId = await umsatz("2026-11-23", "Stadt Regensburg", -300_000);
+      await bank.allocate(ACTOR, { kind: "steuer", transactionId, amount: -300_000, steuer: { art: "gewst", jahr: 2026, posten: "steuer" } });
+      expect(await bericht("2026-11-23")).toMatchObject({
+        gewerbe: { gezahlt: 300_000 },
+        ergebnis: { gewerbesteuer: 209_220, fehlt: 0 },
+      });
+      expect(await bericht(HEUTE)).toMatchObject({
+        gewerbe: { gezahlt: 0 },
+        ergebnis: { gewerbesteuer: 509_220, fehlt: 300_000 },
+      });
+    }, 30_000);
+
+    it("zählt Aufhebung und Wiederzuordnung erst ab ihrem eigenen Tag", async () => {
+      await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll", taxpayer: { ruecklageSatz: 0 } });
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
+      const transactionId = await steuer("est", 2026, 30_000);
+      const [alt] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+      await bank.reverseAllocation(ACTOR, alt!.id, "2026-11-06");
+      await bank.allocate(ACTOR, {
+        kind: "steuer",
+        transactionId,
+        reassignsId: alt!.id,
+        amount: -30_000,
+        steuer: { art: "gewst", jahr: 2026, posten: "steuer" },
+      });
+      expect(await bericht("2026-11-05")).toMatchObject({ gezahlt: 30_000, gewerbe: { gezahlt: 0 } });
+      expect(await bericht("2026-11-06")).toMatchObject({ gezahlt: 0, gewerbe: { gezahlt: 30_000 } });
+    }, 30_000);
+
+    it("zählt eine vor dem Buchungstag korrigierte Vormerkung erst am Buchungstag", async () => {
+      await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll", taxpayer: { ruecklageSatz: 3_000 } });
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
+      await steuer("est", 2026, 67_890);
+      await steuer("gewst", 2026, 12_345);
+      const transactionId = await umsatz("2026-11-23", "Stadt Regensburg", -30_000);
+      const zahlung = { kind: "steuer", transactionId, amount: -30_000 } as const;
+      await bank.allocate(ACTOR, { ...zahlung, steuer: { art: "est", jahr: 2026, posten: "steuer" } });
+      const [alt] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+        await bank.reverseAllocation(ACTOR, alt!.id, HEUTE);
+        await bank.allocate(ACTOR, { ...zahlung, reassignsId: alt!.id, steuer: { art: "gewst", jahr: 2026, posten: "steuer" } });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(await bericht("2026-11-23")).toMatchObject({ gezahlt: 67_890, gewerbe: { gezahlt: 42_345 } });
+      expect(await bericht(HEUTE)).toMatchObject({ gezahlt: 67_890, gewerbe: { gezahlt: 12_345 } });
+    }, 30_000);
+
+    it("nimmt nur den Steueranteil für das Bezugsjahr, ohne aufgehobene Zuordnungen", async () => {
+      await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: { ruecklageSatz: 0 } });
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
+      await steuer("gewst", 2025, 65_000);
+      await steuer("gewst", 2026, 1_500, "saeumnis");
+      await steuer("gewst", 2026, 20_000);
+      const umsatzId = await steuer("gewst", 2026, 30_000);
+      expect(await bericht(HEUTE)).toMatchObject({ gewerbe: { gezahlt: 50_000 } });
+      const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${umsatzId}`;
+      await bank.reverseAllocation(ACTOR, zuordnung!.id, "2026-11-06");
+      expect(await bericht(HEUTE)).toMatchObject({ gewerbe: { gezahlt: 20_000 }, ergebnis: { gewerbesteuer: 0 } });
+    }, 30_000);
+
+    it("zählt die im Bankabgleich zugeordnete Gewerbesteuer auch vom Privatkonto", async () => {
+      await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: { ruecklageSatz: 0 } });
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2026, angaben);
+      await erloes("SKR03", 6_000_000);
+      const transactionId = await umsatz("2026-09-10", "Stadt Regensburg", -300_000);
+      await sql`update bank_accounts set purpose = 'privat'`;
+      await bank.allocate(ACTOR, { kind: "steuer", transactionId, amount: -300_000, steuer: { art: "gewst", jahr: 2026, posten: "steuer" } });
+      expect(await bericht(HEUTE)).toMatchObject({ gewerbe: { gezahlt: 300_000 }, ergebnis: { gewerbesteuer: 209_220 } });
+    }, 30_000);
+
+    it("genau am Freibetrag mit Vorschlag aus dem Vorjahr, ohne Rechnung bei mehreren Betrieben", async () => {
+      await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll", taxpayer: { ruecklageSatz: 3_000 } });
+      expect(await bericht(HEUTE)).toMatchObject({ gewerbe: "ohneHebesatz" });
+      await erklaerung.saveEinzelGewerbesteuerAngaben(ACTOR, 2025, angaben);
+      await erloes("SKR04", 2_450_000);
+      expect(await bericht(HEUTE)).toMatchObject({
+        gewinn: 2_450_000,
+        gewerbe: { hebesatz: 410, betrag: 0, vorgeschlagen: true },
+        ergebnis: { gewerbesteuer: 0 },
+      });
+      await sql`update company set mehrere_betriebe = true`;
+      expect(await bericht(HEUTE)).toMatchObject({ gewerbe: "mehrereBetriebe" });
     }, 30_000);
   });
 
@@ -489,9 +657,9 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
     });
 
     it("freiberuflich: kein Hinweis auf Gewerbesteuer", async () => {
-      expect((await bericht(HEUTE))!.gewerbe).toBe(true);
+      expect((await bericht(HEUTE))!.gewerbe).toBe("ohneHebesatz");
       await sql`update company set einkunftsart = 'selbstaendig'`;
-      expect((await bericht(HEUTE))!.gewerbe).toBe(false);
+      expect((await bericht(HEUTE))!.gewerbe).toBeNull();
     });
 
     it.each(["gbr", "gmbh"] as const)("%s: keine Rücklage", async (rechtsform) => {

@@ -12,7 +12,7 @@ export const VERALTET_TAGE = 7;
 const DRINGEND_TAGE = 7;
 
 /**
- * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Stripe, PayPal, App Store, Google Play, Etsy Payments, Amazon. Heute aus den Tabellen je Weg zusammengestellt;
+ * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Vivid, Stripe, PayPal, App Store, Google Play, Etsy Payments, Amazon. Heute aus den Tabellen je Weg zusammengestellt;
  * eine gemeinsame Tabelle der Verbindungen (#1729) liefert später dieselben Felder.
  */
 export type KontoZugang = {
@@ -20,7 +20,7 @@ export type KontoZugang = {
   /** Art und ID der Verbindung, damit Karte und Seite Verbindungen sie abrufen oder bearbeiten können */
   art: ZugangArt;
   verbindungId: string;
-  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Stripe“, „PayPal“, „App Store“ */
+  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Vivid“, „Stripe“, „PayPal“, „App Store“ */
   weg: string;
   /** Letzter erfolgreicher Abruf */
   lastSyncAt: string | Date | null;
@@ -41,7 +41,7 @@ export type KontoZugang = {
  * und Google Play (#2900), Etsy Payments und Amazon (#3138). `verbindungId` ist der Store bzw. `etsy` oder `amazon`; einen Abruf am
  * Konto gibt es nicht, nur die Verbindung.
  */
-export type ZugangArt = "enablebanking" | "fints" | "psp" | "store";
+export type ZugangArt = "enablebanking" | "fints" | "vivid" | "psp" | "store";
 
 export type KontoEingabe = {
   id: string;

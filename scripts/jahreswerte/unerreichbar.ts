@@ -8,7 +8,7 @@ import type { Befund } from "./abruf.ts";
 import { DOKU_NORMEN, type Norm } from "./normen.ts";
 
 export const SCHLUESSEL = "normen-unerreichbar";
-const DOKU_ENTWICKLUNG = "https://haben.app/entwicklung.html#jahreswerte";
+const DOKU_ENTWICKLUNG = "https://haben.app/entwicklung-jahreswerte.html#jahreswerte";
 const VERSION = 1;
 
 /** Inhalt von stand.json für den nächsten Lauf */

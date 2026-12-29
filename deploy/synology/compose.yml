@@ -18,7 +18,7 @@ x-backup: &backup
   environment:
     # Passwort der Datenbank für pg_dump und psql, auch bei docker compose exec
     PGPASSFILE: /run/haben/pgpass
-    # Standard: Volume backups auf der Synology. Besser ein zweites System: s3:… oder rest:… (docs/installation-backup.md)
+    # Standard: Volume backups auf der Synology. Besser ein zweites System: s3:… oder rest:… (docs/installation-backup-ziel.md)
     RESTIC_REPOSITORY: /backups
     RESTIC_PASSWORD_FILE: /run/haben/backup-passwort
     BACKUP_HOST: haben
@@ -30,7 +30,7 @@ x-backup: &backup
     AWS_SECRET_ACCESS_KEY: ""
     # Region für S3, sonst leer; für Cloudflare R2 auto
     AWS_DEFAULT_REGION: ""
-    # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup.md)
+    # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup-ziel.md)
     RCLONE_CONFIG: "/var/lib/haben-backup/rclone.conf"
 
 services:
@@ -134,7 +134,7 @@ services:
       HABEN_FIRMEN: ""
       # Optional: KI-Auslesung von Belegen mit Claude (Anthropic-API)
       ANTHROPIC_API_KEY: ""
-      # Oder über eine OpenAI-kompatible Schnittstelle (Ollama, OpenRouter, …), siehe docs/installation-anbindungen.md
+      # Oder über eine OpenAI-kompatible Schnittstelle (Ollama, OpenRouter, …), siehe docs/installation-ki.md
       EXTRACTION_BASE_URL: ""
       EXTRACTION_MODEL: ""
       EXTRACTION_API_KEY: ""

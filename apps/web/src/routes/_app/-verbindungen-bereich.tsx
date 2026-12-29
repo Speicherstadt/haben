@@ -14,7 +14,6 @@ import { useFintsZustand } from "../../components/FintsAbruf.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { StoreReportsCard } from "../../components/StoreReportsCard.tsx";
-import { VividAbschnitt } from "../../components/VividCard.tsx";
 import { errorMessage } from "../../lib/format.ts";
 import { type Notice, useAction } from "../../lib/use-action.ts";
 import { setDefaultBankAccount } from "../../server/functions/bank-verbindungen.ts";
@@ -22,7 +21,7 @@ import { AbrufprotokollAbschnitt } from "./-abrufprotokoll.tsx";
 import { useKontoAbruf, verbindungsZiel } from "./-bank-abruf.tsx";
 import { KontoVerbindenKopf, useDateiImport } from "./-bank-konto.tsx";
 import { NameUndZweckDialog } from "./-bank-name-zweck.tsx";
-import type { VerbindenDialog } from "./-bank-verbinden.tsx";
+import type { BankWeg, VerbindenDialog } from "./-bank-verbinden.tsx";
 import { zeilenMenue } from "./-verbindungen-menue.ts";
 import type { VerbindungenDaten, VerbindungenSuche } from "./-verbindungen-daten.ts";
 import { VerbindungsGruppe, type Zeile, zeilenDerGruppe } from "./-verbindungen-zeilen.tsx";
@@ -106,8 +105,11 @@ export function VerbindungenBereich({ data, search }: { data: VerbindungenDaten;
       amazon: data.amazon.configured && amazonKonten.size > 0 ? { konten: amazonKonten, starten: amazonAbruf.start, laeuft: amazonAbruf.laeuft } : null,
     });
   const gruppe = { data, abruf, menue, onName };
-  const bankWeg = (weg: "enablebanking" | "fints") => (weg === "enablebanking" ? setConnecting(true) : fintsZustand.neuVerbinden());
-  const vividSichtbar = data.vivid.connections.length > 0 || anker === "vivid";
+  const bankWeg = (weg: Exclude<BankWeg, "datei">) => {
+    if (weg === "enablebanking") setConnecting(true);
+    else if (weg === "fints") fintsZustand.neuVerbinden();
+    else abruf.vivid.verbinden();
+  };
   const weitereSichtbar = useWeitereSichtbar(data, anker);
 
   return (
@@ -133,7 +135,7 @@ export function VerbindungenBereich({ data, search }: { data: VerbindungenDaten;
       <span className="visually-hidden" role="status">
         {ausschlussLaeuft ? AUSSCHLUSS_HINWEIS : ""}
       </span>
-      <VerbindungsListen gruppe={gruppe} vivid={vividSichtbar ? data.vivid : null} weitereSichtbar={weitereSichtbar} onVerbinden={setVerbinden} />
+      <VerbindungsListen gruppe={gruppe} weitereSichtbar={weitereSichtbar} onVerbinden={setVerbinden} />
       <EbayLoeschmeldungen stand={data.ebayLoeschungen} />
       {weitereSichtbar && (
         <StoresUndMarktplaetze
@@ -198,12 +200,10 @@ function useKontoAktionen(data: VerbindungenDaten, setDialog: (dialog: KontoDial
 /** Nur eingerichtete Kontogruppen anzeigen; der Leerzustand verweist auf die gemeinsame Auswahl. */
 function VerbindungsListen({
   gruppe,
-  vivid,
   weitereSichtbar,
   onVerbinden,
 }: {
   gruppe: Pick<ComponentProps<typeof VerbindungsGruppe>, "data" | "abruf" | "menue" | "onName">;
-  vivid: ComponentProps<typeof VividAbschnitt>["data"] | null;
   weitereSichtbar: boolean;
   onVerbinden: (dialog: VerbindenDialog) => void;
 }) {
@@ -212,10 +212,10 @@ function VerbindungsListen({
   const dienstleister = zeilenDerGruppe(data, "zahlungsdienstleister");
   return (
     <>
-      {banken.length === 0 && dienstleister.length === 0 && !vivid && !weitereSichtbar && (
+      {banken.length === 0 && dienstleister.length === 0 && !weitereSichtbar && (
         <p className="muted">Noch keine Verbindungen. Füge über „Konten hinzufügen“ eine Bank oder einen Dienst hinzu.</p>
       )}
-      {(banken.length > 0 || vivid) && (
+      {banken.length > 0 && (
         <VerbindungsGruppe
           titel="Banken"
           hinzufuegen={
@@ -226,9 +226,7 @@ function VerbindungsListen({
           leer="Noch keine Bank. Verbinde ein Konto oder importiere einen Kontoauszug."
           zeilen={banken}
           {...gruppe}
-        >
-          {vivid && <VividAbschnitt data={vivid} />}
-        </VerbindungsGruppe>
+        />
       )}
       {dienstleister.length > 0 && (
         <VerbindungsGruppe

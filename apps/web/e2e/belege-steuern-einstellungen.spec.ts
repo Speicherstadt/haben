@@ -161,7 +161,7 @@ test("Version: installierte Version ohne Fehlermeldung, Update-Anleitung verlink
   await card.getByText("So aktualisierst du").click();
   await expect(card.getByRole("link", { name: "Docker Compose und Podman Quadlets" })).toHaveAttribute(
     "href",
-    "https://haben.app/installation-backup.html#updates",
+    "https://haben.app/installation-updates.html#updates",
   );
 });
 

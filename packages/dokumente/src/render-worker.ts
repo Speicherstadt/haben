@@ -48,7 +48,7 @@ function pageSize(svg: string, pages: number): { width: number; height: number }
 }
 
 /** Kompiliert und gibt das SVG oder, mit pdf, das PDF/A-3b als Base64 zurück */
-function render({ workspace, main, data, files, pdf, fonts: requested }: RenderRequest): RenderedSheet | string {
+function render({ workspace, main, data, files, pdf, query, fonts: requested }: RenderRequest): RenderedSheet | string {
   const started = performance.now();
   const typst = compilerFor(workspace, requested);
   const shadows = files.map(({ name, base64 }) => [join(workspace, name), Buffer.from(base64, "base64")] as const);
@@ -68,8 +68,9 @@ function render({ workspace, main, data, files, pdf, fonts: requested }: RenderR
     const svg = typst.svg(document);
     const pages = document.numOfPages;
     const missing = missingFonts(typst, result.takeWarnings());
+    const found = query === undefined ? {} : { found: typst.query(document, { selector: query }) as NonNullable<RenderedSheet["found"]> };
     typst.evictCache(10);
-    return { svg, pages, ...pageSize(svg, pages), ms: Math.round(performance.now() - started), missingFonts: missing };
+    return { svg, pages, ...pageSize(svg, pages), ms: Math.round(performance.now() - started), missingFonts: missing, ...found };
   } finally {
     for (const [path] of shadows) typst.unmapShadow(path);
   }

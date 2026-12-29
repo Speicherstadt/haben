@@ -44,7 +44,7 @@ In der GbR fragt das Formular bei einer Zeile auf einem Privatkonto nach dem **G
 
 ## Freie Buchung mit Steuerschlüssel
 
-Eine Zeile kann einen Steuerschlüssel tragen, wie bei DATEV ([Entwurfsentscheidungen](architektur.md#entwurfsentscheidungen)):
+Eine Zeile kann einen Steuerschlüssel tragen, wie bei DATEV ([Entwurfsentscheidungen](architektur-entscheidungen.md#entwurfsentscheidungen)):
 
 | Steuerschlüssel | Erlöskonto SKR03 | SKR04 | Voranmeldung |
 | --- | --- | --- | --- |

@@ -53,7 +53,7 @@ Haben summiert Vermietung, übrige Umsätze außerhalb des Gesamtumsatzes und Um
 
 - **Du bist Kleinunternehmer:** Ab 2024 gibst du keine Umsatzsteuererklärung mehr ab (§ 19 Abs. 1 Satz 2 UStG).
 
-    Ausnahme: Das Finanzamt fordert dazu auf, oder du schuldest selbst Umsatzsteuer, etwa nach § 13b oder aus einem [Erwerb aus der EU](belege-erwerb.md#als-kleinunternehmer) (§ 18 Abs. 4a UStG). Dann gibst du sie im ELSTER-Portal ab; Haben erinnert nicht daran.
+    Ausnahme: Das Finanzamt fordert dazu auf, oder du schuldest selbst Umsatzsteuer, etwa nach § 13b oder aus einem [Erwerb aus der EU](belege-erwerb.md#als-kleinunternehmer) (§ 18 Abs. 4a UStG). Dann gibst du sie im ELSTER-Portal ab; ihre [Frist](fristen.md#welche-fristen) zeigt Haben nur bei Steuer nach § 13b oder aus einem Erwerb.
 
     Für 2023 übermittelst du die Angaben für Kleinunternehmer im ELSTER-Portal.
 - **Es gibt weder Umsätze noch Vorsteuer** (Nullerklärung über das ELSTER-Portal).

@@ -1,21 +1,20 @@
 import {
   addDays,
   addMonthsAnchored,
+  annehmbarerZeitraum,
   dueDate,
-  filingPeriodOfMonth,
   formatEuro,
-  frequencyAt,
   gewinnermittlungAmTag,
   kalenderjahr,
   kontenNurBis,
   lastMonthOfPeriod,
+  abzugebenderZeitraum,
   periodKey,
   periodLabel,
   periodRange,
   stichtag,
   stichtagMonatlich,
   unvollstaendigText,
-  zeitraumZaehlt,
   type KontoAbdeckung,
   type VatPeriod,
   type Zeitraum,
@@ -23,7 +22,7 @@ import {
 import { formatDate } from "../../../lib/format.ts";
 import { today } from "../../today.ts";
 import { transitOffenAm } from "../buchhaltung/index.ts";
-import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import {
   abgegebeneZeitraeume,
   ausstehendeFreigaben,
@@ -31,7 +30,9 @@ import {
   dauerfristFor,
   ersterVoranmeldungszeitraum,
   gesendeteAbweichungen,
+  kleinunternehmerAmMonatsende,
   kuenftigeFreigaben,
+  ladeSelbstGeschuldet,
   loadFrequencies,
   preflight,
   uebernommeneJahre,
@@ -118,7 +119,7 @@ export interface MonatsVorpruefung {
   hinweise: PreflightIssue[];
   /** Mindestens ein Konto hat Umsätze bis zum Ende des Monats, bei einem laufenden bis gestern */
   bankAktuell: boolean;
-  /** Die Voranmeldung, zu der der Monat gehört; null, wenn keine abzugeben ist */
+  /** Die Voranmeldung, zu der der Monat gehört; null, wenn keine abgegeben und keine abzugeben ist */
   voranmeldung: {
     key: string;
     bezeichnung: string;
@@ -130,13 +131,13 @@ export interface MonatsVorpruefung {
 }
 
 async function voranmeldungDesMonats(monat: VatPeriod, heute: string): Promise<MonatsVorpruefung["voranmeldung"]> {
-  const settings = await loadFrequencies();
-  const zeitraum = filingPeriodOfMonth(monat, frequencyAt(settings, monat));
-  if (!zeitraum) return null;
-  const ende = lastMonthOfPeriod(zeitraum);
-  if (!zeitraumZaehlt(settings, await ersterVoranmeldungszeitraum(heute), zeitraum, await kleinunternehmerForMonth(ende.year, ende.month))) return null;
+  const [settings, kleinunternehmerAm] = [await loadFrequencies(), await kleinunternehmerAmMonatsende()];
+  const angenommen = annehmbarerZeitraum(settings, monat, kleinunternehmerAm);
+  const abgegeben = angenommen !== null && (await abgegebeneZeitraeume()).some((z) => periodKey(z) === periodKey(angenommen));
+  // Abgegeben bleibt sie zu prüfen, auch wenn eine Gutschrift die selbst geschuldete Steuer danach aufhebt (§ 153 AO)
+  const zeitraum = abgegeben ? angenommen : abzugebenderZeitraum(settings, monat, kleinunternehmerAm, (await ladeSelbstGeschuldet()).imZeitraum);
+  if (!zeitraum || periodKey(lastMonthOfPeriod(zeitraum)) < periodKey(await ersterVoranmeldungszeitraum(heute))) return null;
   const key = periodKey(zeitraum);
-  const abgegeben = (await abgegebeneZeitraeume()).some((z) => periodKey(z) === key);
   const { bundesland } = await loadCompany();
   const faellig = dueDate(zeitraum, bundesland, await dauerfristFor(zeitraum.year));
   const offen = faellig < heute ? "ueberfaellig" : "offen";

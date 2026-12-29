@@ -178,7 +178,7 @@ describe("Instanzen im gemeinsamen Netz haben-proxy von vor #872", () => {
 });
 
 describe("Netzname in der Override-Datei einer Instanz, von Hand geschrieben", () => {
-  // Wer nach docs/installation.md von Hand umstellt, setzt leicht Anführungszeichen oder einen Kommentar; Compose
+  // Wer nach docs/installation-instanzen-von-hand.md von Hand umstellt, setzt leicht Anführungszeichen oder einen Kommentar; Compose
   // liest den Namen trotzdem. Fehlte das Netz dann beim Caddy, wäre die Instanz nach dem nächsten neu ohne Meldung
   // nicht mehr erreichbar (Review #875)
   it.each([

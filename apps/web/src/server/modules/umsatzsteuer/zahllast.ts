@@ -1,10 +1,11 @@
 import {
+  annehmbarerZeitraum,
   dauerfristActive,
   dueDate,
-  filingPeriodOfMonth,
   frequencyAt,
   latestEndedPeriod,
   lastMonthOfPeriod,
+  abzugebenderZeitraum,
   monthsFrom,
   monthsOfPeriod,
   offeneZahllast,
@@ -17,6 +18,7 @@ import {
 } from "@haben/core";
 import { loadCompany } from "../stammdaten/index.ts";
 import { loadDauerfrist } from "./dauerfrist.ts";
+import { ladeSelbstGeschuldet } from "./selbst-geschuldet.ts";
 import { computedValues, returnsForPeriod } from "./vat.ts";
 import { ustvaPosten } from "./zahlung.ts";
 import { ersterBuchungsmonat, kleinunternehmerAmMonatsende, loadFrequencies, offeneZeitraeume, voranmeldungenAb } from "./zeitraum.ts";
@@ -43,7 +45,8 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
   const settings = await loadFrequencies();
   const monat = parsePeriodKey(heute.slice(0, 7))!;
   // Befreit (keine Voranmeldung) bleibt es beim Vormonat, ohne Aufgabe; beim Kleinunternehmer zählt das Quartal (#4171)
-  const ended = latestEndedPeriod(settings, monat, await kleinunternehmerAmMonatsende());
+  const [kleinunternehmerAm, { imZeitraum: schuldetSelbst }] = await Promise.all([kleinunternehmerAmMonatsende(), ladeSelbstGeschuldet()]);
+  const ended = latestEndedPeriod(settings, monat, kleinunternehmerAm);
   const period: VatPeriod = ended ?? previousPeriod(monat);
   const ohneAbgabe = mitFrueheren ? await offeneZeitraeume(heute) : [];
   const [returns, company, computed, { posten, ohneBezug }, buchungsmonat, fruehere, dauerfrist] = await Promise.all([
@@ -61,7 +64,7 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
     ohneBezug
       .filter((z) => z.amount < 0 && z.bookingDate >= enden[i]! && z.bookingDate < (enden[i + 1] ?? "9999-12-31"))
       .reduce((summe, z) => summe - z.amount, 0);
-  const laufend = filingPeriodOfMonth(monat, frequencyAt(settings, monat));
+  const laufend = abzugebenderZeitraum(settings, monat, kleinunternehmerAm, schuldetSelbst);
   const entwurf = returns.find((r) => r.status === "draft");
   const berichtigt = entwurf && returns.find((r) => r.id === entwurf.correctsId);
   const offeneErstattung = posten.filter((p) => p.year === period.year && p.month === period.month).reduce((s, p) => s + Math.min(0, p.offen), 0);
@@ -91,12 +94,20 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
     voranmeldungenAb: voranmeldungenAb(company, buchungsmonat),
     /** Von der Voranmeldung befreit: keine Aufgabe zur Voranmeldung */
     exempt: ended === null,
+    /** Auch als Kleinunternehmer ist für `period` eine Voranmeldung abzugeben, weil er darin selbst Steuer schuldet */
+    schuldetSelbst: schuldetSelbst(period),
     kleinunternehmer: company.kleinunternehmer,
-    /** Erster Monat des laufenden Voranmeldungszeitraums; null, wenn befreit */
+    /** Erster Monat des laufenden Voranmeldungszeitraums; null, wenn befreit und für Kleinunternehmer ohne selbst geschuldete Steuer */
     laufendAb: laufend && monthsOfPeriod(laufend)[0]!,
-    /** Letzter befreiter Monat des Jahres vor `laufendAb`, wenn die Befreiung unterjährig endete */
+    /**
+     * Letzter befreiter Monat des Jahres vor `laufendAb`, wenn die Befreiung unterjährig endete; nicht als Kleinunternehmer:
+     * Selbst geschuldete Steuer steht dann in `fruehere`, soweit der Zeitraum zählt (`voranmeldungenAb`), andere fällt nicht an
+     */
     befreitBis:
-      (laufend && monthsFrom({ year: monat.year, month: 1 }, monthsOfPeriod(laufend)[0]!.month - 1).findLast((m) => frequencyAt(settings, m) === "keine")) ??
+      (laufend &&
+        monthsFrom({ year: monat.year, month: 1 }, monthsOfPeriod(laufend)[0]!.month - 1).findLast(
+          (m) => annehmbarerZeitraum(settings, m, kleinunternehmerAm) === null,
+        )) ??
       null,
     /** Im laufenden Monat von der Voranmeldung befreit (§ 18 Abs. 2 Satz 3 UStG), nicht als Kleinunternehmer ohne Umsatzsteuer */
     befreit: !company.kleinunternehmer && frequencyAt(settings, monat) === "keine",
@@ -109,7 +120,7 @@ export interface OffeneUmsatzsteuer {
   bis: VatPeriod | null;
   /** Fehlt sie für einen früheren Zeitraum: alle abgelaufenen ohne Voranmeldung, im Betrag nach den Buchungen */
   ohneVoranmeldung: VatPeriod[];
-  /** Erster Monat des laufenden Zeitraums, noch nicht im Betrag; null ohne Voranmeldung und für Kleinunternehmer */
+  /** Erster Monat des laufenden Zeitraums, noch nicht im Betrag; null ohne Voranmeldung */
   laufendAb: VatPeriod | null;
   /** Bis zu diesem Monat war das laufende Jahr befreit, danach nicht mehr; sonst null */
   befreitBis: VatPeriod | null;
@@ -135,7 +146,7 @@ export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzste
     betrag: offen,
     bis: stand.exempt || vorStart || (stand.befreit && offen === 0) ? null : lastMonthOfPeriod(stand.period),
     ohneVoranmeldung: stand.fruehere.length > 0 ? stand.ohneAbgabe : [],
-    laufendAb: stand.kleinunternehmer ? null : stand.laufendAb,
+    laufendAb: stand.laufendAb,
     befreitBis: stand.kleinunternehmer ? null : stand.befreitBis,
     befreit: stand.befreit,
   };

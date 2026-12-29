@@ -14,14 +14,34 @@ Unter **Einstellungen › Beleggestaltung › Layouts**:
 - **Hochladen:** Name, Art (Belege oder Mahnung) und die `.typ`-Datei, bis 256 KB. Haben prüft dann:
     - ob der Quelltext jedes Pflichtfeld nennt (Spalte „Pflicht im Layout“ in den [Feldern](belegvorlagen-felder.md#felder)), etwa `taxNote` für den Hinweis bei Reverse Charge,
     - ob jedes Beispiel seiner Art (darunter Entwurf, 40 Positionen, Fremdwährung, Kleinunternehmer, Storno, Lieferschein) ein PDF in höchstens 5 Sekunden ergibt,
-    - ob das PDF die Pflichtangaben zeigt: Absender mit Anschrift, Empfänger, Bezeichnung, Nummer und Daten, Positionen, Summen mit Umsatzsteuer und Steuersatz, Hinweis ohne Steuerausweis, Skonto, auf Rechnungen Steuernummer oder USt-IdNr., bei Storno den Bezug auf die Rechnung, bei GmbH und UG die Angaben nach § 35a GmbHG, im Entwurf auf jeder Seite „ENTWURF“.
+    - ob das PDF die Pflichtangaben zeigt: Absender mit Anschrift, Empfänger, Bezeichnung, Nummer und Daten, Positionen, Summen mit Umsatzsteuer und Steuersatz, Hinweis ohne Steuerausweis, Skonto, auf Rechnungen Steuernummer oder USt-IdNr., bei Storno den Bezug auf die Rechnung, bei GmbH und UG die Angaben nach § 35a GmbHG, im Entwurf auf jeder Seite „ENTWURF“,
+    - ob die Angabe des Layouts über [Optionen und Stellen des Logos](#optionen-und-stellen-des-logos) stimmt, falls es eine hat.
 
-    Fehlt etwas, wird nichts gespeichert, und die Meldung nennt den Grund. Der Betreiber kann Anzahl und Speicher eigener Layouts begrenzen ([Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen)).
+    Fehlt etwas oder stimmt es nicht, wird nichts gespeichert, und die Meldung nennt den Grund. Der Betreiber kann Anzahl und Speicher eigener Layouts begrenzen ([Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen)).
 
 - **Zuordnen:** wie unter [Layouts](beleggestaltung-layouts.md#layouts). Storno und Korrektur folgen der Rechnung, Mahnungen brauchen ein Layout der Art Mahnung. Das gilt für alles, was ab dann erzeugt wird, auch für Entwürfe und die Vorschau; festgeschriebene Belege behalten ihr PDF.
 - **Einstellungen, die das Layout nicht verwendet:** Unter Logo und Blatt, Briefpapier, Akzentfarbe und Fußzeile ist eine Einstellung aus, wenn kein zugeordnetes Layout ihr Feld nennt, etwa der GiroCode ohne `qr`; der Hinweis darunter nennt Layout und Feld ([Einstellungen der Gestaltung](belegvorlagen-felder.md#einstellungen-der-gestaltung)).
 - **Ersetzen, umbenennen, löschen:** Ersetzen prüft wie das Hochladen. Nach dem Löschen gilt dort, wo das Layout zugeordnet war, das eingebaute Layout Klar; machte das die [Pflichtangaben einer GmbH](beleggestaltung-fusszeile.md#pflichtangaben-einer-gmbh-oder-ug) zur fünften Spalte, lehnt Haben das Löschen ab.
 - **Fehler beim Erzeugen:** Lässt sich ein zugeordnetes Layout nicht setzen, etwa nach einem Update von Typst, meldet Haben das mit dem Namen des Layouts und fällt nicht still auf ein eingebautes zurück; wähle dann ein anderes Layout.
+
+## Optionen und Stellen des Logos
+
+Ein eigenes Layout kann Optionen anbieten und sagen, an welchen Stellen es das Logo setzt, mit genau einer solchen Angabe:
+
+```typst
+#metadata((
+  logo: ("links", "rechts"),
+  optionen: (
+    (id: "fuss", name: "Fuß", werte: ((id: "unten", name: "Unten"), (id: "seite", name: "Seitlich"))),
+  ),
+)) <haben-layout>
+```
+
+- **`logo`:** Die Stellen, die fehlen, sind neben der Vorschau ausgegraut, in den Einstellungen erst, wenn sie auf keinem Beleg mehr gehen; ein Hinweis nennt das Layout. Ist eine davon noch gespeichert, steht das Logo an der ersten Stelle der Liste.
+- **`optionen`:** Höchstens drei mit je höchstens drei Werten; keine zwei Optionen und keine zwei Werte einer Option haben dieselbe ID. Du wählst sie wie bei den [eingebauten](beleggestaltung-layouts.md#layouts); das Layout liest die Wahl aus `look.options`. Ist ein gewählter Wert gesperrt oder fehlt er nach dem Ersetzen, gilt der erste wählbare.
+- **`wenn`** an einem Wert bindet ihn an eine frühere Option, etwa `wenn: (fuss: ("unten",))`. **`logo`** an einem Wert ersetzt die Stellen des Layouts, solange der Wert gilt.
+- Haben prüft nur die Form der Angabe, nicht, ob sich das Layout daran hält.
+- Ohne die Angabe hat das Layout keine Optionen, und das Logo richtet sich nach den [Feldern im Quelltext](belegvorlagen-felder.md#einstellungen-der-gestaltung).
 
 ## Pakete
 

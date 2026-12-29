@@ -304,7 +304,6 @@ test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", asyn
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await expect(page.getByRole("region", { name: "Etsy Payments", exact: true }).getByLabel("App-Schlüssel (keystring)")).toBeVisible();
   await expect(page.getByRole("region", { name: "Amazon-Abrechnungen" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Vivid Business" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Google Play und App Store" })).toHaveCount(0);
   // Eine Wahl ohne gespeicherten Zugang legt noch keine Verbindung an.
   await go("/einstellungen?bereich=bank");

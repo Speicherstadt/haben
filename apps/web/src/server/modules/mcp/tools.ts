@@ -27,7 +27,7 @@ import { JAHRESERKLAERUNG_TOOLS } from "./jahreserklaerung.ts";
 import { LEXOFFICE_BELEG_TOOLS, LEXOFFICE_BUCHUNGEN_TOOLS, legacyNeutral, legacyVatMonth } from "./lexoffice.ts";
 import { RECHNUNGEN_TOOLS } from "./rechnungen.ts";
 import { UEBERSICHT_TOOLS } from "./uebersicht.ts";
-import { kleinunternehmerFor, periodFrom, VORANMELDUNG_TOOLS } from "./voranmeldung.ts";
+import { HINWEIS_OHNE_VORANMELDUNG, ohneVoranmeldung, periodFrom, VORANMELDUNG_TOOLS } from "./voranmeldung.ts";
 import { euro, link, type McpTool, type ToolContext, tool, yearSchema } from "./werkzeug.ts";
 
 /*
@@ -150,12 +150,12 @@ export const MCP_TOOLS: McpTool[] = [
     },
     run: async ({ zeitraum }, { today }) => {
       const period = await periodFrom(zeitraum, today);
-      const [company, returns, figures, abgleich, kleinunternehmer] = await Promise.all([
+      const [company, returns, figures, abgleich, nichtNoetig] = await Promise.all([
         loadCompany(),
         returnsForPeriod(period),
         computeVatFigures(period),
         vatAbgleich(period),
-        kleinunternehmerFor(period),
+        ohneVoranmeldung(period),
       ]);
       const draft = returns.find((r) => r.status === "draft") ?? null;
       const sent = draft ? null : (returns.find((r) => r.status === "sent") ?? null);
@@ -174,8 +174,8 @@ export const MCP_TOOLS: McpTool[] = [
             : "aus den Buchungen berechnet",
         ...(sent
           ? { hinweis: "Diese Anmeldung ist schon gesendet. Für eine Korrektur in Haben eine berichtigte Anmeldung anlegen." }
-          : kleinunternehmer
-            ? { hinweis: "Kleinunternehmer: eine Voranmeldung ist nur nötig, wenn selbst Steuer geschuldet wird (z. B. § 13b)." }
+          : nichtNoetig
+            ? { hinweis: HINWEIS_OHNE_VORANMELDUNG }
             : {}),
         // Gesendet: Kz 83 wie gemeldet, bei einem Vermerk laut Protokoll (#2646)
         ...ustvaAusfuellliste(sent ? gemeldeteKennzahlen(sent) : computeUstva(values), (draft ?? sent)?.berichtigt ?? false),

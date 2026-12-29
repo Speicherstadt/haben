@@ -51,8 +51,8 @@ function BestandAm({ am }: { am: string | null }) {
   );
 }
 
-function Bestand({ loan }: { loan: Loan }) {
-  return loan.bestand === null ? <span className="muted">vor der Übernahme</span> : formatEuro(loan.bestand);
+export function Bestand({ bestand }: { bestand: Loan["bestand"] }) {
+  return bestand === null ? <span className="muted">vor der Übernahme</span> : formatEuro(bestand);
 }
 
 function Tabelle({ data, onAendern }: { data: Data; onAendern: (loan: Loan) => void }) {
@@ -87,14 +87,18 @@ function Tabelle({ data, onAendern }: { data: Data; onAendern: (loan: Loan) => v
       <tbody>
         {loans.map((l) => (
           <tr key={l.id}>
-            <th scope="row">{l.name}</th>
+            <th scope="row">
+              <Link to="/darlehen/$id" params={{ id: l.id }} search={am ? { am } : {}}>
+                {l.name}
+              </Link>
+            </th>
             <td className="mono">
               <Link to="/konten/$konto" params={{ konto: l.account }}>
                 {l.account}
               </Link>
             </td>
             <td className="num">
-              <Bestand loan={l} />
+              <Bestand bestand={l.bestand} />
             </td>
             <td className="num">
               {formatEuro(l.openingBalance)}

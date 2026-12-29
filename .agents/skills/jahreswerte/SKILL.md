@@ -5,7 +5,7 @@ description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialve
 
 # Jahreswerte nachziehen
 
-Was der Workflow „Jahreswerte prüfen“ beobachtet und warum, steht in `docs/entwicklung.md` unter „Jahreswerte“; die Kennung im Titel des Issues (`[jahreswerte:pap-2027]`) sagt, welcher Abschnitt hier gilt. Jeder Wert kommt mit Primärquelle in Code und Commit-Nachricht (`docs/entwicklung.md`, Konventionen, „Quellen statt Gedächtnis“); was sich nicht belegen lässt, bleibt offen und das Jahr wird nicht freigegeben. Danach weiter nach Skill `beitrag`; der Pull Request ist fachlich heikel (`beitrag-pruefen`, Schritt 2).
+Was der Workflow „Jahreswerte prüfen“ beobachtet und warum, steht in `docs/entwicklung-jahreswerte.md` unter „Jahreswerte“; die Kennung im Titel des Issues (`[jahreswerte:pap-2027]`) sagt, welcher Abschnitt hier gilt. Jeder Wert kommt mit Primärquelle in Code und Commit-Nachricht (`docs/entwicklung.md`, Konventionen, „Quellen statt Gedächtnis“); was sich nicht belegen lässt, bleibt offen und das Jahr wird nicht freigegeben. Danach weiter nach Skill `beitrag`; der Pull Request ist fachlich heikel (`beitrag-pruefen`, Schritt 2).
 
 ## Lohnsteuer: PAP
 
@@ -33,7 +33,7 @@ Befunde `eric`, `eric-<Version>-entfernt`.
 1. Pakete unter `https://download.elster.de/download/eric/eric_<Hauptversion>/ERiC-<Version>-Linux-x86_64.jar`, die Dokumentation daneben als `ERiC-<Version>-Dokumentation.zip`. Ein `.x.1` im Herbst ist BETA (Senden nur mit Testmerker).
 2. Neben dem bisherigen installieren: `ERIC_DIR=/var/tmp/eric-<Version> bun packages/elster/src/install-cli.ts --lizenz-akzeptiert <Version>`.
 3. In der Dokumentation `ERiC-Releasenotes.pdf`, `Datenartversionmatrix.ods` und die Schemas unter `Datenarten/` lesen; `include/` mit der alten Version vergleichen (`diff -r`). Entfallene Datenart-Versionen und geänderte Signaturen in `packages/elster` anpassen, neue Jahre in `KAPESTA_JAHRE`, `LSTA_JAHRE`, `GEWST_JAHRE`, `KST_JAHRE`, `EBILANZ_TAXONOMIEN`, `LSTB_SCHNITTSTELLEN`. Neue Codes in `eric_fehlercodes.h`, nach denen ELSTER die Daten sicher nicht angenommen hat, in `packages/elster/src/ausgang.ts` nachtragen; ohne Eintrag wird die Übermittlung unklar. `lstb.test.ts` prüft die Nutzdaten von ElsterLohn gegen die Schemas, wenn `ERIC_DOKU` auf `Dokumentation` des entpackten Pakets zeigt (braucht `java`).
-4. Die Tests mit dem neuen ERiC laufen lassen (`docs/entwicklung.md`, „Tests mit echtem ERiC“), auch die neuen Jahre in `eric-echt.test.ts`, und mit dem alten gegenprüfen.
+4. Die Tests mit dem neuen ERiC laufen lassen (`docs/entwicklung-tests.md`, „Tests mit echtem ERiC“), auch die neuen Jahre in `eric-echt.test.ts`, und mit dem alten gegenprüfen.
 5. `DEFAULT_ERIC_VERSION` in `packages/elster/src/install.ts` nur auf eine für Echtfälle freigegebene Version heben, nach einer geglückten Testübermittlung (die macht der Maintainer), und die Tabelle in `docs/einrichtung-elster.md` („Welche ERiC-Version“) nachziehen.
 
 ## Taxonomie der E-Bilanz

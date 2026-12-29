@@ -35,7 +35,7 @@ Vor dem Start gut zu wissen: Das geht bei [Rechnungen](rechnungen.md) nicht oder
 
 Eine Auswahl der Anhänge gibt es nur im Formular:
 
-- Wiederkehrende Rechnungen nehmen am Termin alle mit, die [REST-API](api.md#festschreiben-und-versenden) alle oder keinen.
+- Wiederkehrende Rechnungen nehmen am Termin alle mit, die [REST-API](api-festschreiben.md#festschreiben-und-versenden) alle oder keinen.
 - Bei der [gemeinsamen Freigabe](rechnungen-freigeben.md) mit Versand bleiben Entwürfe mit Anhängen liegen.
 - Mahnungen gehen ohne die Anhänge der Rechnung.
 

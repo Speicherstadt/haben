@@ -53,7 +53,10 @@ Ist wegen der Art der Tätigkeit keine Umsatzsteuer festzusetzen, gilt die monat
 
 Nötig ist sie nur für Zeiträume, in denen du selbst Umsatzsteuer schuldest, etwa [nach § 13b](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger) oder aus einem [innergemeinschaftlichen Erwerb](umsatzsteuer-vorsteuer.md#innergemeinschaftlicher-erwerb) (§ 18 Abs. 4a UStG).
 
-Davon befreit das Finanzamt nicht (Abschn. 18.2 Abs. 2 Satz 3 UStAE); bei **befreit** nimmt Haben deshalb die Voranmeldung für das Quartal an. Fristen dafür zeigt Haben nicht; an eine nötige denkst du selbst.
+Davon befreit das Finanzamt nicht (Abschn. 18.2 Abs. 2 Satz 3 UStAE); bei **befreit** nimmt Haben deshalb die Voranmeldung für das Quartal an.
+
+- **Frist:** Sobald ein solcher Beleg gebucht ist, steht die Voranmeldung für seinen Zeitraum in den [Fristen](fristen.md#welche-fristen) und in der [Liquiditätsvorschau](liquiditaet-steuern.md#umsatzsteuer), nach Ablauf des Zeitraums auch in der Übersicht. Für andere Steuer, etwa aus einer Leistung vor dem Wechsel, die dir jetzt bezahlt wird, zeigt Haben keine Frist; daran denkst du selbst.
+- **Gutschrift:** Hebt sie die Steuer im selben Zeitraum auf, entfällt die Voranmeldung (§ 18 Abs. 4a Satz 2 UStG). Kommt sie später, meldest du die Minderung im Zeitraum der Gutschrift (§ 17 Abs. 1 UStG).
 
 ## Wann die Tätigkeit beginnt
 
@@ -69,7 +72,7 @@ Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrich
 
 Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet.
 
-**Befreit** heißt: keine Voranmeldung und keine Frist dafür; Kleinunternehmer, die selbst Umsatzsteuer schulden, geben sie trotzdem für das Quartal ab ([Voranmeldung als Kleinunternehmer](#voranmeldung-als-kleinunternehmer)).
+**Befreit** heißt: keine Voranmeldung und keine Frist dafür; für Kleinunternehmer, die selbst Umsatzsteuer schulden, gilt trotzdem das Quartal ([Voranmeldung als Kleinunternehmer](#voranmeldung-als-kleinunternehmer)).
 
 ## Wechsel des Zeitraums
 

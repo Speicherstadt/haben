@@ -109,7 +109,9 @@ const common = {
       options: z
         .record(z.string(), z.string())
         .optional()
-        .describe("Optionen eines eingebauten Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; leer bei eigenen Layouts"),
+        .describe(
+          "Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe `<haben-layout>`, leer ohne",
+        ),
     })
     .describe("Einstellungen der Gestaltung"),
   font: z
