@@ -15,7 +15,7 @@ Eine Abweichung heißt: Eine Buchung passt nicht zu ihrem Beleg, zur gesendeten 
 
 - unter **Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen**,
 - in der wöchentlichen Mail mit dem [Prüfwert](buchhaltung-siegel.md#prüfwert-außerhalb-des-servers),
-- in der [Vorprüfung](umsatzsteuer.md#vorprüfung) der Voranmeldung: die Verprobung des Zeitraums und die gesendete ZM seines Quartals.
+- in der [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) der Voranmeldung: die Verprobung des Zeitraums und die gesendete ZM seines Quartals.
 
 > [!IMPORTANT]
 > Eine Abweichung ist kein Beweis für eine Manipulation, aber ein Widerspruch in den Büchern. Kläre ihn, bevor du die Voranmeldung sendest.
@@ -34,7 +34,7 @@ Sie läuft je Monat. Je Buchung vergleicht Haben die Steuer auf den Steuerkonten
 
 Je Zeitraum vergleicht Haben die zuletzt gesendete Anmeldung (auch eine Berichtigung) gegen die Rechnung aus dem Journal. So fällt auf, wenn eine Buchung oder eine neue Version von Haben einen angemeldeten Zeitraum still verändert.
 
-- **Alle Kennzahlen** außer [Kz 50](umsatzsteuer.md#umsatzsteuer-kz-81-und-86), die schon in Kz 81, 86 und 87 steckt.
+- **Alle Kennzahlen** außer [Kz 50](umsatzsteuer-kennzahlen.md#umsatzsteuer-kz-81-86-und-87), die schon in Kz 81, 86 und 87 steckt.
 - **Überschriebene Werte:** Bei von Hand überschriebenen Werten zählen die beim Speichern berechneten.
 - **Rundung:** Bei einem Vermerk mit Rundung zählt Kz 83 ohne sie ([Abgabe vermerken](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken)).
 - **Ältere Anmeldungen** vergleicht der Abgleich so, wie Haben sie damals berechnet hat (etwa Kz 48 ohne die Umsätze als Kleinunternehmer).
@@ -48,7 +48,7 @@ So fällt auch eine Änderung an EÜR-Zeilen auf, die keine Voranmeldung berühr
 
 ### Zusammenfassende Meldung
 
-Geprüft wird jedes Quartal mit gesendeter oder [vermerkter](umsatzsteuer.md#außerhalb-von-haben-abgegeben) [Zusammenfassender Meldung](umsatzsteuer.md#zusammenfassende-meldung), bei [jährlicher Meldung](umsatzsteuer.md#jährlich-bei-befreiung) das Kalenderjahr.
+Geprüft wird jedes Quartal mit gesendeter oder [vermerkter](umsatzsteuer-zm.md#außerhalb-von-haben-abgegeben) [Zusammenfassender Meldung](umsatzsteuer-zm.md#zusammenfassende-meldung), bei [jährlicher Meldung](umsatzsteuer-zm.md#jährlich-bei-befreiung) das Kalenderjahr.
 
 - **Verglichen wird** der Stand beim BZSt nach dem Vermerk und allen Meldungen gegen Kz 21 (sonstige Leistungen) und Kz 41 (Lieferungen) aus dem Journal, in vollen Euro.
 - **Rundung:** Bis zu einem Euro je Zeile und Voranmeldung.
@@ -110,7 +110,7 @@ Das geschieht, sobald AfA und Privatnutzung des Jahres gebucht sind.
 Im Einzelunternehmen und in der GbR vergleicht Haben den Gewinn nach der DATEV-Formel gegen den Gewinn aus den Zeilen der EÜR. Die Formel nimmt den negativen Saldo:
 
 - der Erfolgskonten,
-- der [Umsatz- und Vorsteuerkonten und der Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss),
+- der [Umsatz- und Vorsteuerkonten und der Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird](umsatzsteuer-rundung.md#umbuchung-der-steuerkonten-im-abschluss),
 - der Forderungen und Verbindlichkeiten im Jahr.
 
 Dazu kommen die nicht abziehbaren Beträge.
@@ -141,14 +141,14 @@ Forderungen und erhaltene Anzahlungen neuer Belegketten vergleicht Haben gegen d
 
     Beides prüft „Vorgang gegen Buchung“ gegen die Beträge des Belegs.
 - **Zwischenkonto** (SKR03 1548, SKR04 1434) in der Verprobung der Vorsteuer: Buchungen mit diesem Konto lässt sie aus. Siehe [Zwischenkonto](#zwischenkonto).
-- **[Umbuchung der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss):** Sie meldet keinen Umsatz, die Steuer darin hat keine Bemessungsgrundlage.
+- **[Umbuchung der Steuerkonten im Abschluss](umsatzsteuer-rundung.md#umbuchung-der-steuerkonten-im-abschluss):** Sie meldet keinen Umsatz, die Steuer darin hat keine Bemessungsgrundlage.
 
 ### Zwischenkonto
 
 Das Zwischenkonto gehört zu:
 
 - einer [Gutschrift „erstattet bereits Bezahltes“](belege-buchen.md#gutschrift-für-schon-bezahltes),
-- einem Beleg mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), auch mit Vorsteuer nach § 13b ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
+- einem Beleg mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)), auch mit Vorsteuer nach § 13b ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger)).
 
 ### Bei Rechnung und Vorgang gegen Buchung
 

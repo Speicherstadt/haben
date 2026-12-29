@@ -14,7 +14,7 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 1. **Beleg ablegen:** [hochladen](belege-hochladen.md).
 2. Den Beleg in der Liste öffnen. Ist er aus einer E-Rechnung oder von der KI vorbefüllt, steht neben **Belegdaten**, woher und wann, etwa „mit KI ausgelesen am 05.11.“.
 3. Unter **Belegdaten** **Lieferant**, **Rechnungsnummer**, **Belegdatum**, **Leistung** (von und bis, leer gilt das Belegdatum), **Fällig am**, [**Bezahlung**](belege-bezahlen.md#bezahlung) und **Umsatzsteuer** prüfen oder eintragen.
-    - Liegt die Leistung nach dem Belegdatum, zählt die Vorsteuer eines über die Bank bezahlten Belegs erst später ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)).
+    - Liegt die Leistung nach dem Belegdatum, zählt die Vorsteuer eines über die Bank bezahlten Belegs erst später ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)).
 4. Unter **Positionen** je Position **Kategorie**, Betrag und **Satz** prüfen oder eintragen, dazu wahlweise eine **Beschreibung** (siehe [Beträge](belege-betraege.md)).
     - Die **Kategorie** findest du beim Tippen über Nummer, Name oder Gruppe, auch ohne Umlaute („burobedarf“ findet Bürobedarf).
     - Gehören Teile der Rechnung in verschiedene Kategorien, bekommt jeder Teil seine Position (siehe [Mehrere Kategorien auf einem Beleg](belege-kategorien.md#mehrere-kategorien-auf-einem-beleg)).

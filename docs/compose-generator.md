@@ -272,7 +272,7 @@ Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `mai
       <ol>
         <li>Die Startbefehle der Reihe nach auf dem Server ausführen; <code>.env</code> und gegebenenfalls <code>compose.override.yml</code> legst du nach dem <code>curl</code> in den Ordner <code>haben/</code>.</li>
         <li>Bei <code>createuser</code> zweimal das App-Passwort eingeben: <button id="cg-copy-app-pw" type="button" class="cg-btn cg-btn--sm">App-Passwort kopieren</button></li>
-        <li>Mit dem Einrichtungscode aus dem Log das <a href="einrichtung.html#konto-anlegen">Konto anlegen</a>.</li>
+        <li>Mit dem Einrichtungscode aus dem Log das <a href="einrichtung-konto.html#konto-anlegen">Konto anlegen</a>.</li>
       </ol>
     </div>
   </div>

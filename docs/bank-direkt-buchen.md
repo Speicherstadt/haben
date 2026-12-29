@@ -14,7 +14,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen**, wählst unt
 - **Spende (privat, Sonderausgabe)**, nur im Einzelunternehmen, siehe unten.
 - **Geldtransit (eigenes Konto)**.
 - **Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung):** bucht ohne Bezug auf eine Voranmeldung; besser ordnest du die [Voranmeldung](bank-vorschlaege.md#voranmeldung-zahllast-und-erstattung) als offenen Posten zu.
-- **Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)** ([Umsatzsteuer](umsatzsteuer.md#buchen)).
+- **Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)** ([Umsatzsteuer](umsatzsteuer-dauerfrist.md#buchen)).
 - **Kontoführung und Bankgebühren**.
 - **Mahngebühren und Verzugszinsen (vom Kunden)** aus deinen [Mahnungen](rechnungen-mahnen.md#mahnen).
 - **Mahngebühren an Lieferanten (gezahlt)** und **Verzugszinsen an Lieferanten (gezahlt)**, siehe unten.
@@ -25,7 +25,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen**, wählst unt
 - **Überzahlung eines Kunden** und **Rückzahlung einer Überzahlung**: [Überzahlung eines Kunden](bank-ueberzahlung.md#überzahlung-eines-kunden).
 - **Darlehen:** Auszahlung, Tilgung, Zinsen oder Gebühren, siehe [Darlehen](bank-darlehen.md).
 - **Kapitalertragsteuer an das Finanzamt (Ausschüttung)**, nur GmbH und UG.
-- **Lohn/Gehalt an Mitarbeiter**, **Lohnsteuer-Anmeldung (Zahlung oder Erstattung)**, **SV-Beiträge an Krankenkasse oder Minijob-Zentrale**: bezahlen eine festgeschriebene [Lohnabrechnung](lohn.md#buchung). Eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) schlägt Haben als „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ vor.
+- **Lohn/Gehalt an Mitarbeiter**, **Lohnsteuer-Anmeldung (Zahlung oder Erstattung)**, **SV-Beiträge an Krankenkasse oder Minijob-Zentrale**: bezahlen eine festgeschriebene [Lohnabrechnung](lohn-buchung.md#buchung). Eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#lohnsteuer-anmeldung) schlägt Haben als „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ vor.
 
 ## Spende vom Geschäftskonto
 

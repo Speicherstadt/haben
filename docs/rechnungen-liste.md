@@ -34,7 +34,7 @@ Wähle ein Jahr, Quartal, einen Monat oder einen eigenen **Zeitraum** nach Rechn
 - **Alle:** Stornorechnungen und Korrekturen siehst du nur hier.
 - **Überfällig:** Die Zahl dabei berücksichtigt Zeitraum, Suche und Markenprofil.
 
-Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) zeigt die Auswahl **Alle Markenprofile** auf Wunsch nur die Rechnungen eines Profils. Rechnungen ohne Profil zählen zum Standardprofil, festgeschriebene eines gelöschten stehen nur unter allen.
+Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) zeigt die Auswahl **Alle Markenprofile** auf Wunsch nur die Rechnungen eines Profils. Rechnungen ohne Profil zählen zum Standardprofil, festgeschriebene eines gelöschten stehen nur unter allen.
 
 ## Status
 
@@ -90,7 +90,7 @@ Der Betrieb ist der Name, der auf der Rechnung steht, auch wenn die Firma inzwis
 
 Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse-rechnung.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt:
 
-- **Barzahlung in der Kasse erfassen** ins Kassenbuch, wenn die Kasse [eingeblendet](einrichtung.md#bereiche-ausblenden) ist,
+- **Barzahlung in der Kasse erfassen** ins Kassenbuch, wenn die Kasse [eingeblendet](einrichtung-fragen.md#bereiche-ausblenden) ist,
 - **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus), mit einem Konto für Umsätze von Hand.
 
 ### Kopieren

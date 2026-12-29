@@ -325,7 +325,7 @@ Für Markdown (Doku, Skills, `CLAUDE.md`, `AGENTS.md`, `DESIGN.md`) gibt es kein
 
 - **Stimmt:** mit dem Code und mit der genannten Quelle.
 - **Kurz und einmal:** „Kurz halten“ unter [Befehle](entwicklung.md#befehle).
-- **Nichts Erzeugtes von Hand**, etwa `docs/belegvorlagen.md` aus dem Feldvertrag.
+- **Nichts Erzeugtes von Hand**, etwa `docs/belegvorlagen-felder.md` aus dem Feldvertrag.
 - **Skills, `CLAUDE.md` und `AGENTS.md`** weichen keine Regel unter „Never“ in `CLAUDE.md` auf.
 
 Befunde behebt der Prüfer mit eigenen Commits; gemergt wird nach einer Runde bei grüner CI.

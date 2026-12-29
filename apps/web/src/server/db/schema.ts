@@ -5086,7 +5086,7 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
   "kursdifferenz",
   "kapest",
   "sondervorauszahlung",
-  // Zahlungen aus der Lohnabrechnung (docs/lohn-plan.md, PR 4)
+  // Zahlungen aus der Lohnabrechnung (docs/lohn-buchung.md)
   "lohn",
   "lohnsteuer",
   "sozialversicherung",
@@ -7599,7 +7599,7 @@ export const customPages = pgTable("custom_pages", {
 });
 
 /*
- * Lohn (docs/lohn-plan.md, PR 3): Stammdaten der Mitarbeiter, Lohnläufe je Monat und Abrechnungen je Mitarbeiter. Eine
+ * Lohn (docs/lohn-abrechnung.md): Stammdaten der Mitarbeiter, Lohnläufe je Monat und Abrechnungen je Mitarbeiter. Eine
  * festgeschriebene Abrechnung ist gesperrt und versiegelt wie eine Rechnung; korrigiert wird nur mit Storno
  * (payslip_cancellations) und einer neuen Abrechnung, die auf die stornierte verweist.
  */
@@ -7785,7 +7785,7 @@ export const payslipCancellations = pgTable("payslip_cancellations", {
 });
 
 /*
- * SV-Meldeportal (docs/lohn-plan.md, PR 6): Haben übermittelt nicht an die Sozialversicherung, es erzeugt nur die
+ * SV-Meldeportal (docs/lohn-sv.md): Haben übermittelt nicht an die Sozialversicherung, es erzeugt nur die
  * Ausfüllliste. Hat der Nutzer einen Beitragsnachweis oder eine Meldung im Portal abgegeben, hält er das hier fest, mit
  * Tag, den Werten der Liste zu diesem Zeitpunkt und auf Wunsch dem Protokoll des Portals als Datei. Nur anhängbar; ein
  * versehentlicher Vermerk wird mit einer neuen Zeile zurückgenommen (`revokes_id`), die alte bleibt sichtbar.

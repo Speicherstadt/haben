@@ -18,11 +18,11 @@ Weitere Vorgänge: [Belege](buchhaltung-buchungssaetze-belege.md), [Bankumsätze
 
 Beschreibung: `Rechnung <Nummer> · <Kunde>`.
 
-- **Soll-Versteuerung:** gebucht auf den [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung).
+- **Soll-Versteuerung:** gebucht auf den [Leistungstag](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung).
 - **Ist-Versteuerung:** gebucht auf das Rechnungsdatum.
 - **Schlussrechnung im Bilanzverfahren** von GmbH und UG: auch bei Ist am Leistungstag.
 
-Weitere Ausnahmen stehen unter [Leistungstag bei Soll-Versteuerung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung).
+Weitere Ausnahmen stehen unter [Leistungstag bei Soll-Versteuerung](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung).
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |

@@ -22,7 +22,7 @@ Auf der Seite des Angebots hältst du die Antwort des Kunden fest:
 | Abgerechnet | Rechnung oder wiederkehrende Rechnung ist angelegt, bei [beidem](#angebot-mit-laufenden-leistungen) erst beide | Nummer der Rechnung, falls vorhanden, sobald sie festgeschrieben ist |
 | Ersetzt | eine [neue Revision](angebote-versenden.md#neue-revision) ist festgeschrieben | Nummer der Revision |
 
-Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) legt **Rechnung erstellen** einen Rechnungsentwurf an und markiert das Angebot als angenommen. Der Entwurf übernimmt:
+Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden) legt **Rechnung erstellen** einen Rechnungsentwurf an und markiert das Angebot als angenommen. Der Entwurf übernimmt:
 
 - Kunde, Ansprechpartner, Kopftext, Positionen, Leistungszeitraum, Umsatzsteuer, Währung, Preismodus, Rabatte, Lieferanschrift und Zahlungskonto,
 - alle [Referenznummern](rechnungen-angaben.md#referenznummern), als Auftrag die des Angebots, sonst die Angebotsnummer,
@@ -37,7 +37,7 @@ Ein abgelehntes Angebot rechnet Haben nicht ab; mit **Antwort zurücknehmen** se
 
 Eigene Werkzeuge lesen Angebote und legen Entwürfe über die [REST-API](api.md#angebote) an; welche Rechte das Token dafür braucht, steht dort.
 
-Auch ein [KI-Assistent](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen.
+Auch ein [KI-Assistent](ki-assistenten-aufgaben.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen.
 
 ## Angebot mit laufenden Leistungen
 

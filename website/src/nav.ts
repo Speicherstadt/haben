@@ -41,10 +41,37 @@ export const nav: Nav = [
   {
     label: "Erste Schritte",
     items: [
-      ["einrichtung", "Einrichten"],
+      {
+        label: "Einrichten",
+        collapsed: true,
+        items: [
+          ["einrichtung", "Checkliste"],
+          ["einrichtung-konto", "Konto und Anmeldung"],
+          ["einrichtung-fragen", "Fragen und Bereiche"],
+          ["einrichtung-firmendaten", "Firmendaten"],
+          ["einrichtung-rechtsform", "Rechtsform"],
+          ["einrichtung-versteuerung", "Versteuerung und Konten"],
+          ["einrichtung-kleinunternehmer", "Kleinunternehmer"],
+          ["einrichtung-nummern", "Nummern"],
+          ["einrichtung-vorgaben", "Weitere Einstellungen"],
+          ["einrichtung-oberflaeche", "Übersicht und App"],
+        ],
+      },
       ["einrichtung-elster", "ELSTER einrichten"],
       ["einrichtung-email", "E-Mail-Versand"],
-      ["beleggestaltung", "Beleggestaltung"],
+      ["einrichtung-email-microsoft", "Microsoft 365"],
+      {
+        label: "Beleggestaltung",
+        collapsed: true,
+        items: [
+          ["beleggestaltung", "Überblick"],
+          ["beleggestaltung-logo", "Logo, Farbe und Blatt"],
+          ["beleggestaltung-briefpapier", "Briefpapier"],
+          ["beleggestaltung-fusszeile", "Fußzeile"],
+          ["beleggestaltung-layouts", "Layouts"],
+          ["beleggestaltung-marken", "Markenprofile"],
+        ],
+      },
       ["steuerberatung", "Zugang für die Steuerberatung"],
       ["einrichtung-echtbetrieb", "Von der Testinstanz in den Echtbetrieb"],
       {
@@ -52,7 +79,14 @@ export const nav: Nav = [
         collapsed: true,
         items: [
           ["suche", "Suchen"],
-          ["barrierefreiheit", "Tastatur und Barrierefreiheit"],
+          {
+            label: "Barrierefreiheit",
+            collapsed: true,
+            items: [
+              ["barrierefreiheit", "Tastatur und Darstellung"],
+              ["barrierefreiheit-felder", "Formulare mit der Tastatur"],
+            ],
+          },
         ],
       },
     ],
@@ -60,22 +94,77 @@ export const nav: Nav = [
   {
     label: "Umzug und Import",
     items: [
-      ["umzug", "Ablauf"],
+      {
+        label: "Ablauf",
+        collapsed: true,
+        items: [
+          ["umzug", "Überblick"],
+          ["umzug-planen", "Planen"],
+          ["umzug-abruf", "Verbinden und abrufen"],
+          ["umzug-offene-posten", "Offene Posten"],
+          ["umzug-buchung", "Wie gebucht wird"],
+          ["umzug-exporte", "Exporte ablegen"],
+          ["umzug-abgleich", "Abgleich je Jahr"],
+          ["umzug-skripte", "Skripte im Browser"],
+          ["umzug-gmbh", "GmbH und UG"],
+        ],
+      },
       {
         label: "Aus anderen Programmen",
         collapsed: true,
         items: [
-          ["lexoffice", "Lexoffice"],
-          ["sevdesk", "sevDesk"],
+          {
+            label: "Lexoffice",
+            collapsed: true,
+            items: [
+              ["lexoffice", "Überblick"],
+              ["lexoffice-api", "Public API"],
+              ["lexoffice-sicherung", "Ohne Public API"],
+              ["lexoffice-abgleich", "Abgleich"],
+            ],
+          },
+          {
+            label: "sevDesk",
+            collapsed: true,
+            items: [
+              ["sevdesk", "Überblick"],
+              ["sevdesk-ohne-api", "Ohne REST-API"],
+              ["sevdesk-kontakte", "Schritt 1 und 2"],
+              ["sevdesk-abbildung", "Belege im Archiv"],
+              ["sevdesk-zahlungen", "Zahlungen und Bank"],
+              ["sevdesk-weiteres", "Tags, Dateien und Texte"],
+              ["sevdesk-vorlagen", "Vorlagen und Aufträge"],
+              ["sevdesk-anlagen", "Anlagen"],
+            ],
+          },
           ["fastbill", "FastBill"],
           ["moco", "MOCO"],
           ["buchhaltungsbutler", "BuchhaltungsButler"],
           ["accountable", "Accountable"],
           ["wiso", "WISO EÜR & Kasse"],
-          ["papierkram", "Papierkram"],
+          {
+            label: "Papierkram",
+            collapsed: true,
+            items: [
+              ["papierkram", "Überblick"],
+              ["papierkram-zip", "Jahres-Export"],
+              ["papierkram-api", "Abruf per API"],
+              ["papierkram-abbildung", "Was wie ankommt"],
+            ],
+          },
         ],
       },
-      ["csv-import", "CSV-Import"],
+      {
+        label: "CSV-Import",
+        collapsed: true,
+        items: [
+          ["csv-import", "Überblick"],
+          ["csv-import-kontakte", "Kontakte"],
+          ["csv-import-datev", "Kontakte aus DATEV"],
+          ["csv-import-artikel", "Artikel"],
+          ["csv-import-anlagen", "Anlagen"],
+        ],
+      },
       ["belegimport", "JSON-Eingang für Umzüge"],
     ],
   },
@@ -146,7 +235,15 @@ export const nav: Nav = [
           ["rechnungen-artikel", "Artikel und Einheiten"],
           ["rechnungen-texte", "Textbausteine"],
           ["rechnungen-platzhalter", "Platzhalter"],
-          ["belegvorlagen", "Eigene Belegvorlagen"],
+          {
+            label: "Belegvorlagen",
+            collapsed: true,
+            items: [
+              ["belegvorlagen", "Überblick"],
+              ["belegvorlagen-hochladen", "Hochladen"],
+              ["belegvorlagen-felder", "Felder"],
+            ],
+          },
         ],
       },
       {
@@ -393,6 +490,15 @@ export const nav: Nav = [
         collapsed: true,
         items: [
           ["umsatzsteuer", "Voranmeldung"],
+          ["umsatzsteuer-zeitraum", "Zeitraum"],
+          ["umsatzsteuer-dauerfrist", "Dauerfristverlängerung"],
+          ["umsatzsteuer-abgeben", "Prüfen und abgeben"],
+          ["umsatzsteuer-zahlung", "Zahlen"],
+          ["umsatzsteuer-kennzahlen", "Kennzahlen"],
+          ["umsatzsteuer-ohne-steuer", "Umsätze ohne Steuer"],
+          ["umsatzsteuer-vorsteuer", "Vorsteuer und § 13b"],
+          ["umsatzsteuer-rundung", "Rundung und Übernahmen"],
+          ["umsatzsteuer-zm", "Zusammenfassende Meldung"],
           ["umsatzsteuer-sondergebiete", "Sondergebiete"],
         ],
       },
@@ -509,8 +615,20 @@ export const nav: Nav = [
   {
     label: "Lohn",
     items: [
-      ["lohn", "Lohn und Gehalt"],
-      ["lohn-plan", "Plan und offene Punkte"],
+      {
+        label: "Lohn",
+        collapsed: true,
+        items: [
+          ["lohn", "Lohn und Gehalt"],
+          ["lohn-mitarbeiter", "Mitarbeiter anlegen"],
+          ["lohn-abrechnung", "Monat abrechnen"],
+          ["lohn-buchung", "Buchung und Zahlung"],
+          ["lohn-steueranmeldung", "Lohnsteuer-Anmeldung"],
+          ["lohn-sv", "SV-Meldeportal"],
+          ["lohn-bescheinigung", "Lohnsteuerbescheinigung"],
+          ["lohn-pflichten", "Pflichten und Quellen"],
+        ],
+      },
     ],
   },
   {
@@ -600,7 +718,17 @@ export const nav: Nav = [
   {
     label: "Schnittstellen",
     items: [
-      ["ki-assistenten", "KI-Assistenten (MCP)"],
+      {
+        label: "KI-Assistenten",
+        collapsed: true,
+        items: [
+          ["ki-assistenten", "Überblick und Datenschutz"],
+          ["ki-assistenten-einrichten", "Einrichten"],
+          ["ki-assistenten-sicherheit", "Fremde Texte"],
+          ["ki-assistenten-werkzeuge", "Werkzeuge"],
+          ["ki-assistenten-aufgaben", "Entwürfe und Bankabgleich"],
+        ],
+      },
       ["api", "REST-API"],
       ["api-uebersicht", "REST-API, Übersicht"],
       ["api-bankumsaetze", "REST-API, Bankumsätze"],

@@ -8,7 +8,7 @@ description: >-
 
 Bezahlt ein Kunde eine Rechnung bar, wählst du unter **Eintragen** die Art **Rechnung bar bezahlt**, dann die Rechnung, das Datum und den Betrag. Zur Auswahl stehen festgeschriebene Rechnungen in Euro mit offenem Betrag; der Betrag ist mit dem offenen vorbelegt.
 
-Auf der Seite einer offenen Rechnung führt **Barzahlung in der Kasse erfassen** unter **Zahlungen** direkt hierher, mit der Rechnung schon gewählt, solange die Kasse [eingeblendet](einrichtung.md#bereiche-ausblenden) ist.
+Auf der Seite einer offenen Rechnung führt **Barzahlung in der Kasse erfassen** unter **Zahlungen** direkt hierher, mit der Rechnung schon gewählt, solange die Kasse [eingeblendet](einrichtung-fragen.md#bereiche-ausblenden) ist.
 
 ## Wie gebucht wird
 
@@ -25,7 +25,7 @@ Auf der Seite einer offenen Rechnung führt **Barzahlung in der Kasse erfassen**
 
 - **Vor dem Rechnungsdatum:** Hat der Kunde schon bar bezahlt, bevor du die Rechnung schreibst, trägst du die Bareinnahme mit ihrem tatsächlichen Datum ein, sobald die Rechnung festgeschrieben ist; es gelten dieselben Regeln wie oben (EÜR: § 11 Abs. 1 EStG).
 
-    Ist die Voranmeldung dieses Monats schon gesendet, weist die Seite des Monats bei Ist-Versteuerung darauf hin (siehe [Umsatzsteuer](umsatzsteuer.md)).
+    Ist die Voranmeldung dieses Monats schon gesendet, weist die Seite des Monats bei Ist-Versteuerung darauf hin (siehe [Berichtigte Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung)).
 - **Aufteilen, etwa mit Trinkgeld:** Gibt der Kunde mehr als offen, etwa 50,00 € für 45,00 €, trägst du den ganzen Betrag ein. Der Rest wird eine **weitere Einnahme** mit eigener Zeile, gebucht wie eine [Bareinnahme ohne Rechnung](kasse-bareinnahme.md).
 
     Unter **Umsatzsteuer** (mit Sphären **Einnahme und Umsatzsteuer**) wählst du ihre Behandlung, dazu eine Notiz wie „Trinkgeld“ und wie dort KOST1 und KOST2.

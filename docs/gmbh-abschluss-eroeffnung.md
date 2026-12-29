@@ -7,7 +7,7 @@ description: >-
 
 # Saldenvortrag und Eröffnung (GmbH und UG)
 
-Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag. Ausnahme: Verlustvorträge stehen immer zum 31.12., zum Schluss des Veranlagungszeitraums (§ 10d Abs. 4 EStG, § 10a GewStG).
+Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) dessen erster und letzter Tag. Ausnahme: Verlustvorträge stehen immer zum 31.12., zum Schluss des Veranlagungszeitraums (§ 10d Abs. 4 EStG, § 10a GewStG).
 
 ## Saldenvortrag
 
@@ -47,14 +47,14 @@ Sie steht am 1. Januar des ersten Jahres in Haben und bucht nur Bestandskonten, 
 
 ### Was du dazu übernimmst
 
-- **Offene Rechnungen und Belege** übernimmst du einzeln über den [Umzug](lexoffice.md) (Forderung bzw. Verbindlichkeit an 9000).
+- **Offene Rechnungen und Belege** übernimmst du einzeln über den [Umzug](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen) (Forderung bzw. Verbindlichkeit an 9000).
 - **Anlagen** über das [Anlagenverzeichnis](anlagen-uebernehmen.md), die Kasse über das Kassenbuch.
-- **Bankbestände aus sevDesk:** Den im Umzug bestätigten [Anfangsbestand der Bankkonten](sevdesk.md#anfangsbestand-der-bankkonten) schlägt Haben unter dem Formular der Eröffnungsbuchung vor.
+- **Bankbestände aus sevDesk:** Den im Umzug bestätigten [Anfangsbestand der Bankkonten](sevdesk-zahlungen.md#anfangsbestand-der-bankkonten) schlägt Haben unter dem Formular der Eröffnungsbuchung vor.
 
 Sind alle Bestände übernommen, ist 9000 ausgeglichen.
 
 ### Eröffnung aus dem DATEV-Stapel
 
-Liegt der Buchungsstapel der bisherigen Buchhaltung im Archiv, schlägt Haben auf derselben Seite die ganze Eröffnung aus der Schlussbilanz des letzten Stapeljahres vor und bucht sie nach deiner Bestätigung ([Eröffnung aus dem DATEV-Stapel](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug)).
+Liegt der Buchungsstapel der bisherigen Buchhaltung im Archiv, schlägt Haben auf derselben Seite die ganze Eröffnung aus der Schlussbilanz des letzten Stapeljahres vor und bucht sie nach deiner Bestätigung ([Eröffnung aus dem DATEV-Stapel](umzug-gmbh.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug)).
 
 Danach lehnt Haben eine weitere Eröffnung von Hand ab.

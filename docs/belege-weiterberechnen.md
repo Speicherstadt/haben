@@ -27,7 +27,7 @@ Beispiel: Von 10 Access Points für zusammen 1.000,00 € netto gehen 5 mit eine
     - Einen anderen Kunden lehnt Haben am Entwurf ab.
 - **Beleg stornieren:** Offene Weiterberechnungen entfallen. Steht etwas schon auf einer Rechnung, nennt der Dialog sie; sie bleibt, wie sie ist. Die [Neuerfassung](belege-stornieren.md) erinnert dich daran.
 
-Der Filter **Abzurechnen** in der [Liste](belege-liste.md) zeigt Belege, bei denen noch etwas abzurechnen ist. Weiterberechnen kannst nur du als Inhaber, bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden); die Steuerberatung sieht am Beleg den Stand.
+Der Filter **Abzurechnen** in der [Liste](belege-liste.md) zeigt Belege, bei denen noch etwas abzurechnen ist. Weiterberechnen kannst nur du als Inhaber, bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden); die Steuerberatung sieht am Beleg den Stand.
 
 ## Grenzen
 

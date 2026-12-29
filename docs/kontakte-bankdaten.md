@@ -23,7 +23,7 @@ Hat ein Lieferant oder Kunde mehrere Konten, trägst du sie auf seiner Detailsei
 
 ## SEPA-Lastschriftmandate
 
-Ziehst du Rechnungen per Lastschrift ein, hinterlegst du das Mandat des Kunden, seine Einzugsermächtigung, auf seiner Detailseite unter **SEPA-Lastschriftmandate**. Dafür braucht es zuerst die Gläubiger-ID in den [Firmendaten](einrichtung.md#firmendaten). Mandate gibt es nur von Kunden.
+Ziehst du Rechnungen per Lastschrift ein, hinterlegst du das Mandat des Kunden, seine Einzugsermächtigung, auf seiner Detailseite unter **SEPA-Lastschriftmandate**. Dafür braucht es zuerst die Gläubiger-ID in den [Firmendaten](einrichtung-firmendaten.md#firmendaten). Mandate gibt es nur von Kunden.
 
 | Feld | Hinweis |
 | --- | --- |

@@ -35,7 +35,7 @@ Nach den BMF-Schreiben vom 10. Juni 2025 und 8. Juni 2026:
 
 Ein Wirtschaftsjahr vom 01.10.2026 bis 30.09.2027 (2027) hat also noch 6.9. Mit einem älteren ERiC nennt der Abschnitt für ein Jahr mit 6.10 einen offenen Punkt und sendet nicht.
 
-Im Rumpfwirtschaftsjahr ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)) beginnt der Zeitraum der E-Bilanz am Gründungsdatum aus den [Angaben zu den Erklärungen](jahreserklaerung-gmbh.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug), und die Taxonomie richtet sich nach diesem Beginn. Im Jahr danach beginnt das Vorjahr der E-Bilanz am Gründungsdatum.
+Im Rumpfwirtschaftsjahr ([Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr)) beginnt der Zeitraum der E-Bilanz am Gründungsdatum aus den [Angaben zu den Erklärungen](jahreserklaerung-gmbh.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug), und die Taxonomie richtet sich nach diesem Beginn. Im Jahr danach beginnt das Vorjahr der E-Bilanz am Gründungsdatum.
 
 ## Was gesendet wird
 
@@ -74,7 +74,7 @@ Den Gesellschafter führen die Stammdaten als Mussfeld, für eine GmbH ohne Anga
 Jedes Konto, das Haben selbst bucht, hat eine feste Position, abhängig vom Saldo wie im Kleinst-Abschluss. Dabei gilt:
 
 - **Zwischenkonten der Umsatzsteuer,** etwa für „erstattet bereits Bezahltes“ (SKR03 1548, SKR04 1434) und die geparkte Steuer nach § 13b (SKR03 1725, SKR04 3865): im Soll unter den sonstigen Vermögensgegenständen, im Haben unter den Verbindlichkeiten aus Umsatzsteuer.
-- **[Verrechnungskonten der Umsatzsteuer](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss),** auch „Umsatzsteuer laufendes Jahr“ (SKR03 1789, SKR04 3840) aus dem Journal einer Kanzlei: bei den Umsatzsteuerforderungen bzw. Umsatzsteuerverbindlichkeiten.
+- **[Verrechnungskonten der Umsatzsteuer](umsatzsteuer-rundung.md#umbuchung-der-steuerkonten-im-abschluss),** auch „Umsatzsteuer laufendes Jahr“ (SKR03 1789, SKR04 3840) aus dem Journal einer Kanzlei: bei den Umsatzsteuerforderungen bzw. Umsatzsteuerverbindlichkeiten.
 - **Sonstige Erträge:** die [nicht steuerbare Einnahme](bank-kategorie.md) (SKR03 2742, SKR04 4970) sowie [Karten-Cashback, sonstige betriebliche Erträge](bank-kategorie.md), [Spende und Zuschuss](bank-kategorie.md#spende-und-zuschuss) (SKR03 8603, SKR04 4830).
 - **Gesellschafterkonten** des DATEV-Kontenrahmens: auf den Positionen für Gesellschafter (§ 42 Abs. 3 GmbHG). Ausleihungen an Gesellschafter brauchen einen Anlagenspiegel, den Haben dafür nicht führt.
 - **Weitere feste Positionen** haben:

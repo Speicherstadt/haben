@@ -23,7 +23,7 @@ Haben bucht im Hintergrund selbst, sobald etwas passiert. Diese Seiten sind für
 - **Doppelte Buchführung im Hintergrund.** Jede Buchung im Journal hat mindestens zwei Zeilen, je Zeile Konto, Soll oder Haben und Steuerschlüssel.
 
     Reine Meldebuchungen können nur eine Zeile ohne Betrag mit Steuerschlüssel und Bemessungsgrundlage enthalten.
-- **Aus dem Journal.** Haben rechnet die Voranmeldung und die EÜR aus dem Journal ([Wie die Kennzahlen entstehen](umsatzsteuer.md#wie-die-kennzahlen-entstehen)). Ein [Abgleich](buchhaltung-abgleich.md) prüft das Journal gegen gespeicherte Daten wie Rechnungen, gesendete Anmeldungen und Kontoauszüge.
+- **Aus dem Journal.** Haben rechnet die Voranmeldung und die EÜR aus dem Journal ([Wie die Kennzahlen entstehen](umsatzsteuer-kennzahlen.md#wie-die-kennzahlen-entstehen)). Ein [Abgleich](buchhaltung-abgleich.md) prüft das Journal gegen gespeicherte Daten wie Rechnungen, gesendete Anmeldungen und Kontoauszüge.
 - **Festschreibung ab Entstehung.** Eine Buchung wird im selben Schritt angelegt und festgeschrieben, in dem der Vorgang passiert. Soll muss gleich Haben sein; eine nicht festgeschriebene Buchung lehnt die Datenbank ab.
 - **Korrektur nur per Gegenbuchung.** Festgeschriebene Buchungen, Rechnungen, Belege und gesendete Voranmeldungen lassen sich nicht ändern oder löschen. Eine Rechnung wird storniert oder korrigiert, eine Zahlungszuordnung per Gegenzeile und Gegenbuchung aufgehoben, eine Voranmeldung berichtigt.
 - **Ein Kontenrahmen je Buchung.** Jede Buchung speichert den Kontenrahmen, mit dem sie entstanden ist, und das ist immer der aus den Firmendaten.
@@ -73,7 +73,7 @@ Eröffnung, Jahresabschluss, Hinterlegung, Körperschaft- und Gewerbesteuer, Gew
 - **Einfuhrumsatzsteuer** nur aus dem Bescheid des Zolls als Beleg ([Belege](belege-einfuhr.md)).
 - **Innergemeinschaftliche Lieferungen und Erwerbe** nur mit den Grenzen unter [Rechnungen](rechnungen-grenzen.md#grenzen-bei-rechnungen) und [Belege aus dem Ausland](belege-ausland.md#grenzen).
 - **§ 13b als Leistungsempfänger** nur für sonstige Leistungen ausländischer Unternehmer.
-- **Lohn** nur aus der [Lohnabrechnung](lohn.md#buchung), mit deren Grenzen (keine Sachbezüge, kein Zuschuss zur privaten Krankenversicherung, keine Beiträge zur Berufsgenossenschaft).
+- **Lohn** nur aus der [Lohnabrechnung](lohn-buchung.md#buchung), mit deren Grenzen (keine Sachbezüge, kein Zuschuss zur privaten Krankenversicherung, keine Beiträge zur Berufsgenossenschaft).
 - **Fremdwährung** nur für Belege und Rechnungen (siehe [Belege](belege-fremdwaehrung.md) und [Rechnungen](rechnungen-ausland.md#rechnungen-in-fremdwährung)), nicht für Bank- und Verrechnungskonten.
 - **Abschluss im Einzelunternehmen:** keine Abschlussbuchungen und Saldenvorträge zum Jahreswechsel (außer für übernommene offene Posten).
 - **Abschluss in GmbH und UG:** Haben trägt die Salden [vor](gmbh-abschluss-eroeffnung.md#saldenvortrag-und-eröffnung-gmbh-und-ug), einzelne Abschlussbuchungen lassen sich [manuell](buchhaltung-manuell.md) erfassen.

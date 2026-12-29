@@ -18,7 +18,7 @@ Selbst schreibt nur ein Token mit dem Recht zum Festschreiben Entwürfe seiner Q
 
 Kommt dieselbe Bestellung noch einmal, entsteht kein zweiter Entwurf.
 
-Auch ein [KI-Assistent](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen; der Editor zeigt es dann oben an.
+Auch ein [KI-Assistent](ki-assistenten-aufgaben.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen; der Editor zeigt es dann oben an.
 
 ## Mehrere Entwürfe gemeinsam freigeben
 
@@ -45,7 +45,7 @@ Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, sc
 
 Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse und Rechnungen mit zusätzlichen Anhängen, die nicht in der E-Rechnung stecken: Der gemeinsame Versand nimmt sie nicht mit.
 
-**Entwürfe eines KI-Assistenten** kommen in keinem Lauf vor. Lies jeden im Editor und schreib ihn einzeln fest ([KI-Assistenten](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote)).
+**Entwürfe eines KI-Assistenten** kommen in keinem Lauf vor. Lies jeden im Editor und schreib ihn einzeln fest ([KI-Assistenten](ki-assistenten-aufgaben.md#entwürfe-für-rechnungen-und-angebote)).
 
 ## Was beim Lauf gilt
 

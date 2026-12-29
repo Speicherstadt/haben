@@ -12,7 +12,7 @@ Wie du eine Rechnung schreibst, steht unter [Rechnungen und E-Rechnung](rechnung
 
 Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich behandelt wird.
 
-Daraus folgen Erlöskonto, Kennzahl der [Voranmeldung](umsatzsteuer.md), Angaben in der E-Rechnung und der Pflichthinweis. Die Liste ordnet die Behandlungen nach Inland, EU und außerhalb der EU; der Ort steht in der Gruppe, nicht im Namen. Unter der Auswahl steht die Vorschrift.
+Daraus folgen Erlöskonto, Kennzahl der [Voranmeldung](umsatzsteuer-kennzahlen.md), Angaben in der E-Rechnung und der Pflichthinweis. Die Liste ordnet die Behandlungen nach Inland, EU und außerhalb der EU; der Ort steht in der Gruppe, nicht im Namen. Unter der Auswahl steht die Vorschrift.
 
 Das geschlossene Feld, die Angaben der Rechnung und die Übernahme fremder Rechnungen zeigen die kurze Form mit dem Ort vorn, etwa „EU: Dienstleistung ohne Reverse Charge“.
 

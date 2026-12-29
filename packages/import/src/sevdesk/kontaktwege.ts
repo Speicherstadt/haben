@@ -2,7 +2,7 @@ import { type KommunikationEintrag, normalizeTelefon, splitEmails } from "@haben
 import type { SevCommunicationWay } from "./types.ts";
 
 /*
- * Kontaktwege aus sevDesk (GET /CommunicationWay) mit dem Zweck in Haben (#916, Tabelle in docs/sevdesk.md). `key` ist die
+ * Kontaktwege aus sevDesk (GET /CommunicationWay) mit dem Zweck in Haben (#916, Tabelle in docs/sevdesk-kontakte.md). `key` ist die
  * Art aus GET /CommunicationWayKey (OpenAPI https://api.sevdesk.de/openapi.yaml, am echten Konto belegt): 1 Privat,
  * 2 Arbeit, 3 Fax, 4 Mobil, 5 leer, 6 Autobox, 7 Newsletter, 8 Rechnungsadresse. Der Zweck einer E-Mail-Adresse bestimmt,
  * wohin Rechnungen und Mahnungen gehen; nur „Rechnungsadresse“ sagt das selbst, alles andere bleibt Allgemein.

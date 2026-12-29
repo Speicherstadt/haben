@@ -32,7 +32,7 @@ Gibt es schon einen nicht stornierten Beleg desselben Lieferanten mit derselben 
 
 ## Die Buchung
 
-Beim Buchen legt Haben einen Buchungssatz mit dem Belegdatum an, schreibt ihn fest und sperrt den Beleg. Bei § 13b und innergemeinschaftlichem Erwerb bucht Haben im Monat, in dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer.md#innergemeinschaftlicher-erwerb)).
+Beim Buchen legt Haben einen Buchungssatz mit dem Belegdatum an, schreibt ihn fest und sperrt den Beleg. Bei § 13b und innergemeinschaftlichem Erwerb bucht Haben im Monat, in dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer-vorsteuer.md#innergemeinschaftlicher-erwerb)).
 
 Beispiel: Softwarelizenz über 100,00 € netto zu 19 %, über das Geschäftskonto bezahlt:
 
@@ -46,9 +46,9 @@ Bei privater Zahlung steht statt Verbindlichkeiten das Konto Privateinlagen (SKR
 
 Wie ein abweichendes **Bezahlt am** bei „Privat bezahlt (Privateinlage)“ gebucht wird, steht unter [Belege bezahlen](belege-bezahlen.md#bezahlung).
 
-Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). 
+Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66). 
 
-- **Ungebuchte Belege** zählen nicht; die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin.
+- **Ungebuchte Belege** zählen nicht; die [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) weist darauf hin.
 - **Abgelegte und in eine Vorlage übernommene Belege** (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
 
 ## So wird gebucht
@@ -80,15 +80,15 @@ Bist du Kleinunternehmer geworden oder zur Regelbesteuerung gewechselt (du berec
 
 | Wechsel | Leistung davor | Leistung danach |
 | --- | --- | --- |
-| [zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer), ab 1. Januar des Jahres, in dem du in den Firmendaten den Haken **Kleinunternehmer nach § 19 UStG** setzt | mit Vorsteuer | ohne |
-| zur Regelbesteuerung, ab dem Tag unter [Regelbesteuerung ab](einrichtung.md#wechsel-zur-regelbesteuerung) | ohne | mit Vorsteuer |
+| [zum Kleinunternehmer](einrichtung-kleinunternehmer.md#wechsel-zum-kleinunternehmer), ab 1. Januar des Jahres, in dem du in den Firmendaten den Haken **Kleinunternehmer nach § 19 UStG** setzt | mit Vorsteuer | ohne |
+| zur Regelbesteuerung, ab dem Tag unter [Regelbesteuerung ab](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung) | ohne | mit Vorsteuer |
 
 - **Tag der Leistung** ist das Ende von **Leistung von/bis**, auch wenn der Zeitraum über den Wechsel reicht ([UStAE 13.1 Abs. 3 Satz 2](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-13/ae-13-1.html)), ohne Angabe das Belegdatum. Trag ihn ein, wenn Leistung und Rechnung auf verschiedenen Seiten des Wechsels liegen, ebenso bei einer Gutschrift für eine Leistung davor (UStAE 19.7 Abs. 8 Satz 2).
-- **Monat des Abzugs** ist der übliche ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)): Eine Rechnung vom Januar über eine Leistung im Dezember zählt im Januar, auch wenn du dann schon Kleinunternehmer bist. Wie diese Vorsteuer zum Finanzamt kommt, klärst du mit der Steuerberatung.
+- **Monat des Abzugs** ist der übliche ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)): Eine Rechnung vom Januar über eine Leistung im Dezember zählt im Januar, auch wenn du dann schon Kleinunternehmer bist. Wie diese Vorsteuer zum Finanzamt kommt, klärst du mit der Steuerberatung.
 - **Mehrere Lieferungen oder Teilleistungen**, etwa Miete je Monat, zählen jede für sich (UStAE 15.2 Abs. 2 Satz 11, 13.1 Abs. 2 Satz 3). Liegen sie vor und nach dem Wechsel, erfasse sie als zwei Belege; bei [Teilleistungen je Monat](belege-ausland.md#wann-gemeldet-wird) nach § 13b verlangt Haben das.
 - **Vor dem Wechsel bezahlt, danach geleistet:** Für das Gezahlte gilt [UStAE 15.3 Abs. 2](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=44#page=615). Haben beachtet das nicht; kläre den Beleg mit der Steuerberatung.
-    - Zur Regelbesteuerung gibt es keinen Abzug, über der Bagatellgrenze aber eine mögliche [Berichtigung](einrichtung.md#wechsel-zur-regelbesteuerung) zu deinen Gunsten.
-    - Zum Kleinunternehmer bleibt ein schon vorgenommener Abzug; über der Bagatellgrenze ist er zu [berichtigen](einrichtung.md#wann-sich-die-einstellungen-ändern-lassen).
+    - Zur Regelbesteuerung gibt es keinen Abzug, über der Bagatellgrenze aber eine mögliche [Berichtigung](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung) zu deinen Gunsten.
+    - Zum Kleinunternehmer bleibt ein schon vorgenommener Abzug; über der Bagatellgrenze ist er zu [berichtigen](einrichtung-versteuerung.md#wann-sich-die-einstellungen-ändern-lassen).
 - **Haken erst später gesetzt:** Warst du schon vorher Kleinunternehmer und hast den Haken **Kleinunternehmer nach § 19 UStG** beim Einrichten nur vergessen, hält Haben die Jahre davor für regelbesteuert. Trag an Belegen aus dieser Zeit bei **Abziehbare Vorsteuer in %** 0 ein.
 - **Schon gebuchte Belege** ändern sich nicht. Ist einer falsch gebucht, [storniere ihn und erfasse ihn neu](belege-stornieren.md); fehlte die Vorsteuer, leere dabei **Abziehbare Vorsteuer in %**. Anlagegüter und beim Umzug übernommene Belege lassen sich nicht stornieren; kläre sie mit der Steuerberatung.
 

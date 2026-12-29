@@ -10,7 +10,7 @@ Haben kennt zwei strikt getrennte Betriebsarten:
 
 | | Standardmodus (`OIDC_ONLY=false`, Vorgabe) | SSO-Modus (`OIDC_ONLY=true`) |
 | --- | --- | --- |
-| Anmeldung | Passkeys oder Passwort, beim Passwort optional [Authenticator-App](einrichtung.md#anmeldung-mit-authenticator-app) | ausschließlich OIDC, etwa Authelia |
+| Anmeldung | Passkeys oder Passwort, beim Passwort optional [Authenticator-App](einrichtung-konto.md#anmeldung-mit-authenticator-app) | ausschließlich OIDC, etwa Authelia |
 | Inhaber | der erste mit Einrichtungscode, [weitere](steuerberatung.md#weitere-inhaber) per Einladung | jedes Mitglied der Inhaber-Gruppe, auch mehrere |
 | Weitere Zugänge | per Einladung, Sperren und Entfernen in Haben | automatisch bei der ersten Anmeldung, Rolle aus der Gruppe |
 | Verwaltung | **Einstellungen › Sicherheit** | Gruppen im Anmeldedienst; **Einstellungen › Zugänge** zeigt nur an |

@@ -80,7 +80,7 @@ Gebucht und gemeldet wird im Monat, in dem die Steuer entsteht:
 - **Drittland und Bauleistung:** mit der Rechnung, spätestens im Monat nach der Leistung.
 - **EU-Leistung mit Entgelt je Monat** (Abo oder Wartung mit Monatspreis): Ist für eine EU-Leistung über mehrere Monate ein Entgelt je Monat vereinbart, setzt du unter **Steuer und Währung** das Häkchen **Teilleistungen je Monat**; Haben meldet dann je Monat seinen Teil.
 
-Regeln, Parkkonten und Ausnahmen stehen unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger).
+Regeln, Parkkonten und Ausnahmen stehen unter [§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger).
 
 ### Voranmeldung und EÜR
 

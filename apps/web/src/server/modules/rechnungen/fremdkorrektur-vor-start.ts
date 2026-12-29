@@ -22,7 +22,7 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
  * Storno oder Rechnungskorrektur aus dem Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911): Die Rechnung steht in
- * den alten Büchern (docs/umzug.md: keine alte Rechnung als neue Leistung anlegen), die Korrektur entsteht danach und gehört
+ * den alten Büchern (docs/wiso.md: keine alte Rechnung als neue Leistung anlegen), die Korrektur entsteht danach und gehört
  * nach Haben. Haben legt sie als festgeschriebene Korrektur ohne Original an (wie die Gutschrift aus dem Altprogramm, #472),
  * mit Nummer, PDF und XML aus dem Fremdsystem und der Minderung je Steuersatz aus der E-Rechnung, voll oder teilweise.
  *

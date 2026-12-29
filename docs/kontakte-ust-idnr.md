@@ -28,7 +28,7 @@ Die Karte **Bestätigung beim BZSt** auf der Detailseite zeigt:
 - jederzeit mit **Beim BZSt bestätigen**,
 - [vor dem Festschreiben](rechnungen-steuerbehandlungen.md#bestätigung-beim-bzst) einer Rechnung mit Reverse Charge oder innergemeinschaftlicher Lieferung,
 - [vor dem Buchen](belege-erwerb.md#ust-idnr-des-lieferanten-bestätigen) eines Belegs mit § 1a oder § 13b für eine EU-Leistung,
-- in der [Zusammenfassenden Meldung](umsatzsteuer.md#vorprüfung-der-zm).
+- in der [Zusammenfassenden Meldung](umsatzsteuer-zm.md#vorprüfung-der-zm).
 
 Erst fragt Haben einfach, ob die Nummer gültig ist, dann mit Name und Anschrift (qualifiziert), wie es die [FAQ des BZSt](https://www.bzst.de/DE/Unternehmen/Identifikationsnummern/Umsatzsteuer-Identifikationsnummer/FAQ/faq_ust_node.html) verlangen. Ans BZSt gehen deine USt-IdNr., die des Kontakts und bei der qualifizierten Abfrage Name, Straße, PLZ und Ort.
 
@@ -55,7 +55,7 @@ Das PDF in der Karte ist keine Bestätigung des BZSt.
 | Dienst nicht erreichbar oder Fehler beim BZSt | später erneut **Beim BZSt bestätigen**; Haben speichert nichts |
 | Höchstzahl qualifizierter Abfragen erreicht | es bleibt bei der einfachen Bestätigung; später erneut fragen |
 | Nummer syntaktisch falsch oder ungültig | Nummer beim Kunden erfragen und korrigieren |
-| Karte sagt, deine USt-IdNr. fehlt | in den [Firmendaten](einrichtung.md#firmendaten) eintragen |
+| Karte sagt, deine USt-IdNr. fehlt | in den [Firmendaten](einrichtung-firmendaten.md#firmendaten) eintragen |
 | Kontakt in einem Dialog, Import oder per API angelegt | auf der Detailseite **Beim BZSt bestätigen** |
 
 Deutsche Nummern bestätigt das BZSt nicht. Mit `HABEN_EVATR=off` ([Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen)) fragt Haben nie.

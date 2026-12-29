@@ -67,7 +67,7 @@ Tags ordnen deine Kontakte nach dem, was dir wichtig ist, etwa „Stammkunde“,
     Das × an einem Tag oder die Rücktaste im leeren Feld nimmt ihn wieder ab.
 - **Filtern:** **Alle Tags** über der Liste bietet die Tags, die Kontakte tragen. Mit mehreren gewählten zeigt die Liste jeden Kontakt, der einen davon trägt.
 - **Verwalten:** Unter **Einstellungen › Stammdaten › Tags** benennst du Tags um, führst zwei zusammen, die dasselbe meinen, oder löschst einen. Die Rückfrage nennt, wie vielen Kontakten er zugeordnet ist.
-- **Mitbringen:** Beim Umzug aus [sevDesk](sevdesk.md#tags-kontaktfelder-und-verlauf) und [FastBill](fastbill.md#kunden) kommen die Tags der Kontakte mit, im [CSV-Import](csv-import.md#kontakte) aus der Spalte „Tags“.
+- **Mitbringen:** Beim Umzug aus [sevDesk](sevdesk-weiteres.md#tags-kontaktfelder-und-verlauf) und [FastBill](fastbill.md#kunden) kommen die Tags der Kontakte mit, im [CSV-Import](csv-import-kontakte.md#kontakte) aus der Spalte „Tags“.
 
 Tags gehören nicht zu den Versionen des Kontakts (siehe [Versionen](kontakte-felder.md#versionen)): Eine alte Version zeigt nicht, welche Tags damals galten.
 
@@ -77,7 +77,7 @@ Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit, ein
 
 ## Aus einer Liste übernehmen
 
-**Einstellungen › Import** übernimmt mit **CSV importieren** Kunden und Lieferanten aus einer CSV-Datei, etwa dem Kontakt-Export von Lexware Office, mit Vorschau und ohne Dubletten ([CSV-Import](csv-import.md#kontakte)), auch Debitoren und Kreditoren aus einem DATEV-Export ([Kontakte aus DATEV](csv-import.md#kontakte-aus-datev)).
+**Einstellungen › Import** übernimmt mit **CSV importieren** Kunden und Lieferanten aus einer CSV-Datei, etwa dem Kontakt-Export von Lexware Office, mit Vorschau und ohne Dubletten ([CSV-Import](csv-import-kontakte.md#kontakte)), auch Debitoren und Kreditoren aus einem DATEV-Export ([Kontakte aus DATEV](csv-import-datev.md#kontakte-aus-datev)).
 
 ## Archivieren und löschen
 

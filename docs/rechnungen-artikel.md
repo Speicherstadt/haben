@@ -10,7 +10,7 @@ Was hier steht, gilt für [Rechnungen](rechnungen.md) und [Angebote](angebote.md
 
 ## Artikelkatalog
 
-Unter **Artikel** (Bereich Verkauf) legst du Positionen an, die du oft brauchst: Stundensatz, Tagessatz, Wartungspauschale. Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) ein oder aus.
+Unter **Artikel** (Bereich Verkauf) legst du Positionen an, die du oft brauchst: Stundensatz, Tagessatz, Wartungspauschale. Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden) ein oder aus.
 
 - **Grundangaben:** Ein Artikel hat Bezeichnung, Einheit, Preis und Steuersatz. Unter **Preis ist** wählst du netto oder brutto.
 - **Optional:** ein **Text zur Position**, eine Artikelnummer und eine interne Notiz.
@@ -21,7 +21,7 @@ Unter **Artikel** (Bereich Verkauf) legst du Positionen an, die du oft brauchst:
 - Ein Klick in die Bezeichnung einer Position zeigt den Katalog. Wählst du einen Treffer, übernimmt die Position Text, Artikelnummer, Einheit, Preis und Steuersatz; die Menge bleibt. Ohne Auswahl bleibt die Bezeichnung freier Text.
 - Unten in der Liste legst du mit **Neuen Artikel anlegen** bzw. **„…“ als neuen Artikel anlegen** einen Artikel an, ohne den Entwurf zu verlassen.
 - **Als Artikel speichern** im Menü `⋯` einer Position legt sie im Katalog an.
-- **Einstellungen › Import** übernimmt Artikel aus einer Datei (**Was importieren?** „Artikel“), etwa aus Lexware Office ([CSV-Import](csv-import.md#artikel)).
+- **Einstellungen › Import** übernimmt Artikel aus einer Datei (**Was importieren?** „Artikel“), etwa aus Lexware Office ([CSV-Import](csv-import-artikel.md#artikel)).
 
 ### Ändern und archivieren
 

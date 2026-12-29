@@ -60,4 +60,4 @@ Ein Hinweis oben nennt:
 
 Außerdem: [Mindestbestand](liquiditaet-mindestbestand.md), [Rückblick](liquiditaet-rueckblick.md), [Grenzen](liquiditaet-grenzen.md), [Steuern](liquiditaet-steuern.md), [Nachzahlung der Vorjahre](liquiditaet-nachzahlung.md), [Darlehen und Löhne](liquiditaet-loehne.md), [Abschläge](liquiditaet-abschlaege.md), [Rest des Plans](liquiditaet-planrest.md).
 
-Ein KI-Assistent liest dieselbe Vorschau samt Mindestbestand-Warnung und Planposten über das Werkzeug `liquiditaet` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
+Ein KI-Assistent liest dieselbe Vorschau samt Mindestbestand-Warnung und Planposten über das Werkzeug `liquiditaet` ([KI-Assistenten](ki-assistenten-werkzeuge.md#werkzeuge)).
