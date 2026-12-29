@@ -20,7 +20,7 @@ Du siehst, welche Zahlungen, Rechnungen und Belege hinter jeder Kennzahl stehen,
 
 Ob du monatlich, vierteljährlich oder gar keine Voranmeldung abgibst, stellst du unter [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum) ein; ohne Einstellung gilt monatlich.
 
-Bist du als Kleinunternehmer eingetragen, zeigt die Seite oben einen Hinweis: Als Kleinunternehmer gibst du in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge), für [Ware aus der EU](belege-erwerb.md#als-kleinunternehmer) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor dem Wechsel, die dir jetzt bezahlt wird.
+Bist du als Kleinunternehmer eingetragen, sagt ein Hinweis über den Kennzahlen, ob du den Zeitraum wegen § 13b oder eines Erwerbs aus der EU melden musst. In der Regel gibst du keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge), für [Ware aus der EU](belege-erwerb.md#als-kleinunternehmer) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor dem Wechsel, die dir jetzt bezahlt wird.
 
 Auch die Korrektur einer Rechnung mit Umsatzsteuer nach dem Wechsel mindert weiter die Umsatzsteuer; wie die Berichtigung zum Finanzamt kommt, klärst du mit der Steuerberatung ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#korrektur-nach-dem-wechsel)).
 

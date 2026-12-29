@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { steuerRuecklage } from "./steuer-ruecklage.ts";
 
-/** Beispiel aus docs/liquiditaet-ruecklage.md: 30 % von 40.000 €, 3 × 2.000 € gezahlt, 1.900 € Umsatzsteuer, 7.000 € auf den Konten */
+/** Ohne Gewerbesteuer: 30 % von 40.000 €, 3 × 2.000 € gezahlt, 1.900 € Umsatzsteuer, 7.000 € auf den Konten */
 const BEISPIEL = { gewinn: 4_000_000, satz: 3_000, gezahlt: 600_000, umsatzsteuer: 190_000, vorhanden: 700_000 };
 
 describe("steuerRuecklage", () => {
   it("rechnet Anteil vom Gewinn minus Vorauszahlungen plus Umsatzsteuer gegen den Kontostand", () => {
-    expect(steuerRuecklage(BEISPIEL)).toEqual({ anteil: 1_200_000, einkommensteuer: 600_000, bedarf: 790_000, fehlt: 90_000 });
+    expect(steuerRuecklage(BEISPIEL)).toEqual({ anteil: 1_200_000, einkommensteuer: 600_000, gewerbesteuer: 0, bedarf: 790_000, fehlt: 90_000 });
+  });
+
+  it("rechnet nur den Rest der Gewerbesteuer dazu, getrennt von Einkommen- und Umsatzsteuer", () => {
+    const mit = (gezahlt: number) => steuerRuecklage({ ...BEISPIEL, gewinn: 6_000_000, gewerbe: { betrag: 509_220, gezahlt } });
+    // Beispiel aus docs/liquiditaet-ruecklage.md: 18.000 − 6.000 + 2.092,20 + 1.900 = 15.992,20 €
+    expect(mit(300_000)).toEqual({ anteil: 1_800_000, einkommensteuer: 1_200_000, gewerbesteuer: 209_220, bedarf: 1_599_220, fehlt: 899_220 });
+    expect(mit(600_000)).toMatchObject({ gewerbesteuer: 0, bedarf: 1_390_000, fehlt: 690_000 });
+    expect(mit(-1_000)).toMatchObject({ gewerbesteuer: 510_220, bedarf: 1_900_220 });
   });
 
   it("ist gedeckt, sobald der Kontostand reicht, auch auf den Cent genau", () => {

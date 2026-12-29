@@ -57,7 +57,7 @@ Das gilt in beiden Richtungen auch für Storno und Korrektur aus dem [Fremdsyste
 
 Die Minderung einer Korrektur meldet Haben in ihrem Zeitraum, auch wenn du dann schon Kleinunternehmer bist.
 
-Für Zeiträume als Kleinunternehmer nennt Haben keine Frist; bei Ist ist die Voranmeldung des Zahlungsmonats trotzdem nötig. Wie eine Minderung zum Finanzamt kommt, klärst du mit der Steuerberatung.
+Als Kleinunternehmer nennt Haben dafür keine Frist; bei Ist ist die Voranmeldung des Zahlungsmonats trotzdem nötig. Wie eine Minderung zum Finanzamt kommt, klärst du mit der Steuerberatung.
 
 ### Anzahlung vor dem Wechsel
 

@@ -69,15 +69,35 @@ type KleinunternehmerImMonat = (letzterMonat: VatPeriod) => boolean;
 const NIE: KleinunternehmerImMonat = () => false;
 
 /**
+ * Schuldet der Kleinunternehmer im Zeitraum selbst Steuer (`imZeitraum` aus `ladeSelbstGeschuldet`)? Gefragt wird nur für
+ * Zeiträume als Kleinunternehmer, ohne Angabe nie
+ */
+export type SchuldetSelbstImZeitraum = (zeitraum: VatPeriod) => boolean;
+
+/**
  * Der Zeitraum, für den Haben in einem Monat eine Voranmeldung annimmt: der eingestellte, für befreite Kleinunternehmer das
  * Quartal (§ 18 Abs. 2 Satz 1 UStG). Schulden sie selbst Steuer, etwa für einen innergemeinschaftlichen Erwerb, melden sie sie
  * trotzdem an, und das Finanzamt befreit sie davon nicht (§ 18 Abs. 4a UStG, Abschn. 18.2 Abs. 2 Satz 3 UStAE).
  */
-function annehmbarerZeitraum(settings: readonly VatFrequencySetting[], month: VatPeriod, kleinunternehmerAm: KleinunternehmerImMonat): VatPeriod | null {
+export function annehmbarerZeitraum(settings: readonly VatFrequencySetting[], month: VatPeriod, kleinunternehmerAm: KleinunternehmerImMonat): VatPeriod | null {
   const eingestellt = filingPeriodOfMonth(month, frequencyAt(settings, month));
   if (eingestellt) return eingestellt;
   const quartal = { year: month.year, month: quarterOfMonth(month.month) };
   return kleinunternehmerAm(lastMonthOfPeriod(quartal)) ? quartal : null;
+}
+
+/**
+ * Der Zeitraum, für den in einem Monat eine Voranmeldung abzugeben ist: der eingestellte, für Kleinunternehmer nur, wenn sie
+ * darin selbst Steuer schulden (§ 18 Abs. 4a Satz 2 UStG), bei „befreit“ dann das Quartal (`annehmbarerZeitraum`); sonst null
+ */
+export function abzugebenderZeitraum(
+  settings: readonly VatFrequencySetting[],
+  month: VatPeriod,
+  kleinunternehmerAm = NIE,
+  schuldetSelbst: SchuldetSelbstImZeitraum = NIE,
+): VatPeriod | null {
+  const period = annehmbarerZeitraum(settings, month, kleinunternehmerAm);
+  return period && (!kleinunternehmerAm(lastMonthOfPeriod(period)) || schuldetSelbst(period)) ? period : null;
 }
 
 /** Der laufende Zeitraum für eine Seite, die es auch ohne Voranmeldung gibt: dann der Monat selbst */
@@ -135,26 +155,43 @@ const periodNumber = (period: VatPeriod) => period.year * 100 + period.month;
 
 /**
  * Zählt der Zeitraum für Voranmeldung und Fristen (#2103)? Ab `start`, der ersten Voranmeldung aus Haben oder dem
- * ersten Buchungsmonat (#3662); ein Zeitraum zählt mit seinem letzten Monat. Nur nach der Einstellung des Monats (nicht befreit, Monat bzw.
- * Quartal wie eingestellt) und nicht, wenn am Ende des Zeitraums Kleinunternehmer (Stand im Monat, nicht heute: Wer zum
- * Jahreswechsel umstellt, schuldet die Voranmeldung für Dezember noch). Dieselbe Regel für Fristen, Übersicht und
- * /umsatzsteuer.
+ * ersten Buchungsmonat (#3662); ein Zeitraum zählt mit seinem letzten Monat. Nur nach der Einstellung des Monats (`abzugebenderZeitraum`: nicht
+ * befreit, Monat bzw. Quartal wie eingestellt); wer am Ende des Zeitraums Kleinunternehmer ist, nur mit selbst geschuldeter
+ * Steuer (Stand im Monat, nicht heute: Wer zum Jahreswechsel umstellt, schuldet die Voranmeldung für Dezember noch).
+ * Dieselbe Regel für Fristen, Übersicht und /umsatzsteuer.
  */
-export function zeitraumZaehlt(settings: readonly VatFrequencySetting[], start: VatPeriod, period: VatPeriod, kleinunternehmer: boolean): boolean {
+export function zeitraumZaehlt(
+  settings: readonly VatFrequencySetting[],
+  start: VatPeriod,
+  period: VatPeriod,
+  kleinunternehmer: boolean,
+  schuldetSelbst = false,
+): boolean {
   const last = lastMonthOfPeriod(period);
-  const eingestellt = filingPeriodOfMonth(last, frequencyAt(settings, last));
-  return !kleinunternehmer && periodNumber(last) >= periodNumber(start) && eingestellt !== null && periodNumber(eingestellt) === periodNumber(period);
+  const abzugeben = abzugebenderZeitraum(
+    settings,
+    last,
+    () => kleinunternehmer,
+    () => schuldetSelbst,
+  );
+  return periodNumber(last) >= periodNumber(start) && abzugeben !== null && periodNumber(abzugeben) === periodNumber(period);
 }
 
 /**
  * Alle Zeiträume, die zählen (`zeitraumZaehlt`) und deren letzter Monat ab `start` und vor dem Monat `bis` liegt, älteste
  * zuerst. `kleinunternehmerAm` bekommt den letzten Monat des Zeitraums.
  */
-export function zaehlendeZeitraeume(settings: readonly VatFrequencySetting[], start: VatPeriod, bis: VatPeriod, kleinunternehmerAm = NIE): VatPeriod[] {
+export function zaehlendeZeitraeume(
+  settings: readonly VatFrequencySetting[],
+  start: VatPeriod,
+  bis: VatPeriod,
+  kleinunternehmerAm = NIE,
+  schuldetSelbst: SchuldetSelbstImZeitraum = NIE,
+): VatPeriod[] {
   // Monat für Monat; ein Zeitraum kommt mit seinem letzten Monat dazu
   return monthsFrom(start, Math.max(0, monthIndex(bis) - monthIndex(start))).flatMap((monat) => {
-    const period = filingPeriodOfMonth(monat, frequencyAt(settings, monat));
-    return period && lastMonthOfPeriod(period).month === monat.month && zeitraumZaehlt(settings, start, period, kleinunternehmerAm(monat)) ? [period] : [];
+    const period = abzugebenderZeitraum(settings, monat, kleinunternehmerAm, schuldetSelbst);
+    return period && lastMonthOfPeriod(period).month === monat.month ? [period] : [];
   });
 }
 
@@ -169,9 +206,10 @@ export function openFilingPeriods(
   abgegeben: readonly VatPeriod[],
   start: VatPeriod,
   kleinunternehmerAm = NIE,
+  schuldetSelbst: SchuldetSelbstImZeitraum = NIE,
 ): VatPeriod[] {
   const erledigt = new Set(abgegeben.map(periodNumber));
-  return zaehlendeZeitraeume(settings, start, today, kleinunternehmerAm).filter((p) => !erledigt.has(periodNumber(p)));
+  return zaehlendeZeitraeume(settings, start, today, kleinunternehmerAm, schuldetSelbst).filter((p) => !erledigt.has(periodNumber(p)));
 }
 
 /**
@@ -227,7 +265,7 @@ function limitsFor(year: number): { monthlyAbove: Cents; exemptUpTo: Cents } {
 
 /**
  * Statt einer Befreiung für Kleinunternehmer: Sie melden nur an, wenn sie selbst Steuer schulden (§ 18 Abs. 4a UStG), und davon
- * befreit das Finanzamt nicht (Abschn. 18.2 Abs. 2 Satz 3 UStAE). Fristen haben sie bei keiner Einstellung.
+ * befreit das Finanzamt nicht (Abschn. 18.2 Abs. 2 Satz 3 UStAE).
  */
 const nurBeiEigenerSteuer = (tax: string): Omit<FrequencySuggestion, "unvollstaendig"> => ({
   frequency: "vierteljaehrlich",

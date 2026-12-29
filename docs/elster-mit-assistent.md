@@ -123,7 +123,7 @@ Ist die Voranmeldung in Haben schon gesendet oder vermerkt, liefert es die festg
 | Feld | Inhalt |
 | --- | --- |
 | `formular`, `anmeldungszeitraum` | Name des Formulars und Monat, wie sie in Mein ELSTER heißen |
-| `faellig`, `grundlage`, `hinweis` | Fälligkeit; ob die Werte aus den Buchungen berechnet, von Hand überschrieben oder schon gesendet sind; ein Hinweis bei schon gesendeter Anmeldung oder für Kleinunternehmer |
+| `faellig`, `grundlage`, `hinweis` | Fälligkeit; ob die Werte aus den Buchungen berechnet, von Hand überschrieben oder schon gesendet sind; ein Hinweis bei schon gesendeter Anmeldung oder für Kleinunternehmer, die im Zeitraum keine Steuer selbst schulden |
 | `felder` | nur Kennzahlen mit Wert, die Paare nach § 13b (Kz 46/47, 84/85) nur [gemeinsam](umsatzsteuer-rundung.md#rundung-und-kz-83), in der Reihenfolge des Formulars: Kennzahl, Abschnitt, Bezeichnung und `eingabe`, der Wert zum Eintippen (Dezimalkomma, kein Tausenderpunkt, Bemessungsgrundlagen in vollen Euro). Bei einer [berichtigten Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung) steht Kz 10 = 1 vorn. |
 | `zumVergleich` | was Mein ELSTER selbst rechnet: Steuer zu Kz 81 und 86 sowie Kz 83 |
 | `vorpruefung` | die offenen Hinweise der [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) |

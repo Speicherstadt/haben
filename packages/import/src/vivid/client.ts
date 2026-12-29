@@ -13,7 +13,7 @@ export const VIVID_DEFAULT_BASE_URL = "https://api.prime.vivid.money/sme-integra
 
 /** Fehler beim Zugriff auf die Vivid-API; `code` aus der Fehlerantwort ({trace_id, errors: [{code, message}]}) */
 export class VividApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly code: string | null;
   readonly path: string;
@@ -39,6 +39,8 @@ export interface VividClientOptions {
   now?: () => number;
   /** Für Tests injizierbar; Standard setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** Für Tests kürzer; Standard `REQUEST_TIMEOUT_MS` */
+  timeoutMs?: number;
 }
 
 const accountSchema = z.looseObject({
@@ -79,6 +81,11 @@ const PAGE_SIZE = 500;
 const MAX_PAGES = 200;
 /** Wiederholungen bei 429, 502, 503, 504 und Netzwerkfehlern; alle Routen lesen nur */
 const MAX_RETRIES = 3;
+/** Je Anfrage samt Antworttext; die API nennt keine eigene Frist */
+const REQUEST_TIMEOUT_MS = 30_000;
+
+/** PostgreSQL speichert kein NUL-Zeichen: Eines im Namen eines Händlers hielte sonst jeden Abruf der Verbindung auf */
+const withoutNul = (_key: string, value: unknown) => (typeof value === "string" ? value.replaceAll("\0", "") : value);
 
 export interface VividClient {
   /** Prüft den Schlüssel */
@@ -97,24 +104,32 @@ export function vividClient(options: VividClientOptions): VividClient {
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
-  async function request(path: string, body: unknown): Promise<Response> {
+  /** Liest auch den Text der Antwort: Die Zeitgrenze gilt, bis er ganz da ist */
+  async function send(path: string, body: unknown): Promise<{ response: Response; text: string }> {
+    const response = await doFetch(`${baseUrl}${path}`, {
+      method: "POST",
+      headers: { authorization: apiKey, accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
+    });
+    // Bei einem Fehler zählt der Status, auch wenn sein Text nicht mehr ankommt
+    return { response, text: response.ok ? await response.text() : await response.text().catch(() => "") };
+  }
+
+  async function request(path: string, body: unknown): Promise<{ status: number; text: string }> {
     for (let attempt = 0; ; attempt++) {
-      let response: Response;
-      try {
-        response = await doFetch(`${baseUrl}${path}`, {
-          method: "POST",
-          headers: { authorization: apiKey, accept: "application/json", "content-type": "application/json" },
-          body: JSON.stringify(body),
-        });
-      } catch (cause) {
-        if (attempt < MAX_RETRIES) {
-          await sleep(backoff(attempt));
-          continue;
-        }
-        throw new VividApiError(`Vivid nicht erreichbar: ${networkErrorText(cause)}`, 0, null, path, { cause });
+      const answer = await send(path, body).catch((cause: unknown) => ({ cause }));
+      if ("cause" in answer) {
+        const { cause } = answer;
+        // Nicht wiederholen: Wer verbindet, wartete sonst zwei Minuten vor dem Dialog
+        if (cause instanceof Error && cause.name === "TimeoutError")
+          throw new VividApiError("Vivid antwortet nicht. Versuche es später noch einmal.", 0, null, path, { cause });
+        if (attempt >= MAX_RETRIES) throw new VividApiError(`Vivid nicht erreichbar: ${networkErrorText(cause)}`, 0, null, path, { cause });
+        await sleep(backoff(attempt));
+        continue;
       }
-      if (response.ok) return response;
-      const text = await response.text().catch(() => "");
+      const { response, text } = answer;
+      if (response.ok) return { status: response.status, text };
       if (RETRY_STATUSES.has(response.status) && attempt < MAX_RETRIES) {
         await sleep(parseRetryAfter(response.headers.get("retry-after"), now()) ?? backoff(attempt));
         continue;
@@ -125,15 +140,15 @@ export function vividClient(options: VividClientOptions): VividClient {
   }
 
   async function json<T>(path: string, schema: z.ZodType<T>, body: unknown): Promise<T> {
-    const response = await request(path, body);
+    const { status, text } = await request(path, body);
     let data: unknown;
     try {
-      data = await response.json();
+      data = JSON.parse(text, withoutNul);
     } catch (cause) {
-      throw new VividApiError("Antwort ist kein JSON", response.status, null, path, { cause });
+      throw new VividApiError("Antwort ist kein JSON", status, null, path, { cause });
     }
     const parsed = schema.safeParse(data);
-    if (!parsed.success) throw new VividApiError(`Unerwartete Antwort von Vivid: ${parsed.error.issues[0]?.message ?? ""}`, response.status, null, path);
+    if (!parsed.success) throw new VividApiError(`Unerwartete Antwort von Vivid: ${parsed.error.issues[0]?.message ?? ""}`, status, null, path);
     return parsed.data;
   }
 
@@ -178,7 +193,7 @@ const CODES: Record<string, string> = {
 function errorText(status: number, body: string): { code: string | null; message: string } {
   let code: string | null = null;
   try {
-    const json = JSON.parse(body) as { errors?: { code?: unknown }[] };
+    const json = JSON.parse(body, withoutNul) as { errors?: { code?: unknown }[] };
     const first = json.errors?.[0]?.code;
     if (typeof first === "string") code = first;
   } catch {

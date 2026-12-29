@@ -24,7 +24,7 @@ Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), bei Ist- wie bei Soll-Ve
 
 In der EÜR bleibt die Vorsteuer Betriebsausgabe im Jahr der Zahlung (§ 11 Abs. 2 EStG). Bei Teilleistungen (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 3 UStG) ist jede ein eigener Beleg mit eigenem Zeitraum; Abschlags- und Schlussrechnungen zu einer Teilleistung tragen deren Zeitraum, die Endrechnung zählt nur den Rest (UStAE 15.3 Abs. 5).
 
-Eine Kursdifferenz vor der Ausführung ändert die Vorsteuer nicht (§ 16 Abs. 6 UStG), ein [Nachlass eines Dritten](bank-skonto.md#nachlass-eines-dritten) ebenso wenig (UStAE 17.2 Abs. 7). Vom Zwischenkonto bucht Haben die Vorsteuer zum Leistungsdatum um; liegt es in einem späteren Jahr, erst an diesem Tag.
+Eine Kursdifferenz vor der Ausführung ändert die Vorsteuer nicht (§ 16 Abs. 6 UStG), ein [Nachlass eines Dritten](bank-skonto.md#nachlass-eines-dritten) ebenso wenig (UStAE 17.2 Abs. 7). Hebst du vor der Ausführung eine Zahlung auf, gilt sie bis zu diesem Tag; ordnest du dafür eine andere zu, die vor diesem Tag gezahlt ist, zählt die Vorsteuer weiter nur einmal, ab dem Monat der früheren. Vom Zwischenkonto bucht Haben die Vorsteuer zum Leistungsdatum um; liegt es in einem späteren Jahr, erst an diesem Tag.
 
 § 13b, innergemeinschaftlicher Erwerb und Einfuhrumsatzsteuer haben eigene Zeitpunkte ([§ 13b](#-13b-als-leistungsempfänger), [Erwerb](#innergemeinschaftlicher-erwerb), [Einfuhr](belege-einfuhr.md)).
 

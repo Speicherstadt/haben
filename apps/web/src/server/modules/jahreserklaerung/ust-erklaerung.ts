@@ -1,5 +1,6 @@
 import {
   kz64InWorten,
+  schuldetSelbst,
   taxOf,
   toWholeEuros,
   type Cents,
@@ -11,7 +12,7 @@ import {
   type VatFrequencySetting,
 } from "@haben/core";
 import { ustErklaerungLeer, ustErklaerungResult, type UstErklaerungFigures } from "@haben/elster";
-import { computeVatFigures, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
+import { computeVatFigures, kleinunternehmerAmMonatsende, ladeSelbstGeschuldet, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
 import { fuerElster, ladeBerichtigung15a, type Berichtigung15aEintrag } from "./berichtigung-15a.ts";
 import { fehlendeMonate } from "./fehlende-voranmeldungen.ts";
 import { kz43Nr2bis7 } from "./kz43.ts";
@@ -29,7 +30,7 @@ export interface UstYear {
    * welche da sind, sperrt die Erklärung.
    */
   kz48Gesperrt: Kz48Gesperrt[];
-  /** Monate ohne gesendete Voranmeldung (Monat oder Quartal), ohne die befreiten */
+  /** Monate ohne gesendete Voranmeldung (Monat oder Quartal), nur solche, für die eine abzugeben war (`fehlendeMonate`) */
   missingMonths: number[];
   /** Letzter Voranmeldungszeitraum des Jahres nach der Einstellung: „2025-Q4“ bzw. „2025-12“, null ohne Voranmeldung */
   lastFilingPeriod: string | null;
@@ -126,22 +127,11 @@ export async function ustYear(year: number): Promise<UstYear> {
     figures,
     ...ustErklaerungResult(figures),
     kz48Gesperrt: kz48.gesperrt,
-    missingMonths: fehlendeMonate(frequencies, year, covered),
+    missingMonths: fehlendeMonate(frequencies, year, covered, await kleinunternehmerAmMonatsende(), (await ladeSelbstGeschuldet()).imZeitraum),
     lastFilingPeriod: lastFilingPeriodKey(frequencies, year),
     berichtigung15a,
     kz64Voranmeldungen,
   };
-}
-
-/** Steuer nach § 13b UStG oder aus innergemeinschaftlichem Erwerb: Mit ihr geben auch Kleinunternehmer Erklärungen ab (§ 18 Abs. 4a UStG) */
-const schuldetSelbst = (f: UstErklaerungFigures): boolean => [f.tax89, f.tax93, f.kz47, f.kz85].some((steuer) => !!steuer);
-
-/**
- * Ob für das Jahr eine Umsatzsteuererklärung abzugeben ist: von Kleinunternehmern ab 2024 nur, wenn sie selbst Steuer
- * schulden (§ 19 Abs. 1 Satz 2, § 18 Abs. 4a UStG). Die Fristen kennen diese Ausnahme noch nicht.
- */
-export function ustErklaerungGeschuldet(kleinunternehmer: boolean, year: number, figures: UstErklaerungFigures): boolean {
-  return !kleinunternehmer || year < 2024 || schuldetSelbst(figures);
 }
 
 /** `kleinunternehmer`: Status im Jahr der Erklärung (kleinunternehmerForYear), nicht der heutige */

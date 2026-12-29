@@ -1,7 +1,13 @@
 import type { Cents } from "./money.ts";
 import { dueDate, isQuarter, lastMonthOfPeriod, periodRange, type VatPeriod } from "./period.ts";
 import type { Bundesland } from "./steuernummer.ts";
-import { filingPeriodsOfYear, zaehlendeZeitraeume, type VatFrequency, type VatFrequencySetting } from "./voranmeldungszeitraum.ts";
+import {
+  filingPeriodsOfYear,
+  zaehlendeZeitraeume,
+  type SchuldetSelbstImZeitraum,
+  type VatFrequency,
+  type VatFrequencySetting,
+} from "./voranmeldungszeitraum.ts";
 import { kalenderjahr } from "./wirtschaftsjahr.ts";
 
 /*
@@ -125,8 +131,8 @@ export function monateMitTaetigkeit(year: number, { foundedOn, ersteBuchung, ero
 
 /**
  * Zeiträume des Vorjahres ab dem Beginn der Tätigkeit (die letzten `months` Monate), für die eine Voranmeldung abzugeben
- * war, aber keine in Haben gesendet oder vermerkt ist (`gesendet`). Befreite Monate und Zeiträume als Kleinunternehmer
- * zählen nicht (`zaehlendeZeitraeume`). Fehlen welche, ist die Summe der Vorauszahlungen unvollständig (#2789).
+ * war, aber keine in Haben gesendet oder vermerkt ist (`gesendet`). Befreite Monate zählen nicht, Zeiträume als
+ * Kleinunternehmer nur mit selbst geschuldeter Steuer (`zaehlendeZeitraeume`). Fehlen welche, ist die Summe der Vorauszahlungen unvollständig (#2789).
  */
 export function fehlendeVoranmeldungen(
   settings: readonly VatFrequencySetting[],
@@ -134,10 +140,11 @@ export function fehlendeVoranmeldungen(
   months: number,
   gesendet: readonly VatPeriod[],
   kleinunternehmerAm: (letzterMonat: VatPeriod) => boolean = () => false,
+  schuldetSelbst: SchuldetSelbstImZeitraum = () => false,
 ): VatPeriod[] {
   const vorjahr = year - 1;
   const da = new Set(gesendet.filter((p) => p.year === vorjahr).map((p) => p.month));
-  const faellig = zaehlendeZeitraeume(settings, { year: vorjahr, month: 13 - months }, { year, month: 1 }, kleinunternehmerAm);
+  const faellig = zaehlendeZeitraeume(settings, { year: vorjahr, month: 13 - months }, { year, month: 1 }, kleinunternehmerAm, schuldetSelbst);
   return faellig.filter((p) => !da.has(p.month));
 }
 

@@ -47,7 +47,7 @@ Beispiel: Ware für 1.000,00 €, 19 % Erwerbsteuer.
 - **Buchung:** 1.190,00 € auf Wareneinkauf, davon 1.000,00 € an Verbindlichkeiten und 190,00 € an Umsatzsteuer aus innergemeinschaftlichem Erwerb.
 - **Voranmeldung:** 1.000,00 € in Kz 89, daraus 190,00 € Steuer, nichts in Kz 61.
     - Abzugeben ist sie für jeden Zeitraum mit einem Erwerb (§ 18 Abs. 4a UStG), auch wenn du sonst befreit bist, und für das Jahr eine [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung).
-    - Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. An die Abgabe erinnert Haben nicht.
+    - Üblich ist das Quartal; stell es unter [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum) ein, sonst nimmt Haben die Voranmeldung nur je Monat an. Sobald der Beleg gebucht ist, steht die Voranmeldung in den [Fristen](fristen.md#welche-fristen), die Umsatzsteuererklärung ab einem Jahr vor ihrem Termin.
 - **EÜR:** 1.000,00 € mit der Zahlung an den Händler, 190,00 € mit der Zahlung ans Finanzamt bei der gezahlten Umsatzsteuer ([Anleitung zur Anlage EÜR 2026, Zeilen 58 und 59](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=20)).
     - In der Bilanz sind es 1.190,00 € Aufwand mit der Buchung.
 

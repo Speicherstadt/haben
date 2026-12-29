@@ -242,6 +242,58 @@ describe("documentSplitPosting", () => {
     ]);
   });
 
+  describe("Rundungsgruppe für die EÜR mit eigenem Konto (#4371)", () => {
+    /** Konto, Betrag und Gruppe der Aufwandszeilen; alle Positionen zu `taxRate` */
+    function aufwand(zeilen: Omit<DocumentSplitLine, "taxRate">[], taxRate: 0 | 1900 = 0, vorsteuerAbzug: boolean | number = true) {
+      const net = zeilen.reduce((s, z) => s + z.net, 0);
+      const amounts = [{ taxRate, net, tax: (net * taxRate) / 10_000 }];
+      const totals = totalsFromTaxes(amounts.map((a) => ({ rate: a.taxRate, base: a.net, tax: a.tax })));
+      const lines = allocateSplitTax(
+        zeilen.map((z) => ({ ...z, taxRate })),
+        amounts,
+      );
+      return documentSplitPosting(totals, lines, "SKR03", "einzelunternehmen", "bank", vorsteuerAbzug)
+        .filter((z) => z.account.startsWith("4"))
+        .map((z) => [z.account, z.debit - z.credit, z.taxCode, z.euerGruppierung]);
+    }
+    const software = { category: "software" as const, net: 1_000 };
+    const eigen = { ...software, account: "4999" };
+    const geldverkehr = { category: "geldverkehr" as const, net: 1_500 };
+
+    it("Standardkonto und eigenes Konto gehören zusammen, auch als Gutschrift und mit Kostenstellen", () => {
+      expect(aufwand([software, geldverkehr, eigen])).toEqual([
+        ["4964", 1_000, "keineVSt", 0],
+        ["4970", 1_500, "keineVSt", undefined],
+        ["4999", 1_000, "keineVSt", 0],
+      ]);
+      expect(aufwand([geldverkehr, eigen, software].map((z) => ({ ...z, net: -z.net })))).toEqual([
+        ["4970", -1_500, "keineVSt", undefined],
+        ["4999", -1_000, "keineVSt", 2],
+        ["4964", -1_000, "keineVSt", 2],
+      ]);
+      expect(aufwand([{ ...software, kost1: "A" }, { ...software, kost1: "B" }, eigen]).map((z) => z[3])).toEqual([0, 0, 0]);
+    });
+
+    it("allein auf eigenen Konten: zwei Konten derselben Kategorie gehören zusammen, eines bleibt ohne Gruppe", () => {
+      expect(aufwand([eigen, { ...eigen, account: "4998" }]).map((z) => z[3])).toEqual([0, 0]);
+      expect(aufwand([eigen, geldverkehr]).map((z) => z[3])).toEqual([undefined, undefined]);
+    });
+
+    it("die nicht abziehbare Vorsteuer bleibt eine eigene Gruppe", () => {
+      expect(aufwand([software, eigen], 1900, 5_000)).toEqual([
+        ["4964", 1_000, "VSt19", 0],
+        ["4964", 95, "keineVSt", 1],
+        ["4999", 1_000, "VSt19", 0],
+        ["4999", 95, "keineVSt", 1],
+      ]);
+    });
+
+    it("Bewirtung bleibt je Konto getrennt, die 70-%-Grenze rundet je Journalzeile", () => {
+      const bewirtung = { category: "bewirtung" as const, net: 1_005 };
+      expect(aufwand([bewirtung, { ...bewirtung, account: "4999" }]).map((z) => z[3])).toEqual([undefined, undefined]);
+    });
+  });
+
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     const k = KONTEN[kontenrahmen];
 

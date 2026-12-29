@@ -196,7 +196,8 @@ export function belegZeilen(
       // Leistung beim Buchen noch nicht ausgeführt: Vorsteuer, bei § 13b auch die Steuer, auf die Parkkonten bis zur
       // Freigabe oder Zahlung (#693, #2181)
       spaeter,
-      eine !== null,
+      // Je Satz wie ohne eigenes Konto: Es ändert nicht, ob der Beleg eine Kategorie hat (#4371)
+      einzigeKontierung(positionen) !== null,
     );
   }
   const eigenesKonto = eineMitKostenstellen?.ownAccountId ? eigene.get(eineMitKostenstellen.ownAccountId) : undefined;

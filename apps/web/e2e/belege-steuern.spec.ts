@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { TEST_PIN, testZertifikatsdatei } from "../src/test-fixtures/elster-zertifikat.ts";
-import { YEAR } from "./daten.ts";
+import { currentYear, YEAR } from "./daten.ts";
 import { durchlaufSeite, einrichten, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { abzugSichern } from "./abzug.ts";
+import { HANDY } from "./kopfzeile.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -83,13 +84,41 @@ test("Abzug für die Abschnitte sichern", async () => {
   await abzugSichern("belege-steuern", page.context());
 });
 
-test("Für die Einkommensteuer: Gewinn, Einkunftsart und der Hinweis auf § 35 EStG für Anlage G (#2739)", async () => {
+test("Steuer-Rücklage: vom fehlenden Hebesatz zur Gewerbesteuer im laufenden Jahr (#4310)", async () => {
   await go("/einstellungen");
   const firma = page.getByRole("form", { name: "Firmendaten" });
   await firma.getByLabel("Einkunftsart").selectOption("gewerbe");
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
 
+  const jahr = currentYear();
+  await go("/auswertungen/liquiditaet");
+  const karte = page.getByRole("region", { name: `Steuer-Rücklage ${jahr}` });
+  const satz = karte.getByLabel("Anteil vom Gewinn (%)");
+  await expect(satz).toHaveAccessibleDescription(/§\s35\sEStG/);
+  await satz.fill("30");
+  await karte.getByRole("button", { name: "Speichern", exact: true }).click();
+  const link = karte.getByRole("link", { name: /Hebesatz/ });
+  await expect(link).toHaveAttribute("href", `/jahreserklaerung/${jahr}#gewerbesteuer`);
+  await link.click();
+  const gewst = page.getByRole("region", { name: `Gewerbesteuer ${jahr}`, exact: true });
+  await gewst.getByLabel("Hebesatz der Gemeinde (%)").fill("410");
+  await gewst.getByRole("button", { name: "Angaben speichern" }).click();
+  await expect(gewst.getByText("Angaben gespeichert.")).toBeVisible();
+
+  const vorher = page.viewportSize()!;
+  await page.setViewportSize(HANDY);
+  await go("/auswertungen/liquiditaet");
+  const tabelle = karte.getByRole("table", { name: "Zurückzulegen" });
+  await expect(tabelle.getByRole("row", { name: /^Gewerbesteuer \(Hebesatz 410/ }).getByRole("cell")).toHaveText("0,00 €");
+  await expect(tabelle.getByRole("row", { name: /^Noch für die Gewerbesteuer/ }).getByRole("cell")).toHaveText("0,00 €");
+  await expect(link).toHaveCount(0);
+  expect(await tabelle.evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth)).toBe(true);
+  await page.setViewportSize(vorher);
+  await ohneAxeVerstoesse(page, ["/auswertungen/liquiditaet"]);
+});
+
+test("Für die Einkommensteuer: Gewinn, Einkunftsart und der Hinweis auf § 35 EStG für Anlage G (#2739)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const est = page.getByRole("region", { name: "Für die Einkommensteuer" });
   await expect(est.getByRole("row", { name: /^Anlage/ })).toContainText("Anlage G");

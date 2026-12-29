@@ -336,6 +336,17 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).not.toContain("ordnet Haben eindeutige Zahlungseingänge");
   });
 
+  it("Kleinunternehmer: nennt Voranmeldungen nur mit selbst geschuldeter Steuer und trotzdem, wie sie übermittelt werden", async () => {
+    await seed();
+    const stand = await doku.readInstanzStand(now);
+    const klein = { ...stand, company: { ...stand.company!, kleinunternehmer: true }, voranmeldungenGesendet: 2 };
+    const text = JSON.stringify(doku.buildProcedureDocument(klein, { ...DETAILS }, now));
+    expect(text).toContain("Als Kleinunternehmer gibt der Betrieb Voranmeldungen nur für Zeiträume ab, in denen er selbst Umsatzsteuer schuldet");
+    expect(text).toContain("Voranmeldungen übermittelt Haben mit ERiC");
+    expect(text).toContain("Bisher sind 2 Voranmeldungen gesendet");
+    expect(text).not.toContain("keine Voranmeldung");
+  });
+
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {
     await seed();
     await sql`update inbox_settings set transport = 'graph', host = null, port = null, secure = null, ciphertext = null, username = 'rechnungen@example.com'`;
