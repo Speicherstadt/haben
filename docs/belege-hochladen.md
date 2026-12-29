@@ -68,9 +68,9 @@ Kaufst du beim selben Lieferanten immer wieder Ähnliches, aber nicht in festen 
 
 ## Belege aus der REST-API
 
-Liegen deine Belege schon in einem anderen System, liefert es sie mit einem API-Token über die REST-API. Das geht etwa aus einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx) oder mit einem Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt), das sie aus Kundenportalen holt.
+Liegen deine Belege schon in einem anderen System, liefert es sie mit einem API-Token über die REST-API. Das geht etwa aus einem Dokumentenarchiv wie [Paperless-ngx](api-archiv.md#paperless-ngx) oder mit einem Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt), das sie aus Kundenportalen holt.
 
 - **Ergebnis:** Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts.
-- **Einrichtung und Beispiele:** [REST-API › Belege](api.md#belege).
+- **Einrichtung und Beispiele:** [REST-API › Belege](api-belege.md#belege).
 - **Ändern und buchen:** Das kann ein Token mit eigenen Rechten bei ungebuchten Belegen, mit denselben Prüfungen wie hier ([Belege ändern und buchen](api-buchen.md)).
-- **Dateien laden:** Ein Token mit dem Recht `belege:dateien` kann die Dateien aller Belege [herunterladen](api.md#datei-herunterladen).
+- **Dateien laden:** Ein Token mit dem Recht `belege:dateien` kann die Dateien aller Belege [herunterladen](api-belege.md#datei-herunterladen).

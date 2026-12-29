@@ -1,7 +1,7 @@
 /**
  * Die Instanzen unter der Basis: je ein Verzeichnis mit compose.yml und .env, deren COMPOSE_PROJECT_NAME
  * haben-<Verzeichnis> ist (von diesem Werkzeug angelegt) oder gleich dem Verzeichnis, wenn es mit haben- beginnt
- * (von Hand nach docs/installation-instanzen.md, „Von Hand“).
+ * (von Hand nach docs/installation-instanzen-von-hand.md, „Von Hand“).
  */
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";

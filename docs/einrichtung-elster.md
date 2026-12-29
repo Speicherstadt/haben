@@ -57,7 +57,7 @@ Trag sie nur in `.env` bzw. `haben.env` ein, nicht ins Repository oder Image.
 > [!WARNING]
 > Betreibst du Haben mit deiner ID für andere oder gibst es verändert weiter, hast du Pflichten aus dem ERiC-Lizenzvertrag; bei Verstößen kann das Landesamt die ID sperren, dann sendet niemand mehr damit.
 >
-> Die Pflichten stehen unter [Für andere betreiben](installation-instanzen.md#für-andere-betreiben).
+> Die Pflichten stehen unter [Für andere betreiben](installation-fuer-andere.md#für-andere-betreiben).
 
 Eine gemeinsame ID für ein Open-Source-Projekt sieht ELSTER nicht vor; dass die Hersteller-ID an Produkt und Hersteller gebunden ist, kritisierte schon 2005 [netzpolitik.org](https://netzpolitik.org/2005/elster-in-der-kritik/).
 
@@ -66,7 +66,7 @@ Cloud-Dienste wie Lexware Office senden in deinem Auftrag mit ihrem eigenen Zert
 ## Schritte
 
 1. **ERiC laden:** unter **Einstellungen › ELSTER › ERiC** den Nutzungsbedingungen zustimmen und **Herunterladen und einrichten** klicken. ERiC darf nicht weitergegeben werden und liegt deshalb weder im Repository noch im Image; Haben holt es direkt von der Finanzverwaltung (Linux x86_64).
-2. **Oder von Hand:** das Paket z. B. nach `/opt/eric` entpacken (darin `lib/libericapi.so` und `lib/plugins/`) und `ERIC_HOME` setzen. Beides steht in [ERiC einbinden](installation-anbindungen.md#eric-einbinden).
+2. **Oder von Hand:** das Paket z. B. nach `/opt/eric` entpacken (darin `lib/libericapi.so` und `lib/plugins/`) und `ERIC_HOME` setzen. Beides steht in [ERiC einbinden](installation-eric.md#eric-einbinden).
 3. **Hersteller-ID eintragen.** Die eigene Hersteller-ID ([siehe oben](#hersteller-id-beantragen)) als `ELSTER_HERSTELLER_ID` (fünf Ziffern) eintragen. Ohne eigene ID lehnt ERiC schon das Prüfen ab; Haben zeigt dann statt der Knöpfe einen Hinweis.
 4. **Datenschutzhinweise bestätigen.** Unter **Einstellungen › ELSTER › ERiC** die Datenschutzhinweise der Finanzverwaltung lesen und bestätigen.
 

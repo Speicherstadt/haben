@@ -75,4 +75,4 @@ Unter **Einstellungen › Rechnungen › Kundennummern** legst du ein Format fes
 - Platzhalter wie beim [Nummernformat](#nummernformat); das Jahr ist hier nicht nötig, `{KUNDENNR}` gibt es nicht.
 - **Nächste laufende Nummer** setzt den Zähler (mindestens 1). Nummern, die ein Kontakt schon trägt (von Hand oder aus einem Import), überspringt Haben; lückenlos müssen Kundennummern nicht sein.
 - Bleibt das Format leer, trägst du Kundennummern von Hand ein.
-- Das gilt auch für Kontakte, die über die [REST-API](api.md) angelegt werden.
+- Das gilt auch für Kontakte, die über die [REST-API](api-kontakte.md) angelegt werden.

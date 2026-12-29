@@ -5,7 +5,7 @@ description: "Prüfungen von Haben ausführen (lint, typecheck, Tests mit Postgr
 
 # Prüfungen
 
-Welche Prüfungen gelten, steht in `docs/mitwirken.md`; die Befehle im Container (`docs/entwicklung.md`) unter „Prüfungen ohne Bun auf dem Rechner“, eigene Instanzen unter „Mehrere Umgebungen nebeneinander“. Hier nur, wie ein Agent die Umgebung wählt und was er zurückmeldet.
+Welche Prüfungen gelten, steht in `docs/mitwirken.md`; die Befehle im Container (`docs/entwicklung-umgebung.md`) unter „Prüfungen ohne Bun auf dem Rechner“, eigene Instanzen unter „Mehrere Umgebungen nebeneinander“. Hier nur, wie ein Agent die Umgebung wählt und was er zurückmeldet.
 
 ## 1. Umgebung wählen
 
@@ -18,7 +18,7 @@ Welche Prüfungen gelten, steht in `docs/mitwirken.md`; die Befehle im Container
 
 Das Projekt `haben-dev` gehört der Person; **nie** deren Container oder Volumes anfassen, stoppen oder löschen.
 
-**Für Tests mit Bun auf dem Rechner** teilen sich alle Agenten einen Postgres, das Projekt `haben-test` auf Port 5630 (`docs/entwicklung.md`, „Mehrere Umgebungen nebeneinander“). Nur wenn er nicht läuft (`docker ps --filter name=haben-test-db`), starten, immer mit dem Port; sonst legt Compose ihn neu an und trennt die Läufe der anderen. Er bleibt danach laufen, keiner fährt ihn herunter, kein anderer Befehl im Projekt `haben-test`:
+**Für Tests mit Bun auf dem Rechner** teilen sich alle Agenten einen Postgres, das Projekt `haben-test` auf Port 5630 (`docs/entwicklung-umgebung.md`, „Mehrere Umgebungen nebeneinander“). Nur wenn er nicht läuft (`docker ps --filter name=haben-test-db`), starten, immer mit dem Port; sonst legt Compose ihn neu an und trennt die Läufe der anderen. Er bleibt danach laufen, keiner fährt ihn herunter, kein anderer Befehl im Projekt `haben-test`:
 
 ```sh
 HABEN_DEV_DB_PORT=5630 docker compose -p haben-test up -d --wait db
@@ -50,7 +50,7 @@ Ports vorher prüfen (`lsof -i :5632` oder `docker ps`). Am Ende `docker compose
 
 ## 3. Ausführen
 
-- **Stufe wählen** (`docs/mitwirken.md`, „Prüfen vor dem Push“): Die volle Stufe nur, wenn es weder Pull Request noch gepushten Branch gibt (`git ls-remote --heads origin <branch>` leer); im Review nie. Sonst nur, was die Commits seit dem zuletzt gepushten Stand treffen: geänderte Dateien mit `git diff --name-only <stand> HEAD`, `<stand>` ist `origin/<branch>`, bei einem Pull Request aus einem Fork `pr-<nr>` (`git fetch origin pull/<nr>/head:pr-<nr>`); ihre Tests mit `vitest related` (`docs/entwicklung.md`, Tests). Die ganze Vitest-Suite kein zweites Mal, alle Ende-zu-Ende-Tests nie lokal, auch nicht „zur Sicherheit“ vor dem Ready oder nach dem Review.
+- **Stufe wählen** (`docs/mitwirken.md`, „Prüfen vor dem Push“): Die volle Stufe nur, wenn es weder Pull Request noch gepushten Branch gibt (`git ls-remote --heads origin <branch>` leer); im Review nie. Sonst nur, was die Commits seit dem zuletzt gepushten Stand treffen: geänderte Dateien mit `git diff --name-only <stand> HEAD`, `<stand>` ist `origin/<branch>`, bei einem Pull Request aus einem Fork `pr-<nr>` (`git fetch origin pull/<nr>/head:pr-<nr>`); ihre Tests mit `vitest related` (`docs/entwicklung-tests.md`, Tests). Die ganze Vitest-Suite kein zweites Mal, alle Ende-zu-Ende-Tests nie lokal, auch nicht „zur Sicherheit“ vor dem Ready oder nach dem Review.
 - Die Befehle aus „Mitwirken“, im Container mit dem Präfix aus „Prüfungen ohne Bun“. Dort heißt der Datenbankserver `db`, nicht `localhost`.
 - Einzelne Tests: `bun --bun vitest run <pfad>`, Postgres-Tests mit `TEST_DATABASE_URL`.
 - E2E braucht die Browser von Playwright, die der Container nicht hat: dann nur in der CI. Der E2E-Server läuft auf `E2E_PORT` (Standard 3100, Agenten nach Schritt 2).

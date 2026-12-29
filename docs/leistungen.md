@@ -11,7 +11,7 @@ Unter **Zeiteinträge** erfasst du abrechenbare Zeit je Kunde: Arbeitstag, Dauer
 
 Wer nach Stunden abrechnet, hat die Zeiten dort, wo auch die Rechnung entsteht, und muss sie nicht aus einem anderen Programm abtippen.
 
-Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)), aus Papierkram die Zeiteinträge im Jahres-ZIP ([Papierkram](papierkram-abbildung.md#zeiteintraege)).
+Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api-leistungen.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)), aus Papierkram die Zeiteinträge im Jahres-ZIP ([Papierkram](papierkram-abbildung.md#zeiteintraege)).
 
 Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die Rechnung wird ([Abrechnen](leistungen-abrechnen.md)).
 
@@ -70,8 +70,8 @@ Es gilt der Nettopreis des Artikels, auf Rechnungen ohne Umsatzsteuer (etwa Klei
 
 ## Einträge aus einer Zeiterfassung
 
-Zeiterfassungsprogramme liefern Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung); schickt ein Programm denselben Eintrag noch einmal, aktualisiert Haben ihn, statt ihn zu verdoppeln.
+Zeiterfassungsprogramme liefern Einträge über die [REST-API](api-leistungen.md#leistungen-und-zeiterfassung); schickt ein Programm denselben Eintrag noch einmal, aktualisiert Haben ihn, statt ihn zu verdoppeln.
 
-Beim Bearbeiten steht, woher ein Eintrag kommt, etwa „Übernommen aus kimai“. Ein Beispiel steht unter [Zeitbuchungen aus Kimai holen](api.md#zeitbuchungen-aus-kimai-holen). Der [Zugang der Steuerberatung](steuerberatung.md) sieht die Seite nicht: Zeiteinträge sind keine Buchführungsunterlage.
+Beim Bearbeiten steht, woher ein Eintrag kommt, etwa „Übernommen aus kimai“. Ein Beispiel steht unter [Zeitbuchungen aus Kimai holen](api-leistungen.md#zeitbuchungen-aus-kimai-holen). Der [Zugang der Steuerberatung](steuerberatung.md) sieht die Seite nicht: Zeiteinträge sind keine Buchführungsunterlage.
 
 Weiter geht es mit [Zeit abrechnen](leistungen-abrechnen.md).

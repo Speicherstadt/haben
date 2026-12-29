@@ -156,7 +156,7 @@ Bei einer **neuen Instanz** zeigt `/setup` nur **Mit Authelia einrichten**, ohne
 Danach:
 
 - **Neue Konten:** Jedes Konto mit genau einer passenden Gruppe entsteht automatisch bei der ersten Anmeldung, ohne Einladung. Mehrere Inhaber sind möglich.
-- **Abgewiesen** wird, wer keiner oder mehr als einer Haben-Gruppe angehört oder einen fehlenden oder ungültigen Gruppen-Claim hat (erwartet ist ein Array aus Zeichenketten); andere Gruppen spielen für den Zugang keine Rolle (sie zählen nur für [Firma wechseln mit SSO](installation-instanzen.md#mit-sso-je-person)).
+- **Abgewiesen** wird, wer keiner oder mehr als einer Haben-Gruppe angehört oder einen fehlenden oder ungültigen Gruppen-Claim hat (erwartet ist ein Array aus Zeichenketten); andere Gruppen spielen für den Zugang keine Rolle (sie zählen nur für [Firma wechseln mit SSO](installation-instanzen-von-hand.md#mit-sso-je-person)).
 - **Rolle:** Bei **jeder** Anmeldung bestimmt Haben sie neu. Ändert sie sich (Beförderung oder Herabstufung), enden alle bisherigen Sitzungen dieses Kontos. Wird eine bekannte Identität wegen ihrer Gruppen abgewiesen, enden ihre SSO-Sitzungen ebenfalls.
 - **Sperren:** Lokale Sperren gibt es im SSO-Modus nicht; den Zugang regelt die Gruppenzuordnung.
 
@@ -192,7 +192,9 @@ Das heißt auch:
 - Haben führt Konten **nicht** anhand gleicher E-Mail-Adressen zusammen: Meldet sich jemand mit der E-Mail eines bestehenden, nicht zugeordneten Kontos an, lehnt Haben ab und verweist auf die Übernahme durch den Betreiber.
 - Unverknüpfte lokale Konten erhalten im SSO-Modus keinen Zugang, verhindern aber den Start nicht.
 
-Damit das bestehende Konto (und damit seine Belege, sein Audit-Verlauf und seine Konto-ID) weiterverwendet wird, ordnet der Betreiber es **bei gestoppter Anwendung** ausdrücklich einer Identität zu. Die [Datenbanksperre der laufenden App](architektur-anmeldung.md#sperre-der-laufenden-app) schützt auch die Wiederherstellung des lokalen Inhabers. Das Subject (`sub`) anhand der Identitätsausgabe des Anbieters nachweisen ([Identitäten, Datenschutz und Betrieb](#identitäten-datenschutz-und-betrieb)). Die Konto-ID steht unter `id` in der Haben-Tabelle `"user"`.
+Damit das bestehende Konto (und damit seine Belege, sein Audit-Verlauf und seine Konto-ID) weiterverwendet wird, ordnet der Betreiber es **bei gestoppter Anwendung** ausdrücklich einer Identität zu.
+
+Die [Datenbanksperre der laufenden App](architektur-sso.md#sperre-der-laufenden-app) schützt auch die Wiederherstellung des lokalen Inhabers. Das Subject (`sub`) anhand der Identitätsausgabe des Anbieters nachweisen ([Identitäten, Datenschutz und Betrieb](#identitäten-datenschutz-und-betrieb)). Die Konto-ID steht unter `id` in der Haben-Tabelle `"user"`.
 
 ```sh
 docker compose stop app

@@ -12,7 +12,7 @@ Das Volume gehört nach `/var/lib/postgresql/data` (wie bei den älteren postgre
 
 - Compose: Dienst `db` in [`deploy/compose.yml`](https://github.com/Speicherstadt/haben/blob/main/deploy/compose.yml).
 - Podman Quadlets: [`haben-db.container`](https://github.com/Speicherstadt/haben/blob/main/deploy/quadlet/haben-db.container).
-- Anleitung und Aufräumen danach: [Backup und Updates › PostgreSQL-Update](https://haben.app/installation-backup.html#postgresql-update).
+- Anleitung und Aufräumen danach: [Updates › PostgreSQL-Update](https://haben.app/installation-updates.html#postgresql-update).
 
 Die Tags folgen Haben (`:latest`, `:0.2`, `:0.2.0`, `:next`).
 
@@ -48,7 +48,7 @@ Rootless geht der Testbetrieb nicht: Loop- und Device-Mapper-Geräte öffnet der
 
 Nötig ist Podman 5.0 oder neuer, ältere Versionen übergehen das Drop-in.
 
-Richte die Testinstanz in einer Root-Shell (`sudo -i`) nach [Podman Quadlets](https://haben.app/installation.html#podman-quadlets) ein, mit diesen Unterschieden:
+Richte die Testinstanz in einer Root-Shell (`sudo -i`) nach [Podman Quadlets](https://haben.app/installation-quadlets.html#podman-quadlets) ein, mit diesen Unterschieden:
 
 - Die Quadlets liegen in `/etc/containers/systemd/`, `haben-backup.timer` in `/etc/systemd/system/`. `%h` und `~` sind `/root`.
 - `systemctl` und `journalctl` laufen ohne `--user`. `loginctl enable-linger` und die Freigabe der Ports unter 1024 entfallen.
@@ -89,7 +89,7 @@ Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet Ap
   ufw route allow out on "$bridge" to any port 443 proto udp     # Caddy, HTTP/3
   ```
 
-Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
+Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen-werkzeug.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
 
 Wie für Compose gibt es einen Lauf für eine Wegwerf-VM. Er legt die Quadlets mit ihren festen Namen an, entfernt sie danach und bricht ab, wenn es dort schon eine Installation gibt.
 

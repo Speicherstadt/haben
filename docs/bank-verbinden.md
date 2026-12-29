@@ -18,10 +18,10 @@ Unter **Einstellungen › Bank** öffnet **Konten hinzufügen** bei **Verbindung
 
 **Bank hinzufügen** fragt **Wie verbinden?**:
 
-- **Online-Banking über Enable Banking (PSD2):** für die meisten Banken in Europa; braucht den Zugang zu Enable Banking unter **Einstellungen › Bank** ([Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking)).
+- **Online-Banking über Enable Banking (PSD2):** für die meisten Banken in Europa; braucht den Zugang zu Enable Banking unter **Einstellungen › Bank** ([Anbindungen](installation-bankabruf.md#kontoabruf-enable-banking)).
 - **FinTS (PIN/TAN):** vor allem für Sparkassen, Volks- und Raiffeisenbanken; im offiziellen Image ohne Einrichtung, siehe [FinTS und Vivid](#fints-und-vivid).
 - **Kontoauszüge als Datei (CSV/CAMT):** geht immer; **Weiter** öffnet das Formular für ein Konto ohne Abruf, die Umsätze importierst du danach ([So gehst du vor](bank-import.md#so-gehst-du-vor)).
-- **Vivid Business:** **Weiter** öffnet die Einrichtung mit API-Schlüssel unter **Verbindungen** ([Vivid einrichten](installation-anbindungen.md#kontoabruf-über-vivid)).
+- **Vivid Business:** **Weiter** öffnet die Einrichtung mit API-Schlüssel unter **Verbindungen** ([Vivid einrichten](installation-fints.md#kontoabruf-über-vivid)).
 
 Was auf deiner Installation nicht eingerichtet ist, steht ausgegraut mit dem, was fehlt.
 
@@ -74,10 +74,10 @@ Nur die alte Zustimmung kann Haben dann nicht mehr beenden: Sie läuft bei der B
 
 ## FinTS und Vivid
 
-Über FinTS holt Haben die Umsätze mit PIN und TAN direkt bei der Bank, ohne Enable Banking; die Registrierungsnummer bringt das offizielle Image mit ([Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints)). FYRST meldest du mit dem [Zugang der Postbank](installation-anbindungen.md#die-fints-adresse-der-bank) an. Unter **Banken** steht auch [Vivid Business](installation-anbindungen.md#kontoabruf-über-vivid), eingerichtet per API-Schlüssel.
+Über FinTS holt Haben die Umsätze mit PIN und TAN direkt bei der Bank, ohne Enable Banking; die Registrierungsnummer bringt das offizielle Image mit ([Kontoabruf über FinTS](installation-fints.md#kontoabruf-über-fints)). FYRST meldest du mit dem [Zugang der Postbank](installation-fints.md#die-fints-adresse-der-bank) an. Unter **Banken** steht auch [Vivid Business](installation-fints.md#kontoabruf-über-vivid), eingerichtet per API-Schlüssel.
 
 ## Externe Quelle
 
-Ein eigener Dienst kann Zahlungen eines Anbieters, etwa eines Marktplatzes, über die [REST-API](api.md#bankumsätze) als Umsätze in ein Konto liefern. Dafür trägst du unter **Verbindungen** an der Zeile des Kontos mit **⋯ › Externe Quelle hinzufügen …** Anbieter und Kennung des Kontos beim Anbieter ein, so wie der Dienst sie liefert.
+Ein eigener Dienst kann Zahlungen eines Anbieters, etwa eines Marktplatzes, über die [REST-API](api-bankimporte.md#bankumsätze) als Umsätze in ein Konto liefern. Dafür trägst du unter **Verbindungen** an der Zeile des Kontos mit **⋯ › Externe Quelle hinzufügen …** Anbieter und Kennung des Kontos beim Anbieter ein, so wie der Dienst sie liefert.
 
 Der Stichtag ist der erste Tag, den Haben annimmt; leer gilt der Tag nach dem letzten Umsatz, ohne Umsätze heute. Ein Konto hat höchstens eine Quelle: Mit Bank-, Etsy-, PayPal- oder Stripe-Abruf bekommt es keine externe, und umgekehrt. Einen geänderten Umsatz klärst du wie einen [Konflikt](bank-abruf.md#konflikt-klären) beim Bankabruf.

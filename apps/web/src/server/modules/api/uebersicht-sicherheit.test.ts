@@ -17,7 +17,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API Übersicht und offene Posten: Angrif
   let sql: postgres.Sql;
   const actor = "test-user";
   const PFADE = ["/uebersicht", "/offene-posten"];
-  // Was laut docs/api.md kein Token sieht oder was nur in den Firmendaten steht
+  // Was laut docs/api.md und docs/api-grundlagen.md kein Token sieht oder was nur in den Firmendaten steht
   const GEHEIM = {
     steuernummer: "198/113/10010",
     ustId: "DE123456789",

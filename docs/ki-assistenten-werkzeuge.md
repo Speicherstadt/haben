@@ -42,6 +42,6 @@ Ab Werk liest der Assistent nur. Buchen, Festschreiben, Stornieren, Löschen, Ma
 | `lexoffice_konten` | Soll, Haben und Saldo je Konto aus dem archivierten DATEV-Buchungsstapel für ein Jahr oder einen Monat, mit Summen der Erträge und Aufwendungen |
 | `lexoffice_buchungen` | einzelne DATEV-Buchungen eines Jahres oder Monats, filterbar nach Konto oder nach Buchungen ohne passenden Beleg |
 
-Listen kommen in Seiten: `offene_posten`, `liquiditaet` (die Posten), `rechnungen`, `lieferscheine`, `belege`, `bankumsaetze_ohne_zuordnung`, `kontakte`, `artikel`, `kunden`, `lohn` (die Mitarbeiter), `sv_meldungen`, `archiv_auftragsdokumente`, `lexoffice_belege` und `lexoffice_buchungen` nehmen `limit` (Standard 50, höchstens 200) und `offset` wie die [REST-API](api.md) und nennen mit `total` die Zahl aller Treffer.
+Listen kommen in Seiten: `offene_posten`, `liquiditaet` (die Posten), `rechnungen`, `lieferscheine`, `belege`, `bankumsaetze_ohne_zuordnung`, `kontakte`, `artikel`, `kunden`, `lohn` (die Mitarbeiter), `sv_meldungen`, `archiv_auftragsdokumente`, `lexoffice_belege` und `lexoffice_buchungen` nehmen `limit` (Standard 50, höchstens 200) und `offset` wie die [REST-API](api-grundlagen.md) und nennen mit `total` die Zahl aller Treffer.
 
 Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT. Steht ein Entwurf in fremder Währung, gelten Einzelpreis und Netto seiner Positionen in dieser, bei Angeboten auch die Summen.

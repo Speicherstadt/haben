@@ -62,7 +62,7 @@ Solange die AfA des Jahres nicht gebucht ist, kommen die Werte aus dem Abschreib
 
 Danach kommen sie aus dem Journal ([EÜR nach Zufluss und Abfluss](auswertungen-euer.md#eür-nach-zufluss-und-abfluss)). Der [Abgleich](buchhaltung-abgleich.md) prüft, dass gebuchte AfA und Plan übereinstimmen.
 
-Im [Jahresexport](exporte-jahresarchiv.md#jahresexport) liegt das Anlagenverzeichnis als `anlagen/anlagenverzeichnis.csv`. Ein eigenes Programm liest es über die [REST-API](api.md#anlagen).
+Im [Jahresexport](exporte-jahresarchiv.md#jahresexport) liegt das Anlagenverzeichnis als `anlagen/anlagenverzeichnis.csv`. Ein eigenes Programm liest es über die [REST-API](api-leistungen.md#anlagen).
 
 ## Grenzen
 

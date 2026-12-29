@@ -32,7 +32,7 @@ Seiten aus älteren Dateien stehen wie bisher hinter der Navigation und öffnen 
 
 ## Links des Betreibers
 
-[Links des Betreibers](installation-instanzen.md#links-des-betreibers) sehen auch alle eingeladenen Zugänge. An jeder Position stehen sie in der vorgegebenen Reihenfolge vor deinen eigenen Seiten.
+[Links des Betreibers](installation-marke.md#links-des-betreibers) sehen auch alle eingeladenen Zugänge. An jeder Position stehen sie in der vorgegebenen Reihenfolge vor deinen eigenen Seiten.
 
 In den Einstellungen erkennst du sie an **Vom Betreiber vorgegeben**. Nur der Betreiber kann sie ändern oder entfernen. Diese Links gehören zur Instanz und fehlen deshalb im Export.
 
@@ -77,7 +77,7 @@ Nicht erlaubt ist, das Fenster von Haben wegzunavigieren oder auf Haben zuzugrei
 
 1. In n8n einen Workflow mit einem **Webhook** (GET) anlegen, der die offenen Bestellungen liest und als HTML-Seite mit **Respond to Webhook** zurückgibt, mit dem Header `Content-Security-Policy: frame-ancestors https://haben.example.de`.
 2. Knöpfe auf der Seite („Briefmarke drucken“, „Als versendet markieren“) schicken ein Formular an weitere Webhooks desselben Workflows.
-3. Für die Rechnung zu einer Bestellung ruft der Workflow `POST /api/v1/rechnungen` mit der Bestellnummer als externer Referenz auf ([Ablauf für Bestellungen](api.md#ablauf-für-bestellungen)).
+3. Für die Rechnung zu einer Bestellung ruft der Workflow `POST /api/v1/rechnungen` mit der Bestellnummer als externer Referenz auf ([Ablauf für Bestellungen](api-beispiele.md#ablauf-für-bestellungen)).
 4. In Haben unter **Einstellungen › Eigene Seiten** die Adresse des Webhooks eintragen, etwa `https://n8n.example.de/webhook/bestellungen`.
 
 [Zurück zur Übersicht](ueberblick.md)
