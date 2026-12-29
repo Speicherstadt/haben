@@ -149,6 +149,16 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Gültigkeit des Tokens und Kontakt�
     expect(await offene()).toBe(1);
   });
 
+  it("übernimmt die IBAN eines Zahlers nicht, wenn der Kontakt auch Lieferant ist: dorthin gehen Überweisungen", async () => {
+    const gefuehrt = await stammdaten.createContact(actor, nordwerk);
+    await sql`update contacts set is_supplier = true where id = ${gefuehrt.id}`;
+    const amBeleg = await stammdaten.createContact(actor, { ...nordwerk, name: "Büro Müller" });
+    await sql`insert into documents (supplier_name, supplier_contact_id, filename, mime_type, sha256, size) values ('Büro Müller', ${amBeleg.id}, 'a.pdf', 'application/pdf', ${"a".repeat(64)}, 1)`;
+    for (const { id } of [gefuehrt, amBeleg]) {
+      expect(await withActor(actor, (tx) => stammdaten.setContactIbanIfEmpty(tx, id, "DE02120300000000202051"))).toBe(false);
+    }
+  });
+
   it("meldet kontakt.geaendert auch für Archivieren und eine neue Lieferanschrift", async () => {
     await mcp.setMcpEnabled(actor, true);
     await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["kontakt.geaendert"] });

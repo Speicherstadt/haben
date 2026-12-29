@@ -262,7 +262,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
         erwartet: true,
       },
       // Widersprüchliche KI-Antwort: gefüllte Abrechnung und Kein-Beleg-Flag mit eigener Rechnungsnummer; das Flag
-      // gilt unabhängig von der Nummer (docs/belege.md:294), der Beleg bleibt In Vorlage
+      // gilt unabhängig von der Nummer (docs/belege-vertraege.md), der Beleg bleibt In Vorlage
       {
         extra: "abrechnung-keinBeleg",
         extraction: { ...HINWEIS, rechnungsnummer: "R-2026-231", abrechnung, keinBeleg: true },

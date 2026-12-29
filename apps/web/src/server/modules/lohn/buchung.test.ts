@@ -6,7 +6,7 @@ import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 /*
- * Lohnbuchung mit Postgres (docs/lohn-plan.md, PR 4): Festschreiben bucht, Storno bucht gegen, Lohnzahlungen im
+ * Lohnbuchung mit Postgres (docs/lohn-buchung.md): Festschreiben bucht, Storno bucht gegen, Lohnzahlungen im
  * Bankabgleich, im Einzelunternehmen die Ausgaben für Personal in der EÜR. SKR03 und SKR04, Ist und Soll, GmbH und
  * Einzelunternehmen. Beträge wie in packages/core/src/lohn-buchung.test.ts.
  */

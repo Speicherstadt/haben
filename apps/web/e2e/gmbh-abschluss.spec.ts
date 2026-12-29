@@ -99,7 +99,7 @@ test("Fahrzeug der GmbH übernehmen: keine Staffel nach § 7 Abs. 2a EStG, linea
   await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
   await form.getByLabel("Anschaffungsdatum").fill("2025-08-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("40.000,00");
-  // Rein steuerliche Staffel; ohne Überleitung stünde sie auch in der Handelsbilanz (§ 253 Abs. 3 HGB, docs/anlagen.md)
+  // Rein steuerliche Staffel; ohne Überleitung stünde sie auch in der Handelsbilanz (§ 253 Abs. 3 HGB, docs/anlagen-degressiv.md)
   const methode = form.getByRole("combobox", { name: "Abschreibung", exact: true });
   await methode.click();
   const methoden = await optionList(methode);

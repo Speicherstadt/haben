@@ -5,12 +5,14 @@ import {
   contactPersonOptions,
   contactsLastUsed,
   editorArticles,
+  getContact,
   listContacts,
   listTextBlocks,
   listUnits,
   loadCompany,
   markenprofileFuerEditor,
 } from "../modules/stammdaten/index.ts";
+import { kontaktReferenzen } from "../../lib/referenzen.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   createRecurring,
@@ -25,6 +27,7 @@ import {
   recurringPreviewSchema,
   runDueRecurring,
   updateRecurring,
+  quoteTemplate,
 } from "../modules/rechnungen/index.ts";
 import { fastbillRecurringOrigin, mocoRecurringOrigin, sevdeskRecurringOrigin } from "../modules/archiv/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
@@ -73,6 +76,8 @@ async function formContext() {
       taxTreatment: c.taxTreatment,
       taxExemption: c.taxExemption,
       paymentTermDays: c.paymentTermDays,
+      /** Vorgaben für Bestellung und Vertrag (#688) */
+      ...kontaktReferenzen(c),
       /** Sein Markenprofil (#245) und damit die Kostenstelle, wenn die Vorlage keins wählt */
       letterheadProfileId: c.letterheadProfileId,
       /** Sprache der erzeugten Rechnungen, für die Texte der Artikel */
@@ -98,8 +103,11 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getRecurring(data);
     if (!result) throw notFound();
+    const { contactId } = result.recurring;
     return {
       ...result,
+      /** Auch archiviert, dann fehlt er in contacts */
+      gespeicherterKunde: { id: contactId, ...kontaktReferenzen((await getContact(contactId))?.contact) },
       attachments: (await listRecurringAttachments(data)).map(({ id, filename, size, nextOnly }) => ({ id, filename, size, nextOnly })),
       sevdesk: await sevdeskRecurringOrigin(result.recurring.id),
       fastbill: await fastbillRecurringOrigin(result.recurring.id),
@@ -107,6 +115,12 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
       ...(await formContext()),
     };
   });
+
+/** Vorbelegung der neuen Vorlage aus den laufenden Positionen eines Angebots (#4218) */
+export const getQuoteTemplate = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(({ data }) => quoteTemplate(data));
 
 export const saveRecurring = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

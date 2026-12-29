@@ -63,6 +63,7 @@ const OHNE_EIGENES_JAHR = {
     "journal_lines",
     "legacy_file_states",
     "legacy_payment_states",
+    "trip_log_postings",
   ],
   "gehört zu einer Fahrt, deren Jahr zählt": ["vehicles"],
   "nur zum Rechnen gelesen": ["accounting_transitions", "iab_abzuege", "sevdesk_accounting_type_decisions", "sevdesk_accounting_types"],

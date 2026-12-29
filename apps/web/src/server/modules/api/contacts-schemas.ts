@@ -92,12 +92,20 @@ export const contactSchema = z
           bezeichnung: z.string(),
           bevorzugt: z.boolean().describe("Genau eine der aktiven; ihre IBAN steht auch in iban"),
           aktiv: z.boolean().describe("false: deaktiviert, zählt nicht mehr als bekannt"),
+          ausZahlung: z
+            .boolean()
+            .optional()
+            .describe(
+              "true: aus einem Zahlungseingang übernommen und noch nicht geprüft, Haben überweist nicht dorthin; im PATCH mit false gilt sie als geprüft",
+            ),
         }),
       )
       .describe("Alle Bankverbindungen (#915); ändern mit bankverbindungen im PATCH, die Liste ersetzt die bisherige"),
     leitwegId: z.string(),
     unsereLieferantennummer: z.string().describe("Unsere Lieferantennummer bei diesem Kunden, auf der Rechnung und im XML als BT-29; leer: keine"),
     anrede: z.string().describe("Anrede für {anrede} in den Texten von Rechnungen und Angeboten ohne gewählten Ansprechpartner; leer: „Guten Tag“"),
+    buyerOrderReference: z.string().describe("Bestellnummer des Kunden (BT-13) als Vorgabe für neue Rechnungen, Angebote und Vorlagen; leer: keine"),
+    contractReference: z.string().describe("Vertragsnummer (BT-12) als Vorgabe für neue Rechnungen, Angebote und Vorlagen; leer: keine"),
     hourlyRateCents: inCents(z.number().int()).nullable().describe("Stundensatz für Leistungseinträge in Cent; null: keiner hinterlegt"),
     isCustomer: z
       .boolean()

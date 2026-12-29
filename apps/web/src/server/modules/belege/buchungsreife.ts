@@ -20,6 +20,7 @@ import {
   satzIssues,
   taxOf,
   teilleistungenProblem,
+  teilleistungenUeberWechsel,
   usesUsefulLife,
   positionenOhneVorsteuerabzug,
   saetzeOhneVorsteuerabzug,
@@ -33,7 +34,7 @@ import {
 import type { Tx } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
-import type { Company } from "../stammdaten/index.ts";
+import { type Company, kleinunternehmerStand } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { belegOhneSphaere } from "./beleg-sphaeren.ts";
 import { belegBuchungstag, leistungNochNichtAusgefuehrt, totalsOf } from "./belegbuchung.ts";
@@ -49,6 +50,7 @@ import type { Document, DocumentAmount } from "./documents.ts";
 type DocumentMitZustand = Document & { inVorlage?: boolean };
 import { abrechnungBetragIssues, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
 import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
+import { tageAusserhalb } from "./buchungsreife-tage.ts";
 import { anlageDerKontierung, anlagenDesBelegs, anlagenZuordnungIssues } from "./anlagen-des-belegs.ts";
 import { type Belegposition, belegKategorie, ganzPrivat, istEntnahme } from "./positionen.ts";
 import { nachtragHinweise } from "./vorhandene-anlagen.ts";
@@ -220,6 +222,7 @@ export function bookingIssueList(
   if (rateProblem) amFeld(onlyConfirmation ? "averageTaxRateApplies" : "positions", rateProblem.replace(/\.$/, ""));
   if (!doc.supplierName) amFeld("supplierName", "Lieferant fehlt");
   if (!doc.documentDate) amFeld("documentDate", "Belegdatum fehlt");
+  issues.push(...tageAusserhalb(doc));
   // „Bezahlt am“ (#3625): nur bei privat bezahlt, nie vor dem Belegdatum und nicht in der Zukunft; ein Entwurf verstößt nicht dagegen (Schema)
   if (doc.paidAt != null && doc.payment !== "privat") issues.push({ text: "„Bezahlt am“ gibt es nur bei „Privat bezahlt (Privateinlage)“" });
   else if (doc.paidAt != null && doc.documentDate !== null && doc.paidAt < doc.documentDate)
@@ -292,7 +295,7 @@ function anlagenIssues(doc: Document, positionen: readonly Belegposition[], bele
 /**
  * Teilleistungen je Monat (#2182): wie das Schema (teilleistungenProblem), dazu keine Gutschrift (sie berichtigt im
  * Zeitraum der Änderung, § 17 UStG) und keine Fremdwährung (je Teilleistung gälte der Kurs ihres Monats; Grenze,
- * docs/belege.md).
+ * docs/belege-ausland.md, Grenzen).
  */
 function teilleistungenIssue(doc: Document, foreign: boolean): string | null {
   if (!doc.teilleistungen13b) return null;
@@ -326,6 +329,7 @@ export async function pruefeBuchungsreife(
   doc: Document,
   amounts: DocumentAmount[],
   positionen: readonly Belegposition[],
+  /** Kleinunternehmer wie am Tag der Leistung (firmaDesBelegs) */
   company: Company,
   wirksameBetraege: readonly { taxRate: BasisPoints; vorsteuerAnteil: number | null }[],
   buchungstag: string | null,
@@ -362,6 +366,8 @@ export async function pruefeBuchungsreife(
   if (buchungstag && !assetDateIssue(buchungstag)) amFeld("asset", ...(await nachtragHinweise(tx, doc, positionen, company, buchungstag)));
   amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug));
   issues.push(...einfuhrumsatzsteuerProbleme(doc, amounts, positionen, vollerAbzug));
+  if (doc.teilleistungen13b && teilleistungenUeberWechsel(await kleinunternehmerStand(tx), doc.serviceFrom, doc.serviceTo))
+    amFeld("teilleistungen13b", "Teilleistungen vor und nach dem Wechsel zum oder vom Kleinunternehmer als zwei Belege erfassen");
   // Gutschrift, die bereits Bezahltes erstattet (#786): nur an einer Gutschrift und nur im noch nicht gemeldeten Zeitraum
   if (doc.erstattetBezahltes) {
     const problem = erstattetBezahltesProblem(totalsOf(amounts, doc.reverseCharge), doc.reverseCharge, doc.payment, category);

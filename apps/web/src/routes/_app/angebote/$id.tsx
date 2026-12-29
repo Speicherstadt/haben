@@ -3,6 +3,7 @@ import { arbeitskostenFelder, discountFromColumns, type UnitLabel } from "@haben
 import { createFileRoute } from "@tanstack/react-router";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { InvoiceEditor } from "../../../components/InvoiceEditor.tsx";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getQuoteDetail } from "../../../server/functions/quotes.ts";
 import { FinalQuote } from "./-finales-angebot.tsx";
@@ -30,6 +31,7 @@ function QuotePage() {
         kind="angebot"
         initial={{
           contactId: quote.contactId,
+          gespeicherterKunde: data.contact,
           contactPersonId: quote.contactPersonId,
           bankverbindungId: quote.bankverbindungId,
           letterheadProfileId: quote.letterheadProfileId,
@@ -41,9 +43,7 @@ function QuotePage() {
           format: "zugferd",
           intro: quote.intro,
           note: quote.note,
-          buyerOrderReference: quote.buyerOrderReference,
-          sellerOrderReference: quote.sellerOrderReference,
-          despatchAdviceReference: quote.despatchAdviceReference,
+          ...referenzWerte(quote),
           deliveryAddress: quote.deliveryAddress,
           taxTreatment: quote.taxTreatment,
           taxDetails: quote.taxDetails,
@@ -55,6 +55,9 @@ function QuotePage() {
           discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
           paymentPlan: quote.paymentPlan,
           paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
+          recurrence: quote.recurrence,
+          minTermMonths: quote.minTermMonths,
+          noticePeriod: quote.noticePeriod,
           lines: data.lines.map((line) => ({
             description: line.description,
             detail: line.detail,
@@ -65,6 +68,7 @@ function QuotePage() {
             taxRate: line.taxRate as 1900 | 700 | 0,
             discount: discountFromColumns(line.discountPercent, line.discountAmount),
             kind: line.kind,
+            recurring: line.recurring ?? false,
             ...arbeitskostenFelder(line),
             heading: line.heading,
             textAfter: line.textAfter ?? "",

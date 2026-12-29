@@ -169,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer-Umsätze in Kz 48 (Postgres)
     });
 
   it("Rechnung von vor Version 0.9 ohne festgeschriebenen Leistungstag zählt wie bei Soll nach dem Rechnungsdatum", async () => {
-    // docs/umsatzsteuer.md, Leistungstag bei Soll-Versteuerung: ohne eingefrorenen Tag zählt das Rechnungsdatum
+    // docs/umsatzsteuer-kennzahlen.md, Leistungstag bei Soll-Versteuerung: ohne eingefrorenen Tag zählt das Rechnungsdatum
     await firma("SKR03", "ist");
     await direkt({ issue_date: "2026-11-04", service_from: "2026-10-01", service_to: "2026-10-31" }, 50_000);
 
@@ -397,7 +397,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer-Umsätze in Kz 48 (Postgres)
 
   /*
    * GmbH und UG (Verfahren deferred, #750): Der Ersatz einer stornierten Schlussrechnung übernimmt deren Zahlungen, das
-   * Papierstorno eröffnet keine Erstattung (docs/rechnungen.md, „Schlussrechnung bei GmbH und UG ersetzen“). Das Bezahlte
+   * Papierstorno eröffnet keine Erstattung (docs/rechnungen-abschlaege.md, „Schlussrechnung ersetzen“). Das Bezahlte
    * hält Kz 48 deshalb nur bis zum Leistungstag des Ersatzes, wie die Anzahlung bei einer neuen Schlussrechnung
    */
   for (const [kontenrahmen, versteuerung] of [

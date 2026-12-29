@@ -171,7 +171,7 @@ export async function saveDraft(actor: string, period: VatPeriod, input: DraftIn
       throw new VatError("Für diesen Zeitraum ist schon eine Anmeldung gesendet. Lege eine berichtigte Anmeldung an.");
     }
     // Neue Anmeldungen nur für Zeiträume, die zum eingestellten Voranmeldungszeitraum passen
-    const problem = periodProblem(await loadFrequencies(tx), period);
+    const problem = await periodProblem(await loadFrequencies(tx), period, tx);
     if (problem) throw new VatError(problem);
     const [created] = await tx
       .insert(schema.vatReturns)
@@ -342,7 +342,7 @@ export function submitReturn(actor: string, returnId: string, client: ElsterClie
       const sendProblem = vatReturnSendProblem(vatReturn);
       if (sendProblem) throw new VatError(sendProblem);
       // Eine berichtigte Anmeldung gehört zu einer gesendeten und bleibt in deren Zeitraum
-      const problem = vatReturn.berichtigt ? null : periodProblem(await loadFrequencies(), vatReturn);
+      const problem = vatReturn.berichtigt ? null : await periodProblem(await loadFrequencies(), vatReturn);
       if (problem) throw new VatError(problem);
       vatReturn = await sendestand(actor, returnId, options.kind);
       const company = await loadCompany();

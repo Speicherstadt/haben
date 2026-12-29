@@ -72,8 +72,8 @@ async function rechne(company: Company, year: number, angaben: Angaben, gewinnJa
  * Gewerbebetrieb ist. Mehrere Betriebe rechnet Haben nicht: Jeder Gewerbebetrieb ist ein eigener Steuergegenstand mit eigenem
  * Gewerbeertrag und Freibetrag (§ 2 Abs. 1 GewStG, R 2.4 GewStR).
  */
-export async function einzelGewerbesteuerJahr(year: number, gewinn: Cents) {
-  const company = await loadCompany();
+export async function einzelGewerbesteuerJahr(year: number, gewinn: Cents, firma?: Company) {
+  const company = firma ?? (await loadCompany());
   if (!gewerblich(company)) return null;
   const leer = { mehrereBetriebe: false, angaben: null, gespeichert: false, steuer: null, anlageG: null };
   if (betriebeAktiv(company)) return { ...leer, mehrereBetriebe: true };

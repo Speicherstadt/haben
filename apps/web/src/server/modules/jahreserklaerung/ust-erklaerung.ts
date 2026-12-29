@@ -1,5 +1,6 @@
 import {
   kz64InWorten,
+  schuldetSelbst,
   taxOf,
   toWholeEuros,
   type Cents,
@@ -11,7 +12,7 @@ import {
   type VatFrequencySetting,
 } from "@haben/core";
 import { ustErklaerungLeer, ustErklaerungResult, type UstErklaerungFigures } from "@haben/elster";
-import { computeVatFigures, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
+import { computeVatFigures, kleinunternehmerAmMonatsende, ladeSelbstGeschuldet, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
 import { fuerElster, ladeBerichtigung15a, type Berichtigung15aEintrag } from "./berichtigung-15a.ts";
 import { fehlendeMonate } from "./fehlende-voranmeldungen.ts";
 import { kz43Nr2bis7 } from "./kz43.ts";
@@ -29,7 +30,7 @@ export interface UstYear {
    * welche da sind, sperrt die Erklärung.
    */
   kz48Gesperrt: Kz48Gesperrt[];
-  /** Monate ohne gesendete Voranmeldung (Monat oder Quartal), ohne die befreiten */
+  /** Monate ohne gesendete Voranmeldung (Monat oder Quartal), nur solche, für die eine abzugeben war (`fehlendeMonate`) */
   missingMonths: number[];
   /** Letzter Voranmeldungszeitraum des Jahres nach der Einstellung: „2025-Q4“ bzw. „2025-12“, null ohne Voranmeldung */
   lastFilingPeriod: string | null;
@@ -126,7 +127,7 @@ export async function ustYear(year: number): Promise<UstYear> {
     figures,
     ...ustErklaerungResult(figures),
     kz48Gesperrt: kz48.gesperrt,
-    missingMonths: fehlendeMonate(frequencies, year, covered),
+    missingMonths: fehlendeMonate(frequencies, year, covered, await kleinunternehmerAmMonatsende(), (await ladeSelbstGeschuldet()).imZeitraum),
     lastFilingPeriod: lastFilingPeriodKey(frequencies, year),
     berichtigung15a,
     kz64Voranmeldungen,
@@ -141,7 +142,9 @@ export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number
       tone: "fehler",
       text:
         year >= 2024
-          ? "Als Kleinunternehmer gibst du ab 2024 keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf."
+          ? schuldetSelbst(data.figures)
+            ? `Für ${year} gibst du auch als Kleinunternehmer eine Umsatzsteuererklärung ab, weil du selbst Umsatzsteuer schuldest, etwa für Leistungen ausländischer Unternehmer (§ 13b UStG) oder für Ware aus der EU (§ 18 Abs. 4a UStG). Haben kann sie nicht übermitteln; gib sie im ELSTER-Portal ab.`
+            : "Als Kleinunternehmer gibst du ab 2024 keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf."
           : `Für ${year} gibst du auch als Kleinunternehmer noch eine Umsatzsteuererklärung ab (erst ab 2024 nicht mehr). Die Angaben für Kleinunternehmer kann Haben nicht übermitteln; gib sie im ELSTER-Portal ab.`,
     });
   }

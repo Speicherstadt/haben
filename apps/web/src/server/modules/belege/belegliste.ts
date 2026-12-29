@@ -11,6 +11,7 @@ import { belegKursMonat } from "./kurs.ts";
 import { documentIdsByText } from "./search.ts";
 import { angekuendigterAbschlagSql, inVorlageSql } from "./vorlagegrundlage.ts";
 import { mitZahlungsstand } from "./zahlungsstand-liste.ts";
+import { documentsWithOpenRecharges } from "../weiterberechnung/index.ts";
 
 /** Höchstens so viele Zeilen schickt die Belegliste an den Browser, wie die Umsatzliste der Bank (#2118) */
 export const BELEGLISTE_GRENZE = 500;
@@ -58,6 +59,12 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       inVorlage: inVorlageSql(schema.documents),
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
+      /** Nach „Neu erfassen“ kann erst der Abruf der Vorschau die Datei sicher einordnen (#3902) */
+      eRechnung: sql<boolean | null>`case
+        when ${schema.documents.extraction} ->> 'eRechnung' = 'true' then true
+        when ${schema.documents.replacesDocumentId} is not null then null
+        else false
+      end`,
       keinBeleg: keinBelegSql(schema.documents),
       /** Hinweis „angekündigter Abschlag“ für „Abschlag“ in der Betragsspalte (#3398); wie „In Vorlage“ auch bei laufender Neuauslesung (#3386) */
       angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents, true),
@@ -109,7 +116,8 @@ export async function countDocuments(filter: DocumentListFilter = {}): Promise<n
 /** Alle Belege und davon die nach Status und Zeitraum, noch ohne Suche */
 async function gefilterteBelege(auswahl: BelegAuswahl) {
   // Mit Zahlungsstand vor Filter und Sortierung: Die Liste sortiert nach dem Wort, das die Zelle zeigt (#2187)
-  const alle = await mitZahlungsstand(await listDocuments());
+  const [belege, offen] = await Promise.all([listDocuments().then(mitZahlungsstand), documentsWithOpenRecharges()]);
+  const alle = belege.map((beleg) => ({ ...beleg, weiterberechnungOffen: offen.has(beleg.id) }));
   const gefiltert = auswahl.status === "unvollstaendig" ? offeneBelegeImZeitraum(alle, auswahl) : belegeImZeitraum(filterBelege(alle, auswahl.status), auswahl);
   return { alle, gefiltert };
 }
@@ -159,6 +167,8 @@ export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahm
       /** Vorlagegrundlagen (#3298): Chips „In Vorlage“ und „Abgelegt“ nur mit Treffern */
       inVorlage: filterBelege(alle, "in-vorlage").length,
       abgelegt: filterBelege(alle, "abgelegt").length,
+      /** Angelegt und noch nicht abgerechnet (#1519), für den Chip „Abzurechnen“ */
+      weiterberechnungOffen: filterBelege(alle, "weiterberechnung-offen").length,
       /** Nach dem Filter, vor der Suche: Ist das 0, sagt die Liste etwas zum Filter statt zur Suche */
       gefiltert: gefiltert.length,
       treffer: treffer.length,

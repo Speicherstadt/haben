@@ -121,6 +121,24 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     expect(xml).toMatch(/<ram:SellerTradeParty>.*Studio Beispiel.*<\/ram:SellerTradeParty>.*<ram:BuyerTradeParty>.*Testfirma/s);
   });
 
+  it("lässt sich wie jeder Beleg an einen Kunden weiterberechnen, bis zum Storno (#1519)", async () => {
+    const recharges = await import("../weiterberechnung/index.ts");
+    const [customer] = await sql`insert into contacts (name, is_customer) values ('Nordwerk Software GmbH', true) returning id`;
+    const { documentId } = await create();
+    expect((await recharges.rechargesOfDocument(documentId)).cost).toBe(100_000);
+    const recharge = {
+      contactId: customer!.id as string,
+      description: "Gestaltung",
+      quantity: 1000,
+      unit: "Stk.",
+      costCents: 100_000,
+      unitPriceCents: 120_000,
+    };
+    await recharges.createRecharge(actor, documentId, recharge);
+    await cancellation.cancelDocument(actor, documentId, {}, today);
+    expect((await recharges.rechargesOfDocument(documentId)).cost).toBeNull();
+  });
+
   it("vergibt je Jahr fortlaufende Nummern und wiederholt eine Anfrage ohne zweite Gutschrift", async () => {
     const id = crypto.randomUUID();
     const first = await create({}, id);
@@ -195,6 +213,11 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ausstellen (Postgres)", () => {
     ["Anschrift", `update contacts set strasse = ''`, /Am Kontakt fehlt: vollständige Anschrift/],
     ["E-Mail-Adresse", `update contacts set email = ''`, /Am Kontakt fehlt: E-Mail-Adresse/],
     ["gültige IBAN", `update contacts set iban = 'DE00120300000000202051'`, /Die IBAN am Kontakt ist ungültig/],
+    [
+      "geprüfte IBAN",
+      `update contacts set bankverbindungen = jsonb_build_array(jsonb_build_object('iban', iban, 'bic', '', 'kontoinhaber', '', 'bezeichnung', '', 'bevorzugt', true, 'aktiv', true, 'ausZahlung', true))`,
+      /stammt aus einem Zahlungseingang und ist nicht geprüft/,
+    ],
     ["IBAN", `update contacts set iban = ''`, /Am Kontakt fehlt: IBAN/],
     ["deutsche USt-IdNr. oder Steuernummer", `update contacts set ust_id = 'ATU12345678'`, /Steuernummer oder USt-IdNr\. des Lieferanten fehlt/],
     ["Unternehmer als Leistenden", `update contacts set kundenart = 'privatperson'`, /nur an Unternehmer/],

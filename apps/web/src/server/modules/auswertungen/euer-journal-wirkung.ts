@@ -349,7 +349,13 @@ async function wirkungDerBuchung(l: EuerLauf, b: Buchung): Promise<EuerAusJourna
   if (istUstVerrechnung(kr, b.zeilen) && !istUstAufrechnung(kr, b.zeilen)) return summe;
   // Der bestätigte Zahlungsbezug gilt auch über Geldtransit oder ein Privatkonto für beide Seiten der Steuerumbuchung.
   const herkunft = importAnteil ? "importZahlung" : herkunftVon(b, ziel, l.anlageDarlehen, l.anlagen);
-  // Eigene Zeilen der Buchung (Kursdifferenz, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
+  // Beleg storniert: Seine Zahlungen wirken nicht mehr (unten), also auch die eigenen Zeilen einer Ausbuchung nicht (#1895).
+  // Sonst bliebe sie im Jahr der Ausbuchung stehen und ihre Gegenbuchung im Jahr des Stornos
+  if (b.sourceType === "ausbuchung" && ziel?.documentId) {
+    const beleg = await ursprungVon(l, "document", ziel.documentId, kr);
+    if (beleg.gesamt === 0 && !beleg.hinweis) return summe;
+  }
+  // Eigene Zeilen der Buchung (Kursdifferenz, Nachlass eines Dritten, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
   const eigene = zwischenkontoAlsVorsteuer(kr, [...ohneVorgetrageneUst(b), ...(l.vortragssteuer.get(b.id) ?? [])]);
   const umkehr = b.sourceType === "allocation" && b.reversesId !== null;
   // Rücknahme in derselben EÜR-Zeile: Eine aufgehobene Zahlung ist keine echte Finanzamtserstattung und umgekehrt.

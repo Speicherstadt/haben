@@ -18,8 +18,11 @@ export function verwaisteDateienText({ orphanCount, orphanBytes }: Pick<FileChec
 /** „und 1 weiterer Datensatz“, wenn mehrere Datensätze auf dieselbe Datei verweisen, sonst leer */
 export const weitereText = (weitere: number) => (weitere === 0 ? "" : ` (und ${weitere} ${weitere === 1 ? "weiterer Datensatz" : "weitere Datensätze"})`);
 
-/** Ein Befund als Zeile der Wochenmail: „Beleg hosting.pdf: fehlt“; den Namen einer Unterlage am Kontakt nennt nur die Seite, die der Inhaber sieht (#4066) */
-export const dateiBefund = (p: FileProblem) => `${p.art}${p.tabelle === "contact_files" ? "" : ` ${p.datei}`}: ${p.befund}${weitereText(p.weitere)}`;
+/** Unterlagen an Kontakt (#4066) und Darlehen (#325): Den Dateinamen nennt nur die Seite, die der Inhaber sieht */
+const UNTERLAGEN = ["contact_files", "loan_files"];
+
+/** Ein Befund als Zeile der Wochenmail: „Beleg hosting.pdf: fehlt“ */
+export const dateiBefund = (p: FileProblem) => `${p.art}${UNTERLAGEN.includes(p.tabelle) ? "" : ` ${p.datei}`}: ${p.befund}${weitereText(p.weitere)}`;
 
 /** Anfang des Befunds, wenn haben_integrity_problems abbricht (auswertungen/integrity.ts, #1604, #1716) */
 export const PRUEFUNG_ABGEBROCHEN = "Prüfung von Kette und Siegeln abgebrochen";
@@ -39,6 +42,7 @@ const TABELLEN: Record<string, string> = {
   pauschalen: "Pauschale",
   asset_depreciations: "AfA",
   trips: "Fahrtenbuch",
+  trip_log_postings: "Privatanteil laut Fahrtenbuch",
   quotes: "Angebot",
   assets: "Anlage",
   seal_formats: "Format der Siegel",

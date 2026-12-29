@@ -232,11 +232,16 @@ test("Mahnung zu einer unbekannten Rechnung: 404 wie bei den anderen Detailseite
 });
 
 test("Ungültiger Wert in der Adresse: deutsche Fehlerseite statt englischer Meldung", async ({ page }) => {
-  for (const path of ["/auswertungen?jahr=1999", "/buchungen?jahr=1999&monat=1"]) {
+  for (const path of ["/auswertungen?jahr=1999", "/buchungen?jahr=10000&monat=1"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: "Seite konnte nicht geladen werden" }), path).toBeVisible();
     await expect(page.getByText("Something went wrong")).toHaveCount(0);
   }
+});
+
+test("Buchungen öffnen auch in einem vertippten Jahr, damit sich eine solche Buchung stornieren lässt", async ({ page }) => {
+  await page.goto("/buchungen?jahr=1026&monat=11");
+  await expect(page.getByRole("heading", { level: 1, name: "Buchungen November 1026" })).toBeVisible();
 });
 
 test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Folgejahr per Pfeil", async ({ page }) => {

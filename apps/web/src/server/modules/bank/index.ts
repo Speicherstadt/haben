@@ -87,7 +87,7 @@ export { mahnBankstand } from "./mahn-bankstand.ts";
 export { learnedDirectSuggestions } from "./learned-suggestions.ts";
 export { allocateTransfer, allocateTransferIn, freieGegenbuchungen, transferSchema, type FreieGegenbuchung } from "./transfers.ts";
 export { allocate, allocateExchangeDifferenceIn, allocateIn, allocateSplit, allocationSchema, splitSchema } from "./allocation.ts";
-export { gemeldeteVoranmeldungen, lockAllocatedTransactions, reverseAllocation, reverseAllocationIn } from "./allocation-reversal.ts";
+export { gemeldeteVoranmeldungen, lockAllocatedTransactions, reverseAllocation, reverseAllocationIn, reverseAllocationSchema } from "./allocation-reversal.ts";
 export { allocateWithRest, restSchema } from "./allocation-rest.ts";
 export { bookWriteOff, listWriteOffs, reverseWriteOff, writeOff, writeOffSchema } from "./write-offs.ts";
 export { ausbuchbarerRest } from "./ausbuchbarer-rest.ts";
@@ -180,11 +180,13 @@ export {
   createLoan,
   DarlehenError,
   darlehenZahlungen,
-  listLoans,
-  loanCostCentersSchema,
+  loanDefaultsSchema,
   loanSchema,
-  updateLoanCostCenters,
+  updateLoanDefaults,
 } from "./darlehen.ts";
+export { darlehenAbweichungen, darlehenAnsicht, listLoans, loansAt } from "./darlehen-bestand.ts";
+export { type Darlehenszahlung, loanDetail } from "./darlehen-detail.ts";
+export { addLoanFile, deleteLoanFile, listLoanFiles, loadLoanFile, updateLoanFile } from "./loan-files.ts";
 export { type OffeneUeberzahlung, offeneUeberzahlungen } from "./ueberzahlung.ts";
 export {
   searchBank,
@@ -265,6 +267,7 @@ export {
   type ExternalImportResult,
 } from "./externe-quellen.ts";
 export { abgerufeneZeitraeume } from "./abgerufene-zeitraeume.ts";
+export { freigabenBis, type StockenderAbruf, stockendeAbrufe } from "./abruf-stockt.ts";
 export { abrufbaresKonto, keineExterneQuelle, keineExterneQuelleFuerAbruf } from "./abruf-bindung.ts";
 export { runExistingDuplicateCheck } from "./duplicate-scan.ts";
 export { gezahlteSteuern, letzteVorauszahlungen } from "./gezahlte-steuern.ts";

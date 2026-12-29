@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { discountLabel, formatDuration, kontaktBankverbindungen } from "@haben/core";
+import { discountLabel, formatDuration, formatEuro, kontaktBankverbindungen } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -18,10 +18,12 @@ import { NumberingCard } from "../../../components/NumberingCard.tsx";
 import { TagList } from "../../../components/TagList.tsx";
 import { TrimmedList } from "../../../components/TrimmedList.tsx";
 import { UstIdBestaetigungCard } from "../../../components/UstIdBestaetigungCard.tsx";
+import { WeiterberechnungenAbrechnen } from "../../../components/WeiterberechnungenAbrechnen.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
+import { rechargeAmounts } from "../../../lib/weiterberechnung.ts";
 import { getArticleDiscounts } from "../../../server/functions/articles.ts";
 import { getBankverbindungAuswahl } from "../../../server/functions/bankverbindungen.ts";
 import { getMarkenprofilAuswahl } from "../../../server/functions/markenprofile.ts";
@@ -34,6 +36,7 @@ import { getCustomerNumbering } from "../../../server/functions/invoices.ts";
 import { getContactServiceSummary } from "../../../server/functions/leistungen.ts";
 import { getMandates } from "../../../server/functions/mandate.ts";
 import { getUstIdBestaetigungen } from "../../../server/functions/ustid-bestaetigung.ts";
+import { getOpenRecharges } from "../../../server/functions/weiterberechnung.ts";
 import chartStyles from "../../../styles/auswertungen.css?url";
 import styles from "../../../styles/kontakte.css?url";
 
@@ -46,7 +49,7 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
   }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr }),
   loader: async ({ params, deps }) => {
-    const [detail, mandates, personen, notizen, unterlagen, history, ustid, kreise, service, bankverbindungen, rabatte, vorgaben, markenprofile] =
+    const [detail, mandates, personen, notizen, unterlagen, history, ustid, kreise, service, bankverbindungen, rabatte, vorgaben, markenprofile, recharges] =
       await Promise.all([
         getContactDetail({ data: params.id }),
         getMandates({ data: params.id }),
@@ -61,6 +64,7 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
         getArticleDiscounts({ data: params.id }),
         getKontaktVorgaben(),
         getMarkenprofilAuswahl(),
+        getOpenRecharges({ data: params.id }),
       ]);
     return {
       ...detail,
@@ -76,6 +80,7 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
       rabatte,
       ...vorgaben,
       markenprofile,
+      recharges,
     };
   },
   head: ({ loaderData }) => ({
@@ -138,7 +143,8 @@ function ContactPage() {
 
 /** Seitenkopf: Name, Tags und was man vom Kontakt aus tut */
 function ContactHead({ busy, run, setNotice }: Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice">) {
-  const { contact, deletable, offeneRechnungen, uebersichtVerschickt, tags, service } = Route.useLoaderData();
+  const { contact, deletable, offeneRechnungen, uebersichtVerschickt, tags, service, recharges } = Route.useLoaderData();
+  const [abrechnen, setAbrechnen] = useState(false);
   const router = useRouter();
   const archive = useServerFn(archiveContact);
   const schreiben = useBereichAktiv("rechnungserstellung");
@@ -158,6 +164,12 @@ function ContactHead({ busy, run, setNotice }: Pick<ReturnType<typeof useAction>
           <Link to="/leistungen" search={{ kunde: contact.id, stand: service.openMinutes > 0 ? "offen" : undefined }} className="btn">
             Zeiteinträge{service.openMinutes > 0 && ` · ${formatDuration(service.openMinutes)} offen`}
           </Link>
+        )}
+        {/* Offene Weiterberechnungen aus Belegen (#1519), zum Abrechnen in einem Rechnungsentwurf */}
+        {schreiben && recharges.length > 0 && (
+          <button type="button" className="btn" onClick={() => setAbrechnen(true)}>
+            Weiterberechnungen · {formatEuro(rechargeAmounts(recharges))} offen
+          </button>
         )}
         {(offeneRechnungen || uebersichtVerschickt) && (
           <Link to="/kontakte/$id/offene-rechnungen" params={{ id: contact.id }} className="btn">
@@ -184,6 +196,7 @@ function ContactHead({ busy, run, setNotice }: Pick<ReturnType<typeof useAction>
         </button>
         {deletable && <DeleteContactButton contact={contact} busy={busy} run={run} setNotice={setNotice} />}
       </div>
+      {abrechnen && <WeiterberechnungenAbrechnen contact={contact} onClose={() => setAbrechnen(false)} />}
     </div>
   );
 }

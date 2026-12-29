@@ -1,3 +1,4 @@
+import { ohneSteuerzeichen } from "@haben/core";
 import { eq, inArray, or, sql } from "drizzle-orm";
 import { simpleParser } from "mailparser";
 import { createHash } from "node:crypto";
@@ -166,7 +167,7 @@ async function processMessage(
   if (source.tooLarge) skipped.push(`Mail größer als ${MAX_MAIL_SIZE / 1024 / 1024} MB, Anhänge bitte einzeln hochladen`);
   else if (attachments.length === 0) skipped.push("keine Anhänge");
   for (const [index, attachment] of attachments.entries()) {
-    const filename = clean(attachment.filename ?? "").trim() || `Anhang-${index + 1}`;
+    const filename = ohneSteuerzeichen(attachment.filename ?? "").trim() || `Anhang-${index + 1}`;
     const file = { bytes: new Uint8Array(attachment.content), filename };
     try {
       if (direction === "ausgang") {

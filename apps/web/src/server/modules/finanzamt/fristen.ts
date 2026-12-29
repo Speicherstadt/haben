@@ -8,7 +8,7 @@ import { openAppealDeadlines } from "./postfach.ts";
 import { loadActiveCertificate } from "../elster/index.ts";
 import { vertragsFristen } from "./fristen-vertraege.ts";
 import { zugangsFristen } from "./fristen-zugaenge.ts";
-import { ersterBuchungsmonat, loadDauerfrist, loadFrequencies } from "../umsatzsteuer/index.ts";
+import { ersterBuchungsmonat, ladeSelbstGeschuldet, loadDauerfrist, loadFrequencies } from "../umsatzsteuer/index.ts";
 import {
   type Kontext,
   erklaerungFristen,
@@ -30,6 +30,8 @@ export interface Frist {
   datum: string;
   titel: string;
   detail: string;
+  /** Warum die Voranmeldung hier nötig ist, obwohl sie es sonst nicht wäre; steht auch im Detail, die Seite zeigt nur ihn */
+  grund?: string;
   /** erledigt/offen, wo Haben es weiß; hinweis bei Zahlungen, die Haben nicht nachverfolgt */
   status: "offen" | "erledigt" | "hinweis";
   /** Seite in Haben, auf der sich die Frist erledigen lässt */
@@ -74,6 +76,7 @@ export async function listFristen(today: string): Promise<Frist[]> {
     company,
     relevant: (datum: string, offen: boolean) => (datum >= seit || offen) && datum <= bis,
     kleinunternehmerAm: await kleinunternehmerHistory(),
+    selbstGeschuldet: await ladeSelbstGeschuldet(),
   };
   const [frequencies, dauerfrist] = await Promise.all([loadFrequencies(), loadDauerfrist()]);
   const fristen: Frist[] = [
@@ -114,6 +117,9 @@ export async function listFristen(today: string): Promise<Frist[]> {
   return fristen.sort((a, b) => a.datum.localeCompare(b.datum) || a.titel.localeCompare(b.titel));
 }
 
+/** Vertragsfristen und Freigaben zum Kontoabruf sind keine Steuerfristen; danach heißen Kalender und Mail */
+export const istSteuerfrist = (frist: Frist) => frist.art !== "vertrag" && frist.art !== "zugang";
+
 /**
  * Überfällige Fristen für „Zu erledigen“ auf der Übersicht (#2103), wie auf der Seite Fristen (`fristUeberfaellig`), ohne
  * die, für die die Übersicht eine eigene Aufgabe hat: die Voranmeldung des Zeitraums `zeitraum`, Einsprüche (Bescheid
@@ -143,7 +149,7 @@ export function fristenToIcs(fristen: Frist[], baseUrl: string, now = new Date()
     "VERSION:2.0",
     "PRODID:-//Haben//Fristen//DE",
     "CALSCALE:GREGORIAN",
-    `X-WR-CALNAME:Haben ${fristen.some((f) => f.art === "vertrag") ? "Fristen" : "Steuerfristen"}`,
+    `X-WR-CALNAME:Haben ${fristen.every(istSteuerfrist) ? "Steuerfristen" : "Fristen"}`,
     "X-PUBLISHED-TTL:PT6H",
   ];
   for (const frist of fristen.filter((f) => f.status !== "erledigt")) {

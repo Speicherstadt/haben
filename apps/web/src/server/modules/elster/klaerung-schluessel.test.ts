@@ -7,7 +7,7 @@ import { beimSendenBeendet } from "./test-abbruch.ts";
 
 /**
  * Nach einer Wiederherstellung ohne HABEN_ENCRYPTION_KEY ist der gespeicherte Stand nicht lesbar
- * (docs/architektur.md: das Zertifikat „müsste neu hochgeladen werden“, sonst geht der Betrieb weiter)
+ * (docs/architektur-sicherheit.md: das Zertifikat „müsste neu hochgeladen werden“, sonst geht der Betrieb weiter)
  */
 describe.skipIf(!testDatabaseUrl)("Klären ohne lesbaren Sendestand (Postgres)", () => {
   let sql: postgres.Sql;

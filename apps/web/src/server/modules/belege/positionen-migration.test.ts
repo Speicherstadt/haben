@@ -226,8 +226,8 @@ describe.skipIf(!testDatabaseUrl)("Migration 0352: offene Belege werden Position
   ] as const) {
     it(`${kontenrahmen}, ${versteuerung}${kleinunternehmer ? ", Kleinunternehmer" : ""}: jede Buchung bleibt Konto für Konto gleich`, async () => {
       const eigenesKonto = await reset(kontenrahmen, versteuerung, kleinunternehmer);
-      // Als Kleinunternehmer bucht Haben weder den Erwerb (Erwerbsschwelle, § 1a Abs. 3 UStG) noch Einfuhrumsatzsteuer für sich
-      const faelle = FAELLE.filter((fall) => !kleinunternehmer || (fall.extra?.reverseCharge !== "ig_erwerb" && fall.category !== "einfuhrumsatzsteuer"));
+      // Als Kleinunternehmer bucht Haben keine Einfuhrumsatzsteuer für sich
+      const faelle = FAELLE.filter((fall) => !kleinunternehmer || fall.category !== "einfuhrumsatzsteuer");
       const paare = [];
       for (const fall of faelle) paare.push({ fall, vorher: await altEntwurf(fall, eigenesKonto), nachher: await altEntwurf(fall, eigenesKonto) });
       for (const { vorher } of paare) await documents.bookDocument(actor, vorher);

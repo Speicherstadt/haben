@@ -59,7 +59,7 @@ describe("Client-Adresse für Rate-Limits", () => {
   });
 
   it("Cloudflare vor Caddy: ein mitgeschicktes CF-Connecting-IP zählt in der App nicht, nur was Caddy in X-Forwarded-For schreibt", () => {
-    // Caddyfile aus docs/installation.md, „Cloudflare“: header_up X-Forwarded-For {client_ip}
+    // Caddyfile aus docs/installation-reverse-proxy.md, „Cloudflare“: header_up X-Forwarded-For {client_ip}
     expect(modul.clientIp(vomNetz("172.18.0.3", { "x-forwarded-for": "203.0.113.7", "cf-connecting-ip": "1.1.1.1" }))).toBe("203.0.113.7");
     // Ohne diese Zeilen schreibt Caddy die Adresse von Cloudflare: Alle Nutzer dahinter teilen sich einen Zähler
     expect(modul.clientIp(vomNetz("172.18.0.3", { "x-forwarded-for": "173.245.48.9", "cf-connecting-ip": "203.0.113.7" }))).toBe("173.245.48.9");

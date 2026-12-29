@@ -18,7 +18,7 @@ import { UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
 /*
- * Stammdaten der Mitarbeiter (Lohn, docs/lohn-plan.md PR 3): Person, Lohnsteuerabzugsmerkmale (ELStAM, von Hand aus
+ * Stammdaten der Mitarbeiter (Lohn, docs/lohn-mitarbeiter.md): Person, Lohnsteuerabzugsmerkmale (ELStAM, von Hand aus
  * dem ELSTER-Portal), Sozialversicherung und Gehalt. Änderbar; eine Abrechnung hält den Stand fest, mit dem sie
  * gerechnet ist. Die Merkmale sind die, die § 4 Abs. 1 LStDV für das Lohnkonto und § 1 Abs. 1 EntgBV für die
  * Entgeltbescheinigung verlangen.

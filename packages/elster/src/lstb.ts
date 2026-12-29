@@ -11,7 +11,7 @@ import { zeichenErsetzen } from "./zeichensatz.ts";
  *
  * Nur bis zum Bescheinigungszeitraum 2025: Ab 2026 gilt die Datenart LSTMitteilung im Verfahren ElsterKMV
  * (ERiC-Entwicklerhandbuch 45.1.5.0, Kap. 9.5.1 und 9.8). Deren Schema steht nicht im ERiC-Paket, sondern nur auf
- * esteuer.de; Haben hat es nicht und sendet für 2026 deshalb nichts (siehe docs/lohn-plan.md, PR 7).
+ * esteuer.de; Haben hat es nicht und sendet für 2026 deshalb nichts (siehe docs/lohn-bescheinigung.md).
  *
  * ERiC prüft die Nutzdaten von ElsterLohn nicht (Kap. 9.5.1, „Nutzdatenschemavalidierung: Nein“); Fehler meldet erst das
  * Verarbeitungsprotokoll. Die Tests prüfen das XML deshalb zusätzlich gegen das Schema.

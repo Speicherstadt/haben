@@ -1,5 +1,6 @@
 import type { LayoutDocumentType } from "@haben/core";
 import { z } from "zod";
+import { laufendBlock, totalsBlock } from "./layout-schema-summen.ts";
 import { absender, blocks, flag, row, runs, text } from "./layout-schema-text.ts";
 
 /*
@@ -31,7 +32,7 @@ const common = {
         group: z
           .enum(["kerndaten", "referenz"])
           .describe(
-            "„kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (unser Auftrag, Lieferschein, Leitweg-ID …), die ein Layout gesondert setzen kann",
+            "„kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (Vertrag, Projekt, unser Auftrag, Lieferschein, Wareneingang, Ausschreibung, Abrechnungsobjekt, Buchungsreferenz, Leitweg-ID …), die ein Layout gesondert setzen kann",
           ),
       }),
     )
@@ -108,7 +109,9 @@ const common = {
       options: z
         .record(z.string(), z.string())
         .optional()
-        .describe("Optionen eines eingebauten Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; leer bei eigenen Layouts"),
+        .describe(
+          "Gewählte Optionen des Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; bei einem eigenen die aus seiner Angabe `<haben-layout>`, leer ohne",
+        ),
     })
     .describe("Einstellungen der Gestaltung"),
   font: z
@@ -168,26 +171,6 @@ const lieferanschrift = z
   .optional()
   .describe("Lieferanschrift, wenn sie von der des Empfängers abweicht, sonst null oder fehlt; steht auch als Zeile in meta (Gruppe „referenz“)");
 
-const totalsBlock = z
-  .strictObject({
-    rows: z.array(row).describe("Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution"),
-    gross: row.describe("Gesamtbetrag"),
-    included: z
-      .strictObject({
-        label: text("Überschrift, z. B. „darin enthalten“"),
-        rows: z.array(row).describe("Enthaltenes Netto und Umsatzsteuer je Satz, ggf. Kaution"),
-      })
-      .nullable()
-      .optional()
-      .describe("Bruttopreise: enthaltenes Netto und Umsatzsteuer je Satz; null bei Nettopreisen"),
-    euroTax: z
-      .strictObject({ label: text("Überschrift mit dem Kurs"), rows: z.array(row).describe("Umsatzsteuer in Euro je Satz, bei mehreren Sätzen auch gesamt") })
-      .nullable()
-      .optional()
-      .describe("Fremdwährung: Umsatzsteuer in Euro (§ 14 Abs. 4 Nr. 8 UStG); null in Euro"),
-  })
-  .describe("Summenblock");
-
 /** Daten für templates/rechnung.typ: Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein */
 export const belegDatenSchema = z
   .strictObject({
@@ -215,7 +198,8 @@ export const belegDatenSchema = z
     itemNumbers: flag("Spalte Artikelnummer zeigen"),
     hideVatColumn: flag("Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein").optional(),
     lines: z.array(line).describe("Positionen"),
-    totals: totalsBlock.nullable().describe("Summenblock; null auf dem Lieferschein"),
+    totals: totalsBlock.nullable().describe("Summenblock; null auf dem Lieferschein und beim Angebot nur mit laufenden Positionen"),
+    recurring: laufendBlock,
     taxNote: text(
       "Feste Hinweise unter den Summen: ohne Steuerausweis (etwa Kleinunternehmer, Reverse Charge), zur Aufbewahrung privater Grundstücksleistungen und zum Anteil der Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); null ohne",
     ).nullable(),

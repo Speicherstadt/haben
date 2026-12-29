@@ -127,6 +127,15 @@ describe("tripLogSummary: Kilometer je Art und betrieblicher Anteil", () => {
     expect(summaryOf([reading(10_000, "2026-01-01")], year)).toMatchObject({ total: 0, businessShare: null });
   });
 
+  it("nennt den ersten und letzten Eintrag, wenn sie den Zeitraum nicht abdecken", () => {
+    const coverage = (...entries: (TripSpan & { kind: TripKind })[]) => summaryOf(entries, year).coverage;
+    expect(coverage(trip(0, 100, "2026-11-02"), trip(100, 200, "2026-12-20"))).toEqual({ startsLate: "2026-11-02", endsEarly: "2026-12-20" });
+    expect(coverage(reading(0, "2026-01-01"), reading(200, "2026-12-31"))).toEqual({ startsLate: null, endsEarly: null });
+    // Einträge außerhalb zählen mit: Was dazwischen fehlt, steht schon als Lücke da
+    expect(coverage(trip(0, 100, "2025-12-20"), trip(100, 200, "2026-05-04"), trip(300, 400, "2027-01-05"))).toEqual({ startsLate: null, endsEarly: null });
+    expect(coverage()).toEqual({ startsLate: null, endsEarly: null });
+  });
+
   it("rundet den Anteil nicht über 50 %, wenn er es nicht ist", () => {
     // 5.000 von 10.001 km sind 49,995 %
     const summary = summaryOf([trip(0, 5_000, "2026-01-05"), trip(5_000, 10_001, "2026-01-06", "2026-01-06", "privat")], year);

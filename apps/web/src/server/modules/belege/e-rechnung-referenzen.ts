@@ -1,3 +1,4 @@
+import { UNSICHTBAR } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -25,28 +26,11 @@ const STEUERZEICHEN: Bereiche = [
   [0x7f, 0x9f],
   [0x2028, 0x2029],
 ];
-/**
- * Unsichtbare Formatzeichen (Unicode Cf) fallen weg: weiches Trennzeichen, Breite null, Schreibrichtung, BOM, Tags. Ein
- * Richtungszeichen zeigte die Nummer sonst verkehrt herum
- */
-const UNSICHTBAR: Bereiche = [
-  [0xad, 0xad],
-  [0x61c, 0x61c],
-  [0x180e, 0x180e],
-  [0x200b, 0x200f],
-  [0x202a, 0x202e],
-  [0x2060, 0x206f],
-  [0xfeff, 0xfeff],
-  [0xfff9, 0xfffb],
-  [0x1bca0, 0x1bca3],
-  [0x1d173, 0x1d17a],
-  [0xe0000, 0xe007f],
-];
 /** Leerzeichen am Rand, dieselben wie bei `trim()`, mit dem der Filter seine Eingabe liest */
 const RAND = " \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000";
 
 /** Zeichenklasse für PostgreSQL, z. B. `[\U00000001-\U0000001f]` */
-const klasseSql = (bereiche: Bereiche) => {
+export const klasseSql = (bereiche: Bereiche) => {
   const zeichen = (code: number) => `\\U${code.toString(16).padStart(8, "0")}`;
   return sql.raw(`'[${bereiche.map(([von, bis]) => `${zeichen(von)}-${zeichen(bis)}`).join("")}]+'`);
 };

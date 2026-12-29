@@ -12,6 +12,8 @@ import { auswahl, bwaSuche } from "./bwa-auswahl.ts";
 export const MAX_KM = 9_999_999;
 /** Zeichen für Ziel, Zweck, Umweg und Geschäftspartner, im Formular und im Schema */
 export const MAX_TEXT = 300;
+/** Höchster Betrag je Kostenfeld beim Privatanteil: 10 Mio. € */
+export const MAX_COST = 1_000_000_000;
 
 const { jahr, zeitraum, von, bis } = bwaSuche.shape;
 

@@ -93,14 +93,15 @@ export async function planVorschlagen(
 
 /**
  * Tag der ersten Buchung; davor weiß Haben nichts, auch wenn es die Firma schon gab. Saldenvorträge und das
- * Anlagenverzeichnis samt Leasingwagen zählen nicht: Eröffnung, AfA und Privatnutzung stehen auch vor dem ersten Beleg.
+ * Anlagenverzeichnis samt Leasingwagen und Fahrtenbuch zählen nicht: Eröffnung, AfA und Privatnutzung stehen auch vor dem
+ * ersten Beleg.
  */
 async function beginnDerBuchungen(q: Db | Tx): Promise<string | null> {
   const e = schema.journalEntries;
   const [erste] = await q
     .select({ datum: sql<string | null>`min(${e.date})::text` })
     .from(e)
-    .where(notInArray(e.sourceType, ["eroeffnung", "asset", "fahrzeug"]));
+    .where(notInArray(e.sourceType, ["eroeffnung", "asset", "fahrzeug", "fahrtenbuch"]));
   return erste?.datum ?? null;
 }
 

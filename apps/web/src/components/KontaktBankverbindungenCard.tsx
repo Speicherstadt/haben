@@ -59,7 +59,7 @@ export function KontaktBankverbindungenCard({ contact, bankverbindungen, ibansMi
   const bearbeitet = bankverbindungen.find((b) => b.iban === offen) ?? null;
 
   function uebernehmen(werte: BankWerte, bevorzugt: boolean) {
-    const eintrag: KontaktBankverbindung = { ...werte, iban: compactIban(werte.iban), bevorzugt, aktiv: bearbeitet?.aktiv ?? true };
+    const eintrag: KontaktBankverbindung = { ...werte, iban: compactIban(werte.iban), bevorzugt, aktiv: bearbeitet?.aktiv ?? true, ausZahlung: false };
     const andere = bankverbindungen.map((b) => (bevorzugt ? { ...b, bevorzugt: false } : b));
     const liste = bearbeitet ? andere.map((b) => (b.iban === bearbeitet.iban ? eintrag : b)) : [...andere, eintrag];
     speichern(liste, bearbeitet ? "Bankverbindung gespeichert." : "Bankverbindung hinzugefügt.", eintrag.iban);
@@ -201,6 +201,7 @@ function BankverbindungZeile({
         <strong className={b.bezeichnung ? undefined : "mono"}>{name}</strong>
         {b.bevorzugt && <Trait>bevorzugt</Trait>}
         {!b.aktiv && <Trait>deaktiviert</Trait>}
+        {b.ausZahlung && <Trait>nicht geprüft</Trait>}
       </div>
       {b.bezeichnung && (
         <span className="mono" translate="no">
@@ -208,6 +209,9 @@ function BankverbindungZeile({
         </span>
       )}
       {angaben && <span className="small muted">{angaben}</span>}
+      {b.ausZahlung && (
+        <span className="small muted">Aus einem Zahlungseingang. Haben überweist erst dorthin, wenn du sie über „Ändern“ prüfst und speicherst.</span>
+      )}
       <div className="actions" style={{ marginTop: 4 }}>
         <button type="button" className="btn btn-sm" ref={aendernRef} disabled={gesperrt} onClick={onAendern} aria-label={`${name} ändern`}>
           Ändern

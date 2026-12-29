@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 
 describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben und versenden (#1918)", () => {
   let rechnungen: typeof import("./index.ts");
@@ -128,10 +129,18 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
   it("fasst keine Entwürfe einer anderen Quelle und keine ohne externe Referenz an", async () => {
     const etsy = await ebayDraft({}, { externalSource: "etsy", externalId: "4711" });
     expect(await run(etsy.id)).toMatchObject({ ok: false, code: "forbidden" });
-    const manual = await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...(await rechnungen.getInvoice(etsy.id))!.invoice, lines: [] }));
+    const { invoice } = (await rechnungen.getInvoice(etsy.id))!;
+    const manual = await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...invoice, ...referenzWerte(invoice), lines: [] }));
     expect(await run(manual.id)).toMatchObject({ ok: false, code: "unprocessable" });
     expect(await status(etsy.id)).toBe("draft");
   }, 30_000);
+
+  it("schreibt keinen Entwurf mit der Quelle übernommener Rechnungen fest, auch nicht einen aus einer früheren Version", async () => {
+    const draft = await ebayDraft({}, { externalSource: "fremdsystem", externalId: "RE-2026-0001" });
+    const result = await external.finalizeExternalDraft(apiActor, draft.id, { source: "fremdsystem", senden: false, umsatzStand: kleinunternehmerStand });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    expect((await rechnungen.getInvoice(draft.id))!.invoice.status).toBe("draft");
+  });
 
   it("verlangt „Bereits bezahlt“ und meldet die Hinweise des Editors, ohne etwas zu schreiben", async () => {
     const offen = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "1" });

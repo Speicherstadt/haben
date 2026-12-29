@@ -1,8 +1,10 @@
 import { type Kontenrahmen, type OwnAccountParent, ownAccountNameProblem, ownAccountNumberProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { fokusWoanders, meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { archiveOwnAccountFn, createOwnAccountFn, deleteOwnAccountFn, type getOwnAccounts, renameOwnAccountFn } from "../server/functions/eigene-konten.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -13,32 +15,48 @@ import { nachPruefung } from "../lib/felder-pruefen.ts";
 type Overview = Awaited<ReturnType<typeof getOwnAccounts>>;
 type Row = Overview["accounts"][number];
 type Run = ReturnType<typeof useAction>["run"];
+/** Aktion, mit der ihre Zeile verschwindet: Löschen und der Wechsel ins Archiv und zurück */
+type MitZeile = (work: () => Promise<unknown>, text: string, zeile: Element | null) => Promise<void>;
+
+const GRUPPEN = [
+  { gruppe: "ausgaben", label: "Ausgaben" },
+  { gruppe: "ertraege", label: "Erlöse und Erträge" },
+  { gruppe: "zinsPrivat", label: "Zinsen und Privat" },
+] as const satisfies readonly { gruppe: Overview["parents"][number]["gruppe"]; label: string }[];
 
 /**
- * Eigene Sachkonten (#270, #1281): ein Aufwands- oder Erlöskonto mit eigener Nummer und eigenem Namen, das für Steuer und EÜR wie seine
- * Elternkategorie zählt. An Beleg, Rechnungsposition und Bankumsatz wählt man es statt des eingebauten Kontos. Die Regel für
+ * Eigene Sachkonten (#270, #1281, #3593): ein Konto mit eigener Nummer und eigenem Namen, das für Steuer und EÜR wie seine
+ * Elternkategorie zählt. An Beleg, Rechnungsposition, Bankumsatz und Darlehen wählt man es statt des eingebauten Kontos. Die Regel für
  * Nummer und Name ist dieselbe wie im Server (ownAccountProblem); der Server prüft zusätzlich, ob das Journal die Nummer schon kennt.
  */
 export function OwnAccountsCard({ overview }: { overview: Overview }) {
   const router = useRouter();
   const remove = useServerFn(deleteOwnAccountFn);
-  const { busy, notice, run } = useAction();
-  const [confirm, setConfirm] = useState<Row | null>(null);
+  const { busy, notice, setNotice, run } = useAction();
+  useFokusNachSperre(busy);
+  const [zuLoeschen, setZuLoeschen] = useState<{ konto: Row; zeile: Element | null } | null>(null);
+  const confirm = zuLoeschen?.konto;
   const active = overview.accounts.filter((a) => !a.archived);
   const archived = overview.accounts.filter((a) => a.archived);
-  const row = (a: Row) => <OwnAccountRow key={a.id} account={a} busy={busy} run={run} onDelete={() => setConfirm(a)} />;
+  // Der Knopf geht mit der Zeile, der Fokus auf die Meldung (DESIGN.md, Gesperrte Knöpfe)
+  const mitZeile: MitZeile = async (work, text, zeile) => {
+    if (await run(work)) setNotice(meldungMitFokus(text, zeile));
+  };
+  const row = (a: Row) => (
+    <OwnAccountRow key={a.id} account={a} busy={busy} run={run} mitZeile={mitZeile} onDelete={(zeile) => setZuLoeschen({ konto: a, zeile })} />
+  );
 
   return (
     <section className="card stack" aria-label="Eigene Konten">
       <h2 style={{ margin: 0 }}>Eigene Konten</h2>
       <p className="muted small" style={{ margin: 0, maxWidth: 720 }}>
-        Ein Aufwands- oder Erlöskonto mit eigener Nummer und eigenem Namen, etwa „Software: Entwicklung“ oder „Erlöse Workshops“. Es zählt für Umsatzsteuer, EÜR
+        Ein Konto mit eigener Nummer und eigenem Namen, etwa „Software: Entwicklung“, „Erlöse Workshops“ oder „Zinsen Hausbank“. Es zählt für Umsatzsteuer, EÜR
         und Bilanz wie seine Elternkategorie; die Steuerberatung bekommt im DATEV-Export die eigene Nummer. Du wählst es an der Position von Beleg, Dauerbeleg
-        oder Rechnung und beim Direktbuchen in der Bank. Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern.
+        oder Rechnung, beim Direktbuchen in der Bank und als Zinskonto am Darlehen. Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern.
       </p>
       <NoticeBanner notice={notice} />
       <ConfirmDialog
-        open={confirm !== null}
+        open={zuLoeschen !== null}
         title={confirm ? `Konto ${confirm.account} löschen?` : "Konto löschen?"}
         facts={
           confirm
@@ -51,17 +69,21 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
         confirmLabel="Löschen"
         danger
         onConfirm={() =>
-          confirm &&
-          void run(async () => {
-            await remove({ data: { id: confirm.id } });
-            await router.invalidate();
-          }, `Konto ${confirm.account} gelöscht.`)
+          zuLoeschen &&
+          void mitZeile(
+            async () => {
+              await remove({ data: { id: zuLoeschen.konto.id } });
+              await router.invalidate();
+            },
+            `Konto ${zuLoeschen.konto.account} gelöscht.`,
+            zuLoeschen.zeile,
+          )
         }
-        onClose={() => setConfirm(null)}
+        onClose={() => setZuLoeschen(null)}
       >
         <p>
-          Das Konto wird gelöscht. Wird es schon in einem Beleg, einem Dauerbeleg, einer Rechnung oder im Journal verwendet, geht das nicht; dann bleibt nur, es
-          zu archivieren.
+          Das Konto wird gelöscht. Wird es schon in einem Beleg, einem Dauerbeleg, einer Rechnung, einem Darlehen oder im Journal verwendet, geht das nicht;
+          dann bleibt nur, es zu archivieren.
         </p>
       </ConfirmDialog>
       <NewOwnAccountForm overview={overview} busy={busy} run={run} />
@@ -70,7 +92,7 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
           Noch keine eigenen Konten.
         </p>
       ) : (
-        <div className="table" role="group" aria-label="Eigene Konten der Firma">
+        <div className="table own-account-liste" role="group" aria-label="Eigene Konten der Firma">
           <div className="table-row head own-account-cols">
             <div>Nummer</div>
             <div>Name</div>
@@ -81,7 +103,7 @@ export function OwnAccountsCard({ overview }: { overview: Overview }) {
           {archived.length > 0 && (
             <>
               <div className="small muted" style={{ padding: "8px 12px 0" }}>
-                Archiviert: nicht mehr zur Auswahl, Belege, Dauerbelege, Rechnungen und Buchungen darauf bleiben.
+                Archiviert: nicht mehr zur Auswahl, Belege, Dauerbelege, Rechnungen, Darlehen und Buchungen darauf bleiben.
               </div>
               {archived.map(row)}
             </>
@@ -132,10 +154,10 @@ function NewOwnAccountForm({ overview, busy, run }: { overview: Overview; busy: 
               <option value="" disabled>
                 Bitte wählen
               </option>
-              {[false, true].map((ertrag) => (
-                <optgroup key={String(ertrag)} label={ertrag ? "Erlöse und Erträge" : "Ausgaben"}>
+              {GRUPPEN.map(({ gruppe, label }) => (
+                <optgroup key={gruppe} label={label}>
                   {overview.parents
-                    .filter((p) => p.ertrag === ertrag)
+                    .filter((p) => p.gruppe === gruppe)
                     .map((p) => (
                       <option key={p.value} value={p.value}>
                         {p.label}
@@ -173,11 +195,24 @@ function NewOwnAccountForm({ overview, busy, run }: { overview: Overview; busy: 
 }
 
 /** Eine Zeile der Liste: Nummer, Name (zum Umbenennen ein Feld), Elternkategorie und die Aktionen */
-function OwnAccountRow({ account: a, busy, run, onDelete }: { account: Row; busy: boolean; run: Run; onDelete: () => void }) {
+function OwnAccountRow({
+  account: a,
+  busy,
+  run,
+  mitZeile,
+  onDelete,
+}: {
+  account: Row;
+  busy: boolean;
+  run: Run;
+  mitZeile: MitZeile;
+  onDelete: (zeile: Element | null) => void;
+}) {
   const router = useRouter();
   const rename = useServerFn(renameOwnAccountFn);
   const archive = useServerFn(archiveOwnAccountFn);
   const [editing, setEditing] = useState<string | null>(null);
+  const umbenennen = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="table-row own-account-cols">
@@ -193,14 +228,24 @@ function OwnAccountRow({ account: a, busy, run, onDelete }: { account: Row; busy
                 await rename({ data: { id: a.id, name: editing } });
                 setEditing(null);
                 await router.invalidate();
-              }, "Name geändert.");
+              }, "Name geändert.").then((ok) => {
+                // Das Feld ist zu: zurück auf den Knopf, der es geöffnet hat, außer man arbeitet inzwischen woanders
+                if (ok && !fokusWoanders(null)) umbenennen.current?.focus();
+              });
             })}
           >
             <input aria-label={`Name von Konto ${a.account}`} value={editing} maxLength={80} onChange={(e) => setEditing(e.target.value)} autoFocus />
             <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>
               Speichern
             </button>
-            <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setEditing(null);
+                umbenennen.current?.focus();
+              }}
+            >
               Abbrechen
             </button>
           </form>
@@ -209,8 +254,8 @@ function OwnAccountRow({ account: a, busy, run, onDelete }: { account: Row; busy
         )}
       </div>
       <div className="muted small">{a.parentLabel}</div>
-      <div className="actions" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-        <button type="button" className="btn btn-sm" aria-label={`Konto ${a.account} umbenennen`} onClick={() => setEditing(a.name)}>
+      <div className="actions own-account-aktionen">
+        <button ref={umbenennen} type="button" className="btn btn-sm" aria-label={`Konto ${a.account} umbenennen`} onClick={() => setEditing(a.name)}>
           Umbenennen
         </button>
         <button
@@ -218,19 +263,25 @@ function OwnAccountRow({ account: a, busy, run, onDelete }: { account: Row; busy
           className="btn btn-sm"
           aria-label={`Konto ${a.account} ${a.archived ? "wieder aktivieren" : "archivieren"}`}
           disabled={busy}
-          onClick={() =>
-            void run(
+          onClick={(event) =>
+            void mitZeile(
               async () => {
                 await archive({ data: { id: a.id, archived: !a.archived } });
                 await router.invalidate();
               },
               a.archived ? `Konto ${a.account} ist wieder aktiv.` : `Konto ${a.account} archiviert.`,
+              event.currentTarget.closest(".table-row"),
             )
           }
         >
           {a.archived ? "Aktivieren" : "Archivieren"}
         </button>
-        <button type="button" className="btn btn-sm btn-danger" aria-label={`Konto ${a.account} löschen`} onClick={onDelete}>
+        <button
+          type="button"
+          className="btn btn-sm btn-danger"
+          aria-label={`Konto ${a.account} löschen`}
+          onClick={(event) => onDelete(event.currentTarget.closest(".table-row"))}
+        >
           Löschen
         </button>
       </div>

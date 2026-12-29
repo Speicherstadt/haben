@@ -1,6 +1,6 @@
 # Zahlungsdienstleister über die API
 
-Was die gemeinsame Anbindung schon kann, steht in `docs/entwicklung.md`, „Neuer Zahlungsdienstleister“. Ein Anbieter bringt den Client in `packages/import`, einen Adapter und die Einträge in den festen Listen unten.
+Was die gemeinsame Anbindung schon kann, steht in `docs/entwicklung-erweitern.md`, „Neuer Zahlungsdienstleister“. Ein Anbieter bringt den Client in `packages/import`, einen Adapter und die Einträge in den festen Listen unten.
 
 Vorlagen: Stripe (ein Schlüssel, Fenster in UTC, Schlüssel der Metadaten als `config`), PayPal (Client-ID und Secret, Sandbox und Zeitzone als `config`, ausstehende Zahlungen über `offenSeit`) und eBay (OAuth-Weiterleitung und Erneuerung des Zugangs).
 

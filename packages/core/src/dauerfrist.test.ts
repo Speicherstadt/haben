@@ -198,5 +198,16 @@ describe("Voranmeldungen des Vorjahres, die nicht in Haben sind (#2789)", () => 
     expect(fehlendeVoranmeldungen(settings, 2026, 11, gesendet(42))).toEqual(gesendet(41, 43));
     // Bis Juni Kleinunternehmer: erst ab Juli eine Voranmeldung
     expect(fehlendeVoranmeldungen(monatlich, 2026, 12, gesendet(7, 8), (m) => m.month <= 6)).toEqual(gesendet(9, 10, 11, 12));
+    // Als Kleinunternehmer im März selbst Steuer geschuldet: Diese Voranmeldung gehört zur Summe (§ 18 Abs. 4a UStG)
+    expect(
+      fehlendeVoranmeldungen(
+        monatlich,
+        2026,
+        12,
+        gesendet(7, 8),
+        (m) => m.month <= 6,
+        (z) => z.month === 3,
+      ),
+    ).toEqual(gesendet(3, 9, 10, 11, 12));
   });
 });

@@ -22,6 +22,7 @@ import type { ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import type { OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { KIND_TITLE } from "../lib/invoice.ts";
+import type { KontaktReferenzQuelle } from "../lib/referenzen.ts";
 import type { OwnTaxNumbers } from "./InvoiceEditorHinweise.tsx";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 import type { Lieferanschrift, MandateOption } from "../server/modules/stammdaten/index.ts";
@@ -33,7 +34,7 @@ import type { TextBlockOption } from "./TextBlockField.tsx";
 
 // Typen des Editors für Rechnung und Angebot (InvoiceEditor.tsx)
 
-export interface ContactOption {
+export interface ContactOption extends KontaktReferenzQuelle {
   id: string;
   name: string;
   ort: string;
@@ -101,8 +102,14 @@ export interface QuoteOption {
 export type EditorInitial = Omit<DraftInput, "lines"> & {
   lines: EditorLine[];
   validUntil?: string;
+  /** Laufende Positionen (#4218) */
+  recurrence?: string | null;
+  minTermMonths?: number | null;
+  noticePeriod?: string | null;
   paymentPlan?: PaymentPlanRow[];
   paymentPlanInConfirmation?: boolean;
+  /** Kunde des gespeicherten Entwurfs mit seinen Vorgaben (#688): Archiviert fehlt er in der Auswahl */
+  gespeicherterKunde?: ({ id: string } & KontaktReferenzQuelle) | null;
 };
 
 /**
@@ -114,7 +121,7 @@ export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObje
 
 /**
  * Für „Lieferschein anhängen“ im Entwurf einer Rechnung: der gewählte Kunde, ob er schon gespeichert ist (der Server prüft
- * gegen den gespeicherten) und das Feld Lieferscheinnummer (BT-16)
+ * gegen den gespeicherten) und die Referenznummer „Lieferschein“ (BT-16)
  */
 export type LieferscheinBezug = { contactId: string; kundeGespeichert: boolean; nummerVorschlagen: (nummer: string) => void };
 

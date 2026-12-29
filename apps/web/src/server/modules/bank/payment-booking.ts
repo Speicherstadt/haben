@@ -191,7 +191,7 @@ export type Zuordnungsziel = {
   loanPart?: DarlehenTeil;
   category?: DirektKategorie;
   taxRate?: number;
-  /** Eigenes Aufwandskonto der Ausgabe (#270); leer heißt Konto der Kategorie */
+  /** Eigenes Konto (#270, #1281, #3593); leer heißt das eingebaute Konto */
   ownAccountId?: string | null;
   directDebitItemId?: string;
   /** Rückzahlung einer Überzahlung (#2333) */
@@ -210,7 +210,7 @@ export interface Buchungsoptionen {
 
 /**
  * Zahlung auf eine Rechnung (auch Erstattung auf ein Storno): prüft den offenen Betrag und liefert die Zeilen. Mit
- * `ibanAmKontakt` (Standard) merkt sie sich die IBAN des Zahlers am Kontakt der Rechnung, wenn dort keine steht.
+ * `ibanAmKontakt` (Standard) merkt sie sich die IBAN des Zahlers am Kontakt der Rechnung, wenn dort keine steht und er kein Lieferant ist.
  */
 export async function invoiceBooking(
   tx: Tx,

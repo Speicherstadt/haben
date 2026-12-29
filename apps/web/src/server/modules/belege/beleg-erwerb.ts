@@ -26,16 +26,15 @@ export function igErwerbIssues(doc: Document, amounts: DocumentAmount[]): Bookin
 }
 
 // Sperren beim innergemeinschaftlichen Erwerb, die Firma oder wirksamen Abzug kennen: Wer nur steuerfreie Umsätze
-// ohne Vorsteuerabzug ausführt (auch Kleinunternehmer, § 19 Abs. 1 UStG), erwirbt nur oberhalb der Erwerbsschwelle
-// oder mit Verzicht steuerpflichtig (§ 1a Abs. 3 Nr. 1 Buchst. a und Abs. 4 UStG). Die Erwerbsteuer in den
-// Anschaffungskosten einer Anlage wirkt nur über AfA, die Zahlung ans Finanzamt läge in der EÜR sonst zusätzlich
-// als Ausgabe — doppelt (§ 9b Abs. 1, § 4 Abs. 3 Satz 3 EStG); bis die EÜR das trennt: sperren
+// ohne Vorsteuerabzug ausführt, erwirbt nur oberhalb der Erwerbsschwelle oder mit Verzicht steuerpflichtig (§ 1a Abs. 3
+// Nr. 1 Buchst. a und Abs. 4 UStG). Kleinunternehmer trifft das ebenso, sie wählen den Erwerb aber selbst; die Schwelle
+// erklärt das Feld am Beleg (#4171). Die Erwerbsteuer in den Anschaffungskosten einer Anlage wirkt nur über AfA, die Zahlung
+// ans Finanzamt läge in der EÜR sonst zusätzlich als Ausgabe — doppelt (§ 9b Abs. 1, § 4 Abs. 3 Satz 3 EStG); bis die EÜR
+// das trennt: sperren
 export function igErwerbFirmaIssues(doc: Document, category: string | null, company: Company, vollerVorsteuerabzug: boolean): string[] {
   if (doc.reverseCharge !== "ig_erwerb") return [];
-  if (company.kleinunternehmer || company.ohneVorsteuerabzug)
-    return [
-      "Innergemeinschaftlicher Erwerb als Kleinunternehmer oder mit nur steuerfreien Umsätzen (Erwerbsschwelle, § 1a Abs. 3 UStG) wird nicht unterstützt",
-    ];
+  if (company.ohneVorsteuerabzug && !company.kleinunternehmer)
+    return ["Innergemeinschaftlicher Erwerb mit nur steuerfreien Umsätzen (Erwerbsschwelle, § 1a Abs. 3 UStG) wird nicht unterstützt"];
   if (category === "anlage" && !vollerVorsteuerabzug)
     return ["Innergemeinschaftlicher Erwerb einer Anlage ohne Vorsteuerabzug oder mit Teilabzug wird nicht unterstützt"];
   return [];

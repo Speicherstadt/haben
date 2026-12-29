@@ -13,6 +13,7 @@ import {
 import { texts } from "@haben/dokumente";
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
 import { DRAFT_CHANGED } from "./draft-version.ts";
@@ -90,6 +91,8 @@ async function nichtAbgezogene(exceptInvoiceId: string | null, q: Db | Tx) {
     exemptionReason: r.exemptionReason,
     taxDetails: r.taxDetails,
     priceMode: r.priceMode,
+    /** Für die Schlussrechnung, die von hier aus beginnt (#688) */
+    references: referenzWerte(r),
     ...abzug(staende.get(r.id)!.document),
   }));
 }
@@ -105,6 +108,13 @@ export type OpenAbschlag = Awaited<ReturnType<typeof nichtAbgezogene>>[number];
 /** Abschlagsrechnungen, die eine Schlussrechnung noch abziehen kann */
 export async function openAbschlaege(exceptInvoiceId: string | null = null, q: Db | Tx = db): Promise<OpenAbschlag[]> {
   return (await nichtAbgezogene(exceptInvoiceId, q)).filter((a) => a.rates.length > 0);
+}
+
+/** Abzugspositionen, deren Abschlagsrechnung der Editor für diesen Kunden anbietet */
+export async function waehlbareAbzuege<L extends { deductionOf?: string | undefined }>(lines: L[], contactId: string | null): Promise<L[]> {
+  if (lines.length === 0) return [];
+  const waehlbar = new Set((await openAbschlaege()).filter((a) => a.contactId === contactId).map((a) => a.id));
+  return lines.filter((line) => line.deductionOf && waehlbar.has(line.deductionOf));
 }
 
 /**

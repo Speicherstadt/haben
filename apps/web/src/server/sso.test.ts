@@ -377,7 +377,7 @@ describe.skipIf(!testDatabaseUrl)("SSO-Modus mit Gruppen (Postgres)", () => {
     });
 
     it("löst auch für einen lokalen, ungesperrten Zugang der Steuerberatung keinen Link ein, selbst am Server (#2300)", async () => {
-      // Lokale Konten und ihre Passwörter bleiben beim Wechsel in den SSO-Modus erhalten (architektur-anmeldung.md)
+      // Lokale Konten und ihre Passwörter bleiben beim Wechsel in den SSO-Modus erhalten (architektur-sso.md)
       await database`insert into "user"(id, name, email, role) values ('stb-lokal', 'Kanzlei lokal', 'kanzlei-lokal@example.de', 'steuerberatung')`;
       await database`insert into account(id, account_id, provider_id, user_id, password) values ('stb-lokal-pw', 'stb-lokal', 'credential', 'stb-lokal', 'alter-hash')`;
       const token = "link-fuer-lokalen-zugang";

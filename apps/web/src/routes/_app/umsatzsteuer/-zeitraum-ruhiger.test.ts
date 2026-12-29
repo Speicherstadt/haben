@@ -232,7 +232,7 @@ describe("Voranmeldung: weniger Hinweise über den Zahlen (#1253, Punkt 32)", ()
     expect(oben).toContain("Ohne eigene Hersteller-ID gibst du in Mein ELSTER ab:");
     expect(oben).toContain("XML für Mein ELSTER");
     expect(oben).toContain("im Formular Umsatzsteuer-Voranmeldung unter Datenübernahme › XML-Import");
-    expect(oben).toContain('href="https://haben.app/elster-abgabe.html"');
+    expect(oben).toContain('href="https://haben.app/elster-mein-elster.html#xml-import-in-mein-elster"');
     expect(oben).not.toContain("Prüfen und absenden machst du in Mein ELSTER");
   });
 });

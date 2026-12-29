@@ -1,17 +1,7 @@
-import {
-  addDays,
-  addMonthsAnchored,
-  anWerktagen,
-  belegartWorte,
-  formatEuro,
-  hoechstensRaten,
-  RATEN_ABSTAENDE,
-  type RatenAbstand,
-  ratenVorschlag,
-} from "@haben/core";
+import { addDays, belegartWorte, formatEuro, hoechstensRaten, RATEN_ABSTAENDE, type RatenAbstand } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useRef } from "react";
 import { AddButton } from "../../../components/AddButton.tsx";
 import { ComboField } from "../../../components/ComboField.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
@@ -34,10 +24,10 @@ import {
   summeText,
   type Teilung,
   teilungFehler,
-  teilungWerte,
   vorgabeAnzahl,
   zeilenAus,
 } from "./-raten-formular.ts";
+import { type Raten, useRaten, type Vorschlag } from "./-raten-zustand.ts";
 
 /** Ratenzahlung zu einer offenen Rechnung vereinbaren (#4065); die Rechnung selbst ändert sich dadurch nicht */
 export const Route = createFileRoute("/_app/rechnungen/$id_/raten")({
@@ -45,11 +35,6 @@ export const Route = createFileRoute("/_app/rechnungen/$id_/raten")({
   head: ({ loaderData }) => ({ meta: [{ title: tabTitel(`Ratenzahlung zu ${loaderData?.number ?? ""}`.trim()) }] }),
   component: RatenPage,
 });
-
-type Vorschlag = Awaited<ReturnType<typeof getRatenzahlungVorschlag>>;
-
-/** Der nächste Monatserste, der übliche erste Termin */
-const naechsterErster = (today: string) => addMonthsAnchored(today, 1, 1);
 
 function RatenPage() {
   const vorschlag = Route.useLoaderData();
@@ -84,42 +69,6 @@ function RatenPage() {
   );
 }
 
-/** Aufteilung und die Raten daraus; jede Änderung oben rechnet die Zeilen neu, danach bleibt jede Zeile änderbar */
-function useRaten({ open, today, bundesland }: Vorschlag) {
-  const [teilung, setTeilung] = useState<Teilung>({ art: "anzahl", wert: vorgabeAnzahl(open) });
-  const [ersterTermin, setErsterTermin] = useState(() => naechsterErster(today));
-  const [abstand, setAbstand] = useState<RatenAbstand>("monat");
-  const berechnet = (plan: { teilung: Teilung; ersterTermin: string; abstand: RatenAbstand }) =>
-    plan.ersterTermin && !teilungFehler(plan.teilung, open)
-      ? zeilenAus(anWerktagen(ratenVorschlag({ open, ersterTermin: plan.ersterTermin, abstand: plan.abstand, ...teilungWerte(plan.teilung) }), bundesland))
-      : null;
-  const [zeilen, setZeilen] = useState<RatenZeile[]>(() => berechnet({ teilung, ersterTermin, abstand }) ?? []);
-  const [vonHand, setVonHand] = useState(false);
-  const plan = { teilung, ersterTermin, abstand };
-  return {
-    ...plan,
-    zeilen,
-    /** Eine Zeile ist von Hand geändert: Das nächste `aendern` ersetzt sie */
-    vonHand,
-    zeilenVonHand(neu: RatenZeile[]) {
-      setZeilen(neu);
-      setVonHand(true);
-    },
-    /** Unfertiges („1“ auf dem Weg zu „12“) lässt die Zeilen stehen */
-    aendern(neu: Partial<typeof plan>) {
-      const naechster = { ...plan, ...neu };
-      setTeilung(naechster.teilung);
-      setErsterTermin(naechster.ersterTermin);
-      setAbstand(naechster.abstand);
-      const neueZeilen = berechnet(naechster);
-      if (!neueZeilen) return;
-      setZeilen(neueZeilen);
-      setVonHand(false);
-    },
-  };
-}
-
-type Raten = ReturnType<typeof useRaten>;
 type Fehler = (key: string) => string | undefined;
 
 function RatenFormular({ vorschlag }: { vorschlag: Vorschlag }) {

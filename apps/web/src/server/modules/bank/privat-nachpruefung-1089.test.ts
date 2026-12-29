@@ -83,7 +83,7 @@ describe.skipIf(!testDatabaseUrl)("Nachprüfung: privater Umsatz ohne Buchungsar
     }
   });
 
-  // Die Kennzeichnung gilt nur auf einem privaten Konto (privat.ts, docs/bank.md). Wird das Konto zum Geschäftskonto,
+  // Die Kennzeichnung gilt nur auf einem privaten Konto (privat.ts, docs/bank-privatkonto.md). Wird das Konto zum Geschäftskonto,
   // ist ein offener Eingang dort wieder ein offener Posten; die Vorprüfung der Voranmeldung muss ihn nennen.
   it("zählt einen gekennzeichneten Eingang wieder als offen, wenn das Konto zum Geschäftskonto wird", async () => {
     const november = { year: 2026, month: 11 } as const;

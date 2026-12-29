@@ -168,16 +168,10 @@ const bindEvents = (root) => {
 
 const init = () => {
   const root = document.getElementById("cg-app");
-  if (!root || root.dataset.cgReady === "true") return;
-  root.dataset.cgReady = "true";
+  if (!root) return;
   fillSecrets(root);
   bindEvents(root);
   render(root);
 };
 
-// Ein Modul läuft nur einmal je Adresse; kommt man über die Navigation ohne Neuladen (navigation.instant) zurück,
-// meldet Zensical die neue Seite über document$. init prüft selbst, ob die Seite den Generator enthält.
-/** @type {{ document$?: { subscribe: (next: () => void) => void } }} */
-const zensical = /** @type {never} */ (globalThis);
-zensical.document$?.subscribe(init);
 init();

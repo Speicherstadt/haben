@@ -63,9 +63,19 @@ export const zwischenkontoGewichte = (tx: Tx, documentId: string, datum: string 
 /** Stand der Vorsteuer auf den Vorsteuerkonten je Satz und KOST1: Grundlage für die Minderung durch ein Skonto */
 export const vorsteuerkontoGewichte = (tx: Tx, documentId: string) => gewichteJeSatz(tx, documentId, VORSTEUER, null);
 
-/** Die KOST1-Teile eines Ausgleichs oder einer Freigabe der Vorsteuer; `undefined`, wenn der Stand keine KOST1 trägt */
+/**
+ * Die KOST1-Teile eines Ausgleichs oder einer Freigabe der Vorsteuer; `undefined`, wenn der Stand keine KOST1 trägt. Wird
+ * Steuer frei, teilt der Stand des Zwischenkontos auf. Wird sie zurückgenommen (anteileJeTag; der Anteil geht nicht gegen
+ * den Stand des Zwischenkontos oder dort steht nichts), teilt der Stand des Vorsteuerkontos auf, von dem sie kommt: Ein
+ * Rest von wenigen Cent auf dem Zwischenkonto sagt nichts über die Verteilung des Abzugs.
+ */
 export async function vorsteuerKost1(tx: Tx, documentId: string, anteile: readonly TaxShare[], datum: string | null): Promise<Kost1JeSatz | undefined> {
-  const gewichte = await zwischenkontoGewichte(tx, documentId, datum);
+  const zwischenkonto = await zwischenkontoGewichte(tx, documentId, datum);
+  const stand = (rate: BasisPoints) => (zwischenkonto.get(rate) ?? []).reduce((summe, g) => summe + g.betrag, 0);
+  // `anteile` ist negativ, wenn Steuer frei wird (vorsteuerAnteile): gleiches Vorzeichen wie der Stand heißt zurück
+  const zurueck = new Set(anteile.filter((a) => a.tax !== 0 && a.tax * stand(a.rate) >= 0).map((a) => a.rate));
+  const konto = zurueck.size > 0 ? await vorsteuerkontoGewichte(tx, documentId) : new Map<BasisPoints, Kost1Betrag[]>();
+  const gewichte = new Map([...zwischenkonto, ...[...konto].filter(([rate]) => zurueck.has(rate))]);
   return gewichte.size === 0 ? undefined : teileNachGewichten(gewichte, anteile);
 }
 

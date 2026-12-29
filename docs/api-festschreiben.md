@@ -1,0 +1,67 @@
+---
+title: "REST-API: Rechnungen festschreiben und versenden"
+description: >-
+  Entwürfe einer freigegebenen Quelle über die REST-API festschreiben und versenden, unbezahlte Entwürfe und
+  das PDF herunterladen.
+---
+
+# Festschreiben und PDF
+
+Adresse, Fehler und Grenzen: [Grundlagen](api-grundlagen.md). Rechte: [Einrichten](api.md#einrichten). `HABEN`, `TOKEN` sowie Ändern und Löschen: [Beispiele](api-beispiele.md#beispiele).
+
+## Festschreiben und versenden
+
+`POST /rechnungen/{id}/festschreiben` mit dem Body `{}` schreibt einen Entwurf fest, `{"senden": true}` schickt ihn danach mit der Vorlage an die E-Mail-Adresse des Kunden. Haben macht dabei dasselbe wie **Sofort festschreiben** einer [wiederkehrenden Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen): Nummer, PDF, E-Rechnung und Buchung entstehen wie beim Festschreiben von Hand. Der Versand steht an der Rechnung unter **Per E-Mail**.
+
+Festgeschrieben wird nur ein Entwurf, der
+
+- die `externalSource` des Tokens trägt, sonst `403`; ohne externe Referenz `422`,
+- keine [Abschlags- oder Schlussrechnung](api-abschlaege.md#abschlags--und-schlussrechnung) ist, sonst `422`, auch wenn sie in Haben schon festgeschrieben ist,
+- die Zahlungsart `bereits_bezahlt` hat ([Bereits bezahlte Rechnungen](api-rechnungen.md#bereits-bezahlte-rechnungen)), sonst `422`; das gilt auch für eine schon in Haben festgeschriebene Rechnung, die versendet werden soll. Andere Zahlungsarten nur mit dem Haken am Token ([Unbezahlte Entwürfe](#unbezahlte-entwürfe)),
+- keinen Hinweis hat, der im Editor das Festschreiben verhindert. Sonst kommt `422` mit den Hinweisen in `issues`.
+
+  Als `422` kommen auch die [Rückfragen](rechnungen-festschreiben.md#wann-haben-nachfragt) zur Kleinunternehmergrenze, zu 0 % auf „Regulär“ und zur Schwelle für Privatkunden in anderen EU-Ländern, die ein Token nicht bestätigen kann. `issues` gibt es nur bei den Hinweisen, jeder andere Grund für `422` steht nur in `message`.
+
+Mit `senden` braucht Haben einen [E-Mail-Zugang](einrichtung-email.md) und am Kontakt eine E-Mail-Adresse. Fehlt eins davon, kommt `422`, und nichts wird festgeschrieben. Bei `422` bleibt der Entwurf unverändert. Eine stornierte Rechnung versendet die API nicht (`422`); das geht nur in Haben.
+
+Wird die Rechnung storniert, während der Aufruf wartet und noch keine Mail gegangen ist, meldet er `fehlgeschlagen`. Ändert jemand den Entwurf zwischen Prüfung und Festschreiben, prüft Haben ihn neu; nach drei Änderungen in Folge kommt `422`.
+
+Die [Anhänge](api-abschlaege.md#anhänge-an-rechnungsentwürfen) gehen nur mit, wenn der Dienst das verlangt: `{"senden": true, "anhaenge": true}` schickt alle Anhänge des Entwurfs als eigene Dateien mit, auch die in Haben angehängten, und das Versandprotokoll nennt sie. Eine Auswahl gibt es nur beim Versand in Haben. Nach dem Festschreiben nachgereichte PDFs gehen nicht mit. `anhaenge` ohne `senden` ist ein `400`.
+
+Über Microsoft 365 dürfen die Anhänge samt Rechnung [höchstens 2,5 MB](einrichtung-email-microsoft.md#e-mail-über-microsoft-365) groß sein, das Logo der [Signatur](einrichtung-email.md#signatur) zählt mit:
+
+- Sind sie an einem Entwurf schon ohne die Rechnung größer, kommt `422`, und nichts wird festgeschrieben.
+- Überschreitet erst das PDF der Rechnung die Grenze oder ist sie schon festgeschrieben, meldet der Aufruf `fehlgeschlagen`; wiederhole ihn dann ohne `anhaenge` oder wähle beim Versand in Haben weniger Anhänge aus.
+- Die Rechnung selbst (PDF, bei XRechnung auch das XML) und das Logo gehen immer mit. Sind schon sie zusammen zu groß, schalte das Logo in der Signatur aus oder hinterlege ein kleineres. Ist die Rechnung allein zu groß, hilft nur der Versand über SMTP.
+
+Die Antwort `200` ist die Rechnung wie bei `GET /rechnungen/{id}`, dazu `festgeschrieben` (`false`, wenn sie schon vorher festgeschrieben war) und `versand.status`:
+
+| `versand.status` | Bedeutung |
+| --- | --- |
+| `nicht_verlangt` | ohne `senden` |
+| `gesendet` | jetzt per E-Mail gegangen |
+| `schon_gesendet` | ist schon erfolgreich gegangen, keine zweite Mail |
+| `fehlgeschlagen` | festgeschrieben, die Mail nicht; `versand.fehler` nennt den Grund |
+
+Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bekommt keine zweite Nummer, und eine Mail geht nur, solange noch keine erfolgreich gegangen ist. Das gilt auch für gleichzeitige Aufrufe: Der zweite wartet, bis der Versand des ersten fertig ist.
+
+Wartende Aufrufe laufen zu Ende, auch wenn du das Token inzwischen widerrufst. Nach `fehlgeschlagen` holt derselbe Aufruf den Versand nach.
+
+### Unbezahlte Entwürfe
+
+Rechnet ein eigener Dienst im Voraus ab, etwa eine Abo-Plattform, soll die Rechnung ohne Klick hinausgehen, bevor sie bezahlt ist. Dafür setzt du beim Anlegen des Tokens unter **Weitere Rechte** unter der **Quelle des Dienstes** den Haken **Auch unbezahlte Entwürfe festschreiben**.
+
+- Mit dem Haken schreibt das Token auch Entwürfe seiner Quelle mit `ueberweisung` oder `lastschrift` fest und versendet sie. Alle anderen Bedingungen oben gelten weiter.
+- Die Rechnung ist danach offen wie nach dem Festschreiben von Hand; bezahlt ist sie erst, wenn der [Bankabgleich](bank.md) die Zahlung zuordnet. Den Stand liest `GET /rechnungen/{id}`, das Ereignis `rechnung.bezahlt` meldet ihn ([Webhooks](webhooks.md)).
+- Der Haken gehört zum Token und lässt sich nachträglich nicht ändern: Zum Ausschalten widerrufst du das Token und legst ein neues an. Im Änderungsprotokoll stehen mit Zeitpunkt und Konto das Anlegen, die Freigabe unbezahlter Entwürfe als eigenes Ereignis (`unbezahlt-freigegeben`) und der Widerruf; die [Verfahrensdokumentation](verfahrensdokumentation.md) nennt beim Token, ob es auch unbezahlte Entwürfe festschreibt.
+
+## PDF festgeschriebener Rechnungen und Angebote
+
+`GET /rechnungen/{id}/pdf` und `GET /angebote/{id}/pdf` liefern das gespeicherte PDF: bei eigenen Rechnungen und Angeboten das beim Festschreiben erzeugte, bei übernommenen Rechnungen das aus dem alten Programm. Bei ZUGFeRD steckt das XML im PDF; das XML einer XRechnung liefert die API nicht. Für Rechnungen gilt das auch für Storno und Korrektur.
+
+```sh
+curl -sf -o rechnung.pdf "$HABEN/rechnungen/5f3e…/pdf" -H "Authorization: Bearer $TOKEN"
+```
+
+- **Antwort:** `200` mit `Content-Type: application/pdf`, als Download unter dem Namen wie im Anhang der E-Mail: in der Sprache der Rechnung und mit dem Betrieb, der auf dem Beleg steht, etwa `Rechnung-<Nummer>-<Betrieb>.pdf` oder `Invoice-<Nummer>-<Betrieb>.pdf`, bei Angeboten `Angebot-<Nummer>-<Betrieb>.pdf`.
+- **Entwurf:** `409`; das PDF entsteht erst beim Festschreiben. Die Vorschau eines Entwurfs gibt es nur in Haben.

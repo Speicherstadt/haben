@@ -5,6 +5,7 @@ import type { LineState } from "../lib/editor-lines.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddAlternative, appendLine, AddLine, positionNumbers } from "./QuoteLines.tsx";
+import { LaufendeLeistung } from "./InvoiceEditorLaufend.tsx";
 import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
 import { InvoiceEditorErloeskonten } from "./InvoiceEditorErloeskonten.tsx";
 import { InvoiceEditorKostenstellen } from "./InvoiceEditorKostenstellen.tsx";
@@ -105,6 +106,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         <InvoiceEditorErloeskonten editor={editor} />
         <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
         <PositionenSummen editor={editor} rabattOffen={rabattOffen} onRabattZu={() => rabattZeile.onOffen(false)} />
+        <LaufendeLeistung editor={editor} />
         <InvoiceCorrectionBalance editor={editor} />
       </div>
       <EditorText editor={editor} art="fuss" offen={zeigt.hinweis} onOeffnen={() => oeffnen("hinweis")} />
@@ -310,7 +312,7 @@ function SortierbarePositionen({ editor }: { editor: InvoiceEditorModel }) {
   const subtotals = lineSubtotals(
     parsed,
     (p) => (p.valid ? discountedLineAmount(p) : 0),
-    (p) => !quote || p.kind === null,
+    (p) => !quote || (p.kind === null && !p.recurring),
     groupedNumbering,
   );
   const nummern = positionNumbers(lines, quote, groupedNumbering);
@@ -332,7 +334,9 @@ function SortierbarePositionen({ editor }: { editor: InvoiceEditorModel }) {
       renderLine={(line, index, griff) => <EditorLineRow key={line.key} editor={editor} line={line} index={index} nummer={nummern[index]!} griff={griff} />}
       // Unter der letzten Alternative einer normalen Position (#358)
       unterBlock={(index) =>
-        quote && lines[index]!.kind === null && <AddAlternative key="alternative" editor={editor} index={index} nummer={nummern[index]!} />
+        quote &&
+        lines[index]!.kind === null &&
+        !lines[index]!.recurring && <AddAlternative key="alternative" editor={editor} index={index} nummer={nummern[index]!} />
       }
     />
   );

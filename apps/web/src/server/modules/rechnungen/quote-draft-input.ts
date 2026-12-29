@@ -1,4 +1,5 @@
 import { arbeitskostenFelder, discountFromColumns, type UnitLabel } from "@haben/core";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { lineLayout } from "./draft-line.ts";
 import { lineDiscountOf } from "./invoice-document.ts";
 import { lineImage } from "./quote-images.ts";
@@ -19,7 +20,12 @@ export const positionAus = (line: Omit<QuoteLine, "net">) => ({
 });
 
 /** Dieselbe Position für ein Angebot: dazu optional oder Alternative und das Bild des Artikels (#3342) */
-export const angebotspositionAus = (line: QuoteLine) => ({ ...positionAus(line), kind: line.kind, ...lineImage(line) });
+export const angebotspositionAus = (line: QuoteLine) => ({
+  ...positionAus(line),
+  kind: line.kind,
+  recurring: line.recurring ?? false,
+  ...lineImage(line),
+});
 
 /**
  * Eingabe des Editors aus einem gespeicherten Angebotsentwurf, wie die Seite /angebote/$id sie aufbaut. Grundlage für
@@ -38,9 +44,7 @@ export function quoteDraftInputOf(quote: Quote, lines: QuoteLine[]): QuoteDraftI
     serviceTo: quote.serviceTo,
     intro: quote.intro,
     note: quote.note,
-    buyerOrderReference: quote.buyerOrderReference,
-    sellerOrderReference: quote.sellerOrderReference,
-    despatchAdviceReference: quote.despatchAdviceReference,
+    ...referenzWerte(quote),
     taxTreatment: quote.taxTreatment,
     exemptionReason: quote.exemptionReason,
     taxDetails: quote.taxDetails,
@@ -52,6 +56,9 @@ export function quoteDraftInputOf(quote: Quote, lines: QuoteLine[]): QuoteDraftI
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
+    recurrence: quote.recurrence,
+    minTermMonths: quote.minTermMonths,
+    noticePeriod: quote.noticePeriod,
     lines: lines.map(angebotspositionAus),
   };
 }

@@ -26,6 +26,7 @@ import { buchungenZu } from "../modules/buchhaltung/index.ts";
 import { openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
 import { deliverSoon, deliveryForInvoice } from "../modules/ablage/index.ts";
 import { serviceEntriesOfInvoice } from "../modules/leistungen/index.ts";
+import { rechargesOfInvoice } from "../modules/weiterberechnung/index.ts";
 import { rechnungenAuswahl } from "../../lib/rechnungsliste.ts";
 import { siehtPruefhinweise, siehtRechnung } from "../../lib/rollen.ts";
 import { editorContext, kontaktFuerRolle } from "../modules/stammdaten/index.ts";
@@ -50,6 +51,7 @@ import {
   abschlagLinks,
   abzugVeraltet,
   openAbschlaege,
+  pruefeVertriebsentwurf,
   rechnungsliste,
   invoiceSettlementReversalSchema,
   invoiceSettlementSchema,
@@ -143,39 +145,7 @@ async function invoiceEditorContext(role: string, status: "draft" | "final") {
     kostenstellen,
     // Aufwandskonten gehören zur Buchhaltung, die „vertrieb“ nicht sieht
     erloeskonten: eigeneKonten.accounts.filter((konto) => istErtragEltern(konto.parentCategory)),
-    abschlaege: abschlaege.map(
-      ({
-        id,
-        contactId,
-        quoteId,
-        number,
-        issueDate,
-        gross,
-        rates,
-        taxTreatment,
-        currency,
-        taxDetails,
-        exemptionReason,
-        priceMode,
-        propertyRetention,
-        groupedNumbering,
-      }) => ({
-        id,
-        contactId,
-        quoteId,
-        number,
-        issueDate,
-        gross,
-        rates,
-        taxTreatment,
-        currency,
-        taxDetails,
-        exemptionReason,
-        priceMode,
-        propertyRetention,
-        groupedNumbering,
-      }),
-    ),
+    abschlaege: abschlaege.map(({ advanceType: _a, net: _n, tax: _t, ...a }) => a),
     lastFinalized,
     /** Festgeschriebene Angebote für den Bezug von Abschlags- und Schlussrechnungen */
     quotes: quotes.map((q) => ({ ...q, number: q.number ?? "" })),
@@ -279,6 +249,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       zahlungVonHand: result.invoice.status === "final" && (await zahlungVonHandMoeglich(context.user.role, { kind: "invoice", invoiceId: data })),
       /** Leistungen, aus denen die Rechnung entstanden ist (Nachweis); die Steuerberatung sieht sie nicht, wie die Seite Leistungen */
       serviceEntries: context.user.role !== "steuerberatung" ? await serviceEntriesOfInvoice(data) : [],
+      recharges: context.user.role !== "vertrieb" ? await rechargesOfInvoice(data) : [], // „vertrieb“ sieht keine Belege (#1519)
       ...(await abschlagLinks(data)),
       kontext: await invoiceEditorContext(context.user.role, result.invoice.status),
       confirmationFrame: await confirmationFrame(data),
@@ -315,8 +286,10 @@ export const saveInvoiceDraft = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid().nullable(), draft: draftSchema, basis: draftVersionSchema.optional(), gezeigt: gezeigterAbzugSchema.optional() }))
   .handler(async ({ data, context }) => {
     const { basis, gezeigt, id } = data;
+    const vertrieb = context.user.role === "vertrieb";
+    if (vertrieb) await pruefeVertriebsentwurf(id, data.draft);
     // Wohin der Kunde zahlt, legt allein der Inhaber fest (#607): ohne die Angabe bleibt, was am Entwurf steht
-    const draft = context.user.role === "vertrieb" ? { ...data.draft, factoring: undefined } : data.draft;
+    const draft = vertrieb ? { ...data.draft, factoring: undefined } : data.draft;
     const saved = id ? await updateDraft(context.user.id, id, draft, basis, undefined, gezeigt) : await createDraft(context.user.id, draft, {}, { gezeigt });
     return { id: saved.id, version: saved.version };
   });

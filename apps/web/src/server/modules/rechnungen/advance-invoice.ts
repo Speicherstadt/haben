@@ -10,6 +10,7 @@ import {
 } from "@haben/core";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { tagDerMinderung } from "./altbuchung.ts";
 import { invoicePostingMode, invoiceTaxReader, invoiceVatDate } from "./invoice-tax.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
@@ -81,7 +82,9 @@ export async function advanceInvoicePosting(
   if (original.advanceType === "anzahlung" || invoice.replacesInvoiceId || (invoice.kind === "storno" && original.variant === "schluss")) return [];
   const lines = invoicePosting(totals, frame, await invoicePostingMode(invoice, tx), invoice.taxTreatment, assetDisposal, positionen, waehrung, steuer);
   if (!lines.length) return [];
-  const date = invoice.kind === "rechnung" ? (invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate) : invoice.issueDate;
+  const leistung = ({ serviceTo, serviceFrom, issueDate }: Pick<typeof original, "serviceTo" | "serviceFrom" | "issueDate">) =>
+    serviceTo ?? serviceFrom ?? issueDate;
+  const date = invoice.kind === "rechnung" ? leistung(invoice) : await tagDerMinderung(tx, invoice, leistung(original));
   const reporting = advanceReportingPosting(totals.taxes, frame, invoice.taxTreatment);
   // Erlös und Meldung können unterschiedliche Monate haben (IGL, § 18b UStG). Der bestehende Steuerleser bestimmt
   // den Meldezeitpunkt; dieselben gespeicherten Centanteile tragen die Basis ohne erneute Erlös-/Zahlungsbuchung.

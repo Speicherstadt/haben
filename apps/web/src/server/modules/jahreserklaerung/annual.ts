@@ -1,7 +1,7 @@
 import { einzelBilanzgewinn } from "./bilanzgewinn.ts";
 import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import { kleinunternehmerAbzuege } from "./euer-ku.ts";
-import { isEinzelunternehmen, gewinnermittlungImJahr } from "@haben/core";
+import { isEinzelunternehmen, gewinnermittlungImJahr, schuldetSelbst, ustErklaerungGeschuldet } from "@haben/core";
 import { euerTotals, euerUstUmgliedern, type ElsterClient, type ElsterResult, type EuerFigures } from "@haben/elster";
 import { and, desc, eq } from "drizzle-orm";
 import type { Betrieb } from "../kostenstellen/index.ts";
@@ -153,8 +153,7 @@ export async function annualOverview(year: number, today: string) {
     ust: {
       ...ust,
       issues: [...base(), ...ustIssues(kleinunternehmer, ust, year, { vermerkt: ustVermerk !== null }), ...abweichungHinweis("ust", ustZeilen, ustVermerk)],
-      // Kleinunternehmer geben ab 2024 keine Umsatzsteuererklärung mehr ab (§ 18 Abs. 3 UStG), wie in den Fristen
-      geschuldet: !kleinunternehmer || year < 2024,
+      geschuldet: ustErklaerungGeschuldet(kleinunternehmer, year, schuldetSelbst(ust.figures)),
       sent: ustAbgabe,
       submitted: ustVermerk,
       erklaert: ustZeilen,

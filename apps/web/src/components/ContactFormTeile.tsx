@@ -12,7 +12,7 @@ import type { KommunikationEintrag } from "@haben/core";
 
 export interface IbanSuggestion {
   iban: string;
-  source: "e-rechnung" | "ki";
+  source: "e-rechnung" | "ki" | "girocode";
   /** Textausschnitt des Belegs, in dem die IBAN steht (KI-Auslesung) */
   fundstelle: string | null;
   /** Prüfziffer nach ISO 13616 stimmt */
@@ -223,7 +223,7 @@ function IbanSuggestionHint({ suggestion, onTake }: { suggestion: IbanSuggestion
   return (
     <div id="iban-suggestion" className="small muted" style={{ overflowWrap: "anywhere" }}>
       Vorschlag vom Beleg: <span className="mono">{suggestion.iban.replace(/(.{4})/g, "$1 ").trim()}</span>,{" "}
-      {suggestion.source === "e-rechnung" ? "aus der E-Rechnung (BT-84)" : "aus der KI-Auslesung"}
+      {suggestion.source === "e-rechnung" ? "aus der E-Rechnung (BT-84)" : suggestion.source === "girocode" ? "aus dem GiroCode" : "aus der KI-Auslesung"}
       {suggestion.fundstelle && <> („{suggestion.fundstelle}“)</>}.{" "}
       {suggestion.valid ? "Prüfziffer stimmt." : <strong style={{ color: "var(--danger-ink)" }}>Prüfziffer stimmt nicht.</strong>} Prüfe die IBAN beim
       Lieferanten, bevor du sie übernimmst.{" "}

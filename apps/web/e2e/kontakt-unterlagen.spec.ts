@@ -4,7 +4,7 @@ import { type Kontakt, kontaktAnlegen } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 
 /*
- * Unterlagen am Kontakt (#4066, docs/kontakte.md): hochladen, öffnen, herunterladen, umbenennen und löschen. Solange eine da
+ * Unterlagen am Kontakt (#4066, docs/kontakte-notizen.md): hochladen, öffnen, herunterladen, umbenennen und löschen. Solange eine da
  * ist, lässt sich der Kontakt nicht löschen; am Ende löscht der Test seinen eigenen Kontakt.
  */
 
@@ -26,11 +26,16 @@ test("Unterlage hochladen, öffnen, umbenennen und löschen", async ({ page }) =
   const neu = page.getByRole("dialog", { name: "Unterlage hinzufügen" });
   await neu.getByRole("button", { name: "Hinzufügen" }).click();
   await expect(neu.getByText("Datei fehlt.")).toBeVisible();
+  await expect(neu.getByText("Bezeichnung fehlt.")).toBeVisible();
 
   // Der Dateiname wird zur Bezeichnung, eine getippte bleibt bei einer anderen Datei stehen
   const bezeichnung = neu.getByLabel("Bezeichnung");
   await neu.getByLabel("Datei").setInputFiles(pdf("Rahmenvertrag.pdf"));
   await expect(bezeichnung).toHaveValue("Rahmenvertrag");
+  await expect(neu.getByText("Bezeichnung fehlt.")).toBeHidden();
+  await bezeichnung.fill("");
+  await neu.getByLabel("Datei").setInputFiles(pdf("Rahmenvertrag 2.pdf"));
+  await expect(bezeichnung).toHaveValue("Rahmenvertrag 2");
   await bezeichnung.fill("Wartungsvertrag");
   await neu.getByLabel("Datei").setInputFiles(pdf("Wartung 2026.pdf"));
   await expect(bezeichnung).toHaveValue("Wartungsvertrag");

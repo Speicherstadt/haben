@@ -43,6 +43,49 @@ describe("eBay-Benachrichtigungsschlüssel", () => {
     await expect(client("key-weiter", "192.0.2.99")).rejects.toThrow("begrenzt");
     expect(request).toHaveBeenCalledTimes(10);
   });
+  it("holt den Anwendungstoken erst nach seinem Ablauf neu, nach einer Ablehnung sofort", async () => {
+    const zeit = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    let abgelehnt = false;
+    const tokens = vi.fn();
+    const request = vi.fn(async (url: string | URL | Request) => {
+      if (!String(url).endsWith("/token")) return abgelehnt ? new Response(null, { status: 401 }) : Response.json({ key: "schluessel" });
+      tokens();
+      return Response.json({ access_token: "test-token", expires_in: 7200 });
+    });
+    try {
+      const client = loeschSchluesselClient(zugang, request as typeof fetch);
+      await client("key-1");
+      await client("key-2");
+      expect(tokens).toHaveBeenCalledTimes(1);
+      zeit.mockReturnValue(1_000_000 + 7_200_000);
+      await client("key-3");
+      expect(tokens).toHaveBeenCalledTimes(2);
+      abgelehnt = true;
+      await expect(client("key-4")).rejects.toThrow("nicht erreichbar");
+      abgelehnt = false;
+      await client("key-5");
+      expect(tokens).toHaveBeenCalledTimes(3);
+    } finally {
+      zeit.mockRestore();
+    }
+  });
+  it("sperrt einen Schlüssel nicht, den nur die gemeinsame Grenze abgewiesen hat", async () => {
+    const zeit = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const request = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith("/token") ? Response.json({ access_token: "test-token", expires_in: 7200 }) : Response.json({ key: "schluessel" }),
+    );
+    try {
+      const client = loeschSchluesselClient(zugang, request as typeof fetch);
+      for (let i = 0; i < 9; i++) await client("key-" + i, `192.0.2.${i}`);
+      zeit.mockReturnValue(1_059_000);
+      await client("key-9", "192.0.2.9");
+      await expect(client("echt", "192.0.2.99")).rejects.toThrow("begrenzt");
+      zeit.mockReturnValue(1_060_000);
+      expect(await client("echt", "192.0.2.99")).toBe("schluessel");
+    } finally {
+      zeit.mockRestore();
+    }
+  });
   it("lädt einen abgelaufenen Signaturschlüssel an der Ablaufgrenze erneut", async () => {
     const zeit = vi.spyOn(Date, "now").mockReturnValue(new Date("2026-12-04T10:00:00Z").getTime());
     let version = 0;

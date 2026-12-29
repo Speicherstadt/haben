@@ -7,7 +7,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus einem späteren sevDesk-Abr
   const { konto, haben, sql, abruf, idOf, offen, detail, nachtraege, uebernommenBezahlt } = zahlungsstandTest();
   const UNKLAR = { paymentHistoryIssue: expect.stringMatching(/Zahlungshistorie/) };
 
-  // docs/sevdesk.md: Ein Stornopaar gilt nur ohne bekannte Zahlung als storniert
+  // docs/sevdesk-zahlungen.md: Ein Stornopaar gilt nur ohne bekannte Zahlung als storniert
   it.each([
     ["gelingt sofort", false],
     ["scheitert zuerst", true],
@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus einem späteren sevDesk-Abr
     expect(await nachtraege("invoice/1")).toHaveLength(anzahl);
   });
 
-  // docs/sevdesk.md: Nennt sevDesk an der stornierten Rechnung einen Zahlungstag, ist das Paar unklar, auch wenn er stehen blieb
+  // docs/sevdesk-zahlungen.md: Nennt sevDesk an der stornierten Rechnung einen Zahlungstag, ist das Paar unklar, auch wenn er stehen blieb
   it.each([
     ["ohne Zahlungstag storniert", null, { paymentHistoryIssue: null, payment: { status: "cancelled", openAmount: 0 } }],
     ["mit stehen gebliebenem Zahlungstag unklar", "2025-11-20T00:00:00+01:00", UNKLAR],

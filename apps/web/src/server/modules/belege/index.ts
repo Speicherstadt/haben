@@ -34,8 +34,9 @@ export { belegliste, belegtreffer, countDocuments, listDocuments } from "./beleg
 export { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";
 export { pageBookingIssues, bookingIssueList, bookingIssues, type BookingIssue } from "./buchungsreife.ts";
 export { applyPublishedRates, belegKursMonat, kursAusstehend, wartendeKurse } from "./kurs.ts";
-export { documentFileProblem, loadDocumentFile, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
+export { DATEIENDUNG, documentFileProblem, loadDocumentFile, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
 export { zeigtZahlungen } from "./zahlungen-karte.ts";
+export { belegAnhang, belegERechnung, type BelegERechnung } from "./e-rechnung.ts";
 export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, type RecurringDocumentHit } from "./search.ts";
@@ -79,6 +80,7 @@ export { selfBillingNumber } from "./self-billing-lookup.ts";
 export { extractionAvailable, extractionSettings } from "./extraction.ts";
 export { anthropicKeySchema, deleteExtractionKey, saveExtractionKey, storedExtractionSchema } from "./extraction-key.ts";
 export { loadExtractionLimits, nextExtractionAttempt, queueOverview, type QueueOverview } from "./extraction-queue.ts";
+export { girocodeVorschlag } from "./girocode-vorschlag.ts";
 export { kiIbanAbweichung, type KiIbanAbweichung } from "./ki-iban-abgleich.ts";
 export { supplierSuggestion, type SupplierSuggestion } from "./lieferantenvorschlag.ts";
 export {

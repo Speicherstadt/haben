@@ -19,6 +19,9 @@ import {
   inBasisPoints,
   inCents,
   inMillis,
+  INVOICE_RECURRENCE_PATTERN,
+  KUENDIGUNGSFRIST_PATTERN,
+  VERLAENGERUNG_MAX_MONATE,
 } from "@haben/core";
 import {
   asDraft,
@@ -42,6 +45,7 @@ import { db } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import {
   customLayoutFor,
+  mitEigenemLayout,
   mitEingebautemLayout,
   customLayoutJob,
   fontsForRender,
@@ -54,11 +58,11 @@ import {
   rendererFor,
   typstMeldung,
 } from "../stammdaten/index.ts";
-import { deductedRefs } from "./advance-deductions.ts";
+import { deductedRefs, waehlbareAbzuege } from "./advance-deductions.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
 import { vorschauKaeufer } from "./beleg-kaeufer.ts";
 import { draftSeller, lineLayoutOf } from "./invoice-document.ts";
-import { directDebitFor } from "./lastschrift.ts";
+import { directDebitFor, draftMandateProblem } from "./lastschrift.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
 import { sha256Schema } from "./draft-line.ts";
@@ -115,6 +119,7 @@ export const documentPreviewSchema = z.object({
         taxRate: inBasisPoints(z.number().int()),
         discount: z.nullable(discountSchema).default(null),
         kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null),
+        recurring: z.boolean().default(false),
         /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712) */
         arbeitskosten: z.boolean().default(false),
         /** Nur dieser Teil der Position (#3620) */
@@ -138,6 +143,10 @@ export const documentPreviewSchema = z.object({
     .max(500),
   discount: z.nullable(discountSchema).default(null),
   plan: paymentPlanSchema,
+  /** Laufende Positionen im Angebot (#4218); Unfertiges beim Tippen fehlt auf dem Blatt */
+  recurrence: z.string().regex(INVOICE_RECURRENCE_PATTERN).nullable().catch(null).default(null),
+  minTermMonths: z.number().int().min(1).max(VERLAENGERUNG_MAX_MONATE).nullable().catch(null).default(null),
+  noticePeriod: z.string().regex(KUENDIGUNGSFRIST_PATTERN).nullable().catch(null).default(null),
   intro: z.string().max(4000),
   note: z.string().max(4000),
   propertyRetention: z.boolean().default(false),
@@ -172,7 +181,7 @@ export type PreviewInput = z.output<typeof documentPreviewSchema>;
 
 export class DocumentPreviewError extends UserError {}
 
-export interface DocumentPreview extends RenderedSheet {
+export interface DocumentPreview extends Omit<RenderedSheet, "found"> {
   text: SheetTextPart[];
 }
 
@@ -257,7 +266,10 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
   const [company, stored] = await Promise.all([loadCompany(), loadLetterhead(db, input.letterheadProfileId)]);
   const buyer = await vorschauKaeufer(company, input, vertrieb);
   const letterhead = withDesign(stored, input.design);
-  const directDebit = input.dueDate
+  const zahlung = { paymentMethod: input.sepaMandateId ? ("lastschrift" as const) : ("ueberweisung" as const), sepaMandateId: input.sepaMandateId };
+  // Dieselbe Prüfung wie beim Speichern: Ein Mandat eines anderen Kunden fehlt auf dem Blatt wie ein unbekanntes
+  const mandatPasst = input.dueDate && (await draftMandateProblem(db, zahlung, input.contactId, input.dueDate)) === null;
+  const directDebit = mandatPasst
     ? await directDebitFor(
         {
           kind: input.kind,
@@ -265,8 +277,7 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
           currency: input.currency,
           dueDate: input.dueDate,
           skonto: input.skonto,
-          paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
-          sepaMandateId: input.sepaMandateId,
+          ...zahlung,
         },
         company,
         db,
@@ -275,11 +286,13 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
     : undefined;
   const seller = await draftSeller(db, company, {
     bankverbindungId: input.bankverbindungId,
-    paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
+    paymentMethod: zahlung.paymentMethod,
     letterheadProfileId: input.letterheadProfileId,
   });
   // Abgezogene Abschlagsrechnungen wie im Entwurfs-PDF, mit ihrem Anteil nach § 35a EStG (#1667); nur IDs, die es geben kann
-  const deducted = input.kind === "rechnung" ? await deductedRefs(input.lines.filter((line) => z.uuid().safeParse(line.deductionOf).success)) : [];
+  const abzuege = input.kind === "rechnung" ? input.lines.filter((line) => z.uuid().safeParse(line.deductionOf).success) : [];
+  // „vertrieb“ (#607) öffnet keine festgeschriebene Rechnung: nur Abschläge, die ihm auch der Editor zur Wahl stellt
+  const deducted = await deductedRefs(vertrieb ? await waehlbareAbzuege(abzuege, input.contactId) : abzuege);
   const saetze = await belegSaetze(db, company, { seller });
   const t = texts(input.language, input.currency);
   // Lieferscheine führt der Inhaber; „vertrieb“ (#607) bekommt über eine geratene id auch keine Nummer
@@ -309,11 +322,12 @@ export async function renderPreview(
   sheet: object,
   letterhead: Letterhead,
   text: () => SheetTextPart[],
-  /** Ungespeicherte Optionen der eingebauten Layouts aus dem Panel */
+  /** Ungespeicherte Optionen der Layouts aus dem Panel */
   layoutOptions?: Record<string, Record<string, string>>,
 ): Promise<DocumentPreview> {
-  const previewLetterhead = letterhead.backgroundPdf ? { ...letterhead, background: await backgroundPreview(letterhead.profil) } : letterhead;
+  const mitBild = letterhead.backgroundPdf ? { ...letterhead, background: await backgroundPreview(letterhead.profil) } : letterhead;
   const layout = await customLayoutFor(type, letterhead.profil);
+  const previewLetterhead = layout ? await mitEigenemLayout(layout, mitBild, layoutOptions?.[layout.id]) : mitBild;
   const job = layout
     ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, previewLetterhead)), previewLetterhead, await fontsForRender())
     : renderJob(template === "mahnung.typ" ? "mahnung" : "beleg", sheet, await mitEingebautemLayout(type, previewLetterhead, layoutOptions));

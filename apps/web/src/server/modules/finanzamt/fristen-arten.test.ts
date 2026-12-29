@@ -26,6 +26,7 @@ function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh"): Konte
     company: { rechtsform, taxpayer: PERSON, wirtschaftsjahrBeginn: 1, ersteVoranmeldung: null, ersteJahreserklaerung: null } as unknown as Kontext["company"],
     relevant: () => true,
     kleinunternehmerAm: () => false,
+    selbstGeschuldet: { imZeitraum: () => false, imJahr: () => false },
   };
 }
 

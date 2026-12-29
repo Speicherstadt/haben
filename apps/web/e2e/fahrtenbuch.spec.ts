@@ -2,14 +2,15 @@ import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { addDays } from "@haben/core";
 import { formatDate } from "../src/lib/format.ts";
-import { currentDay, SESSION } from "./daten.ts";
+import { currentDay, currentYear, SESSION } from "./daten.ts";
 import { axeVerstoesse, bestaetigen, enterFreeText, faktenZeigen } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
 import { fokusAuf, gehe } from "./warten.ts";
 
 /*
- * Fahrtenbuch (#1092): Fahrzeug anlegen, Kilometerstand und Fahrten eintragen, Lücke füllen, stornieren, als CSV laden. Nur diese
- * Datei legt Fahrzeuge an; löschen lassen sie sich nicht, eine Wiederholung nimmt deshalb ein weiteres. Alle Angaben sind erfunden.
+ * Fahrtenbuch (#1092): Fahrzeug anlegen, Kilometerstand und Fahrten eintragen, Lücke füllen, stornieren, als CSV laden, den
+ * Privatanteil buchen. Nur diese Datei legt Fahrzeuge an; löschen lassen sie sich nicht, eine Wiederholung nimmt deshalb ein
+ * weiteres. Alle Angaben sind erfunden.
  */
 
 test.use({ storageState: SESSION });
@@ -27,7 +28,7 @@ const fahrtDialog = (page: Page) => page.getByRole("dialog", { name: /^Fahrt mit
 const eintragen = (dialog: Locator) => dialog.getByRole("button", { name: "Eintragen", exact: true }).click();
 const anteil = (page: Page) => page.locator(".card", { hasText: "Betrieblicher Anteil" }).locator(".kpi-value");
 
-async function fahrzeugAnlegen(page: Page, name: string) {
+async function fahrzeugAnlegen(page: Page, name: string, art: "Privates Fahrzeug" | "Betriebliches Fahrzeug" = "Privates Fahrzeug") {
   const knopf = page.locator(".page-head").getByRole("button", { name: "Fahrzeug anlegen" });
   const erstes = await knopf.isVisible();
   if (erstes) await knopf.click();
@@ -41,7 +42,7 @@ async function fahrzeugAnlegen(page: Page, name: string) {
   await expect(dialog.getByText("Wähl, ob das Fahrzeug privat oder betrieblich ist.")).toBeVisible();
   await dialog.getByLabel("Bezeichnung").fill(name);
   await dialog.getByLabel("Kennzeichen").fill("XX-HB 123");
-  await dialog.getByRole("radio", { name: "Privates Fahrzeug" }).check();
+  await dialog.getByRole("radio", { name: art }).check();
   await dialog.getByRole("button", { name: "Anlegen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
@@ -141,4 +142,79 @@ test("Fahrtenbuch am Handy: Liste und Dialog ohne waagrechtes Scrollen", async (
   await expect(fahrtDialog(page)).toBeVisible();
   expect(await fahrtDialog(page).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
   expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Fahrtenbuch: Privatanteil berechnen, buchen und stornieren", async ({ page }, testInfo) => {
+  // Zwei Jahre zurück: Die Auswertungen der anderen Dateien vergleichen höchstens mit dem Vorjahr
+  const jahr = currentYear() - 2;
+  await gehe(page, `/fahrtenbuch?jahr=${jahr}&zeitraum=jahr`);
+  await fahrzeugAnlegen(page, `E2E Transporter ${testInfo.retry + 1}`, "Betriebliches Fahrzeug");
+  const karte = page.getByRole("region", { name: `Privatanteil ${jahr}` });
+  const buchen = karte.getByRole("button", { name: "Privatanteil buchen" });
+  await expect(karte).toContainText("wenn darin private Kilometer stehen");
+  await expect(buchen).toHaveCount(0);
+
+  for (const { art, von, bis } of [
+    { art: "Betriebliche Fahrt", von: "1.000", bis: "1.800" },
+    { art: "Privatfahrt", von: "1.800", bis: "2.000" },
+  ]) {
+    await page.getByRole("button", { name: "Fahrt eintragen" }).first().click();
+    const dialog = fahrtDialog(page);
+    await pickOption(dialog.getByRole("combobox", { name: "Art", exact: true }), art);
+    await dialog.getByRole("textbox", { name: "Datum zu Beginn" }).fill(`10.05.${jahr}`);
+    await dialog.getByRole("textbox", { name: "Datum am Ende" }).fill(`10.05.${jahr}`);
+    await dialog.getByLabel("Kilometerstand zu Beginn").fill(von);
+    await dialog.getByLabel("Kilometerstand am Ende").fill(bis);
+    if (art === "Betriebliche Fahrt") {
+      await dialog.getByLabel("Ziel").fill("Hauptstraße 1, Musterstadt");
+      await dialog.getByLabel("Zweck").fill("Workshop");
+      await enterFreeText(dialog.getByRole("combobox", { name: /^Geschäftspartner/ }), "Muster & Partner");
+    }
+    await eintragen(dialog);
+    await expect(dialog).toHaveCount(0);
+  }
+
+  await buchen.click();
+  const dialog = page.getByRole("dialog", { name: /^Privatanteil für .* buchen$/ });
+  const berechnen = dialog.getByRole("button", { name: "Berechnen" });
+  await dialog.getByLabel("Laufende Kosten mit Vorsteuer, netto (€)").fill("viel");
+  await berechnen.click();
+  await expect(dialog.getByText("Trag die Kosten als positiven Betrag ein")).toBeVisible();
+  await expect(dialog.getByText("Trag ein, woher die Kosten stammen.")).toBeVisible();
+  await fokusAuf(page, dialog.getByLabel("Laufende Kosten mit Vorsteuer, netto (€)"));
+  expect(await axeVerstoesse(page, undefined, "dialog[open]")).toEqual([]);
+
+  await dialog.getByLabel("Laufende Kosten mit Vorsteuer, netto (€)").fill("1.000");
+  await dialog.getByLabel("Laufende Kosten ohne Vorsteuer (€)").fill("250,50");
+  await dialog.getByLabel("Herkunft der Kosten").fill("Konten Kfz-Kosten und Kfz-Versicherung");
+  await berechnen.click();
+  // 200 von 1.000 km sind privat, also ein Fünftel
+  const rueckfrage = page.getByRole("dialog", { name: /buchen\?$/ });
+  await faktenZeigen(page, "Zeitraum", "Private Kilometer", "Entnahme", "Bemessungsgrundlage", "Umsatzsteuer 19 %", "Wird gebucht");
+  await expect(rueckfrage.locator("dd")).toContainText([
+    "",
+    "200\u00a0km von 1.000\u00a0km",
+    "250,10\u00a0€",
+    "200,00\u00a0€",
+    "38,00\u00a0€",
+    "288,10\u00a0€",
+  ]);
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await fokusAuf(page, berechnen);
+  await expect(karte.getByRole("table")).toHaveCount(0);
+
+  await berechnen.click();
+  await bestaetigen(page, "Buchen");
+  await expect(dialog).toHaveCount(0);
+  const zeileGebucht = karte.getByRole("row").filter({ hasText: "Konten Kfz-Kosten" });
+  await expect(zeileGebucht).toContainText("250,10\u00a0€");
+  await fokusAuf(page, buchen);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await zeileGebucht.getByRole("button", { name: /stornieren$/ }).click();
+  await expect(page.getByRole("dialog", { name: /^Privatanteil für .* stornieren\?$/ })).toBeVisible();
+  await faktenZeigen(page, "Zeitraum", "Private Kilometer", "Entnahme", "Umsatzsteuer", "Gebucht");
+  await bestaetigen(page, "Stornieren");
+  await expect(zeileGebucht.getByText("Storniert", { exact: true })).toBeVisible();
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: /^Privatanteil für .* storniert\.$/ }));
 });

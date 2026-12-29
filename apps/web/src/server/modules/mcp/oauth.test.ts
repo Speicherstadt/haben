@@ -1,10 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { allowedRedirectUri } from "./oauth-redirect.ts";
-
-const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+import { actor, approve, CLAUDE, connect, headers, loadOAuthModules, pkce, register, rpc, token } from "./test-oauth.ts";
 
 describe("Redirect-URIs bei der Registrierung", () => {
   it("nimmt nur Claude per https und Loopback per http", () => {
@@ -12,6 +10,10 @@ describe("Redirect-URIs bei der Registrierung", () => {
       expect(allowedRedirectUri(uri), uri).toBe(true);
     for (const uri of [
       "http://claude.ai/api/mcp/auth_callback",
+      "https://claude.ai/",
+      "https://claude.ai/cb",
+      "https://claude.ai/api/mcp/auth_callback/",
+      `${CLAUDE}?weiter=https://evil.example`,
       "https://claude.ai.evil.example/cb",
       "https://evil.example/cb",
       "https://claude.ai:8443/cb",
@@ -29,14 +31,11 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
   let mcp: typeof import("./index.ts");
   let server: typeof import("./server.ts");
   let sql: postgres.Sql;
-  const actor = "test-user";
-  let ip = 0;
 
   beforeAll(async () => {
     sql = await setupTestDb();
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber')`;
-    mcp = await import("./index.ts");
-    server = await import("./server.ts");
+    ({ mcp, server } = await loadOAuthModules());
   }, 30_000);
 
   afterAll(async () => {
@@ -50,36 +49,6 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland) values (1, 'Testfirma', 'Musterstraße 1', '77815', 'Bühl', '35/123/45678', 'BW')`;
     await mcp.setMcpEnabled(actor, true);
   });
-
-  /** Jede Anfrage von einer eigenen Adresse, damit das Rate-Limit nur greift, wo es geprüft wird */
-  const headers = (extra: Record<string, string> = {}) => ({ "x-forwarded-for": `10.0.0.${++ip % 250}`, ...extra });
-
-  /** Ausgeschaltet antworten die Endpunkte mit einer schlichten 404 ohne JSON */
-  const jsonBody = (response: Response) => (response.headers.get("content-type")?.includes("json") ? response.json() : Promise.resolve({}));
-
-  async function register(body: Record<string, unknown>, from = headers()) {
-    const response = await mcp.handleRegister(
-      new Request("http://localhost:3000/api/oauth/register", {
-        method: "POST",
-        headers: { ...from, "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }),
-    );
-    return { status: response.status, body: (await jsonBody(response)) as Record<string, string> };
-  }
-
-  function token(form: Record<string, string>, extra: Record<string, string> = {}, now?: Date) {
-    return mcp
-      .handleToken(
-        new Request("http://localhost:3000/api/oauth/token", {
-          method: "POST",
-          headers: headers({ "Content-Type": "application/x-www-form-urlencoded", ...extra }),
-          body: new URLSearchParams(form).toString(),
-        }),
-        now,
-      )
-      .then(async (response) => ({ status: response.status, body: (await jsonBody(response)) as Record<string, string | number> }));
-  }
 
   it("liest bei Registrierung und Token höchstens 64 KiB, auch ohne Content-Length", async () => {
     /** Ein Body als Strom ohne Content-Length, wie bei Transfer-Encoding: chunked */
@@ -97,46 +66,6 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     // Unter der Grenze wie bisher: Die Registrierung prüft dann den Inhalt
     expect((await register({ redirect_uris: [CLAUDE] })).status).toBe(201);
   });
-
-  function rpc(bearer: string, writeTools: readonly import("./index.ts").McpWriteTool[] = []) {
-    return server.handleMcpRequest(
-      new Request("http://localhost:3000/api/mcp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${bearer}` },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-      }),
-      writeTools,
-    );
-  }
-
-  const pkce = () => {
-    const verifier = randomBytes(32).toString("base64url");
-    return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
-  };
-
-  /** Zustimmung des Inhabers; gibt den Code aus dem Rücksprung zurück */
-  async function approve(clientId: string, challenge: string, state = "xyz", extra: import("./oauth.ts").OAuthExtraScope[] = [], scope?: string) {
-    const url = new URL(
-      await mcp.decideAuthorization(
-        { response_type: "code", client_id: clientId, redirect_uri: CLAUDE, state, scope, code_challenge: challenge, code_challenge_method: "S256" },
-        { id: actor, signedInAt: new Date() },
-        true,
-        extra,
-      ),
-    );
-    expect(url.origin + url.pathname).toBe(CLAUDE);
-    expect(url.searchParams.get("state")).toBe(state);
-    return url.searchParams.get("code")!;
-  }
-
-  async function connect() {
-    const { body: client } = await register({ redirect_uris: [CLAUDE], client_name: "Claude", token_endpoint_auth_method: "none" });
-    const { verifier, challenge } = pkce();
-    const code = await approve(client.client_id!, challenge);
-    const issued = await token({ grant_type: "authorization_code", code, code_verifier: verifier, client_id: client.client_id!, redirect_uri: CLAUDE });
-    expect(issued.status).toBe(200);
-    return { clientId: client.client_id!, ...(issued.body as { access_token: string; refresh_token: string }) };
-  }
 
   it("zeigt bei 401 auf die Metadaten; diese beschreiben Ressource und Autorisierungsserver", async () => {
     const response = await rpc("hb_unbekannt");
@@ -220,6 +149,19 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     const denied = new URL(await mcp.decideAuthorization(base, { id: actor, signedInAt: new Date() }, false));
     expect(denied.searchParams.get("error")).toBe("access_denied");
     expect(denied.searchParams.get("code")).toBeNull();
+  });
+
+  it("über der Grenze verdrängt eine neue Registrierung den ältesten Client ohne Verbindung, nie einen verbundenen", async () => {
+    await sql`insert into mcp_oauth_clients (client_id, name, redirect_uris, created_at)
+      select 'alt-' || n, 'Alt', array[${CLAUDE}], now() - interval '2 hours' + n * interval '1 minute' from generate_series(0, 50) n`;
+    await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, expires_at, oauth_client_id)
+      select 'Verbunden', 'hash-alt', 'hb_', array['haben:lesen'], now() + interval '1 day', id from mcp_oauth_clients where client_id = 'alt-0'`;
+    const neu = await register({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "none" });
+    expect(neu.status).toBe(201);
+    const ids = (await sql`select client_id from mcp_oauth_clients`).map((r) => r.client_id);
+    expect(ids).toHaveLength(51);
+    expect(ids).toEqual(expect.arrayContaining(["alt-0", "alt-2", "alt-50", neu.body.client_id]));
+    expect(ids).not.toContain("alt-1");
   });
 
   it("tauscht einen Code genau einmal und nur mit passendem PKCE-Verifier", async () => {
@@ -306,6 +248,33 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     expect((await token({ grant_type: "refresh_token", refresh_token: String(second.body.refresh_token), client_id: first.clientId })).body.error).toBe(
       "invalid_grant",
     );
+  });
+
+  it("beendet die Verbindung auch, wenn dasselbe Refresh-Token gleichzeitig zweimal kommt", async () => {
+    const connection = await connect();
+    const form = { grant_type: "refresh_token", refresh_token: connection.refresh_token, client_id: connection.clientId };
+    // Die gesperrte Zeile hält beide Anfragen an, nachdem sie das noch gültige Token gelesen haben
+    const beide = await sql.begin(async (tx) => {
+      await tx`select 1 from mcp_tokens for update`;
+      const anfragen = Promise.all([token(form), token(form)]);
+      await expect
+        .poll(
+          async () => {
+            const [wartend] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+            return wartend!.n;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(2);
+      return { anfragen };
+    });
+    const antworten = await beide.anfragen;
+    expect(antworten.map((a) => a.status).sort()).toEqual([200, 400]);
+    const erneuert = antworten.find((a) => a.status === 200)!.body;
+    expect((await rpc(String(erneuert.access_token))).status).toBe(401);
+    expect((await mcp.listMcpTokens())[0]!.status).toBe("widerrufen");
+    const ereignisse = await sql`select * from token_events`;
+    expect(ereignisse.filter((e) => JSON.stringify(e).includes("doppelt benutzt"))).toHaveLength(1);
   });
 
   it("widerrufen in den Einstellungen sperrt Access- und Refresh-Token", async () => {

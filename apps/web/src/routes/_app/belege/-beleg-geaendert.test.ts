@@ -40,6 +40,7 @@ function detail(overrides: Record<string, unknown> = {}): Detail {
     suppliers: [],
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
   } as unknown as Detail;
 }

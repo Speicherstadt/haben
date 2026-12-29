@@ -156,7 +156,7 @@ describe.skipIf(!testDatabaseUrl)("Wechsel des Meldezeitraums, während eine ZM 
     await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
-  // Ohne eigene Einstellung übernimmt 2025 die von 2024 (docs/umsatzsteuer.md, „Voranmeldungszeitraum“)
+  // Ohne eigene Einstellung übernimmt 2025 die von 2024 (docs/umsatzsteuer-zeitraum.md, „Voranmeldungszeitraum“)
   it("lehnt den Wechsel auch über ein Vorjahr ab, dessen Wahl das Jahr übernimmt, und für ein spätes Quartal", async () => {
     await rechnung("2025-08-10", 100_000);
     await zeitraum.saveFrequency(actor, { year: 2024, fromMonth: 1, frequency: "keine", zmJaehrlich: false });

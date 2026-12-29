@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 import { readdir, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { eingebautesLayout, LAYOUT_DOCUMENT_TYPES, type LayoutDocumentType, type LayoutRef } from "@haben/core";
-import { createRenderClient, kenntPflichtangabenFelder, LAYOUT_SCHEMA_VERSION, type Letterhead, type PdfRequest } from "@haben/dokumente";
+import { createRenderClient, LAYOUT_SCHEMA_VERSION } from "@haben/dokumente";
 import { eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { env } from "../../env.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { checkLayout, LayoutError, MAX_LAYOUT_BYTES, packagesIn, typstMeldung } from "./layout-pruefung.ts";
-import { clearPackages, directorySize, dropRenderer, packageCache, rendererFor, samePackages } from "./layout-pakete.ts";
+import { checkLayout, type GeprueftesLayout, LayoutError, MAX_LAYOUT_BYTES, packagesIn } from "./layout-pruefung.ts";
+import { clearPackages, directorySize, dropRenderer, packageCache, samePackages } from "./layout-pakete.ts";
 import {
   type LayoutPackage,
   type PackageFetcher,
@@ -18,13 +18,11 @@ import {
   universeFetcher,
   writePackages,
 } from "./paket-download.ts";
-import { customLayoutJob, dataForVersion, layoutRenderer } from "./layout-renderer.ts";
+import { layoutRenderer } from "./layout-renderer.ts";
 import { removeLayout } from "./layout-loeschen.ts";
 import { fontsForRender } from "./schriften.ts";
 import { checkLayoutSwitch, loadDesign, lockFooter } from "./letterhead.ts";
 import { profilZumSchreiben } from "./markenprofil-zeile.ts";
-import { testStubPdf } from "./layout-test-pdf.ts";
-import { mitBriefpapier } from "./briefpapier.ts";
 
 /*
  * Eigene Belegvorlagen (#113): hochladen, benennen, löschen und je Belegart zuordnen. Ein Layout gilt für alles, was ab
@@ -120,33 +118,35 @@ function oneAtATime<T>(id: string, work: () => Promise<T>): Promise<T> {
   return result;
 }
 
+/** Prüft das Layout, mit Paketen aus dem Ordner staging und einem eigenen Render-Prozess */
+async function pruefen(staging: string, id: string, source: string, art: LayoutArt, packages: readonly ResolvedPackage[]): Promise<GeprueftesLayout> {
+  if (packages.length === 0) return checkLayout({ id, source, art }, await fontsForRender(), layoutRenderer);
+  await writePackages(staging, packages);
+  const renderer = createRenderClient({ cacheDir: staging });
+  try {
+    return await checkLayout({ id, source, art }, await fontsForRender(), renderer);
+  } finally {
+    renderer.close();
+  }
+}
+
 /**
  * Schreibt die geladenen Pakete in einen Ordner neben dem Cache und prüft das Layout damit. Erst wenn die Prüfung passt,
  * ersetzt er den Cache; scheitert sie, bleibt der bisherige Cache, und das gespeicherte Layout setzt weiter.
  */
-async function prepare(id: string, source: string, art: LayoutArt, packages: readonly ResolvedPackage[]): Promise<string[]> {
+async function prepare(id: string, source: string, art: LayoutArt, packages: readonly ResolvedPackage[]): Promise<GeprueftesLayout> {
   const cache = await packageCache(id);
   const staging = `${cache}-neu`;
-  await rm(staging, { recursive: true, force: true });
-  let missingFonts: string[];
-  try {
-    if (packages.length > 0) {
-      await writePackages(staging, packages);
-      const renderer = createRenderClient({ cacheDir: staging });
-      try {
-        missingFonts = await checkLayout({ id, source, art }, await fontsForRender(), renderer);
-      } finally {
-        renderer.close();
-      }
-    } else missingFonts = await checkLayout({ id, source, art }, await fontsForRender(), layoutRenderer);
-  } catch (error) {
-    await rm(staging, { recursive: true, force: true });
+  const aufraeumen = () => rm(staging, { recursive: true, force: true });
+  await aufraeumen();
+  const geprueft = await pruefen(staging, id, source, art, packages).catch(async (error: unknown) => {
+    await aufraeumen();
     throw error;
-  }
+  });
   await dropRenderer(id);
   await clearPackages(id);
   if (packages.length > 0) await rename(staging, cache);
-  return missingFonts;
+  return geprueft;
 }
 
 const plain = (packages: readonly ResolvedPackage[]): LayoutPackage[] => packages.map(({ name, version }) => ({ name, version }));
@@ -186,7 +186,7 @@ export async function createLayout(
   if ("needsApproval" in approval) return approval;
   const id = crypto.randomUUID();
   await checkLimits(limits, bytes + packageBytes(approval.packages));
-  const missingFonts = await prepare(id, input.source, input.art, approval.packages);
+  const { missingFonts, selfDescription } = await prepare(id, input.source, input.art, approval.packages);
   const packages = plain(approval.packages);
   const sha256 = createHash("sha256").update(input.source).digest("hex");
   await withActor(actor, (tx) =>
@@ -199,6 +199,7 @@ export async function createLayout(
       schemaVersion: LAYOUT_SCHEMA_VERSION,
       packages,
       approvedSha256: packages.length > 0 ? sha256 : null,
+      selfDescription,
     }),
   );
   return { id, missingFonts };
@@ -223,11 +224,19 @@ export async function replaceLayoutSource(
   const packages = plain(approval.packages);
   const sha256 = createHash("sha256").update(source).digest("hex");
   const missingFonts = await oneAtATime(id, async () => {
-    const missing = await prepare(id, source, row.art, approval.packages);
+    const { missingFonts: missing, selfDescription } = await prepare(id, source, row.art, approval.packages);
     await withActor(actor, (tx) =>
       tx
         .update(schema.belegLayouts)
-        .set({ source, sha256, packages, approvedSha256: packages.length > 0 ? sha256 : null, schemaVersion: LAYOUT_SCHEMA_VERSION, updatedAt: new Date() })
+        .set({
+          source,
+          sha256,
+          packages,
+          approvedSha256: packages.length > 0 ? sha256 : null,
+          selfDescription,
+          schemaVersion: LAYOUT_SCHEMA_VERSION,
+          updatedAt: new Date(),
+        })
         .where(eq(schema.belegLayouts.id, id)),
     );
     return missing;
@@ -236,11 +245,11 @@ export async function replaceLayoutSource(
 }
 
 /** Lädt die schon freigegebenen Pakete neu, etwa nach einem Restore ohne Cache; nur auf Klick, nie von selbst */
-export function reloadPackages(id: string, deps: LayoutDeps = {}): Promise<void> {
-  return oneAtATime(id, () => reload(id, deps));
+export function reloadPackages(actor: string, id: string, deps: LayoutDeps = {}): Promise<void> {
+  return oneAtATime(id, () => reload(actor, id, deps));
 }
 
-async function reload(id: string, { fetch = universeFetcher(env().LAYOUTS_PACKAGES_URL) }: LayoutDeps): Promise<void> {
+async function reload(actor: string, id: string, { fetch = universeFetcher(env().LAYOUTS_PACKAGES_URL) }: LayoutDeps): Promise<void> {
   const [row] = await db.select().from(schema.belegLayouts).where(eq(schema.belegLayouts.id, id));
   if (!row) throw new LayoutError("Das Layout gibt es nicht mehr.");
   if (row.packages.length === 0 || row.approvedSha256 !== row.sha256) throw new LayoutError("Dieses Layout hat keine freigegebenen Pakete.");
@@ -249,7 +258,10 @@ async function reload(id: string, { fetch = universeFetcher(env().LAYOUTS_PACKAG
   if (!samePackages(packages.map(packageSpec), row.packages.map(packageSpec))) {
     throw new LayoutError("Die Pakete des Layouts haben sich geändert. Lade das Layout neu hoch, um sie freizugeben.");
   }
-  await prepare(id, row.source, row.art, packages);
+  const { selfDescription } = await prepare(id, row.source, row.art, packages);
+  // Nach einem Umzug kennt Haben die Angabe des Layouts erst jetzt (insertImportedLayout); sonst ist sie gleich geblieben
+  if (row.selfDescription || !selfDescription) return;
+  await withActor(actor, (tx) => tx.update(schema.belegLayouts).set({ selfDescription }).where(eq(schema.belegLayouts.id, id)));
 }
 
 /**
@@ -325,76 +337,4 @@ async function zuordnen(actor: string, types: readonly LayoutDocumentType[], ref
       .values({ name: "Standard", isDefault: true, settings: { ...current, layouts: { ...current.layouts, ...neu } } })
       .onConflictDoUpdate({ target: profiles.isDefault, targetWhere: sql`${profiles.isDefault}`, set: { settings, updatedAt: new Date() } });
   });
-}
-
-export class LayoutRenderError extends LayoutError {}
-
-/** Das eigene Layout, das im Markenprofil für die Belegart gilt; null = eingebaut */
-export async function customLayoutFor(type: LayoutDocumentType, profil?: string | null, q: Db | Tx = db) {
-  const ref = (await loadDesign(q, profil)).layouts[type];
-  if (ref.kind !== "eigen") return null;
-  const [row] = await q.select().from(schema.belegLayouts).where(eq(schema.belegLayouts.id, ref.id));
-  if (!row) throw new LayoutRenderError("Das zugeordnete Layout gibt es nicht mehr. Bitte unter Einstellungen › Beleggestaltung ein anderes wählen.");
-  return row;
-}
-
-/**
- * Briefkopf mit dem eingebauten Layout der Belegart und seinen Optionen (layout-katalog.ts in packages/core); bei einem
- * eigenen Layout unverändert. Die Vorlage, Vorgaben für Schrift und Farbe und die Stelle des Logos folgen daraus.
- */
-export async function mitEingebautemLayout(
-  type: LayoutDocumentType,
-  letterhead: Letterhead,
-  /** Ungespeicherte Wahl aus der Vorschau, vor der gespeicherten */
-  entwurf?: Record<string, Record<string, string>>,
-  q: Db | Tx = db,
-): Promise<Letterhead> {
-  const design = await loadDesign(q, letterhead.profil);
-  const ref = design.layouts[type];
-  if (ref.kind !== "eingebaut") return letterhead;
-  return { ...letterhead, layout: { id: ref.id, optionen: entwurf?.[ref.id] ?? design.layoutOptions[ref.id] ?? {} } };
-}
-
-/**
- * Erzeugt ein PDF mit dem Layout der Belegart. build ist der Aufruf aus @haben/dokumente (etwa buildEInvoice); bei einem
- * eigenen Layout ruft es ihn zweimal: Im ersten Aufruf fängt pdfFrom die fertigen Daten der Vorlage ab und bricht ab,
- * bevor eine Vorlage gesetzt oder das XML erzeugt ist (#609); der zweite bekommt das PDF aus dem Render-Prozess.
- */
-export async function withCustomLayout<T>(type: LayoutDocumentType, letterhead: Letterhead, build: (letterhead: Letterhead) => T, q: Db | Tx = db): Promise<T> {
-  const layout = await customLayoutFor(type, letterhead.profil, q);
-  if (!layout) {
-    const mitLayout = await mitEingebautemLayout(type, letterhead, undefined, q);
-    const stub = testStubPdf();
-    return mitBriefpapier(await build(stub && !mitLayout.pdfFrom ? { ...mitLayout, pdfFrom: () => stub } : mitLayout), mitLayout);
-  }
-  // Kennt das Layout die Stelle der Pflichtangaben nicht, bekommt es sie nur über legal (#1651)
-  const eigener = { ...letterhead, legalFieldOnly: !kenntPflichtangabenFelder(layout.source) };
-  let request: PdfRequest | undefined;
-  const abgefangen = new Error("Daten für das eigene Layout abgefangen");
-  try {
-    // Ohne Aufruf von pdfFrom setzt build keine Belegvorlage; dann gilt sein Ergebnis
-    return await build({
-      ...eigener,
-      pdfFrom: (captured) => {
-        request = captured;
-        throw abgefangen;
-      },
-    });
-  } catch (error) {
-    if (error !== abgefangen || !request) throw error;
-  }
-  const { data, date, bilder } = request;
-  let pdf: Uint8Array;
-  try {
-    const renderer = await rendererFor(layout);
-    pdf = await renderer.renderPdf(
-      await customLayoutJob(layout, dataForVersion(layout.schemaVersion, data), { ...eigener, ...(bilder ? { bilder } : {}) }, await fontsForRender(q)),
-      date,
-    );
-  } catch (error) {
-    throw new LayoutRenderError(
-      `Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}. Bitte unter Einstellungen › Beleggestaltung ein anderes wählen.`,
-    );
-  }
-  return mitBriefpapier(await build({ ...eigener, pdfFrom: () => pdf }), eigener);
 }

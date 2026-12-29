@@ -6,7 +6,7 @@ vi.mock("../../db/index.ts", () => ({ db: {}, schema: {} }));
 
 /*
  * Vorgaben für den Privatanteil in den Firmendaten (#2623): Haben nimmt höchstens zwei Nachkommastellen an und rundet
- * nicht selbst — die Zusage aus docs/einrichtung.md gilt auch für den Weg über die API, nicht nur fürs Formular.
+ * nicht selbst — die Zusage aus docs/einrichtung-vorgaben.md gilt auch für den Weg über die API, nicht nur fürs Formular.
  */
 describe("Privatanteil-Vorgaben der Firmendaten (#2623)", () => {
   const vorgaben = companySchema.shape.privateShares;

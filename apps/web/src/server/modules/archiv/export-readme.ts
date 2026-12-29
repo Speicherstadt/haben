@@ -5,6 +5,9 @@ import type { schema } from "../../db/index.ts";
 
 export const HABEN_VERSION: string = pkg.version;
 
+/** Für wen das Archiv entsteht; der Steuerberatung fehlen Werte im Änderungsprotokoll (export-audit.ts) */
+export type ArchivLeser = "inhaber" | "steuerberatung";
+
 /** Abschnitt der Ordnerliste zu kasse/ */
 const KASSE = `kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahres mit fortlaufender
                          Nummer, Anfangsbestand und Bestand nach jeder Zeile; bei
@@ -27,9 +30,21 @@ const FAHRTENBUCH = `fahrtenbuch/<Fahrzeug>.csv
                          Stornos und Kilometern ohne Aufzeichnung.
 fahrtenbuch/<Fahrzeug>.pdf
                          Dasselbe Fahrtenbuch als Bericht mit den Kilometern je Art
-                         und dem betrieblichen Anteil.`;
+                         und dem betrieblichen Anteil.
+fahrtenbuch/privatanteil.csv
+                         Nur wenn vorhanden: gebuchte Privatanteile laut Fahrtenbuch
+                         mit Kilometern, Kosten und Beträgen, auch Stornos.`;
 
-export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined): string {
+const OHNE_WERTE = `Dieses Archiv ist mit dem Zugang der Steuerberatung geladen: Alte und neue
+Werte stehen in audit.csv nur bei Buchhaltung und Stammdaten, also festgeschriebenen
+Rechnungen, Belegen, Buchungen, Bank, Kasse, Umsatzsteuer, Anlagen, Kontakten und
+Firmendaten. Bei allem anderen steht dort nur, dass sich etwas geändert hat.
+Die Spalten Vorgänger-Hash und Hash sind leer, und der Prüfwert fehlt in
+protokoll/pruefwert.txt und in der Verfahrensdokumentation.
+Für eine Prüfung (Z3) lädt der Inhaber das Archiv.
+`;
+
+export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined, leser: ArchivLeser = "inhaber"): string {
   const created = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Berlin" }).format(now);
   return `Haben – Jahresarchiv ${year}
 ${"=".repeat(21 + String(year).length)}
@@ -60,7 +75,8 @@ rechnungen/verrechnungen.csv
                          mit Datum, Betrag und Grund; aufgehobene als Gegenzeile.
 angebote/                Nur wenn vorhanden: festgeschriebene Angebote des Jahres als PDF,
                          angebote.csv mit Antwort des Kunden und daraus entstandener
-                         Rechnung. Nur wenn vorhanden: zusätzliche Anhänge der Angebote
+                         Rechnung. Netto, USt und Brutto ohne laufende Positionen,
+                         deren Beträge im PDF stehen. Nur wenn vorhanden: zusätzliche Anhänge der Angebote
                          unter anhaenge/, Name: Nummer_Dateiname, mit anhaenge.csv.
 auftragsbestaetigungen/  Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als
                          gespeichertes PDF; auftragsbestaetigungen.csv mit Beträgen,
@@ -114,8 +130,9 @@ bank/belege/<Zuordnungs-ID>/ Externe PDFs zu steuerfreien Direktbuchungen im Zah
 bank/verrechnungen.csv   Nur bei Verrechnungen (etwa Kartenprüfung und Rückbuchung).
                          Mit Notiz, ohne Buchung. Aufhebungen stehen als Gegenzeile.
 bank/ausbuchungen.csv    Nur wenn vorhanden: ausgebuchte Reste von Rechnungen und Belegen
-                         (Skonto, Forderungsausfall); aufgehobene als Gegenzeile; bei
-                         Skonto zu einer Bareinnahme die Nummer im Kassenbuch.
+                         (Skonto, Forderungsausfall, Nachlass eines Dritten,
+                         Kursdifferenz); aufgehobene als Gegenzeile; bei Skonto zu einer Bareinnahme
+                         die Nummer im Kassenbuch.
 bank/importe.csv         Importierte Kontoauszugsdateien und Kontoabrufe mit SHA-256,
                          Zeitraum, Salden und Hinweisen; abgelehnte Abrufe ohne Zeitraum
                          nach dem Tag des Abrufs; ein Abruf, der einen Umsatz des Jahres
@@ -191,16 +208,26 @@ stammdaten/kostenstellen.csv
                            Gegenbeleg-ID): am Tag der Verrechnung wie eine Zahlung
                            auf beide Belege, dem Betrieb der KOST1 des jeweiligen
                            Belegs, bei mehreren anteilig. Die Beleg-ID ist im Journal
-                           die Quell-ID des Belegs. Verbraucht ein Beleg eine
-                           Aufladung, zählt er ebenso nach seiner KOST1; der Aufwand
-                           der Aufladung, den die Verrechnung zurückgibt, trägt keine
-                           KOST1 und zählt zum Betrieb für Buchungen ohne KOST1.
+                           die Quell-ID des Belegs. Die KOST1 steht im Journal des
+                           Jahres, in dem Haben den Beleg gebucht hat. Das kann vor
+                           dem Belegjahr liegen.
+                           Die Gegenzeile („Hebt auf“) wirkt mit umgekehrtem Vorzeichen
+                           am Tag der Aufhebung.
+                           Bucht die Verrechnung Vorsteuer vom Zwischenkonto um,
+                           tragen die Steuerzeilen die KOST1 des Belegs. Die Umbuchung
+                           zählt nicht noch einmal als Ausgabe.
+                           Verbraucht ein Beleg eine Aufladung, zählt er ebenso nach
+                           seiner KOST1. Der Aufwand der Aufladung, den die Verrechnung
+                           zurückgibt, trägt keine KOST1 und zählt zum Betrieb für
+                           Buchungen ohne KOST1.
                          - Verrechnungen einer Rechnung mit ihrer Korrektur
                            (rechnungen/verrechnungen.csv, ebenfalls Quelle
-                           „Verrechnung“, aber ohne Spalte für die Quell-ID): keine
-                           Zahlung; spätere Zahlungen auf die Rechnung verteilt Haben
-                           über den Rest, der nach der Korrektur bleibt, nicht über
-                           alle Zeilen der Rechnung.
+                           „Verrechnung“, aber ohne Spalte für die Quell-ID):
+                           Es fließt kein Geld. Bei Skonto oder Forderungsausfall
+                           kann die Verrechnung die Zuordnung von Entgelt und
+                           Umsatzsteuer je Betrieb berichtigen. Spätere Zahlungen
+                           auf die Rechnung verteilt Haben über den Rest, der nach
+                           der Korrektur bleibt.
                          - Gewerbesteuer mit Zinsen und Zuschlägen: dem Betrieb mit
                            Einkunftsart „gewerbe“ in stammdaten/firma.json (betriebe),
                            wenn es genau einen gibt.
@@ -263,14 +290,14 @@ Hochladen berechnet und müssen zu den Dateien passen.
 
 Jeder Eintrag im Audit-Log ist mit seinem Vorgänger verkettet: Hash = SHA-256 aus
 Vorgänger-Hash und Inhalt. Festgeschriebene Buchungen, Rechnungen, Belege,
-Voranmeldungen und die Zeilen von Kassenbuch, Fahrtenbuch, Zuordnungen,
+Voranmeldungen und die Zeilen von Kassenbuch, Fahrtenbuch samt Privatanteil, Zuordnungen,
 Pauschalen und AfA tragen ein Siegel über ihren Inhalt, das selbst im Protokoll steht.
 Geprüft wird beides in Haben (Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen).
 Den Prüfwert aus protokoll/pruefwert.txt außerhalb des Servers aufbewahren: Er zeigt
 später, ob das Protokoll bis zu diesem Eintrag nachträglich verändert wurde. Die Kette
 verhindert keine Änderung, sie macht sie sichtbar. Geheimnisse (Zugangsdaten) sind
 in audit.csv entfernt; den Hash eines Eintrags nachrechnen kann daher nur Haben.
-
+${leser === "steuerberatung" ? OHNE_WERTE : ""}
 
 PRÜFSUMMEN PRÜFEN
 

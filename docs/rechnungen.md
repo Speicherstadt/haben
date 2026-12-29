@@ -1,15 +1,12 @@
 ---
 title: "E-Rechnung schreiben: ZUGFeRD und XRechnung"
 description: >-
-  Ausgangsrechnungen als E-Rechnung schreiben: ZUGFeRD (PDF/A-3, EN 16931) oder XRechnung 3.0 in
-  CII oder UBL, festgeschrieben und versiegelt, per Mail versendet.
+  Ausgangsrechnungen als E-Rechnung schreiben: ZUGFeRD (PDF/A-3, EN 16931) oder XRechnung 3.0 in CII oder UBL, festgeschrieben und versiegelt.
 ---
 
 # Rechnungen und E-Rechnung
 
-Haben schreibt Ausgangsrechnungen als E-Rechnung: ZUGFeRD (PDF/A-3 mit eingebettetem XML, Profil EN 16931) oder XRechnung 3.0 in CII- oder UBL-Syntax. Eine Rechnung ist zuerst ein Entwurf, den du beliebig ändern kannst. Mit dem Festschreiben bekommt sie ihre Nummer, PDF und XML werden erzeugt, sie wird gebucht und ist danach unveränderlich. Haben prüft seine E-Rechnungen mit dem offiziellen KoSIT-Validator.
-
-<a id="zahlung-und-mahnung"></a><a id="fälligkeit"></a><a id="skonto"></a><a id="girocode"></a><a id="lastschrift"></a><a id="sammeldatei-für-die-bank"></a><a id="mahnwesen"></a><a id="kontakte"></a><a id="ansprechpartner"></a><a id="rechnungen-und-belege-am-kontakt"></a><a id="sepa-lastschriftmandate"></a>Weitere Seiten zu Rechnungen: [Zahlung und Mahnung](rechnungen-zahlung.md) (Fälligkeit, Skonto, GiroCode, Lastschrift, Ratenzahlung, Mahnwesen), [Artikel, Einheiten und Textbausteine](rechnungen-texte.md), [Umsatzsteuer und Buchung](rechnungen-umsatzsteuer.md), [Stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md); Kunden und Ansprechpartner unter [Kontakte](kontakte.md).
+Haben schreibt Ausgangsrechnungen als E-Rechnung. Eine Rechnung ist zuerst ein Entwurf, den du beliebig ändern kannst; mit dem [Festschreiben](rechnungen-festschreiben.md) bekommt sie ihre Nummer und ist danach unveränderlich.
 
 <img src="screenshot-rechnung.png" alt="Rechnungseditor mit Kunde, Leistungszeitraum, Positionen und Live-Vorschau der Rechnung rechts daneben" width="900">
 
@@ -17,158 +14,68 @@ Haben schreibt Ausgangsrechnungen als E-Rechnung: ZUGFeRD (PDF/A-3 mit eingebett
 
 Bevor du die erste Rechnung festschreibst, brauchst du:
 
-- **Firmendaten** unter Einstellungen: Firmenname, Anschrift, E-Mail-Adresse, IBAN und Steuernummer oder USt-IdNr. Fehlt etwas, zeigt der Editor oben „Vor dem Festschreiben: …“ mit einem Link „Firmendaten ergänzen“. Siehe [Erste Schritte](einrichtung.md).
+- **Firmendaten** unter Einstellungen: Firmenname, Anschrift, E-Mail-Adresse, IBAN und Steuernummer oder USt-IdNr. Fehlt etwas, zeigt der Editor oben „Vor dem Festschreiben: …“ mit einem Link „Firmendaten ergänzen“. Siehe [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 - **Einen Kontakt** für den Kunden (siehe [Kontakte](kontakte.md)).
 - Für XRechnung zusätzlich eine **Telefonnummer** in den Firmendaten und beim Kunden eine **E-Mail-Adresse** oder **Leitweg-ID**; die Leitweg-ID steht im Kontakt unter **Weitere Angaben**.
 
+Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung-fragen.md#bereiche-ausblenden) ein.
+
 ## So gehst du vor
 
-Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) ein.
-
 1. Unter **Rechnungen** auf **Neue Rechnung** klicken.
-2. **Kunde** wählen, nach Name, Kundennummer oder Ort suchen. Fehlt er, legst du ihn unten in der Liste mit **Neuen Kunden anlegen** an, ohne den Entwurf zu verlassen. Format, Zahlungsziel und Skonto kommen vom Kontakt, soweit dort eingetragen; hat er eine Leitweg-ID und kein Standardformat, stellt Haben auf XRechnung 3.0 (CII) um. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) steht darunter **Markenprofil**, vorbelegt mit dem Profil des Kunden.
-3. **Rechnungsdatum** eintragen, optional **Leistung von** und **Leistung bis**. Sind beide leer, gilt das Rechnungsdatum als Leistungsdatum. Bei einer Zahlung vor der Leistung zählt der eingetragene Tag, siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen).
-4. [Positionen](#positionen) erfassen. **Position hinzufügen** übernimmt Einheit und Steuersatz der letzten Zeile. Rechts über den Positionen wählst du **Netto** oder **Brutto** (siehe [Netto- oder Bruttopreise](#nettopreise-oder-bruttopreise)); Vorgabe ist netto. Unter den Positionen fügen **Überschrift**, **Textzeile**, **Zwischensumme** und **Gesamtrabatt** die [Gliederung](#überschriften-textzeilen-zwischensummen-und-paketpreise) und den [Gesamtrabatt](#rabatte) an. Darunter stehen die Summen wie auf dem Blatt: Summe netto, Umsatzsteuer je Satz und Gesamtbetrag.
-5. Optional **Kopftext hinzufügen** über den Positionen und **Fußtext hinzufügen** unter den Summen (je bis 2000 Zeichen). Ein [Standard-Text](rechnungen-texte.md#standard-je-belegart) steht schon da; **Textbaustein einfügen** übernimmt einen gespeicherten Text.
-6. Was eine Vorgabe hat, steht unter den Positionen eingeklappt; die Überschrift nennt, was gesetzt ist, etwa „Überweisung, 14 Tage, fällig 28.12.2026“:
-   - **Zahlung:** **Zahlungsziel in Tagen** (ganze Tage von 0 bis 120, [vom Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden) oder aus den Firmendaten) mit der [Fälligkeit](rechnungen-zahlung.md#fälligkeit), Zahlungsart, [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) und [Skonto](rechnungen-zahlung.md#skonto). Bei ungültigem Zahlungsziel bleibt die Fälligkeit auch in der Blattvorschau leer, bis du den Wert korrigierst.
-   - **Steuer und Währung:** die [Umsatzsteuer](rechnungen-umsatzsteuer.md), im Normalfall „Regulär“, die **Währung** ([Fremdwährung](#rechnungen-in-fremdwährung)), der [Aufbewahrungshinweis](rechnungen-umsatzsteuer.md#aufbewahrungshinweis-bei-grundstücksleistungen) für private Grundstücksleistungen und die Kosten nach [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg).
-   - **Bestellung und Lieferung:** **Bestellnummer**, **Eigene Auftragsnummer**, **Lieferscheinnummer** ([Bestellnummer, Auftrag und Lieferschein](#bestellnummer-auftrag-und-lieferschein)) und eine abweichende [Lieferanschrift](#lieferanschrift).
-   - **Rechnungsart, E-Rechnung und Sprache:** **Rechnungsart** ([Abschlags- und Schlussrechnung](#abschlags--und-schlussrechnung)), **E-Rechnungsformat** ([Format wählen](#format-wählen)), [Anhänge in die E-Rechnung](#anhänge-in-der-e-rechnung) und **Sprache** ([Rechnungen auf Englisch](#rechnungen-auf-englisch)).
-   - Ein Fehler an einem Feld darin, auch einer vom Server, klappt den Abschnitt auf und setzt den Fokus dorthin.
-7. **Speichern** oder direkt **Festschreiben**. Der Dialog nennt Nummer, Kunde und Betrag; erst **Festschreiben** dort führt es aus. Liegt das Rechnungsdatum vor dem der letzten Rechnung im Nummernkreis, weist er darauf hin.
+2. [**Kunde** wählen](#kunde) und [Datum und Leistungszeitraum](#datum-und-leistungszeitraum) eintragen.
+3. [Positionen](#positionen) erfassen.
+4. Bei Bedarf [Texte](#kopf--und-fußtext) und die [weiteren Angaben](#weitere-angaben) ergänzen.
+5. **Speichern** oder direkt [**Festschreiben**](rechnungen-festschreiben.md).
+
+> [!WARNING]
+> Eine festgeschriebene Rechnung kannst du nicht mehr ändern oder löschen, nur noch [stornieren oder korrigieren](rechnungen-korrigieren.md). Prüfe vorher die [Vorschau](rechnungen-entwurf.md#vorschau).
 
 Die Überschrift im Editor nennt die voraussichtliche Nummer; vergeben wird sie erst beim Festschreiben. Einen Entwurf, den du nicht mehr brauchst, entfernst du im Menü **⋯** mit **Entwurf löschen**, am Laptop rechts neben **Festschreiben**, am Handy in der Leiste unten.
 
-### Ungespeicherte Änderungen
+### Kunde
 
-Verlässt du den Editor oder ein Formular wie den [Kontakt](kontakte.md) mit Änderungen, die noch nicht gespeichert sind, fragt Haben in einem Dialog nach, ob sie wegsollen: über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche. **Ohne Speichern verlassen** verwirft sie, **Abbrechen** lässt dich mit allen Eingaben auf der Seite. Beim Schließen oder Neuladen des Tabs fragt der Browser. Ein neuer Entwurf, in den du noch nichts eingetragen hast, fragt nicht; nach dem Speichern auch nicht.
+Suche nach Name, Kundennummer oder Ort. Fehlt er, legst du ihn unten in der Liste mit **Neuen Kunden anlegen** an, ohne den Entwurf zu verlassen.
 
-### Vorschau
+Format, Zahlungsziel und Skonto kommen vom Kontakt, soweit dort eingetragen; hat er eine Leitweg-ID und kein Standardformat, stellt Haben auf XRechnung 3.0 (CII) um. Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) steht darunter **Markenprofil**, vorbelegt mit dem Profil des Kunden.
 
-**Vorschau** im Kopf des Editors zeigt die Rechnung so, wie sie gerade im Formular steht, aus derselben Vorlage wie das PDF, mit dem Layout der Belegart ([eigene Layouts](belegvorlagen.md#hochladen-und-zuordnen)). Statt der QR-Codes stehen Platzhalter, damit niemand eine Vorschau bezahlt. **Schließen** oder Esc bringt dich an dieselbe Stelle im Formular zurück.
+### Datum und Leistungszeitraum
 
-- Ist das Fenster breit genug, heftet **Neben Formular anheften** im Menü neben **Vorschau** sie rechts an; **Ausblenden** gibt dem Formular die volle Breite zurück. Am Griff dazwischen ziehst du sie breiter oder schmaler, ein Doppelklick darauf stellt die Breite ab Werk wieder her. Haben merkt sich Wahl und Breite in diesem Browser.
-- Setzt dein Server das Blatt langsam, erscheint **Aktualisieren**, und das Blatt wird nur auf Klick neu gesetzt.
-- **Gestaltung** (Zahnrad) zeigt Layout, Farbe, Schrift, Logo und weitere Optionen neben dem Blatt. Gespeichert wird erst mit **Gestaltung speichern**; schließt du die Vorschau vorher, gehen die Änderungen verloren. Die Gestaltung gilt dann für alles, was ab jetzt erzeugt wird, festgeschriebene PDFs bleiben. Dasselbe stellst du unter [Einstellungen › Beleggestaltung](beleggestaltung.md#logo-und-blatt) ein.
-
-### Entwurf als PDF
-
-**Entwurf als PDF herunterladen** im Menü **⋯** lädt den Entwurf als PDF herunter, etwa zur Prüfung durch die Steuerberatung, sobald ein Kunde gewählt ist. Es entsteht aus derselben Vorlage wie das endgültige PDF.
-
-- Auf jeder Seite steht groß **ENTWURF** (englisch **DRAFT**), im Kopf statt der Nummer „ENTWURF“, statt [GiroCode](rechnungen-zahlung.md#girocode) und [Zahlungslink](rechnungen-zahlung.md#zahlungslink) je ein Platzhalter.
-- Hast du seit dem Speichern etwas geändert, heißt der Eintrag **Speichern und PDF herunterladen**.
-- Der Download vergibt keine Nummer, bucht und versendet nichts und bettet kein XML ein.
-
-Das Entwurfs-PDF laden der Inhaber und der Zugang [Angebote und Rechnungen](steuerberatung.md#angebote-und-rechnungen) (Kunden-IBAN gekürzt); die [Steuerberatung](steuerberatung.md) sieht keine Entwürfe.
-
-### Bestellnummer, Auftrag und Lieferschein
-
-Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Rechnungen ohne sie zurück; ihre Software sucht sie in einem eigenen Feld der E-Rechnung, nicht im Freitext. Dafür gibt es drei Felder, jedes optional und bis 100 Zeichen:
-
-| Feld | Im PDF (Kopfblock) |
-| --- | --- |
-| Bestellnummer | Ihre Bestellung (Your order) |
-| Eigene Auftragsnummer | Unser Auftrag (Our order) |
-| Lieferscheinnummer | Lieferschein (Delivery note) |
-
-- Die Nummern gehören hierher, nicht in den Kopftext: Der Kopftext steht in der E-Rechnung nur als Freitext, den keine Software auswertet.
-- Storno und Korrektur übernehmen die Nummern. Eine Rechnung aus einem Angebot übernimmt Bestell- und Lieferscheinnummer und als eigene Auftragsnummer die des Angebots oder die Angebotsnummer.
-- Eine [Rechnung aus mehreren Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen) nennt jeden an seinen Positionen; das Feld Lieferscheinnummer bleibt leer, weil die E-Rechnung dort nur eine Nummer vorsieht (BT-16).
-- Der [Lieferschein](angebote.md#lieferscheine) zur Rechnung zeigt Bestell- und Auftragsnummer.
-
-### Lieferanschrift
-
-Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager oder eine Baustelle, wählst du unter **Bestellung und Lieferung** die **Lieferanschrift**:
-
-- **Gespeicherte Anschrift:** eine der [Lieferanschriften am Kontakt](kontakte.md#lieferanschriften); eine Vorgabe dort steht beim Wählen des Kunden schon drin.
-- **Abweichende Lieferanschrift:** Empfänger, Straße, PLZ, Ort und Land.
-
-Der Beleg speichert die Lieferanschrift als Kopie und zeigt sie im PDF und in der E-Rechnung. Die Umsatzsteuer richtet sich weiter nach dem Kunden; liegt die Lieferanschrift in einem anderen Land, zeigt der Editor einen Hinweis, und du prüfst die gewählte Umsatzsteuer. Storno, Korrektur, Rechnung aus einem Angebot und Lieferschein übernehmen sie.
+**Rechnungsdatum** eintragen, optional **Leistung von** und **Leistung bis**. Sind beide leer, gilt das Rechnungsdatum als Leistungsdatum. Bei einer Zahlung vor der Leistung zählt der eingetragene Tag, siehe [Vorauszahlung](rechnungen-abschlaege.md#vorauszahlung-auf-normale-rechnungen).
 
 ### Positionen
 
-Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, öffne unter den Positionen **Kostenstellen**. Wähle KOST1, KOST2 oder beide als Vorbelegung für neue Positionen. Hat das [Markenprofil](beleggestaltung.md#umsatz-je-marke) Kostenstellen, sind sie schon vorbelegt. Mit **Positionen ohne Zuordnung vorbelegen** übernimmst du die Vorgabe auch in bestehende freie Felder. Je Position kannst du die Zuordnung ändern oder auf **Ohne Kostenstelle** setzen. Bereits zugeordnete archivierte Kostenstellen bleiben erhalten. Nur aktive Kostenstellen werden vorbelegt.
+**Position hinzufügen** übernimmt Einheit und Steuersatz der letzten Zeile. Rechts über den Positionen wählst du **Netto** oder **Brutto** (siehe [Netto- oder Bruttopreise](rechnungen-gliederung.md#nettopreise-oder-bruttopreise)); Vorgabe ist netto.
 
-Die Zuordnung steht im Journal und im DATEV-Buchungsstapel. Bei Anzahlungsanforderungen erfolgt sie an der Schlussleistung. Beim [Rechnungsaustausch](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) bleiben die ursprünglichen Kostenstellen fest. Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös zum Festschreiben eine KOST1 mit Sphäre, Anzahlungen erst an der Schlussrechnung.
+Unter den Positionen fügen **Überschrift**, **Textzeile**, **Zwischensumme** und **Gesamtrabatt** die [Gliederung](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise) und den [Gesamtrabatt](rechnungen-gliederung.md#rabatte) an. Darunter stehen die Summen wie auf dem Blatt: Summe netto, Umsatzsteuer je Satz und Gesamtbetrag.
 
-Hast du [eigene Erlöskonten](buchhaltung.md#eigene-erlöskonten) angelegt, wählst du unter **Erlöskonten** je Position das Konto, auf das ihr Erlös gebucht wird.
+### Kopf- und Fußtext
 
-| Feld | Werte |
-| --- | --- |
-| Bezeichnung | Name der Position, eine Zeile, z. B. `Beratung Softwarearchitektur`. Pflicht. |
-| Beschreibung | Über **Beschreibung ergänzen**: mehrzeiliger Text zur Position, bis 2000 Zeichen, im PDF kleiner unter der Bezeichnung. |
-| Art.-Nr. | Optional, bis 50 Zeichen, kommt aus dem [Artikelkatalog](rechnungen-texte.md#artikelkatalog) mit. Im PDF als eigene Spalte, wenn eine Position eine Nummer hat; der Schalter **Artikelnummer** unter [Gestaltung](beleggestaltung.md#logo-und-blatt) blendet sie aus. |
-| Menge | Bis zu drei Nachkommastellen, z. B. `0,5` oder `152`. Größer als null. |
-| Einheit | `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-texte.md#eigene-einheiten) |
-| Einzelpreis | z. B. `95,00`. Auch `0,00` geht, etwa für eine kostenlose Lieferung; der Editor weist darauf hin, falls der Preis vergessen ist. Für einen Nachlass nimm den [Rabatt](#rabatte). |
-| Rabatt | Optional, als Prozent (`5 %`) oder Betrag (`30`). |
-| Steuersatz | 19 %, 7 % oder 0 % |
-| Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**; bei **Teils Arbeit** mit dem Anteil in Prozent oder als Betrag, siehe [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg). |
+Optional **Kopftext hinzufügen** über den Positionen und **Fußtext hinzufügen** unter den Summen (je bis 2000 Zeichen). Ein [Standard-Text](rechnungen-texte.md#standard-je-belegart) steht schon da; **Textbaustein einfügen** übernimmt einen gespeicherten Text.
 
-Der Zeilenbetrag ist Menge mal Einzelpreis, kaufmännisch auf Cent gerundet. Er steht schon, solange die Bezeichnung fehlt, aber blass: Erst eine vollständige Position zählt zur Summe. Die Umsatzsteuer rechnet Haben nach EN 16931 je Steuersatz auf die Summe der Zeilen, nicht je Zeile.
+## Weitere Angaben
 
-Über jeder Position steht eine Linie mit ihrer Nummer. Die Reihenfolge änderst du am Griff davor: ziehen oder anklicken und **Nach oben** bzw. **Nach unten** wählen. Am Ende der Linie stehen das Menü `⋯` und der Mülleimer.
+Was eine Vorgabe hat, steht unter den Positionen eingeklappt; die Überschrift nennt, was gesetzt ist, etwa „Überweisung, 14 Tage, fällig 28.12.2026“. Ein Fehler an einem Feld darin, auch einer vom Server, klappt den Abschnitt auf und setzt den Fokus dorthin.
 
-In einer Rechnung, einem Angebot, einer Auftragsbestätigung, einer Vorlage für wiederkehrende Rechnungen und einem Lieferschein ohne Auftragsbestätigung kopierst du eine Position über **⋯ → Duplizieren**. Die Kopie lässt sich getrennt bearbeiten. Alternativen bleiben bei ihrer Hauptposition. Endet die ursprüngliche Position mit einer Zwischensumme, steht die Kopie dahinter.
+### Zahlung
 
-### Kaution
+**Zahlungsziel in Tagen** (ganze Tage von 0 bis 120, [vom Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden) oder aus den Firmendaten) mit der [Fälligkeit](rechnungen-zahlung.md#fälligkeit), Zahlungsart, [Zahlungskonto](rechnungen-zahlungswege.md#zahlungskonto) und [Skonto](rechnungen-zahlung.md#skonto).
 
-Verlangst du neben der Leistung eine Kaution, etwa bei der Vermietung, leg sie als eigene Position an und wähle **⋯ → Als Kaution berechnen**. Sie zählt nur zum Gesamtbetrag: Miete 100,00 € und 19,00 € Umsatzsteuer, dazu 200,00 € Kaution, ergeben 319,00 €. Als Sicherheit ist sie kein Entgelt für die Leistung ([§ 10 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html)). Haben führt sie deshalb als [Verbindlichkeit](buchhaltung-buchungssaetze.md#rechnung-festschreiben), nicht als Umsatz. Pfand für Verpackungen gehört dagegen zum Entgelt ([Abschn. 10.1 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf)).
+Bei ungültigem Zahlungsziel bleibt die Fälligkeit auch in der Blattvorschau leer, bis du den Wert korrigierst.
 
-- Eine Kaution geht nur in normalen Rechnungen in Euro neben einer Leistung mit positivem Betrag, mit Umsatzsteuer „Regulär“, „Kleinunternehmer“ oder einer steuerfreien Leistung im Inland, nicht in Abschlags- und Schlussrechnungen, Angeboten und wiederkehrenden Rechnungen.
-- Auf die Kaution gibt es keinen Rabatt, ein Gesamtrabatt mindert nur die Leistung. Skonto geht mit Kaution nicht: Entferne vorbelegte Stufen; auch **Skonto gewährt** beim [Ausbuchen](rechnungen-korrigieren.md#ausbuchen) lehnt Haben ab.
-- Eine Teilzahlung zählt anteilig für Leistung und Kaution. GmbH und UG führen vor der Leistung nur den gezahlten Teil der Kaution als Verbindlichkeit ([Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung)).
-- Eine Rechnung mit Kaution lässt sich stornieren und neu ausstellen, aber nicht korrigieren.
-- In der E-Rechnung steht die Kaution als Position ohne Umsatzsteuer mit dem Grund „Kaution, kein Entgelt (§ 10 Abs. 1 UStG)“, Kategorie E: Die Kategorie O für nicht steuerbare Beträge darf nach EN 16931 nicht neben anderen stehen (BR-O-11 bis BR-O-14). Die Summe ohne Umsatzsteuer (BT-109) enthält dort die Kaution.
+### Steuer und Währung
 
-**Rückzahlung:** Haben bucht sie noch nicht, auch nicht die Verrechnung mit einem Schaden ([#1664](https://github.com/Speicherstadt/haben/issues/1664)). Den Bankumsatz dazu lässt du im [Bankabgleich](bank.md) offen; die Kaution bleibt so lange als Verbindlichkeit stehen.
+Die [Umsatzsteuer](rechnungen-umsatzsteuer.md), im Normalfall „Regulär“, die **Währung** ([Fremdwährung](rechnungen-ausland.md#rechnungen-in-fremdwährung)), der [Aufbewahrungshinweis](rechnungen-steuerhinweise.md#aufbewahrungshinweis-bei-grundstücksleistungen) für private Grundstücksleistungen und die Kosten nach [§ 35a EStG](rechnungen-steuerhinweise.md#arbeits--maschinen--und-fahrtkosten--35a-estg).
 
-<a id="überschriften-zwischensummen-und-paketpreise"></a>
+### Bestellung und Lieferung
 
-### Überschriften, Textzeilen, Zwischensummen und Paketpreise
+[Referenznummern](rechnungen-angaben.md#referenznummern) wie Bestellung, Vertrag oder Projekt und eine abweichende [Lieferanschrift](rechnungen-angaben.md#lieferanschrift).
 
-**Überschrift**, **Textzeile** und **Zwischensumme** unter den Positionen hängen eine Überschrift mit neuer Position, einen Text bzw. eine Zwischensumme ans Ende. Mitten in der Liste gliedert das Menü `⋯` an jeder Position die Rechnung, etwa für ein Paket, das der Kunde nur zusammen bezahlt:
+### Rechnungsart, E-Rechnung und Sprache
 
-- **Überschrift darüber einfügen:** eine eigene Zeile über der Position, z. B. „Paket Website“. Sie beginnt eine Gruppe; der Griff an der Überschrift verschiebt die ganze Gruppe. Zeigst du auf die Überschrift, umrahmt ein Rahmen, was mitwandert.
-- **Textzeile darunter einfügen:** ein Text zwischen zwei Positionen ohne Nummer, Menge und Preis, z. B. „Lieferung in zwei Teilen“, bis 2000 Zeichen, mit [Formatierung und Listen](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen). Je Position geht einer, eine Zwischensumme steht dahinter. Er gehört zu seiner Position und wandert mit ihr; entfernst du die Position, geht er mit. **Duplizieren** kopiert ihn nicht. Leer gelassen steht keine Zeile auf dem Blatt.
-- **Zwischensumme darunter einfügen:** eine Zeile mit der Summe seit der vorigen Zwischensumme, sonst seit der ersten Position; mit gegliederter Nummerierung (unten) ab der Überschrift der Gruppe.
-- **Preis ausblenden:** Einzelpreis, Betrag und Rabatt der Position bleiben im PDF leer; sie zählt trotzdem in den Summen. Über der Position steht dann „Preis ausgeblendet“.
+**Rechnungsart** ([Abschlags- und Schlussrechnung](rechnungen-abschlaege.md#abschlags--und-schlussrechnung)), **E-Rechnungsformat** ([Format wählen](#format-wählen)), [Anhänge in die E-Rechnung](rechnungen-versenden.md#anhänge-in-der-e-rechnung) und **Sprache** ([Rechnungen auf Englisch](rechnungen-ausland.md#rechnungen-auf-englisch)).
 
-Der Mülleimer an einer Überschrift, Textzeile oder Zwischensumme entfernt sie wieder, die Positionen bleiben.
-
-Mit **Positionen nach Überschriften nummerieren (1, 2.1, 2.2)** zählt Haben gegliedert. Beträge, Umsatzsteuer und Buchung ändern sich durch die Gliederung nicht. Auf dem Lieferschein stehen die Überschriften und Textzeilen, keine Zwischensummen.
-
-In der E-Rechnung fasst Haben Positionen ohne Preis zu einer Pauschale zusammen, das PDF zeigt sie einzeln; das ist zulässig, solange beide dieselben Leistungen und dasselbe Entgelt je Steuersatz nennen ([Abschn. 14c.1 Abs. 4a UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57), [§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Steht eine Position ohne Preis allein in ihrer Pauschale, nennt die E-Rechnung ihren Betrag; das zeigt der Editor an der Position.
-
-Eine Textzeile steht in der E-Rechnung als Hinweis zur Rechnung nach dem Kopftext, mit der Position davor: „Nach Pos. 2: Lieferung in zwei Teilen“. Gehört die Position zu einer Pauschale, steht deren Nummer da, also die ihrer ersten Position. Eine eigene Position kann die Textzeile dort nicht sein, weil die Norm EN 16931 an jeder Position Menge und Preis verlangt ([XRechnung 3.0.2, Regeln BR-22 und BR-26](https://xeinkauf.de/app/uploads/2024/07/XRechnung-v3.0.2.pdf#page=75)).
-
-### Nettopreise oder Bruttopreise
-
-Zwischen Unternehmen sind Nettopreise üblich, das ist die Vorgabe. Wer an Verbraucher verkauft, nennt Endpreise inklusive Umsatzsteuer, z. B. 9,80 € für einen Fotoabzug, die netto oft nicht centgenau zu treffen sind. Mit **Brutto** rechts über den Positionen gibst du die Endpreise direkt ein.
-
-| | Netto (Vorgabe) | Brutto |
-| --- | --- | --- |
-| Einzelpreis | ohne Umsatzsteuer | mit Umsatzsteuer |
-| Berechnung | Summe netto je Steuersatz, Umsatzsteuer darauf | Summe brutto je Steuersatz, Umsatzsteuer daraus herausgerechnet (bei 19 % brutto × 19/119), Netto ist die Differenz |
-| Letzte Spalte in Vorschau und PDF | Netto | Brutto |
-| Summenblock | Summe netto, Umsatzsteuer je Satz, Gesamtbetrag | Gesamtbetrag (inkl. USt), darunter „darin enthalten“ Netto und Umsatzsteuer je Satz |
-
-- Der Gesamtbetrag stimmt auf den Cent mit den Endpreisen überein; die Steuer kann einen Cent von der Summe der einzelnen Zeilen abweichen, wie EN 16931 es vorsieht.
-- Bruttopreise gibt es nur bei „Regulär“.
-- Den Preismodus zu wechseln rechnet die eingegebenen Preise nicht um.
-- Storno, Korrektur, Rechnungen aus Angebot oder Vorlage und Schlussrechnungen aus einer Abschlagsrechnung übernehmen den Preismodus.
-- Die E-Rechnung enthält immer Nettobeträge; Haben verteilt das Netto so auf die Positionen, dass ihre Summe genau stimmt.
-
-### Artikel, Einheiten und Textbausteine
-
-<a id="artikelkatalog"></a><a id="eigene-einheiten"></a><a id="fett-kursiv-unterstrichen-und-listen"></a><a id="textbausteine"></a><a id="standard-je-belegart"></a><a id="platzhalter-in-einleitung-und-hinweis"></a>Artikelkatalog, eigene Einheiten, Formatierung, Textbausteine und Platzhalter stehen unter [Artikel, Einheiten und Textbausteine](rechnungen-texte.md).
-
-### Umsatzsteuer auf der Rechnung
-
-<a id="verkauf-aus-dem-anlagevermögen"></a><a id="buchungen"></a><a id="aufbewahrungshinweis-bei-grundstücksleistungen"></a><a id="arbeits--maschinen--und-fahrtkosten--35a-estg"></a>Welche Umsatzsteuer du wählst, was dann auf der Rechnung steht (auch Aufbewahrungshinweis und § 35a EStG) und wie Haben bucht, steht unter [Umsatzsteuer und Buchung von Rechnungen](rechnungen-umsatzsteuer.md).
-
-### Format wählen
+## Format wählen
 
 | Auswahl im Editor | Was entsteht |
 | --- | --- |
@@ -178,529 +85,56 @@ Zwischen Unternehmen sind Nettopreise üblich, das ist die Vorgabe. Wer an Verbr
 
 Haben schlägt das Format so vor: Standardformat des Kontakts, sonst XRechnung (CII) bei vorhandener Leitweg-ID, sonst das Standardformat aus den Einstellungen. Als Rat: ZUGFeRD passt für die meisten Kunden, XRechnung nur, wenn der Kunde sie verlangt; im Zweifel CII.
 
-### Was vor dem Festschreiben geprüft wird
+Haben prüft seine E-Rechnungen mit dem offiziellen KoSIT-Validator.
 
-Der Editor listet auf, was noch fehlt:
+## Wobei brauchst du Hilfe?
 
-- Firmendaten: Name, Anschrift, E-Mail-Adresse, IBAN, Steuernummer oder USt-IdNr. Ein [Angebot](angebote.md#angebot-ohne-eigene-ust-idnr) geht auch ohne die Nummern.
-- Kunde gewählt, mindestens eine Position.
-- Angaben zu den [Pflichtfeldern der Artikel](rechnungen-texte.md#pflichtfelder), etwa die Seriennummer.
-- Umsatzsteuer passt (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)), auch zum Kleinunternehmerstatus.
-- Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
-- Ergeben die Positionen zu 0 % auf „Regulär“ (ohne [Kaution](#kaution)) zusammen nicht 0,00 €, fragt Haben nach: Sie zählen als [Umsatz zum Nullsatz](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) (Photovoltaik, Kz 87). Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und wird nicht versendet; diese schreibst du jedes Mal von Hand fest. Ein Storno und die Korrektur einer übernommenen Rechnung fragen nicht.
-- Führt die Rechnung deine Umsätze an [Privatkunden in anderen EU-Ländern](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) über 10.000 € im Jahr, fragt Haben nach, denn dann gilt die Umsatzsteuer im Land des Kunden. Danach fragt es bei jeder weiteren, außer bei „EU: Dienstleistung ohne Reverse Charge“. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf auf deine Bestätigung.
-- Eine Rechnung braucht einen positiven Gesamtbetrag, eine Rechnungskorrektur einen negativen. Eine Rechnung nur aus Positionen zu 0,00 € lässt sich deshalb nicht festschreiben.
-- GmbH und UG: Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor einen Hinweis; festschreiben geht trotzdem.
-- Festgeschrieben wird der Stand, den der Editor zeigt. Hat ihn inzwischen etwas anderes geändert, etwa ein zweiter Tab, die REST-API oder der Abruf eines Wechselkurses, bleibt der Entwurf; lade die Seite neu und prüfe ihn. Das gilt auch für Angebot und Lieferschein.
-- Pflichtangaben je Format:
+<div class="grid cards" markdown>
 
-| Angabe | ZUGFeRD | XRechnung |
-| --- | --- | --- |
-| Name und vollständige Anschrift des Rechnungsstellers | Pflicht | Pflicht |
-| E-Mail-Adresse des Rechnungsstellers | Pflicht | Pflicht |
-| Steuernummer oder USt-IdNr. | Pflicht | Pflicht |
-| Telefonnummer des Rechnungsstellers | – | Pflicht |
-| IBAN (bei Rechnungen mit positivem Betrag) | Pflicht | Pflicht |
-| Name des Kunden | Pflicht | Pflicht |
-| Vollständige Anschrift des Kunden | Pflicht, außer bei einer Kleinbetragsrechnung | Pflicht |
-| E-Mail-Adresse oder Leitweg-ID des Kunden | – | Pflicht |
-| Bezug zur ursprünglichen Rechnung (Storno, Korrektur) | Pflicht | Pflicht |
+- :material-receipt-text-outline: **[Positionen und Kaution](rechnungen-positionen.md)**
 
-**Kleinbetragsrechnung:** Bis 250,00 € brutto genügt eine Rechnung ohne Anschrift des Kunden ([§ 33 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__33.html)), auch als Kleinunternehmer ([§ 34a Satz 2 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html)). Fehlen am Kontakt Straße, PLZ oder Ort, schreibt Haben eine solche Rechnung trotzdem fest, und der Editor sagt das unter dem Kunden. Auf dem PDF und in der E-Rechnung steht nur, was am Kontakt steht. Das gilt auch für Storno und Korrektur mit einem Betrag bis 250 €. Ausgenommen sind:
+    Felder, Rechnen, Kostenstellen, Kaution.
 
-- [Reverse Charge](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird) (EU-Dienstleistung oder Bauleistung, § 13b UStG) und innergemeinschaftliche Lieferung (§ 6a UStG), nach [§ 33 Satz 3 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__33.html);
-- in Haben außerdem Rechnungen in einer anderen Währung als Euro und eine Schlussrechnung, deren Gesamtbetrag nach Abzug der Abschläge nicht der der Leistung ist.
+- :material-book-edit-outline: **[Gliedern und Rabatte](rechnungen-gliederung.md)**
 
-## Was beim Festschreiben passiert
+    Zwischensummen, Pakete, Netto oder Brutto.
 
-Gelingt ein Schritt nicht, bleibt der Entwurf ohne Nummer, und im Nummernkreis entsteht keine Lücke.
+- :material-shield-check-outline: **[Festschreiben](rechnungen-festschreiben.md)**
 
-1. **Nummer:** fortlaufend je Jahr des Rechnungsdatums, ab Werk `JJJJ-NNN`, also `2026-034` ([Nummernformat](einrichtung.md#nummernformat)).
-2. **Anschriften eingefroren:** Absender aus den Firmendaten (bzw. der [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift)) und Kunde aus dem Kontakt werden mit der Rechnung gespeichert; spätere Änderungen am Kontakt ändern sie nicht.
-3. **PDF und XML:** PDF/A-3 aus dem Layout der Belegart ([Eigene Belegvorlagen](belegvorlagen.md)) und die E-Rechnung im gewählten Format. Beide werden nie neu erzeugt.
-4. **Buchung:** Haben legt den Buchungssatz an ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Ohne Buchung bleiben bei GmbH und UG Anzahlungsanforderungen vor der Leistung und einige Folgebelege, in jeder Rechtsform eine Schlussrechnung, deren Rest die Abschläge ganz decken ([Abschlags- und Schlussrechnung](#abschlags--und-schlussrechnung)).
-5. **Gesperrt und versiegelt:** Rechnung, Positionen und [Anhänge](#zusätzliche-anhänge) lassen sich nicht mehr ändern oder löschen; das Siegel schließt die Anhänge ein ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)).
+    Was fehlt, was Haben nachfragt, Pflichtangaben.
 
-## Pflichtangaben einer GmbH oder UG
+- :material-account-cash-outline: **[Abschläge und Vorauszahlung](rechnungen-abschlaege.md)**
 
-Auf allen Geschäftsbriefen einer GmbH oder UG an einen bestimmten Empfänger müssen stehen ([§ 35a Abs. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__35a.html)):
+    Schlussrechnung und Umsatzsteuer.
 
-- Rechtsform und Sitz der Gesellschaft,
-- Registergericht und Registernummer,
-- alle Geschäftsführer und gegebenenfalls der Vorsitzende des Aufsichtsrats, mit Familiennamen und mindestens einem ausgeschriebenen Vornamen.
+- :material-file-document-edit-outline: **[Versenden und Anhänge](rechnungen-versenden.md)**
 
-Angaben zum Kapital sind nicht Pflicht; wer welche macht, muss Stammkapital und ausstehende Einlagen nennen (§ 35a Abs. 1 Satz 2 GmbHG). Haben macht keine.
+    E-Mail, später senden, Vorlagen.
 
-Haben nimmt die Angaben aus den [Firmendaten](einrichtung.md#firmendaten) und setzt sie in den Fuß aller Belege (Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Steuerbescheinigung), in die E-Rechnung und unter E-Mails. Wie sie im Fuß stehen, steht unter [Pflichtangaben in der Fußzeile](beleggestaltung.md#pflichtangaben-einer-gmbh-oder-ug). Die Rechtsform steht nur davor, wenn der Firmenname sie nicht schon nennt (§ 4, § 5a Abs. 1 GmbHG). Die WEEE-Reg.-Nr. aus den Firmendaten steht in jeder Rechtsform im Fuß und in der E-Rechnung, nicht unter E-Mails.
+- :material-rocket-launch-outline: **[Wiederkehrende Rechnungen](rechnungen-wiederkehrend.md)**
 
-**Hinweis, keine Sperre:** Fehlt etwas, zeigen Firmendaten und Editor einen Hinweis; festschreiben bleibt möglich, etwa für eine Gesellschaft in Gründung ohne Registernummer. Die Rechnung bleibt umsatzsteuerlich gültig, denn § 14 Abs. 4 UStG verlangt die Angaben nicht; fehlende Angaben kann das Registergericht mit Zwangsgeld durchsetzen ([§ 79 Abs. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__79.html)).
+    Abos, Wartung, Hosting.
 
-**Festgeschriebene Belege bleiben, wie sie sind.** Die Auftragsbestätigung auf Abruf entsteht dagegen bei jedem Abruf neu, eine Mahnung beim Erstellen und ein Lieferschein zur Rechnung beim Festschreiben, mit Namen, Anschrift und Pflichtangaben aus den aktuellen Firmendaten und dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
+- :material-chart-box-outline: **[Liste und Status](rechnungen-liste.md)**
 
-## Vorauszahlung auf normale Rechnungen
+    Offen, überfällig, ZIP, Teilen.
 
-Zahlt der Kunde vor der Leistung, trag den Leistungstag unter **Leistung von** (bei einem Zeitraum zählt **Leistung bis**) ein und ordne die Zahlung mit ihrem tatsächlichen Tag zu. Dann versteuert Haben den Betrag im Voranmeldungszeitraum des Zahlungseingangs, auch bei Soll ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)); die Restzahlung wird nicht erneut besteuert. Sind beide Felder leer, behandelt Haben eine frühere Zahlung nicht als Vorauszahlung. Das gilt für Rechnungen in Euro mit regulärer deutscher Umsatzsteuer.
+- :material-bank-outline: **[Zahlung und Mahnung](rechnungen-zahlung.md)**
 
-Beispiel: Leistung und Rechnung am 20. Januar über 700 € netto und 133 € Steuer, Zahlung am 13. Dezember des Vorjahres: Die 133 € Steuer gehören in die Voranmeldung für Dezember. GmbH und UG führen den Nettobetrag bis zur Leistung als [erhaltene Anzahlung](buchhaltung.md#anzahlungen-vor-leistung); die EÜR bleibt beim Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
+    Fälligkeit, Skonto, Lastschrift, Mahnen.
 
-Eine früher ohne Leistungstag festgeschriebene Rechnung stornierst du im Monat der Leistung, stellst sie mit Leistungszeitraum neu aus und ordnest die Zahlung der neuen Rechnung zu. Ist der Monat des Zahlungseingangs schon gemeldet, zeigt die [Umsatzsteuerseite](umsatzsteuer.md) die Abweichung zur Berichtigung.
+- :material-bug-outline: **[Stornieren und korrigieren](rechnungen-korrigieren.md)**
 
-## Rabatte
+    Fehler auf einer Rechnung, Forderungsausfall.
 
-Einen Nachlass gibst du in Rechnungen und Angeboten als **Positionsrabatt** oder **Gesamtrabatt** ein, jeweils als Prozent (`10 %`) oder Betrag (`50,00`).
+- :material-file-certificate-outline: **[Umsatzsteuer und Buchung](rechnungen-umsatzsteuer.md)**
 
-- **Positionsrabatt:** im Feld **Rabatt** der Position. Der Zeilenbetrag ist Menge × Einzelpreis abzüglich Rabatt; ein Betrag darf die Position nicht übersteigen.
-- **Gesamtrabatt:** **Gesamtrabatt** unter den Positionen holt das Feld als erste Zeile der Summen; ein gespeicherter steht beim Öffnen da, der Mülleimer davor entfernt ihn. Er gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf. Bei [Kostenstellen](buchhaltung.md#kostenstellen) mindert er den Erlös jeder Position um denselben Anteil.
-- Ein Betrag gilt im Preismodus der Rechnung, bei Bruttopreisen also brutto.
-- In der Schlussrechnung gilt der Gesamtrabatt nur für die Leistung, nicht für die Abzüge der Abschlagsrechnungen.
-- **Skonto** bleibt getrennt: Er gilt für den Betrag nach Rabatt und nur bei früher Zahlung ([Skonto](rechnungen-zahlung.md#skonto)).
+    Reverse Charge, EU, Kleinunternehmer.
 
-Im PDF steht der Positionsrabatt unter der Bezeichnung, der Gesamtrabatt über den Summen; die E-Rechnung enthält beide als Abzüge nach EN 16931. Gebucht wird das Netto nach Rabatt auf das Erlöskonto, ohne eigenes Rabattkonto, denn der Rabatt mindert das Entgelt schon auf der Rechnung (§ 10 Abs. 1 UStG). Wiederkehrende Rechnungen kennen keine Rabatte.
+- :material-api: **[Aus anderen Programmen](rechnungen-fremdsystem.md)**
 
-## Rechnungen in Fremdwährung
+    Fremde Rechnungen übernehmen.
 
-Für Kunden im Ausland trägst du im Editor unter **Steuer und Währung** bei **Währung** den Code ein, z. B. `USD`, und die Preise in dieser Währung. PDF und E-Rechnung zeigen alle Beträge in dieser Währung, die Umsatzsteuer zusätzlich in Euro, wie es § 14 Abs. 4 Nr. 8 UStG mit Abschn. 14.5 UStAE verlangt.
+</div>
 
-- Gebucht wird in Euro. Lass **Kurs** leer: Haben nimmt den Umsatzsteuer-Umrechnungskurs des Monats der Leistung. Ist er noch nicht veröffentlicht, bleibt die Rechnung ein Entwurf, bis Haben ihn abgerufen hat oder du einen Kurs einträgst. Mit gestattetem Tageskurs trägst du Kurs und Kursdatum selbst ein.
-- Storno und Korrektur übernehmen den Kurs der Rechnung.
-- Offene Posten und Auswertungen rechnen in Euro. Zahlt der Kunde umgerechnet etwas anderes, gleichst du die [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) im Bankabgleich aus.
-- Bei **Ist-Versteuerung** gehen Rechnungen in Fremdwährung nur ohne deutsche Umsatzsteuer, also an Unternehmen im Ausland. Mit deutscher Umsatzsteuer wäre das Entgelt mit dem Kurs des Zahlungsmonats umzurechnen (Abschn. 16.4 UStAE); solche Rechnungen stellst du in Euro aus.
-- In Fremdwährung gibt es keinen GiroCode, keine wiederkehrenden Rechnungen und keine Mahnungen aus Haben. Abschlags- und Schlussrechnungen gehen ohne deutsche Umsatzsteuer und als Teilleistung bei Soll-Versteuerung; eine Anzahlung vor Leistung mit deutscher Umsatzsteuer gibt es nicht ([Abschläge in Fremdwährung](#abschläge-in-fremdwährung)).
-
-## Abschlags- und Schlussrechnung
-
-Bei größeren Aufträgen rechnest du in Teilen ab: zuerst Abschlagsrechnungen, am Ende eine Schlussrechnung über alles.
-
-1. **Abschlagsrechnung:** Neue Rechnung, unter **Rechnungsart, E-Rechnung und Sprache** bei **Rechnungsart** „Abschlagsrechnung“ wählen und den Teilbetrag als Position eintragen, z. B. „1. Abschlag 30 % gemäß Angebot AN-2026-004“. Gibt es ein Angebot, wählst du es unter **Angebot** oder legst den Abschlag im Angebot an ([In Abschlägen abrechnen](angebote.md#in-abschlägen-abrechnen)); mit [Zahlungsplan](angebote.md#zahlungsplan) rechnet Haben den Betrag selbst aus.
-2. **Schlussrechnung:** In der Abschlagsrechnung bzw. im Angebot **Schlussrechnung erstellen** oder bei einer neuen Rechnung „Schlussrechnung“ wählen. Haben schlägt die offenen Abschlagsrechnungen des Angebots, sonst des Kunden zum Abzug vor; per Häkchen wählst du sie ab oder an. Unter **Positionen** steht die gesamte Leistung, die Abzüge setzt Haben je Abschlagsrechnung und Steuersatz darunter.
-
-Wann die Umsatzsteuer entsteht ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html), [Abschnitt 13.5 UStAE](https://ao.bundesfinanzministerium.de/usth/2023/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-13/ae-13-5.html)):
-
-- **Anzahlung vor Leistung** (Vorgabe): Die Steuer entsteht mit dem Zahlungseingang, bei Teilzahlung anteilig, bei Soll spätestens mit der Schlussleistung. Bei steuerfreien Umsätzen und Ausfuhr meldet erst die Schlussrechnung die ganze Leistung in [Kz 48 bzw. 43](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48).
-- **Teilleistung bereits erbracht:** Haken setzen und den Leistungstag unter **Leistung von** eintragen (bei einem Zeitraum zählt **Leistung bis**), nicht nach dem Rechnungsdatum. Bei Soll entsteht die Steuer mit der Teilleistung.
-- **Schlussrechnung:** Es zählt der eingetragene Leistungstag, sonst das Rechnungsdatum. Aus einem Angebot schlägt der Entwurf heute vor; trag vor dem Festschreiben den tatsächlichen Tag ein. Bei Soll wird dann auch die Steuer auf noch unbezahlte Anzahlungen fällig. Nach einem Wechsel der Versteuerungsart gilt das Verfahren des Leistungsjahres ([UStAE 13.6 Abs. 3](https://ao.bundesfinanzministerium.de/usth/2023/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-13/ae-13-6.html)).
-
-GmbH und UG buchen eine Anzahlungsanforderung erst mit der Zahlung, als erhaltene Anzahlung; Buchung und Bilanzierung stehen unter [Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung). Eine Bank- oder Barzahlung vor dem Leistungstag einer solchen Schlussrechnung lässt sich nicht zuordnen; nimm dafür eine Abschlagsrechnung.
-
-**Schlussrechnung bei GmbH und UG ersetzen:** Das Storno einer Schlussrechnung nimmt die erbrachte Leistung nicht zurück. Einen Ersatz nach dem Storno nimmt Haben nur mit denselben Abschlägen, demselben Kunden, derselben Steuerbehandlung, demselben Leistungstag und denselben Beträgen je Satz an; bisherige Zahlungen zählen auf den offenen Rest, das Storno eröffnet keine Erstattung. Ist die Schlussrechnung oder ein abgezogener Abschlag korrigiert, lehnt Haben den Ersatz ab. Eine echte Entgeltminderung braucht eine eigene, datierte [Korrektur](rechnungen-korrigieren.md) ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)).
-
-Regeln:
-
-- Abziehen lassen sich nur festgeschriebene, nicht stornierte Abschlagsrechnungen desselben Kunden mit derselben Umsatzsteuer-Behandlung, jede nur einmal.
-- Das Angebot einer Rechnung muss festgeschrieben sein, zum selben Kunden gehören und darf weder abgelehnt noch durch eine [neue Revision](angebote.md#neue-revision) ersetzt sein.
-- Eine Schlussrechnung zu einem Angebot muss alle festgeschriebenen Abschläge dieses Angebots abziehen, außer ganz zurückgenommenen.
-- Ist ein Angebot mit einer Schlussrechnung oder einer Rechnung über alles abgerechnet, lässt sich keine weitere Rechnung dazu festschreiben, bis diese storniert ist.
-- Die Abschläge dürfen die Gesamtleistung nicht übersteigen; ein Rest von 0 € ist erlaubt.
-- Hast du eine Abschlagsrechnung [korrigiert](rechnungen-korrigieren.md), zieht die Schlussrechnung je Steuersatz nur ab, was nach den festgeschriebenen Korrekturen übrig ist ([§ 14 Abs. 5 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Ein ganz zurückgenommener Steuersatz fehlt im Abzug, eine ganz zurückgenommene Abschlagsrechnung in der Auswahl. Eine Überzahlung zieht sie nicht ab, die [zahlst du zurück](rechnungen-korrigieren.md#bereits-bezahlte-rechnung).
-- Kommt die Korrektur erst, wenn die Schlussrechnung schon als Entwurf gespeichert ist, weist Haben darauf hin und zieht beim Speichern oder Festschreiben im Editor den neuen Betrag ab.
-- Eine abgezogene Abschlagsrechnung lässt sich erst stornieren oder korrigieren, wenn die Schlussrechnung storniert ist. GmbH und UG korrigieren stattdessen die Schlussrechnung: Nach einer Korrektur am Abschlag lehnt Haben den Ersatz ab (siehe oben).
-
-### Abschläge in Fremdwährung
-
-Für Kunden im Ausland rechnest du auch in Abschlägen ab, wenn keine deutsche Umsatzsteuer anfällt, etwa bei einer Leistung an einen Kunden in der Schweiz. Ebenso geht eine **Teilleistung** mit deutscher Umsatzsteuer bei Soll-Versteuerung: Ihre Steuer entsteht mit der Leistung, der Kurs ist der des Leistungsmonats.
-
-Eine **Anzahlung vor Leistung mit deutscher Umsatzsteuer** gibt es in Fremdwährung nicht. Ihre Steuer entsteht erst mit der Zahlung, umgerechnet mit dem Kurs des Monats, in dem das Geld kommt ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4](https://www.gesetze-im-internet.de/ustg_1980/__13.html), [§ 16 Abs. 6 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). Dieser Monat steht beim Ausstellen der Abschlagsrechnung noch nicht fest, und die Rechnung muss ihren Steuerbetrag in Euro zeigen ([Art. 230 MwStSystRL](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32006L0112), [§ 14 Abs. 4 Nr. 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Rechne dann in Euro ab oder teile die Leistung als Teilleistung ab; Haben sagt es beim Festschreiben.
-
-- Abziehen lässt eine Schlussrechnung nur Abschlagsrechnungen **derselben Währung**.
-- Ohne deutsche Umsatzsteuer rechnet Haben die Anzahlung zum Kurs der Abschlagsrechnung um, auch wenn der Kunde erst im Folgemonat zahlt. Für den Rest gilt der Kurs der Schlussrechnung.
-- Bei GmbH und UG bucht Haben die vollständig bezahlte Anzahlung bis zur Leistung mit dem Euro-Betrag der Abschlagsrechnung als [erhaltene Anzahlung](buchhaltung.md#anzahlungen-vor-leistung). Die [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) zum Bankeingang ist am Zahlungstag Aufwand oder Ertrag. Liegt zwischen Zahlung und Leistung ein Jahreswechsel, stimme diesen Ansatz mit deiner Steuerberatung ab.
-- In den [Kennzahlen 43, 45 und 48](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48) setzt Haben für Anzahlung und Rest dieselben Euro-Beträge an wie im Journal.
-- Ein [Angebot in Fremdwährung](angebote.md#angebote-in-fremdwährung) bekommt seinen Zahlungsplan nur ohne deutsche Umsatzsteuer.
-
-## Rechnungen auf Englisch
-
-Für Kunden im Ausland stellst du im Kontakt **Sprache von Rechnungen und Angeboten** auf Englisch; im Editor änderst du sie je Beleg unter **Rechnungsart, E-Rechnung und Sprache** bei **Sprache**. Auf Englisch erscheinen:
-
-- im PDF Titel, Beschriftungen, Einheiten, Datumsangaben („10 Sept 2026“), Beträge („€1,190.00“), Zahlungsaufforderung, Hinweise zur Umsatzsteuer und Fußzeile,
-- Betreff und Text der E-Mail aus der englischen [Vorlage](#vorlagen),
-- Positionen aus dem Artikelkatalog, wenn der Artikel englische Texte hat.
-
-Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Stellst du einen Kontakt später um, bleiben die Artikeltexte in seinen Vorlagen in der alten Sprache: Füge die Artikel dort mit **Aus dem Katalog einfügen** neu ein, lösche die alten Positionen und prüfe Menge und Preis. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
-
-## Wiederkehrende Rechnungen
-
-Für Pauschalen, Wartungsverträge oder Hosting legst du unter **Rechnungen › Wiederkehrend › Neue Vorlage** eine Vorlage an. Haben erzeugt daraus zu jedem Termin eine Rechnung.
-
-Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Artikel wählst du aus dem [Katalog](rechnungen-texte.md#artikelkatalog). Zahlung, Steuer, E-Rechnung, was am Termin passiert sowie Laufzeit und Kündigung stehen eingeklappt darunter.
-
-| Feld | Bedeutung |
-|---|---|
-| Name der Vorlage | für die Liste, Pflicht |
-| Intervall | wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich oder mit eigenem Abstand **alle … Monate** bzw. **alle … Jahre** |
-| Nächste Rechnung am | Rechnungsdatum des nächsten Termins. Fehlt der Tag im Zielmonat, gilt das Monatsende. |
-| Letzte Rechnung bis | optional. Danach entstehen keine Rechnungen mehr, und die Vorlage wird inaktiv. |
-| Leistungszeitraum | **Laufender Zeitraum:** ab dem Rechnungsmonat (Vorauszahlung). **Folgender Zeitraum:** ab dem Monat danach, bei Wochen ab dem nächsten Termin; er dauert ein Intervall (Vorauszahlung mit Vorlauf: Die monatliche Rechnung vom 17.12. nennt den Januar). **Vergangener Zeitraum:** die Monate davor (Abrechnung). **Bis zum Rechnungsmonat** (bei Wochen **Bis zum Rechnungsdatum**): bis einschließlich Rechnungsmonat. **Kein Leistungszeitraum:** es gilt das Rechnungsdatum. |
-| Am Termin | **Als Entwurf anlegen:** du prüfst und schreibst selbst fest. **Sofort festschreiben:** Nummer, PDF, E-Rechnung und Buchung. **Festschreiben und per E-Mail senden** schickt sie dazu an den Kunden ([Versand](#per-e-mail-versenden)). Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen. |
-| Kunde, [Ansprechpartner](kontakte.md#ansprechpartner), Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
-| Zahlungsart | Überweisung oder SEPA-Lastschrift ([Lastschrift](rechnungen-zahlung.md#lastschrift)) |
-| Laufzeit und Kündigung | optional. Haben erinnert an den letzten Kündigungstag ([Vertragsfristen](fristen.md#vertragsfristen)). |
-| Markenprofil | nur mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile): **wie beim Kunden** (ab Werk, auch bei Vorlagen aus der [REST-API](api.md#wiederkehrende-rechnungen)) nimmt bei jedem Termin das Profil am Kontakt, sonst gilt das gewählte |
-
-Unter **Kostenstellen je Position** kannst du KOST1 und KOST2 für jede Position wählen. Hat das [Markenprofil](beleggestaltung.md#umsatz-je-marke) welche, gelten sie, solange **Wie Markenprofil** gewählt ist. Neue Rechnungen übernehmen die Zuordnung aus der Vorlage. Beim Festschreiben geht sie mit der jeweiligen Position ins Journal und in den DATEV-Export. Änderungen an der Vorlage gelten für künftige Rechnungen.
-
-Ist eine zugeordnete Kostenstelle archiviert, zeigt die Vorlage den Fehler. Wähle eine verfügbare Kostenstelle oder entferne die Zuordnung. Der Termin bleibt fällig. Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös eine KOST1 mit Sphäre, aus der Vorlage oder vom Markenprofil, sonst lässt sich die Rechnung nicht festschreiben.
-
-In Kopftext, Überschriften, Textzeilen, Bezeichnung und Beschreibung der Positionen und Fußtext ersetzt Haben zusätzlich zu den [Platzhaltern für den Belegtext](rechnungen-texte.md#platzhalter):
-
-| Platzhalter | Beispiel |
-|---|---|
-| `{monat}` | November |
-| `{jahr}` | 2026 |
-| `{quartal}` | Q4 |
-| `{zeitraum}` | November 2026, bei mehreren Monaten Oktober – Dezember 2026, bei Wochen 23.11.2026 – 29.11.2026 |
-
-Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {jahr}“ wird zu „Wartung November 2026“. **Nächste Rechnung** neben dem Formular, in schmaleren Fenstern und neben der angehefteten Vorschau darunter, zeigt sie mit ihrem Leistungszeitraum.
-
-**Vorschau** im Kopf der Vorlage zeigt das Blatt der nächsten Rechnung, wie es gerade im Formular steht, mit eingesetzten Platzhaltern und allem, was am Termin vom Kunden kommt: Sprache, Skonto, Zahlungskonto und Markenprofil. Bedienen lässt sie sich wie die [Vorschau der Rechnung](#vorschau), nur ohne **Gestaltung**. Sie legt nichts an und verbraucht keine Nummer; statt der Nummer steht „ENTWURF“ (englisch „DRAFT“), denn die Nummer entsteht erst beim Festschreiben. Fehlt bei Zahlungsart Lastschrift ein gültiges Mandat, nennt die Vorschau denselben Grund, aus dem am Termin keine Rechnung entstünde. Liegt der nächste Termin hinter **Letzte Rechnung bis**, sagt sie, dass keine mehr entsteht.
-
-- Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
-- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt. Vor einer gemeinsamen Rechnung kommen erst die früheren Termine der weiteren Vorlagen. Eine [gemeinsame Rechnung](#vorlagen-mit-demselben-termin) ist mit der ersten ihrer Vorlagen dran.
-- Scheitert das Festschreiben, etwa weil die IBAN oder die Angabe zu einem neuen [Pflichtfeld](rechnungen-texte.md#pflichtfelder) fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
-- Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
-- Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
-
-### Vorlagen mit demselben Termin
-
-Fallen aktive Vorlagen desselben Kunden auf denselben Tag, entsteht eine Rechnung mit den Positionen aller. Dafür muss Folgendes gleich sein:
-
-- Zahlungsart, Zahlungsziel, E-Rechnung, Umsatzsteuer, Netto oder Brutto, Ansprechpartner und Markenprofil (**wie beim Kunden** und dasselbe fest gewählte Profil gelten als verschieden)
-- der Monat, in dem der Leistungszeitraum endet, ohne Zeitraum der des Rechnungsdatums. Bei Soll-Versteuerung bestimmt er, in welche Voranmeldung die ganze Rechnung gehört ([Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung)). Eine Monatsvorlage (**Laufender Zeitraum**) passt zu einer Jahresvorlage, deren Zeitraum im selben Monat endet, etwa mit **Bis zum Rechnungsmonat**, aber nicht zu einer, die ein Jahr im Voraus abrechnet.
-
-Die gemeinsame Rechnung:
-
-- nennt, wenn eine der Vorlagen einen Leistungszeitraum hat, die ganze Spanne und unter jeder Position den Zeitraum oder das Leistungsdatum ihrer Vorlage
-- hat die Kopf- und Fußtexte aller Vorlagen, gleiche nur einmal, und alle Anhänge
-- bleibt Entwurf, sobald eine Vorlage **Als Entwurf anlegen** hat, und geht nur per E-Mail raus, wenn alle sie versenden. Wird sie deshalb nach dem Festschreiben nicht versendet, steht der Hinweis an den Vorlagen, die versenden wollten
-
-Sollen zwei Vorlagen getrennt bleiben, gib ihnen etwa verschiedene Termine. Scheitert das Anlegen der gemeinsamen Rechnung, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, entsteht für diesen Termin jede für sich, und die betroffene Vorlage zeigt den Fehler. Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), bekommt eine Vorlage, die nicht mehr passt, eine eigene. **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
-
-### Anhänge an der Vorlage
-
-PDF-Dateien hängst du an die gespeicherte Vorlage, in zwei Abschnitten unter den Positionen:
-
-- **Anhänge an jeder Rechnung:** bleiben an der Vorlage, etwa AGB oder eine Leistungsbeschreibung.
-- **Anhänge an der nächsten Rechnung:** gelten nur für einen Zeitraum, etwa der Leistungsnachweis des Monats. Die nächste Rechnung nimmt sie mit, danach stehen sie nicht mehr an der Vorlage. Holt Haben mehrere Termine nach, bekommt sie der früheste. Löschst du diesen Entwurf, sind sie mit weg.
-
-An der Rechnung sind es dann gewöhnliche [Anhänge](#zusätzliche-anhänge). Versendet Haben sie am Termin, gehen alle mit. Sind sie dafür zu groß (Microsoft 365: [2,5 MB](einrichtung-email.md#e-mail-über-microsoft-365)), scheitert der Versand; beim Versand von Hand kannst du Anhänge abwählen. Erlaubt sind PDF-Dateien bis 20 MB, zusammen höchstens zehn je Vorlage. Entfernst du einen Anhang an der Vorlage, behalten ihn die schon erzeugten Rechnungen.
-
-## Rechnungsliste und Status
-
-Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete. Die Liste zeigt höchstens 500 Rechnungen; Suche, Filter und die Zahlen darüber gelten trotzdem für alle.
-
-Rechts in jeder Zeile lädt **PDF herunterladen** das PDF, **Drucken** öffnet es in einem neuen Tab. Das Menü `⋯` öffnet die Rechnung, legt mit **Kopieren** einen neuen Entwurf an (wie **Kopieren** an der [festgeschriebenen Rechnung](#festgeschriebene-rechnung)) und löscht einen Entwurf nach einer Rückfrage. Am Handy stehen alle diese Aktionen im Menü `⋯`.
-
-Kann der Browser Dateien teilen, steht bei festgeschriebenen Rechnungen auch **Teilen** im Menü und auf der Seite der Rechnung, siehe [Teilen](#teilen).
-
-Wähle ein Jahr, Quartal, einen Monat oder einen eigenen **Zeitraum** nach Rechnungsdatum. Bei Entwürfen zählt das eingetragene Datum. **Offen** umfasst auch teilbezahlte und überfällige Rechnungen. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) zeigt die Auswahl **Alle Markenprofile** auf Wunsch nur die Rechnungen eines Profils; Rechnungen ohne Profil zählen zum Standardprofil, festgeschriebene eines gelöschten stehen nur unter allen. Die Zahl bei **Überfällig** berücksichtigt Zeitraum, Suche und Markenprofil. **Erledigt** zeigt bezahlte, ausgebuchte und stornierte Rechnungen. Stornorechnungen und Korrekturen siehst du nur unter **Alle**. Beim Neuladen, Zurückgehen und Teilen der Adresse bleiben die Filter erhalten. **Filter zurücksetzen** löscht auch die Suche.
-
-Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen im Kassenbuch ab.
-
-| Status | Bedeutung | Darunter |
-| --- | --- | --- |
-| Entwurf | Noch nicht festgeschrieben, ohne Nummer. | – |
-| Offen | Festgeschrieben, nicht fällig, noch keine Zahlung zugeordnet. | fällig am |
-| Teilbezahlt | Ein Teil ist bezahlt, die Fälligkeit ist noch nicht überschritten. | gezahlt von brutto |
-| Bezahlt | Der volle Betrag ist im Bankabgleich zugeordnet oder bar eingenommen, gegebenenfalls abzüglich Skonto. | Tag der letzten Zahlung |
-| Ausgebucht | Erledigt, mit einem Forderungsausfall (siehe [Ausbuchen](rechnungen-korrigieren.md#ausbuchen)). | als Forderungsausfall |
-| Überfällig | Fälligkeit überschritten und noch etwas offen. | seit wie vielen Tagen, bei Teilzahlung mit dem offenen Rest |
-| Storniert | Zu dieser Rechnung gibt es eine festgeschriebene Stornorechnung. | Nummer der Stornorechnung |
-| Storno | Die Stornorechnung selbst. | Nummer der stornierten Rechnung |
-| Korrektur | Eine Rechnungskorrektur. | Nummer der korrigierten Rechnung |
-
-### Liste als ZIP
-
-**Als ZIP herunterladen (14)** über der Liste packt alle Rechnungen, die der Filter gerade findet, etwa die eines Kunden aus einem Quartal:
-
-- je Rechnung das PDF, bei XRechnung dazu das XML, etwa `2026-04-14_RE-2026-0034-Müller-GmbH.pdf`. Gleiche Namen bekommen `-2`, `-3` angehängt.
-- `rechnungen.csv` mit Nummer, Datum, Name, Netto, Steuer, Brutto (in Euro) und dem Dateinamen. Fehlt eine Datei, steht dort **keine Datei** oder **Datei nicht lesbar**.
-
-Entwürfe fehlen in der ZIP. Eine ZIP fasst höchstens 500 Einträge; findet der Filter mehr, wähle einen kleineren Zeitraum. Alles eines Jahres für die Aufbewahrung enthält das [Jahresarchiv](exporte.md#jahresexport).
-
-## Festgeschriebene Rechnung
-
-Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen und den Anfang der Prüfsumme des PDFs. **PDF öffnen** zeigt es in einem eigenen Tab. Hervorgehoben ist der nächste Schritt: **Rechnung senden**, solange sie noch nicht beim Kunden ist, **Zahlungserinnerung erstellen** bzw. **Nächste Mahnstufe**, sobald sie überfällig, nicht [vom Mahnen ausgenommen](rechnungen-zahlung.md#vom-mahnen-ausnehmen) und das [Mahnwesen](rechnungen-zahlung.md#mahnwesen) eingeschaltet ist, oder bei einer stornierten Rechnung **Ersatzrechnung erstellen** ([Ersatzrechnung](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen)).
-
-- **PDF herunterladen** liefert `<Belegart>-<Nummer>-<Betrieb>.pdf`, etwa `Rechnung-RE-2026-0034-Muster-GmbH.pdf`; **XML herunterladen** `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-`. Der Betrieb ist der Name, der auf der Rechnung steht, auch wenn die Firma inzwischen anders heißt. Beide sind genau die Dateien vom Festschreiben.
-- **Rest ausbuchen**, **Lieferscheine** und **Anhänge** stehen zum Aufklappen in einer Karte; Lieferscheine und Anhänge sind offen, sobald es welche gibt.
-- **Lieferscheine** zeigt die Lieferscheine aus der Rechnung und die, die sie abrechnet. **Lieferschein anlegen** legt dort einen Entwurf mit Positionen und Mengen an, ohne Preise; festgeschrieben bekommt er eine eigene Nummer ([Lieferscheine](angebote.md#lieferscheine)).
-- **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen, den Angaben zu [Pflichtfeldern](rechnungen-texte.md#pflichtfelder) und dem Bezug zu einem Angebot oder zu Lieferscheinen; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
-- Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt bei [eingeblendeter](einrichtung.md#bereiche-ausblenden) Kasse **Barzahlung in der Kasse erfassen** ins Kassenbuch und, mit einem Konto für Umsätze von Hand, **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus).
-- Mit einer [Ablage im Dokumentenarchiv](dokumentenarchiv.md) steht unter den Eckdaten der Stand der Übertragung.
-
-### Teilen
-
-**Teilen** öffnet das Teilen-Menü deines Geräts mit der Rechnung, etwa um sie nach dem Termin per Messenger zu schicken. Es gibt den Punkt auch bei Angeboten, Auftragsbestätigungen und Lieferscheinen und in der Karte **Mahnungen** der Rechnung.
-
-- Geteilt wird dieselbe Datei wie beim Herunterladen, ohne die [Anhänge](#zusätzliche-anhänge), die in der E-Mail als eigene Dateien mitgehen. Bei einer XRechnung gehen PDF und XML mit, denn das XML ist die Rechnung. Chrome und Edge teilen keine XML-Dateien; Haben bietet dort das Herunterladen an.
-- Entwürfe lassen sich nicht teilen. Eine Mahnung auch nicht, solange die Rechnung [vom Mahnen ausgenommen](rechnungen-zahlung.md#vom-mahnen-ausnehmen) ist.
-- Haben erfährt nicht, an wen du teilst und ob es ankommt. Die Rechnung gilt danach nicht als versendet, und unter [Per E-Mail](#per-e-mail-versenden) steht nichts davon.
-- Fehlt der Punkt, kann dein Browser keine Dateien teilen, etwa Firefox am Rechner und unter Android. Außerdem braucht es HTTPS.
-
-## Zusätzliche Anhänge
-
-Manche Kunden wollen mit der Rechnung weitere Unterlagen: Lieferscheine, Stundenzettel, Leistungsnachweise, Abnahmeprotokolle.
-
-1. Den Entwurf einmal speichern. Danach steht unter den Positionen der eingeklappte Abschnitt **Anhänge**, in der Überschrift mit der Zahl der Dateien.
-2. **PDF anhängen** öffnet die Dateiauswahl; mehrere Dateien gehen auf einmal.
-3. **Lieferschein anhängen** zeigt die festgeschriebenen [Lieferscheine](angebote.md#lieferscheine) des gewählten Kunden, die weder storniert noch ersetzt sind; die Wahl hängt ihr PDF an, ohne Herunterladen und Hochladen. Als Anhang heißt es ohne den Betrieb (`Lieferschein-<Nummer>.pdf`), beim Herunterladen mit. Ist die [Lieferscheinnummer](#bestellnummer-auftrag-und-lieferschein) noch leer, trägt Haben die Nummer dort ein; sie gilt nach dem Speichern. Den Knopf gibt es nur an einer Rechnung mit Kunden; hast du den Kunden gewechselt, bittet der Dialog erst ums Speichern. Lieferscheine an einen Empfänger ohne Kontakt stehen nicht in der Liste.
-4. **Entfernen** nimmt einen Anhang nach einer Rückfrage wieder ab, solange die Rechnung ein Entwurf ist. Nutzt sonst nichts die Datei, ist sie danach aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.
-
-Erlaubt sind PDF-Dateien bis 20 MB, höchstens zehn je Rechnung, den [Stundennachweis](leistungen.md#stundennachweis) eingerechnet. Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gesperrt. An einer festgeschriebenen Rechnung lassen sich über **PDF anhängen** weitere PDFs nachreichen — auch direkt im Formular unter **Per E-Mail**; sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert. Eigene Werkzeuge hängen PDFs über die [REST-API](api.md#anhänge-an-rechnungsentwürfen) an Entwürfe. Dieselben Anhänge im Entwurf gibt es am [Angebot](angebote.md#anhänge).
-
-Bei [wiederkehrenden Rechnungen](#anhänge-an-der-vorlage) hängst du die Dateien an die Vorlage.
-
-### Anhänge in der E-Rechnung
-
-Ohne weitere Wahl gehen die Anhänge nur als eigene Dateien mit der E-Mail. Mit **Anhänge in die E-Rechnung** unter **Rechnungsart, E-Rechnung und Sprache** bettet Haben beim Festschreiben alle Anhänge samt Stundennachweis in das XML ein, in jedem Format. Das brauchst du, wenn der Empfänger Anlagen nur eingebettet annimmt: Die Rechnungseingangsplattform des Bundes nimmt per E-Mail nur eine XRechnung ohne weitere Dateien an ([Leitfaden OZG-RE](https://xrechnung-bdr.de/edi/assets/ozg/de/Leitfaden-OZG-RE.pdf), S. 28). Ein Link auf ein externes Ziel genügt nicht ([Abschnitt 14.5 Abs. 15 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57)).
-
-Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bundes an; das sind etwa 7 MB Anhänge. Ist es mehr, lehnt das Festschreiben ab: Anhänge verkleinern oder den Schalter ausschalten.
-
-## Per E-Mail versenden
-
-Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-zahlung.md#ratenzahlung), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Per E-Mail**:
-
-1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular, vorbelegt mit dem Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte.md)) und Betreff und Text aus der Vorlage; unter dem Feld steht, woher die Adresse kommt. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
-2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** oder **Versand planen** über **Entfernen** wieder aus der Auswahl nehmen. Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den geplanten Versand danach zurücknimmst.
-3. **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
-4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen. Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht sie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist. Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
-5. **Jetzt senden** verschickt die Mail sofort, **Später senden …** [zu einem gewählten Zeitpunkt](#später-senden).
-
-Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und bei GmbH, UG und [e.K.](einrichtung.md#eingetragene-kaufleute-ek) die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug); das Formular zeigt beides.
-
-| Format | Anhang |
-| --- | --- |
-| ZUGFeRD | `<Belegart>-<Nummer>-<Betrieb>.pdf` mit eingebettetem XML |
-| XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung |
-| Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
-| [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) | `Offene-Rechnungen-<Datum>-<Betrieb>.pdf`, dazu die gewählten Rechnungen |
-| Ratenzahlung | das PDF der Vereinbarung, `Ratenzahlung-<Nummer>-<Betrieb>.pdf`, bei englischen Rechnungen `Instalment-agreement-…` |
-
-Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
-
-### Später senden
-
-**Später senden …** blendet Datum und volle Stunde in deutscher Zeit ein, vorgeschlagen ist der nächste Werktag um 8 Uhr. **Versand planen** hält Empfänger, Kopien, Betreff, Text und Anhänge so fest, wie sie im Formular stehen; Absender und Signatur kommen beim Senden aus den Einstellungen. Unter **Per E-Mail** steht dann „Geplant für 12.05., 8 Uhr“ mit **Ändern** und **Versand zurücknehmen**. Über **Ändern** und **Jetzt senden …** schickst du die E-Mail doch sofort.
-
-- **Entfällt:** Stornierst oder korrigierst du die Rechnung vorher oder sendest sie von Hand, geht die geplante E-Mail nicht mehr hinaus. Der Grund steht am Beleg. Geht die Rechnung mit einer [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) mit, bleibt der Termin.
-- **Haben lief zum Termin nicht:** Die E-Mail geht nach dem nächsten Start hinaus, wenn der Termin höchstens einen Tag her ist. Sonst bleibt sie liegen.
-- **Nicht gesendet:** Eine gescheiterte oder liegen gebliebene E-Mail steht auf der Übersicht unter **Zu erledigen**. Haben versucht es nicht von selbst noch einmal. Am Beleg sendest oder planst du sie mit **Neu senden** oder nimmst die Meldung mit **Meldung verwerfen** weg. Wer nur [Angebote und Rechnungsentwürfe](steuerberatung.md#angebote-und-rechnungen) bearbeitet, hat keine Übersicht und sieht die Meldung am Angebot.
-- **Ungeklärt:** Endete Haben mitten im Senden oder antwortete der Mailserver nicht mehr, kann die E-Mail schon hinausgegangen sein. Auch das steht unter **Zu erledigen**; frag beim Kunden nach, bevor du sie noch einmal sendest.
-
-Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, korrigiert, ersetzt oder beantwortet sind; Entwürfe, Mahnungen, das [Nachfassen](angebote.md#nachfassen) und die Übersicht offener Rechnungen nicht.
-
-### Vorlagen
-
-Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:
-
-| Vorlage | gilt für | leer |
-| --- | --- | --- |
-| Rechnung (allgemein) | alle Rechnungen ohne eigene Vorlage ihrer Art | Standardtext |
-| Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur | diese Art | Vorlage Rechnung, sonst Standardtext |
-| Angebot | Angebote | Standardtext |
-| Angebot nachfassen | [Nachfassen](angebote.md#nachfassen) vor dem Ablauf | Standardtext |
-| Mahnung (allgemein) | alle Mahnstufen ohne eigene Vorlage | Standardtext |
-| Zahlungserinnerung, 1. Mahnung, Letzte Mahnung | diese Stufe | Vorlage Mahnung, sonst Standardtext |
-| Übersicht offener Rechnungen | [Offene Rechnungen senden](rechnungen-zahlung.md#offene-rechnungen-senden) am Kunden | Standardtext |
-| Ratenzahlung | Vereinbarung über Raten | Standardtext |
-
-- Es gilt die Sprache der Rechnung bzw. des Angebots, bei der Übersicht die des Kontakts; Mahnungen sind immer deutsch.
-- Betreff und Text fallen einzeln zurück; unter dem Feld steht, was gilt, wenn es leer bleibt.
-- Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, für welches die Vorlagen gelten. Eine Vorlage des Profils geht der für alle Marken vor, auch der ihrer Art: Die allgemeine Vorlage Rechnung einer Marke gilt vor der Vorlage Abschlagsrechnung für alle Marken. Vorlagen mit eigenem Namen gelten für alle Marken.
-- **Vorlage hinzufügen** legt neben **Standard** weitere Vorlagen mit eigenem Namen an, etwa je Leistung; beim Versand wählst du zwischen ihnen.
-- Die Felder erscheinen erst mit eingerichtetem E-Mail-Zugang; **Entfernen** beim Zugang löscht auch die Vorlagen und die Signatur, die für alle Marken gelten. Absender, Vorlagen und Signaturen der Markenprofile bleiben.
-- Welche Platzhalter gelten, steht unter [Platzhalter](rechnungen-texte.md#platzhalter).
-
-## Stornieren und korrigieren
-
-<a id="storno-und-rechnungskorrektur"></a><a id="rechnung-für-dieselbe-leistung-austauschen"></a><a id="bereits-bezahlte-rechnung"></a><a id="ausbuchen"></a><a id="verrechnen-ohne-zahlung"></a>Storno, Rechnungskorrektur, Ersatzrechnung, Rest ausbuchen und Verrechnen stehen unter [Rechnung stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md).
-
-## Entwürfe aus der REST-API
-
-Eigene Werkzeuge, etwa für Bestellungen aus Etsy oder eBay, legen über die [REST-API](api.md) Kontakte und Rechnungsentwürfe an. Du prüfst sie im Editor und schreibst sie fest, einzeln oder [mehrere gemeinsam](#mehrere-entwürfe-gemeinsam-freigeben). Nur ein Token mit dem Recht zum Festschreiben schreibt bereits bezahlte Entwürfe seiner Quelle selbst fest und versendet sie, unbezahlte nur mit dem Haken dafür am Token, Abschlags- und Schlussrechnungen nie ([Festschreiben und versenden](api.md#festschreiben-und-versenden)). Kommt dieselbe Bestellung noch einmal, entsteht kein zweiter Entwurf.
-
-Auch ein [KI-Assistent](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen; der Editor zeigt es dann oben an.
-
-### Mehrere Entwürfe gemeinsam freigeben
-
-Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, schreibst du sie als Inhaber gemeinsam fest. Ab zwei wartenden Entwürfen steht der Weg dorthin über der Rechnungsliste: **Gemeinsam prüfen und festschreiben**. Sonst findest du dort den Link **Entwürfe und E-Mails gemeinsam freigeben**, solange es Rechnungen aus der REST-API gibt.
-
-1. Wähle unter **Quelle und Rechnungsdatum** den Lauf. Dazu gehören alle Rechnungsentwürfe mit derselben Quelle und demselben Rechnungsdatum.
-2. Mit **Entwürfe prüfen** geht Haben jeden Entwurf durch wie vor dem [einzelnen Festschreiben](#was-vor-dem-festschreiben-geprüft-wird). Geändert wird dabei nichts.
-3. Unter **Nicht dabei** steht, was liegen bleibt, mit dem Grund und einem Link zum Entwurf. Behebe ihn dort und prüfe noch einmal, oder schreib den Entwurf einzeln fest.
-4. Unter **Bereit zum Festschreiben** siehst du Anzahl, Summen und Zahlungsarten. Nimm bei Bedarf Entwürfe aus der Auswahl und lege fest, ob die Rechnungen danach mit der Vorlage per E-Mail an die Kunden gehen.
-5. Bestätige die Rückfrage. Lass die Seite offen, bis der Lauf fertig ist.
-
-Was du dabei wissen solltest:
-
-- **Wie einzeln:** Jede Rechnung bekommt ihre Nummer, PDF, E-Rechnung und Buchung wie beim Festschreiben von Hand.
-- **Nur einzeln:** Abschlags- und Schlussrechnungen, Rechnungen mit Reverse Charge und innergemeinschaftliche Lieferungen (Haben fragt dabei beim Bundeszentralamt für Steuern nach der USt-IdNr.), „Regulär“ zu 0 % und Rechnungen, mit denen die Kleinunternehmergrenze oder die Schwelle für [Privatkunden in anderen EU-Ländern](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) überschritten sein könnte. Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse und Rechnungen mit zusätzlichen Anhängen, die nicht in der E-Rechnung stecken: Der gemeinsame Versand nimmt sie nicht mit.
-- **Entwürfe eines KI-Assistenten** kommen in keinem Lauf vor. Lies jeden im Editor und schreib ihn einzeln fest ([KI-Assistenten](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote)).
-- **Geänderte Entwürfe:** Festgeschrieben wird nur der geprüfte Stand. Ändert jemand einen Entwurf nach der Prüfung, bleibt er Entwurf. Anschrift und E-Mail-Adresse kommen wie beim einzelnen Festschreiben aus dem Kontakt, so wie er dann ist.
-- **Fehler unterwegs:** Scheitert eine Rechnung, gehen die übrigen weiter. Sie steht danach mit dem Grund unter **Nicht freigegeben**.
-- **Anhalten:** wirkt nach den laufenden Rechnungen, ebenso das Verlassen der Seite. Was festgeschrieben ist, bleibt es; den Rest prüfst du später noch einmal.
-- **E-Mails:** Unter **E-Mail gescheitert** und **Nicht per E-Mail gesendet** stehen die festgeschriebenen Rechnungen des Laufs ohne erfolgreiche Mail. Von dort sendest du sie nach einer Rückfrage gesammelt nach. Jede Rechnung geht auf diesem Weg höchstens einmal erfolgreich hinaus, stornierte gar nicht.
-- **Fertige Läufe:** Sind alle Entwürfe festgeschrieben, bietet die Auswahl den Lauf nur noch an, solange eine E-Mail gescheitert ist. Nie gesendete Rechnungen sendest du also gleich, oder später einzeln.
-
-## Gutschrift an einen Lieferanten
-
-Rechnest du die Leistung eines anderen ab, etwa die Provision eines Vermittlers oder ein Autorenhonorar, schreibst du die Rechnung für ihn: eine **Gutschrift** ([§ 14 Abs. 2 Satz 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Das müsst ihr vorher vereinbart haben; Haben prüft das nicht. Dein Beleg für den Vorsteuerabzug ist dann sie, der Lieferant schickt keine eigene Rechnung.
-
-1. **Rechnungen › Gutschrift an Lieferanten** öffnen und den Lieferanten wählen. Sein Kontakt braucht Anschrift, E-Mail-Adresse und IBAN (bei mehreren steht die [bevorzugte](kontakte.md#bankverbindungen) auf der Gutschrift) und darf nicht als Privatperson angelegt sein. Den Knopf sieht der Inhaber, solange **Rechnungen schreiben** [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist.
-2. Hat der Kontakt keine deutsche USt-IdNr., die **Steuernummer** eintragen. Ist der Lieferant Kleinunternehmer, **Lieferant ist Kleinunternehmer** anhaken. Beides schlägt Haben beim nächsten Mal vor.
-3. Leistungszeitraum, Zahlungsziel, Kategorie und Positionen ausfüllen, dann **Festschreiben**.
-
-Haben vergibt eine Nummer aus einem eigenen Kreis (`GS-2026-001`), erzeugt das PDF mit ZUGFeRD-XML (Belegart 389) und bucht es als [Beleg](belege.md) mit dem heutigen Datum. Von dort lädst du die Datei herunter und bezahlst den Beleg wie jeden anderen. **Schick sie dem Lieferanten im selben Voranmeldungszeitraum:** Als Rechnung gilt sie erst, wenn er sie bekommen hat (Abschn. 14.3 Abs. 3 UStAE), vorher steht dir keine Vorsteuer zu.
-
-**Stornieren** geht am Beleg, danach schreibst du eine neue Gutschrift mit neuer Nummer. Haben schickt dem Lieferanten nichts und erzeugt kein Stornodokument: Sag ihm Bescheid. Das Datum der Gegenbuchung hängt vom Grund ab:
-
-- **Der Lieferant widerspricht:** Die Gutschrift gilt nicht mehr als Rechnung (§ 14 Abs. 2 Satz 6 UStG), deine Vorsteuer entfällt in dem Zeitraum, in dem er widerspricht (Abschn. 14.3 Abs. 4 UStAE). Trag den Tag im Dialog ein; die Gegenbuchung bekommt dieses Datum. Ist der Zeitraum des Widerspruchs schon gemeldet, bekommt sie das heutige, damit die abgegebene Voranmeldung unberührt bleibt; storniere deshalb gleich nach dem Widerspruch.
-- **Fehler, nicht verschickt oder Leistung nie ausgeführt:** Lass das Feld leer. Es gilt die Regel für [jeden Beleg](belege.md#stornieren-und-neu-erfassen): Ist der Monat schon gemeldet, mindert der Storno die Vorsteuer im laufenden Zeitraum. Klär dann mit der Steuerberatung, ob stattdessen der gemeldete Monat zu berichtigen ist.
-
-Noch nicht möglich: Entwürfe, Versand aus Haben, eigenes Nummernformat, XRechnung, Kostenstellen (damit auch Firmen mit Sphären), Fremdwährung, Anzahlungen, steuerfreie Leistungen und Lieferanten im Ausland. Schuldest du als Empfänger die Umsatzsteuer (§ 13b UStG, etwa Bauleistungen an Bauunternehmen oder Gebäudereinigung an Gebäudereiniger), schreib keine Gutschrift: Haben erkennt das nicht und wiese die Steuer falsch aus.
-
-## Rechnungen aus einem Fremdsystem
-
-Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine Praxissoftware, übernimmst du sie laufend nach Haben. Übernimm eine Rechnung nur, wenn sie in keinem anderen Programm mehr verbucht wird: Der Erlös steht dann in Haben.
-
-1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege.md#belege-per-e-mail) oder über die [REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem).
-2. Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistungszeitraum, Steuer je Satz und den Kunden vor; sonst trägst du die Angaben ein.
-3. Kunde und Steuerbehandlung prüfen, bei steuerfreien Umsätzen die Befreiungsvorschrift, bei Leistungen ins Ausland das Land des tatsächlichen Leistungsorts. Beim Verkauf einer Anlage **Verkauf aus dem Anlagevermögen** auf **Ja** stellen ([Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen)). Bei einer [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen) den Leistungstag oder Leistungszeitraum eintragen, auch wenn die Zahlung im selben Monat eingeht. Bei Soll die Angaben auch dann eintragen, wenn Leistung und Rechnung in verschiedene Monate fallen.
-4. Sind [Kostenstellen](buchhaltung.md#kostenstellen) angelegt, unter **Kostenstellen** KOST1 und KOST2 wählen. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern. Mit [Sphären](buchhaltung.md#sphären) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
-5. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
-6. **Übernehmen** und die Rückfrage mit Nummer, Kunde, gewählten Kostenstellen und Betrag bestätigen. Sind Kostenstellen angelegt und keine gewählt, steht dort „ohne Kostenstelle“. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
-
-**Mehrere auf einmal:** Unter **Ausgangsrechnung hochladen** wählst du bis zu 50 PDFs oder ziehst sie auf die Dateiauswahl. Ab zwei Dateien füllst du nichts aus: Sie warten unter **Zu übernehmen**, gebucht ist noch nichts. Eine Liste nennt je Datei die Nummer (nur aus einer E-Rechnung) und was auffällt:
-
-- **Abgelehnt:** kein PDF, leer oder größer als 20 MB; die übrigen kommen trotzdem an.
-- **Dieselbe Datei:** Sie wartet schon, ist übernommen oder ist das Original einer Rechnung in Haben.
-- **Nummer gibt es schon** oder **Nummer doppelt:** Die Datei wartet, prüf sie vor dem Übernehmen.
-
-Eine früher verworfene Datei wartet wieder. Die Liste siehst du nur direkt nach dem Hochladen.
-
-**Das PDF beim Übernehmen:** Sobald die Datei gewählt ist, steht sie neben dem Formular in derselben Seitenansicht [wie ein Beleg](belege.md), nur ohne Wort übernehmen und Fundstellen, auch bei Storno, Korrektur und **Zu übernehmen**; gespeichert oder gebucht ist dabei noch nichts. Am Handy öffnet **Beleg** unten sie, bei wenig Platz oder ausgeblendet **Vorschau** neben der Überschrift. Sind **Ausgangsrechnung hochladen** und **Zu übernehmen** zugleich offen, steht nur die daneben, die zuerst da war.
-
-**So wird gebucht:** In den Formularen für Rechnung, [Storno und Korrektur](#storno-und-korrektur-aus-dem-fremdsystem) klappst du vor dem Übernehmen **So wird gebucht** auf und siehst je Buchung Tag, Konto, Bezeichnung, Soll und Haben. Die Zeilen folgen deinen Eingaben, ohne zu speichern. Gehört eine Umbuchung der Umsatzsteuer oder eine Erlösabgrenzung dazu, steht sie als eigene Buchung darunter. Lässt sich so nicht übernehmen, steht dort der Grund. Die Rückfrage zur Umsatzgrenze kommt erst beim **Übernehmen**. Zu einer [Rechnung vor dem Start](#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start) erscheint der Abschnitt nach der Antwort zur Zahlung; bei **Nein, noch offen** sagt er, dass Haben nichts bucht. **Alle eindeutigen übernehmen** zeigt ihn nicht.
-
-Liegt dieselbe Datei noch als offener Beleg unter **Belege**, ist er danach **Abgelegt** („als Ausgangsrechnung“ oder „als Gutschrift“) und nicht mehr als Ausgabe buchbar; am Beleg steht **Zur Rechnung** oder **Zur Gutschrift**. Ein schon gebuchter oder auf den Umrechnungskurs wartender Beleg bleibt, wie er ist; gebucht zählt dieselbe Datei als Ausgabe und als Erlös, bis du den Beleg [stornierst](belege.md#stornieren-und-neu-erfassen). Kommt die Datei erst nach der Übernahme als Beleg herein, bleibt er offen: Leg ihn unter **⋯ › Ablegen — kein Buchungsbeleg** ab oder lösche ihn.
-
-Die [Schnellsuche](suche.md#was-sie-findet) und die Rechnungsliste finden auch Text im Original-PDF. Für bereits übernommene Rechnungen liest Haben den Text nach dem Update schrittweise im Hintergrund aus.
-
-Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Zur Schwelle für [Privatkunden in anderen EU-Ländern](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) fragt Haben dabei nicht nach; die Übersicht meldet sie danach. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bietet das Formular § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)); bei Steuerkategorie E schlägt Haben ihn dann vor. Nach dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer) bietet es für eine Leistung aus einem Jahr davor alle Behandlungen außer § 19 an und schlägt die aus der E-Rechnung vor. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
-
-**Alle eindeutigen übernehmen** unter **Zu übernehmen** übernimmt nach einer Rückfrage mit Nummer, Kunde, Steuerbehandlung, Kostenstellen (ohne Kennung aus den Angaben „ohne Kostenstelle“, sobald welche angelegt sind) und Betrag alle Rechnungen, bei denen das Formular nichts zu entscheiden hätte, gebucht wie mit **Übernehmen**. Eindeutig ist eine Rechnung, wenn
-
-- im PDF eine E-Rechnung steckt, die kein Storno und keine Rechnungskorrektur ist und zu der Haben keinen Hinweis zeigt,
-- der Kunde feststeht, als nicht archivierter Kontakt, der zum Käufer auf der E-Rechnung passt, oder als [Sammelkontakt](#sammelkontakt-für-privatkunden), den die Angaben der REST-API nennen,
-- die E-Rechnung oder die Angaben der REST-API ein Fälligkeitsdatum und ein Leistungsdatum oder einen Leistungszeitraum nennen,
-- bei eingeschalteten [Sphären](buchhaltung.md#sphären) die Angaben der REST-API eine KOST1 mit Sphäre nennen,
-- es die Nummer in Haben noch nicht gibt; tragen mehrere Rechnungen dieselbe Nummer, übernimmt Haben nur die erste, die sonst eindeutig ist,
-- die Steuer nur eine Behandlung zulässt: regulär zu 19 % oder 7 % (Steuerkategorie S), als Kleinunternehmer § 19 UStG (Kategorie E),
-- bei einem Kunden in einem anderen EU-Land, außer mit § 19 UStG, die Angaben der REST-API sagen, ob er [Privatkunde](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) ist und was er bekommt.
-
-Die übrigen bleiben mit ihrem Grund stehen, auch eine Rechnung mit Rückfrage zur Umsatzgrenze; nach der Übernahme öffnen sie nacheinander im Formular. Eine Gutschrift ist nie eindeutig: Haben prüft ihre Steuer einzeln, übernimm sie im Formular. Ist keine eindeutig, nennt Haben nur die Gründe; übernimm sie dann mit **Alle übernehmen**. Ist etwas ausgewählt, gilt der Knopf nur für die Auswahl.
-
-| Geht nicht | was du tust |
-| --- | --- |
-| Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung musst du sie selbst erkennen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
-| Margenbesteuerung (§ 25 UStG), Dreiecksgeschäft, § 13b außer Bauleistung, steuerpflichtige und steuerfreie Positionen auf einer Rechnung | von Hand im Editor erfassen |
-| Steuer lässt sich nicht centgenau aus Netto je Satz nachbilden | Beträge wie auf der Rechnung prüfen; sonst von Hand erfassen |
-| Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen | Nummer im Fremdsystem ändern |
-| Zahlungsziel über 365 Tage oder Datei über 20 MB | Angaben bzw. Datei anpassen |
-| Mit Sphären keine KOST1 mit Sphäre | unter **Kostenstellen** wählen, vorher bei Bedarf anlegen |
-
-Die Nummer bleibt, wie sie auf der Rechnung steht, auch mit `/` oder `\` (`RE-2026/0042`). In Dateinamen von Download, E-Mail-Anhang und Jahresarchiv wird daraus `-` (`RE-2026-0042`).
-
-Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html), Aufbewahrung der Rechnung in der ausgestellten Form nach [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html) und § 147 AO.
-
-### Sammelkontakt für Privatkunden
-
-Ein Webshop mit vielen Einmalkäufern müsste für jede Person einen Kontakt anlegen, und ein Kontakt mit Rechnung lässt sich nur archivieren, nicht löschen. Stattdessen kennzeichnest du im [Kontakt](kontakte.md) einen Kunden als **Sammelkontakt**, z. B. „Webshop-Kunden“, und gibst seine `contactId` in den [Angaben der REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem) mit. Dann steht der Kunde auch fest, wenn der Name auf der E-Rechnung nicht zum Kontakt passt, sofern
-
-- der Käufer auf der E-Rechnung **keine USt-IdNr.** nennt: Unternehmen mit USt-IdNr. gehören an ihren eigenen Kontakt, bei ihnen bleibt es bei der Prüfung auf den Käufer samt Grund „passt nicht zum Käufer auf der E-Rechnung“,
-- alle übrigen Bedingungen von **Alle eindeutigen übernehmen** erfüllt sind (Fälligkeit, Leistungsdatum, mit Sphären KOST1, freie Nummer, Steuer und Angabe zum Privatkunden in einem anderen EU-Land wie oben).
-
-Haben wählt einen Sammelkontakt nie von selbst: Ohne `contactId` bleibt die Rechnung unter **Zu übernehmen**, und im Formular wählst du ihn wie jeden Kunden. Gibt es zum Käufernamen eigene Kontakte, bleibt die Rechnung unter **Zu übernehmen**; bei genau einem schlägt Haben ihn vor und weist darauf hin, dass die REST-API einen anderen Kunden nennt. Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt. Der tatsächliche Käufer steht im Original-PDF, das unverändert bleibt. Das Kennzeichen hat keine Betragsgrenze.
-
-Verkaufst du an Privatkunden in anderen EU-Ländern, leg je Land einen eigenen Sammelkontakt an: Für die [Schwelle von 10.000 €](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern) zählt das Land des Kontakts, nicht das auf dem PDF.
-
-> [!NOTE]
-> Die Rechnung muss den Leistungsempfänger mit Namen und Anschrift nennen ([§ 14 Abs. 4 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)); bis 250 € Gesamtbetrag genügt eine Kleinbetragsrechnung ohne ihn ([§ 33 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__33.html)). Das gilt für das PDF aus dem Shop. Der Sammelkontakt ist nur die Zuordnung in deinen Büchern; ob sie dort genügt, klärt deine Steuerberatung.
->
-> Storno, Korrektur und Mahnung aus Haben nennen den Sammelkontakt als Empfänger, nicht den Käufer. Storno und Korrektur erstellst du im Shop und [übernimmst](#storno-und-korrektur-aus-dem-fremdsystem) sie, Mahnungen schreibst du im Shop oder von Hand.
-
-### Erhaltene Gutschrift
-
-Rechnet ein Kunde mit einer **Gutschrift** ab ([Gutschriftverfahren](https://www.gesetze-im-internet.de/ustg_1980/__14.html), § 14 Abs. 2 Satz 5 UStG), ist sie deine Ausgangsrechnung: Erlös und Umsatzsteuer stehen dir zu, Nummer und PDF bleiben die des Kunden.
-
-- **Aus einem Beleg:** Lädst du das PDF unter **Belege** hoch, erkennt Haben die Gutschrift am Wort „Gutschrift“ im Titel und an deiner Steuernummer oder USt-IdNr. als Angaben des Leistenden ([§ 14 Abs. 4 Satz 1 Nr. 10 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)); eine E-Rechnung erkennt es schon am Typ 389. Die Datei geht ohne zweiten Upload nach **Rechnungen › Zu übernehmen**; Nummer, Datum, Kunde und Steuer sind vorbefüllt, die Anschrift, soweit die Auslesung sie kennt (eine E-Rechnung nennt keine). Danach ist der Beleg **Abgelegt** („als Gutschrift“), gebucht ist die Rechnung.
-- **Kostenstellen:** Tragen alle betrieblichen Positionen des Belegs dieselbe KOST1 oder KOST2, ist sie im Formular vorgeschlagen.
-- **Direkt:** **Ausgangsrechnung hochladen** nimmt sie ebenso an; Typ 389 erkennt Haben selbst, beim PDF ohne E-Rechnung hakst du **Der Kunde hat diese Rechnung ausgestellt (Gutschrift)** an.
-- **Fälligkeit:** Oft nennt sie keine. Lass **Fällig am** leer; sie gilt mit ihrem Datum, den Zahlungseingang findet der [Bankabgleich](bank.md#vorschläge) über Betrag, Kunde und Verwendungszweck.
-- **Leistungszeitraum:** Nennt sie einen Monat („Zeitraum 08/2026“), trage bei Soll **Leistung von** und **Leistung bis** ein: Die Steuer entsteht mit Ablauf des Monats, in dem die Leistung ausgeführt wurde ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)).
-- **Steuer:** Haben übernimmt den Ausweis und prüft ihn gegen deine Versteuerung; weicht er ab, etwa 19 % als Kleinunternehmer, lehnt es ab.
-- **Name:** Übernommen heißt sie **Gutschrift** in Liste, Vorschau, Detailseite, Schnellsuche und Kontaktverlauf, in [E-Mail](rechnungen-texte.md#platzhalter) und Mahnung sowie im Bezug von Storno und Korrektur. In der Liste steht es unter dem Kunden. Bank, Kasse, Lastschriften und Lieferscheine nennen sie weiter Rechnung; eigene Textbausteine, E-Mail-Vorlagen und Layouts behalten ihren Wortlaut. Gebucht wird sie wie eine Rechnung. Hast du sie übernommen, bevor Haben die Belegart speicherte, heißt sie weiter Rechnung, denn sie ist festgeschrieben.
-
-Eine Gutschrift des Lieferanten an dich (Aufwandsminderung) bleibt ein Beleg.
-
-### Storno und Korrektur aus dem Fremdsystem
-
-Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg. Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen). Hebt die Datei Netto und Steuer je Satz der Rechnung genau auf, ist sie ein Storno, sonst eine Korrektur. Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem. Beide übernehmen die Kostenstellen der Rechnung, auch inzwischen archivierte.
-
-Vor dem Übernehmen fragt Haben mit Nummer, betroffener Rechnung, Kunde und Betrag nach.
-
-- **Storno übernehmen**: Ist die Rechnung schon storniert, korrigiert, teilweise ausgebucht oder verrechnet, lehnt Haben ab; nach einer Korrektur stornierst du sie in Haben.
-- **Korrektur übernehmen**: Die Datei mindert die Rechnung, auch nach einer früheren Korrektur. Haben zeigt Netto und Steuer je Satz und den Betrag der Rechnung vorher und danach. Netto und Steuer je Satz rechnet Haben aus dem Gesamtstand der Rechnung wie bei einer eigenen Korrektur; weicht die Datei davon ab, lehnt Haben ab.
-
-War die Rechnung schon bezahlt, mindert die Umsatzsteuer auf die Überzahlung erst die Rückzahlung, die du im Bankabgleich zuordnest ([Bereits bezahlte Rechnung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung)).
-
-Die Korrektur folgt der Steuerbehandlung der Rechnung, auch nach einem Wechsel zur Regelbesteuerung oder zum Kleinunternehmer ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)). Haben lehnt eine Korrektur ab, wenn
-
-- ihre Steuerkategorie nicht zur Behandlung der Rechnung passt oder sie einen Satz mindert, den die Rechnung nicht hat,
-- sie einen Betrag erhöht (eine Nachberechnung ist eine neue Rechnung) oder älter als die Rechnung ist,
-- sie die Rechnung unter 0 oder unter einen als Forderungsausfall ausgebuchten Teil mindert,
-- sie zusammen mit früheren Korrekturen eine unbezahlte Rechnung ganz aufhebt: Das ist ein Storno; storniere die Rechnung in Haben,
-- die Rechnung storniert ist.
-
-### Storno oder Korrektur zu einer Rechnung vor dem Start
-
-Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in den alten Büchern steht, übernimmst du das Storno oder die Rechnungskorrektur ebenso, voll oder teilweise. Start ist der Tag nach dem [Stichtag](umzug.md#stichtag), sobald er feststeht, sonst der Tag der ersten Buchung in Haben. Die Datei muss eine E-Rechnung im PDF sein, die die Rechnung mit Nummer und Datum nennt (BT-25, BT-26); das Datum der Rechnung liegt vor dem Start, das der Korrektur nicht. Haben fragt, ob die Rechnung im alten Programm bezahlt war, und vor dem Übernehmen oder Ablegen noch einmal nach:
-
-- **Ja, bezahlt**: **Storno oder Korrektur übernehmen** (bei einer berichtigten Rechnung, Typ 384: **Korrektur übernehmen**) legt die Korrektur mit Nummer und PDF aus dem Fremdsystem an und bucht sie. Die Rückzahlung an den Kunden ordnest du ihr im Bankabgleich zu; erst sie mindert die Umsatzsteuer, bei Soll wie bei Ist ([Bereits bezahlte Rechnung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung)).
-- **Nein, noch offen**: **Im Archiv ablegen** legt das Original unter **Sonstiges** ab; Haben bucht nichts. Die Forderung buchst du im alten Programm aus. Galt im Jahr der Leistung Soll, mindert die Korrektur die Umsatzsteuer im Zeitraum ihres Datums ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)):
-
-    - **Voranmeldung:** Haben nennt sie, Monat oder Quartal nach deinem [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), und die Minderung je Kennzahl. Um sie änderst du dort die berechneten Werte mit [Werte von Hand ändern](umsatzsteuer.md#werte-von-hand-ändern). Gibst du keine Voranmeldung ab, nennt Haben nur die Umsatzsteuererklärung.
-    - **Umsatzsteuererklärung:** Haben rechnet sie aus den Buchungen, ohne diese Minderung ([Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung)). Du gibst sie [über Mein ELSTER](elster-abgabe.md#über-mein-elster) mit der Minderung ab und [vermerkst die Abgabe](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) in Haben.
-    - **Archiv:** Die Notiz am Original nennt Voranmeldung und Umsatzsteuererklärung, ohne Beträge.
-
-Die Steuer folgt der Rechnung: Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)); lag sie in einem Jahr vor dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer), mindert sie die Umsatzsteuer ([Abschn. 19.7 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Tag der Leistung ist das Ende des Leistungszeitraums der E-Rechnung, sonst das Datum der Rechnung.
-
-Korrekturen zu Rechnungen vor dem Start tragen keine Kostenstelle.
-
-Haben lehnt ab und nennt den Grund statt der Frage, wenn
-
-- die Nummer in Haben schon vergeben ist oder in Haben noch nichts gebucht ist,
-- die E-Rechnung mehr als eine Rechnung nennt, den Betrag erhöht (eine Nachberechnung ist eine neue Rechnung) oder nicht auf Euro lautet,
-- sie andere Sätze als 0, 7 und 19 % bzw. andere Steuerkategorien als S, Z und E trägt, Kategorie und Satz nicht zusammenpassen (S mit Steuersatz, Z und E mit 0 %) oder die Beträge je Satz nicht den Gesamtbetrag ergeben,
-- Firmendaten oder Steuer dagegen sprechen, etwa § 19 für eine Leistung nach dem Wechsel zur Regelbesteuerung.
-
-Liegt die Rechnung schon in Haben, etwa als [offener Posten aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen), erstellst du die [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) dort.
-
-## Übernommene Rechnungen
-
-Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)), erscheinen festgeschrieben mit ihrer bisherigen Nummer und dem Original-PDF; unter **Format** steht die Herkunft. Gebucht werden sie gegen den Saldenvortrag statt als Erlös, auch Storno und Korrektur, siehe [Wie gebucht wird](umzug.md#wie-gebucht-wird).
-
-## Grenzen
-
-- Nur die Steuersätze 19 %, 7 % und 0 %. Fremdwährung mit den Einschränkungen unter [Rechnungen in Fremdwährung](#rechnungen-in-fremdwährung).
-- Innergemeinschaftliche Lieferungen nur an Kunden mit USt-IdNr. Nicht unterstützt: Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), Dreiecksgeschäfte (§ 25b UStG), Lieferungen in ein Konsignationslager (§ 6b UStG) und das innergemeinschaftliche Verbringen eigener Ware.
-- [Privatkunden in anderen EU-Ländern](rechnungen-umsatzsteuer.md#privatkunden-in-anderen-eu-ländern): Haben zählt die Schwelle von 10.000 €, rechnet aber keine ausländischen Steuersätze aus und erstellt keine Erklärung für den One-Stop-Shop. Digitales oder Ware, Live-Angebote und andere Dienstleistungen gehen auf getrennte Rechnungen. Ware nach Nordirland zählt nicht mit.
-- Für Ausfuhrlieferungen verwendet Haben die Kundenanschrift einschließlich erkannter oder bestätigter [Sondergebiete](umsatzsteuer-sondergebiete.md). Den Ausfuhrnachweis führst du selbst.
-- Bauleistung (§ 13b UStG) nicht als Abschlags- und Schlussrechnung: Bei Anzahlungen entsteht die Steuer des Kunden schon mit der Zahlung (§ 13b Abs. 4 Satz 2 UStG).
-- Skonto nur vom ganzen Rechnungsbetrag, höchstens drei Stufen, nur in Euro. Keine Zuschläge auf Belegebene; Abschläge auf Belegebene nur als [Gesamtrabatt](#rabatte).
-- [Kautionen](#kaution): Rückzahlung und Verrechnung mit einem Schaden bucht Haben noch nicht.
-- Höchstens 200 Positionen je Rechnung.
-- Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift und Rabatte. Anhänge einer Vorlage hängst du nur in Haben an, nicht über die REST-API, und in die E-Rechnung kommen sie nur, wenn du das am Entwurf einschaltest.
-- Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).
-- Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
-- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Eine Auswahl gibt es nur im Formular: Wiederkehrende Rechnungen nehmen am Termin alle mit, die [REST-API](api.md#festschreiben-und-versenden) alle oder keinen; bei der [gemeinsamen Freigabe](#mehrere-entwürfe-gemeinsam-freigeben) mit Versand bleiben Entwürfe mit Anhängen liegen; Mahnungen gehen ohne die Anhänge der Rechnung.
-- Vom Fremdsystem zu einer übernommenen Rechnung nur Stornos und Korrekturen mit E-Rechnung, die mindern; nach einer Korrektur kein Storno aus dem Fremdsystem. Zu einer Rechnung vor dem Start nur Minderungen mit E-Rechnung; war sie im alten Programm nur teilweise bezahlt, kennt Haben die Überzahlung nicht: Kläre die Minderung mit der Steuerberatung.
+Außerdem: [Entwurf und Vorschau](rechnungen-entwurf.md), [Referenznummern und Lieferanschrift](rechnungen-angaben.md), [Fremdwährung und Englisch](rechnungen-ausland.md), [Entwürfe gemeinsam freigeben](rechnungen-freigeben.md), [Gutschrift an Lieferanten](rechnungen-gutschrift.md), [Artikel und Einheiten](rechnungen-artikel.md), [Textbausteine](rechnungen-texte.md), [Platzhalter](rechnungen-platzhalter.md), [Grenzen](rechnungen-grenzen.md).

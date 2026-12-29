@@ -13,10 +13,10 @@ import {
 } from "@haben/core";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { EuSchwelleAbschnitt } from "../../../components/umsatzsteuer/EuSchwelleAbschnitt.tsx";
 import { FristenAbschnitt } from "../../../components/umsatzsteuer/FristenAbschnitt.tsx";
+import { useFristenOffen } from "../../../components/umsatzsteuer/use-fristen-offen.ts";
 import { VatStatus } from "../../../components/umsatzsteuer/VatStatus.tsx";
 import { JournalVergleich } from "../../../components/umsatzsteuer/JournalVergleich.tsx";
 import { formatLongDate } from "../../../lib/format.ts";
@@ -27,7 +27,7 @@ import type { Aufklappen } from "../../../components/firma/EinklappAbschnitt.tsx
 import type { PageData } from "./-zeitraum-quellen.tsx";
 import { type FieldKey, KennzahlenLinks, KennzahlenTabelle } from "./-zeitraum-kennzahlen.tsx";
 import { AbgabeSpalte, anmeldbar, useVoranmeldungAktionen, ZeitraumAblauf } from "./-zeitraum-abgabe.tsx";
-import { ZeitraumHinweise } from "./-zeitraum-hinweise.tsx";
+import { KleinunternehmerHinweis, ZeitraumHinweise } from "./-zeitraum-hinweise.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { IM_KALENDERJAHR, zeitraumSchritt } from "../../../lib/jahre.ts";
@@ -135,10 +135,9 @@ function VatPeriodPage() {
   const key = periodKey(data.period);
   // Meldungen überleben das Neuaufsetzen des Formulars nach dem Speichern; die Seite entsteht je Zeitraum neu
   const [notice, setNotice] = useState<Notice>(null);
-  // Passt der Zeitraum nicht zur Voranmeldung oder ist eine Dauerfristverlängerung unklar, lässt es sich dort beheben: Bis
-  // man selbst auf- oder zuklappt, steht der Bereich dann offen. Wie die Meldung gilt die Wahl nur für diesen Zeitraum
-  const [fristen, setFristen] = useState<boolean | null>(null);
-  const fristenOffen = fristen ?? Boolean(data.periodProblem || data.dauerfrist.unklar);
+  // Passt der Zeitraum nicht zur Voranmeldung oder ist eine Dauerfristverlängerung unklar, lässt es sich dort beheben. Wie die
+  // Meldung gilt die Wahl nur für diesen Zeitraum
+  const [fristenOffen, setFristenOffen] = useFristenOffen(Boolean(data.periodProblem || data.dauerfrist.unklar));
   // „Schon anders abgegeben?“: Ohne ERiC oder ohne eigene Hersteller-ID (`herstellerIdConfigured` false) ist Mein ELSTER der Hauptweg und der Vermerk der nächste Schritt, dann steht er offen.
   // Wie die Fristen hier, weil der Editor beim Speichern neu entsteht und die Wahl sonst verwürfe
   const [vermerk, setVermerk] = useState<boolean | null>(null);
@@ -184,7 +183,7 @@ function VatPeriodPage() {
       />
       <EuSchwelleAbschnitt key={`eu-${data.period.year}`} stand={data.euSchwelle} />
       {/* Außerhalb des Editors: der baut sich nach jedem Speichern der Anmeldung neu auf und verwürfe sonst die Auswahl hier */}
-      <FristenAbschnitt frequency={data.frequency} dauerfrist={data.dauerfrist} setup={data} offen={fristenOffen} onOffen={setFristen} />
+      <FristenAbschnitt frequency={data.frequency} dauerfrist={data.dauerfrist} setup={data} offen={fristenOffen} onOffen={setFristenOffen} />
     </>
   );
 }
@@ -266,14 +265,7 @@ function VatReturnEditor({
         <form ref={pruefung.form} noValidate className="card" onSubmit={speichern} aria-labelledby="kz-heading">
           <h2 id="kz-heading">Kennzahlen</h2>
           {data.kleinunternehmer && (
-            <div className="banner banner-info" role="status">
-              <Icon name="info" />
-              <span>
-                Du bist als Kleinunternehmer (§ 19 UStG) eingetragen und gibst in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer
-                schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor
-                deinem Wechsel, die dir jetzt bezahlt wird.
-              </span>
-            </div>
+            <KleinunternehmerHinweis pflichtig={data.pflichtig} schuldetSelbst={data.schuldetSelbst} gesendet={locked || current?.berichtigt === true} />
           )}
           {drift && (
             <div className="banner" role="alert">

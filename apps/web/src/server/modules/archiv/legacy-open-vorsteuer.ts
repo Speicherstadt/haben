@@ -1,4 +1,4 @@
-import { kleinunternehmerAm, kleinunternehmerBeimBezug, positionenOhneVorsteuerabzug } from "@haben/core";
+import { kleinunternehmerBeimBezug, positionenOhneVorsteuerabzug } from "@haben/core";
 import type { schema, Tx } from "../../db/index.ts";
 import { betriebeDerPositionen, wirksameVorsteuer, type Belegposition } from "../belege/index.ts";
 import { kleinunternehmerStand } from "../stammdaten/index.ts";
@@ -90,5 +90,7 @@ export async function vorsteuerDerUebernahme(
   const betriebe = await betriebeDerPositionen(tx, positionen, company);
   const vorsteuerBei = (kleinunternehmer: boolean) => vorsteuerJePosition({ ...company, kleinunternehmer }, amounts, positionen, betriebe);
   const vorsteuer = vorsteuerBei(kleinunternehmerBeimBezug(stand, { belegdatum: voucher.date, leistungVon: serviceFrom, leistungBis: serviceTo }));
-  return { ...vorsteuer, meldung: vorsteuerMeldung(vorsteuerBei(kleinunternehmerAm(stand, voucher.date)), vorsteuer) };
+  // Auch am Belegdatum gilt der Wechsel zum Kleinunternehmer ab dem 1. Januar, sonst verlangte die Notiz bei gleichem Tag eine Berichtigung
+  const amBelegdatum = vorsteuerBei(kleinunternehmerBeimBezug(stand, { belegdatum: voucher.date }));
+  return { ...vorsteuer, meldung: vorsteuerMeldung(amBelegdatum, vorsteuer) };
 }

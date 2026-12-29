@@ -168,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
   it("Beleg „Anlagegut“ nennt das Datum, ein gewöhnlicher Beleg mit Jahr 9999 bleibt unbuchbar", async () => {
     await expect(buchen("9999-05-01", "anlage")).rejects.toThrow("Die Anlage käme am 01.05.9999 ins Verzeichnis, möglich ist es bis zum 31.12.2100");
     await expect(buchen("2101-05-01", "anlage")).rejects.toThrow("Die Anlage käme am 01.05.2101 ins Verzeichnis");
-    await expect(buchen("9999-05-01", "buero")).rejects.toThrow("Invalid Date");
+    await expect(buchen("9999-05-01", "buero")).rejects.toThrow("Belegdatum liegt nicht zwischen dem 01.01.2000 und dem 31.12.2100");
     expect((await sql`select count(*)::int as n from journal_entries`)[0]?.n).toBe(0);
     expect((await sql`select count(*)::int as n from assets`)[0]?.n).toBe(0);
   }, 60_000);
@@ -177,6 +177,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
     const { bookingIssueList } = await import("../belege/index.ts");
     const { document, amounts, positionen } = (await documents.getDocument(await erfassen("9999-05-01", "anlage")))!;
     expect(bookingIssueList(document, amounts, HEUTE, positionen)).toEqual([
+      { text: "Belegdatum liegt nicht zwischen dem 01.01.2000 und dem 31.12.2100, bitte das Jahr prüfen", feld: "documentDate" },
       { text: "Die Anlage käme am 01.05.9999 ins Verzeichnis, möglich ist es bis zum 31.12.2100", feld: "documentDate" },
     ]);
     // Erwerb mit später Rechnung: Die Anlage kommt im Monat nach der Lieferung ins Verzeichnis (#2139)

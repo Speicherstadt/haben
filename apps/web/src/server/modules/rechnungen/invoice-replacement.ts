@@ -2,6 +2,7 @@ import { leistungsdatum } from "@haben/core";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { jahrDesTages } from "../stammdaten/index.ts";
+import { istAlttag } from "./altbuchung.ts";
 import { confirmationRebilledProblem } from "./confirmation-rebilled.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
@@ -72,6 +73,10 @@ async function sameTaxShares(invoice: Invoice, original: Invoice, q: Db | Tx): P
 export async function replacementProblem(invoice: Invoice, original: Invoice | undefined, q: Db | Tx): Promise<string | null> {
   const invalidDraft = replacementDraftProblem(original, invoice.id, invoice.kind, invoice.variant);
   if (invalidDraft || !original) return invalidDraft;
+  // Der Ersatz übernimmt den alten Leistungstag und bei Ist auch den Tag der alten Buchung: Der Erlös stünde wieder im vertippten Jahr
+  if (istAlttag(original.issueDate) || istAlttag(previousPerformance(original))) {
+    return "Das Rechnungs- oder Leistungsdatum der bisherigen Rechnung liegt nicht zwischen 2000 und 2100. Kopiere die Rechnung, statt sie zu ersetzen, und trag das richtige Datum ein";
+  }
   const previous = await q
     .select({ id: schema.invoices.id, kind: schema.invoices.kind, issueDate: schema.invoices.issueDate, replacesId: schema.invoices.replacesInvoiceId })
     .from(schema.invoices)

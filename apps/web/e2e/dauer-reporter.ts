@@ -23,7 +23,7 @@ export default function dauerReporter(): Reporter {
       const zuLang = dauern.filter(({ sekunden, grenze }) => sekunden > grenze);
       for (const { projekt, sekunden, grenze } of zuLang) {
         console.log(
-          `::error::E2E-Projekt ${projekt} brauchte ${sekunden} s, Grenze ${grenze} s: einen Abschnitt abspalten, der vom Abzug beginnt (docs/entwicklung.md, Ende-zu-Ende-Tests)`,
+          `::error::E2E-Projekt ${projekt} brauchte ${sekunden} s, Grenze ${grenze} s: einen Abschnitt abspalten, der vom Abzug beginnt (docs/entwicklung-e2e.md, Ende-zu-Ende-Tests)`,
         );
       }
       return zuLang.length > 0 ? { status: "failed" as const } : undefined;

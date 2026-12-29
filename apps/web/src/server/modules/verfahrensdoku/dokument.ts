@@ -16,7 +16,7 @@ const VERSIEGELT = [
   "gebuchte Belege mit ihren Beträgen",
   "festgeschriebene Buchungen mit ihren Buchungszeilen",
   "gesendete oder vermerkte Voranmeldungen mit dem Abgabevermerk",
-  "die Zeilen von Kassenbuch, Fahrtenbuch, Zuordnungen, Pauschalen und AfA, jede schon beim Anlegen",
+  "die Zeilen von Kassenbuch, Fahrtenbuch samt Privatanteil, Zuordnungen, Pauschalen und AfA, jede schon beim Anlegen",
   "festgeschriebene Angebote mit Positionen, Anhängen und PDF",
   "gebuchte Anlagen mit den Angaben, die ab der ersten Buchung fest sind",
   "Lohnabrechnungen mit PDF sowie Stornos von Belegen und Lohnabrechnungen",
@@ -77,7 +77,8 @@ export async function procedureDocument(now = new Date()): Promise<Verfahrensdok
   return buildProcedureDocument(stand, angaben, now);
 }
 
-/** Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown */
-export async function procedureMarkdown(now = new Date()): Promise<string> {
-  return alsMarkdown(await procedureDocument(now));
+/** Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown; `ohnePruefwert` für das Archiv der Steuerberatung */
+export async function procedureMarkdown(now = new Date(), { ohnePruefwert = false } = {}): Promise<string> {
+  const [stand, angaben] = await Promise.all([readInstanzStand(now), loadProcedureDetails()]);
+  return alsMarkdown(buildProcedureDocument(ohnePruefwert ? { ...stand, pruefwert: null } : stand, angaben, now));
 }

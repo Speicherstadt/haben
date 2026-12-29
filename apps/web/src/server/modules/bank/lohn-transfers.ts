@@ -1,4 +1,4 @@
-import { isEwrIban, isValidIban, LOHN_KONTEN, monatsname, type Cents } from "@haben/core";
+import { compactIban, isEwrIban, isValidIban, LOHN_KONTEN, monatsname, type Cents } from "@haben/core";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
@@ -75,11 +75,17 @@ export async function lohnZahlungen(year: number, month: number): Promise<{ abre
 export const lohnTransferSchema = z.object({
   bankAccountId: z.uuid(),
   executionDate: z.iso.date(),
-  payslipIds: z
-    .array(z.uuid())
+  abrechnungen: z
+    .array(
+      z.object({
+        payslipId: z.uuid(),
+        /** Die angezeigte IBAN: Hat sie sich seither geändert, entsteht keine Datei */
+        iban: z.string(),
+      }),
+    )
     .min(1, "Keine Abrechnung ausgewählt")
     .max(500)
-    .refine((ids) => new Set(ids).size === ids.length, "Eine Abrechnung ist doppelt ausgewählt"),
+    .refine((liste) => new Set(liste.map((a) => a.payslipId)).size === liste.length, "Eine Abrechnung ist doppelt ausgewählt"),
 });
 
 export type LohnTransferInput = z.infer<typeof lohnTransferSchema>;
@@ -90,13 +96,18 @@ export async function createLohnTransfer(actor: string, input: LohnTransferInput
   const rows = await db
     .select({ id: schema.payslips.id, year: schema.payslips.year, month: schema.payslips.month })
     .from(schema.payslips)
-    .where(inArray(schema.payslips.id, input.payslipIds));
+    .where(
+      inArray(
+        schema.payslips.id,
+        input.abrechnungen.map((a) => a.payslipId),
+      ),
+    );
   const monate = new Map(rows.map((r) => [`${r.year}-${r.month}`, r]));
   const offen = new Map<string, LohnAuszahlung>();
   for (const { year, month } of monate.values()) for (const a of await lohnAuszahlungen(year, month)) offen.set(a.payslipId, a);
 
   const problems: string[] = [];
-  const planned = input.payslipIds.flatMap((payslipId) => {
+  const planned = input.abrechnungen.flatMap(({ payslipId, iban }) => {
     const a = offen.get(payslipId);
     if (!a) {
       problems.push("Eine gewählte Abrechnung ist nicht mehr auszuzahlen.");
@@ -105,6 +116,10 @@ export async function createLohnTransfer(actor: string, input: LohnTransferInput
     const problem = ibanProblem(a.iban);
     if (problem) {
       problems.push(`${a.name}: ${problem}`);
+      return [];
+    }
+    if (compactIban(iban) !== compactIban(a.iban)) {
+      problems.push(`${a.name}: Die IBAN hat sich geändert, seit du die Liste geöffnet hast. Lade die Seite neu und prüfe sie.`);
       return [];
     }
     const remittance = `Lohn ${monatsname(a.year, a.month)}`;

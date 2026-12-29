@@ -21,7 +21,7 @@ const LOOK: Record<Row["status"], { text: string } & Pick<StatusProps, "tone" | 
 };
 
 /**
- * Anlagenverzeichnis aus sevDesk (docs/sevdesk.md): Vorschlag zum 01.01. mit Restbuchwert, den Haben linear nachrechnet,
+ * Anlagenverzeichnis aus sevDesk (docs/sevdesk-anlagen.md): Vorschlag zum 01.01. mit Restbuchwert, den Haben linear nachrechnet,
  * weil sevDesk keine bisherige AfA liefert. Übernommen wird nur, was angehakt ist; ohne Art aus sevDesk wählt man sie hier.
  * Der Stichtag der offenen Posten (`cutoff`) sagt, was im Jahr des Wechsels noch in sevDesk angeschafft wurde.
  */

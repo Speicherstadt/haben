@@ -1,5 +1,5 @@
 import { notFound } from "@tanstack/react-router";
-import { BELEGKATEGORIEN, betriebeAktiv, kategorieMitKonto, kursUeberfaellig, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
+import { BELEGKATEGORIEN, betriebeAktiv, firmaBeimBezug, kategorieMitKonto, kursUeberfaellig, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
 import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { deliveryForDocument } from "../modules/ablage/index.ts";
@@ -30,6 +30,7 @@ import {
   extractionSettings,
   getDocument,
   hospitalityVersions,
+  girocodeVorschlag,
   kiIbanAbweichung,
   loadExtractionLimits,
   nextExtractionAttempt,
@@ -51,6 +52,7 @@ import {
   updateDocument,
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
+import { rechargesOfDocument } from "../modules/weiterberechnung/index.ts";
 import {
   belegGirocodeFuer,
   documentBankAllocations,
@@ -70,6 +72,7 @@ import {
   gbrPartnerNumberSchema,
   listGbrPartners,
   listSupplierChoicesWithEInvoice,
+  kleinunternehmerStand,
   loadCompany,
   saveExtractionLimits,
   setExtractionPaused,
@@ -109,6 +112,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const result = await getDocument(data);
     if (!result) throw notFound();
     const company = await loadCompany();
+    const stand = await kleinunternehmerStand();
     const { extraction, ...document } = result.document;
     const vorlage = await detailVorlage(data, result.document, extraction);
     const { cancellation, reentryId } = await documentCancellation(data);
@@ -152,7 +156,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
       lieferantBank: await lieferantBank(data),
-      // Von der KI gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487)
+      girocodeVorschlag: await girocodeVorschlag(result.document),
+      // Gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487, #4305)
       kiIbanAbweichung: await kiIbanAbweichung(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.
       cancellationAllocations: result.document.lockedAt && !cancellation && result.document.payment === "bank" ? await documentBankAllocations(data) : [],
@@ -163,6 +168,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       today: today(),
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
+      // Weiterberechnungen an Kunden (#1519), nur am gebuchten Beleg
+      weiterberechnung: result.document.lockedAt ? await rechargesOfDocument(data) : null,
       // Beim Buchen entstandene (#1469) oder ergänzte Anlagen, je mit Link im Menü, und die zur Wahl (#3938)
       ...(await documentPageAssets(data, result.document.lockedAt !== null)),
       privateShares: company.privateShares,
@@ -170,6 +177,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // GbR: Gesellschafter zur Wahl beim Buchen eines privat bezahlten Belegs oder Privatanteils (#2540)
       gbrPartners: company.rechtsform === "gbr" && !result.document.lockedAt ? await listGbrPartners() : null,
       kleinunternehmer: company.kleinunternehmer,
+      // Den Vorsteuerabzug entscheidet der Stand am Tag der Leistung, im Formular nach den eingegebenen Daten (firmaBeimBezug)
+      kleinunternehmerStand: stand,
       ohneVorsteuerabzug: company.ohneVorsteuerabzug,
       tageskurs: company.tageskurs,
       amounts: result.amounts,
@@ -180,7 +189,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       issues: result.document.lockedAt
         ? []
         : pageBookingIssues({ ...result.document, inVorlage: vorlage.inVorlage }, result.amounts, today(), result.positionen, {
-            ...company,
+            ...firmaBeimBezug(company, stand, result.document),
             betriebe: betriebe ?? new Map(),
             ohneSphaere: await belegOhneSphaere(db, company, result.positionen),
           }),

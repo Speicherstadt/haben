@@ -13,7 +13,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { TripLogError } from "./error.ts";
 import { type TripInput, tripInputSchema } from "./trip-schema.ts";
@@ -90,8 +90,8 @@ export async function reverseTrip(actor: string, id: string): Promise<void> {
 }
 
 /** Alle Einträge eines Fahrzeugs nach Kilometerstand, das Storno an der Zeile, die es aufhebt */
-async function loadEntries(vehicleId: string): Promise<TripLogEntry[]> {
-  const rows = await db.select().from(trips).where(eq(trips.vehicleId, vehicleId));
+async function loadEntries(vehicleId: string, q: Db | Tx): Promise<TripLogEntry[]> {
+  const rows = await q.select().from(trips).where(eq(trips.vehicleId, vehicleId));
   const reversedOn = new Map(rows.flatMap((r) => (r.reversesId ? [[r.reversesId, germanDay(r.createdAt)] as const] : [])));
   const entries = rows
     .filter((r) => !r.reversesId)
@@ -112,15 +112,13 @@ async function loadEntries(vehicleId: string): Promise<TripLogEntry[]> {
   return sortTrips(entries);
 }
 
-/** Fahrtenbuch eines Fahrzeugs für einen Zeitraum: die Einträge daraus, auch stornierte, und die Auswertung */
-export async function tripLog(vehicleId: string, period: Zeitraum) {
-  const [entries, { rechtsform }] = await Promise.all([loadEntries(vehicleId), loadCompany()]);
-  return {
-    entries: tripsInPeriod(entries, period),
-    summary: tripLogSummary(
-      entries.filter((entry) => entry.reversedOn === null),
-      period,
-      rechtsform,
-    ),
-  };
+/** Liest das Fahrtenbuch eines Fahrzeugs einmal, für beliebig viele Zeiträume: die Einträge daraus, auch stornierte, und die Auswertung */
+export async function tripLogReader(vehicleId: string, q: Db | Tx = db) {
+  const [entries, { rechtsform }] = await Promise.all([loadEntries(vehicleId, q), loadCompany(q)]);
+  const valid = entries.filter((entry) => entry.reversedOn === null);
+  return (period: Zeitraum) => ({ entries: tripsInPeriod(entries, period), summary: tripLogSummary(valid, period, rechtsform) });
+}
+
+export async function tripLog(vehicleId: string, period: Zeitraum, q: Db | Tx = db) {
+  return (await tripLogReader(vehicleId, q))(period);
 }

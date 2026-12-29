@@ -247,7 +247,7 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
 
 /** Entwurf eines Angebots: der Rechnungsentwurf ohne Zahlungsangaben, mit Gültigkeit und Zahlungsplan */
 export function quoteDraftInput(editor: InvoiceEditorFigures) {
-  const { parsed, plan, planInConfirmation, validUntil } = editor;
+  const { parsed, plan, planInConfirmation, validUntil, laufzeit } = editor;
   const {
     paymentTermDays: _term,
     skonto: _skonto,
@@ -272,7 +272,7 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
   // Fremdwährung nicht (#516). Ohne deutsche Steuer bleibt der Plan.
   const germanVat =
     TAX_TREATMENTS[common.taxTreatment ?? "regulaer"].vatPayable &&
-    parsed.some((line) => line.valid && countsInTotal({ kind: line.kind ?? null }) && line.taxRate > 0);
+    parsed.some((line) => line.valid && countsInTotal({ kind: line.kind ?? null, recurring: line.recurring }) && line.taxRate > 0);
   const rows = common.currency === "EUR" || !germanVat ? plan.rows : [];
-  return { ...common, lines: quoteLines, validUntil, paymentPlan: rows, paymentPlanInConfirmation: rows.length > 0 && planInConfirmation };
+  return { ...common, ...laufzeit, lines: quoteLines, validUntil, paymentPlan: rows, paymentPlanInConfirmation: rows.length > 0 && planInConfirmation };
 }

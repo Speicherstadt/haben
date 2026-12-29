@@ -16,7 +16,7 @@ import {
   MONTHS,
   wirtschaftsjahrZu,
 } from "@haben/core";
-import { and, asc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -25,7 +25,7 @@ import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { gbrPartnerNumberSchema, gbrPartnerWahl, gbrPrivatZeilen, kleinunternehmerHistory, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { today } from "../../today.ts";
-import { activeOpenings, lockOpenings, openingDependents } from "./eroeffnung.ts";
+import { activeOpenings, firstEntryBefore, lockOpenings, openingDependents } from "./eroeffnung.ts";
 import { periodReported } from "./gemeldet.ts";
 import { openBooks, post } from "./ledger.ts";
 
@@ -121,8 +121,7 @@ export async function createManualEntry(actor: string, input: ManualEntryInput, 
  */
 async function openingIssues(tx: Tx, date: string, beginnMonat: number): Promise<string[]> {
   if (wirtschaftsjahrZu(date, { beginnMonat }).von !== date) return [`Eine Eröffnungsbuchung steht am 1. ${MONTHS[beginnMonat - 1]}`];
-  const [earlier] = await tx.select({ id: schema.journalEntries.id }).from(schema.journalEntries).where(lt(schema.journalEntries.date, date)).limit(1);
-  if (earlier) return [`Vor dem ${formatDate(date)} gibt es schon Buchungen; ihre Salden trägt Haben selbst vor`];
+  if (await firstEntryBefore(tx, date)) return [`Vor dem ${formatDate(date)} gibt es schon Buchungen; ihre Salden trägt Haben selbst vor`];
   // Die Eröffnung aus dem Stapel bringt alle Bestände der Schlussbilanz mit; eine weitere zählte sie doppelt
   const stapel = (await activeOpenings(tx)).find((o) => o.ausStapel);
   return stapel ? ["Die Eröffnung aus dem DATEV-Stapel enthält schon alle Bestände; für eine Änderung sie stornieren und neu eröffnen"] : [];

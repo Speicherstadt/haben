@@ -33,6 +33,7 @@ import {
   postenJeAufruf,
   updateAccount,
   reverseAllocation,
+  reverseAllocationSchema,
   splitSchema,
   transactionDetail,
   transferSchema,
@@ -54,6 +55,7 @@ import { noteSchema, resolveConflict, resolveConflictSchema, saveAllocationNote 
 import { vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
 import { abrufUndKarten, kontenAngaben } from "./bank-karten.ts";
 import { kontowahl } from "../../lib/bank-kontowahl.ts";
+import { gepruefteMeldung } from "../meldung-siegel.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { zeitraumFelder } from "../../lib/listen-zeitraum.ts";
@@ -270,13 +272,6 @@ export const reverseWriteOffFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Aufhebung einer Zuordnung: Pflicht ist der Tag, an dem sie erklärt wird (#782); er ist nicht rückdatiert */
-export const reverseAllocationSchema = z.object({
-  id: z.uuid(),
-  // In der Zukunft aufheben kann niemand; den Rückfall auf das Buchungsdatum verhindert der Tag selbst
-  date: z.iso.date().refine((d) => d <= today(), "Das Datum der Aufhebung liegt in der Zukunft."),
-});
-
 export const reverseTransactionAllocation = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(reverseAllocationSchema)
@@ -319,6 +314,12 @@ export const connectBank = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => startConnection(context.user.id, { ...data, country: "DE" }));
+
+/** Text der Rückleitung einer Bank aus der Adresse; null, wenn ihn nicht Haben geschrieben hat */
+export const getRueckleitungMeldung = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ meldung: z.string().max(500), siegel: z.string().max(100) }))
+  .handler(async ({ data, context }) => gepruefteMeldung(context.user.id, data.meldung, data.siegel));
 
 /** Freigegebene Konten einer Zustimmung mit Vorwahl, für „Konten wählen“ (#2168) */
 export const getBankKontenwahl = createServerFn({ method: "GET" })

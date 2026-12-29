@@ -1,7 +1,7 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
 import { isKapitalgesellschaft } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { getAusschuettungen } from "../../server/functions/ausschuettung.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { EricHinweis } from "../../components/EricHinweis.tsx";
@@ -12,7 +12,7 @@ import { AusschuettungCard } from "./-ausschuettungen-teile.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 
 export const Route = createFileRoute("/_app/ausschuettungen")({
-  validateSearch: z.object({ jahr: z.number().int().min(2000).max(2100).optional() }),
+  validateSearch: z.object({ jahr: z.optional(z.int().check(z.minimum(2000), z.maximum(2100))) }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr }),
   loader: ({ deps, context }) => getAusschuettungen({ data: deps.jahr ?? laufendesJahr(context.wirtschaftsjahrBeginn) }),
   head: () => ({ meta: [{ title: tabTitel("Ausschüttungen") }], links: [{ rel: "stylesheet", href: styles }] }),

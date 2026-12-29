@@ -30,7 +30,9 @@ import {
   aeltesterOffenerZeitraum,
   ladeZahllast,
   frequencyOverview,
+  kleinunternehmerAmMonatsende,
   kz39For,
+  ladeSelbstGeschuldet,
   loadFrequencies,
   meinElsterUstvaWerte,
   periodProblem,
@@ -98,6 +100,7 @@ export const getVatPeriod = createServerFn({ method: "GET" })
     const dauerfrist = await dauerfristOverview(period.year, settings, company);
     // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig
     const kleinunternehmer = await kleinunternehmerForMonth(last.year, last.month);
+    const schuldetSelbst = (await ladeSelbstGeschuldet()).imZeitraum(period);
     return {
       period,
       /** Meldezeitraum der Zusammenfassenden Meldung dazu: Quartal oder Kalenderjahr */
@@ -111,18 +114,20 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       /** Abzug der Sondervorauszahlung, nur in der letzten Voranmeldung des Jahres */
       kz39: await kz39For(period),
       /** Zeiträume zur Auswahl nach der Einstellung: der laufende und die der letzten zwölf Monate */
-      periods: recentFilingPeriods(settings, currentMonth(new Date())),
+      periods: recentFilingPeriods(settings, currentMonth(new Date()), 13, await kleinunternehmerAmMonatsende()),
       /** Voranmeldungszeitraum des Jahres und Vorschlag aus der Steuer des Vorjahres */
       frequency: await frequencyOverview(period.year, company.foundedOn, settings),
       /** Passt der Zeitraum nicht zur Einstellung, die Meldung dazu; gesendete Anmeldungen bleiben trotzdem sichtbar */
-      periodProblem: periodProblem(settings, period),
+      periodProblem: await periodProblem(settings, period),
       kleinunternehmer,
       /** Umsätze an Privatkunden im EU-Ausland im Jahr des Zeitraums (#3656); null bei Kleinunternehmern */
       euSchwelle: kleinunternehmer ? null : await euSchwellenStand(period.year),
       /** Mehrere Betriebe eingeschaltet: Die Seite verweist auf die Umsatzsteuer je Betrieb (#484) */
       betriebe: betriebeAktiv(company),
       /** Zählt der Zeitraum wie bei den Fristen (`voranmeldungenAb`, #2103)? Nur dann wird er ohne Anmeldung überfällig */
-      pflichtig: zeitraumZaehlt(settings, await ersterVoranmeldungszeitraum(today()), period, kleinunternehmer),
+      pflichtig: zeitraumZaehlt(settings, await ersterVoranmeldungszeitraum(today()), period, kleinunternehmer, schuldetSelbst),
+      /** Kleinunternehmer mit selbst geschuldeter Steuer im Zeitraum (§ 18 Abs. 4a UStG), auch wenn er nicht zur Einstellung passt */
+      schuldetSelbst,
       current,
       returns,
       submissions,
@@ -157,14 +162,15 @@ export const getOpenFilingPeriodKey = createServerFn({ method: "GET" })
   .handler(async () => {
     const now = new Date();
     const offen = await aeltesterOffenerZeitraum(today(now));
-    return periodKey(offen ?? latestEndedPeriod(await loadFrequencies(), currentMonth(now)) ?? currentFilingPeriod(now));
+    const [settings, kleinunternehmerAm] = await Promise.all([loadFrequencies(), kleinunternehmerAmMonatsende()]);
+    return periodKey(offen ?? latestEndedPeriod(settings, currentMonth(now), kleinunternehmerAm) ?? currentFilingPeriod(now));
   });
 
 export const getOverview = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const now = new Date();
-    const { period, current, computedKz83, angemeldet, posten, vatPaid, fruehere, voranmeldungenAb, exempt } = await ladeZahllast(today(now), {
+    const { period, current, computedKz83, angemeldet, posten, vatPaid, fruehere, voranmeldungenAb, exempt, schuldetSelbst } = await ladeZahllast(today(now), {
       // Nur die Deckung des Steuerkontos braucht sie
       mitFrueheren: await hatSteuerkonto(),
     });
@@ -186,6 +192,7 @@ export const getOverview = createServerFn({ method: "GET" })
       dueDate: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
       voranmeldungenAb,
       exempt,
+      schuldetSelbst,
       /** Vormonat, für den Umsatz in der Übersicht */
       previousMonth: currentFilingPeriod(now),
       // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig
@@ -205,8 +212,14 @@ export const getOverview = createServerFn({ method: "GET" })
       companyIssues: companyIssueSentences(company),
       companyName: company.name,
       mode: elsterMode(),
-      /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103) */
-      fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, link: f.link })),
+      /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103), dazu bald ablaufende Freigaben zum Kontoabruf */
+      fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({
+        id: f.id,
+        titel: f.titel,
+        datum: f.datum,
+        link: f.link,
+        grund: f.grund,
+      })),
       /** Letzte Kündigungstage der nächsten 30 Tage (#4050) */
       vertragsfristen: (await naheVertragsfristen(today(now))).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, detail: f.detail, link: f.link })),
       /** USt-IdNrn. von EU-Kunden, die das BZSt nicht gültig nennt (#1489) */

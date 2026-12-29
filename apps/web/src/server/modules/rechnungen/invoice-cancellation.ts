@@ -1,5 +1,6 @@
 import { belegartWorte, discountedSelection, discountFromColumns, KORREKTUR_MIT_KAUTION, negateDiscount } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
@@ -15,7 +16,7 @@ import { finalizeDraft } from "./invoice-finalize.ts";
 import { sameTaxRows, storeInvoiceTaxes } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { circleContact, circleFor, countsPerCustomer, lockNumbering } from "./number-counter.ts";
-import { referenceColumns } from "./order-references.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { lockQuotes, quotesTouching } from "./quote-billing.ts";
 import { OHNE_UMSATZSTAND } from "./umsatzgrenze.ts";
 import { invoiceWrittenOff } from "./zahlungsstand.ts";
@@ -143,6 +144,8 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           .orderBy(asc(schema.invoiceLines.position))
       : [];
     await prepareCostCenterCodes(tx, [...lines, ...correctionLines]);
+    // Alle Konten vor dem ersten Storno: Ab dessen Audit-Eintrag sperrte das zweite Konto zu spät (#4361)
+    await sperreEigeneKonten(tx, [...lines, ...correctionLines]);
     const stornoOf = async (target: Invoice, targetLines: InvoiceLine[]) => {
       const draft = await insertDraft(
         tx,
@@ -157,7 +160,7 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           propertyRetention: target.propertyRetention,
           groupedNumbering: target.groupedNumbering,
           // Storno und Korrektur beziehen sich auf dieselbe Bestellung und Lieferung wie die Rechnung (#389, #913)
-          ...referenceColumns(target),
+          ...referenzWerte(target),
           deliveryAddress: target.deliveryAddress,
           taxTreatment: target.taxTreatment,
           exemptionReason: target.exemptionReason,
@@ -216,7 +219,7 @@ export async function createCorrection(actor: string, id: string, today: string,
         groupedNumbering: invoice.groupedNumbering,
         // Die Anhänge kommen mit, ob sie ins XML gehen, auch
         attachmentsInEInvoice: invoice.attachmentsInEInvoice,
-        ...referenceColumns(invoice),
+        ...referenzWerte(invoice),
         deliveryAddress: invoice.deliveryAddress,
         taxTreatment: invoice.taxTreatment,
         exemptionReason: invoice.exemptionReason,

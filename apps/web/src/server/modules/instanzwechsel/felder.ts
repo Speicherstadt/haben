@@ -189,6 +189,7 @@ export const FELDER = {
   }),
   belegLayouts: felder(schema.belegLayouts, ["id", "name", "art", "source", "schemaVersion", "packages"], {
     sha256: "Ergibt sich aus dem Quelltext",
+    selfDescription: "Ergibt sich beim Import oder mit „Pakete neu laden“ aus dem Quelltext",
     approvedSha256: "Ergibt sich beim Import aus dem Quelltext; die Pakete lädt man in der neuen Instanz auf Klick nach, wie nach einem Restore",
     createdAt: ANGELEGT,
     updatedAt: GEAENDERT,
@@ -250,6 +251,8 @@ export const FELDER = {
       "leitwegId",
       "unsereLieferantennummer",
       "anrede",
+      "buyerOrderReference",
+      "contractReference",
       "defaultFormat",
       "paymentTermDays",
       "skonto",
@@ -288,8 +291,9 @@ export const FELDER = {
     id: "Vergibt die neue Instanz",
     createdBy: ANGELEGT_VON,
     updatedBy: ANGELEGT_VON,
+    auditZufall: "Vergibt die neue Instanz bei jeder Änderung neu",
   }),
-  textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "letterheadProfileId", "archivedAt"], {
+  textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "letterheadProfileId", "sevdeskId", "archivedAt"], {
     createdAt: ANGELEGT,
     updatedAt: GEAENDERT,
   }),

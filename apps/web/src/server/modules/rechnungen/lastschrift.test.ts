@@ -243,7 +243,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsart Lastschrift an Rechnung und Vorla
     });
     await recurring.runDueRecurring("2026-11-02", kleinunternehmerStand);
     // Der Kunde unterschreibt am 20.11. ein neues Mandat; „der nächste Lauf holt den Termin nach, sobald ein Mandat da ist“
-    // (docs/rechnungen-zahlung.md, Lastschrift)
+    // (docs/rechnungen-lastschrift.md, Lastschrift)
     const neu = await mandates.createMandate(
       actor,
       contactId,

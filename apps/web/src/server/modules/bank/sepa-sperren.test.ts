@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import { ACCOUNT_IBAN, bookedEInvoice, contactInput, grundstand, KONTAKT_IBAN, RECHNUNG_IBAN, stand } from "../belege/test-iban-beleg.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
 
 /* Reihenfolge der Sperren beim Erzeugen der SEPA-Datei (#915): erst die Belege, dann die Kontakte, je nach Kennung */
 describe.skipIf(!testDatabaseUrl)("SEPA-Datei und gleichzeitige Änderungen (Postgres, #915)", { timeout: 60_000 }, () => {
@@ -32,7 +33,7 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Datei und gleichzeitige Änderungen (Pos
     const lieferant = await stammdaten.createContact(actor, contactInput(RECHNUNG_IBAN));
     const beleg = await bookedEInvoice(lieferant.id);
     const { id: bankAccountId } = await bank.createAccount(actor, { name: "Geschäftskonto", iban: ACCOUNT_IBAN });
-    const items = [{ documentId: beleg, skonto: false }];
+    const items = [await sepaPosten(beleg)];
     const datei = () => bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items }, new Date("2026-09-16T08:00:00Z"));
     return { lieferant, beleg, datei };
   }

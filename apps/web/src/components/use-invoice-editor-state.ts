@@ -6,11 +6,11 @@ import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { euFrage } from "../lib/eu-kunde.ts";
 import type { EuSchwelleBestaetigung, FestschreibBestaetigung } from "../lib/festschreib-bestaetigung.ts";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
+import { referenzWerte } from "../lib/referenzen.ts";
 import { type LineState, linesInLanguage, toLineState, updateEditorLine } from "../lib/editor-lines.ts";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
 import type { ArticlePrefill } from "./ArticleForm.tsx";
 import { deliveryValues } from "./DeliveryAddressFields.tsx";
-import { orderReferenceValues } from "./OrderReferenceFields.tsx";
 import { toPlanRows } from "./PaymentPlanFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
 import type { ContactOption, InvoiceEditorProps } from "./invoice-editor-types.ts";
@@ -239,9 +239,14 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
   /** Zahlungsziel selbst eingetragen oder schon gespeichert (#2585): Dann bleibt es beim Kundenwechsel; sonst folgt es dem Kunden */
   const [zielFest, setZielFest] = useState(gespeichert);
   const [validUntil, setValidUntil] = useState(initial.validUntil ?? "");
+  const [laufzeit, setLaufzeit] = useState({
+    recurrence: initial.recurrence ?? "P1M",
+    minTermMonths: initial.minTermMonths ?? null,
+    noticePeriod: initial.noticePeriod ?? null,
+  });
   const [format, setFormat] = useState(initial.format);
   const [intro, setIntro] = useState(initial.intro ?? "");
-  const [references, setReferences] = useState(() => orderReferenceValues(initial));
+  const [references, setReferences] = useState(() => referenzWerte(initial));
   // Gleicht die Kopie am Beleg einer gespeicherten des Kunden, steht „Gespeicherte“ (#913)
   const [delivery, setDelivery] = useState(() => deliveryValues(initial.deliveryAddress, contacts.find((c) => c.id === initial.contactId)?.lieferanschriften));
   const [note, setNote] = useState(initial.note);
@@ -276,6 +281,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
     setZielFest,
     validUntil,
     setValidUntil,
+    laufzeit,
+    setLaufzeit,
     format,
     setFormat,
     intro,

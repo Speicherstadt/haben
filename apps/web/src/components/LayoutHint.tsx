@@ -8,7 +8,7 @@ export type LayoutHintEntry = NonNullable<LayoutHints[keyof LayoutHints]>;
 export const layoutHint = (hints: LayoutHints | undefined, option: string): LayoutHintEntry | undefined =>
   (hints as Partial<Record<string, LayoutHintEntry>> | undefined)?.[option];
 
-/** Die id des Hinweises für aria-describedby; einmal je Seite, denn nur die Einstellungen zeigen Hinweise */
+/** Die id des Hinweises für aria-describedby; einmal je Seite: Einstellungen und Spalte neben dem Blatt stehen nie zusammen */
 export const layoutHintId = (option: string, hint: LayoutHintEntry | undefined): string | undefined => (hint ? `layout-hint-${option}` : undefined);
 
 /** Sichtbarer Hinweis, warum eine Einstellung aus ist oder nicht auf alle Belege wirkt */

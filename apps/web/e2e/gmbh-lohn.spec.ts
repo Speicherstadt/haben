@@ -424,7 +424,7 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
 });
 
 /*
- * SV-Meldeportal im laufenden Monat (docs/lohn-plan.md, PR 6): Minijob ab dem Ersten anlegen, abrechnen und festschreiben;
+ * SV-Meldeportal im laufenden Monat (docs/lohn-sv.md): Minijob ab dem Ersten anlegen, abrechnen und festschreiben;
  * die Ausfüllliste zeigt den Beitragsnachweis an die Minijob-Zentrale und die Anmeldung, der Vermerk mit Protokoll
  * erledigt die Frist. Läuft nach der Lohnsteuerbescheinigung, damit deren Personalnummern unverändert bleiben. Beträge: 520 € × 13 % KV-Pauschale = 67,60 €, × 2 % Pauschsteuer = 10,40 €.
  */
