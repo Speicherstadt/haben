@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sperrtest } from "../../testdaten/test-banksperren.ts";
+import { today } from "../../today.ts";
 import { fakeVivid, konto, umsatz } from "./test-vivid.ts";
 
 const PRODUKT = "HABENTESTPRODUKT01";
@@ -33,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Zwei erste Verbindungen zur selben Zeit (Post
 
   beforeEach(async () => {
     await leeren(sql)`truncate vivid_connections, fints_connections, bank_transactions, bank_imports, bank_accounts cascade`;
-    vivid.state.transactions["konto-haupt"] = [umsatz("u-1", new Date().toISOString().slice(0, 10), "-12.50")];
+    vivid.state.transactions["konto-haupt"] = [umsatz("u-1", today(), "-12.50")];
   });
 
   const mitVivid = (actor: string) => async () => {

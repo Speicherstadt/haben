@@ -39,8 +39,8 @@ export interface VividClientOptions {
   now?: () => number;
   /** Für Tests injizierbar; Standard setTimeout */
   sleep?: (ms: number) => Promise<void>;
-  /** Für Tests kürzer; Standard `ZEITGRENZE_MS` */
-  zeitgrenzeMs?: number;
+  /** Für Tests kürzer; Standard `REQUEST_TIMEOUT_MS` */
+  timeoutMs?: number;
 }
 
 const accountSchema = z.looseObject({
@@ -82,10 +82,10 @@ const MAX_PAGES = 200;
 /** Wiederholungen bei 429, 502, 503, 504 und Netzwerkfehlern; alle Routen lesen nur */
 const MAX_RETRIES = 3;
 /** Je Anfrage samt Antworttext; die API nennt keine eigene Frist */
-const ZEITGRENZE_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 /** PostgreSQL speichert kein NUL-Zeichen: Eines im Namen eines Händlers hielte sonst jeden Abruf der Verbindung auf */
-const ohneNul = (_key: string, value: unknown) => (typeof value === "string" ? value.replaceAll("\0", "") : value);
+const withoutNul = (_key: string, value: unknown) => (typeof value === "string" ? value.replaceAll("\0", "") : value);
 
 export interface VividClient {
   /** Prüft den Schlüssel */
@@ -110,7 +110,7 @@ export function vividClient(options: VividClientOptions): VividClient {
       method: "POST",
       headers: { authorization: apiKey, accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(options.zeitgrenzeMs ?? ZEITGRENZE_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
     });
     // Bei einem Fehler zählt der Status, auch wenn sein Text nicht mehr ankommt
     return { response, text: response.ok ? await response.text() : await response.text().catch(() => "") };
@@ -121,7 +121,7 @@ export function vividClient(options: VividClientOptions): VividClient {
       const answer = await send(path, body).catch((cause: unknown) => ({ cause }));
       if ("cause" in answer) {
         const { cause } = answer;
-        // Nicht wiederholen: Wer verbindet, wartete sonst Minuten vor dem Dialog
+        // Nicht wiederholen: Wer verbindet, wartete sonst zwei Minuten vor dem Dialog
         if (cause instanceof Error && cause.name === "TimeoutError")
           throw new VividApiError("Vivid antwortet nicht. Versuche es später noch einmal.", 0, null, path, { cause });
         if (attempt >= MAX_RETRIES) throw new VividApiError(`Vivid nicht erreichbar: ${networkErrorText(cause)}`, 0, null, path, { cause });
@@ -143,7 +143,7 @@ export function vividClient(options: VividClientOptions): VividClient {
     const { status, text } = await request(path, body);
     let data: unknown;
     try {
-      data = JSON.parse(text, ohneNul);
+      data = JSON.parse(text, withoutNul);
     } catch (cause) {
       throw new VividApiError("Antwort ist kein JSON", status, null, path, { cause });
     }
@@ -193,7 +193,7 @@ const CODES: Record<string, string> = {
 function errorText(status: number, body: string): { code: string | null; message: string } {
   let code: string | null = null;
   try {
-    const json = JSON.parse(body) as { errors?: { code?: unknown }[] };
+    const json = JSON.parse(body, withoutNul) as { errors?: { code?: unknown }[] };
     const first = json.errors?.[0]?.code;
     if (typeof first === "string") code = first;
   } catch {

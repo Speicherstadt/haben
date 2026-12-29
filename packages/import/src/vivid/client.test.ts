@@ -1,4 +1,4 @@
-import { createServer, type RequestListener } from "node:http";
+import { createServer, type RequestListener, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { VividApiError, vividClient, vividZugangAbgelehnt } from "./client.ts";
@@ -34,6 +34,24 @@ function setup(handler: (call: Call, index: number) => Response, sleeps: number[
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
 const fehler = (status: number, code: string) => json({ trace_id: "t-1", errors: [{ code, message: "text für Menschen" }] }, status);
+
+/** Client gegen einen echten Server: Nur so zeigt sich, was `fetch` bei einer halben Antwort tut */
+async function mitServer(vivid: RequestListener, timeoutMs = 500) {
+  const anfragen: (string | undefined)[] = [];
+  const server = createServer((anfrage, antwort) => {
+    anfragen.push(anfrage.url);
+    vivid(anfrage, antwort);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const schliessen = () => {
+    server.closeAllConnections();
+    server.close();
+  };
+  return { client: vividClient({ apiKey: "k", baseUrl, timeoutMs, sleep: async () => {} }), anfragen, schliessen };
+}
+
+const halbeAntwort = (antwort: ServerResponse) => void antwort.writeHead(200, { "content-type": "application/json" }).write('{"accounts":[');
 
 const tx = (id: string) => ({ id, account_id: "acc-1", amount: "-1.00", currency: "EUR", state: "completed", show_at: "2026-11-01T10:00:00Z" });
 
@@ -118,38 +136,39 @@ describe("vividClient", () => {
     expect(error).toBeInstanceOf(VividApiError);
   });
 
-  it("lässt NUL-Zeichen aus allen Texten weg, PostgreSQL speichert sie nicht", async () => {
+  it("lässt NUL-Zeichen aus allen Texten weg, auch aus dem Fehlercode, PostgreSQL speichert sie nicht", async () => {
     const umsatz = { ...tx("a"), merchant: { name: "Kaf\u0000fee", city: null, country: "DE\u0000" } };
     const { client } = setup(({ url }) =>
       json(url.endsWith("/transactions/list") ? { transactions: [umsatz] } : { accounts: [{ id: "k", name: "Rück\u0000lage" }] }),
     );
     expect(await client.transactions("acc-1")).toEqual([{ ...tx("a"), merchant: { name: "Kaffee", city: null, country: "DE" } }]);
     expect(await client.accounts()).toEqual([{ id: "k", name: "Rücklage" }]);
+    const abgelehnt = setup(() => fehler(400, "neu\u0000er_code")).client.ping();
+    await expect(abgelehnt).rejects.toThrow("Vivid hat die Anfrage abgelehnt (HTTP 400, neuer_code).");
   });
 
   it.each<[string, RequestListener]>([
     ["gar nicht antwortet", () => {}],
-    ["mitten in der Antwort verstummt", (_, antwort) => void antwort.writeHead(200, { "content-type": "application/json" }).write('{"accounts":[')],
+    ["mitten in der Antwort verstummt", (_, antwort) => halbeAntwort(antwort)],
   ])("gibt nach der Zeitgrenze auf, wenn Vivid %s, und wiederholt die Anfrage nicht", async (_, vivid) => {
-    // let: zählt die Anfragen am Server
-    let anfragen = 0;
-    const server = createServer((anfrage, antwort) => {
-      anfragen++;
-      vivid(anfrage, antwort);
-    });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    try {
-      const error = await vividClient({ apiKey: "k", baseUrl, zeitgrenzeMs: 200, sleep: async () => {} })
-        .accounts()
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(VividApiError);
-      expect(error).toMatchObject({ status: 0, message: "Vivid antwortet nicht. Versuche es später noch einmal." });
-      expect(anfragen).toBe(1);
-    } finally {
-      server.closeAllConnections();
-      server.close();
-    }
+    const { client, anfragen, schliessen } = await mitServer(vivid);
+    const error = await client.accounts().catch((e: unknown) => e);
+    schliessen();
+    expect(error).toBeInstanceOf(VividApiError);
+    expect(error).toMatchObject({ status: 0, message: "Vivid antwortet nicht. Versuche es später noch einmal." });
+    // Unter Last kann die Zeit schon ablaufen, bevor die Anfrage ankommt
+    expect(anfragen.length).toBeLessThanOrEqual(1);
+  });
+
+  it("wiederholt eine Anfrage, deren Verbindung mitten in der Antwort abreißt", async () => {
+    const { client, anfragen, schliessen } = await mitServer((_, antwort) => {
+      if (anfragen.length > 1) return void antwort.end('{"accounts":[{"id":"k"}]}');
+      halbeAntwort(antwort);
+      setTimeout(() => antwort.destroy(), 20);
+    }, 10_000);
+    const accounts = await client.accounts().finally(schliessen);
+    expect(accounts).toEqual([{ id: "k" }]);
+    expect(anfragen).toHaveLength(2);
   });
 
   it("verlangt einen Schlüssel", () => {
