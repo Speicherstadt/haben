@@ -73,9 +73,9 @@ async function sameTaxShares(invoice: Invoice, original: Invoice, q: Db | Tx): P
 export async function replacementProblem(invoice: Invoice, original: Invoice | undefined, q: Db | Tx): Promise<string | null> {
   const invalidDraft = replacementDraftProblem(original, invoice.id, invoice.kind, invoice.variant);
   if (invalidDraft || !original) return invalidDraft;
-  // Der Ersatz bucht die Umsatzsteuer nicht neu und übernimmt den Leistungstag; nur ein vertipptes Rechnungsdatum schadet nicht
-  if (istAlttag(previousPerformance(original))) {
-    return "Das Leistungsdatum der bisherigen Rechnung liegt nicht zwischen 2000 und 2100, und eine Ersatzrechnung übernimmt es. Kopiere die Rechnung, statt sie zu ersetzen, und trag das richtige Datum ein";
+  // Der Ersatz übernimmt den alten Leistungstag und bei Ist auch den Tag der alten Buchung: Der Erlös stünde wieder im vertippten Jahr
+  if (istAlttag(original.issueDate) || istAlttag(previousPerformance(original))) {
+    return "Das Rechnungs- oder Leistungsdatum der bisherigen Rechnung liegt nicht zwischen 2000 und 2100. Kopiere die Rechnung, statt sie zu ersetzen, und trag das richtige Datum ein";
   }
   const previous = await q
     .select({ id: schema.invoices.id, kind: schema.invoices.kind, issueDate: schema.invoices.issueDate, replacesId: schema.invoices.replacesInvoiceId })

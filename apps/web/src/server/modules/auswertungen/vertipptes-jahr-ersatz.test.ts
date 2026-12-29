@@ -107,9 +107,10 @@ describe.skipIf(!testDatabaseUrl)("Ersatz und Ausfall bei vertipptem Jahr (Postg
   it.each([
     [FALSCH, null],
     [FALSCH, FALSCH],
+    [FALSCH, RICHTIG],
     [RICHTIG, FALSCH],
     [RICHTIG, ZUKUNFT],
-  ])("keine Ersatzrechnung für eine Rechnung vom %s mit Leistung %s: Sie übernähme das Leistungsdatum", async (datum, leistung) => {
+  ])("keine Ersatzrechnung für eine Rechnung vom %s mit Leistung %s", async (datum, leistung) => {
     await firma("soll");
     const contactId = await kunde(false);
     const alt = await wieFrueher(() => rechnung(contactId, datum, leistung, 100_000));
@@ -118,20 +119,30 @@ describe.skipIf(!testDatabaseUrl)("Ersatz und Ausfall bei vertipptem Jahr (Postg
     expect((await invoices.copyInvoice(ACTOR, alt, HEUTE)).replacesInvoiceId).toBeNull();
   });
 
-  it.each([
-    ["ist", "einzelunternehmen"],
-    ["ist", "gmbh"],
-    ["soll", "einzelunternehmen"],
-    ["soll", "gmbh"],
-  ] as const)("nur das Rechnungsdatum vertippt: Die Ersatzrechnung geht, der Umsatz bleibt im November (%s, %s)", async (versteuerung, rechtsform) => {
+  it.each(
+    (["ist", "soll"] as const).flatMap((versteuerung) =>
+      (["einzelunternehmen", "gmbh"] as const).flatMap((rechtsform) =>
+        (["regulaer", "steuerfrei"] as const).map((behandlung) => [versteuerung, rechtsform, behandlung] as const),
+      ),
+    ),
+  )("nur das Rechnungsdatum vertippt: kein Ersatz, sein Erlös stünde bei Ist in 1026 (%s, %s, %s)", async (versteuerung, rechtsform, behandlung) => {
     await firma(versteuerung, rechtsform);
     const contactId = await kunde(false);
-    const alt = await wieFrueher(() => rechnung(contactId, FALSCH, RICHTIG, 100_000));
+    const steuerfrei: Entwurf = {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "§ 4 Nr. 21 UStG",
+      lines: [{ description: "Kurs", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 0 }],
+    };
+    const felder = behandlung === "steuerfrei" ? steuerfrei : {};
+    const alt = await wieFrueher(() => rechnung(contactId, FALSCH, RICHTIG, 100_000, felder));
     await invoices.cancelInvoice(ACTOR, alt, HEUTE);
-    const ersatz = await invoices.copyInvoice(ACTOR, alt, HEUTE, { replacement: true });
-    await festschreiben(ersatz.id);
-    const november = versteuerung === "soll" ? 100_000 : 0;
-    expect([(await monat(11)).kz81, (await monat(12)).kz81]).toEqual([november, 0]);
+    const altbuchungen = () => sql`select id from journal_entries where date < '2000-01-01' order by id`;
+    const vorher = await altbuchungen();
+    await expect(invoices.copyInvoice(ACTOR, alt, HEUTE, { replacement: true }).then(({ id }) => festschreiben(id))).rejects.toThrow(
+      "Kopiere die Rechnung, statt sie zu ersetzen",
+    );
+    await rechnung(contactId, RICHTIG, RICHTIG, 100_000, felder);
+    expect(await altbuchungen()).toEqual(vorher);
     await postenStimmen();
   });
 
