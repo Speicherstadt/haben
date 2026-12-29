@@ -3,6 +3,7 @@ import {
   type Beschaeftigungsart,
   type BasisPoints,
   type Cents,
+  DIENSTWAGEN_LISTENPREIS_MIN,
   formatDecimal,
   formatHundredths,
   germanDay,
@@ -170,11 +171,12 @@ function lesen<T>(wert: T | null, bisher: T, meldung: string): Gelesen<T> {
   return wert === null ? { wert: bisher, fehler: meldung } : { wert, fehler: null };
 }
 
-/** Betrag über 0, der nicht leer bleiben darf: Monatsgehalt und Listenpreis */
-function pflichtbetragLesen(text: string, bisher: Cents, subjekt?: string): Gelesen<Cents> {
+/** Betrag, der nicht leer bleiben darf: das Monatsgehalt über 0, der Listenpreis ab `min` */
+function pflichtbetragLesen(text: string, bisher: Cents, subjekt?: string, min?: Cents): Gelesen<Cents> {
   const cents = parseEuro(text);
   if (cents === null) return { wert: bisher, fehler: amountError(subjekt) };
-  if (cents <= 0 || cents > HOECHSTBETRAG) return { wert: bisher, fehler: amountError(`einen Betrag über 0 bis ${formatDecimal(HOECHSTBETRAG)}`) };
+  const ab = min === undefined ? "über 0" : `von ${formatDecimal(min)}`;
+  if (cents < (min ?? 1) || cents > HOECHSTBETRAG) return { wert: bisher, fehler: amountError(`einen Betrag ${ab} bis ${formatDecimal(HOECHSTBETRAG)}`) };
   return { wert: cents, fehler: null };
 }
 
@@ -238,7 +240,7 @@ const OHNE_DIENSTWAGEN: FieldErrors<DienstwagenFeld> = { dienstwagenListenpreis:
 /** Dienstwagen aus Werten und Texten, Grenzen wie `dienstwagenSchema` des Servers; eine leere Entfernung ist 0 */
 function dienstwagenLesen(d: LohnDienstwagen | null, t: Texte): { wert: LohnDienstwagen | null; fehler: FieldErrors<DienstwagenFeld> } {
   if (!d) return { wert: null, fehler: OHNE_DIENSTWAGEN };
-  const preis = pflichtbetragLesen(t.dienstwagenListenpreis, d.listenpreis, "den Listenpreis");
+  const preis = pflichtbetragLesen(t.dienstwagenListenpreis, d.listenpreis, "den Listenpreis", DIENSTWAGEN_LISTENPREIS_MIN);
   const text = t.dienstwagenKm.trim();
   const km = text === "" ? 0 : /^\d+$/.test(text) && Number(text) <= 1000 ? Number(text) : null;
   return {

@@ -1,6 +1,7 @@
 import {
   BESCHAEFTIGUNGSARTEN,
   CAR_DRIVE_KEYS,
+  DIENSTWAGEN_LISTENPREIS_MIN,
   isKapitalgesellschaft,
   KONFESSIONEN,
   type Beschaeftigungsart,
@@ -58,7 +59,7 @@ const digits = (n: number, label: string) =>
  */
 const dienstwagenSchema = z
   .object({
-    listenpreis: cents("Listenpreis des Dienstwagens").min(1, "Listenpreis des Dienstwagens fehlt"),
+    listenpreis: cents("Listenpreis des Dienstwagens").min(DIENSTWAGEN_LISTENPREIS_MIN, "Der Listenpreis des Dienstwagens beträgt mindestens 100 €"),
     antrieb: z.enum(CAR_DRIVE_KEYS),
     entfernungKm: z.number().int("Entfernung zur ersten Tätigkeitsstätte in vollen Kilometern").min(0).max(1000).default(0),
     ab: isoDate,

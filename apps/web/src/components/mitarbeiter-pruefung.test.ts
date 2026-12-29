@@ -187,13 +187,15 @@ describe("Dienstwagen im Mitarbeiterformular", () => {
     expect(pruefen(ggf, { dienstwagenKm: "" }).werte.dienstwagen?.entfernungKm).toBe(0);
   });
 
-  it("Listenpreis über 0 bis 10.000.000,00, Entfernung in vollen Kilometern bis 1.000", () => {
+  it("Listenpreis von 100,00 bis 10.000.000,00, Entfernung in vollen Kilometern bis 1.000", () => {
     for (const dienstwagenListenpreis of ["", "viel"])
       expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBe(amountError("den Listenpreis"));
-    for (const dienstwagenListenpreis of ["0", "-1", "10.000.000,01"])
+    for (const dienstwagenListenpreis of ["0", "-1", "99,99", "10.000.000,01"])
       expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBe(
-        "Trag einen Betrag über 0 bis 10.000.000,00 ein, etwa 1.234,56.",
+        "Trag einen Betrag von 100,00 bis 10.000.000,00 ein, etwa 1.234,56.",
       );
+    for (const dienstwagenListenpreis of ["100", "10.000.000"])
+      expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBeNull();
     for (const dienstwagenKm of ["12,5", "-3", "1001", "weit"])
       expect(pruefen(ggf, { dienstwagenKm }).fehler.dienstwagenKm, dienstwagenKm).toBe("Trag die Entfernung in vollen Kilometern von 0 bis 1.000 ein.");
     // Ungültig bleibt der bisherige Wert stehen

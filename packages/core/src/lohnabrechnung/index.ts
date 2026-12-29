@@ -16,7 +16,7 @@ export type {
   LohnKrankenversicherung,
   LohnStammdaten,
 } from "./typen.ts";
-export { dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
+export { DIENSTWAGEN_LISTENPREIS_MIN, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
 export { lohnkonto, lohnkontoCsv, lohnkontoSachbezug, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 
 /*

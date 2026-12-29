@@ -345,6 +345,8 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", (
     await firma("SKR03", "soll");
     for (const dienstwagen of [
       { ...WAGEN, listenpreis: 0 },
+      // Abgerundet auf volle 100 € bliebe nichts: eine Zeile mit 0,00 € auf der Entgeltabrechnung
+      { ...WAGEN, listenpreis: 99_99 },
       { ...WAGEN, entfernungKm: 12.5 },
       { ...WAGEN, ab: "2026-05-01", bis: "2026-04-30" },
       { ...WAGEN, ab: "01.01.2024" },
@@ -352,5 +354,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung mit Dienstwagen (Postgres)", (
       await expect(lohn.saveEmployee(actor, null, { ...GGF, dienstwagen })).rejects.toThrow();
     }
     expect(await sql`select id from employees`).toEqual([]);
+    await lohn.saveEmployee(actor, null, { ...GGF, dienstwagen: { ...WAGEN, listenpreis: 100_00 } });
+    expect(await sql`select dienstwagen ->> 'listenpreis' as listenpreis from employees`).toEqual([{ listenpreis: "10000" }]);
   });
 });

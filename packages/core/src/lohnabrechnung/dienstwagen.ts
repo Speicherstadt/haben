@@ -20,10 +20,13 @@ const ganz = (n: number) => Number.isSafeInteger(n) && n >= 0;
 /** Tage werden als Text verglichen; das trägt nur in der Form JJJJ-MM-TT */
 const TAG = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Kleinster Listenpreis: Darunter bliebe nach dem Abrunden auf volle 100 € nichts, also ein Sachbezug von 0,00 € */
+export const DIENSTWAGEN_LISTENPREIS_MIN: Cents = 100_00;
+
 /** Was an den Angaben zum Dienstwagen nicht stimmt; null = in Ordnung */
 export function dienstwagenUngueltig(d: LohnDienstwagen): string | null {
   const pruefungen: [boolean, string][] = [
-    [ganz(d.listenpreis) && d.listenpreis > 0, "Der Listenpreis des Dienstwagens muss ein positiver Betrag in Cent sein"],
+    [ganz(d.listenpreis) && d.listenpreis >= DIENSTWAGEN_LISTENPREIS_MIN, "Der Listenpreis des Dienstwagens muss ein Betrag in Cent ab 100 € sein"],
     [ganz(d.entfernungKm), "Die Entfernung zur ersten Tätigkeitsstätte muss in vollen Kilometern angegeben sein"],
     [TAG.test(d.ab) && (d.bis === null || TAG.test(d.bis)), "Beginn und Ende des Dienstwagens müssen Tage in der Form JJJJ-MM-TT sein"],
     [d.bis === null || d.bis >= d.ab, "Der Dienstwagen endet vor seinem Beginn"],

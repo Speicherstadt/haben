@@ -261,6 +261,7 @@ describe("Fehlerwerte statt Rechnung", () => {
     ["Dienstwagen im Minijob", { ...MINIJOB, dienstwagen: WAGEN }, "nicht-unterstuetzt"],
     ["Listenpreis in Euro", { ...GGF, dienstwagen: { ...WAGEN, listenpreis: 50_000.5 } }, "ungueltig"],
     ["Dienstwagen ohne Listenpreis", { ...GGF, dienstwagen: { ...WAGEN, listenpreis: 0 } }, "ungueltig"],
+    ["Listenpreis unter 100 €, abgerundet 0", { ...GGF, dienstwagen: { ...WAGEN, listenpreis: 99_99 } }, "ungueltig"],
     ["halbe Entfernungskilometer", { ...GGF, dienstwagen: { ...WAGEN, entfernungKm: 12.5 } }, "ungueltig"],
     ["negative Entfernungskilometer", { ...GGF, dienstwagen: { ...WAGEN, entfernungKm: -1 } }, "ungueltig"],
     ["Dienstwagen endet vor dem Beginn", { ...GGF, dienstwagen: { ...WAGEN, ab: "2026-05-01", bis: "2026-04-30" } }, "ungueltig"],
