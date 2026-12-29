@@ -26,11 +26,10 @@ export function gcdFacts(input: EbilanzInput, mitKontensalden: boolean, mitAnlag
   // das ab 43.5 (Fehler 170185126, ERiC-Releasenotes 45.1, Kap. 7.1.16.1)
   const einzelunternehmen = input.rechtsform === "einzelunternehmen" || input.rechtsform === "ek";
   const elements = ["B", "BAL", "BVV", "EB", "EV", "GuV", "KS", "STU", ...(einzelunternehmen ? ["SGE"] : [])];
-  // Bilanz, Anlagenspiegel, GuV mit Betriebsvermögensvergleich, Kontennachweis
+  // Bilanz, Anlagenspiegel, GuV mit Betriebsvermögensvergleich, Kontennachweis. Zur Eröffnungsbilanz gehört „Eröffnungsbilanz
+  // ohne GuV“ [EB]; GuV und Betriebsvermögensvergleich sind unzulässig (Technischer Leitfaden 6.9 und 6.10, Tz. B.14.3.1.10)
   const BERICHTSTEILE = new Set<string>([
-    "B",
-    "BVV",
-    "GuV",
+    ...(input.eroeffnung ? ["EB"] : ["B", "BVV", "GuV"]),
     ...(einzelunternehmen ? ["SGE"] : []),
     ...(mitAnlagenspiegel ? ["BAL"] : []),
     ...(mitKontensalden ? ["KS"] : []),
@@ -46,7 +45,7 @@ export function gcdFacts(input: EbilanzInput, mitKontensalden: boolean, mitAnlag
     // Nur 6.9 kennt die Begründung, warum der Kontennachweis fehlt (Technischer Leitfaden 6.9, Tz. B.12), als Mussfeld,
     // mit Kontennachweis leer; 6.10 hat sie gestrichen (Änderungsnachweis zur Taxonomie 6.10, Nr. 2)
     ...(input.taxonomie === "6.9" ? [fact("report.id.reportElement.reportElements.transmissionNotYetPossible", mitKontensalden ? null : "NoKS")] : []),
-    ...group("report.id.statementType", [fact("report.id.statementType.statementType.E")]),
+    ...group("report.id.statementType", [fact(`report.id.statementType.statementType.${input.eroeffnung ? "EB" : "E"}`)]),
     fact("report.id.incomeStatementendswithBalProfit", "false"),
     ...group("report.id.accountingStandard", [fact("report.id.accountingStandard.accountingStandard.AO")]),
     // K: keine Sonderrechnungslegung (Kreditinstitute, Versicherungen, Krankenhäuser …)
@@ -55,7 +54,7 @@ export function gcdFacts(input: EbilanzInput, mitKontensalden: boolean, mitAnlag
     ...group("report.id.consolidationRange", [fact("report.id.consolidationRange.consolidationRange.EA")]),
     fact("report.period.fiscalYearBegin", wj.von),
     fact("report.period.fiscalYearEnd", wj.bis),
-    fact("report.period.balSheetClosingDate", wj.bis),
+    fact("report.period.balSheetClosingDate", input.eroeffnung ? wj.von : wj.bis),
     fact("report.period.fiscalPreviousYearBegin", wj.vorjahrVon),
     fact("report.period.fiscalPreviousYearEnd", wj.vorjahrBis),
     fact("report.period.balSheetClosingDatePreviousYear", wj.vorjahrBis),
