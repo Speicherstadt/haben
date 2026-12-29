@@ -39,6 +39,7 @@ const OHNE_WERTE = `Dieses Archiv ist mit dem Zugang der Steuerberatung geladen:
 Werte stehen in audit.csv nur bei Buchhaltung und Stammdaten, also festgeschriebenen
 Rechnungen, Belegen, Buchungen, Bank, Kasse, Umsatzsteuer, Anlagen, Kontakten und
 Firmendaten. Bei allem anderen steht dort nur, dass sich etwas geändert hat.
+Die Spalten Vorgänger-Hash und Hash sind leer.
 Für eine Prüfung (Z3) lädt der Inhaber das Archiv.
 `;
 

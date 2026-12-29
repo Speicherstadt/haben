@@ -4866,6 +4866,20 @@
       "when": 1798521178509,
       "tag": "0694_layout_selbstbeschreibung",
       "breakpoints": true
+    },
+    {
+      "idx": 695,
+      "version": "7",
+      "when": 1798530594300,
+      "tag": "0695_audit_zufall",
+      "breakpoints": true
+    },
+    {
+      "idx": 696,
+      "version": "7",
+      "when": 1798530599204,
+      "tag": "0696_audit_zufall_trigger",
+      "breakpoints": true
     }
   ]
 }

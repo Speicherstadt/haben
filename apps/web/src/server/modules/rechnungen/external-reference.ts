@@ -8,7 +8,8 @@ import { isUniqueViolation } from "../../errors.ts";
 import { deductionIds, type DeductionOptions } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { activeInvoiceByReference } from "./external-sequence.ts";
-import { assertCustomer, insertDraft, lineInputOf } from "./invoice-drafts.ts";
+import { assertCustomer } from "./draft-kunde.ts";
+import { insertDraft, lineInputOf } from "./invoice-drafts.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 
 /*

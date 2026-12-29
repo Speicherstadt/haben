@@ -12,13 +12,14 @@ const encoder = new TextEncoder();
 /** Felder, die nie ins Archiv dürfen (das Audit-Log früher Versionen enthielt sie noch) */
 const SECRET_KEYS = new Set(["ciphertext", "pin_ciphertext", "calendar_token_hash"]);
 
-const UNTERLAGE = ["label", "filename", "sha256", "size"] as const;
+const UNTERLAGE = ["label", "filename", "sha256", "size", "audit_zufall"] as const;
 
 /**
  * Die Steuerberatung lädt das Archiv herunter und sieht Notizen am Kontakt (#2378) und Unterlagen an Kontakt (#4066) und
- * Darlehen (#325) nicht; was darin steht, bleibt im Audit-Log. Auch Prüfsumme und Größe der Datei fehlen.
+ * Darlehen (#325) nicht; was darin steht, bleibt im Audit-Log. Auch Prüfsumme und Größe der Datei fehlen, und
+ * der Zufallswert, ohne den sich der Inhalt nicht am Hash der Zeile prüfen lässt.
  */
-const OWNER_ONLY: Record<string, readonly string[]> = { contact_notes: ["text"], contact_files: UNTERLAGE, loan_files: UNTERLAGE };
+const OWNER_ONLY: Record<string, readonly string[]> = { contact_notes: ["text", "audit_zufall"], contact_files: UNTERLAGE, loan_files: UNTERLAGE };
 
 /**
  * Tabellen, deren Werte die Steuerberatung im Änderungsprotokoll sieht: Buchhaltung und Stammdaten, die auch sonst in ihrem
@@ -59,7 +60,8 @@ const yearOfAudit = (year: number) => sql`${schema.auditLog.at} >= ${berlinStart
 
 /**
  * In der Reihenfolge der Hash-Kette; Nr. ist die laufende ID, Ketten-Nr. die Position in der Kette. Für die Steuerberatung
- * bleibt jede Zeile stehen, damit die Kette keine Lücke zeigt; nur die Werte fehlen, wo sie nicht für sie bestimmt sind.
+ * bleibt jede Zeile mit ihrer Ketten-Nr. stehen; Werte fehlen, wo sie nicht für sie bestimmt sind, und die Hashes ganz: An
+ * ihnen ließe sich ein fehlender Wert durch Probieren bestätigen.
  */
 export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber"): AsyncGenerator<Uint8Array> {
   yield encoder.encode(
@@ -79,6 +81,7 @@ export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber"): A
       ]),
   );
   const wert = (table: string, value: unknown) => json(withoutSecrets(table, leser === "steuerberatung" ? fuerSteuerberatung(table, value) : value));
+  const hash = (value: Buffer) => (leser === "steuerberatung" ? "" : value.toString("hex"));
   let after = 0;
   for (;;) {
     const rows = await db
@@ -101,8 +104,8 @@ export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber"): A
             wert(r.tableName, r.newValue),
             r.id,
             r.seq,
-            r.prevHash.toString("hex"),
-            r.rowHash.toString("hex"),
+            hash(r.prevHash),
+            hash(r.rowHash),
           ]),
         )
         .join(""),

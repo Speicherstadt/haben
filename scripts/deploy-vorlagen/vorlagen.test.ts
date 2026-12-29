@@ -91,6 +91,8 @@ const betreiber = [
 // Der feste Einrichtungscode (#3207) kommt auf Compose und Coolify über die .env; auf den NAS-Vorlagen und Unraid gilt
 // weiter der Code aus dem Log, wer einen festen braucht, ergänzt ihn nach docs/installation-konfiguration.md
 const einrichtungscode = ["HABEN_SETUP_CODE"];
+// Nur wo Port 3000 im Netz erreichbar ist, muss die Adresse des Proxys genannt sein; in deploy/compose.yml steht Caddy davor
+const offenerPort = ["HABEN_TRUSTED_PROXIES"];
 // ERiC von Hand oder emuliert braucht eine Shell, der Kontoabruf eine eingehängte Schlüsseldatei, der Rest wird selten
 // gebraucht; wer das braucht, ergänzt es nach docs/installation-konfiguration.md
 const ohneShell = [
@@ -173,6 +175,10 @@ const vorlagen = [
   },
 ];
 
+test.each(["deploy/truenas/compose.yml", "deploy/unraid/*.xml"])("%s fragt nach der Adresse des Proxys, weil Port 3000 im Netz erreichbar ist", (name) => {
+  expect(vorlagen.find((v) => v.name === name)?.dienste.app.variablen).toContain("HABEN_TRUSTED_PROXIES");
+});
+
 describe.each(vorlagen)("$name", ({ dienste, ausSchluesseln, ausgelassen, backupAlsDatei }) => {
   const bekannt = [...dienste.app.variablen, ...ausSchluesseln, ...ausgelassen];
 
@@ -181,7 +187,7 @@ describe.each(vorlagen)("$name", ({ dienste, ausSchluesseln, ausgelassen, backup
   });
 
   test("nennt keine Variable der App, die es in deploy/compose.yml nicht gibt", () => {
-    expect(bekannt.filter((name) => !haupt.app.variablen.includes(name))).toEqual([]);
+    expect(bekannt.filter((name) => !haupt.app.variablen.includes(name) && !offenerPort.includes(name))).toEqual([]);
   });
 
   // Ein zweites System als Repository (docs/installation-backup-ziel.md) braucht etwa für S3

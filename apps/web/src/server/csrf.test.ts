@@ -45,6 +45,15 @@ describe("Schutz vor Anfragen fremder Seiten", () => {
     expect(await allowed("POST", serverFn, { "sec-fetch-site": "none" })).toBe(false);
   });
 
+  it("gibt den DATEV-Export nur auf der eigenen Seite oder über die eingetippte Adresse her, er schreibt Personenkonten fest", async () => {
+    for (const pfad of ["/api/datev/2026", "/api/datev/2026/", "/API/Datev/2026"]) {
+      expect(await allowed("GET", pfad, { "sec-fetch-site": "same-origin" })).toBe(true);
+      expect(await allowed("GET", pfad, { "sec-fetch-site": "none" })).toBe(true);
+      expect(await allowed("GET", pfad, { "sec-fetch-site": "cross-site" })).toBe(false);
+      expect(await allowed("GET", pfad, { "sec-fetch-site": "same-site" })).toBe(false);
+    }
+  });
+
   it("prüft keine lesenden Anfragen und keine Pfade mit eigener Prüfung", async () => {
     expect(await allowed("GET", serverFn, { "sec-fetch-site": "cross-site" })).toBe(true);
     expect(await allowed("POST", "/api/mcp", { "sec-fetch-site": "cross-site" })).toBe(true);

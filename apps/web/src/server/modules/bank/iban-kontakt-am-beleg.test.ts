@@ -14,6 +14,7 @@ import {
   stand,
   transfer,
 } from "../belege/test-iban-beleg.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
 
 const ENTFALLEN = "Die am Beleg gewählte Bankverbindung gilt nicht mehr, es gilt die bevorzugte des Kontakts";
 
@@ -296,7 +297,7 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
         await andere`begin`;
         // Jemand löscht die Bankverbindung und hat noch nicht fertig gespeichert
         await andere`update contacts set bankverbindungen = bankverbindungen - 1 where id = ${contact.id}`;
-        const datei = bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items: [{ documentId: id, skonto: false }] }, now);
+        const datei = bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items: [await sepaPosten(id)] }, now);
         const ergebnis = datei.then(
           () => "erzeugt",
           (e: Error) => e.message,

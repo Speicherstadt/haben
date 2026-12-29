@@ -2015,6 +2015,12 @@ export const LEGACY_SOURCES = [
 export type LegacySource = (typeof LEGACY_SOURCES)[number];
 
 /**
+ * Zufallswert, den ein Trigger bei jeder Änderung neu setzt: Er geht in den Hash der Zeile im Audit-Log ein und fehlt im
+ * Jahresarchiv wie der Inhalt. Aus dem Hash neben einer Zeile lässt sich ein kurzer Text sonst erraten.
+ */
+const auditZufall = () => uuid("audit_zufall").notNull().default(sql`gen_random_uuid()`);
+
+/**
  * Notizen am Kontakt (#2378): Text mit Autor und Zeit, änderbar und löschbar; jede Fassung steht im Audit-Log. Außerhalb
  * jedes Siegels und jeder Kontaktversion, ohne Wirkung auf Belege und Steuer. Eine Notiz aus einem Umzug trägt Quelle und
  * Kennung (je Quelle eindeutig) und die Zeit aus der Quelle. Die Steuerberatung sieht Notizen nicht (export-audit.ts).
@@ -2036,6 +2042,7 @@ export const contactNotes = pgTable(
     /** Letzte Änderung in Haben; null = nie geändert */
     updatedBy: text("updated_by"),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
+    auditZufall: auditZufall(),
   },
   (t) => [
     index("contact_notes_contact").on(t.contactId, t.createdAt),
@@ -2064,6 +2071,7 @@ const unterlagenSpalten = () => ({
   /** Wer sie hochgeladen hat (Benutzer-ID wie im Audit-Log) */
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  auditZufall: auditZufall(),
 });
 
 /** Unterlagen am Kontakt (#4066), etwa Vertrag, AVV oder Vollmacht */

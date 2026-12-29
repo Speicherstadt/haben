@@ -49,6 +49,10 @@ Im Proxy einen Eintrag für deine Domain anlegen, Ziel `IP-DES-SERVERS`, Port `3
 Er muss Uploads bis 50 MB annehmen; die Einträge für Nginx Proxy Manager
 und andere stehen unter [Eigener Reverse Proxy](installation-reverse-proxy.md#beispiele). Port 3000 gibst du im Router nicht frei.
 
+Trag die Adresse, mit der dein Proxy bei Haben ankommt, in der Vorlage bei `HABEN_TRUSTED_PROXIES` ein, bei mehreren mit Komma getrennt. Nur ihm glaubt Haben
+dann, von welcher Adresse eine Anfrage kommt. Bleibt das Feld leer, kann jedes Gerät in deinem privaten Netz eine andere
+Adresse vorgeben und die Grenze der Anmeldeversuche umgehen. Eine falsche Adresse fällt nicht auf, aber alle teilen sich dann einen Zähler.
+
 ## Konto anlegen
 
 Im Log des Containers `haben-app` steht nach „Listening on …“ der Einrichtungscode. Ruf deine Adresse auf, gib ihn ein und

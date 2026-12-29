@@ -18,21 +18,13 @@ import {
 import { asc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
-import {
-  bankverbindungNachIban,
-  contactPersonProblem,
-  contactRoleProblem,
-  loadCompany,
-  standardTexte,
-  type Company,
-  type RateFields,
-} from "../stammdaten/index.ts";
+import { bankverbindungNachIban, contactPersonProblem, loadCompany, standardTexte, type Company, type RateFields } from "../stammdaten/index.ts";
 import { allLines, assertDeductionsCovered, type DeductionOptions, type GezeigterAbzug } from "./advance-deductions.ts";
 import { lockInvoice, lockInvoices } from "./advance-vat.ts";
 import { attachmentFiles, removeFiles, unusedFiles } from "./attachments.ts";
 import { bankverbindungFuerEntwurf } from "./beleg-bankverbindung.ts";
 import { rechnungsentwurfMarkenprofil } from "./beleg-markenprofil.ts";
-import { gehoertZumKunden } from "./correction-checks.ts";
+import { assertCustomer, pruefeKundenwechsel } from "./draft-kunde.ts";
 import { draftRate, MAX_EURO_CENTS } from "./draft-rate.ts";
 import { assertDraftVersion, draftVersion } from "./draft-version.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
@@ -45,7 +37,6 @@ import type { Invoice, InvoiceLine } from "./invoices.ts";
 import { assertDeliveryNotes, lockForNotes, referenceAfterRelease } from "./delivery-note-check.ts";
 import { draftMandateProblem, paymentColumns } from "./lastschrift.ts";
 import { kostenstellenNachApiAenderung, mitMarkenKostenstellen, pruefeApiPositionen } from "./marken-kostenstellen.ts";
-import { customerChangeProblem } from "./leistungen-kunde.ts";
 import { lineLayout } from "./draft-line.ts";
 import { lineRows } from "./draft-line-rows.ts";
 import { deliveryAddressColumn } from "./delivery-address.ts";
@@ -189,27 +180,6 @@ async function kontoDerRechnung(tx: Tx, invoiceId: string): Promise<string | nul
 type DraftExtra = Partial<
   Pick<Invoice, "kind" | "correctsId" | "recurringId" | "recurringDate" | "externalSource" | "externalId" | "paymentPlanRow" | "orderConfirmationId">
 >;
-
-/** Rechnungen gehen an Kunden; ein Lieferant oder ein unbekannter Kontakt passt nicht */
-export async function assertCustomer(tx: Tx, contactId: string | null | undefined) {
-  if (!contactId) return;
-  const problem = await contactRoleProblem(tx, contactId, "kunde");
-  if (problem) throw new InvoiceError(problem);
-}
-
-/** Neuer Kunde an einem Entwurf; eine Korrektur bleibt beim Kunden ihrer Rechnung, auch wenn er kein Kunde mehr ist */
-async function pruefeKundenwechsel(tx: Tx, draft: Invoice, contactId: string | null | undefined) {
-  const entriesProblem = await customerChangeProblem(tx, draft.id, contactId ?? null);
-  if (entriesProblem) throw new InvoiceError(entriesProblem);
-  if (!draft.correctsId) return assertCustomer(tx, contactId);
-  const [original] = await tx.select({ contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, draft.correctsId));
-  if (original && !gehoertZumKunden(original, contactId ?? null)) {
-    throw new InvoiceError(
-      "Eine Korrektur bleibt beim Kunden der ursprünglichen Rechnung. Ging die Rechnung an den falschen Kunden, storniere sie und stelle dem richtigen eine neue aus.",
-      { felder: ["contactId"] },
-    );
-  }
-}
 
 /** Mit dem Stand des Entwurfs (draft-version.ts), wie updateDraft */
 export async function createDraft(actor: string, input: DraftInput, extra: DraftExtra = {}, options: DeductionOptions = {}) {

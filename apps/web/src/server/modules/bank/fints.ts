@@ -361,4 +361,6 @@ export async function removeFintsConnection(actor: string, id: string): Promise<
     if (!row) throw new BankError("Verbindung nicht gefunden.");
     await verwaisteVormerkungenLoeschen(tx);
   });
+  // Ein Abruf, der noch auf die TAN wartet, hielte die PIN sonst weiter im Speicher und ließe sich noch zu Ende führen
+  vorgaengeBeenden(id.toLowerCase());
 }

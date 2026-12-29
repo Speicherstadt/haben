@@ -21,7 +21,8 @@ const ADRESSE = new RegExp(String.raw`([a-z][a-z0-9+.-]*:\/\/)(?:[^/?#\s"]*@(?=$
 /**
  * Zugangsdaten in einem Ziel von restic fallen weg, auch in Fehlermeldungen des Backups: Nutzer und Passwort einer
  * Adresse (ADRESSE), der Nutzer der Kurzform sftp:nutzer@host und die Parameter einer rclone-Verbindungszeichenkette
- * (rclone::sftp,pass=…:pfad). Nicht zu unterscheiden sind nutzer:12/ab@h und h:12/ab@h (Port, @ im Pfad); dann fällt
+ * (rclone::sftp,pass=…:pfad); der Name davor darf wie bei rclone Leerzeichen, +, @ und Umlaute haben, ein Wert ohne
+ * Anführungszeichen reicht bis zum Doppelpunkt. Nicht zu unterscheiden sind nutzer:12/ab@h und h:12/ab@h (Port, @ im Pfad); dann fällt
  * lieber das Ziel weg als das Passwort. Kann Go (net/url, das restic nutzt) die Adresse nicht lesen, etwa bei / ? #
  * Leerraum " oder Umlauten im Passwort, nennt seine Meldung sie in Go-Schreibweise samt Passwort, dazu Teile davon als
  * Port oder Escape: parse "https://nutzer:ab cd@host/": net/url: invalid userinfo, parse "https://nutzer:ab": invalid
@@ -32,7 +33,7 @@ export const ohneZugangsdaten = (text: string) =>
     .replace(ADRESSE, "$1")
     // sftp: und rclone: auch direkt hinter \n wie in der JSON-Meldung von restic --json
     .replace(/(^|[^\w]|\\[nrt])(sftp:)(?!\/\/)[^\s/@]+@/gi, "$1$2")
-    .replace(/(^|[^\w]|\\[nrt])(rclone::?[\w.-]+),(?:"[^"]*"|'[^']*'|[^\s:"'])*/gi, "$1$2")
+    .replace(/(^|[^\w]|\\[nrt])(rclone::?[\p{L}\p{M}\p{N}_.+@ -]+),(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^:"'\n])*/giu, "$1$2")
     .replace(/(\bparse \\?"[a-z][a-z0-9+.-]*:\/\/)(?:[^"\\]|\\.)*(\\?": )/gi, "$1$2")
     .replace(/(invalid (?:port|URL escape|character)) \\?"(?:[^"\\]|\\.)*\\?"/g, "$1");
 

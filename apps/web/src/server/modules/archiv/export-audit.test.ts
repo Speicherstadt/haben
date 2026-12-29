@@ -41,8 +41,28 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv (Postgres
     }
     expect(kanzlei).toContain("Nordwerk GmbH");
     expect(kanzlei).toContain("Festgeschrieben");
-    const kette = (csv: string) => csv.split("\r\n").map((zeile) => zeile.split(";").slice(-4).join(";"));
-    expect(kette(kanzlei)).toEqual(kette(voll));
+    const spalten = (csv: string, von: number, bis?: number) =>
+      csv
+        .split("\r\n")
+        .slice(1, -1)
+        .map((zeile) => zeile.split(";").slice(von, bis).join(";"));
+    expect(spalten(kanzlei, -4, -2)).toEqual(spalten(voll, -4, -2));
+    // Am Hash ließe sich ein fehlender Wert durch Probieren bestätigen
+    expect(new Set(spalten(kanzlei, -2))).toEqual(new Set([";"]));
+    expect(spalten(voll, -2).every((hashes) => /^[0-9a-f]{64};[0-9a-f]{64}$/.test(hashes))).toBe(true);
+  });
+
+  it("macht den Hash einer Notiz mit einem Zufallswert unabhängig vom Text, der im Archiv fehlt", async () => {
+    const [kontakt] = await sql`insert into contacts (name) values ('Nordwerk GmbH') returning id`;
+    const [notiz] =
+      await sql`insert into contact_notes (contact_id, text, created_by) values (${kontakt!.id}, 'zahlt schlecht', 'test') returning id, audit_zufall`;
+    const [danach] = await sql`update contact_notes set text = 'zahlt gut' where id = ${notiz!.id} returning audit_zufall`;
+    expect(danach!.audit_zufall).not.toBe(notiz!.audit_zufall);
+    const [eintrag] = await sql`select new_value ->> 'audit_zufall' as zufall from audit_log where table_name = 'contact_notes' order by seq limit 1`;
+    expect(eintrag!.zufall).toBe(notiz!.audit_zufall);
+    const voll = await protokoll();
+    expect(voll).toContain("contact_notes");
+    for (const wert of ["zahlt schlecht", "zahlt gut", "audit_zufall", notiz!.audit_zufall, danach!.audit_zufall]) expect(voll).not.toContain(wert);
   });
 
   it("die LIESMICH der Steuerberatung sagt, wo die Werte stehen, nicht nur, wo einzelne fehlen", async () => {

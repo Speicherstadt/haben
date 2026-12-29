@@ -210,7 +210,7 @@ export interface Buchungsoptionen {
 
 /**
  * Zahlung auf eine Rechnung (auch Erstattung auf ein Storno): prüft den offenen Betrag und liefert die Zeilen. Mit
- * `ibanAmKontakt` (Standard) merkt sie sich die IBAN des Zahlers am Kontakt der Rechnung, wenn dort keine steht.
+ * `ibanAmKontakt` (Standard) merkt sie sich die IBAN des Zahlers am Kontakt der Rechnung, wenn dort keine steht und er kein Lieferant ist.
  */
 export async function invoiceBooking(
   tx: Tx,

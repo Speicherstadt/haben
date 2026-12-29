@@ -72,6 +72,7 @@ export * from "./wirtschaftsjahr.ts";
 export * from "./anlagedatum.ts";
 export * from "./vollstaendigkeit.ts";
 export * from "./lieferant.ts";
+export { ohneUnsichtbares, UNSICHTBAR } from "./unsichtbar.ts";
 export * from "./datev-eroeffnung.ts";
 export * from "./hinterlegung.ts";
 export * from "./direkt-vorschlag.ts";

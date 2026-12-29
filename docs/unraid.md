@@ -65,6 +65,10 @@ Der Proxy leitet deine Domain an `haben` weiter: an `haben:3000`, wenn er im Net
 für Nginx Proxy Manager, Traefik und andere stehen unter [Eigener Reverse Proxy](installation-reverse-proxy.md#beispiele). Port 3000
 gibst du im Router nicht frei.
 
+Trag die Adresse, mit der dein Proxy bei Haben ankommt, in `haben` bei „Reverse Proxy“ ein, bei mehreren mit Komma getrennt. Nur ihm glaubt Haben
+dann, von welcher Adresse eine Anfrage kommt. Bleibt das Feld leer, kann jedes Gerät in deinem privaten Netz eine andere
+Adresse vorgeben und die Grenze der Anmeldeversuche umgehen. Eine falsche Adresse fällt nicht auf, aber alle teilen sich dann einen Zähler.
+
 ## Konto anlegen
 
 **Docker › `haben` › Logs** zeigt nach „Listening on …“ den Einrichtungscode. Ruf deine Domain auf, gib ihn ein und leg
