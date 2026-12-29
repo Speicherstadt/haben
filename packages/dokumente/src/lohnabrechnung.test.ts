@@ -199,9 +199,16 @@ describe("Lohnkonto als PDF", () => {
     expect(Buffer.from(buildLohnkontoPdf(doc)).toString("latin1").slice(0, 5)).toBe("%PDF-");
   });
 
+  it("kein Spaltenkopf ist je Zeile länger als elf Zeichen: bei 16 Spalten bleibt sonst für die Merkmale keine Breite (#2293)", () => {
+    // Die Betragsspalten sind so breit wie ihr längster Inhalt, einzeilig wäre das der Kopf („Pauschal versteuert“).
+    // Elf Zeichen sind „Dienstwagen“ und etwa so breit wie ein sechsstelliger Betrag in der Summe
+    const zeilen = lohnkontoPdfData(doc).spalten.flatMap((s) => s.split("\n"));
+    expect(zeilen.filter((s) => s.length > 11)).toEqual([]);
+  });
+
   it("Sachbezug Dienstwagen in eigener Spalte neben dem Brutto, mit Hinweis zu Zeitraum, Wert und Entgelt (§ 4 Abs. 2 Nr. 3 LStDV, #2293)", () => {
     const ohne = lohnkontoPdfData(doc);
-    expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon Dienst\u00ADwagen"]);
+    expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon\nDienstwagen"]);
     expect(ohne.zeilen[0]?.slice(4, 6)).toEqual(["6.000,00", "0,00"]);
     expect(ohne.hinweise.join(" ")).not.toContain("Sachbezug Dienstwagen:");
     const zeile = { ...konto.zeilen[0]!, brutto: 6609_00, sachbezug: 609_00, steuerBrutto: 6609_00 };
