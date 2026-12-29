@@ -90,7 +90,7 @@ export function MitarbeiterDienstwagen({ w, set, text, error, gelesen }: Abschni
             </Field>
             <Field
               label="Entfernung zur ersten Tätigkeitsstätte in km"
-              hint="Einfache Strecke von der Wohnung in vollen Kilometern; 0 ohne solche Fahrten."
+              hint="Einfache Strecke von der Wohnung in vollen Kilometern; 0 nur ohne erste Tätigkeitsstätte oder bei belegtem Nutzungsverbot."
               error={error("dienstwagenKm")}
             >
               {(control) => <input {...control} {...text("dienstwagenKm")} inputMode="numeric" />}

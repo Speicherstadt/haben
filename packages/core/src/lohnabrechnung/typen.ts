@@ -43,7 +43,7 @@ export interface LohnDienstwagen {
   listenpreis: Cents;
   /** Nur Verbrenner rechnet Haben; Elektro- und Hybridfahrzeuge mit gemindertem Listenpreis lehnt die Abrechnung ab */
   antrieb: CarDrive;
-  /** Entfernung zwischen Wohnung und erster Tätigkeitsstätte in vollen Kilometern; 0 ohne solche Fahrten */
+  /** Entfernung zwischen Wohnung und erster Tätigkeitsstätte in vollen Kilometern; 0 nur ohne erste Tätigkeitsstätte oder bei belegtem Nutzungsverbot */
   entfernungKm: number;
   /** Überlassen ab und bis, JJJJ-MM-TT; `bis` null ohne Ende. Angefangene Monate zählen voll */
   ab: string;

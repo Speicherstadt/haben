@@ -10,7 +10,7 @@ description: >-
 Überlässt die Gesellschaft dem Gesellschafter-Geschäftsführer einen Wagen auch für private Fahrten, kreuzt du in seinen [Stammdaten](lohn-mitarbeiter.md) **Dienstwagen, auch für private Fahrten** an ([#2293](https://github.com/Speicherstadt/haben/issues/2293)). Haben rechnet den Sachbezug nach der Listenpreismethode (§ 8 Abs. 2 Sätze 2 und 3 EStG):
 
 - **Private Fahrten:** je Monat 1 % des Bruttolistenpreises. Das ist die Preisempfehlung bei Erstzulassung mit Sonderausstattung und Umsatzsteuer, auf volle 100 € abgerundet (R 8.1 Abs. 9 Nr. 1 Satz 6 LStR).
-- **Fahrten zur ersten Tätigkeitsstätte:** je Monat 0,03 % des Listenpreises für jeden Kilometer der einfachen Entfernung. Ohne solche Fahrten trägst du 0 ein.
+- **Fahrten zur ersten Tätigkeitsstätte:** je Monat 0,03 % des Listenpreises für jeden Kilometer der einfachen Entfernung. Es zählt, dass der Wagen für diese Fahrten genutzt werden kann (§ 8 Abs. 2 Satz 3 EStG): Der Zuschlag gilt auch in Monaten ohne solche Fahrten, etwa im Homeoffice (BMF-Schreiben vom 3. März 2022, Rn. 12). 0 trägst du nur ein, wenn es keine erste Tätigkeitsstätte gibt oder wenn ein Nutzungsverbot oder ein Verzicht für diese Fahrten mit Unterlagen belegt ist (Rn. 19 und 20). Fahrten zu einem Sammelpunkt oder in ein weiträumiges Tätigkeitsgebiet stehen gleich (Rn. 1).
 - **Zeitraum:** von **Überlassen ab** bis **Überlassen bis**. Ein angefangener Monat zählt voll (R 8.1 Abs. 9 Nr. 1 Satz 4 LStR). Den Beginn trägst du selbst ein: Auch nachgeholte Monate ab diesem Tag bekommen den Sachbezug.
 
 Bei 42.000,00 € Listenpreis und 15 km sind das 420,00 € und 189,00 € im Monat. Das Formular zeigt die Werte, sobald Listenpreis, Entfernung und Beginn eingetragen sind.
