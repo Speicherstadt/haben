@@ -57,7 +57,7 @@ Besteht die Kennung der Bank nur aus Tag und laufender Nummer, gibt es keinen Ko
 
 ### „Fehlgeschlagen“ mit „HTTP 4…“, nur ein Konto steht
 
-Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es noch einmal. Die Meldung steht auch im [Abrufprotokoll](bank-konten.md#abrufprotokoll).
+Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es noch einmal. Die Meldung steht auch im [Abrufprotokoll](bank-konten.md#abrufprotokoll). Was bei „HTTP 429“ gilt, steht [weiter unten](#andere-meldungen-und-status).
 
 - **„HTTP 408“ oder „HTTP 400“ in der Meldung:** Meist ist die Bank gerade ausgefallen; bei einem Folgeabruf nichts tun.
 
@@ -82,7 +82,7 @@ Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein
 | „nicht erreichbar“, „antwortet nicht“ oder „HTTP 5…“ in der Meldung | Nichts: Der nächste planmäßige Abruf versucht es wieder. War es der erste Abruf eines Kontos, wie oben bei „HTTP 408“. |
 | „HTTP 429“ in der Meldung | Nichts: Der nächste planmäßige Abruf versucht es wieder. **Jetzt abrufen** lohnt sich erst nach [etwa sechs Stunden](https://enablebanking.com/docs/faq/#why-am-i-getting-429-response-code-are-there-rate-limits-for-the-api); viele Banken erlauben nur vier Abrufe am Tag, und dieser zählt mit. War es der erste Abruf eines Kontos, nach diesen sechs Stunden wie oben bei „HTTP 408“. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. Scheitert auch das mit „Enable Banking lehnt den Zugang ab“, Application ID und Schlüssel unter **Einstellungen › Bank** [neu eintragen](installation-bankabruf.md#kontoabruf-enable-banking). |
-| **Fehlgeschlagen** an einem Konto | Der Grund steht dabei; was du dann tust, steht oben bei dieser Meldung. **Jetzt abrufen** versucht es sofort wieder. |
+| **Fehlgeschlagen** an einem Konto | Der Grund steht dabei. Ist er oben genannt, gilt, was dort steht; sonst versucht **Jetzt abrufen** es sofort wieder. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. |
 
 Die Zeile „kein Konto in Haben“ verschwindet, sobald ein neuer Versuch bei derselben Bank mit derselben Kontoart gelingt. Scheitert er wieder, ersetzt er sie.

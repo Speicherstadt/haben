@@ -23,7 +23,7 @@ const GRUND = {
   503: "Enable Banking hat gerade eine Störung (HTTP 503). Versuche es später noch einmal.",
 };
 const gescheitert = (status: keyof typeof GRUND) => `Fehlgeschlagen: ${GRUND[status]}`;
-/** Fremder Text kommt nur noch über einen Netzwerkfehler an das Konto, der Text einer Antwort nicht */
+/** Der Text einer Fehlerantwort kommt nicht an das Konto, der eines Netzwerkfehlers schon */
 const NICHT_ERREICHBAR = "Enable Banking nicht erreichbar: ";
 const ohneAntwort = (text: string) => `Fehlgeschlagen: ${NICHT_ERREICHBAR}${text}`;
 
